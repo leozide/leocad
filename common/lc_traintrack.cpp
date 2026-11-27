@@ -184,9 +184,9 @@ std::optional<float> lcTrainTrackInfo::GetSnapDistanceSquared(const lcTrainTrack
 	return DistanceSquared;
 }
 
-std::vector<lcInsertPieceInfo> lcTrainTrackInfo::GetInsertPieceInfo(lcPiece* CurrentPiece, lcPieceData* PieceData, int ColorIndex, quint32 PreferredSection, bool AllowNewPieces, std::optional<lcVector3> ClosestPoint)
+std::vector<lcPlacementPieceInfo> lcTrainTrackInfo::GetInsertPieceInfo(lcPiece* CurrentPiece, lcPieceData* PieceData, int ColorIndex, quint32 PreferredSection, bool AllowNewPieces, std::optional<lcVector3> ClosestPoint)
 {
-	std::vector<lcInsertPieceInfo> Pieces;
+	std::vector<lcPlacementPieceInfo> Pieces;
 	const lcTrainTrackInfo* CurrentTrackInfo = CurrentPiece->mPieceData->GetTrainTrackInfo();
 
 	if (!CurrentTrackInfo || CurrentTrackInfo->GetConnections().empty())
@@ -251,9 +251,9 @@ std::vector<lcInsertPieceInfo> lcTrainTrackInfo::GetInsertPieceInfo(lcPiece* Cur
 	return GetConnectionPieceInfo(CurrentPiece, ConnectionIndex, PieceData, NewConnectionIndex, ColorIndex);
 }
 
-std::vector<lcInsertPieceInfo> lcTrainTrackInfo::GetConnectionPieceInfo(lcPiece* CurrentPiece, quint32 ConnectionIndex, lcPieceData* PieceData, quint32 NewConnectionIndex, int ColorIndex)
+std::vector<lcPlacementPieceInfo> lcTrainTrackInfo::GetConnectionPieceInfo(lcPiece* CurrentPiece, quint32 ConnectionIndex, lcPieceData* PieceData, quint32 NewConnectionIndex, int ColorIndex)
 {
-	std::vector<lcInsertPieceInfo> Pieces;
+	std::vector<lcPlacementPieceInfo> Pieces;
 	const lcTrainTrackInfo* CurrentTrackInfo = CurrentPiece->mPieceData->GetTrainTrackInfo();
 	const lcTrainTrackInfo* TrackInfo = PieceData->GetTrainTrackInfo();
 
@@ -287,8 +287,8 @@ std::vector<lcInsertPieceInfo> lcTrainTrackInfo::GetConnectionPieceInfo(lcPiece*
 
 		if (Transform)
 		{
-			Pieces.emplace_back(lcInsertPieceInfo{ SleeperPieceData, SleeperTransform.value(), lcGetColorIndex(SleeperPieceData->GetTrainTrackInfo()->GetColorCode()) });
-			Pieces.emplace_back(lcInsertPieceInfo{ PieceData, Transform.value(), ColorIndex });
+			Pieces.emplace_back(lcPlacementPieceInfo{ SleeperPieceData, SleeperTransform.value(), lcGetColorIndex(SleeperPieceData->GetTrainTrackInfo()->GetColorCode()) });
+			Pieces.emplace_back(lcPlacementPieceInfo{ PieceData, Transform.value(), ColorIndex });
 		}
 	}
 	else
@@ -296,7 +296,7 @@ std::vector<lcInsertPieceInfo> lcTrainTrackInfo::GetConnectionPieceInfo(lcPiece*
 		std::optional<lcMatrix44> Transform = GetConnectionTransform(CurrentPiece->mPieceData.Get(), CurrentPiece->mModelWorld, ConnectionIndex, PieceData, NewConnectionIndex);
 
 		if (Transform)
-			Pieces.emplace_back(lcInsertPieceInfo{ PieceData, Transform.value(), ColorIndex });
+			Pieces.emplace_back(lcPlacementPieceInfo{ PieceData, Transform.value(), ColorIndex });
 	}
 
 	return Pieces;

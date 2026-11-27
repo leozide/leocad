@@ -2949,7 +2949,7 @@ lcPiece* lcModel::AddPiece(lcPieceData* PieceData, quint32 Section)
 
 	if (Last)
 	{
-		std::vector<lcInsertPieceInfo> TrainTracks;
+		std::vector<lcPlacementPieceInfo> TrainTracks;
 
 		if (PieceData->GetTrainTrackInfo() && Last->mPieceData->GetTrainTrackInfo())
 		{
@@ -2962,7 +2962,7 @@ lcPiece* lcModel::AddPiece(lcPieceData* PieceData, quint32 Section)
 
 			TrainTracks = lcTrainTrackInfo::GetInsertPieceInfo(Last, PieceData, gMainWindow->mColorIndex, Section, true, std::nullopt);
 
-			for (const lcInsertPieceInfo& TrainTrack : TrainTracks)
+			for (const lcPlacementPieceInfo& TrainTrack : TrainTracks)
 				CreatePiece(TrainTrack.PieceData, TrainTrack.Transform, TrainTrack.ColorIndex);
 		}
 
@@ -3322,7 +3322,7 @@ void lcModel::RefreshConnectionPlacement(lcConnectionDragState& DragState, const
 	DragState.ReleaseRadius = lcConnectionDragState::DefaultReleaseRadius;
 }
 
-std::optional<lcMatrix44> lcModel::GetConnectionSnapTransform(const lcMatrix44& MovingToProposed, const lcConnectionSnapContext& Context, const lcInsertPieceInfo* InsertPiece, lcConnectionDragState& DragState) const
+std::optional<lcMatrix44> lcModel::GetConnectionSnapTransform(const lcMatrix44& MovingToProposed, const lcConnectionSnapContext& Context, const lcPlacementPieceInfo* InsertPiece, lcConnectionDragState& DragState) const
 {
 	if (Context.LogicalViewportSize.x <= 0.0f || Context.LogicalViewportSize.y <= 0.0f)
 		return std::nullopt;
@@ -3354,7 +3354,7 @@ std::optional<lcMatrix44> lcModel::GetConnectionSnapTransform(const lcMatrix44& 
 	return Correction;
 }
 
-std::vector<lcInsertPieceInfo> lcModel::GetTrainTrackSnapInfo(lcPiece* MovingPiece, const lcMatrix44& MovingTransform, const lcTrainTrackSnapContext& Context, float SnapDistance)
+std::vector<lcPlacementPieceInfo> lcModel::GetTrainTrackSnapInfo(lcPiece* MovingPiece, const lcMatrix44& MovingTransform, const lcTrainTrackSnapContext& Context, float SnapDistance)
 {
 	const lcTrainTrackInfo* MovingTrackInfo = MovingPiece->mPieceData->GetTrainTrackInfo();
 
@@ -3365,7 +3365,7 @@ std::vector<lcInsertPieceInfo> lcModel::GetTrainTrackSnapInfo(lcPiece* MovingPie
 
 	const std::vector<lcTrainTrackConnection>& MovingConnections = MovingTrackInfo->GetConnections();
 	float BestDistanceSquared = SnapDistance * SnapDistance;
-	std::vector<lcInsertPieceInfo> BestPieces;
+	std::vector<lcPlacementPieceInfo> BestPieces;
 
 	for (const std::unique_ptr<lcPiece>& Piece : mPieces)
 	{
@@ -3402,7 +3402,7 @@ std::vector<lcInsertPieceInfo> lcModel::GetTrainTrackSnapInfo(lcPiece* MovingPie
 				if (Piece->IsTrainTrackConnected(ConnectionIndex))
 					continue;
 
-				std::vector<lcInsertPieceInfo> Pieces = lcTrainTrackInfo::GetConnectionPieceInfo(Piece.get(), ConnectionIndex, MovingPiece->mPieceData.Get(), MovingIndex, MovingPiece->GetColorIndex());
+				std::vector<lcPlacementPieceInfo> Pieces = lcTrainTrackInfo::GetConnectionPieceInfo(Piece.get(), ConnectionIndex, MovingPiece->mPieceData.Get(), MovingIndex, MovingPiece->GetColorIndex());
 
 				if (!Pieces.empty())
 				{
@@ -3444,7 +3444,7 @@ void lcModel::UpdateSelectedPiecesTrainTrackConnections()
 	}
 }
 
-void lcModel::SetPreviewInsertPieceInfo(std::vector<lcInsertPieceInfo>&& PreviewInsertPieceInfo)
+void lcModel::SetPreviewInsertPieceInfo(std::vector<lcPlacementPieceInfo>&& PreviewInsertPieceInfo)
 {
 	lcPiecesLibrary* Library = lcGetPiecesLibrary();
 	std::vector<lcPieceDataRef> RequiredPieceData;
@@ -3453,7 +3453,7 @@ void lcModel::SetPreviewInsertPieceInfo(std::vector<lcInsertPieceInfo>&& Preview
 	RequiredPieceData.reserve(PreviewInsertPieceInfo.size());
 	PreviewPieces.reserve(PreviewInsertPieceInfo.size());
 
-	for (const lcInsertPieceInfo& InfoTransform : PreviewInsertPieceInfo)
+	for (const lcPlacementPieceInfo& InfoTransform : PreviewInsertPieceInfo)
 	{
 		PreviewPieces.emplace_back(InfoTransform);
 		Library->RequestPieceDataLoad(InfoTransform.PieceData, lcLoadPriority::Normal);
@@ -5710,7 +5710,7 @@ bool lcModel::InsertPieceToolClicked()
 
 		if (!PieceData)
 		{
-			SetPreviewInsertPieceInfo(std::vector<lcInsertPieceInfo>());
+			SetPreviewInsertPieceInfo(std::vector<lcPlacementPieceInfo>());
 			return false;
 		}
 
@@ -5733,7 +5733,7 @@ bool lcModel::InsertPieceToolClicked()
 		AddPiece(Piece);
 	}
 
-	SetPreviewInsertPieceInfo(std::vector<lcInsertPieceInfo>());
+	SetPreviewInsertPieceInfo(std::vector<lcPlacementPieceInfo>());
 
 	EndEditHistory();
 

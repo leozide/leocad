@@ -5,6 +5,7 @@
 #include "lc_background.h"
 #include "lc_commands.h"
 #include "lc_objectproperty.h"
+#include "lc_pieceplacement.h"
 #include "lc_result.h"
 
 enum class lcGeometryBoundsMode
@@ -93,17 +94,10 @@ enum class lcModelTransformFlag
 Q_DECLARE_FLAGS(lcModelTransformFlags, lcModelTransformFlag)
 Q_DECLARE_OPERATORS_FOR_FLAGS(lcModelTransformFlags)
 
-struct lcInsertPieceInfo
-{
-	lcPieceData* PieceData;
-	lcMatrix44 Transform;
-	int ColorIndex;
-};
-
-// Stored insertion previews own their definitions; lcInsertPieceInfo remains borrowed.
+// Stored insertion previews own their definitions; lcPlacementPieceInfo remains borrowed.
 struct lcPreviewInsertPieceInfo
 {
-	explicit lcPreviewInsertPieceInfo(const lcInsertPieceInfo& Info)
+	explicit lcPreviewInsertPieceInfo(const lcPlacementPieceInfo& Info)
 		: PieceData(Info.PieceData), Transform(Info.Transform), ColorIndex(Info.ColorIndex)
 	{
 	}
@@ -370,10 +364,10 @@ public:
 	bool IsConnectionPlacementCurrent(const lcConnectionDragState& DragState, const lcPieceData* InsertData) const;
 	void RefreshConnectionPlacement(lcConnectionDragState& DragState, const lcPieceData* InsertData) const;
 	// Returns a model-space correction to apply after the proposed transform.
-	std::optional<lcMatrix44> GetConnectionSnapTransform(const lcMatrix44& MovingToProposed, const lcConnectionSnapContext& Context, const lcInsertPieceInfo* InsertPiece, lcConnectionDragState& DragState) const;
-	std::vector<lcInsertPieceInfo> GetTrainTrackSnapInfo(lcPiece* MovingPiece, const lcMatrix44& MovingTransform, const lcTrainTrackSnapContext& Context, float SnapDistance);
+	std::optional<lcMatrix44> GetConnectionSnapTransform(const lcMatrix44& MovingToProposed, const lcConnectionSnapContext& Context, const lcPlacementPieceInfo* InsertPiece, lcConnectionDragState& DragState) const;
+	std::vector<lcPlacementPieceInfo> GetTrainTrackSnapInfo(lcPiece* MovingPiece, const lcMatrix44& MovingTransform, const lcTrainTrackSnapContext& Context, float SnapDistance);
 	void UpdateSelectedPiecesTrainTrackConnections();
-	void SetPreviewInsertPieceInfo(std::vector<lcInsertPieceInfo>&& PreviewInsertPieceInfo);
+	void SetPreviewInsertPieceInfo(std::vector<lcPlacementPieceInfo>&& PreviewInsertPieceInfo);
 
 	const std::vector<lcPreviewInsertPieceInfo>& GetPreviewInsertPieceInfo() const
 	{

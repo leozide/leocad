@@ -77,29 +77,6 @@ std::vector<lcPlacementPieceInfo> lcPiecePlacementResult::GetPreviewPieces(bool 
 	return PreviewPieces;
 }
 
-void lcPiecePlacementResult::GetLegacyApplicationFlags(lcPlacementApplicationMode ApplicationMode, bool& IsConnection, bool& UsePlacementTransform)
-{
-	switch (ApplicationMode)
-	{
-	case lcPlacementApplicationMode::Grid:
-		IsConnection = false;
-		UsePlacementTransform = false;
-		break;
-	case lcPlacementApplicationMode::PlacementTransform:
-		IsConnection = false;
-		UsePlacementTransform = true;
-		break;
-	case lcPlacementApplicationMode::Connection:
-		IsConnection = true;
-		UsePlacementTransform = true;
-		break;
-	case lcPlacementApplicationMode::TrainTrackConnection:
-		IsConnection = true;
-		UsePlacementTransform = false;
-		break;
-	}
-}
-
 lcPiecePlacement::lcPiecePlacement(lcView* View)
 	: mView(View)
 {

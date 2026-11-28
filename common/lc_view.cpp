@@ -3481,10 +3481,7 @@ void lcView::OnMouseMove()
 					if (Placement)
 					{
 						ActiveModel->SetPreviewInsertPieceInfo(Placement->GetPreviewPieces(false));
-						bool IsConnection;
-						bool UsePlacementTransform;
-						lcPiecePlacementResult::GetLegacyApplicationFlags(Placement->ApplicationMode, IsConnection, UsePlacementTransform);
-						ActiveModel->UpdateFreeMoveTool(mMouseDownPiece, mMouseDownTransform, Placement->PrimaryPiece.Transform, IsConnection, mTrackButton != lcTrackButton::Left, UsePlacementTransform);
+						ActiveModel->UpdateFreeMoveTool(mMouseDownPiece, mMouseDownTransform, *Placement, mTrackButton != lcTrackButton::Left);
 					}
 				}
 				else
@@ -3497,12 +3494,7 @@ void lcView::OnMouseMove()
 					const std::optional<lcPiecePlacementResult> Placement = mPiecePlacement.GetDragPlacement(ObjectRayTest);
 
 					if (Placement)
-					{
-						bool IsConnection;
-						bool UsePlacementTransform;
-						lcPiecePlacementResult::GetLegacyApplicationFlags(Placement->ApplicationMode, IsConnection, UsePlacementTransform);
-						ActiveModel->UpdateFreeMoveTool(Drag->Piece, Drag->StartTransform, Placement->PrimaryPiece.Transform, IsConnection, mTrackButton != lcTrackButton::Left, UsePlacementTransform);
-					}
+						ActiveModel->UpdateFreeMoveTool(Drag->Piece, Drag->StartTransform, *Placement, mTrackButton != lcTrackButton::Left);
 				}
 			}
 			else if (mTrackTool == lcTrackTool::ScalePlus || mTrackTool == lcTrackTool::ScaleMinus)

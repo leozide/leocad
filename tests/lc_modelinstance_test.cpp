@@ -150,6 +150,7 @@ private slots:
 	void TrainTrackSnapDepth_data();
 	void TrainTrackSnapDepth();
 	void TrainTrackDragPlacementSubmodelRotation();
+	void FreeMovePlacementModes();
 	void TrainTrackDragMovement();
 	void TrainTrackDragView_data();
 	void TrainTrackDragView();
@@ -307,20 +308,6 @@ void lcModelInstanceTests::PlacementResultsPreservePrimaryAndPreviewOrder()
 	QCOMPARE(InsertPreview[1].ColorIndex, 22);
 	QCOMPARE(InsertPreview[2].ColorIndex, 33);
 	QVERIFY(!lcPiecePlacementResult::FromOrderedPieces({}, lcPlacementApplicationMode::TrainTrackConnection));
-
-	for (const auto& ModeAndFlags : {
-		std::pair{ lcPlacementApplicationMode::Grid, std::pair{ false, false } },
-		std::pair{ lcPlacementApplicationMode::PlacementTransform, std::pair{ false, true } },
-		std::pair{ lcPlacementApplicationMode::Connection, std::pair{ true, true } },
-		std::pair{ lcPlacementApplicationMode::TrainTrackConnection, std::pair{ true, false } }
-	})
-	{
-		bool IsConnection = false;
-		bool UsePlacementTransform = false;
-		lcPiecePlacementResult::GetLegacyApplicationFlags(ModeAndFlags.first, IsConnection, UsePlacementTransform);
-		QCOMPARE(IsConnection, ModeAndFlags.second.first);
-		QCOMPARE(UsePlacementTransform, ModeAndFlags.second.second);
-	}
 }
 
 void lcModelInstanceTests::ConnectionCompatibility()
@@ -4350,6 +4337,68 @@ void lcModelInstanceTests::TrainTrackDragPlacementSubmodelRotation()
 	QVERIFY(lcLength(Result->PrimaryPiece.Transform.GetTranslation() - ExpectedTranslation) < 0.001f);
 }
 
+void lcModelInstanceTests::FreeMovePlacementModes()
+{
+	struct ScopedProject
+	{
+		Project* Previous = gApplication->mProject;
+		lcMainWindow* PreviousWindow = gMainWindow;
+		Project Current;
+		ScopedProject() { gApplication->mProject = &Current; }
+		~ScopedProject()
+		{
+			gApplication->mProject = Previous;
+			gMainWindow = PreviousWindow;
+		}
+	} Scope;
+
+	lcModel* Model = Scope.Current.GetMainModel();
+	QBuffer Buffer;
+	Buffer.setData("1 16 0 0 0 1 0 0 0 1 0 0 0 1 placement-mode.dat\n");
+	QVERIFY(Buffer.open(QIODevice::ReadOnly));
+	Model->LoadLDraw(Buffer, &Scope.Current);
+	QCOMPARE(Model->GetPieces().size(), size_t(1));
+	lcPiece* Moving = Model->GetPieces()[0].get();
+
+	lcMainWindow Window;
+	Window.CreateWidgets();
+	Window.SetCurrentModelTab(Model, false);
+	Window.SetMoveXYSnapIndex(5);
+	Window.SetMoveZSnapIndex(5);
+	Model->SetSelectionAndFocusAction({ Moving }, nullptr, LC_PIECE_SECTION_POSITION, lcSelectionMode::Single);
+
+	const lcMatrix33 StartRotation = lcMatrix33RotationZ(LC_PI / 8.0f);
+	const lcMatrix44 StartTransform(StartRotation, lcVector3(13, -7, 3));
+	Moving->Initialize(StartTransform, 1);
+	Model->BeginMouseTool(lcTool::Move, Window.GetActiveView());
+
+	const lcMatrix44 RequestedTransform(lcMatrix33RotationZ(LC_PI / 2.0f), lcVector3(49, 30, 25));
+	const lcPiecePlacementResult GridPlacement = lcPiecePlacementResult::FromPrimaryPiece(
+		lcPlacementPieceInfo{ Moving->mPieceData.Get(), RequestedTransform, Moving->GetColorIndex() }, lcPlacementApplicationMode::Grid);
+	Model->UpdateFreeMoveTool(Moving, StartTransform, GridPlacement, false);
+	QVERIFY(lcLength(Moving->mModelWorld.GetTranslation() - lcVector3(53, 33, 23)) < 0.001f);
+	QVERIFY(lcMatrix33Similar(lcMatrix33(Moving->mModelWorld), StartRotation));
+
+	const lcPiecePlacementResult RotatedPlacement = lcPiecePlacementResult::FromPrimaryPiece(
+		lcPlacementPieceInfo{ Moving->mPieceData.Get(), RequestedTransform, Moving->GetColorIndex() }, lcPlacementApplicationMode::PlacementTransform);
+	Model->UpdateFreeMoveTool(Moving, StartTransform, RotatedPlacement, false);
+	QVERIFY(lcLength(Moving->mModelWorld.GetTranslation() - RequestedTransform.GetTranslation()) < 0.001f);
+	QVERIFY(lcMatrix33Similar(lcMatrix33(Moving->mModelWorld), lcMatrix33(RequestedTransform)));
+
+	const lcPiecePlacementResult RestorePlacement = lcPiecePlacementResult::FromPrimaryPiece(
+		lcPlacementPieceInfo{ Moving->mPieceData.Get(), StartTransform, Moving->GetColorIndex() }, lcPlacementApplicationMode::PlacementTransform);
+	Model->UpdateFreeMoveTool(Moving, StartTransform, RestorePlacement, false);
+	QVERIFY(lcMatrix33Similar(lcMatrix33(Moving->mModelWorld), StartRotation));
+
+	const lcMatrix44 FractionalTransform(StartRotation, lcVector3(17.25f, -2.4f, 3.5f));
+	const lcPiecePlacementResult FractionalSurfacePlacement = lcPiecePlacementResult::FromPrimaryPiece(
+		lcPlacementPieceInfo{ Moving->mPieceData.Get(), FractionalTransform, Moving->GetColorIndex() }, lcPlacementApplicationMode::PlacementTransform);
+	Model->UpdateFreeMoveTool(Moving, StartTransform, FractionalSurfacePlacement, false);
+	QVERIFY(lcLength(Moving->mModelWorld.GetTranslation() - FractionalTransform.GetTranslation()) < 0.001f);
+	QVERIFY(lcMatrix33Similar(lcMatrix33(Moving->mModelWorld), StartRotation));
+	Model->EndMouseTool(lcTool::Move, Window.GetActiveView(), true);
+}
+
 void lcModelInstanceTests::TrainTrackDragMovement()
 {
 	struct ScopedProject
@@ -4389,20 +4438,26 @@ void lcModelInstanceTests::TrainTrackDragMovement()
 
 	// Same-orientation snapping must retain fractional coordinates instead of rounding to the move grid.
 	const lcMatrix44 Snapped = lcMatrix44Translation(lcVector3(313.25f, 27.5f, 0));
-	Model->UpdateFreeMoveTool(Moving, Start, Snapped, true, false, false);
+	const lcPiecePlacementResult SnappedPlacement = lcPiecePlacementResult::FromPrimaryPiece(
+		lcPlacementPieceInfo{ Moving->mPieceData.Get(), Snapped, Moving->GetColorIndex() }, lcPlacementApplicationMode::TrainTrackConnection);
+	Model->UpdateFreeMoveTool(Moving, Start, SnappedPlacement, false);
 	QVERIFY(lcLength(Moving->mModelWorld.GetTranslation() - Snapped.GetTranslation()) < 0.001f);
 	QVERIFY(lcLength(Neighbour->mModelWorld.GetTranslation() - Snapped.GetTranslation() - Offset) < 0.001f);
 	const lcMatrix44 Released = lcMatrix44Translation(lcVector3(400, 40, 0));
-	Model->UpdateFreeMoveTool(Moving, Start, Released, false, false, false);
+	const lcPiecePlacementResult GridPlacement = lcPiecePlacementResult::FromPrimaryPiece(
+		lcPlacementPieceInfo{ Moving->mPieceData.Get(), Released, Moving->GetColorIndex() }, lcPlacementApplicationMode::Grid);
+	Model->UpdateFreeMoveTool(Moving, Start, GridPlacement, false);
 	QVERIFY(lcLength(Moving->mModelWorld.GetTranslation() - Released.GetTranslation()) < 0.001f);
 	QVERIFY(lcLength(Neighbour->mModelWorld.GetTranslation() - Released.GetTranslation() - Offset) < 0.001f);
 
 	// Rotating onto a connection moves the selected group as one rigid assembly.
 	const lcMatrix44 Rotated(lcMatrix33RotationZ(LC_PI / 2.0f), lcVector3(300, 100, 0));
-	Model->UpdateFreeMoveTool(Moving, Start, Rotated, true, false, false);
+	const lcPiecePlacementResult RotatedPlacement = lcPiecePlacementResult::FromPrimaryPiece(
+		lcPlacementPieceInfo{ Moving->mPieceData.Get(), Rotated, Moving->GetColorIndex() }, lcPlacementApplicationMode::TrainTrackConnection);
+	Model->UpdateFreeMoveTool(Moving, Start, RotatedPlacement, false);
 	QVERIFY(lcLength(Moving->mModelWorld.GetTranslation() - Rotated.GetTranslation()) < 0.001f);
 	QVERIFY(lcLength(Neighbour->mModelWorld.GetTranslation() - lcMul31(Offset, Rotated)) < 0.001f);
-	Model->UpdateFreeMoveTool(Moving, Start, Released, false, false, false);
+	Model->UpdateFreeMoveTool(Moving, Start, GridPlacement, false);
 	QVERIFY(lcLength(Moving->mModelWorld.GetTranslation() - Released.GetTranslation()) < 0.001f);
 	QVERIFY(lcLength(Neighbour->mModelWorld.GetTranslation() - Released.GetTranslation() - Offset) < 0.001f);
 	Model->EndMouseTool(lcTool::Move, Window.GetActiveView(), true);
@@ -4764,9 +4819,8 @@ void lcModelInstanceTests::TrainTrackDragSleepers()
 	QCOMPARE(Snap->AdditionalPieces[0].PieceData, SleeperData.Get());
 	QCOMPARE(Snap->AdditionalPieces[0].ColorIndex, lcGetColorIndex(0));
 	QCOMPARE(Snap->PrimaryPiece.ColorIndex, Moving->GetColorIndex());
-	const lcMatrix44 Snapped = Snap->PrimaryPiece.Transform;
 	Model->SetPreviewInsertPieceInfo(Snap->GetPreviewPieces(false));
-	Model->UpdateFreeMoveTool(Moving, Start, Snapped, true, false, false);
+	Model->UpdateFreeMoveTool(Moving, Start, *Snap, false);
 	QCOMPARE(Model->GetPreviewInsertPieceInfo().size(), size_t(1));
 	QCOMPARE(Model->GetPieces().size(), size_t(2));
 
@@ -4774,7 +4828,10 @@ void lcModelInstanceTests::TrainTrackDragSleepers()
 	{
 		QVERIFY(!Placement.GetTrainTrackSnapPlacement(*Model, Moving, lcMatrix44Translation(lcVector3(500, 0, 0)), SnapContext, 20));
 		Model->SetPreviewInsertPieceInfo({});
-		Model->UpdateFreeMoveTool(Moving, Start, lcMatrix44Translation(lcVector3(500, 0, 0)), false, false, false);
+		const lcMatrix44 Released = lcMatrix44Translation(lcVector3(500, 0, 0));
+		const lcPiecePlacementResult GridPlacement = lcPiecePlacementResult::FromPrimaryPiece(
+			lcPlacementPieceInfo{ Moving->mPieceData.Get(), Released, Moving->GetColorIndex() }, lcPlacementApplicationMode::Grid);
+		Model->UpdateFreeMoveTool(Moving, Start, GridPlacement, false);
 	}
 	Model->EndMouseTool(lcTool::Move, Window.GetActiveView(), Outcome != "cancel");
 	QVERIFY(Model->GetPreviewInsertPieceInfo().empty());

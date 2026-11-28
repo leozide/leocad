@@ -25,7 +25,7 @@ lcView* lcView::mLastFocusedView;
 std::vector<lcView*> lcView::mViews;
 
 lcView::lcView(lcViewType ViewType, lcModel* Model)
-	: mViewType(ViewType), mScene(new lcScene()), mModel(Model)
+	: mViewType(ViewType), mPiecePlacement(this), mScene(new lcScene()), mModel(Model)
 {
 	mContext = new lcContext();
 	mViews.push_back(this);
@@ -667,116 +667,20 @@ void lcView::UpdatePiecePreview()
 	lcModel* ActiveModel = GetActiveModel();
 
 	if (PreviewPieceData)
-		Placement = GetMouseInsertPieceInfo(false, true, PreviewPieceData, nullptr, mConnectionDragState);
+	{
+		const lcObjectRayTest ObjectRayTest = GetReadyPieceHit(PreviewPieceData, nullptr, false);
+
+		if (mDragState == lcDragState::Piece)
+			mPiecePlacement.SetInsertPieceData(PreviewPieceData);
+		else
+			mPiecePlacement.SetInsertOptions(lcPiecePlacementOptions{ PreviewPieceData, gMainWindow->mColorIndex, true, true, gMainWindow->GetRelativeTransform() });
+
+		Placement = mPiecePlacement.GetInsertPlacement(ObjectRayTest);
+	}
 	else
-		mConnectionDragState = lcConnectionDragState();
+		mPiecePlacement.Reset();
 
 	ActiveModel->SetPreviewInsertPieceInfo(Placement ? Placement->GetPreviewPieces(true) : std::vector<lcPlacementPieceInfo>());
-}
-
-std::optional<lcPiecePlacementResult> lcView::GetMouseInsertPieceInfo(bool IgnoreSelected, bool AllowNewPieces, const lcPieceDataRef& PieceData, lcPiece* MovingPiece, lcConnectionDragState& ConnectionDragState) const
-{
-	lcModel* ActiveModel = GetActiveModel();
-
-	const lcObjectRayTest ObjectRayTest = GetReadyPieceHit(PieceData, MovingPiece, IgnoreSelected);
-
-	if (ObjectRayTest.ObjectSection.Object)
-	{
-		lcPiece* MousePiece = reinterpret_cast<lcPiece*>(ObjectRayTest.ObjectSection.Object);
-		lcTrainTrackInfo* RayTrackInfo = MousePiece->mPieceData->GetTrainTrackInfo();
-		lcTrainTrackInfo* InfoTrackInfo = PieceData->GetTrainTrackInfo();
-
-		if (!MovingPiece && RayTrackInfo && InfoTrackInfo)
-		{
-			ActiveModel->UpdateTrainTrackConnections(MousePiece, IgnoreSelected);
-
-			lcVector3 ClosestPoint = ObjectRayTest.Start + lcNormalize(ObjectRayTest.End - ObjectRayTest.Start) * ObjectRayTest.Distance;
-			quint32 FocusSection = MousePiece->GetFocusSection();
-
-			std::vector<lcPlacementPieceInfo> TrainTracks = lcTrainTrackInfo::GetInsertPieceInfo(MousePiece, PieceData.Get(), gMainWindow->mColorIndex, FocusSection, AllowNewPieces, ClosestPoint);
-
-			std::optional<lcPiecePlacementResult> TrackPlacement = lcPiecePlacementResult::FromOrderedPieces(std::move(TrainTracks), lcPlacementApplicationMode::TrainTrackConnection);
-			if (TrackPlacement)
-				return TrackPlacement;
-		}
-
-		return GetSurfacePlacement(ObjectRayTest, PieceData, MovingPiece, ConnectionDragState);
-	}
-
-	return GetPlacementWithoutHit(ObjectRayTest, PieceData, MovingPiece, ConnectionDragState);
-}
-
-bool lcView::RetainConnectionPlacement(lcConnectionDragState& ConnectionDragState, const lcPieceData* InsertData) const
-{
-	const lcModel* ActiveModel = GetActiveModel();
-	const float DeviceScale = GetUIScale();
-	const lcVector2 Cursor(mMouseX / DeviceScale, mMouseY / DeviceScale);
-
-	if (ConnectionDragState.Pair && ConnectionDragState.IsWithinReleaseRadius(Cursor))
-	{
-		ActiveModel->RefreshConnectionPlacement(ConnectionDragState, InsertData);
-		return ConnectionDragState.Pair.has_value();
-	}
-
-	ConnectionDragState.Pair.reset();
-
-	return false;
-}
-
-std::optional<lcPiecePlacementResult> lcView::TryConnectionPlacement(const lcPieceDataRef& PieceData, lcPiece* MovingPiece, lcConnectionDragState& ConnectionDragState, const lcMatrix44& ProposedTransform, const lcPiece* SurfacePiece, bool HasSurfaceHit, const std::optional<lcStudTurnContext>& Turn, const lcObjectRayTest* PlacementRay) const
-{
-	lcModel* ActiveModel = GetActiveModel();
-	const float DeviceScale = GetUIScale();
-	const lcVector2 Cursor(mMouseX / DeviceScale, mMouseY / DeviceScale);
-
-	// The matcher reprojects the grip of a turned snap before checking its release radius.
-	if (ConnectionDragState.TurnAngle == 0.0f)
-		RetainConnectionPlacement(ConnectionDragState, MovingPiece ? nullptr : PieceData.Get());
-
-	const std::optional<std::pair<size_t, size_t>> PreviousPair = ConnectionDragState.Pair;
-	const float PreviousTurn = ConnectionDragState.TurnAngle;
-	const lcMatrix44 MovingToProposed = MovingPiece ? lcMul(lcMatrix44AffineInverse(MovingPiece->mModelWorld), ProposedTransform) : lcMatrix44Identity();
-	std::optional<lcConnectionSnapRay> SnapRay;
-	if (PlacementRay)
-	{
-		const lcVector3 ProposedGrab = ProposedTransform.GetTranslation() - (MovingPiece ? mMouseDownGrabOffset : lcVector3(0, 0, 0));
-		const lcPiece* HitPiece = static_cast<const lcPiece*>(PlacementRay->ObjectSection.Object);
-		SnapRay = lcConnectionSnapRay{ PlacementRay->Start, PlacementRay->End, ProposedGrab, PlacementRay->Distance, HitPiece, !MovingPiece && !HasSurfaceHit };
-	}
-
-	lcConnectionSnapContext Context
-	{
-		lcMul(lcMul(mActiveSubmodelTransform, GetWorldViewMatrix()), GetProjectionMatrix()),
-		lcVector2(mWidth / DeviceScale, mHeight / DeviceScale),
-		lcNormalize(lcMul30(GetWorldCameraDirection(), lcMatrix44AffineInverse(mActiveSubmodelTransform))),
-		SurfacePiece,
-		HasSurfaceHit,
-		Turn,
-		Cursor,
-		SnapRay
-	};
-
-	if (MovingPiece)
-		Context.RayAtPoint = [this](const lcVector3& Point)
-		{
-			const lcVector3 Screen = ProjectPoint(lcMul31(Point, mActiveSubmodelTransform));
-			const lcObjectRayTest Ray = RayTestAt(lcVector2(Screen.x, Screen.y), true, true);
-			return lcConnectionSnapRay{ Ray.Start, Ray.End, Point, Ray.Distance, static_cast<const lcPiece*>(Ray.ObjectSection.Object), false };
-		};
-
-	const lcPlacementPieceInfo ProposedInsert { PieceData.Get(), ProposedTransform, gMainWindow->mColorIndex };
-	const std::optional<lcMatrix44> Correction = ActiveModel->GetConnectionSnapTransform(MovingToProposed, Context, MovingPiece ? nullptr : &ProposedInsert, ConnectionDragState);
-
-	if (!Correction)
-		return std::nullopt;
-
-	ConnectionDragState.ProposalRotation = lcMatrix33(ProposedTransform);
-	ConnectionDragState.SnappedTransform = lcMul(ProposedTransform, *Correction);
-
-	if (ConnectionDragState.TurnAngle == 0.0f && (ConnectionDragState.IsClipSnap || ConnectionDragState.Pair != PreviousPair || PreviousTurn != 0.0f))
-		ConnectionDragState.ReleaseCenter = lcVector2(Cursor.x + ConnectionDragState.ScreenCorrection.x, Cursor.y + ConnectionDragState.ScreenCorrection.y);
-
-	return lcPiecePlacementResult::FromPrimaryPiece(lcPlacementPieceInfo{ PieceData.Get(), ConnectionDragState.SnappedTransform, gMainWindow->mColorIndex }, lcPlacementApplicationMode::Connection);
 }
 
 lcObjectRayTest lcView::GetReadyPieceHit(const lcPieceDataRef& PieceData, lcPiece* MovingPiece, bool IgnoreSelected) const
@@ -812,266 +716,6 @@ lcObjectRayTest lcView::GetReadyPieceHit(const lcPieceDataRef& PieceData, lcPiec
 	}
 
 	return ObjectRayTest;
-}
-
-std::optional<lcPiecePlacementResult> lcView::TryStudPlacementOnFace(const lcObjectRayTest& ObjectRayTest, const lcStudMatingFace& MatingFace, const lcPieceDataRef& PieceData, lcPiece* MovingPiece, lcConnectionDragState& ConnectionDragState, const lcMatrix33& PlacementRotation, float PlacementOffset) const
-{
-	const lcMatrix44& SurfaceTransform = ObjectRayTest.PieceRayTest.Transform;
-	const lcPiece* MousePiece = static_cast<const lcPiece*>(ObjectRayTest.ObjectSection.Object);
-	const lcMatrix33 NoRotation = lcMatrix33Identity();
-	const lcMatrix33 GrabRotation = MovingPiece ? lcConnectionInfo::GetStudAxisRotation(PlacementRotation, lcVector3(SurfaceTransform[2])) : NoRotation;
-	const lcVector3 FacePoint = lcMul31(lcVector3(0, 0, MatingFace.PlaneZ), SurfaceTransform);
-	const lcVector3 FaceDirection = lcNormalize(lcVector3(SurfaceTransform[2]));
-	const lcStudType TargetType = MatingFace.IsTop ? lcStudType::Male : lcStudType::Female;
-
-	auto TryMatingPose = [&](const lcMatrix33& Rotation)
-	{
-		const lcMatrix33 SnapRotation = lcMul(PlacementRotation, Rotation);
-
-		if (MovingPiece && ConnectionDragState.Pair && !lcMatrix33Similar(ConnectionDragState.ProposalRotation, SnapRotation))
-			ConnectionDragState.Pair.reset();
-
-		const lcVector3 GrabOffset = MovingPiece ? lcMul(mMouseDownGrabOffset, Rotation) : lcVector3(0, 0, 0);
-		const lcMatrix44 ProposedTransform = lcConnectionInfo::GetStudMatingTransform(MatingFace, SurfaceTransform, SnapRotation, GrabOffset, PlacementOffset, PieceData->GetConnections());
-		std::optional<lcStudTurnContext> Turn;
-		if (MovingPiece)
-			Turn = lcStudTurnContext{ ProposedTransform.GetTranslation() - GrabOffset, FacePoint, FaceDirection, TargetType };
-
-		return TryConnectionPlacement(PieceData, MovingPiece, ConnectionDragState, ProposedTransform, MousePiece, true, Turn, &ObjectRayTest);
-	};
-
-	const bool CanTryTilt = MovingPiece && !lcIsZero(GrabRotation[2] - NoRotation[2]);
-	const bool RetainedTilt = CanTryTilt && ConnectionDragState.Pair &&
-		lcMatrix33Similar(ConnectionDragState.ProposalRotation, lcMul(PlacementRotation, GrabRotation)) &&
-		!lcMatrix33Similar(ConnectionDragState.ProposalRotation, PlacementRotation);
-	const std::optional<lcPiecePlacementResult> Snap = TryMatingPose(RetainedTilt ? GrabRotation : NoRotation);
-	if (Snap || !CanTryTilt)
-		return Snap;
-
-	return TryMatingPose(RetainedTilt ? NoRotation : GrabRotation);
-}
-
-std::optional<lcPiecePlacementResult> lcView::GetSurfacePlacement(const lcObjectRayTest& ObjectRayTest, const lcPieceDataRef& PieceData, lcPiece* MovingPiece, lcConnectionDragState& ConnectionDragState) const
-{
-	lcModel* ActiveModel = GetActiveModel();
-	const bool AllowConnectionSnap = !MovingPiece || (mTrackButton == lcTrackButton::Left && !gMainWindow->GetSeparateTransform());
-	const lcMatrix33 StartRotation = MovingPiece ? lcMatrix33(mMouseDownTransform) : lcMatrix33Identity();
-	const lcBoundingBox& BoundingBox = MovingPiece ? MovingPiece->GetBoundingBox() : PieceData->GetBoundingBox();
-
-	const lcMatrix44& SurfaceTransform = ObjectRayTest.PieceRayTest.Transform;
-	const lcVector3& Face = ObjectRayTest.PieceRayTest.Plane;
-	const lcPieceData* SurfacePieceData = ObjectRayTest.PieceRayTest.PieceData;
-	const lcConnections* SurfaceConnections = SurfacePieceData && !SurfacePieceData->GetConnections().empty() ?
-		&SurfacePieceData->GetConnections() : nullptr;
-	const lcPiece* MousePiece = static_cast<const lcPiece*>(ObjectRayTest.ObjectSection.Object);
-	lcVector3 Position = Face;
-	int FaceAxis = 2;
-	float FaceSign = Face.z;
-
-	if (Face.x != 0.0f)
-	{
-		FaceAxis = 0;
-		FaceSign = Face.x;
-	}
-	else if (Face.y != 0.0f)
-	{
-		FaceAxis = 1;
-		FaceSign = Face.y;
-	}
-
-	std::optional<lcStudMatingFace> MatingFace;
-	bool HasVerticalStuds = false;
-	const lcMatrix44 ModelToSurface = lcMatrix44AffineInverse(SurfaceTransform);
-
-	if (AllowConnectionSnap && SurfaceConnections)
-	{
-		const lcVector3 RayDirection = lcNormalize(ObjectRayTest.End - ObjectRayTest.Start);
-		const lcVector3 HitPoint = ObjectRayTest.Start + RayDirection * ObjectRayTest.Distance;
-		Position = lcMul31(HitPoint, ModelToSurface);
-		const lcVector3 LocalRayDirection = lcMul30(RayDirection, ModelToSurface);
-		const lcBoundingBox& SurfaceBounds = SurfacePieceData->GetBoundingBox();
-
-		MatingFace = lcConnectionInfo::FindStudMatingFace(*SurfaceConnections, Position, LocalRayDirection, ObjectRayTest.Distance, SurfaceBounds, HasVerticalStuds);
-		if (MatingFace)
-		{
-			FaceAxis = 2;
-			FaceSign = MatingFace->IsTop ? 1.0f : -1.0f;
-			Position = MatingFace->Point;
-			Position.z = MatingFace->IsTop ? SurfaceBounds.Max.z : SurfaceBounds.Min.z;
-		}
-		else if (HasVerticalStuds)
-		{
-			// Follow the pointer horizontally along a side while keeping the parts level.
-			Position[FaceAxis] = Face[FaceAxis];
-			if (FaceAxis != 2)
-				Position.z = Face.z;
-		}
-		else
-			Position = Face;
-	}
-
-	const lcMatrix33 PlacementRotation = MovingPiece ? StartRotation : lcMatrix33(SurfaceTransform);
-
-	float PlacementOffset = FaceSign > 0.0f ? fabsf(BoundingBox.Min[FaceAxis]) : (FaceSign < 0.0f ? -fabsf(BoundingBox.Max[FaceAxis]) : 0.0f);
-
-	if (HasVerticalStuds && FaceSign != 0.0f)
-	{
-		// Measure the moving part's extent along the contact normal in its proposed orientation.
-		const lcVector3 SurfaceAxis(SurfaceTransform[FaceAxis]);
-		PlacementOffset = 0.0f;
-
-		for (int AxisIndex = 0; AxisIndex < 3; AxisIndex++)
-		{
-			const float Component = lcDot(PlacementRotation[AxisIndex], SurfaceAxis);
-			const float NearBound = FaceSign * Component >= 0.0f ? BoundingBox.Min[AxisIndex] : BoundingBox.Max[AxisIndex];
-			PlacementOffset -= Component * NearBound;
-		}
-	}
-
-	Position[FaceAxis] += PlacementOffset;
-
-	const lcVector3 LocalGrabOffset = MovingPiece && AllowConnectionSnap ? lcMul30(mMouseDownGrabOffset, ModelToSurface) : lcVector3(0, 0, 0);
-	if (HasVerticalStuds)
-	{
-		// The contact face controls the depth. The grab offset controls motion along it.
-		for (int Axis = 0; Axis < 2; Axis++)
-			if (Axis != FaceAxis)
-				Position[Axis] += LocalGrabOffset[Axis];
-	}
-
-	if (MatingFace)
-	{
-		std::optional<lcPiecePlacementResult> Snap = TryStudPlacementOnFace(ObjectRayTest, *MatingFace, PieceData, MovingPiece, ConnectionDragState, PlacementRotation, PlacementOffset);
-		if (Snap)
-			return Snap;
-	}
-	if (AllowConnectionSnap)
-	{
-		lcVector3 ProposedPosition = Position;
-		if (!HasVerticalStuds)
-		{
-			const lcVector3 RayDirection = lcNormalize(ObjectRayTest.End - ObjectRayTest.Start);
-			const lcVector3 HitPoint = ObjectRayTest.Start + RayDirection * ObjectRayTest.Distance;
-			ProposedPosition = lcMul31(HitPoint, ModelToSurface) + LocalGrabOffset;
-			ProposedPosition[FaceAxis] = Position[FaceAxis];
-
-			// Keep the grab point in the ordinary placement too, with the existing contact height.
-			if (MovingPiece)
-			{
-				Position.x = ProposedPosition.x;
-				Position.y = ProposedPosition.y;
-			}
-		}
-
-		std::optional<lcPiecePlacementResult> Snap = TryConnectionPlacement(PieceData, MovingPiece, ConnectionDragState, lcMatrix44(PlacementRotation, lcMul31(ProposedPosition, SurfaceTransform)), MatingFace ? nullptr : MousePiece, true, std::nullopt, &ObjectRayTest);
-		if (Snap)
-			return Snap;
-	}
-
-	const float ContactCoordinate = Position[FaceAxis];
-
-	if (gMainWindow->GetRelativeTransform())
-		Position = lcMul31(ActiveModel->SnapPosition(Position), SurfaceTransform);
-	else
-		Position = ActiveModel->SnapPosition(lcMul31(Position, SurfaceTransform));
-
-	const bool UsePlacementTransform = HasVerticalStuds && FaceSign != 0.0f;
-	if (UsePlacementTransform)
-	{
-		// Grid rounding can change the depth on a tilted face. Keep it on the contact plane.
-		lcVector3 LocalPosition = lcMul31(Position, ModelToSurface);
-		LocalPosition[FaceAxis] = ContactCoordinate;
-		if (FaceAxis != 2)
-			LocalPosition.z = Face.z;
-
-		Position = lcMul31(LocalPosition, SurfaceTransform);
-	}
-
-	const lcMatrix44 WorldMatrix(PlacementRotation, Position);
-
-	const lcPlacementApplicationMode ApplicationMode = UsePlacementTransform ? lcPlacementApplicationMode::PlacementTransform : lcPlacementApplicationMode::Grid;
-	return lcPiecePlacementResult::FromPrimaryPiece(lcPlacementPieceInfo{ PieceData.Get(), WorldMatrix, gMainWindow->mColorIndex }, ApplicationMode);
-}
-
-std::optional<lcPiecePlacementResult> lcView::GetPlacementWithoutHit(const lcObjectRayTest& ObjectRayTest, const lcPieceDataRef& PieceData, lcPiece* MovingPiece, lcConnectionDragState& ConnectionDragState) const
-{
-	lcModel* ActiveModel = GetActiveModel();
-	const bool AllowConnectionSnap = !MovingPiece || (mTrackButton == lcTrackButton::Left && !gMainWindow->GetSeparateTransform());
-	const lcMatrix33 StartRotation = MovingPiece ? lcMatrix33(mMouseDownTransform) : lcMatrix33Identity();
-	const lcBoundingBox& BoundingBox = MovingPiece ? MovingPiece->GetBoundingBox() : PieceData->GetBoundingBox();
-
-	const bool RetainedInsert = !MovingPiece && RetainConnectionPlacement(ConnectionDragState, PieceData.Get());
-	if (RetainedInsert && !ConnectionDragState.IsClipSnap)
-		return lcPiecePlacementResult::FromPrimaryPiece(lcPlacementPieceInfo{ PieceData.Get(), ConnectionDragState.SnappedTransform, gMainWindow->mColorIndex }, lcPlacementApplicationMode::Connection);
-
-	const std::vector<lcConnection>& Connections = PieceData->GetConnections();
-	if (!MovingPiece && std::any_of(Connections.begin(), Connections.end(), [](const lcConnection& Connection)
-	{
-		return lcConnectionInfo::CanSnapToRay(Connection);
-	}))
-	{
-		const lcMatrix44 Proposed(StartRotation, ObjectRayTest.Start);
-		std::optional<lcPiecePlacementResult> Snap = TryConnectionPlacement(PieceData, nullptr, ConnectionDragState, Proposed, nullptr, false, std::nullopt, &ObjectRayTest);
-		if (Snap)
-			return Snap;
-	}
-
-	if (RetainedInsert && ConnectionDragState.Pair)
-		return lcPiecePlacementResult::FromPrimaryPiece(lcPlacementPieceInfo{ PieceData.Get(), ConnectionDragState.SnappedTransform, gMainWindow->mColorIndex }, lcPlacementApplicationMode::Connection);
-
-	const std::array<lcVector3, 2> ClickPoints = { ObjectRayTest.Start, ObjectRayTest.End };
-
-	if (MovingPiece && AllowConnectionSnap)
-	{
-		// Keep the mating depth across a face edge while the pointer remains in the release radius.
-		const bool Retained = RetainConnectionPlacement(ConnectionDragState, nullptr) && lcMatrix33Similar(lcMatrix33(ConnectionDragState.SnappedTransform), StartRotation);
-		const lcVector3 GrabStart = (Retained ? ConnectionDragState.SnappedTransform : mMouseDownTransform).GetTranslation() - mMouseDownGrabOffset;
-		const lcVector3 DragNormal = Retained ? ConnectionDragState.Stationary[ConnectionDragState.Pair->second].Connection.Direction : lcVector3(0, 0, 1);
-		const lcVector3 ViewDirection = lcMul30(GetWorldCameraDirection(), lcMatrix44AffineInverse(mActiveSubmodelTransform));
-		lcVector3 ProposedPosition;
-
-		if (!lcLineSegmentPlaneIntersection(&ProposedPosition, ClickPoints[0], ClickPoints[1], lcVector4(DragNormal, -lcDot(DragNormal, GrabStart))) &&
-			!lcLineSegmentPlaneIntersection(&ProposedPosition, ClickPoints[0], ClickPoints[1], lcVector4(ViewDirection, -lcDot(ViewDirection, GrabStart))))
-		{
-			ProposedPosition = lcMul31(UnprojectPoint(lcVector3((float)mMouseX, (float)mMouseY, 0.9f)), lcMatrix44AffineInverse(mActiveSubmodelTransform));
-		}
-
-		std::optional<lcPiecePlacementResult> Snap = TryConnectionPlacement(PieceData, MovingPiece, ConnectionDragState, lcMatrix44(StartRotation, ProposedPosition + mMouseDownGrabOffset), nullptr, false, std::nullopt, &ObjectRayTest);
-		if (Snap)
-			return Snap;
-
-		ConnectionDragState.Pair.reset();
-	}
-
-	lcVector3 Intersection;
-	const lcVector3 GrabOffset = MovingPiece && AllowConnectionSnap ? mMouseDownGrabOffset : lcVector3(0, 0, 0);
-
-	if (lcLineSegmentPlaneIntersection(&Intersection, ClickPoints[0], ClickPoints[1], lcVector4(0, 0, 1, BoundingBox.Min.z)))
-	{
-		Intersection.x += GrabOffset.x;
-		Intersection.y += GrabOffset.y;
-		Intersection = ActiveModel->SnapPosition(Intersection);
-		return lcPiecePlacementResult::FromPrimaryPiece(lcPlacementPieceInfo{ PieceData.Get(), lcMatrix44(StartRotation, Intersection), gMainWindow->mColorIndex }, lcPlacementApplicationMode::Grid);
-	}
-
-	lcVector3 Position;
-
-	if (!ActiveModel->GetFocusPosition(Position))
-		Position = ActiveModel->GetSelectionOrModelCenter();
-
-	lcVector3 FrontVector = lcMul30(GetWorldCameraDirection(), lcMatrix44AffineInverse(mActiveSubmodelTransform));
-
-	if (lcLineSegmentPlaneIntersection(&Intersection, ClickPoints[0], ClickPoints[1], lcVector4(FrontVector, -lcDot(FrontVector, Position))))
-	{
-		const lcVector3 PlaneNormal = lcNormalize(FrontVector);
-		Intersection += GrabOffset - lcDot(GrabOffset, PlaneNormal) * PlaneNormal;
-		Intersection = ActiveModel->SnapPosition(Intersection);
-		return lcPiecePlacementResult::FromPrimaryPiece(lcPlacementPieceInfo{ PieceData.Get(), lcMatrix44(StartRotation, Intersection), gMainWindow->mColorIndex }, lcPlacementApplicationMode::Grid);
-	}
-
-	const lcVector3 FallbackPosition = lcMul31(UnprojectPoint(lcVector3((float)mMouseX, (float)mMouseY, 0.9f)), lcMatrix44AffineInverse(mActiveSubmodelTransform));
-
-	return lcPiecePlacementResult::FromPrimaryPiece(lcPlacementPieceInfo{ PieceData.Get(), lcMatrix44(StartRotation, FallbackPosition + GrabOffset), gMainWindow->mColorIndex }, lcPlacementApplicationMode::Grid);
 }
 
 lcVector3 lcView::GetCameraLightInsertPosition() const
@@ -2412,8 +2056,16 @@ float lcView::GetOverlayScale() const
 
 void lcView::BeginDrag(lcDragState DragState)
 {
-	mConnectionDragState = lcConnectionDragState();
+	mPiecePlacement.Reset();
+
+	if (DragState == lcDragState::Piece)
+	{
+		const lcPieceDataRef PieceData = gMainWindow->GetInsertPieceData();
+		mPiecePlacement.SetInsertOptions(lcPiecePlacementOptions{ PieceData, gMainWindow->mColorIndex, true, true, gMainWindow->GetRelativeTransform() });
+	}
+
 	mDragState = DragState;
+
 	UpdateTrackTool();
 }
 
@@ -2438,7 +2090,7 @@ void lcView::EndDrag(bool Accept)
 		}
 	}
 
-	mConnectionDragState = lcConnectionDragState();
+	mPiecePlacement.Reset();
 	mDragState = lcDragState::None;
 	UpdateTrackTool();
 
@@ -2988,7 +2640,7 @@ void lcView::UpdateTrackTool()
 	}
 
 	if (mTrackTool == lcTrackTool::Insert && NewTrackTool != lcTrackTool::Insert)
-		mConnectionDragState = lcConnectionDragState();
+		mPiecePlacement.Reset();
 
 	mTrackTool = NewTrackTool;
 	mTrackToolSection = NewTrackSection;
@@ -3102,13 +2754,13 @@ lcVector3 lcView::GetTrackballPoint(int x, int y) const
 
 void lcView::StartTracking(lcTrackButton TrackButton)
 {
-	mConnectionDragState = lcConnectionDragState();
+	mPiecePlacement.Reset();
 	mTrackButton = TrackButton;
 	mTrackUpdated = false;
 	mMouseDownX = mMouseX;
 	mMouseDownY = mMouseY;
-	mMouseDownGrabOffset = lcVector3(0, 0, 0);
-	mTrainTrackDragPlane.reset();
+	lcVector3 GrabOffset(0, 0, 0);
+	std::optional<lcVector4> TrackPlane;
 	mCameraRotationAngle = 0.0f;
 	lcTool Tool = GetCurrentTool();
 	lcModel* ActiveModel = GetActiveModel();
@@ -3138,7 +2790,7 @@ void lcView::StartTracking(lcTrackButton TrackButton)
 				if (GrabRay.ObjectSection.Object == mMouseDownPiece)
 				{
 					const lcVector3 GrabPosition = GrabRay.Start + lcNormalize(GrabRay.End - GrabRay.Start) * GrabRay.Distance;
-					mMouseDownGrabOffset = mMouseDownTransform.GetTranslation() - GrabPosition;
+					GrabOffset = mMouseDownTransform.GetTranslation() - GrabPosition;
 				}
 			}
 
@@ -3171,7 +2823,21 @@ void lcView::StartTracking(lcTrackButton TrackButton)
 					Plane = lcVector4(Normal, -lcDot(Normal, GrabPosition));
 				}
 
-				mTrainTrackDragPlane = Plane;
+				TrackPlane = Plane;
+			}
+
+			if (mTrackTool == lcTrackTool::MoveXYZ && mMouseDownPiece)
+			{
+				const lcPiecePlacementOptions Options
+				{
+					mMouseDownPiece->mPieceData,
+					gMainWindow->mColorIndex,
+					false,
+					mTrackButton == lcTrackButton::Left && !gMainWindow->GetSeparateTransform(),
+					gMainWindow->GetRelativeTransform()
+				};
+
+			    mPiecePlacement.BeginDrag(mMouseDownPiece, mMouseDownTransform, GrabOffset, TrackPlane, Options);
 			}
 
 			if (mTrackTool == lcTrackTool::RotateX || mTrackTool == lcTrackTool::RotateY || mTrackTool == lcTrackTool::RotateZ || mTrackTool == lcTrackTool::RotateCamera)
@@ -3245,7 +2911,7 @@ void lcView::StopTracking(bool Accept)
 	if (mTrackButton == lcTrackButton::None)
 		return;
 
-	mConnectionDragState = lcConnectionDragState();
+	mPiecePlacement.Reset();
 
 	lcTool Tool = GetCurrentTool();
 	lcModel* ActiveModel = GetActiveModel();
@@ -3332,7 +2998,6 @@ void lcView::StopTracking(bool Accept)
 	}
 
 	mTrackButton = lcTrackButton::None;
-	mTrainTrackDragPlane.reset();
 	UpdateTrackTool();
 	ActiveModel->UpdateAllViews();
 }
@@ -3377,7 +3042,7 @@ void lcView::OnButtonDown(lcTrackButton TrackButton)
 			if (!ActiveModel->InsertPieceToolClicked())
 				break;
 
-			mConnectionDragState = lcConnectionDragState();
+			mPiecePlacement.Reset();
 
 			if ((mMouseModifiers & Qt::ControlModifier) == 0)
 				gMainWindow->SetTool(lcTool::Select);
@@ -3815,10 +3480,11 @@ void lcView::OnMouseMove()
 			{
 				if (mMouseDownPiece->mPieceData->GetTrainTrackInfo())
 				{
-					if (!mTrainTrackDragPlane)
+					const lcPlacementDrag* Drag = mPiecePlacement.GetDrag();
+					if (!Drag || !Drag->TrackPlane)
 						return;
 
-					const lcVector4& Plane = mTrainTrackDragPlane.value();
+					const lcVector4& Plane = Drag->TrackPlane.value();
 					lcVector3 Intersection, MoveStart;
 
 					if (lcLineSegmentPlaneIntersection(&Intersection, CurrentStart, CurrentEnd, Plane) && lcLineSegmentPlaneIntersection(&MoveStart, MouseDownStart, MouseDownEnd, Plane))
@@ -3829,8 +3495,8 @@ void lcView::OnMouseMove()
 							Distance = lcMul30(Distance, lcMatrix44AffineInverse(mActiveSubmodelTransform));
 
 						// Preserve the grabbed point and test endpoints before rounding movement to the grid.
-						lcMatrix44 Transform = mMouseDownTransform;
-						Transform.SetTranslation(mMouseDownTransform.GetTranslation() + Distance);
+						lcMatrix44 Transform = Drag->StartTransform;
+						Transform.SetTranslation(Drag->StartTransform.GetTranslation() + Distance);
 						std::optional<lcPiecePlacementResult> Placement = GetTrainTrackSnapInfo(mMouseDownPiece, Transform);
 						lcPlacementApplicationMode ApplicationMode = lcPlacementApplicationMode::Grid;
 
@@ -3840,25 +3506,30 @@ void lcView::OnMouseMove()
 							ApplicationMode = Placement->ApplicationMode;
 						}
 						else
-							Transform.SetTranslation(mMouseDownTransform.GetTranslation() + ActiveModel->SnapPosition(Distance));
+							Transform.SetTranslation(Drag->StartTransform.GetTranslation() + ActiveModel->SnapPosition(Distance));
 
 						ActiveModel->SetPreviewInsertPieceInfo(Placement ? Placement->GetPreviewPieces(false) : std::vector<lcPlacementPieceInfo>());
 						bool IsConnection;
 						bool UsePlacementTransform;
 						lcPiecePlacementResult::GetLegacyApplicationFlags(ApplicationMode, IsConnection, UsePlacementTransform);
-						ActiveModel->UpdateFreeMoveTool(mMouseDownPiece, mMouseDownTransform, Transform, IsConnection, mTrackButton != lcTrackButton::Left, UsePlacementTransform);
+						ActiveModel->UpdateFreeMoveTool(Drag->Piece, Drag->StartTransform, Transform, IsConnection, mTrackButton != lcTrackButton::Left, UsePlacementTransform);
 					}
 				}
 				else
 				{
-					const std::optional<lcPiecePlacementResult> Placement = GetMouseInsertPieceInfo(true, false, mMouseDownPiece->mPieceData, mMouseDownPiece, mConnectionDragState);
+					const lcPlacementDrag* Drag = mPiecePlacement.GetDrag();
+					if (!Drag)
+						return;
+
+					const lcObjectRayTest ObjectRayTest = GetReadyPieceHit(Drag->Piece->mPieceData, Drag->Piece, true);
+					const std::optional<lcPiecePlacementResult> Placement = mPiecePlacement.GetDragPlacement(ObjectRayTest);
 
 					if (Placement)
 					{
 						bool IsConnection;
 						bool UsePlacementTransform;
 						lcPiecePlacementResult::GetLegacyApplicationFlags(Placement->ApplicationMode, IsConnection, UsePlacementTransform);
-						ActiveModel->UpdateFreeMoveTool(mMouseDownPiece, mMouseDownTransform, Placement->PrimaryPiece.Transform, IsConnection, mTrackButton != lcTrackButton::Left, UsePlacementTransform);
+						ActiveModel->UpdateFreeMoveTool(Drag->Piece, Drag->StartTransform, Placement->PrimaryPiece.Transform, IsConnection, mTrackButton != lcTrackButton::Left, UsePlacementTransform);
 					}
 				}
 			}

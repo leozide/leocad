@@ -307,10 +307,10 @@ public:
 	void RefreshConnectionPlacement();
 	bool ShouldDrawInsertPreview() const;
 	std::optional<lcPiecePlacementResult> GetTrainTrackSnapInfo(lcPiece* MovingPiece, const lcMatrix44& MovingTransform) const;
-	std::optional<lcPiecePlacementResult> GetMouseInsertPieceInfo(bool IgnoreSelected, bool AllowNewPieces, const lcPieceDataRef& PieceData, lcPiece* MovingPiece, lcConnectionDragState& ConnectionDragState) const;
 	lcVector3 GetCameraLightInsertPosition() const;
 	void GetRayUnderPointer(lcVector3& Start, lcVector3& End) const;
 	lcObjectRayTest RayTest(bool PiecesOnly, bool IgnoreSelected) const;
+	lcObjectRayTest RayTestAt(const lcVector2& Screen, bool PiecesOnly, bool IgnoreSelected) const;
 	lcObjectSection FindObjectUnderPointer(bool PiecesOnly, bool IgnoreSelected) const;
 	std::vector<lcObject*> FindObjectsInBox(float x1, float y1, float x2, float y2) const;
 
@@ -389,14 +389,12 @@ protected:
 	lcCursor mCursor = lcCursor::Default;
 
 	lcDragState mDragState;
-	lcConnectionDragState mConnectionDragState;
+	lcPiecePlacement mPiecePlacement;
 	quint64 mPreviewConnectionsRevision = 0;
 	bool mTrackToolFromOverlay;
 	quint32 mTrackToolSection = ~0U;
 	lcMatrix44 mMouseDownTransform;
-	lcVector3 mMouseDownGrabOffset = lcVector3(0, 0, 0);
 	lcPiece* mMouseDownPiece = nullptr;
-	std::optional<lcVector4> mTrainTrackDragPlane;
 	int mPanX = 0;
 	int mPanY = 0;
 
@@ -430,10 +428,4 @@ protected:
 
 private:
 	lcObjectRayTest GetReadyPieceHit(const lcPieceDataRef& PieceData, lcPiece* MovingPiece, bool IgnoreSelected) const;
-	bool RetainConnectionPlacement(lcConnectionDragState& ConnectionDragState, const lcPieceData* InsertData) const;
-	std::optional<lcPiecePlacementResult> TryConnectionPlacement(const lcPieceDataRef& PieceData, lcPiece* MovingPiece, lcConnectionDragState& ConnectionDragState, const lcMatrix44& ProposedTransform, const lcPiece* SurfacePiece, bool HasSurfaceHit, const std::optional<lcStudTurnContext>& Turn, const lcObjectRayTest* PlacementRay) const;
-	lcObjectRayTest RayTestAt(const lcVector2& Screen, bool PiecesOnly, bool IgnoreSelected) const;
-	std::optional<lcPiecePlacementResult> TryStudPlacementOnFace(const lcObjectRayTest& ObjectRayTest, const lcStudMatingFace& MatingFace, const lcPieceDataRef& PieceData, lcPiece* MovingPiece, lcConnectionDragState& ConnectionDragState, const lcMatrix33& PlacementRotation, float PlacementOffset) const;
-	std::optional<lcPiecePlacementResult> GetSurfacePlacement(const lcObjectRayTest& ObjectRayTest, const lcPieceDataRef& PieceData, lcPiece* MovingPiece, lcConnectionDragState& ConnectionDragState) const;
-	std::optional<lcPiecePlacementResult> GetPlacementWithoutHit(const lcObjectRayTest& ObjectRayTest, const lcPieceDataRef& PieceData, lcPiece* MovingPiece, lcConnectionDragState& ConnectionDragState) const;
 };

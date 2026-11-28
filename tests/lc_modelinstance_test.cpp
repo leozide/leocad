@@ -69,10 +69,22 @@ struct lcModelInstanceTestSleepers
 	~lcModelInstanceTestSleepers() { lcModelInstanceTestTrackInfo::mSleepers = std::move(Previous); }
 };
 
-static bool HasConnectionPlacement(const std::optional<lcPiecePlacementResult>& Placement)
+static std::optional<lcPreviewInsertPieceInfo> UpdateInsertPreview(lcMainWindow* Window, lcView* View, lcModel* Model, const lcPieceDataRef& PieceData)
 {
-	return Placement && (Placement->ApplicationMode == lcPlacementApplicationMode::Connection ||
-		Placement->ApplicationMode == lcPlacementApplicationMode::TrainTrackConnection);
+	Window->SetInsertPieceData(PieceData.Get());
+	View->UpdatePiecePreview();
+	const std::vector<lcPreviewInsertPieceInfo>& Preview = Model->GetPreviewInsertPieceInfo();
+	return Preview.empty() ? std::nullopt : std::optional<lcPreviewInsertPieceInfo>(Preview.back());
+}
+
+static std::optional<lcPreviewInsertPieceInfo> UpdateInsertPreview(lcMainWindow& Window, lcView* View, lcModel* Model, const lcPieceDataRef& PieceData)
+{
+	return UpdateInsertPreview(&Window, View, Model, PieceData);
+}
+
+static bool HasConnectionPlacement(const std::optional<lcPreviewInsertPieceInfo>& Placement)
+{
+	return Placement && !lcMatrix33Similar(lcMatrix33(Placement->Transform), lcMatrix33Identity());
 }
 
 class lcModelInstanceTests : public QObject
@@ -1063,6 +1075,9 @@ void lcModelInstanceTests::ConnectionPlacementRefreshesPublishedConnections()
 	const std::optional<lcMatrix44> InsertCorrection = Model->GetConnectionSnapTransform(lcMatrix44Identity(), Context, &Insert, InsertState);
 	const std::optional<lcMatrix44> DragCorrection = Model->GetConnectionSnapTransform(Move, Context, nullptr, DragState);
 	QVERIFY(InsertCorrection && DragCorrection);
+	QVERIFY(InsertState.Pair);
+	const lcConnectionDragState::EndpointId RetainedTarget = InsertState.Stationary[InsertState.Pair->second].GetId();
+	QVERIFY(RetainedTarget.Piece == Bar);
 	const lcMatrix44 Seated = lcMul(Insert.Transform, *InsertCorrection);
 	QVERIFY(lcLengthSquared(lcMul31(Proposal, *DragCorrection) - Seated.GetTranslation()) < 0.001f);
 	QVERIFY(lcLengthSquared(Seated.GetTranslation() - lcVector3(3, 0, 0)) < 0.001f);
@@ -1087,90 +1102,92 @@ void lcModelInstanceTests::ConnectionPlacementRefreshesPublishedConnections()
 	// The authored bar extends past the test mesh and the clip has an open throat.
 	PointAt(lcVector3(25, 2, 0));
 	QVERIFY(!View->FindObjectUnderPointer(true, false).Object);
-	lcConnectionDragState BarRayState;
-	const std::optional<lcPiecePlacementResult> ClipOnBar = View->GetMouseInsertPieceInfo(false, true, Clip, nullptr, BarRayState);
+	const std::optional<lcPreviewInsertPieceInfo> ClipOnBar = UpdateInsertPreview(Window, View, Model, Clip);
 	QVERIFY(HasConnectionPlacement(ClipOnBar));
-	const lcMatrix44& ClipTransform = ClipOnBar->PrimaryPiece.Transform;
+	const lcMatrix44& ClipTransform = ClipOnBar->Transform;
 	QVERIFY(fabsf(ClipTransform.GetTranslation().x - 25.0f) < 1.0f);
 	QVERIFY(fabsf(ClipTransform.GetTranslation().y) < 0.001f);
 	QVERIFY(fabsf(ClipTransform[2].x) > 0.99f);
 
 	PointAt(lcVector3(26, 2, 0));
 	QVERIFY(!View->FindObjectUnderPointer(true, false).Object);
-	const std::optional<lcPiecePlacementResult> Following = View->GetMouseInsertPieceInfo(false, true, Clip, nullptr, BarRayState);
+	const std::optional<lcPreviewInsertPieceInfo> Following = UpdateInsertPreview(Window, View, Model, Clip);
 	QVERIFY(HasConnectionPlacement(Following));
-	QVERIFY(Following->PrimaryPiece.Transform.GetTranslation().x > ClipTransform.GetTranslation().x + 0.3f);
+	QVERIFY(Following->Transform.GetTranslation().x > ClipTransform.GetTranslation().x + 0.3f);
 
 	PointAt(lcVector3(26, 3.7f, 0));
-	QVERIFY(HasConnectionPlacement(View->GetMouseInsertPieceInfo(false, true, Clip, nullptr, BarRayState)));
+	QVERIFY(HasConnectionPlacement(UpdateInsertPreview(Window, View, Model, Clip)));
 	PointAt(lcVector3(26, 4.3f, 0));
-	lcConnectionDragState FreshOutside;
-	QVERIFY(!HasConnectionPlacement(View->GetMouseInsertPieceInfo(false, true, Clip, nullptr, FreshOutside)));
-	const std::optional<lcPiecePlacementResult> Retained = View->GetMouseInsertPieceInfo(false, true, Clip, nullptr, BarRayState);
+	View->EndDrag(false);
+	QVERIFY(!HasConnectionPlacement(UpdateInsertPreview(Window, View, Model, Clip)));
+	PointAt(lcVector3(26, 3.7f, 0));
+	QVERIFY(HasConnectionPlacement(UpdateInsertPreview(Window, View, Model, Clip)));
+	PointAt(lcVector3(26, 4.3f, 0));
+	const std::optional<lcPreviewInsertPieceInfo> Retained = UpdateInsertPreview(Window, View, Model, Clip);
 	QVERIFY(HasConnectionPlacement(Retained));
 
 	const lcPieceDataRef Unused = Scope.Library->AcquirePieceData("unused.dat", nullptr, lcAcquirePieceDataFlag::None);
 	QVERIFY(Unused && Scope.Library->WaitForPieceData(Unused));
 	QVERIFY(!Unused->GetConnections().empty());
-	QVERIFY(Model->IsConnectionPlacementCurrent(BarRayState, Clip.Get()));
-	QVERIFY(HasConnectionPlacement(View->GetMouseInsertPieceInfo(false, true, Clip, nullptr, BarRayState)));
+	QVERIFY(HasConnectionPlacement(UpdateInsertPreview(Window, View, Model, Clip)));
 
 	QVERIFY(Scope.Library->WaitForPieceData(Late->mPieceData));
 	lcConnection LateClip = Clip->GetConnections().front();
 	const lcMatrix33 AlongBar = lcMatrix33FromAxisAngle(lcVector3(0, 1, 0), LC_PI * 0.5f);
 	LateClip.Frame = lcMatrix44(AlongBar, lcVector3(20, 0, 0));
 	Late->mPieceData->SetConnections(lcConnections{ LateClip });
-	QVERIFY(!Model->IsConnectionPlacementCurrent(BarRayState, Clip.Get()));
-	const std::optional<lcPiecePlacementResult> AfterPublication = View->GetMouseInsertPieceInfo(false, true, Clip, nullptr, BarRayState);
+	Model->RefreshConnectionPlacement(InsertState, Clip.Get());
+	QVERIFY(InsertState.Pair);
+	QVERIFY(InsertState.Stationary[InsertState.Pair->second].GetId() == RetainedTarget);
+	const std::optional<lcPreviewInsertPieceInfo> AfterPublication = UpdateInsertPreview(Window, View, Model, Clip);
 	QVERIFY(HasConnectionPlacement(AfterPublication));
-	QVERIFY(lcLengthSquared(AfterPublication->PrimaryPiece.Transform.GetTranslation() - Retained->PrimaryPiece.Transform.GetTranslation()) < 0.001f);
-	QVERIFY(BarRayState.Pair && BarRayState.Stationary[BarRayState.Pair->second].Piece == Bar);
+	QVERIFY(lcLengthSquared(AfterPublication->Transform.GetTranslation() - Retained->Transform.GetTranslation()) < 0.001f);
 
 	LateClip.Frame.SetTranslation(lcVector3(81, 0, 0));
 	Late->mPieceData->SetConnections(lcConnections{ LateClip });
-	QVERIFY(!HasConnectionPlacement(View->GetMouseInsertPieceInfo(false, true, Clip, nullptr, BarRayState)));
+	QVERIFY(!HasConnectionPlacement(UpdateInsertPreview(Window, View, Model, Clip)));
 	Late->mPieceData->SetConnections(lcConnections());
 
 	for (const lcVector3& Miss : { lcVector3(45, 0, 0), lcVector3(25, 6, 0) })
 	{
 		PointAt(Miss);
-		lcConnectionDragState MissState;
-		QVERIFY(!HasConnectionPlacement(View->GetMouseInsertPieceInfo(false, true, Clip, nullptr, MissState)));
+		View->EndDrag(false);
+		QVERIFY(!HasConnectionPlacement(UpdateInsertPreview(Window, View, Model, Clip)));
 	}
 
 	PointAt(lcVector3(80, 2, 0));
 	QVERIFY(!View->FindObjectUnderPointer(true, false).Object);
-	lcConnectionDragState ClipRayState;
-	const std::optional<lcPiecePlacementResult> BarInClip = View->GetMouseInsertPieceInfo(false, true, Bar->mPieceData, nullptr, ClipRayState);
+	View->EndDrag(false);
+	const std::optional<lcPreviewInsertPieceInfo> BarInClip = UpdateInsertPreview(Window, View, Model, Bar->mPieceData);
 	QVERIFY(HasConnectionPlacement(BarInClip));
-	const lcMatrix44& BarTransform = BarInClip->PrimaryPiece.Transform;
+	const lcMatrix44& BarTransform = BarInClip->Transform;
 	QVERIFY(fabsf(BarTransform.GetTranslation().x - 80.0f) < 0.001f);
 	QVERIFY(fabsf(BarTransform[0].z) > 0.99f);
 
 	PointAt(lcVector3(85.5f, 0, 0));
 	QCOMPARE(View->FindObjectUnderPointer(true, false).Object, static_cast<lcObject*>(MovingClip));
-	lcConnectionDragState RimState;
-	QVERIFY(HasConnectionPlacement(View->GetMouseInsertPieceInfo(false, true, Bar->mPieceData, nullptr, RimState)));
+	View->EndDrag(false);
+	QVERIFY(HasConnectionPlacement(UpdateInsertPreview(Window, View, Model, Bar->mPieceData)));
 
 	PointAt(lcVector3(160, 0, 0));
 	QCOMPARE(View->FindObjectUnderPointer(true, false).Object, static_cast<lcObject*>(Model->GetPieces()[3].get()));
-	lcConnectionDragState CoveredState;
-	QVERIFY(!HasConnectionPlacement(View->GetMouseInsertPieceInfo(false, true, Bar->mPieceData, nullptr, CoveredState)));
+	View->EndDrag(false);
+	QVERIFY(!HasConnectionPlacement(UpdateInsertPreview(Window, View, Model, Bar->mPieceData)));
 
 	Camera.SetViewpoint(lcVector3(160, -200, 0), lcVector3(160, 0, 0), lcVector3(0, 0, 1));
 	View->SetCamera(&Camera, true);
 	PointAt(lcVector3(160, 0, 0));
 	QCOMPARE(View->FindObjectUnderPointer(true, false).Object, static_cast<lcObject*>(Model->GetPieces()[3].get()));
-	lcConnectionDragState SideCoverState;
-	QVERIFY(!HasConnectionPlacement(View->GetMouseInsertPieceInfo(false, true, Bar->mPieceData, nullptr, SideCoverState)));
+	View->EndDrag(false);
+	QVERIFY(!HasConnectionPlacement(UpdateInsertPreview(Window, View, Model, Bar->mPieceData)));
 	Camera.SetViewpoint(lcVector3(0, 0, 200), lcVector3(0, 0, 0), lcVector3(0, 1, 0));
 	View->SetCamera(&Camera, true);
 
 	PointAt(lcVector3(80, 2, 0));
 	Blocker->SetHidden(false);
 	QCOMPARE(View->FindObjectUnderPointer(true, false).Object, static_cast<lcObject*>(Blocker));
-	lcConnectionDragState BlockedState;
-	QVERIFY(!HasConnectionPlacement(View->GetMouseInsertPieceInfo(false, true, Bar->mPieceData, nullptr, BlockedState)));
+	View->EndDrag(false);
+	QVERIFY(!HasConnectionPlacement(UpdateInsertPreview(Window, View, Model, Bar->mPieceData)));
 	Blocker->SetHidden(true);
 
 	const lcVector3 Screen = View->ProjectPoint(lcVector3(3, 0, 0));
@@ -1204,6 +1221,15 @@ void lcModelInstanceTests::ConnectionPlacementRefreshesPublishedConnections()
 	View->OnLeftButtonUp();
 	QCOMPARE(Model->GetPieces().size(), size_t(6));
 	QVERIFY(lcMatrix33Similar(lcMatrix33(Model->GetPieces().back()->mModelWorld), lcMatrix33(Preview)));
+
+	View->BeginDrag(lcDragState::Piece);
+	Window.SetInsertPieceData(Plain.Get());
+	View->UpdatePiecePreview();
+	QCOMPARE(Model->GetPreviewInsertPieceInfo().front().PieceData.Get(), Plain.Get());
+	Window.SetInsertPieceData(Clip.Get());
+	View->UpdatePiecePreview();
+	QCOMPARE(Model->GetPreviewInsertPieceInfo().front().PieceData.Get(), Clip.Get());
+	View->EndDrag(false);
 
 	Model->SetSelectionAndFocusAction({ Bar }, nullptr, LC_PIECE_SECTION_POSITION, lcSelectionMode::Single);
 	Window.SetTool(lcTool::Select);
@@ -1534,21 +1560,19 @@ void lcModelInstanceTests::AxleConnectionPlacementThroughBore()
 	PointAt(Bore);
 	QVERIFY(!View->RayTest(true, false).ObjectSection.Object);
 
-	lcConnectionDragState InsertState;
-	const std::optional<lcPiecePlacementResult> Preview = View->GetMouseInsertPieceInfo(false, true, Shaft->mPieceData, nullptr, InsertState);
+	const std::optional<lcPreviewInsertPieceInfo> Preview = UpdateInsertPreview(Window, View, Model, Shaft->mPieceData);
 	QVERIFY(HasConnectionPlacement(Preview));
-	QVERIFY(lcLengthSquared(Preview->PrimaryPiece.Transform.GetTranslation() - Bore) < 0.01f);
-	QVERIFY(fabsf(lcDot(lcVector3(Preview->PrimaryPiece.Transform[0]), Axis)) > 0.999f);
+	QVERIFY(lcLengthSquared(Preview->Transform.GetTranslation() - Bore) < 0.01f);
+	QVERIFY(fabsf(lcDot(lcVector3(Preview->Transform[0]), Axis)) > 0.999f);
 
 	PointAt(Bore + lcVector3(0, 0, 10));
-	lcConnectionDragState FreshState;
-	QVERIFY(!HasConnectionPlacement(View->GetMouseInsertPieceInfo(false, true, Shaft->mPieceData, nullptr, FreshState)));
+	QVERIFY(!HasConnectionPlacement(UpdateInsertPreview(Window, View, Model, Shaft->mPieceData)));
 
 	Blocker->SetHidden(false);
 	PointAt(Bore);
 	QCOMPARE(View->FindObjectUnderPointer(true, false).Object, static_cast<lcObject*>(Blocker));
-	FreshState = lcConnectionDragState();
-	QVERIFY(!HasConnectionPlacement(View->GetMouseInsertPieceInfo(false, true, Shaft->mPieceData, nullptr, FreshState)));
+	View->EndDrag(false);
+	QVERIFY(!HasConnectionPlacement(UpdateInsertPreview(Window, View, Model, Shaft->mPieceData)));
 	Blocker->SetHidden(true);
 
 	const lcVector3 Eye(45, -200, 100);
@@ -1556,8 +1580,8 @@ void lcModelInstanceTests::AxleConnectionPlacementThroughBore()
 	View->SetCamera(&Camera, true);
 	const lcVector3 NearRim = Bore + lcVector3(0, 0, 3.5f);
 	PointAt(NearRim);
-	FreshState = lcConnectionDragState();
-	QVERIFY(HasConnectionPlacement(View->GetMouseInsertPieceInfo(false, true, Shaft->mPieceData, nullptr, FreshState)));
+	View->EndDrag(false);
+	QVERIFY(HasConnectionPlacement(UpdateInsertPreview(Window, View, Model, Shaft->mPieceData)));
 	Camera.SetViewpoint(Eye, Bore, lcVector3(0, 0, 1));
 	View->SetCamera(&Camera, true);
 
@@ -1691,15 +1715,15 @@ void lcModelInstanceTests::TechnicPinConnectionPlacementThroughBore()
 		PointAt(Bore);
 		QVERIFY(!View->RayTest(true, false).ObjectSection.Object);
 
-		lcConnectionDragState InsertState;
-		const std::optional<lcPiecePlacementResult> Preview = View->GetMouseInsertPieceInfo(false, true, Pin->mPieceData, nullptr, InsertState);
+		View->EndDrag(false);
+		const std::optional<lcPreviewInsertPieceInfo> Preview = UpdateInsertPreview(Window, View, Model, Pin->mPieceData);
 		QVERIFY(HasConnectionPlacement(Preview));
-		CheckSeat(Preview->PrimaryPiece.Transform, Side);
+		CheckSeat(Preview->Transform, Side);
 
-		lcConnectionDragState AxleState;
-		const std::optional<lcPiecePlacementResult> AxlePreview = View->GetMouseInsertPieceInfo(false, true, Axle, nullptr, AxleState);
+		View->EndDrag(false);
+		const std::optional<lcPreviewInsertPieceInfo> AxlePreview = UpdateInsertPreview(Window, View, Model, Axle);
 		QVERIFY(HasConnectionPlacement(AxlePreview));
-		const lcMatrix44 AxleTransform = AxlePreview->PrimaryPiece.Transform;
+		const lcMatrix44 AxleTransform = AxlePreview->Transform;
 		QVERIFY(lcLengthSquared(AxleTransform.GetTranslation() - Bore) < 0.1f);
 		QVERIFY(fabsf(AxleTransform[0].y) > 0.999f);
 
@@ -1707,7 +1731,7 @@ void lcModelInstanceTests::TechnicPinConnectionPlacementThroughBore()
 			lcMul(lcMatrix44Translation(lcVector3(0, 0, -100)), lcMatrix44Ortho(-100, 100, -100, 100, 1, 200)),
 			lcVector2(200, 200), lcVector3(0, 0, -1), Model->GetPieces()[0].get(), true
 		};
-		lcPlacementPieceInfo Slide = AxlePreview->PrimaryPiece;
+		lcPlacementPieceInfo Slide{ AxlePreview->PieceData.Get(), AxlePreview->Transform, AxlePreview->ColorIndex };
 		const lcVector3 SlidPosition = Bore + lcVector3(0, Side * 17.0f, 0);
 		Slide.Transform.SetTranslation(SlidPosition + lcVector3(0, 0, 1));
 		lcConnectionDragState SlideState;
@@ -1735,8 +1759,8 @@ void lcModelInstanceTests::TechnicPinConnectionPlacementThroughBore()
 		View->SetCamera(&Camera, true);
 		PointAt(Bore);
 		QCOMPARE(View->FindObjectUnderPointer(true, false).Object, static_cast<lcObject*>(Model->GetPieces()[0].get()));
-		lcConnectionDragState TopState;
-		QVERIFY(!HasConnectionPlacement(View->GetMouseInsertPieceInfo(false, true, Pin->mPieceData, nullptr, TopState)));
+		View->EndDrag(false);
+		QVERIFY(!HasConnectionPlacement(UpdateInsertPreview(Window, View, Model, Pin->mPieceData)));
 	}
 }
 
@@ -5998,11 +6022,11 @@ void lcModelInstanceTests::RepeatedInstances()
 	View->SetMousePosition(600, 300);
 	const lcVector3 WorldFallback = View->UnprojectPoint(lcVector3(600, 300, 0.9f));
 	const lcVector3 LocalFallback = lcMul31(WorldFallback, lcMatrix44AffineInverse(View->GetActiveSubmodelTransform()));
-	lcConnectionDragState ConnectionDragState;
-	const std::optional<lcPiecePlacementResult> Insert = View->GetMouseInsertPieceInfo(false, true, Leaf->mPieceData, nullptr, ConnectionDragState);
+	lcModel* ActiveModel = View->GetActiveModel();
+	const std::optional<lcPreviewInsertPieceInfo> Insert = UpdateInsertPreview(Window, View, ActiveModel, Leaf->mPieceData);
 	QVERIFY(Insert);
-	QVERIFY(Insert->AdditionalPieces.empty());
-	QVERIFY(lcLength(Insert->PrimaryPiece.Transform.GetTranslation() - LocalFallback) < 0.01f);
+	QCOMPARE(ActiveModel->GetPreviewInsertPieceInfo().size(), size_t(1));
+	QVERIFY(lcLength(Insert->Transform.GetTranslation() - LocalFallback) < 0.01f);
 
 	for (const std::unique_ptr<lcPiece>& Piece : A->GetPieces())
 		Piece->SetHidden(false);

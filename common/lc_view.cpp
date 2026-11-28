@@ -24,7 +24,7 @@ lcView* lcView::mLastFocusedView;
 std::vector<lcView*> lcView::mViews;
 
 lcView::lcView(lcViewType ViewType, lcModel* Model)
-	: mViewType(ViewType), mPiecePlacement(this), mScene(new lcScene()), mModel(Model)
+	: mViewType(ViewType), mPlacementSolver(this), mScene(new lcScene()), mModel(Model)
 {
 	mContext = new lcContext();
 	mViews.push_back(this);
@@ -647,7 +647,7 @@ bool lcView::ShouldDrawInsertPreview() const
 void lcView::UpdatePiecePreview()
 {
 	const lcPieceDataRef PreviewPieceData(gMainWindow->GetInsertPieceData());
-	std::optional<lcPiecePlacementResult> Placement;
+	std::optional<lcPlacementResult> Placement;
 	lcModel* ActiveModel = GetActiveModel();
 
 	if (PreviewPieceData)
@@ -655,14 +655,14 @@ void lcView::UpdatePiecePreview()
 		const lcObjectRayTest ObjectRayTest = GetReadyPieceHit(PreviewPieceData, nullptr, false);
 
 		if (mDragState == lcDragState::Piece)
-			mPiecePlacement.SetInsertPieceData(PreviewPieceData);
+			mPlacementSolver.SetInsertPieceData(PreviewPieceData);
 		else
-			mPiecePlacement.SetInsertOptions(lcPiecePlacementOptions{ PreviewPieceData, gMainWindow->mColorIndex, true, true, gMainWindow->GetRelativeTransform() });
+			mPlacementSolver.SetInsertOptions(lcPlacementOptions{ PreviewPieceData, gMainWindow->mColorIndex, true, true, gMainWindow->GetRelativeTransform() });
 
-		Placement = mPiecePlacement.GetInsertPlacement(ObjectRayTest);
+		Placement = mPlacementSolver.GetInsertPlacement(ObjectRayTest);
 	}
 	else
-		mPiecePlacement.Reset();
+		mPlacementSolver.Reset();
 
 	ActiveModel->SetPreviewInsertPieceInfo(Placement ? Placement->GetPreviewPieces(true) : std::vector<lcPlacementPieceInfo>());
 }
@@ -2040,12 +2040,12 @@ float lcView::GetOverlayScale() const
 
 void lcView::BeginDrag(lcDragState DragState)
 {
-	mPiecePlacement.Reset();
+	mPlacementSolver.Reset();
 
 	if (DragState == lcDragState::Piece)
 	{
 		const lcPieceDataRef PieceData = gMainWindow->GetInsertPieceData();
-		mPiecePlacement.SetInsertOptions(lcPiecePlacementOptions{ PieceData, gMainWindow->mColorIndex, true, true, gMainWindow->GetRelativeTransform() });
+		mPlacementSolver.SetInsertOptions(lcPlacementOptions{ PieceData, gMainWindow->mColorIndex, true, true, gMainWindow->GetRelativeTransform() });
 	}
 
 	mDragState = DragState;
@@ -2074,7 +2074,7 @@ void lcView::EndDrag(bool Accept)
 		}
 	}
 
-	mPiecePlacement.Reset();
+	mPlacementSolver.Reset();
 	mDragState = lcDragState::None;
 	UpdateTrackTool();
 
@@ -2624,7 +2624,7 @@ void lcView::UpdateTrackTool()
 	}
 
 	if (mTrackTool == lcTrackTool::Insert && NewTrackTool != lcTrackTool::Insert)
-		mPiecePlacement.Reset();
+		mPlacementSolver.Reset();
 
 	mTrackTool = NewTrackTool;
 	mTrackToolSection = NewTrackSection;
@@ -2738,7 +2738,7 @@ lcVector3 lcView::GetTrackballPoint(int x, int y) const
 
 void lcView::StartTracking(lcTrackButton TrackButton)
 {
-	mPiecePlacement.Reset();
+	mPlacementSolver.Reset();
 	mTrackButton = TrackButton;
 	mTrackUpdated = false;
 	mMouseDownX = mMouseX;
@@ -2812,7 +2812,7 @@ void lcView::StartTracking(lcTrackButton TrackButton)
 
 			if (mTrackTool == lcTrackTool::MoveXYZ && mMouseDownPiece)
 			{
-				const lcPiecePlacementOptions Options
+				const lcPlacementOptions Options
 				{
 					mMouseDownPiece->mPieceData,
 					gMainWindow->mColorIndex,
@@ -2821,7 +2821,7 @@ void lcView::StartTracking(lcTrackButton TrackButton)
 					gMainWindow->GetRelativeTransform()
 				};
 
-			    mPiecePlacement.BeginDrag(mMouseDownPiece, mMouseDownTransform, GrabOffset, TrackPlane, Options);
+			    mPlacementSolver.BeginDrag(mMouseDownPiece, mMouseDownTransform, GrabOffset, TrackPlane, Options);
 			}
 
 			if (mTrackTool == lcTrackTool::RotateX || mTrackTool == lcTrackTool::RotateY || mTrackTool == lcTrackTool::RotateZ || mTrackTool == lcTrackTool::RotateCamera)
@@ -2895,7 +2895,7 @@ void lcView::StopTracking(bool Accept)
 	if (mTrackButton == lcTrackButton::None)
 		return;
 
-	mPiecePlacement.Reset();
+	mPlacementSolver.Reset();
 
 	lcTool Tool = GetCurrentTool();
 	lcModel* ActiveModel = GetActiveModel();
@@ -3026,7 +3026,7 @@ void lcView::OnButtonDown(lcTrackButton TrackButton)
 			if (!ActiveModel->InsertPieceToolClicked())
 				break;
 
-			mPiecePlacement.Reset();
+			mPlacementSolver.Reset();
 
 			if ((mMouseModifiers & Qt::ControlModifier) == 0)
 				gMainWindow->SetTool(lcTool::Select);
@@ -3474,7 +3474,7 @@ void lcView::OnMouseMove()
 					};
 					const lcPlacementRay CurrentRay{ CurrentStart, CurrentEnd };
 					const lcPlacementRay MouseDownRay{ MouseDownStart, MouseDownEnd };
-					const std::optional<lcPiecePlacementResult> Placement = mPiecePlacement.GetTrainTrackDragPlacement(*ActiveModel,
+					const std::optional<lcPlacementResult> Placement = mPlacementSolver.GetTrainTrackDragPlacement(*ActiveModel,
 						CurrentRay, MouseDownRay, mActiveSubmodelTransform, SnapContext, 12.0f);
 
 					if (Placement)
@@ -3485,12 +3485,12 @@ void lcView::OnMouseMove()
 				}
 				else
 				{
-					const lcPlacementDrag* Drag = mPiecePlacement.GetDrag();
+					const lcPlacementDrag* Drag = mPlacementSolver.GetDrag();
 					if (!Drag)
 						return;
 
 					const lcObjectRayTest ObjectRayTest = GetReadyPieceHit(Drag->Piece->mPieceData, Drag->Piece, true);
-					const std::optional<lcPiecePlacementResult> Placement = mPiecePlacement.GetDragPlacement(ObjectRayTest);
+					const std::optional<lcPlacementResult> Placement = mPlacementSolver.GetDragPlacement(ObjectRayTest);
 
 					if (Placement)
 						ActiveModel->UpdateFreeMoveTool(Drag->Piece, Drag->StartTransform, *Placement, mTrackButton != lcTrackButton::Left);

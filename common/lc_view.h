@@ -5,7 +5,7 @@
 #include "lc_context.h"
 #include "lc_math.h"
 #include "lc_commands.h"
-#include "lc_pieceplacement.h"
+#include "lc_placement.h"
 #include "lc_result.h"
 
 enum class lcCameraProjection;
@@ -387,7 +387,7 @@ protected:
 	lcCursor mCursor = lcCursor::Default;
 
 	lcDragState mDragState;
-	lcPiecePlacement mPiecePlacement;
+	lcPlacementSolver mPlacementSolver;
 	quint64 mPreviewConnectionsRevision = 0;
 	bool mTrackToolFromOverlay;
 	quint32 mTrackToolSection = ~0U;

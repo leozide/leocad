@@ -4,7 +4,7 @@
 #include "lc_blenderpreferences.h"
 #include "lc_commandline.h"
 #include "lc_colors.h"
-#include "lc_pieceplacement.h"
+#include "lc_placement.h"
 #include "lc_connectionloader.h"
 #include "lc_context.h"
 #include "lc_findreplacewidget.h"
@@ -294,7 +294,7 @@ void lcModelInstanceTests::PlacementResultsPreservePrimaryAndPreviewOrder()
 		{ nullptr, lcMatrix44Translation(lcVector3(2, 0, 0)), 22 },
 		{ nullptr, lcMatrix44Translation(lcVector3(3, 0, 0)), 33 }
 	};
-	const std::optional<lcPiecePlacementResult> Placement = lcPiecePlacementResult::FromOrderedPieces(std::move(OrderedPieces), lcPlacementApplicationMode::TrainTrackConnection);
+	const std::optional<lcPlacementResult> Placement = lcPlacementResult::FromOrderedPieces(std::move(OrderedPieces), lcPlacementResultMode::TrainTrackConnection);
 	QVERIFY(Placement);
 	QCOMPARE(Placement->PrimaryPiece.ColorIndex, 33);
 	QCOMPARE(Placement->PrimaryPiece.Transform.GetTranslation().x, 3.0f);
@@ -307,7 +307,7 @@ void lcModelInstanceTests::PlacementResultsPreservePrimaryAndPreviewOrder()
 	QCOMPARE(InsertPreview[0].ColorIndex, 11);
 	QCOMPARE(InsertPreview[1].ColorIndex, 22);
 	QCOMPARE(InsertPreview[2].ColorIndex, 33);
-	QVERIFY(!lcPiecePlacementResult::FromOrderedPieces({}, lcPlacementApplicationMode::TrainTrackConnection));
+	QVERIFY(!lcPlacementResult::FromOrderedPieces({}, lcPlacementResultMode::TrainTrackConnection));
 }
 
 void lcModelInstanceTests::ConnectionCompatibility()
@@ -1028,13 +1028,13 @@ void lcModelInstanceTests::ConnectionPlacementRefreshesPublishedConnections()
 	QVERIFY(Bar->mPieceData->GetConnections().empty());
 
 	const lcVector3 Proposal(3, 5, 0);
-	const lcConnectionSnapContext Context{
+	const lcPlacementConnectionSnapContext Context{
 		lcMul(lcMatrix44Translation(lcVector3(0, 0, -100)), lcMatrix44Ortho(-100, 100, -100, 100, 1, 200)),
 		lcVector2(200, 200), lcVector3(0, 0, -1), Bar, true
 	};
 	const lcMatrix44 Move = lcMatrix44Translation(Proposal - MovingClip->mModelWorld.GetTranslation());
 	const lcPlacementPieceInfo Insert{ Clip.Get(), lcMatrix44Translation(Proposal), lcGetColorIndex(16) };
-	lcPiecePlacement InsertPlacement(nullptr), DragPlacement(nullptr);
+	lcPlacementSolver InsertPlacement(nullptr), DragPlacement(nullptr);
 	QVERIFY(!InsertPlacement.GetConnectionSnapTransform(*Model, lcMatrix44Identity(), Insert.Transform, Context, &Insert));
 	QVERIFY(!DragPlacement.GetConnectionSnapTransform(*Model, Move, lcMul(MovingClip->mModelWorld, Move), Context, nullptr));
 	QVERIFY(Scope.Library->WaitForPieceData(Bar->mPieceData));
@@ -1043,9 +1043,9 @@ void lcModelInstanceTests::ConnectionPlacementRefreshesPublishedConnections()
 	const std::optional<lcMatrix44> InsertCorrection = InsertPlacement.GetConnectionSnapTransform(*Model, lcMatrix44Identity(), Insert.Transform, Context, &Insert);
 	const std::optional<lcMatrix44> DragCorrection = DragPlacement.GetConnectionSnapTransform(*Model, Move, lcMul(MovingClip->mModelWorld, Move), Context, nullptr);
 	QVERIFY(InsertCorrection && DragCorrection);
-	const lcConnectionDragState& InsertState = InsertPlacement.GetConnectionState();
-	QVERIFY(InsertState.Pair);
-	const lcConnectionDragState::EndpointId RetainedTarget = InsertState.Stationary[InsertState.Pair->second].GetId();
+	const lcPlacementSnapState& InsertSnapState = InsertPlacement.GetSnapState();
+	QVERIFY(InsertSnapState.Pair);
+	const lcPlacementSnapState::EndpointId RetainedTarget = InsertSnapState.Stationary[InsertSnapState.Pair->second].GetId();
 	QVERIFY(RetainedTarget.Piece == Bar);
 	const lcMatrix44 Seated = lcMul(Insert.Transform, *InsertCorrection);
 	QVERIFY(lcLengthSquared(lcMul31(Proposal, *DragCorrection) - Seated.GetTranslation()) < 0.001f);
@@ -1106,8 +1106,8 @@ void lcModelInstanceTests::ConnectionPlacementRefreshesPublishedConnections()
 	LateClip.Frame = lcMatrix44(AlongBar, lcVector3(20, 0, 0));
 	Late->mPieceData->SetConnections(lcConnections{ LateClip });
 	InsertPlacement.RefreshConnectionPlacement(*Model, Clip.Get());
-	QVERIFY(InsertState.Pair);
-	QVERIFY(InsertState.Stationary[InsertState.Pair->second].GetId() == RetainedTarget);
+	QVERIFY(InsertSnapState.Pair);
+	QVERIFY(InsertSnapState.Stationary[InsertSnapState.Pair->second].GetId() == RetainedTarget);
 	const std::optional<lcPreviewInsertPieceInfo> AfterPublication = UpdateInsertPreview(Window, View, Model, Clip);
 	QVERIFY(HasConnectionPlacement(AfterPublication));
 	QVERIFY(lcLengthSquared(AfterPublication->Transform.GetTranslation() - Retained->Transform.GetTranslation()) < 0.001f);
@@ -1463,14 +1463,14 @@ void lcModelInstanceTests::TechnicPinConnectionPlacementThroughBore()
 		QVERIFY(lcLengthSquared(AxleTransform.GetTranslation() - Bore) < 0.1f);
 		QVERIFY(fabsf(AxleTransform[0].y) > 0.999f);
 
-		const lcConnectionSnapContext SlideContext{
+		const lcPlacementConnectionSnapContext SlideContext{
 			lcMul(lcMatrix44Translation(lcVector3(0, 0, -100)), lcMatrix44Ortho(-100, 100, -100, 100, 1, 200)),
 			lcVector2(200, 200), lcVector3(0, 0, -1), Model->GetPieces()[0].get(), true
 		};
 		lcPlacementPieceInfo Slide{ AxlePreview->PieceData.Get(), AxlePreview->Transform, AxlePreview->ColorIndex };
 		const lcVector3 SlidPosition = Bore + lcVector3(0, Side * 17.0f, 0);
 		Slide.Transform.SetTranslation(SlidPosition + lcVector3(0, 0, 1));
-		lcPiecePlacement Placement(nullptr);
+		lcPlacementSolver Placement(nullptr);
 		const std::optional<lcMatrix44> Correction = Placement.GetConnectionSnapTransform(*Model, lcMatrix44Identity(), Slide.Transform, SlideContext, &Slide);
 		QVERIFY(Correction);
 		QVERIFY(lcLengthSquared(lcMul31(Slide.Transform.GetTranslation(), *Correction) - SlidPosition) < 0.01f);
@@ -1644,12 +1644,12 @@ void lcModelInstanceTests::StudDragOccupiedContact()
 	QCOMPARE(Model->GetPieces().size(), size_t(3));
 	Model->GetPieces()[2]->SetSelected(true);
 
-	const lcConnectionSnapContext Context
+	const lcPlacementConnectionSnapContext Context
 	{
 		lcMul(lcMatrix44Translation(lcVector3(0, 0, -100)), lcMatrix44Ortho(-100, 100, -100, 100, 1, 200)),
 		lcVector2(1200, 1200), lcVector3(0, 0, -1), nullptr, false
 	};
-	lcPiecePlacement Placement(nullptr);
+	lcPlacementSolver Placement(nullptr);
 	const lcMatrix44 FirstMove = lcMatrix44Translation(lcVector3(-80, 0, 0));
 	const lcMatrix44 StartTransform = Model->GetPieces()[2]->mModelWorld;
 	QVERIFY(!Placement.GetConnectionSnapTransform(*Model, FirstMove, lcMul(StartTransform, FirstMove), Context, nullptr));
@@ -1679,13 +1679,13 @@ void lcModelInstanceTests::StudDragIncludesSelectedPieceOutsideStep()
 	Moving->SetSelected(true);
 	QVERIFY(!Moving->IsVisible(Model->GetCurrentStep()));
 
-	const lcConnectionSnapContext Context
+	const lcPlacementConnectionSnapContext Context
 	{
 		lcMul(lcMatrix44Translation(lcVector3(0, 0, -100)), lcMatrix44Ortho(-100, 100, -100, 100, 1, 200)),
 		lcVector2(600, 600), lcVector3(0, 0, -1), Model->GetPieces()[0].get(), true
 	};
 	const lcMatrix44 Proposed = lcMatrix44Translation(lcVector3(-99, 0, 0));
-	lcPiecePlacement Placement(nullptr);
+	lcPlacementSolver Placement(nullptr);
 	const lcMatrix44 ProposedAbsolute = lcMul(Moving->mModelWorld, Proposed);
 	const std::optional<lcMatrix44> Correction = Placement.GetConnectionSnapTransform(*Model, Proposed, ProposedAbsolute, Context, nullptr);
 	QVERIFY(Correction);
@@ -1719,13 +1719,13 @@ void lcModelInstanceTests::ConnectionInsertionTracksEditorVisibility()
 	Window.CreateWidgets();
 	Window.SetCurrentModelTab(Model, false);
 
-	const lcConnectionSnapContext Context
+	const lcPlacementConnectionSnapContext Context
 	{
 		lcMul(lcMatrix44Translation(lcVector3(0, 0, -100)), lcMatrix44Ortho(-100, 100, -100, 100, 1, 200)),
 		lcVector2(600, 600), lcVector3(0, 0, -1), Target, true
 	};
 	const lcPlacementPieceInfo Insert{ Target->mPieceData.Get(), lcMatrix44Translation(lcVector3(0, 0, 24)), lcGetColorIndex(16) };
-	lcPiecePlacement Placement(nullptr);
+	lcPlacementSolver Placement(nullptr);
 	QVERIFY(!Placement.GetConnectionSnapTransform(*Model, lcMatrix44Identity(), Insert.Transform, Context, &Insert));
 
 	Model->SetSelectionAndFocusAction({ Target }, nullptr, LC_PIECE_SECTION_POSITION, lcSelectionMode::Single);
@@ -1766,17 +1766,17 @@ void lcModelInstanceTests::ConnectionInsertionRefreshesAfterMergedMoves()
 	const lcModelTransformFlags Flags = lcModelTransformFlag::Checkpoint | lcModelTransformFlag::FirstMove;
 
 	Model->MoveSelectedObjects(lcVector3(0, 10, 0), Flags, lcModelHistoryEditMerge::KeyboardMove);
-	lcPiecePlacement Placement(nullptr);
+	lcPlacementSolver Placement(nullptr);
 	Placement.RefreshConnectionPlacement(*Model, InsertData);
-	const lcConnectionDragState& State = Placement.GetConnectionState();
-	QVERIFY(!State.Stationary.empty());
-	QCOMPARE(State.Stationary.front().Connection.Position.y, 10.0f);
+	const lcPlacementSnapState& SnapState = Placement.GetSnapState();
+	QVERIFY(!SnapState.Stationary.empty());
+	QCOMPARE(SnapState.Stationary.front().Connection.Position.y, 10.0f);
 
 	Model->MoveSelectedObjects(lcVector3(0, 50, 0), Flags, lcModelHistoryEditMerge::KeyboardMove);
 	QVERIFY(!Placement.IsConnectionPlacementCurrent(*Model, InsertData));
 	Placement.RefreshConnectionPlacement(*Model, InsertData);
-	QVERIFY(!State.Stationary.empty());
-	QCOMPARE(State.Stationary.front().Connection.Position.y, 60.0f);
+	QVERIFY(!SnapState.Stationary.empty());
+	QCOMPARE(SnapState.Stationary.front().Connection.Position.y, 60.0f);
 
 	Model->UndoAction();
 	QCOMPARE(Target->mModelWorld.GetTranslation().y, 0.0f);
@@ -1801,13 +1801,13 @@ void lcModelInstanceTests::StudDragShallowViewRetention()
 
 	const lcVector3 Eye(-100, 0, 44);
 	const lcVector3 Target(0, 0, 24);
-	lcConnectionSnapContext Context
+	lcPlacementConnectionSnapContext Context
 	{
 		lcMul(lcMatrix44LookAt(Eye, Target, lcVector3(0, 0, 1)), lcMatrix44Ortho(-100, 100, -100, 100, 1, 200)),
 		lcVector2(600, 600), lcNormalize(Target - Eye), Model->GetPieces()[0].get(), true
 	};
 
-	lcPiecePlacement Placement(nullptr), OtherPlacement(nullptr);
+	lcPlacementSolver Placement(nullptr), OtherPlacement(nullptr);
 	const lcMatrix44 InitialMove = lcMatrix44Translation(lcVector3(-100, 0, 0));
 	const lcMatrix44 StartTransform = Model->GetPieces()[1]->mModelWorld;
 	QVERIFY(Placement.GetConnectionSnapTransform(*Model, InitialMove, lcMul(StartTransform, InitialMove), Context, nullptr));
@@ -1822,7 +1822,7 @@ void lcModelInstanceTests::StudDragShallowViewRetention()
 	QVERIFY(lcLength(Retained->GetTranslation() - lcVector3(-10, 0, 0)) < 0.001f);
 
 	QVERIFY(!OtherPlacement.GetConnectionSnapTransform(*Model, AlongPlane, AlongPlaneAbsolute, Context, nullptr));
-	QVERIFY(Placement.GetConnectionState().Pair);
+	QVERIFY(Placement.GetSnapState().Pair);
 	QVERIFY(Placement.GetConnectionSnapTransform(*Model, AlongPlane, AlongPlaneAbsolute, Context, nullptr));
 	const lcMatrix44 OutsideMove = lcMatrix44Translation(lcVector3(-79, 0, 0));
 	QVERIFY(!Placement.GetConnectionSnapTransform(*Model, OutsideMove, lcMul(StartTransform, OutsideMove), Context, nullptr));
@@ -1857,13 +1857,13 @@ void lcModelInstanceTests::StudDragTurnsForMoreContacts()
 		int Count = 0;
 		for (const lcConnection& Connection : Connections)
 		{
-			const lcConnectionPoint Receiver(Connection, lcMatrix44Identity());
+			const lcPlacementConnectionPoint Receiver(Connection, lcMatrix44Identity());
 			if (Receiver.Type != lcStudType::Female)
 				continue;
 
 			for (const lcConnection& Other : Connections)
 			{
-				const lcConnectionPoint Stud(Other, lcMatrix44Identity());
+				const lcPlacementConnectionPoint Stud(Other, lcMatrix44Identity());
 				if (Stud.Type == lcStudType::Male &&
 					lcLengthSquared(lcMul31(Receiver.Position, Pose) - lcMul31(Stud.Position, TargetTransform)) < 0.0001f)
 				{
@@ -1924,23 +1924,23 @@ void lcModelInstanceTests::StudDragTurnsForMoreContacts()
 
 	const lcMatrix44 Seated = lcMul(lcMatrix44Translation(lcVector3(0, 0, 24)), TargetTransform);
 	QCOMPARE(CountContacts(Seated), 8);
-	const lcConnectionSnapContext Context
+	const lcPlacementConnectionSnapContext Context
 	{
 		lcMul(lcMatrix44LookAt(lcVector3(190, 60, 300), lcVector3(190, 60, 0), lcVector3(0, 1, 0)),
 			lcMatrix44Ortho(-100, 100, -100, 100, 1, 400)),
 		lcVector2(600, 600), lcVector3(0, 0, -1), Model->GetPieces()[0].get(), true,
-		lcStudTurnContext{ Seated.GetTranslation(), TargetTransform.GetTranslation(), lcVector3(0, 0, 1), lcStudType::Male },
+		lcPlacementStudTurnContext{ Seated.GetTranslation(), TargetTransform.GetTranslation(), lcVector3(0, 0, 1), lcStudType::Male },
 		lcVector2(300, 300)
 	};
 	Model->GetPieces()[1]->SetSelected(true);
-	lcPiecePlacement Placement(nullptr);
+	lcPlacementSolver Placement(nullptr);
 	const lcMatrix44 MovingToSeated = lcMul(lcMatrix44AffineInverse(Start), Seated);
 	const std::optional<lcMatrix44> Correction = Placement.GetConnectionSnapTransform(*Model, MovingToSeated, Seated, Context, nullptr);
 	QVERIFY(Correction);
 	QVERIFY(lcMatrix33Similar(lcMatrix33(*Correction), lcMatrix33Identity()));
 	QVERIFY(lcLengthSquared(Correction->GetTranslation()) < 0.0001f);
-	QVERIFY(lcLengthSquared(Placement.GetConnectionState().SnappedTransform.GetTranslation() - Seated.GetTranslation()) < 0.0001f);
-	QVERIFY(lcMatrix33Similar(lcMatrix33(Placement.GetConnectionState().SnappedTransform), lcMatrix33(Seated)));
+	QVERIFY(lcLengthSquared(Placement.GetSnapState().SnappedTransform.GetTranslation() - Seated.GetTranslation()) < 0.0001f);
+	QVERIFY(lcMatrix33Similar(lcMatrix33(Placement.GetSnapState().SnappedTransform), lcMatrix33(Seated)));
 }
 
 void lcModelInstanceTests::StudDragTurnRetainsInAngledView()
@@ -1999,7 +1999,7 @@ void lcModelInstanceTests::StudDragTurnRetainsInAngledView()
 	const lcVector3 SeatedGrab = lcMul31(LocalGrab, Snapped);
 	const lcVector3 HoverScreen = View->ProjectPoint(HoverPoint);
 	const lcVector3 GrabScreen = View->ProjectPoint(SeatedGrab);
-	QVERIFY(fabsf(GrabScreen.y - HoverScreen.y) / DeviceScale > lcConnectionDragState::DefaultReleaseRadius);
+	QVERIFY(fabsf(GrabScreen.y - HoverScreen.y) / DeviceScale > lcPlacementSnapState::DefaultReleaseRadius);
 
 	PointAt(SeatedGrab);
 	QCOMPARE(View->FindObjectUnderPointer(true, true).Object, static_cast<const lcObject*>(Baseplate));
@@ -2010,7 +2010,7 @@ void lcModelInstanceTests::StudDragTurnRetainsInAngledView()
 	View->OnMouseWheel(8.0f / DeviceScale);
 	QVERIFY(View->IsTracking());
 	const lcVector3 ZoomedGrabScreen = View->ProjectPoint(SeatedGrab);
-	QVERIFY(fabsf(ZoomedGrabScreen.x - GrabScreen.x) / DeviceScale > lcConnectionDragState::DefaultReleaseRadius);
+	QVERIFY(fabsf(ZoomedGrabScreen.x - GrabScreen.x) / DeviceScale > lcPlacementSnapState::DefaultReleaseRadius);
 	PointAt(SeatedGrab);
 	QCOMPARE(View->FindObjectUnderPointer(true, true).Object, static_cast<const lcObject*>(Baseplate));
 	View->OnMouseMove();
@@ -2043,12 +2043,12 @@ void lcModelInstanceTests::StudDragBaseplateBenchmark()
 	lcPieceData* Brick = FixtureParts[0].Get();
 	QVERIFY(Brick);
 
-	const lcConnectionSnapContext Context
+	const lcPlacementConnectionSnapContext Context
 	{
 		lcMul(lcMatrix44Translation(lcVector3(0, 0, -1000)), lcMatrix44Ortho(-700, 700, -700, 700, 1, 2000)),
 		lcVector2(1400, 1400), lcVector3(0, 0, -1), Baseplate, true
 	};
-	lcPiecePlacement Placement(nullptr);
+	lcPlacementSolver Placement(nullptr);
 	lcPlacementPieceInfo Insert { Brick, lcMatrix44Identity(), lcGetColorIndex(16) };
 	size_t Matches = 0;
 	constexpr size_t Samples = 100;
@@ -4144,8 +4144,8 @@ void lcModelInstanceTests::TrainTrackDragSnap()
 			lcVector2(2000, 2000),
 			lcMul30(lcVector3(0, 0, -1), Parent)
 		};
-		lcPiecePlacement Placement(nullptr);
-		const std::optional<lcPiecePlacementResult> Snap = Placement.GetTrainTrackSnapPlacement(*Model, Moving, Proposed, SnapContext, Scenario == "zero-radius" ? 0.0f : 20.0f);
+		lcPlacementSolver Placement(nullptr);
+		const std::optional<lcPlacementResult> Snap = Placement.GetTrainTrackSnapPlacement(*Model, Moving, Proposed, SnapContext, Scenario == "zero-radius" ? 0.0f : 20.0f);
 		QCOMPARE(Snap.has_value(), Snaps);
 		QVERIFY(Moving->mModelWorld == Before);
 		if (Snap)
@@ -4213,8 +4213,8 @@ void lcModelInstanceTests::TrainTrackScreenSnap()
 		lcVector2(PhysicalViewport[2] / DeviceScale, PhysicalViewport[3] / DeviceScale),
 		lcVector3(0, 0, -1)
 	};
-	lcPiecePlacement Placement(nullptr);
-	const std::optional<lcPiecePlacementResult> Snap = Placement.GetTrainTrackSnapPlacement(*Model, Moving, Proposed, SnapContext, 12);
+	lcPlacementSolver Placement(nullptr);
+	const std::optional<lcPlacementResult> Snap = Placement.GetTrainTrackSnapPlacement(*Model, Moving, Proposed, SnapContext, 12);
 	QCOMPARE(Snap.has_value(), PixelGap < 12);
 	if (Snap)
 	{
@@ -4278,8 +4278,8 @@ void lcModelInstanceTests::TrainTrackSnapDepth()
 		lcMul(ModelToView, lcMatrix44Perspective(30, 2, 1, 4000)),
 		lcVector2(1200, 600), Direction
 	};
-	lcPiecePlacement Placement(nullptr);
-	const std::optional<lcPiecePlacementResult> Snap = Placement.GetTrainTrackSnapPlacement(*Model, Moving, Proposed, SnapContext, 12);
+	lcPlacementSolver Placement(nullptr);
+	const std::optional<lcPlacementResult> Snap = Placement.GetTrainTrackSnapPlacement(*Model, Moving, Proposed, SnapContext, 12);
 	QCOMPARE(Snap.has_value(), Scenario == "coplanar" || Scenario == "edge-on-near");
 }
 
@@ -4320,17 +4320,17 @@ void lcModelInstanceTests::TrainTrackDragPlacementSubmodelRotation()
 	const lcMatrix44 StartTransform(lcMatrix33Identity(), lcVector3(300, 400, 0));
 	Moving->Initialize(StartTransform, 1);
 	const lcVector4 TrackPlane(0, 0, 1, 0);
-	lcPiecePlacement Placement(nullptr);
-	Placement.BeginDrag(Moving, StartTransform, lcVector3(0, 0, 0), TrackPlane, lcPiecePlacementOptions{});
+	lcPlacementSolver Placement(nullptr);
+	Placement.BeginDrag(Moving, StartTransform, lcVector3(0, 0, 0), TrackPlane, lcPlacementOptions{});
 
 	const lcPlacementRay MouseDownRay{ lcVector3(100, 200, 100), lcVector3(100, 200, -100) };
 	const lcPlacementRay CurrentRay{ lcVector3(135, 215, 100), lcVector3(135, 215, -100) };
 	const lcMatrix44 ActiveSubmodelTransform(lcMatrix33RotationZ(LC_PI / 4.0f), lcVector3(900, -250, 0));
 	const lcTrainTrackSnapContext Context{ lcMatrix44Identity(), lcVector2(100, 100), lcVector3(0, 0, -1) };
-	const std::optional<lcPiecePlacementResult> Result = Placement.GetTrainTrackDragPlacement(*Model, CurrentRay, MouseDownRay,
+	const std::optional<lcPlacementResult> Result = Placement.GetTrainTrackDragPlacement(*Model, CurrentRay, MouseDownRay,
 		ActiveSubmodelTransform, Context, 12.0f);
 	QVERIFY(Result.has_value());
-	QCOMPARE(Result->ApplicationMode, lcPlacementApplicationMode::Grid);
+	QCOMPARE(Result->ResultMode, lcPlacementResultMode::Grid);
 
 	// The ray delta (35, 15, 0), converted by the inverse 45-degree rotation and rounded to 20-unit steps, is (40, -20, 0).
 	const lcVector3 ExpectedTranslation(340, 380, 0);
@@ -4373,26 +4373,26 @@ void lcModelInstanceTests::FreeMovePlacementModes()
 	Model->BeginMouseTool(lcTool::Move, Window.GetActiveView());
 
 	const lcMatrix44 RequestedTransform(lcMatrix33RotationZ(LC_PI / 2.0f), lcVector3(49, 30, 25));
-	const lcPiecePlacementResult GridPlacement = lcPiecePlacementResult::FromPrimaryPiece(
-		lcPlacementPieceInfo{ Moving->mPieceData.Get(), RequestedTransform, Moving->GetColorIndex() }, lcPlacementApplicationMode::Grid);
+	const lcPlacementResult GridPlacement = lcPlacementResult::FromPrimaryPiece(
+		lcPlacementPieceInfo{ Moving->mPieceData.Get(), RequestedTransform, Moving->GetColorIndex() }, lcPlacementResultMode::Grid);
 	Model->UpdateFreeMoveTool(Moving, StartTransform, GridPlacement, false);
 	QVERIFY(lcLength(Moving->mModelWorld.GetTranslation() - lcVector3(53, 33, 23)) < 0.001f);
 	QVERIFY(lcMatrix33Similar(lcMatrix33(Moving->mModelWorld), StartRotation));
 
-	const lcPiecePlacementResult RotatedPlacement = lcPiecePlacementResult::FromPrimaryPiece(
-		lcPlacementPieceInfo{ Moving->mPieceData.Get(), RequestedTransform, Moving->GetColorIndex() }, lcPlacementApplicationMode::PlacementTransform);
+	const lcPlacementResult RotatedPlacement = lcPlacementResult::FromPrimaryPiece(
+		lcPlacementPieceInfo{ Moving->mPieceData.Get(), RequestedTransform, Moving->GetColorIndex() }, lcPlacementResultMode::PlacementTransform);
 	Model->UpdateFreeMoveTool(Moving, StartTransform, RotatedPlacement, false);
 	QVERIFY(lcLength(Moving->mModelWorld.GetTranslation() - RequestedTransform.GetTranslation()) < 0.001f);
 	QVERIFY(lcMatrix33Similar(lcMatrix33(Moving->mModelWorld), lcMatrix33(RequestedTransform)));
 
-	const lcPiecePlacementResult RestorePlacement = lcPiecePlacementResult::FromPrimaryPiece(
-		lcPlacementPieceInfo{ Moving->mPieceData.Get(), StartTransform, Moving->GetColorIndex() }, lcPlacementApplicationMode::PlacementTransform);
+	const lcPlacementResult RestorePlacement = lcPlacementResult::FromPrimaryPiece(
+		lcPlacementPieceInfo{ Moving->mPieceData.Get(), StartTransform, Moving->GetColorIndex() }, lcPlacementResultMode::PlacementTransform);
 	Model->UpdateFreeMoveTool(Moving, StartTransform, RestorePlacement, false);
 	QVERIFY(lcMatrix33Similar(lcMatrix33(Moving->mModelWorld), StartRotation));
 
 	const lcMatrix44 FractionalTransform(StartRotation, lcVector3(17.25f, -2.4f, 3.5f));
-	const lcPiecePlacementResult FractionalSurfacePlacement = lcPiecePlacementResult::FromPrimaryPiece(
-		lcPlacementPieceInfo{ Moving->mPieceData.Get(), FractionalTransform, Moving->GetColorIndex() }, lcPlacementApplicationMode::PlacementTransform);
+	const lcPlacementResult FractionalSurfacePlacement = lcPlacementResult::FromPrimaryPiece(
+		lcPlacementPieceInfo{ Moving->mPieceData.Get(), FractionalTransform, Moving->GetColorIndex() }, lcPlacementResultMode::PlacementTransform);
 	Model->UpdateFreeMoveTool(Moving, StartTransform, FractionalSurfacePlacement, false);
 	QVERIFY(lcLength(Moving->mModelWorld.GetTranslation() - FractionalTransform.GetTranslation()) < 0.001f);
 	QVERIFY(lcMatrix33Similar(lcMatrix33(Moving->mModelWorld), StartRotation));
@@ -4438,22 +4438,22 @@ void lcModelInstanceTests::TrainTrackDragMovement()
 
 	// Same-orientation snapping must retain fractional coordinates instead of rounding to the move grid.
 	const lcMatrix44 Snapped = lcMatrix44Translation(lcVector3(313.25f, 27.5f, 0));
-	const lcPiecePlacementResult SnappedPlacement = lcPiecePlacementResult::FromPrimaryPiece(
-		lcPlacementPieceInfo{ Moving->mPieceData.Get(), Snapped, Moving->GetColorIndex() }, lcPlacementApplicationMode::TrainTrackConnection);
+	const lcPlacementResult SnappedPlacement = lcPlacementResult::FromPrimaryPiece(
+		lcPlacementPieceInfo{ Moving->mPieceData.Get(), Snapped, Moving->GetColorIndex() }, lcPlacementResultMode::TrainTrackConnection);
 	Model->UpdateFreeMoveTool(Moving, Start, SnappedPlacement, false);
 	QVERIFY(lcLength(Moving->mModelWorld.GetTranslation() - Snapped.GetTranslation()) < 0.001f);
 	QVERIFY(lcLength(Neighbour->mModelWorld.GetTranslation() - Snapped.GetTranslation() - Offset) < 0.001f);
 	const lcMatrix44 Released = lcMatrix44Translation(lcVector3(400, 40, 0));
-	const lcPiecePlacementResult GridPlacement = lcPiecePlacementResult::FromPrimaryPiece(
-		lcPlacementPieceInfo{ Moving->mPieceData.Get(), Released, Moving->GetColorIndex() }, lcPlacementApplicationMode::Grid);
+	const lcPlacementResult GridPlacement = lcPlacementResult::FromPrimaryPiece(
+		lcPlacementPieceInfo{ Moving->mPieceData.Get(), Released, Moving->GetColorIndex() }, lcPlacementResultMode::Grid);
 	Model->UpdateFreeMoveTool(Moving, Start, GridPlacement, false);
 	QVERIFY(lcLength(Moving->mModelWorld.GetTranslation() - Released.GetTranslation()) < 0.001f);
 	QVERIFY(lcLength(Neighbour->mModelWorld.GetTranslation() - Released.GetTranslation() - Offset) < 0.001f);
 
 	// Rotating onto a connection moves the selected group as one rigid assembly.
 	const lcMatrix44 Rotated(lcMatrix33RotationZ(LC_PI / 2.0f), lcVector3(300, 100, 0));
-	const lcPiecePlacementResult RotatedPlacement = lcPiecePlacementResult::FromPrimaryPiece(
-		lcPlacementPieceInfo{ Moving->mPieceData.Get(), Rotated, Moving->GetColorIndex() }, lcPlacementApplicationMode::TrainTrackConnection);
+	const lcPlacementResult RotatedPlacement = lcPlacementResult::FromPrimaryPiece(
+		lcPlacementPieceInfo{ Moving->mPieceData.Get(), Rotated, Moving->GetColorIndex() }, lcPlacementResultMode::TrainTrackConnection);
 	Model->UpdateFreeMoveTool(Moving, Start, RotatedPlacement, false);
 	QVERIFY(lcLength(Moving->mModelWorld.GetTranslation() - Rotated.GetTranslation()) < 0.001f);
 	QVERIFY(lcLength(Neighbour->mModelWorld.GetTranslation() - lcMul31(Offset, Rotated)) < 0.001f);
@@ -4812,8 +4812,8 @@ void lcModelInstanceTests::TrainTrackDragSleepers()
 		lcMul(lcMatrix44Translation(lcVector3(0, 0, -2000)), lcMatrix44Ortho(-1000, 1000, -1000, 1000, 1, 4000)),
 		lcVector2(2000, 2000), lcVector3(0, 0, -1)
 	};
-	lcPiecePlacement Placement(nullptr);
-	std::optional<lcPiecePlacementResult> Snap = Placement.GetTrainTrackSnapPlacement(*Model, Moving, lcMatrix44Translation(lcVector3(310, 0, 0)), SnapContext, 20);
+	lcPlacementSolver Placement(nullptr);
+	std::optional<lcPlacementResult> Snap = Placement.GetTrainTrackSnapPlacement(*Model, Moving, lcMatrix44Translation(lcVector3(310, 0, 0)), SnapContext, 20);
 	QVERIFY(Snap);
 	QCOMPARE(Snap->AdditionalPieces.size() + 1, size_t(2));
 	QCOMPARE(Snap->AdditionalPieces[0].PieceData, SleeperData.Get());
@@ -4829,8 +4829,8 @@ void lcModelInstanceTests::TrainTrackDragSleepers()
 		QVERIFY(!Placement.GetTrainTrackSnapPlacement(*Model, Moving, lcMatrix44Translation(lcVector3(500, 0, 0)), SnapContext, 20));
 		Model->SetPreviewInsertPieceInfo({});
 		const lcMatrix44 Released = lcMatrix44Translation(lcVector3(500, 0, 0));
-		const lcPiecePlacementResult GridPlacement = lcPiecePlacementResult::FromPrimaryPiece(
-			lcPlacementPieceInfo{ Moving->mPieceData.Get(), Released, Moving->GetColorIndex() }, lcPlacementApplicationMode::Grid);
+		const lcPlacementResult GridPlacement = lcPlacementResult::FromPrimaryPiece(
+			lcPlacementPieceInfo{ Moving->mPieceData.Get(), Released, Moving->GetColorIndex() }, lcPlacementResultMode::Grid);
 		Model->UpdateFreeMoveTool(Moving, Start, GridPlacement, false);
 	}
 	Model->EndMouseTool(lcTool::Move, Window.GetActiveView(), Outcome != "cancel");

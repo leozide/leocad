@@ -5,7 +5,7 @@
 #include "lc_background.h"
 #include "lc_commands.h"
 #include "lc_objectproperty.h"
-#include "lc_pieceplacement.h"
+#include "lc_placement.h"
 #include "lc_result.h"
 
 enum class lcGeometryBoundsMode
@@ -450,7 +450,7 @@ public:
 	void InsertCameraToolClicked(const lcVector3& Position);
 	void InsertLightToolClicked(const lcVector3& Position, lcLightType LightType);
 	void UpdateMoveTool(const lcVector3& Distance, bool AllowRelative, bool AlternateButtonDrag, bool Snap);
-	void UpdateFreeMoveTool(lcPiece* MousePiece, const lcMatrix44& StartTransform, const lcPiecePlacementResult& Placement, bool AlternateButtonDrag);
+	void UpdateFreeMoveTool(lcPiece* MousePiece, const lcMatrix44& StartTransform, const lcPlacementResult& Placement, bool AlternateButtonDrag);
 	void UpdateRotateTool(const lcVector3& Axis, float Angle, bool AlternateButtonDrag, bool Relative);
 	void UpdateRotateTool(const lcMatrix33& RotationMatrix, bool AlternateButtonDrag, bool Relative);
 	void UpdateScaleTool(const float Scale);

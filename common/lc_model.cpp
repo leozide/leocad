@@ -5611,11 +5611,11 @@ void lcModel::ApplyMoveTool(const lcVector3& Distance, const lcVector3& PieceDis
 	UpdateAllViews();
 }
 
-void lcModel::UpdateFreeMoveTool(lcPiece* MousePiece, const lcMatrix44& StartTransform, const lcPiecePlacementResult& Placement, bool AlternateButtonDrag)
+void lcModel::UpdateFreeMoveTool(lcPiece* MousePiece, const lcMatrix44& StartTransform, const lcPlacementResult& Placement, bool AlternateButtonDrag)
 {
 	const lcMatrix44& NewTransform = Placement.PrimaryPiece.Transform;
-	const lcPlacementApplicationMode ApplicationMode = Placement.ApplicationMode;
-	const lcMatrix33 NewRotation = ApplicationMode == lcPlacementApplicationMode::Grid ? lcMatrix33(StartTransform) : lcMatrix33(NewTransform);
+	const lcPlacementResultMode ResultMode = Placement.ResultMode;
+	const lcMatrix33 NewRotation = ResultMode == lcPlacementResultMode::Grid ? lcMatrix33(StartTransform) : lcMatrix33(NewTransform);
 	const lcMatrix33 CurrentRotation = lcMatrix33(MousePiece->mModelWorld);
 	const bool TrackDrag = MousePiece->mPieceData->GetTrainTrackInfo() != nullptr;
 	bool RotationChanged = !lcMatrix33Similar(CurrentRotation, NewRotation);
@@ -5629,20 +5629,20 @@ void lcModel::UpdateFreeMoveTool(lcPiece* MousePiece, const lcMatrix44& StartTra
 
 	const lcVector3 StartPosition = StartTransform.GetTranslation();
 	const lcVector3 RequestedPosition = NewTransform.GetTranslation();
-	const bool UseOriginalGrid = ApplicationMode == lcPlacementApplicationMode::Grid && !AlternateButtonDrag &&
+	const bool UseOriginalGrid = ResultMode == lcPlacementResultMode::Grid && !AlternateButtonDrag &&
 		!gMainWindow->GetSeparateTransform() && !TrackDrag;
 	const lcVector3 NewPosition = UseOriginalGrid ? StartPosition + SnapPosition(RequestedPosition - StartPosition) : RequestedPosition;
 
-	if (!RotationChanged && (ApplicationMode == lcPlacementApplicationMode::PlacementTransform || UseOriginalGrid))
+	if (!RotationChanged && (ResultMode == lcPlacementResultMode::PlacementTransform || UseOriginalGrid))
 	{
 		ApplyMoveTool(RequestedPosition - StartPosition, NewPosition - MousePiece->mModelWorld.GetTranslation(), false, AlternateButtonDrag);
 		return;
 	}
 
-	if (ApplicationMode == lcPlacementApplicationMode::Connection || ApplicationMode == lcPlacementApplicationMode::TrainTrackConnection || RotationChanged)
+	if (ResultMode == lcPlacementResultMode::Connection || ResultMode == lcPlacementResultMode::TrainTrackConnection || RotationChanged)
 	{
 		const lcVector3 Distance = NewPosition - MousePiece->mModelWorld.GetTranslation();
-		const bool ApplyRotation = RotationChanged || ApplicationMode == lcPlacementApplicationMode::TrainTrackConnection;
+		const bool ApplyRotation = RotationChanged || ResultMode == lcPlacementResultMode::TrainTrackConnection;
 
 		lcMatrix33 RotationMatrix = lcMul(lcMatrix33AffineInverse(CurrentRotation), NewRotation);
 

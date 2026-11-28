@@ -77,7 +77,18 @@ public:
 		const std::optional<lcVector4>& TrackPlane, const lcPiecePlacementOptions& Options);
 	std::optional<lcPiecePlacementResult> GetDragPlacement(const lcObjectRayTest& ObjectRayTest);
 
+	bool IsConnectionPlacementCurrent(const lcModel& Model, const lcPieceData* InsertData) const;
+	void RefreshConnectionPlacement(const lcModel& Model, const lcPieceData* InsertData);
+	std::optional<lcMatrix44> GetConnectionSnapTransform(const lcModel& Model, const lcMatrix44& MovingToProposed,
+		const lcMatrix44& ProposedTransform, const lcConnectionSnapContext& Context, const lcPlacementPieceInfo* InsertPiece);
+
 private:
+	bool HasConnectionPlacementContext(const lcModel& Model, const lcPieceData* InsertData) const;
+	static std::unordered_map<const lcPieceData*, quint64> GetConnectionSourceRevisions(const lcModel& Model, const lcPieceData* InsertData);
+	static std::vector<lcConnectionDragState::Endpoint> GetMovingConnectionEndpoints(const lcModel& Model, const lcPieceData* InsertData, const lcMatrix44& InsertTransform);
+	static void AddConnectionEndpoints(std::vector<lcConnectionDragState::Endpoint>& Endpoints, const lcPiece* Piece, const lcPieceData* PieceData, const lcMatrix44& Transform);
+	void StoreSnappedTransform(const lcMatrix44& ProposedTransform, const lcMatrix44& Correction);
+
 	lcVector3 GetViewDirection() const;
 	lcVector2 GetCursor() const;
 	lcVector3 GetFallbackPosition() const;

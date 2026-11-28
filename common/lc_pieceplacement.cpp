@@ -165,13 +165,194 @@ bool lcPiecePlacement::RetainConnectionPlacement(const lcPieceData* InsertData)
 	lcModel& ActiveModel = *mView->GetActiveModel();
 	if (mConnectionState.Pair && mConnectionState.IsWithinReleaseRadius(GetCursor()))
 	{
-		ActiveModel.RefreshConnectionPlacement(mConnectionState, InsertData);
+		RefreshConnectionPlacement(ActiveModel, InsertData);
 		return mConnectionState.Pair.has_value();
 	}
 
 	mConnectionState.Pair.reset();
 
 	return false;
+}
+
+void lcPiecePlacement::AddConnectionEndpoints(std::vector<lcConnectionDragState::Endpoint>& Endpoints, const lcPiece* Piece,
+	const lcPieceData* PieceData, const lcMatrix44& Transform)
+{
+	const lcConnections& Connections = PieceData->GetConnections();
+	for (size_t Index = 0; Index < Connections.size(); Index++)
+	{
+		const lcConnectionPoint Point(Connections[Index], Transform);
+		const lcVector3& Position = Point.Position;
+		if (std::isfinite(Position.x) && std::isfinite(Position.y) && std::isfinite(Position.z))
+			Endpoints.push_back({ Piece, Point, std::nullopt, PieceData, Index });
+	}
+}
+
+void lcPiecePlacement::StoreSnappedTransform(const lcMatrix44& ProposedTransform, const lcMatrix44& Correction)
+{
+	mConnectionState.SnappedTransform = lcMul(ProposedTransform, Correction);
+}
+
+std::vector<lcConnectionDragState::Endpoint> lcPiecePlacement::GetMovingConnectionEndpoints(const lcModel& Model,
+	const lcPieceData* InsertData, const lcMatrix44& InsertTransform)
+{
+	std::vector<lcConnectionDragState::Endpoint> Endpoints;
+	if (InsertData)
+		AddConnectionEndpoints(Endpoints, nullptr, InsertData, InsertTransform);
+	else
+		for (const std::unique_ptr<lcPiece>& Piece : Model.GetPieces())
+			if (Piece->IsSelected())
+				AddConnectionEndpoints(Endpoints, Piece.get(), Piece->mPieceData.Get(), Piece->mModelWorld);
+
+	return Endpoints;
+}
+
+bool lcPiecePlacement::HasConnectionPlacementContext(const lcModel& Model, const lcPieceData* InsertData) const
+{
+	return mConnectionState.Model == &Model && mConnectionState.Step == Model.GetCurrentStep() && mConnectionState.InsertData == InsertData &&
+		mConnectionState.HistoryRevision == Model.GetCurrentHistoryHeadRevision();
+}
+
+std::unordered_map<const lcPieceData*, quint64> lcPiecePlacement::GetConnectionSourceRevisions(const lcModel& Model,
+	const lcPieceData* InsertData)
+{
+	std::unordered_map<const lcPieceData*, quint64> Revisions;
+	if (InsertData)
+		Revisions.try_emplace(InsertData, InsertData->GetConnectionRevision());
+
+	for (const std::unique_ptr<lcPiece>& Piece : Model.GetPieces())
+		if (Piece->IsVisibleInEditor(Model.GetCurrentStep()))
+		{
+			const lcPieceData* PieceData = Piece->mPieceData.Get();
+			Revisions.try_emplace(PieceData, PieceData->GetConnectionRevision());
+		}
+
+	return Revisions;
+}
+
+bool lcPiecePlacement::IsConnectionPlacementCurrent(const lcModel& Model, const lcPieceData* InsertData) const
+{
+	return HasConnectionPlacementContext(Model, InsertData) &&
+		(mConnectionState.ConnectionsRevision == lcPieceData::GetConnectionsRevision() ||
+		 mConnectionState.SourceRevisions == GetConnectionSourceRevisions(Model, InsertData));
+}
+
+void lcPiecePlacement::RefreshConnectionPlacement(const lcModel& Model, const lcPieceData* InsertData)
+{
+	const quint64 ConnectionsRevision = lcPieceData::GetConnectionsRevision();
+	const bool SameContext = HasConnectionPlacementContext(Model, InsertData);
+
+	if (SameContext && mConnectionState.ConnectionsRevision == ConnectionsRevision)
+		return;
+
+	std::unordered_map<const lcPieceData*, quint64> SourceRevisions = GetConnectionSourceRevisions(Model, InsertData);
+
+	if (SameContext && mConnectionState.SourceRevisions == SourceRevisions)
+	{
+		mConnectionState.ConnectionsRevision = ConnectionsRevision;
+		return;
+	}
+
+	using EndpointId = lcConnectionDragState::EndpointId;
+	std::optional<EndpointId> RetainedTarget;
+
+	if (SameContext && mConnectionState.Pair && mConnectionState.MovingConnection && mConnectionState.Pair->second < mConnectionState.Stationary.size())
+	{
+		const EndpointId Target = mConnectionState.Stationary[mConnectionState.Pair->second].GetId();
+		auto IsSourceUnchanged = [&](const EndpointId& Endpoint)
+		{
+			const auto Previous = mConnectionState.SourceRevisions.find(Endpoint.PieceData);
+			const auto Current = SourceRevisions.find(Endpoint.PieceData);
+			return Previous != mConnectionState.SourceRevisions.end() && Current != SourceRevisions.end() && Previous->second == Current->second;
+		};
+		if (IsSourceUnchanged(Target) && IsSourceUnchanged(*mConnectionState.MovingConnection))
+			RetainedTarget = Target;
+	}
+
+	if (!SameContext)
+		mConnectionState = lcConnectionDragState();
+
+	mConnectionState.Model = &Model;
+	mConnectionState.Step = Model.GetCurrentStep();
+	mConnectionState.InsertData = InsertData;
+	mConnectionState.HistoryRevision = Model.GetCurrentHistoryHeadRevision();
+	mConnectionState.ConnectionsRevision = ConnectionsRevision;
+	mConnectionState.SourceRevisions = std::move(SourceRevisions);
+	mConnectionState.Pair.reset();
+	mConnectionState.Stationary.clear();
+	mConnectionState.StationaryReach = 0.0f;
+
+	for (const std::unique_ptr<lcPiece>& Piece : Model.GetPieces())
+		if (Piece->IsVisibleInEditor(Model.GetCurrentStep()) && (InsertData || !Piece->IsSelected()))
+			AddConnectionEndpoints(mConnectionState.Stationary, Piece.get(), Piece->mPieceData.Get(), Piece->mModelWorld);
+
+	for (const lcConnectionDragState::Endpoint& Stationary : mConnectionState.Stationary)
+		mConnectionState.StationaryReach = lcMax(mConnectionState.StationaryReach, Stationary.Connection.Reach);
+
+	std::stable_sort(mConnectionState.Stationary.begin(), mConnectionState.Stationary.end(), [](const lcConnectionDragState::Endpoint& A,
+		const lcConnectionDragState::Endpoint& B)
+	{
+		return A.Connection.Position.x < B.Connection.Position.x;
+	});
+
+	if (RetainedTarget)
+	{
+		std::vector<lcConnectionDragState::Endpoint> Moving = GetMovingConnectionEndpoints(Model, InsertData, mConnectionState.SnappedTransform);
+		const auto MovingMatch = std::find_if(Moving.cbegin(), Moving.cend(), [&](const lcConnectionDragState::Endpoint& Endpoint)
+		{
+			return Endpoint.GetId() == *mConnectionState.MovingConnection;
+		});
+		const auto TargetMatch = std::find_if(mConnectionState.Stationary.cbegin(), mConnectionState.Stationary.cend(), [&](const lcConnectionDragState::Endpoint& Endpoint)
+		{
+			return Endpoint.GetId() == *RetainedTarget;
+		});
+
+		if (MovingMatch != Moving.cend() && TargetMatch != mConnectionState.Stationary.cend())
+		{
+			mConnectionState.Pair = std::make_pair(static_cast<size_t>(MovingMatch - Moving.cbegin()), static_cast<size_t>(TargetMatch - mConnectionState.Stationary.cbegin()));
+			if (lcConnectionInfo::IsSnapSeated(Moving, mConnectionState))
+				return;
+
+			mConnectionState.Pair.reset();
+		}
+	}
+
+	mConnectionState.MovingConnection.reset();
+	mConnectionState.TurnAngle = 0.0f;
+	mConnectionState.IsClipSnap = false;
+	mConnectionState.ReleaseRadius = lcConnectionDragState::DefaultReleaseRadius;
+}
+
+std::optional<lcMatrix44> lcPiecePlacement::GetConnectionSnapTransform(const lcModel& Model, const lcMatrix44& MovingToProposed,
+	const lcMatrix44& ProposedTransform, const lcConnectionSnapContext& Context, const lcPlacementPieceInfo* InsertPiece)
+{
+	if (Context.LogicalViewportSize.x <= 0.0f || Context.LogicalViewportSize.y <= 0.0f)
+		return std::nullopt;
+
+	const lcPieceData* InsertData = InsertPiece ? InsertPiece->PieceData : nullptr;
+	const lcMatrix44 InsertTransform = InsertPiece ? InsertPiece->Transform : lcMatrix44Identity();
+	RefreshConnectionPlacement(Model, InsertData);
+	std::vector<lcConnectionDragState::Endpoint> Moving = GetMovingConnectionEndpoints(Model, InsertData, InsertTransform);
+
+	if (Moving.empty())
+	{
+		mConnectionState.Pair.reset();
+		mConnectionState.MovingConnection.reset();
+		return std::nullopt;
+	}
+
+	const std::optional<lcMatrix44> Correction = lcConnectionInfo::FindSnap(Moving, MovingToProposed, Context, mConnectionState);
+	if (mConnectionState.Pair && mConnectionState.Pair->first < Moving.size())
+		mConnectionState.MovingConnection = Moving[mConnectionState.Pair->first].GetId();
+	else
+	{
+		mConnectionState.Pair.reset();
+		mConnectionState.MovingConnection.reset();
+	}
+
+	if (Correction)
+		StoreSnappedTransform(ProposedTransform, *Correction);
+
+	return Correction;
 }
 
 std::optional<lcPiecePlacementResult> lcPiecePlacement::TryConnectionPlacement(const lcMatrix44& ProposedTransform, const lcPiece* SurfacePiece, bool HasSurfaceHit, const std::optional<lcStudTurnContext>& Turn, const lcObjectRayTest& ObjectRayTest)
@@ -214,13 +395,12 @@ std::optional<lcPiecePlacementResult> lcPiecePlacement::TryConnectionPlacement(c
 		Context.RayAtPoint = [this](const lcVector3& Point) { return GetRayAtPoint(Point); };
 
 	const lcPlacementPieceInfo ProposedInsert { PieceData, ProposedTransform, ColorIndex };
-	const std::optional<lcMatrix44> Correction = ActiveModel.GetConnectionSnapTransform(MovingToProposed, Context, MovingPiece ? nullptr : &ProposedInsert, mConnectionState);
+	const std::optional<lcMatrix44> Correction = GetConnectionSnapTransform(ActiveModel, MovingToProposed, ProposedTransform, Context, MovingPiece ? nullptr : &ProposedInsert);
 
 	if (!Correction)
 		return std::nullopt;
 
 	mConnectionState.ProposalRotation = lcMatrix33(ProposedTransform);
-	mConnectionState.SnappedTransform = lcMul(ProposedTransform, *Correction);
 
 	if (mConnectionState.TurnAngle == 0.0f && (mConnectionState.IsClipSnap || mConnectionState.Pair != PreviousPair || PreviousTurn != 0.0f))
 	{

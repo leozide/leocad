@@ -1,6 +1,5 @@
 #include "lc_global.h"
 #include "lc_model.h"
-#include "lc_connectioninfo.h"
 #include "lc_modelhistory.h"
 #include "piece.h"
 #include "camera.h"

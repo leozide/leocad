@@ -3,7 +3,6 @@
 #include "lc_assettypes.h"
 #include "lc_background.h"
 #include "lc_context.h"
-#include "lc_connectioninfo.h"
 #include "lc_math.h"
 #include "lc_commands.h"
 #include "lc_pieceplacement.h"

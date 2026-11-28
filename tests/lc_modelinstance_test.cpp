@@ -4,7 +4,7 @@
 #include "lc_blenderpreferences.h"
 #include "lc_commandline.h"
 #include "lc_colors.h"
-#include "lc_connectioninfo.h"
+#include "lc_pieceplacement.h"
 #include "lc_connectionloader.h"
 #include "lc_context.h"
 #include "lc_findreplacewidget.h"

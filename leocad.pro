@@ -222,7 +222,6 @@ SOURCES += \
 	common/lc_commandline.cpp \
 	common/lc_commands.cpp \
 	common/lc_connection.cpp \
-	common/lc_connectioninfo.cpp \
 	common/lc_connectionloader.cpp \
 	common/lc_context.cpp \
 	common/lc_doublespinbox.cpp \
@@ -311,7 +310,6 @@ HEADERS += \
 	common/lc_commandline.h \
 	common/lc_commands.h \
 	common/lc_connection.h \
-	common/lc_connectioninfo.h \
 	common/lc_connectionloader.h \
 	common/lc_context.h \
 	common/lc_doublespinbox.h \

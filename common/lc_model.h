@@ -38,8 +38,6 @@ struct lcPieceHistoryState;
 struct lcCameraHistoryState;
 struct lcLightHistoryState;
 struct lcTrainTrackSnapContext;
-struct lcConnectionSnapContext;
-struct lcConnectionDragState;
 template<typename StateType> class lcObjectHistory;
 class lcModelHistory;
 class lcModelHistorySelect;

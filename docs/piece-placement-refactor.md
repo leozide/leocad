@@ -84,8 +84,7 @@ context and per-source revisions before reusing cached endpoint pointers.
   snapping/release, and face placement. `tests/README.md` documents the larger
   interaction matrix and headless/native test requirements.
 
-Tests call implementation helpers directly in addition to exercising the view:
-`lcConnectionInfo::FindSnap` and related geometry helpers; model
+Placement tests exercise the view and the model-level APIs
 `RefreshConnectionPlacement`, `IsConnectionPlacementCurrent`,
 `GetConnectionSnapTransform`, `GetTrainTrackSnapInfo`, `UpdateFreeMoveTool`,
 `SetPreviewInsertPieceInfo`, `InsertPieceToolClicked`, and `AddPiece`. These
@@ -149,7 +148,7 @@ Give one operation responsibility for composing the proposed transform with the 
 
 ## 5. Separate candidate selection from connection geometry
 
-Move interactive candidate selection from [lc_connectioninfo.cpp](../common/lc_connectioninfo.cpp) to the placement implementation. Start with `FindSnap` and move its stud-turn, bore, and clip searches together with the candidate types they require. Keep pairwise operations such as snap correction, stud mating face detection, and stud alignment alongside the connection geometry. Expose only the geometric operations needed at this boundary. If the search code crowds the gesture flow, put the placement search methods in a second implementation file.
+Keep interactive candidate selection and its pairwise placement geometry together in `lcPiecePlacement`. Keep connector definitions and local compatibility/mating operations in `lcConnection`. Expose only the placement operations needed at the view boundary. If the search code crowds the gesture flow, put the placement search methods in a second implementation file.
 
 First move the existing search logic intact. Then consolidate repeated projection, candidate comparison, or result construction only where inputs, units, tie-breaking, and side effects match. Preserve occupancy checks, through-bore visibility, direct-hit priority, seating tolerances, stud-turn preference, and release hysteresis. Check that the same endpoint pair wins in ambiguous cases, as well as checking the final transform. A symmetric piece can conceal a changed pair until the next mouse move.
 

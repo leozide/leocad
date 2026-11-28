@@ -1,5 +1,4 @@
 #include "lc_global.h"
-#include "lc_connectioninfo.h"
 #include "lc_view.h"
 #include "lc_viewwidget.h"
 #include <stdlib.h>

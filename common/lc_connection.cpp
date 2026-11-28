@@ -466,6 +466,42 @@ bool lcConnection::IsCompatibleWith(const lcConnection& Other) const
 	return !GetMatings(Other).empty();
 }
 
+bool lcConnection::CanSnapToRay() const
+{
+	return std::holds_alternative<lcClipConnection>(Shape) || GetBoreInsert() || GetClipBar();
+}
+
+const lcCylinderConnection* lcConnection::GetThroughBore() const
+{
+	const lcCylinderConnection* Cylinder = std::get_if<lcCylinderConnection>(&Shape);
+	if (Cylinder && Cylinder->Gender == lcConnectionGender::Female && Cylinder->Caps == lcCylinderConnection::CylinderCaps::None && !Cylinder->Sections.empty())
+		return Cylinder;
+
+	return nullptr;
+}
+
+const lcCylinderConnection* lcConnection::GetBoreInsert() const
+{
+	const lcCylinderConnection* Cylinder = std::get_if<lcCylinderConnection>(&Shape);
+	if (Cylinder && Cylinder->Gender == lcConnectionGender::Male && Cylinder->Caps != lcCylinderConnection::CylinderCaps::Both &&
+		!Cylinder->Sections.empty() && Cylinder->StudType != lcStudType::Male)
+		return Cylinder;
+
+	return nullptr;
+}
+
+const lcCylinderConnection* lcConnection::GetClipBar() const
+{
+	const lcCylinderConnection* Cylinder = std::get_if<lcCylinderConnection>(&Shape);
+	if (Cylinder && Cylinder->Gender == lcConnectionGender::Male && std::any_of(Cylinder->Sections.begin(), Cylinder->Sections.end(), [](const lcCylinderConnection::Section& Section)
+	{
+		return Section.Profile == lcCylinderConnection::SectionProfile::Round;
+	}))
+		return Cylinder;
+
+	return nullptr;
+}
+
 bool lcSaveConnections(lcFile& File, const lcConnections& Connections)
 {
 	if (Connections.size() > std::numeric_limits<quint32>::max())

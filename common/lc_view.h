@@ -306,7 +306,6 @@ public:
 	void UpdatePiecePreview();
 	void RefreshConnectionPlacement();
 	bool ShouldDrawInsertPreview() const;
-	std::optional<lcPiecePlacementResult> GetTrainTrackSnapInfo(lcPiece* MovingPiece, const lcMatrix44& MovingTransform) const;
 	lcVector3 GetCameraLightInsertPosition() const;
 	void GetRayUnderPointer(lcVector3& Start, lcVector3& End) const;
 	lcObjectRayTest RayTest(bool PiecesOnly, bool IgnoreSelected) const;

@@ -637,21 +637,6 @@ lcVector3 lcView::GetMoveDirection(const lcVector3& Direction, bool Relative) co
 	return BestRight * Direction.y - BestUp * Direction.x + lcVector3(0.0f, 0.0f, Direction.z);
 }
 
-std::optional<lcPiecePlacementResult> lcView::GetTrainTrackSnapInfo(lcPiece* MovingPiece, const lcMatrix44& MovingTransform) const
-{
-	const lcMatrix44 ModelToView = lcMul(mActiveSubmodelTransform, GetWorldViewMatrix());
-	const float DeviceScale = GetUIScale();
-	const lcTrainTrackSnapContext SnapContext
-	{
-		lcMul(ModelToView, GetProjectionMatrix()),
-		lcVector2(mWidth / DeviceScale, mHeight / DeviceScale),
-		lcNormalize(lcMul30(GetWorldCameraDirection(), lcMatrix44AffineInverse(mActiveSubmodelTransform)))
-	};
-
-	std::vector<lcPlacementPieceInfo> Pieces = GetActiveModel()->GetTrainTrackSnapInfo(MovingPiece, MovingTransform, SnapContext, 12.0f);
-	return lcPiecePlacementResult::FromOrderedPieces(std::move(Pieces), lcPlacementApplicationMode::TrainTrackConnection);
-}
-
 bool lcView::ShouldDrawInsertPreview() const
 {
 	return std::any_of(mViews.begin(), mViews.end(), [](lcView* View)
@@ -3480,39 +3465,26 @@ void lcView::OnMouseMove()
 			{
 				if (mMouseDownPiece->mPieceData->GetTrainTrackInfo())
 				{
-					const lcPlacementDrag* Drag = mPiecePlacement.GetDrag();
-					if (!Drag || !Drag->TrackPlane)
-						return;
-
-					const lcVector4& Plane = Drag->TrackPlane.value();
-					lcVector3 Intersection, MoveStart;
-
-					if (lcLineSegmentPlaneIntersection(&Intersection, CurrentStart, CurrentEnd, Plane) && lcLineSegmentPlaneIntersection(&MoveStart, MouseDownStart, MouseDownEnd, Plane))
+					const lcMatrix44 ModelToView = lcMul(mActiveSubmodelTransform, GetWorldViewMatrix());
+					const float DeviceScale = GetUIScale();
+					const lcTrainTrackSnapContext SnapContext
 					{
-						lcVector3 Distance = Intersection - MoveStart;
+						lcMul(ModelToView, GetProjectionMatrix()),
+						lcVector2(mWidth / DeviceScale, mHeight / DeviceScale),
+						lcNormalize(lcMul30(GetWorldCameraDirection(), lcMatrix44AffineInverse(mActiveSubmodelTransform)))
+					};
+					const lcPlacementRay CurrentRay{ CurrentStart, CurrentEnd };
+					const lcPlacementRay MouseDownRay{ MouseDownStart, MouseDownEnd };
+					const std::optional<lcPiecePlacementResult> Placement = mPiecePlacement.GetTrainTrackDragPlacement(*ActiveModel,
+						CurrentRay, MouseDownRay, mActiveSubmodelTransform, SnapContext, 12.0f);
 
-						if (ActiveModel != mModel)
-							Distance = lcMul30(Distance, lcMatrix44AffineInverse(mActiveSubmodelTransform));
-
-						// Preserve the grabbed point and test endpoints before rounding movement to the grid.
-						lcMatrix44 Transform = Drag->StartTransform;
-						Transform.SetTranslation(Drag->StartTransform.GetTranslation() + Distance);
-						std::optional<lcPiecePlacementResult> Placement = GetTrainTrackSnapInfo(mMouseDownPiece, Transform);
-						lcPlacementApplicationMode ApplicationMode = lcPlacementApplicationMode::Grid;
-
-						if (Placement)
-						{
-							Transform = Placement->PrimaryPiece.Transform;
-							ApplicationMode = Placement->ApplicationMode;
-						}
-						else
-							Transform.SetTranslation(Drag->StartTransform.GetTranslation() + ActiveModel->SnapPosition(Distance));
-
-						ActiveModel->SetPreviewInsertPieceInfo(Placement ? Placement->GetPreviewPieces(false) : std::vector<lcPlacementPieceInfo>());
+					if (Placement)
+					{
+						ActiveModel->SetPreviewInsertPieceInfo(Placement->GetPreviewPieces(false));
 						bool IsConnection;
 						bool UsePlacementTransform;
-						lcPiecePlacementResult::GetLegacyApplicationFlags(ApplicationMode, IsConnection, UsePlacementTransform);
-						ActiveModel->UpdateFreeMoveTool(Drag->Piece, Drag->StartTransform, Transform, IsConnection, mTrackButton != lcTrackButton::Left, UsePlacementTransform);
+						lcPiecePlacementResult::GetLegacyApplicationFlags(Placement->ApplicationMode, IsConnection, UsePlacementTransform);
+						ActiveModel->UpdateFreeMoveTool(mMouseDownPiece, mMouseDownTransform, Placement->PrimaryPiece.Transform, IsConnection, mTrackButton != lcTrackButton::Left, UsePlacementTransform);
 					}
 				}
 				else

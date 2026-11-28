@@ -6,6 +6,8 @@
 
 struct lcObjectRayTest;
 struct lcStudMatingFace;
+struct lcTrainTrackSnapContext;
+class lcModel;
 
 struct lcPlacementPieceInfo
 {
@@ -52,6 +54,12 @@ struct lcPlacementDrag
 	lcPiecePlacementOptions Options;
 };
 
+struct lcPlacementRay
+{
+	lcVector3 Start;
+	lcVector3 End;
+};
+
 class lcPiecePlacement
 {
 public:
@@ -72,6 +80,11 @@ public:
 	void SetInsertOptions(const lcPiecePlacementOptions& Options);
 	void SetInsertPieceData(const lcPieceDataRef& PieceData);
 	std::optional<lcPiecePlacementResult> GetInsertPlacement(const lcObjectRayTest& ObjectRayTest);
+	std::optional<lcPiecePlacementResult> GetTrainTrackDragPlacement(lcModel& Model,
+		const lcPlacementRay& CurrentRay, const lcPlacementRay& MouseDownRay,
+		const lcMatrix44& ActiveSubmodelTransform, const lcTrainTrackSnapContext& Context, float SnapDistance);
+	std::optional<lcPiecePlacementResult> GetTrainTrackSnapPlacement(lcModel& Model, lcPiece* MovingPiece,
+		const lcMatrix44& MovingTransform, const lcTrainTrackSnapContext& Context, float SnapDistance);
 
 	void BeginDrag(lcPiece* Piece, const lcMatrix44& StartTransform, const lcVector3& GrabOffset,
 		const std::optional<lcVector4>& TrackPlane, const lcPiecePlacementOptions& Options);

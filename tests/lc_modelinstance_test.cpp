@@ -149,6 +149,7 @@ private slots:
 	void TrainTrackScreenSnap();
 	void TrainTrackSnapDepth_data();
 	void TrainTrackSnapDepth();
+	void TrainTrackDragPlacementSubmodelRotation();
 	void TrainTrackDragMovement();
 	void TrainTrackDragView_data();
 	void TrainTrackDragView();
@@ -4156,13 +4157,14 @@ void lcModelInstanceTests::TrainTrackDragSnap()
 			lcVector2(2000, 2000),
 			lcMul30(lcVector3(0, 0, -1), Parent)
 		};
-		const std::vector<lcPlacementPieceInfo> Snap = Model->GetTrainTrackSnapInfo(Moving, Proposed, SnapContext, Scenario == "zero-radius" ? 0.0f : 20.0f);
-		QCOMPARE(!Snap.empty(), Snaps);
+		lcPiecePlacement Placement(nullptr);
+		const std::optional<lcPiecePlacementResult> Snap = Placement.GetTrainTrackSnapPlacement(*Model, Moving, Proposed, SnapContext, Scenario == "zero-radius" ? 0.0f : 20.0f);
+		QCOMPARE(Snap.has_value(), Snaps);
 		QVERIFY(Moving->mModelWorld == Before);
-		if (!Snap.empty())
+		if (Snap)
 		{
-			QVERIFY(lcLength(Snap.back().Transform.GetTranslation() - lcMul31(lcVector3(ExpectedX, 0, 0), Parent)) < 0.001f);
-			Moving->Initialize(Snap.back().Transform, 1);
+			QVERIFY(lcLength(Snap->PrimaryPiece.Transform.GetTranslation() - lcMul31(lcVector3(ExpectedX, 0, 0), Parent)) < 0.001f);
+			Moving->Initialize(Snap->PrimaryPiece.Transform, 1);
 			const int MovingConnection = Scenario == "left" || Scenario == "nearest" ? 0 : 1;
 			lcPiece* ConnectedTarget = Scenario == "nearest" ? Other : Target;
 			QVERIFY(lcTrainTrackInfo::GetPieceConnectionIndex(Moving, MovingConnection, ConnectedTarget) != -1);
@@ -4224,12 +4226,13 @@ void lcModelInstanceTests::TrainTrackScreenSnap()
 		lcVector2(PhysicalViewport[2] / DeviceScale, PhysicalViewport[3] / DeviceScale),
 		lcVector3(0, 0, -1)
 	};
-	const std::vector<lcPlacementPieceInfo> Snap = Model->GetTrainTrackSnapInfo(Moving, Proposed, SnapContext, 12);
-	QCOMPARE(!Snap.empty(), PixelGap < 12);
-	if (!Snap.empty())
+	lcPiecePlacement Placement(nullptr);
+	const std::optional<lcPiecePlacementResult> Snap = Placement.GetTrainTrackSnapPlacement(*Model, Moving, Proposed, SnapContext, 12);
+	QCOMPARE(Snap.has_value(), PixelGap < 12);
+	if (Snap)
 	{
-		QVERIFY(lcLength(Snap.back().Transform.GetTranslation()) < 0.001f);
-		Moving->Initialize(Snap.back().Transform, 1);
+		QVERIFY(lcLength(Snap->PrimaryPiece.Transform.GetTranslation()) < 0.001f);
+		Moving->Initialize(Snap->PrimaryPiece.Transform, 1);
 		QCOMPARE(lcTrainTrackInfo::GetPieceConnectionIndex(Moving, 0, Target), 0);
 	}
 }
@@ -4288,8 +4291,63 @@ void lcModelInstanceTests::TrainTrackSnapDepth()
 		lcMul(ModelToView, lcMatrix44Perspective(30, 2, 1, 4000)),
 		lcVector2(1200, 600), Direction
 	};
-	const std::vector<lcPlacementPieceInfo> Snap = Model->GetTrainTrackSnapInfo(Moving, Proposed, SnapContext, 12);
-	QCOMPARE(!Snap.empty(), Scenario == "coplanar" || Scenario == "edge-on-near");
+	lcPiecePlacement Placement(nullptr);
+	const std::optional<lcPiecePlacementResult> Snap = Placement.GetTrainTrackSnapPlacement(*Model, Moving, Proposed, SnapContext, 12);
+	QCOMPARE(Snap.has_value(), Scenario == "coplanar" || Scenario == "edge-on-near");
+}
+
+void lcModelInstanceTests::TrainTrackDragPlacementSubmodelRotation()
+{
+	struct ScopedProject
+	{
+		Project* Previous = gApplication->mProject;
+		lcMainWindow* PreviousWindow = gMainWindow;
+		Project Current;
+		ScopedProject() { gApplication->mProject = &Current; }
+		~ScopedProject()
+		{
+			gApplication->mProject = Previous;
+			gMainWindow = PreviousWindow;
+		}
+	} Scope;
+
+	lcModel* Model = Scope.Current.GetMainModel();
+	QBuffer Buffer;
+	Buffer.setData("1 16 300 400 0 1 0 0 0 1 0 0 0 1 rotated-submodel-track.dat\n");
+	QVERIFY(Buffer.open(QIODevice::ReadOnly));
+	Model->LoadLDraw(Buffer, &Scope.Current);
+	QCOMPARE(Model->GetPieces().size(), size_t(1));
+	lcPiece* Moving = Model->GetPieces()[0].get();
+	Moving->mPieceData->SetTrainTrackInfo(new lcTrainTrackInfo({
+		{ lcMatrix44Translation(lcVector3(160, 0, 0)), { 1, lcTrainTrackConnectionSleeper::None } },
+		{ lcMatrix44(lcMatrix33RotationZ(LC_PI), lcVector3(-160, 0, 0)), { 1, lcTrainTrackConnectionSleeper::None } }
+	}, 16, true));
+	Moving->SetSelected(true);
+
+	lcMainWindow Window;
+	Window.CreateWidgets();
+	Window.SetCurrentModelTab(Model, false);
+	Window.SetMoveXYSnapIndex(5);
+	Window.SetMoveZSnapIndex(5);
+
+	const lcMatrix44 StartTransform(lcMatrix33Identity(), lcVector3(300, 400, 0));
+	Moving->Initialize(StartTransform, 1);
+	const lcVector4 TrackPlane(0, 0, 1, 0);
+	lcPiecePlacement Placement(nullptr);
+	Placement.BeginDrag(Moving, StartTransform, lcVector3(0, 0, 0), TrackPlane, lcPiecePlacementOptions{});
+
+	const lcPlacementRay MouseDownRay{ lcVector3(100, 200, 100), lcVector3(100, 200, -100) };
+	const lcPlacementRay CurrentRay{ lcVector3(135, 215, 100), lcVector3(135, 215, -100) };
+	const lcMatrix44 ActiveSubmodelTransform(lcMatrix33RotationZ(LC_PI / 4.0f), lcVector3(900, -250, 0));
+	const lcTrainTrackSnapContext Context{ lcMatrix44Identity(), lcVector2(100, 100), lcVector3(0, 0, -1) };
+	const std::optional<lcPiecePlacementResult> Result = Placement.GetTrainTrackDragPlacement(*Model, CurrentRay, MouseDownRay,
+		ActiveSubmodelTransform, Context, 12.0f);
+	QVERIFY(Result.has_value());
+	QCOMPARE(Result->ApplicationMode, lcPlacementApplicationMode::Grid);
+
+	// The ray delta (35, 15, 0), converted by the inverse 45-degree rotation and rounded to 20-unit steps, is (40, -20, 0).
+	const lcVector3 ExpectedTranslation(340, 380, 0);
+	QVERIFY(lcLength(Result->PrimaryPiece.Transform.GetTranslation() - ExpectedTranslation) < 0.001f);
 }
 
 void lcModelInstanceTests::TrainTrackDragMovement()
@@ -4699,21 +4757,22 @@ void lcModelInstanceTests::TrainTrackDragSleepers()
 		lcMul(lcMatrix44Translation(lcVector3(0, 0, -2000)), lcMatrix44Ortho(-1000, 1000, -1000, 1000, 1, 4000)),
 		lcVector2(2000, 2000), lcVector3(0, 0, -1)
 	};
-	std::vector<lcPlacementPieceInfo> Snap = Model->GetTrainTrackSnapInfo(Moving, lcMatrix44Translation(lcVector3(310, 0, 0)), SnapContext, 20);
-	QCOMPARE(Snap.size(), size_t(2));
-	QCOMPARE(Snap[0].PieceData, SleeperData.Get());
-	QCOMPARE(Snap[0].ColorIndex, lcGetColorIndex(0));
-	QCOMPARE(Snap[1].ColorIndex, Moving->GetColorIndex());
-	const lcMatrix44 Snapped = Snap.back().Transform;
-	Snap.pop_back();
-	Model->SetPreviewInsertPieceInfo(std::move(Snap));
+	lcPiecePlacement Placement(nullptr);
+	std::optional<lcPiecePlacementResult> Snap = Placement.GetTrainTrackSnapPlacement(*Model, Moving, lcMatrix44Translation(lcVector3(310, 0, 0)), SnapContext, 20);
+	QVERIFY(Snap);
+	QCOMPARE(Snap->AdditionalPieces.size() + 1, size_t(2));
+	QCOMPARE(Snap->AdditionalPieces[0].PieceData, SleeperData.Get());
+	QCOMPARE(Snap->AdditionalPieces[0].ColorIndex, lcGetColorIndex(0));
+	QCOMPARE(Snap->PrimaryPiece.ColorIndex, Moving->GetColorIndex());
+	const lcMatrix44 Snapped = Snap->PrimaryPiece.Transform;
+	Model->SetPreviewInsertPieceInfo(Snap->GetPreviewPieces(false));
 	Model->UpdateFreeMoveTool(Moving, Start, Snapped, true, false, false);
 	QCOMPARE(Model->GetPreviewInsertPieceInfo().size(), size_t(1));
 	QCOMPARE(Model->GetPieces().size(), size_t(2));
 
 	if (Outcome == "release-snap")
 	{
-		QVERIFY(Model->GetTrainTrackSnapInfo(Moving, lcMatrix44Translation(lcVector3(500, 0, 0)), SnapContext, 20).empty());
+		QVERIFY(!Placement.GetTrainTrackSnapPlacement(*Model, Moving, lcMatrix44Translation(lcVector3(500, 0, 0)), SnapContext, 20));
 		Model->SetPreviewInsertPieceInfo({});
 		Model->UpdateFreeMoveTool(Moving, Start, lcMatrix44Translation(lcVector3(500, 0, 0)), false, false, false);
 	}

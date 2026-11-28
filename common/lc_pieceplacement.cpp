@@ -156,6 +156,96 @@ std::optional<lcPiecePlacementResult> lcPiecePlacement::GetInsertPlacement(const
 	return GetPlacementWithoutHit(ObjectRayTest);
 }
 
+std::optional<lcPiecePlacementResult> lcPiecePlacement::GetTrainTrackDragPlacement(lcModel& Model,
+	const lcPlacementRay& CurrentRay, const lcPlacementRay& MouseDownRay,
+	const lcMatrix44& ActiveSubmodelTransform, const lcTrainTrackSnapContext& Context, float SnapDistance)
+{
+	if (!mDrag || !mDrag->Piece || !mDrag->TrackPlane || !mDrag->Piece->mPieceData->GetTrainTrackInfo())
+		return std::nullopt;
+
+	lcPiece* MovingPiece = mDrag->Piece;
+	const lcVector4& Plane = mDrag->TrackPlane.value();
+	lcVector3 Intersection, MoveStart;
+	if (!lcLineSegmentPlaneIntersection(&Intersection, CurrentRay.Start, CurrentRay.End, Plane) ||
+		!lcLineSegmentPlaneIntersection(&MoveStart, MouseDownRay.Start, MouseDownRay.End, Plane))
+		return std::nullopt;
+
+	lcVector3 Distance = Intersection - MoveStart;
+	Distance = lcMul30(Distance, lcMatrix44AffineInverse(ActiveSubmodelTransform));
+
+	// The stored plane passes through the captured grab point; apply its ray delta to the start pose.
+	lcMatrix44 ProposedTransform = mDrag->StartTransform;
+	ProposedTransform.SetTranslation(mDrag->StartTransform.GetTranslation() + Distance);
+
+	if (std::optional<lcPiecePlacementResult> Placement = GetTrainTrackSnapPlacement(Model, MovingPiece, ProposedTransform, Context, SnapDistance))
+		return Placement;
+
+	ProposedTransform.SetTranslation(mDrag->StartTransform.GetTranslation() + Model.SnapPosition(Distance));
+	return lcPiecePlacementResult::FromPrimaryPiece(lcPlacementPieceInfo{ MovingPiece->mPieceData.Get(), ProposedTransform, MovingPiece->GetColorIndex() }, lcPlacementApplicationMode::Grid);
+}
+
+std::optional<lcPiecePlacementResult> lcPiecePlacement::GetTrainTrackSnapPlacement(lcModel& Model, lcPiece* MovingPiece,
+	const lcMatrix44& MovingTransform, const lcTrainTrackSnapContext& Context, float SnapDistance)
+{
+	const lcTrainTrackInfo* MovingTrackInfo = MovingPiece->mPieceData->GetTrainTrackInfo();
+	if (!MovingTrackInfo || !MovingPiece->IsSelected() || SnapDistance <= 0.0f || Context.LogicalViewportSize.x <= 0.0f || Context.LogicalViewportSize.y <= 0.0f)
+		return std::nullopt;
+
+	Model.UpdateSelectedPiecesTrainTrackConnections();
+
+	const std::vector<lcTrainTrackConnection>& MovingConnections = MovingTrackInfo->GetConnections();
+	float BestDistanceSquared = SnapDistance * SnapDistance;
+	std::vector<lcPlacementPieceInfo> BestPieces;
+
+	for (const std::unique_ptr<lcPiece>& Piece : Model.GetPieces())
+	{
+		const lcTrainTrackInfo* TrackInfo = Piece->mPieceData->GetTrainTrackInfo();
+
+		if (Piece.get() == MovingPiece || Piece->IsSelected() || !Piece->IsVisible(Model.GetCurrentStep()) || !TrackInfo)
+			continue;
+
+		const std::vector<lcTrainTrackConnection>& Connections = TrackInfo->GetConnections();
+		bool ConnectionsUpdated = false;
+
+		for (quint32 ConnectionIndex = 0; ConnectionIndex < Connections.size(); ConnectionIndex++)
+		{
+			const lcTrainTrackConnection& Connection = Connections[ConnectionIndex];
+
+			for (quint32 MovingIndex = 0; MovingIndex < MovingConnections.size(); MovingIndex++)
+			{
+				const lcTrainTrackConnection& MovingConnection = MovingConnections[MovingIndex];
+
+				if (MovingPiece->IsTrainTrackConnected(MovingIndex))
+					continue;
+
+				const std::optional<float> DistanceSquared = lcTrainTrackInfo::GetSnapDistanceSquared(Connection, Piece->mModelWorld, MovingConnection, MovingTransform, Context);
+
+				if (!DistanceSquared || DistanceSquared.value() >= BestDistanceSquared)
+					continue;
+
+				if (!ConnectionsUpdated)
+				{
+					Model.UpdateTrainTrackConnections(Piece.get(), true);
+					ConnectionsUpdated = true;
+				}
+
+				if (Piece->IsTrainTrackConnected(ConnectionIndex))
+					continue;
+
+				std::vector<lcPlacementPieceInfo> Pieces = lcTrainTrackInfo::GetConnectionPieceInfo(Piece.get(), ConnectionIndex, MovingPiece->mPieceData.Get(), MovingIndex, MovingPiece->GetColorIndex());
+
+				if (!Pieces.empty())
+				{
+					BestDistanceSquared = DistanceSquared.value();
+					BestPieces = std::move(Pieces);
+				}
+			}
+		}
+	}
+
+	return lcPiecePlacementResult::FromOrderedPieces(std::move(BestPieces), lcPlacementApplicationMode::TrainTrackConnection);
+}
+
 void lcPiecePlacement::BeginDrag(lcPiece* Piece, const lcMatrix44& StartTransform, const lcVector3& GrabOffset,
                                  const std::optional<lcVector4>& TrackPlane, const lcPiecePlacementOptions& Options)
 {

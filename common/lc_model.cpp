@@ -3183,68 +3183,6 @@ void lcModel::UpdateTrainTrackConnections(lcPiece* TrackPiece, bool IgnoreSelect
 }
 
 
-std::vector<lcPlacementPieceInfo> lcModel::GetTrainTrackSnapInfo(lcPiece* MovingPiece, const lcMatrix44& MovingTransform, const lcTrainTrackSnapContext& Context, float SnapDistance)
-{
-	const lcTrainTrackInfo* MovingTrackInfo = MovingPiece->mPieceData->GetTrainTrackInfo();
-
-	if (!MovingTrackInfo || !MovingPiece->IsSelected() || SnapDistance <= 0.0f || Context.LogicalViewportSize.x <= 0.0f || Context.LogicalViewportSize.y <= 0.0f)
-		return {};
-
-	UpdateSelectedPiecesTrainTrackConnections();
-
-	const std::vector<lcTrainTrackConnection>& MovingConnections = MovingTrackInfo->GetConnections();
-	float BestDistanceSquared = SnapDistance * SnapDistance;
-	std::vector<lcPlacementPieceInfo> BestPieces;
-
-	for (const std::unique_ptr<lcPiece>& Piece : mPieces)
-	{
-		const lcTrainTrackInfo* TrackInfo = Piece->mPieceData->GetTrainTrackInfo();
-
-		if (Piece.get() == MovingPiece || Piece->IsSelected() || !Piece->IsVisible(mCurrentStep) || !TrackInfo)
-			continue;
-
-		const std::vector<lcTrainTrackConnection>& Connections = TrackInfo->GetConnections();
-		bool ConnectionsUpdated = false;
-
-		for (quint32 ConnectionIndex = 0; ConnectionIndex < Connections.size(); ConnectionIndex++)
-		{
-			const lcTrainTrackConnection& Connection = Connections[ConnectionIndex];
-
-			for (quint32 MovingIndex = 0; MovingIndex < MovingConnections.size(); MovingIndex++)
-			{
-				const lcTrainTrackConnection& MovingConnection = MovingConnections[MovingIndex];
-
-				if (MovingPiece->IsTrainTrackConnected(MovingIndex))
-					continue;
-
-				const std::optional<float> DistanceSquared = lcTrainTrackInfo::GetSnapDistanceSquared(Connection, Piece->mModelWorld, MovingConnection, MovingTransform, Context);
-
-				if (!DistanceSquared || DistanceSquared.value() >= BestDistanceSquared)
-					continue;
-
-				if (!ConnectionsUpdated)
-				{
-					UpdateTrainTrackConnections(Piece.get(), true);
-					ConnectionsUpdated = true;
-				}
-
-				if (Piece->IsTrainTrackConnected(ConnectionIndex))
-					continue;
-
-				std::vector<lcPlacementPieceInfo> Pieces = lcTrainTrackInfo::GetConnectionPieceInfo(Piece.get(), ConnectionIndex, MovingPiece->mPieceData.Get(), MovingIndex, MovingPiece->GetColorIndex());
-
-				if (!Pieces.empty())
-				{
-					BestDistanceSquared = DistanceSquared.value();
-					BestPieces = std::move(Pieces);
-				}
-			}
-		}
-	}
-
-	return BestPieces;
-}
-
 void lcModel::UpdateSelectedPiecesTrainTrackConnections()
 {
 	std::vector<lcPiece *> TrackPieces;

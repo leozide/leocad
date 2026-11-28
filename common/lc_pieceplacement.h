@@ -83,11 +83,61 @@ public:
 		const lcMatrix44& ProposedTransform, const lcConnectionSnapContext& Context, const lcPlacementPieceInfo* InsertPiece);
 
 private:
+	std::optional<lcMatrix44> FindSnap(std::vector<lcConnectionDragState::Endpoint>& MovingEndpoints,
+		const lcMatrix44& MovingToProposed, const lcConnectionSnapContext& Context);
+
+	struct StudSnapAnchor
+	{
+		std::pair<size_t, size_t> Pair;
+		lcVector3 ProposedPosition;
+		float DistanceSquared;
+	};
+
+	struct StudSnapCandidate
+	{
+		size_t AnchorIndex;
+		lcMatrix44 Correction;
+		float Angle;
+		lcVector2 SnappedGrabScreen;
+		float GrabDistanceSquared;
+	};
+
+	struct RaySnapCandidate
+	{
+		lcMatrix44 Transform;
+		std::pair<size_t, size_t> Pair;
+		float Depth;
+		bool DirectHit;
+		float CorrectionDistanceSquared;
+
+		bool IsAfter(bool OtherDirectHit, float OtherDepth) const;
+		bool NeedsMoreCorrection(float OtherDistanceSquared, const lcMatrix44& OtherTransform) const;
+	};
+
 	bool HasConnectionPlacementContext(const lcModel& Model, const lcPieceData* InsertData) const;
 	static std::unordered_map<const lcPieceData*, quint64> GetConnectionSourceRevisions(const lcModel& Model, const lcPieceData* InsertData);
 	static std::vector<lcConnectionDragState::Endpoint> GetMovingConnectionEndpoints(const lcModel& Model, const lcPieceData* InsertData, const lcMatrix44& InsertTransform);
 	static void AddConnectionEndpoints(std::vector<lcConnectionDragState::Endpoint>& Endpoints, const lcPiece* Piece, const lcPieceData* PieceData, const lcMatrix44& Transform);
 	void StoreSnappedTransform(const lcMatrix44& ProposedTransform, const lcMatrix44& Correction);
+	static bool IsClipMateVisible(const lcConnectionDragState::Endpoint& Target, const lcVector3& Seat, const lcConnectionSnapRay& Ray);
+	static std::optional<RaySnapCandidate> FindBoreSnap(std::vector<lcConnectionDragState::Endpoint>& MovingEndpoints,
+		const lcMatrix44& MovingToProposed, const lcConnectionSnapContext& Context, lcConnectionDragState& DragState);
+	static std::optional<RaySnapCandidate> FindClipSnap(std::vector<lcConnectionDragState::Endpoint>& MovingEndpoints,
+		const lcMatrix44& MovingToProposed, const lcConnectionSnapContext& Context, lcConnectionDragState& DragState);
+	static bool IsStudTurnTarget(const lcConnectionDragState::Endpoint& Target, const lcConnectionSnapContext& Context);
+	static std::vector<float> GetStudTurnAngles(const std::vector<lcConnectionDragState::Endpoint>& MovingEndpoints,
+		const std::vector<lcConnectionDragState::Endpoint>& StationaryEndpoints, const StudSnapAnchor& Anchor,
+		const lcMatrix44& MovingToProposed);
+	static std::optional<StudSnapCandidate> FindStudSnapWithTurn(std::vector<lcConnectionDragState::Endpoint>& MovingEndpoints,
+		std::vector<lcConnectionDragState::Endpoint>& StationaryEndpoints, const std::vector<StudSnapAnchor>& Anchors,
+		const lcMatrix44& MovingToProposed, const lcConnectionSnapContext& Context, const lcVector2& GrabScreen,
+		float StationaryReach, const std::optional<lcMatrix44>& UnturnedCorrection);
+	static std::optional<float> GetPairScreenDistanceSquared(const lcConnectionPoint& Proposed,
+		const lcConnectionDragState::Endpoint& Target, const lcConnectionInfo::SnapCorrection& Correction,
+		const lcConnectionSnapContext& Context, bool Retained, lcVector2& ScreenCorrection);
+	static std::optional<float> GetStudGrabScreenDistanceSquared(const lcMatrix44& Correction,
+		const lcConnectionSnapContext& Context, const lcVector2& GrabScreen, lcVector2& SnappedGrabScreen);
+	static std::optional<lcVector2> ProjectEndpoint(const lcConnectionSnapContext& Context, const lcVector3& Position);
 
 	lcVector3 GetViewDirection() const;
 	lcVector2 GetCursor() const;

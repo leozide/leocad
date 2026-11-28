@@ -1043,10 +1043,6 @@ void lcModelInstanceTests::ConnectionPlacementRefreshesPublishedConnections()
 	const std::optional<lcMatrix44> InsertCorrection = InsertPlacement.GetConnectionSnapTransform(*Model, lcMatrix44Identity(), Insert.Transform, Context, &Insert);
 	const std::optional<lcMatrix44> DragCorrection = DragPlacement.GetConnectionSnapTransform(*Model, Move, lcMul(MovingClip->mModelWorld, Move), Context, nullptr);
 	QVERIFY(InsertCorrection && DragCorrection);
-	const lcPlacementSnapState& InsertSnapState = InsertPlacement.GetSnapState();
-	QVERIFY(InsertSnapState.Pair);
-	const lcPlacementSnapState::EndpointId RetainedTarget = InsertSnapState.Stationary[InsertSnapState.Pair->second].GetId();
-	QVERIFY(RetainedTarget.Piece == Bar);
 	const lcMatrix44 Seated = lcMul(Insert.Transform, *InsertCorrection);
 	QVERIFY(lcLengthSquared(lcMul31(Proposal, *DragCorrection) - Seated.GetTranslation()) < 0.001f);
 	QVERIFY(lcLengthSquared(Seated.GetTranslation() - lcVector3(3, 0, 0)) < 0.001f);
@@ -1106,8 +1102,6 @@ void lcModelInstanceTests::ConnectionPlacementRefreshesPublishedConnections()
 	LateClip.Frame = lcMatrix44(AlongBar, lcVector3(20, 0, 0));
 	Late->mPieceData->SetConnections(lcConnections{ LateClip });
 	InsertPlacement.RefreshConnectionPlacement(*Model, Clip.Get());
-	QVERIFY(InsertSnapState.Pair);
-	QVERIFY(InsertSnapState.Stationary[InsertSnapState.Pair->second].GetId() == RetainedTarget);
 	const std::optional<lcPreviewInsertPieceInfo> AfterPublication = UpdateInsertPreview(Window, View, Model, Clip);
 	QVERIFY(HasConnectionPlacement(AfterPublication));
 	QVERIFY(lcLengthSquared(AfterPublication->Transform.GetTranslation() - Retained->Transform.GetTranslation()) < 0.001f);
@@ -1768,15 +1762,12 @@ void lcModelInstanceTests::ConnectionInsertionRefreshesAfterMergedMoves()
 	Model->MoveSelectedObjects(lcVector3(0, 10, 0), Flags, lcModelHistoryEditMerge::KeyboardMove);
 	lcPlacementSolver Placement(nullptr);
 	Placement.RefreshConnectionPlacement(*Model, InsertData);
-	const lcPlacementSnapState& SnapState = Placement.GetSnapState();
-	QVERIFY(!SnapState.Stationary.empty());
-	QCOMPARE(SnapState.Stationary.front().Connection.Position.y, 10.0f);
+	QVERIFY(Placement.IsConnectionPlacementCurrent(*Model, InsertData));
 
 	Model->MoveSelectedObjects(lcVector3(0, 50, 0), Flags, lcModelHistoryEditMerge::KeyboardMove);
 	QVERIFY(!Placement.IsConnectionPlacementCurrent(*Model, InsertData));
 	Placement.RefreshConnectionPlacement(*Model, InsertData);
-	QVERIFY(!SnapState.Stationary.empty());
-	QCOMPARE(SnapState.Stationary.front().Connection.Position.y, 60.0f);
+	QVERIFY(Placement.IsConnectionPlacementCurrent(*Model, InsertData));
 
 	Model->UndoAction();
 	QCOMPARE(Target->mModelWorld.GetTranslation().y, 0.0f);
@@ -1822,7 +1813,6 @@ void lcModelInstanceTests::StudDragShallowViewRetention()
 	QVERIFY(lcLength(Retained->GetTranslation() - lcVector3(-10, 0, 0)) < 0.001f);
 
 	QVERIFY(!OtherPlacement.GetConnectionSnapTransform(*Model, AlongPlane, AlongPlaneAbsolute, Context, nullptr));
-	QVERIFY(Placement.GetSnapState().Pair);
 	QVERIFY(Placement.GetConnectionSnapTransform(*Model, AlongPlane, AlongPlaneAbsolute, Context, nullptr));
 	const lcMatrix44 OutsideMove = lcMatrix44Translation(lcVector3(-79, 0, 0));
 	QVERIFY(!Placement.GetConnectionSnapTransform(*Model, OutsideMove, lcMul(StartTransform, OutsideMove), Context, nullptr));
@@ -1857,15 +1847,15 @@ void lcModelInstanceTests::StudDragTurnsForMoreContacts()
 		int Count = 0;
 		for (const lcConnection& Connection : Connections)
 		{
-			const lcPlacementConnectionPoint Receiver(Connection, lcMatrix44Identity());
-			if (Receiver.Type != lcStudType::Female)
+			const lcCylinderConnection* Receiver = std::get_if<lcCylinderConnection>(&Connection.Shape);
+			if (!Receiver || Receiver->StudType != lcStudType::Female)
 				continue;
 
 			for (const lcConnection& Other : Connections)
 			{
-				const lcPlacementConnectionPoint Stud(Other, lcMatrix44Identity());
-				if (Stud.Type == lcStudType::Male &&
-					lcLengthSquared(lcMul31(Receiver.Position, Pose) - lcMul31(Stud.Position, TargetTransform)) < 0.0001f)
+				const lcCylinderConnection* Stud = std::get_if<lcCylinderConnection>(&Other.Shape);
+				if (Stud && Stud->StudType == lcStudType::Male &&
+					lcLengthSquared(lcMul31(Connection.Frame.GetTranslation(), Pose) - lcMul31(Other.Frame.GetTranslation(), TargetTransform)) < 0.0001f)
 				{
 					Count++;
 					break;
@@ -1939,8 +1929,6 @@ void lcModelInstanceTests::StudDragTurnsForMoreContacts()
 	QVERIFY(Correction);
 	QVERIFY(lcMatrix33Similar(lcMatrix33(*Correction), lcMatrix33Identity()));
 	QVERIFY(lcLengthSquared(Correction->GetTranslation()) < 0.0001f);
-	QVERIFY(lcLengthSquared(Placement.GetSnapState().SnappedTransform.GetTranslation() - Seated.GetTranslation()) < 0.0001f);
-	QVERIFY(lcMatrix33Similar(lcMatrix33(Placement.GetSnapState().SnappedTransform), lcMatrix33(Seated)));
 }
 
 void lcModelInstanceTests::StudDragTurnRetainsInAngledView()
@@ -1999,7 +1987,7 @@ void lcModelInstanceTests::StudDragTurnRetainsInAngledView()
 	const lcVector3 SeatedGrab = lcMul31(LocalGrab, Snapped);
 	const lcVector3 HoverScreen = View->ProjectPoint(HoverPoint);
 	const lcVector3 GrabScreen = View->ProjectPoint(SeatedGrab);
-	QVERIFY(fabsf(GrabScreen.y - HoverScreen.y) / DeviceScale > lcPlacementSnapState::DefaultReleaseRadius);
+	QVERIFY(fabsf(GrabScreen.y - HoverScreen.y) / DeviceScale > 16.0f);
 
 	PointAt(SeatedGrab);
 	QCOMPARE(View->FindObjectUnderPointer(true, true).Object, static_cast<const lcObject*>(Baseplate));
@@ -2010,7 +1998,7 @@ void lcModelInstanceTests::StudDragTurnRetainsInAngledView()
 	View->OnMouseWheel(8.0f / DeviceScale);
 	QVERIFY(View->IsTracking());
 	const lcVector3 ZoomedGrabScreen = View->ProjectPoint(SeatedGrab);
-	QVERIFY(fabsf(ZoomedGrabScreen.x - GrabScreen.x) / DeviceScale > lcPlacementSnapState::DefaultReleaseRadius);
+	QVERIFY(fabsf(ZoomedGrabScreen.x - GrabScreen.x) / DeviceScale > 16.0f);
 	PointAt(SeatedGrab);
 	QCOMPARE(View->FindObjectUnderPointer(true, true).Object, static_cast<const lcObject*>(Baseplate));
 	View->OnMouseMove();

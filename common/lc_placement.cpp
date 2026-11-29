@@ -61,7 +61,7 @@ bool lcPlacementSolver::AreStudDirectionsAligned(const lcVector3& FirstDirection
 }
 
 std::optional<lcPlacementSolver::SnapCorrection> lcPlacementSolver::GetSnapCorrection(const lcPlacementSolver::ConnectionPoint& Moving,
-	const lcPlacementSolver::ConnectionPoint& Target, bool AlreadySeated, std::optional<float> PickedBarPosition)
+	const lcPlacementSolver::ConnectionPoint& Target, bool AlreadySeated, std::optional<float> PickedBarPosition, const std::optional<BoreEndPreference>& PreferredBoreEnd)
 {
 	const bool StudPair = Moving.Type != lcStudType::None && Target.Type != lcStudType::None;
 	const float BaseDistance = AlreadySeated ? lcPlacementOccupiedTolerance : lcPlacementWorldLimit;
@@ -104,6 +104,15 @@ std::optional<lcPlacementSolver::SnapCorrection> lcPlacementSolver::GetSnapCorre
 	{
 		if (PickedBarPosition && fabsf(*PickedBarPosition - Mating.SecondOffset) > Mating.ClipBarHalfSpan + lcPlacementOccupiedTolerance)
 			continue;
+
+		if (PreferredBoreEnd)
+		{
+			const BoreEndPreference& Preference = *PreferredBoreEnd;
+			const float SeatedSplit = Mating.SecondOffset + Mating.Direction * (Preference.ShaftSplit - Mating.FirstOffset);
+			if (Mating.Direction != Preference.MatingDirection ||
+				Preference.EntryDirection * (SeatedSplit - Preference.BoreCenter) > lcPlacementOccupiedTolerance)
+				continue;
+		}
 
 		const lcVector3 Axis = Mating.Direction * Target.Direction;
 		if (AlreadySeated && !KeepOrientation && !AreStudDirectionsAligned(Moving.Direction, Axis))
@@ -522,7 +531,7 @@ const lcPlacementSolver::ConnectionOccupancy& lcPlacementSolver::GetOccupancy(lc
 				break;
 
 			const std::optional<SnapCorrection> Correction = Point.Piece != Other->Piece
-				? GetSnapCorrection(Point.Connection, Other->Connection, true, std::nullopt) : std::nullopt;
+				? GetSnapCorrection(Point.Connection, Other->Connection, true, std::nullopt, std::nullopt) : std::nullopt;
 			if (!Correction)
 				continue;
 
@@ -556,7 +565,7 @@ std::optional<size_t> lcPlacementSolver::GetSnapContactCount(std::vector<lcPlace
 		for (auto Target = FindEndpointByX(StationaryEndpoints, X - Range);
 			Target != StationaryEndpoints.cend() && Target->Connection.Position.x <= X + Range; ++Target)
 		{
-			const std::optional<SnapCorrection> Correction = GetSnapCorrection(Proposed, Target->Connection, true, std::nullopt);
+			const std::optional<SnapCorrection> Correction = GetSnapCorrection(Proposed, Target->Connection, true, std::nullopt, std::nullopt);
 			if (!Correction)
 				continue;
 
@@ -683,7 +692,7 @@ void lcPlacementSolver::RefreshConnectionPlacement(const lcModel& Model, const l
 			mSnapState.Pair = std::make_pair(static_cast<size_t>(MovingMatch - Moving.cbegin()), static_cast<size_t>(TargetMatch - mSnapState.Stationary.cbegin()));
 			const lcPlacementSolver::ConnectionPoint& MovingPoint = Moving[mSnapState.Pair->first].Connection;
 			const lcPlacementSolver::ConnectionPoint& TargetPoint = mSnapState.Stationary[mSnapState.Pair->second].Connection;
-			if (GetSnapCorrection(MovingPoint, TargetPoint, true, std::nullopt).has_value() &&
+			if (GetSnapCorrection(MovingPoint, TargetPoint, true, std::nullopt, std::nullopt).has_value() &&
 				GetSnapContactCount(Moving, mSnapState.Stationary, lcMatrix44Identity(), mSnapState.StationaryReach, false).has_value())
 				return;
 
@@ -1387,16 +1396,23 @@ bool lcPlacementSolver::RaySnapCandidate::NeedsMoreCorrection(float OtherDistanc
 	return CorrectionDistanceSquared > OtherDistanceSquared;
 }
 
-std::optional<lcPlacementSolver::RaySnapCandidate> lcPlacementSolver::FindBoreSnap(std::vector<lcPlacementSolver::ConnectionEndpoint>& MovingEndpoints, const lcMatrix44& MovingToProposed, const lcPlacementConnectionSnapContext& Context, lcPlacementSolver::SnapState& SnapState)
+std::optional<lcPlacementSolver::RaySnapCandidate> lcPlacementSolver::FindBoreSnap(std::vector<lcPlacementSolver::ConnectionEndpoint>& MovingEndpoints, const lcMatrix44& MovingToProposed, const lcPlacementConnectionSnapContext& Context, lcPlacementSolver::SnapState& SnapState, const lcPiece* GrabbedPiece)
 {
 	if (!Context.PlacementRay)
 		return std::nullopt;
+
+	constexpr float CaptureExtension = 6.0f;
+	constexpr float CaptureMargin = 3.0f;
 
 	struct InsertCandidate
 	{
 		size_t Index;
 		lcPlacementSolver::ConnectionPoint Proposed;
+		lcVector3 VolumeCenter;
+		float VolumeRadius;
 		bool UniformShaft;
+		std::optional<float> GripEnd;
+		float ShaftSplit;
 	};
 
 	std::vector<InsertCandidate> Inserts;
@@ -1409,7 +1425,43 @@ std::optional<lcPlacementSolver::RaySnapCandidate> lcPlacementSolver::FindBoreSn
 
 		Proposed.Transform(MovingToProposed);
 		const bool UniformShaft = Insert->Sections.size() == 1 && Insert->Caps == lcCylinderConnection::CylinderCaps::None;
-		Inserts.push_back({ Index, Proposed, UniformShaft });
+		std::optional<float> GripEnd;
+		float ShaftSplit = 0.0f;
+		if (GrabbedPiece && MovingEndpoints[Index].Piece == GrabbedPiece && !UniformShaft && Insert->Caps == lcCylinderConnection::CylinderCaps::None)
+		{
+			// A flange divides a stepped pin into its two insertion ends.
+			float Position = Insert->Centered ? -Proposed.Reach : 0.0f;
+			ShaftSplit = Insert->Centered ? 0.0f : Proposed.Reach * 0.5f;
+			float LargestRadius = lcMax(Insert->GetNominalSection(0).Radius, Insert->GetNominalSection(Insert->Sections.size() - 1).Radius);
+			for (size_t SectionIndex = 0; SectionIndex < Insert->Sections.size(); SectionIndex++)
+			{
+				const lcCylinderConnection::Section& Section = Insert->Sections[SectionIndex];
+				const float Length = Section.Length * Proposed.Connection->Scale.z;
+				if (&Section == &Insert->GetNominalSection(SectionIndex) && Section.Radius > LargestRadius)
+				{
+					LargestRadius = Section.Radius;
+					ShaftSplit = Position + Length * 0.5f;
+				}
+
+				Position += Length;
+			}
+
+			const float GripOffset = lcDot(Context.PlacementRay->ProposedGrab - Proposed.Position, Proposed.Direction) - ShaftSplit;
+			if (fabsf(GripOffset) > lcPlacementOccupiedTolerance)
+				GripEnd = GripOffset > 0.0f ? 1.0f : -1.0f;
+		}
+
+		const float HalfLength = Insert->Centered ? Proposed.Reach : Proposed.Reach * 0.5f;
+		lcVector3 VolumeCenter = Proposed.Position;
+		if (!Insert->Centered)
+			VolumeCenter += HalfLength * Proposed.Direction;
+
+		float Radius = 0.0f;
+		for (const lcCylinderConnection::Section& Section : Insert->Sections)
+			Radius = lcMax(Radius, Section.Radius);
+		Radius *= lcMax(Proposed.Connection->Scale.x, Proposed.Connection->Scale.y);
+		const float VolumeRadius = std::hypot(HalfLength, Radius);
+		Inserts.push_back({ Index, Proposed, VolumeCenter, VolumeRadius, UniformShaft, GripEnd, ShaftSplit });
 	}
 
 	if (Inserts.empty())
@@ -1435,20 +1487,60 @@ std::optional<lcPlacementSolver::RaySnapCandidate> lcPlacementSolver::FindBoreSn
 			continue;
 
 		const float Approach = lcDot(Bore.Direction, RayDirection);
-		if (fabsf(Approach) <= LC_EPSILON)
-			continue;
-
 		const float Length = Bore.Reach * (Cylinder->Centered ? 2.0f : 1.0f);
 		const lcVector3 Start = Cylinder->Centered ? Bore.Position - Bore.Reach * Bore.Direction : Bore.Position;
-		const bool FromStart = Approach > 0.0f;
-		if ((Cylinder->Caps == lcCylinderConnection::CylinderCaps::A && FromStart) ||
-			(Cylinder->Caps == lcCylinderConnection::CylinderCaps::B && !FromStart))
-			continue;
-		const lcVector3 Mouth = FromStart ? Start : Start + Length * Bore.Direction;
-		const float Depth = lcDot(Mouth - Ray.Start, Bore.Direction) / Approach;
-		if (Depth < 0.0f || Depth > VisibleDepth)
+		bool FromStart = Approach > 0.0f;
+		std::optional<float> CaptureDepth;
+
+		if (Context.RayAtPoint && Cylinder->Caps == lcCylinderConnection::CylinderCaps::None)
+		{
+			const lcConnection& Connection = *Bore.Connection;
+			const lcPlacementCylinderPickingRay Pick(Connection, Start, Bore.Direction, Bore.Transverse, Ray, RayLength);
+			const lcCylinderConnection::Section& First = Cylinder->Sections.front();
+			const lcCylinderConnection::Section& Last = Cylinder->Sections.back();
+			using Profile = lcCylinderConnection::SectionProfile;
+			const float RadialMargin = CaptureMargin / lcMax(Connection.Scale.x, Connection.Scale.y);
+			if (First.Profile == Profile::Round && Last.Profile == Profile::Round)
+			{
+				// Cover the entire bore, including the space beyond both mouths.
+				const float Radius = lcMin(First.Radius, Last.Radius) + RadialMargin;
+				const std::optional<float> Depth = Pick.Intersect(-CaptureExtension, Length + 2.0f * CaptureExtension, Radius);
+				if (Depth && *Depth <= VisibleDepth)
+				{
+					CaptureDepth = Depth;
+					const float AxialPosition = lcDot(Ray.Start + *Depth * RayDirection - Start, Bore.Direction);
+					const float OffsetFromCenter = AxialPosition - Length * 0.5f;
+					if (fabsf(OffsetFromCenter) > lcPlacementOccupiedTolerance)
+						FromStart = OffsetFromCenter < 0.0f;
+				}
+			}
+			else
+			{
+				const bool ApproachFromStart = FromStart;
+				for (bool FromThisEnd : { ApproachFromStart, !ApproachFromStart })
+				{
+					const lcCylinderConnection::Section& Section = FromThisEnd ? First : Last;
+					if (Section.Profile != Profile::Round)
+						continue;
+
+					const float CaptureStart = FromThisEnd ? -CaptureExtension : Length;
+					const std::optional<float> Depth = Pick.Intersect(CaptureStart, CaptureExtension, Section.Radius + RadialMargin);
+					if (Depth && *Depth <= VisibleDepth && (!CaptureDepth || *Depth < *CaptureDepth))
+					{
+						CaptureDepth = Depth;
+						FromStart = FromThisEnd;
+					}
+				}
+			}
+		}
+
+		if (!CaptureDepth && fabsf(Approach) <= LC_EPSILON)
 			continue;
 
+		if (Cylinder->IsCapped(FromStart ? lcCylinderConnection::CylinderCaps::A : lcCylinderConnection::CylinderCaps::B))
+			continue;
+
+		const lcVector3 Mouth = FromStart ? Start : Start + Length * Bore.Direction;
 		const std::optional<lcVector2> MouthScreen = ProjectEndpoint(Context, Mouth);
 		if (!MouthScreen)
 			continue;
@@ -1456,67 +1548,121 @@ std::optional<lcPlacementSolver::RaySnapCandidate> lcPlacementSolver::FindBoreSn
 		const float X = Context.Cursor.x - MouthScreen->x;
 		const float Y = Context.Cursor.y - MouthScreen->y;
 		const float Distance = X * X + Y * Y;
-		// Allow screen-space tolerance for rays in empty space or on the rim plane.
-		const lcCylinderConnection::Section& MouthSection = FromStart ? Cylinder->Sections.front() : Cylinder->Sections.back();
-		const lcVector3 RayOffset = Mouth - (Ray.Start + Depth * RayDirection);
-		const lcVector3 Across = lcCross(Bore.Direction, Bore.Transverse);
-		const float RadialX = lcDot(RayOffset, Bore.Transverse) / Bore.Connection->Scale.x;
-		const float RadialY = lcDot(RayOffset, Across) / Bore.Connection->Scale.y;
-		bool DirectHit;
-		if (MouthSection.Profile == lcCylinderConnection::SectionProfile::Square)
-			DirectHit = fabsf(RadialX) <= MouthSection.Radius && fabsf(RadialY) <= MouthSection.Radius;
+		bool DirectHit = true;
+		float Depth;
+		if (CaptureDepth)
+			Depth = *CaptureDepth;
 		else
-			DirectHit = RadialX * RadialX + RadialY * RadialY <= MouthSection.Radius * MouthSection.Radius;
-		const bool HitOffRim = Ray.HitPiece && (Target.Piece != Ray.HitPiece || fabsf(Depth - Ray.HitDistance) > lcPlacementOccupiedTolerance);
-		if (!DirectHit && (Distance > lcPlacementScreenLimit * lcPlacementScreenLimit || HitOffRim))
-			continue;
+		{
+			Depth = lcDot(Mouth - Ray.Start, Bore.Direction) / Approach;
+			if (Depth < 0.0f || Depth > VisibleDepth)
+				continue;
+
+			const lcCylinderConnection::Section& MouthSection = FromStart ? Cylinder->Sections.front() : Cylinder->Sections.back();
+			const lcVector3 RayOffset = Mouth - (Ray.Start + Depth * RayDirection);
+			const lcVector3 Across = lcCross(Bore.Direction, Bore.Transverse);
+			const float RadialX = lcDot(RayOffset, Bore.Transverse) / Bore.Connection->Scale.x;
+			const float RadialY = lcDot(RayOffset, Across) / Bore.Connection->Scale.y;
+			if (MouthSection.Profile == lcCylinderConnection::SectionProfile::Square)
+				DirectHit = fabsf(RadialX) <= MouthSection.Radius && fabsf(RadialY) <= MouthSection.Radius;
+			else
+				DirectHit = RadialX * RadialX + RadialY * RadialY <= MouthSection.Radius * MouthSection.Radius;
+
+			// Allow screen-space tolerance for empty space and hits on the rim plane.
+			const bool HitOffRim = Ray.HitPiece && (Target.Piece != Ray.HitPiece || fabsf(Depth - Ray.HitDistance) > lcPlacementOccupiedTolerance);
+			if (!DirectHit && (Distance > lcPlacementScreenLimit * lcPlacementScreenLimit || HitOffRim))
+				continue;
+		}
 
 		if (Best && !Best->IsAfter(DirectHit, Depth) &&
 			(Best->DirectHit != DirectHit || Best->Depth != Depth || Distance >= BestDistance))
 			continue;
 
+		const lcVector3 BoreVolumeCenter = Start + 0.5f * Length * Bore.Direction;
+		float BoreCaptureRadius = 0.0f;
+		if (CaptureDepth)
+		{
+			const float MouthRadius = lcMax(Cylinder->Sections.front().Radius, Cylinder->Sections.back().Radius);
+			const float RadialExtent = MouthRadius * lcMax(Bore.Connection->Scale.x, Bore.Connection->Scale.y) + CaptureMargin;
+			BoreCaptureRadius = std::hypot(0.5f * Length + CaptureExtension, RadialExtent);
+		}
+
 		for (const InsertCandidate& Insert : Inserts)
 		{
 			const lcPlacementSolver::ConnectionPoint& Proposed = Insert.Proposed;
+			const bool UseVolumeCapture = CaptureDepth && MovingEndpoints[Insert.Index].Piece;
+			if (UseVolumeCapture)
+			{
+				// Compare the volumes where the ray places the grip. Their extents
+				// allow the held end to reach the bore even when the shaft is sideways.
+				const lcVector3 GripAtCapture = Ray.Start + *CaptureDepth * RayDirection;
+				const lcVector3 CenterAtCapture = Insert.VolumeCenter + GripAtCapture - Ray.ProposedGrab;
+				const float Range = Insert.VolumeRadius + BoreCaptureRadius + lcPlacementOccupiedTolerance;
+				if (lcLengthSquared(CenterAtCapture - BoreVolumeCenter) > Range * Range)
+					continue;
+			}
+
 			const bool AimAtBoreCenter = Insert.UniformShaft && Cylinder->Caps == lcCylinderConnection::CylinderCaps::None;
-			const lcVector3 AimPoint = AimAtBoreCenter ? Start + 0.5f * Length * Bore.Direction : Mouth;
+			const lcVector3 AimPoint = AimAtBoreCenter ? BoreVolumeCenter : Mouth;
 			const float AimDepth = lcDot(AimPoint - Ray.Start, RayDirection);
 			const lcVector3 BaseShift = Ray.Start + AimDepth * RayDirection - Ray.ProposedGrab;
 			lcVector3 Shift = BaseShift;
 			if (!Insert.UniformShaft)
 				Shift -= lcDot(Proposed.Position + Shift - AimPoint, Bore.Direction) * Bore.Direction;
+			if (UseVolumeCapture)
+			{
+				const lcVector3 CenterDelta = BoreVolumeCenter - (Insert.VolumeCenter + Shift);
+				Shift += CenterDelta - lcDot(CenterDelta, Bore.Direction) * Bore.Direction;
+			}
 
 			const lcMatrix44 ToBore = lcMatrix44Translation(Shift);
 			lcPlacementSolver::ConnectionPoint NearBore = Proposed;
 			NearBore.Transform(ToBore);
 
-			const std::optional<SnapCorrection> Correction = GetSnapCorrection(NearBore, Bore, false, std::nullopt);
-			if (!Correction)
-				continue;
+			std::array<std::optional<BoreEndPreference>, 3> Preferences{};
+			size_t PreferenceCount = 1;
+			if (Insert.GripEnd)
+			{
+				const float EntryDirection = FromStart ? 1.0f : -1.0f;
+				const float BoreCenter = Cylinder->Centered ? 0.0f : Length * 0.5f;
+				const float PreferredDirection = EntryDirection * *Insert.GripEnd;
+				Preferences[0] = BoreEndPreference{ PreferredDirection, EntryDirection, Insert.ShaftSplit, BoreCenter };
+				Preferences[1] = BoreEndPreference{ -PreferredDirection, EntryDirection, Insert.ShaftSplit, BoreCenter };
+				PreferenceCount = Preferences.size();
+			}
 
-			const lcVector3 AnchorDelta = Correction->SeatedAnchor - Correction->ProposedAnchor;
-			lcVector3 LimitedDelta = AnchorDelta;
+			for (size_t PreferenceIndex = 0; PreferenceIndex < PreferenceCount; PreferenceIndex++)
+			{
+				const std::optional<SnapCorrection> Correction = GetSnapCorrection(NearBore, Bore, false, std::nullopt, Preferences[PreferenceIndex]);
+				if (!Correction)
+					continue;
 
-			// For a uniform shaft in a blind bore, the mating offsets seat the tip.
-			// The shaft origin can be far outside the mouth, so limit only the lateral correction.
-			if (Insert.UniformShaft && !AimAtBoreCenter)
-				LimitedDelta -= lcDot(LimitedDelta, Bore.Direction) * Bore.Direction;
+				const lcVector3 AnchorDelta = Correction->SeatedAnchor - Correction->ProposedAnchor;
+				lcVector3 LimitedDelta = AnchorDelta;
 
-			if (lcLengthSquared(LimitedDelta) > lcPlacementWorldLimit * lcPlacementWorldLimit)
-				continue;
+				// The shaft origin can be far outside a blind bore when its tip is seated.
+				if (Insert.UniformShaft && !AimAtBoreCenter)
+					LimitedDelta -= lcDot(LimitedDelta, Bore.Direction) * Bore.Direction;
 
-			const float CorrectionDistanceSquared = lcLengthSquared(Shift - BaseShift + AnchorDelta);
-			if ((Best && Best->Pair.second == TargetIndex && !Best->NeedsMoreCorrection(CorrectionDistanceSquared, Correction->Transform)) ||
-				GetOccupancy(Target, SnapState.Stationary, true, SnapState.StationaryReach).Exclusive ||
-				GetOccupancy(MovingEndpoints[Insert.Index], MovingEndpoints, false, 0.0f).Exclusive)
-				continue;
+				if (!UseVolumeCapture && lcLengthSquared(LimitedDelta) > lcPlacementWorldLimit * lcPlacementWorldLimit)
+					continue;
 
-			const lcMatrix44 Transform = lcMul(ToBore, Correction->Transform);
-			if (!GetSnapContactCount(MovingEndpoints, SnapState.Stationary, lcMul(MovingToProposed, Transform), SnapState.StationaryReach, false))
-				continue;
+				if (GetOccupancy(Target, SnapState.Stationary, true, SnapState.StationaryReach).Exclusive ||
+					GetOccupancy(MovingEndpoints[Insert.Index], MovingEndpoints, false, 0.0f).Exclusive)
+					break;
 
-			BestDistance = Distance;
-			Best = RaySnapCandidate{ Transform, std::make_pair(Insert.Index, TargetIndex), Depth, DirectHit, CorrectionDistanceSquared };
+				const lcMatrix44 Transform = lcMul(ToBore, Correction->Transform);
+				if (!GetSnapContactCount(MovingEndpoints, SnapState.Stationary, lcMul(MovingToProposed, Transform), SnapState.StationaryReach, false))
+					continue;
+
+				const float CorrectionDistanceSquared = lcLengthSquared(Shift - BaseShift + AnchorDelta);
+				if (Best && Best->Pair.second == TargetIndex && !Best->NeedsMoreCorrection(CorrectionDistanceSquared, Correction->Transform))
+					break;
+
+				BestDistance = Distance;
+				Best = RaySnapCandidate{ Transform, std::make_pair(Insert.Index, TargetIndex), Depth, DirectHit, CorrectionDistanceSquared };
+				break;
+			}
 		}
 	}
 
@@ -1621,7 +1767,7 @@ std::optional<lcPlacementSolver::RaySnapCandidate> lcPlacementSolver::FindClipSn
 				const lcMatrix44 ToTarget = lcMatrix44Translation(Offset);
 				Proposed.Transform(ToTarget);
 
-				const std::optional<SnapCorrection> Correction = GetSnapCorrection(Proposed, Point, false, PickedBarPosition);
+				const std::optional<SnapCorrection> Correction = GetSnapCorrection(Proposed, Point, false, PickedBarPosition, std::nullopt);
 				if (!Correction || lcLengthSquared(Correction->SeatedAnchor - Correction->ProposedAnchor) > lcPlacementWorldLimit * lcPlacementWorldLimit)
 					continue;
 
@@ -1673,7 +1819,7 @@ std::optional<lcMatrix44> lcPlacementSolver::FindSnap(std::vector<lcPlacementSol
 		std::optional<RaySnapCandidate> Bore;
 		const bool KeepClip = Clip && RetainedClip && Clip->Pair == mSnapState.Pair;
 		if (!KeepClip)
-			Bore = FindBoreSnap(MovingEndpoints, MovingToProposed, Context, mSnapState);
+			Bore = FindBoreSnap(MovingEndpoints, MovingToProposed, Context, mSnapState, mDrag ? mDrag->Piece : nullptr);
 
 		const bool PickClip = Clip && (!Bore || Bore->IsAfter(Clip->DirectHit, Clip->Depth));
 		const std::optional<RaySnapCandidate>& Best = PickClip ? Clip : Bore;
@@ -1706,7 +1852,7 @@ std::optional<lcMatrix44> lcPlacementSolver::FindSnap(std::vector<lcPlacementSol
 	float BestAngle = 0.0f;
 	float SearchRadiusSquared = std::numeric_limits<float>::infinity();
 
-	struct GenericRayHit
+	struct VolumeRayHit
 	{
 		lcMatrix44 Transform;
 		lcVector2 ScreenCorrection;
@@ -1718,27 +1864,44 @@ std::optional<lcMatrix44> lcPlacementSolver::FindSnap(std::vector<lcPlacementSol
 
 	// Quantize to hundredths of a logical pixel so roundoff in reprojection
 	// does not split equivalent rays. Use a stable key regardless of visit order.
-	using GenericRayKey = std::pair<size_t, std::pair<float, float>>;
-	std::map<GenericRayKey, GenericRayHit> GenericRayHits;
+	using VolumeRayKey = std::pair<size_t, std::pair<float, float>>;
+	std::map<VolumeRayKey, VolumeRayHit> VolumeRayHits;
 
 	auto GetRayPickableGeneric = [](const lcConnection& Connection) -> const lcGenericConnection*
 	{
 		const lcGenericConnection* Generic = std::get_if<lcGenericConnection>(&Connection.Shape);
 		using Bounds = lcGenericConnection::Bounds;
-		if (Generic && (Generic->BoundsShape == Bounds::Sphere || Generic->BoundsShape == Bounds::Cylinder || Generic->BoundsShape == Bounds::Cube))
+		if (Generic && (Generic->BoundsShape == Bounds::Sphere || Generic->BoundsShape == Bounds::Cylinder ||
+			Generic->BoundsShape == Bounds::Cube || Generic->BoundsShape == Bounds::Box))
 			return Generic;
 
 		return nullptr;
 	};
-	auto GetGenericRay = [&](const ConnectionPoint& Proposed) -> std::optional<lcPlacementConnectionSnapRay>
+	auto GetPickCenter = [](const ConnectionPoint& Point)
 	{
-		if (Context.RayAtPoint && GetRayPickableGeneric(*Proposed.Connection) && ProjectEndpoint(Context, Proposed.Position))
-			return Context.RayAtPoint(Proposed.Position);
+		const lcFingersConnection* Fingers = std::get_if<lcFingersConnection>(&Point.Connection->Shape);
+		if (Fingers && !Fingers->Centered)
+			return Point.Position + Point.Reach * 0.5f * Point.Direction;
 
-		return std::nullopt;
+		return Point.Position;
+	};
+	auto GetVolumeRay = [&](const ConnectionPoint& Proposed) -> std::optional<lcPlacementConnectionSnapRay>
+	{
+		if (!Context.RayAtPoint ||
+			(!GetRayPickableGeneric(*Proposed.Connection) && !std::holds_alternative<lcFingersConnection>(Proposed.Connection->Shape)))
+			return std::nullopt;
+
+		const lcVector3 Center = GetPickCenter(Proposed);
+		if (!ProjectEndpoint(Context, Center))
+			return std::nullopt;
+
+		return Context.RayAtPoint(Center);
 	};
 	auto HasMatchingBounds = [&](const lcConnection& First, const lcConnection& Second)
 	{
+		if (std::holds_alternative<lcFingersConnection>(First.Shape) && std::holds_alternative<lcFingersConnection>(Second.Shape))
+			return true;
+
 		const lcGenericConnection* FirstBounds = GetRayPickableGeneric(First);
 		const lcGenericConnection* SecondBounds = GetRayPickableGeneric(Second);
 		return FirstBounds && SecondBounds && FirstBounds->BoundsShape == SecondBounds->BoundsShape;
@@ -1762,7 +1925,7 @@ std::optional<lcMatrix44> lcPlacementSolver::FindSnap(std::vector<lcPlacementSol
 	};
 
 	auto ConsiderPair = [&](size_t MovingIndex, size_t TargetIndex, const lcPlacementSolver::ConnectionPoint& Proposed,
-		const std::optional<lcPlacementConnectionSnapRay>& GenericRay, float RadiusSquared, bool Retained)
+		const std::optional<lcPlacementConnectionSnapRay>& VolumeRay, float RadiusSquared, bool Retained)
 	{
 		Endpoint& Moving = MovingEndpoints[MovingIndex];
 		Endpoint& Target = mSnapState.Stationary[TargetIndex];
@@ -1781,27 +1944,40 @@ std::optional<lcMatrix44> lcPlacementSolver::FindSnap(std::vector<lcPlacementSol
 
 		std::optional<SnapCorrection> Correction;
 		std::optional<float> DistanceSquared;
-		std::optional<float> GenericDepth;
-		std::optional<lcVector2> GenericPickScreen;
+		std::optional<float> VolumeDepth;
+		std::optional<lcVector2> VolumePickScreen;
 		lcVector2 ScreenCorrection;
-		const lcGenericConnection* Generic = GenericRay && HasMatchingBounds(First, Second) ? GetRayPickableGeneric(Second) : nullptr;
-		if (Generic)
+		const lcGenericConnection* Generic = VolumeRay && HasMatchingBounds(First, Second) ? GetRayPickableGeneric(Second) : nullptr;
+		const lcFingersConnection* Fingers = VolumeRay && HasMatchingBounds(First, Second) ?
+			std::get_if<lcFingersConnection>(&Second.Shape) : nullptr;
+		if (Generic || Fingers)
 		{
 			if (!First.IsCompatibleWith(Second))
 				return;
 
-			const lcPlacementConnectionSnapRay* PickRay = &*GenericRay;
+			const lcPlacementConnectionSnapRay* PickRay = &*VolumeRay;
 			std::optional<lcPlacementConnectionSnapRay> GripRay;
-			lcVector3 ScreenAnchor = Proposed.Position;
-			const lcVector3 Dimensions = Generic->GetScaledDimensions(Second.Scale);
+			const lcVector3 ProposedCenter = GetPickCenter(Proposed);
+			const lcVector3 TargetCenter = GetPickCenter(Target.Connection);
+			lcVector3 ScreenAnchor = ProposedCenter;
+			lcVector3 Dimensions;
+			if (Fingers)
+				Dimensions = lcVector3(Fingers->Radius * Second.Scale.x, Fingers->Radius * Second.Scale.y,
+					Target.Connection.Reach * (Fingers->Centered ? 2.0f : 1.0f));
+			else
+				Dimensions = Generic->GetScaledDimensions(Second.Scale);
+
+			using Bounds = lcGenericConnection::Bounds;
+			const bool BoxBounds = Generic && (Generic->BoundsShape == Bounds::Box || Generic->BoundsShape == Bounds::Cube);
 			float Depth;
-			if (Generic->BoundsShape == lcGenericConnection::Bounds::Cylinder)
+			if (Fingers || Generic->BoundsShape == Bounds::Cylinder)
 			{
 				// Expand the picking volume without changing the connector's mating frame.
 				constexpr float CaptureMargin = 6.0f;
 				constexpr float WallAllowance = 2.0f + lcPlacementOccupiedTolerance;
 				const float CaptureLength = Dimensions.z + 2.0f * CaptureMargin;
-				const float CaptureRadius = Generic->Dimensions.x + CaptureMargin / lcMax(Second.Scale.x, Second.Scale.y);
+				const float ConnectorRadius = Fingers ? Fingers->Radius : Generic->Dimensions.x;
+				const float CaptureRadius = ConnectorRadius + CaptureMargin / lcMax(Second.Scale.x, Second.Scale.y);
 				const ConnectionPoint& Point = Target.Connection;
 				auto PickCylinder = [&](const lcPlacementConnectionSnapRay& Ray) -> std::optional<float>
 				{
@@ -1809,7 +1985,7 @@ std::optional<lcMatrix44> lcPlacementSolver::FindSnap(std::vector<lcPlacementSol
 					if (RayLength <= LC_EPSILON)
 						return std::nullopt;
 
-					const lcPlacementCylinderPickingRay Pick(Second, Point.Position, Point.Direction, Point.Transverse, Ray, RayLength);
+					const lcPlacementCylinderPickingRay Pick(Second, TargetCenter, Point.Direction, Point.Transverse, Ray, RayLength);
 					const std::optional<float> HitDepth = Pick.Intersect(-CaptureLength * 0.5f, CaptureLength, CaptureRadius);
 					if (HitDepth && *HitDepth <= Pick.VisibleDepth)
 						return HitDepth;
@@ -1834,7 +2010,7 @@ std::optional<lcMatrix44> lcPlacementSolver::FindSnap(std::vector<lcPlacementSol
 						return;
 
 					const lcPlacementConnectionSnapRay& CursorRay = *Context.PlacementRay;
-					const lcVector3 GripToAnchor = Proposed.Position - CursorRay.ProposedGrab;
+					const lcVector3 GripToAnchor = ProposedCenter - CursorRay.ProposedGrab;
 					if (lcLengthSquared(GripToAnchor) <= lcPlacementWorldLimit * lcPlacementWorldLimit)
 						HitDepth = PickCylinder(CursorRay);
 
@@ -1843,7 +2019,7 @@ std::optional<lcMatrix44> lcPlacementSolver::FindSnap(std::vector<lcPlacementSol
 					else
 					{
 						// Reproject a remote grip at the depth where its hinge would mate.
-						const lcVector3 GripPlanePoint = Point.Position - GripToAnchor;
+						const lcVector3 GripPlanePoint = TargetCenter - GripToAnchor;
 						const lcVector4 GripPlane(Context.ViewDirection, -lcDot(GripPlanePoint, Context.ViewDirection));
 						lcVector3 GripAtDepth;
 						if (!lcLineSegmentPlaneIntersection(&GripAtDepth, CursorRay.Start, CursorRay.End, GripPlane))
@@ -1863,8 +2039,8 @@ std::optional<lcMatrix44> lcPlacementSolver::FindSnap(std::vector<lcPlacementSol
 							return;
 
 						// Include the sleeve in the coarse pick before ray testing the scene.
-						const float BoundsRadius = lcMax(CaptureRadius, Generic->Dimensions.x + WallAllowance / lcMin(Second.Scale.x, Second.Scale.y));
-						const lcPlacementCylinderPickingRay BoundsPick(Second, Point.Position, Point.Direction, Point.Transverse, *BoundsRay, BoundsRayLength);
+						const float BoundsRadius = lcMax(CaptureRadius, ConnectorRadius + WallAllowance / lcMin(Second.Scale.x, Second.Scale.y));
+						const lcPlacementCylinderPickingRay BoundsPick(Second, TargetCenter, Point.Direction, Point.Transverse, *BoundsRay, BoundsRayLength);
 						if (!BoundsPick.Intersect(-CaptureLength * 0.5f, CaptureLength, BoundsRadius))
 							return;
 
@@ -1879,7 +2055,7 @@ std::optional<lcMatrix44> lcPlacementSolver::FindSnap(std::vector<lcPlacementSol
 
 				Depth = *HitDepth;
 			}
-			else if (Generic->BoundsShape == lcGenericConnection::Bounds::Cube)
+			else if (BoxBounds)
 			{
 				const lcPlacementConnectionSnapRay& Ray = *PickRay;
 				const ConnectionPoint& Point = Target.Connection;
@@ -1907,41 +2083,44 @@ std::optional<lcMatrix44> lcPlacementSolver::FindSnap(std::vector<lcPlacementSol
 
 			// Bring the proposed anchor to the target's depth on the ray that picked it.
 			const lcVector3 RayDirection = lcNormalize(PickRay->End - PickRay->Start);
-			GenericDepth = lcDot(PickRay->Start + Depth * RayDirection, Context.ViewDirection);
-			lcVector3 Shift = lcDot(Target.Connection.Position - Proposed.Position, RayDirection) * RayDirection;
-			if (Generic->BoundsShape == lcGenericConnection::Bounds::Cube)
+			VolumeDepth = lcDot(PickRay->Start + Depth * RayDirection, Context.ViewDirection);
+			lcVector3 Shift = lcDot(TargetCenter - ProposedCenter, RayDirection) * RayDirection;
+			if (BoxBounds)
 			{
-				// A visible cube hit already establishes the allowed capture distance.
+				// A visible hit within the box establishes the allowed capture distance.
 				Shift = Target.Connection.Position - Proposed.Position;
 			}
-			else if (PickRay != &*GenericRay)
+			else if (PickRay != &*VolumeRay)
 			{
-				const lcVector3 AimPoint = PickRay->Start + lcDot(Target.Connection.Position - PickRay->Start, RayDirection) * RayDirection;
-				Shift = AimPoint - Proposed.Position;
+				const lcVector3 AimPoint = PickRay->Start + lcDot(TargetCenter - PickRay->Start, RayDirection) * RayDirection;
+				Shift = AimPoint - ProposedCenter;
 			}
 			const lcMatrix44 ToTargetDepth = lcMatrix44Translation(Shift);
 			ConnectionPoint NearTarget = Proposed;
 			NearTarget.Transform(ToTargetDepth);
-			Correction = GetSnapCorrection(NearTarget, Target.Connection, false, std::nullopt);
+			Correction = GetSnapCorrection(NearTarget, Target.Connection, false, std::nullopt, std::nullopt);
 			if (!Correction)
 				return;
 
 			Correction->Transform = lcMul(ToTargetDepth, Correction->Transform);
 			const std::optional<lcVector2> From = ProjectEndpoint(Context, ScreenAnchor);
-			const std::optional<lcVector2> To = ProjectEndpoint(Context, Correction->SeatedAnchor);
+			lcVector3 SnappedCenter = Correction->SeatedAnchor;
+			if (Fingers)
+				SnappedCenter = lcMul31(ProposedCenter, Correction->Transform);
+			const std::optional<lcVector2> To = ProjectEndpoint(Context, SnappedCenter);
 			if (!From || !To)
 				return;
 
-			GenericPickScreen = *From;
+			VolumePickScreen = *From;
 			if (Context.PlacementRay && PickRay == &*Context.PlacementRay)
-				GenericPickScreen = Context.Cursor;
+				VolumePickScreen = Context.Cursor;
 
 			ScreenCorrection = lcVector2(To->x - From->x, To->y - From->y);
 			DistanceSquared = ScreenCorrection.x * ScreenCorrection.x + ScreenCorrection.y * ScreenCorrection.y;
 		}
 		else
 		{
-			Correction = GetSnapCorrection(Proposed, Target.Connection, false, std::nullopt);
+			Correction = GetSnapCorrection(Proposed, Target.Connection, false, std::nullopt, std::nullopt);
 			if (!Correction)
 				return;
 
@@ -1950,18 +2129,18 @@ std::optional<lcMatrix44> lcPlacementSolver::FindSnap(std::vector<lcPlacementSol
 				return;
 		}
 
-		if (GenericDepth && GenericPickScreen)
+		if (VolumeDepth && VolumePickScreen)
 		{
-			if ((Retained && *DistanceSquared >= RadiusSquared) || !std::isfinite(*GenericDepth) ||
-				!std::isfinite(GenericPickScreen->x) || !std::isfinite(GenericPickScreen->y))
+			if ((Retained && *DistanceSquared >= RadiusSquared) || !std::isfinite(*VolumeDepth) ||
+				!std::isfinite(VolumePickScreen->x) || !std::isfinite(VolumePickScreen->y))
 				return;
 
-			const GenericRayKey Key(MovingIndex, std::make_pair(roundf(GenericPickScreen->x * 100.0f), roundf(GenericPickScreen->y * 100.0f)));
-			const auto Existing = GenericRayHits.find(Key);
-			if (Existing != GenericRayHits.end())
+			const VolumeRayKey Key(MovingIndex, std::make_pair(roundf(VolumePickScreen->x * 100.0f), roundf(VolumePickScreen->y * 100.0f)));
+			const auto Existing = VolumeRayHits.find(Key);
+			if (Existing != VolumeRayHits.end())
 			{
-				const GenericRayHit& Hit = Existing->second;
-				if (*GenericDepth > Hit.Depth || (*GenericDepth == Hit.Depth &&
+				const VolumeRayHit& Hit = Existing->second;
+				if (*VolumeDepth > Hit.Depth || (*VolumeDepth == Hit.Depth &&
 					(*DistanceSquared > Hit.DistanceSquared || (*DistanceSquared == Hit.DistanceSquared && (Hit.Retained || !Retained)))))
 					return;
 			}
@@ -1971,8 +2150,8 @@ std::optional<lcMatrix44> lcPlacementSolver::FindSnap(std::vector<lcPlacementSol
 				!GetSnapContactCount(MovingEndpoints, mSnapState.Stationary, lcMul(MovingToProposed, Correction->Transform), mSnapState.StationaryReach, false))
 				return;
 
-			GenericRayHits.insert_or_assign(Key, GenericRayHit{ Correction->Transform, ScreenCorrection,
-				std::make_pair(MovingIndex, TargetIndex), *DistanceSquared, *GenericDepth, Retained });
+			VolumeRayHits.insert_or_assign(Key, VolumeRayHit{ Correction->Transform, ScreenCorrection,
+				std::make_pair(MovingIndex, TargetIndex), *DistanceSquared, *VolumeDepth, Retained });
 			return;
 		}
 
@@ -2026,7 +2205,7 @@ std::optional<lcMatrix44> lcPlacementSolver::FindSnap(std::vector<lcPlacementSol
 			const float RadiusSquared = mSnapState.ReleaseRadius * mSnapState.ReleaseRadius;
 			if (mSnapState.TurnAngle == 0.0f)
 			{
-				ConsiderPair(MovingIndex, TargetIndex, Proposed, GetGenericRay(Proposed), RadiusSquared, true);
+				ConsiderPair(MovingIndex, TargetIndex, Proposed, GetVolumeRay(Proposed), RadiusSquared, true);
 			}
 			else if (IsStudTurnTarget(mSnapState.Stationary[TargetIndex], Context))
 			{
@@ -2071,25 +2250,25 @@ std::optional<lcMatrix44> lcPlacementSolver::FindSnap(std::vector<lcPlacementSol
 
 		Proposed.Transform(MovingToProposed);
 
-		const std::optional<lcPlacementConnectionSnapRay> GenericRay = GetGenericRay(Proposed);
+		const std::optional<lcPlacementConnectionSnapRay> VolumeRay = GetVolumeRay(Proposed);
 		const float Range = lcPlacementWorldLimit + Proposed.Reach + mSnapState.StationaryReach;
 		for (auto Target = FindEndpointByX(mSnapState.Stationary, Proposed.Position.x - Range);
 			Target != mSnapState.Stationary.cend() && Target->Connection.Position.x <= Proposed.Position.x + Range; ++Target)
 		{
-			if (GenericRay && HasMatchingBounds(*Proposed.Connection, *Target->Connection.Connection))
+			if (VolumeRay && HasMatchingBounds(*Proposed.Connection, *Target->Connection.Connection))
 				continue;
 
 			const size_t TargetIndex = static_cast<size_t>(Target - mSnapState.Stationary.cbegin());
 			ConsiderPair(MovingIndex, TargetIndex, Proposed, std::nullopt, lcMin(SearchRadiusSquared, BestDistanceSquared), false);
 		}
 
-		if (GenericRay)
+		if (VolumeRay)
 			for (size_t TargetIndex = 0; TargetIndex < mSnapState.Stationary.size(); TargetIndex++)
 				if (HasMatchingBounds(*Proposed.Connection, *mSnapState.Stationary[TargetIndex].Connection.Connection))
-					ConsiderPair(MovingIndex, TargetIndex, Proposed, GenericRay, lcMin(SearchRadiusSquared, BestDistanceSquared), false);
+					ConsiderPair(MovingIndex, TargetIndex, Proposed, VolumeRay, lcMin(SearchRadiusSquared, BestDistanceSquared), false);
 	}
 
-	auto SelectGenericHit = [&](const GenericRayHit& Hit)
+	auto SelectVolumeHit = [&](const VolumeRayHit& Hit)
 	{
 		BestCorrection = Hit.Transform;
 		BestDistanceSquared = Hit.DistanceSquared;
@@ -2099,19 +2278,19 @@ std::optional<lcMatrix44> lcPlacementSolver::FindSnap(std::vector<lcPlacementSol
 
 	// Apply the switch margin only after finding the frontmost valid hit on
 	// each ray. An occluded retained pair no longer sets the search radius.
-	for (const auto& [Key, Hit] : GenericRayHits)
+	for (const auto& [Key, Hit] : VolumeRayHits)
 		if (Hit.Retained)
 		{
 			const float SwitchRadius = lcMax(sqrtf(Hit.DistanceSquared) - lcPlacementSwitchMargin, 0.0f);
 			SearchRadiusSquared = SwitchRadius * SwitchRadius;
 			if (BestDistanceSquared >= SearchRadiusSquared)
-				SelectGenericHit(Hit);
+				SelectVolumeHit(Hit);
 			break;
 		}
 
-	for (const auto& [Key, Hit] : GenericRayHits)
+	for (const auto& [Key, Hit] : VolumeRayHits)
 		if (Hit.DistanceSquared < lcMin(SearchRadiusSquared, BestDistanceSquared))
-			SelectGenericHit(Hit);
+			SelectVolumeHit(Hit);
 
 	if (!BestPair)
 		mSnapState.Pair.reset();

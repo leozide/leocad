@@ -211,9 +211,17 @@ private:
 		bool SlidesOnMoving = false;
 	};
 
+	struct BoreEndPreference
+	{
+		float MatingDirection;
+		float EntryDirection;
+		float ShaftSplit;
+		float BoreCenter;
+	};
+
 	static bool AreStudDirectionsAligned(const lcVector3& FirstDirection, const lcVector3& SecondDirection);
 	static std::optional<SnapCorrection> GetSnapCorrection(const ConnectionPoint& Moving, const ConnectionPoint& Target,
-		bool AlreadySeated, std::optional<float> PickedBarPosition);
+		bool AlreadySeated, std::optional<float> PickedBarPosition, const std::optional<BoreEndPreference>& PreferredBoreEnd);
 	static lcMatrix33 GetStudAxisRotation(const lcMatrix33& StartRotation, const lcVector3& TargetDirection);
 	std::optional<lcMatrix44> FindSnap(std::vector<SnapState::Endpoint>& MovingEndpoints,
 		const lcMatrix44& MovingToProposed, const lcPlacementConnectionSnapContext& Context);
@@ -253,7 +261,7 @@ private:
 	void StoreSnappedTransform(const lcMatrix44& ProposedTransform, const lcMatrix44& Correction);
 	static bool IsClipMateVisible(const SnapState::Endpoint& Target, const lcVector3& Seat, const lcPlacementConnectionSnapRay& Ray);
 	static std::optional<RaySnapCandidate> FindBoreSnap(std::vector<SnapState::Endpoint>& MovingEndpoints,
-		const lcMatrix44& MovingToProposed, const lcPlacementConnectionSnapContext& Context, SnapState& SnapState);
+		const lcMatrix44& MovingToProposed, const lcPlacementConnectionSnapContext& Context, SnapState& SnapState, const lcPiece* GrabbedPiece);
 	static std::optional<RaySnapCandidate> FindClipSnap(std::vector<SnapState::Endpoint>& MovingEndpoints,
 		const lcMatrix44& MovingToProposed, const lcPlacementConnectionSnapContext& Context, SnapState& SnapState);
 	static bool IsStudTurnTarget(const SnapState::Endpoint& Target, const lcPlacementConnectionSnapContext& Context);

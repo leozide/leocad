@@ -95,6 +95,7 @@ struct lcConnection
 	std::vector<lcConnectionMating> GetMatings(const lcConnection& Other) const;
 	bool IsCompatibleWith(const lcConnection& Other) const;
 	bool CanSnapToRay() const;
+	const lcCylinderConnection* GetBoreOpening() const;
 	const lcCylinderConnection* GetThroughBore() const;
 	const lcCylinderConnection* GetBoreInsert() const;
 	const lcCylinderConnection* GetClipBar() const;

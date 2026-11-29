@@ -480,6 +480,15 @@ const lcCylinderConnection* lcConnection::GetThroughBore() const
 	return nullptr;
 }
 
+const lcCylinderConnection* lcConnection::GetBoreOpening() const
+{
+	const lcCylinderConnection* Cylinder = std::get_if<lcCylinderConnection>(&Shape);
+	if (Cylinder && Cylinder->Gender == lcConnectionGender::Female && Cylinder->Caps != lcCylinderConnection::CylinderCaps::Both && !Cylinder->Sections.empty())
+		return Cylinder;
+
+	return nullptr;
+}
+
 const lcCylinderConnection* lcConnection::GetBoreInsert() const
 {
 	const lcCylinderConnection* Cylinder = std::get_if<lcCylinderConnection>(&Shape);

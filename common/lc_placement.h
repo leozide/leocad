@@ -90,10 +90,6 @@ struct lcPlacementRay
 class lcPlacementSolver
 {
 public:
-	static constexpr float WorldLimit = 20.0f;
-	static constexpr float OccupiedTolerance = 0.1f;
-	static constexpr float StudTurnTolerance = 0.001f;
-
 	explicit lcPlacementSolver(lcView* View);
 
 	const lcPlacementDrag* GetDrag() const

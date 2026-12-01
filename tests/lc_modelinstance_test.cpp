@@ -1295,6 +1295,32 @@ void lcModelInstanceTests::AxleConnectionPlacementThroughBore()
 	QVERIFY(lcLengthSquared(Preview->Transform.GetTranslation() - Bore) < 0.01f);
 	QVERIFY(fabsf(lcDot(lcVector3(Preview->Transform[0]), Axis)) > 0.999f);
 
+	// A surface behind the opening puts the proposed axle too far away for a nearby snap.
+	// Both picks must seat it through the bore ray, including the second pick of the same pair.
+	lcPlacementSolver Placement(View);
+	Placement.SetInsertOptions(lcPlacementOptions{ Shaft->mPieceData, Shaft->GetColorIndex(), false, true, false });
+	lcObjectRayTest BackgroundHit = View->RayTest(true, false);
+	const lcVector3 RayDirection = lcNormalize(BackgroundHit.End - BackgroundHit.Start);
+	BackgroundHit.Distance = lcDot(Bore - BackgroundHit.Start, RayDirection) + 150.0f;
+	BackgroundHit.ObjectSection.Object = Blocker;
+	BackgroundHit.PieceRayTest.Transform = lcMatrix44Translation(BackgroundHit.Start + BackgroundHit.Distance * RayDirection);
+	BackgroundHit.PieceRayTest.Plane = lcVector3(0, 0, 1);
+	for (int Pick = 0; Pick < 2; Pick++)
+	{
+		const std::optional<lcPlacementResult> Seat = Placement.GetInsertPlacement(BackgroundHit);
+		QVERIFY(Seat && Seat->ResultMode == lcPlacementResultMode::Connection);
+		QVERIFY(lcLengthSquared(Seat->PrimaryPiece.Transform.GetTranslation() - Bore) < 0.01f);
+	}
+
+	// Clip the next ray before the opening so only cursor retention can keep the axle seated.
+	View->SetMousePosition(View->GetMouseX() + 2, View->GetMouseY());
+	lcObjectRayTest Miss = View->RayTest(true, false);
+	QVERIFY(!Miss.ObjectSection.Object);
+	Miss.End = Miss.Start + lcNormalize(Miss.End - Miss.Start);
+	const std::optional<lcPlacementResult> Retained = Placement.GetInsertPlacement(Miss);
+	QVERIFY(Retained && Retained->ResultMode == lcPlacementResultMode::Connection);
+	QVERIFY(lcLengthSquared(Retained->PrimaryPiece.Transform.GetTranslation() - Bore) < 0.01f);
+
 	PointAt(Bore + lcVector3(0, 0, 10));
 	QVERIFY(!HasConnectionPlacement(UpdateInsertPreview(Window, View, Model, Shaft->mPieceData)));
 
@@ -1911,6 +1937,44 @@ void lcModelInstanceTests::StudDragTurnsForMoreContacts()
 	View->StopTracking(false);
 	QCOMPARE(Model->GetPieces().size(), size_t(2));
 	QVERIFY(lcLengthSquared(Model->GetPieces()[1]->mModelWorld.GetTranslation() - Start.GetTranslation()) < 0.0001f);
+
+	// Reacquire the same stud turn beyond its normal radius. The following off-face
+	// pick can keep the pose only if the new acquisition has its own release radius.
+	const float Scale = View->GetUIScale();
+	const lcPlacementPieceInfo Insert{ Moving->mPieceData.Get(), lcMatrix44(lcMatrix33(Start), SavedPosition), Moving->GetColorIndex() };
+	const lcVector3 Grip = SavedPosition + GrabOffset;
+	lcPlacementConnectionSnapContext TurnContext{
+		lcMul(View->GetWorldViewMatrix(), View->GetProjectionMatrix()),
+		lcVector2(View->GetWidth() / Scale, View->GetHeight() / Scale), lcVector3(0, 0, -1), Target, true,
+		lcPlacementStudTurnContext{ Grip, TargetTransform.GetTranslation(), lcVector3(0, 0, 1), lcStudType::Male }
+	};
+	lcPlacementSolver TurnPlacement(View);
+	TurnPlacement.SetInsertOptions(lcPlacementOptions{ Moving->mPieceData, Moving->GetColorIndex(), false, true, false });
+	auto PickTurn = [&]()
+	{
+		TurnContext.Cursor = lcVector2(View->GetMouseX() / Scale, View->GetMouseY() / Scale);
+		return TurnPlacement.GetConnectionSnapTransform(*Model, lcMatrix44Identity(), Insert.Transform, TurnContext, &Insert);
+	};
+
+	PointAt(Grip);
+	const std::optional<lcMatrix44> FirstTurn = PickTurn();
+	QVERIFY(FirstTurn && !lcMatrix33Similar(lcMatrix33(*FirstTurn), lcMatrix33Identity()));
+	const lcVector3 SeatedGrip = lcMul31(Grip, *FirstTurn);
+	PointAt(SeatedGrip);
+	QVERIFY(PickTurn()); // Settle inside the normal release radius.
+	const lcVector3 Screen = View->ProjectPoint(SeatedGrip);
+	View->SetMousePosition(qRound(Screen.x + 18.0f * Scale), qRound(Screen.y));
+	const std::optional<lcMatrix44> Reacquired = PickTurn();
+	QVERIFY(Reacquired && lcMatrix33Similar(lcMatrix33(*Reacquired), lcMatrix33(*FirstTurn)));
+	QVERIFY(lcLengthSquared(Reacquired->GetTranslation() - FirstTurn->GetTranslation()) < 0.0001f);
+
+	View->SetMousePosition(qRound(Screen.x + 19.0f * Scale), qRound(Screen.y));
+	lcObjectRayTest Miss{};
+	Miss.Start = lcVector3(0, 0, 1000);
+	Miss.End = lcVector3(0, 0, 999);
+	const std::optional<lcPlacementResult> Held = TurnPlacement.GetInsertPlacement(Miss);
+	QVERIFY(Held && Held->ResultMode == lcPlacementResultMode::Connection);
+	QVERIFY(lcMatrix33Similar(lcMatrix33(Held->PrimaryPiece.Transform), lcMatrix33(lcMul(Insert.Transform, *FirstTurn))));
 
 	const lcMatrix44 Seated = lcMul(lcMatrix44Translation(lcVector3(0, 0, 24)), TargetTransform);
 	QCOMPARE(CountContacts(Seated), 8);

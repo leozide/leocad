@@ -2,9 +2,6 @@
 
 #include "lc_math.h"
 
-class lcPiece;
-class lcPiecesLibrary;
-class lcPieceData;
 struct lcPlacementPieceInfo;
 
 enum class lcTrainTrackConnectionSleeper

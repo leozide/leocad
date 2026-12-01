@@ -1,9 +1,6 @@
 #pragma once
 
 #include <stdio.h>
-#include <string.h>
-#include <limits>
-#include <string>
 #include "lc_math.h"
 
 #define LC_FOURCC(ch0, ch1, ch2, ch3) (quint32)((quint32)(quint8)(ch0) | ((quint32)(quint8)(ch1) << 8) | \
@@ -12,13 +9,8 @@
 class lcFile
 {
 public:
-	lcFile()
-	{
-	}
-
-	virtual ~lcFile()
-	{
-	}
+	lcFile() = default;
+	virtual ~lcFile() = default;
 
 	lcFile(const lcFile&) = delete;
 	lcFile(lcFile&&) = delete;

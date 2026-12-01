@@ -2,12 +2,7 @@
 
 #include "lc_connection.h"
 
-class lcPieceData;
-class lcTexture;
-class lcPiecesLibrary;
-class lcMesh;
 struct lcEmbeddedData;
-enum class lcStudStyle;
 enum class lcZipFileType;
 
 // Scoped asset reference. Construction from a borrowed pointer and copying retain;

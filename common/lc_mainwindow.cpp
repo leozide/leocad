@@ -1,6 +1,5 @@
 #include "lc_global.h"
 #include "lc_mainwindow.h"
-#include <QPrintDialog>
 #include <QPrintPreviewDialog>
 #include "lc_partselectionwidget.h"
 #include "lc_thumbnailmanager.h"

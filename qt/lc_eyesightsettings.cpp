@@ -88,6 +88,7 @@ lcEyesightSettings lcEyesightSettings::Load()
 	Settings.Environment = lcEyesightEnvironmentName(lcGetProfileString(LC_PROFILE_EYESIGHT_ENVIRONMENT));
 	Settings.EnvironmentMap = lcGetProfileString(LC_PROFILE_EYESIGHT_ENVIRONMENT_MAP);
 	Settings.Brightness = lcGetProfileInt(LC_PROFILE_EYESIGHT_ENVIRONMENT_INTENSITY);
+	Settings.LightStrength = lcGetProfileInt(LC_PROFILE_EYESIGHT_LIGHT_INTENSITY);
 	Settings.SunDirection = lcGetProfileInt(LC_PROFILE_EYESIGHT_SUN_DIRECTION);
 	Settings.SunTilt = lcGetProfileInt(LC_PROFILE_EYESIGHT_SUN_TILT);
 	Settings.Background = lcGetProfileString(LC_PROFILE_EYESIGHT_BACKGROUND);
@@ -145,6 +146,7 @@ void lcEyesightSettings::Save() const
 	lcSetProfileString(LC_PROFILE_EYESIGHT_ENVIRONMENT, Environment);
 	lcSetProfileString(LC_PROFILE_EYESIGHT_ENVIRONMENT_MAP, EnvironmentMap);
 	lcSetProfileInt(LC_PROFILE_EYESIGHT_ENVIRONMENT_INTENSITY, Brightness);
+	lcSetProfileInt(LC_PROFILE_EYESIGHT_LIGHT_INTENSITY, LightStrength);
 	lcSetProfileInt(LC_PROFILE_EYESIGHT_SUN_DIRECTION, SunDirection);
 	lcSetProfileInt(LC_PROFILE_EYESIGHT_SUN_TILT, SunTilt);
 	lcSetProfileString(LC_PROFILE_EYESIGHT_BACKGROUND, Background);
@@ -164,6 +166,7 @@ QJsonObject lcEyesightSettings::GetSceneTemplate() const
 	Template[QLatin1String("Environment")] = Environment;
 	Template[QLatin1String("EnvironmentMap")] = EnvironmentMap;
 	Template[QLatin1String("Brightness")] = Brightness;
+	Template[QLatin1String("LightStrength")] = LightStrength;
 	Template[QLatin1String("SunDirection")] = SunDirection;
 	Template[QLatin1String("SunTilt")] = SunTilt;
 	Template[QLatin1String("Background")] = Background;
@@ -183,6 +186,7 @@ void lcEyesightSettings::SetSceneTemplate(const QJsonObject& Template)
 	Environment = lcEyesightEnvironmentName(Template.value(QLatin1String("Environment")).toString(Environment));
 	EnvironmentMap = Template.value(QLatin1String("EnvironmentMap")).toString(EnvironmentMap);
 	Brightness = Template.value(QLatin1String("Brightness")).toInt(Brightness);
+	LightStrength = Template.value(QLatin1String("LightStrength")).toInt(LightStrength);
 	SunDirection = Template.value(QLatin1String("SunDirection")).toInt(SunDirection);
 	SunTilt = Template.value(QLatin1String("SunTilt")).toInt(SunTilt);
 	Background = Template.value(QLatin1String("Background")).toString(Background);
@@ -240,6 +244,10 @@ QStringList lcEyesightSettings::GetSceneArguments() const
 				Arguments << QLatin1String("--env-rotx") << QString::number(SunTilt);
 		}
 	}
+
+	// Only passed when changed: eyesight-ng releases before the option reject it.
+	if (LightStrength != 100)
+		Arguments << QLatin1String("--ldraw-light-intensity") << QString::number(LightStrength / 100.0, 'g', 4);
 
 	if (!Plain && !GroundShadow)
 		Arguments << QLatin1String("--ldraw-ground") << QLatin1String("none");
@@ -368,6 +376,14 @@ lcEyesightSettingsDialog::lcEyesightSettingsDialog(QWidget* Parent, const lcEyes
 	mBrightnessSpinBox->setToolTip(tr("Scale the light of the environment; lower it for a night scene lit by the lights in the model."));
 	mBrightnessSpinBox->setWhatsThis(tr("<p><b>Brightness</b></p><p>Scales the light and background of the environment, 100 % keeps it as it is. Lower it, for example to 5 %, for a dark scene that the lights placed in the model light up. It does not change the lights in the model.</p>"));
 	mSceneLayout->addRow(tr("Brightness:"), mBrightnessSpinBox);
+
+	mLightStrengthSpinBox = new QSpinBox(SceneGroup);
+	mLightStrengthSpinBox->setRange(0, 1000);
+	mLightStrengthSpinBox->setSingleStep(10);
+	mLightStrengthSpinBox->setSuffix(QLatin1String(" %"));
+	mLightStrengthSpinBox->setToolTip(tr("Scale the lights placed in the model."));
+	mLightStrengthSpinBox->setWhatsThis(tr("<p><b>Model Lights</b></p><p>Scales the strength of all lights placed in the model, 100 % keeps them as they are. It does not change the light of the environment, which Brightness sets.</p>"));
+	mSceneLayout->addRow(tr("Model Lights:"), mLightStrengthSpinBox);
 
 	mSunDirectionSpinBox = new QSpinBox(SceneGroup);
 	mSunDirectionSpinBox->setRange(-180, 180);
@@ -541,6 +557,7 @@ void lcEyesightSettingsDialog::SetControls(const lcEyesightSettings& Settings)
 	mEnvironmentComboBox->setCurrentIndex(qMax(0, mEnvironmentComboBox->findData(Settings.Environment)));
 	mEnvironmentMapEdit->setText(QDir::toNativeSeparators(Settings.EnvironmentMap));
 	mBrightnessSpinBox->setValue(Settings.Brightness);
+	mLightStrengthSpinBox->setValue(Settings.LightStrength);
 	mSunDirectionSpinBox->setValue(Settings.SunDirection);
 	mSunTiltSpinBox->setValue(Settings.SunTilt);
 
@@ -572,6 +589,7 @@ lcEyesightSettings lcEyesightSettingsDialog::GetSettings() const
 	Settings.Environment = mEnvironmentComboBox->currentData().toString();
 	Settings.EnvironmentMap = QDir::fromNativeSeparators(mEnvironmentMapEdit->text().trimmed());
 	Settings.Brightness = mBrightnessSpinBox->value();
+	Settings.LightStrength = mLightStrengthSpinBox->value();
 	Settings.SunDirection = mSunDirectionSpinBox->value();
 	Settings.SunTilt = mSunTiltSpinBox->value();
 

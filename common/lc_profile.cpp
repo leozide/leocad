@@ -167,6 +167,7 @@ static lcProfileEntry gProfileEntries[LC_NUM_PROFILE_KEYS] =
 	lcProfileEntry("Eyesight", "Environment", "outdoor"),                                      // LC_PROFILE_EYESIGHT_ENVIRONMENT
 	lcProfileEntry("Eyesight", "EnvironmentMap", ""),                                          // LC_PROFILE_EYESIGHT_ENVIRONMENT_MAP
 	lcProfileEntry("Eyesight", "EnvironmentIntensity", 100),                                   // LC_PROFILE_EYESIGHT_ENVIRONMENT_INTENSITY
+	lcProfileEntry("Eyesight", "LightIntensity", 100),                                         // LC_PROFILE_EYESIGHT_LIGHT_INTENSITY
 	lcProfileEntry("Eyesight", "Quality", "standard"),                                         // LC_PROFILE_EYESIGHT_QUALITY
 	lcProfileEntry("Eyesight", "SunDirection", 0),                                             // LC_PROFILE_EYESIGHT_SUN_DIRECTION
 	lcProfileEntry("Eyesight", "SunTilt", 0),                                                  // LC_PROFILE_EYESIGHT_SUN_TILT

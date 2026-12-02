@@ -11,7 +11,8 @@ enum class lcRenderDialogMode
 {
 	RenderPOVRay,
 	RenderBlender,
-	OpenInBlender
+	OpenInBlender,
+	RenderEyesight
 };
 
 #if !LC_DISABLE_RENDER_DIALOG
@@ -83,12 +84,23 @@ protected:
 	QString GetStdOutFileName() const;
 	QString GetStdErrFileName() const;
 	QString GetPOVFileName() const;
+	QString GetEyesightModelFileName() const;
+	QString GetEyesightImageFileName() const;
+	QString GetEyesightPreviewFileName() const;
+	QString GetEyesightLDrawPath() const;
+	QString GetEyesightDefaultLDrawPath() const;
 	QString ReadStdErr(bool& Error) const;
 	void RenderPOVRay();
 	void RenderBlender();
+	void RenderEyesight();
+	void UpdateEyesightPreview();
+	void UpdateEyesightRenderButton();
+	void UpdateEyesightCameras();
+	void StartEyesightCamera();
+	void ResetEyesightRun();
 	void CloseProcess();
 	bool PromptCancel();
-	void ShowResult();
+	bool ShowResult();
 
 	QTimer mUpdateTimer;
 	QElapsedTimer mRenderTime;
@@ -112,6 +124,13 @@ protected:
 	int mBlendProgMax;
 	double mScale;
 	QString mDataPath;
+	int mEyesightSamples = 128;
+	QComboBox* mEyesightCameraComboBox = nullptr;
+	QStringList mEyesightArguments;
+	QStringList mEyesightCameras;
+	QString mEyesightOutputFileName;
+	int mEyesightCameraIndex = 0;
+	int mEyesightCameraCount = 0;
 
 	Ui::lcRenderDialog* ui;
 };

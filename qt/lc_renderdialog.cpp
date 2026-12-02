@@ -7,6 +7,11 @@
 #include "lc_blenderpreferences.h"
 #include "lc_model.h"
 #include "lc_qutils.h"
+#include "camera.h"
+#include "lc_view.h"
+#include "lc_mainwindow.h"
+#include "lc_library.h"
+#include "lc_eyesightsettings.h"
 
 #if !LC_DISABLE_RENDER_DIALOG
 
@@ -15,6 +20,18 @@
 #if !LC_ENABLE_SYSTEM_POVRAY
 #define LC_POVRAY_MEMORY_MAPPED_FILE 1
 #endif // !LC_ENABLE_SYSTEM_POVRAY
+
+#define LC_EYESIGHT_CAMERA_NAME "LeoCAD Render View"
+#define LC_EYESIGHT_ALL_CAMERAS "*"
+
+struct lcSharedMemoryHeader
+{
+	quint32 Version;
+	quint32 Width;
+	quint32 Height;
+	quint32 PixelsWritten;
+	quint32 PixelsRead;
+};
 
 void lcRenderPreviewWidget::resizeEvent(QResizeEvent* Event)
 {
@@ -83,6 +100,32 @@ lcRenderDialog::lcRenderDialog(QWidget* Parent, lcRenderDialogMode RenderDialogM
 		mSettingsButton->setToolTip(tr("Set the POV-Ray image dimensions and render quality."));
 		mSettingsButton->setWhatsThis(tr("<p><b>POV-Ray Settings</b></p><p>Choose the image width and height in pixels and the rendering quality. Higher resolution and quality can increase rendering time.</p>"));
 	}
+	else if (mDialogMode == lcRenderDialogMode::RenderEyesight)
+	{
+		setWindowTitle(tr("eyesight-ng Image Render"));
+
+		setWhatsThis(tr("<p><b>eyesight-ng Image Render</b></p><p>Render the main model at its last building step with eyesight-ng, a path tracer based on Cycles. The image is rendered from the current view or a camera of the model, with the lights of the model. eyesight-ng is a separate program: configure its executable through Settings, choose an output image, then select Render.</p><p>The preview shows the image while it is being rendered. View Log shows diagnostic output when available.</p>"));
+		mSettingsButton->setToolTip(tr("Set the image, the scene around the model and the eyesight-ng renderer."));
+		mSettingsButton->setWhatsThis(tr("<p><b>eyesight-ng Settings</b></p><p>Set the image size, quality and background, the environment and sun around the model, the stud logo, and the eyesight-ng executable, LDraw library and device. Scene templates save the image and scene settings under a name.</p>"));
+
+		mEyesightSamples = lcEyesightSettings::Load().GetSamples();
+
+		QHBoxLayout* CameraLayout = new QHBoxLayout();
+		QLabel* CameraLabel = new QLabel(tr("Camera:"), this);
+		mEyesightCameraComboBox = new QComboBox(this);
+		mEyesightCameraComboBox->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+		mEyesightCameraComboBox->setToolTip(tr("Choose the view to render: the current view, a camera of the model or all cameras of the model."));
+		mEyesightCameraComboBox->setWhatsThis(tr("<p><b>Camera</b></p><p>Current View renders what the active view shows. A camera of the model renders its view. All Cameras renders every camera of the model one after another and saves each image with the camera name added to the output file name.</p>"));
+		CameraLabel->setBuddy(mEyesightCameraComboBox);
+		CameraLabel->setToolTip(mEyesightCameraComboBox->toolTip());
+		CameraLabel->setWhatsThis(mEyesightCameraComboBox->whatsThis());
+		CameraLayout->addWidget(CameraLabel);
+		CameraLayout->addWidget(mEyesightCameraComboBox);
+		ui->MainLayout->insertLayout(1, CameraLayout);
+
+		UpdateEyesightCameras();
+		UpdateEyesightRenderButton();
+	}
 	else
 	{
 		setWindowTitle(mDialogMode == lcRenderDialogMode::OpenInBlender ? tr("Blender LDraw Import") : tr("Blender Image Render"));
@@ -144,14 +187,14 @@ lcRenderDialog::~lcRenderDialog()
 
 QString lcRenderDialog::GetStdOutFileName() const
 {
-	QString LogFile = mDialogMode == lcRenderDialogMode::RenderPOVRay ? QLatin1String("leocad-povray-render.out") : QLatin1String("leocad-blender-render.out");
+	QString LogFile = mDialogMode == lcRenderDialogMode::RenderPOVRay ? QLatin1String("leocad-povray-render.out") : mDialogMode == lcRenderDialogMode::RenderEyesight ? QLatin1String("leocad-eyesight-render.out") : QLatin1String("leocad-blender-render.out");
 
 	return QDir(QDir::tempPath()).absoluteFilePath(LogFile);
 }
 
 QString lcRenderDialog::GetStdErrFileName() const
 {
-	QString LogFile = mDialogMode == lcRenderDialogMode::RenderPOVRay ? QLatin1String("leocad-povray-render.err") : QLatin1String("leocad-blender-render.err");
+	QString LogFile = mDialogMode == lcRenderDialogMode::RenderPOVRay ? QLatin1String("leocad-povray-render.err") : mDialogMode == lcRenderDialogMode::RenderEyesight ? QLatin1String("leocad-eyesight-render.err") : QLatin1String("leocad-blender-render.err");
 
 	return QDir(QDir::tempPath()).absoluteFilePath(LogFile);
 }
@@ -159,6 +202,47 @@ QString lcRenderDialog::GetStdErrFileName() const
 QString lcRenderDialog::GetPOVFileName() const
 {
 	return QDir(QDir::tempPath()).absoluteFilePath("leocad-render.pov");
+}
+
+QString lcRenderDialog::GetEyesightModelFileName() const
+{
+	return QDir(QDir::tempPath()).absoluteFilePath("leocad-eyesight-render.ldr");
+}
+
+QString lcRenderDialog::GetEyesightImageFileName() const
+{
+	return QDir(QDir::tempPath()).absoluteFilePath("leocad-eyesight-render.png");
+}
+
+QString lcRenderDialog::GetEyesightPreviewFileName() const
+{
+	return QDir(QDir::tempPath()).absoluteFilePath("leocad-eyesight-render.preview");
+}
+
+QString lcRenderDialog::GetEyesightLDrawPath() const
+{
+	const QString LDrawPath = lcGetProfileString(LC_PROFILE_EYESIGHT_LDRAW_PATH);
+
+	return LDrawPath.isEmpty() ? GetEyesightDefaultLDrawPath() : LDrawPath;
+}
+
+QString lcRenderDialog::GetEyesightDefaultLDrawPath() const
+{
+	// Use the folder of the loaded parts library when it is an unpacked LDraw library.
+	const QDir LibraryDir(lcGetPiecesLibrary()->GetLibraryFilePath(QString()));
+
+	if (QFileInfo(LibraryDir.absoluteFilePath(QLatin1String("parts"))).isDir())
+		return LibraryDir.absolutePath();
+
+	return QString();
+}
+
+void lcRenderDialog::UpdateEyesightRenderButton()
+{
+	const bool EyesightConfigured = QFileInfo(lcEyesightSettings::Load().ExecutablePath).isExecutable();
+
+	mRenderButton->setEnabled(EyesightConfigured);
+	mRenderButton->setToolTip(EyesightConfigured ? tr("Render the main model with eyesight-ng.") : tr("eyesight-ng not configured. Use Settings to configure."));
 }
 
 void lcRenderDialog::CloseProcess()
@@ -177,6 +261,15 @@ void lcRenderDialog::CloseProcess()
 #endif
 
 		QFile::remove(GetPOVFileName());
+	}
+	else if (mDialogMode == lcRenderDialogMode::RenderEyesight)
+	{
+		ResetEyesightRun();
+
+		QFile::remove(GetEyesightModelFileName());
+
+		mEyesightCameras.clear();
+		ui->RenderProgress->setFormat("%p%");
 	}
 
 	if (mDialogMode != lcRenderDialogMode::OpenInBlender)
@@ -227,6 +320,8 @@ void lcRenderDialog::RenderButtonClicked()
 
 	if (mDialogMode == lcRenderDialogMode::RenderPOVRay)
 		RenderPOVRay();
+	else if (mDialogMode == lcRenderDialogMode::RenderEyesight)
+		RenderEyesight();
 	else
 		RenderBlender();
 }
@@ -563,6 +658,276 @@ void lcRenderDialog::RenderBlender()
 	}
 }
 
+void lcRenderDialog::RenderEyesight()
+{
+	const QString EyesightPath = lcEyesightSettings::Load().ExecutablePath;
+
+	if (!QFileInfo(EyesightPath).isExecutable())
+	{
+		QMessageBox MessageBox(QMessageBox::Warning, windowTitle(), tr("<p>eyesight-ng executable not found: '%1'.</p><p>eyesight-ng is a separate program; <a href=\"%2\">download it</a> and choose its executable in Settings.</p>").arg(QDir::toNativeSeparators(EyesightPath).toHtmlEscaped(), lcEyesightSettings::GetDownloadUrl()), QMessageBox::Ok, this);
+		MessageBox.setTextFormat(Qt::RichText);
+		MessageBox.setTextInteractionFlags(Qt::TextBrowserInteraction);
+		MessageBox.exec();
+		return;
+	}
+
+	if (GetEyesightLDrawPath().isEmpty() && qEnvironmentVariableIsEmpty("LDRAWDIR"))
+	{
+		QMessageBox::warning(this, windowTitle(), tr("eyesight-ng reads the parts from an unpacked LDraw library folder, but the parts library of LeoCAD is not a folder.\nUse Settings to choose the folder of an LDraw library."));
+		return;
+	}
+
+	if (lcGetProfileString(LC_PROFILE_EYESIGHT_ENVIRONMENT) == QLatin1String("custom"))
+	{
+		const QString EnvironmentMap = lcGetProfileString(LC_PROFILE_EYESIGHT_ENVIRONMENT_MAP);
+
+		if (!QFileInfo(EnvironmentMap).isReadable())
+		{
+			QMessageBox::warning(this, windowTitle(), tr("Environment image not found: '%1'.\nUse Settings to choose an HDR image.").arg(QDir::toNativeSeparators(EnvironmentMap)));
+			return;
+		}
+	}
+
+	lcView* ActiveView = gMainWindow->GetActiveView();
+
+	if (!ActiveView)
+		return;
+
+	const QString SelectedCamera = mEyesightCameraComboBox->currentData().toString();
+	mEyesightCameras.clear();
+
+	if (SelectedCamera == QLatin1String(LC_EYESIGHT_ALL_CAMERAS))
+	{
+		for (const std::unique_ptr<lcCamera>& Camera : lcGetActiveProject()->GetMainModel()->GetCameras())
+			mEyesightCameras.append(Camera->GetName());
+	}
+	else
+		mEyesightCameras.append(SelectedCamera.isEmpty() ? QLatin1String(LC_EYESIGHT_CAMERA_NAME) : SelectedCamera);
+
+	mEyesightCameraIndex = 0;
+	mEyesightCameraCount = static_cast<int>(mEyesightCameras.size());
+
+	const QString ModelFileName = GetEyesightModelFileName();
+
+	ui->preview->SetImage(QImage());
+	ui->RenderProgress->setRange(0, 1);
+	ui->RenderProgress->setValue(0);
+	ui->RenderProgress->setFormat(tr("Exporting Model"));
+
+	QApplication::setOverrideCursor(Qt::WaitCursor);
+
+	const QString ProjectsPath = lcGetProfileString(LC_PROFILE_PROJECTS_PATH);
+	lcResult<void> ExportResult = lcGetActiveProject()->ExportMainModel(ModelFileName);
+	lcSetProfileString(LC_PROFILE_PROJECTS_PATH, ProjectsPath);
+
+	QGuiApplication::restoreOverrideCursor();
+
+	ui->RenderProgress->setFormat("%p%");
+
+	if (!ExportResult)
+	{
+		if (!ExportResult.error().isEmpty())
+			QMessageBox::warning(this, windowTitle(), ExportResult.error());
+
+		return;
+	}
+
+	// Add the current view as a camera to the main model so the image matches what the user sees.
+	QFile ModelFile(ModelFileName);
+
+	if (!ModelFile.open(QIODevice::ReadOnly))
+	{
+		QMessageBox::warning(this, windowTitle(), tr("Error reading file '%1':\n%2").arg(ModelFileName, ModelFile.errorString()));
+		return;
+	}
+
+	QByteArray ModelData = ModelFile.readAll();
+	ModelFile.close();
+
+	lcCamera ViewCamera(true);
+	ActiveView->CopyCameraPosition(&ViewCamera);
+	ViewCamera.SetName(QLatin1String(LC_EYESIGHT_CAMERA_NAME));
+
+	QString CameraLines;
+	QTextStream CameraStream(&CameraLines);
+	ViewCamera.SaveLDraw(CameraStream);
+	CameraStream.flush();
+
+	const qsizetype FirstLineEnd = ModelData.indexOf('\n');
+	ModelData.insert(FirstLineEnd < 0 ? 0 : FirstLineEnd + 1, CameraLines.toUtf8());
+
+	if (!ModelFile.open(QIODevice::WriteOnly | QIODevice::Truncate) || ModelFile.write(ModelData) != ModelData.size())
+	{
+		QMessageBox::warning(this, windowTitle(), tr("Error writing to file '%1':\n%2").arg(ModelFileName, ModelFile.errorString()));
+		return;
+	}
+
+	ModelFile.close();
+
+	const lcEyesightSettings Settings = lcEyesightSettings::Load();
+	mWidth = Settings.Width;
+	mHeight = Settings.Height;
+	mEyesightSamples = Settings.GetSamples();
+
+	mEyesightArguments.clear();
+	mEyesightArguments << QLatin1String("--background");
+	mEyesightArguments << QLatin1String("--sample-progress");
+	mEyesightArguments << QLatin1String("--preview-file") << QDir::toNativeSeparators(GetEyesightPreviewFileName());
+	mEyesightArguments << Settings.GetSceneArguments();
+
+	const QString LDrawPath = GetEyesightLDrawPath();
+
+	if (!LDrawPath.isEmpty())
+		mEyesightArguments << QLatin1String("--ldraw-dir") << QDir::toNativeSeparators(LDrawPath);
+
+	mEyesightArguments << QLatin1String("--ldrawfile") << QDir::toNativeSeparators(ModelFileName);
+	mEyesightArguments << QLatin1String("--output") << QDir::toNativeSeparators(GetEyesightImageFileName());
+
+	mStdOutList.clear();
+	mStdErrList.clear();
+
+	StartEyesightCamera();
+}
+
+void lcRenderDialog::StartEyesightCamera()
+{
+	const QString EyesightPath = lcEyesightSettings::Load().ExecutablePath;
+	const QString CameraName = mEyesightCameras.takeFirst();
+	mEyesightCameraIndex++;
+
+	// A series of cameras saves each image with the camera name added to the output file name.
+	mEyesightOutputFileName = ui->OutputEdit->text();
+
+	if (mEyesightCameraCount > 1 && !mEyesightOutputFileName.isEmpty())
+	{
+		const QFileInfo OutputInfo(mEyesightOutputFileName);
+		QString Suffix = CameraName;
+		Suffix.replace(QRegularExpression(QLatin1String("[\\\\/:*?\"<>|]")), QLatin1String("_"));
+		mEyesightOutputFileName = OutputInfo.dir().filePath(QString("%1-%2.%3").arg(OutputInfo.completeBaseName(), Suffix, OutputInfo.suffix()));
+	}
+
+	QFile::remove(GetEyesightImageFileName());
+	QFile::remove(GetEyesightPreviewFileName());
+
+	QStringList Arguments = mEyesightArguments;
+	Arguments << QLatin1String("--camera") << CameraName;
+
+	lcRenderProcess* Process = new lcRenderProcess(this);
+
+	connect(Process, &QProcess::readyReadStandardOutput, this, &lcRenderDialog::ReadStdOut);
+
+	Process->setWorkingDirectory(QFileInfo(EyesightPath).absolutePath());
+	Process->setStandardErrorFile(GetStdErrFileName(), mEyesightCameraIndex > 1 ? QIODevice::Append : QIODevice::Truncate);
+	Process->start(EyesightPath, Arguments);
+
+	mImage = QImage(mWidth, mHeight, QImage::Format_ARGB32);
+	mImage.fill(Qt::transparent);
+	ui->preview->SetImage(mImage);
+
+	if (Process->waitForStarted())
+	{
+		mProcess = Process;
+		mRenderButton->setText(tr("Cancel"));
+		mLogButton->setEnabled(true);
+		ui->RenderProgress->setRange(0, mEyesightSamples);
+		ui->RenderProgress->setValue(0);
+
+		if (mEyesightCameraCount > 1)
+			ui->RenderProgress->setFormat(tr("Camera %1/%2 (%3): %p%").arg(QString::number(mEyesightCameraIndex), QString::number(mEyesightCameraCount), CameraName));
+	}
+	else
+	{
+		delete Process;
+		QMessageBox::warning(this, windowTitle(), tr("Error starting eyesight-ng."));
+		CloseProcess();
+	}
+}
+
+void lcRenderDialog::ResetEyesightRun()
+{
+	if (mOutputBuffer)
+	{
+		mOutputFile.unmap((uchar*)mOutputBuffer);
+		mOutputBuffer = nullptr;
+	}
+
+	mOutputFile.close();
+
+	QFile::remove(GetEyesightPreviewFileName());
+	QFile::remove(GetEyesightImageFileName());
+}
+
+void lcRenderDialog::UpdateEyesightCameras()
+{
+	mEyesightCameraComboBox->clear();
+	mEyesightCameraComboBox->addItem(tr("Current View"), QString());
+
+	const lcModel* Model = lcGetActiveProject()->GetMainModel();
+	int CameraCount = 0;
+
+	if (Model)
+	{
+		for (const std::unique_ptr<lcCamera>& Camera : Model->GetCameras())
+		{
+			mEyesightCameraComboBox->addItem(Camera->GetName(), Camera->GetName());
+			CameraCount++;
+		}
+	}
+
+	if (CameraCount > 1)
+		mEyesightCameraComboBox->addItem(tr("All Cameras (%1)").arg(CameraCount), QLatin1String(LC_EYESIGHT_ALL_CAMERAS));
+
+	mEyesightCameraComboBox->setEnabled(CameraCount > 0);
+}
+
+void lcRenderDialog::UpdateEyesightPreview()
+{
+	if (!mOutputBuffer)
+	{
+		mOutputFile.setFileName(GetEyesightPreviewFileName());
+
+		if (!mOutputFile.open(QFile::ReadWrite))
+			return;
+
+		if (mOutputFile.size() < qint64(sizeof(lcSharedMemoryHeader)))
+		{
+			mOutputFile.close();
+			return;
+		}
+
+		mOutputBuffer = mOutputFile.map(0, mOutputFile.size());
+
+		if (!mOutputBuffer)
+		{
+			mOutputFile.close();
+			return;
+		}
+	}
+
+	lcSharedMemoryHeader* Header = (lcSharedMemoryHeader*)mOutputBuffer;
+	const int Width = Header->Width;
+	const int Height = Header->Height;
+
+	if (Width <= 0 || Height <= 0 || mOutputFile.size() < qint64(sizeof(lcSharedMemoryHeader)) + qint64(Width) * Height * 4)
+	{
+		// The file is still being set up, map it again on the next update.
+		mOutputFile.unmap((uchar*)mOutputBuffer);
+		mOutputBuffer = nullptr;
+		mOutputFile.close();
+		return;
+	}
+
+	// eyesight-ng replaces the whole frame as samples come in, so the pixel counters do not tell
+	// whether the image changed since the last update. Copy it whenever pixels were written.
+	if (!Header->PixelsWritten)
+		return;
+
+	const uchar* Pixels = (const uchar*)(Header + 1);
+	mImage = QImage(Pixels, Width, Height, Width * 4, QImage::Format_RGBA8888).convertToFormat(QImage::Format_ARGB32_Premultiplied);
+
+	ui->preview->SetImage(mImage.scaled(mPreviewWidth, mPreviewHeight, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+}
+
 void lcRenderDialog::ReadStdOut()
 {
 	if (mDialogMode == lcRenderDialogMode::RenderPOVRay)
@@ -570,6 +935,23 @@ void lcRenderDialog::ReadStdOut()
 
 	QString StdOut = QString(mProcess->readAllStandardOutput());
 	mStdOutList.append(StdOut);
+
+	if (mDialogMode == lcRenderDialogMode::RenderEyesight)
+	{
+		QRegularExpressionMatchIterator MatchIterator = QRegularExpression("Sample (\\d+)\\/(\\d+)").globalMatch(StdOut);
+		QRegularExpressionMatch Match;
+
+		while (MatchIterator.hasNext())
+			Match = MatchIterator.next();
+
+		if (Match.hasMatch())
+		{
+			ui->RenderProgress->setMaximum(Match.captured(2).toInt());
+			ui->RenderProgress->setValue(Match.captured(1).toInt());
+		}
+
+		return;
+	}
 
 #if (QT_VERSION >= QT_VERSION_CHECK(6, 0, 0))
 	QRegularExpression RxRenderProgress;
@@ -608,7 +990,7 @@ void lcRenderDialog::ReadStdOut()
 
 QString lcRenderDialog::ReadStdErr(bool& HasError) const
 {
-	HasError = mDialogMode == lcRenderDialogMode::RenderBlender ? false : true;
+	HasError = mDialogMode == lcRenderDialogMode::RenderBlender || mDialogMode == lcRenderDialogMode::RenderEyesight ? false : true;
 
 	QFile File;
 	QStringList ReturnLines;
@@ -705,15 +1087,6 @@ void lcRenderDialog::Update()
 			}
 		}
 
-		struct lcSharedMemoryHeader
-		{
-			quint32 Version;
-			quint32 Width;
-			quint32 Height;
-			quint32 PixelsWritten;
-			quint32 PixelsRead;
-		};
-
 		lcSharedMemoryHeader* Header = (lcSharedMemoryHeader*)mOutputBuffer;
 
 		if (Header->PixelsWritten == Header->PixelsRead && !ProcessFinished)
@@ -748,6 +1121,8 @@ void lcRenderDialog::Update()
 		ui->preview->SetImage(mImage.scaled(mPreviewWidth, mPreviewHeight, Qt::KeepAspectRatio, Qt::SmoothTransformation));
 #endif
 	}
+	else if (mDialogMode == lcRenderDialogMode::RenderEyesight)
+		UpdateEyesightPreview();
 
 	if (ProcessFinished)
 	{
@@ -756,12 +1131,21 @@ void lcRenderDialog::Update()
 		mImage = QImage::fromData(Output);
 #endif // LC_ENABLE_SYSTEM_POVRAY
 
-		ShowResult();
-		CloseProcess();
+		const bool Success = ShowResult();
+
+		if (Success && mDialogMode == lcRenderDialogMode::RenderEyesight && !mEyesightCameras.isEmpty())
+		{
+			delete mProcess;
+			mProcess = nullptr;
+			ResetEyesightRun();
+			StartEyesightCamera();
+		}
+		else
+			CloseProcess();
 	}
 }
 
-void lcRenderDialog::ShowResult()
+bool lcRenderDialog::ShowResult()
 {
 	bool Error;
 	const QString StdErrLog = ReadStdErr(Error);
@@ -773,7 +1157,7 @@ void lcRenderDialog::ShowResult()
 
 		const QString Body  = tr("An error occurred while rendering.");
 		lcBlenderPreferences::ShowMessage(this, Body, windowTitle(), QString(), StdErrLog, 0, QMessageBox::Warning);
-		return;
+		return false;
 	}
 	else
 	{
@@ -781,7 +1165,7 @@ void lcRenderDialog::ShowResult()
 	}
 
 	bool Success = false;
-	QString FileName = ui->OutputEdit->text();
+	const QString FileName = mDialogMode == lcRenderDialogMode::RenderEyesight ? mEyesightOutputFileName : ui->OutputEdit->text();
 
 	if (mDialogMode == lcRenderDialogMode::RenderPOVRay)
 	{
@@ -797,6 +1181,33 @@ void lcRenderDialog::ShowResult()
 				QMessageBox::warning(this, windowTitle(), tr("Error writing to file '%1':\n%2").arg(FileName, Writer.errorString()));
 		}
 
+	}
+	else if (mDialogMode == lcRenderDialogMode::RenderEyesight)
+	{
+		QImageReader Reader(GetEyesightImageFileName());
+		const QImage Image = Reader.read();
+
+		if (!Image.isNull())
+		{
+			mImage = Image.convertToFormat(QImage::Format_ARGB32_Premultiplied);
+			ui->preview->SetImage(mImage.scaled(mPreviewWidth, mPreviewHeight, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+
+			Success = true;
+
+			if (!FileName.isEmpty())
+			{
+				QImageWriter Writer(FileName);
+
+				Success = Writer.write(Image);
+
+				if (!Success)
+				{
+					QMessageBox::warning(this, windowTitle(), tr("Error writing to file '%1':\n%2").arg(FileName, Writer.errorString()));
+					WriteStdOut();
+					return false;
+				}
+			}
+		}
 	}
 	else if (mDialogMode == lcRenderDialogMode::RenderBlender)
 	{
@@ -819,6 +1230,8 @@ void lcRenderDialog::ShowResult()
 		QMessageBox::warning(this, windowTitle(), tr("Render failed."));
 
 	WriteStdOut();
+
+	return Success;
 }
 
 void lcRenderDialog::OutputBrowseButtonClicked()
@@ -916,6 +1329,22 @@ void lcRenderDialog::SettingsButtonClicked()
 		lcSetProfileInt(LC_PROFILE_RENDER_HEIGHT, mHeight);
 		lcSetProfileRenderQuality(mQuality);
 	}
+	else if (mDialogMode == lcRenderDialogMode::RenderEyesight)
+	{
+		lcEyesightSettingsDialog Dialog(this, lcEyesightSettings::Load(), GetEyesightDefaultLDrawPath());
+
+		if (Dialog.exec() != QDialog::Accepted)
+			return;
+
+		const lcEyesightSettings Settings = Dialog.GetSettings();
+		Settings.Save();
+
+		mWidth = Settings.Width;
+		mHeight = Settings.Height;
+		mEyesightSamples = Settings.GetSamples();
+
+		UpdateEyesightRenderButton();
+	}
 	else
 	{
 		lcBlenderPreferencesDialog::GetBlenderPreferences(mWidth, mHeight, mScale, this);
@@ -936,6 +1365,15 @@ void lcRenderDialog::LogButtonClicked()
 	{
 		FileInfo.setFile(GetStdErrFileName());
 		Message = tr("POV-Ray standard error file not found: '%1'.").arg(FileInfo.absoluteFilePath());
+	}
+	else if (mDialogMode == lcRenderDialogMode::RenderEyesight)
+	{
+		// The log can be opened while rendering, write what eyesight-ng printed so far.
+		if (mProcess)
+			WriteStdOut();
+
+		FileInfo.setFile(GetStdOutFileName());
+		Message = tr("eyesight-ng standard output file not found: '%1'.").arg(FileInfo.absoluteFilePath());
 	}
 	else
 	{
@@ -959,6 +1397,14 @@ void lcRenderDialog::LogButtonClicked()
 
 	QString Text = File.readAll();
 	File.close();
+
+	if (mDialogMode == lcRenderDialogMode::RenderEyesight)
+	{
+		QFile StdErrFile(GetStdErrFileName());
+
+		if (StdErrFile.open(QFile::ReadOnly | QFile::Text))
+			Text += StdErrFile.readAll();
+	}
 
 	QDialog Dialog(this);
 

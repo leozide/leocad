@@ -160,6 +160,21 @@ static lcProfileEntry gProfileEntries[LC_NUM_PROFILE_KEYS] =
 	lcProfileEntry("Blender", "AddonVersion", ""),                                             // LC_PROFILE_BLENDER_ADDON_VERSION
 	lcProfileEntry("Blender", "AddonVersionCheck", 1),                                         // LC_PROFILE_BLENDER_ADDON_VERSION_CHECK
 	lcProfileEntry("Blender", "ImportModule", ""),                                             // LC_PROFILE_BLENDER_IMPORT_MODULE
+	lcProfileEntry("Eyesight", "Path", ""),                                                    // LC_PROFILE_EYESIGHT_PATH
+	lcProfileEntry("Eyesight", "LDrawPath", ""),                                               // LC_PROFILE_EYESIGHT_LDRAW_PATH
+	lcProfileEntry("Eyesight", "Samples", 128),                                                // LC_PROFILE_EYESIGHT_SAMPLES
+	lcProfileEntry("Eyesight", "Device", "CPU"),                                               // LC_PROFILE_EYESIGHT_DEVICE
+	lcProfileEntry("Eyesight", "Environment", "outdoor"),                                      // LC_PROFILE_EYESIGHT_ENVIRONMENT
+	lcProfileEntry("Eyesight", "EnvironmentMap", ""),                                          // LC_PROFILE_EYESIGHT_ENVIRONMENT_MAP
+	lcProfileEntry("Eyesight", "EnvironmentIntensity", 100),                                   // LC_PROFILE_EYESIGHT_ENVIRONMENT_INTENSITY
+	lcProfileEntry("Eyesight", "Quality", "standard"),                                         // LC_PROFILE_EYESIGHT_QUALITY
+	lcProfileEntry("Eyesight", "SunDirection", 0),                                             // LC_PROFILE_EYESIGHT_SUN_DIRECTION
+	lcProfileEntry("Eyesight", "SunTilt", 0),                                                  // LC_PROFILE_EYESIGHT_SUN_TILT
+	lcProfileEntry("Eyesight", "Background", "environment"),                                   // LC_PROFILE_EYESIGHT_BACKGROUND
+	lcProfileEntry("Eyesight", "BackgroundColor", "#ffffff"),                                  // LC_PROFILE_EYESIGHT_BACKGROUND_COLOR
+	lcProfileEntry("Eyesight", "GroundShadow", 1),                                             // LC_PROFILE_EYESIGHT_GROUND_SHADOW
+	lcProfileEntry("Eyesight", "StudLogo", "leocad"),                                          // LC_PROFILE_EYESIGHT_STUD_LOGO
+	lcProfileEntry("Eyesight", "SceneTemplates", ""),                                          // LC_PROFILE_EYESIGHT_SCENE_TEMPLATES
 
 	lcProfileEntry("Settings", "PreviewViewSphereEnabled", 0),                                    // LC_PROFILE_PREVIEW_VIEW_SPHERE_ENABLED
 	lcProfileEntry("Settings", "PreviewViewSphereSize", 75),                                      // LC_PROFILE_PREVIEW_VIEW_SPHERE_SIZE

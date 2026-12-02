@@ -460,6 +460,7 @@ void lcMainWindow::CreateMenus()
 	QMenu* RenderMenu = FileMenu->addMenu(tr("&Render"));
 	RenderMenu->addAction(mActions[LC_FILE_RENDER_POVRAY]);
 	RenderMenu->addAction(mActions[LC_FILE_RENDER_BLENDER]);
+	RenderMenu->addAction(mActions[LC_FILE_RENDER_EYESIGHT]);
 	RenderMenu->addAction(mActions[LC_FILE_RENDER_OPEN_IN_BLENDER]);
 #endif // !LC_DISABLE_RENDER_DIALOG
 	FileMenu->addAction(mActions[LC_FILE_INSTRUCTIONS]);
@@ -3061,6 +3062,10 @@ void lcMainWindow::HandleCommand(lcCommandId CommandId)
 
 	case LC_FILE_RENDER_BLENDER:
 		ShowRenderDialog(lcRenderDialogMode::RenderBlender);
+		break;
+
+	case LC_FILE_RENDER_EYESIGHT:
+		ShowRenderDialog(lcRenderDialogMode::RenderEyesight);
 		break;
 
 	case LC_FILE_RENDER_OPEN_IN_BLENDER:

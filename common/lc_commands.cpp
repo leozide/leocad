@@ -139,6 +139,14 @@ const lcCommand gCommands[] =
 		"",
 		""
 	},
+	// LC_FILE_RENDER_EYESIGHT
+	{
+		QT_TRANSLATE_NOOP("Action", "File.Render.Eyesight"),
+		QT_TRANSLATE_NOOP("Menu", "&eyesight-ng Render..."),
+		QT_TRANSLATE_NOOP("Status", "Render the main model using eyesight-ng"),
+		"",
+		""
+	},
 
 	// LC_FILE_RENDER_OPEN_IN_BLENDER
 	{

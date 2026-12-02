@@ -19,6 +19,7 @@ struct lcEyesightSettings
 	QString EnvironmentMap;
 	int Brightness = 100;
 	int LightStrength = 100;
+	int Haze = 0;
 	int SunDirection = 0;
 	int SunTilt = 0;
 	QString Background;
@@ -75,6 +76,7 @@ protected:
 	QLineEdit* mEnvironmentMapEdit;
 	QSpinBox* mBrightnessSpinBox;
 	QSpinBox* mLightStrengthSpinBox;
+	QSpinBox* mHazeSpinBox;
 	QSpinBox* mSunDirectionSpinBox;
 	QSpinBox* mSunTiltSpinBox;
 	QComboBox* mBackgroundComboBox;

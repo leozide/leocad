@@ -89,6 +89,7 @@ lcEyesightSettings lcEyesightSettings::Load()
 	Settings.EnvironmentMap = lcGetProfileString(LC_PROFILE_EYESIGHT_ENVIRONMENT_MAP);
 	Settings.Brightness = lcGetProfileInt(LC_PROFILE_EYESIGHT_ENVIRONMENT_INTENSITY);
 	Settings.LightStrength = lcGetProfileInt(LC_PROFILE_EYESIGHT_LIGHT_INTENSITY);
+	Settings.Haze = lcGetProfileInt(LC_PROFILE_EYESIGHT_HAZE);
 	Settings.SunDirection = lcGetProfileInt(LC_PROFILE_EYESIGHT_SUN_DIRECTION);
 	Settings.SunTilt = lcGetProfileInt(LC_PROFILE_EYESIGHT_SUN_TILT);
 	Settings.Background = lcGetProfileString(LC_PROFILE_EYESIGHT_BACKGROUND);
@@ -147,6 +148,7 @@ void lcEyesightSettings::Save() const
 	lcSetProfileString(LC_PROFILE_EYESIGHT_ENVIRONMENT_MAP, EnvironmentMap);
 	lcSetProfileInt(LC_PROFILE_EYESIGHT_ENVIRONMENT_INTENSITY, Brightness);
 	lcSetProfileInt(LC_PROFILE_EYESIGHT_LIGHT_INTENSITY, LightStrength);
+	lcSetProfileInt(LC_PROFILE_EYESIGHT_HAZE, Haze);
 	lcSetProfileInt(LC_PROFILE_EYESIGHT_SUN_DIRECTION, SunDirection);
 	lcSetProfileInt(LC_PROFILE_EYESIGHT_SUN_TILT, SunTilt);
 	lcSetProfileString(LC_PROFILE_EYESIGHT_BACKGROUND, Background);
@@ -167,6 +169,7 @@ QJsonObject lcEyesightSettings::GetSceneTemplate() const
 	Template[QLatin1String("EnvironmentMap")] = EnvironmentMap;
 	Template[QLatin1String("Brightness")] = Brightness;
 	Template[QLatin1String("LightStrength")] = LightStrength;
+	Template[QLatin1String("Haze")] = Haze;
 	Template[QLatin1String("SunDirection")] = SunDirection;
 	Template[QLatin1String("SunTilt")] = SunTilt;
 	Template[QLatin1String("Background")] = Background;
@@ -187,6 +190,7 @@ void lcEyesightSettings::SetSceneTemplate(const QJsonObject& Template)
 	EnvironmentMap = Template.value(QLatin1String("EnvironmentMap")).toString(EnvironmentMap);
 	Brightness = Template.value(QLatin1String("Brightness")).toInt(Brightness);
 	LightStrength = Template.value(QLatin1String("LightStrength")).toInt(LightStrength);
+	Haze = Template.value(QLatin1String("Haze")).toInt(Haze);
 	SunDirection = Template.value(QLatin1String("SunDirection")).toInt(SunDirection);
 	SunTilt = Template.value(QLatin1String("SunTilt")).toInt(SunTilt);
 	Background = Template.value(QLatin1String("Background")).toString(Background);
@@ -248,6 +252,11 @@ QStringList lcEyesightSettings::GetSceneArguments() const
 	// Only passed when changed: eyesight-ng releases before the option reject it.
 	if (LightStrength != 100)
 		Arguments << QLatin1String("--ldraw-light-intensity") << QString::number(LightStrength / 100.0, 'g', 4);
+
+	// Visible light beams need eyesight-ng's physical light model (--legacy false), which
+	// also lets the lights shine through transparent parts and light the ground.
+	if (Haze > 0)
+		Arguments << QLatin1String("--legacy") << QLatin1String("false") << QLatin1String("--ldraw-haze") << QString::number(Haze / 100.0, 'g', 4);
 
 	if (!Plain && !GroundShadow)
 		Arguments << QLatin1String("--ldraw-ground") << QLatin1String("none");
@@ -384,6 +393,14 @@ lcEyesightSettingsDialog::lcEyesightSettingsDialog(QWidget* Parent, const lcEyes
 	mLightStrengthSpinBox->setToolTip(tr("Scale the lights placed in the model."));
 	mLightStrengthSpinBox->setWhatsThis(tr("<p><b>Model Lights</b></p><p>Scales the strength of all lights placed in the model, 100 % keeps them as they are. It does not change the light of the environment, which Brightness sets.</p>"));
 	mSceneLayout->addRow(tr("Model Lights:"), mLightStrengthSpinBox);
+
+	mHazeSpinBox = new QSpinBox(SceneGroup);
+	mHazeSpinBox->setRange(0, 50);
+	mHazeSpinBox->setSuffix(QLatin1String(" %"));
+	mHazeSpinBox->setSpecialValueText(tr("Off"));
+	mHazeSpinBox->setToolTip(tr("Show the beams of the lights placed in the model in a light haze."));
+	mHazeSpinBox->setWhatsThis(tr("<p><b>Light Beams</b></p><p>Fills the scene with a haze that only the lights placed in the model light up, so their beams become visible; the haze itself is not shown. 3 % is a light haze, higher values give stronger beams. Off by default.</p><p>It also switches eyesight-ng to its physical light model, in which the lights shine through transparent parts and light the ground. Rendering takes longer.</p>"));
+	mSceneLayout->addRow(tr("Light Beams:"), mHazeSpinBox);
 
 	mSunDirectionSpinBox = new QSpinBox(SceneGroup);
 	mSunDirectionSpinBox->setRange(-180, 180);
@@ -558,6 +575,7 @@ void lcEyesightSettingsDialog::SetControls(const lcEyesightSettings& Settings)
 	mEnvironmentMapEdit->setText(QDir::toNativeSeparators(Settings.EnvironmentMap));
 	mBrightnessSpinBox->setValue(Settings.Brightness);
 	mLightStrengthSpinBox->setValue(Settings.LightStrength);
+	mHazeSpinBox->setValue(Settings.Haze);
 	mSunDirectionSpinBox->setValue(Settings.SunDirection);
 	mSunTiltSpinBox->setValue(Settings.SunTilt);
 
@@ -590,6 +608,7 @@ lcEyesightSettings lcEyesightSettingsDialog::GetSettings() const
 	Settings.EnvironmentMap = QDir::fromNativeSeparators(mEnvironmentMapEdit->text().trimmed());
 	Settings.Brightness = mBrightnessSpinBox->value();
 	Settings.LightStrength = mLightStrengthSpinBox->value();
+	Settings.Haze = mHazeSpinBox->value();
 	Settings.SunDirection = mSunDirectionSpinBox->value();
 	Settings.SunTilt = mSunTiltSpinBox->value();
 

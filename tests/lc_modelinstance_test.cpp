@@ -106,6 +106,7 @@ private slots:
 	void ConnectionsDeepReferences();
 	void StudDragAcceptance_data();
 	void StudDragAcceptance();
+	void TerminalStudPlacement();
 	void StudDragOccupiedContact();
 	void StudDragIncludesSelectedPieceOutsideStep();
 	void ConnectionInsertionTracksEditorVisibility();
@@ -1518,6 +1519,166 @@ void lcModelInstanceTests::TechnicPinConnectionPlacementThroughBore()
 		View->EndDrag(false);
 		QVERIFY(!HasConnectionPlacement(UpdateInsertPreview(Window, View, Model, Pin->mPieceData)));
 	}
+}
+
+void lcModelInstanceTests::TerminalStudPlacement()
+{
+	struct ScopedLibrary
+	{
+		lcPiecesLibrary* Previous = gApplication->mLibrary;
+		std::unique_ptr<lcPiecesLibrary> Library = std::make_unique<lcPiecesLibrary>(lcStudStyle::Plain, false);
+		ScopedLibrary() { gApplication->mLibrary = Library.get(); }
+		~ScopedLibrary()
+		{
+			Library.reset();
+			gApplication->mLibrary = Previous;
+		}
+	} Scope;
+	QTemporaryDir Directory;
+	QVERIFY(Directory.isValid());
+	QVERIFY(QDir(Directory.path()).mkpath("parts"));
+	QVERIFY(QDir(Directory.path()).mkpath("p"));
+
+	const QByteArray Shadow = "0 !LDCAD SNAP_CLEAR\n"
+		"0 !LDCAD SNAP_CYL [gender=F] [caps=one] [secs=R 6 4] [pos=0 8 0] [grid=C 2 C 2 20 20]\n"
+		"0 !LDCAD SNAP_CYL [gender=M] [caps=one] [secs=R 6 4.5 R 4 104.5 R 7.5 3 R 6 4] [slide=true]\n";
+	const std::map<QString, QByteArray> Files = {
+		{ "parts/98549.dat", "0 Bar with terminal stud\n"
+			"4 16 -20 8 -20 20 8 -20 20 8 20 -20 8 20\n"
+			"4 16 -6 -116 -6 -6 -116 6 6 -116 6 6 -116 -6\n" },
+		{ "parts/3005.dat", "0 Brick with square receiver\n"
+			"4 16 -10 24 -10 10 24 -10 10 24 10 -10 24 10\n"
+			"4 16 -10 0 -10 -10 0 10 10 0 10 10 0 -10\n"
+			"0 !LDCAD SNAP_CYL [gender=F] [secs=S 6 20] [pos=0 24 0]\n" },
+		{ "parts/clip.dat", "0 Clip\n"
+			"4 16 -5 -5 0 5 -5 0 5 5 0 -5 5 0\n"
+			"0 !LDCAD SNAP_CLP [radius=4] [length=4] [center=true] [slide=true]\n" },
+		{ "shadow.zip", CreateAddonArchive("parts/98549.dat", Shadow, 0100644, Shadow.size(), false, false) }
+	};
+	for (const auto& [Name, Data] : Files)
+	{
+		QFile File(Directory.filePath(Name));
+		QVERIFY(File.open(QIODevice::WriteOnly));
+		QCOMPARE(File.write(Data), static_cast<qint64>(Data.size()));
+	}
+	QVERIFY(Scope.Library->Load(Directory.path(), false, false));
+	const lcPieceDataRef Clip = Scope.Library->AcquirePieceData("clip.dat", nullptr, lcAcquirePieceDataFlag::None);
+	QVERIFY(Clip && Scope.Library->WaitForPieceData(Clip));
+
+	lcModelInstanceTestStudProject ProjectScope;
+	lcModel* Model = ProjectScope.Current.GetMainModel();
+	QBuffer Buffer;
+	Buffer.setData("1 16 0 0 0 1 0 0 0 1 0 0 0 1 98549.dat\n"
+		"1 16 -80 -24 0 1 0 0 0 1 0 0 0 1 3005.dat\n"
+		"1 16 120 0 0 0 -1 0 1 0 0 0 0 1 98549.dat\n"
+		"1 16 0 -114 0 1 0 0 0 1 0 0 0 1 clip.dat\n");
+	QVERIFY(Buffer.open(QIODevice::ReadOnly));
+	Model->LoadLDraw(Buffer, &ProjectScope.Current);
+	QCOMPARE(Model->GetPieces().size(), size_t(4));
+	const lcResult<void> Ready = Model->EnsureAssetsReady();
+	QVERIFY2(Ready, Ready ? "" : qPrintable(Ready.error()));
+
+	lcPiece* Bar = Model->GetPieces()[0].get();
+	lcPiece* Brick = Model->GetPieces()[1].get();
+	lcPiece* RotatedBar = Model->GetPieces()[2].get();
+	lcPiece* TipClip = Model->GetPieces()[3].get();
+	TipClip->SetHidden(true);
+	const lcConnections& Connections = Bar->mPieceData->GetConnections();
+	QCOMPARE(Connections.size(), size_t(6));
+	const lcConnection& Shaft = Connections[4];
+	const lcConnection& Tip = Connections[5];
+	QCOMPARE(std::get<lcCylinderConnection>(Shaft.Shape).Sections.size(), size_t(3));
+	QCOMPARE(Shaft.GetAxialReach(), 112.0f);
+	const lcCylinderConnection& Stud = std::get<lcCylinderConnection>(Tip.Shape);
+	QCOMPARE(Stud.Sections.size(), size_t(1));
+	QVERIFY(Stud.StudType == lcStudType::Male);
+	QCOMPARE(Tip.GetAxialReach(), 4.0f);
+	QCOMPARE(Tip.Frame.GetTranslation().z, 112.0f);
+
+	lcConnection Invalid = Shaft;
+	lcCylinderConnection& Cylinder = std::get<lcCylinderConnection>(Invalid.Shape);
+	Cylinder.Sections.push_back(Stud.Sections.front());
+	Cylinder.Caps = lcCylinderConnection::CylinderCaps::Both;
+	QVERIFY(!Invalid.ExtractTerminalStud());
+	Cylinder.Caps = lcCylinderConnection::CylinderCaps::A;
+	Cylinder.Sections.back().Length = 4.5f;
+	QVERIFY(!Invalid.ExtractTerminalStud());
+	QCOMPARE(Cylinder.Sections.size(), size_t(4));
+
+	Cylinder.Sections.back().Length = 4.0f;
+	Cylinder.Centered = true;
+	const std::optional<lcConnection> CenteredTip = Invalid.ExtractTerminalStud();
+	QVERIFY(CenteredTip);
+	QCOMPARE(CenteredTip->Frame.GetTranslation().z, 54.0f);
+	QCOMPARE(Invalid.Frame.GetTranslation().z, -2.0f);
+	QCOMPARE(Invalid.GetAxialReach(), 56.0f);
+
+	lcMainWindow Window;
+	Window.CreateWidgets();
+	Window.SetCurrentModelTab(Model, false);
+	lcView* View = Window.GetActiveView();
+	View->SetSize(1200, 600);
+	lcCamera Camera(true);
+	Camera.SetViewpoint(lcVector3(-40, 0, 420), lcVector3(-40, 0, 0), lcVector3(0, 1, 0));
+	Camera.SetProjection(lcCameraProjection::Orthographic);
+	View->SetCamera(&Camera, true);
+	const auto PointAt = [View](const lcVector3& Position)
+	{
+		const lcVector3 Screen = View->ProjectPoint(Position);
+		View->SetMousePosition(qRound(Screen.x), qRound(Screen.y));
+	};
+
+	Window.SetTool(lcTool::Insert);
+	PointAt(lcVector3(2, 0, 116));
+	QCOMPARE(View->FindObjectUnderPointer(true, false).Object, static_cast<lcObject*>(Bar));
+	const std::optional<lcPreviewInsertPieceInfo> Preview = UpdateInsertPreview(Window, View, Model, Brick->mPieceData);
+	QVERIFY(Preview);
+	const lcVector3 Seated(0, 0, 136);
+	QVERIFY(lcLength(Preview->Transform.GetTranslation() - Seated) < 0.01f);
+
+	Model->SetSelectionAndFocusAction({ Brick }, nullptr, LC_PIECE_SECTION_POSITION, lcSelectionMode::Single);
+	Window.SetTool(lcTool::Select);
+	lcPlacementSolver Drag(View);
+	const lcPlacementOptions Options{ Brick->mPieceData, lcGetColorIndex(16), false, true, false };
+	Drag.BeginDrag(Brick, Brick->mModelWorld, lcVector3(-3, 0, 0), std::nullopt, Options);
+	PointAt(lcVector3(5, 0, 116));
+	const std::optional<lcPlacementResult> Dragged = Drag.GetDragPlacement(View->RayTest(true, true));
+	QVERIFY(Dragged);
+	QVERIFY(Dragged->ResultMode == lcPlacementResultMode::Connection);
+	QVERIFY(lcLength(Dragged->PrimaryPiece.Transform.GetTranslation() - Seated) < 0.01f);
+	Brick->SetPosition(Seated, Model->GetCurrentStep(), false);
+	Brick->UpdatePosition(Model->GetCurrentStep());
+	Brick->SetSelected(false);
+
+	const auto Snap = [&](const lcPiece* Target, const lcPieceDataRef& Part, const lcVector3& Position)
+	{
+		const lcMatrix44& TargetTransform = Target->mModelWorld;
+		const lcPlacementConnectionSnapContext Context{
+			lcMul(lcMul(lcMatrix44AffineInverse(TargetTransform), lcMatrix44Translation(lcVector3(0, 0, -200))),
+				lcMatrix44Ortho(-100, 100, -100, 100, 1, 300)),
+			lcVector2(200, 200), -lcVector3(TargetTransform[2]), Target, true
+		};
+		const lcPlacementPieceInfo Insert{ Part.Get(), lcMul(lcMatrix44Translation(Position), TargetTransform), lcGetColorIndex(16) };
+		lcPlacementSolver Placement(nullptr);
+		return Placement.GetConnectionSnapTransform(*Model, lcMatrix44Identity(), Insert.Transform, Context, &Insert);
+	};
+
+	QVERIFY(!Snap(Bar, Brick->mPieceData, Seated + lcVector3(2, 0, 0)));
+	const std::optional<lcMatrix44> Rotated = Snap(RotatedBar, Brick->mPieceData, Seated + lcVector3(2, 0, 0));
+	QVERIFY(Rotated);
+	QVERIFY(lcLength(Rotated->GetTranslation() + 2.0f * lcVector3(RotatedBar->mModelWorld[0])) < 0.01f);
+	QVERIFY(Snap(Bar, Clip, lcVector3(2, 0, 60)));
+
+	lcConnections ClipConnections = Clip->GetConnections();
+	QCOMPARE(ClipConnections.size(), size_t(1));
+	std::get<lcClipConnection>(ClipConnections.front().Shape).Radius = 6.0f;
+	Clip->SetConnections(std::move(ClipConnections));
+	QVERIFY(Snap(RotatedBar, Clip, lcVector3(2, 0, 114)));
+	QVERIFY(!Snap(Bar, Clip, lcVector3(2, 0, 114)));
+	Brick->SetHidden(true);
+	QVERIFY(Snap(Bar, Brick->mPieceData, Seated + lcVector3(2, 0, 0)));
+	TipClip->SetHidden(false);
+	QVERIFY(!Snap(Bar, Brick->mPieceData, Seated + lcVector3(2, 0, 0)));
 }
 
 void lcModelInstanceTests::StudDragAcceptance_data()

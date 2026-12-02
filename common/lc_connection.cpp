@@ -428,6 +428,45 @@ float lcConnection::GetAxialReach() const
 	return 0.0f;
 }
 
+std::optional<lcConnection> lcConnection::ExtractTerminalStud()
+{
+	lcCylinderConnection* Cylinder = std::get_if<lcCylinderConnection>(&Shape);
+	using Caps = lcCylinderConnection::CylinderCaps;
+	using Profile = lcCylinderConnection::SectionProfile;
+	if (!Cylinder || !Group.empty() || Cylinder->Gender != lcConnectionGender::Male ||
+		Cylinder->Sections.size() < 2 || Cylinder->IsCapped(Caps::B))
+		return std::nullopt;
+
+	const lcCylinderConnection::Section& Tip = Cylinder->Sections.back();
+	const lcCylinderConnection::Section& Shoulder = Cylinder->Sections[Cylinder->Sections.size() - 2];
+	const float TipLength = Tip.Length * Scale.z;
+	if (Tip.Profile != Profile::Round || !lcMatingMatchRadius(Tip.Radius, Scale, 6.0f, lcVector3(1, 1, 1)) ||
+		!lcMatingMatchDimension(TipLength, 4.0f) ||
+		(Shoulder.Profile != Profile::Round && Shoulder.Profile != Profile::Square) ||
+		(Shoulder.Radius - Tip.Radius) * lcMin(Scale.x, Scale.y) <= lcMatingTolerance || Shoulder.Length <= 0.0f)
+		return std::nullopt;
+
+	const float Base = GetAxialReach() - TipLength;
+	if (!std::isfinite(Base))
+		return std::nullopt;
+
+	lcConnection Stud;
+	Stud.Frame = Frame;
+	Stud.Frame.SetTranslation(lcMul31(lcVector3(0, 0, Base), Frame));
+	Stud.Scale = Scale;
+	lcCylinderConnection StudCylinder;
+	StudCylinder.Sections.push_back(Tip);
+	StudCylinder.StudType = lcStudType::Male;
+	Stud.Shape = std::move(StudCylinder);
+
+	// Keep the remaining sections at their original positions when the origin is centered.
+	if (Cylinder->Centered)
+		Frame.SetTranslation(lcMul31(lcVector3(0, 0, -TipLength * 0.5f), Frame));
+
+	Cylinder->Sections.pop_back();
+	return Stud;
+}
+
 std::vector<lcConnectionMating> lcConnection::GetMatings(const lcConnection& Other) const
 {
 	const lcConnection& First = *this;

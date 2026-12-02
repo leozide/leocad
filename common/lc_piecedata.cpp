@@ -163,6 +163,12 @@ void lcPieceData::SetConnections(lcConnections Connections)
 	if (!mConnections.empty() || !Connections.empty())
 		mConnectionRevision = ++mConnectionsRevision;
 
+	// Normalize both cached and freshly loaded connection profiles.
+	const size_t OriginalCount = Connections.size();
+	for (size_t Index = 0; Index < OriginalCount; Index++)
+		if (std::optional<lcConnection> Stud = Connections[Index].ExtractTerminalStud())
+			Connections.emplace_back(std::move(*Stud));
+
 	mConnections = std::move(Connections);
 }
 

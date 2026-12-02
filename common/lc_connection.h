@@ -92,6 +92,7 @@ struct lcConnection
 	std::variant<lcCylinderConnection, lcClipConnection, lcFingersConnection, lcGenericConnection> Shape;
 
 	float GetAxialReach() const;
+	std::optional<lcConnection> ExtractTerminalStud();
 	std::vector<lcConnectionMating> GetMatings(const lcConnection& Other) const;
 	bool IsCompatibleWith(const lcConnection& Other) const;
 	bool CanSnapToRay() const;

@@ -252,6 +252,11 @@ void lcMainWindow::CreateActions()
 	FileRenderBlenderIcon.addFile(":/resources/file_render_blender_16.png");
 	mActions[LC_FILE_RENDER_BLENDER]->setIcon(FileRenderBlenderIcon);
 
+	QIcon FileRenderEyesightIcon;
+	FileRenderEyesightIcon.addFile(":/resources/file_render_eyesight.png");
+	FileRenderEyesightIcon.addFile(":/resources/file_render_eyesight_16.png");
+	mActions[LC_FILE_RENDER_EYESIGHT]->setIcon(FileRenderEyesightIcon);
+
 	QIcon FileOpenInBlenderIcon;
 	FileOpenInBlenderIcon.addFile(":/resources/file_render_open_in_blender.png");
 	FileOpenInBlenderIcon.addFile(":/resources/file_render_open_in_blender_16.png");

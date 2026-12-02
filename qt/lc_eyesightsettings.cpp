@@ -78,7 +78,7 @@ lcEyesightSettings lcEyesightSettings::Load()
 	Settings.ExecutablePath = lcGetProfileString(LC_PROFILE_EYESIGHT_PATH);
 
 	if (Settings.ExecutablePath.isEmpty())
-		Settings.ExecutablePath = FindExecutable();
+		Settings.ExecutablePath = FindEyesightExecutable();
 	Settings.LDrawPath = lcGetProfileString(LC_PROFILE_EYESIGHT_LDRAW_PATH);
 	Settings.Device = lcGetProfileString(LC_PROFILE_EYESIGHT_DEVICE);
 	Settings.Width = lcGetProfileInt(LC_PROFILE_RENDER_WIDTH);
@@ -107,7 +107,7 @@ QString lcEyesightSettings::GetDownloadUrl()
 
 // Looks for an installed eyesight-ng: on the search path (the Linux packages link
 // eyesight-ng into /usr/bin, Homebrew into its bin folder) and in the usual install folders.
-QString lcEyesightSettings::FindExecutable()
+QString lcEyesightSettings::FindEyesightExecutable()
 {
 	QStringList Folders;
 

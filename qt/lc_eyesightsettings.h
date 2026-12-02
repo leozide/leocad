@@ -28,7 +28,7 @@ struct lcEyesightSettings
 	QString StudLogo;
 
 	static lcEyesightSettings Load();
-	static QString FindExecutable();
+	static QString FindEyesightExecutable();
 	static QString GetDownloadUrl();
 	void Save() const;
 

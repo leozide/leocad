@@ -1175,10 +1175,17 @@ void lcModelInstanceTests::LgeoLongColorTokens()
 	lcMainWindow Window;
 	Window.CreateWidgets();
 	Window.SetCurrentModelTab(Scope.Current.GetMainModel(), false);
-	QVERIFY(Scope.Current.ExportPOVRay(Directory.filePath("model.pov")));
+	lcCamera RenderCamera(true);
+	RenderCamera.SetName(QLatin1String("Alternate"));
+	RenderCamera.SetProjection(lcCameraProjection::Orthographic);
+	RenderCamera.SetViewpoint(lcVector3(100, 25, 200), lcVector3(0, 0, 0), lcVector3(0, 0, 1));
+	QVERIFY(Scope.Current.ExportPOVRay(Directory.filePath("model.pov"), &RenderCamera));
 	QFile Output(Directory.filePath("model.pov"));
 	QVERIFY(Output.open(QIODevice::ReadOnly));
-	QVERIFY(Output.readAll().contains("safe_color"));
+	const QByteArray Scene = Output.readAll();
+	QVERIFY(Scene.contains("safe_color"));
+	QVERIFY(Scene.contains("#ifndef (SkipAlternate)\n  camera {\n    orthographic"));
+	QVERIFY(Scene.contains("#declare CameraLocation = <1, 4, 8>"));
 }
 
 void lcModelInstanceTests::SaveDialogSuffix()
@@ -2527,11 +2534,17 @@ void lcModelInstanceTests::CompletedExportEvaluatesExternalModels()
 	External->GetPieces()[0]->mPieceData->mState = lcAssetState::Loaded;
 
 	const QString ExportName = Directory.filePath("completed.ldr");
-	QVERIFY(Host.ExportMainModel(ExportName));
+	lcCamera RenderCamera(true);
+	RenderCamera.SetName(QLatin1String("Render Camera"));
+	QVERIFY(Host.ExportMainModel(ExportName, &RenderCamera));
 
 	QFile ExportFile(ExportName);
 	QVERIFY(ExportFile.open(QIODevice::ReadOnly));
-	QVERIFY(ExportFile.readAll().contains("1 16 100 0 0 1 0 0 0 1 0 0 0 1 missing.dat"));
+	QVERIFY(ExportFile.readLine().startsWith("0 FILE "));
+	QVERIFY(ExportFile.readLine().startsWith("0 !LEOCAD CAMERA FOV "));
+	const QByteArray Exported = ExportFile.readAll();
+	QVERIFY(Exported.contains("0 !LEOCAD CAMERA NAME Render Camera"));
+	QVERIFY(Exported.contains("1 16 100 0 0 1 0 0 0 1 0 0 0 1 missing.dat"));
 	QCOMPARE(External->GetCurrentStep(), lcStep(1));
 	QCOMPARE(External->GetEvaluatedStep(), lcStep(1));
 	QCOMPARE(External->GetPieces()[0]->mModelWorld.GetTranslation().x, 0.0f);
@@ -4980,7 +4993,7 @@ void lcModelInstanceTests::CameraContexts(lcMainWindow* Window, lcView* View, lc
 	const auto CheckLightExport = [&](lcLight* Light, const lcMatrix44& Transform)
 	{
 		const QString FileName = ExportDirectory.filePath("lights.pov");
-		QVERIFY(lcGetActiveProject()->ExportPOVRay(FileName));
+		QVERIFY(lcGetActiveProject()->ExportPOVRay(FileName, nullptr));
 		QFile File(FileName);
 		QVERIFY(File.open(QIODevice::ReadOnly));
 		const QByteArray Contents = File.readAll();

@@ -252,6 +252,11 @@ void lcMainWindow::CreateActions()
 	FileRenderBlenderIcon.addFile(":/resources/file_render_blender_16.png");
 	mActions[LC_FILE_RENDER_BLENDER]->setIcon(FileRenderBlenderIcon);
 
+	QIcon FileRenderEyesightIcon;
+	FileRenderEyesightIcon.addFile(":/resources/file_render_eyesight.png");
+	FileRenderEyesightIcon.addFile(":/resources/file_render_eyesight_16.png");
+	mActions[LC_FILE_RENDER_EYESIGHT]->setIcon(FileRenderEyesightIcon);
+
 	QIcon FileOpenInBlenderIcon;
 	FileOpenInBlenderIcon.addFile(":/resources/file_render_open_in_blender.png");
 	FileOpenInBlenderIcon.addFile(":/resources/file_render_open_in_blender_16.png");
@@ -460,6 +465,7 @@ void lcMainWindow::CreateMenus()
 	QMenu* RenderMenu = FileMenu->addMenu(tr("&Render"));
 	RenderMenu->addAction(mActions[LC_FILE_RENDER_POVRAY]);
 	RenderMenu->addAction(mActions[LC_FILE_RENDER_BLENDER]);
+	RenderMenu->addAction(mActions[LC_FILE_RENDER_EYESIGHT]);
 	RenderMenu->addAction(mActions[LC_FILE_RENDER_OPEN_IN_BLENDER]);
 #endif // !LC_DISABLE_RENDER_DIALOG
 	FileMenu->addAction(mActions[LC_FILE_INSTRUCTIONS]);
@@ -1557,7 +1563,7 @@ void lcMainWindow::ShowHTMLDialog()
 
 void lcMainWindow::ShowExportPOVRayDialog()
 {
-	lcResult<void> ExportResult = lcGetActiveProject()->ExportPOVRay(QString());
+	lcResult<void> ExportResult = lcGetActiveProject()->ExportPOVRay(QString(), nullptr);
 
 	if (!ExportResult && !ExportResult.error().isEmpty())
 		QMessageBox::warning(this, tr("POV-Ray Export" ), ExportResult.error());
@@ -3061,6 +3067,10 @@ void lcMainWindow::HandleCommand(lcCommandId CommandId)
 
 	case LC_FILE_RENDER_BLENDER:
 		ShowRenderDialog(lcRenderDialogMode::RenderBlender);
+		break;
+
+	case LC_FILE_RENDER_EYESIGHT:
+		ShowRenderDialog(lcRenderDialogMode::RenderEyesight);
 		break;
 
 	case LC_FILE_RENDER_OPEN_IN_BLENDER:

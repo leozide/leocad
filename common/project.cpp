@@ -2161,7 +2161,7 @@ lcResult<lcModel*> Project::ImportClipboard(const QByteArray& FileData)
 	return Wrapper.release();
 }
 
-lcResult<void> Project::ExportMainModel(const QString& FileName)
+lcResult<void> Project::ExportMainModel(const QString& FileName, const lcCamera* RenderCamera)
 {
 	lcModel* Model = GetMainModel();
 
@@ -2172,14 +2172,28 @@ lcResult<void> Project::ExportMainModel(const QString& FileName)
 
 	lcScopedModelExportState ExportState(mModels);
 
-	const lcResult<QByteArray> Bytes = SerializeModel(Model, false, 0, lcModelSaveMode::CompletedModel);
+	lcResult<QByteArray> Result = SerializeModel(Model, false, 0, lcModelSaveMode::CompletedModel);
 
-	if (!Bytes)
-		return lcUnexpected(Bytes.error());
+	if (!Result)
+		return lcUnexpected(Result.error());
+
+	QByteArray Bytes = std::move(Result.value());
+
+	if (RenderCamera)
+	{
+		QByteArray CameraLines;
+		QTextStream Stream(&CameraLines, QIODevice::WriteOnly);
+		RenderCamera->SaveLDraw(Stream);
+		Stream.flush();
+
+		// Keep the MPD's FILE header or the single-model description on the first line.
+		const qsizetype FirstLineEnd = Bytes.indexOf('\n');
+		Bytes.insert(FirstLineEnd + 1, CameraLines);
+	}
 
 	QSaveFile File(FileName);
 
-	if (!File.open(QIODevice::WriteOnly) || File.write(Bytes.value()) != Bytes.value().size() || !File.commit())
+	if (!File.open(QIODevice::WriteOnly) || File.write(Bytes) != Bytes.size() || !File.commit())
 		return lcUnexpected(tr("Error writing to file '%1':\n%2").arg(FileName, File.errorString()));
 
 	lcSetProfileString(LC_PROFILE_PROJECTS_PATH, QFileInfo(FileName).absolutePath());
@@ -3410,7 +3424,7 @@ lcResult<void> Project::ExportHTML(const lcHTMLExportOptions& Options)
 	return lcResult<void>();
 }
 
-lcResult<void> Project::ExportPOVRay(const QString& FileName)
+lcResult<void> Project::ExportPOVRay(const QString& FileName, const lcCamera* RenderCamera)
 {
 	const std::vector<lcModelPartsEntry> ModelParts = GetModelParts();
 
@@ -3461,8 +3475,16 @@ lcResult<void> Project::ExportPOVRay(const QString& FileName)
 	std::vector<std::array<char, LC_MAX_COLOR_NAME + 3>> ColorTable(NumColors);
 
 	const std::vector<std::unique_ptr<lcLight>>& Lights = gMainWindow->GetActiveModel()->GetLights();
-	lcCamera WorldCamera(true);
-	gMainWindow->GetActiveView()->CopyCameraPosition(&WorldCamera);
+	lcCamera ViewCamera(true);
+	const lcCamera* Camera = RenderCamera;
+
+	if (!Camera)
+	{
+		const lcView* ActiveView = gMainWindow->GetActiveView();
+		ActiveView->CopyCameraPosition(&ViewCamera);
+		ViewCamera.SetName(ActiveView->GetCamera()->GetName());
+		Camera = &ViewCamera;
+	}
 
 	auto MakeIdentifier = [](const QString& Name, const QString& Fallback)
 	{
@@ -3481,10 +3503,10 @@ lcResult<void> Project::ExportPOVRay(const QString& FileName)
 		return Identifier.isEmpty() ? Fallback : Identifier.left(48);
 	};
 
-	const QString CameraName = MakeIdentifier(gMainWindow->GetActiveView()->GetCamera()->GetName(), QLatin1String("Camera"));
-	const lcVector3& Position = WorldCamera.mPosition;
-	const lcVector3& Target = WorldCamera.mTargetPosition;
-	const lcVector3& Up = WorldCamera.mUpVector;
+	const QString CameraName = MakeIdentifier(Camera->GetName(), QLatin1String("Camera"));
+	const lcVector3& Position = Camera->mPosition;
+	const lcVector3& Target = Camera->mTargetPosition;
+	const lcVector3& Up = Camera->mUpVector;
 	const lcVector3 BackgroundColor = lcVector3FromColor(lcGetPreferences().mBackgroundSolidColor);
 	const lcPOVRayOptions& POVRayOptions = mModels[0]->GetPOVRayOptions();
 	const QString TopModelName = QLatin1String("LC_") + MakeExportNameFragment(QString(mModels[0]->GetFileName()));
@@ -3583,7 +3605,7 @@ lcResult<void> Project::ExportPOVRay(const QString& FileName)
 			"#ifndef (CameraLocation) #declare CameraLocation = <%g, %g, %g>; #end\n"
 			"#ifndef (CameraTarget) #declare CameraTarget = <%g, %g, %g>; #end\n"
 			"#ifndef (CameraAngle) #declare CameraAngle = %g; #end\n",
-			Up[1], Up[0], Up[2], Position[1] / 25.0f, Position[0] / 25.0f, Position[2] / 25.0f, Target[1] / 25.0f, Target[0] / 25.0f, Target[2] / 25.0f, WorldCamera.m_fovy);
+			Up[1], Up[0], Up[2], Position[1] / 25.0f, Position[0] / 25.0f, Position[2] / 25.0f, Target[1] / 25.0f, Target[0] / 25.0f, Target[2] / 25.0f, Camera->m_fovy);
 	POVFile.WriteLine(Line);
 	snprintf(Line, sizeof(Line),
 			"#ifndef (BackgroundColor) #declare BackgroundColor = <%1g, %1g, %1g>; #end\n"
@@ -3763,9 +3785,30 @@ lcResult<void> Project::ExportPOVRay(const QString& FileName)
 	snprintf(Line, sizeof(Line), "#if (Background)\n  background {\n    color rgb BackgroundColor\n  }\n#end\n\n");
 	POVFile.WriteLine(Line);
 
-	snprintf(Line, sizeof(Line), "#ifndef (Skip%s)\n  camera {\n    perspective\n    right x * image_width / image_height\n    sky CameraSky\n    location CameraLocation\n    look_at CameraTarget\n    angle CameraAngle * image_width / image_height\n  }\n#end\n\n",
-			(CameraName.isEmpty() ? "Camera" : CameraName.toLatin1().constData()));
+	snprintf(Line, sizeof(Line), "#ifndef (Skip%s)\n  camera {\n", CameraName.toLatin1().constData());
 	POVFile.WriteLine(Line);
+
+	const bool Orthographic = RenderCamera && Camera->GetProjection() == lcCameraProjection::Orthographic;
+
+	if (Orthographic)
+	{
+		const float Height = Camera->GetOrthoHeight() / 25.0f;
+		snprintf(Line, sizeof(Line), "    orthographic\n    right x * %g * image_width / image_height\n    up y * %g\n", Height, Height);
+		POVFile.WriteLine(Line);
+	}
+	else
+	{
+		POVFile.WriteLine("    perspective\n    right x * image_width / image_height\n");
+	}
+
+	POVFile.WriteLine("    sky CameraSky\n    location CameraLocation\n    look_at CameraTarget\n");
+
+	if (!RenderCamera)
+		POVFile.WriteLine("    angle CameraAngle * image_width / image_height\n");
+	else if (!Orthographic)
+		POVFile.WriteLine("    angle degrees(2 * atan(tan(radians(CameraAngle) / 2) * image_width / image_height))\n");
+
+	POVFile.WriteLine("  }\n#end\n\n");
 
 	lcVector3 AreaX(1.0f, 0.0f, 0.0f), AreaY(0.0f, 1.0f, 0.0f);
 	lcVector2i AreaGrid(1, 1);

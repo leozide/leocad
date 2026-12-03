@@ -155,7 +155,7 @@ public:
 	std::vector<lcPieceDataRef> GetRequiredPieceData() const;
 	std::vector<lcPiece*> GetRequiredSynthPieces() const;
 	lcResult<void> EnsureAssetsReady() const;
-	lcResult<void> ExportMainModel(const QString& FileName);
+	lcResult<void> ExportMainModel(const QString& FileName, const lcCamera* RenderCamera);
 	QImage GetMainModelImage(int Width, int Height);
 	lcResult<QByteArray> SerializeModel(const lcModel* Model, bool SelectedOnly, lcStep LastStep, lcModelSaveMode SaveMode) const;
 	// Caller owns the returned model; imported dependencies remain in this project.
@@ -166,7 +166,7 @@ public:
 	lcResult<void> ExportCOLLADA(const QString& FileName);
 	lcResult<void> ExportCSV(const QString& FileName);
 	lcResult<void> ExportHTML(const lcHTMLExportOptions& Options);
-	lcResult<void> ExportPOVRay(const QString& FileName);
+	lcResult<void> ExportPOVRay(const QString& FileName, const lcCamera* RenderCamera);
 	lcResult<void> ExportWavefront(const QString& FileName);
 
 	void UpdatePieceData(lcPieceData* PieceData) const;

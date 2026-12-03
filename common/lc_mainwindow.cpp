@@ -1563,7 +1563,7 @@ void lcMainWindow::ShowHTMLDialog()
 
 void lcMainWindow::ShowExportPOVRayDialog()
 {
-	lcResult<void> ExportResult = lcGetActiveProject()->ExportPOVRay(QString());
+	lcResult<void> ExportResult = lcGetActiveProject()->ExportPOVRay(QString(), nullptr);
 
 	if (!ExportResult && !ExportResult.error().isEmpty())
 		QMessageBox::warning(this, tr("POV-Ray Export" ), ExportResult.error());

@@ -460,7 +460,7 @@ lcEyesightSettingsDialog::lcEyesightSettingsDialog(QWidget* Parent, const lcEyes
 	DownloadLabel->setWordWrap(true);
 	RendererLayout->addRow(QString(), DownloadLabel);
 
-	mLDrawEdit = AddPathRow(RendererLayout, tr("LDraw Library:"), tr("Set the LDraw library folder eyesight-ng reads parts from. Leave empty to use the parts library folder."), [this](const QString& Path)
+	mLDrawEdit = AddPathRow(RendererLayout, tr("LDraw Library:"), tr("Set the LDraw library eyesight-ng reads parts from, a folder or a zip file such as complete.zip. Leave empty to use the parts library of LeoCAD."), [this](const QString& Path)
 	{
 		return QFileDialog::getExistingDirectory(this, tr("Select LDraw Library Folder"), Path);
 	});

@@ -117,6 +117,12 @@ public:
 		return mLibraryDir.absoluteFilePath(FileName);
 	}
 
+	// Returns the archive or directory the library was loaded from, or an empty string for the built-in library.
+	const QString& GetLibraryPath() const
+	{
+		return mLibraryPath;
+	}
+
 	// Returns the official archive count for update checks, or zero for custom/directory libraries.
 	int GetOfficialPieceCount() const
 	{
@@ -376,6 +382,7 @@ protected:
 
 	// Library directory, archive readers and primitive sources; workers drain before replacement or teardown.
 	QDir mLibraryDir;
+	QString mLibraryPath;
 	std::unique_ptr<lcZipFile> mZipFiles[static_cast<int>(lcZipFileType::Count)];
 	std::vector<std::unique_ptr<lcLibrarySource>> mSources;
 	bool mHasUnofficial;

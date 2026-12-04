@@ -217,13 +217,9 @@ QString lcRenderDialog::GetEyesightLDrawPath() const
 
 QString lcRenderDialog::GetEyesightDefaultLDrawPath() const
 {
-	// Use the folder of the loaded parts library when it is an unpacked LDraw library.
-	const QDir LibraryDir(lcGetPiecesLibrary()->GetLibraryFilePath(QString()));
-
-	if (QFileInfo(LibraryDir.absoluteFilePath(QLatin1String("parts"))).isDir())
-		return LibraryDir.absolutePath();
-
-	return QString();
+	// Use the parts library LeoCAD loaded: a folder or an archive such as complete.zip, eyesight-ng reads both
+	// (with complete.zip it also finds an ldrawunf.zip next to it). Empty for the built-in library.
+	return lcGetPiecesLibrary()->GetLibraryPath();
 }
 
 void lcRenderDialog::UpdateEyesightRenderButton()
@@ -852,7 +848,7 @@ void lcRenderDialog::RenderEyesight(const lcCamera& Camera)
 
 	if (GetEyesightLDrawPath().isEmpty() && qEnvironmentVariableIsEmpty("LDRAWDIR"))
 	{
-		QMessageBox::warning(this, windowTitle(), tr("eyesight-ng reads the parts from an unpacked LDraw library folder, but the parts library of LeoCAD is not a folder.\nUse Settings to choose the folder of an LDraw library."));
+		QMessageBox::warning(this, windowTitle(), tr("eyesight-ng needs an LDraw library, but LeoCAD uses its built-in parts library.\nUse Settings to choose an LDraw library folder or zip file."));
 		return;
 	}
 

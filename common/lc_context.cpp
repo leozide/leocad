@@ -286,7 +286,9 @@ lcResult<void> lcContext::CreateShaderPrograms()
 		":/resources/shaders/fakelit_texture_decal_vs.glsl",   // FakeLitTextureDecal
 		":/resources/shaders/unlit_texture_modulate_vs.glsl",  // OutlineComposite
 		":/resources/shaders/fakelit_color_vs.glsl",           // DioramaColor
-		":/resources/shaders/fakelit_texture_decal_vs.glsl"    // DioramaTextureDecal
+		":/resources/shaders/fakelit_texture_decal_vs.glsl",   // DioramaTextureDecal
+		":/resources/shaders/unlit_color_vs.glsl",             // DioramaDepth
+		":/resources/shaders/diorama_ground_vs.glsl"           // DioramaGround
 	};
 
 	LC_ARRAY_SIZE_CHECK(VertexShaders, lcMaterialType::Count);
@@ -304,7 +306,9 @@ lcResult<void> lcContext::CreateShaderPrograms()
 		":/resources/shaders/fakelit_texture_decal_ps.glsl",   // FakeLitTextureDecal
 		":/resources/shaders/outline_composite_ps.glsl",       // OutlineComposite
 		":/resources/shaders/diorama_color_ps.glsl",           // DioramaColor
-		":/resources/shaders/diorama_texture_decal_ps.glsl"    // DioramaTextureDecal
+		":/resources/shaders/diorama_texture_decal_ps.glsl",   // DioramaTextureDecal
+		":/resources/shaders/diorama_depth_ps.glsl",           // DioramaDepth
+		":/resources/shaders/diorama_ground_ps.glsl"           // DioramaGround
 	};
 
 	LC_ARRAY_SIZE_CHECK(FragmentShaders, lcMaterialType::Count);
@@ -323,7 +327,9 @@ lcResult<void> lcContext::CreateShaderPrograms()
 		nullptr,                                               // FakeLitTextureDecal
 		nullptr,                                               // OutlineComposite
 		":/resources/shaders/diorama_common.glsl",             // DioramaColor
-		":/resources/shaders/diorama_common.glsl"              // DioramaTextureDecal
+		":/resources/shaders/diorama_common.glsl",             // DioramaTextureDecal
+		":/resources/shaders/diorama_common.glsl",             // DioramaDepth
+		":/resources/shaders/diorama_common.glsl"              // DioramaGround
 	};
 
 	LC_ARRAY_SIZE_CHECK(FragmentIncludes, lcMaterialType::Count);
@@ -393,6 +399,8 @@ lcResult<void> lcContext::CreateShaderPrograms()
 		case lcMaterialType::OutlineComposite:
 		case lcMaterialType::DioramaColor:
 		case lcMaterialType::DioramaTextureDecal:
+		case lcMaterialType::DioramaDepth:
+		case lcMaterialType::DioramaGround:
 			Optional = true;
 			break;
 
@@ -509,6 +517,8 @@ lcResult<void> lcContext::CreateShaderPrograms()
 		mPrograms[MaterialType].OutlineParamsLocation = glGetUniformLocation(Program, "OutlineParams");
 		mPrograms[MaterialType].TextHaloColorLocation = glGetUniformLocation(Program, "TextHaloColor");
 		mPrograms[MaterialType].SunDirectionLocation = glGetUniformLocation(Program, "SunDirection");
+		mPrograms[MaterialType].ShadowMatrixLocation = glGetUniformLocation(Program, "ShadowMatrix");
+		mPrograms[MaterialType].ShadowParamsLocation = glGetUniformLocation(Program, "ShadowParams");
 
 		const GLint TextureLocation = glGetUniformLocation(Program, "Texture");
 
@@ -517,6 +527,23 @@ lcResult<void> lcContext::CreateShaderPrograms()
 			glUseProgram(Program);
 			glUniform1i(TextureLocation, 0);
 			glUseProgram(0);
+		}
+
+		const std::pair<const char*, int> DioramaSamplers[] =
+		{
+			{ "ShadowTexture", ShadowTextureUnit }
+		};
+
+		for (const std::pair<const char*, int>& Sampler : DioramaSamplers)
+		{
+			const GLint SamplerLocation = glGetUniformLocation(Program, Sampler.first);
+
+			if (SamplerLocation != -1)
+			{
+				glUseProgram(Program);
+				glUniform1i(SamplerLocation, Sampler.second);
+				glUseProgram(0);
+			}
 		}
 
 		const GLint VisibleTextureLocation = glGetUniformLocation(Program, "VisibleTexture");
@@ -828,6 +855,114 @@ bool lcContext::GenerateOutlineMasks(const lcScene& Scene, QOpenGLFramebufferObj
 	SetLineWidth(LineWidth);
 
 	return Success;
+}
+
+lcContext::lcSavedState lcContext::SaveState()
+{
+	lcSavedState State;
+
+	glGetIntegerv(GL_FRAMEBUFFER_BINDING, &State.Framebuffer);
+	glGetIntegerv(GL_VIEWPORT, State.Viewport);
+
+	State.WorldMatrix = mWorldMatrix;
+	State.ViewMatrix = mViewMatrix;
+	State.ProjectionMatrix = mProjectionMatrix;
+	State.LineWidth = mLineWidth;
+
+	return State;
+}
+
+void lcContext::RestoreState(const lcSavedState& State)
+{
+	glBindFramebuffer(GL_FRAMEBUFFER, State.Framebuffer);
+
+	SetDefaultState();
+	SetWorldMatrix(State.WorldMatrix);
+	SetViewMatrix(State.ViewMatrix);
+	SetProjectionMatrix(State.ProjectionMatrix);
+	SetViewport(State.Viewport[0], State.Viewport[1], State.Viewport[2], State.Viewport[3]);
+	SetLineWidth(State.LineWidth);
+}
+
+bool lcContext::UpdateDioramaFramebuffer(std::unique_ptr<QOpenGLFramebufferObject>& Framebuffer, const QSize& Size)
+{
+	if (!Framebuffer || Framebuffer->size() != Size)
+		Framebuffer = CreateFramebuffer(Size.width(), Size.height());
+
+	return Framebuffer != nullptr;
+}
+
+void lcContext::PrepareDiorama(const lcScene& Scene)
+{
+	mShadowParams = lcVector4(0.0f, 0.0f, 0.0f, 0.0f);
+	mDioramaParamsDirty = true;
+
+	// Framebuffer objects belong to the context that created them.
+	if (mDioramaGLContext != mContext)
+	{
+		mShadowFramebuffer.reset();
+		mDioramaGLContext = mContext;
+	}
+
+	lcBoundingBox Bounds;
+
+	if (!Scene.GetDioramaBounds(Bounds) || !SupportsMaterial(lcMaterialType::DioramaDepth))
+		return;
+
+	lcScopedGLContextState GLState;
+
+	PrepareDioramaShadows(Scene, Bounds);
+}
+
+void lcContext::PrepareDioramaShadows(const lcScene& Scene, const lcBoundingBox& Bounds)
+{
+	const int Size = qMin(ShadowMapSize, GetMaxTextureSize());
+
+	if (!UpdateDioramaFramebuffer(mShadowFramebuffer, QSize(Size, Size)))
+		return;
+
+	const lcVector3 Center = (Bounds.Min + Bounds.Max) * 0.5f;
+	const float Radius = qMax(lcLength(Bounds.Max - Bounds.Min) * 0.5f, 1.0f);
+	const lcMatrix44 SunView = lcMatrix44LookAt(Center + lcGetDioramaSunDirection() * (2.0f * Radius), Center, lcVector3(0.0f, 0.0f, 1.0f));
+	const lcMatrix44 SunProjection = lcMatrix44Ortho(-Radius, Radius, -Radius, Radius, 0.9f * Radius, 3.1f * Radius);
+	const lcSavedState State = SaveState();
+	const bool Bound = mShadowFramebuffer->bind() && glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
+
+	if (Bound)
+	{
+		SetDefaultState();
+		SetViewport(0, 0, Size, Size);
+		ClearColorAndDepth(lcVector4(1.0f, 1.0f, 1.0f, 1.0f));
+		SetViewMatrix(SunView);
+		SetProjectionMatrix(SunProjection);
+		Scene.DrawDioramaDepth(this);
+	}
+
+	RestoreState(State);
+
+	if (!Bound)
+		return;
+
+	// From world positions to shadow map coordinates and depth.
+	const lcMatrix44 Bias = lcMul(lcMatrix44Scale(lcVector3(0.5f, 0.5f, 0.5f)), lcMatrix44Translation(lcVector3(0.5f, 0.5f, 0.5f)));
+
+	mShadowMatrix = lcMul(lcMul(SunView, SunProjection), Bias);
+	mShadowParams = lcVector4(1.0f / Size, 2.0f * Radius / Size, 1.0f / (2.2f * Radius), 1.0f);
+	mDioramaParamsDirty = true;
+
+	glActiveTexture(GL_TEXTURE0 + ShadowTextureUnit);
+	glBindTexture(GL_TEXTURE_2D, mShadowFramebuffer->texture());
+	glActiveTexture(GL_TEXTURE0);
+}
+
+void lcContext::FinishDiorama()
+{
+	glActiveTexture(GL_TEXTURE0 + ShadowTextureUnit);
+	glBindTexture(GL_TEXTURE_2D, 0);
+	glActiveTexture(GL_TEXTURE0);
+
+	mShadowParams.w = 0.0f;
+	mDioramaParamsDirty = true;
 }
 
 void lcContext::DrawOutline(QOpenGLFramebufferObject& FullFramebuffer, QOpenGLFramebufferObject& VisibleFramebuffer, float DeviceScale)
@@ -1641,6 +1776,12 @@ void lcContext::FlushState()
 	{
 		if (Program.SunDirectionLocation != -1)
 			glUniform3fv(Program.SunDirectionLocation, 1, lcGetDioramaSunDirection().GetFloats());
+
+		if (Program.ShadowMatrixLocation != -1)
+			glUniformMatrix4fv(Program.ShadowMatrixLocation, 1, false, mShadowMatrix.GetFloats());
+
+		if (Program.ShadowParamsLocation != -1)
+			glUniform4fv(Program.ShadowParamsLocation, 1, mShadowParams.GetFloats());
 
 		mDioramaParamsDirty = false;
 	}

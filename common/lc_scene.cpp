@@ -59,6 +59,117 @@ void lcScene::End()
 	};
 
 	std::sort(mTranslucentMeshes.begin(), mTranslucentMeshes.end(), TranslucentMeshCompare);
+
+	mHasDioramaBounds = IsDiorama() && !mRenderMeshes.empty();
+
+	if (!mHasDioramaBounds)
+		return;
+
+	mDioramaBounds.Min = lcVector3(FLT_MAX, FLT_MAX, FLT_MAX);
+	mDioramaBounds.Max = lcVector3(-FLT_MAX, -FLT_MAX, -FLT_MAX);
+
+	for (const lcRenderMesh& RenderMesh : mRenderMeshes)
+	{
+		lcVector3 Corners[8];
+
+		lcGetBoxCorners(RenderMesh.Mesh->mBoundingBox, Corners);
+
+		for (const lcVector3& Corner : Corners)
+		{
+			const lcVector3 Point = lcMul31(Corner, RenderMesh.WorldMatrix);
+
+			mDioramaBounds.Min = lcMin(mDioramaBounds.Min, Point);
+			mDioramaBounds.Max = lcMax(mDioramaBounds.Max, Point);
+		}
+	}
+}
+
+bool lcScene::GetDioramaBounds(lcBoundingBox& Bounds) const
+{
+	Bounds = mDioramaBounds;
+
+	return mHasDioramaBounds;
+}
+
+void lcScene::DrawDioramaDepth(lcContext* Context) const
+{
+	Context->SetMaterial(lcMaterialType::DioramaDepth);
+
+	for (const int MeshIndex : mOpaqueMeshes)
+	{
+		const lcRenderMesh& RenderMesh = mRenderMeshes[MeshIndex];
+
+		if (RenderMesh.State == lcRenderMeshState::Faded && mTranslucentFade)
+			continue;
+
+		const lcMesh* Mesh = RenderMesh.Mesh;
+		const lcMeshLod& Lod = Mesh->mLods[RenderMesh.LodIndex];
+
+		Context->BindMesh(Mesh);
+		Context->SetWorldMatrix(RenderMesh.WorldMatrix);
+
+		for (int SectionIndex = 0; SectionIndex < Lod.NumSections; SectionIndex++)
+		{
+			const lcMeshSection& Section = Lod.Sections[SectionIndex];
+
+			if ((Section.PrimitiveType & (LC_MESH_TRIANGLES | LC_MESH_TEXTURED_TRIANGLES)) == 0)
+				continue;
+
+			const int ColorIndex = Section.ColorIndex == gDefaultColor ? RenderMesh.ColorIndex : Section.ColorIndex;
+
+			if (lcIsColorTranslucent(ColorIndex))
+				continue;
+
+			int VertexBufferOffset = Mesh->mVertexCacheOffset != -1 ? Mesh->mVertexCacheOffset : 0;
+			const int IndexBufferOffset = Mesh->mIndexCacheOffset != -1 ? Mesh->mIndexCacheOffset : 0;
+
+			if (Section.PrimitiveType == LC_MESH_TEXTURED_TRIANGLES)
+			{
+				VertexBufferOffset += Mesh->mNumVertices * sizeof(lcVertex);
+				Context->SetVertexFormat(VertexBufferOffset, 3, 1, 2, 0, false);
+			}
+			else
+				Context->SetVertexFormat(VertexBufferOffset, 3, 1, 0, 0, false);
+
+			Context->DrawIndexedPrimitives(GL_TRIANGLES, Section.DrawCount, Mesh->mIndexType, IndexBufferOffset + Section.DrawOffset);
+		}
+	}
+}
+
+void lcScene::DrawDioramaGround(lcContext* Context) const
+{
+	if (!mHasDioramaBounds || !lcContext::SupportsMaterial(lcMaterialType::DioramaGround))
+		return;
+
+	Context->SetMaterial(lcMaterialType::DioramaGround);
+	Context->SetDepthWrite(false);
+	Context->EnableColorBlend(true);
+
+	DrawDioramaGroundGeometry(Context);
+
+	Context->EnableColorBlend(false);
+	Context->SetDepthWrite(true);
+}
+
+void lcScene::DrawDioramaGroundGeometry(lcContext* Context) const
+{
+	const lcVector3 Center = (mDioramaBounds.Min + mDioramaBounds.Max) * 0.5f;
+	const float Extent = qMax(lcLength(mDioramaBounds.Max - mDioramaBounds.Min) * 2.0f, 100.0f);
+	const float Z = mDioramaBounds.Min.z - 0.5f;
+
+	const float Vertices[] =
+	{
+		Center.x - Extent, Center.y - Extent, Z,
+		Center.x + Extent, Center.y - Extent, Z,
+		Center.x - Extent, Center.y + Extent, Z,
+		Center.x + Extent, Center.y + Extent, Z
+	};
+
+	Context->SetWorldMatrix(lcMatrix44Identity());
+	Context->SetVertexBufferPointer(Vertices);
+	Context->SetVertexFormatPosition(3);
+	Context->DrawPrimitives(GL_TRIANGLE_STRIP, 0, 4);
+	Context->ClearVertexBuffer();
 }
 
 void lcScene::AddMesh(lcMesh* Mesh, const lcMatrix44& WorldMatrix, int ColorIndex, lcRenderMeshState State)
@@ -513,9 +624,17 @@ void lcScene::Draw(lcContext* Context, const std::function<void()>& PreTransluce
 	}
 	else
 	{
+		const bool Diorama = IsDiorama();
+
+		if (Diorama)
+			Context->PrepareDiorama(*this);
+
 		if (mTranslucentFade && mHasFadedParts)
 		{
 			DrawOpaqueMeshes(Context, true, LC_MESH_TRIANGLES | LC_MESH_TEXTURED_TRIANGLES, false, true);
+
+			if (Diorama)
+				DrawDioramaGround(Context);
 
 			if (DrawLines)
 				DrawOpaqueMeshes(Context, false, LC_MESH_LINES, false, true);
@@ -546,11 +665,17 @@ void lcScene::Draw(lcContext* Context, const std::function<void()>& PreTransluce
 
 			DrawOpaqueMeshes(Context, true, LC_MESH_TRIANGLES | LC_MESH_TEXTURED_TRIANGLES, true, true);
 
+			if (Diorama)
+				DrawDioramaGround(Context);
+
 			if (PreTranslucentCallback)
 				PreTranslucentCallback();
 
 			DrawTranslucentMeshes(Context, true, false, true, true);
 		}
+
+		if (Diorama)
+			Context->FinishDiorama();
 	}
 }
 

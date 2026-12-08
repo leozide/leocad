@@ -58,6 +58,8 @@ enum class lcMaterialType
 	OutlineComposite,
 	DioramaColor,
 	DioramaTextureDecal,
+	DioramaDepth,
+	DioramaGround,
 	Count
 };
 
@@ -86,6 +88,8 @@ struct lcProgram
 	GLint OutlineParamsLocation;
 	GLint TextHaloColorLocation;
 	GLint SunDirectionLocation;
+	GLint ShadowMatrixLocation;
+	GLint ShadowParamsLocation;
 };
 
 enum class lcPolygonOffset
@@ -179,6 +183,9 @@ public:
 	{
 		return SupportsMaterial(lcMaterialType::DioramaColor) && SupportsMaterial(lcMaterialType::DioramaTextureDecal);
 	}
+
+	void PrepareDiorama(const lcScene& Scene);
+	void FinishDiorama();
 
 	static bool SupportsSelectionOutline();
 	int GetMaxTextureSize();
@@ -338,7 +345,30 @@ protected:
 	bool mViewProjectionMatrixDirty;
 	bool mHighlightParamsDirty;
 	bool mOutlineParamsDirty;
+
+	struct lcSavedState
+	{
+		GLint Framebuffer;
+		GLint Viewport[4];
+		lcMatrix44 WorldMatrix;
+		lcMatrix44 ViewMatrix;
+		lcMatrix44 ProjectionMatrix;
+		float LineWidth;
+	};
+
+	lcSavedState SaveState();
+	void RestoreState(const lcSavedState& State);
+	bool UpdateDioramaFramebuffer(std::unique_ptr<QOpenGLFramebufferObject>& Framebuffer, const QSize& Size);
+	void PrepareDioramaShadows(const lcScene& Scene, const lcBoundingBox& Bounds);
+
+	std::unique_ptr<QOpenGLFramebufferObject> mShadowFramebuffer;
+	QOpenGLContext* mDioramaGLContext = nullptr;
 	bool mDioramaParamsDirty = true;
+	lcMatrix44 mShadowMatrix = lcMatrix44Identity();
+	lcVector4 mShadowParams = lcVector4(0.0f, 0.0f, 0.0f, 0.0f);
+
+	static constexpr int ShadowTextureUnit = 2;
+	static constexpr int ShadowMapSize = 2048;
 
 	static std::unique_ptr<QOpenGLContext> mOffscreenContext;
 	static std::unique_ptr<QOffscreenSurface> mOffscreenSurface;

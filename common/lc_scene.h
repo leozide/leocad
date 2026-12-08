@@ -156,6 +156,8 @@ public:
 	void Draw(lcContext* Context, const std::function<void()>& PreTranslucentCallback) const;
 	bool HasSelectedMeshes() const;
 	bool IsDiorama() const;
+	bool GetDioramaBounds(lcBoundingBox& Bounds) const;
+	void DrawDioramaDepth(lcContext* Context) const;
 	bool HasHighlightedMeshes() const;
 	bool CanReuseSceneDepth() const;
 	void DrawSelectionMask(lcContext* Context) const;
@@ -182,6 +184,8 @@ protected:
 	};
 
 	void DrawOutlineGeometry(lcContext* Context, lcOutlineGeometry Geometry) const;
+	void DrawDioramaGround(lcContext* Context) const;
+	void DrawDioramaGroundGeometry(lcContext* Context) const;
 	void GetMaterials(bool DrawLit, lcMaterialType& FlatMaterial, lcMaterialType& TexturedMaterial) const;
 	void DrawOpaqueMeshes(lcContext* Context, bool DrawLit, int PrimitiveTypes, bool DrawFaded, bool DrawNonFaded) const;
 	void DrawTranslucentMeshes(lcContext* Context, bool DrawLit, bool DrawFadePrepass, bool DrawFaded, bool DrawNonFaded) const;
@@ -210,5 +214,7 @@ protected:
 	std::vector<lcRenderMesh> mRenderMeshes;
 	std::vector<int> mOpaqueMeshes;
 	std::vector<lcTranslucentMeshInstance> mTranslucentMeshes;
+	lcBoundingBox mDioramaBounds;
+	bool mHasDioramaBounds = false;
 	std::vector<const lcObject*> mInterfaceObjects;
 };

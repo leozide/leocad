@@ -8,6 +8,11 @@ uniform mediump vec3 EyePosition;
 void main()
 {
 	LC_SHADER_PRECISION vec3 Albedo = DioramaToLinear(MaterialColor.rgb);
+	LC_SHADER_PRECISION float AmbientVisibility = 1.0;
 
-	gl_FragColor = vec4(DioramaShade(Albedo, PixelPosition, PixelNormal, EyePosition), MaterialColor.a);
+	// The ambient occlusion texture holds what lies behind translucent pieces.
+	if (MaterialColor.a >= 1.0)
+		AmbientVisibility = DioramaAmbientVisibility();
+
+	gl_FragColor = vec4(DioramaShade(Albedo, PixelPosition, PixelNormal, EyePosition, AmbientVisibility), MaterialColor.a);
 }

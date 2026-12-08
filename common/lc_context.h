@@ -60,6 +60,8 @@ enum class lcMaterialType
 	DioramaTextureDecal,
 	DioramaDepth,
 	DioramaGround,
+	DioramaAO,
+	DioramaAOBlur,
 	Count
 };
 
@@ -90,6 +92,9 @@ struct lcProgram
 	GLint SunDirectionLocation;
 	GLint ShadowMatrixLocation;
 	GLint ShadowParamsLocation;
+	GLint InverseProjectionMatrixLocation;
+	GLint ScreenParamsLocation;
+	GLint AOParamsLocation;
 };
 
 enum class lcPolygonOffset
@@ -360,14 +365,23 @@ protected:
 	void RestoreState(const lcSavedState& State);
 	bool UpdateDioramaFramebuffer(std::unique_ptr<QOpenGLFramebufferObject>& Framebuffer, const QSize& Size);
 	void PrepareDioramaShadows(const lcScene& Scene, const lcBoundingBox& Bounds);
+	void PrepareDioramaAmbientOcclusion(const lcScene& Scene, const lcBoundingBox& Bounds);
+	void DrawDioramaPass(lcMaterialType MaterialType, GLuint Texture);
 
 	std::unique_ptr<QOpenGLFramebufferObject> mShadowFramebuffer;
+	std::unique_ptr<QOpenGLFramebufferObject> mViewDepthFramebuffer;
+	std::unique_ptr<QOpenGLFramebufferObject> mAOFramebuffer;
+	std::unique_ptr<QOpenGLFramebufferObject> mAOBlurFramebuffer;
 	QOpenGLContext* mDioramaGLContext = nullptr;
 	bool mDioramaParamsDirty = true;
 	lcMatrix44 mShadowMatrix = lcMatrix44Identity();
 	lcVector4 mShadowParams = lcVector4(0.0f, 0.0f, 0.0f, 0.0f);
+	lcMatrix44 mInverseProjectionMatrix = lcMatrix44Identity();
+	lcVector4 mScreenParams = lcVector4(0.0f, 0.0f, 0.0f, 0.0f);
+	lcVector4 mAOParams = lcVector4(0.0f, 0.0f, 0.0f, 0.0f);
 
 	static constexpr int ShadowTextureUnit = 2;
+	static constexpr int AOTextureUnit = 3;
 	static constexpr int ShadowMapSize = 2048;
 
 	static std::unique_ptr<QOpenGLContext> mOffscreenContext;

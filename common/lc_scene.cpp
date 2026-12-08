@@ -91,9 +91,12 @@ bool lcScene::GetDioramaBounds(lcBoundingBox& Bounds) const
 	return mHasDioramaBounds;
 }
 
-void lcScene::DrawDioramaDepth(lcContext* Context) const
+void lcScene::DrawDioramaDepth(lcContext* Context, bool IncludeGround) const
 {
 	Context->SetMaterial(lcMaterialType::DioramaDepth);
+
+	if (IncludeGround)
+		DrawDioramaGroundGeometry(Context);
 
 	for (const int MeshIndex : mOpaqueMeshes)
 	{

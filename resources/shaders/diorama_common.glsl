@@ -81,12 +81,46 @@ LC_SHADER_PRECISION float DioramaSunVisibility(LC_SHADER_PRECISION vec3 Position
 	return Sum / 12.0;
 }
 
+// ScreenParams: one pixel in texture coordinates, 1 in z when AOTexture is valid.
+// AOParams: the radius in LDU, pixels per LDU (at 1 LDU when perspective), 1 when perspective.
+uniform mediump vec4 ScreenParams;
+uniform mediump vec4 AOParams;
+uniform mediump mat4 InverseProjectionMatrix;
+uniform sampler2D DepthTexture;
+uniform sampler2D AOTexture;
+
+bool DioramaInView(LC_SHADER_PRECISION vec2 Coord)
+{
+	return Coord == clamp(Coord, 0.0, 1.0);
+}
+
+LC_SHADER_PRECISION vec3 DioramaViewPosition(LC_SHADER_PRECISION vec2 Coord)
+{
+	LC_SHADER_PRECISION float Depth = DioramaUnpackDepth(texture2D(DepthTexture, Coord));
+	LC_SHADER_PRECISION vec4 Position = InverseProjectionMatrix * vec4(Coord * 2.0 - 1.0, Depth * 2.0 - 1.0, 1.0);
+
+	return Position.xyz / Position.w;
+}
+
+LC_SHADER_PRECISION float DioramaPixelsPerUnit(LC_SHADER_PRECISION float ViewDepth)
+{
+	return AOParams.z > 0.5 ? AOParams.y / max(-ViewDepth, 1.0) : AOParams.y;
+}
+
+LC_SHADER_PRECISION float DioramaAmbientVisibility()
+{
+	if (ScreenParams.z < 0.5)
+		return 1.0;
+
+	return texture2D(AOTexture, gl_FragCoord.xy * ScreenParams.xy).r;
+}
+
 LC_SHADER_PRECISION vec3 DioramaSky(LC_SHADER_PRECISION vec3 Direction)
 {
 	return mix(DioramaGroundColor, DioramaSkyColor, smoothstep(-0.3, 0.5, Direction.z));
 }
 
-LC_SHADER_PRECISION vec3 DioramaShade(LC_SHADER_PRECISION vec3 Albedo, LC_SHADER_PRECISION vec3 Position, LC_SHADER_PRECISION vec3 GeometryNormal, LC_SHADER_PRECISION vec3 Eye)
+LC_SHADER_PRECISION vec3 DioramaShade(LC_SHADER_PRECISION vec3 Albedo, LC_SHADER_PRECISION vec3 Position, LC_SHADER_PRECISION vec3 GeometryNormal, LC_SHADER_PRECISION vec3 Eye, LC_SHADER_PRECISION float AmbientVisibility)
 {
 	LC_SHADER_PRECISION vec3 View = normalize(Eye - Position);
 	LC_SHADER_PRECISION vec3 Normal = normalize(GeometryNormal);
@@ -104,7 +138,7 @@ LC_SHADER_PRECISION vec3 DioramaShade(LC_SHADER_PRECISION vec3 Albedo, LC_SHADER
 	LC_SHADER_PRECISION float NormalDotView = max(dot(Normal, View), 0.0);
 	LC_SHADER_PRECISION float Fresnel = DioramaPlasticF0 + (1.0 - DioramaPlasticF0) * pow(1.0 - NormalDotView, 5.0);
 
-	LC_SHADER_PRECISION vec3 Ambient = DioramaSky(Normal);
+	LC_SHADER_PRECISION vec3 Ambient = DioramaSky(Normal) * AmbientVisibility;
 	LC_SHADER_PRECISION vec3 Diffuse = Albedo * (DioramaSunColor * SunDiffuse + Ambient) * (1.0 - Fresnel);
 
 	// Normalized Blinn-Phong.
@@ -113,7 +147,7 @@ LC_SHADER_PRECISION vec3 DioramaShade(LC_SHADER_PRECISION vec3 Albedo, LC_SHADER
 	LC_SHADER_PRECISION float Highlight = pow(max(dot(Normal, Half), 0.0), DioramaPlasticShininess) * (DioramaPlasticShininess + 8.0) / 25.13;
 	LC_SHADER_PRECISION vec3 Specular = DioramaSunColor * Highlight * HalfFresnel * SunDiffuse;
 
-	LC_SHADER_PRECISION vec3 Reflection = DioramaSky(reflect(-View, Normal)) * Fresnel;
+	LC_SHADER_PRECISION vec3 Reflection = DioramaSky(reflect(-View, Normal)) * Fresnel * mix(0.35, 1.0, AmbientVisibility);
 
 	return DioramaToneMap(Diffuse + Specular + Reflection);
 }

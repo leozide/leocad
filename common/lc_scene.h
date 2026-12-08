@@ -157,7 +157,7 @@ public:
 	bool HasSelectedMeshes() const;
 	bool IsDiorama() const;
 	bool GetDioramaBounds(lcBoundingBox& Bounds) const;
-	void DrawDioramaDepth(lcContext* Context) const;
+	void DrawDioramaDepth(lcContext* Context, bool IncludeGround) const;
 	bool HasHighlightedMeshes() const;
 	bool CanReuseSceneDepth() const;
 	void DrawSelectionMask(lcContext* Context) const;

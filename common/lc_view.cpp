@@ -1420,6 +1420,7 @@ void lcView::OnDraw()
 		ShadingMode = lcShadingMode::Flat;
 
 	mScene->SetShadingMode(ShadingMode);
+	mScene->SetDioramaSeams(Preferences.mDioramaSeams);
 	mScene->SetAllowLOD(Preferences.mAllowLOD && mWidget != nullptr);
 	mScene->SetRequireCompleteAssets(static_cast<bool>(mRenderFramebuffer));
 	mScene->SetRequireGeneratedMeshes(mRenderFramebuffer && mViewType != lcViewType::PartsList);

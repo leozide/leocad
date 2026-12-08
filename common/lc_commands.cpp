@@ -1404,6 +1404,14 @@ const lcCommand gCommands[] =
 		"",
 		""
 	},
+	// LC_VIEW_DIORAMA_SEAMS
+	{
+		QT_TRANSLATE_NOOP("Action", "View.DioramaSeams"),
+		QT_TRANSLATE_NOOP("Menu", "Diorama &Seams"),
+		QT_TRANSLATE_NOOP("Status", "Toggle darkening the seams where pieces meet in Diorama shading"),
+		QT_TRANSLATE_NOOP("WhatsThis", "<p><b>Diorama Seams</b></p><p>In Diorama shading, which draws no edge lines, darken pieces slightly where they meet, so that neighboring pieces of one color can be told apart. Assign a shortcut to compare the model with and without seams. The setting is also in Preferences, on the Rendering page.</p>"),
+		""
+	},
 	// LC_PIECE_INSERT
 	{
 		QT_TRANSLATE_NOOP("Action", "Piece.Insert"),

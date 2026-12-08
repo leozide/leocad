@@ -182,6 +182,7 @@ lcPreferencesDialog::lcPreferencesDialog(QWidget* Parent, lcPreferencesDialogOpt
 	ui->DioramaDepthOfFieldSlider->setRange(0, DioramaDepthOfFieldMaximum / DioramaDepthOfFieldStep);
 	ui->DioramaDepthOfFieldSlider->setPageStep(5);
 	ui->DioramaDepthOfFieldSlider->setValue(qBound(0, mOptions->Preferences.mDioramaDepthOfField, DioramaDepthOfFieldMaximum) / DioramaDepthOfFieldStep);
+	ui->DioramaSeams->setChecked(mOptions->Preferences.mDioramaSeams);
 
 	ui->FadeSteps->setChecked(mOptions->Preferences.mFadeSteps);
 	ui->HighlightNewParts->setChecked(mOptions->Preferences.mHighlightNewParts);
@@ -440,6 +441,7 @@ void lcPreferencesDialog::accept()
 	mOptions->Preferences.mAllowLOD = ui->MeshLOD->isChecked();
 	mOptions->Preferences.mMeshLODDistance = ui->MeshLODSlider->value() * mMeshLODMultiplier;
 	mOptions->Preferences.mDioramaDepthOfField = ui->DioramaDepthOfFieldSlider->value() * DioramaDepthOfFieldStep;
+	mOptions->Preferences.mDioramaSeams = ui->DioramaSeams->isChecked();
 	mOptions->Preferences.mFadeSteps = ui->FadeSteps->isChecked();
 	mOptions->Preferences.mHighlightNewParts = ui->HighlightNewParts->isChecked();
 
@@ -777,6 +779,7 @@ void lcPreferencesDialog::ShadingModeCurrentIndexChanged()
 	ui->DioramaDepthOfFieldLabel->setEnabled(Diorama);
 	ui->DioramaDepthOfFieldSlider->setEnabled(Diorama);
 	ui->DioramaDepthOfFieldValueLabel->setEnabled(Diorama);
+	ui->DioramaSeams->setEnabled(Diorama);
 }
 
 void lcPreferencesDialog::DioramaDepthOfFieldSliderValueChanged()

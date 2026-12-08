@@ -12,7 +12,10 @@ void main()
 
 	// The ambient occlusion texture holds what lies behind translucent pieces.
 	if (MaterialColor.a >= 1.0)
+	{
 		AmbientVisibility = DioramaAmbientVisibility();
+		Albedo = DioramaSeamColor(Albedo);
+	}
 
 	gl_FragColor = vec4(DioramaShade(Albedo, PixelPosition, PixelNormal, EyePosition, AmbientVisibility), MaterialColor.a);
 }

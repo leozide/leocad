@@ -82,7 +82,9 @@ LC_SHADER_PRECISION float DioramaSunVisibility(LC_SHADER_PRECISION vec3 Position
 }
 
 // ScreenParams: one pixel in texture coordinates, 1 in z when AOTexture is valid.
-// AOParams: the radius in LDU, pixels per LDU (at 1 LDU when perspective), 1 when perspective.
+// AOTexture holds ambient visibility in red and seams in green.
+// AOParams: the radius in LDU, pixels per LDU (at 1 LDU when perspective), 1 when perspective,
+// 1 when seams are drawn.
 uniform mediump vec4 ScreenParams;
 uniform mediump vec4 AOParams;
 uniform mediump mat4 InverseProjectionMatrix;
@@ -113,6 +115,22 @@ LC_SHADER_PRECISION float DioramaAmbientVisibility()
 		return 1.0;
 
 	return texture2D(AOTexture, gl_FragCoord.xy * ScreenParams.xy).r;
+}
+
+// A darker, more saturated shade of the albedo, so that seams keep the piece's hue.
+const LC_SHADER_PRECISION float DioramaSeamBrightest = 0.78;
+const LC_SHADER_PRECISION float DioramaSeamDarkest = 0.66;
+
+LC_SHADER_PRECISION vec3 DioramaSeamColor(LC_SHADER_PRECISION vec3 Albedo)
+{
+	if (ScreenParams.z < 0.5)
+		return Albedo;
+
+	LC_SHADER_PRECISION float Seam = texture2D(AOTexture, gl_FragCoord.xy * ScreenParams.xy).g;
+	LC_SHADER_PRECISION float Strongest = max(max(Albedo.r, Albedo.g), max(Albedo.b, 0.0001));
+	LC_SHADER_PRECISION vec3 Shade = mix(vec3(DioramaSeamDarkest), vec3(DioramaSeamBrightest), Albedo / Strongest);
+
+	return Albedo * mix(vec3(1.0), Shade, Seam);
 }
 
 LC_SHADER_PRECISION vec3 DioramaSky(LC_SHADER_PRECISION vec3 Direction)

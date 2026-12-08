@@ -997,7 +997,7 @@ void lcContext::PrepareDioramaAmbientOcclusion(const lcScene& Scene, const lcBou
 
 	mInverseProjectionMatrix = lcMatrix44Inverse(State.ProjectionMatrix);
 	mScreenParams = lcVector4(1.0f / Size.width(), 1.0f / Size.height(), 0.0f, 0.0f);
-	mAOParams = lcVector4(Radius, PixelsPerUnit, Perspective ? 1.0f : 0.0f, 0.0f);
+	mAOParams = lcVector4(Radius, PixelsPerUnit, Perspective ? 1.0f : 0.0f, Scene.GetDioramaSeams() ? 1.0f : 0.0f);
 	mDioramaParamsDirty = true;
 
 	bool Success = mViewDepthFramebuffer->bind() && glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;

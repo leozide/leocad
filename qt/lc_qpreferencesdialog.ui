@@ -541,7 +541,7 @@
             </property>
            </widget>
           </item>
-          <item row="16" column="0">
+          <item row="17" column="0">
            <widget class="QLabel" name="HighlightRenderModeLabel">
             <property name="whatsThis">
              <string>&lt;p&gt;&lt;b&gt;Highlight Style&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Choose how selected pieces and pieces added in the current step are highlighted in the viewport. Outline uses fading outlines in the selection, focus, or new-piece highlight color. Selected pieces also receive a faint fill over obscured portions. Tint and Edges uses tinted faces and colored edges for selection, and colored edges for new pieces.&lt;/p&gt;&lt;p&gt;New-piece highlighting requires Highlight New Pieces. Wireframe views, image exports, and systems without outline support use Tint and Edges.&lt;/p&gt;</string>
@@ -741,6 +741,19 @@
             </property>
            </widget>
           </item>
+          <item row="16" column="0" colspan="2">
+           <widget class="QCheckBox" name="DioramaSeams">
+            <property name="whatsThis">
+             <string>&lt;p&gt;&lt;b&gt;Diorama Seams&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Diorama shading draws no edge lines, so neighboring pieces of one color can merge into one surface. This darkens pieces slightly along the lines where they meet. View &amp;gt; Shading &amp;gt; Diorama Seams switches it too, and can be given a shortcut to compare the model with and without seams. It is available only when the shading mode is Diorama.&lt;/p&gt;</string>
+            </property>
+            <property name="toolTip">
+             <string>Darken pieces slightly where they meet in Diorama shading, so pieces of one color stay apart.</string>
+            </property>
+            <property name="text">
+             <string>Diorama Seams</string>
+            </property>
+           </widget>
+          </item>
           <item row="12" column="2">
            <widget class="QLabel" name="MeshLODLabel">
             <property name="text">
@@ -771,7 +784,7 @@
             </property>
            </widget>
           </item>
-          <item row="16" column="1">
+          <item row="17" column="1">
            <widget class="QComboBox" name="HighlightRenderMode">
             <property name="accessibleName">
              <string>Highlight Style</string>
@@ -2790,6 +2803,7 @@
   <tabstop>HighContrastButton</tabstop>
   <tabstop>ShadingMode</tabstop>
   <tabstop>DioramaDepthOfFieldSlider</tabstop>
+  <tabstop>DioramaSeams</tabstop>
   <tabstop>HighlightRenderMode</tabstop>
   <tabstop>BlenderAddonSettingsButton</tabstop>
   <tabstop>edgeLines</tabstop>

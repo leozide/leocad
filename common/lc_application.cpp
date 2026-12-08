@@ -29,6 +29,7 @@ void lcPreferences::LoadDefaults()
 	mMouseSensitivity = lcGetProfileInt(LC_PROFILE_MOUSE_SENSITIVITY);
 	mShadingMode = lcGetProfileShadingMode();
 	mDioramaDepthOfField = lcGetProfileInt(LC_PROFILE_DIORAMA_DEPTH_OF_FIELD);
+	mDioramaSeams = lcGetProfileInt(LC_PROFILE_DIORAMA_SEAMS);
 	mThumbnailShadingMode = lcGetProfileThumbnailShadingMode();
 	mHighlightRenderMode = lcGetProfileHighlightRenderMode();
 	mBackgroundGradient = lcGetProfileInt(LC_PROFILE_BACKGROUND_GRADIENT);
@@ -97,6 +98,7 @@ void lcPreferences::SaveDefaults()
 	lcSetProfileInt(LC_PROFILE_MOUSE_SENSITIVITY, mMouseSensitivity);
 	lcSetProfileShadingMode(mShadingMode);
 	lcSetProfileInt(LC_PROFILE_DIORAMA_DEPTH_OF_FIELD, mDioramaDepthOfField);
+	lcSetProfileInt(LC_PROFILE_DIORAMA_SEAMS, mDioramaSeams);
 	lcSetProfileThumbnailShadingMode(mThumbnailShadingMode);
 	lcSetProfileHighlightRenderMode(mHighlightRenderMode);
 	lcSetProfileInt(LC_PROFILE_DRAW_AXES, mDrawAxes);

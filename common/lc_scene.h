@@ -129,6 +129,16 @@ public:
 		mShadingMode = ShadingMode;
 	}
 
+	void SetDioramaSeams(bool DioramaSeams)
+	{
+		mDioramaSeams = DioramaSeams;
+	}
+
+	bool GetDioramaSeams() const
+	{
+		return mDioramaSeams;
+	}
+
 	void SetAllowLOD(bool AllowLOD)
 	{
 		mAllowLOD = AllowLOD;
@@ -198,6 +208,7 @@ protected:
 	std::vector<const lcPiece*> mModelInstancePath;
 	lcShadingMode mShadingMode;
 	bool mDrawInterface = false;
+	bool mDioramaSeams = true;
 	lcHighlightRenderMode mHighlightRenderMode;
 	bool mRequireCompleteAssets = false;
 	bool mRequireGeneratedMeshes = false;

@@ -286,6 +286,7 @@ void lcMainWindow::CreateActions()
 	mActions[LC_EDIT_SNAP_ANGLE_TOGGLE]->setCheckable(true);
 	mActions[LC_VIEW_CAMERA_NONE]->setCheckable(true);
 	mActions[LC_VIEW_TIME_ADD_KEYS]->setCheckable(true);
+	mActions[LC_VIEW_DIORAMA_SEAMS]->setCheckable(true);
 
 	for (int ActionIndex = LC_VIEW_TOOLBAR_FIRST; ActionIndex <= LC_VIEW_TOOLBAR_LAST; ActionIndex++)
 		mActions[ActionIndex]->setCheckable(true);
@@ -415,6 +416,8 @@ void lcMainWindow::CreateMenus()
 	mShadingMenu->addAction(mActions[LC_VIEW_SHADING_FLAT]);
 	mShadingMenu->addAction(mActions[LC_VIEW_SHADING_DEFAULT_LIGHTS]);
 	mShadingMenu->addAction(mActions[LC_VIEW_SHADING_DIORAMA]);
+	mShadingMenu->addSeparator();
+	mShadingMenu->addAction(mActions[LC_VIEW_DIORAMA_SEAMS]);
 
 	mToolsMenu = new QMenu(tr("Tools"), this);
 	mToolsMenu->addAction(mActions[LC_EDIT_ACTION_INSERT]);
@@ -1695,6 +1698,15 @@ void lcMainWindow::ToggleGrid()
 	lcView::UpdateAllViews();
 }
 
+void lcMainWindow::ToggleDioramaSeams()
+{
+	lcGetPreferences().mDioramaSeams = !lcGetPreferences().mDioramaSeams;
+	lcSetProfileInt(LC_PROFILE_DIORAMA_SEAMS, lcGetPreferences().mDioramaSeams);
+
+	UpdateShadingMode();
+	lcView::UpdateAllViews();
+}
+
 void lcMainWindow::ToggleFadePreviousSteps()
 {
 	lcGetPreferences().mFadeSteps = !lcGetPreferences().mFadeSteps;
@@ -2621,6 +2633,8 @@ void lcMainWindow::UpdateShadingMode()
 	}
 
 	mActions[LC_VIEW_SHADING_DIORAMA]->setEnabled(lcContext::SupportsDiorama());
+	mActions[LC_VIEW_DIORAMA_SEAMS]->setEnabled(lcContext::SupportsDiorama());
+	mActions[LC_VIEW_DIORAMA_SEAMS]->setChecked(lcGetPreferences().mDioramaSeams);
 }
 
 void lcMainWindow::UpdateSelectionMode()
@@ -3310,6 +3324,10 @@ void lcMainWindow::HandleCommand(lcCommandId CommandId)
 
 	case LC_VIEW_FADE_PREVIOUS_STEPS:
 		ToggleFadePreviousSteps();
+		break;
+
+	case LC_VIEW_DIORAMA_SEAMS:
+		ToggleDioramaSeams();
 		break;
 
 	case LC_PIECE_INSERT:

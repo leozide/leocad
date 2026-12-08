@@ -95,8 +95,13 @@ void lcScene::DrawDioramaDepth(lcContext* Context, bool IncludeGround) const
 {
 	Context->SetMaterial(lcMaterialType::DioramaDepth);
 
+	// Alpha identifies pieces for the seams: 0 for the ground and 1 to 254 for pieces. 97 and 254
+	// are coprime, so meshes next to each other in the list, often neighbors in the model, differ.
 	if (IncludeGround)
+	{
+		Context->SetColor(lcVector4(0.0f, 0.0f, 0.0f, 0.0f));
 		DrawDioramaGroundGeometry(Context);
+	}
 
 	for (const int MeshIndex : mOpaqueMeshes)
 	{
@@ -104,6 +109,8 @@ void lcScene::DrawDioramaDepth(lcContext* Context, bool IncludeGround) const
 
 		if (RenderMesh.State == lcRenderMeshState::Faded && mTranslucentFade)
 			continue;
+
+		Context->SetColor(lcVector4(0.0f, 0.0f, 0.0f, static_cast<float>(1 + (MeshIndex * 97) % 254) / 255.0f));
 
 		const lcMesh* Mesh = RenderMesh.Mesh;
 		const lcMeshLod& Lod = Mesh->mLods[RenderMesh.LodIndex];

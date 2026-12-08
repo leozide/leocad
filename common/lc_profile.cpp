@@ -346,7 +346,8 @@ constexpr lcProfileEnumValue<lcShadingMode> ShadingModeValues[] =
 	{ lcShadingMode::Wireframe, "Wireframe", 0 },
 	{ lcShadingMode::Flat, "Flat", 1 },
 	{ lcShadingMode::DefaultLights, "DefaultLights", 2 },
-	{ lcShadingMode::Full, "Full", 3 }
+	{ lcShadingMode::Full, "Full", 3 },
+	{ lcShadingMode::Diorama, "Diorama", 4 }
 };
 
 constexpr lcProfileEnumValue<lcThumbnailShadingMode> ThumbnailShadingModeValues[] =

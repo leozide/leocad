@@ -135,6 +135,9 @@
         <file>resources/leocad_uk.qm</file>
         <file>resources/leocad_zh_CN.qm</file>
         <file>resources/leocad_zh_TW.qm</file>
+        <file>resources/shaders/diorama_color_ps.glsl</file>
+        <file>resources/shaders/diorama_common.glsl</file>
+        <file>resources/shaders/diorama_texture_decal_ps.glsl</file>
         <file>resources/shaders/fakelit_color_ps.glsl</file>
         <file>resources/shaders/fakelit_color_vs.glsl</file>
         <file>resources/shaders/fakelit_texture_decal_ps.glsl</file>

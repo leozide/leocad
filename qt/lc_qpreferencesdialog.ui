@@ -462,6 +462,11 @@
               <string>Default Lights</string>
              </property>
             </item>
+            <item>
+             <property name="text">
+              <string>Diorama</string>
+             </property>
+            </item>
            </widget>
           </item>
           <item row="12" column="0">

@@ -25,6 +25,12 @@ std::unique_ptr<lcContext> lcContext::mGlobalOffscreenContext;
 bool lcContext::mRenderResourcesCreated = false;
 lcProgram lcContext::mPrograms[static_cast<int>(lcMaterialType::Count)];
 
+static lcVector3 lcGetDioramaSunDirection()
+{
+	// Lights the faces seen from the home viewpoint and casts shadows behind the model.
+	return lcNormalize(lcVector3(-0.10f, -0.72f, 0.68f));
+}
+
 lcScopedGLContextState::lcScopedGLContextState()
 	: mContext(QOpenGLContext::currentContext()), mSurface(mContext ? mContext->surface() : nullptr)
 {
@@ -278,7 +284,9 @@ lcResult<void> lcContext::CreateShaderPrograms()
 		":/resources/shaders/unlit_view_sphere_vs.glsl",       // UnlitViewSphere
 		":/resources/shaders/fakelit_color_vs.glsl",           // FakeLitColor
 		":/resources/shaders/fakelit_texture_decal_vs.glsl",   // FakeLitTextureDecal
-		":/resources/shaders/unlit_texture_modulate_vs.glsl"   // OutlineComposite
+		":/resources/shaders/unlit_texture_modulate_vs.glsl",  // OutlineComposite
+		":/resources/shaders/fakelit_color_vs.glsl",           // DioramaColor
+		":/resources/shaders/fakelit_texture_decal_vs.glsl"    // DioramaTextureDecal
 	};
 
 	LC_ARRAY_SIZE_CHECK(VertexShaders, lcMaterialType::Count);
@@ -294,19 +302,52 @@ lcResult<void> lcContext::CreateShaderPrograms()
 		":/resources/shaders/unlit_view_sphere_ps.glsl",       // UnlitViewSphere
 		":/resources/shaders/fakelit_color_ps.glsl",           // FakeLitColor
 		":/resources/shaders/fakelit_texture_decal_ps.glsl",   // FakeLitTextureDecal
-		":/resources/shaders/outline_composite_ps.glsl"      // OutlineComposite
+		":/resources/shaders/outline_composite_ps.glsl",       // OutlineComposite
+		":/resources/shaders/diorama_color_ps.glsl",           // DioramaColor
+		":/resources/shaders/diorama_texture_decal_ps.glsl"    // DioramaTextureDecal
 	};
 
 	LC_ARRAY_SIZE_CHECK(FragmentShaders, lcMaterialType::Count);
 
-	const auto LoadShader = [this, ShaderPrefix](const char* FileName, GLuint ShaderType) -> lcResult<GLuint>
+	// Inserted between the prefix and the fragment shader.
+	const char* const FragmentIncludes[] =
+	{
+		nullptr,                                               // UnlitColor
+		nullptr,                                               // UnlitColorConditional
+		nullptr,                                               // UnlitTextureModulate
+		nullptr,                                               // TextSDF
+		nullptr,                                               // UnlitTextureDecal
+		nullptr,                                               // UnlitVertexColor
+		nullptr,                                               // UnlitViewSphere
+		nullptr,                                               // FakeLitColor
+		nullptr,                                               // FakeLitTextureDecal
+		nullptr,                                               // OutlineComposite
+		":/resources/shaders/diorama_common.glsl",             // DioramaColor
+		":/resources/shaders/diorama_common.glsl"              // DioramaTextureDecal
+	};
+
+	LC_ARRAY_SIZE_CHECK(FragmentIncludes, lcMaterialType::Count);
+
+	const auto LoadShader = [this, ShaderPrefix](const char* FileName, const char* IncludeName, GLuint ShaderType) -> lcResult<GLuint>
 	{
 		QFile ShaderFile(FileName);
 
 		if (!ShaderFile.open(QIODevice::ReadOnly))
 			return lcUnexpected(QCoreApplication::translate("lcContext", "Could not read shader %1: %2").arg(QString::fromUtf8(FileName), ShaderFile.errorString()));
 
-		QByteArray Data = ShaderPrefix + ShaderFile.readAll();
+		QByteArray Data = ShaderPrefix;
+
+		if (IncludeName)
+		{
+			QFile IncludeFile(IncludeName);
+
+			if (!IncludeFile.open(QIODevice::ReadOnly))
+				return lcUnexpected(QCoreApplication::translate("lcContext", "Could not read shader %1: %2").arg(QString::fromUtf8(IncludeName), IncludeFile.errorString()));
+
+			Data += IncludeFile.readAll() + '\n';
+		}
+
+		Data += ShaderFile.readAll();
 		const char* Source = Data.constData();
 
 		const GLuint Shader = glCreateShader(ShaderType);
@@ -350,6 +391,8 @@ lcResult<void> lcContext::CreateShaderPrograms()
 		case lcMaterialType::FakeLitColor:
 		case lcMaterialType::FakeLitTextureDecal:
 		case lcMaterialType::OutlineComposite:
+		case lcMaterialType::DioramaColor:
+		case lcMaterialType::DioramaTextureDecal:
 			Optional = true;
 			break;
 
@@ -361,7 +404,7 @@ lcResult<void> lcContext::CreateShaderPrograms()
 			break;
 		}
 
-		const lcResult<GLuint> VertexResult = LoadShader(VertexShaders[MaterialType], GL_VERTEX_SHADER);
+		const lcResult<GLuint> VertexResult = LoadShader(VertexShaders[MaterialType], nullptr, GL_VERTEX_SHADER);
 
 		if (!VertexResult)
 		{
@@ -375,7 +418,7 @@ lcResult<void> lcContext::CreateShaderPrograms()
 		}
 
 		const GLuint VertexShader = VertexResult.value();
-		const lcResult<GLuint> FragmentResult = LoadShader(FragmentShaders[MaterialType], GL_FRAGMENT_SHADER);
+		const lcResult<GLuint> FragmentResult = LoadShader(FragmentShaders[MaterialType], FragmentIncludes[MaterialType], GL_FRAGMENT_SHADER);
 
 		if (!FragmentResult)
 		{
@@ -465,6 +508,7 @@ lcResult<void> lcContext::CreateShaderPrograms()
 		mPrograms[MaterialType].HighlightParamsLocation = glGetUniformLocation(Program, "HighlightParams");
 		mPrograms[MaterialType].OutlineParamsLocation = glGetUniformLocation(Program, "OutlineParams");
 		mPrograms[MaterialType].TextHaloColorLocation = glGetUniformLocation(Program, "TextHaloColor");
+		mPrograms[MaterialType].SunDirectionLocation = glGetUniformLocation(Program, "SunDirection");
 
 		const GLint TextureLocation = glGetUniformLocation(Program, "Texture");
 
@@ -857,6 +901,7 @@ void lcContext::SetMaterial(lcMaterialType MaterialType)
 	mHighlightParamsDirty = true;
 	mOutlineParamsDirty = true;
 	mTextHaloColorDirty = true;
+	mDioramaParamsDirty = true;
 }
 
 void lcContext::SetViewport(int x, int y, int Width, int Height)
@@ -1590,6 +1635,14 @@ void lcContext::FlushState()
 	{
 		glUniform4fv(Program.OutlineParamsLocation, 4, mOutlineParams[0].GetFloats());
 		mOutlineParamsDirty = false;
+	}
+
+	if (mDioramaParamsDirty)
+	{
+		if (Program.SunDirectionLocation != -1)
+			glUniform3fv(Program.SunDirectionLocation, 1, lcGetDioramaSunDirection().GetFloats());
+
+		mDioramaParamsDirty = false;
 	}
 }
 

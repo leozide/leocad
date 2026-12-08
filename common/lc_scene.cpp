@@ -134,6 +134,30 @@ void lcScene::DrawDebugNormals(lcContext* Context, const lcMesh* Mesh) const
 	free(Vertices);
 }
 
+bool lcScene::IsDiorama() const
+{
+	return mShadingMode == lcShadingMode::Diorama && lcContext::SupportsDiorama();
+}
+
+void lcScene::GetMaterials(bool DrawLit, lcMaterialType& FlatMaterial, lcMaterialType& TexturedMaterial) const
+{
+	if (!DrawLit)
+	{
+		FlatMaterial = lcMaterialType::UnlitColor;
+		TexturedMaterial = lcMaterialType::UnlitTextureDecal;
+	}
+	else if (IsDiorama())
+	{
+		FlatMaterial = lcMaterialType::DioramaColor;
+		TexturedMaterial = lcMaterialType::DioramaTextureDecal;
+	}
+	else
+	{
+		FlatMaterial = lcMaterialType::FakeLitColor;
+		TexturedMaterial = lcMaterialType::FakeLitTextureDecal;
+	}
+}
+
 void lcScene::DrawOpaqueMeshes(lcContext* Context, bool DrawLit, int PrimitiveTypes, bool DrawFaded, bool DrawNonFaded) const
 {
 	if (mOpaqueMeshes.empty())
@@ -141,16 +165,7 @@ void lcScene::DrawOpaqueMeshes(lcContext* Context, bool DrawLit, int PrimitiveTy
 
 	lcMaterialType FlatMaterial, TexturedMaterial;
 
-	if (DrawLit)
-	{
-		FlatMaterial = lcMaterialType::FakeLitColor;
-		TexturedMaterial = lcMaterialType::FakeLitTextureDecal;
-	}
-	else
-	{
-		FlatMaterial = lcMaterialType::UnlitColor;
-		TexturedMaterial = lcMaterialType::UnlitTextureDecal;
-	}
+	GetMaterials(DrawLit, FlatMaterial, TexturedMaterial);
 
 	Context->SetPolygonOffset(lcPolygonOffset::Opaque);
 
@@ -332,16 +347,7 @@ void lcScene::DrawTranslucentMeshes(lcContext* Context, bool DrawLit, bool DrawF
 
 	lcMaterialType FlatMaterial, TexturedMaterial;
 
-	if (DrawLit)
-	{
-		FlatMaterial = lcMaterialType::FakeLitColor;
-		TexturedMaterial = lcMaterialType::FakeLitTextureDecal;
-	}
-	else
-	{
-		FlatMaterial = lcMaterialType::UnlitColor;
-		TexturedMaterial = lcMaterialType::UnlitTextureDecal;
-	}
+	GetMaterials(DrawLit, FlatMaterial, TexturedMaterial);
 
 	if (!DrawFadePrepass)
 	{
@@ -453,8 +459,8 @@ void lcScene::Draw(lcContext* Context, const std::function<void()>& PreTransluce
 	Context->SetViewMatrix(mViewMatrix);
 
 	const lcPreferences& Preferences = lcGetPreferences();
-	const bool DrawLines = Preferences.mDrawEdgeLines && Preferences.mLineWidth > 0.0f;
-	const bool DrawConditional = Preferences.mDrawConditionalLines && Preferences.mLineWidth > 0.0f && lcContext::SupportsMaterial(lcMaterialType::UnlitColorConditional);
+	const bool DrawLines = Preferences.mDrawEdgeLines && Preferences.mLineWidth > 0.0f && !IsDiorama();
+	const bool DrawConditional = Preferences.mDrawConditionalLines && Preferences.mLineWidth > 0.0f && lcContext::SupportsMaterial(lcMaterialType::UnlitColorConditional) && !IsDiorama();
 
 	lcShadingMode ShadingMode = mShadingMode;
 

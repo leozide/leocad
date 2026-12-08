@@ -11,7 +11,8 @@ enum class lcShadingMode
 	Wireframe,
 	Flat,
 	DefaultLights,
-	Full
+	Full,
+	Diorama
 };
 
 enum class lcThumbnailShadingMode

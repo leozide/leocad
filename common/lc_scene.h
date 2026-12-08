@@ -3,6 +3,7 @@
 #include "lc_mesh.h"
 
 enum class lcHighlightRenderMode;
+enum class lcMaterialType;
 
 enum class lcRenderMeshState : int
 {
@@ -154,6 +155,7 @@ public:
 
 	void Draw(lcContext* Context, const std::function<void()>& PreTranslucentCallback) const;
 	bool HasSelectedMeshes() const;
+	bool IsDiorama() const;
 	bool HasHighlightedMeshes() const;
 	bool CanReuseSceneDepth() const;
 	void DrawSelectionMask(lcContext* Context) const;
@@ -180,6 +182,7 @@ protected:
 	};
 
 	void DrawOutlineGeometry(lcContext* Context, lcOutlineGeometry Geometry) const;
+	void GetMaterials(bool DrawLit, lcMaterialType& FlatMaterial, lcMaterialType& TexturedMaterial) const;
 	void DrawOpaqueMeshes(lcContext* Context, bool DrawLit, int PrimitiveTypes, bool DrawFaded, bool DrawNonFaded) const;
 	void DrawTranslucentMeshes(lcContext* Context, bool DrawLit, bool DrawFadePrepass, bool DrawFaded, bool DrawNonFaded) const;
 	void DrawDebugNormals(lcContext* Context, const lcMesh* Mesh) const;

@@ -1348,6 +1348,14 @@ const lcCommand gCommands[] =
 		"",
 		""
 	},
+	// LC_VIEW_SHADING_DIORAMA
+	{
+		QT_TRANSLATE_NOOP("Action", "View.Shade.Diorama"),
+		QT_TRANSLATE_NOOP("Menu", "D&iorama"),
+		QT_TRANSLATE_NOOP("Status", "Display the scene as a sunlit diorama of glossy plastic"),
+		"",
+		""
+	},
 	// LC_VIEW_PROJECTION_PERSPECTIVE
 	{
 		QT_TRANSLATE_NOOP("Action", "View.Projection.Perspective"),

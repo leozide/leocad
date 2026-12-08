@@ -116,4 +116,9 @@ private:
 	float mLineWidthRange[2];
 	float mLineWidthGranularity;
 	static constexpr float mMeshLODMultiplier = 25.0f;
+
+	static constexpr int ShadingModeWireframeIndex = 0;
+	static constexpr int ShadingModeFlatIndex = 1;
+	static constexpr int ShadingModeDefaultLightsIndex = 2;
+	static constexpr int ShadingModeDioramaIndex = 3;
 };

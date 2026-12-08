@@ -243,12 +243,38 @@ lcPreferencesDialog::lcPreferencesDialog(QWidget* Parent, lcPreferencesDialogOpt
 
 	ui->studStyleCombo->setCurrentIndex(static_cast<int>(mOptions->StudStyle));
 
-	ui->ShadingMode->setCurrentIndex(static_cast<int>(mOptions->Preferences.mShadingMode));
+	switch (mOptions->Preferences.mShadingMode)
+	{
+	case lcShadingMode::Wireframe:
+		ui->ShadingMode->setCurrentIndex(ShadingModeWireframeIndex);
+		break;
+
+	case lcShadingMode::Flat:
+		ui->ShadingMode->setCurrentIndex(ShadingModeFlatIndex);
+		break;
+
+	case lcShadingMode::DefaultLights:
+	case lcShadingMode::Full:
+		ui->ShadingMode->setCurrentIndex(ShadingModeDefaultLightsIndex);
+		break;
+
+	case lcShadingMode::Diorama:
+		ui->ShadingMode->setCurrentIndex(ShadingModeDioramaIndex);
+		break;
+	}
+
+	if (!lcContext::SupportsDiorama())
+	{
+		QStandardItemModel* ShadingModel = qobject_cast<QStandardItemModel*>(ui->ShadingMode->model());
+		QStandardItem* DioramaItem = ShadingModel->item(ShadingModeDioramaIndex);
+		DioramaItem->setEnabled(false);
+		DioramaItem->setToolTip(tr("Diorama is unavailable: its shaders could not be compiled on this graphics driver."));
+	}
 
 	if (!lcContext::SupportsDefaultLights())
 	{
 		QStandardItemModel* ShadingModel = qobject_cast<QStandardItemModel*>(ui->ShadingMode->model());
-		QStandardItem* DefaultLightsItem = ShadingModel->item(static_cast<int>(lcShadingMode::DefaultLights));
+		QStandardItem* DefaultLightsItem = ShadingModel->item(ShadingModeDefaultLightsIndex);
 		DefaultLightsItem->setEnabled(false);
 
 		const QString Message = tr("Default Lights is unavailable. Flat shading is used instead.");
@@ -432,7 +458,26 @@ void lcPreferencesDialog::accept()
 		break;
 	}
 
-	mOptions->Preferences.mShadingMode = (lcShadingMode)ui->ShadingMode->currentIndex();
+	switch (ui->ShadingMode->currentIndex())
+	{
+	case ShadingModeWireframeIndex:
+		mOptions->Preferences.mShadingMode = lcShadingMode::Wireframe;
+		break;
+
+	case ShadingModeFlatIndex:
+		mOptions->Preferences.mShadingMode = lcShadingMode::Flat;
+		break;
+
+	case ShadingModeDioramaIndex:
+		mOptions->Preferences.mShadingMode = lcShadingMode::Diorama;
+		break;
+
+	default:
+		// Full is listed as Default Lights.
+		if (mOptions->Preferences.mShadingMode != lcShadingMode::Full)
+			mOptions->Preferences.mShadingMode = lcShadingMode::DefaultLights;
+		break;
+	}
 
 	if (ui->HighlightRenderMode->isEnabled())
 		mOptions->Preferences.mHighlightRenderMode = static_cast<lcHighlightRenderMode>(ui->HighlightRenderMode->currentIndex());

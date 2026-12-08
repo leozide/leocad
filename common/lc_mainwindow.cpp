@@ -19,6 +19,7 @@
 #include "lc_imagedialog.h"
 #include "lc_profile.h"
 #include "lc_view.h"
+#include "lc_context.h"
 #include "project.h"
 #include "piece.h"
 #include "camera.h"
@@ -413,6 +414,7 @@ void lcMainWindow::CreateMenus()
 	mShadingMenu->addAction(mActions[LC_VIEW_SHADING_WIREFRAME]);
 	mShadingMenu->addAction(mActions[LC_VIEW_SHADING_FLAT]);
 	mShadingMenu->addAction(mActions[LC_VIEW_SHADING_DEFAULT_LIGHTS]);
+	mShadingMenu->addAction(mActions[LC_VIEW_SHADING_DIORAMA]);
 
 	mToolsMenu = new QMenu(tr("Tools"), this);
 	mToolsMenu->addAction(mActions[LC_EDIT_ACTION_INSERT]);
@@ -2598,7 +2600,27 @@ void lcMainWindow::ProjectionMenuAboutToShow()
 
 void lcMainWindow::UpdateShadingMode()
 {
-	mActions[LC_VIEW_SHADING_FIRST + static_cast<int>(lcGetPreferences().mShadingMode)]->setChecked(true);
+	switch (lcGetPreferences().mShadingMode)
+	{
+	case lcShadingMode::Wireframe:
+		mActions[LC_VIEW_SHADING_WIREFRAME]->setChecked(true);
+		break;
+
+	case lcShadingMode::Flat:
+		mActions[LC_VIEW_SHADING_FLAT]->setChecked(true);
+		break;
+
+	case lcShadingMode::DefaultLights:
+	case lcShadingMode::Full:
+		mActions[LC_VIEW_SHADING_DEFAULT_LIGHTS]->setChecked(true);
+		break;
+
+	case lcShadingMode::Diorama:
+		mActions[LC_VIEW_SHADING_DIORAMA]->setChecked(true);
+		break;
+	}
+
+	mActions[LC_VIEW_SHADING_DIORAMA]->setEnabled(lcContext::SupportsDiorama());
 }
 
 void lcMainWindow::UpdateSelectionMode()
@@ -3258,6 +3280,10 @@ void lcMainWindow::HandleCommand(lcCommandId CommandId)
 
 	case LC_VIEW_SHADING_DEFAULT_LIGHTS:
 		SetShadingMode(lcShadingMode::DefaultLights);
+		break;
+
+	case LC_VIEW_SHADING_DIORAMA:
+		SetShadingMode(lcShadingMode::Diorama);
 		break;
 
 	case LC_VIEW_PROJECTION_PERSPECTIVE:

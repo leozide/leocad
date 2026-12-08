@@ -56,6 +56,8 @@ enum class lcMaterialType
 	FakeLitColor,
 	FakeLitTextureDecal,
 	OutlineComposite,
+	DioramaColor,
+	DioramaTextureDecal,
 	Count
 };
 
@@ -83,6 +85,7 @@ struct lcProgram
 	GLint HighlightParamsLocation;
 	GLint OutlineParamsLocation;
 	GLint TextHaloColorLocation;
+	GLint SunDirectionLocation;
 };
 
 enum class lcPolygonOffset
@@ -170,6 +173,11 @@ public:
 	static bool SupportsDefaultLights()
 	{
 		return SupportsMaterial(lcMaterialType::FakeLitColor) && SupportsMaterial(lcMaterialType::FakeLitTextureDecal);
+	}
+
+	static bool SupportsDiorama()
+	{
+		return SupportsMaterial(lcMaterialType::DioramaColor) && SupportsMaterial(lcMaterialType::DioramaTextureDecal);
 	}
 
 	static bool SupportsSelectionOutline();
@@ -330,6 +338,7 @@ protected:
 	bool mViewProjectionMatrixDirty;
 	bool mHighlightParamsDirty;
 	bool mOutlineParamsDirty;
+	bool mDioramaParamsDirty = true;
 
 	static std::unique_ptr<QOpenGLContext> mOffscreenContext;
 	static std::unique_ptr<QOffscreenSurface> mOffscreenSurface;

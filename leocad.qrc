@@ -140,6 +140,7 @@
         <file>resources/shaders/diorama_color_ps.glsl</file>
         <file>resources/shaders/diorama_common.glsl</file>
         <file>resources/shaders/diorama_depth_ps.glsl</file>
+        <file>resources/shaders/diorama_dof_ps.glsl</file>
         <file>resources/shaders/diorama_ground_ps.glsl</file>
         <file>resources/shaders/diorama_ground_vs.glsl</file>
         <file>resources/shaders/diorama_texture_decal_ps.glsl</file>

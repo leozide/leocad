@@ -62,6 +62,7 @@ enum class lcMaterialType
 	DioramaGround,
 	DioramaAO,
 	DioramaAOBlur,
+	DioramaDoF,
 	Count
 };
 
@@ -95,6 +96,7 @@ struct lcProgram
 	GLint InverseProjectionMatrixLocation;
 	GLint ScreenParamsLocation;
 	GLint AOParamsLocation;
+	GLint DoFParamsLocation;
 };
 
 enum class lcPolygonOffset
@@ -191,6 +193,9 @@ public:
 
 	void PrepareDiorama(const lcScene& Scene);
 	void FinishDiorama();
+
+	// SceneFramebuffer is null when drawing to the widget.
+	void ApplyDioramaDepthOfField(const lcScene& Scene, QOpenGLFramebufferObject* SceneFramebuffer, const lcVector3& FocusPoint, float Strength);
 
 	static bool SupportsSelectionOutline();
 	int GetMaxTextureSize();
@@ -372,13 +377,16 @@ protected:
 	std::unique_ptr<QOpenGLFramebufferObject> mViewDepthFramebuffer;
 	std::unique_ptr<QOpenGLFramebufferObject> mAOFramebuffer;
 	std::unique_ptr<QOpenGLFramebufferObject> mAOBlurFramebuffer;
+	std::unique_ptr<QOpenGLFramebufferObject> mDoFFramebuffer;
 	QOpenGLContext* mDioramaGLContext = nullptr;
+	bool mViewDepthValid = false;
 	bool mDioramaParamsDirty = true;
 	lcMatrix44 mShadowMatrix = lcMatrix44Identity();
 	lcVector4 mShadowParams = lcVector4(0.0f, 0.0f, 0.0f, 0.0f);
 	lcMatrix44 mInverseProjectionMatrix = lcMatrix44Identity();
 	lcVector4 mScreenParams = lcVector4(0.0f, 0.0f, 0.0f, 0.0f);
 	lcVector4 mAOParams = lcVector4(0.0f, 0.0f, 0.0f, 0.0f);
+	lcVector4 mDoFParams = lcVector4(0.0f, 0.0f, 0.0f, 0.0f);
 
 	static constexpr int ShadowTextureUnit = 2;
 	static constexpr int AOTextureUnit = 3;

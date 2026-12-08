@@ -51,6 +51,7 @@ public:
 
 	int mMouseSensitivity;
 	lcShadingMode mShadingMode;
+	int mDioramaDepthOfField;
 	lcThumbnailShadingMode mThumbnailShadingMode;
 	lcHighlightRenderMode mHighlightRenderMode;
 	bool mBackgroundGradient;

@@ -931,6 +931,11 @@ bool lcPiecesLibrary::OpenArchive(std::unique_ptr<lcFile> File, lcZipFileType Zi
 			}
 			else
 			{
+				const auto Existing = Source->Primitives.find(Name);
+
+				if (Existing != Source->Primitives.end() && Existing->second->mSubFile)
+					continue;
+
 				lcFileSource PrimitiveSource;
 				PrimitiveSource.ArchiveType = static_cast<int>(ZipFileType);
 				PrimitiveSource.ArchiveIndex = FileIdx;
@@ -945,7 +950,7 @@ bool lcPiecesLibrary::OpenArchive(std::unique_ptr<lcFile> File, lcZipFileType Zi
 			// Match directory discovery and loose-file lookup: parts/s/ wins over p/s/.
 			const auto Existing = Source->Primitives.find(Name);
 
-			if (Existing != Source->Primitives.end() && Existing->second->mSubFile)
+			if (Existing != Source->Primitives.end())
 				continue;
 
 			lcFileSource PrimitiveSource;

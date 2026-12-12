@@ -162,6 +162,11 @@ public:
 		return std::isnan(x) || std::isnan(y) || std::isnan(z);
 	}
 
+	bool IsFinite() const
+	{
+		return std::isfinite(x) && std::isfinite(y) && std::isfinite(z);
+	}
+
 	void Normalize();
 	float Length() const;
 	float LengthSquared() const;

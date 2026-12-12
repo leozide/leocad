@@ -99,6 +99,50 @@ static void lcCheckTexCoordsPole(const lcVector4& FrontPlane, const lcVector4& P
 	TexCoords[PoleIndex].x = TexCoords[EdgeIndex1].x + (TexCoords[EdgeIndex2].x - TexCoords[EdgeIndex1].x) * Projection;
 }
 
+static bool lcIsValidTextureMap(const lcMeshLoaderTextureMap& Map)
+{
+	for (const lcVector3& Point : Map.Points)
+		if (!Point.IsFinite())
+			return false;
+
+	switch (Map.Type)
+	{
+	case lcMeshLoaderMaterialType::Planar:
+	{
+		const lcVector3 Edge1 = Map.Points[1] - Map.Points[0];
+		const lcVector3 Edge2 = Map.Points[2] - Map.Points[0];
+
+		return Edge1.IsFinite() && Edge2.IsFinite() && !lcIsZero(Edge1) && !lcIsZero(Edge2);
+	}
+
+	case lcMeshLoaderMaterialType::Cylindrical:
+	{
+		const lcVector3 Up = Map.Points[0] - Map.Points[1];
+		const lcVector3 Front = Map.Points[2] - Map.Points[1];
+		const lcVector3 Normal = lcCross(Front, Up);
+
+		return std::isfinite(Map.Angles[0]) && fabsf(Map.Angles[0]) > LC_EPSILON && Up.IsFinite() && Front.IsFinite() &&
+			Normal.IsFinite() && !lcIsZero(Up) && !lcIsZero(Front) && !lcIsZero(Normal);
+	}
+
+	case lcMeshLoaderMaterialType::Spherical:
+	{
+		const lcVector3 Front = Map.Points[1] - Map.Points[0];
+		const lcVector3 Up = Map.Points[2] - Map.Points[0];
+		const lcVector3 Normal = lcCross(Front, Up);
+
+		return std::isfinite(Map.Angles[0]) && fabsf(Map.Angles[0]) > LC_EPSILON && std::isfinite(Map.Angles[1]) &&
+			fabsf(Map.Angles[1]) > LC_EPSILON && Front.IsFinite() && Up.IsFinite() && Normal.IsFinite() &&
+			!lcIsZero(Front) && !lcIsZero(Up) && !lcIsZero(Normal);
+	}
+
+	case lcMeshLoaderMaterialType::Solid:
+		return false;
+	}
+
+	return false;
+}
+
 static void lcResequenceQuad(int* Indices, int a, int b, int c, int d)
 {
 	Indices[0] = a;
@@ -251,21 +295,34 @@ void lcMeshLoaderTypeData::ProcessLine(int LineType, lcMeshLoaderMaterial* Mater
 		if (LineType == 4)
 			lcTestQuad(TriangleIndices, Vertices);
 
-		lcVector3 Normal = lcNormalize(lcCross(Vertices[1] - Vertices[0], Vertices[2] - Vertices[0]));
-
-		if (!WindingCCW)
-			Normal = -Normal;
+		lcVector3 Normal;
+		bool NormalSet = false;
 
 		for (int TriangleIndex = 0; TriangleIndex < LineType - 2; TriangleIndex++)
 		{
 			const lcVector3& Vertex1 = Vertices[TriangleIndices[TriangleIndex][0]];
 			const lcVector3& Vertex2 = Vertices[TriangleIndices[TriangleIndex][1]];
 			const lcVector3& Vertex3 = Vertices[TriangleIndices[TriangleIndex][2]];
+			const lcVector3 Cross = lcCross(Vertex2 - Vertex1, Vertex3 - Vertex1);
+
+			if (!Cross.IsFinite() || lcIsZero(Cross))
+				continue;
+
+			if (!NormalSet)
+			{
+				Normal = lcNormalize(Cross);
+
+				if (!WindingCCW)
+					Normal = -Normal;
+
+				NormalSet = true;
+			}
+
 			const lcVector3 Edge1 = lcNormalize(Vertex2 - Vertex1);
 			const lcVector3 Edge2 = lcNormalize(Vertex3 - Vertex1);
 			const lcVector3 Edge3 = lcNormalize(Vertex3 - Vertex2);
-			const float Angle1 = acosf(lcDot(Edge1, Edge2));
-			const float Angle2 = acosf(lcDot(-Edge1, Edge3));
+			const float Angle1 = acosf(lcClamp(lcDot(Edge1, Edge2), -1.0f, 1.0f));
+			const float Angle2 = acosf(lcClamp(lcDot(-Edge1, Edge3), -1.0f, 1.0f));
 			const float Angle3 = LC_PI - Angle1 - Angle2;
 
 			int Indices[3];
@@ -733,7 +790,9 @@ void lcLibraryMeshData::GenerateSphericalTexcoords(lcMeshLoaderSection* Section,
 			const float AngleX = atan2f(DotPlane2, DotFrontPlane) / LC_PI * Angle1;
 			TexCoords[CornerIndex].x = 0.5f + 0.5f * AngleX;
 
-			const float AngleY = asinf(DotPlane1 / lcLength(VertexDir)) / LC_PI * Angle2;
+			const float VertexDirLength = lcLength(VertexDir);
+			const float Dot = VertexDirLength > LC_EPSILON ? lcClamp(DotPlane1 / VertexDirLength, -1.0f, 1.0f) : 0.0f;
+			const float AngleY = asinf(Dot) / LC_PI * Angle2;
 			TexCoords[CornerIndex].y = 0.5f - AngleY;
 		}
 
@@ -1368,30 +1427,36 @@ bool lcMeshLoader::IsTextureBranchActive(const std::vector<lcMeshLoaderTextureMa
 bool lcMeshLoader::ApplyTextureMapCommand(const char* Text, const lcMatrix44& Transform, std::vector<lcMeshLoaderTextureMap>& TextureStack,
 	size_t StackStart, const std::set<std::string>& UnavailableTextures, QString& Error)
 {
+	auto Fail = [&Error]()
+	{
+		Error = QStringLiteral("Malformed TEXMAP declaration.");
+		return false;
+	};
+
 	char Action[16];
 	int Offset = 0;
 	if (sscanf(Text, "%15s%n", Action, &Offset) != 1)
-		return true;
+		return Fail();
 
 	if (!strcmp(Action, "FALLBACK"))
 	{
-		if (TextureStack.size() > StackStart)
-		{
-			TextureStack.back().InFallback = true;
-			TextureStack.back().HasFallback = true;
-		}
+		if (TextureStack.size() <= StackStart)
+			return Fail();
+
+		TextureStack.back().InFallback = true;
+		TextureStack.back().HasFallback = true;
 		return true;
 	}
 
 	if (!strcmp(Action, "END"))
 	{
-		if (TextureStack.size() > StackStart)
-		{
-			if (!FinishTextureMap(TextureStack.back(), UnavailableTextures, Error))
-				return false;
+		if (TextureStack.size() <= StackStart)
+			return Fail();
 
-			TextureStack.pop_back();
-		}
+		if (!FinishTextureMap(TextureStack.back(), UnavailableTextures, Error))
+			return false;
+
+		TextureStack.pop_back();
 		return true;
 	}
 
@@ -1402,7 +1467,7 @@ bool lcMeshLoader::ApplyTextureMapCommand(const char* Text, const lcMatrix44& Tr
 	Text += Offset;
 	char Projection[16];
 	if (sscanf(Text, "%15s%n", Projection, &Offset) != 1)
-		return true;
+		return Fail();
 
 	Text += Offset;
 	lcMeshLoaderTextureMap Map;
@@ -1412,7 +1477,7 @@ bool lcMeshLoader::ApplyTextureMapCommand(const char* Text, const lcMatrix44& Tr
 	lcVector3 (&Points)[3] = Map.Points;
 	if (sscanf(Text, "%f %f %f %f %f %f %f %f %f%n", &Points[0].x, &Points[0].y, &Points[0].z,
 		&Points[1].x, &Points[1].y, &Points[1].z, &Points[2].x, &Points[2].y, &Points[2].z, &Offset) != 9)
-		return true;
+		return Fail();
 
 	Text += Offset;
 	if (!strcmp(Projection, "PLANAR"))
@@ -1420,7 +1485,7 @@ bool lcMeshLoader::ApplyTextureMapCommand(const char* Text, const lcMatrix44& Tr
 	else if (!strcmp(Projection, "CYLINDRICAL"))
 	{
 		if (sscanf(Text, "%f%n", &Map.Angles[0], &Offset) != 1)
-			return true;
+			return Fail();
 
 		Text += Offset;
 		Map.Type = lcMeshLoaderMaterialType::Cylindrical;
@@ -1428,19 +1493,25 @@ bool lcMeshLoader::ApplyTextureMapCommand(const char* Text, const lcMatrix44& Tr
 	else if (!strcmp(Projection, "SPHERICAL"))
 	{
 		if (sscanf(Text, "%f %f%n", &Map.Angles[0], &Map.Angles[1], &Offset) != 2)
-			return true;
+			return Fail();
 
 		Text += Offset;
 		Map.Type = lcMeshLoaderMaterialType::Spherical;
 	}
 	else
-		return true;
+		return Fail();
 
 	if (!ParseTextureName(Text, Map.Name, sizeof(Map.Name), nullptr))
-		return true;
+		return Fail();
 
 	for (lcVector3& Point : Points)
 		Point = lcMul31(Point, Transform);
+
+	if (!lcIsValidTextureMap(Map))
+	{
+		Error = QStringLiteral("Invalid TEXMAP projection parameters.");
+		return false;
+	}
 
 	TextureStack.push_back(Map);
 	return true;
@@ -1506,8 +1577,14 @@ bool lcMeshLoader::ReadMeshData(lcFile& File, const lcMatrix44& CurrentTransform
 
 			if (!strcmp(Token, "!TEXMAP"))
 			{
+				if (LastToken)
+				{
+					mError = QStringLiteral("Malformed TEXMAP declaration.");
+					return false;
+				}
+
 				const size_t PreviousSize = mTextureStack.size();
-				if (!LastToken && !ApplyTextureMapCommand(End + 1, CurrentTransform, mTextureStack, TextureStackStart, mUnavailableTextures, mError))
+				if (!ApplyTextureMapCommand(End + 1, CurrentTransform, mTextureStack, TextureStackStart, mUnavailableTextures, mError))
 					return false;
 
 				mMeshData.mHasTexmapDirectives |= mTextureStack.size() > PreviousSize;

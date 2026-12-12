@@ -106,6 +106,9 @@ static lcMatingSectionFit lcMatingMatchCylinderSection(const lcCylinderConnectio
 		return lcMatingSectionFit::None;
 
 	const bool FlexibleTip = &MaleSection != &MaleNominal;
+	const bool RetainingTip = FlexibleTip &&
+		((Male.Caps == lcCylinderConnection::CylinderCaps::A && MaleIndex + 1 == Male.Sections.size()) ||
+		 (Male.Caps == lcCylinderConnection::CylinderCaps::B && MaleIndex == 0));
 	const bool RoundFit = MaleNominal.Profile == lcCylinderConnection::SectionProfile::Round &&
 		FemaleNominal.Profile == lcCylinderConnection::SectionProfile::Round;
 	bool Engages = true;
@@ -117,9 +120,9 @@ static lcMatingSectionFit lcMatingMatchCylinderSection(const lcCylinderConnectio
 		const float FemaleMin = lcMin(FemaleSection.Radius, FemaleNominal.Radius) * FemaleScale[Axis];
 		const float FemaleMax = lcMax(FemaleSection.Radius, FemaleNominal.Radius) * FemaleScale[Axis];
 
-		// A pin hole's counterbores can clear a pin or axle without engaging it.
-		// A narrower section still blocks it, and some section must provide contact.
-		if (MaleMin > FemaleMax + lcMatingTolerance ||
+		// A retaining tip can compress during insertion and needs room to expand when seated.
+		const float RequiredRadius = RetainingTip ? MaleMax : MaleMin;
+		if (RequiredRadius > FemaleMax + lcMatingTolerance ||
 			(!FlexibleTip && !AxleInRoundHole && !RoundFit && FemaleMin > MaleMax + lcMatingTolerance))
 			return lcMatingSectionFit::None;
 

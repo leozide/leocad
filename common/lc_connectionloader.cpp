@@ -4,6 +4,8 @@
 #include "lc_library.h"
 #include "lc_meshloader.h"
 
+constexpr size_t lcMaxConnectionsPerPart = 128 * 1024;
+
 lcConnectionLoader::lcConnectionLoader(const lcPiecesLibrary& Library)
 	: mLibrary(Library)
 {
@@ -395,7 +397,7 @@ void lcConnectionLoader::Append(lcConnectionRecords& Result, const lcConnectionR
 {
 	for (const lcConnectionRecord& Source : Included)
 	{
-		if (mLibrary.ShouldCancelLoading())
+		if (Result.size() == lcMaxConnectionsPerPart || mLibrary.ShouldCancelLoading())
 			return;
 
 		lcConnectionRecord Item = Source;
@@ -483,6 +485,17 @@ void lcConnectionLoader::PlaceGrid(const lcConnectionGrid& Grid, const lcMatrix4
 {
 	if (!Count)
 		return;
+
+	// Divide first so oversized grids can be rejected without multiplying their dimensions.
+	size_t RemainingCells = (lcMaxConnectionsPerPart - Result.size()) / Count;
+
+	for (qlonglong AxisCount : Grid.Count)
+	{
+		if (static_cast<quint64>(AxisCount) > RemainingCells)
+			return;
+
+		RemainingCells /= static_cast<size_t>(AxisCount);
+	}
 
 	lcVector3 Min = Connections[0].Data.Frame.GetTranslation();
 	lcVector3 Max = Min;

@@ -176,6 +176,12 @@ public:
 		if (ReadU32(&Size, 1) != 1)
 			return false;
 
+		const long Position = GetPosition();
+		const size_t Length = GetLength();
+
+		if (Position < 0 || static_cast<size_t>(Position) > Length || Size > Length - static_cast<size_t>(Position) || Size > String.max_size())
+			return false;
+
 		String.resize(Size);
 
 		return ReadBuffer(String.data(), Size) == Size;

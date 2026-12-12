@@ -96,6 +96,7 @@ private slots:
 	void PlacementResultsPreservePrimaryAndPreviewOrder();
 	void ConnectionPlacementRefreshesPublishedConnections();
 	void FileIntegerWriteCounts();
+	void FileStringRejectsTruncatedPayload();
 	void AxleConnectionPlacementThroughBore();
 	void TechnicPinConnectionPlacementThroughBore();
 	void PatternConnectionsPublishWithMesh();
@@ -351,6 +352,11 @@ void lcModelInstanceTests::ConnectionCompatibility()
 	Female.Scale.z = 1.2f;
 	Check(Male, Female, false);
 	Female.Scale.z = 1.0f;
+
+	lcConnection ShortBore = Female;
+	std::get<lcCylinderConnection>(ShortBore.Shape).Sections.pop_back();
+	Check(Male, ShortBore, true); // The tip can also expand beyond an open exit.
+
 	std::get<lcCylinderConnection>(Female.Shape).Caps = Caps::Both;
 	Check(Male, Female, false);
 	Check(Male, Male, false);
@@ -859,6 +865,7 @@ void lcModelInstanceTests::ConnectionsLargeGrid()
 		"0 !LDCAD SNAP_CYL [secs=R 6 4]\n"
 		"0 !LDCAD SNAP_CLEAR [id=grid]\n";
 	lcMemFile File;
+	File.WriteBuffer(Grid.constData(), Grid.size());
 	File.WriteBuffer(Grid.constData(), Grid.size());
 	{
 		lcConnections Connections = lcConnectionLoader(Library).Load(File, QStringLiteral("parts/grid.dat"), {});
@@ -1458,14 +1465,14 @@ void lcModelInstanceTests::TechnicPinConnectionPlacementThroughBore()
 		const lcVector3 Screen = View->ProjectPoint(Point);
 		View->SetMousePosition(qRound(Screen.x), qRound(Screen.y));
 	};
-	auto CheckSeat = [&Bore](const lcMatrix44& Transform, float Side)
+	auto CheckSeat = [&Bore](const lcMatrix44& Transform, float Side, bool AxleOutside)
 	{
 		const lcVector3 Shoulder = Bore + lcVector3(0, Side * 10.0f, 0);
 		const lcVector3 Position = Transform.GetTranslation();
 		QVERIFY2(lcLengthSquared(Position - Shoulder) < 0.01f,
 			qPrintable(QStringLiteral("Expected side %1, got position (%2, %3, %4)").arg(Side).arg(Position.x).arg(Position.y).arg(Position.z)));
-		// The axle half faces out of the brick and the round pin seats in it.
-		QVERIFY(Side * Transform[0].y > 0.999f);
+		const float AxleDirection = AxleOutside ? Side : -Side;
+		QVERIFY(AxleDirection * Transform[0].y > 0.999f);
 	};
 
 	for (float Side : { 1.0f, -1.0f })
@@ -1478,7 +1485,8 @@ void lcModelInstanceTests::TechnicPinConnectionPlacementThroughBore()
 		View->EndDrag(false);
 		const std::optional<lcPreviewInsertPieceInfo> Preview = UpdateInsertPreview(Window, View, Model, Pin->mPieceData);
 		QVERIFY(HasConnectionPlacement(Preview));
-		CheckSeat(Preview->Transform, Side);
+		// With no grabbed end, the round pin seats in the bore.
+		CheckSeat(Preview->Transform, Side, true);
 
 		View->EndDrag(false);
 		const std::optional<lcPreviewInsertPieceInfo> AxlePreview = UpdateInsertPreview(Window, View, Model, Axle);
@@ -1509,7 +1517,8 @@ void lcModelInstanceTests::TechnicPinConnectionPlacementThroughBore()
 	QVERIFY(View->IsTracking());
 	PointAt(Bore);
 	View->OnMouseMove();
-	CheckSeat(Pin->mModelWorld, -1.0f);
+	// Dragging from the axle half gives that end priority.
+	CheckSeat(Pin->mModelWorld, -1.0f, false);
 	View->StopTracking(false);
 
 	// The solid top obscures the side openings from above.
@@ -3192,6 +3201,18 @@ void lcModelInstanceTests::FileIntegerWriteCounts()
 	QCOMPARE(Read32[1], Values32[1]);
 	QCOMPARE(Read64[0], Values64[0]);
 	QCOMPARE(Read64[1], Values64[1]);
+}
+
+void lcModelInstanceTests::FileStringRejectsTruncatedPayload()
+{
+	lcMemFile File;
+	File.WriteU32(4);
+	File.WriteBuffer("abc", 3);
+	File.Seek(0, SEEK_SET);
+
+	std::string Value = "previous";
+	QVERIFY(!File.ReadString(Value));
+	QVERIFY(Value == "previous");
 }
 
 void lcModelInstanceTests::MeshCacheValidation_data()

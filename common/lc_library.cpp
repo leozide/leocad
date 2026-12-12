@@ -89,6 +89,13 @@ lcPiecesLibrary::~lcPiecesLibrary()
 	ReleaseBuffers();
 }
 
+bool lcPiecesLibrary::CanReplaceLibrary() const
+{
+	Q_ASSERT(QThread::currentThread() == thread());
+
+	return mAssetLoader && !mReplacingLibrary && !mPieceManager->HasReferences() && !mTextureManager->HasReferences();
+}
+
 void lcPiecesLibrary::Unload()
 {
 	Q_ASSERT(QThread::currentThread() == thread());
@@ -607,6 +614,10 @@ lcResult<std::unique_ptr<lcFile>> lcPiecesLibrary::OpenFile(const lcFileSource& 
 
 bool lcPiecesLibrary::Load(const QString& LibraryPath, bool ShowProgress, bool OfficialLibrary)
 {
+	if (!CanReplaceLibrary())
+		return false;
+
+	QScopedValueRollback<bool> Replacing(mReplacingLibrary, true);
 	Unload();
 
 	QString UnofficialFileName;
@@ -1147,7 +1158,7 @@ void lcPiecesLibrary::ReadDirectoryDescriptions(const QFileInfoList (&FileLists)
 			QByteArray FileString = FileList[FileIdx].fileName().toLatin1();
 			const std::string Name = NormalizePieceDataName(FileString.constData());
 
-			if (FolderIdx > 0 && mPieceManager->FindPieceData(Name, nullptr))
+			if (mPieceManager->FindPieceData(Name, nullptr))
 				continue;
 
 			lcPieceData* PieceData = mPieceManager->CreateLibraryPieceData(Name, FileString.constData());
@@ -1155,12 +1166,6 @@ void lcPiecesLibrary::ReadDirectoryDescriptions(const QFileInfoList (&FileLists)
 			Jobs.push_back({ PieceData, FileList[FileIdx], static_cast<lcLibraryFolderType>(FolderIdx) });
 		}
 	}
-
-	// Only process entries retained by the normalized registry after discovery.
-	Jobs.erase(std::remove_if(Jobs.begin(), Jobs.end(), [this](const DescriptionJob& Job)
-	{
-		return FindPieceData(Job.FileInfo.fileName().toLatin1().constData(), nullptr) != Job.PieceData;
-	}), Jobs.end());
 
 	QAtomicInt FilesLoaded;
 
@@ -2269,7 +2274,10 @@ void lcPiecesLibrary::AddTextureReference(lcTexture* Texture)
 
 void lcPiecesLibrary::ReleaseTexture(lcTexture* Texture)
 {
-	mTextureManager->ReleaseTexture(Texture);
+	const int Remaining = mTextureManager->ReleaseTexture(Texture);
+
+	if (Remaining == 1 && mAssetLoader)
+		mAssetLoader->CancelTextureLoad(Texture);
 }
 
 void lcPiecesLibrary::UpdateStudStyleAndColors(lcStudStyle StudStyle, bool StudCylinderColorEnabled)
@@ -2305,19 +2313,18 @@ void lcPiecesLibrary::UpdateStudStyleAndColors(lcStudStyle StudStyle, bool StudC
 		if (PieceData->mState != lcAssetState::Loaded || !PieceData->GetMesh() || !(PieceData->GetMesh()->mFlags & lcMeshFlag::HasStyleStud))
 			return;
 
+		if (PieceData->IsProject())
+			return;
+
+		// Suppress any deferred notification for the mesh being replaced.
+		InvalidatePieceDataLoad(PieceData);
+
 		if (PieceData->IsModel())
-		{
 			PieceData->ReleaseMesh();
-			PieceData->mState = lcAssetState::Unloaded;
-
-			RequestPieceDataLoad(PieceData, lcLoadPriority::Low);
-		}
-		else if (!PieceData->IsProject())
-		{
+		else
 			PieceData->Unload();
-			RequestPieceDataLoad(PieceData, lcLoadPriority::Low);
-		}
 
+		RequestPieceDataLoad(PieceData, lcLoadPriority::Low);
 		mBuffersDirty = true;
 	};
 
@@ -2354,19 +2361,13 @@ lcResult<void> lcPiecesLibrary::LoadPrimitive(lcLibraryPrimitive* Primitive)
 	QThread* Thread = QThread::currentThread();
 	lcLibraryPrimitive* Parent = nullptr;
 
-	mPrimitiveMutex.lock();
+	QMutexLocker Lock(&mPrimitiveMutex);
 
 	if (ShouldCancelLoading())
-	{
-		mPrimitiveMutex.unlock();
 		return lcUnexpected(tr("Library loading was canceled."));
-	}
 
 	if (Primitive->mState == lcPrimitiveState::Loaded)
-	{
-		mPrimitiveMutex.unlock();
 		return lcResult<void>();
-	}
 
 	std::vector<lcLibraryPrimitive*>& Stack = mPrimitiveLoadStacks[Thread];
 
@@ -2374,94 +2375,72 @@ lcResult<void> lcPiecesLibrary::LoadPrimitive(lcLibraryPrimitive* Primitive)
 	{
 		Parent = Stack.back();
 
-		for (lcLibraryPrimitive* Dependency = Primitive; Dependency;)
-		{
+		for (lcLibraryPrimitive* Dependency = Primitive; Dependency; Dependency = Dependency->mDependency)
 			if (Dependency == Parent)
-			{
-				mPrimitiveMutex.unlock();
 				return lcUnexpected(tr("Primitive include cycle at '%1'.").arg(QString::fromLatin1(Primitive->mName)));
-			}
-
-			const auto It = mPrimitiveDependencies.find(Dependency);
-			Dependency = It != mPrimitiveDependencies.end() ? It->second : nullptr;
-		}
-
-		mPrimitiveDependencies[Parent] = Primitive;
 	}
 
 	Stack.push_back(Primitive);
-	mPrimitiveMutex.unlock();
-
-	lcResult<void> Result = LoadPrimitiveData(Primitive);
-
-	mPrimitiveMutex.lock();
 
 	if (Parent)
-		mPrimitiveDependencies.erase(Parent);
+		Parent->mDependency = Primitive;
 
-	std::vector<lcLibraryPrimitive*>& CompletedStack = mPrimitiveLoadStacks[Thread];
-	CompletedStack.pop_back();
+	lcResult<void> Result;
 
-	if (CompletedStack.empty())
+	if (Primitive->mState == lcPrimitiveState::Loading)
+	{
+		while (Primitive->mState == lcPrimitiveState::Loading && !ShouldCancelLoading())
+			mPrimitiveLoaded.wait(&mPrimitiveMutex, 10);
+
+		if (Primitive->mState != lcPrimitiveState::Loaded)
+			Result = lcUnexpected(Primitive->mLoadError);
+	}
+	else
+	{
+		Primitive->mState = lcPrimitiveState::Loading;
+		Lock.unlock();
+
+		try
+		{
+			Result = LoadPrimitiveData(Primitive);
+		}
+		catch (...)
+		{
+			Result = lcUnexpected(QString());
+		}
+
+		Lock.relock();
+
+		if (Result)
+			Primitive->mState = lcPrimitiveState::Loaded;
+		else
+		{
+			Primitive->Unload();
+			Primitive->mLoadError = Result.error();
+		}
+
+		mPrimitiveLoaded.wakeAll();
+	}
+
+	if (Parent)
+		Parent->mDependency = nullptr;
+
+	Stack.pop_back();
+
+	if (Stack.empty())
 		mPrimitiveLoadStacks.erase(Thread);
 
-	mPrimitiveMutex.unlock();
+	Lock.unlock();
+
+	if (!Result && Result.error().isEmpty())
+		return lcUnexpected(tr("Could not load included file '%1'.").arg(QString::fromLatin1(Primitive->mName)));
 
 	return Result;
 }
 
 lcResult<void> lcPiecesLibrary::LoadPrimitiveData(lcLibraryPrimitive* Primitive)
 {
-	mPrimitiveMutex.lock();
-
-	if (ShouldCancelLoading())
-	{
-		mPrimitiveMutex.unlock();
-		return lcUnexpected(tr("Library loading was canceled."));
-	}
-
-	if (Primitive->mState == lcPrimitiveState::NotLoaded)
-		Primitive->mState = lcPrimitiveState::Loading;
-	else
-	{
-		while (Primitive->mState == lcPrimitiveState::Loading)
-		{
-			if (ShouldCancelLoading())
-			{
-				mPrimitiveMutex.unlock();
-				return lcUnexpected(tr("Library loading was canceled."));
-			}
-
-			mPrimitiveLoaded.wait(&mPrimitiveMutex, 10);
-		}
-
-		const bool Loaded = Primitive->mState == lcPrimitiveState::Loaded;
-		const QString Error = Primitive->mLoadError;
-		mPrimitiveMutex.unlock();
-
-		if (Loaded)
-			return lcResult<void>();
-
-		return lcUnexpected(Error);
-	}
-
-	mPrimitiveMutex.unlock();
-
 	lcMeshLoader MeshLoader(Primitive->mMeshData, nullptr, lcMeshLoaderFlag::Optimize | lcMeshLoaderFlag::RequireAllIncludes);
-
-	const auto LoadFailed = [this, Primitive](QString Error) -> lcResult<void>
-	{
-		Primitive->mMeshData.Clear();
-
-		if (Error.isEmpty())
-			Error = tr("Could not load included file '%1'.").arg(QString::fromLatin1(Primitive->mName));
-
-		QMutexLocker LoadLock(&mPrimitiveMutex);
-		Primitive->mLoadError = Error;
-		Primitive->mState = lcPrimitiveState::NotLoaded;
-		mPrimitiveLoaded.wakeAll();
-		return lcUnexpected(std::move(Error));
-	};
 
 	lcLibraryPrimitive* LowPrimitive = nullptr;
 
@@ -2481,27 +2460,21 @@ lcResult<void> lcPiecesLibrary::LoadPrimitiveData(lcLibraryPrimitive* Primitive)
 	const lcResult<lcOpenedLibraryFile> File = OpenPrimitiveFile(Primitive);
 
 	if (!File)
-		return LoadFailed(File.error());
+		return lcUnexpected(File.error());
 
 	if (!MeshLoader.LoadMesh(*File.value().File, LowPrimitive ? LC_MESHDATA_HIGH : LC_MESHDATA_SHARED))
-		return LoadFailed(MeshLoader.GetError());
+		return lcUnexpected(MeshLoader.GetError());
 
 	if (LowPrimitive)
 	{
 		const lcResult<lcOpenedLibraryFile> LowFile = OpenPrimitiveFile(LowPrimitive);
 
 		if (!LowFile)
-			return LoadFailed(LowFile.error());
+			return lcUnexpected(LowFile.error());
 
 		if (!MeshLoader.LoadMesh(*LowFile.value().File, LC_MESHDATA_LOW))
-			return LoadFailed(MeshLoader.GetError());
+			return lcUnexpected(MeshLoader.GetError());
 	}
-
-	mPrimitiveMutex.lock();
-	Primitive->mLoadError.clear();
-	Primitive->mState = lcPrimitiveState::Loaded;
-	mPrimitiveLoaded.wakeAll();
-	mPrimitiveMutex.unlock();
 
 	return lcResult<void>();
 }
@@ -2614,6 +2587,12 @@ std::string lcPiecesLibrary::GetPartId(const lcPieceData* PieceData) const
 
 bool lcPiecesLibrary::LoadBuiltinPieceLibrary()
 {
+	if (!CanReplaceLibrary())
+		return false;
+
+	QScopedValueRollback<bool> Replacing(mReplacingLibrary, true);
+	Unload();
+
 	std::unique_ptr<lcDiskFile> File(new lcDiskFile(":/resources/library.zip"));
 
 	if (!File->Open(QIODevice::ReadOnly) || !OpenArchive(std::move(File), lcZipFileType::Official))

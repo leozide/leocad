@@ -92,6 +92,12 @@ class lcModelInstanceTests : public QObject
 	Q_OBJECT
 
 private slots:
+	void cleanup()
+	{
+		// Release deferred asset references before the next fixture replaces the library.
+		QCoreApplication::sendPostedEvents(nullptr, QEvent::User + 1);
+	}
+
 	void ConnectionCompatibility();
 	void PlacementResultsPreservePrimaryAndPreviewOrder();
 	void ConnectionPlacementRefreshesPublishedConnections();
@@ -119,6 +125,9 @@ private slots:
 	void StudDragBaseplateViewBenchmark();
 	void AssetLoaderIndependentBuilds();
 	void AssetLoaderCancelPreparedBuild();
+	void LibraryReloadOwnership();
+	void AssetBuildException();
+	void StudStyleReplacesPendingNotification();
 	void AssetUpdateThrottle();
 	void ArchiveSubpartPrecedence();
 	void LgeoLongColorTokens();
@@ -1719,11 +1728,10 @@ void lcModelInstanceTests::StudDragAcceptance()
 	QFETCH(bool, ExpectSnap);
 	QFETCH(QString, Finish);
 
-	lcModelInstanceTestStudProject Scope;
-
 	const std::vector<lcPieceDataRef> FixtureParts = LoadStudFixtures();
 	QCOMPARE(FixtureParts.size(), size_t(4));
 
+	lcModelInstanceTestStudProject Scope;
 	lcModel* Model = Scope.Current.GetMainModel();
 	const bool MixedOrientation = Finish == QStringLiteral("mixed-orientation");
 	const bool LowerFace = Finish == QStringLiteral("lower-face");
@@ -1890,10 +1898,10 @@ void lcModelInstanceTests::StudDragIncludesSelectedPieceOutsideStep()
 
 void lcModelInstanceTests::ConnectionInsertionTracksEditorVisibility()
 {
-	lcModelInstanceTestStudProject Scope;
 	const std::vector<lcPieceDataRef> FixtureParts = LoadStudFixtures();
 	QCOMPARE(FixtureParts.size(), size_t(4));
 
+	lcModelInstanceTestStudProject Scope;
 	lcModel* Model = Scope.Current.GetMainModel();
 	QBuffer Buffer;
 	Buffer.setData("1 16 0 0 0 1 0 0 0 1 0 0 0 1 3005.dat\n"
@@ -1939,10 +1947,10 @@ void lcModelInstanceTests::ConnectionInsertionTracksEditorVisibility()
 
 void lcModelInstanceTests::ConnectionInsertionRefreshesAfterMergedMoves()
 {
-	lcModelInstanceTestStudProject Scope;
 	const std::vector<lcPieceDataRef> FixtureParts = LoadStudFixtures();
 	QCOMPARE(FixtureParts.size(), size_t(4));
 
+	lcModelInstanceTestStudProject Scope;
 	lcModel* Model = Scope.Current.GetMainModel();
 	QBuffer Buffer;
 	Buffer.setData("1 16 0 0 0 1 0 0 0 1 0 0 0 1 3005.dat\n");
@@ -2023,10 +2031,10 @@ void lcModelInstanceTests::StudDragShallowViewRetention()
 
 void lcModelInstanceTests::StudDragTurnsForMoreContacts()
 {
-	lcModelInstanceTestStudProject Scope;
 	const std::vector<lcPieceDataRef> FixtureParts = LoadStudFixtures();
 	QCOMPARE(FixtureParts.size(), size_t(4));
 
+	lcModelInstanceTestStudProject Scope;
 	lcModel* Model = Scope.Current.GetMainModel();
 	// The two bricks from snap.ldr, with the red one offset so it can be grabbed clear of the target.
 	QBuffer Buffer;
@@ -2170,10 +2178,10 @@ void lcModelInstanceTests::StudDragTurnsForMoreContacts()
 
 void lcModelInstanceTests::StudDragTurnRetainsInAngledView()
 {
-	lcModelInstanceTestStudProject Scope;
 	const std::vector<lcPieceDataRef> FixtureParts = LoadStudFixtures();
 	QCOMPARE(FixtureParts.size(), size_t(4));
 
+	lcModelInstanceTestStudProject Scope;
 	lcModel* Model = Scope.Current.GetMainModel();
 	QBuffer Buffer;
 	Buffer.setData("1 7 0 0 0 1 0 0 0 1 0 0 0 1 4186.dat\n"
@@ -2293,10 +2301,10 @@ void lcModelInstanceTests::StudDragBaseplateBenchmark()
 
 void lcModelInstanceTests::StudDragBaseplateViewBenchmark()
 {
-	lcModelInstanceTestStudProject Scope;
 	const std::vector<lcPieceDataRef> FixtureParts = LoadStudFixtures();
 	QCOMPARE(FixtureParts.size(), size_t(4));
 
+	lcModelInstanceTestStudProject Scope;
 	lcModel* Model = Scope.Current.GetMainModel();
 	QBuffer Buffer;
 	Buffer.setData("1 16 0 0 0 1 0 0 0 1 0 0 0 1 4186.dat\n"
@@ -2795,7 +2803,10 @@ void lcModelInstanceTests::AssetLoaderCancelPreparedBuild()
 {
 	QTemporaryDir Directory;
 	QVERIFY(Directory.isValid());
-	QVERIFY(QDir(Directory.path()).mkpath("parts"));
+	QVERIFY(QDir(Directory.path()).mkpath("parts/textures"));
+	QFile TextureFile(Directory.filePath("parts/textures/cancel.png"));
+	QVERIFY(TextureFile.open(QIODevice::WriteOnly));
+	TextureFile.close();
 	QVERIFY(QDir(Directory.path()).mkpath("p"));
 	QFile File(Directory.filePath("parts/cancel.dat"));
 	QVERIFY(File.open(QIODevice::WriteOnly));
@@ -2834,6 +2845,141 @@ void lcModelInstanceTests::AssetLoaderCancelPreparedBuild()
 	Piece = Library->AcquirePieceData("cancel.dat", nullptr, lcAcquirePieceDataFlag::None);
 	QVERIFY(Piece);
 	QCOMPARE(Piece->mState, lcAssetState::Unloaded);
+
+	lcTextureRef Texture = Library->AcquireTexture("cancel", nullptr, false);
+	QVERIFY(Texture);
+	lcTextureRef Shared = Texture;
+	Library->RequestTextureLoad(Texture.Get(), lcLoadPriority::Normal);
+	Texture.Reset();
+	QCOMPARE(Shared->mState, lcAssetState::Loading);
+	Shared.Reset();
+	Texture = Library->AcquireTexture("cancel", nullptr, false);
+	QVERIFY(Texture);
+	QCOMPARE(Texture->mState, lcAssetState::Unloaded);
+}
+
+void lcModelInstanceTests::LibraryReloadOwnership()
+{
+	QTemporaryDir Directory;
+	QVERIFY(QDir(Directory.path()).mkpath("parts/textures"));
+	QFile Part(Directory.filePath("parts/test.dat"));
+	QVERIFY(Part.open(QIODevice::WriteOnly));
+	Part.write("0 Test\n3 16 0 0 0 1 0 0 0 1 0\n");
+	Part.close();
+	QImage Image(1, 1, QImage::Format_RGB888);
+	Image.fill(Qt::red);
+	QVERIFY(Image.save(Directory.filePath("parts/textures/test.png")));
+
+	lcPiecesLibrary* Library = lcGetPiecesLibrary();
+	QVERIFY(Library->Load(Directory.path(), false, false));
+	lcPieceDataRef Piece = Library->AcquirePieceData("test.dat", nullptr, lcAcquirePieceDataFlag::None);
+	QVERIFY(Piece);
+	QVERIFY(!Library->LoadBuiltinPieceLibrary());
+	QCOMPARE(Library->FindPieceData("test.dat", nullptr), Piece.Get());
+	QVERIFY(Library->WaitForPieceData(Piece));
+	Piece.Reset();
+	QCoreApplication::sendPostedEvents(nullptr, QEvent::User + 1);
+
+	lcTextureRef Texture = Library->AcquireTexture("test", nullptr, false);
+	QVERIFY(Texture);
+	QVERIFY(!Library->Load(Directory.path(), false, false));
+	QCOMPARE(Library->AcquireTexture("test", nullptr, false).Get(), Texture.Get());
+
+	// Drop the consumer after decoding but before publication. No upload retry may retain it.
+	Library->RequestTextureLoad(Texture.Get(), lcLoadPriority::Normal);
+	QVERIFY(QThreadPool::globalInstance()->waitForDone(10000));
+	Texture.Reset();
+	QCoreApplication::sendPostedEvents(nullptr, QEvent::User + 1);
+	QVERIFY(Library->Load(Directory.path(), false, false));
+}
+
+void lcModelInstanceTests::AssetBuildException()
+{
+	struct TestLibrary : lcPiecesLibrary
+	{
+		using lcPiecesLibrary::lcPiecesLibrary;
+		using lcPiecesLibrary::mCachePath;
+		using lcPiecesLibrary::OpenArchive;
+	};
+
+	struct TestFile : lcMemFile
+	{
+		bool Fail = false;
+
+		size_t ReadBuffer(void* Buffer, size_t Bytes) override
+		{
+			if (std::exchange(Fail, false))
+				throw std::runtime_error("test read failure");
+
+			return lcMemFile::ReadBuffer(Buffer, Bytes);
+		}
+	};
+
+	QTemporaryDir Cache;
+	QVERIFY(Cache.isValid());
+	QScopedValueRollback<lcPiecesLibrary*> Restore(gApplication->mLibrary);
+	TestLibrary Library(lcStudStyle::Plain, false);
+	Library.mCachePath = Cache.path();
+	gApplication->mLibrary = &Library;
+
+	const auto AddFile = [&Library](lcZipFileType Type, const QByteArray& Name, const QByteArray& Data)
+	{
+		const QByteArray Bytes = CreateAddonArchive(Name, Data, 0100644, Data.size(), false, false);
+		std::unique_ptr<TestFile> File = std::make_unique<TestFile>();
+		File->WriteBuffer(Bytes.constData(), Bytes.size());
+		TestFile* Source = File.get();
+		if (!Library.OpenArchive(std::move(File), Type))
+			return false;
+		Source->Fail = true;
+		return true;
+	};
+
+	QVERIFY(AddFile(lcZipFileType::Official, "ldraw/parts/throwtest.dat", "0 Test\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 child.dat\n"));
+	QVERIFY(AddFile(lcZipFileType::Unofficial, "p/child.dat", "0 Child\n3 16 0 0 0 1 0 0 0 1 0\n"));
+	lcPieceDataRef Piece = Library.AcquirePieceData("throwtest.dat", nullptr, lcAcquirePieceDataFlag::None);
+	QVERIFY(Piece);
+
+	// The part read throws first, then the nested primitive read. Both must settle.
+	for (int Attempt = 0; Attempt < 2; Attempt++)
+	{
+		QVERIFY(!Library.WaitForPieceData(Piece));
+		QCOMPARE(Piece->mState, lcAssetState::Failed);
+		Library.InvalidatePieceDataLoad(Piece.Get());
+	}
+	QVERIFY(Library.WaitForPieceData(Piece));
+}
+
+void lcModelInstanceTests::StudStyleReplacesPendingNotification()
+{
+	QTemporaryDir Directory;
+	QVERIFY(QDir(Directory.path()).mkpath("parts"));
+	QVERIFY(QDir(Directory.path()).mkpath("p"));
+	QFile Part(Directory.filePath("parts/test.dat"));
+	QVERIFY(Part.open(QIODevice::WriteOnly));
+	Part.write("0 Test\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 stud.dat\n");
+	Part.close();
+	QFile Stud(Directory.filePath("p/stud.dat"));
+	QVERIFY(Stud.open(QIODevice::WriteOnly));
+	Stud.write("0 Stud\n3 16 0 0 0 1 0 0 0 1 0\n");
+	Stud.close();
+
+	QScopedValueRollback<lcPiecesLibrary*> Restore(gApplication->mLibrary);
+	lcPiecesLibrary Library(lcStudStyle::Plain, false);
+	gApplication->mLibrary = &Library;
+	QVERIFY(Library.Load(Directory.path(), false, false));
+	const lcPieceDataRef Piece = Library.AcquirePieceData("test.dat", nullptr, lcAcquirePieceDataFlag::None);
+	QVERIFY(Piece);
+	qRegisterMetaType<lcPieceData*>("lcPieceData*");
+	QSignalSpy Loaded(&Library, &lcPiecesLibrary::PartLoaded);
+	QVERIFY(Library.WaitForPieceData(Piece));
+	QCOMPARE(Loaded.count(), 0);
+
+	// Both builds finish before the UI delivers any notifications.
+	Library.UpdateStudStyleAndColors(lcStudStyle::Plain, true);
+	QVERIFY(Piece->IsLoading());
+	QVERIFY(Library.WaitForPieceData(Piece));
+	QCoreApplication::sendPostedEvents(nullptr, QEvent::User + 1);
+	QCOMPARE(Loaded.count(), 1);
 }
 
 void lcModelInstanceTests::AssetUpdateThrottle()
@@ -2895,7 +3041,7 @@ void lcModelInstanceTests::TexmapFallbackLoading()
 	const QByteArray Triangle = "3 16 0 0 0 1 0 0 0 1 0\n";
 	const QByteArray Fallback = "0 !TEXMAP FALLBACK\n3 4 20 0 0 21 0 0 20 1 0\n";
 
-	for (int Case = 0; Case < 4; Case++)
+	for (int Case = 0; Case < 5; Case++)
 	{
 		if (Case == 1)
 		{
@@ -2928,7 +3074,11 @@ void lcModelInstanceTests::TexmapFallbackLoading()
 
 		lcModel* Model = Document.GetMainModel();
 
-		Model->WaitForAssets();
+		// Repeat the valid image case with only the event loop driving upload retries.
+		if (Case == 4)
+			QTRY_COMPARE(Model->GetPieceData()->mState, lcAssetState::Loaded);
+		else
+			Model->WaitForAssets();
 
 		lcMesh* Mesh = Model->GetPieceData()->GetMesh();
 

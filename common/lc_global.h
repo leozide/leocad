@@ -18,6 +18,7 @@ typedef qptrdiff qsizetype;
 #include <QPrinter>
 #include <QPrintDialog>
 #include <QSaveFile>
+#include <QScopedValueRollback>
 #include <map>
 #include <vector>
 #include <array>

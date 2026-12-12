@@ -81,6 +81,7 @@ public:
 	lcFileSource mSource;
 	char mName[LC_MAXNAME];
 	lcPrimitiveState mState;
+	lcLibraryPrimitive* mDependency = nullptr; // Active include, protected by mPrimitiveMutex.
 	bool mStud;
 	bool mStudStyle;
 	bool mSubFile;
@@ -104,6 +105,7 @@ public:
 	lcPiecesLibrary& operator=(const lcPiecesLibrary&) = delete;
 	lcPiecesLibrary& operator=(lcPiecesLibrary&&) = delete;
 
+	// Both load methods reject replacement while any asset references remain.
 	// Replaces the current library with an archive or directory and initializes its metadata.
 	// OfficialLibrary enables archive update checks; directories remain excluded.
 	bool Load(const QString& LibraryPath, bool ShowProgress, bool OfficialLibrary);
@@ -281,6 +283,8 @@ protected:
 	friend class lcAssetLoader;
 	template<typename T> friend class lcAssetRef;
 
+	bool CanReplaceLibrary() const;
+
 	// Drains the loader and clears pieces before sources, textures and archives.
 	// Consumers must release references before teardown; the library remains alive during callbacks.
 	void Unload();
@@ -395,6 +399,7 @@ protected:
 	std::map<QString, quint32> mConnectionArchiveEntries;
 	std::vector<std::unique_ptr<lcLibrarySource>> mSources;
 	bool mHasUnofficial;
+	bool mReplacingLibrary = false;
 
 	// Captured before unofficial additions/overrides; custom libraries skip update checks.
 	int mOfficialPieceCount = 0;
@@ -417,7 +422,6 @@ protected:
 	QMutex mPrimitiveMutex;
 	QWaitCondition mPrimitiveLoaded;
 	std::unordered_map<QThread*, std::vector<lcLibraryPrimitive*>> mPrimitiveLoadStacks;
-	std::unordered_map<lcLibraryPrimitive*, lcLibraryPrimitive*> mPrimitiveDependencies;
 
 	// Normalized texture names mapped to disk paths or archive entry indices.
 	std::map<QString, QString> mTextureDiskEntries;

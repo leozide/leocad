@@ -27,6 +27,21 @@ std::string lcPieceManager::NormalizePieceDataName(const char* PieceName)
 	return Name;
 }
 
+bool lcPieceManager::HasReferences() const
+{
+	QMutexLocker Lock(&mMutex);
+
+	for (const auto& Entry : mPieces)
+		if (Entry.second->GetRefCount())
+			return true;
+
+	for (const auto& Entry : mProjectPieces)
+		if (Entry.first->GetRefCount())
+			return true;
+
+	return false;
+}
+
 void lcPieceManager::Clear()
 {
 	// Workers have drained. External project destruction may reenter through the facade.

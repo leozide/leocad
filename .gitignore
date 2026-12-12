@@ -30,6 +30,7 @@ Debug*
 .qmake.stash
 Makefile
 library.bin
+shadow.bin
 leocad_plugin_import.cpp
 leocad_resource.*
 povray

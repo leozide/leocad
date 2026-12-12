@@ -438,7 +438,7 @@ void lcModelInstanceTests::PatternConnectionsPublishWithMesh()
 		{ "parts/3009p01.dat", Geometry },
 		{ "parts/3009p01d01.dat", Geometry + Reference },
 		{ "p/body.dat", Geometry },
-		{ "shadow.zip", CreateAddonArchive("p/body.dat", Patch, 0100644, Patch.size(), false, false) }
+		{ "shadow.bin", CreateAddonArchive("p/body.dat", Patch, 0100644, Patch.size(), false, false) }
 	};
 	for (const auto& [Name, Content] : Files)
 	{
@@ -503,7 +503,7 @@ void lcModelInstanceTests::ConnectionsPublishWithMesh()
 			"0 !LDCAD SNAP_CLP [radius=4] [length=8] [center=true] [ori=-1 0 0 0 0 1 0 -1 0]\n" },
 		{ "p/pin.dat", "0 Pin\n3 16 0 0 0 1 0 0 0 1 0\n"
 			"0 !LDCAD SNAP_CYL [id=discard] [scale=YOnly] [secs=R 2 3]\n" },
-		{ "shadow.zip", CreateAddonArchive("p/pin.dat", Patch, 0100644, Patch.size(), false, false) }
+		{ "shadow.bin", CreateAddonArchive("p/pin.dat", Patch, 0100644, Patch.size(), false, false) }
 	};
 
 	for (const auto& [Name, Content] : Files)
@@ -605,7 +605,7 @@ void lcModelInstanceTests::ConnectionsWithCachedMesh()
 		"0 !LDCAD SNAP_CYL [secs=R 4 16] [pos=11.822 8.408 1.576] [ori=0.215 -0.911 0.308 0.951 0.288 0.111 0.275 -0.308 -0.911]\n";
 	const std::map<QString, QByteArray> Archives = {
 		{ "library.bin", CreateAddonArchive("ldraw/parts/root.dat", Geometry, 0100644, Geometry.size(), false, false) },
-		{ "shadow.zip", CreateAddonArchive("parts/root.dat", Patch, 0100644, Patch.size(), false, false) }
+		{ "shadow.bin", CreateAddonArchive("parts/root.dat", Patch, 0100644, Patch.size(), false, false) }
 	};
 	for (const auto& [Name, Bytes] : Archives)
 	{
@@ -659,7 +659,7 @@ void lcModelInstanceTests::ConnectionsWithArchiveCacheInvalidation()
 	QVERIFY(Directory.isValid());
 	QVERIFY(QDir(Directory.path()).mkpath("cache"));
 
-	const QByteArray Brick3001 =
+	const QByteArray BrickGeometry =
 		"0 Brick 2 x 4\n"
 		"1 16 -20 0 0 1 0 0 0 1 0 0 0 1 stug-2x2.dat\n"
 		"1 16 20 0 0 1 0 0 0 1 0 0 0 1 stug-2x2.dat\n";
@@ -670,7 +670,7 @@ void lcModelInstanceTests::ConnectionsWithArchiveCacheInvalidation()
 		"1 16 -10 0 -10 1 0 0 0 1 0 0 0 1 stud.dat\n";
 	const QByteArray Triangle = "0 Test piece\n3 16 0 0 0 1 0 0 0 1 0\n";
 	const QByteArray OfficialArchive = CreateArchive({
-		{ "ldraw/parts/3001.dat", Brick3001 },
+		{ "ldraw/parts/studfixture.dat", BrickGeometry },
 		{ "ldraw/p/stug-2x2.dat", StudSubpart },
 		{ "ldraw/p/stud.dat", Triangle },
 		{ "ldraw/parts/3701.dat", Triangle },
@@ -704,7 +704,7 @@ void lcModelInstanceTests::ConnectionsWithArchiveCacheInvalidation()
 	};
 
 	const QString LibraryPath = Directory.filePath("library.bin");
-	const QString ShadowPath = Directory.filePath("shadow.zip");
+	const QString ShadowPath = Directory.filePath("shadow.bin");
 	auto Write = [](const QString& Path, const QByteArray& Data)
 	{
 		QFile File(Path);
@@ -723,7 +723,7 @@ void lcModelInstanceTests::ConnectionsWithArchiveCacheInvalidation()
 		~RestoreLibrary() { Slot = Previous; }
 	} Restore{ gApplication->mLibrary, PreviousLibrary };
 
-	const std::array<const char*, 3> PieceNames = { "3001.dat", "3701.dat", "cachefixture.dat" };
+	const std::array<const char*, 3> PieceNames = { "studfixture.dat", "3701.dat", "cachefixture.dat" };
 	std::map<std::string, lcConnections> ColdConnections;
 
 	QVERIFY(Library.Load(LibraryPath, false, true));
@@ -734,7 +734,7 @@ void lcModelInstanceTests::ConnectionsWithArchiveCacheInvalidation()
 		QVERIFY(Library.WaitForPieceData(Piece));
 		ColdConnections[Name] = Piece->GetConnections();
 	}
-	QCOMPARE(ColdConnections["3001.dat"].size(), size_t(8));
+	QCOMPARE(ColdConnections["studfixture.dat"].size(), size_t(8));
 	QCOMPARE(ColdConnections["3701.dat"].size(), size_t(7));
 
 	const lcConnections& FixtureConnections = ColdConnections["cachefixture.dat"];
@@ -746,7 +746,7 @@ void lcModelInstanceTests::ConnectionsWithArchiveCacheInvalidation()
 	QVERIFY(fabsf(FixtureConnections[1].Frame.GetTranslation().x - FixtureConnections[2].Frame.GetTranslation().x) > 19.0f);
 
 	Library.Unload();
-	QVERIFY(QFileInfo(Directory.filePath("cache/3001.dat")).exists());
+	QVERIFY(QFileInfo(Directory.filePath("cache/studfixture.dat")).exists());
 	QVERIFY(Library.Load(LibraryPath, false, true));
 	for (const char* Name : PieceNames)
 	{
@@ -767,7 +767,7 @@ void lcModelInstanceTests::ConnectionsWithArchiveCacheInvalidation()
 	const QByteArray ChangedArchive = MakeShadowArchive(true);
 	QVERIFY(Write(ShadowPath, ChangedArchive));
 	QVERIFY(Library.Load(LibraryPath, false, true));
-	const lcPieceData* Brick = Library.FindPieceData("3001.dat", nullptr);
+	const lcPieceData* Brick = Library.FindPieceData("studfixture.dat", nullptr);
 	QVERIFY(Brick);
 	const lcPieceBuildResult Invalidated = Library.BuildPieceData(Library.SnapshotPieceDataSource(Brick));
 	QVERIFY(!Invalidated.FromCache);
@@ -792,19 +792,21 @@ void lcModelInstanceTests::ConnectionsWithArchiveCacheInvalidation()
 	QVERIFY(ReplaceShadow(QByteArray(ChangedArchive.size(), 'x')));
 	QVERIFY(Library.Load(LibraryPath, false, true));
 	{
-		const lcPieceDataRef Piece = Library.AcquirePieceData("3001.dat", nullptr, lcAcquirePieceDataFlag::None);
+		const lcPieceDataRef Piece = Library.AcquirePieceData("studfixture.dat", nullptr, lcAcquirePieceDataFlag::None);
 		QVERIFY(Piece);
 		QVERIFY(Library.WaitForPieceData(Piece));
-		QVERIFY(Piece->GetConnections().empty());
+		QCOMPARE(Piece->GetConnections().size(), size_t(8));
+		QCOMPARE(std::get<lcCylinderConnection>(Piece->GetConnections().front().Shape).Sections.front().Radius, 6.0f);
 	}
 	Library.Unload();
 
 	QVERIFY(Library.Load(LibraryPath, false, true));
-	Brick = Library.FindPieceData("3001.dat", nullptr);
+	Brick = Library.FindPieceData("studfixture.dat", nullptr);
 	QVERIFY(Brick);
-	const lcPieceBuildResult WithoutShadow = Library.BuildPieceData(Library.SnapshotPieceDataSource(Brick));
-	QVERIFY(WithoutShadow.FromCache);
-	QVERIFY(WithoutShadow.Connections.empty());
+	const lcPieceBuildResult CachedFallback = Library.BuildPieceData(Library.SnapshotPieceDataSource(Brick));
+	QVERIFY(CachedFallback.FromCache);
+	QCOMPARE(CachedFallback.Connections.size(), size_t(8));
+	QCOMPARE(std::get<lcCylinderConnection>(CachedFallback.Connections.front().Shape).Sections.front().Radius, 6.0f);
 	Library.Unload();
 
 	QVERIFY(ReplaceShadow(ChangedArchive));
@@ -813,23 +815,24 @@ void lcModelInstanceTests::ConnectionsWithArchiveCacheInvalidation()
 	QCOMPARE(QFileInfo(ShadowPath).lastModified(), ShadowModified);
 #endif
 	QVERIFY(Library.Load(LibraryPath, false, true));
-	Brick = Library.FindPieceData("3001.dat", nullptr);
+	Brick = Library.FindPieceData("studfixture.dat", nullptr);
 	QVERIFY(Brick);
 	const lcPieceBuildResult Recovered = Library.BuildPieceData(Library.SnapshotPieceDataSource(Brick));
 	QVERIFY(!Recovered.FromCache);
 	QCOMPARE(Recovered.Connections.size(), size_t(8));
+	QCOMPARE(std::get<lcCylinderConnection>(Recovered.Connections.front().Shape).Sections.front().Radius, 7.0f);
 
 	const QString UnpackedPath = Directory.filePath("unpacked");
 	QVERIFY(QDir().mkpath(QDir(UnpackedPath).filePath("parts")));
 	QVERIFY(QDir().mkpath(QDir(UnpackedPath).filePath("p")));
 	const QByteArray UnpackedStud = "0 !LDCAD SNAP_CYL [id=stud] [gender=M] [caps=one] [secs=R 6 4]\n";
-	QVERIFY(Write(QDir(UnpackedPath).filePath("parts/3001.dat"), Brick3001));
+	QVERIFY(Write(QDir(UnpackedPath).filePath("parts/studfixture.dat"), BrickGeometry));
 	QVERIFY(Write(QDir(UnpackedPath).filePath("p/stug-2x2.dat"), StudSubpart));
 	QVERIFY(Write(QDir(UnpackedPath).filePath("p/stud.dat"), Triangle + UnpackedStud));
-	QVERIFY(Write(QDir(UnpackedPath).filePath("shadow.zip"), CreateArchive({ { "parts/unrelated.dat", "0 unrelated\n" } })));
+	QVERIFY(Write(QDir(UnpackedPath).filePath("shadow.bin"), CreateArchive({ { "parts/unrelated.dat", "0 unrelated\n" } })));
 	QVERIFY(Library.Load(UnpackedPath, false, false));
 	{
-		const lcPieceDataRef Piece = Library.AcquirePieceData("3001.dat", nullptr, lcAcquirePieceDataFlag::None);
+		const lcPieceDataRef Piece = Library.AcquirePieceData("studfixture.dat", nullptr, lcAcquirePieceDataFlag::None);
 		QVERIFY(Piece);
 		QVERIFY(Library.WaitForPieceData(Piece));
 		QCOMPARE(Piece->GetConnections().size(), size_t(8));
@@ -840,7 +843,7 @@ void lcModelInstanceTests::ConnectionsWithArchiveCacheInvalidation()
 	QVERIFY(Write(QDir(UnpackedPath).filePath("p/stud.dat"), ModifiedUnpackedStud));
 	QVERIFY(Library.Load(UnpackedPath, false, false));
 	{
-		const lcPieceDataRef Piece = Library.AcquirePieceData("3001.dat", nullptr, lcAcquirePieceDataFlag::None);
+		const lcPieceDataRef Piece = Library.AcquirePieceData("studfixture.dat", nullptr, lcAcquirePieceDataFlag::None);
 		QVERIFY(Piece);
 		QVERIFY(Library.WaitForPieceData(Piece));
 		QCOMPARE(Piece->GetConnections().size(), size_t(8));
@@ -996,7 +999,7 @@ void lcModelInstanceTests::ConnectionPlacementRefreshesPublishedConnections()
 		{ "parts/covered.dat", ClipGeometry +
 			"4 16 -10 -10 -10 10 -10 -10 10 -10 10 -10 -10 10\n"
 			"4 16 -10 -10 -5.5 10 -10 -5.5 10 10 -5.5 -10 10 -5.5\n" },
-		{ "shadow.zip", CreateAddonArchive("parts/bar.dat", Patch, 0100644, Patch.size(), false, false) }
+		{ "shadow.bin", CreateAddonArchive("parts/bar.dat", Patch, 0100644, Patch.size(), false, false) }
 	};
 	for (const auto& [Name, Content] : Files)
 	{
@@ -1247,7 +1250,7 @@ void lcModelInstanceTests::AxleConnectionPlacementThroughBore()
 			"4 16 -40 -3 -3 40 -3 -3 40 3 -3 -40 3 -3\n"
 			"0 !LDCAD SNAP_CYL [gender=M] [caps=none] [secs=A 6 80] [center=true] [slide=true] [ori=0 -1 0 1 0 0 0 0 1]\n" },
 		{ "parts/blocker.dat", "0 Solid plate\n4 16 -10 -10 0 10 -10 0 10 10 0 -10 10 0\n" },
-		{ "shadow.zip", CreateAddonArchive("parts/4019.dat", Gear, 0100644, Gear.size(), false, false) }
+		{ "shadow.bin", CreateAddonArchive("parts/4019.dat", Gear, 0100644, Gear.size(), false, false) }
 	};
 	for (const auto& [Name, Data] : Files)
 	{
@@ -1413,7 +1416,7 @@ void lcModelInstanceTests::TechnicPinConnectionPlacementThroughBore()
 			"4 16 -20 -4 -4 20 -4 -4 20 4 -4 -20 4 -4\n"
 			"0 !LDCAD SNAP_CLEAR\n"
 			"0 !LDCAD SNAP_CYL [gender=M] [caps=none] [secs=L_ 6.25 2 R 6 16 R 8 2 A 6 20] [center=true] [slide=true] [ori=0 -1 0 1 0 0 0 0 1]\n" },
-		{ "shadow.zip", CreateAddonArchive("p/connhole.dat", Hole, 0100644, Hole.size(), false, false) }
+		{ "shadow.bin", CreateAddonArchive("p/connhole.dat", Hole, 0100644, Hole.size(), false, false) }
 	};
 	for (const auto& [Name, Data] : Files)
 	{
@@ -1553,7 +1556,7 @@ void lcModelInstanceTests::TerminalStudPlacement()
 		{ "parts/clip.dat", "0 Clip\n"
 			"4 16 -5 -5 0 5 -5 0 5 5 0 -5 5 0\n"
 			"0 !LDCAD SNAP_CLP [radius=4] [length=4] [center=true] [slide=true]\n" },
-		{ "shadow.zip", CreateAddonArchive("parts/98549.dat", Shadow, 0100644, Shadow.size(), false, false) }
+		{ "shadow.bin", CreateAddonArchive("parts/98549.dat", Shadow, 0100644, Shadow.size(), false, false) }
 	};
 	for (const auto& [Name, Data] : Files)
 	{
@@ -2978,7 +2981,7 @@ void lcModelInstanceTests::TexmapFallbackIncludes()
 		"0 !LDCAD SNAP_CLP [pos=60 0 0]\n"
 		"0 !TEXMAP END\n"));
 	const QByteArray Shadow = "0 Shadow test\n";
-	QVERIFY(Write("shadow.zip", CreateAddonArchive("parts/test.dat", Shadow, 0100644, Shadow.size(), false, false)));
+	QVERIFY(Write("shadow.bin", CreateAddonArchive("parts/test.dat", Shadow, 0100644, Shadow.size(), false, false)));
 	QVERIFY(Write("p/mapped.dat",
 		"0 Mapped primitive\n"
 		"0 !TEXMAP START PLANAR 0 0 0 1 0 0 0 1 0 missing.png\n"

@@ -444,16 +444,16 @@ void lcConnectionLoader::Include(const lcConnectionProperties& Values, const lcM
 		
 		if (Ref.startsWith(QLatin1String("P/")) || Ref.startsWith(QLatin1String("PARTS/")))
 		{
-			if (!mLibrary.ReadShadowFile(Ref, ConnectionFile))
+			if (!mLibrary.ReadConnectionFile(Ref, ConnectionFile))
 				return;
 		}
 		else if (Ref.startsWith(QLatin1String("S/")))
 		{
-			if (!mLibrary.ReadShadowFile(QStringLiteral("parts/") + Ref, ConnectionFile))
+			if (!mLibrary.ReadConnectionFile(QStringLiteral("parts/") + Ref, ConnectionFile))
 				return;
 		}
-		else if (!mLibrary.ReadShadowFile(QStringLiteral("p/") + Ref, ConnectionFile) &&
-			!mLibrary.ReadShadowFile(QStringLiteral("parts/") + Ref, ConnectionFile))
+		else if (!mLibrary.ReadConnectionFile(QStringLiteral("p/") + Ref, ConnectionFile) &&
+			!mLibrary.ReadConnectionFile(QStringLiteral("parts/") + Ref, ConnectionFile))
 			return;
 
 		// Included directives are evaluated in isolation. CLEAR in an included
@@ -707,7 +707,7 @@ lcConnectionLoader::lcConnectionRecords lcConnectionLoader::ReadGeometry(lcFile&
 		if (Current.NextLine == Current.Lines.size())
 		{
 			lcMemFile ConnectionFile;
-			if (mLibrary.ReadShadowFile(Current.Path, ConnectionFile))
+			if (mLibrary.ReadConnectionFile(Current.Path, ConnectionFile))
 				ReadConnectionDirectives(ConnectionFile, Current.Connections, true);
 
 			if (Stack.size() == 1)
@@ -763,7 +763,7 @@ lcConnectionLoader::lcConnectionRecords lcConnectionLoader::ReadGeometry(lcFile&
 			continue;
 		}
 
-		QString ChildPath = NormalizeReference(mLibrary.GetShadowPath(Child.value().Source));
+		QString ChildPath = NormalizeReference(mLibrary.GetConnectionPath(Child.value().Source));
 		if (ChildPath.isEmpty())
 			ChildPath = (Primitive && !Primitive->mSubFile ? QStringLiteral("P/") : QStringLiteral("PARTS/")) + Reference;
 

@@ -23,7 +23,9 @@
    - Verify the resulting ZIP contains the complete, valid `library.bin` and is not truncated.
    - Open the latest GitHub release in the default web browser and open the generated ZIP in the default file browser.
    - Manually upload the resulting ZIP to the latest GitHub release.
-   - Update the library ZIP links in `appveyor.yml` and `.github/workflows/continuous.yml` to the old release.
+   - For AppVeyor packages, update `tools/setup/library-sources.json` with the LDraw release, the versioned `Library-YY.MM.zip` release asset URL and SHA-256, and the `leozide/shadow` commit and archive URL.
+   - Compute Shadow's `files_sha256` from the files under `p/` and `parts/` and the root `LICENSE.md` and `README.md`. In path order, append each file's UTF-8 path relative to the repository root, a NUL byte, and the binary SHA-256 of its uncompressed contents. Hash that combined byte stream.
+   - Update the library ZIP link in `.github/workflows/continuous.yml` to the old release.
 
 6. Update the release version in the current `YY.MM` format:
    - `leocad.pro`
@@ -54,7 +56,7 @@
 
 12. Complete post-release CI cleanup:
    - Remove the build-on-tags setting from `appveyor.yml`.
-   - Update the library ZIP links in `appveyor.yml` and `.github/workflows/continuous.yml` to the new release.
+   - Update the library ZIP link in `.github/workflows/continuous.yml` to the new release.
 
 13. Update the [official Flathub LeoCAD repository](https://github.com/flathub/org.leocad.LeoCAD):
    - If you do not have write access, fork this official repository; do not use a fork of the generic `flathub/flathub` repository.

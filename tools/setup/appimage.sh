@@ -10,7 +10,7 @@ cp ../qt/leocad.desktop .
 sed -i -e 's|\.svg||g' leocad.desktop # Workaround
 cp ../resources/leocad.png .
 mkdir usr/share/leocad
-cp ../library.bin usr/share/leocad/library.bin
+cp ../library.bin ../shadow.bin usr/share/leocad/
 cd ..
 wget -c "https://github.com/probonopd/linuxdeployqt/releases/download/continuous/linuxdeployqt-continuous-x86_64.AppImage"
 chmod a+x linuxdeployqt*.AppImage

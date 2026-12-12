@@ -239,9 +239,9 @@ public:
 	lcResult<lcOpenedLibraryFile> OpenPrimitiveFile(const lcLibraryPrimitive* Primitive) const;
 	lcResult<lcOpenedLibraryFile> OpenPieceDataFile(const char* PieceName) const;
 
-	// Reads a normalized entry from the optional bundled Shadow archive.
-	QString GetShadowPath(const lcFileSource& Source) const;
-	bool ReadShadowFile(const QString& FileName, lcMemFile& File) const;
+	// Reads a normalized entry from the optional bundled connection archive.
+	QString GetConnectionPath(const lcFileSource& Source) const;
+	bool ReadConnectionFile(const QString& FileName, lcMemFile& File) const;
 
 	// Worker builds poll this shutdown flag without consulting live UI state.
 	bool ShouldCancelLoading() const
@@ -323,7 +323,7 @@ protected:
 	lcResult<Project*> LoadExternalProject(const QFileInfo& FileInfo, bool Preview, bool DeferModelMeshRequests);
 
 	// Discovers source entries before workers consume their metadata.
-	void LoadShadowArchive(const QString& LibraryPath);
+	void LoadConnectionArchive();
 	bool OpenArchive(const QString& FileName, lcZipFileType ZipFileType);
 	bool OpenArchive(std::unique_ptr<lcFile> File, lcZipFileType ZipFileType);
 	bool OpenDirectory(const QDir& LibraryDir, bool ShowProgress);
@@ -344,8 +344,8 @@ protected:
 		qint64 OfficialLastModified;
 		qint64 UnofficialSize;
 		qint64 UnofficialLastModified;
-		qint64 ShadowSize;
-		qint64 ShadowLastModified;
+		qint64 ConnectionSize;
+		qint64 ConnectionLastModified;
 	};
 
 	// Reads/writes Qt-compressed caches with version, size and payload checksum validation.
@@ -391,8 +391,8 @@ protected:
 	// Library directory, archive readers and primitive sources; workers drain before replacement or teardown.
 	QDir mLibraryDir;
 	std::unique_ptr<lcZipFile> mZipFiles[static_cast<int>(lcZipFileType::Count)];
-	std::unique_ptr<lcZipFile> mShadowZipFile;
-	std::map<QString, quint32> mShadowArchiveEntries;
+	std::unique_ptr<lcZipFile> mConnectionZipFile;
+	std::map<QString, quint32> mConnectionArchiveEntries;
 	std::vector<std::unique_ptr<lcLibrarySource>> mSources;
 	bool mHasUnofficial;
 
@@ -423,7 +423,7 @@ protected:
 	std::map<QString, QString> mTextureDiskEntries;
 	std::map<QString, int> mTextureArchiveEntries[static_cast<int>(lcZipFileType::Count)];
 
-	// Cache location and official/unofficial/shadow archive size/timestamp validation data.
+	// Cache location and official/unofficial/connection archive size/timestamp validation data.
 	QString mCachePath;
 	ArchiveCheckSum mArchiveCheckSum{};
 	std::vector<QFuture<void>> mCacheWrites;

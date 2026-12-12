@@ -110,8 +110,8 @@ void lcPiecesLibrary::Unload()
 
 	mTextureManager->Clear();
 	mTextureDiskEntries.clear();
-	mShadowArchiveEntries.clear();
-	mShadowZipFile.reset();
+	mConnectionArchiveEntries.clear();
+	mConnectionZipFile.reset();
 	mArchiveCheckSum = ArchiveCheckSum();
 
 	for (std::map<QString, int>& Entries : mTextureArchiveEntries)
@@ -635,7 +635,7 @@ bool lcPiecesLibrary::Load(const QString& LibraryPath, bool ShowProgress, bool O
 			return false;
 	}
 
-	LoadShadowArchive(LibraryPath);
+	LoadConnectionArchive();
 
 	if (Archive)
 		ReadArchiveDescriptions(LibraryPath, UnofficialFileName);
@@ -761,44 +761,55 @@ bool lcPiecesLibrary::OpenArchive(const QString& FileName, lcZipFileType ZipFile
 	return OpenArchive(std::move(File), ZipFileType);
 }
 
-void lcPiecesLibrary::LoadShadowArchive(const QString& LibraryPath)
+void lcPiecesLibrary::LoadConnectionArchive()
 {
-	mShadowArchiveEntries.clear();
-	mShadowZipFile.reset();
+	mArchiveCheckSum.ConnectionSize = 0;
+	mArchiveCheckSum.ConnectionLastModified = 0;
+	mConnectionArchiveEntries.clear();
+	mConnectionZipFile.reset();
 
-	const QFileInfo LibraryInfo(LibraryPath);
-	const QString LibraryDir = LibraryInfo.isDir() ? LibraryInfo.absoluteFilePath() : LibraryInfo.absolutePath();
-	const QString ShadowFileName = QDir(LibraryDir).filePath(QLatin1String("shadow.zip"));
-
-	std::unique_ptr<lcZipFile> ShadowZipFile(new lcZipFile());
-
-	if (!ShadowZipFile->OpenRead(QDir::cleanPath(ShadowFileName)))
-		return;
-
-	const QFileInfo ShadowInfo(ShadowFileName);
-
-	mArchiveCheckSum.ShadowSize = ShadowInfo.size();
-	mArchiveCheckSum.ShadowLastModified = ShadowInfo.lastModified().toMSecsSinceEpoch();
-
-	for (quint32 FileIdx = 0; FileIdx < ShadowZipFile->mFiles.size(); FileIdx++)
+	const QString ConnectionFileNames[] =
 	{
-		const QString FileName = QString::fromLatin1(ShadowZipFile->mFiles[FileIdx].file_name).replace(QLatin1Char('\\'), QLatin1Char('/'));
+		mLibraryDir.filePath(QLatin1String("shadow.bin")),
+		QStringLiteral(":/resources/connections.zip")
+	};
 
-		if (FileName.endsWith(QLatin1Char('/')))
+	for (const QString& ConnectionFileName : ConnectionFileNames)
+	{
+		std::unique_ptr<lcZipFile> ConnectionZipFile(new lcZipFile());
+
+		if (!ConnectionZipFile->OpenRead(QDir::cleanPath(ConnectionFileName)))
 			continue;
 
-		const QString NormalizedName = QDir::cleanPath(FileName).toUpper();
+		for (quint32 FileIdx = 0; FileIdx < ConnectionZipFile->mFiles.size(); FileIdx++)
+		{
+			const QString FileName = QString::fromLatin1(ConnectionZipFile->mFiles[FileIdx].file_name).replace(QLatin1Char('\\'), QLatin1Char('/'));
 
-		if (!NormalizedName.startsWith(QLatin1String("PARTS/")) && !NormalizedName.startsWith(QLatin1String("P/")))
+			if (FileName.endsWith(QLatin1Char('/')))
+				continue;
+
+			const QString NormalizedName = QDir::cleanPath(FileName).toUpper();
+
+			if (!NormalizedName.startsWith(QLatin1String("PARTS/")) && !NormalizedName.startsWith(QLatin1String("P/")))
+				continue;
+
+			mConnectionArchiveEntries.emplace(NormalizedName, FileIdx);
+		}
+
+		if (mConnectionArchiveEntries.empty())
 			continue;
 
-		mShadowArchiveEntries.emplace(NormalizedName, FileIdx);
+		const QFileInfo ConnectionInfo(ConnectionFileName);
+
+		mArchiveCheckSum.ConnectionSize = ConnectionInfo.size();
+		mArchiveCheckSum.ConnectionLastModified = ConnectionInfo.lastModified().toMSecsSinceEpoch();
+		mConnectionZipFile = std::move(ConnectionZipFile);
+
+		break;
 	}
-
-	mShadowZipFile = std::move(ShadowZipFile);
 }
 
-QString lcPiecesLibrary::GetShadowPath(const lcFileSource& Source) const
+QString lcPiecesLibrary::GetConnectionPath(const lcFileSource& Source) const
 {
 	QString Path;
 	if (Source.ArchiveType >= 0)
@@ -818,9 +829,9 @@ QString lcPiecesLibrary::GetShadowPath(const lcFileSource& Source) const
 	return Path;
 }
 
-bool lcPiecesLibrary::ReadShadowFile(const QString& FileName, lcMemFile& File) const
+bool lcPiecesLibrary::ReadConnectionFile(const QString& FileName, lcMemFile& File) const
 {
-	if (!mShadowZipFile)
+	if (!mConnectionZipFile)
 		return false;
 
 	QString NormalizedPath = FileName;
@@ -828,15 +839,15 @@ bool lcPiecesLibrary::ReadShadowFile(const QString& FileName, lcMemFile& File) c
 	NormalizedPath.replace(QLatin1Char('\\'), QLatin1Char('/'));
 
 	const QString NormalizedName = QDir::cleanPath(NormalizedPath).toUpper();
-	const auto Entry = mShadowArchiveEntries.find(NormalizedName);
+	const auto Entry = mConnectionArchiveEntries.find(NormalizedName);
 
-	if (Entry == mShadowArchiveEntries.end())
+	if (Entry == mConnectionArchiveEntries.end())
 		return false;
 
-	if (mShadowZipFile->mFiles[Entry->second].uncompressed_size > 1024 * 1024)
+	if (mConnectionZipFile->mFiles[Entry->second].uncompressed_size > 1024 * 1024)
 		return false;
 
-	return mShadowZipFile->ExtractFile(Entry->second, File);
+	return mConnectionZipFile->ExtractFile(Entry->second, File);
 }
 
 bool lcPiecesLibrary::OpenArchive(std::unique_ptr<lcFile> File, lcZipFileType ZipFileType)
@@ -1960,7 +1971,7 @@ lcPieceBuildResult lcPiecesLibrary::BuildPieceData(const lcPieceSourceSnapshot& 
 		}
 	}
 
-	if (!Result.FromCache && !Source.InlineModel && mShadowZipFile && !ShouldCancelLoading())
+	if (!Result.FromCache && !Source.InlineModel && mConnectionZipFile && !ShouldCancelLoading())
 	{
 		if (PieceFile)
 			Result.Connections = lcConnectionLoader(*this).Load(*PieceFile, RelativePartPath, Source.UnavailableTextures);
@@ -2608,6 +2619,8 @@ bool lcPiecesLibrary::LoadBuiltinPieceLibrary()
 	if (!File->Open(QIODevice::ReadOnly) || !OpenArchive(std::move(File), lcZipFileType::Official))
 		return false;
 
+	mLibraryDir.setPath(QLatin1String(":/resources"));
+
 	lcMemFile PieceFile;
 
 	for (lcPieceData* PieceData : mPieceManager->GetLibraryPieceData())
@@ -2633,6 +2646,7 @@ bool lcPiecesLibrary::LoadBuiltinPieceLibrary()
 	}
 
 	ClassifyPieces(DirectoryFilePaths());
+	LoadConnectionArchive();
 
 	lcLoadDefaultColors(mStudStyle);
 	UpdateLoadingMeshColors();

@@ -137,6 +137,7 @@ macx {
 	QMAKE_BUNDLE_DATA += document_icon
 
 	CI = $$(CI)
+	APPVEYOR = $$(APPVEYOR)
 
 	!isEmpty(CI)|exists($$_PRO_FILE_PWD_/library.bin) {
 		library.files += $$_PRO_FILE_PWD_/library.bin
@@ -144,8 +145,8 @@ macx {
 		QMAKE_BUNDLE_DATA += library
 	}
 
-	!isEmpty(CI)|exists($$_PRO_FILE_PWD_/shadow.zip) {
-		shadow_library.files = $$_PRO_FILE_PWD_/shadow.zip
+	!isEmpty(APPVEYOR)|exists($$_PRO_FILE_PWD_/shadow.bin) {
+		shadow_library.files = $$_PRO_FILE_PWD_/shadow.bin
 		shadow_library.path = Contents/Resources
 		QMAKE_BUNDLE_DATA += shadow_library
 	}

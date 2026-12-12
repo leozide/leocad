@@ -11,7 +11,8 @@ enum class lcShadingMode
 	Wireframe,
 	Flat,
 	DefaultLights,
-	Full
+	Full,
+	Diorama
 };
 
 enum class lcThumbnailShadingMode
@@ -50,6 +51,8 @@ public:
 
 	int mMouseSensitivity;
 	lcShadingMode mShadingMode;
+	int mDioramaDepthOfField;
+	bool mDioramaSeams;
 	lcThumbnailShadingMode mThumbnailShadingMode;
 	lcHighlightRenderMode mHighlightRenderMode;
 	bool mBackgroundGradient;

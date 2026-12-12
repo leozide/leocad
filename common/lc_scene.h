@@ -3,6 +3,7 @@
 #include "lc_mesh.h"
 
 enum class lcHighlightRenderMode;
+enum class lcMaterialType;
 
 enum class lcRenderMeshState : int
 {
@@ -128,6 +129,16 @@ public:
 		mShadingMode = ShadingMode;
 	}
 
+	void SetDioramaSeams(bool DioramaSeams)
+	{
+		mDioramaSeams = DioramaSeams;
+	}
+
+	bool GetDioramaSeams() const
+	{
+		return mDioramaSeams;
+	}
+
 	void SetAllowLOD(bool AllowLOD)
 	{
 		mAllowLOD = AllowLOD;
@@ -154,6 +165,9 @@ public:
 
 	void Draw(lcContext* Context, const std::function<void()>& PreTranslucentCallback) const;
 	bool HasSelectedMeshes() const;
+	bool IsDiorama() const;
+	bool GetDioramaBounds(lcBoundingBox& Bounds) const;
+	void DrawDioramaDepth(lcContext* Context, bool IncludeGround) const;
 	bool HasHighlightedMeshes() const;
 	bool CanReuseSceneDepth() const;
 	void DrawSelectionMask(lcContext* Context) const;
@@ -180,6 +194,9 @@ protected:
 	};
 
 	void DrawOutlineGeometry(lcContext* Context, lcOutlineGeometry Geometry) const;
+	void DrawDioramaGround(lcContext* Context) const;
+	void DrawDioramaGroundGeometry(lcContext* Context) const;
+	void GetMaterials(bool DrawLit, lcMaterialType& FlatMaterial, lcMaterialType& TexturedMaterial) const;
 	void DrawOpaqueMeshes(lcContext* Context, bool DrawLit, int PrimitiveTypes, bool DrawFaded, bool DrawNonFaded) const;
 	void DrawTranslucentMeshes(lcContext* Context, bool DrawLit, bool DrawFadePrepass, bool DrawFaded, bool DrawNonFaded) const;
 	void DrawDebugNormals(lcContext* Context, const lcMesh* Mesh) const;
@@ -191,6 +208,7 @@ protected:
 	std::vector<const lcPiece*> mModelInstancePath;
 	lcShadingMode mShadingMode;
 	bool mDrawInterface = false;
+	bool mDioramaSeams = true;
 	lcHighlightRenderMode mHighlightRenderMode;
 	bool mRequireCompleteAssets = false;
 	bool mRequireGeneratedMeshes = false;
@@ -207,5 +225,7 @@ protected:
 	std::vector<lcRenderMesh> mRenderMeshes;
 	std::vector<int> mOpaqueMeshes;
 	std::vector<lcTranslucentMeshInstance> mTranslucentMeshes;
+	lcBoundingBox mDioramaBounds;
+	bool mHasDioramaBounds = false;
 	std::vector<const lcObject*> mInterfaceObjects;
 };

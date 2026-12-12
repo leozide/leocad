@@ -462,6 +462,11 @@
               <string>Default Lights</string>
              </property>
             </item>
+            <item>
+             <property name="text">
+              <string>Diorama</string>
+             </property>
+            </item>
            </widget>
           </item>
           <item row="12" column="0">
@@ -536,7 +541,7 @@
             </property>
            </widget>
           </item>
-          <item row="15" column="0">
+          <item row="17" column="0">
            <widget class="QLabel" name="HighlightRenderModeLabel">
             <property name="whatsThis">
              <string>&lt;p&gt;&lt;b&gt;Highlight Style&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Choose how selected pieces and pieces added in the current step are highlighted in the viewport. Outline uses fading outlines in the selection, focus, or new-piece highlight color. Selected pieces also receive a faint fill over obscured portions. Tint and Edges uses tinted faces and colored edges for selection, and colored edges for new pieces.&lt;/p&gt;&lt;p&gt;New-piece highlighting requires Highlight New Pieces. Wireframe views, image exports, and systems without outline support use Tint and Edges.&lt;/p&gt;</string>
@@ -688,6 +693,67 @@
             </item>
            </widget>
           </item>
+          <item row="15" column="0">
+           <widget class="QLabel" name="DioramaDepthOfFieldLabel">
+            <property name="whatsThis">
+             <string>&lt;p&gt;&lt;b&gt;Depth of Field&lt;/b&gt;&lt;/p&gt;&lt;p&gt;How strongly Diorama shading blurs what lies nearer or farther than the point the camera looks at, like a close-up photograph of a miniature. 100% is the default; 0% turns the blur off, and 200% doubles it. The setting also applies to images saved in Diorama shading. It is available only when the shading mode is Diorama.&lt;/p&gt;</string>
+            </property>
+            <property name="toolTip">
+             <string>Set how strongly Diorama shading blurs parts nearer or farther than the camera target, in percent.</string>
+            </property>
+            <property name="text">
+             <string>Depth of Field:</string>
+            </property>
+            <property name="buddy">
+             <cstring>DioramaDepthOfFieldSlider</cstring>
+            </property>
+           </widget>
+          </item>
+          <item row="15" column="1">
+           <widget class="QSlider" name="DioramaDepthOfFieldSlider">
+            <property name="accessibleName">
+             <string>Depth of Field Strength</string>
+            </property>
+            <property name="whatsThis">
+             <string>&lt;p&gt;&lt;b&gt;Depth of Field&lt;/b&gt;&lt;/p&gt;&lt;p&gt;How strongly Diorama shading blurs what lies nearer or farther than the point the camera looks at, like a close-up photograph of a miniature. 100% is the default; 0% turns the blur off, and 200% doubles it. The setting also applies to images saved in Diorama shading. It is available only when the shading mode is Diorama.&lt;/p&gt;</string>
+            </property>
+            <property name="toolTip">
+             <string>Set how strongly Diorama shading blurs parts nearer or farther than the camera target, in percent.</string>
+            </property>
+            <property name="sizePolicy">
+             <sizepolicy hsizetype="Minimum" vsizetype="Fixed">
+              <horstretch>0</horstretch>
+              <verstretch>0</verstretch>
+             </sizepolicy>
+            </property>
+            <property name="orientation">
+             <enum>Qt::Orientation::Horizontal</enum>
+            </property>
+            <property name="tickPosition">
+             <enum>QSlider::TickPosition::NoTicks</enum>
+            </property>
+           </widget>
+          </item>
+          <item row="15" column="2">
+           <widget class="QLabel" name="DioramaDepthOfFieldValueLabel">
+            <property name="text">
+             <string/>
+            </property>
+           </widget>
+          </item>
+          <item row="16" column="0" colspan="2">
+           <widget class="QCheckBox" name="DioramaSeams">
+            <property name="whatsThis">
+             <string>&lt;p&gt;&lt;b&gt;Diorama Seams&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Diorama shading draws no edge lines, so neighboring pieces of one color can merge into one surface. This darkens pieces slightly along the lines where they meet. View &amp;gt; Shading &amp;gt; Diorama Seams switches it too, and can be given a shortcut to compare the model with and without seams. It is available only when the shading mode is Diorama.&lt;/p&gt;</string>
+            </property>
+            <property name="toolTip">
+             <string>Darken pieces slightly where they meet in Diorama shading, so pieces of one color stay apart.</string>
+            </property>
+            <property name="text">
+             <string>Diorama Seams</string>
+            </property>
+           </widget>
+          </item>
           <item row="12" column="2">
            <widget class="QLabel" name="MeshLODLabel">
             <property name="text">
@@ -718,7 +784,7 @@
             </property>
            </widget>
           </item>
-          <item row="15" column="1">
+          <item row="17" column="1">
            <widget class="QComboBox" name="HighlightRenderMode">
             <property name="accessibleName">
              <string>Highlight Style</string>
@@ -2736,6 +2802,8 @@
   <tabstop>studStyleCombo</tabstop>
   <tabstop>HighContrastButton</tabstop>
   <tabstop>ShadingMode</tabstop>
+  <tabstop>DioramaDepthOfFieldSlider</tabstop>
+  <tabstop>DioramaSeams</tabstop>
   <tabstop>HighlightRenderMode</tabstop>
   <tabstop>BlenderAddonSettingsButton</tabstop>
   <tabstop>edgeLines</tabstop>

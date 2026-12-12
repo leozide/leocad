@@ -1103,6 +1103,7 @@ void lcView::OnDraw()
 		ShadingMode = lcShadingMode::Flat;
 
 	mScene->SetShadingMode(ShadingMode);
+	mScene->SetDioramaSeams(Preferences.mDioramaSeams);
 	mScene->SetAllowLOD(Preferences.mAllowLOD && mWidget != nullptr);
 	mScene->SetRequireCompleteAssets(static_cast<bool>(mRenderFramebuffer));
 	mScene->SetRequireGeneratedMeshes(mRenderFramebuffer && mViewType != lcViewType::PartsList);
@@ -1188,6 +1189,10 @@ void lcView::OnDraw()
 				if (DrawInterface)
 					DrawGrid();
 			});
+
+			// Before the selection outline, which stays sharp.
+			if (mViewType == lcViewType::View && mScene->IsDiorama())
+				mContext->ApplyDioramaDepthOfField(*mScene, mRenderFramebuffer.get(), mCamera->GetSectionPosition(LC_CAMERA_SECTION_TARGET), Preferences.mDioramaDepthOfField / 100.0f);
 
 			if (OutlineEnabled && OutlineMasksReady)
 				mContext->DrawOutline(*mOutlineFullFramebuffer, *mOutlineVisibleFramebuffer, mWidget->GetDeviceScale());

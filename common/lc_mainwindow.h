@@ -217,6 +217,7 @@ public:
 	void ToggleAxisIcon();
 	void ToggleGrid();
 	void ToggleFadePreviousSteps();
+	void ToggleDioramaSeams();
 
 	void NewProject();
 	bool OpenProject(const QString& FileName);

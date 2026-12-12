@@ -1515,6 +1515,9 @@ bool lcMeshLoader::ReadMeshData(lcFile& File, const lcMatrix44& CurrentTransform
 			}
 			else if (!strcmp(Token, "BFC"))
 			{
+				if (!IsTextureBranchActive(mTextureStack, mUnavailableTextures))
+					continue;
+
 				while (!LastToken)
 				{
 					Token = End + 1;

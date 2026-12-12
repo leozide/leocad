@@ -137,11 +137,18 @@ macx {
 	QMAKE_BUNDLE_DATA += document_icon
 
 	CI = $$(CI)
+	APPVEYOR = $$(APPVEYOR)
 
 	!isEmpty(CI)|exists($$_PRO_FILE_PWD_/library.bin) {
 		library.files += $$_PRO_FILE_PWD_/library.bin
 		library.path = Contents/Resources
 		QMAKE_BUNDLE_DATA += library
+	}
+
+	!isEmpty(APPVEYOR)|exists($$_PRO_FILE_PWD_/shadow.bin) {
+		shadow_library.files = $$_PRO_FILE_PWD_/shadow.bin
+		shadow_library.path = Contents/Resources
+		QMAKE_BUNDLE_DATA += shadow_library
 	}
 
 	!isEmpty(CI)|exists($$_PRO_FILE_PWD_/povray) {
@@ -215,7 +222,8 @@ SOURCES += \
 	common/lc_colors.cpp \
 	common/lc_commandline.cpp \
 	common/lc_commands.cpp \
-	common/lc_connectioninfo.cpp \
+	common/lc_connection.cpp \
+	common/lc_connectionloader.cpp \
 	common/lc_context.cpp \
 	common/lc_doublespinbox.cpp \
 	common/lc_edgecolordialog.cpp \
@@ -249,6 +257,7 @@ SOURCES += \
 	common/lc_partselectionwidget.cpp \
 	common/lc_piecedata.cpp \
 	common/lc_piecemanager.cpp \
+	common/lc_placement.cpp \
 	common/lc_previewwidget.cpp \
 	common/lc_profile.cpp \
 	common/lc_propertieswidget.cpp \
@@ -301,7 +310,8 @@ HEADERS += \
 	common/lc_colors.h \
 	common/lc_commandline.h \
 	common/lc_commands.h \
-	common/lc_connectioninfo.h \
+	common/lc_connection.h \
+	common/lc_connectionloader.h \
 	common/lc_context.h \
 	common/lc_doublespinbox.h \
 	common/lc_edgecolordialog.h \
@@ -337,6 +347,7 @@ HEADERS += \
 	common/lc_partselectionwidget.h \
 	common/lc_piecedata.h \
 	common/lc_piecemanager.h \
+	common/lc_placement.h \
 	common/lc_previewwidget.h \
 	common/lc_profile.h \
 	common/lc_propertieswidget.h \

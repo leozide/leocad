@@ -94,6 +94,7 @@ private:
 		lcPieceDataRef PieceData;
 		lcPieceSourceSnapshot Source;
 		std::unique_ptr<lcMesh> StagedMesh;
+		lcConnections Connections;
 		bool EmptyGeometry = false;
 		bool SaveCache = false;
 		QString Error;

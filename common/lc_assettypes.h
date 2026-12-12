@@ -1,11 +1,8 @@
 #pragma once
 
-class lcPieceData;
-class lcTexture;
-class lcPiecesLibrary;
-class lcMesh;
+#include "lc_connection.h"
+
 struct lcEmbeddedData;
-enum class lcStudStyle;
 enum class lcZipFileType;
 
 // Scoped asset reference. Construction from a borrowed pointer and copying retain;
@@ -180,6 +177,7 @@ struct lcPieceBuildResult
 	lcPieceBuildResult& operator=(const lcPieceBuildResult&) = delete;
 
 	std::unique_ptr<lcMesh> Mesh;
+	lcConnections Connections;
 	bool FromCache = false;
 	bool EmptyGeometry = false;
 	QString Error;

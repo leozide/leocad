@@ -1,7 +1,6 @@
 #pragma once
 
 #include <stdio.h>
-#include <string.h>
 #include "lc_math.h"
 
 #define LC_FOURCC(ch0, ch1, ch2, ch3) (quint32)((quint32)(quint8)(ch0) | ((quint32)(quint8)(ch1) << 8) | \
@@ -10,13 +9,8 @@
 class lcFile
 {
 public:
-	lcFile()
-	{
-	}
-
-	virtual ~lcFile()
-	{
-	}
+	lcFile() = default;
+	virtual ~lcFile() = default;
 
 	lcFile(const lcFile&) = delete;
 	lcFile(lcFile&&) = delete;
@@ -175,6 +169,24 @@ public:
 		return String;
 	}
 
+	bool ReadString(std::string& String)
+	{
+		quint32 Size;
+
+		if (ReadU32(&Size, 1) != 1)
+			return false;
+
+		const long Position = GetPosition();
+		const size_t Length = GetLength();
+
+		if (Position < 0 || static_cast<size_t>(Position) > Length || Size > Length - static_cast<size_t>(Position) || Size > String.max_size())
+			return false;
+
+		String.resize(Size);
+
+		return ReadBuffer(String.data(), Size) == Size;
+	}
+
 	void WriteU8(const quint8& Value)
 	{
 		Write8(&Value, 1);
@@ -285,6 +297,16 @@ public:
 		QByteArray Data = String.toUtf8();
 		WriteU32(static_cast<quint32>(Data.size()));
 		WriteBuffer(Data, Data.size());
+	}
+
+	bool WriteString(const std::string& String)
+	{
+		if (String.size() > std::numeric_limits<quint32>::max())
+			return false;
+
+		const quint32 Size = static_cast<quint32>(String.size());
+
+		return WriteU32(&Size, 1) == 1 && WriteBuffer(String.data(), String.size()) == String.size();
 	}
 
 protected:
@@ -423,7 +445,7 @@ protected:
 
 		return BytesWritten / 4;
 #else
-		return WriteBuffer(Buffer, Count * 4);
+		return WriteBuffer(Buffer, Count * 4) / 4;
 #endif
 	}
 
@@ -450,7 +472,7 @@ protected:
 
 		return BytesWritten / 8;
 #else
-		return WriteBuffer(Buffer, Count * 8);
+		return WriteBuffer(Buffer, Count * 8) / 8;
 #endif
 	}
 };

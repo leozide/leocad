@@ -1,6 +1,5 @@
 #include "lc_global.h"
 #include "lc_model.h"
-#include "lc_connectioninfo.h"
 #include "lc_modelhistory.h"
 #include "piece.h"
 #include "camera.h"
@@ -1375,7 +1374,7 @@ void lcModel::GetScene(lcScene* Scene, const lcCamera* ViewCamera, bool AllowHig
 
 	for (const std::unique_ptr<lcPiece>& Piece : mPieces)
 	{
-		if (Piece->IsSelected() || Piece->IsVisible(mCurrentStep))
+		if (Piece->IsVisibleInEditor(mCurrentStep))
 		{
 			if (Piece->IsFocused())
 				FocusPiece = Piece.get();
@@ -1417,7 +1416,7 @@ void lcModel::AddSubModelRenderMeshes(lcScene* Scene, const lcMatrix44& WorldMat
 
 	for (const std::unique_ptr<lcPiece>& Piece : mPieces)
 	{
-		const bool Visible = Editing ? (Piece->IsSelected() || Piece->IsVisible(mCurrentStep)) : Piece->IsVisibleInSubModel();
+		const bool Visible = Editing ? Piece->IsVisibleInEditor(mCurrentStep) : Piece->IsVisibleInSubModel();
 
 		if (Visible)
 		{
@@ -1858,7 +1857,7 @@ lcResult<void> lcModel::SaveStepImages(const QString& BaseName, bool AddStepSuff
 void lcModel::RayTest(lcObjectRayTest& ObjectRayTest) const
 {
 	for (const std::unique_ptr<lcPiece>& Piece : mPieces)
-		if ((Piece->IsSelected() || Piece->IsVisible(mCurrentStep)) && (!ObjectRayTest.IgnoreSelected || !Piece->IsSelected()))
+		if (Piece->IsVisibleInEditor(mCurrentStep) && (!ObjectRayTest.IgnoreSelected || !Piece->IsSelected()))
 			Piece->RayTest(ObjectRayTest);
 
 	if (ObjectRayTest.PiecesOnly)
@@ -1876,7 +1875,7 @@ void lcModel::RayTest(lcObjectRayTest& ObjectRayTest) const
 void lcModel::BoxTest(lcObjectBoxTest& ObjectBoxTest) const
 {
 	for (const std::unique_ptr<lcPiece>& Piece : mPieces)
-		if (Piece->IsSelected() || Piece->IsVisible(mCurrentStep))
+		if (Piece->IsVisibleInEditor(mCurrentStep))
 			Piece->BoxTest(ObjectBoxTest);
 
 	for (const std::unique_ptr<lcCamera>& Camera : mCameras)
@@ -2012,7 +2011,7 @@ void lcModel::InvertPieceSelection()
 	AddSelectionHistory([this]()
 	{
 		for (const std::unique_ptr<lcPiece>& Piece : mPieces)
-			if (Piece->IsSelected() || Piece->IsVisible(mCurrentStep))
+			if (Piece->IsVisibleInEditor(mCurrentStep))
 				Piece->SetSelected(!Piece->IsSelected());
 	});
 }
@@ -2258,7 +2257,6 @@ void lcModel::EndHistorySequence(const QString& Description)
 		std::unique_ptr<lcModelHistoryEntry> ModelHistoryEntry = std::make_unique<lcModelHistoryEntry>(lcModelHistoryEntry());
 
 		ModelHistoryEntry->Description = Description;
-		ModelHistoryEntry->Revision = mNextHistoryRevision++;
 		ModelHistoryEntry->HistorySequence = std::move(mHistorySequence);
 
 		mUndoHistory.insert(mUndoHistory.begin(), std::move(ModelHistoryEntry));
@@ -2273,6 +2271,9 @@ void lcModel::EndHistorySequence(const QString& Description)
 
 		mHistorySequence.clear();
 	}
+
+	// A merged edit changes the model even when it keeps the same undo entry.
+	mUndoHistory.front()->Revision = mNextHistoryRevision++;
 
 	mRedoHistory.clear();
 
@@ -2338,6 +2339,11 @@ quint64 lcModel::GetCurrentHistoryRevision() const
 			return UndoEntry->Revision;
 
 	return 0;
+}
+
+quint64 lcModel::GetCurrentHistoryHeadRevision() const
+{
+	return mUndoHistory.empty() ? 0 : mUndoHistory.front()->Revision;
 }
 
 void lcModel::SetActive(bool Active)
@@ -2947,7 +2953,7 @@ lcPiece* lcModel::AddPiece(lcPieceData* PieceData, quint32 Section)
 
 	if (Last)
 	{
-		std::vector<lcInsertPieceInfo> TrainTracks;
+		std::vector<lcPlacementPieceInfo> TrainTracks;
 
 		if (PieceData->GetTrainTrackInfo() && Last->mPieceData->GetTrainTrackInfo())
 		{
@@ -2960,7 +2966,7 @@ lcPiece* lcModel::AddPiece(lcPieceData* PieceData, quint32 Section)
 
 			TrainTracks = lcTrainTrackInfo::GetInsertPieceInfo(Last, PieceData, gMainWindow->mColorIndex, Section, true, std::nullopt);
 
-			for (const lcInsertPieceInfo& TrainTrack : TrainTracks)
+			for (const lcPlacementPieceInfo& TrainTrack : TrainTracks)
 				CreatePiece(TrainTrack.PieceData, TrainTrack.Transform, TrainTrack.ColorIndex);
 		}
 
@@ -3164,7 +3170,7 @@ void lcModel::UpdateTrainTrackConnections(lcPiece* TrackPiece, bool IgnoreSelect
 
 	for (const std::unique_ptr<lcPiece>& Piece : mPieces)
 	{
-		if (Piece.get() == TrackPiece || !Piece->mPieceData->GetTrainTrackInfo() || !Piece->IsVisible(mCurrentStep) || (IgnoreSelected && Piece->IsSelected()))
+		if (Piece.get() == TrackPiece || !Piece->mPieceData->GetTrainTrackInfo() || !Piece->IsVisibleInEditor(mCurrentStep) || (IgnoreSelected && Piece->IsSelected()))
 			continue;
 
 		for (int ConnectionIndex = 0; ConnectionIndex < ConnectionCount; ConnectionIndex++)
@@ -3175,135 +3181,6 @@ void lcModel::UpdateTrainTrackConnections(lcPiece* TrackPiece, bool IgnoreSelect
 	TrackPiece->SetTrainTrackConnections(std::move(Connections));
 }
 
-std::optional<lcMatrix44> lcModel::GetStudSnapTransform(const lcMatrix44& MovingToProposed, const lcConnectionSnapContext& Context, const lcInsertPieceInfo* InsertPiece, lcConnectionDragState& DragState) const
-{
-	if (Context.LogicalViewportSize.x <= 0.0f || Context.LogicalViewportSize.y <= 0.0f)
-		return std::nullopt;
-
-	using Endpoint = lcConnectionDragState::Endpoint;
-
-	auto AddEndpoints = [](std::vector<Endpoint>& Endpoints, const lcPiece* Piece, const lcConnectionInfo& Info, const lcMatrix44& Transform)
-	{
-		for (const lcConnectionPoint& Connection : Info.GetConnections())
-		{
-			const lcVector3 Position = lcMul31(Connection.Position, Transform);
-			if (std::isfinite(Position.x) && std::isfinite(Position.y) && std::isfinite(Position.z))
-				Endpoints.push_back({ Piece, { Connection.Type, Position, lcMul30(Connection.Direction, Transform) }, std::nullopt });
-		}
-	};
-
-	const lcPieceData* InsertData = InsertPiece ? InsertPiece->PieceData : nullptr;
-
-	std::vector<Endpoint> MovingEndpoints;
-
-	if (InsertPiece)
-	{
-		if (const lcConnectionInfo* Info = InsertPiece->PieceData->GetConnectionInfo().get())
-			AddEndpoints(MovingEndpoints, nullptr, *Info, InsertPiece->Transform);
-	}
-	else
-	{
-		for (const std::unique_ptr<lcPiece>& Piece : mPieces)
-		{
-			const lcConnectionInfo* Info = Piece->mPieceData->GetConnectionInfo().get();
-
-			if (Info && Piece->IsVisible(mCurrentStep) && Piece->IsSelected())
-				AddEndpoints(MovingEndpoints, Piece.get(), *Info, Piece->mModelWorld);
-		}
-	}
-
-	if (MovingEndpoints.empty())
-	{
-		DragState.Pair.reset();
-		return std::nullopt;
-	}
-
-	if (DragState.Model != this || DragState.Step != mCurrentStep || DragState.InsertData != InsertData)
-	{
-		DragState = lcConnectionDragState();
-		DragState.Model = this;
-		DragState.Step = mCurrentStep;
-		DragState.InsertData = InsertData;
-		DragState.HistoryRevision = InsertData ? GetCurrentHistoryRevision() : 0;
-
-		for (const std::unique_ptr<lcPiece>& Piece : mPieces)
-		{
-			const lcConnectionInfo* Info = Piece->mPieceData->GetConnectionInfo().get();
-
-			if (Info && Piece->IsVisible(mCurrentStep) && (InsertPiece || !Piece->IsSelected()))
-				AddEndpoints(DragState.Stationary, Piece.get(), *Info, Piece->mModelWorld);
-		}
-
-		std::stable_sort(DragState.Stationary.begin(), DragState.Stationary.end(), [](const Endpoint& A, const Endpoint& B)
-		{
-			return A.Connection.Position.x < B.Connection.Position.x;
-		});
-	}
-
-	return lcConnectionInfo::FindStudSnap(MovingEndpoints, MovingToProposed, Context, DragState);
-}
-
-std::vector<lcInsertPieceInfo> lcModel::GetTrainTrackSnapInfo(lcPiece* MovingPiece, const lcMatrix44& MovingTransform, const lcTrainTrackSnapContext& Context, float SnapDistance)
-{
-	const lcTrainTrackInfo* MovingTrackInfo = MovingPiece->mPieceData->GetTrainTrackInfo();
-
-	if (!MovingTrackInfo || !MovingPiece->IsSelected() || SnapDistance <= 0.0f || Context.LogicalViewportSize.x <= 0.0f || Context.LogicalViewportSize.y <= 0.0f)
-		return {};
-
-	UpdateSelectedPiecesTrainTrackConnections();
-
-	const std::vector<lcTrainTrackConnection>& MovingConnections = MovingTrackInfo->GetConnections();
-	float BestDistanceSquared = SnapDistance * SnapDistance;
-	std::vector<lcInsertPieceInfo> BestPieces;
-
-	for (const std::unique_ptr<lcPiece>& Piece : mPieces)
-	{
-		const lcTrainTrackInfo* TrackInfo = Piece->mPieceData->GetTrainTrackInfo();
-
-		if (Piece.get() == MovingPiece || Piece->IsSelected() || !Piece->IsVisible(mCurrentStep) || !TrackInfo)
-			continue;
-
-		const std::vector<lcTrainTrackConnection>& Connections = TrackInfo->GetConnections();
-		bool ConnectionsUpdated = false;
-
-		for (quint32 ConnectionIndex = 0; ConnectionIndex < Connections.size(); ConnectionIndex++)
-		{
-			const lcTrainTrackConnection& Connection = Connections[ConnectionIndex];
-
-			for (quint32 MovingIndex = 0; MovingIndex < MovingConnections.size(); MovingIndex++)
-			{
-				const lcTrainTrackConnection& MovingConnection = MovingConnections[MovingIndex];
-
-				if (MovingPiece->IsTrainTrackConnected(MovingIndex))
-					continue;
-
-				const std::optional<float> DistanceSquared = lcTrainTrackInfo::GetSnapDistanceSquared(Connection, Piece->mModelWorld, MovingConnection, MovingTransform, Context);
-
-				if (!DistanceSquared || DistanceSquared.value() >= BestDistanceSquared)
-					continue;
-
-				if (!ConnectionsUpdated)
-				{
-					UpdateTrainTrackConnections(Piece.get(), true);
-					ConnectionsUpdated = true;
-				}
-
-				if (Piece->IsTrainTrackConnected(ConnectionIndex))
-					continue;
-
-				std::vector<lcInsertPieceInfo> Pieces = lcTrainTrackInfo::GetConnectionPieceInfo(Piece.get(), ConnectionIndex, MovingPiece->mPieceData.Get(), MovingIndex, MovingPiece->GetColorIndex());
-
-				if (!Pieces.empty())
-				{
-					BestDistanceSquared = DistanceSquared.value();
-					BestPieces = std::move(Pieces);
-				}
-			}
-		}
-	}
-
-	return BestPieces;
-}
 
 void lcModel::UpdateSelectedPiecesTrainTrackConnections()
 {
@@ -3333,7 +3210,7 @@ void lcModel::UpdateSelectedPiecesTrainTrackConnections()
 	}
 }
 
-void lcModel::SetPreviewInsertPieceInfo(std::vector<lcInsertPieceInfo>&& PreviewInsertPieceInfo)
+void lcModel::SetPreviewInsertPieceInfo(std::vector<lcPlacementPieceInfo>&& PreviewInsertPieceInfo)
 {
 	lcPiecesLibrary* Library = lcGetPiecesLibrary();
 	std::vector<lcPieceDataRef> RequiredPieceData;
@@ -3342,7 +3219,7 @@ void lcModel::SetPreviewInsertPieceInfo(std::vector<lcInsertPieceInfo>&& Preview
 	RequiredPieceData.reserve(PreviewInsertPieceInfo.size());
 	PreviewPieces.reserve(PreviewInsertPieceInfo.size());
 
-	for (const lcInsertPieceInfo& InfoTransform : PreviewInsertPieceInfo)
+	for (const lcPlacementPieceInfo& InfoTransform : PreviewInsertPieceInfo)
 	{
 		PreviewPieces.emplace_back(InfoTransform);
 		Library->RequestPieceDataLoad(InfoTransform.PieceData, lcLoadPriority::Normal);
@@ -4789,7 +4666,7 @@ bool lcModel::GetVisiblePiecesBoundingBox(lcVector3& Min, lcVector3& Max) const
 
 	for (const std::unique_ptr<lcPiece>& Piece : mPieces)
 	{
-		if (Piece->IsSelected() || Piece->IsVisible(mCurrentStep))
+		if (Piece->IsVisibleInEditor(mCurrentStep))
 		{
 			Piece->CompareBoundingBox(Min, Max);
 			Valid = true;
@@ -4817,7 +4694,7 @@ std::vector<lcVector3> lcModel::GetPiecesBoundingBoxPoints(lcGeometryBoundsMode 
 	}
 
 	for (const std::unique_ptr<lcPiece>& Piece : mPieces)
-		if (Piece->IsSelected() || Piece->IsVisible(mCurrentStep))
+		if (Piece->IsVisibleInEditor(mCurrentStep))
 			Piece->SubModelAddBoundingBoxPoints(lcMatrix44Identity(), Points, Mode);
 
 	return Points;
@@ -5599,7 +5476,7 @@ bool lcModel::InsertPieceToolClicked()
 
 		if (!PieceData)
 		{
-			SetPreviewInsertPieceInfo(std::vector<lcInsertPieceInfo>());
+			SetPreviewInsertPieceInfo(std::vector<lcPlacementPieceInfo>());
 			return false;
 		}
 
@@ -5622,7 +5499,7 @@ bool lcModel::InsertPieceToolClicked()
 		AddPiece(Piece);
 	}
 
-	SetPreviewInsertPieceInfo(std::vector<lcInsertPieceInfo>());
+	SetPreviewInsertPieceInfo(std::vector<lcPlacementPieceInfo>());
 
 	EndEditHistory();
 
@@ -5734,9 +5611,11 @@ void lcModel::ApplyMoveTool(const lcVector3& Distance, const lcVector3& PieceDis
 	UpdateAllViews();
 }
 
-void lcModel::UpdateFreeMoveTool(lcPiece* MousePiece, const lcMatrix44& StartTransform, const lcMatrix44& NewTransform, bool IsConnection, bool AlternateButtonDrag, bool UsePlacementTransform)
+void lcModel::UpdateFreeMoveTool(lcPiece* MousePiece, const lcMatrix44& StartTransform, const lcPlacementResult& Placement, bool AlternateButtonDrag)
 {
-	const lcMatrix33 NewRotation = (IsConnection || UsePlacementTransform) ? lcMatrix33(NewTransform) : lcMatrix33(StartTransform);
+	const lcMatrix44& NewTransform = Placement.PrimaryPiece.Transform;
+	const lcPlacementResultMode ResultMode = Placement.ResultMode;
+	const lcMatrix33 NewRotation = ResultMode == lcPlacementResultMode::Grid ? lcMatrix33(StartTransform) : lcMatrix33(NewTransform);
 	const lcMatrix33 CurrentRotation = lcMatrix33(MousePiece->mModelWorld);
 	const bool TrackDrag = MousePiece->mPieceData->GetTrainTrackInfo() != nullptr;
 	bool RotationChanged = !lcMatrix33Similar(CurrentRotation, NewRotation);
@@ -5750,20 +5629,20 @@ void lcModel::UpdateFreeMoveTool(lcPiece* MousePiece, const lcMatrix44& StartTra
 
 	const lcVector3 StartPosition = StartTransform.GetTranslation();
 	const lcVector3 RequestedPosition = NewTransform.GetTranslation();
-	const bool UseOriginalGrid = !IsConnection && !UsePlacementTransform && !AlternateButtonDrag &&
+	const bool UseOriginalGrid = ResultMode == lcPlacementResultMode::Grid && !AlternateButtonDrag &&
 		!gMainWindow->GetSeparateTransform() && !TrackDrag;
 	const lcVector3 NewPosition = UseOriginalGrid ? StartPosition + SnapPosition(RequestedPosition - StartPosition) : RequestedPosition;
 
-	if (!IsConnection && !RotationChanged && (UsePlacementTransform || UseOriginalGrid))
+	if (!RotationChanged && (ResultMode == lcPlacementResultMode::PlacementTransform || UseOriginalGrid))
 	{
 		ApplyMoveTool(RequestedPosition - StartPosition, NewPosition - MousePiece->mModelWorld.GetTranslation(), false, AlternateButtonDrag);
 		return;
 	}
 
-	if (IsConnection || RotationChanged)
+	if (ResultMode == lcPlacementResultMode::Connection || ResultMode == lcPlacementResultMode::TrainTrackConnection || RotationChanged)
 	{
 		const lcVector3 Distance = NewPosition - MousePiece->mModelWorld.GetTranslation();
-		const bool ApplyRotation = RotationChanged || !UsePlacementTransform;
+		const bool ApplyRotation = RotationChanged || ResultMode == lcPlacementResultMode::TrainTrackConnection;
 
 		lcMatrix33 RotationMatrix = lcMul(lcMatrix33AffineInverse(CurrentRotation), NewRotation);
 

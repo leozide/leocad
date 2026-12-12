@@ -72,6 +72,17 @@ https://www.leocad.org/docs/tutorial1.html to learn how to use LeoCAD.
   https://github.com/leozide/leocad/releases/tag/continuous
 
 
+# Third Party Libraries
+
+Official LeoCAD packages include external parts and connections libraries.
+
+- LDraw Parts Library (CC BY 2.0):
+  https://www.ldraw.org/
+
+- LDCad Shadow Library (CC BY-SA 4.0):
+  https://github.com/RolandMelkert/LDCadShadowLibrary
+
+
 # Legal Disclaimer
 
 LEGO(R) is a trademark of the LEGO Group of companies which does not sponsor,

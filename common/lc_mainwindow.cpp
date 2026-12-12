@@ -1,6 +1,5 @@
 #include "lc_global.h"
 #include "lc_mainwindow.h"
-#include <QPrintDialog>
 #include <QPrintPreviewDialog>
 #include "lc_partselectionwidget.h"
 #include "lc_thumbnailmanager.h"
@@ -584,16 +583,20 @@ void lcMainWindow::CreateMenus()
 
 void lcMainWindow::CreateToolBars()
 {
+	QAction* SelectionModeAction = new QAction(tr("Selection Mode"), this);
+
 	mSelectionModeMenu = new QMenu(tr("Selection Mode"), this);
+
 	for (int ModeIdx = LC_EDIT_SELECTION_MODE_FIRST; ModeIdx <= LC_EDIT_SELECTION_MODE_LAST; ModeIdx++)
 		mSelectionModeMenu->addAction(mActions[ModeIdx]);
 
-	QAction* SelectionModeAction = new QAction(tr("Selection Mode"), this);
 	SelectionModeAction->setStatusTip(tr("Change selection mode"));
 	SelectionModeAction->setToolTip(tr("Choose which related pieces are included when selecting a piece."));
 	SelectionModeAction->setWhatsThis(tr("<p><b>Selection Mode</b></p><p>Choose the rule applied when you pick a piece in the model view. Single selects that piece; the other modes include matching piece types, matching colors, or both. For example, color selection lets you pick matching red pieces without selecting each one separately.</p>"));
 	SelectionModeAction->setIcon(QIcon(":/resources/action_select.png"));
 	SelectionModeAction->setMenu(mSelectionModeMenu);
+
+	QAction* TransformAction = new QAction(tr("Transform"), this);
 
 	mTransformMenu = new QMenu(tr("Transform"), this);
 	mTransformMenu->addAction(mActions[LC_EDIT_TRANSFORM_RELATIVE]);
@@ -602,7 +605,6 @@ void lcMainWindow::CreateToolBars()
 	mTransformMenu->addAction(mActions[LC_EDIT_TRANSFORM_TOGETHER]);
 	mTransformMenu->addAction(mActions[LC_EDIT_TRANSFORM_SEPARATELY]);
 
-	QAction* TransformAction = new QAction(tr("Transform"), this);
 	TransformAction->setStatusTip(tr("Transform Options"));
 	TransformAction->setToolTip(tr("Choose coordinate axes and whether selected pieces rotate together."));
 	TransformAction->setWhatsThis(tr("<p><b>Transform Options</b></p><p>Choose the axes and pivot used for interactive transforms. Relative Transforms uses the focused object's orientation, so movement along X follows that object's local X axis. Absolute Transforms uses the model axes. Rotate Together rotates the selection around a shared pivot; Rotate Separately rotates each piece around its own origin.</p>"));
@@ -1073,6 +1075,9 @@ void lcMainWindow::UpdateAssets()
 		Model->UpdatePieceData(UpdatedModels);
 
 	UpdateTimeline(false, true);
+
+	if (lcView* View = GetActiveView())
+		View->RefreshConnectionPlacement();
 
 	lcView::UpdateProjectViews(Project);
 

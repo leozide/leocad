@@ -4,7 +4,8 @@
 #include "lc_blenderpreferences.h"
 #include "lc_commandline.h"
 #include "lc_colors.h"
-#include "lc_connectioninfo.h"
+#include "lc_placement.h"
+#include "lc_connectionloader.h"
 #include "lc_context.h"
 #include "lc_findreplacewidget.h"
 #include "lc_library.h"
@@ -68,25 +69,52 @@ struct lcModelInstanceTestSleepers
 	~lcModelInstanceTestSleepers() { lcModelInstanceTestTrackInfo::mSleepers = std::move(Previous); }
 };
 
+static std::optional<lcPreviewInsertPieceInfo> UpdateInsertPreview(lcMainWindow* Window, lcView* View, lcModel* Model, const lcPieceDataRef& PieceData)
+{
+	Window->SetInsertPieceData(PieceData.Get());
+	View->UpdatePiecePreview();
+	const std::vector<lcPreviewInsertPieceInfo>& Preview = Model->GetPreviewInsertPieceInfo();
+	return Preview.empty() ? std::nullopt : std::optional<lcPreviewInsertPieceInfo>(Preview.back());
+}
+
+static std::optional<lcPreviewInsertPieceInfo> UpdateInsertPreview(lcMainWindow& Window, lcView* View, lcModel* Model, const lcPieceDataRef& PieceData)
+{
+	return UpdateInsertPreview(&Window, View, Model, PieceData);
+}
+
+static bool HasConnectionPlacement(const std::optional<lcPreviewInsertPieceInfo>& Placement)
+{
+	return Placement && !lcMatrix33Similar(lcMatrix33(Placement->Transform), lcMatrix33Identity());
+}
+
 class lcModelInstanceTests : public QObject
 {
 	Q_OBJECT
 
 private slots:
-	void ConnectionPartParsing();
-	void ConnectionPartRejectsInvalidData();
-	void ConnectionArchiveLoadAndValidation();
+	void ConnectionCompatibility();
+	void PlacementResultsPreservePrimaryAndPreviewOrder();
+	void ConnectionPlacementRefreshesPublishedConnections();
+	void FileIntegerWriteCounts();
+	void FileStringRejectsTruncatedPayload();
+	void AxleConnectionPlacementThroughBore();
+	void TechnicPinConnectionPlacementThroughBore();
 	void PatternConnectionsPublishWithMesh();
+	void ConnectionsPublishWithMesh();
+	void ConnectionsWithCachedMesh();
+	void ConnectionsWithArchiveCacheInvalidation();
+	void ConnectionsLargeGrid();
+	void ConnectionsDeepReferences();
 	void StudDragAcceptance_data();
 	void StudDragAcceptance();
+	void TerminalStudPlacement();
 	void StudDragOccupiedContact();
+	void StudDragIncludesSelectedPieceOutsideStep();
+	void ConnectionInsertionTracksEditorVisibility();
+	void ConnectionInsertionRefreshesAfterMergedMoves();
 	void StudDragShallowViewRetention();
 	void StudDragTurnsForMoreContacts();
-	void StudDragTurnStaysOnFace();
-	void StudDragTurnRespectsScreenLimits();
-	void StudDragTurnRetainsAtSnappedGrab();
 	void StudDragTurnRetainsInAngledView();
-	void StudDragTurnLimitsAlternateTranslation();
 	void StudDragBaseplateBenchmark();
 	void StudDragBaseplateViewBenchmark();
 	void AssetLoaderIndependentBuilds();
@@ -123,6 +151,8 @@ private slots:
 	void TrainTrackScreenSnap();
 	void TrainTrackSnapDepth_data();
 	void TrainTrackSnapDepth();
+	void TrainTrackDragPlacementSubmodelRotation();
+	void FreeMovePlacementModes();
 	void TrainTrackDragMovement();
 	void TrainTrackDragView_data();
 	void TrainTrackDragView();
@@ -166,6 +196,7 @@ private slots:
 
 private:
 	static QByteArray CreateAddonArchive(const QByteArray& Name, const QByteArray& Data, quint32 Mode, quint32 DeclaredSize, bool BadCrc, bool Deflated);
+	static QByteArray CreateArchive(const std::map<QByteArray, QByteArray>& Files);
 	void SeparateRotations(lcMainWindow* Window, lcModel* Model);
 	void CameraContexts(lcMainWindow* Window, lcView* View, lcModel* Main, lcModel* A, lcModel* B);
 };
@@ -208,50 +239,182 @@ QByteArray lcModelInstanceTests::CreateAddonArchive(const QByteArray& Name, cons
 	return Zip;
 }
 
-class lcModelInstanceTestConnectionInfo : public lcConnectionInfo
+QByteArray lcModelInstanceTests::CreateArchive(const std::map<QByteArray, QByteArray>& Files)
 {
-public:
-	using lcConnectionInfo::ParsePart;
-};
+	struct Entry
+	{
+		QByteArray Name;
+		QByteArray Data;
+		quint32 Crc;
+		quint32 Offset;
+	};
 
-void lcModelInstanceTests::ConnectionPartParsing()
-{
-	const QByteArray Data = R"({"part":"3009.dat","version":3,"connections":[{"type":"stud_male","position":[10,20,30],"direction":[0,-1,0]}]})";
-	std::vector<lcConnectionPoint> Connections;
-	QVERIFY(lcModelInstanceTestConnectionInfo::ParsePart(Data, "3009.dat", 1, Connections));
-	QCOMPARE(static_cast<int>(Connections.size()), 1);
-	QCOMPARE(Connections[0].Type, lcConnectionType::StudMale);
-	QCOMPARE(Connections[0].Position.x, 10.0f);
-	QCOMPARE(Connections[0].Position.y, 30.0f);
-	QCOMPARE(Connections[0].Position.z, -20.0f);
-	QCOMPARE(Connections[0].Direction.x, 0.0f);
-	QCOMPARE(Connections[0].Direction.y, 0.0f);
-	QCOMPARE(Connections[0].Direction.z, 1.0f);
+	QByteArray Zip;
+	QDataStream Stream(&Zip, QIODevice::WriteOnly);
+	Stream.setByteOrder(QDataStream::LittleEndian);
+	std::vector<Entry> Entries;
 
-	QVERIFY(lcModelInstanceTestConnectionInfo::ParsePart(R"({"part":"3009.dat","version":3,"connections":[]})", "3009.dat", 0, Connections));
-	QVERIFY(Connections.empty());
+	for (const auto& [Name, Data] : Files)
+	{
+		quint32 Crc = 0xffffffff;
+		for (unsigned char Byte : Data)
+		{
+			Crc ^= Byte;
+			for (int Bit = 0; Bit < 8; Bit++)
+				Crc = (Crc >> 1) ^ (0xedb88320u & (0u - (Crc & 1u)));
+		}
+		Crc ^= 0xffffffff;
+
+		const quint32 Offset = static_cast<quint32>(Zip.size());
+		Stream << quint32(0x04034b50) << quint16(20) << quint16(0) << quint16(0) << quint32(0)
+			<< Crc << quint32(Data.size()) << quint32(Data.size()) << quint16(Name.size()) << quint16(0);
+		Stream.writeRawData(Name.constData(), Name.size());
+		Stream.writeRawData(Data.constData(), Data.size());
+		Entries.push_back({ Name, Data, Crc, Offset });
+	}
+
+	const quint32 CentralOffset = static_cast<quint32>(Zip.size());
+	for (const Entry& Item : Entries)
+	{
+		Stream << quint32(0x02014b50) << quint16(0x0314) << quint16(20) << quint16(0) << quint16(0) << quint32(0)
+			<< Item.Crc << quint32(Item.Data.size()) << quint32(Item.Data.size()) << quint16(Item.Name.size())
+			<< quint16(0) << quint16(0) << quint16(0) << quint16(0) << (quint32(0100644) << 16) << Item.Offset;
+		Stream.writeRawData(Item.Name.constData(), Item.Name.size());
+	}
+
+	const quint32 CentralSize = static_cast<quint32>(Zip.size()) - CentralOffset;
+	Stream << quint32(0x06054b50) << quint16(0) << quint16(0) << quint16(Entries.size()) << quint16(Entries.size())
+		<< CentralSize << CentralOffset << quint16(0);
+	return Zip;
 }
 
-void lcModelInstanceTests::ConnectionPartRejectsInvalidData()
+void lcModelInstanceTests::PlacementResultsPreservePrimaryAndPreviewOrder()
 {
-	std::vector<lcConnectionPoint> Connections;
-	QVERIFY(!lcModelInstanceTestConnectionInfo::ParsePart(R"({"part":"3009.dat","version":2,"connections":[]})", "3009.dat", 0, Connections));
-	QVERIFY(!lcModelInstanceTestConnectionInfo::ParsePart(R"({"part":"3009.dat","version":3,"variants":[],"connections":[]})", "3009.dat", 0, Connections));
-	QVERIFY(!lcModelInstanceTestConnectionInfo::ParsePart(R"({"part":"3009.dat","version":3,"connections":[{"type":"stud_male","position":[0,0,0],"direction":[0,0,0]}]})", "3009.dat", 1, Connections));
-	QVERIFY(!lcModelInstanceTestConnectionInfo::ParsePart(R"({"part":"3009.dat","version":3,"connections":[{"type":"stud_male","position":[0,0,1e999],"direction":[0,-1,0]}]})", "3009.dat", 1, Connections));
+	std::vector<lcPlacementPieceInfo> OrderedPieces
+	{
+		{ nullptr, lcMatrix44Translation(lcVector3(1, 0, 0)), 11 },
+		{ nullptr, lcMatrix44Translation(lcVector3(2, 0, 0)), 22 },
+		{ nullptr, lcMatrix44Translation(lcVector3(3, 0, 0)), 33 }
+	};
+	const std::optional<lcPlacementResult> Placement = lcPlacementResult::FromOrderedPieces(std::move(OrderedPieces), lcPlacementResultMode::TrainTrackConnection);
+	QVERIFY(Placement);
+	QCOMPARE(Placement->PrimaryPiece.ColorIndex, 33);
+	QCOMPARE(Placement->PrimaryPiece.Transform.GetTranslation().x, 3.0f);
+	QCOMPARE(Placement->AdditionalPieces.size(), size_t(2));
+	QCOMPARE(Placement->AdditionalPieces[0].ColorIndex, 11);
+	QCOMPARE(Placement->AdditionalPieces[1].ColorIndex, 22);
+	QCOMPARE(Placement->GetPreviewPieces(false).size(), size_t(2));
+	QCOMPARE(Placement->GetPreviewPieces(true).size(), size_t(3));
+	const std::vector<lcPlacementPieceInfo> InsertPreview = Placement->GetPreviewPieces(true);
+	QCOMPARE(InsertPreview[0].ColorIndex, 11);
+	QCOMPARE(InsertPreview[1].ColorIndex, 22);
+	QCOMPARE(InsertPreview[2].ColorIndex, 33);
+	QVERIFY(!lcPlacementResult::FromOrderedPieces({}, lcPlacementResultMode::TrainTrackConnection));
 }
 
-void lcModelInstanceTests::ConnectionArchiveLoadAndValidation()
+void lcModelInstanceTests::ConnectionCompatibility()
 {
-	lcPiecesLibrary* Library = lcGetPiecesLibrary();
-	QVERIFY(Library->LoadBuiltinPieceLibrary());
+	using Profile = lcCylinderConnection::SectionProfile;
+	using Caps = lcCylinderConnection::CylinderCaps;
 
-	const lcPieceData* PieceData = Library->FindPieceData("3009.dat", nullptr);
-	QVERIFY(PieceData);
+	const auto Check = [](const lcConnection& First, const lcConnection& Second, bool Expected)
+	{
+		QCOMPARE(First.IsCompatibleWith(Second), Expected);
+		QCOMPARE(Second.IsCompatibleWith(First), Expected);
+	};
+	lcConnection Male, Female;
+	Male.Shape = lcCylinderConnection{ { { Profile::Round, 8, 2 }, { Profile::Round, 6, 16 }, { Profile::FlexPrevious, 6.25f, 2 } },
+		lcConnectionGender::Male, Caps::A };
+	Female.Shape = lcCylinderConnection{ { { Profile::Round, 8, 2 }, { Profile::Round, 6, 16 }, { Profile::Round, 8, 2 } },
+		lcConnectionGender::Female, Caps::None, true, true };
+	Check(Male, Female, true);
 
-	const lcConnectionInfo* ConnectionInfo = PieceData->GetConnectionInfo().get();
-	QVERIFY(ConnectionInfo);
-	QCOMPARE(static_cast<int>(ConnectionInfo->GetConnections().size()), 12);
+	lcConnection Axle;
+	Axle.Shape = lcCylinderConnection{ { { Profile::Axle, 6, 80 } }, lcConnectionGender::Male, Caps::None, true, true };
+	Check(Axle, Female, true);
+	const std::vector<lcConnectionMating> AxleMatings = Axle.GetMatings(Female);
+	QCOMPARE(AxleMatings.size(), size_t(2));
+	for (const lcConnectionMating& Mating : AxleMatings)
+	{
+		QVERIFY(Mating.TravelOnFirst);
+		QCOMPARE(Mating.Travel, 30.0f);
+	}
+	std::get<lcCylinderConnection>(Female.Shape).Sections[0].Radius = 5.5f;
+	Check(Axle, Female, false);
+	std::get<lcCylinderConnection>(Female.Shape).Sections[0].Radius = 8.0f;
+	std::get<lcCylinderConnection>(Female.Shape).Sections[1].Radius = 7.0f;
+	Check(Axle, Female, false);
+	std::get<lcCylinderConnection>(Female.Shape).Sections[1].Radius = 6.0f;
+
+	std::get<lcCylinderConnection>(Female.Shape).Sections[1].Profile = Profile::Axle;
+	Check(Male, Female, false);
+	std::get<lcCylinderConnection>(Female.Shape).Sections[1].Profile = Profile::Round;
+	Female.Scale.z = 1.2f;
+	Check(Male, Female, false);
+	Female.Scale.z = 1.0f;
+
+	lcConnection ShortBore = Female;
+	std::get<lcCylinderConnection>(ShortBore.Shape).Sections.pop_back();
+	Check(Male, ShortBore, true); // The tip can also expand beyond an open exit.
+
+	std::get<lcCylinderConnection>(Female.Shape).Caps = Caps::Both;
+	Check(Male, Female, false);
+	Check(Male, Male, false);
+
+	Male.Shape = lcCylinderConnection{ { { Profile::Round, 6, 4 } }, lcConnectionGender::Male, Caps::A };
+	Female.Shape = lcCylinderConnection{ { { Profile::Square, 6, 20 } }, lcConnectionGender::Female, Caps::B };
+	Check(Male, Female, true);
+	Female.Scale.x = 0.9f;
+	Check(Male, Female, false);
+	Female.Scale.x = 1.0f;
+
+	lcConnection Clip, Bar;
+	Clip.Shape = lcClipConnection{ 4, 8, true, true };
+	Bar.Shape = lcCylinderConnection{ { { Profile::Round, 5, 2 }, { Profile::Round, 4, 80 }, { Profile::Round, 5, 2 } },
+		lcConnectionGender::Male, Caps::Both, true };
+	Check(Clip, Bar, true);
+	std::get<lcCylinderConnection>(Bar.Shape).Sections[1].Length = 7;
+	Check(Clip, Bar, false);
+	std::get<lcCylinderConnection>(Bar.Shape).Sections[1].Length = 80;
+	std::get<lcCylinderConnection>(Bar.Shape).Gender = lcConnectionGender::Female;
+	Check(Clip, Bar, false);
+	Check(Clip, Clip, false);
+
+	lcConnection Fork, Finger;
+	Fork.Group = Finger.Group = "lckHng";
+	Fork.Shape = lcFingersConnection{ { 4.5f, 8, 4.5f }, 6 };
+	Finger.Shape = lcFingersConnection{ { 8 }, 6 };
+	Check(Fork, Finger, true);
+	std::get<lcFingersConnection>(Finger.Shape).Widths.front() = 7;
+	Check(Fork, Finger, false);
+	std::get<lcFingersConnection>(Finger.Shape).Widths.front() = 8;
+	Finger.Group = "other";
+	Check(Fork, Finger, false);
+	Check(Fork, Male, false);
+	Check(Fork, Clip, false);
+
+	using Bounds = lcGenericConnection::Bounds;
+	lcConnection Ball, Socket;
+	Ball.Group = Socket.Group = "techBallJnt";
+	Ball.Shape = lcGenericConnection{ Bounds::Sphere, lcVector3(12.7f, 0, 0), lcConnectionGender::Male, "shape", "free" };
+	Socket.Shape = lcGenericConnection{ Bounds::Sphere, lcVector3(12.7f, 0, 0), lcConnectionGender::Female, "size", "free" };
+	// Authored frames do not affect compatibility.
+	Ball.Frame = lcMatrix44Translation(lcVector3(300, -100, 90));
+	Check(Ball, Socket, true);
+	std::get<lcGenericConnection>(Socket.Shape).Dimensions.x = 8;
+	Check(Ball, Socket, false);
+	std::get<lcGenericConnection>(Socket.Shape).MatchRule = "shape";
+	Check(Ball, Socket, true);
+	std::get<lcGenericConnection>(Socket.Shape).BoundsShape = Bounds::Cube;
+	Check(Ball, Socket, false);
+	std::get<lcGenericConnection>(Socket.Shape).MatchRule = "group";
+	std::get<lcGenericConnection>(Ball.Shape).MatchRule = "group";
+	Check(Ball, Socket, true);
+	Socket.Group = "other";
+	Check(Ball, Socket, false);
+	Check(Ball, Male, false);
+	Check(Ball, Clip, false);
+	Check(Ball, Fork, false);
 }
 
 void lcModelInstanceTests::PatternConnectionsPublishWithMesh()
@@ -273,29 +436,519 @@ void lcModelInstanceTests::PatternConnectionsPublishWithMesh()
 	QVERIFY(QDir(Directory.path()).mkpath("parts"));
 	QVERIFY(QDir(Directory.path()).mkpath("p"));
 
-	for (const QString& Name : { QStringLiteral("3009.dat"), QStringLiteral("3009p01.dat"), QStringLiteral("3009p01d01.dat") })
+	const QByteArray Geometry = "0 Connection test\n3 16 0 0 0 1 0 0 0 1 0\n";
+	const QByteArray Reference = "1 16 12 0 0 1 0 0 0 1 0 0 0 1 body.dat\n";
+	const QByteArray Patch = "0 !LDCAD SNAP_CYL [secs=R 6 4]\n";
+	const std::map<QString, QByteArray> Files = {
+		{ "parts/3009.dat", Geometry + Reference },
+		{ "parts/3009p01.dat", Geometry },
+		{ "parts/3009p01d01.dat", Geometry + Reference },
+		{ "p/body.dat", Geometry },
+		{ "shadow.bin", CreateAddonArchive("p/body.dat", Patch, 0100644, Patch.size(), false, false) }
+	};
+	for (const auto& [Name, Content] : Files)
 	{
-		QFile File(Directory.filePath(QStringLiteral("parts/") + Name));
+		QFile File(Directory.filePath(Name));
 		QVERIFY(File.open(QIODevice::WriteOnly));
-		QVERIFY(File.write("0 Connection test\n3 16 0 0 0 1 0 0 0 1 0\n") > 0);
+		QCOMPARE(File.write(Content), static_cast<qint64>(Content.size()));
 	}
 
 	lcPiecesLibrary* Library = Scope.Library.get();
 	QVERIFY(Library->Load(Directory.path(), false, false));
 	const lcPieceData* Base = Library->FindPieceData("3009.dat", nullptr);
-	const lcPieceData* Parent = Library->FindPieceData("3009p01.dat", nullptr);
 	const lcPieceDataRef Variant = Library->AcquirePieceData("3009p01d01.dat", nullptr, lcAcquirePieceDataFlag::None);
+	const lcPieceDataRef Parent = Library->AcquirePieceData("3009p01.dat", nullptr, lcAcquirePieceDataFlag::None);
 	QVERIFY(Base && Parent && Variant);
-	QVERIFY(Base->GetConnectionInfo());
-	QVERIFY(!Parent->GetConnectionInfo());
-	QVERIFY(!Variant->GetConnectionInfo());
-	QCOMPARE(Variant->GetPatternParentId(), std::string("3009P01.DAT"));
-
+	QVERIFY(Variant->GetConnections().empty());
 	QVERIFY(Library->WaitForPieceData(Variant));
-	QCOMPARE(Variant->GetConnectionInfo().get(), Base->GetConnectionInfo().get());
-	QVERIFY(!Parent->GetConnectionInfo());
-	QVERIFY(!Parent->GetMesh());
+	QCOMPARE(Variant->GetConnections().size(), size_t(1));
+	QCOMPARE(Variant->GetConnections().front().Frame.GetTranslation().x, 12.0f);
+
+	QVERIFY(Library->WaitForPieceData(Parent));
+	QVERIFY(Parent->GetMesh());
+	QVERIFY(Parent->GetConnections().empty());
 	QVERIFY(!Base->GetMesh());
+}
+
+void lcModelInstanceTests::ConnectionsPublishWithMesh()
+{
+	struct ScopedLibrary
+	{
+		lcPiecesLibrary* Previous = gApplication->mLibrary;
+		std::unique_ptr<lcPiecesLibrary> Library = std::make_unique<lcPiecesLibrary>(lcStudStyle::Plain, false);
+		ScopedLibrary() { gApplication->mLibrary = Library.get(); }
+		~ScopedLibrary()
+		{
+			Library.reset();
+			gApplication->mLibrary = Previous;
+		}
+	} Scope;
+
+	QTemporaryDir Directory;
+	QVERIFY(Directory.isValid());
+	QVERIFY(QDir(Directory.path()).mkpath("parts/s"));
+	QVERIFY(QDir(Directory.path()).mkpath("p"));
+
+	const QByteArray Patch = "0 !LDCAD SNAP_CYL [id=pin] [gender=F] [caps=one] [scale=YOnly] [secs=R 6 4 _L 6.25 2] [pos=1 0 0]\n";
+	const std::map<QString, QByteArray> Files = {
+		{ "parts/shape.dat", "0 Shadow test\n"
+			"0 !TEXMAP START PLANAR 0 0 0 1 0 0 0 1 0 shadow-test.png\n"
+			"0 !: 1 16 10 0 0 1 0 0 0 1 0 0 0 1 s\\body.dat\n"
+			"0 !TEXMAP FALLBACK\n"
+			"1 16 70 0 0 1 0 0 0 1 0 0 0 1 s\\body.dat\n"
+			"0 !TEXMAP END\n"
+			"0 !LDCAD SNAP_CLEAR [id=discard]\n"
+			"0 !LDCAD SNAP_INCL [ref=pin.dat] [id=duplicate] [grid=C 2 1 20 0]\n"
+			"0 !LDCAD SNAP_CLEAR [id=duplicate]\n"
+			"0 !LDCAD SNAP_INCL [ref=pin.dat] [scale=0 1 1] [grid=C 10000 1 20 0]\n"
+			"0 !LDCAD SNAP_INCL [ref=pin.dat] [pos=0 10 0] [ori=0 1 0 -1 0 0 0 0 1] [grid=1 C 2 1 0 6 0] [slide=true]\n"
+			"0 !LDCAD SNAP_FGR [genderOfs=F] [seq=4.5 8 4.5]\n"
+			"0 !LDCAD SNAP_GEN [group=joint] [bounding=sph 8] [match=size] [placement=free]\n"
+			"0 !LDCAD SNAP_GEN [bounding=box 1 2 3]\n" },
+		{ "parts/s/body.dat", "0 Body\n1 16 0 4 0 -1 0 0 0 2 0 0 0 1 pin.dat\n"
+			"0 !LDCAD SNAP_CLP [radius=4] [length=8] [center=true] [ori=-1 0 0 0 0 1 0 -1 0]\n" },
+		{ "p/pin.dat", "0 Pin\n3 16 0 0 0 1 0 0 0 1 0\n"
+			"0 !LDCAD SNAP_CYL [id=discard] [scale=YOnly] [secs=R 2 3]\n" },
+		{ "shadow.bin", CreateAddonArchive("p/pin.dat", Patch, 0100644, Patch.size(), false, false) }
+	};
+
+	for (const auto& [Name, Content] : Files)
+	{
+		QFile File(Directory.filePath(Name));
+		QVERIFY(File.open(QIODevice::WriteOnly));
+		QCOMPARE(File.write(Content), static_cast<qint64>(Content.size()));
+	}
+
+	lcPiecesLibrary* Library = Scope.Library.get();
+	QVERIFY(Library->Load(Directory.path(), false, false));
+	lcDiskFile PreferredFile(Directory.filePath("parts/shape.dat"));
+	QVERIFY(PreferredFile.Open(QIODevice::ReadOnly));
+	const lcConnections Preferred = lcConnectionLoader(*Library).Load(PreferredFile, QStringLiteral("parts/shape.dat"), {});
+	QCOMPARE(Preferred.size(), size_t(7));
+	QCOMPARE(Preferred.front().Frame.GetTranslation().x, 9.0f);
+
+	const lcPieceDataRef Piece = Library->AcquirePieceData("shape.dat", nullptr, lcAcquirePieceDataFlag::None);
+	QVERIFY(Piece);
+	QVERIFY(Library->WaitForPieceData(Piece));
+
+	// The primary branch is at X=10. Only the fallback at X=70 is rendered.
+	QVERIFY(Piece->GetBoundingBox().Min.x > 60.0f);
+	const lcConnections& Connections = Piece->GetConnections();
+	QCOMPARE(static_cast<int>(Connections.size()), 7);
+	const lcConnection& Inherited = Connections[0];
+	QCOMPARE(Inherited.Frame.GetTranslation().x, 69.0f);
+	QCOMPARE(Inherited.Frame.GetTranslation().z, -4.0f);
+	QCOMPARE(Inherited.Frame.Determinant(), 1.0f);
+	QCOMPARE(Inherited.Scale.y, 1.0f);
+	QCOMPARE(Inherited.Scale.z, 2.0f);
+	const lcCylinderConnection* Cylinder = std::get_if<lcCylinderConnection>(&Inherited.Shape);
+	QVERIFY(Cylinder);
+	QCOMPARE(Cylinder->Gender, lcConnectionGender::Female);
+	QCOMPARE(Cylinder->Caps, lcCylinderConnection::CylinderCaps::B);
+	QCOMPARE(static_cast<int>(Cylinder->Sections.size()), 2);
+	QCOMPARE(Cylinder->Sections[1].Profile, lcCylinderConnection::SectionProfile::FlexPrevious);
+	QCOMPARE(Cylinder->Sections[1].Radius, 6.25f);
+
+	const lcConnection& Clip = Connections[1];
+	QVERIFY(std::get<lcClipConnection>(Clip.Shape).Centered);
+	QCOMPARE(Clip.Frame.Determinant(), -1.0f);
+	QCOMPARE(Clip.Frame.GetTranslation().x, 70.0f);
+	QCOMPARE(Connections[2].Frame.GetTranslation().x, -3.0f);
+	QCOMPARE(Connections[3].Frame.GetTranslation().x, 3.0f);
+	QCOMPARE(Connections[2].Frame.GetTranslation().z, -9.0f);
+	QCOMPARE(Connections[3].Frame.GetTranslation().z, -9.0f);
+	QVERIFY(std::get<lcCylinderConnection>(Connections[2].Shape).Sliding);
+	const lcFingersConnection& Fingers = std::get<lcFingersConnection>(Connections[4].Shape);
+	QVERIFY(Fingers.Centered);
+	QCOMPARE(Fingers.FirstGender, lcConnectionGender::Female);
+	QCOMPARE(Fingers.Widths[1], 8.0f);
+	const lcGenericConnection& Generic = std::get<lcGenericConnection>(Connections[5].Shape);
+	QCOMPARE(Generic.BoundsShape, lcGenericConnection::Bounds::Sphere);
+	QCOMPARE(Generic.Dimensions.x, 8.0f);
+	QCOMPARE(Generic.MatchRule, std::string("size"));
+	QCOMPARE(Generic.PlacementMode, std::string("free"));
+	const lcGenericConnection& Box = std::get<lcGenericConnection>(Connections[6].Shape);
+	QCOMPARE(Box.BoundsShape, lcGenericConnection::Bounds::Box);
+	QCOMPARE(Box.Dimensions.x, 1.0f);
+	QCOMPARE(Box.Dimensions.y, 3.0f);
+	QCOMPARE(Box.Dimensions.z, 2.0f);
+}
+
+void lcModelInstanceTests::ConnectionsWithCachedMesh()
+{
+	class CacheLibrary : public lcPiecesLibrary
+	{
+	public:
+		explicit CacheLibrary(const QString& CachePath) : lcPiecesLibrary(lcStudStyle::Plain, false)
+		{
+			mCachePath = CachePath;
+		}
+
+		using lcPiecesLibrary::BuildPieceData;
+		using lcPiecesLibrary::SnapshotPieceDataSource;
+		using lcPiecesLibrary::Unload;
+	};
+
+	QTemporaryDir Directory;
+	QVERIFY(Directory.isValid());
+	QVERIFY(QDir(Directory.path()).mkpath("cache"));
+
+	struct ScopedLibrary
+	{
+		lcPiecesLibrary* Previous = gApplication->mLibrary;
+		std::unique_ptr<CacheLibrary> Library;
+		explicit ScopedLibrary(const QString& CachePath) : Library(std::make_unique<CacheLibrary>(CachePath)) { gApplication->mLibrary = Library.get(); }
+		~ScopedLibrary()
+		{
+			Library.reset();
+			gApplication->mLibrary = Previous;
+		}
+	} Scope(Directory.filePath("cache"));
+
+	const QByteArray Geometry = "0 Root\n3 16 0 0 0 1 0 0 0 1 0\n";
+	const QByteArray Patch =
+		"0 !LDCAD SNAP_CYL [secs=R 6 4] [pos=0 8 3]\n"
+		"0 !LDCAD SNAP_CYL [secs=R 4 16] [pos=11.822 8.408 1.576] [ori=0.215 -0.911 0.308 0.951 0.288 0.111 0.275 -0.308 -0.911]\n";
+	const std::map<QString, QByteArray> Archives = {
+		{ "library.bin", CreateAddonArchive("ldraw/parts/root.dat", Geometry, 0100644, Geometry.size(), false, false) },
+		{ "shadow.bin", CreateAddonArchive("parts/root.dat", Patch, 0100644, Patch.size(), false, false) }
+	};
+	for (const auto& [Name, Bytes] : Archives)
+	{
+		QFile File(Directory.filePath(Name));
+		QVERIFY(File.open(QIODevice::WriteOnly));
+		QCOMPARE(File.write(Bytes), static_cast<qint64>(Bytes.size()));
+	}
+
+	const QString Path = Directory.filePath("library.bin");
+	QVERIFY(Scope.Library->Load(Path, false, true));
+	{
+		const lcPieceDataRef Piece = Scope.Library->AcquirePieceData("root.dat", nullptr, lcAcquirePieceDataFlag::None);
+		QVERIFY(Piece);
+		QVERIFY(Scope.Library->WaitForPieceData(Piece));
+		QCOMPARE(static_cast<int>(Piece->GetConnections().size()), 2);
+	}
+	Scope.Library->Unload();
+
+	QVERIFY(Scope.Library->Load(Path, false, true));
+	const lcPieceData* Piece = Scope.Library->FindPieceData("root.dat", nullptr);
+	QVERIFY(Piece);
+	const lcPieceBuildResult Cached = Scope.Library->BuildPieceData(Scope.Library->SnapshotPieceDataSource(Piece));
+	QVERIFY(Cached.FromCache);
+	QCOMPARE(static_cast<int>(Cached.Connections.size()), 2);
+	const lcMatrix44& Frame = Cached.Connections.front().Frame;
+	QCOMPARE(Frame.GetTranslation().y, 3.0f);
+	QCOMPARE(Frame.GetTranslation().z, -8.0f);
+	QCOMPARE(Frame[2][0], 0.0f);
+	QCOMPARE(Frame[2][1], 0.0f);
+	QCOMPARE(Frame[2][2], 1.0f);
+	const lcConnection& Skewed = Cached.Connections.back();
+	QCOMPARE(Skewed.Frame.GetTranslation().x, 11.822f);
+	const lcVector3 Axial = lcVector3(Skewed.Frame[2]) * Skewed.Scale.z;
+	QCOMPARE(Axial.x, 0.911f);
+	QCOMPARE(Axial.y, 0.308f);
+	QCOMPARE(Axial.z, 0.288f);
+}
+
+void lcModelInstanceTests::ConnectionsWithArchiveCacheInvalidation()
+{
+	class CacheLibrary : public lcPiecesLibrary
+	{
+	public:
+		explicit CacheLibrary(const QString& CachePath) : lcPiecesLibrary(lcStudStyle::Plain, false) { mCachePath = CachePath; }
+		using lcPiecesLibrary::BuildPieceData;
+		using lcPiecesLibrary::SnapshotPieceDataSource;
+		using lcPiecesLibrary::Unload;
+	};
+
+	QTemporaryDir Directory;
+	QVERIFY(Directory.isValid());
+	QVERIFY(QDir(Directory.path()).mkpath("cache"));
+
+	const QByteArray BrickGeometry =
+		"0 Brick 2 x 4\n"
+		"1 16 -20 0 0 1 0 0 0 1 0 0 0 1 stug-2x2.dat\n"
+		"1 16 20 0 0 1 0 0 0 1 0 0 0 1 stug-2x2.dat\n";
+	const QByteArray StudSubpart =
+		"1 16 10 0 10 1 0 0 0 1 0 0 0 1 stud.dat\n"
+		"1 16 -10 0 10 1 0 0 0 1 0 0 0 1 stud.dat\n"
+		"1 16 10 0 -10 1 0 0 0 1 0 0 0 1 stud.dat\n"
+		"1 16 -10 0 -10 1 0 0 0 1 0 0 0 1 stud.dat\n";
+	const QByteArray Triangle = "0 Test piece\n3 16 0 0 0 1 0 0 0 1 0\n";
+	const QByteArray OfficialArchive = CreateArchive({
+		{ "ldraw/parts/studfixture.dat", BrickGeometry },
+		{ "ldraw/p/stug-2x2.dat", StudSubpart },
+		{ "ldraw/p/stud.dat", Triangle },
+		{ "ldraw/parts/3701.dat", Triangle },
+		{ "ldraw/parts/cachefixture.dat", Triangle }
+	});
+
+	auto MakeShadowArchive = [](bool ChangedStud)
+	{
+		const QByteArray Stud = ChangedStud
+			? "0 Stud primitive\n0 !LDCAD SNAP_CYL [id=stud] [gender=M] [caps=one] [secs=R 7 4]\n0 changed\n"
+			: "0 Stud primitive\n0 !LDCAD SNAP_CYL [id=stud] [gender=M] [caps=one] [secs=R 6 4]\n";
+		const QByteArray Hole = "0 !LDCAD SNAP_CYL [id=hole] [gender=F] [caps=none] [secs=R 8 2 R 6 16 R 8 2] [center=true] [slide=true]\n";
+		const QByteArray Brick3701 =
+			"0 LDCad shadow info for Technic Brick 1 x 4 with Holes\n"
+			"0 !LDCAD SNAP_INCL [ref=connhole.dat] [pos=0 10 0] [ori=1 0 0 0 0 1 0 -1 0] [grid=C 3 1 20 0]\n"
+			"0 !LDCAD SNAP_CYL [gender=F] [caps=one] [secs=S 6 4] [pos=0 24 0] [grid=C 4 1 20 0]\n";
+		const QByteArray CacheFixture =
+			"0 Cache-focused connections\n"
+			"0 !LDCAD SNAP_CYL [id=removed] [secs=R 2 3] [pos=1 0 0]\n"
+			"0 !LDCAD SNAP_CLEAR [id=removed]\n"
+			"0 !LDCAD SNAP_CYL [id=kept] [secs=R 6 4] [pos=0 8 0]\n"
+			"0 !LDCAD SNAP_INCL [ref=scaled.dat] [pos=10 0 0] [ori=-1 0 0 0 1 0 0 0 1] [scale=2 1 2] [grid=2 1 20 0]\n";
+		const QByteArray Scaled = "0 !LDCAD SNAP_CYL [secs=R 6 4] [scale=ROnly] [pos=1 0 0]\n";
+		return CreateArchive({
+			{ "p/stud.dat", Stud },
+			{ "parts/3701.dat", Brick3701 },
+			{ "p/connhole.dat", Hole },
+			{ "parts/cachefixture.dat", CacheFixture },
+			{ "p/scaled.dat", Scaled }
+		});
+	};
+
+	const QString LibraryPath = Directory.filePath("library.bin");
+	const QString ShadowPath = Directory.filePath("shadow.bin");
+	auto Write = [](const QString& Path, const QByteArray& Data)
+	{
+		QFile File(Path);
+		return File.open(QIODevice::WriteOnly) && File.write(Data) == Data.size();
+	};
+	QVERIFY(Write(LibraryPath, OfficialArchive));
+	QVERIFY(Write(ShadowPath, MakeShadowArchive(false)));
+
+	lcPiecesLibrary* PreviousLibrary = gApplication->mLibrary;
+	CacheLibrary Library(Directory.filePath("cache"));
+	gApplication->mLibrary = &Library;
+	struct RestoreLibrary
+	{
+		lcPiecesLibrary*& Slot;
+		lcPiecesLibrary* Previous;
+		~RestoreLibrary() { Slot = Previous; }
+	} Restore{ gApplication->mLibrary, PreviousLibrary };
+
+	const std::array<const char*, 3> PieceNames = { "studfixture.dat", "3701.dat", "cachefixture.dat" };
+	std::map<std::string, lcConnections> ColdConnections;
+
+	QVERIFY(Library.Load(LibraryPath, false, true));
+	for (const char* Name : PieceNames)
+	{
+		const lcPieceDataRef Piece = Library.AcquirePieceData(Name, nullptr, lcAcquirePieceDataFlag::None);
+		QVERIFY(Piece);
+		QVERIFY(Library.WaitForPieceData(Piece));
+		ColdConnections[Name] = Piece->GetConnections();
+	}
+	QCOMPARE(ColdConnections["studfixture.dat"].size(), size_t(8));
+	QCOMPARE(ColdConnections["3701.dat"].size(), size_t(7));
+
+	const lcConnections& FixtureConnections = ColdConnections["cachefixture.dat"];
+	QCOMPARE(FixtureConnections.size(), size_t(3));
+	QCOMPARE(std::get<lcCylinderConnection>(FixtureConnections[0].Shape).Sections.front().Radius, 6.0f);
+	QCOMPARE(FixtureConnections[1].Scale.x, 2.0f);
+	QCOMPARE(FixtureConnections[1].Scale.y, 2.0f);
+	QVERIFY(fabsf(FixtureConnections[1].Frame.Determinant() - 1.0f) < 0.001f);
+	QVERIFY(fabsf(FixtureConnections[1].Frame.GetTranslation().x - FixtureConnections[2].Frame.GetTranslation().x) > 19.0f);
+
+	Library.Unload();
+	QVERIFY(QFileInfo(Directory.filePath("cache/studfixture.dat")).exists());
+	QVERIFY(Library.Load(LibraryPath, false, true));
+	for (const char* Name : PieceNames)
+	{
+		const lcPieceData* Piece = Library.FindPieceData(Name, nullptr);
+		QVERIFY(Piece);
+		const lcPieceBuildResult Warm = Library.BuildPieceData(Library.SnapshotPieceDataSource(Piece));
+		QVERIFY2(Warm.FromCache, Name);
+		lcMemFile Serialized;
+		QVERIFY(lcSaveConnections(Serialized, Warm.Connections));
+		const QByteArray WarmBytes(reinterpret_cast<const char*>(Serialized.mBuffer), static_cast<int>(Serialized.GetLength()));
+		lcMemFile ColdSerialized;
+		QVERIFY(lcSaveConnections(ColdSerialized, ColdConnections[Name]));
+		const QByteArray ColdBytes(reinterpret_cast<const char*>(ColdSerialized.mBuffer), static_cast<int>(ColdSerialized.GetLength()));
+		QCOMPARE(WarmBytes, ColdBytes);
+	}
+
+	Library.Unload();
+	const QByteArray ChangedArchive = MakeShadowArchive(true);
+	QVERIFY(Write(ShadowPath, ChangedArchive));
+	QVERIFY(Library.Load(LibraryPath, false, true));
+	const lcPieceData* Brick = Library.FindPieceData("studfixture.dat", nullptr);
+	QVERIFY(Brick);
+	const lcPieceBuildResult Invalidated = Library.BuildPieceData(Library.SnapshotPieceDataSource(Brick));
+	QVERIFY(!Invalidated.FromCache);
+	QCOMPARE(Invalidated.Connections.size(), size_t(8));
+	QCOMPARE(std::get<lcCylinderConnection>(Invalidated.Connections.front().Shape).Sections.front().Radius, 7.0f);
+
+	Library.Unload();
+	const QDateTime ShadowModified = QFileInfo(ShadowPath).lastModified();
+	auto ReplaceShadow = [&](const QByteArray& Bytes)
+	{
+		QFile File(ShadowPath);
+		if (!File.open(QIODevice::WriteOnly) || File.write(Bytes) != Bytes.size() || !File.flush())
+			return false;
+
+#if QT_VERSION >= QT_VERSION_CHECK(5, 10, 0)
+		return File.setFileTime(ShadowModified, QFileDevice::FileModificationTime);
+#else
+		Q_UNUSED(ShadowModified);
+		return true;
+#endif
+	};
+	QVERIFY(ReplaceShadow(QByteArray(ChangedArchive.size(), 'x')));
+	QVERIFY(Library.Load(LibraryPath, false, true));
+	{
+		const lcPieceDataRef Piece = Library.AcquirePieceData("studfixture.dat", nullptr, lcAcquirePieceDataFlag::None);
+		QVERIFY(Piece);
+		QVERIFY(Library.WaitForPieceData(Piece));
+		QCOMPARE(Piece->GetConnections().size(), size_t(8));
+		QCOMPARE(std::get<lcCylinderConnection>(Piece->GetConnections().front().Shape).Sections.front().Radius, 6.0f);
+	}
+	Library.Unload();
+
+	QVERIFY(Library.Load(LibraryPath, false, true));
+	Brick = Library.FindPieceData("studfixture.dat", nullptr);
+	QVERIFY(Brick);
+	const lcPieceBuildResult CachedFallback = Library.BuildPieceData(Library.SnapshotPieceDataSource(Brick));
+	QVERIFY(CachedFallback.FromCache);
+	QCOMPARE(CachedFallback.Connections.size(), size_t(8));
+	QCOMPARE(std::get<lcCylinderConnection>(CachedFallback.Connections.front().Shape).Sections.front().Radius, 6.0f);
+	Library.Unload();
+
+	QVERIFY(ReplaceShadow(ChangedArchive));
+	QCOMPARE(QFileInfo(ShadowPath).size(), static_cast<qint64>(ChangedArchive.size()));
+#if QT_VERSION >= QT_VERSION_CHECK(5, 10, 0)
+	QCOMPARE(QFileInfo(ShadowPath).lastModified(), ShadowModified);
+#endif
+	QVERIFY(Library.Load(LibraryPath, false, true));
+	Brick = Library.FindPieceData("studfixture.dat", nullptr);
+	QVERIFY(Brick);
+	const lcPieceBuildResult Recovered = Library.BuildPieceData(Library.SnapshotPieceDataSource(Brick));
+	QVERIFY(!Recovered.FromCache);
+	QCOMPARE(Recovered.Connections.size(), size_t(8));
+	QCOMPARE(std::get<lcCylinderConnection>(Recovered.Connections.front().Shape).Sections.front().Radius, 7.0f);
+
+	const QString UnpackedPath = Directory.filePath("unpacked");
+	QVERIFY(QDir().mkpath(QDir(UnpackedPath).filePath("parts")));
+	QVERIFY(QDir().mkpath(QDir(UnpackedPath).filePath("p")));
+	const QByteArray UnpackedStud = "0 !LDCAD SNAP_CYL [id=stud] [gender=M] [caps=one] [secs=R 6 4]\n";
+	QVERIFY(Write(QDir(UnpackedPath).filePath("parts/studfixture.dat"), BrickGeometry));
+	QVERIFY(Write(QDir(UnpackedPath).filePath("p/stug-2x2.dat"), StudSubpart));
+	QVERIFY(Write(QDir(UnpackedPath).filePath("p/stud.dat"), Triangle + UnpackedStud));
+	QVERIFY(Write(QDir(UnpackedPath).filePath("shadow.bin"), CreateArchive({ { "parts/unrelated.dat", "0 unrelated\n" } })));
+	QVERIFY(Library.Load(UnpackedPath, false, false));
+	{
+		const lcPieceDataRef Piece = Library.AcquirePieceData("studfixture.dat", nullptr, lcAcquirePieceDataFlag::None);
+		QVERIFY(Piece);
+		QVERIFY(Library.WaitForPieceData(Piece));
+		QCOMPARE(Piece->GetConnections().size(), size_t(8));
+		QCOMPARE(std::get<lcCylinderConnection>(Piece->GetConnections().front().Shape).Sections.front().Radius, 6.0f);
+	}
+	Library.Unload();
+	const QByteArray ModifiedUnpackedStud = Triangle + "0 !LDCAD SNAP_CYL [id=stud] [gender=M] [caps=one] [secs=R 7 4]\n0 edited dependency\n";
+	QVERIFY(Write(QDir(UnpackedPath).filePath("p/stud.dat"), ModifiedUnpackedStud));
+	QVERIFY(Library.Load(UnpackedPath, false, false));
+	{
+		const lcPieceDataRef Piece = Library.AcquirePieceData("studfixture.dat", nullptr, lcAcquirePieceDataFlag::None);
+		QVERIFY(Piece);
+		QVERIFY(Library.WaitForPieceData(Piece));
+		QCOMPARE(Piece->GetConnections().size(), size_t(8));
+		QCOMPARE(std::get<lcCylinderConnection>(Piece->GetConnections().front().Shape).Sections.front().Radius, 7.0f);
+	}
+}
+
+void lcModelInstanceTests::ConnectionsLargeGrid()
+{
+	lcPiecesLibrary Library(lcStudStyle::Plain, false);
+	const QByteArray Grid = "0 !LDCAD SNAP_CLP [id=grid] [grid=100001 1 20 0]\n";
+	const QByteArray ClearGrid =
+		"0 !LDCAD SNAP_CYL [secs=R 6 4]\n"
+		"0 !LDCAD SNAP_CLEAR [id=grid]\n";
+	lcMemFile File;
+	File.WriteBuffer(Grid.constData(), Grid.size());
+	File.WriteBuffer(Grid.constData(), Grid.size());
+	{
+		lcConnections Connections = lcConnectionLoader(Library).Load(File, QStringLiteral("parts/grid.dat"), {});
+		QCOMPARE(Connections.size(), size_t(100001));
+		QCOMPARE(Connections.back().Frame.GetTranslation().x, 2000000.0f);
+	}
+
+	File.Seek(0, SEEK_END);
+	File.WriteBuffer(ClearGrid.constData(), ClearGrid.size());
+	lcConnections Cleared = lcConnectionLoader(Library).Load(File, QStringLiteral("parts/grid.dat"), {});
+	QCOMPARE(Cleared.size(), size_t(1));
+	QVERIFY(std::holds_alternative<lcCylinderConnection>(Cleared.front().Shape));
+}
+
+void lcModelInstanceTests::ConnectionsDeepReferences()
+{
+	struct ScopedLibrary
+	{
+		lcPiecesLibrary* Previous = gApplication->mLibrary;
+		std::unique_ptr<lcPiecesLibrary> Library = std::make_unique<lcPiecesLibrary>(lcStudStyle::Plain, false);
+		ScopedLibrary() { gApplication->mLibrary = Library.get(); }
+		~ScopedLibrary()
+		{
+			Library.reset();
+			gApplication->mLibrary = Previous;
+		}
+	} Scope;
+
+	QTemporaryDir Directory;
+	QVERIFY(Directory.isValid());
+	QVERIFY(QDir(Directory.path()).mkpath("parts/s"));
+	QVERIFY(QDir(Directory.path()).mkpath("p"));
+	constexpr int Depth = 300;
+
+	for (int Index = 0; Index <= Depth; Index++)
+	{
+		const QString Name = Index == 0 ? QStringLiteral("parts/root.dat") : QStringLiteral("parts/s/link%1.dat").arg(Index);
+		const QByteArray Reference = Index == Depth ? QByteArray("root.dat") : "s/link" + QByteArray::number(Index + 1) + ".dat";
+		QByteArray Data = "0 Deep reference test\n1 16 1 0 0 1 0 0 0 1 0 0 0 1 " + Reference + '\n';
+		if (Index == Depth)
+			Data += "0 !LDCAD SNAP_CYL [secs=R 6 4]\n";
+
+		QFile File(Directory.filePath(Name));
+		QVERIFY(File.open(QIODevice::WriteOnly));
+		QCOMPARE(File.write(Data), static_cast<qint64>(Data.size()));
+	}
+
+	QVERIFY(Scope.Library->Load(Directory.path(), false, false));
+	lcDiskFile File(Directory.filePath("parts/root.dat"));
+	QVERIFY(File.Open(QIODevice::ReadOnly));
+	lcConnections Connections = lcConnectionLoader(*Scope.Library).Load(File, QStringLiteral("parts/root.dat"), {});
+	QCOMPARE(Connections.size(), size_t(1));
+	QCOMPARE(Connections.front().Frame.GetTranslation().x, static_cast<float>(Depth));
+}
+
+static std::vector<lcPieceDataRef> LoadStudFixtures()
+{
+	lcPiecesLibrary* Library = lcGetPiecesLibrary();
+	if (!Library->FindPieceData("4186.dat", nullptr) && !Library->LoadBuiltinPieceLibrary())
+		return {};
+
+	const std::array<std::tuple<const char*, int, int>, 4> Parts = {{
+		{ "3005.dat", 1, 1 }, { "3004.dat", 2, 1 }, { "3001.dat", 4, 2 }, { "4186.dat", 48, 48 }
+	}};
+	std::vector<lcPieceDataRef> Refs;
+	for (const auto& [Name, Width, Height] : Parts)
+	{
+		const lcPieceDataRef Piece = Library->AcquirePieceData(Name, nullptr, lcAcquirePieceDataFlag::None);
+		if (!Piece || !Library->WaitForPieceData(Piece))
+			return {};
+
+		const QByteArray Grid = " [grid=C " + QByteArray::number(Width) + " C " + QByteArray::number(Height) + " 20 20]\n";
+		QByteArray Shadow = "0 !LDCAD SNAP_CYL [secs=R 6 4]" + Grid;
+		if (Width != 48)
+			Shadow += "0 !LDCAD SNAP_CYL [gender=F] [secs=S 6 20] [pos=0 24 0]" + Grid;
+
+		lcMemFile File;
+		File.WriteBuffer(Shadow.constData(), Shadow.size());
+		lcConnections Connections = lcConnectionLoader(*Library).Load(File, QString::fromLatin1(Name), {});
+		Piece->SetConnections(std::move(Connections));
+		Refs.push_back(Piece);
+	}
+	return Refs;
 }
 
 struct lcModelInstanceTestStudProject
@@ -318,6 +971,727 @@ struct lcModelInstanceTestStudProject
 		gMouseShortcuts = PreviousShortcuts;
 	}
 };
+
+void lcModelInstanceTests::ConnectionPlacementRefreshesPublishedConnections()
+{
+	struct ScopedLibrary
+	{
+		lcPiecesLibrary* Previous = gApplication->mLibrary;
+		std::unique_ptr<lcPiecesLibrary> Library = std::make_unique<lcPiecesLibrary>(lcStudStyle::Plain, false);
+		ScopedLibrary() { gApplication->mLibrary = Library.get(); }
+		~ScopedLibrary()
+		{
+			Library.reset();
+			gApplication->mLibrary = Previous;
+		}
+	} Scope;
+
+	QTemporaryDir Directory;
+	QVERIFY(Directory.isValid());
+	QVERIFY(QDir(Directory.path()).mkpath("parts"));
+	QVERIFY(QDir(Directory.path()).mkpath("p"));
+	const QByteArray Geometry = "0 Placement test\n4 16 -10 0 -10 10 0 -10 10 0 10 -10 0 10\n";
+	const QByteArray ClipGeometry = "0 Open clip\n"
+		"4 16 -10 0 -10 -5 0 -10 -5 0 10 -10 0 10\n"
+		"4 16 5 0 -10 10 0 -10 10 0 10 5 0 10\n"
+		"0 !LDCAD SNAP_CLP [center=true]\n";
+	// The bar lies along LeoCAD X, and the clip's authored axis is +Z.
+	const QByteArray Patch = "0 !LDCAD SNAP_CYL [secs=R 4 80] [caps=two] [center=true] [slide=true] [ori=0 -1 0 1 0 0 0 0 1]\n";
+	const std::map<QString, QByteArray> Files = {
+		{ "parts/bar.dat", Geometry + "4 16 -40 0 -10 -15 0 -10 -15 0 10 -40 0 10\n" },
+		{ "parts/plain.dat", Geometry },
+		{ "parts/late.dat", Geometry },
+		{ "parts/unused.dat", Geometry + "0 !LDCAD SNAP_GEN [group=unused]\n" },
+		{ "parts/clip.dat", ClipGeometry },
+		{ "parts/covered.dat", ClipGeometry +
+			"4 16 -10 -10 -10 10 -10 -10 10 -10 10 -10 -10 10\n"
+			"4 16 -10 -10 -5.5 10 -10 -5.5 10 10 -5.5 -10 10 -5.5\n" },
+		{ "shadow.bin", CreateAddonArchive("parts/bar.dat", Patch, 0100644, Patch.size(), false, false) }
+	};
+	for (const auto& [Name, Content] : Files)
+	{
+		QFile File(Directory.filePath(Name));
+		QVERIFY(File.open(QIODevice::WriteOnly));
+		QCOMPARE(File.write(Content), static_cast<qint64>(Content.size()));
+	}
+
+	QVERIFY(Scope.Library->Load(Directory.path(), false, false));
+	const lcPieceDataRef Clip = Scope.Library->AcquirePieceData("clip.dat", nullptr, lcAcquirePieceDataFlag::None);
+	QVERIFY(Clip && Scope.Library->WaitForPieceData(Clip));
+
+	lcModelInstanceTestStudProject ProjectScope;
+	lcModel* Model = ProjectScope.Current.GetMainModel();
+	QBuffer Buffer;
+	Buffer.setData("1 16 0 0 0 1 0 0 0 1 0 0 0 1 bar.dat\n"
+		"1 16 80 0 0 1 0 0 0 1 0 0 0 1 clip.dat\n"
+		"1 16 80 -10 0 1 0 0 0 1 0 0 0 1 plain.dat\n"
+		"1 16 160 0 0 1 0 0 0 1 0 0 0 1 covered.dat\n"
+		"1 16 -55 0 0 1 0 0 0 1 0 0 0 1 late.dat\n");
+	QVERIFY(Buffer.open(QIODevice::ReadOnly));
+	Model->LoadLDraw(Buffer, &ProjectScope.Current);
+	QCOMPARE(Model->GetPieces().size(), size_t(5));
+	lcPiece* Bar = Model->GetPieces()[0].get();
+	lcPiece* MovingClip = Model->GetPieces()[1].get();
+	lcPiece* Blocker = Model->GetPieces()[2].get();
+	lcPiece* Late = Model->GetPieces()[4].get();
+	Blocker->SetHidden(true);
+	MovingClip->SetSelected(true);
+	QVERIFY(Bar->mPieceData->GetConnections().empty());
+
+	const lcVector3 Proposal(3, 5, 0);
+	const lcPlacementConnectionSnapContext Context{
+		lcMul(lcMatrix44Translation(lcVector3(0, 0, -100)), lcMatrix44Ortho(-100, 100, -100, 100, 1, 200)),
+		lcVector2(200, 200), lcVector3(0, 0, -1), Bar, true
+	};
+	const lcMatrix44 Move = lcMatrix44Translation(Proposal - MovingClip->mModelWorld.GetTranslation());
+	const lcPlacementPieceInfo Insert{ Clip.Get(), lcMatrix44Translation(Proposal), lcGetColorIndex(16) };
+	lcPlacementSolver InsertPlacement(nullptr), DragPlacement(nullptr);
+	QVERIFY(!InsertPlacement.GetConnectionSnapTransform(*Model, lcMatrix44Identity(), Insert.Transform, Context, &Insert));
+	QVERIFY(!DragPlacement.GetConnectionSnapTransform(*Model, Move, lcMul(MovingClip->mModelWorld, Move), Context, nullptr));
+	QVERIFY(Scope.Library->WaitForPieceData(Bar->mPieceData));
+	QVERIFY(Model->EnsureAssetsReady());
+
+	const std::optional<lcMatrix44> InsertCorrection = InsertPlacement.GetConnectionSnapTransform(*Model, lcMatrix44Identity(), Insert.Transform, Context, &Insert);
+	const std::optional<lcMatrix44> DragCorrection = DragPlacement.GetConnectionSnapTransform(*Model, Move, lcMul(MovingClip->mModelWorld, Move), Context, nullptr);
+	QVERIFY(InsertCorrection && DragCorrection);
+	const lcMatrix44 Seated = lcMul(Insert.Transform, *InsertCorrection);
+	QVERIFY(lcLengthSquared(lcMul31(Proposal, *DragCorrection) - Seated.GetTranslation()) < 0.001f);
+	QVERIFY(lcLengthSquared(Seated.GetTranslation() - lcVector3(3, 0, 0)) < 0.001f);
+	QVERIFY(fabsf(Seated[2].x) > 0.99f);
+
+	lcMainWindow Window;
+	Window.CreateWidgets();
+	Window.SetCurrentModelTab(Model, false);
+	Window.SetTool(lcTool::Insert);
+	lcView* View = Window.GetActiveView();
+	View->SetSize(600, 600);
+	lcCamera Camera(true);
+	Camera.SetViewpoint(lcVector3(0, 0, 200), lcVector3(0, 0, 0), lcVector3(0, 1, 0));
+	Camera.SetProjection(lcCameraProjection::Orthographic);
+	View->SetCamera(&Camera, true);
+	auto PointAt = [View](const lcVector3& Position)
+	{
+		const lcVector3 Point = View->ProjectPoint(Position);
+		View->SetMousePosition(qRound(Point.x), qRound(Point.y));
+	};
+
+	// The authored bar extends past the test mesh and the clip has an open throat.
+	PointAt(lcVector3(25, 2, 0));
+	QVERIFY(!View->FindObjectUnderPointer(true, false).Object);
+	const std::optional<lcPreviewInsertPieceInfo> ClipOnBar = UpdateInsertPreview(Window, View, Model, Clip);
+	QVERIFY(HasConnectionPlacement(ClipOnBar));
+	const lcMatrix44& ClipTransform = ClipOnBar->Transform;
+	QVERIFY(fabsf(ClipTransform.GetTranslation().x - 25.0f) < 1.0f);
+	QVERIFY(fabsf(ClipTransform.GetTranslation().y) < 0.001f);
+	QVERIFY(fabsf(ClipTransform[2].x) > 0.99f);
+
+	PointAt(lcVector3(26, 2, 0));
+	QVERIFY(!View->FindObjectUnderPointer(true, false).Object);
+	const std::optional<lcPreviewInsertPieceInfo> Following = UpdateInsertPreview(Window, View, Model, Clip);
+	QVERIFY(HasConnectionPlacement(Following));
+	QVERIFY(Following->Transform.GetTranslation().x > ClipTransform.GetTranslation().x + 0.3f);
+
+	PointAt(lcVector3(26, 3.7f, 0));
+	QVERIFY(HasConnectionPlacement(UpdateInsertPreview(Window, View, Model, Clip)));
+	PointAt(lcVector3(26, 4.3f, 0));
+	View->EndDrag(false);
+	QVERIFY(!HasConnectionPlacement(UpdateInsertPreview(Window, View, Model, Clip)));
+	PointAt(lcVector3(26, 3.7f, 0));
+	QVERIFY(HasConnectionPlacement(UpdateInsertPreview(Window, View, Model, Clip)));
+	PointAt(lcVector3(26, 4.3f, 0));
+	const std::optional<lcPreviewInsertPieceInfo> Retained = UpdateInsertPreview(Window, View, Model, Clip);
+	QVERIFY(HasConnectionPlacement(Retained));
+
+	const lcPieceDataRef Unused = Scope.Library->AcquirePieceData("unused.dat", nullptr, lcAcquirePieceDataFlag::None);
+	QVERIFY(Unused && Scope.Library->WaitForPieceData(Unused));
+	QVERIFY(!Unused->GetConnections().empty());
+	QVERIFY(HasConnectionPlacement(UpdateInsertPreview(Window, View, Model, Clip)));
+
+	QVERIFY(Scope.Library->WaitForPieceData(Late->mPieceData));
+	lcConnection LateClip = Clip->GetConnections().front();
+	const lcMatrix33 AlongBar = lcMatrix33FromAxisAngle(lcVector3(0, 1, 0), LC_PI * 0.5f);
+	LateClip.Frame = lcMatrix44(AlongBar, lcVector3(20, 0, 0));
+	Late->mPieceData->SetConnections(lcConnections{ LateClip });
+	InsertPlacement.RefreshConnectionPlacement(*Model, Clip.Get());
+	const std::optional<lcPreviewInsertPieceInfo> AfterPublication = UpdateInsertPreview(Window, View, Model, Clip);
+	QVERIFY(HasConnectionPlacement(AfterPublication));
+	QVERIFY(lcLengthSquared(AfterPublication->Transform.GetTranslation() - Retained->Transform.GetTranslation()) < 0.001f);
+
+	LateClip.Frame.SetTranslation(lcVector3(81, 0, 0));
+	Late->mPieceData->SetConnections(lcConnections{ LateClip });
+	QVERIFY(!HasConnectionPlacement(UpdateInsertPreview(Window, View, Model, Clip)));
+	Late->mPieceData->SetConnections(lcConnections());
+
+	for (const lcVector3& Miss : { lcVector3(45, 0, 0), lcVector3(25, 6, 0) })
+	{
+		PointAt(Miss);
+		View->EndDrag(false);
+		QVERIFY(!HasConnectionPlacement(UpdateInsertPreview(Window, View, Model, Clip)));
+	}
+
+	PointAt(lcVector3(80, 2, 0));
+	QVERIFY(!View->FindObjectUnderPointer(true, false).Object);
+	View->EndDrag(false);
+	const std::optional<lcPreviewInsertPieceInfo> BarInClip = UpdateInsertPreview(Window, View, Model, Bar->mPieceData);
+	QVERIFY(HasConnectionPlacement(BarInClip));
+	const lcMatrix44& BarTransform = BarInClip->Transform;
+	QVERIFY(fabsf(BarTransform.GetTranslation().x - 80.0f) < 0.001f);
+	QVERIFY(fabsf(BarTransform[0].z) > 0.99f);
+
+	PointAt(lcVector3(85.5f, 0, 0));
+	QCOMPARE(View->FindObjectUnderPointer(true, false).Object, static_cast<lcObject*>(MovingClip));
+	View->EndDrag(false);
+	QVERIFY(HasConnectionPlacement(UpdateInsertPreview(Window, View, Model, Bar->mPieceData)));
+
+	PointAt(lcVector3(160, 0, 0));
+	QCOMPARE(View->FindObjectUnderPointer(true, false).Object, static_cast<lcObject*>(Model->GetPieces()[3].get()));
+	View->EndDrag(false);
+	QVERIFY(!HasConnectionPlacement(UpdateInsertPreview(Window, View, Model, Bar->mPieceData)));
+
+	Camera.SetViewpoint(lcVector3(160, -200, 0), lcVector3(160, 0, 0), lcVector3(0, 0, 1));
+	View->SetCamera(&Camera, true);
+	PointAt(lcVector3(160, 0, 0));
+	QCOMPARE(View->FindObjectUnderPointer(true, false).Object, static_cast<lcObject*>(Model->GetPieces()[3].get()));
+	View->EndDrag(false);
+	QVERIFY(!HasConnectionPlacement(UpdateInsertPreview(Window, View, Model, Bar->mPieceData)));
+	Camera.SetViewpoint(lcVector3(0, 0, 200), lcVector3(0, 0, 0), lcVector3(0, 1, 0));
+	View->SetCamera(&Camera, true);
+
+	PointAt(lcVector3(80, 2, 0));
+	Blocker->SetHidden(false);
+	QCOMPARE(View->FindObjectUnderPointer(true, false).Object, static_cast<lcObject*>(Blocker));
+	View->EndDrag(false);
+	QVERIFY(!HasConnectionPlacement(UpdateInsertPreview(Window, View, Model, Bar->mPieceData)));
+	Blocker->SetHidden(true);
+
+	const lcVector3 Screen = View->ProjectPoint(lcVector3(3, 0, 0));
+	View->SetMousePosition(qRound(Screen.x), qRound(Screen.y));
+
+	const lcPieceDataRef Plain = Scope.Library->AcquirePieceData("plain.dat", nullptr, lcAcquirePieceDataFlag::None);
+	QVERIFY(Plain && Scope.Library->WaitForPieceData(Plain));
+	Window.SetInsertPieceData(Plain.Get());
+	View->UpdatePiecePreview();
+	QCOMPARE(Model->GetPreviewInsertPieceInfo().size(), size_t(1));
+	QVERIFY(lcMatrix33Similar(lcMatrix33(Model->GetPreviewInsertPieceInfo().front().Transform), lcMatrix33Identity()));
+
+	Window.SetInsertPieceData(Clip.Get());
+	View->OnMouseMove();
+	QCOMPARE(Model->GetPreviewInsertPieceInfo().size(), size_t(1));
+	const lcMatrix44 Preview = Model->GetPreviewInsertPieceInfo().front().Transform;
+	QVERIFY(fabsf(Preview[2].x) > 0.99f);
+
+	lcConnections Published = Bar->mPieceData->GetConnections();
+	Bar->mPieceData->SetConnections(lcConnections());
+	View->RefreshConnectionPlacement();
+	QCOMPARE(Model->GetPreviewInsertPieceInfo().size(), size_t(1));
+	QVERIFY(lcMatrix33Similar(lcMatrix33(Model->GetPreviewInsertPieceInfo().front().Transform), lcMatrix33Identity()));
+
+	Bar->mPieceData->SetConnections(std::move(Published));
+	View->RefreshConnectionPlacement();
+	QCOMPARE(Model->GetPreviewInsertPieceInfo().size(), size_t(1));
+	QVERIFY(lcMatrix33Similar(lcMatrix33(Model->GetPreviewInsertPieceInfo().front().Transform), lcMatrix33(Preview)));
+	QVERIFY(lcLengthSquared(Preview.GetTranslation() - Seated.GetTranslation()) < 1.0f);
+	View->OnLeftButtonDown();
+	View->OnLeftButtonUp();
+	QCOMPARE(Model->GetPieces().size(), size_t(6));
+	QVERIFY(lcMatrix33Similar(lcMatrix33(Model->GetPieces().back()->mModelWorld), lcMatrix33(Preview)));
+
+	View->BeginDrag(lcDragState::Piece);
+	Window.SetInsertPieceData(Plain.Get());
+	View->UpdatePiecePreview();
+	QCOMPARE(Model->GetPreviewInsertPieceInfo().front().PieceData.Get(), Plain.Get());
+	Window.SetInsertPieceData(Clip.Get());
+	View->UpdatePiecePreview();
+	QCOMPARE(Model->GetPreviewInsertPieceInfo().front().PieceData.Get(), Clip.Get());
+	View->EndDrag(false);
+
+	Model->SetSelectionAndFocusAction({ Bar }, nullptr, LC_PIECE_SECTION_POSITION, lcSelectionMode::Single);
+	Window.SetTool(lcTool::Select);
+	PointAt(lcVector3(-30, 0, 0));
+	QCOMPARE(View->FindObjectUnderPointer(true, false).Object, static_cast<lcObject*>(Bar));
+	View->OnMouseMove();
+	View->OnLeftButtonDown();
+	QVERIFY(View->IsTracking());
+	PointAt(lcVector3(50, 0, 0));
+	QVERIFY(!View->FindObjectUnderPointer(true, true).Object);
+	View->OnMouseMove();
+	QVERIFY(fabsf(Bar->mModelWorld[0].z) > 0.99f);
+	QVERIFY(fabsf(Bar->mModelWorld.GetTranslation().x - 80.0f) < 0.001f);
+
+	PointAt(lcVector3(130, 0, 0));
+	View->OnMouseMove();
+	QVERIFY(fabsf(Bar->mModelWorld[0].x) > 0.99f);
+	View->StopTracking(false);
+}
+
+void lcModelInstanceTests::AxleConnectionPlacementThroughBore()
+{
+	struct ScopedLibrary
+	{
+		lcPiecesLibrary* Previous = gApplication->mLibrary;
+		std::unique_ptr<lcPiecesLibrary> Library = std::make_unique<lcPiecesLibrary>(lcStudStyle::Plain, false);
+		ScopedLibrary() { gApplication->mLibrary = Library.get(); }
+		~ScopedLibrary()
+		{
+			Library.reset();
+			gApplication->mLibrary = Previous;
+		}
+	} Scope;
+
+	QTemporaryDir Directory;
+	QVERIFY(Directory.isValid());
+	QVERIFY(QDir(Directory.path()).mkpath("parts"));
+	QVERIFY(QDir(Directory.path()).mkpath("p"));
+
+	// Use the authored 3705 and 4019 profiles with simple meshes that leave
+	// the bore open and make the shaft easy to grab close to its end.
+	const QByteArray Gear = "0 !LDCAD SNAP_CLEAR\n"
+		"0 !LDCAD SNAP_CYL [gender=F] [caps=none] [secs=A 6 20] [center=true] [slide=true] [ori=1 0 0 0 0 1 0 -1 0]\n";
+	const std::map<QString, QByteArray> Files = {
+		{ "parts/4019.dat", "0 Gear with an open bore\n"
+			"4 16 -20 -20 -10 20 -20 -10 20 -5 -10 -20 -5 -10\n"
+			"4 16 -20 5 -10 20 5 -10 20 20 -10 -20 20 -10\n"
+			"4 16 -20 -5 -10 -5 -5 -10 -5 5 -10 -20 5 -10\n"
+			"4 16 5 -5 -10 20 -5 -10 20 5 -10 5 5 -10\n" },
+		{ "parts/3705.dat", "0 Axle\n"
+			"4 16 -40 -3 -3 40 -3 -3 40 3 -3 -40 3 -3\n"
+			"0 !LDCAD SNAP_CYL [gender=M] [caps=none] [secs=A 6 80] [center=true] [slide=true] [ori=0 -1 0 1 0 0 0 0 1]\n" },
+		{ "parts/blocker.dat", "0 Solid plate\n4 16 -10 -10 0 10 -10 0 10 10 0 -10 10 0\n" },
+		{ "shadow.bin", CreateAddonArchive("parts/4019.dat", Gear, 0100644, Gear.size(), false, false) }
+	};
+	for (const auto& [Name, Data] : Files)
+	{
+		QFile File(Directory.filePath(Name));
+		QVERIFY(File.open(QIODevice::WriteOnly));
+		QCOMPARE(File.write(Data), static_cast<qint64>(Data.size()));
+	}
+
+	QVERIFY(Scope.Library->Load(Directory.path(), false, false));
+	lcModelInstanceTestStudProject ProjectScope;
+	lcModel* Model = ProjectScope.Current.GetMainModel();
+	QBuffer Buffer;
+	Buffer.setData("1 16 0 -60 0 1 0 0 0 1 0 0 0 1 4019.dat\n"
+		"1 16 65 -60 0 1 0 0 0 1 0 0 0 1 3705.dat\n"
+		"1 16 18 -76 -80 1 0 0 0 1 0 0 0 1 blocker.dat\n");
+	QVERIFY(Buffer.open(QIODevice::ReadOnly));
+	Model->LoadLDraw(Buffer, &ProjectScope.Current);
+	QCOMPARE(Model->GetPieces().size(), size_t(3));
+	QVERIFY(Model->EnsureAssetsReady());
+	lcPiece* Shaft = Model->GetPieces()[1].get();
+	lcPiece* Blocker = Model->GetPieces()[2].get();
+	Blocker->SetHidden(true);
+
+	lcMainWindow Window;
+	Window.CreateWidgets();
+	Window.SetCurrentModelTab(Model, false);
+	lcView* View = Window.GetActiveView();
+	View->SetSize(1200, 900);
+	lcCamera Camera(true);
+	Camera.SetViewpoint(lcVector3(45, -200, 100), lcVector3(0, 0, 60), lcVector3(0, 0, 1));
+	Camera.SetProjection(lcCameraProjection::Orthographic);
+	View->SetCamera(&Camera, true);
+
+	auto PointAt = [View](const lcVector3& Point)
+	{
+		const lcVector3 Screen = View->ProjectPoint(Point);
+		View->SetMousePosition(qRound(Screen.x), qRound(Screen.y));
+	};
+	const lcVector3 Bore(0, 0, 60);
+	const lcVector3 Axis(0, 1, 0);
+	PointAt(Bore);
+	QVERIFY(!View->RayTest(true, false).ObjectSection.Object);
+
+	const std::optional<lcPreviewInsertPieceInfo> Preview = UpdateInsertPreview(Window, View, Model, Shaft->mPieceData);
+	QVERIFY(HasConnectionPlacement(Preview));
+	QVERIFY(lcLengthSquared(Preview->Transform.GetTranslation() - Bore) < 0.01f);
+	QVERIFY(fabsf(lcDot(lcVector3(Preview->Transform[0]), Axis)) > 0.999f);
+
+	// A surface behind the opening puts the proposed axle too far away for a nearby snap.
+	// Both picks must seat it through the bore ray, including the second pick of the same pair.
+	lcPlacementSolver Placement(View);
+	Placement.SetInsertOptions(lcPlacementOptions{ Shaft->mPieceData, Shaft->GetColorIndex(), false, true, false });
+	lcObjectRayTest BackgroundHit = View->RayTest(true, false);
+	const lcVector3 RayDirection = lcNormalize(BackgroundHit.End - BackgroundHit.Start);
+	BackgroundHit.Distance = lcDot(Bore - BackgroundHit.Start, RayDirection) + 150.0f;
+	BackgroundHit.ObjectSection.Object = Blocker;
+	BackgroundHit.PieceRayTest.Transform = lcMatrix44Translation(BackgroundHit.Start + BackgroundHit.Distance * RayDirection);
+	BackgroundHit.PieceRayTest.Plane = lcVector3(0, 0, 1);
+	for (int Pick = 0; Pick < 2; Pick++)
+	{
+		const std::optional<lcPlacementResult> Seat = Placement.GetInsertPlacement(BackgroundHit);
+		QVERIFY(Seat && Seat->ResultMode == lcPlacementResultMode::Connection);
+		QVERIFY(lcLengthSquared(Seat->PrimaryPiece.Transform.GetTranslation() - Bore) < 0.01f);
+	}
+
+	// Clip the next ray before the opening so only cursor retention can keep the axle seated.
+	View->SetMousePosition(View->GetMouseX() + 2, View->GetMouseY());
+	lcObjectRayTest Miss = View->RayTest(true, false);
+	QVERIFY(!Miss.ObjectSection.Object);
+	Miss.End = Miss.Start + lcNormalize(Miss.End - Miss.Start);
+	const std::optional<lcPlacementResult> Retained = Placement.GetInsertPlacement(Miss);
+	QVERIFY(Retained && Retained->ResultMode == lcPlacementResultMode::Connection);
+	QVERIFY(lcLengthSquared(Retained->PrimaryPiece.Transform.GetTranslation() - Bore) < 0.01f);
+
+	PointAt(Bore + lcVector3(0, 0, 10));
+	QVERIFY(!HasConnectionPlacement(UpdateInsertPreview(Window, View, Model, Shaft->mPieceData)));
+
+	Blocker->SetHidden(false);
+	PointAt(Bore);
+	QCOMPARE(View->FindObjectUnderPointer(true, false).Object, static_cast<lcObject*>(Blocker));
+	View->EndDrag(false);
+	QVERIFY(!HasConnectionPlacement(UpdateInsertPreview(Window, View, Model, Shaft->mPieceData)));
+	Blocker->SetHidden(true);
+
+	const lcVector3 Eye(45, -200, 100);
+	Camera.SetViewpoint(Bore + (Eye - Bore) * 0.3f, Bore, lcVector3(0, 0, 1));
+	View->SetCamera(&Camera, true);
+	const lcVector3 NearRim = Bore + lcVector3(0, 0, 3.5f);
+	PointAt(NearRim);
+	View->EndDrag(false);
+	QVERIFY(HasConnectionPlacement(UpdateInsertPreview(Window, View, Model, Shaft->mPieceData)));
+	Camera.SetViewpoint(Eye, Bore, lcVector3(0, 0, 1));
+	View->SetCamera(&Camera, true);
+
+	PointAt(lcVector3(29, -3, 60));
+	QCOMPARE(View->FindObjectUnderPointer(true, false).Object, static_cast<lcObject*>(Shaft));
+	Model->SetSelectionAndFocusAction({ Shaft }, nullptr, LC_PIECE_SECTION_POSITION, lcSelectionMode::Single);
+	Window.SetTool(lcTool::Select);
+	View->OnMouseMove();
+	View->OnLeftButtonDown();
+	QVERIFY(View->IsTracking());
+
+	PointAt(Bore);
+	View->OnMouseMove();
+	QVERIFY(fabsf(lcDot(lcVector3(Shaft->mModelWorld[0]), Axis)) > 0.999f);
+	const lcVector3 Offset = Shaft->mModelWorld.GetTranslation() - Bore;
+	QVERIFY(lcLengthSquared(lcCross(Offset, Axis)) < 0.01f);
+	QVERIFY(fabsf(lcDot(Offset, Axis)) <= 30.01f);
+	View->StopTracking(false);
+}
+
+void lcModelInstanceTests::TechnicPinConnectionPlacementThroughBore()
+{
+	struct ScopedLibrary
+	{
+		lcPiecesLibrary* Previous = gApplication->mLibrary;
+		std::unique_ptr<lcPiecesLibrary> Library = std::make_unique<lcPiecesLibrary>(lcStudStyle::Plain, false);
+		ScopedLibrary() { gApplication->mLibrary = Library.get(); }
+		~ScopedLibrary()
+		{
+			Library.reset();
+			gApplication->mLibrary = Previous;
+		}
+	} Scope;
+
+	QTemporaryDir Directory;
+	QVERIFY(Directory.isValid());
+	QVERIFY(QDir(Directory.path()).mkpath("parts"));
+	QVERIFY(QDir(Directory.path()).mkpath("p"));
+
+	// Use the authored alias, axle-pin profile, and seven-hole grid with
+	// simple geometry that keeps the bores open to the picking ray.
+	QByteArray Brick = "0 Technic Brick 1 x 8 with Holes\n"
+		"0 !LDCAD SNAP_INCL [ref=connhole.dat] [pos=0 10 0] [ori=1 0 0 0 0 1 0 -1 0] [grid=C 7 1 20 0]\n";
+	for (int Face : { -10, 10 })
+	{
+		auto Quad = [&Brick, Face](int Left, int Right, int Top, int Bottom)
+		{
+			const QByteArray X1 = QByteArray::number(Left), X2 = QByteArray::number(Right);
+			const QByteArray Y1 = QByteArray::number(Top), Y2 = QByteArray::number(Bottom), Z = QByteArray::number(Face);
+			Brick += "4 16 " + X1 + ' ' + Y1 + ' ' + Z + ' ' + X2 + ' ' + Y1 + ' ' + Z + ' ' +
+				X2 + ' ' + Y2 + ' ' + Z + ' ' + X1 + ' ' + Y2 + ' ' + Z + '\n';
+		};
+
+		Quad(-80, 80, 0, 4);
+		Quad(-80, 80, 16, 24);
+		Quad(-80, -66, 4, 16);
+		for (int X = -60; X < 60; X += 20)
+			Quad(X + 6, X + 14, 4, 16);
+		Quad(66, 80, 4, 16);
+	}
+
+	Brick += "4 16 -80 0 -10 -80 0 10 80 0 10 80 0 -10\n";
+
+	const QByteArray Hole = "0 !LDCAD SNAP_CYL [id=connhole] [gender=F] [caps=none] [secs=R 8 2 R 6 16 R 8 2] [center=true] [slide=true]\n";
+	const std::map<QString, QByteArray> Files = {
+		{ "parts/3702.dat", Brick },
+		{ "parts/6562.dat", "0 =Technic Axle Pin\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 3749.dat\n" },
+		{ "parts/3705.dat", "0 Technic Axle 4\n"
+			"4 16 -40 -3 -3 40 -3 -3 40 3 -3 -40 3 -3\n"
+			"0 !LDCAD SNAP_CYL [gender=M] [caps=none] [secs=A 6 80] [center=true] [slide=true] [ori=0 -1 0 1 0 0 0 0 1]\n" },
+		{ "parts/3749.dat", "0 Technic Axle Pin\n"
+			"4 16 -20 -4 -4 20 -4 -4 20 4 -4 -20 4 -4\n"
+			"0 !LDCAD SNAP_CLEAR\n"
+			"0 !LDCAD SNAP_CYL [gender=M] [caps=none] [secs=L_ 6.25 2 R 6 16 R 8 2 A 6 20] [center=true] [slide=true] [ori=0 -1 0 1 0 0 0 0 1]\n" },
+		{ "shadow.bin", CreateAddonArchive("p/connhole.dat", Hole, 0100644, Hole.size(), false, false) }
+	};
+	for (const auto& [Name, Data] : Files)
+	{
+		QFile File(Directory.filePath(Name));
+		QVERIFY(File.open(QIODevice::WriteOnly));
+		QCOMPARE(File.write(Data), static_cast<qint64>(Data.size()));
+	}
+
+	QVERIFY(Scope.Library->Load(Directory.path(), false, false));
+	lcModelInstanceTestStudProject ProjectScope;
+	lcModel* Model = ProjectScope.Current.GetMainModel();
+	QBuffer Buffer;
+	Buffer.setData("1 16 0 -60 0 1 0 0 0 1 0 0 0 1 3702.dat\n"
+		"1 16 105 -50 0 1 0 0 0 1 0 0 0 1 6562.dat\n");
+	QVERIFY(Buffer.open(QIODevice::ReadOnly));
+	Model->LoadLDraw(Buffer, &ProjectScope.Current);
+	QCOMPARE(Model->GetPieces().size(), size_t(2));
+	QVERIFY(Model->EnsureAssetsReady());
+	lcPiece* Pin = Model->GetPieces()[1].get();
+	const std::vector<lcConnection>& Pins = Pin->mPieceData->GetConnections();
+	const std::vector<lcConnection>& Holes = Model->GetPieces()[0]->mPieceData->GetConnections();
+	QCOMPARE(Pins.size(), size_t(1));
+	QCOMPARE(Holes.size(), size_t(7));
+	QVERIFY(Pins.front().IsCompatibleWith(Holes.front()));
+	const lcPieceDataRef Axle = Scope.Library->AcquirePieceData("3705.dat", nullptr, lcAcquirePieceDataFlag::None);
+	QVERIFY(Axle && Scope.Library->WaitForPieceData(Axle));
+
+	lcMainWindow Window;
+	Window.CreateWidgets();
+	Window.SetCurrentModelTab(Model, false);
+	lcView* View = Window.GetActiveView();
+	View->SetSize(1200, 900);
+	lcCamera Camera(true);
+	Camera.SetProjection(lcCameraProjection::Orthographic);
+	const lcVector3 Bore(20, 0, 50);
+
+	auto PointAt = [View](const lcVector3& Point)
+	{
+		const lcVector3 Screen = View->ProjectPoint(Point);
+		View->SetMousePosition(qRound(Screen.x), qRound(Screen.y));
+	};
+	auto CheckSeat = [&Bore](const lcMatrix44& Transform, float Side, bool AxleOutside)
+	{
+		const lcVector3 Shoulder = Bore + lcVector3(0, Side * 10.0f, 0);
+		const lcVector3 Position = Transform.GetTranslation();
+		QVERIFY2(lcLengthSquared(Position - Shoulder) < 0.01f,
+			qPrintable(QStringLiteral("Expected side %1, got position (%2, %3, %4)").arg(Side).arg(Position.x).arg(Position.y).arg(Position.z)));
+		const float AxleDirection = AxleOutside ? Side : -Side;
+		QVERIFY(AxleDirection * Transform[0].y > 0.999f);
+	};
+
+	for (float Side : { 1.0f, -1.0f })
+	{
+		Camera.SetViewpoint(Bore + lcVector3(25, Side * 240, 30), Bore, lcVector3(0, 0, 1));
+		View->SetCamera(&Camera, true);
+		PointAt(Bore);
+		QVERIFY(!View->RayTest(true, false).ObjectSection.Object);
+
+		View->EndDrag(false);
+		const std::optional<lcPreviewInsertPieceInfo> Preview = UpdateInsertPreview(Window, View, Model, Pin->mPieceData);
+		QVERIFY(HasConnectionPlacement(Preview));
+		// With no grabbed end, the round pin seats in the bore.
+		CheckSeat(Preview->Transform, Side, true);
+
+		View->EndDrag(false);
+		const std::optional<lcPreviewInsertPieceInfo> AxlePreview = UpdateInsertPreview(Window, View, Model, Axle);
+		QVERIFY(HasConnectionPlacement(AxlePreview));
+		const lcMatrix44 AxleTransform = AxlePreview->Transform;
+		QVERIFY(lcLengthSquared(AxleTransform.GetTranslation() - Bore) < 0.1f);
+		QVERIFY(fabsf(AxleTransform[0].y) > 0.999f);
+
+		const lcPlacementConnectionSnapContext SlideContext{
+			lcMul(lcMatrix44Translation(lcVector3(0, 0, -100)), lcMatrix44Ortho(-100, 100, -100, 100, 1, 200)),
+			lcVector2(200, 200), lcVector3(0, 0, -1), Model->GetPieces()[0].get(), true
+		};
+		lcPlacementPieceInfo Slide{ AxlePreview->PieceData.Get(), AxlePreview->Transform, AxlePreview->ColorIndex };
+		const lcVector3 SlidPosition = Bore + lcVector3(0, Side * 17.0f, 0);
+		Slide.Transform.SetTranslation(SlidPosition + lcVector3(0, 0, 1));
+		lcPlacementSolver Placement(nullptr);
+		const std::optional<lcMatrix44> Correction = Placement.GetConnectionSnapTransform(*Model, lcMatrix44Identity(), Slide.Transform, SlideContext, &Slide);
+		QVERIFY(Correction);
+		QVERIFY(lcLengthSquared(lcMul31(Slide.Transform.GetTranslation(), *Correction) - SlidPosition) < 0.01f);
+	}
+
+	PointAt(lcVector3(122, -4, 50));
+	QCOMPARE(View->FindObjectUnderPointer(true, false).Object, static_cast<lcObject*>(Pin));
+	Model->SetSelectionAndFocusAction({ Pin }, nullptr, LC_PIECE_SECTION_POSITION, lcSelectionMode::Single);
+	Window.SetTool(lcTool::Select);
+	View->OnMouseMove();
+	View->OnLeftButtonDown();
+	QVERIFY(View->IsTracking());
+	PointAt(Bore);
+	View->OnMouseMove();
+	// Dragging from the axle half gives that end priority.
+	CheckSeat(Pin->mModelWorld, -1.0f, false);
+	View->StopTracking(false);
+
+	// The solid top obscures the side openings from above.
+	for (float Side : { 0.0f, 25.0f, -25.0f })
+	{
+		Camera.SetViewpoint(Bore + lcVector3(0, Side, 240), Bore, lcVector3(0, 1, 0));
+		View->SetCamera(&Camera, true);
+		PointAt(Bore);
+		QCOMPARE(View->FindObjectUnderPointer(true, false).Object, static_cast<lcObject*>(Model->GetPieces()[0].get()));
+		View->EndDrag(false);
+		QVERIFY(!HasConnectionPlacement(UpdateInsertPreview(Window, View, Model, Pin->mPieceData)));
+	}
+}
+
+void lcModelInstanceTests::TerminalStudPlacement()
+{
+	struct ScopedLibrary
+	{
+		lcPiecesLibrary* Previous = gApplication->mLibrary;
+		std::unique_ptr<lcPiecesLibrary> Library = std::make_unique<lcPiecesLibrary>(lcStudStyle::Plain, false);
+		ScopedLibrary() { gApplication->mLibrary = Library.get(); }
+		~ScopedLibrary()
+		{
+			Library.reset();
+			gApplication->mLibrary = Previous;
+		}
+	} Scope;
+	QTemporaryDir Directory;
+	QVERIFY(Directory.isValid());
+	QVERIFY(QDir(Directory.path()).mkpath("parts"));
+	QVERIFY(QDir(Directory.path()).mkpath("p"));
+
+	const QByteArray Shadow = "0 !LDCAD SNAP_CLEAR\n"
+		"0 !LDCAD SNAP_CYL [gender=F] [caps=one] [secs=R 6 4] [pos=0 8 0] [grid=C 2 C 2 20 20]\n"
+		"0 !LDCAD SNAP_CYL [gender=M] [caps=one] [secs=R 6 4.5 R 4 104.5 R 7.5 3 R 6 4] [slide=true]\n";
+	const std::map<QString, QByteArray> Files = {
+		{ "parts/98549.dat", "0 Bar with terminal stud\n"
+			"4 16 -20 8 -20 20 8 -20 20 8 20 -20 8 20\n"
+			"4 16 -6 -116 -6 -6 -116 6 6 -116 6 6 -116 -6\n" },
+		{ "parts/3005.dat", "0 Brick with square receiver\n"
+			"4 16 -10 24 -10 10 24 -10 10 24 10 -10 24 10\n"
+			"4 16 -10 0 -10 -10 0 10 10 0 10 10 0 -10\n"
+			"0 !LDCAD SNAP_CYL [gender=F] [secs=S 6 20] [pos=0 24 0]\n" },
+		{ "parts/clip.dat", "0 Clip\n"
+			"4 16 -5 -5 0 5 -5 0 5 5 0 -5 5 0\n"
+			"0 !LDCAD SNAP_CLP [radius=4] [length=4] [center=true] [slide=true]\n" },
+		{ "shadow.bin", CreateAddonArchive("parts/98549.dat", Shadow, 0100644, Shadow.size(), false, false) }
+	};
+	for (const auto& [Name, Data] : Files)
+	{
+		QFile File(Directory.filePath(Name));
+		QVERIFY(File.open(QIODevice::WriteOnly));
+		QCOMPARE(File.write(Data), static_cast<qint64>(Data.size()));
+	}
+	QVERIFY(Scope.Library->Load(Directory.path(), false, false));
+	const lcPieceDataRef Clip = Scope.Library->AcquirePieceData("clip.dat", nullptr, lcAcquirePieceDataFlag::None);
+	QVERIFY(Clip && Scope.Library->WaitForPieceData(Clip));
+
+	lcModelInstanceTestStudProject ProjectScope;
+	lcModel* Model = ProjectScope.Current.GetMainModel();
+	QBuffer Buffer;
+	Buffer.setData("1 16 0 0 0 1 0 0 0 1 0 0 0 1 98549.dat\n"
+		"1 16 -80 -24 0 1 0 0 0 1 0 0 0 1 3005.dat\n"
+		"1 16 120 0 0 0 -1 0 1 0 0 0 0 1 98549.dat\n"
+		"1 16 0 -114 0 1 0 0 0 1 0 0 0 1 clip.dat\n");
+	QVERIFY(Buffer.open(QIODevice::ReadOnly));
+	Model->LoadLDraw(Buffer, &ProjectScope.Current);
+	QCOMPARE(Model->GetPieces().size(), size_t(4));
+	const lcResult<void> Ready = Model->EnsureAssetsReady();
+	QVERIFY2(Ready, Ready ? "" : qPrintable(Ready.error()));
+
+	lcPiece* Bar = Model->GetPieces()[0].get();
+	lcPiece* Brick = Model->GetPieces()[1].get();
+	lcPiece* RotatedBar = Model->GetPieces()[2].get();
+	lcPiece* TipClip = Model->GetPieces()[3].get();
+	TipClip->SetHidden(true);
+	const lcConnections& Connections = Bar->mPieceData->GetConnections();
+	QCOMPARE(Connections.size(), size_t(6));
+	const lcConnection& Shaft = Connections[4];
+	const lcConnection& Tip = Connections[5];
+	QCOMPARE(std::get<lcCylinderConnection>(Shaft.Shape).Sections.size(), size_t(3));
+	QCOMPARE(Shaft.GetAxialReach(), 112.0f);
+	const lcCylinderConnection& Stud = std::get<lcCylinderConnection>(Tip.Shape);
+	QCOMPARE(Stud.Sections.size(), size_t(1));
+	QVERIFY(Stud.StudType == lcStudType::Male);
+	QCOMPARE(Tip.GetAxialReach(), 4.0f);
+	QCOMPARE(Tip.Frame.GetTranslation().z, 112.0f);
+
+	lcConnection Invalid = Shaft;
+	lcCylinderConnection& Cylinder = std::get<lcCylinderConnection>(Invalid.Shape);
+	Cylinder.Sections.push_back(Stud.Sections.front());
+	Cylinder.Caps = lcCylinderConnection::CylinderCaps::Both;
+	QVERIFY(!Invalid.ExtractTerminalStud());
+	Cylinder.Caps = lcCylinderConnection::CylinderCaps::A;
+	Cylinder.Sections.back().Length = 4.5f;
+	QVERIFY(!Invalid.ExtractTerminalStud());
+	QCOMPARE(Cylinder.Sections.size(), size_t(4));
+
+	Cylinder.Sections.back().Length = 4.0f;
+	Cylinder.Centered = true;
+	const std::optional<lcConnection> CenteredTip = Invalid.ExtractTerminalStud();
+	QVERIFY(CenteredTip);
+	QCOMPARE(CenteredTip->Frame.GetTranslation().z, 54.0f);
+	QCOMPARE(Invalid.Frame.GetTranslation().z, -2.0f);
+	QCOMPARE(Invalid.GetAxialReach(), 56.0f);
+
+	lcMainWindow Window;
+	Window.CreateWidgets();
+	Window.SetCurrentModelTab(Model, false);
+	lcView* View = Window.GetActiveView();
+	View->SetSize(1200, 600);
+	lcCamera Camera(true);
+	Camera.SetViewpoint(lcVector3(-40, 0, 420), lcVector3(-40, 0, 0), lcVector3(0, 1, 0));
+	Camera.SetProjection(lcCameraProjection::Orthographic);
+	View->SetCamera(&Camera, true);
+	const auto PointAt = [View](const lcVector3& Position)
+	{
+		const lcVector3 Screen = View->ProjectPoint(Position);
+		View->SetMousePosition(qRound(Screen.x), qRound(Screen.y));
+	};
+
+	Window.SetTool(lcTool::Insert);
+	PointAt(lcVector3(2, 0, 116));
+	QCOMPARE(View->FindObjectUnderPointer(true, false).Object, static_cast<lcObject*>(Bar));
+	const std::optional<lcPreviewInsertPieceInfo> Preview = UpdateInsertPreview(Window, View, Model, Brick->mPieceData);
+	QVERIFY(Preview);
+	const lcVector3 Seated(0, 0, 136);
+	QVERIFY(lcLength(Preview->Transform.GetTranslation() - Seated) < 0.01f);
+
+	Model->SetSelectionAndFocusAction({ Brick }, nullptr, LC_PIECE_SECTION_POSITION, lcSelectionMode::Single);
+	Window.SetTool(lcTool::Select);
+	lcPlacementSolver Drag(View);
+	const lcPlacementOptions Options{ Brick->mPieceData, lcGetColorIndex(16), false, true, false };
+	Drag.BeginDrag(Brick, Brick->mModelWorld, lcVector3(-3, 0, 0), std::nullopt, Options);
+	PointAt(lcVector3(5, 0, 116));
+	const std::optional<lcPlacementResult> Dragged = Drag.GetDragPlacement(View->RayTest(true, true));
+	QVERIFY(Dragged);
+	QVERIFY(Dragged->ResultMode == lcPlacementResultMode::Connection);
+	QVERIFY(lcLength(Dragged->PrimaryPiece.Transform.GetTranslation() - Seated) < 0.01f);
+	Brick->SetPosition(Seated, Model->GetCurrentStep(), false);
+	Brick->UpdatePosition(Model->GetCurrentStep());
+	Brick->SetSelected(false);
+
+	const auto Snap = [&](const lcPiece* Target, const lcPieceDataRef& Part, const lcVector3& Position)
+	{
+		const lcMatrix44& TargetTransform = Target->mModelWorld;
+		const lcPlacementConnectionSnapContext Context{
+			lcMul(lcMul(lcMatrix44AffineInverse(TargetTransform), lcMatrix44Translation(lcVector3(0, 0, -200))),
+				lcMatrix44Ortho(-100, 100, -100, 100, 1, 300)),
+			lcVector2(200, 200), -lcVector3(TargetTransform[2]), Target, true
+		};
+		const lcPlacementPieceInfo Insert{ Part.Get(), lcMul(lcMatrix44Translation(Position), TargetTransform), lcGetColorIndex(16) };
+		lcPlacementSolver Placement(nullptr);
+		return Placement.GetConnectionSnapTransform(*Model, lcMatrix44Identity(), Insert.Transform, Context, &Insert);
+	};
+
+	QVERIFY(!Snap(Bar, Brick->mPieceData, Seated + lcVector3(2, 0, 0)));
+	const std::optional<lcMatrix44> Rotated = Snap(RotatedBar, Brick->mPieceData, Seated + lcVector3(2, 0, 0));
+	QVERIFY(Rotated);
+	QVERIFY(lcLength(Rotated->GetTranslation() + 2.0f * lcVector3(RotatedBar->mModelWorld[0])) < 0.01f);
+	QVERIFY(Snap(Bar, Clip, lcVector3(2, 0, 60)));
+
+	lcConnections ClipConnections = Clip->GetConnections();
+	QCOMPARE(ClipConnections.size(), size_t(1));
+	std::get<lcClipConnection>(ClipConnections.front().Shape).Radius = 6.0f;
+	Clip->SetConnections(std::move(ClipConnections));
+	QVERIFY(Snap(RotatedBar, Clip, lcVector3(2, 0, 114)));
+	QVERIFY(!Snap(Bar, Clip, lcVector3(2, 0, 114)));
+	Brick->SetHidden(true);
+	QVERIFY(Snap(Bar, Brick->mPieceData, Seated + lcVector3(2, 0, 0)));
+	TipClip->SetHidden(false);
+	QVERIFY(!Snap(Bar, Brick->mPieceData, Seated + lcVector3(2, 0, 0)));
+}
 
 void lcModelInstanceTests::StudDragAcceptance_data()
 {
@@ -347,9 +1721,8 @@ void lcModelInstanceTests::StudDragAcceptance()
 
 	lcModelInstanceTestStudProject Scope;
 
-	lcPiecesLibrary* Library = lcGetPiecesLibrary();
-	if (!Library->FindPieceData("3005.dat", nullptr))
-		QVERIFY(Library->LoadBuiltinPieceLibrary());
+	const std::vector<lcPieceDataRef> FixtureParts = LoadStudFixtures();
+	QCOMPARE(FixtureParts.size(), size_t(4));
 
 	lcModel* Model = Scope.Current.GetMainModel();
 	const bool MixedOrientation = Finish == QStringLiteral("mixed-orientation");
@@ -367,7 +1740,7 @@ void lcModelInstanceTests::StudDragAcceptance()
 	Model->LoadLDraw(Buffer, &Scope.Current);
 	QCOMPARE(Model->GetPieces().size(), MixedOrientation || LowerFace ? size_t(3) : size_t(2));
 	lcPiece* Moving = Model->GetPieces()[1].get();
-	QVERIFY(Moving->mPieceData->GetConnectionInfo());
+	QVERIFY(!Moving->mPieceData->GetConnections().empty());
 	QVERIFY(Model->EnsureAssetsReady());
 
 	lcMainWindow Window;
@@ -450,9 +1823,8 @@ void lcModelInstanceTests::StudDragAcceptance()
 
 void lcModelInstanceTests::StudDragOccupiedContact()
 {
-	lcPiecesLibrary* Library = lcGetPiecesLibrary();
-	if (!Library->FindPieceData("3001.dat", nullptr))
-		QVERIFY(Library->LoadBuiltinPieceLibrary());
+	const std::vector<lcPieceDataRef> FixtureParts = LoadStudFixtures();
+	QCOMPARE(FixtureParts.size(), size_t(4));
 
 	Project Project;
 	lcModel* Model = Project.GetMainModel();
@@ -465,24 +1837,147 @@ void lcModelInstanceTests::StudDragOccupiedContact()
 	QCOMPARE(Model->GetPieces().size(), size_t(3));
 	Model->GetPieces()[2]->SetSelected(true);
 
-	const lcConnectionSnapContext Context
+	const lcPlacementConnectionSnapContext Context
 	{
 		lcMul(lcMatrix44Translation(lcVector3(0, 0, -100)), lcMatrix44Ortho(-100, 100, -100, 100, 1, 200)),
 		lcVector2(1200, 1200), lcVector3(0, 0, -1), nullptr, false
 	};
-	lcConnectionDragState State;
-	QVERIFY(!Model->GetStudSnapTransform(lcMatrix44Translation(lcVector3(-80, 0, 0)), Context, nullptr, State));
+	lcPlacementSolver Placement(nullptr);
+	const lcMatrix44 FirstMove = lcMatrix44Translation(lcVector3(-80, 0, 0));
+	const lcMatrix44 StartTransform = Model->GetPieces()[2]->mModelWorld;
+	QVERIFY(!Placement.GetConnectionSnapTransform(*Model, FirstMove, lcMul(StartTransform, FirstMove), Context, nullptr));
 
-	const std::optional<lcMatrix44> FreePair = Model->GetStudSnapTransform(lcMatrix44Translation(lcVector3(-100, 0, 0)), Context, nullptr, State);
+	const lcMatrix44 Move = lcMatrix44Translation(lcVector3(-100, 0, 0));
+	const std::optional<lcMatrix44> FreePair = Placement.GetConnectionSnapTransform(*Model, Move, lcMul(StartTransform, Move), Context, nullptr);
 	QVERIFY(FreePair);
 	QVERIFY(lcLength(FreePair->GetTranslation()) < 0.001f);
 }
 
+void lcModelInstanceTests::StudDragIncludesSelectedPieceOutsideStep()
+{
+	const std::vector<lcPieceDataRef> FixtureParts = LoadStudFixtures();
+	QCOMPARE(FixtureParts.size(), size_t(4));
+
+	Project Project;
+	lcModel* Model = Project.GetMainModel();
+	QBuffer Buffer;
+	Buffer.setData("1 16 0 0 0 1 0 0 0 1 0 0 0 1 3005.dat\n"
+		"1 16 100 -24 0 1 0 0 0 1 0 0 0 1 3005.dat\n");
+	QVERIFY(Buffer.open(QIODevice::ReadOnly));
+	Model->LoadLDraw(Buffer, &Project);
+	QCOMPARE(Model->GetPieces().size(), size_t(2));
+
+	lcPiece* Moving = Model->GetPieces()[1].get();
+	Moving->SetStepShow(Model->GetCurrentStep() + 1);
+	Moving->SetSelected(true);
+	QVERIFY(!Moving->IsVisible(Model->GetCurrentStep()));
+
+	const lcPlacementConnectionSnapContext Context
+	{
+		lcMul(lcMatrix44Translation(lcVector3(0, 0, -100)), lcMatrix44Ortho(-100, 100, -100, 100, 1, 200)),
+		lcVector2(600, 600), lcVector3(0, 0, -1), Model->GetPieces()[0].get(), true
+	};
+	const lcMatrix44 Proposed = lcMatrix44Translation(lcVector3(-99, 0, 0));
+	lcPlacementSolver Placement(nullptr);
+	const lcMatrix44 ProposedAbsolute = lcMul(Moving->mModelWorld, Proposed);
+	const std::optional<lcMatrix44> Correction = Placement.GetConnectionSnapTransform(*Model, Proposed, ProposedAbsolute, Context, nullptr);
+	QVERIFY(Correction);
+	QVERIFY(lcLengthSquared(Correction->GetTranslation() - lcVector3(-1, 0, 0)) < 0.001f);
+
+	Moving->SetSelected(false);
+	QVERIFY(!Placement.GetConnectionSnapTransform(*Model, Proposed, ProposedAbsolute, Context, nullptr));
+}
+
+void lcModelInstanceTests::ConnectionInsertionTracksEditorVisibility()
+{
+	lcModelInstanceTestStudProject Scope;
+	const std::vector<lcPieceDataRef> FixtureParts = LoadStudFixtures();
+	QCOMPARE(FixtureParts.size(), size_t(4));
+
+	lcModel* Model = Scope.Current.GetMainModel();
+	QBuffer Buffer;
+	Buffer.setData("1 16 0 0 0 1 0 0 0 1 0 0 0 1 3005.dat\n"
+		"1 16 0 -24 0 1 0 0 0 1 0 0 0 1 3005.dat\n");
+	QVERIFY(Buffer.open(QIODevice::ReadOnly));
+	Model->LoadLDraw(Buffer, &Scope.Current);
+	QCOMPARE(Model->GetPieces().size(), size_t(2));
+
+	lcPiece* Target = Model->GetPieces()[0].get();
+	lcPiece* Occupant = Model->GetPieces()[1].get();
+	const lcStep NextStep = Model->GetCurrentStep() + 1;
+	Target->SetStepShow(NextStep);
+	Occupant->SetStepShow(NextStep);
+
+	lcMainWindow Window;
+	Window.CreateWidgets();
+	Window.SetCurrentModelTab(Model, false);
+
+	const lcPlacementConnectionSnapContext Context
+	{
+		lcMul(lcMatrix44Translation(lcVector3(0, 0, -100)), lcMatrix44Ortho(-100, 100, -100, 100, 1, 200)),
+		lcVector2(600, 600), lcVector3(0, 0, -1), Target, true
+	};
+	const lcPlacementPieceInfo Insert{ Target->mPieceData.Get(), lcMatrix44Translation(lcVector3(0, 0, 24)), lcGetColorIndex(16) };
+	lcPlacementSolver Placement(nullptr);
+	QVERIFY(!Placement.GetConnectionSnapTransform(*Model, lcMatrix44Identity(), Insert.Transform, Context, &Insert));
+
+	Model->SetSelectionAndFocusAction({ Target }, nullptr, LC_PIECE_SECTION_POSITION, lcSelectionMode::Single);
+	QVERIFY(!Placement.IsConnectionPlacementCurrent(*Model, Insert.PieceData));
+	QVERIFY(Placement.GetConnectionSnapTransform(*Model, lcMatrix44Identity(), Insert.Transform, Context, &Insert));
+
+	Model->AddToSelectionAction({ Occupant });
+	QVERIFY(!Placement.IsConnectionPlacementCurrent(*Model, Insert.PieceData));
+	QVERIFY(!Placement.GetConnectionSnapTransform(*Model, lcMatrix44Identity(), Insert.Transform, Context, &Insert));
+
+	Model->RemoveFromSelectionAction({ Occupant });
+	QVERIFY(Placement.GetConnectionSnapTransform(*Model, lcMatrix44Identity(), Insert.Transform, Context, &Insert));
+
+	Model->ClearSelectionAction();
+	QVERIFY(!Placement.IsConnectionPlacementCurrent(*Model, Insert.PieceData));
+	QVERIFY(!Placement.GetConnectionSnapTransform(*Model, lcMatrix44Identity(), Insert.Transform, Context, &Insert));
+}
+
+void lcModelInstanceTests::ConnectionInsertionRefreshesAfterMergedMoves()
+{
+	lcModelInstanceTestStudProject Scope;
+	const std::vector<lcPieceDataRef> FixtureParts = LoadStudFixtures();
+	QCOMPARE(FixtureParts.size(), size_t(4));
+
+	lcModel* Model = Scope.Current.GetMainModel();
+	QBuffer Buffer;
+	Buffer.setData("1 16 0 0 0 1 0 0 0 1 0 0 0 1 3005.dat\n");
+	QVERIFY(Buffer.open(QIODevice::ReadOnly));
+	Model->LoadLDraw(Buffer, &Scope.Current);
+	QCOMPARE(Model->GetPieces().size(), size_t(1));
+
+	lcMainWindow Window;
+	Window.CreateWidgets();
+	Window.SetCurrentModelTab(Model, false);
+	lcPiece* Target = Model->GetPieces()[0].get();
+	const lcPieceData* InsertData = Target->mPieceData.Get();
+	Target->SetSelected(true);
+	const lcModelTransformFlags Flags = lcModelTransformFlag::Checkpoint | lcModelTransformFlag::FirstMove;
+
+	Model->MoveSelectedObjects(lcVector3(0, 10, 0), Flags, lcModelHistoryEditMerge::KeyboardMove);
+	lcPlacementSolver Placement(nullptr);
+	Placement.RefreshConnectionPlacement(*Model, InsertData);
+	QVERIFY(Placement.IsConnectionPlacementCurrent(*Model, InsertData));
+
+	Model->MoveSelectedObjects(lcVector3(0, 50, 0), Flags, lcModelHistoryEditMerge::KeyboardMove);
+	QVERIFY(!Placement.IsConnectionPlacementCurrent(*Model, InsertData));
+	Placement.RefreshConnectionPlacement(*Model, InsertData);
+	QVERIFY(Placement.IsConnectionPlacementCurrent(*Model, InsertData));
+
+	Model->UndoAction();
+	QCOMPARE(Target->mModelWorld.GetTranslation().y, 0.0f);
+	Model->RedoAction();
+	QCOMPARE(Target->mModelWorld.GetTranslation().y, 60.0f);
+}
+
 void lcModelInstanceTests::StudDragShallowViewRetention()
 {
-	lcPiecesLibrary* Library = lcGetPiecesLibrary();
-	if (!Library->FindPieceData("3005.dat", nullptr))
-		QVERIFY(Library->LoadBuiltinPieceLibrary());
+	const std::vector<lcPieceDataRef> FixtureParts = LoadStudFixtures();
+	QCOMPARE(FixtureParts.size(), size_t(4));
 
 	Project Project;
 	lcModel* Model = Project.GetMainModel();
@@ -496,38 +1991,41 @@ void lcModelInstanceTests::StudDragShallowViewRetention()
 
 	const lcVector3 Eye(-100, 0, 44);
 	const lcVector3 Target(0, 0, 24);
-	lcConnectionSnapContext Context
+	lcPlacementConnectionSnapContext Context
 	{
 		lcMul(lcMatrix44LookAt(Eye, Target, lcVector3(0, 0, 1)), lcMatrix44Ortho(-100, 100, -100, 100, 1, 200)),
 		lcVector2(600, 600), lcNormalize(Target - Eye), Model->GetPieces()[0].get(), true
 	};
 
-	lcConnectionDragState State;
-	QVERIFY(Model->GetStudSnapTransform(lcMatrix44Translation(lcVector3(-100, 0, 0)), Context, nullptr, State));
+	lcPlacementSolver Placement(nullptr), OtherPlacement(nullptr);
+	const lcMatrix44 InitialMove = lcMatrix44Translation(lcVector3(-100, 0, 0));
+	const lcMatrix44 StartTransform = Model->GetPieces()[1]->mModelWorld;
+	QVERIFY(Placement.GetConnectionSnapTransform(*Model, InitialMove, lcMul(StartTransform, InitialMove), Context, nullptr));
 	Context.SurfacePiece = nullptr;
 	Context.HasSurfaceHit = false;
 
 	// Ten units along the mating plane exceed the camera-depth limit in this view.
 	const lcMatrix44 AlongPlane = lcMatrix44Translation(lcVector3(-90, 0, 0));
-	const std::optional<lcMatrix44> Retained = Model->GetStudSnapTransform(AlongPlane, Context, nullptr, State);
+	const lcMatrix44 AlongPlaneAbsolute = lcMul(StartTransform, AlongPlane);
+	const std::optional<lcMatrix44> Retained = Placement.GetConnectionSnapTransform(*Model, AlongPlane, AlongPlaneAbsolute, Context, nullptr);
 	QVERIFY(Retained);
 	QVERIFY(lcLength(Retained->GetTranslation() - lcVector3(-10, 0, 0)) < 0.001f);
 
-	lcConnectionDragState FreshState;
-	QVERIFY(!Model->GetStudSnapTransform(AlongPlane, Context, nullptr, FreshState));
-	QVERIFY(!Model->GetStudSnapTransform(lcMatrix44Translation(lcVector3(-79, 0, 0)), Context, nullptr, State));
+	QVERIFY(!OtherPlacement.GetConnectionSnapTransform(*Model, AlongPlane, AlongPlaneAbsolute, Context, nullptr));
+	QVERIFY(Placement.GetConnectionSnapTransform(*Model, AlongPlane, AlongPlaneAbsolute, Context, nullptr));
+	const lcMatrix44 OutsideMove = lcMatrix44Translation(lcVector3(-79, 0, 0));
+	QVERIFY(!Placement.GetConnectionSnapTransform(*Model, OutsideMove, lcMul(StartTransform, OutsideMove), Context, nullptr));
 
-	QVERIFY(Model->GetStudSnapTransform(lcMatrix44Translation(lcVector3(-100, 0, 0)), Context, nullptr, State));
+	QVERIFY(Placement.GetConnectionSnapTransform(*Model, InitialMove, lcMul(StartTransform, InitialMove), Context, nullptr));
 	Context.HasSurfaceHit = true;
-	QVERIFY(!Model->GetStudSnapTransform(AlongPlane, Context, nullptr, State));
+	QVERIFY(!Placement.GetConnectionSnapTransform(*Model, AlongPlane, AlongPlaneAbsolute, Context, nullptr));
 }
 
 void lcModelInstanceTests::StudDragTurnsForMoreContacts()
 {
 	lcModelInstanceTestStudProject Scope;
-	lcPiecesLibrary* Library = lcGetPiecesLibrary();
-	if (!Library->FindPieceData("3001.dat", nullptr))
-		QVERIFY(Library->LoadBuiltinPieceLibrary());
+	const std::vector<lcPieceDataRef> FixtureParts = LoadStudFixtures();
+	QCOMPARE(FixtureParts.size(), size_t(4));
 
 	lcModel* Model = Scope.Current.GetMainModel();
 	// The two bricks from snap.ldr, with the red one offset so it can be grabbed clear of the target.
@@ -541,21 +2039,22 @@ void lcModelInstanceTests::StudDragTurnsForMoreContacts()
 	const lcPiece* Target = Model->GetPieces()[0].get();
 	const lcMatrix44 TargetTransform = Target->mModelWorld;
 	lcPiece* Moving = Model->GetPieces()[1].get();
-	const lcConnectionInfo* Info = Moving->mPieceData->GetConnectionInfo().get();
-	QVERIFY(Info);
+	const std::vector<lcConnection>& Connections = Moving->mPieceData->GetConnections();
 
 	auto CountContacts = [&](const lcMatrix44& Pose)
 	{
 		int Count = 0;
-		for (const lcConnectionPoint& Receiver : Info->GetConnections())
+		for (const lcConnection& Connection : Connections)
 		{
-			if (Receiver.Type != lcConnectionType::StudReceiver)
+			const lcCylinderConnection* Receiver = std::get_if<lcCylinderConnection>(&Connection.Shape);
+			if (!Receiver || Receiver->StudType != lcStudType::Female)
 				continue;
 
-			for (const lcConnectionPoint& Stud : Info->GetConnections())
+			for (const lcConnection& Other : Connections)
 			{
-				if (Stud.Type == lcConnectionType::StudMale &&
-					lcLengthSquared(lcMul31(Receiver.Position, Pose) - lcMul31(Stud.Position, TargetTransform)) < 0.0001f)
+				const lcCylinderConnection* Stud = std::get_if<lcCylinderConnection>(&Other.Shape);
+				if (Stud && Stud->StudType == lcStudType::Male &&
+					lcLengthSquared(lcMul31(Connection.Frame.GetTranslation(), Pose) - lcMul31(Other.Frame.GetTranslation(), TargetTransform)) < 0.0001f)
 				{
 					Count++;
 					break;
@@ -612,174 +2111,68 @@ void lcModelInstanceTests::StudDragTurnsForMoreContacts()
 	QCOMPARE(Model->GetPieces().size(), size_t(2));
 	QVERIFY(lcLengthSquared(Model->GetPieces()[1]->mModelWorld.GetTranslation() - Start.GetTranslation()) < 0.0001f);
 
+	// Reacquire the same stud turn beyond its normal radius. The following off-face
+	// pick can keep the pose only if the new acquisition has its own release radius.
+	const float Scale = View->GetUIScale();
+	const lcPlacementPieceInfo Insert{ Moving->mPieceData.Get(), lcMatrix44(lcMatrix33(Start), SavedPosition), Moving->GetColorIndex() };
+	const lcVector3 Grip = SavedPosition + GrabOffset;
+	lcPlacementConnectionSnapContext TurnContext{
+		lcMul(View->GetWorldViewMatrix(), View->GetProjectionMatrix()),
+		lcVector2(View->GetWidth() / Scale, View->GetHeight() / Scale), lcVector3(0, 0, -1), Target, true,
+		lcPlacementStudTurnContext{ Grip, TargetTransform.GetTranslation(), lcVector3(0, 0, 1), lcStudType::Male }
+	};
+	lcPlacementSolver TurnPlacement(View);
+	TurnPlacement.SetInsertOptions(lcPlacementOptions{ Moving->mPieceData, Moving->GetColorIndex(), false, true, false });
+	auto PickTurn = [&]()
+	{
+		TurnContext.Cursor = lcVector2(View->GetMouseX() / Scale, View->GetMouseY() / Scale);
+		return TurnPlacement.GetConnectionSnapTransform(*Model, lcMatrix44Identity(), Insert.Transform, TurnContext, &Insert);
+	};
+
+	PointAt(Grip);
+	const std::optional<lcMatrix44> FirstTurn = PickTurn();
+	QVERIFY(FirstTurn && !lcMatrix33Similar(lcMatrix33(*FirstTurn), lcMatrix33Identity()));
+	const lcVector3 SeatedGrip = lcMul31(Grip, *FirstTurn);
+	PointAt(SeatedGrip);
+	QVERIFY(PickTurn()); // Settle inside the normal release radius.
+	const lcVector3 Screen = View->ProjectPoint(SeatedGrip);
+	View->SetMousePosition(qRound(Screen.x + 18.0f * Scale), qRound(Screen.y));
+	const std::optional<lcMatrix44> Reacquired = PickTurn();
+	QVERIFY(Reacquired && lcMatrix33Similar(lcMatrix33(*Reacquired), lcMatrix33(*FirstTurn)));
+	QVERIFY(lcLengthSquared(Reacquired->GetTranslation() - FirstTurn->GetTranslation()) < 0.0001f);
+
+	View->SetMousePosition(qRound(Screen.x + 19.0f * Scale), qRound(Screen.y));
+	lcObjectRayTest Miss{};
+	Miss.Start = lcVector3(0, 0, 1000);
+	Miss.End = lcVector3(0, 0, 999);
+	const std::optional<lcPlacementResult> Held = TurnPlacement.GetInsertPlacement(Miss);
+	QVERIFY(Held && Held->ResultMode == lcPlacementResultMode::Connection);
+	QVERIFY(lcMatrix33Similar(lcMatrix33(Held->PrimaryPiece.Transform), lcMatrix33(lcMul(Insert.Transform, *FirstTurn))));
+
 	const lcMatrix44 Seated = lcMul(lcMatrix44Translation(lcVector3(0, 0, 24)), TargetTransform);
 	QCOMPARE(CountContacts(Seated), 8);
-	const lcConnectionSnapContext Context
+	const lcPlacementConnectionSnapContext Context
 	{
 		lcMul(lcMatrix44LookAt(lcVector3(190, 60, 300), lcVector3(190, 60, 0), lcVector3(0, 1, 0)),
 			lcMatrix44Ortho(-100, 100, -100, 100, 1, 400)),
 		lcVector2(600, 600), lcVector3(0, 0, -1), Model->GetPieces()[0].get(), true,
-		lcStudTurnContext{ Seated.GetTranslation(), TargetTransform.GetTranslation(), lcVector3(0, 0, 1), lcConnectionType::StudMale },
+		lcPlacementStudTurnContext{ Seated.GetTranslation(), TargetTransform.GetTranslation(), lcVector3(0, 0, 1), lcStudType::Male },
 		lcVector2(300, 300)
 	};
 	Model->GetPieces()[1]->SetSelected(true);
-	lcConnectionDragState State;
+	lcPlacementSolver Placement(nullptr);
 	const lcMatrix44 MovingToSeated = lcMul(lcMatrix44AffineInverse(Start), Seated);
-	const std::optional<lcMatrix44> Correction = Model->GetStudSnapTransform(MovingToSeated, Context, nullptr, State);
+	const std::optional<lcMatrix44> Correction = Placement.GetConnectionSnapTransform(*Model, MovingToSeated, Seated, Context, nullptr);
 	QVERIFY(Correction);
 	QVERIFY(lcMatrix33Similar(lcMatrix33(*Correction), lcMatrix33Identity()));
 	QVERIFY(lcLengthSquared(Correction->GetTranslation()) < 0.0001f);
 }
 
-void lcModelInstanceTests::StudDragTurnStaysOnFace()
-{
-	using Endpoint = lcConnectionDragState::Endpoint;
-	lcPiece MovingPiece, TargetPiece;
-	const lcVector3 Normal(0, 0, 1);
-	const lcVector3 Top(0, 0, 0);
-	const lcVector3 Bottom(0, 0, -8);
-	std::vector<Endpoint> Moving
-	{
-		{ &MovingPiece, { lcConnectionType::StudReceiver, Top, Normal }, std::nullopt },
-		{ &MovingPiece, { lcConnectionType::StudMale, lcVector3(0, 0, 8), Normal }, std::nullopt },
-		{ &MovingPiece, { lcConnectionType::StudMale, lcVector3(20, 0, 8), Normal }, std::nullopt }
-	};
-	const std::vector<Endpoint> Stationary
-	{
-		{ &TargetPiece, { lcConnectionType::StudMale, Top, Normal }, std::nullopt },
-		{ &TargetPiece, { lcConnectionType::StudReceiver, Bottom, Normal }, std::nullopt },
-		{ &TargetPiece, { lcConnectionType::StudReceiver, lcVector3(17.3205f, 10, -8), Normal }, std::nullopt }
-	};
-
-	const lcVector3 Eye(0, -94, 34.2f);
-	lcConnectionSnapContext Context
-	{
-		lcMul(lcMatrix44LookAt(Eye, Top, Normal), lcMatrix44Ortho(-100, 100, -100, 100, 1, 200)),
-		lcVector2(110, 110), lcNormalize(-Eye), &TargetPiece, true,
-		lcStudTurnContext{ Top, Top, Normal, lcConnectionType::StudMale }, lcVector2(55, 55)
-	};
-	lcConnectionDragState TopState;
-	TopState.Stationary = Stationary;
-	const std::optional<lcMatrix44> TopSnap = lcConnectionInfo::FindStudSnap(Moving, lcMatrix44Identity(), Context, TopState);
-	QVERIFY(TopSnap);
-	QCOMPARE(TopState.TurnAngle, 0.0f);
-	QVERIFY(lcLengthSquared(TopSnap->GetTranslation()) < 0.0001f);
-
-	// The same contacts can turn when the receiver face is actually hovered.
-	Context.Turn = lcStudTurnContext{ Top, Bottom, Normal, lcConnectionType::StudReceiver };
-	lcConnectionDragState BottomState;
-	BottomState.Stationary = Stationary;
-	const std::optional<lcMatrix44> BottomSnap = lcConnectionInfo::FindStudSnap(Moving, lcMatrix44Identity(), Context, BottomState);
-	QVERIFY(BottomSnap);
-	QVERIFY(fabsf(BottomState.TurnAngle - LC_PI / 6.0f) < 0.001f);
-	QVERIFY(fabsf(BottomSnap->GetTranslation().z + 16.0f) < 0.001f);
-
-	Context.Turn = lcStudTurnContext{ Top, Top, Normal, lcConnectionType::StudMale };
-	QVERIFY(lcConnectionInfo::FindStudSnap(Moving, lcMatrix44Identity(), Context, BottomState));
-	QCOMPARE(BottomState.TurnAngle, 0.0f);
-}
-
-void lcModelInstanceTests::StudDragTurnRespectsScreenLimits()
-{
-	using Endpoint = lcConnectionDragState::Endpoint;
-	lcPiece MovingPiece, TargetPiece;
-	const lcVector3 Origin(0, 0, 0);
-	const lcVector3 Normal(0, 0, 1);
-	const lcVector3 GrabPoint(20, 0, 0);
-	std::vector<Endpoint> Moving
-	{
-		{ &MovingPiece, { lcConnectionType::StudReceiver, Origin, Normal }, std::nullopt },
-		{ &MovingPiece, { lcConnectionType::StudReceiver, GrabPoint, Normal }, std::nullopt }
-	};
-	const std::vector<Endpoint> Stationary
-	{
-		{ &TargetPiece, { lcConnectionType::StudMale, Origin, Normal }, std::nullopt },
-		{ &TargetPiece, { lcConnectionType::StudMale, lcVector3(17.3205f, 10, 0), Normal }, std::nullopt }
-	};
-	lcConnectionSnapContext Context
-	{
-		lcMul(lcMatrix44Translation(lcVector3(0, 0, -100)), lcMatrix44Ortho(-100, 100, -100, 100, 1, 200)),
-		lcVector2(600, 600), lcVector3(0, 0, -1), &TargetPiece, true,
-		lcStudTurnContext{ GrabPoint, Origin, Normal, lcConnectionType::StudMale }, lcVector2(360, 300)
-	};
-	lcConnectionDragState State;
-	State.Stationary = Stationary;
-	QVERIFY(lcConnectionInfo::FindStudSnap(Moving, lcMatrix44Identity(), Context, State));
-	QCOMPARE(State.TurnAngle, 0.0f);
-	const std::optional<std::pair<size_t, size_t>> OriginalPair = State.Pair;
-
-	// At one pixel per unit, a turn fits the grab limit. Its anchor still has to beat the retained pair.
-	Context.LogicalViewportSize = lcVector2(200, 200);
-	const lcVector3 CursorMove(-5, 0, 0);
-	Context.Turn->GrabPoint = GrabPoint + CursorMove;
-	Context.Cursor = lcVector2(115, 100);
-	const lcMatrix44 Proposal = lcMatrix44Translation(CursorMove);
-	QVERIFY(lcConnectionInfo::FindStudSnap(Moving, Proposal, Context, State));
-	QCOMPARE(State.TurnAngle, 0.0f);
-	QVERIFY(State.Pair == OriginalPair);
-
-	lcConnectionDragState FreshState;
-	FreshState.Stationary = Stationary;
-	QVERIFY(lcConnectionInfo::FindStudSnap(Moving, Proposal, Context, FreshState));
-	QVERIFY(fabsf(FreshState.TurnAngle - LC_PI / 6.0f) < 0.001f);
-
-	const lcVector3 CloserMove = Stationary[1].Connection.Position - GrabPoint;
-	Context.Turn->GrabPoint = GrabPoint + CloserMove;
-	Context.Cursor = lcVector2(100 + Context.Turn->GrabPoint.x, 100 + Context.Turn->GrabPoint.y);
-	QVERIFY(lcConnectionInfo::FindStudSnap(Moving, lcMatrix44Translation(CloserMove), Context, State));
-	QVERIFY(fabsf(State.TurnAngle - LC_PI / 6.0f) < 0.001f);
-	QVERIFY(State.Pair != OriginalPair);
-}
-
-void lcModelInstanceTests::StudDragTurnRetainsAtSnappedGrab()
-{
-	using Endpoint = lcConnectionDragState::Endpoint;
-	lcPiece MovingPiece, TargetPiece;
-	const lcVector3 Origin(0, 0, 0);
-	const lcVector3 Normal(0, 0, 1);
-	const lcVector3 GrabPoint(10, -40, 0);
-	std::vector<Endpoint> Moving
-	{
-		{ &MovingPiece, { lcConnectionType::StudReceiver, lcVector3(10, 0, 0), Normal }, std::nullopt },
-		{ &MovingPiece, { lcConnectionType::StudReceiver, lcVector3(10, 20, 0), Normal }, std::nullopt }
-	};
-	lcConnectionDragState State;
-	State.Stationary =
-	{
-		{ &TargetPiece, { lcConnectionType::StudMale, lcVector3(-10, 17.3205f, 0), Normal }, std::nullopt },
-		{ &TargetPiece, { lcConnectionType::StudMale, Origin, Normal }, std::nullopt }
-	};
-	lcConnectionSnapContext Context
-	{
-		lcMul(lcMatrix44Translation(lcVector3(0, 0, -100)), lcMatrix44Ortho(-100, 100, -100, 100, 1, 200)),
-		lcVector2(200, 200), lcVector3(0, 0, -1), &TargetPiece, true,
-		lcStudTurnContext{ GrabPoint, Origin, Normal, lcConnectionType::StudMale }, lcVector2(106, 60)
-	};
-	const std::optional<lcMatrix44> Snap = lcConnectionInfo::FindStudSnap(Moving, lcMatrix44Identity(), Context, State);
-	QVERIFY(Snap);
-	QVERIFY(fabsf(State.TurnAngle - LC_PI / 6.0f) < 0.001f);
-	QCOMPARE(State.ReleaseRadius, lcConnectionDragState::DefaultReleaseRadius);
-	const lcVector3 SnappedGrab = lcMul31(GrabPoint, *Snap);
-	QVERIFY(fabsf(State.ReleaseCenter.x - (100 + SnappedGrab.x)) < 0.001f);
-	QVERIFY(fabsf(State.ReleaseCenter.y - (100 + SnappedGrab.y)) < 0.001f);
-
-	// Follow the seated grip far enough that the proposed pivot is over 20 units from its target.
-	const lcVector3 CursorMove(11, 5, 0);
-	Context.Turn->GrabPoint = GrabPoint + CursorMove;
-	Context.Cursor = lcVector2(121, 65);
-	const lcMatrix44 Proposal = lcMatrix44Translation(CursorMove);
-	const std::optional<lcMatrix44> Retained = lcConnectionInfo::FindStudSnap(Moving, Proposal, Context, State);
-	QVERIFY(Retained);
-	QVERIFY(fabsf(State.TurnAngle - LC_PI / 6.0f) < 0.001f);
-	QVERIFY(lcLengthSquared(lcMul31(Context.Turn->GrabPoint, *Retained) - SnappedGrab) < 0.0001f);
-}
-
 void lcModelInstanceTests::StudDragTurnRetainsInAngledView()
 {
 	lcModelInstanceTestStudProject Scope;
-	lcPiecesLibrary* Library = lcGetPiecesLibrary();
-	if (!Library->FindPieceData("4186.dat", nullptr))
-		QVERIFY(Library->LoadBuiltinPieceLibrary());
+	const std::vector<lcPieceDataRef> FixtureParts = LoadStudFixtures();
+	QCOMPARE(FixtureParts.size(), size_t(4));
 
 	lcModel* Model = Scope.Current.GetMainModel();
 	QBuffer Buffer;
@@ -831,7 +2224,7 @@ void lcModelInstanceTests::StudDragTurnRetainsInAngledView()
 	const lcVector3 SeatedGrab = lcMul31(LocalGrab, Snapped);
 	const lcVector3 HoverScreen = View->ProjectPoint(HoverPoint);
 	const lcVector3 GrabScreen = View->ProjectPoint(SeatedGrab);
-	QVERIFY(fabsf(GrabScreen.y - HoverScreen.y) / DeviceScale > lcConnectionDragState::DefaultReleaseRadius);
+	QVERIFY(fabsf(GrabScreen.y - HoverScreen.y) / DeviceScale > 16.0f);
 
 	PointAt(SeatedGrab);
 	QCOMPARE(View->FindObjectUnderPointer(true, true).Object, static_cast<const lcObject*>(Baseplate));
@@ -842,7 +2235,7 @@ void lcModelInstanceTests::StudDragTurnRetainsInAngledView()
 	View->OnMouseWheel(8.0f / DeviceScale);
 	QVERIFY(View->IsTracking());
 	const lcVector3 ZoomedGrabScreen = View->ProjectPoint(SeatedGrab);
-	QVERIFY(fabsf(ZoomedGrabScreen.x - GrabScreen.x) / DeviceScale > lcConnectionDragState::DefaultReleaseRadius);
+	QVERIFY(fabsf(ZoomedGrabScreen.x - GrabScreen.x) / DeviceScale > 16.0f);
 	PointAt(SeatedGrab);
 	QCOMPARE(View->FindObjectUnderPointer(true, true).Object, static_cast<const lcObject*>(Baseplate));
 	View->OnMouseMove();
@@ -857,55 +2250,10 @@ void lcModelInstanceTests::StudDragTurnRetainsInAngledView()
 	View->StopTracking(false);
 }
 
-void lcModelInstanceTests::StudDragTurnLimitsAlternateTranslation()
-{
-	using Endpoint = lcConnectionDragState::Endpoint;
-	lcPiece MovingPiece, TargetPiece;
-	const lcVector3 Origin(0, 0, 0);
-	const lcVector3 Normal(0, 0, 1);
-	std::vector<Endpoint> Moving
-	{
-		{ &MovingPiece, { lcConnectionType::StudReceiver, Origin, Normal }, std::nullopt },
-		{ &MovingPiece, { lcConnectionType::StudReceiver, lcVector3(20, 0, 0), Normal }, std::nullopt },
-		{ &MovingPiece, { lcConnectionType::StudReceiver, lcVector3(40, 0, 0), Normal }, std::nullopt }
-	};
-	const std::vector<Endpoint> Stationary
-	{
-		{ &TargetPiece, { lcConnectionType::StudMale, Origin, Normal }, std::nullopt },
-		{ &TargetPiece, { lcConnectionType::StudMale, lcVector3(0, 10, 0), Normal }, std::nullopt },
-		{ &TargetPiece, { lcConnectionType::StudMale, lcVector3(17.3205f, 10, 0), Normal }, std::nullopt },
-		{ &TargetPiece, { lcConnectionType::StudMale, lcVector3(20, 10, 0), Normal }, std::nullopt },
-		{ &TargetPiece, { lcConnectionType::StudMale, lcVector3(40, 10, 0), Normal }, std::nullopt }
-	};
-	lcConnectionSnapContext Context
-	{
-		lcMul(lcMatrix44Translation(lcVector3(0, 0, -100)), lcMatrix44Ortho(-100, 100, -100, 100, 1, 200)),
-		lcVector2(1000, 1000), lcVector3(0, 0, -1), &TargetPiece, true,
-		lcStudTurnContext{ Origin, Origin, Normal, lcConnectionType::StudMale }, lcVector2(500, 500)
-	};
-	lcConnectionDragState CloseState;
-	CloseState.Stationary = Stationary;
-	const std::optional<lcMatrix44> Turned = lcConnectionInfo::FindStudSnap(Moving, lcMatrix44Identity(), Context, CloseState);
-	QVERIFY(Turned);
-	QVERIFY(fabsf(CloseState.TurnAngle - LC_PI / 6.0f) < 0.001f);
-	QVERIFY(lcLengthSquared(Turned->GetTranslation()) < 0.0001f);
-
-	// The parallel row adds a third contact and can win once the 10-unit translation fits the screen limit.
-	Context.LogicalViewportSize = lcVector2(200, 200);
-	Context.Cursor = lcVector2(100, 100);
-	lcConnectionDragState FarState;
-	FarState.Stationary = Stationary;
-	const std::optional<lcMatrix44> Translated = lcConnectionInfo::FindStudSnap(Moving, lcMatrix44Identity(), Context, FarState);
-	QVERIFY(Translated);
-	QCOMPARE(FarState.TurnAngle, 0.0f);
-	QVERIFY(lcLengthSquared(Translated->GetTranslation() - lcVector3(0, 10, 0)) < 0.0001f);
-}
-
 void lcModelInstanceTests::StudDragBaseplateBenchmark()
 {
-	lcPiecesLibrary* Library = lcGetPiecesLibrary();
-	if (!Library->FindPieceData("4186.dat", nullptr))
-		QVERIFY(Library->LoadBuiltinPieceLibrary());
+	const std::vector<lcPieceDataRef> FixtureParts = LoadStudFixtures();
+	QCOMPARE(FixtureParts.size(), size_t(4));
 
 	Project Project;
 	lcModel* Model = Project.GetMainModel();
@@ -915,19 +2263,18 @@ void lcModelInstanceTests::StudDragBaseplateBenchmark()
 	Model->LoadLDraw(Buffer, &Project);
 	QCOMPARE(Model->GetPieces().size(), size_t(1));
 	lcPiece* Baseplate = Model->GetPieces()[0].get();
-	const lcConnectionInfo* Info = Baseplate->mPieceData->GetConnectionInfo().get();
-	QVERIFY(Info);
-	QCOMPARE(Info->GetConnections().size(), size_t(2304));
-	lcPieceData* Brick = Library->FindPieceData("3005.dat", nullptr);
+	const std::vector<lcConnection>& Connections = Baseplate->mPieceData->GetConnections();
+	QCOMPARE(Connections.size(), size_t(2304));
+	lcPieceData* Brick = FixtureParts[0].Get();
 	QVERIFY(Brick);
 
-	const lcConnectionSnapContext Context
+	const lcPlacementConnectionSnapContext Context
 	{
 		lcMul(lcMatrix44Translation(lcVector3(0, 0, -1000)), lcMatrix44Ortho(-700, 700, -700, 700, 1, 2000)),
 		lcVector2(1400, 1400), lcVector3(0, 0, -1), Baseplate, true
 	};
-	lcConnectionDragState State;
-	lcInsertPieceInfo Insert { Brick, lcMatrix44Identity(), lcGetColorIndex(16) };
+	lcPlacementSolver Placement(nullptr);
+	lcPlacementPieceInfo Insert { Brick, lcMatrix44Identity(), lcGetColorIndex(16) };
 	size_t Matches = 0;
 	constexpr size_t Samples = 100;
 	QBENCHMARK
@@ -935,10 +2282,10 @@ void lcModelInstanceTests::StudDragBaseplateBenchmark()
 		Matches = 0;
 		for (size_t Index = 0; Index < Samples; Index++)
 		{
-			const lcVector3 Position = Info->GetConnections()[Index * 23].Position;
+			const lcVector3 Position = Connections[Index * 23].Frame.GetTranslation();
 			Insert.Transform.SetTranslation(Position + lcVector3(0.5f, 0, 24));
-			State.Pair.reset();
-			Matches += Model->GetStudSnapTransform(lcMatrix44Identity(), Context, &Insert, State).has_value();
+			Placement.Reset();
+			Matches += Placement.GetConnectionSnapTransform(*Model, lcMatrix44Identity(), Insert.Transform, Context, &Insert).has_value();
 		}
 	}
 	QCOMPARE(Matches, Samples);
@@ -947,9 +2294,8 @@ void lcModelInstanceTests::StudDragBaseplateBenchmark()
 void lcModelInstanceTests::StudDragBaseplateViewBenchmark()
 {
 	lcModelInstanceTestStudProject Scope;
-	lcPiecesLibrary* Library = lcGetPiecesLibrary();
-	if (!Library->FindPieceData("4186.dat", nullptr))
-		QVERIFY(Library->LoadBuiltinPieceLibrary());
+	const std::vector<lcPieceDataRef> FixtureParts = LoadStudFixtures();
+	QCOMPARE(FixtureParts.size(), size_t(4));
 
 	lcModel* Model = Scope.Current.GetMainModel();
 	QBuffer Buffer;
@@ -958,9 +2304,7 @@ void lcModelInstanceTests::StudDragBaseplateViewBenchmark()
 	QVERIFY(Buffer.open(QIODevice::ReadOnly));
 	Model->LoadLDraw(Buffer, &Scope.Current);
 	QCOMPARE(Model->GetPieces().size(), size_t(2));
-	const lcConnectionInfo* Info = Model->GetPieces()[0]->mPieceData->GetConnectionInfo().get();
-	QVERIFY(Info);
-	QCOMPARE(Info->GetConnections().size(), size_t(2304));
+	QCOMPARE(Model->GetPieces()[0]->mPieceData->GetConnections().size(), size_t(2304));
 	QVERIFY(Model->EnsureAssetsReady());
 	lcPiece* Moving = Model->GetPieces()[1].get();
 
@@ -989,7 +2333,7 @@ void lcModelInstanceTests::StudDragBaseplateViewBenchmark()
 	std::array<QPoint, 100> CursorPositions;
 	for (size_t Index = 0; Index < CursorPositions.size(); Index++)
 	{
-		const lcVector3 Screen = View->ProjectPoint(Info->GetConnections()[Index * 23].Position);
+		const lcVector3 Screen = View->ProjectPoint(Model->GetPieces()[0]->mPieceData->GetConnections()[Index * 23].Frame.GetTranslation());
 		CursorPositions[Index] = QPoint(qRound(Screen.x), qRound(Screen.y));
 	}
 
@@ -1004,10 +2348,10 @@ void lcModelInstanceTests::StudDragBaseplateViewBenchmark()
 	}
 
 	const lcVector3 Opening = lcMul31(lcVector3(0, 0, -24), Moving->mModelWorld);
-	const std::vector<lcConnectionPoint>& Connections = Info->GetConnections();
-	QVERIFY(std::any_of(Connections.begin(), Connections.end(), [&Opening](const lcConnectionPoint& Connection)
+	const std::vector<lcConnection>& Connections = Model->GetPieces()[0]->mPieceData->GetConnections();
+	QVERIFY(std::any_of(Connections.begin(), Connections.end(), [&Opening](const lcConnection& Connection)
 	{
-		return lcLengthSquared(Opening - Connection.Position) < 0.0001f;
+		return lcLengthSquared(Opening - Connection.Frame.GetTranslation()) < 0.0001f;
 	}));
 	View->StopTracking(false);
 }
@@ -1359,7 +2703,7 @@ void lcModelInstanceTests::TexmapFallbackBranches()
 		std::unique_ptr<lcMesh> Mesh(Data.CreateMesh(nullptr));
 
 		QVERIFY(Mesh);
-		QCOMPARE(Data.mHasTextures, Textured);
+		QCOMPARE(Data.mHasTexturedGeometry, Textured);
 		QCOMPARE(Mesh->mBoundingBox.Max.x, Maximum);
 	};
 
@@ -1631,7 +2975,22 @@ void lcModelInstanceTests::TexmapFallbackIncludes()
 		return File.open(QIODevice::WriteOnly) && File.write(Text) == Text.size();
 	};
 
-	QVERIFY(Write("parts/test.dat", "0 Test\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 mapped.dat\n"));
+	QVERIFY(Write("parts/test.dat",
+		"0 Test\n"
+		"1 16 0 0 0 1 0 0 0 1 0 0 0 1 mapped.dat\n"
+		"1 16 0 0 0 1 0 0 0 1 0 0 0 1 edgeparent.dat\n"));
+	QVERIFY(Write("p/edgeparent.dat", "0 Shared parent\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 edges.dat\n"));
+	QVERIFY(Write("p/edges.dat",
+		"0 Edge-only primitive\n"
+		"0 !TEXMAP START PLANAR 0 0 0 1 0 0 0 1 0 missing.png\n"
+		"2 24 30 0 0 31 0 0\n"
+		"0 !LDCAD SNAP_CLP [pos=30 0 0]\n"
+		"0 !TEXMAP FALLBACK\n"
+		"2 24 60 0 0 61 0 0\n"
+		"0 !LDCAD SNAP_CLP [pos=60 0 0]\n"
+		"0 !TEXMAP END\n"));
+	const QByteArray Shadow = "0 Shadow test\n";
+	QVERIFY(Write("shadow.bin", CreateAddonArchive("parts/test.dat", Shadow, 0100644, Shadow.size(), false, false)));
 	QVERIFY(Write("p/mapped.dat",
 		"0 Mapped primitive\n"
 		"0 !TEXMAP START PLANAR 0 0 0 1 0 0 0 1 0 missing.png\n"
@@ -1680,12 +3039,19 @@ void lcModelInstanceTests::TexmapFallbackIncludes()
 	QVERIFY(Piece->GetMesh());
 	QCOMPARE(Piece->GetMesh()->mNumTexturedVertices, 0);
 	QCOMPARE(Piece->GetMesh()->mBoundingBox.Max.x, 21.0f);
+	const lcMesh* Mesh = Piece->GetMesh();
+	float MaxVertexX = 0.0f;
+	for (int Index = 0; Index < Mesh->mNumVertices; Index++)
+		MaxVertexX = lcMax(MaxVertexX, static_cast<const lcVertex*>(Mesh->mVertexData)[Index].Position.x);
+	QCOMPARE(MaxVertexX, 61.0f);
+	QCOMPARE(Piece->GetConnections().size(), size_t(1));
+	QCOMPARE(Piece->GetConnections().front().Frame.GetTranslation().x, 60.0f);
 
 	// The shared primitive cache must still hold its original textured branch.
 	lcLibraryPrimitive* Primitive = Library->FindPrimitive("MAPPED.DAT");
 
 	QVERIFY(Primitive);
-	QVERIFY(Primitive->mMeshData.mHasTextures);
+	QVERIFY(Primitive->mMeshData.mHasTexturedGeometry);
 
 	lcPieceDataRef Cycle = Library->AcquirePieceData("cycle.dat", nullptr, lcAcquirePieceDataFlag::None);
 
@@ -1735,13 +3101,18 @@ void lcModelInstanceTests::MeshCacheBackgroundWrite()
 		using lcPiecesLibrary::SaveBuiltPieceDataCache;
 		using lcPiecesLibrary::mArchiveCheckSum;
 		using lcPiecesLibrary::mCacheWrites;
+		void SetArchiveCheckSum(qint64 Value)
+		{
+			mArchiveCheckSum = { Value, Value, Value, Value, Value, Value };
+		}
+		void SetOfficialArchiveSize(qint64 Value) { mArchiveCheckSum.OfficialSize = Value; }
 	};
 
 	QTemporaryDir Directory;
 	QVERIFY(Directory.isValid());
 	QSemaphore Started, Resume;
 	CacheLibrary Library;
-	std::fill(std::begin(Library.mArchiveCheckSum), std::end(Library.mArchiveCheckSum), 17);
+	Library.SetArchiveCheckSum(17);
 
 	// Hold the writer to prove queuing neither compresses nor writes on the caller.
 	QThreadPool* Pool = QThreadPool::globalInstance();
@@ -1788,27 +3159,60 @@ void lcModelInstanceTests::MeshCacheBackgroundWrite()
 	Existing.close();
 
 	// The job owns serialized bytes and a checksum snapshot, not the live mesh/library data.
-	Library.mArchiveCheckSum[0] = 18;
+	Library.SetOfficialArchiveSize(18);
 	Resume.release();
 	Library.mCacheWrites.front().waitForFinished();
 	lcMemFile Data;
 	QVERIFY(!Library.ReadArchiveCacheFile(Source.CachePath, Data));
-	Library.mArchiveCheckSum[0] = 17;
+	Library.SetOfficialArchiveSize(17);
 	QVERIFY(Library.ReadArchiveCacheFile(Source.CachePath, Data));
 	Data.ReadU32(); // Mesh settings precede the existing mesh file format.
 	lcMesh Restored;
 	QVERIFY(Restored.FileLoad(Data));
+	lcConnections RestoredConnections;
+	QVERIFY(lcLoadConnections(Data, RestoredConnections));
+	QVERIFY(RestoredConnections.empty());
 	QCOMPARE(Restored.mNumVertices, quint32(24));
 	Restored.FinalizeSections();
 
 	// Destruction drains queued writes without needing the UI event loop.
 	{
 		CacheLibrary DrainingLibrary;
-		std::fill(std::begin(DrainingLibrary.mArchiveCheckSum), std::end(DrainingLibrary.mArchiveCheckSum), 17);
+		DrainingLibrary.SetArchiveCheckSum(17);
 		Source.CachePath = Directory.filePath("drained.cache");
 		DrainingLibrary.SaveBuiltPieceDataCache(Source, Restored);
 	}
 	QVERIFY(Library.ReadArchiveCacheFile(Source.CachePath, Data));
+}
+
+void lcModelInstanceTests::FileIntegerWriteCounts()
+{
+	const std::array<quint32, 2> Values32 = { 0x12345678u, 0x9abcdef0u };
+	const std::array<quint64, 2> Values64 = { 0x0123456789abcdefull, 0xfedcba9876543210ull };
+	lcMemFile File;
+	QCOMPARE(File.WriteU32(Values32.data(), Values32.size()), Values32.size());
+	QCOMPARE(File.WriteU64(Values64.data(), Values64.size()), Values64.size());
+	File.Seek(0, SEEK_SET);
+	std::array<quint32, 2> Read32{};
+	std::array<quint64, 2> Read64{};
+	QCOMPARE(File.ReadU32(Read32.data(), Read32.size()), Read32.size());
+	QCOMPARE(File.ReadU64(Read64.data(), Read64.size()), Read64.size());
+	QCOMPARE(Read32[0], Values32[0]);
+	QCOMPARE(Read32[1], Values32[1]);
+	QCOMPARE(Read64[0], Values64[0]);
+	QCOMPARE(Read64[1], Values64[1]);
+}
+
+void lcModelInstanceTests::FileStringRejectsTruncatedPayload()
+{
+	lcMemFile File;
+	File.WriteU32(4);
+	File.WriteBuffer("abc", 3);
+	File.Seek(0, SEEK_SET);
+
+	std::string Value = "previous";
+	QVERIFY(!File.ReadString(Value));
+	QVERIFY(Value == "previous");
 }
 
 void lcModelInstanceTests::MeshCacheValidation_data()
@@ -2823,8 +4227,14 @@ void lcModelInstanceTests::TrainTrackConnectionVisibility()
 	Model->SetTemporaryStep(3);
 	Model->UpdateTrainTrackConnections(First, false);
 	QVERIFY(!First->IsTrainTrackConnected(0));
-	Model->SetTemporaryStep(2);
+
 	Second->SetSelected(true);
+	Model->UpdateTrainTrackConnections(First, false);
+	QVERIFY(First->IsTrainTrackConnected(0));
+	Model->UpdateTrainTrackConnections(First, true);
+	QVERIFY(!First->IsTrainTrackConnected(0));
+
+	Model->SetTemporaryStep(2);
 	Model->UpdateTrainTrackConnections(First, true);
 	QVERIFY(!First->IsTrainTrackConnected(0));
 	Model->UpdateTrainTrackConnections(First, false);
@@ -2971,13 +4381,14 @@ void lcModelInstanceTests::TrainTrackDragSnap()
 			lcVector2(2000, 2000),
 			lcMul30(lcVector3(0, 0, -1), Parent)
 		};
-		const std::vector<lcInsertPieceInfo> Snap = Model->GetTrainTrackSnapInfo(Moving, Proposed, SnapContext, Scenario == "zero-radius" ? 0.0f : 20.0f);
-		QCOMPARE(!Snap.empty(), Snaps);
+		lcPlacementSolver Placement(nullptr);
+		const std::optional<lcPlacementResult> Snap = Placement.GetTrainTrackSnapPlacement(*Model, Moving, Proposed, SnapContext, Scenario == "zero-radius" ? 0.0f : 20.0f);
+		QCOMPARE(Snap.has_value(), Snaps);
 		QVERIFY(Moving->mModelWorld == Before);
-		if (!Snap.empty())
+		if (Snap)
 		{
-			QVERIFY(lcLength(Snap.back().Transform.GetTranslation() - lcMul31(lcVector3(ExpectedX, 0, 0), Parent)) < 0.001f);
-			Moving->Initialize(Snap.back().Transform, 1);
+			QVERIFY(lcLength(Snap->PrimaryPiece.Transform.GetTranslation() - lcMul31(lcVector3(ExpectedX, 0, 0), Parent)) < 0.001f);
+			Moving->Initialize(Snap->PrimaryPiece.Transform, 1);
 			const int MovingConnection = Scenario == "left" || Scenario == "nearest" ? 0 : 1;
 			lcPiece* ConnectedTarget = Scenario == "nearest" ? Other : Target;
 			QVERIFY(lcTrainTrackInfo::GetPieceConnectionIndex(Moving, MovingConnection, ConnectedTarget) != -1);
@@ -3039,12 +4450,13 @@ void lcModelInstanceTests::TrainTrackScreenSnap()
 		lcVector2(PhysicalViewport[2] / DeviceScale, PhysicalViewport[3] / DeviceScale),
 		lcVector3(0, 0, -1)
 	};
-	const std::vector<lcInsertPieceInfo> Snap = Model->GetTrainTrackSnapInfo(Moving, Proposed, SnapContext, 12);
-	QCOMPARE(!Snap.empty(), PixelGap < 12);
-	if (!Snap.empty())
+	lcPlacementSolver Placement(nullptr);
+	const std::optional<lcPlacementResult> Snap = Placement.GetTrainTrackSnapPlacement(*Model, Moving, Proposed, SnapContext, 12);
+	QCOMPARE(Snap.has_value(), PixelGap < 12);
+	if (Snap)
 	{
-		QVERIFY(lcLength(Snap.back().Transform.GetTranslation()) < 0.001f);
-		Moving->Initialize(Snap.back().Transform, 1);
+		QVERIFY(lcLength(Snap->PrimaryPiece.Transform.GetTranslation()) < 0.001f);
+		Moving->Initialize(Snap->PrimaryPiece.Transform, 1);
 		QCOMPARE(lcTrainTrackInfo::GetPieceConnectionIndex(Moving, 0, Target), 0);
 	}
 }
@@ -3103,8 +4515,125 @@ void lcModelInstanceTests::TrainTrackSnapDepth()
 		lcMul(ModelToView, lcMatrix44Perspective(30, 2, 1, 4000)),
 		lcVector2(1200, 600), Direction
 	};
-	const std::vector<lcInsertPieceInfo> Snap = Model->GetTrainTrackSnapInfo(Moving, Proposed, SnapContext, 12);
-	QCOMPARE(!Snap.empty(), Scenario == "coplanar" || Scenario == "edge-on-near");
+	lcPlacementSolver Placement(nullptr);
+	const std::optional<lcPlacementResult> Snap = Placement.GetTrainTrackSnapPlacement(*Model, Moving, Proposed, SnapContext, 12);
+	QCOMPARE(Snap.has_value(), Scenario == "coplanar" || Scenario == "edge-on-near");
+}
+
+void lcModelInstanceTests::TrainTrackDragPlacementSubmodelRotation()
+{
+	struct ScopedProject
+	{
+		Project* Previous = gApplication->mProject;
+		lcMainWindow* PreviousWindow = gMainWindow;
+		Project Current;
+		ScopedProject() { gApplication->mProject = &Current; }
+		~ScopedProject()
+		{
+			gApplication->mProject = Previous;
+			gMainWindow = PreviousWindow;
+		}
+	} Scope;
+
+	lcModel* Model = Scope.Current.GetMainModel();
+	QBuffer Buffer;
+	Buffer.setData("1 16 300 400 0 1 0 0 0 1 0 0 0 1 rotated-submodel-track.dat\n");
+	QVERIFY(Buffer.open(QIODevice::ReadOnly));
+	Model->LoadLDraw(Buffer, &Scope.Current);
+	QCOMPARE(Model->GetPieces().size(), size_t(1));
+	lcPiece* Moving = Model->GetPieces()[0].get();
+	Moving->mPieceData->SetTrainTrackInfo(new lcTrainTrackInfo({
+		{ lcMatrix44Translation(lcVector3(160, 0, 0)), { 1, lcTrainTrackConnectionSleeper::None } },
+		{ lcMatrix44(lcMatrix33RotationZ(LC_PI), lcVector3(-160, 0, 0)), { 1, lcTrainTrackConnectionSleeper::None } }
+	}, 16, true));
+	Moving->SetSelected(true);
+
+	lcMainWindow Window;
+	Window.CreateWidgets();
+	Window.SetCurrentModelTab(Model, false);
+	Window.SetMoveXYSnapIndex(5);
+	Window.SetMoveZSnapIndex(5);
+
+	const lcMatrix44 StartTransform(lcMatrix33Identity(), lcVector3(300, 400, 0));
+	Moving->Initialize(StartTransform, 1);
+	const lcVector4 TrackPlane(0, 0, 1, 0);
+	lcPlacementSolver Placement(nullptr);
+	Placement.BeginDrag(Moving, StartTransform, lcVector3(0, 0, 0), TrackPlane, lcPlacementOptions{});
+
+	const lcPlacementRay MouseDownRay{ lcVector3(100, 200, 100), lcVector3(100, 200, -100) };
+	const lcPlacementRay CurrentRay{ lcVector3(135, 215, 100), lcVector3(135, 215, -100) };
+	const lcMatrix44 ActiveSubmodelTransform(lcMatrix33RotationZ(LC_PI / 4.0f), lcVector3(900, -250, 0));
+	const lcTrainTrackSnapContext Context{ lcMatrix44Identity(), lcVector2(100, 100), lcVector3(0, 0, -1) };
+	const std::optional<lcPlacementResult> Result = Placement.GetTrainTrackDragPlacement(*Model, CurrentRay, MouseDownRay,
+		ActiveSubmodelTransform, Context, 12.0f);
+	QVERIFY(Result.has_value());
+	QCOMPARE(Result->ResultMode, lcPlacementResultMode::Grid);
+
+	// The ray delta (35, 15, 0), converted by the inverse 45-degree rotation and rounded to 20-unit steps, is (40, -20, 0).
+	const lcVector3 ExpectedTranslation(340, 380, 0);
+	QVERIFY(lcLength(Result->PrimaryPiece.Transform.GetTranslation() - ExpectedTranslation) < 0.001f);
+}
+
+void lcModelInstanceTests::FreeMovePlacementModes()
+{
+	struct ScopedProject
+	{
+		Project* Previous = gApplication->mProject;
+		lcMainWindow* PreviousWindow = gMainWindow;
+		Project Current;
+		ScopedProject() { gApplication->mProject = &Current; }
+		~ScopedProject()
+		{
+			gApplication->mProject = Previous;
+			gMainWindow = PreviousWindow;
+		}
+	} Scope;
+
+	lcModel* Model = Scope.Current.GetMainModel();
+	QBuffer Buffer;
+	Buffer.setData("1 16 0 0 0 1 0 0 0 1 0 0 0 1 placement-mode.dat\n");
+	QVERIFY(Buffer.open(QIODevice::ReadOnly));
+	Model->LoadLDraw(Buffer, &Scope.Current);
+	QCOMPARE(Model->GetPieces().size(), size_t(1));
+	lcPiece* Moving = Model->GetPieces()[0].get();
+
+	lcMainWindow Window;
+	Window.CreateWidgets();
+	Window.SetCurrentModelTab(Model, false);
+	Window.SetMoveXYSnapIndex(5);
+	Window.SetMoveZSnapIndex(5);
+	Model->SetSelectionAndFocusAction({ Moving }, nullptr, LC_PIECE_SECTION_POSITION, lcSelectionMode::Single);
+
+	const lcMatrix33 StartRotation = lcMatrix33RotationZ(LC_PI / 8.0f);
+	const lcMatrix44 StartTransform(StartRotation, lcVector3(13, -7, 3));
+	Moving->Initialize(StartTransform, 1);
+	Model->BeginMouseTool(lcTool::Move, Window.GetActiveView());
+
+	const lcMatrix44 RequestedTransform(lcMatrix33RotationZ(LC_PI / 2.0f), lcVector3(49, 30, 25));
+	const lcPlacementResult GridPlacement = lcPlacementResult::FromPrimaryPiece(
+		lcPlacementPieceInfo{ Moving->mPieceData.Get(), RequestedTransform, Moving->GetColorIndex() }, lcPlacementResultMode::Grid);
+	Model->UpdateFreeMoveTool(Moving, StartTransform, GridPlacement, false);
+	QVERIFY(lcLength(Moving->mModelWorld.GetTranslation() - lcVector3(53, 33, 23)) < 0.001f);
+	QVERIFY(lcMatrix33Similar(lcMatrix33(Moving->mModelWorld), StartRotation));
+
+	const lcPlacementResult RotatedPlacement = lcPlacementResult::FromPrimaryPiece(
+		lcPlacementPieceInfo{ Moving->mPieceData.Get(), RequestedTransform, Moving->GetColorIndex() }, lcPlacementResultMode::PlacementTransform);
+	Model->UpdateFreeMoveTool(Moving, StartTransform, RotatedPlacement, false);
+	QVERIFY(lcLength(Moving->mModelWorld.GetTranslation() - RequestedTransform.GetTranslation()) < 0.001f);
+	QVERIFY(lcMatrix33Similar(lcMatrix33(Moving->mModelWorld), lcMatrix33(RequestedTransform)));
+
+	const lcPlacementResult RestorePlacement = lcPlacementResult::FromPrimaryPiece(
+		lcPlacementPieceInfo{ Moving->mPieceData.Get(), StartTransform, Moving->GetColorIndex() }, lcPlacementResultMode::PlacementTransform);
+	Model->UpdateFreeMoveTool(Moving, StartTransform, RestorePlacement, false);
+	QVERIFY(lcMatrix33Similar(lcMatrix33(Moving->mModelWorld), StartRotation));
+
+	const lcMatrix44 FractionalTransform(StartRotation, lcVector3(17.25f, -2.4f, 3.5f));
+	const lcPlacementResult FractionalSurfacePlacement = lcPlacementResult::FromPrimaryPiece(
+		lcPlacementPieceInfo{ Moving->mPieceData.Get(), FractionalTransform, Moving->GetColorIndex() }, lcPlacementResultMode::PlacementTransform);
+	Model->UpdateFreeMoveTool(Moving, StartTransform, FractionalSurfacePlacement, false);
+	QVERIFY(lcLength(Moving->mModelWorld.GetTranslation() - FractionalTransform.GetTranslation()) < 0.001f);
+	QVERIFY(lcMatrix33Similar(lcMatrix33(Moving->mModelWorld), StartRotation));
+	Model->EndMouseTool(lcTool::Move, Window.GetActiveView(), true);
 }
 
 void lcModelInstanceTests::TrainTrackDragMovement()
@@ -3146,20 +4675,26 @@ void lcModelInstanceTests::TrainTrackDragMovement()
 
 	// Same-orientation snapping must retain fractional coordinates instead of rounding to the move grid.
 	const lcMatrix44 Snapped = lcMatrix44Translation(lcVector3(313.25f, 27.5f, 0));
-	Model->UpdateFreeMoveTool(Moving, Start, Snapped, true, false, false);
+	const lcPlacementResult SnappedPlacement = lcPlacementResult::FromPrimaryPiece(
+		lcPlacementPieceInfo{ Moving->mPieceData.Get(), Snapped, Moving->GetColorIndex() }, lcPlacementResultMode::TrainTrackConnection);
+	Model->UpdateFreeMoveTool(Moving, Start, SnappedPlacement, false);
 	QVERIFY(lcLength(Moving->mModelWorld.GetTranslation() - Snapped.GetTranslation()) < 0.001f);
 	QVERIFY(lcLength(Neighbour->mModelWorld.GetTranslation() - Snapped.GetTranslation() - Offset) < 0.001f);
 	const lcMatrix44 Released = lcMatrix44Translation(lcVector3(400, 40, 0));
-	Model->UpdateFreeMoveTool(Moving, Start, Released, false, false, false);
+	const lcPlacementResult GridPlacement = lcPlacementResult::FromPrimaryPiece(
+		lcPlacementPieceInfo{ Moving->mPieceData.Get(), Released, Moving->GetColorIndex() }, lcPlacementResultMode::Grid);
+	Model->UpdateFreeMoveTool(Moving, Start, GridPlacement, false);
 	QVERIFY(lcLength(Moving->mModelWorld.GetTranslation() - Released.GetTranslation()) < 0.001f);
 	QVERIFY(lcLength(Neighbour->mModelWorld.GetTranslation() - Released.GetTranslation() - Offset) < 0.001f);
 
 	// Rotating onto a connection moves the selected group as one rigid assembly.
 	const lcMatrix44 Rotated(lcMatrix33RotationZ(LC_PI / 2.0f), lcVector3(300, 100, 0));
-	Model->UpdateFreeMoveTool(Moving, Start, Rotated, true, false, false);
+	const lcPlacementResult RotatedPlacement = lcPlacementResult::FromPrimaryPiece(
+		lcPlacementPieceInfo{ Moving->mPieceData.Get(), Rotated, Moving->GetColorIndex() }, lcPlacementResultMode::TrainTrackConnection);
+	Model->UpdateFreeMoveTool(Moving, Start, RotatedPlacement, false);
 	QVERIFY(lcLength(Moving->mModelWorld.GetTranslation() - Rotated.GetTranslation()) < 0.001f);
 	QVERIFY(lcLength(Neighbour->mModelWorld.GetTranslation() - lcMul31(Offset, Rotated)) < 0.001f);
-	Model->UpdateFreeMoveTool(Moving, Start, Released, false, false, false);
+	Model->UpdateFreeMoveTool(Moving, Start, GridPlacement, false);
 	QVERIFY(lcLength(Moving->mModelWorld.GetTranslation() - Released.GetTranslation()) < 0.001f);
 	QVERIFY(lcLength(Neighbour->mModelWorld.GetTranslation() - Released.GetTranslation() - Offset) < 0.001f);
 	Model->EndMouseTool(lcTool::Move, Window.GetActiveView(), true);
@@ -3514,23 +5049,26 @@ void lcModelInstanceTests::TrainTrackDragSleepers()
 		lcMul(lcMatrix44Translation(lcVector3(0, 0, -2000)), lcMatrix44Ortho(-1000, 1000, -1000, 1000, 1, 4000)),
 		lcVector2(2000, 2000), lcVector3(0, 0, -1)
 	};
-	std::vector<lcInsertPieceInfo> Snap = Model->GetTrainTrackSnapInfo(Moving, lcMatrix44Translation(lcVector3(310, 0, 0)), SnapContext, 20);
-	QCOMPARE(Snap.size(), size_t(2));
-	QCOMPARE(Snap[0].PieceData, SleeperData.Get());
-	QCOMPARE(Snap[0].ColorIndex, lcGetColorIndex(0));
-	QCOMPARE(Snap[1].ColorIndex, Moving->GetColorIndex());
-	const lcMatrix44 Snapped = Snap.back().Transform;
-	Snap.pop_back();
-	Model->SetPreviewInsertPieceInfo(std::move(Snap));
-	Model->UpdateFreeMoveTool(Moving, Start, Snapped, true, false, false);
+	lcPlacementSolver Placement(nullptr);
+	std::optional<lcPlacementResult> Snap = Placement.GetTrainTrackSnapPlacement(*Model, Moving, lcMatrix44Translation(lcVector3(310, 0, 0)), SnapContext, 20);
+	QVERIFY(Snap);
+	QCOMPARE(Snap->AdditionalPieces.size() + 1, size_t(2));
+	QCOMPARE(Snap->AdditionalPieces[0].PieceData, SleeperData.Get());
+	QCOMPARE(Snap->AdditionalPieces[0].ColorIndex, lcGetColorIndex(0));
+	QCOMPARE(Snap->PrimaryPiece.ColorIndex, Moving->GetColorIndex());
+	Model->SetPreviewInsertPieceInfo(Snap->GetPreviewPieces(false));
+	Model->UpdateFreeMoveTool(Moving, Start, *Snap, false);
 	QCOMPARE(Model->GetPreviewInsertPieceInfo().size(), size_t(1));
 	QCOMPARE(Model->GetPieces().size(), size_t(2));
 
 	if (Outcome == "release-snap")
 	{
-		QVERIFY(Model->GetTrainTrackSnapInfo(Moving, lcMatrix44Translation(lcVector3(500, 0, 0)), SnapContext, 20).empty());
+		QVERIFY(!Placement.GetTrainTrackSnapPlacement(*Model, Moving, lcMatrix44Translation(lcVector3(500, 0, 0)), SnapContext, 20));
 		Model->SetPreviewInsertPieceInfo({});
-		Model->UpdateFreeMoveTool(Moving, Start, lcMatrix44Translation(lcVector3(500, 0, 0)), false, false, false);
+		const lcMatrix44 Released = lcMatrix44Translation(lcVector3(500, 0, 0));
+		const lcPlacementResult GridPlacement = lcPlacementResult::FromPrimaryPiece(
+			lcPlacementPieceInfo{ Moving->mPieceData.Get(), Released, Moving->GetColorIndex() }, lcPlacementResultMode::Grid);
+		Model->UpdateFreeMoveTool(Moving, Start, GridPlacement, false);
 	}
 	Model->EndMouseTool(lcTool::Move, Window.GetActiveView(), Outcome != "cancel");
 	QVERIFY(Model->GetPreviewInsertPieceInfo().empty());
@@ -4410,10 +5948,11 @@ void lcModelInstanceTests::RepeatedInstances()
 	View->SetMousePosition(600, 300);
 	const lcVector3 WorldFallback = View->UnprojectPoint(lcVector3(600, 300, 0.9f));
 	const lcVector3 LocalFallback = lcMul31(WorldFallback, lcMatrix44AffineInverse(View->GetActiveSubmodelTransform()));
-	lcConnectionDragState StudDragState;
-	const lcMouseInsertPieceInfo Insert = View->GetMouseInsertPieceInfo(false, true, Leaf->mPieceData, nullptr, StudDragState);
-	QCOMPARE(Insert.Pieces.size(), size_t(1));
-	QVERIFY(lcLength(Insert.Pieces[0].Transform.GetTranslation() - LocalFallback) < 0.01f);
+	lcModel* ActiveModel = View->GetActiveModel();
+	const std::optional<lcPreviewInsertPieceInfo> Insert = UpdateInsertPreview(Window, View, ActiveModel, Leaf->mPieceData);
+	QVERIFY(Insert);
+	QCOMPARE(ActiveModel->GetPreviewInsertPieceInfo().size(), size_t(1));
+	QVERIFY(lcLength(Insert->Transform.GetTranslation() - LocalFallback) < 0.01f);
 
 	for (const std::unique_ptr<lcPiece>& Piece : A->GetPieces())
 		Piece->SetHidden(false);

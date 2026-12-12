@@ -5,6 +5,7 @@
 #include "lc_background.h"
 #include "lc_commands.h"
 #include "lc_objectproperty.h"
+#include "lc_placement.h"
 #include "lc_result.h"
 
 enum class lcGeometryBoundsMode
@@ -37,8 +38,6 @@ struct lcPieceHistoryState;
 struct lcCameraHistoryState;
 struct lcLightHistoryState;
 struct lcTrainTrackSnapContext;
-struct lcConnectionSnapContext;
-struct lcConnectionDragState;
 template<typename StateType> class lcObjectHistory;
 class lcModelHistory;
 class lcModelHistorySelect;
@@ -93,17 +92,10 @@ enum class lcModelTransformFlag
 Q_DECLARE_FLAGS(lcModelTransformFlags, lcModelTransformFlag)
 Q_DECLARE_OPERATORS_FOR_FLAGS(lcModelTransformFlags)
 
-struct lcInsertPieceInfo
-{
-	lcPieceData* PieceData;
-	lcMatrix44 Transform;
-	int ColorIndex;
-};
-
-// Stored insertion previews own their definitions; lcInsertPieceInfo remains borrowed.
+// Stored insertion previews own their definitions; lcPlacementPieceInfo remains borrowed.
 struct lcPreviewInsertPieceInfo
 {
-	explicit lcPreviewInsertPieceInfo(const lcInsertPieceInfo& Info)
+	explicit lcPreviewInsertPieceInfo(const lcPlacementPieceInfo& Info)
 		: PieceData(Info.PieceData), Transform(Info.Transform), ColorIndex(Info.ColorIndex)
 	{
 	}
@@ -367,11 +359,9 @@ public:
 	void PaintSelectedPieces();
 	void UpdateTrainTrackConnections(lcPiece* TrackPiece, bool IgnoreSelected) const;
 	quint64 GetCurrentHistoryRevision() const;
-	// Returns a model-space correction to apply after the proposed transform.
-	std::optional<lcMatrix44> GetStudSnapTransform(const lcMatrix44& MovingToProposed, const lcConnectionSnapContext& Context, const lcInsertPieceInfo* InsertPiece, lcConnectionDragState& DragState) const;
-	std::vector<lcInsertPieceInfo> GetTrainTrackSnapInfo(lcPiece* MovingPiece, const lcMatrix44& MovingTransform, const lcTrainTrackSnapContext& Context, float SnapDistance);
+	quint64 GetCurrentHistoryHeadRevision() const;
 	void UpdateSelectedPiecesTrainTrackConnections();
-	void SetPreviewInsertPieceInfo(std::vector<lcInsertPieceInfo>&& PreviewInsertPieceInfo);
+	void SetPreviewInsertPieceInfo(std::vector<lcPlacementPieceInfo>&& PreviewInsertPieceInfo);
 
 	const std::vector<lcPreviewInsertPieceInfo>& GetPreviewInsertPieceInfo() const
 	{
@@ -460,7 +450,7 @@ public:
 	void InsertCameraToolClicked(const lcVector3& Position);
 	void InsertLightToolClicked(const lcVector3& Position, lcLightType LightType);
 	void UpdateMoveTool(const lcVector3& Distance, bool AllowRelative, bool AlternateButtonDrag, bool Snap);
-	void UpdateFreeMoveTool(lcPiece* MousePiece, const lcMatrix44& StartTransform, const lcMatrix44& NewTransform, bool IsConnection, bool AlternateButtonDrag, bool UsePlacementTransform);
+	void UpdateFreeMoveTool(lcPiece* MousePiece, const lcMatrix44& StartTransform, const lcPlacementResult& Placement, bool AlternateButtonDrag);
 	void UpdateRotateTool(const lcVector3& Axis, float Angle, bool AlternateButtonDrag, bool Relative);
 	void UpdateRotateTool(const lcMatrix33& RotationMatrix, bool AlternateButtonDrag, bool Relative);
 	void UpdateScaleTool(const float Scale);

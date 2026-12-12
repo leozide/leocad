@@ -1,6 +1,6 @@
 #include "lc_global.h"
-#include "lc_connectioninfo.h"
 #include "lc_library.h"
+#include "lc_connectionloader.h"
 #include "lc_assetloader.h"
 #include "lc_thumbnailmanager.h"
 #include "lc_zipfile.h"
@@ -24,8 +24,8 @@
 #include "lc_string.h"
 
 // Cache payloads use Qt compression with checksum validation.
-constexpr quint32 LC_LIBRARY_CACHE_VERSION = 0x0115;
-constexpr qint32 LC_LIBRARY_MESH_CACHE_VERSION = 2;
+constexpr quint32 LC_LIBRARY_CACHE_VERSION = 0x0117;
+constexpr quint32 LC_LIBRARY_MESH_CACHE_VERSION = 2;
 
 enum class lcLibrarySourceType
 {
@@ -110,6 +110,9 @@ void lcPiecesLibrary::Unload()
 
 	mTextureManager->Clear();
 	mTextureDiskEntries.clear();
+	mConnectionArchiveEntries.clear();
+	mConnectionZipFile.reset();
+	mArchiveCheckSum = ArchiveCheckSum();
 
 	for (std::map<QString, int>& Entries : mTextureArchiveEntries)
 		Entries.clear();
@@ -551,7 +554,7 @@ lcTextureBuildResult lcPiecesLibrary::BuildTextureData(const lcFileSource& Sourc
 	return Result;
 }
 
-lcResult<std::unique_ptr<lcFile>> lcPiecesLibrary::OpenFile(const lcFileSource& Source)
+lcResult<std::unique_ptr<lcFile>> lcPiecesLibrary::OpenFile(const lcFileSource& Source) const
 {
 	if (Source.EmbeddedData)
 	{
@@ -606,7 +609,10 @@ bool lcPiecesLibrary::Load(const QString& LibraryPath, bool ShowProgress, bool O
 {
 	Unload();
 
-	if (OpenArchive(LibraryPath, lcZipFileType::Official))
+	QString UnofficialFileName;
+	const bool Archive = OpenArchive(LibraryPath, lcZipFileType::Official);
+
+	if (Archive)
 	{
 		if (OfficialLibrary)
 			mOfficialPieceCount = static_cast<int>(mPieceManager->GetLibraryPieceDataCount());
@@ -614,12 +620,10 @@ bool lcPiecesLibrary::Load(const QString& LibraryPath, bool ShowProgress, bool O
 		LoadColors();
 
 		mLibraryDir = QFileInfo(LibraryPath).absoluteDir();
-		QString UnofficialFileName = mLibraryDir.absoluteFilePath(QLatin1String("ldrawunf.zip"));
+		UnofficialFileName = mLibraryDir.absoluteFilePath(QLatin1String("ldrawunf.zip"));
 
 		if (!OpenArchive(UnofficialFileName, lcZipFileType::Unofficial))
 			UnofficialFileName.clear();
-
-		ReadArchiveDescriptions(LibraryPath, UnofficialFileName);
 	}
 	else
 	{
@@ -631,11 +635,15 @@ bool lcPiecesLibrary::Load(const QString& LibraryPath, bool ShowProgress, bool O
 			return false;
 	}
 
+	LoadConnectionArchive();
+
+	if (Archive)
+		ReadArchiveDescriptions(LibraryPath, UnofficialFileName);
+
 	UpdateStudStyleSource();
 	lcLoadDefaultCategories();
 	lcSynthInit();
 	lcTrainTrackInfo::Initialize(this);
-	lcConnectionInfo::Initialize(this);
 
 	return true;
 }
@@ -753,6 +761,95 @@ bool lcPiecesLibrary::OpenArchive(const QString& FileName, lcZipFileType ZipFile
 	return OpenArchive(std::move(File), ZipFileType);
 }
 
+void lcPiecesLibrary::LoadConnectionArchive()
+{
+	mArchiveCheckSum.ConnectionSize = 0;
+	mArchiveCheckSum.ConnectionLastModified = 0;
+	mConnectionArchiveEntries.clear();
+	mConnectionZipFile.reset();
+
+	const QString ConnectionFileNames[] =
+	{
+		mLibraryDir.filePath(QLatin1String("shadow.bin")),
+		QStringLiteral(":/resources/connections.zip")
+	};
+
+	for (const QString& ConnectionFileName : ConnectionFileNames)
+	{
+		std::unique_ptr<lcZipFile> ConnectionZipFile(new lcZipFile());
+
+		if (!ConnectionZipFile->OpenRead(QDir::cleanPath(ConnectionFileName)))
+			continue;
+
+		for (quint32 FileIdx = 0; FileIdx < ConnectionZipFile->mFiles.size(); FileIdx++)
+		{
+			const QString FileName = QString::fromLatin1(ConnectionZipFile->mFiles[FileIdx].file_name).replace(QLatin1Char('\\'), QLatin1Char('/'));
+
+			if (FileName.endsWith(QLatin1Char('/')))
+				continue;
+
+			const QString NormalizedName = QDir::cleanPath(FileName).toUpper();
+
+			if (!NormalizedName.startsWith(QLatin1String("PARTS/")) && !NormalizedName.startsWith(QLatin1String("P/")))
+				continue;
+
+			mConnectionArchiveEntries.emplace(NormalizedName, FileIdx);
+		}
+
+		if (mConnectionArchiveEntries.empty())
+			continue;
+
+		const QFileInfo ConnectionInfo(ConnectionFileName);
+
+		mArchiveCheckSum.ConnectionSize = ConnectionInfo.size();
+		mArchiveCheckSum.ConnectionLastModified = ConnectionInfo.lastModified().toMSecsSinceEpoch();
+		mConnectionZipFile = std::move(ConnectionZipFile);
+
+		break;
+	}
+}
+
+QString lcPiecesLibrary::GetConnectionPath(const lcFileSource& Source) const
+{
+	QString Path;
+	if (Source.ArchiveType >= 0)
+	{
+		const lcZipFile& Archive = *mZipFiles[Source.ArchiveType];
+		Path = QString::fromLatin1(Archive.mFiles[Source.ArchiveIndex].file_name);
+	}
+	else
+		Path = QDir(mLibraryDir.canonicalPath()).relativeFilePath(Source.FilePath);
+
+	Path.replace(QLatin1Char('\\'), QLatin1Char('/'));
+	if (Path.startsWith(QLatin1String("ldraw/"), Qt::CaseInsensitive))
+		Path.remove(0, 6);
+	else if (Path.startsWith(QLatin1String("unofficial/"), Qt::CaseInsensitive))
+		Path.remove(0, 11);
+
+	return Path;
+}
+
+bool lcPiecesLibrary::ReadConnectionFile(const QString& FileName, lcMemFile& File) const
+{
+	if (!mConnectionZipFile)
+		return false;
+
+	QString NormalizedPath = FileName;
+
+	NormalizedPath.replace(QLatin1Char('\\'), QLatin1Char('/'));
+
+	const QString NormalizedName = QDir::cleanPath(NormalizedPath).toUpper();
+	const auto Entry = mConnectionArchiveEntries.find(NormalizedName);
+
+	if (Entry == mConnectionArchiveEntries.end())
+		return false;
+
+	if (mConnectionZipFile->mFiles[Entry->second].uncompressed_size > 1024 * 1024)
+		return false;
+
+	return mConnectionZipFile->ExtractFile(Entry->second, File);
+}
+
 bool lcPiecesLibrary::OpenArchive(std::unique_ptr<lcFile> File, lcZipFileType ZipFileType)
 {
 	std::unique_ptr<lcZipFile> ZipFile(new lcZipFile());
@@ -856,18 +953,18 @@ void lcPiecesLibrary::ReadArchiveDescriptions(const QString& OfficialFileName, c
 	QFileInfo OfficialInfo(OfficialFileName);
 	QFileInfo UnofficialInfo(UnofficialFileName);
 
-	mArchiveCheckSum[0] = OfficialInfo.size();
-	mArchiveCheckSum[1] = OfficialInfo.lastModified().toMSecsSinceEpoch();
+	mArchiveCheckSum.OfficialSize = OfficialInfo.size();
+	mArchiveCheckSum.OfficialLastModified = OfficialInfo.lastModified().toMSecsSinceEpoch();
 
 	if (!UnofficialFileName.isEmpty())
 	{
-		mArchiveCheckSum[2] = UnofficialInfo.size();
-		mArchiveCheckSum[3] = UnofficialInfo.lastModified().toMSecsSinceEpoch();
+		mArchiveCheckSum.UnofficialSize = UnofficialInfo.size();
+		mArchiveCheckSum.UnofficialLastModified = UnofficialInfo.lastModified().toMSecsSinceEpoch();
 	}
 	else
 	{
-		mArchiveCheckSum[2] = 0;
-		mArchiveCheckSum[3] = 0;
+		mArchiveCheckSum.UnofficialSize = 0;
+		mArchiveCheckSum.UnofficialLastModified = 0;
 	}
 
 	QString IndexFileName = QFileInfo(QDir(mCachePath), QLatin1String("index")).absoluteFilePath();
@@ -1187,10 +1284,10 @@ bool lcPiecesLibrary::ReadCacheFile(const QString& FileName, lcMemFile& CacheFil
 
 	if (Type == CacheType::Archive)
 	{
-		qint64 CacheCheckSum[4];
+		ArchiveCheckSum CacheCheckSum;
 
-		if (File.read(reinterpret_cast<char*>(CacheCheckSum), sizeof(CacheCheckSum)) != sizeof(CacheCheckSum) ||
-			memcmp(CacheCheckSum, mArchiveCheckSum, sizeof(CacheCheckSum)))
+		if (File.read(reinterpret_cast<char*>(&CacheCheckSum), sizeof(CacheCheckSum)) != sizeof(CacheCheckSum) ||
+			memcmp(&CacheCheckSum, &mArchiveCheckSum, sizeof(CacheCheckSum)))
 			return false;
 	}
 
@@ -1216,7 +1313,7 @@ bool lcPiecesLibrary::ReadCacheFile(const QString& FileName, lcMemFile& CacheFil
 	return true;
 }
 
-bool lcPiecesLibrary::WriteCacheFile(const QString& FileName, const lcMemFile& CacheFile, CacheType Type, const qint64 (&ArchiveCheckSum)[4])
+bool lcPiecesLibrary::WriteCacheFile(const QString& FileName, const lcMemFile& CacheFile, CacheType Type, const ArchiveCheckSum& ArchiveCheckSum)
 {
 	if (CacheFile.GetLength() > static_cast<size_t>(std::numeric_limits<int>::max()))
 		return false;
@@ -1233,7 +1330,7 @@ bool lcPiecesLibrary::WriteCacheFile(const QString& FileName, const lcMemFile& C
 		File.write(reinterpret_cast<const char*>(&CacheFlags), sizeof(CacheFlags)) != sizeof(CacheFlags))
 		return false;
 
-	if (Type == CacheType::Archive && File.write(reinterpret_cast<const char*>(ArchiveCheckSum), sizeof(ArchiveCheckSum)) != sizeof(ArchiveCheckSum))
+	if (Type == CacheType::Archive && File.write(reinterpret_cast<const char*>(&ArchiveCheckSum), sizeof(ArchiveCheckSum)) != sizeof(ArchiveCheckSum))
 		return false;
 
 	const quint32 UncompressedSize = static_cast<quint32>(CacheFile.GetLength());
@@ -1610,7 +1707,7 @@ QString lcPiecesLibrary::GetSynthMeshError(const lcPiece* Piece) const
 	return It != mSynthPieces.end() ? It->second : QString();
 }
 
-bool lcPiecesLibrary::PublishPieceDataMesh(lcPieceData* PieceData, std::unique_ptr<lcMesh> Mesh, QString Error)
+bool lcPiecesLibrary::PublishPieceDataMesh(lcPieceData* PieceData, std::unique_ptr<lcMesh> Mesh, lcConnections Connections, QString Error)
 {
 	Q_ASSERT(QThread::currentThread() == thread());
 
@@ -1621,7 +1718,7 @@ bool lcPiecesLibrary::PublishPieceDataMesh(lcPieceData* PieceData, std::unique_p
 		if (Mesh)
 			PieceData->SetMesh(Mesh.release());
 
-		InheritPieceConnections(PieceData);
+		PieceData->SetConnections(std::move(Connections));
 		PieceData->mState = lcAssetState::Loaded;
 		ClearPieceDataLoadError(PieceData);
 	}
@@ -1631,36 +1728,6 @@ bool lcPiecesLibrary::PublishPieceDataMesh(lcPieceData* PieceData, std::unique_p
 	ScheduleBufferRepack();
 
 	return Loaded;
-}
-
-void lcPiecesLibrary::InheritPieceConnections(lcPieceData* PieceData)
-{
-	if (!PieceData->IsLibraryPiece() || PieceData->GetConnectionInfo())
-		return;
-
-	const lcPieceData* Current = PieceData;
-
-	while (!Current->IsAlias())
-	{
-		const std::string& ParentId = Current->GetPatternParentId();
-
-		// Pattern parents remove a suffix. This also bounds traversal of cached parent IDs.
-		if (ParentId.empty() || ParentId.size() >= strlen(Current->mFileName))
-			return;
-
-		const lcPieceData* Parent = FindPieceData(ParentId.c_str(), nullptr);
-
-		if (!Parent || !Parent->IsLibraryPiece() || strlen(Parent->mFileName) >= strlen(Current->mFileName))
-			return;
-
-		if (const std::shared_ptr<const lcConnectionInfo>& ConnectionInfo = Parent->GetConnectionInfo())
-		{
-			PieceData->SetConnectionInfo(ConnectionInfo);
-			return;
-		}
-
-		Current = Parent;
-	}
 }
 
 bool lcPiecesLibrary::PublishSynthMesh(lcPiece* Piece, std::unique_ptr<lcMesh> Mesh, QString Error)
@@ -1778,7 +1845,19 @@ lcPieceBuildResult lcPiecesLibrary::BuildPieceData(const lcPieceSourceSnapshot& 
 		return Result;
 	}
 
-	if (Source.UnavailableTextures.empty() && !Source.InlineModel && Source.ZipFileType != lcZipFileType::Count && mZipFiles[static_cast<int>(Source.ZipFileType)])
+	const bool ArchivePiece = !Source.InlineModel && Source.ZipFileType != lcZipFileType::Count && mZipFiles[static_cast<int>(Source.ZipFileType)];
+	lcFileSource PieceFileSource;
+
+	if (ArchivePiece)
+	{
+		PieceFileSource.ArchiveType = static_cast<int>(Source.ZipFileType);
+		PieceFileSource.ArchiveIndex = Source.ZipFileIndex;
+	}
+
+	const QString RelativePartPath = QStringLiteral("parts/") + Source.FileName;
+	std::unique_ptr<lcFile> PieceFile;
+
+	if (Source.UnavailableTextures.empty() && ArchivePiece)
 	{
 		lcMemFile CacheData;
 
@@ -1790,111 +1869,121 @@ lcPieceBuildResult lcPiecesLibrary::BuildPieceData(const lcPieceSourceSnapshot& 
 			{
 				Result.Mesh.reset(new lcMesh);
 
-				if (Result.Mesh->FileLoad(CacheData))
+				Result.FromCache = Result.Mesh->FileLoad(CacheData) && lcLoadConnections(CacheData, Result.Connections);
+				if (!Result.FromCache)
 				{
-					Result.FromCache = true;
-					return Result;
+					Result.Mesh.reset();
+					Result.Connections.clear();
 				}
-
-				Result.Mesh.reset();
 			}
 		}
 	}
 
-	lcLibraryMeshData MeshData;
-	lcMeshLoader MeshLoader(MeshData, nullptr, lcMeshLoaderFlag::Optimize | lcMeshLoaderFlag::RequireAllIncludes);
-
-	MeshLoader.SetUnavailableTextures(Source.UnavailableTextures);
-
-	if (Source.InlineModel)
+	if (!Result.FromCache)
 	{
-		lcMemFile PieceFile;
+		lcLibraryMeshData MeshData;
+		lcMeshLoader MeshLoader(MeshData, nullptr, lcMeshLoaderFlag::Optimize | lcMeshLoaderFlag::RequireAllIncludes);
 
-		for (const QString& Line : Source.InlineMeshLines)
+		MeshLoader.SetUnavailableTextures(Source.UnavailableTextures);
+
+		if (Source.InlineModel)
 		{
-			const QByteArray Buffer = Line.toLatin1();
+			lcMemFile InlineFile;
 
-			PieceFile.WriteBuffer(Buffer.constData(), Buffer.size());
-			PieceFile.WriteBuffer("\r\n", 2);
-		}
+			for (const QString& Line : Source.InlineMeshLines)
+			{
+				const QByteArray Buffer = Line.toLatin1();
 
-		PieceFile.Seek(0, SEEK_SET);
+				InlineFile.WriteBuffer(Buffer.constData(), Buffer.size());
+				InlineFile.WriteBuffer("\r\n", 2);
+			}
 
-		if (!MeshLoader.LoadMesh(PieceFile, LC_MESHDATA_SHARED))
-		{
-			Result.Error = tr("Could not load model geometry '%1'.").arg(Source.FileName);
+			InlineFile.Seek(0, SEEK_SET);
 
-			if (!MeshLoader.GetError().isEmpty())
-				Result.Error += QLatin1Char('\n') + MeshLoader.GetError();
+			if (!MeshLoader.LoadMesh(InlineFile, LC_MESHDATA_SHARED))
+			{
+				Result.Error = tr("Could not load model geometry '%1'.").arg(Source.FileName);
 
-			return Result;
-		}
+				if (!MeshLoader.GetError().isEmpty())
+					Result.Error += QLatin1Char('\n') + MeshLoader.GetError();
 
-		if (MeshData.IsEmpty())
-		{
-			Result.EmptyGeometry = true;
-			return Result;
-		}
-	}
-	else
-	{
-		bool Loaded = false;
+				return Result;
+			}
 
-		if (Source.ZipFileType != lcZipFileType::Count && mZipFiles[static_cast<int>(Source.ZipFileType)])
-		{
-			lcFileSource FileSource;
-			FileSource.ArchiveType = static_cast<int>(Source.ZipFileType);
-			FileSource.ArchiveIndex = Source.ZipFileIndex;
-			const lcResult<std::unique_ptr<lcFile>> File = OpenFile(FileSource);
-
-			if (File)
-				Loaded = MeshLoader.LoadMesh(*File.value(), LC_MESHDATA_SHARED);
+			if (MeshData.IsEmpty())
+			{
+				Result.EmptyGeometry = true;
+				return Result;
+			}
 		}
 		else
 		{
-			lcFileSource FileSource;
-			FileSource.FilePath = QDir(Source.LibraryDirectory).absoluteFilePath(QStringLiteral("parts/") + Source.FileName);
-			const lcResult<std::unique_ptr<lcFile>> File = OpenFile(FileSource);
+			bool Loaded = false;
 
-			if (File)
-				Loaded = MeshLoader.LoadMesh(*File.value(), LC_MESHDATA_SHARED);
-
-			// Directory loading retries unofficial geometry after an open or parse failure.
-			if (mHasUnofficial && !Loaded)
+			auto LoadPieceFile = [this, &MeshLoader, &PieceFile](const lcFileSource& FileSource)
 			{
-				MeshData.Clear();
+				lcResult<std::unique_ptr<lcFile>> File = OpenFile(FileSource);
 
-				FileSource.FilePath = QDir(Source.LibraryDirectory).absoluteFilePath(QStringLiteral("unofficial/parts/") + Source.FileName);
-				const lcResult<std::unique_ptr<lcFile>> UnofficialFile = OpenFile(FileSource);
+				if (!File || !MeshLoader.LoadMesh(*File.value(), LC_MESHDATA_SHARED))
+					return false;
 
-				if (UnofficialFile)
-					Loaded = MeshLoader.LoadMesh(*UnofficialFile.value(), LC_MESHDATA_SHARED);
+				PieceFile = std::move(File.value());
+				return true;
+			};
+
+			if (ArchivePiece)
+				Loaded = LoadPieceFile(PieceFileSource);
+			else
+			{
+				PieceFileSource.FilePath = QDir(Source.LibraryDirectory).absoluteFilePath(RelativePartPath);
+				Loaded = LoadPieceFile(PieceFileSource);
+
+				// Directory loading retries unofficial geometry after an open or parse failure.
+				if (mHasUnofficial && !Loaded)
+				{
+					MeshData.Clear();
+
+					PieceFileSource.FilePath = QDir(Source.LibraryDirectory).absoluteFilePath(QStringLiteral("unofficial/") + RelativePartPath);
+					Loaded = LoadPieceFile(PieceFileSource);
+				}
 			}
+
+			if (mCancelLoading.load())
+				Result.Error = tr("Library loading was canceled.");
+			else if (!Loaded)
+			{
+				Result.Error = tr("Could not load piece '%1'.").arg(Source.FileName);
+
+				if (!MeshLoader.GetError().isEmpty())
+					Result.Error += QLatin1Char('\n') + MeshLoader.GetError();
+			}
+
+			if (!Result.Error.isEmpty())
+				return Result;
 		}
 
-		if (mCancelLoading.load())
-			Result.Error = tr("Library loading was canceled.");
-		else if (!Loaded)
+		Result.Mesh.reset(MeshData.CreateMesh(nullptr));
+
+		if (!Result.Mesh)
 		{
-			Result.Error = tr("Could not load piece '%1'.").arg(Source.FileName);
-
-			if (!MeshLoader.GetError().isEmpty())
-				Result.Error += QLatin1Char('\n') + MeshLoader.GetError();
-		}
-
-		if (!Result.Error.isEmpty())
+			Result.Error = tr("Could not prepare piece '%1' for rendering.").arg(Source.FileName);
 			return Result;
+		}
 	}
 
-	Result.Mesh.reset(MeshData.CreateMesh(nullptr));
+	if (!Result.FromCache && !Source.InlineModel && mConnectionZipFile && !ShouldCancelLoading())
+	{
+		if (PieceFile)
+			Result.Connections = lcConnectionLoader(*this).Load(*PieceFile, RelativePartPath, Source.UnavailableTextures);
+	}
 
-	if (!Result.Mesh)
-		Result.Error = tr("Could not prepare piece '%1' for rendering.").arg(Source.FileName);
+	if (!Source.InlineModel && ShouldCancelLoading())
+		Result.Error = tr("Library loading was canceled.");
 
 	return Result;
 }
 
-void lcPiecesLibrary::SaveBuiltPieceDataCache(const lcPieceSourceSnapshot& Source, lcMesh& Mesh)
+void lcPiecesLibrary::SaveBuiltPieceDataCache(const lcPieceSourceSnapshot& Source, lcMesh& Mesh, const lcConnections& Connections)
 {
 	Q_ASSERT(QThread::currentThread() == thread());
 
@@ -1905,10 +1994,10 @@ void lcPiecesLibrary::SaveBuiltPieceDataCache(const lcPieceSourceSnapshot& Sourc
 
 	const qint32 Flags = MeshCacheSettingsKey(Source.StudStyle, Source.StudCylinderColorEnabled);
 
-	if (MeshData->WriteBuffer((char*)&Flags, sizeof(Flags)) != sizeof(Flags) || !Mesh.FileSave(*MeshData))
+	if (MeshData->WriteBuffer((char*)&Flags, sizeof(Flags)) != sizeof(Flags) || !Mesh.FileSave(*MeshData) || !lcSaveConnections(*MeshData, Connections))
 		return;
 
-	const qint64 ArchiveCheckSum[4] = { mArchiveCheckSum[0], mArchiveCheckSum[1], mArchiveCheckSum[2], mArchiveCheckSum[3] };
+	const ArchiveCheckSum ArchiveCheckSum = mArchiveCheckSum;
 
 	mCacheWrites.erase(std::remove_if(mCacheWrites.begin(), mCacheWrites.end(), [](const QFuture<void>& Write)
 	{
@@ -1921,7 +2010,7 @@ void lcPiecesLibrary::SaveBuiltPieceDataCache(const lcPieceSourceSnapshot& Sourc
 	}));
 }
 
-lcResult<lcOpenedLibraryFile> lcPiecesLibrary::OpenPrimitiveFile(const lcLibraryPrimitive* Primitive)
+lcResult<lcOpenedLibraryFile> lcPiecesLibrary::OpenPrimitiveFile(const lcLibraryPrimitive* Primitive) const
 {
 	lcResult<std::unique_ptr<lcFile>> File = OpenFile(Primitive->mSource);
 
@@ -1931,7 +2020,7 @@ lcResult<lcOpenedLibraryFile> lcPiecesLibrary::OpenPrimitiveFile(const lcLibrary
 	return lcOpenedLibraryFile{ std::move(File.value()), Primitive->mSource };
 }
 
-lcResult<lcOpenedLibraryFile> lcPiecesLibrary::OpenPieceDataFile(const char* PieceName)
+lcResult<lcOpenedLibraryFile> lcPiecesLibrary::OpenPieceDataFile(const char* PieceName) const
 {
 	const std::optional<lcPieceManager::FileInfo> FileInfo = mPieceManager->GetPieceDataFileInfo(PieceName);
 
@@ -2530,6 +2619,8 @@ bool lcPiecesLibrary::LoadBuiltinPieceLibrary()
 	if (!File->Open(QIODevice::ReadOnly) || !OpenArchive(std::move(File), lcZipFileType::Official))
 		return false;
 
+	mLibraryDir.setPath(QLatin1String(":/resources"));
+
 	lcMemFile PieceFile;
 
 	for (lcPieceData* PieceData : mPieceManager->GetLibraryPieceData())
@@ -2555,6 +2646,7 @@ bool lcPiecesLibrary::LoadBuiltinPieceLibrary()
 	}
 
 	ClassifyPieces(DirectoryFilePaths());
+	LoadConnectionArchive();
 
 	lcLoadDefaultColors(mStudStyle);
 	UpdateLoadingMeshColors();
@@ -2562,7 +2654,6 @@ bool lcPiecesLibrary::LoadBuiltinPieceLibrary()
 	lcLoadDefaultCategories(true);
 	lcSynthInit();
 	lcTrainTrackInfo::Initialize(this);
-	lcConnectionInfo::Initialize(this);
 
 	return true;
 }

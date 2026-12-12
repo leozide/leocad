@@ -111,7 +111,7 @@ std::vector<std::string> lcPieceData::Classify(std::string_view Name)
 	return ParentIds;
 }
 
-bool lcPieceData::InitializeFromCache(const CacheData& CacheData)
+bool lcPieceData::InitializeFromCache(const lcCacheData& CacheData)
 {
 	const int KnownFlags = static_cast<int>(Flag::Decorated) | static_cast<int>(Flag::Alias) | static_cast<int>(Flag::SubPiece);
 
@@ -125,7 +125,7 @@ bool lcPieceData::InitializeFromCache(const CacheData& CacheData)
 	return true;
 }
 
-lcPieceData::CacheData lcPieceData::GetCacheData() const
+lcPieceData::lcCacheData lcPieceData::GetCacheData() const
 {
 	return { m_strDescription, mPatternParentId, static_cast<quint8>(static_cast<int>(mFlags)) };
 }

@@ -120,7 +120,7 @@ void lcPiecesLibrary::Unload()
 	mTextureDiskEntries.clear();
 	mConnectionArchiveEntries.clear();
 	mConnectionZipFile.reset();
-	mArchiveCheckSum = ArchiveCheckSum();
+	mArchiveCheckSum = lcArchiveCheckSum();
 
 	for (std::map<QString, int>& Entries : mTextureArchiveEntries)
 		Entries.clear();
@@ -394,6 +394,7 @@ QString lcPiecesLibrary::FindProjectTextureFile(const QString& ProjectPath, cons
 		{
 			if (LastComponent || !Directory.cd(Component))
 				return QString();
+
 			continue;
 		}
 
@@ -401,9 +402,10 @@ QString lcPiecesLibrary::FindProjectTextureFile(const QString& ProjectPath, cons
 
 		if (LastComponent ? !Entry.isFile() : !Entry.isDir())
 		{
+			const QFileInfoList Candidates = Directory.entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System);
 			Entry = QFileInfo();
 
-			for (const QFileInfo& Candidate : Directory.entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System))
+			for (const QFileInfo& Candidate : Candidates)
 			{
 				if (Candidate.fileName().compare(Component, Qt::CaseInsensitive) == 0 &&
 					(LastComponent ? Candidate.isFile() : Candidate.isDir()))
@@ -1124,7 +1126,7 @@ void lcPiecesLibrary::ReadDirectoryDescriptions(const QFileInfoList (&FileLists)
 
 	struct CachedDescription
 	{
-		lcPieceData::CacheData CacheData;
+		lcPieceData::lcCacheData CacheData;
 		quint8 FolderType;
 		quint64 FileTime;
 	};
@@ -1275,7 +1277,7 @@ void lcPiecesLibrary::ReadDirectoryDescriptions(const QFileInfoList (&FileLists)
 		for (const DescriptionJob& Job : Jobs)
 		{
 			const lcPieceData* PieceData = Job.PieceData;
-			const lcPieceData::CacheData CacheData = PieceData->GetCacheData();
+			const lcPieceData::lcCacheData CacheData = PieceData->GetCacheData();
 
 			if (!WriteIndexString(NewIndexFile, PieceData->mFileName) ||
 				!WriteIndexString(NewIndexFile, CacheData.Description) || !WriteIndexString(NewIndexFile, CacheData.PatternParentId))
@@ -1308,7 +1310,7 @@ bool lcPiecesLibrary::ReadCacheFile(const QString& FileName, lcMemFile& CacheFil
 
 	if (Type == CacheType::Archive)
 	{
-		ArchiveCheckSum CacheCheckSum;
+		lcArchiveCheckSum CacheCheckSum;
 
 		if (File.read(reinterpret_cast<char*>(&CacheCheckSum), sizeof(CacheCheckSum)) != sizeof(CacheCheckSum) ||
 			memcmp(&CacheCheckSum, &mArchiveCheckSum, sizeof(CacheCheckSum)))
@@ -1337,7 +1339,7 @@ bool lcPiecesLibrary::ReadCacheFile(const QString& FileName, lcMemFile& CacheFil
 	return true;
 }
 
-bool lcPiecesLibrary::WriteCacheFile(const QString& FileName, const lcMemFile& CacheFile, CacheType Type, const ArchiveCheckSum& ArchiveCheckSum)
+bool lcPiecesLibrary::WriteCacheFile(const QString& FileName, const lcMemFile& CacheFile, CacheType Type, const lcArchiveCheckSum& ArchiveCheckSum)
 {
 	if (CacheFile.GetLength() > static_cast<size_t>(std::numeric_limits<int>::max()))
 		return false;
@@ -1551,7 +1553,7 @@ bool lcPiecesLibrary::LoadCacheIndex(const QString& FileName)
 
 	for (lcPieceData* PieceData : mPieceManager->GetLibraryPieceData())
 	{
-		lcPieceData::CacheData CacheData;
+		lcPieceData::lcCacheData CacheData;
 
 		if (!ReadIndexString(IndexFile, CacheData.Description) || !ReadIndexString(IndexFile, CacheData.PatternParentId) ||
 			IndexFile.ReadU8(&CacheData.Flags, 1) != 1 || !PieceData->InitializeFromCache(CacheData))
@@ -1572,7 +1574,7 @@ bool lcPiecesLibrary::SaveArchiveCacheIndex(const QString& FileName)
 
 	for (const lcPieceData* PieceData : mPieceManager->GetLibraryPieceData())
 	{
-		const lcPieceData::CacheData CacheData = PieceData->GetCacheData();
+		const lcPieceData::lcCacheData CacheData = PieceData->GetCacheData();
 
 		if (!WriteIndexString(IndexFile, CacheData.Description) || !WriteIndexString(IndexFile, CacheData.PatternParentId))
 			return false;
@@ -2021,7 +2023,7 @@ void lcPiecesLibrary::SaveBuiltPieceDataCache(const lcPieceSourceSnapshot& Sourc
 	if (MeshData->WriteBuffer((char*)&Flags, sizeof(Flags)) != sizeof(Flags) || !Mesh.FileSave(*MeshData) || !lcSaveConnections(*MeshData, Connections))
 		return;
 
-	const ArchiveCheckSum ArchiveCheckSum = mArchiveCheckSum;
+	const lcArchiveCheckSum ArchiveCheckSum = mArchiveCheckSum;
 
 	mCacheWrites.erase(std::remove_if(mCacheWrites.begin(), mCacheWrites.end(), [](const QFuture<void>& Write)
 	{

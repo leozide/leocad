@@ -138,7 +138,7 @@ public:
 		mZipFileIndex = ZipFileIndex;
 	}
 
-	struct CacheData
+	struct lcCacheData
 	{
 		std::string Description;
 		std::string PatternParentId;
@@ -146,8 +146,8 @@ public:
 	};
 
 	// Restores or snapshots the description and classification as one cache record.
-	bool InitializeFromCache(const CacheData& CacheData);
-	CacheData GetCacheData() const;
+	bool InitializeFromCache(const lcCacheData& CacheData);
+	lcCacheData GetCacheData() const;
 
 	// Inherits the resolved target's decoration and parent without retaining the target.
 	void SetAliasTarget(const lcPieceData* Target);

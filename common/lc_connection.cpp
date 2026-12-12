@@ -381,7 +381,6 @@ const lcCylinderConnection::Section& lcCylinderConnection::GetNominalSection(siz
 
 lcVector3 lcGenericConnection::GetScaledDimensions(const lcVector3& Scale) const
 {
-	using Bounds = lcGenericConnection::Bounds;
 	const lcVector3& Size = Dimensions;
 
 	switch (BoundsShape)

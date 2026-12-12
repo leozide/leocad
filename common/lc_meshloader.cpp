@@ -1451,7 +1451,7 @@ bool lcMeshLoader::ApplyTextureMapCommand(const char* Text, const lcMatrix44& Tr
 	if (!strcmp(Action, "END"))
 	{
 		if (TextureStack.size() <= StackStart)
-			return Fail();
+			return true;
 
 		if (!FinishTextureMap(TextureStack.back(), UnavailableTextures, Error))
 			return false;

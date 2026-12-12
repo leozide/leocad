@@ -342,7 +342,7 @@ protected:
 		Directory = 0x0002
 	};
 
-	struct ArchiveCheckSum
+	struct lcArchiveCheckSum
 	{
 		qint64 OfficialSize;
 		qint64 OfficialLastModified;
@@ -355,7 +355,7 @@ protected:
 	// Reads/writes Qt-compressed caches with version, size and payload checksum validation.
 	// Check parts archive sizes and timestamps, plus the connection index CRC and entry count.
 	bool ReadCacheFile(const QString& FileName, lcMemFile& CacheFile, CacheType Type);
-	static bool WriteCacheFile(const QString& FileName, const lcMemFile& CacheFile, CacheType Type, const ArchiveCheckSum& ArchiveCheckSum);
+	static bool WriteCacheFile(const QString& FileName, const lcMemFile& CacheFile, CacheType Type, const lcArchiveCheckSum& ArchiveCheckSum);
 
 	// Restores/saves descriptions and patterned parent IDs in library index order.
 	bool LoadCacheIndex(const QString& FileName);
@@ -429,7 +429,7 @@ protected:
 
 	// Cache location and official/unofficial/connection archive size/timestamp validation data.
 	QString mCachePath;
-	ArchiveCheckSum mArchiveCheckSum{};
+	lcArchiveCheckSum mArchiveCheckSum{};
 	std::vector<QFuture<void>> mCacheWrites;
 
 	// Shared GPU buffers, placeholder geometry and deferred repacking state.

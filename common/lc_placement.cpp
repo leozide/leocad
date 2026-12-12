@@ -2151,7 +2151,7 @@ std::optional<lcPlacementSolver::SnapCandidate> lcPlacementSolver::GetNearbyCand
 	ConnectionEndpoint& Target = mEndpoints.Stationary[Pair.second];
 
 	// A new pin or axle snap needs a visible opening when placement has a picking ray.
-	if (!Retained && Context.PlacementRay && Proposed.Connection->GetBoreInsert() && Target.Connection.Connection->GetThroughBore())
+	if (!Retained && Context.PlacementRay && Proposed.Connection->GetBoreInsert() && Target.Connection.Connection->GetBoreOpening())
 		return std::nullopt;
 
 	const lcConnection& First = *Proposed.Connection;

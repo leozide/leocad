@@ -108,6 +108,8 @@ private slots:
 	void PatternConnectionsPublishWithMesh();
 	void ConnectionsPublishWithMesh();
 	void ConnectionsWithCachedMesh();
+	void ConnectionsRejectInvalidCache();
+	void BlindBoreRequiresVisibleOpening();
 	void ConnectionsWithArchiveCacheInvalidation();
 	void ConnectionsLargeGrid();
 	void ConnectionsDeepReferences();
@@ -593,6 +595,8 @@ void lcModelInstanceTests::ConnectionsWithCachedMesh()
 			mCachePath = CachePath;
 		}
 
+		using lcPiecesLibrary::SaveBuiltPieceDataCache;
+		using lcPiecesLibrary::mCacheWrites;
 		using lcPiecesLibrary::BuildPieceData;
 		using lcPiecesLibrary::SnapshotPieceDataSource;
 		using lcPiecesLibrary::Unload;
@@ -657,6 +661,65 @@ void lcModelInstanceTests::ConnectionsWithCachedMesh()
 	QCOMPARE(Axial.x, 0.911f);
 	QCOMPARE(Axial.y, 0.308f);
 	QCOMPARE(Axial.z, 0.288f);
+
+	// A well-formed cache envelope can still contain an invalid connector.
+	const auto Source = Scope.Library->SnapshotPieceDataSource(Piece);
+	lcConnections Invalid = Cached.Connections;
+	Invalid.back().Scale.x = 0.0f;
+	Scope.Library->SaveBuiltPieceDataCache(Source, *Cached.Mesh, Invalid);
+	QVERIFY(!Scope.Library->mCacheWrites.empty());
+	Scope.Library->mCacheWrites.back().waitForFinished();
+	const lcPieceBuildResult Rebuilt = Scope.Library->BuildPieceData(Source);
+	QVERIFY(!Rebuilt.FromCache);
+	QCOMPARE(Rebuilt.Connections.size(), Cached.Connections.size());
+	QCOMPARE(Rebuilt.Connections.back().Scale.x, Skewed.Scale.x);
+}
+
+void lcModelInstanceTests::ConnectionsRejectInvalidCache()
+{
+	auto Reject = [](const lcConnection& Invalid)
+	{
+		lcConnection Valid;
+		Valid.Shape = lcClipConnection();
+		lcMemFile File;
+		QVERIFY(lcSaveConnections(File, { Valid, Invalid }));
+		File.Seek(0, SEEK_SET);
+		lcConnections Loaded;
+		QVERIFY(!lcLoadConnections(File, Loaded));
+		QVERIFY(Loaded.empty());
+	};
+
+	lcConnection Connection;
+	Reject(Connection); // Empty cylinder profile.
+	Connection.Shape = lcClipConnection();
+	Connection.Scale.z = 0.0f;
+	Reject(Connection);
+	Connection.Scale.z = 1.0f;
+	Connection.Frame[0] = Connection.Frame[2];
+	Reject(Connection);
+	Connection.Frame = lcMatrix44Identity();
+	Connection.Frame[3].x = std::numeric_limits<float>::quiet_NaN();
+	Reject(Connection);
+	Connection.Frame = lcMatrix44Identity();
+	std::get<lcClipConnection>(Connection.Shape).Length = std::numeric_limits<float>::infinity();
+	Reject(Connection);
+	Connection.Shape = lcFingersConnection{ { 4.0f, 0.0f } };
+	Reject(Connection);
+	Connection.Shape = lcGenericConnection();
+	std::get<lcGenericConnection>(Connection.Shape).Dimensions.x = -1.0f;
+	Reject(Connection);
+	lcCylinderConnection Cylinder;
+	Cylinder.Sections.push_back({ lcCylinderConnection::SectionProfile::Round, -1.0f, 4.0f });
+	Connection.Shape = Cylinder;
+	Reject(Connection);
+
+	lcMemFile File;
+	File.WriteU32(lcMaxConnectionsPerPart + 1);
+	File.SetLength(128 * (lcMaxConnectionsPerPart + 1));
+	File.Seek(0, SEEK_SET);
+	lcConnections Loaded;
+	QVERIFY(!lcLoadConnections(File, Loaded));
+	QCOMPARE(File.GetPosition(), 4L);
 }
 
 void lcModelInstanceTests::ConnectionsWithArchiveCacheInvalidation()
@@ -692,10 +755,10 @@ void lcModelInstanceTests::ConnectionsWithArchiveCacheInvalidation()
 		{ "ldraw/parts/cachefixture.dat", Triangle }
 	});
 
-	auto MakeShadowArchive = [](bool ChangedStud)
+	auto MakeShadowArchive = [](bool ChangedStud, const char* StudPath = "p/stud.dat")
 	{
 		const QByteArray Stud = ChangedStud
-			? "0 Stud primitive\n0 !LDCAD SNAP_CYL [id=stud] [gender=M] [caps=one] [secs=R 7 4]\n0 changed\n"
+			? "0 Stud primitive\n0 !LDCAD SNAP_CYL [id=stud] [gender=M] [caps=one] [secs=R 7 4]\n"
 			: "0 Stud primitive\n0 !LDCAD SNAP_CYL [id=stud] [gender=M] [caps=one] [secs=R 6 4]\n";
 		const QByteArray Hole = "0 !LDCAD SNAP_CYL [id=hole] [gender=F] [caps=none] [secs=R 8 2 R 6 16 R 8 2] [center=true] [slide=true]\n";
 		const QByteArray Brick3701 =
@@ -710,7 +773,7 @@ void lcModelInstanceTests::ConnectionsWithArchiveCacheInvalidation()
 			"0 !LDCAD SNAP_INCL [ref=scaled.dat] [pos=10 0 0] [ori=-1 0 0 0 1 0 0 0 1] [scale=2 1 2] [grid=2 1 20 0]\n";
 		const QByteArray Scaled = "0 !LDCAD SNAP_CYL [secs=R 6 4] [scale=ROnly] [pos=1 0 0]\n";
 		return CreateArchive({
-			{ "p/stud.dat", Stud },
+			{ StudPath, Stud },
 			{ "parts/3701.dat", Brick3701 },
 			{ "p/connhole.dat", Hole },
 			{ "parts/cachefixture.dat", CacheFixture },
@@ -780,17 +843,25 @@ void lcModelInstanceTests::ConnectionsWithArchiveCacheInvalidation()
 
 	Library.Unload();
 	const QByteArray ChangedArchive = MakeShadowArchive(true);
-	QVERIFY(Write(ShadowPath, ChangedArchive));
-	QVERIFY(Library.Load(LibraryPath, false, true));
-	const lcPieceData* Brick = Library.FindPieceData("studfixture.dat", nullptr);
-	QVERIFY(Brick);
-	const lcPieceBuildResult Invalidated = Library.BuildPieceData(Library.SnapshotPieceDataSource(Brick));
-	QVERIFY(!Invalidated.FromCache);
-	QCOMPARE(Invalidated.Connections.size(), size_t(8));
-	QCOMPARE(std::get<lcCylinderConnection>(Invalidated.Connections.front().Shape).Sections.front().Radius, 7.0f);
-
-	Library.Unload();
 	const QDateTime ShadowModified = QFileInfo(ShadowPath).lastModified();
+	// A ZIP comment changes the archive size without changing any indexed entries.
+	QByteArray Commented = MakeShadowArchive(false);
+	Commented[Commented.size() - 2] = 1;
+	Commented.append('x');
+	QVERIFY(Write(ShadowPath, Commented));
+#if QT_VERSION >= QT_VERSION_CHECK(5, 10, 0)
+	{
+		QFile File(ShadowPath);
+		QVERIFY(File.open(QIODevice::ReadWrite));
+		QVERIFY(File.setFileTime(ShadowModified.addSecs(-60), QFileDevice::FileModificationTime));
+	}
+#endif
+	QVERIFY(Library.Load(LibraryPath, false, true));
+	const lcPieceData* Unchanged = Library.FindPieceData("studfixture.dat", nullptr);
+	QVERIFY(Unchanged);
+	QVERIFY(Library.BuildPieceData(Library.SnapshotPieceDataSource(Unchanged)).FromCache);
+	Library.Unload();
+
 	auto ReplaceShadow = [&](const QByteArray& Bytes)
 	{
 		QFile File(ShadowPath);
@@ -804,6 +875,33 @@ void lcModelInstanceTests::ConnectionsWithArchiveCacheInvalidation()
 		return true;
 #endif
 	};
+	// A valid replacement can preserve both the archive size and timestamp.
+	QCOMPARE(ChangedArchive.size(), MakeShadowArchive(false).size());
+	QVERIFY(ReplaceShadow(ChangedArchive));
+#if QT_VERSION >= QT_VERSION_CHECK(5, 10, 0)
+	QCOMPARE(QFileInfo(ShadowPath).lastModified(), ShadowModified);
+#endif
+	QVERIFY(Library.Load(LibraryPath, false, true));
+	const lcPieceData* Brick = Library.FindPieceData("studfixture.dat", nullptr);
+	QVERIFY(Brick);
+	const lcPieceBuildResult Invalidated = Library.BuildPieceData(Library.SnapshotPieceDataSource(Brick));
+	QVERIFY(!Invalidated.FromCache);
+	QCOMPARE(Invalidated.Connections.size(), size_t(8));
+	QCOMPARE(std::get<lcCylinderConnection>(Invalidated.Connections.front().Shape).Sections.front().Radius, 7.0f);
+
+	// Renaming an entry preserves all individual CRCs, their order and the archive size.
+	Library.Unload();
+	const QByteArray RenamedArchive = MakeShadowArchive(false, "p/stux.dat");
+	QCOMPARE(RenamedArchive.size(), ChangedArchive.size());
+	QVERIFY(ReplaceShadow(RenamedArchive));
+	QVERIFY(Library.Load(LibraryPath, false, true));
+	Brick = Library.FindPieceData("studfixture.dat", nullptr);
+	QVERIFY(Brick);
+	const lcPieceBuildResult Renamed = Library.BuildPieceData(Library.SnapshotPieceDataSource(Brick));
+	QVERIFY(!Renamed.FromCache);
+	QVERIFY(Renamed.Connections.empty());
+
+	Library.Unload();
 	QVERIFY(ReplaceShadow(QByteArray(ChangedArchive.size(), 'x')));
 	QVERIFY(Library.Load(LibraryPath, false, true));
 	{
@@ -887,6 +985,22 @@ void lcModelInstanceTests::ConnectionsLargeGrid()
 	lcConnections Cleared = lcConnectionLoader(Library).Load(File, QStringLiteral("parts/grid.dat"), {});
 	QCOMPARE(Cleared.size(), size_t(1));
 	QVERIFY(std::holds_alternative<lcCylinderConnection>(Cleared.front().Shape));
+
+	// The grid fits the record count limit, but each cell owns a large profile.
+	const QByteArray Profile = "0 !LDCAD SNAP_CYL [secs=" + QByteArray("R 4 1 ").repeated(400);
+	const QByteArray Huge = Profile + "] [grid=100000 1 20 0]\n";
+	lcMemFile Oversized;
+	Oversized.WriteBuffer(Huge.constData(), Huge.size());
+	lcConnectionLoader Loader(Library);
+	QVERIFY(Loader.Load(Oversized, QStringLiteral("parts/grid.dat"), {}).empty());
+
+	// Clearing individual grids must not reset the cumulative expansion budget.
+	const QByteArray Repeated = (Profile + "] [grid=2000 1 20 0]\n0 !LDCAD SNAP_CLEAR\n").repeated(16) +
+		"0 !LDCAD SNAP_CLP\n";
+	lcMemFile Cumulative;
+	Cumulative.WriteBuffer(Repeated.constData(), Repeated.size());
+	QVERIFY(Loader.Load(Cumulative, QStringLiteral("parts/grid.dat"), {}).empty());
+	QCOMPARE(Loader.Load(File, QStringLiteral("parts/grid.dat"), {}).size(), size_t(1));
 }
 
 void lcModelInstanceTests::ConnectionsDeepReferences()
@@ -1894,6 +2008,46 @@ void lcModelInstanceTests::StudDragIncludesSelectedPieceOutsideStep()
 
 	Moving->SetSelected(false);
 	QVERIFY(!Placement.GetConnectionSnapTransform(*Model, Proposed, ProposedAbsolute, Context, nullptr));
+}
+
+void lcModelInstanceTests::BlindBoreRequiresVisibleOpening()
+{
+	const auto Parts = LoadStudFixtures();
+	QCOMPARE(Parts.size(), size_t(4));
+	lcModelInstanceTestStudProject Scope;
+	lcModel* Model = Scope.Current.GetMainModel();
+	QBuffer Buffer;
+	Buffer.setData("1 16 0 0 0 1 0 0 0 1 0 0 0 1 3005.dat\n");
+	QVERIFY(Buffer.open(QIODevice::ReadOnly));
+	Model->LoadLDraw(Buffer, &Scope.Current);
+	QCOMPARE(Model->GetPieces().size(), size_t(1));
+	lcPiece* Target = Model->GetPieces().front().get();
+
+	lcConnection Pin;
+	auto& Cylinder = std::get<lcCylinderConnection>(Pin.Shape);
+	Cylinder.Sections.push_back({ lcCylinderConnection::SectionProfile::Round, 4.0f, 8.0f });
+	Parts[1]->SetConnections({ Pin });
+	Cylinder.Gender = lcConnectionGender::Female;
+	Cylinder.Caps = lcCylinderConnection::CylinderCaps::B;
+	Target->mPieceData->SetConnections({ Pin });
+
+	lcPlacementConnectionSnapContext Context{
+		lcMul(lcMatrix44Translation(lcVector3(0, 0, -100)), lcMatrix44Ortho(-100, 100, -100, 100, 1, 200)),
+		lcVector2(600, 600), lcVector3(0, 0, -1), Target, true
+	};
+	Context.Cursor = lcVector2(300, 300);
+	Context.PlacementRay = lcPlacementConnectionSnapRay{ lcVector3(0, 0, 99), lcVector3(0, 0, -100),
+		lcVector3(0, 0, 8), 91, Target, false };
+	lcPlacementPieceInfo Insert{ Parts[1].Get(), lcMatrix44Translation(lcVector3(0, 0, 8)), 16 };
+	lcPlacementSolver Solver(nullptr);
+	QVERIFY(!Solver.GetConnectionSnapTransform(*Model, lcMatrix44Identity(), Insert.Transform, Context, &Insert));
+
+	// The same pin still seats from the open end.
+	Context.ViewDirection = lcVector3(0, 0, 1);
+	Context.PlacementRay = lcPlacementConnectionSnapRay{ lcVector3(0, 0, -99), lcVector3(0, 0, 100),
+		lcVector3(0, 0, 0), 107, Target, false };
+	Insert.Transform = lcMatrix44Identity();
+	QVERIFY(Solver.GetConnectionSnapTransform(*Model, lcMatrix44Identity(), Insert.Transform, Context, &Insert));
 }
 
 void lcModelInstanceTests::ConnectionInsertionTracksEditorVisibility()
@@ -3251,7 +3405,7 @@ void lcModelInstanceTests::MeshCacheBackgroundWrite()
 		using lcPiecesLibrary::SaveBuiltPieceDataCache;
 		using lcPiecesLibrary::mArchiveCheckSum;
 		using lcPiecesLibrary::mCacheWrites;
-		void SetArchiveCheckSum(qint64 Value)
+		void SetArchiveCheckSum(quint32 Value)
 		{
 			mArchiveCheckSum = { Value, Value, Value, Value, Value, Value };
 		}

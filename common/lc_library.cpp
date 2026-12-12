@@ -22,9 +22,10 @@
 #include "lc_model.h"
 #include "lc_view.h"
 #include "lc_string.h"
+#include <zlib.h>
 
 // Cache payloads use Qt compression with checksum validation.
-constexpr quint32 LC_LIBRARY_CACHE_VERSION = 0x0117;
+constexpr quint32 LC_LIBRARY_CACHE_VERSION = 0x011a;
 constexpr quint32 LC_LIBRARY_MESH_CACHE_VERSION = 2;
 
 enum class lcLibrarySourceType
@@ -774,8 +775,8 @@ bool lcPiecesLibrary::OpenArchive(const QString& FileName, lcZipFileType ZipFile
 
 void lcPiecesLibrary::LoadConnectionArchive()
 {
-	mArchiveCheckSum.ConnectionSize = 0;
-	mArchiveCheckSum.ConnectionLastModified = 0;
+	mArchiveCheckSum.ConnectionCrc = 0;
+	mArchiveCheckSum.ConnectionEntryCount = 0;
 	mConnectionArchiveEntries.clear();
 	mConnectionZipFile.reset();
 
@@ -792,6 +793,8 @@ void lcPiecesLibrary::LoadConnectionArchive()
 		if (!ConnectionZipFile->OpenRead(QDir::cleanPath(ConnectionFileName)))
 			continue;
 
+		// ZIP stores a CRC per entry. Include the lookup name so renames invalidate the cache too.
+		uLong ConnectionCrc = crc32(0, Z_NULL, 0);
 		for (quint32 FileIdx = 0; FileIdx < ConnectionZipFile->mFiles.size(); FileIdx++)
 		{
 			const QString FileName = QString::fromLatin1(ConnectionZipFile->mFiles[FileIdx].file_name).replace(QLatin1Char('\\'), QLatin1Char('/'));
@@ -804,16 +807,20 @@ void lcPiecesLibrary::LoadConnectionArchive()
 			if (!NormalizedName.startsWith(QLatin1String("PARTS/")) && !NormalizedName.startsWith(QLatin1String("P/")))
 				continue;
 
-			mConnectionArchiveEntries.emplace(NormalizedName, FileIdx);
+			if (!mConnectionArchiveEntries.emplace(NormalizedName, FileIdx).second)
+				continue;
+
+			const QByteArray Name = NormalizedName.toUtf8();
+			const quint32 EntryCrc = ConnectionZipFile->mFiles[FileIdx].crc;
+			ConnectionCrc = crc32(ConnectionCrc, reinterpret_cast<const Bytef*>(Name.constData()), static_cast<uInt>(Name.size() + 1));
+			ConnectionCrc = crc32(ConnectionCrc, reinterpret_cast<const Bytef*>(&EntryCrc), sizeof(EntryCrc));
 		}
 
 		if (mConnectionArchiveEntries.empty())
 			continue;
 
-		const QFileInfo ConnectionInfo(ConnectionFileName);
-
-		mArchiveCheckSum.ConnectionSize = ConnectionInfo.size();
-		mArchiveCheckSum.ConnectionLastModified = ConnectionInfo.lastModified().toMSecsSinceEpoch();
+		mArchiveCheckSum.ConnectionCrc = static_cast<quint32>(ConnectionCrc);
+		mArchiveCheckSum.ConnectionEntryCount = static_cast<quint32>(mConnectionArchiveEntries.size());
 		mConnectionZipFile = std::move(ConnectionZipFile);
 
 		break;

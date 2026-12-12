@@ -516,13 +516,69 @@ bool lcConnection::CanSnapToRay() const
 	return std::holds_alternative<lcClipConnection>(Shape) || GetBoreInsert() || GetClipBar();
 }
 
-const lcCylinderConnection* lcConnection::GetThroughBore() const
+lcStudType lcConnection::GetStudType() const
 {
-	const lcCylinderConnection* Cylinder = std::get_if<lcCylinderConnection>(&Shape);
-	if (Cylinder && Cylinder->Gender == lcConnectionGender::Female && Cylinder->Caps == lcCylinderConnection::CylinderCaps::None && !Cylinder->Sections.empty())
-		return Cylinder;
+	const auto* Cylinder = std::get_if<lcCylinderConnection>(&Shape);
+	if (!Cylinder || !Group.empty() || Cylinder->Sections.size() != 1 || Cylinder->Centered)
+		return lcStudType::None;
 
-	return nullptr;
+	const auto& Section = Cylinder->Sections.front();
+	using Profile = lcCylinderConnection::SectionProfile;
+	using Caps = lcCylinderConnection::CylinderCaps;
+	if (fabsf(Section.Radius * Scale.x - 6.0f) >= 0.01f || fabsf(Section.Radius * Scale.y - 6.0f) >= 0.01f)
+		return lcStudType::None;
+
+	if (Cylinder->Gender == lcConnectionGender::Male && Cylinder->Caps == Caps::A &&
+		Section.Profile == Profile::Round && fabsf(Section.Length * Scale.z - 4.0f) < 0.01f)
+		return lcStudType::Male;
+	if (Cylinder->Gender == lcConnectionGender::Female && Cylinder->Caps == Caps::B &&
+		(Section.Profile == Profile::Round || Section.Profile == Profile::Square))
+		return lcStudType::Female;
+
+	return lcStudType::None;
+}
+
+bool lcConnection::IsValid() const
+{
+	for (int Axis = 0; Axis < 3; Axis++)
+	{
+		const float Length = lcLength(lcVector3(Frame[Axis]));
+		if (!std::isfinite(Length) || fabsf(Length - 1.0f) > 0.001f || Frame[Axis].w != 0.0f ||
+			!std::isfinite(Frame[3][Axis]) || !std::isfinite(Scale[Axis]) || Scale[Axis] <= 0.0f)
+			return false;
+	}
+
+	// Authored frames can be skewed or reflected, but must have independent axes.
+	if (Frame[3].w != 1.0f || fabsf(Frame.Determinant()) <= LC_EPSILON || !std::isfinite(GetAxialReach()))
+		return false;
+
+	auto ValidRadius = [&](float Radius)
+	{
+		return Radius >= 0.0f && std::isfinite(Radius * lcMax(Scale.x, Scale.y));
+	};
+
+	if (const auto* Cylinder = std::get_if<lcCylinderConnection>(&Shape))
+	{
+		if (Cylinder->Sections.empty() || Cylinder->StudType != GetStudType())
+			return false;
+		for (const auto& Section : Cylinder->Sections)
+			if (!ValidRadius(Section.Radius) || Section.Length < 0.0f)
+				return false;
+	}
+	else if (const auto* Clip = std::get_if<lcClipConnection>(&Shape))
+		return ValidRadius(Clip->Radius) && Clip->Length >= 0.0f && std::isfinite(Clip->Length * Scale.z);
+	else if (const auto* Fingers = std::get_if<lcFingersConnection>(&Shape))
+		return ValidRadius(Fingers->Radius) && !Fingers->Widths.empty() &&
+			std::all_of(Fingers->Widths.begin(), Fingers->Widths.end(), [](float Width) { return Width > 0.0f; });
+	else if (const auto* Generic = std::get_if<lcGenericConnection>(&Shape))
+	{
+		const lcVector3 Dimensions = Generic->GetScaledDimensions(Scale);
+		for (int Axis = 0; Axis < 3; Axis++)
+			if (!std::isfinite(Generic->Dimensions[Axis]) || Generic->Dimensions[Axis] < 0.0f || !std::isfinite(Dimensions[Axis]))
+				return false;
+	}
+
+	return true;
 }
 
 const lcCylinderConnection* lcConnection::GetBoreOpening() const
@@ -655,7 +711,7 @@ bool lcSaveConnections(lcFile& File, const lcConnections& Connections)
 bool lcLoadConnections(lcFile& File, lcConnections& Connections)
 {
 	quint32 Count;
-	if (File.ReadU32(&Count, 1) != 1)
+	if (File.ReadU32(&Count, 1) != 1 || Count > lcMaxConnectionsPerPart)
 		return false;
 
 	const long Position = File.GetPosition();
@@ -665,8 +721,12 @@ bool lcLoadConnections(lcFile& File, lcConnections& Connections)
 		Count > (File.GetLength() - static_cast<size_t>(Position)) / MinimumConnectionSize)
 		return false;
 
-	Connections.clear();
-	Connections.reserve(Count);
+	// Connection data is the final section of a built-piece cache.
+	if (File.GetLength() - static_cast<size_t>(Position) > lcConnectionBudget)
+		return false;
+
+	lcConnections Loaded;
+	Loaded.reserve(Count);
 
 	for (quint32 Index = 0; Index < Count; Index++)
 	{
@@ -688,6 +748,7 @@ bool lcLoadConnections(lcFile& File, lcConnections& Connections)
 			constexpr size_t SectionSize = sizeof(quint8) + 2 * sizeof(float);
 			if (SectionPosition < 0 || static_cast<size_t>(SectionPosition) > File.GetLength() ||
 			    File.GetLength() - static_cast<size_t>(SectionPosition) < 5 ||
+			    SectionCount == 0 || SectionCount > lcConnectionLineSize / 6 ||
 			    SectionCount > (File.GetLength() - static_cast<size_t>(SectionPosition) - 5) / SectionSize)
 				return false;
 
@@ -736,6 +797,7 @@ bool lcLoadConnections(lcFile& File, lcConnections& Connections)
 			const long WidthPosition = File.GetPosition();
 			if (WidthPosition < 0 || static_cast<size_t>(WidthPosition) > File.GetLength() ||
 			    File.GetLength() - static_cast<size_t>(WidthPosition) < sizeof(float) + 2 ||
+			    WidthCount == 0 || WidthCount > lcConnectionLineSize / 2 ||
 			    WidthCount > (File.GetLength() - static_cast<size_t>(WidthPosition) - sizeof(float) - 2) / sizeof(float))
 				return false;
 
@@ -765,8 +827,12 @@ bool lcLoadConnections(lcFile& File, lcConnections& Connections)
 		else
 			return false;
 
-		Connections.emplace_back(std::move(Connection));
+		if (!Connection.IsValid())
+			return false;
+
+		Loaded.emplace_back(std::move(Connection));
 	}
 
+	Connections = std::move(Loaded);
 	return true;
 }

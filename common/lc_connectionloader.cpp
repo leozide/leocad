@@ -4,8 +4,6 @@
 #include "lc_library.h"
 #include "lc_meshloader.h"
 
-constexpr size_t lcMaxConnectionsPerPart = 128 * 1024;
-
 lcConnectionLoader::lcConnectionLoader(const lcPiecesLibrary& Library)
 	: mLibrary(Library)
 {
@@ -13,10 +11,16 @@ lcConnectionLoader::lcConnectionLoader(const lcPiecesLibrary& Library)
 
 lcConnections lcConnectionLoader::Load(lcFile& File, const QString& FilePath, const std::set<std::string>& UnavailableTextures)
 {
+	mRemainingBytes = lcConnectionBudget;
+	mExceededBudget = false;
+	mConnectionIncludes.clear();
 	File.Seek(0, SEEK_SET);
 	
 	lcConnectionRecords ConnectionRecords = ReadGeometry(File, NormalizeReference(FilePath), UnavailableTextures);
 	lcConnections Connections;
+
+	if (mExceededBudget || !Charge(sizeof(lcConnection), ConnectionRecords.size()))
+		return {};
 
 	Connections.reserve(ConnectionRecords.size());
 
@@ -27,32 +31,16 @@ lcConnections lcConnectionLoader::Load(lcFile& File, const QString& FilePath, co
 		Connection.Frame = lcMatrix44LDrawToLeoCAD(Connection.Frame);
 		Connection.Scale = lcVector3Abs(lcVector3LDrawToLeoCAD(Connection.Scale));
 
-		lcCylinderConnection* Cylinder = std::get_if<lcCylinderConnection>(&Connection.Shape);
-		
-		if (Cylinder && Connection.Group.empty() && Cylinder->Sections.size() == 1 && !Cylinder->Centered)
-		{
-			const lcCylinderConnection::Section& Section = Cylinder->Sections.front();
-			using Profile = lcCylinderConnection::SectionProfile;
-			using Caps = lcCylinderConnection::CylinderCaps;
-			const bool StandardStudSize = fabsf(Section.Radius * Connection.Scale.x - 6.0f) < 0.01f &&
-				fabsf(Section.Radius * Connection.Scale.y - 6.0f) < 0.01f;
-			const bool MaleStud = Cylinder->Gender == lcConnectionGender::Male && Cylinder->Caps == Caps::A &&
-				Section.Profile == Profile::Round && fabsf(Section.Length * Connection.Scale.z - 4.0f) < 0.01f;
-			const bool FemaleReceiver = Cylinder->Gender == lcConnectionGender::Female && Cylinder->Caps == Caps::B &&
-				(Section.Profile == Profile::Round || Section.Profile == Profile::Square);
-			
-			if (StandardStudSize && MaleStud)
-				Cylinder->StudType = lcStudType::Male;
-			else if (StandardStudSize && FemaleReceiver)
-				Cylinder->StudType = lcStudType::Female;
-		}
+		if (auto* Cylinder = std::get_if<lcCylinderConnection>(&Connection.Shape))
+			Cylinder->StudType = Connection.GetStudType();
 
 		lcGenericConnection* Generic = std::get_if<lcGenericConnection>(&Connection.Shape);
 		
 		if (Generic && Generic->BoundsShape == lcGenericConnection::Bounds::Box)
 			Generic->Dimensions = lcVector3Abs(lcVector3LDrawToLeoCAD(Generic->Dimensions));
 
-		Connections.emplace_back(std::move(Connection));
+		if (Connection.IsValid())
+			Connections.emplace_back(std::move(Connection));
 	}
 
 	return Connections;
@@ -392,12 +380,46 @@ QString lcConnectionLoader::NormalizeReference(QString Path)
 	return Path;
 }
 
+// Charge copies cumulatively, including temporary includes and cached subparts.
+// Clearing a record does not refund the work spent expanding it.
+bool lcConnectionLoader::Charge(size_t Bytes, size_t Copies)
+{
+	if (mExceededBudget || (Copies && Bytes > mRemainingBytes / Copies))
+	{
+		mExceededBudget = true;
+		return false;
+	}
+
+	mRemainingBytes -= Bytes * Copies;
+	return true;
+}
+
+size_t lcConnectionLoader::RecordBytes(const lcConnectionRecord& Record)
+{
+	// Allow for spare vector capacity and the owned data behind each record.
+	size_t Bytes = 2 * sizeof(Record) + Record.Data.Group.size();
+	for (const QByteArray& Id : Record.Ids)
+		Bytes += sizeof(Id) + Id.size();
+
+	if (const auto* Cylinder = std::get_if<lcCylinderConnection>(&Record.Data.Shape))
+		Bytes += Cylinder->Sections.size() * sizeof(lcCylinderConnection::Section);
+	else if (const auto* Fingers = std::get_if<lcFingersConnection>(&Record.Data.Shape))
+		Bytes += Fingers->Widths.size() * sizeof(float);
+	else if (const auto* Generic = std::get_if<lcGenericConnection>(&Record.Data.Shape))
+		Bytes += Generic->MatchRule.size() + Generic->PlacementMode.size();
+
+	return Bytes;
+}
+
 void lcConnectionLoader::Append(lcConnectionRecords& Result, const lcConnectionRecords& Included, const lcMatrix44& Frame,
 	const QByteArray& Id, const QByteArray& Slide, lcConnectionTransformKind Kind)
 {
 	for (const lcConnectionRecord& Source : Included)
 	{
 		if (Result.size() == lcMaxConnectionsPerPart || mLibrary.ShouldCancelLoading())
+			return;
+
+		if (!Charge(RecordBytes(Source) + (Id.isEmpty() ? 0 : sizeof(Id) + Id.size())))
 			return;
 
 		lcConnectionRecord Item = Source;
@@ -489,13 +511,20 @@ void lcConnectionLoader::PlaceGrid(const lcConnectionGrid& Grid, const lcMatrix4
 	// Divide first so oversized grids can be rejected without multiplying their dimensions.
 	size_t RemainingCells = (lcMaxConnectionsPerPart - Result.size()) / Count;
 
+	size_t Cells = 1;
 	for (qlonglong AxisCount : Grid.Count)
 	{
 		if (static_cast<quint64>(AxisCount) > RemainingCells)
 			return;
 
 		RemainingCells /= static_cast<size_t>(AxisCount);
+		Cells *= static_cast<size_t>(AxisCount);
 	}
+
+	// Preflight the entire grid before making any of its deep copies.
+	for (size_t Index = 0; Index < Count; Index++)
+		if (!Charge(RecordBytes(Connections[Index]), Cells))
+			return;
 
 	lcVector3 Min = Connections[0].Data.Frame.GetTranslation();
 	lcVector3 Max = Min;
@@ -624,22 +653,22 @@ void lcConnectionLoader::ReadConnectionDirective(const QByteArray& Line, lcConne
 
 void lcConnectionLoader::ReadConnectionDirectives(lcFile& File, lcConnectionRecords& Result, bool AllowIncludes)
 {
-	char Buffer[4096]; // The longest line measured in the bundled libraries was about 400 bytes.
+	char Buffer[lcConnectionLineSize]; // The longest line measured in the bundled libraries was about 400 bytes.
 	
-	while (!mLibrary.ShouldCancelLoading() && File.ReadLine(Buffer, sizeof(Buffer)))
+	while (!mExceededBudget && !mLibrary.ShouldCancelLoading() && File.ReadLine(Buffer, sizeof(Buffer)))
 		ReadConnectionDirective(QByteArray(Buffer).simplified(), Result, AllowIncludes);
 }
 
 std::vector<lcConnectionLoader::lcGeometryLine> lcConnectionLoader::ReadGeometryLines(lcFile& File, lcGeometryTexture InheritedTexture,
-	const std::set<std::string>& UnavailableTextures) const
+	const std::set<std::string>& UnavailableTextures)
 {
 	std::vector<lcGeometryLine> Lines;
 	std::vector<lcMeshLoaderTextureMap> TextureStack;
 	QString TextureError;
 	const lcMatrix44 Identity = lcMatrix44Identity();
-	char Buffer[4096]; // The longest line measured in the bundled libraries was about 400 bytes.
+	char Buffer[lcConnectionLineSize]; // The longest line measured in the bundled libraries was about 400 bytes.
 
-	while (!mLibrary.ShouldCancelLoading() && File.ReadLine(Buffer, sizeof(Buffer)))
+	while (!mExceededBudget && !mLibrary.ShouldCancelLoading() && File.ReadLine(Buffer, sizeof(Buffer)))
 	{
 		int LineType;
 		if (sscanf(Buffer, "%d", &LineType) != 1)
@@ -649,6 +678,8 @@ std::vector<lcConnectionLoader::lcGeometryLine> lcConnectionLoader::ReadGeometry
 			continue;
 
 		QByteArray Line = QByteArray(Buffer).simplified();
+		if (!Charge(2 * sizeof(lcGeometryLine) + Line.size()))
+			return {};
 		if (LineType == 0)
 		{
 			if (!TextureStack.empty() && TextureStack.back().Next)
@@ -713,7 +744,7 @@ lcConnectionLoader::lcConnectionRecords lcConnectionLoader::ReadGeometry(lcFile&
 	const lcGeometryReference Root(Path, lcGeometryTexture::None);
 	Stack.emplace_back(Path, Root, ReadGeometryLines(File, Root.second, UnavailableTextures), lcMatrix44Identity());
 
-	while (!mLibrary.ShouldCancelLoading() && !Stack.empty())
+	while (!mExceededBudget && !mLibrary.ShouldCancelLoading() && !Stack.empty())
 	{
 		lcPieceGeometrySource& Current = Stack.back();
 

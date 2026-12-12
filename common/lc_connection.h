@@ -2,6 +2,10 @@
 
 #include "lc_math.h"
 
+constexpr size_t lcMaxConnectionsPerPart = 128 * 1024;
+constexpr size_t lcConnectionLineSize = 4096;
+constexpr size_t lcConnectionBudget = 128 * 1024 * 1024;
+
 enum class lcConnectionGender : quint8
 {
 	Male,
@@ -97,7 +101,8 @@ struct lcConnection
 	bool IsCompatibleWith(const lcConnection& Other) const;
 	bool CanSnapToRay() const;
 	const lcCylinderConnection* GetBoreOpening() const;
-	const lcCylinderConnection* GetThroughBore() const;
+	bool IsValid() const;
+	lcStudType GetStudType() const;
 	const lcCylinderConnection* GetBoreInsert() const;
 	const lcCylinderConnection* GetClipBar() const;
 };

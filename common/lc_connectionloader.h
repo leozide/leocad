@@ -75,7 +75,7 @@ private:
 
 	lcConnectionRecords ReadGeometry(lcFile& File, const QString& Path, const std::set<std::string>& UnavailableTextures);
 	std::vector<lcGeometryLine> ReadGeometryLines(lcFile& File, lcGeometryTexture InheritedTexture,
-		const std::set<std::string>& UnavailableTextures) const;
+		const std::set<std::string>& UnavailableTextures);
 	void ReadConnectionDirectives(lcFile& File, lcConnectionRecords& Result, bool AllowIncludes);
 	void ReadConnectionDirective(const QByteArray& Line, lcConnectionRecords& Result, bool AllowIncludes);
 	void Include(const lcConnectionProperties& Values, const lcMatrix44& Frame, const lcConnectionGrid& Grid, lcConnectionRecords& Result);
@@ -83,6 +83,11 @@ private:
 	void Append(lcConnectionRecords& Result, const lcConnectionRecords& Included, const lcMatrix44& Frame,
 		const QByteArray& Id, const QByteArray& Slide, lcConnectionTransformKind Kind);
 
+	bool Charge(size_t Bytes, size_t Copies = 1);
+	static size_t RecordBytes(const lcConnectionRecord& Record);
+
 	const lcPiecesLibrary& mLibrary;
+	size_t mRemainingBytes = lcConnectionBudget;
+	bool mExceededBudget = false;
 	std::map<QString, lcConnectionRecords> mConnectionIncludes;
 };

@@ -7,10 +7,14 @@ The current placement solver is `lcPlacementSolver` in
 ## Loading connection definitions
 
 When the library builds a part mesh, it also builds that part's connection
-list. The connection loader only runs when the source part is available and the
-shadow archive is open; a cache hit can supply the already serialized
-connections instead. The shadow archive is indexed by normalized, upper-case
-paths, and `ReadShadowFile()` extracts entries up to 1 MiB.
+list. The library prefers `shadow.bin` beside the parts library and falls back
+to the embedded `resources/connections.zip` for stud and receiver definitions.
+It indexes normalized, upper-case paths and extracts entries up to 1 MiB.
+While indexing the ZIP, the library combines each indexed path and its stored
+CRC-32 into a cache checksum. The connection cache key uses this checksum and
+the indexed entry count. Changes to the ZIP timestamp or archive size alone
+leave the cache valid. If a cached connector fails validation, the library rebuilds
+the mesh and connections from source.
 
 [`lcConnectionLoader::Load()`](../common/lc_connectionloader.cpp) reads the
 part's LDraw geometry while tracking type-1 subpart references and active
@@ -22,6 +26,12 @@ optional grid expands them into repeated connection points. `SNAP_CLEAR` can
 remove prior definitions by id or clear the current set. Nested includes in an
 included connection file are skipped, and malformed or invalid transforms are
 discarded.
+
+Each part can have up to 131,072 connection records before terminal stud
+extraction. A separate 128 MiB budget estimates cumulative expansion costs
+across grids, includes, referenced geometry and the final list. Clearing
+records does not reset this budget. If the loader exceeds it, the part keeps
+its mesh and loads without connections.
 
 The loader supports cylinder, clip, fingers, and generic definitions. It
 converts the loaded frames and dimensions from LDraw coordinates to LeoCAD
@@ -115,7 +125,8 @@ only if its endpoints are still valid.
 ### Ray-directed bore and clip snapping
 
 When a placement ray is available, `FindBoreSnap()` can target open ends of
-female bores with male inserts, including single-ended blind bores. It projects
+female bores with male inserts, including single-ended blind bores. With a
+placement ray, new pin and axle snaps must pass this opening test. It projects
 an open mouth, tests whether the cursor ray directly intersects it (or is
 within the screen tolerance), then aims the insert at the bore. The ray test
 uses the opening profile, including square receivers, and capped ends are not

@@ -348,12 +348,12 @@ protected:
 		qint64 OfficialLastModified;
 		qint64 UnofficialSize;
 		qint64 UnofficialLastModified;
-		qint64 ConnectionSize;
-		qint64 ConnectionLastModified;
+		quint32 ConnectionCrc = 0;
+		quint32 ConnectionEntryCount = 0;
 	};
 
 	// Reads/writes Qt-compressed caches with version, size and payload checksum validation.
-	// Archive caches also validate source archive sizes and modification times.
+	// Check parts archive sizes and timestamps, plus the connection index CRC and entry count.
 	bool ReadCacheFile(const QString& FileName, lcMemFile& CacheFile, CacheType Type);
 	static bool WriteCacheFile(const QString& FileName, const lcMemFile& CacheFile, CacheType Type, const ArchiveCheckSum& ArchiveCheckSum);
 

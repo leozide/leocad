@@ -1793,7 +1793,7 @@ bool Project::ImportLDD(const QString& FileName)
 	QString ModelName = QFileInfo(FileName).completeBaseName();
 	std::unique_ptr<lcModel> NewModel(new lcModel(ModelName, this, false));
 
-	if (!NewModel->LoadLDD(QString::fromUtf8((const char*)XMLFile.mBuffer)))
+	if (!NewModel->LoadLDD(QString::fromUtf8((const char*)XMLFile.mBuffer, static_cast<qsizetype>(XMLFile.GetLength()))))
 		return false;
 
 	NewModel->SetSaved();

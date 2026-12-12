@@ -3470,7 +3470,8 @@ void lcModelInstanceTests::MeshCacheBackgroundWrite()
 	QVERIFY(!Library.ReadArchiveCacheFile(Source.CachePath, Data));
 	Library.SetOfficialArchiveSize(17);
 	QVERIFY(Library.ReadArchiveCacheFile(Source.CachePath, Data));
-	Data.ReadU32(); // Mesh settings precede the existing mesh file format.
+	quint32 MeshSettings;
+	QVERIFY(Data.ReadU32(MeshSettings)); // Mesh settings precede the existing mesh file format.
 	lcMesh Restored;
 	QVERIFY(Restored.FileLoad(Data));
 	lcConnections RestoredConnections;

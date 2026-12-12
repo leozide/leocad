@@ -993,7 +993,12 @@ void lcPiecesLibrary::ReadArchiveDescriptions(const QString& OfficialFileName, c
 
 		for (lcPieceData* PieceData : mPieceManager->GetLibraryPieceData())
 		{
-			mZipFiles[static_cast<int>(PieceData->mZipFileType)]->ExtractFile(PieceData->mZipFileIndex, PieceFile, 256);
+			if (!mZipFiles[static_cast<int>(PieceData->mZipFileType)]->ExtractFile(PieceData->mZipFileIndex, PieceFile, 256) || PieceFile.GetLength() < 3)
+			{
+				lcstrcpy(PieceData->m_strDescription, PieceData->mFileName);
+				continue;
+			}
+
 			PieceFile.Seek(0, SEEK_END);
 			PieceFile.WriteU8(0);
 
@@ -1121,7 +1126,9 @@ void lcPiecesLibrary::ReadDirectoryDescriptions(const QFileInfoList (&FileLists)
 
 	std::map<std::string, CachedDescription> CachedDescriptions;
 
-	if (ReadCacheFile(IndexFileName, IndexFile, CacheType::Directory) && IndexFile.ReadQString() == mLibraryDir.absolutePath())
+	QString CachedLibraryPath;
+
+	if (ReadCacheFile(IndexFileName, IndexFile, CacheType::Directory) && IndexFile.ReadQString(CachedLibraryPath) && CachedLibraryPath == mLibraryDir.absolutePath())
 	{
 		quint32 Count;
 
@@ -2611,7 +2618,12 @@ bool lcPiecesLibrary::LoadBuiltinPieceLibrary()
 
 	for (lcPieceData* PieceData : mPieceManager->GetLibraryPieceData())
 	{
-		mZipFiles[static_cast<int>(PieceData->mZipFileType)]->ExtractFile(PieceData->mZipFileIndex, PieceFile, 256);
+		if (!mZipFiles[static_cast<int>(PieceData->mZipFileType)]->ExtractFile(PieceData->mZipFileIndex, PieceFile, 256) || PieceFile.GetLength() < 3)
+		{
+			lcstrcpy(PieceData->m_strDescription, PieceData->mFileName);
+			continue;
+		}
+
 		PieceFile.Seek(0, SEEK_END);
 		PieceFile.WriteU8(0);
 

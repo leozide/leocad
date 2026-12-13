@@ -99,8 +99,15 @@ void lcView::RemoveEditingPathsFor(const lcPiece* Piece, const lcModel* Model)
 		// Detach while the old model and its camera still exist, preserving the world pose.
 		View->RemoveCamera();
 		View->mSubmodelEditingPath.erase(Instance, View->mSubmodelEditingPath.end());
-		View->mActiveSubmodelInstance = View->mSubmodelEditingPath.empty() ? nullptr : View->mSubmodelEditingPath.back();
-		View->RestoreModelEditingContext();
+		View->mActiveSubmodelInstance = nullptr;
+		View->mActiveSubmodelTransform = lcMatrix44Identity();
+
+		for (lcPiece* Ancestor : View->mSubmodelEditingPath)
+		{
+			View->mActiveSubmodelInstance = Ancestor;
+			View->mActiveSubmodelTransform = lcMul(Ancestor->mModelWorld, View->mActiveSubmodelTransform);
+		}
+
 		View->Redraw();
 	}
 }

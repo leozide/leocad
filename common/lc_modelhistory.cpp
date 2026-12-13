@@ -5,6 +5,7 @@
 #include "camera.h"
 #include "light.h"
 #include "group.h"
+#include "lc_library.h"
 
 void lcModelHistorySelect::SaveStartState(const lcModel* Model)
 {
@@ -202,9 +203,11 @@ void lcModelHistoryEdit::RenamePieces(const std::vector<lcModelPieceRename>& Ren
 	{
 		for (lcPieceHistoryState& Piece : State.Pieces.GetStates())
 		{
+			const std::string PieceName = lcPiecesLibrary::NormalizePieceDataName(Piece.PieceId.toLatin1().constData());
+
 			for (const lcModelPieceRename& Rename : Renames)
 			{
-				if (Piece.PieceId.compare(Rename.OldName, Qt::CaseInsensitive) != 0)
+				if (PieceName != lcPiecesLibrary::NormalizePieceDataName(Rename.OldName.toLatin1().constData()))
 					continue;
 
 				Piece.PieceId = Rename.NewName;

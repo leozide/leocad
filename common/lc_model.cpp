@@ -2119,12 +2119,12 @@ void lcModel::RestoreLights(const lcObjectHistory<lcLightHistoryState>& History)
 
 void lcModel::BeginEditHistory()
 {
-	BeginMergeableEditHistory(lcModelHistoryEditMerge::None, lcObjectPropertyId::Count);
+	BeginMergeableEditHistory(lcModelHistoryEditMerge::None, lcObjectPropertyId::Count, 0);
 }
 
-void lcModel::BeginMergeableEditHistory(lcModelHistoryEditMerge ModelHistoryEditMerge, lcObjectPropertyId PropertyId)
+void lcModel::BeginMergeableEditHistory(lcModelHistoryEditMerge ModelHistoryEditMerge, lcObjectPropertyId PropertyId, uint32_t ObjectId)
 {
-	const lcModelHistoryEditMergeKey MergeKey = { ModelHistoryEditMerge, PropertyId, mCurrentStep, gMainWindow ? gMainWindow->GetAddKeys() : false };
+	const lcModelHistoryEditMergeKey MergeKey = lcModelHistoryEditMergeKey{ ModelHistoryEditMerge, PropertyId, mCurrentStep, gMainWindow ? gMainWindow->GetAddKeys() : false, ObjectId };
 	std::unique_ptr<lcModelHistoryEdit> ModelHistoryEdit = std::make_unique<lcModelHistoryEdit>(MergeKey);
 
 	ModelHistoryEdit->SaveStartState(this);
@@ -3774,7 +3774,9 @@ void lcModel::MoveSelectedObjects(const lcVector3& PieceDistance, const lcVector
 	if (Flags.testFlag(lcModelTransformFlag::Checkpoint))
 	{
 		BeginHistorySequence();
-		BeginMergeableEditHistory(ModelHistoryEditMerge, lcObjectPropertyId::Count);
+		lcObject* Focus = GetFocusObject();
+		const uint32_t ObjectId = Focus ? static_cast<uint32_t>(Focus->GetId()) : 0;
+		BeginMergeableEditHistory(ModelHistoryEditMerge, lcObjectPropertyId::Count, ObjectId);
 	}
 
 	bool Moved = false;
@@ -3887,7 +3889,9 @@ void lcModel::RotateSelectedObjects(const lcMatrix33& InputRotationMatrix, lcMod
 	if (Flags.testFlag(lcModelTransformFlag::Checkpoint))
 	{
 		BeginHistorySequence();
-		BeginMergeableEditHistory(ModelHistoryEditMerge, lcObjectPropertyId::Count);
+		lcObject* Focus = GetFocusObject();
+		const uint32_t ObjectId = Focus ? static_cast<uint32_t>(Focus->GetId()) : 0;
+		BeginMergeableEditHistory(ModelHistoryEditMerge, lcObjectPropertyId::Count, ObjectId);
 	}
 
 	lcMatrix33 RotationMatrix = InputRotationMatrix;
@@ -4263,7 +4267,8 @@ void lcModel::SetObjectsProperty(const std::vector<lcObject*>& Objects, lcObject
 	if (!PropertyEditActive)
 	{
 		BeginHistorySequence();
-		BeginMergeableEditHistory(lcModelHistoryEditMerge::PropertiesEdit, PropertyId);
+		const uint32_t ObjectId = Objects.size() == 1 && Objects.front() ? static_cast<uint32_t>(Objects.front()->GetId()) : 0;
+		BeginMergeableEditHistory(lcModelHistoryEditMerge::PropertiesEdit, PropertyId, ObjectId);
 	}
 
 	bool Modified = false;
@@ -4310,14 +4315,14 @@ void lcModel::SetObjectsProperty(const std::vector<lcObject*>& Objects, lcObject
 	}
 }
 
-void lcModel::BeginPropertyEdit(lcObjectPropertyId PropertyId)
+void lcModel::BeginPropertyEdit(lcObjectPropertyId PropertyId, uint32_t ObjectId)
 {
 	if (mActivePropertyEdit != lcObjectPropertyId::Count)
 		EndPropertyEdit(mActivePropertyEdit, true);
 
 	mActivePropertyEdit = PropertyId;
 	BeginHistorySequence();
-	BeginMergeableEditHistory(lcModelHistoryEditMerge::PropertiesEdit, PropertyId);
+	BeginMergeableEditHistory(lcModelHistoryEditMerge::PropertiesEdit, PropertyId, ObjectId);
 }
 
 void lcModel::EndPropertyEdit(lcObjectPropertyId PropertyId, bool Accept)
@@ -5326,7 +5331,7 @@ void lcModel::BeginMouseTool(lcTool Tool, lcView* View)
 			if (!View->GetCamera()->IsSimple())
 			{
 				BeginHistorySequence();
-				BeginMergeableEditHistory(lcModelHistoryEditMerge::DragZoom, lcObjectPropertyId::Count);
+				BeginMergeableEditHistory(lcModelHistoryEditMerge::DragZoom, lcObjectPropertyId::Count, static_cast<uint32_t>(View->GetCamera()->GetId()));
 			}
 			break;
 
@@ -5927,7 +5932,7 @@ void lcModel::MoveCamera(lcCamera* Camera, const lcVector3& Direction)
 	if (!Camera->IsSimple())
 	{
 		BeginHistorySequence();
-		BeginMergeableEditHistory(lcModelHistoryEditMerge::KeyboardMoveCamera, lcObjectPropertyId::Count);
+		BeginMergeableEditHistory(lcModelHistoryEditMerge::KeyboardMoveCamera, lcObjectPropertyId::Count, static_cast<uint32_t>(Camera->GetId()));
 	}
 
 	Camera->MoveRelative(Direction, mCurrentStep, gMainWindow->GetAddKeys());
@@ -5988,7 +5993,7 @@ void lcModel::Zoom(lcCamera* Camera, float Amount, lcModelHistoryEditMerge Model
 	if (!Camera->IsSimple())
 	{
 		BeginHistorySequence();
-		BeginMergeableEditHistory(ModelHistoryEditMerge, lcObjectPropertyId::Count);
+		BeginMergeableEditHistory(ModelHistoryEditMerge, lcObjectPropertyId::Count, static_cast<uint32_t>(Camera->GetId()));
 	}
 
 	Camera->Zoom(Amount, mCurrentStep, gMainWindow->GetAddKeys());

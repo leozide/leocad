@@ -280,7 +280,19 @@ void lcPropertiesWidget::FloatEditingStarted()
 	lcModel* Model = gMainWindow->GetActiveModel();
 
 	if (Model)
-		Model->BeginPropertyEdit(PropertyId);
+	{
+		lcObject* EditedObject = mFocusObject;
+
+		if (!EditedObject && mSelection.size() == 1)
+			EditedObject = mSelection.front();
+
+		uint32_t ObjectId = 0;
+
+		if (EditedObject)
+			ObjectId = static_cast<uint32_t>(EditedObject->GetId());
+
+		Model->BeginPropertyEdit(PropertyId, ObjectId);
+	}
 }
 
 void lcPropertiesWidget::FloatEditingFinished()

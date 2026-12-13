@@ -483,7 +483,7 @@ public:
 	void SetSelectedPiecesStepHide(lcStep Step);
 
 	void SetObjectsProperty(const std::vector<lcObject*>& Objects, lcObjectPropertyId PropertyId, QVariant Value);
-	void BeginPropertyEdit(lcObjectPropertyId PropertyId);
+	void BeginPropertyEdit(lcObjectPropertyId PropertyId, uint32_t ObjectId);
 	void EndPropertyEdit(lcObjectPropertyId PropertyId, bool Accept);
 
 	void SetCameraProjection(lcCamera* Camera, lcCameraProjection CameraProjection);
@@ -514,7 +514,7 @@ protected:
 	void AddToSelection(const std::vector<lcObject*>& Objects);
 	void RemoveFromSelection(const std::vector<lcObject*>& Objects);
 	void BeginEditHistory();
-	void BeginMergeableEditHistory(lcModelHistoryEditMerge ModelHistoryEditMerge, lcObjectPropertyId PropertyId);
+	void BeginMergeableEditHistory(lcModelHistoryEditMerge ModelHistoryEditMerge, lcObjectPropertyId PropertyId, uint32_t ObjectId);
 	void EndEditHistory();
 	void SetModelProperties(const lcModelProperties& ModelProperties);
 

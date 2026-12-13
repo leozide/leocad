@@ -7720,7 +7720,7 @@ void lcModelInstanceTests::GradientBackground()
 	Background.Color = LC_RGBA(255, 0, 0, 128);
 	Background.GradientBottomColor = LC_RGBA(0, 0, 255, 0);
 	View.SetBackgroundOptions(Background);
-	for (const QSize Size : { QSize(32, 32), QSize(32, 2051) })
+	for (const QSize Size : { QSize(32, 32), QSize(32, 3072) })
 	{
 		QVERIFY(View.BeginRenderToImage(Size.width(), Size.height()));
 		View.OnDraw();

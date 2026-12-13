@@ -1159,9 +1159,9 @@ void lcView::OnDraw()
 				else
 					CurrentTileWidth = mRenderImage.width() - (TotalTileColumns - 1) * (mWidth);
 
+				mContext->SetViewport(0, 0, CurrentTileWidth, CurrentTileHeight);
 				DrawBackground(CurrentTileRow, TotalTileRows, CurrentTileHeight);
 
-				mContext->SetViewport(0, 0, CurrentTileWidth, CurrentTileHeight);
 				mContext->SetProjectionMatrix(GetTileProjectionMatrix(CurrentTileRow, CurrentTileColumn, CurrentTileWidth, CurrentTileHeight));
 			}
 			else
@@ -1373,7 +1373,7 @@ void lcView::DrawBackground(int CurrentTileRow, int TotalTileRows, int CurrentTi
 	mContext->EnableDepthTest(false);
 
 	float ViewWidth = (float)mWidth;
-	float ViewHeight = (float)mHeight;
+	float ViewHeight = (float)CurrentTileHeight;
 
 	mContext->SetWorldMatrix(lcMatrix44Identity());
 	mContext->SetViewMatrix(lcMatrix44Identity());

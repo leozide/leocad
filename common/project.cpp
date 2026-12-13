@@ -533,6 +533,10 @@ void Project::ShowModelListDialog()
 			continue;
 		}
 
+		// Views in inactive tabs can still be editing through this model. Trim
+		// those paths while its piece data and camera context are still valid.
+		lcView::RemoveEditingPathsFor(nullptr, Model);
+
 		const std::string OldName = lcPiecesLibrary::NormalizePieceDataName(Model->GetFileName().toLatin1().constData());
 
 		for (const lcModelListDialogEntry& Entry : Results)

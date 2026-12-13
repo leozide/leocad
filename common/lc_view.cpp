@@ -84,11 +84,14 @@ std::vector<lcView*> lcView::GetModelViews(const lcModel* Model)
 	return Views;
 }
 
-void lcView::RemoveSubmodelInstanceFromEditingPaths(const lcPiece* Piece)
+void lcView::RemoveEditingPathsFor(const lcPiece* Piece, const lcModel* Model)
 {
 	for (lcView* View : mViews)
 	{
-		const auto Instance = std::find(View->mSubmodelEditingPath.begin(), View->mSubmodelEditingPath.end(), Piece);
+		const auto Instance = std::find_if(View->mSubmodelEditingPath.begin(), View->mSubmodelEditingPath.end(), [Piece, Model](const lcPiece* PathPiece)
+		{
+			return PathPiece == Piece || (Model && PathPiece->mPieceData->IsModel() && PathPiece->mPieceData->GetModel() == Model);
+		});
 
 		if (Instance == View->mSubmodelEditingPath.end())
 			continue;
@@ -96,15 +99,8 @@ void lcView::RemoveSubmodelInstanceFromEditingPaths(const lcPiece* Piece)
 		// Detach while the old model and its camera still exist, preserving the world pose.
 		View->RemoveCamera();
 		View->mSubmodelEditingPath.erase(Instance, View->mSubmodelEditingPath.end());
-		View->mActiveSubmodelInstance = nullptr;
-		View->mActiveSubmodelTransform = lcMatrix44Identity();
-
-		for (lcPiece* Ancestor : View->mSubmodelEditingPath)
-		{
-			View->mActiveSubmodelInstance = Ancestor;
-			View->mActiveSubmodelTransform = lcMul(Ancestor->mModelWorld, View->mActiveSubmodelTransform);
-		}
-
+		View->mActiveSubmodelInstance = View->mSubmodelEditingPath.empty() ? nullptr : View->mSubmodelEditingPath.back();
+		View->RestoreModelEditingContext();
 		View->Redraw();
 	}
 }

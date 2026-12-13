@@ -1246,6 +1246,10 @@ lcResult<void> lcModel::Paste(bool PasteToCurrentStep)
 	SelectedObjects.reserve(PastedPieces.size());
 
 	for (const std::unique_ptr<lcPiece>& Piece : PastedPieces)
+		if (Piece->mPieceData && Piece->mPieceData->IncludesModel(this))
+			return lcUnexpected(tr("Pasting these pieces would create a circular model reference."));
+
+	for (const std::unique_ptr<lcPiece>& Piece : PastedPieces)
 	{
 		Piece->SetFileLine(-1);
 

@@ -172,7 +172,7 @@ static lcProfileEntry gProfileEntries[LC_NUM_PROFILE_KEYS] =
 	lcProfileEntry("Eyesight", "Quality", "standard"),                                         // LC_PROFILE_EYESIGHT_QUALITY
 	lcProfileEntry("Eyesight", "SunDirection", 0),                                             // LC_PROFILE_EYESIGHT_SUN_DIRECTION
 	lcProfileEntry("Eyesight", "SunTilt", 0),                                                  // LC_PROFILE_EYESIGHT_SUN_TILT
-	lcProfileEntry("Eyesight", "Background", "environment"),                                   // LC_PROFILE_EYESIGHT_BACKGROUND
+	lcProfileEntry("Eyesight", "Background", "color"),                                         // LC_PROFILE_EYESIGHT_BACKGROUND
 	lcProfileEntry("Eyesight", "BackgroundColor", "#ffffff"),                                  // LC_PROFILE_EYESIGHT_BACKGROUND_COLOR
 	lcProfileEntry("Eyesight", "GroundShadow", 1),                                             // LC_PROFILE_EYESIGHT_GROUND_SHADOW
 	lcProfileEntry("Eyesight", "StudLogo", "leocad"),                                          // LC_PROFILE_EYESIGHT_STUD_LOGO

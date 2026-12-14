@@ -5,9 +5,9 @@
 #include "lc_context.h"
 #include "lc_math.h"
 #include "lc_commands.h"
+#include "lc_placement.h"
 #include "lc_result.h"
 
-struct lcInsertPieceInfo;
 enum class lcCameraProjection;
 enum class lcModelHistoryEditMerge;
 
@@ -220,7 +220,7 @@ public:
 	}
 
 	static std::vector<lcView*> GetModelViews(const lcModel* Model);
-	static void RemoveSubmodelInstanceFromEditingPaths(const lcPiece* Piece);
+	static void RemoveEditingPathsFor(const lcPiece* Piece, const lcModel* Model);
 	static std::vector<lcView*> GetCameraViews(const lcCamera* Camera);
 	static void UpdateProjectViews(const Project* Project);
 	static void UpdateAllViews();
@@ -303,12 +303,12 @@ public:
 	float GetOverlayScale() const;
 	lcVector3 GetMoveDirection(const lcVector3& Direction, bool Relative) const;
 	void UpdatePiecePreview();
+	void RefreshConnectionPlacement();
 	bool ShouldDrawInsertPreview() const;
-	std::vector<lcInsertPieceInfo> GetTrainTrackSnapInfo(lcPiece* MovingPiece, const lcMatrix44& MovingTransform) const;
-	std::pair<std::vector<lcInsertPieceInfo>, bool> GetMouseInsertPieceInfo(bool IgnoreSelected, bool AllowNewPieces, const lcPieceDataRef& PieceData, lcPiece* MovingPiece) const;
 	lcVector3 GetCameraLightInsertPosition() const;
 	void GetRayUnderPointer(lcVector3& Start, lcVector3& End) const;
 	lcObjectRayTest RayTest(bool PiecesOnly, bool IgnoreSelected) const;
+	lcObjectRayTest RayTestAt(const lcVector2& Screen, bool PiecesOnly, bool IgnoreSelected) const;
 	lcObjectSection FindObjectUnderPointer(bool PiecesOnly, bool IgnoreSelected) const;
 	std::vector<lcObject*> FindObjectsInBox(float x1, float y1, float x2, float y2) const;
 
@@ -387,11 +387,12 @@ protected:
 	lcCursor mCursor = lcCursor::Default;
 
 	lcDragState mDragState;
+	lcPlacementSolver mPlacementSolver;
+	quint64 mPreviewConnectionsRevision = 0;
 	bool mTrackToolFromOverlay;
 	quint32 mTrackToolSection = ~0U;
 	lcMatrix44 mMouseDownTransform;
 	lcPiece* mMouseDownPiece = nullptr;
-	std::optional<lcVector4> mTrainTrackDragPlane;
 	int mPanX = 0;
 	int mPanY = 0;
 
@@ -422,4 +423,7 @@ protected:
 
 	static lcView* mLastFocusedView;
 	static std::vector<lcView*> mViews;
+
+private:
+	lcObjectRayTest GetReadyPieceHit(const lcPieceDataRef& PieceData, lcPiece* MovingPiece, bool IgnoreSelected) const;
 };

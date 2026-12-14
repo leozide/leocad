@@ -87,7 +87,7 @@ Section "Application Files" SecLeoCAD
   SectionIn RO
   SetOutPath "$INSTDIR"
 
-  File /r /x library.bin "appdir\*.*"
+  File /r /x library.bin /x shadow.bin "appdir\*.*"
 
   IfFileExists "$INSTDIR\vc_redist.x64.exe" VcRedist64Exists PastVcRedist64Check
   VcRedist64Exists:
@@ -136,6 +136,7 @@ Section "Parts Library" SecLibrary
   SetOutPath "$INSTDIR"
 
   File "appdir\library.bin"
+  File "appdir\shadow.bin"
 
 SectionEnd
 
@@ -167,6 +168,7 @@ Section "Uninstall"
   Delete "$INSTDIR\LeoCAD.cnt"
   Delete "$INSTDIR\readme.txt"
   Delete "$INSTDIR\library.bin"
+  Delete "$INSTDIR\shadow.bin"
   Delete "$INSTDIR\povconsole32-sse2.exe"
   Delete "$INSTDIR\vc_redist.x64.exe"
 

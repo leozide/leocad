@@ -63,7 +63,7 @@ lcPiece::lcPiece(const lcPiece& Other)
 
 lcPiece::~lcPiece()
 {
-	lcView::RemoveSubmodelInstanceFromEditingPaths(this);
+	lcView::RemoveEditingPathsFor(this, nullptr);
 
 	lcGetPiecesLibrary()->CancelSynthMesh(this);
 
@@ -83,7 +83,7 @@ void lcPiece::SetPieceData(lcPieceDataRef PieceDataRef, const QString& ID, bool 
 	const bool DataChanged = mPieceData != PieceDataRef;
 
 	if (DataChanged)
-		lcView::RemoveSubmodelInstanceFromEditingPaths(this);
+		lcView::RemoveEditingPathsFor(this, nullptr);
 
 	if (DataChanged || UpdateSynthInfo)
 		Library->CancelSynthMesh(this);
@@ -1302,6 +1302,11 @@ QString lcPiece::GetName() const
 bool lcPiece::IsVisible(lcStep Step) const
 {
 	return !mHidden && (mStepShow <= Step) && (mStepHide > Step || mStepHide == LC_STEP_MAX);
+}
+
+bool lcPiece::IsVisibleInEditor(lcStep Step) const
+{
+	return IsSelected() || IsVisible(Step);
 }
 
 bool lcPiece::IsVisibleInSubModel() const

@@ -11,7 +11,7 @@ public:
 protected:
 	static bool FastWildCompare(const char* Tame, const char* Wild);
 
-	enum class FilterOp
+	enum class lcFilterOp
 	{
 		And,
 		AndNot,
@@ -19,12 +19,12 @@ protected:
 		OrNot
 	};
 
-	struct FilterPart
+	struct lcFilterPart
 	{
-		FilterOp Op;
+		lcFilterOp Op;
 		bool Wildcard;
 		std::string String;
 	};
 
-	std::vector<FilterPart> mFilterParts;
+	std::vector<lcFilterPart> mFilterParts;
 };

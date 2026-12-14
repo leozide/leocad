@@ -38,6 +38,9 @@ public:
 	// Drain workers and release consumers before calling; the library must remain alive.
 	void Clear();
 
+	// Returns true while any registered piece has an outstanding reference.
+	bool HasReferences() const;
+
 	// Returns a borrowed project identity, falling back to the library. No creation or acquisition.
 	// A null owner searches only the shared library registry.
 	lcPieceData* FindPieceData(const std::string& Name, Project* OwnerProject) const;

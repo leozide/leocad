@@ -533,6 +533,10 @@ void Project::ShowModelListDialog()
 			continue;
 		}
 
+		// Views in inactive tabs can still be editing through this model. Trim
+		// those paths while its piece data and camera context are still valid.
+		lcView::RemoveEditingPathsFor(nullptr, Model);
+
 		const std::string OldName = lcPiecesLibrary::NormalizePieceDataName(Model->GetFileName().toLatin1().constData());
 
 		for (const lcModelListDialogEntry& Entry : Results)
@@ -1595,6 +1599,29 @@ lcResult<void> Project::MergeInternal(const std::vector<Project*>& Sources, cons
 			return SourceBindings;
 	}
 
+	const QString DestinationDirectory = mFileName.isEmpty() ? QString() : QFileInfo(mFileName).absolutePath();
+
+	for (const Project* Source : Sources)
+		for (const std::unique_ptr<lcModel>& Model : Source->mModels)
+			for (const std::unique_ptr<lcPiece>& Piece : Model->GetPieces())
+			{
+				const lcPieceData* PieceData = Piece->mPieceData.Get();
+
+				if (!PieceData || !PieceData->IsProject())
+					continue;
+
+				const Project* ExternalProject = PieceData->GetProject();
+
+				if (ExternalProject->ReferencesFile(mFileName))
+					return lcUnexpected(tr("Cannot merge external piece '%1': its project references the destination project '%2'.").arg(Piece->GetID(), mFileName));
+
+				const QString SourcePath = QFileInfo(ExternalProject->GetFileName()).canonicalFilePath();
+				const QString DestinationPath = DestinationDirectory.isEmpty() ? QString() : QFileInfo(QDir(DestinationDirectory).filePath(Piece->GetID())).canonicalFilePath();
+
+				if (SourcePath.isEmpty() || DestinationPath != SourcePath)
+					return lcUnexpected(tr("Cannot merge external piece '%1': the destination folder does not contain the same file as '%2'.").arg(Piece->GetID(), ExternalProject->GetFileName()));
+			}
+
 
 	for (const std::map<std::string, lcPieceData*>::value_type& Entry : mPieceIndex)
 	{
@@ -1793,7 +1820,7 @@ bool Project::ImportLDD(const QString& FileName)
 	QString ModelName = QFileInfo(FileName).completeBaseName();
 	std::unique_ptr<lcModel> NewModel(new lcModel(ModelName, this, false));
 
-	if (!NewModel->LoadLDD(QString::fromUtf8((const char*)XMLFile.mBuffer)))
+	if (!NewModel->LoadLDD(QString::fromUtf8((const char*)XMLFile.mBuffer, static_cast<qsizetype>(XMLFile.GetLength()))))
 		return false;
 
 	NewModel->SetSaved();

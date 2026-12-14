@@ -5,6 +5,7 @@
 #include "lc_background.h"
 #include "lc_commands.h"
 #include "lc_objectproperty.h"
+#include "lc_placement.h"
 #include "lc_result.h"
 
 enum class lcGeometryBoundsMode
@@ -31,14 +32,13 @@ enum class lcFindReplaceAction
 enum class lcCameraProjection;
 struct lcSetInventoryItem;
 struct lcFindReplaceParams;
-struct lcConnectionCylinder;
 struct lcModelHistoryEditState;
 struct lcGroupHistoryState;
 struct lcPieceHistoryState;
 struct lcCameraHistoryState;
 struct lcLightHistoryState;
 struct lcTrainTrackSnapContext;
-template<typename StateType> struct lcObjectHistory;
+template<typename StateType> class lcObjectHistory;
 class lcModelHistory;
 class lcModelHistorySelect;
 class lcModelHistoryEdit;
@@ -92,17 +92,10 @@ enum class lcModelTransformFlag
 Q_DECLARE_FLAGS(lcModelTransformFlags, lcModelTransformFlag)
 Q_DECLARE_OPERATORS_FOR_FLAGS(lcModelTransformFlags)
 
-struct lcInsertPieceInfo
-{
-	lcPieceData* PieceData;
-	lcMatrix44 Transform;
-	int ColorIndex;
-};
-
-// Stored insertion previews own their definitions; lcInsertPieceInfo remains borrowed.
+// Stored insertion previews own their definitions; lcPlacementPieceInfo remains borrowed.
 struct lcPreviewInsertPieceInfo
 {
-	explicit lcPreviewInsertPieceInfo(const lcInsertPieceInfo& Info)
+	explicit lcPreviewInsertPieceInfo(const lcPlacementPieceInfo& Info)
 		: PieceData(Info.PieceData), Transform(Info.Transform), ColorIndex(Info.ColorIndex)
 	{
 	}
@@ -365,9 +358,10 @@ public:
 	void DuplicateSelectedPieces();
 	void PaintSelectedPieces();
 	void UpdateTrainTrackConnections(lcPiece* TrackPiece, bool IgnoreSelected) const;
-	std::vector<lcInsertPieceInfo> GetTrainTrackSnapInfo(lcPiece* MovingPiece, const lcMatrix44& MovingTransform, const lcTrainTrackSnapContext& Context, float SnapDistance);
+	quint64 GetCurrentHistoryRevision() const;
+	quint64 GetCurrentHistoryHeadRevision() const;
 	void UpdateSelectedPiecesTrainTrackConnections();
-	void SetPreviewInsertPieceInfo(std::vector<lcInsertPieceInfo>&& PreviewInsertPieceInfo);
+	void SetPreviewInsertPieceInfo(std::vector<lcPlacementPieceInfo>&& PreviewInsertPieceInfo);
 
 	const std::vector<lcPreviewInsertPieceInfo>& GetPreviewInsertPieceInfo() const
 	{
@@ -457,7 +451,7 @@ public:
 	void InsertCameraToolClicked(const lcVector3& Position);
 	void InsertLightToolClicked(const lcVector3& Position, lcLightType LightType);
 	void UpdateMoveTool(const lcVector3& Distance, bool AllowRelative, bool AlternateButtonDrag, bool Snap);
-	void UpdateFreeMoveTool(lcPiece* MousePiece, const lcMatrix44& StartTransform, const lcMatrix44& NewTransform, bool IsConnection, bool AlternateButtonDrag);
+	void UpdateFreeMoveTool(lcPiece* MousePiece, const lcMatrix44& StartTransform, const lcPlacementResult& Placement, bool AlternateButtonDrag);
 	void UpdateRotateTool(const lcVector3& Axis, float Angle, bool AlternateButtonDrag, bool Relative);
 	void UpdateRotateTool(const lcMatrix33& RotationMatrix, bool AlternateButtonDrag, bool Relative);
 	void UpdateScaleTool(const float Scale);
@@ -490,7 +484,7 @@ public:
 	void SetSelectedPiecesStepHide(lcStep Step);
 
 	void SetObjectsProperty(const std::vector<lcObject*>& Objects, lcObjectPropertyId PropertyId, QVariant Value);
-	void BeginPropertyEdit(lcObjectPropertyId PropertyId);
+	void BeginPropertyEdit(lcObjectPropertyId PropertyId, uint32_t ObjectId);
 	void EndPropertyEdit(lcObjectPropertyId PropertyId, bool Accept);
 
 	void SetCameraProjection(lcCamera* Camera, lcCameraProjection CameraProjection);
@@ -501,6 +495,7 @@ public:
 	void UpdateInterface();
 
 protected:
+	void ApplyMoveTool(const lcVector3& Distance, const lcVector3& PieceDistance, bool AllowRelative, bool AlternateButtonDrag);
 	lcResult<QImage> RenderStepImageWithReadyAssets(bool Zoom, int Width, int Height, lcStep Step, lcCamera* OutputCamera, const lcBackgroundOptions& Background);
 
 	void DeleteModel();
@@ -518,11 +513,11 @@ protected:
 	void SelectAllPieces();
 	void InvertPieceSelection();
 	std::vector<lcObject*> FindConnectedPieces(bool AllConnected) const;
-	static void AddPieceShapes(const lcPiece* Piece, const lcMatrix44& Transform, std::vector<std::pair<const std::vector<lcConnectionCylinder>*, lcMatrix44>>& Shapes);
+	static void AddPieceConnections(const lcPiece* Piece, const lcMatrix44& Transform, std::vector<std::pair<const lcConnections*, lcMatrix44>>& Shapes);
 	void AddToSelection(const std::vector<lcObject*>& Objects);
 	void RemoveFromSelection(const std::vector<lcObject*>& Objects);
 	void BeginEditHistory();
-	void BeginMergeableEditHistory(lcModelHistoryEditMerge ModelHistoryEditMerge, lcObjectPropertyId PropertyId);
+	void BeginMergeableEditHistory(lcModelHistoryEditMerge ModelHistoryEditMerge, lcObjectPropertyId PropertyId, uint32_t ObjectId);
 	void EndEditHistory();
 	void SetModelProperties(const lcModelProperties& ModelProperties);
 
@@ -532,7 +527,6 @@ protected:
 	void DiscardHistorySequence();
 	void RevertHistorySequence();
 	void RemoveFirstUndoIfUnchanged();
-	quint64 GetCurrentHistoryRevision() const;
 
 	QString GetGroupName(const QString& Prefix);
 	void RemoveEmptyGroups();

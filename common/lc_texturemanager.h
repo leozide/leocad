@@ -19,6 +19,9 @@ public:
 	// Stop workers and release mesh references before calling.
 	void Clear();
 
+	// Returns true while any registered texture has an outstanding reference.
+	bool HasReferences() const;
+
 	// Returns an existing texture for this source or creates one.
 	// Call on the UI thread and release the returned reference when done.
 	// Returns nullptr for an invalid name or missing source.
@@ -27,9 +30,8 @@ public:
 	// Keeps a texture alive for another owner.
 	void AddTextureReference(lcTexture* Texture);
 
-	// Releases an owner's reference. Unloads unused textures and
-	// deletes temporary textures when their last reference is released.
-	void ReleaseTexture(lcTexture* Texture);
+	// Returns the remaining reference count after unloading or deleting unused textures.
+	int ReleaseTexture(lcTexture* Texture);
 
 	// Decodes and prepares image pixels for a later OpenGL upload.
 	// Preserves the file position. Workers must use separate file instances.
@@ -41,6 +43,6 @@ private:
 	// Supports memory and disk files; returns DecodeFailed on failure.
 	lcTextureBuildResult DecodeTextureData(lcFile& File);
 
-	QMutex mMutex;
+	mutable QMutex mMutex;
 	std::vector<lcTexture*> mTextures;
 };

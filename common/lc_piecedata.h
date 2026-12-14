@@ -58,6 +58,22 @@ public:
 		mTrainTrackInfo = TrainTrackInfo;
 	}
 
+	const lcConnections& GetConnections() const
+	{
+		return mConnections;
+	}
+
+	void SetConnections(lcConnections Connections);
+	quint64 GetConnectionRevision() const
+	{
+		return mConnectionRevision;
+	}
+
+	static quint64 GetConnectionsRevision()
+	{
+		return mConnectionsRevision;
+	}
+
 	lcMesh* GetMesh() const
 	{
 		return mMesh;
@@ -122,7 +138,7 @@ public:
 		mZipFileIndex = ZipFileIndex;
 	}
 
-	struct CacheData
+	struct lcCacheData
 	{
 		std::string Description;
 		std::string PatternParentId;
@@ -130,8 +146,8 @@ public:
 	};
 
 	// Restores or snapshots the description and classification as one cache record.
-	bool InitializeFromCache(const CacheData& CacheData);
-	CacheData GetCacheData() const;
+	bool InitializeFromCache(const lcCacheData& CacheData);
+	lcCacheData GetCacheData() const;
 
 	// Inherits the resolved target's decoration and parent without retaining the target.
 	void SetAliasTarget(const lcPieceData* Target);
@@ -225,8 +241,12 @@ protected:
 	std::string mPatternParentId;
 	std::shared_ptr<lcSynthInfo> mSynthInfo;
 	lcTrainTrackInfo* mTrainTrackInfo = nullptr;
+	lcConnections mConnections;
 
 private:
+	// Asset publication and placement both run on the owning UI thread.
+	static quint64 mConnectionsRevision;
+	quint64 mConnectionRevision = 0;
 	static bool HasDecorationDescription(const char* Description);
 
 };

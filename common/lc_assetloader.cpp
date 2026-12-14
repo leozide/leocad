@@ -16,6 +16,11 @@ lcAssetLoader::lcAssetLoader(lcPiecesLibrary* Library)
 	: mLibrary(Library)
 {
 	Q_ASSERT(QThread::currentThread() == Library->thread());
+
+	mClock.start();
+	mRetryTimer.setSingleShot(true);
+	mRetryTimer.setTimerType(Qt::PreciseTimer);
+	connect(&mRetryTimer, &QTimer::timeout, this, &lcAssetLoader::ProcessCompletions);
 }
 
 lcAssetLoader::~lcAssetLoader()
@@ -50,7 +55,7 @@ void lcAssetLoader::RequestPieceLoad(lcPieceData* PieceData, lcLoadPriority Load
 	RequestedPiece->PieceData = lcPieceDataRef(PieceData);
 	RequestedPiece->Source = mLibrary->SnapshotPieceDataSource(PieceData);
 	RequestedPiece->LoadPriority = LoadPriority;
-	RequestedPiece->QueuedAt = QDateTime::currentMSecsSinceEpoch();
+	RequestedPiece->QueuedAt = mClock.elapsed();
 
 	mPieceRequests.emplace(PieceData, RequestedPiece);
 
@@ -95,7 +100,7 @@ void lcAssetLoader::RequestSynthMesh(lcPiece* Piece, lcPieceData* PieceData, std
 	RequestedSynth->SynthInfo = std::move(SynthInfo);
 	RequestedSynth->ControlPoints = std::move(ControlPoints);
 	RequestedSynth->LoadPriority = lcLoadPriority::Normal;
-	RequestedSynth->QueuedAt = QDateTime::currentMSecsSinceEpoch();
+	RequestedSynth->QueuedAt = mClock.elapsed();
 
 	if (mStopping)
 		return;
@@ -134,7 +139,7 @@ void lcAssetLoader::RequestTextureLoad(lcTexture* Texture, lcFileSource Source, 
 	RequestedTexture->Texture = lcTextureRef(Texture);
 	RequestedTexture->Source = std::move(Source);
 	RequestedTexture->LoadPriority = LoadPriority;
-	RequestedTexture->QueuedAt = QDateTime::currentMSecsSinceEpoch();
+	RequestedTexture->QueuedAt = mClock.elapsed();
 
 	mTextureRequests.emplace(Texture, RequestedTexture);
 
@@ -150,7 +155,7 @@ void lcAssetLoader::DispatchJobs()
 		return Future.isFinished();
 	}), mFutures.end());
 
-	const qint64 Now = QDateTime::currentMSecsSinceEpoch();
+	const qint64 Now = mClock.elapsed();
 
 	const auto Score = [Now](const auto& Item)
 	{
@@ -264,12 +269,21 @@ void lcAssetLoader::RunWorker()
 		mBuildQueue.pop_front();
 		mCompletionMutex.unlock();
 
-		if (Completed.RequestedPiece)
-			Completed.PieceResult = mLibrary->BuildPieceData(Completed.RequestedPiece->Source);
-		else if (Completed.RequestedTexture)
-			Completed.TextureResult = mLibrary->BuildTextureData(Completed.RequestedTexture->Source);
-		else
-			Completed.SynthMesh = Completed.RequestedSynth->SynthInfo->BuildMesh(Completed.RequestedSynth->ControlPoints, Completed.RequestedSynth->Cancelled);
+		try
+		{
+			if (Completed.RequestedPiece)
+				Completed.PieceResult = mLibrary->BuildPieceData(Completed.RequestedPiece->Source);
+			else if (Completed.RequestedTexture)
+				Completed.TextureResult = mLibrary->BuildTextureData(Completed.RequestedTexture->Source);
+			else
+				Completed.SynthMesh = Completed.RequestedSynth->SynthInfo->BuildMesh(Completed.RequestedSynth->ControlPoints, Completed.RequestedSynth->Cancelled);
+		}
+		catch (...)
+		{
+			// Empty mesh results already signal failure. Always hand the job back to the UI.
+			if (Completed.RequestedTexture)
+				Completed.TextureResult.Error = lcTextureLoadError::DecodeFailed;
+		}
 
 		mCompletionMutex.lock();
 		mCompletions.push_back(std::move(Completed));
@@ -293,7 +307,7 @@ void lcAssetLoader::ProcessCompletions()
 	{
 		Completion Completed;
 		std::shared_ptr<TextureRequest> Retry;
-		const qint64 Now = QDateTime::currentMSecsSinceEpoch();
+		const qint64 Now = mClock.elapsed();
 
 		for (const TextureRequestMap::value_type& Entry : mTextureRequests)
 		{
@@ -355,14 +369,16 @@ void lcAssetLoader::ProcessCompletions()
 
 	DispatchJobs();
 
-	const qint64 Now = QDateTime::currentMSecsSinceEpoch();
-	const bool RetryDue = std::any_of(mTextureRequests.begin(), mTextureRequests.end(), [Now](const auto& Entry)
-	{
-		return Entry.second->RetryAt && Entry.second->RetryAt <= Now;
-	});
+	// Recheck the deadline after every wakeup, including an early timer firing.
+	const int RetryDelay = NextRetryDelay();
+
+	if (RetryDelay < 0)
+		mRetryTimer.stop();
+	else if (RetryDelay > 0 && (!mRetryTimer.isActive() || mRetryTimer.remainingTime() > RetryDelay))
+		mRetryTimer.start(RetryDelay);
 
 	mCompletionMutex.lock();
-	const bool NeedsPump = !mCompletions.empty() || RetryDue;
+	const bool NeedsPump = !mCompletions.empty() || RetryDelay == 0;
 	mCompletionMutex.unlock();
 
 	if (NeedsPump)
@@ -399,6 +415,7 @@ void lcAssetLoader::ProcessPieceCompletion(Completion& Completed)
 
 	RequestedPiece->Error = Completed.PieceResult.Error;
 	RequestedPiece->EmptyGeometry = Completed.PieceResult.EmptyGeometry;
+	RequestedPiece->Connections = std::move(Completed.PieceResult.Connections);
 
 	if (RequestedPiece->Error.isEmpty() && Completed.PieceResult.Mesh)
 	{
@@ -460,7 +477,8 @@ void lcAssetLoader::ProcessTextureCompletion(Completion& Completed)
 	const std::shared_ptr<TextureRequest>& RequestedTexture = Completed.RequestedTexture;
 	lcTexture* Texture = RequestedTexture->Texture.Get();
 	const auto It = mTextureRequests.find(Texture);
-	const bool Stale = mStopping || It == mTextureRequests.end() || It->second != RequestedTexture;
+	const bool Stale = mStopping || It == mTextureRequests.end() || It->second != RequestedTexture ||
+		!RequestedTexture->Texture.HasOtherReferences();
 	if (Stale && It != mTextureRequests.end() && It->second == RequestedTexture)
 		mTextureRequests.erase(It);
 	RequestedTexture->State = Stale ? RequestState::Cancelled : RequestState::AwaitingPublication;
@@ -566,12 +584,7 @@ void lcAssetLoader::UploadTextureRequest(const std::shared_ptr<TextureRequest>& 
 
 		const int Delay = RequestedTexture->UploadAttempts == 1 ? 50 : 200;
 
-		RequestedTexture->RetryAt = QDateTime::currentMSecsSinceEpoch() + Delay;
-
-		QTimer::singleShot(Delay, this, [this]()
-		{
-			QCoreApplication::postEvent(this, new QEvent(lcAssetLoaderCompletionEvent));
-		});
+		RequestedTexture->RetryAt = mClock.elapsed() + Delay;
 
 		return;
 	}
@@ -671,11 +684,11 @@ bool lcAssetLoader::RetryPieceWithTextureFallback(const std::shared_ptr<PieceReq
 	qWarning().noquote() << tr("Retrying '%1' with TEXMAP fallback: %2").arg(RequestedPiece->Source.FileName, RequestedPiece->Error);
 
 	RequestedPiece->StagedMesh.reset();
+	RequestedPiece->Connections = lcConnections();
 	RequestedPiece->Error.clear();
 	RequestedPiece->SaveCache = false;
 	RequestedPiece->State = RequestState::Queued;
 
-	CancelUnusedTextureRequests();
 	DispatchJobs();
 
 	return true;
@@ -695,12 +708,9 @@ void lcAssetLoader::CompletePieceRequest(const std::shared_ptr<PieceRequest>& Re
 		LoadError = tr("Could not load piece '%1'.").arg(RequestedPiece->Source.FileName);
 
 	if (LoadError.isEmpty() && RequestedPiece->SaveCache && RequestedPiece->StagedMesh)
-		mLibrary->SaveBuiltPieceDataCache(RequestedPiece->Source, *RequestedPiece->StagedMesh);
+		mLibrary->SaveBuiltPieceDataCache(RequestedPiece->Source, *RequestedPiece->StagedMesh, RequestedPiece->Connections);
 
-	const bool Loaded = mLibrary->PublishPieceDataMesh(PieceData, std::move(RequestedPiece->StagedMesh), LoadError);
-
-	if (!Loaded)
-		CancelUnusedTextureRequests();
+	const bool Loaded = mLibrary->PublishPieceDataMesh(PieceData, std::move(RequestedPiece->StagedMesh), std::move(RequestedPiece->Connections), LoadError);
 
 	const auto It = mPieceRequests.find(PieceData);
 	if (It != mPieceRequests.end() && It->second == RequestedPiece)
@@ -719,9 +729,6 @@ void lcAssetLoader::CompleteSynthRequest(const std::shared_ptr<SynthRequest>& Re
 	lcPiece* Piece = RequestedSynth->Piece;
 	lcPieceData* PieceData = RequestedSynth->PieceData;
 	const bool Loaded = mLibrary->PublishSynthMesh(Piece, std::move(RequestedSynth->StagedMesh), RequestedSynth->Error);
-
-	if (!Loaded)
-		CancelUnusedTextureRequests();
 
 	const SynthRequestMap::iterator It = mSynthRequests.find(Piece);
 
@@ -824,10 +831,8 @@ bool lcAssetLoader::event(QEvent* Event)
 	return QObject::event(Event);
 }
 
-void lcAssetLoader::WaitForCompletionOrRetry()
+int lcAssetLoader::NextRetryDelay() const
 {
-	Q_ASSERT(QThread::currentThread() == thread());
-
 	qint64 EarliestRetry = -1;
 
 	for (const TextureRequestMap::value_type& Entry : mTextureRequests)
@@ -838,21 +843,28 @@ void lcAssetLoader::WaitForCompletionOrRetry()
 			EarliestRetry = RetryAt;
 	}
 
+	if (EarliestRetry == -1)
+		return -1;
+
+	return static_cast<int>(qMax<qint64>(0, EarliestRetry - mClock.elapsed()));
+}
+
+void lcAssetLoader::WaitForCompletionOrRetry()
+{
+	Q_ASSERT(QThread::currentThread() == thread());
+
+	const int Delay = NextRetryDelay();
+
 	// Check and wait under the handoff mutex so a worker wakeup cannot be lost.
 	QMutexLocker CompletionLock(&mCompletionMutex);
 
 	if (!mCompletions.empty())
 		return;
 
-	if (EarliestRetry == -1)
+	if (Delay < 0)
 		mCompletionReady.wait(&mCompletionMutex);
-	else
-	{
-		const qint64 Delay = EarliestRetry - QDateTime::currentMSecsSinceEpoch();
-
-		if (Delay > 0)
-			mCompletionReady.wait(&mCompletionMutex, static_cast<unsigned long>(Delay));
-	}
+	else if (Delay > 0)
+		mCompletionReady.wait(&mCompletionMutex, static_cast<unsigned long>(Delay));
 }
 
 bool lcAssetLoader::WaitForPieces(const std::vector<lcPieceData*>& Pieces)
@@ -1029,6 +1041,23 @@ void lcAssetLoader::InvalidatePieceLoad(lcPieceData* PieceData)
 	mLibrary->NotifyAssetStatusChanged();
 }
 
+bool lcAssetLoader::RemovePreparedJob(RequestBase* Request)
+{
+	QMutexLocker CompletionLock(&mCompletionMutex);
+	const auto Prepared = std::find_if(mBuildQueue.begin(), mBuildQueue.end(), [Request](const Completion& Job)
+	{
+		return GetJobRequest(Job) == Request;
+	});
+
+	if (Prepared == mBuildQueue.end())
+		return false;
+
+	mBuildQueue.erase(Prepared);
+	mOutstandingJobs--;
+	Request->State = RequestState::Queued;
+	return true;
+}
+
 void lcAssetLoader::CancelPieceLoad(lcPieceData* PieceData)
 {
 	// Ordinary running builds finish privately; discard them if their last consumer is gone.
@@ -1039,21 +1068,8 @@ void lcAssetLoader::CancelPieceLoad(lcPieceData* PieceData)
 	if (It == mPieceRequests.end())
 		return;
 
-	if (It->second->State == RequestState::AwaitingCompletion)
-	{
-		QMutexLocker CompletionLock(&mCompletionMutex);
-		const auto Prepared = std::find_if(mBuildQueue.begin(), mBuildQueue.end(), [&It](const Completion& Job)
-		{
-			return Job.RequestedPiece == It->second;
-		});
-
-		if (Prepared == mBuildQueue.end())
-			return;
-
-		mBuildQueue.erase(Prepared);
-		mOutstandingJobs--;
-		It->second->State = RequestState::Queued;
-	}
+	if (It->second->State == RequestState::AwaitingCompletion && !RemovePreparedJob(It->second.get()))
+		return;
 
 	mLibrary->PieceDataLoadCancelled(PieceData);
 
@@ -1081,10 +1097,7 @@ void lcAssetLoader::CancelSynthMesh(lcPiece* Piece)
 	mSynthRequests.erase(It);
 
 	if (!HasOutstandingWork)
-	{
 		Removed->StagedMesh.reset();
-		CancelUnusedTextureRequests();
-	}
 }
 
 void lcAssetLoader::DiscardPieceRequest(std::shared_ptr<PieceRequest> Request)
@@ -1100,44 +1113,28 @@ void lcAssetLoader::DiscardPieceRequest(std::shared_ptr<PieceRequest> Request)
 	if (!HasOutstandingWork)
 	{
 		Request->StagedMesh.reset();
+		Request->Connections = lcConnections();
 		Request->PieceData.Reset();
 	}
-
-	CancelUnusedTextureRequests();
 }
 
-void lcAssetLoader::CancelUnusedTextureRequests()
+void lcAssetLoader::CancelTextureLoad(lcTexture* Texture)
 {
 	Q_ASSERT(QThread::currentThread() == thread());
 
-	std::vector<std::shared_ptr<TextureRequest>> Cancelled;
+	const auto It = mTextureRequests.find(Texture);
 
-	for (auto It = mTextureRequests.begin(); It != mTextureRequests.end();)
-	{
-		const std::shared_ptr<TextureRequest>& RequestedTexture = It->second;
+	if (It == mTextureRequests.end())
+		return;
 
-		// The request owns one reference; all others belong to consumers.
-		if (RequestedTexture->State == RequestState::AwaitingCompletion || RequestedTexture->Texture.HasOtherReferences())
-		{
-			++It;
-			continue;
-		}
+	if (It->second->State == RequestState::AwaitingCompletion && !RemovePreparedJob(It->second.get()))
+		return;
 
-
-		RequestedTexture->State = RequestState::Cancelled;
-		Cancelled.push_back(RequestedTexture);
-
-		It = mTextureRequests.erase(It);
-	}
-
-	for (const std::shared_ptr<TextureRequest>& RequestedTexture : Cancelled)
-	{
-		lcTexture* Texture = RequestedTexture->Texture.Get();
-
-		Texture->DiscardDecodedImage();
-
-		RequestedTexture->Texture.Reset();
-	}
+	const std::shared_ptr<TextureRequest> Request = std::move(It->second);
+	mTextureRequests.erase(It);
+	Request->State = RequestState::Cancelled;
+	Texture->DiscardDecodedImage();
+	Request->Texture.Reset();
 }
 
 void lcAssetLoader::PauseQueuedWork()
@@ -1167,6 +1164,7 @@ void lcAssetLoader::PauseQueuedWork()
 			continue;
 
 		RequestedPiece->StagedMesh.reset();
+		RequestedPiece->Connections = lcConnections();
 		RequestedPiece->State = RequestState::Queued;
 	}
 

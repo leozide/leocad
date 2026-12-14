@@ -12,6 +12,8 @@
 #include "lc_synth.h"
 #include "lc_traintrack.h"
 
+quint64 lcPieceData::mConnectionsRevision = 0;
+
 lcPieceData::lcPieceData(bool IsLibraryPiece)
 	: mIsLibraryPiece(IsLibraryPiece)
 {
@@ -109,7 +111,7 @@ std::vector<std::string> lcPieceData::Classify(std::string_view Name)
 	return ParentIds;
 }
 
-bool lcPieceData::InitializeFromCache(const CacheData& CacheData)
+bool lcPieceData::InitializeFromCache(const lcCacheData& CacheData)
 {
 	const int KnownFlags = static_cast<int>(Flag::Decorated) | static_cast<int>(Flag::Alias) | static_cast<int>(Flag::SubPiece);
 
@@ -123,7 +125,7 @@ bool lcPieceData::InitializeFromCache(const CacheData& CacheData)
 	return true;
 }
 
-lcPieceData::CacheData lcPieceData::GetCacheData() const
+lcPieceData::lcCacheData lcPieceData::GetCacheData() const
 {
 	return { m_strDescription, mPatternParentId, static_cast<quint8>(static_cast<int>(mFlags)) };
 }
@@ -156,6 +158,20 @@ void lcPieceData::SetSynthInfo(lcSynthInfo* SynthInfo)
 	mSynthInfo.reset(SynthInfo);
 }
 
+void lcPieceData::SetConnections(lcConnections Connections)
+{
+	if (!mConnections.empty() || !Connections.empty())
+		mConnectionRevision = ++mConnectionsRevision;
+
+	// Normalize both cached and freshly loaded connection profiles.
+	const size_t OriginalCount = Connections.size();
+	for (size_t Index = 0; Index < OriginalCount; Index++)
+		if (std::optional<lcConnection> Stud = Connections[Index].ExtractTerminalStud())
+			Connections.emplace_back(std::move(*Stud));
+
+	mConnections = std::move(Connections);
+}
+
 void lcPieceData::SetMesh(lcMesh* Mesh)
 {
 	mBoundingBox = Mesh->mBoundingBox;
@@ -178,6 +194,8 @@ lcMesh* lcPieceData::GetDisplayMesh() const
 void lcPieceData::SetFailed(QString Error)
 {
 	ReleaseMesh();
+	SetConnections(lcConnections());
+	
 	if (!IsModel() && !IsProject())
 		SetLoadingBoundingBox();
 
@@ -296,6 +314,7 @@ void lcPieceData::Unload()
 	lcGetPiecesLibrary()->ClearPieceDataLoadError(this);
 
 	ReleaseMesh();
+	SetConnections(lcConnections());
 	mState = lcAssetState::Unloaded;
 	SetLoadingBoundingBox();
 	mModel = nullptr;

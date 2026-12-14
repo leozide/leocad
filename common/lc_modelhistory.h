@@ -111,10 +111,11 @@ struct lcModelHistoryEditMergeKey
 	lcObjectPropertyId PropertyEditId = lcObjectPropertyId::Count;
 	lcStep Step;
 	bool AddKeys;
+	uint32_t ObjectId = 0;
 
 	bool operator==(const lcModelHistoryEditMergeKey& Other) const
 	{
-		return Operation == Other.Operation && PropertyEditId == Other.PropertyEditId && Step == Other.Step && AddKeys == Other.AddKeys;
+		return Operation == Other.Operation && PropertyEditId == Other.PropertyEditId && Step == Other.Step && AddKeys == Other.AddKeys && ObjectId == Other.ObjectId;
 	}
 };
 

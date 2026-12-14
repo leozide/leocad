@@ -26,7 +26,8 @@ static bool lcLoadLDrawXML(std::map<int, int>& MaterialTable, std::map<int, std:
 		return false;
 
 	QDomDocument Document;
-	Document.setContent(QString::fromUtf8(Data));
+	if (!Document.setContent(QString::fromUtf8(Data)))
+		return false;
 
 	QDomElement Root = Document.documentElement();
 	if (Root.tagName() != QLatin1String("LDrawMapping"))
@@ -54,17 +55,28 @@ static bool lcLoadLDrawXML(std::map<int, int>& MaterialTable, std::map<int, std:
 		else if (ElementName == QLatin1String("Transformation"))
 		{
 			QString LDrawID = Element.attribute(QLatin1String("ldraw"));
+			const char* AttributeNames[] = { "tx", "ty", "tz", "ax", "ay", "az", "angle" };
+			float Values[LC_ARRAY_COUNT(AttributeNames)];
+
+			for (size_t Index = 0; Index < LC_ARRAY_COUNT(AttributeNames); Index++)
+			{
+				bool Ok;
+				Values[Index] = Element.attribute(QLatin1String(AttributeNames[Index])).toFloat(&Ok);
+
+				if (!Ok || !std::isfinite(Values[Index]))
+					return false;
+			}
 
 			lcVector3 Translation;
 			lcVector4 AxisAngle;
 
-			Translation[0] = Element.attribute(QLatin1String("tx")).toFloat();
-			Translation[1] = Element.attribute(QLatin1String("ty")).toFloat();
-			Translation[2] = Element.attribute(QLatin1String("tz")).toFloat();
-			AxisAngle[0] = Element.attribute(QLatin1String("ax")).toFloat();
-			AxisAngle[1] = Element.attribute(QLatin1String("ay")).toFloat();
-			AxisAngle[2] = Element.attribute(QLatin1String("az")).toFloat();
-			AxisAngle[3] = Element.attribute(QLatin1String("angle")).toFloat();
+			Translation[0] = Values[0];
+			Translation[1] = Values[1];
+			Translation[2] = Values[2];
+			AxisAngle[0] = Values[3];
+			AxisAngle[1] = Values[4];
+			AxisAngle[2] = Values[5];
+			AxisAngle[3] = Values[6];
 
 			TransformTable.insert(std::make_pair(LDrawID.toStdString(), std::make_pair(Translation, AxisAngle)));
 		}
@@ -83,7 +95,8 @@ bool lcImportLXFMLFile(const QString& FileData, Project* Project, std::vector<lc
 		return false;
 
 	QDomDocument Document;
-	Document.setContent(FileData);
+	if (!Document.setContent(FileData))
+		return false;
 
 	QDomElement Root = Document.documentElement();
 	if (Root.tagName() != QLatin1String("LXFML"))
@@ -124,21 +137,37 @@ bool lcImportLXFMLFile(const QString& FileData, Project* Project, std::vector<lc
 					if (BoneElements.size() != 12)
 						continue;
 
-					WorldMatrix[0][0] = BoneElements[0].toFloat();
-					WorldMatrix[0][1] = BoneElements[1].toFloat();
-					WorldMatrix[0][2] = BoneElements[2].toFloat();
+					float TransformValues[12];
+
+					for (int Index = 0; Index < 12; Index++)
+					{
+						bool Ok;
+						TransformValues[Index] = BoneElements[Index].toFloat(&Ok);
+
+						if (!Ok || !std::isfinite(TransformValues[Index]))
+						{
+							for (lcPiece* Piece : Pieces)
+								delete Piece;
+
+							return false;
+						}
+					}
+
+					WorldMatrix[0][0] = TransformValues[0];
+					WorldMatrix[0][1] = TransformValues[1];
+					WorldMatrix[0][2] = TransformValues[2];
 					WorldMatrix[0][3] = 0.0f;
-					WorldMatrix[1][0] = BoneElements[3].toFloat();
-					WorldMatrix[1][1] = BoneElements[4].toFloat();
-					WorldMatrix[1][2] = BoneElements[5].toFloat();
+					WorldMatrix[1][0] = TransformValues[3];
+					WorldMatrix[1][1] = TransformValues[4];
+					WorldMatrix[1][2] = TransformValues[5];
 					WorldMatrix[1][3] = 0.0f;
-					WorldMatrix[2][0] = BoneElements[6].toFloat();
-					WorldMatrix[2][1] = BoneElements[7].toFloat();
-					WorldMatrix[2][2] = BoneElements[8].toFloat();
+					WorldMatrix[2][0] = TransformValues[6];
+					WorldMatrix[2][1] = TransformValues[7];
+					WorldMatrix[2][2] = TransformValues[8];
 					WorldMatrix[2][3] = 0.0f;
-					WorldMatrix[3][0] = BoneElements[9].toFloat();
-					WorldMatrix[3][1] = BoneElements[10].toFloat();
-					WorldMatrix[3][2] = BoneElements[11].toFloat();
+					WorldMatrix[3][0] = TransformValues[9];
+					WorldMatrix[3][1] = TransformValues[10];
+					WorldMatrix[3][2] = TransformValues[11];
 					WorldMatrix[3][3] = 1.0f;
 
 					BoneFound = true;

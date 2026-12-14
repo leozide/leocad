@@ -132,29 +132,29 @@ void lcEditGroupsDialog::NewGroupClicked()
 
 lcEditGroupsDialog::GroupInfo lcEditGroupsDialog::GetGroupInfo(QTreeWidgetItem* ParentItem) const
 {
-	lcEditGroupsDialog::GroupInfo GroupInfo;
+	lcEditGroupsDialog::GroupInfo Result;
 
-	GroupInfo.Name = ParentItem->text(0);
+	Result.Name = ParentItem->text(0);
 
 	uintptr_t GroupPointer = ParentItem->data(0, GroupRole).value<uintptr_t>();
-	GroupInfo.Group = (GroupPointer == LC_GROUPDIALOG_NEW_GROUP) ? nullptr : reinterpret_cast<lcGroup*>(GroupPointer);
+	Result.Group = (GroupPointer == LC_GROUPDIALOG_NEW_GROUP) ? nullptr : reinterpret_cast<lcGroup*>(GroupPointer);
 
 	for (int ChildIndex = 0; ChildIndex < ParentItem->childCount(); ChildIndex++)
 	{
 		QTreeWidgetItem* ChildItem = ParentItem->child(ChildIndex);
 
 		if (ChildItem->data(0, GroupRole).value<uintptr_t>())
-			GroupInfo.ChildGroups.emplace_back(GetGroupInfo(ChildItem));
+			Result.ChildGroups.emplace_back(GetGroupInfo(ChildItem));
 		else
 		{
 			lcPiece* Piece = reinterpret_cast<lcPiece*>(ChildItem->data(0, PieceRole).value<uintptr_t>());
 
 			if (Piece)
-				GroupInfo.ChildPieces.push_back(Piece);
+				Result.ChildPieces.push_back(Piece);
 		}
 	}
 
-	return GroupInfo;
+	return Result;
 }
 
 lcEditGroupsDialog::GroupInfo lcEditGroupsDialog::GetGroups() const

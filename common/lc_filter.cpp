@@ -5,7 +5,7 @@
 lcFilter::lcFilter(const std::string_view FilterString)
 {
 	size_t TokenStart = std::string_view::npos;
-	FilterOp Op = FilterOp::Or;
+	lcFilterOp Op = lcFilterOp::Or;
 	bool InQuotes = false;
 
 	auto EndToken=[this, FilterString, &Op, &TokenStart, &InQuotes](size_t Index)
@@ -15,13 +15,13 @@ lcFilter::lcFilter(const std::string_view FilterString)
 			std::string_view Token = FilterString.substr(TokenStart, Index - TokenStart);
 
 			if (Token == "AND")
-				Op = FilterOp::And;
+				Op = lcFilterOp::And;
 			else if (Token == "OR")
-				Op = FilterOp::Or;
+				Op = lcFilterOp::Or;
 			else
 			{
-				mFilterParts.emplace_back(FilterPart{Op, Token.find_first_of("*?") != std::string_view::npos, std::string(Token)});
-				Op = FilterOp::And;
+				mFilterParts.emplace_back(lcFilterPart{Op, Token.find_first_of("*?") != std::string_view::npos, std::string(Token)});
+				Op = lcFilterOp::And;
 			}
 
 			TokenStart = std::string_view::npos;
@@ -39,10 +39,10 @@ lcFilter::lcFilter(const std::string_view FilterString)
 		case '-':
 			if (!InQuotes && TokenStart == std::string_view::npos)
 			{
-				if (Op == FilterOp::And)
-					Op = FilterOp::AndNot;
-				else if (Op == FilterOp::Or)
-					Op = FilterOp::OrNot;
+				if (Op == lcFilterOp::And)
+					Op = lcFilterOp::AndNot;
+				else if (Op == lcFilterOp::Or)
+					Op = lcFilterOp::OrNot;
 			}
 			break;
 
@@ -52,10 +52,10 @@ lcFilter::lcFilter(const std::string_view FilterString)
 				std::string_view Token = FilterString.substr(TokenStart + 1, Index - TokenStart - 1);
 
 				if (!Token.empty())
-					mFilterParts.emplace_back(FilterPart{Op, Token.find_first_of("*?") != std::string_view::npos, std::string(Token)});
+					mFilterParts.emplace_back(lcFilterPart{Op, Token.find_first_of("*?") != std::string_view::npos, std::string(Token)});
 
 				TokenStart = std::string_view::npos;
-				Op = FilterOp::And;
+				Op = lcFilterOp::And;
 			}
 			else
 			{
@@ -79,25 +79,25 @@ bool lcFilter::Match(const char* String) const
 {
 	bool CurrentMatch = mFilterParts.empty();
 
-	for (const FilterPart& FilterPart : mFilterParts)
+	for (const lcFilterPart& FilterPart : mFilterParts)
 	{
 		bool Match = FilterPart.Wildcard ? FastWildCompare(String, FilterPart.String.c_str()) : lcstrcasestr(String, FilterPart.String.c_str()) != nullptr;
 
 		switch (FilterPart.Op)
 		{
-		case FilterOp::And:
+		case lcFilterOp::And:
 			CurrentMatch &= Match;
 			break;
 
-		case FilterOp::AndNot:
+		case lcFilterOp::AndNot:
 			CurrentMatch &= !Match;
 			break;
 
-		case FilterOp::Or:
+		case lcFilterOp::Or:
 			CurrentMatch |= Match;
 			break;
 
-		case FilterOp::OrNot:
+		case lcFilterOp::OrNot:
 			CurrentMatch |= !Match;
 			break;
 		}

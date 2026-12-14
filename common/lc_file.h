@@ -1,7 +1,6 @@
 #pragma once
 
 #include <stdio.h>
-#include <string.h>
 #include "lc_math.h"
 
 #define LC_FOURCC(ch0, ch1, ch2, ch3) (quint32)((quint32)(quint8)(ch0) | ((quint32)(quint8)(ch1) << 8) | \
@@ -10,13 +9,8 @@
 class lcFile
 {
 public:
-	lcFile()
-	{
-	}
-
-	virtual ~lcFile()
-	{
-	}
+	lcFile() = default;
+	virtual ~lcFile() = default;
 
 	lcFile(const lcFile&) = delete;
 	lcFile(lcFile&&) = delete;
@@ -38,11 +32,9 @@ public:
 	virtual size_t ReadBuffer(void* Buffer, size_t Bytes) = 0;
 	virtual size_t WriteBuffer(const void* Buffer, size_t Bytes) = 0;
 
-	quint8 ReadU8()
+	bool ReadU8(quint8& Value)
 	{
-		quint8 Value;
-		Read8(&Value, 1);
-		return Value;
+		return Read8(&Value, 1) == 1;
 	}
 
 	size_t ReadU8(quint8* Buffer, size_t Count)
@@ -50,11 +42,9 @@ public:
 		return Read8(Buffer, Count);
 	}
 
-	qint8 ReadS8()
+	bool ReadS8(qint8& Value)
 	{
-		qint8 Value;
-		Read8(&Value, 1);
-		return Value;
+		return Read8(&Value, 1) == 1;
 	}
 
 	size_t ReadS8(qint8* Buffer, size_t Count)
@@ -62,11 +52,9 @@ public:
 		return Read8(Buffer, Count);
 	}
 
-	quint16 ReadU16()
+	bool ReadU16(quint16& Value)
 	{
-		quint16 Value;
-		Read16(&Value, 1);
-		return Value;
+		return Read16(&Value, 1) == 1;
 	}
 
 	size_t ReadU16(quint16* Buffer, size_t Count)
@@ -74,11 +62,9 @@ public:
 		return Read16(Buffer, Count);
 	}
 
-	qint16 ReadS16()
+	bool ReadS16(qint16& Value)
 	{
-		qint16 Value;
-		Read16(&Value, 1);
-		return Value;
+		return Read16(&Value, 1) == 1;
 	}
 
 	size_t ReadS16(qint16* Buffer, size_t Count)
@@ -86,11 +72,9 @@ public:
 		return Read16(Buffer, Count);
 	}
 
-	quint32 ReadU32()
+	bool ReadU32(quint32& Value)
 	{
-		quint32 Value;
-		Read32(&Value, 1);
-		return Value;
+		return Read32(&Value, 1) == 1;
 	}
 
 	size_t ReadU32(quint32* Buffer, size_t Count)
@@ -98,11 +82,9 @@ public:
 		return Read32(Buffer, Count);
 	}
 
-	qint32 ReadS32()
+	bool ReadS32(qint32& Value)
 	{
-		qint32 Value;
-		Read32(&Value, 1);
-		return Value;
+		return Read32(&Value, 1) == 1;
 	}
 
 	size_t ReadS32(qint32* Buffer, size_t Count)
@@ -110,11 +92,9 @@ public:
 		return Read32(Buffer, Count);
 	}
 
-	quint64 ReadU64()
+	bool ReadU64(quint64& Value)
 	{
-		quint64 Value;
-		Read64(&Value, 1);
-		return Value;
+		return Read64(&Value, 1) == 1;
 	}
 
 	size_t ReadU64(quint64* Buffer, size_t Count)
@@ -122,11 +102,9 @@ public:
 		return Read64(Buffer, Count);
 	}
 
-	qint64 ReadS64()
+	bool ReadS64(qint64& Value)
 	{
-		qint64 Value;
-		Read64(&Value, 1);
-		return Value;
+		return Read64(&Value, 1) == 1;
 	}
 
 	size_t ReadS64(qint64* Buffer, size_t Count)
@@ -134,11 +112,9 @@ public:
 		return Read64(Buffer, Count);
 	}
 
-	float ReadFloat()
+	bool ReadFloat(float& Value)
 	{
-		float Value;
-		Read32(&Value, 1);
-		return Value;
+		return Read32(&Value, 1) == 1;
 	}
 
 	size_t ReadFloats(float* Buffer, size_t Count)
@@ -146,18 +122,14 @@ public:
 		return Read32(Buffer, Count);
 	}
 
-	double ReadDouble()
+	bool ReadDouble(double& Value)
 	{
-		double Value;
-		Read64(&Value, 1);
-		return Value;
+		return Read64(&Value, 1) == 1;
 	}
 
-	lcVector3 ReadVector3()
+	bool ReadVector3(lcVector3& Vector)
 	{
-		lcVector3 Vector;
-		ReadFloats(Vector.GetFloats(), 3);
-		return Vector;
+		return ReadFloats(Vector.GetFloats(), 3) == 3;
 	}
 
 	size_t ReadDoubles(double* Buffer, size_t Count)
@@ -165,14 +137,46 @@ public:
 		return Read64(Buffer, Count);
 	}
 
-	QString ReadQString()
+	bool ReadQString(QString& String)
 	{
-		const quint32 Size = ReadU32();
-		char* Buffer = new char[Size];
-		ReadBuffer(Buffer, Size);
-		QString String = QString::fromUtf8(Buffer, Size);
-		delete[] Buffer;
-		return String;
+		quint32 Size;
+
+		if (ReadU32(&Size, 1) != 1)
+			return false;
+
+		const long Position = GetPosition();
+		const size_t Length = GetLength();
+
+		if (Position < 0 || static_cast<size_t>(Position) > Length || Size > Length - static_cast<size_t>(Position) ||
+			Size > static_cast<quint32>(std::numeric_limits<int>::max()))
+			return false;
+
+		QByteArray Buffer;
+		Buffer.resize(static_cast<int>(Size));
+
+		if (ReadBuffer(Buffer.data(), Size) != Size)
+			return false;
+
+		String = QString::fromUtf8(Buffer.constData(), static_cast<int>(Size));
+		return true;
+	}
+
+	bool ReadString(std::string& String)
+	{
+		quint32 Size;
+
+		if (ReadU32(&Size, 1) != 1)
+			return false;
+
+		const long Position = GetPosition();
+		const size_t Length = GetLength();
+
+		if (Position < 0 || static_cast<size_t>(Position) > Length || Size > Length - static_cast<size_t>(Position) || Size > String.max_size())
+			return false;
+
+		String.resize(Size);
+
+		return ReadBuffer(String.data(), Size) == Size;
 	}
 
 	void WriteU8(const quint8& Value)
@@ -285,6 +289,16 @@ public:
 		QByteArray Data = String.toUtf8();
 		WriteU32(static_cast<quint32>(Data.size()));
 		WriteBuffer(Data, Data.size());
+	}
+
+	bool WriteString(const std::string& String)
+	{
+		if (String.size() > std::numeric_limits<quint32>::max())
+			return false;
+
+		const quint32 Size = static_cast<quint32>(String.size());
+
+		return WriteU32(&Size, 1) == 1 && WriteBuffer(String.data(), String.size()) == String.size();
 	}
 
 protected:
@@ -423,7 +437,7 @@ protected:
 
 		return BytesWritten / 4;
 #else
-		return WriteBuffer(Buffer, Count * 4);
+		return WriteBuffer(Buffer, Count * 4) / 4;
 #endif
 	}
 
@@ -450,7 +464,7 @@ protected:
 
 		return BytesWritten / 8;
 #else
-		return WriteBuffer(Buffer, Count * 8);
+		return WriteBuffer(Buffer, Count * 8) / 8;
 #endif
 	}
 };

@@ -67,7 +67,9 @@ enum class lcSelectionMode
 	Single,
 	Piece,
 	Color,
-	PieceColor
+	PieceColor,
+	Adjacent,
+	Connected
 };
 
 enum class lcTransformType
@@ -411,7 +413,6 @@ public:
 	void FocusOrDeselectObjectAction(lcObject* Object, uint32_t Section, lcSelectionMode SelectionMode);
 	void SelectAllPiecesAction();
 	void InvertPieceSelectionAction();
-	void SelectConnectedPiecesAction(bool AllConnected);
 	void AddToSelectionAction(const std::vector<lcObject*>& Objects);
 	void RemoveFromSelectionAction(const std::vector<lcObject*>& Objects);
 
@@ -512,8 +513,8 @@ protected:
 	void SetSelectionAndFocus(const std::vector<lcObject*>& Objects, lcObject* FocusObject, uint32_t FocusSection, lcSelectionMode SelectionMode);
 	void SelectAllPieces();
 	void InvertPieceSelection();
-	std::vector<lcObject*> FindConnectedPieces(bool AllConnected) const;
-	static void AddPieceConnections(const lcPiece* Piece, const lcMatrix44& Transform, std::vector<std::pair<const lcConnections*, lcMatrix44>>& Shapes);
+	std::vector<lcObject*> FindConnectedPieces(const lcPiece* Seed, bool AllConnected) const;
+	static void AddPieceConnections(const lcPiece* Piece, lcStep Step, const lcMatrix44& Transform, std::vector<std::pair<const lcConnections*, lcMatrix44>>& Shapes);
 	void AddToSelection(const std::vector<lcObject*>& Objects);
 	void RemoveFromSelection(const std::vector<lcObject*>& Objects);
 	void BeginEditHistory();

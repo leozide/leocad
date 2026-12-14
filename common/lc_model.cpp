@@ -4893,17 +4893,8 @@ void lcModel::InvertPieceSelectionAction()
 	EndHistorySequence(tr("Selection"));
 }
 
-void lcModel::SelectConnectedPiecesAction(bool AllConnected)
-{
-	const std::vector<lcObject*> Connected = FindConnectedPieces(AllConnected);
-
-	if (!Connected.empty())
-		AddToSelectionAction(Connected);
-}
-
-// The visible pieces connected to the selected ones: only directly, or else also through other
-// pieces, found breadth first.
-std::vector<lcObject*> lcModel::FindConnectedPieces(bool AllConnected) const
+// Find visible pieces connected to Seed, either directly or through other pieces.
+std::vector<lcObject*> lcModel::FindConnectedPieces(const lcPiece* Seed, bool AllConnected) const
 {
 	struct lcConnectedPiece
 	{
@@ -4918,15 +4909,22 @@ std::vector<lcObject*> lcModel::FindConnectedPieces(bool AllConnected) const
 
 	for (const std::unique_ptr<lcPiece>& Piece : mPieces)
 	{
-		if (!Piece->IsSelected() && !Piece->IsVisible(mCurrentStep))
+		const bool IsSeed = Piece.get() == Seed;
+
+		if (!IsSeed && !Piece->IsVisible(mCurrentStep))
 			continue;
 
 		std::vector<std::pair<const lcConnections*, lcMatrix44>> Shapes;
 
-		AddPieceConnections(Piece.get(), lcMatrix44Identity(), Shapes);
+		AddPieceConnections(Piece.get(), mCurrentStep, lcMatrix44Identity(), Shapes);
 
 		if (Shapes.empty())
+		{
+			if (IsSeed)
+				return std::vector<lcObject*>();
+
 			continue;
+		}
 
 		lcBoundingBox Box = { lcVector3(FLT_MAX, FLT_MAX, FLT_MAX), lcVector3(-FLT_MAX, -FLT_MAX, -FLT_MAX) };
 
@@ -4940,9 +4938,9 @@ std::vector<lcObject*> lcModel::FindConnectedPieces(bool AllConnected) const
 				Box.Max = lcMax(Box.Max, Position + Extent);
 			}
 
-		Pieces.push_back({ Piece.get(), Box, std::move(Shapes), Piece->IsSelected() });
+		Pieces.push_back({ Piece.get(), Box, std::move(Shapes), IsSeed });
 
-		if (Pieces.back().Reached)
+		if (IsSeed)
 			Queue.push_back(Pieces.size() - 1);
 	}
 
@@ -4964,7 +4962,7 @@ std::vector<lcObject*> lcModel::FindConnectedPieces(bool AllConnected) const
 			for (const auto& [SecondConnections, SecondTransform] : Second.Shapes)
 				for (const lcConnection& FirstConnection : *FirstConnections)
 					for (const lcConnection& SecondConnection : *SecondConnections)
-						if (lcPlacementSolver::AreConnectionsSeated(FirstConnection, FirstTransform, SecondConnection, SecondTransform))
+						if (lcPlacementSolver::AreConnectionsMated(FirstConnection, FirstTransform, SecondConnection, SecondTransform))
 							return true;
 
 		return false;
@@ -4996,9 +4994,9 @@ std::vector<lcObject*> lcModel::FindConnectedPieces(bool AllConnected) const
 
 // The connection shapes of a piece's library parts at their place in the model; a submodel by its
 // visible parts. Parts without shapes are left out.
-void lcModel::AddPieceConnections(const lcPiece* Piece, const lcMatrix44& Transform, std::vector<std::pair<const lcConnections*, lcMatrix44>>& Shapes)
+void lcModel::AddPieceConnections(const lcPiece* Piece, lcStep Step, const lcMatrix44& Transform, std::vector<std::pair<const lcConnections*, lcMatrix44>>& Shapes)
 {
-	const lcMatrix44 World = lcMul(Piece->mModelWorld, Transform);
+	const lcMatrix44 World = lcMul(Piece->GetWorldMatrix(Step), Transform);
 
 	if (!Piece->mPieceData->IsModel())
 	{
@@ -5010,9 +5008,10 @@ void lcModel::AddPieceConnections(const lcPiece* Piece, const lcMatrix44& Transf
 		return;
 	}
 
+	// The parent view shows inactive submodel instances at their final step.
 	for (const std::unique_ptr<lcPiece>& SubModelPiece : Piece->mPieceData->GetModel()->GetPieces())
 		if (SubModelPiece->IsVisibleInSubModel())
-			AddPieceConnections(SubModelPiece.get(), World, Shapes);
+			AddPieceConnections(SubModelPiece.get(), LC_STEP_MAX, World, Shapes);
 }
 
 void lcModel::AddToSelectionAction(const std::vector<lcObject*>& Objects)
@@ -5057,6 +5056,10 @@ std::vector<lcObject*> lcModel::GetSelectionModePieces(lcSelectionMode Selection
 			if (Piece->IsVisible(mCurrentStep) && Piece->mPieceData == PieceData && Piece->GetColorIndex() == ColorIndex && Piece.get() != SelectedPiece)
 				Pieces.emplace_back(Piece.get());
 		break;
+
+	case lcSelectionMode::Adjacent:
+	case lcSelectionMode::Connected:
+		return FindConnectedPieces(SelectedPiece, SelectionMode == lcSelectionMode::Connected);
 	}
 
 	return Pieces;

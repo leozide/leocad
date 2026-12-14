@@ -51,7 +51,7 @@ void lcPlacementSolver::ConnectionPoint::Transform(const lcMatrix44& Transform)
 	Transverse = lcMul30(Transverse, Transform);
 }
 
-bool lcPlacementSolver::AreConnectionsSeated(const lcConnection& First, const lcMatrix44& FirstTransform, const lcConnection& Second, const lcMatrix44& SecondTransform)
+bool lcPlacementSolver::AreConnectionsMated(const lcConnection& First, const lcMatrix44& FirstTransform, const lcConnection& Second, const lcMatrix44& SecondTransform)
 {
 	return GetSnapCorrection(ConnectionPoint(First, FirstTransform), ConnectionPoint(Second, SecondTransform), true, std::nullopt, std::nullopt).has_value();
 }

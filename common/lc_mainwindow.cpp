@@ -490,8 +490,6 @@ void lcMainWindow::CreateMenus()
 	EditMenu->addAction(mActions[LC_EDIT_SELECT_ALL]);
 	EditMenu->addAction(mActions[LC_EDIT_SELECT_NONE]);
 	EditMenu->addAction(mActions[LC_EDIT_SELECT_INVERT]);
-	EditMenu->addAction(mActions[LC_EDIT_SELECT_ADJACENT]);
-	EditMenu->addAction(mActions[LC_EDIT_SELECT_CONNECTED]);
 	EditMenu->addAction(mActions[LC_EDIT_SELECT_BY_NAME]);
 	EditMenu->addMenu(mSelectionModeMenu);
 	EditMenu->addSeparator();
@@ -594,7 +592,7 @@ void lcMainWindow::CreateToolBars()
 
 	SelectionModeAction->setStatusTip(tr("Change selection mode"));
 	SelectionModeAction->setToolTip(tr("Choose which related pieces are included when selecting a piece."));
-	SelectionModeAction->setWhatsThis(tr("<p><b>Selection Mode</b></p><p>Choose the rule applied when you pick a piece in the model view. Single selects that piece; the other modes include matching piece types, matching colors, or both. For example, color selection lets you pick matching red pieces without selecting each one separately.</p>"));
+	SelectionModeAction->setWhatsThis(tr("<p><b>Selection Mode</b></p><p>Choose the rule applied when you pick a piece in the model view. Single selects that piece; the other modes include pieces by type, color, type and color, or physical connection. For example, color selection lets you pick matching red pieces without selecting each one separately.</p>"));
 	SelectionModeAction->setIcon(QIcon(":/resources/action_select.png"));
 	SelectionModeAction->setMenu(mSelectionModeMenu);
 
@@ -2331,8 +2329,6 @@ void lcMainWindow::UpdateSelectedObjects(bool SelectionChanged)
 		mActions[LC_EDIT_REPLACE_NEXT]->setEnabled((Flags & LC_SEL_NO_PIECES) == 0);
 		mActions[LC_EDIT_REPLACE_ALL]->setEnabled((Flags & LC_SEL_NO_PIECES) == 0);
 		mActions[LC_EDIT_SELECT_INVERT]->setEnabled((Flags & LC_SEL_NO_PIECES) == 0);
-		mActions[LC_EDIT_SELECT_ADJACENT]->setEnabled((Flags & LC_SEL_PIECE) && (Flags & LC_SEL_UNSELECTED));
-		mActions[LC_EDIT_SELECT_CONNECTED]->setEnabled((Flags & LC_SEL_PIECE) && (Flags & LC_SEL_UNSELECTED));
 		mActions[LC_EDIT_SELECT_BY_NAME]->setEnabled((Flags & LC_SEL_NO_PIECES) == 0);
 		mActions[LC_EDIT_SELECT_NONE]->setEnabled(Flags & LC_SEL_SELECTED);
 		mActions[LC_EDIT_SELECT_ALL]->setEnabled(Flags & LC_SEL_UNSELECTED);
@@ -2628,6 +2624,14 @@ void lcMainWindow::UpdateSelectionMode()
 
 	case lcSelectionMode::PieceColor:
 		mActions[LC_EDIT_SELECTION_PIECE_COLOR]->setChecked(true);
+		break;
+
+	case lcSelectionMode::Adjacent:
+		mActions[LC_EDIT_SELECTION_ADJACENT]->setChecked(true);
+		break;
+
+	case lcSelectionMode::Connected:
+		mActions[LC_EDIT_SELECTION_CONNECTED]->setChecked(true);
 		break;
 	}
 }
@@ -3179,16 +3183,6 @@ void lcMainWindow::HandleCommand(lcCommandId CommandId)
 			ActiveModel->InvertPieceSelectionAction();
 		break;
 
-	case LC_EDIT_SELECT_ADJACENT:
-		if (ActiveModel)
-			ActiveModel->SelectConnectedPiecesAction(false);
-		break;
-
-	case LC_EDIT_SELECT_CONNECTED:
-		if (ActiveModel)
-			ActiveModel->SelectConnectedPiecesAction(true);
-		break;
-
 	case LC_EDIT_SELECT_BY_NAME:
 		ShowSelectDialog();
 		break;
@@ -3207,6 +3201,14 @@ void lcMainWindow::HandleCommand(lcCommandId CommandId)
 
 	case LC_EDIT_SELECTION_PIECE_COLOR:
 		SetSelectionMode(lcSelectionMode::PieceColor);
+		break;
+
+	case LC_EDIT_SELECTION_ADJACENT:
+		SetSelectionMode(lcSelectionMode::Adjacent);
+		break;
+
+	case LC_EDIT_SELECTION_CONNECTED:
+		SetSelectionMode(lcSelectionMode::Connected);
 		break;
 
 	case LC_VIEW_SPLIT_HORIZONTAL:

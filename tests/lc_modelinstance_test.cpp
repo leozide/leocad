@@ -116,7 +116,7 @@ private slots:
 	void StudDragAcceptance_data();
 	void StudDragAcceptance();
 	void TerminalStudPlacement();
-	void SelectConnectedPieces();
+	void ConnectedSelectionModes();
 	void StudDragOccupiedContact();
 	void StudDragIncludesSelectedPieceOutsideStep();
 	void ConnectionInsertionTracksEditorVisibility();
@@ -1944,7 +1944,7 @@ void lcModelInstanceTests::StudDragAcceptance()
 	QVERIFY(lcLength(Model->GetPieces()[1]->mModelWorld.GetTranslation() - Start.GetTranslation()) < 0.01f);
 }
 
-void lcModelInstanceTests::SelectConnectedPieces()
+void lcModelInstanceTests::ConnectedSelectionModes()
 {
 	const std::vector<lcPieceDataRef> FixtureParts = LoadStudFixtures();
 	QCOMPARE(FixtureParts.size(), size_t(4));
@@ -1976,17 +1976,42 @@ void lcModelInstanceTests::SelectConnectedPieces()
 	Window.CreateWidgets();
 	Window.SetCurrentModelTab(Model, false);
 
-	Window.HandleCommand(LC_EDIT_SELECT_ADJACENT);
+	lcModel* Child = Pieces[2]->mPieceData->GetModel();
+	lcPiece* ChildPiece = Child->GetPieces().front().get();
+	const lcVector3 FinalPosition = ChildPiece->GetWorldMatrix(LC_STEP_MAX).GetTranslation();
+	const lcVector3 EarlyPosition = FinalPosition + lcVector3(100, 0, 0);
+	ChildPiece->SetPosition(EarlyPosition, 1, true);
+	ChildPiece->SetPosition(FinalPosition, 2, true);
+	Child->CalculateStep(1);
+	QVERIFY(ChildPiece->mModelWorld.GetTranslation() == EarlyPosition);
+
+	Window.HandleCommand(LC_EDIT_SELECTION_ADJACENT);
+	QCOMPARE(Window.GetSelectionMode(), lcSelectionMode::Adjacent);
+	QVERIFY(!Pieces[1]->IsSelected());
+
+	Model->SetSelectionAndFocusAction({}, Pieces[0].get(), LC_PIECE_SECTION_POSITION, Window.GetSelectionMode());
+	QVERIFY(Pieces[0]->IsSelected());
 	QVERIFY(Pieces[1]->IsSelected());
 	QVERIFY(!Pieces[2]->IsSelected());
 
-	// Start the transitive search from the original selection again.
-	Pieces[1]->SetSelected(false);
-	Window.HandleCommand(LC_EDIT_SELECT_CONNECTED);
+	Model->SetSelectionAndFocusAction({}, Pieces[2].get(), LC_PIECE_SECTION_POSITION, Window.GetSelectionMode());
+	QVERIFY(!Pieces[0]->IsSelected());
 	QVERIFY(Pieces[1]->IsSelected());
 	QVERIFY(Pieces[2]->IsSelected());
 	QVERIFY(!Pieces[3]->IsSelected());
 	QVERIFY(!Pieces[4]->IsSelected());
+
+	Window.HandleCommand(LC_EDIT_SELECTION_CONNECTED);
+	QCOMPARE(Window.GetSelectionMode(), lcSelectionMode::Connected);
+	QVERIFY(!Pieces[0]->IsSelected());
+
+	Model->SetSelectionAndFocusAction({}, Pieces[0].get(), LC_PIECE_SECTION_POSITION, Window.GetSelectionMode());
+	QVERIFY(Pieces[0]->IsSelected());
+	QVERIFY(Pieces[1]->IsSelected());
+	QVERIFY(Pieces[2]->IsSelected());
+	QVERIFY(!Pieces[3]->IsSelected());
+	QVERIFY(!Pieces[4]->IsSelected());
+	QVERIFY(ChildPiece->mModelWorld.GetTranslation() == EarlyPosition);
 }
 
 void lcModelInstanceTests::StudDragOccupiedContact()

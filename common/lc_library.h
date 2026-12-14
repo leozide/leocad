@@ -81,6 +81,7 @@ public:
 	lcFileSource mSource;
 	char mName[LC_MAXNAME];
 	lcPrimitiveState mState;
+	lcLibraryPrimitive* mDependency = nullptr; // Active include, protected by mPrimitiveMutex.
 	bool mStud;
 	bool mStudStyle;
 	bool mSubFile;
@@ -104,6 +105,7 @@ public:
 	lcPiecesLibrary& operator=(const lcPiecesLibrary&) = delete;
 	lcPiecesLibrary& operator=(lcPiecesLibrary&&) = delete;
 
+	// Both load methods reject replacement while any asset references remain.
 	// Replaces the current library with an archive or directory and initializes its metadata.
 	// OfficialLibrary enables archive update checks; directories remain excluded.
 	bool Load(const QString& LibraryPath, bool ShowProgress, bool OfficialLibrary);
@@ -242,8 +244,12 @@ public:
 
 	// Opens an owned include on the reading thread, positioned at zero, or returns an error.
 	// Piece lookup preserves official-first search order; callers decide whether missing includes are fatal.
-	lcResult<lcOpenedLibraryFile> OpenPrimitiveFile(const lcLibraryPrimitive* Primitive);
-	lcResult<lcOpenedLibraryFile> OpenPieceDataFile(const char* PieceName);
+	lcResult<lcOpenedLibraryFile> OpenPrimitiveFile(const lcLibraryPrimitive* Primitive) const;
+	lcResult<lcOpenedLibraryFile> OpenPieceDataFile(const char* PieceName) const;
+
+	// Reads a normalized entry from the optional bundled connection archive.
+	QString GetConnectionPath(const lcFileSource& Source) const;
+	bool ReadConnectionFile(const QString& FileName, lcMemFile& File) const;
 
 	// Worker builds poll this shutdown flag without consulting live UI state.
 	bool ShouldCancelLoading() const
@@ -283,6 +289,8 @@ protected:
 	friend class lcAssetLoader;
 	template<typename T> friend class lcAssetRef;
 
+	bool CanReplaceLibrary() const;
+
 	// Drains the loader and clears pieces before sources, textures and archives.
 	// Consumers must release references before teardown; the library remains alive during callbacks.
 	void Unload();
@@ -301,7 +309,7 @@ protected:
 	lcPieceBuildResult BuildPieceData(const lcPieceSourceSnapshot& Source);
 
 	// Serializes geometry on the UI thread; compression and atomic writes run in the global pool.
-	void SaveBuiltPieceDataCache(const lcPieceSourceSnapshot& Source, lcMesh& Mesh);
+	void SaveBuiltPieceDataCache(const lcPieceSourceSnapshot& Source, lcMesh& Mesh, const lcConnections& Connections = lcConnections());
 
 	// Returns private decoded pixels/errors without GL upload or publication.
 	lcTextureBuildResult BuildTextureData(const lcFileSource& Source);
@@ -311,8 +319,7 @@ protected:
 
 	// Publishes current results on the UI thread; the loader rejects stale requests first.
 	// A successful piece result may have no mesh when its geometry is empty.
-	bool PublishPieceDataMesh(lcPieceData* PieceData, std::unique_ptr<lcMesh> Mesh, QString Error);
-	void InheritPieceConnections(lcPieceData* PieceData);
+	bool PublishPieceDataMesh(lcPieceData* PieceData, std::unique_ptr<lcMesh> Mesh, lcConnections Connections, QString Error);
 	bool PublishSynthMesh(lcPiece* Piece, std::unique_ptr<lcMesh> Mesh, QString Error);
 
 	// Applies decoded pixels or a decode failure; upload scheduling and retries stay in the loader.
@@ -320,12 +327,13 @@ protected:
 
 	// Opens a resolved source on the reading thread, positioned at zero.
 	// Caller owns the file; archive replacement requires draining workers first.
-	lcResult<std::unique_ptr<lcFile>> OpenFile(const lcFileSource& Source);
+	lcResult<std::unique_ptr<lcFile>> OpenFile(const lcFileSource& Source) const;
 
 	// Loads an external project, rejecting recursive include cycles.
 	lcResult<Project*> LoadExternalProject(const QFileInfo& FileInfo, bool Preview, bool DeferModelMeshRequests);
 
 	// Discovers source entries before workers consume their metadata.
+	void LoadConnectionArchive();
 	bool OpenArchive(const QString& FileName, lcZipFileType ZipFileType);
 	bool OpenArchive(std::unique_ptr<lcFile> File, lcZipFileType ZipFileType);
 	bool OpenDirectory(const QDir& LibraryDir, bool ShowProgress);
@@ -340,10 +348,20 @@ protected:
 		Directory = 0x0002
 	};
 
+	struct lcArchiveCheckSum
+	{
+		qint64 OfficialSize;
+		qint64 OfficialLastModified;
+		qint64 UnofficialSize;
+		qint64 UnofficialLastModified;
+		quint32 ConnectionCrc = 0;
+		quint32 ConnectionEntryCount = 0;
+	};
+
 	// Reads/writes Qt-compressed caches with version, size and payload checksum validation.
-	// Archive caches also validate source archive sizes and modification times.
+	// Check parts archive sizes and timestamps, plus the connection index CRC and entry count.
 	bool ReadCacheFile(const QString& FileName, lcMemFile& CacheFile, CacheType Type);
-	static bool WriteCacheFile(const QString& FileName, const lcMemFile& CacheFile, CacheType Type, const qint64 (&ArchiveCheckSum)[4]);
+	static bool WriteCacheFile(const QString& FileName, const lcMemFile& CacheFile, CacheType Type, const lcArchiveCheckSum& ArchiveCheckSum);
 
 	// Restores/saves descriptions and patterned parent IDs in library index order.
 	bool LoadCacheIndex(const QString& FileName);
@@ -384,8 +402,11 @@ protected:
 	QDir mLibraryDir;
 	QString mLibraryPath;
 	std::unique_ptr<lcZipFile> mZipFiles[static_cast<int>(lcZipFileType::Count)];
+	std::unique_ptr<lcZipFile> mConnectionZipFile;
+	std::map<QString, quint32> mConnectionArchiveEntries;
 	std::vector<std::unique_ptr<lcLibrarySource>> mSources;
 	bool mHasUnofficial;
+	bool mReplacingLibrary = false;
 
 	// Captured before unofficial additions/overrides; custom libraries skip update checks.
 	int mOfficialPieceCount = 0;
@@ -408,15 +429,14 @@ protected:
 	QMutex mPrimitiveMutex;
 	QWaitCondition mPrimitiveLoaded;
 	std::unordered_map<QThread*, std::vector<lcLibraryPrimitive*>> mPrimitiveLoadStacks;
-	std::unordered_map<lcLibraryPrimitive*, lcLibraryPrimitive*> mPrimitiveDependencies;
 
 	// Normalized texture names mapped to disk paths or archive entry indices.
 	std::map<QString, QString> mTextureDiskEntries;
 	std::map<QString, int> mTextureArchiveEntries[static_cast<int>(lcZipFileType::Count)];
 
-	// Cache location and official/unofficial archive size/timestamp validation data.
+	// Cache location and official/unofficial/connection archive size/timestamp validation data.
 	QString mCachePath;
-	qint64 mArchiveCheckSum[4];
+	lcArchiveCheckSum mArchiveCheckSum{};
 	std::vector<QFuture<void>> mCacheWrites;
 
 	// Shared GPU buffers, placeholder geometry and deferred repacking state.

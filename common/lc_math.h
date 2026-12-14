@@ -162,6 +162,11 @@ public:
 		return std::isnan(x) || std::isnan(y) || std::isnan(z);
 	}
 
+	bool IsFinite() const
+	{
+		return std::isfinite(x) && std::isfinite(y) && std::isfinite(z);
+	}
+
 	void Normalize();
 	float Length() const;
 	float LengthSquared() const;
@@ -535,6 +540,11 @@ inline lcVector3 lcNormalize(const lcVector3& a)
 	lcVector3 Ret(a);
 	Ret.Normalize();
 	return Ret;
+}
+
+inline lcVector3 lcVector3Abs(const lcVector3& Vector)
+{
+	return lcVector3(fabsf(Vector.x), fabsf(Vector.y), fabsf(Vector.z));
 }
 
 inline float lcDot(const lcVector3& a, const lcVector3& b)

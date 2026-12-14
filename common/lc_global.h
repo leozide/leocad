@@ -18,6 +18,7 @@ typedef qptrdiff qsizetype;
 #include <QPrinter>
 #include <QPrintDialog>
 #include <QSaveFile>
+#include <QScopedValueRollback>
 #include <map>
 #include <vector>
 #include <array>
@@ -75,6 +76,7 @@ typedef quint32 lcStep;
 #define LC_VERSION_TEXT "26.09"
 
 // Forward declarations.
+class lcPiecesLibrary;
 class Project;
 class lcModel;
 enum class lcGeometryBoundsMode;
@@ -89,7 +91,6 @@ class lcModelHistory;
 class lcPieceData;
 class lcSynthInfo;
 class lcTrainTrackInfo;
-class lcConnectionInfo;
 typedef std::map<const lcPieceData*, std::map<int, int>> lcPartsList;
 struct lcModelPartsEntry;
 struct lcMinifig;

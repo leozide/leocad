@@ -2143,9 +2143,9 @@ bool lcBlenderPreferences::SettingsModified(bool Update, const QString& Module)
 	qreal _Width = 0.0, _Height = 0.0, _Scale = 0.0, _Value = 0.0, _OldValue = 0.0;
 	QString OldValue;
 
-	auto ItemChanged = [](qreal OldValue, qreal NewValue)
+	auto ItemChanged = [](qreal Old, qreal New)
 	{
-		return NewValue > OldValue || NewValue < OldValue;
+		return New > Old || New < Old;
 	};
 
 	if (ModuleMM)
@@ -3087,52 +3087,36 @@ void lcBlenderPreferences::SetModelSize(bool Update)
 
 	if (Model)
 	{
-		struct NativeImage
-		{
-			QImage RenderedImage;
-			QRect Bounds;
-		};
+		QImage RenderedImage = Project->GetMainModelImage(ImageWidth, ImageHeight);
 
-		std::vector<NativeImage> Images;
-		Images.push_back(NativeImage());
-		NativeImage& Image = Images.back();
-		Image.RenderedImage = Project->GetMainModelImage(ImageWidth, ImageHeight);
-
-		if (Image.RenderedImage.isNull())
+		if (RenderedImage.isNull())
 			return;
 
-		auto CalculateImageBounds = [](NativeImage& Image)
+		const int Width = RenderedImage.width();
+		const int Height = RenderedImage.height();
+
+		int MinX = Width;
+		int MinY = Height;
+		int MaxX = 0;
+		int MaxY = 0;
+
+		for (int x = 0; x < Width; x++)
 		{
-			QImage& RenderedImage = Image.RenderedImage;
-			int Width  = RenderedImage.width();
-			int Height = RenderedImage.height();
-
-			int MinX = Width;
-			int MinY = Height;
-			int MaxX = 0;
-			int MaxY = 0;
-
-			for (int x = 0; x < Width; x++)
+			for (int y = 0; y < Height; y++)
 			{
-				for (int y = 0; y < Height; y++)
+				if (qAlpha(RenderedImage.pixel(x, y)))
 				{
-					if (qAlpha(RenderedImage.pixel(x, y)))
-					{
-						MinX = qMin(x, MinX);
-						MinY = qMin(y, MinY);
-						MaxX = qMax(x, MaxX);
-						MaxY = qMax(y, MaxY);
-					}
+					MinX = qMin(x, MinX);
+					MinY = qMin(y, MinY);
+					MaxX = qMax(x, MaxX);
+					MaxY = qMax(y, MaxY);
 				}
 			}
+		}
 
-			Image.Bounds = QRect(QPoint(MinX, MinY), QPoint(MaxX, MaxY));
-		};
-
-		QtConcurrent::blockingMap(Images, CalculateImageBounds);
-
-		ImageWidth = Image.Bounds.width();
-		ImageHeight = Image.Bounds.height();
+		const QRect Bounds(QPoint(MinX, MinY), QPoint(MaxX, MaxY));
+		ImageWidth = Bounds.width();
+		ImageHeight = Bounds.height();
 	}
 
 	mSettingLabelList[Crop_Image_Label]->setText(QString("%1 (%2 x %3)").arg(CropImageLabel).arg(ImageWidth).arg(ImageHeight));

@@ -14,6 +14,9 @@ environment:
 matrix:
   fast_finish: true
 
+cache:
+  - build/library-cache/Library.zip -> tools/setup/library-sources.json, tools/setup/prepare_libraries.py
+
 for:
   -
     matrix:
@@ -25,6 +28,7 @@ for:
     - set PATH=C:\Qt\6.9\msvc2022_64\bin;%PATH%
     - git rev-parse --short HEAD > version.txt
     - set /p VERSION= < version.txt
+    - py -3 tools/setup/prepare_libraries.py
     - qmake -v
     - qmake -tp vc
 
@@ -37,9 +41,8 @@ for:
     - mkdir appdir
     - copy build\release\leocad.exe appdir
     - copy docs\readme.md appdir\readme.txt
-    - appveyor DownloadFile https://github.com/leozide/leocad/releases/download/v26.09/Library-26.08.zip -FileName library.zip
-    - 7z e library.zip
     - copy library.bin appdir\\library.bin
+    - copy shadow.bin appdir\shadow.bin
     - appveyor DownloadFile https://github.com/leozide/povray/releases/download/build1/povconsole32-sse2.exe -FileName appdir\povconsole32-sse2.exe
     - windeployqt appdir\leocad.exe
     - copy tools\setup\leocad.nsi .
@@ -72,6 +75,7 @@ for:
       - export TRAVIS_TAG=$APPVEYOR_REPO_TAG_NAME
       - export TRAVIS_REPO_SLUG=$APPVEYOR_REPO_NAME
       - export TRAVIS_COMMIT=$APPVEYOR_REPO_COMMIT
+      - python3 tools/setup/prepare_libraries.py
     
     build_script:
       - qmake PREFIX=/usr
@@ -79,10 +83,9 @@ for:
       
     after_build:
       - make install INSTALL_ROOT=AppDir
-      - appveyor DownloadFile https://github.com/leozide/leocad/releases/download/v26.09/Library-26.08.zip -FileName library.zip
-      - unzip library.zip
       - mkdir -p AppDir/usr/share/leocad
-      - mv library.bin AppDir/usr/share/leocad/library.bin
+      - cp library.bin AppDir/usr/share/leocad/library.bin
+      - cp shadow.bin AppDir/usr/share/leocad/shadow.bin
       - cp qt/leocad.desktop AppDir/leocad.desktop
       - cp tools/icon/256x256/apps/leocad.png AppDir/leocad.png
       - cp tools/setup/AppRun AppDir
@@ -116,8 +119,7 @@ for:
       - export TRAVIS_COMMIT=$APPVEYOR_REPO_COMMIT
       - appveyor DownloadFile https://github.com/leozide/povray/releases/download/build1/povray
       - chmod +x povray
-      - appveyor DownloadFile https://github.com/leozide/leocad/releases/download/v26.09/Library-26.08.zip -FileName library.zip
-      - unzip library.zip
+      - python3 tools/setup/prepare_libraries.py
      
     build_script:
       - qmake PREFIX=/usr QMAKE_APPLE_DEVICE_ARCHS="x86_64 arm64"
@@ -125,6 +127,7 @@ for:
     
     after_build:
       - cd build/release
+      - cp ../../docs/README.md LeoCAD.app/Contents/Resources/README.md
       - macdeployqt LeoCAD.app -dmg
       - mv LeoCAD.dmg LeoCAD-macOS-$(git rev-parse --short HEAD).dmg
       - 'curl -s -H "Authorization: token $GITHUB_TOKEN" https://api.github.com/repos/leozide/leocad/commits/master -o repo.txt' 

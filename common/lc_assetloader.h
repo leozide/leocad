@@ -48,6 +48,9 @@ public:
 	// Queue or promote decoding without waiting or acquiring a consumer reference.
 	void RequestTextureLoad(lcTexture* Texture, lcFileSource Source, lcLoadPriority LoadPriority);
 
+	// Drop unused texture work unless a worker has already taken the job.
+	void CancelTextureLoad(lcTexture* Texture);
+
 	// True while piece, texture, or generated-mesh requests or worker completions remain unsettled.
 	// Includes paused work and upload retries; deferred notifications alone do not count.
 	bool HasPendingWork();
@@ -94,6 +97,7 @@ private:
 		lcPieceDataRef PieceData;
 		lcPieceSourceSnapshot Source;
 		std::unique_ptr<lcMesh> StagedMesh;
+		lcConnections Connections;
 		bool EmptyGeometry = false;
 		bool SaveCache = false;
 		QString Error;
@@ -176,6 +180,9 @@ private:
 	void CompletePieceRequest(const std::shared_ptr<PieceRequest>& RequestedPiece);
 	void CompleteSynthRequest(const std::shared_ptr<SynthRequest>& RequestedSynth);
 
+	// Milliseconds until the next upload retry, or -1 if none is pending.
+	int NextRetryDelay() const;
+
 	// Sleep until a worker completion arrives or the next texture upload retry is due.
 	void WaitForCompletionOrRetry();
 
@@ -186,8 +193,8 @@ private:
 	// Remove a request; outstanding worker completions retain their load hold.
 	void DiscardPieceRequest(std::shared_ptr<PieceRequest> Request);
 
-	// Drop queued texture work and upload retries that have no remaining consumers.
-	void CancelUnusedTextureRequests();
+	// Returns false if a worker has already taken the job.
+	bool RemovePreparedJob(RequestBase* Request);
 
 	// Drain pending work and join workers during shutdown; completion does not imply success.
 	void WaitForAllWork();
@@ -198,6 +205,8 @@ private:
 	lcPiecesLibrary* const mLibrary;
 
 	// UI-thread scheduling state.
+	QElapsedTimer mClock;
+	QTimer mRetryTimer;
 	PieceRequestMap mPieceRequests;
 	TextureRequestMap mTextureRequests;
 	SynthRequestMap mSynthRequests;

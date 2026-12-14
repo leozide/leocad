@@ -9,6 +9,17 @@ lcTextureManager::~lcTextureManager()
 	Clear();
 }
 
+bool lcTextureManager::HasReferences() const
+{
+	QMutexLocker Lock(&mMutex);
+
+	for (const lcTexture* Texture : mTextures)
+		if (Texture->GetRefCount())
+			return true;
+
+	return false;
+}
+
 void lcTextureManager::Clear()
 {
 	QMutexLocker Lock(&mMutex);
@@ -111,15 +122,20 @@ lcTextureBuildResult lcTextureManager::DecodeTextureData(lcFile& File)
 	return Result;
 }
 
-void lcTextureManager::ReleaseTexture(lcTexture* Texture)
+int lcTextureManager::ReleaseTexture(lcTexture* Texture)
 {
 	QMutexLocker Lock(&mMutex);
 
-	if (Texture->Release() == 0 && Texture->IsTemporary())
+	if (Texture->Release())
+		return Texture->GetRefCount();
+
+	if (Texture->IsTemporary())
 	{
 		std::vector<lcTexture*>::iterator TextureIt = std::find(mTextures.begin(), mTextures.end(), Texture);
 		if (TextureIt != mTextures.end())
 			mTextures.erase(TextureIt);
 		delete Texture;
 	}
+
+	return 0;
 }

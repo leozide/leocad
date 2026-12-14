@@ -336,6 +336,9 @@ texture. CPU pixels, `HasImageData()`, and `!NeedsUpload()` do not establish
 readiness. The completion pump uploads through the global shared offscreen
 context without requiring the part to be drawn. Upload failures retry at most
 three times, with 50 ms and 200 ms delays; decoding failures settle immediately.
+Blocking waits and the UI timer use the same monotonic retry deadlines.
+The loader checks the earliest deadline after each wakeup and rearms the timer
+if a retry is still pending.
 Loader-decoded textures receive `LC_TEXTURE_MIPMAPS`.
 
 Textures use the same `Unloaded`, `Loading`, `Loaded`, and `Failed` readiness states
@@ -433,6 +436,9 @@ includes. `LoadPrimitive()` returns `lcResult<void>` with include errors and
 clears partial data on failure, so failed primitive builds cannot seed a later
 successful mesh with incomplete cached geometry.
 
+A thrown build exception follows the same completion path as a failed build.
+The worker that owns a failed primitive resets it and wakes waiting workers.
+
 Workers post results and wake the loader's completion event. `ProcessCompletions()`
 uses a 4 ms budget per pump, including texture retries, and always processes at least
 one item. An individual publication or upload is not preempted. Publication
@@ -521,8 +527,9 @@ Bulk library unload destroys external projects before remaining local identities
 and the shared library, so project teardown can safely release child references.
 
 Texture requests likewise hold a reference, and staged/published mesh sections
-hold their texture dependencies. Cancellation removes unused queued texture work
-without releasing another mesh's texture. Failed assets remain terminal while
+hold their texture dependencies. Releasing the last consumer removes prepared
+texture jobs and cancels upload retries. A running decode finishes privately.
+The UI discards its result before upload if no consumer remains. Failed assets remain terminal while
 retained; drawing does not retry them. Explicit invalidation or unloading can
 permit a later request.
 
@@ -725,7 +732,12 @@ dispatch without waiting for replacements or previously queued work to finish.
 Published ordinary meshes are rebuilt selectively using `HasStyleStud`, including
 flags propagated from nested includes; a style change does not indiscriminately
 invalidate every library mesh. Pending snapshots must still be refreshed so
-obsolete settings cannot publish later.
+obsolete settings cannot publish later. Rebuilding a mesh cancels any pending
+notification from its previous build.
+
+Both library load entry points reject reentrant replacement and replacement
+while any piece or texture is retained. This includes references held by pending
+work and deferred notifications until the UI processes them.
 Library reload and destruction destroy the loader before releasing sources,
 registries, or GL resources. The loader destructor calls its private
 `Shutdown()`, which stops dispatch, cancels pending work,

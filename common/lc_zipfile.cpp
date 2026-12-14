@@ -11,6 +11,9 @@
 #  define DEF_MEM_LEVEL  MAX_MEM_LEVEL
 #endif
 
+constexpr quint32 lcZip32BitSentinel = 0xffffffffU;
+constexpr quint16 lcZip16BitSentinel = 0xffffU;
+
 lcZipFile::lcZipFile()
 {
 	mModified = false;
@@ -221,10 +224,10 @@ bool lcZipFile::CheckFileCoherencyHeader(int FileIndex, quint32* SizeVar, quint6
 	if (mFile->ReadU32(&Number32, 1) != 1 || ((Number32 != FileInfo.crc) && ((Flags & 8)==0)))
 		return false;
 
-	if (mFile->ReadU32(&Number32, 1) != 1 || (Number32 != 0xffffffffU && (Number32 != FileInfo.compressed_size) && ((Flags & 8)==0)))
+	if (mFile->ReadU32(&Number32, 1) != 1 || (Number32 != lcZip32BitSentinel && (Number32 != FileInfo.compressed_size) && ((Flags & 8)==0)))
 		return false;
 
-	if (mFile->ReadU32(&Number32, 1) != 1 || (Number32 != 0xffffffffU && (Number32 != FileInfo.uncompressed_size) && ((Flags & 8)==0)))
+	if (mFile->ReadU32(&Number32, 1) != 1 || (Number32 != lcZip32BitSentinel && (Number32 != FileInfo.uncompressed_size) && ((Flags & 8)==0)))
 		return false;
 
 	if (mFile->ReadU16(&SizeFilename, 1) != 1 || SizeFilename != FileInfo.size_filename)
@@ -497,26 +500,26 @@ bool lcZipFile::ReadCentralDir()
 				// ZIP64 extra fields.
 				if (HeaderId == 0x0001)
 				{
-					if (FileInfo.uncompressed_size == (quint64)(unsigned long)-1)
+					if (FileInfo.uncompressed_size == lcZip32BitSentinel)
 					{
 						if (mFile->ReadU64(&FileInfo.uncompressed_size, 1) != 1)
 							return false;
 					}
 
-					if (FileInfo.compressed_size == (quint64)(unsigned long)-1)
+					if (FileInfo.compressed_size == lcZip32BitSentinel)
 					{
 						if (mFile->ReadU64(&FileInfo.compressed_size, 1) != 1)
 							return false;
 					}
 
-					if (FileInfo.offset_curfile == (quint64)-1)
+					if (FileInfo.offset_curfile == lcZip32BitSentinel)
 					{
 						// Relative Header offset.
 						if (mFile->ReadU64(&FileInfo.offset_curfile, 1) != 1)
 							return false;
 					}
 
-					if (FileInfo.disk_num_start == (quint16)-1)
+					if (FileInfo.disk_num_start == lcZip16BitSentinel)
 					{
 						// Disk Start Number.
 						if (mFile->ReadU32(&Number32, 1) != 1)
@@ -596,6 +599,9 @@ bool lcZipFile::ExtractFile(quint32 FileIndex, lcMemFile& File, quint32 MaxLengt
 	quint32 SizeLocalExtraField;
 	const lcZipFileInfo& FileInfo = mFiles[FileIndex];
 
+	if (FileInfo.uncompressed_size > lcZip32BitSentinel)
+		return false;
+
 	if (!CheckFileCoherencyHeader(FileIndex, &SizeVar, &OffsetLocalExtraField, &SizeLocalExtraField))
 		return false;
 
@@ -629,7 +635,7 @@ bool lcZipFile::ExtractFile(quint32 FileIndex, lcMemFile& File, quint32 MaxLengt
 
 	Stream.avail_in = (uInt)0;
 
-	quint32 Length = lcMin((quint32)FileInfo.uncompressed_size, MaxLength);
+	quint32 Length = lcMin(static_cast<quint32>(FileInfo.uncompressed_size), MaxLength);
 	File.SetLength(Length);
 	File.Seek(0, SEEK_SET);
 

@@ -51,6 +51,11 @@ void lcPlacementSolver::ConnectionPoint::Transform(const lcMatrix44& Transform)
 	Transverse = lcMul30(Transverse, Transform);
 }
 
+bool lcPlacementSolver::AreConnectionsMated(const lcConnection& First, const lcMatrix44& FirstTransform, const lcConnection& Second, const lcMatrix44& SecondTransform)
+{
+	return GetSnapCorrection(ConnectionPoint(First, FirstTransform), ConnectionPoint(Second, SecondTransform), true, std::nullopt, std::nullopt).has_value();
+}
+
 bool lcPlacementSolver::AreStudDirectionsAligned(const lcVector3& FirstDirection, const lcVector3& SecondDirection)
 {
 	// The male axis points out from its base and the receiver axis points in from its opening.

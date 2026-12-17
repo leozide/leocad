@@ -112,6 +112,8 @@ public:
 		const std::optional<lcVector4>& TrackPlane, const lcPlacementOptions& Options);
 	std::optional<lcPlacementResult> GetDragPlacement(const lcObjectRayTest& ObjectRayTest);
 
+	static bool AreConnectionsMated(const lcConnection& First, const lcMatrix44& FirstTransform, const lcConnection& Second, const lcMatrix44& SecondTransform);
+
 	bool IsConnectionPlacementCurrent(const lcModel& Model, const lcPieceData* InsertData) const;
 	void RefreshConnectionPlacement(const lcModel& Model, const lcPieceData* InsertData);
 	std::optional<lcMatrix44> GetConnectionSnapTransform(const lcModel& Model, const lcMatrix44& MovingToProposed,

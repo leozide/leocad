@@ -356,7 +356,7 @@ const lcCommand gCommands[] =
 		"",
 		""
 	},
-	// LC_EDIT_SELECT_SINGLE
+	// LC_EDIT_SELECTION_SINGLE
 	{
 		QT_TRANSLATE_NOOP("Action", "Edit.SelectSingle"),
 		QT_TRANSLATE_NOOP("Menu", "Single Selection"),
@@ -364,7 +364,7 @@ const lcCommand gCommands[] =
 		"",
 		""
 	},
-	// LC_EDIT_SELECT_PIECE
+	// LC_EDIT_SELECTION_PIECE
 	{
 		QT_TRANSLATE_NOOP("Action", "Edit.SelectPiece"),
 		QT_TRANSLATE_NOOP("Menu", "Piece Selection"),
@@ -372,7 +372,7 @@ const lcCommand gCommands[] =
 		"",
 		""
 	},
-	// LC_EDIT_SELECT_COLOR
+	// LC_EDIT_SELECTION_COLOR
 	{
 		QT_TRANSLATE_NOOP("Action", "Edit.SelectColor"),
 		QT_TRANSLATE_NOOP("Menu", "Color Selection"),
@@ -380,12 +380,28 @@ const lcCommand gCommands[] =
 		"",
 		""
 	},
-	// LC_EDIT_SELECT_PIECE_COLOR
+	// LC_EDIT_SELECTION_PIECE_COLOR
 	{
 		QT_TRANSLATE_NOOP("Action", "Edit.SelectPieceColor"),
 		QT_TRANSLATE_NOOP("Menu", "Piece and Color Selection"),
 		QT_TRANSLATE_NOOP("Status", "Select all pieces of the same type and color"),
 		"",
+		""
+	},
+	// LC_EDIT_SELECTION_ADJACENT
+	{
+		QT_TRANSLATE_NOOP("Action", "Edit.SelectAdjacent"),
+		QT_TRANSLATE_NOOP("Menu", "Adjacent Selection"),
+		QT_TRANSLATE_NOOP("Status", "Select the picked piece and pieces directly connected to it"),
+		QT_TRANSLATE_NOOP("WhatsThis", "<p><b>Adjacent Selection</b></p><p>Pick a piece to also select visible pieces connected directly to it.</p>"),
+		""
+	},
+	// LC_EDIT_SELECTION_CONNECTED
+	{
+		QT_TRANSLATE_NOOP("Action", "Edit.SelectConnected"),
+		QT_TRANSLATE_NOOP("Menu", "Connected Selection"),
+		QT_TRANSLATE_NOOP("Status", "Select the picked piece and all pieces connected to it"),
+		QT_TRANSLATE_NOOP("WhatsThis", "<p><b>Connected Selection</b></p><p>Pick a piece to also select every visible piece connected to it, directly or through other pieces.</p>"),
 		""
 	},
 	// LC_EDIT_TRANSFORM_RELATIVE
@@ -1332,7 +1348,7 @@ const lcCommand gCommands[] =
 		"",
 		"Ctrl+W"
 	},
-	// LC_VIEW_SHADE_WIREFRAME
+	// LC_VIEW_SHADING_WIREFRAME
 	{
 		QT_TRANSLATE_NOOP("Action", "View.Shade.Wireframe"),
 		QT_TRANSLATE_NOOP("Menu", "&Wireframe"),
@@ -1340,7 +1356,7 @@ const lcCommand gCommands[] =
 		"",
 		""
 	},
-	// LC_VIEW_SHADE_FLAT
+	// LC_VIEW_SHADING_FLAT
 	{
 		QT_TRANSLATE_NOOP("Action", "View.Shade.Flat"),
 		QT_TRANSLATE_NOOP("Menu", "&Flat Shading"),
@@ -1348,7 +1364,7 @@ const lcCommand gCommands[] =
 		"",
 		""
 	},
-	// LC_VIEW_SHADE_DEFAULT_LIGHTS
+	// LC_VIEW_SHADING_DEFAULT_LIGHTS
 	{
 		QT_TRANSLATE_NOOP("Action", "View.Shade.DefaultLights"),
 		QT_TRANSLATE_NOOP("Menu", "&Default Lights"),
@@ -1604,7 +1620,7 @@ const lcCommand gCommands[] =
 		"",
 		""
 	},
-	//  LC_PIECE_VIEW_SELECTED_MODEL
+	// LC_PIECE_VIEW_SELECTED_MODEL
 	{
 		QT_TRANSLATE_NOOP("Action", "Piece.ViewSelectedModel"),
 		QT_TRANSLATE_NOOP("Menu", "Open Selected Model"),

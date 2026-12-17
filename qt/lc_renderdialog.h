@@ -11,7 +11,8 @@ enum class lcRenderDialogMode
 {
 	RenderPOVRay,
 	RenderBlender,
-	OpenInBlender
+	OpenInBlender,
+	RenderEyesight
 };
 
 #if !LC_DISABLE_RENDER_DIALOG
@@ -83,12 +84,25 @@ protected:
 	QString GetStdOutFileName() const;
 	QString GetStdErrFileName() const;
 	QString GetPOVFileName() const;
+	QString GetEyesightModelFileName() const;
+	QString GetEyesightImageFileName() const;
+	QString GetEyesightPreviewFileName() const;
+	QString GetEyesightLDrawPath() const;
+	QString GetEyesightDefaultLDrawPath() const;
 	QString ReadStdErr(bool& Error) const;
-	void RenderPOVRay();
-	void RenderBlender();
+	void PopulateCameras();
+	void StartRenderCamera();
+	void FinishRender();
+	void RenderPOVRay(const lcCamera* Camera);
+	void RenderBlender(const lcCamera* Camera);
+	void RenderEyesight(const lcCamera& Camera);
+	void UpdatePOVRayPreview(bool ProcessFinished);
+	void UpdateEyesightPreview();
+	void UpdateEyesightRenderButton();
+	void ResetEyesightRun();
 	void CloseProcess();
 	bool PromptCancel();
-	void ShowResult();
+	bool ShowResult();
 
 	QTimer mUpdateTimer;
 	QElapsedTimer mRenderTime;
@@ -108,12 +122,21 @@ protected:
 	int mPreviewWidth;
 	int mPreviewHeight;
 	lcRenderDialogMode mDialogMode;
-	int mBlendProgValue;
-	int mBlendProgMax;
 	double mScale;
 	QString mDataPath;
+	std::vector<std::unique_ptr<lcCamera>> mRenderCameras;
+	QStringList mRenderOutputFiles;
+	int mRenderCameraIndex = 0;
+	QTemporaryDir mRenderDirectory;
+	QString mBlenderRenderModel;
+	bool mBlenderOverwriteImages = true;
 
 	Ui::lcRenderDialog* ui;
+
+private:
+	bool PrepareBlenderRenderPreferences(const QString& ConfigFile, const QString& PreferencesFile, const QString& ImportModule);
+	bool WriteNewBlenderImage(const QString& FileName, const QImage& Image);
+	void WarnBlenderOutputExists(const QString& FileName);
 };
 
 #else

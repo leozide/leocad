@@ -16038,6 +16038,50 @@ Nicht unterstützte Grafikkarten verwenden Gesichtstönung und farbige Kanten.</
         <source>Render the main model with POV-Ray.</source>
         <translation type="unfinished" />
     </message>
+    <message>
+        <source>Camera:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose the view to render.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&lt;p&gt;&lt;b&gt;Camera&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Current View uses the active view&apos;s camera. Choose a camera from the main model to render that view. All Cameras renders the main model once per camera and numbers the output files in camera order.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not create temporary files for rendering.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Camera %1/%2 (%3): %p%</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not create a temporary Blender model in &apos;%1&apos;.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not copy the Blender render preferences.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not set the camera in the Blender render preferences.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Current View</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>All Cameras (%1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The output file &apos;%1&apos; already exists. Enable Overwrite Image in the Blender settings to replace it.</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>lcSelectByColorDialog</name>

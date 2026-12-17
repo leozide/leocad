@@ -289,6 +289,7 @@ SOURCES += \
 	qt/lc_qpreferencesdialog.cpp \
 	qt/lc_qpropertiesdialog.cpp \
 	qt/lc_qutils.cpp \
+	qt/lc_eyesightsettings.cpp \
 	qt/lc_renderdialog.cpp \
 	qt/qtmain.cpp
 HEADERS += \
@@ -380,6 +381,7 @@ HEADERS += \
 	qt/lc_qpreferencesdialog.h \
 	qt/lc_qpropertiesdialog.h \
 	qt/lc_qutils.h \
+	qt/lc_eyesightsettings.h \
 	qt/lc_renderdialog.h
 FORMS += \
 	common/lc_aboutdialog.ui \

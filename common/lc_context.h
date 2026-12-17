@@ -56,6 +56,13 @@ enum class lcMaterialType
 	FakeLitColor,
 	FakeLitTextureDecal,
 	OutlineComposite,
+	DioramaColor,
+	DioramaTextureDecal,
+	DioramaDepth,
+	DioramaGround,
+	DioramaAO,
+	DioramaAOBlur,
+	DioramaDoF,
 	Count
 };
 
@@ -83,6 +90,13 @@ struct lcProgram
 	GLint HighlightParamsLocation;
 	GLint OutlineParamsLocation;
 	GLint TextHaloColorLocation;
+	GLint SunDirectionLocation;
+	GLint ShadowMatrixLocation;
+	GLint ShadowParamsLocation;
+	GLint InverseProjectionMatrixLocation;
+	GLint ScreenParamsLocation;
+	GLint AOParamsLocation;
+	GLint DoFParamsLocation;
 };
 
 enum class lcPolygonOffset
@@ -171,6 +185,17 @@ public:
 	{
 		return SupportsMaterial(lcMaterialType::FakeLitColor) && SupportsMaterial(lcMaterialType::FakeLitTextureDecal);
 	}
+
+	static bool SupportsDiorama()
+	{
+		return SupportsMaterial(lcMaterialType::DioramaColor) && SupportsMaterial(lcMaterialType::DioramaTextureDecal);
+	}
+
+	void PrepareDiorama(const lcScene& Scene);
+	void FinishDiorama();
+
+	// SceneFramebuffer is null when drawing to the widget.
+	void ApplyDioramaDepthOfField(const lcScene& Scene, QOpenGLFramebufferObject* SceneFramebuffer, const lcVector3& FocusPoint, float Strength);
 
 	static bool SupportsSelectionOutline();
 	int GetMaxTextureSize();
@@ -330,6 +355,42 @@ protected:
 	bool mViewProjectionMatrixDirty;
 	bool mHighlightParamsDirty;
 	bool mOutlineParamsDirty;
+
+	struct lcSavedState
+	{
+		GLint Framebuffer;
+		GLint Viewport[4];
+		lcMatrix44 WorldMatrix;
+		lcMatrix44 ViewMatrix;
+		lcMatrix44 ProjectionMatrix;
+		float LineWidth;
+	};
+
+	lcSavedState SaveState();
+	void RestoreState(const lcSavedState& State);
+	bool UpdateDioramaFramebuffer(std::unique_ptr<QOpenGLFramebufferObject>& Framebuffer, const QSize& Size);
+	void PrepareDioramaShadows(const lcScene& Scene, const lcBoundingBox& Bounds);
+	void PrepareDioramaAmbientOcclusion(const lcScene& Scene, const lcBoundingBox& Bounds);
+	void DrawDioramaPass(lcMaterialType MaterialType, GLuint Texture);
+
+	std::unique_ptr<QOpenGLFramebufferObject> mShadowFramebuffer;
+	std::unique_ptr<QOpenGLFramebufferObject> mViewDepthFramebuffer;
+	std::unique_ptr<QOpenGLFramebufferObject> mAOFramebuffer;
+	std::unique_ptr<QOpenGLFramebufferObject> mAOBlurFramebuffer;
+	std::unique_ptr<QOpenGLFramebufferObject> mDoFFramebuffer;
+	QOpenGLContext* mDioramaGLContext = nullptr;
+	bool mViewDepthValid = false;
+	bool mDioramaParamsDirty = true;
+	lcMatrix44 mShadowMatrix = lcMatrix44Identity();
+	lcVector4 mShadowParams = lcVector4(0.0f, 0.0f, 0.0f, 0.0f);
+	lcMatrix44 mInverseProjectionMatrix = lcMatrix44Identity();
+	lcVector4 mScreenParams = lcVector4(0.0f, 0.0f, 0.0f, 0.0f);
+	lcVector4 mAOParams = lcVector4(0.0f, 0.0f, 0.0f, 0.0f);
+	lcVector4 mDoFParams = lcVector4(0.0f, 0.0f, 0.0f, 0.0f);
+
+	static constexpr int ShadowTextureUnit = 2;
+	static constexpr int AOTextureUnit = 3;
+	static constexpr int ShadowMapSize = 2048;
 
 	static std::unique_ptr<QOpenGLContext> mOffscreenContext;
 	static std::unique_ptr<QOffscreenSurface> mOffscreenSurface;

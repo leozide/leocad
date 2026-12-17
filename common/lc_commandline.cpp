@@ -240,6 +240,8 @@ bool lcCommandLineOptions::ParseImageOption(const QString& Option, QStringList& 
 				mShadingMode = lcShadingMode::DefaultLights;
 			else if (ShadingString == QLatin1String("full"))
 				mShadingMode = lcShadingMode::Full;
+			else if (ShadingString == QLatin1String("diorama"))
+				mShadingMode = lcShadingMode::Diorama;
 			else
 			{
 				mStdErr += tr("Invalid parameter value specified for the '%1' option: '%2'.\n").arg(Option, ShadingString);
@@ -653,7 +655,7 @@ void lcCommandLineOptions::AppendHelp()
 	mStdOut += tr("  --highlight: Highlight pieces in the steps they appear.\n");
 	mStdOut += tr("  --no-highlight: Do not highlight pieces in the steps they appear.\n");
 	mStdOut += tr("  --highlight-color <RRGGBB|RRGGBBAA|transparent>: Rendering color for highlighted pieces; enables highlighting.\n");
-	mStdOut += tr("  --shading <mode>: Select shading mode for rendering (wireframe, flat, default, full).\n");
+	mStdOut += tr("  --shading <mode>: Select shading mode for rendering (wireframe, flat, default, full, diorama).\n");
 	mStdOut += tr("  --line-width <width>: Set the width of the edge lines (0 to 10).\n");
 	mStdOut += tr("  --aa-samples <samples>: Anti-aliasing sample size (1, 2, 4, or 8).\n");
 	mStdOut += tr("  -ss, --stud-style <style>: Set the stud style (0=Plain, 1=Thin Lines Logo, 2=Outline Logo, 3=Sharp Top Logo, 4=Rounded Top Logo, 5=Flattened Logo, 6=High Contrast, 7=High Contrast with Logo).\n");

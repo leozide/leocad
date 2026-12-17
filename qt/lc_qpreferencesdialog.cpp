@@ -60,6 +60,8 @@ lcPreferencesDialog::lcPreferencesDialog(QWidget* Parent, lcPreferencesDialogOpt
 	connect(ui->ConditionalLinesCheckBox, &QCheckBox::toggled, this, &lcPreferencesDialog::ConditionalLinesCheckBoxToggled);
 	connect(ui->LineWidthSlider, QOverload<int>::of(&QSlider::valueChanged), this, &lcPreferencesDialog::LineWidthSliderValueChanged);
 	connect(ui->MeshLODSlider, QOverload<int>::of(&QSlider::valueChanged), this, &lcPreferencesDialog::MeshLODSliderValueChanged);
+	connect(ui->ShadingMode, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &lcPreferencesDialog::ShadingModeCurrentIndexChanged);
+	connect(ui->DioramaDepthOfFieldSlider, QOverload<int>::of(&QSlider::valueChanged), this, &lcPreferencesDialog::DioramaDepthOfFieldSliderValueChanged);
 	connect(ui->FadeSteps, &QCheckBox::toggled, this, &lcPreferencesDialog::FadeStepsToggled);
 	connect(ui->HighlightNewParts, &QCheckBox::toggled, this, &lcPreferencesDialog::HighlightNewPartsToggled);
 	connect(ui->gridStuds, &QCheckBox::toggled, this, &lcPreferencesDialog::GridStudsToggled);
@@ -177,6 +179,11 @@ lcPreferencesDialog::lcPreferencesDialog(QWidget* Parent, lcPreferencesDialogOpt
 	ui->MeshLODSlider->setRange(0, 1500.0f / mMeshLODMultiplier);
 	ui->MeshLODSlider->setValue(mOptions->Preferences.mMeshLODDistance / mMeshLODMultiplier);
 
+	ui->DioramaDepthOfFieldSlider->setRange(0, DioramaDepthOfFieldMaximum / DioramaDepthOfFieldStep);
+	ui->DioramaDepthOfFieldSlider->setPageStep(5);
+	ui->DioramaDepthOfFieldSlider->setValue(qBound(0, mOptions->Preferences.mDioramaDepthOfField, DioramaDepthOfFieldMaximum) / DioramaDepthOfFieldStep);
+	ui->DioramaSeams->setChecked(mOptions->Preferences.mDioramaSeams);
+
 	ui->FadeSteps->setChecked(mOptions->Preferences.mFadeSteps);
 	ui->HighlightNewParts->setChecked(mOptions->Preferences.mHighlightNewParts);
 	ui->gridStuds->setChecked(mOptions->Preferences.mDrawGridStuds);
@@ -243,12 +250,38 @@ lcPreferencesDialog::lcPreferencesDialog(QWidget* Parent, lcPreferencesDialogOpt
 
 	ui->studStyleCombo->setCurrentIndex(static_cast<int>(mOptions->StudStyle));
 
-	ui->ShadingMode->setCurrentIndex(static_cast<int>(mOptions->Preferences.mShadingMode));
+	switch (mOptions->Preferences.mShadingMode)
+	{
+	case lcShadingMode::Wireframe:
+		ui->ShadingMode->setCurrentIndex(ShadingModeWireframeIndex);
+		break;
+
+	case lcShadingMode::Flat:
+		ui->ShadingMode->setCurrentIndex(ShadingModeFlatIndex);
+		break;
+
+	case lcShadingMode::DefaultLights:
+	case lcShadingMode::Full:
+		ui->ShadingMode->setCurrentIndex(ShadingModeDefaultLightsIndex);
+		break;
+
+	case lcShadingMode::Diorama:
+		ui->ShadingMode->setCurrentIndex(ShadingModeDioramaIndex);
+		break;
+	}
+
+	if (!lcContext::SupportsDiorama())
+	{
+		QStandardItemModel* ShadingModel = qobject_cast<QStandardItemModel*>(ui->ShadingMode->model());
+		QStandardItem* DioramaItem = ShadingModel->item(ShadingModeDioramaIndex);
+		DioramaItem->setEnabled(false);
+		DioramaItem->setToolTip(tr("Diorama is unavailable: its shaders could not be compiled on this graphics driver."));
+	}
 
 	if (!lcContext::SupportsDefaultLights())
 	{
 		QStandardItemModel* ShadingModel = qobject_cast<QStandardItemModel*>(ui->ShadingMode->model());
-		QStandardItem* DefaultLightsItem = ShadingModel->item(static_cast<int>(lcShadingMode::DefaultLights));
+		QStandardItem* DefaultLightsItem = ShadingModel->item(ShadingModeDefaultLightsIndex);
 		DefaultLightsItem->setEnabled(false);
 
 		const QString Message = tr("Default Lights is unavailable. Flat shading is used instead.");
@@ -331,6 +364,8 @@ lcPreferencesDialog::lcPreferencesDialog(QWidget* Parent, lcPreferencesDialogOpt
 	EdgeLinesToggled();
 	LineWidthSliderValueChanged();
 	MeshLODSliderValueChanged();
+	ShadingModeCurrentIndexChanged();
+	DioramaDepthOfFieldSliderValueChanged();
 	FadeStepsToggled();
 	HighlightNewPartsToggled();
 	GridStudsToggled();
@@ -405,6 +440,8 @@ void lcPreferencesDialog::accept()
 	mOptions->Preferences.mLineWidth = mLineWidthRange[0] + static_cast<float>(ui->LineWidthSlider->value()) * mLineWidthGranularity;
 	mOptions->Preferences.mAllowLOD = ui->MeshLOD->isChecked();
 	mOptions->Preferences.mMeshLODDistance = ui->MeshLODSlider->value() * mMeshLODMultiplier;
+	mOptions->Preferences.mDioramaDepthOfField = ui->DioramaDepthOfFieldSlider->value() * DioramaDepthOfFieldStep;
+	mOptions->Preferences.mDioramaSeams = ui->DioramaSeams->isChecked();
 	mOptions->Preferences.mFadeSteps = ui->FadeSteps->isChecked();
 	mOptions->Preferences.mHighlightNewParts = ui->HighlightNewParts->isChecked();
 
@@ -432,7 +469,26 @@ void lcPreferencesDialog::accept()
 		break;
 	}
 
-	mOptions->Preferences.mShadingMode = (lcShadingMode)ui->ShadingMode->currentIndex();
+	switch (ui->ShadingMode->currentIndex())
+	{
+	case ShadingModeWireframeIndex:
+		mOptions->Preferences.mShadingMode = lcShadingMode::Wireframe;
+		break;
+
+	case ShadingModeFlatIndex:
+		mOptions->Preferences.mShadingMode = lcShadingMode::Flat;
+		break;
+
+	case ShadingModeDioramaIndex:
+		mOptions->Preferences.mShadingMode = lcShadingMode::Diorama;
+		break;
+
+	default:
+		// Full is listed as Default Lights.
+		if (mOptions->Preferences.mShadingMode != lcShadingMode::Full)
+			mOptions->Preferences.mShadingMode = lcShadingMode::DefaultLights;
+		break;
+	}
 
 	if (ui->HighlightRenderMode->isEnabled())
 		mOptions->Preferences.mHighlightRenderMode = static_cast<lcHighlightRenderMode>(ui->HighlightRenderMode->currentIndex());
@@ -714,6 +770,26 @@ void lcPreferencesDialog::MeshLODSliderValueChanged()
 {
 	float Value = ui->MeshLODSlider->value() * mMeshLODMultiplier;
 	ui->MeshLODLabel->setText(lcFormatIntegerLocalized(static_cast<int>(Value), locale()));
+}
+
+void lcPreferencesDialog::ShadingModeCurrentIndexChanged()
+{
+	const bool Diorama = ui->ShadingMode->currentIndex() == ShadingModeDioramaIndex;
+
+	ui->DioramaDepthOfFieldLabel->setEnabled(Diorama);
+	ui->DioramaDepthOfFieldSlider->setEnabled(Diorama);
+	ui->DioramaDepthOfFieldValueLabel->setEnabled(Diorama);
+	ui->DioramaSeams->setEnabled(Diorama);
+}
+
+void lcPreferencesDialog::DioramaDepthOfFieldSliderValueChanged()
+{
+	const int Value = ui->DioramaDepthOfFieldSlider->value() * DioramaDepthOfFieldStep;
+
+	if (Value == 0)
+		ui->DioramaDepthOfFieldValueLabel->setText(tr("Off"));
+	else
+		ui->DioramaDepthOfFieldValueLabel->setText(locale().toString(Value) + locale().percent());
 }
 
 void lcPreferencesDialog::FadeStepsToggled()

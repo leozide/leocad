@@ -76,6 +76,8 @@ private slots:
 	void ConditionalLinesCheckBoxToggled();
 	void LineWidthSliderValueChanged();
 	void MeshLODSliderValueChanged();
+	void ShadingModeCurrentIndexChanged();
+	void DioramaDepthOfFieldSliderValueChanged();
 	void FadeStepsToggled();
 	void HighlightNewPartsToggled();
 	void GridStudsToggled();
@@ -116,4 +118,11 @@ private:
 	float mLineWidthRange[2];
 	float mLineWidthGranularity;
 	static constexpr float mMeshLODMultiplier = 25.0f;
+	static constexpr int DioramaDepthOfFieldStep = 10;
+	static constexpr int DioramaDepthOfFieldMaximum = 200;
+
+	static constexpr int ShadingModeWireframeIndex = 0;
+	static constexpr int ShadingModeFlatIndex = 1;
+	static constexpr int ShadingModeDefaultLightsIndex = 2;
+	static constexpr int ShadingModeDioramaIndex = 3;
 };

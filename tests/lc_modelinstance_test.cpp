@@ -4307,6 +4307,17 @@ void lcModelInstanceTests::CompletedExportEvaluatesExternalModels()
 	External->GetPieces()[0]->mPieceData->SetMesh(Mesh);
 	External->GetPieces()[0]->mPieceData->mState = lcAssetState::Loaded;
 
+	External->SetActive(true);
+	lcPiece* Leaf = External->GetPieces()[0].get();
+	const lcVector3 CachedPosition(20, 0, 0);
+	Leaf->mModelWorld.SetTranslation(CachedPosition);
+
+	const QString DocumentName = Directory.filePath("document.ldr");
+	QVERIFY(Host.ExportModel(DocumentName, Host.GetMainModel()));
+	QFile DocumentFile(DocumentName);
+	QVERIFY(DocumentFile.open(QIODevice::ReadOnly));
+	QVERIFY(DocumentFile.readAll().contains("1 16 20 0 0 1 0 0 0 1 0 0 0 1 missing.dat"));
+
 	const QString ExportName = Directory.filePath("completed.ldr");
 	QVERIFY(Host.ExportMainModel(ExportName));
 
@@ -4315,7 +4326,8 @@ void lcModelInstanceTests::CompletedExportEvaluatesExternalModels()
 	QVERIFY(ExportFile.readAll().contains("1 16 100 0 0 1 0 0 0 1 0 0 0 1 missing.dat"));
 	QCOMPARE(External->GetCurrentStep(), lcStep(1));
 	QCOMPARE(External->GetEvaluatedStep(), lcStep(1));
-	QCOMPARE(External->GetPieces()[0]->mModelWorld.GetTranslation().x, 0.0f);
+	QCOMPARE(Leaf->GetWorldMatrix().GetTranslation(), CachedPosition);
+	QVERIFY(External->IsActive());
 
 	const QString OBJName = Directory.filePath("completed.obj");
 	QVERIFY(Host.ExportWavefront(OBJName));
@@ -4323,6 +4335,8 @@ void lcModelInstanceTests::CompletedExportEvaluatesExternalModels()
 	QVERIFY(OBJFile.open(QIODevice::ReadOnly));
 	QVERIFY(OBJFile.readAll().contains("v 90.00 "));
 	QCOMPARE(External->GetEvaluatedStep(), lcStep(1));
+
+	QCOMPARE(Leaf->GetWorldMatrix().GetTranslation(), CachedPosition);
 
 	const QString ColladaName = Directory.filePath("completed.dae");
 	QFile ColladaFile(ColladaName);

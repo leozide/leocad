@@ -1887,9 +1887,6 @@ std::vector<lcModelPartsEntry> Project::GetModelParts()
 
 	mModels[0]->WaitForAssets();
 
-	// Export completed geometry without changing which models are being edited.
-	lcScopedModelExportState ExportState(mModels);
-
 	mModels[0]->GetModelParts(lcMatrix44Identity(), gDefaultColor, ModelParts);
 
 	ModelParts.erase(std::remove_if(ModelParts.begin(), ModelParts.end(), [](const lcModelPartsEntry& ModelPart)
@@ -2196,8 +2193,6 @@ lcResult<void> Project::ExportMainModel(const QString& FileName)
 		return lcUnexpected(tr("Nothing to export."));
 
 	Model->WaitForAssets();
-
-	lcScopedModelExportState ExportState(mModels);
 
 	const lcResult<QByteArray> Bytes = SerializeModel(Model, false, 0, lcModelSaveMode::CompletedModel);
 

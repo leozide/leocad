@@ -720,7 +720,10 @@ void lcModel::SaveLDraw(QTextStream& Stream, bool SelectedOnly, lcStep LastStep,
 			}
 		}
 
-		Piece->SaveLDraw(Stream);
+		if (SaveMode == lcModelSaveMode::CompletedModel)
+			Piece->SaveLDraw(Stream, Piece->GetWorldMatrixAtStep(LC_STEP_MAX));
+		else
+			Piece->SaveLDraw(Stream, Piece->GetWorldMatrix());
 
 		if (Piece->mPieceData->GetSynthInfo())
 			Stream << QLatin1String("0 !LEOCAD SYNTH END\r\n");

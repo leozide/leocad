@@ -72,7 +72,7 @@ public:
 	quint32 GetAllowedTransforms() const override;
 	lcVector3 GetSectionPosition(quint32 Section) const override;
 
-	void SaveLDraw(QTextStream& Stream) const;
+	void SaveLDraw(QTextStream& Stream, const lcMatrix44& WorldMatrix) const;
 	bool ParseLDrawLine(QTextStream& Stream);
 
 	void SetFileLine(int Line)

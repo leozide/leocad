@@ -145,7 +145,7 @@ void lcPiece::UpdateID()
 	mID = mPieceData->mFileName;
 }
 
-void lcPiece::SaveLDraw(QTextStream& Stream) const
+void lcPiece::SaveLDraw(QTextStream& Stream, const lcMatrix44& WorldMatrix) const
 {
 	const QLatin1String LineEnding("\r\n");
 
@@ -173,7 +173,7 @@ void lcPiece::SaveLDraw(QTextStream& Stream) const
 
 	Stream << "1 " << mColorCode << ' ';
 
-	const float* Matrix = mModelWorld.GetFloats();
+	const float* Matrix = WorldMatrix.GetFloats();
 	const float Numbers[12] = { Matrix[12], -Matrix[14], Matrix[13], Matrix[0], -Matrix[8], Matrix[4], -Matrix[2], Matrix[10], -Matrix[6], Matrix[1], -Matrix[9], Matrix[5] };
 
 	for (int NumberIdx = 0; NumberIdx < 12; NumberIdx++)
@@ -1324,10 +1324,12 @@ void lcPiece::GetModelParts(const lcMatrix44& WorldMatrix, int DefaultColorIndex
 	if (ColorIndex == gDefaultColor)
 		ColorIndex = DefaultColorIndex;
 
+	const lcMatrix44 ModelWorldMatrix = lcMul(GetWorldMatrixAtStep(LC_STEP_MAX), WorldMatrix);
+
 	if (!mMesh || mPieceData->mState != lcAssetState::Loaded)
-		mPieceData->GetModelParts(lcMul(mModelWorld, WorldMatrix), ColorIndex, ModelParts);
+		mPieceData->GetModelParts(ModelWorldMatrix, ColorIndex, ModelParts);
 	else
-		ModelParts.emplace_back(lcModelPartsEntry{ lcMul(mModelWorld, WorldMatrix), mPieceData.Get(), mMesh, ColorIndex });
+		ModelParts.emplace_back(lcModelPartsEntry{ ModelWorldMatrix, mPieceData.Get(), mMesh, ColorIndex });
 }
 
 const lcBoundingBox& lcPiece::GetBoundingBox() const

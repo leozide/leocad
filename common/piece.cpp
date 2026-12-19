@@ -931,29 +931,7 @@ void lcPiece::AddSubModelRenderMeshes(lcScene* Scene, const lcMatrix44& WorldMat
 		Scene->AddInterfaceObject(this);
 }
 
-void lcPiece::SubModelCompareBoundingBox(const lcMatrix44& WorldMatrix, lcVector3& Min, lcVector3& Max) const
-{
-	const lcMatrix44 ModelWorldMatrix = lcMul(mModelWorld, WorldMatrix);
-	lcMesh* Mesh = GetDisplayMesh();
-
-	if (!Mesh || mPieceData->IsLoading())
-	{
-		mPieceData->CompareBoundingBox(ModelWorldMatrix, Min, Max);
-		return;
-	}
-
-	lcVector3 Points[8];
-	lcGetBoxCorners(Mesh->mBoundingBox, Points);
-
-	for (const lcVector3& Corner : Points)
-	{
-		const lcVector3 Point = lcMul31(Corner, ModelWorldMatrix);
-		Min = lcMin(Point, Min);
-		Max = lcMax(Point, Max);
-	}
-}
-
-void lcPiece::SubModelAddBoundingBoxPoints(const lcMatrix44& WorldMatrix, std::vector<lcVector3>& Points, lcGeometryBoundsMode Mode) const
+void lcPiece::AddBoundingBoxPoints(const lcMatrix44& WorldMatrix, std::vector<lcVector3>& Points, lcGeometryBoundsMode Mode) const
 {
 	if (Mode == lcGeometryBoundsMode::AvailableOnly && mPieceData->GetSynthInfo() && !HasGeneratedMesh())
 		return;
@@ -961,16 +939,15 @@ void lcPiece::SubModelAddBoundingBoxPoints(const lcMatrix44& WorldMatrix, std::v
 	lcMesh* Mesh = GetDisplayMesh();
 
 	if (!Mesh || mPieceData->IsLoading())
-		mPieceData->AddSubModelBoundingBoxPoints(lcMul(mModelWorld, WorldMatrix), Points, Mode);
+		mPieceData->AddSubModelBoundingBoxPoints(WorldMatrix, Points, Mode);
 	else
 	{
 		lcVector3 BoxPoints[8];
-		const lcMatrix44 ModelWorldMatrix = lcMul(mModelWorld, WorldMatrix);
 
 		lcGetBoxCorners(Mesh->mBoundingBox, BoxPoints);
 
 		for (int i = 0; i < 8; i++)
-			Points.emplace_back(lcMul31(BoxPoints[i], ModelWorldMatrix));
+			Points.emplace_back(lcMul31(BoxPoints[i], WorldMatrix));
 	}
 }
 
@@ -1342,25 +1319,25 @@ const lcBoundingBox& lcPiece::GetBoundingBox() const
 		return Mesh->mBoundingBox;
 }
 
-void lcPiece::CompareBoundingBox(lcVector3& Min, lcVector3& Max) const
+void lcPiece::CompareBoundingBox(const lcMatrix44& WorldMatrix, lcVector3& Min, lcVector3& Max) const
 {
 	lcMesh* Mesh = GetDisplayMesh();
 
 	if (!Mesh || mPieceData->IsLoading())
-		mPieceData->CompareBoundingBox(mModelWorld, Min, Max);
-	else
 	{
-		lcVector3 Points[8];
+		mPieceData->CompareBoundingBox(WorldMatrix, Min, Max);
+		return;
+	}
 
-		lcGetBoxCorners(Mesh->mBoundingBox, Points);
+	lcVector3 Points[8];
+	lcGetBoxCorners(Mesh->mBoundingBox, Points);
 
-		for (int i = 0; i < 8; i++)
-		{
-			const lcVector3 Point = lcMul31(Points[i], mModelWorld);
+	for (const lcVector3& Corner : Points)
+	{
+		const lcVector3 Point = lcMul31(Corner, WorldMatrix);
 
-			Min = lcMin(Point, Min);
-			Max = lcMax(Point, Max);
-		}
+		Min = lcMin(Point, Min);
+		Max = lcMax(Point, Max);
 	}
 }
 

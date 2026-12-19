@@ -657,7 +657,7 @@ void Project::ShowModelListDialog()
 		gMainWindow->GetPreviewWidget()->RefreshDescription();
 
 	for (lcModel* Model : ChangedModels)
-		Model->RefreshPreview();
+		Model->UpdateReferencedModels();
 }
 
 std::vector<const Project*> Project::GetDependencies() const

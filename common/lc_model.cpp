@@ -374,7 +374,7 @@ void lcModel::CreatePieceData(Project* Project)
 		UpdateAllViews();
 
 		if (!Project->DefersModelMeshRequests())
-			RefreshPreview();
+			UpdateReferencedModels();
 	}
 }
 
@@ -412,16 +412,22 @@ void lcModel::UpdateAllViews() const
 	lcView::UpdateProjectViews(mProject);
 }
 
-void lcModel::RefreshPreview() const
+void lcModel::UpdateReferencedModels() const
 {
 	if (mIsPreview || !mProject)
 		return;
 
 	std::vector<lcPieceData*> ChangedPieces;
+	std::vector<lcModel*> UpdatedModels;
 
 	for (const std::unique_ptr<lcModel>& Model : mProject->GetModels())
+	{
 		if (Model->IncludesModel(this))
+		{
+			Model->UpdatePieceData(UpdatedModels);
 			ChangedPieces.push_back(Model->GetPieceData());
+		}
+	}
 
 	lcGetPiecesLibrary()->GetThumbnailManager()->RefreshPieces(ChangedPieces);
 
@@ -551,14 +557,6 @@ void lcModel::UpdatePieceData(std::vector<lcModel*>& UpdatedModels)
 	mPieceData->SetModel(this);
 	UpdatedModels.push_back(this);
 
-	const lcMesh* Mesh = mPieceData->GetDisplayMesh();
-
-	if (mPieces.empty() && !Mesh)
-	{
-		mPieceData->SetBoundingBox(lcVector3(0.0f, 0.0f, 0.0f), lcVector3(0.0f, 0.0f, 0.0f));
-		return;
-	}
-
 	lcVector3 Min(FLT_MAX, FLT_MAX, FLT_MAX), Max(-FLT_MAX, -FLT_MAX, -FLT_MAX);
 
 	for (const std::unique_ptr<lcPiece>& Piece : mPieces)
@@ -566,15 +564,18 @@ void lcModel::UpdatePieceData(std::vector<lcModel*>& UpdatedModels)
 		if (Piece->IsVisibleInSubModel())
 		{
 			Piece->mPieceData->UpdateBoundingBox(UpdatedModels);
-			Piece->CompareBoundingBox(Min, Max);
+			Piece->CompareBoundingBox(Piece->GetWorldMatrixAtStep(LC_STEP_MAX), Min, Max);
 		}
 	}
 
-	if (Mesh)
+	if (const lcMesh* Mesh = mPieceData->GetDisplayMesh())
 	{
 		Min = lcMin(Min, Mesh->mBoundingBox.Min);
 		Max = lcMax(Max, Mesh->mBoundingBox.Max);
 	}
+
+	if (!lcBoundingBoxIsValid(Min, Max))
+		Min = Max = lcVector3(0.0f, 0.0f, 0.0f);
 
 	mPieceData->SetBoundingBox(Min, Max);
 }
@@ -1900,17 +1901,18 @@ bool lcModel::SubModelMinIntersectDist(const lcVector3& WorldStart, const lcVect
 
 	for (const std::unique_ptr<lcPiece>& Piece : mPieces)
 	{
-		const lcMatrix44 InverseWorldMatrix = lcMatrix44AffineInverse(Piece->mModelWorld);
+		if (!Piece->IsVisibleInSubModel())
+			continue;
+
+		const lcMatrix44 WorldMatrix = Piece->GetWorldMatrixAtStep(LC_STEP_MAX);
+		const lcMatrix44 InverseWorldMatrix = lcMatrix44AffineInverse(WorldMatrix);
 		const lcVector3 Start = lcMul31(WorldStart, InverseWorldMatrix);
 		const lcVector3 End = lcMul31(WorldEnd, InverseWorldMatrix);
 
-		if (Piece->IsVisibleInSubModel())
+		if (Piece->MinIntersectDist(Start, End, MinDistance, PieceRayTest))
 		{
-			if (Piece->MinIntersectDist(Start, End, MinDistance, PieceRayTest))
-			{
-				MinIntersect = true;
-				PieceRayTest.Transform = lcMul(PieceRayTest.Transform, Piece->mModelWorld);
-			}
+			MinIntersect = true;
+			PieceRayTest.Transform = lcMul(PieceRayTest.Transform, WorldMatrix);
 		}
 	}
 
@@ -1920,7 +1922,7 @@ bool lcModel::SubModelMinIntersectDist(const lcVector3& WorldStart, const lcVect
 bool lcModel::SubModelBoxTest(const lcVector4 Planes[6]) const
 {
 	for (const std::unique_ptr<lcPiece>& Piece : mPieces)
-		if (Piece->IsVisibleInSubModel() && Piece->IntersectsPlanes(Piece->mModelWorld, Planes))
+		if (Piece->IsVisibleInSubModel() && Piece->IntersectsPlanes(Piece->GetWorldMatrixAtStep(LC_STEP_MAX), Planes))
 			return true;
 
 	return false;
@@ -1945,7 +1947,7 @@ void lcModel::SubModelCompareBoundingBox(const lcMatrix44& WorldMatrix, lcVector
 
 	for (const std::unique_ptr<lcPiece>& Piece : mPieces)
 		if (Piece->IsVisibleInSubModel())
-			Piece->SubModelCompareBoundingBox(WorldMatrix, Min, Max);
+			Piece->CompareBoundingBox(lcMul(Piece->GetWorldMatrixAtStep(LC_STEP_MAX), WorldMatrix), Min, Max);
 }
 
 void lcModel::SubModelAddBoundingBoxPoints(const lcMatrix44& WorldMatrix, std::vector<lcVector3>& Points, lcGeometryBoundsMode Mode) const
@@ -1966,7 +1968,7 @@ void lcModel::SubModelAddBoundingBoxPoints(const lcMatrix44& WorldMatrix, std::v
 
 	for (const std::unique_ptr<lcPiece>& Piece : mPieces)
 		if (Piece->IsVisibleInSubModel())
-			Piece->SubModelAddBoundingBoxPoints(WorldMatrix, Points, Mode);
+			Piece->AddBoundingBoxPoints(lcMul(Piece->GetWorldMatrixAtStep(LC_STEP_MAX), WorldMatrix), Points, Mode);
 }
 
 void lcModel::AddSelectionHistory(std::function<void()> Callback)
@@ -2223,7 +2225,7 @@ void lcModel::RunHistorySequence(const std::vector<std::unique_ptr<lcModelHistor
 
 	UpdateAllViews();
 	if (EditChanged)
-		RefreshPreview();
+		UpdateReferencedModels();
 }
 
 void lcModel::BeginHistorySequence()
@@ -2299,7 +2301,7 @@ void lcModel::EndHistorySequence(const QString& Description)
 
 	UpdateAllViews();
 	if (EditChanged)
-		RefreshPreview();
+		UpdateReferencedModels();
 }
 
 void lcModel::DiscardHistorySequence()
@@ -3590,7 +3592,7 @@ void lcModel::MoveSelectionToModel(lcModel* Model)
 
 		if (Piece->IsSelected())
 		{
-			Piece->CompareBoundingBox(Min, Max);
+			Piece->CompareBoundingBox(Piece->GetWorldMatrix(), Min, Max);
 			mPieces[PieceIndex].release();
 			mPieces.erase(mPieces.begin() + PieceIndex);
 			Piece->SetGroup(nullptr); // todo: copy groups
@@ -3616,8 +3618,20 @@ void lcModel::MoveSelectionToModel(lcModel* Model)
 		return;
 	}
 
-	lcVector3 ModelCenter = (Min + Max) / 2.0f;
-	ModelCenter.z += (Min.z - Max.z) / 2.0f;
+	if (!lcBoundingBoxIsValid(Min, Max))
+	{
+		Min = Max = Pieces.front()->GetWorldMatrix().GetTranslation();
+
+		for (const lcPiece* Piece : Pieces)
+		{
+			const lcVector3 Position = Piece->GetWorldMatrix().GetTranslation();
+			Min = lcMin(Min, Position);
+			Max = lcMax(Max, Position);
+		}
+	}
+
+	lcVector3 ModelCenter = Min * 0.5f + Max * 0.5f;
+	ModelCenter.z = Min.z;
 
 	for (lcPiece* Piece : Pieces)
 	{
@@ -4552,7 +4566,7 @@ bool lcModel::GetPieceFocusOrSelectionCenter(lcVector3& Center) const
 
 		if (Piece->IsSelected())
 		{
-			Piece->CompareBoundingBox(Min, Max);
+			Piece->CompareBoundingBox(Piece->GetWorldMatrix(), Min, Max);
 			Selected = Piece.get();
 			NumSelected++;
 		}
@@ -4612,7 +4626,7 @@ bool lcModel::GetSelectionCenter(lcVector3& Center) const
 	{
 		if (Piece->IsSelected())
 		{
-			Piece->CompareBoundingBox(Min, Max);
+			Piece->CompareBoundingBox(Piece->GetWorldMatrix(), Min, Max);
 			Selected = true;
 
 			if (!SelectedPiece)
@@ -4654,17 +4668,12 @@ bool lcModel::GetSelectionCenter(lcVector3& Center) const
 
 lcBoundingBox lcModel::GetAllPiecesBoundingBox() const
 {
-	lcBoundingBox Box;
+	lcBoundingBox Box{ lcVector3(FLT_MAX, FLT_MAX, FLT_MAX), lcVector3(-FLT_MAX, -FLT_MAX, -FLT_MAX) };
 
-	if (!mPieces.empty())
-	{
-		Box.Min = lcVector3(FLT_MAX, FLT_MAX, FLT_MAX);
-		Box.Max = lcVector3(-FLT_MAX, -FLT_MAX, -FLT_MAX);
+	for (const std::unique_ptr<lcPiece>& Piece : mPieces)
+		Piece->CompareBoundingBox(Piece->GetWorldMatrix(), Box.Min, Box.Max);
 
-		for (const std::unique_ptr<lcPiece>& Piece : mPieces)
-			Piece->CompareBoundingBox(Box.Min, Box.Max);
-	}
-	else
+	if (!lcBoundingBoxIsValid(Box.Min, Box.Max))
 		Box.Min = Box.Max = lcVector3(0.0f, 0.0f, 0.0f);
 
 	return Box;
@@ -4672,20 +4681,18 @@ lcBoundingBox lcModel::GetAllPiecesBoundingBox() const
 
 bool lcModel::GetVisiblePiecesBoundingBox(lcVector3& Min, lcVector3& Max) const
 {
-	bool Valid = false;
 	Min = lcVector3(FLT_MAX, FLT_MAX, FLT_MAX);
 	Max = lcVector3(-FLT_MAX, -FLT_MAX, -FLT_MAX);
 
 	for (const std::unique_ptr<lcPiece>& Piece : mPieces)
-	{
 		if (Piece->IsVisibleInEditor(mCurrentStep))
-		{
-			Piece->CompareBoundingBox(Min, Max);
-			Valid = true;
-		}
-	}
+			Piece->CompareBoundingBox(Piece->GetWorldMatrix(), Min, Max);
 
-	return Valid;
+	if (lcBoundingBoxIsValid(Min, Max))
+		return true;
+
+	Min = Max = lcVector3(0.0f, 0.0f, 0.0f);
+	return false;
 }
 
 std::vector<lcVector3> lcModel::GetPiecesBoundingBoxPoints(lcGeometryBoundsMode Mode) const
@@ -4707,7 +4714,7 @@ std::vector<lcVector3> lcModel::GetPiecesBoundingBoxPoints(lcGeometryBoundsMode 
 
 	for (const std::unique_ptr<lcPiece>& Piece : mPieces)
 		if (Piece->IsVisibleInEditor(mCurrentStep))
-			Piece->SubModelAddBoundingBoxPoints(lcMatrix44Identity(), Points, Mode);
+			Piece->AddBoundingBoxPoints(Piece->GetWorldMatrix(), Points, Mode);
 
 	return Points;
 }

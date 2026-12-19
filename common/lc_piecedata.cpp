@@ -414,12 +414,14 @@ bool lcPieceData::BoxTest(const lcMatrix44& WorldMatrix, const lcVector4 WorldPl
 	if (OutcodesAND != 0)
 		return false;
 
-	if (OutcodesOR == 0)
+	const bool FullyContained = OutcodesOR == 0;
+
+	if (FullyContained && !IsModel() && !IsProject())
 		return true;
 
 	lcMesh* Mesh = GetDisplayMesh();
 
-	if (Mesh && Mesh->IntersectsPlanes(LocalPlanes))
+	if (Mesh && (FullyContained || Mesh->IntersectsPlanes(LocalPlanes)))
 		return true;
 
 	if (IsModel())
@@ -524,67 +526,60 @@ void lcPieceData::GetModelParts(const lcMatrix44& WorldMatrix, int DefaultColorI
 
 void lcPieceData::CompareBoundingBox(const lcMatrix44& WorldMatrix, lcVector3& Min, lcVector3& Max) const
 {
-	if (!IsModel())
-	{
-		lcVector3 Points[8];
-
-		if (!mMesh || IsLoading())
-			lcGetBoxCorners(GetBoundingBox(), Points);
-		else
-			lcGetBoxCorners(mMesh->mBoundingBox, Points);
-
-		for (int i = 0; i < 8; i++)
-		{
-			const lcVector3 Point = lcMul31(Points[i], WorldMatrix);
-
-			Min = lcMin(Point, Min);
-			Max = lcMax(Point, Max);
-		}
-	}
-	else
+	if (IsModel())
 	{
 		mModel->SubModelCompareBoundingBox(WorldMatrix, Min, Max);
+		return;
+	}
+
+	if (IsProject())
+	{
+		if (const lcModel* Model = mProject->GetMainModel())
+		{
+			Model->SubModelCompareBoundingBox(WorldMatrix, Min, Max);
+			return;
+		}
+	}
+
+	lcVector3 Points[8];
+	lcGetBoxCorners(!mMesh || IsLoading() ? GetBoundingBox() : mMesh->mBoundingBox, Points);
+
+	for (const lcVector3& Corner : Points)
+	{
+		const lcVector3 Point = lcMul31(Corner, WorldMatrix);
+		Min = lcMin(Point, Min);
+		Max = lcMax(Point, Max);
 	}
 }
 
 void lcPieceData::AddSubModelBoundingBoxPoints(const lcMatrix44& WorldMatrix, std::vector<lcVector3>& Points, lcGeometryBoundsMode Mode) const
 {
-	if (Mode == lcGeometryBoundsMode::AvailableOnly)
-	{
-		if (IsModel())
-		{
-			mModel->SubModelAddBoundingBoxPoints(WorldMatrix, Points, Mode);
-			return;
-		}
-
-		if (IsProject())
-		{
-			if (const lcModel* Model = mProject->GetMainModel())
-				Model->SubModelAddBoundingBoxPoints(WorldMatrix, Points, Mode);
-
-			return;
-		}
-
-		if (mState != lcAssetState::Loaded || !mMesh)
-			return;
-	}
-
-	if (!IsModel())
-	{
-		lcVector3 BoxPoints[8];
-
-		if (!mMesh || IsLoading())
-			lcGetBoxCorners(GetBoundingBox(), BoxPoints);
-		else
-			lcGetBoxCorners(mMesh->mBoundingBox, BoxPoints);
-
-		for (int i = 0; i < 8; i++)
-			Points.emplace_back(lcMul31(BoxPoints[i], WorldMatrix));
-	}
-	else
+	if (IsModel())
 	{
 		mModel->SubModelAddBoundingBoxPoints(WorldMatrix, Points, Mode);
+		return;
 	}
+
+	if (IsProject())
+	{
+		if (const lcModel* Model = mProject->GetMainModel())
+		{
+			Model->SubModelAddBoundingBoxPoints(WorldMatrix, Points, Mode);
+			return;
+		}
+
+		if (Mode == lcGeometryBoundsMode::AvailableOnly)
+			return;
+	}
+
+	if (Mode == lcGeometryBoundsMode::AvailableOnly && (mState != lcAssetState::Loaded || !mMesh))
+		return;
+
+	lcVector3 Box[8];
+	lcGetBoxCorners(!mMesh || IsLoading() ? GetBoundingBox() : mMesh->mBoundingBox, Box);
+
+	for (const lcVector3& Corner : Box)
+		Points.emplace_back(lcMul31(Corner, WorldMatrix));
 }
 
 void lcPieceData::UpdateBoundingBox(std::vector<lcModel*>& UpdatedModels)

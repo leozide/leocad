@@ -219,7 +219,7 @@ public:
 	void UpdatePieceData(std::vector<lcModel*>& UpdatedModels);
 	void QueueMeshBuild();
 	void UpdateAllViews() const;
-	void RefreshPreview() const;
+	void UpdateReferencedModels() const;
 	std::vector<lcPieceDataRef> GetRequiredPieceData() const;
 	std::vector<lcPiece*> GetRequiredSynthPieces() const;
 	void WaitForAssets() const;

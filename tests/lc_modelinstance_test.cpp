@@ -199,6 +199,10 @@ private slots:
 	void ProjectLegacyFormats_data();
 	void ProjectLegacyFormats();
 	void WavefrontSaveFailures();
+	void CompletedGeometrySamplesSharedModels();
+	void EmptyCompletedGeometryBounds();
+	void MoveSelectionToModelPreservesPlacement_data();
+	void MoveSelectionToModelPreservesPlacement();
 	void CompletedExportEvaluatesExternalModels();
 	void ProjectFilesCategory();
 	void ProjectFilesRecoveryAndCycles();
@@ -4280,6 +4284,339 @@ void lcModelInstanceTests::ProjectLegacyFormats()
 		QCOMPARE(Model.GetModels().size(), size_t(1));
 }
 
+void lcModelInstanceTests::CompletedGeometrySamplesSharedModels()
+{
+	QTemporaryDir Directory;
+	QVERIFY(Directory.isValid());
+
+	QFile File(Directory.filePath("shared.mpd"));
+	QVERIFY(File.open(QIODevice::WriteOnly));
+	const QByteArray Fixture =
+		"0 FILE main.ldr\n"
+		"1 16 0 0 0 1 0 0 0 1 0 0 0 1 shared.ldr\n"
+		"1 16 1000 0 0 1 0 0 0 1 0 0 0 1 shared.ldr\n"
+		"0 FILE shared.ldr\n"
+		"1 16 100 0 0 1 0 0 0 1 0 0 0 1 nested.ldr\n"
+		"0 FILE nested.ldr\n"
+		"1 16 10 0 0 1 0 0 0 1 0 0 0 1 missing.dat\n"
+		"0 !LEOCAD PIECE STEP_HIDE 2\n"
+		"1 16 -200 0 0 1 0 0 0 1 0 0 0 1 missing.dat\n"
+		"0 !LEOCAD PIECE HIDDEN\n"
+		"1 16 -400 0 0 1 0 0 0 1 0 0 0 1 missing.dat\n";
+	QCOMPARE(File.write(Fixture), qint64(Fixture.size()));
+	File.close();
+
+	Project Project;
+	QVERIFY(Project.Load(File.fileName()));
+	lcModel* Main = Project.GetMainModel();
+	lcModel* Shared = Project.GetModels()[1].get();
+	lcModel* Nested = Project.GetModels()[2].get();
+	lcPiece* SecondInstance = Main->GetPieces()[1].get();
+	lcPiece* NestedInstance = Shared->GetPieces()[0].get();
+	lcPiece* Leaf = Nested->GetPieces()[0].get();
+	lcMesh* Mesh = new lcMesh;
+	Mesh->CreateBox();
+	Leaf->mPieceData->SetMesh(Mesh);
+	Leaf->mPieceData->SetAssetState(lcAssetState::Loaded);
+
+	Main->SetActive(true);
+	Shared->SetActive(true);
+	Nested->SetActive(true);
+	Leaf->SetFocused(LC_PIECE_SECTION_POSITION, true);
+	Main->WaitForAssets();
+
+	// Introduce final keys after the aggregate bounds were built at the initial transforms.
+	SecondInstance->SetPosition(lcVector3(1000, 0, 0), 1, true);
+	SecondInstance->SetPosition(lcVector3(2000, 0, 0), 2, true);
+	NestedInstance->SetPosition(lcVector3(100, 0, 0), 1, true);
+	NestedInstance->SetPosition(lcVector3(300, 0, 0), 2, true);
+	const lcMatrix33 FinalRotation(lcMatrix44RotationZ(LC_PI / 2));
+	NestedInstance->SetRotation(lcMatrix33Identity(), 1, true);
+	NestedInstance->SetRotation(FinalRotation, 2, true);
+	Leaf->SetPosition(lcVector3(10, 0, 0), 1, true);
+	Leaf->SetPosition(lcVector3(40, 0, 0), 2, true);
+
+	std::vector<lcModel*> UpdatedModels;
+	Main->UpdatePieceData(UpdatedModels);
+
+	const auto CheckHit = [Leaf](const lcModel* Model, lcPiece* ExpectedPiece, float X, float Y, const lcMatrix33& Rotation)
+	{
+		lcObjectRayTest Ray{};
+		Ray.PiecesOnly = true;
+		Ray.Start = lcVector3(X, Y, 100);
+		Ray.End = lcVector3(X, Y, -100);
+		Model->RayTest(Ray);
+		QCOMPARE(Ray.ObjectSection.Object, static_cast<lcObject*>(ExpectedPiece));
+		if (ExpectedPiece)
+		{
+			QCOMPARE(Ray.PieceRayTest.PieceData, Leaf->mPieceData.Get());
+			QVERIFY(lcLength(Ray.PieceRayTest.Transform.GetTranslation() - lcVector3(X, Y, 0)) < 0.001f);
+			QVERIFY(lcMatrix33Similar(lcMatrix33(Ray.PieceRayTest.Transform), Rotation));
+			QCOMPARE(Ray.Distance, 96.0f);
+		}
+
+		lcObjectBoxTest Box{};
+		Box.Planes[0] = lcVector4(-1, 0, 0, X - 5);
+		Box.Planes[1] = lcVector4(1, 0, 0, -X - 5);
+		Box.Planes[2] = lcVector4(0, -1, 0, Y - 5);
+		Box.Planes[3] = lcVector4(0, 1, 0, -Y - 5);
+		Box.Planes[4] = lcVector4(0, 0, -1, -50);
+		Box.Planes[5] = lcVector4(0, 0, 1, -50);
+		Model->BoxTest(Box);
+		const std::vector<lcObject*> Expected = ExpectedPiece ? std::vector<lcObject*>{ ExpectedPiece } : std::vector<lcObject*>();
+		QCOMPARE(Box.Objects, Expected);
+	};
+
+	lcPieceData* SharedData = Shared->GetPieceData();
+	const lcBoundingBox InitialBounds = SharedData->GetBoundingBox();
+	CheckHit(Main, SecondInstance, 1300, 40, FinalRotation);
+	QCOMPARE(SharedData->GetBoundingBox().Min, InitialBounds.Min);
+	QCOMPARE(SharedData->GetBoundingBox().Max, InitialBounds.Max);
+	CheckHit(Main, nullptr, 1110, 0, lcMatrix33Identity());
+	CheckHit(Main, nullptr, 1300, -200, FinalRotation);
+	CheckHit(Main, nullptr, 1300, -400, FinalRotation);
+	CheckHit(Nested, Leaf, 10, 0, lcMatrix33Identity());
+
+	QVERIFY(lcLength(SharedData->GetBoundingBox().Min - lcVector3(290, 30, -24)) < 0.001f);
+	QVERIFY(lcLength(SharedData->GetBoundingBox().Max - lcVector3(310, 50, 4)) < 0.001f);
+
+	lcVector3 Min, Max;
+	QVERIFY(Main->GetVisiblePiecesBoundingBox(Min, Max));
+	QVERIFY(lcLength(Min - lcVector3(290, 30, -24)) < 0.001f);
+	QVERIFY(lcLength(Max - lcVector3(1310, 50, 4)) < 0.001f);
+
+	for (lcGeometryBoundsMode Mode : { lcGeometryBoundsMode::IncludeFallback, lcGeometryBoundsMode::AvailableOnly })
+	{
+		const std::vector<lcVector3> Points = Main->GetPiecesBoundingBoxPoints(Mode);
+		QCOMPARE(Points.size(), size_t(16));
+		lcVector3 PointsMin = Points.front(), PointsMax = Points.front();
+
+		for (const lcVector3& Point : Points)
+		{
+			PointsMin = lcMin(PointsMin, Point);
+			PointsMax = lcMax(PointsMax, Point);
+		}
+
+		QCOMPARE(PointsMin, Min);
+		QCOMPARE(PointsMax, Max);
+	}
+
+	std::vector<lcModelPartsEntry> Parts;
+	Main->GetModelParts(lcMatrix44Identity(), gDefaultColor, Parts);
+	QCOMPARE(Parts.size(), size_t(2));
+
+	for (size_t Index = 0; Index < Parts.size(); Index++)
+	{
+		const lcModelPartsEntry& Part = Parts[Index];
+		QCOMPARE(Part.PieceData, Leaf->mPieceData.Get());
+		QVERIFY(lcLength(Part.WorldMatrix.GetTranslation() - lcVector3(Index == 0 ? 300 : 2300, 40, 0)) < 0.001f);
+		QVERIFY(lcMatrix33Similar(lcMatrix33(Part.WorldMatrix), FinalRotation));
+	}
+
+	// A transient editor transform would be lost if export reevaluated the cached step.
+	SecondInstance->mModelWorld.SetTranslation(lcVector3(1100, 0, 0));
+	QVERIFY(Project.ExportWavefront(Directory.filePath("shared.obj")));
+	QCOMPARE(SecondInstance->GetWorldMatrix().GetTranslation(), lcVector3(1100, 0, 0));
+	QCOMPARE(NestedInstance->GetWorldMatrix().GetTranslation(), lcVector3(100, 0, 0));
+	QCOMPARE(Leaf->GetWorldMatrix().GetTranslation(), lcVector3(10, 0, 0));
+	QVERIFY(Leaf->IsFocused());
+
+	for (const lcModel* Model : { Main, Shared, Nested })
+	{
+		QVERIFY(Model->IsActive());
+		QCOMPARE(Model->GetCurrentStep(), lcStep(1));
+		QCOMPARE(Model->GetEvaluatedStep(), lcStep(1));
+	}
+}
+
+void lcModelInstanceTests::EmptyCompletedGeometryBounds()
+{
+	QTemporaryDir Directory;
+	QVERIFY(Directory.isValid());
+
+	QFile ExternalFile(Directory.filePath("external.ldr"));
+	QVERIFY(ExternalFile.open(QIODevice::WriteOnly));
+	const QByteArray ExternalFixture =
+		"0 External\n"
+		"0 !LEOCAD PIECE HIDDEN\n"
+		"1 16 0 0 0 1 0 0 0 1 0 0 0 1 missing.dat\n";
+	QCOMPARE(ExternalFile.write(ExternalFixture), qint64(ExternalFixture.size()));
+	ExternalFile.close();
+
+	QFile MainFile(Directory.filePath("empty.mpd"));
+	QVERIFY(MainFile.open(QIODevice::WriteOnly));
+	const QByteArray Fixture =
+		"0 FILE main.ldr\n"
+		"1 16 0 0 0 1 0 0 0 1 0 0 0 1 nested.ldr\n"
+		"1 16 100 0 0 1 0 0 0 1 0 0 0 1 external.ldr\n"
+		"0 FILE nested.ldr\n"
+		"1 16 0 0 0 1 0 0 0 1 0 0 0 1 empty.ldr\n"
+		"0 !LEOCAD PIECE STEP_HIDE 2\n"
+		"1 16 30 0 0 1 0 0 0 1 0 0 0 1 missing.dat\n"
+		"0 FILE empty.ldr\n"
+		"0 No geometry\n";
+	QCOMPARE(MainFile.write(Fixture), qint64(Fixture.size()));
+	MainFile.close();
+
+	Project Project;
+	QVERIFY(Project.Load(MainFile.fileName()));
+	const lcModel* Main = Project.GetMainModel();
+	const lcModel* Nested = Project.GetModels()[1].get();
+	lcPieceData* ExternalData = Main->GetPieces()[1]->mPieceData.Get();
+	QVERIFY(ExternalData->IsProject());
+	lcPiece* Leaf = ExternalData->GetProject()->GetMainModel()->GetPieces()[0].get();
+	lcMesh* Mesh = new lcMesh;
+	Mesh->CreateBox();
+	Leaf->mPieceData->SetMesh(Mesh);
+	Leaf->mPieceData->SetAssetState(lcAssetState::Loaded);
+	Main->WaitForAssets();
+
+	const lcVector3 Zero(0, 0, 0);
+	for (const lcPieceData* PieceData : { Main->GetPieceData(), Nested->GetPieceData(), Project.GetModels()[2]->GetPieceData(), ExternalData })
+	{
+		QCOMPARE(PieceData->GetBoundingBox().Min, Zero);
+		QCOMPARE(PieceData->GetBoundingBox().Max, Zero);
+	}
+
+	lcVector3 Min, Max;
+	QVERIFY(!Main->GetVisiblePiecesBoundingBox(Min, Max));
+	QCOMPARE(Min, Zero);
+	QCOMPARE(Max, Zero);
+	const lcBoundingBox All = Main->GetAllPiecesBoundingBox();
+	QCOMPARE(All.Min, Zero);
+	QCOMPARE(All.Max, Zero);
+	QVERIFY(Main->GetPiecesBoundingBoxPoints(lcGeometryBoundsMode::IncludeFallback).empty());
+	QVERIFY(Main->GetPiecesBoundingBoxPoints(lcGeometryBoundsMode::AvailableOnly).empty());
+
+	lcObjectBoxTest Box{};
+	Box.Planes[0] = lcVector4(-1, 0, 0, -200);
+	Box.Planes[1] = lcVector4(1, 0, 0, -200);
+	Box.Planes[2] = lcVector4(0, -1, 0, -200);
+	Box.Planes[3] = lcVector4(0, 1, 0, -200);
+	Box.Planes[4] = lcVector4(0, 0, -1, -200);
+	Box.Planes[5] = lcVector4(0, 0, 1, -200);
+	Main->BoxTest(Box);
+	QVERIFY(Box.Objects.empty());
+
+	Leaf->SetHidden(false);
+	Main->WaitForAssets();
+	QVERIFY(Main->GetVisiblePiecesBoundingBox(Min, Max));
+	QCOMPARE(Min, lcVector3(90, -10, -24));
+	QCOMPARE(Max, lcVector3(110, 10, 4));
+	Main->BoxTest(Box);
+	QCOMPARE(Box.Objects.size(), size_t(1));
+	QCOMPARE(Box.Objects[0], static_cast<lcObject*>(Main->GetPieces()[1].get()));
+
+	lcObjectRayTest Ray{};
+	Ray.PiecesOnly = true;
+	Ray.Start = lcVector3(100, 0, 100);
+	Ray.End = lcVector3(100, 0, -100);
+	Main->RayTest(Ray);
+	QCOMPARE(Ray.ObjectSection.Object, static_cast<lcObject*>(Main->GetPieces()[1].get()));
+
+	QCOMPARE(ExternalData->GetBoundingBox().Min, lcVector3(-10, -10, -24));
+	QCOMPARE(ExternalData->GetBoundingBox().Max, lcVector3(10, 10, 4));
+
+	Leaf->SetHidden(true);
+	Main->WaitForAssets();
+	Box.Objects.clear();
+	Main->BoxTest(Box);
+	QVERIFY(Box.Objects.empty());
+	Ray.Distance = FLT_MAX;
+	Ray.ObjectSection = lcObjectSection();
+	Main->RayTest(Ray);
+	QVERIFY(!Ray.ObjectSection.Object);
+	QCOMPARE(ExternalData->GetBoundingBox().Min, Zero);
+	QCOMPARE(ExternalData->GetBoundingBox().Max, Zero);
+}
+
+void lcModelInstanceTests::MoveSelectionToModelPreservesPlacement_data()
+{
+	QTest::addColumn<bool>("WithGeometry");
+	QTest::newRow("empty-selection-bounds") << false;
+	QTest::newRow("geometry-bounds") << true;
+}
+
+void lcModelInstanceTests::MoveSelectionToModelPreservesPlacement()
+{
+	QFETCH(bool, WithGeometry);
+
+	QTemporaryDir Directory;
+	QVERIFY(Directory.isValid());
+	QFile File(Directory.filePath("move-selection.mpd"));
+	QVERIFY(File.open(QIODevice::WriteOnly));
+
+	const QByteArray Fixture =
+		"0 FILE main.ldr\n"
+		"1 16 20 30 10 1 0 0 0 1 0 0 0 1 empty.ldr\n"
+		"1 16 60 -10 -10 0 0 -1 0 1 0 1 0 0 submodel.ldr\n"
+		"0 FILE empty.ldr\n"
+		"0 Empty\n"
+		"0 FILE submodel.ldr\n"
+		"0 !LEOCAD PIECE HIDDEN\n"
+		"1 16 0 0 0 1 0 0 0 1 0 0 0 1 missing.dat\n"
+		"0 FILE destination.ldr\n"
+		"0 Destination\n";
+	QCOMPARE(File.write(Fixture), qint64(Fixture.size()));
+	File.close();
+
+	struct ScopedProject
+	{
+		Project* Previous = gApplication->mProject;
+		lcMainWindow* PreviousWindow = gMainWindow;
+		Project Current;
+		ScopedProject() { gApplication->mProject = &Current; }
+		~ScopedProject()
+		{
+			gApplication->mProject = Previous;
+			gMainWindow = PreviousWindow;
+		}
+	} Scope;
+
+	QVERIFY(Scope.Current.Load(File.fileName()));
+	QCOMPARE(Scope.Current.GetModels().size(), size_t(4));
+	lcModel* Main = Scope.Current.GetMainModel();
+	lcModel* Destination = Scope.Current.GetModels()[3].get();
+	QCOMPARE(Main->GetPieces().size(), size_t(2));
+
+	if (WithGeometry)
+	{
+		lcPiece* Leaf = Scope.Current.GetModels()[2]->GetPieces()[0].get();
+		lcMesh* Mesh = new lcMesh;
+		Mesh->CreateBox();
+		Leaf->mPieceData->SetMesh(Mesh);
+		Leaf->mPieceData->SetAssetState(lcAssetState::Loaded);
+		Leaf->SetHidden(false);
+	}
+
+	lcMainWindow Window;
+	Window.CreateWidgets();
+	Window.SetCurrentModelTab(Main, false);
+
+	std::vector<lcMatrix44> OriginalTransforms;
+	for (const std::unique_ptr<lcPiece>& Piece : Main->GetPieces())
+	{
+		Piece->SetSelected(true);
+		OriginalTransforms.emplace_back(Piece->GetWorldMatrix());
+	}
+
+	Main->MoveSelectionToModel(Destination);
+	QCOMPARE(Main->GetPieces().size(), size_t(1));
+	QCOMPARE(Destination->GetPieces().size(), OriginalTransforms.size());
+	QCOMPARE(Main->GetPieces()[0]->mPieceData->GetModel(), Destination);
+
+	const lcMatrix44& ModelWorld = Main->GetPieces()[0]->GetWorldMatrix();
+	QVERIFY(ModelWorld.GetTranslation().IsFinite());
+	QCOMPARE(ModelWorld.GetTranslation(), WithGeometry ? lcVector3(60, -10, -14) : lcVector3(40, 0, -30));
+
+	for (size_t Index = 0; Index < OriginalTransforms.size(); Index++)
+	{
+		const lcMatrix44& PieceWorld = Destination->GetPieces()[Index]->GetWorldMatrix();
+		QVERIFY(PieceWorld.GetTranslation().IsFinite());
+		QCOMPARE(lcMul(PieceWorld, ModelWorld), OriginalTransforms[Index]);
+	}
+}
+
 void lcModelInstanceTests::CompletedExportEvaluatesExternalModels()
 {
 	QTemporaryDir Directory;
@@ -4311,6 +4648,24 @@ void lcModelInstanceTests::CompletedExportEvaluatesExternalModels()
 	lcPiece* Leaf = External->GetPieces()[0].get();
 	const lcVector3 CachedPosition(20, 0, 0);
 	Leaf->mModelWorld.SetTranslation(CachedPosition);
+
+	const lcModel* Root = Host.GetMainModel();
+	Root->WaitForAssets();
+	lcVector3 Min, Max;
+	QVERIFY(Root->GetVisiblePiecesBoundingBox(Min, Max));
+	QCOMPARE(Min, lcVector3(90, -10, -24));
+	QCOMPARE(Max, lcVector3(110, 10, 4));
+	const std::vector<lcVector3> Points = Root->GetPiecesBoundingBoxPoints(lcGeometryBoundsMode::IncludeFallback);
+	QCOMPARE(Points.size(), size_t(8));
+	QVERIFY(std::find(Points.begin(), Points.end(), Max) != Points.end());
+
+	lcObjectRayTest Ray{};
+	Ray.PiecesOnly = true;
+	Ray.Start = lcVector3(100, 0, 100);
+	Ray.End = lcVector3(100, 0, -100);
+	Root->RayTest(Ray);
+	QCOMPARE(Ray.ObjectSection.Object, static_cast<lcObject*>(Root->GetPieces()[0].get()));
+	QCOMPARE(Ray.PieceRayTest.Transform.GetTranslation(), lcVector3(100, 0, 0));
 
 	const QString DocumentName = Directory.filePath("document.ldr");
 	QVERIFY(Host.ExportModel(DocumentName, Host.GetMainModel()));
@@ -6130,6 +6485,14 @@ void lcModelInstanceTests::RepeatedInstances()
 	QVERIFY(View->FindObjectsInBox(OtherPoint.x - 8, OtherPoint.y - 8, OtherPoint.x + 8, OtherPoint.y + 8).empty());
 	QVERIFY(!View->FindObjectsInBox(ActivePoint.x - 8, ActivePoint.y - 8, ActivePoint.x + 8, ActivePoint.y + 8).empty());
 
+	lcObjectRayTest OtherInstanceRay{};
+	OtherInstanceRay.PiecesOnly = true;
+	OtherInstanceRay.Start = lcVector3(1230, 0, 100);
+	OtherInstanceRay.End = lcVector3(1230, 0, -100);
+	SecondA->RayTest(OtherInstanceRay);
+	QCOMPARE(OtherInstanceRay.ObjectSection.Object, static_cast<lcObject*>(SecondA));
+	QCOMPARE(OtherInstanceRay.PieceRayTest.Transform.GetTranslation(), lcVector3(1230, 0, 0));
+
 	QCOMPARE(B->GetCameras().size(), size_t(1));
 	QCOMPARE(B->GetLights().size(), size_t(1));
 
@@ -6243,6 +6606,61 @@ void lcModelInstanceTests::RepeatedInstances()
 	B->RedoAction();
 	Render({ FirstA, FirstB });
 	QVERIFY(HasMesh(120, 0, lcRenderMeshState::Focused));
+
+	{
+		lcView RootView(lcViewType::View, Main);
+		RootView.SetSize(1200, 600);
+		lcCamera RootCamera(true);
+		RootCamera.SetViewpoint(lcVector3(1000, 0, 2400), lcVector3(1000, 0, 0), lcVector3(0, 1, 0));
+		RootView.SetCamera(&RootCamera, true);
+
+		const auto CheckInstanceAt = [&RootView, SecondA](float X, bool Hit, float MeshOffset = 0.0f)
+		{
+			const lcVector3 Point = RootView.ProjectPoint(lcVector3(X, 0, 0));
+			const lcObjectRayTest Ray = RootView.RayTestAt(lcVector2(Point.x, Point.y), true, false);
+			const std::vector<lcObject*> Box = RootView.FindObjectsInBox(Point.x - 5, Point.y - 5, Point.x + 5, Point.y + 5);
+			QCOMPARE(Ray.ObjectSection.Object, Hit ? static_cast<lcObject*>(SecondA) : nullptr);
+			QCOMPARE(std::find(Box.begin(), Box.end(), SecondA) != Box.end(), Hit);
+
+			if (Hit)
+				QCOMPARE(Ray.PieceRayTest.Transform.GetTranslation(), lcVector3(X - MeshOffset, 0, 0));
+		};
+
+		CheckInstanceAt(1230, true);
+		Window->HandleCommand(LC_VIEW_TIME_LAST);
+		B->MoveSelectedObjects(lcVector3(400, 0, 0), lcModelTransformFlag::Checkpoint, lcModelHistoryEditMerge::None);
+		CheckInstanceAt(1630, true);
+		CheckInstanceAt(1230, false);
+
+		B->UndoAction();
+		CheckInstanceAt(1230, true);
+		CheckInstanceAt(1630, false);
+		B->RedoAction();
+		CheckInstanceAt(1630, true);
+		B->UndoAction();
+		Window->HandleCommand(LC_VIEW_TIME_FIRST);
+
+		// Publish a replacement mesh whose geometry extends beyond the old model bounds.
+		lcPiecesLibrary* Library = lcGetPiecesLibrary();
+		lcMesh* Mesh = new lcMesh;
+		Mesh->CreateBox();
+		lcVertex* Vertices = static_cast<lcVertex*>(Mesh->mVertexData);
+		for (int Index = 0; Index < Mesh->mNumVertices; Index++)
+			Vertices[Index].Position.x += 400.0f;
+		Mesh->mBoundingBox.Min.x += 400.0f;
+		Mesh->mBoundingBox.Max.x += 400.0f;
+		Leaf->mPieceData->SetMesh(Mesh);
+		Library->NotifyAssetStatusChanged();
+		QTRY_COMPARE(A->GetPieceData()->GetBoundingBox().Max.x, 940.0f);
+		CheckInstanceAt(1630, true, 400.0f);
+
+		Mesh = new lcMesh;
+		Mesh->CreateBox();
+		Leaf->mPieceData->SetMesh(Mesh);
+		Library->NotifyAssetStatusChanged();
+		QTRY_COMPARE(A->GetPieceData()->GetBoundingBox().Max.x, 600.0f);
+		CheckInstanceAt(1230, true);
+	}
 
 	const int SharedColor = lcGetColorIndex(6);
 	B->SetObjectsProperty({ Leaf }, lcObjectPropertyId::PieceColor, SharedColor);

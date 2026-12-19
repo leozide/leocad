@@ -159,17 +159,45 @@ public:
 
 	void SetPosition(const lcVector3& Position, lcStep Step, bool AddKey)
 	{
-		mPosition.ChangeKey(Position, Step, AddKey);
+		mPosition.ChangeKey(Position, Step, AddKey && !IsSimple());
 	}
 
 	void SetTargetPosition(const lcVector3& TargetPosition, lcStep Step, bool AddKey)
 	{
-		mTargetPosition.ChangeKey(TargetPosition, Step, AddKey);
+		mTargetPosition.ChangeKey(TargetPosition, Step, AddKey && !IsSimple());
 	}
 
 	void SetUpVector(const lcVector3& UpVector, lcStep Step, bool AddKey)
 	{
-		mUpVector.ChangeKey(UpVector, Step, AddKey);
+		mUpVector.ChangeKey(UpVector, Step, AddKey && !IsSimple());
+	}
+
+	const lcMatrix44& GetWorldView() const
+	{
+		return mWorldView;
+	}
+
+	lcMatrix44 GetWorldViewAtStep(lcStep Step) const
+	{
+		if (IsSimple())
+			return mWorldView;
+
+		return CalculateWorldView(GetPositionAtStep(Step), GetTargetPositionAtStep(Step), GetUpVectorAtStep(Step));
+	}
+
+	lcVector3 GetPositionAtStep(lcStep Step) const
+	{
+		return mPosition.GetValue(Step);
+	}
+
+	lcVector3 GetTargetPositionAtStep(lcStep Step) const
+	{
+		return mTargetPosition.GetValue(Step);
+	}
+
+	lcVector3 GetUpVectorAtStep(lcStep Step) const
+	{
+		return mUpVector.GetValue(Step);
 	}
 
 	float GetOrthoHeight() const
@@ -234,4 +262,7 @@ protected:
 	QString mName;
 	bool mSimple = true;
 	lcCameraProjection mProjection = lcCameraProjection::Perspective;
+
+private:
+	static lcMatrix44 CalculateWorldView(const lcVector3& Position, const lcVector3& TargetPosition, const lcVector3& UpVector);
 };

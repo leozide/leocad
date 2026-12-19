@@ -852,7 +852,7 @@ void lcPiece::SetHistoryState(const lcPieceHistoryState& State, Project* Project
 
 void lcPiece::AddMainModelRenderMeshes(lcScene* Scene, lcStep Step, bool Highlight, bool Fade) const
 {
-	const lcMatrix44 ModelWorld = GetWorldMatrix(Step);
+	const lcMatrix44 ModelWorld = GetWorldMatrixAtStep(Step);
 	lcRenderMeshState RenderMeshState = lcRenderMeshState::Default;
 	bool ParentActive = false;
 
@@ -897,7 +897,7 @@ void lcPiece::AddMainModelRenderMeshes(lcScene* Scene, lcStep Step, bool Highlig
 
 void lcPiece::AddSubModelRenderMeshes(lcScene* Scene, const lcMatrix44& WorldMatrix, lcStep Step, int DefaultColorIndex, lcRenderMeshState RenderMeshState, bool ParentActive) const
 {
-	const lcMatrix44 ModelWorld = GetWorldMatrix(Step);
+	const lcMatrix44 ModelWorld = GetWorldMatrixAtStep(Step);
 	int ColorIndex = mColorIndex;
 
 	if (ColorIndex == gDefaultColor)
@@ -1365,11 +1365,6 @@ void lcPiece::CompareBoundingBox(lcVector3& Min, lcVector3& Max) const
 lcGroup* lcPiece::GetTopGroup()
 {
 	return mGroup ? mGroup->GetTopGroup() : nullptr;
-}
-
-lcMatrix44 lcPiece::GetWorldMatrix(lcStep Step) const
-{
-	return lcMatrix44(mRotation.GetValue(Step), mPosition.GetValue(Step));
 }
 
 void lcPiece::UpdatePosition(lcStep Step)

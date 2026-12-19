@@ -4996,7 +4996,7 @@ std::vector<lcObject*> lcModel::FindConnectedPieces(const lcPiece* Seed, bool Al
 // visible parts. Parts without shapes are left out.
 void lcModel::AddPieceConnections(const lcPiece* Piece, lcStep Step, const lcMatrix44& Transform, std::vector<std::pair<const lcConnections*, lcMatrix44>>& Shapes)
 {
-	const lcMatrix44 World = lcMul(Piece->GetWorldMatrix(Step), Transform);
+	const lcMatrix44 World = lcMul(Piece->GetWorldMatrixAtStep(Step), Transform);
 
 	if (!Piece->mPieceData->IsModel())
 	{

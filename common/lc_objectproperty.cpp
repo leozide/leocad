@@ -81,6 +81,9 @@ const T& lcObjectProperty<T>::GetValue(lcStep Step) const
 	if (mKeys.empty())
 		return mValue;
 
+	if (Step >= mKeys.back().Step)
+		return mKeys.back().Value;
+
 	const lcObjectPropertyKey<T>* PreviousKey = &mKeys[0];
 
 	for (const lcObjectPropertyKey<T>& Key : mKeys)

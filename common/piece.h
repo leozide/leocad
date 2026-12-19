@@ -168,7 +168,16 @@ public:
 	void SetPieceData(lcPieceDataRef PieceDataRef, const QString& ID, bool Wait, bool UpdateSynthInfo);
 	bool SetPieceId(lcPieceData* PieceData);
 
-	lcMatrix44 GetWorldMatrix(lcStep Step) const;
+	const lcMatrix44& GetWorldMatrix() const
+	{
+		return mModelWorld;
+	}
+
+	lcMatrix44 GetWorldMatrixAtStep(lcStep Step) const
+	{
+		return lcMatrix44(mRotation.GetValue(Step), mPosition.GetValue(Step));
+	}
+
 	void UpdatePosition(lcStep Step) override;
 	void MoveSelected(lcStep Step, bool AddKey, const lcVector3& Distance);
 	void Rotate(lcStep Step, bool AddKey, const lcMatrix33& RotationMatrix, const lcVector3& Center, const lcMatrix33& RotationFrame);

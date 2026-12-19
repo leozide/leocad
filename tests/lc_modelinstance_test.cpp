@@ -98,6 +98,7 @@ private slots:
 		QCoreApplication::sendPostedEvents(nullptr, QEvent::User + 1);
 	}
 
+	void TransformSampling();
 	void ConnectionCompatibility();
 	void PlacementResultsPreservePrimaryAndPreviewOrder();
 	void ConnectionPlacementRefreshesPublishedConnections();
@@ -1978,7 +1979,7 @@ void lcModelInstanceTests::ConnectedSelectionModes()
 
 	lcModel* Child = Pieces[2]->mPieceData->GetModel();
 	lcPiece* ChildPiece = Child->GetPieces().front().get();
-	const lcVector3 FinalPosition = ChildPiece->GetWorldMatrix(LC_STEP_MAX).GetTranslation();
+	const lcVector3 FinalPosition = ChildPiece->GetWorldMatrixAtStep(LC_STEP_MAX).GetTranslation();
 	const lcVector3 EarlyPosition = FinalPosition + lcVector3(100, 0, 0);
 	ChildPiece->SetPosition(EarlyPosition, 1, true);
 	ChildPiece->SetPosition(FinalPosition, 2, true);
@@ -7910,6 +7911,113 @@ void lcModelInstanceTests::InterfaceTransforms()
 
 	Scene.End();
 	QVERIFY(Framebuffer.release());
+}
+
+void lcModelInstanceTests::TransformSampling()
+{
+	const lcVector3 First(10, 20, 30);
+	const lcVector3 Last(40, 50, 60);
+	const lcMatrix33 Rotation = lcMatrix33RotationZ(LC_PI / 2.0f);
+
+	lcPiece Piece;
+	Piece.SetPosition(First, 1, true);
+	Piece.SetPosition(Last, 4, true);
+	Piece.SetRotation(lcMatrix33Identity(), 1, true);
+	Piece.SetRotation(Rotation, 4, true);
+	Piece.UpdatePosition(1);
+	const lcMatrix44 PieceCached = Piece.GetWorldMatrix();
+	const lcMatrix44 PieceSample = Piece.GetWorldMatrixAtStep(5);
+	QVERIFY(Piece.GetWorldMatrixAtStep(3) == PieceCached);
+	QVERIFY(PieceSample == lcMatrix44(Rotation, Last));
+	QVERIFY(Piece.GetWorldMatrix() == PieceCached);
+	Piece.UpdatePosition(5);
+	QVERIFY(Piece.GetWorldMatrix() == PieceSample);
+	QVERIFY(Piece.GetWorldMatrixAtStep(1) == PieceCached);
+	QVERIFY(Piece.GetWorldMatrix() == PieceSample);
+
+	lcCamera Camera(false, First, lcVector3(0, 0, 0));
+	Camera.SetPosition(First, 1, true);
+	Camera.SetPosition(Last, 4, true);
+	const lcVector3 Target(3, 5, 7);
+	const lcVector3 Up(0, 1, 0);
+	Camera.SetTargetPosition(lcVector3(0, 0, 0), 1, true);
+	Camera.SetTargetPosition(Target, 4, true);
+	Camera.SetUpVector(lcVector3(0, 0, 1), 1, true);
+	Camera.SetUpVector(Up, 4, true);
+	Camera.UpdatePosition(1);
+	const lcMatrix44 CameraCached = Camera.GetWorldView();
+	const lcMatrix44 CameraSample = Camera.GetWorldViewAtStep(5);
+	QVERIFY(Camera.GetTargetPositionAtStep(3) == lcVector3(0, 0, 0));
+	QVERIFY(Camera.GetTargetPositionAtStep(5) == Target);
+	QVERIFY(Camera.GetUpVectorAtStep(3) == lcVector3(0, 0, 1));
+	QVERIFY(Camera.GetUpVectorAtStep(5) == Up);
+	QVERIFY(Camera.GetWorldView() == CameraCached);
+	Camera.UpdatePosition(5);
+	QVERIFY(Camera.GetWorldView() == CameraSample);
+	QVERIFY(Camera.GetWorldViewAtStep(1) == CameraCached);
+
+	lcCamera SimpleCamera(true, First, lcVector3(0, 0, 0));
+	SimpleCamera.CopyPosition(&Camera);
+	QVERIFY(Camera.mPosition.GetLastKeyFrame() == 4);
+	QVERIFY(Camera.mTargetPosition.GetLastKeyFrame() == 4);
+	QVERIFY(Camera.mUpVector.GetLastKeyFrame() == 4);
+	QVERIFY(!SimpleCamera.SetKeyFrame(lcObjectPropertyId::CameraPositionX, 8, true));
+	QVERIFY(!SimpleCamera.SetKeyFrame(lcObjectPropertyId::CameraTargetX, 8, true));
+	QVERIFY(!SimpleCamera.SetKeyFrame(lcObjectPropertyId::CameraUpX, 8, true));
+	const lcMatrix44 SimpleCached = SimpleCamera.GetWorldView();
+	const lcVector3 SimplePosition = SimpleCamera.GetPositionAtStep(1);
+	QVERIFY(SimpleCamera.mPosition.GetLastKeyFrame() == 0);
+	QVERIFY(SimpleCamera.mTargetPosition.GetLastKeyFrame() == 0);
+	QVERIFY(SimpleCamera.mUpVector.GetLastKeyFrame() == 0);
+	QVERIFY(SimplePosition == Last);
+	QVERIFY(SimpleCamera.GetTargetPositionAtStep(1) == Target);
+	QVERIFY(SimpleCamera.GetUpVectorAtStep(1) == Up);
+	QVERIFY(SimpleCamera.GetWorldViewAtStep(1) == SimpleCached);
+	QVERIFY(SimpleCamera.GetWorldView() == SimpleCached);
+
+	const lcVector3 NewPosition(12, 24, 36);
+	const lcVector3 NewTarget(1, 2, 3);
+	const lcVector3 NewUp(0, 0, 1);
+	SimpleCamera.SetPosition(NewPosition, 8, true);
+	SimpleCamera.SetTargetPosition(NewTarget, 8, true);
+	SimpleCamera.SetUpVector(NewUp, 8, true);
+	QVERIFY(SimpleCamera.mPosition.GetLastKeyFrame() == 0);
+	QVERIFY(SimpleCamera.mTargetPosition.GetLastKeyFrame() == 0);
+	QVERIFY(SimpleCamera.mUpVector.GetLastKeyFrame() == 0);
+	QVERIFY(SimpleCamera.GetPositionAtStep(1) == NewPosition);
+	QVERIFY(SimpleCamera.GetTargetPositionAtStep(1) == NewTarget);
+	QVERIFY(SimpleCamera.GetUpVectorAtStep(1) == NewUp);
+	SimpleCamera.UpdatePosition(8);
+	QVERIFY(SimpleCamera.GetWorldViewAtStep(1) == SimpleCamera.GetWorldView());
+
+	const lcMatrix33 LightRotation = lcMatrix33RotationX(LC_PI / 2.0f);
+	for (lcLightType Type : { lcLightType::Point, lcLightType::Directional })
+	{
+		lcLight Light(First, Type);
+		Light.SetPosition(First, 1, true);
+		Light.SetRotation(lcMatrix33Identity(), 1, true);
+		Light.SetPosition(Last, 4, true);
+		Light.SetRotation(LightRotation, 4, true);
+		Light.UpdatePosition(1);
+		const lcMatrix44 LightCached = Light.GetWorldMatrix();
+		const lcMatrix44 LightSample = Light.GetWorldMatrixAtStep(5);
+		QVERIFY(Light.GetPositionAtStep(5) == Last);
+		QVERIFY(Light.GetWorldMatrix() == LightCached);
+		if (Type == lcLightType::Point)
+			QVERIFY(LightSample == lcMatrix44Translation(Last));
+		else
+		{
+			QVERIFY(LightSample == lcMatrix44(LightRotation, Last));
+			QVERIFY(Light.GetDirectionAtStep(5) != Light.GetDirection());
+		}
+
+		const lcVector3 LightDirection = Light.GetDirectionAtStep(5);
+		Light.UpdatePosition(5);
+		QVERIFY(Light.GetDirection() == LightDirection);
+		QVERIFY(Light.GetWorldMatrix() == LightSample);
+		QVERIFY(Light.GetWorldMatrixAtStep(1) == LightCached);
+		QVERIFY(Light.GetWorldMatrix() == LightSample);
+	}
 }
 
 int main(int argc, char** argv)

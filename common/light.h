@@ -175,14 +175,29 @@ public:
 		return mWorldMatrix.GetTranslation();
 	}
 
+	lcVector3 GetPositionAtStep(lcStep Step) const
+	{
+		return mPosition.GetValue(Step);
+	}
+
 	lcVector3 GetDirection() const
 	{
 		return -lcVector3(mWorldMatrix[2]);
 	}
 
+	lcVector3 GetDirectionAtStep(lcStep Step) const
+	{
+		return -lcVector3(GetWorldMatrixAtStep(Step)[2]);
+	}
+
 	const lcMatrix44& GetWorldMatrix() const
 	{
 		return mWorldMatrix;
+	}
+
+	lcMatrix44 GetWorldMatrixAtStep(lcStep Step) const
+	{
+		return CalculateWorldMatrix(mRotation.GetValue(Step), mPosition.GetValue(Step));
 	}
 
 	void SaveLDraw(QTextStream& Stream) const;
@@ -368,6 +383,7 @@ protected:
 	lcObjectProperty<int> mPOVRayAreaGridY = lcObjectProperty<int>(2);
 
 	lcVector3 mTargetMovePosition = lcVector3(0.0f, 0.0f, 0.0f);
+	lcMatrix44 CalculateWorldMatrix(const lcMatrix33& Rotation, const lcVector3& Position) const;
 	lcMatrix44 mWorldMatrix;
 
 	static constexpr float mTargetDistance = 50.0f;

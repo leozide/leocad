@@ -334,17 +334,22 @@ void lcCamera::Rotate(lcStep Step, bool AddKey, const lcMatrix33& RotationMatrix
 	SetUpVector(UpVector, Step, AddKey);
 }
 
+lcMatrix44 lcCamera::CalculateWorldView(const lcVector3& Position, const lcVector3& TargetPosition, const lcVector3& UpVector)
+{
+	const lcVector3 FrontVector(Position - TargetPosition);
+	const lcVector3 SideVector = lcCross(FrontVector, UpVector);
+	const lcVector3 ViewUpVector = lcNormalize(lcCross(SideVector, FrontVector));
+
+	return lcMatrix44LookAt(Position, TargetPosition, ViewUpVector);
+}
+
 void lcCamera::UpdatePosition(lcStep Step)
 {
 	mPosition.Update(Step);
 	mTargetPosition.Update(Step);
 	mUpVector.Update(Step);
 
-	const lcVector3 FrontVector(mPosition - mTargetPosition);
-	const lcVector3 SideVector = lcCross(FrontVector, mUpVector);
-	const lcVector3 UpVector = lcNormalize(lcCross(SideVector, FrontVector));
-
-	mWorldView = lcMatrix44LookAt(mPosition, mTargetPosition, UpVector);
+	mWorldView = CalculateWorldView(mPosition, mTargetPosition, mUpVector);
 }
 
 void lcCamera::CopyPosition(const lcCamera* Camera)
@@ -357,6 +362,10 @@ void lcCamera::CopyPosition(const lcCamera* Camera)
 	mPosition = Camera->mPosition;
 	mTargetPosition = Camera->mTargetPosition;
 	mUpVector = Camera->mUpVector;
+
+	if (IsSimple())
+		RemoveKeyFrames();
+
 	mProjection = Camera->mProjection;
 }
 
@@ -714,6 +723,9 @@ bool lcCamera::HasKeyFrame(lcObjectPropertyId PropertyId, lcStep Time) const
 
 bool lcCamera::SetKeyFrame(lcObjectPropertyId PropertyId, lcStep Time, bool KeyFrame)
 {
+	if (IsSimple())
+		return false;
+
 	switch (PropertyId)
 	{
 	case lcObjectPropertyId::PieceId:
@@ -811,6 +823,10 @@ void lcCamera::SetHistoryState(const lcCameraHistoryState& State)
 	mPosition = State.Position;
 	mTargetPosition = State.TargetPosition;
 	mUpVector = State.UpVector;
+
+	if (IsSimple())
+		RemoveKeyFrames();
+
 	mName = State.Name;
 }
 

@@ -1104,7 +1104,7 @@ void lcMainWindow::UpdateAssets()
 	for (const lcPieceDataRef& RequiredData : RequiredPieceData)
 	{
 		const lcPieceData* PieceData = RequiredData.Get();
-		if (PieceData->mState == lcAssetState::Failed)
+		if (PieceData->GetAssetState() == lcAssetState::Failed)
 		{
 			Failed++;
 
@@ -1118,7 +1118,7 @@ void lcMainWindow::UpdateAssets()
 
 			FailureDetails += QStringLiteral("'%1': %2").arg(QString::fromLatin1(PieceData->mFileName), Error);
 		}
-		else if (PieceData->mState != lcAssetState::Loaded)
+		else if (PieceData->GetAssetState() != lcAssetState::Loaded)
 			PendingParts++;
 	}
 

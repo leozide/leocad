@@ -2986,7 +2986,7 @@ void lcModelInstanceTests::AssetLoaderIndependentBuilds()
 	for (const lcPieceDataRef& Piece : Pieces)
 	{
 		QVERIFY(Piece);
-		Piece->mState = lcAssetState::Loading;
+		Piece->SetAssetState(lcAssetState::Loading);
 		Loader.RequestPieceLoad(Piece.Get(), lcLoadPriority::Normal);
 	}
 
@@ -3007,7 +3007,7 @@ void lcModelInstanceTests::AssetLoaderIndependentBuilds()
 	QVERIFY(!Loader.HasPendingWork());
 	QCOMPARE(Loaded.count(), 0); // Scoped waits defer public callbacks.
 	for (const lcPieceDataRef& Piece : Pieces)
-		QCOMPARE(Piece->mState, lcAssetState::Loaded);
+		QCOMPARE(Piece->GetAssetState(), lcAssetState::Loaded);
 
 	QVERIFY(Root.rename("built-parts", "parts"));
 	QTRY_COMPARE(Loaded.count(), 200);
@@ -3017,7 +3017,7 @@ void lcModelInstanceTests::AssetLoaderIndependentBuilds()
 		lcAssetLoader CancelledLoader(Library);
 		for (const lcPieceDataRef& Piece : Pieces)
 		{
-			Piece->mState = lcAssetState::Loading;
+			Piece->SetAssetState(lcAssetState::Loading);
 			CancelledLoader.RequestPieceLoad(Piece.Get(), lcLoadPriority::Normal);
 		}
 		CancelledLoader.InvalidatePieceLoad(Pieces.front().Get());
@@ -3066,11 +3066,11 @@ void lcModelInstanceTests::AssetLoaderCancelPreparedBuild()
 	lcPieceDataRef Piece = Library->AcquirePieceData("cancel.dat", nullptr, lcAcquirePieceDataFlag::None);
 	QVERIFY(Piece);
 	Library->RequestPieceDataLoad(Piece.Get(), lcLoadPriority::Normal);
-	QCOMPARE(Piece->mState, lcAssetState::Loading);
+	QCOMPARE(Piece->GetAssetState(), lcAssetState::Loading);
 	Piece.Reset();
 	Piece = Library->AcquirePieceData("cancel.dat", nullptr, lcAcquirePieceDataFlag::None);
 	QVERIFY(Piece);
-	QCOMPARE(Piece->mState, lcAssetState::Unloaded);
+	QCOMPARE(Piece->GetAssetState(), lcAssetState::Unloaded);
 
 	lcTextureRef Texture = Library->AcquireTexture("cancel", nullptr, false);
 	QVERIFY(Texture);
@@ -3169,7 +3169,7 @@ void lcModelInstanceTests::AssetBuildException()
 	for (int Attempt = 0; Attempt < 2; Attempt++)
 	{
 		QVERIFY(!Library.WaitForPieceData(Piece));
-		QCOMPARE(Piece->mState, lcAssetState::Failed);
+		QCOMPARE(Piece->GetAssetState(), lcAssetState::Failed);
 		Library.InvalidatePieceDataLoad(Piece.Get());
 	}
 	QVERIFY(Library.WaitForPieceData(Piece));
@@ -3247,7 +3247,7 @@ void lcModelInstanceTests::AssetUpdateThrottle()
 
 	// Blocking readiness publishes the mesh without waiting for the UI timer or callbacks.
 	QVERIFY(Library->WaitForPieceData(Piece));
-	QCOMPARE(Piece->mState, lcAssetState::Loaded);
+	QCOMPARE(Piece->GetAssetState(), lcAssetState::Loaded);
 	QVERIFY(Piece->GetMesh());
 	QCOMPARE(Loaded.count(), 0);
 	QVERIFY(Window.mAssetUpdateScheduled);
@@ -3302,7 +3302,7 @@ void lcModelInstanceTests::TexmapFallbackLoading()
 
 		// Repeat the valid image case with only the event loop driving upload retries.
 		if (Case == 4)
-			QTRY_COMPARE(Model->GetPieceData()->mState, lcAssetState::Loaded);
+			QTRY_COMPARE(Model->GetPieceData()->GetAssetState(), lcAssetState::Loaded);
 		else
 			Model->WaitForAssets();
 
@@ -3311,7 +3311,7 @@ void lcModelInstanceTests::TexmapFallbackLoading()
 		if (Case == 2)
 		{
 			QVERIFY(!Mesh);
-			QCOMPARE(Model->GetPieceData()->mState, lcAssetState::Failed);
+			QCOMPARE(Model->GetPieceData()->GetAssetState(), lcAssetState::Failed);
 		}
 		else
 		{
@@ -3887,8 +3887,8 @@ void lcModelInstanceTests::ProjectFilesRecoveryAndCycles()
 	lcPiecesLibrary* Library = lcGetPiecesLibrary();
 	lcPieceData* Missing = Scope.Current.GetMainModel()->GetPieces()[0]->mPieceData.Get();
 	lcPieceData* Blocked = Scope.Current.GetMainModel()->GetPieces()[1]->mPieceData.Get();
-	QCOMPARE(Missing->mState, lcAssetState::Failed);
-	QCOMPARE(Blocked->mState, lcAssetState::Failed);
+	QCOMPARE(Missing->GetAssetState(), lcAssetState::Failed);
+	QCOMPARE(Blocked->GetAssetState(), lcAssetState::Failed);
 
 	// The cycle check must also apply to identities already loaded in the project.
 	lcPieceDataRef Cached = Library->AcquirePieceData("direct.ldr", &Scope.Current, lcAcquirePieceDataFlag::SearchProjectFolder);
@@ -3910,9 +3910,9 @@ void lcModelInstanceTests::ProjectFilesRecoveryAndCycles()
 	QVERIFY(Missing->IsProject());
 	QCOMPARE(Scope.Current.GetMainModel()->GetPieces()[0]->mPieceData.Get(), Missing);
 	QCOMPARE(List->GetPieceData(0), Missing);
-	QCOMPARE(Missing->mState, lcAssetState::Loaded);
+	QCOMPARE(Missing->GetAssetState(), lcAssetState::Loaded);
 	QVERIFY(!Blocked->IsProject());
-	QCOMPARE(Blocked->mState, lcAssetState::Failed);
+	QCOMPARE(Blocked->GetAssetState(), lcAssetState::Failed);
 
 	// Retained identities must reload changed root files before checking dependencies.
 	lcPieceDataRef Safe = Library->AcquirePieceData("safe.ldr", &Scope.Current, lcAcquirePieceDataFlag::ProjectFileOnly);
@@ -4305,7 +4305,7 @@ void lcModelInstanceTests::CompletedExportEvaluatesExternalModels()
 	lcMesh* Mesh = new lcMesh;
 	Mesh->CreateBox();
 	External->GetPieces()[0]->mPieceData->SetMesh(Mesh);
-	External->GetPieces()[0]->mPieceData->mState = lcAssetState::Loaded;
+	External->GetPieces()[0]->mPieceData->SetAssetState(lcAssetState::Loaded);
 
 	External->SetActive(true);
 	lcPiece* Leaf = External->GetPieces()[0].get();
@@ -4407,7 +4407,7 @@ void lcModelInstanceTests::TexturedDirectGeometry3DS()
 	}
 
 	Main->GetPieceData()->SetMesh(Mesh);
-	Main->GetPieceData()->mState = lcAssetState::Loaded;
+	Main->GetPieceData()->SetAssetState(lcAssetState::Loaded);
 
 	const QString ExportName = Directory.filePath("direct.3ds");
 	QVERIFY(Host.Export3DStudio(ExportName));
@@ -4543,7 +4543,7 @@ void lcModelInstanceTests::TrainTrackFocusBeforeDraw()
 		Vertices[Index].Position.z = lcMax(0.0f, Vertices[Index].Position.z);
 	}
 	Piece->mPieceData->SetMesh(Mesh);
-	Piece->mPieceData->mState = lcAssetState::Loaded;
+	Piece->mPieceData->SetAssetState(lcAssetState::Loaded);
 	Piece->mPieceData->SetTrainTrackInfo(new lcTrainTrackInfo({
 		{ lcMatrix44Translation(lcVector3(160, 0, 0)), { 1, lcTrainTrackConnectionSleeper::None } },
 		{ lcMatrix44(lcMatrix33RotationZ(LC_PI), lcVector3(-160, 0, 0)), { 1, lcTrainTrackConnectionSleeper::None } }
@@ -5148,7 +5148,7 @@ void lcModelInstanceTests::TrainTrackDragView()
 	}
 	Target->mPieceData->SetMesh(Mesh);
 	Target->mPieceData->SetBoundingBox(Mesh->mBoundingBox.Min, Mesh->mBoundingBox.Max);
-	Target->mPieceData->mState = lcAssetState::Loaded;
+	Target->mPieceData->SetAssetState(lcAssetState::Loaded);
 	const lcTrainTrackConnectionSleeper SleeperType = NeedsSleeper ? lcTrainTrackConnectionSleeper::NeedsSleeper : lcTrainTrackConnectionSleeper::None;
 	Target->mPieceData->SetTrainTrackInfo(new lcTrainTrackInfo({
 		{ lcMatrix44Translation(lcVector3(160, 0, 0)), { 1, SleeperType } },
@@ -5163,7 +5163,7 @@ void lcModelInstanceTests::TrainTrackDragView()
 		lcMesh* SleeperMesh = new lcMesh;
 		SleeperMesh->CreateBox();
 		SleeperData->SetMesh(SleeperMesh);
-		SleeperData->mState = lcAssetState::Loaded;
+		SleeperData->SetAssetState(lcAssetState::Loaded);
 		SleeperData->SetTrainTrackInfo(new lcTrainTrackInfo({
 			{ lcMatrix44(lcMatrix33RotationZ(LC_PI / 2), lcVector3(0, 0, 16)), { 1, lcTrainTrackConnectionSleeper::HasSleeper } },
 			{ lcMatrix44(lcMatrix33RotationZ(-LC_PI / 2), lcVector3(0, 0, 16)), { 1, lcTrainTrackConnectionSleeper::HasSleeper } }
@@ -5273,7 +5273,7 @@ void lcModelInstanceTests::TrainTrackSideViewDrag()
 	}
 	Moving->mPieceData->SetMesh(Mesh);
 	Moving->mPieceData->SetBoundingBox(Mesh->mBoundingBox.Min, Mesh->mBoundingBox.Max);
-	Moving->mPieceData->mState = lcAssetState::Loaded;
+	Moving->mPieceData->SetAssetState(lcAssetState::Loaded);
 	Moving->mPieceData->SetTrainTrackInfo(new lcTrainTrackInfo({
 		{ lcMatrix44Translation(lcVector3(160, 0, 0)), { 1, lcTrainTrackConnectionSleeper::None } },
 		{ lcMatrix44(lcMatrix33RotationZ(LC_PI), lcVector3(-160, 0, 0)), { 1, lcTrainTrackConnectionSleeper::None } }
@@ -5405,7 +5405,7 @@ void lcModelInstanceTests::TrainTrackDragSleepers()
 	lcMesh* Mesh = new lcMesh;
 	Mesh->CreateBox();
 	SleeperData->SetMesh(Mesh);
-	SleeperData->mState = lcAssetState::Loaded;
+	SleeperData->SetAssetState(lcAssetState::Loaded);
 	SleeperData->SetTrainTrackInfo(new lcTrainTrackInfo({
 		{ lcMatrix44(lcMatrix33RotationZ(LC_PI / 2), lcVector3(0, 0, 16)), { ConnectionGroup, lcTrainTrackConnectionSleeper::HasSleeper } },
 		{ lcMatrix44(lcMatrix33RotationZ(-LC_PI / 2), lcVector3(0, 0, 16)), { ConnectionGroup, lcTrainTrackConnectionSleeper::HasSleeper } }
@@ -5885,7 +5885,7 @@ void lcModelInstanceTests::RepeatedInstances()
 
 	for (const std::unique_ptr<lcModel>& Model : Project->GetModels())
 	{
-		Model->GetPieceData()->mState = lcAssetState::Loaded;
+		Model->GetPieceData()->SetAssetState(lcAssetState::Loaded);
 
 		for (const std::unique_ptr<lcPiece>& Piece : Model->GetPieces())
 		{
@@ -5895,7 +5895,7 @@ void lcModelInstanceTests::RepeatedInstances()
 			lcMesh* Mesh = new lcMesh;
 			Mesh->CreateBox();
 			Piece->mPieceData->SetMesh(Mesh);
-			Piece->mPieceData->mState = lcAssetState::Loaded;
+			Piece->mPieceData->SetAssetState(lcAssetState::Loaded);
 		}
 	}
 

@@ -212,7 +212,7 @@ bool Project::CanShareMergePieceData(const lcPieceData* Existing, const lcPieceD
 	// The callers have already matched filenames. Two missing part references
 	// can share an identity, while failed library parts and models cannot.
 	if (!Existing->IsProject() && !Incoming->IsProject())
-		return Existing->mState == lcAssetState::Failed && Incoming->mState == lcAssetState::Failed;
+		return Existing->GetAssetState() == lcAssetState::Failed && Incoming->GetAssetState() == lcAssetState::Failed;
 
 	if (!Existing->IsProject() || !Incoming->IsProject())
 		return false;
@@ -1891,7 +1891,7 @@ std::vector<lcModelPartsEntry> Project::GetModelParts()
 
 	ModelParts.erase(std::remove_if(ModelParts.begin(), ModelParts.end(), [](const lcModelPartsEntry& ModelPart)
 	{
-		return ModelPart.PieceData->mState != lcAssetState::Loaded ||
+		return ModelPart.PieceData->GetAssetState() != lcAssetState::Loaded ||
 			(ModelPart.PieceData->GetSynthInfo() && !ModelPart.Mesh) ||
 			(!ModelPart.Mesh && !ModelPart.PieceData->GetMesh());
 	}), ModelParts.end());

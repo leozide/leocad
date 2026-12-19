@@ -139,6 +139,11 @@ void lcPieceData::SetAliasTarget(const lcPieceData* Target)
 	mFlags.setFlag(Flag::Decorated, HasDecorationDescription(m_strDescription) || (Target && Target->IsDecorated()));
 }
 
+void lcPieceData::SetAssetState(lcAssetState State)
+{
+	mState = State;
+}
+
 void lcPieceData::SetLoadingBoundingBox()
 {
 	// Keep these bounds in sync with lcMesh::CreateBox().
@@ -199,7 +204,7 @@ void lcPieceData::SetFailed(QString Error)
 	if (!IsModel() && !IsProject())
 		SetLoadingBoundingBox();
 
-	mState = lcAssetState::Failed;
+	SetAssetState(lcAssetState::Failed);
 
 	if (IsModel())
 	{
@@ -239,7 +244,7 @@ void lcPieceData::SetModel(lcModel* Model)
 		delete PreviousProject;
 		delete mMesh;
 		mMesh = nullptr;
-		mState = lcAssetState::Unloaded;
+		SetAssetState(lcAssetState::Unloaded);
 		lcGetPiecesLibrary()->ClearPieceDataLoadError(this);
 	}
 
@@ -257,7 +262,7 @@ void lcPieceData::CreateProject(Project* NewProject, const char* PieceName)
 		mType = Type::Project;
 		mModel = nullptr;
 		mProject = NewProject;
-		mState = lcAssetState::Loaded;
+		SetAssetState(lcAssetState::Loaded);
 		ReleaseMesh();
 		delete PreviousProject;
 	}
@@ -315,7 +320,7 @@ void lcPieceData::Unload()
 
 	ReleaseMesh();
 	SetConnections(lcConnections());
-	mState = lcAssetState::Unloaded;
+	SetAssetState(lcAssetState::Unloaded);
 	SetLoadingBoundingBox();
 	mModel = nullptr;
 

@@ -216,7 +216,7 @@ void lcTimelineWidget::Update(bool Clear, bool UpdateItems)
 
 			QColor Color = palette().text().color();
 
-			if (Piece->mPieceData->mState == lcAssetState::Failed)
+			if (Piece->mPieceData->GetAssetState() == lcAssetState::Failed)
 				Color = QColor(208, 0, 0);
 			else if (Piece->IsHidden())
 				Color.setAlpha(128);

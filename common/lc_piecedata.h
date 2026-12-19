@@ -117,6 +117,13 @@ public:
 		return mIsLibraryPiece;
 	}
 
+	lcAssetState GetAssetState() const
+	{
+		return mState;
+	}
+
+	void SetAssetState(lcAssetState State);
+
 	bool IsLoading() const
 	{
 		return mState == lcAssetState::Loading;
@@ -209,15 +216,15 @@ public:
 	char m_strDescription[256] = {};
 	lcZipFileType mZipFileType;
 	int mZipFileIndex = -1;
-	lcAssetState mState = lcAssetState::Unloaded;
 
-protected:
+private:
 	enum class Flag
 	{
 		Decorated = 0x01,
 		Alias = 0x02,
 		SubPiece = 0x04
 	};
+
 	Q_DECLARE_FLAGS(Flags, Flag)
 
 	enum class Type
@@ -238,15 +245,14 @@ protected:
 	lcMesh* mMesh = nullptr;
 	lcBoundingBox mBoundingBox;
 	Flags mFlags;
+	lcAssetState mState = lcAssetState::Unloaded;
 	std::string mPatternParentId;
 	std::shared_ptr<lcSynthInfo> mSynthInfo;
 	lcTrainTrackInfo* mTrainTrackInfo = nullptr;
 	lcConnections mConnections;
 
-private:
 	// Asset publication and placement both run on the owning UI thread.
 	static quint64 mConnectionsRevision;
 	quint64 mConnectionRevision = 0;
 	static bool HasDecorationDescription(const char* Description);
-
 };

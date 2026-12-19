@@ -684,7 +684,7 @@ lcObjectRayTest lcView::GetReadyPieceHit(const lcPieceDataRef& PieceData, lcPiec
 	{
 		lcPiece* MousePiece = reinterpret_cast<lcPiece*>(ObjectRayTest.ObjectSection.Object);
 		lcPieceData* MousePieceData = MousePiece->mPieceData.Get();
-		const bool Retest = MousePieceData->mState != lcAssetState::Loaded || MousePieceData->IsModel() || MousePieceData->IsProject() || MousePiece->IsGeneratedMeshPending();
+		const bool Retest = MousePieceData->GetAssetState() != lcAssetState::Loaded || MousePieceData->IsModel() || MousePieceData->IsProject() || MousePiece->IsGeneratedMeshPending();
 
 		lcGetPiecesLibrary()->EnsurePieceDataAssetsReady(MousePiece->mPieceData);
 

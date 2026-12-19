@@ -167,13 +167,13 @@ void lcThumbnailManager::UpdateThumbnail(lcPartThumbnailId ThumbnailId, lcPartTh
 
 	for (const lcPieceDataRef& RequiredData : Thumbnail.RequiredPieceData)
 	{
-		if (RequiredData->mState == lcAssetState::Failed || RequiredData->mState == lcAssetState::Unloaded)
+		if (RequiredData->GetAssetState() == lcAssetState::Failed || RequiredData->GetAssetState() == lcAssetState::Unloaded)
 		{
 			DrawFailedThumbnail(ThumbnailId, Thumbnail);
 			return;
 		}
 
-		if (RequiredData->mState != lcAssetState::Loaded)
+		if (RequiredData->GetAssetState() != lcAssetState::Loaded)
 			Pending = true;
 	}
 

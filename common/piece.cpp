@@ -1326,7 +1326,7 @@ void lcPiece::GetModelParts(const lcMatrix44& WorldMatrix, int DefaultColorIndex
 
 	const lcMatrix44 ModelWorldMatrix = lcMul(GetWorldMatrixAtStep(LC_STEP_MAX), WorldMatrix);
 
-	if (!mMesh || mPieceData->mState != lcAssetState::Loaded)
+	if (!mMesh || mPieceData->GetAssetState() != lcAssetState::Loaded)
 		mPieceData->GetModelParts(ModelWorldMatrix, ColorIndex, ModelParts);
 	else
 		ModelParts.emplace_back(lcModelPartsEntry{ ModelWorldMatrix, mPieceData.Get(), mMesh, ColorIndex });
@@ -1393,7 +1393,7 @@ void lcPiece::UpdateMesh()
 
 lcMesh* lcPiece::GetDisplayMesh() const
 {
-	if (!mPieceData || mPieceData->mState != lcAssetState::Loaded)
+	if (!mPieceData || mPieceData->GetAssetState() != lcAssetState::Loaded)
 		return nullptr;
 
 	if (mMesh)

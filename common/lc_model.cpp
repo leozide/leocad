@@ -516,7 +516,7 @@ lcResult<void> lcModel::EnsureAssetsReady() const
 
 	for (const lcPieceDataRef& RequiredData : RequiredPieceData)
 	{
-		if (RequiredData->mState == lcAssetState::Loaded)
+		if (RequiredData->GetAssetState() == lcAssetState::Loaded)
 			continue;
 
 		const QString Error = Library->GetPieceDataLoadError(RequiredData.Get());
@@ -1558,7 +1558,7 @@ lcResult<QImage> lcModel::GetPartsListImage(int MaxWidth, lcStep Step, quint32 B
 	{
 		const lcPieceData* PieceData = PartIt.first;
 
-		if (!KeepMissingParts && !PieceData->IsModel() && !PieceData->IsProject() && (PieceData->mState != lcAssetState::Loaded || !PieceData->GetMesh()))
+		if (!KeepMissingParts && !PieceData->IsModel() && !PieceData->IsProject() && (PieceData->GetAssetState() != lcAssetState::Loaded || !PieceData->GetMesh()))
 			continue;
 
 		for (const auto& ColorIt : PartIt.second)
@@ -1952,7 +1952,7 @@ void lcModel::SubModelAddBoundingBoxPoints(const lcMatrix44& WorldMatrix, std::v
 {
 	const lcMesh* Mesh = mPieceData ? mPieceData->GetDisplayMesh() : nullptr;
 
-	if (Mode == lcGeometryBoundsMode::AvailableOnly && mPieceData && mPieceData->mState != lcAssetState::Loaded)
+	if (Mode == lcGeometryBoundsMode::AvailableOnly && mPieceData && mPieceData->GetAssetState() != lcAssetState::Loaded)
 		Mesh = nullptr;
 
 	if (Mesh)
@@ -4693,7 +4693,7 @@ std::vector<lcVector3> lcModel::GetPiecesBoundingBoxPoints(lcGeometryBoundsMode 
 	std::vector<lcVector3> Points;
 	const lcMesh* Mesh = mPieceData ? mPieceData->GetDisplayMesh() : nullptr;
 
-	if (Mode == lcGeometryBoundsMode::AvailableOnly && mPieceData && mPieceData->mState != lcAssetState::Loaded)
+	if (Mode == lcGeometryBoundsMode::AvailableOnly && mPieceData && mPieceData->GetAssetState() != lcAssetState::Loaded)
 		Mesh = nullptr;
 
 	if (Mesh)

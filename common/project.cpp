@@ -158,8 +158,18 @@ Project::Project(bool IsPreview)
 
 Project::~Project()
 {
-	mModels.clear();
+#ifdef LC_ENABLE_PYTHON
+	mPythonLifetime.reset();
+#endif
+
+	ClearModels();
 	lcGetPiecesLibrary()->ReleaseProjectPieceData(this);
+}
+
+void Project::ClearModels()
+{
+	mActiveModel = nullptr;
+	mModels.clear();
 }
 
 lcPieceData* Project::FindPieceData(const std::string& Name) const
@@ -646,6 +656,7 @@ void Project::ShowModelListDialog()
 			mModified = true;
 	}
 
+	mActiveModel = nullptr;
 	mModels = std::move(NewModels);
 
 	gMainWindow->UpdateTitle();
@@ -1197,7 +1208,7 @@ lcResult<void> Project::Load(const QString& FileName)
 	if (Extension == QLatin1String("lcd") || Extension == QLatin1String("leocad") || FileData.startsWith("LeoCAD "))
 		return lcUnexpected(tr("Error loading file '%1':\nThe legacy LeoCAD format is no longer supported. Open this file in an older version of LeoCAD and save it in LDraw format (.ldr or .mpd).").arg(FileName));
 
-	mModels.clear();
+	ClearModels();
 	mDocumentBlocks.clear();
 	mLoadWarnings.clear();
 	mEmbeddedData.clear();
@@ -1215,6 +1226,8 @@ lcResult<void> Project::Load(const QString& FileName)
 
 	if (mModels.empty())
 		return lcUnexpected(tr("Error loading file '%1':\nFile format is not recognized.").arg(FileName));
+
+	mActiveModel = GetMainModel();
 
 	if (mModels.size() == 1)
 	{
@@ -1788,7 +1801,7 @@ lcResult<void> Project::MergeInternal(const std::vector<Project*>& Sources, cons
 			Model->RenamePieces(Renames);
 
 		Library->TransferProjectPieceData(Source, this);
-		Source->mModels.clear();
+		Source->ClearModels();
 		mEmbeddedData.insert(mEmbeddedData.end(), Source->mEmbeddedData.begin(), Source->mEmbeddedData.end());
 		mDocumentBlocks.insert(mDocumentBlocks.end(), Source->mDocumentBlocks.begin(), Source->mDocumentBlocks.end());
 		for (const LoadWarning& Warning : Source->mLoadWarnings)
@@ -1825,11 +1838,12 @@ bool Project::ImportLDD(const QString& FileName)
 
 	NewModel->SetSaved();
 
-	mModels.clear();
+	ClearModels();
 	mDocumentBlocks.clear();
 	mEmbeddedData.clear();
 	mEmbeddedDataIndex.clear();
 	mModels.emplace_back(std::move(NewModel));
+	mActiveModel = GetMainModel();
 
 	for (const std::unique_ptr<lcModel>& Model : mModels)
 		Model->CreatePieceData(this);
@@ -1858,11 +1872,12 @@ bool Project::ImportInventory(const std::vector<lcSetInventoryItem>& SetInventor
 	NewModel->SetSaved();
 	NewModel->SetDescription(Description);
 
-	mModels.clear();
+	ClearModels();
 	mDocumentBlocks.clear();
 	mEmbeddedData.clear();
 	mEmbeddedDataIndex.clear();
 	mModels.emplace_back(std::move(NewModel));
+	mActiveModel = GetMainModel();
 
 	for (const std::unique_ptr<lcModel>& Model : mModels)
 		Model->CreatePieceData(this);
@@ -2106,7 +2121,7 @@ lcResult<QByteArray> Project::SerializeModel(const lcModel* Root, bool SelectedO
 lcResult<lcModel*> Project::ImportClipboard(const QByteArray& FileData)
 {
 	Project Source(mIsPreview);
-	Source.mModels.clear();
+	Source.ClearModels();
 	lcGetPiecesLibrary()->ReleaseProjectPieceData(&Source);
 	Source.SetDeferModelMeshRequests(true);
 	Source.mFileName = mFileName;

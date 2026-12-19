@@ -35,6 +35,7 @@ public:
 	void Shutdown();
 	bool IsInitialized() const;
 	bool IsExecuting() const;
+	static void CheckApi();
 	static void RequestApplicationExitFromModule();
 
 signals:
@@ -42,9 +43,8 @@ signals:
 
 private:
 	bool Initialize(QString& Error);
-	bool IsApplicationThread() const;
+	static bool IsApplicationThread();
 	QString FindRuntimeRoot() const;
-	void RequestApplicationExit();
 
 	QStringList mRuntimeRoots;
 	std::unique_ptr<lcPythonRuntimePrivate> mPrivate;

@@ -189,6 +189,10 @@ void lcModel::SetProject(Project* Project)
 {
 	if (mProject && mProject != Project)
 	{
+#ifdef LC_ENABLE_PYTHON
+		mPythonLifetime = std::make_shared<lcPythonLifetime>();
+#endif
+
 		const QString SourceFileName = mProject->GetFileName();
 		const QString SourceDirectory = SourceFileName.isEmpty() ? QString() : QFileInfo(SourceFileName).absolutePath();
 
@@ -255,6 +259,10 @@ std::vector<QString> lcModel::GetAssetSearchDirectories() const
 
 lcModel::~lcModel()
 {
+#ifdef LC_ENABLE_PYTHON
+	mPythonLifetime.reset();
+#endif
+
 	mPreviewInsertPieceInfo.clear();
 
 	if (mPieceData)

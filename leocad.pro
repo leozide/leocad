@@ -27,8 +27,15 @@ CONFIG += precompile_header incremental force_debug_info
 
 contains(CONFIG, python) {
 	include(common/python/python.pri)
-	SOURCES += common/python/lc_pythonruntime.cpp
+	DEFINES += LC_PYTHON_DOCUMENT_BINDINGS
+	SOURCES += \
+		common/python/lc_pythonfile.cpp \
+		common/python/lc_pythonmodel.cpp \
+		common/python/lc_pythonruntime.cpp
 	HEADERS += \
+		common/python/lc_pythonbindings.h \
+		common/python/lc_pythonlifetime.h \
+		common/python/lc_pythonprivate.h \
 		common/python/lc_pythonruntime.h
 }
 
@@ -413,10 +420,20 @@ RESOURCES += leocad.qrc resources/stylesheet/stylesheet.qrc
 	TRANSLATIONS = resources/leocad_cs.ts resources/leocad_de.ts resources/leocad_en.ts resources/leocad_es.ts resources/leocad_fr.ts resources/leocad_pt.ts resources/leocad_ru.ts resources/leocad_uk.ts resources/leocad_zh_CN.ts resources/leocad_zh_TW.ts
 }
 
-contains(CONFIG, python_close_test) {
-	!contains(CONFIG, python): error("The Python close test requires CONFIG+=python.")
-	TARGET = leocad_python_close_test
+contains(CONFIG, python_close_test)|contains(CONFIG, python_bindings_test) {
+	!contains(CONFIG, python): error("Python integration tests require CONFIG+=python.")
 	CONFIG -= app_bundle
 	SOURCES -= qt/qtmain.cpp
-	SOURCES += tests/python_close_test.cpp
+	contains(CONFIG, python_bindings_test) {
+		TARGET = leocad_python_bindings_test
+		SOURCES += tests/python_bindings_test.cpp
+		python_tests.files = tests/python_bindings.py
+		python_tests.base = tests
+		python_examples.files = resources/python/list_models.py
+		python_examples.base = resources/python
+		RESOURCES += python_tests python_examples
+	} else {
+		TARGET = leocad_python_close_test
+		SOURCES += tests/python_close_test.cpp
+	}
 }

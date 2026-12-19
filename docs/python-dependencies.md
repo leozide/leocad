@@ -6,11 +6,12 @@ preparation and staging scripts use the host Python 3.7+ standard library
 (including zlib). Older hosts such as Ubuntu 16.04 need a newer build-host
 Python for staging. This requirement is separate from the bundled interpreter.
 
-Steps 01–03 provide dependency preparation, development staging and the
-application-owned execution boundary. The only built-in LeoCAD module is
-`leocad`, with `__version__`, `API_VERSION`, `Error`, `InvalidHandleError`
-and `exit()`. File and Model handles, the console, script UI and installer
-integration are planned. Scripts run with the privileges of the application.
+Steps 01–04 provide dependency preparation, development staging, the
+application-owned execution boundary and [read-only File and Model
+handles](python-file-model.md). The built-in `leocad` module also provides
+`__version__`, `API_VERSION`, `Error`, `InvalidHandleError` and `exit()`.
+The console, script UI and installer integration are planned.
+Scripts run with the privileges of the application.
 
 Only the application thread may create the runtime or execute code. The
 process allows one interpreter lifetime. Use the named `Execute` overload

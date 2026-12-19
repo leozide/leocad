@@ -1,6 +1,6 @@
 #include "lc_global.h"
 #include "lc_pythonruntime.h"
-#include "lc_pythonprivate.h"
+#include "lc_pythonbindings.h"
 
 class lcPythonRuntimePrivate
 {
@@ -220,9 +220,12 @@ static void lcPythonRegisterLeoCADModule(pybind11::module_& Module)
 		PyErr_NewException("leocad.Error", PyExc_Exception, nullptr));
 	Module.attr("Error") = Error;
 
-	pybind11::object InvalidHandleError = pybind11::reinterpret_steal<pybind11::object>(
-		PyErr_NewException("leocad.InvalidHandleError", Error.ptr(), nullptr));
-	Module.attr("InvalidHandleError") = InvalidHandleError;
+	pybind11::register_exception<lcPythonInvalidHandle>(Module, "InvalidHandleError", Error);
+
+#ifdef LC_PYTHON_DOCUMENT_BINDINGS
+	lcPythonRegisterModel(Module);
+	lcPythonRegisterFile(Module);
+#endif
 
 	Module.def("exit", []()
 	{
@@ -248,7 +251,7 @@ lcPythonRuntime::~lcPythonRuntime()
 	Shutdown();
 }
 
-bool lcPythonRuntime::IsApplicationThread() const
+bool lcPythonRuntime::IsApplicationThread()
 {
 	QCoreApplication* Application = QCoreApplication::instance();
 	return Application && QThread::currentThread() == Application->thread();
@@ -588,20 +591,16 @@ lcPythonRuntime::ExecutionResult lcPythonRuntime::Execute(const QString& Source,
 	return Result;
 }
 
-void lcPythonRuntime::RequestApplicationExit()
+void lcPythonRuntime::CheckApi()
 {
-	if (!IsApplicationThread() || !mExecuting)
-		throw std::runtime_error("leocad.exit() is only available during Python execution on the application thread");
-
-	mApplicationExitRequested = true;
+	if (!IsApplicationThread() || !sActiveRuntime || !sActiveRuntime->mExecuting)
+		throw std::runtime_error("The LeoCAD API requires Python execution on the application thread.");
 }
 
 void lcPythonRuntime::RequestApplicationExitFromModule()
 {
-	if (!sActiveRuntime)
-		throw std::runtime_error("the LeoCAD Python runtime is not executing");
-
-	sActiveRuntime->RequestApplicationExit();
+	CheckApi();
+	sActiveRuntime->mApplicationExitRequested = true;
 }
 
 void lcPythonRuntime::Shutdown()

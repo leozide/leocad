@@ -1,0 +1,151 @@
+{
+  "schema": 1,
+  "python_version": "3.13.17",
+  "gil_enabled": true,
+  "pybind11": {
+    "version": "3.0.1",
+    "build_id": "pypi-sdist-2025-08-22",
+    "url": "https://files.pythonhosted.org/packages/2f/7b/a6d8dcb83c457e24a9df1e4d8fd5fb8034d4bbc62f3c324681e8a9ba57c2/pybind11-3.0.1.tar.gz",
+    "sha256": "9c0f40056a016da59bab516efb523089139fcc6f2ba7e4930854c61efb932051",
+    "archive": "tar.gz",
+    "required": [
+      "pybind11-3.0.1/include/pybind11/embed.h",
+      "pybind11-3.0.1/LICENSE"
+    ],
+    "include_root": "pybind11-3.0.1/include",
+    "license_path": "pybind11-3.0.1/LICENSE"
+  },
+  "targets": {
+    "windows-x86_64": {
+      "host": "windows",
+      "architecture": "x86_64",
+      "distribution": "CPython official embeddable ZIP + NuGet development package",
+      "build_id": "python.org-3.13.17 / nuget-python-3.13.17",
+      "inputs": [
+        {
+          "name": "runtime",
+          "url": "https://www.python.org/ftp/python/3.13.17/python-3.13.17-embed-amd64.zip",
+          "sha256": "9e35319bffedab8b36ad44d8f377cb4f1733bcec257a0b6d04d94f01486ddb38",
+          "archive": "zip",
+          "required": [
+            "python313.dll",
+            "python313.zip",
+            "python313._pth",
+            "_ssl.pyd",
+            "LICENSE.txt"
+          ]
+        },
+        {
+          "name": "development",
+          "url": "https://api.nuget.org/v3-flatcontainer/python/3.13.17/python.3.13.17.nupkg",
+          "archive": "zip",
+          "required": [
+            "tools/include/Python.h",
+            "tools/libs/python313.lib"
+          ],
+          "license_path": "tools/LICENSE.txt",
+          "sha256": "dce409744b088f94c6e37ba41f8100c384c27e029e843237364c602d30d475e5"
+        }
+      ],
+      "layout": {
+        "include": "tools/include",
+        "link": "tools/libs/python313.lib",
+        "runtime": "runtime"
+      },
+      "license_paths": [
+        "runtime/LICENSE.txt",
+        "development/tools/LICENSE.txt"
+      ]
+    },
+    "linux-x86_64": {
+      "host": "linux",
+      "architecture": "x86_64",
+      "distribution": "python-build-standalone shared install_only",
+      "build_id": "20261021",
+      "inputs": [
+        {
+          "name": "runtime",
+          "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261021/cpython-3.13.17%2B20261021-x86_64-unknown-linux-gnu-install_only.tar.gz",
+          "sha256": "cbda6f7767884fc456860b11fd184391a9320cae00a86c0f49a1c7ac6e236f7a",
+          "archive": "tar.gz",
+          "required": [
+            "python/include/python3.13/Python.h",
+            "python/lib/libpython3.13.so",
+            "python/lib/python3.13/encodings/__init__.py",
+            "python/lib/python3.13/lib-dynload",
+            "python/lib/python3.13/LICENSE.txt"
+          ]
+        }
+      ],
+      "layout": {
+        "root": "python",
+        "include": "include/python3.13",
+        "link": "lib/libpython3.13.so",
+        "runtime": "lib"
+      },
+      "license_paths": [
+        "runtime/python/lib/python3.13/LICENSE.txt"
+      ]
+    },
+    "macos-x86_64": {
+      "host": "macos",
+      "architecture": "x86_64",
+      "distribution": "python-build-standalone shared install_only",
+      "build_id": "20261021",
+      "inputs": [
+        {
+          "name": "runtime",
+          "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261021/cpython-3.13.17%2B20261021-x86_64-apple-darwin-install_only.tar.gz",
+          "sha256": "b7d7c2dd63545cabe996191b6f20f0b652c7de123d9ca451dda7e5f1ebbcbbbc",
+          "archive": "tar.gz",
+          "required": [
+            "python/include/python3.13/Python.h",
+            "python/lib/libpython3.13.dylib",
+            "python/lib/python3.13/encodings/__init__.py",
+            "python/lib/python3.13/lib-dynload",
+            "python/lib/python3.13/LICENSE.txt"
+          ]
+        }
+      ],
+      "layout": {
+        "root": "python",
+        "include": "include/python3.13",
+        "link": "lib/libpython3.13.dylib",
+        "runtime": "lib"
+      },
+      "license_paths": [
+        "runtime/python/lib/python3.13/LICENSE.txt"
+      ]
+    },
+    "macos-arm64": {
+      "host": "macos",
+      "architecture": "arm64",
+      "distribution": "python-build-standalone shared install_only",
+      "build_id": "20261021",
+      "inputs": [
+        {
+          "name": "runtime",
+          "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261021/cpython-3.13.17%2B20261021-aarch64-apple-darwin-install_only.tar.gz",
+          "sha256": "9c985cbf327425873469896ce748c7134b6deca8edb81e93c589ad2fc5aff445",
+          "archive": "tar.gz",
+          "required": [
+            "python/include/python3.13/Python.h",
+            "python/lib/libpython3.13.dylib",
+            "python/lib/python3.13/encodings/__init__.py",
+            "python/lib/python3.13/lib-dynload",
+            "python/lib/python3.13/LICENSE.txt"
+          ]
+        }
+      ],
+      "layout": {
+        "root": "python",
+        "include": "include/python3.13",
+        "link": "lib/libpython3.13.dylib",
+        "runtime": "lib"
+      },
+      "license_paths": [
+        "runtime/python/lib/python3.13/LICENSE.txt"
+      ]
+    }
+  }
+}

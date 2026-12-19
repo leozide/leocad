@@ -4,6 +4,7 @@
 
 class Project;
 class lcPiecesLibrary;
+class lcPythonRuntime;
 enum class lcViewSphereLocation;
 
 enum class lcShadingMode
@@ -140,6 +141,7 @@ public:
 	void SetProject(Project* Project);
 	lcStartupMode Initialize(const QList<QPair<QString, bool>>& LibraryPaths);
 	void Shutdown();
+	lcPythonRuntime* GetPythonRuntime();
 	void ShowPreferencesDialog();
 	void ResetInterfaceColors(lcPreferences& Preferences, lcColorTheme ColorTheme);
 	void SaveTabLayout() const;
@@ -164,6 +166,13 @@ protected:
 
 	QString mDefaultStyle;
 	bool mCustomStyleApplied = false;
+	bool mShuttingDown = false;
+
+#ifdef LC_ENABLE_PYTHON
+	void RequestMainWindowClose();
+	bool mMainWindowClosePending = false;
+	std::unique_ptr<lcPythonRuntime> mPythonRuntime;
+#endif
 };
 
 extern lcApplication* gApplication;

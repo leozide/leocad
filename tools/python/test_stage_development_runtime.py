@@ -1,0 +1,128 @@
+"""Fixture tests for the development runtime layout staging helper."""
+
+from pathlib import Path
+import shutil
+import tempfile
+import unittest
+import zipfile
+from unittest import mock
+
+import stage_development_runtime as stage_runtime
+
+
+class StageRuntimeTest(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.root = Path(self.temporary.name)
+        self.old_output = stage_runtime.prepare_python.OUTPUT
+        stage_runtime.prepare_python.OUTPUT = self.root / "build" / "python"
+        self.prepared = self.root / "prepared"
+        self.runtime = self.prepared / "runtime"
+        self.licenses = self.prepared / "licenses"
+        self.runtime.mkdir(parents=True)
+        self.licenses.mkdir()
+        (self.licenses / "python-license.txt").write_text("license", encoding="utf-8")
+        (self.root / "lock.json").write_text("{}", encoding="utf-8")
+
+    def tearDown(self):
+        stage_runtime.prepare_python.OUTPUT = self.old_output
+        self.temporary.cleanup()
+
+    def run_stage(self, target, destination):
+        target_root = stage_runtime.prepare_python.OUTPUT / target
+        shutil.copytree(str(self.runtime), str(target_root / "runtime"), symlinks=True)
+        shutil.copytree(
+            str(self.licenses), str(target_root / "licenses"), symlinks=True
+        )
+        with mock.patch.object(
+            stage_runtime.prepare_python, "SOURCES", self.root / "lock.json"
+        ):
+            with mock.patch.object(stage_runtime.prepare_python, "verify_output"):
+                stage_runtime.stage(target, destination)
+
+    def make_stdlib(self):
+        stdlib = self.runtime / "python3.13"
+        (stdlib / "encodings").mkdir(parents=True)
+        (stdlib / "encodings" / "__init__.py").write_text("", encoding="utf-8")
+        (stdlib / "codeop.py").write_text("", encoding="utf-8")
+        (stdlib / "turtle.py").touch()
+        (stdlib / "config-3.13-darwin").mkdir()
+        (stdlib / "config-3.13-darwin" / "python.o").touch()
+        (stdlib / "tkinter").mkdir()
+        (stdlib / "tkinter" / "__init__.py").write_text("", encoding="utf-8")
+        (stdlib / "site-packages" / "pip").mkdir(parents=True)
+        pip_init = stdlib / "site-packages" / "pip" / "__init__.py"
+        pip_init.write_text("", encoding="utf-8")
+        extensions = stdlib / "lib-dynload"
+        extensions.mkdir()
+        dbm_extension = extensions / "_dbm.cpython-313-darwin.so"
+        dbm_extension.write_text("native", encoding="utf-8")
+        tkinter_extension = extensions / "_tkinter.cpython-313-darwin.so"
+        tkinter_extension.write_text("optional", encoding="utf-8")
+        (self.runtime / "libtcl9.0.dylib").write_text("optional", encoding="utf-8")
+        return dbm_extension, tkinter_extension
+
+    def assert_minimal_zip(self, path):
+        with zipfile.ZipFile(str(path)) as archive:
+            names = set(archive.namelist())
+        self.assertIn("encodings/__init__.py", names)
+        self.assertIn("codeop.py", names)
+        self.assertNotIn("config-3.13-darwin/python.o", names)
+        self.assertTrue(names.isdisjoint({"turtle.py", "turtle.pyc"}))
+        self.assertFalse(any("tkinter" in name.lower() for name in names))
+        self.assertFalse(any("site-packages" in name.lower() for name in names))
+        self.assertFalse(
+            any(name.endswith((".so", ".pyd")) for name in names)
+        )
+
+    def test_windows_runtime_is_staged_beside_application(self):
+        (self.runtime / "python313.dll").write_text("dll", encoding="utf-8")
+        (self.runtime / "python313._pth").touch()
+        (self.runtime / "python.exe").touch()
+        with zipfile.ZipFile(str(self.runtime / "python313.zip"), "w") as archive:
+            archive.writestr("encodings/__init__.py", "")
+            archive.writestr("codeop.py", "")
+            archive.writestr("tkinter/__init__.py", "")
+            archive.writestr("turtle.pyc", "")
+            archive.writestr("_tkinter.pyd", "native")
+        destination = self.root / "appdir"
+        self.run_stage("windows-x86_64", destination)
+        self.assertTrue((destination / "python313.dll").is_file())
+        self.assert_minimal_zip(destination / "python313.zip")
+        self.assertFalse((destination / "python313._pth").exists())
+        self.assertFalse((destination / "python.exe").exists())
+        self.assertTrue((destination / "licenses/python/python-license.txt").is_file())
+
+    def test_linux_runtime_is_staged_under_usr_lib(self):
+        (self.runtime / "libpython3.13.so").write_text("so", encoding="utf-8")
+        dbm_extension, tkinter_extension = self.make_stdlib()
+        destination = self.root / "AppDir"
+        self.run_stage("linux-x86_64", destination)
+        self.assertTrue((destination / "usr/lib/libpython3.13.so").is_file())
+        self.assert_minimal_zip(destination / "usr/lib/python3.13.zip")
+        extension_dir = destination / "usr/lib/python3.13/lib-dynload"
+        self.assertTrue((extension_dir / dbm_extension.name).is_file())
+        self.assertFalse((extension_dir / tkinter_extension.name).exists())
+        self.assertFalse((destination / "usr/lib/libtcl9.0.dylib").exists())
+        license_path = (
+            destination / "usr/share/licenses/leocad/python/python-license.txt"
+        )
+        self.assertTrue(license_path.is_file())
+
+    def test_macos_runtime_uses_frameworks_and_resources(self):
+        (self.runtime / "libpython3.13.dylib").write_text("dylib", encoding="utf-8")
+        dbm_extension, tkinter_extension = self.make_stdlib()
+        destination = self.root / "LeoCAD.app/Contents"
+        self.run_stage("macos-arm64", destination)
+        self.assertTrue((destination / "Frameworks/libpython3.13.dylib").is_file())
+        self.assert_minimal_zip(destination / "Resources/python/python3.13.zip")
+        extension_dir = destination / "Resources/python/python3.13/lib-dynload"
+        self.assertTrue((extension_dir / dbm_extension.name).is_file())
+        self.assertFalse((extension_dir / tkinter_extension.name).exists())
+        self.assertFalse((destination / "Resources/python/libtcl9.0.dylib").exists())
+        license_path = destination / "Resources/licenses/python/python-license.txt"
+        self.assertTrue(license_path.is_file())
+
+
+if __name__ == "__main__":
+    unittest.main()

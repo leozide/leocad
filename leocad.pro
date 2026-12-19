@@ -25,6 +25,13 @@ qtHaveModule(gamepad) {
 INCLUDEPATH += qt common
 CONFIG += precompile_header incremental force_debug_info
 
+contains(CONFIG, python) {
+	include(common/python/python.pri)
+	SOURCES += common/python/lc_pythonruntime.cpp
+	HEADERS += \
+		common/python/lc_pythonruntime.h
+}
+
 equals(QT_MAJOR_VERSION, 5):lessThan(QT_MINOR_VERSION, 12) {
 	CONFIG += c++1z
 	win32-msvc*: QMAKE_CXXFLAGS += /std:c++17
@@ -404,4 +411,12 @@ RESOURCES += leocad.qrc resources/stylesheet/stylesheet.qrc
 
 !win32 {
 	TRANSLATIONS = resources/leocad_cs.ts resources/leocad_de.ts resources/leocad_en.ts resources/leocad_es.ts resources/leocad_fr.ts resources/leocad_pt.ts resources/leocad_ru.ts resources/leocad_uk.ts resources/leocad_zh_CN.ts resources/leocad_zh_TW.ts
+}
+
+contains(CONFIG, python_close_test) {
+	!contains(CONFIG, python): error("The Python close test requires CONFIG+=python.")
+	TARGET = leocad_python_close_test
+	CONFIG -= app_bundle
+	SOURCES -= qt/qtmain.cpp
+	SOURCES += tests/python_close_test.cpp
 }

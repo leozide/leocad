@@ -14,6 +14,9 @@
 #include "lc_previewwidget.h"
 #include "lc_colors.h"
 #include "lc_qutils.h"
+#ifdef LC_ENABLE_PYTHON
+#include "python/lc_pythonruntime.h"
+#endif
 
 #ifdef Q_OS_WIN
 #if (QT_VERSION < QT_VERSION_CHECK(6, 0, 0))
@@ -738,6 +741,24 @@ lcStartupMode lcApplication::Initialize(const QList<QPair<QString, bool>>& Libra
 
 void lcApplication::Shutdown()
 {
+	if (mShuttingDown)
+		return;
+
+#ifdef LC_ENABLE_PYTHON
+	if (mPythonRuntime && mPythonRuntime->IsExecuting())
+		return;
+#endif
+
+	mShuttingDown = true;
+
+#ifdef LC_ENABLE_PYTHON
+	if (mPythonRuntime)
+	{
+		mPythonRuntime->Shutdown();
+		mPythonRuntime.reset();
+	}
+#endif
+
 	delete gMainWindow;
 	gMainWindow = nullptr;
 
@@ -749,6 +770,59 @@ void lcApplication::Shutdown()
 
 	lcContext::ShutdownRenderer();
 }
+
+lcPythonRuntime* lcApplication::GetPythonRuntime()
+{
+	if (QThread::currentThread() != thread() || mShuttingDown)
+		return nullptr;
+
+#ifdef LC_ENABLE_PYTHON
+	if (!mPythonRuntime)
+	{
+		QStringList RuntimeRoots;
+		const QString ApplicationDirectory = QCoreApplication::applicationDirPath();
+
+#ifdef Q_OS_WIN
+		RuntimeRoots.append(ApplicationDirectory);
+#elif defined(Q_OS_MACOS)
+		RuntimeRoots.append(QDir(ApplicationDirectory).absoluteFilePath(QStringLiteral("../Resources/python")));
+#else
+		const QString LinuxLibraryDirectory = QDir(ApplicationDirectory).absoluteFilePath(QStringLiteral("../lib"));
+		RuntimeRoots.append(QDir(LinuxLibraryDirectory).filePath(QStringLiteral("leocad/python")));
+		RuntimeRoots.append(LinuxLibraryDirectory);
+#endif
+
+#ifdef LC_PYTHON_BUILD_RUNTIME_PATH
+		RuntimeRoots.append(QString::fromUtf8(LC_PYTHON_BUILD_RUNTIME_PATH));
+#endif
+
+		mPythonRuntime = std::make_unique<lcPythonRuntime>(RuntimeRoots);
+		connect(mPythonRuntime.get(), &lcPythonRuntime::PythonCloseRequested, this, &lcApplication::RequestMainWindowClose);
+	}
+
+	return mPythonRuntime.get();
+#else
+	return nullptr;
+#endif
+}
+
+#ifdef LC_ENABLE_PYTHON
+void lcApplication::RequestMainWindowClose()
+{
+	if (mShuttingDown || mMainWindowClosePending || !gMainWindow)
+		return;
+
+	mMainWindowClosePending = true;
+
+	QTimer::singleShot(0, this, [this]()
+	{
+		if (!mShuttingDown && gMainWindow)
+			gMainWindow->close();
+
+		mMainWindowClosePending = false;
+	});
+}
+#endif
 
 void lcApplication::ShowPreferencesDialog()
 {

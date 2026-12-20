@@ -2,6 +2,7 @@
 #include "lc_thumbnailmanager.h"
 #include "lc_library.h"
 #include "lc_piecedata.h"
+#include "lc_rendertarget.h"
 #include "lc_view.h"
 #include "lc_model.h"
 #include "piece.h"
@@ -316,6 +317,7 @@ void lcThumbnailManager::DrawFailedThumbnail(lcPartThumbnailId ThumbnailId, lcPa
 
 void lcThumbnailManager::DrawThumbnail(lcPartThumbnailId ThumbnailId, lcPartThumbnail& Thumbnail)
 {
+	const lcScopedGLContextState GLState;
 	const std::map<lcPartThumbnailId, std::unique_ptr<lcModel>>::iterator PendingIt = mPendingGeneratedModels.find(ThumbnailId);
 	const bool ReuseGeneratedPiece = PendingIt != mPendingGeneratedModels.end();
 
@@ -333,7 +335,7 @@ void lcThumbnailManager::DrawThumbnail(lcPartThumbnailId ThumbnailId, lcPartThum
 	const int Width = Thumbnail.Size * 2 * Thumbnail.DeviceScale;
 	const int Height = Thumbnail.Size * 2 * Thumbnail.DeviceScale;
 
-	if (mView && mView->GetRenderImage().size() != QSize(Width, Height))
+	if (mView && (mView->GetWidth() != Width || mView->GetHeight() != Height))
 		mView.reset();
 
 	if (!mView)
@@ -343,19 +345,8 @@ void lcThumbnailManager::DrawThumbnail(lcPartThumbnailId ThumbnailId, lcPartThum
 		mView = std::unique_ptr<lcView>(new lcView(lcViewType::PartsList, mModel.get()));
 
 		mView->SetOffscreenContext();
-		mView->MakeCurrent();
 		mView->SetSize(Width, Height);
-
-		if (!mView->BeginRenderToImage(Width, Height))
-		{
-			mView.reset();
-			DrawFailedThumbnail(ThumbnailId, Thumbnail);
-			return;
-		}
 	}
-
-	mView->MakeCurrent();
-	mView->BindRenderFramebuffer();
 
 	mView->SetBackgroundOptions({ lcBackgroundMode::Transparent });
 
@@ -376,7 +367,6 @@ void lcThumbnailManager::DrawThumbnail(lcPartThumbnailId ThumbnailId, lcPartThum
 
 		if (GeneratedPiecePending)
 		{
-			mView->UnbindRenderFramebuffer();
 			mView.reset();
 			mPendingGeneratedModels.emplace(ThumbnailId, std::move(mModel));
 			return;
@@ -390,11 +380,21 @@ void lcThumbnailManager::DrawThumbnail(lcPartThumbnailId ThumbnailId, lcPartThum
 	mView->GetCamera()->m_fovy = 20.0f;
 	mView->ZoomExtents(lcGeometryBoundsMode::IncludeFallback, false);
 
-	mView->OnDraw();
+	mView->MakeCurrent();
 
-	mView->UnbindRenderFramebuffer();
+	lcRenderTarget Target;
 
-	if (mView->HasMissingAssets())
+	if (!Target.Initialize(Width, Height))
+	{
+		mView.reset();
+		DrawFailedThumbnail(ThumbnailId, Thumbnail);
+		return;
+	}
+
+	bool MissingAssets;
+	QImage Image = mView->RenderToImage(Target, &MissingAssets).convertToFormat(QImage::Format_ARGB32);
+
+	if (MissingAssets)
 	{
 		RefreshRequiredPieces(Thumbnail);
 
@@ -405,8 +405,6 @@ void lcThumbnailManager::DrawThumbnail(lcPartThumbnailId ThumbnailId, lcPartThum
 		DrawFailedThumbnail(ThumbnailId, Thumbnail);
 		return;
 	}
-
-	QImage Image = mView->GetRenderImage().convertToFormat(QImage::Format_ARGB32);
 
 	if (Image.isNull())
 	{

@@ -19,6 +19,7 @@
 #include "lc_meshloader.h"
 #include "lc_file.h"
 #include "lc_piecedata.h"
+#include "lc_rendertarget.h"
 #include "lc_scene.h"
 #include "lc_selectdialog.h"
 #include "lc_shortcuts.h"
@@ -99,6 +100,7 @@ private slots:
 	}
 
 	void TransformSampling();
+	void CameraParameterSampling();
 	void ConnectionCompatibility();
 	void PlacementResultsPreservePrimaryAndPreviewOrder();
 	void ConnectionPlacementRefreshesPublishedConnections();
@@ -182,6 +184,8 @@ private slots:
 	void CommandLineBackground_data();
 	void CommandLineBackground();
 	void GradientBackground();
+	void RenderTargetPreservesViewAndGLState();
+	void RenderTargetValidatesTiles();
 	void SaveDialogSuffix();
 	void CommandLineOptions();
 	void CommandLineParsing_data();
@@ -204,6 +208,8 @@ private slots:
 	void InlineSelectedModelsSamplesCompletedChild();
 	void DocumentSaveUsesFinalKeyedPose();
 	void StepImagesAndZoomRestoreModelSteps();
+	void StepSceneSampling();
+	void OutputZoomSampling();
 	void MoveSelectionToModelPreservesPlacement_data();
 	void MoveSelectionToModelPreservesPlacement();
 	void CompletedExportEvaluatesExternalModels();
@@ -4401,6 +4407,12 @@ void lcModelInstanceTests::CompletedGeometrySamplesSharedModels()
 		QCOMPARE(PointsMax, Max);
 	}
 
+	const std::vector<lcVector3> StepTwoPoints = Main->GetPiecesBoundingBoxPointsAtStep(2, lcGeometryBoundsMode::AvailableOnly);
+	QCOMPARE(StepTwoPoints.size(), size_t(16));
+	QVERIFY(std::find(StepTwoPoints.begin(), StepTwoPoints.end(), lcVector3(2310, 50, 4)) != StepTwoPoints.end());
+	QCOMPARE(SecondInstance->GetWorldMatrix().GetTranslation(), lcVector3(1000, 0, 0));
+	QCOMPARE(Leaf->GetWorldMatrix().GetTranslation(), lcVector3(10, 0, 0));
+
 	std::vector<lcModelPartsEntry> Parts;
 	Main->GetModelParts(lcMatrix44Identity(), gDefaultColor, Parts);
 	QCOMPARE(Parts.size(), size_t(2));
@@ -4483,6 +4495,8 @@ void lcModelInstanceTests::EmptyCompletedGeometryBounds()
 	QCOMPARE(All.Max, Zero);
 	QVERIFY(Main->GetPiecesBoundingBoxPoints(lcGeometryBoundsMode::IncludeFallback).empty());
 	QVERIFY(Main->GetPiecesBoundingBoxPoints(lcGeometryBoundsMode::AvailableOnly).empty());
+	QVERIFY(Main->GetPiecesBoundingBoxPointsAtStep(2, lcGeometryBoundsMode::IncludeFallback).empty());
+	QVERIFY(Main->GetPiecesBoundingBoxPointsAtStep(2, lcGeometryBoundsMode::AvailableOnly).empty());
 
 	lcObjectBoxTest Box{};
 	Box.Planes[0] = lcVector4(-1, 0, 0, -200);
@@ -4835,6 +4849,31 @@ void lcModelInstanceTests::StepImagesAndZoomRestoreModelSteps()
 	QCOMPARE(Camera->GetWorldView(), CameraWorldView);
 	QCOMPARE(View->GetActiveModel(), Child);
 
+	{
+		const QSize PreviousSize(View->GetWidth(), View->GetHeight());
+		View->SetSize(96, 64);
+		if (!View->mContext->GetGLContext())
+			View->SetOffscreenContext();
+
+		lcPreferences& Preferences = lcGetPreferences();
+		const QScopedValueRollback<bool> RestoreHighlight(Preferences.mHighlightNewParts, false);
+		const QScopedValueRollback<bool> RestoreFade(Preferences.mFadeSteps, false);
+		const QScopedValueRollback<bool> RestoreGrid(Preferences.mDrawGridLines, true);
+		const lcView& NestedView = *View;
+		const std::vector<QImage> GridEnabled = NestedView.GetStepImages(1, 2);
+		QCOMPARE(GridEnabled.size(), size_t(2));
+		QCOMPARE(GridEnabled.front(), GridEnabled.back());
+
+		Preferences.mDrawGridLines = false;
+		const std::vector<QImage> GridDisabled = NestedView.GetStepImages(1, 1);
+		QCOMPARE(GridDisabled.size(), size_t(1));
+		QCOMPARE(GridEnabled.front(), GridDisabled.front());
+		QCOMPARE(Child->GetCurrentStep(), lcStep(1));
+		QCOMPARE(Leaf->GetWorldMatrix(), ChildWorld);
+		QCOMPARE(Camera->GetWorldView(), CameraWorldView);
+		View->SetSize(PreviousSize.width(), PreviousSize.height());
+	}
+
 	View->SetTopSubmodelActive();
 	QCOMPARE(Document.GetActiveModel(), Main);
 	QCOMPARE(View->GetActiveModel(), Main);
@@ -4856,11 +4895,68 @@ void lcModelInstanceTests::StepImagesAndZoomRestoreModelSteps()
 	lcView StepView(lcViewType::View, Child);
 	StepView.SetOffscreenContext();
 	StepView.MakeCurrent();
-	StepView.SetSize(64, 64);
+	const QSize TiledSize(2051, 64);
+	StepView.SetSize(TiledSize.width(), TiledSize.height());
 	StepView.SetCameraIndex(0);
-	const std::vector<QImage> Images = StepView.GetStepImages(1, 2);
-	QCOMPARE(Images.size(), size_t(2));
-	QVERIFY(Images[0] != Images[1]);
+	const lcView& ConstStepView = StepView;
+
+	{
+		Leaf->mModelWorld.SetTranslation(lcVector3(60, 0, 0));
+		StepView.GetCamera()->UpdatePosition(2);
+		const lcMatrix44 TransientPiece = Leaf->GetWorldMatrix();
+		const lcMatrix44 TransientCamera = Camera->GetWorldView();
+		const lcCameraHistoryState TransientCameraState = Camera->GetHistoryState();
+
+		const auto CheckTransientState = [&]()
+		{
+			QCOMPARE(Child->GetCurrentStep(), lcStep(1));
+			QCOMPARE(Leaf->GetWorldMatrix(), TransientPiece);
+			QCOMPARE(Camera->GetWorldView(), TransientCamera);
+			QVERIFY(Camera->GetHistoryState() == TransientCameraState);
+			QCOMPARE(StepView.GetCamera(), Camera);
+			QCOMPARE(QSize(StepView.GetWidth(), StepView.GetHeight()), TiledSize);
+		};
+
+		const std::vector<QImage> Images = ConstStepView.GetStepImages(1, 2);
+		QCOMPARE(Images.size(), size_t(2));
+		QCOMPARE(Images[0].size(), TiledSize);
+		QCOMPARE(Images[1].size(), TiledSize);
+		QVERIFY(Images[0] != Images[1]);
+		CheckTransientState();
+
+		const std::vector<QImage> Final = ConstStepView.GetStepImages(LC_STEP_MAX, LC_STEP_MAX);
+		QCOMPARE(Final.size(), size_t(1));
+		QCOMPARE(Final.front(), Images.back());
+
+		const QString FinalPattern = Directory.filePath("const-image-%1.png");
+		QStringList Saved;
+		QVERIFY(ConstStepView.SaveStepImages(FinalPattern, true, LC_STEP_MAX, LC_STEP_MAX, [&](const QString& Path) { Saved.append(Path); }));
+		QCOMPARE(Saved, QStringList{ Directory.filePath("const-image-4294967295.png") });
+		QCOMPARE(QImage(Saved.front()).convertToFormat(Final.front().format()), Final.front());
+		QVERIFY(!ConstStepView.SaveStepImages(Directory.filePath("missing/image.png"), false, 2, 2, {}));
+		QVERIFY(ConstStepView.GetStepImages(2, 1).empty());
+		QVERIFY(!ConstStepView.SaveStepImages(FinalPattern, true, 2, 1, {}));
+		QCOMPARE(Child->GetStepImage(false, 64, 64, 2).size(), QSize(64, 64));
+		const QImage Fitted = Child->GetStepImage(true, 64, 64, 2);
+		QCOMPARE(Fitted.size(), QSize(64, 64));
+		QVERIFY(qAlpha(Fitted.pixel(32, 32)) > 0);
+
+		{
+			const QScopedValueRollback<lcMainWindow*> WithoutWindow(gMainWindow, nullptr);
+			const QString Pattern = Directory.filePath("fitted-%1.png");
+			QVERIFY(Child->SaveStepImages(Pattern, true, false, 64, 64, 1, 2, {}));
+			const QImage LastFittedStep(Directory.filePath("fitted-02.png"));
+			QCOMPARE(LastFittedStep.size(), QSize(64, 64));
+			QVERIFY(qAlpha(LastFittedStep.pixel(32, 32)) > 0);
+			QVERIFY(!Child->SaveStepImages(Pattern, true, false, 0, 64, 1, 2, {}));
+		}
+
+		CheckTransientState();
+
+		Child->SetTemporaryStep(1);
+	}
+
+	StepView.SetSize(64, 64);
 	CheckSteps();
 
 	StepView.RemoveCamera();
@@ -4872,13 +4968,16 @@ void lcModelInstanceTests::StepImagesAndZoomRestoreModelSteps()
 	{
 		const QScopedValueRollback<lcMainWindow*> WithoutWindow(gMainWindow, nullptr);
 		StepView.SetSize(0, 64);
-		QVERIFY(StepView.GetStepImages(2, 2).empty());
+		QVERIFY(ConstStepView.GetStepImages(2, 2).empty());
 		CheckSteps();
 
 		const QString Frame = Directory.filePath("step-%1.png");
 		QVERIFY(Child->SaveStepImages(Frame, true, false, 64, 64, 1, 2, {}));
 		QCOMPARE(QImage(Directory.filePath("step-01.png")).size(), QSize(64, 64));
 		QCOMPARE(QImage(Directory.filePath("step-02.png")).size(), QSize(64, 64));
+		const QString FinalFrame = Directory.filePath("model-final-%1.png");
+		QVERIFY(Child->SaveStepImages(FinalFrame, true, false, 64, 64, LC_STEP_MAX, LC_STEP_MAX, {}));
+		QCOMPARE(QImage(Directory.filePath("model-final-4294967295.png")).size(), QSize(64, 64));
 		CheckSteps();
 	}
 
@@ -4886,6 +4985,149 @@ void lcModelInstanceTests::StepImagesAndZoomRestoreModelSteps()
 	QVERIFY(!Child->SaveStepImages(FailedFrame, false, false, 0, 64, 2, 2, {}));
 	QVERIFY(!QFile::exists(FailedFrame));
 	CheckSteps();
+}
+
+void lcModelInstanceTests::StepSceneSampling()
+{
+	lcLoadDefaultColors(lcStudStyle::Plain);
+	lcModel Model(QString(), nullptr, true);
+	lcPieceDataRef PieceData = lcGetPiecesLibrary()->AcquirePieceData("step-scene-sampling.dat", nullptr, lcAcquirePieceDataFlag::CreateMissing);
+	QVERIFY(PieceData);
+	lcMesh* Mesh = new lcMesh;
+	Mesh->CreateBox();
+	PieceData->SetMesh(Mesh);
+	PieceData->SetAssetState(lcAssetState::Loaded);
+
+	std::unique_ptr<lcPiece> First = std::make_unique<lcPiece>(PieceData);
+	First->Initialize(lcMatrix44Identity(), 1);
+	First->SetPosition(lcVector3(0, 0, 0), 1, true);
+	First->SetPosition(lcVector3(100, 0, 0), 2, true);
+	First->SetStepHide(3);
+	First->mModelWorld.SetTranslation(lcVector3(500, 0, 0));
+	const lcPiece* FirstPiece = First.get();
+	const lcMatrix44 TransientWorld = First->GetWorldMatrix();
+	Model.AddPiece(std::move(First), 0);
+
+	std::unique_ptr<lcPiece> Second = std::make_unique<lcPiece>(PieceData);
+	Second->Initialize(lcMatrix44Translation(lcVector3(200, 0, 0)), 2);
+	Second->SetSelected(true);
+	Model.AddPiece(std::move(Second), 1);
+
+	lcModelInstanceTestScene Scene;
+	const auto BuildScene = [&](lcStep Step, bool UseEditorVisibility)
+	{
+		Scene.Begin(lcCameraParameters());
+		Model.GetScene(&Scene, nullptr, Step, true, true, UseEditorVisibility);
+		Scene.End();
+	};
+
+	BuildScene(1, false);
+	QCOMPARE(Scene.GetMeshes().size(), size_t(1));
+	QCOMPARE(Scene.GetMeshes()[0].State, lcRenderMeshState::Highlighted);
+	QVERIFY(Scene.GetMeshes()[0].WorldMatrix == lcMatrix44Identity());
+
+	BuildScene(2, false);
+	QCOMPARE(Scene.GetMeshes().size(), size_t(2));
+	QCOMPARE(Scene.GetMeshes()[0].State, lcRenderMeshState::Faded);
+	QVERIFY(Scene.GetMeshes()[0].WorldMatrix.GetTranslation() == lcVector3(100, 0, 0));
+	QCOMPARE(Scene.GetMeshes()[1].State, lcRenderMeshState::Highlighted);
+
+	BuildScene(3, false);
+	QCOMPARE(Scene.GetMeshes().size(), size_t(1));
+	QCOMPARE(Scene.GetMeshes()[0].State, lcRenderMeshState::Faded);
+	QVERIFY(Scene.GetMeshes()[0].WorldMatrix.GetTranslation() == lcVector3(200, 0, 0));
+
+	BuildScene(1, true);
+	QCOMPARE(Scene.GetMeshes().size(), size_t(2));
+	QCOMPARE(Model.GetCurrentStep(), lcStep(1));
+	QVERIFY(FirstPiece->GetWorldMatrix() == TransientWorld);
+}
+
+void lcModelInstanceTests::OutputZoomSampling()
+{
+	lcLoadDefaultColors(lcStudStyle::Plain);
+	lcModel Model(QString(), nullptr, true);
+	lcPieceDataRef PieceData = lcGetPiecesLibrary()->AcquirePieceData("output-zoom-sampling.dat", nullptr, lcAcquirePieceDataFlag::CreateMissing);
+	QVERIFY(PieceData);
+	lcMesh* Mesh = new lcMesh;
+	Mesh->CreateBox();
+	PieceData->SetMesh(Mesh);
+	PieceData->SetAssetState(lcAssetState::Loaded);
+
+	std::unique_ptr<lcPiece> Visible = std::make_unique<lcPiece>(PieceData);
+	Visible->Initialize(lcMatrix44Translation(lcVector3(40, 0, 0)), 1);
+	Visible->SetPosition(lcVector3(40, 0, 0), 1, true);
+	Visible->SetPosition(lcVector3(120, 0, 0), 2, true);
+	Visible->mModelWorld.SetTranslation(lcVector3(810, 0, 0));
+	const lcPiece* VisiblePiece = Visible.get();
+	const lcMatrix44 CachedWorld = Visible->GetWorldMatrix();
+	Model.AddPiece(std::move(Visible), 0);
+
+	std::unique_ptr<lcPiece> Hidden = std::make_unique<lcPiece>(PieceData);
+	Hidden->Initialize(lcMatrix44Translation(lcVector3(-900, 0, 0)), 1);
+	Hidden->SetHidden(true);
+	Hidden->SetSelected(true);
+	lcPiece* HiddenPiece = Hidden.get();
+	Model.AddPiece(std::move(Hidden), 1);
+
+	std::unique_ptr<lcPiece> Future = std::make_unique<lcPiece>(PieceData);
+	Future->Initialize(lcMatrix44Translation(lcVector3(10000, 0, 0)), 3);
+	Future->SetSelected(true);
+	lcPiece* FuturePiece = Future.get();
+	Model.AddPiece(std::move(Future), 2);
+
+	lcCamera NamedCamera(false);
+	NamedCamera.SetPosition(lcVector3(0, -200, 100), 2, true);
+	NamedCamera.UpdatePosition(2);
+	const lcCameraHistoryState NamedState = NamedCamera.GetHistoryState();
+	const lcMatrix44 NamedWorldView = NamedCamera.GetWorldView();
+
+	lcView View(lcViewType::PartsList, &Model);
+	View.SetSize(320, 180);
+	const lcVector3 Position(0, -200, 0), Target(0, 0, 0), Up(0, 0, 1);
+
+	for (lcCameraProjection Projection : { lcCameraProjection::Perspective, lcCameraProjection::Orthographic })
+	{
+		View.SetViewpoint(Position, Target, Up);
+		View.SetCameraProjection(Projection);
+
+		const lcMatrix44 InitialView = View.GetWorldViewMatrix();
+		View.ZoomExtentsAtStep(0, lcGeometryBoundsMode::AvailableOnly, false);
+		QVERIFY(View.GetWorldViewMatrix() == InitialView);
+
+		View.ZoomExtentsAtStep(1, lcGeometryBoundsMode::AvailableOnly, false);
+		QVERIFY(lcLength(View.GetCamera()->GetTargetPositionAtStep(1) - lcVector3(40, 0, -10)) < 0.001f);
+
+		View.ZoomExtentsAtStep(2, lcGeometryBoundsMode::IncludeFallback, false);
+		QVERIFY(lcLength(View.GetCamera()->GetTargetPositionAtStep(1) - lcVector3(120, 0, -10)) < 0.001f);
+		QCOMPARE(Model.GetCurrentStep(), lcStep(1));
+		QVERIFY(VisiblePiece->GetWorldMatrix() == CachedWorld);
+		QVERIFY(HiddenPiece->IsSelected() && FuturePiece->IsSelected());
+	}
+
+	HiddenPiece->SetSelected(false);
+	FuturePiece->SetSelected(false);
+	View.ZoomExtents(lcGeometryBoundsMode::AvailableOnly, false);
+	QVERIFY(lcLength(View.GetCamera()->GetTargetPositionAtStep(1) - lcVector3(810, 0, -10)) < 0.001f);
+
+	lcPieceDataRef FallbackData = lcGetPiecesLibrary()->AcquirePieceData("output-zoom-fallback.dat", nullptr, lcAcquirePieceDataFlag::CreateMissing);
+	QVERIFY(FallbackData);
+	FallbackData->SetAssetState(lcAssetState::Failed);
+	FallbackData->SetBoundingBox(lcVector3(-10, -10, -24), lcVector3(10, 10, 4));
+	std::unique_ptr<lcPiece> Fallback = std::make_unique<lcPiece>(FallbackData);
+	Fallback->Initialize(lcMatrix44Translation(lcVector3(600, 0, 0)), 2);
+	Model.AddPiece(std::move(Fallback), 2);
+
+	const std::vector<lcVector3> AvailableBounds = Model.GetPiecesBoundingBoxPointsAtStep(2, lcGeometryBoundsMode::AvailableOnly);
+	const std::vector<lcVector3> FallbackBounds = Model.GetPiecesBoundingBoxPointsAtStep(2, lcGeometryBoundsMode::IncludeFallback);
+	QCOMPARE(AvailableBounds.size(), size_t(8));
+	QCOMPARE(FallbackBounds.size(), size_t(16));
+	QVERIFY(std::find(FallbackBounds.begin(), FallbackBounds.end(), lcVector3(610, 10, 4)) != FallbackBounds.end());
+
+	View.SetCamera(&NamedCamera, false);
+	View.ZoomExtentsAtStep(1, lcGeometryBoundsMode::AvailableOnly, true);
+	QVERIFY(NamedCamera.GetHistoryState() == NamedState);
+	QVERIFY(NamedCamera.GetWorldView() == NamedWorldView);
 }
 
 void lcModelInstanceTests::MoveSelectionToModelPreservesPlacement_data()
@@ -5014,6 +5256,7 @@ void lcModelInstanceTests::CompletedExportEvaluatesExternalModels()
 	const std::vector<lcVector3> Points = Root->GetPiecesBoundingBoxPoints(lcGeometryBoundsMode::IncludeFallback);
 	QCOMPARE(Points.size(), size_t(8));
 	QVERIFY(std::find(Points.begin(), Points.end(), Max) != Points.end());
+	QCOMPARE(Root->GetPiecesBoundingBoxPointsAtStep(1, lcGeometryBoundsMode::AvailableOnly), Points);
 
 	lcObjectRayTest Ray{};
 	Ray.PiecesOnly = true;
@@ -6762,10 +7005,10 @@ void lcModelInstanceTests::RepeatedInstances()
 			Before.push_back(std::move(State));
 		}
 
-		Scene.Begin(lcMatrix44Identity());
+		Scene.Begin(lcCameraParameters());
 		Scene.SetDrawInterface(true);
 		Scene.SetModelEditingPath(EditingPath, View->GetActiveSubmodelTransform());
-		Main->GetScene(&Scene, View->GetCamera(), false, false);
+		Main->GetScene(&Scene, View->GetCamera(), Main->GetCurrentStep(), false, false, true);
 		Scene.End();
 
 		for (const ModelState& State : Before)
@@ -7650,6 +7893,14 @@ void lcModelInstanceTests::CameraContexts(lcMainWindow* Window, lcView* View, lc
 
 	// Copying a camera must use its editing keys even during final-state export.
 	BCamera->UpdatePosition(LC_STEP_MAX);
+	const lcCameraParameters CachedNestedCamera = View->GetCameraParameters();
+	const lcCameraParameters SampledNestedCamera = View->GetCameraParametersAtStep(2);
+	QVERIFY(!SameMatrix(CachedNestedCamera.ViewMatrix, ExpectedView));
+	QVERIFY(SameMatrix(SampledNestedCamera.ViewMatrix, ExpectedView));
+	QCOMPARE(SampledNestedCamera.OrthoHeight, BCamera->GetOrthoHeightAtStep(1));
+	QCOMPARE(B->GetCurrentStep(), lcStep(1));
+	QVERIFY(SameMatrix(View->GetWorldViewMatrix(), CachedNestedCamera.ViewMatrix));
+
 	lcCamera Copy(true);
 	View->CopyCameraPosition(&Copy);
 	QVERIFY(SameMatrix(Copy.mWorldView, ExpectedView));
@@ -8025,9 +8276,9 @@ void lcModelInstanceTests::TranslucentThumbnails()
 	{
 		View.SetSize(Size.width(), Size.height());
 		View.ZoomExtents(lcGeometryBoundsMode::AvailableOnly, false);
-		QVERIFY(View.BeginRenderToImage(Size.width(), Size.height()));
-		View.OnDraw();
-		const QImage Image = View.GetRenderImage();
+		lcRenderTarget Target;
+		QVERIFY(Target.Initialize(Size.width(), Size.height()));
+		const QImage Image = View.RenderToImage(Target, nullptr);
 		QCOMPARE(Image.size(), Size);
 		QCOMPARE(Image.format(), QImage::Format_ARGB32_Premultiplied);
 		QCOMPARE(Image.pixel(0, 0), QRgb(0));
@@ -8046,26 +8297,27 @@ void lcModelInstanceTests::TranslucentThumbnails()
 			}
 		QVERIFY(TranslucentPixels > 100);
 		if (Size.width() == 64)
-			QCOMPARE(Image, View.GetRenderFramebufferImage().convertToFormat(QImage::Format_ARGB32_Premultiplied));
-		View.EndRenderToImage();
+			QCOMPARE(Image, Target.ReadFramebuffer().convertToFormat(QImage::Format_ARGB32_Premultiplied));
 	}
 
 	// Instruction backgrounds retain their color and alpha; mode changes replace them.
 	for (int Alpha : { 0, 128, 255 })
 	{
 		View.SetBackgroundOptions({ lcBackgroundMode::CustomColor, LC_RGBA(200, 100, 50, Alpha) });
-		QVERIFY(View.BeginRenderToImage(64, 64));
-		View.OnDraw();
-		const QRgb Pixel = View.GetRenderImage().pixel(0, 0);
+		lcRenderTarget Target;
+		QVERIFY(Target.Initialize(64, 64));
+		const QImage Image = View.RenderToImage(Target, nullptr);
+		QVERIFY(!Image.isNull());
+		const QRgb Pixel = Image.pixel(0, 0);
 		QCOMPARE(qAlpha(Pixel), Alpha);
 		QVERIFY(qAbs(qRed(Pixel) - qRound(200.0 * Alpha / 255.0)) <= 1);
 		QVERIFY(qAbs(qGreen(Pixel) - qRound(100.0 * Alpha / 255.0)) <= 1);
 		QVERIFY(qAbs(qBlue(Pixel) - qRound(50.0 * Alpha / 255.0)) <= 1);
 
 		View.SetBackgroundOptions({ lcBackgroundMode::Transparent });
-		View.OnDraw();
-		QCOMPARE(View.GetRenderImage().pixel(0, 0), QRgb(0));
-		View.EndRenderToImage();
+		const QImage Transparent = View.RenderToImage(Target, nullptr);
+		QVERIFY(!Transparent.isNull());
+		QCOMPARE(Transparent.pixel(0, 0), QRgb(0));
 	}
 
 	View.SetBackgroundOptions({ lcBackgroundMode::CustomColor, LC_RGBA(200, 100, 50, 128) });
@@ -8073,10 +8325,11 @@ void lcModelInstanceTests::TranslucentThumbnails()
 	for (bool Gradient : { false, true })
 	{
 		lcGetPreferences().mBackgroundGradient = Gradient;
-		QVERIFY(View.BeginRenderToImage(64, 64));
-		View.OnDraw();
-		QCOMPARE(qAlpha(View.GetRenderImage().pixel(0, 0)), 255);
-		View.EndRenderToImage();
+		lcRenderTarget Target;
+		QVERIFY(Target.Initialize(64, 64));
+		const QImage Image = View.RenderToImage(Target, nullptr);
+		QVERIFY(!Image.isNull());
+		QCOMPARE(qAlpha(Image.pixel(0, 0)), 255);
 	}
 
 	lcModel PartsModel(QString(), nullptr, true);
@@ -8594,11 +8847,11 @@ void lcModelInstanceTests::GradientBackground()
 	Background.Color = LC_RGBA(255, 0, 0, 128);
 	Background.GradientBottomColor = LC_RGBA(0, 0, 255, 0);
 	View.SetBackgroundOptions(Background);
-	for (const QSize Size : { QSize(32, 32), QSize(32, 3072) })
+	for (const QSize Size : { QSize(32, 32), QSize(32, 3072), QSize(2051, 2053) })
 	{
-		QVERIFY(View.BeginRenderToImage(Size.width(), Size.height()));
-		View.OnDraw();
-		const QImage Image = View.GetRenderImage();
+		lcRenderTarget Target;
+		QVERIFY(Target.Initialize(Size.width(), Size.height()));
+		const QImage Image = View.RenderToImage(Target, nullptr);
 		QCOMPARE(Image.size(), Size);
 		for (int y = 0; y < Size.height(); y++)
 		{
@@ -8608,6 +8861,7 @@ void lcModelInstanceTests::GradientBackground()
 			QVERIFY(qAbs(qRed(Pixel) - ExpectedAlpha) <= 2);
 			QCOMPARE(qGreen(Pixel), 0);
 			QCOMPARE(qBlue(Pixel), 0); // A transparent blue endpoint must not tint the gradient.
+			QCOMPARE(Image.pixel(Size.width() - 1, y), Pixel);
 		}
 		QByteArray Data;
 		QBuffer Buffer(&Data);
@@ -8617,7 +8871,6 @@ void lcModelInstanceTests::GradientBackground()
 		QVERIFY(qAbs(qAlpha(Reloaded.pixel(0, Size.height() / 2)) - 64) <= 3);
 		QVERIFY(qRed(Reloaded.pixel(0, Size.height() / 2)) > 245);
 		QCOMPARE(qBlue(Reloaded.pixel(0, Size.height() / 2)), 0);
-		View.EndRenderToImage();
 	}
 
 	QTemporaryDir Directory;
@@ -8661,6 +8914,166 @@ void lcModelInstanceTests::GradientBackground()
 	}
 }
 
+void lcModelInstanceTests::RenderTargetPreservesViewAndGLState()
+{
+	if (!qEnvironmentVariableIsSet("LEOCAD_TEST_NATIVE_INTERFACE"))
+		QSKIP("Set LEOCAD_TEST_NATIVE_INTERFACE=1 with a native display to test render targets.");
+
+	QVERIFY(lcContext::InitializeRenderer(true));
+	lcModel Model(QString(), nullptr, true);
+	lcView View(lcViewType::PartsList, &Model);
+	View.SetOffscreenContext();
+	View.SetBackgroundOptions({ lcBackgroundMode::CustomColor, LC_RGBA(200, 100, 50, 128) });
+
+	const QSize Size(2051, 73);
+	View.SetSize(Size.width(), Size.height());
+	const lcMatrix44 ViewportProjection = View.GetProjectionMatrix();
+	QOpenGLContext* RenderContext = QOpenGLContext::currentContext();
+	QVERIFY(RenderContext);
+	QOpenGLFramebufferObject DrawFramebuffer(32, 32);
+	QOpenGLFramebufferObject ReadFramebuffer(32, 32);
+	QVERIFY(DrawFramebuffer.bind());
+	QVERIFY(ReadFramebuffer.isValid());
+
+	QOpenGLFunctions* Functions = RenderContext->functions();
+	const bool SeparateFramebuffers = QOpenGLFramebufferObject::hasOpenGLFramebufferBlit();
+	const GLenum DrawBinding = SeparateFramebuffers ? GL_DRAW_FRAMEBUFFER_BINDING : GL_FRAMEBUFFER_BINDING;
+
+	if (SeparateFramebuffers)
+		Functions->glBindFramebuffer(GL_READ_FRAMEBUFFER, ReadFramebuffer.handle());
+
+	const std::array<GLint, 4> OriginalViewport{ 2, 3, 11, 17 };
+	Functions->glViewport(OriginalViewport[0], OriginalViewport[1], OriginalViewport[2], OriginalViewport[3]);
+
+	const auto CheckRenderState = [&]()
+	{
+		QCOMPARE(QOpenGLContext::currentContext(), RenderContext);
+		GLint Framebuffer = 0;
+		Functions->glGetIntegerv(DrawBinding, &Framebuffer);
+		QCOMPARE(static_cast<GLuint>(Framebuffer), DrawFramebuffer.handle());
+
+		if (SeparateFramebuffers)
+		{
+			Functions->glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &Framebuffer);
+			QCOMPARE(static_cast<GLuint>(Framebuffer), ReadFramebuffer.handle());
+		}
+
+		std::array<GLint, 4> Viewport;
+		Functions->glGetIntegerv(GL_VIEWPORT, Viewport.data());
+		QVERIFY(Viewport == OriginalViewport);
+	};
+
+	lcRenderTarget Target;
+	QVERIFY(Target.Initialize(Size.width(), Size.height()));
+	QVERIFY(Target.GetTileColumnCount() > 1);
+	CheckRenderState();
+	const QImage Image = View.RenderToImage(Target, nullptr);
+	QCOMPARE(Image.size(), Size);
+	QCOMPARE(qAlpha(Image.pixel(Size.width() - 1, Size.height() - 1)), 128);
+	CheckRenderState();
+
+	for (int Iteration = 0; Iteration < 2; Iteration++)
+	{
+		const std::vector<QImage> Images = View.GetStepImages(1, 2);
+		QCOMPARE(Images.size(), size_t(2));
+		QCOMPARE(Images.front(), Image);
+		QCOMPARE(Images.back(), Image);
+		QCOMPARE(QSize(View.GetWidth(), View.GetHeight()), Size);
+		QVERIFY(View.GetProjectionMatrix() == ViewportProjection);
+		CheckRenderState();
+	}
+
+	const QScopedValueRollback<lcMainWindow*> WithoutWindow(gMainWindow, nullptr);
+	View.SetSize(0, Size.height());
+	QVERIFY(View.GetStepImages(1, 2).empty());
+	QCOMPARE(QSize(View.GetWidth(), View.GetHeight()), QSize(0, Size.height()));
+	CheckRenderState();
+
+	const lcScopedGLContextState GLState;
+	QOpenGLContext CallerContext;
+	CallerContext.setFormat(RenderContext->format());
+	QVERIFY(CallerContext.create());
+	QOffscreenSurface CallerSurface;
+	CallerSurface.setFormat(CallerContext.format());
+	CallerSurface.create();
+	QVERIFY(CallerContext.makeCurrent(&CallerSurface));
+	QOpenGLFramebufferObject CallerFramebuffer(16, 16);
+	QVERIFY(CallerFramebuffer.bind());
+
+	QCOMPARE(View.RenderToImage(Target, nullptr), Image);
+	QCOMPARE(QOpenGLContext::currentContext(), &CallerContext);
+	QCOMPARE(CallerContext.surface(), static_cast<QSurface*>(&CallerSurface));
+	GLint Framebuffer = 0;
+	CallerContext.functions()->glGetIntegerv(GL_FRAMEBUFFER_BINDING, &Framebuffer);
+	QCOMPARE(static_cast<GLuint>(Framebuffer), CallerFramebuffer.handle());
+
+	lcRenderTarget CallerTarget;
+	QVERIFY(CallerTarget.Initialize(32, 32));
+	QVERIFY(View.RenderToImage(CallerTarget, nullptr).isNull());
+	QCOMPARE(QOpenGLContext::currentContext(), &CallerContext);
+	CallerContext.functions()->glGetIntegerv(GL_FRAMEBUFFER_BINDING, &Framebuffer);
+	QCOMPARE(static_cast<GLuint>(Framebuffer), CallerFramebuffer.handle());
+
+	CallerContext.doneCurrent();
+	QCOMPARE(View.RenderToImage(Target, nullptr), Image);
+	QVERIFY(!QOpenGLContext::currentContext());
+}
+
+void lcModelInstanceTests::RenderTargetValidatesTiles()
+{
+	if (!qEnvironmentVariableIsSet("LEOCAD_TEST_NATIVE_INTERFACE"))
+		QSKIP("Set LEOCAD_TEST_NATIVE_INTERFACE=1 with a native display to test tile readback.");
+
+	QVERIFY(lcContext::InitializeRenderer(true));
+	lcModel Model(QString(), nullptr, true);
+	lcView View(lcViewType::PartsList, &Model);
+	View.SetOffscreenContext();
+	View.SetBackgroundOptions({ lcBackgroundMode::Transparent });
+
+	const QSize Size(2051, 2053);
+	lcRenderTarget Target;
+	QVERIFY(Target.Initialize(Size.width(), Size.height()));
+	const QImage OriginalImage = View.RenderToImage(Target, nullptr);
+	QCOMPARE(OriginalImage.size(), Size);
+
+	const QSize FramebufferSize = Target.GetTile(0, 0).size();
+	QVERIFY(FramebufferSize.width() < Size.width());
+	QVERIFY(FramebufferSize.height() < Size.height());
+	QRect OverflowingExtent;
+	OverflowingExtent.setCoords(0, 0, std::numeric_limits<int>::max(), std::numeric_limits<int>::max());
+
+	const QRect InvalidTiles[] =
+	{
+		QRect(), QRect(1, 1, -1, 2), QRect(1, 1, 2, 0),
+		QRect(-1, 0, 2, 2), QRect(0, -1, 2, 2),
+		QRect(Size.width() - 1, 0, 2, 1), QRect(0, Size.height() - 1, 1, 2),
+		QRect(0, 0, FramebufferSize.width() + 1, 1), QRect(0, 0, 1, FramebufferSize.height() + 1),
+		OverflowingExtent
+	};
+
+	const lcScopedGLContextState GLState;
+	QVERIFY(Target.Bind());
+	lcContext* Context = View.mContext;
+	Context->SetDefaultState();
+	Context->ClearColorAndDepth(lcVector4(0, 0, 1, 1));
+
+	for (const QRect& Tile : InvalidTiles)
+	{
+		QVERIFY(!Target.ReadTile(Tile));
+		QCOMPARE(Target.GetImage(), OriginalImage);
+	}
+
+	const QRect PartialEdge(Size.width() - 3, Size.height() - 5, 3, 5);
+	QVERIFY(Target.ReadTile(PartialEdge));
+	QImage Expected = OriginalImage;
+
+	for (int Y = 0; Y < PartialEdge.height(); Y++)
+		for (int X = PartialEdge.x(); X < Size.width(); X++)
+			Expected.setPixel(X, Y, qRgb(0, 0, 255));
+
+	QCOMPARE(Target.GetImage(), Expected);
+}
+
 void lcModelInstanceTests::InterfaceTransforms()
 {
 	if (!qEnvironmentVariableIsSet("LEOCAD_TEST_NATIVE_INTERFACE"))
@@ -8681,7 +9094,7 @@ void lcModelInstanceTests::InterfaceTransforms()
 
 	lcPiece Instance(nullptr);
 	lcScene Scene;
-	Scene.Begin(lcMatrix44Identity());
+	Scene.Begin(lcCameraParameters());
 	Scene.SetDrawInterface(true);
 
 	const lcMatrix44 ParentTransform = lcMul(lcMatrix44RotationZ(LC_PI / 2.0f), lcMatrix44Translation(lcVector3(400, -200, 50)));
@@ -8820,6 +9233,92 @@ void lcModelInstanceTests::TransformSampling()
 		QVERIFY(Light.GetWorldMatrixAtStep(1) == LightCached);
 		QVERIFY(Light.GetWorldMatrix() == LightSample);
 	}
+}
+
+void lcModelInstanceTests::CameraParameterSampling()
+{
+	const lcVector3 FirstEye(0, 200, 0);
+	const lcVector3 LastEye(0, 500, 0);
+	const lcVector3 FirstTarget(0, 0, 0);
+	const lcVector3 LastTarget(0, 100, 0);
+	lcCamera Camera(false, FirstEye, FirstTarget);
+	lcView View(lcViewType::PartsList, nullptr);
+	View.SetSize(300, 180);
+
+	View.GetCamera()->SetProjection(lcCameraProjection::Orthographic);
+	const lcCameraParameters Simple = View.GetCameraParameters();
+	const lcCameraParameters SampledSimple = View.GetCameraParametersAtStep(5);
+	QVERIFY(SampledSimple.ViewMatrix == Simple.ViewMatrix);
+	QVERIFY(SampledSimple.GetProjectionMatrix(300, 180) == Simple.GetProjectionMatrix(300, 180));
+
+	Camera.SetPosition(FirstEye, 1, true);
+	Camera.SetPosition(LastEye, 4, true);
+	Camera.SetTargetPosition(FirstTarget, 1, true);
+	Camera.SetTargetPosition(LastTarget, 4, true);
+	Camera.SetNearPlane(10.0f);
+	Camera.SetFarPlane(2000.0f);
+	Camera.UpdatePosition(1);
+	View.SetCamera(&Camera, false);
+
+	lcScene Scene;
+	const float HalfHeight = 200.0f * (LC_PI / 6.0f);
+
+	for (lcCameraProjection Projection : { lcCameraProjection::Perspective, lcCameraProjection::Orthographic })
+	{
+		Camera.SetProjection(Projection);
+		const lcCameraParameters Cached = View.GetCameraParameters();
+		const lcCameraParameters Sampled = View.GetCameraParametersAtStep(5);
+		QVERIFY(View.GetCameraParametersAtStep(3).ViewMatrix == Cached.ViewMatrix);
+		QVERIFY(lcLength(lcMul31(LastEye, Sampled.ViewMatrix)) < 0.001f);
+		QVERIFY(lcLength(lcMul31(LastTarget, Sampled.ViewMatrix) - lcVector3(0, 0, -400)) < 0.001f);
+		QVERIFY(fabsf(Sampled.OrthoHeight - 2.0f * HalfHeight) < 0.001f);
+
+		const bool Orthographic = Projection == lcCameraProjection::Orthographic;
+		QCOMPARE(Sampled.Projection, Projection);
+		QCOMPARE(Sampled.Fovy, Camera.m_fovy);
+		QCOMPARE(Sampled.NearPlane, Camera.m_zNear);
+		QCOMPARE(Sampled.FarPlane, Orthographic ? Camera.m_zFar * 4 : Camera.m_zFar);
+		QVERIFY(View.GetProjectionMatrix() == Cached.GetProjectionMatrix(300, 180));
+		QVERIFY(Camera.GetSectionPosition(LC_CAMERA_SECTION_POSITION) == FirstEye);
+		QVERIFY(Camera.GetSectionPosition(LC_CAMERA_SECTION_TARGET) == FirstTarget);
+
+		Scene.Begin(Sampled);
+		Scene.End();
+		QVERIFY(Scene.GetViewMatrix() == Sampled.ViewMatrix);
+		QVERIFY(View.GetWorldViewMatrix() == Cached.ViewMatrix);
+
+		// The partial upper-right tile and the full frame project to the same image coordinates and depth.
+		const lcCameraParameters& FrameCamera = Scene.GetCameraParameters();
+		const lcMatrix44 ImageProjection = FrameCamera.GetProjectionMatrix(300, 180);
+		const lcMatrix44 TileProjection = FrameCamera.GetTileProjectionMatrix(300, 180, 256, 100, 44, 80);
+		const float AspectRatio = 300.0f / 180.0f;
+		const float HalfWidth = HalfHeight * AspectRatio;
+		const lcMatrix44 ExpectedProjection = Orthographic
+			? lcMatrix44Ortho(-HalfWidth, HalfWidth, -HalfHeight, HalfHeight, 10.0f, 8000.0f)
+			: lcMatrix44Perspective(30.0f, AspectRatio, 10.0f, 2000.0f);
+		QVERIFY(fabsf(ImageProjection[0][0] - ExpectedProjection[0][0]) < 0.000001f);
+		QCOMPARE(ImageProjection[2], ExpectedProjection[2]);
+		QCOMPARE(ImageProjection[3], ExpectedProjection[3]);
+		const bool ProjectionUnchanged = ImageProjection == Cached.GetProjectionMatrix(300, 180);
+		QCOMPARE(ProjectionUnchanged, !Orthographic);
+
+		const int ImageViewport[] = { 0, 0, 300, 180 };
+		const int TileViewport[] = { 256, 100, 44, 80 };
+		const lcVector3 Point = lcMul31(lcVector3(140, 50, -400), lcMatrix44AffineInverse(FrameCamera.ViewMatrix));
+		const lcVector3 ImagePoint = lcProjectPoint(Point, FrameCamera.ViewMatrix, ImageProjection, ImageViewport);
+		const lcVector3 TilePoint = lcProjectPoint(Point, FrameCamera.ViewMatrix, TileProjection, TileViewport);
+		QVERIFY(lcLength(TilePoint - ImagePoint) < 0.001f);
+		QVERIFY(View.ProjectPoint(Point) == lcProjectPoint(Point, Cached.ViewMatrix, Cached.GetProjectionMatrix(300, 180), ImageViewport));
+
+		Camera.UpdatePosition(5);
+		QVERIFY(View.GetWorldViewMatrix() == FrameCamera.ViewMatrix);
+		QVERIFY(View.GetProjectionMatrix() == ImageProjection);
+		Camera.UpdatePosition(1);
+	}
+
+	Camera.SetFOV(60.0f);
+	QCOMPARE(Scene.GetCameraParameters().Fovy, 30.0f);
+	QCOMPARE(View.GetCameraParameters().Fovy, 60.0f);
 }
 
 int main(int argc, char** argv)

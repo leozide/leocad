@@ -13,6 +13,7 @@
 #include "lc_traintrack.h"
 #include "lc_piecedata.h"
 #include "lc_view.h"
+#include "lc_rendertarget.h"
 #include "minifig.h"
 #include "lc_arraydialog.h"
 #include "lc_minifigdialog.h"
@@ -1368,7 +1369,7 @@ void lcModel::PaintSelectedPieces()
 	SetSelectedPiecesColorIndex(gMainWindow->mColorIndex);
 }
 
-void lcModel::GetScene(lcScene* Scene, const lcCamera* ViewCamera, bool AllowHighlight, bool AllowFade) const
+void lcModel::GetScene(lcScene* Scene, const lcCamera* ViewCamera, lcStep Step, bool AllowHighlight, bool AllowFade, bool UseEditorVisibility) const
 {
 	if (mPieceData)
 		mPieceData->AddRenderMesh(*Scene);
@@ -1377,13 +1378,13 @@ void lcModel::GetScene(lcScene* Scene, const lcCamera* ViewCamera, bool AllowHig
 
 	for (const std::unique_ptr<lcPiece>& Piece : mPieces)
 	{
-		if (Piece->IsVisibleInEditor(mCurrentStep))
+		if (UseEditorVisibility ? Piece->IsVisibleInEditor(Step) : Piece->IsVisible(Step))
 		{
 			if (Piece->IsFocused())
 				FocusPiece = Piece.get();
 
 			const lcStep StepShow = Piece->GetStepShow();
-			Piece->AddMainModelRenderMeshes(Scene, mCurrentStep, AllowHighlight && StepShow == mCurrentStep, AllowFade && StepShow < mCurrentStep);
+			Piece->AddMainModelRenderMeshes(Scene, Step, AllowHighlight && StepShow == Step, AllowFade && StepShow < Step);
 		}
 	}
 
@@ -1443,7 +1444,8 @@ QImage lcModel::GetStepImage(bool Zoom, int Width, int Height, lcStep Step)
 
 	WaitForAssets();
 
-	const lcResult<QImage> Image = RenderStepImageWithReadyAssets(Zoom, Width, Height, Step, nullptr, {});
+	lcRenderTarget Target;
+	const lcResult<QImage> Image = RenderStepImageWithReadyAssets(Zoom, Width, Height, Step, nullptr, {}, Target);
 
 	if (!Image)
 	{
@@ -1456,12 +1458,11 @@ QImage lcModel::GetStepImage(bool Zoom, int Width, int Height, lcStep Step)
 	return Image.value();
 }
 
-lcResult<QImage> lcModel::RenderStepImageWithReadyAssets(bool Zoom, int Width, int Height, lcStep Step, lcCamera* OutputCamera, const lcBackgroundOptions& Background)
+lcResult<QImage> lcModel::RenderStepImageWithReadyAssets(bool Zoom, int Width, int Height, lcStep Step, lcCamera* OutputCamera, const lcBackgroundOptions& Background, lcRenderTarget& Target)
 {
 	lcScopedGLContextState GLState;
 
 	const lcView* ActiveView = gMainWindow ? gMainWindow->GetActiveView() : nullptr;
-	const lcStep CurrentStep = mCurrentStep;
 
 	lcView View(lcViewType::View, this);
 
@@ -1480,28 +1481,15 @@ lcResult<QImage> lcModel::RenderStepImageWithReadyAssets(bool Zoom, int Width, i
 	View.SetSize(Width, Height);
 
 	if (!OutputCamera && !ActiveView)
-	{
-		SetTemporaryStep(GetLastStep());
-		View.ZoomExtents(lcGeometryBoundsMode::AvailableOnly, true);
-	}
-
-	SetTemporaryStep(Step);
+		View.ZoomExtentsAtStep(GetLastStep(), lcGeometryBoundsMode::AvailableOnly, true);
 
 	if (Zoom && ActiveView && !OutputCamera)
-	{
-		View.ZoomExtents(lcGeometryBoundsMode::AvailableOnly, true);
-	}
+		View.ZoomExtentsAtStep(Step, lcGeometryBoundsMode::AvailableOnly, true);
 
 	QImage Image;
 
-	if (View.BeginRenderToImage(Width, Height))
-	{
-		View.OnDraw();
-		Image = View.GetRenderImage();
-		View.EndRenderToImage();
-	}
-
-	SetTemporaryStep(CurrentStep);
+	if (Target.IsValid() || Target.Initialize(Width, Height))
+		Image = View.RenderToImageAtStep(Target, Step);
 
 	if (Background.Mode == lcBackgroundMode::Opaque)
 		Image = Image.convertToFormat(QImage::Format_RGB32);
@@ -1584,15 +1572,18 @@ lcResult<QImage> lcModel::GetPartsListImage(int MaxWidth, lcStep Step, quint32 B
 	lcContext* Context = View.mContext;
 	const int ThumbnailSize = qMin(MaxWidth, 512);
 
-	View.SetSize(ThumbnailSize, ThumbnailSize);
-
-	if (!View.BeginRenderToImage(ThumbnailSize, ThumbnailSize))
+	lcRenderTarget Target;
+	if (!Target.Initialize(ThumbnailSize, ThumbnailSize))
 		return lcUnexpected(tr("Could not create the pieces list framebuffer."));
 
-	float OrthoSize = 200.0f;
+	lcCameraParameters CameraParameters;
+	CameraParameters.ViewMatrix = lcMatrix44LookAt(lcVector3(-100.0f, -100.0f, 75.0f), lcVector3(0.0f, 0.0f, 0.0f), lcVector3(0.0f, 0.0f, 1.0f));
+	CameraParameters.Projection = lcCameraProjection::Orthographic;
+	CameraParameters.OrthoHeight = 400.0f;
+	CameraParameters.NearPlane = -5000.0f;
+	CameraParameters.FarPlane = 5000.0f;
 
-	lcMatrix44 ProjectionMatrix = lcMatrix44Ortho(-OrthoSize, OrthoSize, -OrthoSize, OrthoSize, -5000.0f, 5000.0f);
-	const lcMatrix44 ViewMatrix = lcMatrix44LookAt(lcVector3(-100.0f, -100.0f, 75.0f), lcVector3(0.0f, 0.0f, 0.0f), lcVector3(0.0f, 0.0f, 1.0f));
+	lcMatrix44 ProjectionMatrix = CameraParameters.GetProjectionMatrix(ThumbnailSize, ThumbnailSize);
 	const int Viewport[4] = { 0, 0, ThumbnailSize, ThumbnailSize };
 
 	float ExtraPixels = 0.0f;
@@ -1607,7 +1598,7 @@ lcResult<QImage> lcModel::GetPartsListImage(int MaxWidth, lcStep Step, quint32 B
 
 		for (lcVector3& Point : Points)
 		{
-			Point = lcProjectPoint(Point, ViewMatrix, ProjectionMatrix, Viewport);
+			Point = lcProjectPoint(Point, CameraParameters.ViewMatrix, ProjectionMatrix, Viewport);
 
 			ExtraPixels = qMax(ExtraPixels, -Point.x);
 			ExtraPixels = qMax(ExtraPixels, Point.x - ThumbnailSize);
@@ -1618,21 +1609,19 @@ lcResult<QImage> lcModel::GetPartsListImage(int MaxWidth, lcStep Step, quint32 B
 
 	if (ExtraPixels)
 	{
-		OrthoSize += ExtraPixels * (2.0f * OrthoSize / ThumbnailSize);
-		ProjectionMatrix = lcMatrix44Ortho(-OrthoSize, OrthoSize, -OrthoSize, OrthoSize, -5000.0f, 5000.0f);
+		CameraParameters.OrthoHeight += ExtraPixels * (CameraParameters.OrthoHeight / ThumbnailSize) * 2.0f;
+		ProjectionMatrix = CameraParameters.GetProjectionMatrix(ThumbnailSize, ThumbnailSize);
 	}
 
-	Context->SetViewport(0, 0, ThumbnailSize, ThumbnailSize);
 	Context->SetDefaultState();
-	Context->SetProjectionMatrix(ProjectionMatrix);
 
+	const int TileRows = Target.GetTileRowCount();
+	const int TileColumns = Target.GetTileColumnCount();
+	const bool Tiled = TileRows > 1 || TileColumns > 1;
 	bool RenderFailed = false;
 
 	for (lcPartsListImage& Image : Images)
 	{
-		View.BindRenderFramebuffer();
-		Context->ClearColorAndDepth(lcVector4(0.0f, 0.0f, 0.0f, 0.0f));
-
 		lcScene Scene;
 
 		const lcPreferences& Preferences = lcGetPreferences();
@@ -1643,16 +1632,41 @@ lcResult<QImage> lcModel::GetPartsListImage(int MaxWidth, lcStep Step, quint32 B
 		Scene.SetShadingMode(ShadingMode);
 		Scene.SetRequireCompleteAssets(true);
 		Scene.SetAllowLOD(false);
-		Scene.Begin(ViewMatrix);
+		Scene.Begin(CameraParameters);
 
 		Image.PieceData->AddRenderMeshes(&Scene, lcMatrix44Identity(), Image.ColorIndex, lcRenderMeshState::Default, true);
 
 		Scene.End();
 
-		Scene.Draw(Context, {});
+		for (int Row = 0; Row < TileRows && !RenderFailed; Row++)
+		{
+			for (int Column = 0; Column < TileColumns; Column++)
+			{
+				if (!Target.Bind())
+				{
+					RenderFailed = true;
+					break;
+				}
 
-		View.UnbindRenderFramebuffer();
-		Image.Thumbnail = View.GetRenderFramebufferImage().convertToFormat(QImage::Format_ARGB32);
+				const QRect Tile = Target.GetTile(Column, Row);
+				Context->SetViewport(0, 0, Tile.width(), Tile.height());
+				Context->ClearColorAndDepth(lcVector4(0.0f, 0.0f, 0.0f, 0.0f));
+				Context->SetProjectionMatrix(Tiled ? CameraParameters.GetTileProjectionMatrix(ThumbnailSize, ThumbnailSize,
+					Tile.x(), Tile.y(), Tile.width(), Tile.height()) : ProjectionMatrix);
+				Scene.Draw(Context, {});
+
+				if (!Target.ReadTile(Tile))
+				{
+					RenderFailed = true;
+					break;
+				}
+			}
+		}
+
+		if (RenderFailed)
+			break;
+
+		Image.Thumbnail = Target.GetImage().convertToFormat(QImage::Format_ARGB32);
 
 		if (Image.Thumbnail.isNull())
 		{
@@ -1661,7 +1675,6 @@ lcResult<QImage> lcModel::GetPartsListImage(int MaxWidth, lcStep Step, quint32 B
 		}
 	}
 
-	View.EndRenderToImage();
 	Context->ClearResources();
 
 	if (RenderFailed)
@@ -1800,10 +1813,15 @@ lcResult<QImage> lcModel::GetPartsListImage(int MaxWidth, lcStep Step, quint32 B
 
 lcResult<void> lcModel::SaveStepImages(const QString& BaseName, bool AddStepSuffix, bool Zoom, int Width, int Height, lcStep Start, lcStep End, const lcBackgroundOptions& Background)
 {
+	if (End < Start)
+		return lcUnexpected(tr("Error creating images."));
+
+	const lcScopedGLContextState GLState;
 	WaitForAssets();
 
 	std::unique_ptr<lcView> OutputView;
 	lcCamera* Camera = nullptr;
+	lcRenderTarget Target;
 
 	if (!gMainWindow || !gMainWindow->GetActiveView())
 	{
@@ -1814,7 +1832,7 @@ lcResult<void> lcModel::SaveStepImages(const QString& BaseName, bool AddStepSuff
 		Camera = OutputView->GetCamera();
 	}
 
-	for (lcStep Step = Start; Step <= End; Step++)
+	for (quint64 Step = Start; Step <= End; Step++)
 	{
 		QString FileName;
 
@@ -1823,7 +1841,7 @@ lcResult<void> lcModel::SaveStepImages(const QString& BaseName, bool AddStepSuff
 		else
 			FileName = BaseName;
 
-		const lcResult<QImage> Image = RenderStepImageWithReadyAssets(Zoom, Width, Height, Step, Camera, Background);
+		const lcResult<QImage> Image = RenderStepImageWithReadyAssets(Zoom, Width, Height, static_cast<lcStep>(Step), Camera, Background, Target);
 
 		if (!Image)
 			return lcUnexpected(Image.error());
@@ -4672,6 +4690,16 @@ bool lcModel::GetVisiblePiecesBoundingBox(lcVector3& Min, lcVector3& Max) const
 
 std::vector<lcVector3> lcModel::GetPiecesBoundingBoxPoints(lcGeometryBoundsMode Mode) const
 {
+	return GetPiecesBoundingBoxPoints(mCurrentStep, Mode, true);
+}
+
+std::vector<lcVector3> lcModel::GetPiecesBoundingBoxPointsAtStep(lcStep Step, lcGeometryBoundsMode Mode) const
+{
+	return GetPiecesBoundingBoxPoints(Step, Mode, false);
+}
+
+std::vector<lcVector3> lcModel::GetPiecesBoundingBoxPoints(lcStep Step, lcGeometryBoundsMode Mode, bool UseEditorState) const
+{
 	std::vector<lcVector3> Points;
 	const lcMesh* Mesh = mPieceData ? mPieceData->GetDisplayMesh() : nullptr;
 
@@ -4688,8 +4716,12 @@ std::vector<lcVector3> lcModel::GetPiecesBoundingBoxPoints(lcGeometryBoundsMode 
 	}
 
 	for (const std::unique_ptr<lcPiece>& Piece : mPieces)
-		if (Piece->IsVisibleInEditor(mCurrentStep))
-			Piece->AddBoundingBoxPoints(Piece->GetWorldMatrix(), Points, Mode);
+	{
+		const bool Visible = UseEditorState ? Piece->IsVisibleInEditor(Step) : Piece->IsVisible(Step);
+
+		if (Visible)
+			Piece->AddBoundingBoxPoints(UseEditorState ? Piece->GetWorldMatrix() : Piece->GetWorldMatrixAtStep(Step), Points, Mode);
+	}
 
 	return Points;
 }
@@ -6066,17 +6098,8 @@ void lcModel::ZoomExtents(lcCamera* Camera, float Aspect, const lcMatrix44& Worl
 	if (Points.empty())
 		return;
 
-	lcVector3 Min(FLT_MAX, FLT_MAX, FLT_MAX), Max(-FLT_MAX, -FLT_MAX, -FLT_MAX);
-
 	for (lcVector3& Point : Points)
-	{
 		Point = lcMul31(Point, WorldMatrix);
-
-		Min = lcMin(Point, Min);
-		Max = lcMax(Point, Max);
-	}
-
-	const lcVector3 Center = (Min + Max) / 2.0f;
 
 	if (!Camera->IsSimple())
 	{
@@ -6084,7 +6107,7 @@ void lcModel::ZoomExtents(lcCamera* Camera, float Aspect, const lcMatrix44& Worl
 		BeginEditHistory();
 	}
 
-	Camera->ZoomExtents(Aspect, Center, Points, mCurrentStep, gMainWindow ? gMainWindow->GetAddKeys() : false, AdjustFarPlane);
+	Camera->ZoomExtents(Aspect, Points, mCurrentStep, gMainWindow ? gMainWindow->GetAddKeys() : false, AdjustFarPlane);
 
 	if (!mIsPreview && gMainWindow)
 		gMainWindow->UpdateSelectedObjects(false);

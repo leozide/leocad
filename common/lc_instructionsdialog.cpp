@@ -15,6 +15,7 @@ lcInstructionsStepImageItem::lcInstructionsStepImageItem(QGraphicsItem* Parent, 
 
 void lcInstructionsStepImageItem::Update()
 {
+	const lcScopedGLContextState GLState;
 	lcView View(lcViewType::View, mModel);
 
 	View.SetOffscreenContext();

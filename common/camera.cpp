@@ -334,6 +334,13 @@ void lcCamera::Rotate(lcStep Step, bool AddKey, const lcMatrix33& RotationMatrix
 	SetUpVector(UpVector, Step, AddKey);
 }
 
+float lcCamera::CalculateOrthoHeight(const lcVector3& Position, const lcVector3& TargetPosition) const
+{
+	// Approximate the height at the target as distance times vertical FOV in radians.
+	const float Distance = (Position - TargetPosition).Length();
+	return (m_fovy * Distance) * (LC_PI / 180.0f);
+}
+
 lcMatrix44 lcCamera::CalculateWorldView(const lcVector3& Position, const lcVector3& TargetPosition, const lcVector3& UpVector)
 {
 	const lcVector3 FrontVector(Position - TargetPosition);
@@ -972,8 +979,20 @@ void lcCamera::ExpandFarPlane(const std::vector<lcVector3>& Points)
 		m_zFar = ceilf(FarDistance * 1.1f / 10000.0f) * 10000.0f;
 }
 
-void lcCamera::ZoomExtents(float AspectRatio, const lcVector3& Center, const std::vector<lcVector3>& Points, lcStep Step, bool AddKey, bool AdjustFarPlane)
+void lcCamera::ZoomExtents(float AspectRatio, const std::vector<lcVector3>& Points, lcStep Step, bool AddKey, bool AdjustFarPlane)
 {
+	if (Points.empty())
+		return;
+
+	lcVector3 Min(FLT_MAX, FLT_MAX, FLT_MAX), Max(-FLT_MAX, -FLT_MAX, -FLT_MAX);
+
+	for (const lcVector3& Point : Points)
+	{
+		Min = lcMin(Point, Min);
+		Max = lcMax(Point, Max);
+	}
+
+	const lcVector3 Center = (Min + Max) / 2.0f;
 	lcVector3 Position, TargetPosition;
 
 	if (GetProjection() == lcCameraProjection::Orthographic)
@@ -1301,4 +1320,46 @@ void lcCamera::GetAngles(float& Latitude, float& Longitude, float& Distance) con
 		Longitude = -Longitude;
 
 	Distance = lcLength(mPosition);
+}
+
+lcMatrix44 lcCameraParameters::GetProjectionMatrix(int Width, int Height) const
+{
+	const float AspectRatio = static_cast<float>(Width) / Height;
+
+	if (Projection == lcCameraProjection::Orthographic)
+	{
+		const float HalfHeight = OrthoHeight / 2.0f;
+		const float HalfWidth = HalfHeight * AspectRatio;
+
+		return lcMatrix44Ortho(-HalfWidth, HalfWidth, -HalfHeight, HalfHeight, NearPlane, FarPlane);
+	}
+
+	return lcMatrix44Perspective(Fovy, AspectRatio, NearPlane, FarPlane);
+}
+
+lcMatrix44 lcCameraParameters::GetTileProjectionMatrix(int ImageWidth, int ImageHeight, int TileX, int TileY, int TileWidth, int TileHeight) const
+{
+	const double AspectRatio = static_cast<double>(ImageWidth) / ImageHeight;
+	double HalfHeight, HalfWidth;
+
+	if (Projection == lcCameraProjection::Orthographic)
+	{
+		HalfHeight = OrthoHeight / 2.0f;
+		HalfWidth = static_cast<float>(HalfHeight * AspectRatio);
+	}
+	else
+	{
+		HalfHeight = NearPlane * tan(Fovy * 3.14159265 / 360.0);
+		HalfWidth = HalfHeight * AspectRatio;
+	}
+
+	const double Left = -HalfWidth + 2.0 * HalfWidth * TileX / ImageWidth;
+	const double Right = Left + 2.0 * HalfWidth * TileWidth / ImageWidth;
+	const double Bottom = -HalfHeight + 2.0 * HalfHeight * TileY / ImageHeight;
+	const double Top = Bottom + 2.0 * HalfHeight * TileHeight / ImageHeight;
+
+	if (Projection == lcCameraProjection::Orthographic)
+		return lcMatrix44Ortho(Left, Right, Bottom, Top, NearPlane, FarPlane);
+
+	return lcMatrix44Frustum(Left, Right, Bottom, Top, NearPlane, FarPlane);
 }

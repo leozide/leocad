@@ -261,6 +261,7 @@ SOURCES += \
 	common/lc_previewwidget.cpp \
 	common/lc_profile.cpp \
 	common/lc_propertieswidget.cpp \
+	common/lc_rendertarget.cpp \
 	common/lc_scene.cpp \
 	common/lc_selectdialog.cpp \
 	common/lc_setsdatabasedialog.cpp \
@@ -351,6 +352,7 @@ HEADERS += \
 	common/lc_previewwidget.h \
 	common/lc_profile.h \
 	common/lc_propertieswidget.h \
+	common/lc_rendertarget.h \
 	common/lc_result.h \
 	common/lc_scene.h \
 	common/lc_selectdialog.h \

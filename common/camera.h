@@ -202,12 +202,15 @@ public:
 
 	float GetOrthoHeight() const
 	{
-		// Compute the FOV/plane intersection radius.
-		//                d               d
-		//   a = 2 atan(------) => ~ a = --- => d = af
-		//                2f              f
-		const float f = (mPosition - mTargetPosition).Length();
-		return (m_fovy * f) * (LC_PI / 180.0f);
+		return CalculateOrthoHeight(mPosition, mTargetPosition);
+	}
+
+	float GetOrthoHeightAtStep(lcStep Step) const
+	{
+		if (IsSimple())
+			return GetOrthoHeight();
+
+		return CalculateOrthoHeight(GetPositionAtStep(Step), GetTargetPositionAtStep(Step));
 	}
 
 public:
@@ -231,7 +234,7 @@ public:
 	void CopyPosition(const lcCamera* Camera);
 	void CopySettings(const lcCamera* Camera);
 
-	void ZoomExtents(float AspectRatio, const lcVector3& Center, const std::vector<lcVector3>& Points, lcStep Step, bool AddKey, bool AdjustFarPlane);
+	void ZoomExtents(float AspectRatio, const std::vector<lcVector3>& Points, lcStep Step, bool AddKey, bool AdjustFarPlane);
 	void ExpandFarPlane(const std::vector<lcVector3>& Points);
 	void ZoomRegion(float AspectRatio, const lcVector3& Position, const lcVector3& TargetPosition, const lcVector3* Corners, lcStep Step, bool AddKey);
 	void Zoom(float Distance, lcStep Step, bool AddKey);
@@ -264,5 +267,20 @@ protected:
 	lcCameraProjection mProjection = lcCameraProjection::Perspective;
 
 private:
+	float CalculateOrthoHeight(const lcVector3& Position, const lcVector3& TargetPosition) const;
 	static lcMatrix44 CalculateWorldView(const lcVector3& Position, const lcVector3& TargetPosition, const lcVector3& UpVector);
+};
+
+struct lcCameraParameters
+{
+	lcMatrix44 GetProjectionMatrix(int Width, int Height) const;
+	// The tile origin is in full-image pixels measured from the bottom left.
+	lcMatrix44 GetTileProjectionMatrix(int ImageWidth, int ImageHeight, int TileX, int TileY, int TileWidth, int TileHeight) const;
+
+	lcMatrix44 ViewMatrix = lcMatrix44Identity();
+	lcCameraProjection Projection = lcCameraProjection::Perspective;
+	float Fovy = 30.0f;
+	float OrthoHeight = 0.0f;
+	float NearPlane = 25.0f;
+	float FarPlane = lcCamera::DefaultFarPlane;
 };

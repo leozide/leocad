@@ -12,6 +12,7 @@
 #include "lc_piecedata.h"
 #include "lc_traintrack.h"
 #include "lc_scene.h"
+#include "lc_rendertarget.h"
 #include "lc_context.h"
 #include "lc_viewmanipulator.h"
 #include "lc_viewsphere.h"
@@ -156,7 +157,7 @@ void lcView::UpdateAllViews()
 		View->Redraw();
 }
 
-void lcView::MakeCurrent()
+void lcView::MakeCurrent() const
 {
 	mContext->MakeCurrent();
 }
@@ -312,10 +313,36 @@ lcMatrix44 lcView::GetModelToCameraMatrix() const
 
 lcMatrix44 lcView::GetWorldViewMatrix() const
 {
-	if (!mActiveSubmodelInstance || mCamera->IsSimple())
-		return mCamera->mWorldView;
+	return CalculateWorldViewMatrix(mCamera->GetWorldView());
+}
 
-	return lcMul(lcMatrix44AffineInverse(mActiveSubmodelTransform), mCamera->mWorldView);
+lcMatrix44 lcView::CalculateWorldViewMatrix(const lcMatrix44& CameraWorldView) const
+{
+	if (!mActiveSubmodelInstance || mCamera->IsSimple())
+		return CameraWorldView;
+
+	return lcMul(lcMatrix44AffineInverse(mActiveSubmodelTransform), CameraWorldView);
+}
+
+lcCameraParameters lcView::MakeCameraParameters(const lcMatrix44& CameraWorldView, float OrthoHeight) const
+{
+	const lcCameraProjection Projection = mCamera->GetProjection();
+	const float FarPlane = Projection == lcCameraProjection::Orthographic ? mCamera->m_zFar * 4 : mCamera->m_zFar;
+	return lcCameraParameters{ CalculateWorldViewMatrix(CameraWorldView), Projection, mCamera->m_fovy, OrthoHeight, mCamera->m_zNear, FarPlane };
+}
+
+lcCameraParameters lcView::GetCameraParameters() const
+{
+	return MakeCameraParameters(mCamera->GetWorldView(), mCamera->GetOrthoHeight());
+}
+
+lcCameraParameters lcView::GetCameraParametersAtStep(lcStep Step) const
+{
+	if (mCamera->IsSimple())
+		return GetCameraParameters();
+
+	const lcStep CameraStep = mActiveSubmodelInstance ? GetActiveModel()->GetCurrentStep() : Step;
+	return MakeCameraParameters(mCamera->GetWorldViewAtStep(CameraStep), mCamera->GetOrthoHeightAtStep(CameraStep));
 }
 
 lcVector3 lcView::GetWorldCameraDirection() const
@@ -360,81 +387,27 @@ void lcView::RemoveCamera()
 lcVector3 lcView::ProjectPoint(const lcVector3& Point) const
 {
 	int Viewport[4] = { 0, 0, mWidth, mHeight };
-	return lcProjectPoint(Point, GetWorldViewMatrix(), GetProjectionMatrix(), Viewport);
+	const lcCameraParameters CameraParameters = GetCameraParameters();
+	return lcProjectPoint(Point, CameraParameters.ViewMatrix, CameraParameters.GetProjectionMatrix(mWidth, mHeight), Viewport);
 }
 
 lcVector3 lcView::UnprojectPoint(const lcVector3& Point) const
 {
 	int Viewport[4] = { 0, 0, mWidth, mHeight };
-	return lcUnprojectPoint(Point, GetWorldViewMatrix(), GetProjectionMatrix(), Viewport);
+	const lcCameraParameters CameraParameters = GetCameraParameters();
+	return lcUnprojectPoint(Point, CameraParameters.ViewMatrix, CameraParameters.GetProjectionMatrix(mWidth, mHeight), Viewport);
 }
 
 void lcView::UnprojectPoints(lcVector3* Points, int NumPoints) const
 {
 	int Viewport[4] = { 0, 0, mWidth, mHeight };
-	lcUnprojectPoints(Points, NumPoints, GetWorldViewMatrix(), GetProjectionMatrix(), Viewport);
+	const lcCameraParameters CameraParameters = GetCameraParameters();
+	lcUnprojectPoints(Points, NumPoints, CameraParameters.ViewMatrix, CameraParameters.GetProjectionMatrix(mWidth, mHeight), Viewport);
 }
 
 lcMatrix44 lcView::GetProjectionMatrix() const
 {
-	float AspectRatio = (float)mWidth / (float)mHeight;
-
-	if (mCamera->GetProjection() == lcCameraProjection::Orthographic)
-	{
-		float OrthoHeight = mCamera->GetOrthoHeight() / 2.0f;
-		float OrthoWidth = OrthoHeight * AspectRatio;
-
-		return lcMatrix44Ortho(-OrthoWidth, OrthoWidth, -OrthoHeight, OrthoHeight, mCamera->m_zNear, mCamera->m_zFar * 4);
-	}
-	else
-		return lcMatrix44Perspective(mCamera->m_fovy, AspectRatio, mCamera->m_zNear, mCamera->m_zFar);
-}
-
-lcMatrix44 lcView::GetTileProjectionMatrix(int CurrentRow, int CurrentColumn, int CurrentTileWidth, int CurrentTileHeight) const
-{
-	int ImageWidth = mRenderImage.width();
-	int ImageHeight = mRenderImage.height();
-
-	double ImageLeft, ImageRight, ImageBottom, ImageTop, Near, Far;
-	double AspectRatio = (double)ImageWidth / (double)ImageHeight;
-
-	if (mCamera->GetProjection() == lcCameraProjection::Orthographic)
-	{
-		float OrthoHeight = mCamera->GetOrthoHeight() / 2.0f;
-		float OrthoWidth = OrthoHeight * AspectRatio;
-
-		ImageLeft = -OrthoWidth;
-		ImageRight = OrthoWidth;
-		ImageBottom = -OrthoHeight;
-		ImageTop = OrthoHeight;
-		Near = mCamera->m_zNear;
-		Far = mCamera->m_zFar * 4;
-	}
-	else
-	{
-		double xmin, xmax, ymin, ymax;
-		ymax = mCamera->m_zNear * tan(mCamera->m_fovy * 3.14159265 / 360.0);
-		ymin = -ymax;
-		xmin = ymin * AspectRatio;
-		xmax = ymax * AspectRatio;
-
-		ImageLeft = xmin;
-		ImageRight = xmax;
-		ImageBottom = ymin;
-		ImageTop = ymax;
-		Near = mCamera->m_zNear;
-		Far = mCamera->m_zFar;
-	}
-
-	double Left = ImageLeft + (ImageRight - ImageLeft) * (CurrentColumn * mWidth) / ImageWidth;
-	double Right = Left + (ImageRight - ImageLeft) * CurrentTileWidth / ImageWidth;
-	double Bottom = ImageBottom + (ImageTop - ImageBottom) * (CurrentRow * mHeight) / ImageHeight;
-	double Top = Bottom + (ImageTop - ImageBottom) * CurrentTileHeight / ImageHeight;
-
-	if (mCamera->GetProjection() == lcCameraProjection::Orthographic)
-		return lcMatrix44Ortho(Left, Right, Bottom, Top, Near, Far);
-	else
-		return lcMatrix44Frustum(Left, Right, Bottom, Top, Near, Far);
+	return GetCameraParameters().GetProjectionMatrix(mWidth, mHeight);
 }
 
 void lcView::ShowTrainTrackPopup()
@@ -851,43 +824,45 @@ std::vector<lcObject*> lcView::FindObjectsInBox(float x1, float y1, float x2, fl
 	return ObjectBoxTest.Objects;
 }
 
-std::vector<QImage> lcView::GetStepImages(lcStep Start, lcStep End)
+std::vector<QImage> lcView::GetStepImages(lcStep Start, lcStep End) const
 {
 	std::vector<QImage> Images;
-	mModel->WaitForAssets();
 
-	if (!BeginRenderToImage(mWidth, mHeight))
-	{
-		if (gMainWindow)
-			QMessageBox::warning(gMainWindow, tr("Create Step Images"), tr("Error creating images."));
-
+	if (!mModel || End < Start)
 		return Images;
-	}
 
-	const lcStep CurrentStep = mModel->GetCurrentStep();
 	bool RenderFailed = false;
 
-	for (lcStep Step = Start; Step <= End; Step++)
 	{
-		mModel->SetTemporaryStep(Step);
+		const lcScopedGLContextState GLState;
+		mModel->WaitForAssets();
 
-		OnDraw();
-
-		QImage Image = GetRenderImage();
-
-		if (Image.isNull())
+		lcRenderTarget Target;
+		if (mContext->GetGLContext())
 		{
-			RenderFailed = true;
-			Images.clear();
-			break;
+			MakeCurrent();
+			RenderFailed = QOpenGLContext::currentContext() != mContext->GetGLContext() || !Target.Initialize(mWidth, mHeight);
 		}
+		else
+			RenderFailed = true;
 
-		Images.emplace_back(std::move(Image));
+		if (!RenderFailed)
+		{
+			for (quint64 Step = Start; Step <= End; Step++)
+			{
+				QImage Image = RenderToImageAtStep(Target, static_cast<lcStep>(Step));
+
+				if (Image.isNull())
+				{
+					RenderFailed = true;
+					Images.clear();
+					break;
+				}
+
+				Images.emplace_back(std::move(Image));
+			}
+		}
 	}
-
-	EndRenderToImage();
-
-	mModel->SetTemporaryStep(CurrentStep);
 
 	if (RenderFailed && gMainWindow)
 		QMessageBox::warning(gMainWindow, tr("Create Step Images"), tr("Error creating images."));
@@ -895,14 +870,18 @@ std::vector<QImage> lcView::GetStepImages(lcStep Start, lcStep End)
 	return Images;
 }
 
-lcResult<void> lcView::SaveStepImages(const QString& BaseName, bool AddStepSuffix, lcStep Start, lcStep End, std::function<void(const QString&)> ProgressCallback)
+lcResult<void> lcView::SaveStepImages(const QString& BaseName, bool AddStepSuffix, lcStep Start, lcStep End, std::function<void(const QString&)> ProgressCallback) const
 {
-	std::vector<QImage> Images = GetStepImages(Start, End);
-
-	if (Images.size() != static_cast<size_t>(End - Start + 1))
+	if (End < Start)
 		return lcUnexpected(tr("Error creating images."));
 
-	for (lcStep Step = Start; Step <= End; Step++)
+	const std::vector<QImage> Images = GetStepImages(Start, End);
+	const quint64 FrameCount = static_cast<quint64>(End) - Start + 1;
+
+	if (Images.size() != FrameCount)
+		return lcUnexpected(tr("Error creating images."));
+
+	for (quint64 Step = Start; Step <= End; Step++)
 	{
 		QString FileName;
 
@@ -919,7 +898,7 @@ lcResult<void> lcView::SaveStepImages(const QString& BaseName, bool AddStepSuffi
 		else
 			Writer.setFormat(Format);
 
-		if (!Writer.write(Images[Step - Start]))
+		if (!Writer.write(Images[static_cast<size_t>(Step - Start)]))
 			return lcUnexpected(tr("Error writing to file '%1':\n%2").arg(FileName, Writer.errorString()));
 
 		if (ProgressCallback)
@@ -927,50 +906,6 @@ lcResult<void> lcView::SaveStepImages(const QString& BaseName, bool AddStepSuffi
 	}
 
 	return lcResult<void>();
-}
-
-bool lcView::BeginRenderToImage(int Width, int Height)
-{
-	lcContext* Context = lcContext::GetGlobalOffscreenContext();
-	int MaxTexture = qMin(Context->GetMaxTextureSize(), 2048);
-
-	const int Samples = QSurfaceFormat::defaultFormat().samples();
-	if (Samples > 1)
-		MaxTexture /= Samples;
-
-	int TileWidth = qMin(Width, MaxTexture);
-	int TileHeight = qMin(Height, MaxTexture);
-
-	mWidth = TileWidth;
-	mHeight = TileHeight;
-	mRenderImage = QImage(Width, Height, QImage::Format_ARGB32_Premultiplied);
-
-	QOpenGLFramebufferObjectFormat Format;
-	Format.setAttachment(QOpenGLFramebufferObject::Depth);
-
-	if (QSurfaceFormat::defaultFormat().samples() > 1)
-		Format.setSamples(QSurfaceFormat::defaultFormat().samples());
-
-	mRenderFramebuffer = std::unique_ptr<QOpenGLFramebufferObject>(new QOpenGLFramebufferObject(QSize(TileWidth, TileHeight), Format));
-
-	if (!mRenderFramebuffer->bind())
-	{
-		mRenderFramebuffer.reset();
-		mRenderImage = QImage();
-		return false;
-	}
-
-	return true;
-}
-
-void lcView::EndRenderToImage()
-{
-	mRenderFramebuffer.reset();
-}
-
-QImage lcView::GetRenderImage() const
-{
-	return mRenderImage;
 }
 
 void lcView::DestroyOutlineFramebuffers()
@@ -1034,19 +969,74 @@ bool lcView::GenerateOutlineMasks()
 	return false;
 }
 
-void lcView::BindRenderFramebuffer()
+QImage lcView::RenderToImage(lcRenderTarget& Target, bool* MissingAssets) const
 {
-	mRenderFramebuffer->bind();
+	if (!mModel)
+	{
+		if (MissingAssets)
+			*MissingAssets = false;
+
+		return QImage();
+	}
+
+	return RenderToImage(Target, GetCameraParameters(), mModel->GetCurrentStep(), MissingAssets);
 }
 
-void lcView::UnbindRenderFramebuffer()
+QImage lcView::RenderToImageAtStep(lcRenderTarget& Target, lcStep Step) const
 {
-	mRenderFramebuffer->release();
+	return RenderToImage(Target, GetCameraParametersAtStep(Step), Step, nullptr);
 }
 
-QImage lcView::GetRenderFramebufferImage() const
+QImage lcView::RenderToImage(lcRenderTarget& Target, const lcCameraParameters& CameraParameters, lcStep Step, bool* MissingAssets) const
 {
-	return mRenderFramebuffer->toImage();
+	if (MissingAssets)
+		*MissingAssets = false;
+
+	if (!mModel || !mContext->GetGLContext() || !Target.IsValid())
+		return QImage();
+
+	const lcScopedGLContextState GLState;
+	MakeCurrent();
+
+	if (QOpenGLContext::currentContext() != mContext->GetGLContext() || !Target.Bind())
+		return QImage();
+
+	lcScene Scene;
+	BuildScene(Scene, CameraParameters, Step, true);
+
+	if (MissingAssets)
+		*MissingAssets = Scene.HasMissingAssets();
+
+	const lcCameraParameters& FrameCamera = Scene.GetCameraParameters();
+	const QSize ImageSize = Target.GetImageSize();
+	const int TileRows = Target.GetTileRowCount();
+	const int TileColumns = Target.GetTileColumnCount();
+	const bool Tiled = TileRows > 1 || TileColumns > 1;
+	const float LineWidth = lcGetPreferences().mLineWidth;
+
+	for (int Row = 0; Row < TileRows; Row++)
+	{
+		for (int Column = 0; Column < TileColumns; Column++)
+		{
+			const QRect Tile = Target.GetTile(Column, Row);
+			mContext->SetDefaultState();
+			mContext->SetViewport(0, 0, Tile.width(), Tile.height());
+			DrawBackground(Tile, ImageSize.height());
+			mContext->SetProjectionMatrix(Tiled ? FrameCamera.GetTileProjectionMatrix(ImageSize.width(), ImageSize.height(),
+				Tile.x(), Tile.y(), Tile.width(), Tile.height()) : FrameCamera.GetProjectionMatrix(ImageSize.width(), ImageSize.height()));
+			mContext->SetLineWidth(LineWidth);
+			Scene.Draw(mContext, {});
+
+			if (!Target.ReadTile(Tile))
+			{
+				mContext->ClearResources();
+				return QImage();
+			}
+		}
+	}
+
+	mContext->ClearResources();
+	return Target.GetImage();
 }
 
 void lcView::OnDraw()
@@ -1071,176 +1061,50 @@ void lcView::OnDraw()
 #endif
 
 	const lcPreferences& Preferences = lcGetPreferences();
+	const lcShadingMode ShadingMode = BuildScene(*mScene, GetCameraParameters(), mModel->GetCurrentStep(), false);
 	const bool DrawOverlays = mWidget != nullptr;
-	const bool DrawInterface = mWidget != nullptr && mViewType == lcViewType::View;
-	lcShadingMode ShadingMode = Preferences.mShadingMode;
+	const bool DrawInterface = mScene->GetDrawInterface();
+	const lcCameraParameters& FrameCamera = mScene->GetCameraParameters();
+	const lcMatrix44 ProjectionMatrix = FrameCamera.GetProjectionMatrix(mWidth, mHeight);
+	const QRect Viewport(0, 0, mWidth, mHeight);
 
-	if (mViewType == lcViewType::PartsList)
+	mContext->SetDefaultState();
+	mContext->SetViewport(0, 0, mWidth, mHeight);
+	DrawBackground(Viewport, mHeight);
+	mContext->SetProjectionMatrix(ProjectionMatrix);
+	mContext->SetLineWidth(Preferences.mLineWidth);
+
+	const bool OutlineEnabled = DrawInterface && ShadingMode != lcShadingMode::Wireframe && Preferences.mHighlightRenderMode == lcHighlightRenderMode::Outline &&
+		(mScene->HasSelectedMeshes() || mScene->HasHighlightedMeshes()) && PrepareOutlineFramebuffers();
+
+	bool OutlineMasksReady = false;
+
+	mScene->SetHighlightRenderMode(OutlineEnabled ? lcHighlightRenderMode::Outline : lcHighlightRenderMode::Tint);
+	mScene->Draw(mContext, [this, OutlineEnabled, DrawInterface, &OutlineMasksReady]()
 	{
-		switch (Preferences.mThumbnailShadingMode)
-		{
-		case lcThumbnailShadingMode::UseViewShading:
-			break;
+		if (OutlineEnabled)
+			OutlineMasksReady = GenerateOutlineMasks();
 
-		case lcThumbnailShadingMode::Flat:
-			ShadingMode = lcShadingMode::Flat;
-			break;
+		if (DrawInterface)
+			DrawGrid();
+	});
 
-		case lcThumbnailShadingMode::DefaultLights:
-			ShadingMode = lcShadingMode::DefaultLights;
-			break;
-		}
-	}
+	if (OutlineEnabled && OutlineMasksReady)
+		mContext->DrawOutline(*mOutlineFullFramebuffer, *mOutlineVisibleFramebuffer, mWidget->GetDeviceScale());
 
-	if (ShadingMode == lcShadingMode::Wireframe && !mWidget)
-		ShadingMode = lcShadingMode::Flat;
-
-	mScene->SetShadingMode(ShadingMode);
-	mScene->SetAllowLOD(Preferences.mAllowLOD && mWidget != nullptr);
-	mScene->SetRequireCompleteAssets(static_cast<bool>(mRenderFramebuffer));
-	mScene->SetRequireGeneratedMeshes(mRenderFramebuffer && mViewType != lcViewType::PartsList);
-	mScene->SetLODDistance(Preferences.mMeshLODDistance);
-
-	mScene->Begin(GetWorldViewMatrix());
-
-	mScene->SetModelEditingPath(mSubmodelEditingPath, mActiveSubmodelTransform);
-	mScene->SetDrawInterface(DrawInterface);
-
-	bool DrawInsertPreview = DrawInterface && ShouldDrawInsertPreview();
-	mScene->SetDrawInsertPreview(DrawInsertPreview);
-	
-	mModel->GetScene(mScene.get(), mCamera, Preferences.mHighlightNewParts, Preferences.mFadeSteps && mViewType == lcViewType::View);
-
-	mScene->End();
-
-	int TotalTileRows = 1;
-	int TotalTileColumns = 1;
-
-	if (!mRenderImage.isNull())
+	if (OutlineEnabled && !OutlineMasksReady)
 	{
-		int ImageWidth = mRenderImage.width();
-		int ImageHeight = mRenderImage.height();
-
-		if (ImageWidth > mWidth || ImageHeight > mHeight)
-		{
-			TotalTileColumns = (mWidth + ImageWidth - 1) / mWidth;
-			TotalTileRows = (mHeight + ImageHeight - 1) / mHeight;
-		}
-	}
-
-	for (int CurrentTileRow = 0; CurrentTileRow < TotalTileRows; CurrentTileRow++)
-	{
-		for (int CurrentTileColumn = 0; CurrentTileColumn < TotalTileColumns; CurrentTileColumn++)
-		{
-			mContext->SetDefaultState();
-			mContext->SetViewport(0, 0, mWidth, mHeight);
-
-			int CurrentTileWidth, CurrentTileHeight;
-
-			if (!mRenderImage.isNull() && (TotalTileRows > 1 || TotalTileColumns > 1))
-			{
-				if (CurrentTileRow < TotalTileRows - 1)
-					CurrentTileHeight = mHeight;
-				else
-					CurrentTileHeight = mRenderImage.height() - (TotalTileRows - 1) * (mHeight);
-
-				if (CurrentTileColumn < TotalTileColumns - 1)
-					CurrentTileWidth = mWidth;
-				else
-					CurrentTileWidth = mRenderImage.width() - (TotalTileColumns - 1) * (mWidth);
-
-				mContext->SetViewport(0, 0, CurrentTileWidth, CurrentTileHeight);
-				DrawBackground(CurrentTileRow, TotalTileRows, CurrentTileHeight);
-
-				mContext->SetProjectionMatrix(GetTileProjectionMatrix(CurrentTileRow, CurrentTileColumn, CurrentTileWidth, CurrentTileHeight));
-			}
-			else
-			{
-				CurrentTileWidth = mWidth;
-				CurrentTileHeight = mHeight;
-
-				DrawBackground(CurrentTileRow, TotalTileRows, CurrentTileHeight);
-
-				mContext->SetProjectionMatrix(GetProjectionMatrix());
-			}
-
-			mContext->SetLineWidth(Preferences.mLineWidth);
-
-			const bool OutlineEnabled = DrawInterface && !mRenderFramebuffer && mRenderImage.isNull() &&
-				ShadingMode != lcShadingMode::Wireframe && Preferences.mHighlightRenderMode == lcHighlightRenderMode::Outline &&
-				(mScene->HasSelectedMeshes() || mScene->HasHighlightedMeshes()) && PrepareOutlineFramebuffers();
-			
-			bool OutlineMasksReady = false;
-
-			mScene->SetHighlightRenderMode(OutlineEnabled ? lcHighlightRenderMode::Outline : lcHighlightRenderMode::Tint);
-			mScene->Draw(mContext, [this, OutlineEnabled, DrawInterface, &OutlineMasksReady]()
-			{
-				if (OutlineEnabled)
-					OutlineMasksReady = GenerateOutlineMasks();
-
-				if (DrawInterface)
-					DrawGrid();
-			});
-
-			if (OutlineEnabled && OutlineMasksReady)
-				mContext->DrawOutline(*mOutlineFullFramebuffer, *mOutlineVisibleFramebuffer, mWidget->GetDeviceScale());
-
-			if (OutlineEnabled && !OutlineMasksReady)
-			{
-				mScene->SetHighlightRenderMode(lcHighlightRenderMode::Tint);
-				
-				DrawBackground(CurrentTileRow, TotalTileRows, CurrentTileHeight);
-				
-				mContext->SetProjectionMatrix(GetProjectionMatrix());
-				
-				mScene->Draw(mContext, [this]() { DrawGrid(); });
-			}
-
-			if (!mRenderImage.isNull())
-			{
-				UnbindRenderFramebuffer();
-				QImage TileImage = GetRenderFramebufferImage().convertToFormat(QImage::Format_ARGB32_Premultiplied);
-				BindRenderFramebuffer();
-
-				if (TileImage.isNull())
-				{
-					mRenderImage = QImage();
-					return;
-				}
-
-				const quint8* Buffer = TileImage.constBits();
-				uchar* ImageBuffer = mRenderImage.bits();
-
-				if (!ImageBuffer)
-				{
-					mRenderImage = QImage();
-					return;
-				}
-
-				quint32 TileY = 0, SrcY = 0;
-				if (CurrentTileRow != TotalTileRows - 1)
-					TileY = (TotalTileRows - CurrentTileRow - 1) * mHeight - ((mHeight - mRenderImage.height() % mHeight) % mHeight);
-				else if (TotalTileRows > 1)
-					SrcY = (mHeight - mRenderImage.height() % mHeight) % mHeight;
-
-				quint32 TileStart = ((CurrentTileColumn * mWidth) + (TileY * mRenderImage.width())) * 4;
-
-				for (int y = 0; y < CurrentTileHeight; y++)
-				{
-					const quint8* src = Buffer + (SrcY + y) * mWidth * 4;
-					quint8* dst = ImageBuffer + TileStart + y * mRenderImage.width() * 4;
-
-					memcpy(dst, src, CurrentTileWidth * 4);
-				}
-			}
-		}
+		mScene->SetHighlightRenderMode(lcHighlightRenderMode::Tint);
+		DrawBackground(Viewport, mHeight);
+		mContext->SetProjectionMatrix(ProjectionMatrix);
+		mScene->Draw(mContext, [this]() { DrawGrid(); });
 	}
 
 	if (DrawInterface)
 		mScene->DrawInterfaceObjects(mContext);
 
 	if (DrawOverlays)
-		DrawAxes();
+		DrawAxes(FrameCamera.ViewMatrix);
 
 	if (DrawInterface && mTrackTool != lcTrackTool::Insert)
 	{
@@ -1248,11 +1112,11 @@ void lcView::OnDraw()
 		lcModel* ActiveModel = GetActiveModel();
 
 		if ((Tool == lcTool::Select || Tool == lcTool::Move) && mTrackButton == lcTrackButton::None && ActiveModel->AnyObjectsSelected())
-			mViewManipulator->DrawSelectMove(mTrackButton, mTrackTool, mTrackToolSection);
+			mViewManipulator->DrawSelectMove(mTrackButton, mTrackTool, mTrackToolSection, FrameCamera.ViewMatrix, ProjectionMatrix);
 		else if (GetCurrentTool() == lcTool::Move && mTrackButton != lcTrackButton::None)
-			mViewManipulator->DrawSelectMove(mTrackButton, mTrackTool, mTrackToolSection);
+			mViewManipulator->DrawSelectMove(mTrackButton, mTrackTool, mTrackToolSection, FrameCamera.ViewMatrix, ProjectionMatrix);
 		else if ((Tool == lcTool::Rotate || (Tool == lcTool::Select && mTrackButton != lcTrackButton::None && mTrackTool >= lcTrackTool::RotateX && mTrackTool <= lcTrackTool::RotateCamera)) && ActiveModel->CanRotateSelection())
-			mViewManipulator->DrawRotate(mTrackButton, mTrackTool);
+			mViewManipulator->DrawRotate(mTrackButton, mTrackTool, FrameCamera.ViewMatrix, ProjectionMatrix);
 		else if ((mTrackTool == lcTrackTool::Select || mTrackTool == lcTrackTool::ZoomRegion) && mTrackButton != lcTrackButton::None)
 			DrawSelectZoomRegionOverlay();
 		else if (Tool == lcTool::RotateView && mTrackButton == lcTrackButton::None)
@@ -1261,7 +1125,7 @@ void lcView::OnDraw()
 
 	if (DrawOverlays)
 	{
-		mViewSphere->Draw();
+		mViewSphere->Draw(FrameCamera.ViewMatrix);
 
 		DrawViewport();
 	}
@@ -1313,12 +1177,52 @@ void lcView::OnDraw()
 	mContext->ClearResources();
 }
 
-bool lcView::HasMissingAssets() const
+lcShadingMode lcView::BuildScene(lcScene& Scene, const lcCameraParameters& CameraParameters, lcStep Step, bool RenderImage) const
 {
-	return mScene->HasMissingAssets();
+	const lcPreferences& Preferences = lcGetPreferences();
+	lcShadingMode ShadingMode = Preferences.mShadingMode;
+
+	if (mViewType == lcViewType::PartsList)
+	{
+		switch (Preferences.mThumbnailShadingMode)
+		{
+		case lcThumbnailShadingMode::UseViewShading:
+			break;
+
+		case lcThumbnailShadingMode::Flat:
+			ShadingMode = lcShadingMode::Flat;
+			break;
+
+		case lcThumbnailShadingMode::DefaultLights:
+			ShadingMode = lcShadingMode::DefaultLights;
+			break;
+		}
+	}
+
+	if (ShadingMode == lcShadingMode::Wireframe && !mWidget)
+		ShadingMode = lcShadingMode::Flat;
+
+	Scene.SetShadingMode(ShadingMode);
+	Scene.SetAllowLOD(Preferences.mAllowLOD && mWidget != nullptr);
+	Scene.SetRequireCompleteAssets(RenderImage);
+	Scene.SetRequireGeneratedMeshes(RenderImage && mViewType != lcViewType::PartsList);
+	Scene.SetLODDistance(Preferences.mMeshLODDistance);
+	Scene.Begin(CameraParameters);
+
+	const bool DrawInterface = !RenderImage && mWidget && mViewType == lcViewType::View;
+	Scene.SetDrawInterface(DrawInterface);
+	Scene.SetDrawInsertPreview(DrawInterface && ShouldDrawInsertPreview());
+
+	if (!RenderImage)
+		Scene.SetModelEditingPath(mSubmodelEditingPath, mActiveSubmodelTransform);
+
+	mModel->GetScene(&Scene, mCamera, Step, Preferences.mHighlightNewParts, Preferences.mFadeSteps && mViewType == lcViewType::View, !RenderImage);
+	Scene.End();
+
+	return ShadingMode;
 }
 
-void lcView::DrawBackground(int CurrentTileRow, int TotalTileRows, int CurrentTileHeight) const
+void lcView::DrawBackground(const QRect& Tile, int ImageHeight) const
 {
 	lcBackgroundMode BackgroundMode = mBackground.Mode;
 
@@ -1362,18 +1266,15 @@ void lcView::DrawBackground(int CurrentTileRow, int TotalTileRows, int CurrentTi
 	mContext->SetDepthWrite(false);
 	mContext->EnableDepthTest(false);
 
-	float ViewWidth = (float)mWidth;
-	float ViewHeight = (float)CurrentTileHeight;
+	const float ViewWidth = Tile.width();
+	const float ViewHeight = Tile.height();
 
 	mContext->SetWorldMatrix(lcMatrix44Identity());
 	mContext->SetViewMatrix(lcMatrix44Identity());
 	mContext->SetProjectionMatrix(lcMatrix44Ortho(0.0f, ViewWidth, 0.0f, ViewHeight, -1.0f, 1.0f));
 
-	const int TotalHeight = TotalTileRows == 1 ? mHeight : mRenderImage.height();
-	const quint32 TopY = CurrentTileRow * mHeight + CurrentTileHeight;
-
-	const double t1 = 1.0 - (double)TopY / (double)TotalHeight;
-	const double t2 = 1.0 - (double)(TopY - CurrentTileHeight) / (double)TotalHeight;
+	const double t1 = 1.0 - static_cast<double>(Tile.y() + Tile.height()) / ImageHeight;
+	const double t2 = 1.0 - static_cast<double>(Tile.y()) / ImageHeight;
 
 	const quint32 ColorTop = BackgroundMode == lcBackgroundMode::CustomGradient ? mBackground.Color : Preferences.mBackgroundGradientColorTop;
 	const quint32 ColorBottom = BackgroundMode == lcBackgroundMode::CustomGradient ? mBackground.GradientBottomColor : Preferences.mBackgroundGradientColorBottom;
@@ -1480,7 +1381,7 @@ void lcView::DrawViewport() const
 	mContext->EnableDepthTest(true);
 }
 
-void lcView::DrawAxes() const
+void lcView::DrawAxes(lcMatrix44 WorldViewMatrix) const
 {
 	const lcPreferences& Preferences = lcGetPreferences();
 
@@ -1555,7 +1456,6 @@ void lcView::DrawAxes() const
 		break;
 	}
 
-	lcMatrix44 WorldViewMatrix = GetWorldViewMatrix();
 	WorldViewMatrix.SetTranslation(lcVector3(0, 0, 0));
 
 	mContext->SetLineWidth(1.0f);
@@ -2012,6 +1912,12 @@ float lcView::GetUIScale() const
 
 float lcView::GetOverlayScale() const
 {
+	const lcCameraParameters CameraParameters = GetCameraParameters();
+	return GetOverlayScale(CameraParameters.ViewMatrix, CameraParameters.GetProjectionMatrix(mWidth, mHeight));
+}
+
+float lcView::GetOverlayScale(const lcMatrix44& ViewMatrix, const lcMatrix44& ProjectionMatrix) const
+{
 	lcVector3 OverlayCenter;
 	lcMatrix33 RelativeRotation;
 	lcModel* ActiveModel = GetActiveModel();
@@ -2022,9 +1928,10 @@ float lcView::GetOverlayScale() const
 	if (ActiveModel != mModel)
 		WorldMatrix = lcMul(WorldMatrix, mActiveSubmodelTransform);
 
-	lcVector3 ScreenPos = ProjectPoint(WorldMatrix.GetTranslation());
+	const int Viewport[4] = { 0, 0, mWidth, mHeight };
+	lcVector3 ScreenPos = lcProjectPoint(WorldMatrix.GetTranslation(), ViewMatrix, ProjectionMatrix, Viewport);
 	ScreenPos[0] += 10.0f;
-	lcVector3 Point = UnprojectPoint(ScreenPos);
+	lcVector3 Point = lcUnprojectPoint(ScreenPos, ViewMatrix, ProjectionMatrix, Viewport);
 
 	lcVector3 Dist(Point - WorldMatrix.GetTranslation());
 
@@ -2254,16 +2161,17 @@ void lcView::ZoomExtents(lcGeometryBoundsMode Mode, bool AdjustFarPlane)
 
 void lcView::ZoomExtentsAtStep(lcStep Step, lcGeometryBoundsMode Mode, bool AdjustFarPlane)
 {
-	lcModel* ActiveModel = GetActiveModel();
-
-	if (!ActiveModel)
+	// Named cameras use their authored poses. Automatic image fits update only the view-owned camera.
+	if (!mModel || !mCamera->IsSimple() || mWidth <= 0 || mHeight <= 0)
 		return;
 
-	const lcStep CurrentStep = ActiveModel->GetCurrentStep();
+	const std::vector<lcVector3> Points = mModel->GetPiecesBoundingBoxPointsAtStep(Step, Mode);
 
-	ActiveModel->SetTemporaryStep(Step);
-	ZoomExtents(Mode, AdjustFarPlane);
-	ActiveModel->SetTemporaryStep(CurrentStep);
+	if (Points.empty())
+		return;
+
+	mCamera->ZoomExtents(static_cast<float>(mWidth) / mHeight, Points, Step, false, AdjustFarPlane);
+	Redraw();
 }
 
 lcCursor lcView::GetCursor() const

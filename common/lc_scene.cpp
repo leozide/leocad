@@ -15,11 +15,11 @@ lcScene::lcScene()
 	mMeshLODDistance = 250.0f;
 }
 
-void lcScene::Begin(const lcMatrix44& ViewMatrix)
+void lcScene::Begin(const lcCameraParameters& CameraParameters)
 {
 	mMissingAssets = false;
 	mHighlightRenderMode = lcHighlightRenderMode::Tint;
-	mViewMatrix = ViewMatrix;
+	mCameraParameters = CameraParameters;
 	mActiveSubmodelInstance = nullptr;
 	mModelEditingPath.clear();
 	mModelInstancePath.clear();
@@ -69,7 +69,7 @@ void lcScene::AddMesh(lcMesh* Mesh, const lcMatrix44& WorldMatrix, int ColorInde
 	RenderMesh.Mesh = Mesh;
 	RenderMesh.ColorIndex = ColorIndex;
 	RenderMesh.State = State;
-	const float Distance = fabsf(lcMul31(WorldMatrix[3], mViewMatrix).z) - mMeshLODDistance;
+	const float Distance = fabsf(lcMul31(WorldMatrix[3], GetViewMatrix()).z) - mMeshLODDistance;
 	RenderMesh.LodIndex = mAllowLOD ? RenderMesh.Mesh->GetLodIndex(Distance) : LC_MESH_LOD_HIGH;
 
 	const bool ForceTranslucent = (mTranslucentFade && State == lcRenderMeshState::Faded);
@@ -100,7 +100,7 @@ void lcScene::AddMesh(lcMesh* Mesh, const lcMatrix44& WorldMatrix, int ColorInde
 				continue;
 
 			const lcVector3 Center = (Section->BoundingBox.Min + Section->BoundingBox.Max) / 2;
-			const float InstanceDistance = fabsf(lcMul31(lcMul31(Center, WorldMatrix), mViewMatrix).z);
+			const float InstanceDistance = fabsf(lcMul31(lcMul31(Center, WorldMatrix), GetViewMatrix()).z);
 
 			lcTranslucentMeshInstance& Instance = mTranslucentMeshes.emplace_back();
 			Instance.Section = Section;
@@ -450,7 +450,7 @@ void lcScene::Draw(lcContext* Context, const std::function<void()>& PreTransluce
 	// TODO: find a better place for these updates
 	lcGetPiecesLibrary()->UpdateBuffers(Context);
 
-	Context->SetViewMatrix(mViewMatrix);
+	Context->SetViewMatrix(GetViewMatrix());
 
 	const lcPreferences& Preferences = lcGetPreferences();
 	const bool DrawLines = Preferences.mDrawEdgeLines && Preferences.mLineWidth > 0.0f;
@@ -593,7 +593,7 @@ void lcScene::DrawOutlineOccluders(lcContext* Context) const
 
 void lcScene::DrawOutlineGeometry(lcContext* Context, lcOutlineGeometry Geometry) const
 {
-	Context->SetViewMatrix(mViewMatrix);
+	Context->SetViewMatrix(GetViewMatrix());
 	Context->SetMaterial(lcMaterialType::UnlitColor);
 	Context->ClearTexture2D();
 

@@ -181,7 +181,6 @@ lcModel::lcModel(const QString& FileName, Project* Project, bool Preview)
 	mProperties.mFileName = FileName;
 	mProperties.LoadDefaults();
 
-	mActive = false;
 	mCurrentStep = 1;
 }
 
@@ -721,10 +720,7 @@ void lcModel::SaveLDraw(QTextStream& Stream, bool SelectedOnly, lcStep LastStep,
 			}
 		}
 
-		if (SaveMode == lcModelSaveMode::CompletedModel)
-			Piece->SaveLDraw(Stream, Piece->GetWorldMatrixAtStep(LC_STEP_MAX));
-		else
-			Piece->SaveLDraw(Stream, Piece->GetWorldMatrix());
+		Piece->SaveLDraw(Stream);
 
 		if (Piece->mPieceData->GetSynthInfo())
 			Stream << QLatin1String("0 !LEOCAD SYNTH END\r\n");
@@ -1045,8 +1041,7 @@ void lcModel::LoadLDraw(QIODevice& Device, Project* Project)
 		FirstLine = false;
 	}
 
-	mCurrentStep = CurrentStep;
-	CalculateStep(mCurrentStep);
+	SetTemporaryStep(CurrentStep);
 
 	delete Piece;
 	delete Camera;
@@ -1071,7 +1066,7 @@ bool lcModel::LoadLDD(const QString& FileData)
 			Piece->SetGroup(NewGroup);
 	}
 
-	CalculateStep(mCurrentStep);
+	UpdateCurrentStep();
 
 	return true;
 }
@@ -1141,7 +1136,7 @@ bool lcModel::LoadInventory(const std::vector<lcSetInventoryItem>& SetInventory)
 		ColumnWidth = qMax(ColumnWidth, PieceWidth);
 	}
 
-	CalculateStep(mCurrentStep);
+	UpdateCurrentStep();
 
 	return true;
 }
@@ -1277,7 +1272,7 @@ lcResult<void> lcModel::Paste(bool PasteToCurrentStep)
 
 	Merge(std::move(Model));
 
-	CalculateStep(mCurrentStep);
+	UpdateCurrentStep();
 
 	EndEditHistory();
 
@@ -1497,26 +1492,16 @@ lcResult<QImage> lcModel::RenderStepImageWithReadyAssets(bool Zoom, int Width, i
 		View.ZoomExtents(lcGeometryBoundsMode::AvailableOnly, true);
 	}
 
-	if (!View.BeginRenderToImage(Width, Height))
+	QImage Image;
+
+	if (View.BeginRenderToImage(Width, Height))
 	{
-		SetTemporaryStep(CurrentStep);
-
-		if (!mActive)
-			CalculateStep(LC_STEP_MAX);
-
-		return lcUnexpected(tr("Error creating images."));
+		View.OnDraw();
+		Image = View.GetRenderImage();
+		View.EndRenderToImage();
 	}
 
-	View.OnDraw();
-
-	QImage Image = View.GetRenderImage();
-
-	View.EndRenderToImage();
-
 	SetTemporaryStep(CurrentStep);
-
-	if (!mActive)
-		CalculateStep(LC_STEP_MAX);
 
 	if (Background.Mode == lcBackgroundMode::Opaque)
 		Image = Image.convertToFormat(QImage::Format_RGB32);
@@ -1822,16 +1807,9 @@ lcResult<void> lcModel::SaveStepImages(const QString& BaseName, bool AddStepSuff
 
 	if (!gMainWindow || !gMainWindow->GetActiveView())
 	{
-		const lcStep CurrentStep = mCurrentStep;
-
 		OutputView = std::make_unique<lcView>(lcViewType::View, this);
 		OutputView->SetSize(Width, Height);
-		SetTemporaryStep(GetLastStep());
-		OutputView->ZoomExtents(lcGeometryBoundsMode::AvailableOnly, true);
-		SetTemporaryStep(CurrentStep);
-
-		if (!mActive)
-			CalculateStep(LC_STEP_MAX);
+		OutputView->ZoomExtentsAtStep(GetLastStep(), lcGeometryBoundsMode::AvailableOnly, true);
 
 		Camera = OutputView->GetCamera();
 	}
@@ -2355,30 +2333,27 @@ quint64 lcModel::GetCurrentHistoryHeadRevision() const
 	return mUndoHistory.empty() ? 0 : mUndoHistory.front()->Revision;
 }
 
-void lcModel::SetActive(bool Active)
+void lcModel::SetTemporaryStep(lcStep Step)
 {
-	CalculateStep(Active ? mCurrentStep : LC_STEP_MAX);
-	mActive = Active;
+	mCurrentStep = Step;
+	UpdateCurrentStep();
 }
 
-void lcModel::CalculateStep(lcStep Step)
+void lcModel::UpdateCurrentStep()
 {
 	for (const std::unique_ptr<lcPiece>& Piece : mPieces)
-		Piece->UpdatePosition(Step);
+		Piece->UpdatePosition(mCurrentStep);
 
 	for (std::unique_ptr<lcCamera>& Camera : mCameras)
-		Camera->UpdatePosition(Step);
+		Camera->UpdatePosition(mCurrentStep);
 
 	for (const std::unique_ptr<lcLight>& Light : mLights)
-		Light->UpdatePosition(Step);
-
-	mEvaluatedStep = Step;
+		Light->UpdatePosition(mCurrentStep);
 }
 
 void lcModel::SetCurrentStep(lcStep Step)
 {
-	mCurrentStep = Step;
-	CalculateStep(Step);
+	SetTemporaryStep(Step);
 
 	gMainWindow->UpdateTimeline(false, false);
 	gMainWindow->UpdateSelectedObjects(true);
@@ -3695,7 +3670,7 @@ void lcModel::InlineSelectedModels()
 				ColorIndex = Piece->GetColorIndex();
 
 			NewPiece->SetPieceData(ModelPiece->mPieceData, ModelPiece->GetID(), true, true);
-			NewPiece->Initialize(lcMul(ModelPiece->mModelWorld, Piece->mModelWorld), Piece->GetStepShow());
+			NewPiece->Initialize(lcMul(ModelPiece->GetWorldMatrixAtStep(LC_STEP_MAX), Piece->GetWorldMatrix()), Piece->GetStepShow());
 			NewPiece->SetColorIndex(ColorIndex);
 			NewPiece->UpdatePosition(mCurrentStep);
 
@@ -6324,8 +6299,7 @@ void lcModel::SetPreviewPieceData(lcPieceData* PieceData, int ColorIndex)
 	AddPiece(Piece);
 	Piece->UpdatePosition(1);
 
-	mCurrentStep = LC_STEP_MAX;
-	CalculateStep(LC_STEP_MAX);
+	SetTemporaryStep(LC_STEP_MAX);
 }
 
 void lcModel::UpdateInterface()

@@ -145,7 +145,7 @@ void lcPiece::UpdateID()
 	mID = mPieceData->mFileName;
 }
 
-void lcPiece::SaveLDraw(QTextStream& Stream, const lcMatrix44& WorldMatrix) const
+void lcPiece::SaveLDraw(QTextStream& Stream) const
 {
 	const QLatin1String LineEnding("\r\n");
 
@@ -173,6 +173,7 @@ void lcPiece::SaveLDraw(QTextStream& Stream, const lcMatrix44& WorldMatrix) cons
 
 	Stream << "1 " << mColorCode << ' ';
 
+	const lcMatrix44 WorldMatrix = GetWorldMatrixAtStep(LC_STEP_MAX);
 	const float* Matrix = WorldMatrix.GetFloats();
 	const float Numbers[12] = { Matrix[12], -Matrix[14], Matrix[13], Matrix[0], -Matrix[8], Matrix[4], -Matrix[2], Matrix[10], -Matrix[6], Matrix[1], -Matrix[9], Matrix[5] };
 

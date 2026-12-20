@@ -201,6 +201,9 @@ private slots:
 	void WavefrontSaveFailures();
 	void CompletedGeometrySamplesSharedModels();
 	void EmptyCompletedGeometryBounds();
+	void InlineSelectedModelsSamplesCompletedChild();
+	void DocumentSaveUsesFinalKeyedPose();
+	void StepImagesAndZoomRestoreModelSteps();
 	void MoveSelectionToModelPreservesPlacement_data();
 	void MoveSelectionToModelPreservesPlacement();
 	void CompletedExportEvaluatesExternalModels();
@@ -1987,7 +1990,7 @@ void lcModelInstanceTests::ConnectedSelectionModes()
 	const lcVector3 EarlyPosition = FinalPosition + lcVector3(100, 0, 0);
 	ChildPiece->SetPosition(EarlyPosition, 1, true);
 	ChildPiece->SetPosition(FinalPosition, 2, true);
-	Child->CalculateStep(1);
+	Child->SetTemporaryStep(1);
 	QVERIFY(ChildPiece->mModelWorld.GetTranslation() == EarlyPosition);
 
 	Window.HandleCommand(LC_EDIT_SELECTION_ADJACENT);
@@ -4319,9 +4322,6 @@ void lcModelInstanceTests::CompletedGeometrySamplesSharedModels()
 	Leaf->mPieceData->SetMesh(Mesh);
 	Leaf->mPieceData->SetAssetState(lcAssetState::Loaded);
 
-	Main->SetActive(true);
-	Shared->SetActive(true);
-	Nested->SetActive(true);
 	Leaf->SetFocused(LC_PIECE_SECTION_POSITION, true);
 	Main->WaitForAssets();
 
@@ -4422,11 +4422,7 @@ void lcModelInstanceTests::CompletedGeometrySamplesSharedModels()
 	QVERIFY(Leaf->IsFocused());
 
 	for (const lcModel* Model : { Main, Shared, Nested })
-	{
-		QVERIFY(Model->IsActive());
 		QCOMPARE(Model->GetCurrentStep(), lcStep(1));
-		QCOMPARE(Model->GetEvaluatedStep(), lcStep(1));
-	}
 }
 
 void lcModelInstanceTests::EmptyCompletedGeometryBounds()
@@ -4528,6 +4524,368 @@ void lcModelInstanceTests::EmptyCompletedGeometryBounds()
 	QVERIFY(!Ray.ObjectSection.Object);
 	QCOMPARE(ExternalData->GetBoundingBox().Min, Zero);
 	QCOMPARE(ExternalData->GetBoundingBox().Max, Zero);
+}
+
+void lcModelInstanceTests::InlineSelectedModelsSamplesCompletedChild()
+{
+	QTemporaryDir Directory;
+	QVERIFY(Directory.isValid());
+	QFile File(Directory.filePath("inline.mpd"));
+	QVERIFY(File.open(QIODevice::WriteOnly));
+	const QByteArray Fixture =
+		"0 FILE main.ldr\n"
+		"1 2 0 0 0 1 0 0 0 1 0 0 0 1 before.dat\n"
+		"0 STEP\n"
+		"0 !LEOCAD PIECE POSITION_KEY 2 100 0 0\n"
+		"0 !LEOCAD PIECE POSITION_KEY 3 400 0 0\n"
+		"1 4 100 0 0 0 0 -1 0 1 0 1 0 0 child.ldr\n"
+		"1 2 0 0 0 1 0 0 0 1 0 0 0 1 after.dat\n"
+		"0 FILE child.ldr\n"
+		"0 !LEOCAD PIECE POSITION_KEY 1 10 0 0\n"
+		"0 !LEOCAD PIECE POSITION_KEY 3 20 30 40\n"
+		"0 !LEOCAD PIECE ROTATION_KEY 1 1 0 0 0 1 0 0 0 1\n"
+		"0 !LEOCAD PIECE ROTATION_KEY 3 1 0 0 0 0 1 0 -1 0\n"
+		"1 16 10 0 0 1 0 0 0 1 0 0 0 1 keyed.dat\n"
+		"0 STEP\n"
+		"0 !LEOCAD PIECE HIDDEN\n"
+		"0 !LEOCAD PIECE STEP_HIDE 3\n"
+		"1 1 0 0 0 1 0 0 0 1 0 0 0 1 hidden.dat\n";
+	QCOMPARE(File.write(Fixture), qint64(Fixture.size()));
+	File.close();
+
+	Project Document;
+	const QScopedValueRollback<Project*> RestoreProject(gApplication->mProject, &Document);
+	const QScopedValueRollback<lcMainWindow*> RestoreWindow(gMainWindow);
+
+	lcLoadDefaultColors(lcStudStyle::Plain);
+	QVERIFY(Document.Load(File.fileName()));
+	QCOMPARE(Document.GetModels().size(), size_t(2));
+	lcModel* Main = Document.GetMainModel();
+	lcModel* Child = Document.GetModels()[1].get();
+	QCOMPARE(Main->GetPieces().size(), size_t(3));
+	QCOMPARE(Child->GetPieces().size(), size_t(2));
+
+	lcMainWindow Window;
+	Window.CreateWidgets();
+	Window.SetCurrentModelTab(Main, false);
+	Child->SetTemporaryStep(1);
+
+	lcPiece* Parent = Main->GetPieces()[1].get();
+	const lcMatrix44 ParentWorld = Parent->GetWorldMatrix();
+	QCOMPARE(ParentWorld.GetTranslation(), lcVector3(100, 0, 0));
+	QCOMPARE(Parent->GetWorldMatrixAtStep(LC_STEP_MAX).GetTranslation(), lcVector3(400, 0, 0));
+	const lcPiece* Keyed = Child->GetPieces()[0].get();
+	const lcMatrix44 EarlyWorld = lcMatrix44Translation(lcVector3(10, 0, 0));
+	QCOMPARE(Keyed->GetWorldMatrix(), EarlyWorld);
+	QVERIFY(Child->GetPieces()[1]->IsHidden());
+	QCOMPARE(Child->GetPieces()[1]->GetStepHide(), lcStep(3));
+
+	Parent->SetSelected(true);
+	Main->InlineSelectedModels();
+
+	const auto CheckInlined = [&]()
+	{
+		const std::vector<std::unique_ptr<lcPiece>>& Pieces = Main->GetPieces();
+		QCOMPARE(Pieces.size(), size_t(4));
+		QCOMPARE(Pieces[0]->GetID(), QString("before.dat"));
+		QCOMPARE(Pieces[1]->GetID(), QString("keyed.dat"));
+		QCOMPARE(Pieces[2]->GetID(), QString("hidden.dat"));
+		QCOMPARE(Pieces[3]->GetID(), QString("after.dat"));
+		const lcMatrix33 CombinedRotation(lcVector3(0, 1, 0), lcVector3(0, 0, 1), lcVector3(1, 0, 0));
+		QCOMPARE(Pieces[1]->GetWorldMatrix(), lcMatrix44(CombinedRotation, lcVector3(70, 20, 40)));
+		QCOMPARE(Pieces[2]->GetWorldMatrix(), ParentWorld);
+		QCOMPARE(Pieces[1]->GetColorIndex(), lcGetColorIndex(4));
+		QCOMPARE(Pieces[2]->GetColorIndex(), lcGetColorIndex(1));
+
+		for (size_t Index : { 1, 2 })
+		{
+			QCOMPARE(Pieces[Index]->GetStepShow(), lcStep(2));
+			QCOMPARE(Pieces[Index]->GetStepHide(), LC_STEP_MAX);
+			QVERIFY(!Pieces[Index]->IsHidden());
+			QVERIFY(Pieces[Index]->IsSelected());
+		}
+
+		QCOMPARE(Main->GetCurrentStep(), lcStep(2));
+		QCOMPARE(Child->GetCurrentStep(), lcStep(1));
+		QCOMPARE(Keyed->GetWorldMatrix(), EarlyWorld);
+	};
+
+	CheckInlined();
+	Main->UndoAction();
+	QCOMPARE(Main->GetPieces().size(), size_t(3));
+	const lcPiece* RestoredParent = Main->GetPieces()[1].get();
+	QCOMPARE(RestoredParent->mPieceData->GetModel(), Child);
+	QCOMPARE(RestoredParent->GetWorldMatrix(), ParentWorld);
+	QCOMPARE(RestoredParent->GetWorldMatrixAtStep(LC_STEP_MAX).GetTranslation(), lcVector3(400, 0, 0));
+	Main->RedoAction();
+	CheckInlined();
+}
+
+void lcModelInstanceTests::DocumentSaveUsesFinalKeyedPose()
+{
+	QTemporaryDir Directory;
+	QVERIFY(Directory.isValid());
+	QFile File(Directory.filePath("document.mpd"));
+	QVERIFY(File.open(QIODevice::WriteOnly));
+	const QByteArray EarlyLine = "1 16 10.25 0 0 1 0 0 0 1 0 0 0 1 keyed.dat";
+	const QByteArray FinalLine = "1 4 20 -40 30 1 0 0 0 0 -1 0 1 0 keyed.dat";
+	const QByteArray FinalPositionLine = "1 16 20 -40 30 0 0 -1 0 1 0 1 0 0 position.dat";
+	const QByteArray FinalRotationLine = "1 16 7.25 -9 8 1 0 0 0 0 -1 0 1 0 rotation.dat";
+	const QByteArray Fixture =
+		"0 FILE main.ldr\n"
+		"1 16 0 0 0 1 0 0 0 1 0 0 0 1 child.ldr\n"
+		"0 FILE child.ldr\n"
+		"0 !LEOCAD PIECE POSITION_KEY 1 10.25 0 0\n"
+		"0 !LEOCAD PIECE POSITION_KEY 3 20 30 40\n"
+		"0 !LEOCAD PIECE ROTATION_KEY 1 1 0 0 0 1 0 0 0 1\n"
+		"0 !LEOCAD PIECE ROTATION_KEY 3 1 0 0 0 0 1 0 -1 0\n" + EarlyLine + '\n' +
+		"0 !LEOCAD PIECE POSITION_KEY 1 10.25 0 0\n"
+		"0 !LEOCAD PIECE POSITION_KEY 3 20 30 40\n"
+		"1 16 10.25 0 0 0 0 -1 0 1 0 1 0 0 position.dat\n"
+		"0 !LEOCAD PIECE ROTATION_KEY 1 1 0 0 0 1 0 0 0 1\n"
+		"0 !LEOCAD PIECE ROTATION_KEY 3 1 0 0 0 0 1 0 -1 0\n"
+		"1 16 7.25 -9 8 1 0 0 0 1 0 0 0 1 rotation.dat\n"
+		"0 !LEOCAD CAMERA POSITION_KEY 1 0 -300 100\n"
+		"0 !LEOCAD CAMERA POSITION_KEY 3 100 -300 100\n"
+		"0 !LEOCAD CAMERA TARGET_POSITION 0 0 0\n"
+		"0 !LEOCAD CAMERA UP_VECTOR 0 0 1\n"
+		"0 !LEOCAD CAMERA NAME Animated camera\n"
+		"0 !LEOCAD LIGHT POSITION_KEY 1 0 0 100\n"
+		"0 !LEOCAD LIGHT POSITION_KEY 3 100 0 100\n"
+		"0 !LEOCAD LIGHT TYPE POINT NAME Animated light\n";
+	QCOMPARE(File.write(Fixture), qint64(Fixture.size()));
+	File.close();
+
+	Project Document;
+	const QScopedValueRollback<Project*> RestoreProject(gApplication->mProject, &Document);
+	const QScopedValueRollback<lcMainWindow*> RestoreWindow(gMainWindow);
+
+	QVERIFY(Document.Load(File.fileName()));
+	QCOMPARE(Document.GetModels().size(), size_t(2));
+	lcModel* Main = Document.GetMainModel();
+	lcModel* Child = Document.GetModels()[1].get();
+	QCOMPARE(Child->GetPieces().size(), size_t(3));
+	QCOMPARE(Child->GetCameras().size(), size_t(1));
+	QCOMPARE(Child->GetLights().size(), size_t(1));
+	lcPiece* Keyed = Child->GetPieces().front().get();
+	const lcCamera* Camera = Child->GetCameras().front().get();
+	const lcLight* Light = Child->GetLights().front().get();
+	const lcMatrix44 EarlyWorld = lcMatrix44Translation(lcVector3(10.25f, 0, 0));
+	const lcMatrix33 FinalRotation(lcVector3(1, 0, 0), lcVector3(0, 0, 1), lcVector3(0, -1, 0));
+	const lcMatrix44 FinalWorld(FinalRotation, lcVector3(20, 30, 40));
+	const lcMatrix33 UnkeyedRotation(lcVector3(0, 1, 0), lcVector3(-1, 0, 0), lcVector3(0, 0, 1));
+	const lcVector3 UnkeyedPosition(7.25f, 8, 9);
+
+	lcMainWindow Window;
+	Window.CreateWidgets();
+	Window.SetCurrentModelTab(Main, false);
+
+	for (lcModel* Model : { Child, Main })
+	{
+		Window.SetCurrentModelTab(Model, false);
+		QFile UnchangedFile(Directory.filePath("unchanged.mpd"));
+		QVERIFY(Document.Save(UnchangedFile.fileName()));
+		QVERIFY(UnchangedFile.open(QIODevice::ReadOnly));
+		QCOMPARE(UnchangedFile.readAll(), Fixture);
+	}
+
+	Window.SetCurrentModelTab(Child, false);
+	Child->SetObjectsProperty({ Keyed }, lcObjectPropertyId::PieceColor, lcGetColorIndex(4));
+	QVERIFY(Child->IsModified());
+
+	QByteArray FirstSave;
+	const auto CheckSave = [&](const QString& Name, lcStep SelectedStep, const lcMatrix44& CachedWorld)
+	{
+		QCOMPARE(Child->GetCurrentStep(), SelectedStep);
+		QCOMPARE(Keyed->GetWorldMatrix(), CachedWorld);
+		QCOMPARE(Camera->GetWorldView(), Camera->GetWorldViewAtStep(SelectedStep));
+		QCOMPARE(Light->GetWorldMatrix(), Light->GetWorldMatrixAtStep(SelectedStep));
+		QFile SavedFile(Directory.filePath(Name));
+		QVERIFY(Document.Save(SavedFile.fileName()));
+		QCOMPARE(Child->GetCurrentStep(), SelectedStep);
+		QCOMPARE(Keyed->GetWorldMatrix(), CachedWorld);
+		QCOMPARE(Camera->GetWorldView(), Camera->GetWorldViewAtStep(SelectedStep));
+		QCOMPARE(Light->GetWorldMatrix(), Light->GetWorldMatrixAtStep(SelectedStep));
+		QVERIFY(SavedFile.open(QIODevice::ReadOnly));
+		const QByteArray Saved = SavedFile.readAll();
+		SavedFile.close();
+
+		// A reader that ignores LeoCAD key records sees only this type-1 placement.
+		const QByteArray Normalized = QByteArray(Saved).replace("\r\n", "\n");
+		for (const QByteArray& Line : { FinalLine, FinalPositionLine, FinalRotationLine })
+			QVERIFY(Normalized.contains(Line + '\n'));
+		QVERIFY(!Normalized.contains(EarlyLine + '\n'));
+
+		if (FirstSave.isEmpty())
+			FirstSave = Saved;
+		else
+			QCOMPARE(Saved, FirstSave);
+
+		Project Reloaded;
+		QVERIFY(Reloaded.Load(SavedFile.fileName()));
+		QCOMPARE(Reloaded.GetModels().size(), size_t(2));
+		const lcModel* ReloadedChild = Reloaded.GetModels()[1].get();
+		const std::vector<std::unique_ptr<lcPiece>>& Pieces = ReloadedChild->GetPieces();
+		QCOMPARE(Pieces.size(), size_t(3));
+		for (lcStep Step : { 1, 3 })
+		{
+			QVERIFY(Pieces[0]->HasKeyFrame(lcObjectPropertyId::ObjectPositionX, Step));
+			QVERIFY(Pieces[0]->HasKeyFrame(lcObjectPropertyId::ObjectRotationX, Step));
+			QVERIFY(Pieces[1]->HasKeyFrame(lcObjectPropertyId::ObjectPositionX, Step));
+			QVERIFY(!Pieces[1]->HasKeyFrame(lcObjectPropertyId::ObjectRotationX, Step));
+			QVERIFY(!Pieces[2]->HasKeyFrame(lcObjectPropertyId::ObjectPositionX, Step));
+			QVERIFY(Pieces[2]->HasKeyFrame(lcObjectPropertyId::ObjectRotationX, Step));
+		}
+		QCOMPARE(Pieces[0]->GetWorldMatrix(), EarlyWorld);
+		QCOMPARE(Pieces[0]->GetWorldMatrixAtStep(2), EarlyWorld);
+		QCOMPARE(Pieces[0]->GetWorldMatrixAtStep(3), FinalWorld);
+		QCOMPARE(Pieces[1]->GetWorldMatrix(), lcMatrix44(UnkeyedRotation, EarlyWorld.GetTranslation()));
+		QCOMPARE(Pieces[1]->GetWorldMatrixAtStep(3), lcMatrix44(UnkeyedRotation, FinalWorld.GetTranslation()));
+		QCOMPARE(Pieces[2]->GetWorldMatrix(), lcMatrix44Translation(UnkeyedPosition));
+		QCOMPARE(Pieces[2]->GetWorldMatrixAtStep(3), lcMatrix44(FinalRotation, UnkeyedPosition));
+	};
+
+	QCOMPARE(Document.GetActiveModel(), Child);
+	{
+		// A transient edit cache can differ even on a channel with no keys.
+		lcPiece* RotationOnly = Child->GetPieces()[2].get();
+		const lcVector3 TransientPosition(99, 8, 9);
+		const QScopedValueRollback<lcMatrix44> RestoreCache(RotationOnly->mModelWorld, lcMatrix44Translation(TransientPosition));
+		CheckSave("child-active.mpd", 1, EarlyWorld);
+		QCOMPARE(RotationOnly->GetWorldMatrix().GetTranslation(), TransientPosition);
+	}
+
+	Window.SetCurrentModelTab(Main, false);
+	QCOMPARE(Document.GetActiveModel(), Main);
+	CheckSave("child-inactive.mpd", 1, EarlyWorld);
+
+	Window.SetCurrentModelTab(Child, false);
+	QCOMPARE(Document.GetActiveModel(), Child);
+	CheckSave("child-reactivated.mpd", 1, EarlyWorld);
+	Child->SetCurrentStep(3);
+	CheckSave("child-at-final-step.mpd", 3, FinalWorld);
+}
+
+void lcModelInstanceTests::StepImagesAndZoomRestoreModelSteps()
+{
+	if (!qEnvironmentVariableIsSet("LEOCAD_TEST_NATIVE_INTERFACE"))
+		QSKIP("Set LEOCAD_TEST_NATIVE_INTERFACE=1 with a native display to test step images and zoom.");
+
+	QVERIFY(lcContext::InitializeRenderer(true));
+	QTemporaryDir Directory;
+	QVERIFY(Directory.isValid());
+	QFile File(Directory.filePath("image.mpd"));
+	QVERIFY(File.open(QIODevice::WriteOnly));
+	const QByteArray Fixture =
+		"0 FILE main.ldr\n"
+		"1 16 0 0 0 1 0 0 0 1 0 0 0 1 child.ldr\n"
+		"0 FILE child.ldr\n"
+		"0 !LEOCAD PIECE POSITION_KEY 1 40 0 0\n"
+		"0 !LEOCAD PIECE POSITION_KEY 2 0 0 0\n"
+		"1 4 0 0 0 1 0 0 0 1 0 0 0 1 missing.dat\n"
+		"0 !LEOCAD CAMERA FOV 30 ZNEAR 1 ZFAR 1000\n"
+		"0 !LEOCAD CAMERA POSITION_KEY 1 0 0 200\n"
+		"0 !LEOCAD CAMERA POSITION_KEY 2 500 0 200\n"
+		"0 !LEOCAD CAMERA TARGET_POSITION_KEY 1 0 0 0\n"
+		"0 !LEOCAD CAMERA TARGET_POSITION_KEY 2 500 0 0\n"
+		"0 !LEOCAD CAMERA UP_VECTOR 0 1 0\n"
+		"0 !LEOCAD CAMERA NAME Nested camera\n";
+	QCOMPARE(File.write(Fixture), qint64(Fixture.size()));
+	File.close();
+
+	Project Document;
+	const QScopedValueRollback<Project*> RestoreProject(gApplication->mProject, &Document);
+	const QScopedValueRollback<lcMainWindow*> RestoreWindow(gMainWindow);
+	lcLoadDefaultColors(lcStudStyle::Plain);
+	QVERIFY(Document.Load(File.fileName()));
+	QCOMPARE(Document.GetModels().size(), size_t(2));
+	lcModel* Main = Document.GetMainModel();
+	lcModel* Child = Document.GetModels()[1].get();
+	lcPiece* Leaf = Child->GetPieces().front().get();
+	lcMesh* Mesh = new lcMesh;
+	Mesh->CreateBox();
+	Leaf->mPieceData->SetMesh(Mesh);
+	Leaf->mPieceData->SetAssetState(lcAssetState::Loaded);
+
+	lcMainWindow Window;
+	Window.CreateWidgets();
+	Window.SetCurrentModelTab(Main, false);
+	lcView* View = Window.GetActiveView();
+	QVERIFY(View);
+	Main->GetPieces().front()->SetFocused(LC_PIECE_SECTION_POSITION, true);
+	View->SetSelectedSubmodelActive();
+	QCOMPARE(View->GetActiveModel(), Child);
+	View->SetCameraIndex(0);
+	const lcCamera* Camera = Child->GetCameras().front().get();
+	QCOMPARE(View->GetCamera(), Camera);
+
+	const QImage FinalCameraImage = Document.GetMainModelImage(64, 64);
+	QCOMPARE(FinalCameraImage.size(), QSize(64, 64));
+	Child->SetCurrentStep(1);
+	Leaf->mModelWorld.SetTranslation(lcVector3(60, 0, 0));
+	const lcMatrix44 ChildWorld = Leaf->GetWorldMatrix();
+	const lcMatrix44 CameraWorldView = Camera->GetWorldView();
+
+	const QImage EarlyCameraImage = Document.GetMainModelImage(64, 64);
+	QCOMPARE(EarlyCameraImage.size(), QSize(64, 64));
+	QVERIFY(EarlyCameraImage.pixel(32, 32) != FinalCameraImage.pixel(32, 32));
+	QCOMPARE(Main->GetCurrentStep(), lcStep(1));
+	QCOMPARE(Child->GetCurrentStep(), lcStep(1));
+	QCOMPARE(Leaf->GetWorldMatrix(), ChildWorld);
+	QCOMPARE(Camera->GetWorldView(), CameraWorldView);
+	QCOMPARE(View->GetActiveModel(), Child);
+
+	View->SetTopSubmodelActive();
+	QCOMPARE(Document.GetActiveModel(), Main);
+	QCOMPARE(View->GetActiveModel(), Main);
+	Child->SetTemporaryStep(1);
+	const lcMatrix44 SelectedWorld = Leaf->GetWorldMatrix();
+	lcPiece* Instance = Main->GetPieces().front().get();
+	Instance->mModelWorld.SetTranslation(lcVector3(60, 0, 0));
+	const lcMatrix44 MainWorld = Instance->GetWorldMatrix();
+
+	const auto CheckSteps = [&]()
+	{
+		QCOMPARE(Main->GetCurrentStep(), lcStep(1));
+		QCOMPARE(Instance->GetWorldMatrix(), MainWorld);
+		QCOMPARE(Child->GetCurrentStep(), lcStep(1));
+		QCOMPARE(Leaf->GetWorldMatrix(), SelectedWorld);
+		QCOMPARE(Camera->GetWorldView(), CameraWorldView);
+	};
+
+	lcView StepView(lcViewType::View, Child);
+	StepView.SetOffscreenContext();
+	StepView.MakeCurrent();
+	StepView.SetSize(64, 64);
+	StepView.SetCameraIndex(0);
+	const std::vector<QImage> Images = StepView.GetStepImages(1, 2);
+	QCOMPARE(Images.size(), size_t(2));
+	QVERIFY(Images[0] != Images[1]);
+	CheckSteps();
+
+	StepView.RemoveCamera();
+	StepView.GetCamera()->SetViewpoint(lcVector3(100, 0, 200), lcVector3(100, 0, 0), lcVector3(0, 1, 0));
+	StepView.ZoomExtentsAtStep(2, lcGeometryBoundsMode::AvailableOnly, true);
+	QCOMPARE(StepView.GetCamera()->GetTargetPositionAtStep(1).x, 0.0f);
+	CheckSteps();
+
+	{
+		const QScopedValueRollback<lcMainWindow*> WithoutWindow(gMainWindow, nullptr);
+		StepView.SetSize(0, 64);
+		QVERIFY(StepView.GetStepImages(2, 2).empty());
+		CheckSteps();
+
+		const QString Frame = Directory.filePath("step-%1.png");
+		QVERIFY(Child->SaveStepImages(Frame, true, false, 64, 64, 1, 2, {}));
+		QCOMPARE(QImage(Directory.filePath("step-01.png")).size(), QSize(64, 64));
+		QCOMPARE(QImage(Directory.filePath("step-02.png")).size(), QSize(64, 64));
+		CheckSteps();
+	}
+
+	const QString FailedFrame = Directory.filePath("failed.png");
+	QVERIFY(!Child->SaveStepImages(FailedFrame, false, false, 0, 64, 2, 2, {}));
+	QVERIFY(!QFile::exists(FailedFrame));
+	CheckSteps();
 }
 
 void lcModelInstanceTests::MoveSelectionToModelPreservesPlacement_data()
@@ -4637,14 +4995,12 @@ void lcModelInstanceTests::CompletedExportEvaluatesExternalModels()
 	lcModel* External = Host.GetMainModel()->GetPieces()[0]->mPieceData->GetProject()->GetMainModel();
 	QCOMPARE(External->GetCurrentStep(), lcStep(1));
 	QCOMPARE(External->GetLastStep(), lcStep(2));
-	QCOMPARE(External->GetEvaluatedStep(), lcStep(1));
 	lcLoadDefaultColors(lcStudStyle::Plain);
 	lcMesh* Mesh = new lcMesh;
 	Mesh->CreateBox();
 	External->GetPieces()[0]->mPieceData->SetMesh(Mesh);
 	External->GetPieces()[0]->mPieceData->SetAssetState(lcAssetState::Loaded);
 
-	External->SetActive(true);
 	lcPiece* Leaf = External->GetPieces()[0].get();
 	const lcVector3 CachedPosition(20, 0, 0);
 	Leaf->mModelWorld.SetTranslation(CachedPosition);
@@ -4671,7 +5027,8 @@ void lcModelInstanceTests::CompletedExportEvaluatesExternalModels()
 	QVERIFY(Host.ExportModel(DocumentName, Host.GetMainModel()));
 	QFile DocumentFile(DocumentName);
 	QVERIFY(DocumentFile.open(QIODevice::ReadOnly));
-	QVERIFY(DocumentFile.readAll().contains("1 16 20 0 0 1 0 0 0 1 0 0 0 1 missing.dat"));
+	QVERIFY(DocumentFile.readAll().contains("1 16 0 0 0 1 0 0 0 1 0 0 0 1 missing.dat"));
+	QCOMPARE(Leaf->GetWorldMatrix().GetTranslation(), CachedPosition);
 
 	const QString ExportName = Directory.filePath("completed.ldr");
 	QVERIFY(Host.ExportMainModel(ExportName));
@@ -4680,16 +5037,14 @@ void lcModelInstanceTests::CompletedExportEvaluatesExternalModels()
 	QVERIFY(ExportFile.open(QIODevice::ReadOnly));
 	QVERIFY(ExportFile.readAll().contains("1 16 100 0 0 1 0 0 0 1 0 0 0 1 missing.dat"));
 	QCOMPARE(External->GetCurrentStep(), lcStep(1));
-	QCOMPARE(External->GetEvaluatedStep(), lcStep(1));
 	QCOMPARE(Leaf->GetWorldMatrix().GetTranslation(), CachedPosition);
-	QVERIFY(External->IsActive());
 
 	const QString OBJName = Directory.filePath("completed.obj");
 	QVERIFY(Host.ExportWavefront(OBJName));
 	QFile OBJFile(OBJName);
 	QVERIFY(OBJFile.open(QIODevice::ReadOnly));
 	QVERIFY(OBJFile.readAll().contains("v 90.00 "));
-	QCOMPARE(External->GetEvaluatedStep(), lcStep(1));
+	QCOMPARE(External->GetCurrentStep(), lcStep(1));
 
 	QCOMPARE(Leaf->GetWorldMatrix().GetTranslation(), CachedPosition);
 
@@ -6386,18 +6741,23 @@ void lcModelInstanceTests::RepeatedInstances()
 		{
 			lcModel* Model;
 			lcStep Step;
-			bool Active;
-			std::vector<lcMatrix44> Matrices;
+			std::vector<lcMatrix44> PieceMatrices;
+			std::vector<lcMatrix44> CameraMatrices;
+			std::vector<lcMatrix44> LightMatrices;
 		};
 
 		std::vector<ModelState> Before;
 
 		for (const std::unique_ptr<lcModel>& Model : Project->GetModels())
 		{
-			ModelState State{ Model.get(), Model->GetCurrentStep(), Model->IsActive(), {} };
+			ModelState State{ Model.get(), Model->GetCurrentStep(), {}, {}, {} };
 
 			for (const std::unique_ptr<lcPiece>& Piece : Model->GetPieces())
-				State.Matrices.push_back(Piece->mModelWorld);
+				State.PieceMatrices.push_back(Piece->GetWorldMatrix());
+			for (const std::unique_ptr<lcCamera>& Camera : Model->GetCameras())
+				State.CameraMatrices.push_back(Camera->GetWorldView());
+			for (const std::unique_ptr<lcLight>& Light : Model->GetLights())
+				State.LightMatrices.push_back(Light->GetWorldMatrix());
 
 			Before.push_back(std::move(State));
 		}
@@ -6411,10 +6771,13 @@ void lcModelInstanceTests::RepeatedInstances()
 		for (const ModelState& State : Before)
 		{
 			QCOMPARE(State.Model->GetCurrentStep(), State.Step);
-			QCOMPARE(State.Model->IsActive(), State.Active);
 
-			for (size_t Index = 0; Index < State.Matrices.size(); Index++)
-				QVERIFY(State.Model->GetPieces()[Index]->mModelWorld == State.Matrices[Index]);
+			for (size_t Index = 0; Index < State.PieceMatrices.size(); Index++)
+				QCOMPARE(State.Model->GetPieces()[Index]->GetWorldMatrix(), State.PieceMatrices[Index]);
+			for (size_t Index = 0; Index < State.CameraMatrices.size(); Index++)
+				QCOMPARE(State.Model->GetCameras()[Index]->GetWorldView(), State.CameraMatrices[Index]);
+			for (size_t Index = 0; Index < State.LightMatrices.size(); Index++)
+				QCOMPARE(State.Model->GetLights()[Index]->GetWorldMatrix(), State.LightMatrices[Index]);
 		}
 	};
 
@@ -6672,7 +7035,7 @@ void lcModelInstanceTests::RepeatedInstances()
 
 	Leaf->SetRotation(lcMatrix33Identity(), 1, true);
 	Leaf->SetRotation(lcMatrix33RotationZ(LC_PI / 2.0f), 2, true);
-	B->CalculateStep(1);
+	B->SetTemporaryStep(1);
 	Render({ FirstA, FirstB });
 	QCOMPARE(std::count_if(Scene.GetMeshes().begin(), Scene.GetMeshes().end(), [SharedColor](const lcRenderMesh& Mesh)
 	{
@@ -6690,11 +7053,18 @@ void lcModelInstanceTests::RepeatedInstances()
 	Window->SetCurrentModelTab(B, false);
 	Window->HandleCommand(LC_VIEW_TIME_FIRST);
 	Window->SetCurrentModelTab(Main, false);
+	QCOMPARE(View->GetModelEditingPath(), (std::vector<lcModel*>{ Main, A, B }));
+	QCOMPARE(B->GetCurrentStep(), lcStep(1));
+	QCOMPARE(Leaf->GetWorldMatrix(), Leaf->GetWorldMatrixAtStep(1));
 	Render({ FirstA, FirstB });
 	QVERIFY(HasMesh(120, 0, lcRenderMeshState::Focused));
 	QCOMPARE(View->GetActiveSubmodelTransform()[3].x, 100.0f);
 
 	View->SetSubmodelActive(1);
+	QCOMPARE(View->GetModelEditingPath(), (std::vector<lcModel*>{ Main, A }));
+	QCOMPARE(B->GetCurrentStep(), lcStep(1));
+	QCOMPARE(Leaf->GetWorldMatrix(), Leaf->GetWorldMatrixAtStep(1));
+	QVERIFY(Leaf->IsFocused());
 	Render({ FirstA });
 	QVERIFY(HasMesh(130, 0, lcRenderMeshState::Focused));
 	QCOMPARE(A->GetCurrentStep(), lcStep(1));

@@ -216,14 +216,10 @@ std::vector<lcModel*> lcView::GetModelEditingPath() const
 
 void lcView::RestoreModelEditingContext()
 {
-	mModel->SetActive(true);
 	mActiveSubmodelTransform = lcMatrix44Identity();
 
-	for (lcPiece* Piece : mSubmodelEditingPath)
-	{
-		mActiveSubmodelTransform = lcMul(Piece->mModelWorld, mActiveSubmodelTransform);
-		Piece->mPieceData->GetModel()->SetActive(true);
-	}
+	for (const lcPiece* Piece : mSubmodelEditingPath)
+		mActiveSubmodelTransform = lcMul(Piece->GetWorldMatrix(), mActiveSubmodelTransform);
 }
 
 void lcView::SetSubmodelActive(size_t Depth)
@@ -235,9 +231,6 @@ void lcView::SetSubmodelActive(size_t Depth)
 	RemoveCamera();
 
 	const std::vector<lcModel*> EditingModels = GetModelEditingPath();
-
-	for (size_t Index = EditingModels.size(); Index > Depth + 1; Index--)
-		EditingModels[Index - 1]->SetActive(false);
 
 	std::vector<lcModel*> UpdatedModels;
 	for (size_t Index = EditingModels.size(); Index > Depth + 1; Index--)
@@ -895,9 +888,6 @@ std::vector<QImage> lcView::GetStepImages(lcStep Start, lcStep End)
 	EndRenderToImage();
 
 	mModel->SetTemporaryStep(CurrentStep);
-
-	if (!mModel->IsActive())
-		mModel->CalculateStep(LC_STEP_MAX);
 
 	if (RenderFailed && gMainWindow)
 		QMessageBox::warning(gMainWindow, tr("Create Step Images"), tr("Error creating images."));
@@ -2274,9 +2264,6 @@ void lcView::ZoomExtentsAtStep(lcStep Step, lcGeometryBoundsMode Mode, bool Adju
 	ActiveModel->SetTemporaryStep(Step);
 	ZoomExtents(Mode, AdjustFarPlane);
 	ActiveModel->SetTemporaryStep(CurrentStep);
-
-	if (!ActiveModel->IsActive())
-		ActiveModel->CalculateStep(LC_STEP_MAX);
 }
 
 lcCursor lcView::GetCursor() const

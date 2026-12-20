@@ -204,11 +204,6 @@ public:
 	void RestoreAssetSourceState(const lcModelAssetSourceState& State);
 	std::vector<QString> GetAssetSearchDirectories() const;
 
-	bool IsActive() const
-	{
-		return mActive;
-	}
-
 	bool IsModified() const;
 	void SetSaved();
 
@@ -293,19 +288,8 @@ public:
 	{
 		return mCurrentStep;
 	}
-	lcStep GetEvaluatedStep() const
-	{
-		return mEvaluatedStep;
-	}
-
-	void SetActive(bool Active);
-	void CalculateStep(lcStep Step);
 	void SetCurrentStep(lcStep Step);
-	void SetTemporaryStep(lcStep Step)
-	{
-		mCurrentStep = Step;
-		CalculateStep(Step);
-	}
+	void SetTemporaryStep(lcStep Step);
 
 	void ShowFirstStep();
 	void ShowLastStep();
@@ -495,10 +479,11 @@ public:
 	void ShowMinifigDialog();
 	void UpdateInterface();
 
-protected:
+private:
 	void ApplyMoveTool(const lcVector3& Distance, const lcVector3& PieceDistance, bool AllowRelative, bool AlternateButtonDrag);
 	lcResult<QImage> RenderStepImageWithReadyAssets(bool Zoom, int Width, int Height, lcStep Step, lcCamera* OutputCamera, const lcBackgroundOptions& Background);
 
+	void UpdateCurrentStep();
 	void DeleteModel();
 	lcPieceDataRef AcquireInsertPieceData(lcPieceData* PieceData) const;
 
@@ -553,10 +538,7 @@ protected:
 	lcPieceDataRef mPieceData;
 
 	bool mIsPreview;
-	bool mActive;
 	lcStep mCurrentStep;
-	// The step currently reflected by the cached piece, camera, and light transforms.
-	lcStep mEvaluatedStep = 1;
 	lcVector3 mMouseToolDistance;
 	lcVector3 mMouseToolMoveStartPosition;
 	lcVector3 mMouseToolMoveEndPosition;

@@ -22,71 +22,6 @@
 #include "lc_colors.h"
 #include "lc_qutils.h"
 
-// Evaluate project and referenced models at their final step, then restore their editing and evaluated states.
-class lcScopedModelExportState
-{
-public:
-	explicit lcScopedModelExportState(const std::vector<std::unique_ptr<lcModel>>& Models)
-	{
-		std::vector<lcModel*> ReferencedModels;
-		std::set<lcModel*> Visited;
-		const std::function<void(lcModel*)> Collect = [&ReferencedModels, &Visited, &Collect](lcModel* Model)
-		{
-			if (!Model || !Visited.insert(Model).second)
-				return;
-
-			ReferencedModels.push_back(Model);
-
-			for (const std::unique_ptr<lcPiece>& Piece : Model->GetPieces())
-			{
-				lcPieceData* PieceData = Piece->mPieceData.Get();
-
-				if (PieceData->IsModel())
-					Collect(PieceData->GetModel());
-				else if (PieceData->IsProject())
-					Collect(PieceData->GetProject()->GetMainModel());
-			}
-		};
-
-		for (const std::unique_ptr<lcModel>& Model : Models)
-			Collect(Model.get());
-
-		mStates.reserve(ReferencedModels.size());
-
-		for (lcModel* Model : ReferencedModels)
-		{
-			mStates.push_back({ Model, Model->GetCurrentStep(), Model->GetEvaluatedStep(), Model->IsActive() });
-			Model->SetActive(false);
-		}
-	}
-
-	lcScopedModelExportState(const lcScopedModelExportState&) = delete;
-	lcScopedModelExportState& operator=(const lcScopedModelExportState&) = delete;
-
-	~lcScopedModelExportState()
-	{
-		for (const State& Saved : mStates)
-		{
-			if (Saved.Model->GetCurrentStep() != Saved.Step)
-				Saved.Model->SetTemporaryStep(Saved.Step);
-
-			Saved.Model->SetActive(Saved.Active);
-			Saved.Model->CalculateStep(Saved.EvaluatedStep);
-		}
-	}
-
-private:
-	struct State
-	{
-		lcModel* Model;
-		lcStep Step;
-		lcStep EvaluatedStep;
-		bool Active;
-	};
-
-	std::vector<State> mStates;
-};
-
 lcHTMLExportOptions::lcHTMLExportOptions(const Project* Project)
 {
 	QString FileName = Project->GetFileName();
@@ -281,9 +216,6 @@ void Project::SetActiveModel(lcModel* ActiveModel, bool UpdateInterface)
 {
 	if (!ActiveModel)
 		return;
-
-	for (const std::unique_ptr<lcModel> &Model : mModels)
-		Model->SetActive(Model.get() == ActiveModel);
 
 	if (!mIsPreview)
 	{
@@ -2217,8 +2149,6 @@ QImage Project::GetMainModelImage(int Width, int Height)
 		return QImage();
 
 	Model->WaitForAssets();
-
-	lcScopedModelExportState ExportState(mModels);
 
 	return Model->GetStepImage(false, Width, Height, Model->GetLastStep());
 }

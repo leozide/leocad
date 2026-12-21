@@ -1042,7 +1042,7 @@ void lcModel::LoadLDraw(QIODevice& Device, Project* Project)
 		FirstLine = false;
 	}
 
-	SetTemporaryStep(CurrentStep);
+	SetCurrentStep(CurrentStep, false);
 
 	delete Piece;
 	delete Camera;
@@ -1438,64 +1438,81 @@ void lcModel::AddSubModelRenderMeshes(lcScene* Scene, const lcMatrix44& WorldMat
 	}
 }
 
-QImage lcModel::GetStepImage(bool Zoom, int Width, int Height, lcStep Step)
+static lcContext* PrepareStepImage(const lcModel& Model, const lcView* ActiveView, int Width, int Height, lcCamera& Camera, lcRenderTarget& Target)
 {
-	lcScopedGLContextState GLState;
+	if (Width <= 0 || Height <= 0)
+		return nullptr;
 
-	WaitForAssets();
+	Model.WaitForAssets();
+	lcContext* Context = lcContext::GetGlobalOffscreenContext();
 
-	lcRenderTarget Target;
-	const lcResult<QImage> Image = RenderStepImageWithReadyAssets(Zoom, Width, Height, Step, nullptr, {}, Target);
+	if (!Context)
+		return nullptr;
 
-	if (!Image)
+	Context->MakeCurrent();
+
+	if (QOpenGLContext::currentContext() != Context->GetGLContext() || !Target.Initialize(Width, Height))
+		return nullptr;
+
+	if (ActiveView)
+		ActiveView->CopyCameraPosition(&Camera);
+	else
 	{
-		if (gMainWindow)
-			QMessageBox::warning(gMainWindow, tr("Create Step Image"), Image.error());
-
-		return QImage();
+		Camera.SetViewpoint(lcViewpoint::Home);
+		const lcStep Step = Model.GetLastStep();
+		Camera.ZoomExtents(static_cast<float>(Width) / Height,
+			Model.GetPiecesBoundingBoxPointsAtStep(Step, lcGeometryBoundsMode::AvailableOnly), Step, false, true);
 	}
 
-	return Image.value();
+	return Context;
 }
 
-lcResult<QImage> lcModel::RenderStepImageWithReadyAssets(bool Zoom, int Width, int Height, lcStep Step, lcCamera* OutputCamera, const lcBackgroundOptions& Background, lcRenderTarget& Target)
+static QImage RenderStepImage(lcContext* Context, const lcModel& Model, lcCamera& Camera, lcRenderTarget& Target, lcStep Step, bool Fit, const lcBackgroundOptions& Background)
 {
-	lcScopedGLContextState GLState;
+	const lcVector3 Position = Camera.mPosition;
+	const lcVector3 TargetPosition = Camera.mTargetPosition;
+	const float FarPlane = Camera.m_zFar;
 
-	const lcView* ActiveView = gMainWindow ? gMainWindow->GetActiveView() : nullptr;
-
-	lcView View(lcViewType::View, this);
-
-	View.SetBackgroundOptions(Background);
-
-	if (OutputCamera)
-		View.SetCamera(OutputCamera, true);
-	else if (ActiveView)
+	if (Fit)
 	{
-		View.SetCamera(ActiveView->GetCamera(), true);
-		ActiveView->CopyCameraPosition(View.GetCamera());
+		const QSize Size = Target.GetImageSize();
+		Camera.ZoomExtents(static_cast<float>(Size.width()) / Size.height(),
+			Model.GetPiecesBoundingBoxPointsAtStep(Step, lcGeometryBoundsMode::AvailableOnly), Step, false, true);
 	}
 
-	View.SetOffscreenContext();
-	View.MakeCurrent();
-	View.SetSize(Width, Height);
+	QImage Image = lcView::RenderModelToImageAtStep(Context, Model, Camera, Target, Step, Background);
 
-	if (!OutputCamera && !ActiveView)
-		View.ZoomExtentsAtStep(GetLastStep(), lcGeometryBoundsMode::AvailableOnly, true);
-
-	if (Zoom && ActiveView && !OutputCamera)
-		View.ZoomExtentsAtStep(Step, lcGeometryBoundsMode::AvailableOnly, true);
-
-	QImage Image;
-
-	if (Target.IsValid() || Target.Initialize(Width, Height))
-		Image = View.RenderToImageAtStep(Target, Step);
+	if (Fit)
+	{
+		// Start the next frame from the same pose and clipping distance.
+		Camera.SetPosition(Position, Step, false);
+		Camera.SetTargetPosition(TargetPosition, Step, false);
+		Camera.m_zFar = FarPlane;
+		Camera.UpdatePosition(Step);
+	}
 
 	if (Background.Mode == lcBackgroundMode::Opaque)
 		Image = Image.convertToFormat(QImage::Format_RGB32);
 
-	if (Image.isNull())
-		return lcUnexpected(tr("Error creating images."));
+	return Image;
+}
+
+QImage lcModel::GetStepImage(bool Zoom, int Width, int Height, lcStep Step) const
+{
+	QImage Image;
+
+	{
+		const lcScopedGLContextState GLState;
+		const lcView* ActiveView = gMainWindow ? gMainWindow->GetActiveView() : nullptr;
+		lcCamera Camera(true);
+		lcRenderTarget Target;
+
+		if (lcContext* Context = PrepareStepImage(*this, ActiveView, Width, Height, Camera, Target))
+			Image = RenderStepImage(Context, *this, Camera, Target, Step, Zoom && ActiveView, {});
+	}
+
+	if (Image.isNull() && gMainWindow)
+		QMessageBox::warning(gMainWindow, tr("Create Step Image"), tr("Error creating images."));
 
 	return Image;
 }
@@ -1811,47 +1828,35 @@ lcResult<QImage> lcModel::GetPartsListImage(int MaxWidth, lcStep Step, quint32 B
 	return PainterImage;
 }
 
-lcResult<void> lcModel::SaveStepImages(const QString& BaseName, bool AddStepSuffix, bool Zoom, int Width, int Height, lcStep Start, lcStep End, const lcBackgroundOptions& Background)
+lcResult<void> lcModel::SaveStepImages(const QString& BaseName, bool AddStepSuffix, bool Zoom, int Width, int Height, lcStep Start, lcStep End, const lcBackgroundOptions& Background) const
 {
 	if (End < Start)
 		return lcUnexpected(tr("Error creating images."));
 
 	const lcScopedGLContextState GLState;
-	WaitForAssets();
-
-	std::unique_ptr<lcView> OutputView;
-	lcCamera* Camera = nullptr;
+	const lcView* ActiveView = gMainWindow ? gMainWindow->GetActiveView() : nullptr;
+	lcCamera Camera(true);
 	lcRenderTarget Target;
+	lcContext* Context = PrepareStepImage(*this, ActiveView, Width, Height, Camera, Target);
 
-	if (!gMainWindow || !gMainWindow->GetActiveView())
+	if (!Context)
+		return lcUnexpected(tr("Error creating images."));
+
+	for (quint64 Index = Start; Index <= End; Index++)
 	{
-		OutputView = std::make_unique<lcView>(lcViewType::View, this);
-		OutputView->SetSize(Width, Height);
-		OutputView->ZoomExtentsAtStep(GetLastStep(), lcGeometryBoundsMode::AvailableOnly, true);
+		const lcStep Step = static_cast<lcStep>(Index);
+		const QImage Image = RenderStepImage(Context, *this, Camera, Target, Step, Zoom && ActiveView, Background);
 
-		Camera = OutputView->GetCamera();
-	}
+		if (Image.isNull())
+			return lcUnexpected(tr("Error creating images."));
 
-	for (quint64 Step = Start; Step <= End; Step++)
-	{
-		QString FileName;
-
-		if (AddStepSuffix)
-			FileName = BaseName.arg(Step, 2, 10, QLatin1Char('0'));
-		else
-			FileName = BaseName;
-
-		const lcResult<QImage> Image = RenderStepImageWithReadyAssets(Zoom, Width, Height, static_cast<lcStep>(Step), Camera, Background, Target);
-
-		if (!Image)
-			return lcUnexpected(Image.error());
-
+		const QString FileName = AddStepSuffix ? BaseName.arg(Step, 2, 10, QLatin1Char('0')) : BaseName;
 		QImageWriter Writer(FileName);
 
 		if (Writer.format().isEmpty())
 			Writer.setFormat("png");
 
-		if (!Writer.write(Image.value()))
+		if (!Writer.write(Image))
 			return lcUnexpected(tr("Error writing to file '%1':\n%2").arg(FileName, Writer.errorString()));
 	}
 
@@ -2192,7 +2197,7 @@ void lcModel::RunHistorySequence(const std::vector<std::unique_ptr<lcModelHistor
 		else if (dynamic_cast<const lcModelHistoryEdit*>(ModelHistory))
 		{
 			EditChanged = true;
-			SetCurrentStep(mCurrentStep);
+			SetCurrentStep(mCurrentStep, true);
 		}
 		else if (dynamic_cast<const lcModelHistoryProperties*>(ModelHistory))
 		{
@@ -2351,12 +2356,6 @@ quint64 lcModel::GetCurrentHistoryHeadRevision() const
 	return mUndoHistory.empty() ? 0 : mUndoHistory.front()->Revision;
 }
 
-void lcModel::SetTemporaryStep(lcStep Step)
-{
-	mCurrentStep = Step;
-	UpdateCurrentStep();
-}
-
 void lcModel::UpdateCurrentStep()
 {
 	for (const std::unique_ptr<lcPiece>& Piece : mPieces)
@@ -2369,9 +2368,13 @@ void lcModel::UpdateCurrentStep()
 		Light->UpdatePosition(mCurrentStep);
 }
 
-void lcModel::SetCurrentStep(lcStep Step)
+void lcModel::SetCurrentStep(lcStep Step, bool UpdateUI)
 {
-	SetTemporaryStep(Step);
+	mCurrentStep = Step;
+	UpdateCurrentStep();
+
+	if (!UpdateUI)
+		return;
 
 	gMainWindow->UpdateTimeline(false, false);
 	gMainWindow->UpdateSelectedObjects(true);
@@ -2384,7 +2387,7 @@ void lcModel::ShowFirstStep()
 	if (mCurrentStep == 1)
 		return;
 
-	SetCurrentStep(1);
+	SetCurrentStep(1, true);
 }
 
 void lcModel::ShowLastStep()
@@ -2394,7 +2397,7 @@ void lcModel::ShowLastStep()
 	if (mCurrentStep == LastStep)
 		return;
 
-	SetCurrentStep(LastStep);
+	SetCurrentStep(LastStep, true);
 }
 
 void lcModel::ShowPreviousStep()
@@ -2402,7 +2405,7 @@ void lcModel::ShowPreviousStep()
 	if (mCurrentStep == 1)
 		return;
 
-	SetCurrentStep(mCurrentStep - 1);
+	SetCurrentStep(mCurrentStep - 1, true);
 }
 
 void lcModel::ShowNextStep()
@@ -2410,7 +2413,7 @@ void lcModel::ShowNextStep()
 	if (mCurrentStep == LC_STEP_MAX)
 		return;
 
-	SetCurrentStep(mCurrentStep + 1);
+	SetCurrentStep(mCurrentStep + 1, true);
 }
 
 lcStep lcModel::GetLastStep() const
@@ -2451,7 +2454,7 @@ void lcModel::InsertStepAction(lcStep Step)
 	EndEditHistory();
 	EndHistorySequence(tr("Insert Step"));
 
-	SetCurrentStep(mCurrentStep);
+	SetCurrentStep(mCurrentStep, true);
 }
 
 void lcModel::RemoveStepAction(lcStep Step)
@@ -2471,7 +2474,7 @@ void lcModel::RemoveStepAction(lcStep Step)
 	EndEditHistory();
 	EndHistorySequence(tr("Remove Step"));
 
-	SetCurrentStep(mCurrentStep);
+	SetCurrentStep(mCurrentStep, true);
 }
 
 lcGroup* lcModel::AddGroup(const QString& Prefix, lcGroup* Parent)
@@ -6322,7 +6325,7 @@ void lcModel::SetPreviewPieceData(lcPieceData* PieceData, int ColorIndex)
 	AddPiece(Piece);
 	Piece->UpdatePosition(1);
 
-	SetTemporaryStep(LC_STEP_MAX);
+	SetCurrentStep(LC_STEP_MAX, false);
 }
 
 void lcModel::UpdateInterface()

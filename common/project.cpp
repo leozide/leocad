@@ -2143,12 +2143,10 @@ lcResult<void> Project::ExportMainModel(const QString& FileName)
 
 QImage Project::GetMainModelImage(int Width, int Height)
 {
-	lcModel* Model = GetMainModel();
+	const lcModel* Model = GetMainModel();
 
 	if (!Model)
 		return QImage();
-
-	Model->WaitForAssets();
 
 	return Model->GetStepImage(false, Width, Height, Model->GetLastStep());
 }

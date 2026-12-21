@@ -273,7 +273,7 @@ void lcView::SetSelectedSubmodelActive()
 	mActiveSubmodelInstance = Piece;
 
 	ActiveModel = mActiveSubmodelInstance->mPieceData->GetModel();
-	ActiveModel->SetTemporaryStep(ActiveModel->GetLastStep());
+	ActiveModel->SetCurrentStep(ActiveModel->GetLastStep(), false);
 	RestoreModelEditingContext();
 
 	GetActiveModel()->UpdateInterface();
@@ -324,16 +324,16 @@ lcMatrix44 lcView::CalculateWorldViewMatrix(const lcMatrix44& CameraWorldView) c
 	return lcMul(lcMatrix44AffineInverse(mActiveSubmodelTransform), CameraWorldView);
 }
 
-lcCameraParameters lcView::MakeCameraParameters(const lcMatrix44& CameraWorldView, float OrthoHeight) const
+lcCameraParameters lcView::MakeCameraParameters(const lcCamera& Camera, const lcMatrix44& WorldView, float OrthoHeight)
 {
-	const lcCameraProjection Projection = mCamera->GetProjection();
-	const float FarPlane = Projection == lcCameraProjection::Orthographic ? mCamera->m_zFar * 4 : mCamera->m_zFar;
-	return lcCameraParameters{ CalculateWorldViewMatrix(CameraWorldView), Projection, mCamera->m_fovy, OrthoHeight, mCamera->m_zNear, FarPlane };
+	const lcCameraProjection Projection = Camera.GetProjection();
+	const float FarPlane = Projection == lcCameraProjection::Orthographic ? Camera.m_zFar * 4 : Camera.m_zFar;
+	return lcCameraParameters{ WorldView, Projection, Camera.m_fovy, OrthoHeight, Camera.m_zNear, FarPlane };
 }
 
 lcCameraParameters lcView::GetCameraParameters() const
 {
-	return MakeCameraParameters(mCamera->GetWorldView(), mCamera->GetOrthoHeight());
+	return MakeCameraParameters(*mCamera, GetWorldViewMatrix(), mCamera->GetOrthoHeight());
 }
 
 lcCameraParameters lcView::GetCameraParametersAtStep(lcStep Step) const
@@ -342,7 +342,7 @@ lcCameraParameters lcView::GetCameraParametersAtStep(lcStep Step) const
 		return GetCameraParameters();
 
 	const lcStep CameraStep = mActiveSubmodelInstance ? GetActiveModel()->GetCurrentStep() : Step;
-	return MakeCameraParameters(mCamera->GetWorldViewAtStep(CameraStep), mCamera->GetOrthoHeightAtStep(CameraStep));
+	return MakeCameraParameters(*mCamera, CalculateWorldViewMatrix(mCamera->GetWorldViewAtStep(CameraStep)), mCamera->GetOrthoHeightAtStep(CameraStep));
 }
 
 lcVector3 lcView::GetWorldCameraDirection() const
@@ -998,7 +998,7 @@ QImage lcView::RenderToImage(lcRenderTarget& Target, const lcCameraParameters& C
 	const lcScopedGLContextState GLState;
 	MakeCurrent();
 
-	if (QOpenGLContext::currentContext() != mContext->GetGLContext() || !Target.Bind())
+	if (QOpenGLContext::currentContext() != mContext->GetGLContext())
 		return QImage();
 
 	lcScene Scene;
@@ -1006,6 +1006,27 @@ QImage lcView::RenderToImage(lcRenderTarget& Target, const lcCameraParameters& C
 
 	if (MissingAssets)
 		*MissingAssets = Scene.HasMissingAssets();
+
+	return DrawSceneToImage(mContext, Scene, Target, mBackground);
+}
+
+QImage lcView::RenderModelToImageAtStep(lcContext* Context, const lcModel& Model, const lcCamera& Camera, lcRenderTarget& Target, lcStep Step, const lcBackgroundOptions& Background)
+{
+	lcScene Scene;
+	const lcCameraParameters CameraParameters = MakeCameraParameters(Camera, Camera.GetWorldViewAtStep(Step), Camera.GetOrthoHeightAtStep(Step));
+	const lcPreferences& Preferences = lcGetPreferences();
+
+	BeginScene(Scene, CameraParameters, lcViewType::View, false, true);
+	Model.GetScene(&Scene, nullptr, Step, Preferences.mHighlightNewParts, Preferences.mFadeSteps, false);
+	Scene.End();
+
+	return DrawSceneToImage(Context, Scene, Target, Background);
+}
+
+QImage lcView::DrawSceneToImage(lcContext* Context, const lcScene& Scene, lcRenderTarget& Target, const lcBackgroundOptions& Background)
+{
+	if (!Target.Bind())
+		return QImage();
 
 	const lcCameraParameters& FrameCamera = Scene.GetCameraParameters();
 	const QSize ImageSize = Target.GetImageSize();
@@ -1019,23 +1040,23 @@ QImage lcView::RenderToImage(lcRenderTarget& Target, const lcCameraParameters& C
 		for (int Column = 0; Column < TileColumns; Column++)
 		{
 			const QRect Tile = Target.GetTile(Column, Row);
-			mContext->SetDefaultState();
-			mContext->SetViewport(0, 0, Tile.width(), Tile.height());
-			DrawBackground(Tile, ImageSize.height());
-			mContext->SetProjectionMatrix(Tiled ? FrameCamera.GetTileProjectionMatrix(ImageSize.width(), ImageSize.height(),
+			Context->SetDefaultState();
+			Context->SetViewport(0, 0, Tile.width(), Tile.height());
+			DrawBackground(Context, Background, Tile, ImageSize.height());
+			Context->SetProjectionMatrix(Tiled ? FrameCamera.GetTileProjectionMatrix(ImageSize.width(), ImageSize.height(),
 				Tile.x(), Tile.y(), Tile.width(), Tile.height()) : FrameCamera.GetProjectionMatrix(ImageSize.width(), ImageSize.height()));
-			mContext->SetLineWidth(LineWidth);
-			Scene.Draw(mContext, {});
+			Context->SetLineWidth(LineWidth);
+			Scene.Draw(Context, {});
 
 			if (!Target.ReadTile(Tile))
 			{
-				mContext->ClearResources();
+				Context->ClearResources();
 				return QImage();
 			}
 		}
 	}
 
-	mContext->ClearResources();
+	Context->ClearResources();
 	return Target.GetImage();
 }
 
@@ -1070,7 +1091,7 @@ void lcView::OnDraw()
 
 	mContext->SetDefaultState();
 	mContext->SetViewport(0, 0, mWidth, mHeight);
-	DrawBackground(Viewport, mHeight);
+	DrawBackground(mContext, mBackground, Viewport, mHeight);
 	mContext->SetProjectionMatrix(ProjectionMatrix);
 	mContext->SetLineWidth(Preferences.mLineWidth);
 
@@ -1095,7 +1116,7 @@ void lcView::OnDraw()
 	if (OutlineEnabled && !OutlineMasksReady)
 	{
 		mScene->SetHighlightRenderMode(lcHighlightRenderMode::Tint);
-		DrawBackground(Viewport, mHeight);
+		DrawBackground(mContext, mBackground, Viewport, mHeight);
 		mContext->SetProjectionMatrix(ProjectionMatrix);
 		mScene->Draw(mContext, [this]() { DrawGrid(); });
 	}
@@ -1180,9 +1201,26 @@ void lcView::OnDraw()
 lcShadingMode lcView::BuildScene(lcScene& Scene, const lcCameraParameters& CameraParameters, lcStep Step, bool RenderImage) const
 {
 	const lcPreferences& Preferences = lcGetPreferences();
+	const lcShadingMode ShadingMode = BeginScene(Scene, CameraParameters, mViewType, mWidget != nullptr, RenderImage);
+	const bool DrawInterface = !RenderImage && mWidget && mViewType == lcViewType::View;
+	Scene.SetDrawInterface(DrawInterface);
+	Scene.SetDrawInsertPreview(DrawInterface && ShouldDrawInsertPreview());
+
+	if (!RenderImage)
+		Scene.SetModelEditingPath(mSubmodelEditingPath, mActiveSubmodelTransform);
+
+	mModel->GetScene(&Scene, mCamera, Step, Preferences.mHighlightNewParts, Preferences.mFadeSteps && mViewType == lcViewType::View, !RenderImage);
+	Scene.End();
+
+	return ShadingMode;
+}
+
+lcShadingMode lcView::BeginScene(lcScene& Scene, const lcCameraParameters& CameraParameters, lcViewType ViewType, bool HasWidget, bool RenderImage)
+{
+	const lcPreferences& Preferences = lcGetPreferences();
 	lcShadingMode ShadingMode = Preferences.mShadingMode;
 
-	if (mViewType == lcViewType::PartsList)
+	if (ViewType == lcViewType::PartsList)
 	{
 		switch (Preferences.mThumbnailShadingMode)
 		{
@@ -1199,51 +1237,41 @@ lcShadingMode lcView::BuildScene(lcScene& Scene, const lcCameraParameters& Camer
 		}
 	}
 
-	if (ShadingMode == lcShadingMode::Wireframe && !mWidget)
+	if (ShadingMode == lcShadingMode::Wireframe && !HasWidget)
 		ShadingMode = lcShadingMode::Flat;
 
 	Scene.SetShadingMode(ShadingMode);
-	Scene.SetAllowLOD(Preferences.mAllowLOD && mWidget != nullptr);
+	Scene.SetAllowLOD(Preferences.mAllowLOD && HasWidget);
 	Scene.SetRequireCompleteAssets(RenderImage);
-	Scene.SetRequireGeneratedMeshes(RenderImage && mViewType != lcViewType::PartsList);
+	Scene.SetRequireGeneratedMeshes(RenderImage && ViewType != lcViewType::PartsList);
 	Scene.SetLODDistance(Preferences.mMeshLODDistance);
 	Scene.Begin(CameraParameters);
-
-	const bool DrawInterface = !RenderImage && mWidget && mViewType == lcViewType::View;
-	Scene.SetDrawInterface(DrawInterface);
-	Scene.SetDrawInsertPreview(DrawInterface && ShouldDrawInsertPreview());
-
-	if (!RenderImage)
-		Scene.SetModelEditingPath(mSubmodelEditingPath, mActiveSubmodelTransform);
-
-	mModel->GetScene(&Scene, mCamera, Step, Preferences.mHighlightNewParts, Preferences.mFadeSteps && mViewType == lcViewType::View, !RenderImage);
-	Scene.End();
 
 	return ShadingMode;
 }
 
-void lcView::DrawBackground(const QRect& Tile, int ImageHeight) const
+void lcView::DrawBackground(lcContext* Context, const lcBackgroundOptions& Background, const QRect& Tile, int ImageHeight)
 {
-	lcBackgroundMode BackgroundMode = mBackground.Mode;
+	lcBackgroundMode BackgroundMode = Background.Mode;
 
 	if (BackgroundMode == lcBackgroundMode::Default)
-		BackgroundMode = mContext->IsOffscreen() ? lcBackgroundMode::Transparent : lcBackgroundMode::Opaque;
+		BackgroundMode = Context->IsOffscreen() ? lcBackgroundMode::Transparent : lcBackgroundMode::Opaque;
 
 	switch (BackgroundMode)
 	{
 	case lcBackgroundMode::CustomColor:
 	{
-		lcVector4 BackgroundColor(lcVector4FromColor(mBackground.Color));
+		lcVector4 BackgroundColor(lcVector4FromColor(Background.Color));
 		BackgroundColor.x *= BackgroundColor.w;
 		BackgroundColor.y *= BackgroundColor.w;
 		BackgroundColor.z *= BackgroundColor.w;
-		mContext->ClearColorAndDepth(BackgroundColor);
+		Context->ClearColorAndDepth(BackgroundColor);
 		return;
 	}
 
 	case lcBackgroundMode::Transparent:
 		// Transparent framebuffer pixels must have premultiplied RGB values.
-		mContext->ClearColorAndDepth(lcVector4(0.0f, 0.0f, 0.0f, 0.0f));
+		Context->ClearColorAndDepth(lcVector4(0.0f, 0.0f, 0.0f, 0.0f));
 		return;
 
 	case lcBackgroundMode::Default:
@@ -1257,27 +1285,27 @@ void lcView::DrawBackground(const QRect& Tile, int ImageHeight) const
 	if (BackgroundMode != lcBackgroundMode::CustomGradient && !Preferences.mBackgroundGradient)
 	{
 		lcVector4 BackgroundColor(lcVector3FromColor(Preferences.mBackgroundSolidColor), 1.0f);
-		mContext->ClearColorAndDepth(BackgroundColor);
+		Context->ClearColorAndDepth(BackgroundColor);
 		return;
 	}
 
-	mContext->ClearDepth();
+	Context->ClearDepth();
 
-	mContext->SetDepthWrite(false);
-	mContext->EnableDepthTest(false);
+	Context->SetDepthWrite(false);
+	Context->EnableDepthTest(false);
 
 	const float ViewWidth = Tile.width();
 	const float ViewHeight = Tile.height();
 
-	mContext->SetWorldMatrix(lcMatrix44Identity());
-	mContext->SetViewMatrix(lcMatrix44Identity());
-	mContext->SetProjectionMatrix(lcMatrix44Ortho(0.0f, ViewWidth, 0.0f, ViewHeight, -1.0f, 1.0f));
+	Context->SetWorldMatrix(lcMatrix44Identity());
+	Context->SetViewMatrix(lcMatrix44Identity());
+	Context->SetProjectionMatrix(lcMatrix44Ortho(0.0f, ViewWidth, 0.0f, ViewHeight, -1.0f, 1.0f));
 
 	const double t1 = 1.0 - static_cast<double>(Tile.y() + Tile.height()) / ImageHeight;
 	const double t2 = 1.0 - static_cast<double>(Tile.y()) / ImageHeight;
 
-	const quint32 ColorTop = BackgroundMode == lcBackgroundMode::CustomGradient ? mBackground.Color : Preferences.mBackgroundGradientColorTop;
-	const quint32 ColorBottom = BackgroundMode == lcBackgroundMode::CustomGradient ? mBackground.GradientBottomColor : Preferences.mBackgroundGradientColorBottom;
+	const quint32 ColorTop = BackgroundMode == lcBackgroundMode::CustomGradient ? Background.Color : Preferences.mBackgroundGradientColorTop;
+	const quint32 ColorBottom = BackgroundMode == lcBackgroundMode::CustomGradient ? Background.GradientBottomColor : Preferences.mBackgroundGradientColorBottom;
 
 	double TopAlpha = 255.0;
 	double BottomAlpha = 255.0;
@@ -1323,14 +1351,14 @@ void lcView::DrawBackground(const QRect& Tile, int ImageHeight) const
 		{ ViewWidth, ViewHeight, Color1 }, { 0.0f, ViewHeight, Color1 }, { 0.0f, 0.0f, Color2 }, { ViewWidth, 0.0f, Color2 }
 	};
 
-	mContext->SetMaterial(lcMaterialType::UnlitVertexColor);
-	mContext->SetVertexBufferPointer(Verts);
-	mContext->SetVertexFormat(0, 2, 0, 0, 4, false);
+	Context->SetMaterial(lcMaterialType::UnlitVertexColor);
+	Context->SetVertexBufferPointer(Verts);
+	Context->SetVertexFormat(0, 2, 0, 0, 4, false);
 
-	mContext->DrawPrimitives(GL_TRIANGLE_FAN, 0, 4);
+	Context->DrawPrimitives(GL_TRIANGLE_FAN, 0, 4);
 
-	mContext->EnableDepthTest(true);
-	mContext->SetDepthWrite(true);
+	Context->EnableDepthTest(true);
+	Context->SetDepthWrite(true);
 }
 
 void lcView::DrawViewport() const

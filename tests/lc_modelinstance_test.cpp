@@ -1996,7 +1996,7 @@ void lcModelInstanceTests::ConnectedSelectionModes()
 	const lcVector3 EarlyPosition = FinalPosition + lcVector3(100, 0, 0);
 	ChildPiece->SetPosition(EarlyPosition, 1, true);
 	ChildPiece->SetPosition(FinalPosition, 2, true);
-	Child->SetTemporaryStep(1);
+	Child->SetCurrentStep(1, false);
 	QVERIFY(ChildPiece->mModelWorld.GetTranslation() == EarlyPosition);
 
 	Window.HandleCommand(LC_EDIT_SELECTION_ADJACENT);
@@ -4582,7 +4582,7 @@ void lcModelInstanceTests::InlineSelectedModelsSamplesCompletedChild()
 	lcMainWindow Window;
 	Window.CreateWidgets();
 	Window.SetCurrentModelTab(Main, false);
-	Child->SetTemporaryStep(1);
+	Child->SetCurrentStep(1, false);
 
 	lcPiece* Parent = Main->GetPieces()[1].get();
 	const lcMatrix44 ParentWorld = Parent->GetWorldMatrix();
@@ -4776,7 +4776,7 @@ void lcModelInstanceTests::DocumentSaveUsesFinalKeyedPose()
 	Window.SetCurrentModelTab(Child, false);
 	QCOMPARE(Document.GetActiveModel(), Child);
 	CheckSave("child-reactivated.mpd", 1, EarlyWorld);
-	Child->SetCurrentStep(3);
+	Child->SetCurrentStep(3, true);
 	CheckSave("child-at-final-step.mpd", 3, FinalWorld);
 }
 
@@ -4835,7 +4835,7 @@ void lcModelInstanceTests::StepImagesAndZoomRestoreModelSteps()
 
 	const QImage FinalCameraImage = Document.GetMainModelImage(64, 64);
 	QCOMPARE(FinalCameraImage.size(), QSize(64, 64));
-	Child->SetCurrentStep(1);
+	Child->SetCurrentStep(1, true);
 	Leaf->mModelWorld.SetTranslation(lcVector3(60, 0, 0));
 	const lcMatrix44 ChildWorld = Leaf->GetWorldMatrix();
 	const lcMatrix44 CameraWorldView = Camera->GetWorldView();
@@ -4877,7 +4877,7 @@ void lcModelInstanceTests::StepImagesAndZoomRestoreModelSteps()
 	View->SetTopSubmodelActive();
 	QCOMPARE(Document.GetActiveModel(), Main);
 	QCOMPARE(View->GetActiveModel(), Main);
-	Child->SetTemporaryStep(1);
+	Child->SetCurrentStep(1, false);
 	const lcMatrix44 SelectedWorld = Leaf->GetWorldMatrix();
 	lcPiece* Instance = Main->GetPieces().front().get();
 	Instance->mModelWorld.SetTranslation(lcVector3(60, 0, 0));
@@ -4936,10 +4936,16 @@ void lcModelInstanceTests::StepImagesAndZoomRestoreModelSteps()
 		QVERIFY(!ConstStepView.SaveStepImages(Directory.filePath("missing/image.png"), false, 2, 2, {}));
 		QVERIFY(ConstStepView.GetStepImages(2, 1).empty());
 		QVERIFY(!ConstStepView.SaveStepImages(FinalPattern, true, 2, 1, {}));
-		QCOMPARE(Child->GetStepImage(false, 64, 64, 2).size(), QSize(64, 64));
-		const QImage Fitted = Child->GetStepImage(true, 64, 64, 2);
+		const lcModel& ConstChild = *Child;
+		QCOMPARE(ConstChild.GetStepImage(false, 64, 64, 2).size(), QSize(64, 64));
+		const QImage Fitted = ConstChild.GetStepImage(true, 64, 64, 2);
 		QCOMPARE(Fitted.size(), QSize(64, 64));
 		QVERIFY(qAlpha(Fitted.pixel(32, 32)) > 0);
+
+		const QString ActiveFitPattern = Directory.filePath("active-fit-%1.png");
+		QVERIFY(ConstChild.SaveStepImages(ActiveFitPattern, true, true, 64, 64, 1, 2, {}));
+		QCOMPARE(QImage(Directory.filePath("active-fit-01.png")).convertToFormat(Fitted.format()), ConstChild.GetStepImage(true, 64, 64, 1));
+		QCOMPARE(QImage(Directory.filePath("active-fit-02.png")).convertToFormat(Fitted.format()), Fitted);
 
 		{
 			const QScopedValueRollback<lcMainWindow*> WithoutWindow(gMainWindow, nullptr);
@@ -4953,7 +4959,7 @@ void lcModelInstanceTests::StepImagesAndZoomRestoreModelSteps()
 
 		CheckTransientState();
 
-		Child->SetTemporaryStep(1);
+		Child->SetCurrentStep(1, false);
 	}
 
 	StepView.SetSize(64, 64);
@@ -5564,11 +5570,11 @@ void lcModelInstanceTests::TrainTrackConnectionVisibility()
 	Second->SetStepShow(2);
 	Model->UpdateTrainTrackConnections(First, false);
 	QVERIFY(!First->IsTrainTrackConnected(0));
-	Model->SetTemporaryStep(2);
+	Model->SetCurrentStep(2, false);
 	Model->UpdateTrainTrackConnections(First, false);
 	QVERIFY(First->IsTrainTrackConnected(0));
 	Second->SetStepHide(3);
-	Model->SetTemporaryStep(3);
+	Model->SetCurrentStep(3, false);
 	Model->UpdateTrainTrackConnections(First, false);
 	QVERIFY(!First->IsTrainTrackConnected(0));
 
@@ -5578,7 +5584,7 @@ void lcModelInstanceTests::TrainTrackConnectionVisibility()
 	Model->UpdateTrainTrackConnections(First, true);
 	QVERIFY(!First->IsTrainTrackConnected(0));
 
-	Model->SetTemporaryStep(2);
+	Model->SetCurrentStep(2, false);
 	Model->UpdateTrainTrackConnections(First, true);
 	QVERIFY(!First->IsTrainTrackConnected(0));
 	Model->UpdateTrainTrackConnections(First, false);
@@ -7278,7 +7284,7 @@ void lcModelInstanceTests::RepeatedInstances()
 
 	Leaf->SetRotation(lcMatrix33Identity(), 1, true);
 	Leaf->SetRotation(lcMatrix33RotationZ(LC_PI / 2.0f), 2, true);
-	B->SetTemporaryStep(1);
+	B->SetCurrentStep(1, false);
 	Render({ FirstA, FirstB });
 	QCOMPARE(std::count_if(Scene.GetMeshes().begin(), Scene.GetMeshes().end(), [SharedColor](const lcRenderMesh& Mesh)
 	{
@@ -7864,7 +7870,7 @@ void lcModelInstanceTests::CameraContexts(lcMainWindow* Window, lcView* View, lc
 	BCamera->SetTargetPosition(lcVector3(-300, 200, 0), 1, true);
 	BCamera->SetPosition(lcVector3(300, 200, 300), 2, true);
 	BCamera->SetTargetPosition(lcVector3(300, 200, 0), 2, true);
-	B->SetTemporaryStep(1);
+	B->SetCurrentStep(1, false);
 	CheckMenu(BCamera);
 	View->SetCameraIndex(0);
 	QCOMPARE(View->GetCamera(), BCamera);

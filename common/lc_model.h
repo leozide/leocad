@@ -8,8 +8,6 @@
 #include "lc_placement.h"
 #include "lc_result.h"
 
-class lcRenderTarget;
-
 enum class lcGeometryBoundsMode
 {
 	IncludeFallback,
@@ -290,8 +288,7 @@ public:
 	{
 		return mCurrentStep;
 	}
-	void SetCurrentStep(lcStep Step);
-	void SetTemporaryStep(lcStep Step);
+	void SetCurrentStep(lcStep Step, bool UpdateUI);
 
 	void ShowFirstStep();
 	void ShowLastStep();
@@ -358,10 +355,10 @@ public:
 
 	void GetScene(lcScene* Scene, const lcCamera* ViewCamera, lcStep Step, bool AllowHighlight, bool AllowFade, bool UseEditorVisibility) const;
 	void AddSubModelRenderMeshes(lcScene* Scene, const lcMatrix44& WorldMatrix, int DefaultColorIndex, lcRenderMeshState RenderMeshState, bool ParentActive) const;
-	QImage GetStepImage(bool Zoom, int Width, int Height, lcStep Step);
+	QImage GetStepImage(bool Zoom, int Width, int Height, lcStep Step) const;
 	// Empty inventory succeeds with a null image; rendering failures return an error.
 	lcResult<QImage> GetPartsListImage(int MaxWidth, lcStep Step, quint32 BackgroundColor, QFont Font, QColor TextColor, bool KeepMissingParts) const;
-	lcResult<void> SaveStepImages(const QString& BaseName, bool AddStepSuffix, bool Zoom, int Width, int Height, lcStep Start, lcStep End, const lcBackgroundOptions& Background);
+	lcResult<void> SaveStepImages(const QString& BaseName, bool AddStepSuffix, bool Zoom, int Width, int Height, lcStep Start, lcStep End, const lcBackgroundOptions& Background) const;
 
 	void RayTest(lcObjectRayTest& ObjectRayTest) const;
 	void BoxTest(lcObjectBoxTest& ObjectBoxTest) const;
@@ -484,7 +481,6 @@ public:
 
 private:
 	void ApplyMoveTool(const lcVector3& Distance, const lcVector3& PieceDistance, bool AllowRelative, bool AlternateButtonDrag);
-	lcResult<QImage> RenderStepImageWithReadyAssets(bool Zoom, int Width, int Height, lcStep Step, lcCamera* OutputCamera, const lcBackgroundOptions& Background, lcRenderTarget& Target);
 
 	std::vector<lcVector3> GetPiecesBoundingBoxPoints(lcStep Step, lcGeometryBoundsMode Mode, bool UseEditorState) const;
 	void UpdateCurrentStep();

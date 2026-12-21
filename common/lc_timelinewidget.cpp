@@ -401,7 +401,7 @@ void lcTimelineWidget::MoveSelection()
 	lcModel* Model = gMainWindow->GetActiveModel();
 
 	if (Step > static_cast<int>(Model->GetCurrentStep()))
-		Model->SetCurrentStep(Step);
+		Model->SetCurrentStep(Step, true);
 }
 
 void lcTimelineWidget::MoveSelectionBefore()
@@ -426,7 +426,7 @@ void lcTimelineWidget::MoveSelectionBefore()
 	Model->InsertStepAndMoveSelectedPieces(Step);
 
 	if (Step > static_cast<int>(Model->GetCurrentStep()))
-		Model->SetCurrentStep(Step);
+		Model->SetCurrentStep(Step, true);
 }
 
 void lcTimelineWidget::MoveSelectionAfter()
@@ -451,7 +451,7 @@ void lcTimelineWidget::MoveSelectionAfter()
 	Model->InsertStepAndMoveSelectedPieces(Step);
 
 	if (Step > static_cast<int>(Model->GetCurrentStep()))
-		Model->SetCurrentStep(Step);
+		Model->SetCurrentStep(Step, true);
 }
 
 void lcTimelineWidget::SetCurrentStep()
@@ -469,7 +469,7 @@ void lcTimelineWidget::SetCurrentStep()
 	if (Step == -1)
 		return;
 
-	gMainWindow->GetActiveModel()->SetCurrentStep(Step + 1);
+	gMainWindow->GetActiveModel()->SetCurrentStep(Step + 1, true);
 }
 
 void lcTimelineWidget::CurrentItemChanged(QTreeWidgetItem* Current, QTreeWidgetItem* Previous)
@@ -508,7 +508,7 @@ void lcTimelineWidget::ItemSelectionChanged()
 
 	if (LastStep > Model->GetCurrentStep())
 	{
-		Model->SetCurrentStep(LastStep);
+		Model->SetCurrentStep(LastStep, true);
 		UpdateCurrentStepItem();
 	}
 
@@ -535,7 +535,7 @@ void lcTimelineWidget::dropEvent(QDropEvent* Event)
 	lcModel* Model = gMainWindow->GetActiveModel();
 
 	if (Step > Model->GetCurrentStep())
-		Model->SetCurrentStep(Step);
+		Model->SetCurrentStep(Step, true);
 
 	auto SortItems = [this](QTreeWidgetItem* Item1, QTreeWidgetItem* Item2)
 	{

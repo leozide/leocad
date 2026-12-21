@@ -323,6 +323,7 @@ public:
 
 	QImage RenderToImage(lcRenderTarget& Target, bool* MissingAssets) const;
 	QImage RenderToImageAtStep(lcRenderTarget& Target, lcStep Step) const;
+	static QImage RenderModelToImageAtStep(lcContext* Context, const lcModel& Model, const lcCamera& Camera, lcRenderTarget& Target, lcStep Step, const lcBackgroundOptions& Background);
 	std::vector<QImage> GetStepImages(lcStep Start, lcStep End) const;
 	lcResult<void> SaveStepImages(const QString& BaseName, bool AddStepSuffix, lcStep Start, lcStep End, std::function<void(const QString&)> ProgressCallback) const;
 
@@ -335,7 +336,7 @@ protected:
 	void DestroyOutlineFramebuffers();
 	bool GenerateOutlineMasks();
 
-	void DrawBackground(const QRect& Tile, int ImageHeight) const;
+	static void DrawBackground(lcContext* Context, const lcBackgroundOptions& Background, const QRect& Tile, int ImageHeight);
 	void DrawViewport() const;
 	void DrawAxes(lcMatrix44 WorldViewMatrix) const;
 
@@ -422,8 +423,10 @@ protected:
 
 private:
 	lcMatrix44 CalculateWorldViewMatrix(const lcMatrix44& CameraWorldView) const;
-	lcCameraParameters MakeCameraParameters(const lcMatrix44& CameraWorldView, float OrthoHeight) const;
+	static lcCameraParameters MakeCameraParameters(const lcCamera& Camera, const lcMatrix44& WorldView, float OrthoHeight);
 	lcShadingMode BuildScene(lcScene& Scene, const lcCameraParameters& CameraParameters, lcStep Step, bool RenderImage) const;
+	static lcShadingMode BeginScene(lcScene& Scene, const lcCameraParameters& CameraParameters, lcViewType ViewType, bool HasWidget, bool RenderImage);
+	static QImage DrawSceneToImage(lcContext* Context, const lcScene& Scene, lcRenderTarget& Target, const lcBackgroundOptions& Background);
 	QImage RenderToImage(lcRenderTarget& Target, const lcCameraParameters& CameraParameters, lcStep Step, bool* MissingAssets) const;
 
 	lcObjectRayTest GetReadyPieceHit(const lcPieceDataRef& PieceData, lcPiece* MovingPiece, bool IgnoreSelected) const;

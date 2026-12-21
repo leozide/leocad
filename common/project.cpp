@@ -217,26 +217,17 @@ void Project::SetActiveModel(lcModel* ActiveModel, bool UpdateInterface)
 	if (!ActiveModel)
 		return;
 
-	if (!mIsPreview)
-	{
-		std::vector<lcModel*> UpdatedModels;
-		UpdatedModels.reserve(mModels.size());
-		for (const std::unique_ptr<lcModel> &Model : mModels)
-			Model->UpdatePieceData(UpdatedModels);
-	}
-
 	mActiveModel = ActiveModel;
 
 	if (!mIsPreview && gMainWindow && UpdateInterface)
 	{
 		gMainWindow->SetCurrentModelTab(mActiveModel, true);
 
-		// Restore the current steps of the editing target and its surrounding ancestors.
 		lcView* EditingView = gMainWindow->GetActiveView();
 
 		if (EditingView)
 		{
-			EditingView->RestoreModelEditingContext();
+			EditingView->UpdateActiveSubmodelTransform();
 			EditingView->GetActiveModel()->UpdateInterface();
 		}
 	}
@@ -579,6 +570,12 @@ void Project::ShowModelListDialog()
 	}
 
 	mModels = std::move(NewModels);
+
+	// Removing or replacing a model can change the bounds of its existing placements.
+	std::vector<lcModel*> UpdatedModels;
+	UpdatedModels.reserve(mModels.size());
+	for (const std::unique_ptr<lcModel>& Model : mModels)
+		Model->UpdatePieceData(UpdatedModels);
 
 	gMainWindow->UpdateTitle();
 
@@ -1733,7 +1730,14 @@ lcResult<void> Project::MergeInternal(const std::vector<Project*>& Sources, cons
 	}
 
 	if (!Sources.empty())
+	{
+		std::vector<lcModel*> UpdatedModels;
+		UpdatedModels.reserve(PlannedModels.size());
+		for (const ModelPlan& Planned : PlannedModels)
+			Planned.Model->UpdatePieceData(UpdatedModels);
+
 		mModified = true;
+	}
 
 	return lcResult<void>();
 }
@@ -1763,14 +1767,14 @@ bool Project::ImportLDD(const QString& FileName)
 	mEmbeddedDataIndex.clear();
 	mModels.emplace_back(std::move(NewModel));
 
-	for (const std::unique_ptr<lcModel>& Model : mModels)
-		Model->CreatePieceData(this);
+	lcModel* Model = mModels.front().get();
+	Model->CreatePieceData(this);
 
-	std::vector<lcModel*> UpdatedModels;
-	UpdatedModels.reserve(mModels.size());
-
-	for (const std::unique_ptr<lcModel>& Model : mModels)
+	if (DefersModelMeshRequests())
+	{
+		std::vector<lcModel*> UpdatedModels;
 		Model->UpdatePieceData(UpdatedModels);
+	}
 
 	mModified = false;
 
@@ -1796,14 +1800,14 @@ bool Project::ImportInventory(const std::vector<lcSetInventoryItem>& SetInventor
 	mEmbeddedDataIndex.clear();
 	mModels.emplace_back(std::move(NewModel));
 
-	for (const std::unique_ptr<lcModel>& Model : mModels)
-		Model->CreatePieceData(this);
+	lcModel* Model = mModels.front().get();
+	Model->CreatePieceData(this);
 
-	std::vector<lcModel*> UpdatedModels;
-	UpdatedModels.reserve(mModels.size());
-
-	for (const std::unique_ptr<lcModel>& Model : mModels)
+	if (DefersModelMeshRequests())
+	{
+		std::vector<lcModel*> UpdatedModels;
 		Model->UpdatePieceData(UpdatedModels);
+	}
 
 	mModified = false;
 
@@ -2148,7 +2152,7 @@ QImage Project::GetMainModelImage(int Width, int Height)
 	if (!Model)
 		return QImage();
 
-	return Model->GetStepImage(false, Width, Height, Model->GetLastStep());
+	return Model->GetStepImage(Width, Height, Model->GetLastStep());
 }
 
 lcResult<void> Project::ExportModel(const QString& FileName, lcModel* Model) const
@@ -3308,7 +3312,7 @@ lcResult<void> Project::ExportHTML(const lcHTMLExportOptions& Options)
 		}
 
 		QString StepImageBaseName = QFileInfo(Dir, BaseName + QLatin1String("-%1.png")).absoluteFilePath();
-		const lcResult<void> ImagesSaved = Model->SaveStepImages(StepImageBaseName, true, false, Options.StepImagesWidth, Options.StepImagesHeight, 1, LastStep, { Options.TransparentImages ? lcBackgroundMode::Transparent : lcBackgroundMode::Opaque });
+		const lcResult<void> ImagesSaved = Model->SaveStepImages(StepImageBaseName, true, Options.StepImagesWidth, Options.StepImagesHeight, 1, LastStep, { Options.TransparentImages ? lcBackgroundMode::Transparent : lcBackgroundMode::Opaque });
 
 		if (!ImagesSaved)
 			return ImagesSaved;
@@ -4238,7 +4242,7 @@ lcResult<void> Project::SaveImage(const lcImageDialogOptions& Options)
 	if (Options.Start != Options.End)
 		FilePath = FilePath.insert(FilePath.length() - Extension.length() - 1, QLatin1String("%1"));
 
-	return mActiveModel->SaveStepImages(FilePath, Options.Start != Options.End, false, Options.Width, Options.Height, Options.Start, Options.End, lcBackgroundOptions());
+	return mActiveModel->SaveStepImages(FilePath, Options.Start != Options.End, Options.Width, Options.Height, Options.Start, Options.End, lcBackgroundOptions());
 }
 
 void Project::UpdatePieceData(lcPieceData* PieceData) const

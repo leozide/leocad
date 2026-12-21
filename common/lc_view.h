@@ -241,7 +241,7 @@ public:
 
 	lcModel* GetActiveModel() const;
 	std::vector<lcModel*> GetModelEditingPath() const;
-	void RestoreModelEditingContext();
+	void UpdateActiveSubmodelTransform();
 	void SetSubmodelActive(size_t Depth);
 	void SetTopSubmodelActive();
 	void SetSelectedSubmodelActive();
@@ -423,11 +423,11 @@ protected:
 
 private:
 	lcMatrix44 CalculateWorldViewMatrix(const lcMatrix44& CameraWorldView) const;
-	static lcCameraParameters MakeCameraParameters(const lcCamera& Camera, const lcMatrix44& WorldView, float OrthoHeight);
 	lcShadingMode BuildScene(lcScene& Scene, const lcCameraParameters& CameraParameters, lcStep Step, bool RenderImage) const;
 	static lcShadingMode BeginScene(lcScene& Scene, const lcCameraParameters& CameraParameters, lcViewType ViewType, bool HasWidget, bool RenderImage);
 	static QImage DrawSceneToImage(lcContext* Context, const lcScene& Scene, lcRenderTarget& Target, const lcBackgroundOptions& Background);
 	QImage RenderToImage(lcRenderTarget& Target, const lcCameraParameters& CameraParameters, lcStep Step, bool* MissingAssets) const;
+	bool PrepareStepImageTarget(lcRenderTarget& Target) const;
 
 	lcObjectRayTest GetReadyPieceHit(const lcPieceDataRef& PieceData, lcPiece* MovingPiece, bool IgnoreSelected) const;
 };

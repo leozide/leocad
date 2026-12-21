@@ -52,6 +52,8 @@ struct lcCameraHistoryState
 	}
 };
 
+struct lcCameraParameters;
+
 class lcCamera : public lcObject
 {
 public:
@@ -213,6 +215,9 @@ public:
 		return CalculateOrthoHeight(GetPositionAtStep(Step), GetTargetPositionAtStep(Step));
 	}
 
+	lcCameraParameters GetParameters() const;
+	lcCameraParameters GetParametersAtStep(lcStep Step) const;
+
 public:
 	void RayTest(lcObjectRayTest& ObjectRayTest) const override;
 	void BoxTest(lcObjectBoxTest& ObjectBoxTest) const override;
@@ -267,6 +272,7 @@ protected:
 	lcCameraProjection mProjection = lcCameraProjection::Perspective;
 
 private:
+	lcCameraParameters MakeParameters(const lcMatrix44& WorldView, float OrthoHeight) const;
 	float CalculateOrthoHeight(const lcVector3& Position, const lcVector3& TargetPosition) const;
 	static lcMatrix44 CalculateWorldView(const lcVector3& Position, const lcVector3& TargetPosition, const lcVector3& UpVector);
 };

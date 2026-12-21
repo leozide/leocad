@@ -334,6 +334,29 @@ void lcCamera::Rotate(lcStep Step, bool AddKey, const lcMatrix33& RotationMatrix
 	SetUpVector(UpVector, Step, AddKey);
 }
 
+lcCameraParameters lcCamera::MakeParameters(const lcMatrix44& WorldView, float OrthoHeight) const
+{
+	const lcCameraProjection Projection = GetProjection();
+	const float FarPlane = Projection == lcCameraProjection::Orthographic ? m_zFar * 4 : m_zFar;
+	return lcCameraParameters{ WorldView, Projection, m_fovy, OrthoHeight, m_zNear, FarPlane };
+}
+
+lcCameraParameters lcCamera::GetParameters() const
+{
+	return MakeParameters(GetWorldView(), GetOrthoHeight());
+}
+
+lcCameraParameters lcCamera::GetParametersAtStep(lcStep Step) const
+{
+	if (IsSimple())
+		return GetParameters();
+
+	const lcVector3 Position = GetPositionAtStep(Step);
+	const lcVector3 Target = GetTargetPositionAtStep(Step);
+	const lcVector3 Up = GetUpVectorAtStep(Step);
+	return MakeParameters(CalculateWorldView(Position, Target, Up), CalculateOrthoHeight(Position, Target));
+}
+
 float lcCamera::CalculateOrthoHeight(const lcVector3& Position, const lcVector3& TargetPosition) const
 {
 	// Approximate the height at the target as distance times vertical FOV in radians.

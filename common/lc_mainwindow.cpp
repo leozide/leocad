@@ -1484,7 +1484,7 @@ void lcMainWindow::Print(QPrinter* Printer)
 				const lcInstructionsPage& PageLayout = Instructions->mPages[Page - 1];
 				lcModel* Model = PageLayout.Steps[0].Model;
 				lcStep Step = PageLayout.Steps[0].Step;
-				QImage Image = Model->GetStepImage(false, StepWidth, StepHeight, Step);
+				QImage Image = Model->GetStepImage(StepWidth, StepHeight, Step);
 
 				if (Image.isNull())
 				{

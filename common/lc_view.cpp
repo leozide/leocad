@@ -215,7 +215,7 @@ std::vector<lcModel*> lcView::GetModelEditingPath() const
 	return Models;
 }
 
-void lcView::RestoreModelEditingContext()
+void lcView::UpdateActiveSubmodelTransform()
 {
 	mActiveSubmodelTransform = lcMatrix44Identity();
 
@@ -231,19 +231,13 @@ void lcView::SetSubmodelActive(size_t Depth)
 	StopTracking(true);
 	RemoveCamera();
 
-	const std::vector<lcModel*> EditingModels = GetModelEditingPath();
-
-	std::vector<lcModel*> UpdatedModels;
-	for (size_t Index = EditingModels.size(); Index > Depth + 1; Index--)
-		EditingModels[Index - 1]->UpdatePieceData(UpdatedModels);
-
 	mSubmodelEditingPath.resize(Depth);
 	mActiveSubmodelInstance = nullptr;
 
 	if (!mSubmodelEditingPath.empty())
 		mActiveSubmodelInstance = mSubmodelEditingPath.back();
 
-	RestoreModelEditingContext();
+	UpdateActiveSubmodelTransform();
 	GetActiveModel()->UpdateInterface();
 }
 
@@ -274,7 +268,7 @@ void lcView::SetSelectedSubmodelActive()
 
 	ActiveModel = mActiveSubmodelInstance->mPieceData->GetModel();
 	ActiveModel->SetCurrentStep(ActiveModel->GetLastStep(), false);
-	RestoreModelEditingContext();
+	UpdateActiveSubmodelTransform();
 
 	GetActiveModel()->UpdateInterface();
 }
@@ -324,25 +318,19 @@ lcMatrix44 lcView::CalculateWorldViewMatrix(const lcMatrix44& CameraWorldView) c
 	return lcMul(lcMatrix44AffineInverse(mActiveSubmodelTransform), CameraWorldView);
 }
 
-lcCameraParameters lcView::MakeCameraParameters(const lcCamera& Camera, const lcMatrix44& WorldView, float OrthoHeight)
-{
-	const lcCameraProjection Projection = Camera.GetProjection();
-	const float FarPlane = Projection == lcCameraProjection::Orthographic ? Camera.m_zFar * 4 : Camera.m_zFar;
-	return lcCameraParameters{ WorldView, Projection, Camera.m_fovy, OrthoHeight, Camera.m_zNear, FarPlane };
-}
-
 lcCameraParameters lcView::GetCameraParameters() const
 {
-	return MakeCameraParameters(*mCamera, GetWorldViewMatrix(), mCamera->GetOrthoHeight());
+	lcCameraParameters Parameters = mCamera->GetParameters();
+	Parameters.ViewMatrix = CalculateWorldViewMatrix(Parameters.ViewMatrix);
+	return Parameters;
 }
 
 lcCameraParameters lcView::GetCameraParametersAtStep(lcStep Step) const
 {
-	if (mCamera->IsSimple())
-		return GetCameraParameters();
-
 	const lcStep CameraStep = mActiveSubmodelInstance ? GetActiveModel()->GetCurrentStep() : Step;
-	return MakeCameraParameters(*mCamera, CalculateWorldViewMatrix(mCamera->GetWorldViewAtStep(CameraStep)), mCamera->GetOrthoHeightAtStep(CameraStep));
+	lcCameraParameters Parameters = mCamera->GetParametersAtStep(CameraStep);
+	Parameters.ViewMatrix = CalculateWorldViewMatrix(Parameters.ViewMatrix);
+	return Parameters;
 }
 
 lcVector3 lcView::GetWorldCameraDirection() const
@@ -824,6 +812,18 @@ std::vector<lcObject*> lcView::FindObjectsInBox(float x1, float y1, float x2, fl
 	return ObjectBoxTest.Objects;
 }
 
+bool lcView::PrepareStepImageTarget(lcRenderTarget& Target) const
+{
+	const lcScopedGLContextState GLState;
+	mModel->WaitForAssets();
+
+	if (!mContext->GetGLContext())
+		return false;
+
+	MakeCurrent();
+	return QOpenGLContext::currentContext() == mContext->GetGLContext() && Target.Initialize(mWidth, mHeight);
+}
+
 std::vector<QImage> lcView::GetStepImages(lcStep Start, lcStep End) const
 {
 	std::vector<QImage> Images;
@@ -831,37 +831,21 @@ std::vector<QImage> lcView::GetStepImages(lcStep Start, lcStep End) const
 	if (!mModel || End < Start)
 		return Images;
 
-	bool RenderFailed = false;
+	lcRenderTarget Target;
+	bool RenderFailed = !PrepareStepImageTarget(Target);
 
+	for (quint64 Step = Start; !RenderFailed && Step <= End; Step++)
 	{
-		const lcScopedGLContextState GLState;
-		mModel->WaitForAssets();
+		QImage Image = RenderToImageAtStep(Target, static_cast<lcStep>(Step));
 
-		lcRenderTarget Target;
-		if (mContext->GetGLContext())
+		if (Image.isNull())
 		{
-			MakeCurrent();
-			RenderFailed = QOpenGLContext::currentContext() != mContext->GetGLContext() || !Target.Initialize(mWidth, mHeight);
-		}
-		else
 			RenderFailed = true;
-
-		if (!RenderFailed)
-		{
-			for (quint64 Step = Start; Step <= End; Step++)
-			{
-				QImage Image = RenderToImageAtStep(Target, static_cast<lcStep>(Step));
-
-				if (Image.isNull())
-				{
-					RenderFailed = true;
-					Images.clear();
-					break;
-				}
-
-				Images.emplace_back(std::move(Image));
-			}
+			Images.clear();
+			break;
 		}
+
+		Images.emplace_back(std::move(Image));
 	}
 
 	if (RenderFailed && gMainWindow)
@@ -872,17 +856,22 @@ std::vector<QImage> lcView::GetStepImages(lcStep Start, lcStep End) const
 
 lcResult<void> lcView::SaveStepImages(const QString& BaseName, bool AddStepSuffix, lcStep Start, lcStep End, std::function<void(const QString&)> ProgressCallback) const
 {
-	if (End < Start)
+	if (!mModel || End < Start)
 		return lcUnexpected(tr("Error creating images."));
 
-	const std::vector<QImage> Images = GetStepImages(Start, End);
-	const quint64 FrameCount = static_cast<quint64>(End) - Start + 1;
+	lcRenderTarget Target;
+	bool RenderFailed = !PrepareStepImageTarget(Target);
 
-	if (Images.size() != FrameCount)
-		return lcUnexpected(tr("Error creating images."));
-
-	for (quint64 Step = Start; Step <= End; Step++)
+	for (quint64 Step = Start; !RenderFailed && Step <= End; Step++)
 	{
+		const QImage Image = RenderToImageAtStep(Target, static_cast<lcStep>(Step));
+
+		if (Image.isNull())
+		{
+			RenderFailed = true;
+			break;
+		}
+
 		QString FileName;
 
 		if (AddStepSuffix)
@@ -898,11 +887,19 @@ lcResult<void> lcView::SaveStepImages(const QString& BaseName, bool AddStepSuffi
 		else
 			Writer.setFormat(Format);
 
-		if (!Writer.write(Images[static_cast<size_t>(Step - Start)]))
+		if (!Writer.write(Image))
 			return lcUnexpected(tr("Error writing to file '%1':\n%2").arg(FileName, Writer.errorString()));
 
 		if (ProgressCallback)
 			ProgressCallback(FileName);
+	}
+
+	if (RenderFailed)
+	{
+		if (gMainWindow)
+			QMessageBox::warning(gMainWindow, tr("Create Step Images"), tr("Error creating images."));
+
+		return lcUnexpected(tr("Error creating images."));
 	}
 
 	return lcResult<void>();
@@ -1013,7 +1010,7 @@ QImage lcView::RenderToImage(lcRenderTarget& Target, const lcCameraParameters& C
 QImage lcView::RenderModelToImageAtStep(lcContext* Context, const lcModel& Model, const lcCamera& Camera, lcRenderTarget& Target, lcStep Step, const lcBackgroundOptions& Background)
 {
 	lcScene Scene;
-	const lcCameraParameters CameraParameters = MakeCameraParameters(Camera, Camera.GetWorldViewAtStep(Step), Camera.GetOrthoHeightAtStep(Step));
+	const lcCameraParameters CameraParameters = Camera.GetParametersAtStep(Step);
 	const lcPreferences& Preferences = lcGetPreferences();
 
 	BeginScene(Scene, CameraParameters, lcViewType::View, false, true);

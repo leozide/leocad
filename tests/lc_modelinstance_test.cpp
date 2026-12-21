@@ -4467,6 +4467,10 @@ void lcModelInstanceTests::EmptyCompletedGeometryBounds()
 	MainFile.close();
 
 	Project Project;
+	const lcModel* NewModel = Project.GetMainModel();
+	QCOMPARE(NewModel->GetPieceData()->GetModel(), NewModel);
+	QCOMPARE(NewModel->GetPieceData()->GetBoundingBox().Min, lcVector3(0, 0, 0));
+	QCOMPARE(NewModel->GetPieceData()->GetBoundingBox().Max, lcVector3(0, 0, 0));
 	QVERIFY(Project.Load(MainFile.fileName()));
 	const lcModel* Main = Project.GetMainModel();
 	const lcModel* Nested = Project.GetModels()[1].get();
@@ -4713,13 +4717,13 @@ void lcModelInstanceTests::DocumentSaveUsesFinalKeyedPose()
 		QCOMPARE(Child->GetCurrentStep(), SelectedStep);
 		QCOMPARE(Keyed->GetWorldMatrix(), CachedWorld);
 		QCOMPARE(Camera->GetWorldView(), Camera->GetWorldViewAtStep(SelectedStep));
-		QCOMPARE(Light->GetWorldMatrix(), Light->GetWorldMatrixAtStep(SelectedStep));
+		const lcMatrix44 CachedLightWorld = Light->GetWorldMatrix();
 		QFile SavedFile(Directory.filePath(Name));
 		QVERIFY(Document.Save(SavedFile.fileName()));
 		QCOMPARE(Child->GetCurrentStep(), SelectedStep);
 		QCOMPARE(Keyed->GetWorldMatrix(), CachedWorld);
 		QCOMPARE(Camera->GetWorldView(), Camera->GetWorldViewAtStep(SelectedStep));
-		QCOMPARE(Light->GetWorldMatrix(), Light->GetWorldMatrixAtStep(SelectedStep));
+		QCOMPARE(Light->GetWorldMatrix(), CachedLightWorld);
 		QVERIFY(SavedFile.open(QIODevice::ReadOnly));
 		const QByteArray Saved = SavedFile.readAll();
 		SavedFile.close();
@@ -4937,24 +4941,25 @@ void lcModelInstanceTests::StepImagesAndZoomRestoreModelSteps()
 		QVERIFY(ConstStepView.GetStepImages(2, 1).empty());
 		QVERIFY(!ConstStepView.SaveStepImages(FinalPattern, true, 2, 1, {}));
 		const lcModel& ConstChild = *Child;
-		QCOMPARE(ConstChild.GetStepImage(false, 64, 64, 2).size(), QSize(64, 64));
-		const QImage Fitted = ConstChild.GetStepImage(true, 64, 64, 2);
-		QCOMPARE(Fitted.size(), QSize(64, 64));
-		QVERIFY(qAlpha(Fitted.pixel(32, 32)) > 0);
+		const QImage FirstStep = ConstChild.GetStepImage(64, 64, 1);
+		const QImage SecondStep = ConstChild.GetStepImage(64, 64, 2);
+		QCOMPARE(FirstStep.size(), QSize(64, 64));
+		QCOMPARE(SecondStep.size(), QSize(64, 64));
+		QVERIFY(FirstStep != SecondStep);
 
-		const QString ActiveFitPattern = Directory.filePath("active-fit-%1.png");
-		QVERIFY(ConstChild.SaveStepImages(ActiveFitPattern, true, true, 64, 64, 1, 2, {}));
-		QCOMPARE(QImage(Directory.filePath("active-fit-01.png")).convertToFormat(Fitted.format()), ConstChild.GetStepImage(true, 64, 64, 1));
-		QCOMPARE(QImage(Directory.filePath("active-fit-02.png")).convertToFormat(Fitted.format()), Fitted);
+		const QString ActiveViewPattern = Directory.filePath("active-view-%1.png");
+		QVERIFY(ConstChild.SaveStepImages(ActiveViewPattern, true, 64, 64, 1, 2, {}));
+		QCOMPARE(QImage(Directory.filePath("active-view-01.png")).convertToFormat(FirstStep.format()), FirstStep);
+		QCOMPARE(QImage(Directory.filePath("active-view-02.png")).convertToFormat(SecondStep.format()), SecondStep);
 
 		{
 			const QScopedValueRollback<lcMainWindow*> WithoutWindow(gMainWindow, nullptr);
 			const QString Pattern = Directory.filePath("fitted-%1.png");
-			QVERIFY(Child->SaveStepImages(Pattern, true, false, 64, 64, 1, 2, {}));
+			QVERIFY(Child->SaveStepImages(Pattern, true, 64, 64, 1, 2, {}));
 			const QImage LastFittedStep(Directory.filePath("fitted-02.png"));
 			QCOMPARE(LastFittedStep.size(), QSize(64, 64));
 			QVERIFY(qAlpha(LastFittedStep.pixel(32, 32)) > 0);
-			QVERIFY(!Child->SaveStepImages(Pattern, true, false, 0, 64, 1, 2, {}));
+			QVERIFY(!Child->SaveStepImages(Pattern, true, 0, 64, 1, 2, {}));
 		}
 
 		CheckTransientState();
@@ -4978,17 +4983,17 @@ void lcModelInstanceTests::StepImagesAndZoomRestoreModelSteps()
 		CheckSteps();
 
 		const QString Frame = Directory.filePath("step-%1.png");
-		QVERIFY(Child->SaveStepImages(Frame, true, false, 64, 64, 1, 2, {}));
+		QVERIFY(Child->SaveStepImages(Frame, true, 64, 64, 1, 2, {}));
 		QCOMPARE(QImage(Directory.filePath("step-01.png")).size(), QSize(64, 64));
 		QCOMPARE(QImage(Directory.filePath("step-02.png")).size(), QSize(64, 64));
 		const QString FinalFrame = Directory.filePath("model-final-%1.png");
-		QVERIFY(Child->SaveStepImages(FinalFrame, true, false, 64, 64, LC_STEP_MAX, LC_STEP_MAX, {}));
+		QVERIFY(Child->SaveStepImages(FinalFrame, true, 64, 64, LC_STEP_MAX, LC_STEP_MAX, {}));
 		QCOMPARE(QImage(Directory.filePath("model-final-4294967295.png")).size(), QSize(64, 64));
 		CheckSteps();
 	}
 
 	const QString FailedFrame = Directory.filePath("failed.png");
-	QVERIFY(!Child->SaveStepImages(FailedFrame, false, false, 0, 64, 2, 2, {}));
+	QVERIFY(!Child->SaveStepImages(FailedFrame, false, 0, 64, 2, 2, {}));
 	QVERIFY(!QFile::exists(FailedFrame));
 	CheckSteps();
 }
@@ -5199,6 +5204,18 @@ void lcModelInstanceTests::MoveSelectionToModelPreservesPlacement()
 	Window.CreateWidgets();
 	Window.SetCurrentModelTab(Main, false);
 
+	const lcStep SourceStep = 1;
+	const lcStep DestinationStep = 2;
+	for (const std::unique_ptr<lcPiece>& Piece : Main->GetPieces())
+	{
+		const lcMatrix33 Rotation(Piece->GetWorldMatrix());
+		Piece->SetRotation(Rotation, SourceStep, true);
+		Piece->SetRotation(lcMul(Rotation, lcMatrix33RotationZ(LC_PI / 2)), DestinationStep, true);
+	}
+
+	Main->SetCurrentStep(SourceStep, false);
+	Destination->SetCurrentStep(DestinationStep, false);
+
 	std::vector<lcMatrix44> OriginalTransforms;
 	for (const std::unique_ptr<lcPiece>& Piece : Main->GetPieces())
 	{
@@ -5210,6 +5227,8 @@ void lcModelInstanceTests::MoveSelectionToModelPreservesPlacement()
 	QCOMPARE(Main->GetPieces().size(), size_t(1));
 	QCOMPARE(Destination->GetPieces().size(), OriginalTransforms.size());
 	QCOMPARE(Main->GetPieces()[0]->mPieceData->GetModel(), Destination);
+	QCOMPARE(Main->GetCurrentStep(), SourceStep);
+	QCOMPARE(Destination->GetCurrentStep(), DestinationStep);
 
 	const lcMatrix44& ModelWorld = Main->GetPieces()[0]->GetWorldMatrix();
 	QVERIFY(ModelWorld.GetTranslation().IsFinite());
@@ -5217,9 +5236,13 @@ void lcModelInstanceTests::MoveSelectionToModelPreservesPlacement()
 
 	for (size_t Index = 0; Index < OriginalTransforms.size(); Index++)
 	{
-		const lcMatrix44& PieceWorld = Destination->GetPieces()[Index]->GetWorldMatrix();
+		const lcPiece& Piece = *Destination->GetPieces()[Index];
+		const lcMatrix44& PieceWorld = Piece.GetWorldMatrix();
+		const lcMatrix44 AtSourceStep = Piece.GetWorldMatrixAtStep(SourceStep);
 		QVERIFY(PieceWorld.GetTranslation().IsFinite());
-		QCOMPARE(lcMul(PieceWorld, ModelWorld), OriginalTransforms[Index]);
+		QCOMPARE(PieceWorld, Piece.GetWorldMatrixAtStep(DestinationStep));
+		QVERIFY(!(PieceWorld == AtSourceStep));
+		QCOMPARE(lcMul(AtSourceStep, ModelWorld), OriginalTransforms[Index]);
 	}
 }
 
@@ -7128,7 +7151,7 @@ void lcModelInstanceTests::RepeatedInstances()
 
 	FirstA->SetRotation(lcMatrix33RotationZ(LC_PI / 2.0f), 1, true);
 	FirstA->UpdatePosition(1);
-	View->RestoreModelEditingContext();
+	View->UpdateActiveSubmodelTransform();
 	Render({ FirstA, FirstB });
 
 	for (lcObject* Object : InterfaceObjects)
@@ -7145,7 +7168,7 @@ void lcModelInstanceTests::RepeatedInstances()
 
 	FirstA->SetRotation(lcMatrix33Identity(), 1, true);
 	FirstA->UpdatePosition(1);
-	View->RestoreModelEditingContext();
+	View->UpdateActiveSubmodelTransform();
 
 	Window->SetCurrentModelTab(B, false);
 
@@ -7240,14 +7263,19 @@ void lcModelInstanceTests::RepeatedInstances()
 
 		CheckInstanceAt(1230, true);
 		Window->HandleCommand(LC_VIEW_TIME_LAST);
+		const float PreviousBoundsMax = A->GetPieceData()->GetBoundingBox().Max.x;
 		B->MoveSelectedObjects(lcVector3(400, 0, 0), lcModelTransformFlag::Checkpoint, lcModelHistoryEditMerge::None);
+		const float MovedBoundsMax = A->GetPieceData()->GetBoundingBox().Max.x;
+		QVERIFY(MovedBoundsMax > PreviousBoundsMax);
 		CheckInstanceAt(1630, true);
 		CheckInstanceAt(1230, false);
 
 		B->UndoAction();
+		QCOMPARE(A->GetPieceData()->GetBoundingBox().Max.x, PreviousBoundsMax);
 		CheckInstanceAt(1230, true);
 		CheckInstanceAt(1630, false);
 		B->RedoAction();
+		QCOMPARE(A->GetPieceData()->GetBoundingBox().Max.x, MovedBoundsMax);
 		CheckInstanceAt(1630, true);
 		B->UndoAction();
 		Window->HandleCommand(LC_VIEW_TIME_FIRST);
@@ -7299,9 +7327,17 @@ void lcModelInstanceTests::RepeatedInstances()
 	QVERIFY(!HasMesh(160, 0, lcRenderMeshState::Default));
 	QCOMPARE(A->GetCurrentStep(), lcStep(1));
 
+	// Switching tabs should leave published bounds alone.
+	lcPieceData* NestedData = B->GetPieceData();
+	const lcBoundingBox PublishedBounds = NestedData->GetBoundingBox();
+	const lcVector3 MarkerMax = PublishedBounds.Max + lcVector3(1, 2, 3);
+	NestedData->SetBoundingBox(PublishedBounds.Min, MarkerMax);
+
 	Window->SetCurrentModelTab(B, false);
 	Window->HandleCommand(LC_VIEW_TIME_FIRST);
 	Window->SetCurrentModelTab(Main, false);
+	QCOMPARE(NestedData->GetBoundingBox().Max, MarkerMax);
+	NestedData->SetBoundingBox(PublishedBounds.Min, PublishedBounds.Max);
 	QCOMPARE(View->GetModelEditingPath(), (std::vector<lcModel*>{ Main, A, B }));
 	QCOMPARE(B->GetCurrentStep(), lcStep(1));
 	QCOMPARE(Leaf->GetWorldMatrix(), Leaf->GetWorldMatrixAtStep(1));
@@ -7310,6 +7346,8 @@ void lcModelInstanceTests::RepeatedInstances()
 	QCOMPARE(View->GetActiveSubmodelTransform()[3].x, 100.0f);
 
 	View->SetSubmodelActive(1);
+	QCOMPARE(NestedData->GetBoundingBox().Min, PublishedBounds.Min);
+	QCOMPARE(NestedData->GetBoundingBox().Max, PublishedBounds.Max);
 	QCOMPARE(View->GetModelEditingPath(), (std::vector<lcModel*>{ Main, A }));
 	QCOMPARE(B->GetCurrentStep(), lcStep(1));
 	QCOMPARE(Leaf->GetWorldMatrix(), Leaf->GetWorldMatrixAtStep(1));
@@ -7817,7 +7855,7 @@ void lcModelInstanceTests::CameraContexts(lcMainWindow* Window, lcView* View, lc
 
 	AInstance->SetRotation(lcMatrix33RotationZ(LC_PI / 2.0f), 1, true);
 	AInstance->UpdatePosition(1);
-	View->RestoreModelEditingContext();
+	View->UpdateActiveSubmodelTransform();
 
 	lcCamera* BCamera = B->GetCameras()[0].get();
 	// Orbit an off-center nested model through its translated/rotated instance.
@@ -8891,9 +8929,27 @@ void lcModelInstanceTests::GradientBackground()
 	QVERIFY(!JPEG.hasAlphaChannel());
 	QCOMPARE(JPEG.pixelColor(0, 0), QColor(Qt::white));
 	const QString Frame = lcCommandLineOptions::GetImageFrameName(Directory.filePath("model"), true);
-	QVERIFY(View.SaveStepImages(Frame, true, 1, 2, {}));
-	QCOMPARE(QImageReader::imageFormat(Directory.filePath("model01")), QByteArray("png"));
-	QCOMPARE(QImageReader::imageFormat(Directory.filePath("model02")), QByteArray("png"));
+	const QString FirstFrame = Directory.filePath("model01");
+	const QString SecondFrame = Directory.filePath("model02");
+	QStringList SavedFrames;
+	QVERIFY(View.SaveStepImages(Frame, true, 1, 2, [&](const QString& Path)
+	{
+		SavedFrames.append(Path);
+		QVERIFY(QFile::exists(Path));
+		View.SetBackgroundOptions({ lcBackgroundMode::CustomColor, LC_RGBA(0, 0, 255, 255) });
+	}));
+	QCOMPARE(SavedFrames, (QStringList{ FirstFrame, SecondFrame }));
+	QCOMPARE(QImageReader::imageFormat(FirstFrame), QByteArray("png"));
+	QCOMPARE(QImageReader::imageFormat(SecondFrame), QByteArray("png"));
+	QCOMPARE(QImage(FirstFrame).pixelColor(0, 0), QColor(Qt::white));
+	QCOMPARE(QImage(SecondFrame).pixelColor(0, 0), QColor(Qt::blue));
+
+	QVERIFY(QDir().mkpath(Directory.filePath("blocked-02.png")));
+	SavedFrames.clear();
+	QVERIFY(!View.SaveStepImages(Directory.filePath("blocked-%1.png"), true, 1, 2, [&](const QString& Path) { SavedFrames.append(Path); }));
+	const QString WrittenFrame = Directory.filePath("blocked-01.png");
+	QCOMPARE(SavedFrames, QStringList{ WrittenFrame });
+	QVERIFY(QFile::exists(WrittenFrame));
 
 	// Model exports accept the same options, including color and gradient alpha.
 	for (const lcBackgroundOptions& OutputBackground : { Background,
@@ -8901,7 +8957,7 @@ void lcModelInstanceTests::GradientBackground()
 		lcBackgroundOptions{ lcBackgroundMode::Transparent }, lcBackgroundOptions{ lcBackgroundMode::Opaque } })
 	{
 		const QString Path = Directory.filePath(QString("model-%1.png").arg(int(OutputBackground.Mode)));
-		QVERIFY(Model.SaveStepImages(Path, false, false, 32, 32, 1, 1, OutputBackground));
+		QVERIFY(Model.SaveStepImages(Path, false, 32, 32, 1, 1, OutputBackground));
 		const QImage Image(Path);
 		QVERIFY(!Image.isNull());
 		const QColor Color = Image.pixelColor(0, 16);
@@ -8988,6 +9044,11 @@ void lcModelInstanceTests::RenderTargetPreservesViewAndGLState()
 		QVERIFY(View.GetProjectionMatrix() == ViewportProjection);
 		CheckRenderState();
 	}
+
+	QTemporaryDir Directory;
+	QVERIFY(Directory.isValid());
+	QVERIFY(View.SaveStepImages(Directory.filePath("frame-%1.png"), true, 1, 2, [&](const QString&) { CheckRenderState(); }));
+	CheckRenderState();
 
 	const QScopedValueRollback<lcMainWindow*> WithoutWindow(gMainWindow, nullptr);
 	View.SetSize(0, Size.height());
@@ -9221,23 +9282,21 @@ void lcModelInstanceTests::TransformSampling()
 		Light.SetRotation(LightRotation, 4, true);
 		Light.UpdatePosition(1);
 		const lcMatrix44 LightCached = Light.GetWorldMatrix();
-		const lcMatrix44 LightSample = Light.GetWorldMatrixAtStep(5);
-		QVERIFY(Light.GetPositionAtStep(5) == Last);
-		QVERIFY(Light.GetWorldMatrix() == LightCached);
+		QVERIFY(Light.GetPosition() == First);
+		const lcVector3 EarlyDirection = Light.GetDirection();
+		Light.UpdatePosition(5);
+		QVERIFY(Light.GetPosition() == Last);
+
 		if (Type == lcLightType::Point)
-			QVERIFY(LightSample == lcMatrix44Translation(Last));
+			QVERIFY(Light.GetWorldMatrix() == lcMatrix44Translation(Last));
 		else
 		{
-			QVERIFY(LightSample == lcMatrix44(LightRotation, Last));
-			QVERIFY(Light.GetDirectionAtStep(5) != Light.GetDirection());
+			QVERIFY(Light.GetWorldMatrix() == lcMatrix44(LightRotation, Last));
+			QVERIFY(Light.GetDirection() != EarlyDirection);
 		}
 
-		const lcVector3 LightDirection = Light.GetDirectionAtStep(5);
-		Light.UpdatePosition(5);
-		QVERIFY(Light.GetDirection() == LightDirection);
-		QVERIFY(Light.GetWorldMatrix() == LightSample);
-		QVERIFY(Light.GetWorldMatrixAtStep(1) == LightCached);
-		QVERIFY(Light.GetWorldMatrix() == LightSample);
+		Light.UpdatePosition(1);
+		QVERIFY(Light.GetWorldMatrix() == LightCached);
 	}
 }
 

@@ -27,12 +27,13 @@ the visible step. The spinner hides immediately when work settles; there is no
 until the project's failures disappear or the project changes.
 
 Views redraw and update bounds as results arrive, but keep the user's camera.
-Interactive and output camera fits go through `lcView::ZoomExtents()`, with
-fallback geometry included for interactive views and only available geometry
-included for outputs. The view delegates fitting and saved camera undo history
-to `lcModel::ZoomExtents()`. `lcView::ZoomExtentsAtStep()` restores the model's
-current step after fitting.
-The adjustment flag passes through view, model, and camera. The camera adjusts
+Interactive camera fits go through `lcView::ZoomExtents()` and
+`lcModel::ZoomExtents()`, using cached editor geometry and recording saved
+camera edits in undo history. Output camera fits use
+`lcView::ZoomExtentsAtStep()` to sample available geometry at the requested
+root step, with completed nested and external models. Output fitting updates the
+view-owned camera without changing the model step or cached object poses.
+Both fit paths pass the adjustment flag to the camera. The camera adjusts
 clipping after updating its fitted position, using the fit's transformed bounding
 points without collecting bounds again.
 The view fit entry points take an explicit `AdjustFarPlane` flag. Initial view

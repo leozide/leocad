@@ -32,6 +32,7 @@ lcScopedGLContextState::lcScopedGLContextState()
 		return;
 
 	QOpenGLFunctions* Functions = mContext->functions();
+	Functions->glGetIntegerv(GL_VIEWPORT, mViewport);
 	mSeparateFramebuffers = QOpenGLFramebufferObject::hasOpenGLFramebufferBlit();
 
 	if (mSeparateFramebuffers)
@@ -68,6 +69,8 @@ lcScopedGLContextState::~lcScopedGLContextState()
 	}
 	else
 		Functions->glBindFramebuffer(GL_FRAMEBUFFER, mDrawFramebuffer);
+
+	Functions->glViewport(mViewport[0], mViewport[1], mViewport[2], mViewport[3]);
 }
 
 lcContext::lcContext()

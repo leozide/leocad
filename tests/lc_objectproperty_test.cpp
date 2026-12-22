@@ -50,3 +50,22 @@ void lcTests::PropertyEvaluationDoesNotChangeCurrentValue()
 	QCOMPARE(Position.GetValue(2), 10.0f);
 	QCOMPARE(static_cast<const float&>(Position), 30.0f);
 }
+
+void lcTests::PropertyFinalValueDoesNotChangeCurrentValue()
+{
+	lcObjectProperty<float> Position(5.0f);
+	QCOMPARE(Position.GetValue(LC_STEP_MAX), 5.0f);
+	QCOMPARE(Position.GetValue(3), 5.0f);
+
+	QVERIFY(Position.ChangeKey(10.0f, 2, true));
+	QVERIFY(Position.ChangeKey(30.0f, 4, true));
+	Position.Update(2);
+
+	const lcObjectProperty<float> Before = Position;
+	QCOMPARE(Position.GetValue(LC_STEP_MAX), 30.0f);
+	QCOMPARE(Position.GetValue(1), 10.0f);
+	QCOMPARE(Position.GetValue(3), 10.0f);
+	QCOMPARE(Position.GetValue(5), 30.0f);
+	QCOMPARE(static_cast<const float&>(Position), 10.0f);
+	QVERIFY(Position == Before);
+}

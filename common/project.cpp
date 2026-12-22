@@ -22,71 +22,6 @@
 #include "lc_colors.h"
 #include "lc_qutils.h"
 
-// Evaluate project and referenced models at their final step, then restore their editing and evaluated states.
-class lcScopedModelExportState
-{
-public:
-	explicit lcScopedModelExportState(const std::vector<std::unique_ptr<lcModel>>& Models)
-	{
-		std::vector<lcModel*> ReferencedModels;
-		std::set<lcModel*> Visited;
-		const std::function<void(lcModel*)> Collect = [&ReferencedModels, &Visited, &Collect](lcModel* Model)
-		{
-			if (!Model || !Visited.insert(Model).second)
-				return;
-
-			ReferencedModels.push_back(Model);
-
-			for (const std::unique_ptr<lcPiece>& Piece : Model->GetPieces())
-			{
-				lcPieceData* PieceData = Piece->mPieceData.Get();
-
-				if (PieceData->IsModel())
-					Collect(PieceData->GetModel());
-				else if (PieceData->IsProject())
-					Collect(PieceData->GetProject()->GetMainModel());
-			}
-		};
-
-		for (const std::unique_ptr<lcModel>& Model : Models)
-			Collect(Model.get());
-
-		mStates.reserve(ReferencedModels.size());
-
-		for (lcModel* Model : ReferencedModels)
-		{
-			mStates.push_back({ Model, Model->GetCurrentStep(), Model->GetEvaluatedStep(), Model->IsActive() });
-			Model->SetActive(false);
-		}
-	}
-
-	lcScopedModelExportState(const lcScopedModelExportState&) = delete;
-	lcScopedModelExportState& operator=(const lcScopedModelExportState&) = delete;
-
-	~lcScopedModelExportState()
-	{
-		for (const State& Saved : mStates)
-		{
-			if (Saved.Model->GetCurrentStep() != Saved.Step)
-				Saved.Model->SetTemporaryStep(Saved.Step);
-
-			Saved.Model->SetActive(Saved.Active);
-			Saved.Model->CalculateStep(Saved.EvaluatedStep);
-		}
-	}
-
-private:
-	struct State
-	{
-		lcModel* Model;
-		lcStep Step;
-		lcStep EvaluatedStep;
-		bool Active;
-	};
-
-	std::vector<State> mStates;
-};
-
 lcHTMLExportOptions::lcHTMLExportOptions(const Project* Project)
 {
 	QString FileName = Project->GetFileName();
@@ -222,7 +157,7 @@ bool Project::CanShareMergePieceData(const lcPieceData* Existing, const lcPieceD
 	// The callers have already matched filenames. Two missing part references
 	// can share an identity, while failed library parts and models cannot.
 	if (!Existing->IsProject() && !Incoming->IsProject())
-		return Existing->mState == lcAssetState::Failed && Incoming->mState == lcAssetState::Failed;
+		return Existing->GetAssetState() == lcAssetState::Failed && Incoming->GetAssetState() == lcAssetState::Failed;
 
 	if (!Existing->IsProject() || !Incoming->IsProject())
 		return false;
@@ -292,29 +227,17 @@ void Project::SetActiveModel(lcModel* ActiveModel, bool UpdateInterface)
 	if (!ActiveModel)
 		return;
 
-	for (const std::unique_ptr<lcModel> &Model : mModels)
-		Model->SetActive(Model.get() == ActiveModel);
-
-	if (!mIsPreview)
-	{
-		std::vector<lcModel*> UpdatedModels;
-		UpdatedModels.reserve(mModels.size());
-		for (const std::unique_ptr<lcModel> &Model : mModels)
-			Model->UpdatePieceData(UpdatedModels);
-	}
-
 	mActiveModel = ActiveModel;
 
 	if (!mIsPreview && gMainWindow && UpdateInterface)
 	{
 		gMainWindow->SetCurrentModelTab(mActiveModel, true);
 
-		// Restore the current steps of the editing target and its surrounding ancestors.
 		lcView* EditingView = gMainWindow->GetActiveView();
 
 		if (EditingView)
 		{
-			EditingView->RestoreModelEditingContext();
+			EditingView->UpdateActiveSubmodelTransform();
 			EditingView->GetActiveModel()->UpdateInterface();
 		}
 	}
@@ -659,6 +582,12 @@ void Project::ShowModelListDialog()
 	mActiveModel = nullptr;
 	mModels = std::move(NewModels);
 
+	// Removing or replacing a model can change the bounds of its existing placements.
+	std::vector<lcModel*> UpdatedModels;
+	UpdatedModels.reserve(mModels.size());
+	for (const std::unique_ptr<lcModel>& Model : mModels)
+		Model->UpdatePieceData(UpdatedModels);
+
 	gMainWindow->UpdateTitle();
 
 	SetActiveModel(ModelIndex, true);
@@ -668,7 +597,7 @@ void Project::ShowModelListDialog()
 		gMainWindow->GetPreviewWidget()->RefreshDescription();
 
 	for (lcModel* Model : ChangedModels)
-		Model->RefreshPreview();
+		Model->UpdateReferencedModels();
 }
 
 std::vector<const Project*> Project::GetDependencies() const
@@ -1814,7 +1743,14 @@ lcResult<void> Project::MergeInternal(const std::vector<Project*>& Sources, cons
 	}
 
 	if (!Sources.empty())
+	{
+		std::vector<lcModel*> UpdatedModels;
+		UpdatedModels.reserve(PlannedModels.size());
+		for (const ModelPlan& Planned : PlannedModels)
+			Planned.Model->UpdatePieceData(UpdatedModels);
+
 		mModified = true;
+	}
 
 	return lcResult<void>();
 }
@@ -1845,14 +1781,14 @@ bool Project::ImportLDD(const QString& FileName)
 	mModels.emplace_back(std::move(NewModel));
 	mActiveModel = GetMainModel();
 
-	for (const std::unique_ptr<lcModel>& Model : mModels)
-		Model->CreatePieceData(this);
+	lcModel* Model = mModels.front().get();
+	Model->CreatePieceData(this);
 
-	std::vector<lcModel*> UpdatedModels;
-	UpdatedModels.reserve(mModels.size());
-
-	for (const std::unique_ptr<lcModel>& Model : mModels)
+	if (DefersModelMeshRequests())
+	{
+		std::vector<lcModel*> UpdatedModels;
 		Model->UpdatePieceData(UpdatedModels);
+	}
 
 	mModified = false;
 
@@ -1879,14 +1815,14 @@ bool Project::ImportInventory(const std::vector<lcSetInventoryItem>& SetInventor
 	mModels.emplace_back(std::move(NewModel));
 	mActiveModel = GetMainModel();
 
-	for (const std::unique_ptr<lcModel>& Model : mModels)
-		Model->CreatePieceData(this);
+	lcModel* Model = mModels.front().get();
+	Model->CreatePieceData(this);
 
-	std::vector<lcModel*> UpdatedModels;
-	UpdatedModels.reserve(mModels.size());
-
-	for (const std::unique_ptr<lcModel>& Model : mModels)
+	if (DefersModelMeshRequests())
+	{
+		std::vector<lcModel*> UpdatedModels;
 		Model->UpdatePieceData(UpdatedModels);
+	}
 
 	mModified = false;
 
@@ -1902,14 +1838,11 @@ std::vector<lcModelPartsEntry> Project::GetModelParts()
 
 	mModels[0]->WaitForAssets();
 
-	// Export completed geometry without changing which models are being edited.
-	lcScopedModelExportState ExportState(mModels);
-
 	mModels[0]->GetModelParts(lcMatrix44Identity(), gDefaultColor, ModelParts);
 
 	ModelParts.erase(std::remove_if(ModelParts.begin(), ModelParts.end(), [](const lcModelPartsEntry& ModelPart)
 	{
-		return ModelPart.PieceData->mState != lcAssetState::Loaded ||
+		return ModelPart.PieceData->GetAssetState() != lcAssetState::Loaded ||
 			(ModelPart.PieceData->GetSynthInfo() && !ModelPart.Mesh) ||
 			(!ModelPart.Mesh && !ModelPart.PieceData->GetMesh());
 	}), ModelParts.end());
@@ -2212,8 +2145,6 @@ lcResult<void> Project::ExportMainModel(const QString& FileName)
 
 	Model->WaitForAssets();
 
-	lcScopedModelExportState ExportState(mModels);
-
 	const lcResult<QByteArray> Bytes = SerializeModel(Model, false, 0, lcModelSaveMode::CompletedModel);
 
 	if (!Bytes)
@@ -2231,16 +2162,12 @@ lcResult<void> Project::ExportMainModel(const QString& FileName)
 
 QImage Project::GetMainModelImage(int Width, int Height)
 {
-	lcModel* Model = GetMainModel();
+	const lcModel* Model = GetMainModel();
 
 	if (!Model)
 		return QImage();
 
-	Model->WaitForAssets();
-
-	lcScopedModelExportState ExportState(mModels);
-
-	return Model->GetStepImage(false, Width, Height, Model->GetLastStep());
+	return Model->GetStepImage(Width, Height, Model->GetLastStep());
 }
 
 lcResult<void> Project::ExportModel(const QString& FileName, lcModel* Model) const
@@ -3400,7 +3327,7 @@ lcResult<void> Project::ExportHTML(const lcHTMLExportOptions& Options)
 		}
 
 		QString StepImageBaseName = QFileInfo(Dir, BaseName + QLatin1String("-%1.png")).absoluteFilePath();
-		const lcResult<void> ImagesSaved = Model->SaveStepImages(StepImageBaseName, true, false, Options.StepImagesWidth, Options.StepImagesHeight, 1, LastStep, { Options.TransparentImages ? lcBackgroundMode::Transparent : lcBackgroundMode::Opaque });
+		const lcResult<void> ImagesSaved = Model->SaveStepImages(StepImageBaseName, true, Options.StepImagesWidth, Options.StepImagesHeight, 1, LastStep, { Options.TransparentImages ? lcBackgroundMode::Transparent : lcBackgroundMode::Opaque });
 
 		if (!ImagesSaved)
 			return ImagesSaved;
@@ -4330,7 +4257,7 @@ lcResult<void> Project::SaveImage(const lcImageDialogOptions& Options)
 	if (Options.Start != Options.End)
 		FilePath = FilePath.insert(FilePath.length() - Extension.length() - 1, QLatin1String("%1"));
 
-	return mActiveModel->SaveStepImages(FilePath, Options.Start != Options.End, false, Options.Width, Options.Height, Options.Start, Options.End, lcBackgroundOptions());
+	return mActiveModel->SaveStepImages(FilePath, Options.Start != Options.End, Options.Width, Options.Height, Options.Start, Options.End, lcBackgroundOptions());
 }
 
 void Project::UpdatePieceData(lcPieceData* PieceData) const

@@ -46,6 +46,7 @@ class lcModelHistory;
 class lcModelHistorySelect;
 class lcModelHistoryEdit;
 class lcModelHistoryProperties;
+class lcRenderTarget;
 enum class lcModelHistoryEditMerge;
 
 #define LC_SEL_NO_PIECES                0x0001 // No pieces in model
@@ -211,11 +212,6 @@ public:
 	void RestoreAssetSourceState(const lcModelAssetSourceState& State);
 	std::vector<QString> GetAssetSearchDirectories() const;
 
-	bool IsActive() const
-	{
-		return mActive;
-	}
-
 	bool IsModified() const;
 	void SetSaved();
 
@@ -226,7 +222,7 @@ public:
 	void UpdatePieceData(std::vector<lcModel*>& UpdatedModels);
 	void QueueMeshBuild();
 	void UpdateAllViews() const;
-	void RefreshPreview() const;
+	void UpdateReferencedModels() const;
 	std::vector<lcPieceDataRef> GetRequiredPieceData() const;
 	std::vector<lcPiece*> GetRequiredSynthPieces() const;
 	void WaitForAssets() const;
@@ -300,19 +296,7 @@ public:
 	{
 		return mCurrentStep;
 	}
-	lcStep GetEvaluatedStep() const
-	{
-		return mEvaluatedStep;
-	}
-
-	void SetActive(bool Active);
-	void CalculateStep(lcStep Step);
-	void SetCurrentStep(lcStep Step);
-	void SetTemporaryStep(lcStep Step)
-	{
-		mCurrentStep = Step;
-		CalculateStep(Step);
-	}
+	void SetCurrentStep(lcStep Step, bool UpdateUI);
 
 	void ShowFirstStep();
 	void ShowLastStep();
@@ -377,12 +361,12 @@ public:
 		return mPreviewInsertPieceInfo;
 	}
 
-	void GetScene(lcScene* Scene, const lcCamera* ViewCamera, bool AllowHighlight, bool AllowFade) const;
+	void GetScene(lcScene* Scene, const lcCamera* ViewCamera, lcStep Step, bool AllowHighlight, bool AllowFade, bool UseEditorVisibility) const;
 	void AddSubModelRenderMeshes(lcScene* Scene, const lcMatrix44& WorldMatrix, int DefaultColorIndex, lcRenderMeshState RenderMeshState, bool ParentActive) const;
-	QImage GetStepImage(bool Zoom, int Width, int Height, lcStep Step);
+	QImage GetStepImage(int Width, int Height, lcStep Step) const;
 	// Empty inventory succeeds with a null image; rendering failures return an error.
 	lcResult<QImage> GetPartsListImage(int MaxWidth, lcStep Step, quint32 BackgroundColor, QFont Font, QColor TextColor, bool KeepMissingParts) const;
-	lcResult<void> SaveStepImages(const QString& BaseName, bool AddStepSuffix, bool Zoom, int Width, int Height, lcStep Start, lcStep End, const lcBackgroundOptions& Background);
+	lcResult<void> SaveStepImages(const QString& BaseName, bool AddStepSuffix, int Width, int Height, lcStep Start, lcStep End, const lcBackgroundOptions& Background) const;
 
 	void RayTest(lcObjectRayTest& ObjectRayTest) const;
 	void BoxTest(lcObjectBoxTest& ObjectBoxTest) const;
@@ -410,6 +394,7 @@ public:
 	lcBoundingBox GetAllPiecesBoundingBox() const;
 	bool GetVisiblePiecesBoundingBox(lcVector3& Min, lcVector3& Max) const;
 	std::vector<lcVector3> GetPiecesBoundingBoxPoints(lcGeometryBoundsMode Mode) const;
+	std::vector<lcVector3> GetPiecesBoundingBoxPointsAtStep(lcStep Step, lcGeometryBoundsMode Mode) const;
 	void GetPartsList(int DefaultColorIndex, bool ScanSubModels, bool AddSubModels, lcPartsList& PartsList) const;
 	void GetPartsListForStep(lcStep Step, int DefaultColorIndex, lcPartsList& PartsList, bool Cumulative) const;
 	void GetModelParts(const lcMatrix44& WorldMatrix, int DefaultColorIndex, std::vector<lcModelPartsEntry>& ModelParts) const;
@@ -502,10 +487,13 @@ public:
 	void ShowMinifigDialog();
 	void UpdateInterface();
 
-protected:
+private:
+	lcContext* PrepareStepImage(const lcView* ActiveView, int Width, int Height, lcCamera& Camera, lcRenderTarget& Target) const;
+	QImage RenderStepImage(lcContext* Context, const lcCamera& Camera, lcRenderTarget& Target, lcStep Step, const lcBackgroundOptions& Background) const;
 	void ApplyMoveTool(const lcVector3& Distance, const lcVector3& PieceDistance, bool AllowRelative, bool AlternateButtonDrag);
-	lcResult<QImage> RenderStepImageWithReadyAssets(bool Zoom, int Width, int Height, lcStep Step, lcCamera* OutputCamera, const lcBackgroundOptions& Background);
 
+	std::vector<lcVector3> GetPiecesBoundingBoxPoints(lcStep Step, lcGeometryBoundsMode Mode, bool UseEditorState) const;
+	void UpdateCurrentStep();
 	void DeleteModel();
 	lcPieceDataRef AcquireInsertPieceData(lcPieceData* PieceData) const;
 
@@ -563,10 +551,7 @@ protected:
 	lcPieceDataRef mPieceData;
 
 	bool mIsPreview;
-	bool mActive;
 	lcStep mCurrentStep;
-	// The step currently reflected by the cached piece, camera, and light transforms.
-	lcStep mEvaluatedStep = 1;
 	lcVector3 mMouseToolDistance;
 	lcVector3 mMouseToolMoveStartPosition;
 	lcVector3 mMouseToolMoveEndPosition;

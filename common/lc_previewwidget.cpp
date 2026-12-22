@@ -113,7 +113,7 @@ void lcPreviewDockWidget::RefreshModel(const lcModel* Model)
 
 	for (const lcPieceDataRef& RequiredData : RequiredPieceData)
 	{
-		if (RequiredData->mState != lcAssetState::Unloaded)
+		if (RequiredData->GetAssetState() != lcAssetState::Unloaded)
 			continue;
 
 		Library->RequestPieceDataLoad(RequiredData.Get(), lcLoadPriority::Normal);
@@ -162,7 +162,7 @@ void lcPreviewDockWidget::RefreshPendingAssets()
 
 	for (const lcPieceDataRef& RequiredData : RequiredPieceData)
 	{
-		if (RequiredData->mState == lcAssetState::Failed || RequiredData->mState == lcAssetState::Unloaded)
+		if (RequiredData->GetAssetState() == lcAssetState::Failed || RequiredData->GetAssetState() == lcAssetState::Unloaded)
 		{
 			mAssetRefreshPending = false;
 			mViewWidget->hide();
@@ -170,7 +170,7 @@ void lcPreviewDockWidget::RefreshPendingAssets()
 			return;
 		}
 
-		if (RequiredData->mState != lcAssetState::Loaded)
+		if (RequiredData->GetAssetState() != lcAssetState::Loaded)
 		{
 			mAssetRefreshPending = true;
 			mViewWidget->hide();

@@ -173,7 +173,8 @@ void lcPiece::SaveLDraw(QTextStream& Stream) const
 
 	Stream << "1 " << mColorCode << ' ';
 
-	const float* Matrix = mModelWorld.GetFloats();
+	const lcMatrix44 WorldMatrix = GetWorldMatrixAtStep(LC_STEP_MAX);
+	const float* Matrix = WorldMatrix.GetFloats();
 	const float Numbers[12] = { Matrix[12], -Matrix[14], Matrix[13], Matrix[0], -Matrix[8], Matrix[4], -Matrix[2], Matrix[10], -Matrix[6], Matrix[1], -Matrix[9], Matrix[5] };
 
 	for (int NumberIdx = 0; NumberIdx < 12; NumberIdx++)
@@ -852,7 +853,7 @@ void lcPiece::SetHistoryState(const lcPieceHistoryState& State, Project* Project
 
 void lcPiece::AddMainModelRenderMeshes(lcScene* Scene, lcStep Step, bool Highlight, bool Fade) const
 {
-	const lcMatrix44 ModelWorld = GetWorldMatrix(Step);
+	const lcMatrix44 ModelWorld = GetWorldMatrixAtStep(Step);
 	lcRenderMeshState RenderMeshState = lcRenderMeshState::Default;
 	bool ParentActive = false;
 
@@ -897,7 +898,7 @@ void lcPiece::AddMainModelRenderMeshes(lcScene* Scene, lcStep Step, bool Highlig
 
 void lcPiece::AddSubModelRenderMeshes(lcScene* Scene, const lcMatrix44& WorldMatrix, lcStep Step, int DefaultColorIndex, lcRenderMeshState RenderMeshState, bool ParentActive) const
 {
-	const lcMatrix44 ModelWorld = GetWorldMatrix(Step);
+	const lcMatrix44 ModelWorld = GetWorldMatrixAtStep(Step);
 	int ColorIndex = mColorIndex;
 
 	if (ColorIndex == gDefaultColor)
@@ -931,29 +932,7 @@ void lcPiece::AddSubModelRenderMeshes(lcScene* Scene, const lcMatrix44& WorldMat
 		Scene->AddInterfaceObject(this);
 }
 
-void lcPiece::SubModelCompareBoundingBox(const lcMatrix44& WorldMatrix, lcVector3& Min, lcVector3& Max) const
-{
-	const lcMatrix44 ModelWorldMatrix = lcMul(mModelWorld, WorldMatrix);
-	lcMesh* Mesh = GetDisplayMesh();
-
-	if (!Mesh || mPieceData->IsLoading())
-	{
-		mPieceData->CompareBoundingBox(ModelWorldMatrix, Min, Max);
-		return;
-	}
-
-	lcVector3 Points[8];
-	lcGetBoxCorners(Mesh->mBoundingBox, Points);
-
-	for (const lcVector3& Corner : Points)
-	{
-		const lcVector3 Point = lcMul31(Corner, ModelWorldMatrix);
-		Min = lcMin(Point, Min);
-		Max = lcMax(Point, Max);
-	}
-}
-
-void lcPiece::SubModelAddBoundingBoxPoints(const lcMatrix44& WorldMatrix, std::vector<lcVector3>& Points, lcGeometryBoundsMode Mode) const
+void lcPiece::AddBoundingBoxPoints(const lcMatrix44& WorldMatrix, std::vector<lcVector3>& Points, lcGeometryBoundsMode Mode) const
 {
 	if (Mode == lcGeometryBoundsMode::AvailableOnly && mPieceData->GetSynthInfo() && !HasGeneratedMesh())
 		return;
@@ -961,16 +940,15 @@ void lcPiece::SubModelAddBoundingBoxPoints(const lcMatrix44& WorldMatrix, std::v
 	lcMesh* Mesh = GetDisplayMesh();
 
 	if (!Mesh || mPieceData->IsLoading())
-		mPieceData->AddSubModelBoundingBoxPoints(lcMul(mModelWorld, WorldMatrix), Points, Mode);
+		mPieceData->AddSubModelBoundingBoxPoints(WorldMatrix, Points, Mode);
 	else
 	{
 		lcVector3 BoxPoints[8];
-		const lcMatrix44 ModelWorldMatrix = lcMul(mModelWorld, WorldMatrix);
 
 		lcGetBoxCorners(Mesh->mBoundingBox, BoxPoints);
 
 		for (int i = 0; i < 8; i++)
-			Points.emplace_back(lcMul31(BoxPoints[i], ModelWorldMatrix));
+			Points.emplace_back(lcMul31(BoxPoints[i], WorldMatrix));
 	}
 }
 
@@ -1324,10 +1302,12 @@ void lcPiece::GetModelParts(const lcMatrix44& WorldMatrix, int DefaultColorIndex
 	if (ColorIndex == gDefaultColor)
 		ColorIndex = DefaultColorIndex;
 
-	if (!mMesh || mPieceData->mState != lcAssetState::Loaded)
-		mPieceData->GetModelParts(lcMul(mModelWorld, WorldMatrix), ColorIndex, ModelParts);
+	const lcMatrix44 ModelWorldMatrix = lcMul(GetWorldMatrixAtStep(LC_STEP_MAX), WorldMatrix);
+
+	if (!mMesh || mPieceData->GetAssetState() != lcAssetState::Loaded)
+		mPieceData->GetModelParts(ModelWorldMatrix, ColorIndex, ModelParts);
 	else
-		ModelParts.emplace_back(lcModelPartsEntry{ lcMul(mModelWorld, WorldMatrix), mPieceData.Get(), mMesh, ColorIndex });
+		ModelParts.emplace_back(lcModelPartsEntry{ ModelWorldMatrix, mPieceData.Get(), mMesh, ColorIndex });
 }
 
 const lcBoundingBox& lcPiece::GetBoundingBox() const
@@ -1340,36 +1320,31 @@ const lcBoundingBox& lcPiece::GetBoundingBox() const
 		return Mesh->mBoundingBox;
 }
 
-void lcPiece::CompareBoundingBox(lcVector3& Min, lcVector3& Max) const
+void lcPiece::CompareBoundingBox(const lcMatrix44& WorldMatrix, lcVector3& Min, lcVector3& Max) const
 {
 	lcMesh* Mesh = GetDisplayMesh();
 
 	if (!Mesh || mPieceData->IsLoading())
-		mPieceData->CompareBoundingBox(mModelWorld, Min, Max);
-	else
 	{
-		lcVector3 Points[8];
+		mPieceData->CompareBoundingBox(WorldMatrix, Min, Max);
+		return;
+	}
 
-		lcGetBoxCorners(Mesh->mBoundingBox, Points);
+	lcVector3 Points[8];
+	lcGetBoxCorners(Mesh->mBoundingBox, Points);
 
-		for (int i = 0; i < 8; i++)
-		{
-			const lcVector3 Point = lcMul31(Points[i], mModelWorld);
+	for (const lcVector3& Corner : Points)
+	{
+		const lcVector3 Point = lcMul31(Corner, WorldMatrix);
 
-			Min = lcMin(Point, Min);
-			Max = lcMax(Point, Max);
-		}
+		Min = lcMin(Point, Min);
+		Max = lcMax(Point, Max);
 	}
 }
 
 lcGroup* lcPiece::GetTopGroup()
 {
 	return mGroup ? mGroup->GetTopGroup() : nullptr;
-}
-
-lcMatrix44 lcPiece::GetWorldMatrix(lcStep Step) const
-{
-	return lcMatrix44(mRotation.GetValue(Step), mPosition.GetValue(Step));
 }
 
 void lcPiece::UpdatePosition(lcStep Step)
@@ -1396,7 +1371,7 @@ void lcPiece::UpdateMesh()
 
 lcMesh* lcPiece::GetDisplayMesh() const
 {
-	if (!mPieceData || mPieceData->mState != lcAssetState::Loaded)
+	if (!mPieceData || mPieceData->GetAssetState() != lcAssetState::Loaded)
 		return nullptr;
 
 	if (mMesh)

@@ -52,6 +52,8 @@ struct lcCameraHistoryState
 	}
 };
 
+struct lcCameraParameters;
+
 class lcCamera : public lcObject
 {
 public:
@@ -159,28 +161,46 @@ public:
 
 	void SetPosition(const lcVector3& Position, lcStep Step, bool AddKey)
 	{
-		mPosition.ChangeKey(Position, Step, AddKey);
+		mPosition.ChangeKey(Position, Step, AddKey && !IsSimple());
 	}
 
 	void SetTargetPosition(const lcVector3& TargetPosition, lcStep Step, bool AddKey)
 	{
-		mTargetPosition.ChangeKey(TargetPosition, Step, AddKey);
+		mTargetPosition.ChangeKey(TargetPosition, Step, AddKey && !IsSimple());
 	}
 
 	void SetUpVector(const lcVector3& UpVector, lcStep Step, bool AddKey)
 	{
-		mUpVector.ChangeKey(UpVector, Step, AddKey);
+		mUpVector.ChangeKey(UpVector, Step, AddKey && !IsSimple());
+	}
+
+	const lcMatrix44& GetWorldView() const
+	{
+		return mWorldView;
+	}
+
+	lcVector3 GetPositionAtStep(lcStep Step) const
+	{
+		return mPosition.GetValue(Step);
+	}
+
+	lcVector3 GetTargetPositionAtStep(lcStep Step) const
+	{
+		return mTargetPosition.GetValue(Step);
+	}
+
+	lcVector3 GetUpVectorAtStep(lcStep Step) const
+	{
+		return mUpVector.GetValue(Step);
 	}
 
 	float GetOrthoHeight() const
 	{
-		// Compute the FOV/plane intersection radius.
-		//                d               d
-		//   a = 2 atan(------) => ~ a = --- => d = af
-		//                2f              f
-		const float f = (mPosition - mTargetPosition).Length();
-		return (m_fovy * f) * (LC_PI / 180.0f);
+		return CalculateOrthoHeight(mPosition, mTargetPosition);
 	}
+
+	lcCameraParameters GetParameters() const;
+	lcCameraParameters GetParametersAtStep(lcStep Step) const;
 
 public:
 	void RayTest(lcObjectRayTest& ObjectRayTest) const override;
@@ -203,7 +223,7 @@ public:
 	void CopyPosition(const lcCamera* Camera);
 	void CopySettings(const lcCamera* Camera);
 
-	void ZoomExtents(float AspectRatio, const lcVector3& Center, const std::vector<lcVector3>& Points, lcStep Step, bool AddKey, bool AdjustFarPlane);
+	void ZoomExtents(float AspectRatio, const std::vector<lcVector3>& Points, lcStep Step, bool AddKey, bool AdjustFarPlane);
 	void ExpandFarPlane(const std::vector<lcVector3>& Points);
 	void ZoomRegion(float AspectRatio, const lcVector3& Position, const lcVector3& TargetPosition, const lcVector3* Corners, lcStep Step, bool AddKey);
 	void Zoom(float Distance, lcStep Step, bool AddKey);
@@ -234,4 +254,23 @@ protected:
 	QString mName;
 	bool mSimple = true;
 	lcCameraProjection mProjection = lcCameraProjection::Perspective;
+
+private:
+	lcCameraParameters MakeParameters(const lcMatrix44& WorldView, float OrthoHeight) const;
+	float CalculateOrthoHeight(const lcVector3& Position, const lcVector3& TargetPosition) const;
+	static lcMatrix44 CalculateWorldView(const lcVector3& Position, const lcVector3& TargetPosition, const lcVector3& UpVector);
+};
+
+struct lcCameraParameters
+{
+	lcMatrix44 GetProjectionMatrix(int Width, int Height) const;
+	// The tile origin is in full-image pixels measured from the bottom left.
+	lcMatrix44 GetTileProjectionMatrix(int ImageWidth, int ImageHeight, int TileX, int TileY, int TileWidth, int TileHeight) const;
+
+	lcMatrix44 ViewMatrix = lcMatrix44Identity();
+	lcCameraProjection Projection = lcCameraProjection::Perspective;
+	float Fovy = 30.0f;
+	float OrthoHeight = 0.0f;
+	float NearPlane = 25.0f;
+	float FarPlane = lcCamera::DefaultFarPlane;
 };

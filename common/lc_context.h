@@ -124,6 +124,7 @@ private:
 	QSurface* mSurface;
 	GLint mDrawFramebuffer = 0;
 	GLint mReadFramebuffer = 0;
+	GLint mViewport[4];
 	bool mSeparateFramebuffers = false;
 };
 

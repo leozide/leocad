@@ -179,14 +179,6 @@ public:
 		return mWorldView;
 	}
 
-	lcMatrix44 GetWorldViewAtStep(lcStep Step) const
-	{
-		if (IsSimple())
-			return mWorldView;
-
-		return CalculateWorldView(GetPositionAtStep(Step), GetTargetPositionAtStep(Step), GetUpVectorAtStep(Step));
-	}
-
 	lcVector3 GetPositionAtStep(lcStep Step) const
 	{
 		return mPosition.GetValue(Step);
@@ -205,14 +197,6 @@ public:
 	float GetOrthoHeight() const
 	{
 		return CalculateOrthoHeight(mPosition, mTargetPosition);
-	}
-
-	float GetOrthoHeightAtStep(lcStep Step) const
-	{
-		if (IsSimple())
-			return GetOrthoHeight();
-
-		return CalculateOrthoHeight(GetPositionAtStep(Step), GetTargetPositionAtStep(Step));
 	}
 
 	lcCameraParameters GetParameters() const;

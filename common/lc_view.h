@@ -324,7 +324,7 @@ public:
 	QImage RenderToImage(lcRenderTarget& Target, bool* MissingAssets) const;
 	QImage RenderToImageAtStep(lcRenderTarget& Target, lcStep Step) const;
 	static QImage RenderModelToImageAtStep(lcContext* Context, const lcModel& Model, const lcCamera& Camera, lcRenderTarget& Target, lcStep Step, const lcBackgroundOptions& Background);
-	std::vector<QImage> GetStepImages(lcStep Start, lcStep End) const;
+	QImage GetStepImage(lcStep Step) const;
 	lcResult<void> SaveStepImages(const QString& BaseName, bool AddStepSuffix, lcStep Start, lcStep End, std::function<void(const QString&)> ProgressCallback) const;
 
 	lcContext* mContext = nullptr;

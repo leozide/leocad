@@ -824,34 +824,21 @@ bool lcView::PrepareStepImageTarget(lcRenderTarget& Target) const
 	return QOpenGLContext::currentContext() == mContext->GetGLContext() && Target.Initialize(mWidth, mHeight);
 }
 
-std::vector<QImage> lcView::GetStepImages(lcStep Start, lcStep End) const
+QImage lcView::GetStepImage(lcStep Step) const
 {
-	std::vector<QImage> Images;
-
-	if (!mModel || End < Start)
-		return Images;
+	if (!mModel)
+		return QImage();
 
 	lcRenderTarget Target;
-	bool RenderFailed = !PrepareStepImageTarget(Target);
+	QImage Image;
 
-	for (quint64 Step = Start; !RenderFailed && Step <= End; Step++)
-	{
-		QImage Image = RenderToImageAtStep(Target, static_cast<lcStep>(Step));
+	if (PrepareStepImageTarget(Target))
+		Image = RenderToImageAtStep(Target, Step);
 
-		if (Image.isNull())
-		{
-			RenderFailed = true;
-			Images.clear();
-			break;
-		}
-
-		Images.emplace_back(std::move(Image));
-	}
-
-	if (RenderFailed && gMainWindow)
+	if (Image.isNull() && gMainWindow)
 		QMessageBox::warning(gMainWindow, tr("Create Step Images"), tr("Error creating images."));
 
-	return Images;
+	return Image;
 }
 
 lcResult<void> lcView::SaveStepImages(const QString& BaseName, bool AddStepSuffix, lcStep Start, lcStep End, std::function<void(const QString&)> ProgressCallback) const

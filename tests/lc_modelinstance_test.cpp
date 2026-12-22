@@ -4716,13 +4716,13 @@ void lcModelInstanceTests::DocumentSaveUsesFinalKeyedPose()
 	{
 		QCOMPARE(Child->GetCurrentStep(), SelectedStep);
 		QCOMPARE(Keyed->GetWorldMatrix(), CachedWorld);
-		QCOMPARE(Camera->GetWorldView(), Camera->GetWorldViewAtStep(SelectedStep));
+		QCOMPARE(Camera->GetWorldView(), Camera->GetParametersAtStep(SelectedStep).ViewMatrix);
 		const lcMatrix44 CachedLightWorld = Light->GetWorldMatrix();
 		QFile SavedFile(Directory.filePath(Name));
 		QVERIFY(Document.Save(SavedFile.fileName()));
 		QCOMPARE(Child->GetCurrentStep(), SelectedStep);
 		QCOMPARE(Keyed->GetWorldMatrix(), CachedWorld);
-		QCOMPARE(Camera->GetWorldView(), Camera->GetWorldViewAtStep(SelectedStep));
+		QCOMPARE(Camera->GetWorldView(), Camera->GetParametersAtStep(SelectedStep).ViewMatrix);
 		QCOMPARE(Light->GetWorldMatrix(), CachedLightWorld);
 		QVERIFY(SavedFile.open(QIODevice::ReadOnly));
 		const QByteArray Saved = SavedFile.readAll();
@@ -4864,14 +4864,12 @@ void lcModelInstanceTests::StepImagesAndZoomRestoreModelSteps()
 		const QScopedValueRollback<bool> RestoreFade(Preferences.mFadeSteps, false);
 		const QScopedValueRollback<bool> RestoreGrid(Preferences.mDrawGridLines, true);
 		const lcView& NestedView = *View;
-		const std::vector<QImage> GridEnabled = NestedView.GetStepImages(1, 2);
-		QCOMPARE(GridEnabled.size(), size_t(2));
-		QCOMPARE(GridEnabled.front(), GridEnabled.back());
+		const QImage GridEnabled = NestedView.GetStepImage(1);
+		QVERIFY(!GridEnabled.isNull());
+		QCOMPARE(GridEnabled, NestedView.GetStepImage(2));
 
 		Preferences.mDrawGridLines = false;
-		const std::vector<QImage> GridDisabled = NestedView.GetStepImages(1, 1);
-		QCOMPARE(GridDisabled.size(), size_t(1));
-		QCOMPARE(GridEnabled.front(), GridDisabled.front());
+		QCOMPARE(GridEnabled, NestedView.GetStepImage(1));
 		QCOMPARE(Child->GetCurrentStep(), lcStep(1));
 		QCOMPARE(Leaf->GetWorldMatrix(), ChildWorld);
 		QCOMPARE(Camera->GetWorldView(), CameraWorldView);
@@ -4921,24 +4919,22 @@ void lcModelInstanceTests::StepImagesAndZoomRestoreModelSteps()
 			QCOMPARE(QSize(StepView.GetWidth(), StepView.GetHeight()), TiledSize);
 		};
 
-		const std::vector<QImage> Images = ConstStepView.GetStepImages(1, 2);
-		QCOMPARE(Images.size(), size_t(2));
-		QCOMPARE(Images[0].size(), TiledSize);
-		QCOMPARE(Images[1].size(), TiledSize);
-		QVERIFY(Images[0] != Images[1]);
+		const QImage FirstImage = ConstStepView.GetStepImage(1);
+		const QImage SecondImage = ConstStepView.GetStepImage(2);
+		QCOMPARE(FirstImage.size(), TiledSize);
+		QCOMPARE(SecondImage.size(), TiledSize);
+		QVERIFY(FirstImage != SecondImage);
 		CheckTransientState();
 
-		const std::vector<QImage> Final = ConstStepView.GetStepImages(LC_STEP_MAX, LC_STEP_MAX);
-		QCOMPARE(Final.size(), size_t(1));
-		QCOMPARE(Final.front(), Images.back());
+		const QImage Final = ConstStepView.GetStepImage(LC_STEP_MAX);
+		QCOMPARE(Final, SecondImage);
 
 		const QString FinalPattern = Directory.filePath("const-image-%1.png");
 		QStringList Saved;
 		QVERIFY(ConstStepView.SaveStepImages(FinalPattern, true, LC_STEP_MAX, LC_STEP_MAX, [&](const QString& Path) { Saved.append(Path); }));
 		QCOMPARE(Saved, QStringList{ Directory.filePath("const-image-4294967295.png") });
-		QCOMPARE(QImage(Saved.front()).convertToFormat(Final.front().format()), Final.front());
+		QCOMPARE(QImage(Saved.front()).convertToFormat(Final.format()), Final);
 		QVERIFY(!ConstStepView.SaveStepImages(Directory.filePath("missing/image.png"), false, 2, 2, {}));
-		QVERIFY(ConstStepView.GetStepImages(2, 1).empty());
 		QVERIFY(!ConstStepView.SaveStepImages(FinalPattern, true, 2, 1, {}));
 		const lcModel& ConstChild = *Child;
 		const QImage FirstStep = ConstChild.GetStepImage(64, 64, 1);
@@ -4979,7 +4975,7 @@ void lcModelInstanceTests::StepImagesAndZoomRestoreModelSteps()
 	{
 		const QScopedValueRollback<lcMainWindow*> WithoutWindow(gMainWindow, nullptr);
 		StepView.SetSize(0, 64);
-		QVERIFY(ConstStepView.GetStepImages(2, 2).empty());
+		QVERIFY(ConstStepView.GetStepImage(2).isNull());
 		CheckSteps();
 
 		const QString Frame = Directory.filePath("step-%1.png");
@@ -7941,7 +7937,7 @@ void lcModelInstanceTests::CameraContexts(lcMainWindow* Window, lcView* View, lc
 	const lcCameraParameters SampledNestedCamera = View->GetCameraParametersAtStep(2);
 	QVERIFY(!SameMatrix(CachedNestedCamera.ViewMatrix, ExpectedView));
 	QVERIFY(SameMatrix(SampledNestedCamera.ViewMatrix, ExpectedView));
-	QCOMPARE(SampledNestedCamera.OrthoHeight, BCamera->GetOrthoHeightAtStep(1));
+	QCOMPARE(SampledNestedCamera.OrthoHeight, BCamera->GetParametersAtStep(1).OrthoHeight);
 	QCOMPARE(B->GetCurrentStep(), lcStep(1));
 	QVERIFY(SameMatrix(View->GetWorldViewMatrix(), CachedNestedCamera.ViewMatrix));
 
@@ -8107,6 +8103,15 @@ void lcModelInstanceTests::ThumbnailShading()
 	const auto [SharedId, SharedFlat] = Thumbnails.RequestThumbnail(Model->GetPieceData(), gDefaultColor, 64, 1.0f);
 	QCOMPARE(Id, SharedId);
 	QCOMPARE(Flat.toImage(), SharedFlat.toImage());
+
+	Thumbnails.ReleaseThumbnail(Id);
+	Thumbnails.ReleaseThumbnail(SharedId);
+	const auto [RedrawnId, Redrawn] = Thumbnails.RequestThumbnail(Model->GetPieceData(), gDefaultColor, 64, 1.0f);
+	QVERIFY(RedrawnId != Id);
+	QCOMPARE(Redrawn.toImage(), Flat.toImage());
+	const auto [SmallId, Small] = Thumbnails.RequestThumbnail(Model->GetPieceData(), gDefaultColor, 32, 1.0f);
+	QVERIFY(SmallId != RedrawnId);
+	QCOMPARE(Small.size(), QSize(32, 32));
 
 	int ReadyCount = 0;
 	int InvalidatedCount = 0;
@@ -9036,10 +9041,8 @@ void lcModelInstanceTests::RenderTargetPreservesViewAndGLState()
 
 	for (int Iteration = 0; Iteration < 2; Iteration++)
 	{
-		const std::vector<QImage> Images = View.GetStepImages(1, 2);
-		QCOMPARE(Images.size(), size_t(2));
-		QCOMPARE(Images.front(), Image);
-		QCOMPARE(Images.back(), Image);
+		QCOMPARE(View.GetStepImage(1), Image);
+		QCOMPARE(View.GetStepImage(2), Image);
 		QCOMPARE(QSize(View.GetWidth(), View.GetHeight()), Size);
 		QVERIFY(View.GetProjectionMatrix() == ViewportProjection);
 		CheckRenderState();
@@ -9052,7 +9055,7 @@ void lcModelInstanceTests::RenderTargetPreservesViewAndGLState()
 
 	const QScopedValueRollback<lcMainWindow*> WithoutWindow(gMainWindow, nullptr);
 	View.SetSize(0, Size.height());
-	QVERIFY(View.GetStepImages(1, 2).empty());
+	QVERIFY(View.GetStepImage(1).isNull());
 	QCOMPARE(QSize(View.GetWidth(), View.GetHeight()), QSize(0, Size.height()));
 	CheckRenderState();
 
@@ -9228,7 +9231,7 @@ void lcModelInstanceTests::TransformSampling()
 	Camera.SetUpVector(Up, 4, true);
 	Camera.UpdatePosition(1);
 	const lcMatrix44 CameraCached = Camera.GetWorldView();
-	const lcMatrix44 CameraSample = Camera.GetWorldViewAtStep(5);
+	const lcMatrix44 CameraSample = Camera.GetParametersAtStep(5).ViewMatrix;
 	QVERIFY(Camera.GetTargetPositionAtStep(3) == lcVector3(0, 0, 0));
 	QVERIFY(Camera.GetTargetPositionAtStep(5) == Target);
 	QVERIFY(Camera.GetUpVectorAtStep(3) == lcVector3(0, 0, 1));
@@ -9236,7 +9239,7 @@ void lcModelInstanceTests::TransformSampling()
 	QVERIFY(Camera.GetWorldView() == CameraCached);
 	Camera.UpdatePosition(5);
 	QVERIFY(Camera.GetWorldView() == CameraSample);
-	QVERIFY(Camera.GetWorldViewAtStep(1) == CameraCached);
+	QVERIFY(Camera.GetParametersAtStep(1).ViewMatrix == CameraCached);
 
 	lcCamera SimpleCamera(true, First, lcVector3(0, 0, 0));
 	SimpleCamera.CopyPosition(&Camera);
@@ -9254,7 +9257,7 @@ void lcModelInstanceTests::TransformSampling()
 	QVERIFY(SimplePosition == Last);
 	QVERIFY(SimpleCamera.GetTargetPositionAtStep(1) == Target);
 	QVERIFY(SimpleCamera.GetUpVectorAtStep(1) == Up);
-	QVERIFY(SimpleCamera.GetWorldViewAtStep(1) == SimpleCached);
+	QVERIFY(SimpleCamera.GetParametersAtStep(1).ViewMatrix == SimpleCached);
 	QVERIFY(SimpleCamera.GetWorldView() == SimpleCached);
 
 	const lcVector3 NewPosition(12, 24, 36);
@@ -9270,7 +9273,7 @@ void lcModelInstanceTests::TransformSampling()
 	QVERIFY(SimpleCamera.GetTargetPositionAtStep(1) == NewTarget);
 	QVERIFY(SimpleCamera.GetUpVectorAtStep(1) == NewUp);
 	SimpleCamera.UpdatePosition(8);
-	QVERIFY(SimpleCamera.GetWorldViewAtStep(1) == SimpleCamera.GetWorldView());
+	QVERIFY(SimpleCamera.GetParametersAtStep(1).ViewMatrix == SimpleCamera.GetWorldView());
 
 	const lcMatrix33 LightRotation = lcMatrix33RotationX(LC_PI / 2.0f);
 	for (lcLightType Type : { lcLightType::Point, lcLightType::Directional })

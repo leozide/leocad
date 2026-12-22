@@ -2,7 +2,6 @@
 #include "lc_thumbnailmanager.h"
 #include "lc_library.h"
 #include "lc_piecedata.h"
-#include "lc_rendertarget.h"
 #include "lc_view.h"
 #include "lc_model.h"
 #include "piece.h"
@@ -24,6 +23,7 @@ lcThumbnailManager::~lcThumbnailManager()
 
 void lcThumbnailManager::Clear()
 {
+	mRenderTarget = lcRenderTarget();
 	mView.reset();
 	mModel.reset();
 	mPendingGeneratedModels.clear();
@@ -335,9 +335,6 @@ void lcThumbnailManager::DrawThumbnail(lcPartThumbnailId ThumbnailId, lcPartThum
 	const int Width = Thumbnail.Size * 2 * Thumbnail.DeviceScale;
 	const int Height = Thumbnail.Size * 2 * Thumbnail.DeviceScale;
 
-	if (mView && (mView->GetWidth() != Width || mView->GetHeight() != Height))
-		mView.reset();
-
 	if (!mView)
 	{
 		if (!mModel)
@@ -345,9 +342,9 @@ void lcThumbnailManager::DrawThumbnail(lcPartThumbnailId ThumbnailId, lcPartThum
 		mView = std::unique_ptr<lcView>(new lcView(lcViewType::PartsList, mModel.get()));
 
 		mView->SetOffscreenContext();
-		mView->SetSize(Width, Height);
 	}
 
+	mView->SetSize(Width, Height);
 	mView->SetBackgroundOptions({ lcBackgroundMode::Transparent });
 
 	lcPieceData* PieceData = Thumbnail.PieceData;
@@ -382,17 +379,19 @@ void lcThumbnailManager::DrawThumbnail(lcPartThumbnailId ThumbnailId, lcPartThum
 
 	mView->MakeCurrent();
 
-	lcRenderTarget Target;
+	if (mRenderTarget.GetImageSize() != QSize(Width, Height))
+		mRenderTarget = lcRenderTarget();
 
-	if (!Target.Initialize(Width, Height))
+	if (!mRenderTarget.Initialize(Width, Height))
 	{
+		mRenderTarget = lcRenderTarget();
 		mView.reset();
 		DrawFailedThumbnail(ThumbnailId, Thumbnail);
 		return;
 	}
 
 	bool MissingAssets;
-	QImage Image = mView->RenderToImage(Target, &MissingAssets).convertToFormat(QImage::Format_ARGB32);
+	QImage Image = mView->RenderToImage(mRenderTarget, &MissingAssets).convertToFormat(QImage::Format_ARGB32);
 
 	if (MissingAssets)
 	{

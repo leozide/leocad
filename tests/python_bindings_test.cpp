@@ -3,6 +3,9 @@
 #include "lc_library.h"
 #include "lc_model.h"
 #include "lc_modellistdialog.h"
+#include "camera.h"
+#include "light.h"
+#include "piece.h"
 #include "project.h"
 #include "python/lc_pythonruntime.h"
 
@@ -33,13 +36,72 @@ static void lcPythonEditModelList()
 	Dialog->accept();
 }
 
+static QJsonArray lcPythonTestVector(const lcVector3& Vector)
+{
+	return QJsonArray{ Vector.x, Vector.y, Vector.z };
+}
+
+static bool lcPythonCompareScene(lcPythonRuntime& Runtime, quint64 Namespace, const Project& File)
+{
+	const lcPiece& Piece = *File.GetMainModel()->GetPieces().front();
+	const lcModel& Child = *File.GetActiveModel();
+	const lcCamera& Camera = *Child.GetCameras().front();
+	const lcLight& Light = *Child.GetLights().front();
+	const lcMatrix44 Matrix = Piece.GetWorldMatrixAtStep(File.GetMainModel()->GetCurrentStep());
+	QJsonArray Rows;
+	for (int Row = 0; Row < 4; Row++)
+		Rows.append(QJsonArray{ Matrix[Row][0], Matrix[Row][1], Matrix[Row][2], Matrix[Row][3] });
+
+	const QJsonArray Expected{
+		Piece.GetID(), static_cast<int>(Piece.GetColorCode()), Rows,
+		lcPythonTestVector(Child.GetPieces().front()->GetWorldMatrixAtStep(Child.GetCurrentStep()).GetTranslation()),
+		Camera.GetName(), lcPythonTestVector(Camera.GetPositionAtStep(Child.GetCurrentStep())), lcPythonTestVector(Camera.GetTargetPositionAtStep(Child.GetCurrentStep())),
+		lcPythonTestVector(Camera.GetUpVectorAtStep(Child.GetCurrentStep())), Camera.m_fovy, Camera.GetProjection() == lcCameraProjection::Orthographic,
+		Light.GetName(), QString(Light.GetLightTypeToken()).toLower(),
+		lcPythonTestVector(Light.GetPositionAtStep(Child.GetCurrentStep())), lcPythonTestVector(Light.GetColorAtStep(Child.GetCurrentStep()))
+	};
+
+	QString Output;
+	const lcPythonRuntime::ExecutionResult Result = Runtime.Execute(QStringLiteral("print_scene()"),
+		QStringLiteral("compare.py"), Namespace, [&Output](const QString& Text) { Output += Text; }, {});
+	if (!Result.Succeeded || QJsonDocument::fromJson(Output.toUtf8()).array() != Expected)
+	{
+		qCritical().noquote() << Result.Error << Output << "Expected" << Expected;
+		return false;
+	}
+
+	return true;
+}
+
+static bool lcPythonTestInventory(lcPythonRuntime& Runtime, const Project& File)
+{
+	QFile Script(QStringLiteral(":/inventory.py"));
+	if (!Script.open(QIODevice::ReadOnly))
+		return false;
+
+	QString Output;
+	const lcPythonRuntime::ExecutionResult Result = Runtime.Execute(QString::fromUtf8(Script.readAll()),
+		QStringLiteral("inventory.py"), QStringLiteral("__main__"), [&Output](const QString& Text) { Output += Text; }, {});
+	const QStringList Lines = Output.split(QLatin1Char('\n'));
+	if (!Result.Succeeded || Lines.size() != 11 || Lines[0] != File.GetFileName() + QStringLiteral(" " LC_VERSION_TEXT) ||
+	    Lines[1] != QStringLiteral("Main.ldr 3 0 0") || Lines[2] != QStringLiteral("3001.dat 4 (10.0, 20.0, 30.0)") ||
+	    Lines[5] != QStringLiteral("B.ldr 2 1 1") || Lines[6] != QStringLiteral("3002.dat 1 (10.0, 0.0, 0.0)") ||
+	    Lines[8] != QStringLiteral("C.ldr 1 0 0"))
+	{
+		qCritical().noquote() << Result.Error << Output;
+		return false;
+	}
+
+	return true;
+}
+
 static bool lcPythonTestBindings(lcApplication& Application, const QString& LibraryPath, bool Gui)
 {
 	QTemporaryDir Directory;
 	const QString Mpd = Directory.filePath(QStringLiteral("\u6a21\u578b.mpd"));
 	const QString Single = Directory.filePath(QStringLiteral("single.ldr"));
 	if (!Directory.isValid() || !lcPythonWriteFixture(Single, "0 Single\n") ||
-	    !lcPythonWriteFixture(Mpd, "0 FILE Main.ldr\n0 Main\n0 FILE B.ldr\n0 B\n0 FILE C.ldr\n0 C\n0 NOFILE\n"))
+	    !QFile::copy(QStringLiteral(":/python_scene.mpd"), Mpd))
 		return false;
 
 	lcPythonRuntime& Runtime = *Application.GetPythonRuntime();
@@ -84,10 +146,28 @@ static bool lcPythonTestBindings(lcApplication& Application, const QString& Libr
 	if (!Run(QStringLiteral("check_mpd()")))
 		return false;
 
+	// Reading scene properties must leave the inactive model's editor state unchanged.
+	const lcModel& Inactive = *File.GetModels()[1];
+	const lcStep CurrentStep = Inactive.GetCurrentStep();
+	const lcVector3 LightPosition = Inactive.GetLights().front()->GetPosition();
+	if (!Run(QStringLiteral("check_scene()")) || !lcPythonTestInventory(Runtime, File) ||
+	    Inactive.GetCurrentStep() != CurrentStep || Inactive.GetLights().front()->GetPosition().x != LightPosition.x)
+		return false;
+
 	File.SetActiveModel(1, Gui);
 	File.MarkAsModified();
-	if (!Run(QStringLiteral("check_selection()")))
+	if (!Run(QStringLiteral("check_selection()")) || !lcPythonCompareScene(Runtime, Namespace, File))
 		return false;
+
+	lcLight& Light = *File.GetActiveModel()->GetLights().front();
+	const lcLightType OriginalType = Light.GetLightType();
+	for (int Index = 0; Index < static_cast<int>(lcLightType::Count); Index++)
+	{
+		Light.SetLightType(static_cast<lcLightType>(Index));
+		if (!lcPythonCompareScene(Runtime, Namespace, File))
+			return false;
+	}
+	Light.SetLightType(OriginalType);
 
 	QFile Example(QStringLiteral(":/list_models.py"));
 	if (!Example.open(QIODevice::ReadOnly))
@@ -111,14 +191,40 @@ static bool lcPythonTestBindings(lcApplication& Application, const QString& Libr
 
 	if (Gui)
 	{
-		File.GetActiveModel()->SetCurrentStep(2);
-		if (!Run(QStringLiteral("assert child.current_step == 2")))
+		lcModel& Child = *File.GetActiveModel();
+		Child.SetCurrentStep(2, true);
+		if (!Run(QStringLiteral("check_step(2)")) || !lcPythonCompareScene(Runtime, Namespace, File))
+			return false;
+
+		const lcObjectId PieceId = Child.GetPieces().front()->GetId();
+		const lcObjectId CameraId = Child.GetCameras().front()->GetId();
+		const lcObjectId LightId = Child.GetLights().front()->GetId();
+		Child.SetSelectionAndFocusAction({ Child.GetPieces().front().get(), Child.GetCameras().front().get(),
+			Child.GetLights().front().get() }, nullptr, LC_OBJECT_SECTION_INVALID, lcSelectionMode::Single);
+		Child.DeleteSelectedObjects();
+		if (!Run(QStringLiteral("check_deleted()")))
+			return false;
+
+		Child.UndoAction();
+		if (!Run(QStringLiteral("check_undo()")) || Child.GetPieces().front()->GetId() != PieceId ||
+		    Child.GetCameras().front()->GetId() != CameraId || Child.GetLights().front()->GetId() != LightId)
+			return false;
+
+		Child.RedoAction();
+		if (!Run(QStringLiteral("check_redo()")))
 			return false;
 
 		File.SetActiveModel(2, true);
 		QTimer::singleShot(0, lcPythonEditModelList);
 		File.ShowModelListDialog();
 		if (!Run(QStringLiteral("check_model_list()")))
+			return false;
+
+		File.SetActiveModel(1, true);
+		lcModel& Source = *File.GetActiveModel();
+		Source.SetSelectionAndFocusAction({ Source.GetPieces().front().get() }, nullptr, LC_PIECE_SECTION_POSITION, lcSelectionMode::Single);
+		Source.MoveSelectionToModel(&Child);
+		if (!Run(QStringLiteral("check_transfer()")))
 			return false;
 	}
 	else

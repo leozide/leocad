@@ -97,6 +97,9 @@ int main(int argc, char** argv)
 			"assert os.getcwd() not in sys.path\n"
 			"assert __name__ == 'test_namespace'\n"
 			"assert __file__ == 'runtime_bootstrap_test.py'\n"
+			"import test_namespace\n"
+			"assert globals() is vars(test_namespace)\n"
+			"original_main = sys.modules['__main__']\n"
 			"assert leocad.API_VERSION == 1\n"
 			"assert leocad.__version__\n"
 			"assert issubclass(leocad.InvalidHandleError, leocad.Error)\n"
@@ -138,6 +141,46 @@ int main(int argc, char** argv)
 		if (!Result.Succeeded)
 			qCritical().noquote() << Result.Error;
 		Passed &= lcPythonCheck(Result.Succeeded, "isolated bootstrap or native extension import failed");
+
+		Result = Runtime.Execute(QStringLiteral(
+			"import pickle\n"
+			"class Part:\n"
+			"    pass\n"),
+			QStringLiteral("runtime_define_part.py"), Namespace, Stdout, Stderr);
+		Passed &= lcPythonCheck(Result.Succeeded, "could not define a class in a persistent module");
+		Result = Runtime.Execute(QStringLiteral(
+			"assert sys.modules[__name__] is test_namespace\n"
+			"assert isinstance(pickle.loads(pickle.dumps(Part())), Part)\n"),
+			QStringLiteral("runtime_persistent_pickle.py"), Namespace, Stdout, Stderr);
+		Passed &= lcPythonCheck(Result.Succeeded && Result.InterpreterStateRestored,
+		                        "persistent module identity or pickling failed");
+
+		Result = Runtime.Execute(QStringLiteral(
+			"import __main__, pickle, sys\n"
+			"assert 'test_namespace' not in sys.modules\n"
+			"assert globals() is vars(__main__)\n"
+			"class Part:\n"
+			"    pass\n"
+			"assert isinstance(pickle.loads(pickle.dumps(Part())), Part)\n"),
+			QStringLiteral("runtime_main_pickle.py"), QStringLiteral("__main__"), Stdout, Stderr);
+		Passed &= lcPythonCheck(Result.Succeeded && Result.InterpreterStateRestored,
+		                        "fresh __main__ import or pickling failed");
+		Result = Runtime.Execute(QStringLiteral("assert sys.modules['__main__'] is original_main"),
+		                         QStringLiteral("runtime_main_restored.py"), Namespace, Stdout, Stderr);
+		Passed &= lcPythonCheck(Result.Succeeded, "successful execution replaced the original __main__ module");
+
+		Result = Runtime.Execute(QStringLiteral(
+			"import __main__, sys\n"
+			"assert 'Part' not in globals()\n"
+			"sys.modules['__main__'] = None\n"
+			"raise ValueError('module replaced')\n"),
+			QStringLiteral("runtime_main_exception.py"), QStringLiteral("__main__"), Stdout, Stderr);
+		Passed &= lcPythonCheck(!Result.Succeeded && Result.InterpreterStateRestored &&
+		                        Result.Error.contains(QStringLiteral("module replaced")),
+		                        "fresh execution did not unwind after replacing __main__");
+		Result = Runtime.Execute(QStringLiteral("assert sys.modules['__main__'] is original_main"),
+		                         QStringLiteral("runtime_main_restored.py"), Namespace, Stdout, Stderr);
+		Passed &= lcPythonCheck(Result.Succeeded, "exception handling replaced the original __main__ module");
 
 		Output.clear();
 		Result = Runtime.Execute(
@@ -234,10 +277,11 @@ int main(int argc, char** argv)
 			"import sys\n"
 			"saved_stdout, saved_stderr, saved_argv = sys.stdout, sys.stderr, sys.argv\n"
 			"del sys.stdout, sys.stderr, sys.argv\n"
+			"del sys.modules[__name__]\n"
 			"raise ValueError('streams removed')\n"),
 			QStringLiteral("runtime_stream_restore_test.py"), Namespace, Stdout, Stderr);
 		Passed &= lcPythonCheck(!Result.Succeeded && Result.InterpreterStateRestored,
-		                "deleted sys entries were not restored");
+		                "deleted interpreter entries were not restored correctly");
 		Result = Runtime.Execute(QStringLiteral("print('callback failure')"),
 		                         QStringLiteral("runtime_callback_test.py"), Namespace,
 		                         [](const QString&) { throw std::runtime_error("callback failed"); }, Stderr);

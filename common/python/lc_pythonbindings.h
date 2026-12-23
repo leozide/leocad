@@ -1,7 +1,7 @@
 #pragma once
 
 #include "lc_pythonprivate.h"
-#include "lc_pythonlifetime.h"
+#include "lc_handletarget.h"
 #include "lc_pythonruntime.h"
 
 class Project;
@@ -21,7 +21,7 @@ class lcPythonHandle
 {
 public:
 	explicit lcPythonHandle(T& Object)
-		: mObject(&Object), mLifetime(Object.GetPythonLifetime())
+		: mObject(&Object), mLifetime(Object.GetHandleLifetime())
 	{
 	}
 
@@ -43,11 +43,14 @@ public:
 
 private:
 	T* mObject;
-	std::weak_ptr<lcPythonLifetime> mLifetime;
+	std::weak_ptr<lcHandleTarget::Lifetime> mLifetime;
 };
 
 using lcPythonFile = lcPythonHandle<Project>;
 using lcPythonModel = lcPythonHandle<lcModel>;
 
+void lcPythonRegisterCamera(pybind11::module_& Module);
 void lcPythonRegisterFile(pybind11::module_& Module);
+void lcPythonRegisterLight(pybind11::module_& Module);
 void lcPythonRegisterModel(pybind11::module_& Module);
+void lcPythonRegisterPiece(pybind11::module_& Module);

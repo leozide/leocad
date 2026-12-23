@@ -29,12 +29,15 @@ contains(CONFIG, python) {
 	include(common/python/python.pri)
 	DEFINES += LC_PYTHON_DOCUMENT_BINDINGS
 	SOURCES += \
+		common/python/lc_pythoncamera.cpp \
 		common/python/lc_pythonfile.cpp \
+		common/python/lc_pythonlight.cpp \
 		common/python/lc_pythonmodel.cpp \
+		common/python/lc_pythonpiece.cpp \
 		common/python/lc_pythonruntime.cpp
 	HEADERS += \
 		common/python/lc_pythonbindings.h \
-		common/python/lc_pythonlifetime.h \
+		common/python/lc_pythonobjecthandle.h \
 		common/python/lc_pythonprivate.h \
 		common/python/lc_pythonruntime.h
 }
@@ -337,6 +340,7 @@ HEADERS += \
 	common/lc_glextensions.h \
 	common/lc_global.h \
 	common/lc_groupdialog.h \
+	common/lc_handletarget.h \
 	common/lc_htmldialog.h \
 	common/lc_http.h \
 	common/lc_imagedialog.h \
@@ -429,9 +433,9 @@ contains(CONFIG, python_close_test)|contains(CONFIG, python_bindings_test) {
 	contains(CONFIG, python_bindings_test) {
 		TARGET = leocad_python_bindings_test
 		SOURCES += tests/python_bindings_test.cpp
-		python_tests.files = tests/python_bindings.py
+		python_tests.files = tests/python_bindings.py tests/python_scene.mpd
 		python_tests.base = tests
-		python_examples.files = resources/python/list_models.py
+		python_examples.files = resources/python/inventory.py resources/python/list_models.py
 		python_examples.base = resources/python
 		RESOURCES += python_tests python_examples
 	} else {

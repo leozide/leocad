@@ -36,6 +36,11 @@ lcLight::lcLight(const lcVector3& Position, lcLightType LightType)
 	lcLight::UpdatePosition(1);
 }
 
+QLatin1String lcLight::GetLightTypeToken() const
+{
+	return gLightTypes.at(static_cast<size_t>(mLightType));
+}
+
 QString lcLight::GetLightTypeString(lcLightType LightType)
 {
 	switch (LightType)
@@ -143,7 +148,7 @@ void lcLight::SaveLDraw(QTextStream& Stream) const
 		break;
 	}
 
-	Stream << QLatin1String("0 !LEOCAD LIGHT TYPE ") << gLightTypes[static_cast<int>(mLightType)] << QLatin1String(" NAME ") << mName << LineEnding;
+	Stream << QLatin1String("0 !LEOCAD LIGHT TYPE ") << GetLightTypeToken() << QLatin1String(" NAME ") << mName << LineEnding;
 }
 
 void lcLight::CreateName(const std::vector<std::unique_ptr<lcLight>>& Lights)

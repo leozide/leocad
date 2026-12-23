@@ -107,6 +107,7 @@ public:
 		return mLightType;
 	}
 
+	QLatin1String GetLightTypeToken() const;
 	bool SetLightType(lcLightType LightType);
 
 	quint32 GetAllowedTransforms() const override
@@ -175,6 +176,11 @@ public:
 		return mWorldMatrix.GetTranslation();
 	}
 
+	lcVector3 GetPositionAtStep(lcStep Step) const
+	{
+		return mPosition.GetValue(Step);
+	}
+
 	lcVector3 GetDirection() const
 	{
 		return -lcVector3(mWorldMatrix[2]);
@@ -214,6 +220,11 @@ public:
 	lcVector3 GetColor() const
 	{
 		return mColor;
+	}
+
+	lcVector3 GetColorAtStep(lcStep Step) const
+	{
+		return mColor.GetValue(Step);
 	}
 
 	bool SetPOVRayFadeDistance(float Distance, lcStep Step, bool AddKey);

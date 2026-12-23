@@ -1,5 +1,6 @@
 """Fixture tests for the development runtime layout staging helper."""
 
+import json
 from pathlib import Path
 import shutil
 import tempfile
@@ -30,6 +31,8 @@ class StageRuntimeTest(unittest.TestCase):
 
     def run_stage(self, target, destination):
         target_root = stage_runtime.prepare_python.OUTPUT / target
+        if target_root.exists():
+            shutil.rmtree(str(target_root))
         shutil.copytree(str(self.runtime), str(target_root / "runtime"), symlinks=True)
         shutil.copytree(
             str(self.licenses), str(target_root / "licenses"), symlinks=True
@@ -76,9 +79,13 @@ class StageRuntimeTest(unittest.TestCase):
         )
 
     def test_windows_runtime_is_staged_beside_application(self):
-        (self.runtime / "python313.dll").write_text("dll", encoding="utf-8")
+        library = self.runtime / "python313.dll"
+        library.write_text("dll", encoding="utf-8")
         (self.runtime / "python313._pth").touch()
         (self.runtime / "python.exe").touch()
+        (self.runtime / "DLLs").mkdir()
+        old_extension = self.runtime / "DLLs" / "obsolete.pyd"
+        old_extension.write_text("obsolete", encoding="utf-8")
         with zipfile.ZipFile(str(self.runtime / "python313.zip"), "w") as archive:
             archive.writestr("encodings/__init__.py", "")
             archive.writestr("codeop.py", "")
@@ -92,6 +99,15 @@ class StageRuntimeTest(unittest.TestCase):
         self.assertFalse((destination / "python313._pth").exists())
         self.assertFalse((destination / "python.exe").exists())
         self.assertTrue((destination / "licenses/python/python-license.txt").is_file())
+
+        saved_file = destination / "DLLs" / "app.dll"
+        saved_file.write_text("app", encoding="utf-8")
+        library.write_text("updated", encoding="utf-8")
+        old_extension.unlink()
+        self.run_stage("windows-x86_64", destination)
+        self.assertEqual((destination / library.name).read_text(encoding="utf-8"), "updated")
+        self.assertFalse((destination / "DLLs" / old_extension.name).exists())
+        self.assertEqual(saved_file.read_text(encoding="utf-8"), "app")
 
     def test_linux_runtime_is_staged_under_usr_lib(self):
         (self.runtime / "libpython3.13.so").write_text("so", encoding="utf-8")
@@ -109,6 +125,14 @@ class StageRuntimeTest(unittest.TestCase):
         )
         self.assertTrue(license_path.is_file())
 
+        saved_file = destination / "usr/lib/leocad.so"
+        saved_file.write_text("app", encoding="utf-8")
+        dbm_extension.unlink()
+        self.run_stage("linux-x86_64", destination)
+        self.assertFalse((extension_dir / dbm_extension.name).exists())
+        self.assertEqual(saved_file.read_text(encoding="utf-8"), "app")
+        self.assert_minimal_zip(destination / "usr/lib/python3.13.zip")
+
     def test_macos_runtime_uses_frameworks_and_resources(self):
         (self.runtime / "libpython3.13.dylib").write_text("dylib", encoding="utf-8")
         dbm_extension, tkinter_extension = self.make_stdlib()
@@ -122,6 +146,44 @@ class StageRuntimeTest(unittest.TestCase):
         self.assertFalse((destination / "Resources/python/libtcl9.0.dylib").exists())
         license_path = destination / "Resources/licenses/python/python-license.txt"
         self.assertTrue(license_path.is_file())
+
+        saved_file = destination / "Resources/licenses/python/app-license.txt"
+        saved_file.write_text("app", encoding="utf-8")
+        (self.licenses / "python-license.txt").unlink()
+        dbm_extension.unlink()
+        self.run_stage("macos-arm64", destination)
+        self.assertFalse((extension_dir / dbm_extension.name).exists())
+        self.assertFalse(license_path.exists())
+        self.assertEqual(saved_file.read_text(encoding="utf-8"), "app")
+
+    def test_restaging_does_not_follow_linked_directories(self):
+        self.make_stdlib()
+        destination = self.root / "AppDir"
+        self.run_stage("linux-x86_64", destination)
+        moved_directory = self.root / "other-library"
+        library = destination / "usr/lib"
+        library.rename(moved_directory)
+        try:
+            library.symlink_to(moved_directory, target_is_directory=True)
+        except (NotImplementedError, OSError):
+            self.skipTest("Directory symlinks are unavailable")
+
+        with self.assertRaisesRegex(ValueError, "not a regular directory"):
+            self.run_stage("linux-x86_64", destination)
+        self.assert_minimal_zip(moved_directory / "python3.13.zip")
+
+    def test_restaging_rejects_paths_outside_the_destination(self):
+        self.make_stdlib()
+        destination = self.root / "AppDir"
+        destination.mkdir()
+        saved_file = self.root / "app-file"
+        saved_file.write_text("app", encoding="utf-8")
+        manifest = destination / stage_runtime.STAGE_MANIFEST
+        manifest.write_text(json.dumps(["../app-file"]), encoding="utf-8")
+
+        with self.assertRaisesRegex(ValueError, "Invalid path in staging manifest"):
+            self.run_stage("linux-x86_64", destination)
+        self.assertEqual(saved_file.read_text(encoding="utf-8"), "app")
 
 
 if __name__ == "__main__":

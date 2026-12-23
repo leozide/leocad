@@ -1,5 +1,6 @@
 #pragma once
 
+#include "lc_handletarget.h"
 #include "lc_math.h"
 #include "lc_objectproperty.h"
 
@@ -59,7 +60,7 @@ struct lcObjectBoxTest
 
 #define LC_OBJECT_SECTION_INVALID 0xffffffff
 
-class lcObject
+class lcObject : public lcHandleTarget
 {
 public:
 	lcObject(lcObjectType ObjectType);

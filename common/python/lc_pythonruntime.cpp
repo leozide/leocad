@@ -2,12 +2,18 @@
 #include "lc_pythonruntime.h"
 #include "lc_pythonbindings.h"
 
+struct lcPythonNamespace
+{
+	pybind11::str Name;
+	pybind11::module_ Module;
+};
+
 class lcPythonRuntimePrivate
 {
 public:
 	PyThreadState* ThreadState = nullptr;
 	pybind11::object OutputWriterType;
-	std::map<quint64, pybind11::dict> Namespaces;
+	std::map<quint64, lcPythonNamespace> Namespaces;
 };
 
 // Restore the original sys entries even when setup or exception reporting fails.
@@ -62,6 +68,54 @@ public:
 private:
 	PyObject* mSysDict;
 	pybind11::object mPrevious[3];
+	bool mRestored = false;
+	bool mSucceeded = false;
+};
+
+class lcPythonModuleGuard
+{
+public:
+	explicit lcPythonModuleGuard(const lcPythonNamespace& Namespace)
+		: mModules(PyImport_GetModuleDict()), mName(Namespace.Name)
+	{
+		PyObject* Previous = PyDict_GetItemWithError(mModules, mName.ptr());
+		if (Previous)
+			mPrevious = pybind11::reinterpret_borrow<pybind11::object>(Previous);
+		else if (PyErr_Occurred())
+			throw pybind11::error_already_set();
+
+		if (PyDict_SetItem(mModules, mName.ptr(), Namespace.Module.ptr()) < 0)
+			throw pybind11::error_already_set();
+	}
+
+	~lcPythonModuleGuard()
+	{
+		Restore();
+	}
+
+	bool Restore() noexcept
+	{
+		if (mRestored)
+			return mSucceeded;
+
+		PyObject* ErrorType;
+		PyObject* ErrorValue;
+		PyObject* ErrorTraceback;
+		PyErr_Fetch(&ErrorType, &ErrorValue, &ErrorTraceback);
+		if (mPrevious)
+			mSucceeded = PyDict_SetItem(mModules, mName.ptr(), mPrevious.ptr()) == 0;
+		else
+			mSucceeded = PyDict_DelItem(mModules, mName.ptr()) == 0 || PyErr_ExceptionMatches(PyExc_KeyError);
+		PyErr_Clear();
+		PyErr_Restore(ErrorType, ErrorValue, ErrorTraceback);
+		mRestored = true;
+		return mSucceeded;
+	}
+
+private:
+	PyObject* mModules;
+	const pybind11::str& mName;
+	pybind11::object mPrevious;
 	bool mRestored = false;
 	bool mSucceeded = false;
 };
@@ -223,6 +277,9 @@ static void lcPythonRegisterLeoCADModule(pybind11::module_& Module)
 	pybind11::register_exception<lcPythonInvalidHandle>(Module, "InvalidHandleError", Error);
 
 #ifdef LC_PYTHON_DOCUMENT_BINDINGS
+	lcPythonRegisterPiece(Module);
+	lcPythonRegisterCamera(Module);
+	lcPythonRegisterLight(Module);
 	lcPythonRegisterModel(Module);
 	lcPythonRegisterFile(Module);
 #endif
@@ -449,11 +506,16 @@ quint64 lcPythonRuntime::CreateNamespace(const QString& Name)
 		throw std::runtime_error(Error.toStdString());
 
 	pybind11::gil_scoped_acquire GIL;
-	pybind11::dict Namespace;
-	Namespace["__name__"] = pybind11::str(Name.toUtf8().constData());
-	Namespace["__builtins__"] = pybind11::module_::import("builtins").attr("__dict__");
+	const QByteArray NameUtf8 = Name.toUtf8();
+	pybind11::str ModuleName(NameUtf8.constData(), NameUtf8.size());
+	PyObject* NewModule = PyModule_NewObject(ModuleName.ptr());
+	if (!NewModule)
+		throw pybind11::error_already_set();
+
+	pybind11::module_ Module = pybind11::reinterpret_steal<pybind11::module_>(NewModule);
+	Module.attr("__builtins__") = pybind11::module_::import("builtins").attr("__dict__");
 	const quint64 NamespaceId = mNextNamespaceId++;
-	mPrivate->Namespaces.emplace(NamespaceId, std::move(Namespace));
+	mPrivate->Namespaces.emplace(NamespaceId, lcPythonNamespace{std::move(ModuleName), std::move(Module)});
 	return NamespaceId;
 }
 
@@ -535,9 +597,10 @@ lcPythonRuntime::ExecutionResult lcPythonRuntime::Execute(const QString& Source,
 		{
 			pybind11::module_ Sys = pybind11::module_::import("sys");
 			lcPythonStreamsGuard StreamsGuard(Sys);
-			pybind11::dict& Namespace = mPrivate->Namespaces.at(NamespaceId);
-
+			const lcPythonNamespace& Namespace = mPrivate->Namespaces.at(NamespaceId);
+			pybind11::dict Globals = pybind11::reinterpret_borrow<pybind11::dict>(PyModule_GetDict(Namespace.Module.ptr()));
 			lcPythonOutputGuard OutputGuard(Stdout, Stderr);
+			lcPythonModuleGuard ModuleGuard(Namespace);
 
 			try
 			{
@@ -547,12 +610,12 @@ lcPythonRuntime::ExecutionResult lcPythonRuntime::Execute(const QString& Source,
 
 				const QByteArray FilenameUtf8 = Filename.toUtf8();
 				const QByteArray SourceUtf8 = Source.toUtf8();
-				Namespace["__file__"] = pybind11::str(FilenameUtf8.constData());
+				Globals["__file__"] = pybind11::str(FilenameUtf8.constData());
 
 				pybind11::object Code = pybind11::module_::import("builtins").attr("compile")(
 					pybind11::str(SourceUtf8.constData(), SourceUtf8.size()),
 					pybind11::str(FilenameUtf8.constData()), "exec");
-				PyObject* EvalResult = PyEval_EvalCode(Code.ptr(), Namespace.ptr(), Namespace.ptr());
+				PyObject* EvalResult = PyEval_EvalCode(Code.ptr(), Globals.ptr(), Globals.ptr());
 				if (!EvalResult)
 					throw pybind11::error_already_set();
 
@@ -569,7 +632,8 @@ lcPythonRuntime::ExecutionResult lcPythonRuntime::Execute(const QString& Source,
 			}
 
 			OutputGuard.Close();
-			Result.InterpreterStateRestored = StreamsGuard.Restore();
+			const bool ModuleRestored = ModuleGuard.Restore();
+			Result.InterpreterStateRestored = StreamsGuard.Restore() && ModuleRestored;
 		}
 		catch (const pybind11::error_already_set& Exception)
 		{

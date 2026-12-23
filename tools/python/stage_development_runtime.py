@@ -6,6 +6,8 @@ import os
 from pathlib import Path
 from pathlib import PurePosixPath
 import shutil
+import stat
+import tempfile
 import zipfile
 
 import prepare_python
@@ -15,6 +17,7 @@ OPTIONAL_COMPONENTS = {
     "tkinter", "turtle", "turtledemo", "venv",
 }
 NATIVE_SUFFIXES = (".dll", ".dylib", ".pyd", ".so")
+STAGE_MANIFEST = ".leocad-python-stage.json"
 
 
 def excluded_module_path(name):
@@ -127,10 +130,7 @@ def copy_contents(source, destination):
             shutil.copy2(str(item), str(target))
 
 
-def stage(target, destination):
-    lock = json.loads(prepare_python.SOURCES.read_text(encoding="utf-8"))
-    source = prepare_python.OUTPUT / target
-    prepare_python.verify_output(source, target, lock)
+def build_layout(target, source, destination):
     runtime = source / "runtime"
     licenses = source / "licenses"
 
@@ -154,6 +154,95 @@ def stage(target, destination):
         license_destination = resources / "licenses" / "python"
 
     copy_contents(licenses, license_destination)
+
+
+def read_staged_files(manifest):
+    if manifest.is_symlink():
+        raise ValueError("Staging manifest is a symbolic link: {}".format(manifest))
+    if not manifest.exists():
+        return set()
+    if not manifest.is_file():
+        raise ValueError("Staging manifest is not a regular file: {}".format(manifest))
+
+    names = json.loads(manifest.read_text(encoding="utf-8"))
+    if not isinstance(names, list):
+        raise ValueError("Invalid staging manifest: {}".format(manifest))
+
+    files = set()
+    for name in names:
+        if not isinstance(name, str) or any(char in name for char in "\\:\0"):
+            raise ValueError("Invalid path in staging manifest: {!r}".format(name))
+        parts = name.split("/")
+        if (any(not part or part in (".", "..") for part in parts) or
+                parts[0].lower() == STAGE_MANIFEST or
+                (os.name == "nt" and any(part.endswith((" ", ".")) for part in parts))):
+            raise ValueError("Invalid path in staging manifest: {!r}".format(name))
+        files.add(Path(*parts))
+    return files
+
+
+def check_stage_directory(directory):
+    try:
+        info = directory.lstat()
+    except FileNotFoundError:
+        return
+    if (not stat.S_ISDIR(info.st_mode) or
+            getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT):
+        raise ValueError("Staging path is not a regular directory: {}".format(directory))
+
+
+def write_staged_files(manifest, temporary, files):
+    names = sorted(path.as_posix() for path in files)
+    temporary.write_text(json.dumps(names, indent=2) + "\n", encoding="utf-8")
+    temporary.replace(manifest)
+
+
+def install_layout(layout, destination):
+    manifest = destination / STAGE_MANIFEST
+    previous_files = read_staged_files(manifest)
+    files = set()
+    directories = set()
+    for path in layout.rglob("*"):
+        relative = path.relative_to(layout)
+        if path.is_dir() and not path.is_symlink():
+            directories.add(relative)
+        else:
+            files.add(relative)
+
+    stale_files = previous_files - files
+    checked_directories = directories | {
+        parent for path in stale_files for parent in path.parents if parent.parts
+    }
+    for relative in sorted(checked_directories):
+        check_stage_directory(destination / relative)
+    for relative in files:
+        path = destination / relative
+        if path.is_dir() and not path.is_symlink():
+            raise ValueError("Staging file would replace a directory: {}".format(path))
+
+    # Record both sets before changing loose files so an interrupted run can be retried.
+    temporary_manifest = layout.parent / STAGE_MANIFEST
+    write_staged_files(manifest, temporary_manifest, previous_files | files)
+    for relative in sorted(stale_files):
+        path = destination / relative
+        if path.is_symlink() or path.is_file():
+            path.unlink()
+    for relative in sorted(directories):
+        (destination / relative).mkdir(exist_ok=True)
+    for relative in sorted(files):
+        (layout / relative).replace(destination / relative)
+    write_staged_files(manifest, temporary_manifest, files)
+
+
+def stage(target, destination):
+    lock = json.loads(prepare_python.SOURCES.read_text(encoding="utf-8"))
+    source = prepare_python.OUTPUT / target
+    prepare_python.verify_output(source, target, lock)
+    destination.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".leocad-python-", dir=str(destination)) as temporary:
+        layout = Path(temporary) / "layout"
+        build_layout(target, source, layout)
+        install_layout(layout, destination)
     print("Staged {} Python runtime at {}".format(target, destination))
 
 

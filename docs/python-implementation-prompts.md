@@ -148,25 +148,33 @@ The [design](python-embedding-plan.md) defines the public API and behavior.
 > switches with old references still in the REPL. Update the stub and
 > document save return values and exceptions.
 
-## 08 — Add one undoable edit transaction
+## 08 — Add automatic undo and optional edit groups
 
 > Requires 07. Inspect lc_model.cpp and lc_modelhistory.cpp. Separate
 > property application from history ownership in SetObjectsProperty
-> without changing existing UI semantics. Implement model.edit(label) as
-> a context manager. Start with Piece.color_code, Camera.name and Light.name.
-> Require a matching active transaction for writes. Reject nesting,
-> cross-model changes, project switching, saving and leocad.exit() during
-> an edit. Roll back on exceptions including SystemExit. Preserve selection,
-> modified state, redo history and keyframes on failure. Batch view updates.
-> Test one undo/redo per batch, no-op edits, invalid values and save/reopen.
+> without changing existing UI semantics. Start with Piece.color_code,
+> Camera.name and Light.name. Each standalone write that changes the model
+> creates one undo entry. Never merge successive standalone writes. Implement
+> model.edit(label) as an optional context manager that groups writes to
+> one model into a single labeled entry. Reject nested blocks, cross-model
+> writes, project switching, saving and leocad.exit() inside a block.
+> Roll back a failed standalone action without undoing earlier actions.
+> Roll back the whole group on an escaping exception including SystemExit.
+> Preserve selection, modified state, redo history and keyframes on failure.
+> Refresh views once per action or group. Test separate and grouped undo/redo
+> for two writes to the same property, failure on the second write in both
+> modes, no-op edits, invalid values and save/reopen.
 > Run existing history tests and add a working recolor example and stubs.
 
 ## 09 — Extend editing to transforms and object lifecycle
 
 > Requires 08. Inspect existing placement, parts lookup, model ownership,
-> camera/view and light creation paths. Specify typed Model methods for
-> adding and removing each object kind and writable transform properties.
-> Document the proposed signatures in the design and stubs. Reuse native
+> camera/view and light creation paths. Implement Model.add_piece,
+> Model.add_submodel and Model.remove_piece as specified in the design.
+> Add typed camera and light creation/removal methods and writable transforms.
+> Apply task 08's standalone and grouped undo rules to every mutation,
+> including a single add_piece call with multiple initial properties.
+> Document signatures in the design and stubs. Reuse native
 > validation and history. Define step and keyframe behavior explicitly.
 > Reject missing parts, cyclic submodels, invalid matrices and foreign
 > handles before mutation. Preserve active views when removing a camera.

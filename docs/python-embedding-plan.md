@@ -87,7 +87,7 @@ on it. Ship a single `leocad.pyi` type stub and example scripts.
 | `leocad` | `__version__` (LeoCAD), `API_VERSION`, `exit()`, `Error`, `InvalidHandleError` | Application and binding runtime |
 | `leocad.File` | `current() -> File \| None`, `path`, `title`, `modified`, `models`, `main_model`, `active_model` | `lcGetActiveProject()`, `Project` |
 | `leocad.Model` | `name`, `current_step`, `pieces`, `cameras`, `lights` | `lcModel` |
-| `leocad.Piece` | `part_id`, `color_code`, `position`, `transform` | `lcPiece` |
+| `leocad.Piece` | `part_id`, `color_code`, `position`, `rotation`, `transform` | `lcPiece` |
 | `leocad.Camera` | `name`, `position`, `target`, `up`, `fov_degrees`, `orthographic` | Model-owned `lcCamera` |
 | `leocad.Light` | `name`, `type`, `position`, `color` | `lcLight` |
 
@@ -109,6 +109,72 @@ properties and arguments, and `UPPER_CASE` for constants.
   LeoCAD coordinates in LDraw units. Document axes and matrix order with a
   translated and rotated brick fixture. Distinguish the part identifier
   (`GetID()`) from the object's internal identity (`GetId()`).
+
+## Planned editing API (tasks 08–09)
+
+Each successful property assignment or model operation that changes the
+document creates its own undo entry by default. Two calls in the same
+script or console command remain independently undoable, even when they
+change the same property. A later exception leaves earlier entries intact.
+
+```python
+brick = model.add_piece("3001.dat", color_code=4, position=(0, 0, 0))
+brick.color_code = 14
+```
+
+The first Undo restores color 4. The second removes the brick.
+Use the optional `model.edit(label)` block to group changes to one model
+under a single undo label.
+
+```python
+with model.edit("Build row"):
+    for column in range(5):
+        model.add_piece("3001.dat", color_code=4, position=(80 * column, 0, 0))
+```
+
+An exception escaping the block, including `SystemExit`, rolls back the
+whole group. A failed standalone operation rolls back only that operation.
+Failed and no-op edits leave undo and redo history unchanged. Reject nested
+blocks, writes to another model, project changes, saving and `leocad.exit()`
+while a block is open.
+
+Task 08 starts with `Piece.color_code`, `Camera.name` and `Light.name`.
+Further writable properties include model names, piece position, rotation
+and transform, camera position, target, up vector and field of view, and
+light position and color. Changing the current step or active model is
+navigation and creates no document undo entry. Collections stay read-only.
+
+Task 09 adds these methods to `Model`. Creation returns a live handle to
+a model-owned piece. Use the same undo rules for creation, removal and transforms.
+
+```python
+def add_piece(
+    self,
+    part_id: str,
+    *,
+    color_code: int = 16,
+    position: Vector3 = (0, 0, 0),
+    rotation: Matrix3 | None = None,
+    step: int | None = None,
+) -> Piece: ...
+
+def add_submodel(
+    self,
+    model: Model,
+    *,
+    color_code: int = 16,
+    position: Vector3 = (0, 0, 0),
+    rotation: Matrix3 | None = None,
+    step: int | None = None,
+) -> Piece: ...
+
+def remove_piece(self, piece: Piece) -> None: ...
+```
+
+`Vector3` is a model-local triple in LDraw units. `Matrix3` is a 3×3
+rotation matrix. The defaults use LDraw color 16, identity rotation and
+the model's current step as the first visible step. A submodel reference
+must target a model in the same file and must not create a cycle.
 
 ## Which file is active?
 
@@ -201,15 +267,15 @@ replaced project alive. The window's tabs select models within that file.
      Never run code automatically from a project or embedded data.
 5. **Undoable edits.** Start with piece color, camera and light names,
    then transforms and object creation/removal. Use explicit model operations
-   that accept handles and preserve user selection. Add a model-scoped
-   `with model.edit("Recolor"):` context. Validate ownership and values,
-   commit one undo entry on success, and revert on exception. Reject nested
-   edits and cross-model writes. Leave no history entry for a no-op.
+   that accept handles and preserve user selection. Share one history path
+   between standalone operations and optional `model.edit(label)` groups.
+   A write joins the open group for its model or creates an undo entry
+   when no group is open. Validate ownership and values before mutation.
    Refactor the shared property logic in `lcModel::SetObjectsProperty()`
    first. It currently manages its own history sequence and reads the UI's
    add-keys setting. Separate property application from history ownership,
    make keyframing explicit, and refresh views and modified state once
-   per batch. Keep the existing UI behavior covered by regression tests.
+   per operation or group. Keep existing UI behavior covered by regression tests.
 6. **File operations.** Add `leocad.File.new()`, `leocad.File.open(path)`, `File.save()` and
    `File.save_as(path)` through the application's normal document workflow.
    Preserve unsaved-change prompts, file watching and recent files.
@@ -278,6 +344,7 @@ the existing Qt core tests runnable without Python or a GUI.
 - Retain handles across runs. Exercise rename, reorder, deletion, undo,
   redo, project replacement and reload. Verify valid handles still work
   and expired ones raise without crashing.
-- Verify one undo restores an entire edit, redo reapplies it, failed edits
-  roll back, and save/reopen preserves the resulting scene. Test canceled
-  prompts and failed writes separately.
+- Verify two standalone writes undo and redo independently, while the same
+  writes inside one block undo and redo together. Test failure on the second
+  write in both cases. Check no-ops, save/reopen, canceled prompts and failed
+  writes separately.

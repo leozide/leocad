@@ -6,8 +6,8 @@ preparation and staging scripts use the host Python 3.7+ standard library
 (including zlib). Older hosts such as Ubuntu 16.04 need a newer build-host
 Python for staging. This requirement is separate from the bundled interpreter.
 
-Steps 01–04 provide dependency preparation, development staging, the
-application-owned execution boundary and [read-only File and Model
+Steps 01–05 provide dependency preparation, development staging, the
+application-owned execution boundary and [read-only document and scene
 handles](python-file-model.md). The built-in `leocad` module also provides
 `__version__`, `API_VERSION`, `Error`, `InvalidHandleError` and `exit()`.
 The console, script UI and installer integration are planned.
@@ -178,7 +178,7 @@ corresponding release executable path.
 To stage a runtime in the platform release layout for local development, use
 `tools/python/stage_development_runtime.py`; its destination is an app
 directory on Windows, an AppDir on Linux, and the bundle `Contents` directory
-on macOS. The Linux example below uses a fresh AppDir.
+on macOS.
 
 The staged runtime puts the pure-Python standard library in a ZIP on all
 platforms, with native extensions and required shared libraries loose beside
@@ -192,15 +192,19 @@ python3 tools/python/stage_development_runtime.py --target linux-x86_64 \
   --destination build/python-stage/AppDir
 ```
 
-Use a fresh staging destination for each run. On Windows staging omits
-the standalone launchers and `python313._pth` so LeoCAD controls the search
-path. On Unix only the explicit development fallback accepts an unpacked
-standard library. Package builds require the staged ZIP.
+Rerun staging at the same destination to refresh Python. The helper records
+the files it stages in `.leocad-python-stage.json` and uses that list to remove
+obsolete Python files while preserving other application files. Keep the
+manifest with the development staging directory so future runs can clean up
+obsolete files. On Windows staging omits the standalone launchers and
+`python313._pth` so LeoCAD controls the search path. On Unix only the explicit
+development fallback accepts an unpacked standard library. Package builds
+require the staged ZIP.
 
 Run both offline fixture suites with
 `python3 -m unittest discover -s tools/python`. They cover cache validation,
 interrupted extraction, chained symbolic links, architecture checks and
-platform staging filters.
+platform staging filters and repeat runs.
 
 Minimum host tools are build-host Python 3.7+ (standard library only), the same
 Qt/qmake kit and compiler used for LeoCAD, and the platform linker. Windows

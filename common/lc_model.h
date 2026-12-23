@@ -1,5 +1,6 @@
 #pragma once
 
+#include "lc_handletarget.h"
 #include "lc_math.h"
 #include "lc_assettypes.h"
 #include "lc_background.h"
@@ -7,9 +8,6 @@
 #include "lc_objectproperty.h"
 #include "lc_placement.h"
 #include "lc_result.h"
-#ifdef LC_ENABLE_PYTHON
-#include "python/lc_pythonlifetime.h"
-#endif
 
 enum class lcGeometryBoundsMode
 {
@@ -186,7 +184,7 @@ struct lcModelHistoryEntry
 	quint64 Revision = 0;
 };
 
-class lcModel
+class lcModel : public lcHandleTarget
 {
 public:
 	lcModel(const QString& FileName, Project* Project, bool Preview);
@@ -196,10 +194,6 @@ public:
 	lcModel(lcModel&&) = delete;
 	lcModel& operator=(const lcModel&) = delete;
 	lcModel& operator=(lcModel&&) = delete;
-
-#ifdef LC_ENABLE_PYTHON
-	std::weak_ptr<lcPythonLifetime> GetPythonLifetime() const { return mPythonLifetime; }
-#endif
 
 	Project* GetProject() const
 	{
@@ -540,9 +534,6 @@ private:
 
 	lcPOVRayOptions mPOVRayOptions;
 	lcModelProperties mProperties;
-#ifdef LC_ENABLE_PYTHON
-	std::shared_ptr<lcPythonLifetime> mPythonLifetime = std::make_shared<lcPythonLifetime>();
-#endif
 	Project* mProject;
 	// Search roots retained when a model moves between project directories.
 	// Their order and the current-directory preference are saved with the model.

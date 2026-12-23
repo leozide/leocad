@@ -63,6 +63,8 @@ lcPiece::lcPiece(const lcPiece& Other)
 
 lcPiece::~lcPiece()
 {
+	InvalidateHandles();
+
 	lcView::RemoveEditingPathsFor(this, nullptr);
 
 	lcGetPiecesLibrary()->CancelSynthMesh(this);

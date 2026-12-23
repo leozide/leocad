@@ -93,9 +93,7 @@ Project::Project(bool IsPreview)
 
 Project::~Project()
 {
-#ifdef LC_ENABLE_PYTHON
-	mPythonLifetime.reset();
-#endif
+	InvalidateHandles();
 
 	ClearModels();
 	lcGetPiecesLibrary()->ReleaseProjectPieceData(this);

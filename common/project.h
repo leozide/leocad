@@ -2,10 +2,8 @@
 
 #include "lc_application.h"
 #include "lc_assettypes.h"
+#include "lc_handletarget.h"
 #include "lc_result.h"
-#ifdef LC_ENABLE_PYTHON
-#include "python/lc_pythonlifetime.h"
-#endif
 
 enum class lcModelSaveMode;
 
@@ -59,7 +57,7 @@ struct lcEmbeddedData
 	QString Error;
 };
 
-class Project
+class Project : public lcHandleTarget
 {
 public:
 	Project(bool IsPreview = false);
@@ -69,10 +67,6 @@ public:
 	Project(Project&&) = delete;
 	Project& operator=(const Project&) = delete;
 	Project& operator=(Project&&) = delete;
-
-#ifdef LC_ENABLE_PYTHON
-	std::weak_ptr<lcPythonLifetime> GetPythonLifetime() const { return mPythonLifetime; }
-#endif
 
 	const std::vector<std::unique_ptr<lcModel>>& GetModels() const
 	{
@@ -243,9 +237,6 @@ protected:
 	std::vector<std::shared_ptr<const lcEmbeddedData>> mEmbeddedData;
 	// First definition wins; retain duplicate blocks in mEmbeddedData for saving.
 	std::map<QString, std::shared_ptr<const lcEmbeddedData>> mEmbeddedDataIndex;
-#ifdef LC_ENABLE_PYTHON
-	std::shared_ptr<lcPythonLifetime> mPythonLifetime = std::make_shared<lcPythonLifetime>();
-#endif
 	std::vector<std::unique_ptr<lcModel>> mModels;
 	// Maps normalized local filenames to lcPieceData objects visible in this project.
 	// This map does not own them; lcPiecesLibrary tracks and deletes them.

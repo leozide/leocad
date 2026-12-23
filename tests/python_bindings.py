@@ -1,14 +1,15 @@
 """Checks run in one persistent namespace across native document changes."""
 
+import json
 from threading import Thread
 from unittest import TestCase
 
-from leocad import File, InvalidHandleError, Model
+from leocad import Camera, File, InvalidHandleError, Light, Model, Piece
 
 check = TestCase()
 assert File.current() is None
 assert isinstance(File.__dict__["current"], classmethod)
-for cls in (File, Model):
+for cls in (File, Model, Piece, Camera, Light):
     with check.assertRaises(TypeError):
         cls()
 
@@ -23,19 +24,19 @@ def check_untitled():
     assert isinstance(original, Model)
     assert original == untitled.main_model == untitled.active_model
     assert original.current_step == 1
+    assert original.pieces == original.cameras == original.lights == ()
     with check.assertRaises(AttributeError):
         untitled.path = "other.ldr"
     with check.assertRaises(AttributeError):
         original.name = "renamed.ldr"
 
+    check_worker(File.current, lambda: untitled.models, lambda: original.name)
+
+
+def check_worker(*getters):
     rejected = []
 
     def worker():
-        getters = (
-            File.current,
-            lambda: untitled.models,
-            lambda: original.name,
-        )
         for getter in getters:
             try:
                 getter()
@@ -45,7 +46,7 @@ def check_untitled():
     thread = Thread(target=worker)
     thread.start()
     thread.join()
-    assert len(rejected) == 3
+    assert len(rejected) == len(getters)
 
 
 def check_mpd():
@@ -71,6 +72,110 @@ def check_mpd():
             hash(handle)
 
 
+def check_scene():
+    global rotated, pieces, camera, light, removed_piece
+    rotated, second, reference = main.pieces
+    assert rotated != second
+    assert rotated.part_id == second.part_id == "3001.dat"
+    assert (rotated.color_code, second.color_code) == (4, 14)
+    assert reference.part_id == child.name and reference.color_code == 16
+    assert rotated.position == (10, 20, 30)
+    assert rotated.rotation == ((0, 1, 0), (-1, 0, 0), (0, 0, 1))
+    with check.assertRaises(AttributeError):
+        rotated.rotation = rotated.rotation
+    assert rotated.transform == (
+        (0, 1, 0, 0),
+        (-1, 0, 0, 0),
+        (0, 0, 1, 0),
+        (10, 20, 30, 1),
+    )
+    assert main.cameras == main.lights == ()
+    pieces = child.pieces
+    (camera,) = child.cameras
+    (light,) = child.lights
+    (removed_piece,) = removed.pieces
+    assert isinstance(pieces[0], Piece) and len(pieces) == 2
+    assert isinstance(camera, Camera) and camera.orthographic
+    assert camera.name == "Detail" and camera.fov_degrees == 42
+    assert camera.up == (0, 0, 1)
+    assert isinstance(light, Light) and light.type == "spot"
+    assert light.name == "Key light"
+    for collection in (child.pieces, child.cameras, child.lights):
+        assert isinstance(collection, tuple)
+    with check.assertRaises(AttributeError):
+        pieces[0].color_code = 2
+    with check.assertRaises(AttributeError):
+        camera.name = "Other"
+    with check.assertRaises(AttributeError):
+        light.position = (0, 0, 0)
+    check_worker(
+        lambda: child.pieces,
+        lambda: rotated.part_id,
+        lambda: camera.target,
+        lambda: light.color,
+    )
+    check_step(1)
+
+
+def check_step(step):
+    assert child.current_step == step
+    assert pieces == child.pieces
+    assert camera == child.cameras[0] and light == child.lights[0]
+    x = 10 if step == 1 else 30
+    assert pieces[0].position == (x, 0, 0)
+    identity = ((1, 0, 0), (0, 1, 0), (0, 0, 1))
+    assert pieces[0].rotation == (identity if step == 1 else rotated.rotation)
+    assert pieces[0].rotation == tuple(row[:3] for row in pieces[0].transform[:3])
+    assert pieces[0].transform[3] == (x, 0, 0, 1)
+    assert camera.position == (x, -200, 100)
+    assert camera.target == (x, 0, 0)
+    assert light.position == (40 + step * 10, -100, 150)
+    assert light.color == ((1, 0.5, 0.25) if step == 1 else (0.25, 0.5, 1))
+
+
+def print_scene():
+    print(json.dumps([
+        rotated.part_id, rotated.color_code, rotated.transform,
+        pieces[0].position, camera.name, camera.position, camera.target,
+        camera.up, camera.fov_degrees, camera.orthographic, light.name,
+        light.type, light.position, light.color,
+    ]))
+
+
+def check_stale(*objects):
+    for obj in objects:
+        with check.assertRaises(InvalidHandleError):
+            _ = obj.position
+
+
+def check_deleted():
+    assert child.pieces == (pieces[1],)
+    assert child.cameras == child.lights == ()
+    check_stale(pieces[0], camera, light)
+
+
+def check_undo():
+    global restored
+    restored = child.pieces[0], child.cameras[0], child.lights[0]
+    assert child.pieces[1] == pieces[1]
+    assert restored[0].part_id == "3002.dat"
+    assert restored[1].name == "Detail" and restored[2].name == "Key light"
+    for new, old in zip(restored, (pieces[0], camera, light)):
+        assert new != old
+    check_stale(pieces[0], camera, light)
+
+
+def check_redo():
+    check_deleted()
+    check_stale(*restored)
+
+
+def check_transfer():
+    check_stale(rotated)
+    moved = child.pieces[-1]
+    assert moved.part_id == "3001.dat" and moved != rotated
+
+
 def check_selection():
     assert File.current() == document
     assert document.models == snapshot
@@ -80,6 +185,7 @@ def check_selection():
 
 
 def check_model_list():
+    check_stale(removed_piece)
     assert len(snapshot) == 3
     assert main.name == "Renamed.ldr"
     assert document.models == (child, main)
@@ -90,6 +196,7 @@ def check_model_list():
 
 
 def check_reload():
+    check_stale(rotated, *pieces, camera, light, removed_piece)
     assert File.current() == document
     assert document.models == (document.active_model,)
     assert document.main_model.name == "single.ldr"
@@ -100,6 +207,7 @@ def check_reload():
 
 
 def check_replacement():
+    check_stale(rotated, *pieces, camera, light, removed_piece)
     assert File.current() != document
     assert File.current().path is None
     assert snapshot[0] == main != child

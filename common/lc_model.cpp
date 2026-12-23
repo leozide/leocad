@@ -189,9 +189,7 @@ void lcModel::SetProject(Project* Project)
 {
 	if (mProject && mProject != Project)
 	{
-#ifdef LC_ENABLE_PYTHON
-		mPythonLifetime = std::make_shared<lcPythonLifetime>();
-#endif
+		InvalidateHandles();
 
 		const QString SourceFileName = mProject->GetFileName();
 		const QString SourceDirectory = SourceFileName.isEmpty() ? QString() : QFileInfo(SourceFileName).absolutePath();
@@ -259,9 +257,7 @@ std::vector<QString> lcModel::GetAssetSearchDirectories() const
 
 lcModel::~lcModel()
 {
-#ifdef LC_ENABLE_PYTHON
-	mPythonLifetime.reset();
-#endif
+	InvalidateHandles();
 
 	mPreviewInsertPieceInfo.clear();
 
@@ -3580,6 +3576,8 @@ void lcModel::MoveSelectionToModel(lcModel* Model)
 
 		if (Piece->IsSelected())
 		{
+			// The piece survives the transfer, but handles belong to its original model.
+			Piece->InvalidateHandles();
 			Piece->CompareBoundingBox(Piece->GetWorldMatrix(), Min, Max);
 			mPieces[PieceIndex].release();
 			mPieces.erase(mPieces.begin() + PieceIndex);

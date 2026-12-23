@@ -1,5 +1,13 @@
 #include "../common/lc_global.h"
 #include "lc_pythonruntime.h"
+#include "lc_pythonprivate.h"
+
+// The standalone runtime test does not link the application's document classes.
+void lcPythonRegisterCamera(pybind11::module_&) {}
+void lcPythonRegisterFile(pybind11::module_&) {}
+void lcPythonRegisterLight(pybind11::module_&) {}
+void lcPythonRegisterModel(pybind11::module_&) {}
+void lcPythonRegisterPiece(pybind11::module_&) {}
 
 static bool lcPythonCheck(bool Condition, const char* Message)
 {
@@ -154,6 +162,48 @@ int main(int argc, char** argv)
 			QStringLiteral("runtime_persistent_pickle.py"), Namespace, Stdout, Stderr);
 		Passed &= lcPythonCheck(Result.Succeeded && Result.InterpreterStateRestored,
 		                        "persistent module identity or pickling failed");
+
+		{
+			pybind11::gil_scoped_acquire GIL;
+			pybind11::module_ Sys = pybind11::module_::import("sys");
+			pybind11::object OriginalInput = Sys.attr("stdin");
+			pybind11::object HostInput = pybind11::module_::import("io").attr("StringIO")("host input\n");
+			Sys.attr("stdin") = HostInput;
+
+			Result = Runtime.Execute(QStringLiteral(
+				"import sys\n"
+				"try:\n"
+				"    input()\n"
+				"except EOFError:\n"
+				"    sys.stdin = None\n"
+				"else:\n"
+				"    raise AssertionError('read host input')\n"),
+				QStringLiteral("runtime_input_test.py"), QStringLiteral("__main__"), Stdout, Stderr);
+			Passed &= lcPythonCheck(Result.Succeeded && Result.InterpreterStateRestored && PySys_GetObject("stdin") == HostInput.ptr(),
+			                        "script input did not raise EOFError or restore stdin");
+
+			Result = Runtime.ExecuteInteractive(QStringLiteral("del sys.stdin; raise ValueError('stdin deleted')"), Namespace, Stdout, Stderr);
+			Passed &= lcPythonCheck(!Result.Succeeded && Result.Error.contains(QStringLiteral("stdin deleted")) &&
+			                        Result.InterpreterStateRestored && PySys_GetObject("stdin") == HostInput.ptr(),
+			                        "console exception did not restore the deleted stdin");
+			Result = Runtime.ExecuteInteractive(QStringLiteral("input()"), Namespace, Stdout, Stderr);
+			Passed &= lcPythonCheck(!Result.Succeeded && Result.Error.contains(QStringLiteral("EOFError")) &&
+			                        Result.InterpreterStateRestored && PySys_GetObject("stdin") == HostInput.ptr() &&
+			                        HostInput.attr("tell")().cast<int>() == 0,
+			                        "console input did not raise EOFError or consumed host input");
+			Sys.attr("stdin") = OriginalInput;
+		}
+
+		Result = Runtime.ExecuteInteractive(QStringLiteral("from __future__ import annotations\nfirst: MissingType = 1"),
+		                                    Namespace, Stdout, Stderr);
+		Passed &= lcPythonCheck(Result.Succeeded, "pasted future import was not applied");
+		Result = Runtime.ExecuteInteractive(QStringLiteral("second: AnotherMissingType = 2"), Namespace, Stdout, Stderr);
+		Passed &= lcPythonCheck(Result.Succeeded, "pasted future import did not persist in the console");
+		Result = Runtime.ExecuteInteractive(QStringLiteral("from __future__ import barry_as_FLUFL"), Namespace, Stdout, Stderr);
+		Passed &= lcPythonCheck(Result.Succeeded, "interactive future syntax import failed");
+		Result = Runtime.ExecuteInteractive(QStringLiteral("assert 1 <> 2\nthird: ThirdMissingType = 3\nthird"),
+		                                    Namespace, Stdout, Stderr);
+		Passed &= lcPythonCheck(Result.Succeeded, "pasted commands lost interactive parser or compiler flags");
 
 		Result = Runtime.Execute(QStringLiteral(
 			"import __main__, pickle, sys\n"

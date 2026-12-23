@@ -3,13 +3,13 @@
 In a Python-enabled build, the embedded interpreter exposes the current
 document through the built-in `leocad` module. Steps 4 and 5 provide
 read-only access. The integration test runs the [model listing](../resources/python/list_models.py)
-and [inventory](../resources/python/inventory.py) inside LeoCAD. The console
-and script menu are planned for step 6.
+and [inventory](../resources/python/inventory.py) inside LeoCAD. The Python
+Console and Run Python Script action are available in step 6.
 
 ```python
-from leocad import File
+from leocad import get_current_file
 
-document = File.current()
+document = get_current_file()
 if document is not None:
     models = document.models
     for model in models:
@@ -18,7 +18,7 @@ if document is not None:
 
 | Member | Result |
 | --- | --- |
-| `File.current()` | The window's current file, or `None` if there is no project |
+| `get_current_file()` | The window's current file, or `None` if there is no project |
 | `file.path` | Native project filename including the path, or `None` for an untitled project |
 | `file.title` | Display title from the project |
 | `file.modified` | Whether the project or any model has unsaved changes |
@@ -37,9 +37,9 @@ submodel reference is one piece in the parent. Inspect the child model
 separately to list its contents.
 
 ```python
-from leocad import File
+from leocad import get_current_file
 
-document = File.current()
+document = get_current_file()
 if document is not None:
     for model in document.models:
         for piece in model.pieces:
@@ -98,7 +98,7 @@ Python cannot construct these objects or keep a project or model alive.
 Reading a property after removal raises `leocad.InvalidHandleError`, a
 subclass of `leocad.Error`. Reloading models into the same project leaves
 the file handle valid and invalidates the old models. Replacing the project
-invalidates both. Call `File.current()` again to get the new document.
+invalidates both. Call `get_current_file()` again to get the new document.
 Use the API on the application thread during execution. Calls from worker
 threads raise `RuntimeError`.
 
@@ -135,3 +135,47 @@ deletion, undo, redo and moving a piece between models. Both runs check
 the inventory output, compare scene properties with native getters,
 keep handles across commands and replace the project. The standalone embedding target checks the runtime independently
 and does not link the document classes.
+
+## Console and scripts
+
+Enable Python at build time as described in [the build guide](python-dependencies.md).
+Show **View → Toolbars → Python Console** to enter commands. The console retains
+variables and `__future__` imports, and imports `leocad` on first use. Enter
+submits input. Incomplete statements show a continuation prompt, and a blank
+line completes a compound statement. Shift+Enter inserts a line. Up at the first
+line and Down at the last line recall commands. Going past the latest command
+restores the draft. Closing the dock hides it.
+
+Right-click the transcript or input and choose **Clear Console Output** to clear
+the transcript or **Reset Console Variables** to start a fresh namespace.
+The console retains up to 100 commands and 262,144 UTF-16 code units in history.
+The transcript retains up to 2,000 lines and 65,536 UTF-16 code units.
+
+Choose **Run Python Script...** from the same menu to run a UTF-8 local script.
+Scripts receive fresh globals and their path as `__file__`. Output and tracebacks
+appear in the console. Standard input is empty, so `input()` raises `EOFError`
+in both the console and scripts. Ordinary Python exits end the current command
+or script. `leocad.exit()` requests the normal window close and may show the
+save prompt. After a project switch, obtain a new file with
+`leocad.get_current_file()`.
+
+Run only trusted scripts. Python runs inside LeoCAD with your filesystem and
+process privileges. Long commands block the interface. Projects never run
+scripts automatically.
+
+### Console integration regression
+
+Build the [GUI close test](../tests/python_close_test.cpp) as described in
+[the build guide](python-dependencies.md). On a desktop with OpenGL, run:
+
+```sh
+testbin=build/python-close/build/release/leocad_python_close_test
+"$testbin" library.bin --layout-save
+"$testbin" library.bin --layout-restore
+"$testbin" library.bin
+```
+
+The first two processes verify dock layout and visibility after restart.
+The final run checks multiline input and history, transcript limits, namespace
+reset, Unicode script paths, fresh script globals, stale handles, modal nested
+execution and close prompts. The test uses its own application settings.

@@ -8,7 +8,7 @@ bool lcPythonIsCurrent(const Project& File)
 	return gApplication && lcGetActiveProject() == &File;
 }
 
-static std::optional<lcPythonFile> lcPythonFileCurrent(const pybind11::type&)
+static std::optional<lcPythonFile> lcPythonGetCurrentFile()
 {
 	lcPythonRuntime::CheckApi();
 	Project* File = gApplication ? lcGetActiveProject() : nullptr;
@@ -69,9 +69,6 @@ static std::optional<lcPythonModel> lcPythonFileGetActiveModel(const lcPythonFil
 void lcPythonRegisterFile(pybind11::module_& Module)
 {
 	pybind11::class_<lcPythonFile> File(Module, "File", pybind11::is_final());
-	const pybind11::object ClassMethod = pybind11::module_::import("builtins").attr("classmethod");
-	File.attr("current") = ClassMethod(pybind11::cpp_function(lcPythonFileCurrent, pybind11::name("current")));
-
 	File.def("__eq__", &lcPythonFile::operator==, pybind11::is_operator())
 		.def_property_readonly("path", lcPythonFileGetPath)
 		.def_property_readonly("title", lcPythonFileGetTitle)
@@ -79,4 +76,6 @@ void lcPythonRegisterFile(pybind11::module_& Module)
 		.def_property_readonly("models", lcPythonFileGetModels)
 		.def_property_readonly("main_model", lcPythonFileGetMainModel)
 		.def_property_readonly("active_model", lcPythonFileGetActiveModel);
+
+	Module.def("get_current_file", lcPythonGetCurrentFile);
 }

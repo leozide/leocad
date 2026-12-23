@@ -4,11 +4,11 @@ import json
 from threading import Thread
 from unittest import TestCase
 
-from leocad import Camera, File, InvalidHandleError, Light, Model, Piece
+from leocad import Camera, File, InvalidHandleError, Light, Model, Piece, get_current_file
 
 check = TestCase()
-assert File.current() is None
-assert isinstance(File.__dict__["current"], classmethod)
+assert get_current_file() is None
+assert not hasattr(File, "current")
 for cls in (File, Model, Piece, Camera, Light):
     with check.assertRaises(TypeError):
         cls()
@@ -16,9 +16,9 @@ for cls in (File, Model, Piece, Camera, Light):
 
 def check_untitled():
     global untitled, original
-    untitled = File.current()
+    untitled = get_current_file()
     assert isinstance(untitled, File)
-    assert untitled == File.current()
+    assert untitled == get_current_file()
     assert untitled.path is None and untitled.title and not untitled.modified
     (original,) = untitled.models
     assert isinstance(original, Model)
@@ -30,7 +30,7 @@ def check_untitled():
     with check.assertRaises(AttributeError):
         original.name = "renamed.ldr"
 
-    check_worker(File.current, lambda: untitled.models, lambda: original.name)
+    check_worker(get_current_file, lambda: untitled.models, lambda: original.name)
 
 
 def check_worker(*getters):
@@ -55,7 +55,7 @@ def check_mpd():
         _ = untitled.title
     with check.assertRaises(InvalidHandleError):
         _ = original.name
-    document = File.current()
+    document = get_current_file()
     assert document != untitled
     assert document.path.endswith("模型.mpd")
     assert document.title == "模型.mpd"
@@ -177,7 +177,7 @@ def check_transfer():
 
 
 def check_selection():
-    assert File.current() == document
+    assert get_current_file() == document
     assert document.models == snapshot
     assert document.active_model == child != document.main_model
     assert document.active_model in document.models
@@ -197,7 +197,7 @@ def check_model_list():
 
 def check_reload():
     check_stale(rotated, *pieces, camera, light, removed_piece)
-    assert File.current() == document
+    assert get_current_file() == document
     assert document.models == (document.active_model,)
     assert document.main_model.name == "single.ldr"
     assert document.main_model not in snapshot
@@ -208,8 +208,8 @@ def check_reload():
 
 def check_replacement():
     check_stale(rotated, *pieces, camera, light, removed_piece)
-    assert File.current() != document
-    assert File.current().path is None
+    assert get_current_file() != document
+    assert get_current_file().path is None
     assert snapshot[0] == main != child
     with check.assertRaises(InvalidHandleError):
         _ = document.models

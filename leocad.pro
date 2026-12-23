@@ -27,9 +27,9 @@ CONFIG += precompile_header incremental force_debug_info
 
 contains(CONFIG, python) {
 	include(common/python/python.pri)
-	DEFINES += LC_PYTHON_DOCUMENT_BINDINGS
 	SOURCES += \
 		common/python/lc_pythoncamera.cpp \
+		common/python/lc_pythondockwidget.cpp \
 		common/python/lc_pythonfile.cpp \
 		common/python/lc_pythonlight.cpp \
 		common/python/lc_pythonmodel.cpp \
@@ -37,6 +37,7 @@ contains(CONFIG, python) {
 		common/python/lc_pythonruntime.cpp
 	HEADERS += \
 		common/python/lc_pythonbindings.h \
+		common/python/lc_pythondockwidget.h \
 		common/python/lc_pythonobjecthandle.h \
 		common/python/lc_pythonprivate.h \
 		common/python/lc_pythonruntime.h

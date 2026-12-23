@@ -54,8 +54,7 @@ and bytecode packages but not native extensions ([Python documentation](https://
 
 ## First milestone
 
-Add **Python Console** dock
-to desktop builds with Python enabled.
+Add the **Python Console** dock to desktop builds with Python enabled.
 A user can choose a trusted local script, inspect every model in the open
 project, and see output or a traceback with the script filename and line
 number. Start with read access. Add undoable edits in the next milestone.
@@ -70,7 +69,7 @@ def print_inventory(model: leocad.Model) -> None:
         print(part.part_id, part.color_code, part.position)
 
 
-document = leocad.File.current()
+document = leocad.get_current_file()
 if document is not None:
     print(document.path, leocad.__version__)
     for model in document.models:
@@ -84,7 +83,7 @@ on it. Ship a single `leocad.pyi` type stub and example scripts.
 
 | Python API | Members | Native source |
 | --- | --- | --- |
-| `leocad` | `__version__` (LeoCAD), `API_VERSION`, `exit()`, `Error`, `InvalidHandleError` | Application and binding runtime |
+| `leocad` | `__version__` (LeoCAD), `API_VERSION`, `exit()`, `get_current_file() -> File \| None`, `Error`, `InvalidHandleError` | Application and binding runtime |
 | `leocad.File` | `current() -> File \| None`, `path`, `title`, `modified`, `models`, `main_model`, `active_model` | `lcGetActiveProject()`, `Project` |
 | `leocad.Model` | `name`, `current_step`, `pieces`, `cameras`, `lights` | `lcModel` |
 | `leocad.Piece` | `part_id`, `color_code`, `position`, `rotation`, `transform` | `lcPiece` |
@@ -95,7 +94,7 @@ Follow PEP 8 for the Python API and stubs. Use lowercase module names,
 `CapWords` for classes and exceptions, `snake_case` for functions, methods,
 properties and arguments, and `UPPER_CASE` for constants.
 
-- Use class methods for `File.current()`, `File.new()` and `File.open(path)`.
+- Use `leocad.get_current_file()` for the active file and class methods for `File.new()` and `File.open(path)`.
   Use instance methods for `save()` and `save_as(path)`.
 - `File.models` returns a `tuple[leocad.Model, ...]` in project order.
   `File.main_model` and `File.active_model` refer to models in that collection
@@ -182,7 +181,7 @@ Support one live project in the window for the first release. Multiple Python
 variables can refer to that same project. Python references never keep a
 replaced project alive. The window's tabs select models within that file.
 
-- `File.current()` queries the window's project each time. It returns
+- `leocad.get_current_file()` queries the window's project each time. It returns
   `None` if there is no project.
 - `File.open(path)` and `File.new()` activate and return the resulting
   file. There is no separate active-file setter. Factor the existing
@@ -213,9 +212,10 @@ replaced project alive. The window's tabs select models within that file.
    the built-in module before initialization. Use isolated CPython path
    configuration with explicit runtime paths. Run synchronously on the Qt
    GUI thread, acquire the GIL for each run and release it while idle.
-   Reject nested runs and API calls from other threads. Give each run fresh
-   globals with `__name__` and `__file__`. Restore redirected output and
-   script arguments even on exceptions. Use a compile/evaluate path that returns exceptions to the host.
+   Reject nested runs and API calls from other threads. Give each script fresh
+   globals with `__name__` and `__file__`. Provide an empty standard input stream
+   so `input()` raises `EOFError`. Restore standard streams and script arguments
+   even on exceptions. Use a compile/evaluate path that returns exceptions to the host.
    Catch `SystemExit` before default exception printing in both runners.
    Supply `exit()` and `quit()` helpers that raise `SystemExit` even with
    site initialization disabled. Treat these, `sys.exit()` and an explicit
@@ -248,20 +248,22 @@ replaced project alive. The window's tabs select models within that file.
    `InvalidHandleError` on stale access. Translate native `lcResult`
    failures to exceptions with the original diagnostic.
 4. **Python Console dock and script runner.** Add a hidden-by-default
-   `QDockWidget` in `lcMainWindow` with a stable object name, a View menu
-   toggle and a bottom docking area. Create it before restoring window
-   state. Save its position and visibility with the existing docks.
-   Initialize Python on first use. Route **Tools → Run Python Script…**
-   and the console through the same execution and exception boundary.
+   `QDockWidget` in `lcMainWindow` with a stable object name, a
+   **View → Toolbars → Python Console** toggle and a bottom docking area.
+   Create it before restoring window state. Save its position and visibility
+   with the existing docks. Initialize Python on first use. Route the console
+   and **Run Python Script...** through the same execution and exception boundary.
 
-   - Provide a read-only, copyable transcript, input editor, command
-     history, clear action and multiline prompts. Use `codeop.compile_command`
-     in single-statement mode to detect incomplete input and display
-     expression results. Show stdout, stderr and tracebacks in order.
+   - Provide a read-only, copyable transcript, input editor, bounded command
+     history and transcript, and multiline prompts. Put **Run Python Script...**,
+     **Clear Console Output**, and **Reset Console Variables** in the transcript
+     and input context menus. Use a `codeop.CommandCompiler` per namespace to
+     handle incomplete input and future imports. Display expression results and
+     show stdout, stderr and tracebacks in order.
    - Pre-import `leocad` into a persistent console namespace. Closing the
-     dock hides it. Reset clears console variables without restarting
-     Python. File scripts still use fresh globals. Show a project change
-     notice and suggest `leocad.File.current()` to retrieve the new file.
+     dock hides it. Reset starts a fresh console namespace. File scripts use
+     fresh globals. Use `leocad.get_current_file()` to retrieve the new file
+     after a project switch.
    - Disable both entry points while executing. Long scripts block the UI.
      Explain that scripts have the user's filesystem and process privileges.
      Never run code automatically from a project or embedded data.

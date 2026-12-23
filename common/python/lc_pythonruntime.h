@@ -12,6 +12,7 @@ public:
 	{
 		bool Succeeded = false;
 		bool IsSystemExit = false;
+		bool Incomplete = false;
 		bool RequestsApplicationExit = false;
 		bool InterpreterStateRestored = false;
 		int ExitCode = 0;
@@ -32,6 +33,8 @@ public:
 	                        const OutputCallback& Stdout, const OutputCallback& Stderr);
 	ExecutionResult Execute(const QString& Source, const QString& Filename, quint64 NamespaceId,
 	                        const OutputCallback& Stdout, const OutputCallback& Stderr);
+	ExecutionResult ExecuteInteractive(const QString& Source, quint64 NamespaceId,
+	                                   const OutputCallback& Stdout, const OutputCallback& Stderr);
 	void Shutdown();
 	bool IsInitialized() const;
 	bool IsExecuting() const;
@@ -42,6 +45,8 @@ signals:
 	void PythonCloseRequested();
 
 private:
+	ExecutionResult ExecuteInternal(const QString& Source, const QString& Filename, quint64 NamespaceId,
+	                                const OutputCallback& Stdout, const OutputCallback& Stderr, bool Interactive);
 	bool Initialize(QString& Error);
 	static bool IsApplicationThread();
 	QString FindRuntimeRoot() const;

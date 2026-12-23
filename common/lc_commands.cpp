@@ -1324,6 +1324,16 @@ const lcCommand gCommands[] =
 		"",
 		""
 	},
+#ifdef LC_ENABLE_PYTHON
+	// LC_VIEW_PYTHON_CONSOLE
+	{
+		"View.PythonConsole",
+		QT_TRANSLATE_NOOP("Menu", "Python Console"),
+		QT_TRANSLATE_NOOP("Status", "Toggle the Python Console"),
+		"",
+		""
+	},
+#endif
 	// LC_VIEW_FULLSCREEN
 	{
 		QT_TRANSLATE_NOOP("Action", "View.FullScreen"),

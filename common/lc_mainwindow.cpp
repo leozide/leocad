@@ -28,6 +28,10 @@
 #include "lc_previewwidget.h"
 #include "lc_modelhistory.h"
 #include "lc_spinnerwidget.h"
+#ifdef LC_ENABLE_PYTHON
+#include "python/lc_pythondockwidget.h"
+#include "python/lc_pythonruntime.h"
+#endif
 
 #if LC_ENABLE_GAMEPAD
 #include <QtGamepad/QGamepad>
@@ -76,13 +80,20 @@ void lcMainWindow::CreateWidgets()
 	setWindowIcon(QIcon(":/resources/leocad.png"));
 	setWindowFilePath(QString());
 
+	// Let panels be docked next to, above or below each other on any side of the model view.
+	setDockOptions(QMainWindow::AnimatedDocks | QMainWindow::AllowNestedDocks | QMainWindow::AllowTabbedDocks);
+
 	CreateActions();
+
+#ifdef LC_ENABLE_PYTHON
+	mPythonToolBar = new lcPythonDockWidget(this);
+	addDockWidget(Qt::BottomDockWidgetArea, mPythonToolBar);
+	mPythonToolBar->hide();
+#endif
+
 	CreateToolBars();
 	CreateMenus();
 	CreateStatusBar();
-
-	// Let panels be docked next to, above or below each other on any side of the model view.
-	setDockOptions(QMainWindow::AnimatedDocks | QMainWindow::AllowNestedDocks | QMainWindow::AllowTabbedDocks);
 
 	mModelTabWidget = new QTabWidget();
 	mModelTabWidget->tabBar()->installEventFilter(this);
@@ -527,12 +538,15 @@ void lcMainWindow::CreateMenus()
 	ToolBarsMenu->addAction(mActions[LC_VIEW_TOOLBAR_PROPERTIES]);
 	ToolBarsMenu->addAction(mActions[LC_VIEW_TOOLBAR_TIMELINE]);
 	ToolBarsMenu->addAction(mActions[LC_VIEW_TOOLBAR_PREVIEW]);
+#ifdef LC_ENABLE_PYTHON
+	ToolBarsMenu->addAction(mActions[LC_VIEW_PYTHON_CONSOLE]);
+	connect(mPythonToolBar->toggleViewAction(), &QAction::toggled, mActions[LC_VIEW_PYTHON_CONSOLE], &QAction::setChecked);
+#endif
 	ToolBarsMenu->addSeparator();
 	ToolBarsMenu->addAction(mActions[LC_VIEW_TOOLBAR_STANDARD]);
 	ToolBarsMenu->addAction(mActions[LC_VIEW_TOOLBAR_TOOLS]);
 	ToolBarsMenu->addAction(mActions[LC_VIEW_TOOLBAR_TIME]);
 	ViewMenu->addAction(mActions[LC_VIEW_FULLSCREEN]);
-
 	QMenu* PieceMenu = menuBar()->addMenu(tr("&Piece"));
 	PieceMenu->addAction(mActions[LC_PIECE_INSERT]);
 	PieceMenu->addAction(mActions[LC_PIECE_DELETE]);
@@ -1217,6 +1231,9 @@ QMenu* lcMainWindow::createPopupMenu()
 	Menu->addAction(mActions[LC_VIEW_TOOLBAR_PROPERTIES]);
 	Menu->addAction(mActions[LC_VIEW_TOOLBAR_TIMELINE]);
 	Menu->addAction(mActions[LC_VIEW_TOOLBAR_PREVIEW]);
+#ifdef LC_ENABLE_PYTHON
+	Menu->addAction(mActions[LC_VIEW_PYTHON_CONSOLE]);
+#endif
 	Menu->addSeparator();
 	Menu->addAction(mActions[LC_VIEW_TOOLBAR_STANDARD]);
 	Menu->addAction(mActions[LC_VIEW_TOOLBAR_TOOLS]);
@@ -3260,6 +3277,12 @@ void lcMainWindow::HandleCommand(lcCommandId CommandId)
 	case LC_VIEW_TOOLBAR_PREVIEW:
 		ToggleDockWidget(mPreviewToolBar);
 		break;
+
+#ifdef LC_ENABLE_PYTHON
+	case LC_VIEW_PYTHON_CONSOLE:
+		mPythonToolBar->toggleViewAction()->trigger();
+		break;
+#endif
 
 	case LC_VIEW_FULLSCREEN:
 		ToggleFullScreen();

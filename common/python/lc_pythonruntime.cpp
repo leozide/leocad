@@ -6,6 +6,8 @@ struct lcPythonNamespace
 {
 	pybind11::str Name;
 	pybind11::module_ Module;
+	pybind11::object InteractiveCompiler;
+	int InteractiveFutureFlags = 0;
 };
 
 class lcPythonRuntimePrivate
@@ -23,10 +25,9 @@ public:
 	explicit lcPythonStreamsGuard(const pybind11::module_& Sys)
 		: mSysDict(PyModule_GetDict(Sys.ptr()))
 	{
-		const char* Names[] = {"stdout", "stderr", "argv"};
-		for (int Index = 0; Index < 3; Index++)
+		for (size_t Index = 0; Index < mPrevious.size(); Index++)
 		{
-			PyObject* Value = PyDict_GetItemString(mSysDict, Names[Index]);
+			PyObject* Value = PyDict_GetItemString(mSysDict, SysNames[Index]);
 			if (!Value)
 			{
 				PyErr_SetString(PyExc_RuntimeError, "A required sys entry is missing.");
@@ -46,15 +47,14 @@ public:
 		if (mRestored)
 			return mSucceeded;
 
-		const char* Names[] = {"stdout", "stderr", "argv"};
 		PyObject* ErrorType;
 		PyObject* ErrorValue;
 		PyObject* ErrorTraceback;
 		PyErr_Fetch(&ErrorType, &ErrorValue, &ErrorTraceback);
 		mSucceeded = true;
-		for (int Index = 0; Index < 3; Index++)
+		for (size_t Index = 0; Index < mPrevious.size(); Index++)
 		{
-			if (PyDict_SetItemString(mSysDict, Names[Index], mPrevious[Index].ptr()) < 0)
+			if (PyDict_SetItemString(mSysDict, SysNames[Index], mPrevious[Index].ptr()) < 0)
 			{
 				mSucceeded = false;
 				PyErr_Clear();
@@ -66,8 +66,9 @@ public:
 	}
 
 private:
+	static constexpr std::array<const char*, 4> SysNames = {"stdin", "stdout", "stderr", "argv"};
 	PyObject* mSysDict;
-	pybind11::object mPrevious[3];
+	std::array<pybind11::object, SysNames.size()> mPrevious;
 	bool mRestored = false;
 	bool mSucceeded = false;
 };
@@ -276,13 +277,11 @@ static void lcPythonRegisterLeoCADModule(pybind11::module_& Module)
 
 	pybind11::register_exception<lcPythonInvalidHandle>(Module, "InvalidHandleError", Error);
 
-#ifdef LC_PYTHON_DOCUMENT_BINDINGS
 	lcPythonRegisterPiece(Module);
 	lcPythonRegisterCamera(Module);
 	lcPythonRegisterLight(Module);
 	lcPythonRegisterModel(Module);
 	lcPythonRegisterFile(Module);
-#endif
 
 	Module.def("exit", []()
 	{
@@ -515,7 +514,7 @@ quint64 lcPythonRuntime::CreateNamespace(const QString& Name)
 	pybind11::module_ Module = pybind11::reinterpret_steal<pybind11::module_>(NewModule);
 	Module.attr("__builtins__") = pybind11::module_::import("builtins").attr("__dict__");
 	const quint64 NamespaceId = mNextNamespaceId++;
-	mPrivate->Namespaces.emplace(NamespaceId, lcPythonNamespace{std::move(ModuleName), std::move(Module)});
+	mPrivate->Namespaces.emplace(NamespaceId, lcPythonNamespace{std::move(ModuleName), std::move(Module), pybind11::object()});
 	return NamespaceId;
 }
 
@@ -564,6 +563,53 @@ lcPythonRuntime::ExecutionResult lcPythonRuntime::Execute(const QString& Source,
 	                                                        quint64 NamespaceId,
 	                                                        const OutputCallback& Stdout, const OutputCallback& Stderr)
 {
+	return ExecuteInternal(Source, Filename, NamespaceId, Stdout, Stderr, false);
+}
+
+lcPythonRuntime::ExecutionResult lcPythonRuntime::ExecuteInteractive(const QString& Source, quint64 NamespaceId,
+	                                                               const OutputCallback& Stdout, const OutputCallback& Stderr)
+{
+	return ExecuteInternal(Source, QStringLiteral("<console>"), NamespaceId, Stdout, Stderr, true);
+}
+
+static pybind11::object lcPythonCompileInteractive(const QByteArray& Source, lcPythonNamespace& Namespace)
+{
+	if (!Namespace.InteractiveCompiler)
+		Namespace.InteractiveCompiler = pybind11::module_::import("codeop").attr("CommandCompiler")();
+
+	pybind11::str Text(Source.constData(), Source.size());
+	const pybind11::object& Compiler = Namespace.InteractiveCompiler;
+	try
+	{
+		pybind11::object Code = Compiler(Text, "<console>", "single");
+		if (!Code.is_none())
+			Namespace.InteractiveFutureFlags = Code.attr("co_flags").cast<int>() & PyCF_MASK;
+		return Code;
+	}
+	catch (const pybind11::error_already_set& Exception)
+	{
+		if (!Source.contains('\n') || !Exception.matches(PyExc_SyntaxError))
+			throw;
+	}
+
+	// A pasted block can contain several statements. Check completeness before
+	// compiling an interactive AST so expression results still use displayhook.
+	pybind11::object Complete = Compiler(Text, "<console>", "exec");
+	if (Complete.is_none())
+		return Complete;
+
+	pybind11::module_ Ast = pybind11::module_::import("ast");
+	pybind11::object Compile = pybind11::module_::import("builtins").attr("compile");
+	pybind11::object Tree = Compile(Text, "<console>", "exec", Namespace.InteractiveFutureFlags | PyCF_ONLY_AST, true);
+	pybind11::object Interactive = Ast.attr("Interactive")(pybind11::arg("body") = Tree.attr("body"));
+	Namespace.InteractiveFutureFlags = Complete.attr("co_flags").cast<int>() & PyCF_MASK;
+	return Compile(Interactive, "<console>", "single", Namespace.InteractiveFutureFlags, true);
+}
+
+lcPythonRuntime::ExecutionResult lcPythonRuntime::ExecuteInternal(const QString& Source, const QString& Filename,
+	                                                        quint64 NamespaceId,
+	                                                        const OutputCallback& Stdout, const OutputCallback& Stderr, bool Interactive)
+{
 	ExecutionResult Result;
 	if (!IsApplicationThread())
 	{
@@ -597,13 +643,14 @@ lcPythonRuntime::ExecutionResult lcPythonRuntime::Execute(const QString& Source,
 		{
 			pybind11::module_ Sys = pybind11::module_::import("sys");
 			lcPythonStreamsGuard StreamsGuard(Sys);
-			const lcPythonNamespace& Namespace = mPrivate->Namespaces.at(NamespaceId);
+			lcPythonNamespace& Namespace = mPrivate->Namespaces.at(NamespaceId);
 			pybind11::dict Globals = pybind11::reinterpret_borrow<pybind11::dict>(PyModule_GetDict(Namespace.Module.ptr()));
 			lcPythonOutputGuard OutputGuard(Stdout, Stderr);
 			lcPythonModuleGuard ModuleGuard(Namespace);
 
 			try
 			{
+				Sys.attr("stdin") = pybind11::module_::import("io").attr("StringIO")();
 				Sys.attr("stdout") = mPrivate->OutputWriterType(OutputGuard.MakeWriter(0));
 				Sys.attr("stderr") = mPrivate->OutputWriterType(OutputGuard.MakeWriter(1));
 				Sys.attr("argv") = pybind11::list(pybind11::make_tuple(Filename.toUtf8().constData()));
@@ -612,15 +659,28 @@ lcPythonRuntime::ExecutionResult lcPythonRuntime::Execute(const QString& Source,
 				const QByteArray SourceUtf8 = Source.toUtf8();
 				Globals["__file__"] = pybind11::str(FilenameUtf8.constData());
 
-				pybind11::object Code = pybind11::module_::import("builtins").attr("compile")(
-					pybind11::str(SourceUtf8.constData(), SourceUtf8.size()),
-					pybind11::str(FilenameUtf8.constData()), "exec");
-				PyObject* EvalResult = PyEval_EvalCode(Code.ptr(), Globals.ptr(), Globals.ptr());
-				if (!EvalResult)
-					throw pybind11::error_already_set();
+				pybind11::object Code;
+				if (Interactive)
+				{
+					Code = lcPythonCompileInteractive(SourceUtf8, Namespace);
+					Result.Incomplete = Code.is_none();
+				}
+				else
+				{
+					Code = pybind11::module_::import("builtins").attr("compile")(
+						pybind11::str(SourceUtf8.constData(), SourceUtf8.size()),
+						pybind11::str(FilenameUtf8.constData()), "exec");
+				}
 
-				pybind11::reinterpret_steal<pybind11::object>(EvalResult);
-				Result.Succeeded = true;
+				if (!Result.Incomplete)
+				{
+					PyObject* EvalResult = PyEval_EvalCode(Code.ptr(), Globals.ptr(), Globals.ptr());
+					if (!EvalResult)
+						throw pybind11::error_already_set();
+
+					pybind11::reinterpret_steal<pybind11::object>(EvalResult);
+					Result.Succeeded = true;
+				}
 			}
 			catch (const pybind11::error_already_set& Exception)
 			{

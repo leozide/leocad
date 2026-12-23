@@ -85,9 +85,10 @@ The [design](python-embedding-plan.md) defines the public API and behavior.
 > finalization and shut down before project destruction.
 >
 > Implement a shared execution boundary for files and interactive commands.
-> Accept source, filename, namespace and output callbacks. Restore streams
-> and argv on every path. Preserve traceback locations. Handle SystemExit
-> before formatting errors. Supply exit and quit without site. Make
+> Accept source, filename, namespace and output callbacks. Isolate stdin with
+> an empty stream and restore streams and argv on every path. Preserve traceback
+> locations. Handle SystemExit before formatting errors. Supply exit and quit
+> without site. Make
 > leocad.exit() request one queued window close after execution unwinds,
 > preserving closeEvent and save prompts. Prevent reentrant shutdown.
 > Test ordinary exits, nonzero status, finally blocks, a subsequent run,
@@ -97,12 +98,12 @@ The [design](python-embedding-plan.md) defines the public API and behavior.
 
 > Requires 03. Read project.h, lc_application.cpp, lc_model.h and all model
 > deletion/replacement paths. Implement non-owning lifetime-checked handles
-> and one registration function per class. Bind leocad.File.current(),
+> and one registration function per class. Bind leocad.get_current_file(),
 > File.path, title, modified, models, main_model and active_model. Bind
 > leocad.Model.name and current_step. Use ordered tuple snapshots with live
 > properties. Add leocad.pyi and keep it current in subsequent tasks.
 > Make direct Python construction unavailable. Test untitled and MPD files,
-> repeated current() calls, model rename/reorder/removal, project replacement
+> repeated get_current_file() calls, model rename/reorder/removal, project replacement
 > and stale references held across commands. Verify no dangling pointers
 > or accidental ownership transfer. Leave open/new/save to task 07.
 
@@ -123,13 +124,15 @@ The [design](python-embedding-plan.md) defines the public API and behavior.
 ## 06 — Add the REPL dock and Run Python Script action
 
 > Requires 05. Follow the Timeline and Preview dock patterns in
-> lc_mainwindow.cpp and the command registry. Add a translated View toggle
-> and Tools action, stable dock object name, bottom placement and saved
-> layout. Hide initially. Use a persistent console dictionary with leocad
-> imported and fresh globals per script. Use codeop.compile_command for
-> incomplete input, expression output and syntax errors. Add history,
-> multiline prompts, copyable output, clear and reset. Keep stdout and
-> stderr ordered. Route both entry points through task 03. Reject nested
+> lc_mainwindow.cpp and the command registry. Add a translated
+> View → Toolbars → Python Console toggle, a stable dock object name, bottom
+> placement and saved layout. Hide initially. Put Run Python Script...,
+> Clear Console Output, and Reset Console Variables in the transcript and input
+> context menus. Use a persistent console namespace with leocad imported and
+> fresh globals per script. Use a codeop.CommandCompiler per console namespace
+> for incomplete input, expression output, syntax errors and future imports.
+> Add bounded history, multiline prompts and a bounded, copyable transcript.
+> Keep stdout and stderr ordered. Route both entry points through task 03. Reject nested
 > execution, including through modal dialogs. Explain the trusted-code
 > requirement. Test hide/show, restart layout, Unicode script paths,
 > multiline input, error recovery, ordinary exits, explicit exit with

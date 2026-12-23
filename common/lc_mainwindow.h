@@ -7,6 +7,9 @@
 #include "lc_commands.h"
 #include "lc_model.h"
 
+#ifdef LC_ENABLE_PYTHON
+class lcPythonDockWidget;
+#endif
 class lcPartSelectionWidget;
 class lcPreviewDockWidget;
 class PiecePreview;
@@ -361,6 +364,9 @@ protected:
 	QDockWidget* mColorsToolBar = nullptr;
 	QDockWidget* mPropertiesToolBar = nullptr;
 	QDockWidget* mTimelineToolBar = nullptr;
+#ifdef LC_ENABLE_PYTHON
+	lcPythonDockWidget* mPythonToolBar = nullptr;
+#endif
 
 	lcPartSelectionWidget* mPartSelectionWidget = nullptr;
 	lcColorList* mColorList = nullptr;

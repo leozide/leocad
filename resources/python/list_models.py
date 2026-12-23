@@ -1,10 +1,10 @@
 """List document models in order and mark the active one."""
 
-from leocad import File
+from leocad import get_current_file
 
 
 def main() -> None:
-    document = File.current()
+    document = get_current_file()
     if document is None:
         print("No open document")
         return

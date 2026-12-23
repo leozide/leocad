@@ -6,20 +6,24 @@ preparation and staging scripts use the host Python 3.7+ standard library
 (including zlib). Older hosts such as Ubuntu 16.04 need a newer build-host
 Python for staging. This requirement is separate from the bundled interpreter.
 
-Steps 01–05 provide dependency preparation, development staging, the
+Steps 01–06 provide dependency preparation, development staging, the
 application-owned execution boundary and [read-only document and scene
 handles](python-file-model.md). The built-in `leocad` module also provides
 `__version__`, `API_VERSION`, `Error`, `InvalidHandleError` and `exit()`.
-The console, script UI and installer integration are planned.
-Scripts run with the privileges of the application.
+Open **View → Toolbars → Python Console**. Right-click the transcript or input
+to choose **Run Python Script...**, **Clear Console Output**, or
+**Reset Console Variables**. Installer integration remains planned. Scripts
+run with the privileges of the application.
 
 Only the application thread may create the runtime or execute code. The
 process allows one interpreter lifetime. Use the named `Execute` overload
 for fresh globals, or create a namespace and pass its ID to retain globals.
-Both currently compile in `exec` mode. Interactive expression display and
-incomplete-input handling belong to the console task. While a window close
-is pending, further Python close requests share the same save prompt.
-Cancel leaves the interpreter usable.
+File execution compiles in `exec` mode. Each console namespace uses its own
+`codeop.CommandCompiler` for expression display, incomplete input, and
+`__future__` imports. Both execution modes use an empty standard input stream,
+so `input()` raises `EOFError`. The runtime restores the original streams
+and `sys.argv` after each run. While a window close is pending, further Python
+close requests share the same save prompt. Cancel leaves the interpreter usable.
 
 ## Locked inputs
 

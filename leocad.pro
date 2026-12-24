@@ -447,3 +447,13 @@ contains(CONFIG, python_close_test)|contains(CONFIG, python_bindings_test) {
 		SOURCES += tests/python_close_test.cpp
 	}
 }
+
+macx:!contains(CONFIG, python_close_test):!contains(CONFIG, python_bindings_test) {
+	CI = $$(CI)
+	APPVEYOR = $$(APPVEYOR)
+
+	isEmpty(CI):isEmpty(APPVEYOR) {
+		PRE_TARGETDEPS += $$_PRO_FILE_PWD_/tools/sign_macos_dev.sh
+		QMAKE_POST_LINK = /bin/sh $$_PRO_FILE_PWD_/tools/sign_macos_dev.sh $$shell_quote($$DESTDIR/LeoCAD.app)
+	}
+}

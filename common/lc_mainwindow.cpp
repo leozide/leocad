@@ -2782,7 +2782,7 @@ bool lcMainWindow::OpenProject(const QString& FileName)
 		return false;
 
 	if (!RequestedPath.isEmpty())
-		return OpenProjectFile(RequestedPath);
+		return CheckResult(gApplication->LoadAndSetProject(RequestedPath), tr("Load Model"));
 
 	const std::shared_ptr<Project> Target = gApplication->GetProject();
 	const quint64 Revision = Target->GetFileRevision();
@@ -2797,7 +2797,7 @@ bool lcMainWindow::OpenProject(const QString& FileName)
 		return false;
 
 	lcSetProfileString(LC_PROFILE_PROJECTS_PATH, QFileInfo(Path).absolutePath());
-	return OpenProjectFile(Path);
+	return CheckResult(gApplication->LoadAndSetProject(Path), tr("Load Model"));
 }
 
 void lcMainWindow::OpenRecentProject(int RecentFileIndex)
@@ -2808,23 +2808,8 @@ void lcMainWindow::OpenRecentProject(int RecentFileIndex)
 	if (!SaveProjectIfModified())
 		return;
 
-	if (!OpenProjectFile(Path) && mRecentFiles[RecentFileIndex] == FileName)
+	if (!CheckResult(gApplication->LoadAndSetProject(Path), tr("Load Model")) && mRecentFiles[RecentFileIndex] == FileName)
 		RemoveRecentFile(RecentFileIndex);
-}
-
-bool lcMainWindow::OpenProjectFile(const QString& FileName)
-{
-	const lcResult<std::shared_ptr<Project>> Loaded = gApplication->LoadProject(FileName);
-
-	if (!Loaded)
-	{
-		QMessageBox::warning(this, tr("Load Model"), Loaded.error());
-		return false;
-	}
-
-	gApplication->SetProject(Loaded.value());
-	AddRecentFile(Loaded.value()->GetFileName());
-	return true;
 }
 
 void lcMainWindow::ShowMergeDialog()

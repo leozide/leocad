@@ -427,6 +427,21 @@ lcResult<std::shared_ptr<Project>> lcApplication::LoadProjectFromAbsolutePath(co
 	return Candidate;
 }
 
+lcResult<void> lcApplication::LoadAndSetProject(const QString& FileName)
+{
+	const lcResult<std::shared_ptr<Project>> Loaded = LoadProject(FileName);
+
+	if (!Loaded)
+		return lcUnexpected(Loaded.error());
+
+	SetProject(Loaded.value());
+
+	if (gMainWindow)
+		gMainWindow->AddRecentFile(Loaded.value()->GetFileName());
+
+	return lcResult<void>();
+}
+
 lcResult<bool> lcApplication::ConfirmSave(std::shared_ptr<Project> Target)
 {
 	Q_ASSERT(QThread::currentThread() == thread());

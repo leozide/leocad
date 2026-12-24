@@ -3,9 +3,26 @@
 #include "lc_pythonprivate.h"
 #include "lc_handletarget.h"
 #include "lc_pythonruntime.h"
+#include "lc_result.h"
 
 class Project;
 class lcModel;
+
+class lcPythonDocumentError : public std::runtime_error
+{
+public:
+	using std::runtime_error::runtime_error;
+};
+
+template <typename T>
+T lcPythonDocumentResult(const lcResult<T>& Result)
+{
+	if (!Result)
+		throw lcPythonDocumentError(Result.error().toStdString());
+
+	if constexpr (!std::is_void_v<T>)
+		return Result.value();
+}
 
 class lcPythonInvalidHandle : public std::runtime_error
 {
@@ -33,11 +50,17 @@ public:
 
 	const std::shared_ptr<Project>& Get() const;
 	bool operator==(const lcPythonFile& Other) const;
+	void Close() const;
+	void Exit(pybind11::handle, pybind11::handle, pybind11::handle) const;
 
 private:
 	std::shared_ptr<Project> mProject;
 };
 
+QString lcPythonFilePath(pybind11::handle Path);
+lcPythonFile lcPythonCreateFile();
+
+void lcPythonRegisterApplication(pybind11::module_& Module);
 void lcPythonRegisterCamera(pybind11::module_& Module);
 void lcPythonRegisterFile(pybind11::module_& Module);
 void lcPythonRegisterLight(pybind11::module_& Module);

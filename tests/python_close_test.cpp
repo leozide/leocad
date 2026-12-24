@@ -119,6 +119,17 @@ static bool lcPythonConsoleTest(lcApplication& Application, const QTemporaryDir&
 	const QString BeforeSwitch = Transcript->toPlainText();
 	gMainWindow->NewProject();
 	Passed &= lcPythonCloseCheck(Transcript->toPlainText() == BeforeSwitch, "Project switch wrote to the console");
+	const std::weak_ptr<Project> Retained = Application.GetProject();
+	lcPythonConsoleSubmit(Dock, Input, QStringLiteral("retained = leocad.get_current_file(); other = leocad.File()"));
+	lcPythonConsoleSubmit(Dock, Input, QStringLiteral("model = retained.main_model"));
+	const QString Switch = QStringLiteral("assert leocad.set_current_file(other)");
+	const QString BeforePythonSwitch = Transcript->toPlainText();
+	lcPythonConsoleSubmit(Dock, Input, Switch);
+	Passed &= lcPythonCloseCheck(Transcript->toPlainText() == BeforePythonSwitch + QStringLiteral(">>> ") + Switch + QLatin1Char('\n') &&
+	                            Application.GetProject() != Retained.lock(), "Python switch failed or emitted a notification");
+	lcPythonConsoleSubmit(Dock, Input, QStringLiteral("assert model.name and leocad.set_current_file(retained)"));
+	Passed &= lcPythonCloseCheck(Application.GetProject() == Retained.lock(), "Console lost its retained file");
+	lcPythonConsoleSubmit(Dock, Input, QStringLiteral("assert leocad.set_current_file(other)"));
 	lcPythonConsoleSubmit(Dock, Input, QStringLiteral("old.title"));
 	QString Text = Transcript->toPlainText();
 	Passed &= lcPythonCloseCheck(Text.contains(QStringLiteral("42")) && Text.contains(QStringLiteral("43")) &&
@@ -164,9 +175,13 @@ static bool lcPythonConsoleTest(lcApplication& Application, const QTemporaryDir&
 	Passed &= lcPythonCloseCheck(Input->toPlainText() == QStringLiteral("history_before = 1"),
 	                             "Up could not advance from multiline history");
 
+	const std::weak_ptr<Project> Displayed = Application.GetProject();
+	Passed &= lcPythonCloseCheck(!Retained.expired() && Retained.lock() != Displayed.lock(), "Background file did not survive commands");
 	QAction* Reset = Dock->findChild<QAction*>(QStringLiteral("PythonConsoleReset"));
 	if (Reset)
 		Reset->trigger();
+	Passed &= lcPythonCloseCheck(Retained.expired() && !Displayed.expired() && Application.GetProject() == Displayed.lock(),
+	                            "Reset failed to release background files or changed the displayed file");
 	lcPythonConsoleSubmit(Dock, Input, QStringLiteral("value"));
 	lcPythonConsoleSubmit(Dock, Input, QStringLiteral("third: ResetMissingType = 3"));
 	Text = Transcript->toPlainText();
@@ -178,12 +193,32 @@ static bool lcPythonConsoleTest(lcApplication& Application, const QTemporaryDir&
 	QFile Script(Path);
 	if (!Script.open(QIODevice::WriteOnly))
 		return false;
-	Script.write("assert 'temporary' not in globals()\ntemporary = 1\nprint('script-ok')\n");
+	Script.write(R"PY(import leocad
+from pathlib import Path
+assert 'temporary' not in globals()
+temporary = leocad.File()
+original = leocad.get_current_file()
+path = Path(__file__).with_suffix('.ldr')
+assert temporary.save_as(path)
+with leocad.File(path) as other:
+    assert other != temporary and leocad.get_current_file() == original
+    assert leocad.set_current_file(other)
+assert other.main_model.name and leocad.set_current_file(original)
+other.close()
+created = leocad.new_file()
+assert created == leocad.get_current_file()
+assert leocad.save_file_as(path.with_name("script-copy.ldr"))
+assert leocad.save_file()
+loaded = leocad.open_file(path)
+assert loaded == leocad.get_current_file() and loaded != temporary
+assert leocad.set_current_file(original)
+print('script-ok')
+)PY");
 	Script.close();
 	Dock->RunScriptFile(Path);
 	Dock->RunScriptFile(Path);
 	Text = Transcript->toPlainText();
-	Passed &= lcPythonCloseCheck(Text.count(QStringLiteral("script-ok")) == 2 &&
+	Passed &= lcPythonCloseCheck(Text.count(QStringLiteral("script-ok")) == 2 && Application.GetProject() == Displayed.lock() &&
 		!Text.contains(QStringLiteral("AssertionError")), "Unicode script or fresh globals failed");
 
 	for (int Index = 0; Index < 110; Index++)

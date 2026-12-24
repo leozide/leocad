@@ -327,7 +327,6 @@ protected:
 	template <typename T>
 	bool CheckResult(const lcResult<T>& Result, const QString& Title);
 
-	bool OpenProjectFile(const QString& FileName);
 	void RemoveRecentFile(size_t FileIndex);
 
 	lcModelTabWidget* GetTabWidgetForModel(const lcModel* Model) const

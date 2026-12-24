@@ -155,8 +155,39 @@ static bool lcPythonTestBindings(lcApplication& Application, const QString& Libr
 		Application.mLibrary->LoadColors();
 		Application.SetProject(Application.CreateProject());
 	}
+
 	if (!Run(QStringLiteral("check_untitled()")))
 		return false;
+
+	int Questions = 0;
+	int FileDialogs = 0;
+	QMessageBox::StandardButton Answer = QMessageBox::Cancel;
+	QTimer Responder;
+	QObject::connect(&Responder, &QTimer::timeout, [&]()
+	{
+		QWidget* Modal = QApplication::activeModalWidget();
+
+		if (QMessageBox* Box = qobject_cast<QMessageBox*>(Modal))
+		{
+			Questions++;
+
+			if (QAbstractButton* Button = Box->button(Answer))
+				Button->click();
+			else
+				Box->reject();
+		}
+		else if (QDialog* Dialog = qobject_cast<QDialog*>(Modal))
+		{
+			FileDialogs++;
+			Dialog->reject();
+		}
+	});
+	Responder.start(10);
+
+	if (Gui && (!Run(QStringLiteral("assert untitled.save() is False and leocad.save_file() is False and untitled.path is None")) || FileDialogs != 2))
+		return false;
+
+	FileDialogs = 0;
 
 	const lcResult<std::shared_ptr<Project>> Loaded = Application.LoadProject(Mpd);
 
@@ -169,6 +200,53 @@ static bool lcPythonTestBindings(lcApplication& Application, const QString& Libr
 	if (!Run(QStringLiteral("check_mpd()")))
 		return false;
 
+	const QByteArray BeforeLayout = Gui ? gMainWindow->GetTabLayout() : QByteArray();
+	const std::array<QString, 4> BeforeRecent = Gui ? gMainWindow->GetRecentFiles() : std::array<QString, 4>();
+
+	if (!Run(QStringLiteral("check_background()")) || Questions || FileDialogs ||
+	    lcGetActiveProject() != &File || !File.IsWatchingFile() || File.IsModified() ||
+	    (Gui && (gMainWindow->GetTabLayout() != BeforeLayout || gMainWindow->GetRecentFiles() != BeforeRecent)))
+		return false;
+
+	if (!Run(QStringLiteral("check_window_commands()")) || Questions || FileDialogs || lcGetActiveProject() != &File)
+		return false;
+
+	if (Gui)
+	{
+		if (!Run(QStringLiteral("prepare_same_path()")))
+			return false;
+
+		lcGetActiveProject()->GetMainModel()->SetDescription(QStringLiteral("Saved before open"));
+		lcGetActiveProject()->MarkAsModified();
+		Answer = QMessageBox::Yes;
+
+		if (!Run(QStringLiteral("reopened = leocad.open_file(outgoing.path)")) || Questions != 1 || FileDialogs ||
+		    lcGetActiveProject()->GetMainModel()->GetProperties().mDescription != QStringLiteral("Saved before open") ||
+		    !Run(QStringLiteral("check_reopened(reopened)")))
+			return false;
+
+		Answer = QMessageBox::Cancel;
+		Questions = 0;
+	}
+
+	if (!Run(QStringLiteral("check_switches()")) || Questions || FileDialogs || lcGetActiveProject() != &File)
+		return false;
+
+	QFile Comparison(QStringLiteral(":/compare_models.py"));
+
+	if (!Comparison.open(QIODevice::ReadOnly))
+		return false;
+
+	QString Counts;
+	const lcPythonRuntime::ExecutionResult Compared = Runtime.Execute(QString::fromUtf8(Comparison.readAll()),
+		QStringLiteral("compare_models.py"), QStringLiteral("__main__"), [&Counts](const QString& Text) { Counts += Text; }, {});
+
+	if (!Compared.Succeeded || Counts != QStringLiteral("B.ldr: saved 2, current 2\nC.ldr: saved 1, current 1\nMain.ldr: saved 3, current 3\n"))
+	{
+		qCritical().noquote() << Compared.Error << Counts;
+		return false;
+	}
+
 	// Reading scene properties must leave the inactive model's editor state unchanged.
 	const lcModel& Inactive = *File.GetModels()[1];
 	const lcStep CurrentStep = Inactive.GetCurrentStep();
@@ -179,6 +257,17 @@ static bool lcPythonTestBindings(lcApplication& Application, const QString& Libr
 
 	File.SetActiveModel(1, Gui);
 	File.MarkAsModified();
+
+	if (!Run(Gui ? QStringLiteral("check_cancel(True)") : QStringLiteral("check_cancel(False)")) ||
+	    Questions != (Gui ? 4 : 0) || FileDialogs)
+		return false;
+
+	Answer = QMessageBox::No;
+	if (Gui && (!Run(QStringLiteral("check_discard_switch()")) || Questions != 5 || FileDialogs))
+		return false;
+
+	Responder.stop();
+
 	if (!Run(QStringLiteral("check_selection()")) || !lcPythonCompareScene(Runtime, Namespace, File))
 		return false;
 
@@ -386,6 +475,7 @@ int main(int argc, char** argv)
 	QCoreApplication::setOrganizationName(QStringLiteral("LeoCAD Python Test"));
 	QCoreApplication::setApplicationName(QStringLiteral("LeoCAD File and Model Test"));
 	QCoreApplication::setAttribute(Qt::AA_ShareOpenGLContexts);
+	QCoreApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
 	lcApplication Application(argc, argv);
 	Application.setQuitOnLastWindowClosed(false);
 	std::weak_ptr<lcHandleTarget::Lifetime> DeferredModel;

@@ -143,6 +143,8 @@ public:
 	void SetProject(std::shared_ptr<Project> NewProject);
 	const std::shared_ptr<Project>& GetProject() const { return mProject; }
 	lcResult<std::shared_ptr<Project>> LoadProject(const QString& FileName);
+	// The caller has already confirmed any unsaved changes.
+	lcResult<void> LoadAndSetProject(const QString& FileName);
 
 	// Interactive operations return false for cancellation and an error for failure.
 	lcResult<bool> ActivateProject(std::shared_ptr<Project> Target);

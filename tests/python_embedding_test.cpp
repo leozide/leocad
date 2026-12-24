@@ -3,6 +3,7 @@
 #include "lc_pythonprivate.h"
 
 // The standalone runtime test does not link the application's document classes.
+void lcPythonRegisterApplication(pybind11::module_&) {}
 void lcPythonRegisterCamera(pybind11::module_&) {}
 void lcPythonRegisterFile(pybind11::module_&) {}
 void lcPythonRegisterLight(pybind11::module_&) {}
@@ -110,6 +111,7 @@ int main(int argc, char** argv)
 			"original_main = sys.modules['__main__']\n"
 			"assert leocad.API_VERSION == 1\n"
 			"assert leocad.__version__\n"
+			"assert issubclass(leocad.DocumentError, leocad.Error)\n"
 			"assert issubclass(leocad.InvalidHandleError, leocad.Error)\n"
 			"import encodings, codeop, zipimport, importlib.machinery, importlib.util\n"
 			"loader = encodings.__loader__\n"

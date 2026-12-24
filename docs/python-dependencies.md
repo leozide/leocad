@@ -6,10 +6,10 @@ preparation and staging scripts use the host Python 3.7+ standard library
 (including zlib). Older hosts such as Ubuntu 16.04 need a newer build-host
 Python for staging. This requirement is separate from the bundled interpreter.
 
-Steps 01–06 provide dependency preparation, development staging, the
-application-owned execution boundary and [read-only document and scene
-handles](python-file-model.md). The built-in `leocad` module also provides
-`__version__`, `API_VERSION`, `Error`, `InvalidHandleError` and `exit()`.
+Steps 01–07 provide dependency preparation, development staging, the
+application-owned execution boundary and [file operations and read-only
+scene handles](python-file-model.md). The built-in `leocad` module also provides
+`__version__`, `API_VERSION`, `Error`, `DocumentError`, `InvalidHandleError` and `exit()`.
 Open **View → Toolbars → Python Console**. Right-click the transcript or input
 to choose **Run Python Script...**, **Clear Console Output**, or
 **Reset Console Variables**. Installer integration remains planned. Scripts

@@ -1,10 +1,119 @@
-# Reading the current LeoCAD document
+# Working with LeoCAD files in Python
 
-In a Python-enabled build, the embedded interpreter exposes the current
-document through the built-in `leocad` module. Steps 4 and 5 provide
-read-only access. The integration test runs the [model listing](../resources/python/list_models.py)
-and [inventory](../resources/python/inventory.py) inside LeoCAD. The Python
-Console and Run Python Script action are available in step 6.
+The built-in `leocad` module lets a script keep several documents open.
+One file is displayed in the window. Its tabs select models within that
+file. Background files stay outside the window. File operations and Python
+code run on the application thread. Model and scene properties are read-only.
+
+## Work in the window
+
+Use module functions to create or open a file and display it in one step.
+Both return the displayed `File` on success and `None` if the user cancels.
+Check the result before running another window command.
+
+```python
+import leocad
+
+assembly = leocad.open_file("assembly.mpd")
+if assembly is not None:
+    print(assembly.title, len(assembly.models))
+    leocad.save_file_as("copy.mpd")
+```
+
+To start a blank file and let the user choose where to save it, use
+`new_file()` followed by `save_file()`.
+
+```python
+import leocad
+
+document = leocad.new_file()
+if document is not None and leocad.save_file():
+    print(document.path)
+```
+
+| Call | Behavior |
+| --- | --- |
+| `leocad.new_file()` | Create and display an untitled file with one model. |
+| `leocad.open_file(path)` | Load and display a new file. A confirmed save finishes before loading, even when opening the same path. |
+| `leocad.save_file()` | Save the displayed file, asking for a name if untitled. |
+| `leocad.save_file_as(path)` | Write the displayed file to the supplied path and adopt that path on success. |
+| `leocad.get_current_file()` | Return an owning handle to the displayed file, or `None` if there is none. |
+| `leocad.set_current_file(document)` | Display an existing file, restoring its model selection and views. Selecting the current file succeeds immediately. |
+
+## Work with a specific document
+
+To inspect a saved file without changing the window, use a context manager.
+The [comparison example](../resources/python/compare_models.py) uses this
+pattern to compare the saved version with the current models.
+
+```python
+from pathlib import Path
+
+import leocad
+
+with leocad.File(Path("assembly.mpd")) as source:
+    for model in source.models:
+        print(model.name, len(model.pieces))
+```
+
+Use `File()` for an untitled background file. Calling `document.open(path)`
+replaces that particular file’s contents in place. All aliases see the
+replacement. The file stays in the background until you display it.
+
+```python
+import leocad
+
+original = leocad.get_current_file()
+with leocad.File() as output:
+    output.open("assembly.mpd")
+    output.save_as("copy.mpd")
+    if leocad.set_current_file(output):
+        assert leocad.get_current_file() == output
+    else:
+        assert leocad.get_current_file() == original
+```
+
+| Call | Behavior |
+| --- | --- |
+| `leocad.File()` | Create an untitled background file with one model. |
+| `leocad.File(path)` | Load a new background file and return it. |
+| `document.open(path)` | Replace this file’s contents in place, keeping it displayed or in the background. |
+| `document.save()` | Save to the stored path. For an untitled displayed file, ask for a name. For an untitled background file, use `save_as`. |
+| `document.save_as(path)` | Write to the specified path and adopt it on success. |
+| `document.close()` | Close a background file without saving. Return `None`, including on repeated calls. Switch away before closing the displayed file. |
+
+## Cancellation and errors
+
+All save commands, `set_current_file` and `document.open` return `True` on
+success and `False` on cancellation. Switching away from or replacing a
+modified displayed file prompts for confirmation. Declining to save on a switch
+leaves the retained file modified. A failed or cancelled open preserves
+the old contents and handles. An explicitly completed save still takes effect.
+Background operations never prompt. Save a modified background file before
+replacing its contents, or close it to discard changes.
+
+Paths accept `str` and `os.PathLike[str]`, including `pathlib.Path`. Relative
+paths resolve against the working directory before any dialog opens.
+Later working directory changes do not redirect `save()`. Empty paths and
+embedded NULs raise `ValueError`. Bytes and other non-string path results
+raise `TypeError`. Errors raised by `__fspath__` propagate to the caller.
+
+Native failures raise `leocad.DocumentError`, including invalid files, failed
+writes, attempts to close the displayed file and operations requiring a
+dialog when there is no window. Window save commands also raise this error
+if no file is displayed. If `__fspath__` switches or reloads the displayed
+file, `open_file` and `save_file_as` abort with `DocumentError` so the
+operation cannot be redirected. Stale handles raise
+`leocad.InvalidHandleError`. Both derive from `leocad.Error`.
+
+A context manager returns the same file on entry. On exit it closes the
+file if it is in the background and leaves it open if displayed. Exceptions
+propagate. Neither close nor last release saves changes automatically.
+
+## Inspect the displayed file
+
+See the [model listing](../resources/python/list_models.py) and
+[inventory](../resources/python/inventory.py) examples.
 
 ```python
 from leocad import get_current_file
@@ -94,18 +203,20 @@ Python wrappers for the same native object. Handles are unhashable.
 Identity comparisons remain valid after removal and never dereference a
 deleted object. A replacement with the same name has a new identity.
 
-Python cannot construct these objects. A `File` keeps its document alive,
+Only `File` is directly constructible. A `File` keeps its document alive,
 while model and scene handles hold weak references. Keep a file reference
 while using its children. Reading a property after removal raises
 `leocad.InvalidHandleError`, a subclass of `leocad.Error`. Replacing a
 document's contents leaves its file handle valid and invalidates the old
-models. Switching the displayed file preserves retained documents. Call
+models and scene objects, even if names recur. Saving preserves all handles.
+Closing invalidates every file alias and its descendants. Releasing the last
+owner of a background file immediately invalidates its children.
+Switching the displayed file preserves retained documents. Call
 `get_current_file()` to get the newly displayed file.
 Use the API on the application thread during execution. Calls from worker
 threads raise `RuntimeError`.
 
 The [type stub](../resources/python/leocad.pyi) describes the available API.
-Python file operations are planned for 07C. Editing follows in tasks 08 and 09.
 
 Scene handles also track the owning model, object kind, internal `GetId()`
 and object lifetime. Removing an object or moving it into a different model
@@ -129,10 +240,11 @@ QT_QPA_PLATFORM=offscreen "$testbin" library.bin
 ```
 
 On Windows use the corresponding MSVC build tool and executable with the
-prepared Python DLLs available. Both runs check failed and successful reloads, retained files, inventory
-output, scene properties, and immediate child invalidation when a Python
+prepared Python DLLs available. Both runs check background file operations,
+path conversion callbacks, context managers, aliases, reloads, examples,
+scene properties and immediate child invalidation when a Python
 thread releases the last file reference. The GUI run requires OpenGL.
-It also checks independent split layouts for two untitled projects, model
+It also checks cancellation, prompt counts, independent split layouts for two untitled projects, model
 selection, rename, reorder, removal, undo, redo and moving a piece between
 models. The standalone embedding target tests the runtime independently.
 
@@ -183,8 +295,8 @@ execution and close prompts. The test uses its own application settings.
 
 ## Native project ownership and operations (07A–07B)
 
-The Python API remains read-only. The following C++ operations are available
-for GUI commands and the planned 07C bindings. Run them on the GUI thread.
+GUI commands and Python file methods share the following C++ operations.
+Run them on the GUI thread.
 A background project is simply a project outside the window.
 
 The application and each Python `File` share a `std::shared_ptr<Project>`.
@@ -197,6 +309,7 @@ lifetimes.
 | --- | --- |
 | `lcApplication::CreateProject()` | Create an untitled project with one model. |
 | `LoadProject(path)` | Return a loaded background project or an error. |
+| `LoadAndSetProject(path)` | Load and display a new project after the caller confirms any unsaved changes. |
 | `ReplaceProject(target, path)` | Load a candidate and install its contents in the same project. Preserve file aliases and expire old children on success. Reject a modified background target. |
 | `ActivateProject(target)` | Prompt if the outgoing project is modified, then switch layouts, views and file watching. Activating the current project succeeds immediately. |
 | `SaveProject(target)` | Write the stored path. An untitled displayed project opens the save dialog. An untitled background project requires an explicit path. |
@@ -244,5 +357,5 @@ save and reload dialogs, including nested changes of target.
 `ProjectWatcherSwitch` checks disk changes while another project's reload
 dialog is open. `ProjectSynthNotifications` checks that separate placements
 of the same flexible part only refresh the window for the active project.
-The Python binding tests also verify that native close invalidates retained files,
-models and scene handles.
+The Python binding tests also verify that native close invalidates retained
+files, models and scene handles.

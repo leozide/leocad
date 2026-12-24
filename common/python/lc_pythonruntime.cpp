@@ -275,6 +275,7 @@ static void lcPythonRegisterLeoCADModule(pybind11::module_& Module)
 		PyErr_NewException("leocad.Error", PyExc_Exception, nullptr));
 	Module.attr("Error") = Error;
 
+	pybind11::register_exception<lcPythonDocumentError>(Module, "DocumentError", Error);
 	pybind11::register_exception<lcPythonInvalidHandle>(Module, "InvalidHandleError", Error);
 
 	lcPythonRegisterPiece(Module);
@@ -282,6 +283,7 @@ static void lcPythonRegisterLeoCADModule(pybind11::module_& Module)
 	lcPythonRegisterLight(Module);
 	lcPythonRegisterModel(Module);
 	lcPythonRegisterFile(Module);
+	lcPythonRegisterApplication(Module);
 
 	Module.def("exit", []()
 	{

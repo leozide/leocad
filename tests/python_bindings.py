@@ -1,15 +1,26 @@
 """Checks run in one persistent namespace across native document changes."""
 
 import json
+import os
+from pathlib import Path
 from threading import Thread
 from unittest import TestCase
 
-from leocad import Camera, File, InvalidHandleError, Light, Model, Piece, get_current_file
+import leocad
+from leocad import (
+    Camera, DocumentError, Error, File, InvalidHandleError, Light, Model, Piece,
+    get_current_file, set_current_file,
+)
 
 check = TestCase()
 assert get_current_file() is None
-assert not hasattr(File, "current")
-for cls in (File, Model, Piece, Camera, Light):
+with check.assertRaises(DocumentError):
+    leocad.save_file()
+with check.assertRaises(DocumentError):
+    leocad.save_file_as("no-current.ldr")
+assert issubclass(DocumentError, Error)
+assert not hasattr(File, "current") and not hasattr(File, "new")
+for cls in (Model, Piece, Camera, Light):
     with check.assertRaises(TypeError):
         cls()
 
@@ -264,3 +275,249 @@ def release_on_worker():
     worker.start()
     worker.join()
     check_scene_expired()
+
+
+class CallbackPath:
+    def __init__(self, callback, path):
+        self.callback = callback
+        self.path = path
+
+    def __fspath__(self):
+        self.callback()
+        return self.path
+
+
+def check_background():
+    source = Path(document.path)
+    folder = source.parent
+    empty = File()
+    assert empty != document and empty != File()
+    assert empty.path is None and not empty.modified
+    assert empty.models == (empty.main_model,) == (empty.active_model,)
+    assert empty.main_model.pieces == ()
+    with check.assertRaises(TypeError):
+        File.open(source)
+    with check.assertRaises(TypeError):
+        empty.open()
+    with check.assertRaises(TypeError):
+        set_current_file(None)
+    with check.assertRaises(DocumentError):
+        document.close()
+    with check.assertRaisesRegex(DocumentError, "save_as"):
+        empty.save()
+    with check.assertRaises(DocumentError):
+        File(folder / "invalid.ldr")
+    with check.assertRaises(DocumentError):
+        File(folder / "missing.ldr")
+
+    for operation in (File, empty.open, empty.save_as, leocad.open_file, leocad.save_file_as):
+        for path in (None, 123, b"file.ldr", CallbackPath(lambda: None, b"x"),
+                     CallbackPath(lambda: None, 42)):
+            with check.assertRaises(TypeError):
+                operation(path)
+        for path in ("", "bad\0file", CallbackPath(lambda: None, "bad\0file")):
+            with check.assertRaises(ValueError):
+                operation(path)
+        with check.assertRaises(ZeroDivisionError):
+            operation(CallbackPath(lambda: 1 / 0, "unused.ldr"))
+
+    touched = []
+    worker_path = CallbackPath(lambda: touched.append(True), str(source))
+    check_worker(File, lambda: File(worker_path), lambda: set_current_file(empty),
+                 leocad.new_file, lambda: leocad.open_file(worker_path),
+                 leocad.save_file, lambda: leocad.save_file_as(worker_path),
+                 lambda: empty.open(worker_path), empty.save, lambda: empty.save_as(worker_path),
+                 empty.close, empty.__enter__, lambda: empty.__exit__(None, None, None))
+    assert not touched
+    assert empty.close() is None and empty.close() is None
+
+    for method in ("open", "save_as"):
+        target = File()
+        child = target.main_model
+        destination = folder / "never.ldr"
+        path = source if method == "open" else destination
+        with check.assertRaises(InvalidHandleError):
+            getattr(target, method)(CallbackPath(target.close, str(path)))
+        with check.assertRaises(InvalidHandleError):
+            _ = child.name
+        assert not destination.exists()
+
+    decoy = folder / "decoy"
+    decoy.mkdir()
+    (decoy / source.name).write_text("0 Decoy\n")
+    copy = Path("複製.mpd")
+    (decoy / copy).write_text("decoy")
+    previous = Path.cwd()
+    try:
+        os.chdir(folder)
+        first = File(path=source.name)
+        second = File()
+        replace = second.open
+        assert replace(path=Path(source.name)) is True
+        assert first != second != document and first != document
+        assert first.main_model != second.main_model != main
+        assert first.main_model.name == second.main_model.name == main.name
+        assert Path(first.path).is_absolute() and Path(second.path).samefile(source)
+        model = first.main_model
+        piece = model.pieces[0]
+        assert first.save_as(path=copy) is True
+        os.chdir(decoy)
+        assert first.save() is True and Path(first.path).samefile(folder / copy)
+        assert copy.read_text() == "decoy"
+        assert model == first.main_model and piece == model.pieces[0]
+        with check.assertRaises(DocumentError):
+            first.save_as("missing/output.mpd")
+        with check.assertRaises(DocumentError):
+            first.open(folder / "invalid.ldr")
+        assert Path(first.path).samefile(folder / copy) and first.main_model == model
+        assert second.main_model.name == "Main.ldr"
+        assert first.open(str(source)) is True
+        check_stale(piece)
+        with check.assertRaises(InvalidHandleError):
+            _ = model.name
+        first.close()
+        second.close()
+    finally:
+        os.chdir(previous)
+
+    with check.assertRaisesRegex(ValueError, "propagated"):
+        with File(source) as batch:
+            assert batch.__enter__() is batch
+            part = batch.main_model.pieces[0]
+            raise ValueError("propagated")
+    check_stale(part)
+    with check.assertRaises(InvalidHandleError):
+        _ = batch.title
+    with File() as new:
+        new.close()
+    with check.assertRaises(InvalidHandleError):
+        new.__enter__()
+    orphan = File(source).main_model
+    with check.assertRaises(InvalidHandleError):
+        _ = orphan.name
+    assert get_current_file() == document and document.main_model == main
+
+
+def check_window_commands():
+    source = Path(document.path)
+    folder = source.parent
+    created = leocad.new_file()
+    assert created == get_current_file() and created != document
+    assert created.path is None and created.models == (created.main_model,)
+    created_model = created.main_model
+    previous = Path.cwd()
+    try:
+        os.chdir(folder)
+        assert leocad.save_file_as(path=Path("新建.ldr")) is True
+        assert Path(created.path).samefile(folder / "新建.ldr")
+        assert created.main_model == created_model
+        with check.assertRaises(DocumentError):
+            leocad.save_file_as("missing/copy.ldr")
+        assert Path(created.path).samefile(folder / "新建.ldr")
+        os.chdir(folder / "decoy")
+        assert leocad.save_file() is True
+        assert not Path("新建.ldr").exists()
+        os.chdir(folder)
+        for name in ("invalid.ldr", "missing.ldr"):
+            with check.assertRaises(DocumentError):
+                leocad.open_file(name)
+            assert get_current_file() == created and created_model.name
+        loaded = leocad.open_file(path=Path(source.name))
+        assert loaded == get_current_file() and loaded != document
+        assert loaded.models[1].name == child.name and document.models == snapshot
+        assert loaded.main_model != main and created.main_model == created_model
+        os.chdir(folder / "decoy")
+        assert Path(loaded.path).samefile(source)
+    finally:
+        os.chdir(previous)
+
+    for operation in (leocad.open_file, leocad.save_file_as):
+        destination = folder / "redirected.ldr"
+        path = source if operation == leocad.open_file else destination
+        with check.assertRaises(DocumentError):
+            operation(CallbackPath(lambda: set_current_file(created), str(path)))
+        assert get_current_file() == created and created.main_model == created_model
+        assert not destination.exists()
+        assert set_current_file(loaded) is True
+
+    assert set_current_file(document) is True
+    assert main.name and created_model.name
+    created.close()
+    loaded.close()
+
+
+def prepare_same_path():
+    global outgoing
+    outgoing = leocad.new_file()
+    assert outgoing == get_current_file()
+    assert leocad.save_file_as(Path(document.path).with_name("same.ldr")) is True
+
+
+def check_reopened(reopened):
+    assert reopened == get_current_file() and reopened != outgoing
+    assert not outgoing.modified and outgoing.main_model.name
+    assert set_current_file(document) is True
+    outgoing.close()
+    reopened.close()
+
+
+def check_switches():
+    source = Path(document.path)
+    with File(source) as target:
+        assert set_current_file(document=target) is True
+        alias = get_current_file()
+        assert target == alias and target is not alias
+        assert set_current_file(alias) is True
+    assert get_current_file() == target and target.main_model.name
+    old = target.models[1]
+    stale = old.pieces[0], old.cameras[0], old.lights[0]
+    with check.assertRaises(DocumentError):
+        alias.open(source.with_name("invalid.ldr"))
+    assert target.models[1] == old and stale[0].part_id
+    assert alias.save_as(source.with_name("active.mpd")) is True
+    assert target.save() is True and target.models[1] == old and stale[1].name
+    assert alias.open(source) is True
+    assert get_current_file() == target == alias and target.models[1] != old
+    with check.assertRaises(InvalidHandleError):
+        _ = old.name
+    check_stale(*stale)
+    retained = alias.main_model
+    assert set_current_file(document) is True
+    assert document.main_model == main and retained.name
+    assert target.open(source.with_name("single.ldr")) is True
+    assert alias.main_model.name == "single.ldr" and get_current_file() == document
+    with check.assertRaises(InvalidHandleError):
+        _ = retained.name
+    assert alias.close() is None and target.close() is None and target == alias
+    for call in (lambda: set_current_file(alias), lambda: target.title, target.save,
+                 lambda: alias.save_as(source), lambda: target.open(source)):
+        with check.assertRaises(InvalidHandleError):
+            call()
+    assert get_current_file() == document
+
+
+def check_cancel(gui):
+    assert document.modified and set_current_file(document) is True
+    for call, cancelled in (
+        (lambda: set_current_file(untitled), False),
+        (lambda: document.open(document.path), False),
+        (leocad.new_file, None),
+        (lambda: leocad.open_file(document.path), None),
+    ):
+        if gui:
+            assert call() is cancelled
+        else:
+            with check.assertRaises(DocumentError):
+                call()
+        assert get_current_file() == document and document.modified
+        assert document.models == snapshot and main.name
+
+
+def check_discard_switch():
+    assert set_current_file(untitled) is True
+    assert get_current_file() == untitled and document.modified
+    with check.assertRaises(DocumentError):
+        document.open(document.path)
+    assert document.modified and document.models == snapshot
+    assert set_current_file(document) is True
+    assert document.modified and document.active_model == child

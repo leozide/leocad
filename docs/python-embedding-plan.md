@@ -83,8 +83,8 @@ on it. Ship a single `leocad.pyi` type stub and example scripts.
 
 | Python API | Members | Native source |
 | --- | --- | --- |
-| `leocad` | `__version__` (LeoCAD), `API_VERSION`, `exit()`, `get_current_file()`, `set_current_file(document)`, `open_file(path)`, `Error`, `DocumentError`, `InvalidHandleError` | Application and binding runtime |
-| `leocad.File` | `File()`, `open(path)`, `save()`, `save_as(path)`, `close()`, `path`, `title`, `modified`, `models`, `main_model`, `active_model` | Shared `Project` |
+| `leocad` | `__version__` (LeoCAD), `API_VERSION`, `exit()`, `get_current_file()`, `set_current_file(document)`, `new_file()`, `open_file(path)`, `save_file()`, `save_file_as(path)`, `Error`, `DocumentError`, `InvalidHandleError` | Application and binding runtime |
+| `leocad.File` | `File()`, `File(path)`, `open(path)`, `save()`, `save_as(path)`, `close()`, `path`, `title`, `modified`, `models`, `main_model`, `active_model` | Shared `Project` |
 | `leocad.Model` | `name`, `current_step`, `pieces`, `cameras`, `lights` | `lcModel` |
 | `leocad.Piece` | `part_id`, `color_code`, `position`, `rotation`, `transform` | `lcPiece` |
 | `leocad.Camera` | `name`, `position`, `target`, `up`, `fov_degrees`, `orthographic` | Model-owned `lcCamera` |
@@ -94,8 +94,8 @@ Follow PEP 8 for the Python API and stubs. Use lowercase module names,
 `CapWords` for classes and exceptions, `snake_case` for functions, methods,
 properties and arguments, and `UPPER_CASE` for constants.
 
-- The file operations below are the target for 07A–07C. The console and
-  inventory example work with the read-only API from tasks 04–06.
+- The [file API](python-file-model.md) supports multiple documents in one
+  window. Model and scene properties remain read-only.
 - `File.models` returns a `tuple[leocad.Model, ...]` in project order.
   `File.main_model` and `File.active_model` refer to models in that collection
   when present. Each `Model` exposes its own pieces, cameras and lights.
@@ -187,7 +187,7 @@ import leocad
 
 original = leocad.get_current_file()
 output = leocad.File()                     # New, untitled background file
-first = leocad.open_file("first.mpd")      # Another background file
+first = leocad.File("first.mpd")           # Another background file
 second = leocad.File()
 second.open("second.mpd")                  # Load into the existing object
 assert leocad.get_current_file() == original
@@ -204,14 +204,19 @@ output.close()
 
 ### Python contract
 
-Here `path` accepts `str | os.PathLike[str]`. Keep the constructor
-argument-free. Use a normal bound instance method for `document.open(path)`.
-The module function and instance method share one native loader.
+Here `path` accepts `str | os.PathLike[str]`. Module commands work in the
+window. Both constructors create background files. Calling
+`document.open(path)` replaces the receiver’s contents in place. All three
+ways of opening a file share the native loader.
 
 | Call | Result and effect |
 | --- | --- |
+| `leocad.new_file()` | Create and display an untitled file. Return the file or `None` on cancellation. |
+| `leocad.open_file(path)` | Confirm any save before loading and displaying a new file. Return the file or `None` on cancellation. |
+| `leocad.save_file()` | Save the displayed file. Return `True` on success or `False` on cancellation. |
+| `leocad.save_file_as(path)` | Save the displayed file at the specified path and return `True` on success. |
 | `leocad.File()` | Return a new background document with the usual initial model and `path is None`. |
-| `leocad.open_file(path)` | Return a new, fully loaded background `File`. On failure raise `DocumentError` and release the candidate. |
+| `leocad.File(path)` | Return a new, fully loaded background `File`. On failure raise `DocumentError` and release the candidate. |
 | `document.open(path)` | Replace the receiver's contents. Return `True` on success or `False` on UI cancellation. All aliases still refer to the same file. Its active/background status stays unchanged. |
 | `leocad.get_current_file()` | Return an owning reference to the displayed file, or `None` if there is none. |
 | `leocad.set_current_file(document)` | Display a live file. Return `True` on success, including when already active, or `False` on cancellation. |
@@ -219,7 +224,7 @@ The module function and instance method share one native loader.
 | `document.save_as(path)` | Write the receiver to the supplied path and update its path only on success. Both save methods return `True` on success or `False` on dialog cancellation. |
 | `document.close()` | Explicitly release a background document and invalidate all its aliases and descendants. Return `None`. Repeated close is harmless. Reject closing the displayed file with `DocumentError` until another file is active. |
 
-For batch processing, support `with leocad.open_file(path) as document:`.
+For batch processing, support `with leocad.File(path) as document:`.
 Return the same file on entry. On exit close it if still in the background,
 leave it open if now displayed, and propagate exceptions. Closing or releasing
 a background file never saves it implicitly. Save wanted changes first.
@@ -262,7 +267,8 @@ a background file never saves it implicitly. Save wanted changes first.
   conversion and after modal dialogs. Report native failures as
   `leocad.DocumentError` and stale access as `leocad.InvalidHandleError`.
 - **07C — Python bindings.** Keep module functions in
-  `lc_pythonapplication.cpp` and instance methods in `lc_pythonfile.cpp`.
+  `lc_pythonapplication.cpp` and constructors and instance methods in
+  `lc_pythonfile.cpp`.
   Share native operations and result conversion. Window code presents GUI
   errors and bindings translate errors into exceptions. Avoid Python-specific
   New/Open/Save entry points in `lcMainWindow` and error-display flags.

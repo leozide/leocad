@@ -1,0 +1,80 @@
+#include "lc_global.h"
+#include "lc_pythonbindings.h"
+#include "lc_application.h"
+#include "project.h"
+
+static std::optional<lcPythonFile> lcPythonGetCurrentFile()
+{
+	lcPythonRuntime::CheckApi();
+
+	if (!lcGetActiveProject())
+		return std::nullopt;
+
+	return lcPythonFile(gApplication->GetProject());
+}
+
+static bool lcPythonSetCurrentFile(const lcPythonFile& Document)
+{
+	return lcPythonDocumentResult(gApplication->ActivateProject(Document.Get()));
+}
+
+static std::optional<lcPythonFile> lcPythonNewFile()
+{
+	lcPythonFile Document = lcPythonCreateFile();
+
+	if (!lcPythonSetCurrentFile(Document))
+		return std::nullopt;
+
+	return Document;
+}
+
+static QString lcPythonWindowPath(pybind11::handle Path)
+{
+	lcPythonRuntime::CheckApi();
+	const std::shared_ptr<Project> Target = gApplication->GetProject();
+	const quint64 Revision = Target ? Target->GetFileRevision() : 0;
+	const QString FileName = lcPythonFilePath(Path);
+
+	// A path-like object may switch or reload the displayed file in __fspath__.
+	if (Target != gApplication->GetProject() || (Target && Target->GetFileRevision() != Revision))
+		throw lcPythonDocumentError("The current file changed during path conversion.");
+
+	return QFileInfo(FileName).absoluteFilePath();
+}
+
+static std::optional<lcPythonFile> lcPythonOpenFile(pybind11::handle Path)
+{
+	const QString FileName = lcPythonWindowPath(Path);
+
+	if (!lcGetPiecesLibrary())
+		throw lcPythonDocumentError("The parts library is unavailable.");
+
+	// A confirmed save may write the very file we are opening.
+	if (lcGetActiveProject() && !lcPythonDocumentResult(gApplication->ConfirmSave(gApplication->GetProject())))
+		return std::nullopt;
+
+	lcPythonDocumentResult(gApplication->LoadAndSetProject(FileName));
+	return lcPythonGetCurrentFile();
+}
+
+static bool lcPythonSaveFile()
+{
+	lcPythonRuntime::CheckApi();
+	return lcPythonDocumentResult(gApplication->SaveProject(gApplication->GetProject()));
+}
+
+static bool lcPythonSaveFileAs(pybind11::handle Path)
+{
+	const QString FileName = lcPythonWindowPath(Path);
+	return lcPythonDocumentResult(gApplication->SaveProjectAs(gApplication->GetProject(), FileName));
+}
+
+void lcPythonRegisterApplication(pybind11::module_& Module)
+{
+	Module.def("get_current_file", lcPythonGetCurrentFile);
+	Module.def("new_file", lcPythonNewFile);
+	Module.def("open_file", lcPythonOpenFile, pybind11::arg("path"));
+	Module.def("save_file", lcPythonSaveFile);
+	Module.def("save_file_as", lcPythonSaveFileAs, pybind11::arg("path"));
+	Module.def("set_current_file", lcPythonSetCurrentFile, pybind11::arg("document"));
+}

@@ -218,22 +218,24 @@ Each stage should leave the application buildable and its tests passing.
 > files and one window” in docs/python-embedding-plan.md. Reuse the native
 > operations. Keep one built-in leocad module and existing PEP 8 names.
 >
-> 1. In lc_pythonapplication.cpp register get_current_file(), open_file(path)
->    and set_current_file(document). Add the translation unit to leocad.pro,
->    wire registration in the runtime and update standalone test stubs.
->    Keep get_current_file() as the sole current-file accessor.
-> 2. In lc_pythonfile.cpp bind leocad.File() with a no-argument constructor
->    for new background files. Bind document.open(path) as an instance
->    method returning bool. Preserve the receiver’s shared Project identity.
->    The module factory returns a new File. Remove the draft's static new
->    and open factories. Bind save(), save_as(path), close(), __enter__ and
->    __exit__. Preserve all existing read-only properties and handle equality.
+> 1. In lc_pythonapplication.cpp register get_current_file(),
+>    set_current_file(document), new_file(), open_file(path), save_file()
+>    and save_file_as(path). New and open display the file and return it
+>    or None on cancellation. Save commands target the displayed file.
+>    Add the translation unit to leocad.pro, wire registration in the
+>    runtime and update standalone test stubs. Keep get_current_file()
+>    as the sole current-file accessor.
+> 2. In lc_pythonfile.cpp bind File() and File(path) to create untitled
+>    and loaded background files. Calling document.open(path) on an
+>    instance returns bool and preserves the receiver’s shared Project
+>    identity. Bind save(), save_as(path), close(), __enter__ and __exit__.
+>    Preserve all existing read-only properties and handle equality.
 > 3. Share conversion for str and os.PathLike[str], reject bytes, empty
 >    strings and embedded NULs. Recheck receiver lifetime after __fspath__()
 >    executes user code. Centralize lcResult conversion to DocumentError.
 >    Keep InvalidHandleError for expired handles. Reject worker-thread API
 >    calls. Preserve the active file on failed open or canceled activation.
-> 4. Test the constructor, module factory, instance reload through aliases,
+> 4. Test both constructors, window commands, reload through aliases,
 >    context manager cleanup, repeated close, stale children, receiver
 >    invalidation during path conversion, relative paths and both successful
 >    and canceled switches. Exercise multiple files across REPL commands,

@@ -57,7 +57,7 @@ and bytecode packages but not native extensions ([Python documentation](https://
 Add the **Python Console** dock to desktop builds with Python enabled.
 A user can choose a trusted local script, inspect every model in the open
 project, and see output or a traceback with the script filename and line
-number. Start with read access. Add undoable edits in the next milestone.
+number. Task 08 also supports undoable edits.
 
 ```python
 import leocad
@@ -66,7 +66,7 @@ import leocad
 def print_inventory(model: leocad.Model) -> None:
     print(model.name, len(model.pieces), len(model.cameras), len(model.lights))
     for part in model.pieces:
-        print(part.part_id, part.color_code, part.position)
+        print(part.part_id, part.color, part.position)
 
 
 document = leocad.get_current_file()
@@ -78,6 +78,7 @@ if document is not None:
 
 ## Public API
 
+The table covers the API through task 08.
 Expose one built-in module, `leocad`. Register all five classes directly
 on it. Ship a single `leocad.pyi` type stub and example scripts.
 
@@ -85,8 +86,8 @@ on it. Ship a single `leocad.pyi` type stub and example scripts.
 | --- | --- | --- |
 | `leocad` | `__version__` (LeoCAD), `API_VERSION`, `exit()`, `get_current_file()`, `set_current_file(document)`, `new_file()`, `open_file(path)`, `save_file()`, `save_file_as(path)`, `Error`, `DocumentError`, `InvalidHandleError` | Application and binding runtime |
 | `leocad.File` | `File()`, `File(path)`, `open(path)`, `save()`, `save_as(path)`, `close()`, `path`, `title`, `modified`, `models`, `main_model`, `active_model` | Shared `Project` |
-| `leocad.Model` | `name`, `current_step`, `pieces`, `cameras`, `lights` | `lcModel` |
-| `leocad.Piece` | `part_id`, `color_code`, `position`, `rotation`, `transform` | `lcPiece` |
+| `leocad.Model` | `name`, `current_step`, `pieces`, `cameras`, `lights`, `edit(label)` | `lcModel` |
+| `leocad.Piece` | `part_id`, `color`, `position`, `rotation`, `transform` | `lcPiece` |
 | `leocad.Camera` | `name`, `position`, `target`, `up`, `fov_degrees`, `orthographic` | Model-owned `lcCamera` |
 | `leocad.Light` | `name`, `type`, `position`, `color` | `lcLight` |
 
@@ -95,7 +96,7 @@ Follow PEP 8 for the Python API and stubs. Use lowercase module names,
 properties and arguments, and `UPPER_CASE` for constants.
 
 - The [file API](python-file-model.md) supports multiple documents in one
-  window. Model and scene properties remain read-only.
+  window. Piece colors and camera and light names are writable.
 - `File.models` returns a `tuple[leocad.Model, ...]` in project order.
   `File.main_model` and `File.active_model` refer to models in that collection
   when present. Each `Model` exposes its own pieces, cameras and lights.
@@ -109,7 +110,23 @@ properties and arguments, and `UPPER_CASE` for constants.
   translated and rotated brick fixture. Distinguish the part identifier
   (`GetID()`) from the object's internal identity (`GetId()`).
 
-## Planned editing API (tasks 08–09)
+### Choosing properties, methods and module functions
+
+Use a property for a value belonging to a particular handle. For example,
+`model.current_step` reads that model's step, and `piece.color = 4` sets one
+value. A property can validate input and record undo. Keep it read-only
+until assignment is supported. Use a method for an operation on that handle
+that needs options, coordinates several changes or returns a status, such
+as `document.save_as(path)` or the planned `model.set_selection(..., focus=...)`.
+
+Use module functions for live application state. Ordinary Python modules
+do not run property setters when an attribute is assigned. For example,
+`leocad.set_current_file(document)` must call native activation and report
+cancellation. `leocad.get_current_file()` returns the file displayed at the
+time of the call. Use the same convention for global editing settings.
+Reserve plain module attributes for constants such as `API_VERSION`.
+
+## Undoable editing (task 08)
 
 Each successful property assignment or model operation that changes the
 document creates its own undo entry by default. Two calls in the same
@@ -117,18 +134,19 @@ script or console command remain independently undoable, even when they
 change the same property. A later exception leaves earlier entries intact.
 
 ```python
-brick = model.add_piece("3001.dat", color_code=4, position=(0, 0, 0))
-brick.color_code = 14
+brick = model.pieces[0]
+brick.color = 4
+brick.color = 14
 ```
 
-The first Undo restores color 4. The second removes the brick.
-Use the optional `model.edit(label)` block to group changes to one model
-under a single undo label.
+If the brick started blue, the first Undo restores red and the second
+restores blue. Group writes to one model under a single undo label with
+the optional `model.edit(label)` context manager.
 
 ```python
-with model.edit("Build row"):
-    for column in range(5):
-        model.add_piece("3001.dat", color_code=4, position=(80 * column, 0, 0))
+with model.edit("Recolor row"):
+    for piece in model.pieces:
+        piece.color = 14
 ```
 
 An exception escaping the block, including `SystemExit`, rolls back the
@@ -137,8 +155,84 @@ Failed and no-op edits leave undo and redo history unchanged. Reject nested
 blocks, writes to another model, project changes, saving and `leocad.exit()`
 while a block is open.
 
-Task 08 starts with `Piece.color_code`, `Camera.name` and `Light.name`.
-Further writable properties include model names, piece position, rotation
+Task 08 implements `Piece.color`, `Camera.name` and `Light.name`.
+See the [editing guide](python-file-model.md#editing-a-model) for validation
+and lifetime rules.
+
+## Planned global editing settings (08A)
+
+Add Keys is one application setting shared by the toolbar, console and
+scripts. Switching models or files keeps the setting. Store it in
+`lcApplication` so it also works without a window. Keep the toolbar in sync
+in both directions. A background edit uses the same setting without
+reading or updating a view. Changing the toggle creates no undo entry and
+does not mark a file modified.
+
+```text
+leocad.get_add_keys() -> bool
+leocad.set_add_keys(enabled: bool) -> None
+model.edit(label: str, *, add_keys: bool | None = None) -> AbstractContextManager[None]
+```
+
+Standalone writes and groups with an omitted or `None` override use the
+global setting. Explicit `True` or `False` applies only to writes in that
+group. Pass the effective value to the native edit operation. Never toggle
+the global setting to implement the override. The getter always reports
+the global value. An explicit call to the global setter persists independently
+of undo and rollback. Discard the override on every exit, including an
+exception or an abandoned context.
+
+```python
+# Once task 09 makes position writable
+with model.edit("Key the position", add_keys=True):
+    piece.position = (100, 0, 0)
+```
+
+Use the owning model's current step. With Add Keys on, insert or update a
+key at that step. Inserting a missing key can change the animation even
+when the sampled value is identical. With Add Keys off, update the value
+or existing effective key according to native `ChangeKey` semantics. Keep
+the native setter responsible for deciding whether an animated edit changed
+anything. Piece colors and camera and light names remain unkeyed.
+
+## Planned selection and focus (08B)
+
+Selection and focus belong to a model. Expose read-only `model.selection`
+as a tuple snapshot of live piece, camera and light handles in native order,
+and `model.focus` as a handle or `None`. Each scene object has writable
+boolean `selected` and `focused` properties.
+
+```python
+model.set_selection([brick, camera], focus=brick)
+model.add_to_selection([light])
+model.remove_from_selection([camera])
+light.focused = True
+brick.selected = False
+model.clear_selection()
+```
+
+Replace selection and focus together with `set_selection(objects, *, focus=None)`.
+Include the focused object in the selection. Only one object can have focus.
+Clearing focus preserves selection. Deselecting the focused object clears
+focus. Adding or removing other objects preserves existing focus. Validate
+all handles and their ownership before changing anything. Operate on the
+specified handles independently of the toolbar selection mode.
+
+Preserve native focus sections when focus is unchanged and through undo,
+redo and rollback. Use the primary section for newly focused objects.
+Selecting a specific camera target, light target, control point or track
+connection can be a separate extension.
+
+Use native selection history. Standalone selection changes undo independently
+and leave the file's modified state unchanged. Inside `model.edit()`, combine
+selection, focus and property changes into one labeled entry. A group with
+only selection changes still leaves the modified state unchanged. Restore
+the original selection and focus on failure. Background selection changes
+must leave the displayed model, history and views alone.
+
+## Planned transforms and object lifecycle (09)
+
+Future writable properties include model names, piece position, rotation
 and transform, camera position, target, up vector and field of view, and
 light position and color. Changing the current step or active model is
 navigation and creates no document undo entry. Collections stay read-only.
@@ -151,7 +245,7 @@ def add_piece(
     self,
     part_id: str,
     *,
-    color_code: int = 16,
+    color: int = 16,
     position: Vector3 = (0, 0, 0),
     rotation: Matrix3 | None = None,
     step: int | None = None,
@@ -161,7 +255,7 @@ def add_submodel(
     self,
     model: Model,
     *,
-    color_code: int = 16,
+    color: int = 16,
     position: Vector3 = (0, 0, 0),
     rotation: Matrix3 | None = None,
     step: int | None = None,
@@ -288,8 +382,8 @@ invalidation, exceptions and the units and layout of scene values. Use the
 registered signatures wherever they are precise. Supply missing Python type
 information once near the bindings, including overloaded constructors,
 `str | os.PathLike[str]`, optional handles, typed collections, fixed-size
-matrices, light type literals and `Never` for `exit()`. Preserve read-only
-properties and prevent direct construction of native-only handles in the stub.
+matrices, light type literals and `Never` for `exit()`. Preserve property
+mutability and prevent direct construction of native-only handles in the stub.
 
 Run a development exporter inside the real embedded interpreter through the
 binding test target. Inspect the public module and classes without executing
@@ -376,18 +470,20 @@ stub with the examples in task 10 so users can copy it without a source checkout
      Never run code automatically from a project or embedded data.
 5. **Multiple files.** Complete 07A native ownership, 07B background
    operations and 07C Python bindings in order. Complete 07D reference and
-   editor stub generation before adding mutations in tasks 08 and 09.
+   editor stub generation before adding mutations in task 08.
 6. **Undoable edits.** Start with piece color, camera and light names,
-   then transforms and object creation/removal. Use explicit model operations
-   that accept handles and preserve user selection. Share one history path
+   then implement global Add Keys and edit overrides (08A), selection and
+   focus (08B), and transforms and object creation/removal (09) in order.
+   Use explicit model operations that accept handles and preserve user
+   selection. Share one history path
    between standalone operations and optional `model.edit(label)` groups.
    A write joins the open group for its model or creates an undo entry
    when no group is open. Validate ownership and values before mutation.
    Refactor the shared property logic in `lcModel::SetObjectsProperty()`
-   first. It currently manages its own history sequence and reads the UI's
-   add-keys setting. Separate property application from history ownership,
-   make keyframing explicit, and refresh views and modified state once
-   per operation or group for the displayed document only. Background edits
+   first. Separate property application from history ownership,
+   make keyframing explicit, and use the native history and refresh path
+   once per committed operation or group. For the displayed document this
+   redraws views and schedules the usual coalesced asset update. Background edits
    update the owning document and its history without consulting view state.
    Reject close, reload, activation and saving during an edit group.
    Keep existing UI behavior covered by regression tests.
@@ -464,6 +560,11 @@ the existing Qt core tests runnable without Python or a GUI.
 - Retain handles across runs. Exercise rename, reorder, deletion, undo,
   redo, project replacement and reload. Verify valid handles still work
   and expired ones raise without crashing.
+- Check Add Keys synchronization across files, the toolbar and headless runs.
+  Test both overrides against the opposite global setting and verify cleanup
+  after exceptions. Exercise same-value key insertion once transforms are writable.
+- Test mixed selection and property groups, selection-only undo without
+  dirtying the file, focus sections, invalid handles and background isolation.
 - Verify two standalone writes undo and redo independently, while the same
   writes inside one block undo and redo together. Test failure on the second
   write in both cases. Check no-ops, save/reopen, canceled prompts and failed

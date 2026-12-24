@@ -65,8 +65,10 @@ static lcPythonFile lcPythonLoadFile(pybind11::handle Path)
 
 static bool lcPythonFileOpen(const lcPythonFile& Self, pybind11::handle Path)
 {
+	lcPythonCheckNotEditing();
 	Self.Get();
 	const QString FileName = lcPythonFilePath(Path);
+	lcPythonCheckNotEditing();
 
 	// __fspath__ can run Python and close the receiver through another alias.
 	return lcPythonDocumentResult(gApplication->ReplaceProject(Self.Get(), FileName));
@@ -74,20 +76,23 @@ static bool lcPythonFileOpen(const lcPythonFile& Self, pybind11::handle Path)
 
 static bool lcPythonFileSave(const lcPythonFile& Self)
 {
+	lcPythonCheckNotEditing();
 	return lcPythonDocumentResult(gApplication->SaveProject(Self.Get()));
 }
 
 static bool lcPythonFileSaveAs(const lcPythonFile& Self, pybind11::handle Path)
 {
+	lcPythonCheckNotEditing();
 	Self.Get();
 	const QString FileName = lcPythonFilePath(Path);
+	lcPythonCheckNotEditing();
 
 	return lcPythonDocumentResult(gApplication->SaveProjectAs(Self.Get(), FileName));
 }
 
 void lcPythonFile::Close() const
 {
-	lcPythonRuntime::CheckApi();
+	lcPythonCheckNotEditing();
 	lcPythonDocumentResult(mProject->Close());
 }
 

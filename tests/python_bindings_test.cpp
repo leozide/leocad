@@ -112,6 +112,110 @@ static bool lcPythonCheckSplit(Qt::Orientation Orientation)
 	return Splitter && Splitter->orientation() == Orientation && Splitter->count() == 2;
 }
 
+static bool lcPythonTestEdits(lcApplication& Application, Project& File, const std::function<bool(const QString&)>& Run)
+{
+	const lcResult<std::shared_ptr<Project>> Other = Application.LoadProject(File.GetFileName());
+
+	if (!Other)
+		return false;
+
+	const std::shared_ptr<Project> Displayed = Application.GetProject();
+	Application.SetProject(Other.value());
+
+	if (!Run("twin = get_current_file()"))
+		return false;
+
+	Application.SetProject(Displayed);
+	lcModel& Main = *File.GetMainModel();
+	lcModel& Child = *File.GetModels()[1];
+	lcPiece& Piece = *Child.GetPieces().front();
+	Piece.SetSelected(true);
+	const lcPieceHistoryState PieceState = Piece.GetHistoryState();
+	const lcCameraHistoryState CameraState = Child.GetCameras().front()->GetHistoryState();
+	const lcLightHistoryState LightState = Child.GetLights().front()->GetHistoryState();
+	const quint64 Initial = Main.GetCurrentHistoryRevision();
+
+	if (!Run("check_invalid_edits(); check_edit_guards()") ||
+	    !Run("rotated.color = 1\nwith check.assertRaises(ValueError):\n    rotated.color = -1\nassert rotated.color == 1 and document.modified"))
+		return false;
+
+	Main.UndoAction();
+
+	if (!Run("check_failed_edits()") || !Piece.IsSelected() || !(Piece.GetHistoryState() == PieceState) ||
+	    !(Child.GetCameras().front()->GetHistoryState() == CameraState) || !(Child.GetLights().front()->GetHistoryState() == LightState))
+		return false;
+
+	Piece.SetSelected(false);
+	Main.RedoAction();
+
+	if (!Run("assert rotated.color == 1 and document.modified"))
+		return false;
+
+	Main.UndoAction();
+
+	if (!Run("rotated.color = 2; rotated.color = 14"))
+		return false;
+
+	Main.UndoAction();
+
+	if (!Run("assert rotated.color == 2 and document.modified"))
+		return false;
+
+	Main.UndoAction();
+
+	if (!Run("assert rotated.color == 4 and not document.modified"))
+		return false;
+
+	Main.RedoAction();
+
+	if (!Run("assert rotated.color == 2"))
+		return false;
+
+	Main.RedoAction();
+
+	if (!Run("assert rotated.color == 14"))
+		return false;
+
+	Main.UndoAction();
+	Main.UndoAction();
+
+	if (!Run("with main.edit('Two colors'):\n    rotated.color = 2\n    document.main_model.pieces[0].color = 14") ||
+	    (gMainWindow && !gMainWindow->mActions[LC_EDIT_UNDO]->text().contains("Two colors")))
+		return false;
+
+	Main.UndoAction();
+
+	if (Main.GetCurrentHistoryRevision() != Initial || !Run("assert rotated.color == 4 and not document.modified"))
+		return false;
+
+	Main.RedoAction();
+
+	if (!Run("assert rotated.color == 14 and document.modified"))
+		return false;
+
+	Main.UndoAction();
+	const QByteArray Layout = gMainWindow ? gMainWindow->GetTabLayout() : QByteArray();
+	const QString Redo = gMainWindow ? gMainWindow->mActions[LC_EDIT_REDO]->text() : QString();
+
+	if (!Run("check_background_edits(); twin.main_model.pieces[0].color = 2") ||
+	    (gMainWindow && (gMainWindow->GetTabLayout() != Layout || gMainWindow->mActions[LC_EDIT_REDO]->text() != Redo || gMainWindow->isWindowModified())))
+		return false;
+
+	QFile Example(QStringLiteral(":/recolor.py"));
+
+	if (!Example.open(QIODevice::ReadOnly) || !Run(QString::fromUtf8(Example.readAll())) ||
+	    !Run("assert rotated.color == 14 and twin.main_model.pieces[0].color == 2"))
+		return false;
+
+	Other.value()->GetMainModel()->UndoAction();
+
+	if (!Run("assert rotated.color == 14 and twin.main_model.pieces[0].color == 4 and not twin.modified"))
+		return false;
+
+	Main.UndoAction();
+	return Run("assert rotated.color == 4 and not document.modified; twin.close()");
+}
+
 static bool lcPythonTestBindings(lcApplication& Application, const QString& LibraryPath, bool Gui,
                                  std::weak_ptr<lcHandleTarget::Lifetime>& DeferredModel)
 {
@@ -253,6 +357,15 @@ static bool lcPythonTestBindings(lcApplication& Application, const QString& Libr
 	const lcVector3 LightPosition = Inactive.GetLights().front()->GetPosition();
 	if (!Run(QStringLiteral("check_scene()")) || !lcPythonTestInventory(Runtime, File) ||
 	    Inactive.GetCurrentStep() != CurrentStep || Inactive.GetLights().front()->GetPosition().x != LightPosition.x)
+		return false;
+
+	if (!lcPythonTestEdits(Application, File, Run) || Questions || FileDialogs)
+		return false;
+
+	const lcPythonRuntime::ExecutionResult Abandoned = Runtime.Execute(
+		QStringLiteral("main.edit('unfinished').__enter__(); rotated.color = 14"), QStringLiteral("unfinished.py"), Namespace, {}, {});
+
+	if (Abandoned.Succeeded || !Abandoned.Error.contains("rolled back") || !Run("assert rotated.color == 4 and not document.modified"))
 		return false;
 
 	File.SetActiveModel(1, Gui);

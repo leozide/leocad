@@ -21,6 +21,9 @@ def signature(name, text):
     elif name == "__eq__":
         # Python's comparison protocol accepts unrelated objects via NotImplemented.
         text = re.sub(r"arg0: \w+", "other: object, /", text)
+    elif name == "edit":
+        text = text.replace("label: object", "label: str")
+        text = text.replace("-> _Edit", "-> AbstractContextManager[None]")
     elif name == "exit":
         text = text.replace("-> None", "-> Never")
     return text

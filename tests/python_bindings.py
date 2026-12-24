@@ -22,10 +22,13 @@ def check_help():
         help(File)
         help(File.open)
         help(Piece.transform)
+        help(Model.edit)
+        help(Piece.color)
     text = output.getvalue()
     for phrase in ("Work with LeoCAD files", "API_VERSION is the version",
                    "Create an untitled background file", "Load a background file",
                    "Replace contents in place", "propagate exceptions",
+                   "Group writes to this model", "integer code from the loaded palette",
                    "Multiply (x, y, z, 1) on the left"):
         assert phrase in text, (phrase, text)
 
@@ -105,8 +108,8 @@ def check_scene():
     rotated, second, reference = main.pieces
     assert rotated != second
     assert rotated.part_id == second.part_id == "3001.dat"
-    assert (rotated.color_code, second.color_code) == (4, 14)
-    assert reference.part_id == child.name and reference.color_code == 16
+    assert (rotated.color, second.color) == (4, 14)
+    assert reference.part_id == child.name and reference.color == 16
     assert rotated.position == (10, 20, 30)
     assert rotated.rotation == ((0, 1, 0), (-1, 0, 0), (0, 0, 1))
     with check.assertRaises(AttributeError):
@@ -131,9 +134,9 @@ def check_scene():
     for collection in (child.pieces, child.cameras, child.lights):
         assert isinstance(collection, tuple)
     with check.assertRaises(AttributeError):
-        pieces[0].color_code = 2
+        pieces[0].part_id = "other.dat"
     with check.assertRaises(AttributeError):
-        camera.name = "Other"
+        camera.fov_degrees = 25
     with check.assertRaises(AttributeError):
         light.position = (0, 0, 0)
     check_worker(
@@ -143,6 +146,146 @@ def check_scene():
         lambda: light.color,
     )
     check_step(1)
+
+
+def check_invalid_edits():
+    for value in (-1, 98765432, 2**32, 2**32 + 4, 2**32 + 14, 2**100):
+        with check.assertRaises(ValueError):
+            rotated.color = value
+        assert rotated.color == 4 and not document.modified
+    for value in (True, 4.0, "4", None):
+        with check.assertRaises(TypeError):
+            rotated.color = value
+    for value in ("", "  ", " space", "a\nb", "a\rb", "a\0b"):
+        with check.assertRaises(ValueError):
+            camera.name = value
+        with check.assertRaises(ValueError):
+            light.name = value
+        with check.assertRaises(ValueError):
+            main.edit(value)
+    with check.assertRaises(ValueError):
+        light.name = 'a"b'
+    with check.assertRaises(TypeError):
+        camera.name = b"wrong"
+    with check.assertRaises(TypeError):
+        light.name = None
+    with check.assertRaises(TypeError):
+        main.edit(1)
+
+    names = Path(document.path).with_name("names.ldr")
+    names.write_text(
+        "0 Names\n"
+        "0 !LEOCAD CAMERA NAME First\n0 !LEOCAD CAMERA NAME Second\n"
+        "0 !LEOCAD LIGHT TYPE POINT NAME First\n0 !LEOCAD LIGHT TYPE POINT NAME Second\n",
+        encoding="utf-8",
+    )
+    with File(names) as file:
+        model = file.main_model
+        for first, second in (model.cameras, model.lights):
+            first.name = first.name
+            assert not file.modified
+            with check.assertRaises(ValueError):
+                first.name = second.name
+            assert first.name == "First" and not file.modified
+
+    ctx = main.edit("worker")
+    check_worker(
+        lambda: setattr(rotated, "color", 14),
+        lambda: setattr(camera, "name", "Worker"),
+        lambda: setattr(light, "name", "Worker"),
+        lambda: main.edit("Worker"), ctx.__enter__,
+    )
+    assert not document.modified
+
+
+def check_edit_guards():
+    alias = get_current_file()
+    source = Path(document.path)
+    dest = source.with_name("blocked.mpd")
+    other = twin.main_model
+    assert other.name == main.name and other != main
+    with main.edit("guards") as result:
+        assert result is None
+        for operation in (
+            lambda: main.edit("nested").__enter__(),
+            lambda: child.edit("nested").__enter__(),
+            lambda: setattr(camera, "name", "Blocked"),
+            lambda: setattr(other.pieces[0], "color", 4),
+            lambda: set_current_file(twin),
+            lambda: set_current_file(alias),
+            leocad.new_file, lambda: leocad.open_file(source),
+            leocad.save_file, lambda: leocad.save_file_as(dest),
+            lambda: alias.open(source), lambda: twin.open(source),
+            alias.save, lambda: twin.save_as(dest), twin.close,
+            lambda: twin.__exit__(None, None, None), leocad.exit,
+        ):
+            with check.assertRaises(DocumentError):
+                operation()
+    assert get_current_file() == alias and not dest.exists()
+    assert not document.modified and not twin.modified
+
+    class EnterOnConversion:
+        def __fspath__(self):
+            context.__enter__()
+            return str(source)
+
+    for operation in (alias.open, alias.save_as, leocad.open_file, leocad.save_file_as):
+        context = main.edit("path conversion")
+        with check.assertRaises(DocumentError):
+            operation(EnterOnConversion())
+        context.__exit__(None, None, None)
+
+
+def check_failed_edits():
+    assert not document.modified
+    rotated.color = 4
+    with main.edit("empty"):
+        pass
+    with main.edit("unchanged"):
+        rotated.color = 1
+        rotated.color = 4
+    with check.assertRaises(ValueError):
+        with main.edit("invalid second write"):
+            rotated.color = 14
+            rotated.color = -1
+    assert rotated.color == 4
+    for error in (RuntimeError, SystemExit):
+        with check.assertRaises(error):
+            with child.edit("rollback"):
+                pieces[0].color = 4
+                camera.name = "Top"
+                light.name = "Spot"
+                assert (camera.name, light.name) == ("Top", "Spot")
+                raise error()
+        assert (pieces[0].color, camera.name, light.name) == (1, "Detail", "Key light")
+    assert not document.modified
+
+
+def check_background_edits():
+    model = twin.models[1]
+    with model.edit("background"):
+        model.pieces[0].color = 16
+        model.cameras[0].name = "Vue arrière"
+        model.lights[0].name = "Fill light"
+    assert twin.modified and not document.modified
+    with check.assertRaises(SystemExit):
+        with model.edit("preserve unsaved changes"):
+            model.lights[0].name = "Temporary"
+            raise SystemExit(3)
+    assert twin.modified and model.lights[0].name == "Fill light"
+    assert twin.save_as(Path(document.path).with_name("edited.mpd"))
+    assert not twin.modified
+    with File(twin.path) as reopened:
+        saved = reopened.models[1]
+        assert saved.pieces[0].color == 16
+        assert saved.cameras[0].name == "Vue arrière"
+        assert saved.lights[0].name == "Fill light"
+        stale = saved.pieces[0]
+        context = saved.edit("expired")
+    with check.assertRaises(InvalidHandleError):
+        stale.color = 4
+    with check.assertRaises(InvalidHandleError):
+        context.__enter__()
 
 
 def check_step(step):
@@ -163,7 +306,7 @@ def check_step(step):
 
 def print_scene():
     print(json.dumps([
-        rotated.part_id, rotated.color_code, rotated.transform,
+        rotated.part_id, rotated.color, rotated.transform,
         pieces[0].position, camera.name, camera.position, camera.target,
         camera.up, camera.fov_degrees, camera.orthographic, light.name,
         light.type, light.position, light.color,

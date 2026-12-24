@@ -1,5 +1,6 @@
 #include "lc_global.h"
 #include "lc_pythonobjecthandle.h"
+#include "lc_colors.h"
 #include "piece.h"
 
 static std::string lcPythonPieceGetPartId(const lcPythonPiece& Self)
@@ -7,9 +8,37 @@ static std::string lcPythonPieceGetPartId(const lcPythonPiece& Self)
 	return Self.Get().GetID().toStdString();
 }
 
-static quint32 lcPythonPieceGetColorCode(const lcPythonPiece& Self)
+static quint32 lcPythonPieceGetColor(const lcPythonPiece& Self)
 {
 	return Self.Get().GetColorCode();
+}
+
+static void lcPythonPieceSetColor(const lcPythonPiece& Self, pybind11::handle Value)
+{
+	lcPythonRuntime::CheckApi();
+
+	if (!PyLong_Check(Value.ptr()) || PyBool_Check(Value.ptr()))
+		throw pybind11::type_error("Expected an integer color code.");
+
+	quint32 Code;
+
+	try
+	{
+		Code = Value.cast<quint32>();
+	}
+	catch (const pybind11::cast_error&)
+	{
+		throw pybind11::value_error("Color code must fit in an unsigned 32-bit integer.");
+	}
+
+	const int ColorIndex = lcFindColorIndex(Code);
+
+	if (ColorIndex == -1)
+		throw pybind11::value_error("Unknown LDraw color code.");
+
+	auto [Model, Piece] = Self.GetWithModel();
+
+	lcPythonSetProperty(Model, Piece, lcObjectPropertyId::PieceColor, ColorIndex);
 }
 
 static lcPythonVector3 lcPythonPieceGetPosition(const lcPythonPiece& Self)
@@ -44,9 +73,9 @@ void lcPythonRegisterPiece(pybind11::module_& Module)
 		"A non-owning piece placement in a model. Removal, transfer or loss of the owning model invalidates it.")
 		.def("__eq__", &lcPythonPiece::operator==, pybind11::is_operator(), lcPythonEqualityDoc)
 		.def_property_readonly("part_id", lcPythonPieceGetPartId,
-			"LDraw part identifier or submodel filename. Several placements can share it.")
-		.def_property_readonly("color_code", lcPythonPieceGetColorCode,
-			"LDraw color code, including 16 for inherited color.")
+			"LDraw part identifier or submodel filename.")
+		.def_property("color", lcPythonPieceGetColor, lcPythonPieceSetColor,
+			"LDraw color code, including 16 for inherited color. Assign an integer code from the loaded palette.")
 		.def_property_readonly("position", lcPythonPieceGetPosition,
 			"Model-local (x, y, z) in LDraw units at the current step, with positive Z up.")
 		.def_property_readonly("rotation", lcPythonPieceGetRotation,

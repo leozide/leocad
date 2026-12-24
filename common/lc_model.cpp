@@ -2129,7 +2129,8 @@ void lcModel::BeginEditHistory()
 
 void lcModel::BeginMergeableEditHistory(lcModelHistoryEditMerge ModelHistoryEditMerge, lcObjectPropertyId PropertyId, uint32_t ObjectId)
 {
-	const lcModelHistoryEditMergeKey MergeKey = lcModelHistoryEditMergeKey{ ModelHistoryEditMerge, PropertyId, mCurrentStep, gMainWindow && IsInActiveProject() && gMainWindow->GetAddKeys(), ObjectId };
+	const bool AddKeys = ModelHistoryEditMerge != lcModelHistoryEditMerge::None && gMainWindow && IsInActiveProject() && gMainWindow->GetAddKeys();
+	const lcModelHistoryEditMergeKey MergeKey{ ModelHistoryEditMerge, PropertyId, mCurrentStep, AddKeys, ObjectId };
 	std::unique_ptr<lcModelHistoryEdit> ModelHistoryEdit = std::make_unique<lcModelHistoryEdit>(MergeKey);
 
 	ModelHistoryEdit->SaveStartState(this);
@@ -4303,6 +4304,45 @@ void lcModel::SetCameraProjection(lcCamera* Camera, lcCameraProjection CameraPro
 	gMainWindow->UpdateSelectedObjects(false);
 }
 
+bool lcModel::BeginScriptEdit()
+{
+	if (!mHistorySequence.empty())
+		return false;
+
+	BeginEditHistory();
+	return true;
+}
+
+void lcModel::EndScriptEdit(const QString& Description, bool Accept)
+{
+	EndEditHistory();
+
+	if (mHistorySequence.empty())
+		return;
+
+	if (!Accept)
+	{
+		// Restore only changed objects without running Undo or touching the redo stack.
+		mHistorySequence.front()->LoadStartState(this);
+		DiscardHistorySequence();
+		return;
+	}
+
+	EndHistorySequence(Description);
+
+	if (gMainWindow && IsInActiveProject() && gMainWindow->GetActiveModel() == this)
+		gMainWindow->UpdateSelectedObjects(false);
+}
+
+bool lcModel::ApplyObjectProperty(lcObject& Object, lcObjectPropertyId PropertyId, const QVariant& Value, bool AddKeys)
+{
+	if (!Object.SetPropertyValue(PropertyId, mCurrentStep, AddKeys, Value))
+		return false;
+
+	Object.UpdatePosition(mCurrentStep);
+	return true;
+}
+
 void lcModel::SetObjectsProperty(const std::vector<lcObject*>& Objects, lcObjectPropertyId PropertyId, QVariant Value)
 {
 	const bool PropertyEditActive = mActivePropertyEdit == PropertyId;
@@ -4314,18 +4354,12 @@ void lcModel::SetObjectsProperty(const std::vector<lcObject*>& Objects, lcObject
 		BeginMergeableEditHistory(lcModelHistoryEditMerge::PropertiesEdit, PropertyId, ObjectId);
 	}
 
+	const bool AddKeys = gMainWindow && IsInActiveProject() && gMainWindow->GetAddKeys();
 	bool Modified = false;
 
 	for (lcObject* Object : Objects)
-	{
-		bool ObjectModified = Object->SetPropertyValue(PropertyId, mCurrentStep, gMainWindow && IsInActiveProject() && gMainWindow->GetAddKeys(), Value);
-
-		if (ObjectModified)
-		{
-			Object->UpdatePosition(mCurrentStep);
+		if (ApplyObjectProperty(*Object, PropertyId, Value, AddKeys))
 			Modified = true;
-		}
-	}
 
 	if (!Modified)
 	{

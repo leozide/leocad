@@ -43,8 +43,6 @@ def validate(api, owner="leocad"):
         else:
             validate(member, qualified)
         if member["kind"] == "property":
-            if not member["readonly"]:
-                raise ValueError(f"Unsupported writable property {qualified}")
             if member["type"] in ("", "tuple", "object"):
                 raise ValueError(f"Missing property type for {qualified}")
 
@@ -68,6 +66,11 @@ def methods(members, indent):
             yield indent + "@property"
             yield f"{indent}def {name}(self) -> {annotation}:"
             yield from docstring(member["doc"], indent + "    ")
+            if not member["readonly"]:
+                yield ""
+                yield f"{indent}@{name}.setter"
+                yield f"{indent}def {name}(self, value: {annotation}) -> None:"
+                yield from docstring(member["doc"], indent + "    ")
         elif member["kind"] == "function":
             for variant in member["overloads"]:
                 yield ""
@@ -106,6 +109,7 @@ def stub(api):
     yield "# " + NOTICE
     yield from docstring(api["doc"])
     yield ""
+    yield "from contextlib import AbstractContextManager"
     yield "from os import PathLike"
     yield "from types import TracebackType"
     yield "from typing import Final, Literal, Never, Self, final, overload"
@@ -177,7 +181,8 @@ def reference(api):
             else:
                 if item["kind"] == "property":
                     yield f"### `{section}.{name}`"
-                    yield f'Read-only · `{item["type"]}`'
+                    access = "Read-only" if item["readonly"] else "Read/write"
+                    yield f'{access} · `{item["type"]}`'
                 elif item["kind"] == "exception":
                     yield f'### `{name}({item["base"]})`'
                 else:

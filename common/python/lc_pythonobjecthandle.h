@@ -17,11 +17,17 @@ public:
 
 	const T& Get() const
 	{
-		mModel.Get();
+		return GetWithModel().second;
+	}
+
+	std::pair<lcModel&, T&> GetWithModel() const
+	{
+		lcModel& Model = mModel.Get();
+
 		if (mLifetime.expired() || mObject->GetType() != Type || mObject->GetId() != mId)
 			throw lcPythonInvalidHandle();
 
-		return *mObject;
+		return { Model, *mObject };
 	}
 
 	lcStep GetStep() const
@@ -45,6 +51,15 @@ private:
 using lcPythonPiece = lcPythonObjectHandle<lcPiece, lcObjectType::Piece>;
 using lcPythonCamera = lcPythonObjectHandle<lcCamera, lcObjectType::Camera>;
 using lcPythonLight = lcPythonObjectHandle<lcLight, lcObjectType::Light>;
+
+template<typename T>
+void lcPythonCheckUniqueName(const std::vector<std::unique_ptr<T>>& Objects, const T& Self, const QString& Name)
+{
+	// The loader renames duplicates when reopening the file.
+	for (const std::unique_ptr<T>& Object : Objects)
+		if (Object.get() != &Self && Object->GetName() == Name)
+			throw pybind11::value_error("The name is already in use by another object of this type.");
+}
 
 using lcPythonVector3 = pybind11::typing::Tuple<float, float, float>;
 

@@ -3,7 +3,8 @@
 The built-in `leocad` module lets a script keep several documents open.
 One file is displayed in the window. Its tabs select models within that
 file. Background files stay outside the window. File operations and Python
-code run on the application thread. Model and scene properties are read-only.
+code run on the application thread. You can edit piece colors
+and camera and light names.
 
 ## Editor setup and runtime help
 
@@ -173,13 +174,13 @@ document = get_current_file()
 if document is not None:
     for model in document.models:
         for piece in model.pieces:
-            print(model.name, piece.part_id, piece.color_code, piece.position)
+            print(model.name, piece.part_id, piece.color, piece.position)
 ```
 
 | Member | Result |
 | --- | --- |
 | `piece.part_id` | LDraw part identifier or submodel filename from `GetID()`. Repeated placements can share it. |
-| `piece.color_code` | LDraw color code from `GetColorCode()`, including 16 for inherited color. Internal palette indices stay private. |
+| `piece.color` | LDraw color code from `GetColorCode()`, including 16 for inherited color. Internal palette indices stay private. |
 | `piece.position`, `camera.position`, `light.position` | Model-local origin of the object as three floats |
 | `piece.rotation` | Three rows of three floats, the upper-left 3×3 block of `piece.transform` at the current step |
 | `piece.transform` | Four rows of four floats each, mapping piece-local points to model space |
@@ -212,6 +213,49 @@ Keyed values follow the owning model's `current_step`, including when
 another model is active. Each read uses the latest key at or before the
 step. Steps before the first key use that key's value. Reading properties
 leaves the renderer's cached step and the window selection unchanged.
+
+## Editing a model
+
+Assign an integer LDraw code from the loaded palette to `piece.color`.
+Use 16 to inherit a color. Unknown codes raise `ValueError`. Booleans,
+floats and strings raise `TypeError`. Assign a string to `camera.name` or
+`light.name`. Each name must be unique among objects of the same kind in
+the model. Names and undo labels must be nonempty single lines without
+surrounding whitespace or NUL. Light names cannot contain double quotes.
+These restrictions keep names intact when a saved file is reopened.
+
+Each assignment that changes a value adds one undo entry to the object's
+own model. Assigning twice to the same property creates two entries.
+If the second write fails, the first remains undoable. Changes to background
+files leave the window and the displayed file's history alone.
+
+Use `with model.edit(label)` to make a single undo entry. This example
+changes all red pieces in the active model to yellow. The
+[recolor script](../resources/python/recolor.py) leaves saving to you.
+
+```python
+import leocad
+
+document = leocad.get_current_file()
+if document is not None:
+    model = document.active_model
+    if model is not None:
+        with model.edit("Recolor red pieces yellow"):
+            for piece in model.pieces:
+                if piece.color == 4:
+                    piece.color = 14
+```
+
+Reads inside the block see changes immediately. The window and the file's
+modified flag update on commit. An exception that escapes the block,
+including `SystemExit`, rolls back the group. Catching an error inside the
+block lets the remaining edits commit. Failed edits and groups with no net
+change preserve Redo. These properties never add animation keys.
+
+A block keeps its file alive until exit. Finish it within the same script
+or console command. An unfinished edit is rolled back. Nesting, writing to
+another model, switching files, reloading in place, closing, saving and
+calling `leocad.exit()` during a group raise `leocad.DocumentError`.
 
 ## Keeping handles between commands
 
@@ -261,7 +305,8 @@ QT_QPA_PLATFORM=offscreen "$testbin" library.bin
 On Windows use the corresponding MSVC build tool and executable with the
 prepared Python DLLs available. Both runs check background file operations,
 path conversion callbacks, context managers, aliases, reloads, examples,
-scene properties and immediate child invalidation when a Python
+scene properties, separate and grouped Undo and Redo, rollback, save and
+reopen, independent histories and immediate child invalidation when a Python
 thread releases the last file reference. The GUI run requires OpenGL.
 It also checks cancellation, prompt counts, independent split layouts for two untitled projects, model
 selection, rename, reorder, removal, undo, redo and moving a piece between
@@ -304,7 +349,8 @@ property getters' metadata without invoking the getters. It refines the
 generic path parameters, context and equality protocols, light kinds and
 the return type of `exit()`. Keep such refinements with the exporter.
 The generator marks native-only handles with an uncallable constructor
-and retains the registered read-only properties and final classes.
+and preserves final classes. A registered property setter produces a
+typed setter in the stub and a read/write label in the reference.
 
 ## Console and scripts
 

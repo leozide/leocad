@@ -2,11 +2,13 @@
 
 # LeoCAD Python API
 
-Work with LeoCAD files and inspect their models and scenes.
+Work with LeoCAD files, inspect models and edit scene objects.
 
 Window commands act on the displayed file. File() and File(path) create background files. Use the application thread. Worker calls raise RuntimeError.
 
 Paths accept str or os.PathLike[str]. Empty paths and embedded NULs raise ValueError. Bytes and other non-string paths raise TypeError.
+
+Each changed property creates a separate undo entry unless grouped with Model.edit(). Invalid values raise ValueError and incorrect types raise TypeError.
 
 Keep a File alive while using its children. Accessing an expired handle raises InvalidHandleError.
 
@@ -196,6 +198,14 @@ __eq__(self, other: object, /) -> bool
 
 Compare native identities, even after invalidation. Handles are unhashable.
 
+### `Model.edit`
+
+```python
+edit(self, label: str) -> AbstractContextManager[None]
+```
+
+Group writes to this model into one undo entry. Use with model.edit(label) and a nonempty single-line label. An escaping exception rolls back the group. Nesting, writes to other models, switching, reloading, saving, closing and leocad.exit() raise DocumentError.
+
 ### `Model.name`
 
 Read-only · `str`
@@ -242,9 +252,9 @@ Compare native identities, even after invalidation. Handles are unhashable.
 
 ### `Light.name`
 
-Read-only · `str`
+Read/write · `str`
 
-Light name in the model.
+Name unique among lights in this model. Assign a nonempty single line without surrounding whitespace or NUL. Double quotes are invalid.
 
 ### `Light.type`
 
@@ -280,9 +290,9 @@ Compare native identities, even after invalidation. Handles are unhashable.
 
 ### `Camera.name`
 
-Read-only · `str`
+Read/write · `str`
 
-Camera name in the model.
+Name unique among cameras in this model. Assign a nonempty single line without surrounding whitespace or NUL.
 
 ### `Camera.position`
 
@@ -332,13 +342,13 @@ Compare native identities, even after invalidation. Handles are unhashable.
 
 Read-only · `str`
 
-LDraw part identifier or submodel filename. Several placements can share it.
+LDraw part identifier or submodel filename.
 
-### `Piece.color_code`
+### `Piece.color`
 
-Read-only · `int`
+Read/write · `int`
 
-LDraw color code, including 16 for inherited color.
+LDraw color code, including 16 for inherited color. Assign an integer code from the loaded palette.
 
 ### `Piece.position`
 

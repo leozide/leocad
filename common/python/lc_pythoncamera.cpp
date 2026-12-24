@@ -7,6 +7,15 @@ static std::string lcPythonCameraGetName(const lcPythonCamera& Self)
 	return Self.Get().GetName().toStdString();
 }
 
+static void lcPythonCameraSetName(const lcPythonCamera& Self, pybind11::handle Value)
+{
+	const QString Name = lcPythonEditText(Value);
+	auto [Model, Camera] = Self.GetWithModel();
+
+	lcPythonCheckUniqueName(Model.GetCameras(), Camera, Name);
+	lcPythonSetProperty(Model, Camera, lcObjectPropertyId::CameraName, Name);
+}
+
 static lcPythonVector3 lcPythonCameraGetPosition(const lcPythonCamera& Self)
 {
 	return lcPythonVector(Self.Get().GetPositionAtStep(Self.GetStep()));
@@ -37,8 +46,8 @@ void lcPythonRegisterCamera(pybind11::module_& Module)
 	pybind11::class_<lcPythonCamera>(Module, "Camera", pybind11::is_final(),
 		"A non-owning model camera. Values follow the owning model's current step. Keep the file alive.")
 		.def("__eq__", &lcPythonCamera::operator==, pybind11::is_operator(), lcPythonEqualityDoc)
-		.def_property_readonly("name", lcPythonCameraGetName,
-			"Camera name in the model.")
+		.def_property("name", lcPythonCameraGetName, lcPythonCameraSetName,
+			"Name unique among cameras in this model. Assign a nonempty single line without surrounding whitespace or NUL.")
 		.def_property_readonly("position", lcPythonCameraGetPosition,
 			"Model-local camera position (x, y, z) in LDraw units, with positive Z up.")
 		.def_property_readonly("target", lcPythonCameraGetTarget,

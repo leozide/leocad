@@ -100,7 +100,20 @@ class GenerateApiTest(unittest.TestCase):
                 self.assertIn(f"`{label}`", reference)
                 self.assertTrue(ast.get_docstring(method), label)
                 if member["members"][method.name]["kind"] == "property":
-                    self.assertEqual([d.id for d in method.decorator_list], ["property"])
+                    writable = label in {"Camera.name", "Light.name", "Piece.color"}
+                    self.assertEqual(member["members"][method.name]["readonly"], not writable)
+                    decorators = [ast.unparse(d) for d in method.decorator_list]
+                    if decorators == ["property"]:
+                        continue
+                    self.assertTrue(writable)
+                    self.assertEqual(decorators, [method.name + ".setter"])
+                    expected = member["members"][method.name]["type"]
+                    self.assertEqual(ast.unparse(method.args.args[1].annotation), expected)
+                    self.assertEqual(ast.unparse(method.returns), "None")
+
+        self.assertEqual(stub.count(".setter"), 3)
+        self.assertEqual(reference.count("Read/write ·"), 3)
+        self.assertIn("def edit(self, label: str) -> AbstractContextManager[None]:", stub)
 
         for text in (
             "class DocumentError(Error):", "@final\nclass File:",

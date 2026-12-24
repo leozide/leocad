@@ -7,6 +7,13 @@
 
 class Project;
 class lcModel;
+class lcObject;
+enum class lcObjectPropertyId;
+
+void lcPythonCheckNotEditing();
+bool lcPythonCancelEdit();
+QString lcPythonEditText(pybind11::handle Value);
+void lcPythonSetProperty(lcModel& Model, lcObject& Object, lcObjectPropertyId PropertyId, const QVariant& Value);
 
 class lcPythonDocumentError : public std::runtime_error
 {
@@ -38,6 +45,7 @@ class lcPythonModel
 public:
 	lcPythonModel(const std::shared_ptr<Project>& Owner, lcModel& Model);
 	lcModel& Get() const;
+	std::pair<lcModel&, std::shared_ptr<Project>> GetWithOwner() const;
 	bool operator==(const lcPythonModel& Other) const;
 
 private:

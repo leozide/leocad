@@ -470,6 +470,10 @@ public:
 	void SetSelectedPiecesStepShow(lcStep Step);
 	void SetSelectedPiecesStepHide(lcStep Step);
 
+	// Refuse to overwrite a pending UI edit.
+	bool BeginScriptEdit();
+	void EndScriptEdit(const QString& Description, bool Accept);
+	bool ApplyObjectProperty(lcObject& Object, lcObjectPropertyId PropertyId, const QVariant& Value, bool AddKeys);
 	void SetObjectsProperty(const std::vector<lcObject*>& Objects, lcObjectPropertyId PropertyId, QVariant Value);
 	void BeginPropertyEdit(lcObjectPropertyId PropertyId, uint32_t ObjectId);
 	void EndPropertyEdit(lcObjectPropertyId PropertyId, bool Accept);

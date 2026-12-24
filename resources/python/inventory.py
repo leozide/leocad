@@ -4,7 +4,7 @@ import leocad
 def print_inventory(model: leocad.Model) -> None:
     print(model.name, len(model.pieces), len(model.cameras), len(model.lights))
     for part in model.pieces:
-        print(part.part_id, part.color_code, part.position)
+        print(part.part_id, part.color, part.position)
 
 
 document = leocad.get_current_file()

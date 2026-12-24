@@ -439,7 +439,7 @@ contains(CONFIG, python_close_test)|contains(CONFIG, python_bindings_test) {
 		python_api.base = tools/python
 		python_tests.files = tests/python_bindings.py tests/python_scene.mpd
 		python_tests.base = tests
-		python_examples.files = resources/python/compare_models.py resources/python/inventory.py resources/python/list_models.py
+		python_examples.files = resources/python/compare_models.py resources/python/inventory.py resources/python/list_models.py resources/python/recolor.py
 		python_examples.base = resources/python
 		RESOURCES += python_api python_tests python_examples
 	} else {

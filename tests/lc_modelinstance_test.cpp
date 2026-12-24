@@ -9262,7 +9262,55 @@ void lcModelInstanceTests::ProjectOperations()
 	QVERIFY(Success(gApplication->ActivateProject(A)));
 	lcModel* Main = A->GetMainModel();
 	lcPiece* Piece = Main->GetPieces().front().get();
+
+	if (Gui)
+		QTRY_VERIFY(!Window->mAssetUpdateScheduled);
+
+	// A cancelled write leaves the model and the active window untouched.
+	QVERIFY(Main->BeginScriptEdit());
+	QVERIFY(Main->ApplyObjectProperty(*Piece, lcObjectPropertyId::PieceColor, lcGetColorIndex(1), false));
+	Main->EndScriptEdit("Cancelled", false);
+	QCOMPARE(Piece->GetColorCode(), 4u);
+	QVERIFY(!A->IsModified());
+
+	if (Gui)
+		QVERIFY(!Window->mAssetUpdateScheduled);
+
+	QVERIFY(Main->BeginScriptEdit());
+	QVERIFY(!Main->BeginScriptEdit());
+	QVERIFY(Main->ApplyObjectProperty(*Piece, lcObjectPropertyId::PieceColor, lcGetColorIndex(14), false));
+
+	if (Gui)
+		QVERIFY(!Window->mAssetUpdateScheduled);
+
+	Main->EndScriptEdit("Recolor", true);
+	QCOMPARE(Piece->GetColorCode(), 14u);
+
+	if (Gui)
+	{
+		QVERIFY(Window->mAssetUpdateScheduled);
+		QTRY_VERIFY(!Window->mAssetUpdateScheduled);
+	}
+
+	Main->UndoAction();
+	QCOMPARE(Piece->GetColorCode(), 4u);
+
+	// UI writes still merge. An open property editor owns its history until it
+	// commits or cancels, and a script must not discard that pending sequence.
+	Main->BeginPropertyEdit(lcObjectPropertyId::PieceColor, static_cast<uint32_t>(Piece->GetId()));
+	Main->SetObjectsProperty({ Piece }, lcObjectPropertyId::PieceColor, lcGetColorIndex(1));
+	QVERIFY(!Main->BeginScriptEdit());
+	Main->EndPropertyEdit(lcObjectPropertyId::PieceColor, false);
+	QCOMPARE(Piece->GetColorCode(), 4u);
+	QVERIFY(!A->IsModified());
+
+	Main->SetObjectsProperty({ Piece }, lcObjectPropertyId::PieceColor, lcGetColorIndex(1));
 	Main->SetObjectsProperty({ Piece }, lcObjectPropertyId::PieceColor, lcGetColorIndex(2));
+	Main->UndoAction();
+	QCOMPARE(Piece->GetColorCode(), 4u);
+	QVERIFY(!A->IsModified());
+	Main->RedoAction();
+	QCOMPARE(Piece->GetColorCode(), 2u);
 	QVERIFY(A->IsModified());
 	const quint64 History = Main->GetCurrentHistoryRevision();
 	const QByteArray Layout = Gui ? Window->GetTabLayout() : QByteArray();

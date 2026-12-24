@@ -269,11 +269,13 @@ static void lcPythonRaiseSystemExit()
 static void lcPythonRegisterLeoCADModule(pybind11::module_& Module)
 {
 	Module.doc() =
-		"Work with LeoCAD files and inspect their models and scenes.\n\n"
+		"Work with LeoCAD files, inspect models and edit scene objects.\n\n"
 		"Window commands act on the displayed file. File() and File(path) create background files. "
 		"Use the application thread. Worker calls raise RuntimeError.\n\n"
 		"Paths accept str or os.PathLike[str]. Empty paths and embedded NULs raise ValueError. "
 		"Bytes and other non-string paths raise TypeError.\n\n"
+		"Each changed property creates a separate undo entry unless grouped with Model.edit(). "
+		"Invalid values raise ValueError and incorrect types raise TypeError.\n\n"
 		"Keep a File alive while using its children. Accessing an expired handle raises InvalidHandleError.\n\n"
 		"__version__ is the LeoCAD application version.\n"
 		"API_VERSION is the version of the embedded Python API.";
@@ -719,6 +721,12 @@ lcPythonRuntime::ExecutionResult lcPythonRuntime::ExecuteInternal(const QString&
 		{
 			Result.Error = QString::fromUtf8(Exception.what());
 		}
+
+		if (lcPythonCancelEdit() && Result.Succeeded)
+		{
+			Result.Succeeded = false;
+			Result.Error = QStringLiteral("An unfinished model edit was rolled back.");
+		}
 	}
 
 	Result.RequestsApplicationExit = mApplicationExitRequested;
@@ -739,7 +747,7 @@ void lcPythonRuntime::CheckApi()
 
 void lcPythonRuntime::RequestApplicationExitFromModule()
 {
-	CheckApi();
+	lcPythonCheckNotEditing();
 	sActiveRuntime->mApplicationExitRequested = true;
 }
 

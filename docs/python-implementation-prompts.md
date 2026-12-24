@@ -4,6 +4,7 @@ Use these in order in separate chats. Copy the common instructions and one
 numbered prompt. Each chat should start from the completed prerequisites.
 The [design](python-embedding-plan.md) defines the public API and behavior.
 Task 07 has four stages. Run 07A, 07B, 07C and 07D in that order.
+For editing, run 08, 08A, 08B and 09 in that order.
 Each stage should leave the application buildable and its tests passing.
 
 ## Common instructions
@@ -288,7 +289,7 @@ Each stage should leave the application buildable and its tests passing.
 
 > Requires 07D. Inspect lc_model.cpp and lc_modelhistory.cpp. Separate
 > property application from history ownership in SetObjectsProperty
-> without changing existing UI semantics. Start with Piece.color_code,
+> without changing existing UI semantics. Start with Piece.color,
 > Camera.name and Light.name. Each standalone write that changes the model
 > creates one undo entry. Never merge successive standalone writes. Implement
 > model.edit(label) as an optional context manager that groups writes to
@@ -299,30 +300,70 @@ Each stage should leave the application buildable and its tests passing.
 > Roll back a failed standalone action without undoing earlier actions.
 > Roll back the whole group on an escaping exception including SystemExit.
 > Preserve selection, modified state, redo history and keyframes on failure.
-> Refresh views once per action or group. Test separate and grouped undo/redo
+> Use the native refresh path once per committed action or group.
+> Test separate and grouped undo/redo
 > for two writes to the same property, failure on the second write in both
 > modes, no-op edits, invalid values and save/reopen. Edit two files with
 > matching model names and verify undoing one leaves the other unchanged.
 > Run existing history tests and add a working recolor example. Document the
 > bindings, regenerate the stub and reference and run the 07D check.
 
+## 08A — Share Add Keys and support per-group overrides
+
+> Requires 08. Follow the global editing settings contract in the design.
+> Move the authoritative Add Keys setting to lcApplication. Keep the native
+> toolbar and UI edits synchronized with leocad.get_add_keys() and
+> leocad.set_add_keys(enabled). Preserve the existing default and global
+> behavior across file and model switches. Support headless execution.
+> Extend model.edit(label, *, add_keys=None). Accept strict booleans for
+> the toggle and booleans or None for the override. Inherit the global
+> setting when omitted or None. Pass an explicit override only to edits in
+> its group without changing the global state. Use the owning model's step.
+> Preserve the task 08 undo rules and existing unkeyed properties.
+> Test both override directions, inheritance, invalid values, worker calls,
+> background files, toolbar synchronization, cancellation and cleanup on
+> exceptions, SystemExit and abandoned groups. Verify the effective policy
+> at the native boundary. Leave writable transforms to 09.
+> Update help and the guide, regenerate the stub and reference, run the
+> 07D check and verify enabled and disabled builds and relevant tests.
+
+## 08B — Expose model selection and focus
+
+> Requires 08A. Follow the selection and focus contract in the design.
+> Inspect native selection history and focus sections. Add model.selection,
+> model.focus, set_selection(objects, *, focus=None), add_to_selection(objects),
+> remove_from_selection(objects) and clear_selection(). Add writable selected
+> and focused properties on Piece, Camera and Light. Validate the entire
+> input before mutation, including stale and foreign handles. Preserve
+> native focus sections through rollback and history replay.
+> Use native selection history without marking the file modified. Support
+> selection-only and mixed model.edit() groups as a single undo entry.
+> Keep ordinary property edits independent of selection and preserve UI
+> selection behavior. Test focus transitions, mixed object kinds, no-ops,
+> invalid inputs, worker calls, rollback, undo/redo, modified state and
+> isolation across models and files, including headless runs.
+> Update help, the guide and examples, regenerate the stub and reference,
+> run the 07D check and verify enabled and disabled builds and relevant tests.
+
 ## 09 — Extend editing to transforms and object lifecycle
 
-> Requires 08. Inspect existing placement, parts lookup, model ownership,
+> Requires 08B. Inspect existing placement, parts lookup, model ownership,
 > camera/view and light creation paths. Implement Model.add_piece,
 > Model.add_submodel and Model.remove_piece as specified in the design.
 > Add typed camera and light creation/removal methods and writable transforms.
 > Apply task 08's standalone and grouped undo rules to every mutation,
 > including a single add_piece call with multiple initial properties.
 > Document the bindings, regenerate the stub and reference and run the
-> 07D check. Reuse native
-> validation and history. Define step and keyframe behavior explicitly.
+> 07D check. Reuse native validation and history. Apply 08A's global and
+> per-group Add Keys rules to animated writes. Test same-value key insertion,
+> existing key updates, undo/redo and save/reopen at multiple steps.
 > Reject missing parts, cyclic submodels, invalid matrices and foreign
 > handles before mutation. Reject cross-file submodel references. Exercise
 > creation and removal in a background file while another file is displayed.
 > Preserve active views when removing a camera.
 > Test creation, removal, stale handles, rollback, undo/redo and MPD round
-> trips for all three object kinds. Keep selection independent of scripting.
+> trips for all three object kinds. Preserve 08B selection and focus on
+> surviving objects and restore them when undoing a removal.
 
 ## 10 — Package and verify desktop releases
 

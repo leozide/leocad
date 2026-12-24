@@ -1,5 +1,6 @@
 #include "lc_global.h"
 #include "lc_pythonobjecthandle.h"
+#include "lc_modelhistory.h"
 #include "lc_colors.h"
 #include "piece.h"
 
@@ -38,7 +39,7 @@ static void lcPythonPieceSetColor(const lcPythonPiece& Self, pybind11::handle Va
 
 	auto [Model, Piece] = Self.GetWithModel();
 
-	lcPythonSetProperty(Model, Piece, lcObjectPropertyId::PieceColor, ColorIndex);
+	lcPythonDocumentResult(Model.SetObjectsProperty({ &Piece }, lcObjectPropertyId::PieceColor, ColorIndex, lcModelHistoryEditMerge::None, false));
 }
 
 static lcPythonVector3 lcPythonPieceGetPosition(const lcPythonPiece& Self)

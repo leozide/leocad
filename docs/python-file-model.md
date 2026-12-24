@@ -252,10 +252,35 @@ including `SystemExit`, rolls back the group. Catching an error inside the
 block lets the remaining edits commit. Failed edits and groups with no net
 change preserve Redo. These properties never add animation keys.
 
-A block keeps its file alive until exit. Finish it within the same script
-or console command. An unfinished edit is rolled back. Nesting, writing to
-another model, switching files, reloading in place, closing, saving and
-calling `leocad.exit()` during a group raise `leocad.DocumentError`.
+### Editing several models
+
+Each model has its own undo history. You can open groups on different
+models, even in different files. A write joins the group for its own model.
+If that model has no open group, the write creates a standalone entry.
+
+```python
+if document is not None and len(document.models) >= 2:
+    first, second = document.models[:2]
+    with first.edit("Recolor first"), second.edit("Recolor second"):
+        for piece in first.pieces:
+            piece.color = 4
+        for piece in second.pieces:
+            piece.color = 14
+```
+
+Each group commits when its block exits successfully. If an exception
+escapes both groups, both roll back. If an inner group already committed
+before the outer block failed, its changes remain. Standalone writes to
+other models also survive.
+
+A group keeps its file alive until exit. Finish it within one script or
+console command. LeoCAD rolls back any unfinished groups at the end of
+execution. The following operations raise `leocad.DocumentError`.
+
+- Opening a second group on the same model, including through another handle.
+- Saving, reloading or closing a file with any open group. You can still
+  perform those operations on unrelated files.
+- Switching the displayed file or calling `leocad.exit()` while any group is open.
 
 ## Keeping handles between commands
 

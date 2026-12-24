@@ -428,11 +428,8 @@ void lcModel::UpdateAllViews() const
 	lcView::UpdateProjectViews(mProject);
 }
 
-void lcModel::UpdateReferencedModels() const
+std::vector<lcPieceData*> lcModel::UpdateReferencedPieceData() const
 {
-	if (mIsPreview || !mProject)
-		return;
-
 	std::vector<lcPieceData*> ChangedPieces;
 	std::vector<lcModel*> UpdatedModels;
 
@@ -444,6 +441,16 @@ void lcModel::UpdateReferencedModels() const
 			ChangedPieces.push_back(Model->GetPieceData());
 		}
 	}
+
+	return ChangedPieces;
+}
+
+void lcModel::UpdateReferencedModels() const
+{
+	if (mIsPreview || !mProject)
+		return;
+
+	const std::vector<lcPieceData*> ChangedPieces = UpdateReferencedPieceData();
 
 	if (!gMainWindow || !IsInActiveProject())
 		return;
@@ -2124,13 +2131,17 @@ void lcModel::RestoreLights(const lcObjectHistory<lcLightHistoryState>& History)
 
 void lcModel::BeginEditHistory()
 {
-	BeginMergeableEditHistory(lcModelHistoryEditMerge::None, lcObjectPropertyId::Count, 0);
+	BeginEditHistoryWithMergeKey(lcModelHistoryEditMergeKey{ lcModelHistoryEditMerge::None, lcObjectPropertyId::Count, mCurrentStep, false, 0 });
 }
 
 void lcModel::BeginMergeableEditHistory(lcModelHistoryEditMerge ModelHistoryEditMerge, lcObjectPropertyId PropertyId, uint32_t ObjectId)
 {
 	const bool AddKeys = ModelHistoryEditMerge != lcModelHistoryEditMerge::None && gMainWindow && IsInActiveProject() && gMainWindow->GetAddKeys();
-	const lcModelHistoryEditMergeKey MergeKey{ ModelHistoryEditMerge, PropertyId, mCurrentStep, AddKeys, ObjectId };
+	BeginEditHistoryWithMergeKey(lcModelHistoryEditMergeKey{ ModelHistoryEditMerge, PropertyId, mCurrentStep, AddKeys, ObjectId });
+}
+
+void lcModel::BeginEditHistoryWithMergeKey(const lcModelHistoryEditMergeKey& MergeKey)
+{
 	std::unique_ptr<lcModelHistoryEdit> ModelHistoryEdit = std::make_unique<lcModelHistoryEdit>(MergeKey);
 
 	ModelHistoryEdit->SaveStartState(this);
@@ -2175,12 +2186,13 @@ void lcModel::SetModelProperties(const lcModelProperties& ModelProperties)
 		mHistorySequence.emplace_back(std::move(ModelHistoryProperties));
 }
 
-void lcModel::RunHistorySequence(const std::vector<std::unique_ptr<lcModelHistory>>& HistorySequence, bool Apply)
+void lcModel::RunHistorySequence(const std::vector<std::unique_ptr<lcModelHistory>>& HistorySequence, HistoryAction Action)
 {
+	const bool UpdateInterface = Action != HistoryAction::Rollback;
 	bool SelectionChanged = false;
 	bool EditChanged = false;
 
-	auto LoadState=[this, &SelectionChanged, &EditChanged](const lcModelHistory* ModelHistory, bool EndState)
+	auto LoadState=[this, &SelectionChanged, &EditChanged, UpdateInterface](const lcModelHistory* ModelHistory, bool EndState)
 	{
 		if (!ModelHistory)
 			return;
@@ -2197,14 +2209,14 @@ void lcModel::RunHistorySequence(const std::vector<std::unique_ptr<lcModelHistor
 		else if (dynamic_cast<const lcModelHistoryEdit*>(ModelHistory))
 		{
 			EditChanged = true;
-			SetCurrentStep(mCurrentStep, true);
+			SetCurrentStep(mCurrentStep, UpdateInterface);
 		}
 		else if (dynamic_cast<const lcModelHistoryProperties*>(ModelHistory))
 		{
 		}
 	};
 
-	if (Apply)
+	if (Action == HistoryAction::Redo)
 	{
 		for (auto ModelHistory = HistorySequence.begin(); ModelHistory != HistorySequence.end(); ++ModelHistory)
 			LoadState(ModelHistory->get(), true);
@@ -2214,6 +2226,9 @@ void lcModel::RunHistorySequence(const std::vector<std::unique_ptr<lcModelHistor
 		for (auto ModelHistory = HistorySequence.rbegin(); ModelHistory != HistorySequence.rend(); ++ModelHistory)
 			LoadState(ModelHistory->get(), false);
 	}
+
+	if (!UpdateInterface)
+		return;
 
 	if (gMainWindow && IsInActiveProject())
 	{
@@ -2326,7 +2341,7 @@ void lcModel::DiscardHistorySequence()
 
 void lcModel::RevertHistorySequence()
 {
-	RunHistorySequence(mHistorySequence, false);
+	RunHistorySequence(mHistorySequence, HistoryAction::Undo);
 
 	mHistorySequence.clear();
 }
@@ -4304,27 +4319,36 @@ void lcModel::SetCameraProjection(lcCamera* Camera, lcCameraProjection CameraPro
 	gMainWindow->UpdateSelectedObjects(false);
 }
 
-bool lcModel::BeginScriptEdit()
+bool lcModel::BeginEditGroup()
 {
-	if (!mHistorySequence.empty())
+	if (mEditGroupActive || !mHistorySequence.empty())
 		return false;
 
 	BeginEditHistory();
+	mEditGroupActive = true;
 	return true;
 }
 
-void lcModel::EndScriptEdit(const QString& Description, bool Accept)
+void lcModel::EndEditGroup(const QString& Description, bool Accept)
 {
+	if (!mEditGroupActive)
+		return;
+
 	EndEditHistory();
+	mEditGroupActive = false;
 
 	if (mHistorySequence.empty())
 		return;
 
 	if (!Accept)
 	{
-		// Restore only changed objects without running Undo or touching the redo stack.
-		mHistorySequence.front()->LoadStartState(this);
+		RunHistorySequence(mHistorySequence, HistoryAction::Rollback);
 		DiscardHistorySequence();
+
+		// A commit in a referenced model can render thumbnails using our provisional colors.
+		if (gMainWindow && IsInActiveProject())
+			lcGetPiecesLibrary()->GetThumbnailManager()->RefreshPieces(UpdateReferencedPieceData());
+
 		return;
 	}
 
@@ -4334,51 +4358,60 @@ void lcModel::EndScriptEdit(const QString& Description, bool Accept)
 		gMainWindow->UpdateSelectedObjects(false);
 }
 
-bool lcModel::ApplyObjectProperty(lcObject& Object, lcObjectPropertyId PropertyId, const QVariant& Value, bool AddKeys)
+lcResult<void> lcModel::SetObjectsProperty(const std::vector<lcObject*>& Objects, lcObjectPropertyId PropertyId, const QVariant& Value,
+                                          lcModelHistoryEditMerge Merge, bool AddKeys)
 {
-	if (!Object.SetPropertyValue(PropertyId, mCurrentStep, AddKeys, Value))
-		return false;
+	// Avoid a full model snapshot for an unchanged standalone assignment.
+	if (Merge == lcModelHistoryEditMerge::None && !AddKeys && Objects.size() == 1 && Objects.front()->GetPropertyValue(PropertyId) == Value)
+		return lcResult<void>();
 
-	Object.UpdatePosition(mCurrentStep);
-	return true;
-}
+	const bool PropertyEditActive = Merge == lcModelHistoryEditMerge::PropertiesEdit && mActivePropertyEdit == PropertyId;
+	const bool Standalone = !IsEditGroupActive() && !PropertyEditActive;
 
-void lcModel::SetObjectsProperty(const std::vector<lcObject*>& Objects, lcObjectPropertyId PropertyId, QVariant Value)
-{
-	const bool PropertyEditActive = mActivePropertyEdit == PropertyId;
-
-	if (!PropertyEditActive)
+	if (Standalone)
 	{
+		if (Merge == lcModelHistoryEditMerge::None && !mHistorySequence.empty())
+			return lcUnexpected(tr("The model already has an edit in progress."));
+
 		BeginHistorySequence();
-		const uint32_t ObjectId = Objects.size() == 1 && Objects.front() ? static_cast<uint32_t>(Objects.front()->GetId()) : 0;
-		BeginMergeableEditHistory(lcModelHistoryEditMerge::PropertiesEdit, PropertyId, ObjectId);
+		const uint32_t ObjectId = Objects.size() == 1 ? static_cast<uint32_t>(Objects.front()->GetId()) : 0;
+		BeginEditHistoryWithMergeKey(lcModelHistoryEditMergeKey{ Merge, PropertyId, mCurrentStep, AddKeys, ObjectId });
 	}
 
-	const bool AddKeys = gMainWindow && IsInActiveProject() && gMainWindow->GetAddKeys();
 	bool Modified = false;
 
 	for (lcObject* Object : Objects)
-		if (ApplyObjectProperty(*Object, PropertyId, Value, AddKeys))
+	{
+		if (Object->SetPropertyValue(PropertyId, mCurrentStep, AddKeys, Value))
+		{
+			Object->UpdatePosition(mCurrentStep);
 			Modified = true;
+		}
+	}
 
 	if (!Modified)
 	{
-		if (!PropertyEditActive)
+		if (Standalone)
 			DiscardHistorySequence();
 
-		return;
+		return lcResult<void>();
 	}
 
-	if (!PropertyEditActive)
+	// Groups publish changes on commit. The properties widget needs live feedback.
+	if (IsEditGroupActive())
+		return lcResult<void>();
+
+	if (Standalone)
 	{
 		EndEditHistory();
 		EndHistorySequence(lcObject::GetCheckpointString(PropertyId));
 
-		RemoveFirstUndoIfUnchanged();
+		if (Merge != lcModelHistoryEditMerge::None)
+			RemoveFirstUndoIfUnchanged();
 	}
 
 	if (!gMainWindow || !IsInActiveProject())
-		return;
+		return lcResult<void>();
 
 	if (gMainWindow->GetActiveModel() == this)
 	{
@@ -4393,10 +4426,15 @@ void lcModel::SetObjectsProperty(const std::vector<lcObject*>& Objects, lcObject
 		gMainWindow->ScheduleAssetUpdate();
 		gMainWindow->UpdateInUseCategory();
 	}
+
+	return lcResult<void>();
 }
 
 void lcModel::BeginPropertyEdit(lcObjectPropertyId PropertyId, uint32_t ObjectId)
 {
+	if (IsEditGroupActive())
+		return;
+
 	if (mActivePropertyEdit != lcObjectPropertyId::Count)
 		EndPropertyEdit(mActivePropertyEdit, true);
 
@@ -5479,7 +5517,7 @@ void lcModel::UndoAction()
 
 	std::unique_ptr<lcModelHistoryEntry> Undo = std::move(mUndoHistory.front());
 
-	RunHistorySequence(Undo->HistorySequence, false);
+	RunHistorySequence(Undo->HistorySequence, HistoryAction::Undo);
 
 	mUndoHistory.erase(mUndoHistory.begin());
 	mRedoHistory.insert(mRedoHistory.begin(), std::move(Undo));
@@ -5494,7 +5532,7 @@ void lcModel::RedoAction()
 
 	std::unique_ptr<lcModelHistoryEntry> Redo = std::move(mRedoHistory.front());
 
-	RunHistorySequence(Redo->HistorySequence, true);
+	RunHistorySequence(Redo->HistorySequence, HistoryAction::Redo);
 
 	mRedoHistory.erase(mRedoHistory.begin());
 	mUndoHistory.insert(mUndoHistory.begin(), std::move(Redo));

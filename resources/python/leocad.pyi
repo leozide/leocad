@@ -189,9 +189,10 @@ class Model:
 
     def edit(self, label: str) -> AbstractContextManager[None]:
         """Group writes to this model into one undo entry. Use with model.edit(label)
-        and a nonempty single-line label. An escaping exception rolls back the
-        group. Nesting, writes to other models, switching, reloading, saving,
-        closing and leocad.exit() raise DocumentError.
+        and a nonempty single-line label. An escaping exception rolls back this
+        group. Other models can be edited independently. Reentering the same
+        model, saving, reloading or closing its file, switching files and
+        leocad.exit() raise DocumentError.
         """
 
     @property

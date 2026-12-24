@@ -135,8 +135,42 @@ static bool lcPythonTestEdits(lcApplication& Application, Project& File, const s
 	const lcLightHistoryState LightState = Child.GetLights().front()->GetHistoryState();
 	const quint64 Initial = Main.GetCurrentHistoryRevision();
 
-	if (!Run("check_invalid_edits(); check_edit_guards()") ||
-	    !Run("rotated.color = 1\nwith check.assertRaises(ValueError):\n    rotated.color = -1\nassert rotated.color == 1 and document.modified"))
+	lcModel& Twin = *Other.value()->GetMainModel();
+
+	if (!Run("check_invalid_edits(); check_edit_guards(); check_independent_edits()") ||
+	    Main.GetCurrentHistoryRevision() != Initial)
+		return false;
+
+	Child.UndoAction();
+
+	if (!Run("assert not document.modified and twin.modified and camera.name == 'Detail' and light.name == 'Key light'"))
+		return false;
+
+	Twin.UndoAction();
+
+	if (!Run("assert not twin.modified; check_parallel_groups()"))
+		return false;
+
+	Main.UndoAction();
+
+	if (!Run("assert rotated.color == 4 and not document.modified and twin.main_model.pieces[0].color == 1"))
+		return false;
+
+	Twin.UndoAction();
+
+	if (!Run("assert not twin.modified and twin.main_model.pieces[0].color == 4"))
+		return false;
+
+	Twin.RedoAction();
+	Main.RedoAction();
+
+	if (!Run("assert rotated.color == 14 and twin.main_model.pieces[0].color == 1"))
+		return false;
+
+	Main.UndoAction();
+	Twin.UndoAction();
+
+	if (!Run("rotated.color = 1\nwith check.assertRaises(ValueError):\n    rotated.color = -1\nassert rotated.color == 1 and document.modified"))
 		return false;
 
 	Main.UndoAction();
@@ -363,9 +397,13 @@ static bool lcPythonTestBindings(lcApplication& Application, const QString& Libr
 		return false;
 
 	const lcPythonRuntime::ExecutionResult Abandoned = Runtime.Execute(
-		QStringLiteral("main.edit('unfinished').__enter__(); rotated.color = 14"), QStringLiteral("unfinished.py"), Namespace, {}, {});
+		QStringLiteral("unfinished = main.edit('unfinished'); unfinished.__enter__(); rotated.color = 14\n"
+		               "child.edit('also unfinished').__enter__(); camera.name = 'Temporary'"),
+		QStringLiteral("unfinished.py"), Namespace, {}, {});
 
-	if (Abandoned.Succeeded || !Abandoned.Error.contains("rolled back") || !Run("assert rotated.color == 4 and not document.modified"))
+	if (Abandoned.Succeeded || !Abandoned.Error.contains("rolled back") || File.HasActiveEditGroup() ||
+	    !Run("assert rotated.color == 4 and camera.name == 'Detail' and not document.modified\n"
+	         "with check.assertRaises(DocumentError): unfinished.__exit__(None, None, None)"))
 		return false;
 
 	File.SetActiveModel(1, Gui);

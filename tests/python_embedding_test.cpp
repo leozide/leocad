@@ -1,10 +1,9 @@
 #include "../common/lc_global.h"
-#include "lc_pythonruntime.h"
-#include "lc_pythonprivate.h"
+#include "lc_pythonbindings.h"
 
 // The standalone runtime test does not link the application's document classes.
-bool lcPythonCancelEdit() { return false; }
-void lcPythonCheckNotEditing() { lcPythonRuntime::CheckApi(); }
+bool lcPythonEdit::Begin() { return false; }
+void lcPythonEdit::Finish(bool) {}
 void lcPythonRegisterApplication(pybind11::module_&) {}
 void lcPythonRegisterCamera(pybind11::module_&) {}
 void lcPythonRegisterFile(pybind11::module_&) {}

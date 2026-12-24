@@ -151,9 +151,32 @@ with model.edit("Recolor row"):
 
 An exception escaping the block, including `SystemExit`, rolls back the
 whole group. A failed standalone operation rolls back only that operation.
-Failed and no-op edits leave undo and redo history unchanged. Reject nested
-blocks, writes to another model, project changes, saving and `leocad.exit()`
-while a block is open.
+Failed and no-op edits leave undo and redo history unchanged.
+
+Each `lcModel` owns its edit group. `BeginEditGroup()` rejects a second group
+on the same model, including through an alias, and preserves any pending UI
+edit. The properties widget and Python both call `SetObjectsProperty()`.
+Python passes `lcModelHistoryEditMerge::None` so each write joins its
+model's group or records a separate undo entry. `EndEditGroup()` commits
+through the native history path or reverts the pending sequence in reverse
+order. The properties widget leaves a model with an open group alone.
+Otherwise it passes `PropertiesEdit` and the current Add Keys setting to
+preserve native merging and live feedback.
+
+Different models can have open groups in the same file or across files.
+Each group commits on its own successful exit. An exception rolls back
+each group it escapes. Earlier commits and independent standalone writes
+survive. Each entered Python context pins its project. The runtime retains
+entered contexts for the duration of execution and unwinds any abandoned
+ones in reverse entry order.
+
+Committing a submodel can redraw thumbnails that include provisional colors
+from an enclosing model. On rollback, refresh the restored model's thumbnail
+and those of models that reference it in the displayed project.
+
+Reject save, in-place reload and close when any model in the target file
+has an open group. Other files can still be saved, reloaded or closed.
+Reject file activation and `leocad.exit()` while any group is open.
 
 Task 08 implements `Piece.color`, `Camera.name` and `Light.name`.
 See the [editing guide](python-file-model.md#editing-a-model) for validation
@@ -485,7 +508,8 @@ stub with the examples in task 10 so users can copy it without a source checkout
    once per committed operation or group. For the displayed document this
    redraws views and schedules the usual coalesced asset update. Background edits
    update the owning document and its history without consulting view state.
-   Reject close, reload, activation and saving during an edit group.
+   Guard close, reload and save per file. Guard activation and application
+   exit across the whole execution.
    Keep existing UI behavior covered by regression tests.
 
 
@@ -565,6 +589,9 @@ the existing Qt core tests runnable without Python or a GUI.
   after exceptions. Exercise same-value key insertion once transforms are writable.
 - Test mixed selection and property groups, selection-only undo without
   dirtying the file, focus sections, invalid handles and background isolation.
+- Exercise overlapping groups in one file and across files, independent
+  commits, exceptions escaping several groups, ungrouped writes on another
+  model, alias rejection, unrelated file operations and abandoned contexts.
 - Verify two standalone writes undo and redo independently, while the same
   writes inside one block undo and redo together. Test failure on the second
   write in both cases. Check no-ops, save/reopen, canceled prompts and failed

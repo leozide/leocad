@@ -210,6 +210,18 @@ std::pair<QVariant, bool> lcPropertiesWidget::GetUpdateValue(lcObjectPropertyId 
 	return { Value, Partial };
 }
 
+void lcPropertiesWidget::SetProperty(lcModel& Model, lcObjectPropertyId PropertyId, const QVariant& Value)
+{
+	if (Model.IsEditGroupActive())
+		return;
+
+	const lcResult<void> Result = Model.SetObjectsProperty(mFocusObject ? std::vector<lcObject*>{ mFocusObject } : mSelection,
+	                                                       PropertyId, Value, lcModelHistoryEditMerge::PropertiesEdit, gMainWindow->GetAddKeys());
+
+	if (!Result)
+		qWarning() << Result.error();
+}
+
 void lcPropertiesWidget::BoolChanged()
 {
 	QCheckBox* Widget = qobject_cast<QCheckBox*>(sender());
@@ -224,7 +236,7 @@ void lcPropertiesWidget::BoolChanged()
 		return;
 
 	const bool Value = Widget->isChecked();
-	Model->SetObjectsProperty(mFocusObject ? std::vector<lcObject*>{ mFocusObject } : mSelection, PropertyId, Value);
+	SetProperty(*Model, PropertyId, Value);
 }
 
 void lcPropertiesWidget::UpdateBool(lcObjectPropertyId PropertyId)
@@ -506,7 +518,7 @@ void lcPropertiesWidget::ChangeFloatValue(lcObjectPropertyId PropertyId, float V
 	}
 	else
 	{
-		Model->SetObjectsProperty(mFocusObject ? std::vector<lcObject*>{ mFocusObject } : mSelection, PropertyId, Value);
+		SetProperty(*Model, PropertyId, Value);
 	}
 
 	mDisableUpdates = false;
@@ -652,7 +664,7 @@ void lcPropertiesWidget::IntegerChanged()
 	if (!Ok || !LineEdit->hasAcceptableInput())
 		return;
 
-	Model->SetObjectsProperty(mFocusObject ? std::vector<lcObject*>{ mFocusObject } : mSelection, PropertyId, Value);
+	SetProperty(*Model, PropertyId, Value);
 }
 
 void lcPropertiesWidget::UpdateInteger(lcObjectPropertyId PropertyId)
@@ -785,7 +797,7 @@ void lcPropertiesWidget::StringChanged()
 		return;
 
 	QString Value = LineEdit->text();
-	Model->SetObjectsProperty(mFocusObject ? std::vector<lcObject*>{ mFocusObject } : mSelection, PropertyId, Value);
+	SetProperty(*Model, PropertyId, Value);
 }
 
 void lcPropertiesWidget::UpdateString(lcObjectPropertyId PropertyId)
@@ -849,7 +861,7 @@ void lcPropertiesWidget::StringListChanged(int Value)
 	if (!Model)
 		return;
 
-	Model->SetObjectsProperty(mFocusObject ? std::vector<lcObject*>{ mFocusObject } : mSelection, PropertyId, Value);
+	SetProperty(*Model, PropertyId, Value);
 }
 
 void lcPropertiesWidget::UpdateStringList(lcObjectPropertyId PropertyId)
@@ -951,7 +963,7 @@ void lcPropertiesWidget::ColorChanged(QColor Color)
 		return;
 
 	const lcVector3 FloatColor = lcVector3FromQColor(Color);
-	Model->SetObjectsProperty(mFocusObject ? std::vector<lcObject*>{ mFocusObject } : mSelection, PropertyId, QVariant::fromValue<lcVector3>(FloatColor));
+	SetProperty(*Model, PropertyId, QVariant::fromValue<lcVector3>(FloatColor));
 }
 
 void lcPropertiesWidget::UpdateColor(lcObjectPropertyId PropertyId)
@@ -1017,7 +1029,7 @@ void lcPropertiesWidget::PieceColorChanged(int ColorIndex)
 	if (!Model)
 		return;
 
-	Model->SetObjectsProperty(mFocusObject ? std::vector<lcObject*>{ mFocusObject } : mSelection, PropertyId, ColorIndex);
+	SetProperty(*Model, PropertyId, ColorIndex);
 }
 
 void lcPropertiesWidget::PieceColorButtonClicked()
@@ -1148,7 +1160,7 @@ void lcPropertiesWidget::PieceIdButtonClicked()
 		if (!Model || !PieceData)
 			return;
 
-		Model->SetObjectsProperty(mFocusObject ? std::vector<lcObject*>{ mFocusObject } : mSelection, PropertyId, QVariant::fromValue<void*>(PieceData));
+		SetProperty(*Model, PropertyId, QVariant::fromValue<void*>(PieceData));
 	}
 }
 

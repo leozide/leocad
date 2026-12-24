@@ -208,21 +208,47 @@ def check_edit_guards():
         assert result is None
         for operation in (
             lambda: main.edit("nested").__enter__(),
-            lambda: child.edit("nested").__enter__(),
-            lambda: setattr(camera, "name", "Blocked"),
-            lambda: setattr(other.pieces[0], "color", 4),
+            lambda: alias.main_model.edit("alias").__enter__(),
             lambda: set_current_file(twin),
             lambda: set_current_file(alias),
             leocad.new_file, lambda: leocad.open_file(source),
             leocad.save_file, lambda: leocad.save_file_as(dest),
-            lambda: alias.open(source), lambda: twin.open(source),
-            alias.save, lambda: twin.save_as(dest), twin.close,
-            lambda: twin.__exit__(None, None, None), leocad.exit,
+            lambda: alias.open(source), alias.save, lambda: alias.save_as(dest),
+            leocad.exit,
         ):
             with check.assertRaises(DocumentError):
                 operation()
+        with File(source) as unrelated:
+            assert unrelated.save_as(source.with_name("unrelated.mpd"))
+            assert unrelated.save()
+            assert unrelated.open(source)
+        with twin.models[1].edit("background child"):
+            for operation in (
+                lambda: twin.open(source), twin.save, lambda: twin.save_as(dest),
+                twin.close, lambda: twin.__exit__(None, None, None),
+            ):
+                with check.assertRaises(DocumentError):
+                    operation()
+        with check.assertRaises(DocumentError):
+            leocad.exit()
     assert get_current_file() == alias and not dest.exists()
     assert not document.modified and not twin.modified
+
+    with twin.main_model.edit("only background"):
+        with check.assertRaises(DocumentError):
+            leocad.new_file()
+        with check.assertRaises(DocumentError):
+            leocad.exit()
+        with File() as unrelated:
+            assert unrelated.save_as(source.with_name("new.ldr"))
+
+    with File(source) as displayed:
+        assert set_current_file(displayed)
+        with twin.models[1].edit("unrelated background"):
+            assert leocad.save_file_as(source.with_name("displayed.mpd"))
+            assert leocad.save_file()
+            assert displayed.open(source)
+        assert set_current_file(alias)
 
     class EnterOnConversion:
         def __fspath__(self):
@@ -234,6 +260,58 @@ def check_edit_guards():
         with check.assertRaises(DocumentError):
             operation(EnterOnConversion())
         context.__exit__(None, None, None)
+
+    # A retained context cannot end a later group on the same model.
+    with main.edit("later"):
+        with check.assertRaises(DocumentError):
+            context.__exit__(None, None, None)
+        with check.assertRaises(DocumentError):
+            alias.save()
+
+
+def check_independent_edits():
+    other = twin.main_model
+    brick = other.pieces[0]
+    with check.assertRaises(SystemExit):
+        with main.edit("outer"), child.edit("child"), other.edit("other"):
+            rotated.color = 1
+            camera.name = "Temporary"
+            brick.color = 14
+            raise SystemExit(2)
+    assert (rotated.color, camera.name, brick.color) == (4, "Detail", 4)
+    assert not document.modified and not twin.modified
+
+    # Exiting a group commits only that model. A later outer failure cannot
+    # undo either a completed inner group or an unrelated standalone action.
+    with check.assertRaises(ValueError):
+        with main.edit("outer"):
+            rotated.color = 14
+            with child.edit("inner"):
+                camera.name = "Inner"
+                light.name = "Fill"
+            brick.color = 2
+            rotated.color = -1
+    assert rotated.color == 4 and camera.name == "Inner" and light.name == "Fill"
+    assert brick.color == 2 and document.modified and twin.modified
+
+
+def check_parallel_groups():
+    other = twin.main_model
+    with main.edit("First model"), other.edit("Second model"):
+        rotated.color = 1
+        other.pieces[0].color = 2
+        document.main_model.pieces[0].color = 14
+        twin.main_model.pieces[0].color = 1
+    assert rotated.color == 14 and other.pieces[0].color == 1
+
+    # The runtime retains entered contexts, including their last file owner.
+    temporary = File(document.path)
+    model = temporary.main_model
+    with model.edit("keep alive"):
+        del temporary
+        model.pieces[0].color = 1
+    with check.assertRaises(InvalidHandleError):
+        _ = model.name
 
 
 def check_failed_edits():

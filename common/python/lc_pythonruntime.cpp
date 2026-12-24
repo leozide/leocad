@@ -16,6 +16,7 @@ public:
 	PyThreadState* ThreadState = nullptr;
 	pybind11::object OutputWriterType;
 	std::map<quint64, lcPythonNamespace> Namespaces;
+	std::vector<std::shared_ptr<lcPythonEdit>> Edits;
 };
 
 // Restore the original sys entries even when setup or exception reporting fails.
@@ -722,10 +723,16 @@ lcPythonRuntime::ExecutionResult lcPythonRuntime::ExecuteInternal(const QString&
 			Result.Error = QString::fromUtf8(Exception.what());
 		}
 
-		if (lcPythonCancelEdit() && Result.Succeeded)
+		if (!mPrivate->Edits.empty() && Result.Succeeded)
 		{
 			Result.Succeeded = false;
-			Result.Error = QStringLiteral("An unfinished model edit was rolled back.");
+			Result.Error = QStringLiteral("Unfinished model edits were rolled back.");
+		}
+
+		while (!mPrivate->Edits.empty())
+		{
+			mPrivate->Edits.back()->Finish(false);
+			mPrivate->Edits.pop_back();
 		}
 	}
 
@@ -745,9 +752,44 @@ void lcPythonRuntime::CheckApi()
 		throw std::runtime_error("The LeoCAD API requires Python execution on the application thread.");
 }
 
+void lcPythonRuntime::CheckNotEditing()
+{
+	CheckApi();
+
+	if (!sActiveRuntime->mPrivate->Edits.empty())
+		throw lcPythonDocumentError("This operation is unavailable during a model edit.");
+}
+
+void lcPythonRuntime::EnterEdit(const std::shared_ptr<lcPythonEdit>& Edit)
+{
+	CheckApi();
+	std::vector<std::shared_ptr<lcPythonEdit>>& Edits = sActiveRuntime->mPrivate->Edits;
+
+	// Allocate space before starting native history so we can always retain the context for cleanup.
+	Edits.reserve(Edits.size() + 1);
+
+	if (!Edit->Begin())
+		throw lcPythonDocumentError("The model already has an edit in progress.");
+
+	Edits.push_back(Edit);
+}
+
+void lcPythonRuntime::ExitEdit(const std::shared_ptr<lcPythonEdit>& Edit, bool Accept)
+{
+	CheckApi();
+	std::vector<std::shared_ptr<lcPythonEdit>>& Edits = sActiveRuntime->mPrivate->Edits;
+	const auto It = std::find(Edits.begin(), Edits.end(), Edit);
+
+	if (It == Edits.end())
+		throw lcPythonDocumentError("This edit is not active.");
+
+	Edit->Finish(Accept);
+	Edits.erase(It);
+}
+
 void lcPythonRuntime::RequestApplicationExitFromModule()
 {
-	lcPythonCheckNotEditing();
+	CheckNotEditing();
 	sActiveRuntime->mApplicationExitRequested = true;
 }
 

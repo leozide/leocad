@@ -1,5 +1,6 @@
 #include "lc_global.h"
 #include "lc_pythonobjecthandle.h"
+#include "lc_modelhistory.h"
 #include "light.h"
 
 static std::string lcPythonLightGetName(const lcPythonLight& Self)
@@ -17,7 +18,7 @@ static void lcPythonLightSetName(const lcPythonLight& Self, pybind11::handle Val
 	auto [Model, Light] = Self.GetWithModel();
 
 	lcPythonCheckUniqueName(Model.GetLights(), Light, Name);
-	lcPythonSetProperty(Model, Light, lcObjectPropertyId::LightName, Name);
+	lcPythonDocumentResult(Model.SetObjectsProperty({ &Light }, lcObjectPropertyId::LightName, Name, lcModelHistoryEditMerge::None, false));
 }
 
 static std::string lcPythonLightGetType(const lcPythonLight& Self)

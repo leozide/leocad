@@ -1,5 +1,6 @@
 #include "lc_global.h"
 #include "lc_pythonobjecthandle.h"
+#include "lc_modelhistory.h"
 #include "camera.h"
 
 static std::string lcPythonCameraGetName(const lcPythonCamera& Self)
@@ -13,7 +14,7 @@ static void lcPythonCameraSetName(const lcPythonCamera& Self, pybind11::handle V
 	auto [Model, Camera] = Self.GetWithModel();
 
 	lcPythonCheckUniqueName(Model.GetCameras(), Camera, Name);
-	lcPythonSetProperty(Model, Camera, lcObjectPropertyId::CameraName, Name);
+	lcPythonDocumentResult(Model.SetObjectsProperty({ &Camera }, lcObjectPropertyId::CameraName, Name, lcModelHistoryEditMerge::None, false));
 }
 
 static lcPythonVector3 lcPythonCameraGetPosition(const lcPythonCamera& Self)

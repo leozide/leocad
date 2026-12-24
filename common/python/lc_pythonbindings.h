@@ -7,13 +7,9 @@
 
 class Project;
 class lcModel;
-class lcObject;
-enum class lcObjectPropertyId;
 
-void lcPythonCheckNotEditing();
-bool lcPythonCancelEdit();
 QString lcPythonEditText(pybind11::handle Value);
-void lcPythonSetProperty(lcModel& Model, lcObject& Object, lcObjectPropertyId PropertyId, const QVariant& Value);
+void lcPythonCheckFileEdit(const std::shared_ptr<Project>& Target);
 
 class lcPythonDocumentError : public std::runtime_error
 {
@@ -52,6 +48,16 @@ private:
 	lcModel* mModel;
 	std::weak_ptr<Project> mProject;
 	std::weak_ptr<lcHandleTarget::Lifetime> mModelLifetime;
+};
+
+struct lcPythonEdit
+{
+	lcPythonModel Model;
+	QString Label;
+	std::shared_ptr<Project> Owner;
+
+	bool Begin();
+	void Finish(bool Accept);
 };
 
 class lcPythonFile

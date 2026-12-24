@@ -15,13 +15,13 @@ static std::optional<lcPythonFile> lcPythonGetCurrentFile()
 
 static bool lcPythonSetCurrentFile(const lcPythonFile& Document)
 {
-	lcPythonCheckNotEditing();
+	lcPythonRuntime::CheckNotEditing();
 	return lcPythonDocumentResult(gApplication->ActivateProject(Document.Get()));
 }
 
 static std::optional<lcPythonFile> lcPythonNewFile()
 {
-	lcPythonCheckNotEditing();
+	lcPythonRuntime::CheckNotEditing();
 	lcPythonFile Document = lcPythonCreateFile();
 
 	if (!lcPythonSetCurrentFile(Document))
@@ -32,12 +32,11 @@ static std::optional<lcPythonFile> lcPythonNewFile()
 
 static QString lcPythonWindowPath(pybind11::handle Path)
 {
-	lcPythonCheckNotEditing();
+	lcPythonRuntime::CheckApi();
 	const std::shared_ptr<Project> Target = gApplication->GetProject();
+	lcPythonCheckFileEdit(Target);
 	const quint64 Revision = Target ? Target->GetFileRevision() : 0;
 	const QString FileName = lcPythonFilePath(Path);
-
-	lcPythonCheckNotEditing();
 
 	// A path-like object may switch or reload the displayed file in __fspath__.
 	if (Target != gApplication->GetProject() || (Target && Target->GetFileRevision() != Revision))
@@ -48,7 +47,9 @@ static QString lcPythonWindowPath(pybind11::handle Path)
 
 static std::optional<lcPythonFile> lcPythonOpenFile(pybind11::handle Path)
 {
+	lcPythonRuntime::CheckNotEditing();
 	const QString FileName = lcPythonWindowPath(Path);
+	lcPythonRuntime::CheckNotEditing();
 
 	if (!lcGetPiecesLibrary())
 		throw lcPythonDocumentError("The parts library is unavailable.");
@@ -63,7 +64,7 @@ static std::optional<lcPythonFile> lcPythonOpenFile(pybind11::handle Path)
 
 static bool lcPythonSaveFile()
 {
-	lcPythonCheckNotEditing();
+	lcPythonRuntime::CheckApi();
 	return lcPythonDocumentResult(gApplication->SaveProject(gApplication->GetProject()));
 }
 

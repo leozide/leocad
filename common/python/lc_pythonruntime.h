@@ -1,6 +1,7 @@
 #pragma once
 
 class lcPythonRuntimePrivate;
+struct lcPythonEdit;
 
 class lcPythonRuntime : public QObject
 {
@@ -39,6 +40,9 @@ public:
 	bool IsInitialized() const;
 	bool IsExecuting() const;
 	static void CheckApi();
+	static void CheckNotEditing();
+	static void EnterEdit(const std::shared_ptr<lcPythonEdit>& Edit);
+	static void ExitEdit(const std::shared_ptr<lcPythonEdit>& Edit, bool Accept);
 	static void RequestApplicationExitFromModule();
 
 signals:

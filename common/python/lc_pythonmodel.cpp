@@ -48,95 +48,26 @@ QString lcPythonEditText(pybind11::handle Value)
 	return Text;
 }
 
-struct lcPythonEdit
+bool lcPythonEdit::Begin()
 {
-	lcPythonModel Model;
-	QString Label;
-	std::shared_ptr<Project> Owner;
-};
+	auto [Target, ProjectOwner] = Model.GetWithOwner();
 
-// Only an entered context pins its file. Keep it alive even if Python drops the
-// context after calling __enter__ directly, and unwind it at the execution boundary.
-static std::shared_ptr<lcPythonEdit> lcPythonActiveEdit;
-
-void lcPythonCheckNotEditing()
-{
-	lcPythonRuntime::CheckApi();
-
-	if (lcPythonActiveEdit)
-		throw lcPythonDocumentError("This operation is unavailable during a model edit.");
-}
-
-static void lcPythonBeginEdit(lcModel& Model)
-{
-	if (!Model.BeginScriptEdit())
-		throw lcPythonDocumentError("The model already has an edit in progress.");
-}
-
-static void lcPythonEnterEdit(const std::shared_ptr<lcPythonEdit>& Edit)
-{
-	lcPythonCheckNotEditing();
-	auto [Model, Owner] = Edit->Model.GetWithOwner();
-
-	lcPythonBeginEdit(Model);
-	Edit->Owner = std::move(Owner);
-	lcPythonActiveEdit = Edit;
-}
-
-static void lcPythonFinishEdit(bool Accept)
-{
-	lcPythonActiveEdit->Model.Get().EndScriptEdit(lcPythonActiveEdit->Label, Accept);
-	lcPythonActiveEdit->Owner.reset();
-	lcPythonActiveEdit.reset();
-}
-
-bool lcPythonCancelEdit()
-{
-	if (!lcPythonActiveEdit)
+	if (!Target.BeginEditGroup())
 		return false;
 
-	lcPythonFinishEdit(false);
+	Owner = std::move(ProjectOwner);
 	return true;
 }
 
-static void lcPythonExitEdit(lcPythonEdit& Edit, pybind11::handle Type, pybind11::handle, pybind11::handle)
+void lcPythonEdit::Finish(bool Accept)
 {
-	lcPythonRuntime::CheckApi();
-
-	if (lcPythonActiveEdit.get() != &Edit)
-		throw lcPythonDocumentError("This edit is not active.");
-
-	lcPythonFinishEdit(Type.is_none());
+	Model.Get().EndEditGroup(Label, Accept);
+	Owner.reset();
 }
 
-void lcPythonSetProperty(lcModel& Model, lcObject& Object, lcObjectPropertyId PropertyId, const QVariant& Value)
+static void lcPythonExitEdit(const std::shared_ptr<lcPythonEdit>& Edit, pybind11::handle Type, pybind11::handle, pybind11::handle)
 {
-	if (lcPythonActiveEdit && &lcPythonActiveEdit->Model.Get() != &Model)
-		throw lcPythonDocumentError("An edit can only change its own model.");
-
-	if (Object.GetPropertyValue(PropertyId) == Value)
-		return;
-
-	if (lcPythonActiveEdit)
-	{
-		Model.ApplyObjectProperty(Object, PropertyId, Value, false);
-		return;
-	}
-
-	const QString Description = lcObject::GetCheckpointString(PropertyId);
-	lcPythonBeginEdit(Model);
-
-	try
-	{
-		Model.ApplyObjectProperty(Object, PropertyId, Value, false);
-	}
-	catch (...)
-	{
-		Model.EndScriptEdit(Description, false);
-		throw;
-	}
-
-	Model.EndScriptEdit(Description, true);
+	lcPythonRuntime::ExitEdit(Edit, Type.is_none());
 }
 
 static lcPythonEdit lcPythonModelEdit(const lcPythonModel& Self, pybind11::handle Label)
@@ -184,7 +115,7 @@ static pybind11::typing::Tuple<lcPythonLight, pybind11::ellipsis> lcPythonModelG
 void lcPythonRegisterModel(pybind11::module_& Module)
 {
 	pybind11::class_<lcPythonEdit, std::shared_ptr<lcPythonEdit>>(Module, "_Edit", pybind11::is_final())
-		.def("__enter__", lcPythonEnterEdit)
+		.def("__enter__", lcPythonRuntime::EnterEdit)
 		.def("__exit__", lcPythonExitEdit);
 
 	pybind11::class_<lcPythonModel>(Module, "Model", pybind11::is_final(),
@@ -192,7 +123,8 @@ void lcPythonRegisterModel(pybind11::module_& Module)
 		.def("__eq__", &lcPythonModel::operator==, pybind11::is_operator(), lcPythonEqualityDoc)
 		.def("edit", lcPythonModelEdit, pybind11::arg("label"),
 			"Group writes to this model into one undo entry. Use with model.edit(label) and a nonempty single-line label. "
-			"An escaping exception rolls back the group. Nesting, writes to other models, switching, reloading, saving, closing and leocad.exit() raise DocumentError.")
+			"An escaping exception rolls back this group. Other models can be edited independently. "
+			"Reentering the same model, saving, reloading or closing its file, switching files and leocad.exit() raise DocumentError.")
 		.def_property_readonly("name", lcPythonModelGetName,
 			"Filename shown for the model in the model list.")
 		.def_property_readonly("current_step", lcPythonModelGetCurrentStep,

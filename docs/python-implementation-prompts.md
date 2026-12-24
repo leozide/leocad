@@ -293,10 +293,16 @@ Each stage should leave the application buildable and its tests passing.
 > Camera.name and Light.name. Each standalone write that changes the model
 > creates one undo entry. Never merge successive standalone writes. Implement
 > model.edit(label) as an optional context manager that groups writes to
-> one model into a single labeled entry. Reject nested blocks, cross-model
-> writes, file activation, in-place reload, close, saving and leocad.exit()
-> inside a block. Resolve edits against the owning document. Keep independent
-> undo histories and avoid window updates for background models.
+> one model into a single labeled entry. Put BeginEditGroup, EndEditGroup,
+> IsEditGroupActive and standalone property history in lcModel. Preserve
+> pending UI edits. Allow independent groups on distinct models within
+> and across files. Reject a second group on the same model. A write to
+> a model without a group is standalone even inside another model's block.
+> Block save, reload and close only for files with an active group. Block
+> file activation and leocad.exit() while any group is open. Pin each
+> entered group's file and unwind abandoned contexts in reverse order at
+> the end of execution. Avoid a global active edit. Keep background edits
+> independent of the window.
 > Roll back a failed standalone action without undoing earlier actions.
 > Roll back the whole group on an escaping exception including SystemExit.
 > Preserve selection, modified state, redo history and keyframes on failure.
@@ -305,6 +311,8 @@ Each stage should leave the application buildable and its tests passing.
 > for two writes to the same property, failure on the second write in both
 > modes, no-op edits, invalid values and save/reopen. Edit two files with
 > matching model names and verify undoing one leaves the other unchanged.
+> Test overlapping groups, earlier commits surviving later failures, multiple
+> rollbacks, aliases, unrelated file operations and execution cleanup.
 > Run existing history tests and add a working recolor example. Document the
 > bindings, regenerate the stub and reference and run the 07D check.
 

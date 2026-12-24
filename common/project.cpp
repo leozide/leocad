@@ -103,6 +103,9 @@ lcResult<void> Project::Close()
 {
 	Q_ASSERT(QThread::currentThread() == qApp->thread());
 
+	if (HasActiveEditGroup())
+		return lcUnexpected(tr("The project has an active edit group."));
+
 	if (this == lcGetActiveProject())
 		return lcUnexpected(tr("Activate another project before closing this one."));
 
@@ -224,6 +227,14 @@ lcModel* Project::GetModel(const QString& FileName) const
 			return Model.get();
 
 	return nullptr;
+}
+
+bool Project::HasActiveEditGroup() const
+{
+	return std::any_of(mModels.begin(), mModels.end(), [](const std::unique_ptr<lcModel>& Model)
+	{
+		return Model->IsEditGroupActive();
+	});
 }
 
 bool Project::IsModified() const
@@ -1278,6 +1289,9 @@ lcResult<void> Project::Load(const QString& FileName)
 
 lcResult<void> Project::Save(const QString& FileName)
 {
+	if (HasActiveEditGroup())
+		return lcUnexpected(tr("The project has an active edit group."));
+
 	if (mClosed)
 		return lcUnexpected(tr("The project is closed."));
 

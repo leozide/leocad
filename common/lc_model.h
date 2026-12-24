@@ -46,6 +46,7 @@ class lcModelHistoryEdit;
 class lcModelHistoryProperties;
 class lcRenderTarget;
 enum class lcModelHistoryEditMerge;
+struct lcModelHistoryEditMergeKey;
 
 #define LC_SEL_NO_PIECES                0x0001 // No pieces in model
 #define LC_SEL_PIECE                    0x0002 // At least 1 piece selected
@@ -470,11 +471,15 @@ public:
 	void SetSelectedPiecesStepShow(lcStep Step);
 	void SetSelectedPiecesStepHide(lcStep Step);
 
-	// Refuse to overwrite a pending UI edit.
-	bool BeginScriptEdit();
-	void EndScriptEdit(const QString& Description, bool Accept);
-	bool ApplyObjectProperty(lcObject& Object, lcObjectPropertyId PropertyId, const QVariant& Value, bool AddKeys);
-	void SetObjectsProperty(const std::vector<lcObject*>& Objects, lcObjectPropertyId PropertyId, QVariant Value);
+	bool BeginEditGroup();
+	void EndEditGroup(const QString& Description, bool Accept);
+	bool IsEditGroupActive() const
+	{
+		return mEditGroupActive;
+	}
+
+	lcResult<void> SetObjectsProperty(const std::vector<lcObject*>& Objects, lcObjectPropertyId PropertyId, const QVariant& Value,
+	                                  lcModelHistoryEditMerge Merge, bool AddKeys);
 	void BeginPropertyEdit(lcObjectPropertyId PropertyId, uint32_t ObjectId);
 	void EndPropertyEdit(lcObjectPropertyId PropertyId, bool Accept);
 
@@ -487,6 +492,7 @@ public:
 
 private:
 	bool IsInActiveProject() const;
+	std::vector<lcPieceData*> UpdateReferencedPieceData() const;
 	void UpdateHistoryActions() const;
 	lcContext* PrepareStepImage(const lcView* ActiveView, int Width, int Height, lcCamera& Camera, lcRenderTarget& Target) const;
 	QImage RenderStepImage(lcContext* Context, const lcCamera& Camera, lcRenderTarget& Target, lcStep Step, const lcBackgroundOptions& Background) const;
@@ -513,11 +519,14 @@ private:
 	void AddToSelection(const std::vector<lcObject*>& Objects);
 	void RemoveFromSelection(const std::vector<lcObject*>& Objects);
 	void BeginEditHistory();
+	void BeginEditHistoryWithMergeKey(const lcModelHistoryEditMergeKey& MergeKey);
 	void BeginMergeableEditHistory(lcModelHistoryEditMerge ModelHistoryEditMerge, lcObjectPropertyId PropertyId, uint32_t ObjectId);
 	void EndEditHistory();
 	void SetModelProperties(const lcModelProperties& ModelProperties);
 
-	void RunHistorySequence(const std::vector<std::unique_ptr<lcModelHistory>>& HistorySequence, bool Apply);
+	enum class HistoryAction { Undo, Redo, Rollback };
+
+	void RunHistorySequence(const std::vector<std::unique_ptr<lcModelHistory>>& HistorySequence, HistoryAction Action);
 	void BeginHistorySequence();
 	void EndHistorySequence(const QString& Description);
 	void DiscardHistorySequence();
@@ -565,6 +574,7 @@ private:
 	bool mHasDirectGeometry = false;
 
 	std::vector<std::unique_ptr<lcModelHistory>> mHistorySequence;
+	bool mEditGroupActive = false;
 	lcObjectPropertyId mActivePropertyEdit = lcObjectPropertyId::Count;
 	quint64 mSavedHistoryRevision = 0;
 	quint64 mNextHistoryRevision = 1;

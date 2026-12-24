@@ -34,6 +34,8 @@ protected slots:
 	void PieceIdButtonClicked();
 
 protected:
+	void SetProperty(lcModel& Model, lcObjectPropertyId PropertyId, const QVariant& Value);
+
 	enum class CategoryIndex
 	{
 		Piece,

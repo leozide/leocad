@@ -1407,18 +1407,9 @@ void lcMainWindow::ProjectFileChanged(const QString& Path)
 		return;
 	}
 
-	std::unique_ptr<Project> NewProject = std::make_unique<Project>();
+	const lcResult<void> LoadResult = gApplication->ReloadProject(Path);
 
-	const lcResult<void> LoadResult = NewProject->Load(Path);
-
-	if (LoadResult)
-	{
-		QByteArray TabLayout = GetTabLayout();
-		gApplication->SetProject(NewProject.release());
-		RestoreTabLayout(TabLayout);
-		lcView::UpdateAllViews();
-	}
-	else
+	if (!LoadResult)
 		QMessageBox::warning(this, tr("Load Model"), LoadResult.error());
 
 	Ignore = false;
@@ -1731,6 +1722,9 @@ QByteArray lcMainWindow::GetTabLayout()
 	DataStream << LC_TAB_LAYOUT_VERSION;
 	qint32 NumTabs = mModelTabWidget->count();
 	DataStream << NumTabs;
+	if (!NumTabs || !mModelTabWidget->currentWidget())
+		return QByteArray();
+
 	DataStream << ((lcModelTabWidget*)mModelTabWidget->currentWidget())->GetModel()->GetProperties().mFileName;
 
 	for (int TabIdx = 0; TabIdx < NumTabs; TabIdx++)
@@ -1924,11 +1918,20 @@ void lcMainWindow::RestoreTabLayout(const QByteArray& TabLayout)
 	if (!mModelTabWidget->count())
 		lcGetActiveProject()->SetActiveModel(0, true);
 	else
-		lcGetActiveProject()->SetActiveModel(CurrentTabName, true);
+	{
+		lcModel* CurrentModel = lcGetActiveProject()->GetModel(CurrentTabName);
+
+		if (!CurrentModel)
+			CurrentModel = ((lcModelTabWidget*)mModelTabWidget->currentWidget())->GetModel();
+
+		lcGetActiveProject()->SetActiveModel(CurrentModel, true);
+	}
 }
 
 void lcMainWindow::RemoveAllModelTabs()
 {
+	const QSignalBlocker BlockSignals(mModelTabWidget);
+
 	while (mModelTabWidget->count())
 		delete mModelTabWidget->widget(0);
 }
@@ -2733,8 +2736,7 @@ void lcMainWindow::NewProject()
 	if (!SaveProjectIfModified())
 		return;
 
-	Project* NewProject = new Project();
-	gApplication->SetProject(NewProject);
+	gApplication->SetProject(gApplication->CreateProject());
 }
 
 bool lcMainWindow::OpenProject(const QString& FileName)
@@ -2773,7 +2775,7 @@ void lcMainWindow::OpenRecentProject(int RecentFileIndex)
 
 bool lcMainWindow::OpenProjectFile(const QString& FileName)
 {
-	Project* NewProject = new Project();
+	std::shared_ptr<Project> NewProject = gApplication->CreateProject();
 
 	const lcResult<void> LoadResult = NewProject->Load(FileName);
 
@@ -2781,13 +2783,13 @@ bool lcMainWindow::OpenProjectFile(const QString& FileName)
 	{
 		gApplication->SetProject(NewProject);
 		AddRecentFile(FileName);
-		lcView::UpdateProjectViews(NewProject);
+		lcView::UpdateProjectViews(NewProject.get());
 
 		return true;
 	}
 
 	QMessageBox::warning(this, tr("Load Model"), LoadResult.error());
-	delete NewProject;
+	NewProject.reset();
 	lcGetPiecesLibrary()->RemoveTemporaryPieceData();
 	return false;
 }
@@ -2855,16 +2857,16 @@ void lcMainWindow::ImportLDD()
 	if (LoadFileName.isEmpty())
 		return;
 
-	Project* NewProject = new Project();
+	std::shared_ptr<Project> NewProject = gApplication->CreateProject();
 
 	if (NewProject->ImportLDD(LoadFileName))
 	{
 		gApplication->SetProject(NewProject);
-		lcView::UpdateProjectViews(NewProject);
+		lcView::UpdateProjectViews(NewProject.get());
 	}
 	else
 	{
-		delete NewProject;
+		NewProject.reset();
 		lcGetPiecesLibrary()->RemoveTemporaryPieceData();
 	}
 }
@@ -2878,16 +2880,14 @@ void lcMainWindow::ImportInventory()
 	if (Dialog.exec() != QDialog::Accepted)
 		return;
 
-	Project* NewProject = new Project();
+	std::shared_ptr<Project> NewProject = gApplication->CreateProject();
 	std::vector<lcSetInventoryItem> SetInventory = Dialog.GetSetInventory();
 
 	if (NewProject->ImportInventory(SetInventory, Dialog.GetSetName(), Dialog.GetSetDescription()))
 	{
 		gApplication->SetProject(NewProject);
-		lcView::UpdateProjectViews(NewProject);
+		lcView::UpdateProjectViews(NewProject.get());
 	}
-	else
-		delete NewProject;
 }
 
 bool lcMainWindow::SaveProject(const QString& FileName)

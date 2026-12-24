@@ -94,11 +94,13 @@ Python wrappers for the same native object. Handles are unhashable.
 Identity comparisons remain valid after removal and never dereference a
 deleted object. A replacement with the same name has a new identity.
 
-Python cannot construct these objects or keep a project or model alive.
-Reading a property after removal raises `leocad.InvalidHandleError`, a
-subclass of `leocad.Error`. Reloading models into the same project leaves
-the file handle valid and invalidates the old models. Replacing the project
-invalidates both. Call `get_current_file()` again to get the new document.
+Python cannot construct these objects. A `File` keeps its document alive,
+while model and scene handles hold weak references. Keep a file reference
+while using its children. Reading a property after removal raises
+`leocad.InvalidHandleError`, a subclass of `leocad.Error`. Replacing a
+document's contents leaves its file handle valid and invalidates the old
+models. Switching the displayed file preserves retained documents. Call
+`get_current_file()` to get the newly displayed file.
 Use the API on the application thread during execution. Calls from worker
 threads raise `RuntimeError`.
 
@@ -127,14 +129,12 @@ QT_QPA_PLATFORM=offscreen "$testbin" library.bin
 ```
 
 On Windows use the corresponding MSVC build tool and executable with the
-prepared Python DLLs available. The default run checks a reload into the
-same project before any explicit model selection. The GUI run requires
-OpenGL and exercises step changes, rename, reorder and removal of the
-selected model through the model-list dialog. It also exercises object
-deletion, undo, redo and moving a piece between models. Both runs check
-the inventory output, compare scene properties with native getters,
-keep handles across commands and replace the project. The standalone embedding target checks the runtime independently
-and does not link the document classes.
+prepared Python DLLs available. Both runs check failed and successful reloads, retained files, inventory
+output, scene properties, and immediate child invalidation when a Python
+thread releases the last file reference. The GUI run requires OpenGL.
+It also checks independent split layouts for two untitled projects, model
+selection, rename, reorder, removal, undo, redo and moving a piece between
+models. The standalone embedding target tests the runtime independently.
 
 ## Console and scripts
 
@@ -156,8 +156,9 @@ Scripts receive fresh globals and their path as `__file__`. Output and traceback
 appear in the console. Standard input is empty, so `input()` raises `EOFError`
 in both the console and scripts. Ordinary Python exits end the current command
 or script. `leocad.exit()` requests the normal window close and may show the
-save prompt. After a project switch, obtain a new file with
-`leocad.get_current_file()`.
+save prompt. After a project switch, use
+`leocad.get_current_file()` to obtain the displayed file. Previously retained
+files remain available.
 
 Run only trusted scripts. Python runs inside LeoCAD with your filesystem and
 process privileges. Long commands block the interface. Projects never run
@@ -177,5 +178,33 @@ testbin=build/python-close/build/release/leocad_python_close_test
 
 The first two processes verify dock layout and visibility after restart.
 The final run checks multiline input and history, transcript limits, namespace
-reset, Unicode script paths, fresh script globals, stale handles, modal nested
+reset, Unicode script paths, fresh script globals, retained files, silent switches, modal nested
 execution and close prompts. The test uses its own application settings.
+
+## Native project ownership (07A)
+
+Use `lcApplication::CreateProject()` for a project that can be displayed
+or retained by Python. The application’s `mProject` and each Python `File`
+share a `std::shared_ptr<Project>`. Copy it to retain a project.
+`lcGetActiveProject()` returns a borrowed pointer for immediate use.
+Preview loaders, merge sources and library-owned external projects keep
+their existing lifetimes.
+
+`SetProject(project)` activates an existing project. It saves the outgoing
+layout on that project, detaches views, transfers file watching and restores
+the incoming layout. Switching is silent. After confirmation,
+`ReloadProject(path)` loads a temporary candidate on the GUI thread. A
+load error leaves the displayed project and views intact. On success,
+`Project::ReplaceContents` installs the loaded data in the same project.
+All file aliases see the change. Acquire fresh models and scene handles.
+
+Run project operations, scripts and binding calls on the GUI thread.
+A Python thread can drop a reference. The last release expires weak
+project handles immediately and queues native deletion on the GUI thread
+if necessary. Release native owners before application shutdown. Shutdown
+finalizes Python, releases the window and active project, and drains only
+project deletions before destroying the parts library.
+
+07B will extend native operations to explicit target projects, including
+closing background projects. 07C will expose those operations to Python.
+The current API still uses `get_current_file()`.

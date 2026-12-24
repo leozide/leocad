@@ -13,41 +13,30 @@ public:
 	lcPythonInvalidHandle() : std::runtime_error("The referenced LeoCAD object is no longer available.") {}
 };
 
-bool lcPythonIsCurrent(const Project& File);
-bool lcPythonIsCurrent(const lcModel& Model);
-
-template<typename T>
-class lcPythonHandle
+class lcPythonModel
 {
 public:
-	explicit lcPythonHandle(T& Object)
-		: mObject(&Object), mLifetime(Object.GetHandleLifetime())
-	{
-	}
-
-	T& Get() const
-	{
-		lcPythonRuntime::CheckApi();
-		if (mLifetime.expired() || !lcPythonIsCurrent(*mObject))
-			throw lcPythonInvalidHandle();
-
-		return *mObject;
-	}
-
-	bool operator==(const lcPythonHandle& Other) const
-	{
-		lcPythonRuntime::CheckApi();
-		// Ownership order compares control blocks even after both tokens expire.
-		return !mLifetime.owner_before(Other.mLifetime) && !Other.mLifetime.owner_before(mLifetime);
-	}
+	lcPythonModel(const std::shared_ptr<Project>& Owner, lcModel& Model);
+	lcModel& Get() const;
+	bool operator==(const lcPythonModel& Other) const;
 
 private:
-	T* mObject;
-	std::weak_ptr<lcHandleTarget::Lifetime> mLifetime;
+	lcModel* mModel;
+	std::weak_ptr<Project> mProject;
+	std::weak_ptr<lcHandleTarget::Lifetime> mModelLifetime;
 };
 
-using lcPythonFile = lcPythonHandle<Project>;
-using lcPythonModel = lcPythonHandle<lcModel>;
+class lcPythonFile
+{
+public:
+	explicit lcPythonFile(const std::shared_ptr<Project>& Owner);
+
+	const std::shared_ptr<Project>& Get() const;
+	bool operator==(const lcPythonFile& Other) const;
+
+private:
+	std::shared_ptr<Project> mProject;
+};
 
 void lcPythonRegisterCamera(pybind11::module_& Module);
 void lcPythonRegisterFile(pybind11::module_& Module);

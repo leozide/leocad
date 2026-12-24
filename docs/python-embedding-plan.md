@@ -83,8 +83,8 @@ on it. Ship a single `leocad.pyi` type stub and example scripts.
 
 | Python API | Members | Native source |
 | --- | --- | --- |
-| `leocad` | `__version__` (LeoCAD), `API_VERSION`, `exit()`, `get_current_file() -> File \| None`, `Error`, `InvalidHandleError` | Application and binding runtime |
-| `leocad.File` | `current() -> File \| None`, `path`, `title`, `modified`, `models`, `main_model`, `active_model` | `lcGetActiveProject()`, `Project` |
+| `leocad` | `__version__` (LeoCAD), `API_VERSION`, `exit()`, `get_current_file()`, `set_current_file(document)`, `open_file(path)`, `Error`, `DocumentError`, `InvalidHandleError` | Application and binding runtime |
+| `leocad.File` | `File()`, `open(path)`, `save()`, `save_as(path)`, `close()`, `path`, `title`, `modified`, `models`, `main_model`, `active_model` | Shared `Project` |
 | `leocad.Model` | `name`, `current_step`, `pieces`, `cameras`, `lights` | `lcModel` |
 | `leocad.Piece` | `part_id`, `color_code`, `position`, `rotation`, `transform` | `lcPiece` |
 | `leocad.Camera` | `name`, `position`, `target`, `up`, `fov_degrees`, `orthographic` | Model-owned `lcCamera` |
@@ -94,8 +94,8 @@ Follow PEP 8 for the Python API and stubs. Use lowercase module names,
 `CapWords` for classes and exceptions, `snake_case` for functions, methods,
 properties and arguments, and `UPPER_CASE` for constants.
 
-- Use `leocad.get_current_file()` for the active file and class methods for `File.new()` and `File.open(path)`.
-  Use instance methods for `save()` and `save_as(path)`.
+- The file operations below are the target for 07A–07C. The console and
+  inventory example work with the read-only API from tasks 04–06.
 - `File.models` returns a `tuple[leocad.Model, ...]` in project order.
   `File.main_model` and `File.active_model` refer to models in that collection
   when present. Each `Model` exposes its own pieces, cameras and lights.
@@ -175,27 +175,97 @@ rotation matrix. The defaults use LDraw color 16, identity rotation and
 the model's current step as the first visible step. A submodel reference
 must target a model in the same file and must not create a cycle.
 
-## Which file is active?
+## Multiple files and one window (07A–07C)
 
-Support one live project in the window for the first release. Multiple Python
-variables can refer to that same project. Python references never keep a
-replaced project alive. The window's tabs select models within that file.
+A script can hold several independent documents. The main window displays
+one of them. Its tabs still select models within that document. Background
+means outside the window. Project creation, loading, activation, script
+execution and API calls stay on the GUI thread. Mesh loading remains asynchronous.
 
-- `leocad.get_current_file()` queries the window's project each time. It returns
-  `None` if there is no project.
-- `File.open(path)` and `File.new()` activate and return the resulting
-  file. There is no separate active-file setter. Factor the existing
-  `lcMainWindow` open/new paths into shared operations with distinct
-  success, cancellation and failure results. Return `None` on cancellation
-  and raise `leocad.Error` on failure. Both leave the previous file active.
-- On success, `lcApplication::SetProject()` clears model tabs, deletes the
-  old project and installs the new one. Invalidate previous file, model and
-  object handles before deletion, including those in the console. Apply
-  the same rules when the user changes files through the GUI.
-- If concurrent documents become a requirement, first move project
-  ownership into a document manager. Then add `document.activate()` to
-  switch the window without destroying the outgoing project. Preserve
-  per-document tabs, watchers, undo state and unsaved changes.
+```python
+import leocad
+
+original = leocad.get_current_file()
+output = leocad.File()                     # New, untitled background file
+first = leocad.open_file("first.mpd")      # Another background file
+second = leocad.File()
+second.open("second.mpd")                  # Load into the existing object
+assert leocad.get_current_file() == original
+
+for document in (first, second):
+    print(document.title, len(document.models))
+
+first.save_as("copy.mpd")
+if leocad.set_current_file(first):
+    assert leocad.get_current_file() == first
+second.close()
+output.close()
+```
+
+### Python contract
+
+Here `path` accepts `str | os.PathLike[str]`. Keep the constructor
+argument-free. Use a normal bound instance method for `document.open(path)`.
+The module function and instance method share one native loader.
+
+| Call | Result and effect |
+| --- | --- |
+| `leocad.File()` | Return a new background document with the usual initial model and `path is None`. |
+| `leocad.open_file(path)` | Return a new, fully loaded background `File`. On failure raise `DocumentError` and release the candidate. |
+| `document.open(path)` | Replace the receiver's contents. Return `True` on success or `False` on UI cancellation. All aliases still refer to the same file. Its active/background status stays unchanged. |
+| `leocad.get_current_file()` | Return an owning reference to the displayed file, or `None` if there is none. |
+| `leocad.set_current_file(document)` | Display a live file. Return `True` on success, including when already active, or `False` on cancellation. |
+| `document.save()` | Save to its stored path. An untitled active file uses the save dialog. An untitled background file raises `DocumentError` directing the caller to `save_as`. |
+| `document.save_as(path)` | Write the receiver to the supplied path and update its path only on success. Both save methods return `True` on success or `False` on dialog cancellation. |
+| `document.close()` | Explicitly release a background document and invalidate all its aliases and descendants. Return `None`. Repeated close is harmless. Reject closing the displayed file with `DocumentError` until another file is active. |
+
+For batch processing, support `with leocad.open_file(path) as document:`.
+Return the same file on entry. On exit close it if still in the background,
+leave it open if now displayed, and propagate exceptions. Closing or releasing
+a background file never saves it implicitly. Save wanted changes first.
+
+### Ownership and replacement
+
+- **07A — Project ownership.** The application and Python `File` aliases
+  share the same `std::shared_ptr<Project>`. The project itself supplies
+  stable identity and stores its tab layout. Model and scene handles use
+  weak project ownership and lifetime tokens. Keep a file while using its
+  children. Last release immediately expires those handles, including when
+  a Python thread drops the reference. Queue only native deletion on the
+  GUI thread and drain pending project deletions before library teardown.
+- Switching files only changes which document the window owns. A retained
+  outgoing file, its models, objects, unsaved state, history and tab selection
+  survive the switch. Restore the correct state on reactivation even for two
+  untitled files. Normal GUI New/Open selects a new document. Reload and
+  instance `open` replace the contents of the existing document.
+- Load into a temporary project. Replace the target project’s contents
+  in place only after successful loading and confirmation. Invalidate old
+  model and scene handles on replacement, even if names or object IDs recur. Preserve file identity. On failure or cancel,
+  preserve the old contents, handles and window. An explicitly completed save
+  remains effective. Save and save-as alone preserve every handle.
+- **07B — Background operations.** A background load, save or edit must
+  target the supplied project. Never temporarily install it as current.
+  Explicit close must mark that project closed for every alias.
+  Keep its model selection, asset lookup and undo history local. No dialogs,
+  watchers, recent-file changes, preview updates or redraws for background I/O.
+  Reject in-place open on a modified background file with `DocumentError`
+  to avoid silent loss. The caller can save it or explicitly close it.
+- Prompt once before replacing a modified displayed document or switching
+  away from it. Choosing not to save leaves any retained outgoing document
+  modified on a switch. Cancel aborts the operation. Only the active document
+  drives window state and file watching. Recheck file state on reactivation.
+  Keep the console silent on switches.
+- Resolve relative paths to absolute paths at call time before any dialog.
+  Store stable paths for subsequent saves, watchers, asset lookup and recent
+  files. Reject empty or NUL-containing paths with `ValueError` and non-string
+  path results with `TypeError`. Revalidate after invoking Python path
+  conversion and after modal dialogs. Report native failures as
+  `leocad.DocumentError` and stale access as `leocad.InvalidHandleError`.
+- **07C — Python bindings.** Keep module functions in
+  `lc_pythonapplication.cpp` and instance methods in `lc_pythonfile.cpp`.
+  Share native operations and result conversion. Window code presents GUI
+  errors and bindings translate errors into exceptions. Avoid Python-specific
+  New/Open/Save entry points in `lcMainWindow` and error-display flags.
 
 ## Implementation sequence
 
@@ -234,13 +304,13 @@ replaced project alive. The window's tabs select models within that file.
 
    Imported modules can retain state across runs. During
    `Shutdown()`, disable the API, release Python references and finalize
-   before deleting the project or tearing down Qt.
+   before releasing the remaining documents, parts library or Qt.
 3. **Ownership and bindings.** Implement a shared handle resolver, then
    pass the same `leocad` module to five class registration functions. Keep
    each class binding in a separate C++ translation unit.
-   Python cannot directly construct or delete native objects.
-   Give projects and models lifetime tokens and expire them on replacement
-   or destruction, including `lcApplication::SetProject()`. Resolve objects
+   Only `File` is directly constructible after 07C. Its identity survives
+   activation and in-place reload. Check model and scene handles against
+   their weak project reference and native lifetime tokens. Resolve objects
    by owning model, kind and `lcObject::GetId()`. Validate lifetime on
    every access. Use a generation or weak lifetime token to prevent an old
    handle from silently attaching to a recreated object after undo or reload.
@@ -267,7 +337,10 @@ replaced project alive. The window's tabs select models within that file.
    - Disable both entry points while executing. Long scripts block the UI.
      Explain that scripts have the user's filesystem and process privileges.
      Never run code automatically from a project or embedded data.
-5. **Undoable edits.** Start with piece color, camera and light names,
+5. **Multiple files.** Complete 07A native ownership, 07B background
+   operations and 07C Python bindings in order. Follow the multi-file
+   contract above before adding mutations in tasks 08 and 09.
+6. **Undoable edits.** Start with piece color, camera and light names,
    then transforms and object creation/removal. Use explicit model operations
    that accept handles and preserve user selection. Share one history path
    between standalone operations and optional `model.edit(label)` groups.
@@ -277,13 +350,11 @@ replaced project alive. The window's tabs select models within that file.
    first. It currently manages its own history sequence and reads the UI's
    add-keys setting. Separate property application from history ownership,
    make keyframing explicit, and refresh views and modified state once
-   per operation or group. Keep existing UI behavior covered by regression tests.
-6. **File operations.** Add `leocad.File.new()`, `leocad.File.open(path)`, `File.save()` and
-   `File.save_as(path)` through the application's normal document workflow.
-   Preserve unsaved-change prompts, file watching and recent files.
-   Reject replacement or saving during an edit. Keep the current project
-   usable on failed open. Defer startup scripts, plugins and
-   headless execution until the desktop API is stable.
+   per operation or group for the displayed document only. Background edits
+   update the owning document and its history without consulting view state.
+   Reject close, reload, activation and saving during an edit group.
+   Keep existing UI behavior covered by regression tests.
+
 
 ## Self-contained desktop installers
 
@@ -338,6 +409,12 @@ the existing Qt core tests runnable without Python or a GUI.
 - Verify multiline input, history, namespace reset, dock restoration and
   fresh script globals. Test successful, failed and canceled file switches
   from both Python and the GUI while the console holds old references.
+- Keep two files with overlapping model names alive. Switch A → B → A,
+  then reload B through an alias. Verify only B's old children expire.
+  Test closing, garbage collection, shutdown and context manager exceptions.
+- Verify background I/O leaves the displayed project and UI untouched.
+  Change the working directory after relative open and save-as. Verify
+  save still writes the original target and leaves a same-named decoy intact.
 - Check that every item in `File.models` is a `leocad.Model` and
   that switching the active model preserves collection order and membership.
 - Compare Python results with native getters for an untitled project and

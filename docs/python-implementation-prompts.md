@@ -3,6 +3,8 @@
 Use these in order in separate chats. Copy the common instructions and one
 numbered prompt. Each chat should start from the completed prerequisites.
 The [design](python-embedding-plan.md) defines the public API and behavior.
+Task 07 spans three separate chats. Run 07A, 07B and 07C in that order.
+Each stage should leave the application buildable and its tests passing.
 
 ## Common instructions
 
@@ -102,10 +104,10 @@ The [design](python-embedding-plan.md) defines the public API and behavior.
 > File.path, title, modified, models, main_model and active_model. Bind
 > leocad.Model.name and current_step. Use ordered tuple snapshots with live
 > properties. Add leocad.pyi and keep it current in subsequent tasks.
-> Make direct Python construction unavailable. Test untitled and MPD files,
+> At this stage keep construction internal. Task 07C enables File(). Test untitled and MPD files,
 > repeated get_current_file() calls, model rename/reorder/removal, project replacement
 > and stale references held across commands. Verify no dangling pointers
-> or accidental ownership transfer. Leave open/new/save to task 07.
+> or accidental ownership transfer. Task 07A revises ownership and switch tests.
 
 ## 05 — Bind scene objects and collections
 
@@ -138,35 +140,130 @@ The [design](python-embedding-plan.md) defines the public API and behavior.
 > multiline input, error recovery, ordinary exits, explicit exit with
 > unsaved changes and retaining old handles across GUI project changes.
 
-## 07 — Switch and save files from Python
+## 07A — Separate native project ownership from window activation
 
-> Requires 06. Factor shared document operations from lcMainWindow's
-> NewProject, OpenProject, OpenProjectFile and save paths. Preserve GUI
-> behavior. Bind File.new(), File.open(path), document.save() and
-> document.save_as(path). Use the existing save prompt once. Distinguish
-> cancellation from errors and return the newly current File on success.
-> Do not call SetProject until loading succeeds. Keep recent files, tabs,
-> watchers and view refresh consistent. Notify the console after replacement.
-> Test canceled prompts, load/save failure, Unicode paths and successful
-> switches with old references still in the REPL. Update the stub and
-> document save return values and exceptions.
+> Requires 06. Read “Multiple files and one window” in the design. Inspect
+> lc_application, lc_mainwindow, project, lc_model, lc_library and the handle
+> types under common/python. Start from the current checkout. If the earlier
+> single-file task 07 draft is present, preserve useful changes and tests
+> while replacing its assumptions. Keep unrelated work intact.
+>
+> 1. Share `std::shared_ptr<Project>` directly between lcApplication and
+>    lcPythonFile. Keep one active owner in the application and keep
+>    lcGetActiveProject() as a borrowed accessor. Audit all assignments,
+>    deletes, release() calls and shutdown paths. Keep preview, merge and
+>    library-owned external projects outside the displayed-document lifecycle.
+> 2. Separate activating an existing document, installing loaded contents,
+>    and releasing ownership. Refactor lcApplication::SetProject and its
+>    callers. Save and restore tabs, active model, view and selection per
+>    document, including untitled documents. Detach obsolete view pointers
+>    before releasing a project. Transfer file watching and refresh the
+>    preview, title, categories and views only for the displayed document.
+> 3. Adapt existing get_current_file() so retained File wrappers share the
+>    Project. Keep Model and scene handles weak. Validate project ownership,
+>    membership and lifetime on access. A switch preserves retained handles.
+>    Load a temporary candidate before replacing contents inside Project.
+>    Preserve Project identity and File aliases, expire old children, and
+>    leave the window and handles intact on failure. Keep switches silent.
+> 4. Keep project operations and Python execution on the GUI thread.
+>    Last release on a Python thread must expire weak references immediately.
+>    Defer only native destruction and drain those deletions before library
+>    teardown. Avoid global registries and keep ownership independent of
+>    Python build flags. Test access immediately after the releasing thread joins.
+> 5. Add tests for A → B → A with two untitled projects, identical model
+>    names and distinct split views. Cover GUI replacement with retained
+>    and unretained files, reload, stale children, a surviving child without
+>    a File owner, and shutdown. Update task 04–06 tests that assumed every
+>    switch made the old file stale. Build with Python on and off. Document
+>    the native interface for 07B. Leave new Python entry points to 07C.
+
+## 07B — Implement document operations for active and background files
+
+> Requires 07A. Extend the shared Project operations on the GUI thread.
+> Background projects are undisplayed. Keep this stage independent of pybind11.
+>
+> 1. Provide native create, load-new, replace-contents, save, save-as, close
+>    and activate operations. Share load and write logic with normal GUI
+>    commands. Accept the target Project explicitly. Keep error reporting
+>    separate from the operation. Use lcResult with a distinct cancellation
+>    outcome for prompts. Remove NewPythonProject, OpenPythonProject,
+>    SavePythonProject and ShowErrors switches if present in the draft.
+> 2. Resolve relative paths once before any prompt. Use the absolute path
+>    for the document, asset directories, watcher and recent files. Load a
+>    candidate before replacing contents within the same Project. Preserve
+>    the receiver on failure. Validate the target again after modal event loops. Never
+>    write whichever project happens to be active when a dialog returns.
+> 3. Audit Project::Load, Project::Save, SetActiveModel, model destruction
+>    and asset cleanup for global UI accesses. Run background operations
+>    without an active window or changes to the displayed file. Reject
+>    replacing a modified background file, saving an untitled background
+>    file without a path, and explicitly closing the displayed file. Closing
+>    a background Project must invalidate all aliases and children.
+> 4. Keep normal GUI dialogs and unsaved-change prompts for active actions.
+>    Prompt once, honor save/discard/cancel, propagate failed saves, and
+>    preserve the previous window on cancellation or failure. Re-activating
+>    the same file is a no-op. Check for external changes on reactivation.
+> 5. Exercise native operations with a modified A displayed while loading,
+>    replacing, saving and closing B. Assert unchanged A, no background
+>    dialogs or recent-file updates, independent assets and correct watcher
+>    ownership. Test Unicode, failed writes, cancellation and saving before
+>    switching. After each relative open and save-as, change directories,
+>    save, verify the intended file changed and a same-named decoy did not.
+>    Restore the test working directory. Verify GUI and non-GUI paths.
+>    Report the shared operations and tests available for 07C.
+
+## 07C — Bind the multi-file API and test it from Python
+
+> Requires 07A and 07B. Implement the exact Python contract in “Multiple
+> files and one window” in docs/python-embedding-plan.md. Reuse the native
+> operations. Keep one built-in leocad module and existing PEP 8 names.
+>
+> 1. In lc_pythonapplication.cpp register get_current_file(), open_file(path)
+>    and set_current_file(document). Add the translation unit to leocad.pro,
+>    wire registration in the runtime and update standalone test stubs.
+>    Keep get_current_file() as the sole current-file accessor.
+> 2. In lc_pythonfile.cpp bind leocad.File() with a no-argument constructor
+>    for new background files. Bind document.open(path) as an instance
+>    method returning bool. Preserve the receiver’s shared Project identity.
+>    The module factory returns a new File. Remove the draft's static new
+>    and open factories. Bind save(), save_as(path), close(), __enter__ and
+>    __exit__. Preserve all existing read-only properties and handle equality.
+> 3. Share conversion for str and os.PathLike[str], reject bytes, empty
+>    strings and embedded NULs. Recheck receiver lifetime after __fspath__()
+>    executes user code. Centralize lcResult conversion to DocumentError.
+>    Keep InvalidHandleError for expired handles. Reject worker-thread API
+>    calls. Preserve the active file on failed open or canceled activation.
+> 4. Test the constructor, module factory, instance reload through aliases,
+>    context manager cleanup, repeated close, stale children, receiver
+>    invalidation during path conversion, relative paths and both successful
+>    and canceled switches. Exercise multiple files across REPL commands,
+>    scripts, namespace reset and GUI switches. Verify background calls
+>    never open dialogs. Check no switch notifications are emitted.
+> 5. Update leocad.pyi, examples and docs/python-file-model.md with the
+>    new signatures, lifetime rules, exceptions and cancellation behavior.
+>    Remove obsolete single-file usage. Run embedding, document, console,
+>    close and GUI tests plus Python-enabled and disabled builds. Report
+>    the verified behavior before starting task 08.
 
 ## 08 — Add automatic undo and optional edit groups
 
-> Requires 07. Inspect lc_model.cpp and lc_modelhistory.cpp. Separate
+> Requires 07C. Inspect lc_model.cpp and lc_modelhistory.cpp. Separate
 > property application from history ownership in SetObjectsProperty
 > without changing existing UI semantics. Start with Piece.color_code,
 > Camera.name and Light.name. Each standalone write that changes the model
 > creates one undo entry. Never merge successive standalone writes. Implement
 > model.edit(label) as an optional context manager that groups writes to
 > one model into a single labeled entry. Reject nested blocks, cross-model
-> writes, project switching, saving and leocad.exit() inside a block.
+> writes, file activation, in-place reload, close, saving and leocad.exit()
+> inside a block. Resolve edits against the owning document. Keep independent
+> undo histories and avoid window updates for background models.
 > Roll back a failed standalone action without undoing earlier actions.
 > Roll back the whole group on an escaping exception including SystemExit.
 > Preserve selection, modified state, redo history and keyframes on failure.
 > Refresh views once per action or group. Test separate and grouped undo/redo
 > for two writes to the same property, failure on the second write in both
-> modes, no-op edits, invalid values and save/reopen.
+> modes, no-op edits, invalid values and save/reopen. Edit two files with
+> matching model names and verify undoing one leaves the other unchanged.
 > Run existing history tests and add a working recolor example and stubs.
 
 ## 09 — Extend editing to transforms and object lifecycle
@@ -180,7 +277,9 @@ The [design](python-embedding-plan.md) defines the public API and behavior.
 > Document signatures in the design and stubs. Reuse native
 > validation and history. Define step and keyframe behavior explicitly.
 > Reject missing parts, cyclic submodels, invalid matrices and foreign
-> handles before mutation. Preserve active views when removing a camera.
+> handles before mutation. Reject cross-file submodel references. Exercise
+> creation and removal in a background file while another file is displayed.
+> Preserve active views when removing a camera.
 > Test creation, removal, stale handles, rollback, undo/redo and MPD round
 > trips for all three object kinds. Keep selection independent of scripting.
 

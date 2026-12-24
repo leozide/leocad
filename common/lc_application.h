@@ -3,6 +3,7 @@
 #include "lc_math.h"
 
 class Project;
+template <typename T> class lcResult;
 class lcPiecesLibrary;
 class lcPythonRuntime;
 enum class lcViewSphereLocation;
@@ -138,7 +139,10 @@ public:
 	lcApplication& operator=(const lcApplication&) = delete;
 	lcApplication& operator=(lcApplication&&) = delete;
 
-	void SetProject(Project* Project);
+	std::shared_ptr<Project> CreateProject();
+	void SetProject(std::shared_ptr<Project> NewProject);
+	const std::shared_ptr<Project>& GetProject() const { return mProject; }
+	lcResult<void> ReloadProject(const QString& FileName);
 	lcStartupMode Initialize(const QList<QPair<QString, bool>>& LibraryPaths);
 	void Shutdown();
 	lcPythonRuntime* GetPythonRuntime();
@@ -151,7 +155,6 @@ public:
 	void SetClipboard(const QByteArray& Clipboard);
 	void ExportClipboard(const QByteArray& Clipboard);
 
-	Project* mProject = nullptr;
 	lcPiecesLibrary* mLibrary = nullptr;
 	lcPreferences mPreferences;
 	QByteArray mClipboard;
@@ -164,6 +167,9 @@ protected:
 	void UpdateStyle();
 	QString GetTabLayoutKey() const;
 
+	void DetachProject();
+	void AttachProject();
+
 	QString mDefaultStyle;
 	bool mCustomStyleApplied = false;
 	bool mShuttingDown = false;
@@ -173,6 +179,10 @@ protected:
 	bool mMainWindowClosePending = false;
 	std::unique_ptr<lcPythonRuntime> mPythonRuntime;
 #endif
+
+private:
+	std::shared_ptr<Project> mProject;
+	QObject mProjectCleanup;
 };
 
 extern lcApplication* gApplication;
@@ -184,7 +194,7 @@ inline lcPiecesLibrary* lcGetPiecesLibrary()
 
 inline Project* lcGetActiveProject()
 {
-	return gApplication->mProject;
+	return gApplication->GetProject().get();
 }
 
 inline lcPreferences& lcGetPreferences()

@@ -185,16 +185,19 @@ lcModel::lcModel(const QString& FileName, Project* Project, bool Preview)
 	mCurrentStep = 1;
 }
 
-void lcModel::SetProject(Project* Project)
+void lcModel::SetProject(Project* Project, bool PreserveAssetDirectory)
 {
 	if (mProject && mProject != Project)
 	{
 		InvalidateHandles();
 
-		const QString SourceFileName = mProject->GetFileName();
-		const QString SourceDirectory = SourceFileName.isEmpty() ? QString() : QFileInfo(SourceFileName).absolutePath();
+		if (PreserveAssetDirectory)
+		{
+			const QString SourceFileName = mProject->GetFileName();
+			const QString SourceDirectory = SourceFileName.isEmpty() ? QString() : QFileInfo(SourceFileName).absolutePath();
 
-		PreserveAssetSourceDirectory(SourceDirectory, false);
+			PreserveAssetSourceDirectory(SourceDirectory, false);
+		}
 	}
 
 	mProject = Project;

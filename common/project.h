@@ -2,7 +2,6 @@
 
 #include "lc_application.h"
 #include "lc_assettypes.h"
-#include "lc_handletarget.h"
 #include "lc_result.h"
 
 enum class lcModelSaveMode;
@@ -57,7 +56,7 @@ struct lcEmbeddedData
 	QString Error;
 };
 
-class Project : public lcHandleTarget
+class Project
 {
 public:
 	Project(bool IsPreview = false);
@@ -172,8 +171,15 @@ public:
 
 	void UpdatePieceData(lcPieceData* PieceData) const;
 
+	const QByteArray& GetTabLayout() const { return mTabLayout; }
+	void SetTabLayout(const QByteArray& Layout) { mTabLayout = Layout; }
+	// Detach views before replacing contents with a loaded, non-preview project.
+	void ReplaceContents(Project& Candidate);
+
 private:
 	void ClearModels();
+	QByteArray mTabLayout;
+
 
 	struct LoadWarning
 	{

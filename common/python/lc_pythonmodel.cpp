@@ -5,10 +5,27 @@
 #include "piece.h"
 #include "project.h"
 
-bool lcPythonIsCurrent(const lcModel& Model)
+lcPythonModel::lcPythonModel(const std::shared_ptr<Project>& Owner, lcModel& Model)
+	: mModel(&Model), mProject(Owner), mModelLifetime(Model.GetHandleLifetime())
 {
-	const Project* File = Model.GetProject();
-	return File && lcPythonIsCurrent(*File) && File->HasHandleLifetime();
+}
+
+lcModel& lcPythonModel::Get() const
+{
+	lcPythonRuntime::CheckApi();
+	const std::shared_ptr<Project> Owner = mProject.lock();
+
+	if (!Owner || mModelLifetime.expired() || mModel->GetProject() != Owner.get())
+		throw lcPythonInvalidHandle();
+
+	return *mModel;
+}
+
+bool lcPythonModel::operator==(const lcPythonModel& Other) const
+{
+	lcPythonRuntime::CheckApi();
+	return !mModelLifetime.owner_before(Other.mModelLifetime) && !Other.mModelLifetime.owner_before(mModelLifetime) &&
+	       !mProject.owner_before(Other.mProject) && !Other.mProject.owner_before(mProject);
 }
 
 static std::string lcPythonModelGetName(const lcPythonModel& Self)

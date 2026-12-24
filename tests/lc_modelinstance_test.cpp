@@ -35,6 +35,27 @@
 #include "project.h"
 #include <QtTest/QtTest>
 
+class lcScopedTestProject
+{
+public:
+	explicit lcScopedTestProject(std::shared_ptr<Project> Project)
+		: mPrevious(gApplication->GetProject())
+	{
+		gApplication->SetProject(std::move(Project));
+	}
+
+	~lcScopedTestProject()
+	{
+		gApplication->SetProject(std::move(mPrevious));
+	}
+
+	lcScopedTestProject(const lcScopedTestProject&) = delete;
+	lcScopedTestProject& operator=(const lcScopedTestProject&) = delete;
+
+private:
+	std::shared_ptr<Project> mPrevious;
+};
+
 class lcModelInstanceTestScene : public lcScene
 {
 public:
@@ -1091,20 +1112,18 @@ static std::vector<lcPieceDataRef> LoadStudFixtures()
 
 struct lcModelInstanceTestStudProject
 {
-	Project* Previous = gApplication->mProject;
 	lcMainWindow* PreviousWindow = gMainWindow;
 	lcMouseShortcuts PreviousShortcuts = gMouseShortcuts;
-	Project Current;
+	lcScopedTestProject RestoreProject{ gApplication->CreateProject() };
+	Project& Current = *lcGetActiveProject();
 
 	lcModelInstanceTestStudProject()
 	{
-		gApplication->mProject = &Current;
 		gMouseShortcuts.Reset();
 	}
 
 	~lcModelInstanceTestStudProject()
 	{
-		gApplication->mProject = Previous;
 		gMainWindow = PreviousWindow;
 		gMouseShortcuts = PreviousShortcuts;
 	}
@@ -2748,14 +2767,12 @@ void lcModelInstanceTests::LgeoLongColorTokens()
 
 	struct ScopedProject
 	{
-		Project* Previous = gApplication->mProject;
 		lcMainWindow* PreviousWindow = gMainWindow;
 		QString PreviousLgeoPath = lcGetProfileString(LC_PROFILE_POVRAY_LGEO_PATH);
-		Project Current;
-		ScopedProject() { gApplication->mProject = &Current; }
+		lcScopedTestProject RestoreProject{ gApplication->CreateProject() };
+		Project& Current = *lcGetActiveProject();
 		~ScopedProject()
 		{
-			gApplication->mProject = Previous;
 			gMainWindow = PreviousWindow;
 			lcSetProfileString(LC_PROFILE_POVRAY_LGEO_PATH, PreviousLgeoPath);
 		}
@@ -3231,12 +3248,10 @@ void lcModelInstanceTests::AssetUpdateThrottle()
 	};
 	struct ScopedProject
 	{
-		Project* Previous = gApplication->mProject;
 		lcMainWindow* PreviousWindow = gMainWindow;
-		ScopedProject() { gApplication->mProject = nullptr; }
+		lcScopedTestProject RestoreProject{ nullptr };
 		~ScopedProject()
 		{
-			gApplication->mProject = Previous;
 			gMainWindow = PreviousWindow;
 		}
 	} Scope;
@@ -3780,13 +3795,11 @@ void lcModelInstanceTests::ProjectFilesCategory()
 
 	struct ScopedProject
 	{
-		Project* Previous = gApplication->mProject;
 		lcMainWindow* PreviousWindow = gMainWindow;
-		Project Current;
-		ScopedProject() { gApplication->mProject = &Current; }
+		lcScopedTestProject RestoreProject{ gApplication->CreateProject() };
+		Project& Current = *lcGetActiveProject();
 		~ScopedProject()
 		{
-			gApplication->mProject = Previous;
 			gMainWindow = PreviousWindow;
 		}
 	} Scope;
@@ -3885,13 +3898,11 @@ void lcModelInstanceTests::ProjectFilesRecoveryAndCycles()
 
 	struct ScopedProject
 	{
-		Project* Previous = gApplication->mProject;
 		lcMainWindow* PreviousWindow = gMainWindow;
-		Project Current;
-		ScopedProject() { gApplication->mProject = &Current; }
+		lcScopedTestProject RestoreProject{ gApplication->CreateProject() };
+		Project& Current = *lcGetActiveProject();
 		~ScopedProject()
 		{
-			gApplication->mProject = Previous;
 			gMainWindow = PreviousWindow;
 		}
 	} Scope;
@@ -3970,13 +3981,11 @@ void lcModelInstanceTests::ProjectFilePopupOwnership()
 
 	struct ScopedProject
 	{
-		Project* Previous = gApplication->mProject;
 		lcMainWindow* PreviousWindow = gMainWindow;
-		Project Current;
-		ScopedProject() { gApplication->mProject = &Current; }
+		lcScopedTestProject RestoreProject{ gApplication->CreateProject() };
+		Project& Current = *lcGetActiveProject();
 		~ScopedProject()
 		{
-			gApplication->mProject = Previous;
 			gMainWindow = PreviousWindow;
 		}
 	} Scope;
@@ -4028,13 +4037,11 @@ void lcModelInstanceTests::ProjectFileInsertionValidation()
 
 	struct ScopedProject
 	{
-		Project* Previous = gApplication->mProject;
 		lcMainWindow* PreviousWindow = gMainWindow;
-		Project Current;
-		ScopedProject() { gApplication->mProject = &Current; }
+		lcScopedTestProject RestoreProject{ gApplication->CreateProject() };
+		Project& Current = *lcGetActiveProject();
 		~ScopedProject()
 		{
-			gApplication->mProject = Previous;
 			gMainWindow = PreviousWindow;
 		}
 	} Scope;
@@ -4086,13 +4093,11 @@ void lcModelInstanceTests::FindReplaceViewIsolation()
 
 	struct ScopedProject
 	{
-		Project* Previous = gApplication->mProject;
 		lcMainWindow* PreviousWindow = gMainWindow;
-		Project Current;
-		ScopedProject() { gApplication->mProject = &Current; }
+		lcScopedTestProject RestoreProject{ gApplication->CreateProject() };
+		Project& Current = *lcGetActiveProject();
 		~ScopedProject()
 		{
-			gApplication->mProject = Previous;
 			gMainWindow = PreviousWindow;
 		}
 	} Scope;
@@ -4571,8 +4576,8 @@ void lcModelInstanceTests::InlineSelectedModelsSamplesCompletedChild()
 	QCOMPARE(File.write(Fixture), qint64(Fixture.size()));
 	File.close();
 
-	Project Document;
-	const QScopedValueRollback<Project*> RestoreProject(gApplication->mProject, &Document);
+	const lcScopedTestProject RestoreProject(gApplication->CreateProject());
+	Project& Document = *lcGetActiveProject();
 	const QScopedValueRollback<lcMainWindow*> RestoreWindow(gMainWindow);
 
 	lcLoadDefaultColors(lcStudStyle::Plain);
@@ -4674,8 +4679,8 @@ void lcModelInstanceTests::DocumentSaveUsesFinalKeyedPose()
 	QCOMPARE(File.write(Fixture), qint64(Fixture.size()));
 	File.close();
 
-	Project Document;
-	const QScopedValueRollback<Project*> RestoreProject(gApplication->mProject, &Document);
+	const lcScopedTestProject RestoreProject(gApplication->CreateProject());
+	Project& Document = *lcGetActiveProject();
 	const QScopedValueRollback<lcMainWindow*> RestoreWindow(gMainWindow);
 
 	QVERIFY(Document.Load(File.fileName()));
@@ -4811,8 +4816,8 @@ void lcModelInstanceTests::StepImagesAndZoomRestoreModelSteps()
 	QCOMPARE(File.write(Fixture), qint64(Fixture.size()));
 	File.close();
 
-	Project Document;
-	const QScopedValueRollback<Project*> RestoreProject(gApplication->mProject, &Document);
+	const lcScopedTestProject RestoreProject(gApplication->CreateProject());
+	Project& Document = *lcGetActiveProject();
 	const QScopedValueRollback<lcMainWindow*> RestoreWindow(gMainWindow);
 	lcLoadDefaultColors(lcStudStyle::Plain);
 	QVERIFY(Document.Load(File.fileName()));
@@ -5169,13 +5174,11 @@ void lcModelInstanceTests::MoveSelectionToModelPreservesPlacement()
 
 	struct ScopedProject
 	{
-		Project* Previous = gApplication->mProject;
 		lcMainWindow* PreviousWindow = gMainWindow;
-		Project Current;
-		ScopedProject() { gApplication->mProject = &Current; }
+		lcScopedTestProject RestoreProject{ gApplication->CreateProject() };
+		Project& Current = *lcGetActiveProject();
 		~ScopedProject()
 		{
-			gApplication->mProject = Previous;
 			gMainWindow = PreviousWindow;
 		}
 	} Scope;
@@ -5486,18 +5489,16 @@ void lcModelInstanceTests::TrainTrackFocusBeforeDraw()
 
 	struct ScopedProject
 	{
-		Project* Previous = gApplication->mProject;
 		lcMainWindow* PreviousWindow = gMainWindow;
 		lcMouseShortcuts PreviousShortcuts = gMouseShortcuts;
-		Project Current;
+		lcScopedTestProject RestoreProject{ gApplication->CreateProject() };
+		Project& Current = *lcGetActiveProject();
 		ScopedProject()
 		{
-			gApplication->mProject = &Current;
 			gMouseShortcuts.Reset();
 		}
 		~ScopedProject()
 		{
-			gApplication->mProject = Previous;
 			gMainWindow = PreviousWindow;
 			gMouseShortcuts = PreviousShortcuts;
 		}
@@ -5622,13 +5623,11 @@ void lcModelInstanceTests::TrainTrackInsertionSection()
 	QFETCH(bool, ExplicitSection);
 	struct ScopedProject
 	{
-		Project* Previous = gApplication->mProject;
 		lcMainWindow* PreviousWindow = gMainWindow;
-		Project Current;
-		ScopedProject() { gApplication->mProject = &Current; }
+		lcScopedTestProject RestoreProject{ gApplication->CreateProject() };
+		Project& Current = *lcGetActiveProject();
 		~ScopedProject()
 		{
-			gApplication->mProject = Previous;
 			gMainWindow = PreviousWindow;
 		}
 	} Scope;
@@ -5893,13 +5892,11 @@ void lcModelInstanceTests::TrainTrackDragPlacementSubmodelRotation()
 {
 	struct ScopedProject
 	{
-		Project* Previous = gApplication->mProject;
 		lcMainWindow* PreviousWindow = gMainWindow;
-		Project Current;
-		ScopedProject() { gApplication->mProject = &Current; }
+		lcScopedTestProject RestoreProject{ gApplication->CreateProject() };
+		Project& Current = *lcGetActiveProject();
 		~ScopedProject()
 		{
-			gApplication->mProject = Previous;
 			gMainWindow = PreviousWindow;
 		}
 	} Scope;
@@ -5947,13 +5944,11 @@ void lcModelInstanceTests::FreeMovePlacementModes()
 {
 	struct ScopedProject
 	{
-		Project* Previous = gApplication->mProject;
 		lcMainWindow* PreviousWindow = gMainWindow;
-		Project Current;
-		ScopedProject() { gApplication->mProject = &Current; }
+		lcScopedTestProject RestoreProject{ gApplication->CreateProject() };
+		Project& Current = *lcGetActiveProject();
 		~ScopedProject()
 		{
-			gApplication->mProject = Previous;
 			gMainWindow = PreviousWindow;
 		}
 	} Scope;
@@ -6009,13 +6004,11 @@ void lcModelInstanceTests::TrainTrackDragMovement()
 {
 	struct ScopedProject
 	{
-		Project* Previous = gApplication->mProject;
 		lcMainWindow* PreviousWindow = gMainWindow;
-		Project Current;
-		ScopedProject() { gApplication->mProject = &Current; }
+		lcScopedTestProject RestoreProject{ gApplication->CreateProject() };
+		Project& Current = *lcGetActiveProject();
 		~ScopedProject()
 		{
-			gApplication->mProject = Previous;
 			gMainWindow = PreviousWindow;
 		}
 	} Scope;
@@ -6089,18 +6082,16 @@ void lcModelInstanceTests::TrainTrackDragView()
 	QFETCH(bool, ConnectionFocused);
 	struct ScopedProject
 	{
-		Project* Previous = gApplication->mProject;
 		lcMainWindow* PreviousWindow = gMainWindow;
 		lcMouseShortcuts PreviousShortcuts = gMouseShortcuts;
-		Project Current;
+		lcScopedTestProject RestoreProject{ gApplication->CreateProject() };
+		Project& Current = *lcGetActiveProject();
 		ScopedProject()
 		{
-			gApplication->mProject = &Current;
 			gMouseShortcuts.Reset();
 		}
 		~ScopedProject()
 		{
-			gApplication->mProject = Previous;
 			gMainWindow = PreviousWindow;
 			gMouseShortcuts = PreviousShortcuts;
 		}
@@ -6216,18 +6207,16 @@ void lcModelInstanceTests::TrainTrackSideViewDrag()
 	QFETCH(float, CameraDistance);
 	struct ScopedProject
 	{
-		Project* Previous = gApplication->mProject;
 		lcMainWindow* PreviousWindow = gMainWindow;
 		lcMouseShortcuts PreviousShortcuts = gMouseShortcuts;
-		Project Current;
+		lcScopedTestProject RestoreProject{ gApplication->CreateProject() };
+		Project& Current = *lcGetActiveProject();
 		ScopedProject()
 		{
-			gApplication->mProject = &Current;
 			gMouseShortcuts.Reset();
 		}
 		~ScopedProject()
 		{
-			gApplication->mProject = Previous;
 			gMainWindow = PreviousWindow;
 			gMouseShortcuts = PreviousShortcuts;
 		}
@@ -6354,13 +6343,11 @@ void lcModelInstanceTests::TrainTrackDragSleepers()
 	QFETCH(QString, Outcome);
 	struct ScopedProject
 	{
-		Project* Previous = gApplication->mProject;
 		lcMainWindow* PreviousWindow = gMainWindow;
-		Project Current;
-		ScopedProject() { gApplication->mProject = &Current; }
+		lcScopedTestProject RestoreProject{ gApplication->CreateProject() };
+		Project& Current = *lcGetActiveProject();
 		~ScopedProject()
 		{
-			gApplication->mProject = Previous;
 			gMainWindow = PreviousWindow;
 		}
 	} Scope;
@@ -6658,17 +6645,12 @@ void lcModelInstanceTests::KeyboardRotationAxes()
 
 	struct ScopedProject
 	{
-		Project* Previous = gApplication->mProject;
 		lcMainWindow* PreviousWindow = gMainWindow;
 		bool PreviousFixed = lcGetPreferences().mFixedAxes;
-		Project Current;
-		ScopedProject()
-		{
-			gApplication->mProject = &Current;
-		}
+		lcScopedTestProject RestoreProject{ gApplication->CreateProject() };
+		Project& Current = *lcGetActiveProject();
 		~ScopedProject()
 		{
-			gApplication->mProject = Previous;
 			gMainWindow = PreviousWindow;
 			lcGetPreferences().mFixedAxes = PreviousFixed;
 		}
@@ -6745,18 +6727,16 @@ void lcModelInstanceTests::RotateToolMouseShortcuts()
 
 	struct ScopedProject
 	{
-		Project* Previous = gApplication->mProject;
 		lcMainWindow* PreviousWindow = gMainWindow;
 		lcMouseShortcuts PreviousShortcuts = gMouseShortcuts;
-		Project Current;
+		lcScopedTestProject RestoreProject{ gApplication->CreateProject() };
+		Project& Current = *lcGetActiveProject();
 		ScopedProject()
 		{
-			gApplication->mProject = &Current;
 			gMouseShortcuts.Reset();
 		}
 		~ScopedProject()
 		{
-			gApplication->mProject = Previous;
 			gMainWindow = PreviousWindow;
 			gMouseShortcuts = PreviousShortcuts;
 		}
@@ -6854,9 +6834,9 @@ void lcModelInstanceTests::RepeatedInstances()
 	QCOMPARE(File.write(Fixture), qint64(Fixture.size()));
 	File.close();
 
-	lcApplication* Application = gApplication;
-	Application->mProject = new Project();
-	Project* Project = Application->mProject;
+	const lcScopedTestProject RestoreProject(gApplication->CreateProject());
+	const QScopedValueRollback<lcMainWindow*> RestoreWindow(gMainWindow);
+	Project* Project = lcGetActiveProject();
 	QVERIFY(Project->Load(File.fileName()));
 
 	lcLoadDefaultColors(lcStudStyle::Plain);
@@ -6886,7 +6866,8 @@ void lcModelInstanceTests::RepeatedInstances()
 	lcPiece* Leaf = B->GetPieces()[0].get();
 	B->GetLights()[0]->SetSelected(true);
 
-	lcMainWindow* Window = new lcMainWindow();
+	lcMainWindow MainWindow;
+	lcMainWindow* Window = &MainWindow;
 	Window->CreateWidgets();
 	Window->SetCurrentModelTab(Main, false);
 
@@ -8070,12 +8051,12 @@ void lcModelInstanceTests::ThumbnailShading()
 	{
 		lcPreferences Preferences = lcGetPreferences();
 		lcMainWindow* Window = gMainWindow;
-		Project* ActiveProject = gApplication->mProject;
+		std::shared_ptr<Project> ActiveProject = gApplication->GetProject();
 		~ScopedSettings()
 		{
 			lcGetPreferences() = Preferences;
 			gMainWindow = Window;
-			gApplication->mProject = ActiveProject;
+			gApplication->SetProject(ActiveProject);
 		}
 	} Settings;
 	gMainWindow = nullptr;
@@ -8092,9 +8073,9 @@ void lcModelInstanceTests::ThumbnailShading()
 		"4 4 -20 -40 -20 -20 -40 20 20 -40 20 20 -40 -20\n"
 		"2 24 -20 0 -20 20 0 -20\n");
 	File.close();
-	Project Project;
-	QVERIFY(Project.Load(File.fileName()));
-	lcModel* Model = Project.GetMainModel();
+	std::shared_ptr<Project> Owner = gApplication->CreateProject();
+	QVERIFY(Owner->Load(File.fileName()));
+	lcModel* Model = Owner->GetMainModel();
 	Model->WaitForAssets();
 
 	lcThumbnailManager Thumbnails(lcGetPiecesLibrary());
@@ -8168,7 +8149,7 @@ void lcModelInstanceTests::ThumbnailShading()
 	Thumbnails.ReleaseThumbnail(CachedId);
 
 	// Both selectors drop stale pixmaps without losing selection or drawing offscreen items.
-	gApplication->mProject = &Project;
+	gApplication->SetProject(Owner);
 	lcMainWindow Window;
 	lcPartSelectionWidget Docked(false, nullptr);
 	lcPartSelectionWidget Popup(true, nullptr);

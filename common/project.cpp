@@ -93,10 +93,40 @@ Project::Project(bool IsPreview)
 
 Project::~Project()
 {
-	InvalidateHandles();
-
 	ClearModels();
 	lcGetPiecesLibrary()->ReleaseProjectPieceData(this);
+}
+
+// The candidate has finished loading and the window has detached its views.
+// Keep this project's layout and Qt connections, replacing only file contents.
+void Project::ReplaceContents(Project& Candidate)
+{
+	Q_ASSERT(!mIsPreview && !Candidate.mIsPreview && this != &Candidate);
+
+	mFileCheckTimer.stop();
+	mInstructions.reset();
+	ClearModels();
+	lcGetPiecesLibrary()->ReleaseProjectPieceData(this);
+
+	mClipboardIdentity = Candidate.mClipboardIdentity;
+	mModified = Candidate.mModified;
+	mFileName = std::move(Candidate.mFileName);
+	mFileHash = std::move(Candidate.mFileHash);
+	mFileExists = Candidate.mFileExists;
+	mFileReadable = Candidate.mFileReadable;
+	mFileReadAttempts = 0;
+	mDocumentBlocks = std::move(Candidate.mDocumentBlocks);
+	mLoadWarnings = std::move(Candidate.mLoadWarnings);
+	mEmbeddedData = std::move(Candidate.mEmbeddedData);
+	mEmbeddedDataIndex = std::move(Candidate.mEmbeddedDataIndex);
+	mModels = std::move(Candidate.mModels);
+	mActiveModel = Candidate.mActiveModel;
+	Candidate.mActiveModel = nullptr;
+
+	for (const std::unique_ptr<lcModel>& Model : mModels)
+		Model->SetProject(this, false);
+
+	lcGetPiecesLibrary()->TransferProjectPieceData(&Candidate, this);
 }
 
 void Project::ClearModels()
@@ -227,7 +257,7 @@ void Project::SetActiveModel(lcModel* ActiveModel, bool UpdateInterface)
 
 	mActiveModel = ActiveModel;
 
-	if (!mIsPreview && gMainWindow && UpdateInterface)
+	if (!mIsPreview && this == lcGetActiveProject() && gMainWindow && UpdateInterface)
 	{
 		gMainWindow->SetCurrentModelTab(mActiveModel, true);
 
@@ -1718,7 +1748,7 @@ lcResult<void> Project::MergeInternal(const std::vector<Project*>& Sources, cons
 				Model->SetFileName(Planned.FinalName);
 			}
 
-			Model->SetProject(this);
+			Model->SetProject(this, true);
 			ImportedModels.push_back(Model.get());
 			mModels.emplace_back(std::move(Model));
 		}

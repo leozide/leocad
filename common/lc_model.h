@@ -200,7 +200,7 @@ public:
 		return mProject;
 	}
 
-	void SetProject(Project* Project);
+	void SetProject(Project* Project, bool PreserveAssetDirectory);
 	void PreserveAssetSourceDirectory(const QString& Directory, bool PreferCurrentDirectory);
 	lcModelAssetSourceState GetAssetSourceState() const;
 	void RestoreAssetSourceState(const lcModelAssetSourceState& State);

@@ -116,7 +116,9 @@ static bool lcPythonConsoleTest(lcApplication& Application, const QTemporaryDir&
 	lcPythonConsoleSubmit(Dock, Input, QStringLiteral("first: MissingType = 1"));
 	lcPythonConsoleSubmit(Dock, Input, QStringLiteral("second: AnotherMissingType = 2\n__annotations__"));
 	lcPythonConsoleSubmit(Dock, Input, QStringLiteral("old = leocad.get_current_file()"));
+	const QString BeforeSwitch = Transcript->toPlainText();
 	gMainWindow->NewProject();
+	Passed &= lcPythonCloseCheck(Transcript->toPlainText() == BeforeSwitch, "Project switch wrote to the console");
 	lcPythonConsoleSubmit(Dock, Input, QStringLiteral("old.title"));
 	QString Text = Transcript->toPlainText();
 	Passed &= lcPythonCloseCheck(Text.contains(QStringLiteral("42")) && Text.contains(QStringLiteral("43")) &&
@@ -124,8 +126,8 @@ static bool lcPythonConsoleTest(lcApplication& Application, const QTemporaryDir&
 		Text.contains(QStringLiteral("{'first': 'MissingType', 'second': 'AnotherMissingType'}")) &&
 		Text.contains(QStringLiteral("0\n1")) && Text.contains(QStringLiteral("ZeroDivisionError")) &&
 		Text.contains(QStringLiteral("outerr")) && Text.contains(QStringLiteral("SystemExit (3)")) &&
-		Text.contains(QStringLiteral("InvalidHandleError")),
-		"Console output or handle invalidation failed");
+		Text.contains(QStringLiteral("old.title")) && !Text.contains(QStringLiteral("InvalidHandleError")),
+		"Console output or retained file access failed");
 
 	QKeyEvent Up(QEvent::KeyPress, Qt::Key_Up, Qt::NoModifier);
 	QKeyEvent Down(QEvent::KeyPress, Qt::Key_Down, Qt::NoModifier);
@@ -300,9 +302,9 @@ int main(int argc, char** argv)
 	Passed &= lcPythonCloseCheck(!gMainWindow->isVisible(), "Clean window did not close");
 	gMainWindow->show();
 
-	Application.mProject->MarkAsModified();
+	Application.GetProject()->MarkAsModified();
 	Passed &= lcPythonCloseRun(Application, QMessageBox::Cancel);
-	Passed &= lcPythonCloseCheck(gMainWindow->isVisible() && Application.mProject->IsModified(),
+	Passed &= lcPythonCloseCheck(gMainWindow->isVisible() && Application.GetProject()->IsModified(),
 	                             "Cancel did not preserve the window and project");
 	lcPythonRuntime::ExecutionResult Recovery = Application.GetPythonRuntime()->Execute(
 		QStringLiteral("assert 2 + 2 == 4"), QStringLiteral("after_cancel.py"),
@@ -312,15 +314,15 @@ int main(int argc, char** argv)
 	// Give the project a filename so saving does not require a file dialog.
 	const QString FileName = Directory.filePath(QStringLiteral("close_test.ldr"));
 	Passed &= lcPythonCloseCheck(gMainWindow->SaveProject(FileName), "Initial save failed");
-	Application.mProject->MarkAsModified();
+	Application.GetProject()->MarkAsModified();
 	Passed &= lcPythonCloseRun(Application, QMessageBox::Yes);
-	Passed &= lcPythonCloseCheck(!gMainWindow->isVisible() && !Application.mProject->IsModified() &&
+	Passed &= lcPythonCloseCheck(!gMainWindow->isVisible() && !Application.GetProject()->IsModified() &&
 	                             QFileInfo::exists(FileName), "Save did not close the window");
 	gMainWindow->show();
 
-	Application.mProject->MarkAsModified();
+	Application.GetProject()->MarkAsModified();
 	Passed &= lcPythonCloseRun(Application, QMessageBox::No);
-	Passed &= lcPythonCloseCheck(!gMainWindow->isVisible() && Application.mProject->IsModified(),
+	Passed &= lcPythonCloseCheck(!gMainWindow->isVisible() && Application.GetProject()->IsModified(),
 	                             "Discard did not close the window");
 
 	Application.Shutdown();

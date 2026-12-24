@@ -51,10 +51,8 @@ def check_worker(*getters):
 
 def check_mpd():
     global document, snapshot, main, child, removed
-    with check.assertRaises(InvalidHandleError):
-        _ = untitled.title
-    with check.assertRaises(InvalidHandleError):
-        _ = original.name
+    assert untitled.title and original.name
+    assert untitled.models == (original,)
     document = get_current_file()
     assert document != untitled
     assert document.path.endswith("模型.mpd")
@@ -196,6 +194,7 @@ def check_model_list():
 
 
 def check_reload():
+    assert alias == document and alias.main_model == document.main_model
     check_stale(rotated, *pieces, camera, light, removed_piece)
     assert get_current_file() == document
     assert document.models == (document.active_model,)
@@ -207,12 +206,49 @@ def check_reload():
 
 
 def check_replacement():
-    check_stale(rotated, *pieces, camera, light, removed_piece)
     assert get_current_file() != document
     assert get_current_file().path is None
-    assert snapshot[0] == main != child
+    assert document.models
+    if document.path.endswith(".mpd"):
+        assert document.main_model.name == "Main.ldr"
+
+
+def capture_orphan():
+    global orphan
+    orphan = get_current_file().main_model
+
+
+def check_orphan():
     with check.assertRaises(InvalidHandleError):
-        _ = document.models
-    for model in snapshot:
-        with check.assertRaises(InvalidHandleError):
-            _ = model.name
+        _ = orphan.name
+
+
+def capture_scene():
+    global old_model, old_piece
+    old_model = get_current_file().main_model
+    old_piece = old_model.pieces[0]
+
+
+def check_scene_expired():
+    with check.assertRaises(InvalidHandleError):
+        _ = old_model.name
+    check_stale(old_piece)
+
+
+def capture_worker_file():
+    global worker_file
+    worker_file = get_current_file()
+    capture_scene()
+
+
+def release_on_worker():
+    assert old_model.name and old_piece.part_id
+
+    def release():
+        global worker_file
+        del worker_file
+
+    worker = Thread(target=release)
+    worker.start()
+    worker.join()
+    check_scene_expired()

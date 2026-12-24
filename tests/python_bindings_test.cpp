@@ -1,5 +1,6 @@
 #include "lc_global.h"
 #include "lc_application.h"
+#include "lc_mainwindow.h"
 #include "lc_library.h"
 #include "lc_model.h"
 #include "lc_modellistdialog.h"
@@ -95,12 +96,33 @@ static bool lcPythonTestInventory(lcPythonRuntime& Runtime, const Project& File)
 	return true;
 }
 
-static bool lcPythonTestBindings(lcApplication& Application, const QString& LibraryPath, bool Gui)
+static lcModelTabWidget* lcPythonCurrentTab()
+{
+	for (lcModelTabWidget* Tab : gMainWindow->findChildren<lcModelTabWidget*>())
+		if (Tab->GetModel() == lcGetActiveProject()->GetActiveModel())
+			return Tab;
+
+	return nullptr;
+}
+
+static bool lcPythonCheckSplit(Qt::Orientation Orientation)
+{
+	lcModelTabWidget* Tab = lcPythonCurrentTab();
+	QSplitter* Splitter = Tab ? qobject_cast<QSplitter*>(Tab->layout()->itemAt(0)->widget()) : nullptr;
+	return Splitter && Splitter->orientation() == Orientation && Splitter->count() == 2;
+}
+
+static bool lcPythonTestBindings(lcApplication& Application, const QString& LibraryPath, bool Gui,
+                                 std::weak_ptr<lcHandleTarget::Lifetime>& DeferredModel)
 {
 	QTemporaryDir Directory;
 	const QString Mpd = Directory.filePath(QStringLiteral("\u6a21\u578b.mpd"));
 	const QString Single = Directory.filePath(QStringLiteral("single.ldr"));
-	if (!Directory.isValid() || !lcPythonWriteFixture(Single, "0 Single\n") ||
+	const QString Invalid = Directory.filePath(QStringLiteral("invalid.ldr"));
+	const QByteArray DataBlock = "0 !DATA unused.bin\n0 !: YQ==\n";
+
+	if (!Directory.isValid() || !lcPythonWriteFixture(Invalid, DataBlock) ||
+	    !lcPythonWriteFixture(Single, "0 FILE single.ldr\n0 Single\n" + DataBlock) ||
 	    !QFile::copy(QStringLiteral(":/python_scene.mpd"), Mpd))
 		return false;
 
@@ -131,18 +153,18 @@ static bool lcPythonTestBindings(lcApplication& Application, const QString& Libr
 			return false;
 
 		Application.mLibrary->LoadColors();
-		Application.SetProject(new Project());
+		Application.SetProject(Application.CreateProject());
 	}
-
 	if (!Run(QStringLiteral("check_untitled()")))
 		return false;
 
-	std::unique_ptr<Project> Loaded = std::make_unique<Project>();
+	std::shared_ptr<Project> Loaded = Application.CreateProject();
+
 	if (!Loaded->Load(Mpd))
 		return false;
 
 	Project& File = *Loaded;
-	Application.SetProject(Loaded.release());
+	Application.SetProject(std::move(Loaded));
 	if (!Run(QStringLiteral("check_mpd()")))
 		return false;
 
@@ -188,7 +210,6 @@ static bool lcPythonTestBindings(lcApplication& Application, const QString& Libr
 		qCritical().noquote() << Result.Error << Output << "Expected" << Expected;
 		return false;
 	}
-
 	if (Gui)
 	{
 		lcModel& Child = *File.GetActiveModel();
@@ -213,7 +234,6 @@ static bool lcPythonTestBindings(lcApplication& Application, const QString& Libr
 		Child.RedoAction();
 		if (!Run(QStringLiteral("check_redo()")))
 			return false;
-
 		File.SetActiveModel(2, true);
 		QTimer::singleShot(0, lcPythonEditModelList);
 		File.ShowModelListDialog();
@@ -227,15 +247,109 @@ static bool lcPythonTestBindings(lcApplication& Application, const QString& Libr
 		if (!Run(QStringLiteral("check_transfer()")))
 			return false;
 	}
-	else
+
+	const QByteArray Layout = Gui ? gMainWindow->GetTabLayout() : QByteArray();
+	lcModel* Original = File.GetActiveModel();
+
+	if (!Run(QStringLiteral("alias = get_current_file(); before = alias.active_model")) ||
+	    Application.ReloadProject(Directory.filePath("missing.ldr")) || Application.ReloadProject(Invalid) ||
+	    lcGetActiveProject() != &File ||
+	    File.GetActiveModel() != Original || !File.IsModified() || (Gui && gMainWindow->GetTabLayout() != Layout) ||
+	    !Run(QStringLiteral("assert before == document.active_model and before.name")))
+		return false;
+
+	if (!Application.ReloadProject(Single) || lcGetActiveProject() != &File || File.IsModified() ||
+	    File.GetActiveModel() != File.GetMainModel() || File.GetMainModel()->GetProject() != &File ||
+	    File.HasFileChangedOnDisk() || File.GetEmbeddedData().size() != 1 ||
+	    File.FindEmbeddedData("unused.bin") != File.GetEmbeddedData().front() ||
+	    File.GetEmbeddedData().front()->RawBlock != DataBlock || !Run(QStringLiteral("check_reload()")))
+		return false;
+
+	// Reload matching names and check the model piece index after candidate destruction.
+	if (!Application.ReloadProject(Mpd) || !Run(QStringLiteral("capture_scene()")) || !Application.ReloadProject(Mpd) ||
+	    !File.GetEmbeddedData().empty() || File.FindEmbeddedData("unused.bin") || !Run(QStringLiteral("check_scene_expired()")))
+		return false;
+
+	for (const std::unique_ptr<lcModel>& Model : File.GetModels())
 	{
-		// Query immediately, without repairing the selection through SetActiveModel().
-		if (!File.Load(Single) || File.GetActiveModel() != File.GetMainModel() || !Run(QStringLiteral("check_reload()")))
+		const std::string Name = lcPiecesLibrary::NormalizePieceDataName(Model->GetFileName().toLatin1().constData());
+
+		if (Model->GetProject() != &File || File.FindPieceData(Name) != Model->GetPieceData() ||
+		    !Model->GetAssetSourceState().Directories.empty())
 			return false;
 	}
 
-	Application.SetProject(new Project());
-	return Run(QStringLiteral("check_replacement()")) && Runtime.DestroyNamespace(Namespace);
+	// Projects with identical model names retain independent tab selections.
+	std::shared_ptr<Project> A = Application.CreateProject();
+	std::shared_ptr<Project> B = Application.CreateProject();
+
+	if (!A->Load(Mpd) || !B->Load(Mpd))
+		return false;
+
+	Application.SetProject(A);
+	if (Gui)
+	{
+		lcGetActiveProject()->SetActiveModel(1, true);
+		lcModel* Model = lcGetActiveProject()->GetActiveModel();
+		Model->SetSelectionAndFocusAction({ Model->GetPieces().front().get() }, nullptr, LC_PIECE_SECTION_POSITION, lcSelectionMode::Single);
+	}
+	Application.SetProject(B);
+	if (Gui)
+		lcGetActiveProject()->SetActiveModel(2, true);
+
+	Application.SetProject(A);
+	if (Gui && (lcGetActiveProject()->GetActiveModel() != lcGetActiveProject()->GetModels()[1].get() ||
+	            gMainWindow->GetCurrentTabModel() != lcGetActiveProject()->GetActiveModel() ||
+	            !lcGetActiveProject()->GetActiveModel()->GetPieces().front()->IsSelected()))
+		return false;
+
+	Application.SetProject(B);
+	if (Gui && lcGetActiveProject()->GetActiveModel() != lcGetActiveProject()->GetModels()[2].get())
+		return false;
+
+	std::shared_ptr<Project> UntitledA = Application.CreateProject();
+	std::shared_ptr<Project> UntitledB = Application.CreateProject();
+	Application.SetProject(UntitledA);
+	if (Gui)
+	{
+		lcPythonCurrentTab()->GetAnyViewWidget()->setFocus();
+		gMainWindow->SplitVertical();
+		if (!lcPythonCheckSplit(Qt::Horizontal))
+			return false;
+	}
+
+	Application.SetProject(UntitledB);
+	if (Gui)
+	{
+		if (lcPythonCurrentTab()->findChild<QSplitter*>())
+			return false;
+
+		lcPythonCurrentTab()->GetAnyViewWidget()->setFocus();
+		gMainWindow->SplitHorizontal();
+	}
+
+	Application.SetProject(UntitledA);
+	if (Gui && !lcPythonCheckSplit(Qt::Horizontal))
+		return false;
+
+	Application.SetProject(UntitledB);
+	if (Gui && !lcPythonCheckSplit(Qt::Vertical))
+		return false;
+
+	Application.SetProject(Application.CreateProject());
+	if (!Run(QStringLiteral("check_replacement()")) || !Run(QStringLiteral("capture_orphan()")))
+		return false;
+
+	Application.SetProject(Application.CreateProject());
+	if (!Run(QStringLiteral("check_orphan()")) || !Application.ReloadProject(Mpd) ||
+	    !Run(QStringLiteral("capture_worker_file()")))
+		return false;
+
+	DeferredModel = lcGetActiveProject()->GetMainModel()->GetHandleLifetime();
+	Application.SetProject(Application.CreateProject());
+
+	// Check immediately after join, without processing the queued native deletion.
+	return Run(QStringLiteral("release_on_worker()")) && !DeferredModel.expired() && Runtime.DestroyNamespace(Namespace);
 }
 
 int main(int argc, char** argv)
@@ -261,7 +375,11 @@ int main(int argc, char** argv)
 	QCoreApplication::setAttribute(Qt::AA_ShareOpenGLContexts);
 	lcApplication Application(argc, argv);
 	Application.setQuitOnLastWindowClosed(false);
-	const bool Passed = lcPythonTestBindings(Application, LibraryPath, Gui);
+	std::weak_ptr<lcHandleTarget::Lifetime> DeferredModel;
+	bool Passed = lcPythonTestBindings(Application, LibraryPath, Gui, DeferredModel);
+	std::weak_ptr<Project> Active = Application.GetProject();
+
 	Application.Shutdown();
+	Passed &= Active.expired() && DeferredModel.expired();
 	return Passed ? 0 : 1;
 }

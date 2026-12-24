@@ -300,13 +300,13 @@ void lcApplication::UpdateStyle()
 
 void lcApplication::SaveTabLayout() const
 {
-	if (!gMainWindow || !mProject || mProject->GetFileName().isEmpty())
+	if (!gMainWindow || !mProject)
 		return;
 
-	QSettings Settings;
-	QByteArray TabLayout = gMainWindow->GetTabLayout();
+	mProject->SetTabLayout(gMainWindow->GetTabLayout());
 
-	Settings.setValue(GetTabLayoutKey(), TabLayout);
+	if (!mProject->GetFileName().isEmpty())
+		QSettings().setValue(GetTabLayoutKey(), mProject->GetTabLayout());
 }
 
 QString lcApplication::GetTabLayoutKey() const
@@ -325,36 +325,108 @@ QString lcApplication::GetTabLayoutKey() const
 	return QString();
 }
 
-void lcApplication::SetProject(Project* Project)
+void lcApplication::DetachProject()
 {
+	if (!gMainWindow || !mProject)
+		return;
+
 	SaveTabLayout();
+	gMainWindow->RemoveAllModelTabs();
 
-	if (gMainWindow)
-	{
-		gMainWindow->RemoveAllModelTabs();
+	if (gMainWindow->GetPreviewWidget())
+		gMainWindow->GetPreviewWidget()->ClearPreview();
+}
 
-		if (gMainWindow->GetPreviewWidget())
-			gMainWindow->GetPreviewWidget()->ClearPreview();
-	}
+void lcApplication::AttachProject()
+{
+	if (!mProject)
+		return;
 
-	delete mProject;
-	mProject = Project;
 	mProject->UpdateFileWatcher();
 
 	if (gMainWindow)
 		gMainWindow->ScheduleAssetUpdate();
 
-	Project->SetActiveModel(0, true);
-	lcGetPiecesLibrary()->RemoveTemporaryPieceData();
-
-	if (mProject && !mProject->GetFileName().isEmpty() && mPreferences.mRestoreTabLayout)
+	if (gMainWindow && !mProject->GetTabLayout().isEmpty())
+		gMainWindow->RestoreTabLayout(mProject->GetTabLayout());
+	else
 	{
-		QSettings Settings;
-		QByteArray TabLayout = Settings.value(GetTabLayoutKey()).toByteArray();
+		lcModel* ActiveModel = mProject->GetActiveModel();
+		mProject->SetActiveModel(ActiveModel ? ActiveModel : mProject->GetMainModel(), true);
 
-		if (gMainWindow)
-			gMainWindow->RestoreTabLayout(TabLayout);
+		if (gMainWindow && !mProject->GetFileName().isEmpty() && mPreferences.mRestoreTabLayout)
+			gMainWindow->RestoreTabLayout(QSettings().value(GetTabLayoutKey()).toByteArray());
 	}
+
+	if (gMainWindow)
+	{
+		gMainWindow->UpdateTitle();
+		gMainWindow->UpdateModels();
+		lcView::UpdateAllViews();
+	}
+}
+
+std::shared_ptr<Project> lcApplication::CreateProject()
+{
+	Q_ASSERT(QThread::currentThread() == thread());
+
+	// Python can drop its last File reference on another thread. Only
+	// destruction is deferred. Weak project handles expire immediately.
+	return std::shared_ptr<Project>(new Project(), [this](Project* Released)
+	{
+		if (QThread::currentThread() == thread())
+			delete Released;
+		else
+		{
+			// Qt destroys the posted event on the GUI thread after delivery.
+			struct ProjectCleanupEvent final : QEvent
+			{
+				explicit ProjectCleanupEvent(Project* Owner) : QEvent(QEvent::User), Pending(Owner) {}
+				std::unique_ptr<Project> Pending;
+			};
+
+			QCoreApplication::postEvent(&mProjectCleanup, new ProjectCleanupEvent(Released));
+		}
+	});
+}
+
+void lcApplication::SetProject(std::shared_ptr<Project> NewProject)
+{
+	Q_ASSERT(QThread::currentThread() == thread());
+
+	if (NewProject == mProject)
+		return;
+
+	DetachProject();
+	std::shared_ptr<Project> Previous = std::move(mProject);
+	mProject = std::move(NewProject);
+
+	if (Previous)
+		Previous->UpdateFileWatcher();
+
+	Previous.reset();
+	lcGetPiecesLibrary()->RemoveTemporaryPieceData();
+	AttachProject();
+}
+
+lcResult<void> lcApplication::ReloadProject(const QString& FileName)
+{
+	Q_ASSERT(QThread::currentThread() == thread());
+
+	if (!mProject)
+		return lcUnexpected(tr("There is no active project to reload."));
+
+	Project Candidate;
+	const lcResult<void> Result = Candidate.Load(FileName);
+
+	if (!Result)
+		return Result;
+
+	DetachProject();
+	mProject->ReplaceContents(Candidate);
+	lcGetPiecesLibrary()->RemoveTemporaryPieceData();
+	AttachProject();
+	return lcResult<void>();
 }
 
 void lcApplication::SetClipboard(const QByteArray& Clipboard)
@@ -498,8 +570,7 @@ lcStartupMode lcApplication::Initialize(const QList<QPair<QString, bool>>& Libra
 	if (!SaveAndExit)
 		gMainWindow->CreateWidgets();
 
-	Project* NewProject = new Project();
-	SetProject(NewProject);
+	SetProject(CreateProject());
 
 	if (!SaveAndExit && Options.mProjectName.isEmpty() && lcGetProfileInt(LC_PROFILE_AUTOLOAD_MOSTRECENT))
 		Options.mProjectName = lcGetProfileString(LC_PROFILE_RECENT_FILE1);
@@ -512,7 +583,7 @@ lcStartupMode lcApplication::Initialize(const QList<QPair<QString, bool>>& Libra
 			gMainWindow->OpenProject(Options.mProjectName);
 		else
 		{
-			Project* LoadedProject = new Project();
+			std::shared_ptr<Project> LoadedProject = CreateProject();
 
 			const lcResult<void> LoadResult = LoadedProject->Load(Options.mProjectName);
 
@@ -523,8 +594,6 @@ lcStartupMode lcApplication::Initialize(const QList<QPair<QString, bool>>& Libra
 			}
 			else
 			{
-				delete LoadedProject;
-
 				StdErr << LoadResult.error() << '\n';
 
 				return lcStartupMode::Error;
@@ -697,7 +766,7 @@ lcStartupMode lcApplication::Initialize(const QList<QPair<QString, bool>>& Libra
 
 		if (Options.mSaveHTML)
 		{
-			lcHTMLExportOptions HTMLOptions(mProject);
+			lcHTMLExportOptions HTMLOptions(mProject.get());
 
 			if (!Options.mSaveHTMLName.isEmpty())
 				HTMLOptions.PathName = Options.mSaveHTMLName;
@@ -762,8 +831,8 @@ void lcApplication::Shutdown()
 	delete gMainWindow;
 	gMainWindow = nullptr;
 
-	delete mProject;
-	mProject = nullptr;
+	mProject.reset();
+	QCoreApplication::sendPostedEvents(&mProjectCleanup, QEvent::User);
 
 	delete mLibrary;
 	mLibrary = nullptr;

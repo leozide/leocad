@@ -3,6 +3,22 @@
 #include "lc_application.h"
 #include "project.h"
 
+static bool lcPythonGetAddKeys()
+{
+	lcPythonRuntime::CheckApi();
+	return gApplication->GetAddKeys();
+}
+
+static void lcPythonSetAddKeys(pybind11::handle Enabled)
+{
+	lcPythonRuntime::CheckApi();
+
+	if (!PyBool_Check(Enabled.ptr()))
+		throw pybind11::type_error("enabled must be a bool.");
+
+	gApplication->SetAddKeys(Enabled.ptr() == Py_True);
+}
+
 static std::optional<lcPythonFile> lcPythonGetCurrentFile()
 {
 	lcPythonRuntime::CheckApi();
@@ -76,6 +92,10 @@ static bool lcPythonSaveFileAs(pybind11::handle Path)
 
 void lcPythonRegisterApplication(pybind11::module_& Module)
 {
+	Module.def("get_add_keys", lcPythonGetAddKeys,
+		"Return the global Add Keys setting used by the toolbar and model edits. Calls must run during Python execution on the application thread.");
+	Module.def("set_add_keys", lcPythonSetAddKeys, pybind11::arg("enabled"),
+		"Set the global Add Keys setting to a bool without creating an undo entry or changing a file. Calls must run during Python execution on the application thread.");
 	Module.def("get_current_file", lcPythonGetCurrentFile,
 		"Return an owning handle to the displayed file, or None if there is no current file.");
 	Module.def("new_file", lcPythonNewFile,

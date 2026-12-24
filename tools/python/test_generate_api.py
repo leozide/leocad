@@ -113,7 +113,7 @@ class GenerateApiTest(unittest.TestCase):
 
         self.assertEqual(stub.count(".setter"), 3)
         self.assertEqual(reference.count("Read/write ·"), 3)
-        self.assertIn("def edit(self, label: str) -> AbstractContextManager[None]:", stub)
+        self.assertIn("def edit(\n        self,\n        label: str,\n        *,\n        add_keys: bool | None = None,\n    ) -> AbstractContextManager[None]:", stub)
 
         for text in (
             "class DocumentError(Error):", "@final\nclass File:",
@@ -122,6 +122,8 @@ class GenerateApiTest(unittest.TestCase):
             "def __init__(self, path: str | PathLike[str]) -> None:",
             "def __enter__(self) -> Self:", "def exit() -> Never:",
             "def cameras(self) -> tuple[Camera, ...]:",
+            "def get_add_keys() -> bool:",
+            "def set_add_keys(enabled: bool) -> None:",
             "def main_model(self) -> Model | None:",
             "def transform(self) -> _Matrix4:",
             "_Matrix4 = tuple[_Vector4, _Vector4, _Vector4, _Vector4]",

@@ -234,6 +234,8 @@ private slots:
 	void EmptyCompletedGeometryBounds();
 	void InlineSelectedModelsSamplesCompletedChild();
 	void PropertyEditHistory();
+	void AddKeysAnimatedProperties();
+	void AddKeysApplicationSync();
 	void DocumentSaveUsesFinalKeyedPose();
 	void StepImagesAndZoomRestoreModelSteps();
 	void StepSceneSampling();
@@ -4670,18 +4672,41 @@ void lcModelInstanceTests::PropertyEditHistory()
 	const std::vector<lcObject*> Batch{ First, Second };
 	const lcObjectPropertyId Color = lcObjectPropertyId::PieceColor;
 
+	const bool OriginalAddKeys = gApplication->GetAddKeys();
+	gApplication->SetAddKeys(false);
+	QVERIFY(Model->BeginEditGroup(true));
+	QVERIFY(Model->GetAddKeysForEdit());
+	QVERIFY(!gApplication->GetAddKeys());
+	Model->EndEditGroup("Override on", false);
+	QVERIFY(!Model->GetAddKeysForEdit());
+
+	gApplication->SetAddKeys(true);
+	QVERIFY(Model->BeginEditGroup(false));
+	QVERIFY(!Model->GetAddKeysForEdit());
+	QVERIFY(gApplication->GetAddKeys());
+	Model->EndEditGroup("Override off", false);
+	QVERIFY(Model->GetAddKeysForEdit());
+
+	gApplication->SetAddKeys(false);
+	QVERIFY(Model->BeginEditGroup(std::nullopt));
+	QVERIFY(!Model->GetAddKeysForEdit());
+	gApplication->SetAddKeys(true);
+	QVERIFY(Model->GetAddKeysForEdit());
+	Model->EndEditGroup("Inherit global", false);
+	gApplication->SetAddKeys(OriginalAddKeys);
+
 	// A batch is one action. A non-mergeable write separates adjacent UI edits.
-	QVERIFY(Model->SetObjectsProperty(Batch, Color, lcGetColorIndex(1), lcModelHistoryEditMerge::PropertiesEdit, false));
-	QVERIFY(Model->SetObjectsProperty(Batch, Color, lcGetColorIndex(2), lcModelHistoryEditMerge::PropertiesEdit, false));
-	QVERIFY(Model->SetObjectsProperty(Batch, Color, lcGetColorIndex(4), lcModelHistoryEditMerge::None, false));
-	QVERIFY(Model->SetObjectsProperty(Batch, Color, lcGetColorIndex(14), lcModelHistoryEditMerge::PropertiesEdit, false));
+	QVERIFY(Model->SetObjectsProperty(Batch, Color, lcGetColorIndex(1), lcModelHistoryEditMerge::PropertiesEdit));
+	QVERIFY(Model->SetObjectsProperty(Batch, Color, lcGetColorIndex(2), lcModelHistoryEditMerge::PropertiesEdit));
+	QVERIFY(Model->SetObjectsProperty(Batch, Color, lcGetColorIndex(4), lcModelHistoryEditMerge::None));
+	QVERIFY(Model->SetObjectsProperty(Batch, Color, lcGetColorIndex(14), lcModelHistoryEditMerge::PropertiesEdit));
 	Model->UndoAction();
 	QCOMPARE(First->GetColorCode(), 4u);
 	QCOMPARE(Second->GetColorCode(), 4u);
 	Model->UndoAction();
 	QCOMPARE(First->GetColorCode(), 2u);
 	QCOMPARE(Second->GetColorCode(), 2u);
-	QVERIFY(Model->SetObjectsProperty(Batch, Color, lcGetColorIndex(2), lcModelHistoryEditMerge::None, false));
+	QVERIFY(Model->SetObjectsProperty(Batch, Color, lcGetColorIndex(2), lcModelHistoryEditMerge::None));
 	Model->RedoAction();
 	QCOMPARE(First->GetColorCode(), 4u);
 	QCOMPARE(Second->GetColorCode(), 4u);
@@ -4692,8 +4717,8 @@ void lcModelInstanceTests::PropertyEditHistory()
 	QVERIFY(!Model->IsModified());
 
 	// A property editor opening mid-group must not replace or finish the group's snapshot.
-	QVERIFY(Model->BeginEditGroup());
-	QVERIFY(Model->SetObjectsProperty(Batch, Color, lcGetColorIndex(1), lcModelHistoryEditMerge::None, false));
+	QVERIFY(Model->BeginEditGroup(std::nullopt));
+	QVERIFY(Model->SetObjectsProperty(Batch, Color, lcGetColorIndex(1), lcModelHistoryEditMerge::None));
 	Model->BeginPropertyEdit(Color, static_cast<uint32_t>(First->GetId()));
 	Model->EndPropertyEdit(Color, true);
 	QVERIFY(Model->IsEditGroupActive());
@@ -4706,10 +4731,10 @@ void lcModelInstanceTests::PropertyEditHistory()
 	Model->UndoAction();
 
 	// Both policies join an explicit group. A no-op must leave it open.
-	QVERIFY(Model->BeginEditGroup());
-	QVERIFY(Model->SetObjectsProperty(Batch, Color, lcGetColorIndex(1), lcModelHistoryEditMerge::None, false));
-	QVERIFY(Model->SetObjectsProperty(Batch, Color, lcGetColorIndex(1), lcModelHistoryEditMerge::PropertiesEdit, false));
-	QVERIFY(Model->SetObjectsProperty({ First }, Color, lcGetColorIndex(2), lcModelHistoryEditMerge::PropertiesEdit, false));
+	QVERIFY(Model->BeginEditGroup(std::nullopt));
+	QVERIFY(Model->SetObjectsProperty(Batch, Color, lcGetColorIndex(1), lcModelHistoryEditMerge::None));
+	QVERIFY(Model->SetObjectsProperty(Batch, Color, lcGetColorIndex(1), lcModelHistoryEditMerge::PropertiesEdit));
+	QVERIFY(Model->SetObjectsProperty({ First }, Color, lcGetColorIndex(2), lcModelHistoryEditMerge::PropertiesEdit));
 	Model->EndEditGroup("Batch", true);
 	QCOMPARE(First->GetColorCode(), 2u);
 	QCOMPARE(Second->GetColorCode(), 1u);
@@ -4717,6 +4742,120 @@ void lcModelInstanceTests::PropertyEditHistory()
 	QCOMPARE(First->GetColorCode(), 16u);
 	QCOMPARE(Second->GetColorCode(), 16u);
 	QVERIFY(!Model->IsModified());
+}
+
+void lcModelInstanceTests::AddKeysAnimatedProperties()
+{
+	const bool OriginalAddKeys = gApplication->GetAddKeys();
+	Project Document;
+	lcModel* Model = Document.GetMainModel();
+	QBuffer Buffer;
+	Buffer.setData("1 16 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n"
+	               "0 !LEOCAD CAMERA NAME Test camera\n"
+	               "0 !LEOCAD LIGHT TYPE POINT NAME Test light\n");
+	QVERIFY(Buffer.open(QIODevice::ReadOnly));
+	Model->LoadLDraw(Buffer, &Document);
+	QCOMPARE(Model->GetCameras().size(), size_t(1));
+	QCOMPARE(Model->GetLights().size(), size_t(1));
+	lcLight* Light = Model->GetLights().front().get();
+	const lcObjectPropertyId ColorProperty = lcObjectPropertyId::LightColor;
+	const lcStep EditStep = 2;
+	const lcVector3 OriginalColor = Light->GetColorAtStep(EditStep);
+	const lcVector3 KeyedColor(0.25f, 0.5f, 0.75f);
+	const lcVector3 UnkeyedColor(0.75f, 0.5f, 0.25f);
+	Model->SetCurrentStep(EditStep, false);
+
+	// The override adds a missing key even when the global setting is off.
+	gApplication->SetAddKeys(false);
+	QVERIFY(Model->BeginEditGroup(true));
+	QVERIFY(Model->SetObjectsProperty({ Light }, ColorProperty, QVariant::fromValue(KeyedColor), lcModelHistoryEditMerge::None));
+	QVERIFY(Light->HasKeyFrame(ColorProperty, EditStep));
+	Model->EndEditGroup("Key light color", true);
+	Model->UndoAction();
+	QVERIFY(!Light->HasKeyFrame(ColorProperty, EditStep));
+	QCOMPARE(Light->GetColorAtStep(EditStep), OriginalColor);
+	Model->RedoAction();
+	QVERIFY(Light->HasKeyFrame(ColorProperty, EditStep));
+	QCOMPARE(Light->GetColorAtStep(EditStep), KeyedColor);
+	Model->UndoAction();
+
+	// An explicit off override writes the value without adding a key.
+	gApplication->SetAddKeys(true);
+	QVERIFY(Model->BeginEditGroup(false));
+	QVERIFY(Model->SetObjectsProperty({ Light }, ColorProperty, QVariant::fromValue(UnkeyedColor), lcModelHistoryEditMerge::None));
+	QVERIFY(!Light->HasKeyFrame(ColorProperty, EditStep));
+	Model->EndEditGroup("Set light color without key", true);
+	QCOMPARE(Light->GetColorAtStep(EditStep), UnkeyedColor);
+	Model->UndoAction();
+	QCOMPARE(Light->GetColorAtStep(EditStep), OriginalColor);
+
+	// Inherited groups observe global changes made while the group is open.
+	gApplication->SetAddKeys(false);
+	QVERIFY(Model->BeginEditGroup(std::nullopt));
+	QVERIFY(Model->SetObjectsProperty({ Light }, ColorProperty, QVariant::fromValue(UnkeyedColor), lcModelHistoryEditMerge::None));
+	QVERIFY(!Light->HasKeyFrame(ColorProperty, EditStep));
+	gApplication->SetAddKeys(true);
+	QVERIFY(Model->SetObjectsProperty({ Light }, ColorProperty, QVariant::fromValue(KeyedColor), lcModelHistoryEditMerge::None));
+	QVERIFY(Light->HasKeyFrame(ColorProperty, EditStep));
+	Model->EndEditGroup("Inherit changing global setting", true);
+	Model->UndoAction();
+	QVERIFY(!Light->HasKeyFrame(ColorProperty, EditStep));
+	QCOMPARE(Light->GetColorAtStep(EditStep), OriginalColor);
+	Model->RedoAction();
+	QVERIFY(Light->HasKeyFrame(ColorProperty, EditStep));
+	QCOMPARE(Light->GetColorAtStep(EditStep), KeyedColor);
+	Model->UndoAction();
+
+	// A same-value write inserts a missing key for an animated property.
+	const lcStep LaterStep = 3;
+	Model->SetCurrentStep(LaterStep, false);
+	QVERIFY(!Light->HasKeyFrame(ColorProperty, LaterStep));
+	QVERIFY(Model->SetObjectsProperty({ Light }, ColorProperty, QVariant::fromValue(OriginalColor), lcModelHistoryEditMerge::None));
+	QVERIFY(Light->HasKeyFrame(ColorProperty, LaterStep));
+	Model->UndoAction();
+	QVERIFY(!Light->HasKeyFrame(ColorProperty, LaterStep));
+	Model->RedoAction();
+	QVERIFY(Light->HasKeyFrame(ColorProperty, LaterStep));
+	Model->UndoAction();
+
+	// Unkeyed same-value writes remain no-ops with Add Keys enabled.
+	gApplication->SetAddKeys(true);
+	Model->SetCurrentStep(EditStep, false);
+	Model->SetSaved();
+	lcPiece* Piece = Model->GetPieces().front().get();
+	lcCamera* Camera = Model->GetCameras().front().get();
+	QVERIFY(Model->SetObjectsProperty({ Piece }, lcObjectPropertyId::PieceColor, lcGetColorIndex(Piece->GetColorCode()), lcModelHistoryEditMerge::None));
+	QVERIFY(Model->SetObjectsProperty({ Camera }, lcObjectPropertyId::CameraName, Camera->GetName(), lcModelHistoryEditMerge::None));
+	QVERIFY(Model->SetObjectsProperty({ Light }, lcObjectPropertyId::LightName, Light->GetName(), lcModelHistoryEditMerge::None));
+	QVERIFY(!Model->IsModified());
+
+	// A cancelled group restores the keyed state and clears its override.
+	gApplication->SetAddKeys(false);
+	QVERIFY(Model->BeginEditGroup(true));
+	QVERIFY(Model->SetObjectsProperty({ Light }, ColorProperty, QVariant::fromValue(KeyedColor), lcModelHistoryEditMerge::None));
+	Model->EndEditGroup("Cancel keyed change", false);
+	QVERIFY(!Light->HasKeyFrame(ColorProperty, EditStep));
+	QVERIFY(!Model->GetAddKeysForEdit());
+	gApplication->SetAddKeys(OriginalAddKeys);
+}
+
+void lcModelInstanceTests::AddKeysApplicationSync()
+{
+	const bool OriginalAddKeys = gApplication->GetAddKeys();
+	gApplication->SetAddKeys(false);
+
+	lcMainWindow Window;
+	Window.CreateWidgets();
+	QVERIFY(Window.mActions[LC_VIEW_TIME_ADD_KEYS]);
+	QVERIFY(!Window.mActions[LC_VIEW_TIME_ADD_KEYS]->isChecked());
+
+	gApplication->SetAddKeys(true);
+	QVERIFY(Window.mActions[LC_VIEW_TIME_ADD_KEYS]->isChecked());
+	Window.HandleCommand(LC_VIEW_TIME_ADD_KEYS);
+	QVERIFY(!gApplication->GetAddKeys());
+	QVERIFY(!Window.mActions[LC_VIEW_TIME_ADD_KEYS]->isChecked());
+
+	gApplication->SetAddKeys(OriginalAddKeys);
 }
 
 void lcModelInstanceTests::DocumentSaveUsesFinalKeyedPose()
@@ -4788,7 +4927,7 @@ void lcModelInstanceTests::DocumentSaveUsesFinalKeyedPose()
 	}
 
 	Window.SetCurrentModelTab(Child, false);
-	QVERIFY(Child->SetObjectsProperty({ Keyed }, lcObjectPropertyId::PieceColor, lcGetColorIndex(4), lcModelHistoryEditMerge::PropertiesEdit, false));
+	QVERIFY(Child->SetObjectsProperty({ Keyed }, lcObjectPropertyId::PieceColor, lcGetColorIndex(4), lcModelHistoryEditMerge::PropertiesEdit));
 	QVERIFY(Child->IsModified());
 
 	QByteArray FirstSave;
@@ -7026,8 +7165,8 @@ void lcModelInstanceTests::RepeatedInstances()
 		ZoomView.SetCameraIndex(0);
 		lcCamera* Camera = ZoomView.GetCamera();
 		const lcCameraHistoryState Before = Camera->GetHistoryState();
-		const bool AddKeys = Window->GetAddKeys();
-		Window->SetAddKeys(false);
+		const bool AddKeys = gApplication->GetAddKeys();
+		gApplication->SetAddKeys(false);
 		Main->SetSaved();
 		const QString UndoText = Window->mActions[LC_EDIT_UNDO]->text();
 		const bool UndoEnabled = Window->mActions[LC_EDIT_UNDO]->isEnabled();
@@ -7056,7 +7195,7 @@ void lcModelInstanceTests::RepeatedInstances()
 		Main->EndMouseTool(lcTool::Zoom, &ZoomView, false);
 		QVERIFY(Camera->GetHistoryState() == Before);
 		QVERIFY(!Main->IsModified());
-		Window->SetAddKeys(AddKeys);
+		gApplication->SetAddKeys(AddKeys);
 	}
 
 	const auto Render = [&](const std::vector<lcPiece*>& EditingPath)
@@ -7277,7 +7416,7 @@ void lcModelInstanceTests::RepeatedInstances()
 	B->SetSelectionAndFocusAction({ Leaf }, Leaf, LC_PIECE_SECTION_POSITION, lcSelectionMode::Single);
 
 	// Edits at the same step also appear immediately in every rendered instance.
-	if (!Window->GetAddKeys())
+	if (!gApplication->GetAddKeys())
 		Window->HandleCommand(LC_VIEW_TIME_ADD_KEYS);
 
 	Leaf->SetSelected(true);
@@ -7355,7 +7494,7 @@ void lcModelInstanceTests::RepeatedInstances()
 	}
 
 	const int SharedColor = lcGetColorIndex(6);
-	QVERIFY(B->SetObjectsProperty({ Leaf }, lcObjectPropertyId::PieceColor, SharedColor, lcModelHistoryEditMerge::PropertiesEdit, false));
+	QVERIFY(B->SetObjectsProperty({ Leaf }, lcObjectPropertyId::PieceColor, SharedColor, lcModelHistoryEditMerge::PropertiesEdit));
 	Render({ FirstA, FirstB });
 	QCOMPARE(std::count_if(Scene.GetMeshes().begin(), Scene.GetMeshes().end(), [SharedColor](const lcRenderMesh& Mesh)
 	{
@@ -7790,7 +7929,7 @@ void lcModelInstanceTests::CameraContexts(lcMainWindow* Window, lcView* View, lc
 	const lcCameraHistoryState BeforeRoll = ACamera->GetHistoryState();
 	lcCamera ExpectedRoll(false);
 	ExpectedRoll.SetHistoryState(BeforeRoll);
-	ExpectedRoll.Roll(15.0f * LC_DTOR, A->GetCurrentStep(), Window->GetAddKeys());
+	ExpectedRoll.Roll(15.0f * LC_DTOR, A->GetCurrentStep(), gApplication->GetAddKeys());
 
 	SendGesture(Qt::BeginNativeGesture, 0);
 	SendGesture(Qt::RotateNativeGesture, 10);
@@ -7809,7 +7948,7 @@ void lcModelInstanceTests::CameraContexts(lcMainWindow* Window, lcView* View, lc
 	SendGesture(Qt::BeginNativeGesture, 0);
 	SendGesture(Qt::RotateNativeGesture, -5);
 	SendGesture(Qt::EndNativeGesture, 0);
-	ExpectedRoll.Roll(-5.0f * LC_DTOR, A->GetCurrentStep(), Window->GetAddKeys());
+	ExpectedRoll.Roll(-5.0f * LC_DTOR, A->GetCurrentStep(), gApplication->GetAddKeys());
 	QVERIFY(SameMatrix(ACamera->mWorldView, ExpectedRoll.mWorldView));
 	A->UndoAction();
 	QVERIFY(ACamera->GetHistoryState() == AfterRoll);
@@ -8156,12 +8295,12 @@ void lcModelInstanceTests::EditGroupThumbnailRollback()
 	};
 
 	// Committing the child redraws the root with the parent's provisional color.
-	QVERIFY(Parent->BeginEditGroup());
+	QVERIFY(Parent->BeginEditGroup(std::nullopt));
 	QVERIFY(Parent->SetObjectsProperty({ Parent->GetPieces().front().get() }, lcObjectPropertyId::PieceColor,
-	                                  lcGetColorIndex(1), lcModelHistoryEditMerge::None, false));
-	QVERIFY(Child->BeginEditGroup());
+	                                  lcGetColorIndex(1), lcModelHistoryEditMerge::None));
+	QVERIFY(Child->BeginEditGroup(std::nullopt));
 	lcCamera* Camera = Child->GetCameras().front().get();
-	QVERIFY(Child->SetObjectsProperty({ Camera }, lcObjectPropertyId::CameraName, QStringLiteral("After"), lcModelHistoryEditMerge::None, false));
+	QVERIFY(Child->SetObjectsProperty({ Camera }, lcObjectPropertyId::CameraName, QStringLiteral("After"), lcModelHistoryEditMerge::None));
 	Child->EndEditGroup("Rename", true);
 	const QImage Provisional = CachedImage();
 	Parent->EndEditGroup("Cancelled", false);
@@ -9395,8 +9534,8 @@ void lcModelInstanceTests::ProjectOperations()
 		QTRY_VERIFY(!Window->mAssetUpdateScheduled);
 
 	// A cancelled write leaves the model and the active window untouched.
-	QVERIFY(Main->BeginEditGroup());
-	QVERIFY(Main->SetObjectsProperty({ Piece }, lcObjectPropertyId::PieceColor, lcGetColorIndex(1), lcModelHistoryEditMerge::None, false));
+	QVERIFY(Main->BeginEditGroup(std::nullopt));
+	QVERIFY(Main->SetObjectsProperty({ Piece }, lcObjectPropertyId::PieceColor, lcGetColorIndex(1), lcModelHistoryEditMerge::None));
 	Main->EndEditGroup("Cancelled", false);
 	QCOMPARE(Piece->GetColorCode(), 4u);
 	QVERIFY(!A->IsModified());
@@ -9404,13 +9543,13 @@ void lcModelInstanceTests::ProjectOperations()
 	if (Gui)
 		QVERIFY(!Window->mAssetUpdateScheduled);
 
-	QVERIFY(Main->BeginEditGroup());
-	QVERIFY(!Main->BeginEditGroup());
+	QVERIFY(Main->BeginEditGroup(std::nullopt));
+	QVERIFY(!Main->BeginEditGroup(std::nullopt));
 	QVERIFY(A->HasActiveEditGroup());
 	QVERIFY(!gApplication->SaveProject(A));
 	QVERIFY(!gApplication->ReloadProject(A));
 	QVERIFY(!gApplication->ReplaceProject(A, First.filePath(Name)));
-	QVERIFY(Main->SetObjectsProperty({ Piece }, lcObjectPropertyId::PieceColor, lcGetColorIndex(14), lcModelHistoryEditMerge::None, false));
+	QVERIFY(Main->SetObjectsProperty({ Piece }, lcObjectPropertyId::PieceColor, lcGetColorIndex(14), lcModelHistoryEditMerge::None));
 
 	if (Gui)
 		QVERIFY(!Window->mAssetUpdateScheduled);
@@ -9431,16 +9570,16 @@ void lcModelInstanceTests::ProjectOperations()
 	// UI writes still merge. An open property editor owns its history until it
 	// commits or cancels, and a script must not discard that pending sequence.
 	Main->BeginPropertyEdit(lcObjectPropertyId::PieceColor, static_cast<uint32_t>(Piece->GetId()));
-	QVERIFY(Main->SetObjectsProperty({ Piece }, lcObjectPropertyId::PieceColor, lcGetColorIndex(1), lcModelHistoryEditMerge::PropertiesEdit, false));
-	QVERIFY(!Main->BeginEditGroup());
-	QVERIFY(!Main->SetObjectsProperty({ Piece }, lcObjectPropertyId::PieceColor, lcGetColorIndex(2), lcModelHistoryEditMerge::None, false));
+	QVERIFY(Main->SetObjectsProperty({ Piece }, lcObjectPropertyId::PieceColor, lcGetColorIndex(1), lcModelHistoryEditMerge::PropertiesEdit));
+	QVERIFY(!Main->BeginEditGroup(std::nullopt));
+	QVERIFY(!Main->SetObjectsProperty({ Piece }, lcObjectPropertyId::PieceColor, lcGetColorIndex(2), lcModelHistoryEditMerge::None));
 	QCOMPARE(Piece->GetColorCode(), 1u);
 	Main->EndPropertyEdit(lcObjectPropertyId::PieceColor, false);
 	QCOMPARE(Piece->GetColorCode(), 4u);
 	QVERIFY(!A->IsModified());
 
-	QVERIFY(Main->SetObjectsProperty({ Piece }, lcObjectPropertyId::PieceColor, lcGetColorIndex(1), lcModelHistoryEditMerge::PropertiesEdit, false));
-	QVERIFY(Main->SetObjectsProperty({ Piece }, lcObjectPropertyId::PieceColor, lcGetColorIndex(2), lcModelHistoryEditMerge::PropertiesEdit, false));
+	QVERIFY(Main->SetObjectsProperty({ Piece }, lcObjectPropertyId::PieceColor, lcGetColorIndex(1), lcModelHistoryEditMerge::PropertiesEdit));
+	QVERIFY(Main->SetObjectsProperty({ Piece }, lcObjectPropertyId::PieceColor, lcGetColorIndex(2), lcModelHistoryEditMerge::PropertiesEdit));
 	Main->UndoAction();
 	QCOMPARE(Piece->GetColorCode(), 4u);
 	QVERIFY(!A->IsModified());
@@ -9492,7 +9631,7 @@ void lcModelInstanceTests::ProjectOperations()
 	QCOMPARE(Piece->mPieceData->GetProject()->GetFileName(), First.filePath("local.ldr"));
 	B->SetActiveModel(1, true);
 	QCOMPARE(B->GetActiveModel(), B->GetModels()[1].get());
-	QVERIFY(Original->SetObjectsProperty({ Original->GetPieces().front().get() }, lcObjectPropertyId::PieceColor, lcGetColorIndex(1), lcModelHistoryEditMerge::PropertiesEdit, false));
+	QVERIFY(Original->SetObjectsProperty({ Original->GetPieces().front().get() }, lcObjectPropertyId::PieceColor, lcGetColorIndex(1), lcModelHistoryEditMerge::PropertiesEdit));
 	QVERIFY(B->IsModified());
 	Original->UndoAction();
 	QVERIFY(!B->IsModified());

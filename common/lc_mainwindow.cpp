@@ -295,6 +295,7 @@ void lcMainWindow::CreateActions()
 	mActions[LC_EDIT_SNAP_ANGLE_TOGGLE]->setCheckable(true);
 	mActions[LC_VIEW_CAMERA_NONE]->setCheckable(true);
 	mActions[LC_VIEW_TIME_ADD_KEYS]->setCheckable(true);
+	UpdateAddKeys(gApplication->GetAddKeys());
 
 	for (int ActionIndex = LC_VIEW_TOOLBAR_FIRST; ActionIndex <= LC_VIEW_TOOLBAR_LAST; ActionIndex++)
 		mActions[ActionIndex]->setCheckable(true);
@@ -2513,14 +2514,12 @@ void lcMainWindow::UpdateCurrentStep()
 	mStatusTimeLabel->setText(QString(tr("Step %1")).arg(lcFormatIntegerLocalized(CurrentStep, locale())));
 }
 
-void lcMainWindow::SetAddKeys(bool AddKeys)
+void lcMainWindow::UpdateAddKeys(bool AddKeys)
 {
 	QAction* Action = mActions[LC_VIEW_TIME_ADD_KEYS];
 
 	if (Action)
 		Action->setChecked(AddKeys);
-
-	mAddKeys = AddKeys;
 }
 
 void lcMainWindow::UpdateLockSnap()
@@ -3759,7 +3758,7 @@ void lcMainWindow::HandleCommand(lcCommandId CommandId)
 		break;
 
 	case LC_VIEW_TIME_ADD_KEYS:
-		SetAddKeys(!GetAddKeys());
+		gApplication->SetAddKeys(!gApplication->GetAddKeys());
 		break;
 
 	case LC_EDIT_TRANSFORM_RELATIVE:

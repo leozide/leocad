@@ -229,8 +229,21 @@ own model. Assigning twice to the same property creates two entries.
 If the second write fails, the first remains undoable. Changes to background
 files leave the window and the displayed file's history alone.
 
-Use `with model.edit(label)` to make a single undo entry. This example
-changes all red pieces in the active model to yellow. The
+Add Keys is a global application setting, shared by the time toolbar, UI
+property edits, and Python. It starts disabled and stays the same when files
+or models change. Read it with `leocad.get_add_keys()` and set it with
+`leocad.set_add_keys(enabled)`, which accepts only `True` or `False` and does
+not create an undo entry or mark a file modified.
+
+The signature is `model.edit(label, *, add_keys=None)`. Use the context manager
+to make a single undo entry.
+Omitting `add_keys` or passing `None` uses the global setting. Passing `True`
+or `False` applies that policy only to writes in the group and leaves the
+global setting unchanged. Standalone writes use the global setting. The
+editable properties in this task (`piece.color`, `camera.name`, and
+`light.name`) remain unkeyed regardless of the setting.
+
+This example changes all red pieces in the active model to yellow. The
 [recolor script](../resources/python/recolor.py) leaves saving to you.
 
 ```python
@@ -240,7 +253,7 @@ document = leocad.get_current_file()
 if document is not None:
     model = document.active_model
     if model is not None:
-        with model.edit("Recolor red pieces yellow"):
+        with model.edit("Recolor red pieces yellow", add_keys=None):
             for piece in model.pieces:
                 if piece.color == 4:
                     piece.color = 14

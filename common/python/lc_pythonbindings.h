@@ -54,6 +54,7 @@ struct lcPythonEdit
 {
 	lcPythonModel Model;
 	QString Label;
+	std::optional<bool> AddKeysOverride;
 	std::shared_ptr<Project> Owner;
 
 	bool Begin();

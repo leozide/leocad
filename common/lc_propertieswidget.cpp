@@ -216,7 +216,7 @@ void lcPropertiesWidget::SetProperty(lcModel& Model, lcObjectPropertyId Property
 		return;
 
 	const lcResult<void> Result = Model.SetObjectsProperty(mFocusObject ? std::vector<lcObject*>{ mFocusObject } : mSelection,
-	                                                       PropertyId, Value, lcModelHistoryEditMerge::PropertiesEdit, gMainWindow->GetAddKeys());
+	                                                       PropertyId, Value, lcModelHistoryEditMerge::PropertiesEdit);
 
 	if (!Result)
 		qWarning() << Result.error();

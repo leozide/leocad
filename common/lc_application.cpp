@@ -214,6 +214,14 @@ lcApplication::~lcApplication()
 	gApplication = nullptr;
 }
 
+void lcApplication::SetAddKeys(bool AddKeys)
+{
+	mAddKeys = AddKeys;
+
+	if (gMainWindow)
+		gMainWindow->UpdateAddKeys(AddKeys);
+}
+
 void lcApplication::ResetInterfaceColors(lcPreferences& Preferences, lcColorTheme ColorTheme)
 {
 	const bool RestoreDarkTheme = ColorTheme == lcColorTheme::System && mCustomStyleApplied;

@@ -2136,7 +2136,7 @@ void lcModel::BeginEditHistory()
 
 void lcModel::BeginMergeableEditHistory(lcModelHistoryEditMerge ModelHistoryEditMerge, lcObjectPropertyId PropertyId, uint32_t ObjectId)
 {
-	const bool AddKeys = ModelHistoryEditMerge != lcModelHistoryEditMerge::None && gMainWindow && IsInActiveProject() && gMainWindow->GetAddKeys();
+	const bool AddKeys = ModelHistoryEditMerge != lcModelHistoryEditMerge::None && gApplication->GetAddKeys();
 	BeginEditHistoryWithMergeKey(lcModelHistoryEditMergeKey{ ModelHistoryEditMerge, PropertyId, mCurrentStep, AddKeys, ObjectId });
 }
 
@@ -3189,8 +3189,8 @@ void lcModel::RotateFocusedTrainTrack(int Direction)
 
 	BeginEditHistory();
 
-	FocusPiece->SetPosition(Transform.value().GetTranslation(), mCurrentStep, gMainWindow->GetAddKeys());
-	FocusPiece->SetRotation(lcMatrix33(Transform.value()), mCurrentStep, gMainWindow->GetAddKeys());
+	FocusPiece->SetPosition(Transform.value().GetTranslation(), mCurrentStep, gApplication->GetAddKeys());
+	FocusPiece->SetRotation(lcMatrix33(Transform.value()), mCurrentStep, gApplication->GetAddKeys());
 	FocusPiece->UpdatePosition(mCurrentStep);
 
 	EndEditHistory();
@@ -3871,7 +3871,7 @@ void lcModel::MoveSelectedObjects(const lcVector3& PieceDistance, const lcVector
 					if (gMainWindow->GetSeparateTransform())
 						TransformedPieceDistance = lcMul(PieceDistance, Piece->GetRelativeRotation());
 
-					Piece->MoveSelected(mCurrentStep, gMainWindow->GetAddKeys(), TransformedPieceDistance);
+					Piece->MoveSelected(mCurrentStep, gApplication->GetAddKeys(), TransformedPieceDistance);
 					Piece->UpdatePosition(mCurrentStep);
 					Moved = true;
 				}
@@ -3887,7 +3887,7 @@ void lcModel::MoveSelectedObjects(const lcVector3& PieceDistance, const lcVector
 		{
 			if (Camera->IsSelected())
 			{
-				Camera->MoveSelected(mCurrentStep, gMainWindow->GetAddKeys(), TransformedObjectDistance);
+				Camera->MoveSelected(mCurrentStep, gApplication->GetAddKeys(), TransformedObjectDistance);
 				Camera->UpdatePosition(mCurrentStep);
 				Moved = true;
 			}
@@ -3897,7 +3897,7 @@ void lcModel::MoveSelectedObjects(const lcVector3& PieceDistance, const lcVector
 		{
 			if (Light->IsSelected())
 			{
-				Light->MoveSelected(mCurrentStep, gMainWindow->GetAddKeys(), TransformedObjectDistance, Flags.testFlag(lcModelTransformFlag::FirstMove));
+				Light->MoveSelected(mCurrentStep, gApplication->GetAddKeys(), TransformedObjectDistance, Flags.testFlag(lcModelTransformFlag::FirstMove));
 				Light->UpdatePosition(mCurrentStep);
 				Moved = true;
 			}
@@ -3999,7 +3999,7 @@ void lcModel::RotateSelectedObjects(const lcMatrix33& InputRotationMatrix, lcMod
 				{
 					lcPiece* Piece = (lcPiece*)Object;
 
-					Piece->Rotate(mCurrentStep, gMainWindow->GetAddKeys(), RotationMatrix, Center, WorldToFocusMatrix);
+					Piece->Rotate(mCurrentStep, gApplication->GetAddKeys(), RotationMatrix, Center, WorldToFocusMatrix);
 					Piece->UpdatePosition(mCurrentStep);
 					Rotated = true;
 				}
@@ -4007,7 +4007,7 @@ void lcModel::RotateSelectedObjects(const lcMatrix33& InputRotationMatrix, lcMod
 				{
 					lcCamera* Camera = (lcCamera*)Object;
 
-					Camera->Rotate(mCurrentStep, gMainWindow->GetAddKeys(), RotationMatrix, Center, WorldToFocusMatrix);
+					Camera->Rotate(mCurrentStep, gApplication->GetAddKeys(), RotationMatrix, Center, WorldToFocusMatrix);
 					Camera->UpdatePosition(mCurrentStep);
 					Rotated = true;
 				}
@@ -4015,7 +4015,7 @@ void lcModel::RotateSelectedObjects(const lcMatrix33& InputRotationMatrix, lcMod
 				{
 					lcLight* Light = (lcLight*)Object;
 
-					Light->Rotate(mCurrentStep, gMainWindow->GetAddKeys(), RotationMatrix, Center, WorldToFocusMatrix);
+					Light->Rotate(mCurrentStep, gApplication->GetAddKeys(), RotationMatrix, Center, WorldToFocusMatrix);
 					Light->UpdatePosition(mCurrentStep);
 					Rotated = true;
 				}
@@ -4045,7 +4045,7 @@ void lcModel::RotateSelectedObjects(const lcMatrix33& InputRotationMatrix, lcMod
 						RelativeRotationMatrix = RotationMatrix;
 					}
 
-					Piece->Rotate(mCurrentStep, gMainWindow->GetAddKeys(), RelativeRotationMatrix, Center, WorldToFocusMatrix);
+					Piece->Rotate(mCurrentStep, gApplication->GetAddKeys(), RelativeRotationMatrix, Center, WorldToFocusMatrix);
 					Piece->UpdatePosition(mCurrentStep);
 					Rotated = true;
 				}
@@ -4069,7 +4069,7 @@ void lcModel::RotateSelectedObjects(const lcMatrix33& InputRotationMatrix, lcMod
 						RelativeRotationMatrix = RotationMatrix;
 					}
 
-					Camera->Rotate(mCurrentStep, gMainWindow->GetAddKeys(), RelativeRotationMatrix, Center, WorldToFocusMatrix);
+					Camera->Rotate(mCurrentStep, gApplication->GetAddKeys(), RelativeRotationMatrix, Center, WorldToFocusMatrix);
 					Camera->UpdatePosition(mCurrentStep);
 					Rotated = true;
 				}
@@ -4093,7 +4093,7 @@ void lcModel::RotateSelectedObjects(const lcMatrix33& InputRotationMatrix, lcMod
 						RelativeRotationMatrix = RotationMatrix;
 					}
 
-					Light->Rotate(mCurrentStep, gMainWindow->GetAddKeys(), RelativeRotationMatrix, Center, WorldToFocusMatrix);
+					Light->Rotate(mCurrentStep, gApplication->GetAddKeys(), RelativeRotationMatrix, Center, WorldToFocusMatrix);
 					Light->UpdatePosition(mCurrentStep);
 					Rotated = true;
 				}
@@ -4319,23 +4319,33 @@ void lcModel::SetCameraProjection(lcCamera* Camera, lcCameraProjection CameraPro
 	gMainWindow->UpdateSelectedObjects(false);
 }
 
-bool lcModel::BeginEditGroup()
+bool lcModel::BeginEditGroup(std::optional<bool> AddKeysOverride)
 {
 	if (mEditGroupActive || !mHistorySequence.empty())
 		return false;
 
 	BeginEditHistory();
+	mEditGroupAddKeysOverride = AddKeysOverride;
 	mEditGroupActive = true;
 	return true;
+}
+
+bool lcModel::GetAddKeysForEdit() const
+{
+	return mEditGroupAddKeysOverride.value_or(gApplication->GetAddKeys());
 }
 
 void lcModel::EndEditGroup(const QString& Description, bool Accept)
 {
 	if (!mEditGroupActive)
+	{
+		mEditGroupAddKeysOverride.reset();
 		return;
+	}
 
 	EndEditHistory();
 	mEditGroupActive = false;
+	mEditGroupAddKeysOverride.reset();
 
 	if (mHistorySequence.empty())
 		return;
@@ -4359,10 +4369,19 @@ void lcModel::EndEditGroup(const QString& Description, bool Accept)
 }
 
 lcResult<void> lcModel::SetObjectsProperty(const std::vector<lcObject*>& Objects, lcObjectPropertyId PropertyId, const QVariant& Value,
-                                          lcModelHistoryEditMerge Merge, bool AddKeys)
+                                          lcModelHistoryEditMerge Merge)
 {
-	// Avoid a full model snapshot for an unchanged standalone assignment.
-	if (Merge == lcModelHistoryEditMerge::None && !AddKeys && Objects.size() == 1 && Objects.front()->GetPropertyValue(PropertyId) == Value)
+	const bool AddKeys = GetAddKeysForEdit();
+	const bool UnkeyedProperty = PropertyId == lcObjectPropertyId::PieceColor || PropertyId == lcObjectPropertyId::CameraName ||
+	                             PropertyId == lcObjectPropertyId::LightName;
+	const bool Unchanged = std::all_of(Objects.begin(), Objects.end(), [this, PropertyId, &Value, AddKeys, UnkeyedProperty](const lcObject* Object)
+	{
+		return Object->GetPropertyValue(PropertyId) == Value &&
+		       (!AddKeys || UnkeyedProperty || Object->HasKeyFrame(PropertyId, mCurrentStep));
+	});
+
+	// Avoid a full model snapshot for an unchanged standalone assignment, except when an animated property needs a key.
+	if (Merge == lcModelHistoryEditMerge::None && Unchanged)
 		return lcResult<void>();
 
 	const bool PropertyEditActive = Merge == lcModelHistoryEditMerge::PropertiesEdit && mActivePropertyEdit == PropertyId;
@@ -5922,12 +5941,12 @@ void lcModel::UpdateFreeMoveTool(lcPiece* MousePiece, const lcMatrix44& StartTra
 			{
 				lcPiece* Piece = (lcPiece*)Object;
 
-				Piece->MoveSelected(mCurrentStep, gMainWindow->GetAddKeys(), Distance);
+				Piece->MoveSelected(mCurrentStep, gApplication->GetAddKeys(), Distance);
 				Piece->UpdatePosition(mCurrentStep);
 
 				if (ApplyRotation)
 				{
-					Piece->Rotate(mCurrentStep, gMainWindow->GetAddKeys(), RotationMatrix, Center, WorldToFocusMatrix);
+					Piece->Rotate(mCurrentStep, gApplication->GetAddKeys(), RotationMatrix, Center, WorldToFocusMatrix);
 					Piece->UpdatePosition(mCurrentStep);
 				}
 			}
@@ -5935,12 +5954,12 @@ void lcModel::UpdateFreeMoveTool(lcPiece* MousePiece, const lcMatrix44& StartTra
 			{
 				lcCamera* Camera = (lcCamera*)Object;
 
-				Camera->MoveSelected(mCurrentStep, gMainWindow->GetAddKeys(), Distance);
+				Camera->MoveSelected(mCurrentStep, gApplication->GetAddKeys(), Distance);
 				Camera->UpdatePosition(mCurrentStep);
 
 				if (ApplyRotation)
 				{
-					Camera->Rotate(mCurrentStep, gMainWindow->GetAddKeys(), RotationMatrix, Center, WorldToFocusMatrix);
+					Camera->Rotate(mCurrentStep, gApplication->GetAddKeys(), RotationMatrix, Center, WorldToFocusMatrix);
 					Camera->UpdatePosition(mCurrentStep);
 				}
 			}
@@ -5948,12 +5967,12 @@ void lcModel::UpdateFreeMoveTool(lcPiece* MousePiece, const lcMatrix44& StartTra
 			{
 				lcLight* Light = (lcLight*)Object;
 
-				Light->MoveSelected(mCurrentStep, gMainWindow->GetAddKeys(), Distance, mMouseToolFirstMove);
+				Light->MoveSelected(mCurrentStep, gApplication->GetAddKeys(), Distance, mMouseToolFirstMove);
 				Light->UpdatePosition(mCurrentStep);
 
 				if (ApplyRotation)
 				{
-					Light->Rotate(mCurrentStep, gMainWindow->GetAddKeys(), RotationMatrix, Center, WorldToFocusMatrix);
+					Light->Rotate(mCurrentStep, gApplication->GetAddKeys(), RotationMatrix, Center, WorldToFocusMatrix);
 					Light->UpdatePosition(mCurrentStep);
 				}
 			}
@@ -6089,7 +6108,7 @@ void lcModel::ColorPickerToolClicked(const lcObject* Object)
 
 void lcModel::UpdateZoomTool(lcCamera* Camera, float Mouse)
 {
-	Camera->Zoom(Mouse - mMouseToolDistance.x, mCurrentStep, gMainWindow->GetAddKeys());
+	Camera->Zoom(Mouse - mMouseToolDistance.x, mCurrentStep, gApplication->GetAddKeys());
 	mMouseToolDistance.x = Mouse;
 
 	UpdateAllViews();
@@ -6097,7 +6116,7 @@ void lcModel::UpdateZoomTool(lcCamera* Camera, float Mouse)
 
 void lcModel::UpdatePanTool(lcCamera* Camera, const lcVector3& Distance)
 {
-	Camera->Pan(Distance, mCurrentStep, gMainWindow->GetAddKeys());
+	Camera->Pan(Distance, mCurrentStep, gApplication->GetAddKeys());
 
 	UpdateAllViews();
 }
@@ -6106,7 +6125,7 @@ void lcModel::UpdateOrbitTool(lcCamera* Camera, const lcMatrix44& ModelToCamera,
 {
 	const lcVector3 Center = GetSelectionOrModelCenter();
 
-	Camera->Orbit(MouseX - mMouseToolDistance.x, MouseY - mMouseToolDistance.y, lcMul31(Center, ModelToCamera), mCurrentStep, gMainWindow->GetAddKeys());
+	Camera->Orbit(MouseX - mMouseToolDistance.x, MouseY - mMouseToolDistance.y, lcMul31(Center, ModelToCamera), mCurrentStep, gApplication->GetAddKeys());
 	mMouseToolDistance.x = MouseX;
 	mMouseToolDistance.y = MouseY;
 
@@ -6115,7 +6134,7 @@ void lcModel::UpdateOrbitTool(lcCamera* Camera, const lcMatrix44& ModelToCamera,
 
 void lcModel::UpdateRollTool(lcCamera* Camera, float Mouse)
 {
-	Camera->Roll(Mouse - mMouseToolDistance.x, mCurrentStep, gMainWindow->GetAddKeys());
+	Camera->Roll(Mouse - mMouseToolDistance.x, mCurrentStep, gApplication->GetAddKeys());
 	mMouseToolDistance.x = Mouse;
 
 	UpdateAllViews();
@@ -6131,7 +6150,7 @@ void lcModel::ZoomRegionToolClicked(lcView* View, float AspectRatio, const lcVec
 		BeginEditHistory();
 	}
 
-	Camera->ZoomRegion(AspectRatio, Position, TargetPosition, Corners, mCurrentStep, gMainWindow->GetAddKeys());
+	Camera->ZoomRegion(AspectRatio, Position, TargetPosition, Corners, mCurrentStep, gApplication->GetAddKeys());
 
 	if (!Camera->IsSimple())
 	{
@@ -6163,7 +6182,7 @@ void lcModel::LookAt(lcCamera* Camera, const lcMatrix44& ModelToCamera)
 		BeginEditHistory();
 	}
 
-	Camera->Center(lcMul31(Center, ModelToCamera), mCurrentStep, gMainWindow->GetAddKeys());
+	Camera->Center(lcMul31(Center, ModelToCamera), mCurrentStep, gApplication->GetAddKeys());
 
 	gMainWindow->UpdateSelectedObjects(false);
 	UpdateAllViews();
@@ -6183,7 +6202,7 @@ void lcModel::MoveCamera(lcCamera* Camera, const lcVector3& Direction)
 		BeginMergeableEditHistory(lcModelHistoryEditMerge::KeyboardMoveCamera, lcObjectPropertyId::Count, static_cast<uint32_t>(Camera->GetId()));
 	}
 
-	Camera->MoveRelative(Direction, mCurrentStep, gMainWindow->GetAddKeys());
+	Camera->MoveRelative(Direction, mCurrentStep, gApplication->GetAddKeys());
 
 	gMainWindow->UpdateSelectedObjects(false);
 	UpdateAllViews();
@@ -6213,7 +6232,7 @@ void lcModel::ZoomExtents(lcCamera* Camera, float Aspect, const lcMatrix44& Worl
 		BeginEditHistory();
 	}
 
-	Camera->ZoomExtents(Aspect, Points, mCurrentStep, gMainWindow ? gMainWindow->GetAddKeys() : false, AdjustFarPlane);
+	Camera->ZoomExtents(Aspect, Points, mCurrentStep, gApplication->GetAddKeys(), AdjustFarPlane);
 
 	if (!mIsPreview && gMainWindow)
 		gMainWindow->UpdateSelectedObjects(false);
@@ -6235,7 +6254,7 @@ void lcModel::Zoom(lcCamera* Camera, float Amount, lcModelHistoryEditMerge Model
 		BeginMergeableEditHistory(ModelHistoryEditMerge, lcObjectPropertyId::Count, static_cast<uint32_t>(Camera->GetId()));
 	}
 
-	Camera->Zoom(Amount, mCurrentStep, gMainWindow->GetAddKeys());
+	Camera->Zoom(Amount, mCurrentStep, gApplication->GetAddKeys());
 
 	if (!mIsPreview)
 		gMainWindow->UpdateSelectedObjects(false);

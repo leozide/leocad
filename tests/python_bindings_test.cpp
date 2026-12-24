@@ -389,19 +389,34 @@ static bool lcPythonTestBindings(lcApplication& Application, const QString& Libr
 	const lcModel& Inactive = *File.GetModels()[1];
 	const lcStep CurrentStep = Inactive.GetCurrentStep();
 	const lcVector3 LightPosition = Inactive.GetLights().front()->GetPosition();
-	if (!Run(QStringLiteral("check_scene()")) || !lcPythonTestInventory(Runtime, File) ||
+	if (!Run(QStringLiteral("check_scene()")) || !Run(QStringLiteral("check_add_keys()")) || !lcPythonTestInventory(Runtime, File) ||
 	    Inactive.GetCurrentStep() != CurrentStep || Inactive.GetLights().front()->GetPosition().x != LightPosition.x)
 		return false;
+
+	if (Application.GetAddKeys())
+		return false;
+
+	if (Gui && gMainWindow->mActions[LC_VIEW_TIME_ADD_KEYS]->isChecked())
+		return false;
+
+	if (Gui)
+	{
+		gMainWindow->HandleCommand(LC_VIEW_TIME_ADD_KEYS);
+		if (!Application.GetAddKeys() || !gMainWindow->mActions[LC_VIEW_TIME_ADD_KEYS]->isChecked() || !Run("assert leocad.get_add_keys()"))
+			return false;
+		Application.SetAddKeys(false);
+	}
 
 	if (!lcPythonTestEdits(Application, File, Run) || Questions || FileDialogs)
 		return false;
 
 	const lcPythonRuntime::ExecutionResult Abandoned = Runtime.Execute(
-		QStringLiteral("unfinished = main.edit('unfinished'); unfinished.__enter__(); rotated.color = 14\n"
+		QStringLiteral("unfinished = main.edit('unfinished', add_keys=True); unfinished.__enter__(); rotated.color = 14\n"
 		               "child.edit('also unfinished').__enter__(); camera.name = 'Temporary'"),
 		QStringLiteral("unfinished.py"), Namespace, {}, {});
 
 	if (Abandoned.Succeeded || !Abandoned.Error.contains("rolled back") || File.HasActiveEditGroup() ||
+	    File.GetMainModel()->GetAddKeysForEdit() != Application.GetAddKeys() ||
 	    !Run("assert rotated.color == 4 and camera.name == 'Detail' and not document.modified\n"
 	         "with check.assertRaises(DocumentError): unfinished.__exit__(None, None, None)"))
 		return false;

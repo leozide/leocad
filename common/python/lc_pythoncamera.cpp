@@ -14,7 +14,7 @@ static void lcPythonCameraSetName(const lcPythonCamera& Self, pybind11::handle V
 	auto [Model, Camera] = Self.GetWithModel();
 
 	lcPythonCheckUniqueName(Model.GetCameras(), Camera, Name);
-	lcPythonDocumentResult(Model.SetObjectsProperty({ &Camera }, lcObjectPropertyId::CameraName, Name, lcModelHistoryEditMerge::None, false));
+	lcPythonDocumentResult(Model.SetObjectsProperty({ &Camera }, lcObjectPropertyId::CameraName, Name, lcModelHistoryEditMerge::None));
 }
 
 static lcPythonVector3 lcPythonCameraGetPosition(const lcPythonCamera& Self)

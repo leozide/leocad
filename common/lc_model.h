@@ -471,15 +471,16 @@ public:
 	void SetSelectedPiecesStepShow(lcStep Step);
 	void SetSelectedPiecesStepHide(lcStep Step);
 
-	bool BeginEditGroup();
+	bool BeginEditGroup(std::optional<bool> AddKeysOverride);
 	void EndEditGroup(const QString& Description, bool Accept);
+	bool GetAddKeysForEdit() const;
 	bool IsEditGroupActive() const
 	{
 		return mEditGroupActive;
 	}
 
 	lcResult<void> SetObjectsProperty(const std::vector<lcObject*>& Objects, lcObjectPropertyId PropertyId, const QVariant& Value,
-	                                  lcModelHistoryEditMerge Merge, bool AddKeys);
+	                                  lcModelHistoryEditMerge Merge);
 	void BeginPropertyEdit(lcObjectPropertyId PropertyId, uint32_t ObjectId);
 	void EndPropertyEdit(lcObjectPropertyId PropertyId, bool Accept);
 
@@ -575,6 +576,7 @@ private:
 
 	std::vector<std::unique_ptr<lcModelHistory>> mHistorySequence;
 	bool mEditGroupActive = false;
+	std::optional<bool> mEditGroupAddKeysOverride;
 	lcObjectPropertyId mActivePropertyEdit = lcObjectPropertyId::Count;
 	quint64 mSavedHistoryRevision = 0;
 	quint64 mNextHistoryRevision = 1;

@@ -29,7 +29,8 @@ def check_help():
                    "Create an untitled background file", "Load a background file",
                    "Replace contents in place", "propagate exceptions",
                    "Group writes to this model", "integer code from the loaded palette",
-                   "Multiply (x, y, z, 1) on the left"):
+                   "Multiply (x, y, z, 1) on the left", "get_add_keys",
+                   "add_keys accepts only True, False, or None"):
         assert phrase in text, (phrase, text)
 
 
@@ -146,6 +147,55 @@ def check_scene():
         lambda: light.color,
     )
     check_step(1)
+
+
+def check_add_keys():
+    original = leocad.get_add_keys()
+
+    try:
+        assert original is False
+        check_worker(leocad.get_add_keys, lambda: leocad.set_add_keys(True),
+                     lambda: main.edit("worker", add_keys=True))
+
+        for value in (0, 1, "true"):
+            with check.assertRaises(TypeError):
+                leocad.set_add_keys(value)
+            with check.assertRaises(TypeError):
+                main.edit("invalid override", add_keys=value)
+        with check.assertRaises(TypeError):
+            leocad.set_add_keys(None)
+
+        leocad.set_add_keys(True)
+        assert leocad.get_add_keys() is True
+        with File(document.path) as background:
+            assert leocad.set_current_file(background)
+            assert leocad.get_current_file() == background and leocad.get_add_keys() is True
+            assert leocad.set_current_file(document)
+            assert leocad.get_current_file() == document and leocad.get_add_keys() is True
+        with main.edit("inherit global"):
+            pass
+        with main.edit("inherit None", add_keys=None):
+            pass
+        with main.edit("local off", add_keys=False):
+            assert leocad.get_add_keys() is True
+        assert leocad.get_add_keys() is True
+
+        leocad.set_add_keys(False)
+        with main.edit("local on", add_keys=True):
+            assert leocad.get_add_keys() is False
+        assert leocad.get_add_keys() is False
+
+        with File(document.path) as background:
+            with background.models[1].edit("background override", add_keys=True):
+                assert leocad.get_add_keys() is False
+
+        with check.assertRaises(RuntimeError):
+            with main.edit("global survives rollback", add_keys=True):
+                leocad.set_add_keys(True)
+                raise RuntimeError("cancel")
+        assert leocad.get_add_keys() is True
+    finally:
+        leocad.set_add_keys(original)
 
 
 def check_invalid_edits():
@@ -329,7 +379,7 @@ def check_failed_edits():
     assert rotated.color == 4
     for error in (RuntimeError, SystemExit):
         with check.assertRaises(error):
-            with child.edit("rollback"):
+            with child.edit("rollback", add_keys=True):
                 pieces[0].color = 4
                 camera.name = "Top"
                 light.name = "Spot"

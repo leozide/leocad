@@ -89,10 +89,7 @@ public:
 		return mTransformType;
 	}
 
-	bool GetAddKeys() const
-	{
-		return mAddKeys;
-	}
+	void UpdateAddKeys(bool AddKeys);
 
 	float GetMoveXYSnap() const
 	{
@@ -251,7 +248,6 @@ public:
 	void UpdateTimeline(bool Clear, bool UpdateItems);
 	void UpdatePaste(bool Enabled);
 	void UpdateCurrentStep();
-	void SetAddKeys(bool AddKeys);
 	void UpdateLockSnap();
 	void UpdateSnap();
 	void UpdateColor();
@@ -345,7 +341,6 @@ protected:
 	QTimer mGamepadTimer;
 	QDateTime mLastGamepadUpdate;
 
-	bool mAddKeys = false;
 	lcTool mTool;
 	lcTransformType mTransformType;
 	bool mMoveSnapEnabled = true;

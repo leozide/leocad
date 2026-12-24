@@ -139,6 +139,13 @@ public:
 	lcApplication& operator=(const lcApplication&) = delete;
 	lcApplication& operator=(lcApplication&&) = delete;
 
+	bool GetAddKeys() const
+	{
+		return mAddKeys;
+	}
+
+	void SetAddKeys(bool AddKeys);
+
 	std::shared_ptr<Project> CreateProject();
 	void SetProject(std::shared_ptr<Project> NewProject);
 	const std::shared_ptr<Project>& GetProject() const { return mProject; }
@@ -199,6 +206,7 @@ private:
 
 	std::shared_ptr<Project> mProject;
 	QObject mProjectCleanup;
+	bool mAddKeys = false;
 };
 
 extern lcApplication* gApplication;

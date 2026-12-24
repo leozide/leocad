@@ -52,7 +52,7 @@ bool lcPythonEdit::Begin()
 {
 	auto [Target, ProjectOwner] = Model.GetWithOwner();
 
-	if (!Target.BeginEditGroup())
+	if (!Target.BeginEditGroup(AddKeysOverride))
 		return false;
 
 	Owner = std::move(ProjectOwner);
@@ -70,10 +70,20 @@ static void lcPythonExitEdit(const std::shared_ptr<lcPythonEdit>& Edit, pybind11
 	lcPythonRuntime::ExitEdit(Edit, Type.is_none());
 }
 
-static lcPythonEdit lcPythonModelEdit(const lcPythonModel& Self, pybind11::handle Label)
+static lcPythonEdit lcPythonModelEdit(const lcPythonModel& Self, pybind11::handle Label, pybind11::handle AddKeys)
 {
 	Self.Get();
-	return lcPythonEdit{ Self, lcPythonEditText(Label), nullptr };
+	std::optional<bool> AddKeysOverride;
+
+	if (!AddKeys.is_none())
+	{
+		if (!PyBool_Check(AddKeys.ptr()))
+			throw pybind11::type_error("add_keys must be True, False, or None.");
+
+		AddKeysOverride = AddKeys.ptr() == Py_True;
+	}
+
+	return lcPythonEdit{ Self, lcPythonEditText(Label), AddKeysOverride, nullptr };
 }
 
 static std::string lcPythonModelGetName(const lcPythonModel& Self)
@@ -121,8 +131,11 @@ void lcPythonRegisterModel(pybind11::module_& Module)
 	pybind11::class_<lcPythonModel>(Module, "Model", pybind11::is_final(),
 		"A non-owning model handle from a file. Keep its File alive. Reloading or removing the model invalidates the handle.")
 		.def("__eq__", &lcPythonModel::operator==, pybind11::is_operator(), lcPythonEqualityDoc)
-		.def("edit", lcPythonModelEdit, pybind11::arg("label"),
+		.def("edit", lcPythonModelEdit,
+			pybind11::arg("label"), pybind11::kw_only(), pybind11::arg("add_keys") = pybind11::none(),
 			"Group writes to this model into one undo entry. Use with model.edit(label) and a nonempty single-line label. "
+			"add_keys accepts only True, False, or None; None or omission inherits the global Add Keys setting "
+			"for this group's writes. "
 			"An escaping exception rolls back this group. Other models can be edited independently. "
 			"Reentering the same model, saving, reloading or closing its file, switching files and leocad.exit() raise DocumentError.")
 		.def_property_readonly("name", lcPythonModelGetName,

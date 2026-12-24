@@ -47,6 +47,19 @@ class InvalidHandleError(Error):
     """
 
 
+def get_add_keys() -> bool:
+    """Return the global Add Keys setting used by the toolbar and model edits. Calls
+    must run during Python execution on the application thread.
+    """
+
+
+def set_add_keys(enabled: bool) -> None:
+    """Set the global Add Keys setting to a bool without creating an undo entry or
+    changing a file. Calls must run during Python execution on the application
+    thread.
+    """
+
+
 def get_current_file() -> File | None:
     """Return an owning handle to the displayed file, or None if there is no current
     file.
@@ -187,12 +200,19 @@ class Model:
         unhashable.
         """
 
-    def edit(self, label: str) -> AbstractContextManager[None]:
+    def edit(
+        self,
+        label: str,
+        *,
+        add_keys: bool | None = None,
+    ) -> AbstractContextManager[None]:
         """Group writes to this model into one undo entry. Use with model.edit(label)
-        and a nonempty single-line label. An escaping exception rolls back this
-        group. Other models can be edited independently. Reentering the same
-        model, saving, reloading or closing its file, switching files and
-        leocad.exit() raise DocumentError.
+        and a nonempty single-line label. add_keys accepts only True, False, or
+        None; None or omission inherits the global Add Keys setting for this
+        group's writes. An escaping exception rolls back this group. Other models
+        can be edited independently. Reentering the same model, saving, reloading
+        or closing its file, switching files and leocad.exit() raise
+        DocumentError.
         """
 
     @property

@@ -23,7 +23,10 @@ def signature(name, text):
         text = re.sub(r"arg0: \w+", "other: object, /", text)
     elif name == "edit":
         text = text.replace("label: object", "label: str")
+        text = text.replace("add_keys: object = None", "add_keys: bool | None = None")
         text = text.replace("-> _Edit", "-> AbstractContextManager[None]")
+    elif name == "set_add_keys":
+        text = text.replace("enabled: object", "enabled: bool")
     elif name == "exit":
         text = text.replace("-> None", "-> Never")
     return text

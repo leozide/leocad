@@ -39,7 +39,7 @@ static void lcPythonPieceSetColor(const lcPythonPiece& Self, pybind11::handle Va
 
 	auto [Model, Piece] = Self.GetWithModel();
 
-	lcPythonDocumentResult(Model.SetObjectsProperty({ &Piece }, lcObjectPropertyId::PieceColor, ColorIndex, lcModelHistoryEditMerge::None, false));
+	lcPythonDocumentResult(Model.SetObjectsProperty({ &Piece }, lcObjectPropertyId::PieceColor, ColorIndex, lcModelHistoryEditMerge::None));
 }
 
 static lcPythonVector3 lcPythonPieceGetPosition(const lcPythonPiece& Self)

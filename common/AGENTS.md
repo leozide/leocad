@@ -9,7 +9,7 @@
 - Do not nest ternary expressions. Use explicit branches when a choice needs another condition.
 - Prefer a private static member function over a file-scope helper when the function belongs to a class and does not use instance state.
 - Prefer explicit `lock()` and `unlock()` over an extra scope with `QMutexLocker` for short, straight-line critical sections that must end before the following code. Keep `QMutexLocker` for early returns, waits, or nontrivial control flow.
-- Preserve existing blank lines when editing code. Prefer blank lines between declarations and following logic, and between distinct logical steps; do not remove user-added blank lines without a specific reason.
+- Preserve existing blank lines when editing code. Insert a blank line between a variable declaration and a following `if` statement. Separate declarations from following logic and distinct logical steps with blank lines. Do not remove user-added blank lines without a specific reason.
 - When adding a parameter to an existing function, update every call site explicitly instead of adding a default argument to preserve old calls.
 - Use static functions and variables with prefixes instead of unnamed namespaces.
 

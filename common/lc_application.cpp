@@ -377,16 +377,7 @@ std::shared_ptr<Project> lcApplication::CreateProject()
 		if (QThread::currentThread() == thread())
 			delete Released;
 		else
-		{
-			// Qt destroys the posted event on the GUI thread after delivery.
-			struct ProjectCleanupEvent final : QEvent
-			{
-				explicit ProjectCleanupEvent(Project* Owner) : QEvent(QEvent::User), Pending(Owner) {}
-				std::unique_ptr<Project> Pending;
-			};
-
-			QCoreApplication::postEvent(&mProjectCleanup, new ProjectCleanupEvent(Released));
-		}
+			QMetaObject::invokeMethod(&mProjectCleanup, [Released]() { delete Released; }, Qt::QueuedConnection);
 	});
 }
 
@@ -832,7 +823,7 @@ void lcApplication::Shutdown()
 	gMainWindow = nullptr;
 
 	mProject.reset();
-	QCoreApplication::sendPostedEvents(&mProjectCleanup, QEvent::User);
+	QCoreApplication::sendPostedEvents(&mProjectCleanup, QEvent::MetaCall);
 
 	delete mLibrary;
 	mLibrary = nullptr;

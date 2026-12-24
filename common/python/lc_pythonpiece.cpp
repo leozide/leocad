@@ -12,21 +12,25 @@ static quint32 lcPythonPieceGetColorCode(const lcPythonPiece& Self)
 	return Self.Get().GetColorCode();
 }
 
-static pybind11::tuple lcPythonPieceGetPosition(const lcPythonPiece& Self)
+static lcPythonVector3 lcPythonPieceGetPosition(const lcPythonPiece& Self)
 {
 	return lcPythonVector(Self.Get().GetWorldMatrixAtStep(Self.GetStep()).GetTranslation());
 }
 
-static pybind11::tuple lcPythonPieceGetRotation(const lcPythonPiece& Self)
+using lcPythonVector4 = pybind11::typing::Tuple<float, float, float, float>;
+using lcPythonMatrix3 = pybind11::typing::Tuple<lcPythonVector3, lcPythonVector3, lcPythonVector3>;
+using lcPythonMatrix4 = pybind11::typing::Tuple<lcPythonVector4, lcPythonVector4, lcPythonVector4, lcPythonVector4>;
+
+static lcPythonMatrix3 lcPythonPieceGetRotation(const lcPythonPiece& Self)
 {
 	const lcMatrix33 Rotation(Self.Get().GetWorldMatrixAtStep(Self.GetStep()));
 	return pybind11::make_tuple(lcPythonVector(Rotation[0]), lcPythonVector(Rotation[1]), lcPythonVector(Rotation[2]));
 }
 
-static pybind11::tuple lcPythonPieceGetTransform(const lcPythonPiece& Self)
+static lcPythonMatrix4 lcPythonPieceGetTransform(const lcPythonPiece& Self)
 {
 	const lcMatrix44 Matrix = Self.Get().GetWorldMatrixAtStep(Self.GetStep());
-	pybind11::tuple Rows(4);
+	lcPythonMatrix4 Rows(4);
 
 	for (int Row = 0; Row < 4; Row++)
 		Rows[Row] = pybind11::make_tuple(Matrix[Row][0], Matrix[Row][1], Matrix[Row][2], Matrix[Row][3]);
@@ -36,11 +40,17 @@ static pybind11::tuple lcPythonPieceGetTransform(const lcPythonPiece& Self)
 
 void lcPythonRegisterPiece(pybind11::module_& Module)
 {
-	pybind11::class_<lcPythonPiece>(Module, "Piece", pybind11::is_final())
-		.def("__eq__", &lcPythonPiece::operator==, pybind11::is_operator())
-		.def_property_readonly("part_id", lcPythonPieceGetPartId)
-		.def_property_readonly("color_code", lcPythonPieceGetColorCode)
-		.def_property_readonly("position", lcPythonPieceGetPosition)
-		.def_property_readonly("rotation", lcPythonPieceGetRotation)
-		.def_property_readonly("transform", lcPythonPieceGetTransform);
+	pybind11::class_<lcPythonPiece>(Module, "Piece", pybind11::is_final(),
+		"A non-owning piece placement in a model. Removal, transfer or loss of the owning model invalidates it.")
+		.def("__eq__", &lcPythonPiece::operator==, pybind11::is_operator(), lcPythonEqualityDoc)
+		.def_property_readonly("part_id", lcPythonPieceGetPartId,
+			"LDraw part identifier or submodel filename. Several placements can share it.")
+		.def_property_readonly("color_code", lcPythonPieceGetColorCode,
+			"LDraw color code, including 16 for inherited color.")
+		.def_property_readonly("position", lcPythonPieceGetPosition,
+			"Model-local (x, y, z) in LDraw units at the current step, with positive Z up.")
+		.def_property_readonly("rotation", lcPythonPieceGetRotation,
+			"Three rows of the upper-left 3 by 3 block of transform, in row-vector order.")
+		.def_property_readonly("transform", lcPythonPieceGetTransform,
+			"Four rows of the piece-local to model-local matrix at the current step. Multiply (x, y, z, 1) on the left. The last row holds translation in LDraw units.");
 }

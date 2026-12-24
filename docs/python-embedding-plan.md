@@ -273,6 +273,37 @@ a background file never saves it implicitly. Save wanted changes first.
   errors and bindings translate errors into exceptions. Avoid Python-specific
   New/Open/Save entry points in `lcMainWindow` and error-display flags.
 
+## Generated Python API reference and editor support (07D)
+
+Use the registered pybind11 bindings as the source for three views of the
+same API. The console exposes docstrings through `help()`. External editors
+use [leocad.pyi](../resources/python/leocad.pyi) for completion, type checking
+and hover help. Readers can browse [the API reference](python-api.md)
+without running LeoCAD. Keep [the file guide](python-file-model.md) and
+examples handwritten and link them to the generated reference.
+
+Write public docstrings alongside the bindings. Describe behavior that a
+signature cannot express, including window effects, cancellation, ownership,
+invalidation, exceptions and the units and layout of scene values. Use the
+registered signatures wherever they are precise. Supply missing Python type
+information once near the bindings, including overloaded constructors,
+`str | os.PathLike[str]`, optional handles, typed collections, fixed-size
+matrices, light type literals and `Never` for `exit()`. Preserve read-only
+properties and prevent direct construction of native-only handles in the stub.
+
+Run a development exporter inside the real embedded interpreter through the
+binding test target. Inspect the public module and classes without executing
+file commands or reading live properties. Generate both checked-in artifacts
+from the same data. Use the existing stub as a migration baseline. Subsequent
+regeneration must work with both output files absent. Keep generation out of
+application startup and ordinary builds. Provide a deterministic, read-only
+`--check` mode for CI that reports stale artifacts and missing documentation.
+
+For external editing, users can place the matching `leocad.pyi` alongside
+their scripts or configure their editor's stub search path. This supplies
+type information only. Scripts still run inside LeoCAD. Ship the standalone
+stub with the examples in task 10 so users can copy it without a source checkout.
+
 ## Implementation sequence
 
 1. **Build and runtime.** Add an opt-in `CONFIG+=python` block to
@@ -344,8 +375,8 @@ a background file never saves it implicitly. Save wanted changes first.
      Explain that scripts have the user's filesystem and process privileges.
      Never run code automatically from a project or embedded data.
 5. **Multiple files.** Complete 07A native ownership, 07B background
-   operations and 07C Python bindings in order. Follow the multi-file
-   contract above before adding mutations in tasks 08 and 09.
+   operations and 07C Python bindings in order. Complete 07D reference and
+   editor stub generation before adding mutations in tasks 08 and 09.
 6. **Undoable edits.** Start with piece color, camera and light names,
    then transforms and object creation/removal. Use explicit model operations
    that accept handles and preserve user selection. Share one history path
@@ -409,6 +440,10 @@ the existing Qt core tests runnable without Python or a GUI.
 
 - Build with the flag off and on. Test `import leocad` and direct imports
   of all five classes. Check repeated runs, Unicode paths, exception recovery and application shutdown.
+- Regenerate the API reference and stub twice and compare bytes. Verify
+  runtime help, editor-visible signatures and docstrings, and public member
+  coverage. Confirm that checking a deliberately stale copy fails without
+  rewriting it. Run the same check after subsequent binding changes.
 - Exercise `exit()`, `quit()`, `sys.exit(1)` and `raise SystemExit` in both
   runners. Run another command after each. Test `leocad.exit()` with a
   clean project and with save, discard and cancel outcomes.

@@ -46,7 +46,9 @@ using lcPythonPiece = lcPythonObjectHandle<lcPiece, lcObjectType::Piece>;
 using lcPythonCamera = lcPythonObjectHandle<lcCamera, lcObjectType::Camera>;
 using lcPythonLight = lcPythonObjectHandle<lcLight, lcObjectType::Light>;
 
-inline pybind11::tuple lcPythonVector(const lcVector3& Vector)
+using lcPythonVector3 = pybind11::typing::Tuple<float, float, float>;
+
+inline lcPythonVector3 lcPythonVector(const lcVector3& Vector)
 {
 	return pybind11::make_tuple(Vector.x, Vector.y, Vector.z);
 }

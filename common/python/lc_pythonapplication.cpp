@@ -71,10 +71,16 @@ static bool lcPythonSaveFileAs(pybind11::handle Path)
 
 void lcPythonRegisterApplication(pybind11::module_& Module)
 {
-	Module.def("get_current_file", lcPythonGetCurrentFile);
-	Module.def("new_file", lcPythonNewFile);
-	Module.def("open_file", lcPythonOpenFile, pybind11::arg("path"));
-	Module.def("save_file", lcPythonSaveFile);
-	Module.def("save_file_as", lcPythonSaveFileAs, pybind11::arg("path"));
-	Module.def("set_current_file", lcPythonSetCurrentFile, pybind11::arg("document"));
+	Module.def("get_current_file", lcPythonGetCurrentFile,
+		"Return an owning handle to the displayed file, or None if there is no current file.");
+	Module.def("new_file", lcPythonNewFile,
+		"Create and display an untitled file. Return None if the user cancels the switch.");
+	Module.def("open_file", lcPythonOpenFile, pybind11::arg("path"),
+		"Load and display a new file after any confirmed save. Return None on cancellation or raise DocumentError on failure.");
+	Module.def("save_file", lcPythonSaveFile,
+		"Save the displayed file, asking for a path if untitled. Return True on success or False on cancellation. Failures raise DocumentError.");
+	Module.def("save_file_as", lcPythonSaveFileAs, pybind11::arg("path"),
+		"Write the displayed file to the given path and adopt it on success. Return True or raise DocumentError.");
+	Module.def("set_current_file", lcPythonSetCurrentFile, pybind11::arg("document"),
+		"Display a live file and restore its views. Return True on success, including when already current, or False on cancellation.");
 }

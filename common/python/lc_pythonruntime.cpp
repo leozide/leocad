@@ -268,15 +268,27 @@ static void lcPythonRaiseSystemExit()
 
 static void lcPythonRegisterLeoCADModule(pybind11::module_& Module)
 {
+	Module.doc() =
+		"Work with LeoCAD files and inspect their models and scenes.\n\n"
+		"Window commands act on the displayed file. File() and File(path) create background files. "
+		"Use the application thread. Worker calls raise RuntimeError.\n\n"
+		"Paths accept str or os.PathLike[str]. Empty paths and embedded NULs raise ValueError. "
+		"Bytes and other non-string paths raise TypeError.\n\n"
+		"Keep a File alive while using its children. Accessing an expired handle raises InvalidHandleError.\n\n"
+		"__version__ is the LeoCAD application version.\n"
+		"API_VERSION is the version of the embedded Python API.";
 	Module.attr("__version__") = LC_VERSION_TEXT;
 	Module.attr("API_VERSION") = 1;
 
 	pybind11::object Error = pybind11::reinterpret_steal<pybind11::object>(
 		PyErr_NewException("leocad.Error", PyExc_Exception, nullptr));
+	Error.attr("__doc__") = "Base class for LeoCAD document and handle errors.";
 	Module.attr("Error") = Error;
 
-	pybind11::register_exception<lcPythonDocumentError>(Module, "DocumentError", Error);
-	pybind11::register_exception<lcPythonInvalidHandle>(Module, "InvalidHandleError", Error);
+	pybind11::register_exception<lcPythonDocumentError>(Module, "DocumentError", Error).attr("__doc__") =
+		"A file operation failed, or it required confirmation without an available window.";
+	pybind11::register_exception<lcPythonInvalidHandle>(Module, "InvalidHandleError", Error).attr("__doc__") =
+		"The file was closed or the referenced object was removed, transferred, replaced or released.";
 
 	lcPythonRegisterPiece(Module);
 	lcPythonRegisterCamera(Module);
@@ -289,7 +301,7 @@ static void lcPythonRegisterLeoCADModule(pybind11::module_& Module)
 	{
 		lcPythonRuntime::RequestApplicationExitFromModule();
 		lcPythonRaiseSystemExit();
-	});
+	}, "Stop Python execution with SystemExit and request a normal window close. The user can cancel closing.");
 }
 
 PYBIND11_EMBEDDED_MODULE(leocad, Module)
@@ -440,6 +452,8 @@ bool lcPythonRuntime::Initialize(QString& Error)
 			lcPythonRaiseSystemExit(pybind11::reinterpret_borrow<pybind11::object>(Arguments[0]));
 		});
 		Builtins.attr("quit") = Builtins.attr("exit");
+		// Isolated startup skips site, which normally installs the lazy pydoc helper.
+		Builtins.attr("help") = pybind11::module_::import("_sitebuiltins").attr("_Helper")();
 
 #ifdef LC_PYTHON_TEST_INITIALIZATION_FAILURE
 		if (qEnvironmentVariableIsSet("LC_PYTHON_TEST_FAIL_INIT"))

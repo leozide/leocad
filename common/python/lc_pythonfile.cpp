@@ -125,11 +125,11 @@ static bool lcPythonFileGetModified(const lcPythonFile& Self)
 	return Self.Get()->IsModified();
 }
 
-static pybind11::tuple lcPythonFileGetModels(const lcPythonFile& Self)
+static pybind11::typing::Tuple<lcPythonModel, pybind11::ellipsis> lcPythonFileGetModels(const lcPythonFile& Self)
 {
 	const std::shared_ptr<Project>& Owner = Self.Get();
 	const std::vector<std::unique_ptr<lcModel>>& Models = Owner->GetModels();
-	pybind11::tuple Snapshot(Models.size());
+	pybind11::typing::Tuple<lcPythonModel, pybind11::ellipsis> Snapshot(Models.size());
 
 	for (size_t Index = 0; Index < Models.size(); Index++)
 		Snapshot[Index] = lcPythonModel(Owner, *Models[Index]);
@@ -159,20 +159,38 @@ static std::optional<lcPythonModel> lcPythonFileGetActiveModel(const lcPythonFil
 
 void lcPythonRegisterFile(pybind11::module_& Module)
 {
-	pybind11::class_<lcPythonFile> File(Module, "File", pybind11::is_final());
-	File.def(pybind11::init(&lcPythonCreateFile))
-		.def(pybind11::init(&lcPythonLoadFile), pybind11::arg("path"))
-		.def("open", lcPythonFileOpen, pybind11::arg("path"))
-		.def("save", lcPythonFileSave)
-		.def("save_as", lcPythonFileSaveAs, pybind11::arg("path"))
-		.def("close", &lcPythonFile::Close)
-		.def("__enter__", lcPythonFileEnter, pybind11::return_value_policy::reference)
-		.def("__exit__", &lcPythonFile::Exit)
-		.def("__eq__", &lcPythonFile::operator==, pybind11::is_operator())
-		.def_property_readonly("path", lcPythonFileGetPath)
-		.def_property_readonly("title", lcPythonFileGetTitle)
-		.def_property_readonly("modified", lcPythonFileGetModified)
-		.def_property_readonly("models", lcPythonFileGetModels)
-		.def_property_readonly("main_model", lcPythonFileGetMainModel)
-		.def_property_readonly("active_model", lcPythonFileGetActiveModel);
+	pybind11::class_<lcPythonFile> File(Module, "File", pybind11::is_final(),
+		"An owning document handle. File() and File(path) create background files. Keep a file while using its models and scene objects.");
+	File.def(pybind11::init(&lcPythonCreateFile),
+			"Create an untitled background file with one model.")
+		.def(pybind11::init(&lcPythonLoadFile), pybind11::arg("path"),
+			"Load a background file without changing the window. Raise DocumentError if loading fails.")
+		.def("open", lcPythonFileOpen, pybind11::arg("path"),
+			"Replace contents in place. Return True and invalidate old children on success. File aliases stay valid. "
+			"Return False on cancellation. A modified background file or failed load raises DocumentError.")
+		.def("save", lcPythonFileSave,
+			"Save this file and preserve handles. Return True on success or False on cancellation. "
+			"An untitled background file raises DocumentError. Use save_as to supply a path.")
+		.def("save_as", lcPythonFileSaveAs, pybind11::arg("path"),
+			"Write this file and adopt the path on success. Return True or raise DocumentError. Handles remain valid.")
+		.def("close", &lcPythonFile::Close,
+			"Close a background file without saving and invalidate all aliases and children. "
+			"Repeated close is harmless. Closing the displayed file raises DocumentError.")
+		.def("__enter__", lcPythonFileEnter, pybind11::return_value_policy::reference,
+			"Return this live file for use in a with statement.")
+		.def("__exit__", &lcPythonFile::Exit, pybind11::arg("exc_type"), pybind11::arg("exc_value"), pybind11::arg("traceback"), pybind11::pos_only(),
+			"Close without saving if still in the background. Leave a displayed file open and propagate exceptions.")
+		.def("__eq__", &lcPythonFile::operator==, pybind11::is_operator(), lcPythonEqualityDoc)
+		.def_property_readonly("path", lcPythonFileGetPath,
+			"Stored file path, or None for an untitled file.")
+		.def_property_readonly("title", lcPythonFileGetTitle,
+			"Display title, including the default title of an untitled file.")
+		.def_property_readonly("modified", lcPythonFileGetModified,
+			"True if the file or any of its models has unsaved changes.")
+		.def_property_readonly("models", lcPythonFileGetModels,
+			"Snapshot of non-owning model handles in file order. Properties on each handle stay live.")
+		.def_property_readonly("main_model", lcPythonFileGetMainModel,
+			"First model in file order, or None if the file has no models.")
+		.def_property_readonly("active_model", lcPythonFileGetActiveModel,
+			"Selected model in this file, or None if no model is selected.");
 }

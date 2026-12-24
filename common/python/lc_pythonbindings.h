@@ -30,6 +30,9 @@ public:
 	lcPythonInvalidHandle() : std::runtime_error("The referenced LeoCAD object is no longer available.") {}
 };
 
+inline constexpr char lcPythonEqualityDoc[] =
+	"Compare native identities, even after invalidation. Handles are unhashable.";
+
 class lcPythonModel
 {
 public:

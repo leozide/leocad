@@ -454,16 +454,38 @@ static bool lcPythonTestBindings(lcApplication& Application, const QString& Libr
 	return Run(QStringLiteral("release_on_worker()")) && !DeferredModel.expired() && Runtime.DestroyNamespace(Namespace);
 }
 
+static bool lcPythonExportApi(lcPythonRuntime& Runtime)
+{
+	QFile Script(QStringLiteral(":/export_api.py"));
+
+	if (!Script.open(QIODevice::ReadOnly))
+		return false;
+
+	QString Output;
+	const lcPythonRuntime::ExecutionResult Result = Runtime.Execute(QString::fromUtf8(Script.readAll()),
+		QStringLiteral("export_api.py"), QStringLiteral("__main__"), [&Output](const QString& Text) { Output += Text; }, {});
+
+	if (!Result.Succeeded)
+	{
+		qCritical().noquote() << Result.Error;
+		return false;
+	}
+
+	const QByteArray Data = Output.toUtf8();
+	return fwrite(Data.constData(), 1, Data.size(), stdout) == size_t(Data.size());
+}
+
 int main(int argc, char** argv)
 {
 	if (argc != 2 && (argc != 3 || QByteArray(argv[2]) != "--gui"))
 	{
-		qCritical() << "Usage: leocad_python_bindings_test <library.bin> [--gui]";
+		qCritical() << "Usage: leocad_python_bindings_test <library.bin> [--gui] | --export-api";
 		return 2;
 	}
 
 	const QString LibraryPath = QFileInfo(QString::fromLocal8Bit(argv[1])).absoluteFilePath();
 	const bool Gui = argc == 3;
+	const bool ExportApi = !Gui && QByteArray(argv[1]) == "--export-api";
 	argc = 1;
 	QTemporaryDir Settings;
 	if (!Settings.isValid())
@@ -479,7 +501,7 @@ int main(int argc, char** argv)
 	lcApplication Application(argc, argv);
 	Application.setQuitOnLastWindowClosed(false);
 	std::weak_ptr<lcHandleTarget::Lifetime> DeferredModel;
-	bool Passed = lcPythonTestBindings(Application, LibraryPath, Gui, DeferredModel);
+	bool Passed = ExportApi ? lcPythonExportApi(*Application.GetPythonRuntime()) : lcPythonTestBindings(Application, LibraryPath, Gui, DeferredModel);
 	std::weak_ptr<Project> Active = Application.GetProject();
 
 	Application.Shutdown();

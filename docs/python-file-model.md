@@ -5,6 +5,27 @@ One file is displayed in the window. Its tabs select models within that
 file. Background files stay outside the window. File operations and Python
 code run on the application thread. Model and scene properties are read-only.
 
+## Editor setup and runtime help
+
+The [API reference](python-api.md) lists signatures, return values and
+exceptions. In LeoCAD's Python Console, use `help(leocad)` for an overview,
+`help(leocad.File)` for both constructors and `help(leocad.Piece.transform)`
+for the matrix convention.
+
+For completion, type checking and hover help in an external editor, use
+the [standalone leocad.pyi](../resources/python/leocad.pyi) matching your
+LeoCAD build. The stub works on its own. Choose either setup.
+
+- Copy `leocad.pyi` into the directory containing your scripts.
+- Put it in a shared stub directory and add that directory to the editor's
+  stub search path. For example, with `typings/leocad.pyi` in a workspace,
+  set `"python.analysis.stubPath": "./typings"` in VS Code's workspace
+  settings for Pylance. For mypy, set `MYPYPATH` to the directory.
+
+Use Python 3.13 as the editor's target. The stub describes the built-in
+module. A standalone Python interpreter cannot run it. Use **Run Python
+Script...** in LeoCAD to execute a script.
+
 ## Work in the window
 
 Use module functions to create or open a file and display it in one step.
@@ -216,8 +237,6 @@ Switching the displayed file preserves retained documents. Call
 Use the API on the application thread during execution. Calls from worker
 threads raise `RuntimeError`.
 
-The [type stub](../resources/python/leocad.pyi) describes the available API.
-
 Scene handles also track the owning model, object kind, internal `GetId()`
 and object lifetime. Removing an object or moving it into a different model
 invalidates its old handle. Undo may recreate an object with its original
@@ -247,6 +266,45 @@ thread releases the last file reference. The GUI run requires OpenGL.
 It also checks cancellation, prompt counts, independent split layouts for two untitled projects, model
 selection, rename, reorder, removal, undo, redo and moving a piece between
 models. The standalone embedding target tests the runtime independently.
+
+## Regenerate the Python API
+
+Build the [binding test](#integration-tests) after changing the bindings.
+The exporter starts the embedded interpreter without a parts library or an
+open file. Only the test target includes the
+[export script](../tools/python/export_api.py). Neither generation nor
+a host type checker runs during a normal LeoCAD build.
+
+Use host Python 3.9 or later from the repository root. Substitute the
+binding test executable for your kit, including the `.exe` suffix on
+Windows.
+
+```sh
+export LEOCAD_BINDINGS_TEST=build/python-bindings/build/release/leocad_python_bindings_test
+python3 tools/python/generate_api.py --bindings "$LEOCAD_BINDINGS_TEST"
+python3 tools/python/generate_api.py --bindings "$LEOCAD_BINDINGS_TEST" --check
+python3 -m unittest discover -s tools/python -p test_generate_api.py
+```
+
+The first command after setting the environment variable generates
+`resources/python/leocad.pyi` and `docs/python-api.md`. Commit both outputs
+with the binding change. In CI, run the check against the checked-in
+files **before** generating anything. It returns a nonzero status for
+missing or stale bytes or undocumented members and leaves the files
+untouched. The tests use temporary output directories. To inspect the
+raw JSON, run `QT_QPA_PLATFORM=offscreen "$LEOCAD_BINDINGS_TEST" --export-api`.
+An optional external check is
+`mypy --strict --python-version 3.13 resources/python/leocad.pyi resources/python/*.py`.
+
+Write help text at registration, including a description for each overload.
+Keep constant descriptions at the end of the module docstring, one line
+starting with each constant's name. Use typed pybind11 tuples for collections,
+vectors and matrices. The exporter reads the registered signatures and
+property getters' metadata without invoking the getters. It refines the
+generic path parameters, context and equality protocols, light kinds and
+the return type of `exit()`. Keep such refinements with the exporter.
+The generator marks native-only handles with an uncallable constructor
+and retains the registered read-only properties and final classes.
 
 ## Console and scripts
 

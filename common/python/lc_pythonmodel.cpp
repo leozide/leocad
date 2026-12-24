@@ -39,9 +39,9 @@ static lcStep lcPythonModelGetCurrentStep(const lcPythonModel& Self)
 }
 
 template<typename Handle, typename T>
-static pybind11::tuple lcPythonModelSnapshot(const lcPythonModel& Self, const std::vector<std::unique_ptr<T>>& Objects)
+static pybind11::typing::Tuple<Handle, pybind11::ellipsis> lcPythonModelSnapshot(const lcPythonModel& Self, const std::vector<std::unique_ptr<T>>& Objects)
 {
-	pybind11::tuple Snapshot(Objects.size());
+	pybind11::typing::Tuple<Handle, pybind11::ellipsis> Snapshot(Objects.size());
 
 	for (size_t Index = 0; Index < Objects.size(); Index++)
 		Snapshot[Index] = Handle(Self, *Objects[Index]);
@@ -49,28 +49,34 @@ static pybind11::tuple lcPythonModelSnapshot(const lcPythonModel& Self, const st
 	return Snapshot;
 }
 
-static pybind11::tuple lcPythonModelGetPieces(const lcPythonModel& Self)
+static pybind11::typing::Tuple<lcPythonPiece, pybind11::ellipsis> lcPythonModelGetPieces(const lcPythonModel& Self)
 {
 	return lcPythonModelSnapshot<lcPythonPiece>(Self, Self.Get().GetPieces());
 }
 
-static pybind11::tuple lcPythonModelGetCameras(const lcPythonModel& Self)
+static pybind11::typing::Tuple<lcPythonCamera, pybind11::ellipsis> lcPythonModelGetCameras(const lcPythonModel& Self)
 {
 	return lcPythonModelSnapshot<lcPythonCamera>(Self, Self.Get().GetCameras());
 }
 
-static pybind11::tuple lcPythonModelGetLights(const lcPythonModel& Self)
+static pybind11::typing::Tuple<lcPythonLight, pybind11::ellipsis> lcPythonModelGetLights(const lcPythonModel& Self)
 {
 	return lcPythonModelSnapshot<lcPythonLight>(Self, Self.Get().GetLights());
 }
 
 void lcPythonRegisterModel(pybind11::module_& Module)
 {
-	pybind11::class_<lcPythonModel>(Module, "Model", pybind11::is_final())
-		.def("__eq__", &lcPythonModel::operator==, pybind11::is_operator())
-		.def_property_readonly("name", lcPythonModelGetName)
-		.def_property_readonly("current_step", lcPythonModelGetCurrentStep)
-		.def_property_readonly("pieces", lcPythonModelGetPieces)
-		.def_property_readonly("cameras", lcPythonModelGetCameras)
-		.def_property_readonly("lights", lcPythonModelGetLights);
+	pybind11::class_<lcPythonModel>(Module, "Model", pybind11::is_final(),
+		"A non-owning model handle from a file. Keep its File alive. Reloading or removing the model invalidates the handle.")
+		.def("__eq__", &lcPythonModel::operator==, pybind11::is_operator(), lcPythonEqualityDoc)
+		.def_property_readonly("name", lcPythonModelGetName,
+			"Filename shown for the model in the model list.")
+		.def_property_readonly("current_step", lcPythonModelGetCurrentStep,
+			"Current editing step used to sample the animated scene.")
+		.def_property_readonly("pieces", lcPythonModelGetPieces,
+			"Snapshot of piece handles in model order, including hidden pieces and other steps. Each submodel instance counts once.")
+		.def_property_readonly("cameras", lcPythonModelGetCameras,
+			"Snapshot of model cameras in order, excluding temporary view cameras.")
+		.def_property_readonly("lights", lcPythonModelGetLights,
+			"Snapshot of model lights in order.");
 }

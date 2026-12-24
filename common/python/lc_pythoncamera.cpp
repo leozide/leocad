@@ -7,17 +7,17 @@ static std::string lcPythonCameraGetName(const lcPythonCamera& Self)
 	return Self.Get().GetName().toStdString();
 }
 
-static pybind11::tuple lcPythonCameraGetPosition(const lcPythonCamera& Self)
+static lcPythonVector3 lcPythonCameraGetPosition(const lcPythonCamera& Self)
 {
 	return lcPythonVector(Self.Get().GetPositionAtStep(Self.GetStep()));
 }
 
-static pybind11::tuple lcPythonCameraGetTarget(const lcPythonCamera& Self)
+static lcPythonVector3 lcPythonCameraGetTarget(const lcPythonCamera& Self)
 {
 	return lcPythonVector(Self.Get().GetTargetPositionAtStep(Self.GetStep()));
 }
 
-static pybind11::tuple lcPythonCameraGetUp(const lcPythonCamera& Self)
+static lcPythonVector3 lcPythonCameraGetUp(const lcPythonCamera& Self)
 {
 	return lcPythonVector(Self.Get().GetUpVectorAtStep(Self.GetStep()));
 }
@@ -34,12 +34,19 @@ static bool lcPythonCameraGetOrthographic(const lcPythonCamera& Self)
 
 void lcPythonRegisterCamera(pybind11::module_& Module)
 {
-	pybind11::class_<lcPythonCamera>(Module, "Camera", pybind11::is_final())
-		.def("__eq__", &lcPythonCamera::operator==, pybind11::is_operator())
-		.def_property_readonly("name", lcPythonCameraGetName)
-		.def_property_readonly("position", lcPythonCameraGetPosition)
-		.def_property_readonly("target", lcPythonCameraGetTarget)
-		.def_property_readonly("up", lcPythonCameraGetUp)
-		.def_property_readonly("fov_degrees", lcPythonCameraGetFovDegrees)
-		.def_property_readonly("orthographic", lcPythonCameraGetOrthographic);
+	pybind11::class_<lcPythonCamera>(Module, "Camera", pybind11::is_final(),
+		"A non-owning model camera. Values follow the owning model's current step. Keep the file alive.")
+		.def("__eq__", &lcPythonCamera::operator==, pybind11::is_operator(), lcPythonEqualityDoc)
+		.def_property_readonly("name", lcPythonCameraGetName,
+			"Camera name in the model.")
+		.def_property_readonly("position", lcPythonCameraGetPosition,
+			"Model-local camera position (x, y, z) in LDraw units, with positive Z up.")
+		.def_property_readonly("target", lcPythonCameraGetTarget,
+			"Model-local point the camera looks at, in LDraw units.")
+		.def_property_readonly("up", lcPythonCameraGetUp,
+			"Camera up direction as a model-local (x, y, z) vector.")
+		.def_property_readonly("fov_degrees", lcPythonCameraGetFovDegrees,
+			"Vertical field of view in degrees.")
+		.def_property_readonly("orthographic", lcPythonCameraGetOrthographic,
+			"True for orthographic projection and False for perspective.");
 }

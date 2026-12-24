@@ -15,6 +15,7 @@
 #include <Python.h>
 #include <pybind11/embed.h>
 #include <pybind11/stl.h>
+#include <pybind11/typing.h>
 
 #ifdef LC_RESTORE_PYTHON_DEBUG_MACRO
 #pragma pop_macro("_DEBUG")

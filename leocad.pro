@@ -435,11 +435,13 @@ contains(CONFIG, python_close_test)|contains(CONFIG, python_bindings_test) {
 	contains(CONFIG, python_bindings_test) {
 		TARGET = leocad_python_bindings_test
 		SOURCES += tests/python_bindings_test.cpp
+		python_api.files = tools/python/export_api.py
+		python_api.base = tools/python
 		python_tests.files = tests/python_bindings.py tests/python_scene.mpd
 		python_tests.base = tests
 		python_examples.files = resources/python/compare_models.py resources/python/inventory.py resources/python/list_models.py
 		python_examples.base = resources/python
-		RESOURCES += python_tests python_examples
+		RESOURCES += python_api python_tests python_examples
 	} else {
 		TARGET = leocad_python_close_test
 		SOURCES += tests/python_close_test.cpp

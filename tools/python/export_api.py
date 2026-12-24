@@ -1,0 +1,77 @@
+"""Binding-test resource. Export the built-in API without reading live properties."""
+
+import json
+import re
+import types
+
+import leocad
+
+
+def signature(name, text):
+    """Refine type information erased by the native calling convention."""
+    text = text.replace("leocad.", "")
+    text = re.sub(r"\bself: \w+", "self", text)
+    text = text.replace("path: object", "path: str | PathLike[str]")
+    if name == "__exit__":
+        text = text.replace("exc_type: object", "exc_type: type[BaseException] | None")
+        text = text.replace("exc_value: object", "exc_value: BaseException | None")
+        text = text.replace("traceback: object", "traceback: TracebackType | None")
+    elif name == "__enter__":
+        text = text.replace("-> File", "-> Self")
+    elif name == "__eq__":
+        # Python's comparison protocol accepts unrelated objects via NotImplemented.
+        text = re.sub(r"arg0: \w+", "other: object, /", text)
+    elif name == "exit":
+        text = text.replace("-> None", "-> Never")
+    return text
+
+
+def overloads(name, doc):
+    """pybind11 includes the signature and per-overload help in __doc__."""
+    blocks = re.split(rf"(?m)^\d+\. (?={name}\()", doc or "")
+    if len(blocks) > 1:
+        blocks.pop(0)
+    for block in blocks:
+        header, _, description = block.strip().partition("\n")
+        if not header.startswith(name + "(") or ") -> " not in header:
+            raise ValueError(f"Missing signature for {name}")
+        yield dict(signature=signature(name, header), doc=description.strip())
+
+
+def describe(owner):
+    for name, member in vars(owner).items():
+        if name.startswith("_") and name not in {
+            "__version__", "__init__", "__enter__", "__exit__", "__eq__"
+        }:
+            continue
+        if name == "__init__" and isinstance(member, types.WrapperDescriptorType):
+            # Native-only handles have the default CPython tp_init wrapper.
+            continue
+        if isinstance(member, type):
+            if issubclass(member, Exception):
+                yield name, dict(kind="exception", doc=member.__doc__,
+                                 base=member.__base__.__name__, members=dict(describe(member)))
+            else:
+                # CPython's Py_TPFLAGS_BASETYPE is clear on pybind11 final classes.
+                yield name, dict(kind="class", doc=member.__doc__,
+                                 final=not member.__flags__ & (1 << 10),
+                                 members=dict(describe(member)))
+        elif isinstance(member, property):
+            _, _, annotation = member.fget.__doc__.partition(" -> ")
+            annotation = annotation.strip().replace("leocad.", "")
+            if owner is leocad.Light and name == "type":
+                annotation = 'Literal["point", "spot", "directional", "area"]'
+            yield name, dict(kind="property", doc=member.__doc__,
+                             type=annotation, readonly=member.fset is None)
+        elif callable(member):
+            yield name, dict(kind="function", overloads=list(overloads(name, member.__doc__)))
+        else:
+            doc = next((line for line in owner.__doc__.splitlines()
+                        if line.startswith(name + " ")), "")
+            yield name, dict(kind="constant", type=type(member).__name__, doc=doc)
+
+
+members = dict(describe(leocad))
+# The module help ends with one descriptive line for each constant.
+overview = leocad.__doc__.rsplit("\n\n", 1)[0]
+print(json.dumps(dict(doc=overview, members=members)))

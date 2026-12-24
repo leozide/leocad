@@ -1,7 +1,9 @@
 """Checks run in one persistent namespace across native document changes."""
 
+import io
 import json
 import os
+from contextlib import redirect_stdout
 from pathlib import Path
 from threading import Thread
 from unittest import TestCase
@@ -12,6 +14,23 @@ from leocad import (
     get_current_file, set_current_file,
 )
 
+
+def check_help():
+    output = io.StringIO()
+    with redirect_stdout(output):
+        help(leocad)
+        help(File)
+        help(File.open)
+        help(Piece.transform)
+    text = output.getvalue()
+    for phrase in ("Work with LeoCAD files", "API_VERSION is the version",
+                   "Create an untitled background file", "Load a background file",
+                   "Replace contents in place", "propagate exceptions",
+                   "Multiply (x, y, z, 1) on the left"):
+        assert phrase in text, (phrase, text)
+
+
+check_help()
 check = TestCase()
 assert get_current_file() is None
 with check.assertRaises(DocumentError):

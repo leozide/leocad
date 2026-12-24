@@ -3,7 +3,7 @@
 Use these in order in separate chats. Copy the common instructions and one
 numbered prompt. Each chat should start from the completed prerequisites.
 The [design](python-embedding-plan.md) defines the public API and behavior.
-Task 07 spans three separate chats. Run 07A, 07B and 07C in that order.
+Task 07 has four stages. Run 07A, 07B, 07C and 07D in that order.
 Each stage should leave the application buildable and its tests passing.
 
 ## Common instructions
@@ -245,11 +245,48 @@ Each stage should leave the application buildable and its tests passing.
 >    new signatures, lifetime rules, exceptions and cancellation behavior.
 >    Remove obsolete single-file usage. Run embedding, document, console,
 >    close and GUI tests plus Python-enabled and disabled builds. Report
->    the verified behavior before starting task 08.
+>    the verified behavior before starting task 07D.
+
+## 07D — Generate the API reference and external editor stub
+
+> Requires 07C. Read “Generated Python API reference and editor support”
+> in the design. Inspect common/python/, resources/python/leocad.pyi,
+> tests/python_bindings_test.cpp and docs/python-file-model.md. Preserve the
+> public API and its behavior. Leave editing operations to task 08.
+>
+> 1. Add concise Python docstrings at registration for the module, classes,
+>    exceptions, functions, constructors, methods and properties. Document
+>    constants and public protocols, including context management. Cover
+>    background versus displayed files, cancellation, errors, handle lifetime,
+>    units and matrix conventions. Verify help() in the embedded interpreter.
+> 2. Add an explicit export mode to the Python binding test executable. Use
+>    the real built-in leocad module. Inspect classes and descriptors without
+>    invoking properties or changing documents. Exclude implementation details.
+>    Prefer runtime signatures. Add focused type hints near the bindings for
+>    information lost through generic handles, tuples and overloads. Avoid
+>    maintaining a second inventory of the API or parsing C++ source.
+> 3. Provide a reproducible command under tools/python/ to generate both
+>    resources/python/leocad.pyi and docs/python-api.md from that export.
+>    Check in both outputs with a generated-file notice and regeneration
+>    instructions. Preserve the existing stub's typing precision, overloads,
+>    PEP 8 names, keyword and positional arguments, final classes, exception
+>    hierarchy and read-only properties. Include docstrings for editor hovers.
+>    Make the Markdown easy to navigate. Keep tutorials and examples separate.
+> 4. Test generation from absent outputs, byte-identical repeat runs, valid
+>    Python stub syntax, member parity, representative precise types and help
+>    text. Add a non-writing --check command suitable for CI. Prove it fails
+>    for missing or stale output and undocumented public members. Run an
+>    external type checker on example scripts if available. Keep generator
+>    dependencies out of normal builds and the shipped runtime.
+> 5. Document generation and verification commands, link the reference from
+>    the guide and explain using the standalone stub alongside scripts or
+>    through an editor's stub search path. Explain that the embedded module
+>    runs inside LeoCAD. Verify Python-enabled and disabled builds, binding,
+>    console and embedding tests. Report results and any type overrides.
 
 ## 08 — Add automatic undo and optional edit groups
 
-> Requires 07C. Inspect lc_model.cpp and lc_modelhistory.cpp. Separate
+> Requires 07D. Inspect lc_model.cpp and lc_modelhistory.cpp. Separate
 > property application from history ownership in SetObjectsProperty
 > without changing existing UI semantics. Start with Piece.color_code,
 > Camera.name and Light.name. Each standalone write that changes the model
@@ -266,7 +303,8 @@ Each stage should leave the application buildable and its tests passing.
 > for two writes to the same property, failure on the second write in both
 > modes, no-op edits, invalid values and save/reopen. Edit two files with
 > matching model names and verify undoing one leaves the other unchanged.
-> Run existing history tests and add a working recolor example and stubs.
+> Run existing history tests and add a working recolor example. Document the
+> bindings, regenerate the stub and reference and run the 07D check.
 
 ## 09 — Extend editing to transforms and object lifecycle
 
@@ -276,7 +314,8 @@ Each stage should leave the application buildable and its tests passing.
 > Add typed camera and light creation/removal methods and writable transforms.
 > Apply task 08's standalone and grouped undo rules to every mutation,
 > including a single add_piece call with multiple initial properties.
-> Document signatures in the design and stubs. Reuse native
+> Document the bindings, regenerate the stub and reference and run the
+> 07D check. Reuse native
 > validation and history. Define step and keyframe behavior explicitly.
 > Reject missing parts, cyclic submodels, invalid matrices and foreign
 > handles before mutation. Reject cross-file submodel references. Exercise
@@ -287,7 +326,10 @@ Each stage should leave the application buildable and its tests passing.
 
 ## 10 — Package and verify desktop releases
 
-> Requires 02 for staging and 06 for end-to-end tests. Implement
+> Requires 02 for staging, 06 for end-to-end tests and 07D for the editor
+> stub. Ship the matching standalone leocad.pyi alongside the examples in
+> a user-accessible location outside the runtime ZIP. Verify it matches the
+> generated artifact and document its installed path on each platform. Implement
 > tools/python/stage_python.py using only task 01's verified manifest.
 > Share it between development and release jobs. Update appveyor.yml,
 > tools/setup/leocad.nsi and tools/setup/appimage.sh. Follow the design's

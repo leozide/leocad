@@ -102,6 +102,9 @@ static bool lcPythonConsoleTest(lcApplication& Application, const QTemporaryDir&
 	Dock->setFloating(false);
 	Passed &= lcPythonCloseCheck(!Dock->isFloating() && gMainWindow->dockWidgetArea(Dock) == Qt::BottomDockWidgetArea,
 	                             "Console did not return to the bottom");
+	lcPythonConsoleSubmit(Dock, Input, QStringLiteral("help(leocad.File.open)"));
+	Passed &= lcPythonCloseCheck(Transcript->toPlainText().contains(QStringLiteral("Replace contents in place")),
+	                             "Console help did not display the bound method documentation");
 	lcPythonConsoleSubmit(Dock, Input, QStringLiteral("value = 41"));
 	lcPythonConsoleSubmit(Dock, Input, QStringLiteral("value + 1"));
 	lcPythonConsoleSubmit(Dock, Input, QStringLiteral("pasted_value = 17\nprint('paste-ok')\npasted_value + 1"));

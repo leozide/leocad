@@ -232,7 +232,7 @@ void lcThumbnailManager::PartLoadFailed(lcPieceData* PieceData)
 	}
 }
 
-void lcThumbnailManager::GeneratedMeshSettled(lcPieceData*)
+void lcThumbnailManager::GeneratedMeshSettled()
 {
 	std::vector<lcPartThumbnailId> Ready;
 

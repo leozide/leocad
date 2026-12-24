@@ -158,13 +158,14 @@ static bool lcPythonTestBindings(lcApplication& Application, const QString& Libr
 	if (!Run(QStringLiteral("check_untitled()")))
 		return false;
 
-	std::shared_ptr<Project> Loaded = Application.CreateProject();
+	const lcResult<std::shared_ptr<Project>> Loaded = Application.LoadProject(Mpd);
 
-	if (!Loaded->Load(Mpd))
+	if (!Loaded)
 		return false;
 
-	Project& File = *Loaded;
-	Application.SetProject(std::move(Loaded));
+	Project& File = *Loaded.value();
+	Application.SetProject(Loaded.value());
+
 	if (!Run(QStringLiteral("check_mpd()")))
 		return false;
 
@@ -248,17 +249,28 @@ static bool lcPythonTestBindings(lcApplication& Application, const QString& Libr
 			return false;
 	}
 
+	const auto Replace = [&Application](const QString& Path)
+	{
+		const lcResult<bool> Result = Application.ReplaceProject(Application.GetProject(), Path);
+		return Result && Result.value();
+	};
+
+	const lcResult<bool> Saved = Application.SaveProjectAs(Loaded.value(), Directory.filePath(QStringLiteral("saved.mpd")));
+
+	if (!Saved || !Saved.value() || !Run(QStringLiteral("assert document == get_current_file() and child.name")))
+		return false;
+
 	const QByteArray Layout = Gui ? gMainWindow->GetTabLayout() : QByteArray();
 	lcModel* Original = File.GetActiveModel();
 
 	if (!Run(QStringLiteral("alias = get_current_file(); before = alias.active_model")) ||
-	    Application.ReloadProject(Directory.filePath("missing.ldr")) || Application.ReloadProject(Invalid) ||
+	    Replace(Directory.filePath("missing.ldr")) || Replace(Invalid) ||
 	    lcGetActiveProject() != &File ||
-	    File.GetActiveModel() != Original || !File.IsModified() || (Gui && gMainWindow->GetTabLayout() != Layout) ||
+	    File.GetActiveModel() != Original || File.IsModified() || (Gui && gMainWindow->GetTabLayout() != Layout) ||
 	    !Run(QStringLiteral("assert before == document.active_model and before.name")))
 		return false;
 
-	if (!Application.ReloadProject(Single) || lcGetActiveProject() != &File || File.IsModified() ||
+	if (!Replace(Single) || lcGetActiveProject() != &File || File.IsModified() ||
 	    File.GetActiveModel() != File.GetMainModel() || File.GetMainModel()->GetProject() != &File ||
 	    File.HasFileChangedOnDisk() || File.GetEmbeddedData().size() != 1 ||
 	    File.FindEmbeddedData("unused.bin") != File.GetEmbeddedData().front() ||
@@ -266,7 +278,7 @@ static bool lcPythonTestBindings(lcApplication& Application, const QString& Libr
 		return false;
 
 	// Reload matching names and check the model piece index after candidate destruction.
-	if (!Application.ReloadProject(Mpd) || !Run(QStringLiteral("capture_scene()")) || !Application.ReloadProject(Mpd) ||
+	if (!Replace(Mpd) || !Run(QStringLiteral("capture_scene()")) || !Replace(Mpd) ||
 	    !File.GetEmbeddedData().empty() || File.FindEmbeddedData("unused.bin") || !Run(QStringLiteral("check_scene_expired()")))
 		return false;
 
@@ -337,11 +349,12 @@ static bool lcPythonTestBindings(lcApplication& Application, const QString& Libr
 		return false;
 
 	Application.SetProject(Application.CreateProject());
-	if (!Run(QStringLiteral("check_replacement()")) || !Run(QStringLiteral("capture_orphan()")))
+	if (!Run(QStringLiteral("check_replacement()")) || !Loaded.value()->Close() ||
+	    !Run(QStringLiteral("check_closed()")) || !Run(QStringLiteral("capture_orphan()")))
 		return false;
 
 	Application.SetProject(Application.CreateProject());
-	if (!Run(QStringLiteral("check_orphan()")) || !Application.ReloadProject(Mpd) ||
+	if (!Run(QStringLiteral("check_orphan()")) || !Replace(Mpd) ||
 	    !Run(QStringLiteral("capture_worker_file()")))
 		return false;
 

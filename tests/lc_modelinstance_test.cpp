@@ -120,6 +120,11 @@ private slots:
 		QCoreApplication::sendPostedEvents(nullptr, QEvent::User + 1);
 	}
 
+	void ProjectOperations_data();
+	void ProjectOperations();
+	void ProjectPrompts();
+	void ProjectWatcherSwitch();
+	void ProjectSynthNotifications();
 	void TransformSampling();
 	void CameraParameterSampling();
 	void ConnectionCompatibility();
@@ -3245,6 +3250,7 @@ void lcModelInstanceTests::AssetUpdateThrottle()
 	public:
 		using lcMainWindow::CreateStatusBar;
 		using lcMainWindow::mAssetUpdateScheduled;
+		using lcMainWindow::mStatusRequiredAssets;
 	};
 	struct ScopedProject
 	{
@@ -3268,6 +3274,7 @@ void lcModelInstanceTests::AssetUpdateThrottle()
 	QVERIFY(Library->Load(Directory.path(), false, false));
 	lcPieceDataRef Piece = Library->AcquirePieceData("throttle.dat", nullptr, lcAcquirePieceDataFlag::None);
 	QVERIFY(Piece);
+	Window.mStatusRequiredAssets.insert(Piece.Get());
 	Library->RequestPieceDataLoad(Piece.Get(), lcLoadPriority::Normal);
 	QVERIFY(Window.mAssetUpdateScheduled);
 	QSignalSpy Loaded(Library, &lcPiecesLibrary::PartLoaded);
@@ -7267,14 +7274,14 @@ void lcModelInstanceTests::RepeatedInstances()
 		Mesh->mBoundingBox.Min.x += 400.0f;
 		Mesh->mBoundingBox.Max.x += 400.0f;
 		Leaf->mPieceData->SetMesh(Mesh);
-		Library->NotifyAssetStatusChanged();
+		emit Library->AssetStatusChanged(Leaf->mPieceData.Get());
 		QTRY_COMPARE(A->GetPieceData()->GetBoundingBox().Max.x, 940.0f);
 		CheckInstanceAt(1630, true, 400.0f);
 
 		Mesh = new lcMesh;
 		Mesh->CreateBox();
 		Leaf->mPieceData->SetMesh(Mesh);
-		Library->NotifyAssetStatusChanged();
+		emit Library->AssetStatusChanged(Leaf->mPieceData.Get());
 		QTRY_COMPARE(A->GetPieceData()->GetBoundingBox().Max.x, 600.0f);
 		CheckInstanceAt(1230, true);
 	}
@@ -9177,6 +9184,599 @@ void lcModelInstanceTests::InterfaceTransforms()
 
 	Scene.End();
 	QVERIFY(Framebuffer.release());
+}
+
+void lcModelInstanceTests::ProjectOperations_data()
+{
+	QTest::addColumn<bool>("Gui");
+	QTest::newRow("without-window") << false;
+	QTest::newRow("with-window") << true;
+}
+
+void lcModelInstanceTests::ProjectOperations()
+{
+	QFETCH(bool, Gui);
+	QTemporaryDir Directory;
+	QVERIFY(Directory.isValid());
+
+	struct RestoreDirectory
+	{
+		QString Path = QDir::currentPath();
+		~RestoreDirectory() { QDir::setCurrent(Path); }
+	} Restore;
+
+	const QDir Root(QDir(Directory.path()).canonicalPath());
+	QVERIFY(Root.mkdir("first"));
+	QVERIFY(Root.mkdir("second"));
+	QVERIFY(Root.mkdir("decoy"));
+	const QString Name = QStringLiteral("\u6a21\u578b.mpd");
+	const QString Copy = QStringLiteral("copy.mpd");
+	const QByteArray Contents = "0 FILE Main.ldr\n0 Main\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 local.ldr\n0 FILE Sub.ldr\n0 Child\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 local.ldr\n";
+	const auto Write = [](const QString& Path, const QByteArray& Data)
+	{
+		QFile File(Path);
+		return File.open(QIODevice::WriteOnly) && File.write(Data) == Data.size();
+	};
+	const auto Read = [](const QString& Path)
+	{
+		QFile File(Path);
+		return File.open(QIODevice::ReadOnly) ? File.readAll() : QByteArray();
+	};
+	const auto Success = [](const lcResult<bool>& Result)
+	{
+		if (!Result)
+			qWarning() << Result.error();
+
+		return Result && Result.value();
+	};
+
+	const QDir First(Root.filePath("first"));
+	const QDir Second(Root.filePath("second"));
+	const QDir Decoy(Root.filePath("decoy"));
+	QVERIFY(Write(First.filePath(Name), Contents));
+	QVERIFY(Write(Second.filePath(Name), Contents));
+	QVERIFY(Write(First.filePath("local.ldr"), "0 First asset\n"));
+	QVERIFY(Write(Second.filePath("local.ldr"), "0 Second asset\n"));
+	QVERIFY(Write(Decoy.filePath(Name), "original decoy"));
+	QVERIFY(Write(Decoy.filePath(Copy), "copy decoy"));
+	QVERIFY(Write(Second.filePath("invalid.ldr"), "0 !DATA data.bin\n0 !: YQ==\n"));
+
+	lcLoadDefaultColors(lcStudStyle::Plain);
+	lcScopedTestProject RestoreProject(nullptr);
+	class TestWindow : public lcMainWindow
+	{
+	public:
+		using lcMainWindow::mAssetUpdateScheduled;
+	};
+	std::unique_ptr<TestWindow> Window;
+
+	if (Gui)
+	{
+		Window = std::make_unique<TestWindow>();
+		Window->CreateWidgets();
+	}
+
+	const lcResult<std::shared_ptr<Project>> FirstLoad = gApplication->LoadProject(First.filePath(Name));
+	QVERIFY(FirstLoad);
+	const std::shared_ptr<Project> A = FirstLoad.value();
+	QVERIFY(Success(gApplication->ActivateProject(A)));
+	lcModel* Main = A->GetMainModel();
+	lcPiece* Piece = Main->GetPieces().front().get();
+	Main->SetObjectsProperty({ Piece }, lcObjectPropertyId::PieceColor, lcGetColorIndex(2));
+	QVERIFY(A->IsModified());
+	const quint64 History = Main->GetCurrentHistoryRevision();
+	const QByteArray Layout = Gui ? Window->GetTabLayout() : QByteArray();
+	const QString Title = Gui ? Window->windowFilePath() : QString();
+	const std::array<QString, 4> Recent = Gui ? Window->GetRecentFiles() : std::array<QString, 4>();
+	QVERIFY(A->IsWatchingFile());
+	QVERIFY(!A->Close());
+	QVERIFY(Success(gApplication->ActivateProject(A)));
+
+	int Dialogs = 0;
+	QTimer Guard;
+	connect(&Guard, &QTimer::timeout, [&]()
+	{
+		if (QDialog* Dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget()))
+		{
+			Dialogs++;
+			Dialog->reject();
+		}
+	});
+	Guard.start(10);
+
+	if (Gui)
+		QTRY_VERIFY(!Window->mAssetUpdateScheduled);
+
+	QVERIFY(!gApplication->LoadProject(QString()));
+	QVERIFY(!gApplication->LoadProject(QStringLiteral("bad\0name")));
+	QVERIFY(!gApplication->LoadProject(Second.filePath("invalid.ldr")));
+	const std::shared_ptr<Project> Empty = gApplication->CreateProject();
+	QVERIFY(!gApplication->SaveProject(Empty));
+	QVERIFY(Empty->Close());
+	QVERIFY(QDir::setCurrent(Second.path()));
+	const lcResult<std::shared_ptr<Project>> Loaded = gApplication->LoadProject(Name);
+	QVERIFY(Loaded);
+	const std::shared_ptr<Project> B = Loaded.value();
+	const std::shared_ptr<Project> Alias = B;
+	QVERIFY(!B->IsWatchingFile());
+	QCOMPARE(B->GetFileName(), Second.filePath(Name));
+	QVERIFY(QDir::setCurrent(Decoy.path()));
+	lcModel* Original = B->GetMainModel();
+	lcPieceData* Local = Original->GetPieces().front()->mPieceData.Get();
+	QVERIFY(Local != Piece->mPieceData.Get());
+	QVERIFY(Local->IsProject() && Piece->mPieceData->IsProject());
+	QCOMPARE(Local->GetProject()->GetFileName(), Second.filePath("local.ldr"));
+	QCOMPARE(Piece->mPieceData->GetProject()->GetFileName(), First.filePath("local.ldr"));
+	B->SetActiveModel(1, true);
+	QCOMPARE(B->GetActiveModel(), B->GetModels()[1].get());
+	Original->SetObjectsProperty({ Original->GetPieces().front().get() }, lcObjectPropertyId::PieceColor, lcGetColorIndex(1));
+	QVERIFY(B->IsModified());
+	Original->UndoAction();
+	QVERIFY(!B->IsModified());
+	Original->RedoAction();
+	QVERIFY(B->IsModified());
+	Original->SetDescription("edited after relative open");
+	QVERIFY(!gApplication->ReplaceProject(B, Second.filePath(Name)));
+	QVERIFY(!gApplication->SaveProjectAs(B, Second.filePath("absent/failed.ldr")));
+	QVERIFY(!gApplication->SaveProjectAs(B, "bad.LCD"));
+	QVERIFY(B->IsModified());
+	QCOMPARE(B->GetFileName(), Second.filePath(Name));
+	QVERIFY(Success(gApplication->SaveProject(B)));
+	QVERIFY(Read(Second.filePath(Name)).contains("edited after relative open"));
+	QCOMPARE(Read(Decoy.filePath(Name)), QByteArray("original decoy"));
+	QVERIFY(!gApplication->ReplaceProject(B, Second.filePath("invalid.ldr")));
+	QCOMPARE(Alias->GetMainModel(), Original);
+	QCOMPARE(Alias->GetActiveModel(), B->GetModels()[1].get());
+	QVERIFY(QDir::setCurrent(Second.path()));
+	QVERIFY(Success(gApplication->ReplaceProject(Alias, Name)));
+	QVERIFY(QDir::setCurrent(Decoy.path()));
+	QVERIFY(B->GetMainModel() != Original);
+	QCOMPARE(B->GetActiveModel(), B->GetMainModel());
+	lcModel* Replaced = B->GetMainModel();
+	Replaced->SetDescription("edited after relative replacement");
+	QVERIFY(Success(gApplication->SaveProject(B)));
+	QVERIFY(Read(Second.filePath(Name)).contains("edited after relative replacement"));
+	QCOMPARE(Read(Decoy.filePath(Name)), QByteArray("original decoy"));
+	QVERIFY(QDir::setCurrent(First.path()));
+	QVERIFY(Success(gApplication->SaveProjectAs(Alias, Copy)));
+	QVERIFY(QDir::setCurrent(Decoy.path()));
+	QCOMPARE(B->GetFileName(), First.filePath(Copy));
+	QCOMPARE(B->GetMainModel(), Replaced);
+	Local = Replaced->GetPieces().front()->mPieceData.Get();
+	QVERIFY(Local->IsProject());
+	QCOMPARE(Local->GetProject()->GetFileName(), First.filePath("local.ldr"));
+	QVERIFY(Local != Piece->mPieceData.Get());
+	Replaced->SetDescription("edited after relative save as");
+	QVERIFY(Success(gApplication->SaveProject(B)));
+	QVERIFY(Read(First.filePath(Copy)).contains("edited after relative save as"));
+	QCOMPARE(Read(Decoy.filePath(Copy)), QByteArray("copy decoy"));
+	QVERIFY(!B->IsWatchingFile());
+	B->MarkAsModified();
+	QVERIFY(B->Close());
+	QVERIFY(Alias->IsClosed() && !Alias->GetMainModel() && !Alias->GetActiveModel());
+	QVERIFY(Alias->GetModels().empty() && !Alias->IsWatchingFile());
+	QVERIFY(Alias->Close());
+	QVERIFY(!gApplication->SaveProject(Alias));
+	QVERIFY(!gApplication->SaveProjectAs(B, Copy));
+	QVERIFY(!gApplication->ReplaceProject(Alias, Name));
+	QVERIFY(!gApplication->ActivateProject(B));
+	if (Gui)
+		QVERIFY(!Window->mAssetUpdateScheduled);
+
+	QCOMPARE(Dialogs, 0);
+	QCOMPARE(lcGetActiveProject(), A.get());
+	QCOMPARE(A->GetActiveModel(), Main);
+	QCOMPARE(Main->GetCurrentHistoryRevision(), History);
+	QVERIFY(A->IsModified() && A->IsWatchingFile());
+	QCOMPARE(Read(First.filePath(Name)), Contents);
+
+	if (Gui)
+	{
+		QCOMPARE(Window->GetTabLayout(), Layout);
+		QCOMPARE(Window->windowFilePath(), Title);
+		QVERIFY(Window->isWindowModified());
+		QVERIFY(Window->GetRecentFiles() == Recent);
+		QCOMPARE(Recent.front(), First.filePath(Name));
+	}
+	else
+	{
+		QVERIFY(!gApplication->ActivateProject(gApplication->CreateProject()));
+		QVERIFY(!gApplication->ReplaceProject(A, Second.filePath(Name)));
+	}
+
+	Guard.stop();
+
+	if (Gui)
+	{
+		// Editing a different model affects the project, but the editor still undoes Main.
+		const QString UndoText = Window->mActions[LC_EDIT_UNDO]->text();
+		lcModel* Child = A->GetModels()[1].get();
+		Child->InsertStepAction(1);
+		QVERIFY(Child->IsModified());
+		QCOMPARE(Window->mActions[LC_EDIT_UNDO]->text(), UndoText);
+		Child->UndoAction();
+		QCOMPARE(Window->mActions[LC_EDIT_UNDO]->text(), UndoText);
+		QVERIFY(!Window->mActions[LC_EDIT_REDO]->isEnabled());
+
+		// Leave the outgoing project owned only by the application.
+		{
+			const lcResult<std::shared_ptr<Project>> Temporary = gApplication->LoadProject(Second.filePath(Name));
+			QVERIFY(Temporary);
+			gApplication->SetProject(Temporary.value());
+			Window->SetInsertPieceData(Temporary.value()->GetModels()[1]->GetPieceData());
+			QVERIFY(Window->GetInsertPieceData());
+		}
+		gApplication->SetProject(A);
+		QVERIFY(!Window->GetInsertPieceData());
+	}
+}
+
+void lcModelInstanceTests::ProjectWatcherSwitch()
+{
+	struct RestoreDialogs
+	{
+		bool NonNative = QApplication::testAttribute(Qt::AA_DontUseNativeDialogs);
+		~RestoreDialogs() { QApplication::setAttribute(Qt::AA_DontUseNativeDialogs, NonNative); }
+	} Restore;
+
+	QApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
+	QTemporaryDir Directory;
+	const QString First = Directory.filePath("first.ldr");
+	const QString Second = Directory.filePath("second.ldr");
+	const auto Write = [](const QString& Path, const QByteArray& Data)
+	{
+		QFile File(Path);
+		return File.open(QIODevice::WriteOnly) && File.write(Data) == Data.size();
+	};
+	QVERIFY(Write(First, "0 First\n"));
+	QVERIFY(Write(Second, "0 Second\n"));
+
+	lcLoadDefaultColors(lcStudStyle::Plain);
+	lcScopedTestProject RestoreProject(nullptr);
+	lcMainWindow Window;
+	Window.CreateWidgets();
+	const lcResult<std::shared_ptr<Project>> A = gApplication->LoadProject(First);
+	const lcResult<std::shared_ptr<Project>> B = gApplication->LoadProject(Second);
+	QVERIFY(A && B);
+	gApplication->SetProject(A.value());
+	QVERIFY(Write(First, "0 Changed A\n"));
+	QVERIFY(Write(Second, "0 Changed B\n"));
+
+	QPointer<QMessageBox> FirstPrompt;
+	QTimer Responder;
+	int Questions = 0;
+	connect(&Responder, &QTimer::timeout, [&]()
+	{
+		QMessageBox* Box = qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
+
+		if (!Box)
+			return;
+
+		if (Box == FirstPrompt)
+		{
+			if (Questions == 2)
+				Box->button(QMessageBox::No)->click();
+
+			return;
+		}
+
+		Questions++;
+
+		if (Questions == 1)
+		{
+			FirstPrompt = Box;
+			gApplication->SetProject(B.value());
+			QTimer::singleShot(2000, Box, &QDialog::reject);
+			return;
+		}
+
+		Box->button(QMessageBox::No)->click();
+	});
+	Responder.start(10);
+
+	QTRY_VERIFY(B.value()->IsModified());
+	QCOMPARE(Questions, 2);
+	QVERIFY(!B.value()->HasFileChangedOnDisk());
+	QVERIFY(A.value()->HasFileChangedOnDisk());
+	gApplication->SetProject(A.value());
+	QTRY_VERIFY(A.value()->IsModified());
+	QCOMPARE(Questions, 3);
+	QVERIFY(!A.value()->HasFileChangedOnDisk());
+}
+
+void lcModelInstanceTests::ProjectSynthNotifications()
+{
+	class TestWindow : public lcMainWindow
+	{
+	public:
+		using lcMainWindow::mAssetUpdateScheduled;
+	};
+
+	QTemporaryDir Directory;
+	QVERIFY(QDir(Directory.path()).mkpath("parts"));
+	QVERIFY(QDir(Directory.path()).mkpath("p"));
+	QFile Part(Directory.filePath("parts/73590a.dat"));
+	QVERIFY(Part.open(QIODevice::WriteOnly));
+	Part.write("0 Flexible hose\n3 16 0 0 0 1 0 0 0 1 0\n");
+	Part.close();
+	QFile File(Directory.filePath("model.ldr"));
+	QVERIFY(File.open(QIODevice::WriteOnly));
+	File.write("0 Model\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 73590a.dat\n");
+	File.close();
+
+	lcScopedTestProject RestoreProject(nullptr);
+	lcPiecesLibrary* Library = lcGetPiecesLibrary();
+	QVERIFY(Library->Load(Directory.path(), false, false));
+	TestWindow Window;
+	Window.CreateWidgets();
+	const lcResult<std::shared_ptr<Project>> A = gApplication->LoadProject(File.fileName());
+	const lcResult<std::shared_ptr<Project>> B = gApplication->LoadProject(File.fileName());
+	QVERIFY(A && B);
+	gApplication->SetProject(A.value());
+	const std::vector<lcPiece*> Active = A.value()->GetRequiredSynthPieces();
+	const std::vector<lcPiece*> Background = B.value()->GetRequiredSynthPieces();
+	QCOMPARE(Active.size(), size_t(1));
+	QCOMPARE(Background.size(), size_t(1));
+	QCOMPARE(Active.front()->mPieceData.Get(), Background.front()->mPieceData.Get());
+	A.value()->GetMainModel()->WaitForAssets();
+	B.value()->GetMainModel()->WaitForAssets();
+	QCoreApplication::sendPostedEvents(nullptr, QEvent::User + 1);
+	QTRY_VERIFY(!Window.mAssetUpdateScheduled);
+
+	std::vector<const lcPiece*> Settled;
+	connect(Library, &lcPiecesLibrary::GeneratedMeshSettled, &Window, [&](const lcPiece* Piece) { Settled.push_back(Piece); });
+	for (lcPiece* Piece : { Background.front(), Active.front() })
+	{
+		Piece->SetControlPoints(Piece->GetControlPoints());
+		QVERIFY(Piece->IsGeneratedMeshPending());
+		Library->WaitForSynthMeshes({ Piece });
+		QVERIFY(!Piece->IsGeneratedMeshPending());
+		QVERIFY(!Window.mAssetUpdateScheduled);
+		QCoreApplication::sendPostedEvents(nullptr, QEvent::User + 1);
+		QCOMPARE(Settled.size(), size_t(1));
+		QCOMPARE(Settled.front(), Piece);
+		QCOMPARE(Window.mAssetUpdateScheduled, Piece == Active.front());
+		Settled.clear();
+	}
+}
+
+void lcModelInstanceTests::ProjectPrompts()
+{
+	QTemporaryDir Directory;
+	QVERIFY(Directory.isValid());
+
+	struct RestoreSettings
+	{
+		QString Path = QDir::currentPath();
+		bool NonNative = QApplication::testAttribute(Qt::AA_DontUseNativeDialogs);
+		~RestoreSettings()
+		{
+			QDir::setCurrent(Path);
+			QApplication::setAttribute(Qt::AA_DontUseNativeDialogs, NonNative);
+		}
+	} Restore;
+
+	QApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
+	const QDir Root(QDir(Directory.path()).canonicalPath());
+	QVERIFY(Root.mkdir("other"));
+	QVERIFY(QDir::setCurrent(Root.path()));
+	const QString First = Root.filePath("first.ldr");
+	const QString Second = Root.filePath("second.ldr");
+	const QString Unexpected = Root.filePath("unexpected.ldr");
+	const auto Write = [](const QString& Path, const QByteArray& Data)
+	{
+		QFile File(Path);
+		return File.open(QIODevice::WriteOnly) && File.write(Data) == Data.size();
+	};
+	const auto Read = [](const QString& Path)
+	{
+		QFile File(Path);
+		return File.open(QIODevice::ReadOnly) ? File.readAll() : QByteArray();
+	};
+	const auto Success = [](const lcResult<bool>& Result) { return Result && Result.value(); };
+	const auto Cancelled = [](const lcResult<bool>& Result) { return Result && !Result.value(); };
+	QVERIFY(Write(First, "0 First\n"));
+	QVERIFY(Write(Second, "0 Second\n"));
+	QVERIFY(Write(Root.filePath("other/second.ldr"), "0 Decoy\n"));
+
+	lcLoadDefaultColors(lcStudStyle::Plain);
+	lcScopedTestProject RestoreProject(nullptr);
+	lcMainWindow Window;
+	Window.CreateWidgets();
+	const lcResult<std::shared_ptr<Project>> FirstLoad = gApplication->LoadProject(First);
+	const lcResult<std::shared_ptr<Project>> SecondLoad = gApplication->LoadProject(Second);
+	QVERIFY(FirstLoad && SecondLoad);
+	const std::shared_ptr<Project> A = FirstLoad.value();
+	const std::shared_ptr<Project> B = SecondLoad.value();
+	QVERIFY(Success(gApplication->ActivateProject(A)));
+	A->GetMainModel()->SetDescription("Unsaved");
+	A->MarkAsModified();
+	const QByteArray Layout = Window.GetTabLayout();
+	const std::array<QString, 4> Recent = Window.GetRecentFiles();
+	lcModel* Original = A->GetMainModel();
+
+	int Questions = 0;
+	int FileDialogs = 0;
+	QMessageBox::StandardButton Answer = QMessageBox::Cancel;
+	std::function<void()> DuringQuestion;
+	std::function<void(QFileDialog*)> DuringSave;
+	QTimer Responder;
+	connect(&Responder, &QTimer::timeout, [&]()
+	{
+		QWidget* Modal = QApplication::activeModalWidget();
+
+		if (QMessageBox* Box = qobject_cast<QMessageBox*>(Modal))
+		{
+			Questions++;
+
+			if (DuringQuestion)
+				DuringQuestion();
+
+			if (QAbstractButton* Button = Box->button(Answer))
+				Button->click();
+			else
+				Box->reject();
+		}
+		else if (QFileDialog* Dialog = qobject_cast<QFileDialog*>(Modal))
+		{
+			FileDialogs++;
+
+			if (DuringSave)
+				DuringSave(Dialog);
+			else
+				Dialog->reject();
+		}
+	});
+	Responder.start(10);
+
+	QVERIFY(Success(gApplication->ActivateProject(A)));
+	QCOMPARE(Questions, 0);
+	QVERIFY(Cancelled(gApplication->ActivateProject(B)));
+	QCOMPARE(Questions, 1);
+	QVERIFY(Cancelled(gApplication->ReplaceProject(A, Second)));
+	QCOMPARE(Questions, 2);
+	QCOMPARE(lcGetActiveProject(), A.get());
+	QCOMPARE(A->GetMainModel(), Original);
+	QVERIFY(Window.GetRecentFiles() == Recent);
+	QCOMPARE(Window.GetTabLayout(), Layout);
+	QVERIFY(A->IsModified() && A->IsWatchingFile() && !B->IsWatchingFile());
+
+	// A nested switch must not redirect the user's approval to the new project.
+	Answer = QMessageBox::Yes;
+	DuringQuestion = [&]() { gApplication->SetProject(B); };
+	QVERIFY(!gApplication->ReplaceProject(gApplication->GetProject(), Second));
+	QCOMPARE(lcGetActiveProject(), B.get());
+	QCOMPARE(Read(First), QByteArray("0 First\n"));
+	QCOMPARE(Read(Second), QByteArray("0 Second\n"));
+	QVERIFY(A->IsModified() && !A->IsWatchingFile() && B->IsWatchingFile());
+	gApplication->SetProject(A);
+	const std::shared_ptr<Project> Closing = gApplication->CreateProject();
+	Answer = QMessageBox::No;
+	DuringQuestion = [&]() { QVERIFY(Closing->Close()); };
+	QVERIFY(!gApplication->ActivateProject(Closing));
+	QCOMPARE(lcGetActiveProject(), A.get());
+
+	// A nested save changes the file revision while preserving the project pointer.
+	DuringQuestion = [&]() { QVERIFY(Success(gApplication->SaveProject(A))); };
+	QVERIFY(!gApplication->ActivateProject(B));
+	QCOMPARE(lcGetActiveProject(), A.get());
+	QVERIFY(!A->IsModified());
+	A->GetMainModel()->SetDescription("Saved before switch");
+	A->MarkAsModified();
+	DuringQuestion = nullptr;
+	QVERIFY(Success(gApplication->ActivateProject(B)));
+	QVERIFY(A->IsModified() && !A->IsWatchingFile() && B->IsWatchingFile());
+	QVERIFY(Success(gApplication->ActivateProject(A)));
+	QCOMPARE(A->GetMainModel(), Original);
+	QCOMPARE(Window.GetCurrentTabModel(), Original);
+	Answer = QMessageBox::Yes;
+	Questions = 0;
+	QVERIFY(Success(gApplication->ActivateProject(B)));
+	QCOMPARE(Questions, 1);
+	QVERIFY(!A->IsModified() && !A->IsWatchingFile() && B->IsWatchingFile());
+	QVERIFY(Read(First).contains("Saved before switch"));
+
+	// Changing the working directory in a prompt cannot redirect a relative open.
+	QVERIFY(Success(gApplication->ActivateProject(A)));
+	A->MarkAsModified();
+	Answer = QMessageBox::No;
+	DuringQuestion = [&]() { QVERIFY(QDir::setCurrent(Root.filePath("other"))); };
+	QVERIFY(Success(gApplication->ReplaceProject(A, "second.ldr")));
+	DuringQuestion = nullptr;
+	QCOMPARE(A->GetFileName(), Second);
+	QCOMPARE(Window.GetRecentFiles().front(), Second);
+	QCOMPARE(A->GetMainModel()->GetProperties().mDescription, QString("Second"));
+	A->GetMainModel()->SetDescription("After prompt");
+	QVERIFY(Success(gApplication->SaveProject(A)));
+	QVERIFY(Read(Second).contains("After prompt"));
+	QCOMPARE(Read(Root.filePath("other/second.ldr")), QByteArray("0 Decoy\n"));
+
+	// B's watcher was detached during the write. Reactivation must recheck disk state.
+	Questions = 0;
+	Answer = QMessageBox::Yes;
+	QVERIFY(Success(gApplication->ActivateProject(B)));
+	QTRY_COMPARE(Questions, 1);
+	QCOMPARE(B->GetMainModel()->GetProperties().mDescription, QString("After prompt"));
+	QVERIFY(!A->IsWatchingFile() && B->IsWatchingFile());
+
+	// Failed save during activation is an error, not a cancelled switch.
+	QVERIFY(QFile::remove(Second));
+	QVERIFY(Root.mkdir("second.ldr"));
+	B->MarkAsModified();
+	const lcResult<bool> FailedSave = gApplication->ActivateProject(A);
+	QVERIFY(!FailedSave && !FailedSave.error().isEmpty());
+	QCOMPARE(lcGetActiveProject(), B.get());
+	QVERIFY(B->IsModified());
+
+	const std::shared_ptr<Project> Untitled = gApplication->CreateProject();
+	gApplication->SetProject(Untitled);
+	Untitled->MarkAsModified();
+	Questions = 0;
+	QVERIFY(Cancelled(gApplication->ActivateProject(A)));
+	QCOMPARE(Questions, 1);
+	QCOMPARE(FileDialogs, 1);
+	QCOMPARE(lcGetActiveProject(), Untitled.get());
+	QVERIFY(Untitled->IsModified() && Untitled->GetFileName().isEmpty());
+
+	DuringSave = [&](QFileDialog* Dialog)
+	{
+		gApplication->SetProject(A);
+		Dialog->selectFile(Unexpected);
+		QMetaObject::invokeMethod(Dialog, "done", Q_ARG(int, int(QDialog::Accepted)));
+	};
+	QVERIFY(!gApplication->SaveProject(gApplication->GetProject()));
+	QCOMPARE(FileDialogs, 2);
+	QCOMPARE(lcGetActiveProject(), A.get());
+	QVERIFY(!QFileInfo::exists(Unexpected));
+	QVERIFY(Untitled->IsModified() && Untitled->GetFileName().isEmpty());
+
+	// Reloading a conflict must never save over the external edit first.
+	const lcResult<std::shared_ptr<Project>> Conflict = gApplication->LoadProject(First);
+	QVERIFY(Conflict);
+	gApplication->SetProject(Conflict.value());
+	Conflict.value()->GetMainModel()->SetDescription("Local edit");
+	Conflict.value()->MarkAsModified();
+	const QByteArray External("0 External edit\n");
+	Questions = 0;
+	Answer = QMessageBox::Discard;
+	QVERIFY(Write(First, External));
+	QTRY_COMPARE(Questions, 1);
+	QCOMPARE(Read(First), External);
+	QCOMPARE(Conflict.value()->GetMainModel()->GetProperties().mDescription, QString("External edit"));
+	QVERIFY(!Conflict.value()->IsModified());
+
+	lcModel* Local = Conflict.value()->GetMainModel();
+	Local->SetDescription("Keep me");
+	Conflict.value()->MarkAsModified();
+	Answer = QMessageBox::No;
+	QVERIFY(Window.ProjectFileChanged(Conflict.value()));
+	QCOMPARE(Conflict.value()->GetMainModel(), Local);
+	QVERIFY(Conflict.value()->IsModified());
+	QCOMPARE(Read(First), External);
+
+	Answer = QMessageBox::Save;
+	DuringSave = nullptr;
+	QVERIFY(!Window.ProjectFileChanged(Conflict.value()));
+	QCOMPARE(Conflict.value()->GetFileName(), First);
+	QVERIFY(Conflict.value()->IsModified());
+
+	QString Destination = First;
+	DuringSave = [&](QFileDialog* Dialog)
+	{
+		Dialog->setOption(QFileDialog::DontConfirmOverwrite);
+		Dialog->findChild<QLineEdit*>("fileNameEdit")->setText(Destination);
+		QMetaObject::invokeMethod(Dialog, "accept");
+	};
+	QVERIFY(!Window.ProjectFileChanged(Conflict.value()));
+	QVERIFY(Conflict.value()->IsModified());
+	QCOMPARE(Read(First), External);
+
+	Destination = Root.filePath("copy.ldr");
+	QVERIFY(Window.ProjectFileChanged(Conflict.value()));
+	QCOMPARE(Conflict.value()->GetFileName(), Destination);
+	QVERIFY(!Conflict.value()->IsModified());
+	QVERIFY(Read(Destination).contains("Keep me"));
+	QCOMPARE(Read(First), External);
 }
 
 void lcModelInstanceTests::TransformSampling()

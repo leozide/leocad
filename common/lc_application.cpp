@@ -344,9 +344,6 @@ void lcApplication::AttachProject()
 
 	mProject->UpdateFileWatcher();
 
-	if (gMainWindow)
-		gMainWindow->ScheduleAssetUpdate();
-
 	if (gMainWindow && !mProject->GetTabLayout().isEmpty())
 		gMainWindow->RestoreTabLayout(mProject->GetTabLayout());
 	else
@@ -385,7 +382,7 @@ void lcApplication::SetProject(std::shared_ptr<Project> NewProject)
 {
 	Q_ASSERT(QThread::currentThread() == thread());
 
-	if (NewProject == mProject)
+	if (NewProject == mProject || (NewProject && NewProject->IsClosed()))
 		return;
 
 	DetachProject();
@@ -400,24 +397,212 @@ void lcApplication::SetProject(std::shared_ptr<Project> NewProject)
 	AttachProject();
 }
 
-lcResult<void> lcApplication::ReloadProject(const QString& FileName)
+lcResult<QString> lcApplication::ResolveProjectPath(const QString& FileName)
+{
+	if (FileName.isEmpty() || FileName.contains(QChar::Null))
+		return lcUnexpected(tr("Invalid project file name."));
+
+	return QFileInfo(FileName).absoluteFilePath();
+}
+
+lcResult<std::shared_ptr<Project>> lcApplication::LoadProject(const QString& FileName)
+{
+	Q_ASSERT(QThread::currentThread() == thread());
+	const lcResult<QString> Path = ResolveProjectPath(FileName);
+
+	if (!Path)
+		return lcUnexpected(Path.error());
+
+	return LoadProjectFromAbsolutePath(Path.value());
+}
+
+lcResult<std::shared_ptr<Project>> lcApplication::LoadProjectFromAbsolutePath(const QString& Path)
+{
+	std::shared_ptr<Project> Candidate = CreateProject();
+	const lcResult<void> Result = Candidate->Load(Path);
+
+	if (!Result)
+		return lcUnexpected(Result.error());
+
+	return Candidate;
+}
+
+lcResult<bool> lcApplication::ConfirmSave(std::shared_ptr<Project> Target)
 {
 	Q_ASSERT(QThread::currentThread() == thread());
 
-	if (!mProject)
-		return lcUnexpected(tr("There is no active project to reload."));
+	if (!Target || Target != mProject || Target->IsClosed())
+		return lcUnexpected(tr("The project is no longer active."));
 
-	Project Candidate;
-	const lcResult<void> Result = Candidate.Load(FileName);
+	if (!Target->IsModified())
+		return true;
+
+	if (!gMainWindow)
+		return lcUnexpected(tr("Save the modified project before continuing."));
+
+	const quint64 Revision = Target->GetFileRevision();
+	const QMessageBox::StandardButton Answer = gMainWindow->AskSaveChanges(*Target);
+
+	if (!Target->IsActiveRevision(Revision))
+		return lcUnexpected(tr("The project changed while the dialog was open."));
+
+	if (Answer == QMessageBox::Yes)
+		return SaveProject(Target);
+
+	return Answer == QMessageBox::No;
+}
+
+lcResult<bool> lcApplication::ActivateProject(std::shared_ptr<Project> Target)
+{
+	Q_ASSERT(QThread::currentThread() == thread());
+
+	if (!Target || Target->IsClosed() || Target->IsPreview())
+		return lcUnexpected(tr("The project is unavailable."));
+
+	if (Target == mProject)
+		return true;
+
+	if (mProject)
+	{
+		const quint64 Revision = Target->GetFileRevision();
+		const lcResult<bool> Result = ConfirmSave(mProject);
+
+		if (!Result || !Result.value())
+			return Result;
+
+		if (Target->IsClosed() || Target->GetFileRevision() != Revision)
+			return lcUnexpected(tr("The project changed while the dialog was open."));
+	}
+
+	SetProject(Target);
+
+	if (gMainWindow && !Target->GetFileName().isEmpty())
+		gMainWindow->AddRecentFile(Target->GetFileName());
+
+	return true;
+}
+
+lcResult<bool> lcApplication::ReplaceProject(std::shared_ptr<Project> Target, const QString& FileName)
+{
+	Q_ASSERT(QThread::currentThread() == thread());
+
+	if (!Target || Target->IsClosed() || Target->IsPreview())
+		return lcUnexpected(tr("The project is unavailable."));
+
+	const lcResult<QString> Path = ResolveProjectPath(FileName);
+
+	if (!Path)
+		return lcUnexpected(Path.error());
+
+	if (Target == mProject)
+	{
+		const lcResult<bool> Result = ConfirmSave(Target);
+
+		if (!Result || !Result.value())
+			return Result;
+	}
+	else if (Target->IsModified())
+		return lcUnexpected(tr("Save or close the modified background project before replacing it."));
+
+	// Read after any save, since the user may have saved to this same path.
+	return ReplaceProjectFromAbsolutePath(Target, Path.value());
+}
+
+// The watcher has already confirmed discarding local edits. Saving here
+// would overwrite the external changes we are about to read.
+lcResult<bool> lcApplication::ReloadProject(std::shared_ptr<Project> Target)
+{
+	Q_ASSERT(QThread::currentThread() == thread());
+
+	if (!Target || Target != mProject || Target->GetFileName().isEmpty())
+		return lcUnexpected(tr("The project is unavailable."));
+
+	return ReplaceProjectFromAbsolutePath(Target, Target->GetFileName());
+}
+
+lcResult<bool> lcApplication::ReplaceProjectFromAbsolutePath(const std::shared_ptr<Project>& Target, const QString& Path)
+{
+	const lcResult<std::shared_ptr<Project>> Candidate = LoadProjectFromAbsolutePath(Path);
+
+	if (!Candidate)
+		return lcUnexpected(Candidate.error());
+
+	const bool Displayed = Target == mProject;
+
+	if (Displayed)
+		DetachProject();
+
+	Target->ReplaceContents(*Candidate.value());
+
+	if (Displayed)
+	{
+		lcGetPiecesLibrary()->RemoveTemporaryPieceData();
+		AttachProject();
+
+		if (gMainWindow)
+			gMainWindow->AddRecentFile(Target->GetFileName());
+	}
+
+	return true;
+}
+
+lcResult<bool> lcApplication::SaveProject(std::shared_ptr<Project> Target)
+{
+	Q_ASSERT(QThread::currentThread() == thread());
+
+	if (!Target || Target->IsClosed() || Target->IsPreview())
+		return lcUnexpected(tr("The project is unavailable."));
+
+	if (!Target->GetFileName().isEmpty())
+		return SaveProjectAs(Target, Target->GetFileName());
+
+	return PromptSaveProjectAs(Target);
+}
+
+lcResult<bool> lcApplication::PromptSaveProjectAs(std::shared_ptr<Project> Target)
+{
+	Q_ASSERT(QThread::currentThread() == thread());
+
+	if (!Target || Target->IsClosed() || Target != mProject || !gMainWindow)
+		return lcUnexpected(tr("A file name is required. Use save_as(path) to save this project."));
+
+	const quint64 Revision = Target->GetFileRevision();
+	const QString FileName = gMainWindow->GetProjectSaveFileName(*Target);
+
+	if (!Target->IsActiveRevision(Revision))
+		return lcUnexpected(tr("The project changed while the dialog was open."));
+
+	if (FileName.isEmpty())
+		return false;
+
+	lcSetProfileString(LC_PROFILE_PROJECTS_PATH, QFileInfo(FileName).absolutePath());
+	return SaveProjectAs(Target, FileName);
+}
+
+lcResult<bool> lcApplication::SaveProjectAs(const std::shared_ptr<Project>& Target, const QString& FileName)
+{
+	Q_ASSERT(QThread::currentThread() == thread());
+
+	if (!Target || Target->IsClosed() || Target->IsPreview())
+		return lcUnexpected(tr("The project is unavailable."));
+
+	const lcResult<QString> Path = ResolveProjectPath(FileName);
+
+	if (!Path)
+		return lcUnexpected(Path.error());
+
+	if (QFileInfo(Path.value()).suffix().compare(QLatin1String("lcd"), Qt::CaseInsensitive) == 0)
+		return lcUnexpected(lcMainWindow::tr("Saving files in LCD format is no longer supported. Please use the LDR or MPD formats instead."));
+
+	const lcResult<void> Result = Target->Save(Path.value());
 
 	if (!Result)
-		return Result;
+		return lcUnexpected(Result.error());
 
-	DetachProject();
-	mProject->ReplaceContents(Candidate);
-	lcGetPiecesLibrary()->RemoveTemporaryPieceData();
-	AttachProject();
-	return lcResult<void>();
+	if (Target == mProject && gMainWindow)
+		gMainWindow->ProjectSaved();
+
+	return true;
 }
 
 void lcApplication::SetClipboard(const QByteArray& Clipboard)
@@ -574,13 +759,11 @@ lcStartupMode lcApplication::Initialize(const QList<QPair<QString, bool>>& Libra
 			gMainWindow->OpenProject(Options.mProjectName);
 		else
 		{
-			std::shared_ptr<Project> LoadedProject = CreateProject();
-
-			const lcResult<void> LoadResult = LoadedProject->Load(Options.mProjectName);
+			const lcResult<std::shared_ptr<Project>> LoadResult = LoadProject(Options.mProjectName);
 
 			if (LoadResult)
 			{
-				SetProject(LoadedProject);
+				SetProject(LoadResult.value());
 				ProjectLoaded = true;
 			}
 			else

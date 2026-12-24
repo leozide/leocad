@@ -171,15 +171,26 @@ public:
 
 	void UpdatePieceData(lcPieceData* PieceData) const;
 
+	lcResult<void> Close();
+	bool IsClosed() const { return mClosed; }
+	// Modal dialogs can switch projects or replace the contents of this one.
+	quint64 GetFileRevision() const { return mFileRevision; }
+	bool IsActiveRevision(quint64 Revision) const { return this == lcGetActiveProject() && mFileRevision == Revision; }
+	bool IsWatchingFile() const { return !mFileWatcher.files().isEmpty() || !mFileWatcher.directories().isEmpty(); }
+
 	const QByteArray& GetTabLayout() const { return mTabLayout; }
 	void SetTabLayout(const QByteArray& Layout) { mTabLayout = Layout; }
+
 	// Detach views before replacing contents with a loaded, non-preview project.
 	void ReplaceContents(Project& Candidate);
 
 private:
+	void ReleaseContents();
 	void ClearModels();
-	QByteArray mTabLayout;
 
+	bool mClosed = false;
+	quint64 mFileRevision = 0;
+	QByteArray mTabLayout;
 
 	struct LoadWarning
 	{
@@ -214,7 +225,7 @@ private:
 	lcResult<void> ValidateMergedTextureBindings(const Project& Source, const std::map<QString, std::shared_ptr<const lcEmbeddedData>>& MergedData, const lcModel* ClipboardRoot) const;
 	lcResult<void> MergeInternal(const std::vector<Project*>& Sources, const lcModel* ClipboardRoot);
 	static FileState ReadFileState(const QString& FileName);
-	bool CheckForFileChanges(const QString& Path);
+	void CheckForFileChanges();
 	static QString MakeExportNameFragment(const QString& Name);
 	static QString MakeUniqueExportIdentifier(const QString& BaseName, std::set<QString>& UsedNames, const QString& ReservedSuffix);
 
@@ -234,6 +245,7 @@ protected:
 	QByteArray mFileHash;
 	bool mFileExists = false;
 	bool mFileReadable = false;
+	bool mCheckingFileChanges = false;
 	int mFileReadAttempts = 0;
 	QFileSystemWatcher mFileWatcher;
 	QTimer mFileCheckTimer;

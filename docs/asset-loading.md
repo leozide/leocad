@@ -448,9 +448,15 @@ later delivers `PartLoaded`, `PartLoadFailed`, and `GeneratedMeshSettled`, with
 time-budgeted batches and stale-target checks. Synchronous waits drive completion
 processing but defer these public settlement notifications to the event handler;
 they do not run an unrestricted nested UI event loop. `AssetStatusChanged`
-also signals request-list or consumer changes and is not a success notification.
+identifies the part definition whose request or source changed. Generated mesh
+notifications identify the individual placement because placements sharing a
+part definition can have different control points.
 
-The main window coalesces pending changes into one update on the next event-loop turn. The update propagates bounds
+The main window filters notifications against the active project's required
+definitions and placements. Project switches, edits and history changes also
+schedule updates so newly added or removed dependencies are accounted for.
+The window coalesces pending changes into one update on the next event-loop
+turn. The update propagates bounds
 and redraws views. Blocking readiness waits publish assets synchronously and defer
 public callbacks; they do not depend on this timer or run a nested UI event loop.
 Its loading indicator counts the active project's requirements, including

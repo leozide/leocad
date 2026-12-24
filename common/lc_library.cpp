@@ -20,7 +20,6 @@
 #include "lc_profile.h"
 #include "lc_meshloader.h"
 #include "lc_model.h"
-#include "lc_view.h"
 #include "lc_string.h"
 #include <zlib.h>
 
@@ -296,7 +295,7 @@ lcPieceDataRef lcPiecesLibrary::AcquirePieceData(const char* PieceName, Project*
 				PieceData->CreateProject(ExternalProject.value(), PieceName);
 
 				if (MissingPieceData)
-					NotifyAssetStatusChanged();
+					emit AssetStatusChanged(PieceData);
 
 				return lcPieceDataRef(PieceData, this);
 			}
@@ -349,7 +348,7 @@ bool lcPiecesLibrary::RemapProjectPieceData(lcPieceData* PieceData, const QStrin
 		PieceData->SetFailed(tr("Could not find external model file '%1'.").arg(Candidate.absoluteFilePath()));
 	}
 
-	NotifyAssetStatusChanged();
+	emit AssetStatusChanged(PieceData);
 
 	return true;
 }
@@ -1624,11 +1623,6 @@ void lcPiecesLibrary::PieceDataLoadCancelled(lcPieceData* PieceData)
 	ClearPieceDataLoadError(PieceData);
 }
 
-void lcPiecesLibrary::NotifyAssetStatusChanged()
-{
-	emit AssetStatusChanged();
-}
-
 bool lcPiecesLibrary::EnsurePieceDataAssetsReady(const lcPieceDataRef& PieceData)
 {
 	const bool PieceReady = WaitForPieceData(PieceData);
@@ -2277,9 +2271,10 @@ void lcPiecesLibrary::ScheduleBufferRepack()
 			return;
 		}
 
+		// Publication already notifies the affected views. Repack on the
+		// next draw without repainting unrelated projects.
 		mStreamingBuffersPending = false;
 		mBuffersDirty = true;
-		lcView::UpdateAllViews();
 	});
 }
 

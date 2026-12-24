@@ -3659,6 +3659,17 @@ Dateiformat wird nicht erkannt.</translation>
 The legacy LeoCAD format is no longer supported. Open this file in an older version of LeoCAD and save it in LDraw format (.ldr or .mpd).</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <location filename="../common/project.cpp" line="107"/>
+        <source>Activate another project before closing this one.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/project.cpp" line="1186"/>
+        <location filename="../common/project.cpp" line="1282"/>
+        <source>The project is closed.</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>QApplication</name>
@@ -7247,6 +7258,47 @@ Bitte lesen sie unter https://www.leocad.org nach wie man eine Bibliothek herunt
         <source>Anti-aliasing changes will only take effect the next time you start LeoCAD.</source>
         <translation type="vanished">Einstellungen zu Aliasing werden erst nach Neustart von LeoCAD wirksam.</translation>
     </message>
+    <message>
+        <location filename="../common/lc_application.cpp" line="403"/>
+        <source>Invalid project file name.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_application.cpp" line="435"/>
+        <source>The project is no longer active.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_application.cpp" line="441"/>
+        <source>Save the modified project before continuing.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_application.cpp" line="447"/>
+        <location filename="../common/lc_application.cpp" line="474"/>
+        <location filename="../common/lc_application.cpp" line="573"/>
+        <source>The project changed while the dialog was open.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_application.cpp" line="460"/>
+        <location filename="../common/lc_application.cpp" line="490"/>
+        <location filename="../common/lc_application.cpp" line="518"/>
+        <location filename="../common/lc_application.cpp" line="554"/>
+        <location filename="../common/lc_application.cpp" line="587"/>
+        <source>The project is unavailable.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_application.cpp" line="505"/>
+        <source>Save or close the modified background project before replacing it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_application.cpp" line="567"/>
+        <source>A file name is required. Use save_as(path) to save this project.</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>lcArrayDialog</name>
@@ -10549,6 +10601,51 @@ Bitte lesen sie unter https://www.leocad.org nach wie man eine Bibliothek herunt
             <numerusform>%n Untermodell zusammengeführt.</numerusform>
             <numerusform>%n Untermodelle zusammengeführt.</numerusform>
         </translation>
+    </message>
+    <message>
+        <location filename="../common/lc_mainwindow.cpp" line="1411"/>
+        <source>The file &apos;%1&apos; has changed on disk and you have unsaved edits.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_mainwindow.cpp" line="1413"/>
+        <source>Reload to discard your edits, keep editing, or save your edits to a different file.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_mainwindow.cpp" line="1414"/>
+        <source>Reload</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_mainwindow.cpp" line="1415"/>
+        <source>Discard local edits and load the file from disk.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_mainwindow.cpp" line="1416"/>
+        <source>Keep Editing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_mainwindow.cpp" line="1417"/>
+        <source>Keep your edits without writing to disk.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_mainwindow.cpp" line="1418"/>
+        <source>Save As...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_mainwindow.cpp" line="1419"/>
+        <source>Continue editing under a different file name.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_mainwindow.cpp" line="1448"/>
+        <source>Choose a different file to preserve the changes on disk.</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>

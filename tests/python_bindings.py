@@ -206,11 +206,23 @@ def check_reload():
 
 
 def check_replacement():
+    global retained_model, retained_piece
+    retained_model = alias.main_model
+    retained_piece = retained_model.pieces[0]
     assert get_current_file() != document
     assert get_current_file().path is None
     assert document.models
     if document.path.endswith(".mpd"):
         assert document.main_model.name == "Main.ldr"
+
+
+def check_closed():
+    for handle in (document, alias):
+        with check.assertRaises(InvalidHandleError):
+            _ = handle.models
+    with check.assertRaises(InvalidHandleError):
+        _ = retained_model.name
+    check_stale(retained_piece)
 
 
 def capture_orphan():

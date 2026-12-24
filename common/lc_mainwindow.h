@@ -229,6 +229,11 @@ public:
 	void ImportInventory();
 	bool SaveProject(const QString& FileName);
 	bool SaveProjectIfModified();
+	QString GetProjectSaveFileName(const Project& Target);
+	QMessageBox::StandardButton AskSaveChanges(const Project& Target);
+	void ProjectSaved();
+	void AddRecentFile(const QString& FileName);
+	const std::array<QString, 4>& GetRecentFiles() const { return mRecentFiles; }
 	bool SetModelFromFocus();
 	void SetModelFromSelection();
 	void HandleCommand(lcCommandId CommandId);
@@ -267,8 +272,9 @@ public:
 	int mColorIndex;
 	QAction* mActions[LC_NUM_COMMANDS] = {};
 
+	bool ProjectFileChanged(const std::shared_ptr<Project>& Target);
+
 public slots:
-	void ProjectFileChanged(const QString& Path);
 	void PreviewPiece(lcPieceData* PieceData, int ColorCode, bool ShowPreview);
 	void TogglePreviewWidget(bool Visible);
 	void SetInsertPieceData(lcPieceData* PieceData);
@@ -316,11 +322,12 @@ protected:
 	void ShowPrintDialog();
 	void ShowImageDialog();
 	void ShowSelectDialog();
-	void ShowResultError(const lcResult<void>& Result, const QString& Title);
 	void CreatePreviewWidget();
 
+	template <typename T>
+	bool CheckResult(const lcResult<T>& Result, const QString& Title);
+
 	bool OpenProjectFile(const QString& FileName);
-	void AddRecentFile(const QString& FileName);
 	void RemoveRecentFile(size_t FileIndex);
 
 	lcModelTabWidget* GetTabWidgetForModel(const lcModel* Model) const
@@ -386,6 +393,7 @@ protected:
 	QLabel* mStatusLoadFailureLabel = nullptr;
 	const Project* mStatusProject = nullptr;
 	std::unordered_set<const lcPieceData*> mStatusRequiredAssets;
+	std::unordered_set<const lcPiece*> mStatusRequiredSynths;
 	bool mAssetUpdateScheduled = false;
 
 	QMenu* mTransformMenu = nullptr;

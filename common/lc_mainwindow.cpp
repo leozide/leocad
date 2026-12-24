@@ -1035,15 +1035,19 @@ void lcMainWindow::CreateStatusBar()
 	StatusBar->addPermanentWidget(mStatusTimeLabel);
 
 	lcPiecesLibrary* Library = lcGetPiecesLibrary();
-	connect(Library, &lcPiecesLibrary::AssetStatusChanged, this, &lcMainWindow::ScheduleAssetUpdate);
-	connect(Library, &lcPiecesLibrary::PartLoaded, this, [this](lcPieceData* PieceData)
+
+	const auto AssetChanged = [this](lcPieceData* PieceData)
 	{
 		if (mStatusRequiredAssets.find(PieceData) != mStatusRequiredAssets.end())
 			ScheduleAssetUpdate();
-	});
-	connect(Library, &lcPiecesLibrary::PartLoadFailed, this, [this](lcPieceData* PieceData, const QString&)
+	};
+
+	connect(Library, &lcPiecesLibrary::AssetStatusChanged, this, AssetChanged);
+	connect(Library, &lcPiecesLibrary::PartLoaded, this, AssetChanged);
+	connect(Library, &lcPiecesLibrary::PartLoadFailed, this, AssetChanged);
+	connect(Library, &lcPiecesLibrary::GeneratedMeshSettled, this, [this](const lcPiece* Piece)
 	{
-		if (mStatusRequiredAssets.find(PieceData) != mStatusRequiredAssets.end())
+		if (mStatusRequiredSynths.find(Piece) != mStatusRequiredSynths.end())
 			ScheduleAssetUpdate();
 	});
 }
@@ -1071,6 +1075,7 @@ void lcMainWindow::UpdateAssets()
 	{
 		mStatusProject = Project;
 		mStatusRequiredAssets.clear();
+		mStatusRequiredSynths.clear();
 		mStatusLoadFailureLabel->hide();
 		mStatusLoadFailureLabel->setToolTip(QString());
 		mStatusLoadFailureLabel->setAccessibleDescription(QString());
@@ -1101,6 +1106,9 @@ void lcMainWindow::UpdateAssets()
 	mStatusRequiredAssets.clear();
 	for (const lcPieceDataRef& RequiredData : RequiredPieceData)
 		mStatusRequiredAssets.insert(RequiredData.Get());
+
+	mStatusRequiredSynths.clear();
+	mStatusRequiredSynths.insert(GeneratedPieces.begin(), GeneratedPieces.end());
 
 	int PendingParts = 0;
 	int PendingSynths = 0;
@@ -1374,45 +1382,79 @@ void lcMainWindow::ColorButtonClicked()
 		ActiveModel->PaintSelectedPieces();
 }
 
-void lcMainWindow::ProjectFileChanged(const QString& Path)
+template <typename T>
+bool lcMainWindow::CheckResult(const lcResult<T>& Result, const QString& Title)
 {
-	static bool Ignore;
-	Project* CurrentProject = lcGetActiveProject();
-
-	if (Ignore || !CurrentProject || Path.isEmpty() || QFileInfo(Path) != QFileInfo(CurrentProject->GetFileName()))
-		return;
-
-	QString Text = tr("The file '%1' has been modified by another application. Do you want to reload it?").arg(QDir::toNativeSeparators(Path));
-
-	const QString CurrentFileName = CurrentProject->GetFileName();
-
-	Ignore = true;
-
-	if (QMessageBox::question(this, tr("File Changed"), Text, QMessageBox::Yes | QMessageBox::No) != QMessageBox::Yes)
+	if (!Result)
 	{
-		Ignore = false;
+		if (!Result.error().isEmpty())
+			QMessageBox::warning(this, Title, Result.error());
 
-		if (CurrentProject == lcGetActiveProject() && CurrentFileName == CurrentProject->GetFileName())
+		return false;
+	}
+
+	if constexpr (std::is_same_v<T, bool>)
+		return Result.value();
+	else
+		return true;
+}
+
+bool lcMainWindow::ProjectFileChanged(const std::shared_ptr<Project>& Target)
+{
+	const QString Path = Target->GetFileName();
+	const quint64 Revision = Target->GetFileRevision();
+	QMessageBox::StandardButton Answer;
+
+	if (Target->IsModified())
+	{
+		QMessageBox Dialog(QMessageBox::Warning, tr("File Changed"),
+			tr("The file '%1' has changed on disk and you have unsaved edits.").arg(QDir::toNativeSeparators(Path)),
+			QMessageBox::Discard | QMessageBox::No | QMessageBox::Save, this);
+		Dialog.setInformativeText(tr("Reload to discard your edits, keep editing, or save your edits to a different file."));
+		Dialog.button(QMessageBox::Discard)->setText(tr("Reload"));
+		Dialog.button(QMessageBox::Discard)->setToolTip(tr("Discard local edits and load the file from disk."));
+		Dialog.button(QMessageBox::No)->setText(tr("Keep Editing"));
+		Dialog.button(QMessageBox::No)->setToolTip(tr("Keep your edits without writing to disk."));
+		Dialog.button(QMessageBox::Save)->setText(tr("Save As..."));
+		Dialog.button(QMessageBox::Save)->setToolTip(tr("Continue editing under a different file name."));
+		Dialog.setDefaultButton(QMessageBox::No);
+		Dialog.setEscapeButton(QMessageBox::No);
+		Dialog.setWhatsThis(Dialog.informativeText());
+		lcSetupDialogHelp(&Dialog, nullptr);
+		Dialog.exec();
+		Answer = Dialog.standardButton(Dialog.clickedButton());
+	}
+	else
+	{
+		const QString Text = tr("The file '%1' has been modified by another application. Do you want to reload it?").arg(QDir::toNativeSeparators(Path));
+		Answer = QMessageBox::question(this, tr("File Changed"), Text, QMessageBox::Yes | QMessageBox::No);
+	}
+
+	if (!Target->IsActiveRevision(Revision))
+		return false;
+
+	if (Answer == QMessageBox::Yes || Answer == QMessageBox::Discard)
+		return CheckResult(gApplication->ReloadProject(Target), tr("Load Model"));
+
+	if (Answer == QMessageBox::Save)
+	{
+		const QString Destination = GetProjectSaveFileName(*Target);
+
+		if (!Target->IsActiveRevision(Revision) || Destination.isEmpty())
+			return false;
+
+		if (QFileInfo(Destination) == QFileInfo(Path))
 		{
-			CurrentProject->MarkAsModified();
-			UpdateTitle();
+			QMessageBox::warning(this, tr("Save Model"), tr("Choose a different file to preserve the changes on disk."));
+			return false;
 		}
 
-		return;
+		return CheckResult(gApplication->SaveProjectAs(Target, Destination), tr("Save Model"));
 	}
 
-	if (CurrentProject != lcGetActiveProject() || CurrentFileName != CurrentProject->GetFileName())
-	{
-		Ignore = false;
-		return;
-	}
-
-	const lcResult<void> LoadResult = gApplication->ReloadProject(Path);
-
-	if (!LoadResult)
-		QMessageBox::warning(this, tr("Load Model"), LoadResult.error());
-
-	Ignore = false;
+	Target->MarkAsModified();
+	UpdateTitle();
+	return true;
 }
 
 void lcMainWindow::Print(QPrinter* Printer)
@@ -1565,7 +1607,7 @@ void lcMainWindow::ShowHTMLDialog()
 		return;
 
 	Options.SaveDefaults();
-	ShowResultError(lcGetActiveProject()->ExportHTML(Options), tr("Export HTML"));
+	CheckResult(lcGetActiveProject()->ExportHTML(Options), tr("Export HTML"));
 }
 
 void lcMainWindow::ShowExportPOVRayDialog()
@@ -1656,12 +1698,6 @@ void lcMainWindow::ShowSelectDialog()
 		return;
 
 	ActiveModel->SetSelectionAndFocusAction(Dialog.mObjects, nullptr, 0, lcSelectionMode::Single);
-}
-
-void lcMainWindow::ShowResultError(const lcResult<void>& Result, const QString& Title)
-{
-	if (!Result && !Result.error().isEmpty())
-		QMessageBox::warning(this, Title, Result.error());
 }
 
 void lcMainWindow::SetShadingMode(lcShadingMode ShadingMode)
@@ -2658,6 +2694,8 @@ void lcMainWindow::UpdateSelectionMode()
 
 void lcMainWindow::UpdateModels()
 {
+	ScheduleAssetUpdate();
+
 	const std::vector<std::unique_ptr<lcModel>>& Models = lcGetActiveProject()->GetModels();
 	lcModel* CurrentModel = GetCurrentTabModel();
 
@@ -2733,70 +2771,67 @@ void lcMainWindow::UpdateShortcuts()
 
 void lcMainWindow::NewProject()
 {
-	if (!SaveProjectIfModified())
-		return;
-
-	gApplication->SetProject(gApplication->CreateProject());
+	CheckResult(gApplication->ActivateProject(gApplication->CreateProject()), tr("Save Model"));
 }
 
 bool lcMainWindow::OpenProject(const QString& FileName)
 {
+	const QString RequestedPath = FileName.isEmpty() ? QString() : QFileInfo(FileName).absoluteFilePath();
+
 	if (!SaveProjectIfModified())
 		return false;
 
-	QString LoadFileName = FileName;
+	if (!RequestedPath.isEmpty())
+		return OpenProjectFile(RequestedPath);
 
-	if (LoadFileName.isEmpty())
-	{
-		LoadFileName = lcGetActiveProject()->GetFileName();
+	const std::shared_ptr<Project> Target = gApplication->GetProject();
+	const quint64 Revision = Target->GetFileRevision();
+	QString InitialPath = Target->GetFileName();
 
-		if (LoadFileName.isEmpty())
-			LoadFileName = lcGetProfileString(LC_PROFILE_PROJECTS_PATH);
+	if (InitialPath.isEmpty())
+		InitialPath = lcGetProfileString(LC_PROFILE_PROJECTS_PATH);
 
-		LoadFileName = QFileDialog::getOpenFileName(this, tr("Open Model"), LoadFileName, tr("Supported Files (*.ldr *.dat *.mpd);;All Files (*.*)"));
+	const QString Path = QFileDialog::getOpenFileName(this, tr("Open Model"), InitialPath, tr("Supported Files (*.ldr *.dat *.mpd);;All Files (*.*)"));
 
-		if (LoadFileName.isEmpty())
-			return false;
+	if (Path.isEmpty() || !Target->IsActiveRevision(Revision))
+		return false;
 
-		lcSetProfileString(LC_PROFILE_PROJECTS_PATH, QFileInfo(LoadFileName).absolutePath());
-	}
-
-	return OpenProjectFile(LoadFileName);
+	lcSetProfileString(LC_PROFILE_PROJECTS_PATH, QFileInfo(Path).absolutePath());
+	return OpenProjectFile(Path);
 }
 
 void lcMainWindow::OpenRecentProject(int RecentFileIndex)
 {
+	const QString FileName = mRecentFiles[RecentFileIndex];
+	const QString Path = QFileInfo(FileName).absoluteFilePath();
+
 	if (!SaveProjectIfModified())
 		return;
 
-	if (!OpenProjectFile(mRecentFiles[RecentFileIndex]))
+	if (!OpenProjectFile(Path) && mRecentFiles[RecentFileIndex] == FileName)
 		RemoveRecentFile(RecentFileIndex);
 }
 
 bool lcMainWindow::OpenProjectFile(const QString& FileName)
 {
-	std::shared_ptr<Project> NewProject = gApplication->CreateProject();
+	const lcResult<std::shared_ptr<Project>> Loaded = gApplication->LoadProject(FileName);
 
-	const lcResult<void> LoadResult = NewProject->Load(FileName);
-
-	if (LoadResult)
+	if (!Loaded)
 	{
-		gApplication->SetProject(NewProject);
-		AddRecentFile(FileName);
-		lcView::UpdateProjectViews(NewProject.get());
-
-		return true;
+		QMessageBox::warning(this, tr("Load Model"), Loaded.error());
+		return false;
 	}
 
-	QMessageBox::warning(this, tr("Load Model"), LoadResult.error());
-	NewProject.reset();
-	lcGetPiecesLibrary()->RemoveTemporaryPieceData();
-	return false;
+	gApplication->SetProject(Loaded.value());
+	AddRecentFile(Loaded.value()->GetFileName());
+	return true;
 }
 
 void lcMainWindow::ShowMergeDialog()
 {
-	QString InitialFolder = lcGetActiveProject()->GetFileName();
+	const std::shared_ptr<Project> Target = gApplication->GetProject();
+	const quint64 Revision = Target->GetFileRevision();
+	QString InitialFolder = Target->GetFileName();
 
 	if (InitialFolder.isEmpty())
 		InitialFolder = lcGetProfileString(LC_PROFILE_PROJECTS_PATH);
@@ -2805,7 +2840,7 @@ void lcMainWindow::ShowMergeDialog()
 
 	QStringList LoadFileNames = QFileDialog::getOpenFileNames(this, tr("Merge Model"), InitialFolder, tr("Supported Files (*.ldr *.dat *.mpd);;All Files (*.*)"));
 
-	if (LoadFileNames.isEmpty())
+	if (LoadFileNames.isEmpty() || !Target->IsActiveRevision(Revision))
 		return;
 
 	lcSetProfileString(LC_PROFILE_PROJECTS_PATH, QFileInfo(LoadFileNames.first()).absolutePath());
@@ -2835,7 +2870,7 @@ void lcMainWindow::ShowMergeDialog()
 		Sources.push_back(ProjectToMerge.get());
 	}
 
-	const lcResult<void> MergeResult = lcGetActiveProject()->Merge(Sources);
+	const lcResult<void> MergeResult = Target->Merge(Sources);
 
 	if (!MergeResult)
 	{
@@ -2853,8 +2888,11 @@ void lcMainWindow::ImportLDD()
 	if (!SaveProjectIfModified())
 		return;
 
+	const std::shared_ptr<Project> Target = gApplication->GetProject();
+	const quint64 Revision = Target->GetFileRevision();
 	QString LoadFileName = QFileDialog::getOpenFileName(this, tr("Import"), QString(), tr("LEGO Digital Designer Files (*.lxf);;All Files (*.*)"));
-	if (LoadFileName.isEmpty())
+
+	if (LoadFileName.isEmpty() || !Target->IsActiveRevision(Revision))
 		return;
 
 	std::shared_ptr<Project> NewProject = gApplication->CreateProject();
@@ -2876,8 +2914,11 @@ void lcMainWindow::ImportInventory()
 	if (!SaveProjectIfModified())
 		return;
 
+	const std::shared_ptr<Project> Target = gApplication->GetProject();
+	const quint64 Revision = Target->GetFileRevision();
 	lcSetsDatabaseDialog Dialog(this);
-	if (Dialog.exec() != QDialog::Accepted)
+
+	if (Dialog.exec() != QDialog::Accepted || !Target->IsActiveRevision(Revision))
 		return;
 
 	std::shared_ptr<Project> NewProject = gApplication->CreateProject();
@@ -2890,72 +2931,45 @@ void lcMainWindow::ImportInventory()
 	}
 }
 
-bool lcMainWindow::SaveProject(const QString& FileName)
+QString lcMainWindow::GetProjectSaveFileName(const Project& Target)
 {
-	QString SaveFileName = FileName;
-	Project* Project = lcGetActiveProject();
+	QString InitialPath = Target.GetFileName();
 
-	if (SaveFileName.isEmpty())
-	{
-		SaveFileName = Project->GetFileName();
+	if (InitialPath.isEmpty())
+		InitialPath = QFileInfo(QDir(lcGetProfileString(LC_PROFILE_PROJECTS_PATH)), Target.GetTitle()).absoluteFilePath();
 
-		if (SaveFileName.isEmpty())
-			SaveFileName = QFileInfo(QDir(lcGetProfileString(LC_PROFILE_PROJECTS_PATH)), Project->GetTitle()).absoluteFilePath();
+	const bool Multiple = Target.GetModels().size() > 1;
+	const QString Filter = Multiple ? tr("Supported Files (*.mpd);;All Files (*.*)") : tr("Supported Files (*.ldr *.dat *.mpd);;All Files (*.*)");
+	const QString DefaultSuffix = Multiple ? QLatin1String("mpd") : QLatin1String("ldr");
 
-		QString Filter = (Project->GetModels().size() > 1) ? tr("Supported Files (*.mpd);;All Files (*.*)") : tr("Supported Files (*.ldr *.dat *.mpd);;All Files (*.*)");
+	return lcGetSaveFileName(this, tr("Save Model"), InitialPath, Filter, DefaultSuffix);
+}
 
-		const QString DefaultSuffix = Project->GetModels().size() > 1 ? QLatin1String("mpd") : QLatin1String("ldr");
-		SaveFileName = lcGetSaveFileName(this, tr("Save Model"), SaveFileName, Filter, DefaultSuffix);
-
-		if (SaveFileName.isEmpty())
-			return false;
-
-		lcSetProfileString(LC_PROFILE_PROJECTS_PATH, QFileInfo(SaveFileName).absolutePath());
-	}
-
-	if (QFileInfo(SaveFileName).suffix().toLower() == QLatin1String("lcd"))
-	{
-		QMessageBox::warning(this, tr("Save Model"), tr("Saving files in LCD format is no longer supported. Please use the LDR or MPD formats instead."));
-		return false;
-	}
-
-	lcResult<void> SaveResult = Project->Save(SaveFileName);
-
-	if (!SaveResult)
-	{
-		QMessageBox::warning(this, tr("Save Model"), SaveResult.error());
-		return false;
-	}
-
-	AddRecentFile(SaveFileName);
+void lcMainWindow::ProjectSaved()
+{
+	AddRecentFile(lcGetActiveProject()->GetFileName());
 	mPartSelectionWidget->UpdateProjectCategories();
 	UpdateTitle();
+}
 
-	return true;
+QMessageBox::StandardButton lcMainWindow::AskSaveChanges(const Project& Target)
+{
+	return QMessageBox::question(this, tr("Save Model"), tr("Save changes to '%1'?").arg(Target.GetTitle()), QMessageBox::Yes | QMessageBox::No | QMessageBox::Cancel);
+}
+
+bool lcMainWindow::SaveProject(const QString& FileName)
+{
+	const std::shared_ptr<Project> Target = gApplication->GetProject();
+
+	if (FileName.isEmpty())
+		return CheckResult(gApplication->PromptSaveProjectAs(Target), tr("Save Model"));
+
+	return CheckResult(gApplication->SaveProjectAs(Target, FileName), tr("Save Model"));
 }
 
 bool lcMainWindow::SaveProjectIfModified()
 {
-	Project* Project = lcGetActiveProject();
-	if (!Project->IsModified())
-		return true;
-
-	switch (QMessageBox::question(this, tr("Save Model"), tr("Save changes to '%1'?").arg(Project->GetTitle()), QMessageBox::Yes | QMessageBox::No | QMessageBox::Cancel))
-	{
-	default:
-	case QMessageBox::Cancel:
-		return false;
-
-	case QMessageBox::Yes:
-		if (!SaveProject(Project->GetFileName()))
-			return false;
-		break;
-
-	case QMessageBox::No:
-		break;
-	}
-
-	return true;
+	return CheckResult(gApplication->ConfirmSave(gApplication->GetProject()), tr("Save Model"));
 }
 
 bool lcMainWindow::SetModelFromFocus()
@@ -3058,11 +3072,11 @@ void lcMainWindow::HandleCommand(lcCommandId CommandId)
 		break;
 
 	case LC_FILE_EXPORT_3DS:
-		ShowResultError(lcGetActiveProject()->Export3DStudio(QString()), tr("Export 3DS"));
+		CheckResult(lcGetActiveProject()->Export3DStudio(QString()), tr("Export 3DS"));
 		break;
 
 	case LC_FILE_EXPORT_COLLADA:
-		ShowResultError(lcGetActiveProject()->ExportCOLLADA(QString()), tr("Export COLLADA"));
+		CheckResult(lcGetActiveProject()->ExportCOLLADA(QString()), tr("Export COLLADA"));
 		break;
 
 	case LC_FILE_EXPORT_HTML:
@@ -3070,11 +3084,11 @@ void lcMainWindow::HandleCommand(lcCommandId CommandId)
 		break;
 
 	case LC_FILE_EXPORT_BRICKLINK:
-		ShowResultError(lcGetActiveProject()->ExportBrickLink(), tr("Export BrickLink"));
+		CheckResult(lcGetActiveProject()->ExportBrickLink(), tr("Export BrickLink"));
 		break;
 
 	case LC_FILE_EXPORT_CSV:
-		ShowResultError(lcGetActiveProject()->ExportCSV(QString()), tr("Export CSV"));
+		CheckResult(lcGetActiveProject()->ExportCSV(QString()), tr("Export CSV"));
 		break;
 
 	case LC_FILE_EXPORT_POVRAY:
@@ -3082,7 +3096,7 @@ void lcMainWindow::HandleCommand(lcCommandId CommandId)
 		break;
 
 	case LC_FILE_EXPORT_WAVEFRONT:
-		ShowResultError(lcGetActiveProject()->ExportWavefront(QString()), tr("Export Wavefront"));
+		CheckResult(lcGetActiveProject()->ExportWavefront(QString()), tr("Export Wavefront"));
 		break;
 
 	case LC_FILE_RENDER_POVRAY:
@@ -3132,22 +3146,22 @@ void lcMainWindow::HandleCommand(lcCommandId CommandId)
 
 	case LC_EDIT_CUT:
 		if (ActiveModel)
-			ShowResultError(ActiveModel->Cut(), tr("Cannot Cut Model"));
+			CheckResult(ActiveModel->Cut(), tr("Cannot Cut Model"));
 		break;
 
 	case LC_EDIT_COPY:
 		if (ActiveModel)
-			ShowResultError(ActiveModel->Copy(), tr("Cannot Copy Model"));
+			CheckResult(ActiveModel->Copy(), tr("Cannot Copy Model"));
 		break;
 
 	case LC_EDIT_PASTE:
 		if (ActiveModel)
-			ShowResultError(ActiveModel->Paste(true), tr("Cannot Paste Model"));
+			CheckResult(ActiveModel->Paste(true), tr("Cannot Paste Model"));
 		break;
 
 	case LC_EDIT_PASTE_STEPS:
 		if (ActiveModel)
-			ShowResultError(ActiveModel->Paste(false), tr("Cannot Paste Model"));
+			CheckResult(ActiveModel->Paste(false), tr("Cannot Paste Model"));
 		break;
 
 	case LC_EDIT_FIND:

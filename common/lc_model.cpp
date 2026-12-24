@@ -258,6 +258,11 @@ std::vector<QString> lcModel::GetAssetSearchDirectories() const
 	return Directories;
 }
 
+bool lcModel::IsInActiveProject() const
+{
+	return !mIsPreview && mProject && mProject == lcGetActiveProject();
+}
+
 lcModel::~lcModel()
 {
 	InvalidateHandles();
@@ -268,14 +273,13 @@ lcModel::~lcModel()
 	{
 		if (mPieceData->GetModel() == this)
 		{
-			if (!mIsPreview && gMainWindow && gMainWindow->GetInsertPieceData() == mPieceData)
+			if (gMainWindow && gMainWindow->GetInsertPieceData() == mPieceData)
 				gMainWindow->SetInsertPieceData(nullptr);
 
 			// Keep the name indexed while placements still reference the deleted model.
 			lcGetPiecesLibrary()->InvalidatePieceDataLoad(mPieceData.Get());
 			mPieceData->DetachContainer();
 			mPieceData->SetFailed(tr("Model '%1' was deleted.").arg(QString::fromLatin1(mPieceData->mFileName)));
-			lcGetPiecesLibrary()->NotifyAssetStatusChanged();
 		}
 
 		mPieceData.Reset();
@@ -338,7 +342,7 @@ bool lcModel::IncludesModel(const lcModel* Model) const
 
 void lcModel::DeleteModel()
 {
-	if (gMainWindow)
+	if (gMainWindow && IsInActiveProject())
 		for (const std::unique_ptr<lcCamera>& Camera : mCameras)
 			RemoveCameraFromViews(Camera.get());
 
@@ -441,9 +445,13 @@ void lcModel::UpdateReferencedModels() const
 		}
 	}
 
+	if (!gMainWindow || !IsInActiveProject())
+		return;
+
+	gMainWindow->ScheduleAssetUpdate();
 	lcGetPiecesLibrary()->GetThumbnailManager()->RefreshPieces(ChangedPieces);
 
-	if (gMainWindow && gMainWindow->GetPreviewWidget())
+	if (gMainWindow->GetPreviewWidget())
 		gMainWindow->GetPreviewWidget()->RefreshModel(this);
 }
 
@@ -2121,7 +2129,7 @@ void lcModel::BeginEditHistory()
 
 void lcModel::BeginMergeableEditHistory(lcModelHistoryEditMerge ModelHistoryEditMerge, lcObjectPropertyId PropertyId, uint32_t ObjectId)
 {
-	const lcModelHistoryEditMergeKey MergeKey = lcModelHistoryEditMergeKey{ ModelHistoryEditMerge, PropertyId, mCurrentStep, gMainWindow ? gMainWindow->GetAddKeys() : false, ObjectId };
+	const lcModelHistoryEditMergeKey MergeKey = lcModelHistoryEditMergeKey{ ModelHistoryEditMerge, PropertyId, mCurrentStep, gMainWindow && IsInActiveProject() && gMainWindow->GetAddKeys(), ObjectId };
 	std::unique_ptr<lcModelHistoryEdit> ModelHistoryEdit = std::make_unique<lcModelHistoryEdit>(MergeKey);
 
 	ModelHistoryEdit->SaveStartState(this);
@@ -2149,7 +2157,7 @@ void lcModel::LoadModelPropertiesState(const lcModelProperties& ModelProperties)
 {
 	mProperties = ModelProperties;
 
-	if (gMainWindow)
+	if (gMainWindow && IsInActiveProject())
 		gMainWindow->GetPreviewWidget()->UpdatePreview();
 }
 
@@ -2206,16 +2214,23 @@ void lcModel::RunHistorySequence(const std::vector<std::unique_ptr<lcModelHistor
 			LoadState(ModelHistory->get(), false);
 	}
 
-	if (EditChanged)
-		gMainWindow->UpdateInUseCategory();
+	if (gMainWindow && IsInActiveProject())
+	{
+		if (EditChanged)
+			gMainWindow->UpdateInUseCategory();
 
-	if (SelectionChanged)
-		gMainWindow->UpdateSelectedObjects(true);
+		if (gMainWindow->GetActiveModel() == this)
+		{
+			if (SelectionChanged)
+				gMainWindow->UpdateSelectedObjects(true);
 
-	gMainWindow->UpdateCurrentStep();
-	gMainWindow->UpdateTimeline(true, false);
+			gMainWindow->UpdateCurrentStep();
+			gMainWindow->UpdateTimeline(true, false);
+		}
 
-	UpdateAllViews();
+		UpdateAllViews();
+	}
+
 	if (EditChanged)
 		UpdateReferencedModels();
 }
@@ -2278,20 +2293,27 @@ void lcModel::EndHistorySequence(const QString& Description)
 
 	mRedoHistory.clear();
 
-	gMainWindow->UpdateModified(mProject ? mProject->IsModified() : IsModified());
-	gMainWindow->UpdateUndoRedo(!mUndoHistory.empty() ? mUndoHistory.front()->Description : nullptr, !mRedoHistory.empty() ? mRedoHistory.front()->Description : nullptr);
-	gMainWindow->UpdateTimeline(true, false);
+	UpdateHistoryActions();
 
-	for (const std::unique_ptr<lcModelHistory>& ModelHistory : mUndoHistory.front()->HistorySequence)
+	if (gMainWindow && IsInActiveProject())
 	{
-		if (dynamic_cast<const lcModelHistorySelect*>(ModelHistory.get()))
+		if (gMainWindow->GetActiveModel() == this)
 		{
-			gMainWindow->UpdateSelectedObjects(true);
-			break;
+			gMainWindow->UpdateTimeline(true, false);
+
+			for (const std::unique_ptr<lcModelHistory>& ModelHistory : mUndoHistory.front()->HistorySequence)
+			{
+				if (dynamic_cast<const lcModelHistorySelect*>(ModelHistory.get()))
+				{
+					gMainWindow->UpdateSelectedObjects(true);
+					break;
+				}
+			}
 		}
+
+		UpdateAllViews();
 	}
 
-	UpdateAllViews();
 	if (EditChanged)
 		UpdateReferencedModels();
 }
@@ -2329,8 +2351,18 @@ void lcModel::RemoveFirstUndoIfUnchanged()
 
 	mUndoHistory.erase(mUndoHistory.begin());
 
-	gMainWindow->UpdateModified(mProject ? mProject->IsModified() : IsModified());
-	gMainWindow->UpdateUndoRedo(!mUndoHistory.empty() ? mUndoHistory.front()->Description : nullptr, !mRedoHistory.empty() ? mRedoHistory.front()->Description : nullptr);
+	UpdateHistoryActions();
+}
+
+void lcModel::UpdateHistoryActions() const
+{
+	if (!gMainWindow || !IsInActiveProject())
+		return;
+
+	gMainWindow->UpdateModified(mProject->IsModified());
+
+	if (gMainWindow->GetActiveModel() == this)
+		gMainWindow->UpdateUndoRedo(!mUndoHistory.empty() ? mUndoHistory.front()->Description : nullptr, !mRedoHistory.empty() ? mRedoHistory.front()->Description : nullptr);
 }
 
 quint64 lcModel::GetCurrentHistoryRevision() const
@@ -2364,13 +2396,17 @@ void lcModel::SetCurrentStep(lcStep Step, bool UpdateUI)
 	mCurrentStep = Step;
 	UpdateCurrentStep();
 
-	if (!UpdateUI)
+	if (!UpdateUI || !gMainWindow || !IsInActiveProject())
 		return;
 
-	gMainWindow->UpdateTimeline(false, false);
-	gMainWindow->UpdateSelectedObjects(true);
+	if (gMainWindow->GetActiveModel() == this)
+	{
+		gMainWindow->UpdateTimeline(false, false);
+		gMainWindow->UpdateSelectedObjects(true);
+		gMainWindow->UpdateCurrentStep();
+	}
+
 	UpdateAllViews();
-	gMainWindow->UpdateCurrentStep();
 }
 
 void lcModel::ShowFirstStep()
@@ -4282,7 +4318,7 @@ void lcModel::SetObjectsProperty(const std::vector<lcObject*>& Objects, lcObject
 
 	for (lcObject* Object : Objects)
 	{
-		bool ObjectModified = Object->SetPropertyValue(PropertyId, mCurrentStep, gMainWindow->GetAddKeys(), Value);
+		bool ObjectModified = Object->SetPropertyValue(PropertyId, mCurrentStep, gMainWindow && IsInActiveProject() && gMainWindow->GetAddKeys(), Value);
 
 		if (ObjectModified)
 		{
@@ -4307,17 +4343,20 @@ void lcModel::SetObjectsProperty(const std::vector<lcObject*>& Objects, lcObject
 		RemoveFirstUndoIfUnchanged();
 	}
 
-	gMainWindow->UpdateSelectedObjects(false);
+	if (!gMainWindow || !IsInActiveProject())
+		return;
 
-	// todo: fix hacky timeline update
-	if (PropertyId == lcObjectPropertyId::PieceId || PropertyId == lcObjectPropertyId::PieceColor)
+	if (gMainWindow->GetActiveModel() == this)
 	{
-		gMainWindow->UpdateTimeline(false, true);
+		gMainWindow->UpdateSelectedObjects(false);
+
+		if (PropertyId == lcObjectPropertyId::PieceId || PropertyId == lcObjectPropertyId::PieceColor)
+			gMainWindow->UpdateTimeline(false, true);
 	}
 
-	// todo: fix hacky category update
 	if (PropertyId == lcObjectPropertyId::PieceId)
 	{
+		gMainWindow->ScheduleAssetUpdate();
 		gMainWindow->UpdateInUseCategory();
 	}
 }
@@ -5411,8 +5450,7 @@ void lcModel::UndoAction()
 	mUndoHistory.erase(mUndoHistory.begin());
 	mRedoHistory.insert(mRedoHistory.begin(), std::move(Undo));
 
-	gMainWindow->UpdateModified(mProject ? mProject->IsModified() : IsModified());
-	gMainWindow->UpdateUndoRedo(!mUndoHistory.empty() ? mUndoHistory.front()->Description : nullptr, !mRedoHistory.empty() ? mRedoHistory.front()->Description : nullptr);
+	UpdateHistoryActions();
 }
 
 void lcModel::RedoAction()
@@ -5427,8 +5465,7 @@ void lcModel::RedoAction()
 	mRedoHistory.erase(mRedoHistory.begin());
 	mUndoHistory.insert(mUndoHistory.begin(), std::move(Redo));
 
-	gMainWindow->UpdateModified(mProject ? mProject->IsModified() : IsModified());
-	gMainWindow->UpdateUndoRedo(!mUndoHistory.empty() ? mUndoHistory.front()->Description : nullptr, !mRedoHistory.empty() ? mRedoHistory.front()->Description : nullptr);
+	UpdateHistoryActions();
 }
 
 void lcModel::BeginMouseTool(lcTool Tool, lcView* View)

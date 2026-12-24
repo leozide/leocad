@@ -105,7 +105,7 @@ Use the API on the application thread during execution. Calls from worker
 threads raise `RuntimeError`.
 
 The [type stub](../resources/python/leocad.pyi) describes the available API.
-File operations and editing are planned for later steps.
+Python file operations are planned for 07C. Editing follows in tasks 08 and 09.
 
 Scene handles also track the owning model, object kind, internal `GetId()`
 and object lifetime. Removing an object or moving it into a different model
@@ -181,30 +181,68 @@ The final run checks multiline input and history, transcript limits, namespace
 reset, Unicode script paths, fresh script globals, retained files, silent switches, modal nested
 execution and close prompts. The test uses its own application settings.
 
-## Native project ownership (07A)
+## Native project ownership and operations (07A–07B)
 
-Use `lcApplication::CreateProject()` for a project that can be displayed
-or retained by Python. The application’s `mProject` and each Python `File`
-share a `std::shared_ptr<Project>`. Copy it to retain a project.
-`lcGetActiveProject()` returns a borrowed pointer for immediate use.
-Preview loaders, merge sources and library-owned external projects keep
-their existing lifetimes.
+The Python API remains read-only. The following C++ operations are available
+for GUI commands and the planned 07C bindings. Run them on the GUI thread.
+A background project is simply a project outside the window.
 
-`SetProject(project)` activates an existing project. It saves the outgoing
-layout on that project, detaches views, transfers file watching and restores
-the incoming layout. Switching is silent. After confirmation,
-`ReloadProject(path)` loads a temporary candidate on the GUI thread. A
-load error leaves the displayed project and views intact. On success,
-`Project::ReplaceContents` installs the loaded data in the same project.
-All file aliases see the change. Acquire fresh models and scene handles.
+The application and each Python `File` share a `std::shared_ptr<Project>`.
+Copy `lcApplication::GetProject()` to retain the active project across calls.
+`lcGetActiveProject()` returns a borrowed pointer for immediate use. Preview
+loaders, merge sources and library-owned external projects keep their own
+lifetimes.
 
-Run project operations, scripts and binding calls on the GUI thread.
-A Python thread can drop a reference. The last release expires weak
-project handles immediately and queues native deletion on the GUI thread
-if necessary. Release native owners before application shutdown. Shutdown
+| Native operation | Behavior |
+| --- | --- |
+| `lcApplication::CreateProject()` | Create an untitled project with one model. |
+| `LoadProject(path)` | Return a loaded background project or an error. |
+| `ReplaceProject(target, path)` | Load a candidate and install its contents in the same project. Preserve file aliases and expire old children on success. Reject a modified background target. |
+| `ActivateProject(target)` | Prompt if the outgoing project is modified, then switch layouts, views and file watching. Activating the current project succeeds immediately. |
+| `SaveProject(target)` | Write the stored path. An untitled displayed project opens the save dialog. An untitled background project requires an explicit path. |
+| `SaveProjectAs(target, path)` | Update the stored path only after a successful write. Save and save-as preserve handles. |
+| `target->Close()` | Release background contents and mark all aliases closed. Repeated close succeeds. Closing the displayed project fails. |
+
+For `lcResult<bool>`, check the result for errors before reading its value.
+A value of `false` means cancellation. Window code displays native errors.
+Check `IsClosed()` before accessing a retained file, including after any
+Python path conversion. Closing destroys the models, so existing child
+handles expire even when file aliases remain.
+
+Paths are resolved before prompting. Modal operations retain the target
+and check its identity and file revision after the dialog. A completed save
+remains effective if a later load fails. Without a window, operations that
+need confirmation return an error. Background I/O leaves the displayed
+project, its layout, preview, watcher and recent files alone. Reactivation
+checks for disk changes. Switches produce no console messages.
+
+If the displayed file changes on disk while you have unsaved edits,
+**Keep Editing** preserves your edits in memory. **Reload** discards
+those edits only after the external file loads successfully. **Save As**
+continues editing a separate file. The original path is rejected in this
+dialog so the external changes survive all three choices.
+
+`SetProject(project)` performs the window transition without prompting.
+Use it for initialization or after confirmation. Use `ReplaceProject`
+for a live project so a failed load leaves its contents and views intact.
+
+A Python thread can drop a reference. Last release expires weak project
+handles immediately and queues native deletion on the GUI thread if
+necessary. Release native owners before application shutdown. Shutdown
 finalizes Python, releases the window and active project, and drains only
 project deletions before destroying the parts library.
 
-07B will extend native operations to explicit target projects, including
-closing background projects. 07C will expose those operations to Python.
-The current API still uses `get_current_file()`.
+### Native regression tests
+
+Build `tests/model_instances.pro` without Python. Run the resulting
+`leocad_modelinstance_tests ProjectOperations ProjectPrompts ProjectWatcherSwitch ProjectSynthNotifications` with Qt's
+offscreen platform or a desktop session with file watcher access.
+`ProjectOperations` runs with and without a window and checks isolated
+assets, undo history, failed writes, aliases, Unicode paths and same-named
+decoy files after a working directory change. `ProjectPrompts` drives the
+save and reload dialogs, including nested changes of target.
+`ProjectWatcherSwitch` checks disk changes while another project's reload
+dialog is open. `ProjectSynthNotifications` checks that separate placements
+of the same flexible part only refresh the window for the active project.
+The Python binding tests also verify that native close invalidates retained files,
+models and scene handles.

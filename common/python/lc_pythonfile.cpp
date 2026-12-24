@@ -12,7 +12,7 @@ lcPythonFile::lcPythonFile(const std::shared_ptr<Project>& Owner)
 const std::shared_ptr<Project>& lcPythonFile::Get() const
 {
 	lcPythonRuntime::CheckApi();
-	if (!mProject)
+	if (!mProject || mProject->IsClosed())
 		throw lcPythonInvalidHandle();
 
 	return mProject;

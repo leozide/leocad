@@ -81,32 +81,53 @@ Project::Project(bool IsPreview)
 		mFileCheckTimer.setInterval(150);
 		QObject::connect(&mFileWatcher, &QFileSystemWatcher::fileChanged, &mFileWatcher, [this]() { mFileCheckTimer.start(); });
 		QObject::connect(&mFileWatcher, &QFileSystemWatcher::directoryChanged, &mFileWatcher, [this]() { mFileCheckTimer.start(); });
-		QObject::connect(&mFileCheckTimer, &QTimer::timeout, &mFileWatcher, [this]()
-		{
-			const QString Path = mFileName;
-
-			if (CheckForFileChanges(Path) && gMainWindow)
-				gMainWindow->ProjectFileChanged(Path);
-		});
+		QObject::connect(&mFileCheckTimer, &QTimer::timeout, &mFileWatcher, [this]() { CheckForFileChanges(); });
 	}
 }
 
 Project::~Project()
 {
+	if (!mClosed)
+		ReleaseContents();
+}
+
+void Project::ReleaseContents()
+{
+	mFileCheckTimer.stop();
+	mInstructions.reset();
 	ClearModels();
 	lcGetPiecesLibrary()->ReleaseProjectPieceData(this);
+}
+
+lcResult<void> Project::Close()
+{
+	Q_ASSERT(QThread::currentThread() == qApp->thread());
+
+	if (this == lcGetActiveProject())
+		return lcUnexpected(tr("Activate another project before closing this one."));
+
+	if (mClosed)
+		return lcResult<void>();
+
+	mClosed = true;
+	mFileRevision++;
+	ReleaseContents();
+	mDocumentBlocks.clear();
+	mEmbeddedData.clear();
+	mEmbeddedDataIndex.clear();
+	mLoadWarnings.clear();
+	mTabLayout.clear();
+	return lcResult<void>();
 }
 
 // The candidate has finished loading and the window has detached its views.
 // Keep this project's layout and Qt connections, replacing only file contents.
 void Project::ReplaceContents(Project& Candidate)
 {
-	Q_ASSERT(!mIsPreview && !Candidate.mIsPreview && this != &Candidate);
+	Q_ASSERT(!mClosed && !mIsPreview && !Candidate.mIsPreview && this != &Candidate);
 
-	mFileCheckTimer.stop();
-	mInstructions.reset();
-	ClearModels();
-	lcGetPiecesLibrary()->ReleaseProjectPieceData(this);
+	ReleaseContents();
+	mFileRevision++;
 
 	mClipboardIdentity = Candidate.mClipboardIdentity;
 	mModified = Candidate.mModified;
@@ -252,7 +273,7 @@ QString Project::GetImageFileName(bool AllowCurrentFolder) const
 
 void Project::SetActiveModel(lcModel* ActiveModel, bool UpdateInterface)
 {
-	if (!ActiveModel)
+	if (mClosed || !ActiveModel || ActiveModel->GetProject() != this)
 		return;
 
 	mActiveModel = ActiveModel;
@@ -690,38 +711,50 @@ bool Project::HasFileChangedOnDisk() const
 	return State.Hash != mFileHash || State.Exists != mFileExists || State.Readable != mFileReadable;
 }
 
-bool Project::CheckForFileChanges(const QString& Path)
+void Project::CheckForFileChanges()
 {
-	if (mIsPreview || this != lcGetActiveProject() || Path.isEmpty() || Path != mFileName)
-		return false;
+	if (!gMainWindow || this != lcGetActiveProject() || mFileName.isEmpty())
+		return;
+
+	if (mCheckingFileChanges)
+	{
+		mFileCheckTimer.start();
+		return;
+	}
 
 	UpdateFileWatcher();
-	const FileState State = ReadFileState(Path);
+	const FileState State = ReadFileState(mFileName);
 
 	if (State.Exists && !State.Readable && ++mFileReadAttempts < 3)
 	{
 		mFileCheckTimer.start();
-		return false;
+		return;
 	}
 
 	mFileReadAttempts = 0;
 
 	if (State.Hash == mFileHash && State.Exists == mFileExists && State.Readable == mFileReadable)
-		return false;
+		return;
 
-	// Remember the observed contents so duplicate events do not prompt again.
+	// A modal dialog can switch projects, reload this one or trigger another check.
+	const std::shared_ptr<Project> Target = gApplication->GetProject();
+	const QScopedValueRollback<bool> Checking(mCheckingFileChanges, true);
+	const quint64 Revision = mFileRevision;
+
+	if (!gMainWindow->ProjectFileChanged(Target) || !IsActiveRevision(Revision))
+		return;
+
 	mFileHash = State.Hash;
 	mFileExists = State.Exists;
 	mFileReadable = State.Readable;
-	return true;
 }
 
 void Project::UpdateFileWatcher()
 {
 	QStringList Files;
 	QStringList Directories;
-	const bool Active = !mIsPreview && this == lcGetActiveProject() && !mFileName.isEmpty();
-	const bool WasWatching = !mFileWatcher.files().isEmpty() || !mFileWatcher.directories().isEmpty();
+	const bool Active = !mClosed && !mIsPreview && this == lcGetActiveProject() && !mFileName.isEmpty();
+	const bool WasWatching = IsWatchingFile();
 
 	if (Active)
 	{
@@ -1149,6 +1182,9 @@ std::vector<QString> Project::GetLoadWarningDetails() const
 
 lcResult<void> Project::Load(const QString& FileName)
 {
+	if (mClosed)
+		return lcUnexpected(tr("The project is closed."));
+
 	QFile File(FileName);
 
 	if (!File.open(QIODevice::ReadOnly))
@@ -1165,6 +1201,7 @@ lcResult<void> Project::Load(const QString& FileName)
 	if (Extension == QLatin1String("lcd") || Extension == QLatin1String("leocad") || FileData.startsWith("LeoCAD "))
 		return lcUnexpected(tr("Error loading file '%1':\nThe legacy LeoCAD format is no longer supported. Open this file in an older version of LeoCAD and save it in LDraw format (.ldr or .mpd).").arg(FileName));
 
+	mFileRevision++;
 	ClearModels();
 	mDocumentBlocks.clear();
 	mLoadWarnings.clear();
@@ -1241,6 +1278,10 @@ lcResult<void> Project::Load(const QString& FileName)
 
 lcResult<void> Project::Save(const QString& FileName)
 {
+	if (mClosed)
+		return lcUnexpected(tr("The project is closed."));
+
+	const bool Displayed = this == lcGetActiveProject();
 	std::vector<std::pair<lcModel*, lcModelAssetSourceState>> PreviousAssetSources;
 	const QString SourceDirectory = mFileName.isEmpty() ? QString() : QFileInfo(mFileName).absolutePath();
 	const QString DestinationDirectory = QFileInfo(FileName).absolutePath();
@@ -1302,6 +1343,7 @@ lcResult<void> Project::Save(const QString& FileName)
 		mFileReadAttempts = 0;
 	}
 
+	mFileRevision++;
 	SetFileName(FileName);
 
 	if (DirectoryChanged)
@@ -1344,11 +1386,15 @@ lcResult<void> Project::Save(const QString& FileName)
 				ChangedPieces.push_back(Model->GetPieceData());
 			}
 
-			Library->GetThumbnailManager()->RefreshPieces(ChangedPieces);
-			lcView::UpdateProjectViews(this);
+			if (Displayed && gMainWindow)
+			{
+				gMainWindow->ScheduleAssetUpdate();
+				Library->GetThumbnailManager()->RefreshPieces(ChangedPieces);
+				lcView::UpdateProjectViews(this);
 
-			if (!mIsPreview && gMainWindow && gMainWindow->GetPreviewWidget())
-				gMainWindow->GetPreviewWidget()->RefreshAfterAssetChange(ChangedPieces);
+				if (gMainWindow->GetPreviewWidget())
+					gMainWindow->GetPreviewWidget()->RefreshAfterAssetChange(ChangedPieces);
+			}
 		}
 
 	}
@@ -1802,6 +1848,7 @@ bool Project::ImportLDD(const QString& FileName)
 
 	NewModel->SetSaved();
 
+	mFileRevision++;
 	ClearModels();
 	mDocumentBlocks.clear();
 	mEmbeddedData.clear();
@@ -1836,6 +1883,7 @@ bool Project::ImportInventory(const std::vector<lcSetInventoryItem>& SetInventor
 	NewModel->SetSaved();
 	NewModel->SetDescription(Description);
 
+	mFileRevision++;
 	ClearModels();
 	mDocumentBlocks.clear();
 	mEmbeddedData.clear();

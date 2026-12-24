@@ -142,7 +142,17 @@ public:
 	std::shared_ptr<Project> CreateProject();
 	void SetProject(std::shared_ptr<Project> NewProject);
 	const std::shared_ptr<Project>& GetProject() const { return mProject; }
-	lcResult<void> ReloadProject(const QString& FileName);
+	lcResult<std::shared_ptr<Project>> LoadProject(const QString& FileName);
+
+	// Interactive operations return false for cancellation and an error for failure.
+	lcResult<bool> ActivateProject(std::shared_ptr<Project> Target);
+	lcResult<bool> ReplaceProject(std::shared_ptr<Project> Target, const QString& FileName);
+	lcResult<bool> ReloadProject(std::shared_ptr<Project> Target);
+	lcResult<bool> SaveProject(std::shared_ptr<Project> Target);
+	lcResult<bool> SaveProjectAs(const std::shared_ptr<Project>& Target, const QString& FileName);
+	lcResult<bool> PromptSaveProjectAs(std::shared_ptr<Project> Target);
+	lcResult<bool> ConfirmSave(std::shared_ptr<Project> Target);
+
 	lcStartupMode Initialize(const QList<QPair<QString, bool>>& LibraryPaths);
 	void Shutdown();
 	lcPythonRuntime* GetPythonRuntime();
@@ -181,6 +191,10 @@ protected:
 #endif
 
 private:
+	lcResult<std::shared_ptr<Project>> LoadProjectFromAbsolutePath(const QString& Path);
+	lcResult<bool> ReplaceProjectFromAbsolutePath(const std::shared_ptr<Project>& Target, const QString& Path);
+	static lcResult<QString> ResolveProjectPath(const QString& FileName);
+
 	std::shared_ptr<Project> mProject;
 	QObject mProjectCleanup;
 };

@@ -251,9 +251,6 @@ public:
 		return mCancelLoading.load();
 	}
 
-	// Notifies consumers to refresh pending/failed asset status.
-	void NotifyAssetStatusChanged();
-
 	// Returns the library-owned asynchronous thumbnail service.
 	lcThumbnailManager* GetThumbnailManager() const
 	{
@@ -273,10 +270,10 @@ public:
 	lcMesh* GetLoadingMesh() const;
 
 signals:
-	void AssetStatusChanged();
+	void AssetStatusChanged(lcPieceData* PieceData);
 	void PartLoaded(lcPieceData* PieceData);
 	void PartLoadFailed(lcPieceData* PieceData, const QString& Error);
-	void GeneratedMeshSettled(lcPieceData* PieceData);
+	void GeneratedMeshSettled(const lcPiece* Piece);
 	void ColorsLoaded();
 
 protected:

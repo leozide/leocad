@@ -69,13 +69,6 @@ lcPiece::~lcPiece()
 
 	lcGetPiecesLibrary()->CancelSynthMesh(this);
 
-	if (mPieceData)
-	{
-		lcPiecesLibrary* Library = lcGetPiecesLibrary();
-		mPieceData.Reset();
-		Library->NotifyAssetStatusChanged();
-	}
-
 	delete mMesh;
 }
 
@@ -126,10 +119,6 @@ void lcPiece::SetPieceData(lcPieceDataRef PieceDataRef, const QString& ID, bool 
 	}
 	else if (PreviousData && DataChanged)
 		UpdateMesh();
-
-	PreviousData.Reset();
-
-	Library->NotifyAssetStatusChanged();
 }
 
 bool lcPiece::SetPieceId(lcPieceData* PieceData)

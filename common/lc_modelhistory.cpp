@@ -37,7 +37,7 @@ void lcModelHistorySelect::SaveState(lcModelHistorySelectState& State, const lcM
 	State = lcModelHistorySelectState();
 
 	const std::vector<std::unique_ptr<lcPiece>>& Pieces = Model->GetPieces();
-	State.PieceSelection.resize(Pieces.size(), false);
+	State.PieceCount = Pieces.size();
 
 	for (size_t PieceIndex = 0; PieceIndex < Pieces.size(); PieceIndex++)
 	{
@@ -46,11 +46,11 @@ void lcModelHistorySelect::SaveState(lcModelHistorySelectState& State, const lcM
 		if (!Piece->IsSelected())
 			continue;
 
-		State.PieceSelection[PieceIndex] = true;
+		State.SelectedPieceIds.insert(static_cast<uint32_t>(Piece->GetId()));
 
 		if (Piece->IsFocused())
 		{
-			State.FocusIndex = PieceIndex;
+			State.FocusId = static_cast<uint32_t>(Piece->GetId());
 			State.FocusSection = Piece->GetFocusSection();
 			State.FocusObjectType = lcObjectType::Piece;
 		}
@@ -70,7 +70,7 @@ void lcModelHistorySelect::SaveState(lcModelHistorySelectState& State, const lcM
 
 		if (Camera->IsFocused())
 		{
-			State.FocusIndex = CameraIndex;
+			State.FocusId = static_cast<uint32_t>(Camera->GetId());
 			State.FocusSection = Camera->GetFocusSection();
 			State.FocusObjectType = lcObjectType::Camera;
 		}
@@ -90,7 +90,7 @@ void lcModelHistorySelect::SaveState(lcModelHistorySelectState& State, const lcM
 
 		if (Light->IsFocused())
 		{
-			State.FocusIndex = LightIndex;
+			State.FocusId = static_cast<uint32_t>(Light->GetId());
 			State.FocusSection = Light->GetFocusSection();
 			State.FocusObjectType = lcObjectType::Light;
 		}
@@ -103,16 +103,16 @@ void lcModelHistorySelect::LoadState(const lcModelHistorySelectState& State, lcM
 	const std::vector<std::unique_ptr<lcCamera>>& Cameras = Model->GetCameras();
 	const std::vector<std::unique_ptr<lcLight>>& Lights = Model->GetLights();
 
-	if (Pieces.size() != State.PieceSelection.size() || Cameras.size() != State.CameraSelection.size() || Lights.size() != State.LightSelection.size())
+	if (Pieces.size() != State.PieceCount || Cameras.size() != State.CameraSelection.size() || Lights.size() != State.LightSelection.size())
 		return;
 
 	for (size_t PieceIndex = 0; PieceIndex < Pieces.size(); PieceIndex++)
 	{
 		lcPiece* Piece = Pieces[PieceIndex].get();
 
-		Piece->SetSelected(State.PieceSelection[PieceIndex]);
+		Piece->SetSelected(State.SelectedPieceIds.count(static_cast<uint32_t>(Piece->GetId())) != 0);
 
-		if (State.FocusObjectType == lcObjectType::Piece && State.FocusIndex == PieceIndex)
+		if (State.FocusObjectType == lcObjectType::Piece && State.FocusId == static_cast<uint32_t>(Piece->GetId()))
 			Piece->SetFocused(State.FocusSection, true);
 		else
 			Piece->SetFocused(State.FocusSection, false);
@@ -124,7 +124,7 @@ void lcModelHistorySelect::LoadState(const lcModelHistorySelectState& State, lcM
 
 		Camera->SetSelected(State.CameraSelection[CameraIndex]);
 
-		if (State.FocusObjectType == lcObjectType::Camera && State.FocusIndex == CameraIndex)
+		if (State.FocusObjectType == lcObjectType::Camera && State.FocusId == static_cast<uint32_t>(Camera->GetId()))
 			Camera->SetFocused(State.FocusSection, true);
 		else
 			Camera->SetFocused(State.FocusSection, false);
@@ -136,7 +136,7 @@ void lcModelHistorySelect::LoadState(const lcModelHistorySelectState& State, lcM
 
 		Light->SetSelected(State.LightSelection[LightIndex]);
 
-		if (State.FocusObjectType == lcObjectType::Light && State.FocusIndex == LightIndex)
+		if (State.FocusObjectType == lcObjectType::Light && State.FocusId == static_cast<uint32_t>(Light->GetId()))
 			Light->SetFocused(State.FocusSection, true);
 		else
 			Light->SetFocused(State.FocusSection, false);

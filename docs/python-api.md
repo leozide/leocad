@@ -464,11 +464,17 @@ Read/write · `bool`
 
 Whether this piece has focus. New focus selects its position. Existing focus keeps its section.
 
+### `Piece.id`
+
+Read/write · `str`
+
+LDraw part identifier or submodel filename. Replaces the part in place, preserving this handle.
+
 ### `Piece.part_id`
 
-Read-only · `str`
+Read/write · `str`
 
-LDraw part identifier or submodel filename.
+Alias for id. Assign an LDraw part identifier or a submodel filename from this file.
 
 ### `Piece.color`
 
@@ -476,23 +482,41 @@ Read/write · `int`
 
 LDraw color code, including 16 for inherited color. Assign an integer code from the loaded palette.
 
+### `Piece.step_show`
+
+Read/write · `int`
+
+First visible step, starting at 1. Changing this can reorder the model's pieces.
+
+### `Piece.step_hide`
+
+Read/write · `int | None`
+
+First hidden step, later than step_show. Set to None to keep the piece visible.
+
 ### `Piece.position`
 
-Read-only · `tuple[float, float, float]`
+Read/write · `tuple[float, float, float]`
 
 Model-local (x, y, z) in LDraw units at the current step, with positive Z up.
 
 ### `Piece.rotation`
 
-Read-only · `tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float]]`
+Read/write · `tuple[float, float, float]`
 
-Three rows of the upper-left 3 by 3 block of transform, in row-vector order.
+Absolute X, Y and Z Euler angles in degrees, as displayed in the Properties panel.
+
+### `Piece.rotation_matrix`
+
+Read/write · `tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float]]`
+
+Three orthonormal rows of the upper-left 3 by 3 block of transform. Mirrored placements are supported.
 
 ### `Piece.transform`
 
-Read-only · `tuple[tuple[float, float, float, float], tuple[float, float, float, float], tuple[float, float, float, float], tuple[float, float, float, float]]`
+Read/write · `tuple[tuple[float, float, float, float], tuple[float, float, float, float], tuple[float, float, float, float], tuple[float, float, float, float]]`
 
-Four rows of the piece-local to model-local matrix at the current step. Multiply (x, y, z, 1) on the left. The last row holds translation in LDraw units.
+Four rows of the piece-local to model-local matrix at the current step. Multiply (x, y, z, 1) on the left. The last row holds translation in LDraw units. Assign an orthonormal basis and last column (0, 0, 0, 1) to update position and rotation together.
 
 ## Constants
 

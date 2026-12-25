@@ -105,10 +105,8 @@ static lcStep lcPythonModelGetCurrentStep(const lcPythonModel& Self)
 	return Self.Get().GetCurrentStep();
 }
 
-static void lcPythonModelSetCurrentStep(const lcPythonModel& Self, pybind11::handle Value)
+lcStep lcPythonStep(const lcModel& Model, pybind11::handle Value)
 {
-	lcModel& Model = Self.Get();
-
 	if (!PyLong_Check(Value.ptr()) || PyBool_Check(Value.ptr()))
 		throw pybind11::type_error("Expected an integer step.");
 
@@ -126,6 +124,14 @@ static void lcPythonModelSetCurrentStep(const lcPythonModel& Self, pybind11::han
 	// The timeline allocates a row for every step, including empty steps.
 	if (!Step || (Step > 100000 && Step > Model.GetLastStep()))
 		throw pybind11::value_error("Expected a positive step up to 100000 or the last model step, whichever is greater.");
+
+	return Step;
+}
+
+static void lcPythonModelSetCurrentStep(const lcPythonModel& Self, pybind11::handle Value)
+{
+	lcModel& Model = Self.Get();
+	const lcStep Step = lcPythonStep(Model, Value);
 
 	if (Step != Model.GetCurrentStep())
 		Model.SetCurrentStep(Step, true);

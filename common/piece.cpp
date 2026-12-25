@@ -101,6 +101,8 @@ void lcPiece::SetPieceData(lcPieceDataRef PieceDataRef, const QString& ID, bool 
 
 	if (!ID.isEmpty())
 		mID = ID;
+	else if (mPieceData && mPieceData->IsModel())
+		mID = mPieceData->GetModel()->GetFileName();
 	else if (mPieceData)
 		mID = mPieceData->mFileName;
 	else

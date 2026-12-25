@@ -3,6 +3,7 @@
 #include "lc_mainwindow.h"
 #include "lc_library.h"
 #include "lc_model.h"
+#include "lc_modelhistory.h"
 #include "lc_modellistdialog.h"
 #include "camera.h"
 #include "light.h"
@@ -176,6 +177,104 @@ static bool lcPythonCheckSplit(Qt::Orientation Orientation)
 	lcModelTabWidget* Tab = lcPythonCurrentTab();
 	QSplitter* Splitter = Tab ? qobject_cast<QSplitter*>(Tab->layout()->itemAt(0)->widget()) : nullptr;
 	return Splitter && Splitter->orientation() == Orientation && Splitter->count() == 2;
+}
+
+static bool lcPythonTestPieceHistory(lcModel& Model, const std::function<bool(const QString&)>& Run)
+{
+	lcPiece* Piece = Model.GetPieces().front().get();
+	const quint64 Initial = Model.GetCurrentHistoryRevision();
+
+	if (!Run("main.current_step = 3; rotated.transform = rotated.transform") || Model.GetCurrentHistoryRevision() != Initial)
+		return false;
+
+	if (!Run("leocad.set_add_keys(True); rotated.position = rotated.position") ||
+	    !Piece->HasKeyFrame(lcObjectPropertyId::ObjectPositionX, 3) || Piece->HasKeyFrame(lcObjectPropertyId::ObjectRotationX, 3))
+		return false;
+
+	Model.UndoAction();
+
+	if (Piece->HasKeyFrame(lcObjectPropertyId::ObjectPositionX, 3) || Model.GetCurrentHistoryRevision() != Initial ||
+	    !Run("with main.edit('No keys', add_keys=False):\n    rotated.rotation = rotated.rotation"))
+		return false;
+
+	Model.RedoAction();
+
+	if (!Piece->HasKeyFrame(lcObjectPropertyId::ObjectPositionX, 3))
+		return false;
+
+	Model.UndoAction();
+
+	if (!Run("rotated.transform = pieces[0].transform; leocad.set_add_keys(False)") ||
+	    !Piece->HasKeyFrame(lcObjectPropertyId::ObjectPositionX, 3) || !Piece->HasKeyFrame(lcObjectPropertyId::ObjectRotationX, 3) ||
+	    !Run("assert rotated.transform == pieces[0].transform"))
+		return false;
+
+	Model.UndoAction();
+
+	if (Model.GetCurrentHistoryRevision() != Initial || !Run("assert rotated.position == (10, 20, 30) and rotated.rotation == (0, 0, 90)"))
+		return false;
+
+	if (!Run("main.current_step = 1; rotated.id = '61903.dat'") || Piece->GetControlPoints().empty())
+		return false;
+
+	Piece->SetFocused(LC_PIECE_SECTION_CONTROL_POINT_FIRST, true);
+
+	if (!Run("rotated.id = '61903.dat'") || !Piece->IsFocused(LC_PIECE_SECTION_CONTROL_POINT_FIRST))
+		return false;
+
+	if (!Run("with check.assertRaises(ValueError), main.edit('Cancel replacement'):\n    rotated.id = '3002.dat'\n    assert rotated.focused\n    raise ValueError()"))
+		return false;
+
+	if (!Piece->IsFocused(LC_PIECE_SECTION_CONTROL_POINT_FIRST) ||
+	    !Run("rotated.id = '3002.dat'; assert rotated == main.pieces[0] and rotated.id == '3002.dat'") ||
+	    !Piece->IsFocused(LC_PIECE_SECTION_POSITION) || !Piece->GetAllowedTransforms())
+		return false;
+
+	Model.UndoAction();
+
+	// The Properties panel uses the same replacement path with a different merge policy.
+	const QVariant Brick = QVariant::fromValue<void*>(Model.GetPieces()[1]->mPieceData.Get());
+
+	if (!Piece->IsFocused(LC_PIECE_SECTION_CONTROL_POINT_FIRST) ||
+	    !Model.SetObjectsProperty({ Piece }, lcObjectPropertyId::PieceId, Brick, lcModelHistoryEditMerge::PropertiesEdit) ||
+	    !Piece->IsFocused(LC_PIECE_SECTION_POSITION))
+		return false;
+
+	Model.UndoAction();
+
+	if (!Piece->IsFocused(LC_PIECE_SECTION_CONTROL_POINT_FIRST))
+		return false;
+
+	Model.RedoAction();
+
+	if (!Piece->IsFocused(LC_PIECE_SECTION_POSITION))
+		return false;
+
+	Model.UndoAction();
+	Piece->SetSelected(false);
+	Model.UndoAction();
+
+	if (!Run("assert rotated.id == '3001.dat'; main.set_selection([rotated], focus=rotated)"))
+		return false;
+
+	if (!Run("with main.edit('Reorder'):\n    main.pieces[1].focused = True\n    rotated.step_show = 2\n    rotated.step_hide = 4\n"
+	         "assert main.pieces[-1] == rotated and main.pieces[0].focused"))
+		return false;
+
+	Model.UndoAction();
+
+	if (!Run("assert main.pieces[0] == main.focus == rotated and rotated.step_show == 1 and rotated.step_hide is None"))
+		return false;
+
+	Model.RedoAction();
+
+	if (!Run("assert main.pieces[-1] == rotated and main.pieces[0].focused and rotated.step_hide == 4"))
+		return false;
+
+	Model.UndoAction();
+	Model.UndoAction();
+
+	return Model.GetCurrentHistoryRevision() == Initial && Run("assert not main.selection and not document.modified");
 }
 
 static bool lcPythonTestEdits(lcApplication& Application, Project& File, const std::function<bool(const QString&)>& Run)
@@ -470,7 +569,7 @@ static bool lcPythonTestBindings(lcApplication& Application, const QString& Libr
 	const lcModel& Inactive = *File.GetModels()[1];
 	const lcStep CurrentStep = Inactive.GetCurrentStep();
 	const lcVector3 LightPosition = Inactive.GetLights().front()->GetPosition();
-	if (!Run(QStringLiteral("check_scene(); check_model_writes()")) || !Run(QStringLiteral("check_selection_api()")) ||
+	if (!Run(QStringLiteral("check_scene(); check_model_writes(); check_piece_writes()")) || !Run(QStringLiteral("check_selection_api()")) ||
 	    !Run(QStringLiteral("check_add_keys()")) || !lcPythonTestInventory(Runtime, File) ||
 	    Inactive.GetCurrentStep() != CurrentStep || Inactive.GetLights().front()->GetPosition().x != LightPosition.x)
 		return false;
@@ -489,7 +588,7 @@ static bool lcPythonTestBindings(lcApplication& Application, const QString& Libr
 		Application.SetAddKeys(false);
 	}
 
-	if (!lcPythonTestEdits(Application, File, Run) || Questions || FileDialogs)
+	if (!lcPythonTestPieceHistory(*File.GetMainModel(), Run) || !lcPythonTestEdits(Application, File, Run) || Questions || FileDialogs)
 		return false;
 
 	const lcPythonRuntime::ExecutionResult Abandoned = Runtime.Execute(

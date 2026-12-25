@@ -86,7 +86,8 @@ public:
 
 	bool operator==(const lcObjectProperty& Other) const
 	{
-		return mValue == Other.mValue && mKeys == Other.mKeys;
+		// For animated properties mValue is only the sample cached by Update().
+		return mKeys == Other.mKeys && (!mKeys.empty() || mValue == Other.mValue);
 	}
 
 	void SetValue(const T& Value)

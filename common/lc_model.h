@@ -468,6 +468,8 @@ public:
 	void TransformSelectedObjects(lcTransformType TransformType, const lcVector3& Transform);
 	void SetObjectsKeyFrame(const std::vector<lcObject*>& Objects, lcObjectPropertyId PropertyId, bool KeyFrame);
 	void SetSelectedPiecesColorIndex(int ColorIndex);
+	lcResult<void> SetPieceStep(lcPiece& Piece, lcObjectPropertyId PropertyId, lcStep Step);
+	lcResult<void> SetPieceTransform(lcPiece& Piece, const lcVector3* Position, const lcMatrix33* Rotation);
 	void SetSelectedPiecesStepShow(lcStep Step);
 	void SetSelectedPiecesStepHide(lcStep Step);
 
@@ -576,6 +578,7 @@ private:
 	std::vector<std::unique_ptr<lcModelHistory>> mHistorySequence;
 	std::unique_ptr<lcModelHistorySelect> mEditGroupSelection;
 	bool mEditGroupActive = false;
+	bool mEditGroupPieceIdChanged = false;
 	std::optional<bool> mEditGroupAddKeysOverride;
 	lcObjectPropertyId mActivePropertyEdit = lcObjectPropertyId::Count;
 	quint64 mSavedHistoryRevision = 0;

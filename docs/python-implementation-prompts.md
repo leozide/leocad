@@ -363,7 +363,9 @@ Each stage should leave the application buildable and its tests passing.
 > camera/view and light creation paths. Implement Model.add_piece,
 > Model.add_submodel and Model.remove_piece as specified in the design.
 > Add typed camera and light creation/removal methods and writable transforms.
-> Make Piece.part_id and Light.type writable through the UI property paths.
+> Make Light.type writable through the UI property path. Preserve the existing
+> writable piece properties. Piece.rotation uses UI angles in degrees and
+> Piece.rotation_matrix uses a 3×3 basis.
 > Preserve the implemented Model.name setter and its updates to references
 > and history snapshots. Renames are outside undo and group rollback.
 > Model.current_step navigates without changing document undo

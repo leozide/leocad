@@ -78,7 +78,7 @@ if document is not None:
 
 ## Public API
 
-The table covers the API through task 08.
+The table includes the model and piece properties from task 09.
 Expose one built-in module, `leocad`. Register all five classes directly
 on it. Ship a single `leocad.pyi` type stub and example scripts.
 
@@ -87,7 +87,7 @@ on it. Ship a single `leocad.pyi` type stub and example scripts.
 | `leocad` | `__version__` (LeoCAD), `API_VERSION`, `exit()`, `get_current_file()`, `set_current_file(document)`, `new_file()`, `open_file(path)`, `save_file()`, `save_file_as(path)`, `Error`, `DocumentError`, `InvalidHandleError` | Application and binding runtime |
 | `leocad.File` | `File()`, `File(path)`, `open(path)`, `save()`, `save_as(path)`, `close()`, `path`, `title`, `modified`, `models`, `main_model`, `active_model` | Shared `Project` |
 | `leocad.Model` | `name`, `current_step`, `pieces`, `cameras`, `lights`, `edit(label)` | `lcModel` |
-| `leocad.Piece` | `part_id`, `color`, `position`, `rotation`, `transform` | `lcPiece` |
+| `leocad.Piece` | `id`, `part_id`, `color`, `step_show`, `step_hide`, `position`, `rotation`, `rotation_matrix`, `transform` | `lcPiece` |
 | `leocad.Camera` | `name`, `position`, `target`, `up`, `fov_degrees`, `orthographic` | Model-owned `lcCamera` |
 | `leocad.Light` | `name`, `type`, `position`, `color` | `lcLight` |
 
@@ -206,7 +206,6 @@ of undo and rollback. Discard the override on every exit, including an
 exception or an abandoned context.
 
 ```python
-# Once task 09 makes position writable
 with model.edit("Key the position", add_keys=True):
     piece.position = (100, 0, 0)
 ```
@@ -266,10 +265,16 @@ snapshots throughout the owning project. Renames mark the project modified
 and remain outside undo and edit group rollback. Changing the current step or active
 model is navigation and creates no document undo entry. Collections stay read-only.
 
-Make piece part ID, position, rotation and transform, camera position, target,
-up vector and field of view, and light type, position and color writable.
-Use the Properties UI's in-place edits for `Piece.part_id` and `Light.type`.
-Both are unkeyed and preserve the existing object handle.
+The piece bindings expose the Properties panel angles in degrees through
+`Piece.rotation` and the original 3×3 matrix through `Piece.rotation_matrix`.
+Both write the same rotation channel. Position and rotation can be changed
+together through `transform`. The aliases `id` and `part_id` replace a part
+in place. They stay unkeyed along with `color`, `step_show` and `step_hide`.
+A hide step of `None` leaves the piece visible after its show step.
+
+Make camera position, target, up vector and field of view, and light type,
+position and color writable. Use the Properties UI's in-place edit for
+`Light.type` to preserve the existing handle.
 
 Task 09 adds these methods to `Model`. Creation returns a live handle to
 a model-owned piece. Use the same undo rules for creation, removal and transforms.

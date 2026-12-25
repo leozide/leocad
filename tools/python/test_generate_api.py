@@ -103,6 +103,8 @@ class GenerateApiTest(unittest.TestCase):
                     writable = label in {
                         "Camera.name", "Light.name", "Piece.color",
                         "Model.name", "Model.current_step",
+                        "Piece.id", "Piece.part_id", "Piece.step_show", "Piece.step_hide",
+                        "Piece.position", "Piece.rotation", "Piece.rotation_matrix", "Piece.transform",
                         "Camera.selected", "Camera.focused", "Light.selected", "Light.focused",
                         "Piece.selected", "Piece.focused", "Model.selection",
                     }
@@ -115,11 +117,13 @@ class GenerateApiTest(unittest.TestCase):
                     expected = member["members"][method.name].get(
                         "setter_type", member["members"][method.name]["type"]
                     )
+                    for alias, expanded in generate_api.ALIASES.items():
+                        expected = expected.replace(expanded, alias)
                     self.assertEqual(ast.unparse(method.args.args[1].annotation), expected)
                     self.assertEqual(ast.unparse(method.returns), "None")
 
-        self.assertEqual(stub.count(".setter"), 12)
-        self.assertEqual(reference.count("Read/write ·"), 12)
+        self.assertEqual(stub.count(".setter"), 20)
+        self.assertEqual(reference.count("Read/write ·"), 20)
         self.assertIn("def edit(\n        self,\n        label: str,\n        *,\n        add_keys: bool | None = None,\n    ) -> AbstractContextManager[None]:", stub)
 
         for text in (

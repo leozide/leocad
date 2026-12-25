@@ -472,8 +472,28 @@ class Piece:
         """
 
     @property
+    def id(self) -> str:
+        """LDraw part identifier or submodel filename. Replaces the part in place,
+        preserving this handle.
+        """
+
+    @id.setter
+    def id(self, value: str) -> None:
+        """LDraw part identifier or submodel filename. Replaces the part in place,
+        preserving this handle.
+        """
+
+    @property
     def part_id(self) -> str:
-        """LDraw part identifier or submodel filename."""
+        """Alias for id. Assign an LDraw part identifier or a submodel filename from
+        this file.
+        """
+
+    @part_id.setter
+    def part_id(self, value: str) -> None:
+        """Alias for id. Assign an LDraw part identifier or a submodel filename from
+        this file.
+        """
 
     @property
     def color(self) -> int:
@@ -488,20 +508,77 @@ class Piece:
         """
 
     @property
+    def step_show(self) -> int:
+        """First visible step, starting at 1. Changing this can reorder the model's
+        pieces.
+        """
+
+    @step_show.setter
+    def step_show(self, value: int) -> None:
+        """First visible step, starting at 1. Changing this can reorder the model's
+        pieces.
+        """
+
+    @property
+    def step_hide(self) -> int | None:
+        """First hidden step, later than step_show. Set to None to keep the piece
+        visible.
+        """
+
+    @step_hide.setter
+    def step_hide(self, value: int | None) -> None:
+        """First hidden step, later than step_show. Set to None to keep the piece
+        visible.
+        """
+
+    @property
     def position(self) -> _Vector3:
         """Model-local (x, y, z) in LDraw units at the current step, with positive Z
         up.
         """
 
+    @position.setter
+    def position(self, value: _Vector3) -> None:
+        """Model-local (x, y, z) in LDraw units at the current step, with positive Z
+        up.
+        """
+
     @property
-    def rotation(self) -> _Matrix3:
-        """Three rows of the upper-left 3 by 3 block of transform, in row-vector
-        order.
+    def rotation(self) -> _Vector3:
+        """Absolute X, Y and Z Euler angles in degrees, as displayed in the
+        Properties panel.
+        """
+
+    @rotation.setter
+    def rotation(self, value: _Vector3) -> None:
+        """Absolute X, Y and Z Euler angles in degrees, as displayed in the
+        Properties panel.
+        """
+
+    @property
+    def rotation_matrix(self) -> _Matrix3:
+        """Three orthonormal rows of the upper-left 3 by 3 block of transform.
+        Mirrored placements are supported.
+        """
+
+    @rotation_matrix.setter
+    def rotation_matrix(self, value: _Matrix3) -> None:
+        """Three orthonormal rows of the upper-left 3 by 3 block of transform.
+        Mirrored placements are supported.
         """
 
     @property
     def transform(self) -> _Matrix4:
         """Four rows of the piece-local to model-local matrix at the current step.
         Multiply (x, y, z, 1) on the left. The last row holds translation in LDraw
-        units.
+        units. Assign an orthonormal basis and last column (0, 0, 0, 1) to update
+        position and rotation together.
+        """
+
+    @transform.setter
+    def transform(self, value: _Matrix4) -> None:
+        """Four rows of the piece-local to model-local matrix at the current step.
+        Multiply (x, y, z, 1) on the left. The last row holds translation in LDraw
+        units. Assign an orthonormal basis and last column (0, 0, 0, 1) to update
+        position and rotation together.
         """

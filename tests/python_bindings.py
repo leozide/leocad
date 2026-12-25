@@ -21,6 +21,8 @@ def check_help():
         help(leocad)
         help(File)
         help(File.open)
+        help(Piece.rotation)
+        help(Piece.step_hide)
         help(Piece.transform)
         help(Model.name)
         help(Model.current_step)
@@ -31,6 +33,7 @@ def check_help():
     for phrase in ("Work with LeoCAD files", "API_VERSION is the version",
                    "Create an untitled background file", "Load a background file",
                    "Replace contents in place", "propagate exceptions",
+                   "Euler angles in degrees", "First hidden step",
                    "Submodels dialog rules", "Navigate without undo",
                    "Group writes to this model", "integer code from the loaded palette",
                    "Multiply (x, y, z, 1) on the left", "get_add_keys",
@@ -122,9 +125,8 @@ def check_scene():
     assert (rotated.color, second.color) == (4, 14)
     assert reference.part_id == child.name and reference.color == 16
     assert rotated.position == (10, 20, 30)
-    assert rotated.rotation == ((0, 1, 0), (-1, 0, 0), (0, 0, 1))
-    with check.assertRaises(AttributeError):
-        rotated.rotation = rotated.rotation
+    assert rotated.rotation == (0, 0, 90)
+    assert rotated.rotation_matrix == ((0, 1, 0), (-1, 0, 0), (0, 0, 1))
     assert rotated.transform == (
         (0, 1, 0, 0),
         (-1, 0, 0, 0),
@@ -144,8 +146,7 @@ def check_scene():
     assert light.name == "Key light"
     for collection in (child.pieces, child.cameras, child.lights):
         assert isinstance(collection, tuple)
-    with check.assertRaises(AttributeError):
-        pieces[0].part_id = "other.dat"
+    assert pieces[0].part_id == pieces[0].id
     with check.assertRaises(AttributeError):
         camera.fov_degrees = 25
     with check.assertRaises(AttributeError):
@@ -203,6 +204,137 @@ def check_model_writes():
             assert reopened.main_model.pieces[-1].part_id == "Roue arrière.ldr"
     assert get_current_file() == document and not document.modified
     assert main.pieces[-1].part_id == child.name == "B.ldr"
+
+
+def check_piece_writes():
+    check_worker(
+        lambda: setattr(rotated, "id", "3002.dat"),
+        lambda: setattr(rotated, "step_show", 2),
+        lambda: setattr(rotated, "step_hide", 3),
+        lambda: setattr(rotated, "rotation", (0, 0, 90)),
+        lambda: setattr(rotated, "position", (1, 2, 3)),
+        lambda: setattr(rotated, "transform", ()),
+    )
+    with File(document.path) as file:
+        parent, model, other = file.models
+        part, second = model.pieces
+        original = part.transform
+        reference = parent.pieces[-1]
+        with check.assertRaises(RuntimeError):
+            with parent.edit("Abort reference replacement"):
+                reference.id = "3001.dat"
+                with check.assertRaises(ValueError):
+                    part.id = parent.name
+                with model.edit("Temporary reference"):
+                    part.id = other.name
+                    with check.assertRaises(ValueError):
+                        other.pieces[0].id = parent.name
+                    raise RuntimeError()
+        assert parent.pieces[-1] == reference and reference.id == model.name
+        assert part.id == "3002.dat" and not file.modified
+
+        for piece, angle in ((parent.pieces[0], 450), (other.pieces[0], 360)):
+            transform = piece.transform
+            piece.rotation = (0, 0, angle)
+            assert piece.transform == transform and not file.modified
+
+        with other.edit("Restore show step"):
+            other.pieces[0].step_show = 2
+            other.pieces[0].step_show = 1
+        assert not file.modified
+
+        assert part.id == part.part_id == "3002.dat"
+        assert part.step_show == 1 and part.step_hide is None
+        for value in ("", "missing-xyz.dat", "Main.ldr", "B.ldr", "x" * 256):
+            with check.assertRaises(ValueError):
+                part.id = value
+        for prop, value in (
+            ("id", 3001), ("step_show", False), ("step_hide", 1.5),
+            ("position", (1, 2, True)), ("rotation", "xyz"),
+            ("transform", None),
+        ):
+            with check.assertRaises(TypeError):
+                setattr(part, prop, value)
+        for prop, value in (
+            ("step_show", 0), ("step_hide", 1), ("step_hide", -1),
+            ("position", (0, 1)), ("position", (1, 2, float("inf"))),
+            ("rotation", (0, float("nan"), 0)), ("rotation", (0, 1, 2, 3)),
+            ("transform", original[:3]),
+            ("transform", (*original[:3], (0, 0, 0, 0))),
+            ("transform", ((1, 0, 0, 1), *original[1:])),
+            ("transform", ((0, 0, 0, 0), *original[1:])),
+            ("transform", ((2, 0, 0, 0), *original[1:])),
+            ("rotation_matrix", ((1, 0, 0),) * 3),
+        ):
+            with check.assertRaises(ValueError):
+                setattr(part, prop, value)
+        assert part.transform == original and not file.modified
+        with model.edit("Navigate"):
+            model.current_step = 2
+        assert not file.modified
+        model.current_step = 1
+        model.set_selection([part], focus=part)
+        with check.assertRaises(RuntimeError):
+            with model.edit("Rollback", add_keys=True):
+                part.id = other.name
+                assert part.part_id == other.name
+                with check.assertRaises(ValueError):
+                    other.pieces[0].id = model.name
+                part.position = [11, 12, 13]
+                part.rotation = (15, 30, 45)
+                for angle, expected in zip(part.rotation, (15, 30, 45)):
+                    check.assertAlmostEqual(angle, expected, places=4)
+                basis = part.rotation_matrix
+                part.rotation = tuple(angle - 360 for angle in part.rotation)
+                assert part.rotation_matrix == basis
+                part.step_show = 3
+                assert model.pieces == (second, part)
+                second.focused = True
+                raise RuntimeError()
+        assert model.pieces == (part, second) and model.focus == part
+        assert tuple(model.selection) == (part,)
+        assert part.id == "3002.dat" and part.transform == original
+        assert part.step_show == 1 and not file.modified
+        part.rotation_matrix = ((-1, 0, 0), (0, 1, 0), (0, 0, 1))
+        assert part.transform[0][0] == -1 and part.position == (10, 0, 0)
+        part.rotation_matrix = ((0, 0, -1.00001), (0, 1, 0), (1, 0, 0))
+        assert part.rotation == (0, 90, 0)
+        part.transform = original
+        part.step_hide = 4
+        with check.assertRaises(ValueError):
+            part.step_show = 4
+        part.step_hide = None
+        assert part.step_hide is None
+        model.current_step = 3
+        with model.edit("Edit piece", add_keys=True):
+            part.part_id = "3001.dat"
+            part.color = 4
+            part.step_show = 2
+            part.step_hide = 5
+            part.transform = rotated.transform
+            part.position = (25, -5, 8)
+        assert part == model.pieces[-1] and model.focus == part
+        assert part.id == "3001.dat" and part.color == 4
+        assert part.rotation == (0, 0, 90)
+        assert part.position == (25, -5, 8)
+        model.current_step = 4
+        with model.edit("Key angles", add_keys=True):
+            part.rotation = (0, 0, 180)
+        assert part.position == (25, -5, 8)
+        assert file.save_as(Path(document.path).with_name("piece-edits.mpd"))
+        with File(file.path) as copy:
+            saved = copy.models[1]
+            brick = saved.pieces[-1]
+            assert brick.id == "3001.dat" and brick.color == 4
+            assert brick.step_show == 2 and brick.step_hide == 5
+            for step, position, yaw in (
+                (1, (10, 0, 0), 0), (2, (30, 0, 0), 90),
+                (3, (25, -5, 8), 90), (4, (25, -5, 8), 180),
+            ):
+                saved.current_step = step
+                assert brick.position == position, (step, brick.position)
+                check.assertAlmostEqual(brick.rotation[2], yaw, places=3)
+    assert not document.modified and main.pieces[0] == rotated
 
 
 def check_selection_api():
@@ -643,8 +775,13 @@ def check_background_edits():
         assert saved.lights[0].name == "Fill light"
         stale = saved.pieces[0]
         context = saved.edit("expired")
-    with check.assertRaises(InvalidHandleError):
-        stale.color = 4
+    for prop, value in (
+        ("color", 4), ("id", "3001.dat"), ("step_show", 1),
+        ("step_hide", None), ("position", (0, 0, 0)),
+        ("rotation", (0, 0, 0)), ("transform", rotated.transform),
+    ):
+        with check.assertRaises(InvalidHandleError):
+            setattr(stale, prop, value)
     with check.assertRaises(InvalidHandleError):
         context.__enter__()
 
@@ -656,8 +793,9 @@ def check_step(step):
     x = 10 if step == 1 else 30
     assert pieces[0].position == (x, 0, 0)
     identity = ((1, 0, 0), (0, 1, 0), (0, 0, 1))
-    assert pieces[0].rotation == (identity if step == 1 else rotated.rotation)
-    assert pieces[0].rotation == tuple(row[:3] for row in pieces[0].transform[:3])
+    expected = identity if step == 1 else rotated.rotation_matrix
+    assert pieces[0].rotation_matrix == expected
+    assert pieces[0].rotation_matrix == tuple(row[:3] for row in pieces[0].transform[:3])
     assert pieces[0].transform[3] == (x, 0, 0, 1)
     assert camera.position == (x, -200, 100)
     assert camera.target == (x, 0, 0)

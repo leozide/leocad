@@ -13,7 +13,7 @@ in its parent. Editing its placement affects only that instance.
 
 | Type | Writable properties for 09 | Keep unchanged | Optional additions |
 | --- | --- | --- | --- |
-| `Piece` | `part_id: str`, `position: Vector3`, `rotation: Matrix3`, `transform: Matrix4` | Writable `color` (LDraw code) | Read-only `submodel: Model \| None` and `step_show: int` to inspect creation results |
+| `Piece` | Implemented `id` and `part_id` (str), `step_show: int`, `step_hide: int \| None`, `position: Vector3`, `rotation: Vector3` (degrees), `rotation_matrix: Matrix3`, `transform: Matrix4` | Writable `color` (LDraw code) | Read-only `submodel: Model \| None` |
 | `Camera` | `position: Vector3`, `target: Vector3`, `up: Vector3`, `fov_degrees: float` | Writable `name`, read-only `orthographic` | Writable `orthographic`, `near_plane`, `far_plane` |
 | `Light` | `type: LightType`, `position: Vector3`, `color: Vector3` (RGB) | Writable `name` | `rotation: Matrix3` for oriented lights, spot cone and penumbra angles, area shape and dimensions |
 | `Model` | Implemented `name: str`, `current_step: int` | Read-only `pieces`, `cameras`, `lights`. Keep `selection` and `focus` writable | None needed for 09 |
@@ -22,7 +22,7 @@ in its parent. Editing its placement affects only that instance.
 
 ## Setters that follow the UI
 
-- **`piece.part_id`** — Resolve the requested part as the
+- **`piece.id` and `piece.part_id`** — Resolve the requested part as the
   [Piece ID editor](../common/lc_propertieswidget.cpp) does. Pass the resolved
   piece data through `SetObjectsProperty` with `PieceId` to call `SetPieceId`
   in place. Keep the handle, placement, color, grouping and selection.
@@ -165,12 +165,9 @@ Names in backticks refer to existing code unless labeled proposed.
 
 ### Decisions before coding
 
-1. **Matrix policy.** Specify tolerance for rounded LDraw rotations and decide
-   how to handle mirrored parts. Test existing mirrored transforms before
-   requiring positive determinant. Reject singular and nonfinite inputs.
-2. **Numeric ranges.** Check native editor and serialization limits for FOV,
-   RGB and first visible step. Avoid silent clamping or changing existing
-   values on a read/write round trip.
+Piece matrices accept mirrored bases and a tolerance of 0.001 on row dot
+products. Use the same checks for new placements. Check native editor and
+serialization limits for camera FOV and light RGB before exposing setters.
 
 ## Acceptance checks
 

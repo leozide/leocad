@@ -3,8 +3,8 @@
 The built-in `leocad` module lets a script keep several documents open.
 One file is displayed in the window. Its tabs select models within that
 file. Background files stay outside the window. File operations and Python
-code run on the application thread. You can rename models, change steps, edit
-piece colors and rename cameras and lights.
+code run on the application thread. You can rename models, change steps,
+edit piece properties and rename cameras and lights.
 
 ## Editor setup and runtime help
 
@@ -205,10 +205,13 @@ if document is not None:
 
 | Member | Result |
 | --- | --- |
-| `piece.part_id` | LDraw part identifier or submodel filename from `GetID()`. Repeated placements can share it. |
+| `piece.id`, `piece.part_id` | Two names for the same LDraw part identifier or submodel filename. Repeated placements can share it. |
+| `piece.step_show` | First visible step, starting at 1 |
+| `piece.step_hide` | First hidden step, or `None` for no hide step |
 | `piece.color` | LDraw color code from `GetColorCode()`, including 16 for inherited color. Internal palette indices stay private. |
 | `piece.position`, `camera.position`, `light.position` | Model-local origin of the object as three floats |
-| `piece.rotation` | Three rows of three floats, the upper-left 3×3 block of `piece.transform` at the current step |
+| `piece.rotation` | Absolute X, Y and Z Euler angles in degrees, matching the Properties panel |
+| `piece.rotation_matrix` | Three rows of three floats, the upper-left 3×3 block of `piece.transform` at the current step |
 | `piece.transform` | Four rows of four floats each, mapping piece-local points to model space |
 | `camera.name`, `light.name` | Object name |
 | `camera.target`, `camera.up` | Target point and up direction as three floats each |
@@ -242,6 +245,42 @@ leaves the renderer's cached step and the window selection unchanged.
 
 ## Editing a model
 
+### Piece properties
+
+`piece.rotation` gives the X, Y and Z angles in degrees. Use
+`piece.rotation_matrix` for the 3×3 matrix. The axes are in model space.
+Setting the angles rotates the piece around its origin and preserves its
+position. Equivalent angles can read back differently, particularly at a
+pitch of 90 degrees.
+
+```python
+piece = model.pieces[0]
+with model.edit("Place blue brick", add_keys=False):
+    piece.id = "3001.dat"
+    piece.color = 1
+    piece.step_hide = None
+    piece.step_show = 2
+    piece.step_hide = 6
+    piece.position = (10, 20, 30)
+    piece.rotation = (0, 0, 90)
+```
+
+Assign a known part ID or a submodel filename from the same file to
+`piece.id` or its alias `piece.part_id`. Unknown parts and recursive references
+raise `ValueError`. Replacement keeps the placement handle, color and transform.
+
+The example shows the brick on steps 2 through 5. A hide step must be later
+than the show step. Use `None` to clear it. Both use the same positive step
+range as `model.current_step`. Changing `step_show` can move a piece within
+`model.pieces`. Existing handles still refer to the same placements.
+
+Assign `piece.transform` to change position and orientation in one undoable
+operation. The last column must be `(0, 0, 0, 1)`. Both `rotation_matrix` and
+the upper-left block of `transform` accept orthonormal rows, including mirrored
+bases. Scale, shear, nonfinite components and malformed rows are rejected.
+
+### Colors and names
+
 Assign an integer LDraw code from the loaded palette to `piece.color`.
 Use 16 to inherit a color. Unknown codes raise `ValueError`. Booleans,
 floats and strings raise `TypeError`. Assign a string to `camera.name` or
@@ -250,8 +289,8 @@ the model. Names and undo labels must be nonempty single lines without
 surrounding whitespace or NUL. Light names cannot contain double quotes.
 These restrictions keep names intact when a saved file is reopened.
 
-Changing a piece color, camera name or light name adds one undo entry to
-the object's model. Assigning twice to the same property creates two entries.
+Each standalone piece edit or camera or light rename adds one undo entry
+to the owning model. Assigning twice to the same property creates two entries.
 If the second write fails, the first remains undoable. Changes to background
 files leave the window and the displayed file's history alone.
 
@@ -307,9 +346,12 @@ The signature is `model.edit(label, *, add_keys=None)`. Use the context manager
 to make a single undo entry.
 Omitting `add_keys` or passing `None` uses the global setting. Passing `True`
 or `False` applies that policy only to writes in the group and leaves the
-global setting unchanged. Standalone writes use the global setting. The
-editable properties in this task (`piece.color`, `camera.name`, and
-`light.name`) remain unkeyed regardless of the setting.
+global setting unchanged. Standalone writes use the global setting. Piece
+position and orientation use the owning model's current step. Writing
+`transform` affects both channels. With Add Keys enabled, assigning the
+current value can insert a missing key. With it disabled, writes update the
+effective key or the unanimated value. Part IDs, colors, show and hide steps,
+and camera and light names stay unkeyed.
 
 This example changes all red pieces in the active model to yellow. The
 [recolor script](../resources/python/recolor.py) leaves saving to you.
@@ -334,7 +376,7 @@ Reads inside the block see changes immediately. The window and the file's
 modified flag update on commit. An exception that escapes the block,
 including `SystemExit`, rolls back the group. Catching an error inside the
 block lets the remaining edits commit. Failed edits and groups with no net
-change preserve Redo. These properties never add animation keys.
+change preserve Redo.
 
 ### Editing several models
 

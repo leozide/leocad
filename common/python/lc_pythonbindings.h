@@ -8,6 +8,7 @@
 class Project;
 class lcModel;
 
+lcStep lcPythonStep(const lcModel& Model, pybind11::handle Value);
 QString lcPythonEditText(pybind11::handle Value);
 void lcPythonCheckFileEdit(const std::shared_ptr<Project>& Target);
 

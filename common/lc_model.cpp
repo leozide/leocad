@@ -334,6 +334,21 @@ bool lcModel::IncludesModel(const lcModel* Model) const
 				return true;
 		}
 
+		// Another model can commit while this edit is open. Rollback must still be able
+		// to restore every original submodel reference without creating a cycle.
+		if (Current->IsEditGroupActive() && Current->mEditGroupPieceIdChanged && Current->mProject)
+		{
+			const lcModelHistoryEdit* Edit = static_cast<const lcModelHistoryEdit*>(Current->mHistorySequence.front().get());
+
+			for (const lcPieceHistoryState& State : Edit->GetStartPieces())
+			{
+				const lcPieceData* Data = Current->mProject->FindPieceData(lcPiecesLibrary::NormalizePieceDataName(State.PieceId.toLatin1().constData()));
+
+				if (Data && Data->IsModel() && Visit(Data->GetModel()))
+					return true;
+			}
+		}
+
 		return false;
 	};
 
@@ -2179,6 +2194,20 @@ void lcModel::EndEditHistory()
 
 	if (!ModelHistoryEdit)
 		return;
+
+	// SetStepShow clears file lines. Keep the original comment placement if the
+	// group restored both the show steps and the piece order.
+	const std::vector<lcPieceHistoryState>& Start = ModelHistoryEdit->GetStartPieces();
+	const auto SamePlacement = [](const lcPieceHistoryState& State, const std::unique_ptr<lcPiece>& Piece)
+	{
+		return State.Id == Piece->GetId() && State.StepShow == Piece->GetStepShow();
+	};
+
+	if (IsEditGroupActive() && std::equal(Start.begin(), Start.end(), mPieces.begin(), mPieces.end(), SamePlacement))
+	{
+		for (size_t Index = 0; Index < Start.size(); Index++)
+			mPieces[Index]->SetFileLine(Start[Index].FileLine);
+	}
 
 	ModelHistoryEdit->SaveEndState(this);
 
@@ -4237,6 +4266,66 @@ void lcModel::SetSelectedPiecesColorIndex(int ColorIndex)
 	}
 }
 
+lcResult<void> lcModel::SetPieceStep(lcPiece& Piece, lcObjectPropertyId PropertyId, lcStep Step)
+{
+	const bool Show = PropertyId == lcObjectPropertyId::PieceStepShow;
+
+	if (Step == (Show ? Piece.GetStepShow() : Piece.GetStepHide()))
+		return lcResult<void>();
+
+	const auto It = std::find_if(mPieces.begin(), mPieces.end(), [&Piece](const std::unique_ptr<lcPiece>& Entry)
+	{
+		return Entry.get() == &Piece;
+	});
+
+	if (It == mPieces.end() || (!Show && PropertyId != lcObjectPropertyId::PieceStepHide) ||
+	    (Show && (!Step || Step >= Piece.GetStepHide())) || (!Show && Step <= Piece.GetStepShow()))
+		return lcUnexpected(tr("Invalid piece step."));
+
+	const bool Standalone = !IsEditGroupActive();
+
+	if (Standalone && !BeginEditGroup(std::nullopt))
+		return lcUnexpected(tr("The model already has an edit in progress."));
+
+	if (Show)
+	{
+		Piece.SetStepShow(Step);
+		std::unique_ptr<lcPiece> Moved = std::move(*It);
+		mPieces.erase(It);
+		AddPiece(Moved.release());
+	}
+	else
+		Piece.SetStepHide(Step);
+
+	if (Standalone)
+		EndEditGroup(Show ? tr("Set Show Step") : tr("Set Hide Step"), true);
+
+	return lcResult<void>();
+}
+
+lcResult<void> lcModel::SetPieceTransform(lcPiece& Piece, const lcVector3* Position, const lcMatrix33* Rotation)
+{
+	const bool Standalone = !IsEditGroupActive();
+
+	if (Standalone && !BeginEditGroup(std::nullopt))
+		return lcUnexpected(tr("The model already has an edit in progress."));
+
+	const bool AddKeys = GetAddKeysForEdit();
+
+	if (Position)
+		Piece.SetPosition(*Position, mCurrentStep, AddKeys);
+
+	if (Rotation)
+		Piece.SetRotation(*Rotation, mCurrentStep, AddKeys);
+
+	Piece.UpdatePosition(mCurrentStep);
+
+	if (Standalone)
+		EndEditGroup(tr("Transform Piece"), true);
+
+	return lcResult<void>();
+}
+
 void lcModel::SetSelectedPiecesStepShow(lcStep Step)
 {
 	std::vector<lcPiece*> MovedPieces;
@@ -4342,6 +4431,7 @@ bool lcModel::BeginEditGroup(std::optional<bool> AddKeysOverride)
 
 	BeginEditHistory();
 	mEditGroupAddKeysOverride = AddKeysOverride;
+	mEditGroupPieceIdChanged = false;
 	mEditGroupActive = true;
 	return true;
 }
@@ -4393,6 +4483,12 @@ void lcModel::EndEditGroup(const QString& Description, bool Accept)
 	const bool PropertiesOnly = EditChanged && mHistorySequence.size() == 1;
 	EndHistorySequence(Description);
 
+	if (mEditGroupPieceIdChanged && gMainWindow && IsInActiveProject())
+	{
+		gMainWindow->ScheduleAssetUpdate();
+		gMainWindow->UpdateInUseCategory();
+	}
+
 	if (PropertiesOnly && gMainWindow && IsInActiveProject() && gMainWindow->GetActiveModel() == this)
 		gMainWindow->UpdateSelectedObjects(false);
 }
@@ -4401,8 +4497,8 @@ lcResult<void> lcModel::SetObjectsProperty(const std::vector<lcObject*>& Objects
                                           lcModelHistoryEditMerge Merge)
 {
 	const bool AddKeys = GetAddKeysForEdit();
-	const bool UnkeyedProperty = PropertyId == lcObjectPropertyId::PieceColor || PropertyId == lcObjectPropertyId::CameraName ||
-	                             PropertyId == lcObjectPropertyId::LightName;
+	const bool UnkeyedProperty = PropertyId == lcObjectPropertyId::PieceId || PropertyId == lcObjectPropertyId::PieceColor ||
+	                             PropertyId == lcObjectPropertyId::CameraName || PropertyId == lcObjectPropertyId::LightName;
 	const bool Unchanged = std::all_of(Objects.begin(), Objects.end(), [this, PropertyId, &Value, AddKeys, UnkeyedProperty](const lcObject* Object)
 	{
 		return Object->GetPropertyValue(PropertyId) == Value &&
@@ -4427,11 +4523,15 @@ lcResult<void> lcModel::SetObjectsProperty(const std::vector<lcObject*>& Objects
 	}
 
 	bool Modified = false;
+	lcObject* ReplacedFocus = nullptr;
 
 	for (lcObject* Object : Objects)
 	{
 		if (Object->SetPropertyValue(PropertyId, mCurrentStep, AddKeys, Value))
 		{
+			if (PropertyId == lcObjectPropertyId::PieceId && Object->IsFocused() && !Object->IsFocused(LC_PIECE_SECTION_POSITION))
+				ReplacedFocus = Object;
+
 			Object->UpdatePosition(mCurrentStep);
 			Modified = true;
 		}
@@ -4445,13 +4545,25 @@ lcResult<void> lcModel::SetObjectsProperty(const std::vector<lcObject*>& Objects
 		return lcResult<void>();
 	}
 
+	if (Standalone)
+		EndEditHistory();
+
+	// Control points and track connections belong to the old part. Record the
+	// focus change with the replacement so undo and rollback restore the section.
+	if (ReplacedFocus)
+		SetFocus(ReplacedFocus, LC_PIECE_SECTION_POSITION, lcSelectionMode::Single, false);
+
 	// Groups publish changes on commit. The properties widget needs live feedback.
 	if (IsEditGroupActive())
+	{
+		if (PropertyId == lcObjectPropertyId::PieceId)
+			mEditGroupPieceIdChanged = true;
+
 		return lcResult<void>();
+	}
 
 	if (Standalone)
 	{
-		EndEditHistory();
 		EndHistorySequence(lcObject::GetCheckpointString(PropertyId));
 
 		if (Merge != lcModelHistoryEditMerge::None)

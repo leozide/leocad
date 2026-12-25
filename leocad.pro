@@ -244,6 +244,19 @@ SOURCES += \
 	common/lc_lxf.cpp \
 	common/lc_mainwindow.cpp \
 	common/lc_math.cpp \
+	common/lc_mcpcommands.cpp \
+	common/lc_mcpedit.cpp \
+	common/lc_mcphelpers.cpp \
+	common/lc_mcphttp.cpp \
+	common/lc_mcpldraw.cpp \
+	common/lc_mcpmodels.cpp \
+	common/lc_mcpparts.cpp \
+	common/lc_mcpproject.cpp \
+	common/lc_mcpprotocol.cpp \
+	common/lc_mcpruntime.cpp \
+	common/lc_mcpserver.cpp \
+	common/lc_mcpstdio.cpp \
+	common/lc_mcpsteps.cpp \
 	common/lc_mesh.cpp \
 	common/lc_meshloader.cpp \
 	common/lc_minifigdialog.cpp \
@@ -333,6 +346,13 @@ HEADERS += \
 	common/lc_lxf.h \
 	common/lc_mainwindow.h \
 	common/lc_math.h \
+	common/lc_mcpcommands.h \
+	common/lc_mcphelpers.h \
+	common/lc_mcphttp.h \
+	common/lc_mcpprotocol.h \
+	common/lc_mcpruntime.h \
+	common/lc_mcpserver.h \
+	common/lc_mcpstdio.h \
 	common/lc_mesh.h \
 	common/lc_meshloader.h \
 	common/lc_minifigdialog.h \

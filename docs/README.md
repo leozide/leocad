@@ -57,6 +57,14 @@ There are multiple ways to install LeoCAD on Linux.
   available in the Documentation section of https://www.leocad.org
 
 
+# AI Assistants
+
+LeoCAD has an optional MCP (Model Context Protocol) server that lets AI
+assistants such as Claude build and change the model that is open in LeoCAD. It
+is off by default and only available to programs on the same computer. See
+[mcp.md](mcp.md) for how to enable it and connect a client.
+
+
 # Online Resources
 
 New users should read the online tutorial located at

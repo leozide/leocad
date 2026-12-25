@@ -222,6 +222,7 @@ public:
 	static std::vector<lcView*> GetModelViews(const lcModel* Model);
 	static void RemoveEditingPathsFor(const lcPiece* Piece, const lcModel* Model);
 	static std::vector<lcView*> GetCameraViews(const lcCamera* Camera);
+	static bool IsAnyViewTracking();
 	static void UpdateProjectViews(const Project* Project);
 	static void UpdateAllViews();
 

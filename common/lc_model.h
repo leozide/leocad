@@ -29,6 +29,21 @@ enum class lcFindReplaceAction
 	ReplaceAll // Replace all matching pieces.
 };
 
+enum class lcPieceEditType
+{
+	Add,
+	Move,
+	SetPosition,
+	SetRotation,
+	Rotate,
+	SetColor,
+	SetPieceData,
+	SetStep,
+	Remove,
+	Group,
+	Ungroup
+};
+
 enum class lcCameraProjection;
 struct lcSetInventoryItem;
 struct lcFindReplaceParams;
@@ -112,6 +127,30 @@ struct lcModelPieceRename
 	lcPieceData* PieceData;
 	QString OldName;
 	QString NewName;
+};
+
+// A change made by lcModel::EditPieces(), only the members that the type needs are used.
+struct lcPieceEdit
+{
+	lcPieceEditType Type;
+	std::vector<lcPiece*> Pieces; // Existing pieces to change, not used by Add.
+	lcPieceDataRef PieceData; // Add and SetPieceData.
+	QString PieceId; // File name for Add and SetPieceData.
+	quint32 ColorCode = 16; // Add and SetColor.
+	lcStep Step = 1; // Add and SetStep.
+	lcVector3 Position = lcVector3(0.0f, 0.0f, 0.0f); // Position for Add and SetPosition, distance for Move, center for Rotate.
+	lcMatrix33 Rotation = lcMatrix33Identity(); // Orientation for Add and SetRotation, relative rotation for Rotate.
+	bool RotateInPlace = false; // Rotate each piece around its own origin and ignore the center.
+	QString GroupName; // Add and Group, created if it doesn't exist. Add ignores it if empty and Group creates a name.
+};
+
+// Used by lcModel::EditPieces() to change the order of the pieces only once.
+struct lcPieceEditState
+{
+	std::vector<lcPiece*> NewPieces;
+	std::unordered_map<const lcPiece*, size_t> PieceOrder; // Order of the pieces that have the same step, empty if it didn't change.
+	std::vector<lcPiece*> MovedPieces; // Pieces with another step that are still at their old place in the list, can have duplicates.
+	size_t NextOrder = 0;
 };
 
 struct lcModelAssetSourceState
@@ -333,6 +372,19 @@ public:
 	void SetPieceSteps(const std::vector<std::pair<lcPiece*, lcStep>>& PieceSteps);
 	void RenamePieces(const std::vector<lcModelPieceRename>& Renames);
 
+	void SetPOVRayIncludeFiles(const QString& HeaderIncludeFile, const QString& FooterIncludeFile)
+	{
+		mPOVRayOptions.HeaderIncludeFile = HeaderIncludeFile;
+		mPOVRayOptions.FooterIncludeFile = FooterIncludeFile;
+	}
+
+	// Applies all edits in order as a single undo step and returns the new pieces. The edits must be valid: they can't use a piece after removing it,
+	// and can't reference a model that includes this one. Nothing is added to the undo history if the edits don't change anything.
+	std::vector<lcPiece*> EditPieces(const std::vector<lcPieceEdit>& Edits, const QString& Description);
+
+	// Takes the contents of a model that isn't used anywhere. Keeps the name and identity of this model but clears its undo history.
+	void ReplaceContents(lcModel& Source);
+
 	void MoveSelectionToModel(lcModel* Model);
 	void InlineSelectedModels();
 
@@ -373,6 +425,8 @@ public:
 	void GetScene(lcScene* Scene, const lcCamera* ViewCamera, bool AllowHighlight, bool AllowFade) const;
 	void AddSubModelRenderMeshes(lcScene* Scene, const lcMatrix44& WorldMatrix, int DefaultColorIndex, lcRenderMeshState RenderMeshState, bool ParentActive) const;
 	QImage GetStepImage(bool Zoom, int Width, int Height, lcStep Step);
+	// Waits for the required assets and never shows messages. The camera must be a simple camera, it's only changed to show all pieces if Zoom is set.
+	lcResult<QImage> RenderStepImage(bool Zoom, int Width, int Height, lcStep Step, lcCamera* Camera, const lcBackgroundOptions& Background);
 	// Empty inventory succeeds with a null image; rendering failures return an error.
 	lcResult<QImage> GetPartsListImage(int MaxWidth, lcStep Step, quint32 BackgroundColor, QFont Font, QColor TextColor, bool KeepMissingParts) const;
 	lcResult<void> SaveStepImages(const QString& BaseName, bool AddStepSuffix, bool Zoom, int Width, int Height, lcStep Start, lcStep End, const lcBackgroundOptions& Background);
@@ -425,6 +479,13 @@ public:
 
 	void UndoAction();
 	void RedoAction();
+	bool CanUndo() const;
+	bool CanRedo() const;
+	QString GetUndoDescription() const;
+	QString GetRedoDescription() const;
+
+	// Returns true while a mouse tool or a property editor has an unfinished change.
+	bool IsEditing() const;
 
 	lcVector3 SnapPosition(const lcVector3& Delta) const;
 	lcVector3 SnapRotation(const lcVector3& Delta) const;
@@ -541,6 +602,9 @@ protected:
 	void SelectGroup(lcGroup* TopGroup, bool Select);
 
 	size_t AddPiece(lcPiece* Piece);
+	void ApplyPieceEdit(const lcPieceEdit& Edit, lcPieceEditState& State);
+	void InsertMovedPieces(lcPieceEditState& State);
+	bool GetZoomExtentsPoints(const lcMatrix44& WorldMatrix, lcGeometryBoundsMode Mode, std::vector<lcVector3>& Points, lcVector3& Center) const;
 	void InsertStep(lcStep Step);
 
 	lcPOVRayOptions mPOVRayOptions;

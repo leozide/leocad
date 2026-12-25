@@ -1,0 +1,59 @@
+#pragma once
+
+#include "lc_result.h"
+#include <QObject>
+#include <memory>
+#include <optional>
+
+class QSocketNotifier;
+
+// What an instance of LeoCAD publishes about its MCP server, for other processes of the same user.
+struct lcMcpRuntimeInfo
+{
+	QByteArray Token; // Empty if the server doesn't require one.
+	QByteArray Secret; // Never sent, the server uses it to prove that it wrote the file.
+	qint64 ProcessId = 0;
+	qint64 StartTime = 0; // Another process can get the same id later.
+};
+
+// Returns a token that can't be guessed.
+QByteArray lcMcpCreateToken();
+
+// Returns the answer of the server at a port to a challenge, which only processes that can read its runtime file can check.
+QByteArray lcMcpMakeProof(const QByteArray& Secret, quint16 Port, const QByteArray& Challenge);
+
+// Returns when a process of this user started, in a unit that depends on the system. Returns 0 if there is no such process or if it's not known.
+qint64 lcMcpGetProcessStartTime(qint64 ProcessId);
+
+// Returns the file that describes the server at a port, or an empty string if there is no safe directory for it.
+// Creates the directory, which only the user can write to.
+QString lcMcpGetRuntimeFileName(quint16 Port);
+
+// Replaces the file, which can only be left from a process that didn't exit normally if the caller is listening on the port.
+lcResult<void> lcMcpWriteRuntimeFile(quint16 Port, const QByteArray& Token, const QByteArray& Secret);
+
+// Removes the file if it was written by this process.
+void lcMcpRemoveRuntimeFile(quint16 Port);
+
+// Returns nothing if the file is missing, if another user could have written or read it, or if the process that wrote it is gone.
+// Removes the file in the last case.
+std::optional<lcMcpRuntimeInfo> lcMcpReadRuntimeFile(quint16 Port);
+
+// Reports requests of the system or of an MCP client to end the process, from the event loop where everything is allowed.
+// There can only be one object at a time.
+class lcMcpSignalHandler : public QObject
+{
+	Q_OBJECT
+
+public:
+	lcMcpSignalHandler();
+	~lcMcpSignalHandler();
+
+signals:
+	void QuitRequested();
+
+protected:
+	void HandleSignal();
+
+	std::unique_ptr<QSocketNotifier> mNotifier;
+};

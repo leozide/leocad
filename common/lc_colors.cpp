@@ -377,6 +377,10 @@ int lcGetColorIndex(quint32 ColorCode)
 		if (gColorList[ColorIdx].Code == ColorCode)
 			return (int)ColorIdx;
 
+	// LDraw files write direct colors as 0x2RRGGBB, unless the configuration file defines a color with that code.
+	if ((ColorCode & 0xff000000) == LC_COLOR_LDRAW_DIRECT)
+		return lcGetColorIndex(LC_COLOR_DIRECT | (ColorCode & 0x00ffffff));
+
 	lcColor Color;
 
 	Color.Code = ColorCode;

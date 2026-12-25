@@ -75,6 +75,8 @@ public:
 
 	void CreateWidgets();
 	void ScheduleAssetUpdate();
+	// Waits for a pause between changes to update everything that depends on the size of the project.
+	void DeferAssetUpdate();
 
 	lcTool GetTool() const
 	{
@@ -226,6 +228,9 @@ public:
 	void ImportInventory();
 	bool SaveProject(const QString& FileName);
 	bool SaveProjectIfModified();
+	// Replace or save the current project without showing dialogs, and without checking for unsaved changes.
+	lcResult<void> LoadProjectFile(const QString& FileName);
+	lcResult<void> SaveProjectFile(const QString& FileName);
 	bool SetModelFromFocus();
 	void SetModelFromSelection();
 	void HandleCommand(lcCommandId CommandId);
@@ -254,6 +259,7 @@ public:
 	void UpdateInUseCategory();
 	void UpdateCategories();
 	void UpdateTitle();
+	void UpdateMcpStatus();
 	void UpdateModified(bool Modified);
 	void UpdateShortcuts();
 
@@ -300,6 +306,7 @@ protected:
 	void CreateToolBars();
 	void CreateStatusBar();
 	void UpdateAssets();
+	void UpdateDeferredAssets();
 	lcView* CreateView(lcModel* Model);
 	void SetActiveView(lcView* ActiveView);
 	void ToggleDockWidget(QWidget* DockWidget);
@@ -376,11 +383,15 @@ protected:
 	QLabel* mStatusPositionLabel = nullptr;
 	QLabel* mStatusSnapLabel = nullptr;
 	QLabel* mStatusTimeLabel = nullptr;
+	QLabel* mStatusMcpLabel = nullptr;
 	lcSpinnerWidget* mStatusLoadSpinner = nullptr;
 	QLabel* mStatusLoadFailureLabel = nullptr;
 	const Project* mStatusProject = nullptr;
 	std::unordered_set<const lcPieceData*> mStatusRequiredAssets;
 	bool mAssetUpdateScheduled = false;
+	QTimer mAssetUpdateTimer; // Running while asset updates are deferred.
+	QElapsedTimer mAssetUpdateDeferredTime;
+	qint64 mAssetUpdateDuration = 0;
 
 	QMenu* mTransformMenu = nullptr;
 	QMenu* mToolsMenu = nullptr;

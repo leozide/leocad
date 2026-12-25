@@ -269,7 +269,9 @@ lcPieceDataRef lcPiecesLibrary::AcquirePieceData(const char* PieceName, Project*
 		MissingPieceData = lcPieceDataRef(PieceData, this);
 	}
 
-	if (CurrentProject && (Flags.testFlag(lcAcquirePieceDataFlag::SearchProjectFolder) || ProjectFileOnly) && !CurrentProject->GetFileName().isEmpty())
+	const bool SearchFolder = ProjectFileOnly || (Flags.testFlag(lcAcquirePieceDataFlag::SearchProjectFolder) && CurrentProject && CurrentProject->CanLoadProjectFile(NormalizePieceDataName(PieceName)));
+
+	if (CurrentProject && SearchFolder && !CurrentProject->GetFileName().isEmpty())
 		ProjectPath = QFileInfo(CurrentProject->GetFileName()).absolutePath();
 
 	if (!ProjectPath.isEmpty())
@@ -294,6 +296,7 @@ lcPieceDataRef lcPiecesLibrary::AcquirePieceData(const char* PieceName, Project*
 					InvalidatePieceDataLoad(PieceData);
 
 				PieceData->CreateProject(ExternalProject.value(), PieceName);
+				CurrentProject->AllowProjectFile(NormalizePieceDataName(PieceName));
 
 				if (MissingPieceData)
 					NotifyAssetStatusChanged();

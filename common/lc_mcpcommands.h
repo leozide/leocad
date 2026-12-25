@@ -1,0 +1,93 @@
+#pragma once
+
+#include "lc_math.h"
+#include "lc_mcpprotocol.h"
+#include "lc_result.h"
+
+// Placement in LDraw units and axes (x right, y down, z back), with the numbers in the order used by LDraw type 1 lines.
+struct lcMcpTransform
+{
+	std::array<float, 3> Position; // x y z
+	std::array<float, 9> Rotation; // a b c d e f g h i, row-major.
+};
+
+lcMcpTransform lcMcpTransformFromMatrix(const lcMatrix44& Matrix);
+lcMatrix44 lcMcpMatrixFromTransform(const lcMcpTransform& Transform);
+
+// Converts an LDraw color code, a color name or a direct color as #RRGGBB to a color index, without adding unknown codes to the color list.
+lcResult<int> lcMcpParseColor(const QJsonValue& Value);
+
+// Finds a library part or a model of the project by file name, with or without the .dat extension. Never looks for files.
+// Placeholders for missing parts and files outside of the project are not returned.
+lcPieceData* lcMcpFindPieceData(const QString& Name, Project* CurrentProject);
+
+class lcMcpCommands;
+
+struct lcMcpCommand
+{
+	QString Name;
+	QString Title;
+	QString Description;
+	QJsonObject InputSchema;
+	bool Mutates;
+	bool Destructive; // Can discard existing work, only meaningful if the command mutates.
+	lcMcpToolResult (lcMcpCommands::*Handler)(const QJsonObject& Arguments);
+};
+
+// Tools that work on the active project. Must be used from the GUI thread; handlers never show dialogs.
+// All tools fail while a modal dialog is open, no matter which transport the call came from. The ones that mutate
+// also require a main window, and fail while the user is in the middle of a change.
+class lcMcpCommands : public lcMcpToolProvider
+{
+public:
+	lcMcpCommands();
+
+	lcMcpCommands(const lcMcpCommands&) = delete;
+	lcMcpCommands& operator=(const lcMcpCommands&) = delete;
+
+	QJsonArray ListTools() const override;
+	bool HasTool(const QString& Name) const override;
+	lcMcpToolResult CallTool(const QString& Name, const QJsonObject& Arguments) override;
+
+	const lcMcpCommand* FindCommand(const QString& Name) const;
+
+	// Describes the server to the client, sent in the initialize response.
+	static QString GetInstructions();
+
+protected:
+	// Returns the model named in the "model" argument, or the active model if there isn't one.
+	static lcResult<lcModel*> GetModelArgument(const QJsonObject& Arguments);
+
+	// Returns the reason why the project can't be changed at the moment, or an empty string.
+	static QString GetBusyError();
+
+	// Returns true if a mouse button is held down and it's not only the leftover of a release that was sent to another program.
+	static bool IsMouseBusy(Qt::MouseButtons Buttons, const QPoint& Position, int Timeout);
+
+	lcMcpToolResult SearchParts(const QJsonObject& Arguments);
+	lcMcpToolResult GetPart(const QJsonObject& Arguments);
+	lcMcpToolResult ListColors(const QJsonObject& Arguments);
+	lcMcpToolResult GetProject(const QJsonObject& Arguments);
+	lcMcpToolResult ListModels(const QJsonObject& Arguments);
+	lcMcpToolResult GetModel(const QJsonObject& Arguments);
+	lcMcpToolResult GetLDraw(const QJsonObject& Arguments);
+	lcMcpToolResult GetPartsList(const QJsonObject& Arguments);
+	lcMcpToolResult GetSnapshot(const QJsonObject& Arguments);
+
+	lcMcpToolResult NewProject(const QJsonObject& Arguments);
+	lcMcpToolResult OpenProject(const QJsonObject& Arguments);
+	lcMcpToolResult SaveProject(const QJsonObject& Arguments);
+	lcMcpToolResult Export(const QJsonObject& Arguments);
+	lcMcpToolResult SetActiveModel(const QJsonObject& Arguments);
+	lcMcpToolResult AddModel(const QJsonObject& Arguments);
+	lcMcpToolResult PutModel(const QJsonObject& Arguments);
+	lcMcpToolResult EditModel(const QJsonObject& Arguments);
+	lcMcpToolResult Select(const QJsonObject& Arguments);
+	lcMcpToolResult SetStep(const QJsonObject& Arguments);
+	lcMcpToolResult InsertStep(const QJsonObject& Arguments);
+	lcMcpToolResult RemoveStep(const QJsonObject& Arguments);
+	lcMcpToolResult Undo(const QJsonObject& Arguments);
+	lcMcpToolResult Redo(const QJsonObject& Arguments);
+
+	std::vector<lcMcpCommand> mCommands;
+};

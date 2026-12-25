@@ -1,6 +1,7 @@
 #include "lc_global.h"
 #include "lc_application.h"
 #include "lc_commandline.h"
+#include "lc_mcpstdio.h"
 #include "lc_updatedialog.h"
 #include "lc_profile.h"
 #include "lc_piecedata.h"
@@ -94,6 +95,32 @@ static void lcInitializeSurfaceFormat(int argc, char* argv[])
 	}
 }
 
+// Returns the exit code if another instance of LeoCAD does the work of this one, before anything that requires a display is created.
+static std::optional<int> lcInitializeMcpStdio(int argc, char* argv[])
+{
+	QCoreApplication Application(argc, argv);
+	const lcCommandLineOptions Options(QCoreApplication::arguments());
+
+	if (!Options.mMcpStdio)
+		return std::nullopt;
+
+	if (!Options.mParseOK)
+	{
+		QTextStream(stderr, QIODevice::WriteOnly) << Options.mStdErr;
+		return 1;
+	}
+
+	const lcResult<void> Result = lcMcpCaptureStdOut();
+
+	if (!Result)
+	{
+		QTextStream(stderr, QIODevice::WriteOnly) << QLatin1String("MCP: ") << Result.error() << '\n';
+		return 1;
+	}
+
+	return lcApplication::RunMcpProxy(Options);
+}
+
 int main(int argc, char *argv[])
 {
 	QCoreApplication::setOrganizationDomain(QLatin1String("leocad.org"));
@@ -101,6 +128,10 @@ int main(int argc, char *argv[])
 	QCoreApplication::setApplicationName(QLatin1String("LeoCAD"));
 	QCoreApplication::setApplicationVersion(QLatin1String(LC_VERSION_TEXT));
 	QGuiApplication::setDesktopFileName(QLatin1String("leocad"));
+
+	if (std::any_of(argv, argv + argc, [](const char* Argument) { return qstrcmp(Argument, "--mcp-stdio") == 0; }))
+		if (const std::optional<int> ExitCode = lcInitializeMcpStdio(argc, argv))
+			return *ExitCode;
 
 	lcInitializeSurfaceFormat(argc, argv);
 
@@ -182,7 +213,8 @@ int main(int argc, char *argv[])
 	if (StartupMode == lcStartupMode::ShowWindow)
 	{
 #if !LC_DISABLE_UPDATE_CHECK
-		lcDoInitialUpdateCheck();
+		if (!Application.IsMcpStdioEnabled())
+			lcDoInitialUpdateCheck();
 #endif // !LC_DISABLE_UPDATE_CHECK
 
 		ExecReturn = Application.exec();

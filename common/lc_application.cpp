@@ -3,6 +3,10 @@
 #include "lc_application.h"
 #include "lc_commandline.h"
 #include "lc_library.h"
+#include "lc_mcpcommands.h"
+#include "lc_mcpruntime.h"
+#include "lc_mcpserver.h"
+#include "lc_mcpstdio.h"
 #include "lc_profile.h"
 #include "project.h"
 #include "lc_mainwindow.h"
@@ -423,6 +427,8 @@ lcStartupMode lcApplication::Initialize(const QList<QPair<QString, bool>>& Libra
 
 	const bool SaveAndExit = Options.HasExportRequest();
 
+	mMcpStdioEnabled = Options.mMcpStdio;
+
 #ifdef Q_OS_IOS
 	if (Options.mSaveImage)
 	{
@@ -439,7 +445,7 @@ lcStartupMode lcApplication::Initialize(const QList<QPair<QString, bool>>& Libra
 	{
 		StdErr << RendererResult.error() << '\n';
 
-		if (!SaveAndExit)
+		if (!SaveAndExit && !mMcpStdioEnabled)
 			QMessageBox::critical(nullptr, tr("Initialize Renderer"), RendererResult.error());
 
 		return lcStartupMode::Error;
@@ -483,7 +489,7 @@ lcStartupMode lcApplication::Initialize(const QList<QPair<QString, bool>>& Libra
 		else
 			Message = tr("LeoCAD could not load Pieces Library.\n\nPlease visit https://www.leocad.org for information on how to download and install a library.");
 
-		if (gMainWindow)
+		if (gMainWindow && !mMcpStdioEnabled)
 			QMessageBox::warning(gMainWindow, tr("Load Pieces Library"), Message);
 		else
 		{
@@ -505,7 +511,17 @@ lcStartupMode lcApplication::Initialize(const QList<QPair<QString, bool>>& Libra
 
 	if (!Options.mProjectName.isEmpty())
 	{
-		if (gMainWindow)
+		if (gMainWindow && mMcpStdioEnabled)
+		{
+			const lcResult<void> LoadResult = gMainWindow->LoadProjectFile(Options.mProjectName);
+
+			if (!LoadResult)
+			{
+				StdErr << LoadResult.error() << '\n';
+				StdErr.flush();
+			}
+		}
+		else if (gMainWindow)
 			gMainWindow->OpenProject(Options.mProjectName);
 		else
 		{
@@ -733,11 +749,412 @@ lcStartupMode lcApplication::Initialize(const QList<QPair<QString, bool>>& Libra
 	if (OutputFailed)
 		return lcStartupMode::Error;
 
-	return SaveAndExit ? lcStartupMode::Success : lcStartupMode::ShowWindow;
+	if (SaveAndExit)
+		return lcStartupMode::Success;
+
+	if (Options.mMcp || Options.mMcpStdio || lcGetProfileInt(LC_PROFILE_MCP_ENABLED))
+	{
+		// Clients that start LeoCAD also end it.
+		mMcpSignalHandler = std::make_unique<lcMcpSignalHandler>();
+		connect(mMcpSignalHandler.get(), &lcMcpSignalHandler::QuitRequested, this, &lcApplication::McpQuitRequested);
+	}
+
+	// Errors are already on standard error and the window is still useful, also for a client that uses standard input.
+	if (Options.mMcp || Options.mMcpStdio || lcGetProfileInt(LC_PROFILE_MCP_ENABLED))
+		static_cast<void>(StartMcpServer(static_cast<quint16>(Options.mMcpPort)));
+
+	if (Options.mMcpStdio)
+	{
+		const lcResult<void> StdioResult = StartMcpStdio();
+
+		if (!StdioResult)
+		{
+			StdErr << QLatin1String("MCP: ") << StdioResult.error() << '\n';
+			return lcStartupMode::Error;
+		}
+	}
+
+	if (Options.mMcp || Options.mMcpStdio)
+	{
+		// There could be nobody who can answer a question, and all tools would fail until then.
+		const QStringList RecoveryFiles = GetMcpRecoveryFiles();
+
+		if (!RecoveryFiles.isEmpty())
+			StdErr << QString::fromLatin1("MCP: There is a copy of a project with unsaved changes from an earlier session: %1\n").arg(RecoveryFiles.first());
+	}
+	else if (gMainWindow)
+		QTimer::singleShot(0, this, &lcApplication::OfferMcpRecovery);
+
+	return lcStartupMode::ShowWindow;
+}
+
+lcMcpHttpSettings lcApplication::GetMcpSettings(quint16 Port)
+{
+	lcMcpHttpSettings Settings;
+
+	Settings.Port = Port;
+	Settings.Token = qgetenv("LEOCAD_MCP_TOKEN").trimmed();
+
+	if (Settings.Token.isEmpty())
+		Settings.Token = lcGetProfileString(LC_PROFILE_MCP_TOKEN).toUtf8().trimmed();
+
+	return Settings;
+}
+
+void lcApplication::CreateMcpProtocol()
+{
+	if (mMcpProtocol)
+		return;
+
+	mMcpCommands = std::make_unique<lcMcpCommands>();
+	mMcpProtocol = std::make_unique<lcMcpProtocol>(mMcpCommands.get(), QString::fromLatin1(LC_VERSION_TEXT), lcMcpCommands::GetInstructions());
+}
+
+lcResult<void> lcApplication::StartMcpServer(quint16 Port)
+{
+	lcMcpHttpSettings Settings = GetMcpSettings(Port);
+
+	// A client that uses standard input didn't ask for a server that every program can use.
+	if (Settings.Token.isEmpty() && mMcpStdioEnabled)
+	{
+		if (mMcpGeneratedToken.isEmpty())
+			mMcpGeneratedToken = lcMcpCreateToken();
+
+		Settings.Token = mMcpGeneratedToken;
+	}
+
+	// Don't end the sessions if there is nothing to change.
+	if (IsMcpServerRunning() && mMcpServer->GetPort() == Port && mMcpServer->GetSettings().Token == Settings.Token)
+		return {};
+
+	StopMcpServer();
+	CreateMcpProtocol();
+	Settings.Secret = lcMcpCreateToken();
+
+	mMcpServer = std::make_unique<lcMcpHttpServer>(mMcpProtocol.get(), Settings);
+
+	const lcResult<void> Result = mMcpServer->Start();
+	QTextStream StdErr(stderr, QIODevice::WriteOnly);
+
+	// Standard output is reserved for the messages of the protocol.
+	StdErr << QLatin1String("MCP: ") << (Result ? mMcpServer->GetUrl() : Result.error()) << '\n';
+
+	if (Result)
+	{
+		// Other clients of this user find the server and its token there.
+		const lcResult<void> RuntimeResult = lcMcpWriteRuntimeFile(mMcpServer->GetPort(), Settings.Token, Settings.Secret);
+
+		if (!RuntimeResult)
+			StdErr << QLatin1String("MCP: ") << RuntimeResult.error() << QLatin1String(" Other processes with --mcp-stdio can't use this instance.\n");
+	}
+	else
+		mMcpServer.reset();
+
+	if (gMainWindow)
+		gMainWindow->UpdateMcpStatus();
+
+	return Result;
+}
+
+void lcApplication::StopMcpServer()
+{
+	if (IsMcpServerRunning())
+		lcMcpRemoveRuntimeFile(mMcpServer->GetPort());
+
+	// The protocol is kept because it can be in use by another transport, or by a tool that is processing events.
+	mMcpServer.reset();
+
+	if (gMainWindow)
+		gMainWindow->UpdateMcpStatus();
+}
+
+lcResult<void> lcApplication::SetMcpPreferences(bool Enabled, int Port, const QString& Token)
+{
+	const bool EnabledChanged = Enabled != (lcGetProfileInt(LC_PROFILE_MCP_ENABLED) != 0);
+	const bool PortChanged = Port != lcGetProfileInt(LC_PROFILE_MCP_PORT);
+	const bool TokenChanged = Token != lcGetProfileString(LC_PROFILE_MCP_TOKEN);
+
+	if (!EnabledChanged && !PortChanged && !TokenChanged)
+		return {};
+
+	lcSetProfileInt(LC_PROFILE_MCP_ENABLED, Enabled);
+	lcSetProfileInt(LC_PROFILE_MCP_PORT, Port);
+	lcSetProfileString(LC_PROFILE_MCP_TOKEN, Token);
+
+	// The command line can start the server when it's disabled in the preferences.
+	if (!Enabled && (EnabledChanged || !IsMcpServerRunning()))
+	{
+		StopMcpServer();
+		return {};
+	}
+
+	const bool KeepPort = !EnabledChanged && !PortChanged && IsMcpServerRunning();
+
+	return StartMcpServer(KeepPort ? mMcpServer->GetPort() : static_cast<quint16>(Port));
+}
+
+lcResult<void> lcApplication::StartMcpStdio()
+{
+	CreateMcpProtocol();
+
+	mMcpStdioHandler = std::make_unique<lcMcpLocalHandler>(mMcpProtocol.get());
+	mMcpStdio = std::make_unique<lcMcpStdio>(mMcpStdioHandler.get());
+
+	connect(mMcpStdio.get(), &lcMcpStdio::Closed, this, &lcApplication::McpStdioClosed);
+
+	return mMcpStdio->Start();
+}
+
+void lcApplication::McpStdioClosed()
+{
+	const bool Modified = mProject && mProject->IsModified();
+
+	if (!Modified && !QApplication::activeModalWidget())
+	{
+		// Saves the layout of the window.
+		if (gMainWindow)
+			gMainWindow->close();
+
+		quit();
+		return;
+	}
+
+	// Never lose work or interrupt the user, from here on this is a regular window.
+	QTextStream StdErr(stderr, QIODevice::WriteOnly);
+	StdErr << QLatin1String("MCP: The client is gone, the window stays open because ") << QLatin1String(Modified ? "the project has unsaved changes." : "a dialog is open.") << '\n';
+	StdErr.flush();
+
+	if (Modified)
+		SaveMcpRecoveryFile(false);
+}
+
+void lcApplication::McpQuitRequested()
+{
+	const bool Modified = mProject && mProject->IsModified();
+
+	// The process is going to be killed if it doesn't exit soon, so don't ask the user.
+	if (Modified)
+	{
+		SaveMcpRecoveryFile(true);
+		mMcpRecoveryFileName.clear(); // Keep the file.
+	}
+	else if (gMainWindow && !QApplication::activeModalWidget())
+		gMainWindow->close();
+
+	exit(0);
+}
+
+static QDir lcGetMcpRecoveryDirectory()
+{
+	return QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation));
+}
+
+// The name of a file that is still used by this process also has the time when the process started.
+static QString lcGetMcpRecoveryFileName(const QString& Time, bool InUse)
+{
+	QString Owner = QString::number(QCoreApplication::applicationPid());
+
+	if (InUse)
+		Owner += QLatin1Char('-') + QString::number(lcMcpGetProcessStartTime(QCoreApplication::applicationPid()));
+
+	return lcGetMcpRecoveryDirectory().filePath(QString::fromLatin1("mcp-recovery-%1-%2.mpd").arg(Time, Owner));
+}
+
+static bool lcIsMcpRecoveryFileInUse(const QString& Name)
+{
+	const QString BaseName = QFileInfo(Name).completeBaseName();
+	const qint64 StartTime = BaseName.section(QLatin1Char('-'), 5, 5).toLongLong();
+
+	return StartTime && StartTime == lcMcpGetProcessStartTime(BaseName.section(QLatin1Char('-'), 4, 4).toLongLong());
+}
+
+QStringList lcApplication::GetMcpRecoveryFiles()
+{
+	const QDir Directory = lcGetMcpRecoveryDirectory();
+	QStringList FileNames;
+
+	// The names start with the time.
+	for (const QString& Name : Directory.entryList({ QLatin1String("mcp-recovery-*-*.mpd") }, QDir::Files, QDir::Name | QDir::Reversed))
+		if (!lcIsMcpRecoveryFileInUse(Name))
+			FileNames.append(Directory.filePath(Name));
+
+	return FileNames;
+}
+
+void lcApplication::OfferMcpRecovery()
+{
+	const QStringList FileNames = GetMcpRecoveryFiles();
+
+	if (FileNames.isEmpty())
+		return;
+
+	QString Text = tr("LeoCAD was closed while a project that was used by an MCP client had unsaved changes. A copy was saved on %1.\n\nDo you want to open it?").arg(QLocale().toString(QFileInfo(FileNames.first()).lastModified(), QLocale::ShortFormat));
+
+	if (FileNames.size() > 1)
+		Text += QLatin1String("\n\n") + tr("There are also older copies (%1). Discard deletes all of them.").arg(FileNames.size() - 1);
+
+	switch (QMessageBox::question(gMainWindow, tr("Recover Project"), Text, QMessageBox::Open | QMessageBox::Discard | QMessageBox::Cancel, QMessageBox::Open))
+	{
+	case QMessageBox::Open:
+		OpenMcpRecoveryFile(FileNames.first());
+		break;
+
+	case QMessageBox::Discard:
+		for (const QString& FileName : FileNames)
+			QFile::remove(FileName);
+		break;
+
+	default:
+		break;
+	}
+}
+
+void lcApplication::OpenMcpRecoveryFile(const QString& FileName)
+{
+	if (!gMainWindow->SaveProjectIfModified())
+		return;
+
+	std::unique_ptr<Project> NewProject = std::make_unique<Project>();
+	const lcResult<void> LoadResult = NewProject->Load(FileName);
+
+	if (!LoadResult)
+	{
+		NewProject.reset();
+		mLibrary->RemoveTemporaryPieceData();
+		QMessageBox::warning(gMainWindow, tr("Recover Project"), LoadResult.error());
+		return;
+	}
+
+	Project* RecoveredProject = NewProject.release();
+
+	RecoveredProject->DetachFile();
+	SetProject(RecoveredProject);
+	gMainWindow->UpdateTitle();
+	lcView::UpdateProjectViews(RecoveredProject);
+
+	// It's removed on exit, when the user decided what to do with the changes. The new name keeps it from other instances until then.
+	const QString NewFileName = lcGetMcpRecoveryFileName(QFileInfo(FileName).completeBaseName().section(QLatin1Char('-'), 2, 3), true);
+
+	mMcpRecoveryFileName = QFile::rename(FileName, NewFileName) ? NewFileName : FileName;
+}
+
+void lcApplication::SaveMcpRecoveryFile(bool Exiting)
+{
+	constexpr int MaxFiles = 5;
+
+	// Clients usually kill the process if it doesn't exit soon after they close standard input.
+	const QString FileName = lcGetMcpRecoveryFileName(QDateTime::currentDateTime().toString(QLatin1String("yyyyMMdd-hhmmss")), !Exiting);
+	const QString PreviousFileName = mMcpRecoveryFileName;
+	QSaveFile File(FileName);
+	bool Saved = lcGetMcpRecoveryDirectory().mkpath(QLatin1String(".")) && File.open(QIODevice::WriteOnly) && File.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+
+	if (Saved)
+	{
+		QTextStream Stream(&File);
+
+		Saved = mProject->Save(Stream);
+		Stream.flush();
+		Saved = Saved && Stream.status() == QTextStream::Ok && File.commit();
+	}
+
+	QTextStream StdErr(stderr, QIODevice::WriteOnly);
+
+	if (Saved)
+	{
+		mMcpRecoveryFileName = FileName;
+
+		if (!PreviousFileName.isEmpty() && PreviousFileName != FileName)
+			QFile::remove(PreviousFileName);
+
+		QStringList OldFileNames = GetMcpRecoveryFiles();
+		OldFileNames.removeAll(FileName);
+
+		for (int FileIndex = MaxFiles - 1; FileIndex < OldFileNames.size(); FileIndex++)
+			QFile::remove(OldFileNames[FileIndex]);
+
+		StdErr << QLatin1String("MCP: Saved a copy of the project to ") << FileName << '\n';
+	}
+	else
+		StdErr << QLatin1String("MCP: Could not save a copy of the project to ") << FileName << '\n';
+}
+
+std::optional<int> lcApplication::RunMcpProxy(const lcCommandLineOptions& Options)
+{
+	constexpr int ProbeTimeout = 25000; // Clients usually wait 30 seconds or longer for the first reply.
+	constexpr int LogInterval = 5000;
+	constexpr int EndSessionTimeout = 1000;
+
+	const quint16 Port = static_cast<quint16>(Options.mMcpPort);
+	QTextStream StdErr(stderr, QIODevice::WriteOnly);
+	lcMcpProxyHandler ProxyHandler(Port);
+
+	const lcMcpProbeResult ProbeResult = ProxyHandler.Probe(ProbeTimeout, LogInterval);
+	const bool Found = ProbeResult.Status == lcMcpProbeStatus::Found;
+
+	if (!ProbeResult.Message.isEmpty())
+		StdErr << QLatin1String("MCP: ") << ProbeResult.Message << '\n';
+
+	// Another window would have another project, which isn't what the client expects if LeoCAD is only busy.
+	if (!Found && ProbeResult.Status != lcMcpProbeStatus::Busy)
+		return std::nullopt;
+
+	lcMcpErrorHandler ErrorHandler(ProbeResult.Message);
+	lcMcpMessageHandler* Handler = Found ? static_cast<lcMcpMessageHandler*>(&ProxyHandler) : &ErrorHandler;
+
+	if (Found)
+		StdErr << QString::fromLatin1("MCP: Forwarding to the instance of LeoCAD at port %1.\n").arg(Port);
+
+	if (Found && !Options.mProjectName.isEmpty())
+		StdErr << QString::fromLatin1("MCP: '%1' is ignored, that instance keeps the project that is open in it.\n").arg(Options.mProjectName);
+
+	StdErr.flush();
+
+	int ExitCode;
+
+	{
+		lcMcpStdio Stdio(Handler);
+
+		connect(&Stdio, &lcMcpStdio::Closed, QCoreApplication::instance(), &QCoreApplication::quit);
+
+		const lcResult<void> StartResult = Stdio.Start();
+
+		if (!StartResult)
+		{
+			StdErr << QLatin1String("MCP: ") << StartResult.error() << '\n';
+			return 1;
+		}
+
+		ExitCode = QCoreApplication::exec();
+	}
+
+	ProxyHandler.EndSession(EndSessionTimeout);
+
+	return Found ? ExitCode : 1;
+}
+
+bool lcApplication::IsMcpServerRunning() const
+{
+	return mMcpServer && mMcpServer->IsRunning();
+}
+
+QString lcApplication::GetMcpServerUrl() const
+{
+	return mMcpServer ? mMcpServer->GetUrl() : QString();
 }
 
 void lcApplication::Shutdown()
 {
+	mMcpStdio.reset();
+	mMcpStdioHandler.reset();
+	StopMcpServer();
+	mMcpProtocol.reset();
+	mMcpCommands.reset();
+	mMcpSignalHandler.reset();
+
+	// The user already decided what to do with the changes.
+	if (!mMcpRecoveryFileName.isEmpty())
+		QFile::remove(mMcpRecoveryFileName);
+
 	delete gMainWindow;
 	gMainWindow = nullptr;
 
@@ -766,6 +1183,10 @@ void lcApplication::ShowPreferencesDialog()
 	Options.DefaultAuthor = lcGetProfileString(LC_PROFILE_DEFAULT_AUTHOR_NAME);
 	Options.Language = lcGetProfileString(LC_PROFILE_LANGUAGE);
 	Options.CheckForUpdates = lcGetProfileInt(LC_PROFILE_CHECK_UPDATES);
+
+	Options.McpEnabled = lcGetProfileInt(LC_PROFILE_MCP_ENABLED);
+	Options.McpPort = lcGetProfileInt(LC_PROFILE_MCP_PORT);
+	Options.McpToken = lcGetProfileString(LC_PROFILE_MCP_TOKEN);
 
 	Options.AASamples = CurrentAASamples;
 	Options.StudStyle = CurrentStudStyle;
@@ -818,6 +1239,11 @@ void lcApplication::ShowPreferencesDialog()
 	lcSetProfileInt(LC_PROFILE_CHECK_UPDATES, Options.CheckForUpdates);
 	lcSetProfileInt(LC_PROFILE_ANTIALIASING_SAMPLES, Options.AASamples);
 	lcSetProfileStudStyle(Options.StudStyle);
+
+	const lcResult<void> McpResult = SetMcpPreferences(Options.McpEnabled, Options.McpPort, Options.McpToken);
+
+	if (!McpResult)
+		QMessageBox::warning(gMainWindow, tr("Preferences"), tr("The MCP server could not be started.\n\n%1").arg(McpResult.error()));
 
 	if (LanguageChanged || LibraryChanged || AAChanged)
 		QMessageBox::information(gMainWindow, tr("Preferences"), tr("Some changes will only take effect the next time you start LeoCAD."));

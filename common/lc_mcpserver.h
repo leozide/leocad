@@ -1,0 +1,88 @@
+#pragma once
+
+#include "lc_mcphttp.h"
+#include "lc_result.h"
+
+class QTcpServer;
+class QTcpSocket;
+class lcMcpHttpConnection;
+class lcMcpProtocol;
+
+constexpr int LC_MCP_DEFAULT_PORT = 3845;
+constexpr int LC_MCP_MIN_PORT = 1024;
+constexpr int LC_MCP_MAX_PORT = 65535;
+
+struct lcMcpHttpSettings
+{
+	quint16 Port = LC_MCP_DEFAULT_PORT; // 0 uses any free port.
+	QByteArray Token; // Requires clients to send this bearer token if it's not empty.
+	QByteArray Secret; // Used to answer the challenges of other processes, see lcMcpMakeProof().
+
+	int MaxConnections = 16;
+	int RequestTimeout = 30 * 1000; // Time to receive a complete request and to start the first one, in milliseconds.
+	int IdleTimeout = 5 * 60 * 1000; // Time to keep a connection open between requests.
+	int DrainTimeout = 2 * 1000; // Time to discard the rest of a rejected request, so that the client can read the response.
+
+	size_t MaxSessions = 64;
+	qint64 SessionTimeout = 24 * 60 * 60 * 1000;
+};
+
+// Serves the Streamable HTTP transport of MCP at /mcp, for local clients only.
+// Everything runs in the thread of the server, requests from different connections are handled one at a time.
+// It can be deleted while a tool is running, but not inside a signal of one of its sockets.
+class lcMcpHttpServer : public QObject
+{
+	Q_DECLARE_TR_FUNCTIONS(lcMcpHttpServer)
+
+public:
+	// The protocol is borrowed and must outlive the server.
+	lcMcpHttpServer(lcMcpProtocol* Protocol, const lcMcpHttpSettings& Settings);
+	~lcMcpHttpServer();
+
+	lcMcpHttpServer(const lcMcpHttpServer&) = delete;
+	lcMcpHttpServer& operator=(const lcMcpHttpServer&) = delete;
+
+	lcResult<void> Start();
+	void Stop();
+
+	bool IsRunning() const;
+	quint16 GetPort() const;
+	QString GetUrl() const;
+
+	const lcMcpHttpSettings& GetSettings() const
+	{
+		return mSettings;
+	}
+
+protected:
+	friend class lcMcpHttpConnection;
+
+	struct lcResponse
+	{
+		int Status;
+		QByteArray Body;
+		std::vector<std::pair<QByteArray, QByteArray>> Headers;
+	};
+
+	void AcceptConnections();
+	lcResponse HandleRequest(const lcMcpHttpRequest& Request);
+
+	QByteArray CreateSession();
+	bool UpdateSession(const QByteArray& SessionId);
+	void RemoveExpiredSessions();
+
+	lcMcpProtocol* mProtocol;
+	lcMcpHttpSettings mSettings;
+	QTcpServer* mServer;
+	std::set<lcMcpHttpConnection*> mConnections;
+
+	// The protocol has no state, so sessions only exist to tell clients when they have to initialize again.
+	struct lcSession
+	{
+		qint64 LastRequest;
+		bool Used; // The client sent something after the initialize request.
+	};
+
+	std::map<QByteArray, lcSession> mSessions;
+	QElapsedTimer mSessionClock;
+};

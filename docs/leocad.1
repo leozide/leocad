@@ -250,6 +250,32 @@ Export the list of parts used in CSV format.
 Creates an HTML page for the model.
 
 .TP
+.B \-\-mcp
+Let MCP (Model Context Protocol) clients on this computer use this instance of
+\fILeoCAD\fR. The address is http://127.0.0.1:3845/mcp unless a different port
+is set. Without a token (see ENVIRONMENT) all programs and users on this
+computer can control this instance. Cannot be combined with image or export
+options.
+
+.TP
+.BI "\-\-mcp\-port " port
+Set the port of the MCP server (1024 to 65535) for this run. Does not start the
+server unless --mcp, --mcp-stdio or the MCP preference is also set.
+
+.TP
+.B \-\-mcp\-stdio
+Serve MCP over standard input and output, for clients that start \fILeoCAD\fR
+themselves. If another instance of \fILeoCAD\fR that was started by the same
+user already has the MCP port, messages are forwarded to it without opening a
+window. Otherwise a window is opened, which also accepts MCP clients on that port
+if they send the right token. A random token is used if none is set. Nothing but
+messages is written to standard output. When standard input is closed
+\fILeoCAD\fR exits, unless there are unsaved changes. A copy of a project with
+unsaved changes is saved if it is ended by a signal, and offered the next time
+\fILeoCAD\fR starts. Cannot be combined with image or export
+options, --version or --help.
+
+.TP
 .BR \-v ",\ " \-\-version
 Output version information and exit.
 
@@ -259,6 +285,10 @@ Display a brief usage synopsis and exit.
 
 .SH ENVIRONMENT
 ``LEOCAD_LIB'' may be set to the path of the parts library.
+.PP
+``LEOCAD_MCP_TOKEN'' may be set to a token that MCP clients must send in the
+header Authorization: Bearer \fItoken\fR. It overrides the token in the
+preferences.
 
 .SH EXAMPLES
  $ leocad car.ldr \-i car.png \-w 640 \-h 480
@@ -270,6 +300,12 @@ This will start LeoCAD, load the file "car.ldr," create a png called
 .TP
 .I ~/.config/LeoCAD Software/LeoCAD.conf
 User preferences file
+.TP
+.I $XDG_RUNTIME_DIR/leocad\-mcp/<port>
+Process id and token of the instance that has an MCP port
+.TP
+.I ~/.local/share/LeoCAD Software/LeoCAD/mcp\-recovery\-*.mpd
+Copies of unsaved projects of MCP sessions
 
 .SH BUGS
 If you find any bugs please report them at

@@ -8,6 +8,8 @@ randomized undo/redo and merge transitions.
 The executable creates a `QCoreApplication`; it does not open windows or require
 an OpenGL context, the parts library, or network access. It uses the same Qt
 headers as the application, plus Qt Test, and supports Qt 5 and Qt 6.
+The MCP tests connect to a server in the same process on a free loopback port, and
+replace standard input and output with a queue.
 
 ## Build and run
 
@@ -74,6 +76,26 @@ nmake /NOLOGO
 nmake /NOLOGO check "TESTARGS=-o test-results.xml,junitxml -o -,txt"
 ```
 
+## MCP process test
+
+`mcp_stdio_test.py` starts a LeoCAD executable with `--mcp-stdio` and `--mcp`,
+and checks what it reads and writes: message framing, the exit when standard
+input is closed, unsaved changes, signals and recovery files, forwarding to a running
+instance, the token file, programs that took the port of LeoCAD, servers that aren't LeoCAD or don't answer, and that
+standard output only has MCP messages. One test takes about 30 seconds because it
+waits for an instance that doesn't answer. It isn't part of `make check` because it
+requires the application to be built. It needs Python 3 and no other packages, uses
+an isolated configuration and works without a display:
+
+```sh
+tests/mcp_stdio_test.py build/release/leocad
+tests/mcp_stdio_test.py build/release/leocad --library library.bin -v StdioTest.test_proxy
+```
+
+The tests of the MCP tools are in `lc_mcpcommands_test.cpp`, which is part of the
+model instance integration test. One of them fails if a tool is missing from
+`docs/mcp.md`.
+
 ## Model instance integration test
 
 `model_instances.pro` builds a separate Qt Test executable using the application
@@ -112,6 +134,8 @@ The optional interface-drawing test needs a native display and OpenGL context.
 Run the executable with `LEOCAD_TEST_NATIVE_INTERFACE=1` to check camera and all
 four light types under translated and rotated in-place transforms. Without the
 environment variable, this drawing test is skipped.
+The MCP snapshot test and the test of the MCP options in the Preferences dialog
+need the same variable.
 
 The same environment variable enables translucent-thumbnail checks with single
 and multisample framebuffers. These cover selected and hardcoded transparent

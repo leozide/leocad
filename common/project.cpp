@@ -423,6 +423,11 @@ lcModel* Project::CreateNewModel(bool ShowModel)
 	if (Name.isEmpty())
 		return nullptr;
 
+	return AddModel(Name, ShowModel);
+}
+
+lcModel* Project::AddModel(const QString& Name, bool ShowModel)
+{
 	mModified = true;
 	lcModel* Model = new lcModel(Name, this, false);
 	Model->CreatePieceData(this);
@@ -445,6 +450,89 @@ lcModel* Project::CreateNewModel(bool ShowModel)
 		SetActiveModel(mActiveModel, true);
 
 	return Model;
+}
+
+bool Project::CanLoadProjectFile(const std::string& Name)
+{
+	if (mBlockFiles)
+		mBlockedFiles.insert(Name);
+
+	return mBlockedFiles.find(Name) == mBlockedFiles.end();
+}
+
+void Project::AllowProjectFile(const std::string& Name)
+{
+	mBlockedFiles.erase(Name);
+}
+
+lcResult<lcModel*> Project::SetModelLDraw(const QString& Name, const QByteArray& LDraw)
+{
+	const std::string PieceName = lcPiecesLibrary::NormalizePieceDataName(Name.toLatin1().constData());
+	const lcPieceData* ExistingPieceData = FindPieceData(PieceName);
+	lcModel* Existing = ExistingPieceData && ExistingPieceData->IsModel() ? ExistingPieceData->GetModel() : nullptr;
+	std::unique_ptr<lcModel> Model = std::make_unique<lcModel>(Existing ? Existing->GetFileName() : Name, this, mIsPreview);
+	QBuffer Buffer;
+
+	Buffer.setData(LDraw);
+	Buffer.open(QIODevice::ReadOnly);
+
+	mBlockFiles = true;
+	Model->LoadLDraw(Buffer, this);
+	mBlockFiles = false;
+
+	// These settings are the names of other files, so they don't come from the text.
+	Model->RestoreAssetSourceState(Existing ? Existing->GetAssetSourceState() : lcModelAssetSourceState{ {}, true });
+	Model->SetPOVRayIncludeFiles(Existing ? Existing->GetPOVRayOptions().HeaderIncludeFile : QString(), Existing ? Existing->GetPOVRayOptions().FooterIncludeFile : QString());
+
+	// The new model doesn't have a piece data yet, so look for the one that references to this name use.
+	if (const lcPieceData* PieceData = FindPieceData(PieceName))
+	{
+		std::unordered_set<const lcModel*> Visited;
+		const std::function<bool(const lcModel*)> UsesPieceData = [PieceData, &Visited, &UsesPieceData](const lcModel* Current)
+		{
+			if (!Current || !Visited.insert(Current).second)
+				return false;
+
+			for (const std::unique_ptr<lcPiece>& Piece : Current->GetPieces())
+				if (Piece->mPieceData == PieceData || (Piece->mPieceData->IsModel() && UsesPieceData(Piece->mPieceData->GetModel())))
+					return true;
+
+			return false;
+		};
+
+		if (UsesPieceData(Model.get()))
+			return lcUnexpected(tr("Model '%1' can't contain itself, directly or in one of its submodels.").arg(Name));
+	}
+
+	if (Existing)
+		Existing->ReplaceContents(*Model);
+	else
+	{
+		const bool DeferModelMeshRequests = mDeferModelMeshRequests;
+
+		mDeferModelMeshRequests = true;
+		Model->CreatePieceData(this);
+		mDeferModelMeshRequests = DeferModelMeshRequests;
+
+		Model->SetActive(false);
+		Model->SetSaved();
+		Existing = Model.get();
+		mModels.emplace_back(std::move(Model));
+	}
+
+	Existing->QueueMeshBuild();
+	mModified = true;
+
+	return Existing;
+}
+
+lcPieceDataRef Project::CreateModelPlaceholder(const QString& Name)
+{
+	mBlockFiles = true;
+	lcPieceDataRef PieceData = lcGetPiecesLibrary()->AcquirePieceData(Name.toLatin1().constData(), this, { lcAcquirePieceDataFlag::CreateMissing, lcAcquirePieceDataFlag::SearchProjectFolder });
+	mBlockFiles = false;
+
+	return PieceData;
 }
 
 void Project::ShowModelListDialog()
@@ -796,6 +884,12 @@ void Project::UpdateFileWatcher()
 		mFileCheckTimer.stop();
 	else if (!WasWatching)
 		mFileCheckTimer.start();
+}
+
+void Project::DetachFile()
+{
+	SetFileName(QString());
+	MarkAsModified();
 }
 
 void Project::SetFileName(const QString& FileName)
@@ -1345,6 +1439,9 @@ lcResult<void> Project::Save(const QString& FileName)
 			lcPieceData* PieceData = Entry.second;
 
 			if (PieceData->IsModel())
+				continue;
+
+			if (!PieceData->IsProject() && !CanLoadProjectFile(Entry.first))
 				continue;
 
 			LocalPieceData.push_back(lcPieceDataRef(PieceData));
@@ -1942,7 +2039,7 @@ lcResult<void> Project::EnsureAssetsReady() const
 	return Model ? Model->EnsureAssetsReady() : lcResult<void>();
 }
 
-lcResult<QByteArray> Project::SerializeModel(const lcModel* Root, bool SelectedOnly, lcStep LastStep, lcModelSaveMode SaveMode) const
+lcResult<QByteArray> Project::SerializeModel(const lcModel* Root, bool SelectedOnly, lcStep LastStep, lcModelSaveMode SaveMode, bool IncludeExternalModels) const
 {
 	struct ExportEntry
 	{
@@ -1985,7 +2082,7 @@ lcResult<QByteArray> Project::SerializeModel(const lcModel* Root, bool SelectedO
 
 			if (PieceData && PieceData->IsModel())
 				Child = PieceData->GetModel();
-			else if (PieceData && PieceData->IsProject())
+			else if (IncludeExternalModels && PieceData && PieceData->IsProject())
 				Child = PieceData->GetProject()->GetMainModel();
 
 			if (Child)
@@ -2199,7 +2296,7 @@ lcResult<void> Project::ExportMainModel(const QString& FileName)
 
 	lcScopedModelExportState ExportState(mModels);
 
-	const lcResult<QByteArray> Bytes = SerializeModel(Model, false, 0, lcModelSaveMode::CompletedModel);
+	const lcResult<QByteArray> Bytes = SerializeModel(Model, false, 0, lcModelSaveMode::CompletedModel, true);
 
 	if (!Bytes)
 		return lcUnexpected(Bytes.error());
@@ -2230,7 +2327,7 @@ QImage Project::GetMainModelImage(int Width, int Height)
 
 lcResult<void> Project::ExportModel(const QString& FileName, lcModel* Model) const
 {
-	const lcResult<QByteArray> Bytes = SerializeModel(Model, false, 0, lcModelSaveMode::Document);
+	const lcResult<QByteArray> Bytes = SerializeModel(Model, false, 0, lcModelSaveMode::Document, true);
 
 	if (!Bytes)
 		return lcUnexpected(Bytes.error());

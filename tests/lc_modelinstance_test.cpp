@@ -10,6 +10,7 @@
 #include "lc_findreplacewidget.h"
 #include "lc_library.h"
 #include "lc_mainwindow.h"
+#include "lc_mcpcommands_test.h"
 #include "lc_partselectionwidget.h"
 #include "lc_partselectionpopup.h"
 #include "lc_profile.h"
@@ -87,7 +88,8 @@ static bool HasConnectionPlacement(const std::optional<lcPreviewInsertPieceInfo>
 	return Placement && !lcMatrix33Similar(lcMatrix33(Placement->Transform), lcMatrix33Identity());
 }
 
-class lcModelInstanceTests : public QObject
+// Qt Test also runs the inherited test functions.
+class lcModelInstanceTests : public lcMcpCommandsTests
 {
 	Q_OBJECT
 
@@ -185,6 +187,8 @@ private slots:
 	void CommandLineOptions();
 	void CommandLineParsing_data();
 	void CommandLineParsing();
+	void CommandLineMcp_data();
+	void CommandLineMcp();
 	void CommandLineColors_data();
 	void CommandLineColors();
 	void CommandLineColorValidation_data();
@@ -2803,15 +2807,21 @@ void lcModelInstanceTests::SaveDialogSuffix()
 		QFileDialog* Dialog = qobject_cast<QFileDialog*>(QApplication::activeModalWidget());
 		QVERIFY(Dialog);
 		Dialog->selectFile(Directory.filePath(QStringLiteral("existing")));
-		QTimer::singleShot(0, [&]()
+
+		// Events can be processed before the prompt is the active window, so look for it more than once.
+		QTimer PromptTimer;
+		QObject::connect(&PromptTimer, &QTimer::timeout, &PromptTimer, [&]()
 		{
 			QMessageBox* Prompt = qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
-			OverwritePrompted = Prompt != nullptr;
-			if (Prompt)
-				Prompt->done(QMessageBox::No);
-			Dialog->reject();
+			if (!Prompt)
+				return;
+			OverwritePrompted = true;
+			Prompt->done(QMessageBox::No);
 		});
+		PromptTimer.start(1);
 		QMetaObject::invokeMethod(Dialog, "accept");
+		PromptTimer.stop();
+		Dialog->reject();
 	});
 	QVERIFY(lcGetSaveFileName(nullptr, QStringLiteral("Save"), Directory.path(), QStringLiteral("Wavefront (*.obj);;All Files (*)"), QStringLiteral("obj")).isEmpty());
 	QVERIFY(OverwritePrompted);
@@ -7531,6 +7541,8 @@ void lcModelInstanceTests::CommandLineOptions()
 	QVERIFY(Help.mParseOK);
 	QVERIFY(Help.mExit);
 	QVERIFY(Help.mStdOut.contains("--background-gradient"));
+	for (const char* Option : { "--mcp:", "--mcp-port", "--mcp-stdio" })
+		QVERIFY(Help.mStdOut.contains(Option));
 
 	QTemporaryFile Model;
 	QVERIFY(Model.open());
@@ -7606,6 +7618,60 @@ void lcModelInstanceTests::CommandLineParsing()
 	}
 	if (Options.mSetFadeStepsColor)
 		QCOMPARE(Options.mFadeStepsColor, LC_RGBA(0x11, 0x22, 0x33, 0x80));
+}
+
+void lcModelInstanceTests::CommandLineMcp_data()
+{
+	QTest::addColumn<QStringList>("Arguments");
+	QTest::addColumn<bool>("Valid");
+	QTest::addColumn<bool>("Enabled");
+	QTest::addColumn<bool>("Stdio");
+	QTest::addColumn<int>("Port");
+	QTest::addColumn<QString>("Message");
+	const QString InvalidValue = "Invalid parameter value specified for the '--mcp-port' option";
+	const QString Conflict = "--mcp cannot be combined with image or export options.";
+	QTest::newRow("default") << QStringList() << true << false << false << 3845 << QString();
+	QTest::newRow("enabled") << QStringList{ "--mcp" } << true << true << false << 3845 << QString();
+	QTest::newRow("port") << QStringList{ "--mcp", "--mcp-port", "4000" } << true << true << false << 4000 << QString();
+	QTest::newRow("lowest-port") << QStringList{ "--mcp-port", "1024", "--mcp" } << true << true << false << 1024 << QString();
+	QTest::newRow("highest-port") << QStringList{ "--mcp", "--mcp-port", "65535" } << true << true << false << 65535 << QString();
+	QTest::newRow("stdio") << QStringList{ "--mcp-stdio", "--mcp-port", "4000" } << true << false << true << 4000 << QString();
+	QTest::newRow("port-only") << QStringList{ "--mcp-port", "4000" } << true << false << false << 4000 << QString("requires --mcp, --mcp-stdio or the MCP preference");
+	QTest::newRow("missing-port") << QStringList{ "--mcp", "--mcp-port" } << false << true << false << 3845 << QString("Not enough parameters for the '--mcp-port' option.");
+	QTest::newRow("option-as-port") << QStringList{ "--mcp-port", "--mcp" } << false << true << false << 3845 << QString("Not enough parameters for the '--mcp-port' option.");
+	QTest::newRow("reserved-port") << QStringList{ "--mcp", "--mcp-port", "1023" } << false << true << false << 3845 << InvalidValue;
+	QTest::newRow("large-port") << QStringList{ "--mcp", "--mcp-port", "65536" } << false << true << false << 3845 << InvalidValue;
+	QTest::newRow("bad-port") << QStringList{ "--mcp", "--mcp-port", "80a" } << false << true << false << 3845 << InvalidValue;
+	QTest::newRow("image") << QStringList{ "--mcp", "-i", "out.png" } << false << true << false << 3845 << Conflict;
+	QTest::newRow("export") << QStringList{ "--export-csv", "out.csv", "--mcp" } << false << true << false << 3845 << Conflict;
+	QTest::newRow("both") << QStringList{ "--mcp", "--mcp-stdio" } << true << true << true << 3845 << QString();
+	QTest::newRow("stdio-image") << QStringList{ "--mcp-stdio", "-i", "out.png" } << false << false << true << 3845 << QString("--mcp-stdio cannot be combined with image or export options.");
+	QTest::newRow("stdio-version") << QStringList{ "--mcp-stdio", "--version" } << false << false << true << 3845 << QString("--mcp-stdio cannot be combined with --version or --help.");
+	QTest::newRow("stdio-help") << QStringList{ "--help", "--mcp-stdio" } << false << false << true << 3845 << QString("--mcp-stdio cannot be combined with --version or --help.");
+}
+
+void lcModelInstanceTests::CommandLineMcp()
+{
+	QFETCH(QStringList, Arguments);
+	QFETCH(bool, Valid);
+	QFETCH(bool, Enabled);
+	QFETCH(bool, Stdio);
+	QFETCH(int, Port);
+	QFETCH(QString, Message);
+	Arguments = QStringList{ "leocad", "model.ldr" } + Arguments;
+	const lcCommandLineOptions Options(Arguments);
+	QCOMPARE(Options.mParseOK, Valid);
+	QCOMPARE(Options.mMcp, Enabled);
+	QCOMPARE(Options.mMcpStdio, Stdio);
+	QCOMPARE(Options.mMcpPort, Port);
+	QVERIFY(Options.mStdOut.isEmpty());
+	QCOMPARE(Options.mProjectName, QString("model.ldr"));
+	if (Message.isEmpty())
+		QVERIFY2(Options.mStdErr.isEmpty(), qPrintable(Options.mStdErr));
+	else
+		QVERIFY2(Options.mStdErr.contains(Message), qPrintable(Options.mStdErr));
+	if (Valid)
+		QVERIFY(!Options.HasExportRequest());
 }
 
 void lcModelInstanceTests::CommandLineColors_data()

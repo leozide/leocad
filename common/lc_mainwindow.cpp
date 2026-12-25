@@ -54,6 +54,9 @@ lcMainWindow::lcMainWindow()
 	mLastGamepadUpdate = QDateTime::currentDateTime();
 	mGamepadTimer.start(33);
 
+	mAssetUpdateTimer.setSingleShot(true);
+	connect(&mAssetUpdateTimer, &QTimer::timeout, this, &lcMainWindow::UpdateDeferredAssets);
+
 	gMainWindow = this;
 }
 
@@ -1020,6 +1023,10 @@ void lcMainWindow::CreateStatusBar()
 	mStatusTimeLabel = new QLabel();
 	StatusBar->addPermanentWidget(mStatusTimeLabel);
 
+	mStatusMcpLabel = new QLabel();
+	StatusBar->addPermanentWidget(mStatusMcpLabel);
+	UpdateMcpStatus();
+
 	lcPiecesLibrary* Library = lcGetPiecesLibrary();
 	connect(Library, &lcPiecesLibrary::AssetStatusChanged, this, &lcMainWindow::ScheduleAssetUpdate);
 	connect(Library, &lcPiecesLibrary::PartLoaded, this, [this](lcPieceData* PieceData)
@@ -1034,9 +1041,25 @@ void lcMainWindow::CreateStatusBar()
 	});
 }
 
+void lcMainWindow::UpdateMcpStatus()
+{
+	if (!mStatusMcpLabel)
+		return;
+
+	const QString Url = gApplication->GetMcpServerUrl();
+
+	if (!Url.isEmpty())
+	{
+		mStatusMcpLabel->setText(tr("MCP :%1").arg(QUrl(Url).port()));
+		mStatusMcpLabel->setToolTip(tr("Local MCP clients can use LeoCAD at %1").arg(Url));
+	}
+
+	mStatusMcpLabel->setVisible(!Url.isEmpty());
+}
+
 void lcMainWindow::ScheduleAssetUpdate()
 {
-	if (mAssetUpdateScheduled)
+	if (mAssetUpdateScheduled || mAssetUpdateTimer.isActive())
 		return;
 
 	mAssetUpdateScheduled = true;
@@ -1044,8 +1067,36 @@ void lcMainWindow::ScheduleAssetUpdate()
 	QTimer::singleShot(0, this, [this]()
 	{
 		mAssetUpdateScheduled = false;
-		UpdateAssets();
+
+		if (!mAssetUpdateTimer.isActive())
+			UpdateAssets();
 	});
+}
+
+void lcMainWindow::DeferAssetUpdate()
+{
+	constexpr int Delay = 500;
+
+	if (!mAssetUpdateTimer.isActive())
+		mAssetUpdateDeferredTime.start();
+
+	// Show some progress if there are no pauses, but only spend a small part of the time on it.
+	if (!mAssetUpdateTimer.isActive() || mAssetUpdateDeferredTime.elapsed() < qMax<qint64>(10 * mAssetUpdateDuration, 2000))
+		mAssetUpdateTimer.start(Delay);
+}
+
+void lcMainWindow::UpdateDeferredAssets()
+{
+	mAssetUpdateTimer.stop();
+
+	QElapsedTimer Timer;
+	Timer.start();
+
+	UpdateModels();
+	UpdateTitle();
+	UpdateAssets();
+
+	mAssetUpdateDuration = Timer.elapsed();
 }
 
 void lcMainWindow::UpdateAssets()
@@ -2756,23 +2807,36 @@ void lcMainWindow::OpenRecentProject(int RecentFileIndex)
 
 bool lcMainWindow::OpenProjectFile(const QString& FileName)
 {
-	Project* NewProject = new Project();
+	const lcResult<void> LoadResult = LoadProjectFile(FileName);
 
-	const lcResult<void> LoadResult = NewProject->Load(FileName);
+	if (LoadResult)
+		return true;
+
+	QMessageBox::warning(this, tr("Load Model"), LoadResult.error());
+	return false;
+}
+
+lcResult<void> lcMainWindow::LoadProjectFile(const QString& FileName)
+{
+	std::unique_ptr<Project> NewProject = std::make_unique<Project>();
+
+	lcResult<void> LoadResult = NewProject->Load(FileName);
 
 	if (LoadResult)
 	{
-		gApplication->SetProject(NewProject);
-		AddRecentFile(FileName);
-		lcView::UpdateProjectViews(NewProject);
+		Project* LoadedProject = NewProject.release();
 
-		return true;
+		gApplication->SetProject(LoadedProject);
+		AddRecentFile(FileName);
+		lcView::UpdateProjectViews(LoadedProject);
+
+		return LoadResult;
 	}
 
-	QMessageBox::warning(this, tr("Load Model"), LoadResult.error());
-	delete NewProject;
+	NewProject.reset();
 	lcGetPiecesLibrary()->RemoveTemporaryPieceData();
-	return false;
+
+	return LoadResult;
 }
 
 void lcMainWindow::ShowMergeDialog()
@@ -2902,7 +2966,7 @@ bool lcMainWindow::SaveProject(const QString& FileName)
 		return false;
 	}
 
-	lcResult<void> SaveResult = Project->Save(SaveFileName);
+	const lcResult<void> SaveResult = SaveProjectFile(SaveFileName);
 
 	if (!SaveResult)
 	{
@@ -2910,11 +2974,21 @@ bool lcMainWindow::SaveProject(const QString& FileName)
 		return false;
 	}
 
-	AddRecentFile(SaveFileName);
+	return true;
+}
+
+lcResult<void> lcMainWindow::SaveProjectFile(const QString& FileName)
+{
+	lcResult<void> SaveResult = lcGetActiveProject()->Save(FileName);
+
+	if (!SaveResult)
+		return SaveResult;
+
+	AddRecentFile(FileName);
 	mPartSelectionWidget->UpdateProjectCategories();
 	UpdateTitle();
 
-	return true;
+	return SaveResult;
 }
 
 bool lcMainWindow::SaveProjectIfModified()

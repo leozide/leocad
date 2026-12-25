@@ -6,6 +6,7 @@
 #include "lc_viewsphere.h"
 #include "lc_renderdialog.h"
 #include "lc_library.h"
+#include "lc_mcpserver.h"
 #include "lc_partselectionwidget.h"
 #include "lc_colors.h"
 
@@ -176,7 +177,11 @@ static lcProfileEntry gProfileEntries[LC_NUM_PROFILE_KEYS] =
 	lcProfileEntry("Settings", "DarkEdgeColor", LC_RGBA(27, 42, 52, 255)),                     // LC_PROFILE_DARK_EDGE_COLOR
 	lcProfileEntry("Settings", "PartEdgeContrast", 0.5f),                                      // LC_PROFILE_PART_EDGE_CONTRAST
 	lcProfileEntry("Settings", "PartColorValueLDIndex", 0.5f),                                 // LC_PROFILE_PART_COLOR_VALUE_LD_INDEX
-	lcProfileEntry("Settings", "AutomateEdgeColor", 0)                                         // LC_PROFILE_AUTOMATE_EDGE_COLOR
+	lcProfileEntry("Settings", "AutomateEdgeColor", 0),                                        // LC_PROFILE_AUTOMATE_EDGE_COLOR
+
+	lcProfileEntry("MCP", "Enabled", 0),                                                       // LC_PROFILE_MCP_ENABLED
+	lcProfileEntry("MCP", "Port", LC_MCP_DEFAULT_PORT),                                        // LC_PROFILE_MCP_PORT
+	lcProfileEntry("MCP", "Token", "")                                                         // LC_PROFILE_MCP_TOKEN
 };
 
 void lcProfileInit()

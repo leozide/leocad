@@ -123,6 +123,14 @@ std::vector<lcView*> lcView::GetCameraViews(const lcCamera* Camera)
 	return Views;
 }
 
+bool lcView::IsAnyViewTracking()
+{
+	return std::any_of(mViews.begin(), mViews.end(), [](const lcView* View)
+	{
+		return View->IsTracking() || View->mDragState != lcDragState::None;
+	});
+}
+
 void lcView::UpdateProjectViews(const Project* Project)
 {
 	for (lcView* View : mViews)

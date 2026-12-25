@@ -1,0 +1,303 @@
+# Using LeoCAD from an AI assistant (MCP)
+
+LeoCAD has a built-in server for the [Model Context Protocol](https://modelcontextprotocol.io)
+(MCP). A program that supports MCP, such as Claude Code, can use it to search
+the parts library, build and change the model that is open in the LeoCAD window,
+look at pictures of it, and open, save and export files. You see every change
+as it happens, and can undo it or keep working on the model yourself.
+
+The server is off by default and only accepts connections from the same
+computer. Read [Security](#security) before you turn it on.
+
+## Connect a client
+
+There are two ways to connect, both have the same tools.
+
+### HTTP: connect to a window that is already open
+
+Turn the server on in one of these ways:
+
+- **Preferences > General > MCP Server > Enable MCP server.** This starts the
+  server right away and every time LeoCAD starts, until you turn it off again.
+- Start LeoCAD with `leocad --mcp`, which only turns it on for this run.
+
+The status bar shows `MCP :3845` while the server is on. Its address is
+`http://127.0.0.1:3845/mcp`. To add it to Claude Code:
+
+```sh
+claude mcp add --transport http leocad http://127.0.0.1:3845/mcp
+```
+
+If you set a [token](#security):
+
+```sh
+claude mcp add --transport http leocad http://127.0.0.1:3845/mcp --header "Authorization: Bearer YOUR_TOKEN"
+```
+
+Other clients need the same address, and the "Streamable HTTP" transport if they
+ask for one.
+
+### stdio: let the client start LeoCAD
+
+```sh
+claude mcp add leocad -- /path/to/leocad --mcp-stdio
+```
+
+Many clients are configured with a JSON file instead:
+
+```json
+{
+  "mcpServers": {
+    "leocad": {
+      "command": "/path/to/leocad",
+      "args": ["--mcp-stdio"]
+    }
+  }
+}
+```
+
+The executable is `LeoCAD.app/Contents/MacOS/LeoCAD` on macOS and `LeoCAD.exe` in
+the installation folder on Windows.
+
+What happens when the client starts LeoCAD depends on the port, which is 3845
+unless you change it:
+
+- **A LeoCAD that you started already has the port**, because its server is on or
+  because another client started it. The new process opens no window and doesn't
+  need a display, it only forwards the messages to the LeoCAD that is running. If
+  that one is closed, the client gets an error for each request. A model file on the
+  command line is ignored, the project that is already open stays open.
+- **That LeoCAD doesn't answer**, for example because it's drawing a large model. The
+  new process waits up to 25 seconds. After that the client gets an error for each
+  request, instead of a second window with another project.
+- **Nothing uses the port.** The new process opens a LeoCAD window and works with
+  that one. It also turns on the HTTP server for this run, protected by a
+  [token](#security), so that the next client uses the same window. This requires a
+  display.
+- **Another program or another user has the port.** LeoCAD opens a window that only the client
+  that started it can use, and writes a note to standard error.
+
+### Options
+
+| Option | Meaning |
+|---|---|
+| `--mcp` | Turn on the HTTP server for this run. |
+| `--mcp-stdio` | Use standard input and output, as described above. |
+| `--mcp-port <port>` | Use another port from 1024 to 65535 for this run. |
+
+They can't be combined with the options that export files or images. With
+`--mcp-stdio`, standard output only has MCP messages; all errors and warnings go
+to standard error, also the ones that are normally shown in a dialog when LeoCAD
+starts.
+
+### Working on LeoCAD itself
+
+The `.mcp.json` file in this repository lets Claude Code start
+`build/release/leocad`. This is where the executable is after running `qmake` and
+`make` in the root of the repository:
+
+```json
+"command": "build/release/leocad"
+```
+
+If you build in another folder the executable is in `build/release` below that
+folder. For example, after `mkdir -p build/qt6 && cd build/qt6 && qmake6 ../..`:
+
+```json
+"command": "/path/to/leocad/build/qt6/build/release/leocad"
+```
+
+The documentation of Claude Code doesn't say which folder a relative path starts
+from. Start it in the root of the repository, or use the full path. A new build only
+has a few built-in parts; to use a complete parts library add `"-l"` and the path
+of a `library.bin` to `args`, or set the `LEOCAD_LIB` environment variable.
+
+## Tools
+
+| Tool | What it does | Changes |
+|---|---|---|
+| `search_parts` | Search the parts library by description, file name or category. | |
+| `get_part` | Description, size and bounding box of a part or submodel. | |
+| `list_colors` | LDraw colors with their code, name and RGB value. | |
+| `get_project` | File name and state of the project, active model and current step. | |
+| `list_models` | The models in the project. | |
+| `get_model` | The pieces in a model, or a summary of a large one. | |
+| `get_ldraw` | A model as LDraw text. | |
+| `get_parts_list` | Number of parts needed by part and color. | |
+| `get_snapshot` | A PNG picture of a model. | |
+| `new_project` | Close the project and create an empty one. | project |
+| `open_project` | Close the project and open a file. | project |
+| `save_project` | Save the project. | files |
+| `export` | Export to Wavefront, COLLADA, CSV, POV-Ray or LDraw. | files |
+| `set_active_model` | Show another model of the project. | view |
+| `add_model` | Add an empty model, can't be undone. | model |
+| `put_model` | Create or replace a model from LDraw text, can't be undone. | model |
+| `edit_model` | Add, move, rotate, change, remove, group and ungroup pieces. | model |
+| `select` | Select pieces to show them to the user. | view |
+| `set_step` | Show a building step. | view |
+| `insert_step` | Insert a building step. | model |
+| `remove_step` | Remove a building step, but not its pieces. | model |
+| `undo` | Undo the last change to a model. | model |
+| `redo` | Repeat a change that was undone. | model |
+
+Each call of `edit_model` is a single undo step, and changes nothing if one of
+its operations fails.
+
+### Coordinates, units and colors
+
+All positions and rotations use LDraw units and axes: x points right, **y points
+down** and z points back. A stud is 20 units wide, a brick is 24 units high and a
+plate is 8 units high. The origin of most bricks is in the center of the top face
+without the studs, so a brick that stands on the ground has y = -24. These are
+the numbers of LDraw files, not the ones in the Properties panel of LeoCAD.
+
+Colors are LDraw codes (`4`), names (`"Red"`) or RGB values (`"#FF8000"`). RGB values
+are direct colors. This version of LeoCAD saves them in the usual LDraw form,
+`0x2FF8000`, also in files that you change without a client. **Releases of LeoCAD up to
+26.09, which don't have the MCP server, can't read this form in the lines of pieces.**
+They show these pieces in a default color.
+
+## Unsaved changes
+
+- `new_project` and `open_project` fail if there are unsaved changes, unless the
+  client sets `discard_changes`. `save_project` and `export` don't replace an
+  existing file unless it sets `overwrite`, except for the file of the project
+  itself. The tools never open a dialog.
+- When a client that started LeoCAD with `--mcp-stdio` ends, LeoCAD exits too if
+  everything is saved. **If there are unsaved changes the window stays open** as a
+  normal LeoCAD window, and a new client can continue with it. It also stays open
+  if you are using a dialog.
+- **Many clients end the programs that they started a few seconds later**, and the
+  window closes without a question. Your work isn't lost: LeoCAD writes a copy of a
+  project with unsaved changes when the client disconnects, and again when it's asked
+  to end (the signals SIGTERM, SIGINT and SIGHUP, or closing the console on Windows).
+  This is also done if LeoCAD was started with `--mcp`, or if the server was already
+  turned on in the preferences when it started.
+- LeoCAD handles a request to end after the tool that is running, which can take 10
+  seconds or more for a very large `put_model`. If the client kills LeoCAD sooner there
+  is no new copy.
+- The next time you start LeoCAD without `--mcp` and `--mcp-stdio` it asks what to do
+  with the copy, also if the server is on in the preferences. **Open** opens it as a
+  project that was never saved, **Discard** deletes all copies and **Cancel** asks again
+  the next time. Tools fail until you answer.
+- With `--mcp` or `--mcp-stdio` there is no question, because there could be nobody to
+  answer it. The path is written to standard error and is part of the answer of
+  `get_project`, so that the assistant can tell you about it and open it for you.
+  `save_project` to another file then removes the copy.
+- The copies are files that only you can read, with names that start with
+  `mcp-recovery-`. On Linux they are in `~/.local/share/LeoCAD Software/LeoCAD/`. The
+  newest 5 are kept. The copy is removed if you close the window yourself.
+- There is no copy of the latest changes if LeoCAD crashes or is killed without a
+  warning (SIGKILL, or the Task Manager on Windows). Ask the assistant to save the
+  project before you end the session.
+- Closing the LeoCAD window works as always, the client then loses its connection.
+
+## Limits
+
+- A message can have 4 MiB. Send larger models one submodel at a time with
+  `put_model`, or let the client write a file and open it with `open_project`.
+- `edit_model` accepts 100 operations per call, `get_model` returns up to 5000
+  pieces per call, and pictures can have up to 2048 x 2048 pixels.
+- A model can have any number of steps. Tools that show, read or insert a step accept
+  at most one after the last one, and a call of `edit_model` can put pieces up to 10,000
+  steps after it.
+- The timeline shows 10,000 steps, its last item has the pieces of all later ones. The
+  other commands for steps work for all of them.
+- Positions can have values up to 10,000,000.
+- Tools run one at a time, no matter how many clients are connected.
+- While a dialog is open all tools fail with a message that says so. The tools that
+  change something also fail while you drag something or have a menu open.
+
+## Security
+
+A connected client can do a lot with your account:
+
+- **It can read and write files.** `open_project` reads LDraw files, and
+  `save_project` and `export` write files, at any path that the client names and
+  that you have access to, with the same rights as LeoCAD itself.
+- It can see, change and discard the project that is open.
+
+It can't use these ways to reach other files:
+
+- Only parts of the library and models of the project can be placed by a tool, by
+  their name. A path is an error, and so is a file that the project already uses. The
+  name of a model that doesn't exist yet, such as `roof.ldr`, becomes a placeholder until
+  the model is created, with a warning. No file with that name is read. `edit_model`
+  doesn't accept unknown names that end in `.dat`, `put_model` also makes them
+  placeholders.
+- `get_ldraw` doesn't return the contents of other files that the project uses.
+- A link is refused if it leads to a file of another type than the ones that the tool
+  accepts. Links to folders and to other models work.
+- `put_model` doesn't accept lines that load textures, unless they were already in the
+  model that is replaced.
+
+There are limits to this:
+
+- **If you save a project that still has placeholders and open it again, LeoCAD loads the
+  files with these names that are next to the project**, like for all models. A client
+  can do both with `save_project` and `open_project`.
+- A file is a model if its name ends in `.ldr`, `.mpd` or `.dat`. If a client names such a
+  file it's read, no matter what is in it. This includes hard links to other files.
+
+So only turn the server on for clients that you trust, and turn it off when you
+don't need it. What LeoCAD does to keep others out:
+
+- The server is off until you enable it. `--mcp-stdio` also enables it for that
+  run.
+- It only listens on 127.0.0.1, other computers can't connect.
+- Requests must have a local `Host` header with the right port, and web pages of
+  other sites are rejected by their `Origin` header.
+- **With `--mcp` or the preference, and without a token, every program and every user on
+  this computer can control LeoCAD**, and so read and write files with your rights. Set
+  a token to prevent this, in the preferences or in the `LEOCAD_MCP_TOKEN` environment
+  variable, which overrides the one in the preferences. Clients must send it in the
+  header `Authorization: Bearer YOUR_TOKEN`.
+- With `--mcp-stdio` there is always a token. If you didn't set one, LeoCAD creates a
+  random one that is only valid for this run.
+
+While the server is on, LeoCAD writes its token and process id to a file that is named
+after the port, for other LeoCAD processes that you start with `--mcp-stdio`. They need no
+configuration, and only use a server that has this file. The file also has a random secret
+that is never sent: the server must answer a random challenge with a code (HMAC-SHA256)
+that is calculated from this secret and the port. Until the answer is right the other
+process sends neither the token nor a message, so a program that took the port after
+LeoCAD was closed or crashed gets nothing. The file is removed when the server stops, or
+by the next process that finds out that the LeoCAD that wrote it is gone:
+
+- On Linux it's in `leocad-mcp` in the folder `$XDG_RUNTIME_DIR`, or in
+  `~/.local/share/LeoCAD Software/LeoCAD/` if there is none. On macOS it's in
+  `leocad-mcp` in `~/Library/Application Support/LeoCAD Software/LeoCAD`. Only you can read it,
+  and it's not used if the owner or the permissions are wrong.
+- On Windows it's in `mcp` in the local application data of LeoCAD, below
+  `%LOCALAPPDATA%`. It has the default permissions of your profile, which other users
+  except administrators can't read.
+
+Programs that run with your account can read this file, and also the settings of
+LeoCAD, which have the token of the preferences as plain text.
+
+## Troubleshooting
+
+LeoCAD writes messages that start with `MCP:` to standard error, most clients keep
+them in a log.
+
+- **"Could not listen on 127.0.0.1:3845".** Another program, or another LeoCAD, has
+  the port. Close it, or choose another port in the preferences or with
+  `--mcp-port`, and use the same one in the client.
+- **The client can't connect over HTTP.** Check that the status bar shows `MCP :3845`
+  and that the port is the same. Status 401 means that the token is missing or
+  wrong, 403 that the address isn't local.
+- **"The server at ... is not an instance of LeoCAD that was started by this user".**
+  The port is used by another user, by another program or by an older LeoCAD. Close it or
+  use another port. This also happens if LeoCAD can't write the file with its token, see
+  [Security](#security).
+- **"LeoCAD ... is running at port ... but it doesn't answer".** It's busy, or stopped. Look at
+  its window, and restart the MCP server in the client when it works again.
+- **"Could not reach LeoCAD ... it was probably closed".** The window that the client
+  was using is gone. Start LeoCAD with its MCP server again on the same port, or
+  restart the MCP server in the client to open a new window.
+- **The client starts LeoCAD but no window appears.** Another LeoCAD has the port and
+  is used instead. On a computer without a display only forwarding works.
+- **Two windows open.** Two clients started LeoCAD at the same moment, before either
+  one had the port. Close one of them and restart its client.
+- **Only a few parts are found.** The parts library is missing, see
+  https://www.leocad.org for how to install it.

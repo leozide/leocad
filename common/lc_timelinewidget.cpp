@@ -5,6 +5,9 @@
 #include "lc_piecedata.h"
 #include "lc_mainwindow.h"
 
+// Steps can be any number, but each item takes time and memory.
+constexpr lcStep LC_TIMELINE_MAX_STEPS = 10000;
+
 lcTimelineWidget::lcTimelineWidget(QWidget* Parent)
 	: QTreeWidget(Parent)
 {
@@ -97,10 +100,10 @@ void lcTimelineWidget::Update(bool Clear, bool UpdateItems)
 		clear();
 	}
 
-	lcStep LastStep = Model->GetLastStep();
+	lcStep LastStep = lcMin(Model->GetLastStep(), LC_TIMELINE_MAX_STEPS);
 	if (Model->HasPieces())
 		LastStep++;
-	LastStep  = lcMax(LastStep, Model->GetCurrentStep());
+	LastStep = lcMin(lcMax(LastStep, Model->GetCurrentStep()), LC_TIMELINE_MAX_STEPS);
 
 	for (int TopLevelItemIdx = LastStep; TopLevelItemIdx < topLevelItemCount(); )
 	{
@@ -135,7 +138,9 @@ void lcTimelineWidget::Update(bool Clear, bool UpdateItems)
 
 	for (const std::unique_ptr<lcPiece>& Piece : Pieces)
 	{
-		while (Step != Piece->GetStepShow())
+		const lcStep PieceStep = lcMin(Piece->GetStepShow(), LC_TIMELINE_MAX_STEPS);
+
+		while (Step < PieceStep)
 		{
 			if (StepItem)
 			{
@@ -153,7 +158,7 @@ void lcTimelineWidget::Update(bool Clear, bool UpdateItems)
 					else
 					{
 						PieceItem->parent()->removeChild(PieceItem);
-						topLevelItem(RemovePiece->GetStepShow() - 1)->addChild(PieceItem);
+						topLevelItem(GetStepItemIndex(RemovePiece->GetStepShow()))->addChild(PieceItem);
 					}
 				}
 			}
@@ -255,11 +260,15 @@ void lcTimelineWidget::Update(bool Clear, bool UpdateItems)
 	blockSignals(Blocked);
 }
 
+int lcTimelineWidget::GetStepItemIndex(lcStep Step) const
+{
+	return static_cast<int>(lcMin(Step, LC_TIMELINE_MAX_STEPS)) - 1;
+}
+
 void lcTimelineWidget::UpdateCurrentStepItem()
 {
 	lcModel* Model = gMainWindow->GetActiveModel();
-	lcStep CurrentStep = Model->GetCurrentStep();
-	QTreeWidgetItem* CurrentStepItem = topLevelItem(CurrentStep - 1);
+	QTreeWidgetItem* CurrentStepItem = topLevelItem(GetStepItemIndex(Model->GetCurrentStep()));
 
 	if (CurrentStepItem != mCurrentStepItem)
 	{
@@ -617,7 +626,13 @@ void lcTimelineWidget::UpdateModel()
 			QTreeWidgetItem* PieceItem = StepItem->child(PieceItemIdx);
 			lcPiece* Piece = (lcPiece*)PieceItem->data(0, Qt::UserRole).value<uintptr_t>();
 
-			PieceSteps.emplace_back(std::pair<lcPiece*, lcStep>(Piece, TopLevelItemIdx + 1));
+			lcStep Step = TopLevelItemIdx + 1;
+
+			// The last item also has the pieces of the steps that don't have one.
+			if (Step == LC_TIMELINE_MAX_STEPS)
+				Step = lcMax(Step, Piece->GetStepShow());
+
+			PieceSteps.emplace_back(std::pair<lcPiece*, lcStep>(Piece, Step));
 		}
 	}
 

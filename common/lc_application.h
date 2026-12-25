@@ -1,8 +1,17 @@
 #pragma once
 
 #include "lc_math.h"
+#include "lc_result.h"
 
 class Project;
+class lcCommandLineOptions;
+class lcMcpCommands;
+class lcMcpHttpServer;
+class lcMcpLocalHandler;
+class lcMcpProtocol;
+class lcMcpSignalHandler;
+class lcMcpStdio;
+struct lcMcpHttpSettings;
 class lcPiecesLibrary;
 enum class lcViewSphereLocation;
 
@@ -149,6 +158,34 @@ public:
 	void SetClipboard(const QByteArray& Clipboard);
 	void ExportClipboard(const QByteArray& Clipboard);
 
+	bool IsMcpServerRunning() const;
+	QString GetMcpServerUrl() const; // Empty if the server isn't running.
+
+	// Saves the MCP preferences, and starts or stops the server if they changed. The error is meant for the user.
+	lcResult<void> SetMcpPreferences(bool Enabled, int Port, const QString& Token);
+
+	// Returns true if LeoCAD was started by an MCP client, which can't answer dialogs.
+	bool IsMcpStdioEnabled() const
+	{
+		return mMcpStdioEnabled;
+	}
+
+	// Returns the copies of projects with unsaved changes that were left by MCP sessions that ended, starting with the newest one.
+	static QStringList GetMcpRecoveryFiles();
+
+	// Asks the user what to do with them, if there are any.
+	void OfferMcpRecovery();
+
+	// Forwards standard input to the instance of LeoCAD that has the MCP port, and returns the exit code when the client is done.
+	// Returns nothing if there is no such instance. Only needs a QCoreApplication, so it works without a display.
+	static std::optional<int> RunMcpProxy(const lcCommandLineOptions& Options);
+
+	// Shared by all transports, returns nullptr if MCP wasn't used yet. It stays valid when the HTTP server stops.
+	lcMcpProtocol* GetMcpProtocol() const
+	{
+		return mMcpProtocol.get();
+	}
+
 	Project* mProject = nullptr;
 	lcPiecesLibrary* mLibrary = nullptr;
 	lcPreferences mPreferences;
@@ -161,9 +198,28 @@ protected:
 	void RestoreSystemStyle();
 	void UpdateStyle();
 	QString GetTabLayoutKey() const;
+	static lcMcpHttpSettings GetMcpSettings(quint16 Port);
+	void CreateMcpProtocol();
+	lcResult<void> StartMcpServer(quint16 Port);
+	void StopMcpServer();
+	lcResult<void> StartMcpStdio();
+	void McpStdioClosed();
+	void McpQuitRequested();
+	void SaveMcpRecoveryFile(bool Exiting);
+	void OpenMcpRecoveryFile(const QString& FileName);
 
 	QString mDefaultStyle;
 	bool mCustomStyleApplied = false;
+
+	std::unique_ptr<lcMcpCommands> mMcpCommands;
+	std::unique_ptr<lcMcpProtocol> mMcpProtocol;
+	std::unique_ptr<lcMcpHttpServer> mMcpServer;
+	std::unique_ptr<lcMcpLocalHandler> mMcpStdioHandler;
+	std::unique_ptr<lcMcpStdio> mMcpStdio;
+	std::unique_ptr<lcMcpSignalHandler> mMcpSignalHandler;
+	QByteArray mMcpGeneratedToken;
+	bool mMcpStdioEnabled = false;
+	QString mMcpRecoveryFileName;
 };
 
 extern lcApplication* gApplication;

@@ -413,6 +413,74 @@
          </property>
         </widget>
        </item>
+       <item row="12" column="0" colspan="2">
+        <widget class="QGroupBox" name="McpGroup">
+         <property name="title">
+          <string>MCP Server</string>
+         </property>
+         <layout class="QFormLayout" name="McpLayout">
+          <item row="0" column="0" colspan="2">
+           <widget class="QCheckBox" name="McpEnabled">
+            <property name="toolTip">
+             <string>Let AI assistants and other MCP clients on this computer see and change the open model, and read and write files.</string>
+            </property>
+            <property name="text">
+             <string>Enable MCP server</string>
+            </property>
+           </widget>
+          </item>
+          <item row="1" column="0">
+           <widget class="QLabel" name="McpPortLabel">
+            <property name="toolTip">
+             <string>Set the port of the MCP server on this computer, from 1024 to 65535.</string>
+            </property>
+            <property name="text">
+             <string>Port:</string>
+            </property>
+            <property name="buddy">
+             <cstring>McpPort</cstring>
+            </property>
+           </widget>
+          </item>
+          <item row="1" column="1">
+           <widget class="QSpinBox" name="McpPort">
+            <property name="accessibleName">
+             <string>MCP Server Port</string>
+            </property>
+            <property name="toolTip">
+             <string>Set the port of the MCP server on this computer, from 1024 to 65535.</string>
+            </property>
+           </widget>
+          </item>
+          <item row="2" column="0">
+           <widget class="QLabel" name="McpTokenLabel">
+            <property name="toolTip">
+             <string>Require MCP clients to send this token, or leave empty to accept all programs on this computer. The LEOCAD_MCP_TOKEN environment variable overrides it.</string>
+            </property>
+            <property name="text">
+             <string>Token:</string>
+            </property>
+            <property name="buddy">
+             <cstring>McpToken</cstring>
+            </property>
+           </widget>
+          </item>
+          <item row="2" column="1">
+           <widget class="QLineEdit" name="McpToken">
+            <property name="accessibleName">
+             <string>MCP Server Token</string>
+            </property>
+            <property name="toolTip">
+             <string>Require MCP clients to send this token, or leave empty to accept all programs on this computer. The LEOCAD_MCP_TOKEN environment variable overrides it.</string>
+            </property>
+            <property name="echoMode">
+             <enum>QLineEdit::EchoMode::Password</enum>
+            </property>
+           </widget>
+          </item>
+         </layout>
+        </widget>
+       </item>
       </layout>
      </widget>
      <widget class="QWidget" name="tabRendering">
@@ -2725,6 +2793,9 @@
   <tabstop>fixedDirectionKeys</tabstop>
   <tabstop>autoLoadMostRecent</tabstop>
   <tabstop>RestoreTabLayout</tabstop>
+  <tabstop>McpEnabled</tabstop>
+  <tabstop>McpPort</tabstop>
+  <tabstop>McpToken</tabstop>
   <tabstop>antiAliasing</tabstop>
   <tabstop>antiAliasingSamples</tabstop>
   <tabstop>FadeSteps</tabstop>

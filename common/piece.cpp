@@ -171,7 +171,11 @@ void lcPiece::SaveLDraw(QTextStream& Stream) const
 	mPosition.Save(Stream, "PIECE", "POSITION", false);
 	mRotation.Save(Stream, "PIECE", "ROTATION", false);
 
-	Stream << "1 " << mColorCode << ' ';
+	// Other LDraw programs only know this form of direct colors.
+	if (lcIsDirectColor(mColorCode))
+		Stream << "1 0x2" << QString::number(mColorCode & 0x00ffffff, 16).toUpper().rightJustified(6, QLatin1Char('0')) << ' ';
+	else
+		Stream << "1 " << mColorCode << ' ';
 
 	const float* Matrix = mModelWorld.GetFloats();
 	const float Numbers[12] = { Matrix[12], -Matrix[14], Matrix[13], Matrix[0], -Matrix[8], Matrix[4], -Matrix[2], Matrix[10], -Matrix[6], Matrix[1], -Matrix[9], Matrix[5] };

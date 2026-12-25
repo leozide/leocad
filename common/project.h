@@ -117,6 +117,9 @@ public:
 
 	bool IsModified() const;
 	void MarkAsModified();
+
+	// Turns the project into one that was never saved, with unsaved changes.
+	void DetachFile();
 	QString GetTitle() const;
 
 	QString GetFileName() const
@@ -139,6 +142,20 @@ public:
 	void SetActiveModel(const QString& FileName, bool UpdateInterface);
 
 	lcModel* CreateNewModel(bool ShowModel);
+	// Adds an empty model without showing dialogs, the name must be valid and unused.
+	lcModel* AddModel(const QString& Name, bool ShowModel);
+	// Creates a model from the LDraw lines of a single model, or replaces the contents of an existing one. Nothing changes if there is an error.
+	// Doesn't update the other models or the user interface, so the cost doesn't depend on the number of models: call lcMainWindow::DeferAssetUpdate() when done.
+	// The text can come from another program, so it can't make the project use other files: references only find library parts and the models of the project.
+	lcResult<lcModel*> SetModelLDraw(const QString& Name, const QByteArray& LDraw);
+
+	// Returns the piece data for a model that isn't in the project yet, without looking for a file with that name.
+	lcPieceDataRef CreateModelPlaceholder(const QString& Name);
+
+	// Returns false if a piece that isn't in the library must not be loaded from the folder of the project.
+	bool CanLoadProjectFile(const std::string& Name);
+	// Called when the user inserts the file.
+	void AllowProjectFile(const std::string& Name);
 	QString GetNewModelName(QWidget* ParentWidget, const QString& DialogTitle, const QString& CurrentName, const QStringList& ExistingModels) const;
 	void ShowModelListDialog();
 
@@ -157,7 +174,7 @@ public:
 	lcResult<void> EnsureAssetsReady() const;
 	lcResult<void> ExportMainModel(const QString& FileName);
 	QImage GetMainModelImage(int Width, int Height);
-	lcResult<QByteArray> SerializeModel(const lcModel* Model, bool SelectedOnly, lcStep LastStep, lcModelSaveMode SaveMode) const;
+	lcResult<QByteArray> SerializeModel(const lcModel* Model, bool SelectedOnly, lcStep LastStep, lcModelSaveMode SaveMode, bool IncludeExternalModels) const;
 	// Caller owns the returned model; imported dependencies remain in this project.
 	lcResult<lcModel*> ImportClipboard(const QByteArray& FileData);
 	lcResult<void> ExportModel(const QString& FileName, lcModel* Model) const;
@@ -238,6 +255,9 @@ protected:
 	// Maps normalized local filenames to lcPieceData objects visible in this project.
 	// This map does not own them; lcPiecesLibrary tracks and deletes them.
 	std::map<std::string, lcPieceData*> mPieceIndex;
+	// Normalized names that were only used by SetModelLDraw() and CreateModelPlaceholder(), files with these names are not loaded.
+	std::set<std::string> mBlockedFiles;
+	bool mBlockFiles = false;
 	lcModel* mActiveModel;
 	std::unique_ptr<lcInstructions> mInstructions;
 

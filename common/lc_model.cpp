@@ -315,6 +315,16 @@ bool lcModel::GetPieceWorldMatrix(lcPiece* Piece, lcMatrix44& ParentWorldMatrix)
 	return false;
 }
 
+const lcModel* lcModel::FindHistorySubmodel(const lcPieceHistoryState& State) const
+{
+	if (!mProject)
+		return nullptr;
+
+	const lcPieceData* Data = mProject->FindPieceData(lcPiecesLibrary::NormalizePieceDataName(State.PieceId.toLatin1().constData()));
+
+	return Data && Data->IsModel() ? Data->GetModel() : nullptr;
+}
+
 bool lcModel::IncludesModel(const lcModel* Model) const
 {
 	std::unordered_set<const lcModel*> Visited;
@@ -336,17 +346,13 @@ bool lcModel::IncludesModel(const lcModel* Model) const
 
 		// Another model can commit while this edit is open. Rollback must still be able
 		// to restore every original submodel reference without creating a cycle.
-		if (Current->IsEditGroupActive() && Current->mEditGroupPieceIdChanged && Current->mProject)
+		if (Current->IsEditGroupActive() && Current->mEditGroupPieceIdChanged)
 		{
 			const lcModelHistoryEdit* Edit = static_cast<const lcModelHistoryEdit*>(Current->mHistorySequence.front().get());
 
 			for (const lcPieceHistoryState& State : Edit->GetStartPieces())
-			{
-				const lcPieceData* Data = Current->mProject->FindPieceData(lcPiecesLibrary::NormalizePieceDataName(State.PieceId.toLatin1().constData()));
-
-				if (Data && Data->IsModel() && Visit(Data->GetModel()))
+				if (Visit(Current->FindHistorySubmodel(State)))
 					return true;
-			}
 		}
 
 		return false;
@@ -5653,30 +5659,56 @@ void lcModel::FindReplacePiece(const lcFindReplaceParams& Params, lcFindReplaceA
 
 void lcModel::UndoAction()
 {
-	if (mUndoHistory.empty())
-		return;
-
-	std::unique_ptr<lcModelHistoryEntry> Undo = std::move(mUndoHistory.front());
-
-	RunHistorySequence(Undo->HistorySequence, HistoryAction::Undo);
-
-	mUndoHistory.erase(mUndoHistory.begin());
-	mRedoHistory.insert(mRedoHistory.begin(), std::move(Undo));
-
-	UpdateHistoryActions();
+	ApplyHistoryAction(HistoryAction::Undo);
 }
 
 void lcModel::RedoAction()
 {
-	if (mRedoHistory.empty())
+	ApplyHistoryAction(HistoryAction::Redo);
+}
+
+void lcModel::ApplyHistoryAction(HistoryAction Action)
+{
+	const bool Undo = Action == HistoryAction::Undo;
+	std::vector<std::unique_ptr<lcModelHistoryEntry>>& Source = Undo ? mUndoHistory : mRedoHistory;
+	std::vector<std::unique_ptr<lcModelHistoryEntry>>& Destination = Undo ? mRedoHistory : mUndoHistory;
+
+	if (Source.empty())
 		return;
 
-	std::unique_ptr<lcModelHistoryEntry> Redo = std::move(mRedoHistory.front());
+	// A different model may now reference us. Check all references the entry
+	// would restore before changing selection, loading any state or moving it.
+	std::unordered_set<const lcModel*> Checked;
 
-	RunHistorySequence(Redo->HistorySequence, HistoryAction::Redo);
+	for (const std::unique_ptr<lcModelHistory>& History : Source.front()->HistorySequence)
+	{
+		const lcModelHistoryEdit* Edit = dynamic_cast<const lcModelHistoryEdit*>(History.get());
 
-	mRedoHistory.erase(mRedoHistory.begin());
-	mUndoHistory.insert(mUndoHistory.begin(), std::move(Redo));
+		if (!Edit)
+			continue;
+
+		const std::vector<lcPieceHistoryState>& Pieces = Undo ? Edit->GetStartPieces() : Edit->GetEndPieces();
+
+		for (const lcPieceHistoryState& State : Pieces)
+		{
+			const lcModel* Child = FindHistorySubmodel(State);
+
+			if (!Child || !Checked.insert(Child).second || !Child->IncludesModel(this))
+				continue;
+
+			if (gMainWindow && IsInActiveProject())
+				QMessageBox::warning(gMainWindow, Undo ? tr("Cannot Undo") : tr("Cannot Redo"),
+					tr("Restoring the reference to '%1' in '%2' would create a circular reference.").arg(Child->GetFileName(), GetFileName()));
+
+			return;
+		}
+	}
+
+	std::unique_ptr<lcModelHistoryEntry> Entry = std::move(Source.front());
+
+	RunHistorySequence(Entry->HistorySequence, Action);
+	Source.erase(Source.begin());
+	Destination.insert(Destination.begin(), std::move(Entry));
 
 	UpdateHistoryActions();
 }

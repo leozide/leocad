@@ -528,6 +528,8 @@ private:
 
 	enum class HistoryAction { Undo, Redo, Rollback };
 
+	const lcModel* FindHistorySubmodel(const lcPieceHistoryState& State) const;
+	void ApplyHistoryAction(HistoryAction Action);
 	void RunHistorySequence(const std::vector<std::unique_ptr<lcModelHistory>>& HistorySequence, HistoryAction Action);
 	void BeginHistorySequence();
 	void EndHistorySequence(const QString& Description);

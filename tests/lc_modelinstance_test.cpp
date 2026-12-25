@@ -234,6 +234,7 @@ private slots:
 	void EmptyCompletedGeometryBounds();
 	void InlineSelectedModelsSamplesCompletedChild();
 	void PropertyEditHistory();
+	void SubmodelHistoryCycles();
 	void AddKeysAnimatedProperties();
 	void SelectionHistory();
 	void AddKeysApplicationSync();
@@ -4654,6 +4655,69 @@ void lcModelInstanceTests::InlineSelectedModelsSamplesCompletedChild()
 	QCOMPARE(RestoredParent->GetWorldMatrixAtStep(LC_STEP_MAX).GetTranslation(), lcVector3(400, 0, 0));
 	Main->RedoAction();
 	CheckInlined();
+}
+
+void lcModelInstanceTests::SubmodelHistoryCycles()
+{
+	lcLoadDefaultColors(lcStudStyle::Plain);
+	QTemporaryFile File(QDir::temp().filePath("leocad-history-XXXXXX.mpd"));
+	QVERIFY(File.open());
+	const QByteArray Fixture =
+		"0 FILE A.ldr\n"
+		"1 16 0 0 0 1 0 0 0 1 0 0 0 1 B.ldr\n"
+		"0 FILE B.ldr\n"
+		"1 16 0 0 0 1 0 0 0 1 0 0 0 1 C.ldr\n"
+		"0 FILE C.ldr\n"
+		"1 16 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n";
+	QCOMPARE(File.write(Fixture), qint64(Fixture.size()));
+	File.close();
+
+	Project Document;
+	QVERIFY(Document.Load(File.fileName()));
+	lcModel* A = Document.GetMainModel();
+	lcModel* B = Document.GetModels()[1].get();
+	lcModel* C = Document.GetModels()[2].get();
+	lcPiece* First = A->GetPieces().front().get();
+	lcPiece* Last = C->GetPieces().front().get();
+	const QVariant Brick = QVariant::fromValue<void*>(Last->mPieceData.Get());
+	const QVariant Parent = QVariant::fromValue<void*>(A->GetPieceData());
+
+	QVERIFY(A->BeginEditGroup(std::nullopt));
+	QVERIFY(A->SetObjectsProperty({ First }, lcObjectPropertyId::PieceId, Brick, lcModelHistoryEditMerge::None));
+	QVERIFY(A->SetSelectionAndFocusAction({}, First, LC_PIECE_SECTION_POSITION, lcSelectionMode::Single));
+	A->EndEditGroup("Replace and select", true);
+	QVERIFY(C->SetObjectsProperty({ Last }, lcObjectPropertyId::PieceId, Parent, lcModelHistoryEditMerge::None));
+
+	// Restoring A -> B now would close A -> B -> C -> A. Even the selection
+	// at the end of the history sequence must remain untouched.
+	const quint64 Revision = A->GetCurrentHistoryHeadRevision();
+	A->UndoAction();
+	QCOMPARE(A->GetCurrentHistoryHeadRevision(), Revision);
+	QCOMPARE(A->GetPieces().size(), size_t(1));
+	QCOMPARE(A->GetPieces().front().get(), First);
+	QVERIFY(First->IsFocused());
+	QCOMPARE(First->GetID(), QString("3001.dat"));
+	QVERIFY(A->IsModified());
+
+	C->UndoAction();
+	A->UndoAction();
+	QCOMPARE(First->mPieceData.Get(), B->GetPieceData());
+	QVERIFY(!First->IsSelected());
+	QVERIFY(!Document.IsModified());
+
+	// Redo in the wrong order must fail without consuming C's redo entry.
+	C->RedoAction();
+	QCOMPARE(C->GetPieces().size(), size_t(1));
+	QCOMPARE(C->GetPieces().front().get(), Last);
+	QCOMPARE(Last->GetID(), QString("3001.dat"));
+	QVERIFY(!Document.IsModified());
+
+	A->RedoAction();
+	C->RedoAction();
+	QCOMPARE(First->GetID(), QString("3001.dat"));
+	QVERIFY(First->IsFocused());
+	QCOMPARE(Last->mPieceData.Get(), A->GetPieceData());
+	QVERIFY(A->IsModified() && C->IsModified());
 }
 
 void lcModelInstanceTests::PropertyEditHistory()

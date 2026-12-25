@@ -132,6 +132,11 @@ public:
 		return mStartState.Pieces.GetStates();
 	}
 
+	const std::vector<lcPieceHistoryState>& GetEndPieces() const
+	{
+		return mEndState.Pieces.GetStates();
+	}
+
 	void SaveStartState(const lcModel* Model) override;
 	void SaveEndState(const lcModel* Model) override;
 	void LoadStartState(lcModel* Model) const override;

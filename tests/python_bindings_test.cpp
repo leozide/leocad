@@ -37,6 +37,72 @@ static void lcPythonEditModelList()
 	Dialog->accept();
 }
 
+static bool lcPythonTestBatchRename(Project& File)
+{
+	lcModel* Main = File.GetMainModel();
+	lcModel* Child = File.GetModels()[1].get();
+	lcModel* Third = File.GetModels()[2].get();
+	lcPiece* Reference = Main->GetPieces().back().get();
+	const lcPieceDataRef Occupied = lcGetPiecesLibrary()->AcquirePieceData("occupied.ldr", &File, lcAcquirePieceDataFlag::CreateMissing);
+
+	if (!Occupied)
+		return false;
+
+	auto Apply = [&File](const QString& First, const QString& Second)
+	{
+		QTimer::singleShot(0, [First, Second]()
+		{
+			lcModelListDialog* Dialog = qobject_cast<lcModelListDialog*>(QApplication::activeModalWidget());
+
+			if (!Dialog)
+				return;
+
+			QListWidget* List = Dialog->findChild<QListWidget*>(QStringLiteral("ModelList"));
+
+			if (!List || List->count() != 3)
+			{
+				Dialog->reject();
+				return;
+			}
+
+			List->item(0)->setText(First);
+			List->item(1)->setText(Second);
+			delete List->takeItem(2);
+			Dialog->accept();
+		});
+		File.ShowModelListDialog();
+	};
+
+	// Require the collision message so a canceled dialog cannot pass the test.
+	QString Error;
+	QTimer Responder;
+	QObject::connect(&Responder, &QTimer::timeout, [&Error]()
+	{
+		if (QMessageBox* Box = qobject_cast<QMessageBox*>(QApplication::activeModalWidget()))
+		{
+			Error = Box->text();
+			Box->accept();
+		}
+	});
+	Responder.start(10);
+
+	// A conflict on the second name must leave the first rename and deletion unapplied.
+	Apply("C.ldr", "occupied.ldr");
+
+	if (!Error.contains("occupied.ldr") || File.IsModified() || File.GetModels().size() != 3 || Main->GetFileName() != "Main.ldr" || Child->GetFileName() != "B.ldr" ||
+	    File.FindPieceData("MAIN.LDR") != Main->GetPieceData() || File.FindPieceData("B.LDR") != Child->GetPieceData() ||
+	    File.FindPieceData("C.LDR") != Third->GetPieceData() || File.FindPieceData("OCCUPIED.LDR") != Occupied.Get() ||
+	    Reference->GetID() != "B.ldr")
+		return false;
+
+	Error.clear();
+	Apply("B.ldr", "Main.ldr");
+
+	return Error.isEmpty() && File.IsModified() && File.GetModels().size() == 2 && Main->GetFileName() == "B.ldr" && Child->GetFileName() == "Main.ldr" &&
+	       File.FindPieceData("MAIN.LDR") == Child->GetPieceData() && File.FindPieceData("B.LDR") == Main->GetPieceData() &&
+	       Reference->GetID() == "Main.ldr" && Reference->mPieceData == Child->GetPieceData();
+}
+
 static QJsonArray lcPythonTestVector(const lcVector3& Vector)
 {
 	return QJsonArray{ Vector.x, Vector.y, Vector.z };
@@ -246,6 +312,21 @@ static bool lcPythonTestEdits(lcApplication& Application, Project& File, const s
 	if (!Run("assert rotated.color == 14 and twin.main_model.pieces[0].color == 4 and not twin.modified"))
 		return false;
 
+	// Renaming rewrites existing snapshots without adding a history entry.
+	Application.SetProject(Other.value());
+	lcModel& Target = *Other.value()->GetModels()[1];
+	const quint64 Revision = Target.GetCurrentHistoryHeadRevision();
+
+	if (!Run("twin.main_model.pieces[-1].color = 4; twin.models[1].name = 'Wheel'") ||
+	    Target.GetCurrentHistoryHeadRevision() != Revision || (gMainWindow && !gMainWindow->isWindowModified()))
+		return false;
+
+	Twin.UndoAction();
+
+	if (!Run("assert twin.modified and twin.main_model.pieces[-1].color == 16 and twin.main_model.pieces[-1].part_id == 'Wheel.ldr'"))
+		return false;
+
+	Application.SetProject(Displayed);
 	Main.UndoAction();
 	return Run("assert rotated.color == 4 and not document.modified; twin.close()");
 }
@@ -389,7 +470,7 @@ static bool lcPythonTestBindings(lcApplication& Application, const QString& Libr
 	const lcModel& Inactive = *File.GetModels()[1];
 	const lcStep CurrentStep = Inactive.GetCurrentStep();
 	const lcVector3 LightPosition = Inactive.GetLights().front()->GetPosition();
-	if (!Run(QStringLiteral("check_scene()")) || !Run(QStringLiteral("check_selection_api()")) ||
+	if (!Run(QStringLiteral("check_scene(); check_model_writes()")) || !Run(QStringLiteral("check_selection_api()")) ||
 	    !Run(QStringLiteral("check_add_keys()")) || !lcPythonTestInventory(Runtime, File) ||
 	    Inactive.GetCurrentStep() != CurrentStep || Inactive.GetLights().front()->GetPosition().x != LightPosition.x)
 		return false;
@@ -482,8 +563,7 @@ static bool lcPythonTestBindings(lcApplication& Application, const QString& Libr
 	if (Gui)
 	{
 		lcModel& Child = *File.GetActiveModel();
-		Child.SetCurrentStep(2, true);
-		if (!Run(QStringLiteral("check_step(2)")) || !lcPythonCompareScene(Runtime, Namespace, File))
+		if (!Run(QStringLiteral("child.current_step = 2; check_step(2)")) || !lcPythonCompareScene(Runtime, Namespace, File))
 			return false;
 
 		const lcObjectId PieceId = Child.GetPieces().front()->GetId();
@@ -586,6 +666,14 @@ static bool lcPythonTestBindings(lcApplication& Application, const QString& Libr
 	Application.SetProject(B);
 	if (Gui && lcGetActiveProject()->GetActiveModel() != lcGetActiveProject()->GetModels()[2].get())
 		return false;
+
+	if (Gui)
+	{
+		B->SetActiveModel(0, true);
+
+		if (!lcPythonTestBatchRename(*B))
+			return false;
+	}
 
 	std::shared_ptr<Project> UntitledA = Application.CreateProject();
 	std::shared_ptr<Project> UntitledB = Application.CreateProject();

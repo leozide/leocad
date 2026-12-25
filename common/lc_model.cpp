@@ -3609,13 +3609,8 @@ void lcModel::RenamePieces(const std::vector<lcModelPieceRename>& Renames)
 	for (const std::unique_ptr<lcPiece>& Piece : mPieces)
 	{
 		for (const lcModelPieceRename& Rename : Renames)
-		{
-			if (Piece->mPieceData != Rename.PieceData)
-				continue;
-
-			Piece->UpdateID();
-			break;
-		}
+			if (Piece->UpdateID(Rename))
+				break;
 	}
 
 	auto RenameHistorySequence = [&Renames, ModelPieceData = mPieceData.Get()](std::vector<std::unique_ptr<lcModelHistory>>& HistorySequence)

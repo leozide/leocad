@@ -5,6 +5,7 @@
 #include "lc_result.h"
 #include "lc_assettypes.h"
 
+struct lcModelPieceRename;
 struct lcTrainTrackConnectionType;
 class lcZipFile;
 struct lcLibrarySource;
@@ -152,6 +153,9 @@ public:
 
 	// Renames the model identity and its index key, rejecting collisions in the same scope.
 	bool RenameModelPieceData(lcPieceData* PieceData, const char* NewName);
+
+	// Returns the rejected input entry without changing the registry, or nullptr on success.
+	const lcModelPieceRename* RenameModelPieceDataBatch(Project* Owner, const std::vector<lcModelPieceRename>& Renames, const std::set<lcPieceData*>& Removed);
 
 	// Rechecks an external/missing identity against the project directory; returns whether it changed.
 	bool RemapProjectPieceData(lcPieceData* PieceData, const QString& ProjectDirectory, bool IsPreview);

@@ -102,6 +102,7 @@ class GenerateApiTest(unittest.TestCase):
                 if member["members"][method.name]["kind"] == "property":
                     writable = label in {
                         "Camera.name", "Light.name", "Piece.color",
+                        "Model.name", "Model.current_step",
                         "Camera.selected", "Camera.focused", "Light.selected", "Light.focused",
                         "Piece.selected", "Piece.focused", "Model.selection",
                     }
@@ -117,8 +118,8 @@ class GenerateApiTest(unittest.TestCase):
                     self.assertEqual(ast.unparse(method.args.args[1].annotation), expected)
                     self.assertEqual(ast.unparse(method.returns), "None")
 
-        self.assertEqual(stub.count(".setter"), 10)
-        self.assertEqual(reference.count("Read/write ·"), 10)
+        self.assertEqual(stub.count(".setter"), 12)
+        self.assertEqual(reference.count("Read/write ·"), 12)
         self.assertIn("def edit(\n        self,\n        label: str,\n        *,\n        add_keys: bool | None = None,\n    ) -> AbstractContextManager[None]:", stub)
 
         for text in (

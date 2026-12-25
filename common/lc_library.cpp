@@ -148,6 +148,18 @@ void lcPiecesLibrary::TransferProjectPieceData(Project* Source, Project* Destina
 	mPieceManager->TransferProjectPieceData(Source, Destination);
 }
 
+const lcModelPieceRename* lcPiecesLibrary::RenameModelPieceDataBatch(Project* Owner, const std::vector<lcModelPieceRename>& Renames, const std::set<lcPieceData*>& Removed)
+{
+	if (const lcModelPieceRename* Failed = mPieceManager->RenameModelPieceDataBatch(Owner, Renames, Removed))
+		return Failed;
+
+	for (const lcModelPieceRename& Rename : Renames)
+		if (Rename.PieceData->GetAssetState() != lcAssetState::Failed)
+			ClearPieceDataLoadError(Rename.PieceData);
+
+	return nullptr;
+}
+
 bool lcPiecesLibrary::RenameModelPieceData(lcPieceData* PieceData, const char* NewName)
 {
 	if (!mPieceManager->RenameModelPieceData(PieceData, NewName))

@@ -358,47 +358,37 @@ QString Project::GetNewModelName(QWidget* ParentWidget, const QString& DialogTit
 		if (!Ok)
 			return QString();
 
-		if (Name.isEmpty())
-		{
-			QMessageBox::information(ParentWidget, DialogTitle, tr("The submodel name cannot be empty."));
-			continue;
-		}
+		const lcResult<QString> Result = ValidateModelName(Name, CurrentName, ExistingModels);
 
-		bool ExtensionValid = false;
+		if (Result)
+			return Result.value();
 
-		if (Name.length() < 5)
-			ExtensionValid = false;
-		else
-		{
-			QString Extension = Name.right(4);
-			if (Extension.compare(".dat", Qt::CaseInsensitive) == 0 || Extension.compare(".ldr", Qt::CaseInsensitive) == 0 || Extension.compare(".mpd", Qt::CaseInsensitive) == 0)
-				ExtensionValid = true;
-		}
+		QMessageBox::information(ParentWidget, DialogTitle, Result.error());
+	}
+}
 
-		if (!ExtensionValid)
-			Name += ".ldr";
+lcResult<QString> Project::ValidateModelName(QString Name, const QString& CurrentName, const QStringList& ExistingModels) const
+{
+	if (Name.isEmpty())
+		return lcUnexpected(tr("The submodel name cannot be empty."));
 
-		if (ExistingModels.contains(Name, Qt::CaseInsensitive) && Name != CurrentName)
-		{
-			QMessageBox::information(ParentWidget, DialogTitle, tr("A submodel named '%1' already exists. Please enter a unique name.").arg(Name));
-			continue;
-		}
+	const QString Extension = Name.right(4).toLower();
 
-		if (!CurrentName.isEmpty())
-		{
-			const std::string PieceName = lcPiecesLibrary::NormalizePieceDataName(Name.toLatin1().constData());
-			lcPieceData* ExistingPiece = FindPieceData(PieceName);
-			lcModel* CurrentModel = GetModel(CurrentName);
+	if (Name.length() < 5 || (Extension != ".dat" && Extension != ".ldr" && Extension != ".mpd"))
+		Name += ".ldr";
 
-			if (ExistingPiece && (!CurrentModel || ExistingPiece != CurrentModel->GetPieceData()) &&
-				(!ExistingPiece->IsModel() || ExistingModels.contains(Name, Qt::CaseInsensitive)))
-			{
-				QMessageBox::information(ParentWidget, DialogTitle, tr("A piece named '%1' already exists in this model. Please enter a unique name.").arg(Name));
-				continue;
-			}
-		}
+	if (ExistingModels.contains(Name, Qt::CaseInsensitive) && Name != CurrentName)
+		return lcUnexpected(tr("A submodel named '%1' already exists. Please enter a unique name.").arg(Name));
 
-		break;
+	if (!CurrentName.isEmpty())
+	{
+		const std::string PieceName = lcPiecesLibrary::NormalizePieceDataName(Name.toLatin1().constData());
+		lcPieceData* ExistingPiece = FindPieceData(PieceName);
+		lcModel* CurrentModel = GetModel(CurrentName);
+
+		if (ExistingPiece && (!CurrentModel || ExistingPiece != CurrentModel->GetPieceData()) &&
+		    (!ExistingPiece->IsModel() || ExistingModels.contains(Name, Qt::CaseInsensitive)))
+			return lcUnexpected(tr("A piece named '%1' already exists in this model. Please enter a unique name.").arg(Name));
 	}
 
 	return Name;
@@ -440,6 +430,65 @@ lcModel* Project::CreateNewModel(bool ShowModel)
 	return Model;
 }
 
+lcResult<void> Project::RenameModel(lcModel& Model, const QString& Name)
+{
+	if (Model.GetProject() != this || !Model.GetPieceData())
+		return lcUnexpected(tr("The model does not belong to this project."));
+
+	if (Name == Model.GetFileName())
+		return lcResult<void>();
+
+	QStringList Names;
+
+	for (const std::unique_ptr<lcModel>& Other : mModels)
+		Names.append(Other->GetFileName());
+
+	const lcResult<QString> Validated = ValidateModelName(Name, Model.GetFileName(), Names);
+
+	if (!Validated)
+		return lcUnexpected(Validated.error());
+
+	if (Validated.value() == Model.GetFileName())
+		return lcResult<void>();
+
+	if (Validated.value().size() >= LC_PIECE_NAME_LEN)
+		return lcUnexpected(tr("The submodel name is too long."));
+
+	const lcResult<void> Result = RenameModels({ { Model.GetPieceData(), Model.GetFileName(), Validated.value() } }, {});
+
+	if (Result && this == lcGetActiveProject() && gMainWindow)
+	{
+		gMainWindow->UpdateTitle();
+		gMainWindow->UpdateModels();
+		gMainWindow->GetPreviewWidget()->RefreshDescription();
+		gMainWindow->UpdateTimeline(true, false);
+		gMainWindow->UpdateSelectedObjects(false);
+	}
+
+	return Result;
+}
+
+lcResult<void> Project::RenameModels(const std::vector<lcModelPieceRename>& Renames, const std::set<lcPieceData*>& Removed)
+{
+	if (Renames.empty())
+		return lcResult<void>();
+
+	if (const lcModelPieceRename* Failed = lcGetPiecesLibrary()->RenameModelPieceDataBatch(this, Renames, Removed))
+		return lcUnexpected(tr("Cannot rename the model to '%1'.").arg(Failed->NewName));
+
+	for (const lcModelPieceRename& Rename : Renames)
+		Rename.PieceData->GetModel()->SetFileName(Rename.NewName);
+
+	mModified = true;
+
+	// Apply original-to-final names together so a later rename cannot rewrite
+	// an earlier rename's history snapshots a second time.
+	for (const std::unique_ptr<lcModel>& Model : mModels)
+		Model->RenamePieces(Renames);
+
+	return lcResult<void>();
+}
+
 void Project::ShowModelListDialog()
 {
 	lcModelListDialog Dialog(gMainWindow, mModels);
@@ -452,6 +501,11 @@ void Project::ShowModelListDialog()
 	std::vector<std::pair<lcPieceData*, lcPieceData*>> Replacements;
 	std::vector<lcModel*> ChangedModels;
 	std::vector<lcModelPieceRename> Renames;
+	std::set<lcPieceData*> Removed;
+
+	for (const std::unique_ptr<lcModel>& Model : mModels)
+		Removed.insert(Model->GetPieceData());
+
 	std::set<std::string> FinalNames;
 	int ModelIndex = Dialog.GetActiveModelIndex();
 
@@ -481,50 +535,31 @@ void Project::ShowModelListDialog()
 			return;
 		}
 
-		if (!Entry.ExistingModel || Entry.ExistingModel->GetFileName() == Entry.Name)
+		if (!Entry.ExistingModel)
 			continue;
 
-		lcPieceData* Occupant = FindPieceData(Name);
+		lcPieceData* PieceData = Entry.ExistingModel->GetPieceData();
+		Removed.erase(PieceData);
 
-		if (!Occupant || Occupant == Entry.ExistingModel->GetPieceData())
-			continue;
-
-		const bool Vacated = std::any_of(mModels.begin(), mModels.end(), [&Results, Occupant, &Name](const std::unique_ptr<lcModel>& OldModel)
-		{
-			if (OldModel->GetPieceData() != Occupant)
-				return false;
-
-			const std::vector<lcModelListDialogEntry>::const_iterator Result = std::find_if(Results.begin(), Results.end(), [OldModel = OldModel.get()](const lcModelListDialogEntry& CheckEntry)
-			{
-				return CheckEntry.ExistingModel == OldModel;
-			});
-
-			return Result == Results.end() || lcPiecesLibrary::NormalizePieceDataName(Result->Name.toLatin1().constData()) != Name;
-		});
-
-		if (!Vacated)
-		{
-			QMessageBox::information(gMainWindow, tr("Submodels"), tr("A piece named '%1' already exists in this model.").arg(Entry.Name));
-			return;
-		}
+		if (Entry.ExistingModel->GetFileName() != Entry.Name)
+			Renames.push_back({ PieceData, Entry.ExistingModel->GetFileName(), Entry.Name });
 	}
 
-	// Free names being renamed or deleted before applying the new names.
+	// Reserve all destinations before detaching deleted models or changing views.
+	const lcResult<void> RenameResult = RenameModels(Renames, Removed);
+
+	if (!RenameResult)
+	{
+		QMessageBox::information(gMainWindow, tr("Submodels"), RenameResult.error());
+		return;
+	}
+
 	for (const std::unique_ptr<lcModel>& OldModel : mModels)
 	{
 		const lcModel* Model = OldModel.get();
-		const std::vector<lcModelListDialogEntry>::const_iterator Kept = std::find_if(Results.begin(), Results.end(), [Model](const lcModelListDialogEntry& Entry)
-		{
-			return Entry.ExistingModel == Model;
-		});
 
-		if (Kept != Results.end())
-		{
-			if (Kept->Name != Model->GetFileName())
-				UnregisterPieceData(Model->GetPieceData());
-
+		if (!Removed.count(Model->GetPieceData()))
 			continue;
-		}
 
 		// Views in inactive tabs can still be editing through this model. Trim
 		// those paths while its piece data and camera context are still valid.
@@ -552,33 +587,6 @@ void Project::ShowModelListDialog()
 			break;
 		}
 	}
-
-	// Rename surviving models before loading any duplicates from them.
-	for (const lcModelListDialogEntry& Entry : Results)
-	{
-		lcModel* Model = Entry.ExistingModel;
-
-		if (!Model || Model->GetFileName() == Entry.Name)
-			continue;
-
-		const QString OldName = Model->GetFileName();
-
-		if (!lcGetPiecesLibrary()->RenameModelPieceData(Model->GetPieceData(), Entry.Name.toLatin1().constData()))
-		{
-			QMessageBox::information(gMainWindow, tr("Submodels"), tr("A piece named '%1' already exists in this model.").arg(Entry.Name));
-			return;
-		}
-
-		Model->SetFileName(Entry.Name);
-		Renames.push_back({ Model->GetPieceData(), OldName, Entry.Name });
-
-		mModified = true;
-	}
-
-	// Apply original-to-final names together so a later rename cannot rewrite
-	// an earlier rename's history snapshots a second time.
-	for (const std::unique_ptr<lcModel>& Model : mModels)
-		Model->RenamePieces(Renames);
 
 	for (const lcModelListDialogEntry& Entry : Results)
 	{

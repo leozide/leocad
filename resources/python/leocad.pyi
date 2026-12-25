@@ -218,11 +218,29 @@ class Model:
 
     @property
     def name(self) -> str:
-        """Filename shown for the model in the model list."""
+        """Rename the model and its references using the Submodels dialog rules. A
+        missing extension defaults to .ldr. Renames cannot be undone and survive
+        edit group rollback.
+        """
+
+    @name.setter
+    def name(self, value: str) -> None:
+        """Rename the model and its references using the Submodels dialog rules. A
+        missing extension defaults to .ldr. Renames cannot be undone and survive
+        edit group rollback.
+        """
 
     @property
     def current_step(self) -> int:
-        """Current editing step used to sample the animated scene."""
+        """Navigate without undo or modification. Steps start at 1 and extend to
+        100000 or the last model step, whichever is greater.
+        """
+
+    @current_step.setter
+    def current_step(self, value: int) -> None:
+        """Navigate without undo or modification. Steps start at 1 and extend to
+        100000 or the last model step, whichever is greater.
+        """
 
     @property
     def selection(self) -> Selection:

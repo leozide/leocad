@@ -1,6 +1,7 @@
 #pragma once
 
 class lcPieceData;
+struct lcModelPieceRename;
 
 #include "object.h"
 #include "lc_colors.h"
@@ -148,7 +149,7 @@ public:
 		return mID;
 	}
 
-	void UpdateID();
+	bool UpdateID(const lcModelPieceRename& Rename);
 
 	QString GetName() const override;
 	bool IsVisible(lcStep Step) const;

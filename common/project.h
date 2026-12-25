@@ -5,6 +5,7 @@
 #include "lc_result.h"
 
 enum class lcModelSaveMode;
+struct lcModelPieceRename;
 
 #define LC_HTML_SINGLEPAGE    0x01
 #define LC_HTML_INDEX         0x02
@@ -140,6 +141,7 @@ public:
 	void SetActiveModel(const QString& FileName, bool UpdateInterface);
 
 	lcModel* CreateNewModel(bool ShowModel);
+	lcResult<void> RenameModel(lcModel& Model, const QString& Name);
 	QString GetNewModelName(QWidget* ParentWidget, const QString& DialogTitle, const QString& CurrentName, const QStringList& ExistingModels) const;
 	void ShowModelListDialog();
 
@@ -186,6 +188,8 @@ public:
 	void ReplaceContents(Project& Candidate);
 
 private:
+	lcResult<QString> ValidateModelName(QString Name, const QString& CurrentName, const QStringList& ExistingModels) const;
+	lcResult<void> RenameModels(const std::vector<lcModelPieceRename>& Renames, const std::set<lcPieceData*>& Removed);
 	void ReleaseContents();
 	void ClearModels();
 

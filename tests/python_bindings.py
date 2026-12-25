@@ -22,6 +22,8 @@ def check_help():
         help(File)
         help(File.open)
         help(Piece.transform)
+        help(Model.name)
+        help(Model.current_step)
         help(Model.edit)
         help(Model.set_selection)
         help(Piece.color)
@@ -29,6 +31,7 @@ def check_help():
     for phrase in ("Work with LeoCAD files", "API_VERSION is the version",
                    "Create an untitled background file", "Load a background file",
                    "Replace contents in place", "propagate exceptions",
+                   "Submodels dialog rules", "Navigate without undo",
                    "Group writes to this model", "integer code from the loaded palette",
                    "Multiply (x, y, z, 1) on the left", "get_add_keys",
                    "add_keys accepts only True, False, or None", "set_selection",
@@ -63,8 +66,13 @@ def check_untitled():
     assert original.pieces == original.cameras == original.lights == ()
     with check.assertRaises(AttributeError):
         untitled.path = "other.ldr"
-    with check.assertRaises(AttributeError):
-        original.name = "renamed.ldr"
+    with File() as fresh:
+        fresh.main_model.name = "Assembly.MPD"
+        assert fresh.main_model.name == "Assembly.MPD" and fresh.modified
+    original.name = original.name
+    original.current_step = 3
+    assert original.current_step == 3 and not untitled.modified
+    original.current_step = 1
 
     check_worker(get_current_file, lambda: untitled.models, lambda: original.name)
 
@@ -149,6 +157,52 @@ def check_scene():
         lambda: light.color,
     )
     check_step(1)
+
+
+def check_model_writes():
+    check_worker(
+        lambda: setattr(child, "name", "Worker"),
+        lambda: setattr(child, "current_step", 2),
+    )
+    for value in (None, True, 1.5, "2"):
+        with check.assertRaises(TypeError):
+            child.current_step = value
+    for value in (0, -1, 100001, 2**32, 2**100):
+        with check.assertRaises(ValueError):
+            child.current_step = value
+    with check.assertRaises(TypeError):
+        child.name = 42
+    for value in ("", " ", "A\nB", "main", "C.LDR"):
+        with check.assertRaises(ValueError):
+            child.name = value
+    check_step(1)
+    child.current_step = 2
+    check_step(2)
+    child.current_step = 1
+    check_step(1)
+    assert document.active_model == main and not document.modified
+
+    with File(document.path) as other:
+        target = other.models[1]
+        target.current_step = 2
+        assert target.pieces[0].position == (30, 0, 0) and not other.modified
+        target.name = "B"
+        assert not other.modified
+        with check.assertRaises(RuntimeError):
+            with target.edit("Recolor"):
+                target.pieces[0].color = 4
+                target.name = "Roue arrière"
+                raise RuntimeError()
+        assert target.pieces[0].color == 1
+        assert target.name == "Roue arrière.ldr"
+        assert other.main_model.pieces[-1].part_id == "Roue arrière.ldr"
+        assert other.modified and other.active_model == other.main_model
+        assert other.save_as(Path(document.path).with_name("renamed.mpd"))
+        with File(other.path) as reopened:
+            assert reopened.models[1].name == "Roue arrière.ldr"
+            assert reopened.main_model.pieces[-1].part_id == "Roue arrière.ldr"
+    assert get_current_file() == document and not document.modified
+    assert main.pieces[-1].part_id == child.name == "B.ldr"
 
 
 def check_selection_api():
@@ -683,6 +737,10 @@ def check_reload():
     for model in snapshot:
         with check.assertRaises(InvalidHandleError):
             _ = model.current_step
+        with check.assertRaises(InvalidHandleError):
+            model.name = "Expired"
+        with check.assertRaises(InvalidHandleError):
+            model.current_step = 2
 
 
 def check_replacement():

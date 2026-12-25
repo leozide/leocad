@@ -96,7 +96,8 @@ Follow PEP 8 for the Python API and stubs. Use lowercase module names,
 properties and arguments, and `UPPER_CASE` for constants.
 
 - The [file API](python-file-model.md) supports multiple documents in one
-  window. Piece colors and camera and light names are writable.
+  window. Model names, current steps, piece colors and camera and light names
+  are writable.
 - `File.models` returns a `tuple[leocad.Model, ...]` in project order.
   `File.main_model` and `File.active_model` refer to models in that collection
   when present. Each `Model` exposes its own pieces, cameras and lights.
@@ -128,10 +129,9 @@ Reserve plain module attributes for constants such as `API_VERSION`.
 
 ## Undoable editing (task 08)
 
-Each successful property assignment or model operation that changes the
-document creates its own undo entry by default. Two calls in the same
-script or console command remain independently undoable, even when they
-change the same property. A later exception leaves earlier entries intact.
+Each successful scene edit that changes the document creates its own undo
+entry by default. Two calls in the same script or console command remain
+independently undoable, even when they change the same property. A later exception leaves earlier entries intact.
 
 ```python
 brick = model.pieces[0]
@@ -260,10 +260,16 @@ must leave the displayed model, history and views alone.
 
 ## Planned transforms and object lifecycle (09)
 
-Future writable properties include model names, piece position, rotation
-and transform, camera position, target, up vector and field of view, and
-light position and color. Changing the current step or active model is
-navigation and creates no document undo entry. Collections stay read-only.
+`Model.name` and `Model.current_step` are writable. Renaming follows the
+Submodels dialog rules and updates registered names, references and history
+snapshots throughout the owning project. Renames mark the project modified
+and remain outside undo and edit group rollback. Changing the current step or active
+model is navigation and creates no document undo entry. Collections stay read-only.
+
+Make piece part ID, position, rotation and transform, camera position, target,
+up vector and field of view, and light type, position and color writable.
+Use the Properties UI's in-place edits for `Piece.part_id` and `Light.type`.
+Both are unkeyed and preserve the existing object handle.
 
 Task 09 adds these methods to `Model`. Creation returns a live handle to
 a model-owned piece. Use the same undo rules for creation, removal and transforms.

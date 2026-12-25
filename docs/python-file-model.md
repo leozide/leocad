@@ -3,8 +3,8 @@
 The built-in `leocad` module lets a script keep several documents open.
 One file is displayed in the window. Its tabs select models within that
 file. Background files stay outside the window. File operations and Python
-code run on the application thread. You can edit piece colors
-and camera and light names.
+code run on the application thread. You can rename models, change steps, edit
+piece colors and rename cameras and lights.
 
 ## Editor setup and runtime help
 
@@ -156,8 +156,34 @@ if document is not None:
 | `file.models` | A tuple of `Model` handles in project order |
 | `file.main_model` | First model in project order, or `None` when empty |
 | `file.active_model` | Selected project model, or `None` when absent |
-| `model.name` | Filename shown in the model list |
-| `model.current_step` | Current editing step of that model |
+| `model.name` | Writable filename shown in the model list |
+| `model.current_step` | Writable editing step of that model |
+
+### Renaming and navigating a model
+
+```python
+import leocad
+
+with leocad.File("assembly.mpd") as document:
+    child = document.models[1]
+    child.name = "Front axle"  # Becomes Front axle.ldr
+    child.current_step = 2
+    print(child.pieces[0].position)
+    document.save_as("renamed.mpd")
+```
+
+Assigning `model.name` follows the Submodels dialog. LeoCAD appends `.ldr`
+unless the name already has a `.ldr`, `.dat` or `.mpd` extension. Names must
+be unique within the file, ignoring case. Renaming updates references in
+parent models and their undo history. It keeps existing handles valid and
+leaves the document path unchanged. Renaming marks the file modified without
+adding an undo entry. The new name survives an exception in `model.edit()`.
+
+Assigning `model.current_step` immediately resamples pieces, cameras and
+lights without activating the model. Navigation leaves undo, redo and the
+modified flag unchanged. It persists when an edit group rolls back. Use
+positive integers, including empty steps. To limit empty timeline rows,
+the highest accepted step is the greater of 100,000 and the last model step.
 
 ## Scene objects
 
@@ -224,8 +250,8 @@ the model. Names and undo labels must be nonempty single lines without
 surrounding whitespace or NUL. Light names cannot contain double quotes.
 These restrictions keep names intact when a saved file is reopened.
 
-Each assignment that changes a value adds one undo entry to the object's
-own model. Assigning twice to the same property creates two entries.
+Changing a piece color, camera name or light name adds one undo entry to
+the object's model. Assigning twice to the same property creates two entries.
 If the second write fails, the first remains undoable. Changes to background
 files leave the window and the displayed file's history alone.
 
@@ -301,6 +327,9 @@ if document is not None:
                     piece.color = 14
 ```
 
+Model renames and step navigation take effect immediately and stay outside
+the edit group. The following rules apply to undoable edits.
+
 Reads inside the block see changes immediately. The window and the file's
 modified flag update on commit. An exception that escapes the block,
 including `SystemExit`, rolls back the group. Catching an error inside the
@@ -310,7 +339,7 @@ change preserve Redo. These properties never add animation keys.
 ### Editing several models
 
 Each model has its own undo history. You can open groups on different
-models, even in different files. A write joins the group for its own model.
+models, even in different files. An undoable write joins the group for its own model.
 If that model has no open group, the write creates a standalone entry.
 
 ```python

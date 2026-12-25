@@ -363,7 +363,12 @@ Each stage should leave the application buildable and its tests passing.
 > camera/view and light creation paths. Implement Model.add_piece,
 > Model.add_submodel and Model.remove_piece as specified in the design.
 > Add typed camera and light creation/removal methods and writable transforms.
-> Apply task 08's standalone and grouped undo rules to every mutation,
+> Make Piece.part_id and Light.type writable through the UI property paths.
+> Preserve the implemented Model.name setter and its updates to references
+> and history snapshots. Renames are outside undo and group rollback.
+> Model.current_step navigates without changing document undo
+> or modified state. Use the new step for subsequent animated writes.
+> Apply task 08's standalone and grouped undo rules to scene mutations,
 > including a single add_piece call with multiple initial properties.
 > Document the bindings, regenerate the stub and reference and run the
 > 07D check. Reuse native validation and history. Apply 08A's global and

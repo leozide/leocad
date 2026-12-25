@@ -224,15 +224,15 @@ Group writes to this model into one undo entry. Use with model.edit(label) and a
 
 ### `Model.name`
 
-Read-only · `str`
+Read/write · `str`
 
-Filename shown for the model in the model list.
+Rename the model and its references using the Submodels dialog rules. A missing extension defaults to .ldr. Renames cannot be undone and survive edit group rollback.
 
 ### `Model.current_step`
 
-Read-only · `int`
+Read/write · `int`
 
-Current editing step used to sample the animated scene.
+Navigate without undo or modification. Steps start at 1 and extend to 100000 or the last model step, whichever is greater.
 
 ### `Model.selection`
 

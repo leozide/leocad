@@ -131,9 +131,13 @@ bool lcPiece::SetPieceId(lcPieceData* PieceData)
 	return true;
 }
 
-void lcPiece::UpdateID()
+bool lcPiece::UpdateID(const lcModelPieceRename& Rename)
 {
-	mID = mPieceData->mFileName;
+	if (mPieceData != Rename.PieceData)
+		return false;
+
+	mID = Rename.NewName;
+	return true;
 }
 
 void lcPiece::SaveLDraw(QTextStream& Stream) const

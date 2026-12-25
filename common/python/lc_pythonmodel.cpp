@@ -91,9 +91,44 @@ static std::string lcPythonModelGetName(const lcPythonModel& Self)
 	return Self.Get().GetFileName().toStdString();
 }
 
+static void lcPythonModelSetName(const lcPythonModel& Self, pybind11::handle Value)
+{
+	auto [Model, Owner] = Self.GetWithOwner();
+	const lcResult<void> Result = Owner->RenameModel(Model, lcPythonEditText(Value));
+
+	if (!Result)
+		throw pybind11::value_error(Result.error().toStdString());
+}
+
 static lcStep lcPythonModelGetCurrentStep(const lcPythonModel& Self)
 {
 	return Self.Get().GetCurrentStep();
+}
+
+static void lcPythonModelSetCurrentStep(const lcPythonModel& Self, pybind11::handle Value)
+{
+	lcModel& Model = Self.Get();
+
+	if (!PyLong_Check(Value.ptr()) || PyBool_Check(Value.ptr()))
+		throw pybind11::type_error("Expected an integer step.");
+
+	lcStep Step;
+
+	try
+	{
+		Step = Value.cast<lcStep>();
+	}
+	catch (const pybind11::cast_error&)
+	{
+		throw pybind11::value_error("Step must fit in an unsigned 32-bit integer.");
+	}
+
+	// The timeline allocates a row for every step, including empty steps.
+	if (!Step || (Step > 100000 && Step > Model.GetLastStep()))
+		throw pybind11::value_error("Expected a positive step up to 100000 or the last model step, whichever is greater.");
+
+	if (Step != Model.GetCurrentStep())
+		Model.SetCurrentStep(Step, true);
 }
 
 template<typename Handle, typename T>
@@ -282,10 +317,10 @@ void lcPythonRegisterModel(pybind11::module_& Module)
 			"for this group's writes. "
 			"An escaping exception rolls back this group. Other models can be edited independently. "
 			"Reentering the same model, saving, reloading or closing its file, switching files and leocad.exit() raise DocumentError.")
-		.def_property_readonly("name", lcPythonModelGetName,
-			"Filename shown for the model in the model list.")
-		.def_property_readonly("current_step", lcPythonModelGetCurrentStep,
-			"Current editing step used to sample the animated scene.")
+		.def_property("name", lcPythonModelGetName, lcPythonModelSetName,
+			"Rename the model and its references using the Submodels dialog rules. A missing extension defaults to .ldr. Renames cannot be undone and survive edit group rollback.")
+		.def_property("current_step", lcPythonModelGetCurrentStep, lcPythonModelSetCurrentStep,
+			"Navigate without undo or modification. Steps start at 1 and extend to 100000 or the last model step, whichever is greater.")
 		.def_property("selection", [](const lcPythonModel& Self) { Self.Get(); return lcPythonSelection{ Self }; }, lcPythonModelReplaceSelection,
 			"Mutable set-like view of selected piece, camera and light handles. Iteration follows native selection order. "
 			"Assign an iterable to replace selection. Grouped pieces are selected together. Focus stays on its object if it remains selected.")

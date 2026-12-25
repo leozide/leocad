@@ -14,6 +14,7 @@ Keep a File alive while using its children. Accessing an expired handle raises
 InvalidHandleError.
 """
 
+from collections.abc import Iterable, Iterator
 from contextlib import AbstractContextManager
 from os import PathLike
 from types import TracebackType
@@ -224,6 +225,36 @@ class Model:
         """Current editing step used to sample the animated scene."""
 
     @property
+    def selection(self) -> Selection:
+        """Mutable set-like view of selected piece, camera and light handles.
+        Iteration follows native selection order. Assign an iterable to replace
+        selection. Grouped pieces are selected together. Focus stays on its object
+        if it remains selected.
+        """
+
+    @selection.setter
+    def selection(self, value: Iterable[Piece | Camera | Light]) -> None:
+        """Mutable set-like view of selected piece, camera and light handles.
+        Iteration follows native selection order. Assign an iterable to replace
+        selection. Grouped pieces are selected together. Focus stays on its object
+        if it remains selected.
+        """
+
+    @property
+    def focus(self) -> Piece | Camera | Light | None:
+        """Focused piece, camera or light, or None if nothing has focus."""
+
+    def set_selection(
+        self,
+        objects: Iterable[Piece | Camera | Light],
+        *,
+        focus: Piece | Camera | Light | None = None,
+    ) -> None:
+        """Replace selection and focus together. Validate all handles before changing
+        anything. The focused object is included in the selection.
+        """
+
+    @property
     def pieces(self) -> tuple[Piece, ...]:
         """Snapshot of piece handles in model order, including hidden pieces and
         other steps. Each submodel instance counts once.
@@ -239,6 +270,33 @@ class Model:
 
 
 @final
+class Selection:
+    """Mutable set-like view of selected piece, camera and light handles owned by one
+    model.
+    """
+
+    def __new__(cls, _native: Never, /) -> Self: ...
+
+    def __iter__(self) -> Iterator[Piece | Camera | Light]:
+        """Iterate selected handles in native selection order."""
+
+    def __len__(self) -> int:
+        """Number of selected handles."""
+
+    def __contains__(self, object: Piece | Camera | Light) -> bool:
+        """Whether an object is selected."""
+
+    def add(self, object: Piece | Camera | Light) -> None:
+        """Select an object in this model, including its entire piece group."""
+
+    def discard(self, object: Piece | Camera | Light) -> None:
+        """Deselect an object in this model, including its entire piece group."""
+
+    def clear(self) -> None:
+        """Clear selection and focus."""
+
+
+@final
 class Light:
     """A non-owning model light. Values follow the owning model's current step. Keep
     the file alive.
@@ -249,6 +307,26 @@ class Light:
     def __eq__(self, other: object, /) -> bool:
         """Compare native identities, even after invalidation. Handles are
         unhashable.
+        """
+
+    @property
+    def selected(self) -> bool:
+        """Whether this light is selected in its owning model."""
+
+    @selected.setter
+    def selected(self, value: bool) -> None:
+        """Whether this light is selected in its owning model."""
+
+    @property
+    def focused(self) -> bool:
+        """Whether this light has focus. New focus selects its position. Existing
+        focus keeps its section.
+        """
+
+    @focused.setter
+    def focused(self, value: bool) -> None:
+        """Whether this light has focus. New focus selects its position. Existing
+        focus keeps its section.
         """
 
     @property
@@ -287,6 +365,26 @@ class Camera:
     def __eq__(self, other: object, /) -> bool:
         """Compare native identities, even after invalidation. Handles are
         unhashable.
+        """
+
+    @property
+    def selected(self) -> bool:
+        """Whether this camera is selected in its owning model."""
+
+    @selected.setter
+    def selected(self, value: bool) -> None:
+        """Whether this camera is selected in its owning model."""
+
+    @property
+    def focused(self) -> bool:
+        """Whether this camera has focus. New focus selects its position. Existing
+        focus keeps its section.
+        """
+
+    @focused.setter
+    def focused(self, value: bool) -> None:
+        """Whether this camera has focus. New focus selects its position. Existing
+        focus keeps its section.
         """
 
     @property
@@ -333,6 +431,26 @@ class Piece:
     def __eq__(self, other: object, /) -> bool:
         """Compare native identities, even after invalidation. Handles are
         unhashable.
+        """
+
+    @property
+    def selected(self) -> bool:
+        """Whether this piece is selected in its owning model."""
+
+    @selected.setter
+    def selected(self, value: bool) -> None:
+        """Whether this piece is selected in its owning model."""
+
+    @property
+    def focused(self) -> bool:
+        """Whether this piece has focus. New focus selects its position. Existing
+        focus keeps its section.
+        """
+
+    @focused.setter
+    def focused(self, value: bool) -> None:
+        """Whether this piece has focus. New focus selects its position. Existing
+        focus keeps its section.
         """
 
     @property

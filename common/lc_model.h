@@ -395,13 +395,13 @@ public:
 	void GetModelParts(const lcMatrix44& WorldMatrix, int DefaultColorIndex, std::vector<lcModelPartsEntry>& ModelParts) const;
 	void GetSelectionInformation(int* Flags, std::vector<lcObject*>& Selection, lcObject** Focus) const;
 
-	void ClearSelectionAction();
-	void SetSelectionAndFocusAction(const std::vector<lcObject*>& Selection, lcObject* Focus, quint32 Section, lcSelectionMode SelectionMode);
-	void FocusOrDeselectObjectAction(lcObject* Object, uint32_t Section, lcSelectionMode SelectionMode);
+	bool ClearSelectionAction();
+	bool SetSelectionAndFocusAction(const std::vector<lcObject*>& Selection, lcObject* Focus, quint32 Section, lcSelectionMode SelectionMode);
+	bool FocusOrDeselectObjectAction(lcObject* Object, uint32_t Section, lcSelectionMode SelectionMode);
 	void SelectAllPiecesAction();
 	void InvertPieceSelectionAction();
-	void AddToSelectionAction(const std::vector<lcObject*>& Objects);
-	void RemoveFromSelectionAction(const std::vector<lcObject*>& Objects);
+	bool AddToSelectionAction(const std::vector<lcObject*>& Objects);
+	bool RemoveFromSelectionAction(const std::vector<lcObject*>& Objects);
 
 	void HideSelectedPieces();
 	void HideUnselectedPieces();
@@ -509,16 +509,15 @@ private:
 	void RestoreCameras(const lcObjectHistory<lcCameraHistoryState>& History);
 	void RestoreLights(const lcObjectHistory<lcLightHistoryState>& History);
 
-	void AddSelectionHistory(std::function<void()> Callback);
-	void ClearSelection();
-	void SetFocus(lcObject* FocusObject, uint32_t FocusSection, lcSelectionMode SelectionMode);
-	void SetSelectionAndFocus(const std::vector<lcObject*>& Objects, lcObject* FocusObject, uint32_t FocusSection, lcSelectionMode SelectionMode);
+	bool AddSelectionHistory(std::function<void()> Callback, bool Standalone);
+	bool ClearSelection(bool Standalone);
+	bool SetFocus(lcObject* FocusObject, uint32_t FocusSection, lcSelectionMode SelectionMode, bool Standalone);
+	bool SetSelectionAndFocus(const std::vector<lcObject*>& Objects, lcObject* FocusObject, uint32_t FocusSection, lcSelectionMode SelectionMode, bool Standalone);
 	void SelectAllPieces();
 	void InvertPieceSelection();
 	std::vector<lcObject*> FindConnectedPieces(const lcPiece* Seed, bool AllConnected) const;
 	static void AddPieceConnections(const lcPiece* Piece, lcStep Step, const lcMatrix44& Transform, std::vector<std::pair<const lcConnections*, lcMatrix44>>& Shapes);
-	void AddToSelection(const std::vector<lcObject*>& Objects);
-	void RemoveFromSelection(const std::vector<lcObject*>& Objects);
+	bool AddToSelection(const std::vector<lcObject*>& Objects, bool Standalone);
 	void BeginEditHistory();
 	void BeginEditHistoryWithMergeKey(const lcModelHistoryEditMergeKey& MergeKey);
 	void BeginMergeableEditHistory(lcModelHistoryEditMerge ModelHistoryEditMerge, lcObjectPropertyId PropertyId, uint32_t ObjectId);
@@ -575,6 +574,7 @@ private:
 	bool mHasDirectGeometry = false;
 
 	std::vector<std::unique_ptr<lcModelHistory>> mHistorySequence;
+	std::unique_ptr<lcModelHistorySelect> mEditGroupSelection;
 	bool mEditGroupActive = false;
 	std::optional<bool> mEditGroupAddKeysOverride;
 	lcObjectPropertyId mActivePropertyEdit = lcObjectPropertyId::Count;

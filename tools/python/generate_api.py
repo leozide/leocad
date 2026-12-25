@@ -69,7 +69,8 @@ def methods(members, indent):
             if not member["readonly"]:
                 yield ""
                 yield f"{indent}@{name}.setter"
-                yield f"{indent}def {name}(self, value: {annotation}) -> None:"
+                setter_annotation = member.get("setter_type", annotation)
+                yield f"{indent}def {name}(self, value: {setter_annotation}) -> None:"
                 yield from docstring(member["doc"], indent + "    ")
         elif member["kind"] == "function":
             for variant in member["overloads"]:
@@ -109,6 +110,7 @@ def stub(api):
     yield "# " + NOTICE
     yield from docstring(api["doc"])
     yield ""
+    yield "from collections.abc import Iterable, Iterator"
     yield "from contextlib import AbstractContextManager"
     yield "from os import PathLike"
     yield "from types import TracebackType"

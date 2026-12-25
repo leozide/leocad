@@ -73,6 +73,10 @@ void lcPythonRegisterPiece(pybind11::module_& Module)
 	pybind11::class_<lcPythonPiece>(Module, "Piece", pybind11::is_final(),
 		"A non-owning piece placement in a model. Removal, transfer or loss of the owning model invalidates it.")
 		.def("__eq__", &lcPythonPiece::operator==, pybind11::is_operator(), lcPythonEqualityDoc)
+		.def_property("selected", &lcPythonPiece::IsSelected, &lcPythonPiece::SetSelected,
+			"Whether this piece is selected in its owning model.")
+		.def_property("focused", &lcPythonPiece::IsFocused, &lcPythonPiece::SetFocused,
+			"Whether this piece has focus. New focus selects its position. Existing focus keeps its section.")
 		.def_property_readonly("part_id", lcPythonPieceGetPartId,
 			"LDraw part identifier or submodel filename.")
 		.def_property("color", lcPythonPieceGetColor, lcPythonPieceSetColor,

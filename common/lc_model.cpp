@@ -1304,9 +1304,9 @@ lcResult<void> lcModel::Paste(bool PasteToCurrentStep)
 	EndEditHistory();
 
 	if (SelectedObjects.size() == 1)
-		SetSelectionAndFocus(std::vector<lcObject*>(), SelectedObjects.front(), LC_PIECE_SECTION_POSITION, lcSelectionMode::Single);
+		SetSelectionAndFocus(std::vector<lcObject*>(), SelectedObjects.front(), LC_PIECE_SECTION_POSITION, lcSelectionMode::Single, false);
 	else
-		SetSelectionAndFocus(SelectedObjects, nullptr, 0, lcSelectionMode::Single);
+		SetSelectionAndFocus(SelectedObjects, nullptr, 0, lcSelectionMode::Single, false);
 
 	EndHistorySequence(tr("Paste"));
 
@@ -1383,7 +1383,7 @@ void lcModel::DuplicateSelectedPieces()
 
 	EndEditHistory();
 
-	SetSelectionAndFocus(NewPieces, Focus, LC_PIECE_SECTION_POSITION, lcSelectionMode::Single);
+	SetSelectionAndFocus(NewPieces, Focus, LC_PIECE_SECTION_POSITION, lcSelectionMode::Single, false);
 
 	EndHistorySequence(tr("Duplicate"));
 
@@ -1978,38 +1978,64 @@ void lcModel::SubModelAddBoundingBoxPoints(const lcMatrix44& WorldMatrix, std::v
 			Piece->AddBoundingBoxPoints(lcMul(Piece->GetWorldMatrixAtStep(LC_STEP_MAX), WorldMatrix), Points, Mode);
 }
 
-void lcModel::AddSelectionHistory(std::function<void()> Callback)
+bool lcModel::AddSelectionHistory(std::function<void()> Callback, bool Standalone)
 {
+	if (IsEditGroupActive())
+	{
+		// Keep one before/after pair for the group, separate from its property snapshot.
+		if (!mEditGroupSelection)
+		{
+			mEditGroupSelection = std::make_unique<lcModelHistorySelect>();
+			mEditGroupSelection->SaveStartState(this);
+		}
+
+		Callback();
+		return true;
+	}
+
+	if (Standalone && !mHistorySequence.empty())
+		return false;
+
 	std::unique_ptr<lcModelHistorySelect> ModelHistorySelect = std::make_unique<lcModelHistorySelect>();
-
 	ModelHistorySelect->SaveStartState(this);
-
 	Callback();
-
 	ModelHistorySelect->SaveEndState(this);
 
 	if (ModelHistorySelect->StateChanged())
-		mHistorySequence.emplace_back(std::move(ModelHistorySelect));
-}
-
-void lcModel::ClearSelection()
-{
-	AddSelectionHistory([this](){ DeselectAllObjects(); });
-}
-
-void lcModel::SetFocus(lcObject* FocusObject, uint32_t FocusSection, lcSelectionMode SelectionMode)
-{
-	AddSelectionHistory([this, FocusObject, FocusSection, SelectionMode](){ SetFocusedObject(FocusObject, FocusSection, SelectionMode); });
-}
-
-void lcModel::SetSelectionAndFocus(const std::vector<lcObject*>& Objects, lcObject* FocusObject, uint32_t FocusSection, lcSelectionMode SelectionMode)
-{
-	AddSelectionHistory([this, &Objects, FocusObject, FocusSection, SelectionMode]()
 	{
+		mHistorySequence.emplace_back(std::move(ModelHistorySelect));
+
+		if (Standalone)
+			EndHistorySequence(tr("Selection"));
+	}
+
+	return true;
+}
+
+bool lcModel::ClearSelection(bool Standalone)
+{
+	return AddSelectionHistory([this]() { DeselectAllObjects(); }, Standalone);
+}
+
+bool lcModel::SetFocus(lcObject* FocusObject, uint32_t FocusSection, lcSelectionMode SelectionMode, bool Standalone)
+{
+	return AddSelectionHistory([this, FocusObject, FocusSection, SelectionMode]() { SetFocusedObject(FocusObject, FocusSection, SelectionMode); }, Standalone);
+}
+
+bool lcModel::SetSelectionAndFocus(const std::vector<lcObject*>& Objects, lcObject* FocusObject, uint32_t FocusSection, lcSelectionMode SelectionMode, bool Standalone)
+{
+	return AddSelectionHistory([this, &Objects, FocusObject, FocusSection, SelectionMode]()
+	{
+		// An unspecified section keeps existing focus only if the expanded selection includes it.
+		const bool KeepFocus = FocusObject && FocusSection == LC_OBJECT_SECTION_INVALID;
+		const quint32 Section = KeepFocus ? FocusObject->GetFocusSection() : FocusSection;
+
 		DeselectAllObjects();
 		SetObjectsSelected(Objects, true);
-		SetFocusedObject(FocusObject, FocusSection, SelectionMode);
-	});
+
+		if (!KeepFocus || FocusObject->IsSelected())
+			SetFocusedObject(FocusObject, Section, SelectionMode);
+	}, Standalone);
 }
 
 void lcModel::SelectAllPieces()
@@ -2019,7 +2045,7 @@ void lcModel::SelectAllPieces()
 		for (const std::unique_ptr<lcPiece>& Piece : mPieces)
 			if (Piece->IsVisible(mCurrentStep))
 				Piece->SetSelected(true);
-	});
+	}, false);
 }
 
 void lcModel::InvertPieceSelection()
@@ -2029,17 +2055,12 @@ void lcModel::InvertPieceSelection()
 		for (const std::unique_ptr<lcPiece>& Piece : mPieces)
 			if (Piece->IsVisibleInEditor(mCurrentStep))
 				Piece->SetSelected(!Piece->IsSelected());
-	});
+	}, false);
 }
 
-void lcModel::AddToSelection(const std::vector<lcObject*>& Objects)
+bool lcModel::AddToSelection(const std::vector<lcObject*>& Objects, bool Standalone)
 {
-	AddSelectionHistory([this, &Objects](){ SetObjectsSelected(Objects, true); });
-}
-
-void lcModel::RemoveFromSelection(const std::vector<lcObject*>& Objects)
-{
-	AddSelectionHistory([this, &Objects](){ SetObjectsSelected(Objects, false); });
+	return AddSelectionHistory([this, &Objects]() { SetObjectsSelected(Objects, true); }, Standalone);
 }
 
 void lcModel::LoadEditHistoryState(const lcModelHistoryEditState& HistoryState)
@@ -2781,7 +2802,7 @@ void lcModel::ShowEditGroupsDialog()
 		return;
 	}
 
-	ClearSelection();
+	ClearSelection(false);
 
 	EndHistorySequence(tr("Edit Groups"));
 
@@ -3046,7 +3067,7 @@ lcPiece* lcModel::AddPiece(lcPieceData* PieceData, quint32 Section)
 
 	EndEditHistory();
 
-	SetSelectionAndFocus(std::vector<lcObject*>(), Piece, LC_PIECE_SECTION_POSITION, lcSelectionMode::Single);
+	SetSelectionAndFocus(std::vector<lcObject*>(), Piece, LC_PIECE_SECTION_POSITION, lcSelectionMode::Single, false);
 
 	EndHistorySequence(tr("Add Piece"));
 
@@ -3102,7 +3123,7 @@ void lcModel::FocusNextTrainTrack()
 	}
 
 	BeginHistorySequence();
-	SetFocus(FocusPiece, LC_PIECE_SECTION_TRAIN_TRACK_CONNECTION_FIRST + ConnectionIndex, lcSelectionMode::Single);
+	SetFocus(FocusPiece, LC_PIECE_SECTION_TRAIN_TRACK_CONNECTION_FIRST + ConnectionIndex, lcSelectionMode::Single, false);
 	EndHistorySequence(tr("Selection"));
 }
 
@@ -3129,7 +3150,7 @@ void lcModel::FocusPreviousTrainTrack()
 	}
 
 	BeginHistorySequence();
-	SetFocus(FocusPiece, LC_PIECE_SECTION_TRAIN_TRACK_CONNECTION_FIRST + ConnectionIndex, lcSelectionMode::Single);
+	SetFocus(FocusPiece, LC_PIECE_SECTION_TRAIN_TRACK_CONNECTION_FIRST + ConnectionIndex, lcSelectionMode::Single, false);
 	EndHistorySequence(tr("Selection"));
 }
 
@@ -3196,7 +3217,7 @@ void lcModel::RotateFocusedTrainTrack(int Direction)
 	EndEditHistory();
 
 	if ((FocusSection != LC_PIECE_SECTION_INVALID && FocusSection != LC_PIECE_SECTION_POSITION) || !TracksConnected)
-		SetFocus(FocusPiece, LC_PIECE_SECTION_TRAIN_TRACK_CONNECTION_FIRST + NewConnectionIndex, lcSelectionMode::Single);
+		SetFocus(FocusPiece, LC_PIECE_SECTION_TRAIN_TRACK_CONNECTION_FIRST + NewConnectionIndex, lcSelectionMode::Single, false);
 
 	EndHistorySequence(tr("Rotate"));
 
@@ -3695,7 +3716,7 @@ void lcModel::MoveSelectionToModel(lcModel* Model)
 
 	gMainWindow->UpdateTimeline(false, false);
 
-	SetSelectionAndFocus(std::vector<lcObject*>(), ModelPiece, LC_PIECE_SECTION_POSITION, lcSelectionMode::Single);
+	SetSelectionAndFocus(std::vector<lcObject*>(), ModelPiece, LC_PIECE_SECTION_POSITION, lcSelectionMode::Single, false);
 
 	EndHistorySequence(tr("Move to Model"));
 }
@@ -3760,7 +3781,7 @@ void lcModel::InlineSelectedModels()
 
 	EndEditHistory();
 
-	SetSelectionAndFocus(NewPieces, nullptr, 0, lcSelectionMode::Single);
+	SetSelectionAndFocus(NewPieces, nullptr, 0, lcSelectionMode::Single, false);
 
 	EndHistorySequence(tr("Inline Model"));
 
@@ -4347,6 +4368,17 @@ void lcModel::EndEditGroup(const QString& Description, bool Accept)
 	mEditGroupActive = false;
 	mEditGroupAddKeysOverride.reset();
 
+	const bool EditChanged = !mHistorySequence.empty();
+	std::unique_ptr<lcModelHistorySelect> Selection = std::move(mEditGroupSelection);
+
+	if (Selection)
+	{
+		Selection->SaveEndState(this);
+
+		if (Selection->StateChanged())
+			mHistorySequence.emplace_back(std::move(Selection));
+	}
+
 	if (mHistorySequence.empty())
 		return;
 
@@ -4356,15 +4388,17 @@ void lcModel::EndEditGroup(const QString& Description, bool Accept)
 		DiscardHistorySequence();
 
 		// A commit in a referenced model can render thumbnails using our provisional colors.
-		if (gMainWindow && IsInActiveProject())
+		if (EditChanged && gMainWindow && IsInActiveProject())
 			lcGetPiecesLibrary()->GetThumbnailManager()->RefreshPieces(UpdateReferencedPieceData());
 
 		return;
 	}
 
+	// EndHistorySequence already updates the properties widget for selection changes.
+	const bool PropertiesOnly = EditChanged && mHistorySequence.size() == 1;
 	EndHistorySequence(Description);
 
-	if (gMainWindow && IsInActiveProject() && gMainWindow->GetActiveModel() == this)
+	if (PropertiesOnly && gMainWindow && IsInActiveProject() && gMainWindow->GetActiveModel() == this)
 		gMainWindow->UpdateSelectedObjects(false);
 }
 
@@ -4990,37 +5024,22 @@ void lcModel::GetSelectionInformation(int* Flags, std::vector<lcObject*>& Select
 	}
 }
 
-void lcModel::ClearSelectionAction()
+bool lcModel::ClearSelectionAction()
 {
-	BeginHistorySequence();
-	ClearSelection();
-	EndHistorySequence(tr("Selection"));
+	return ClearSelection(true);
 }
 
-void lcModel::SetSelectionAndFocusAction(const std::vector<lcObject*>& Objects, lcObject* Focus, quint32 Section, lcSelectionMode SelectionMode)
+bool lcModel::SetSelectionAndFocusAction(const std::vector<lcObject*>& Objects, lcObject* Focus, quint32 Section, lcSelectionMode SelectionMode)
 {
-	BeginHistorySequence();
-	SetSelectionAndFocus(Objects, Focus, Section, SelectionMode);
-	EndHistorySequence(tr("Selection"));
+	return SetSelectionAndFocus(Objects, Focus, Section, SelectionMode, true);
 }
 
-void lcModel::FocusOrDeselectObjectAction(lcObject* Object, uint32_t Section, lcSelectionMode SelectionMode)
+bool lcModel::FocusOrDeselectObjectAction(lcObject* Object, uint32_t Section, lcSelectionMode SelectionMode)
 {
-	BeginHistorySequence();
+	if (Object && !Object->IsFocused(Section))
+		return SetFocus(Object, Section, SelectionMode, true);
 
-	if (Object)
-	{
-		if (!Object->IsFocused(Section))
-			SetFocus(Object, Section, SelectionMode);
-		else
-			SetFocus(nullptr, ~0U, SelectionMode);
-	}
-	else
-	{
-		SetFocus(nullptr, 0, SelectionMode);
-	}
-
-	EndHistorySequence(tr("Selection"));
+	return SetFocus(nullptr, 0, SelectionMode, true);
 }
 
 void lcModel::SelectAllPiecesAction()
@@ -5158,18 +5177,14 @@ void lcModel::AddPieceConnections(const lcPiece* Piece, lcStep Step, const lcMat
 			AddPieceConnections(SubModelPiece.get(), LC_STEP_MAX, World, Shapes);
 }
 
-void lcModel::AddToSelectionAction(const std::vector<lcObject*>& Objects)
+bool lcModel::AddToSelectionAction(const std::vector<lcObject*>& Objects)
 {
-	BeginHistorySequence();
-	AddToSelection(Objects);
-	EndHistorySequence(tr("Selection"));
+	return AddToSelection(Objects, true);
 }
 
-void lcModel::RemoveFromSelectionAction(const std::vector<lcObject*>& Objects)
+bool lcModel::RemoveFromSelectionAction(const std::vector<lcObject*>& Objects)
 {
-	BeginHistorySequence();
-	RemoveFromSelection(Objects);
-	EndHistorySequence(tr("Selection"));
+	return AddSelectionHistory([this, &Objects]() { SetObjectsSelected(Objects, false); }, true);
 }
 
 std::vector<lcObject*> lcModel::GetSelectionModePieces(lcSelectionMode SelectionMode, const lcPiece* SelectedPiece) const
@@ -5270,7 +5285,7 @@ void lcModel::SelectGroup(lcGroup* TopGroup, bool Select)
 		return;
 
 	for (const std::unique_ptr<lcPiece>& Piece : mPieces)
-		if (!Piece->IsSelected() && (Piece->GetTopGroup() == TopGroup))
+		if (Piece->IsSelected() != Select && Piece->GetTopGroup() == TopGroup)
 			Piece->SetSelected(Select);
 }
 
@@ -5300,7 +5315,7 @@ void lcModel::HideSelectedPieces()
 
 	EndEditHistory();
 
-	ClearSelection();
+	ClearSelection(false);
 
 	EndHistorySequence(tr("Hide Pieces"));
 
@@ -5514,9 +5529,9 @@ void lcModel::FindReplacePiece(const lcFindReplaceParams& Params, lcFindReplaceA
 	EndEditHistory();
 
 	if (FindAll)
-		SetSelectionAndFocus(Selection, nullptr, 0, lcSelectionMode::Single);
+		SetSelectionAndFocus(Selection, nullptr, 0, lcSelectionMode::Single, false);
 	else
-		SetSelectionAndFocus(std::vector<lcObject*>(), Focus, LC_PIECE_SECTION_POSITION, lcSelectionMode::Single);
+		SetSelectionAndFocus(std::vector<lcObject*>(), Focus, LC_PIECE_SECTION_POSITION, lcSelectionMode::Single, false);
 
 	if (ReplacedCount)
 	{
@@ -5779,7 +5794,7 @@ bool lcModel::InsertPieceToolClicked()
 
 	EndEditHistory();
 
-	SetSelectionAndFocus(std::vector<lcObject*>(), Piece, LC_PIECE_SECTION_POSITION, lcSelectionMode::Single);
+	SetSelectionAndFocus(std::vector<lcObject*>(), Piece, LC_PIECE_SECTION_POSITION, lcSelectionMode::Single, false);
 
 	EndHistorySequence(tr("Add Piece"));
 
@@ -5803,7 +5818,7 @@ void lcModel::InsertCameraToolClicked(const lcVector3& Position)
 
 	EndEditHistory();
 
-	SetSelectionAndFocus(std::vector<lcObject*>(), Camera, LC_CAMERA_SECTION_POSITION, lcSelectionMode::Single);
+	SetSelectionAndFocus(std::vector<lcObject*>(), Camera, LC_CAMERA_SECTION_POSITION, lcSelectionMode::Single, false);
 
 	EndHistorySequence(tr("Add Camera"));
 }
@@ -5844,7 +5859,7 @@ void lcModel::InsertLightToolClicked(const lcVector3& Position, lcLightType Ligh
 
 	EndEditHistory();
 
-	SetSelectionAndFocus(std::vector<lcObject*>(), Light, LC_LIGHT_SECTION_POSITION, lcSelectionMode::Single);
+	SetSelectionAndFocus(std::vector<lcObject*>(), Light, LC_LIGHT_SECTION_POSITION, lcSelectionMode::Single, false);
 
 	EndHistorySequence(ActionName);
 }
@@ -6363,7 +6378,7 @@ void lcModel::ShowArrayDialog()
 
 	EndEditHistory();
 
-	AddToSelection(NewPieces);
+	AddToSelection(NewPieces, false);
 
 	EndHistorySequence(tr("Piece Array"));
 
@@ -6406,7 +6421,7 @@ void lcModel::ShowMinifigDialog()
 
 	EndEditHistory();
 
-	SetSelectionAndFocus(Pieces, nullptr, 0, lcSelectionMode::Single);
+	SetSelectionAndFocus(Pieces, nullptr, 0, lcSelectionMode::Single, false);
 
 	EndHistorySequence(tr("Add Minifig"));
 

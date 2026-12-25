@@ -389,7 +389,8 @@ static bool lcPythonTestBindings(lcApplication& Application, const QString& Libr
 	const lcModel& Inactive = *File.GetModels()[1];
 	const lcStep CurrentStep = Inactive.GetCurrentStep();
 	const lcVector3 LightPosition = Inactive.GetLights().front()->GetPosition();
-	if (!Run(QStringLiteral("check_scene()")) || !Run(QStringLiteral("check_add_keys()")) || !lcPythonTestInventory(Runtime, File) ||
+	if (!Run(QStringLiteral("check_scene()")) || !Run(QStringLiteral("check_selection_api()")) ||
+	    !Run(QStringLiteral("check_add_keys()")) || !lcPythonTestInventory(Runtime, File) ||
 	    Inactive.GetCurrentStep() != CurrentStep || Inactive.GetLights().front()->GetPosition().x != LightPosition.x)
 		return false;
 
@@ -435,6 +436,18 @@ static bool lcPythonTestBindings(lcApplication& Application, const QString& Libr
 	Responder.stop();
 
 	if (!Run(QStringLiteral("check_selection()")) || !lcPythonCompareScene(Runtime, Namespace, File))
+		return false;
+
+	QFile SelectLights(QStringLiteral(":/select_lights.py"));
+	const quint64 BeforeSelection = File.GetActiveModel()->GetCurrentHistoryHeadRevision();
+
+	if (!SelectLights.open(QIODevice::ReadOnly) || !Run(QString::fromUtf8(SelectLights.readAll())) ||
+	    !Run("assert tuple(child.selection) == child.lights and child.focus == light"))
+		return false;
+
+	File.GetActiveModel()->UndoAction();
+
+	if (File.GetActiveModel()->GetCurrentHistoryHeadRevision() != BeforeSelection)
 		return false;
 
 	lcLight& Light = *File.GetActiveModel()->GetLights().front();

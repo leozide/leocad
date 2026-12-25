@@ -235,6 +235,7 @@ private slots:
 	void InlineSelectedModelsSamplesCompletedChild();
 	void PropertyEditHistory();
 	void AddKeysAnimatedProperties();
+	void SelectionHistory();
 	void AddKeysApplicationSync();
 	void DocumentSaveUsesFinalKeyedPose();
 	void StepImagesAndZoomRestoreModelSteps();
@@ -4837,6 +4838,134 @@ void lcModelInstanceTests::AddKeysAnimatedProperties()
 	QVERIFY(!Light->HasKeyFrame(ColorProperty, EditStep));
 	QVERIFY(!Model->GetAddKeysForEdit());
 	gApplication->SetAddKeys(OriginalAddKeys);
+}
+
+void lcModelInstanceTests::SelectionHistory()
+{
+	lcLoadDefaultColors(lcStudStyle::Plain);
+	Project Document;
+	lcModel* Model = Document.GetMainModel();
+	QBuffer Buffer;
+	Buffer.setData("0 !LEOCAD GROUP BEGIN Pair\n"
+	               "1 16 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n"
+	               "1 16 80 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n"
+	               "0 !LEOCAD GROUP END\n"
+	               "0 !LEOCAD CAMERA NAME Test camera\n"
+	               "0 !LEOCAD LIGHT TYPE POINT NAME Test light\n");
+	QVERIFY(Buffer.open(QIODevice::ReadOnly));
+	Model->LoadLDraw(Buffer, &Document);
+	lcPiece* Piece = Model->GetPieces().front().get();
+	lcPiece* Sibling = Model->GetPieces()[1].get();
+	QVERIFY(Piece->GetTopGroup() && Piece->GetTopGroup() == Sibling->GetTopGroup());
+	lcCamera* Camera = Model->GetCameras().front().get();
+	lcLight* Light = Model->GetLights().front().get();
+	Model->SetSaved();
+
+	QVERIFY(Model->SetSelectionAndFocusAction({}, Piece, LC_PIECE_SECTION_POSITION, lcSelectionMode::Single));
+	QVERIFY(Piece->IsFocused() && Sibling->IsSelected());
+	QVERIFY(Model->SetSelectionAndFocusAction({ Sibling }, Piece, LC_OBJECT_SECTION_INVALID, lcSelectionMode::Single));
+	QVERIFY(Piece->IsFocused() && Sibling->IsSelected());
+	QVERIFY(Model->RemoveFromSelectionAction({ Sibling }));
+	QVERIFY(!Piece->IsSelected() && !Sibling->IsSelected() && !Model->GetFocusObject());
+	Model->UndoAction();
+	QVERIFY(Piece->IsFocused() && Sibling->IsSelected());
+	Model->RedoAction();
+	QVERIFY(!Piece->IsSelected() && !Sibling->IsSelected() && !Document.IsModified());
+
+	Model->SetSelectionAndFocusAction({ Piece, Camera }, Camera, LC_CAMERA_SECTION_TARGET, lcSelectionMode::Single);
+	QVERIFY(Piece->IsSelected() && Camera->IsSelected() && Camera->IsFocused());
+	QVERIFY(!Light->IsSelected() && !Document.IsModified());
+	QCOMPARE(Camera->GetFocusSection(), quint32(LC_CAMERA_SECTION_TARGET));
+
+	Model->UndoAction();
+	QVERIFY(!Piece->IsSelected() && !Camera->IsSelected() && Model->GetFocusObject() == nullptr);
+	QVERIFY(!Document.IsModified());
+	Model->RedoAction();
+	QCOMPARE(Model->GetFocusObject(), static_cast<lcObject*>(Camera));
+	QCOMPARE(Camera->GetFocusSection(), quint32(LC_CAMERA_SECTION_TARGET));
+
+	Model->AddToSelectionAction({ Light });
+	QVERIFY(Light->IsSelected() && Model->GetFocusObject() == Camera);
+	Model->UndoAction();
+	QVERIFY(!Light->IsSelected() && Model->GetFocusObject() == Camera);
+	Model->RedoAction();
+	QVERIFY(Light->IsSelected() && Model->GetFocusObject() == Camera);
+
+	Model->RemoveFromSelectionAction({ Camera });
+	QVERIFY(!Camera->IsSelected() && Model->GetFocusObject() == nullptr);
+	Model->UndoAction();
+	QVERIFY(Camera->IsSelected() && Model->GetFocusObject() == Camera);
+	QCOMPARE(Camera->GetFocusSection(), quint32(LC_CAMERA_SECTION_TARGET));
+
+	// The UI can explicitly move focus between sections of the same camera.
+	Model->SetSelectionAndFocusAction({ Camera, Light }, Camera, LC_CAMERA_SECTION_POSITION, lcSelectionMode::Single);
+	QCOMPARE(Camera->GetFocusSection(), quint32(LC_CAMERA_SECTION_POSITION));
+	Model->UndoAction();
+	QCOMPARE(Camera->GetFocusSection(), quint32(LC_CAMERA_SECTION_TARGET));
+
+	// Replacing the selection can preserve the current focus section.
+	QVERIFY(Model->SetSelectionAndFocusAction({ Camera, Light }, Camera, LC_OBJECT_SECTION_INVALID, lcSelectionMode::Single));
+	QCOMPARE(Camera->GetFocusSection(), quint32(LC_CAMERA_SECTION_TARGET));
+	QVERIFY(!Piece->IsSelected() && Light->IsSelected());
+
+	const quint64 BeforeSelection = Model->GetCurrentHistoryHeadRevision();
+	QVERIFY(Model->BeginEditGroup(std::nullopt));
+	QVERIFY(Model->AddToSelectionAction({ Piece }));
+	QVERIFY(Model->FocusOrDeselectObjectAction(Light, 0, lcSelectionMode::Single));
+	Model->EndEditGroup("Selection only", true);
+	QVERIFY(!Document.IsModified());
+	QVERIFY(Piece->IsSelected() && Light->IsFocused());
+	Model->UndoAction();
+	QCOMPARE(Model->GetCurrentHistoryHeadRevision(), BeforeSelection);
+	QVERIFY(!Piece->IsSelected() && Camera->IsFocused(LC_CAMERA_SECTION_TARGET));
+
+	// A net no-op must not consume the pending redo.
+	QVERIFY(Model->BeginEditGroup(std::nullopt));
+	QVERIFY(Model->AddToSelectionAction({ Piece }));
+	QVERIFY(Model->RemoveFromSelectionAction({ Piece }));
+	Model->EndEditGroup("Unchanged", true);
+	QCOMPARE(Model->GetCurrentHistoryHeadRevision(), BeforeSelection);
+	Model->RedoAction();
+	QVERIFY(Piece->IsSelected() && Light->IsFocused() && !Document.IsModified());
+	Model->UndoAction();
+
+	Model->BeginPropertyEdit(lcObjectPropertyId::PieceColor, static_cast<uint32_t>(Piece->GetId()));
+	QVERIFY(Model->SetObjectsProperty({ Piece }, lcObjectPropertyId::PieceColor, lcGetColorIndex(4), lcModelHistoryEditMerge::PropertiesEdit));
+	QVERIFY(!Model->ClearSelectionAction());
+	QVERIFY(!Model->AddToSelectionAction({ Piece }));
+	QVERIFY(!Model->FocusOrDeselectObjectAction(Light, 0, lcSelectionMode::Single));
+	QVERIFY(!Piece->IsSelected() && Camera->IsFocused(LC_CAMERA_SECTION_TARGET));
+	Model->EndPropertyEdit(lcObjectPropertyId::PieceColor, false);
+	QCOMPARE(Piece->GetColorCode(), 16u);
+	QCOMPARE(Model->GetCurrentHistoryHeadRevision(), BeforeSelection);
+
+	const quint32 OriginalColor = Piece->GetColorCode();
+	QVERIFY(Model->BeginEditGroup(std::nullopt));
+	QVERIFY(Model->FocusOrDeselectObjectAction(Piece, 0, lcSelectionMode::Single));
+	QVERIFY(Model->SetObjectsProperty({ Piece }, lcObjectPropertyId::PieceColor, lcGetColorIndex(1), lcModelHistoryEditMerge::None));
+	Model->EndEditGroup("Mixed selection and property", false);
+	QVERIFY(!Piece->IsSelected() && Camera->IsFocused(LC_CAMERA_SECTION_TARGET));
+	QCOMPARE(Piece->GetColorCode(), OriginalColor);
+	QVERIFY(!Document.IsModified());
+
+	QVERIFY(Model->BeginEditGroup(std::nullopt));
+	QVERIFY(Model->FocusOrDeselectObjectAction(Piece, 0, lcSelectionMode::Single));
+	QVERIFY(Model->SetObjectsProperty({ Piece }, lcObjectPropertyId::PieceColor, lcGetColorIndex(1), lcModelHistoryEditMerge::None));
+	Model->EndEditGroup("Mixed selection and property", true);
+	QVERIFY(Piece->IsFocused() && Camera->IsSelected());
+	QCOMPARE(Piece->GetColorCode(), 1u);
+	QVERIFY(Document.IsModified());
+
+	Model->UndoAction();
+	QVERIFY(!Piece->IsSelected() && Camera->IsFocused(LC_CAMERA_SECTION_TARGET));
+	QCOMPARE(Piece->GetColorCode(), OriginalColor);
+	QVERIFY(!Document.IsModified());
+	Model->RedoAction();
+	QVERIFY(Piece->IsFocused() && Camera->IsSelected());
+	QCOMPARE(Piece->GetColorCode(), 1u);
+
+	Model->SetSelectionAndFocusAction({}, nullptr, 0, lcSelectionMode::Single);
+	QVERIFY(Model->GetFocusObject() == nullptr && !Piece->IsSelected() && !Camera->IsSelected() && !Light->IsSelected());
 }
 
 void lcModelInstanceTests::AddKeysApplicationSync()

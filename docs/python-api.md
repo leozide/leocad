@@ -12,7 +12,7 @@ Each changed property creates a separate undo entry unless grouped with Model.ed
 
 Keep a File alive while using its children. Accessing an expired handle raises InvalidHandleError.
 
-[Functions](#functions) · [File](#file) · [Model](#model) · [Light](#light) · [Camera](#camera) · [Piece](#piece) · [Constants](#constants) · [Exceptions](#exceptions)
+[Functions](#functions) · [File](#file) · [Model](#model) · [Selection](#selection) · [Light](#light) · [Camera](#camera) · [Piece](#piece) · [Constants](#constants) · [Exceptions](#exceptions)
 
 See the [file guide](python-file-model.md) for examples and editor setup.
 
@@ -234,6 +234,26 @@ Read-only · `int`
 
 Current editing step used to sample the animated scene.
 
+### `Model.selection`
+
+Read/write · `Selection`
+
+Mutable set-like view of selected piece, camera and light handles. Iteration follows native selection order. Assign an iterable to replace selection. Grouped pieces are selected together. Focus stays on its object if it remains selected.
+
+### `Model.focus`
+
+Read-only · `Piece | Camera | Light | None`
+
+Focused piece, camera or light, or None if nothing has focus.
+
+### `Model.set_selection`
+
+```python
+set_selection(self, objects: Iterable[Piece | Camera | Light], *, focus: Piece | Camera | Light | None = None) -> None
+```
+
+Replace selection and focus together. Validate all handles before changing anything. The focused object is included in the selection.
+
 ### `Model.pieces`
 
 Read-only · `tuple[Piece, ...]`
@@ -252,6 +272,60 @@ Read-only · `tuple[Light, ...]`
 
 Snapshot of model lights in order.
 
+## Selection
+
+Mutable set-like view of selected piece, camera and light handles owned by one model.
+
+Obtain this handle from its owner. Direct construction is unavailable.
+
+### `Selection.__iter__`
+
+```python
+__iter__(self) -> Iterator[Piece | Camera | Light]
+```
+
+Iterate selected handles in native selection order.
+
+### `Selection.__len__`
+
+```python
+__len__(self) -> int
+```
+
+Number of selected handles.
+
+### `Selection.__contains__`
+
+```python
+__contains__(self, object: Piece | Camera | Light) -> bool
+```
+
+Whether an object is selected.
+
+### `Selection.add`
+
+```python
+add(self, object: Piece | Camera | Light) -> None
+```
+
+Select an object in this model, including its entire piece group.
+
+### `Selection.discard`
+
+```python
+discard(self, object: Piece | Camera | Light) -> None
+```
+
+Deselect an object in this model, including its entire piece group.
+
+### `Selection.clear`
+
+```python
+clear(self) -> None
+```
+
+Clear selection and focus.
+
 ## Light
 
 A non-owning model light. Values follow the owning model's current step. Keep the file alive.
@@ -265,6 +339,18 @@ __eq__(self, other: object, /) -> bool
 ```
 
 Compare native identities, even after invalidation. Handles are unhashable.
+
+### `Light.selected`
+
+Read/write · `bool`
+
+Whether this light is selected in its owning model.
+
+### `Light.focused`
+
+Read/write · `bool`
+
+Whether this light has focus. New focus selects its position. Existing focus keeps its section.
 
 ### `Light.name`
 
@@ -303,6 +389,18 @@ __eq__(self, other: object, /) -> bool
 ```
 
 Compare native identities, even after invalidation. Handles are unhashable.
+
+### `Camera.selected`
+
+Read/write · `bool`
+
+Whether this camera is selected in its owning model.
+
+### `Camera.focused`
+
+Read/write · `bool`
+
+Whether this camera has focus. New focus selects its position. Existing focus keeps its section.
 
 ### `Camera.name`
 
@@ -353,6 +451,18 @@ __eq__(self, other: object, /) -> bool
 ```
 
 Compare native identities, even after invalidation. Handles are unhashable.
+
+### `Piece.selected`
+
+Read/write · `bool`
+
+Whether this piece is selected in its owning model.
+
+### `Piece.focused`
+
+Read/write · `bool`
+
+Whether this piece has focus. New focus selects its position. Existing focus keeps its section.
 
 ### `Piece.part_id`
 

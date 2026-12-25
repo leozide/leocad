@@ -47,6 +47,10 @@ void lcPythonRegisterCamera(pybind11::module_& Module)
 	pybind11::class_<lcPythonCamera>(Module, "Camera", pybind11::is_final(),
 		"A non-owning model camera. Values follow the owning model's current step. Keep the file alive.")
 		.def("__eq__", &lcPythonCamera::operator==, pybind11::is_operator(), lcPythonEqualityDoc)
+		.def_property("selected", &lcPythonCamera::IsSelected, &lcPythonCamera::SetSelected,
+			"Whether this camera is selected in its owning model.")
+		.def_property("focused", &lcPythonCamera::IsFocused, &lcPythonCamera::SetFocused,
+			"Whether this camera has focus. New focus selects its position. Existing focus keeps its section.")
 		.def_property("name", lcPythonCameraGetName, lcPythonCameraSetName,
 			"Name unique among cameras in this model. Assign a nonempty single line without surrounding whitespace or NUL.")
 		.def_property_readonly("position", lcPythonCameraGetPosition,

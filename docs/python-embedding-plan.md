@@ -220,26 +220,31 @@ anything. Piece colors and camera and light names remain unkeyed.
 
 ## Planned selection and focus (08B)
 
-Selection and focus belong to a model. Expose read-only `model.selection`
-as a tuple snapshot of live piece, camera and light handles in native order,
-and `model.focus` as a handle or `None`. Each scene object has writable
-boolean `selected` and `focused` properties.
+Selection and focus belong to a model. Expose `model.selection` as a mutable,
+set-like view of live piece, camera and light handles, iterated in native
+selection order, and `model.focus` as a handle or `None`. Each scene object
+has writable boolean `selected` and `focused` properties. Selection membership
+is unique.
 
 ```python
+model.selection = [brick, camera]
 model.set_selection([brick, camera], focus=brick)
-model.add_to_selection([light])
-model.remove_from_selection([camera])
+model.selection.add(light)
+model.selection.discard(camera)
 light.focused = True
 brick.selected = False
-model.clear_selection()
+model.selection.clear()
 ```
 
 Replace selection and focus together with `set_selection(objects, *, focus=None)`.
 Include the focused object in the selection. Only one object can have focus.
-Clearing focus preserves selection. Deselecting the focused object clears
-focus. Adding or removing other objects preserves existing focus. Validate
-all handles and their ownership before changing anything. Operate on the
-specified handles independently of the toolbar selection mode.
+Clearing focus preserves selection. Use the same native selection actions as
+the UI. Selecting or deselecting a piece affects its entire top-level group,
+including nested groups. Use single selection mode independently of the
+toolbar setting. Validate all handles and their ownership before changing
+anything. Assigning an iterable to `model.selection` replaces membership.
+Preserve focus if its object remains selected after group expansion.
+Deselecting the focused object or its group clears focus.
 
 Preserve native focus sections when focus is unchanged and through undo,
 redo and rollback. Use the primary section for newly focused objects.

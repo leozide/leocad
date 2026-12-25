@@ -229,6 +229,48 @@ own model. Assigning twice to the same property creates two entries.
 If the second write fails, the first remains undoable. Changes to background
 files leave the window and the displayed file's history alone.
 
+### Selection and focus
+
+`model.selection` is a mutable set-like view of the model's selected pieces,
+cameras and lights. Membership is unique, and iteration follows native
+selection order. Use `add`, `discard` and `clear` to change it. These
+operations and the writable `selected` and `focused` object properties use
+the model's native undo history without marking the file modified.
+
+Selecting or deselecting a grouped piece affects its entire top-level group,
+including nested groups. Focusing a piece selects its group but gives focus
+only to that piece. Assign an iterable to `model.selection` to replace
+membership. Focus stays on the same object if it remains selected after
+group expansion and clears otherwise.
+
+```python
+model.selection = (piece, camera)
+model.set_selection((piece, camera), focus=piece)
+model.selection.add(light)
+model.selection.discard(camera)
+light.focused = True
+piece.selected = False
+model.selection.clear()
+```
+
+`model.focus` reads the focused object or `None`. Setting an object's
+`focused` property to `True` selects it and gives it focus. New focus starts
+at the object's position. Keeping focus on the same object preserves the
+section selected in the UI, such as a camera target. Setting `focused` to
+`False` clears its focus while keeping it selected. Discarding the focused
+object clears focus. Discarding a group member clears focus if the group contained the focused piece.
+`set_selection(objects, *, focus=None)` replaces selection and focus together.
+The focused object is included in the selection. It validates every handle
+and requires all objects to belong to the same model before changing state.
+The [select lights script](../resources/python/select_lights.py) shows how to
+select all lights and focus the first in a single undo step.
+
+Selection changes inside `model.edit()` share the group's undo entry with
+property changes. If the group rolls back, selection and focus return to
+their original state. A group that leaves the model, selection and focus
+unchanged preserves the redo history.
+Selection in a background model stays isolated from the displayed model.
+
 Add Keys is a global application setting, shared by the time toolbar, UI
 property edits, and Python. It starts disabled and stays the same when files
 or models change. Read it with `leocad.get_add_keys()` and set it with

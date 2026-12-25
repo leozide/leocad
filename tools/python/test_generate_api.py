@@ -100,19 +100,25 @@ class GenerateApiTest(unittest.TestCase):
                 self.assertIn(f"`{label}`", reference)
                 self.assertTrue(ast.get_docstring(method), label)
                 if member["members"][method.name]["kind"] == "property":
-                    writable = label in {"Camera.name", "Light.name", "Piece.color"}
+                    writable = label in {
+                        "Camera.name", "Light.name", "Piece.color",
+                        "Camera.selected", "Camera.focused", "Light.selected", "Light.focused",
+                        "Piece.selected", "Piece.focused", "Model.selection",
+                    }
                     self.assertEqual(member["members"][method.name]["readonly"], not writable)
                     decorators = [ast.unparse(d) for d in method.decorator_list]
                     if decorators == ["property"]:
                         continue
                     self.assertTrue(writable)
                     self.assertEqual(decorators, [method.name + ".setter"])
-                    expected = member["members"][method.name]["type"]
+                    expected = member["members"][method.name].get(
+                        "setter_type", member["members"][method.name]["type"]
+                    )
                     self.assertEqual(ast.unparse(method.args.args[1].annotation), expected)
                     self.assertEqual(ast.unparse(method.returns), "None")
 
-        self.assertEqual(stub.count(".setter"), 3)
-        self.assertEqual(reference.count("Read/write ·"), 3)
+        self.assertEqual(stub.count(".setter"), 10)
+        self.assertEqual(reference.count("Read/write ·"), 10)
         self.assertIn("def edit(\n        self,\n        label: str,\n        *,\n        add_keys: bool | None = None,\n    ) -> AbstractContextManager[None]:", stub)
 
         for text in (
@@ -124,6 +130,10 @@ class GenerateApiTest(unittest.TestCase):
             "def cameras(self) -> tuple[Camera, ...]:",
             "def get_add_keys() -> bool:",
             "def set_add_keys(enabled: bool) -> None:",
+            "def selection(self, value: Iterable[Piece | Camera | Light]) -> None:",
+            "def set_selection(\n        self,\n        objects: Iterable[Piece | Camera | Light],\n        *,\n        focus: Piece | Camera | Light | None = None,\n    ) -> None:",
+            "def __iter__(self) -> Iterator[Piece | Camera | Light]:",
+            "def __contains__(self, object: Piece | Camera | Light) -> bool:",
             "def main_model(self) -> Model | None:",
             "def transform(self) -> _Matrix4:",
             "_Matrix4 = tuple[_Vector4, _Vector4, _Vector4, _Vector4]",

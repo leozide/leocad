@@ -4,6 +4,12 @@
 #include "lc_model.h"
 #include "object.h"
 
+inline void lcPythonCheckSelection(bool Applied)
+{
+	if (!Applied)
+		throw lcPythonDocumentError("The model already has an edit in progress.");
+}
+
 // A model may retain its identity while undo recreates an object with its old ID.
 // The weak token guards the borrowed pointer independently of model history.
 template<typename T, lcObjectType Type>
@@ -28,6 +34,42 @@ public:
 			throw lcPythonInvalidHandle();
 
 		return { Model, *mObject };
+	}
+
+	bool IsSelected() const
+	{
+		return Get().IsSelected();
+	}
+
+	void SetSelected(pybind11::handle Value) const
+	{
+		auto [Model, Object] = GetWithModel();
+
+		if (!PyBool_Check(Value.ptr()))
+			throw pybind11::type_error("selected must be a bool.");
+
+		if (Value.ptr() == Py_True)
+			lcPythonCheckSelection(Model.AddToSelectionAction({ &Object }));
+		else
+			lcPythonCheckSelection(Model.RemoveFromSelectionAction({ &Object }));
+	}
+
+	bool IsFocused() const
+	{
+		return Get().IsFocused();
+	}
+
+	void SetFocused(pybind11::handle Value) const
+	{
+		auto [Model, Object] = GetWithModel();
+
+		if (!PyBool_Check(Value.ptr()))
+			throw pybind11::type_error("focused must be a bool.");
+
+		const bool Focused = Value.ptr() == Py_True;
+
+		if (Focused != Object.IsFocused())
+			lcPythonCheckSelection(Model.FocusOrDeselectObjectAction(Focused ? &Object : nullptr, 0, lcSelectionMode::Single));
 	}
 
 	lcStep GetStep() const

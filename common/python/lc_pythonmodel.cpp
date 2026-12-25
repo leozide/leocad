@@ -122,8 +122,152 @@ static pybind11::typing::Tuple<lcPythonLight, pybind11::ellipsis> lcPythonModelG
 	return lcPythonModelSnapshot<lcPythonLight>(Self, Self.Get().GetLights());
 }
 
+struct lcPythonSelection
+{
+	lcPythonModel Model;
+
+	std::vector<lcObject*> GetObjects() const
+	{
+		int Flags;
+		std::vector<lcObject*> Objects;
+		lcObject* Focus;
+		Model.Get().GetSelectionInformation(&Flags, Objects, &Focus);
+		return Objects;
+	}
+};
+
+template<typename Handle>
+static lcObject* lcPythonCheckedObject(lcModel& Model, pybind11::handle Value)
+{
+	auto [Owner, Object] = Value.cast<const Handle&>().GetWithModel();
+
+	if (&Owner != &Model)
+		throw pybind11::value_error("The object belongs to a different model.");
+
+	return &Object;
+}
+
+static lcObject* lcPythonSelectionGetObject(lcModel& Model, pybind11::handle Value)
+{
+	if (pybind11::isinstance<lcPythonPiece>(Value))
+		return lcPythonCheckedObject<lcPythonPiece>(Model, Value);
+
+	if (pybind11::isinstance<lcPythonCamera>(Value))
+		return lcPythonCheckedObject<lcPythonCamera>(Model, Value);
+
+	if (pybind11::isinstance<lcPythonLight>(Value))
+		return lcPythonCheckedObject<lcPythonLight>(Model, Value);
+
+	throw pybind11::type_error("Expected a Piece, Camera, or Light handle.");
+}
+
+static pybind11::object lcPythonSelectionHandle(const lcPythonModel& Model, lcObject* Object)
+{
+	if (!Object)
+		return pybind11::none();
+
+	switch (Object->GetType())
+	{
+	case lcObjectType::Piece:
+		return pybind11::cast(lcPythonPiece(Model, *static_cast<lcPiece*>(Object)));
+
+	case lcObjectType::Camera:
+		return pybind11::cast(lcPythonCamera(Model, *static_cast<lcCamera*>(Object)));
+
+	case lcObjectType::Light:
+		return pybind11::cast(lcPythonLight(Model, *static_cast<lcLight*>(Object)));
+
+	default:
+		return pybind11::none();
+	}
+}
+
+static pybind11::object lcPythonSelectionIter(const lcPythonSelection& Self)
+{
+	const std::vector<lcObject*> Objects = Self.GetObjects();
+	pybind11::tuple Snapshot(Objects.size());
+
+	for (size_t Index = 0; Index < Objects.size(); Index++)
+		Snapshot[Index] = lcPythonSelectionHandle(Self.Model, Objects[Index]);
+
+	return pybind11::iter(Snapshot);
+}
+
+static bool lcPythonSelectionContains(const lcPythonSelection& Self, pybind11::handle Value)
+{
+	return lcPythonSelectionGetObject(Self.Model.Get(), Value)->IsSelected();
+}
+
+static void lcPythonSelectionAdd(const lcPythonSelection& Self, pybind11::handle Value)
+{
+	lcModel& Model = Self.Model.Get();
+	lcPythonCheckSelection(Model.AddToSelectionAction({ lcPythonSelectionGetObject(Model, Value) }));
+}
+
+static void lcPythonSelectionDiscard(const lcPythonSelection& Self, pybind11::handle Value)
+{
+	lcModel& Model = Self.Model.Get();
+	lcPythonCheckSelection(Model.RemoveFromSelectionAction({ lcPythonSelectionGetObject(Model, Value) }));
+}
+
+static void lcPythonSelectionClear(const lcPythonSelection& Self)
+{
+	lcPythonCheckSelection(Self.Model.Get().ClearSelectionAction());
+}
+
+static void lcPythonModelSetSelection(const lcPythonModel& Self, pybind11::handle Values, pybind11::handle FocusValue)
+{
+	Self.Get();
+	// Iteration can run Python and reload the file. Resolve handles only after it finishes.
+	const pybind11::tuple Items(pybind11::reinterpret_borrow<pybind11::object>(Values));
+	lcModel& Model = Self.Get();
+	std::vector<lcObject*> Objects;
+	Objects.reserve(Items.size());
+
+	for (pybind11::handle Value : Items)
+		Objects.emplace_back(lcPythonSelectionGetObject(Model, Value));
+
+	// Assignment keeps focus if the object remains selected after group expansion.
+	lcObject* Focus = nullptr;
+	quint32 Section = 0;
+
+	if (!FocusValue)
+	{
+		Focus = Model.GetFocusObject();
+		Section = LC_OBJECT_SECTION_INVALID;
+	}
+	else if (!FocusValue.is_none())
+	{
+		Focus = lcPythonSelectionGetObject(Model, FocusValue);
+
+		if (Focus->IsFocused())
+			Section = Focus->GetFocusSection();
+	}
+
+	lcPythonCheckSelection(Model.SetSelectionAndFocusAction(Objects, Focus, Section, lcSelectionMode::Single));
+}
+
+static void lcPythonModelReplaceSelection(const lcPythonModel& Self, pybind11::handle Values)
+{
+	lcPythonModelSetSelection(Self, Values, pybind11::handle());
+}
+
+static pybind11::object lcPythonModelGetFocus(const lcPythonModel& Self)
+{
+	return lcPythonSelectionHandle(Self, Self.Get().GetFocusObject());
+}
+
 void lcPythonRegisterModel(pybind11::module_& Module)
 {
+	pybind11::class_<lcPythonSelection>(Module, "Selection", pybind11::is_final(),
+		"Mutable set-like view of selected piece, camera and light handles owned by one model.")
+		.def("__iter__", lcPythonSelectionIter, "Iterate selected handles in native selection order.")
+		.def("__len__", [](const lcPythonSelection& Self) { return Self.GetObjects().size(); }, "Number of selected handles.")
+		.def("__contains__", lcPythonSelectionContains, pybind11::arg("object"), "Whether an object is selected.")
+		.def("add", lcPythonSelectionAdd, pybind11::arg("object"), "Select an object in this model, including its entire piece group.")
+		.def("discard", lcPythonSelectionDiscard, pybind11::arg("object"), "Deselect an object in this model, including its entire piece group.")
+		.def("clear", lcPythonSelectionClear, "Clear selection and focus.");
+
 	pybind11::class_<lcPythonEdit, std::shared_ptr<lcPythonEdit>>(Module, "_Edit", pybind11::is_final())
 		.def("__enter__", lcPythonRuntime::EnterEdit)
 		.def("__exit__", lcPythonExitEdit);
@@ -142,6 +286,13 @@ void lcPythonRegisterModel(pybind11::module_& Module)
 			"Filename shown for the model in the model list.")
 		.def_property_readonly("current_step", lcPythonModelGetCurrentStep,
 			"Current editing step used to sample the animated scene.")
+		.def_property("selection", [](const lcPythonModel& Self) { Self.Get(); return lcPythonSelection{ Self }; }, lcPythonModelReplaceSelection,
+			"Mutable set-like view of selected piece, camera and light handles. Iteration follows native selection order. "
+			"Assign an iterable to replace selection. Grouped pieces are selected together. Focus stays on its object if it remains selected.")
+		.def_property_readonly("focus", lcPythonModelGetFocus,
+			"Focused piece, camera or light, or None if nothing has focus.")
+		.def("set_selection", lcPythonModelSetSelection, pybind11::arg("objects"), pybind11::kw_only(), pybind11::arg("focus") = pybind11::none(),
+			"Replace selection and focus together. Validate all handles before changing anything. The focused object is included in the selection.")
 		.def_property_readonly("pieces", lcPythonModelGetPieces,
 			"Snapshot of piece handles in model order, including hidden pieces and other steps. Each submodel instance counts once.")
 		.def_property_readonly("cameras", lcPythonModelGetCameras,

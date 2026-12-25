@@ -23,6 +23,7 @@ def check_help():
         help(File.open)
         help(Piece.transform)
         help(Model.edit)
+        help(Model.set_selection)
         help(Piece.color)
     text = output.getvalue()
     for phrase in ("Work with LeoCAD files", "API_VERSION is the version",
@@ -30,7 +31,8 @@ def check_help():
                    "Replace contents in place", "propagate exceptions",
                    "Group writes to this model", "integer code from the loaded palette",
                    "Multiply (x, y, z, 1) on the left", "get_add_keys",
-                   "add_keys accepts only True, False, or None"):
+                   "add_keys accepts only True, False, or None", "set_selection",
+                   "Mutable set-like view", "Assign an iterable to replace selection", "selected", "focused"):
         assert phrase in text, (phrase, text)
 
 
@@ -147,6 +149,183 @@ def check_scene():
         lambda: light.color,
     )
     check_step(1)
+
+
+def check_selection_api():
+    model = child
+    piece, other_piece = model.pieces
+    camera = model.cameras[0]
+    light = model.lights[0]
+    original_selection = tuple(model.selection)
+    original_focus = model.focus
+    assert isinstance(original_selection, tuple)
+    assert all(not obj.selected for obj in (piece, other_piece, camera, light))
+    assert original_focus is None
+    assert not document.modified
+
+    try:
+        model.selection.add(piece)
+        model.selection.add(camera)
+        model.selection.add(light)
+        model.selection.add(piece)
+        assert tuple(model.selection) == (piece, camera, light)
+        assert len(model.selection) == 3 and piece in model.selection
+        assert piece.selected and camera.selected and light.selected
+        assert not document.modified
+
+        piece.focused = True
+        assert model.focus == piece and piece.focused and piece.selected
+        camera.focused = True
+        assert model.focus == camera and camera.focused and not piece.focused
+        assert piece.selected and camera.selected
+        camera.focused = False
+        assert model.focus is None and camera.selected
+        model.selection.discard(camera)
+        assert camera not in model.selection and model.focus is None
+
+        model.set_selection((piece, camera), focus=camera)
+        assert tuple(model.selection) == (piece, camera)
+        assert model.focus == camera and camera.focused
+        assert camera in model.selection
+
+        model.selection = (piece, camera)
+        assert tuple(model.selection) == (piece, camera) and model.focus == camera
+        model.selection = (piece,)
+        assert tuple(model.selection) == (piece,) and model.focus is None
+        model.set_selection((piece, camera), focus=camera)
+
+        before_invalid = tuple(model.selection)
+
+        class BrokenIterable:
+            def __iter__(self):
+                raise LookupError("iteration failed")
+
+        def broken_generator():
+            yield light
+            raise RuntimeError("generator failed")
+
+        with check.assertRaisesRegex(LookupError, "iteration failed"):
+            model.selection = BrokenIterable()
+        with check.assertRaisesRegex(RuntimeError, "generator failed"):
+            model.set_selection(broken_generator())
+        with check.assertRaises(TypeError):
+            model.selection = 1
+        with check.assertRaises(ValueError):
+            model.set_selection((piece, rotated), focus=piece)
+        with check.assertRaises(TypeError):
+            model.set_selection((piece, object()), focus=piece)
+        with check.assertRaises(ValueError):
+            model.selection = (piece, rotated)
+        with check.assertRaises(TypeError):
+            model.selection = (piece, object())
+        with check.assertRaises(TypeError):
+            model.selection.add(object())
+        with check.assertRaises(TypeError):
+            piece.selected = 1
+        with check.assertRaises(TypeError):
+            camera.focused = None
+        with check.assertRaises(AttributeError):
+            model.focus = piece
+        assert tuple(model.selection) == before_invalid and model.focus == camera
+
+        iterations = []
+
+        def worker_items():
+            iterations.append(True)
+            yield light
+
+        check_worker(
+            lambda: model.set_selection(worker_items()),
+            lambda: setattr(model, "selection", worker_items()),
+            lambda: model.selection,
+            lambda: len(model.selection),
+            lambda: model.selection.add(light),
+            lambda: model.selection.discard(light),
+            model.selection.clear,
+            lambda: setattr(model, "selection", (piece,)),
+            lambda: model.set_selection((piece,), focus=piece),
+            lambda: piece.selected,
+            lambda: setattr(piece, "focused", True),
+            lambda: model.focus,
+        )
+
+        assert not iterations
+
+        before_rollback = tuple(model.selection)
+        before_rollback_focus = model.focus
+        with check.assertRaises(RuntimeError):
+            with model.edit("Selection rollback"):
+                model.selection.clear()
+                light.focused = True
+                raise RuntimeError("rollback selection")
+        assert tuple(model.selection) == before_rollback
+        assert model.focus == before_rollback_focus
+
+        model.selection.clear()
+        assert not tuple(model.selection) and model.focus is None
+        assert not document.modified
+
+        with File(document.path) as background:
+            background_model = background.models[1]
+            background_piece = background_model.pieces[0]
+            background_model.selection.add(background_piece)
+            assert background_piece in background_model.selection
+            assert background_piece.selected and not background.modified
+            assert not piece.selected
+        with check.assertRaises(InvalidHandleError):
+            model.selection.add(background_piece)
+        with check.assertRaises(InvalidHandleError):
+            model.selection = (camera, background_piece)
+        assert not model.selection
+
+        path = Path(document.path).with_name("grouped.ldr")
+        path.write_text("0 Grouped\n0 !LEOCAD GROUP BEGIN Pair\n"
+                        "1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n"
+                        "0 !LEOCAD GROUP BEGIN Nested\n"
+                        "1 1 80 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n"
+                        "0 !LEOCAD GROUP END\n0 !LEOCAD GROUP END\n")
+        with File(path) as grouped:
+            target = grouped.main_model
+            first, second = target.pieces
+            selection = target.selection
+            target.selection = (first, first)
+            assert tuple(selection) == (first, second)
+            selection.clear()
+            with target.edit("Select group"):
+                selection.add(second)
+                second.focused = True
+            assert tuple(selection) == (first, second) and not grouped.modified
+            target.selection = (first,)
+            assert target.focus == second
+            first.selected = False
+            assert not selection and target.focus is None
+            first.focused = True
+            assert tuple(selection) == (first, second) and target.focus == first
+            selection.discard(second)
+            assert not selection and target.focus is None
+            target.set_selection([], focus=second)
+            assert tuple(selection) == (first, second) and target.focus == second
+            with check.assertRaises(RuntimeError):
+                with target.edit("Cancel deselection"):
+                    selection.discard(first)
+                    assert not selection and target.focus is None
+                    raise RuntimeError("cancel")
+            assert tuple(selection) == (first, second) and target.focus == second
+            second.focused = False
+            assert tuple(selection) == (first, second) and target.focus is None
+            selection.clear()
+            second.selected = True
+            assert tuple(selection) == (first, second) and not grouped.modified
+
+            def reload_during_iteration():
+                yield first
+                assert grouped.open(path)
+
+            with check.assertRaises(InvalidHandleError):
+                target.selection = reload_during_iteration()
+            assert not grouped.main_model.selection
+    finally:
+        model.set_selection(original_selection, focus=original_focus)
 
 
 def check_add_keys():

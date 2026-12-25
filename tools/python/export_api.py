@@ -27,6 +27,15 @@ def signature(name, text):
         text = text.replace("-> _Edit", "-> AbstractContextManager[None]")
     elif name == "set_add_keys":
         text = text.replace("enabled: object", "enabled: bool")
+    elif name == "set_selection":
+        text = text.replace("objects: object", "objects: Iterable[Piece | Camera | Light]")
+        text = text.replace("focus: object = None", "focus: Piece | Camera | Light | None = None")
+    elif name in {"add", "discard", "__contains__"}:
+        text = text.replace("object: object", "object: Piece | Camera | Light")
+    elif name == "__iter__":
+        text = text.replace("-> object", "-> Iterator[Piece | Camera | Light]")
+    elif name == "__len__":
+        text = text.replace("-> object", "-> int")
     elif name == "exit":
         text = text.replace("-> None", "-> Never")
     return text
@@ -47,7 +56,8 @@ def overloads(name, doc):
 def describe(owner):
     for name, member in vars(owner).items():
         if name.startswith("_") and name not in {
-            "__version__", "__init__", "__enter__", "__exit__", "__eq__"
+            "__version__", "__init__", "__enter__", "__exit__", "__eq__",
+            "__iter__", "__len__", "__contains__"
         }:
             continue
         if name == "__init__" and isinstance(member, types.WrapperDescriptorType):
@@ -67,8 +77,15 @@ def describe(owner):
             annotation = annotation.strip().replace("leocad.", "")
             if owner is leocad.Light and name == "type":
                 annotation = 'Literal["point", "spot", "directional", "area"]'
-            yield name, dict(kind="property", doc=member.__doc__,
-                             type=annotation, readonly=member.fset is None)
+            elif owner is leocad.Model and name == "selection":
+                annotation = "Selection"
+            elif owner is leocad.Model and name == "focus":
+                annotation = "Piece | Camera | Light | None"
+            exported = dict(kind="property", doc=member.__doc__,
+                            type=annotation, readonly=member.fset is None)
+            if owner is leocad.Model and name == "selection":
+                exported["setter_type"] = "Iterable[Piece | Camera | Light]"
+            yield name, exported
         elif callable(member):
             yield name, dict(kind="function", overloads=list(overloads(name, member.__doc__)))
         else:

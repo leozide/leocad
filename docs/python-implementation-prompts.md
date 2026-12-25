@@ -338,12 +338,16 @@ Each stage should leave the application buildable and its tests passing.
 ## 08B — Expose model selection and focus
 
 > Requires 08A. Follow the selection and focus contract in the design.
-> Inspect native selection history and focus sections. Add model.selection,
-> model.focus, set_selection(objects, *, focus=None), add_to_selection(objects),
-> remove_from_selection(objects) and clear_selection(). Add writable selected
-> and focused properties on Piece, Camera and Light. Validate the entire
+> Inspect native selection history and focus sections. Add a mutable set-like
+> model.selection with add(object), discard(object) and clear(), plus
+> assignment of an iterable to model.selection for replacement, plus
+> model.focus. Add writable selected and focused properties on Piece, Camera
+> and Light. Keep set_selection(objects, *, focus=None) for atomic replacement
+> of both selection and focus. Validate the entire
 > input before mutation, including stale and foreign handles. Preserve
-> native focus sections through rollback and history replay.
+> native focus sections through rollback and history replay. Use the UI
+> selection actions and select or deselect grouped pieces together, including
+> nested groups.
 > Use native selection history without marking the file modified. Support
 > selection-only and mixed model.edit() groups as a single undo entry.
 > Keep ordinary property edits independent of selection and preserve UI

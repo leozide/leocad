@@ -27,4 +27,5 @@ private slots:
 	void MirrorSubmodels();
 	void McpMirrorOp();
 	void McpMirrorErrors();
+	void MirrorWaitsForParts();
 };

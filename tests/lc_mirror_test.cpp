@@ -758,3 +758,14 @@ void lcMirrorTests::McpMirrorErrors()
 	QCOMPARE(Test.GetLDraw(), Before);
 	QCOMPARE(Test.GetModel()->GetCurrentHistoryHeadRevision(), Revision);
 }
+
+// The sizes of the parts are only known after they are loaded, which happens in the background.
+void lcMirrorTests::MirrorWaitsForParts()
+{
+	lcMirrorTestWindow Test;
+	QVERIFY(Test.LoadParts("0 FILE main.ldr\n1 1 0 0 0 1 0 0 0 1 0 0 0 1 100.dat\n1 2 100 0 0 1 0 0 0 1 0 0 0 1 200.dat\n"));
+
+	MCP_VERIFY(Test.Edit({ QJsonObject{ { "op", "mirror" }, { "pieces", Test.GetIds() }, { "axis", QJsonArray{ 1, 0, 0 } } } }));
+	QVERIFY2(Test.GetLDraw().contains("1 1 80 0 0 "), qPrintable(Test.GetLDraw()));
+	QVERIFY2(Test.GetLDraw().contains("1 2 -20 0 0 "), qPrintable(Test.GetLDraw()));
+}

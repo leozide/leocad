@@ -409,7 +409,7 @@ public:
 	lcMirrorResult MirrorSelectedPieces(const lcVector3& Normal, const lcVector3& Point, bool Copy);
 
 	// Center of some pieces, rounded to keep them on the grid when they are mirrored there.
-	static lcVector3 GetMirrorCenter(const std::vector<lcPiece*>& Pieces);
+	lcVector3 GetMirrorCenter(const std::vector<lcPiece*>& Pieces) const;
 
 	// Takes the contents of a model that isn't used anywhere. Keeps the name and identity of this model but clears its undo history.
 	void ReplaceContents(lcModel& Source);

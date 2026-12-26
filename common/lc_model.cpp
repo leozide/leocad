@@ -4017,12 +4017,14 @@ void lcModel::ApplyPieceEdit(const lcPieceEdit& Edit, lcPieceEditState& State)
 	}
 }
 
-lcVector3 lcModel::GetMirrorCenter(const std::vector<lcPiece*>& Pieces)
+lcVector3 lcModel::GetMirrorCenter(const std::vector<lcPiece*>& Pieces) const
 {
 	lcVector3 Min(FLT_MAX, FLT_MAX, FLT_MAX), Max(-FLT_MAX, -FLT_MAX, -FLT_MAX);
 
 	if (Pieces.empty())
 		return lcVector3(0.0f, 0.0f, 0.0f);
+
+	WaitForAssets();
 
 	for (const lcPiece* Piece : Pieces)
 		Piece->CompareBoundingBox(Min, Max);
@@ -4035,6 +4037,9 @@ lcVector3 lcModel::GetMirrorCenter(const std::vector<lcPiece*>& Pieces)
 // Must be called while the history is being recorded. Returns the pieces that were mirrored, or their mirrored copies.
 std::vector<lcPiece*> lcModel::MirrorPieces(const std::vector<lcPiece*>& SourcePieces, const lcVector3& Normal, const lcVector3& Point, bool Copy, lcMirrorResult& Result)
 {
+	// The shapes of all parts are compared, also the ones in submodels.
+	WaitForAssets();
+
 	lcModelMirror Mirror(this, Result);
 	std::vector<lcPiece*> Pieces;
 

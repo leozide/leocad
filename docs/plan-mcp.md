@@ -73,6 +73,13 @@ copy; highlight off by default with an automatic limit that is measured first; `
 position and returns the alternatives; the change to mouse insertion of hinges and balls comes last and
 only after review of the solver work.
 
+Commits 1-12 of the design are done, c1a62e2c..1b66b04a: the notice about the connection library, mirroring
+(`mirror` op and *Piece > Mirror*), and problems in the window (*View > Highlight Problems* and the *Problems*
+panel, checked in the background for up to 500,000 parts), see [building-aids.md](building-aids.md). The findings of
+the renderer review are fixed in the same range. Open: review of these, then commits 13-19 (connections,
+`list_connectors`, `attach`, pivot, mouse insertion). `shadow.bin` has no data for the wedge plates
+43722a and 43723a, so they are "not checked".
+
 ### Next steps, in order
 
 1. **Finish the fix pass (Opus).** Its own list is in

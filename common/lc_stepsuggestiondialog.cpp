@@ -145,5 +145,10 @@ QString lcStepSuggestionDialog::GetReportText() const
 	if (mSuggestion->GetUncheckedCount())
 		Lines.append(tr("The connections of %1 pieces aren't known, so they count as held by the pieces that they touch.").arg(mSuggestion->GetUncheckedCount()));
 
+	const size_t RemovedRotations = mModel->GetRemovedStepRotations(mSuggestion->GetSteps());
+
+	if (RemovedRotations)
+		Lines.append(tr("%1 rotation steps of the old steps are removed from the file.").arg(RemovedRotations));
+
 	return Lines.join(QLatin1Char('\n'));
 }

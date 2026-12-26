@@ -18,6 +18,8 @@ private slots:
 	void CameraLoadHidden();
 	void RotationSteps_data();
 	void RotationSteps();
+	void RotationStepsKept_data();
+	void RotationStepsKept();
 	void RotationStepsChanges();
 	void InsertStepMovesKeys_data();
 	void InsertStepMovesKeys();

@@ -290,7 +290,58 @@ void lcStepsTests::RotationSteps()
 	QCOMPARE(lcGetSavedSteps(Model), Steps);
 }
 
-// Whatever happens to the steps, the file has the same ones when it's opened again, and no empty steps at the end.
+void lcStepsTests::RotationStepsKept_data()
+{
+	QTest::addColumn<lcStepsChange>("Change");
+	QTest::addColumn<QByteArray>("Result");
+
+	const QByteArray First("0 ROTSTEP 1 0 0 ABS\r\n");
+	const QByteArray Second("0 STEP\r\n0 ROTSTEP 2 0 0 ABS\r\n");
+	const QByteArray Step("0 STEP\r\n");
+	const QByteArray End = lcStepsLine(4) + Step + lcStepsLine(5);
+
+	const auto AddRow = [](const char* Name, lcStepsChange Change, const QByteArray& Result)
+	{
+		QTest::newRow(Name) << Change << Result;
+	};
+
+	AddRow("not changed", [](lcModel*) {}, lcStepsLine(1) + lcStepsLine(2) + First + lcStepsLine(3) + Second + End);
+	AddRow("piece moves away", [](lcModel* Model) { lcSelectSteps(Model, { 2 }); Model->SetSelectedPiecesStepShow(3); }, lcStepsLine(1) + First + lcStepsLine(3) + Second + lcStepsLine(4) + lcStepsLine(2) + Step + lcStepsLine(5));
+	AddRow("pieces change places", [](lcModel* Model) { lcSelectSteps(Model, { 3 }); Model->SetSelectedPiecesStepShow(3); lcSelectSteps(Model, { 4 }); Model->SetSelectedPiecesStepShow(2); }, lcStepsLine(1) + lcStepsLine(2) + First + lcStepsLine(4) + Step + lcStepsLine(3) + Second + lcStepsLine(5));
+	AddRow("next step is removed", [](lcModel* Model) { lcSelectSteps(Model, { 3 }); Model->DeleteSelectedObjects(); Model->RemoveStepAction(2); }, lcStepsLine(1) + lcStepsLine(2) + First + End);
+	AddRow("other steps are deleted", [](lcModel* Model) { lcSelectSteps(Model, { 3, 4, 5 }); Model->DeleteSelectedObjects(); }, lcStepsLine(1) + lcStepsLine(2) + First);
+	AddRow("step is inserted", [](lcModel* Model) { Model->InsertStepAction(1); }, Step + lcStepsLine(1) + lcStepsLine(2) + First + lcStepsLine(3) + Second + End);
+	AddRow("joined with the next step", [](lcModel* Model) { Model->RemoveStepAction(3); }, lcStepsLine(1) + lcStepsLine(2) + First + lcStepsLine(3) + lcStepsLine(4) + Second + lcStepsLine(5));
+
+	// Before the first piece it doesn't end a step.
+	AddRow("step is deleted", [](lcModel* Model) { lcSelectSteps(Model, { 1, 2 }); Model->DeleteSelectedObjects(); Model->RemoveStepAction(1); }, First + lcStepsLine(3) + Second + End);
+
+	// Only one is left.
+	AddRow("both are joined", [](lcModel* Model) { Model->RemoveStepAction(1); }, lcStepsLine(1) + lcStepsLine(2) + lcStepsLine(3) + First + End);
+}
+
+// The rotation stays at the end of the step that it belongs to.
+void lcStepsTests::RotationStepsKept()
+{
+	QFETCH(lcStepsChange, Change);
+	QFETCH(QByteArray, Result);
+
+	lcMcpTestWindow Test;
+	const QByteArray Lines = lcStepsLine(1) + lcStepsLine(2) + "0 ROTSTEP 1 0 0 ABS\r\n" + lcStepsLine(3) + "0 STEP\r\n0 ROTSTEP 2 0 0 ABS\r\n" + lcStepsLine(4) + "0 STEP\r\n" + lcStepsLine(5);
+	QVERIFY(Test.Load("0 FILE main.ldr\n0 main\n0 Author: \n" + Lines));
+
+	lcModel* Model = Test.GetModel();
+
+	Change(Model);
+	QCOMPARE(lcGetStepsLines(Model), Result);
+
+	while (Model->CanUndo())
+		Model->UndoAction();
+
+	QCOMPARE(lcGetStepsLines(Model), Lines);
+}
+
+// Whatever happens to the steps, the file has the same ones when it's opened again, and no empty steps at the end except after a rotation.
 void lcStepsTests::RotationStepsChanges()
 {
 	const QByteArray Lines = lcStepsLine(1) + "0 STEP\r\n0 ROTSTEP 1 0 0 ABS\r\n" + lcStepsLine(2) + "0 ROTSTEP 2 0 0 ABS\r\n" + lcStepsLine(3) + "0 STEP\r\n" + lcStepsLine(4) +
@@ -329,7 +380,11 @@ void lcStepsTests::RotationStepsChanges()
 			break;
 		}
 
-		QCOMPARE(lcGetSavedSteps(Model), QString("%1 at %2").arg(lcGetPieceSteps(Model), QString::number(Model->GetPieces().back()->GetStepShow())));
+		// The rotation of the last step also ends it.
+		const QByteArray SavedLines = lcGetStepsLines(Model);
+		const lcStep SavedStep = Model->GetPieces().back()->GetStepShow() + SavedLines.mid(SavedLines.lastIndexOf("3001.dat")).contains("0 ROTSTEP ");
+
+		QCOMPARE(lcGetSavedSteps(Model), QString("%1 at %2").arg(lcGetPieceSteps(Model), QString::number(SavedStep)));
 	}
 
 	while (Model->CanUndo())

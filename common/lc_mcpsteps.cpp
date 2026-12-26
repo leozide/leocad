@@ -150,6 +150,7 @@ lcMcpToolResult lcMcpCommands::SuggestSteps(const QJsonObject& Arguments)
 	if (FirstStep > StepCount)
 		return lcMcpToolResult::Error(QString::fromLatin1("There is no step %1, the suggestion has %2 steps.").arg(QString::number(FirstStep), QString::number(StepCount)));
 
+	const size_t RemovedRotations = Model->GetRemovedStepRotations(Steps);
 	const bool Changed = Apply && Model->SetSuggestedStepsAction(Steps);
 
 	if (Changed)
@@ -202,6 +203,9 @@ lcMcpToolResult lcMcpCommands::SuggestSteps(const QJsonObject& Arguments)
 	if (Suggestion.value()->GetUncheckedCount())
 		Warnings.append(QString::fromLatin1("the connections of %1 pieces aren't known, so they count as held by the pieces that they touch").arg(Suggestion.value()->GetUncheckedCount()));
 
+	if (RemovedRotations)
+		Warnings.append(QString::fromLatin1(Changed ? "%1 rotation steps (ROTSTEP) of the old steps were removed" : "%1 rotation steps (ROTSTEP) of the old steps are removed if these are applied").arg(RemovedRotations));
+
 	QJsonObject Data{
 		{ "model", Model->GetFileName() },
 		{ "applied", Changed },
@@ -212,6 +216,7 @@ lcMcpToolResult lcMcpCommands::SuggestSteps(const QJsonObject& Arguments)
 		{ "hanging_count", static_cast<double>(Report.HangingCount) },
 		{ "floating", Floating },
 		{ "floating_count", static_cast<double>(Report.Floating.size()) },
+		{ "removed_rotations", static_cast<double>(RemovedRotations) },
 		{ "unchecked", static_cast<double>(Suggestion.value()->GetUncheckedCount()) },
 		{ "before", QJsonObject{ { "step_count", lcMcpCountFilledSteps(Previous) }, { "blocked_count", static_cast<double>(Previous.Blocked.size()) }, { "floating_count", static_cast<double>(Previous.Floating.size()) } } },
 		{ "submodels_without_steps", QJsonArray::fromStringList(SubmodelNames) }

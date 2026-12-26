@@ -228,6 +228,7 @@ the model. How it works, and what it can't do, is in [building-steps.md](buildin
 - `blocked` are pieces that are placed below or into others that are already there; `hanging_count` of them hang on these and have nothing below them, so they are pushed on from below. `floating` are pieces that nothing holds in
   their step. Both list up to 200 ids, the counts include all of them. `before` has the same numbers for the steps that the model had.
 - A submodel is one piece of the model. `submodels_without_steps` lists the ones that have more pieces than `max_per_step` in a single step; call the tool for each of them.
+- `removed_rotations` is the number of `ROTSTEP` lines that can't stay in the file with these steps, see [building-steps.md](building-steps.md#steps-in-files). There is a warning if it isn't 0.
 - Up to `limit` steps are listed, 100 by default, beginning with `first_step`. `next_step` is there if there are more. Use the same options for all pages.
 - **Limits**: 200,000 pieces in the model, 1 million parts with the ones in submodels, and one minute. Larger models are an error and nothing is changed. Pieces that are removed in a later step or have key frames are an error, too,
   because new steps would change the animation.

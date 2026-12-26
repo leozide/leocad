@@ -133,6 +133,8 @@ struct lcModelPieceRename
 	QString NewName;
 };
 
+struct lcStepLinePiece;
+
 // A change made by lcModel::EditPieces(), only the members that the type needs are used.
 struct lcPieceEdit
 {
@@ -423,6 +425,10 @@ public:
 
 	// Replaces all steps with the ones of a lcStepSuggestion, which has one for each piece in the order of the model, and shows the last step. Returns false if the model already has these steps.
 	bool SetSuggestedStepsAction(const std::vector<lcStep>& Steps);
+
+	// The number of ROTSTEP lines that these steps would remove from the file, because several of their steps become one.
+	size_t GetRemovedStepRotations(const std::vector<lcStep>& Steps) const;
+
 	void RenamePieces(const std::vector<lcModelPieceRename>& Renames);
 
 	void SetPOVRayIncludeFiles(const QString& HeaderIncludeFile, const QString& FooterIncludeFile)
@@ -635,6 +641,8 @@ protected:
 	std::vector<lcPiece*> CopyPieces(const std::vector<lcPiece*>& SourcePieces);
 
 	lcStep GetEmptyLastSteps(lcStep LastPieceStep) const;
+	std::vector<lcStepLinePiece> GetStepLinePieces(const std::vector<lcStep>* Steps) const;
+	size_t CountStepRotations(const std::vector<lcStepLinePiece>& Pieces) const;
 	void DeleteModel();
 	lcPieceDataRef AcquireInsertPieceData(lcPieceData* PieceData) const;
 

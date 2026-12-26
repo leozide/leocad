@@ -22,6 +22,7 @@
 #include "lc_minifigdialog.h"
 #include "lc_mirrordialog.h"
 #include "lc_partsetsdialog.h"
+#include "lc_steplines.h"
 #include "lc_stepsuggestiondialog.h"
 #include "lc_groupdialog.h"
 #include "lc_editgroupsdialog.h"
@@ -664,31 +665,52 @@ void lcModel::AddApproximateBoundingBoxPoints(const lcMatrix44& WorldMatrix, std
 	Proxy.AddBoundingBoxPoints(WorldMatrix, Points);
 }
 
-enum class lcStepLine
+// Returns the lines and steps of the pieces, or the ones with other steps in the same order.
+std::vector<lcStepLinePiece> lcModel::GetStepLinePieces(const std::vector<lcStep>* Steps) const
 {
-	None,
-	Step,
-	Rotation
-};
+	std::vector<lcStepLinePiece> Pieces;
 
-// Returns how a line of a file ends a step. Other programs write ROTSTEP instead of STEP if the step is shown from another side.
-static lcStepLine lcGetStepLine(const QString& Line)
+	Pieces.reserve(mPieces.size());
+
+	for (size_t PieceIndex = 0; PieceIndex < mPieces.size(); PieceIndex++)
+	{
+		const lcPiece* const Piece = mPieces[PieceIndex].get();
+		const lcStep Step = Steps ? (*Steps)[PieceIndex] : Piece->GetStepShow();
+
+		// The piece forgets its line if its step changes.
+		Pieces.push_back({ Step == Piece->GetStepShow() ? Piece->GetFileLine() : -1, Step });
+	}
+
+	return Pieces;
+}
+
+// Counts the rotation lines that are saved.
+size_t lcModel::CountStepRotations(const std::vector<lcStepLinePiece>& Pieces) const
 {
-	QString Text = Line;
-	QTextStream LineStream(&Text, QIODevice::ReadOnly);
-	QString Token;
+	size_t Count = 0;
+	lcStepLineWriter LineWriter(mFileLines, Pieces, 0, [&Count](const QString& Line) { Count += lcStepLineWriter::IsRotation(Line); });
 
-	LineStream >> Token;
+	for (const lcStepLinePiece& Piece : Pieces)
+		LineWriter.BeginPiece(Piece);
 
-	if (Token != QLatin1String("0"))
-		return lcStepLine::None;
+	LineWriter.Finish([this](lcStep LastPieceStep) { return GetEmptyLastSteps(LastPieceStep); });
 
-	LineStream >> Token;
+	return Count;
+}
 
-	if (Token == QLatin1String("STEP"))
-		return lcStepLine::Step;
+size_t lcModel::GetRemovedStepRotations(const std::vector<lcStep>& Steps) const
+{
+	if (Steps.size() != mPieces.size() || std::none_of(mFileLines.begin(), mFileLines.end(), lcStepLineWriter::IsRotation))
+		return 0;
 
-	return Token == QLatin1String("ROTSTEP") ? lcStepLine::Rotation : lcStepLine::None;
+	std::vector<lcStepLinePiece> Pieces = GetStepLinePieces(&Steps);
+
+	std::stable_sort(Pieces.begin(), Pieces.end(), [](const lcStepLinePiece& First, const lcStepLinePiece& Second) { return First.Step < Second.Step; });
+
+	const size_t OldCount = CountStepRotations(GetStepLinePieces(nullptr));
+	const size_t NewCount = CountStepRotations(Pieces);
+
+	return OldCount > NewCount ? OldCount - NewCount : 0;
 }
 
 void lcModel::SaveLDraw(QTextStream& Stream, bool SelectedOnly, lcStep LastStep, lcModelSaveMode SaveMode) const
@@ -707,12 +729,7 @@ void lcModel::SaveLDraw(QTextStream& Stream, bool SelectedOnly, lcStep LastStep,
 		mInstructionsData.SaveSettings(Stream);
 
 	std::vector<lcGroup*> CurrentGroups;
-	lcStep Step = 1;
-	int CurrentLine = 0;
-	int AddedSteps = 0;
-	bool SavedStep = false;
-	bool SkippedStep = false;
-	bool AfterStep = true; // There are no pieces since the last STEP, so ROTSTEP doesn't end another one.
+	lcStepLineWriter LineWriter(mFileLines, GetStepLinePieces(nullptr), LastStep, [&Stream](const QString& Line) { Stream << Line; });
 
 	for (const std::unique_ptr<lcPiece>& Piece : mPieces)
 	{
@@ -722,54 +739,8 @@ void lcModel::SaveLDraw(QTextStream& Stream, bool SelectedOnly, lcStep LastStep,
 		if (SaveMode == lcModelSaveMode::CompletedModel && !Piece->IsVisibleInSubModel())
 			continue;
 
-		while (Piece->GetFileLine() > CurrentLine && CurrentLine < mFileLines.size())
-		{
-			const lcStepLine StepLine = lcGetStepLine(mFileLines[CurrentLine]);
-			bool Skip = false;
-
-			if (StepLine == lcStepLine::Step || (StepLine == lcStepLine::Rotation && !AfterStep))
-			{
-				if (Piece->GetStepShow() > Step)
-				{
-					if (LastStep && Step >= LastStep)
-					{
-						SavedStep = true;
-						break;
-					}
-
-					Step++;
-				}
-				else
-					Skip = true;
-			}
-
-			if (StepLine != lcStepLine::None)
-			{
-				SkippedStep = Skip;
-
-				if (!Skip)
-					AfterStep = StepLine == lcStepLine::Step;
-			}
-
-			if (!Skip)
-			{
-				Stream << mFileLines[CurrentLine];
-				if (AddedSteps > 0)
-					AddedSteps--;
-			}
-			CurrentLine++;
-		}
-
-		if (SavedStep || (LastStep && Piece->GetStepShow() > LastStep))
+		if (!LineWriter.BeginPiece({ Piece->GetFileLine(), Piece->GetStepShow() }))
 			break;
-
-		while (Piece->GetStepShow() > Step)
-		{
-			Stream << QLatin1String("0 STEP\r\n");
-			AddedSteps++;
-			Step++;
-			AfterStep = true;
-		}
 
 		lcGroup* PieceGroup = Piece->GetGroup();
 
@@ -838,46 +809,12 @@ void lcModel::SaveLDraw(QTextStream& Stream, bool SelectedOnly, lcStep LastStep,
 		}
 
 		Piece->SaveLDraw(Stream);
-		AfterStep = false;
 
 		if (Piece->mPieceData->GetSynthInfo())
 			Stream << QLatin1String("0 !LEOCAD SYNTH END\r\n");
 	}
 
-	const lcStep MaxStep = LastStep ? LC_STEP_MAX : Step + GetEmptyLastSteps(Step);
-
-	while (!SavedStep && CurrentLine < mFileLines.size())
-	{
-		const lcStepLine StepLine = lcGetStepLine(mFileLines[CurrentLine]);
-		bool Skip = false;
-
-		if (StepLine == lcStepLine::Rotation && SkippedStep)
-			Skip = true;
-		else if (StepLine == lcStepLine::Step || (StepLine == lcStepLine::Rotation && !AfterStep))
-		{
-			if (AddedSteps-- > 0 || Step >= MaxStep)
-				Skip = true;
-			else
-			{
-				if (LastStep && Step >= LastStep)
-					break;
-
-				Step++;
-			}
-		}
-
-		if (StepLine != lcStepLine::None)
-		{
-			SkippedStep = Skip;
-
-			if (!Skip)
-				AfterStep = StepLine == lcStepLine::Step;
-		}
-
-		if (!Skip)
-			Stream << mFileLines[CurrentLine];
-		CurrentLine++;
-	}
+	LineWriter.Finish([this](lcStep LastPieceStep) { return GetEmptyLastSteps(LastPieceStep); });
 
 	while (CurrentGroups.size())
 	{

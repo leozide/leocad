@@ -298,6 +298,7 @@ SOURCES += \
 	common/lc_setsdatabasedialog.cpp \
 	common/lc_shortcuts.cpp \
 	common/lc_spinnerwidget.cpp \
+	common/lc_steplines.cpp \
 	common/lc_stepsuggestion.cpp \
 	common/lc_stepsuggestiondialog.cpp \
 	common/lc_string.cpp \
@@ -416,6 +417,7 @@ HEADERS += \
 	common/lc_setsdatabasedialog.h \
 	common/lc_shortcuts.h \
 	common/lc_spinnerwidget.h \
+	common/lc_steplines.h \
 	common/lc_stepsuggestion.h \
 	common/lc_stepsuggestiondialog.h \
 	common/lc_string.h \

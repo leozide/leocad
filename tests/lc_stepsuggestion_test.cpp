@@ -557,6 +557,48 @@ void lcStepSuggestionTests::McpSuggestSteps()
 	QCOMPARE(lcGetSuggestModelText(Model), Before);
 }
 
+// A step can only have one rotation, the ones that are removed are reported.
+void lcStepSuggestionTests::McpSuggestStepsRotations()
+{
+	lcMcpTestWindow Test;
+	QByteArray Lines;
+
+	for (int Index = 0; Index < 3; Index++)
+		Lines += lcSuggestLine(4, "3001.dat", 0, -24 * Index, 0) + "0 ROTSTEP " + QByteArray::number(Index) + " 0 0 ABS\n";
+
+	QVERIFY(Test.Load("0 FILE main.ldr\n" + Lines + lcSuggestLine(4, "3001.dat", 0, -72, 0)));
+
+	const auto GetRotationCount = [&Test]()
+	{
+		QByteArray Text;
+		QTextStream Stream(&Text, QIODevice::WriteOnly);
+		Test.GetModel()->SaveLDraw(Stream, false, 0, lcModelSaveMode::Document);
+
+		return Text.count("0 ROTSTEP");
+	};
+
+	const lcMcpToolResult Single = Test.Call("suggest_steps", { { "max_per_step", 1 } });
+	MCP_VERIFY(Single);
+	QCOMPARE(Single.Data.toObject()["removed_rotations"].toInt(), 0);
+	QVERIFY(!Single.Text.contains("ROTSTEP"));
+
+	// Two pieces in each step, only the first one stays in its step.
+	const lcMcpToolResult Suggestion = Test.Call("suggest_steps", {});
+	MCP_VERIFY(Suggestion);
+	QCOMPARE(Suggestion.Data.toObject()["removed_rotations"].toInt(), 2);
+	QVERIFY2(Suggestion.Text.contains("2 rotation steps (ROTSTEP) of the old steps are removed if"), qPrintable(Suggestion.Text));
+	QCOMPARE(GetRotationCount(), 3);
+
+	const lcMcpToolResult Applied = Test.Call("suggest_steps", { { "apply", true } });
+	MCP_VERIFY(Applied);
+	QCOMPARE(Applied.Data.toObject()["removed_rotations"].toInt(), 2);
+	QVERIFY2(Applied.Text.contains("2 rotation steps (ROTSTEP) of the old steps were removed"), qPrintable(Applied.Text));
+	QCOMPARE(GetRotationCount(), 1);
+
+	Test.GetModel()->UndoAction();
+	QCOMPARE(GetRotationCount(), 3);
+}
+
 void lcStepSuggestionTests::McpSuggestStepsPages()
 {
 	QByteArray Tower;

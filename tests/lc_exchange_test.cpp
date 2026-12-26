@@ -203,6 +203,7 @@ void lcExchangeTests::BrickLinkColors()
 
 	QCOMPARE(Mapping.GetColor(lcGetColorIndex(4)).value_or(-100), 5);
 	QCOMPARE(Mapping.GetColor(lcGetColorIndex(15)).value_or(-100), 1);
+	QCOMPARE(Mapping.GetColor(lcGetColorIndex(371)).value_or(-100), 241);
 
 	// Coral isn't in the table, 493 is Magnet, and direct colors don't exist.
 	for (quint32 Code : { 16u, 24u, 353u, 493u, 0x2FF8000u })

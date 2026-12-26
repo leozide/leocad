@@ -117,6 +117,7 @@ void lcMcpAddStudioReport(const lcStudioImportReport& Report, QJsonObject& Data)
 		{ "texture_lines", Report.SkippedTextureLines },
 		{ "blocks", QJsonArray::fromStringList(Report.SkippedBlocks) }
 	});
+	Data.insert(QLatin1String("renamed"), QJsonArray::fromStringList(Report.RenamedModels));
 	Data.insert(QLatin1String("custom_parts"), QJsonArray::fromStringList(Report.CustomParts));
 	Data.insert(QLatin1String("replaced_custom_parts"), QJsonArray::fromStringList(Report.ReplacedCustomParts));
 	Data.insert(QLatin1String("matched_parts"), QJsonArray::fromStringList(Report.MatchedParts));

@@ -766,7 +766,7 @@ void lcExchangeTests::StudioDocument()
 	// Submodels are in the same file. The files that only Studio uses are listed.
 	const lcResult<lcStudioDocument> Several = lcReadStudioFiles({
 		{ "model.ldr", "0 Comment\r\n0 FILE main model.ldr\r\n" + lcExchangeLine(4, "Sub Model.ldr") + "0 NOFILE\r\nignored\r\n0 FILE Sub Model.ldr\r\n" + Text +
-			"0 FILE sub model.LDR\r\n0 FILE \r\n0 !DATA picture.png\r\n0 !: iVBORw0K\r\n" },
+			"0 FILE Sub Model.ldr\r\n0 FILE \r\n0 !DATA picture.png\r\n0 !: iVBORw0K\r\n" },
 		{ "thumbnail.png", "1" }, { "model.ins", "2" }, { "Folder/", "" }, { "CustomParts/parts/unused.dat", "0 Unused" } });
 
 	QVERIFY2(Several, Several ? "" : qPrintable(Several.error()));
@@ -774,7 +774,7 @@ void lcExchangeTests::StudioDocument()
 	const lcStudioImportReport& Report = Several.value().Report;
 	QCOMPARE(lcGetStudioModels(Several.value()), QStringList({ "main model.ldr", "Sub Model.ldr" }));
 	QCOMPARE(Several.value().Models[1].second, Expected);
-	QCOMPARE(Report.SkippedBlocks, QStringList({ "picture.png", "sub model.LDR" }));
+	QCOMPARE(Report.SkippedBlocks, QStringList({ "picture.png", "Sub Model.ldr" }));
 	QCOMPARE(Report.SkippedEntries, QStringList({ "CustomParts/parts/unused.dat", "model.ins", "thumbnail.png" }));
 	QCOMPARE(Report.SkippedEntryCount, 3);
 	QCOMPARE(Report.LostEntries, QStringList({ "CustomParts/parts/unused.dat", "model.ins" })); // Not the picture, which all files have.
@@ -829,7 +829,8 @@ void lcExchangeTests::StudioModelNames()
 	QCOMPARE(lcGetStudioModels(Document.value()), QStringList({ "House.ldr", "Upper Section.ldr", "3815c01.dat Copy.ldr", "Wall.ldr", "Wall-2.ldr" }));
 	QCOMPARE(Document.value().Models[0].second, "0 CustomBrick\r\n" + QByteArray(lcExchangeLine(16, "Upper Section.ldr") + lcExchangeLine(16, "3815c01.dat Copy.ldr") + lcExchangeLine(16, "Wall-2.ldr") + lcExchangeLine(16, "Wall.ldr")).replace("\n", "\r\n"));
 	QCOMPARE(Document.value().Report.StudioVersion, QString("2.24.9_1"));
-	QVERIFY(Document.value().Report.GetWarnings().isEmpty());
+	QCOMPARE(Document.value().Report.RenamedModels, QStringList({ "Wall.ldr = Wall-2.ldr" }));
+	QCOMPARE(static_cast<int>(Document.value().Report.GetWarnings().size()), 1);
 
 	// The name of the file can be the one of a submodel.
 	std::unique_ptr<lcMemFile> File = std::make_unique<lcMemFile>();
@@ -859,6 +860,148 @@ void lcExchangeTests::StudioEmptyModels()
 	const lcResult<lcStudioDocument> Several = lcReadStudioFiles({ { "model.ldr", "0 FILE top.io\n0 Top\n0 FILE empty one\n0 FILE inner\n" + lcExchangeLine(4, "3001.dat") } });
 	QVERIFY(Several);
 	QCOMPARE(lcGetStudioModels(Several.value()), QStringList({ "top.ldr", "empty one.ldr", "inner.ldr" }));
+}
+
+// Names that are only different in upper and lower case are the same in LeoCAD, but not in the file.
+void lcExchangeTests::StudioNamesCase()
+{
+	lcExchangeTestProject Test;
+	QVERIFY(Test.Load(""));
+
+	const lcResult<lcStudioDocument> Document = lcReadStudioFiles({ { "model.ldr", "0 FILE top.io\n" + lcExchangeLine(4, "Sub") + lcExchangeLine(4, "sub") + lcExchangeLine(4, "SUB") +
+		"0 FILE Sub\n" + lcExchangeLine(4, "3001.dat") + "0 FILE sub\n" + lcExchangeLine(1, "3001.dat") + "0 FILE sub\n" + lcExchangeLine(2, "3001.dat") } });
+
+	QVERIFY(Document);
+	QCOMPARE(lcGetStudioModels(Document.value()), QStringList({ "top.ldr", "Sub.ldr", "sub-2.ldr" }));
+	QCOMPARE(Document.value().Models[0].second, QByteArray(lcExchangeLine(4, "Sub.ldr") + lcExchangeLine(4, "sub-2.ldr") + lcExchangeLine(4, "Sub.ldr")).replace("\n", "\r\n"));
+	QCOMPARE(Document.value().Report.RenamedModels, QStringList({ "sub = sub-2.ldr" }));
+	QCOMPARE(Document.value().Report.SkippedBlocks, QStringList({ "sub" }));
+}
+
+// LeoCAD finds models by their names in Latin-1, so names in other alphabets must stay different there.
+void lcExchangeTests::StudioNamesUnicode()
+{
+	lcExchangeTestProject Test;
+	QVERIFY(Test.Load(""));
+
+	const QString Roof = QString::fromUtf8("\xd0\x9a\xd1\x80\xd1\x8b\xd1\x88\xd0\xb0"), Wall = QString::fromUtf8("\xd0\xa1\xd1\x82\xd0\xb5\xd0\xbd\xd0\xb0"), Door = QString::fromUtf8("T\xc3\xbcr");
+	const QByteArray Model = "0 FILE top.io\n" + lcExchangeLine(4, Roof.toUtf8()) + lcExchangeLine(4, Wall.toLower().toUtf8()) + lcExchangeLine(4, Door.toUtf8()) + lcExchangeLine(4, (Roof.mid(1) + "?.ldr").toUtf8()) +
+		"0 FILE " + Roof.toUtf8() + "\n" + lcExchangeLine(4, "3001.dat") +
+		"0 FILE " + Wall.toUtf8() + "\n" + lcExchangeLine(1, "3001.dat") + lcExchangeLine(1, "2436a.dat") +
+		"0 FILE " + Door.toUtf8() + "\n" + lcExchangeLine(4, "3001.dat");
+	QFile File(Test.Directory.filePath("house.io"));
+	const QByteArray Archive = lcCreateTestArchive({ { "model.ldr", Model } });
+
+	QVERIFY(File.open(QIODevice::WriteOnly) && File.write(Archive) == Archive.size());
+	File.close();
+
+	Project Studio, Saved;
+	const QString SavedName = Test.Directory.filePath("saved.mpd");
+
+	QVERIFY(Studio.Load(File.fileName()));
+	QCOMPARE(Studio.GetStudioImportReport()->UnknownParts, QStringList({ Roof.mid(1) + "?.ldr" }));
+	QVERIFY(Studio.Save(SavedName));
+	QVERIFY(Saved.Load(SavedName));
+
+	for (const Project* Current : { &Studio, &Saved })
+	{
+		const std::vector<std::unique_ptr<lcModel>>& Models = Current->GetModels();
+
+		QCOMPARE(static_cast<int>(Models.size()), 4);
+		QCOMPARE(Models[1]->GetFileName(), Roof + ".ldr");
+		QCOMPARE(Models[2]->GetFileName(), Wall + "-2.ldr");
+		QCOMPARE(Models[3]->GetFileName(), Door + ".ldr");
+		QCOMPARE(static_cast<int>(Models[2]->GetPieces().size()), 2);
+
+		const std::vector<std::unique_ptr<lcPiece>>& Pieces = Models[0]->GetPieces();
+		QCOMPARE(static_cast<int>(Pieces.size()), 4);
+
+		for (size_t Index = 0; Index < 3; Index++)
+			QVERIFY(Pieces[Index]->mPieceData->IsModel() && Pieces[Index]->mPieceData->GetModel() == Models[Index + 1].get());
+
+		QVERIFY(!Pieces[3]->mPieceData->IsModel());
+	}
+}
+
+// Many models with the same name for LeoCAD don't take much time, and long names are shortened.
+void lcExchangeTests::StudioNamesSame()
+{
+	lcExchangeTestProject Test;
+	QVERIFY(Test.Load(""));
+
+	QByteArray Model = "0 FILE top\n" + lcExchangeLine(4, "w1023");
+
+	for (int Index = 0; Index < 1024; Index++)
+		Model += "0 FILE w" + QByteArray::number(Index) + "\n0 FILE " + QString(QChar(0x4e00 + Index)).toUtf8() + "\n0 FILE " + QByteArray(300, 'x') + QByteArray::number(Index) + "\n";
+
+	const lcResult<lcStudioDocument> Document = lcReadStudioFiles({ { "model.ldr", Model } });
+	QVERIFY(Document);
+	QCOMPARE(static_cast<int>(Document.value().Models.size()), 3 * 1024 + 1);
+	QCOMPARE(Document.value().Models[0].second, QByteArray(lcExchangeLine(4, "w1023.ldr")).replace("\n", "\r\n"));
+
+	std::set<std::string> Names;
+
+	for (const auto& [Name, LDraw] : Document.value().Models)
+	{
+		QVERIFY(Name.size() < LC_PIECE_NAME_LEN);
+		QVERIFY(Names.insert(lcPiecesLibrary::NormalizePieceDataName(Name.toLatin1().constData())).second);
+	}
+
+	QCOMPARE(static_cast<int>(Document.value().Report.RenamedModels.size()), LC_STUDIO_MAX_LISTED_NAMES);
+
+	// The names of unknown parts need memory, too.
+	QByteArray Unknown;
+
+	for (int Index = 0; Index <= LC_STUDIO_MAX_UNKNOWN_PARTS; Index++)
+		Unknown += lcExchangeLine(4, "u" + QByteArray::number(Index) + ".dat");
+
+	const lcResult<lcStudioDocument> TooMany = lcReadStudioFiles({ { "model.ldr", Unknown } });
+	QVERIFY(!TooMany);
+	QVERIFY2(TooMany.error().contains("more than 10000 different parts"), qPrintable(TooMany.error()));
+}
+
+// A project that was saved is an ordinary LDraw file, and must not use files of other folders because the original had their names.
+void lcExchangeTests::StudioNamesFiles()
+{
+	lcExchangeTestProject Test;
+	QVERIFY(Test.Load(""));
+	QVERIFY(QDir(Test.Directory.path()).mkpath("other") && QDir(Test.Directory.path()).mkpath("project"));
+
+	const QString SecretName = Test.Directory.filePath("other/secret.ldr");
+	QFile Secret(SecretName), File(Test.Directory.filePath("project/house.io"));
+	const QByteArray Archive = lcCreateTestArchive({ { "model.ldr", lcExchangeLine(4, "../other/secret.ldr") + lcExchangeLine(4, SecretName.toUtf8()) + lcExchangeLine(4, "s\\..\\..\\other\\secret.ldr") +
+		lcExchangeLine(4, "C:secret.ldr") + lcExchangeLine(4, "secret.txt") + lcExchangeLine(4, "missing.dat") + lcExchangeLine(4, "s\\3001s01.dat") } });
+
+	QVERIFY(Secret.open(QIODevice::WriteOnly) && Secret.write("0 Secret\n" + lcExchangeLine(4, "3001.dat")) > 0);
+	QVERIFY(File.open(QIODevice::WriteOnly) && File.write(Archive) == Archive.size());
+	Secret.close();
+	File.close();
+
+	Project Studio, Saved;
+	const QString SavedName = Test.Directory.filePath("project/saved.mpd");
+
+	QVERIFY(Studio.Load(File.fileName()));
+	QVERIFY(Studio.Save(SavedName));
+	QVERIFY(Saved.Load(SavedName));
+
+	const lcStudioImportReport* const Report = Studio.GetStudioImportReport();
+	QCOMPARE(static_cast<int>(Report->UnknownParts.size()), 6);
+	QCOMPARE(static_cast<int>(Report->RenamedModels.size()), 5);
+	QVERIFY2(Report->RenamedModels.contains("../other/secret.ldr = ---other-secret.ldr"), qPrintable(Report->RenamedModels.join(", ")));
+	QVERIFY(Report->RenamedModels.contains("C:secret.ldr = C-secret.ldr"));
+	QVERIFY(Report->RenamedModels.contains("secret.txt = secret.txt.dat"));
+
+	const QByteArray Text = lcReadExchangeFile(SavedName);
+	QVERIFY(!Text.contains("..") && !Text.contains('/') && !Text.contains("C:"));
+	QVERIFY(Text.contains(" missing.dat\r\n") && Text.contains(" s\\3001s01.dat\r\n"));
+
+	for (const Project* Current : { &Studio, &Saved })
+	{
+		QCOMPARE(static_cast<int>(Current->GetMainModel()->GetPieces().size()), 6);
+
+		for (const std::unique_ptr<lcPiece>& Piece : Current->GetMainModel()->GetPieces())
+			QVERIFY(!Piece->mPieceData->IsProject());
+	}
 }
 
 // Printed parts have the numbers of BrickLink, and the shapes of all parts are in the file.
@@ -983,14 +1126,14 @@ void lcExchangeTests::StudioCustomParts()
 	QVERIFY2(Document, Document ? "" : qPrintable(Document.error()));
 
 	const lcStudioImportReport& Report = Document.value().Report;
-	QCOMPARE(lcGetStudioModels(Document.value()), QStringList({ "main.ldr", "s-inner.dat", "fancy.dat", "-s-inner.dat", "loop.dat" }));
-	QCOMPARE(Report.CustomParts, QStringList({ "fancy.dat", "-s-inner.dat", "loop.dat" }));
+	QCOMPARE(lcGetStudioModels(Document.value()), QStringList({ "main.ldr", "s-inner.dat", "fancy.dat", "s-inner-2.dat", "loop.dat" }));
+	QCOMPARE(Report.CustomParts, QStringList({ "fancy.dat", "s-inner-2.dat", "loop.dat" }));
 	QCOMPARE(Report.ReplacedCustomParts, QStringList({ "3001.dat" }));
 	QCOMPARE(Report.UnknownParts, QStringList({ "nowhere.dat" }));
 	QCOMPARE(Report.UnknownColors, QStringList({ "9999" }));
 	QCOMPARE(Report.SkippedTextures, 1);
 	QCOMPARE(Report.SkippedEntries, QStringList({ "CustomParts/UnOfficial/parts/fancy.dat" }));
-	QCOMPARE(Document.value().Models[2].second, QByteArray("0 Fancy\r\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 -s-inner.dat\r\n"));
+	QCOMPARE(Document.value().Models[2].second, QByteArray("0 Fancy\r\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 s-inner-2.dat\r\n"));
 	QVERIFY(Document.value().Models[0].second.contains(" fancy.dat\r\n"));
 }
 

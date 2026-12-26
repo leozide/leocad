@@ -66,6 +66,10 @@ protected:
 	static bool GetReference(const QByteArray& Text, int& Position, QByteArray& Place, QByteArray& Name);
 	static QString NormalizeName(const QString& Name);
 	static QString MakePartId(const QByteArray& Name);
+	static bool HasModelExtension(const QString& Name);
+	bool AddProjectName(const QString& Name);
+	QString MakeProjectName(const QString& Name);
+	QByteArray AddUnknownPart(const QByteArray& Reference);
 	static QString MakeDisplayName(const QString& Name);
 	static void AddName(QStringList& Names, const QString& Name);
 
@@ -73,8 +77,10 @@ protected:
 	lcZipFile mZipFile;
 	std::map<QString, quint32> mEntries;
 	std::set<quint32> mUsedEntries;
-	std::map<QString, QByteArray> mModelNames; // Names of the models in the file and in the project.
-	std::set<QString> mUsedNames;              // Names of all models in the project.
+	std::map<QString, QByteArray> mModelNames;      // Names of the models in the file and in the project.
+	std::map<QString, QByteArray> mLowerModelNames; // The same in lower case, as Studio uses them.
+	std::set<QString> mUsedNames;                   // Names of all models and unknown parts in the project.
+	std::map<QString, int> mNameNumbers;            // Numbers that were added to names that are used more than once.
 	std::map<QString, QByteArray> mReferences; // Names of the parts that were already found.
 	std::map<quint32, QByteArray> mCustomParts; // Names of the parts that were already added.
 	std::vector<PendingPart> mParts;
@@ -90,6 +96,7 @@ protected:
 	quint64 mConvertedSize = 0;
 	int mLineCount = 0;
 	int mPieceCount = 0;
+	int mUnknownPartCount = 0;
 	lcStudioImportReport mReport;
 };
 
@@ -98,15 +105,87 @@ QString lcStudioReader::NormalizeName(const QString& Name)
 	return QString(Name).replace(QLatin1Char('\\'), QLatin1Char('/')).toLower();
 }
 
-// Returns a name as the project uses it.
 QString lcStudioReader::MakePartId(const QByteArray& Name)
 {
-	return NormalizeName(QString::fromLatin1(QString::fromUtf8(Name).toLatin1()));
+	return NormalizeName(QString::fromUtf8(Name));
+}
+
+bool lcStudioReader::HasModelExtension(const QString& Name)
+{
+	const QString Extension = Name.right(4).toLower();
+
+	return Extension == QLatin1String(".ldr") || Extension == QLatin1String(".mpd") || Extension == QLatin1String(".dat");
+}
+
+// Remembers a name in the project, and returns false if it's already used.
+bool lcStudioReader::AddProjectName(const QString& Name)
+{
+	// The project finds parts by their names in Latin-1, where all other characters are the same.
+	const QString Latin1Name = QString::fromLatin1(Name.toLatin1());
+	const QString Id = Latin1Name.toCaseFolded();
+
+	if (Latin1Name == Name)
+		return mUsedNames.insert(Id).second;
+
+	// A saved project is also read with the complete names, without upper and lower case.
+	const QString CompleteId = Name.toCaseFolded();
+
+	if (mUsedNames.count(Id) || mUsedNames.count(CompleteId))
+		return false;
+
+	mUsedNames.insert(Id);
+	mUsedNames.insert(CompleteId);
+
+	return true;
+}
+
+// Returns a name for a model that no other one has. The project must not find another file or part with it.
+QString lcStudioReader::MakeProjectName(const QString& Name)
+{
+	constexpr int MaxLength = LC_PIECE_NAME_LEN - 1;
+	QString PlainName = Name;
+
+	for (QChar& Character : PlainName)
+		if (Character == QLatin1Char('/') || Character == QLatin1Char('\\') || Character == QLatin1Char(':') || (Character.unicode() < 256 && !Character.isPrint()) || Character.category() == QChar::Separator_Line || Character.category() == QChar::Separator_Paragraph)
+			Character = QLatin1Char('-');
+
+	PlainName.replace(QLatin1String(".."), QLatin1String("--"));
+
+	if (!HasModelExtension(PlainName))
+		PlainName += QLatin1String(".dat");
+
+	const QString Extension = PlainName.right(4);
+	const QString BaseName = PlainName.left(PlainName.size() - 4).trimmed();
+	const auto MakeName = [&BaseName, &Extension](const QString& Suffix)
+	{
+		QString Base = BaseName.left(MaxLength - Extension.size() - Suffix.size());
+
+		if (!Base.isEmpty() && Base.at(Base.size() - 1).isHighSurrogate())
+			Base.chop(1);
+
+		return Base + Suffix + Extension;
+	};
+
+	QString ProjectName = MakeName(QString());
+	const QByteArray LibraryName = NormalizeName(ProjectName).toLatin1();
+	lcPiecesLibrary* const Library = lcGetPiecesLibrary();
+
+	if (BaseName.isEmpty() || Library->FindPieceData(LibraryName.constData(), nullptr) || Library->FindPrimitive(LibraryName.toUpper().constData()) || !AddProjectName(ProjectName))
+	{
+		// Many names can become the same one, so don't try all numbers again.
+		int& Number = mNameNumbers.emplace(ProjectName.toCaseFolded(), 1).first->second;
+
+		do
+			ProjectName = MakeName(QLatin1Char('-') + QString::number(++Number));
+		while (!AddProjectName(ProjectName));
+	}
+
+	return ProjectName;
 }
 
 QString lcStudioReader::MakeDisplayName(const QString& Name)
 {
-	QString DisplayName = Name;
+	QString DisplayName = Name.size() < LC_PIECE_NAME_LEN * 2 ? Name : Name.left(LC_PIECE_NAME_LEN) + QLatin1String("...");
 
 	for (QChar& Character : DisplayName)
 		if (!Character.isPrint())
@@ -281,15 +360,29 @@ std::optional<quint32> lcStudioReader::FindCustomPart(const QString& Path) const
 QByteArray lcStudioReader::AddPart(const QString& Name, std::optional<quint32> FileIndex, const QByteArray& Text, QStringList& Names)
 {
 	// Models have no folders.
-	QString ModelName = QString(Name).replace(QLatin1Char('/'), QLatin1Char('-'));
-
-	while (mModelNames.count(ModelName) || !mUsedNames.insert(ModelName).second)
-		ModelName.prepend(QLatin1Char('-'));
+	const QString ModelName = MakeProjectName(Name);
 
 	mParts.push_back(PendingPart{ ModelName, FileIndex, Text });
 	AddName(Names, ModelName);
 
 	return ModelName.toUtf8();
+}
+
+// Returns the name of a placeholder for a part that nothing is known about. When the project is saved and opened again, LeoCAD looks for it in the library and in the folder of the project.
+QByteArray lcStudioReader::AddUnknownPart(const QByteArray& Reference)
+{
+	const QString Name = QString::fromUtf8(Reference);
+	const QString ProjectName = MakeProjectName(Name);
+
+	AddName(mReport.UnknownParts, Name);
+	mUnknownPartCount++;
+
+	if (ProjectName == Name)
+		return Reference;
+
+	AddName(mReport.RenamedModels, Name + QLatin1String(" = ") + ProjectName);
+
+	return ProjectName.toUtf8();
 }
 
 // Finds a part of the library with a number of BrickLink. Only numbers of a single part are used.
@@ -427,11 +520,16 @@ lcStudioReader::ModelCopy* lcStudioReader::FindCopy(const QString& Name)
 // Returns the name that a model or a part has in the project, and remembers parts of the file that have to be read.
 QByteArray lcStudioReader::ConvertReference(const QByteArray& Reference)
 {
-	const QString Name = MakePartId(Reference);
-	const auto ModelIt = mModelNames.find(Name);
+	const auto ModelIt = mModelNames.find(QString::fromUtf8(Reference));
 
 	if (ModelIt != mModelNames.end())
 		return ModelIt->second;
+
+	const QString Name = MakePartId(Reference);
+	const auto LowerModelIt = mLowerModelNames.find(Name);
+
+	if (LowerModelIt != mLowerModelNames.end())
+		return LowerModelIt->second;
 
 	const auto [ReferenceIt, Inserted] = mReferences.emplace(Name, Reference);
 
@@ -502,9 +600,9 @@ QByteArray lcStudioReader::ConvertReference(const QByteArray& Reference)
 		}
 	}
 
-	AddName(mReport.UnknownParts, QString::fromUtf8(Reference));
+	ReferenceIt->second = AddUnknownPart(Reference);
 
-	return Reference;
+	return ReferenceIt->second;
 }
 
 // The copies have the color numbers of BrickLink, and negative ones for colors that BrickLink doesn't have.
@@ -640,6 +738,9 @@ lcResult<QByteArray> lcStudioReader::ConvertModel(const QByteArray& Text, bool I
 			else
 				Model += Line.mid(ColorEnd) + "\r\n";
 
+			if (mUnknownPartCount > LC_STUDIO_MAX_UNKNOWN_PARTS)
+				return lcUnexpected(tr("The file has more than %1 different parts that are not in the parts library.").arg(LC_STUDIO_MAX_UNKNOWN_PARTS));
+
 			continue;
 		}
 
@@ -723,36 +824,39 @@ lcResult<lcStudioDocument> lcStudioReader::Read(const QString& ModelName, bool R
 
 	for (Block& Model : MainBlocks.value())
 	{
-		const QString Id = MakePartId(Model.Name.toUtf8());
 		QString Name = RenameMainModel && Blocks.empty() ? ModelName : Model.Name;
 
 		// Studio uses the name of the file for the main model, and names without an extension for the others.
 		if (Name.endsWith(QLatin1String(".io"), Qt::CaseInsensitive))
 			Name.chop(3);
 
-		const QString Extension = Name.right(4).toLower();
-
-		if (Extension != QLatin1String(".ldr") && Extension != QLatin1String(".mpd") && Extension != QLatin1String(".dat"))
+		if (!HasModelExtension(Name))
 			Name += QLatin1String(".ldr");
 
-		if (Model.Name.isEmpty() || Name.length() >= LC_PIECE_NAME_LEN - 4 || mModelNames.count(Id))
+		if (Model.Name.isEmpty() || mModelNames.count(Model.Name))
 		{
 			AddName(mReport.SkippedBlocks, Model.Name);
 			continue;
 		}
 
-		const QString BaseName = Name.left(Name.size() - 4);
+		const QString ProjectName = MakeProjectName(Name);
+		const QString Id = MakePartId(Model.Name.toUtf8());
 
-		for (int Number = 2; !mUsedNames.insert(MakePartId(Name.toUtf8())).second; Number++)
-			Name = BaseName + QLatin1Char('-') + QString::number(Number) + Name.right(4);
+		if (ProjectName != Name)
+			AddName(mReport.RenamedModels, Model.Name + QLatin1String(" = ") + ProjectName);
 
 		if (Blocks.empty())
 			mMainName = Id;
 
-		mModelNames.emplace(Id, Name.toUtf8());
-		Model.Name = Name;
+		mModelNames.emplace(Model.Name, ProjectName.toUtf8());
+		mLowerModelNames.emplace(Id, ProjectName.toUtf8());
+		Model.Name = ProjectName;
 		Blocks.push_back(std::move(Model));
 	}
+
+	// References can also have the extension that the file doesn't have.
+	for (const Block& Model : Blocks)
+		mLowerModelNames.emplace(MakePartId(Model.Name.toUtf8()), Model.Name.toUtf8());
 
 	const auto AddModel = [this, &Document](const QString& Name, const QByteArray& Text, bool IsCopy)
 	{
@@ -830,6 +934,9 @@ QStringList lcStudioImportReport::GetWarnings() const
 	if (!CustomParts.isEmpty())
 		Warnings.append(QCoreApplication::translate("lcStudioReader", "These custom parts are models of the project now: %1").arg(Join(CustomParts)));
 
+	if (!RenamedModels.isEmpty())
+		Warnings.append(QCoreApplication::translate("lcStudioReader", "These models and unknown parts have another name in the project, because the one in the file is used twice, is a path or is too long: %1").arg(Join(RenamedModels)));
+
 	if (!CopiedParts.isEmpty())
 		Warnings.append(QCoreApplication::translate("lcStudioReader", "These parts are not in the parts library. The shapes that the file has are models of the project now: %1").arg(Join(CopiedParts)));
 
@@ -846,7 +953,7 @@ QStringList lcStudioImportReport::GetWarnings() const
 		Warnings.append(QCoreApplication::translate("lcStudioReader", "Lines with textures from other files that were left out: %1").arg(SkippedTextureLines));
 
 	if (!SkippedBlocks.isEmpty())
-		Warnings.append(QCoreApplication::translate("lcStudioReader", "Embedded data and models without their own name that were left out: %1").arg(Join(SkippedBlocks)));
+		Warnings.append(QCoreApplication::translate("lcStudioReader", "Embedded data, and models without a name or with the same name as another one, that were left out: %1").arg(Join(SkippedBlocks)));
 
 	if (!LostEntries.isEmpty())
 		Warnings.append(QCoreApplication::translate("lcStudioReader", "These parts of the file, such as instructions of BrickLink Studio, were left out: %1").arg(Join(LostEntries)));

@@ -250,6 +250,11 @@ std::string lcPiecesLibrary::NormalizePieceDataName(const char* PieceName)
 	return lcPieceManager::NormalizePieceDataName(PieceName);
 }
 
+bool lcPiecesLibrary::IsPlainFileName(const QString& Name)
+{
+	return !Name.contains(QLatin1Char('/')) && !Name.contains(QLatin1Char('\\')) && !Name.contains(QLatin1Char(':')) && !Name.contains(QLatin1String(".."));
+}
+
 lcPieceDataRef lcPiecesLibrary::AcquireModelPieceData(const char* PieceName, Project* Project, bool& Reused)
 {
 	lcPieceData* PieceData = mPieceManager->AcquireModelPieceData(PieceName, Project, Reused);

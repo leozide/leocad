@@ -20,12 +20,6 @@ static bool lcMcpModelExists(const QString& Name)
 	return PieceData && PieceData->IsModel();
 }
 
-// Returns true if a name can't be the path of a file in another folder, on any system.
-static bool lcMcpIsPlainName(const QString& Name)
-{
-	return !Name.contains(QLatin1Char('/')) && !Name.contains(QLatin1Char('\\')) && !Name.contains(QLatin1Char(':')) && !Name.contains(QLatin1String(".."));
-}
-
 static QString lcMcpCheckModelName(const QString& Name)
 {
 	if (Name.trimmed() != Name || Name.length() < 5 || lcMcpHasControlCharacters(Name) || std::any_of(Name.begin(), Name.end(), [](QChar Character) { return Character.unicode() > 255; }))
@@ -37,7 +31,7 @@ static QString lcMcpCheckModelName(const QString& Name)
 	if (lcMcpModelExists(Name))
 		return QString();
 
-	if (!lcMcpIsPlainName(Name))
+	if (!lcPiecesLibrary::IsPlainFileName(Name))
 		return QString::fromLatin1("Invalid model name '%1', it can't be a path.").arg(Name);
 
 	const lcPieceData* PieceData = lcGetPiecesLibrary()->FindPieceData(Name.toLatin1().constData(), lcGetActiveProject());
@@ -73,7 +67,7 @@ QString lcMcpCheckReference(const QString& Name)
 		return QString::fromLatin1("'%1' is a file outside of the project, only parts of the library and models of the project can be used.").arg(Name);
 
 	// Anything else becomes a placeholder, for a model that is created later or for a part that is missing in the library.
-	if (!lcMcpIsPlainName(Name) || !lcMcpGetModelExtensions().contains(QFileInfo(Name).suffix(), Qt::CaseInsensitive))
+	if (!lcPiecesLibrary::IsPlainFileName(Name) || !lcMcpGetModelExtensions().contains(QFileInfo(Name).suffix(), Qt::CaseInsensitive))
 		return QString::fromLatin1("'%1' is not the name of a part or model, paths to other files can't be used.").arg(Name);
 
 	return QString();

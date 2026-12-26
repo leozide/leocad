@@ -163,6 +163,9 @@ public:
 	// Normalizes case and slashes, preserving the piece name length limit.
 	static std::string NormalizePieceDataName(const char* PieceName);
 
+	// Returns true if a name can't be the path of a file in another folder, on any system.
+	static bool IsPlainFileName(const QString& Name);
+
 	// Returns a borrowed project identity, falling back to the library. No I/O or creation.
 	lcPieceData* FindPieceData(const char* PieceName, Project* Project);
 

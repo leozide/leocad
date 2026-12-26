@@ -46,10 +46,9 @@ Acceptance runs (numbers in `tools/mcp/README.md`, pictures in `build/frankfurt/
 - **Frankfurt: 10,000,000 pieces in 5,107 models**, in over MCP in about 4 minutes, saved (479 MB), reopened
   with the same count, both Qt versions; part lines identical to the export; 0 overlaps; one field read
   back by GlowBricks without loss; pictures in full colour with the edge option.
-- **Not met: shown in acceptable time.** With software OpenGL a frame of 10 M pieces takes over a minute
-  (`lcScene::DrawOpaqueMeshes`, sort in `lcScene::End`), about 16 minutes from open until LeoCAD answers.
-  Needs a renderer change (batching per submodel, culling, no redraw during import): **waits for the user's
-  decision**, after one measurement on a real graphics card.
+- Not met there: shown in acceptable time. With software OpenGL a frame of 10 M pieces took over a minute, and about 16 minutes from open until
+  LeoCAD answered. **Done since then**, see [large-models.md](large-models.md): a frame of the park takes 0.6 to 1.1 s with software OpenGL
+  and 0.06 to 0.4 s on a graphics card, and LeoCAD answers 4 s after opening it. Projects with 50,000 pieces in one model without submodels are still drawn piece by piece.
 - Weak spot: the connection data has nothing for the underside of most plates, so `check_model` reports
   "hold not checked" for most pieces of a plate model; the grid check script covers that gap.
 

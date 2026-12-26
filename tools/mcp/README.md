@@ -101,6 +101,10 @@ tools/mcp/bench.py --binary qt6=build/release/leocad --library library.bin --out
 - The JSON file has more than the table: memory after each phase and the samples. The samples stop
   LeoCAD for a moment, use `--no-samples` for exact times. They also need a LeoCAD that all programs of the user can debug, the
   other scripts never start it like that.
+- The phases `window`, `orbit`, `orbit_near` and `click` open the window of LeoCAD in its X server and use the mouse: they turn the camera
+  around the whole model and around a closer part of it, then click on a piece. LeoCAD writes the time of each frame to the file in the
+  `LEOCAD_FRAME_LOG` environment variable, that's where `view_frames` and `slowest_frame` of the other phases are from too.
+- `--window` only measures opening a project, the window, a snapshot and an edit.
 
 "Until it answers after that" is the time until a `ping` is answered right away again, because LeoCAD updates
 its window after the call. The largest nested project needs about 9 GB of memory for LeoCAD, and about
@@ -246,8 +250,68 @@ the pieces only once and sorts them, and the times of these phases are linear. T
   work. With software OpenGL each change of the view takes 7 s, so the window can't be used, and a picture takes 27 s.
 - **10 million pieces**: import (4 minutes), save (up to 50 s) and opening (6 minutes, and 9 more for the window) finish and need 8.5 GB of
   memory. Each frame takes more than a minute and a picture nearly 5, so this isn't usable for more than building a file.
-- In both cases drawing is what's in the way: one draw call for each piece, and more frames than needed. How much
-  a graphics card helps wasn't measured.
+- In both cases drawing is what's in the way: one draw call for each piece, and more frames than needed. This has changed since then, see below.
+
+### After the renderer for large projects
+
+2026-12-26, before: commit 9b894c1a, after: commit 265b599a, same machine, 800x600 pixels. [docs/large-models.md](../../docs/large-models.md) describes the
+change. All data is in `bench-renderer.json`. These times are for a window with the whole model in its view. The older tables were measured with
+the camera of a new project, which only sees a part of it, so an edit was faster there.
+
+Software OpenGL:
+
+| Seconds, Qt 5 / Qt 6 | nested, 100,000, before | after | nested, 1,000,000, before | after | nested, 10,000,000, after |
+|---|---|---|---|---|---|
+| Frame while the camera turns, median | 2.8 / 2.8 | 0.014 / 0.014 | 25 / 25 | 0.014 / 0.015 | 0.058 / 0.057 |
+| - draw calls | 300,005 | 55 | 3,000,005 | 505 | 5,005 |
+| Frame with a closer camera, median | 2.8 / 2.8 | 0.052 / 0.054 | 25 / 25 | 0.020 / 0.022 | 0.078 / 0.077 |
+| - draw calls | 300,005 | 3,426 | 3,000,005 | 505 | 4,997 |
+| Click on a piece, until it's selected and drawn | 13 / 13 | 0.72 / 0.82 | 31 / 58 | 0.30 / 0.27 | 0.17 / 0.13 |
+| `open_project` | 3.5 / 3.5 | 0.63 / 0.65 | 31 / 32 | 5.5 / 5.5 | 53 / 54 |
+| Until it answers after that | 5.5 / 5.5 | 0.0 / 0.0 | 49 / 50 | 0.68 / 0.70 | 5.3 / 5.3 |
+| `edit_model`, add a piece | 7.8 / 7.8 | 0.32 / 0.39 | 30 / 31 | 0.10 / 0.09 | 0.27 / 0.27 |
+| `undo` | 7.9 / 7.8 | 0.27 / 0.31 | 31 / 31 | 0.19 / 0.17 | 0.43 / 0.44 |
+| `get_snapshot` | 1.5 / 1.5 | 0.10 / 0.09 | 13 / 13 | 0.12 / 0.14 | 0.30 / 0.28 |
+| Peak memory in MB | 677 / 690 | 589 / 609 | 1306 / 1329 | 1098 / 1126 | 6380 / 6459 |
+
+- The slowest single frame of a turning camera takes 0.03 s with up to 1 million pieces and 0.11 s with 10 million, and with a closer camera up to 0.15 s, because sections
+  need new geometry.
+- 100,000 pieces are slower than 1 million in some rows because the camera is closer, so more of them are drawn piece by piece.
+- 10 million pieces were not measured again before the change, each frame would take about 4 minutes. The tables above have 81 to 87 s for `edit_model`, 280 s for `get_snapshot`, 340 to
+  360 s for `open_project`, 520 s until it answers after that, and 8.4 GB.
+- All of this is from `bench.py --window`. The complete benchmark, `after-qt5` and `after-qt6` in the file, also has the import: 14 s with 1 million and 143 s with 10 million pieces
+  instead of 22 and 230 to 250 s, and LeoCAD answers less than a second after it. The root takes 0.06 s and 0.16 s instead of 7 and 70 s. `check_model` has the largest peak, 8.1 GB with 10 million pieces.
+- The first edit after `save_project` takes longer, 2.5 s with 10 million pieces, because LeoCAD reads the saved file to find out if another program changed it
+  (`Project::CheckForFileChanges`).
+- An edit draws one frame. Opening a project draws one that creates the simplified geometry (1 s with 10 million pieces), and one or two cheap ones
+  when the pictures of the parts list are ready.
+
+Flat projects have all pieces in the model that is edited, and these are still drawn piece by piece:
+
+| Seconds, Qt 5 / Qt 6 | flat, 50,000, after | flat, 200,000, before | after |
+|---|---|---|---|
+| Frame while the camera turns, median | 0.68 / 0.68 | 5.3 / 5.2 | 2.6 / 2.6 |
+| - draw calls | 50,005 | 600,005 | 200,005 |
+| Click on a piece | 0.74 / 0.84 | 11 / 11 | 5.5 / 5.5 |
+| `open_project` | 1.1 / 1.2 | 7.0 / 7.1 | 4.3 / 4.4 |
+| Until it answers after that | 1.4 / 1.4 | 10 / 10 | 5.3 / 5.4 |
+| `edit_model`, add a piece | 0.84 / 0.86 | 5.6 / 5.6 | 3.0 / 3.1 |
+| `get_snapshot` | 0.76 / 0.82 | 2.8 / 2.8 | 2.7 / 2.7 |
+
+A graphics card, the one in the processor (Mesa, Intel Graphics, Panther Lake). It was measured without a window on the desktop: LeoCAD ran under Xvfb, and a
+small library that isn't in the repository gave Qt an off-screen EGL surface of the card instead of the one of the X server. Nothing waits
+for the screen, so these are not the times that a monitor shows. Medians of 12 frames, nested projects with Qt 6:
+
+| Seconds | 1,000,000, before | after | 10,000,000, after |
+|---|---|---|---|
+| Frame while the camera turns | 0.68 | 0.01 to 0.025 | 0.033 |
+| Click on a piece | 2.0 | 0.05 | 0.05 |
+| `open_project` | 10.3 | 5.5 | 54 |
+| Until it answers after that | 4.7 | 0.3 | 2.9 |
+| `edit_model`, add a piece | 1.2 | 0.08 | 0.36 |
+| `get_snapshot` | 0.90 | 0.09 | 0.22 |
+
+100,000 pieces take 5 ms for a frame, and 9 to 22 ms if the camera is so close that 35,722 draw calls are needed.
 
 ### Checking a model
 
@@ -328,4 +392,30 @@ submodels got their limits: the saved file and the result of the check are the s
 - `grid_check.py` finds no overlaps either, and nothing loose in the town. It reports 2,546 parts of the ships, a tram and a train as loose, because they stand on tiles without studs.
   It doesn't check the plane and the balloon, which are between the studs of the town.
 - The pictures of the whole park have the right colors and buildings without edge lines, which is what `get_snapshot` does by itself for a model of this size. With them it's a dark shape.
-- The window can't be used at this size: with software OpenGL one frame takes more than a minute, and LeoCAD draws several of them after the project was opened.
+- The window couldn't be used at this size: with software OpenGL one frame took more than a minute, and LeoCAD drew several of them after the project was opened.
+
+The same park with the [renderer for large projects](#after-the-renderer-for-large-projects), 2026-12-26, commit 265b599a. The part of the window and the pictures were measured
+again after "Keep the simplified models that other views need", with Qt 6. The window has 800x600 pixels.
+
+| Seconds | Software OpenGL, Qt 5 / Qt 6 | Graphics card, Qt 6 |
+|---|---|---|
+| Import: all `put_model` calls | 139 / 142 | |
+| - of these the root, which draws the window | 0.69 / 0.70 | |
+| Until it answers after that | 4.0 / 4.0 | |
+| `save_project` | 20 / 22 | |
+| `check_model` | 25 / 25 | |
+| New start, `open_project` | 61 / 59 | 63 |
+| Until it answers after that | 4.0 / 4.0 | 3.4 |
+| Frame while the camera turns, the whole park | 0.57 / 0.57 | 0.14 |
+| Frame while the camera flies into the town | - / 0.45 to 1.1 | 0.06 to 0.4 |
+| First frame of a place that wasn't seen from near before | - / up to 5 | up to 3.6 |
+| Click on a building, until its field is selected and drawn | - / 1.8 | 0.56 |
+| `edit_model`, add a piece | - / 1.0 | 0.48 |
+| `get_snapshot`, 800x600, if most of the geometry is there | - / 1.2 | 0.70 |
+| `get_snapshot`, if it isn't there | 6.6 / 9.8 | 6.0 |
+| Peak memory in MB | 8376 / 8593 | 6708 |
+
+- A real town takes about 10 times as long as the synthetic projects with the same number of pieces. Those are flat blocks with few visible faces, while the houses have
+  windows, roofs and trees, so the simplified geometry of the town is much larger.
+- The result of `check_model` is the same as before, and Qt 5 and Qt 6 save the same file.
+- The pictures of the park show the colors, houses, windows and trees without studs and lines.

@@ -364,7 +364,7 @@ class Scenario:
                 window.move(x + moves * 8, y + moves % 2 * 4)
 
                 try:
-                    drawn = window.wait_for_frame(min(5, deadline - time.monotonic()) if steps and max(steps) < 1 else deadline - time.monotonic())
+                    drawn = window.wait_for_frame(min(5 + 4 * max(steps, default=self.options.limit), deadline - time.monotonic()))
                 except ToolError:
                     # LeoCAD can draw a single frame for two moves of the mouse.
                     if self.app.stop_reason or not steps or time.monotonic() >= deadline:

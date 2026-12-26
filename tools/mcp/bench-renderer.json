@@ -1,0 +1,2623 @@
+{
+ "date": "2026-12-26",
+ "machine": {
+  "cpu": "Intel(R) Core(TM) Ultra 5 335",
+  "threads": 8,
+  "memory_gb": 30,
+  "system": "Linux-7.0.0-48-generic-x86_64-with-glibc2.43",
+  "opengl": "software (Mesa under Xvfb, LIBGL_ALWAYS_SOFTWARE)"
+ },
+ "seed": 20261225,
+ "section_pieces": 2000,
+ "phase_limit_seconds": 1200,
+ "results": [
+  {
+   "binary": "before-qt5",
+   "kind": "nested",
+   "pieces": 100000,
+   "phases": {
+    "reopen": {
+     "seconds": 3.477676157010137,
+     "start_seconds": 0.7478541279997444,
+     "peak_mb": 441,
+     "current_mb": 441,
+     "view_frames": 2,
+     "slowest_frame": 2.643476245
+    },
+    "reopen_settle": {
+     "seconds": 5.472358482002164,
+     "longest_wait": 5.472322275003535,
+     "peak_mb": 463,
+     "current_mb": 463,
+     "view_frames": 2,
+     "slowest_frame": 2.740979727
+    },
+    "window": {
+     "seconds": 14.329363374010427,
+     "peak_mb": 491,
+     "current_mb": 491,
+     "view_frames": 2,
+     "slowest_frame": 2.7877426529999996
+    },
+    "orbit": {
+     "seconds": 2.7861446259999996,
+     "max": 2.7928466210000003,
+     "step": 2.7938394939992577,
+     "max_step": 2.8071192180068465,
+     "view_frames": 11,
+     "draw_calls": 300005,
+     "slowest_frame": 2.7928466210000003,
+     "peak_mb": 492,
+     "current_mb": 492
+    },
+    "orbit_near": {
+     "seconds": 2.8155134189999997,
+     "max": 2.853956771,
+     "step": 2.823227566012065,
+     "max_step": 2.8693834710138617,
+     "view_frames": 11,
+     "draw_calls": 300005,
+     "slowest_frame": 2.853956771,
+     "peak_mb": 493,
+     "current_mb": 493
+    },
+    "click": {
+     "seconds": 13.118578080000589,
+     "peak_mb": 604,
+     "current_mb": 601,
+     "view_frames": 1,
+     "slowest_frame": 5.106034621
+    },
+    "snapshot": {
+     "seconds": 1.4577979540044907,
+     "peak_mb": 621,
+     "current_mb": 621
+    },
+    "edit": {
+     "seconds": 7.827472149991081,
+     "answers_after": 0.0,
+     "peak_mb": 677,
+     "current_mb": 677,
+     "view_frames": 1,
+     "slowest_frame": 5.170786299
+    },
+    "undo": {
+     "seconds": 7.874509090994252,
+     "answers_after": 0.0,
+     "peak_mb": 677,
+     "current_mb": 677,
+     "view_frames": 1,
+     "slowest_frame": 5.132290184
+    }
+   }
+  },
+  {
+   "binary": "before-qt6",
+   "kind": "nested",
+   "pieces": 100000,
+   "phases": {
+    "reopen": {
+     "seconds": 3.4853158879996045,
+     "start_seconds": 0.8261279869911959,
+     "peak_mb": 458,
+     "current_mb": 458,
+     "view_frames": 2,
+     "slowest_frame": 2.6354101649999997
+    },
+    "reopen_settle": {
+     "seconds": 5.482645520998631,
+     "longest_wait": 5.482615465007257,
+     "peak_mb": 458,
+     "current_mb": 458,
+     "view_frames": 2,
+     "slowest_frame": 2.7353774950000003
+    },
+    "window": {
+     "seconds": 14.248227896008757,
+     "peak_mb": 471,
+     "current_mb": 471,
+     "view_frames": 2,
+     "slowest_frame": 2.766781644
+    },
+    "orbit": {
+     "seconds": 2.768265262,
+     "max": 2.790932327,
+     "step": 2.7768860820069676,
+     "max_step": 2.807544240000425,
+     "view_frames": 11,
+     "draw_calls": 300005,
+     "slowest_frame": 2.790932327,
+     "peak_mb": 471,
+     "current_mb": 471
+    },
+    "orbit_near": {
+     "seconds": 2.792528694,
+     "max": 2.839011407,
+     "step": 2.8004146539897192,
+     "max_step": 2.8545500280015403,
+     "view_frames": 11,
+     "draw_calls": 300005,
+     "slowest_frame": 2.839011407,
+     "peak_mb": 489,
+     "current_mb": 489
+    },
+    "click": {
+     "seconds": 12.977140474991756,
+     "peak_mb": 586,
+     "current_mb": 586,
+     "view_frames": 1,
+     "slowest_frame": 5.062026207
+    },
+    "snapshot": {
+     "seconds": 1.4511108549922938,
+     "peak_mb": 606,
+     "current_mb": 606
+    },
+    "edit": {
+     "seconds": 7.810030530003132,
+     "answers_after": 0.0,
+     "peak_mb": 690,
+     "current_mb": 690,
+     "view_frames": 1,
+     "slowest_frame": 5.167704851000001
+    },
+    "undo": {
+     "seconds": 7.7896083619998535,
+     "answers_after": 0.0,
+     "peak_mb": 690,
+     "current_mb": 690,
+     "view_frames": 1,
+     "slowest_frame": 5.093522301
+    }
+   }
+  },
+  {
+   "binary": "before-qt5",
+   "kind": "flat",
+   "pieces": 200000,
+   "phases": {
+    "reopen": {
+     "seconds": 6.991080584994052,
+     "start_seconds": 0.7914499080070527,
+     "peak_mb": 642,
+     "current_mb": 642,
+     "view_frames": 2,
+     "slowest_frame": 4.957328525
+    },
+    "reopen_settle": {
+     "seconds": 10.292399424011819,
+     "longest_wait": 10.29236135899555,
+     "peak_mb": 672,
+     "current_mb": 672,
+     "view_frames": 2,
+     "slowest_frame": 5.086585401000001
+    },
+    "window": {
+     "seconds": 24.367816996993497,
+     "peak_mb": 692,
+     "current_mb": 692,
+     "view_frames": 2,
+     "slowest_frame": 5.221819443999999
+    },
+    "orbit": {
+     "seconds": 5.2527652535,
+     "max": 5.271619579,
+     "step": 5.2657218739987,
+     "max_step": 5.299515575010446,
+     "view_frames": 6,
+     "draw_calls": 600005.0,
+     "slowest_frame": 5.271619579,
+     "peak_mb": 691,
+     "current_mb": 688
+    },
+    "orbit_near": {
+     "seconds": 4.918002894,
+     "max": 4.970059752999999,
+     "step": 4.9298905480100075,
+     "max_step": 4.997617506000097,
+     "view_frames": 7,
+     "draw_calls": 600005,
+     "slowest_frame": 4.970059752999999,
+     "peak_mb": 691,
+     "current_mb": 689
+    },
+    "click": {
+     "seconds": 10.646152012996026,
+     "peak_mb": 691,
+     "current_mb": 690,
+     "view_frames": 1,
+     "slowest_frame": 4.936643205
+    },
+    "snapshot": {
+     "seconds": 2.767001970001729,
+     "peak_mb": 722,
+     "current_mb": 722
+    },
+    "edit": {
+     "seconds": 5.599040428001899,
+     "answers_after": 0.0,
+     "peak_mb": 812,
+     "current_mb": 753,
+     "view_frames": 1,
+     "slowest_frame": 4.944135013
+    },
+    "undo": {
+     "seconds": 5.763319352001417,
+     "answers_after": 0.0,
+     "peak_mb": 812,
+     "current_mb": 752,
+     "view_frames": 1,
+     "slowest_frame": 4.923366595
+    },
+    "insert_step": {
+     "seconds": 5.840407195006264,
+     "peak_mb": 888,
+     "current_mb": 843,
+     "view_frames": 1,
+     "slowest_frame": 4.89851669
+    },
+    "undo_step": {
+     "seconds": 10.282169625992537,
+     "peak_mb": 888,
+     "current_mb": 845,
+     "view_frames": 1,
+     "slowest_frame": 4.956526803
+    },
+    "change_step": {
+     "seconds": 5.652606048010057,
+     "moved": 40000,
+     "peak_mb": 936,
+     "current_mb": 769,
+     "view_frames": 2,
+     "slowest_frame": 4.9556958269999996
+    },
+    "undo_change": {
+     "seconds": 6.660051769998972,
+     "peak_mb": 936,
+     "current_mb": 769,
+     "view_frames": 1,
+     "slowest_frame": 4.960267489
+    }
+   }
+  },
+  {
+   "binary": "before-qt6",
+   "kind": "flat",
+   "pieces": 200000,
+   "phases": {
+    "reopen": {
+     "seconds": 7.0983425000013085,
+     "start_seconds": 0.8065905450057471,
+     "peak_mb": 693,
+     "current_mb": 693,
+     "view_frames": 2,
+     "slowest_frame": 4.944698011000001
+    },
+    "reopen_settle": {
+     "seconds": 10.406719739999971,
+     "longest_wait": 10.40668339599506,
+     "peak_mb": 718,
+     "current_mb": 718,
+     "view_frames": 2,
+     "slowest_frame": 5.115742336
+    },
+    "window": {
+     "seconds": 24.30740407500707,
+     "peak_mb": 733,
+     "current_mb": 733,
+     "view_frames": 2,
+     "slowest_frame": 5.192690111
+    },
+    "orbit": {
+     "seconds": 5.232626940499999,
+     "max": 5.279539735999999,
+     "step": 5.245305959004327,
+     "max_step": 5.305148960003862,
+     "view_frames": 6,
+     "draw_calls": 600005.0,
+     "slowest_frame": 5.279539735999999,
+     "peak_mb": 743,
+     "current_mb": 743
+    },
+    "orbit_near": {
+     "seconds": 4.8775243790000005,
+     "max": 4.906516952,
+     "step": 4.889809475993388,
+     "max_step": 4.918640887000947,
+     "view_frames": 7,
+     "draw_calls": 600005,
+     "slowest_frame": 4.906516952,
+     "peak_mb": 747,
+     "current_mb": 747
+    },
+    "click": {
+     "seconds": 10.685780316998716,
+     "peak_mb": 770,
+     "current_mb": 770,
+     "view_frames": 1,
+     "slowest_frame": 4.917486978
+    },
+    "snapshot": {
+     "seconds": 2.7711849870102014,
+     "peak_mb": 799,
+     "current_mb": 799
+    },
+    "edit": {
+     "seconds": 5.617999542999314,
+     "answers_after": 0.0,
+     "peak_mb": 896,
+     "current_mb": 807,
+     "view_frames": 1,
+     "slowest_frame": 4.897080806
+    },
+    "undo": {
+     "seconds": 5.800310581995291,
+     "answers_after": 0.0,
+     "peak_mb": 896,
+     "current_mb": 807,
+     "view_frames": 1,
+     "slowest_frame": 4.912888971
+    },
+    "insert_step": {
+     "seconds": 5.901322210993385,
+     "peak_mb": 952,
+     "current_mb": 905,
+     "view_frames": 1,
+     "slowest_frame": 4.905063696999999
+    },
+    "undo_step": {
+     "seconds": 9.528092936001485,
+     "peak_mb": 952,
+     "current_mb": 905,
+     "view_frames": 1,
+     "slowest_frame": 4.908726709
+    },
+    "change_step": {
+     "seconds": 5.72328498699062,
+     "moved": 40000,
+     "peak_mb": 1001,
+     "current_mb": 836,
+     "view_frames": 1,
+     "slowest_frame": 4.89895794
+    },
+    "undo_change": {
+     "seconds": 6.603970550000668,
+     "peak_mb": 1001,
+     "current_mb": 836,
+     "view_frames": 1,
+     "slowest_frame": 4.911146209000001
+    }
+   }
+  },
+  {
+   "binary": "before-qt5",
+   "kind": "nested",
+   "pieces": 1000000,
+   "phases": {
+    "reopen": {
+     "seconds": 31.358427714993013,
+     "start_seconds": 0.7571576710033696,
+     "peak_mb": 1105,
+     "current_mb": 1061,
+     "view_frames": 2,
+     "slowest_frame": 23.632190927
+    },
+    "reopen_settle": {
+     "seconds": 49.28690449599526,
+     "longest_wait": 48.87577009398956,
+     "peak_mb": 1105,
+     "current_mb": 1092,
+     "view_frames": 2,
+     "slowest_frame": 24.510724122
+    },
+    "window": {
+     "seconds": 103.20541841399972,
+     "peak_mb": 1106,
+     "current_mb": 1106,
+     "view_frames": 2,
+     "slowest_frame": 24.856312225999996
+    },
+    "orbit": {
+     "seconds": 24.925825234,
+     "max": 24.962877968,
+     "step": 24.975243646011222,
+     "max_step": 25.099530893014162,
+     "view_frames": 3,
+     "draw_calls": 3000005,
+     "slowest_frame": 24.962877968,
+     "peak_mb": 1107,
+     "current_mb": 1107
+    },
+    "orbit_near": {
+     "seconds": 24.851071220999998,
+     "max": 24.856530363999997,
+     "step": 24.906394743011333,
+     "max_step": 24.98713251600566,
+     "view_frames": 3,
+     "draw_calls": 3000005,
+     "slowest_frame": 24.856530363999997,
+     "peak_mb": 1107,
+     "current_mb": 1107
+    },
+    "click": {
+     "seconds": 30.609531130001415,
+     "peak_mb": 1176,
+     "current_mb": 1176
+    },
+    "snapshot": {
+     "seconds": 13.487957004996133,
+     "peak_mb": 1306,
+     "current_mb": 1211
+    },
+    "edit": {
+     "seconds": 30.449301656000898,
+     "answers_after": 0.0,
+     "peak_mb": 1306,
+     "current_mb": 1254,
+     "view_frames": 1,
+     "slowest_frame": 27.394285606
+    },
+    "undo": {
+     "seconds": 30.59842009699787,
+     "answers_after": 0.0,
+     "peak_mb": 1306,
+     "current_mb": 1255,
+     "view_frames": 1,
+     "slowest_frame": 27.471482116
+    }
+   }
+  },
+  {
+   "binary": "before-qt6",
+   "kind": "nested",
+   "pieces": 1000000,
+   "phases": {
+    "reopen": {
+     "seconds": 31.656124647008255,
+     "start_seconds": 0.8065602220012806,
+     "peak_mb": 1125,
+     "current_mb": 1080,
+     "view_frames": 2,
+     "slowest_frame": 23.743927446
+    },
+    "reopen_settle": {
+     "seconds": 49.96180381999875,
+     "longest_wait": 49.96176419999392,
+     "peak_mb": 1125,
+     "current_mb": 1112,
+     "view_frames": 2,
+     "slowest_frame": 25.277596339
+    },
+    "window": {
+     "seconds": 104.29214741999749,
+     "peak_mb": 1125,
+     "current_mb": 1124,
+     "view_frames": 2,
+     "slowest_frame": 25.402187428
+    },
+    "orbit": {
+     "seconds": 24.925725589000002,
+     "max": 24.963444645,
+     "step": 25.024063575998298,
+     "max_step": 25.03527615701023,
+     "view_frames": 3,
+     "draw_calls": 3000005,
+     "slowest_frame": 24.963444645,
+     "peak_mb": 1125,
+     "current_mb": 1125
+    },
+    "orbit_near": {
+     "seconds": 24.856716769,
+     "max": 24.90576771,
+     "step": 24.90668510099931,
+     "max_step": 25.023578837004607,
+     "view_frames": 3,
+     "draw_calls": 3000005,
+     "slowest_frame": 24.90576771,
+     "peak_mb": 1128,
+     "current_mb": 1128
+    },
+    "click": {
+     "seconds": 57.96043662999,
+     "peak_mb": 1192,
+     "current_mb": 1192,
+     "view_frames": 1,
+     "slowest_frame": 27.127748578
+    },
+    "snapshot": {
+     "seconds": 13.511405469005695,
+     "peak_mb": 1329,
+     "current_mb": 1233
+    },
+    "edit": {
+     "seconds": 30.769466385012493,
+     "answers_after": 0.0,
+     "peak_mb": 1329,
+     "current_mb": 1244,
+     "view_frames": 1,
+     "slowest_frame": 27.785635170000003
+    },
+    "undo": {
+     "seconds": 30.929247273001238,
+     "answers_after": 0.0,
+     "peak_mb": 1329,
+     "current_mb": 1280,
+     "view_frames": 1,
+     "slowest_frame": 27.861735888
+    }
+   }
+  },
+  {
+   "binary": "after-qt5",
+   "kind": "flat",
+   "pieces": 50000,
+   "phases": {
+    "open": {
+     "seconds": 1.1174880679900525,
+     "start_seconds": 0.8144379889999982,
+     "peak_mb": 441,
+     "current_mb": 441,
+     "view_frames": 2,
+     "slowest_frame": 0.650061433
+    },
+    "settle": {
+     "seconds": 1.3777422790008131,
+     "longest_wait": 1.3777122309984406,
+     "peak_mb": 441,
+     "current_mb": 441,
+     "view_frames": 2,
+     "slowest_frame": 0.6724676009999999
+    },
+    "get_project": {
+     "seconds": 0.006818373003625311,
+     "peak_mb": 441,
+     "current_mb": 441
+    },
+    "summary": {
+     "seconds": 0.027420162994530983,
+     "total_parts": 50000,
+     "peak_mb": 448,
+     "current_mb": 448
+    },
+    "check": {
+     "seconds": 0.1362870339944493,
+     "held": 216,
+     "hold_not_checked": 49784,
+     "hold_not_checked_with_stud": 49784,
+     "loose_count": 0,
+     "overlap_count": 0,
+     "peak_mb": 453,
+     "current_mb": 441
+    },
+    "save": {
+     "seconds": 0.16228022699942812,
+     "file_mb": 2.5,
+     "peak_mb": 453,
+     "current_mb": 443
+    },
+    "snapshot": {
+     "seconds": 0.7628223430074286,
+     "peak_mb": 521,
+     "current_mb": 521
+    },
+    "edit": {
+     "seconds": 0.8382704029936576,
+     "answers_after": 0.0,
+     "peak_mb": 543,
+     "current_mb": 523,
+     "view_frames": 1,
+     "slowest_frame": 0.669631898
+    },
+    "undo": {
+     "seconds": 0.949019905005116,
+     "answers_after": 0.0,
+     "peak_mb": 543,
+     "current_mb": 523,
+     "view_frames": 1,
+     "slowest_frame": 0.652074225
+    },
+    "insert_step": {
+     "seconds": 0.9341666739928769,
+     "peak_mb": 557,
+     "current_mb": 557,
+     "view_frames": 1,
+     "slowest_frame": 0.651397688
+    },
+    "undo_step": {
+     "seconds": 1.0902316680003423,
+     "peak_mb": 557,
+     "current_mb": 557,
+     "view_frames": 1,
+     "slowest_frame": 0.659581449
+    },
+    "change_step": {
+     "seconds": 0.84777217899682,
+     "moved": 40000,
+     "peak_mb": 578,
+     "current_mb": 578,
+     "view_frames": 1,
+     "slowest_frame": 0.6561362850000001
+    },
+    "undo_change": {
+     "seconds": 1.0444913709943648,
+     "peak_mb": 578,
+     "current_mb": 578,
+     "view_frames": 1,
+     "slowest_frame": 0.6607625309999999
+    },
+    "reopen": {
+     "seconds": 1.1389946859999327,
+     "start_seconds": 0.5062970849976409,
+     "peak_mb": 420,
+     "current_mb": 420,
+     "view_frames": 2,
+     "slowest_frame": 0.65907457,
+     "file": "saved"
+    },
+    "reopen_settle": {
+     "seconds": 1.3869823339919094,
+     "longest_wait": 1.386956004993408,
+     "peak_mb": 420,
+     "current_mb": 420,
+     "view_frames": 2,
+     "slowest_frame": 0.676305445
+    },
+    "window": {
+     "seconds": 5.939770001001307,
+     "peak_mb": 460,
+     "current_mb": 460,
+     "view_frames": 2,
+     "slowest_frame": 0.686194622
+    },
+    "orbit": {
+     "seconds": 0.6797556309999999,
+     "max": 0.741361557,
+     "step": 0.6852804255031515,
+     "max_step": 0.7511951489868807,
+     "view_frames": 20,
+     "draw_calls": 50005.0,
+     "slowest_frame": 0.741361557,
+     "peak_mb": 461,
+     "current_mb": 461
+    },
+    "orbit_near": {
+     "seconds": 0.481207457,
+     "max": 0.49826701300000004,
+     "step": 0.4862201015057508,
+     "max_step": 0.5082574929983821,
+     "view_frames": 20,
+     "draw_calls": 35267.5,
+     "slowest_frame": 0.49826701300000004,
+     "peak_mb": 461,
+     "current_mb": 461
+    },
+    "click": {
+     "seconds": 0.7444236240116879,
+     "peak_mb": 468,
+     "current_mb": 468
+    }
+   }
+  },
+  {
+   "binary": "after-qt6",
+   "kind": "flat",
+   "pieces": 50000,
+   "phases": {
+    "open": {
+     "seconds": 1.1432154209906003,
+     "start_seconds": 0.8802970830001868,
+     "peak_mb": 469,
+     "current_mb": 469,
+     "view_frames": 2,
+     "slowest_frame": 0.6296587100000001
+    },
+    "settle": {
+     "seconds": 1.3903138829919044,
+     "longest_wait": 1.3902850900049089,
+     "peak_mb": 469,
+     "current_mb": 469,
+     "view_frames": 2,
+     "slowest_frame": 0.67745502
+    },
+    "get_project": {
+     "seconds": 0.005960662994766608,
+     "peak_mb": 469,
+     "current_mb": 469
+    },
+    "summary": {
+     "seconds": 0.022123835995444097,
+     "total_parts": 50000,
+     "peak_mb": 475,
+     "current_mb": 475
+    },
+    "check": {
+     "seconds": 0.131324226007564,
+     "held": 216,
+     "hold_not_checked": 49784,
+     "hold_not_checked_with_stud": 49784,
+     "loose_count": 0,
+     "overlap_count": 0,
+     "peak_mb": 480,
+     "current_mb": 468
+    },
+    "save": {
+     "seconds": 0.08693241099535953,
+     "file_mb": 2.5,
+     "peak_mb": 480,
+     "current_mb": 470
+    },
+    "snapshot": {
+     "seconds": 0.8192348050069995,
+     "peak_mb": 549,
+     "current_mb": 549
+    },
+    "edit": {
+     "seconds": 0.8623070100002224,
+     "answers_after": 0.0,
+     "peak_mb": 572,
+     "current_mb": 550,
+     "view_frames": 1,
+     "slowest_frame": 0.6765239430000001
+    },
+    "undo": {
+     "seconds": 0.9398313900019275,
+     "answers_after": 0.0,
+     "peak_mb": 572,
+     "current_mb": 551,
+     "view_frames": 1,
+     "slowest_frame": 0.653944736
+    },
+    "insert_step": {
+     "seconds": 0.9490663560136454,
+     "peak_mb": 586,
+     "current_mb": 586,
+     "view_frames": 1,
+     "slowest_frame": 0.652183811
+    },
+    "undo_step": {
+     "seconds": 1.0665125859959517,
+     "peak_mb": 586,
+     "current_mb": 586,
+     "view_frames": 1,
+     "slowest_frame": 0.657628599
+    },
+    "change_step": {
+     "seconds": 0.8884831640025368,
+     "moved": 40000,
+     "peak_mb": 609,
+     "current_mb": 609,
+     "view_frames": 1,
+     "slowest_frame": 0.656688081
+    },
+    "undo_change": {
+     "seconds": 1.150856455002213,
+     "peak_mb": 609,
+     "current_mb": 609,
+     "view_frames": 1,
+     "slowest_frame": 0.65306466
+    },
+    "reopen": {
+     "seconds": 1.1488479760009795,
+     "start_seconds": 0.5056890109990491,
+     "peak_mb": 447,
+     "current_mb": 447,
+     "view_frames": 2,
+     "slowest_frame": 0.653580415,
+     "file": "saved"
+    },
+    "reopen_settle": {
+     "seconds": 1.4126257949974388,
+     "longest_wait": 1.412598943003104,
+     "peak_mb": 447,
+     "current_mb": 447,
+     "view_frames": 2,
+     "slowest_frame": 0.683022727
+    },
+    "window": {
+     "seconds": 6.003696030995343,
+     "peak_mb": 458,
+     "current_mb": 458,
+     "view_frames": 2,
+     "slowest_frame": 0.687572931
+    },
+    "orbit": {
+     "seconds": 0.6782443355000001,
+     "max": 0.698554943,
+     "step": 0.6841571320037474,
+     "max_step": 0.7084573400061345,
+     "view_frames": 20,
+     "draw_calls": 50005.0,
+     "slowest_frame": 0.698554943,
+     "peak_mb": 458,
+     "current_mb": 458
+    },
+    "orbit_near": {
+     "seconds": 0.478897674,
+     "max": 0.48431185499999996,
+     "step": 0.4838535789967864,
+     "max_step": 0.49792574100138154,
+     "view_frames": 20,
+     "draw_calls": 35267.5,
+     "slowest_frame": 0.48431185499999996,
+     "peak_mb": 458,
+     "current_mb": 458
+    },
+    "click": {
+     "seconds": 0.8373502600006759,
+     "peak_mb": 462,
+     "current_mb": 462
+    }
+   }
+  },
+  {
+   "binary": "after-qt5",
+   "kind": "nested",
+   "pieces": 100000,
+   "phases": {
+    "import": {
+     "seconds": 1.4762878359906608,
+     "calls": 52,
+     "in_calls": 1.4072330899216468,
+     "median": 0.026885705497988965,
+     "p95": 0.02919614900019951,
+     "max": 0.051370654997299425,
+     "max_model": "root",
+     "root_call": 0.051370654997299425,
+     "peak_mb": 381,
+     "current_mb": 381,
+     "view_frames": 2,
+     "slowest_frame": 0.039389128999999995
+    },
+    "settle": {
+     "seconds": 0.0,
+     "longest_wait": 0.012076486003934406,
+     "peak_mb": 386,
+     "current_mb": 386,
+     "view_frames": 2,
+     "slowest_frame": 0.029226169
+    },
+    "get_project": {
+     "seconds": 0.005763509005191736,
+     "peak_mb": 386,
+     "current_mb": 386
+    },
+    "summary": {
+     "seconds": 0.016815284005133435,
+     "total_parts": 100000,
+     "peak_mb": 386,
+     "current_mb": 386
+    },
+    "check": {
+     "seconds": 0.23020002400153317,
+     "held": 10195,
+     "hold_not_checked": 89805,
+     "hold_not_checked_with_stud": 89805,
+     "loose_count": 0,
+     "overlap_count": 0,
+     "peak_mb": 414,
+     "current_mb": 390
+    },
+    "save": {
+     "seconds": 0.1945329649897758,
+     "file_mb": 4.9,
+     "peak_mb": 414,
+     "current_mb": 391
+    },
+    "snapshot": {
+     "seconds": 0.076894073994481,
+     "peak_mb": 440,
+     "current_mb": 440
+    },
+    "edit": {
+     "seconds": 0.01622277099522762,
+     "answers_after": 0.0,
+     "peak_mb": 442,
+     "current_mb": 442,
+     "view_frames": 1,
+     "slowest_frame": 0.010532403000000001
+    },
+    "undo": {
+     "seconds": 0.03785218999837525,
+     "answers_after": 0.0,
+     "peak_mb": 443,
+     "current_mb": 443,
+     "view_frames": 1,
+     "slowest_frame": 0.025504767999999997
+    },
+    "reopen": {
+     "seconds": 0.6106418519921135,
+     "start_seconds": 0.5060461640096037,
+     "peak_mb": 393,
+     "current_mb": 393,
+     "view_frames": 2,
+     "slowest_frame": 0.039167717000000005,
+     "file": "saved"
+    },
+    "reopen_settle": {
+     "seconds": 0.0,
+     "longest_wait": 0.03593573298712727,
+     "peak_mb": 393,
+     "current_mb": 393,
+     "view_frames": 2,
+     "slowest_frame": 0.010554790000000001
+    },
+    "window": {
+     "seconds": 3.1100238550134236,
+     "peak_mb": 404,
+     "current_mb": 404,
+     "view_frames": 3,
+     "slowest_frame": 0.014129300000000001
+    },
+    "orbit": {
+     "seconds": 0.014154244,
+     "max": 0.027516131000000003,
+     "step": 0.01837118200637633,
+     "max_step": 0.032809068012284115,
+     "view_frames": 20,
+     "draw_calls": 55.0,
+     "slowest_frame": 0.027516131000000003,
+     "peak_mb": 404,
+     "current_mb": 404
+    },
+    "orbit_near": {
+     "seconds": 0.05087620350000001,
+     "max": 0.112700711,
+     "step": 0.053842399996938184,
+     "max_step": 0.11496597499353811,
+     "view_frames": 20,
+     "draw_calls": 3426.0,
+     "slowest_frame": 0.112700711,
+     "peak_mb": 434,
+     "current_mb": 425
+    },
+    "click": {
+     "seconds": 0.728525216007256,
+     "peak_mb": 537,
+     "current_mb": 537,
+     "view_frames": 1,
+     "slowest_frame": 0.238030105
+    }
+   }
+  },
+  {
+   "binary": "after-qt6",
+   "kind": "nested",
+   "pieces": 100000,
+   "phases": {
+    "import": {
+     "seconds": 1.4313043699949048,
+     "calls": 52,
+     "in_calls": 1.3641595570952632,
+     "median": 0.026188249001279473,
+     "p95": 0.029053831996861845,
+     "max": 0.043559452999033965,
+     "max_model": "root",
+     "root_call": 0.043559452999033965,
+     "peak_mb": 376,
+     "current_mb": 376,
+     "view_frames": 2,
+     "slowest_frame": 0.028922695999999998
+    },
+    "settle": {
+     "seconds": 0.0,
+     "longest_wait": 0.015298166996217333,
+     "peak_mb": 380,
+     "current_mb": 380,
+     "view_frames": 2,
+     "slowest_frame": 0.025401481
+    },
+    "get_project": {
+     "seconds": 0.006555717991432175,
+     "peak_mb": 380,
+     "current_mb": 380
+    },
+    "summary": {
+     "seconds": 0.019478769987472333,
+     "total_parts": 100000,
+     "peak_mb": 380,
+     "current_mb": 380
+    },
+    "check": {
+     "seconds": 0.218126317995484,
+     "held": 10195,
+     "hold_not_checked": 89805,
+     "hold_not_checked_with_stud": 89805,
+     "loose_count": 0,
+     "overlap_count": 0,
+     "peak_mb": 407,
+     "current_mb": 382
+    },
+    "save": {
+     "seconds": 0.16939254700264428,
+     "file_mb": 4.9,
+     "peak_mb": 407,
+     "current_mb": 392
+    },
+    "snapshot": {
+     "seconds": 0.05321623900090344,
+     "peak_mb": 435,
+     "current_mb": 435
+    },
+    "edit": {
+     "seconds": 0.018521477992180735,
+     "answers_after": 0.0,
+     "peak_mb": 437,
+     "current_mb": 437,
+     "view_frames": 1,
+     "slowest_frame": 0.01197585
+    },
+    "undo": {
+     "seconds": 0.039818064993596636,
+     "answers_after": 0.0,
+     "peak_mb": 438,
+     "current_mb": 438,
+     "view_frames": 1,
+     "slowest_frame": 0.02681103
+    },
+    "reopen": {
+     "seconds": 0.6118795410002349,
+     "start_seconds": 0.5056837779993657,
+     "peak_mb": 426,
+     "current_mb": 426,
+     "view_frames": 2,
+     "slowest_frame": 0.035968529,
+     "file": "saved"
+    },
+    "reopen_settle": {
+     "seconds": 0.0,
+     "longest_wait": 0.029044380004052073,
+     "peak_mb": 426,
+     "current_mb": 426,
+     "view_frames": 2,
+     "slowest_frame": 0.016708838
+    },
+    "window": {
+     "seconds": 3.119853399999556,
+     "peak_mb": 445,
+     "current_mb": 445,
+     "view_frames": 3,
+     "slowest_frame": 0.024121257
+    },
+    "orbit": {
+     "seconds": 0.013740772000000002,
+     "max": 0.030104361,
+     "step": 0.017973961992538534,
+     "max_step": 0.036199912006850354,
+     "view_frames": 20,
+     "draw_calls": 55.0,
+     "slowest_frame": 0.030104361,
+     "peak_mb": 445,
+     "current_mb": 445
+    },
+    "orbit_near": {
+     "seconds": 0.051362188499999996,
+     "max": 0.07818347,
+     "step": 0.054115078499307856,
+     "max_step": 0.08040715800598264,
+     "view_frames": 20,
+     "draw_calls": 3426.0,
+     "slowest_frame": 0.07818347,
+     "peak_mb": 448,
+     "current_mb": 448
+    },
+    "click": {
+     "seconds": 0.7237963740044506,
+     "peak_mb": 548,
+     "current_mb": 535,
+     "view_frames": 1,
+     "slowest_frame": 0.302435672
+    }
+   }
+  },
+  {
+   "binary": "after-qt5",
+   "kind": "flat",
+   "pieces": 200000,
+   "phases": {
+    "open": {
+     "seconds": 4.204771393007832,
+     "start_seconds": 0.8866236260073492,
+     "peak_mb": 651,
+     "current_mb": 651,
+     "view_frames": 2,
+     "slowest_frame": 2.474305941
+    },
+    "settle": {
+     "seconds": 5.324315684003523,
+     "longest_wait": 5.324288527001045,
+     "peak_mb": 675,
+     "current_mb": 675,
+     "view_frames": 2,
+     "slowest_frame": 2.616769996
+    },
+    "get_project": {
+     "seconds": 0.020338053989689797,
+     "peak_mb": 675,
+     "current_mb": 675
+    },
+    "summary": {
+     "seconds": 0.0954393110005185,
+     "total_parts": 200000,
+     "peak_mb": 701,
+     "current_mb": 701
+    },
+    "check": {
+     "seconds": 0.30383417100529186,
+     "held": 216,
+     "hold_not_checked": 199784,
+     "hold_not_checked_with_stud": 199784,
+     "loose_count": 0,
+     "overlap_count": 0,
+     "peak_mb": 727,
+     "current_mb": 674
+    },
+    "save": {
+     "seconds": 0.4040576779952971,
+     "file_mb": 9.9,
+     "peak_mb": 727,
+     "current_mb": 683
+    },
+    "snapshot": {
+     "seconds": 2.6858708349900553,
+     "peak_mb": 761,
+     "current_mb": 761
+    },
+    "edit": {
+     "seconds": 3.283616749002249,
+     "answers_after": 0.0,
+     "peak_mb": 851,
+     "current_mb": 763,
+     "view_frames": 1,
+     "slowest_frame": 2.6127507
+    },
+    "undo": {
+     "seconds": 3.4223425349919125,
+     "answers_after": 0.0,
+     "peak_mb": 851,
+     "current_mb": 761,
+     "view_frames": 1,
+     "slowest_frame": 2.6222292769999997
+    },
+    "insert_step": {
+     "seconds": 3.504854004000663,
+     "peak_mb": 897,
+     "current_mb": 853,
+     "view_frames": 1,
+     "slowest_frame": 2.6129764890000002
+    },
+    "undo_step": {
+     "seconds": 7.759290157991927,
+     "peak_mb": 897,
+     "current_mb": 853,
+     "view_frames": 1,
+     "slowest_frame": 2.638699293
+    },
+    "change_step": {
+     "seconds": 3.3309442549943924,
+     "moved": 40000,
+     "peak_mb": 956,
+     "current_mb": 779,
+     "view_frames": 1,
+     "slowest_frame": 2.6465591319999997
+    },
+    "undo_change": {
+     "seconds": 4.22806569498789,
+     "peak_mb": 956,
+     "current_mb": 779,
+     "view_frames": 1,
+     "slowest_frame": 2.629380683
+    },
+    "reopen": {
+     "seconds": 4.166305949998787,
+     "start_seconds": 0.44862242101226,
+     "peak_mb": 630,
+     "current_mb": 630,
+     "view_frames": 2,
+     "slowest_frame": 2.478984763,
+     "file": "saved"
+    },
+    "reopen_settle": {
+     "seconds": 5.324952437993488,
+     "longest_wait": 5.32492526799615,
+     "peak_mb": 630,
+     "current_mb": 630,
+     "view_frames": 2,
+     "slowest_frame": 2.609535186
+    },
+    "window": {
+     "seconds": 13.99502951798786,
+     "peak_mb": 635,
+     "current_mb": 635,
+     "view_frames": 2,
+     "slowest_frame": 2.645974269
+    },
+    "orbit": {
+     "seconds": 2.6400900934999996,
+     "max": 2.6651866220000002,
+     "step": 2.6525074265009607,
+     "max_step": 2.694574120003381,
+     "view_frames": 12,
+     "draw_calls": 200005.0,
+     "slowest_frame": 2.6651866220000002,
+     "peak_mb": 661,
+     "current_mb": 660
+    },
+    "orbit_near": {
+     "seconds": 2.3754704849999997,
+     "max": 2.4241731939999998,
+     "step": 2.388139572023647,
+     "max_step": 2.454258380981628,
+     "view_frames": 13,
+     "draw_calls": 179993,
+     "slowest_frame": 2.4241731939999998,
+     "peak_mb": 663,
+     "current_mb": 663
+    },
+    "click": {
+     "seconds": 3.1240753709862474,
+     "peak_mb": 673,
+     "current_mb": 673
+    }
+   }
+  },
+  {
+   "binary": "after-qt6",
+   "kind": "flat",
+   "pieces": 200000,
+   "phases": {
+    "open": {
+     "seconds": 4.272489549010061,
+     "start_seconds": 0.899764255998889,
+     "peak_mb": 700,
+     "current_mb": 700,
+     "view_frames": 2,
+     "slowest_frame": 2.4760293969999996
+    },
+    "settle": {
+     "seconds": 5.3035524759907275,
+     "longest_wait": 5.3035242529877,
+     "peak_mb": 701,
+     "current_mb": 701,
+     "view_frames": 2,
+     "slowest_frame": 2.588660997
+    },
+    "get_project": {
+     "seconds": 0.016659704997437075,
+     "peak_mb": 701,
+     "current_mb": 701
+    },
+    "summary": {
+     "seconds": 0.07446038001216948,
+     "total_parts": 200000,
+     "peak_mb": 723,
+     "current_mb": 723
+    },
+    "check": {
+     "seconds": 0.2870316049957182,
+     "held": 216,
+     "hold_not_checked": 199784,
+     "hold_not_checked_with_stud": 199784,
+     "loose_count": 0,
+     "overlap_count": 0,
+     "peak_mb": 746,
+     "current_mb": 746
+    },
+    "save": {
+     "seconds": 0.3475715889944695,
+     "file_mb": 9.9,
+     "peak_mb": 746,
+     "current_mb": 746
+    },
+    "snapshot": {
+     "seconds": 2.6419050020049326,
+     "peak_mb": 782,
+     "current_mb": 782
+    },
+    "edit": {
+     "seconds": 3.338293495005928,
+     "answers_after": 0.0,
+     "peak_mb": 878,
+     "current_mb": 782,
+     "view_frames": 1,
+     "slowest_frame": 2.597186745
+    },
+    "undo": {
+     "seconds": 3.4600869480054826,
+     "answers_after": 0.0,
+     "peak_mb": 878,
+     "current_mb": 780,
+     "view_frames": 1,
+     "slowest_frame": 2.606073373
+    },
+    "insert_step": {
+     "seconds": 3.5778792909986805,
+     "peak_mb": 925,
+     "current_mb": 878,
+     "view_frames": 1,
+     "slowest_frame": 2.595970504
+    },
+    "undo_step": {
+     "seconds": 6.93475135799963,
+     "peak_mb": 925,
+     "current_mb": 878,
+     "view_frames": 1,
+     "slowest_frame": 2.6148044770000003
+    },
+    "change_step": {
+     "seconds": 3.413572232995648,
+     "moved": 40000,
+     "peak_mb": 987,
+     "current_mb": 793,
+     "view_frames": 1,
+     "slowest_frame": 2.624693556
+    },
+    "undo_change": {
+     "seconds": 4.2491576159955,
+     "peak_mb": 987,
+     "current_mb": 793,
+     "view_frames": 1,
+     "slowest_frame": 2.595148789
+    },
+    "reopen": {
+     "seconds": 4.2960052019916475,
+     "start_seconds": 0.5062849040259607,
+     "peak_mb": 678,
+     "current_mb": 678,
+     "view_frames": 2,
+     "slowest_frame": 2.489663026,
+     "file": "saved"
+    },
+    "reopen_settle": {
+     "seconds": 5.359496961988043,
+     "longest_wait": 5.359467637987109,
+     "peak_mb": 678,
+     "current_mb": 678,
+     "view_frames": 2,
+     "slowest_frame": 2.611030703
+    },
+    "window": {
+     "seconds": 14.008909286989365,
+     "peak_mb": 714,
+     "current_mb": 714,
+     "view_frames": 2,
+     "slowest_frame": 2.619175741
+    },
+    "orbit": {
+     "seconds": 2.6163193125,
+     "max": 2.6818412279999997,
+     "step": 2.628774901488214,
+     "max_step": 2.7079128279874567,
+     "view_frames": 12,
+     "draw_calls": 200005.0,
+     "slowest_frame": 2.6818412279999997,
+     "peak_mb": 717,
+     "current_mb": 717
+    },
+    "orbit_near": {
+     "seconds": 2.367049614,
+     "max": 2.447838244,
+     "step": 2.379524970019702,
+     "max_step": 2.4830100319813937,
+     "view_frames": 13,
+     "draw_calls": 179993,
+     "slowest_frame": 2.447838244,
+     "peak_mb": 718,
+     "current_mb": 718
+    },
+    "click": {
+     "seconds": 5.58206623600563,
+     "peak_mb": 741,
+     "current_mb": 741,
+     "view_frames": 1,
+     "slowest_frame": 2.396608799
+    }
+   }
+  },
+  {
+   "binary": "after-qt5",
+   "kind": "nested",
+   "pieces": 1000000,
+   "phases": {
+    "import": {
+     "seconds": 14.210878529003821,
+     "calls": 511,
+     "in_calls": 13.505590201879386,
+     "median": 0.02655660198070109,
+     "p95": 0.027297182998154312,
+     "max": 0.061681847990257666,
+     "max_model": "root",
+     "root_call": 0.061681847990257666,
+     "peak_mb": 801,
+     "current_mb": 801,
+     "view_frames": 7,
+     "slowest_frame": 0.039417738
+    },
+    "settle": {
+     "seconds": 0.0,
+     "longest_wait": 0.057333780016051605,
+     "peak_mb": 806,
+     "current_mb": 806,
+     "view_frames": 2,
+     "slowest_frame": 0.026326137
+    },
+    "get_project": {
+     "seconds": 0.042019015992991626,
+     "peak_mb": 806,
+     "current_mb": 806
+    },
+    "summary": {
+     "seconds": 0.13072547101182863,
+     "total_parts": 1000000,
+     "peak_mb": 806,
+     "current_mb": 806
+    },
+    "check": {
+     "seconds": 2.037943487026496,
+     "held": 104637,
+     "hold_not_checked": 895363,
+     "hold_not_checked_with_stud": 895363,
+     "loose_count": 0,
+     "overlap_count": 0,
+     "peak_mb": 1125,
+     "current_mb": 834
+    },
+    "save": {
+     "seconds": 1.8860600500192959,
+     "file_mb": 48.6,
+     "peak_mb": 1125,
+     "current_mb": 834
+    },
+    "snapshot": {
+     "seconds": 0.1789335710054729,
+     "peak_mb": 1125,
+     "current_mb": 937
+    },
+    "edit": {
+     "seconds": 0.2638241229869891,
+     "answers_after": 0.0,
+     "peak_mb": 1125,
+     "current_mb": 937,
+     "view_frames": 1,
+     "slowest_frame": 0.01056587
+    },
+    "undo": {
+     "seconds": 0.09808132299804129,
+     "answers_after": 0.0,
+     "peak_mb": 1125,
+     "current_mb": 938,
+     "view_frames": 1,
+     "slowest_frame": 0.032960619999999996
+    },
+    "reopen": {
+     "seconds": 5.376254919014173,
+     "start_seconds": 0.5084356750012375,
+     "peak_mb": 902,
+     "current_mb": 902,
+     "view_frames": 2,
+     "slowest_frame": 0.128391904,
+     "file": "saved"
+    },
+    "reopen_settle": {
+     "seconds": 0.3146019910054747,
+     "longest_wait": 0.31456259000697173,
+     "peak_mb": 902,
+     "current_mb": 902,
+     "view_frames": 2,
+     "slowest_frame": 0.007806397
+    },
+    "window": {
+     "seconds": 3.1388841699808836,
+     "peak_mb": 929,
+     "current_mb": 929,
+     "view_frames": 3,
+     "slowest_frame": 0.023644975999999998
+    },
+    "orbit": {
+     "seconds": 0.0130066995,
+     "max": 0.030429825,
+     "step": 0.017963869497179985,
+     "max_step": 0.03558373198029585,
+     "view_frames": 20,
+     "draw_calls": 505.0,
+     "slowest_frame": 0.030429825,
+     "peak_mb": 928,
+     "current_mb": 925
+    },
+    "orbit_near": {
+     "seconds": 0.020437404,
+     "max": 0.08501396800000001,
+     "step": 0.023637761507416144,
+     "max_step": 0.08961751399328932,
+     "view_frames": 20,
+     "draw_calls": 505.0,
+     "slowest_frame": 0.08501396800000001,
+     "peak_mb": 978,
+     "current_mb": 978
+    },
+    "click": {
+     "seconds": 0.24205319400061853,
+     "peak_mb": 1031,
+     "current_mb": 1018
+    }
+   }
+  },
+  {
+   "binary": "after-qt6",
+   "kind": "nested",
+   "pieces": 1000000,
+   "phases": {
+    "import": {
+     "seconds": 14.23634666998987,
+     "calls": 511,
+     "in_calls": 13.430410021013813,
+     "median": 0.026339767005993053,
+     "p95": 0.02716505399439484,
+     "max": 0.06165832499391399,
+     "max_model": "root",
+     "root_call": 0.06165832499391399,
+     "peak_mb": 818,
+     "current_mb": 818,
+     "view_frames": 7,
+     "slowest_frame": 0.038050376
+    },
+    "settle": {
+     "seconds": 0.0,
+     "longest_wait": 0.029626328992890194,
+     "peak_mb": 827,
+     "current_mb": 827,
+     "view_frames": 2,
+     "slowest_frame": 0.028071349000000002
+    },
+    "get_project": {
+     "seconds": 0.03815675197984092,
+     "peak_mb": 827,
+     "current_mb": 827
+    },
+    "summary": {
+     "seconds": 0.1302288500010036,
+     "total_parts": 1000000,
+     "peak_mb": 827,
+     "current_mb": 827
+    },
+    "check": {
+     "seconds": 1.994455353997182,
+     "held": 104637,
+     "hold_not_checked": 895363,
+     "hold_not_checked_with_stud": 895363,
+     "loose_count": 0,
+     "overlap_count": 0,
+     "peak_mb": 1146,
+     "current_mb": 855
+    },
+    "save": {
+     "seconds": 1.6398842179914936,
+     "file_mb": 48.6,
+     "peak_mb": 1146,
+     "current_mb": 859
+    },
+    "snapshot": {
+     "seconds": 0.16629874898353592,
+     "peak_mb": 1146,
+     "current_mb": 958
+    },
+    "edit": {
+     "seconds": 0.26299615198513493,
+     "answers_after": 0.0,
+     "peak_mb": 1146,
+     "current_mb": 958,
+     "view_frames": 1,
+     "slowest_frame": 0.010553582
+    },
+    "undo": {
+     "seconds": 0.081094444001792,
+     "answers_after": 0.0,
+     "peak_mb": 1146,
+     "current_mb": 958,
+     "view_frames": 1,
+     "slowest_frame": 0.028485478
+    },
+    "reopen": {
+     "seconds": 5.469345279008849,
+     "start_seconds": 0.5034705110010691,
+     "peak_mb": 941,
+     "current_mb": 941,
+     "view_frames": 2,
+     "slowest_frame": 0.129392583,
+     "file": "saved"
+    },
+    "reopen_settle": {
+     "seconds": 0.311628044990357,
+     "longest_wait": 0.31160193801042624,
+     "peak_mb": 941,
+     "current_mb": 941,
+     "view_frames": 2,
+     "slowest_frame": 0.007323255
+    },
+    "window": {
+     "seconds": 3.138021988008404,
+     "peak_mb": 968,
+     "current_mb": 966,
+     "view_frames": 3,
+     "slowest_frame": 0.029708253
+    },
+    "orbit": {
+     "seconds": 0.012785707,
+     "max": 0.025067195,
+     "step": 0.016987768511171453,
+     "max_step": 0.0328944860084448,
+     "view_frames": 20,
+     "draw_calls": 505.0,
+     "slowest_frame": 0.025067195,
+     "peak_mb": 968,
+     "current_mb": 966
+    },
+    "orbit_near": {
+     "seconds": 0.020482981999999997,
+     "max": 0.10123882299999999,
+     "step": 0.023669291491387412,
+     "max_step": 0.10787070001242682,
+     "view_frames": 20,
+     "draw_calls": 505.0,
+     "slowest_frame": 0.10123882299999999,
+     "peak_mb": 996,
+     "current_mb": 996
+    },
+    "click": {
+     "seconds": 0.31978299299953505,
+     "peak_mb": 1052,
+     "current_mb": 1037,
+     "view_frames": 1,
+     "slowest_frame": 0.03925947
+    }
+   }
+  },
+  {
+   "binary": "after-qt5",
+   "kind": "nested",
+   "pieces": 10000000,
+   "phases": {
+    "import": {
+     "seconds": 143.7081077869807,
+     "calls": 5101,
+     "in_calls": 136.8916527942929,
+     "median": 0.026697764988057315,
+     "p95": 0.02721956602181308,
+     "max": 0.1614735320035834,
+     "max_model": "root",
+     "root_call": 0.1614735320035834,
+     "peak_mb": 5003,
+     "current_mb": 5003,
+     "view_frames": 57,
+     "slowest_frame": 0.040774021
+    },
+    "settle": {
+     "seconds": 0.0,
+     "longest_wait": 0.06262130299001001,
+     "peak_mb": 5012,
+     "current_mb": 5012,
+     "view_frames": 2,
+     "slowest_frame": 0.031579393
+    },
+    "get_project": {
+     "seconds": 0.27732342600938864,
+     "peak_mb": 5014,
+     "current_mb": 5014
+    },
+    "summary": {
+     "seconds": 0.5668101639894303,
+     "total_parts": 10000000,
+     "peak_mb": 5013,
+     "current_mb": 5012
+    },
+    "check": {
+     "seconds": 22.43290188201354,
+     "held": 1042614,
+     "hold_not_checked": 8957386,
+     "hold_not_checked_with_stud": 8957386,
+     "loose_count": 0,
+     "overlap_count": 0,
+     "peak_mb": 8117,
+     "current_mb": 5043
+    },
+    "save": {
+     "seconds": 19.517717509996146,
+     "file_mb": 486.0,
+     "peak_mb": 8117,
+     "current_mb": 5043
+    },
+    "snapshot": {
+     "seconds": 0.9719364110205788,
+     "peak_mb": 8117,
+     "current_mb": 5227
+    },
+    "edit": {
+     "seconds": 2.5032911470043473,
+     "answers_after": 0.0,
+     "peak_mb": 8117,
+     "current_mb": 5227,
+     "view_frames": 1,
+     "slowest_frame": 0.011511384
+    },
+    "undo": {
+     "seconds": 0.3876856320130173,
+     "answers_after": 0.0,
+     "peak_mb": 8117,
+     "current_mb": 5227,
+     "view_frames": 1,
+     "slowest_frame": 0.011402858
+    },
+    "reopen": {
+     "seconds": 55.97686921199784,
+     "start_seconds": 0.508024888986256,
+     "peak_mb": 6379,
+     "current_mb": 6063,
+     "view_frames": 2,
+     "slowest_frame": 1.0419208260000001,
+     "file": "saved"
+    },
+    "reopen_settle": {
+     "seconds": 2.917231099010678,
+     "longest_wait": 2.917191899003228,
+     "peak_mb": 6379,
+     "current_mb": 6065,
+     "view_frames": 2,
+     "slowest_frame": 0.035565458
+    },
+    "window": {
+     "seconds": 3.8379378319950774,
+     "peak_mb": 6379,
+     "current_mb": 6090,
+     "view_frames": 3,
+     "slowest_frame": 0.058882167
+    },
+    "orbit": {
+     "seconds": 0.056337819500000004,
+     "max": 0.10867718700000001,
+     "step": 0.05972440051846206,
+     "max_step": 0.11412534501869231,
+     "view_frames": 20,
+     "draw_calls": 5005.0,
+     "slowest_frame": 0.10867718700000001,
+     "peak_mb": 6379,
+     "current_mb": 6094
+    },
+    "orbit_near": {
+     "seconds": 0.0780558555,
+     "max": 0.12294118400000001,
+     "step": 0.0813506275153486,
+     "max_step": 0.1280859450052958,
+     "view_frames": 20,
+     "draw_calls": 4997.0,
+     "slowest_frame": 0.12294118400000001,
+     "peak_mb": 6379,
+     "current_mb": 6155
+    },
+    "click": {
+     "seconds": 0.1511591450253036,
+     "peak_mb": 6379,
+     "current_mb": 6156
+    }
+   }
+  },
+  {
+   "binary": "after-qt6",
+   "kind": "nested",
+   "pieces": 10000000,
+   "phases": {
+    "import": {
+     "seconds": 142.23849982500542,
+     "calls": 5101,
+     "in_calls": 135.3718137005053,
+     "median": 0.026323919999413192,
+     "p95": 0.02695620700251311,
+     "max": 0.15825408400269225,
+     "max_model": "root",
+     "root_call": 0.15825408400269225,
+     "peak_mb": 5021,
+     "current_mb": 5021,
+     "view_frames": 57,
+     "slowest_frame": 0.037843539
+    },
+    "settle": {
+     "seconds": 0.6573077150096651,
+     "longest_wait": 0.13397402400732972,
+     "peak_mb": 5030,
+     "current_mb": 5030,
+     "view_frames": 2,
+     "slowest_frame": 0.034515735
+    },
+    "get_project": {
+     "seconds": 0.2852644799859263,
+     "peak_mb": 5034,
+     "current_mb": 5034
+    },
+    "summary": {
+     "seconds": 0.5612680280173663,
+     "total_parts": 10000000,
+     "peak_mb": 5034,
+     "current_mb": 5034
+    },
+    "check": {
+     "seconds": 21.75980900498689,
+     "held": 1042614,
+     "hold_not_checked": 8957386,
+     "hold_not_checked_with_stud": 8957386,
+     "loose_count": 0,
+     "overlap_count": 0,
+     "peak_mb": 8136,
+     "current_mb": 5062
+    },
+    "save": {
+     "seconds": 16.41830337900319,
+     "file_mb": 486.0,
+     "peak_mb": 8136,
+     "current_mb": 5062
+    },
+    "snapshot": {
+     "seconds": 0.9648624769761227,
+     "peak_mb": 8136,
+     "current_mb": 5247
+    },
+    "edit": {
+     "seconds": 2.5066027540015057,
+     "answers_after": 0.0,
+     "peak_mb": 8136,
+     "current_mb": 5247,
+     "view_frames": 1,
+     "slowest_frame": 0.011568132
+    },
+    "undo": {
+     "seconds": 0.40060844700201415,
+     "answers_after": 0.0,
+     "peak_mb": 8136,
+     "current_mb": 5247,
+     "view_frames": 1,
+     "slowest_frame": 0.011464793000000001
+    },
+    "reopen": {
+     "seconds": 53.7759671130043,
+     "start_seconds": 0.5162623799988069,
+     "peak_mb": 6456,
+     "current_mb": 6146,
+     "view_frames": 2,
+     "slowest_frame": 1.033319479,
+     "file": "saved"
+    },
+    "reopen_settle": {
+     "seconds": 2.935363333992427,
+     "longest_wait": 2.9353361709800083,
+     "peak_mb": 6456,
+     "current_mb": 6148,
+     "view_frames": 2,
+     "slowest_frame": 0.035469215
+    },
+    "window": {
+     "seconds": 3.886186641990207,
+     "peak_mb": 6456,
+     "current_mb": 6177,
+     "view_frames": 3,
+     "slowest_frame": 0.05699394
+    },
+    "orbit": {
+     "seconds": 0.0576399285,
+     "max": 0.09947004499999999,
+     "step": 0.06096436250663828,
+     "max_step": 0.1042533470026683,
+     "view_frames": 20,
+     "draw_calls": 5005.0,
+     "slowest_frame": 0.09947004499999999,
+     "peak_mb": 6456,
+     "current_mb": 6179
+    },
+    "orbit_near": {
+     "seconds": 0.0775572165,
+     "max": 0.14558414200000003,
+     "step": 0.08093024548725225,
+     "max_step": 0.15115292099653743,
+     "view_frames": 20,
+     "draw_calls": 4997.0,
+     "slowest_frame": 0.14558414200000003,
+     "peak_mb": 6456,
+     "current_mb": 6239
+    },
+    "click": {
+     "seconds": 0.1625940109952353,
+     "peak_mb": 6456,
+     "current_mb": 6239
+    }
+   }
+  },
+  {
+   "binary": "after-qt5-window",
+   "kind": "nested",
+   "pieces": 100000,
+   "phases": {
+    "reopen": {
+     "seconds": 0.6307400749938097,
+     "start_seconds": 0.8364033469988499,
+     "peak_mb": 412,
+     "current_mb": 412,
+     "view_frames": 2,
+     "slowest_frame": 0.055505103
+    },
+    "reopen_settle": {
+     "seconds": 0.0,
+     "longest_wait": 0.024051737011177465,
+     "peak_mb": 412,
+     "current_mb": 412,
+     "view_frames": 2,
+     "slowest_frame": 0.011487520999999999
+    },
+    "window": {
+     "seconds": 3.1214415800059214,
+     "peak_mb": 423,
+     "current_mb": 423,
+     "view_frames": 3,
+     "slowest_frame": 0.022854186999999998
+    },
+    "orbit": {
+     "seconds": 0.0138181845,
+     "max": 0.033016914,
+     "step": 0.01852365050581284,
+     "max_step": 0.038999046984827146,
+     "view_frames": 20,
+     "draw_calls": 55.0,
+     "slowest_frame": 0.033016914,
+     "peak_mb": 423,
+     "current_mb": 423
+    },
+    "orbit_near": {
+     "seconds": 0.0519917945,
+     "max": 0.12069039100000001,
+     "step": 0.054639210997265764,
+     "max_step": 0.12292156799230725,
+     "view_frames": 20,
+     "draw_calls": 3426.0,
+     "slowest_frame": 0.12069039100000001,
+     "peak_mb": 453,
+     "current_mb": 453
+    },
+    "click": {
+     "seconds": 0.7239555859996472,
+     "peak_mb": 555,
+     "current_mb": 555,
+     "view_frames": 1,
+     "slowest_frame": 0.231186899
+    },
+    "snapshot": {
+     "seconds": 0.10132202101522125,
+     "peak_mb": 555,
+     "current_mb": 555
+    },
+    "edit": {
+     "seconds": 0.3214930550020654,
+     "answers_after": 0.0,
+     "peak_mb": 589,
+     "current_mb": 589,
+     "view_frames": 1,
+     "slowest_frame": 0.289775708
+    },
+    "undo": {
+     "seconds": 0.27482488099485636,
+     "answers_after": 0.0,
+     "peak_mb": 589,
+     "current_mb": 589,
+     "view_frames": 1,
+     "slowest_frame": 0.23239644899999998
+    }
+   }
+  },
+  {
+   "binary": "after-qt6-window",
+   "kind": "nested",
+   "pieces": 100000,
+   "phases": {
+    "reopen": {
+     "seconds": 0.6494725400116295,
+     "start_seconds": 0.7884631099877879,
+     "peak_mb": 448,
+     "current_mb": 448,
+     "view_frames": 2,
+     "slowest_frame": 0.061336308
+    },
+    "reopen_settle": {
+     "seconds": 0.0,
+     "longest_wait": 0.028312623995589092,
+     "peak_mb": 448,
+     "current_mb": 448,
+     "view_frames": 2,
+     "slowest_frame": 0.019837641000000003
+    },
+    "window": {
+     "seconds": 3.122074199025519,
+     "peak_mb": 466,
+     "current_mb": 466,
+     "view_frames": 3,
+     "slowest_frame": 0.026473266999999998
+    },
+    "orbit": {
+     "seconds": 0.014440344,
+     "max": 0.027678048,
+     "step": 0.017997716000536457,
+     "max_step": 0.034076252981321886,
+     "view_frames": 20,
+     "draw_calls": 55.0,
+     "slowest_frame": 0.027678048,
+     "peak_mb": 466,
+     "current_mb": 466
+    },
+    "orbit_near": {
+     "seconds": 0.054275644,
+     "max": 0.078550416,
+     "step": 0.05705803449382074,
+     "max_step": 0.08123777600121684,
+     "view_frames": 20,
+     "draw_calls": 3426.0,
+     "slowest_frame": 0.078550416,
+     "peak_mb": 469,
+     "current_mb": 469
+    },
+    "click": {
+     "seconds": 0.8233166860009078,
+     "peak_mb": 570,
+     "current_mb": 557,
+     "view_frames": 1,
+     "slowest_frame": 0.341764433
+    },
+    "snapshot": {
+     "seconds": 0.08549359600874595,
+     "peak_mb": 570,
+     "current_mb": 557
+    },
+    "edit": {
+     "seconds": 0.3908526200102642,
+     "answers_after": 0.0,
+     "peak_mb": 608,
+     "current_mb": 608,
+     "view_frames": 1,
+     "slowest_frame": 0.370036847
+    },
+    "undo": {
+     "seconds": 0.30600749800214544,
+     "answers_after": 0.0,
+     "peak_mb": 609,
+     "current_mb": 609,
+     "view_frames": 1,
+     "slowest_frame": 0.259025477
+    }
+   }
+  },
+  {
+   "binary": "after-qt5-window",
+   "kind": "flat",
+   "pieces": 200000,
+   "phases": {
+    "reopen": {
+     "seconds": 4.277428275003331,
+     "start_seconds": 0.7697129859880079,
+     "peak_mb": 650,
+     "current_mb": 650,
+     "view_frames": 2,
+     "slowest_frame": 2.502668365
+    },
+    "reopen_settle": {
+     "seconds": 5.329198718973203,
+     "longest_wait": 5.329171096003847,
+     "peak_mb": 650,
+     "current_mb": 650,
+     "view_frames": 2,
+     "slowest_frame": 2.613142289
+    },
+    "window": {
+     "seconds": 14.070905756001594,
+     "peak_mb": 683,
+     "current_mb": 683,
+     "view_frames": 2,
+     "slowest_frame": 2.651418195
+    },
+    "orbit": {
+     "seconds": 2.6321401800000004,
+     "max": 2.6737129399999997,
+     "step": 2.6469045334961265,
+     "max_step": 2.701958771998761,
+     "view_frames": 12,
+     "draw_calls": 200005.0,
+     "slowest_frame": 2.6737129399999997,
+     "peak_mb": 682,
+     "current_mb": 679
+    },
+    "orbit_near": {
+     "seconds": 2.3678113979999997,
+     "max": 2.413464607,
+     "step": 2.380140600987943,
+     "max_step": 2.441123249998782,
+     "view_frames": 13,
+     "draw_calls": 179993,
+     "slowest_frame": 2.413464607,
+     "peak_mb": 684,
+     "current_mb": 684
+    },
+    "click": {
+     "seconds": 5.489087433001259,
+     "peak_mb": 692,
+     "current_mb": 692,
+     "view_frames": 1,
+     "slowest_frame": 2.3817262230000003
+    },
+    "snapshot": {
+     "seconds": 2.706044327991549,
+     "peak_mb": 721,
+     "current_mb": 721
+    },
+    "edit": {
+     "seconds": 3.000083398015704,
+     "answers_after": 0.0,
+     "peak_mb": 812,
+     "current_mb": 744,
+     "view_frames": 1,
+     "slowest_frame": 2.355436766
+    },
+    "undo": {
+     "seconds": 3.1703479620045982,
+     "answers_after": 0.0,
+     "peak_mb": 812,
+     "current_mb": 746,
+     "view_frames": 1,
+     "slowest_frame": 2.356611563
+    },
+    "insert_step": {
+     "seconds": 3.2549246409907937,
+     "peak_mb": 882,
+     "current_mb": 837,
+     "view_frames": 1,
+     "slowest_frame": 2.357297377
+    },
+    "undo_step": {
+     "seconds": 7.690890380006749,
+     "peak_mb": 882,
+     "current_mb": 837,
+     "view_frames": 1,
+     "slowest_frame": 2.363704631
+    },
+    "change_step": {
+     "seconds": 3.061703334999038,
+     "moved": 40000,
+     "peak_mb": 928,
+     "current_mb": 773,
+     "view_frames": 2,
+     "slowest_frame": 2.38826583
+    },
+    "undo_change": {
+     "seconds": 4.043577397998888,
+     "peak_mb": 928,
+     "current_mb": 773,
+     "view_frames": 1,
+     "slowest_frame": 2.3593896880000003
+    }
+   }
+  },
+  {
+   "binary": "after-qt6-window",
+   "kind": "flat",
+   "pieces": 200000,
+   "phases": {
+    "reopen": {
+     "seconds": 4.37006942401058,
+     "start_seconds": 0.8318653170135804,
+     "peak_mb": 700,
+     "current_mb": 700,
+     "view_frames": 2,
+     "slowest_frame": 2.49566563
+    },
+    "reopen_settle": {
+     "seconds": 5.38506087497808,
+     "longest_wait": 5.385023751994595,
+     "peak_mb": 701,
+     "current_mb": 701,
+     "view_frames": 2,
+     "slowest_frame": 2.600823805
+    },
+    "window": {
+     "seconds": 14.006150511006126,
+     "peak_mb": 702,
+     "current_mb": 702,
+     "view_frames": 2,
+     "slowest_frame": 2.620199236
+    },
+    "orbit": {
+     "seconds": 2.614186779,
+     "max": 2.686219066,
+     "step": 2.6265733254986117,
+     "max_step": 2.7200548959954176,
+     "view_frames": 12,
+     "draw_calls": 200005.0,
+     "slowest_frame": 2.686219066,
+     "peak_mb": 733,
+     "current_mb": 733
+    },
+    "orbit_near": {
+     "seconds": 2.3611472549999997,
+     "max": 2.413048834,
+     "step": 2.3734215380100068,
+     "max_step": 2.440631128003588,
+     "view_frames": 13,
+     "draw_calls": 179993,
+     "slowest_frame": 2.413048834,
+     "peak_mb": 738,
+     "current_mb": 738
+    },
+    "click": {
+     "seconds": 5.509625538019463,
+     "peak_mb": 760,
+     "current_mb": 760,
+     "view_frames": 1,
+     "slowest_frame": 2.370954459
+    },
+    "snapshot": {
+     "seconds": 2.685764455003664,
+     "peak_mb": 790,
+     "current_mb": 790
+    },
+    "edit": {
+     "seconds": 3.089023923006607,
+     "answers_after": 0.0,
+     "peak_mb": 887,
+     "current_mb": 798,
+     "view_frames": 1,
+     "slowest_frame": 2.376529399
+    },
+    "undo": {
+     "seconds": 3.214789613004541,
+     "answers_after": 0.0,
+     "peak_mb": 887,
+     "current_mb": 797,
+     "view_frames": 1,
+     "slowest_frame": 2.376445863
+    },
+    "insert_step": {
+     "seconds": 3.3247209720138926,
+     "peak_mb": 943,
+     "current_mb": 895,
+     "view_frames": 1,
+     "slowest_frame": 2.364556874
+    },
+    "undo_step": {
+     "seconds": 6.801240202999907,
+     "peak_mb": 943,
+     "current_mb": 895,
+     "view_frames": 1,
+     "slowest_frame": 2.379187058
+    },
+    "change_step": {
+     "seconds": 3.1958996650064364,
+     "moved": 40000,
+     "peak_mb": 992,
+     "current_mb": 827,
+     "view_frames": 1,
+     "slowest_frame": 2.384053168
+    },
+    "undo_change": {
+     "seconds": 4.064048824016936,
+     "peak_mb": 992,
+     "current_mb": 827,
+     "view_frames": 1,
+     "slowest_frame": 2.3799905100000003
+    }
+   }
+  },
+  {
+   "binary": "after-qt5-window",
+   "kind": "nested",
+   "pieces": 1000000,
+   "phases": {
+    "reopen": {
+     "seconds": 5.528473296988523,
+     "start_seconds": 0.7773523009964265,
+     "peak_mb": 921,
+     "current_mb": 921,
+     "view_frames": 2,
+     "slowest_frame": 0.14033616799999998
+    },
+    "reopen_settle": {
+     "seconds": 0.6829071670072153,
+     "longest_wait": 0.29871579000609927,
+     "peak_mb": 923,
+     "current_mb": 923,
+     "view_frames": 2,
+     "slowest_frame": 0.016768553000000002
+    },
+    "window": {
+     "seconds": 3.1331586229789536,
+     "peak_mb": 946,
+     "current_mb": 946,
+     "view_frames": 3,
+     "slowest_frame": 0.025443976
+    },
+    "orbit": {
+     "seconds": 0.013849655499999999,
+     "max": 0.029849664,
+     "step": 0.017460821487475187,
+     "max_step": 0.03673636002349667,
+     "view_frames": 20,
+     "draw_calls": 505.0,
+     "slowest_frame": 0.029849664,
+     "peak_mb": 944,
+     "current_mb": 944
+    },
+    "orbit_near": {
+     "seconds": 0.020367772,
+     "max": 0.067440893,
+     "step": 0.023357607002253644,
+     "max_step": 0.0727725000178907,
+     "view_frames": 20,
+     "draw_calls": 505.0,
+     "slowest_frame": 0.067440893,
+     "peak_mb": 992,
+     "current_mb": 992
+    },
+    "click": {
+     "seconds": 0.2968812980107032,
+     "peak_mb": 1045,
+     "current_mb": 1032,
+     "view_frames": 1,
+     "slowest_frame": 0.044510337999999997
+    },
+    "snapshot": {
+     "seconds": 0.12435408699093387,
+     "peak_mb": 1056,
+     "current_mb": 1056
+    },
+    "edit": {
+     "seconds": 0.09816401099669747,
+     "answers_after": 0.0,
+     "peak_mb": 1098,
+     "current_mb": 1058,
+     "view_frames": 1,
+     "slowest_frame": 0.058348649
+    },
+    "undo": {
+     "seconds": 0.18718408100539818,
+     "answers_after": 0.0,
+     "peak_mb": 1098,
+     "current_mb": 1058,
+     "view_frames": 1,
+     "slowest_frame": 0.09928232199999999
+    }
+   }
+  },
+  {
+   "binary": "after-qt6-window",
+   "kind": "nested",
+   "pieces": 1000000,
+   "phases": {
+    "reopen": {
+     "seconds": 5.509499923005933,
+     "start_seconds": 0.7613157700106967,
+     "peak_mb": 959,
+     "current_mb": 959,
+     "view_frames": 2,
+     "slowest_frame": 0.164593187
+    },
+    "reopen_settle": {
+     "seconds": 0.7031525339989457,
+     "longest_wait": 0.29968098900280893,
+     "peak_mb": 960,
+     "current_mb": 960,
+     "view_frames": 2,
+     "slowest_frame": 0.016668933
+    },
+    "window": {
+     "seconds": 3.139053206978133,
+     "peak_mb": 986,
+     "current_mb": 985,
+     "view_frames": 3,
+     "slowest_frame": 0.026019348
+    },
+    "orbit": {
+     "seconds": 0.014578738,
+     "max": 0.031716293,
+     "step": 0.019287689501652494,
+     "max_step": 0.037603712000418454,
+     "view_frames": 20,
+     "draw_calls": 505.0,
+     "slowest_frame": 0.031716293,
+     "peak_mb": 986,
+     "current_mb": 985
+    },
+    "orbit_near": {
+     "seconds": 0.0218898455,
+     "max": 0.065413444,
+     "step": 0.02527020849811379,
+     "max_step": 0.07168761701905169,
+     "view_frames": 20,
+     "draw_calls": 505.0,
+     "slowest_frame": 0.065413444,
+     "peak_mb": 1018,
+     "current_mb": 1018
+    },
+    "click": {
+     "seconds": 0.27202659199247137,
+     "peak_mb": 1070,
+     "current_mb": 1059
+    },
+    "snapshot": {
+     "seconds": 0.13779629601049237,
+     "peak_mb": 1085,
+     "current_mb": 1085
+    },
+    "edit": {
+     "seconds": 0.08885977099998854,
+     "answers_after": 0.0,
+     "peak_mb": 1126,
+     "current_mb": 1085,
+     "view_frames": 1,
+     "slowest_frame": 0.050237212999999996
+    },
+    "undo": {
+     "seconds": 0.1677511610032525,
+     "answers_after": 0.0,
+     "peak_mb": 1126,
+     "current_mb": 1085,
+     "view_frames": 1,
+     "slowest_frame": 0.07364992499999999
+    }
+   }
+  },
+  {
+   "binary": "after-qt5-window",
+   "kind": "nested",
+   "pieces": 10000000,
+   "phases": {
+    "reopen": {
+     "seconds": 53.35918516700622,
+     "start_seconds": 0.8826340330124367,
+     "peak_mb": 6380,
+     "current_mb": 6064,
+     "view_frames": 2,
+     "slowest_frame": 1.04489889
+    },
+    "reopen_settle": {
+     "seconds": 5.343075398996007,
+     "longest_wait": 2.8971631359891035,
+     "peak_mb": 6380,
+     "current_mb": 6066,
+     "view_frames": 2,
+     "slowest_frame": 0.036137231
+    },
+    "window": {
+     "seconds": 3.8716047430061735,
+     "peak_mb": 6380,
+     "current_mb": 6099,
+     "view_frames": 3,
+     "slowest_frame": 0.057500469000000005
+    },
+    "orbit": {
+     "seconds": 0.057677986,
+     "max": 0.123723213,
+     "step": 0.061051117489114404,
+     "max_step": 0.13063948700437322,
+     "view_frames": 20,
+     "draw_calls": 5005.0,
+     "slowest_frame": 0.123723213,
+     "peak_mb": 6380,
+     "current_mb": 6105
+    },
+    "orbit_near": {
+     "seconds": 0.077740482,
+     "max": 0.123114714,
+     "step": 0.08114796450536232,
+     "max_step": 0.12867343000834808,
+     "view_frames": 20,
+     "draw_calls": 4997.0,
+     "slowest_frame": 0.123114714,
+     "peak_mb": 6380,
+     "current_mb": 6155
+    },
+    "click": {
+     "seconds": 0.16755078398273326,
+     "peak_mb": 6380,
+     "current_mb": 6155
+    },
+    "snapshot": {
+     "seconds": 0.2977729940030258,
+     "peak_mb": 6380,
+     "current_mb": 6204
+    },
+    "edit": {
+     "seconds": 0.2743533549946733,
+     "answers_after": 0.0,
+     "peak_mb": 6380,
+     "current_mb": 6208,
+     "view_frames": 1,
+     "slowest_frame": 0.10365559399999999
+    },
+    "undo": {
+     "seconds": 0.42695391600136645,
+     "answers_after": 0.0,
+     "peak_mb": 6380,
+     "current_mb": 6219,
+     "view_frames": 1,
+     "slowest_frame": 0.099374123
+    }
+   }
+  },
+  {
+   "binary": "after-qt6-window",
+   "kind": "nested",
+   "pieces": 10000000,
+   "phases": {
+    "reopen": {
+     "seconds": 53.642390993016306,
+     "start_seconds": 0.8003723089932464,
+     "peak_mb": 6459,
+     "current_mb": 6156,
+     "view_frames": 2,
+     "slowest_frame": 1.072187152
+    },
+    "reopen_settle": {
+     "seconds": 5.293451717006974,
+     "longest_wait": 2.8809256889799144,
+     "peak_mb": 6459,
+     "current_mb": 6157,
+     "view_frames": 2,
+     "slowest_frame": 0.035084022
+    },
+    "window": {
+     "seconds": 3.860285570990527,
+     "peak_mb": 6459,
+     "current_mb": 6189,
+     "view_frames": 3,
+     "slowest_frame": 0.057939854
+    },
+    "orbit": {
+     "seconds": 0.057366268,
+     "max": 0.120905,
+     "step": 0.06060743900889065,
+     "max_step": 0.12764915599836968,
+     "view_frames": 20,
+     "draw_calls": 5005.0,
+     "slowest_frame": 0.120905,
+     "peak_mb": 6459,
+     "current_mb": 6193
+    },
+    "orbit_near": {
+     "seconds": 0.0770907495,
+     "max": 0.127678394,
+     "step": 0.08034396851144265,
+     "max_step": 0.13286077498923987,
+     "view_frames": 20,
+     "draw_calls": 4997.0,
+     "slowest_frame": 0.127678394,
+     "peak_mb": 6459,
+     "current_mb": 6250
+    },
+    "click": {
+     "seconds": 0.12733488201047294,
+     "peak_mb": 6459,
+     "current_mb": 6250
+    },
+    "snapshot": {
+     "seconds": 0.27716282301116735,
+     "peak_mb": 6459,
+     "current_mb": 6299
+    },
+    "edit": {
+     "seconds": 0.27186127498862334,
+     "answers_after": 0.0,
+     "peak_mb": 6459,
+     "current_mb": 6303,
+     "view_frames": 1,
+     "slowest_frame": 0.104011568
+    },
+    "undo": {
+     "seconds": 0.44359020300908014,
+     "answers_after": 0.0,
+     "peak_mb": 6459,
+     "current_mb": 6318,
+     "view_frames": 1,
+     "slowest_frame": 0.100336141
+    }
+   }
+  }
+ ]
+}

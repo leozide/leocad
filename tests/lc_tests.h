@@ -72,4 +72,7 @@ private slots:
 	void HistoryCancelsPendingEdit();
 	void HistoryReplaysAndMergesEdits();
 	void HistoryDropsRevertedMerge();
+	void PartKeywords_data();
+	void PartKeywords();
+	void PartKeywordsHeader();
 };

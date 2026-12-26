@@ -33,10 +33,12 @@ SOURCES += \
 	../common/lc_mcpserver.cpp \
 	../common/lc_mcpstdio.cpp \
 	../common/lc_objectproperty.cpp \
+	../common/lc_partkeywords.cpp \
 	lc_math_test.cpp \
 	lc_mcp_test.cpp \
 	lc_mcpserver_test.cpp \
 	lc_mcpstdio_test.cpp \
 	lc_objecthistory_test.cpp \
 	lc_objectproperty_test.cpp \
+	lc_partkeywords_test.cpp \
 	main.cpp

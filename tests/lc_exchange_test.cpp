@@ -8,9 +8,9 @@
 #include "lc_piecedata.h"
 #include "project.h"
 
-static QByteArray lcMakeExchangePart(const char* Header)
+static QByteArray lcMakeExchangePart(const QByteArray& Header)
 {
-	return QByteArray("0 ") + Header + "\n4 16 -10 0 -10 10 0 -10 10 0 10 -10 0 10\n";
+	return "0 " + Header + "\n4 16 -10 0 -10 10 0 -10 10 0 10 -10 0 10\n";
 }
 
 static std::map<QByteArray, QByteArray> lcMakeExchangeLibrary()
@@ -20,8 +20,8 @@ static std::map<QByteArray, QByteArray> lcMakeExchangeLibrary()
 		{ "parts/3001.dat", lcMakeExchangePart("Brick  2 x  4") },
 		{ "parts/2436a.dat", lcMakeExchangePart("Bracket  1 x  2 - 1 x  4 Type 1") },
 		{ "parts/12825.dat", lcMakeExchangePart("Tile  1 x  1 with Clip with Rounded Edges") },
-		{ "parts/15712.dat", lcMakeExchangePart("Tile  1 x  1 with Clip with Rounded Top") },
-		{ "parts/3626bp01.dat", lcMakeExchangePart("Minifig Head with Standard Grin Pattern (Blocked Hollow Stud)") },
+		{ "parts/15712.dat", lcMakeExchangePart("Tile  1 x  1 with Clip with Rounded Top\n0 !KEYWORDS " + QByteArray("many words, ").repeated(200) + "set 42") },
+		{ "parts/3626bp01.dat", lcMakeExchangePart("Minifig Head with Standard Grin Pattern (Blocked Hollow Stud)\n0 !KEYWORDS BrickLink 3626p01, Rebrickable 3626bpr0001, set 1066, Set 1589\n0 !KEYWORDS set 7720") },
 		{ "parts/s/3001s01.dat", lcMakeExchangePart("~Brick  2 x  4 without Front Face") }
 	};
 }
@@ -219,4 +219,61 @@ void lcExchangeTests::BrickLinkLibrary()
 
 	QFile File(QFile::decodeName(ResultsPath));
 	QVERIFY(File.open(QIODevice::WriteOnly) && File.write(Results) == Results.size());
+}
+
+void lcExchangeTests::LibraryKeywords()
+{
+	lcExchangeTestProject Test;
+	QVERIFY(Test.Load("0 FILE main.ldr\n" + lcExchangeLine(4, "sub.ldr") + "0 FILE sub.ldr\n" + lcExchangeLine(4, "3001.dat")));
+
+	lcPiecesLibrary* const Library = lcGetPiecesLibrary();
+	const lcPieceData* const Head = Library->FindPieceData("3626bp01.dat", nullptr);
+	QVERIFY(Head);
+
+	const lcPartKeywords& Keywords = Library->GetPartKeywords(Head);
+
+	QCOMPARE(Keywords.BrickLink, QStringList{ "3626p01" });
+	QCOMPARE(Keywords.Rebrickable, QStringList{ "3626bpr0001" });
+	QCOMPARE(Keywords.Sets, QStringList({ "1066", "1589", "7720" }));
+	QCOMPARE(&Library->GetPartKeywords(Head), &Keywords);
+
+	// Longer than the lines that the file is read with.
+	QCOMPARE(Library->GetPartKeywords(Library->FindPieceData("15712.dat", nullptr)).Sets, QStringList{ "42" });
+
+	QVERIFY(Library->GetPartKeywords(Library->FindPieceData("3001.dat", nullptr)).BrickLink.isEmpty());
+	QVERIFY(Library->GetPartKeywords(Library->FindPieceData("sub.ldr", Test.Current.get())).BrickLink.isEmpty());
+}
+
+// Counts the parts of a complete library that have numbers of other catalogs.
+void lcExchangeTests::KeywordsLibrary()
+{
+	const QByteArray Path = qgetenv("LEOCAD_TEST_LIBRARY");
+
+	if (Path.isEmpty())
+		QSKIP("Set LEOCAD_TEST_LIBRARY to the path of a parts library to run this test.");
+
+	lcTestLibrary Library;
+	QVERIFY(Library.Library->Load(QFile::decodeName(Path), false, false));
+
+	int BrickLinkCount = 0, RebrickableCount = 0, SetCount = 0, PrintedSetCount = 0;
+	QElapsedTimer Timer;
+	Timer.start();
+
+	for (const lcPieceData* PieceData : Library.Library->GetParts())
+	{
+		const lcPartKeywords& Keywords = Library.Library->GetPartKeywords(PieceData);
+
+		BrickLinkCount += !Keywords.BrickLink.isEmpty();
+		RebrickableCount += !Keywords.Rebrickable.isEmpty();
+		SetCount += !Keywords.Sets.isEmpty();
+		PrintedSetCount += !Keywords.Sets.isEmpty() && PieceData->IsDecorated();
+	}
+
+	qInfo("BrickLink %d, Rebrickable %d, sets %d of which %d are printed or stickers, %lld ms", BrickLinkCount, RebrickableCount, SetCount, PrintedSetCount, static_cast<long long>(Timer.elapsed()));
+
+	const lcPieceData* const Head = Library.Library->FindPieceData("3626bp01.dat", nullptr);
+	QVERIFY(Head);
+	QCOMPARE(Library.Library->GetPartKeywords(Head).BrickLink, QStringList{ "3626p01" });
+	QVERIFY(Library.Library->GetPartKeywords(Head).Sets.contains("1066"));
+	QVERIFY(BrickLinkCount > 10000 && RebrickableCount > 8000 && SetCount > 10000);
 }

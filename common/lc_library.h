@@ -4,6 +4,7 @@
 #include "lc_meshloader.h"
 #include "lc_result.h"
 #include "lc_assettypes.h"
+#include "lc_partkeywords.h"
 
 struct lcTrainTrackConnectionType;
 class lcZipFile;
@@ -135,6 +136,9 @@ public:
 
 	// Remembers how library parts look in a mirror until the library is replaced.
 	lcPartMirrorCache& GetPartMirrorCache();
+
+	// Returns the numbers of other catalogs that the header of a library part has. Reads the file the first time, and remembers the result until the library is replaced.
+	const lcPartKeywords& GetPartKeywords(const lcPieceData* PieceData);
 
 	// Reloads the configured colors and updates the loading mesh.
 	void LoadColors();
@@ -426,6 +430,7 @@ protected:
 	std::unique_ptr<lcAssetLoader> mAssetLoader;
 	std::unique_ptr<lcThumbnailManager> mThumbnailManager;
 	std::unique_ptr<lcPartMirrorCache> mPartMirrorCache;
+	std::unordered_map<const lcPieceData*, lcPartKeywords> mPartKeywords;
 
 	// UI-thread live synth instances and their last generation errors (empty on success or retry).
 	// Instances unregister before destruction; the library does not own them.

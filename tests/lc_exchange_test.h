@@ -14,4 +14,6 @@ private slots:
 	void BrickLinkExportProject();
 	void BrickLinkExportError();
 	void BrickLinkLibrary();
+	void LibraryKeywords();
+	void KeywordsLibrary();
 };

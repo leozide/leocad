@@ -113,6 +113,7 @@ void lcPiecesLibrary::Unload()
 	mCacheWrites.clear();
 	mSynthPieces.clear();
 	mPartMirrorCache.reset();
+	mPartKeywords.clear();
 
 	mPieceManager->Clear();
 
@@ -142,6 +143,40 @@ lcPartMirrorCache& lcPiecesLibrary::GetPartMirrorCache()
 		mPartMirrorCache = std::make_unique<lcPartMirrorCache>(lcPartMirrorCache::LoadTwins(QLatin1String(":/resources/mirror_twins.txt")));
 
 	return *mPartMirrorCache;
+}
+
+const lcPartKeywords& lcPiecesLibrary::GetPartKeywords(const lcPieceData* PieceData)
+{
+	static const lcPartKeywords NoKeywords;
+
+	if (!PieceData->IsLibraryPiece())
+		return NoKeywords;
+
+	const auto [KeywordsIt, Inserted] = mPartKeywords.try_emplace(PieceData);
+
+	if (!Inserted)
+		return KeywordsIt->second;
+
+	if (const lcResult<lcOpenedLibraryFile> File = OpenPieceDataFile(GetPartId(PieceData).c_str()))
+	{
+		QByteArray Header;
+		char Line[1024];
+
+		while (File.value().File->ReadLine(Line, sizeof(Line)))
+		{
+			const QByteArray Trimmed = QByteArray(Line).trimmed();
+
+			// Lines that don't fit are returned in parts.
+			if ((Header.isEmpty() || Header.endsWith('\n')) && !Trimmed.isEmpty() && Trimmed[0] != '0')
+				break;
+
+			Header += Line;
+		}
+
+		KeywordsIt->second = lcParsePartKeywords(Header);
+	}
+
+	return KeywordsIt->second;
 }
 
 void lcPiecesLibrary::RemoveTemporaryPieceData()

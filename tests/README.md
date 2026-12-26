@@ -107,6 +107,12 @@ parts libraries for tests that need parts of their own.
 `lc_problems_test.cpp` tests that a model can be checked for problems on another
 thread, and that the problems are shown in the window.
 
+`lc_connectionplacement_test.cpp` tests seating pieces at the connections of other ones.
+The first tests pin where parts snap to with the mouse, so that changes of the placement
+code can be noticed. `PlacementLibrary` does it with real parts if `LEOCAD_TEST_LIBRARY`
+is the path of a parts library, and writes the place of each part to the file in
+`LEOCAD_TEST_PLACEMENT_RESULTS`, which can be compared with the one of another version.
+
 `lc_pieceorder_test.cpp` is also part of the model instance integration test. It pins
 the order of the pieces in a model, in the timeline and in saved files after every
 operation that adds, moves or removes pieces, with undo and redo, and compares 6,000

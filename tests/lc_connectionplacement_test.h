@@ -1,0 +1,18 @@
+#pragma once
+
+#include "lc_problems_test.h"
+
+// Integration tests for seating pieces at the connections of other ones, run by the model instance test executable.
+class lcConnectionPlacementTests : public lcProblemsTests
+{
+	Q_OBJECT
+
+private slots:
+	void PlacementSnap_data();
+	void PlacementSnap();
+	void PlacementInsertGrid_data();
+	void PlacementInsertGrid();
+	void PlacementDrag_data();
+	void PlacementDrag();
+	void PlacementLibrary();
+};

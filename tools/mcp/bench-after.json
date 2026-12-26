@@ -1,0 +1,2618 @@
+{
+ "date": "2026-12-26",
+ "machine": {
+  "cpu": "Intel(R) Core(TM) Ultra 5 335",
+  "threads": 8,
+  "memory_gb": 30,
+  "system": "Linux-7.0.0-48-generic-x86_64-with-glibc2.43",
+  "opengl": "software (Mesa under Xvfb, LIBGL_ALWAYS_SOFTWARE)"
+ },
+ "seed": 20261225,
+ "section_pieces": 2000,
+ "phase_limit_seconds": 1200,
+ "results": [
+  {
+   "binary": "qt5",
+   "kind": "flat",
+   "pieces": 50000,
+   "phases": {
+    "open": {
+     "seconds": 1.8999951849982608,
+     "start_seconds": 0.7760489779902855,
+     "peak_mb": 443,
+     "current_mb": 443
+    },
+    "settle": {
+     "seconds": 2.828898740001023,
+     "longest_wait": 2.8286504889983917,
+     "peak_mb": 443,
+     "current_mb": 443
+    },
+    "get_project": {
+     "seconds": 0.008223223994718865,
+     "peak_mb": 443,
+     "current_mb": 443
+    },
+    "summary": {
+     "seconds": 0.04303100200195331,
+     "total_parts": 50000,
+     "peak_mb": 445,
+     "current_mb": 445
+    },
+    "save": {
+     "seconds": 0.16200779299833812,
+     "file_mb": 2.5,
+     "peak_mb": 445,
+     "current_mb": 445
+    },
+    "snapshot": {
+     "seconds": 1.4962453549960628,
+     "peak_mb": 519,
+     "current_mb": 519
+    },
+    "edit": {
+     "seconds": 1.5796344069967745,
+     "peak_mb": 541,
+     "current_mb": 520
+    },
+    "undo": {
+     "seconds": 1.5960366439976497,
+     "peak_mb": 541,
+     "current_mb": 520
+    },
+    "insert_step": {
+     "seconds": 1.6281928719981806,
+     "peak_mb": 566,
+     "current_mb": 566
+    },
+    "undo_step": {
+     "seconds": 1.8380309310014127,
+     "peak_mb": 566,
+     "current_mb": 566
+    },
+    "change_step": {
+     "seconds": 1.5921571619983297,
+     "moved": 40000,
+     "peak_mb": 602,
+     "current_mb": 602
+    },
+    "undo_change": {
+     "seconds": 1.79562134599837,
+     "peak_mb": 602,
+     "current_mb": 602
+    },
+    "reopen": {
+     "seconds": 1.8896712989953812,
+     "start_seconds": 0.4113287149957614,
+     "peak_mb": 422,
+     "current_mb": 422,
+     "file": "saved"
+    },
+    "reopen_settle": {
+     "seconds": 2.8095903850044124,
+     "longest_wait": 2.809303350994014,
+     "peak_mb": 422,
+     "current_mb": 422
+    }
+   }
+  },
+  {
+   "binary": "qt6",
+   "kind": "flat",
+   "pieces": 50000,
+   "phases": {
+    "open": {
+     "seconds": 1.9258818039961625,
+     "start_seconds": 0.8727569019974908,
+     "peak_mb": 470,
+     "current_mb": 470
+    },
+    "settle": {
+     "seconds": 2.8341839000058826,
+     "longest_wait": 2.833925532991998,
+     "peak_mb": 470,
+     "current_mb": 470
+    },
+    "get_project": {
+     "seconds": 0.00453014399681706,
+     "peak_mb": 470,
+     "current_mb": 470
+    },
+    "summary": {
+     "seconds": 0.02165993399103172,
+     "total_parts": 50000,
+     "peak_mb": 472,
+     "current_mb": 472
+    },
+    "save": {
+     "seconds": 0.09256700999685563,
+     "file_mb": 2.5,
+     "peak_mb": 472,
+     "current_mb": 472
+    },
+    "snapshot": {
+     "seconds": 1.515480235000723,
+     "peak_mb": 546,
+     "current_mb": 546
+    },
+    "edit": {
+     "seconds": 1.6068836119957268,
+     "peak_mb": 569,
+     "current_mb": 547
+    },
+    "undo": {
+     "seconds": 1.593885081994813,
+     "peak_mb": 569,
+     "current_mb": 548
+    },
+    "insert_step": {
+     "seconds": 1.622861905998434,
+     "peak_mb": 596,
+     "current_mb": 596
+    },
+    "undo_step": {
+     "seconds": 1.8141308960039169,
+     "peak_mb": 598,
+     "current_mb": 598
+    },
+    "change_step": {
+     "seconds": 1.6175884289987152,
+     "moved": 40000,
+     "peak_mb": 632,
+     "current_mb": 632
+    },
+    "undo_change": {
+     "seconds": 1.8766346570046153,
+     "peak_mb": 632,
+     "current_mb": 632
+    },
+    "reopen": {
+     "seconds": 1.90638276199752,
+     "start_seconds": 0.41048384198802523,
+     "peak_mb": 446,
+     "current_mb": 446,
+     "file": "saved"
+    },
+    "reopen_settle": {
+     "seconds": 2.8273366119974526,
+     "longest_wait": 2.8270575210044626,
+     "peak_mb": 469,
+     "current_mb": 469
+    }
+   }
+  },
+  {
+   "binary": "qt5",
+   "kind": "nested",
+   "pieces": 100000,
+   "phases": {
+    "import": {
+     "seconds": 2.1452478139981395,
+     "calls": 52,
+     "in_calls": 2.0571080669615185,
+     "median": 0.026906455001153518,
+     "p95": 0.028770129007170908,
+     "max": 0.7042170659988187,
+     "max_model": "root",
+     "root_call": 0.7042170659988187,
+     "peak_mb": 430,
+     "current_mb": 430
+    },
+    "settle": {
+     "seconds": 1.391957633997663,
+     "longest_wait": 1.39142090799578,
+     "peak_mb": 442,
+     "current_mb": 442
+    },
+    "get_project": {
+     "seconds": 0.006173850997583941,
+     "peak_mb": 442,
+     "current_mb": 442
+    },
+    "summary": {
+     "seconds": 0.08865379399503581,
+     "total_parts": 100000,
+     "peak_mb": 442,
+     "current_mb": 442
+    },
+    "save": {
+     "seconds": 0.2374211389978882,
+     "file_mb": 4.9,
+     "peak_mb": 442,
+     "current_mb": 442
+    },
+    "snapshot": {
+     "seconds": 2.8442332640115637,
+     "peak_mb": 512,
+     "current_mb": 512
+    },
+    "edit": {
+     "seconds": 0.7527084619941888,
+     "peak_mb": 533,
+     "current_mb": 533
+    },
+    "undo": {
+     "seconds": 0.7317335459956666,
+     "peak_mb": 537,
+     "current_mb": 537
+    },
+    "reopen": {
+     "seconds": 3.4401929150044452,
+     "start_seconds": 0.5039901699929032,
+     "peak_mb": 419,
+     "current_mb": 419,
+     "file": "saved"
+    },
+    "reopen_settle": {
+     "seconds": 5.937587734006229,
+     "longest_wait": 5.937381983996602,
+     "peak_mb": 419,
+     "current_mb": 419,
+     "samples": {
+      "count": 1,
+      "innermost": [
+       [
+        "lll_mutex_lock_optimized < lcScene::DrawOpaqueMeshes",
+        1
+       ]
+      ],
+      "inclusive": [
+       [
+        "lcScene::Draw",
+        1
+       ],
+       [
+        "lcScene::DrawOpaqueMeshes",
+        1
+       ],
+       [
+        "lcView::OnDraw",
+        1
+       ]
+      ]
+     }
+    }
+   }
+  },
+  {
+   "binary": "qt6",
+   "kind": "nested",
+   "pieces": 100000,
+   "phases": {
+    "import": {
+     "seconds": 2.129079810998519,
+     "calls": 52,
+     "in_calls": 2.03412878101517,
+     "median": 0.02611701849673409,
+     "p95": 0.02729081800498534,
+     "max": 0.7218448479979998,
+     "max_model": "root",
+     "root_call": 0.7218448479979998,
+     "peak_mb": 445,
+     "current_mb": 445
+    },
+    "settle": {
+     "seconds": 1.4076487479906064,
+     "longest_wait": 1.4070893930038437,
+     "peak_mb": 458,
+     "current_mb": 458
+    },
+    "get_project": {
+     "seconds": 0.006114097006502561,
+     "peak_mb": 458,
+     "current_mb": 458
+    },
+    "summary": {
+     "seconds": 0.08963484800187871,
+     "total_parts": 100000,
+     "peak_mb": 458,
+     "current_mb": 458
+    },
+    "save": {
+     "seconds": 0.20213227899512276,
+     "file_mb": 4.9,
+     "peak_mb": 462,
+     "current_mb": 459
+    },
+    "snapshot": {
+     "seconds": 2.8664539409946883,
+     "peak_mb": 509,
+     "current_mb": 509
+    },
+    "edit": {
+     "seconds": 0.740756198996678,
+     "peak_mb": 527,
+     "current_mb": 527
+    },
+    "undo": {
+     "seconds": 0.7116859369998565,
+     "peak_mb": 530,
+     "current_mb": 530
+    },
+    "reopen": {
+     "seconds": 3.45886769000208,
+     "start_seconds": 0.5047467929980485,
+     "peak_mb": 437,
+     "current_mb": 437,
+     "file": "saved"
+    },
+    "reopen_settle": {
+     "seconds": 6.03870803299651,
+     "longest_wait": 6.03849020099733,
+     "peak_mb": 469,
+     "current_mb": 469,
+     "samples": {
+      "count": 1,
+      "innermost": [
+       [
+        "lll_mutex_lock_optimized < lcScene::DrawOpaqueMeshes",
+        1
+       ]
+      ],
+      "inclusive": [
+       [
+        "lcScene::Draw",
+        1
+       ],
+       [
+        "lcScene::DrawOpaqueMeshes",
+        1
+       ],
+       [
+        "lcView::OnDraw",
+        1
+       ]
+      ]
+     }
+    }
+   }
+  },
+  {
+   "binary": "qt5",
+   "kind": "flat",
+   "pieces": 200000,
+   "phases": {
+    "open": {
+     "seconds": 7.44257807500253,
+     "start_seconds": 0.9131876820028992,
+     "peak_mb": 644,
+     "current_mb": 644,
+     "samples": {
+      "count": 1,
+      "innermost": [
+       [
+        "__memcpy_avx_unaligned_erms < lcScene::DrawOpaqueMeshes",
+        1
+       ]
+      ],
+      "inclusive": [
+       [
+        "lcScene::Draw",
+        1
+       ],
+       [
+        "lcScene::DrawOpaqueMeshes",
+        1
+       ],
+       [
+        "lcView::OnDraw",
+        1
+       ]
+      ]
+     }
+    },
+    "settle": {
+     "seconds": 10.758256300003268,
+     "longest_wait": 10.757985372998519,
+     "peak_mb": 644,
+     "current_mb": 644,
+     "samples": {
+      "count": 1,
+      "innermost": [
+       [
+        "?? < lcScene::DrawOpaqueMeshes",
+        1
+       ]
+      ],
+      "inclusive": [
+       [
+        "lcScene::Draw",
+        1
+       ],
+       [
+        "lcScene::DrawOpaqueMeshes",
+        1
+       ],
+       [
+        "lcView::OnDraw",
+        1
+       ]
+      ]
+     }
+    },
+    "get_project": {
+     "seconds": 0.016637079999782145,
+     "peak_mb": 644,
+     "current_mb": 644
+    },
+    "summary": {
+     "seconds": 0.13749935099622235,
+     "total_parts": 200000,
+     "peak_mb": 670,
+     "current_mb": 670
+    },
+    "save": {
+     "seconds": 0.3994033560011303,
+     "file_mb": 9.9,
+     "peak_mb": 670,
+     "current_mb": 670
+    },
+    "snapshot": {
+     "seconds": 6.034650767993298,
+     "peak_mb": 714,
+     "current_mb": 714,
+     "samples": {
+      "count": 1,
+      "innermost": [
+       [
+        "?? < lcScene::DrawOpaqueMeshes",
+        1
+       ]
+      ],
+      "inclusive": [
+       [
+        "lcModel::RenderStepImage",
+        1
+       ],
+       [
+        "lcScene::DrawOpaqueMeshes",
+        1
+       ],
+       [
+        "lcScene::Draw",
+        1
+       ],
+       [
+        "lcModel::RenderStepImageWithReadyAssets",
+        1
+       ],
+       [
+        "lcView::OnDraw",
+        1
+       ]
+      ]
+     }
+    },
+    "edit": {
+     "seconds": 6.298967517999699,
+     "peak_mb": 805,
+     "current_mb": 719,
+     "samples": {
+      "count": 1,
+      "innermost": [
+       [
+        "?? < lcScene::DrawOpaqueMeshes",
+        1
+       ]
+      ],
+      "inclusive": [
+       [
+        "lcScene::Draw",
+        1
+       ],
+       [
+        "lcScene::DrawOpaqueMeshes",
+        1
+       ],
+       [
+        "lcView::OnDraw",
+        1
+       ]
+      ]
+     }
+    },
+    "undo": {
+     "seconds": 6.426088296007947,
+     "peak_mb": 805,
+     "current_mb": 718,
+     "samples": {
+      "count": 1,
+      "innermost": [
+       [
+        "?? < lcScene::DrawOpaqueMeshes",
+        1
+       ]
+      ],
+      "inclusive": [
+       [
+        "lcScene::Draw",
+        1
+       ],
+       [
+        "lcScene::DrawOpaqueMeshes",
+        1
+       ],
+       [
+        "lcView::OnDraw",
+        1
+       ]
+      ]
+     }
+    },
+    "insert_step": {
+     "seconds": 6.55244275800942,
+     "peak_mb": 854,
+     "current_mb": 809,
+     "samples": {
+      "count": 1,
+      "innermost": [
+       [
+        "?? < lcScene::DrawOpaqueMeshes",
+        1
+       ]
+      ],
+      "inclusive": [
+       [
+        "lcScene::Draw",
+        1
+       ],
+       [
+        "lcScene::DrawOpaqueMeshes",
+        1
+       ],
+       [
+        "lcView::OnDraw",
+        1
+       ]
+      ]
+     }
+    },
+    "undo_step": {
+     "seconds": 10.776092689993675,
+     "peak_mb": 854,
+     "current_mb": 809,
+     "samples": {
+      "count": 1,
+      "innermost": [
+       [
+        "QPersistentModelIndex::QPersistentModelIndex(QModelIndex const&) < lcTimelineWidget::Update",
+        1
+       ]
+      ],
+      "inclusive": [
+       [
+        "lcMainWindow::UpdateTimeline",
+        1
+       ],
+       [
+        "lcMainWindow::UpdateAssets",
+        1
+       ],
+       [
+        "lcTimelineWidget::Update",
+        1
+       ]
+      ]
+     }
+    },
+    "change_step": {
+     "seconds": 6.342666960990755,
+     "moved": 40000,
+     "peak_mb": 912,
+     "current_mb": 729,
+     "samples": {
+      "count": 1,
+      "innermost": [
+       [
+        "?? < lcScene::DrawOpaqueMeshes",
+        1
+       ]
+      ],
+      "inclusive": [
+       [
+        "lcScene::Draw",
+        1
+       ],
+       [
+        "lcScene::DrawOpaqueMeshes",
+        1
+       ],
+       [
+        "lcView::OnDraw",
+        1
+       ]
+      ]
+     }
+    },
+    "undo_change": {
+     "seconds": 7.31721692699648,
+     "peak_mb": 912,
+     "current_mb": 729,
+     "samples": {
+      "count": 1,
+      "innermost": [
+       [
+        "?? < lcScene::DrawOpaqueMeshes",
+        1
+       ]
+      ],
+      "inclusive": [
+       [
+        "lcScene::Draw",
+        1
+       ],
+       [
+        "lcScene::DrawOpaqueMeshes",
+        1
+       ],
+       [
+        "lcView::OnDraw",
+        1
+       ]
+      ]
+     }
+    },
+    "reopen": {
+     "seconds": 7.393415742000798,
+     "start_seconds": 0.4110575200029416,
+     "peak_mb": 622,
+     "current_mb": 622,
+     "samples": {
+      "count": 1,
+      "innermost": [
+       [
+        "?? < lcScene::DrawOpaqueMeshes",
+        1
+       ]
+      ],
+      "inclusive": [
+       [
+        "lcScene::Draw",
+        1
+       ],
+       [
+        "lcScene::DrawOpaqueMeshes",
+        1
+       ],
+       [
+        "lcView::OnDraw",
+        1
+       ]
+      ]
+     },
+     "file": "saved"
+    },
+    "reopen_settle": {
+     "seconds": 10.917442160003702,
+     "longest_wait": 10.91715286100225,
+     "peak_mb": 644,
+     "current_mb": 644,
+     "samples": {
+      "count": 1,
+      "innermost": [
+       [
+        "?? < lcScene::DrawOpaqueMeshes",
+        1
+       ]
+      ],
+      "inclusive": [
+       [
+        "lcScene::Draw",
+        1
+       ],
+       [
+        "lcScene::DrawOpaqueMeshes",
+        1
+       ],
+       [
+        "lcView::OnDraw",
+        1
+       ]
+      ]
+     }
+    }
+   }
+  },
+  {
+   "binary": "qt6",
+   "kind": "flat",
+   "pieces": 200000,
+   "phases": {
+    "open": {
+     "seconds": 7.406325511998148,
+     "start_seconds": 0.8110893609991763,
+     "peak_mb": 730,
+     "current_mb": 730,
+     "samples": {
+      "count": 1,
+      "innermost": [
+       [
+        "??",
+        1
+       ]
+      ],
+      "inclusive": []
+     }
+    },
+    "settle": {
+     "seconds": 10.822991805005586,
+     "longest_wait": 10.822748556005536,
+     "peak_mb": 733,
+     "current_mb": 733,
+     "samples": {
+      "count": 1,
+      "innermost": [
+       [
+        "?? < lcContext::FlushState",
+        1
+       ]
+      ],
+      "inclusive": [
+       [
+        "lcContext::FlushState",
+        1
+       ],
+       [
+        "lcContext::DrawIndexedPrimitives",
+        1
+       ],
+       [
+        "lcScene::DrawOpaqueMeshes",
+        1
+       ],
+       [
+        "lcScene::Draw",
+        1
+       ],
+       [
+        "lcView::OnDraw",
+        1
+       ]
+      ]
+     }
+    },
+    "get_project": {
+     "seconds": 0.019417682007770054,
+     "peak_mb": 733,
+     "current_mb": 733
+    },
+    "summary": {
+     "seconds": 0.14086922899878118,
+     "total_parts": 200000,
+     "peak_mb": 759,
+     "current_mb": 759
+    },
+    "save": {
+     "seconds": 0.32292681600665674,
+     "file_mb": 9.9,
+     "peak_mb": 759,
+     "current_mb": 759
+    },
+    "snapshot": {
+     "seconds": 6.241920419008238,
+     "peak_mb": 825,
+     "current_mb": 825,
+     "samples": {
+      "count": 1,
+      "innermost": [
+       [
+        "?? < lcScene::DrawOpaqueMeshes",
+        1
+       ]
+      ],
+      "inclusive": [
+       [
+        "lcModel::RenderStepImage",
+        1
+       ],
+       [
+        "lcScene::DrawOpaqueMeshes",
+        1
+       ],
+       [
+        "lcScene::Draw",
+        1
+       ],
+       [
+        "lcModel::RenderStepImageWithReadyAssets",
+        1
+       ],
+       [
+        "lcView::OnDraw",
+        1
+       ]
+      ]
+     }
+    },
+    "edit": {
+     "seconds": 6.338080079993233,
+     "peak_mb": 921,
+     "current_mb": 830,
+     "samples": {
+      "count": 1,
+      "innermost": [
+       [
+        "??",
+        1
+       ]
+      ],
+      "inclusive": []
+     }
+    },
+    "undo": {
+     "seconds": 6.470683931998792,
+     "peak_mb": 921,
+     "current_mb": 829,
+     "samples": {
+      "count": 1,
+      "innermost": [
+       [
+        "?? < lcScene::DrawOpaqueMeshes",
+        1
+       ]
+      ],
+      "inclusive": [
+       [
+        "lcScene::Draw",
+        1
+       ],
+       [
+        "lcScene::DrawOpaqueMeshes",
+        1
+       ],
+       [
+        "lcView::OnDraw",
+        1
+       ]
+      ]
+     }
+    },
+    "insert_step": {
+     "seconds": 6.686201615011669,
+     "peak_mb": 974,
+     "current_mb": 926,
+     "samples": {
+      "count": 1,
+      "innermost": [
+       [
+        "?? < lcScene::DrawOpaqueMeshes",
+        1
+       ]
+      ],
+      "inclusive": [
+       [
+        "lcScene::Draw",
+        1
+       ],
+       [
+        "lcScene::DrawOpaqueMeshes",
+        1
+       ],
+       [
+        "lcView::OnDraw",
+        1
+       ]
+      ]
+     }
+    },
+    "undo_step": {
+     "seconds": 9.987936850011465,
+     "peak_mb": 974,
+     "current_mb": 926,
+     "samples": {
+      "count": 1,
+      "innermost": [
+       [
+        "__memcpy_avx_unaligned_erms < lcScene::DrawOpaqueMeshes",
+        1
+       ]
+      ],
+      "inclusive": [
+       [
+        "lcScene::Draw",
+        1
+       ],
+       [
+        "lcScene::DrawOpaqueMeshes",
+        1
+       ],
+       [
+        "lcView::OnDraw",
+        1
+       ]
+      ]
+     }
+    },
+    "change_step": {
+     "seconds": 6.400059125997359,
+     "moved": 40000,
+     "peak_mb": 1036,
+     "current_mb": 842,
+     "samples": {
+      "count": 1,
+      "innermost": [
+       [
+        "__memcpy_avx_unaligned_erms < lcScene::DrawOpaqueMeshes",
+        1
+       ]
+      ],
+      "inclusive": [
+       [
+        "lcScene::Draw",
+        1
+       ],
+       [
+        "lcScene::DrawOpaqueMeshes",
+        1
+       ],
+       [
+        "lcView::OnDraw",
+        1
+       ]
+      ]
+     }
+    },
+    "undo_change": {
+     "seconds": 7.352954949004925,
+     "peak_mb": 1036,
+     "current_mb": 842,
+     "samples": {
+      "count": 1,
+      "innermost": [
+       [
+        "?? < lcScene::DrawOpaqueMeshes",
+        1
+       ]
+      ],
+      "inclusive": [
+       [
+        "lcScene::Draw",
+        1
+       ],
+       [
+        "lcScene::DrawOpaqueMeshes",
+        1
+       ],
+       [
+        "lcView::OnDraw",
+        1
+       ]
+      ]
+     }
+    },
+    "reopen": {
+     "seconds": 7.589399848002358,
+     "start_seconds": 0.5038495539920405,
+     "peak_mb": 703,
+     "current_mb": 703,
+     "samples": {
+      "count": 1,
+      "innermost": [
+       [
+        "?? < lcScene::DrawOpaqueMeshes",
+        1
+       ]
+      ],
+      "inclusive": [
+       [
+        "lcScene::Draw",
+        1
+       ],
+       [
+        "lcScene::DrawOpaqueMeshes",
+        1
+       ],
+       [
+        "lcView::OnDraw",
+        1
+       ]
+      ]
+     },
+     "file": "saved"
+    },
+    "reopen_settle": {
+     "seconds": 10.869490758996108,
+     "longest_wait": 10.869292404007865,
+     "peak_mb": 705,
+     "current_mb": 705,
+     "samples": {
+      "count": 1,
+      "innermost": [
+       [
+        "?? < lcScene::DrawOpaqueMeshes",
+        1
+       ]
+      ],
+      "inclusive": [
+       [
+        "lcScene::Draw",
+        1
+       ],
+       [
+        "lcScene::DrawOpaqueMeshes",
+        1
+       ],
+       [
+        "lcView::OnDraw",
+        1
+       ]
+      ]
+     }
+    }
+   }
+  },
+  {
+   "binary": "qt5",
+   "kind": "nested",
+   "pieces": 1000000,
+   "phases": {
+    "import": {
+     "seconds": 22.47510145099659,
+     "calls": 511,
+     "in_calls": 21.55660140317923,
+     "median": 0.027143856990733184,
+     "p95": 0.02821674000006169,
+     "max": 7.187773843994364,
+     "max_model": "root",
+     "root_call": 7.187773843994364,
+     "peak_mb": 933,
+     "current_mb": 933,
+     "samples": {
+      "count": 1,
+      "innermost": [
+       [
+        "?? < lcScene::DrawOpaqueMeshes",
+        1
+       ]
+      ],
+      "inclusive": [
+       [
+        "lcScene::Draw",
+        1
+       ],
+       [
+        "lcScene::DrawOpaqueMeshes",
+        1
+       ],
+       [
+        "lcView::OnDraw",
+        1
+       ]
+      ]
+     }
+    },
+    "settle": {
+     "seconds": 14.483545651994064,
+     "longest_wait": 14.482975762002752,
+     "peak_mb": 964,
+     "current_mb": 964,
+     "samples": {
+      "count": 1,
+      "innermost": [
+       [
+        "?? < lcScene::DrawOpaqueMeshes",
+        1
+       ]
+      ],
+      "inclusive": [
+       [
+        "lcScene::Draw",
+        1
+       ],
+       [
+        "lcScene::DrawOpaqueMeshes",
+        1
+       ],
+       [
+        "lcView::OnDraw",
+        1
+       ]
+      ]
+     }
+    },
+    "get_project": {
+     "seconds": 0.039833008995628916,
+     "peak_mb": 964,
+     "current_mb": 964
+    },
+    "summary": {
+     "seconds": 0.3802705039997818,
+     "total_parts": 1000000,
+     "peak_mb": 969,
+     "current_mb": 969
+    },
+    "save": {
+     "seconds": 2.101471093003056,
+     "file_mb": 48.6,
+     "peak_mb": 1014,
+     "current_mb": 969
+    },
+    "snapshot": {
+     "seconds": 26.881244492993574,
+     "peak_mb": 1097,
+     "current_mb": 1014,
+     "samples": {
+      "count": 3,
+      "innermost": [
+       [
+        "?? < lcScene::DrawOpaqueMeshes",
+        2
+       ],
+       [
+        "?? < Project::ReadFileState",
+        1
+       ]
+      ],
+      "inclusive": [
+       [
+        "lcModel::RenderStepImage",
+        2
+       ],
+       [
+        "lcScene::DrawOpaqueMeshes",
+        2
+       ],
+       [
+        "lcScene::Draw",
+        2
+       ],
+       [
+        "lcModel::RenderStepImageWithReadyAssets",
+        2
+       ],
+       [
+        "lcView::OnDraw",
+        2
+       ],
+       [
+        "Project::CheckForFileChanges",
+        1
+       ],
+       [
+        "Project::ReadFileState",
+        1
+       ]
+      ]
+     }
+    },
+    "edit": {
+     "seconds": 7.790159969008528,
+     "peak_mb": 1097,
+     "current_mb": 1040,
+     "samples": {
+      "count": 1,
+      "innermost": [
+       [
+        "??",
+        1
+       ]
+      ],
+      "inclusive": []
+     }
+    },
+    "undo": {
+     "seconds": 7.612139703007415,
+     "peak_mb": 1097,
+     "current_mb": 1050,
+     "samples": {
+      "count": 1,
+      "innermost": [
+       [
+        "??",
+        1
+       ]
+      ],
+      "inclusive": []
+     }
+    },
+    "reopen": {
+     "seconds": 33.370710198010784,
+     "start_seconds": 0.4408570130035514,
+     "peak_mb": 1083,
+     "current_mb": 1042,
+     "samples": {
+      "count": 3,
+      "innermost": [
+       [
+        "lcPiece::IsVisibleInSubModel",
+        1
+       ],
+       [
+        "lll_mutex_lock_optimized < lcScene::DrawOpaqueMeshes",
+        1
+       ],
+       [
+        "__memcpy_avx_unaligned_erms < lcScene::DrawOpaqueMeshes",
+        1
+       ]
+      ],
+      "inclusive": [
+       [
+        "lcScene::Draw",
+        2
+       ],
+       [
+        "lcScene::DrawOpaqueMeshes",
+        2
+       ],
+       [
+        "lcView::OnDraw",
+        2
+       ],
+       [
+        "lcPiece::CompareBoundingBox",
+        1
+       ],
+       [
+        "lcMainWindow::LoadProjectFile",
+        1
+       ],
+       [
+        "lcModel::SubModelCompareBoundingBox",
+        1
+       ],
+       [
+        "lcModel::UpdatePieceData",
+        1
+       ],
+       [
+        "Project::Load",
+        1
+       ],
+       [
+        "lcPieceData::CompareBoundingBox",
+        1
+       ],
+       [
+        "lcPiece::IsVisibleInSubModel",
+        1
+       ],
+       [
+        "lcPiece::SubModelCompareBoundingBox",
+        1
+       ]
+      ]
+     },
+     "file": "saved"
+    },
+    "reopen_settle": {
+     "seconds": 51.68519367900444,
+     "longest_wait": 51.68492311400769,
+     "peak_mb": 1083,
+     "current_mb": 1079,
+     "samples": {
+      "count": 5,
+      "innermost": [
+       [
+        "?? < lcScene::DrawOpaqueMeshes",
+        3
+       ],
+       [
+        "lll_mutex_unlock_optimized < lcScene::DrawOpaqueMeshes",
+        1
+       ],
+       [
+        "lll_mutex_lock_optimized < lcScene::DrawOpaqueMeshes",
+        1
+       ]
+      ],
+      "inclusive": [
+       [
+        "lcScene::Draw",
+        5
+       ],
+       [
+        "lcScene::DrawOpaqueMeshes",
+        5
+       ],
+       [
+        "lcView::OnDraw",
+        5
+       ]
+      ]
+     }
+    }
+   }
+  },
+  {
+   "binary": "qt6",
+   "kind": "nested",
+   "pieces": 1000000,
+   "phases": {
+    "import": {
+     "seconds": 22.795173877995694,
+     "calls": 511,
+     "in_calls": 21.88248092379945,
+     "median": 0.026359163006418385,
+     "p95": 0.030840609993902035,
+     "max": 7.838788671986549,
+     "max_model": "root",
+     "root_call": 7.838788671986549,
+     "peak_mb": 958,
+     "current_mb": 958,
+     "samples": {
+      "count": 1,
+      "innermost": [
+       [
+        "??",
+        1
+       ]
+      ],
+      "inclusive": []
+     }
+    },
+    "settle": {
+     "seconds": 14.364783587006968,
+     "longest_wait": 14.364247578996583,
+     "peak_mb": 989,
+     "current_mb": 989,
+     "samples": {
+      "count": 1,
+      "innermost": [
+       [
+        "??",
+        1
+       ]
+      ],
+      "inclusive": []
+     }
+    },
+    "get_project": {
+     "seconds": 0.04007059699506499,
+     "peak_mb": 989,
+     "current_mb": 989
+    },
+    "summary": {
+     "seconds": 0.36075377100496553,
+     "total_parts": 1000000,
+     "peak_mb": 991,
+     "current_mb": 991
+    },
+    "save": {
+     "seconds": 1.6331406789977336,
+     "file_mb": 48.6,
+     "peak_mb": 1054,
+     "current_mb": 991
+    },
+    "snapshot": {
+     "seconds": 26.617793147990596,
+     "peak_mb": 1130,
+     "current_mb": 1047,
+     "samples": {
+      "count": 2,
+      "innermost": [
+       [
+        "?? < lcScene::DrawOpaqueMeshes",
+        1
+       ],
+       [
+        "??",
+        1
+       ]
+      ],
+      "inclusive": [
+       [
+        "lcModel::RenderStepImage",
+        1
+       ],
+       [
+        "lcScene::DrawOpaqueMeshes",
+        1
+       ],
+       [
+        "lcScene::Draw",
+        1
+       ],
+       [
+        "lcModel::RenderStepImageWithReadyAssets",
+        1
+       ],
+       [
+        "lcView::OnDraw",
+        1
+       ]
+      ]
+     }
+    },
+    "edit": {
+     "seconds": 7.862117929005763,
+     "peak_mb": 1130,
+     "current_mb": 1128,
+     "samples": {
+      "count": 1,
+      "innermost": [
+       [
+        "??",
+        1
+       ]
+      ],
+      "inclusive": []
+     }
+    },
+    "undo": {
+     "seconds": 7.7947832490026485,
+     "peak_mb": 1130,
+     "current_mb": 1059,
+     "samples": {
+      "count": 1,
+      "innermost": [
+       [
+        "__memcmp_avx2_movbe < lcContext::FlushState",
+        1
+       ]
+      ],
+      "inclusive": [
+       [
+        "lcContext::FlushState",
+        1
+       ],
+       [
+        "lcContext::DrawIndexedPrimitives",
+        1
+       ],
+       [
+        "lcScene::DrawOpaqueMeshes",
+        1
+       ],
+       [
+        "lcScene::Draw",
+        1
+       ],
+       [
+        "lcView::OnDraw",
+        1
+       ]
+      ]
+     }
+    },
+    "reopen": {
+     "seconds": 35.105754914999125,
+     "start_seconds": 0.428424477999215,
+     "peak_mb": 1101,
+     "current_mb": 1060,
+     "samples": {
+      "count": 3,
+      "innermost": [
+       [
+        "QArrayData::deallocate(QArrayData*, long long, long long) < lcPiece::SaveLDraw",
+        1
+       ],
+       [
+        "??",
+        1
+       ],
+       [
+        "?? < lcScene::DrawOpaqueMeshes",
+        1
+       ]
+      ],
+      "inclusive": [
+       [
+        "lcModel::SaveLDraw",
+        1
+       ],
+       [
+        "lcMainWindow::LoadProjectFile",
+        1
+       ],
+       [
+        "Project::LoadLDrawDocument",
+        1
+       ],
+       [
+        "Project::SerializeModelText",
+        1
+       ],
+       [
+        "Project::Load",
+        1
+       ],
+       [
+        "lcPiece::SaveLDraw",
+        1
+       ],
+       [
+        "lcScene::Draw",
+        1
+       ],
+       [
+        "lcScene::DrawOpaqueMeshes",
+        1
+       ],
+       [
+        "lcView::OnDraw",
+        1
+       ]
+      ]
+     },
+     "file": "saved"
+    },
+    "reopen_settle": {
+     "seconds": 55.912518968005315,
+     "longest_wait": 55.9122680540022,
+     "peak_mb": 1101,
+     "current_mb": 1096,
+     "samples": {
+      "count": 5,
+      "innermost": [
+       [
+        "__memcpy_avx_unaligned_erms < lcScene::DrawOpaqueMeshes",
+        2
+       ],
+       [
+        "?? < lcScene::DrawOpaqueMeshes",
+        2
+       ],
+       [
+        "lll_mutex_lock_optimized < lcScene::DrawOpaqueMeshes",
+        1
+       ]
+      ],
+      "inclusive": [
+       [
+        "lcScene::Draw",
+        5
+       ],
+       [
+        "lcScene::DrawOpaqueMeshes",
+        5
+       ],
+       [
+        "lcView::OnDraw",
+        5
+       ]
+      ]
+     }
+    }
+   }
+  },
+  {
+   "binary": "qt5",
+   "kind": "nested",
+   "pieces": 10000000,
+   "phases": {
+    "import": {
+     "seconds": 253.92931707800017,
+     "calls": 5101,
+     "in_calls": 244.07473143732932,
+     "median": 0.029332026999327354,
+     "p95": 0.04680513800121844,
+     "max": 70.48758316600288,
+     "max_model": "root",
+     "root_call": 70.48758316600288,
+     "peak_mb": 6433,
+     "current_mb": 5926,
+     "samples": {
+      "count": 7,
+      "innermost": [
+       [
+        "?? < lcScene::DrawOpaqueMeshes",
+        3
+       ],
+       [
+        "lll_mutex_unlock_optimized < lcScene::DrawOpaqueMeshes",
+        2
+       ],
+       [
+        "??",
+        1
+       ],
+       [
+        "lll_mutex_lock_optimized < lcScene::DrawOpaqueMeshes",
+        1
+       ]
+      ],
+      "inclusive": [
+       [
+        "lcScene::Draw",
+        6
+       ],
+       [
+        "lcScene::DrawOpaqueMeshes",
+        6
+       ],
+       [
+        "lcView::OnDraw",
+        6
+       ]
+      ]
+     }
+    },
+    "settle": {
+     "seconds": 153.4500102840102,
+     "longest_wait": 153.4496285100031,
+     "peak_mb": 6433,
+     "current_mb": 5952,
+     "samples": {
+      "count": 14,
+      "innermost": [
+       [
+        "?? < lcScene::DrawOpaqueMeshes",
+        5
+       ],
+       [
+        "??",
+        4
+       ],
+       [
+        "QFlags<lcMeshFlag>::operator& < std::__unguarded_partition",
+        1
+       ],
+       [
+        "___pthread_mutex_unlock < lcScene::DrawOpaqueMeshes",
+        1
+       ],
+       [
+        "lcScene::DrawOpaqueMeshes",
+        1
+       ],
+       [
+        "lll_mutex_lock_optimized < lcScene::DrawOpaqueMeshes",
+        1
+       ]
+      ],
+      "inclusive": [
+       [
+        "lcView::OnDraw",
+        9
+       ],
+       [
+        "lcScene::Draw",
+        8
+       ],
+       [
+        "lcScene::DrawOpaqueMeshes",
+        8
+       ],
+       [
+        "lcScene::End",
+        1
+       ],
+       [
+        "lcModel::GetRequiredPieceData",
+        1
+       ],
+       [
+        "lcMainWindow::UpdateAssets",
+        1
+       ],
+       [
+        "Project::GetRequiredPieceData",
+        1
+       ]
+      ]
+     }
+    },
+    "get_project": {
+     "seconds": 0.2077605690137716,
+     "peak_mb": 6433,
+     "current_mb": 5952
+    },
+    "summary": {
+     "seconds": 3.1829945000063162,
+     "total_parts": 10000000,
+     "peak_mb": 6433,
+     "current_mb": 5955
+    },
+    "save": {
+     "seconds": 48.93684431699512,
+     "file_mb": 486.0,
+     "peak_mb": 6433,
+     "current_mb": 5955,
+     "samples": {
+      "count": 4,
+      "innermost": [
+       [
+        "__memcpy_avx_unaligned_erms < Project::Save",
+        1
+       ],
+       [
+        "QString::operator=(QString const&) < lcFormatValue",
+        1
+       ],
+       [
+        "qCalculateGrowingBlockSize(unsigned long, unsigned long, unsigned long) < lcFormatValue",
+        1
+       ],
+       [
+        "_int_malloc < lcFormatValue",
+        1
+       ]
+      ],
+      "inclusive": [
+       [
+        "Project::Save",
+        4
+       ],
+       [
+        "lcMainWindow::SaveProjectFile",
+        4
+       ],
+       [
+        "Project::SerializeStoredModel",
+        3
+       ],
+       [
+        "lcModel::SaveLDraw",
+        3
+       ],
+       [
+        "Project::SerializeModelText",
+        3
+       ],
+       [
+        "lcFormatValue",
+        3
+       ],
+       [
+        "lcPiece::SaveLDraw",
+        3
+       ]
+      ]
+     }
+    },
+    "snapshot": {
+     "seconds": 282.64578923600493,
+     "peak_mb": 7490,
+     "current_mb": 6040,
+     "samples": {
+      "count": 26,
+      "innermost": [
+       [
+        "?? < lcScene::DrawOpaqueMeshes",
+        16
+       ],
+       [
+        "__memcpy_avx_unaligned_erms < lcScene::DrawOpaqueMeshes",
+        3
+       ],
+       [
+        "??",
+        3
+       ],
+       [
+        "lll_mutex_lock_optimized < lcScene::DrawOpaqueMeshes",
+        3
+       ],
+       [
+        "lcZoomExtents",
+        1
+       ]
+      ],
+      "inclusive": [
+       [
+        "lcModel::RenderStepImage",
+        23
+       ],
+       [
+        "lcScene::DrawOpaqueMeshes",
+        22
+       ],
+       [
+        "lcScene::Draw",
+        22
+       ],
+       [
+        "lcModel::RenderStepImageWithReadyAssets",
+        22
+       ],
+       [
+        "lcView::OnDraw",
+        22
+       ],
+       [
+        "lcCamera::ZoomExtents",
+        1
+       ],
+       [
+        "lcZoomExtents",
+        1
+       ]
+      ]
+     }
+    },
+    "edit": {
+     "seconds": 80.62564889900386,
+     "peak_mb": 7490,
+     "current_mb": 6069,
+     "samples": {
+      "count": 8,
+      "innermost": [
+       [
+        "??",
+        3
+       ],
+       [
+        "?? < lcScene::DrawOpaqueMeshes",
+        2
+       ],
+       [
+        "std::swap<lcAssetRef<lcPieceData> > < std::swap",
+        1
+       ],
+       [
+        "lcScene::DrawOpaqueMeshes",
+        1
+       ],
+       [
+        "operator* < lcMul31",
+        1
+       ]
+      ],
+      "inclusive": [
+       [
+        "lcScene::Draw",
+        4
+       ],
+       [
+        "lcView::OnDraw",
+        4
+       ],
+       [
+        "lcScene::DrawOpaqueMeshes",
+        3
+       ],
+       [
+        "lcModel::GetRequiredPieceData",
+        1
+       ],
+       [
+        "lcMainWindow::UpdateAssets",
+        1
+       ],
+       [
+        "Project::GetRequiredPieceData",
+        1
+       ],
+       [
+        "lcPiece::CompareBoundingBox",
+        1
+       ],
+       [
+        "lcModel::GetVisiblePiecesBoundingBox",
+        1
+       ],
+       [
+        "lcModel::SubModelCompareBoundingBox",
+        1
+       ],
+       [
+        "lcMul31",
+        1
+       ],
+       [
+        "lcPieceData::CompareBoundingBox",
+        1
+       ],
+       [
+        "lcView::DrawGrid",
+        1
+       ]
+      ]
+     }
+    },
+    "undo": {
+     "seconds": 77.26493942399975,
+     "peak_mb": 7490,
+     "current_mb": 6083,
+     "samples": {
+      "count": 7,
+      "innermost": [
+       [
+        "?? < lcScene::DrawOpaqueMeshes",
+        3
+       ],
+       [
+        "QFlags<lcMeshFlag>::operator& < std::__unguarded_partition",
+        1
+       ],
+       [
+        "__libc_malloc2 < lcScene::DrawOpaqueMeshes",
+        1
+       ],
+       [
+        "??",
+        1
+       ],
+       [
+        "lll_mutex_unlock_optimized < lcScene::DrawOpaqueMeshes",
+        1
+       ]
+      ],
+      "inclusive": [
+       [
+        "lcView::OnDraw",
+        6
+       ],
+       [
+        "lcScene::Draw",
+        5
+       ],
+       [
+        "lcScene::DrawOpaqueMeshes",
+        5
+       ],
+       [
+        "lcScene::End",
+        1
+       ]
+      ]
+     }
+    },
+    "reopen": {
+     "seconds": 352.74790139599645,
+     "start_seconds": 0.5048669539974071,
+     "peak_mb": 8371,
+     "current_mb": 6914,
+     "samples": {
+      "count": 33,
+      "innermost": [
+       [
+        "?? < lcScene::DrawOpaqueMeshes",
+        12
+       ],
+       [
+        "__memcpy_avx_unaligned_erms < lcScene::DrawOpaqueMeshes",
+        6
+       ],
+       [
+        "??",
+        4
+       ],
+       [
+        "lll_mutex_lock_optimized < lcScene::DrawOpaqueMeshes",
+        2
+       ],
+       [
+        "QIODevicePrivate::read(char*, long long, bool) < Project::LoadLDrawDocument",
+        1
+       ],
+       [
+        "QString::isEmpty < lcModel::LoadLDraw",
+        1
+       ]
+      ],
+      "inclusive": [
+       [
+        "lcScene::DrawOpaqueMeshes",
+        22
+       ],
+       [
+        "lcScene::Draw",
+        22
+       ],
+       [
+        "lcView::OnDraw",
+        22
+       ],
+       [
+        "lcMainWindow::LoadProjectFile",
+        8
+       ],
+       [
+        "Project::LoadLDrawDocument",
+        7
+       ],
+       [
+        "Project::Load",
+        7
+       ],
+       [
+        "lcModel::LoadLDraw",
+        3
+       ],
+       [
+        "lcModel::SaveLDraw",
+        3
+       ],
+       [
+        "Project::SerializeModelText",
+        3
+       ],
+       [
+        "lcFormatValue",
+        3
+       ],
+       [
+        "lcPiece::SaveLDraw",
+        3
+       ],
+       [
+        "lcContext::FlushState",
+        1
+       ]
+      ]
+     },
+     "file": "saved"
+    },
+    "reopen_settle": {
+     "seconds": 520.3453196119954,
+     "longest_wait": 520.3450307440071,
+     "peak_mb": 8371,
+     "current_mb": 6951,
+     "samples": {
+      "count": 49,
+      "innermost": [
+       [
+        "?? < lcScene::DrawOpaqueMeshes",
+        21
+       ],
+       [
+        "??",
+        11
+       ],
+       [
+        "__memcpy_avx_unaligned_erms < lcScene::DrawOpaqueMeshes",
+        8
+       ],
+       [
+        "lll_mutex_lock_optimized < lcScene::DrawOpaqueMeshes",
+        5
+       ],
+       [
+        "QMutex::lock() < lcPieceManager::AddPieceDataReference",
+        1
+       ],
+       [
+        "lll_mutex_unlock_optimized < lcScene::DrawOpaqueMeshes",
+        1
+       ]
+      ],
+      "inclusive": [
+       [
+        "lcScene::Draw",
+        37
+       ],
+       [
+        "lcScene::DrawOpaqueMeshes",
+        37
+       ],
+       [
+        "lcView::OnDraw",
+        37
+       ],
+       [
+        "lcModel::GetRequiredPieceData",
+        1
+       ],
+       [
+        "lcPiecesLibrary::AddPieceDataReference",
+        1
+       ],
+       [
+        "Project::GetRequiredPieceData",
+        1
+       ],
+       [
+        "lcPieceManager::AddPieceDataReference",
+        1
+       ],
+       [
+        "lcAssetRef",
+        1
+       ],
+       [
+        "lcMainWindow::UpdateAssets",
+        1
+       ]
+      ]
+     }
+    }
+   }
+  },
+  {
+   "binary": "qt6",
+   "kind": "nested",
+   "pieces": 10000000,
+   "phases": {
+    "import": {
+     "seconds": 228.91386328599765,
+     "calls": 5101,
+     "in_calls": 219.46674697642447,
+     "median": 0.02659415200469084,
+     "p95": 0.029595856001833454,
+     "max": 70.28392558300402,
+     "max_model": "root",
+     "root_call": 70.28392558300402,
+     "peak_mb": 6453,
+     "current_mb": 5989,
+     "samples": {
+      "count": 7,
+      "innermost": [
+       [
+        "?? < lcScene::DrawOpaqueMeshes",
+        3
+       ],
+       [
+        "??",
+        3
+       ],
+       [
+        "lll_mutex_unlock_optimized < lcScene::DrawOpaqueMeshes",
+        1
+       ]
+      ],
+      "inclusive": [
+       [
+        "lcScene::Draw",
+        4
+       ],
+       [
+        "lcScene::DrawOpaqueMeshes",
+        4
+       ],
+       [
+        "lcView::OnDraw",
+        4
+       ]
+      ]
+     }
+    },
+    "settle": {
+     "seconds": 151.8043173289916,
+     "longest_wait": 151.803831600002,
+     "peak_mb": 6453,
+     "current_mb": 6021,
+     "samples": {
+      "count": 14,
+      "innermost": [
+       [
+        "?? < lcScene::DrawOpaqueMeshes",
+        9
+       ],
+       [
+        "??",
+        2
+       ],
+       [
+        "QFlags<lcMeshFlag>::operator& < std::__unguarded_partition",
+        1
+       ],
+       [
+        "QRecursiveMutex::unlock() < lcPiecesLibrary::AddPieceDataReference",
+        1
+       ],
+       [
+        "lcScene::DrawOpaqueMeshes",
+        1
+       ]
+      ],
+      "inclusive": [
+       [
+        "lcView::OnDraw",
+        11
+       ],
+       [
+        "lcScene::Draw",
+        10
+       ],
+       [
+        "lcScene::DrawOpaqueMeshes",
+        10
+       ],
+       [
+        "lcScene::End",
+        1
+       ],
+       [
+        "lcModel::GetRequiredPieceData",
+        1
+       ],
+       [
+        "Project::GetRequiredPieceData",
+        1
+       ],
+       [
+        "lcPiecesLibrary::AddPieceDataReference",
+        1
+       ],
+       [
+        "lcAssetRef",
+        1
+       ],
+       [
+        "lcMainWindow::UpdateAssets",
+        1
+       ]
+      ]
+     }
+    },
+    "get_project": {
+     "seconds": 0.21914195000135805,
+     "peak_mb": 6453,
+     "current_mb": 6021
+    },
+    "summary": {
+     "seconds": 3.006343179004034,
+     "total_parts": 10000000,
+     "peak_mb": 6453,
+     "current_mb": 6026
+    },
+    "save": {
+     "seconds": 18.412052624000353,
+     "file_mb": 486.0,
+     "peak_mb": 6537,
+     "current_mb": 6026,
+     "samples": {
+      "count": 2,
+      "innermost": [
+       [
+        "?? < lcFormatValue",
+        1
+       ],
+       [
+        "?? < Project::ReadFileState",
+        1
+       ]
+      ],
+      "inclusive": [
+       [
+        "lcMainWindow::SaveProjectFile",
+        2
+       ],
+       [
+        "Project::Save",
+        2
+       ],
+       [
+        "Project::SerializeStoredModel",
+        1
+       ],
+       [
+        "lcModel::SaveLDraw",
+        1
+       ],
+       [
+        "Project::SerializeModelText",
+        1
+       ],
+       [
+        "lcFormatValue",
+        1
+       ],
+       [
+        "lcPiece::SaveLDraw",
+        1
+       ],
+       [
+        "Project::ReadFileState",
+        1
+       ]
+      ]
+     }
+    },
+    "snapshot": {
+     "seconds": 286.6961733049975,
+     "peak_mb": 7561,
+     "current_mb": 6104,
+     "samples": {
+      "count": 26,
+      "innermost": [
+       [
+        "?? < lcScene::DrawOpaqueMeshes",
+        18
+       ],
+       [
+        "__memcpy_avx_unaligned_erms < lcScene::DrawOpaqueMeshes",
+        4
+       ],
+       [
+        "__libc_malloc2 < lcScene::DrawOpaqueMeshes",
+        2
+       ],
+       [
+        "std::__new_allocator<lcRenderMesh>::construct<lcRenderMesh> < std::__new_allocator",
+        1
+       ],
+       [
+        "_int_free_chunk < lcScene::DrawOpaqueMeshes",
+        1
+       ]
+      ],
+      "inclusive": [
+       [
+        "lcModel::RenderStepImage",
+        26
+       ],
+       [
+        "lcModel::RenderStepImageWithReadyAssets",
+        26
+       ],
+       [
+        "lcView::OnDraw",
+        26
+       ],
+       [
+        "lcScene::DrawOpaqueMeshes",
+        25
+       ],
+       [
+        "lcScene::Draw",
+        25
+       ],
+       [
+        "lcPieceData::AddRenderMeshes",
+        1
+       ],
+       [
+        "lcPiece::AddMainModelRenderMeshes",
+        1
+       ],
+       [
+        "lcScene::AddMesh",
+        1
+       ],
+       [
+        "lcModel::AddSubModelRenderMeshes",
+        1
+       ],
+       [
+        "lcModel::GetScene",
+        1
+       ],
+       [
+        "lcPiece::AddSubModelRenderMeshes",
+        1
+       ]
+      ]
+     }
+    },
+    "edit": {
+     "seconds": 86.67139720299747,
+     "peak_mb": 7561,
+     "current_mb": 6132,
+     "samples": {
+      "count": 8,
+      "innermost": [
+       [
+        "?? < lcScene::DrawOpaqueMeshes",
+        5
+       ],
+       [
+        "??",
+        2
+       ],
+       [
+        "std::__introsort_loop<__gnu_cxx::__normal_iterator<lcAssetRef<lcPieceData>*, std < std::__introsort_loop",
+        1
+       ]
+      ],
+      "inclusive": [
+       [
+        "lcScene::Draw",
+        5
+       ],
+       [
+        "lcScene::DrawOpaqueMeshes",
+        5
+       ],
+       [
+        "lcView::OnDraw",
+        5
+       ],
+       [
+        "lcModel::GetRequiredPieceData",
+        1
+       ],
+       [
+        "lcMainWindow::UpdateAssets",
+        1
+       ],
+       [
+        "Project::GetRequiredPieceData",
+        1
+       ]
+      ]
+     }
+    },
+    "undo": {
+     "seconds": 81.72611126099946,
+     "peak_mb": 7561,
+     "current_mb": 6135,
+     "samples": {
+      "count": 8,
+      "innermost": [
+       [
+        "?? < lcScene::DrawOpaqueMeshes",
+        4
+       ],
+       [
+        "??",
+        2
+       ],
+       [
+        "QFlags<lcMeshFlag>::operator& < std::__unguarded_partition",
+        1
+       ],
+       [
+        "?? < lcContext::FlushState",
+        1
+       ]
+      ],
+      "inclusive": [
+       [
+        "lcView::OnDraw",
+        6
+       ],
+       [
+        "lcScene::Draw",
+        5
+       ],
+       [
+        "lcScene::DrawOpaqueMeshes",
+        5
+       ],
+       [
+        "lcScene::End",
+        1
+       ],
+       [
+        "lcContext::FlushState",
+        1
+       ],
+       [
+        "lcContext::DrawPrimitives",
+        1
+       ]
+      ]
+     }
+    },
+    "reopen": {
+     "seconds": 340.00577529099246,
+     "start_seconds": 0.4253792919917032,
+     "peak_mb": 8467,
+     "current_mb": 7006,
+     "samples": {
+      "count": 31,
+      "innermost": [
+       [
+        "?? < lcScene::DrawOpaqueMeshes",
+        14
+       ],
+       [
+        "__memcpy_avx_unaligned_erms < lcScene::DrawOpaqueMeshes",
+        3
+       ],
+       [
+        "??",
+        3
+       ],
+       [
+        "?? < lcModel::LoadLDraw",
+        2
+       ],
+       [
+        "lll_mutex_lock_optimized < lcScene::DrawOpaqueMeshes",
+        2
+       ],
+       [
+        "QIODevice::read(char*, long long) < Project::LoadLDrawDocument",
+        1
+       ]
+      ],
+      "inclusive": [
+       [
+        "lcScene::DrawOpaqueMeshes",
+        21
+       ],
+       [
+        "lcScene::Draw",
+        21
+       ],
+       [
+        "lcView::OnDraw",
+        21
+       ],
+       [
+        "lcMainWindow::LoadProjectFile",
+        7
+       ],
+       [
+        "Project::LoadLDrawDocument",
+        5
+       ],
+       [
+        "Project::Load",
+        5
+       ],
+       [
+        "lcModel::LoadLDraw",
+        3
+       ],
+       [
+        "Project::SetActiveModel",
+        2
+       ],
+       [
+        "lcModel::SaveLDraw",
+        1
+       ],
+       [
+        "Project::SerializeModelText",
+        1
+       ],
+       [
+        "lcFormatValue",
+        1
+       ],
+       [
+        "lcPiece::SaveLDraw",
+        1
+       ]
+      ]
+     },
+     "file": "saved"
+    },
+    "reopen_settle": {
+     "seconds": 524.7326720440033,
+     "longest_wait": 524.7323954439926,
+     "peak_mb": 8467,
+     "current_mb": 7044,
+     "samples": {
+      "count": 49,
+      "innermost": [
+       [
+        "?? < lcScene::DrawOpaqueMeshes",
+        27
+       ],
+       [
+        "__memcpy_avx_unaligned_erms < lcScene::DrawOpaqueMeshes",
+        10
+       ],
+       [
+        "??",
+        6
+       ],
+       [
+        "lll_mutex_lock_optimized < lcScene::DrawOpaqueMeshes",
+        2
+       ],
+       [
+        "lcAssetRef<lcPieceData>::operator= < lcAssetRef",
+        1
+       ],
+       [
+        "lll_mutex_unlock_optimized < lcScene::DrawOpaqueMeshes",
+        1
+       ]
+      ],
+      "inclusive": [
+       [
+        "lcView::OnDraw",
+        42
+       ],
+       [
+        "lcScene::Draw",
+        41
+       ],
+       [
+        "lcScene::DrawOpaqueMeshes",
+        41
+       ],
+       [
+        "lcModel::GetRequiredPieceData",
+        1
+       ],
+       [
+        "lcAssetRef",
+        1
+       ],
+       [
+        "lcMainWindow::UpdateAssets",
+        1
+       ],
+       [
+        "Project::GetRequiredPieceData",
+        1
+       ],
+       [
+        "lcScene::End",
+        1
+       ]
+      ]
+     }
+    }
+   }
+  }
+ ]
+}

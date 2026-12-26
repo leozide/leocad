@@ -75,8 +75,8 @@ By the time that they cost in these runs. The functions are the ones that the sa
 4. **Selecting many pieces is worse than quadratic**: `lcTimelineWidget::Update` selects one item after the other. In a
    model with 10,000 pieces, selecting 1,000 takes 1.4 s, 2,500 take 5.4 s and 5,000 take 29 s (measured
    separately with Qt 6).
-5. **Undo of a change that moves many pieces to later steps**: `lcTimelineWidget::Update` searches the list of pieces for each item
-   that it moves. With 200,000 pieces this adds 4 s to the time of the frame.
+5. **Undo of a change that moves many pieces to another step**: `lcTimelineWidget::Update` moves the items one by one. In a model with
+   200,000 pieces this adds 2 to 4 s to the time of the frame.
 6. **Saving**: `lcFormatValue`, called by `lcPiece::SaveLDraw`, about 2 to 3 µs for each piece.
 7. **`get_project` and `list_models` go through all pieces** to find the last step of each model (`lcModel::GetLastStep`), 0.3 s
    with 10 million pieces.
@@ -86,3 +86,88 @@ LeoCAD uses about 600 bytes of memory for each piece, and up to 850 while it ope
 **Pictures of a whole project with 1 million pieces or more have no colors.** Each piece is smaller than a few
 pixels, so the only thing that is left are the lines of its edges, which are nearly as dark as the
 background.
+
+## After the faster list of pieces
+
+2026-12-26, commit 99fbfbb9, same machine and options, still software OpenGL. All data is in `bench-after.json`. The
+differences of a few percent are noise, only the time to open a flat model changed.
+
+| Seconds, Qt 5 / Qt 6 | flat, 50,000, before | after | flat, 200,000, before | after |
+|---|---|---|---|---|
+| Open the generated file | 3.6 / 3.7 | 1.9 / 1.9 | 90 / 94 | 7.4 / 7.4 |
+| Until it answers after that | 2.9 / 2.8 | 2.8 / 2.8 | 11.0 / 11.1 | 10.8 / 10.8 |
+| `get_project` | - | 0.01 / 0.00 | - | 0.02 / 0.02 |
+| `get_model` with `summary` | 0.02 / 0.04 | 0.04 / 0.02 | 0.07 / 0.06 | 0.14 / 0.14 |
+| `save_project` | 0.11 / 0.16 | 0.16 / 0.09 | 0.46 / 0.32 | 0.40 / 0.32 |
+| `get_snapshot` | 1.5 / 1.5 | 1.5 / 1.5 | 6.8 / 6.6 | 6.0 / 6.2 |
+| `edit_model`, add a piece | 1.6 / 1.6 | 1.6 / 1.6 | 7.7 / 7.1 | 6.3 / 6.3 |
+| `undo` | 1.6 / 1.6 | 1.6 / 1.6 | 7.4 / 7.1 | 6.4 / 6.5 |
+| `insert_step` | 1.6 / 1.6 | 1.6 / 1.6 | 7.0 / 7.0 | 6.6 / 6.7 |
+| `undo` | 1.8 / 1.8 | 1.8 / 1.8 | 10.8 / 10.8 | 10.8 / 10.0 |
+| Move 40,000 pieces to another step | 1.6 / 1.6 | 1.6 / 1.6 | 6.4 / 7.0 | 6.3 / 6.4 |
+| `undo` | 1.8 / 1.9 | 1.8 / 1.9 | 7.3 / 7.9 | 7.3 / 7.4 |
+| `open_project` of the saved file | 3.6 / 3.8 | 1.9 / 1.9 | 93 / 92 | 7.4 / 7.6 |
+| Until it answers after that | 2.9 / 2.8 | 2.8 / 2.8 | 11.1 / 11.8 | 10.9 / 10.9 |
+| File in MB | 2 / 2 | 2 / 2 | 10 / 10 | 10 / 10 |
+| Peak memory in MB | 576 / 606 | 602 / 632 | 1017 / 1047 | 912 / 1036 |
+
+The pieces of a model are in `lcPieceList` now. It is sorted by the step that shows a piece, so the place for a new
+piece is the end of the list or found with a binary search, and it has a map to find a piece by its id.
+Opening 200,000 pieces in one model is 12 times as fast. The time is now in proportion to the number of pieces.
+
+Nested projects were not slowed down by the list, because each section has only 2,000 pieces.
+
+| Seconds, Qt 5 / Qt 6 | nested, 1,000,000, before | after | nested, 10,000,000, before | after |
+|---|---|---|---|---|
+| Import: all `put_model` calls | 23 / 24 | 22 / 23 | 276 / 234 | 254 / 229 |
+| - median of a call | 0.03 / 0.03 | 0.03 / 0.03 | 0.03 / 0.03 | 0.03 / 0.03 |
+| - 95th percentile | 0.03 / 0.03 | 0.03 / 0.03 | 0.04 / 0.03 | 0.05 / 0.03 |
+| - slowest call, the root | 7.2 / 7.7 | 7.2 / 7.8 | 72 / 70 | 70 / 70 |
+| Until it answers after that | 14.5 / 15.3 | 14.5 / 14.4 | 152 / 147 | 153 / 152 |
+| `get_project` | - | 0.04 / 0.04 | 0.30 / 0.34 | 0.21 / 0.22 |
+| `get_model` with `summary` | 0.37 / 0.31 | 0.38 / 0.36 | 3.1 / 3.0 | 3.2 / 3.0 |
+| `save_project` | 2.0 / 1.6 | 2.1 / 1.6 | 32 / 18.5 | 49 / 18.4 |
+| `get_snapshot` | 27 / 30 | 27 / 27 | 277 / 279 | 283 / 287 |
+| `edit_model`, add a piece | 8.1 / 8.5 | 7.8 / 7.9 | 83 / 87 | 81 / 87 |
+| `undo` | 7.6 / 8.2 | 7.6 / 7.8 | 78 / 79 | 77 / 82 |
+| `open_project` of the saved file | 35 / 37 | 33 / 35 | 362 / 352 | 353 / 340 |
+| Until it answers after that | 54 / 56 | 52 / 56 | 513 / 536 | 520 / 525 |
+| File in MB | 49 / 49 | 49 / 49 | 486 / 486 | 486 / 486 |
+| Peak memory in MB | 1116 / 1149 | 1097 / 1130 | 8371 / 8468 | 8371 / 8467 |
+
+### What still takes more than linear time
+
+Measured with Qt 6. The time of a frame is in all of these numbers, it's the time of an edit of a single piece.
+
+| Operation | Smaller | Larger | Frame | Function |
+|---|---|---|---|---|
+| Select 2,500 / 5,000 of 10,000 pieces | 5.4 s | 29 s | 0.35 s | `lcTimelineWidget::Update`, `QTreeWidgetItem::setSelected` for each item |
+| Remove a piece with 10,000 / 20,000 groups of 2 pieces | 2.5 s | 15 s | 1.1 / 2.6 s | `lcModel::RemoveEmptyGroups` goes through all pieces for each group |
+| Undo of moving 40,000 / 100,000 pieces to the last step, with 40,000 / 200,000 pieces | 1.4 s | 7.9 s | 1.3 / 5.8 s | `lcTimelineWidget::Update`, `QTreeWidget` moves the rows one by one |
+| Undo of `insert_step` with 40,000 / 200,000 pieces | 1.4 s | 9.9 s | 1.3 / 5.8 s | the same |
+
+An earlier measurement had 5.8 s for the undo of a step change with 40,000 pieces. That couldn't be repeated here, neither before nor
+after the change.
+
+These are linear, but a frame or a pass through all pieces is too slow for 10 million of them:
+
+| | 1,000,000 | 10,000,000 |
+|---|---|---|
+| Frame (`lcScene::DrawOpaqueMeshes`), about the time of `edit_model` | 7.9 s | 87 s |
+| Save (`lcPiece::SaveLDraw`, `lcFormatValue`) | 1.6 s | 18 s |
+| Summary | 0.36 s | 3.0 s |
+| `get_project` (`lcModel::GetLastStep`) | 0.04 s | 0.22 s |
+
+`lcModel::UpdatePieceData` searches the list of the updated models for each piece, which would be quadratic in the number of models, but
+projects with 2,500, 5,000 and 10,000 models of 2 pieces didn't show it: opening took 0.3, 2.0 and 3.8 s, an edit 0.1, 0.2 and 0.3 s.
+`Project::GetRequiredPieceData` was in the samples while saving and opening, but the code goes through
+the pieces only once and sorts them, and the times of these phases are linear. The state of the pieces that is saved for undo didn't show up either.
+
+### Is this usable?
+
+- **1 million pieces**: import (23 s), save (2 s) and opening the file (35 s, and nearly a minute until the window is updated)
+  work. With software OpenGL each change of the view takes 7 s, so the window can't be used, and a picture takes 27 s.
+- **10 million pieces**: import (4 minutes), save (up to 50 s) and opening (6 minutes, and 9 more for the window) finish and need 8.5 GB of
+  memory. Each frame takes more than a minute and a picture nearly 5, so this isn't usable for more than building a file.
+- In both cases drawing is what's in the way: one draw call for each piece, and more frames than needed. How much
+  a graphics card helps wasn't measured.

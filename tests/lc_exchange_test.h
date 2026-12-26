@@ -42,6 +42,10 @@ private slots:
 	void StudioErrors_data();
 	void StudioErrors();
 	void StudioLimits();
+	void StudioLimitLines_data();
+	void StudioLimitLines();
+	void StudioSharedShapes();
+	void StudioEmptyLines();
 	void StudioImport();
 	void StudioImportBlocksFiles();
 	void StudioTools();

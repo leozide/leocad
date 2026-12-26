@@ -1085,6 +1085,114 @@ void lcExchangeTests::StudioLimits()
 	QCOMPARE(static_cast<int>(Smaller.value().Report.CustomParts.size()), LC_STUDIO_MAX_LISTED_NAMES);
 }
 
+void lcExchangeTests::StudioLimitLines_data()
+{
+	QTest::addColumn<QByteArray>("Text");
+	QTest::addColumn<int>("Count");
+	QTest::addColumn<QString>("Error");
+
+	QTest::newRow("lines") << QByteArray("0 x\n") << LC_STUDIO_MAX_LINES << "more than 5000000 lines";
+	QTest::newRow("parts") << QByteArray(lcExchangeLine(4, "3001.dat")) << LC_STUDIO_MAX_PIECES << "more than 1000000 parts";
+	QTest::newRow("models") << QByteArray("0 FILE a\n3 16\n") << LC_STUDIO_MAX_MODELS << "more than 10000 models";
+}
+
+// Files with one more than the limit are refused, and don't take much time.
+void lcExchangeTests::StudioLimitLines()
+{
+	QFETCH(QByteArray, Text);
+	QFETCH(int, Count);
+	QFETCH(QString, Error);
+
+	lcExchangeTestProject Test;
+	QVERIFY(Test.Load(""));
+
+	const auto Read = [&Text](int LineCount)
+	{
+		return lcReadStudioArchive(lcCreateTestArchiveFiles({ lcTestArchiveFile{ "model.ldr", Text.repeated(LineCount), true } }));
+	};
+
+	QVERIFY(Read(Count));
+
+	const lcResult<lcStudioDocument> Document = Read(Count + 1);
+	QVERIFY(!Document);
+	QVERIFY2(Document.error().contains(Error), qPrintable(Document.error()));
+}
+
+// A small file can't become a large project by using the same shape with many names.
+void lcExchangeTests::StudioSharedShapes()
+{
+	lcExchangeTestProject Test;
+	QVERIFY(Test.Load(""));
+
+	QByteArray Model = "0 FILE main\n";
+	QByteArray Copy = "0 FILE main\n";
+
+	for (int PartIndex = 0; PartIndex < 100; PartIndex++)
+	{
+		const QByteArray Place = " " + QByteArray::number(PartIndex) + " 0 0 1 0 0 0 1 0 0 0 1 ";
+
+		Model += "1 4" + Place + "u" + QByteArray::number(PartIndex) + ".dat\n";
+		Copy += "1 5" + Place + "big.dat\n";
+	}
+
+	Copy += "0 FILE big.dat\n3 0 0 0 0 1 0 0 0 1 0\n";
+
+	const lcResult<lcStudioDocument> Document = lcReadStudioFiles({ { "model.ldr", Model }, { "model2.ldr", Copy } });
+	QVERIFY(Document);
+	QCOMPARE(lcGetStudioModels(Document.value()), QStringList({ "main.ldr", "u0.dat" }));
+	QCOMPARE(Document.value().Models[0].second.count(" u0.dat\r\n"), 100);
+	QCOMPARE(Document.value().Report.CopiedParts, QStringList({ "u0.dat" }));
+
+	// The folder can be a part of the name.
+	const lcResult<lcStudioDocument> Custom = lcReadStudioFiles({ { "model.ldr", lcExchangeLine(4, "a.dat") + lcExchangeLine(4, "parts/a.dat") + lcExchangeLine(4, "unofficial/parts/b.dat") + lcExchangeLine(4, "b.dat") },
+		{ "CustomParts/parts/a.dat", "0 A" }, { "CustomParts/unofficial/parts/b.dat", "0 B" } });
+	QVERIFY(Custom);
+	QCOMPARE(lcGetStudioModels(Custom.value()), QStringList({ "house.ldr", "a.dat", "unofficial-parts-b.dat" }));
+}
+
+#ifdef Q_OS_LINUX
+
+// Returns the most memory in MB that the process had since the last call, or -1 if the system doesn't know it.
+static int lcTakePeakMemory()
+{
+	QFile Status("/proc/self/status"), Reset("/proc/self/clear_refs");
+	int Peak = -1;
+
+	if (Status.open(QIODevice::ReadOnly))
+		for (const QByteArray& Line : Status.readAll().split('\n'))
+			if (Line.startsWith("VmHWM:"))
+				Peak = Line.mid(6).simplified().split(' ').front().toInt() / 1024;
+
+	return Reset.open(QIODevice::WriteOnly) && Reset.write("5") == 1 ? Peak : -1;
+}
+
+#endif
+
+// Empty lines don't need memory.
+void lcExchangeTests::StudioEmptyLines()
+{
+#ifdef Q_OS_LINUX
+	lcExchangeTestProject Test;
+	QVERIFY(Test.Load(""));
+
+	const QByteArray Archive = lcCreateTestArchiveFiles({ lcTestArchiveFile{ "model.ldr", lcExchangeLine(4, "unknown.dat") + QByteArray(100 * 1024 * 1024, '\n'), true },
+		lcTestArchiveFile{ "model2.ldr", lcExchangeLine(5, "x.dat") + QByteArray(100 * 1024 * 1024, '\n'), true } });
+
+	if (lcTakePeakMemory() == -1)
+		QSKIP("The system doesn't tell how much memory is used.");
+
+	const int Before = lcTakePeakMemory();
+	const lcResult<lcStudioDocument> Document = lcReadStudioArchive(Archive);
+	const int Used = lcTakePeakMemory() - Before;
+
+	QVERIFY(Document);
+	QCOMPARE(static_cast<int>(Document.value().Models[0].second.capacity() < 10000), 1);
+	QVERIFY2(Used < 800, qPrintable(QString("%1 MB").arg(Used)));
+#else
+	QSKIP("Only works on Linux.");
+#endif
+}
+
 void lcExchangeTests::StudioImport()
 {
 	lcExchangeTestProject Test;

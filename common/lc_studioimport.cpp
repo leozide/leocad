@@ -31,7 +31,14 @@ protected:
 	struct Block
 	{
 		QString Name;
-		QByteArray Text;
+		QByteArray Text; // Uses the memory of the document.
+	};
+
+	struct ModelCopy
+	{
+		QByteArray Text;             // Uses the memory of the file with the copies.
+		std::optional<bool> IsShape; // Not known until a part needs it.
+		QByteArray PartName;         // The name in the project if it was already added.
 	};
 
 	struct PendingPart
@@ -42,20 +49,21 @@ protected:
 	};
 
 	lcResult<QByteArray> ReadEntry(quint32 FileIndex);
-	std::vector<Block> SplitModels(const QByteArray& Text, const QString& FirstName, bool ReportData);
+	lcResult<std::vector<Block>> SplitModels(const QByteArray& Text, const QString& FirstName, bool ReportData);
 	std::optional<quint32> FindCustomPart(const QString& Path) const;
-	QByteArray ConvertModel(const QByteArray& Text, bool IsCopy);
+	lcResult<QByteArray> ConvertModel(const QByteArray& Text, bool IsCopy);
 	QByteArray ConvertCopyColor(const QByteArray& Token);
 	QByteArray AddPart(const QString& Name, std::optional<quint32> FileIndex, const QByteArray& Text, QStringList& Names);
 	QByteArray FindPartByNumber(const QString& Name);
 	void ReadCopies();
-	QByteArray FindCopy(const QString& Name) const;
+	ModelCopy* FindCopy(const QString& Name);
 	void ReadVersion();
 	QByteArray ConvertReference(const QByteArray& Reference);
 	void AddColor(const QByteArray& Token);
 	void AddSkippedEntries();
 
-	static std::vector<std::pair<QByteArray, QString>> GetReferences(const QByteArray& Text);
+	static bool GetLine(const QByteArray& Text, int& Position, QByteArray& Line);
+	static bool GetReference(const QByteArray& Text, int& Position, QByteArray& Place, QByteArray& Name);
 	static QString NormalizeName(const QString& Name);
 	static QString MakePartId(const QByteArray& Name);
 	static QString MakeDisplayName(const QString& Name);
@@ -68,15 +76,20 @@ protected:
 	std::map<QString, QByteArray> mModelNames; // Names of the models in the file and in the project.
 	std::set<QString> mUsedNames;              // Names of all models in the project.
 	std::map<QString, QByteArray> mReferences; // Names of the parts that were already found.
+	std::map<quint32, QByteArray> mCustomParts; // Names of the parts that were already added.
 	std::vector<PendingPart> mParts;
 	QByteArray mMainText;
 	QString mMainName;
-	std::optional<std::map<QString, QByteArray>> mCopies; // The main model has no name.
-	std::map<QString, QString> mCopyNames;                // Names of the parts of the model in the copy.
+	QByteArray mCopyText;
+	std::optional<std::map<QString, ModelCopy>> mCopies; // The main model has no name.
+	std::map<QString, QString> mCopyNames;          // Names of the parts of the model in the copy.
 	std::optional<std::map<QString, const lcPieceData*>> mNumbers;
 	std::map<int, quint32> mCopyColors;
 	std::set<QByteArray> mColors;
 	quint64 mTextSize = 0;
+	quint64 mConvertedSize = 0;
+	int mLineCount = 0;
+	int mPieceCount = 0;
 	lcStudioImportReport mReport;
 };
 
@@ -158,8 +171,35 @@ lcResult<QByteArray> lcStudioReader::ReadEntry(quint32 FileIndex)
 	return Text;
 }
 
-// Returns the models of an LDraw document, without its embedded data.
-std::vector<lcStudioReader::Block> lcStudioReader::SplitModels(const QByteArray& Text, const QString& FirstName, bool ReportData)
+// Returns the next line that isn't empty, without the spaces around it. The line uses the memory of the text, because there can be millions of them.
+bool lcStudioReader::GetLine(const QByteArray& Text, int& Position, QByteArray& Line)
+{
+	const char* const Data = Text.constData();
+	const int Size = static_cast<int>(Text.size());
+	const auto IsSpace = [Data](int Index) { return isspace(static_cast<unsigned char>(Data[Index])) != 0; };
+
+	while (Position < Size && IsSpace(Position))
+		Position++;
+
+	if (Position == Size)
+		return false;
+
+	const int Begin = Position;
+	const int LineEnd = static_cast<int>(Text.indexOf('\n', Begin));
+	int End = LineEnd == -1 ? Size : LineEnd;
+
+	Position = End;
+
+	while (IsSpace(End - 1))
+		End--;
+
+	Line = QByteArray::fromRawData(Data + Begin, End - Begin);
+
+	return true;
+}
+
+// Returns the models of an LDraw document, without its embedded data. They are only valid as long as the document.
+lcResult<std::vector<lcStudioReader::Block>> lcStudioReader::SplitModels(const QByteArray& Text, const QString& FirstName, bool ReportData)
 {
 	std::vector<Block> Blocks{ Block{ FirstName, QByteArray() } };
 	bool InModel = true;
@@ -169,7 +209,7 @@ std::vector<lcStudioReader::Block> lcStudioReader::SplitModels(const QByteArray&
 	const auto FinishModel = [&](int End)
 	{
 		if (InModel)
-			Blocks.back().Text = Text.mid(ModelBegin, End - ModelBegin);
+			Blocks.back().Text = QByteArray::fromRawData(Text.constData() + ModelBegin, End - ModelBegin);
 	};
 
 	for (int Begin = 0; Begin < Text.size();)
@@ -197,6 +237,9 @@ std::vector<lcStudioReader::Block> lcStudioReader::SplitModels(const QByteArray&
 				// Comments before the first model don't belong to it.
 				if (IsFile && Blocks.size() == 1 && !HasGeometry)
 					Blocks.clear();
+
+				if (IsFile && Blocks.size() == LC_STUDIO_MAX_MODELS)
+					return lcUnexpected(tr("The file has more than %1 models.").arg(LC_STUDIO_MAX_MODELS));
 
 				if (IsFile)
 					Blocks.push_back(Block{ QString::fromUtf8(Text.mid(First, End - First).trimmed().mid(1).trimmed().mid(4).trimmed()), QByteArray() });
@@ -277,15 +320,13 @@ QByteArray lcStudioReader::FindPartByNumber(const QString& Name)
 	return PieceData && PieceData->IsLibraryPiece() ? QByteArray(PieceData->mFileName) : QByteArray();
 }
 
-// Returns the place and the name of each part in a model.
-std::vector<std::pair<QByteArray, QString>> lcStudioReader::GetReferences(const QByteArray& Text)
+// Returns the place and the name of the next part in a model.
+bool lcStudioReader::GetReference(const QByteArray& Text, int& Position, QByteArray& Place, QByteArray& Name)
 {
-	std::vector<std::pair<QByteArray, QString>> References;
+	QByteArray Line;
 
-	for (const QByteArray& TextLine : Text.split('\n'))
+	while (GetLine(Text, Position, Line))
 	{
-		const QByteArray Line = TextLine.trimmed();
-
 		if (!Line.startsWith("1 "))
 			continue;
 
@@ -297,11 +338,16 @@ std::vector<std::pair<QByteArray, QString>> lcStudioReader::GetReferences(const 
 		// The color has another number in the copy.
 		const int PlaceBegin = static_cast<int>(Line.indexOf(' ', 2));
 
-		if (NameBegin != -1 && PlaceBegin != -1 && PlaceBegin < NameBegin)
-			References.emplace_back(Line.mid(PlaceBegin, NameBegin - PlaceBegin), MakePartId(Line.mid(NameBegin).trimmed()));
+		if (NameBegin == -1 || PlaceBegin == -1 || PlaceBegin >= NameBegin)
+			continue;
+
+		Place = Line.mid(PlaceBegin, NameBegin - PlaceBegin);
+		Name = Line.mid(NameBegin).trimmed();
+
+		return true;
 	}
 
-	return References;
+	return false;
 }
 
 // The file model2.ldr has a copy of the model with the names of BrickLink and the lines of all parts.
@@ -314,19 +360,25 @@ void lcStudioReader::ReadCopies()
 	if (EntryIt == mEntries.end())
 		return;
 
-	const lcResult<QByteArray> Text = ReadEntry(EntryIt->second);
+	lcResult<QByteArray> Text = ReadEntry(EntryIt->second);
+
+	if (Text)
+		mCopyText = std::move(Text.value());
+
+	const lcResult<std::vector<Block>> Copies = SplitModels(mCopyText, QString(), false);
+	const lcResult<std::vector<Block>> Models = SplitModels(mMainText, QString(), false);
 
 	// The model is complete without the copy.
-	if (!Text)
+	if (!Text || !Copies || !Models)
 	{
 		mUsedEntries.erase(EntryIt->second);
 		return;
 	}
 
-	for (Block& Copy : SplitModels(Text.value(), QString(), false))
-		mCopies->emplace(mCopies->empty() ? QString() : MakePartId(Copy.Name.toUtf8()), std::move(Copy.Text));
+	for (const Block& CopyBlock : Copies.value())
+		mCopies->emplace(mCopies->empty() ? QString() : MakePartId(CopyBlock.Name.toUtf8()), ModelCopy{ CopyBlock.Text, std::nullopt, QByteArray() });
 
-	for (const Block& Model : SplitModels(mMainText, QString(), false))
+	for (const Block& Model : Models.value())
 	{
 		const QString Id = MakePartId(Model.Name.toUtf8());
 		const auto CopyIt = mCopies->find(Id == mMainName ? QString() : Id);
@@ -334,25 +386,39 @@ void lcStudioReader::ReadCopies()
 		if (CopyIt == mCopies->end())
 			continue;
 
-		const std::vector<std::pair<QByteArray, QString>> ModelReferences = GetReferences(Model.Text);
-		const std::vector<std::pair<QByteArray, QString>> CopyReferences = GetReferences(CopyIt->second);
+		QByteArray Place, Name, CopyPlace, CopyName;
+		int Position = 0, CopyPosition = 0;
 
-		for (size_t Index = 0; Index < std::min(ModelReferences.size(), CopyReferences.size()); Index++)
-			if (ModelReferences[Index].first == CopyReferences[Index].first)
-				mCopyNames.emplace(ModelReferences[Index].second, CopyReferences[Index].second);
+		while (GetReference(Model.Text, Position, Place, Name) && GetReference(CopyIt->second.Text, CopyPosition, CopyPlace, CopyName))
+			if (Place == CopyPlace)
+				mCopyNames.emplace(MakePartId(Name), MakePartId(CopyName));
 	}
 }
 
-// Returns the lines of a part.
-QByteArray lcStudioReader::FindCopy(const QString& Name) const
+// Returns the copy with the lines of a part, or null if there is none.
+lcStudioReader::ModelCopy* lcStudioReader::FindCopy(const QString& Name)
 {
-	static const QRegularExpression Geometry(QLatin1String("^\\s*[134]\\s"), QRegularExpression::MultilineOption);
 	const auto CopyIt = mCopies->find(Name);
 
-	if (Name.isEmpty() || CopyIt == mCopies->end() || CopyIt->second.contains("0 IsSubModel True"))
-		return QByteArray();
+	if (Name.isEmpty() || CopyIt == mCopies->end())
+		return nullptr;
 
-	return Geometry.match(QString::fromLatin1(CopyIt->second)).hasMatch() ? CopyIt->second : QByteArray();
+	ModelCopy& PartCopy = CopyIt->second;
+
+	if (!PartCopy.IsShape)
+	{
+		PartCopy.IsShape = false;
+
+		if (!PartCopy.Text.contains("0 IsSubModel True"))
+		{
+			QByteArray Line;
+
+			for (int Position = 0; !PartCopy.IsShape.value() && GetLine(PartCopy.Text, Position, Line); )
+				PartCopy.IsShape = Line.size() > 1 && (Line[0] == '1' || Line[0] == '3' || Line[0] == '4') && isspace(static_cast<unsigned char>(Line[1]));
+		}
+	}
+
+	return PartCopy.IsShape.value() ? &PartCopy : nullptr;
 }
 
 // Returns the name that a model or a part has in the project, and remembers parts of the file that have to be read.
@@ -387,8 +453,14 @@ QByteArray lcStudioReader::ConvertReference(const QByteArray& Reference)
 
 	if (FileIndex)
 	{
-		ReferenceIt->second = AddPart(Name, FileIndex, QByteArray(), mReport.CustomParts);
-		return ReferenceIt->second;
+		// Other names can mean the same file, because the folder can be a part of the name.
+		QByteArray& PartName = mCustomParts[*FileIndex];
+
+		if (PartName.isEmpty())
+			PartName = AddPart(Name, FileIndex, QByteArray(), mReport.CustomParts);
+
+		ReferenceIt->second = PartName;
+		return PartName;
 	}
 
 	if (!mCopies)
@@ -416,12 +488,14 @@ QByteArray lcStudioReader::ConvertReference(const QByteArray& Reference)
 
 	for (const QString& Number : Numbers)
 	{
-		const QByteArray Copy = FindCopy(Number);
-
-		if (!Copy.isEmpty())
+		if (ModelCopy* const PartCopy = FindCopy(Number))
 		{
-			ReferenceIt->second = AddPart(Name, std::nullopt, Copy, mReport.CopiedParts);
-			return ReferenceIt->second;
+			// Many names can have the same shape.
+			if (PartCopy->PartName.isEmpty())
+				PartCopy->PartName = AddPart(Name, std::nullopt, PartCopy->Text, mReport.CopiedParts);
+
+			ReferenceIt->second = PartCopy->PartName;
+			return PartCopy->PartName;
 		}
 	}
 
@@ -482,22 +556,21 @@ void lcStudioReader::AddColor(const QByteArray& Token)
 }
 
 // Removes the lines that use other files or that only Studio understands, and finds the parts that the model uses.
-QByteArray lcStudioReader::ConvertModel(const QByteArray& Text, bool IsCopy)
+lcResult<QByteArray> lcStudioReader::ConvertModel(const QByteArray& Text, bool IsCopy)
 {
 	QByteArray Model;
+	QByteArray Line;
 
 	Model.reserve(Text.size());
 
-	for (int Begin = 0; Begin < Text.size();)
+	for (int LinePosition = 0; GetLine(Text, LinePosition, Line); )
 	{
-		const int LineEnd = static_cast<int>(Text.indexOf('\n', Begin));
-		const int End = LineEnd == -1 ? static_cast<int>(Text.size()) : LineEnd;
-		const QByteArray Line = Text.mid(Begin, End - Begin).trimmed();
+		// Each line needs much more memory in the project than in the file.
+		if (++mLineCount > LC_STUDIO_MAX_LINES)
+			return lcUnexpected(tr("The file has more than %1 lines.").arg(LC_STUDIO_MAX_LINES));
 
-		Begin = End + 1;
-
-		if (Line.isEmpty())
-			continue;
+		if (Line[0] == '1' && ++mPieceCount > LC_STUDIO_MAX_PIECES)
+			return lcUnexpected(tr("The file has more than %1 parts.").arg(LC_STUDIO_MAX_PIECES));
 
 		if (Line[0] == '0')
 		{
@@ -570,6 +643,14 @@ QByteArray lcStudioReader::ConvertModel(const QByteArray& Text, bool IsCopy)
 		Model += Line + "\r\n";
 	}
 
+	mConvertedSize += Model.size();
+
+	if (mConvertedSize > LC_STUDIO_MAX_TEXT_SIZE)
+		return lcUnexpected(tr("The models and parts in the file are larger than the limit of %1 MB.").arg(LC_STUDIO_MAX_TEXT_SIZE >> 20));
+
+	// Most of a text can be empty.
+	Model.squeeze();
+
 	return Model;
 }
 
@@ -622,17 +703,22 @@ lcResult<lcStudioDocument> lcStudioReader::Read(const QString& ModelName, bool R
 	if (MainEntry == mEntries.end())
 		return lcUnexpected(tr("This isn't a BrickLink Studio file, because it has no model.ldr."));
 
-	const lcResult<QByteArray> MainText = ReadEntry(MainEntry->second);
+	lcResult<QByteArray> MainText = ReadEntry(MainEntry->second);
 
 	if (!MainText)
 		return lcUnexpected(MainText.error());
 
+	mMainText = std::move(MainText.value());
+
+	lcResult<std::vector<Block>> MainBlocks = SplitModels(mMainText, ModelName, true);
+
+	if (!MainBlocks)
+		return lcUnexpected(MainBlocks.error());
+
 	std::vector<Block> Blocks;
 	lcStudioDocument Document;
 
-	mMainText = MainText.value();
-
-	for (Block& Model : SplitModels(MainText.value(), ModelName, true))
+	for (Block& Model : MainBlocks.value())
 	{
 		const QString Id = MakePartId(Model.Name.toUtf8());
 		QString Name = RenameMainModel && Blocks.empty() ? ModelName : Model.Name;
@@ -665,11 +751,21 @@ lcResult<lcStudioDocument> lcStudioReader::Read(const QString& ModelName, bool R
 		Blocks.push_back(std::move(Model));
 	}
 
-	for (Block& Model : Blocks)
+	const auto AddModel = [this, &Document](const QString& Name, const QByteArray& Text, bool IsCopy)
 	{
-		Document.Models.emplace_back(Model.Name, ConvertModel(Model.Text, false));
-		Model.Text.clear();
-	}
+		lcResult<QByteArray> Converted = ConvertModel(Text, IsCopy);
+
+		if (!Converted)
+			return lcResult<void>(lcUnexpected(Converted.error()));
+
+		Document.Models.emplace_back(Name, std::move(Converted.value()));
+
+		return lcResult<void>();
+	};
+
+	for (const Block& Model : Blocks)
+		if (const lcResult<void> Added = AddModel(Model.Name, Model.Text, false); !Added)
+			return lcUnexpected(Added.error());
 
 	// Parts can use more of them.
 	for (size_t PartIndex = 0; PartIndex < mParts.size(); PartIndex++)
@@ -681,7 +777,9 @@ lcResult<lcStudioDocument> lcStudioReader::Read(const QString& ModelName, bool R
 
 		if (!Part.FileIndex)
 		{
-			Document.Models.emplace_back(Part.Name, ConvertModel(Part.Text, true));
+			if (const lcResult<void> Added = AddModel(Part.Name, Part.Text, true); !Added)
+				return lcUnexpected(Added.error());
+
 			continue;
 		}
 
@@ -690,9 +788,13 @@ lcResult<lcStudioDocument> lcStudioReader::Read(const QString& ModelName, bool R
 		if (!Text)
 			return lcUnexpected(Text.error());
 
-		const std::vector<Block> PartBlocks = SplitModels(Text.value(), Part.Name, true);
+		const lcResult<std::vector<Block>> PartBlocks = SplitModels(Text.value(), Part.Name, true);
 
-		Document.Models.emplace_back(Part.Name, PartBlocks.empty() ? QByteArray() : ConvertModel(PartBlocks.front().Text, false));
+		if (!PartBlocks)
+			return lcUnexpected(PartBlocks.error());
+
+		if (const lcResult<void> Added = AddModel(Part.Name, PartBlocks.value().empty() ? QByteArray() : PartBlocks.value().front().Text, false); !Added)
+			return lcUnexpected(Added.error());
 	}
 
 	if (Document.Models.empty())

@@ -8,7 +8,10 @@ constexpr quint64 LC_STUDIO_MAX_FILE_SIZE = 256 * 1024 * 1024;
 constexpr quint64 LC_STUDIO_MAX_ENTRY_SIZE = 256 * 1024 * 1024;
 constexpr quint64 LC_STUDIO_MAX_TEXT_SIZE = 512 * 1024 * 1024;
 constexpr int LC_STUDIO_MAX_ENTRIES = 10000;
+constexpr int LC_STUDIO_MAX_MODELS = 10000; // For each file in the archive.
 constexpr int LC_STUDIO_MAX_CUSTOM_PARTS = 5000;
+constexpr int LC_STUDIO_MAX_PIECES = 1000000; // The ones of submodels are only counted once.
+constexpr int LC_STUDIO_MAX_LINES = 5000000;
 constexpr int LC_STUDIO_MAX_LISTED_NAMES = 100;
 
 // What a BrickLink Studio file has that isn't in the project after the import, or that is different.

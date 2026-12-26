@@ -193,6 +193,7 @@ static std::map<QByteArray, QByteArray> lcMakeMirrorLibrary()
 		{ "parts/301.dat", lcMakeMirrorPart("Panel #2", gMirrorRight, 0.7f, QByteArray()) },
 		{ "parts/400.dat", lcMakeMirrorPart("Rail Left", gMirrorLeft, 0.6f, QByteArray()) },
 		{ "parts/401.dat", lcMakeMirrorPart("Rail Right", gMirrorRight, 0.9f, QByteArray()) },
+		{ "parts/500.dat", lcMakeMirrorPart("Hinge", gMirrorLeft, 1.0f, "4 16 -20 4 -30 -10 4 -30 -10 8 -30 -20 8 -30\n") },
 		{ "parts/100p01.dat", lcMakeMirrorPart("Brick with \"F\" Pattern", gMirrorBox, 1.0f, "3 4 -30 0 -10 -10 0 -10 -30 0 5\n") },
 		{ "parts/200p01.dat", lcMakeMirrorPart("Wing  2 x  4 Left with Stripe Pattern", gMirrorLeft, 0.8f, "3 4 -10 0 -30 -5 0 -30 -10 0 5\n") },
 		{ "parts/200p02.dat", lcMakeMirrorPart("Wing  2 x  4 Left with Star Pattern", gMirrorLeft, 0.8f, "3 4 -10 0 -30 -5 0 -30 -10 0 5\n") },
@@ -305,6 +306,13 @@ void lcMirrorTests::PartMirrorTwins()
 	QVERIFY(Cache.GetMirror(lcFindMirrorPart("400.dat")).Type == lcPartMirrorType::None);
 	QVERIFY(!Cache.GetMirror(lcFindMirrorPart("400.dat")).Twin);
 	QVERIFY(!Cache.GetMirror(lcFindMirrorPart("400.dat")).Symmetries.empty());
+
+	// It would match better upside down.
+	lcPieceData* const Hinge = lcFindMirrorPart("500.dat");
+	QVERIFY(Cache.GetMirror(Hinge).Type == lcPartMirrorType::None);
+
+	for (const lcMatrix44& Symmetry : Cache.GetMirror(Hinge).Symmetries)
+		QCOMPARE(Symmetry[2].z, 1.0f);
 
 	// It isn't in this table, and symmetric parts stay the same even if they are.
 	QVERIFY(Cache.GetMirror(lcFindMirrorPart("300.dat")).Type == lcPartMirrorType::None);

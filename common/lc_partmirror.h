@@ -63,7 +63,7 @@ protected:
 	lcPartMirror FindMirror(lcPieceData* PieceData);
 
 	static float GetMatch(const Shape& From, const Shape& To, const lcMatrix33& Rotation, float MinMatch);
-	static std::vector<lcMatrix44> FindSymmetries(const Shape& From, const Shape& To, float& BestMatch);
+	static std::vector<lcMatrix44> FindSymmetries(const Shape& From, const Shape& To, bool KeepUpright, float& BestMatch);
 
 	const std::vector<std::pair<std::string, std::string>> mTwins;
 	std::unordered_map<const lcPieceData*, lcPartMirror> mMirrors;

@@ -74,7 +74,7 @@ lcPartMirror lcPartMirrorCache::FindMirror(lcPieceData* PieceData)
 	lcPartMirror Mirror;
 	float Match;
 
-	Mirror.Symmetries = FindSymmetries(PartShape, PartShape, Match);
+	Mirror.Symmetries = FindSymmetries(PartShape, PartShape, false, Match);
 
 	if (PartShape.Points.empty())
 		return Mirror;
@@ -110,6 +110,8 @@ lcPartMirror lcPartMirrorCache::FindMirror(lcPieceData* PieceData)
 
 	if (Match >= lcPartMirrorNearMatch)
 		Mirror.Type = lcPartMirrorType::Nearly;
+	else // Something that is upside down is not useful, even if more of its vertices match.
+		Mirror.Symmetries = FindSymmetries(PartShape, PartShape, true, Match);
 
 	return Mirror;
 }
@@ -140,7 +142,7 @@ lcPartMirror lcPartMirrorCache::FindTwin(lcPieceData* PieceData, bool UseTable)
 			continue;
 
 		float Match;
-		std::vector<lcMatrix44> Symmetries = FindSymmetries(GetShape(PossibleTwin), GetShape(PieceData), Match);
+		std::vector<lcMatrix44> Symmetries = FindSymmetries(GetShape(PossibleTwin), GetShape(PieceData), false, Match);
 
 		if (Match < TwinMatch || (Mirror.Twin && Match == TwinMatch))
 			continue;
@@ -365,8 +367,8 @@ float lcPartMirrorCache::GetMatch(const Shape& From, const Shape& To, const lcMa
 	return 1.0f - static_cast<float>(Missing) / static_cast<float>(Count);
 }
 
-// Returns the ways to mirror one shape into the other one that match best.
-std::vector<lcMatrix44> lcPartMirrorCache::FindSymmetries(const Shape& From, const Shape& To, float& BestMatch)
+// Returns the ways to mirror one shape into the other one that match best. The studs keep their direction if the shape has to stay upright.
+std::vector<lcMatrix44> lcPartMirrorCache::FindSymmetries(const Shape& From, const Shape& To, bool KeepUpright, float& BestMatch)
 {
 	constexpr float MatchTolerance = 0.005f;
 	const std::vector<lcMatrix33>& Rotations = GetRotations();
@@ -383,6 +385,9 @@ std::vector<lcMatrix44> lcPartMirrorCache::FindSymmetries(const Shape& From, con
 	{
 		for (const lcMatrix33& Rotation : Rotations)
 		{
+			if (KeepUpright && Rotation[2][2] < 1.0f)
+				continue;
+
 			bool SameSize = true;
 
 			for (int Axis = 0; Axis < 3; Axis++)

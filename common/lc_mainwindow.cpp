@@ -1701,6 +1701,14 @@ void lcMainWindow::ShowSelectDialog()
 	ActiveModel->SetSelectionAndFocusAction(Dialog.mObjects, nullptr, 0, lcSelectionMode::Single);
 }
 
+void lcMainWindow::ShowUnrestoredSubmodels(const QStringList& Submodels)
+{
+	constexpr int MessageTime = 15000;
+
+	if (!Submodels.isEmpty())
+		statusBar()->showMessage(tr("Left out because the model would contain itself or have too many levels of submodels: %1").arg(Submodels.join(QLatin1String(", "))), MessageTime);
+}
+
 void lcMainWindow::ShowResultError(const lcResult<void>& Result, const QString& Title)
 {
 	if (!Result && !Result.error().isEmpty())
@@ -3179,12 +3187,12 @@ void lcMainWindow::HandleCommand(lcCommandId CommandId)
 
 	case LC_EDIT_UNDO:
 		if (ActiveModel)
-			ActiveModel->UndoAction();
+			ShowUnrestoredSubmodels(ActiveModel->UndoAction());
 		break;
 
 	case LC_EDIT_REDO:
 		if (ActiveModel)
-			ActiveModel->RedoAction();
+			ShowUnrestoredSubmodels(ActiveModel->RedoAction());
 		break;
 
 	case LC_EDIT_CUT:

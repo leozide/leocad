@@ -2,6 +2,7 @@
 #include "lc_mcplarge_test.h"
 #include "lc_mcptestproject.h"
 #include "lc_colors.h"
+#include "lc_mainwindow.h"
 #include "lc_piecedata.h"
 #include "lc_view.h"
 #include "piece.h"
@@ -513,6 +514,20 @@ void lcMcpLargeTests::NestedModelsWindow()
 	Above->RedoAction();
 	QCOMPARE(Above->GetPieces().size(), size_t(1));
 	QCOMPARE(Last->GetPieces().size(), size_t(1));
+
+	// The client and the user must know that the piece is missing.
+	const lcMcpToolResult Undone = Test.Call("undo", { { "model", "a248.ldr" } });
+	MCP_VERIFY(Undone);
+	QVERIFY(!Undone.Text.contains("Warning"));
+
+	const lcMcpToolResult Redone = Test.Call("redo", { { "model", "a248.ldr" } });
+	MCP_VERIFY(Redone);
+	QVERIFY2(Redone.Text.contains("part.ldr"), qPrintable(Redone.Text));
+	QCOMPARE(Redone.Data["warnings"].toArray().size(), 1);
+
+	Above->UndoAction();
+	Test.Window->HandleCommand(LC_EDIT_REDO);
+	QVERIFY2(Test.Window->statusBar()->currentMessage().contains("part.ldr"), qPrintable(Test.Window->statusBar()->currentMessage()));
 
 	MCP_VERIFY(Test.Call("save_project", { { "path", Test.FilePath("saved.mpd") } }));
 	MCP_VERIFY(Test.Call("open_project", { { "path", Test.FilePath("saved.mpd") }, { "discard_changes", true } }));

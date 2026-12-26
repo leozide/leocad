@@ -320,6 +320,7 @@ protected:
 	void ShowPrintDialog();
 	void ShowImageDialog();
 	void ShowSelectDialog();
+	void ShowUnrestoredSubmodels(const QStringList& Submodels);
 	void ShowResultError(const lcResult<void>& Result, const QString& Title);
 	void CreatePreviewWidget();
 

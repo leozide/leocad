@@ -2252,21 +2252,37 @@ void lcModel::RestorePieces(const lcObjectHistory<lcPieceHistoryState>& History,
 
 	// Model-list changes are not undoable, but older edit states can still name
 	// a submodel that was replaced. Do not restore references that now recurse.
-	mPieces.RemoveIf([this](const lcPiece* Piece)
+	const auto IsRecursive = [this](const lcPiece* Piece)
 	{
 		return Piece->mPieceData && Piece->mPieceData->IncludesModel(this);
-	});
+	};
+
+	RemoveUnrestoredPieces(IsRecursive);
 
 	// The same for a submodel that got more levels.
 	if (mProject && std::any_of(mPieces.begin(), mPieces.end(), [](const std::unique_ptr<lcPiece>& Piece) { return Piece->mPieceData && !Piece->mPieceData->IsLibraryPiece(); }))
 	{
 		const int MaxSubmodelLevels = mProject->GetMaxSubmodelLevels(this);
 
-		mPieces.RemoveIf([MaxSubmodelLevels](const lcPiece* Piece)
+		RemoveUnrestoredPieces([MaxSubmodelLevels](const lcPiece* Piece)
 		{
 			return Piece->mPieceData && !Project::CheckSubmodelLevels(Piece->mPieceData.Get(), MaxSubmodelLevels);
 		});
 	}
+}
+
+void lcModel::RemoveUnrestoredPieces(const std::function<bool(const lcPiece*)>& Function)
+{
+	mPieces.RemoveIf([this, &Function](const lcPiece* Piece)
+	{
+		if (!Function(Piece))
+			return false;
+
+		if (!mUnrestoredSubmodels.contains(Piece->GetID()))
+			mUnrestoredSubmodels.append(Piece->GetID());
+
+		return true;
+	});
 }
 
 bool lcModel::CanAddSubmodel(const lcPieceData* PieceData) const
@@ -5758,13 +5774,14 @@ void lcModel::FindReplacePiece(const lcFindReplaceParams& Params, lcFindReplaceA
 		EndHistorySequence(tr("Selection"));
 }
 
-void lcModel::UndoAction()
+QStringList lcModel::UndoAction()
 {
 	if (mUndoHistory.empty())
-		return;
+		return QStringList();
 
 	std::unique_ptr<lcModelHistoryEntry> Undo = std::move(mUndoHistory.front());
 
+	mUnrestoredSubmodels.clear();
 	RunHistorySequence(Undo->HistorySequence, false);
 
 	mUndoHistory.erase(mUndoHistory.begin());
@@ -5772,15 +5789,18 @@ void lcModel::UndoAction()
 
 	gMainWindow->UpdateModified(mProject ? mProject->IsModified() : IsModified());
 	gMainWindow->UpdateUndoRedo(!mUndoHistory.empty() ? mUndoHistory.front()->Description : nullptr, !mRedoHistory.empty() ? mRedoHistory.front()->Description : nullptr);
+
+	return mUnrestoredSubmodels;
 }
 
-void lcModel::RedoAction()
+QStringList lcModel::RedoAction()
 {
 	if (mRedoHistory.empty())
-		return;
+		return QStringList();
 
 	std::unique_ptr<lcModelHistoryEntry> Redo = std::move(mRedoHistory.front());
 
+	mUnrestoredSubmodels.clear();
 	RunHistorySequence(Redo->HistorySequence, true);
 
 	mRedoHistory.erase(mRedoHistory.begin());
@@ -5788,6 +5808,8 @@ void lcModel::RedoAction()
 
 	gMainWindow->UpdateModified(mProject ? mProject->IsModified() : IsModified());
 	gMainWindow->UpdateUndoRedo(!mUndoHistory.empty() ? mUndoHistory.front()->Description : nullptr, !mRedoHistory.empty() ? mRedoHistory.front()->Description : nullptr);
+
+	return mUnrestoredSubmodels;
 }
 
 bool lcModel::CanUndo() const

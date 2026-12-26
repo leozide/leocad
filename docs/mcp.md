@@ -142,6 +142,8 @@ of a `library.bin` to `args`, or set the `LEOCAD_LIB` environment variable.
 | `undo` | Undo the last change to a model. | model |
 | `redo` | Repeat a change that was undone. | model |
 
+`undo` and `redo` have a warning if they can't bring a submodel back, because it was replaced in between and the model would contain itself or have too many levels.
+
 Each call of `edit_model` is a single undo step, and changes nothing if one of
 its operations fails.
 

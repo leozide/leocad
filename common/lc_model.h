@@ -492,8 +492,9 @@ public:
 
 	void FindReplacePiece(const lcFindReplaceParams& Params, lcFindReplaceAction Action);
 
-	void UndoAction();
-	void RedoAction();
+	// These return the names of submodels that couldn't be brought back, because the project changed and this model would contain itself or have too many levels.
+	QStringList UndoAction();
+	QStringList RedoAction();
 	bool CanUndo() const;
 	bool CanRedo() const;
 	QString GetUndoDescription() const;
@@ -586,6 +587,7 @@ protected:
 
 	std::unordered_map<uint32_t, lcGroup*> RestoreGroups(const lcObjectHistory<lcGroupHistoryState>& History);
 	void RestorePieces(const lcObjectHistory<lcPieceHistoryState>& History, const std::unordered_map<uint32_t, lcGroup*>& GroupsById);
+	void RemoveUnrestoredPieces(const std::function<bool(const lcPiece*)>& Function);
 	void RestoreCameras(const lcObjectHistory<lcCameraHistoryState>& History);
 	void RestoreLights(const lcObjectHistory<lcLightHistoryState>& History);
 
@@ -663,6 +665,7 @@ protected:
 	bool mHasDirectGeometry = false;
 
 	std::vector<std::unique_ptr<lcModelHistory>> mHistorySequence;
+	QStringList mUnrestoredSubmodels;
 	lcObjectPropertyId mActivePropertyEdit = lcObjectPropertyId::Count;
 	quint64 mSavedHistoryRevision = 0;
 	quint64 mNextHistoryRevision = 1;

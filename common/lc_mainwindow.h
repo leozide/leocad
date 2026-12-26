@@ -196,6 +196,7 @@ public:
 	QByteArray GetTabLayout();
 	void RestoreTabLayout(const QByteArray& TabLayout);
 	void RemoveAllModelTabs();
+	void RemoveModelTab(const lcModel* Model);
 	void CloseCurrentModelTab();
 	void SetCurrentModelTab(lcModel* Model, bool AdjustFarPlane);
 	void AddView(lcView* View);

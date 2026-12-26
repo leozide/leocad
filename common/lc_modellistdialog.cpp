@@ -110,7 +110,7 @@ void lcModelListDialog::NewModelClicked()
 	for (int ItemIdx = 0; ItemIdx < ui->ModelList->count(); ItemIdx++)
 		ModelNames.append(ui->ModelList->item(ItemIdx)->text());
 
-	QString Name = lcGetActiveProject()->GetNewModelName(this, tr("New Submodel"), QString(), ModelNames);
+	QString Name = lcGetActiveProject()->GetNewModelName(this, tr("New Submodel"), QString(), QString(), ModelNames);
 
 	if (Name.isEmpty())
 		return;
@@ -173,7 +173,7 @@ void lcModelListDialog::RenameModelClicked()
 		for (int ItemIdx = 0; ItemIdx < ui->ModelList->count(); ItemIdx++)
 			ModelNames.append(ui->ModelList->item(ItemIdx)->text());
 
-		QString Name = lcGetActiveProject()->GetNewModelName(this, tr("Rename Submodel"), CurrentItem->text(), ModelNames);
+		QString Name = lcGetActiveProject()->GetNewModelName(this, tr("Rename Submodel"), QString(), CurrentItem->text(), ModelNames);
 
 		if (!Name.isEmpty())
 			CurrentItem->setText(Name);
@@ -272,7 +272,7 @@ void lcModelListDialog::DuplicateModelClicked()
 			Name = tr("Copy of ") + Name;
 		} while (ModelNames.contains(Name, Qt::CaseInsensitive));
 
-		Name = lcGetActiveProject()->GetNewModelName(this, tr("Duplicate Submodel"), Name, ModelNames);
+		Name = lcGetActiveProject()->GetNewModelName(this, tr("Duplicate Submodel"), Name, QString(), ModelNames);
 
 		if (Name.isEmpty())
 			continue;

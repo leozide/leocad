@@ -141,8 +141,10 @@ public:
 	void SetActiveModel(const QString& FileName, bool UpdateInterface);
 
 	lcModel* CreateNewModel(bool ShowModel);
+	lcResult<lcModel*> AddModel(const QString& Name, const lcModel* DuplicateSource);
+	lcResult<void> RemoveModel(lcModel& Model);
 	lcResult<void> RenameModel(lcModel& Model, const QString& Name);
-	QString GetNewModelName(QWidget* ParentWidget, const QString& DialogTitle, const QString& CurrentName, const QStringList& ExistingModels) const;
+	QString GetNewModelName(QWidget* ParentWidget, const QString& DialogTitle, const QString& SuggestedName, const QString& CurrentName, const QStringList& ExistingModels) const;
 	void ShowModelListDialog();
 
 	lcResult<void> Load(const QString& FileName);
@@ -188,7 +190,11 @@ public:
 	void ReplaceContents(Project& Candidate);
 
 private:
+	std::unique_ptr<lcModel> CreateModel(const QString& Name, const lcModel* DuplicateSource);
+	void PrepareModelRemoval(const lcModel* Model);
+	void UpdateModelList(lcModel* ActiveModel);
 	lcResult<QString> ValidateModelName(QString Name, const QString& CurrentName, const QStringList& ExistingModels) const;
+	static lcResult<void> ValidateModelReferences(const std::map<const lcPieceData*, const lcModel*>& Changes);
 	lcResult<void> RenameModels(const std::vector<lcModelPieceRename>& Renames, const std::set<lcPieceData*>& Removed);
 	void ReleaseContents();
 	void ClearModels();

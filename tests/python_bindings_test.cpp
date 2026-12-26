@@ -80,13 +80,29 @@ static bool lcPythonTestBatchRename(Project& File)
 	QTimer Responder;
 	QObject::connect(&Responder, &QTimer::timeout, [&Error]()
 	{
-		if (QMessageBox* Box = qobject_cast<QMessageBox*>(QApplication::activeModalWidget()))
+		if (QInputDialog* Input = qobject_cast<QInputDialog*>(QApplication::activeModalWidget()))
+		{
+			if (!Error.isEmpty())
+				return Input->reject();
+
+			Input->setTextValue("occupied.ldr");
+			Input->accept();
+		}
+		else if (QMessageBox* Box = qobject_cast<QMessageBox*>(QApplication::activeModalWidget()))
 		{
 			Error = Box->text();
 			Box->accept();
 		}
 	});
 	Responder.start(10);
+
+	// A copy can fill a missing reference. A rename must preserve its own identity.
+	lcModelListDialog Dialog(gMainWindow, File.GetModels());
+	QMetaObject::invokeMethod(&Dialog, "DuplicateModelClicked");
+	const std::vector<lcModelListDialogEntry> Entries = Dialog.GetResults();
+
+	if (!Error.isEmpty() || Entries.size() != 4 || Entries.back().Name != "occupied.ldr" || Entries.back().DuplicateSource != Main)
+		return false;
 
 	// A conflict on the second name must leave the first rename and deletion unapplied.
 	Apply("C.ldr", "occupied.ldr");

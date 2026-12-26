@@ -1973,6 +1973,12 @@ void lcMainWindow::RemoveAllModelTabs()
 		delete mModelTabWidget->widget(0);
 }
 
+void lcMainWindow::RemoveModelTab(const lcModel* Model)
+{
+	const QSignalBlocker BlockSignals(mModelTabWidget);
+	delete GetTabWidgetForModel(Model);
+}
+
 void lcMainWindow::CloseCurrentModelTab()
 {
 	if (mModelTabWidget->count() > 1)

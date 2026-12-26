@@ -284,6 +284,20 @@ void lcRenderTests::CheckSceneChanges(bool LargeModel)
 	lcRenderTestScope Scope;
 	QVERIFY(Scope.Valid);
 
+	QByteArray LDraw = gRenderModel;
+
+	// Pieces of simplified submodels only have a few pixels, so use many of them to see a change.
+	if (LargeModel)
+	{
+		QByteArray Houses;
+
+		for (int x = -6; x < 6; x++)
+			for (int z = -6; z < 6; z++)
+				Houses += "1 " + QByteArray::number(1 + (x + z + 12) % 14) + ' ' + QByteArray::number(x * 100 + 50) + " 0 " + QByteArray::number(z * 100 + 150) + " 1 0 0 0 1 0 0 0 1 house.ldr\n";
+
+		LDraw.replace("0 FILE house.ldr\n", Houses + "0 FILE house.ldr\n");
+	}
+
 	// Far away so that all pieces of the submodels are replaced with simplified geometry.
 	const auto OpenModel = [LargeModel](lcRenderTestWindow& Test, const QByteArray& Contents)
 	{
@@ -291,7 +305,7 @@ void lcRenderTests::CheckSceneChanges(bool LargeModel)
 			return false;
 
 		if (LargeModel)
-			Test.SetCamera(lcVector3(1800.0f, -2600.0f, 1900.0f), lcVector3(0.0f, 0.0f, 0.0f));
+			Test.SetCamera(lcVector3(1300.0f, -1700.0f, 1500.0f), lcVector3(0.0f, 0.0f, 0.0f));
 
 		return true;
 	};
@@ -303,10 +317,14 @@ void lcRenderTests::CheckSceneChanges(bool LargeModel)
 		return OpenModel(Test, Contents) ? Test.GetViewImage() : QImage();
 	};
 
-	const int VisiblePixels = LargeModel ? 0 : gMeshOrderPixels / 10;
-
 	if (LargeModel)
 		lcModelProxy::SetLargeModelSize(1);
+
+	// Old pictures differ by all of the pixels of the change, so they must have a lot more than what is allowed.
+	const auto IsSame = [](const QImage& First, const QImage& Second, int ChangedPixels)
+	{
+		return lcCountDifferentPixels(First, Second) <= qMin(gMeshOrderPixels, ChangedPixels / 4);
+	};
 
 	const std::vector<std::pair<const char*, std::function<void(lcRenderTestWindow&, lcModel*)>>> Changes =
 	{
@@ -350,7 +368,7 @@ void lcRenderTests::CheckSceneChanges(bool LargeModel)
 		{
 			std::unique_ptr<lcRenderTestWindow> Window = std::make_unique<lcRenderTestWindow>();
 			lcRenderTestWindow& Test = *Window;
-			QVERIFY(OpenModel(Test, gRenderModel));
+			QVERIFY(OpenModel(Test, LDraw));
 
 			const QImage Before = Test.GetViewImage();
 			lcModel* Model = gApplication->mProject->GetModel(ModelName);
@@ -359,7 +377,11 @@ void lcRenderTests::CheckSceneChanges(bool LargeModel)
 			Change(Test, Model);
 
 			const QImage After = Test.GetViewImage();
-			QVERIFY2(lcCountDifferentPixels(Before, After) > VisiblePixels, Name);
+			const int ChangedPixels = lcCountDifferentPixels(Before, After);
+			QVERIFY2(ChangedPixels > gMeshOrderPixels / 4, Name);
+
+			if (LargeModel)
+				QVERIFY(lcModelProxy::GetBuffersSize() > 0);
 
 			QFile File(Test.Test.Directory.filePath("changed.mpd"));
 			QVERIFY(gApplication->mProject->Save(File.fileName()));
@@ -369,13 +391,13 @@ void lcRenderTests::CheckSceneChanges(bool LargeModel)
 			if (Model->CanUndo())
 			{
 				Model->UndoAction();
-				QVERIFY2(lcCountDifferentPixels(Before, Test.GetViewImage()) <= gMeshOrderPixels, Name);
+				QVERIFY2(IsSame(Before, Test.GetViewImage(), ChangedPixels), Name);
 				Model->RedoAction();
-				QVERIFY2(lcCountDifferentPixels(After, Test.GetViewImage()) <= gMeshOrderPixels, Name);
+				QVERIFY2(IsSame(After, Test.GetViewImage(), ChangedPixels), Name);
 			}
 
 			Window.reset();
-			QVERIFY2(lcCountDifferentPixels(After, GetNewImage(Contents)) <= gMeshOrderPixels, Name);
+			QVERIFY2(IsSame(After, GetNewImage(Contents), ChangedPixels), Name);
 		}
 	}
 }

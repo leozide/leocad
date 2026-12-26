@@ -4,6 +4,7 @@
 #include "lc_application.h"
 #include "lc_mainwindow.h"
 #include "lc_model.h"
+#include "lc_modelproxy.h"
 #include "lc_piecedata.h"
 #include "lc_view.h"
 #include "project.h"
@@ -128,7 +129,8 @@ lcMcpCommands::lcMcpCommands()
 			{ "step", Describe(StepProperty, "Show the model as it is at this step. Default: the current step of the model.") },
 			{ "viewpoint", QJsonObject{ { "type", "string" }, { "enum", QJsonArray{ "front", "back", "left", "right", "top", "bottom", "home" } }, { "description", "Side to look from, with the names that LeoCAD uses: front looks from -z to +z, back from +z, left from +x, right from -x, top from above (-y), bottom from below, and home looks down from the corner at +x and -z. Default: the camera of the view that the user is looking at if it shows this model, otherwise home." } } },
 			{ "zoom_extents", Describe(BooleanProperty, "Move the camera to fit all pieces in the image. Default: true. Use false without a viewpoint to see the same as the user.") },
-			{ "edges", QJsonObject{ { "type", QJsonArray{ "boolean", "string" } }, { "enum", QJsonArray{ "auto", true, false } }, { "description", QString::fromLatin1("Draw lines on the edges of the parts. Default: auto, which uses the preferences of the user, but draws no lines if all pieces are fit in the image and it has less than %1 pixels for each part. The lines of parts that small would cover all colors.").arg(LC_MCP_SNAPSHOT_EDGE_PIXELS) } } }
+			{ "edges", QJsonObject{ { "type", QJsonArray{ "boolean", "string" } }, { "enum", QJsonArray{ "auto", true, false } }, { "description", QString::fromLatin1("Draw lines on the edges of the parts. Default: auto, which uses the preferences of the user, but draws no lines if all pieces are fit in the image and it has less than %1 pixels for each part. The lines of parts that small would cover all colors.").arg(LC_MCP_SNAPSHOT_EDGE_PIXELS) } } },
+			{ "detail", QJsonObject{ { "type", "string" }, { "enum", QJsonArray{ "auto", "exact" } }, { "description", QString::fromLatin1("Default: auto, which draws models with %1 parts or more like the window does: submodels whose parts are only a few pixels large are simplified, without studs and lines and with average colors, and the text of the result says so. Use exact to draw all parts with all details, which can take minutes for millions of parts.").arg(lcModelProxy::GetLargeModelSize()) } } }
 		}),
 		false, false, &lcMcpCommands::GetSnapshot });
 

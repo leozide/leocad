@@ -162,6 +162,9 @@ its operations fails.
 - `get_snapshot` leaves out the lines on the edges of the parts if it fits all pieces in the image and the image has less than 25
   pixels (width x height) for each part, including the ones in submodels. They would cover the colors of parts that small. The preference for
   edge lines is used for all other pictures. Set `edges` to `true` or `false` to choose it yourself, this doesn't change the preferences or the window.
+- `get_snapshot` draws models with 50,000 parts or more like the window does: submodels that are so far away that their parts only have a few pixels are
+  [simplified](large-models.md#when-a-picture-can-be-different), without studs and lines and with average colors. The text of the result says so if anything in the picture was simplified. Set `detail` to
+  `exact` for a picture with all details, which can take minutes for a model with millions of parts.
 - Comments of other programs, such as `0 !GLOWBRICKS`, stay where they are in the model and can have any length.
 - [`tools/mcp/mpd_import.py`](../tools/mcp/README.md) sends a file of any size to LeoCAD, one model after the other.
 

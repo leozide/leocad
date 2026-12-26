@@ -1067,6 +1067,11 @@ QImage lcView::GetRenderFramebufferImage() const
 	return mRenderFramebuffer->toImage();
 }
 
+bool lcView::IsSimplified() const
+{
+	return mScene->IsSimplified();
+}
+
 void lcView::SetDrawEdgeLines(std::optional<bool> DrawEdgeLines)
 {
 	mScene->SetDrawEdgeLines(DrawEdgeLines);

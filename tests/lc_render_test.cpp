@@ -122,7 +122,7 @@ struct lcRenderTestWindow : public lcMcpTestWindow
 		Background.Mode = lcBackgroundMode::Opaque;
 		View->CopyCameraPosition(&Camera);
 
-		const lcResult<QImage> Image = GetModel()->RenderStepImage(false, 320, 240, GetModel()->GetCurrentStep(), &Camera, Background, DrawEdgeLines, false);
+		const lcResult<QImage> Image = GetModel()->RenderStepImage(false, 320, 240, GetModel()->GetCurrentStep(), &Camera, Background, DrawEdgeLines, false, nullptr);
 
 		return Image ? Image.value() : QImage();
 	}
@@ -673,11 +673,55 @@ void lcRenderTests::RenderLargeModelImages()
 
 		lcCamera Camera(true);
 		Test.View->CopyCameraPosition(&Camera);
-		QVERIFY(Test.GetModel()->RenderStepImage(false, 320, 240, 1, &Camera, lcBackgroundOptions(), false, true).has_value());
+		QVERIFY(Test.GetModel()->RenderStepImage(false, 320, 240, 1, &Camera, lcBackgroundOptions(), false, true, nullptr).has_value());
 		QVERIFY(lcModelProxy::GetBuffersSize() > 0);
 	}
 
 	QCOMPARE(lcModelProxy::GetBuffersSize(), size_t(0));
+}
+
+void lcRenderTests::McpSnapshotDetail()
+{
+	if (!qEnvironmentVariableIsSet("LEOCAD_TEST_NATIVE_INTERFACE"))
+		QSKIP("Set LEOCAD_TEST_NATIVE_INTERFACE=1 with a native display to test pictures.");
+
+	lcRenderTestScope Scope;
+	QVERIFY(Scope.Valid);
+
+	lcRenderTestWindow Test;
+	QVERIFY(Test.Open(lcGetBlockModel(12, "")));
+
+	const auto GetSnapshot = [&Test](const QJsonValue& Detail, int Size, bool Simplified)
+	{
+		QJsonObject Arguments{ { "width", Size }, { "height", Size }, { "viewpoint", "home" } };
+
+		if (!Detail.isUndefined())
+			Arguments.insert("detail", Detail);
+
+		const lcMcpToolResult Result = Test.Call("get_snapshot", Arguments);
+
+		if (!Result.Ok || Result.Images.size() != 1 || Result.Text.contains("simplified because the model is large") != Simplified)
+			return QImage();
+
+		return QImage::fromData(Result.Images[0].Bytes, "PNG");
+	};
+
+	const QJsonValue Undefined(QJsonValue::Undefined);
+	const QImage Expected = GetSnapshot(Undefined, 40, false);
+	QVERIFY(!Expected.isNull());
+
+	lcModelProxy::SetLargeModelSize(1);
+
+	const QImage Simplified = GetSnapshot(Undefined, 40, true);
+	QVERIFY(!Simplified.isNull());
+	QVERIFY(Simplified != Expected);
+	QCOMPARE(GetSnapshot("auto", 40, true), Simplified);
+	QVERIFY(lcCountDifferentPixels(GetSnapshot("exact", 40, false), Expected) <= 40);
+
+	// Near pieces have all details without asking for it.
+	QVERIFY(!GetSnapshot(Undefined, 600, false).isNull());
+
+	MCP_ERROR(Test.Call("get_snapshot", { { "detail", "low" } }), "detail");
 }
 
 // Several views and thumbnails are drawn in turns, so geometry that wasn't needed in the last frame can still be in use.

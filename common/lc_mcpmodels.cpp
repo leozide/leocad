@@ -539,7 +539,9 @@ lcMcpToolResult lcMcpCommands::GetSnapshot(const QJsonObject& Arguments)
 	else if (PartsTooSmall)
 		DrawEdgeLines = false;
 
-	const lcResult<QImage> Image = Model->RenderStepImage(Zoom, Width, Height, Step, &Camera, Background, DrawEdgeLines, true);
+	const bool Exact = Arguments.value(QLatin1String("detail")).toString() == QLatin1String("exact");
+	bool Simplified = false;
+	const lcResult<QImage> Image = Model->RenderStepImage(Zoom, Width, Height, Step, &Camera, Background, DrawEdgeLines, !Exact, &Simplified);
 
 	if (!Image)
 		return lcMcpToolResult::Error(QLatin1String("Could not render the model: ") + Image.error());
@@ -557,6 +559,9 @@ lcMcpToolResult lcMcpCommands::GetSnapshot(const QJsonObject& Arguments)
 
 	if (!Edges.isBool() && PartsTooSmall)
 		Text += QString::fromLatin1(", without edge lines because the image is small for %1 parts").arg(QString::number(PartCount, 'f', 0));
+
+	if (Simplified)
+		Text += QLatin1String(", simplified because the model is large: parts that are only a few pixels large have no studs and lines, and can have the average color of several parts. Use detail \"exact\" for a picture with all details");
 
 	lcMcpToolResult Result = lcMcpToolResult::Success(Text + QLatin1Char('\n'));
 

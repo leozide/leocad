@@ -222,6 +222,9 @@ public:
 		mSimplify = Simplify;
 	}
 
+	// Returns true if the last frame doesn't have all details.
+	bool IsSimplified() const;
+
 	lcMatrix44 GetActiveSubmodelTransform() const
 	{
 		return mActiveSubmodelTransform;

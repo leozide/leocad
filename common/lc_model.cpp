@@ -1588,7 +1588,7 @@ QImage lcModel::GetStepImage(bool Zoom, int Width, int Height, lcStep Step)
 
 	WaitForAssets();
 
-	const lcResult<QImage> Image = RenderStepImageWithReadyAssets(Zoom, Width, Height, Step, nullptr, {}, std::nullopt, false);
+	const lcResult<QImage> Image = RenderStepImageWithReadyAssets(Zoom, Width, Height, Step, nullptr, {}, std::nullopt, false, nullptr);
 
 	if (!Image)
 	{
@@ -1601,7 +1601,7 @@ QImage lcModel::GetStepImage(bool Zoom, int Width, int Height, lcStep Step)
 	return Image.value();
 }
 
-lcResult<QImage> lcModel::RenderStepImage(bool Zoom, int Width, int Height, lcStep Step, lcCamera* Camera, const lcBackgroundOptions& Background, std::optional<bool> DrawEdgeLines, bool Simplify)
+lcResult<QImage> lcModel::RenderStepImage(bool Zoom, int Width, int Height, lcStep Step, lcCamera* Camera, const lcBackgroundOptions& Background, std::optional<bool> DrawEdgeLines, bool Simplify, bool* Simplified)
 {
 	if (!lcContext::GetGlobalOffscreenContext())
 		return lcUnexpected(tr("Error creating images."));
@@ -1628,10 +1628,10 @@ lcResult<QImage> lcModel::RenderStepImage(bool Zoom, int Width, int Height, lcSt
 			CalculateStep(LC_STEP_MAX);
 	}
 
-	return RenderStepImageWithReadyAssets(false, Width, Height, Step, Camera, Background, DrawEdgeLines, Simplify);
+	return RenderStepImageWithReadyAssets(false, Width, Height, Step, Camera, Background, DrawEdgeLines, Simplify, Simplified);
 }
 
-lcResult<QImage> lcModel::RenderStepImageWithReadyAssets(bool Zoom, int Width, int Height, lcStep Step, lcCamera* OutputCamera, const lcBackgroundOptions& Background, std::optional<bool> DrawEdgeLines, bool Simplify)
+lcResult<QImage> lcModel::RenderStepImageWithReadyAssets(bool Zoom, int Width, int Height, lcStep Step, lcCamera* OutputCamera, const lcBackgroundOptions& Background, std::optional<bool> DrawEdgeLines, bool Simplify, bool* Simplified)
 {
 	lcScopedGLContextState GLState;
 
@@ -1680,6 +1680,9 @@ lcResult<QImage> lcModel::RenderStepImageWithReadyAssets(bool Zoom, int Width, i
 	}
 
 	View.OnDraw();
+
+	if (Simplified)
+		*Simplified = View.IsSimplified();
 
 	QImage Image = View.GetRenderImage();
 
@@ -2017,7 +2020,7 @@ lcResult<void> lcModel::SaveStepImages(const QString& BaseName, bool AddStepSuff
 		else
 			FileName = BaseName;
 
-		const lcResult<QImage> Image = RenderStepImageWithReadyAssets(Zoom, Width, Height, Step, Camera, Background, std::nullopt, false);
+		const lcResult<QImage> Image = RenderStepImageWithReadyAssets(Zoom, Width, Height, Step, Camera, Background, std::nullopt, false, nullptr);
 
 		if (!Image)
 			return lcUnexpected(Image.error());

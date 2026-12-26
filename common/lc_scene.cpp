@@ -43,6 +43,7 @@ void lcScene::Begin(const lcMatrix44& ViewMatrix)
 	mHasProjection = false;
 	mLargeModel = false;
 	mSimplify = false;
+	mSimplified = false;
 }
 
 void lcScene::SetProjection(const lcMatrix44& ProjectionMatrix, int Height, bool Simplify)
@@ -115,6 +116,7 @@ bool lcScene::AddProxy(lcModelProxy& Proxy, const lcMatrix44& WorldMatrix, int C
 	{
 		mRenderProxies.push_back(lcRenderProxy{ WorldMatrix, &Proxy, Level, ColorIndex, State, nullptr });
 		mHasFadedParts |= State == lcRenderMeshState::Faded;
+		mSimplified = true;
 	}
 
 	return true;
@@ -194,6 +196,7 @@ void lcScene::AddMesh(lcMesh* Mesh, const lcMatrix44& WorldMatrix, int ColorInde
 	RenderMesh.ColorIndex = ColorIndex;
 	RenderMesh.State = State;
 	RenderMesh.DrawLines = PixelsPerUnit >= LC_SCENE_LINES_PIXELS_PER_UNIT || State == lcRenderMeshState::Highlighted;
+	mSimplified |= !RenderMesh.DrawLines && mDrawEdgeLines.value_or(lcGetPreferences().mDrawEdgeLines);
 	const float Distance = RenderMesh.DrawLines ? fabsf(lcMul31(WorldMatrix[3], mViewMatrix).z) - mMeshLODDistance : FLT_MAX;
 	RenderMesh.LodIndex = mAllowLOD ? RenderMesh.Mesh->GetLodIndex(Distance) : LC_MESH_LOD_HIGH;
 

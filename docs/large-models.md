@@ -39,7 +39,7 @@ in the last 30 frames are released, the oldest first. A frame of the preview or 
 ## When a picture can be different
 
 Steps 2 and 3 change what can be seen a little: no studs or lines from far away, and mixed colors where several pieces are in one pixel. They
-are only used for the views of the window and `get_snapshot`, and not
+are only used for the views of the window and `get_snapshot`, unless it is called with `detail` set to `exact`, and not
 
 - in projects with less than 50,000 pieces,
 - if "Mesh LOD" is off in the preferences,

@@ -170,6 +170,12 @@ public:
 		return mLargeModel;
 	}
 
+	// Returns true if some pieces don't have all of their details.
+	bool IsSimplified() const
+	{
+		return mSimplified;
+	}
+
 	// Returns true if pieces that are inside of other ones don't need to be added.
 	bool CanSkipHiddenPieces(lcRenderMeshState State) const;
 
@@ -246,6 +252,7 @@ protected:
 	bool mHasProjection = false;
 	bool mLargeModel = false;
 	bool mSimplify = false;
+	bool mSimplified = false;
 	bool mOrthographic = false;
 	float mPixelScale = 1.0f;
 	float mNearDistance = 1.0f;

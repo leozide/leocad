@@ -15,6 +15,7 @@ constexpr double LC_MCP_MAX_POSITION = 10000000.0; // There is no useful precisi
 constexpr double LC_MCP_MAX_SCALE = 10000.0;
 constexpr int LC_MCP_SNAPSHOT_DEFAULT_WIDTH = 800;
 constexpr int LC_MCP_SNAPSHOT_DEFAULT_HEIGHT = 600;
+constexpr int LC_MCP_SNAPSHOT_EDGE_PIXELS = 25; // Edge lines cover the colors of a model if it has fewer pixels for each part.
 
 // Uses the same precision as LDraw files.
 double lcMcpRound(float Value, int Precision);

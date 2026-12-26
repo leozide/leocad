@@ -133,6 +133,12 @@ public:
 		mAllowLOD = AllowLOD;
 	}
 
+	// Overrides the preference for the lines on the edges of the pieces.
+	void SetDrawEdgeLines(std::optional<bool> DrawEdgeLines)
+	{
+		mDrawEdgeLines = DrawEdgeLines;
+	}
+
 	void SetLODDistance(float Distance)
 	{
 		mMeshLODDistance = Distance;
@@ -197,6 +203,7 @@ protected:
 	bool mMissingAssets = false;
 	bool mDrawInsertPreview = false;
 	bool mAllowLOD = true;
+	std::optional<bool> mDrawEdgeLines;
 	float mMeshLODDistance;
 
 	lcVector4 mFadeColor;

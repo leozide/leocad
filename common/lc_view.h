@@ -214,6 +214,8 @@ public:
 		mBackground = Background;
 	}
 
+	void SetDrawEdgeLines(std::optional<bool> DrawEdgeLines);
+
 	lcMatrix44 GetActiveSubmodelTransform() const
 	{
 		return mActiveSubmodelTransform;

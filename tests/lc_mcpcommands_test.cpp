@@ -11,6 +11,7 @@
 #include "lc_mainwindow.h"
 #include "lc_model.h"
 #include "lc_piecedata.h"
+#include "lc_profile.h"
 #include "lc_timelinewidget.h"
 #include "lc_view.h"
 #include "lc_viewwidget.h"
@@ -2087,6 +2088,88 @@ void lcMcpCommandsTests::McpSnapshotErrors()
 	MCP_ERROR(Test.Call("get_snapshot", { { "height", 0 } }), "height");
 	MCP_ERROR(Test.Call("get_snapshot", { { "viewpoint", "inside" } }), "viewpoint");
 	MCP_ERROR(Test.Call("get_snapshot", { { "model", "other.ldr" } }), "no model named");
+	MCP_ERROR(Test.Call("get_snapshot", { { "edges", "maybe" } }), "edges");
+	MCP_ERROR(Test.Call("get_snapshot", { { "edges", 1 } }), "edges");
+}
+
+void lcMcpCommandsTests::McpSnapshotEdges()
+{
+	if (!qEnvironmentVariableIsSet("LEOCAD_TEST_NATIVE_INTERFACE"))
+		QSKIP("Set LEOCAD_TEST_NATIVE_INTERFACE=1 with a native display to test snapshots.");
+
+	QVERIFY(lcContext::InitializeRenderer(true));
+
+	// Other tests need to run without a renderer.
+	struct lcScopedRenderer
+	{
+		lcPreferences Preferences = lcGetPreferences();
+
+		~lcScopedRenderer()
+		{
+			lcGetPreferences() = Preferences;
+			lcContext::ShutdownRenderer();
+		}
+	} Renderer;
+
+	// The main model has 200 parts, but only 2 pieces.
+	QByteArray Contents = "0 FILE main.ldr\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 sub.ldr\n1 16 0 -24 0 1 0 0 0 1 0 0 0 1 sub.ldr\n0 FILE few.ldr\n1 4 0 -24 0 1 0 0 0 1 0 0 0 1 3001.dat\n0 FILE sub.ldr\n";
+
+	for (int Index = 0; Index < 100; Index++)
+		Contents += "1 4 " + QByteArray::number(Index % 10 * 80) + " -24 " + QByteArray::number(Index / 10 * 40) + " 1 0 0 0 1 0 0 0 1 3001.dat\n";
+
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load(Contents));
+
+	const auto GetImage = [&Test](const QString& Model, const QJsonValue& Edges, int Size, bool Zoom, bool ExpectSmall)
+	{
+		QJsonObject Arguments{ { "model", Model }, { "width", Size }, { "height", Size }, { "zoom_extents", Zoom }, { "viewpoint", "home" } };
+
+		if (!Edges.isUndefined())
+			Arguments.insert("edges", Edges);
+
+		const lcMcpToolResult Result = Test.Call("get_snapshot", Arguments);
+
+		if (!Result.Ok || Result.Images.size() != 1 || Result.Text.contains("without edge lines") != ExpectSmall)
+			return QImage();
+
+		return QImage::fromData(Result.Images[0].Bytes, "PNG");
+	};
+
+	lcPreferences& Preferences = lcGetPreferences();
+	const QJsonValue Undefined(QJsonValue::Undefined);
+	Preferences.mLineWidth = 1.0f;
+
+	for (const bool Preference : { true, false })
+	{
+		Preferences.mDrawEdgeLines = Preference;
+		const lcMcpModelState Before(Test);
+		const lcVector3 Position = Test.Window->GetActiveView()->GetCamera()->mPosition;
+
+		const QImage FewLines = GetImage("few.ldr", true, 70, true, false);
+		const QImage FewPlain = GetImage("few.ldr", false, 70, true, false);
+		QVERIFY(!FewLines.isNull() && !FewPlain.isNull());
+		QVERIFY(FewLines != FewPlain);
+		QCOMPARE(GetImage("few.ldr", Undefined, 70, true, false), Preference ? FewLines : FewPlain);
+		QCOMPARE(GetImage("few.ldr", "auto", 70, true, false), Preference ? FewLines : FewPlain);
+
+		// 200 parts have less than 25 pixels each in 70 x 70, but not in 71 x 71. The parts in submodels count.
+		const QImage ManyLines = GetImage("main.ldr", true, 70, true, false);
+		const QImage ManyPlain = GetImage("main.ldr", false, 70, true, false);
+		QVERIFY(!ManyLines.isNull() && !ManyPlain.isNull());
+		QVERIFY(ManyLines != ManyPlain);
+		QCOMPARE(GetImage("main.ldr", Undefined, 70, true, true), ManyPlain);
+		QCOMPARE(GetImage("main.ldr", "auto", 70, true, true), ManyPlain);
+		QCOMPARE(GetImage("main.ldr", "auto", 71, true, false), GetImage("main.ldr", Preference, 71, true, false));
+
+		// The parts can have any size if the camera isn't moved to show all of them.
+		QCOMPARE(GetImage("main.ldr", "auto", 70, false, false), GetImage("main.ldr", Preference, 70, false, false));
+
+		QCOMPARE(Preferences.mDrawEdgeLines, Preference);
+		QVERIFY(lcMcpModelState(Test) == Before);
+		QVERIFY(!(Position != Test.Window->GetActiveView()->GetCamera()->mPosition));
+	}
+
+	QCOMPARE(lcGetProfileInt(LC_PROFILE_DRAW_EDGE_LINES), static_cast<int>(Renderer.Preferences.mDrawEdgeLines));
 }
 
 void lcMcpCommandsTests::McpSnapshot()

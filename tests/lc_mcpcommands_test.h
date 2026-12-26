@@ -59,6 +59,7 @@ private slots:
 	void McpExport();
 	void McpSnapshotErrors();
 	void McpSnapshot();
+	void McpSnapshotEdges();
 	void McpDocumentation();
 	void McpPreferences();
 	void McpPreferencesDialog();

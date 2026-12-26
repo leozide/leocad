@@ -515,7 +515,31 @@ lcMcpToolResult lcMcpCommands::GetSnapshot(const QJsonObject& Arguments)
 	lcBackgroundOptions Background;
 	Background.Mode = lcBackgroundMode::Opaque;
 
-	const lcResult<QImage> Image = Model->RenderStepImage(Zoom, Width, Height, Step, &Camera, Background);
+	size_t VisibleCount = 0;
+	double PartCount = 0.0;
+	lcMcpModelTree Tree;
+
+	for (const std::unique_ptr<lcPiece>& Piece : Model->GetPieces())
+	{
+		if (!Piece->IsVisibleInEditor(Step))
+			continue;
+
+		const lcModel* PieceModel = lcMcpGetPieceDataModel(Piece->mPieceData.Get());
+
+		VisibleCount++;
+		PartCount += PieceModel ? Tree.GetPartCount(PieceModel) : 1.0;
+	}
+
+	const QJsonValue Edges = Arguments.value(QLatin1String("edges"));
+	const bool PartsTooSmall = Zoom && static_cast<double>(Width) * Height < PartCount * LC_MCP_SNAPSHOT_EDGE_PIXELS;
+	std::optional<bool> DrawEdgeLines;
+
+	if (Edges.isBool())
+		DrawEdgeLines = Edges.toBool();
+	else if (PartsTooSmall)
+		DrawEdgeLines = false;
+
+	const lcResult<QImage> Image = Model->RenderStepImage(Zoom, Width, Height, Step, &Camera, Background, DrawEdgeLines);
 
 	if (!Image)
 		return lcMcpToolResult::Error(QLatin1String("Could not render the model: ") + Image.error());
@@ -526,16 +550,13 @@ lcMcpToolResult lcMcpCommands::GetSnapshot(const QJsonObject& Arguments)
 	if (!Buffer.open(QIODevice::WriteOnly) || !Image.value().save(&Buffer, "PNG"))
 		return lcMcpToolResult::Error(QLatin1String("Could not create the PNG image."));
 
-	size_t VisibleCount = 0;
-
-	for (const std::unique_ptr<lcPiece>& Piece : Model->GetPieces())
-		if (Piece->IsVisibleInEditor(Step))
-			VisibleCount++;
-
 	QString Text = QString::fromLatin1("%1 at step %2 of %3, %4 visible pieces, %5x%6 pixels").arg(Model->GetFileName(), QString::number(Step), QString::number(Model->GetLastStep()), QString::number(VisibleCount), QString::number(Width), QString::number(Height));
 
 	if (!ViewpointName.isUndefined())
 		Text += QLatin1String(", viewpoint ") + ViewpointName.toString();
+
+	if (!Edges.isBool() && PartsTooSmall)
+		Text += QString::fromLatin1(", without edge lines because the image is small for %1 parts").arg(QString::number(PartCount, 'f', 0));
 
 	lcMcpToolResult Result = lcMcpToolResult::Success(Text + QLatin1Char('\n'));
 

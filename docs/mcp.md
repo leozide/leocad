@@ -158,6 +158,9 @@ its operations fails.
   the file. Embedded data (`0 !DATA`) and lines that load textures aren't imported, use `open_project` for these files.
 - A model with drawn geometry (lines of type 2 to 5, or primitives such as `stud.dat`) is a part that is
   stored in the project. It counts as one part in summaries, and has `inline_part` in `list_models`.
+- `get_snapshot` leaves out the lines on the edges of the parts if it fits all pieces in the image and the image has less than 25
+  pixels (width x height) for each part, including the ones in submodels. They would cover the colors of parts that small. The preference for
+  edge lines is used for all other pictures. Set `edges` to `true` or `false` to choose it yourself, this doesn't change the preferences or the window.
 - Comments of other programs, such as `0 !GLOWBRICKS`, stay where they are in the model and can have any length.
 - [`tools/mcp/mpd_import.py`](../tools/mcp/README.md) sends a file of any size to LeoCAD, one model after the other.
 

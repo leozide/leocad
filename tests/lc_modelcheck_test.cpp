@@ -226,6 +226,24 @@ void lcModelCheckTests::ConnectedPiecesVisibility()
 	QCOMPARE(lcCheckSelect(Model, 2, lcSelectionMode::Connected), (std::vector<size_t>{ 2, 3 }));
 }
 
+// check_model leaves out connections if there are too many parts in one place, but the selection has all of them.
+void lcModelCheckTests::ConnectedPiecesInOnePlace()
+{
+	constexpr size_t Count = 250;
+
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load("0 FILE main.ldr\n" + lcCheckLine("3001.dat", 0, 0, 0).repeated(static_cast<int>(Count)) + lcCheckLine("3001.dat", 0, -24, 0).repeated(static_cast<int>(Count))));
+
+	lcModel* Model = gApplication->mProject->GetActiveModel();
+	QVERIFY(Model->EnsureAssetsReady());
+
+	const std::vector<size_t> Adjacent = lcCheckSelect(Model, 0, lcSelectionMode::Adjacent);
+	QCOMPARE(Adjacent.size(), Count + 1);
+	QCOMPARE(Adjacent.back(), 2 * Count - 1);
+	QCOMPARE(lcCheckSelect(Model, 0, lcSelectionMode::Connected).size(), 2 * Count);
+	QCOMPARE(lcCheckSelect(Model, 2 * Count - 1, lcSelectionMode::Connected).size(), 2 * Count);
+}
+
 // The built-in library has no pins, axles, clips or bars, so this makes their connections. They are connected at any place along them.
 void lcModelCheckTests::ConnectionReach()
 {
@@ -309,7 +327,7 @@ void lcModelCheckTests::ConnectionReach()
 	const lcConnectionGraph Graph(Shapes);
 	std::set<std::pair<uint32_t, uint32_t>> Found;
 
-	Graph.ForEachConnection([](uint32_t, uint32_t) { return true; }, [&Found](uint32_t First, uint32_t Second) { Found.emplace(std::min(First, Second), std::max(First, Second)); });
+	Graph.ForEachConnection(100, [](uint32_t, uint32_t) { return true; }, [&Found](uint32_t First, uint32_t Second) { Found.emplace(std::min(First, Second), std::max(First, Second)); });
 	QCOMPARE(Found.size(), Expected.size());
 	QVERIFY(Found == Expected);
 

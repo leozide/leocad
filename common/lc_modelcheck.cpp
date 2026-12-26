@@ -271,7 +271,7 @@ void lcModelCheck::Check(const lcModel* Model, std::optional<float> Ground)
 	const lcBoxGrid Grid(std::move(Boxes));
 	lcSets HeldSets(mParts.size());
 
-	Graph.ForEachConnection([this, &HeldSets](uint32_t First, uint32_t Second) { CheckTime(); return HeldSets.Find(First) != HeldSets.Find(Second); },
+	Graph.ForEachConnection(lcModelCheckMaxPartOverlaps, [this, &HeldSets](uint32_t First, uint32_t Second) { CheckTime(); return HeldSets.Find(First) != HeldSets.Find(Second); },
 		[&HeldSets](uint32_t First, uint32_t Second) { HeldSets.Join(First, Second); });
 
 	lcSets StudSets = HeldSets;

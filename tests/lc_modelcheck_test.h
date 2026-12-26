@@ -12,6 +12,7 @@ private slots:
 	void ConnectedPiecesRandom_data();
 	void ConnectedPiecesRandom();
 	void ConnectedPiecesVisibility();
+	void ConnectedPiecesInOnePlace();
 	void ConnectionReach();
 	void CheckModel_data();
 	void CheckModel();

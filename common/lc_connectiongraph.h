@@ -29,9 +29,9 @@ public:
 
 	// Calls a function for each pair of nodes that are connected, and more than once if several of their shapes are connected.
 	// The filter is called first and returns false if it doesn't matter whether two nodes are connected.
-	// Only compares a shape with some of the other ones if a large number of them is in the same place.
+	// All shapes can be in one place, which is too much work for a large number of them. A shape is only compared with others until this number of them is in its place.
 	template<typename Filter, typename Function>
-	void ForEachConnection(Filter FilterCallback, Function Callback) const
+	void ForEachConnection(size_t MaxShapesInPlace, Filter FilterCallback, Function Callback) const
 	{
 		mGrid->ForEachPair([this, &FilterCallback, &Callback](size_t First, size_t Second)
 		{
@@ -46,8 +46,6 @@ public:
 	bool HasOtherMate(uint32_t First, uint32_t Second) const;
 
 protected:
-	static constexpr size_t MaxShapesInPlace = 100;
-
 	static bool IsSamePlace(const lcShape& First, const lcShape& Second)
 	{
 		return lcLengthSquared(First.Transform->GetTranslation() - Second.Transform->GetTranslation()) < 1.0f;

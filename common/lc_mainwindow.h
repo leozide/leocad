@@ -331,6 +331,7 @@ protected:
 	void ShowUpdatesDialog();
 	void ShowAboutDialog();
 	void ShowHTMLDialog();
+	void ShowExportBrickLinkDialog();
 	void ShowExportPOVRayDialog();
 	void ShowRenderDialog(lcRenderDialogMode RenderDialogMode);
 	void ShowInstructionsDialog();

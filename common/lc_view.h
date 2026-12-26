@@ -255,6 +255,7 @@ public:
 	void RestoreModelEditingContext();
 	void SetSubmodelActive(size_t Depth);
 	void SetTopSubmodelActive();
+	void ShowPieces(const std::vector<lcPiece*>& Pieces);
 	void SetSelectedSubmodelActive();
 
 	void OnDraw();

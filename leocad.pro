@@ -214,6 +214,7 @@ SOURCES += \
 	common/lc_assettypes.cpp \
 	common/lc_blenderpreferences.cpp \
 	common/lc_bricklink.cpp \
+	common/lc_bricklinkdialog.cpp \
 	common/lc_boxgrid.cpp \
 	common/lc_category.cpp \
 	common/lc_categorydialog.cpp \
@@ -330,6 +331,7 @@ HEADERS += \
 	common/lc_background.h \
 	common/lc_blenderpreferences.h \
 	common/lc_bricklink.h \
+	common/lc_bricklinkdialog.h \
 	common/lc_boxgrid.h \
 	common/lc_category.h \
 	common/lc_categorydialog.h \
@@ -437,6 +439,7 @@ FORMS += \
 	common/lc_htmldialog.ui \
 	common/lc_imagedialog.ui \
 	common/lc_minifigdialog.ui \
+	common/lc_bricklinkdialog.ui \
 	common/lc_mirrordialog.ui \
 	common/lc_modellistdialog.ui \
 	common/lc_pagesetupdialog.ui \

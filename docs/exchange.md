@@ -40,4 +40,19 @@ and the colors 16 and 24, which are not real ones.
 
 The numbers above are only an example, look up the real ones in the catalog of BrickLink.
 
+### Problems
+
+If some parts can't be ordered as they are, LeoCAD shows them before the file is saved:
+
+- *Not exported*: the parts library doesn't have the part, or it's drawn in the project.
+- *Probably has another number at BrickLink*: a print, a sticker, or a part with a number that LDraw made up, and nothing says which number BrickLink has.
+- *Only a piece of another part*: BrickLink may only have the complete one, for example a motor instead of the half of its case.
+- *Not made by LEGO*.
+- *Exported without a color*.
+
+*Export Anyway* saves the list without the parts that are not exported. *Select Pieces* closes the window instead and selects the pieces of the selected rows, or
+of all rows, so that you can change their color or replace them. If the parts are in a submodel, the submodel is selected.
+
+LeoCAD doesn't know if a part was ever made in its color.
+
 MCP clients can use `export` with the format `bricklink`, and `get_parts_list` with `check`, see [mcp.md](mcp.md#ordering-the-parts).

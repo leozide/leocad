@@ -171,9 +171,8 @@ void lcProblemsWidget::SelectPieces()
 	if (!Model || !View || !mProblems || mProblems->Model != Model || Items.isEmpty())
 		return;
 
-	std::vector<lcObject*> Objects;
+	std::vector<lcPiece*> Pieces;
 	std::unordered_set<const lcPiece*> Added;
-	lcStep Step = Model->GetCurrentStep();
 
 	for (const QTreeWidgetItem* Item : Items)
 	{
@@ -183,23 +182,12 @@ void lcProblemsWidget::SelectPieces()
 		{
 			lcPiece* const Piece = Model->GetPieceList().Find(static_cast<uint32_t>(Path.front()));
 
-			if (!Piece || Objects.size() == mMaxSelectedPieces || !Added.insert(Piece).second)
+			if (!Piece || Pieces.size() == mMaxSelectedPieces || !Added.insert(Piece).second)
 				continue;
 
-			Objects.push_back(Piece);
-			Step = std::max(Step, Piece->GetStepShow());
+			Pieces.push_back(Piece);
 		}
 	}
 
-	if (Objects.empty())
-		return;
-
-	// The pieces can be in the model of the tab while one of its submodels is edited, or in a later step.
-	View->SetTopSubmodelActive();
-
-	if (Step != Model->GetCurrentStep())
-		Model->SetCurrentStep(Step);
-
-	Model->SetSelectionAndFocusAction(Objects, nullptr, 0, lcSelectionMode::Single);
-	View->ZoomSelection();
+	View->ShowPieces(Pieces);
 }

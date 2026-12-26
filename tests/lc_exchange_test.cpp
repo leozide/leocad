@@ -3,6 +3,7 @@
 #include "lc_mcptestproject.h"
 #include "lc_testlibrary.h"
 #include "lc_bricklink.h"
+#include "lc_bricklinkdialog.h"
 #include "lc_colors.h"
 #include "lc_file.h"
 #include "lc_mcphelpers.h"
@@ -477,6 +478,45 @@ void lcExchangeTests::BrickLinkToolsLimits()
 	QCOMPARE(Issues[0].toObject()["pieces_count"].toInt(), LC_MCP_MAX_ISSUE_PIECES + 1);
 	QVERIFY(!Issues[1].toObject().contains("pieces_count"));
 	QVERIFY(Result.Text.contains(" and 1 more"));
+}
+
+void lcExchangeTests::BrickLinkDialog()
+{
+	lcExchangeTestProject Test;
+
+	QVERIFY(Test.Load("0 FILE main.ldr\n" +
+		lcExchangeLine(4, "3001.dat") + lcExchangeLine(353, "3001.dat") + lcExchangeLine(353, "wall.ldr") + lcExchangeLine(1, "missing.dat") +
+		"0 FILE wall.ldr\n" + lcExchangeLine(16, "3001.dat")));
+
+	const std::vector<std::unique_ptr<lcPiece>>& Pieces = Test.Current->GetMainModel()->GetPieces();
+	const lcBrickLinkReport Report = lcCheckBrickLink(Test.Current->GetMainModel());
+	lcBrickLinkDialog Dialog(nullptr, Report);
+	QTreeWidget* const Tree = Dialog.findChild<QTreeWidget*>("issues");
+
+	const auto IsSelected = [&Dialog, &Pieces](std::vector<size_t> Indices)
+	{
+		std::set<lcObjectId> Expected;
+
+		for (const size_t Index : Indices)
+			Expected.insert(Pieces[Index]->GetId());
+
+		const std::vector<lcObjectId> Selected = Dialog.GetSelectedPieces();
+
+		return std::set<lcObjectId>(Selected.begin(), Selected.end()) == Expected;
+	};
+
+	QVERIFY(Tree);
+	QCOMPARE(Tree->topLevelItemCount(), 2);
+	QCOMPARE(Tree->topLevelItem(1)->childCount(), 1);
+	QCOMPARE(Tree->topLevelItem(1)->child(0)->text(2), QString("2"));
+
+	// All pieces with problems without a selection, and a submodel for the ones inside of it.
+	QVERIFY(IsSelected({ 1, 2, 3 }));
+	Tree->topLevelItem(0)->child(0)->setSelected(true);
+	QVERIFY(IsSelected({ 3 }));
+	Tree->clearSelection();
+	Tree->topLevelItem(1)->setSelected(true);
+	QVERIFY(IsSelected({ 1, 2 }));
 }
 
 void lcExchangeTests::BrickLinkExportEmpty()

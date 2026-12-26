@@ -264,6 +264,28 @@ void lcView::SetSubmodelActive(size_t Depth)
 	GetActiveModel()->UpdateInterface();
 }
 
+// Selects pieces of the model of the view, and moves the camera to them.
+void lcView::ShowPieces(const std::vector<lcPiece*>& Pieces)
+{
+	if (Pieces.empty())
+		return;
+
+	// The pieces can be in the model of the tab while one of its submodels is edited, or in a later step.
+	SetTopSubmodelActive();
+
+	lcModel* const Model = GetActiveModel();
+	lcStep Step = Model->GetCurrentStep();
+
+	for (const lcPiece* Piece : Pieces)
+		Step = std::max(Step, Piece->GetStepShow());
+
+	if (Step != Model->GetCurrentStep())
+		Model->SetCurrentStep(Step);
+
+	Model->SetSelectionAndFocusAction(std::vector<lcObject*>(Pieces.begin(), Pieces.end()), nullptr, 0, lcSelectionMode::Single);
+	ZoomSelection();
+}
+
 void lcView::SetTopSubmodelActive()
 {
 	SetSubmodelActive(0);

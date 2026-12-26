@@ -22,6 +22,7 @@ private slots:
 	void BrickLinkTools();
 	void BrickLinkExportTool();
 	void BrickLinkToolsLimits();
+	void BrickLinkDialog();
 	void BrickLinkExportEmpty();
 	void BrickLinkExportError();
 	void BrickLinkLibrary();

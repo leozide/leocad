@@ -1,5 +1,6 @@
 #include "lc_global.h"
 #include "lc_mainwindow.h"
+#include "lc_bricklinkdialog.h"
 #include <QPrintPreviewDialog>
 #include "lc_partselectionwidget.h"
 #include "lc_problemchecker.h"
@@ -1647,6 +1648,39 @@ void lcMainWindow::ShowHTMLDialog()
 
 	Options.SaveDefaults();
 	ShowResultError(lcGetActiveProject()->ExportHTML(Options), tr("Export HTML"));
+}
+
+void lcMainWindow::ShowExportBrickLinkDialog()
+{
+	Project* const Project = lcGetActiveProject();
+	lcModel* const Model = Project->GetMainModel();
+	const lcBrickLinkReport Report = lcCheckBrickLink(Model);
+
+	if (Report.HasWarnings())
+	{
+		lcBrickLinkDialog Dialog(this, Report);
+		const int Result = Dialog.exec();
+
+		if (Result == lcBrickLinkDialog::SelectPieces)
+		{
+			std::vector<lcPiece*> Pieces;
+
+			for (const lcObjectId Id : Dialog.GetSelectedPieces())
+				if (lcPiece* const Piece = Model->GetPieceList().Find(static_cast<uint32_t>(Id)))
+					Pieces.push_back(Piece);
+
+			// The list is always the one of the main model.
+			Project->SetActiveModel(Model, true);
+
+			if (lcView* const View = GetActiveView())
+				View->ShowPieces(Pieces);
+		}
+
+		if (Result != QDialog::Accepted)
+			return;
+	}
+
+	ShowResultError(Project->ExportBrickLink(QString()), tr("Export BrickLink"));
 }
 
 void lcMainWindow::ShowExportPOVRayDialog()
@@ -3303,7 +3337,7 @@ void lcMainWindow::HandleCommand(lcCommandId CommandId)
 		break;
 
 	case LC_FILE_EXPORT_BRICKLINK:
-		ShowResultError(lcGetActiveProject()->ExportBrickLink(QString()), tr("Export BrickLink"));
+		ShowExportBrickLinkDialog();
 		break;
 
 	case LC_FILE_EXPORT_CSV:

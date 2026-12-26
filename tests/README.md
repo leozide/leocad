@@ -92,7 +92,7 @@ tests/mcp_stdio_test.py build/release/leocad
 tests/mcp_stdio_test.py build/release/leocad --library library.bin -v StdioTest.test_proxy
 ```
 
-The tests of the MCP tools are in `lc_mcpcommands_test.cpp`, which is part of the
+The tests of the MCP tools are in `lc_mcpcommands_test.cpp` and `lc_mcplarge_test.cpp`, which are part of the
 model instance integration test. One of them fails if a tool is missing from
 `docs/mcp.md`.
 

@@ -1,0 +1,12 @@
+#pragma once
+
+#include "lc_mcpcommands_test.h"
+
+// Integration tests for the MCP tools that work with large projects, run by the model instance test executable.
+class lcMcpLargeTests : public lcMcpCommandsTests
+{
+	Q_OBJECT
+
+private slots:
+	void McpLongComments();
+};

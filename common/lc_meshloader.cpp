@@ -1529,6 +1529,21 @@ bool lcMeshLoader::FinishTextureMap(const lcMeshLoaderTextureMap& Map, const std
 	return true;
 }
 
+// Reads the rest of a line that didn't fit in the buffer, so that it's not used as another line.
+void lcMeshLoader::SkipLongLine(lcFile& File, const char* Buffer, size_t BufferSize)
+{
+	const size_t Length = strlen(Buffer);
+
+	if (Length + 1 < BufferSize || Buffer[Length - 1] == '\n')
+		return;
+
+	char Rest[1024];
+
+	while (File.ReadLine(Rest, sizeof(Rest)))
+		if (strchr(Rest, '\n'))
+			break;
+}
+
 bool lcMeshLoader::ReadMeshData(lcFile& File, const lcMatrix44& CurrentTransform, quint32 CurrentColorCode, bool InvertWinding, lcMeshDataType MeshDataType)
 {
 	char Buffer[1024];
@@ -1541,6 +1556,8 @@ bool lcMeshLoader::ReadMeshData(lcFile& File, const lcMatrix44& CurrentTransform
 
 	while (File.ReadLine(Buffer, sizeof(Buffer)))
 	{
+		SkipLongLine(File, Buffer, sizeof(Buffer));
+
 		if (Library->ShouldCancelLoading() || (mCancelled && mCancelled->load(std::memory_order_relaxed)))
 			return false;
 

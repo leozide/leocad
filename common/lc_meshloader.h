@@ -252,6 +252,7 @@ public:
 
 protected:
 	static bool ParseTextureName(const char* Text, char* Name, size_t NameSize, const char** EndOfName);
+	static void SkipLongLine(lcFile& File, const char* Buffer, size_t BufferSize);
 	bool ReadMeshData(lcFile& File, const lcMatrix44& CurrentTransform, quint32 CurrentColorCode, bool InvertWinding, lcMeshDataType MeshDataType);
 
 	std::set<std::string> mUnavailableTextures;

@@ -303,7 +303,8 @@ static bool lcPythonTestCollectionHistory(lcModel& Model, const std::function<bo
 	if (!Model.BeginEdit())
 		return false;
 
-	const bool Rejected = Run("with check.assertRaises(DocumentError): main.pieces.add('3002.dat')\n"
+	const bool Rejected = Run("with check.assertRaises(DocumentError): document.models.remove(child)\n"
+	                          "with check.assertRaises(DocumentError): main.pieces.add('3002.dat')\n"
 	                          "with check.assertRaises(DocumentError): main.pieces.remove(main.pieces[0])\n"
 	                          "with check.assertRaises(DocumentError): main.pieces.clear()");
 	Model.CancelEdit();
@@ -343,24 +344,48 @@ static bool lcPythonTestCollectionHistory(lcModel& Model, const std::function<bo
 	if (!Run("view, = main.cameras; fill, key = main.lights; assert main.focus == view and added.selected and fill.selected"))
 		return false;
 
-	lcView* ActiveView = Gui ? gMainWindow->GetActiveView() : nullptr;
 	lcCamera* Camera = Model.GetCameras().front().get();
+	std::vector<lcView*> Views;
 
-	if (Gui && (!ActiveView || ActiveView->GetActiveModel() != &Model))
-		return false;
+	if (Gui)
+	{
+		lcModelTabWidget* Tab = lcPythonCurrentTab();
 
-	if (ActiveView)
-		ActiveView->SetCamera(Camera, false);
+		if (!Tab || Tab->GetModel() != &Model || !Tab->GetActiveView())
+			return false;
 
+		Tab->GetAnyViewWidget()->setFocus();
+		Tab->GetActiveView()->SetCamera(Camera, false);
+		gMainWindow->SplitVertical();
+		Views = lcView::GetCameraViews(Camera);
+
+		if (!lcPythonCheckSplit(Qt::Horizontal) || Views.size() != 2)
+			return false;
+	}
+
+	const lcMatrix33 Orientation(Camera->GetWorldView());
 	const lcVector3 Eye = Camera->GetPositionAtStep(Model.GetCurrentStep());
 	const lcVector3 Target = Camera->GetTargetPositionAtStep(Model.GetCurrentStep());
 
 	if (!Run("main.cameras.remove(view); check_stale(view); assert main.focus is None and added.selected and fill.selected"))
 		return false;
 
-	if (ActiveView && (!ActiveView->GetCamera()->IsSimple() || ActiveView->GetCamera()->GetPositionAtStep(1) != Eye ||
-	                   ActiveView->GetCamera()->GetTargetPositionAtStep(1) != Target))
-		return false;
+	if (Gui)
+	{
+		if (Views[0]->GetCamera() == Views[1]->GetCamera())
+			return false;
+
+		for (const lcView* View : Views)
+		{
+			const lcCamera* Temporary = View->GetCamera();
+
+			if (!Temporary->IsSimple() || Temporary->GetPositionAtStep(1) != Eye || Temporary->GetTargetPositionAtStep(1) != Target ||
+			    !lcMatrix33Similar(lcMatrix33(Temporary->GetWorldView()), Orientation))
+				return false;
+		}
+
+		gMainWindow->RemoveActiveView();
+	}
 
 	Model.UndoAction();
 
@@ -673,6 +698,9 @@ static bool lcPythonTestBindings(lcApplication& Application, const QString& Libr
 	{
 		QWidget* Modal = QApplication::activeModalWidget();
 
+		if (qobject_cast<lcModelListDialog*>(Modal))
+			return;
+
 		if (QMessageBox* Box = qobject_cast<QMessageBox*>(Modal))
 		{
 			Questions++;
@@ -694,6 +722,49 @@ static bool lcPythonTestBindings(lcApplication& Application, const QString& Libr
 		return false;
 
 	FileDialogs = 0;
+
+	Application.SetProject(Application.CreateProject());
+
+	if (!Run("check_model_collection()") || Questions || FileDialogs)
+		return false;
+
+	if (Gui)
+	{
+		// Each replacement is safe alone. Together they would link the two parents in a cycle.
+		if (!Run("models = get_current_file().models\n"
+		         "first, second = models\n"
+		         "a, b = models.add('A'), models.add('B')\n"
+		         "left, right = first.pieces.add(a), second.pieces.add(b)"))
+			return false;
+
+		QTimer::singleShot(0, []()
+		{
+			lcModelListDialog* Dialog = qobject_cast<lcModelListDialog*>(QApplication::activeModalWidget());
+			if (!Dialog)
+				return;
+
+			QListWidget* List = Dialog->findChild<QListWidget*>(QStringLiteral("ModelList"));
+
+			if (!List || List->count() != 4)
+			{
+				Dialog->reject();
+				return;
+			}
+
+			delete List->takeItem(3);
+			delete List->takeItem(2);
+			List->item(0)->setText("B.ldr");
+			List->item(1)->setText("A.ldr");
+			Dialog->accept();
+		});
+		lcGetActiveProject()->ShowModelListDialog();
+
+		if (Questions != 1 || FileDialogs || !Run("assert models[:] == (first, second, a, b)\n"
+		                                          "assert left.part_id == a.name == 'A.ldr' and right.part_id == b.name == 'B.ldr'"))
+			return false;
+
+		Questions = 0;
+	}
 
 	const lcResult<std::shared_ptr<Project>> Loaded = Application.LoadProject(Mpd);
 

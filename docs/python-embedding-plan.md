@@ -79,14 +79,16 @@ if document is not None:
 ## Public API
 
 The table includes the model and piece properties from task 09.
-Expose one built-in module, `leocad`. Register all five classes directly
-on it. Ship a single `leocad.pyi` type stub and example scripts.
+Expose the document, model, scene object and collection classes directly
+on the built-in `leocad` module. Ship a single `leocad.pyi` type stub and example scripts.
 
 | Python API | Members | Native source |
 | --- | --- | --- |
 | `leocad` | `__version__` (LeoCAD), `API_VERSION`, `exit()`, `get_current_file()`, `set_current_file(document)`, `new_file()`, `open_file(path)`, `save_file()`, `save_file_as(path)`, `Error`, `DocumentError`, `InvalidHandleError` | Application and binding runtime |
 | `leocad.File` | `File()`, `File(path)`, `open(path)`, `save()`, `save_as(path)`, `close()`, `path`, `title`, `modified`, `models`, `main_model`, `active_model` | Shared `Project` |
-| `leocad.Model` | `name`, `current_step`, `pieces`, `cameras`, `lights`, `edit(label)` | `lcModel` |
+| `leocad.ModelCollection` | Indexing, filename lookup, slicing, iteration, membership, length, `add()`, `duplicate()`, `remove()` | Project-owned models |
+| `leocad.Model` | `name`, `current_step`, `pieces`, `cameras`, `lights`, `selection`, `focus`, `set_selection()`, `edit(label, *, add_keys=None)` | `lcModel` |
+| `PieceCollection`, `CameraCollection`, `LightCollection` | Indexing, slicing, iteration, membership, length, `add()`, `remove()`, `clear()` | Model-owned objects |
 | `leocad.Piece` | `part_id`, `color`, `step_show`, `step_hide`, `position`, `rotation`, `rotation_matrix`, `transform` | `lcPiece` |
 | `leocad.Camera` | `name`, `position`, `target`, `up`, `fov_degrees`, `projection`, `near_plane`, `far_plane` | Model-owned `lcCamera` |
 | `leocad.Light` | `name`, `type`, `position`, `rotation`, `rotation_matrix`, `transform`, `color`, `cast_shadow`, spot, area, Blender and POV-Ray settings | `lcLight` |
@@ -98,7 +100,8 @@ properties and arguments, and `UPPER_CASE` for constants.
 - The [file API](python-file-model.md) supports multiple documents in one
   window. Model names, current steps, piece, camera and light
   properties are writable.
-- `File.models` returns a `tuple[leocad.Model, ...]` in project order.
+- `File.models` is a live `ModelCollection` in project order. Index it by
+  position or exact filename. Slicing and iteration snapshot the handles.
   `File.main_model` and `File.active_model` refer to models in that collection
   when present. Each `Model` exposes its own pieces, cameras and lights.
 - Return `None` for an unsaved path or missing active model. Keep the main
@@ -259,13 +262,15 @@ only selection changes still leaves the modified state unchanged. Restore
 the original selection and focus on failure. Background selection changes
 must leave the displayed model, history and views alone.
 
-## Planned transforms and object lifecycle (09)
+## Transforms and object lifecycle (09)
 
 `Model.name` and `Model.current_step` are writable. Renaming follows the
 Submodels dialog rules and updates registered names, references and history
 snapshots throughout the owning project. Renames mark the project modified
 and remain outside undo and edit group rollback. Changing the current step or active
-model is navigation and creates no document undo entry. Collections stay read-only.
+model is navigation and creates no document undo entry. The scene collection
+properties cannot be reassigned. Their contents are editable through the
+collection methods described below.
 
 The piece bindings expose the Properties panel angles in degrees through
 `Piece.rotation` and the original 3×3 matrix through `Piece.rotation_matrix`.
@@ -282,6 +287,12 @@ Use nested `StrEnum` classes for `Camera.Projection`, `Light.Type` and
 
 Light settings use the Properties panel's in-place edits, so changing
 `Light.type` preserves the existing handle. Lights share the piece transform API.
+
+Use `file.models.add(name)` to create a definition and
+`file.models.duplicate(model, name)` to copy one. Removal leaves existing
+references unresolved. A file must retain at least one model. These operations
+mark the file modified, stay outside model undo and require all edits in that
+file to finish first.
 
 The [scene collections](python-file-model.md#adding-and-removing-objects)
 provide `add()`, `remove()` and `clear()`. A collection stays live while
@@ -557,7 +568,7 @@ Add a Python-enabled integration target alongside `tests/tests.pro`. Keep
 the existing Qt core tests runnable without Python or a GUI.
 
 - Build with the flag off and on. Test `import leocad` and direct imports
-  of all five classes. Check repeated runs, Unicode paths, exception recovery and application shutdown.
+  of the file, model, object and collection classes. Check repeated runs, Unicode paths, exception recovery and application shutdown.
 - Regenerate the API reference and stub twice and compare bytes. Verify
   runtime help, editor-visible signatures and docstrings, and public member
   coverage. Confirm that checking a deliberately stale copy fails without

@@ -12,7 +12,7 @@ Each changed property creates a separate undo entry unless grouped with Model.ed
 
 Keep a File alive while using its children. Accessing an expired handle raises InvalidHandleError.
 
-[Functions](#functions) · [File](#file) · [Model](#model) · [Selection](#selection) · [LightCollection](#lightcollection) · [Light](#light) · [CameraCollection](#cameracollection) · [Camera](#camera) · [PieceCollection](#piececollection) · [Piece](#piece) · [Constants](#constants) · [Exceptions](#exceptions)
+[Functions](#functions) · [File](#file) · [ModelCollection](#modelcollection) · [Model](#model) · [Selection](#selection) · [LightCollection](#lightcollection) · [Light](#light) · [CameraCollection](#cameracollection) · [Camera](#camera) · [PieceCollection](#piececollection) · [Piece](#piece) · [Constants](#constants) · [Exceptions](#exceptions)
 
 See the [file guide](python-file-model.md) for examples and editor setup.
 
@@ -184,9 +184,9 @@ True if the file or any of its models has unsaved changes.
 
 ### `File.models`
 
-Read-only · `tuple[Model, ...]`
+Mutable collection (cannot be reassigned) · `ModelCollection`
 
-Snapshot of non-owning model handles in file order. Properties on each handle stay live.
+Live collection of models in file order. Keep the file alive while using it.
 
 ### `File.main_model`
 
@@ -199,6 +199,80 @@ First model in file order, or None if the file has no models.
 Read-only · `Model | None`
 
 Selected model in this file, or None if no model is selected.
+
+## ModelCollection
+
+Live models in file order. Structural changes mark the file modified and are outside model undo.
+
+Obtain this handle from its owner. Direct construction is unavailable.
+
+### `ModelCollection.__len__`
+
+```python
+__len__(self) -> int
+```
+
+Current number of models.
+
+### `ModelCollection.__getitem__`
+
+```python
+__getitem__(self, index: int) -> Model
+```
+
+Get a model by index. Negative indices count from the end.
+
+```python
+__getitem__(self, index: str) -> Model
+```
+
+Look up an exact filename including its extension. Missing names raise KeyError.
+
+```python
+__getitem__(self, index: slice) -> tuple[Model, ...]
+```
+
+Return a tuple of model handles for a slice.
+
+### `ModelCollection.__iter__`
+
+```python
+__iter__(self) -> Iterator[Model]
+```
+
+Iterate a snapshot of handles in file order.
+
+### `ModelCollection.__contains__`
+
+```python
+__contains__(self, object: object) -> bool
+```
+
+Whether this model handle belongs to the file.
+
+### `ModelCollection.add`
+
+```python
+add(self, name: str) -> Model
+```
+
+Append an empty model using Submodels dialog naming rules. Keep the active model.
+
+### `ModelCollection.duplicate`
+
+```python
+duplicate(self, model: Model, name: str) -> Model
+```
+
+Append a copy of a model from this file without copying its undo history.
+
+### `ModelCollection.remove`
+
+```python
+remove(self, model: Model) -> None
+```
+
+Remove a model and invalidate its handles. Existing placements become unresolved. The last model cannot be removed.
 
 ## Model
 
@@ -256,19 +330,19 @@ Replace selection and focus together. Validate all handles before changing anyth
 
 ### `Model.pieces`
 
-Read-only · `PieceCollection`
+Mutable collection (cannot be reassigned) · `PieceCollection`
 
 Live placements ordered by first visible step, including hidden pieces and submodel instances.
 
 ### `Model.cameras`
 
-Read-only · `CameraCollection`
+Mutable collection (cannot be reassigned) · `CameraCollection`
 
 Live cameras in insertion order, excluding temporary view cameras.
 
 ### `Model.lights`
 
-Read-only · `LightCollection`
+Mutable collection (cannot be reassigned) · `LightCollection`
 
 Live lights in insertion order.
 

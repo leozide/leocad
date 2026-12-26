@@ -76,6 +76,8 @@ class GenerateApiTest(unittest.TestCase):
         api = generate_api.export(self.binary)
         stub = self.stub.read_text(encoding="utf-8")
         reference = self.reference.read_text(encoding="utf-8")
+        for collection in ("Model", "Piece", "Camera", "Light"):
+            self.assertIn(f"Mutable collection (cannot be reassigned) · `{collection}Collection`", reference)
         module = ast.parse(stub)
         self.assertTrue(ast.get_docstring(module))
         entries = {node.name: node for node in module.body
@@ -154,6 +156,10 @@ class GenerateApiTest(unittest.TestCase):
             "def open_file(path: str | PathLike[str]) -> File | None:",
             "def __init__(self, path: str | PathLike[str]) -> None:",
             "def __enter__(self) -> Self:", "def exit() -> Never:",
+            "def models(self) -> ModelCollection:",
+            "def __getitem__(self, index: str) -> Model:",
+            "def add(self, name: str) -> Model:",
+            "def duplicate(self, model: Model, name: str) -> Model:",
             "def cameras(self) -> CameraCollection:",
             "def lights(self) -> LightCollection:",
             "def pieces(self) -> PieceCollection:",
@@ -180,7 +186,7 @@ class GenerateApiTest(unittest.TestCase):
             "def projection(self, value: Camera.Projection) -> None:",
         ):
             self.assertIn(text, stub)
-        self.assertEqual(stub.count("@overload"), 8)
+        self.assertEqual(stub.count("@overload"), 11)
         exit_method = next(m for m in entries["File"].body
                            if isinstance(m, ast.FunctionDef) and m.name == "__exit__")
         self.assertEqual(len(exit_method.args.posonlyargs), 4)

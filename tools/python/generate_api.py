@@ -198,6 +198,8 @@ def reference(api):
                 if item["kind"] == "property":
                     yield f"### `{section}.{name}`"
                     access = "Read-only" if item["readonly"] else "Read/write"
+                    if item["readonly"] and item["type"].endswith("Collection"):
+                        access = "Mutable collection (cannot be reassigned)"
                     yield f'{access} · `{item["type"]}`'
                 elif item["kind"] == "exception":
                     yield f'### `{name}({item["base"]})`'

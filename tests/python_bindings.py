@@ -113,13 +113,13 @@ def check_worker(*getters):
 def check_mpd():
     global document, snapshot, main, child, removed
     assert untitled.title and original.name
-    assert untitled.models == (original,)
+    assert untitled.models[:] == (original,)
     document = get_current_file()
     assert document != untitled
     assert document.path.endswith("模型.mpd")
     assert document.title == "模型.mpd"
     assert not document.modified
-    snapshot = document.models
+    snapshot = document.models[:]
     assert isinstance(snapshot, tuple)
     assert all(isinstance(model, Model) for model in snapshot)
     assert [model.name for model in snapshot] == ["Main.ldr", "B.ldr", "C.ldr"]
@@ -217,7 +217,110 @@ def check_model_writes():
     assert main.pieces[-1].part_id == child.name == "B.ldr"
 
 
+def check_model_collection():
+    displayed = get_current_file()
+    models = displayed.models
+    root = displayed.main_model
+    assert isinstance(models, leocad.ModelCollection)
+    assert not hasattr(models, "clear")
+    assert root in models and None not in models
+    check_worker(lambda: len(models), lambda: models[0], lambda: models.add("Worker"))
+    with check.assertRaises(ValueError):
+        models.remove(root)
+    with check.assertRaises(IndexError):
+        _ = models[-2]
+    with check.assertRaises(KeyError):
+        _ = models["missing.ldr"]
+    with check.assertRaises(TypeError):
+        models.add(None)
+    for name in ("", "bad\nname", "x" * 1024, root.name.upper()):
+        with check.assertRaises(ValueError):
+            models.add(name)
+    assert not displayed.modified
+
+    iterator = iter(models)
+    pier = models.add("Pier")
+    assert tuple(iterator) == (root,)
+    assert displayed.modified and displayed.active_model == root
+    assert pier == models["Pier.ldr"] == models[-1] and models[::-1] == (pier, root)
+    brick = pier.pieces.add("3003.dat", color=1)
+    pier.cameras.add(position=(50, -200, 80), target=(0, 0, 0))
+    pier.lights.add(Light.Type.POINT, position=(0, 0, 100))
+    instance = root.pieces.add(pier)
+    copy = models.duplicate(pier, "Copy")
+    assert copy == models[2] and copy != pier and displayed.active_model == root
+    assert copy.pieces[0].color == 1 and len(copy.cameras) == len(copy.lights) == 1
+    copy.pieces[0].color = 14
+    assert brick.color == 1
+    copy.name = "Other"
+    assert models["Other.ldr"] == copy
+    with check.assertRaises(KeyError):
+        _ = models["Copy.ldr"]
+    with pier.edit("Disallow structural changes"), File() as other:
+        foreign = other.models.add("Pier")
+        assert foreign not in models
+        for change in (lambda: models.add("New"), lambda: models.remove(copy),
+                       lambda: models.duplicate(root, "New")):
+            with check.assertRaises(DocumentError):
+                change()
+        with check.assertRaises(ValueError):
+            other.models.duplicate(root, "Foreign")
+        with check.assertRaises(ValueError):
+            other.models.remove(pier)
+    assert models[:] == (root, pier, copy)
+    models.remove(pier)
+    assert pier not in models and instance.part_id == "Pier.ldr"
+    with check.assertRaises(ValueError):
+        models.duplicate(root, "Pier")
+    assert models[:] == (root, copy) and root.pieces[:] == (instance,)
+    check_stale(brick)
+    with check.assertRaises(InvalidHandleError):
+        models.remove(pier)
+    replacement = models.duplicate(copy, "Pier")
+    assert replacement.pieces[0].color == 14
+    replacement.name = "Replacement"
+    assert instance.part_id == replacement.name and replacement != pier
+    models.remove(root)
+    assert displayed.main_model == displayed.active_model == copy
+    check_stale(instance)
+
+
+def check_background_models():
+    with File() as file:
+        models = file.models
+        main_model = file.main_model
+        pier = models.add("Pier")
+        pier.pieces.add("3003.dat", color=1)
+        main_model.pieces.add(pier, position=(-40, 0, 0))
+        main_model.pieces.add(pier, position=(40, 0, 0))
+        models.remove(models.duplicate(pier, "Temporary"))
+        assert get_current_file() == document and document.models[:] == snapshot
+        assert file.save_as(Path(document.path).with_name("models.mpd"))
+        with File(file.path) as saved:
+            assert saved.models["Pier.ldr"].pieces[0].color == 1
+            assert [p.part_id for p in saved.main_model.pieces] == ["Pier.ldr", "Pier.ldr"]
+        foot = models.add("Foot")
+        placement = pier.pieces.add(foot)
+        models.remove(foot)
+        assert file.save()
+        with check.assertRaises(ValueError):
+            models.duplicate(main_model, "Foot")
+        assert not file.modified and models[:] == (main_model, pier)
+        assert placement.part_id == "Foot.ldr"
+        assert file.open(document.path)
+        assert models[:] == file.models[:] and pier not in models
+        models.remove(models["C.ldr"])
+        models.add("Replacement")
+        assert file.save_as(Path(document.path).with_name("replacement.mpd"))
+        with File(file.path) as saved:
+            assert [m.name for m in saved.models] == ["Main.ldr", "B.ldr", "Replacement.ldr"]
+            assert not saved.models[-1].pieces
+    with check.assertRaises(InvalidHandleError):
+        len(models)
+
+
 def check_collections():
+    check_background_models()
     with File(document.path) as file:
         parent, model, other = file.models
         parts, cams, lamps = model.pieces, model.cameras, model.lights
@@ -1119,7 +1222,7 @@ def check_transfer():
 
 def check_selection():
     assert get_current_file() == document
-    assert document.models == snapshot
+    assert document.models[:] == snapshot
     assert document.active_model == child != document.main_model
     assert document.active_model in document.models
     assert document.modified
@@ -1129,7 +1232,7 @@ def check_model_list():
     check_stale(removed_piece)
     assert len(snapshot) == 3
     assert main.name == "Renamed.ldr"
-    assert document.models == (child, main)
+    assert document.models[:] == (child, main)
     assert document.main_model == child
     assert document.active_model in document.models
     with check.assertRaises(InvalidHandleError):
@@ -1140,7 +1243,7 @@ def check_reload():
     assert alias == document and alias.main_model == document.main_model
     check_stale(rotated, *pieces, camera, light, removed_piece)
     assert get_current_file() == document
-    assert document.models == (document.active_model,)
+    assert document.models[:] == (document.active_model,)
     assert document.main_model.name == "single.ldr"
     assert document.main_model not in snapshot
     for model in snapshot:
@@ -1229,7 +1332,7 @@ def check_background():
     empty = File()
     assert empty != document and empty != File()
     assert empty.path is None and not empty.modified
-    assert empty.models == (empty.main_model,) == (empty.active_model,)
+    assert empty.models[:] == (empty.main_model,) == (empty.active_model,)
     assert not empty.main_model.pieces
     with check.assertRaises(TypeError):
         File.open(source)
@@ -1350,7 +1453,7 @@ def check_window_commands():
     folder = source.parent
     created = leocad.new_file()
     assert created == get_current_file() and created != document
-    assert created.path is None and created.models == (created.main_model,)
+    assert created.path is None and created.models[:] == (created.main_model,)
     created_model = created.main_model
     previous = Path.cwd()
     try:
@@ -1371,7 +1474,7 @@ def check_window_commands():
             assert get_current_file() == created and created_model.name
         loaded = leocad.open_file(path=Path(source.name))
         assert loaded == get_current_file() and loaded != document
-        assert loaded.models[1].name == child.name and document.models == snapshot
+        assert loaded.models[1].name == child.name and document.models[:] == snapshot
         assert loaded.main_model != main and created.main_model == created_model
         os.chdir(folder / "decoy")
         assert Path(loaded.path).samefile(source)
@@ -1457,7 +1560,7 @@ def check_cancel(gui):
             with check.assertRaises(DocumentError):
                 call()
         assert get_current_file() == document and document.modified
-        assert document.models == snapshot and main.name
+        assert document.models[:] == snapshot and main.name
 
 
 def check_discard_switch():
@@ -1465,6 +1568,6 @@ def check_discard_switch():
     assert get_current_file() == untitled and document.modified
     with check.assertRaises(DocumentError):
         document.open(document.path)
-    assert document.modified and document.models == snapshot
+    assert document.modified and document.models[:] == snapshot
     assert set_current_file(document) is True
     assert document.modified and document.active_model == child

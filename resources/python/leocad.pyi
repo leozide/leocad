@@ -175,9 +175,9 @@ class File:
         """True if the file or any of its models has unsaved changes."""
 
     @property
-    def models(self) -> tuple[Model, ...]:
-        """Snapshot of non-owning model handles in file order. Properties on each
-        handle stay live.
+    def models(self) -> ModelCollection:
+        """Live collection of models in file order. Keep the file alive while using
+        it.
         """
 
     @property
@@ -187,6 +187,51 @@ class File:
     @property
     def active_model(self) -> Model | None:
         """Selected model in this file, or None if no model is selected."""
+
+
+@final
+class ModelCollection:
+    """Live models in file order. Structural changes mark the file modified and are
+    outside model undo.
+    """
+
+    def __new__(cls, _native: Never, /) -> Self: ...
+
+    def __len__(self) -> int:
+        """Current number of models."""
+
+    @overload
+    def __getitem__(self, index: int) -> Model:
+        """Get a model by index. Negative indices count from the end."""
+
+    @overload
+    def __getitem__(self, index: str) -> Model:
+        """Look up an exact filename including its extension. Missing names raise
+        KeyError.
+        """
+
+    @overload
+    def __getitem__(self, index: slice) -> tuple[Model, ...]:
+        """Return a tuple of model handles for a slice."""
+
+    def __iter__(self) -> Iterator[Model]:
+        """Iterate a snapshot of handles in file order."""
+
+    def __contains__(self, object: object) -> bool:
+        """Whether this model handle belongs to the file."""
+
+    def add(self, name: str) -> Model:
+        """Append an empty model using Submodels dialog naming rules. Keep the active
+        model.
+        """
+
+    def duplicate(self, model: Model, name: str) -> Model:
+        """Append a copy of a model from this file without copying its undo history."""
+
+    def remove(self, model: Model) -> None:
+        """Remove a model and invalidate its handles. Existing placements become
+        unresolved. The last model cannot be removed.
+        """
 
 
 @final

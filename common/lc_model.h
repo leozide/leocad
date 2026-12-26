@@ -491,6 +491,11 @@ public:
 	bool BeginEdit(lcEditMode Mode = lcEditMode::Interactive, std::optional<bool> AddKeysOverride = std::nullopt);
 	void EndEdit(const QString& Description);
 	void CancelEdit();
+	bool IsEditActive() const
+	{
+		return mEdit.has_value();
+	}
+
 	bool IsBatchEditActive() const;
 	bool GetAddKeysForEdit() const;
 

@@ -157,11 +157,34 @@ if document is not None:
 | `file.path` | Native project filename including the path, or `None` for an untitled project |
 | `file.title` | Display title from the project |
 | `file.modified` | Whether the project or any model has unsaved changes |
-| `file.models` | A tuple of `Model` handles in project order |
+| `file.models` | A live `ModelCollection` in project order, indexed by position or exact filename |
 | `file.main_model` | First model in project order, or `None` when empty |
 | `file.active_model` | Selected project model, or `None` when absent |
 | `model.name` | Writable filename shown in the model list |
 | `model.current_step` | Writable editing step of that model |
+
+### Managing models
+
+`document.models.add("Pier")` creates an empty model named `Pier.ldr`.
+`document.models.duplicate(pier, "Spare")` appends an independent copy
+without undo history. Both return the new model and keep the active model.
+If reusing a deleted model's name would make the copy reference itself,
+directly or through another model, `duplicate()` raises `ValueError` and
+leaves the file unchanged.
+
+Look up a model with `document.models["Pier.ldr"]`. The filename must match
+exactly, including the extension. A missing name raises `KeyError`.
+
+`document.models.remove(pier)` deletes the definition and invalidates its
+handles. Placements that reference it remain unresolved until a model with
+that name is available again. To remove only a placement, call
+`parent.pieces.remove(instance)`. Removing the main model promotes the next
+model. Removing the active model activates the main model. The final model
+cannot be removed, so the collection has no `clear()`.
+
+Adding, duplicating and removing models mark the file modified and stay
+outside model undo. Finish any edit in the file before changing its model
+list. Duplication and removal require a model from that file.
 
 ### Renaming and navigating a model
 
@@ -297,6 +320,28 @@ same collection. `clear()` removes every member of that collection. Both
 preserve unrelated selection and focus. A view using a removed camera keeps
 its pose in a temporary camera. Removal invalidates handles immediately.
 After undo or rollback, get fresh handles from the collection.
+
+### Place a submodel
+
+Create the definition with `document.models.add()`, then place it with
+`parent.pieces.add()`. This script builds two supports in a new file.
+
+```python
+import leocad
+
+document = leocad.new_file()
+if document is not None and document.main_model is not None:
+    parent = document.main_model
+    pier = document.models.add("Pier")
+    pier.pieces.add("3003.dat", color=1, position=(0, 0, 24))
+    with parent.edit("Place two piers"):
+        left = parent.pieces.add(pier, position=(-40, 0, 0))
+        right = parent.pieces.add(pier, position=(40, 0, 0))
+```
+
+Editing the brick in `pier` changes both instances. Moving `left` changes
+only that placement. Undo in the main model removes both placements in one
+step. The brick belongs to the submodel's own undo history.
 
 ### Piece properties
 
@@ -528,15 +573,16 @@ console command. LeoCAD rolls back any unfinished groups at the end of
 execution. The following operations raise `leocad.DocumentError`.
 
 - Opening a second group on the same model, including through another handle.
-- Saving, reloading or closing a file with any open group. You can still
-  perform those operations on unrelated files.
+- Saving, reloading, closing or changing the model list of a file with any
+  open group. You can still perform those operations on unrelated files.
 - Switching the displayed file or calling `leocad.exit()` while any group is open.
 
 ## Keeping handles between commands
 
-The `file.models` tuple captures membership and order when read. Each handle reads live
-properties. Renaming a model changes its name in an old tuple. Reordering
-models only changes the order of a newly requested tuple.
+The `file.models` collection follows additions, removals and reloads. Use
+`file.models[:]` or `tuple(file.models)` to capture a snapshot of membership
+and order. Iteration also takes a snapshot. Handles in a snapshot still
+reflect renames. Keep the file alive while using the collection.
 
 Use `==` and `in` to compare handles. Repeated lookups can return distinct
 Python wrappers for the same native object. Handles are unhashable.

@@ -645,6 +645,11 @@ void lcModelCheckTests::CheckModelCrowded()
 	QVERIFY(Data["overlap_count"].toInt() > 1000000);
 	QVERIFY2(Result.Text.contains("too many parts in one place"), qPrintable(Result.Text));
 
+	// The counts can't be trusted without this, so it comes first, and only once.
+	QVERIFY2(Result.Text.startsWith("Warning: the check is not complete"), qPrintable(Result.Text));
+	QCOMPARE(Result.Text.count("the check is not complete"), 1);
+	QVERIFY(Data["warnings"].toArray().first().toString().startsWith("the check is not complete"));
+
 	// Looking at all pairs would take minutes.
 	QVERIFY2(Timer.elapsed() < 30000, qPrintable(QString::number(Timer.elapsed())));
 

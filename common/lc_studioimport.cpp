@@ -1,0 +1,759 @@
+#include "lc_global.h"
+#include "lc_studioimport.h"
+#include "lc_application.h"
+#include "lc_bricklink.h"
+#include "lc_colors.h"
+#include "lc_file.h"
+#include "lc_library.h"
+#include "lc_piecedata.h"
+#include "lc_zipfile.h"
+
+// Some versions of Studio encrypt all of their files with the same password, which is published at https://wiki.ldraw.org/wiki/IO
+// and https://wiki.ldraw.org/wiki/Category:BrickLink_Studio.
+constexpr char LC_STUDIO_PASSWORD[] = "soho0909";
+
+namespace
+{
+
+class lcStudioReader
+{
+	Q_DECLARE_TR_FUNCTIONS(lcStudioReader)
+
+public:
+	explicit lcStudioReader(std::unique_ptr<lcFile> File)
+		: mFile(std::move(File))
+	{
+	}
+
+	lcResult<lcStudioDocument> Read(const QString& ModelName, bool RenameMainModel);
+
+protected:
+	struct Block
+	{
+		QString Name;
+		QByteArray Text;
+	};
+
+	struct PendingPart
+	{
+		QString Name;
+		std::optional<quint32> FileIndex; // Otherwise the part is in the copies.
+		QByteArray Text;
+	};
+
+	lcResult<QByteArray> ReadEntry(quint32 FileIndex);
+	std::vector<Block> SplitModels(const QByteArray& Text, const QString& FirstName, bool ReportData);
+	std::optional<quint32> FindCustomPart(const QString& Path) const;
+	QByteArray ConvertModel(const QByteArray& Text, bool IsCopy);
+	QByteArray ConvertCopyColor(const QByteArray& Token);
+	QByteArray AddPart(const QString& Name, std::optional<quint32> FileIndex, const QByteArray& Text, QStringList& Names);
+	QByteArray FindPartByNumber(const QString& Name);
+	void ReadCopies();
+	QByteArray FindCopy(const QString& Name) const;
+	void ReadVersion();
+	QByteArray ConvertReference(const QByteArray& Reference);
+	void AddColor(const QByteArray& Token);
+	void AddSkippedEntries();
+
+	static std::vector<std::pair<QByteArray, QString>> GetReferences(const QByteArray& Text);
+	static QString NormalizeName(const QString& Name);
+	static QString MakePartId(const QByteArray& Name);
+	static QString MakeDisplayName(const QString& Name);
+	static void AddName(QStringList& Names, const QString& Name);
+
+	std::unique_ptr<lcFile> mFile;
+	lcZipFile mZipFile;
+	std::map<QString, quint32> mEntries;
+	std::set<quint32> mUsedEntries;
+	std::map<QString, QByteArray> mModelNames; // Names of the models in the file and in the project.
+	std::set<QString> mUsedNames;              // Names of all models in the project.
+	std::map<QString, QByteArray> mReferences; // Names of the parts that were already found.
+	std::vector<PendingPart> mParts;
+	QByteArray mMainText;
+	QString mMainName;
+	std::optional<std::map<QString, QByteArray>> mCopies; // The main model has no name.
+	std::map<QString, QString> mCopyNames;                // Names of the parts of the model in the copy.
+	std::optional<std::map<QString, const lcPieceData*>> mNumbers;
+	std::map<int, quint32> mCopyColors;
+	std::set<QByteArray> mColors;
+	quint64 mTextSize = 0;
+	lcStudioImportReport mReport;
+};
+
+QString lcStudioReader::NormalizeName(const QString& Name)
+{
+	return QString(Name).replace(QLatin1Char('\\'), QLatin1Char('/')).toLower();
+}
+
+// Returns a name as the project uses it.
+QString lcStudioReader::MakePartId(const QByteArray& Name)
+{
+	return NormalizeName(QString::fromLatin1(QString::fromUtf8(Name).toLatin1()));
+}
+
+QString lcStudioReader::MakeDisplayName(const QString& Name)
+{
+	QString DisplayName = Name;
+
+	for (QChar& Character : DisplayName)
+		if (!Character.isPrint())
+			Character = QLatin1Char('?');
+
+	return DisplayName;
+}
+
+void lcStudioReader::AddName(QStringList& Names, const QString& Name)
+{
+	const QString DisplayName = MakeDisplayName(Name);
+
+	if (Names.size() < LC_STUDIO_MAX_LISTED_NAMES && !Names.contains(DisplayName))
+		Names.append(DisplayName);
+}
+
+lcResult<QByteArray> lcStudioReader::ReadEntry(quint32 FileIndex)
+{
+	const QString Name = MakeDisplayName(QString::fromUtf8(mZipFile.mFiles[FileIndex].file_name));
+
+	mUsedEntries.insert(FileIndex);
+
+	switch (mZipFile.CheckFile(FileIndex, LC_STUDIO_MAX_ENTRY_SIZE))
+	{
+	case lcZipFileError::None:
+		break;
+
+	case lcZipFileError::Encrypted:
+	case lcZipFileError::UnsupportedEncryption:
+		return lcUnexpected(tr("The file is encrypted with a method that LeoCAD can't read. Open it in a current version of BrickLink Studio and save it again, or export it as an LDraw file there."));
+
+	case lcZipFileError::Unsupported:
+		return lcUnexpected(tr("'%1' in the file uses a compression method that LeoCAD can't read.").arg(Name));
+
+	case lcZipFileError::TooLarge:
+		return lcUnexpected(tr("'%1' in the file is larger than the limit of %2 MB.").arg(Name, QString::number(LC_STUDIO_MAX_ENTRY_SIZE >> 20)));
+
+	case lcZipFileError::Damaged:
+		return lcUnexpected(tr("'%1' in the file is damaged.").arg(Name));
+	}
+
+	mTextSize += mZipFile.mFiles[FileIndex].uncompressed_size;
+
+	if (mTextSize > LC_STUDIO_MAX_TEXT_SIZE)
+		return lcUnexpected(tr("The models and parts in the file are larger than the limit of %1 MB.").arg(LC_STUDIO_MAX_TEXT_SIZE >> 20));
+
+	lcMemFile Contents;
+
+	if (!mZipFile.ExtractFile(FileIndex, Contents))
+	{
+		if (mZipFile.mFiles[FileIndex].flag & 1)
+			return lcUnexpected(tr("'%1' in the file can't be decrypted. The file is damaged, or the version of BrickLink Studio that saved it uses another password. Open it in a current version of Studio and save it again, or export it as an LDraw file there.").arg(Name));
+
+		return lcUnexpected(tr("'%1' in the file is damaged.").arg(Name));
+	}
+
+	QByteArray Text(reinterpret_cast<const char*>(Contents.mBuffer), static_cast<int>(Contents.GetLength()));
+
+	if (Text.startsWith("\xef\xbb\xbf"))
+		Text.remove(0, 3);
+
+	return Text;
+}
+
+// Returns the models of an LDraw document, without its embedded data.
+std::vector<lcStudioReader::Block> lcStudioReader::SplitModels(const QByteArray& Text, const QString& FirstName, bool ReportData)
+{
+	std::vector<Block> Blocks{ Block{ FirstName, QByteArray() } };
+	bool InModel = true;
+	bool HasGeometry = false;
+	int ModelBegin = 0;
+
+	const auto FinishModel = [&](int End)
+	{
+		if (InModel)
+			Blocks.back().Text = Text.mid(ModelBegin, End - ModelBegin);
+	};
+
+	for (int Begin = 0; Begin < Text.size();)
+	{
+		const int LineEnd = static_cast<int>(Text.indexOf('\n', Begin));
+		const int End = LineEnd == -1 ? static_cast<int>(Text.size()) : LineEnd + 1;
+		int First = Begin;
+
+		while (First < End && isspace(static_cast<unsigned char>(Text[First])))
+			First++;
+
+		if (First < End && Text[First] >= '1' && Text[First] <= '5')
+			HasGeometry = true;
+
+		if (First < End && Text[First] == '0')
+		{
+			const QByteArray Line = Text.mid(First, std::min(End - First, 1024)).simplified();
+			const bool IsFile = Line.startsWith("0 FILE ");
+			const bool IsData = Line.startsWith("0 !DATA ");
+
+			if (IsFile || IsData || Line == "0 NOFILE")
+			{
+				FinishModel(Begin);
+
+				// Comments before the first model don't belong to it.
+				if (IsFile && Blocks.size() == 1 && !HasGeometry)
+					Blocks.clear();
+
+				if (IsFile)
+					Blocks.push_back(Block{ QString::fromUtf8(Text.mid(First, End - First).trimmed().mid(1).trimmed().mid(4).trimmed()), QByteArray() });
+
+				if (IsData && ReportData)
+					AddName(mReport.SkippedBlocks, QString::fromUtf8(Line.mid(8)));
+
+				InModel = IsFile;
+				ModelBegin = End;
+			}
+		}
+
+		Begin = End;
+	}
+
+	FinishModel(static_cast<int>(Text.size()));
+
+	return Blocks;
+}
+
+std::optional<quint32> lcStudioReader::FindCustomPart(const QString& Path) const
+{
+	// These folders have the same structure as an LDraw library.
+	for (const char* Folder : { "customparts/parts/", "customparts/p/", "customparts/", "customparts/unofficial/parts/", "customparts/unofficial/p/", "customparts/unofficial/" })
+	{
+		const auto EntryIt = mEntries.find(QLatin1String(Folder) + Path);
+
+		if (EntryIt != mEntries.end())
+			return EntryIt->second;
+	}
+
+	return std::nullopt;
+}
+
+// Adds a part from the file to the project, and returns its name.
+QByteArray lcStudioReader::AddPart(const QString& Name, std::optional<quint32> FileIndex, const QByteArray& Text, QStringList& Names)
+{
+	// Models have no folders.
+	QString ModelName = QString(Name).replace(QLatin1Char('/'), QLatin1Char('-'));
+
+	while (mModelNames.count(ModelName) || !mUsedNames.insert(ModelName).second)
+		ModelName.prepend(QLatin1Char('-'));
+
+	mParts.push_back(PendingPart{ ModelName, FileIndex, Text });
+	AddName(Names, ModelName);
+
+	return ModelName.toUtf8();
+}
+
+// Finds a part of the library with a number of BrickLink. Only numbers of a single part are used.
+QByteArray lcStudioReader::FindPartByNumber(const QString& Name)
+{
+	if (!Name.endsWith(QLatin1String(".dat")) || Name.contains(QLatin1Char('/')))
+		return QByteArray();
+
+	if (!mNumbers)
+	{
+		mNumbers.emplace();
+
+		for (const auto& [Number, PieceData] : lcGetPiecesLibrary()->GetBrickLinkNumbers())
+		{
+			const auto [NumberIt, Inserted] = mNumbers->emplace(Number.toLower(), PieceData);
+
+			if (!Inserted)
+				NumberIt->second = nullptr;
+		}
+	}
+
+	const auto NumberIt = mNumbers->find(Name.left(Name.size() - 4));
+
+	if (NumberIt != mNumbers->end())
+		return NumberIt->second ? QByteArray(NumberIt->second->mFileName) : QByteArray();
+
+	// Parts without a print have the same number in the library.
+	static const QRegularExpression PlainNumber(QLatin1String("^[0-9]+[a-z]?\\.dat$"));
+	const lcPieceData* const PieceData = PlainNumber.match(Name).hasMatch() ? lcGetPiecesLibrary()->FindPieceData(Name.toLatin1().constData(), nullptr) : nullptr;
+
+	return PieceData && PieceData->IsLibraryPiece() ? QByteArray(PieceData->mFileName) : QByteArray();
+}
+
+// Returns the place and the name of each part in a model.
+std::vector<std::pair<QByteArray, QString>> lcStudioReader::GetReferences(const QByteArray& Text)
+{
+	std::vector<std::pair<QByteArray, QString>> References;
+
+	for (const QByteArray& TextLine : Text.split('\n'))
+	{
+		const QByteArray Line = TextLine.trimmed();
+
+		if (!Line.startsWith("1 "))
+			continue;
+
+		int NameBegin = 0;
+
+		for (int TokenIndex = 0; TokenIndex < 14 && NameBegin != -1; TokenIndex++)
+			NameBegin = static_cast<int>(Line.indexOf(' ', NameBegin + (TokenIndex ? 1 : 0)));
+
+		// The color has another number in the copy.
+		const int PlaceBegin = static_cast<int>(Line.indexOf(' ', 2));
+
+		if (NameBegin != -1 && PlaceBegin != -1 && PlaceBegin < NameBegin)
+			References.emplace_back(Line.mid(PlaceBegin, NameBegin - PlaceBegin), MakePartId(Line.mid(NameBegin).trimmed()));
+	}
+
+	return References;
+}
+
+// The file model2.ldr has a copy of the model with the names of BrickLink and the lines of all parts.
+void lcStudioReader::ReadCopies()
+{
+	mCopies.emplace();
+
+	const auto EntryIt = mEntries.find(QLatin1String("model2.ldr"));
+
+	if (EntryIt == mEntries.end())
+		return;
+
+	const lcResult<QByteArray> Text = ReadEntry(EntryIt->second);
+
+	// The model is complete without the copy.
+	if (!Text)
+	{
+		mUsedEntries.erase(EntryIt->second);
+		return;
+	}
+
+	for (Block& Copy : SplitModels(Text.value(), QString(), false))
+		mCopies->emplace(mCopies->empty() ? QString() : MakePartId(Copy.Name.toUtf8()), std::move(Copy.Text));
+
+	for (const Block& Model : SplitModels(mMainText, QString(), false))
+	{
+		const QString Id = MakePartId(Model.Name.toUtf8());
+		const auto CopyIt = mCopies->find(Id == mMainName ? QString() : Id);
+
+		if (CopyIt == mCopies->end())
+			continue;
+
+		const std::vector<std::pair<QByteArray, QString>> ModelReferences = GetReferences(Model.Text);
+		const std::vector<std::pair<QByteArray, QString>> CopyReferences = GetReferences(CopyIt->second);
+
+		for (size_t Index = 0; Index < std::min(ModelReferences.size(), CopyReferences.size()); Index++)
+			if (ModelReferences[Index].first == CopyReferences[Index].first)
+				mCopyNames.emplace(ModelReferences[Index].second, CopyReferences[Index].second);
+	}
+}
+
+// Returns the lines of a part.
+QByteArray lcStudioReader::FindCopy(const QString& Name) const
+{
+	static const QRegularExpression Geometry(QLatin1String("^\\s*[134]\\s"), QRegularExpression::MultilineOption);
+	const auto CopyIt = mCopies->find(Name);
+
+	if (Name.isEmpty() || CopyIt == mCopies->end() || CopyIt->second.contains("0 IsSubModel True"))
+		return QByteArray();
+
+	return Geometry.match(QString::fromLatin1(CopyIt->second)).hasMatch() ? CopyIt->second : QByteArray();
+}
+
+// Returns the name that a model or a part has in the project, and remembers parts of the file that have to be read.
+QByteArray lcStudioReader::ConvertReference(const QByteArray& Reference)
+{
+	const QString Name = MakePartId(Reference);
+	const auto ModelIt = mModelNames.find(Name);
+
+	if (ModelIt != mModelNames.end())
+		return ModelIt->second;
+
+	const auto [ReferenceIt, Inserted] = mReferences.emplace(Name, Reference);
+
+	if (!Inserted)
+		return ReferenceIt->second;
+
+	const QByteArray LibraryName = Name.toLatin1();
+	lcPiecesLibrary* const Library = lcGetPiecesLibrary();
+	const lcPieceData* const PieceData = Library->FindPieceData(LibraryName.constData(), nullptr);
+	const std::optional<quint32> FileIndex = FindCustomPart(Name);
+
+	if ((PieceData && PieceData->IsLibraryPiece()) || Library->FindPrimitive(LibraryName.toUpper().constData()))
+	{
+		if (FileIndex)
+		{
+			mUsedEntries.insert(*FileIndex);
+			AddName(mReport.ReplacedCustomParts, Name);
+		}
+
+		return Reference;
+	}
+
+	if (FileIndex)
+	{
+		ReferenceIt->second = AddPart(Name, FileIndex, QByteArray(), mReport.CustomParts);
+		return ReferenceIt->second;
+	}
+
+	if (!mCopies)
+		ReadCopies();
+
+	// Studio has the numbers of BrickLink for printed parts, some of them with a prefix.
+	QStringList Numbers(Name.startsWith(QLatin1String("bl_")) ? Name.mid(3) : Name);
+	const auto CopyNameIt = mCopyNames.find(Name);
+
+	if (CopyNameIt != mCopyNames.end())
+		Numbers.append(CopyNameIt->second);
+
+	for (const QString& Number : Numbers)
+	{
+		const QByteArray Part = FindPartByNumber(Number);
+
+		if (!Part.isEmpty())
+		{
+			AddName(mReport.MatchedParts, Name + QLatin1String(" = ") + QString::fromLatin1(Part));
+			ReferenceIt->second = Part;
+
+			return Part;
+		}
+	}
+
+	for (const QString& Number : Numbers)
+	{
+		const QByteArray Copy = FindCopy(Number);
+
+		if (!Copy.isEmpty())
+		{
+			ReferenceIt->second = AddPart(Name, std::nullopt, Copy, mReport.CopiedParts);
+			return ReferenceIt->second;
+		}
+	}
+
+	AddName(mReport.UnknownParts, QString::fromUtf8(Reference));
+
+	return Reference;
+}
+
+// The copies have the color numbers of BrickLink, and negative ones for colors that BrickLink doesn't have.
+QByteArray lcStudioReader::ConvertCopyColor(const QByteArray& Token)
+{
+	if (mCopyColors.empty())
+	{
+		mCopyColors = { { -1, 16 }, { -2, 24 }, { -10, 493 }, { -11, 494 }, { -12, 495 } };
+
+		const lcBrickLinkMapping Mapping;
+
+		for (size_t ColorIndex = 0; ColorIndex < gColorList.size(); ColorIndex++)
+			if (const std::optional<int> Color = Mapping.GetColor(static_cast<int>(ColorIndex)))
+				mCopyColors.emplace(*Color, gColorList[ColorIndex].Code);
+	}
+
+	bool Ok = false;
+	const auto ColorIt = mCopyColors.find(Token.toInt(&Ok));
+
+	if (Ok && ColorIt != mCopyColors.end())
+		return QByteArray::number(ColorIt->second);
+
+	AddName(mReport.UnknownColors, QLatin1String("BrickLink ") + QString::fromUtf8(Token));
+
+	return "16";
+}
+
+// Only used to tell the user which version it was.
+void lcStudioReader::ReadVersion()
+{
+	const auto EntryIt = mEntries.find(QLatin1String(".info"));
+
+	if (EntryIt == mEntries.end() || mZipFile.mFiles[EntryIt->second].uncompressed_size > 65536)
+		return;
+
+	mUsedEntries.insert(EntryIt->second);
+
+	if (const lcResult<QByteArray> Text = ReadEntry(EntryIt->second))
+		mReport.StudioVersion = MakeDisplayName(QJsonDocument::fromJson(Text.value()).object().value(QLatin1String("version")).toString().trimmed().left(32));
+}
+
+void lcStudioReader::AddColor(const QByteArray& Token)
+{
+	if (!mColors.insert(Token).second)
+		return;
+
+	bool Ok = false;
+	const quint32 Code = Token.startsWith("0x") || Token.startsWith("0X") ? Token.toUInt(&Ok, 16) : Token.toUInt(&Ok);
+
+	if (!Ok || !lcIsKnownColor(Code))
+		AddName(mReport.UnknownColors, QString::fromUtf8(Token));
+}
+
+// Removes the lines that use other files or that only Studio understands, and finds the parts that the model uses.
+QByteArray lcStudioReader::ConvertModel(const QByteArray& Text, bool IsCopy)
+{
+	QByteArray Model;
+
+	Model.reserve(Text.size());
+
+	for (int Begin = 0; Begin < Text.size();)
+	{
+		const int LineEnd = static_cast<int>(Text.indexOf('\n', Begin));
+		const int End = LineEnd == -1 ? static_cast<int>(Text.size()) : LineEnd;
+		const QByteArray Line = Text.mid(Begin, End - Begin).trimmed();
+
+		Begin = End + 1;
+
+		if (Line.isEmpty())
+			continue;
+
+		if (Line[0] == '0')
+		{
+			int CommandBegin = 1;
+
+			// The library also skips other characters before a command.
+			while (CommandBegin < Line.size() && (Line[CommandBegin] <= 32 || Line[CommandBegin] >= 127))
+				CommandBegin++;
+
+			const QByteArray Command = Line.mid(CommandBegin, 64).simplified();
+
+			if (Command.startsWith("PE_TEX_"))
+			{
+				mReport.SkippedTextures += Command.startsWith("PE_TEX_INFO");
+				continue;
+			}
+
+			// These are the names of files on the computer that wrote the model.
+			if (Command.startsWith("!TEXMAP") || Command.startsWith("!:"))
+			{
+				mReport.SkippedTextureLines += Command.startsWith("!TEXMAP");
+				continue;
+			}
+
+			if (Command.startsWith("!LEOCAD MODEL ASSET_SOURCE"))
+				continue;
+		}
+		else if (Line[0] >= '1' && Line[0] <= '5')
+		{
+			// Only split what is needed, the name can have spaces.
+			const int TokenCount = Line[0] == '1' ? 14 : 2;
+			int Position = 0;
+			int ColorBegin = 0;
+			int ColorEnd = 0;
+
+			for (int TokenIndex = 0; TokenIndex < TokenCount; TokenIndex++)
+			{
+				const int TokenBegin = Position;
+
+				while (Position < Line.size() && !isspace(static_cast<unsigned char>(Line[Position])))
+					Position++;
+
+				if (TokenIndex == 1)
+				{
+					ColorBegin = TokenBegin;
+					ColorEnd = Position;
+				}
+
+				while (Position < Line.size() && isspace(static_cast<unsigned char>(Line[Position])))
+					Position++;
+			}
+
+			QByteArray Color = Line.mid(ColorBegin, ColorEnd - ColorBegin);
+
+			if (IsCopy)
+				Color = ConvertCopyColor(Color);
+			else
+				AddColor(Color);
+
+			Model += Line.left(ColorBegin) + Color;
+
+			if (Line[0] == '1' && Position < Line.size())
+				Model += Line.mid(ColorEnd, Position - ColorEnd) + ConvertReference(Line.mid(Position)) + "\r\n";
+			else
+				Model += Line.mid(ColorEnd) + "\r\n";
+
+			continue;
+		}
+
+		Model += Line + "\r\n";
+	}
+
+	return Model;
+}
+
+void lcStudioReader::AddSkippedEntries()
+{
+	for (quint32 FileIndex = 0; FileIndex < mZipFile.mFiles.size(); FileIndex++)
+	{
+		const QString Name = QString::fromUtf8(mZipFile.mFiles[FileIndex].file_name);
+
+		if (mUsedEntries.count(FileIndex) || Name.endsWith(QLatin1Char('/')))
+			continue;
+
+		mReport.SkippedEntryCount++;
+		AddName(mReport.SkippedEntries, Name);
+	}
+}
+
+lcResult<lcStudioDocument> lcStudioReader::Read(const QString& ModelName, bool RenameMainModel)
+{
+	if (mFile->GetLength() > LC_STUDIO_MAX_FILE_SIZE)
+		return lcUnexpected(tr("The file is larger than the limit of %1 MB.").arg(LC_STUDIO_MAX_FILE_SIZE >> 20));
+
+	if (!mZipFile.OpenRead(std::move(mFile), LC_STUDIO_MAX_ENTRIES))
+	{
+		if (mZipFile.GetOpenError() == lcZipFileError::TooLarge)
+			return lcUnexpected(tr("The file has more than %1 entries.").arg(LC_STUDIO_MAX_ENTRIES));
+
+		return lcUnexpected(tr("The file is damaged, or it isn't a BrickLink Studio file."));
+	}
+
+	mZipFile.SetPassword(LC_STUDIO_PASSWORD);
+
+	for (quint32 FileIndex = 0; FileIndex < mZipFile.mFiles.size(); FileIndex++)
+	{
+		const QString Name = NormalizeName(QString::fromUtf8(mZipFile.mFiles[FileIndex].file_name));
+
+		// Nothing is written to these names, but no program that means well uses them.
+		if (!Name.startsWith(QLatin1Char('/')) && !Name.contains(QLatin1Char(':')) && !Name.split(QLatin1Char('/')).contains(QLatin1String("..")))
+			mEntries.emplace(Name, FileIndex);
+	}
+
+	const auto MainEntry = mEntries.find(QLatin1String("model.ldr"));
+
+	if (MainEntry == mEntries.end())
+		return lcUnexpected(tr("This isn't a BrickLink Studio file, because it has no model.ldr."));
+
+	const lcResult<QByteArray> MainText = ReadEntry(MainEntry->second);
+
+	if (!MainText)
+		return lcUnexpected(MainText.error());
+
+	std::vector<Block> Blocks;
+	lcStudioDocument Document;
+
+	mMainText = MainText.value();
+
+	for (Block& Model : SplitModels(MainText.value(), ModelName, true))
+	{
+		const QString Id = MakePartId(Model.Name.toUtf8());
+		QString Name = RenameMainModel && Blocks.empty() ? ModelName : Model.Name;
+
+		// Studio uses the name of the file for the main model, and names without an extension for the others.
+		if (Name.endsWith(QLatin1String(".io"), Qt::CaseInsensitive))
+			Name.chop(3);
+
+		const QString Extension = Name.right(4).toLower();
+
+		if (Extension != QLatin1String(".ldr") && Extension != QLatin1String(".mpd") && Extension != QLatin1String(".dat"))
+			Name += QLatin1String(".ldr");
+
+		if (Model.Name.isEmpty() || Name.length() >= LC_PIECE_NAME_LEN - 4 || mModelNames.count(Id))
+		{
+			AddName(mReport.SkippedBlocks, Model.Name);
+			continue;
+		}
+
+		const QString BaseName = Name.left(Name.size() - 4);
+
+		for (int Number = 2; !mUsedNames.insert(MakePartId(Name.toUtf8())).second; Number++)
+			Name = BaseName + QLatin1Char('-') + QString::number(Number) + Name.right(4);
+
+		if (Blocks.empty())
+			mMainName = Id;
+
+		mModelNames.emplace(Id, Name.toUtf8());
+		Model.Name = Name;
+		Blocks.push_back(std::move(Model));
+	}
+
+	for (Block& Model : Blocks)
+	{
+		Document.Models.emplace_back(Model.Name, ConvertModel(Model.Text, false));
+		Model.Text.clear();
+	}
+
+	// Parts can use more of them.
+	for (size_t PartIndex = 0; PartIndex < mParts.size(); PartIndex++)
+	{
+		if (PartIndex == LC_STUDIO_MAX_CUSTOM_PARTS)
+			return lcUnexpected(tr("The file has more than %1 custom parts.").arg(LC_STUDIO_MAX_CUSTOM_PARTS));
+
+		const PendingPart Part = std::move(mParts[PartIndex]);
+
+		if (!Part.FileIndex)
+		{
+			Document.Models.emplace_back(Part.Name, ConvertModel(Part.Text, true));
+			continue;
+		}
+
+		const lcResult<QByteArray> Text = ReadEntry(*Part.FileIndex);
+
+		if (!Text)
+			return lcUnexpected(Text.error());
+
+		const std::vector<Block> PartBlocks = SplitModels(Text.value(), Part.Name, true);
+
+		Document.Models.emplace_back(Part.Name, PartBlocks.empty() ? QByteArray() : ConvertModel(PartBlocks.front().Text, false));
+	}
+
+	if (Document.Models.empty())
+		return lcUnexpected(tr("The file has no models."));
+
+	ReadVersion();
+	AddSkippedEntries();
+	Document.Report = std::move(mReport);
+
+	return Document;
+}
+
+}
+
+QStringList lcStudioImportReport::GetWarnings() const
+{
+	const auto Join = [](const QStringList& Names)
+	{
+		return Names.join(QLatin1String(", ")) + (Names.size() == LC_STUDIO_MAX_LISTED_NAMES ? QLatin1String(", ...") : QLatin1String());
+	};
+
+	QStringList Warnings;
+
+	if (!UnknownParts.isEmpty())
+		Warnings.append(QCoreApplication::translate("lcStudioReader", "These parts are not in the parts library and are shown as a placeholder: %1").arg(Join(UnknownParts)));
+
+	if (!UnknownColors.isEmpty())
+		Warnings.append(QCoreApplication::translate("lcStudioReader", "LeoCAD doesn't know these colors and shows them as gray: %1").arg(Join(UnknownColors)));
+
+	if (!CustomParts.isEmpty())
+		Warnings.append(QCoreApplication::translate("lcStudioReader", "These custom parts are models of the project now: %1").arg(Join(CustomParts)));
+
+	if (!CopiedParts.isEmpty())
+		Warnings.append(QCoreApplication::translate("lcStudioReader", "These parts are not in the parts library. The shapes that the file has are models of the project now: %1").arg(Join(CopiedParts)));
+
+	if (!MatchedParts.isEmpty())
+		Warnings.append(QCoreApplication::translate("lcStudioReader", "These parts were found by their BrickLink number, check that they are in the right place: %1").arg(Join(MatchedParts)));
+
+	if (!ReplacedCustomParts.isEmpty())
+		Warnings.append(QCoreApplication::translate("lcStudioReader", "The version of the parts library was used instead of these custom parts: %1").arg(Join(ReplacedCustomParts)));
+
+	if (SkippedTextures)
+		Warnings.append(QCoreApplication::translate("lcStudioReader", "Pictures on custom parts that were left out: %1").arg(SkippedTextures));
+
+	if (SkippedTextureLines)
+		Warnings.append(QCoreApplication::translate("lcStudioReader", "Lines with textures from other files that were left out: %1").arg(SkippedTextureLines));
+
+	if (!SkippedBlocks.isEmpty())
+		Warnings.append(QCoreApplication::translate("lcStudioReader", "Embedded data and models without their own name that were left out: %1").arg(Join(SkippedBlocks)));
+
+	if (SkippedEntryCount)
+		Warnings.append(QCoreApplication::translate("lcStudioReader", "These parts of the file, such as instructions of BrickLink Studio, were left out: %1").arg(Join(SkippedEntries)));
+
+	return Warnings;
+}
+
+lcResult<lcStudioDocument> lcReadStudioFile(std::unique_ptr<lcFile> File, const QString& ModelName, bool RenameMainModel)
+{
+	return lcStudioReader(std::move(File)).Read(ModelName, RenameMainModel);
+}
+
+lcResult<lcStudioDocument> lcReadStudioFile(const QString& FileName, bool RenameMainModel)
+{
+	std::unique_ptr<lcDiskFile> File = std::make_unique<lcDiskFile>(FileName);
+
+	if (!File->Open(QIODevice::ReadOnly))
+		return lcUnexpected(QCoreApplication::translate("lcStudioReader", "The file can't be read."));
+
+	return lcReadStudioFile(std::move(File), QFileInfo(FileName).completeBaseName() + QLatin1String(".ldr"), RenameMainModel);
+}

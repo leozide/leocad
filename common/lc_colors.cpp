@@ -425,6 +425,17 @@ int lcGetColorIndex(quint32 ColorCode)
 	return (int)gColorList.size() - 1;
 }
 
+bool lcIsKnownColor(quint32 ColorCode)
+{
+	if (lcIsDirectColor(ColorCode))
+		return true;
+
+	const auto ColorIt = std::find_if(gColorList.begin(), gColorList.end(), [ColorCode](const lcColor& Color) { return Color.Code == ColorCode; });
+
+	// Unknown colors are added to the list when they are used.
+	return ColorIt != gColorList.end() && QString::fromLatin1(ColorIt->Name) != QString::fromLatin1("Color %1").arg(ColorCode, 3, 10, QLatin1Char('0'));
+}
+
 QString lcGetColorToolTip(int ColorIndex)
 {
 	lcColor* Color = &gColorList[ColorIndex];

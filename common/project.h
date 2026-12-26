@@ -13,6 +13,8 @@ enum class lcModelSaveMode;
 #define LC_HTML_SUBMODELS     0x40
 #define LC_HTML_CURRENT_ONLY  0x80
 
+struct lcStudioImportReport;
+
 class lcHTMLExportOptions
 {
 public:
@@ -176,11 +178,19 @@ public:
 
 	lcResult<void> Load(const QString& FileName);
 	void AddLoadWarning(const QString& Warning);
+
+	// Returns what is different from the file if the project was imported from BrickLink Studio, or null.
+	const lcStudioImportReport* GetStudioImportReport() const
+	{
+		return mStudioImportReport.get();
+	}
+
 	std::vector<QString> GetLoadWarningDetails() const;
 	lcResult<void> Save(const QString& FileName);
 	bool Save(QTextStream& Stream) const;
 	lcResult<void> Merge(const std::vector<Project*>& Sources);
 	bool ImportLDD(const QString& FileName);
+	lcResult<void> ImportStudio(const QString& FileName);
 	bool ImportInventory(const std::vector<lcSetInventoryItem>& SetInventory, const QString& Name, const QString& Description);
 
 	lcResult<void> SaveImage(const lcImageDialogOptions& Options);
@@ -264,6 +274,7 @@ protected:
 
 	std::vector<DocumentBlock> mDocumentBlocks;
 	std::vector<LoadWarning> mLoadWarnings;
+	std::shared_ptr<const lcStudioImportReport> mStudioImportReport;
 	std::vector<std::shared_ptr<const lcEmbeddedData>> mEmbeddedData;
 	// First definition wins; retain duplicate blocks in mEmbeddedData for saving.
 	std::map<QString, std::shared_ptr<const lcEmbeddedData>> mEmbeddedDataIndex;

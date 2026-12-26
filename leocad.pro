@@ -298,6 +298,7 @@ SOURCES += \
 	common/lc_spinnerwidget.cpp \
 	common/lc_string.cpp \
 	common/lc_stringcache.cpp \
+	common/lc_studioimport.cpp \
 	common/lc_synth.cpp \
 	common/lc_texture.cpp \
 	common/lc_texturemanager.cpp \
@@ -410,6 +411,7 @@ HEADERS += \
 	common/lc_spinnerwidget.h \
 	common/lc_string.h \
 	common/lc_stringcache.h \
+	common/lc_studioimport.h \
 	common/lc_synth.h \
 	common/lc_texture.h \
 	common/lc_texturemanager.h \

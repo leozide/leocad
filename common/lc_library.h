@@ -140,6 +140,9 @@ public:
 	// Returns the numbers of other catalogs that the header of a library part has. Reads the file the first time, and remembers the result until the library is replaced.
 	const lcPartKeywords& GetPartKeywords(const lcPieceData* PieceData);
 
+	// Returns the BrickLink numbers of all parts that have some. The first call reads the headers of all parts, which takes a few seconds.
+	std::vector<std::pair<QString, const lcPieceData*>> GetBrickLinkNumbers();
+
 	// Returns the part that has the shape of a part that was moved to another number, or null.
 	const lcPieceData* FindMovedPart(const lcPieceData* PieceData);
 

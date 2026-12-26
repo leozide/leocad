@@ -45,6 +45,9 @@ void lcLoadDefaultColors(lcStudStyle StudStyle);
 bool lcLoadColorFile(lcFile& File, lcStudStyle StudStyle);
 int lcGetColorIndex(quint32 ColorCode);
 
+// Returns false for codes that are not in the configuration file and only have a default color.
+bool lcIsKnownColor(quint32 ColorCode);
+
 inline bool lcIsDirectColor(quint32 ColorCode)
 {
 	// LDraw files use the first form, LeoCAD uses the second one for the colors that it adds to the color list.

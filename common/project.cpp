@@ -15,6 +15,7 @@
 #include "lc_application.h"
 #include "lc_profile.h"
 #include "lc_file.h"
+#include "lc_studioimport.h"
 #include "lc_zipfile.h"
 #include "lc_modellistdialog.h"
 #include "lc_bricklink.h"
@@ -1561,6 +1562,9 @@ std::vector<QString> Project::GetLoadWarningDetails() const
 
 lcResult<void> Project::Load(const QString& FileName)
 {
+	if (!QFileInfo(FileName).suffix().compare(QLatin1String("io"), Qt::CaseInsensitive))
+		return ImportStudio(FileName);
+
 	QFile File(FileName);
 
 	if (!File.open(QIODevice::ReadOnly))
@@ -2232,6 +2236,45 @@ bool Project::ImportLDD(const QString& FileName)
 	mModified = false;
 
 	return true;
+}
+
+// The project has no file name, so that it can't be saved as an LDraw file with the name of the original.
+lcResult<void> Project::ImportStudio(const QString& FileName)
+{
+	lcResult<lcStudioDocument> Document = lcReadStudioFile(FileName);
+
+	if (!Document)
+		return lcUnexpected(tr("Error loading file '%1':\n%2").arg(FileName, Document.error()));
+
+	mModels.clear();
+	mDocumentBlocks.clear();
+	mLoadWarnings.clear();
+	mEmbeddedData.clear();
+	mEmbeddedDataIndex.clear();
+	mActiveModel = nullptr;
+
+	lcGetPiecesLibrary()->ReleaseProjectPieceData(this);
+	SetFileName(QString());
+
+	const lcResult<std::vector<lcModel*>> Models = SetModelsLDraw(std::move(Document.value().Models));
+
+	if (!Models)
+		return lcUnexpected(tr("Error loading file '%1':\n%2").arg(FileName, Models.error()));
+
+	std::vector<lcModel*> UpdatedModels;
+	UpdatedModels.reserve(mModels.size());
+
+	for (const std::unique_ptr<lcModel>& Model : mModels)
+		Model->UpdatePieceData(UpdatedModels);
+
+	mStudioImportReport = std::make_shared<const lcStudioImportReport>(std::move(Document.value().Report));
+
+	for (const QString& Warning : mStudioImportReport->GetWarnings())
+		AddLoadWarning(LoadWarning{ FileName, Warning });
+
+	mModified = true;
+
+	return lcResult<void>();
 }
 
 bool Project::ImportInventory(const std::vector<lcSetInventoryItem>& SetInventory, const QString& Name, const QString& Description)

@@ -118,6 +118,8 @@ other at the angles where they are used, and not if they are folded too far.
 `lc_exchange_test.cpp` tests the exchange with BrickLink and other programs.
 `BrickLinkLibrary` writes the numbers of all parts and colors of the library in `LEOCAD_TEST_LIBRARY`
 to the file in `LEOCAD_TEST_BRICKLINK_RESULTS`, to compare them with the ones of another version.
+`StudioSamples` opens all BrickLink Studio files in the folder `LEOCAD_TEST_STUDIO_FILES` with the
+parts library in `LEOCAD_TEST_LIBRARY`, and writes what it found to the log.
 `KeywordsLibrary` counts the parts of the same library that have numbers of other catalogs.
 
 `lc_pieceorder_test.cpp` is also part of the model instance integration test. It pins

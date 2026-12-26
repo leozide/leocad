@@ -179,6 +179,18 @@ const lcPartKeywords& lcPiecesLibrary::GetPartKeywords(const lcPieceData* PieceD
 	return KeywordsIt->second;
 }
 
+std::vector<std::pair<QString, const lcPieceData*>> lcPiecesLibrary::GetBrickLinkNumbers()
+{
+	std::vector<std::pair<QString, const lcPieceData*>> Numbers;
+
+	for (const lcPieceData* PieceData : GetParts())
+		if (PieceData->IsLibraryPiece() && !FindMovedPart(PieceData))
+			for (const QString& Number : GetPartKeywords(PieceData).BrickLink)
+				Numbers.emplace_back(Number, PieceData);
+
+	return Numbers;
+}
+
 const lcPieceData* lcPiecesLibrary::FindMovedPart(const lcPieceData* PieceData)
 {
 	static const QRegularExpression Moved(QLatin1String("^~Moved to (\\S+)$"), QRegularExpression::CaseInsensitiveOption);

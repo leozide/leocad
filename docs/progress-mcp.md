@@ -14,7 +14,7 @@ under a virtual display. Windows, macOS and Qt 5.9 have never been built.
 | Phase 2: large models over MCP | done, reviewed, fixed; Sydney (1.25 M) and Frankfurt (10 M pieces) imported |
 | Renderer for large models | done, reviewed, fixed |
 | Phase 3, package A: building aids | done, reviewed, fixed |
-| Phase 3, package B: exchange and parts | done as far as it needs no data of Rebrickable (commits 1 to 11 of the design); not reviewed yet |
+| Phase 3, package B: exchange and parts | done as far as it needs no data of Rebrickable (commits 1 to 11 of the design), reviewed, fixed |
 | Phase 3, package C: instruction maker | stage 1 (steps) done, not reviewed yet; next is stage 2 (pages, PDF, MCP tools for them), then callouts |
 | Phase 3, package D: render and part designer | not started |
 
@@ -169,14 +169,18 @@ Commits e45d8720 to a3eb2cf1 (Wanted List) and "Find the sets that contain a par
   open with their parts, colors, submodels, steps and custom parts. What was left out or replaced is listed.
   Encrypted files open with the password of the LDraw wiki.
 - Tried on 15 files from the internet, 13 saved by Studio 1.0 to 2.26 and 8 of them encrypted: all open. Of 98,840
-  parts, 1 stays a placeholder (its file wasn't written by Studio and has no shape for it). Of the 7 others that the
-  parts library doesn't know by their name or that came with the file, 4 were found by their BrickLink number, 1 got the
-  shape from the file and 2 are custom parts. The largest file has 95,549 parts: 0.8 s to open, 1.06 GB of memory.
+  parts, 1 stays a placeholder (its file wasn't written by Studio and has no shape for it). Of the others that the
+  parts library doesn't know by their name or that came with the file, 3 different ones were found by their BrickLink number, 1 got
+  the shape from the file and 2 are custom parts. The largest file has 95,549 parts: 0.8 s to open, 1.06 GB of memory.
   The files are not in the repository because of their licences.
 - The same files have a copy of the model with the numbers of BrickLink, which gave an independent check of the Wanted
   List: of 327 different parts 299 have the number that Studio uses (272 before this step), and all colors but one. That
   one, Medium Tan, was added (22878962). Most of the others are parts that Studio divides in another way, or older
   numbers in older files.
+- **Review fixes** (8885181a to 970c46e5): `.io` files of a few KB can't use up the memory anymore, also in the window; all limits and the worst case (5.3 GB) are in [exchange.md](exchange.md).
+  Models keep different names (Cyrillic, upper and lower case) and empty ones stay, names with folders are changed. `find_sets` leaves out 33 values that are no set numbers and has pages. Two printed legs with one number are one
+  part. 9 numbers of the BrickLink table are corrected: 324 of 343 parts are the same as in Studio (315 before, each spelling of a part counted). A tab for each model of `add_model` needed 15 MB, now the last 10 stay open.
+  Found, not changed: names of models are compared in Latin-1 in the whole program, and which of the numbers `6192`, `2536`, `3957a`, `4093a` and `700a` BrickLink uses isn't clear from the samples.
 
 ### 10. Package C: steps — 2026-12-26
 
@@ -187,7 +191,7 @@ Bugs first, each with tests that failed before:
 - **Empty steps** (58b626b3): a model that got fewer steps kept the `0 STEP` lines of the file. The sample with 42 steps was
   saved with 33 empty ones after changing it to 10.
 - **Hidden cameras** (d6944eee) were lost on saving because of a missing space. Files that have it are read now.
-- **`ROTSTEP`** ends a step like `STEP`. **Files with this line show more steps than before.** The line is saved as it is,
+- **`ROTSTEP`** ends a step like `STEP`. **Files with this line show more steps than before.** The line stays at the end of its step,
   and its rotation isn't used: there was no way to check the meaning of the angles.
 
 **Automatic steps** (a77b9ca8 and "Suggest the building steps of a model"): *Piece > Suggest Steps...* shows a first draft before it changes anything, over MCP it's
@@ -205,12 +209,14 @@ Bugs first, each with tests that failed before:
 | 09, 148 | 13, 23 | 0.77 | 0.40 | 18, 15 | 1, 0 |
 | 11, 224 | 25, 36 | 0.67 (41 pieces) | 0.34 | 15, 0 | 1, 0 |
 | 12, 612 | 106, 114 | 0.88 | 0.31 | 59, 58 | 46, 9 |
-| 15, 116 | 43, 19 | 0.64 | 0.42 | 23, 1 | 4, 0 |
+| 15, 116 | 43, 18 | 0.65 | 0.38 | 23, 0 | 0, 0 |
 
 - For the five files of the design (05, 06, 09, 12, 15) 84 pieces go below something, the prototype had 97. 37 of the 84 hang on the piece above, so there is hardly another way. The others are avoidable in part.
 - Looked at six steps in a row of three models: a person could build them. Weak: tall thin parts and tools stand early and are in the way, and some steps add pieces that can't be seen from the front.
 - Size: walls of 98,000 bricks 3 s, 196,000 bricks 13 s, 196,000 bricks in random places 37 s. 1 million pieces in one model needed more than 2 minutes, so more than 200,000 are refused. The file with 95,549 parts has them in
   submodels, 0.1 s for the largest one with 4,651 pieces.
+- **Review fixes** (after the table was made, it has the new numbers of 15): 20,000 bricks in one place needed 6.5 GB and 150 s. The time is checked everywhere now, the lists have limits, and the new timings with bad shapes are in
+  [building-steps.md](building-steps.md). A rotation stays with its step, and suggested steps report how many are removed. Parts with data for their studs only, such as the wing 43722, are held by the pieces below them.
 
 **Data for the instructions** (the last two commits of this step): a view, a page break or "hidden" for each step, and the page setup, are saved as `0 !LEOCAD INSTRUCTIONS` lines, see
 [building-steps.md](building-steps.md#instruction-data-in-files). They move along when steps are inserted or removed, and all of it can be undone. A file without such data is saved as before. **Nothing sets or

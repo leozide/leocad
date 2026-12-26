@@ -151,6 +151,7 @@ class Importer:
     def __init__(self, options, client):
         self.options = options
         self.client = client
+        self.start_file = None
         self.result = {"file": options.file, "phases": {}}
 
     def phase(self, name, start, **values):
@@ -162,18 +163,27 @@ class Importer:
         models = self.client.call("list_models")[0]["structuredContent"]["models"]
         return {model["name"].lower(): model for model in models}
 
-    def prepare_project(self, root, temporary):
+    def prepare_project(self, root):
         """Makes the root the main model if the project is still empty, by opening a file that only has this name."""
         project = self.client.call("get_project")[0]["structuredContent"]
         models = project["models"]
 
         if self.options.save and not project["file"] and not project["modified"] and len(models) == 1 and not models[0]["pieces"]:
-            path = os.path.join(temporary, "import.mpd")
+            # LeoCAD writes the previous folder of a project to all models if it's saved to another one.
+            handle, path = tempfile.mkstemp(".mpd", "leocad-import-", os.path.dirname(os.path.abspath(self.options.save)))
 
-            with open(path, "w", encoding="utf-8") as file:
+            # It's removed after the project is saved to another file, LeoCAD would ask the user what to do about it before.
+            self.start_file = path
+
+            with open(handle, "w", encoding="utf-8") as file:
                 file.write("0 FILE %s\n0 NOFILE\n" % root.name)
 
             self.client.call("open_project", {"path": path})
+
+    def remove_start_file(self):
+        if self.start_file:
+            os.remove(self.start_file)
+            self.start_file = None
 
     def send(self, section, text, replace, temporary):
         # The text is escaped in the message, which makes it longer.
@@ -258,7 +268,7 @@ class Importer:
         self.phase("scan", start, models=len(sections), lines_with_parts=sum(section.pieces for section in sections))
 
         if not options.keep_project:
-            self.prepare_project(root, temporary)
+            self.prepare_project(root)
 
         self.send_all(ordered, temporary)
         start = time.monotonic()
@@ -280,6 +290,7 @@ class Importer:
         if options.save:
             start = time.monotonic()
             self.client.call("save_project", {"path": os.path.abspath(options.save), "overwrite": options.overwrite})
+            self.remove_start_file()
             self.phase("save", start, file_mb=round(os.path.getsize(options.save) / 1e6, 1))
 
         if options.check:
@@ -333,6 +344,7 @@ def main():
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
     temporary = tempfile.mkdtemp(prefix="leocad-import-")
     client = None
+    importer = None
 
     try:
         if options.start:
@@ -362,6 +374,12 @@ def main():
     finally:
         if client:
             client.stop()
+
+        if importer and importer.start_file:
+            if options.start:
+                importer.remove_start_file()
+            else:
+                print("The project wasn't saved, LeoCAD has it open as %s" % importer.start_file, file=sys.stderr)
 
         shutil.rmtree(temporary, ignore_errors=True)
 

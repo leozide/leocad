@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Tests of the scripts in tools/mcp that don't need LeoCAD."""
 
+import argparse
 import os
 import sys
 import tempfile
@@ -70,6 +71,26 @@ class ImportTest(unittest.TestCase):
     def test_deep_order(self):
         text = "".join("0 FILE %d.ldr\n1 4%s%d.ldr\n" % (index, MATRIX, index + 1) for index in range(5000))
         self.assertEqual(mpd_import.sort_sections(self.scan(text)[0])[0].name, "4999.ldr")
+
+    def test_start_project(self):
+        """The file that names the main model is next to the saved one, or its folder would be written to the saved file."""
+        with tempfile.TemporaryDirectory() as directory:
+            opened = []
+
+            class Client:
+                def call(self, tool, arguments=None):
+                    if tool == "open_project":
+                        opened.append((os.path.dirname(arguments["path"]), open(arguments["path"]).read()))
+
+                    return {"structuredContent": {"file": "", "modified": False, "models": [{"pieces": 0}]}}, 0
+
+            options = argparse.Namespace(file="a.mpd", save=os.path.join(directory, "b.mpd"))
+            importer = mpd_import.Importer(options, Client())
+            importer.prepare_project(mpd_import.Section("root.ldr", 0))
+            self.assertEqual(opened, [(directory, "0 FILE root.ldr\n0 NOFILE\n")])
+            self.assertEqual(len(os.listdir(directory)), 1)
+            importer.remove_start_file()
+            self.assertEqual(os.listdir(directory), [])
 
     def test_circle(self):
         text = "".join("0 FILE %s.ldr\n1 4%s%s.ldr\n" % (first, MATRIX, second) for first, second in ("ab", "bc", "ca"))

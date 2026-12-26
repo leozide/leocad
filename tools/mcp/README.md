@@ -235,3 +235,33 @@ the pieces only once and sorts them, and the times of these phases are linear. T
 | Seconds | 0.26 / 0.26 | 3.7 / 3.3 |
 | Peak memory of LeoCAD in MB, before | 442 / 460 | 1082 / 1097 |
 | Peak memory of LeoCAD in MB, after | 470 / 501 | 1370 / 1384 |
+
+### A real park
+
+The Sydney Opera House of GlowBricks, 2026-12-26, same machine. The export of GlowBricks has 685 models with 1,250,000 parts, 61 MB. The house
+with 1,232,331 of them is in its place, and the 23 models around it are next to it in their own size, because the scene of the park shows them enlarged.
+
+| Qt 5 / Qt 6 | Seconds | Peak memory of LeoCAD in MB |
+|---|---|---|
+| Export of GlowBricks to one file | 2.7 | 659, Node.js |
+| `mpd_import.py`: read the file | 0.5 / 0.5 | |
+| - 685 calls of `put_model` | 30 / 31 | |
+| - of these the root, which draws the window | 11.8 / 12.7 | |
+| - until LeoCAD answers after that | 27 / 27 | |
+| - select the root and get the summary | 25 / 26 | |
+| - `save_project`, 63 MB | 2.7 / 2.2 | |
+| - `check_model` | 3.9 / 3.6 | 1464 / 1478 |
+| Picture of one of the 40 parts of the house | 0.8 to 1.9 | |
+| Picture of the whole park | 51 / 52 | |
+| `open_project` of the saved file | 48 / 57 | 2136 / 2127 |
+| Until it answers after that | 31 / 36 | |
+| `check_model` again | 3.6 / 3.4 | 2284 / 2282 |
+
+- LeoCAD has the same 1,250,000 parts, also after it opened the saved file. The parts of each model are the same and in the same order in both
+  files, and so are all 71,527 comments of GlowBricks. Only the order of the models is different.
+- `check_model` finds no overlaps and nothing loose. It can only confirm the connections of 25,917 parts, the other 1,224,083 have a stud
+  inside or are held by such a part, but are plates without connection data, or on top of them. A separate script that looked at the file as a grid
+  of studs came to the same result: no overlaps, all parts connected to the ground.
+- The pictures of single parts of the house look right. The one of the whole park is a dark shape, because the edges cover everything.
+  Parts whose color has light edges, like black and brown, are gray in it.
+- The time with Qt 6 to open the file is too long, because other programs were running.

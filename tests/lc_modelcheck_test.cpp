@@ -1,6 +1,7 @@
 #include "lc_global.h"
 #include "lc_modelcheck_test.h"
 #include "lc_mcptestproject.h"
+#include "lc_boxgrid.h"
 #include "lc_piecedata.h"
 #include "lc_placement.h"
 #include "piece.h"
@@ -40,6 +41,66 @@ static std::vector<size_t> lcCheckSelect(lcModel* Model, size_t Seed, lcSelectio
 			Selected.push_back(Index);
 
 	return Selected;
+}
+
+void lcModelCheckTests::BoxGrid()
+{
+	std::mt19937 Generator(1);
+	const auto Random = [&Generator](float Range) { return Range * static_cast<float>(Generator() % 1000) / 1000.0f; };
+	const lcVector3 Origin(-1000.0f, 50000.0f, 0.0f);
+
+	for (int Count : { 0, 1, 2, 50, 1500 })
+	{
+		std::vector<lcBoundingBox> Boxes;
+
+		for (int Index = 0; Index < Count; Index++)
+		{
+			// Mostly flat ones, some very large ones, some without a size, and some that are not valid.
+			const float Scale = Index % 100 == 3 ? 20.0f : Index % 10 == 4 ? 0.0f : 1.0f;
+			const lcVector3 Min = Origin + lcVector3(static_cast<float>(Generator() % 40) * 10.0f, Random(400.0f), static_cast<float>(Generator() % 20) * 8.0f);
+			lcBoundingBox Box = { Min, Min + lcVector3(static_cast<float>(Generator() % 5) * 10.0f, Random(40.0f), 8.0f) * Scale };
+
+			if (Index % 50 == 7)
+				Box = { lcVector3(FLT_MAX, FLT_MAX, FLT_MAX), lcVector3(-FLT_MAX, -FLT_MAX, -FLT_MAX) };
+
+			if (Index % 50 == 8)
+				Box.Max.x = std::numeric_limits<float>::infinity();
+
+			Boxes.push_back(Box);
+		}
+
+		std::vector<std::pair<size_t, size_t>> Expected;
+
+		for (size_t First = 0; First < Boxes.size(); First++)
+			for (size_t Second = First + 1; Second < Boxes.size(); Second++)
+				if (First % 50 != 7 && First % 50 != 8 && Second % 50 != 7 && Second % 50 != 8 && lcBoxGrid::Intersect(Boxes[First], Boxes[Second]))
+					Expected.emplace_back(First, Second);
+
+		const lcBoxGrid Grid(Boxes);
+		std::vector<std::pair<size_t, size_t>> Pairs;
+
+		Grid.ForEachPair([&Pairs](size_t First, size_t Second) { Pairs.emplace_back(First, Second); });
+		std::sort(Pairs.begin(), Pairs.end());
+		QVERIFY(Pairs == Expected);
+		QVERIFY(Count < 1000 || Expected.size() > 1000);
+
+		// A box that isn't one of them.
+		for (float Size : { 1.0f, 60.0f, 5000.0f })
+		{
+			const lcVector3 Min = Origin + lcVector3(100.0f, 100.0f, 50.0f);
+			const lcBoundingBox Box = { Min, Min + lcVector3(Size, Size, Size) };
+			std::vector<size_t> ExpectedBoxes;
+			std::vector<size_t> Found;
+
+			for (size_t Index = 0; Index < Boxes.size(); Index++)
+				if (Index % 50 != 7 && Index % 50 != 8 && lcBoxGrid::Intersect(Boxes[Index], Box))
+					ExpectedBoxes.push_back(Index);
+
+			Grid.ForEachBox(Box, [&Found](size_t Index) { Found.push_back(Index); });
+			std::sort(Found.begin(), Found.end());
+			QCOMPARE(Found, ExpectedBoxes);
+		}
+	}
 }
 
 void lcModelCheckTests::ConnectedPiecesRandom_data()

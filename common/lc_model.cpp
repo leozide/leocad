@@ -10,6 +10,7 @@
 #include "lc_profile.h"
 #include "lc_library.h"
 #include "lc_scene.h"
+#include "lc_connectiongraph.h"
 #include "lc_traintrack.h"
 #include "lc_piecedata.h"
 #include "lc_view.h"
@@ -5112,16 +5113,9 @@ void lcModel::InvertPieceSelectionAction()
 // Find visible pieces connected to Seed, either directly or through other pieces.
 std::vector<lcObject*> lcModel::FindConnectedPieces(const lcPiece* Seed, bool AllConnected) const
 {
-	struct lcConnectedPiece
-	{
-		lcPiece* Piece;
-		lcBoundingBox Box;
-		std::vector<std::pair<const lcConnections*, lcMatrix44>> Shapes;
-		bool Reached;
-	};
-
-	std::vector<lcConnectedPiece> Pieces;
-	std::vector<size_t> Queue;
+	std::vector<lcPiece*> Pieces;
+	std::vector<std::vector<std::pair<const lcConnections*, lcMatrix44>>> PieceShapes;
+	std::vector<uint32_t> Queue;
 
 	for (const std::unique_ptr<lcPiece>& Piece : mPieces)
 	{
@@ -5142,63 +5136,35 @@ std::vector<lcObject*> lcModel::FindConnectedPieces(const lcPiece* Seed, bool Al
 			continue;
 		}
 
-		lcBoundingBox Box = { lcVector3(FLT_MAX, FLT_MAX, FLT_MAX), lcVector3(-FLT_MAX, -FLT_MAX, -FLT_MAX) };
-
-		for (const auto& [Connections, Transform] : Shapes)
-			for (const lcConnection& Connection : *Connections)
-			{
-				const lcVector3 Position = lcMul31(Connection.Frame.GetTranslation(), Transform);
-				const float Reach = Connection.GetAxialReach();
-				const lcVector3 Extent(Reach, Reach, Reach);
-				Box.Min = lcMin(Box.Min, Position - Extent);
-				Box.Max = lcMax(Box.Max, Position + Extent);
-			}
-
-		Pieces.push_back({ Piece.get(), Box, std::move(Shapes), IsSeed });
-
 		if (IsSeed)
-			Queue.push_back(Pieces.size() - 1);
+			Queue.push_back(static_cast<uint32_t>(Pieces.size()));
+
+		Pieces.push_back(Piece.get());
+		PieceShapes.push_back(std::move(Shapes));
 	}
 
-	// Only pieces whose connection shapes are near each other need them compared.
-	const auto BoxesMeet = [](const lcBoundingBox& a, const lcBoundingBox& b)
-	{
-		const float Margin = 1.0f;
+	std::vector<lcConnectionGraph::lcShape> GraphShapes;
 
-		for (int Axis = 0; Axis < 3; Axis++)
-			if (a.Min[Axis] > b.Max[Axis] + Margin || b.Min[Axis] > a.Max[Axis] + Margin)
-				return false;
+	for (size_t PieceIndex = 0; PieceIndex < PieceShapes.size(); PieceIndex++)
+		for (const auto& [Connections, Transform] : PieceShapes[PieceIndex])
+			GraphShapes.push_back({ Connections, &Transform, static_cast<uint32_t>(PieceIndex) });
 
-		return true;
-	};
-
-	const auto AreConnected = [](const lcConnectedPiece& First, const lcConnectedPiece& Second)
-	{
-		for (const auto& [FirstConnections, FirstTransform] : First.Shapes)
-			for (const auto& [SecondConnections, SecondTransform] : Second.Shapes)
-				for (const lcConnection& FirstConnection : *FirstConnections)
-					for (const lcConnection& SecondConnection : *SecondConnections)
-						if (lcPlacementSolver::AreConnectionsMated(FirstConnection, FirstTransform, SecondConnection, SecondTransform))
-							return true;
-
-		return false;
-	};
-
+	const lcConnectionGraph Graph(std::move(GraphShapes));
+	std::vector<bool> Reached(Pieces.size(), false);
 	std::vector<lcObject*> Found;
+
+	for (uint32_t PieceIndex : Queue)
+		Reached[PieceIndex] = true;
 
 	for (size_t QueueIndex = 0; QueueIndex < Queue.size(); QueueIndex++)
 	{
-		const lcConnectedPiece& From = Pieces[Queue[QueueIndex]];
-
-		for (size_t PieceIndex = 0; PieceIndex < Pieces.size(); PieceIndex++)
+		for (uint32_t PieceIndex : Graph.GetNeighbours(Queue[QueueIndex]))
 		{
-			lcConnectedPiece& To = Pieces[PieceIndex];
-
-			if (To.Reached || !BoxesMeet(From.Box, To.Box) || !AreConnected(From, To))
+			if (Reached[PieceIndex])
 				continue;
 
-			To.Reached = true;
-			Found.push_back(To.Piece);
+			Reached[PieceIndex] = true;
+			Found.push_back(Pieces[PieceIndex]);
 
 			if (AllConnected)
 				Queue.push_back(PieceIndex);

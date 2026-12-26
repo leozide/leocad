@@ -1,0 +1,76 @@
+#pragma once
+
+#include "lc_boxgrid.h"
+#include "lc_connection.h"
+
+enum class lcConnectionMateType : quint8
+{
+	None,
+	Stud,
+	Other
+};
+
+// Finds which pieces are connected to each other. A piece is a node that has the connections of one or more parts at their place.
+class lcConnectionGraph
+{
+public:
+	struct lcShape
+	{
+		const lcConnections* Connections;
+		const lcMatrix44* Transform;
+		uint32_t Node;
+	};
+
+	// The connections and the transforms are not copied. The shapes must be sorted by node.
+	explicit lcConnectionGraph(std::vector<lcShape> Shapes);
+
+	// Returns the nodes that are connected to a node in ascending order, without the node itself.
+	std::vector<uint32_t> GetNeighbours(uint32_t Node) const;
+
+	// Calls a function for each pair of nodes that are connected, and more than once if several of their shapes are connected.
+	// The filter is called first and returns false if it doesn't matter whether two nodes are connected.
+	template<typename Filter, typename Function>
+	void ForEachConnection(Filter FilterCallback, Function Callback) const
+	{
+		mGrid->ForEachPair([this, &FilterCallback, &Callback](size_t First, size_t Second)
+		{
+			if (mShapes[First].Node != mShapes[Second].Node && FilterCallback(mShapes[First].Node, mShapes[Second].Node) && GetMateType(mShapes[First], mShapes[Second]) != lcConnectionMateType::None)
+				Callback(mShapes[First].Node, mShapes[Second].Node);
+		});
+	}
+
+	// Returns true if two nodes are connected by something else than studs.
+	bool HasOtherMate(uint32_t First, uint32_t Second) const;
+
+protected:
+	// The parts of a list of connections that are needed to find candidates.
+	struct lcConnectionSet
+	{
+		struct lcPoint
+		{
+			lcVector3 Position;
+			const lcConnection* Connection;
+			float Reach;
+			bool IsStud; // Or a receiver of a stud.
+		};
+
+		std::vector<lcPoint> Studs;
+		std::vector<lcPoint> Receivers;
+		std::vector<lcPoint> Others;
+		lcBoundingBox StudBox; // Around the studs and receivers.
+	};
+
+	const lcConnectionSet& GetConnectionSet(const lcConnections* Connections) const
+	{
+		return mConnectionSets.at(Connections);
+	}
+
+	std::pair<const lcShape*, const lcShape*> GetShapes(uint32_t Node) const;
+	lcConnectionMateType GetMateType(const lcShape& First, const lcShape& Second, bool OnlyOther = false) const;
+	static bool HasMate(const std::vector<lcConnectionSet::lcPoint>& First, const lcMatrix44& FirstTransform,
+		const std::vector<lcConnectionSet::lcPoint>& Second, const lcMatrix44& SecondTransform);
+
+	std::vector<lcShape> mShapes;
+	std::unordered_map<const lcConnections*, lcConnectionSet> mConnectionSets;
+	std::unique_ptr<lcBoxGrid> mGrid;
+};

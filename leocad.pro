@@ -214,6 +214,7 @@ SOURCES += \
 	common/lc_assettypes.cpp \
 	common/lc_blenderpreferences.cpp \
 	common/lc_bricklink.cpp \
+	common/lc_boxgrid.cpp \
 	common/lc_category.cpp \
 	common/lc_categorydialog.cpp \
 	common/lc_collapsiblewidget.cpp \
@@ -223,6 +224,7 @@ SOURCES += \
 	common/lc_commandline.cpp \
 	common/lc_commands.cpp \
 	common/lc_connection.cpp \
+	common/lc_connectiongraph.cpp \
 	common/lc_connectionloader.cpp \
 	common/lc_context.cpp \
 	common/lc_doublespinbox.cpp \
@@ -316,6 +318,7 @@ HEADERS += \
 	common/lc_background.h \
 	common/lc_blenderpreferences.h \
 	common/lc_bricklink.h \
+	common/lc_boxgrid.h \
 	common/lc_category.h \
 	common/lc_categorydialog.h \
 	common/lc_collapsiblewidget.h \
@@ -325,6 +328,7 @@ HEADERS += \
 	common/lc_commandline.h \
 	common/lc_commands.h \
 	common/lc_connection.h \
+	common/lc_connectiongraph.h \
 	common/lc_connectionloader.h \
 	common/lc_context.h \
 	common/lc_doublespinbox.h \

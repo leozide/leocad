@@ -49,11 +49,18 @@ public:
 	static QString GetTwinDescription(const QString& Description);
 
 protected:
-	// The shape of a part without the details on top of its studs, which depend on the preferences.
-	struct Shape
+	// Points that can be found by their place, relative to the center of a shape.
+	struct PointSet
 	{
-		std::vector<lcVector3> Points; // Relative to the center.
+		std::vector<lcVector3> Points;
 		std::unordered_set<quint64> Cells;
+	};
+
+	// The shape of a part without the details on top of its studs, which depend on the preferences.
+	struct Shape : PointSet
+	{
+		std::map<int, PointSet> Prints; // The points of each color of what is printed on the part.
+		bool HasTextures = false;
 		lcVector3 Center = lcVector3(0.0f, 0.0f, 0.0f);
 		lcVector3 HalfSize = lcVector3(0.0f, 0.0f, 0.0f);
 	};
@@ -65,8 +72,11 @@ protected:
 	lcPartMirror FindTwin(lcPieceData* PieceData, const Shape& PartShape, bool UseTable);
 	lcPartMirror FindMirror(lcPieceData* PieceData);
 
-	static float GetMatch(const Shape& From, const Shape& To, const lcMatrix33& Rotation, float MinMatch);
+	static void SetPoints(PointSet& Set, std::vector<lcVector3>&& Points, const lcVector3& Center);
+	static float GetMatch(const PointSet& From, const PointSet& To, const lcMatrix33& Rotation, float MinMatch);
 	static std::vector<lcMatrix44> FindSymmetries(const Shape& From, const Shape& To, bool KeepUpright, float& BestMatch);
+	static bool IsSamePrint(const Shape& From, const Shape& To, const lcMatrix33& Rotation);
+	static bool KeepPrintSymmetries(const Shape& From, const Shape& To, std::vector<lcMatrix44>& Symmetries);
 
 	const std::vector<std::pair<std::string, std::string>> mTwins;
 	std::unordered_map<const lcPieceData*, lcPartMirror> mMirrors;

@@ -1,6 +1,7 @@
 #include "lc_global.h"
 #include "lc_partmirror.h"
 #include "lc_application.h"
+#include "lc_colors.h"
 #include "lc_library.h"
 #include "lc_mesh.h"
 #include "lc_piecedata.h"
@@ -9,6 +10,9 @@
 static constexpr float lcPartMirrorSymmetricMatch = 0.99f;
 static constexpr float lcPartMirrorTwinMatch = 0.95f;
 static constexpr float lcPartMirrorNearMatch = 0.90f;
+
+// Symmetric prints match completely, but one with a small letter can have more than 0.98.
+static constexpr float lcPartMirrorPrintMatch = 0.999f;
 
 static constexpr float lcPartMirrorCellSize = 0.5f;
 static constexpr float lcPartMirrorSizeTolerance = 0.6f;
@@ -81,7 +85,7 @@ lcPartMirror lcPartMirrorCache::FindMirror(lcPieceData* PieceData)
 
 	if (Match >= lcPartMirrorSymmetricMatch)
 	{
-		Mirror.Type = lcPartMirrorType::Symmetric;
+		Mirror.Type = KeepPrintSymmetries(PartShape, PartShape, Mirror.Symmetries) ? lcPartMirrorType::Symmetric : lcPartMirrorType::PrintDiffers;
 
 		return Mirror;
 	}
@@ -145,11 +149,16 @@ lcPartMirror lcPartMirrorCache::FindTwin(lcPieceData* PieceData, const Shape& Pa
 		float Match;
 		std::vector<lcMatrix44> Symmetries = FindSymmetries(GetShape(PossibleTwin), PartShape, false, Match);
 
-		if (Match < TwinMatch || (Mirror.Twin && Match == TwinMatch))
+		if (Match < lcPartMirrorTwinMatch)
+			continue;
+
+		const lcPartMirrorType Type = KeepPrintSymmetries(GetShape(PossibleTwin), PartShape, Symmetries) ? lcPartMirrorType::Twin : lcPartMirrorType::PrintDiffers;
+
+		if (Mirror.Twin && std::make_pair(Type == lcPartMirrorType::Twin, Match) <= std::make_pair(Mirror.Type == lcPartMirrorType::Twin, TwinMatch))
 			continue;
 
 		TwinMatch = Match;
-		Mirror.Type = lcPartMirrorType::Twin;
+		Mirror.Type = Type;
 		Mirror.Twin = lcPieceDataRef(PossibleTwin);
 		Mirror.Symmetries = std::move(Symmetries);
 	}
@@ -270,6 +279,7 @@ const lcPartMirrorCache::Shape& lcPartMirrorCache::GetShape(lcPieceData* PieceDa
 	const lcMesh* const Mesh = PieceData->GetMesh();
 	const lcMeshLod& Lod = Mesh->mLods[LC_MESH_LOD_HIGH];
 	std::vector<bool> UsedVertices(Mesh->mNumVertices, false), UsedTexturedVertices(Mesh->mNumTexturedVertices, false);
+	std::map<int, std::vector<lcVector3>> PrintPoints;
 
 	for (int SectionIndex = 0; SectionIndex < Lod.NumSections; SectionIndex++)
 	{
@@ -278,11 +288,22 @@ const lcPartMirrorCache::Shape& lcPartMirrorCache::GetShape(lcPieceData* PieceDa
 		if (!(Section.PrimitiveType & (LC_MESH_TRIANGLES | LC_MESH_TEXTURED_TRIANGLES)))
 			continue;
 
-		std::vector<bool>& Used = Section.PrimitiveType == LC_MESH_TRIANGLES ? UsedVertices : UsedTexturedVertices;
+		const bool Textured = Section.PrimitiveType != LC_MESH_TRIANGLES;
+		std::vector<bool>& Used = Textured ? UsedTexturedVertices : UsedVertices;
 		const char* const Indices = static_cast<const char*>(Mesh->mIndexData) + Section.DrawOffset;
+		const bool IsPrint = PieceData->IsDecorated() && Section.ColorIndex != gDefaultColor;
+
+		PartShape.HasTextures |= IsPrint && Textured;
 
 		for (int Index = 0; Index < Section.DrawCount; Index++)
-			Used[Mesh->mIndexType == GL_UNSIGNED_SHORT ? reinterpret_cast<const GLushort*>(Indices)[Index] : reinterpret_cast<const GLuint*>(Indices)[Index]] = true;
+		{
+			const GLuint Vertex = Mesh->mIndexType == GL_UNSIGNED_SHORT ? reinterpret_cast<const GLushort*>(Indices)[Index] : reinterpret_cast<const GLuint*>(Indices)[Index];
+
+			Used[Vertex] = true;
+
+			if (IsPrint)
+				PrintPoints[Section.ColorIndex].push_back(Textured ? Mesh->GetTexturedVertexData()[Vertex].Position : Mesh->GetVertexData()[Vertex].Position);
+		}
 	}
 
 	std::vector<std::pair<lcVector3, lcVector3>> Studs;
@@ -319,19 +340,6 @@ const lcPartMirrorCache::Shape& lcPartMirrorCache::GetShape(lcPieceData* PieceDa
 	if (Points.empty())
 		return PartShape;
 
-	// Vertices at the same place have one entry for each normal, which would count as many.
-	const auto IsLess = [](const lcVector3& First, const lcVector3& Second)
-	{
-		return std::tie(First.x, First.y, First.z) < std::tie(Second.x, Second.y, Second.z);
-	};
-
-	for (lcVector3& Point : Points)
-		for (int Axis = 0; Axis < 3; Axis++)
-			Point[Axis] = roundf(Point[Axis] * 1000.0f) / 1000.0f;
-
-	std::sort(Points.begin(), Points.end(), IsLess);
-	Points.erase(std::unique(Points.begin(), Points.end(), [&IsLess](const lcVector3& First, const lcVector3& Second) { return !IsLess(First, Second) && !IsLess(Second, First); }), Points.end());
-
 	lcVector3 Min(FLT_MAX, FLT_MAX, FLT_MAX), Max(-FLT_MAX, -FLT_MAX, -FLT_MAX);
 
 	for (const lcVector3& Point : Points)
@@ -343,19 +351,45 @@ const lcPartMirrorCache::Shape& lcPartMirrorCache::GetShape(lcPieceData* PieceDa
 	PartShape.Center = (Min + Max) * 0.5f;
 	PartShape.HalfSize = (Max - Min) * 0.5f;
 
-	for (lcVector3& Point : Points)
-	{
-		Point -= PartShape.Center;
-		PartShape.Cells.insert(lcPartMirrorGetCell(static_cast<int>(floorf(Point.x / lcPartMirrorCellSize)), static_cast<int>(floorf(Point.y / lcPartMirrorCellSize)), static_cast<int>(floorf(Point.z / lcPartMirrorCellSize))));
-	}
+	SetPoints(PartShape, std::move(Points), PartShape.Center);
 
-	PartShape.Points = std::move(Points);
+	for (auto& [ColorIndex, ColorPoints] : PrintPoints)
+	{
+		ColorPoints.erase(std::remove_if(ColorPoints.begin(), ColorPoints.end(), IsInsideStud), ColorPoints.end());
+
+		if (!ColorPoints.empty())
+			SetPoints(PartShape.Prints[ColorIndex], std::move(ColorPoints), PartShape.Center);
+	}
 
 	return PartShape;
 }
 
+void lcPartMirrorCache::SetPoints(PointSet& Set, std::vector<lcVector3>&& Points, const lcVector3& Center)
+{
+	const auto IsLess = [](const lcVector3& First, const lcVector3& Second)
+	{
+		return std::tie(First.x, First.y, First.z) < std::tie(Second.x, Second.y, Second.z);
+	};
+
+	for (lcVector3& Point : Points)
+		for (int Axis = 0; Axis < 3; Axis++)
+			Point[Axis] = roundf(Point[Axis] * 1000.0f) / 1000.0f;
+
+	// Vertices at the same place have one entry for each normal, which would count as many.
+	std::sort(Points.begin(), Points.end(), IsLess);
+	Points.erase(std::unique(Points.begin(), Points.end(), [&IsLess](const lcVector3& First, const lcVector3& Second) { return !IsLess(First, Second) && !IsLess(Second, First); }), Points.end());
+
+	for (lcVector3& Point : Points)
+	{
+		Point -= Center;
+		Set.Cells.insert(lcPartMirrorGetCell(static_cast<int>(floorf(Point.x / lcPartMirrorCellSize)), static_cast<int>(floorf(Point.y / lcPartMirrorCellSize)), static_cast<int>(floorf(Point.z / lcPartMirrorCellSize))));
+	}
+
+	Set.Points = std::move(Points);
+}
+
 // Returns the share of points with a point of the other shape next to them. The result can be too large if it's less than MinMatch.
-float lcPartMirrorCache::GetMatch(const Shape& From, const Shape& To, const lcMatrix33& Rotation, float MinMatch)
+float lcPartMirrorCache::GetMatch(const PointSet& From, const PointSet& To, const lcMatrix33& Rotation, float MinMatch)
 {
 	const size_t Step = (From.Points.size() + lcPartMirrorMaxPoints - 1) / lcPartMirrorMaxPoints;
 	const size_t Count = (From.Points.size() + Step - 1) / Step;
@@ -455,6 +489,41 @@ std::vector<lcMatrix44> lcPartMirrorCache::FindSymmetries(const Shape& From, con
 	}
 
 	return Symmetries;
+}
+
+// Checks each color on its own, because a print can have much fewer vertices than the rest of the part.
+bool lcPartMirrorCache::IsSamePrint(const Shape& From, const Shape& To, const lcMatrix33& Rotation)
+{
+	// The images aren't compared.
+	if (From.HasTextures || To.HasTextures || From.Prints.size() != To.Prints.size())
+		return false;
+
+	const lcMatrix33 Inverse = lcMatrix33Transpose(Rotation);
+
+	return std::all_of(From.Prints.begin(), From.Prints.end(), [&](const std::pair<const int, PointSet>& Print)
+	{
+		const auto Other = To.Prints.find(Print.first);
+
+		return Other != To.Prints.end() && GetMatch(Print.second, Other->second, Rotation, lcPartMirrorPrintMatch) >= lcPartMirrorPrintMatch &&
+			GetMatch(Other->second, Print.second, Inverse, lcPartMirrorPrintMatch) >= lcPartMirrorPrintMatch;
+	});
+}
+
+// Removes the symmetries that only fit the shape. Keeps all of them and returns false if the print doesn't fit with any.
+bool lcPartMirrorCache::KeepPrintSymmetries(const Shape& From, const Shape& To, std::vector<lcMatrix44>& Symmetries)
+{
+	std::vector<lcMatrix44> PrintSymmetries;
+
+	for (const lcMatrix44& Symmetry : Symmetries)
+		if (IsSamePrint(From, To, lcMatrix33(Symmetry)))
+			PrintSymmetries.push_back(Symmetry);
+
+	if (PrintSymmetries.empty())
+		return false;
+
+	Symmetries = std::move(PrintSymmetries);
+
+	return true;
 }
 
 const lcMatrix44& lcPartMirrorCache::GetBestSymmetry(const std::vector<lcMatrix44>& Symmetries, const lcMatrix44& World, const lcMatrix44& Plane)

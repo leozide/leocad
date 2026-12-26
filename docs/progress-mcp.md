@@ -6,7 +6,7 @@ step. Newest state first, then the steps in the order they were done.
 Numbers are from Linux with Qt 5.15 and Qt 6.10. Unless a step says otherwise, timings use software OpenGL
 under a virtual display. Windows, macOS and Qt 5.9 have never been built.
 
-## Where it stands (2026-12-26, 19:40)
+## Where it stands (2026-12-26, 19:50)
 
 | Part | State |
 |---|---|
@@ -14,12 +14,12 @@ under a virtual display. Windows, macOS and Qt 5.9 have never been built.
 | Phase 2: large models over MCP | done, reviewed, fixed; Sydney (1.25 M) and Frankfurt (10 M pieces) imported |
 | Renderer for large models | done, reviewed, fixed |
 | Phase 3, package A: building aids | done, reviewed, fixed |
-| Phase 3, package B: exchange and parts | in work (commits 1 to 7 of 11 done) |
+| Phase 3, package B: exchange and parts | in work (tests, numbers, check, MCP and dialog done; `find_sets`, zip reader and `.io` import to come) |
 | Phase 3, package C: instruction maker | not started |
 | Phase 3, package D: render and part designer | not started |
 
-Last full test run (after the fixes of package A): unit 236 passed; integration 867 offscreen (67 skipped,
-they need native OpenGL) and 931 native; process test 22 of 22; tool scripts 22 of 22; Qt 5 and Qt 6 alike.
+Last full test run (commit 7 of package B): unit 246 passed; integration 908 offscreen (64 skipped, they need native
+OpenGL) and 972 native with the full parts library; process test 22 of 22; tool scripts 22 of 22; Qt 5 and Qt 6 alike.
 
 ### Waiting for the user
 
@@ -142,12 +142,17 @@ Commits 817c0747 to 849bedcf, review fixes 052cd35a to 7c5e1253.
 
 ### 9. Package B: BrickLink export (in work) — 2026-12-26
 
-Commits e45d8720 to db98b9c9 so far. Design: the export of a Wanted List had no tests, ignored the BrickLink
-numbers that the parts library lists for 11,183 parts, wrote parts in 169 of 322 colours without a colour,
-and left out parts drawn in the project without a word.
+Commits e45d8720 to the one that adds the dialog. Described in [exchange.md](exchange.md).
 
-- Done: tests for the export as it was, the export split so that it can be tested and called without a
-  dialog, numbers read from the keywords of the parts, numbers and colours corrected, a check before the
-  export, `get_parts_list {check: true}` and `export {format: "bricklink"}` over MCP.
-- To come in this step: the report dialog in the window, `find_sets` without network, fixes of the zip
-  reader, import of `.io` files that are not encrypted.
+- **Export of a Wanted List**: the file had no tests and was wrong for most printed parts. It now uses the BrickLink
+  numbers in the keywords of the parts library (11,184 parts have one). Compared for the whole library, 11,289 of
+  24,735 parts get another number, 9,258 of them printed parts and stickers. Single stickers become their sheet.
+- **Colors**: 148 of 324 have a BrickLink number, the others are written without one and are reported now. Before, five
+  of them had negative numbers, such as -1. No number was added from memory.
+- **Check**: missing parts, parts drawn in the project, single halves of a part, unknown numbers and colors, with the
+  pieces that have them. In the window it's a dialog before the export with *Select Pieces*, over MCP
+  `get_parts_list {check: true}` and `export {format: "bricklink"}`. `car.ldr` and `pyramid.ldr` of the library have no
+  problems, so ordinary models aren't nagged about.
+- Not checked: if a part was ever made in a color. That needs the data of Rebrickable.
+- Unverified: nobody has uploaded a list yet, so it isn't known which numbers BrickLink accepts.
+- To come in this step: `find_sets` without network, fixes of the zip reader, import of `.io` files that are not encrypted.

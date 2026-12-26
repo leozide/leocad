@@ -4,6 +4,7 @@ import ctypes
 import http.client
 import json
 import os
+import secrets
 import signal
 import socket
 import subprocess
@@ -32,7 +33,7 @@ def free_port():
 
 
 def allow_debugger(command):
-    """Runs in the process that becomes LeoCAD, so that gdb can attach where only a parent process may do that."""
+    """Runs in the process that becomes LeoCAD, so that gdb can attach where only a parent process may do that. All programs of the user can then."""
     try:
         PR_SET_PTRACER = 0x59616D61
         ctypes.CDLL(None).prctl(PR_SET_PTRACER, ctypes.c_ulong(-1), 0, 0, 0)
@@ -141,15 +142,19 @@ class Client:
 
 
 class Instance(Client):
-    """Starts LeoCAD with its own configuration in a folder, and an X server of its own that draws with software OpenGL."""
+    """Starts LeoCAD with its own configuration in a folder, and an X server of its own that draws with software OpenGL.
 
-    def __init__(self, binary, library, directory, limit=1200, min_free=3, name="leocad-client"):
-        super().__init__("http://127.0.0.1:%d/mcp" % free_port(), limit=limit, name=name)
+    Other programs on the computer can't use its server, because they don't know the token.
+    """
+
+    def __init__(self, binary, library, directory, limit=1200, min_free=3, name="leocad-client", debugger=False):
+        super().__init__("http://127.0.0.1:%d/mcp" % free_port(), secrets.token_hex(32), limit, name)
         self.min_free = min_free
         self.pid = None
-        environment = dict(os.environ, QT_QPA_PLATFORM="xcb", LIBGL_ALWAYS_SOFTWARE="true")
+        # Not on the command line, which all users can see.
+        environment = dict(os.environ, QT_QPA_PLATFORM="xcb", LIBGL_ALWAYS_SOFTWARE="true", LEOCAD_MCP_TOKEN=self.token)
 
-        for variable in ("LEOCAD_MCP_TOKEN", "LEOCAD_LIB", "WAYLAND_DISPLAY"):
+        for variable in ("LEOCAD_LIB", "WAYLAND_DISPLAY"):
             environment.pop(variable, None)
 
         for variable in ("CONFIG", "CACHE", "DATA"):
@@ -159,7 +164,10 @@ class Instance(Client):
         environment["TMPDIR"] = directory
         os.makedirs(environment["XDG_RUNTIME_DIR"], mode=0o700, exist_ok=True)
 
-        command = [sys.executable, os.path.abspath(__file__), "--exec", binary, "--mcp", "--mcp-port", str(self.port)]
+        command = [binary, "--mcp", "--mcp-port", str(self.port)]
+
+        if debugger:
+            command = [sys.executable, os.path.abspath(__file__), "--exec"] + command
 
         if library:
             command += ["-l", library]

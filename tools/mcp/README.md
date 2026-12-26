@@ -34,6 +34,9 @@ tools/mcp/mpd_import.py city.mpd --start build/release/leocad --library library.
 - At the end it compares the number of parts in LeoCAD with the file, and exits with 1 if they are different. `--out` writes the
   time and the memory of each step to a JSON file.
 
+- If the server of LeoCAD has a token, set the `LEOCAD_MCP_TOKEN` environment variable. It's used instead of `--token`, because all users of the
+  computer can see the options in the list of processes. A LeoCAD that a script starts gets a new token for each start, so that no other program can use
+  its server.
 
 ## Building voxels with plates
 
@@ -96,7 +99,8 @@ tools/mcp/bench.py --binary qt6=build/release/leocad --library library.bin --out
 - A phase that takes longer than `--limit` (20 minutes), or leaves less memory free than `--min-free`
   (3 GB), ends LeoCAD and becomes a part of the result.
 - The JSON file has more than the table: memory after each phase and the samples. The samples stop
-  LeoCAD for a moment, use `--no-samples` for exact times.
+  LeoCAD for a moment, use `--no-samples` for exact times. They also need a LeoCAD that all programs of the user can debug, the
+  other scripts never start it like that.
 
 "Until it answers after that" is the time until a `ping` is answered right away again, because LeoCAD updates
 its window after the call. The largest nested project needs about 9 GB of memory for LeoCAD, and about

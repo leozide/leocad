@@ -135,7 +135,7 @@ class LeoCAD(leocad_client.Instance):
     def __init__(self, options, binary, directory):
         self.options = options
         self.samples = []
-        super().__init__(binary, options.library, directory, limit=options.limit, min_free=options.min_free, name="bench")
+        super().__init__(binary, options.library, directory, limit=options.limit, min_free=options.min_free, name="bench", debugger=options.samples)
 
     def timed_request(self, name, method, params, deadline):
         done = threading.Event()

@@ -2,14 +2,18 @@
 """Tests of the scripts in tools/mcp that don't need LeoCAD."""
 
 import argparse
+import contextlib
+import io
 import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools", "mcp"))
 sys.dont_write_bytecode = True
 
+import leocad_client
 import mpd_import
 from leocad_client import ToolError
 
@@ -106,6 +110,41 @@ class ImportTest(unittest.TestCase):
 
         with self.assertRaisesRegex(ToolError, "contains itself"):
             mpd_import.sort_sections(self.scan(text)[0])
+
+
+class InstanceTest(unittest.TestCase):
+    def start(self, **options):
+        """Returns the client, and the command and the environment that it would start LeoCAD with."""
+        with tempfile.TemporaryDirectory() as directory, mock.patch.dict(os.environ, {"LEOCAD_MCP_TOKEN": "outside"}), \
+                mock.patch("subprocess.Popen") as popen, mock.patch.object(leocad_client.Instance, "wait_until_ready", return_value=0), \
+                mock.patch.object(leocad_client.Instance, "watch_memory"):
+            instance = leocad_client.Instance("leocad", None, directory, **options)
+            instance.log.close()
+
+        return instance, popen.call_args[0][0], popen.call_args[1]["env"]
+
+    def test_token(self):
+        """Other users of the computer can connect to the port, but they can't see the environment."""
+        instance, command, environment = self.start()
+        self.assertGreaterEqual(len(instance.token or ""), 32)
+        self.assertNotIn(instance.token, " ".join(command))
+        self.assertEqual(environment["LEOCAD_MCP_TOKEN"], instance.token)
+        self.assertNotEqual(self.start()[0].token, instance.token)
+
+    def test_debugger(self):
+        self.assertNotIn("--exec", self.start()[1])
+        self.assertIn("--exec", self.start(debugger=True)[1])
+
+    def test_import_token(self):
+        for environment, expected in (({"LEOCAD_MCP_TOKEN": "variable"}, "variable"), ({}, "option")):
+            with mock.patch.dict(os.environ, environment), mock.patch.object(sys, "argv", ["mpd_import.py", "a.mpd", "--token", "option"]), \
+                    mock.patch.object(leocad_client, "Client", side_effect=ToolError("stop")) as client, contextlib.redirect_stderr(io.StringIO()):
+                if not environment:
+                    os.environ.pop("LEOCAD_MCP_TOKEN", None)
+
+                self.assertEqual(mpd_import.main(), 1)
+
+            self.assertEqual(client.call_args[0][1], expected)
 
 
 @unittest.skipUnless(numpy, "needs numpy")

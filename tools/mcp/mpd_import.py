@@ -318,7 +318,7 @@ def parse_arguments():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("file", help="LDraw file to import, the first model in it is the main one")
     parser.add_argument("--url", default=leocad_client.DEFAULT_URL, help="address of the MCP server, default: %(default)s")
-    parser.add_argument("--token", default=os.environ.get("LEOCAD_MCP_TOKEN"), help="token of the server, default: the LEOCAD_MCP_TOKEN environment variable")
+    parser.add_argument("--token", help="token of the server. Others can see it in the list of processes, so better set the LEOCAD_MCP_TOKEN environment variable, which is used instead of this option")
     parser.add_argument("--start", metavar="LEOCAD", help="start this executable with its own configuration and without a window on the screen, and stop it at the end")
     parser.add_argument("--library", help="parts library for --start")
     parser.add_argument("--work", help="folder for the configuration of --start, default: a temporary one")
@@ -359,7 +359,7 @@ def main():
             os.makedirs(work, exist_ok=True)
             client = leocad_client.Instance(options.start, os.path.abspath(options.library) if options.library else None, work, limit=options.limit, name="mpd_import")
         else:
-            client = leocad_client.Client(options.url, options.token, options.limit, "mpd_import")
+            client = leocad_client.Client(options.url, os.environ.get("LEOCAD_MCP_TOKEN") or options.token, options.limit, "mpd_import")
 
             try:
                 client.initialize()

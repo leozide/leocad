@@ -10,7 +10,7 @@ like the pictures of the models in the files, but nobody has compared them with 
 | In the file | In LeoCAD |
 |---|---|
 | Parts, colors, submodels and steps | the same |
-| Names of submodels | the same with `.ldr` at the end, because LeoCAD needs an extension |
+| Names of submodels | the same with `.ldr` at the end, because LeoCAD needs an extension. See below for the ones that change |
 | Custom parts of LDraw lines | models of the project that count as one part |
 | Custom parts that the parts library has, too | the ones of the parts library |
 | Parts with a name that only Studio has, such as `bl_98138pb174.dat` | the part of the parts library that has this BrickLink number, if there is only one |
@@ -25,7 +25,18 @@ Older versions of Studio encrypt their files, all with the same password, which 
 [published on the LDraw wiki](https://wiki.ldraw.org/wiki/Category:BrickLink_Studio). LeoCAD uses it by itself. The newest encrypted file that was tried is from Studio 2.23, and files from 2.24 on aren't encrypted.
 LeoCAD only reads the traditional encryption of ZIP files, which all of them have.
 
-Files can have up to 256 MB, 10,000 entries, 256 MB for each model or part, 512 MB for all of them, and 5,000 custom parts. Nothing in a file is written to the disk, and nothing in it can load other files of your computer.
+Some models get another name, and the message lists them: LeoCAD doesn't tell upper and lower case apart, and finds models by the characters of Western European languages only. So the second one of `Sub` and `sub`
+becomes `sub-2.ldr`, and the second one of two names with the same number of Cyrillic letters gets a number, too. All parts still use the right model. Names that are used twice are different: only the first model of that name is
+imported.
+
+**Limits.** A file can have up to 256 MB and 10,000 entries. The models and parts in it can have up to 256 MB each and 512 MB together, both as they are in the file and as LeoCAD uses them. They can have 10,000 models in each entry,
+5,000 custom parts, 1,000,000 parts (the ones of a submodel count once), 10,000 different parts that LeoCAD doesn't know, 5,000,000 lines, and 10,000 cameras, lights and groups. A larger file is an error and the open project stays
+as it is. A file inside these limits can still need much memory: the worst ones that we could make needed 5.3 GB, and minutes to open. A normal model needs much less, for example 1.1 GB for 95,549 parts. If the memory isn't
+enough to read a file, that is an error, too, but LeoCAD can still end if there isn't enough left to show the model.
+
+**Other files.** Nothing in a file is written to the disk, and opening it doesn't load other files of your computer, only the parts library. When you save the project it becomes an ordinary LDraw file, and LeoCAD looks for the parts of
+such a file in the project, in the parts library, and then in the folder of the file. So a part that LeoCAD doesn't know, for example `roof.ldr`, is loaded from there if there is a file with this name when the saved project is opened.
+Names with a folder, such as `../other/roof.ldr` or `C:\roof.ldr`, are changed to names without one when the `.io` file is opened, and the message lists them, so a saved project never loads files of other folders because of them.
 
 MCP clients can use `open_project` and `import_models`, see [mcp.md](mcp.md#bricklink-studio-files).
 
@@ -42,14 +53,14 @@ BrickLink has other numbers than LDraw for many parts, mostly for printed ones a
 
 1. a file `ldraw2bl.txt` in the folder of the parts library, if you have one, see below.
 2. the keywords of the part in the parts library. About 11,000 of the 25,000 parts have a BrickLink number there.
-3. the table that comes with LeoCAD.
+3. the table that comes with LeoCAD. It has parts without a number in the library, and some of its numbers come from what BrickLink Studio writes in its files.
 4. the same places for the part that replaced it, if the part was moved to another number.
 
 If there is none, the list has the LDraw number. For ordinary parts it's nearly always the same one.
 
 A single sticker is exported as the sheet that it's on, once for all of its stickers.
 
-The left and the right leg of a minifigure with a print often share a number for the complete pair, so the list has two pairs. Change the quantity after the upload.
+The left and the right leg of a minifigure with a print often share a number for the hips with both legs. Two legs of the same color are one part in the list then.
 
 ### Colors
 

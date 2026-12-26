@@ -132,8 +132,8 @@ of a `library.bin` to `args`, or set the `LEOCAD_LIB` environment variable.
 | `open_project` | Close the project and open an LDraw or BrickLink Studio file. | project |
 | `save_project` | Save the project. | files |
 | `export` | Export to Wavefront, COLLADA, CSV, POV-Ray, LDraw or a BrickLink Wanted List. | files |
-| `set_active_model` | Show another model of the project. | view |
-| `add_model` | Add an empty model, can't be undone. | model |
+| `set_active_model` | Show another model of the project. LeoCAD keeps the last 10 tabs that this tool and `add_model` opened. | view |
+| `add_model` | Add an empty model and show it, can't be undone. | model |
 | `put_model` | Create or replace a model from LDraw text, can't be undone. | model |
 | `import_models` | Add the models of a file to the project, can't be undone. | model |
 | `edit_model` | Add, move, rotate, mirror, change, remove, group and ungroup pieces. | model |
@@ -205,10 +205,13 @@ Tell the user what these members of the result have:
 - `custom_parts`: parts that came with the file and are models of the project now. `replaced_custom_parts` has the ones that the parts library has itself, which are used instead.
 - `matched_parts`: parts that were found by their BrickLink number, such as `bl_98138pb174.dat = 98138p2q.dat`. They can be in another place or direction than in Studio.
 - `copied_parts`: parts that the parts library doesn't have. The shape comes from the file, without a print, and is a model of the project.
-- `unknown_parts` and `unknown_colors`: shown as placeholders and in gray.
+- `renamed`: models and unknown parts that have another name in the project than in the file, as `old = new`, because two names are the same for LeoCAD, or because the name is a path or too long.
+- `unknown_parts` and `unknown_colors`: shown as placeholders and in gray. The names are the ones in the file.
 - `studio_version`: the version that saved the file, if the file has it.
 
-Names of submodels in Studio have no extension, so `.ldr` is added to them. `import_models` gives the main model the name of the file.
+Names of submodels in Studio have no extension, so `.ldr` is added to them. `import_models` gives the main model the name of the file, and can't add models with names outside of Latin-1, such as Cyrillic ones; `open_project` can.
+
+The first 100 names are listed in each member. Names with folders never get into the project, by the same rule as for `put_model`.
 
 ### Finding sets
 

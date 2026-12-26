@@ -14,22 +14,24 @@ under a virtual display. Windows, macOS and Qt 5.9 have never been built.
 | Phase 2: large models over MCP | done, reviewed, fixed; Sydney (1.25 M) and Frankfurt (10 M pieces) imported |
 | Renderer for large models | done, reviewed, fixed |
 | Phase 3, package A: building aids | done, reviewed, fixed |
-| Phase 3, package B: exchange and parts | in work (tests, numbers, check, MCP and dialog done; `find_sets`, zip reader and `.io` import to come) |
+| Phase 3, package B: exchange and parts | in work (Wanted List and `find_sets` done; zip reader and `.io` import to come) |
 | Phase 3, package C: instruction maker | not started |
 | Phase 3, package D: render and part designer | not started |
 
-Last full test run (commit 7 of package B): unit 246 passed; integration 908 offscreen (64 skipped, they need native
-OpenGL) and 972 native with the full parts library; process test 22 of 22; tool scripts 22 of 22; Qt 5 and Qt 6 alike.
+Last full test run (`find_sets` of package B): unit 246 passed; integration 904 offscreen (70 skipped, they need native
+OpenGL or the full parts library) and 968 native; process test 22 of 22; tool scripts 22 of 22; Qt 5 and Qt 6 alike.
 
 ### Waiting for the user
 
 - Try the server once with a real MCP client. Only test scripts and curl have talked to it so far.
-- Stud.io `.io` files that are encrypted: may LeoCAD open them with the password that the LDraw wiki
-  publishes? Default until answered: no, such files are refused with a hint to save them again.
 - Rebrickable's terms of use have to be read by a person before its data tables are used (full "which sets
   contain this part", "never made in this colour").
-- One real `.io` file saved by a current Studio, to try the import on.
+- One real `.io` file saved by a current Studio, and one by an older version that encrypts, to try the import on.
 - Upload one exported Wanted List to BrickLink by hand; nothing here proves that BrickLink accepts it.
+
+### Decided by the user
+
+- Encrypted Stud.io `.io` files are opened with the password that the LDraw wiki publishes (2026-12-26).
 
 ### Known open points
 
@@ -142,7 +144,7 @@ Commits 817c0747 to 849bedcf, review fixes 052cd35a to 7c5e1253.
 
 ### 9. Package B: BrickLink export (in work) — 2026-12-26
 
-Commits e45d8720 to the one that adds the dialog. Described in [exchange.md](exchange.md).
+Commits e45d8720 to a3eb2cf1 (Wanted List) and "Find the sets that contain a part". Described in [exchange.md](exchange.md).
 
 - **Export of a Wanted List**: the file had no tests and was wrong for most printed parts. It now uses the BrickLink
   numbers in the keywords of the parts library (11,184 parts have one). Compared for the whole library, 11,289 of
@@ -155,4 +157,7 @@ Commits e45d8720 to the one that adds the dialog. Described in [exchange.md](exc
   problems, so ordinary models aren't nagged about.
 - Not checked: if a part was ever made in a color. That needs the data of Rebrickable.
 - Unverified: nobody has uploaded a list yet, so it isn't known which numbers BrickLink accepts.
-- To come in this step: `find_sets` without network, fixes of the zip reader, import of `.io` files that are not encrypted.
+- **Find Sets with This Part** (Piece menu, context menus, MCP `find_sets`): works without network from the notes in the
+  parts library. 12,803 of 24,735 parts have some, 9,816 of them printed parts and stickers. Ordinary bricks have none,
+  and the window and the tool say so instead of answering "no sets". The full answer needs the data of Rebrickable.
+- To come in this step: fixes of the zip reader, import of `.io` files.

@@ -93,10 +93,10 @@ lcMcpCommands::lcMcpCommands()
 	mCommands.push_back(lcMcpCommand{ "check_model", "Check model",
 		"Find mistakes that make a model impossible to build, also inside of its submodels: pairs of parts that overlap, and loose parts that no connection holds. "
 		"Parts are held if studs or other connections lead from them to the ground. Many parts have no connection data, what these hold is counted as not checked instead of loose. "
-		"Doesn't find parts that are too weak or impossible to put in place.",
+		"Doesn't find parts that are too weak or impossible to put in place. Not all parts were looked at if the result says that complete is false.",
 		lcMcpMakeSchema(QJsonObject{
 			{ "model", ModelProperty },
-			{ "limit", QJsonObject{ { "type", "integer" }, { "minimum", 0 }, { "maximum", LC_MCP_CHECK_MAX_LIMIT }, { "description", QString::fromLatin1("Maximum number of results of each type to return, the counts are always complete. Default: %1.").arg(LC_MCP_CHECK_DEFAULT_LIMIT) } } },
+			{ "limit", QJsonObject{ { "type", "integer" }, { "minimum", 0 }, { "maximum", LC_MCP_CHECK_MAX_LIMIT }, { "description", QString::fromLatin1("Maximum number of results of each type to return, the counts include all of them. Default: %1.").arg(LC_MCP_CHECK_DEFAULT_LIMIT) } } },
 			{ "ground", QJsonObject{ { "type", "number" }, { "minimum", -LC_MCP_MAX_POSITION }, { "maximum", LC_MCP_MAX_POSITION }, { "description", "Level that the model stands on as a y position, everything that reaches down to it is held. Default: the lowest point of the model, use another one if parts of it are deeper than the ground." } } }
 		}),
 		false, false, &lcMcpCommands::CheckModel });
@@ -354,7 +354,15 @@ lcMcpToolResult lcMcpCommands::CallTool(const QString& Name, const QJsonObject& 
 			return lcMcpToolResult::Error(BusyError);
 	}
 
-	return (this->*Command->Handler)(Arguments);
+	try
+	{
+		return (this->*Command->Handler)(Arguments);
+	}
+	catch (const std::bad_alloc&)
+	{
+		// Everything that the tool used is free again, so there is enough memory for the answer.
+		return lcMcpToolResult::Error(QString::fromLatin1("There is not enough memory for this.%1").arg(Command->Mutates ? QLatin1String(" The project can be changed in part, look at it before you go on.") : QLatin1String()));
+	}
 }
 
 // Returns true if a widget needs all mouse events, for example while the user drags something out of it.

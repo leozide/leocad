@@ -19,4 +19,7 @@ private slots:
 	void CheckModelBrokenCopy();
 	void CheckModelInlinePart();
 	void CheckModelResults();
+	void CheckModelPartLimit();
+	void CheckModelCrowded();
+	void CheckModelTimeLimit();
 };

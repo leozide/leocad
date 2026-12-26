@@ -16,6 +16,7 @@ constexpr float lcModelCheckMinCoverage = 0.85f;     // Part of the sides that h
 constexpr float lcModelCheckStudRadius = 6.1f;
 constexpr float lcModelCheckStudHeight = 4.5f;
 constexpr uint32_t lcModelCheckNoParent = UINT32_MAX;
+constexpr size_t lcModelCheckMaxPartOverlaps = 100;  // Of a single part with the ones after it, only parts that are in the same place have more.
 
 lcModelCheck::lcSets::lcSets(size_t Count)
 	: mParents(Count)
@@ -204,10 +205,47 @@ static bool lcModelCheckTriangleIntersectsBox(const lcVector3 (&Points)[3], cons
 	return !IsSeparated(lcCross(Edges[0], Edges[1]));
 }
 
-lcModelCheck::lcModelCheck(const lcModel* Model, size_t MaxResults, std::optional<float> Ground)
-	: mMaxResults(MaxResults)
+lcModelCheck::lcModelCheck(const lcModel* Model, size_t MaxResults, std::optional<float> Ground, qint64 MaxTime)
+	: mMaxResults(MaxResults), mMaxTime(MaxTime)
 {
 	Model->WaitForAssets();
+	mTimer.start();
+
+	try
+	{
+		Check(Model, Ground);
+	}
+	catch (const lcTimeout&)
+	{
+		mStopped = true;
+		mGround = 0.0f;
+		mHoldCounts = {};
+		mLooseGroupCount = 0;
+		mLooseGroups.clear();
+		mUncheckedStuds.clear();
+		mUncheckedTouches.clear();
+	}
+}
+
+lcModelCheck::~lcModelCheck()
+{
+}
+
+// Reading the time takes longer than most of the work between two calls.
+void lcModelCheck::CheckTime()
+{
+	if (++mTimeCounter % 1024 == 0 && mTimer.elapsed() > mMaxTime)
+		throw lcTimeout();
+}
+
+void lcModelCheck::Check(const lcModel* Model, std::optional<float> Ground)
+{
+	const double PartCount = CountParts(Model);
+
+	if (PartCount > MaxParts)
+		return;
+
+	mParts.reserve(static_cast<size_t>(PartCount));
 
 	if (!Model->IsInlinePart())
 		AddModel(Model, lcMatrix44Identity(), lcModelCheckNoParent);
@@ -233,7 +271,7 @@ lcModelCheck::lcModelCheck(const lcModel* Model, size_t MaxResults, std::optiona
 	const lcBoxGrid Grid(std::move(Boxes));
 	lcSets HeldSets(mParts.size());
 
-	Graph.ForEachConnection([&HeldSets](uint32_t First, uint32_t Second) { return HeldSets.Find(First) != HeldSets.Find(Second); },
+	Graph.ForEachConnection([this, &HeldSets](uint32_t First, uint32_t Second) { CheckTime(); return HeldSets.Find(First) != HeldSets.Find(Second); },
 		[&HeldSets](uint32_t First, uint32_t Second) { HeldSets.Join(First, Second); });
 
 	lcSets StudSets = HeldSets;
@@ -243,8 +281,48 @@ lcModelCheck::lcModelCheck(const lcModel* Model, size_t MaxResults, std::optiona
 	FindLooseParts(Grid, Ground, HeldSets, StudSets, TouchSets);
 }
 
-lcModelCheck::~lcModelCheck()
+// Returns the model with the parts of a piece, or null if the piece is a part.
+const lcModel* lcModelCheck::GetSubmodel(const lcPiece* Piece)
 {
+	const lcPieceData* PieceData = Piece->mPieceData.Get();
+	const lcModel* SubModel = nullptr;
+
+	if (PieceData->IsModel())
+		SubModel = PieceData->GetModel();
+	else if (PieceData->IsProject())
+		SubModel = PieceData->GetProject()->GetMainModel();
+
+	return SubModel && !SubModel->IsInlinePart() ? SubModel : nullptr;
+}
+
+double lcModelCheck::CountParts(const lcModel* Model)
+{
+	std::unordered_map<const lcModel*, double> Counts;
+	const std::function<double(const lcModel*)> Count = [&Counts, &Count](const lcModel* Current)
+	{
+		const auto Existing = Counts.find(Current);
+
+		if (Existing != Counts.end())
+			return Existing->second;
+
+		double PartCount = 0.0;
+
+		for (const std::unique_ptr<lcPiece>& Piece : Current->GetPieces())
+		{
+			if (Piece->GetStepHide() != LC_STEP_MAX)
+				continue;
+
+			const lcModel* SubModel = GetSubmodel(Piece.get());
+
+			PartCount += SubModel ? Count(SubModel) : 1.0;
+		}
+
+		Counts.emplace(Current, PartCount);
+
+		return PartCount;
+	};
+
+	return Model->IsInlinePart() ? 0.0 : Count(Model);
 }
 
 void lcModelCheck::AddModel(const lcModel* Model, const lcMatrix44& Transform, uint32_t Parent)
@@ -255,16 +333,11 @@ void lcModelCheck::AddModel(const lcModel* Model, const lcMatrix44& Transform, u
 		if (Piece->GetStepHide() != LC_STEP_MAX)
 			continue;
 
+		CheckTime();
+
 		const lcMatrix44 World = lcMul(Piece->GetWorldMatrix(LC_STEP_MAX), Transform);
-		const lcPieceData* PieceData = Piece->mPieceData.Get();
-		const lcModel* SubModel = nullptr;
 
-		if (PieceData->IsModel())
-			SubModel = PieceData->GetModel();
-		else if (PieceData->IsProject())
-			SubModel = PieceData->GetProject()->GetMainModel();
-
-		if (SubModel && !SubModel->IsInlinePart())
+		if (const lcModel* SubModel = GetSubmodel(Piece.get()))
 		{
 			mSubmodels.push_back({ Piece.get(), Parent });
 			AddModel(SubModel, World, static_cast<uint32_t>(mSubmodels.size() - 1));
@@ -609,6 +682,8 @@ void lcModelCheck::FindOverlaps(const lcBoxGrid& Grid, const lcConnectionGraph& 
 {
 	Grid.ForEachPair([this, &Grid, &Graph, &StudSets, &TouchSets](size_t FirstIndex, size_t SecondIndex)
 	{
+		CheckTime();
+
 		const uint32_t First = static_cast<uint32_t>(FirstIndex);
 		const uint32_t Second = static_cast<uint32_t>(SecondIndex);
 		const lcBoundingBox& FirstBox = Grid.GetBox(First);
@@ -619,7 +694,9 @@ void lcModelCheck::FindOverlaps(const lcBoxGrid& Grid, const lcConnectionGraph& 
 			Shared = std::min(Shared, std::min(FirstBox.Max[Axis], SecondBox.Max[Axis]) - std::max(FirstBox.Min[Axis], SecondBox.Min[Axis]) - 2.0f * lcModelCheckGridMargin);
 
 		// Most parts are next to each other. Boxes around the rotated ones are larger than the parts, so this is also right for them.
-		if (Shared > 0.5f * lcModelCheckOverlapTolerance && AreOverlapping(First, Second, Graph))
+		const bool Overlapping = Shared > 0.5f * lcModelCheckOverlapTolerance && AreOverlapping(First, Second, Graph);
+
+		if (Overlapping)
 		{
 			mOverlapCount++;
 
@@ -628,7 +705,7 @@ void lcModelCheck::FindOverlaps(const lcBoxGrid& Grid, const lcConnectionGraph& 
 		}
 
 		if (mParts[First].Shape->HasReceivers && mParts[Second].Shape->HasReceivers)
-			return;
+			return Overlapping;
 
 		if (StudSets.Find(First) != StudSets.Find(Second) && (HasStudInside(First, Second) || HasStudInside(Second, First)))
 		{
@@ -637,10 +714,16 @@ void lcModelCheck::FindOverlaps(const lcBoxGrid& Grid, const lcConnectionGraph& 
 		}
 
 		if (TouchSets.Find(First) == TouchSets.Find(Second) || Shared < -2.0f * lcModelCheckTouchTolerance)
-			return;
+			return Overlapping;
 
 		if ((mParts[First].AxisAligned && mParts[Second].AxisAligned) || AreTouching(First, Second))
 			TouchSets.Join(First, Second);
+
+		return Overlapping;
+	}, lcModelCheckMaxPartOverlaps, [this](size_t Part)
+	{
+		if (!mCrowdedCount++)
+			mCrowdedPart = static_cast<uint32_t>(Part);
 	});
 }
 
@@ -722,8 +805,14 @@ void lcModelCheck::FindLooseParts(const lcBoxGrid& Grid, std::optional<float> Gr
 
 		Grid.ForEachBox(Grid.GetBox(Part), [this, Part, Set, &Group, &TouchSets](size_t Other)
 		{
-			if (TouchSets.Find(static_cast<uint32_t>(Other)) != Set && AreTouching(Part, static_cast<uint32_t>(Other)))
-				mLooseGroups[Group->second].TouchesOthers = true;
+			CheckTime();
+
+			if (TouchSets.Find(static_cast<uint32_t>(Other)) == Set || !AreTouching(Part, static_cast<uint32_t>(Other)))
+				return true;
+
+			mLooseGroups[Group->second].TouchesOthers = true;
+
+			return false;
 		});
 	}
 }

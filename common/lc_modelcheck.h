@@ -40,9 +40,34 @@ public:
 		float Bottom; // The lowest point of these parts.
 	};
 
-	// Counts everything, but only keeps the first results of each type.
-	lcModelCheck(const lcModel* Model, size_t MaxResults, std::optional<float> Ground);
+	// The check needs about 300 MB for a million parts.
+	static constexpr double MaxParts = 15000000.0;
+
+	// Counts everything, but only keeps the first results of each type. The model can't have more parts than the limit.
+	// Stops after a time in milliseconds, the results are not complete then.
+	lcModelCheck(const lcModel* Model, size_t MaxResults, std::optional<float> Ground, qint64 MaxTime);
 	~lcModelCheck();
+
+	// Number of parts that a check of the model would look at, without adding them. Submodels can be used so often that this is a very large number.
+	static double CountParts(const lcModel* Model);
+
+	// True if there was no time to look at everything. Only the overlaps that were found until then are known, but not what holds the parts.
+	bool IsStopped() const
+	{
+		return mStopped;
+	}
+
+	// Number of parts that overlap so many others that not all of them were counted. What holds these parts can also be wrong.
+	size_t GetCrowdedCount() const
+	{
+		return mCrowdedCount;
+	}
+
+	// One of these parts.
+	uint32_t GetCrowdedPart() const
+	{
+		return mCrowdedPart;
+	}
 
 	size_t GetPartCount() const
 	{
@@ -172,6 +197,14 @@ protected:
 		std::vector<uint32_t> mParents;
 	};
 
+	// Thrown when the time is over.
+	struct lcTimeout
+	{
+	};
+
+	static const lcModel* GetSubmodel(const lcPiece* Piece);
+	void CheckTime();
+	void Check(const lcModel* Model, std::optional<float> Ground);
 	void AddModel(const lcModel* Model, const lcMatrix44& Transform, uint32_t Parent);
 	const lcPartShape* GetShape(const lcPiece* Piece);
 	static void AddStuds(lcPartShape& Shape, const lcPieceData* PieceData);
@@ -185,6 +218,12 @@ protected:
 	void FindLooseParts(const lcBoxGrid& Grid, std::optional<float> Ground, lcSets& HeldSets, lcSets& StudSets, lcSets& TouchSets);
 
 	size_t mMaxResults;
+	qint64 mMaxTime;
+	QElapsedTimer mTimer;
+	uint32_t mTimeCounter = 0;
+	bool mStopped = false;
+	size_t mCrowdedCount = 0;
+	uint32_t mCrowdedPart = 0;
 	std::vector<lcPart> mParts;
 	std::vector<lcSubmodel> mSubmodels;
 	std::map<const lcPieceData*, std::unique_ptr<lcPartShape>> mShapes;

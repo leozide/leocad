@@ -290,3 +290,33 @@ void lcMcpLargeTests::McpImportPaths()
 	Test.Window->CreateWidgets();
 	gApplication->mProject->SetActiveModel(0, true);
 }
+
+void lcMcpLargeTests::McpOutOfMemory()
+{
+	class lcMemoryCommands : public lcMcpCommands
+	{
+	public:
+		lcMemoryCommands()
+		{
+			const auto Handler = static_cast<lcMcpToolResult (lcMcpCommands::*)(const QJsonObject&)>(&lcMemoryCommands::UseAllMemory);
+
+			mCommands.push_back(lcMcpCommand{ "use_memory", "Use memory", "", QJsonObject(), false, false, Handler });
+			mCommands.push_back(lcMcpCommand{ "change_memory", "Change memory", "", QJsonObject(), true, false, Handler });
+		}
+
+		lcMcpToolResult UseAllMemory(const QJsonObject&)
+		{
+			throw std::bad_alloc();
+		}
+	};
+
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load("0 FILE main.ldr\n"));
+
+	lcMemoryCommands Commands;
+	const lcMcpToolResult Result = Commands.CallTool("use_memory", QJsonObject());
+	QVERIFY(!Result.Ok);
+	QCOMPARE(Result.Text, QString("There is not enough memory for this."));
+	QVERIFY(Commands.CallTool("change_memory", QJsonObject()).Text.contains("can be changed in part"));
+	QVERIFY(Commands.CallTool("get_project", QJsonObject()).Ok);
+}

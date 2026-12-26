@@ -12,32 +12,64 @@ public:
 	explicit lcBoxGrid(std::vector<lcBoundingBox> Boxes);
 
 	// Calls a function once with the index of each box that intersects or touches a box, in no particular order.
+	// If the function has a result, false leaves out the remaining boxes.
 	template<typename Function>
 	void ForEachBox(const lcBoundingBox& Box, Function Callback) const
 	{
+		const auto CallbackResult = [&Callback](size_t Index)
+		{
+			if constexpr (std::is_void_v<decltype(Callback(Index))>)
+			{
+				Callback(Index);
+
+				return true;
+			}
+			else
+				return Callback(Index);
+		};
+
 		for (const lcLevel& Level : mLevels)
-			ForEachBox(Level, Box, Callback);
+			if (!ForEachBox(Level, Box, 0, CallbackResult))
+				return;
 	}
 
 	// Calls a function once for each pair of boxes that intersect or touch, the first index is the smaller one.
 	template<typename Function>
 	void ForEachPair(Function Callback) const
 	{
+		ForEachPair([&Callback](size_t First, size_t Second)
+		{
+			Callback(First, Second);
+
+			return false;
+		}, SIZE_MAX, [](size_t) {});
+	}
+
+	// The same for a function that returns true if it found something. All boxes can be in one place, which is too much work for a large
+	// number of them. After a box has the maximum number of results its other pairs are left out, and another function is called with its index.
+	template<typename Function, typename LimitFunction>
+	void ForEachPair(Function Callback, size_t MaxResults, LimitFunction LimitCallback) const
+	{
 		for (size_t LevelIndex = 0; LevelIndex < mLevels.size(); LevelIndex++)
 		{
 			for (uint32_t Index : mLevels[LevelIndex].Boxes)
 			{
-				ForEachBox(mLevels[LevelIndex], mBoxes[Index], [Index, &Callback](size_t Other)
+				size_t ResultCount = 0;
+				const auto PairCallback = [Index, MaxResults, &ResultCount, &Callback](size_t Other)
 				{
-					if (Other > Index)
-						Callback(static_cast<size_t>(Index), Other);
-				});
+					if (Callback(std::min<size_t>(Index, Other), std::max<size_t>(Index, Other)))
+						ResultCount++;
 
-				for (size_t LargerIndex = LevelIndex + 1; LargerIndex < mLevels.size(); LargerIndex++)
-					ForEachBox(mLevels[LargerIndex], mBoxes[Index], [Index, &Callback](size_t Other)
-					{
-						Callback(std::min<size_t>(Index, Other), std::max<size_t>(Index, Other));
-					});
+					return ResultCount < MaxResults;
+				};
+
+				bool Complete = ForEachBox(mLevels[LevelIndex], mBoxes[Index], Index + 1, PairCallback);
+
+				for (size_t LargerIndex = LevelIndex + 1; LargerIndex < mLevels.size() && Complete; LargerIndex++)
+					Complete = ForEachBox(mLevels[LargerIndex], mBoxes[Index], 0, PairCallback);
+
+				if (!Complete)
+					LimitCallback(static_cast<size_t>(Index));
 			}
 		}
 	}
@@ -82,8 +114,9 @@ protected:
 		size_t GetBucket(const lcCell& Cell) const;
 	};
 
+	// Only uses boxes from an index on. Returns false if the function did, which ends the search.
 	template<typename Function>
-	void ForEachBox(const lcLevel& Level, const lcBoundingBox& Box, Function Callback) const
+	bool ForEachBox(const lcLevel& Level, const lcBoundingBox& Box, uint32_t FirstIndex, Function Callback) const
 	{
 		lcCellRange Range = Level.GetCells(Box);
 
@@ -93,16 +126,17 @@ protected:
 			Range.Max[Axis] = std::min(Range.Max[Axis], Level.Cells.Max[Axis]);
 
 			if (Range.Min[Axis] > Range.Max[Axis])
-				return;
+				return true;
 		}
 
+		// The boxes of a level and the ones of a bucket are sorted.
 		if (Range.GetCount() > Level.Boxes.size())
 		{
-			for (uint32_t Index : Level.Boxes)
-				if (Intersect(mBoxes[Index], Box))
-					Callback(static_cast<size_t>(Index));
+			for (auto Entry = std::lower_bound(Level.Boxes.begin(), Level.Boxes.end(), FirstIndex); Entry != Level.Boxes.end(); ++Entry)
+				if (Intersect(mBoxes[*Entry], Box) && !Callback(static_cast<size_t>(*Entry)))
+					return false;
 
-			return;
+			return true;
 		}
 
 		for (int32_t x = Range.Min[0]; x <= Range.Max[0]; x++)
@@ -113,10 +147,11 @@ protected:
 				{
 					const lcCell Cell = { x, y, z };
 					const size_t Bucket = Level.GetBucket(Cell);
+					const auto End = Level.BucketBoxes.begin() + Level.BucketStarts[Bucket + 1];
 
-					for (uint32_t Entry = Level.BucketStarts[Bucket]; Entry < Level.BucketStarts[Bucket + 1]; Entry++)
+					for (auto Entry = std::lower_bound(Level.BucketBoxes.begin() + Level.BucketStarts[Bucket], End, FirstIndex); Entry != End; ++Entry)
 					{
-						const uint32_t Index = Level.BucketBoxes[Entry];
+						const uint32_t Index = *Entry;
 
 						if (!Intersect(mBoxes[Index], Box))
 							continue;
@@ -124,12 +159,14 @@ protected:
 						// Both boxes can cover several cells, and other cells can use the same bucket. Only use the first cell that they share.
 						const lcCell First = Level.GetCells(mBoxes[Index]).Min;
 
-						if (std::max(First[0], Range.Min[0]) == x && std::max(First[1], Range.Min[1]) == y && std::max(First[2], Range.Min[2]) == z)
-							Callback(static_cast<size_t>(Index));
+						if (std::max(First[0], Range.Min[0]) == x && std::max(First[1], Range.Min[1]) == y && std::max(First[2], Range.Min[2]) == z && !Callback(static_cast<size_t>(Index)))
+							return false;
 					}
 				}
 			}
 		}
+
+		return true;
 	}
 
 	void AddLevels(std::vector<uint32_t> Boxes);

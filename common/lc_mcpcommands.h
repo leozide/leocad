@@ -95,4 +95,5 @@ protected:
 	lcMcpToolResult Redo(const QJsonObject& Arguments);
 
 	std::vector<lcMcpCommand> mCommands;
+	qint64 mMaxCheckTime = 300000; // In milliseconds, LeoCAD can't do anything else during a check.
 };

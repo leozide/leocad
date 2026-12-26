@@ -63,15 +63,22 @@ lcMcpToolResult lcMcpCommands::CheckModel(const QJsonObject& Arguments)
 	const size_t Limit = static_cast<size_t>(Arguments.value(QLatin1String("limit")).toInt(LC_MCP_CHECK_DEFAULT_LIMIT));
 	const QJsonValue GroundValue = Arguments.value(QLatin1String("ground"));
 	const std::optional<float> Ground = GroundValue.isDouble() ? std::optional<float>(static_cast<float>(-GroundValue.toDouble())) : std::nullopt;
-	const lcModelCheck Check(Model, Limit, Ground);
+	const double PartCount = lcModelCheck::CountParts(Model);
+
+	if (PartCount > lcModelCheck::MaxParts)
+		return lcMcpToolResult::Error(QString::fromLatin1("%1 has %2 parts with the ones in its submodels, and check_model can only look at %3 at a time because it needs memory for each of them. Check the submodels one by one with the model argument.").arg(Model->GetFileName(), QString::number(PartCount, 'f', 0), QString::number(lcModelCheck::MaxParts, 'f', 0)));
+
+	const lcModelCheck Check(Model, Limit, Ground, mMaxCheckTime);
 	const size_t Loose = Check.GetHoldCount(lcModelCheck::lcHold::Loose);
 	const size_t UncheckedStuds = Check.GetHoldCount(lcModelCheck::lcHold::UncheckedStud);
 	const size_t UncheckedTouches = Check.GetHoldCount(lcModelCheck::lcHold::UncheckedTouch);
-	const bool HoldChecked = Check.HasConnectionData();
+	const bool HoldChecked = Check.HasConnectionData() && !Check.IsStopped();
+	const bool Complete = !Check.IsStopped() && !Check.GetCrowdedCount();
 
 	QString Text = QString::fromLatin1("Model: %1\nParts that were checked, including the ones in submodels: %2\nOverlapping pairs: %3\n").arg(Model->GetFileName(), QString::number(Check.GetPartCount()), QString::number(Check.GetOverlapCount()));
 	QJsonObject Data{
 		{ "model", Model->GetFileName() },
+		{ "complete", Complete },
 		{ "parts", static_cast<double>(Check.GetPartCount()) },
 		{ "not_checked", static_cast<double>(Check.GetSkippedCount()) },
 		{ "overlap_count", static_cast<double>(Check.GetOverlapCount()) },
@@ -86,10 +93,11 @@ lcMcpToolResult lcMcpCommands::CheckModel(const QJsonObject& Arguments)
 
 	if (HoldChecked)
 		Text += QString::fromLatin1("Held by connections: %1\n").arg(Check.GetHoldCount(lcModelCheck::lcHold::Held));
-	else
+	else if (!Check.IsStopped())
 		Text += QLatin1String("Hold not checked: there is no connection data for any of the parts. Only parts that don't touch anything are known to be loose.\n");
 
-	Text += QString::fromLatin1("Loose parts: %1 in %2 groups, with the ground at y = %3\n").arg(QString::number(Loose), QString::number(Check.GetLooseGroupCount()), QString::number(lcMcpRound(-Check.GetGround(), 4)));
+	if (!Check.IsStopped())
+		Text += QString::fromLatin1("Loose parts: %1 in %2 groups, with the ground at y = %3\n").arg(QString::number(Loose), QString::number(Check.GetLooseGroupCount()), QString::number(lcMcpRound(-Check.GetGround(), 4)));
 
 	if (UncheckedStuds + UncheckedTouches)
 		Text += QString::fromLatin1("Hold not checked: %1 parts, because some parts have no connection data. %2 of them have a stud of another part inside or are held by one of these, %3 only touch other parts.\n").arg(QString::number(UncheckedStuds + UncheckedTouches), QString::number(UncheckedStuds), QString::number(UncheckedTouches));
@@ -142,6 +150,17 @@ lcMcpToolResult lcMcpCommands::CheckModel(const QJsonObject& Arguments)
 	Data.insert(QLatin1String("parts_without_connection_data"), QJsonArray::fromStringList(WithoutData));
 
 	QStringList Warnings;
+
+	if (Check.IsStopped())
+		Warnings.append(QString::fromLatin1("the check is not complete, it was stopped after %1 seconds. There can be more overlapping pairs, and it isn't known which parts are loose. Check the submodels one by one with the model argument.").arg(mMaxCheckTime / 1000));
+
+	if (Check.GetCrowdedCount())
+	{
+		QString Part;
+
+		Data.insert(QLatin1String("crowded_part"), lcMcpAddCheckPart(Model, Check, Check.GetCrowdedPart(), Part));
+		Warnings.append(QString::fromLatin1("the check is not complete, there are too many parts in one place. Not all overlapping pairs of %1 parts were counted, and which of these parts are loose can be wrong. One of them is %2").arg(QString::number(Check.GetCrowdedCount()), Part));
+	}
 
 	if (!WithoutData.isEmpty())
 		Warnings.append(QString::fromLatin1("there is no data for the places that studs connect to in %1 types of parts: %2").arg(QString::number(Check.GetPartsWithoutData().size()), WithoutData.join(QLatin1String(", "))));

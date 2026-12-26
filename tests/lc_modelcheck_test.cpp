@@ -487,3 +487,84 @@ void lcModelCheckTests::CheckModelResults()
 	MCP_ERROR(Test.Call("check_model", { { "limit", -1 } }), "limit");
 	QVERIFY(!gApplication->mProject->IsModified());
 }
+
+void lcModelCheckTests::CheckModelPartLimit()
+{
+	// Each model has the one before it ten times.
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load("0 FILE main.ldr\n"));
+
+	for (int Level = 0; Level < 8; Level++)
+	{
+		const QByteArray Part = Level ? "e" + QByteArray::number(Level - 1) + ".ldr" : QByteArray("3024.dat");
+		QByteArray LDraw;
+
+		for (int Index = 0; Index < 10; Index++)
+			LDraw += lcCheckLine(Part.constData(), 0, Level < 3 ? -8 * Index * pow(10, Level) : 0, 0);
+
+		MCP_VERIFY(Test.Call("put_model", { { "name", QString("e%1.ldr").arg(Level) }, { "ldraw", QString::fromLatin1(LDraw) } }));
+	}
+
+	MCP_ERROR(Test.Call("check_model", { { "model", "e7.ldr" } }), "e7.ldr has 100000000 parts with the ones in its submodels, and check_model can only look at 15000000 at a time");
+	QCOMPARE(Test.Call("check_model", { { "model", "e2.ldr" } }).Data.toObject()["held"].toInt(), 1000);
+}
+
+void lcModelCheckTests::CheckModelCrowded()
+{
+	// 20000 bricks in one place, and a wall next to it with a brick that is there twice.
+	const QByteArray Lines = lcCheckLine("3001.dat", 0, -24, 0).repeated(100);
+	const QByteArray Copies = lcCheckLine("bricks.ldr", 0, 0, 0).repeated(200);
+
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load("0 FILE main.ldr\n" + Copies + lcCheckLine("wall.ldr", 1000, 0, 0) + "0 FILE bricks.ldr\n" + Lines + "0 FILE wall.ldr\n" + lcCheckWall(3, 3) + lcCheckLine("3001.dat", 0, -24, 0)));
+
+	QElapsedTimer Timer;
+	Timer.start();
+
+	const lcMcpToolResult Result = Test.Call("check_model");
+	QVERIFY2(Result.Ok, qPrintable(Result.Text));
+
+	const QJsonObject Data = Result.Data.toObject();
+	QCOMPARE(Data["parts"].toInt(), 20010);
+	QCOMPARE(Data["complete"], QJsonValue(false));
+	QCOMPARE(Data["crowded_part"].toObject()["model"].toString(), QString("bricks.ldr"));
+	QCOMPARE(Data["loose_count"].toInt(), 0);
+	QVERIFY(Data["overlap_count"].toInt() > 1000000);
+	QVERIFY2(Result.Text.contains("too many parts in one place"), qPrintable(Result.Text));
+
+	// Looking at all pairs would take minutes.
+	QVERIFY2(Timer.elapsed() < 30000, qPrintable(QString::number(Timer.elapsed())));
+
+	// Everything is counted if there are only some of them.
+	const QJsonObject Few = Test.Call("check_model", { { "model", "bricks.ldr" } }).Data.toObject();
+	QCOMPARE(Few["overlap_count"].toInt(), 100 * 99 / 2);
+	QCOMPARE(Few["complete"], QJsonValue(true));
+}
+
+void lcModelCheckTests::CheckModelTimeLimit()
+{
+	struct lcFastCommands : public lcMcpCommands
+	{
+		explicit lcFastCommands(qint64 MaxTime)
+		{
+			mMaxCheckTime = MaxTime;
+		}
+	};
+
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load("0 FILE main.ldr\n" + lcCheckWall(50, 50) + lcCheckWall(50, 50)));
+
+	const lcMcpToolResult Result = lcFastCommands(-1).CallTool("check_model", QJsonObject());
+	QVERIFY2(Result.Ok, qPrintable(Result.Text));
+	QVERIFY2(Result.Text.contains("the check is not complete, it was stopped after"), qPrintable(Result.Text));
+	QVERIFY(!Result.Text.contains("Loose parts"));
+
+	const QJsonObject Data = Result.Data.toObject();
+	QCOMPARE(Data["complete"], QJsonValue(false));
+	QCOMPARE(Data["hold_checked"], QJsonValue(false));
+	QCOMPARE(Data["held"].toInt() + Data["loose_count"].toInt() + Data["hold_not_checked"].toInt(), 0);
+
+	const QJsonObject Complete = lcFastCommands(100000).CallTool("check_model", QJsonObject()).Data.toObject();
+	QCOMPARE(Complete["complete"], QJsonValue(true));
+	QVERIFY(Complete["overlap_count"].toInt() >= 2500);
+}

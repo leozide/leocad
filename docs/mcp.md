@@ -183,6 +183,11 @@ each type with their id, the submodels that lead to them and their position in t
 - It doesn't find parts inside of the hollow side of another part or in the space between the polygons of a slope, studs
   that are blocked by a wall, and models that are too weak or can't be put together in any order. Flexible parts and parts that are
   missing from the library are left out.
+- **Limits**: a model can have up to 15 million parts, because the check needs about 300 MB of memory for each million. It fails with the
+  number of parts if there are more, check the submodels one by one then. LeoCAD can't do anything else during a check, so it stops after 5 minutes: `complete`
+  is `false` then, there can be more overlaps than the ones that were counted, and nothing is known about loose parts. 10 million parts took 42 seconds.
+- If a part overlaps 100 others, the rest of its pairs is left out, because the work for thousands of parts in one place would have no end. `complete`
+  is also `false` then, and `crowded_part` is one of these parts. The parts in other places are checked as always.
 - It can report parts that are fine: overlaps of clips, bars, hinges and pins that have no connection data and are inside of each other, and
   loose parts that only such a connection holds if both parts have data for their studs.
 - Pieces that a later step hides are left out, because they are only there during building.
@@ -248,6 +253,8 @@ They show these pieces in a default color.
 - The timeline shows 10,000 steps, its last item has the pieces of all later ones. The
   other commands for steps work for all of them.
 - Positions can have values up to 10,000,000.
+- If there is not enough memory for a tool it fails with a message, and LeoCAD goes on. The system can still end LeoCAD if it promises more
+  memory than it has, as Linux does by default.
 - Tools run one at a time, no matter how many clients are connected.
 - While a dialog is open all tools fail with a message that says so. The tools that
   change something also fail while you drag something or have a menu open.

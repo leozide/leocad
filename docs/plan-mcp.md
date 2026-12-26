@@ -34,6 +34,31 @@ Open from phase 1: a real MCP client has never talked to it (step 3, waits for t
 press held still outside the 3D view frees the busy guard after 10 s; translations (`.ts`) not updated, on
 purpose; Windows, macOS and Qt 5.9 never built.
 
+**Phase 2 is done and committed** (2026-12-26; 31 commits after the plan commit, HEAD 5bdcc083): benchmark,
+piece container `lcPieceList` with binary search and id map (flat 200,000 pieces open in 7.4 s, was 90 s),
+`import_models`, `tools/mcp/mpd_import.py`, `check_model` (core classes `lcModelCheck`, `lcConnectionGraph`,
+`lcBoxGrid`), `tools/mcp/voxels2mpd.py`, `tools/mcp/grid_check.py`, snapshot option for edge lines, two
+reviews and their fixes. Final runs, Qt 5 and Qt 6 alike: unit 236; integration 710 offscreen (10 skipped)
+and 720 native; process 22 of 22; tools 22 of 22.
+
+Acceptance runs (numbers in `tools/mcp/README.md`, pictures in `build/frankfurt/results`):
+- Sydney: 1,250,000 pieces in, saved, reopened, both Qt versions.
+- **Frankfurt: 10,000,000 pieces in 5,107 models**, in over MCP in about 4 minutes, saved (479 MB), reopened
+  with the same count, both Qt versions; part lines identical to the export; 0 overlaps; one field read
+  back by GlowBricks without loss; pictures in full colour with the edge option.
+- **Not met: shown in acceptable time.** With software OpenGL a frame of 10 M pieces takes over a minute
+  (`lcScene::DrawOpaqueMeshes`, sort in `lcScene::End`), about 16 minutes from open until LeoCAD answers.
+  Needs a renderer change (batching per submodel, culling, no redraw during import): **waits for the user's
+  decision**, after one measurement on a real graphics card.
+- Weak spot: the connection data has nothing for the underside of most plates, so `check_model` reports
+  "hold not checked" for most pieces of a plate model; the grid check script covers that gap.
+
+Open small finds: `get_snapshot` has no limit for huge part counts; `edit_model` can nest deeper than the
+250 levels the other tools allow; chains of external files load recursively; selection of thousands of
+pieces and `RemoveEmptyGroups` are slow (timeline update, groups times pieces).
+
+**Now: phase 3, package A** (design step first).
+
 ### Next steps, in order
 
 1. **Finish the fix pass (Opus).** Its own list is in

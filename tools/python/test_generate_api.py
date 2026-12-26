@@ -101,9 +101,11 @@ class GenerateApiTest(unittest.TestCase):
                 self.assertTrue(ast.get_docstring(method), label)
                 if member["members"][method.name]["kind"] == "property":
                     writable = label in {
-                        "Camera.name", "Light.name", "Piece.color",
+                        "Camera.name", "Camera.position", "Camera.target", "Camera.up",
+                        "Camera.fov_degrees", "Camera.near_plane", "Camera.far_plane",
+                        "Camera.orthographic", "Light.name", "Piece.color",
                         "Model.name", "Model.current_step",
-                        "Piece.id", "Piece.part_id", "Piece.step_show", "Piece.step_hide",
+                        "Piece.part_id", "Piece.step_show", "Piece.step_hide",
                         "Piece.position", "Piece.rotation", "Piece.rotation_matrix", "Piece.transform",
                         "Camera.selected", "Camera.focused", "Light.selected", "Light.focused",
                         "Piece.selected", "Piece.focused", "Model.selection",
@@ -122,8 +124,8 @@ class GenerateApiTest(unittest.TestCase):
                     self.assertEqual(ast.unparse(method.args.args[1].annotation), expected)
                     self.assertEqual(ast.unparse(method.returns), "None")
 
-        self.assertEqual(stub.count(".setter"), 20)
-        self.assertEqual(reference.count("Read/write ·"), 20)
+        self.assertEqual(stub.count(".setter"), 26)
+        self.assertEqual(reference.count("Read/write ·"), 26)
         self.assertIn("def edit(\n        self,\n        label: str,\n        *,\n        add_keys: bool | None = None,\n    ) -> AbstractContextManager[None]:", stub)
 
         for text in (

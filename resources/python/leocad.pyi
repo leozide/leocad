@@ -421,20 +421,60 @@ class Camera:
     def position(self) -> _Vector3:
         """Model-local camera position (x, y, z) in LDraw units, with positive Z up."""
 
+    @position.setter
+    def position(self, value: _Vector3) -> None:
+        """Model-local camera position (x, y, z) in LDraw units, with positive Z up."""
+
     @property
     def target(self) -> _Vector3:
         """Model-local point the camera looks at, in LDraw units."""
 
+    @target.setter
+    def target(self, value: _Vector3) -> None:
+        """Model-local point the camera looks at, in LDraw units."""
+
     @property
     def up(self) -> _Vector3:
-        """Camera up direction as a model-local (x, y, z) vector."""
+        """Model-local up direction. The view uses a fallback axis for a zero or
+        parallel up direction.
+        """
+
+    @up.setter
+    def up(self, value: _Vector3) -> None:
+        """Model-local up direction. The view uses a fallback axis for a zero or
+        parallel up direction.
+        """
 
     @property
     def fov_degrees(self) -> float:
-        """Vertical field of view in degrees."""
+        """Vertical field of view in degrees, from 0.1 to 179.9."""
+
+    @fov_degrees.setter
+    def fov_degrees(self, value: float) -> None:
+        """Vertical field of view in degrees, from 0.1 to 179.9."""
+
+    @property
+    def near_plane(self) -> float:
+        """Near clipping distance in LDraw units, at least 0.1."""
+
+    @near_plane.setter
+    def near_plane(self, value: float) -> None:
+        """Near clipping distance in LDraw units, at least 0.1."""
+
+    @property
+    def far_plane(self) -> float:
+        """Far clipping distance in LDraw units, at least 0.1."""
+
+    @far_plane.setter
+    def far_plane(self, value: float) -> None:
+        """Far clipping distance in LDraw units, at least 0.1."""
 
     @property
     def orthographic(self) -> bool:
+        """True for orthographic projection and False for perspective."""
+
+    @orthographic.setter
+    def orthographic(self, value: bool) -> None:
         """True for orthographic projection and False for perspective."""
 
 
@@ -472,27 +512,15 @@ class Piece:
         """
 
     @property
-    def id(self) -> str:
-        """LDraw part identifier or submodel filename. Replaces the part in place,
-        preserving this handle.
-        """
-
-    @id.setter
-    def id(self, value: str) -> None:
-        """LDraw part identifier or submodel filename. Replaces the part in place,
-        preserving this handle.
-        """
-
-    @property
     def part_id(self) -> str:
-        """Alias for id. Assign an LDraw part identifier or a submodel filename from
-        this file.
+        """LDraw part identifier or submodel filename from this file. Replacement
+        preserves the placement handle.
         """
 
     @part_id.setter
     def part_id(self, value: str) -> None:
-        """Alias for id. Assign an LDraw part identifier or a submodel filename from
-        this file.
+        """LDraw part identifier or submodel filename from this file. Replacement
+        preserves the placement handle.
         """
 
     @property

@@ -31,6 +31,7 @@ enum class lcFindReplaceAction
 };
 
 enum class lcCameraProjection;
+enum lcCameraSection : quint32;
 struct lcSetInventoryItem;
 struct lcFindReplaceParams;
 struct lcModelHistoryEditState;
@@ -486,6 +487,7 @@ public:
 	void BeginPropertyEdit(lcObjectPropertyId PropertyId, uint32_t ObjectId);
 	void EndPropertyEdit(lcObjectPropertyId PropertyId, bool Accept);
 
+	lcResult<void> SetCameraVector(lcCamera& Camera, lcCameraSection Section, const lcVector3& Value);
 	void SetCameraProjection(lcCamera* Camera, lcCameraProjection CameraProjection);
 
 	void ShowPropertiesDialog();

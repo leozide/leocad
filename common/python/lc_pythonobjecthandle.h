@@ -109,3 +109,47 @@ inline lcPythonVector3 lcPythonVector(const lcVector3& Vector)
 {
 	return pybind11::make_tuple(Vector.x, Vector.y, Vector.z);
 }
+
+inline float lcPythonReadFloat(pybind11::handle Value)
+{
+	if (PyBool_Check(Value.ptr()) || (!PyFloat_Check(Value.ptr()) && !PyLong_Check(Value.ptr())))
+		throw pybind11::type_error("Expected a number.");
+
+	const double Number = PyFloat_AsDouble(Value.ptr());
+
+	if (PyErr_Occurred())
+		throw pybind11::error_already_set();
+
+	if (!std::isfinite(Number) || std::abs(Number) > std::numeric_limits<float>::max())
+		throw pybind11::value_error("Expected a finite single-precision number.");
+
+	return static_cast<float>(Number);
+}
+
+inline pybind11::tuple lcPythonComponents(pybind11::handle Value, size_t Count)
+{
+	if (!PyTuple_Check(Value.ptr()) && !PyList_Check(Value.ptr()))
+		throw pybind11::type_error("Expected a tuple or list.");
+
+	pybind11::tuple Components = pybind11::reinterpret_steal<pybind11::tuple>(PySequence_Tuple(Value.ptr()));
+
+	if (!Components)
+		throw pybind11::error_already_set();
+
+	if (Components.size() != Count)
+		throw pybind11::value_error("Incorrect number of components.");
+
+	return Components;
+}
+
+template<typename T>
+T lcPythonReadVector(pybind11::handle Value, int Count)
+{
+	const pybind11::tuple Components = lcPythonComponents(Value, Count);
+	T Vector;
+
+	for (int Index = 0; Index < Count; Index++)
+		Vector[Index] = lcPythonReadFloat(Components[Index]);
+
+	return Vector;
+}

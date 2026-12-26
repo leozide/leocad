@@ -146,9 +146,7 @@ def check_scene():
     assert light.name == "Key light"
     for collection in (child.pieces, child.cameras, child.lights):
         assert isinstance(collection, tuple)
-    assert pieces[0].part_id == pieces[0].id
-    with check.assertRaises(AttributeError):
-        camera.fov_degrees = 25
+    assert not hasattr(pieces[0], "id")
     with check.assertRaises(AttributeError):
         light.position = (0, 0, 0)
     check_worker(
@@ -206,9 +204,68 @@ def check_model_writes():
     assert main.pieces[-1].part_id == child.name == "B.ldr"
 
 
+def check_camera_writes():
+    check_worker(lambda: setattr(camera, "position", (0, 0, 0)),
+                 lambda: setattr(camera, "fov_degrees", 45),
+                 lambda: setattr(camera, "orthographic", False))
+    with File(document.path) as file:
+        model = file.models[1]
+        cam = model.cameras[0]
+        model.current_step = 3
+        for prop, value in (("orthographic", 1), ("fov_degrees", True),
+                            ("near_plane", "1"), ("target", (0, False, 0))):
+            with check.assertRaises(TypeError):
+                setattr(cam, prop, value)
+        for prop, value in (
+            ("target", (1, 2)), ("up", (float("inf"), 0, 0)),
+            ("position", (0, float("nan"), 0)), ("fov_degrees", 0),
+            ("fov_degrees", 180), ("near_plane", 0),
+            ("far_plane", 0), ("far_plane", float("inf")),
+        ):
+            with check.assertRaises(ValueError):
+                setattr(cam, prop, value)
+        assert not file.modified
+
+        with check.assertRaises(ValueError):
+            with model.edit("Cancel camera edit", add_keys=True):
+                cam.position = cam.target
+                cam.up = (0, 0, 0)
+                cam.orthographic = False
+                cam.near_plane = 5
+                cam.far_plane = 5
+                assert cam.position == cam.target and cam.up == (0, 0, 0)
+                assert cam.near_plane == cam.far_plane == 5
+                cam.fov_degrees = 0
+        assert cam.position == (30, -200, 100) and cam.orthographic
+        assert cam.near_plane == 25 and not file.modified
+
+        model.set_selection([model.pieces[0]], focus=model.pieces[0])
+        with model.edit("Frame camera", add_keys=True):
+            cam.position = [40, -100, 30]
+            cam.target = (40, 0, 0)
+            cam.up = (2, 0, 0)
+            cam.fov_degrees = 55
+            cam.near_plane = 2
+            cam.far_plane = 10000
+            cam.orthographic = False
+        assert model.focus == model.pieces[0] and not cam.selected
+        assert model.pieces[0].position == (30, 0, 0)
+        assert file.save_as(Path(document.path).with_name("camera-edits.mpd"))
+        with File(file.path) as copy:
+            saved = copy.models[1]
+            view = saved.cameras[0]
+            saved.current_step = 2
+            assert view.position == (30, -200, 100) and view.target == (30, 0, 0)
+            assert view.fov_degrees == 55 and not view.orthographic
+            assert (view.near_plane, view.far_plane) == (2, 10000)
+            saved.current_step = 3
+            assert view.position == (40, -100, 30) and view.target == (40, 0, 0)
+            assert view.up == (1, 0, 0)
+
+
 def check_piece_writes():
     check_worker(
-        lambda: setattr(rotated, "id", "3002.dat"),
+        lambda: setattr(rotated, "part_id", "3002.dat"),
         lambda: setattr(rotated, "step_show", 2),
         lambda: setattr(rotated, "step_hide", 3),
         lambda: setattr(rotated, "rotation", (0, 0, 90)),
@@ -222,16 +279,16 @@ def check_piece_writes():
         reference = parent.pieces[-1]
         with check.assertRaises(RuntimeError):
             with parent.edit("Abort reference replacement"):
-                reference.id = "3001.dat"
+                reference.part_id = "3001.dat"
                 with check.assertRaises(ValueError):
-                    part.id = parent.name
+                    part.part_id = parent.name
                 with model.edit("Temporary reference"):
-                    part.id = other.name
+                    part.part_id = other.name
                     with check.assertRaises(ValueError):
-                        other.pieces[0].id = parent.name
+                        other.pieces[0].part_id = parent.name
                     raise RuntimeError()
-        assert parent.pieces[-1] == reference and reference.id == model.name
-        assert part.id == "3002.dat" and not file.modified
+        assert parent.pieces[-1] == reference and reference.part_id == model.name
+        assert part.part_id == "3002.dat" and not file.modified
 
         for piece, angle in ((parent.pieces[0], 450), (other.pieces[0], 360)):
             transform = piece.transform
@@ -243,13 +300,13 @@ def check_piece_writes():
             other.pieces[0].step_show = 1
         assert not file.modified
 
-        assert part.id == part.part_id == "3002.dat"
+        assert part.part_id == "3002.dat"
         assert part.step_show == 1 and part.step_hide is None
         for value in ("", "missing-xyz.dat", "Main.ldr", "B.ldr", "x" * 256):
             with check.assertRaises(ValueError):
-                part.id = value
+                part.part_id = value
         for prop, value in (
-            ("id", 3001), ("step_show", False), ("step_hide", 1.5),
+            ("part_id", 3001), ("step_show", False), ("step_hide", 1.5),
             ("position", (1, 2, True)), ("rotation", "xyz"),
             ("transform", None),
         ):
@@ -276,10 +333,10 @@ def check_piece_writes():
         model.set_selection([part], focus=part)
         with check.assertRaises(RuntimeError):
             with model.edit("Rollback", add_keys=True):
-                part.id = other.name
+                part.part_id = other.name
                 assert part.part_id == other.name
                 with check.assertRaises(ValueError):
-                    other.pieces[0].id = model.name
+                    other.pieces[0].part_id = model.name
                 part.position = [11, 12, 13]
                 part.rotation = (15, 30, 45)
                 for angle, expected in zip(part.rotation, (15, 30, 45)):
@@ -293,7 +350,7 @@ def check_piece_writes():
                 raise RuntimeError()
         assert model.pieces == (part, second) and model.focus == part
         assert tuple(model.selection) == (part,)
-        assert part.id == "3002.dat" and part.transform == original
+        assert part.part_id == "3002.dat" and part.transform == original
         assert part.step_show == 1 and not file.modified
         part.rotation_matrix = ((-1, 0, 0), (0, 1, 0), (0, 0, 1))
         assert part.transform[0][0] == -1 and part.position == (10, 0, 0)
@@ -314,7 +371,7 @@ def check_piece_writes():
             part.transform = rotated.transform
             part.position = (25, -5, 8)
         assert part == model.pieces[-1] and model.focus == part
-        assert part.id == "3001.dat" and part.color == 4
+        assert part.part_id == "3001.dat" and part.color == 4
         assert part.rotation == (0, 0, 90)
         assert part.position == (25, -5, 8)
         model.current_step = 4
@@ -325,7 +382,7 @@ def check_piece_writes():
         with File(file.path) as copy:
             saved = copy.models[1]
             brick = saved.pieces[-1]
-            assert brick.id == "3001.dat" and brick.color == 4
+            assert brick.part_id == "3001.dat" and brick.color == 4
             assert brick.step_show == 2 and brick.step_hide == 5
             for step, position, yaw in (
                 (1, (10, 0, 0), 0), (2, (30, 0, 0), 90),
@@ -776,7 +833,7 @@ def check_background_edits():
         stale = saved.pieces[0]
         context = saved.edit("expired")
     for prop, value in (
-        ("color", 4), ("id", "3001.dat"), ("step_show", 1),
+        ("color", 4), ("part_id", "3001.dat"), ("step_show", 1),
         ("step_hide", None), ("position", (0, 0, 0)),
         ("rotation", (0, 0, 0)), ("transform", rotated.transform),
     ):

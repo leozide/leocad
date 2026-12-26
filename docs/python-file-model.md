@@ -4,7 +4,7 @@ The built-in `leocad` module lets a script keep several documents open.
 One file is displayed in the window. Its tabs select models within that
 file. Background files stay outside the window. File operations and Python
 code run on the application thread. You can rename models, change steps,
-edit piece properties and rename cameras and lights.
+edit piece and camera properties and rename lights.
 
 ## Editor setup and runtime help
 
@@ -205,7 +205,7 @@ if document is not None:
 
 | Member | Result |
 | --- | --- |
-| `piece.id`, `piece.part_id` | Two names for the same LDraw part identifier or submodel filename. Repeated placements can share it. |
+| `piece.part_id` | LDraw part identifier or submodel filename. Repeated placements can share it. |
 | `piece.step_show` | First visible step, starting at 1 |
 | `piece.step_hide` | First hidden step, or `None` for no hide step |
 | `piece.color` | LDraw color code from `GetColorCode()`, including 16 for inherited color. Internal palette indices stay private. |
@@ -216,6 +216,7 @@ if document is not None:
 | `camera.name`, `light.name` | Object name |
 | `camera.target`, `camera.up` | Target point and up direction as three floats each |
 | `camera.fov_degrees`, `camera.orthographic` | Vertical field of view in degrees and a Boolean projection flag |
+| `camera.near_plane`, `camera.far_plane` | Near and far clipping distances in LDraw units |
 | `light.type` | One of `"point"`, `"spot"`, `"directional"` or `"area"`, independent of UI language |
 | `light.color` | Red, green and blue components as three floats |
 
@@ -256,7 +257,7 @@ pitch of 90 degrees.
 ```python
 piece = model.pieces[0]
 with model.edit("Place blue brick", add_keys=False):
-    piece.id = "3001.dat"
+    piece.part_id = "3001.dat"
     piece.color = 1
     piece.step_hide = None
     piece.step_show = 2
@@ -266,7 +267,7 @@ with model.edit("Place blue brick", add_keys=False):
 ```
 
 Assign a known part ID or a submodel filename from the same file to
-`piece.id` or its alias `piece.part_id`. Unknown parts and recursive references
+`piece.part_id`. Unknown parts and recursive references
 raise `ValueError`. Replacement keeps the placement handle, color and transform.
 
 The example shows the brick on steps 2 through 5. A hide step must be later
@@ -279,6 +280,31 @@ operation. The last column must be `(0, 0, 0, 1)`. Both `rotation_matrix` and
 the upper-left block of `transform` accept orthonormal rows, including mirrored
 bases. Scale, shear, nonfinite components and malformed rows are rejected.
 
+### Camera properties
+
+Changes apply to the specified camera and leave the selection alone.
+Assign model-local triples to `position`, `target` and `up` in any order.
+LeoCAD normalizes a new nonzero up direction. If position and target
+coincide, or up is zero or parallel to the view, LeoCAD uses a fallback
+direction for rendering and leaves the camera properties unchanged.
+
+```python
+camera = model.cameras[0]
+with model.edit("Frame assembly"):
+    camera.position = (100, -200, 120)
+    camera.target = (0, 0, 0)
+    camera.up = (0, 0, 1)
+    camera.orthographic = False
+    camera.fov_degrees = 45
+    camera.near_plane = 1
+    camera.far_plane = 10000
+```
+
+The vertical field of view ranges from 0.1 to 179.9 degrees. Each clipping
+distance must be at least 0.1. If the far plane is at or before the near
+plane, LeoCAD uses a farther distance for rendering. Set `orthographic`
+to `True` for an orthographic view or `False` for perspective.
+
 ### Colors and names
 
 Assign an integer LDraw code from the loaded palette to `piece.color`.
@@ -289,7 +315,7 @@ the model. Names and undo labels must be nonempty single lines without
 surrounding whitespace or NUL. Light names cannot contain double quotes.
 These restrictions keep names intact when a saved file is reopened.
 
-Each standalone piece edit or camera or light rename adds one undo entry
+Standalone edits to pieces, cameras and light names each add one undo entry
 to the owning model. Assigning twice to the same property creates two entries.
 If the second write fails, the first remains undoable. Changes to background
 files leave the window and the displayed file's history alone.
@@ -346,12 +372,14 @@ The signature is `model.edit(label, *, add_keys=None)`. Use the context manager
 to make a single undo entry.
 Omitting `add_keys` or passing `None` uses the global setting. Passing `True`
 or `False` applies that policy only to writes in the group and leaves the
-global setting unchanged. Standalone writes use the global setting. Piece
-position and orientation use the owning model's current step. Writing
-`transform` affects both channels. With Add Keys enabled, assigning the
+global setting unchanged. Standalone writes use the global setting.
+
+The owning model's current step applies to camera `position`, `target` and
+`up`, as well as piece position and orientation. Writing `piece.transform`
+affects both piece channels. With Add Keys enabled, assigning the
 current value can insert a missing key. With it disabled, writes update the
 effective key or the unanimated value. Part IDs, colors, show and hide steps,
-and camera and light names stay unkeyed.
+names, projection, field of view and clipping distances stay unkeyed.
 
 This example changes all red pieces in the active model to yellow. The
 [recolor script](../resources/python/recolor.py) leaves saving to you.

@@ -4406,6 +4406,30 @@ void lcModel::SetSelectedPiecesStepHide(lcStep Step)
 	gMainWindow->UpdateSelectedObjects(false);
 }
 
+lcResult<void> lcModel::SetCameraVector(lcCamera& Camera, lcCameraSection Section, const lcVector3& Value)
+{
+	const bool Standalone = !IsEditGroupActive();
+
+	if (Standalone && !BeginEditGroup(std::nullopt))
+		return lcUnexpected(tr("The model already has an edit in progress."));
+
+	const bool AddKeys = GetAddKeysForEdit();
+
+	if (Section == LC_CAMERA_SECTION_POSITION)
+		Camera.SetPosition(Value, mCurrentStep, AddKeys);
+	else if (Section == LC_CAMERA_SECTION_TARGET)
+		Camera.SetTargetPosition(Value, mCurrentStep, AddKeys);
+	else if (Section == LC_CAMERA_SECTION_UPVECTOR)
+		Camera.SetUpVector(Value, mCurrentStep, AddKeys);
+
+	Camera.UpdatePosition(mCurrentStep);
+
+	if (Standalone)
+		EndEditGroup(tr("Move Camera"), true);
+
+	return lcResult<void>();
+}
+
 void lcModel::SetCameraProjection(lcCamera* Camera, lcCameraProjection CameraProjection)
 {
 	if (Camera->GetProjection() == CameraProjection)

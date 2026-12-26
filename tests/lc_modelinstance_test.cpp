@@ -241,6 +241,7 @@ private slots:
 	void DocumentSaveUsesFinalKeyedPose();
 	void StepImagesAndZoomRestoreModelSteps();
 	void StepSceneSampling();
+	void DegenerateCameraMatrices();
 	void OutputZoomSampling();
 	void MoveSelectionToModelPreservesPlacement_data();
 	void MoveSelectionToModelPreservesPlacement();
@@ -5404,6 +5405,51 @@ void lcModelInstanceTests::StepImagesAndZoomRestoreModelSteps()
 	QVERIFY(!Child->SaveStepImages(FailedFrame, false, 0, 64, 2, 2, {}));
 	QVERIFY(!QFile::exists(FailedFrame));
 	CheckSteps();
+}
+
+void lcModelInstanceTests::DegenerateCameraMatrices()
+{
+	const auto Finite = [](const lcMatrix44& Matrix)
+	{
+		for (int Index = 0; Index < 16; Index++)
+			if (!std::isfinite(Matrix.GetFloats()[Index]))
+				return false;
+
+		return true;
+	};
+
+	lcCamera Camera(false);
+	const lcVector3 Eye(40, -100, 30);
+	Camera.SetPosition(Eye, 1, true);
+	Camera.SetTargetPosition(lcVector3(40, -100, 0), 1, true);
+	Camera.SetTargetPosition(Eye, 2, true);
+	Camera.SetUpVector(lcVector3(0, 0, 1), 1, true);
+	Camera.SetUpVector(lcVector3(0, 0, 0), 2, true);
+
+	for (lcCameraProjection Projection : { lcCameraProjection::Perspective, lcCameraProjection::Orthographic })
+	{
+		Camera.SetProjection(Projection);
+
+		for (lcStep Step : { 1u, 2u })
+		{
+			// Parallel up at step 1, coincident eye and target at step 2.
+			Camera.SetFOV(Step == 1 ? 180.0f : 0.0f);
+			Camera.SetNearPlane(10000.0f);
+			Camera.SetFarPlane(Step == 1 ? 10000.0f : 10.0f);
+			const lcCameraHistoryState Original = Camera.GetHistoryState();
+			Camera.UpdatePosition(Step);
+			const lcCameraParameters Parameters = Camera.GetParametersAtStep(Step);
+			QCOMPARE(Camera.GetWorldView(), Parameters.ViewMatrix);
+			QVERIFY(Finite(Parameters.ViewMatrix));
+			QVERIFY(Parameters.OrthoHeight > 0.0f);
+			QVERIFY(Parameters.NearPlane > 0.0f && Parameters.FarPlane > Parameters.NearPlane);
+			QVERIFY(Parameters.Fovy >= lcCamera::MinFOV && Parameters.Fovy <= lcCamera::MaxFOV);
+			const lcMatrix44 Full = Parameters.GetProjectionMatrix(800, 600);
+			QVERIFY(Finite(Full) && !(Full == lcMatrix44Identity()));
+			QVERIFY(Finite(Parameters.GetTileProjectionMatrix(800, 600, 0, 0, 400, 300)));
+			QVERIFY(Camera.GetHistoryState() == Original);
+		}
+	}
 }
 
 void lcModelInstanceTests::StepSceneSampling()

@@ -410,31 +410,43 @@ Name unique among cameras in this model. Assign a nonempty single line without s
 
 ### `Camera.position`
 
-Read-only · `tuple[float, float, float]`
+Read/write · `tuple[float, float, float]`
 
 Model-local camera position (x, y, z) in LDraw units, with positive Z up.
 
 ### `Camera.target`
 
-Read-only · `tuple[float, float, float]`
+Read/write · `tuple[float, float, float]`
 
 Model-local point the camera looks at, in LDraw units.
 
 ### `Camera.up`
 
-Read-only · `tuple[float, float, float]`
+Read/write · `tuple[float, float, float]`
 
-Camera up direction as a model-local (x, y, z) vector.
+Model-local up direction. The view uses a fallback axis for a zero or parallel up direction.
 
 ### `Camera.fov_degrees`
 
-Read-only · `float`
+Read/write · `float`
 
-Vertical field of view in degrees.
+Vertical field of view in degrees, from 0.1 to 179.9.
+
+### `Camera.near_plane`
+
+Read/write · `float`
+
+Near clipping distance in LDraw units, at least 0.1.
+
+### `Camera.far_plane`
+
+Read/write · `float`
+
+Far clipping distance in LDraw units, at least 0.1.
 
 ### `Camera.orthographic`
 
-Read-only · `bool`
+Read/write · `bool`
 
 True for orthographic projection and False for perspective.
 
@@ -464,17 +476,11 @@ Read/write · `bool`
 
 Whether this piece has focus. New focus selects its position. Existing focus keeps its section.
 
-### `Piece.id`
-
-Read/write · `str`
-
-LDraw part identifier or submodel filename. Replaces the part in place, preserving this handle.
-
 ### `Piece.part_id`
 
 Read/write · `str`
 
-Alias for id. Assign an LDraw part identifier or a submodel filename from this file.
+LDraw part identifier or submodel filename from this file. Replacement preserves the placement handle.
 
 ### `Piece.color`
 

@@ -123,49 +123,6 @@ using lcPythonVector4 = pybind11::typing::Tuple<float, float, float, float>;
 using lcPythonMatrix3 = pybind11::typing::Tuple<lcPythonVector3, lcPythonVector3, lcPythonVector3>;
 using lcPythonMatrix4 = pybind11::typing::Tuple<lcPythonVector4, lcPythonVector4, lcPythonVector4, lcPythonVector4>;
 
-static pybind11::tuple lcPythonComponents(pybind11::handle Value, size_t Count)
-{
-	if (!PyTuple_Check(Value.ptr()) && !PyList_Check(Value.ptr()))
-		throw pybind11::type_error("Expected a tuple or list.");
-
-	pybind11::tuple Components = pybind11::reinterpret_steal<pybind11::tuple>(PySequence_Tuple(Value.ptr()));
-
-	if (!Components)
-		throw pybind11::error_already_set();
-
-	if (Components.size() != Count)
-		throw pybind11::value_error("Incorrect number of components.");
-
-	return Components;
-}
-
-template<typename T>
-static T lcPythonReadVector(pybind11::handle Value, int Count)
-{
-	const pybind11::tuple Components = lcPythonComponents(Value, Count);
-	T Vector;
-
-	for (int Index = 0; Index < Count; Index++)
-	{
-		pybind11::handle Number = Components[Index];
-
-		if (PyBool_Check(Number.ptr()) || (!PyFloat_Check(Number.ptr()) && !PyLong_Check(Number.ptr())))
-			throw pybind11::type_error("Expected numeric components.");
-
-		const double Component = PyFloat_AsDouble(Number.ptr());
-
-		if (PyErr_Occurred())
-			throw pybind11::error_already_set();
-
-		if (!std::isfinite(Component) || std::abs(Component) > std::numeric_limits<float>::max())
-			throw pybind11::value_error("Expected finite single-precision components.");
-
-		Vector[Index] = static_cast<float>(Component);
-	}
-
-	return Vector;
-}
-
 static void lcPythonCheckRotation(const lcMatrix33& Rotation)
 {
 	// Allow rounding in LDraw files and mirrored placements, but reject scale and shear.
@@ -289,10 +246,8 @@ void lcPythonRegisterPiece(pybind11::module_& Module)
 			"Whether this piece is selected in its owning model.")
 		.def_property("focused", &lcPythonPiece::IsFocused, &lcPythonPiece::SetFocused,
 			"Whether this piece has focus. New focus selects its position. Existing focus keeps its section.")
-		.def_property("id", lcPythonPieceGetPartId, lcPythonPieceSetPartId,
-			"LDraw part identifier or submodel filename. Replaces the part in place, preserving this handle.")
 		.def_property("part_id", lcPythonPieceGetPartId, lcPythonPieceSetPartId,
-			"Alias for id. Assign an LDraw part identifier or a submodel filename from this file.")
+			"LDraw part identifier or submodel filename from this file. Replacement preserves the placement handle.")
 		.def_property("color", lcPythonPieceGetColor, lcPythonPieceSetColor,
 			"LDraw color code, including 16 for inherited color. Assign an integer code from the loaded palette.")
 		.def_property("step_show", lcPythonPieceGetStepShow, lcPythonPieceSetStepShow,

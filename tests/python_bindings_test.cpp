@@ -214,19 +214,19 @@ static bool lcPythonTestPieceHistory(lcModel& Model, const std::function<bool(co
 	if (Model.GetCurrentHistoryRevision() != Initial || !Run("assert rotated.position == (10, 20, 30) and rotated.rotation == (0, 0, 90)"))
 		return false;
 
-	if (!Run("main.current_step = 1; rotated.id = '61903.dat'") || Piece->GetControlPoints().empty())
+	if (!Run("main.current_step = 1; rotated.part_id = '61903.dat'") || Piece->GetControlPoints().empty())
 		return false;
 
 	Piece->SetFocused(LC_PIECE_SECTION_CONTROL_POINT_FIRST, true);
 
-	if (!Run("rotated.id = '61903.dat'") || !Piece->IsFocused(LC_PIECE_SECTION_CONTROL_POINT_FIRST))
+	if (!Run("rotated.part_id = '61903.dat'") || !Piece->IsFocused(LC_PIECE_SECTION_CONTROL_POINT_FIRST))
 		return false;
 
-	if (!Run("with check.assertRaises(ValueError), main.edit('Cancel replacement'):\n    rotated.id = '3002.dat'\n    assert rotated.focused\n    raise ValueError()"))
+	if (!Run("with check.assertRaises(ValueError), main.edit('Cancel replacement'):\n    rotated.part_id = '3002.dat'\n    assert rotated.focused\n    raise ValueError()"))
 		return false;
 
 	if (!Piece->IsFocused(LC_PIECE_SECTION_CONTROL_POINT_FIRST) ||
-	    !Run("rotated.id = '3002.dat'; assert rotated == main.pieces[0] and rotated.id == '3002.dat'") ||
+	    !Run("rotated.part_id = '3002.dat'; assert rotated == main.pieces[0] and rotated.part_id == '3002.dat'") ||
 	    !Piece->IsFocused(LC_PIECE_SECTION_POSITION) || !Piece->GetAllowedTransforms())
 		return false;
 
@@ -254,7 +254,7 @@ static bool lcPythonTestPieceHistory(lcModel& Model, const std::function<bool(co
 	Piece->SetSelected(false);
 	Model.UndoAction();
 
-	if (!Run("assert rotated.id == '3001.dat'; main.set_selection([rotated], focus=rotated)"))
+	if (!Run("assert rotated.part_id == '3001.dat'; main.set_selection([rotated], focus=rotated)"))
 		return false;
 
 	if (!Run("with main.edit('Reorder'):\n    main.pieces[1].focused = True\n    rotated.step_show = 2\n    rotated.step_hide = 4\n"
@@ -301,6 +301,32 @@ static bool lcPythonTestEdits(lcApplication& Application, Project& File, const s
 	const quint64 Initial = Main.GetCurrentHistoryRevision();
 
 	lcModel& Twin = *Other.value()->GetMainModel();
+
+	lcCamera& Camera = *Child.GetCameras().front();
+
+	if (!Run("child.current_step = 3\nwith child.edit('Key camera', add_keys=True):\n    camera.position = camera.position") ||
+	    !Camera.HasKeyFrame(lcObjectPropertyId::CameraPositionX, 3) || Camera.HasKeyFrame(lcObjectPropertyId::CameraTargetX, 3))
+		return false;
+
+	Child.UndoAction();
+
+	if (!(Camera.GetHistoryState() == CameraState) || !Run("camera.position = camera.position"))
+		return false;
+
+	Child.RedoAction();
+
+	if (!Camera.HasKeyFrame(lcObjectPropertyId::CameraPositionX, 3))
+		return false;
+
+	Child.UndoAction();
+
+	if (!Run("camera.target = (5, 0, 0); child.current_step = 2; assert camera.target == (5, 0, 0)"))
+		return false;
+
+	Child.UndoAction();
+
+	if (!Run("child.current_step = 1") || !(Camera.GetHistoryState() == CameraState))
+		return false;
 
 	if (!Run("check_invalid_edits(); check_edit_guards(); check_independent_edits()") ||
 	    Main.GetCurrentHistoryRevision() != Initial)
@@ -569,7 +595,7 @@ static bool lcPythonTestBindings(lcApplication& Application, const QString& Libr
 	const lcModel& Inactive = *File.GetModels()[1];
 	const lcStep CurrentStep = Inactive.GetCurrentStep();
 	const lcVector3 LightPosition = Inactive.GetLights().front()->GetPosition();
-	if (!Run(QStringLiteral("check_scene(); check_model_writes(); check_piece_writes()")) || !Run(QStringLiteral("check_selection_api()")) ||
+	if (!Run(QStringLiteral("check_scene(); check_model_writes(); check_piece_writes(); check_camera_writes()")) || !Run(QStringLiteral("check_selection_api()")) ||
 	    !Run(QStringLiteral("check_add_keys()")) || !lcPythonTestInventory(Runtime, File) ||
 	    Inactive.GetCurrentStep() != CurrentStep || Inactive.GetLights().front()->GetPosition().x != LightPosition.x)
 		return false;

@@ -13,8 +13,8 @@ in its parent. Editing its placement affects only that instance.
 
 | Type | Writable properties for 09 | Keep unchanged | Optional additions |
 | --- | --- | --- | --- |
-| `Piece` | Implemented `id` and `part_id` (str), `step_show: int`, `step_hide: int \| None`, `position: Vector3`, `rotation: Vector3` (degrees), `rotation_matrix: Matrix3`, `transform: Matrix4` | Writable `color` (LDraw code) | Read-only `submodel: Model \| None` |
-| `Camera` | `position: Vector3`, `target: Vector3`, `up: Vector3`, `fov_degrees: float` | Writable `name`, read-only `orthographic` | Writable `orthographic`, `near_plane`, `far_plane` |
+| `Piece` | Implemented `part_id` (str), `step_show: int`, `step_hide: int \| None`, `position: Vector3`, `rotation: Vector3` (degrees), `rotation_matrix: Matrix3`, `transform: Matrix4` | Writable `color` (LDraw code) | Read-only `submodel: Model \| None` |
+| `Camera` | Implemented `position: Vector3`, `target: Vector3`, `up: Vector3`, `fov_degrees: float`, `orthographic: bool`, `near_plane: float`, `far_plane: float` | Writable `name` | None needed for 09 |
 | `Light` | `type: LightType`, `position: Vector3`, `color: Vector3` (RGB) | Writable `name` | `rotation: Matrix3` for oriented lights, spot cone and penumbra angles, area shape and dimensions |
 | `Model` | Implemented `name: str`, `current_step: int` | Read-only `pieces`, `cameras`, `lights`. Keep `selection` and `focus` writable | None needed for 09 |
 | `File` | None | Keep document ownership, model collections and activation unchanged | None needed for 09 |
@@ -22,7 +22,7 @@ in its parent. Editing its placement affects only that instance.
 
 ## Setters that follow the UI
 
-- **`piece.id` and `piece.part_id`** — Resolve the requested part as the
+- **`piece.part_id`** — Resolve the requested part as the
   [Piece ID editor](../common/lc_propertieswidget.cpp) does. Pass the resolved
   piece data through `SetObjectsProperty` with `PieceId` to call `SetPieceId`
   in place. Keep the handle, placement, color, grouping and selection.
@@ -115,22 +115,22 @@ def remove_light(self, light: Light) -> None: ...
 
 Use native `CreateName` for omitted names and the native camera default for
 omitted FOV. Validate supplied names against the same object kind in this
-model. A camera looking straight down needs an explicit nonparallel up vector.
+model. A camera looking straight down can supply an up vector to control roll.
 Use the native initial orientation for non-point lights until rotation is exposed.
 
 ## Optional Python helpers, in priority order
 
 | Type | Candidate method | Reason |
 | --- | --- | --- |
-| `Camera` | `set_pose(*, position: Vector3, target: Vector3, up: Vector3) -> None` | Validate the final pose once. Swapping eye and target via individual writes would temporarily make them coincide. |
+| `Camera` | `set_pose(*, position: Vector3, target: Vector3, up: Vector3) -> None` | Update all three animated channels in one undoable action. |
 | `Light` | `aim_at(target: Vector3, *, up: Vector3) -> None` | Derive rotation for spot, directional and area lights. Reject point lights and degenerate directions. |
 | `Piece` | `translate(offset: Vector3) -> None` | Move in parent coordinates while preserving rotation and its keys. |
 | `Piece` | `rotate(rotation: Matrix3, *, space: Literal["local", "model"] = "local") -> None` | Compose around the piece origin with explicit axis space. Preserve translation. |
 | `Model` | `can_add_submodel(model: Model) -> bool` | Let a script filter potential targets using the same ownership and cycle checks as insertion. |
 
 The seven lifecycle methods and property setters cover the core workflow.
-Prioritize `set_pose` if adding one convenience method. Grouping assignments
-with `edit()` still validates each intermediate pose.
+Assignments inside `edit()` can already change all three camera vectors in
+one undoable action.
 
 ## Native helpers and implementation checks
 
@@ -151,9 +151,9 @@ Names in backticks refer to existing code unless labeled proposed.
   `(0, 0, 0, 1)`. Extract rotation from the upper-left block and translation
   from the last row. Write both as one action. Individual setters touch only
   their own channel.
-- **Camera** — Share a proposed `validate_camera_pose` across creation,
-  individual setters and `set_pose`. Reject coincident eye and target, zero
-  up and parallel up. Validate FOV before `SetFOV`. Use
+- **Camera** — Share the Properties panel ranges for FOV and clipping
+  distances. Camera matrices handle coincident eye and target, zero or
+  parallel up, and overlapping clipping planes. Use
   `RemoveCameraFromViews` to preserve viewing poses in every affected view.
   Exclude temporary view cameras.
 - **Light** — Map the four existing tokens to `lcLightType` independently
@@ -166,8 +166,9 @@ Names in backticks refer to existing code unless labeled proposed.
 ### Decisions before coding
 
 Piece matrices accept mirrored bases and a tolerance of 0.001 on row dot
-products. Use the same checks for new placements. Check native editor and
-serialization limits for camera FOV and light RGB before exposing setters.
+products. Use the same checks for new placements. Camera FOV follows the
+Properties panel range of 0.1 to 179.9 degrees. Check native editor and
+serialization limits for light RGB before exposing its setter.
 
 ## Acceptance checks
 

@@ -32,6 +32,20 @@ static lcPythonVector3 lcPythonCameraGetUp(const lcPythonCamera& Self)
 	return lcPythonVector(Self.Get().GetUpVectorAtStep(Self.GetStep()));
 }
 
+template<lcCameraSection Section>
+static void lcPythonCameraSetVector(const lcPythonCamera& Self, pybind11::handle Value)
+{
+	lcPythonRuntime::CheckApi();
+	lcVector3 Vector = lcPythonReadVector<lcVector3>(Value, 3);
+	auto [Model, Camera] = Self.GetWithModel();
+
+	if (Section == LC_CAMERA_SECTION_UPVECTOR && Vector != Camera.GetUpVectorAtStep(Model.GetCurrentStep()) &&
+	    Vector.LengthSquared() > 0.0f && std::isfinite(Vector.LengthSquared()))
+		Vector.Normalize();
+
+	lcPythonDocumentResult(Model.SetCameraVector(Camera, Section, Vector));
+}
+
 static float lcPythonCameraGetFovDegrees(const lcPythonCamera& Self)
 {
 	return Self.Get().m_fovy;
@@ -40,6 +54,33 @@ static float lcPythonCameraGetFovDegrees(const lcPythonCamera& Self)
 static bool lcPythonCameraGetOrthographic(const lcPythonCamera& Self)
 {
 	return Self.Get().GetProjection() == lcCameraProjection::Orthographic;
+}
+
+static void lcPythonCameraSetOrthographic(const lcPythonCamera& Self, pybind11::handle Value)
+{
+	auto [Model, Camera] = Self.GetWithModel();
+
+	if (!PyBool_Check(Value.ptr()))
+		throw pybind11::type_error("orthographic must be a bool.");
+
+	const lcCameraProjection Projection = Value.ptr() == Py_True ? lcCameraProjection::Orthographic : lcCameraProjection::Perspective;
+	lcPythonDocumentResult(Model.SetObjectsProperty({ &Camera }, lcObjectPropertyId::CameraProjection, static_cast<int>(Projection), lcModelHistoryEditMerge::None));
+}
+
+template<lcObjectPropertyId Property>
+static void lcPythonCameraSetFloat(const lcPythonCamera& Self, pybind11::handle Value)
+{
+	lcPythonRuntime::CheckApi();
+	const float Number = lcPythonReadFloat(Value);
+	auto [Model, Camera] = Self.GetWithModel();
+
+	if (Property == lcObjectPropertyId::CameraFOV && (Number < lcCamera::MinFOV || Number > lcCamera::MaxFOV))
+		throw pybind11::value_error("Field of view must be between 0.1 and 179.9 degrees.");
+
+	if (Property != lcObjectPropertyId::CameraFOV && Number < lcCamera::MinClipDistance)
+		throw pybind11::value_error("Clipping distances must be at least 0.1.");
+
+	lcPythonDocumentResult(Model.SetObjectsProperty({ &Camera }, Property, Number, lcModelHistoryEditMerge::None));
 }
 
 void lcPythonRegisterCamera(pybind11::module_& Module)
@@ -53,14 +94,18 @@ void lcPythonRegisterCamera(pybind11::module_& Module)
 			"Whether this camera has focus. New focus selects its position. Existing focus keeps its section.")
 		.def_property("name", lcPythonCameraGetName, lcPythonCameraSetName,
 			"Name unique among cameras in this model. Assign a nonempty single line without surrounding whitespace or NUL.")
-		.def_property_readonly("position", lcPythonCameraGetPosition,
+		.def_property("position", lcPythonCameraGetPosition, lcPythonCameraSetVector<LC_CAMERA_SECTION_POSITION>,
 			"Model-local camera position (x, y, z) in LDraw units, with positive Z up.")
-		.def_property_readonly("target", lcPythonCameraGetTarget,
+		.def_property("target", lcPythonCameraGetTarget, lcPythonCameraSetVector<LC_CAMERA_SECTION_TARGET>,
 			"Model-local point the camera looks at, in LDraw units.")
-		.def_property_readonly("up", lcPythonCameraGetUp,
-			"Camera up direction as a model-local (x, y, z) vector.")
-		.def_property_readonly("fov_degrees", lcPythonCameraGetFovDegrees,
-			"Vertical field of view in degrees.")
-		.def_property_readonly("orthographic", lcPythonCameraGetOrthographic,
+		.def_property("up", lcPythonCameraGetUp, lcPythonCameraSetVector<LC_CAMERA_SECTION_UPVECTOR>,
+			"Model-local up direction. The view uses a fallback axis for a zero or parallel up direction.")
+		.def_property("fov_degrees", lcPythonCameraGetFovDegrees, lcPythonCameraSetFloat<lcObjectPropertyId::CameraFOV>,
+			"Vertical field of view in degrees, from 0.1 to 179.9.")
+		.def_property("near_plane", [](const lcPythonCamera& Self) { return Self.Get().m_zNear; }, lcPythonCameraSetFloat<lcObjectPropertyId::CameraNear>,
+			"Near clipping distance in LDraw units, at least 0.1.")
+		.def_property("far_plane", [](const lcPythonCamera& Self) { return Self.Get().m_zFar; }, lcPythonCameraSetFloat<lcObjectPropertyId::CameraFar>,
+			"Far clipping distance in LDraw units, at least 0.1.")
+		.def_property("orthographic", lcPythonCameraGetOrthographic, lcPythonCameraSetOrthographic,
 			"True for orthographic projection and False for perspective.");
 }

@@ -213,6 +213,7 @@ const lcConnectionSeating::ConnectionOccupancy& lcConnectionSeating::GetOccupanc
 		const float X = Point.Connection.Position.x;
 		const float Range = Point.Connection.Reach + Reach + Tolerance;
 		ConnectionOccupancy& Occupied = Point.Occupied.emplace();
+		const bool HasSpans = Point.Connection.Type == lcStudType::None && std::holds_alternative<lcCylinderConnection>(Point.Connection.Connection->Shape);
 
 		for (auto Other = Sorted ? FindEndpointByX(Endpoints, X - Range) : Endpoints.cbegin(); Other != Endpoints.cend(); ++Other)
 		{
@@ -224,7 +225,10 @@ const lcConnectionSeating::ConnectionOccupancy& lcConnectionSeating::GetOccupanc
 			if (!Correction)
 				continue;
 
-			if (!Correction->SlidesOnMoving)
+			// The other half of a pin is still free if the first one is in a hole.
+			const bool UsesSpan = Correction->SlidesOnMoving || (HasSpans && (std::holds_alternative<lcCylinderConnection>(Other->Connection.Connection->Shape) || std::holds_alternative<lcClipConnection>(Other->Connection.Connection->Shape)));
+
+			if (!UsesSpan)
 			{
 				Occupied.Exclusive = true;
 				break;

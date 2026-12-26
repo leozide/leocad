@@ -425,6 +425,33 @@ void lcConnectionPlacementTests::PlacementSnap()
 	QCOMPARE(Results.join('\n'), Expected);
 }
 
+// A pin that is in one part can hold a second one on its other side, but not where the first one is.
+void lcConnectionPlacementTests::PlacementPinInTwoParts()
+{
+	lcPlacementTestWindow Test;
+	QVERIFY(Test.LoadParts("1 4 0 0 0 1 0 0 0 1 0 0 0 1 beam.dat\n1 0 0 10 -10 0 0 1 0 1 0 -1 0 0 pin.dat\n"));
+
+	const lcPiece* const Pin = Test.GetModel()->GetPieces()[1].get();
+	const lcPieceDataRef Beam = Test.GetPart("beam.dat");
+	const lcMatrix44 Projection = lcMul(lcMatrix44Translation(lcVector3(0.0f, 0.0f, -300.0f)), lcMatrix44Ortho(-100.0f, 100.0f, -100.0f, 100.0f, 1.0f, 900.0f));
+	const lcPlacementConnectionSnapContext Context{ Projection, lcVector2(400.0f, 400.0f), lcVector3(0.0f, 0.0f, -1.0f), Pin, true };
+
+	QCOMPARE(lcGetPlacementMates(Test.GetModel()->GetPieces()[0]->mPieceData.Get(), lcMatrix44Identity(), Pin->mPieceData.Get(), Pin->mModelWorld), QString("hole-shaft 1"));
+
+	const auto Snap = [&Test, &Beam, &Context](const lcVector3& Position)
+	{
+		const lcMatrix44 Transform = lcMatrix44Translation(Position);
+		const lcPlacementPieceInfo Info{ Beam.Get(), Transform, 0 };
+		lcPlacementSolver Solver(nullptr);
+		const std::optional<lcMatrix44> Correction = Solver.GetConnectionSnapTransform(*Test.GetModel(), lcMatrix44Identity(), Transform, Context, &Info);
+
+		return Correction ? lcGetPlacementText(lcMul(Transform, *Correction)) : QString("none");
+	};
+
+	QCOMPARE(Snap(lcVector3(2.0f, -21.5f, 1.0f)), QString("0 -20 0 1 0 0 0 1 0"));
+	QCOMPARE(Snap(lcVector3(2.0f, 1.5f, 1.0f)), QString("none"));
+}
+
 void lcConnectionPlacementTests::PlacementInsertGrid_data()
 {
 	QTest::addColumn<QByteArray>("Target");

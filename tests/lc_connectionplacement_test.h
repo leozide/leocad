@@ -14,5 +14,6 @@ private slots:
 	void PlacementInsertGrid();
 	void PlacementDrag_data();
 	void PlacementDrag();
+	void PlacementPinInTwoParts();
 	void PlacementLibrary();
 };

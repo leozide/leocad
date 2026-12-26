@@ -15,7 +15,7 @@ enum class lcPartMirrorType
 struct lcPartMirror
 {
 	lcPartMirrorType Type = lcPartMirrorType::None;
-	lcPieceDataRef Twin;                // The part to use instead, or null for the same one.
+	lcPieceData* Twin = nullptr;        // The part to use instead, or null for the same one. Without a reference, because that would keep the library from being replaced.
 	std::vector<lcMatrix44> Symmetries; // Mirror the shape of the new part into the one of the old part, all have a negative determinant. Never empty.
 };
 
@@ -26,7 +26,14 @@ public:
 	explicit lcPartMirrorCache(const std::vector<std::pair<std::string, std::string>>& Twins);
 
 	// Waits until the part is loaded, and the ones that could be its mirror image. Submodels are not compared here.
+	// The result is valid until the next call.
 	const lcPartMirror& GetMirror(lcPieceData* PieceData);
+
+	// The number of parts that had to be compared so far.
+	size_t GetComparedCount() const
+	{
+		return mComparedCount;
+	}
 
 	// Returns the part that replaced one with an old number if both look the same at the same place, or the part itself.
 	lcPieceData* GetCurrentPart(lcPieceData* PieceData);
@@ -65,6 +72,8 @@ protected:
 		lcVector3 HalfSize = lcVector3(0.0f, 0.0f, 0.0f);
 	};
 
+	const lcPartMirror& GetCachedMirror(lcPieceData* PieceData);
+	void RemoveUnusedShapes();
 	const Shape& GetShape(lcPieceData* PieceData);
 	const std::map<QString, std::vector<lcPieceData*>>& GetSideParts();
 	lcPieceData* FollowRedirect(lcPieceData* PieceData) const;
@@ -81,6 +90,9 @@ protected:
 	const std::vector<std::pair<std::string, std::string>> mTwins;
 	std::unordered_map<const lcPieceData*, lcPartMirror> mMirrors;
 	std::unordered_map<const lcPieceData*, Shape> mShapes;
+	std::vector<const lcPieceData*> mMissingParts; // Could not be loaded.
+	size_t mPointCount = 0;
+	size_t mComparedCount = 0;
 	std::map<QString, std::vector<lcPieceData*>> mSideParts;
 	bool mSidePartsValid = false;
 };

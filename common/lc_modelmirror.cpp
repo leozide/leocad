@@ -22,7 +22,7 @@ static quint64 lcModelMirrorGetCell(const lcVector3& Position, int OffsetX, int 
 }
 
 lcModelMirror::lcModelMirror(const lcModel* Model, lcMirrorResult& Result)
-	: mModel(Model), mResult(Result), mParts(lcPartMirrorCache::LoadTwins(QLatin1String(":/resources/mirror_twins.txt")))
+	: mModel(Model), mResult(Result), mProjectParts(lcPartMirrorCache::LoadTwins(QLatin1String(":/resources/mirror_twins.txt")))
 {
 }
 
@@ -71,7 +71,7 @@ void lcModelMirror::MirrorPiece(lcPiece* Piece, const lcMatrix44& Plane, lcStep 
 		{
 			const QString Twin = QString::fromLatin1(Mirror->Twin->mFileName);
 
-			Piece->SetPieceData(Mirror->Twin, Twin, false, true);
+			Piece->SetPieceData(lcPieceDataRef(Mirror->Twin), Twin, false, true);
 			AddNote(lcMirrorNoteType::Swapped, ModelName, Piece, Part, Twin);
 		}
 
@@ -89,12 +89,18 @@ void lcModelMirror::MirrorPiece(lcPiece* Piece, const lcMatrix44& Plane, lcStep 
 	Piece->UpdatePosition(Step);
 }
 
+// The results for library parts are kept, but the parts of a project can change.
+lcPartMirrorCache& lcModelMirror::GetParts(const lcPieceData* PieceData)
+{
+	return PieceData->IsLibraryPiece() ? lcGetPiecesLibrary()->GetPartMirrorCache() : mProjectParts;
+}
+
 const lcPartMirror& lcModelMirror::GetMirror(lcPieceData* PieceData)
 {
 	const lcModel* const Model = GetSubModel(PieceData);
 
 	if (!Model)
-		return mParts.GetMirror(PieceData);
+		return GetParts(PieceData).GetMirror(PieceData);
 
 	const auto Existing = mModels.find(PieceData);
 
@@ -155,7 +161,7 @@ lcPartMirror lcModelMirror::FindModelMirror(const lcModel* Model)
 			if (Mirror.Type == lcPartMirrorType::Symmetric)
 				Mirror.Type = lcPartMirrorType::Twin;
 
-			Mirror.Twin = lcPieceDataRef(Other->GetPieceData());
+			Mirror.Twin = Other->GetPieceData();
 
 			return Mirror;
 		}
@@ -187,7 +193,7 @@ const lcModelMirror::PoseIndex& lcModelMirror::GetPoseIndex(const lcModel* Model
 		const lcVector3 PieceCenter = lcMul31((BoundingBox.Min + BoundingBox.Max) * 0.5f, World);
 
 		// The mirror image of a part never has an old number.
-		lcPieceData* const PieceData = Piece->mPieceData->IsModel() ? Piece->mPieceData.Get() : mParts.GetCurrentPart(Piece->mPieceData.Get());
+		lcPieceData* const PieceData = Piece->mPieceData->IsModel() ? Piece->mPieceData.Get() : GetParts(Piece->mPieceData.Get()).GetCurrentPart(Piece->mPieceData.Get());
 
 		Index.Cells.emplace(lcModelMirrorGetCell(World.GetTranslation(), 0, 0, 0), Index.Poses.size());
 		Index.Poses.push_back(Pose{ PieceData, Piece->GetColorCode(), World });
@@ -287,7 +293,7 @@ bool lcModelMirror::CompareMirroredPoses(const PoseIndex& First, const PoseIndex
 		if (Mirror.Type == lcPartMirrorType::None)
 			return false;
 
-		const lcPieceData* const PieceData = Mirror.Twin ? Mirror.Twin.Get() : Part.PieceData;
+		const lcPieceData* const PieceData = Mirror.Twin ? Mirror.Twin : Part.PieceData;
 
 		if (std::none_of(Mirror.Symmetries.begin(), Mirror.Symmetries.end(), [&](const lcMatrix44& PartSymmetry)
 			{
@@ -383,12 +389,12 @@ const lcPartMirror& lcModelMirror::CreateMirroredModel(const lcModel* Source, co
 	lcPartMirror SourceMirror;
 
 	SourceMirror.Type = lcPartMirrorType::Twin;
-	SourceMirror.Twin = lcPieceDataRef(Source->GetPieceData());
+	SourceMirror.Twin = Source->GetPieceData();
 	SourceMirror.Symmetries.push_back(Flip);
 	mModels[Model->GetPieceData()] = std::move(SourceMirror);
 
 	Mirror.Type = lcPartMirrorType::Twin;
-	Mirror.Twin = lcPieceDataRef(Model->GetPieceData());
+	Mirror.Twin = Model->GetPieceData();
 
 	return mModels[Source->GetPieceData()] = std::move(Mirror);
 }

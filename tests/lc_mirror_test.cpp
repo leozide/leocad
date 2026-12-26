@@ -278,9 +278,9 @@ void lcMirrorTests::PartMirrorSymmetry()
 
 	const lcPartMirror& Mirror = Cache.GetMirror(Part);
 	QVERIFY(Mirror.Type == (TwinName.isEmpty() ? lcPartMirrorType::Symmetric : lcPartMirrorType::Twin));
-	QCOMPARE(Mirror.Twin.Get(), TwinName.isEmpty() ? nullptr : lcFindMirrorPart(TwinName));
+	QCOMPARE(Mirror.Twin, TwinName.isEmpty() ? nullptr : lcFindMirrorPart(TwinName));
 
-	lcPieceData* const MirroredPart = Mirror.Twin ? Mirror.Twin.Get() : Part;
+	lcPieceData* const MirroredPart = Mirror.Twin ? Mirror.Twin : Part;
 	std::mt19937 Random(1);
 	std::uniform_real_distribution<float> Distribution(-1.0f, 1.0f);
 
@@ -344,12 +344,12 @@ void lcMirrorTests::PartMirrorMovedRedirect()
 	const lcPartMirror& Mirror = Cache.GetMirror(Part);
 
 	QVERIFY(Mirror.Type == lcPartMirrorType::Twin);
-	QCOMPARE(Mirror.Twin.Get(), lcFindMirrorPart("201.dat"));
+	QCOMPARE(Mirror.Twin, lcFindMirrorPart("201.dat"));
 
 	const lcMatrix44 World(lcMatrix33RotationZ(0.5f), lcVector3(10.0f, 20.0f, 30.0f));
 	const lcMatrix44 Plane = lcPartMirrorCache::GetPlaneMatrix(lcVector3(1.0f, 0.0f, 0.0f), lcVector3(5.0f, 0.0f, 0.0f));
 
-	QVERIFY(lcIsMirrorImage(Part, World, Mirror.Twin.Get(), lcPartMirrorCache::GetMirroredTransform(Mirror, World, Plane), Plane));
+	QVERIFY(lcIsMirrorImage(Part, World, Mirror.Twin, lcPartMirrorCache::GetMirroredTransform(Mirror, World, Plane), Plane));
 }
 
 void lcMirrorTests::PartMirrorPrints()
@@ -366,7 +366,7 @@ void lcMirrorTests::PartMirrorPrints()
 	// There is no right wing with this print, the shape is more important.
 	const lcPartMirror& Wing = Cache.GetMirror(lcFindMirrorPart("200p01.dat"));
 	QVERIFY(Wing.Type == lcPartMirrorType::PrintDiffers);
-	QCOMPARE(Wing.Twin.Get(), lcFindMirrorPart("201.dat"));
+	QCOMPARE(Wing.Twin, lcFindMirrorPart("201.dat"));
 
 	// Only a small part of the vertices of these belong to the print.
 	QVERIFY(Cache.GetMirror(lcFindMirrorPart("102.dat")).Type == lcPartMirrorType::Symmetric);
@@ -461,7 +461,7 @@ void lcMirrorTests::PartMirrorLibrary()
 		const lcPartMirror& Mirror = Cache.GetMirror(lcFindMirrorPart(Name));
 
 		QVERIFY2(Mirror.Type == Type, Name);
-		QCOMPARE(Mirror.Twin.Get(), Twin ? lcFindMirrorPart(Twin) : nullptr);
+		QCOMPARE(Mirror.Twin, Twin ? lcFindMirrorPart(Twin) : nullptr);
 	}
 
 	QFile File(QFile::decodeName(qgetenv("LEOCAD_TEST_MIRROR_RESULTS")));
@@ -831,6 +831,41 @@ void lcMirrorTests::MirrorSubmodelWithRedirects()
 	const std::vector<lcPiece*> Copies = Test.Mirror({ Pieces[2] }, Normal, Point, true);
 	QCOMPARE(Test.Result.NewModels, QStringList());
 	QCOMPARE(Copies.front()->GetID(), QString("pair.ldr"));
+}
+
+// Comparing the parts can take a long time, so do it only once.
+void lcMirrorTests::MirrorRemembersParts()
+{
+	const lcVector3 Normal(1.0f, 0.0f, 0.0f), Point(0.0f, 0.0f, 0.0f);
+
+	{
+		lcMirrorTestWindow Test;
+		QVERIFY(Test.LoadParts(gMirrorModel));
+
+		Test.Mirror({ Test.GetPiecePointers()[0], Test.GetPiecePointers()[1] }, Normal, Point, false);
+		QCOMPARE(static_cast<int>(lcGetPiecesLibrary()->GetPartMirrorCache().GetComparedCount()), 2);
+		QCOMPARE(Test.GetNotes(), QString("swapped 200.dat 201.dat"));
+
+		Test.Mirror({ Test.GetPiecePointers()[0] }, Normal, Point, false);
+		QCOMPARE(static_cast<int>(lcGetPiecesLibrary()->GetPartMirrorCache().GetComparedCount()), 2);
+
+		// The new part wasn't compared yet.
+		Test.Mirror({ Test.GetPiecePointers()[1] }, Normal, Point, false);
+		QCOMPARE(static_cast<int>(lcGetPiecesLibrary()->GetPartMirrorCache().GetComparedCount()), 3);
+		QCOMPARE(Test.GetNotes(), QString("swapped 201.dat 200.dat"));
+		Test.Mirror({ Test.GetPiecePointers()[1] }, Normal, Point, false);
+		QCOMPARE(static_cast<int>(lcGetPiecesLibrary()->GetPartMirrorCache().GetComparedCount()), 3);
+	}
+
+	// The remembered parts must not keep the library from being replaced.
+	std::map<QByteArray, QByteArray> Files = lcMakeMirrorLibrary();
+	lcTestLibrary Library;
+	QVERIFY(Library.Load(Files, std::map<QByteArray, QByteArray>()));
+	QVERIFY(Library.Library->GetPartMirrorCache().GetMirror(lcFindMirrorPart("200.dat")).Type == lcPartMirrorType::Twin);
+	QCoreApplication::processEvents();
+	QVERIFY(Library.Library->Load(Library.Directory.path(), false, false));
+	QCOMPARE(static_cast<int>(Library.Library->GetPartMirrorCache().GetComparedCount()), 0);
+	QVERIFY(Library.Library->GetPartMirrorCache().GetMirror(lcFindMirrorPart("200.dat")).Type == lcPartMirrorType::Twin);
 }
 
 void lcMirrorTests::McpMirrorOp()

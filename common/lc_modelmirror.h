@@ -67,6 +67,7 @@ protected:
 	void MirrorPiece(lcPiece* Piece, const lcMatrix44& Plane, lcStep Step, const QString& ModelName);
 	void AddNote(lcMirrorNoteType Type, const QString& ModelName, const lcPiece* Piece, const QString& Part, const QString& Twin);
 
+	lcPartMirrorCache& GetParts(const lcPieceData* PieceData);
 	const lcPartMirror& GetMirror(lcPieceData* PieceData);
 	lcPartMirror FindModelMirror(const lcModel* Model);
 	const lcPartMirror& CreateMirroredModel(const lcModel* Source, const lcMatrix44& World, const lcMatrix44& Plane);
@@ -80,7 +81,7 @@ protected:
 
 	const lcModel* mModel;
 	lcMirrorResult& mResult;
-	lcPartMirrorCache mParts;
+	lcPartMirrorCache mProjectParts;
 	std::unordered_map<const lcPieceData*, lcPartMirror> mModels;
 	std::unordered_map<const lcModel*, PoseIndex> mPoseIndices;
 	std::unordered_map<const lcModel*, int> mLevels;

@@ -10,6 +10,7 @@
 #include "lc_colors.h"
 #include "lc_texture.h"
 #include "lc_texturemanager.h"
+#include "lc_partmirror.h"
 #include "lc_category.h"
 #include "lc_application.h"
 #include "lc_context.h"
@@ -111,6 +112,7 @@ void lcPiecesLibrary::Unload()
 		Write.waitForFinished();
 	mCacheWrites.clear();
 	mSynthPieces.clear();
+	mPartMirrorCache.reset();
 
 	mPieceManager->Clear();
 
@@ -132,6 +134,14 @@ void lcPiecesLibrary::Unload()
 
 	if (HadLoader)
 		mAssetLoader = std::unique_ptr<lcAssetLoader>(new lcAssetLoader(this));
+}
+
+lcPartMirrorCache& lcPiecesLibrary::GetPartMirrorCache()
+{
+	if (!mPartMirrorCache)
+		mPartMirrorCache = std::make_unique<lcPartMirrorCache>(lcPartMirrorCache::LoadTwins(QLatin1String(":/resources/mirror_twins.txt")));
+
+	return *mPartMirrorCache;
 }
 
 void lcPiecesLibrary::RemoveTemporaryPieceData()
@@ -667,6 +677,9 @@ bool lcPiecesLibrary::Load(const QString& LibraryPath, bool ShowProgress, bool O
 
 void lcPiecesLibrary::LoadColors()
 {
+	// Prints are compared by their color indices.
+	mPartMirrorCache.reset();
+
 	QString CustomColorsPath = lcGetProfileString(LC_PROFILE_COLOR_CONFIG);
 
 	if (!CustomColorsPath.isEmpty())

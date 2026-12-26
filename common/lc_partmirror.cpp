@@ -17,6 +17,7 @@ static constexpr float lcPartMirrorPrintMatch = 0.999f;
 static constexpr float lcPartMirrorCellSize = 0.5f;
 static constexpr float lcPartMirrorSizeTolerance = 0.6f;
 static constexpr size_t lcPartMirrorMaxPoints = 200000;
+static constexpr size_t lcPartMirrorMaxCachedPoints = 1000000;
 
 static constexpr float lcPartMirrorStudRadius = 5.9f;
 static constexpr float lcPartMirrorStudHeight = 5.0f;
@@ -62,10 +63,38 @@ const std::vector<lcMatrix33>& lcPartMirrorCache::GetRotations()
 
 const lcPartMirror& lcPartMirrorCache::GetMirror(lcPieceData* PieceData)
 {
+	RemoveUnusedShapes();
+
+	return GetCachedMirror(PieceData);
+}
+
+// The shapes are only needed again for other parts that are compared with the same one, so don't keep all of them.
+void lcPartMirrorCache::RemoveUnusedShapes()
+{
+	if (mPointCount > lcPartMirrorMaxCachedPoints)
+	{
+		mShapes.clear();
+		mPointCount = 0;
+	}
+
+	// Try to load these again.
+	for (const lcPieceData* PieceData : mMissingParts)
+	{
+		mShapes.erase(PieceData);
+		mMirrors.erase(PieceData);
+	}
+
+	mMissingParts.clear();
+}
+
+const lcPartMirror& lcPartMirrorCache::GetCachedMirror(lcPieceData* PieceData)
+{
 	const auto Existing = mMirrors.find(PieceData);
 
 	if (Existing != mMirrors.end())
 		return Existing->second;
+
+	mComparedCount++;
 
 	lcPartMirror Mirror = FindMirror(PieceData);
 
@@ -101,7 +130,7 @@ lcPartMirror lcPartMirrorCache::FindMirror(lcPieceData* PieceData)
 
 		if (Parent && Parent != PieceData)
 		{
-			lcPartMirror ParentMirror = GetMirror(Parent);
+			lcPartMirror ParentMirror = GetCachedMirror(Parent);
 
 			if (ParentMirror.Type == lcPartMirrorType::Symmetric || ParentMirror.Type == lcPartMirrorType::Twin)
 			{
@@ -159,7 +188,7 @@ lcPartMirror lcPartMirrorCache::FindTwin(lcPieceData* PieceData, const Shape& Pa
 
 		TwinMatch = Match;
 		Mirror.Type = Type;
-		Mirror.Twin = lcPieceDataRef(PossibleTwin);
+		Mirror.Twin = PossibleTwin;
 		Mirror.Symmetries = std::move(Symmetries);
 	}
 
@@ -191,6 +220,8 @@ lcPieceData* lcPartMirrorCache::FollowRedirect(lcPieceData* PieceData) const
 
 lcPieceData* lcPartMirrorCache::GetCurrentPart(lcPieceData* PieceData)
 {
+	RemoveUnusedShapes();
+
 	lcPieceData* const Target = FollowRedirect(PieceData);
 
 	if (Target == PieceData)
@@ -274,7 +305,11 @@ const lcPartMirrorCache::Shape& lcPartMirrorCache::GetShape(lcPieceData* PieceDa
 	const lcPieceDataRef PieceDataRef(PieceData);
 
 	if (!lcGetPiecesLibrary()->WaitForPieceData(PieceDataRef) || PieceData->mState != lcAssetState::Loaded || !PieceData->GetMesh())
+	{
+		mMissingParts.push_back(PieceData);
+
 		return PartShape;
+	}
 
 	const lcMesh* const Mesh = PieceData->GetMesh();
 	const lcMeshLod& Lod = Mesh->mLods[LC_MESH_LOD_HIGH];
@@ -352,6 +387,7 @@ const lcPartMirrorCache::Shape& lcPartMirrorCache::GetShape(lcPieceData* PieceDa
 	PartShape.HalfSize = (Max - Min) * 0.5f;
 
 	SetPoints(PartShape, std::move(Points), PartShape.Center);
+	mPointCount += PartShape.Points.size();
 
 	for (auto& [ColorIndex, ColorPoints] : PrintPoints)
 	{

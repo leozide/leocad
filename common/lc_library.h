@@ -8,6 +8,7 @@
 struct lcTrainTrackConnectionType;
 class lcZipFile;
 struct lcLibrarySource;
+class lcPartMirrorCache;
 
 struct lcOpenedLibraryFile
 {
@@ -131,6 +132,9 @@ public:
 	{
 		return mHasConnectionLibrary;
 	}
+
+	// Remembers how library parts look in a mirror until the library is replaced.
+	lcPartMirrorCache& GetPartMirrorCache();
 
 	// Reloads the configured colors and updates the loading mesh.
 	void LoadColors();
@@ -421,6 +425,7 @@ protected:
 	std::unique_ptr<lcTextureManager> mTextureManager;
 	std::unique_ptr<lcAssetLoader> mAssetLoader;
 	std::unique_ptr<lcThumbnailManager> mThumbnailManager;
+	std::unique_ptr<lcPartMirrorCache> mPartMirrorCache;
 
 	// UI-thread live synth instances and their last generation errors (empty on success or retry).
 	// Instances unregister before destruction; the library does not own them.

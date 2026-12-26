@@ -66,6 +66,10 @@ public:
 
 	// Must be called for each change of a piece or a mesh. Nothing is checked until then, so that it doesn't take time for models with millions of pieces.
 	static void SetChanged();
+
+	// Changes with each call of SetChanged().
+	static quint64 GetChangeCount();
+
 	void Update();
 
 	// For the time that buffers weren't used.

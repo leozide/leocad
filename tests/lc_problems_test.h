@@ -14,4 +14,11 @@ private slots:
 	void SnapshotShapeCache();
 	void CheckProblemsOfParts();
 	void CheckCanceled();
+	void CheckerDelay();
+	void CheckerFindsParts();
+	void CheckerDropsOldResults();
+	void CheckerModelReplaced();
+	void CheckerDeletedDuringCheck();
+	void CheckerLimit();
+	void CheckerDisabled();
 };

@@ -181,10 +181,12 @@ public:
 		size_t PartCount;
 		bool TouchesOthers;
 		float Bottom; // The lowest point of these parts.
+		std::vector<uint32_t> Parts; // Only if the options say to remember the problems of each part, and not more than MaxGroupParts.
 	};
 
 	// The check needs about 300 MB for a million parts.
 	static constexpr double MaxParts = 15000000.0;
+	static constexpr size_t MaxGroupParts = 500;
 
 	// Can run on any thread.
 	lcModelCheck(std::shared_ptr<const lcModelCheckSnapshot> Snapshot, const lcModelCheckOptions& Options);

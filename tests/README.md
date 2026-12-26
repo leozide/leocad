@@ -104,6 +104,9 @@ of `voxels2mpd.py` are skipped if numpy isn't installed.
 `lc_mirror_test.cpp` has the tests for copies and mirror images of pieces, and `lc_testlibrary.cpp` creates
 parts libraries for tests that need parts of their own.
 
+`lc_problems_test.cpp` tests that a model can be checked for problems on another
+thread, and that the problems are shown in the window.
+
 `lc_pieceorder_test.cpp` is also part of the model instance integration test. It pins
 the order of the pieces in a model, in the timeline and in saved files after every
 operation that adds, moves or removes pieces, with undo and redo, and compares 6,000

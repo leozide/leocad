@@ -865,13 +865,19 @@ void lcModelCheck::FindLooseParts(const lcBoxGrid& Grid, lcSets& HeldSets, lcSet
 			if (mLooseGroups.size() < mOptions.MaxResults)
 			{
 				LooseGroups.emplace(Part, mLooseGroups.size());
-				mLooseGroups.push_back({ Part, Counts[Set], false, Bottoms[Set] });
+				mLooseGroups.push_back({ Part, Counts[Set], false, Bottoms[Set], {} });
 			}
 		}
 
 		const auto Group = LooseGroups.find(Set);
 
-		if (Group == LooseGroups.end() || mLooseGroups[Group->second].TouchesOthers)
+		if (Group == LooseGroups.end())
+			continue;
+
+		if (std::vector<uint32_t>& GroupParts = mLooseGroups[Group->second].Parts; mOptions.KeepPartProblems && GroupParts.size() < MaxGroupParts)
+			GroupParts.push_back(Part);
+
+		if (mLooseGroups[Group->second].TouchesOthers)
 			continue;
 
 		Grid.ForEachBox(Grid.GetBox(Part), [this, Part, Set, &Group, &TouchSets](size_t Other)

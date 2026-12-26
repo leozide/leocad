@@ -281,6 +281,7 @@ SOURCES += \
 	common/lc_piecemanager.cpp \
 	common/lc_placement.cpp \
 	common/lc_previewwidget.cpp \
+	common/lc_problemchecker.cpp \
 	common/lc_profile.cpp \
 	common/lc_propertieswidget.cpp \
 	common/lc_scene.cpp \
@@ -386,6 +387,7 @@ HEADERS += \
 	common/lc_piecemanager.h \
 	common/lc_placement.h \
 	common/lc_previewwidget.h \
+	common/lc_problemchecker.h \
 	common/lc_profile.h \
 	common/lc_propertieswidget.h \
 	common/lc_result.h \

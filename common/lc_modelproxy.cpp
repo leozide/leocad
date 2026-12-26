@@ -664,6 +664,11 @@ void lcModelProxy::SetChanged()
 	gChangeCount++;
 }
 
+quint64 lcModelProxy::GetChangeCount()
+{
+	return gChangeCount;
+}
+
 void lcModelProxy::Update()
 {
 	if (mLastChange == gChangeCount)

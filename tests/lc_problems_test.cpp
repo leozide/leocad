@@ -3,7 +3,10 @@
 #include "lc_mcptestproject.h"
 #include "lc_model.h"
 #include "lc_modelcheck.h"
+#include "lc_piecedata.h"
+#include "lc_problemchecker.h"
 #include "piece.h"
+#include "project.h"
 
 static QByteArray lcProblemLine(const char* Part, int x, int y, int z, const char* Rotation = "1 0 0 0 1 0 0 0 1")
 {
@@ -220,4 +223,244 @@ void lcProblemsTests::CheckCanceled()
 	const std::shared_ptr<const lcModelCheckSnapshot> Stopped = std::make_shared<lcModelCheckSnapshot>(Test.GetModel(), nullptr, -1);
 	QVERIFY(Stopped->IsStopped());
 	QVERIFY(lcModelCheck(Stopped, lcGetProblemOptions()).IsStopped());
+}
+
+static const lcModel* lcGetProblemTestModel()
+{
+	return gApplication->mProject ? gApplication->mProject->GetActiveModel() : nullptr;
+}
+
+static QJsonArray lcMakeProblemMove(const QJsonValue& Id, int x, int y, int z)
+{
+	return QJsonArray{ QJsonObject{ { "op", "move" }, { "pieces", QJsonArray{ Id } }, { "by", QJsonArray{ x, y, z } } } };
+}
+
+// Returns as soon as the state is reached. A check can be over in a few milliseconds.
+static bool lcWaitForCheck(lcProblemChecker& Checker, lcProblemChecker::lcState State)
+{
+	QEventLoop Loop;
+
+	QObject::connect(&Checker, &lcProblemChecker::ProblemsChanged, &Loop, [&Checker, &Loop, State]()
+	{
+		if (Checker.GetState() == State)
+			Loop.exit(1);
+	});
+
+	QTimer::singleShot(10000, &Loop, &QEventLoop::quit);
+
+	return Checker.GetState() == State || Loop.exec() == 1;
+}
+
+void lcProblemsTests::CheckerDelay()
+{
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load(lcMakeProblemModel()));
+	Test.GetModel()->WaitForAssets();
+
+	lcProblemChecker Checker(lcGetProblemTestModel, nullptr);
+	QVERIFY(Checker.GetState() == lcProblemChecker::lcState::Disabled);
+
+	Checker.SetDelay(100);
+	Checker.SetEnabled(true);
+	QVERIFY(lcWaitForCheck(Checker, lcProblemChecker::lcState::Finished));
+	QCOMPARE(Checker.GetCheckCount(), 1);
+
+	// Several changes in a row are checked once.
+	const QJsonValue Id = Test.GetIds()[0];
+
+	for (int Index = 0; Index < 10; Index++)
+	{
+		QVERIFY(Test.Edit(lcMakeProblemMove(Id, 1, 0, 0)).Ok);
+		Checker.ModelChanged();
+		QVERIFY(Checker.GetState() == lcProblemChecker::lcState::Waiting);
+		QVERIFY(Checker.GetProblems());
+		QTest::qWait(5);
+	}
+
+	QVERIFY(lcWaitForCheck(Checker, lcProblemChecker::lcState::Finished));
+	QCOMPARE(Checker.GetCheckCount(), 2);
+
+	// Nothing to do if nothing changed.
+	Checker.ModelChanged();
+	QVERIFY(Checker.GetState() == lcProblemChecker::lcState::Finished);
+
+	// Selecting a piece isn't a change.
+	QVERIFY(Test.Call("select", { { "pieces", QJsonArray{ Id } } }).Ok);
+	Checker.ModelChanged();
+	QVERIFY(Checker.GetState() == lcProblemChecker::lcState::Finished);
+}
+
+void lcProblemsTests::CheckerFindsParts()
+{
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load(lcMakeProblemModel()));
+
+	lcProblemChecker Checker(lcGetProblemTestModel, nullptr);
+	Checker.SetDelay(1);
+	Checker.SetEnabled(true);
+	QVERIFY(lcWaitForCheck(Checker, lcProblemChecker::lcState::Finished));
+
+	const lcProblemSet* const Problems = Checker.GetProblems();
+	QVERIFY(Problems);
+	QVERIFY(Problems->Model == Test.GetModel());
+	QVERIFY(Problems->IsComplete);
+	QCOMPARE(Problems->PartCount, size_t(18));
+	QCOMPARE(Problems->OverlapCount, size_t(4));
+	QCOMPARE(Problems->LooseCount, size_t(7));
+	QCOMPARE(Problems->UncheckedCount, size_t(1));
+	QVERIFY(Problems->PartsWithoutData == std::set<QString>{ "3020.dat" });
+	QCOMPARE(Problems->Problems.size(), size_t(4 + 6));
+
+	// All parts of a problem are known, with the pieces that lead to them.
+	size_t PartCount = 0;
+
+	for (const lcProblem& Problem : Problems->Problems)
+	{
+		QCOMPARE(Problem.Parts.size(), Problem.PartCount);
+		PartCount += Problem.PartCount;
+
+		for (const std::vector<lcObjectId>& Path : Problem.Parts)
+			QCOMPARE(lcModelCheckSnapshot::FindPieces(Test.GetModel(), Path).size(), Path.size());
+	}
+
+	QCOMPARE(PartCount, size_t(2 * 4 + 7));
+
+	const std::vector<std::unique_ptr<lcPiece>>& Pieces = Test.GetModel()->GetPieces();
+	const std::vector<std::unique_ptr<lcPiece>>& TowerPieces = Pieces[6]->mPieceData->GetModel()->GetPieces();
+
+	QCOMPARE(Problems->Root.Parts.size(), size_t(3)); // Without the part that can't be checked.
+	QVERIFY(Problems->Root.Parts.at(Pieces[1]->GetId()) == lcPartProblems(lcPartProblem::Overlap));
+	QVERIFY(Problems->Root.Parts.at(Pieces[5]->GetId()) == lcPartProblems(lcPartProblem::Loose));
+	QCOMPARE(Problems->Root.Submodels.size(), size_t(3));
+
+	// The first brick only has a problem in the tower that is in the air.
+	QCOMPARE(Problems->Root.Submodels.at(Pieces[6]->GetId())->Parts.count(TowerPieces[0]->GetId()), size_t(0));
+	QCOMPARE(Problems->Root.Submodels.at(Pieces[8]->GetId())->Parts.count(TowerPieces[0]->GetId()), size_t(1));
+}
+
+void lcProblemsTests::CheckerDropsOldResults()
+{
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load("0 FILE main.ldr\n" + lcProblemLine("3001.dat", 0, -24, 0) + lcProblemLine("3001.dat", 20, -24, 0)));
+	Test.GetModel()->WaitForAssets();
+
+	lcProblemChecker Checker(lcGetProblemTestModel, nullptr);
+	Checker.SetDelay(1);
+	Checker.SetEnabled(true);
+	QVERIFY(lcWaitForCheck(Checker, lcProblemChecker::lcState::Checking));
+
+	// The result of the first check can be there, but the window doesn't know about it yet.
+	QVERIFY(Test.Edit(lcMakeProblemMove(Test.GetIds()[1], 200, 0, 0)).Ok);
+	Checker.ModelChanged();
+	QVERIFY(Checker.GetState() == lcProblemChecker::lcState::Waiting);
+
+	bool FoundOld = false;
+	connect(&Checker, &lcProblemChecker::ProblemsChanged, this, [&Checker, &FoundOld]()
+	{
+		FoundOld |= Checker.GetProblems() && Checker.GetProblems()->OverlapCount;
+	});
+
+	QVERIFY(lcWaitForCheck(Checker, lcProblemChecker::lcState::Finished));
+	QVERIFY(!FoundOld);
+	QCOMPARE(Checker.GetProblems()->OverlapCount, size_t(0));
+
+	// Undo, and back to the result that is known.
+	Test.GetModel()->UndoAction();
+	Checker.ModelChanged();
+	QVERIFY(lcWaitForCheck(Checker, lcProblemChecker::lcState::Finished));
+	QCOMPARE(Checker.GetProblems()->OverlapCount, size_t(1));
+}
+
+void lcProblemsTests::CheckerModelReplaced()
+{
+	lcMcpTestWindow Test;
+	QByteArray LDraw = "0 FILE main.ldr\n";
+
+	for (int Index = 0; Index < 5000; Index++)
+		LDraw += lcProblemLine("3001.dat", (Index % 50) * 60, -24, (Index / 50) * 30);
+
+	QVERIFY(Test.Load(LDraw));
+	Test.GetModel()->WaitForAssets();
+
+	lcProblemChecker Checker(lcGetProblemTestModel, nullptr);
+	Checker.SetDelay(1);
+	Checker.SetEnabled(true);
+	QVERIFY(lcWaitForCheck(Checker, lcProblemChecker::lcState::Checking));
+
+	// The model and its pieces are deleted during the check.
+	QVERIFY(Test.Call("new_project", { { "discard_changes", true } }).Ok);
+	Checker.ModelChanged();
+	QVERIFY(!Checker.GetProblems());
+	QVERIFY(lcWaitForCheck(Checker, lcProblemChecker::lcState::Finished));
+	QVERIFY(Checker.GetProblems()->Model == Test.GetModel());
+	QCOMPARE(Checker.GetProblems()->PartCount, size_t(0));
+}
+
+// The window can be closed at any time.
+void lcProblemsTests::CheckerDeletedDuringCheck()
+{
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load(lcMakeProblemModel()));
+	Test.GetModel()->WaitForAssets();
+
+	for (int Index = 0; Index < 20; Index++)
+	{
+		lcProblemChecker Checker(lcGetProblemTestModel, nullptr);
+		Checker.SetDelay(1);
+		Checker.SetEnabled(true);
+		QVERIFY(lcWaitForCheck(Checker, lcProblemChecker::lcState::Checking));
+	}
+}
+
+void lcProblemsTests::CheckerLimit()
+{
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load(lcMakeProblemModel()));
+	Test.GetModel()->WaitForAssets();
+
+	lcProblemChecker Checker(lcGetProblemTestModel, nullptr);
+	Checker.SetDelay(1);
+	Checker.SetMaxPartCount(17); // The parts in submodels count, too.
+	Checker.SetEnabled(true);
+	QVERIFY(lcWaitForCheck(Checker, lcProblemChecker::lcState::TooLarge));
+	QVERIFY(!Checker.GetProblems());
+	QCOMPARE(Checker.GetCheckCount(), 0);
+
+	Checker.CheckNow();
+	QVERIFY(lcWaitForCheck(Checker, lcProblemChecker::lcState::Finished));
+	QCOMPARE(Checker.GetProblems()->OverlapCount, size_t(4));
+
+	// Only until the next change.
+	QVERIFY(Test.Edit(lcMakeProblemMove(Test.GetIds()[0], 1, 0, 0)).Ok);
+	Checker.ModelChanged();
+	QVERIFY(lcWaitForCheck(Checker, lcProblemChecker::lcState::TooLarge));
+	QCOMPARE(Checker.GetCheckCount(), 1);
+
+	Checker.SetMaxPartCount(18);
+	QVERIFY(Test.Edit(lcMakeProblemMove(Test.GetIds()[0], -1, 0, 0)).Ok);
+	Checker.ModelChanged();
+	QVERIFY(lcWaitForCheck(Checker, lcProblemChecker::lcState::Finished));
+}
+
+void lcProblemsTests::CheckerDisabled()
+{
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load(lcMakeProblemModel()));
+	Test.GetModel()->WaitForAssets();
+
+	lcProblemChecker Checker(lcGetProblemTestModel, nullptr);
+	Checker.SetDelay(1);
+	Checker.ModelChanged();
+	Checker.CheckNow();
+	QTest::qWait(50);
+	QCOMPARE(Checker.GetCheckCount(), 0);
+	QVERIFY(Checker.GetState() == lcProblemChecker::lcState::Disabled);
+
+	Checker.SetEnabled(true);
+	QVERIFY(lcWaitForCheck(Checker, lcProblemChecker::lcState::Checking));
+	Checker.SetEnabled(false);
+	QTest::qWait(50);
+	QVERIFY(Checker.GetState() == lcProblemChecker::lcState::Disabled);
+	QVERIFY(!Checker.GetProblems());
+	QCOMPARE(Checker.GetCheckCount(), 1);
 }

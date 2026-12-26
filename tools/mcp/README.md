@@ -1,11 +1,12 @@
 # Large models over MCP
 
 These scripts use the [MCP server](../../docs/mcp.md) of LeoCAD without an AI client. They need Python 3, and
-`voxels2mpd.py` also needs numpy.
+`voxels2mpd.py` and `grid_check.py` also need numpy.
 `leocad_client.py` is the part that they share.
 
 - [`mpd_import.py`](#importing-a-file) sends a file of any size to LeoCAD.
 - [`voxels2mpd.py`](#building-voxels-with-plates) builds colored voxels with plates and tiles.
+- [`grid_check.py`](#checking-a-file-without-leocad) looks for overlapping and loose plates in a file.
 - [`bench.py`](#benchmark) measures how LeoCAD handles large models.
 
 ## Importing a file
@@ -30,6 +31,7 @@ tools/mcp/mpd_import.py city.mpd --start build/release/leocad --library library.
 - At the end it compares the number of parts in LeoCAD with the file, and exits with 1 if they are different. `--out` writes the
   time and the memory of each step to a JSON file.
 
+
 ## Building voxels with plates
 
 ```sh
@@ -52,6 +54,20 @@ tools/mcp/mpd_import.py city.mpd --check
 
 A block of 64 x 64 x 40 voxels with a hole, a tunnel and an overhang becomes 4,860 pieces in 0.3 s. A landscape with houses and 5.7 million
 voxels becomes 490,755 pieces in 105 s, nearly all of it for the 2,598 groups that were loose at first.
+
+## Checking a file without LeoCAD
+
+```sh
+tools/mcp/grid_check.py city.mpd
+tools/mcp/grid_check.py city.mpd --model tower.ldr --ground -56
+```
+
+- A second opinion on `check_model` that shares no code with it. It puts the parts of a model and its submodels in a grid of studs and plates, then
+  looks for cells that two parts need and for parts that no stud connects to the ground. It exits with 1 if it finds any.
+- It only knows rectangular plates, tiles and bricks without a pattern, upright and in quarter turns. Other parts, and the ones that are between the
+  cells of most of the parts, are counted but not checked. Check a submodel that is between the cells with `--model`.
+- Pieces that a later step hides are checked too. If there are overlaps, the number of loose parts is only approximate.
+- A cell needs 4 bytes: the grid is as large as the bounding box of the model, also where it's empty.
 
 ## Benchmark
 

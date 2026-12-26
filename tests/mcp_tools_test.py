@@ -15,6 +15,7 @@ from leocad_client import ToolError
 
 try:
     import numpy
+    import grid_check
     import voxels2mpd
 except ImportError:
     numpy = None
@@ -173,6 +174,109 @@ class VoxelTest(unittest.TestCase):
         parts = voxels2mpd.split(pieces, 2000)
         self.assertEqual(sorted(piece for part in parts for piece in part), sorted(pieces))
         self.assertEqual([len(part) for part in parts], [2000] * 3)
+
+
+@unittest.skipUnless(numpy, "needs numpy")
+class GridTest(unittest.TestCase):
+    def check(self, text, model=None, ground=None):
+        with tempfile.NamedTemporaryFile("w", suffix=".mpd", delete=False) as file:
+            file.write(text)
+
+        self.addCleanup(os.remove, file.name)
+        models, first = grid_check.read(file.name)
+        boxes, studs, unknown = grid_check.collect(models, model or first)
+        return grid_check.check(boxes, studs, ground), unknown
+
+    def numbers(self, text, **options):
+        result, _ = self.check(text, **options)
+        return result["parts"], result["overlaps"], result["loose"]
+
+    def test_wall(self):
+        plate = "1 4 %d %d %d 1 0 0 0 1 0 0 0 1 3020.dat\n"
+        self.assertEqual(self.numbers(plate % (0, -8, 0) + plate % (40, -16, 0)), (2, 0, 0))
+        self.assertEqual(self.numbers(plate % (0, -8, 0) + plate % (80, -16, 0)), (2, 0, 1))
+        self.assertEqual(self.numbers(plate % (0, -8, 0) + plate % (0, -24, 0)), (2, 0, 1))
+        self.assertEqual(self.numbers(plate % (0, -8, 0) + plate % (60, -8, 0)), (2, 1, 0))
+        self.assertEqual(self.numbers(plate % (0, -8, 0) + plate % (0, -8, 0)), (2, 1, 0))
+        self.assertEqual(self.numbers(plate % (0, -8, 0) + plate % (0, -24, 0), ground=-16), (2, 0, 0))
+
+    def test_tile_has_no_studs(self):
+        text = "1 4 0 -8 0 1 0 0 0 1 0 0 0 1 %s.dat\n1 4 0 -16 0 1 0 0 0 1 0 0 0 1 3022.dat\n"
+        self.assertEqual(self.numbers(text % "3022"), (2, 0, 0))
+        self.assertEqual(self.numbers(text % "3068b"), (2, 0, 1))
+
+    def test_hanging(self):
+        # The last plate only hangs on the studs of the first one's neighbor above it.
+        text = "1 4 10 -24 10 1 0 0 0 1 0 0 0 1 3005.dat\n1 4 40 -32 10 1 0 0 0 1 0 0 0 1 3710.dat\n1 4 70 -24 10 1 0 0 0 1 0 0 0 1 3024.dat\n"
+        self.assertEqual(self.numbers(text), (3, 0, 0))
+
+    def test_submodels(self):
+        # A quarter turn makes the 1x4 plate long in z. The submodel is used twice and stands on itself.
+        text = "0 FILE Main.ldr\n1 16 0 0 0 0 0 -1 0 1 0 1 0 0 Sub.ldr\n1 16 0 -8 0 0 0 -1 0 1 0 1 0 0 sub.ldr\n0 NOFILE\n0 FILE sub.ldr\n1 4 40 -8 10 1 0 0 0 1 0 0 0 1 3710.DAT\n"
+        self.assertEqual(self.numbers(text), (2, 0, 0))
+        self.assertEqual(self.numbers(text, model="sub.ldr"), (1, 0, 0))
+        self.assertEqual(self.numbers(text + "0 FILE x.ldr\n1 1 0 0 0 1 0 0 0 1 0 0 0 1 main.ldr\n1 1 -10 -16 70 1 0 0 0 1 0 0 0 1 3024.dat\n", model="x.ldr")[:2], (3, 1))
+
+        with self.assertRaises(ValueError):
+            self.check("0 FILE a.ldr\n1 4" + MATRIX + "b.ldr\n0 FILE b.ldr\n1 4" + MATRIX + "a.ldr\n")
+
+    def test_not_checked(self):
+        text = "1 4 10 -8 10 1 0 0 0 1 0 0 0 1 3024.dat\n1 4 30 -8 10 1 0 0 0 1 0 0 0 1 3024.dat\n1 4 5 -8 10 1 0 0 0 1 0 0 0 1 3024.dat\n"
+        text += "1 4 10 -8 10 1 0 0 0 1 0 0 0 1 3039.dat\n1 4 10 -8 10 1 0 0 0 0 1 0 -1 0 3024.dat\n"
+        result, unknown = self.check(text)
+        self.assertEqual((result["parts"], result["off_grid"], result["overlaps"]), (2, 1, 0))
+        self.assertEqual(unknown, {"3039.dat": 1, "turned or scaled parts": 1})
+
+    def test_random(self):
+        for seed in range(20):
+            generator = numpy.random.default_rng(seed)
+            names = ["3024", "3023b", "3020", "3070b", "3068b", "3005", "3001"]
+            text, owners, pieces = "", {}, []
+
+            for index in range(60):
+                name = names[generator.integers(len(names))]
+                width, depth, height, studs = grid_check.PARTS[name + ".dat"]
+                turn = bool(generator.integers(2))
+                size = (depth, width) if turn else (width, depth)
+                x, z, level = (int(value) for value in generator.integers(0, (14, 14, 6)))
+                text += "1 4 %d %d %d %s %s.dat\n" % (x * 20 + size[0] * 10, -8 * (level + height), z * 20 + size[1] * 10, "0 0 -1 0 1 0 1 0 0" if turn else "1 0 0 0 1 0 0 0 1", name)
+                cells = {(x + i, z + j, level + k) for i in range(size[0]) for j in range(size[1]) for k in range(height)}
+                pieces.append((cells, level, height, studs))
+
+                for cell in cells:
+                    owners.setdefault(cell, []).append(index)
+
+            overlapping = any(len(owner) > 1 for owner in owners.values())
+            result, _ = self.check(text)
+            self.assertEqual(result["overlaps"] > 0, overlapping)
+
+            if overlapping:
+                # Try again without the parts that share a cell with an earlier one.
+                kept, used, lines = [], set(), text.splitlines(True)
+
+                for index, piece in enumerate(pieces):
+                    if not piece[0] & used:
+                        used |= piece[0]
+                        kept.append(index)
+
+                text = "".join(lines[index] for index in kept)
+                pieces = [pieces[index] for index in kept]
+                result, _ = self.check(text)
+                self.assertEqual(result["overlaps"], 0)
+
+            lowest = min(piece[1] for piece in pieces)
+            held = {index for index, piece in enumerate(pieces) if piece[1] == lowest}
+            size = 0
+
+            while size != len(held):
+                size = len(held)
+
+                for low, (cells, _, _, studs) in enumerate(pieces):
+                    for high, (others, level, _, _) in enumerate(pieces):
+                        if studs and (low in held) != (high in held) and any((x, z, y - 1) in cells for x, z, y in others if y == level):
+                            held |= {low, high}
+
+            self.assertEqual((result["parts"], result["loose"]), (len(pieces), len(pieces) - len(held)), seed)
 
 
 if __name__ == "__main__":

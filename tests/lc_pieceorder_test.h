@@ -13,6 +13,7 @@ private slots:
 	void PieceOrderMerge();
 	void PieceOrderSubmodels();
 	void PieceOrderReplaceContents();
+	void PieceOrderHideStep();
 	void PieceOrderRandomChanges_data();
 	void PieceOrderRandomChanges();
 };

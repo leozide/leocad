@@ -453,6 +453,36 @@ void lcPieceOrderTests::PieceOrderReplaceContents()
 	QCOMPARE(lcGetTimelineOrder(Test.Timeline), lcGetPieceOrder(Model));
 }
 
+void lcPieceOrderTests::PieceOrderHideStep()
+{
+	lcPieceOrderProject Test;
+	QVERIFY(Test.Load("0 FILE main.ldr\n" + gPieceOrderModel));
+
+	lcModel* Model = Test.GetModel();
+	Test.Timeline->Update(true, true);
+
+	// A piece can't be removed before it's added, so this also changes the step that adds it.
+	Test.Select({ 2, 5, 6 });
+	Model->SetSelectedPiecesStepHide(3);
+
+	const QString Order("1:1 2:2 3:2 5:2 6:2 4:3");
+	QCOMPARE(lcGetPieceOrder(Model), Order);
+	QCOMPARE(lcGetTimelineOrder(Test.Timeline), Order);
+
+	QByteArray Text = lcGetSavedText(Model);
+	QBuffer Buffer(&Text);
+	QVERIFY(Buffer.open(QIODevice::ReadOnly));
+
+	lcModel Copy("copy.ldr", gApplication->mProject, false);
+	Copy.LoadLDraw(Buffer, gApplication->mProject);
+	QCOMPARE(lcGetPieceOrder(&Copy), Order);
+
+	Model->UndoAction();
+	QCOMPARE(lcGetPieceOrder(Model), QString("1:1 2:2 3:2 4:3 5:3 6:4"));
+	Model->RedoAction();
+	QCOMPARE(lcGetPieceOrder(Model), Order);
+}
+
 // A simple model of the rules: a piece goes behind all pieces of its step, and is found by walking the whole list.
 class lcPieceOrderReference
 {
@@ -725,11 +755,10 @@ void lcPieceOrderTests::PieceOrderRandomChanges()
 			break;
 
 		case 10:
-		{
-			// Pieces are removed in a later step, this doesn't change their order.
-			Model->SetSelectedPiecesStepHide(100 + Step);
+			// A piece can't be removed before the step that adds it.
+			Model->SetSelectedPiecesStepHide(Step + 1);
+			Reference.ChangeSteps([Step](const lcPieceOrderReference::lcEntry& Entry) { return lcMin(Entry.Step, Step); }, false);
 			break;
-		}
 
 		case 11:
 		{

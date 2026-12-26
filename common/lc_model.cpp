@@ -4515,20 +4515,37 @@ void lcModel::SetSelectedPiecesStepShow(lcStep Step)
 
 void lcModel::SetSelectedPiecesStepHide(lcStep Step)
 {
+	std::vector<lcPiece*> MovedPieces;
 	bool Modified = false;
 
 	BeginHistorySequence();
 	BeginEditHistory();
 
-	for (const std::unique_ptr<lcPiece>& Piece : mPieces)
+	for (auto PieceIt = mPieces.begin(); PieceIt != mPieces.end(); )
 	{
+		lcPiece* Piece = PieceIt->get();
+
 		if (Piece->IsSelected() && Piece->GetStepHide() != Step)
 		{
-			Piece->SetStepHide(Step);
+			const lcStep StepShow = Piece->GetStepShow();
 
+			Piece->SetStepHide(Step);
 			Modified = true;
+
+			// Pieces are shown earlier if they would be hidden before that.
+			if (Piece->GetStepShow() != StepShow)
+			{
+				MovedPieces.emplace_back(PieceIt->release());
+				PieceIt = mPieces.erase(PieceIt);
+				continue;
+			}
 		}
+
+		PieceIt++;
 	}
+
+	for (lcPiece* Piece : MovedPieces)
+		AddPiece(Piece);
 
 	if (!Modified)
 	{

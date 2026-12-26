@@ -24,6 +24,7 @@
 #include "lc_selectdialog.h"
 #include "lc_shortcuts.h"
 #include "lc_thumbnailmanager.h"
+#include "lc_testlibrary.h"
 #include "lc_texture.h"
 #include "lc_traintrack.h"
 #include "lc_view.h"
@@ -212,7 +213,6 @@ private slots:
 
 private:
 	static QByteArray CreateAddonArchive(const QByteArray& Name, const QByteArray& Data, quint32 Mode, quint32 DeclaredSize, bool BadCrc, bool Deflated);
-	static QByteArray CreateArchive(const std::map<QByteArray, QByteArray>& Files);
 	void SeparateRotations(lcMainWindow* Window, lcModel* Model);
 	void CameraContexts(lcMainWindow* Window, lcView* View, lcModel* Main, lcModel* A, lcModel* B);
 };
@@ -251,55 +251,6 @@ QByteArray lcModelInstanceTests::CreateAddonArchive(const QByteArray& Name, cons
 	Stream.writeRawData(Name.constData(), Name.size());
 	const quint32 CentralSize = static_cast<quint32>(Zip.size()) - CentralOffset;
 	Stream << quint32(0x06054b50) << quint16(0) << quint16(0) << quint16(1) << quint16(1)
-		<< CentralSize << CentralOffset << quint16(0);
-	return Zip;
-}
-
-QByteArray lcModelInstanceTests::CreateArchive(const std::map<QByteArray, QByteArray>& Files)
-{
-	struct Entry
-	{
-		QByteArray Name;
-		QByteArray Data;
-		quint32 Crc;
-		quint32 Offset;
-	};
-
-	QByteArray Zip;
-	QDataStream Stream(&Zip, QIODevice::WriteOnly);
-	Stream.setByteOrder(QDataStream::LittleEndian);
-	std::vector<Entry> Entries;
-
-	for (const auto& [Name, Data] : Files)
-	{
-		quint32 Crc = 0xffffffff;
-		for (unsigned char Byte : Data)
-		{
-			Crc ^= Byte;
-			for (int Bit = 0; Bit < 8; Bit++)
-				Crc = (Crc >> 1) ^ (0xedb88320u & (0u - (Crc & 1u)));
-		}
-		Crc ^= 0xffffffff;
-
-		const quint32 Offset = static_cast<quint32>(Zip.size());
-		Stream << quint32(0x04034b50) << quint16(20) << quint16(0) << quint16(0) << quint32(0)
-			<< Crc << quint32(Data.size()) << quint32(Data.size()) << quint16(Name.size()) << quint16(0);
-		Stream.writeRawData(Name.constData(), Name.size());
-		Stream.writeRawData(Data.constData(), Data.size());
-		Entries.push_back({ Name, Data, Crc, Offset });
-	}
-
-	const quint32 CentralOffset = static_cast<quint32>(Zip.size());
-	for (const Entry& Item : Entries)
-	{
-		Stream << quint32(0x02014b50) << quint16(0x0314) << quint16(20) << quint16(0) << quint16(0) << quint32(0)
-			<< Item.Crc << quint32(Item.Data.size()) << quint32(Item.Data.size()) << quint16(Item.Name.size())
-			<< quint16(0) << quint16(0) << quint16(0) << quint16(0) << (quint32(0100644) << 16) << Item.Offset;
-		Stream.writeRawData(Item.Name.constData(), Item.Name.size());
-	}
-
-	const quint32 CentralSize = static_cast<quint32>(Zip.size()) - CentralOffset;
-	Stream << quint32(0x06054b50) << quint16(0) << quint16(0) << quint16(Entries.size()) << quint16(Entries.size())
 		<< CentralSize << CentralOffset << quint16(0);
 	return Zip;
 }
@@ -752,7 +703,7 @@ void lcModelInstanceTests::ConnectionsWithArchiveCacheInvalidation()
 		"1 16 10 0 -10 1 0 0 0 1 0 0 0 1 stud.dat\n"
 		"1 16 -10 0 -10 1 0 0 0 1 0 0 0 1 stud.dat\n";
 	const QByteArray Triangle = "0 Test piece\n3 16 0 0 0 1 0 0 0 1 0\n";
-	const QByteArray OfficialArchive = CreateArchive({
+	const QByteArray OfficialArchive = lcCreateTestArchive({
 		{ "ldraw/parts/studfixture.dat", BrickGeometry },
 		{ "ldraw/p/stug-2x2.dat", StudSubpart },
 		{ "ldraw/p/stud.dat", Triangle },
@@ -777,7 +728,7 @@ void lcModelInstanceTests::ConnectionsWithArchiveCacheInvalidation()
 			"0 !LDCAD SNAP_CYL [id=kept] [secs=R 6 4] [pos=0 8 0]\n"
 			"0 !LDCAD SNAP_INCL [ref=scaled.dat] [pos=10 0 0] [ori=-1 0 0 0 1 0 0 0 1] [scale=2 1 2] [grid=2 1 20 0]\n";
 		const QByteArray Scaled = "0 !LDCAD SNAP_CYL [secs=R 6 4] [scale=ROnly] [pos=1 0 0]\n";
-		return CreateArchive({
+		return lcCreateTestArchive({
 			{ StudPath, Stud },
 			{ "parts/3701.dat", Brick3701 },
 			{ "p/connhole.dat", Hole },
@@ -947,7 +898,7 @@ void lcModelInstanceTests::ConnectionsWithArchiveCacheInvalidation()
 	QVERIFY(Write(QDir(UnpackedPath).filePath("parts/studfixture.dat"), BrickGeometry));
 	QVERIFY(Write(QDir(UnpackedPath).filePath("p/stug-2x2.dat"), StudSubpart));
 	QVERIFY(Write(QDir(UnpackedPath).filePath("p/stud.dat"), Triangle + UnpackedStud));
-	QVERIFY(Write(QDir(UnpackedPath).filePath("shadow.bin"), CreateArchive({ { "parts/unrelated.dat", "0 unrelated\n" } })));
+	QVERIFY(Write(QDir(UnpackedPath).filePath("shadow.bin"), lcCreateTestArchive({ { "parts/unrelated.dat", "0 unrelated\n" } })));
 	QVERIFY(Library.Load(UnpackedPath, false, false));
 	{
 		const lcPieceDataRef Piece = Library.AcquirePieceData("studfixture.dat", nullptr, lcAcquirePieceDataFlag::None);

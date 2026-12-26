@@ -81,7 +81,19 @@ the renderer review are fixed in the same range, and the findings of their own r
 Commits 13-19 are done, 817c0747..849bedcf: tests that pin where the mouse snaps, the seating code shared by the mouse and MCP (`lcConnectionSeating`,
 `lcConnectionPlacement`), `list_connectors` and `attach`, *Piece > Pivot Point to Connection*, and new hinges and balls that snap to the other half under the mouse. In 76,400 places with real parts nothing changed for
 studs, pins, axles and clips. Two bugs were found and fixed on the way: a second beam didn't fit on a pin (cb7913a4), and the axes of a turned
-pivot point were wrong (2afb1d63). Open: review of these commits, then package B.
+pivot point were wrong (2afb1d63). The findings of the review are fixed in 052cd35a..7c5e1253: `attach` says which pieces lose their connection, submodels land on
+top of the target, balls turn in any direction, and `check_model` finds pieces that are turned into each other. **Package A is done.**
+
+**Package B: commits 1-11 of its design are done** (`build/designB/package-b.md`), e45d8720..330fc45d: the BrickLink export with the numbers of the
+parts library, a check before it, `find_sets` without network, a safer ZIP reader, and the import of BrickLink Studio files, encrypted ones
+included (decision of the user, 2026-12-26). See [exchange.md](exchange.md) for users and step 9 of [progress-mcp.md](progress-mcp.md) for numbers. Open:
+
+- Review of these commits.
+- **Commits 12-15** (which sets contain an ordinary part, colors that a part was never made in) need the data of Rebrickable. A person has to read
+  its terms of use first.
+- Upload one exported Wanted List to BrickLink by hand. Nobody here knows which numbers BrickLink accepts.
+- Compare one model in Studio itself and in LeoCAD. The import was tried on 15 real files, but only compared with the pictures in them.
+- `.io` files are only read. There is no export, Studio can import LDraw files.
 
 `shadow.bin` has no data for the lower side of the wings 43722a/b and 43723a/b, so they are "not checked": it has `s/43722s01.dat`, but
 the library renamed this file to `s/43722as01.dat` and added `s/43722bs01.dat`.

@@ -6,7 +6,7 @@ step. Newest state first, then the steps in the order they were done.
 Numbers are from Linux with Qt 5.15 and Qt 6.10. Unless a step says otherwise, timings use software OpenGL
 under a virtual display. Windows, macOS and Qt 5.9 have never been built.
 
-## Where it stands (2026-12-26, 19:50)
+## Where it stands (2026-12-26, 20:49)
 
 | Part | State |
 |---|---|
@@ -14,19 +14,21 @@ under a virtual display. Windows, macOS and Qt 5.9 have never been built.
 | Phase 2: large models over MCP | done, reviewed, fixed; Sydney (1.25 M) and Frankfurt (10 M pieces) imported |
 | Renderer for large models | done, reviewed, fixed |
 | Phase 3, package A: building aids | done, reviewed, fixed |
-| Phase 3, package B: exchange and parts | in work (Wanted List and `find_sets` done; zip reader and `.io` import to come) |
+| Phase 3, package B: exchange and parts | done as far as it needs no data of Rebrickable (commits 1 to 11 of the design); not reviewed yet |
 | Phase 3, package C: instruction maker | not started |
 | Phase 3, package D: render and part designer | not started |
 
-Last full test run (`find_sets` of package B): unit 246 passed; integration 904 offscreen (70 skipped, they need native
-OpenGL or the full parts library) and 968 native; process test 22 of 22; tool scripts 22 of 22; Qt 5 and Qt 6 alike.
+Last full test run (`.io` import of package B): unit 246 passed; integration 958 offscreen (64 skipped, they need
+native OpenGL) and 1022 native, with the full parts library; process test 22 of 22; tool scripts 22 of 22;
+Qt 5 and Qt 6 alike.
 
 ### Waiting for the user
 
 - Try the server once with a real MCP client. Only test scripts and curl have talked to it so far.
 - Rebrickable's terms of use have to be read by a person before its data tables are used (full "which sets
   contain this part", "never made in this colour").
-- One real `.io` file saved by a current Studio, and one by an older version that encrypts, to try the import on.
+- Open one model in Studio and in LeoCAD and compare them. The import was only compared with the small pictures in the
+  files, because Studio doesn't run here.
 - Upload one exported Wanted List to BrickLink by hand; nothing here proves that BrickLink accepts it.
 
 ### Decided by the user
@@ -142,7 +144,7 @@ Commits 817c0747 to 849bedcf, review fixes 052cd35a to 7c5e1253.
   on top; a hinge turned past its stop is refused; `check_model` finds pieces that are turned into each
   other at a joint.
 
-### 9. Package B: BrickLink export (in work) — 2026-12-26
+### 9. Package B: exchange with BrickLink — 2026-12-26
 
 Commits e45d8720 to a3eb2cf1 (Wanted List) and "Find the sets that contain a part". Described in [exchange.md](exchange.md).
 
@@ -160,4 +162,17 @@ Commits e45d8720 to a3eb2cf1 (Wanted List) and "Find the sets that contain a par
 - **Find Sets with This Part** (Piece menu, context menus, MCP `find_sets`): works without network from the notes in the
   parts library. 12,803 of 24,735 parts have some, 9,816 of them printed parts and stickers. Ordinary bricks have none,
   and the window and the tool say so instead of answering "no sets". The full answer needs the data of Rebrickable.
-- To come in this step: fixes of the zip reader, import of `.io` files.
+- **ZIP reader** (a1154981, 1c35bbc3): the number and sizes of files in an archive were used without a check, so a small
+  file could end LeoCAD or ask for 4 GB of memory; fixed, with limits. It also reads the traditional encryption now.
+- **Files of BrickLink Studio** (File > Import, File > Open, `open_project`, `import_models`; from 62d79db5): `.io` files
+  open with their parts, colors, submodels, steps and custom parts. What was left out or replaced is listed.
+  Encrypted files open with the password of the LDraw wiki.
+- Tried on 15 files from the internet, 13 saved by Studio 1.0 to 2.26 and 8 of them encrypted: all open. Of 98,840
+  parts, 1 stays a placeholder (its file wasn't written by Studio and has no shape for it). Of the 7 others that the
+  parts library doesn't know by their name or that came with the file, 4 were found by their BrickLink number, 1 got the
+  shape from the file and 2 are custom parts. The largest file has 95,549 parts: 0.8 s to open, 1.06 GB of memory.
+  The files are not in the repository because of their licences.
+- The same files have a copy of the model with the numbers of BrickLink, which gave an independent check of the Wanted
+  List: of 327 different parts 299 have the number that Studio uses (272 before this step), and all colors but one. That
+  one, Medium Tan, was added (22878962). Most of the others are parts that Studio divides in another way, or older
+  numbers in older files.

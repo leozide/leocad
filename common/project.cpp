@@ -3154,12 +3154,9 @@ lcResult<void> Project::Export3DStudio(const QString& FileName)
 
 lcResult<void> Project::ExportBrickLink(const QString& FileName)
 {
-	lcPartsList PartsList;
+	const std::vector<lcBrickLinkItem> Items = !mModels.empty() ? lcCheckBrickLink(mModels[0].get()).Items : std::vector<lcBrickLinkItem>();
 
-	if (!mModels.empty())
-		mModels[0]->GetPartsList(gDefaultColor, true, false, PartsList);
-
-	if (PartsList.empty())
+	if (Items.empty())
 		return lcUnexpected(tr("Nothing to export."));
 
 	QString SaveFileName = GetExportFileName(FileName, "xml", tr("Export BrickLink"), tr("XML Files (*.xml);;All Files (*.*)"));
@@ -3167,7 +3164,7 @@ lcResult<void> Project::ExportBrickLink(const QString& FileName)
 	if (SaveFileName.isEmpty())
 		return lcUnexpected(QString());
 
-	return lcExportBrickLink(SaveFileName, PartsList);
+	return lcSaveBrickLinkXml(SaveFileName, Items);
 }
 
 lcResult<void> Project::ExportCOLLADA(const QString& FileName)

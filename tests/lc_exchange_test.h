@@ -15,10 +15,14 @@ private slots:
 	void BrickLinkStickerSheets();
 	void BrickLinkXmlText();
 	void BrickLinkExportOwnTable();
+	void BrickLinkCheck();
+	void BrickLinkCheckSubmodels();
+	void BrickLinkCheckColors();
+	void BrickLinkCheckOrdinaryModel();
 	void BrickLinkExportEmpty();
-	void BrickLinkExportProject();
 	void BrickLinkExportError();
 	void BrickLinkLibrary();
+	void BrickLinkLibraryModels();
 	void LibraryKeywords();
 	void KeywordsLibrary();
 };

@@ -4,8 +4,11 @@
 #include "lc_testlibrary.h"
 #include "lc_bricklink.h"
 #include "lc_colors.h"
+#include "lc_file.h"
 #include "lc_model.h"
 #include "lc_piecedata.h"
+#include "piece.h"
+#include "lc_zipfile.h"
 #include "project.h"
 
 static QByteArray lcMakeExchangePart(const QByteArray& Header)
@@ -78,11 +81,8 @@ struct lcExchangeTestProject
 	QByteArray Export()
 	{
 		const QString FileName = Directory.filePath("wanted.xml");
-		lcPartsList PartsList;
 
-		Current->GetMainModel()->GetPartsList(gDefaultColor, true, false, PartsList);
-
-		return lcExportBrickLink(FileName, PartsList) ? lcReadExchangeFile(FileName) : QByteArray();
+		return Current->ExportBrickLink(FileName) ? lcReadExchangeFile(FileName) : QByteArray();
 	}
 
 	lcTestLibrary Library;
@@ -102,7 +102,7 @@ void lcExchangeTests::BrickLinkExportParts()
 		lcExchangeLine(353, "3001.dat") + // Not in the table.
 		lcExchangeLine(16, "3001.dat") + lcExchangeLine(24, "3001.dat") + lcExchangeLine(493, "3001.dat") + // Not above 0 in the table.
 		lcExchangeLine(4, "s\\3001s01.dat") + // Drawn in the model, so it isn't exported.
-		lcExchangeLine(4, "unknown.part.dat") +
+		lcExchangeLine(4, "unknown.part.dat") + // Isn't a part.
 		lcExchangeLine(2, "sub.ldr") + lcExchangeLine(4, "sub.ldr") +
 		lcExchangeLine(4, "drawn.ldr") + // Isn't exported either.
 		"0 FILE sub.ldr\n" + lcExchangeLine(16, "3001.dat") + lcExchangeLine(5, "3001.dat") +
@@ -117,7 +117,6 @@ void lcExchangeTests::BrickLinkExportParts()
 		lcMakeWantedItem("3001", 1, 7) +
 		lcMakeWantedItem("3001", 2, 47) +
 		lcMakeWantedItem("3626p01", 1, 3) + // From the keywords of the part.
-		lcMakeWantedItem("unknown.part", 1, 5) +
 		"</INVENTORY>\n";
 
 	lcCompareWantedLists(Test.Export(), Expected);
@@ -204,7 +203,7 @@ void lcExchangeTests::BrickLinkStickerSheets()
 
 void lcExchangeTests::BrickLinkXmlText()
 {
-	QCOMPARE(lcMakeBrickLinkXml({ lcBrickLinkItem{ "a<b>&\"c", 5, 2 } }), "<INVENTORY>\n" + lcMakeWantedItem("a&lt;b&gt;&amp;&quot;c", 2, 5) + "</INVENTORY>\n");
+	QCOMPARE(lcMakeBrickLinkXml({ lcBrickLinkItem{ "a<b>&\"c", 5, 2, true } }), "<INVENTORY>\n" + lcMakeWantedItem("a&lt;b&gt;&amp;&quot;c", 2, 5) + "</INVENTORY>\n");
 }
 
 // A file in the folder of the library is used before the numbers that LeoCAD and the library have.
@@ -219,6 +218,144 @@ void lcExchangeTests::BrickLinkExportOwnTable()
 	lcCompareWantedLists(Test.Export(), "<INVENTORY>\n" + lcMakeWantedItem("2436", 1, 7) + lcMakeWantedItem("9001", 1, 77) + lcMakeWantedItem("9002", 1, 7) + "</INVENTORY>\n");
 }
 
+// Describes the issues of a report with the numbers of the pieces in the model, starting with 1.
+static QStringList lcGetWantedIssues(const lcBrickLinkReport& Report, const lcModel* Model)
+{
+	const char* const Names[static_cast<int>(lcBrickLinkIssueType::Count)] = { "missing", "custom", "no number", "helper", "other brand", "no color", "color unknown", "sticker" };
+	QStringList Issues;
+
+	const auto GetNumbers = [Model](const std::vector<lcObjectId>& Ids)
+	{
+		QStringList Numbers;
+
+		for (size_t Index = 0; Index < Model->GetPieces().size(); Index++)
+			if (std::find(Ids.begin(), Ids.end(), Model->GetPieces()[Index]->GetId()) != Ids.end())
+				Numbers.append(QString::number(Index + 1));
+
+		return Numbers.join(',');
+	};
+
+	for (const lcBrickLinkIssue& Issue : Report.Issues)
+		Issues.append(QString("%1 %2 %3 x%4 [%5] [%6]").arg(Names[static_cast<int>(Issue.Type)], Issue.PieceData->mFileName, QString::number(gColorList[Issue.ColorIndex].Code), QString::number(Issue.Count), GetNumbers(Issue.Pieces), GetNumbers(Issue.Submodels)));
+
+	return Issues;
+}
+
+void lcExchangeTests::BrickLinkCheck()
+{
+	std::map<QByteArray, QByteArray> Files = lcMakeExchangeLibrary();
+	Files["parts/3068bp99.dat"] = lcMakeExchangePart("Tile  2 x  2 with Test Pattern");
+	Files["parts/u9328.dat"] = lcMakeExchangePart("Animal Test");
+	Files["parts/u9329.dat"] = lcMakeExchangePart("Animal with a Number\n0 !KEYWORDS BrickLink bb1");
+	Files["parts/100.dat"] = lcMakeExchangePart("~Motor Case Top");
+	Files["parts/101.dat"] = lcMakeExchangePart("~Motor Case Bottom\n0 !KEYWORDS BrickLink 101b");
+	Files["parts/102.dat"] = lcMakeExchangePart("~Moved to 3001");
+	Files["parts/t100.dat"] = lcMakeExchangePart("| Hub of Another Brand");
+	Files["parts/200a.dat"] = lcMakeExchangePart("Sticker A\n0 !KEYWORDS BrickLink 6397stk01");
+	Files["parts/200b.dat"] = lcMakeExchangePart("Sticker B");
+
+	lcExchangeTestProject Test;
+
+	QVERIFY(Test.Load("0 FILE main.ldr\n" +
+		lcExchangeLine(4, "3001.dat") + // 1
+		lcExchangeLine(353, "3001.dat") + lcExchangeLine(353, "3001.dat") + lcExchangeLine(16, "3001.dat") +
+		lcExchangeLine(4, "3626bp01.dat") + // 5
+		lcExchangeLine(4, "3068bp99.dat") + lcExchangeLine(4, "u9328.dat") + lcExchangeLine(4, "u9329.dat") + lcExchangeLine(4, "100.dat") +
+		lcExchangeLine(4, "101.dat") + // 10
+		lcExchangeLine(4, "102.dat") + lcExchangeLine(4, "t100.dat") + lcExchangeLine(16, "200a.dat") + lcExchangeLine(15, "200b.dat") +
+		lcExchangeLine(4, "missing.dat") + // 15
+		lcExchangeLine(4, "drawn.ldr") + lcExchangeLine(1, "wheel.dat") +
+		"0 FILE drawn.ldr\n4 16 -10 0 -10 10 0 -10 10 0 10 -10 0 10\n" +
+		// Uses a part of the library, but is a part itself.
+		"0 FILE wheel.dat\n0 Wheel\n" + lcExchangeLine(16, "3001.dat") + "4 16 -10 0 -10 10 0 -10 10 0 10 -10 0 10\n", Files));
+
+	const lcModel* const Model = Test.Current->GetMainModel();
+	const lcBrickLinkReport Report = lcCheckBrickLink(Model);
+
+	QCOMPARE(lcGetWantedIssues(Report, Model), QStringList({
+		"missing missing.dat 4 x1 [15] []",
+		"custom drawn.ldr 4 x1 [16] []",
+		"custom wheel.dat 1 x1 [17] []",
+		"no number u9328.dat 4 x1 [7] []",
+		"no number 200b.dat 15 x1 [14] []",
+		"no number 3068bp99.dat 4 x1 [6] []",
+		"helper 100.dat 4 x1 [9] []",
+		"other brand t100.dat 4 x1 [12] []",
+		"no color 3001.dat 16 x1 [4] []",
+		"no color 3001.dat 353 x2 [2,3] []",
+		"sticker 200a.dat 16 x1 [13] []" }));
+
+	QVERIFY(Report.HasWarnings());
+	QCOMPARE(static_cast<int>(Report.Items.size()), 12);
+	QCOMPARE(Report.Unconfirmed, 8); // 3001 with and without a color, 102, 3068bp99, u9328, 100, t100 and 200b.
+
+	// The parts of the drawn wheel are not in the list.
+	QByteArray Xml = Test.Export();
+	QCOMPARE(Xml.count("<ITEMID>3001<"), 2);
+	QVERIFY(!Xml.contains("missing") && !Xml.contains("drawn") && !Xml.contains("wheel"));
+}
+
+// Parts in submodels are counted as often as the submodel is used, and are found by the piece of the main model.
+void lcExchangeTests::BrickLinkCheckSubmodels()
+{
+	lcExchangeTestProject Test;
+
+	QVERIFY(Test.Load("0 FILE main.ldr\n" +
+		lcExchangeLine(353, "3001.dat") + lcExchangeLine(353, "wall.ldr") + lcExchangeLine(4, "wall.ldr") + lcExchangeLine(4, "house.ldr") + lcExchangeLine(4, "2436a.dat") +
+		"0 FILE house.ldr\n" + lcExchangeLine(16, "wall.ldr") + lcExchangeLine(16, "wall.ldr") + lcExchangeLine(353, "wall.ldr") +
+		"0 FILE wall.ldr\n" + lcExchangeLine(16, "3001.dat") + lcExchangeLine(16, "3001.dat") + lcExchangeLine(15, "drawn.ldr") +
+		"0 FILE drawn.ldr\n4 16 -10 0 -10 10 0 -10 10 0 10 -10 0 10\n"));
+
+	const lcModel* const Model = Test.Current->GetMainModel();
+	const lcBrickLinkReport Report = lcCheckBrickLink(Model);
+
+	QCOMPARE(lcGetWantedIssues(Report, Model), QStringList({ "custom drawn.ldr 15 x5 [] [2,3,4]", "no color 3001.dat 353 x5 [1] [2,4]" }));
+	lcCompareWantedLists(Test.Export(), "<INVENTORY>\n" + lcMakeWantedItem("2436", 1, 5) + lcMakeWantedItem("3001", 5, 0) + lcMakeWantedItem("3001", 6, 5) + "</INVENTORY>\n");
+
+	// All other parts are counted like in the parts list.
+	lcPartsList PartsList;
+	Model->GetPartsList(gDefaultColor, true, false, PartsList);
+
+	int Counts[2] = { 0, 0 };
+
+	for (const auto& [PieceData, Colors] : PartsList)
+		for (const auto& [ColorIndex, Count] : Colors)
+			Counts[0] += Count;
+
+	for (const lcBrickLinkItem& Item : Report.Items)
+		Counts[1] += Item.Count;
+
+	QCOMPARE(Counts[1], Counts[0]);
+}
+
+void lcExchangeTests::BrickLinkCheckColors()
+{
+	lcExchangeTestProject Test;
+	QVERIFY(Test.Load(lcExchangeLine(4, "3001.dat") + lcExchangeLine(1, "3001.dat") + lcExchangeLine(353, "3001.dat") + lcExchangeLine(4, "2436a.dat")));
+
+	const lcModel* const Model = Test.Current->GetMainModel();
+	const lcBrickLinkReport Report = lcCheckBrickLink(Model, [](const lcPieceData* PieceData, int ColorIndex)
+	{
+		return !strcmp(PieceData->mFileName, "3001.dat") ? std::optional<bool>(gColorList[ColorIndex].Code != 4) : std::nullopt;
+	});
+
+	QCOMPARE(lcGetWantedIssues(Report, Model), QStringList({ "no color 3001.dat 353 x1 [3] []", "color unknown 3001.dat 4 x1 [1] []" }));
+}
+
+// Parts with numbers that nothing confirms are normal and must not look like mistakes.
+void lcExchangeTests::BrickLinkCheckOrdinaryModel()
+{
+	lcExchangeTestProject Test;
+	QVERIFY(Test.Load(lcExchangeLine(4, "3001.dat") + lcExchangeLine(1, "3001.dat") + lcExchangeLine(14, "3626bp01.dat")));
+
+	const lcBrickLinkReport Report = lcCheckBrickLink(Test.Current->GetMainModel());
+
+	QVERIFY(Report.Issues.empty());
+	QVERIFY(!Report.HasWarnings());
+	QCOMPARE(static_cast<int>(Report.Items.size()), 3);
+	QCOMPARE(Report.Unconfirmed, 2);
+}
+
 void lcExchangeTests::BrickLinkExportEmpty()
 {
 	lcExchangeTestProject Test;
@@ -230,29 +367,12 @@ void lcExchangeTests::BrickLinkExportEmpty()
 	QCOMPARE(Result.error(), QString("Nothing to export."));
 }
 
-// With a file name there is no dialog.
-void lcExchangeTests::BrickLinkExportProject()
-{
-	lcExchangeTestProject Test;
-	QVERIFY(Test.Load(lcExchangeLine(4, "3001.dat") + lcExchangeLine(16, "3001.dat")));
-
-	const QByteArray Expected = Test.Export();
-	const QString FileName = Test.Directory.filePath("project.xml");
-
-	QVERIFY(Test.Current->ExportBrickLink(FileName));
-	QVERIFY(!Expected.isEmpty());
-	lcCompareWantedLists(lcReadExchangeFile(FileName), Expected);
-}
-
 void lcExchangeTests::BrickLinkExportError()
 {
 	lcExchangeTestProject Test;
 	QVERIFY(Test.Load(lcExchangeLine(4, "3001.dat")));
 
-	lcPartsList PartsList;
-	Test.Current->GetMainModel()->GetPartsList(gDefaultColor, true, false, PartsList);
-
-	const lcResult<void> Result = lcExportBrickLink(Test.Directory.filePath("missing/wanted.xml"), PartsList);
+	const lcResult<void> Result = Test.Current->ExportBrickLink(Test.Directory.filePath("missing/wanted.xml"));
 
 	QVERIFY(!Result);
 	QVERIFY2(Result.error().contains("wanted.xml"), qPrintable(Result.error()));
@@ -319,6 +439,51 @@ void lcExchangeTests::LibraryKeywords()
 
 	QVERIFY(Library->GetPartKeywords(Library->FindPieceData("3001.dat", nullptr)).BrickLink.isEmpty());
 	QVERIFY(Library->GetPartKeywords(Library->FindPieceData("sub.ldr", Test.Current.get())).BrickLink.isEmpty());
+}
+
+// The example models of the library only have ordinary parts and colors.
+void lcExchangeTests::BrickLinkLibraryModels()
+{
+	const QByteArray Path = qgetenv("LEOCAD_TEST_LIBRARY");
+
+	if (Path.isEmpty())
+		QSKIP("Set LEOCAD_TEST_LIBRARY to the path of a parts library to run this test.");
+
+	lcTestLibrary Library;
+	QVERIFY(Library.Library->Load(QFile::decodeName(Path), false, false));
+
+	lcZipFile Archive;
+	int ModelCount = 0;
+
+	if (!Archive.OpenRead(QFile::decodeName(Path)))
+		QSKIP("Only works with a library in an archive.");
+
+	for (quint32 FileIndex = 0; FileIndex < Archive.mFiles.size(); FileIndex++)
+	{
+		const QString Name = QString::fromLatin1(Archive.mFiles[FileIndex].file_name);
+
+		if (!Name.contains("/models/", Qt::CaseInsensitive) || !(Name.endsWith(".ldr", Qt::CaseInsensitive) || Name.endsWith(".mpd", Qt::CaseInsensitive)))
+			continue;
+
+		lcMemFile Contents;
+		QVERIFY(Archive.ExtractFile(FileIndex, Contents));
+
+		const QString FileName = Library.Directory.filePath(QFileInfo(Name).fileName());
+		QFile File(FileName);
+		QVERIFY(File.open(QIODevice::WriteOnly) && File.write(reinterpret_cast<const char*>(Contents.mBuffer), Contents.GetLength()) == static_cast<qint64>(Contents.GetLength()));
+		File.close();
+
+		Project Model;
+		QVERIFY(Model.Load(FileName));
+
+		const lcBrickLinkReport Report = lcCheckBrickLink(Model.GetMainModel());
+		qInfo("%s: %d items, %d unconfirmed, %d issues", qPrintable(Name), static_cast<int>(Report.Items.size()), Report.Unconfirmed, static_cast<int>(Report.Issues.size()));
+
+		QCOMPARE(lcGetWantedIssues(Report, Model.GetMainModel()), QStringList());
+		ModelCount++;
+	}
+
+	QVERIFY(ModelCount);
 }
 
 // Counts the parts of a complete library that have numbers of other catalogs.

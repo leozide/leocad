@@ -4,6 +4,9 @@
 #include "lc_application.h"
 #include "lc_piecedata.h"
 #include "lc_colors.h"
+#include "lc_model.h"
+#include "piece.h"
+#include "project.h"
 
 lcBrickLinkMapping::lcBrickLinkMapping()
 	: mUserTable(LoadTable(lcGetPiecesLibrary()->GetLibraryFilePath(QLatin1String("ldraw2bl.txt")))), mTable(LoadTable(QLatin1String(":/resources/ldraw2bl.txt")))
@@ -92,8 +95,7 @@ std::optional<int> lcBrickLinkMapping::GetColor(int ColorIndex) const
 	return std::nullopt;
 }
 
-// Single stickers have the number of the sheet that they are on.
-static bool lcIsStickerSheet(const QString& Id)
+bool lcIsStickerSheet(const QString& Id)
 {
 	static const QRegularExpression Sheet(QLatin1String("stk[0-9]+"));
 
@@ -106,15 +108,17 @@ std::vector<lcBrickLinkItem> lcGetBrickLinkItems(const lcPartsList& PartsList, c
 
 	for (const auto& [PieceData, Colors] : PartsList)
 	{
-		const QString Id = Mapping.GetPart(PieceData).Id;
-		const bool StickerSheet = lcIsStickerSheet(Id);
+		const lcBrickLinkPart Part = Mapping.GetPart(PieceData);
+		const bool StickerSheet = lcIsStickerSheet(Part.Id);
 		int StickerCount = 0;
 
 		for (const auto& [ColorIndex, Count] : Colors)
 		{
 			// The color of a sticker isn't the one of the sheet.
 			const std::optional<int> Color = StickerSheet ? std::nullopt : Mapping.GetColor(ColorIndex);
-			lcBrickLinkItem& Item = Inventory.emplace(std::make_pair(Id, Color.value_or(0)), lcBrickLinkItem{ Id, Color, 0 }).first->second;
+			lcBrickLinkItem& Item = Inventory.emplace(std::make_pair(Part.Id, Color.value_or(0)), lcBrickLinkItem{ Part.Id, Color, 0, false }).first->second;
+
+			Item.Confirmed |= Part.Confirmed;
 
 			// One sheet has all of the different stickers.
 			if (StickerSheet)
@@ -156,13 +160,204 @@ QByteArray lcMakeBrickLinkXml(const std::vector<lcBrickLinkItem>& Items)
 	return Xml + "</INVENTORY>\n";
 }
 
-lcResult<void> lcExportBrickLink(const QString& FileName, const lcPartsList& PartsList)
+lcResult<void> lcSaveBrickLinkXml(const QString& FileName, const std::vector<lcBrickLinkItem>& Items)
 {
-	const QByteArray Xml = lcMakeBrickLinkXml(lcGetBrickLinkItems(PartsList, lcBrickLinkMapping()));
+	if (Items.empty())
+		return lcUnexpected(QObject::tr("Nothing to export."));
+
+	const QByteArray Xml = lcMakeBrickLinkXml(Items);
 	QSaveFile File(FileName);
 
 	if (!File.open(QIODevice::WriteOnly) || File.write(Xml) != Xml.size() || !File.commit())
 		return lcUnexpected(QObject::tr("Error writing to file '%1':\n%2").arg(FileName, File.errorString()));
 
 	return lcResult<void>();
+}
+
+lcBrickLinkIssueLevel lcGetBrickLinkIssueLevel(lcBrickLinkIssueType Type)
+{
+	switch (Type)
+	{
+	case lcBrickLinkIssueType::MissingPart:
+	case lcBrickLinkIssueType::CustomPart:
+		return lcBrickLinkIssueLevel::Error;
+
+	case lcBrickLinkIssueType::NoNumber:
+	case lcBrickLinkIssueType::HelperPart:
+	case lcBrickLinkIssueType::OtherBrand:
+	case lcBrickLinkIssueType::NoColor:
+	case lcBrickLinkIssueType::ColorUnknown:
+		return lcBrickLinkIssueLevel::Warning;
+
+	case lcBrickLinkIssueType::Sticker:
+	case lcBrickLinkIssueType::Count:
+		break;
+	}
+
+	return lcBrickLinkIssueLevel::Info;
+}
+
+bool lcBrickLinkReport::HasWarnings() const
+{
+	return std::any_of(Issues.begin(), Issues.end(), [](const lcBrickLinkIssue& Issue)
+	{
+		return lcGetBrickLinkIssueLevel(Issue.Type) != lcBrickLinkIssueLevel::Info;
+	});
+}
+
+namespace
+{
+
+// Counts parts like lcModel::GetPartsList(), but also the ones that are drawn in the project, and each submodel only once.
+class lcBrickLinkCounter
+{
+public:
+	using lcPartKey = std::pair<const lcPieceData*, int>; // With the index of the color.
+	using lcPartCounts = std::map<lcPartKey, int>;
+
+	lcPartCounts GetPieceParts(const lcPiece* Piece, int DefaultColorIndex)
+	{
+		const int ColorIndex = Piece->GetColorIndex() == gDefaultColor ? DefaultColorIndex : Piece->GetColorIndex();
+		const lcModel* const Submodel = GetSubmodel(Piece->mPieceData.Get());
+
+		return Submodel ? GetModelParts(Submodel, ColorIndex) : lcPartCounts{ { lcPartKey(Piece->mPieceData.Get(), ColorIndex), 1 } };
+	}
+
+	const lcPartCounts& GetModelParts(const lcModel* Model, int DefaultColorIndex)
+	{
+		const std::pair<const lcModel*, int> Key(Model, DefaultColorIndex);
+		const auto PartsIt = mModelParts.find(Key);
+
+		if (PartsIt != mModelParts.end())
+			return PartsIt->second;
+
+		lcPartCounts Parts;
+
+		if (Model->HasDirectGeometry())
+			Parts[lcPartKey(Model->GetPieceData(), DefaultColorIndex)] = 1;
+
+		for (const std::unique_ptr<lcPiece>& Piece : Model->GetPieces())
+			if (Piece->IsVisibleInSubModel())
+				for (const auto& [Part, Count] : GetPieceParts(Piece.get(), DefaultColorIndex))
+					Parts[Part] += Count;
+
+		return mModelParts.emplace(Key, std::move(Parts)).first->second;
+	}
+
+	// Returns the model of a piece that is made of other pieces.
+	static const lcModel* GetSubmodel(const lcPieceData* PieceData)
+	{
+		const lcModel* Model = nullptr;
+
+		if (PieceData->IsModel())
+			Model = PieceData->GetModel();
+		else if (PieceData->IsProject() && !PieceData->IsProjectPiece())
+			Model = PieceData->GetProject()->GetMainModel();
+
+		return Model && !Model->IsInlinePart() ? Model : nullptr;
+	}
+
+protected:
+	std::map<std::pair<const lcModel*, int>, lcPartCounts> mModelParts;
+};
+
+}
+
+lcBrickLinkReport lcCheckBrickLink(const lcModel* Model, const lcPartColorCheck& ColorCheck)
+{
+	const lcBrickLinkMapping Mapping;
+	lcBrickLinkCounter Counter;
+	lcBrickLinkReport Report;
+	lcPartsList PartsList;
+	std::map<lcBrickLinkCounter::lcPartKey, std::vector<size_t>> PartIssues;
+
+	for (const auto& [Key, Count] : Counter.GetModelParts(Model, gDefaultColor))
+	{
+		const auto& [PieceData, ColorIndex] = Key;
+		const auto AddIssue = [&, PieceData = PieceData, ColorIndex = ColorIndex, Count = Count](lcBrickLinkIssueType Type)
+		{
+			Report.Issues.push_back(lcBrickLinkIssue{ Type, PieceData, ColorIndex, Count, {}, {} });
+		};
+
+		if (!PieceData->IsLibraryPiece())
+		{
+			AddIssue(PieceData->IsModel() || PieceData->IsProject() ? lcBrickLinkIssueType::CustomPart : lcBrickLinkIssueType::MissingPart);
+			continue;
+		}
+
+		PartsList[PieceData][ColorIndex] = Count;
+
+		const lcBrickLinkPart Part = Mapping.GetPart(PieceData);
+		const bool Moved = lcGetMovedPart(PieceData) != nullptr;
+		const bool Sticker = !strncmp(PieceData->m_strDescription, "Sticker", 7);
+		const char* const Name = PieceData->mFileName;
+
+		if (!Part.Confirmed)
+		{
+			// The numbers of these are only used by LDraw. The ones of ordinary parts are nearly always the same.
+			const bool LDrawNumber = (Name[0] == 'u' || Name[0] == 'U') && Name[1] >= '0' && Name[1] <= '9';
+
+			if (PieceData->m_strDescription[0] == '|')
+				AddIssue(lcBrickLinkIssueType::OtherBrand);
+			else if (PieceData->IsSubPiece() && !Moved)
+				AddIssue(lcBrickLinkIssueType::HelperPart);
+			else if (Sticker || PieceData->IsDecorated() || LDrawNumber)
+				AddIssue(lcBrickLinkIssueType::NoNumber);
+		}
+
+		if (lcIsStickerSheet(Part.Id))
+		{
+			AddIssue(lcBrickLinkIssueType::Sticker);
+			continue;
+		}
+
+		if (!Mapping.GetColor(ColorIndex))
+			AddIssue(lcBrickLinkIssueType::NoColor);
+		else if (ColorCheck && !ColorCheck(PieceData, ColorIndex).value_or(true))
+			AddIssue(lcBrickLinkIssueType::ColorUnknown);
+	}
+
+	std::sort(Report.Issues.begin(), Report.Issues.end(), [](const lcBrickLinkIssue& First, const lcBrickLinkIssue& Second)
+	{
+		if (First.Type != Second.Type)
+			return First.Type < Second.Type;
+
+		if (const int Compare = strcmp(First.PieceData->m_strDescription, Second.PieceData->m_strDescription))
+			return Compare < 0;
+
+		if (const int Compare = strcmp(First.PieceData->mFileName, Second.PieceData->mFileName))
+			return Compare < 0;
+
+		return gColorList[First.ColorIndex].Code < gColorList[Second.ColorIndex].Code;
+	});
+
+	for (size_t Index = 0; Index < Report.Issues.size(); Index++)
+		PartIssues[{ Report.Issues[Index].PieceData, Report.Issues[Index].ColorIndex }].push_back(Index);
+
+	if (!PartIssues.empty())
+	{
+		for (const std::unique_ptr<lcPiece>& Piece : Model->GetPieces())
+		{
+			if (!Piece->IsVisibleInSubModel())
+				continue;
+
+			const bool Submodel = lcBrickLinkCounter::GetSubmodel(Piece->mPieceData.Get()) != nullptr;
+
+			for (const auto& [Key, Count] : Counter.GetPieceParts(Piece.get(), gDefaultColor))
+			{
+				const auto IssuesIt = PartIssues.find(Key);
+
+				if (IssuesIt == PartIssues.end())
+					continue;
+
+				for (const size_t Index : IssuesIt->second)
+					(Submodel ? Report.Issues[Index].Submodels : Report.Issues[Index].Pieces).push_back(Piece->GetId());
+			}
+		}
+	}
+
+	Report.Items = lcGetBrickLinkItems(PartsList, Mapping);
+	Report.Unconfirmed = static_cast<int>(std::count_if(Report.Items.begin(), Report.Items.end(), [](const lcBrickLinkItem& Item) { return !Item.Confirmed; }));
+
+	return Report;
 }

@@ -15,7 +15,7 @@ in its parent. Editing its placement affects only that instance.
 | --- | --- | --- | --- |
 | `Piece` | Implemented `part_id` (str), `step_show: int`, `step_hide: int \| None`, `position: Vector3`, `rotation: Vector3` (degrees), `rotation_matrix: Matrix3`, `transform: Matrix4` | Writable `color` (LDraw code) | Read-only `submodel: Model \| None` |
 | `Camera` | Implemented `position: Vector3`, `target: Vector3`, `up: Vector3`, `fov_degrees: float`, `projection: Camera.Projection`, `near_plane: float`, `far_plane: float` | Writable `name` | None needed for 09 |
-| `Light` | `type: Light.Type`, `position: Vector3`, `color: Vector3` (RGB) | Writable `name` | `rotation: Matrix3` for oriented lights, spot cone and penumbra angles, area shape and dimensions |
+| `Light` | Implemented `type: Light.Type`, `position`, `rotation`, `rotation_matrix`, `transform`, `color`, `cast_shadow`, spot, area, Blender and POV-Ray settings | Writable `name` | None needed for 09 |
 | `Model` | Implemented `name: str`, `current_step: int` | Read-only `pieces`, `cameras`, `lights`. Keep `selection` and `focus` writable | None needed for 09 |
 | `File` | None | Keep document ownership, model collections and activation unchanged | None needed for 09 |
 | `Selection` | None | Keep `add`, `discard`, `clear` and model-level replacement | None needed for 09 |
@@ -113,7 +113,7 @@ def remove_light(self, light: Light) -> None: ...
 Use native `CreateName` for omitted names and the native camera default for
 omitted FOV. Validate supplied names against the same object kind in this
 model. A camera looking straight down can supply an up vector to control roll.
-Use the native initial orientation for non-point lights until rotation is exposed.
+Use the native initial orientation for non-point lights. Scripts can then set `rotation`.
 
 ## Optional Python helpers, in priority order
 
@@ -164,8 +164,7 @@ Names in backticks refer to existing code unless labeled proposed.
 
 Piece matrices accept mirrored bases and a tolerance of 0.001 on row dot
 products. Use the same checks for new placements. Camera FOV follows the
-Properties panel range of 0.1 to 179.9 degrees. Check native editor and
-serialization limits for light RGB before exposing its setter.
+Properties panel range of 0.1 to 179.9 degrees. Light RGB components range from 0 to 1.
 
 ## Acceptance checks
 

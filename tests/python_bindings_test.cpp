@@ -305,6 +305,21 @@ static bool lcPythonTestEdits(lcApplication& Application, Project& File, const s
 
 	lcCamera& Camera = *Child.GetCameras().front();
 
+	if (!Run("with child.edit('Edit light'):\n    light.type = Light.Type.AREA\n    light.transform = rotated.transform"))
+		return false;
+
+	Child.UndoAction();
+
+	if (!(Child.GetLights().front()->GetHistoryState() == LightState) || !Run("light.color = light.color"))
+		return false;
+
+	Child.RedoAction();
+
+	if (!Run("assert light.type is Light.Type.AREA and light.transform == rotated.transform"))
+		return false;
+
+	Child.UndoAction();
+
 	if (!Run("camera.projection = Camera.Projection.PERSPECTIVE") || Camera.GetProjection() != lcCameraProjection::Perspective)
 		return false;
 
@@ -611,7 +626,7 @@ static bool lcPythonTestBindings(lcApplication& Application, const QString& Libr
 	const lcModel& Inactive = *File.GetModels()[1];
 	const lcStep CurrentStep = Inactive.GetCurrentStep();
 	const lcVector3 LightPosition = Inactive.GetLights().front()->GetPosition();
-	if (!Run(QStringLiteral("check_scene(); check_model_writes(); check_piece_writes(); check_camera_writes()")) || !Run(QStringLiteral("check_selection_api()")) ||
+	if (!Run(QStringLiteral("check_scene(); check_model_writes(); check_piece_writes(); check_camera_writes(); check_light_writes()")) || !Run(QStringLiteral("check_selection_api()")) ||
 	    !Run(QStringLiteral("check_add_keys()")) || !lcPythonTestInventory(Runtime, File) ||
 	    Inactive.GetCurrentStep() != CurrentStep || Inactive.GetLights().front()->GetPosition().x != LightPosition.x)
 		return false;

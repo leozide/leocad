@@ -41,7 +41,8 @@ contains(CONFIG, python) {
 		common/python/lc_pythondockwidget.h \
 		common/python/lc_pythonobjecthandle.h \
 		common/python/lc_pythonprivate.h \
-		common/python/lc_pythonruntime.h
+		common/python/lc_pythonruntime.h \
+		common/python/lc_pythontransform.h
 }
 
 equals(QT_MAJOR_VERSION, 5):lessThan(QT_MINOR_VERSION, 12) {

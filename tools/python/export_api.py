@@ -81,6 +81,8 @@ def describe(owner):
             annotation = annotation.strip().replace("leocad.", "")
             if owner is leocad.Light and name == "type":
                 annotation = "Light.Type"
+            elif owner is leocad.Light and name == "area_shape":
+                annotation = "Light.AreaShape"
             elif owner is leocad.Camera and name == "projection":
                 annotation = "Camera.Projection"
             elif owner is leocad.Model and name == "selection":

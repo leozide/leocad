@@ -91,7 +91,7 @@ public:
 	bool MinIntersectDist(const lcVector3& Start, const lcVector3& End, float& MinDistance, lcPieceRayTest& PieceRayTest) const;
 	bool IntersectsPlanes(const lcMatrix44& WorldMatrix, const lcVector4 Planes[6]) const;
 	void DrawInterface(lcContext* Context, const lcScene& Scene) const override;
-	QVariant GetPropertyValue(lcObjectPropertyId PropertyId) const override;
+	QVariant GetPropertyValue(lcObjectPropertyId PropertyId, std::optional<lcStep> Step) const override;
 	bool SetPropertyValue(lcObjectPropertyId PropertyId, lcStep Step, bool AddKey, QVariant Value) override;
 	bool HasKeyFrame(lcObjectPropertyId PropertyId, lcStep Time) const override;
 	lcStep GetLastStep() const override;

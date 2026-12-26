@@ -332,24 +332,6 @@ A non-owning model light. Values follow the owning model's current step. Keep th
 
 Obtain this handle from its owner. Direct construction is unavailable.
 
-### `Light.Type`
-
-String enum · Light kind.
-
-- `Light.Type.POINT` = `"point"`
-- `Light.Type.SPOT` = `"spot"`
-- `Light.Type.DIRECTIONAL` = `"directional"`
-- `Light.Type.AREA` = `"area"`
-
-### `Light.AreaShape`
-
-String enum · Shape of an area light.
-
-- `Light.AreaShape.RECTANGLE` = `"rectangle"`
-- `Light.AreaShape.SQUARE` = `"square"`
-- `Light.AreaShape.DISK` = `"disk"`
-- `Light.AreaShape.ELLIPSE` = `"ellipse"`
-
 ### `Light.__eq__`
 
 ```python
@@ -376,23 +358,149 @@ Read/write · `str`
 
 Name unique among lights in this model. Assign a nonempty single line without surrounding whitespace or NUL. Double quotes are invalid.
 
-### `Light.type`
+### `Light.color`
 
-Read-only · `Light.Type`
+Read/write · `tuple[float, float, float]`
 
-Light kind as a Light.Type member.
+Red, green and blue components, each from 0 to 1.
+
+### `Light.cast_shadow`
+
+Read/write · `bool`
+
+Whether this light casts shadows.
 
 ### `Light.position`
 
-Read-only · `tuple[float, float, float]`
+Read/write · `tuple[float, float, float]`
 
-Model-local light position (x, y, z) in LDraw units, with positive Z up.
+Model-local (x, y, z) in LDraw units at the current step, with positive Z up.
 
-### `Light.color`
+### `Light.rotation`
 
-Read-only · `tuple[float, float, float]`
+Read/write · `tuple[float, float, float]`
 
-Red, green and blue components as a tuple of floats.
+Absolute X, Y and Z Euler angles in degrees, as displayed in the Properties panel.
+
+### `Light.rotation_matrix`
+
+Read/write · `tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float]]`
+
+Three orthonormal rows of the upper-left 3 by 3 block of transform. Mirrored placements are supported.
+
+### `Light.transform`
+
+Read/write · `tuple[tuple[float, float, float, float], tuple[float, float, float, float], tuple[float, float, float, float], tuple[float, float, float, float]]`
+
+Four rows of the object-local to model-local matrix at the current step. Multiply (x, y, z, 1) on the left. The last row holds translation in LDraw units. Assign an orthonormal basis and last column (0, 0, 0, 1) to update position and rotation together.
+
+### `Light.Type`
+
+String enum · Light kind.
+
+- `Light.Type.POINT` = `"point"`
+- `Light.Type.SPOT` = `"spot"`
+- `Light.Type.DIRECTIONAL` = `"directional"`
+- `Light.Type.AREA` = `"area"`
+
+### `Light.type`
+
+Read/write · `Light.Type`
+
+Light kind as a Light.Type member. Changing it preserves the light and its stored settings.
+
+### `Light.AreaShape`
+
+String enum · Shape of an area light.
+
+- `Light.AreaShape.RECTANGLE` = `"rectangle"`
+- `Light.AreaShape.SQUARE` = `"square"`
+- `Light.AreaShape.DISK` = `"disk"`
+- `Light.AreaShape.ELLIPSE` = `"ellipse"`
+
+### `Light.area_shape`
+
+Read/write · `Light.AreaShape`
+
+Area light shape as a Light.AreaShape member.
+
+### `Light.spot_cone_angle`
+
+Read/write · `float`
+
+Spot beam angle in degrees, from 0 to 179.9.
+
+### `Light.spot_penumbra_angle`
+
+Read/write · `float`
+
+Spot falloff angle in degrees, from 0 to 179.9.
+
+### `Light.area_size_x`
+
+Read/write · `float`
+
+Nonnegative area width in LDraw units.
+
+### `Light.area_size_y`
+
+Read/write · `float`
+
+Nonnegative area height in LDraw units. Ignored for squares and disks.
+
+### `Light.blender_power`
+
+Read/write · `float`
+
+Nonnegative Blender power in watts.
+
+### `Light.blender_radius`
+
+Read/write · `float`
+
+Nonnegative Blender shadow radius.
+
+### `Light.blender_angle`
+
+Read/write · `float`
+
+Blender angular diameter in degrees, from 0 to 180.
+
+### `Light.povray_power`
+
+Read/write · `float`
+
+Nonnegative POV-Ray intensity multiplier.
+
+### `Light.povray_fade_distance`
+
+Read/write · `float`
+
+Nonnegative POV-Ray fade distance.
+
+### `Light.povray_fade_power`
+
+Read/write · `float`
+
+Nonnegative POV-Ray falloff exponent.
+
+### `Light.povray_spot_tightness`
+
+Read/write · `float`
+
+Nonnegative POV-Ray spotlight tightness.
+
+### `Light.povray_area_grid_x`
+
+Read/write · `int`
+
+POV-Ray area light samples along X, from 1 to 64.
+
+### `Light.povray_area_grid_y`
+
+Read/write · `int`
+
+POV-Ray area light samples along Y, from 1 to 64.
 
 ## Camera
 
@@ -547,7 +655,7 @@ Three orthonormal rows of the upper-left 3 by 3 block of transform. Mirrored pla
 
 Read/write · `tuple[tuple[float, float, float, float], tuple[float, float, float, float], tuple[float, float, float, float], tuple[float, float, float, float]]`
 
-Four rows of the piece-local to model-local matrix at the current step. Multiply (x, y, z, 1) on the left. The last row holds translation in LDraw units. Assign an orthonormal basis and last column (0, 0, 0, 1) to update position and rotation together.
+Four rows of the object-local to model-local matrix at the current step. Multiply (x, y, z, 1) on the left. The last row holds translation in LDraw units. Assign an orthonormal basis and last column (0, 0, 0, 1) to update position and rotation together.
 
 ## Constants
 

@@ -541,8 +541,10 @@ void lcPiece::DrawSynthInterface(lcContext* Context, const lcMatrix44& WorldMatr
 	Context->EnableColorBlend(false);
 }
 
-QVariant lcPiece::GetPropertyValue(lcObjectPropertyId PropertyId) const
+QVariant lcPiece::GetPropertyValue(lcObjectPropertyId PropertyId, std::optional<lcStep> Step) const
 {
+	Q_UNUSED(Step);
+
 	switch (PropertyId)
 	{
 	case lcObjectPropertyId::PieceId:

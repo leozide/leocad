@@ -236,6 +236,7 @@ private slots:
 	void PropertyEditHistory();
 	void SubmodelHistoryCycles();
 	void AddKeysAnimatedProperties();
+	void ObjectTransformEdits();
 	void SelectionHistory();
 	void AddKeysApplicationSync();
 	void DocumentSaveUsesFinalKeyedPose();
@@ -4890,9 +4891,25 @@ void lcModelInstanceTests::AddKeysAnimatedProperties()
 	Model->SetSaved();
 	lcPiece* Piece = Model->GetPieces().front().get();
 	lcCamera* Camera = Model->GetCameras().front().get();
-	QVERIFY(Model->SetObjectsProperty({ Piece }, lcObjectPropertyId::PieceColor, lcGetColorIndex(Piece->GetColorCode()), lcModelHistoryEditMerge::None));
-	QVERIFY(Model->SetObjectsProperty({ Camera }, lcObjectPropertyId::CameraName, Camera->GetName(), lcModelHistoryEditMerge::None));
-	QVERIFY(Model->SetObjectsProperty({ Light }, lcObjectPropertyId::LightName, Light->GetName(), lcModelHistoryEditMerge::None));
+
+	const auto CheckUnkeyed = [Model, EditStep](lcObject* Object, lcObjectPropertyId Property)
+	{
+		QVERIFY(!lcObject::SupportsKeyFrames(Property));
+		const QVariant Value = Object->GetPropertyValue(Property, EditStep);
+		QVERIFY(Value.isValid());
+		QVERIFY(Model->SetObjectsProperty({ Object }, Property, Value, lcModelHistoryEditMerge::None));
+	};
+
+	CheckUnkeyed(Piece, lcObjectPropertyId::PieceColor);
+	CheckUnkeyed(Camera, lcObjectPropertyId::CameraName);
+	CheckUnkeyed(Camera, lcObjectPropertyId::CameraProjection);
+	CheckUnkeyed(Camera, lcObjectPropertyId::CameraFOV);
+	CheckUnkeyed(Camera, lcObjectPropertyId::CameraNear);
+	CheckUnkeyed(Camera, lcObjectPropertyId::CameraFar);
+	CheckUnkeyed(Light, lcObjectPropertyId::LightName);
+	CheckUnkeyed(Light, lcObjectPropertyId::LightType);
+	CheckUnkeyed(Light, lcObjectPropertyId::LightCastShadow);
+	CheckUnkeyed(Light, lcObjectPropertyId::LightAreaShape);
 	QVERIFY(!Model->IsModified());
 
 	// A cancelled group restores the keyed state and clears its override.
@@ -4903,6 +4920,50 @@ void lcModelInstanceTests::AddKeysAnimatedProperties()
 	QVERIFY(!Light->HasKeyFrame(ColorProperty, EditStep));
 	QVERIFY(!Model->GetAddKeysForEdit());
 	gApplication->SetAddKeys(OriginalAddKeys);
+}
+
+void lcModelInstanceTests::ObjectTransformEdits()
+{
+	Project Document;
+	lcModel* Model = Document.GetMainModel();
+	QBuffer Buffer;
+	Buffer.setData("0 !LEOCAD CAMERA POSITION 0 -100 0\n"
+	               "0 !LEOCAD CAMERA TARGET_POSITION 0 0 0\n"
+	               "0 !LEOCAD CAMERA UP_VECTOR 0 0 1\n"
+	               "0 !LEOCAD CAMERA NAME Test camera\n"
+	               "0 !LEOCAD LIGHT BLENDER_POWER_KEY 1 10\n"
+	               "0 !LEOCAD LIGHT BLENDER_POWER_KEY 2 20\n"
+	               "0 !LEOCAD LIGHT TYPE POINT NAME Test light\n");
+	QVERIFY(Buffer.open(QIODevice::ReadOnly));
+	Model->LoadLDraw(Buffer, &Document);
+	Model->SetCurrentStep(2, false);
+
+	// A different cached step must not suppress a write at the model's current step.
+	lcLight* Light = Model->GetLights().front().get();
+	const lcObjectPropertyId Power = lcObjectPropertyId::LightBlenderPower;
+	Light->UpdatePosition(1);
+	QCOMPARE(Light->GetPropertyValue(Power, 2).toFloat(), 20.0f);
+	QCOMPARE(Light->GetPropertyValue(Power, std::nullopt).toFloat(), 10.0f);
+	QVERIFY(Model->SetObjectsProperty({ Light }, Power, 10.0f, lcModelHistoryEditMerge::None));
+	QCOMPARE(Light->GetPropertyValue(Power, 2).toFloat(), 10.0f);
+	Model->UndoAction();
+	QCOMPARE(Light->GetPropertyValue(Power, 2).toFloat(), 20.0f);
+
+	// Rotate around the eye by changing target and up in a single edit.
+	lcCamera* Camera = Model->GetCameras().front().get();
+	const lcCameraHistoryState Before = Camera->GetHistoryState();
+	const lcVector3 Target(0, -100, 100);
+	const lcVector3 Up(0, -1, 0);
+	QVERIFY(Model->SetObjectTransform(*Camera, nullptr, &Target, &Up));
+	QCOMPARE(Camera->GetPositionAtStep(2), lcVector3(0, -100, 0));
+	QCOMPARE(Camera->GetTargetPositionAtStep(2), Target);
+	QCOMPARE(Camera->GetUpVectorAtStep(2), Up);
+	QVERIFY(!Camera->HasKeyFrame(lcObjectPropertyId::CameraPositionX, 2));
+	Model->UndoAction();
+	QVERIFY(Camera->GetHistoryState() == Before);
+	Model->RedoAction();
+	QCOMPARE(Camera->GetTargetPositionAtStep(2), Target);
+	QCOMPARE(Camera->GetUpVectorAtStep(2), Up);
 }
 
 void lcModelInstanceTests::SelectionHistory()

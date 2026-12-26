@@ -31,7 +31,6 @@ enum class lcFindReplaceAction
 };
 
 enum class lcCameraProjection;
-enum lcCameraSection : quint32;
 struct lcSetInventoryItem;
 struct lcFindReplaceParams;
 struct lcModelHistoryEditState;
@@ -470,7 +469,9 @@ public:
 	void SetObjectsKeyFrame(const std::vector<lcObject*>& Objects, lcObjectPropertyId PropertyId, bool KeyFrame);
 	void SetSelectedPiecesColorIndex(int ColorIndex);
 	lcResult<void> SetPieceStep(lcPiece& Piece, lcObjectPropertyId PropertyId, lcStep Step);
-	lcResult<void> SetPieceTransform(lcPiece& Piece, const lcVector3* Position, const lcMatrix33* Rotation);
+	lcResult<void> SetObjectTransform(lcPiece& Piece, const lcVector3* Position, const lcMatrix33* Rotation);
+	lcResult<void> SetObjectTransform(lcLight& Light, const lcVector3* Position, const lcMatrix33* Rotation);
+	lcResult<void> SetObjectTransform(lcCamera& Camera, const lcVector3* Position, const lcVector3* Target, const lcVector3* Up);
 	void SetSelectedPiecesStepShow(lcStep Step);
 	void SetSelectedPiecesStepHide(lcStep Step);
 
@@ -487,7 +488,6 @@ public:
 	void BeginPropertyEdit(lcObjectPropertyId PropertyId, uint32_t ObjectId);
 	void EndPropertyEdit(lcObjectPropertyId PropertyId, bool Accept);
 
-	lcResult<void> SetCameraVector(lcCamera& Camera, lcCameraSection Section, const lcVector3& Value);
 	void SetCameraProjection(lcCamera* Camera, lcCameraProjection CameraProjection);
 
 	void ShowPropertiesDialog();
@@ -512,6 +512,8 @@ private:
 	void RestorePieces(const lcObjectHistory<lcPieceHistoryState>& History, const std::unordered_map<uint32_t, lcGroup*>& GroupsById);
 	void RestoreCameras(const lcObjectHistory<lcCameraHistoryState>& History);
 	void RestoreLights(const lcObjectHistory<lcLightHistoryState>& History);
+
+	lcResult<void> EditObjectTransform(lcObject& Object, const QString& Description, const std::function<void(lcStep, bool)>& Apply);
 
 	bool AddSelectionHistory(std::function<void()> Callback, bool Standalone);
 	bool ClearSelection(bool Standalone);

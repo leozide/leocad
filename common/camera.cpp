@@ -568,8 +568,10 @@ void lcCamera::DrawInterface(lcContext* Context, const lcScene& Scene) const
 	}
 }
 
-QVariant lcCamera::GetPropertyValue(lcObjectPropertyId PropertyId) const
+QVariant lcCamera::GetPropertyValue(lcObjectPropertyId PropertyId, std::optional<lcStep> Step) const
 {
+	Q_UNUSED(Step);
+
 	switch (PropertyId)
 	{
 	case lcObjectPropertyId::PieceId:
@@ -585,8 +587,14 @@ QVariant lcCamera::GetPropertyValue(lcObjectPropertyId PropertyId) const
 		return static_cast<int>(GetProjection());
 
 	case lcObjectPropertyId::CameraFOV:
+		return m_fovy;
+
 	case lcObjectPropertyId::CameraNear:
+		return m_zNear;
+
 	case lcObjectPropertyId::CameraFar:
+		return m_zFar;
+
 	case lcObjectPropertyId::CameraPositionX:
 	case lcObjectPropertyId::CameraPositionY:
 	case lcObjectPropertyId::CameraPositionZ:

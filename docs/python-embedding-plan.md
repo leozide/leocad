@@ -89,15 +89,15 @@ on it. Ship a single `leocad.pyi` type stub and example scripts.
 | `leocad.Model` | `name`, `current_step`, `pieces`, `cameras`, `lights`, `edit(label)` | `lcModel` |
 | `leocad.Piece` | `part_id`, `color`, `step_show`, `step_hide`, `position`, `rotation`, `rotation_matrix`, `transform` | `lcPiece` |
 | `leocad.Camera` | `name`, `position`, `target`, `up`, `fov_degrees`, `projection`, `near_plane`, `far_plane` | Model-owned `lcCamera` |
-| `leocad.Light` | `name`, `type`, `position`, `color` | `lcLight` |
+| `leocad.Light` | `name`, `type`, `position`, `rotation`, `rotation_matrix`, `transform`, `color`, `cast_shadow`, spot, area, Blender and POV-Ray settings | `lcLight` |
 
 Follow PEP 8 for the Python API and stubs. Use lowercase module names,
 `CapWords` for classes and exceptions, `snake_case` for functions, methods,
 properties and arguments, and `UPPER_CASE` for constants.
 
 - The [file API](python-file-model.md) supports multiple documents in one
-  window. Model names, current steps, piece and camera properties, and light
-  names are writable.
+  window. Model names, current steps, piece, camera and light
+  properties are writable.
 - `File.models` returns a `tuple[leocad.Model, ...]` in project order.
   `File.main_model` and `File.active_model` refer to models in that collection
   when present. Each `Model` exposes its own pieces, cameras and lights.
@@ -278,8 +278,8 @@ step. Field of view, projection and clipping distances are writable and unkeyed.
 Use nested `StrEnum` classes for `Camera.Projection`, `Light.Type` and
 `Light.AreaShape`. Their lowercase values are independent of UI language.
 
-Make light type, position and color writable. Use the Properties UI's in-place edit for
-`Light.type` to preserve the existing handle.
+Light settings use the Properties panel's in-place edits, so changing
+`Light.type` preserves the existing handle. Lights share the piece transform API.
 
 Task 09 adds these methods to `Model`. Creation returns a live handle to
 a model-owned piece. Use the same undo rules for creation, removal and transforms.

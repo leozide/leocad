@@ -157,14 +157,11 @@ def check_scene():
     assert camera.name == "Detail" and camera.fov_degrees == 42
     assert camera.up == (0, 0, 1)
     assert isinstance(light, Light) and light.type is Light.Type.SPOT
-    with check.assertRaises(AttributeError):
-        light.type = Light.Type.POINT
     assert light.name == "Key light"
     for collection in (child.pieces, child.cameras, child.lights):
         assert isinstance(collection, tuple)
     assert not hasattr(pieces[0], "id")
-    with check.assertRaises(AttributeError):
-        light.position = (0, 0, 0)
+    assert not hasattr(light, "direction")
     check_worker(
         lambda: child.pieces,
         lambda: rotated.part_id,
@@ -218,6 +215,77 @@ def check_model_writes():
             assert reopened.main_model.pieces[-1].part_id == "Roue arrière.ldr"
     assert get_current_file() == document and not document.modified
     assert main.pieces[-1].part_id == child.name == "B.ldr"
+
+
+def check_light_writes():
+    check_worker(lambda: setattr(light, "type", Light.Type.AREA),
+                 lambda: setattr(light, "color", (0, 0, 0)),
+                 lambda: setattr(light, "area_size_x", 1))
+    with File(document.path) as file:
+        model = file.models[1]
+        lamp = model.lights[0]
+        model.current_step = 3
+        for prop, value in (("type", "area"), ("area_shape", Light.Type.SPOT),
+                            ("cast_shadow", 0), ("color", (True, 1, 1)),
+                            ("blender_power", False), ("povray_area_grid_x", 1.5)):
+            with check.assertRaises(TypeError):
+                setattr(lamp, prop, value)
+        for prop, value in (("color", (-1, 0, 1)), ("color", (0, 1.1, 1)),
+                            ("spot_cone_angle", 180), ("spot_penumbra_angle", -1),
+                            ("area_size_x", -1), ("blender_angle", 181),
+                            ("povray_power", float("nan")), ("povray_area_grid_x", 0),
+                            ("povray_area_grid_y", 65), ("povray_area_grid_x", 2**100)):
+            with check.assertRaises(ValueError):
+                setattr(lamp, prop, value)
+        original = lamp.transform
+        with check.assertRaises(ValueError):
+            with model.edit("Cancel light edits"):
+                lamp.transform = rotated.transform
+                lamp.type = Light.Type.AREA
+                lamp.area_shape = Light.AreaShape.DISK
+                lamp.color = (1, 2, 3)
+        assert lamp.transform == original and lamp.type is Light.Type.SPOT
+        assert lamp.area_shape is Light.AreaShape.RECTANGLE and not file.modified
+
+        lamp.rotation = (90, 0, 0)
+        assert lamp.rotation == (90, 0, 0)
+        lamp.rotation_matrix = rotated.rotation_matrix
+        lamp.position = (10, 20, 30)
+        assert lamp.transform == rotated.transform
+        lamp.spot_cone_angle = 55
+        lamp.spot_penumbra_angle = 5
+        lamp.povray_spot_tightness = 7
+        for kind in Light.Type:
+            lamp.type = kind
+            assert lamp == model.lights[0] and lamp.type is kind
+            assert lamp.transform == rotated.transform and lamp.name == "Key light"
+        for shape in Light.AreaShape:
+            lamp.area_shape = shape
+            assert lamp.area_shape is shape
+        assert (lamp.spot_cone_angle, lamp.spot_penumbra_angle, lamp.povray_spot_tightness) == (55, 5, 7)
+        with model.edit("Key light", add_keys=True):
+            lamp.transform = original
+            lamp.color = (0, 0.5, 1)
+            lamp.cast_shadow = False
+            lamp.area_size_x, lamp.area_size_y = 12, 24
+            lamp.blender_power, lamp.blender_radius, lamp.blender_angle = 42, 5, 90
+            lamp.povray_power, lamp.povray_fade_distance, lamp.povray_fade_power = 3, 50, 2
+            lamp.povray_area_grid_x, lamp.povray_area_grid_y = 1, 64
+        assert not lamp.selected and lamp.transform == original
+        assert file.save_as(Path(document.path).with_name("light-edits.mpd"))
+        with File(file.path) as copy:
+            saved = copy.models[1]
+            restored = saved.lights[0]
+            saved.current_step = 2
+            assert restored.position == (10, 20, 30) and restored.color == (0.25, 0.5, 1)
+            saved.current_step = 3
+            assert restored.type is Light.Type.AREA and restored.area_shape is Light.AreaShape.ELLIPSE
+            assert restored.transform == original and restored.color == (0, 0.5, 1)
+            assert not restored.cast_shadow and (restored.area_size_x, restored.area_size_y) == (12, 24)
+            assert (restored.blender_power, restored.blender_radius) == (42, 5)
+            check.assertAlmostEqual(restored.blender_angle, 90, places=2)
+            assert (restored.povray_power, restored.povray_fade_distance, restored.povray_fade_power) == (3, 50, 2)
+            assert (restored.povray_area_grid_x, restored.povray_area_grid_y) == (1, 64)
 
 
 def check_camera_writes():

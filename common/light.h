@@ -68,6 +68,9 @@ struct lcLightHistoryState
 class lcLight : public lcObject
 {
 public:
+	static constexpr float MaxSpotAngle = 179.9f;
+	static constexpr float MaxBlenderAngle = 180.0f;
+
 	lcLight();
 	lcLight(const lcVector3& Position, lcLightType LightType);
 	virtual ~lcLight() = default;
@@ -186,6 +189,12 @@ public:
 		return -lcVector3(mWorldMatrix[2]);
 	}
 
+	// Keep the stored orientation available even while a point light ignores it.
+	lcMatrix44 GetWorldMatrixAtStep(lcStep Step) const
+	{
+		return lcMatrix44(mRotation.GetValue(Step), mPosition.GetValue(Step));
+	}
+
 	const lcMatrix44& GetWorldMatrix() const
 	{
 		return mWorldMatrix;
@@ -198,7 +207,7 @@ public:
 	void RayTest(lcObjectRayTest& ObjectRayTest) const override;
 	void BoxTest(lcObjectBoxTest& ObjectBoxTest) const override;
 	void DrawInterface(lcContext* Context, const lcScene& Scene) const override;
-	QVariant GetPropertyValue(lcObjectPropertyId PropertyId) const override;
+	QVariant GetPropertyValue(lcObjectPropertyId PropertyId, std::optional<lcStep> Step) const override;
 	bool SetPropertyValue(lcObjectPropertyId PropertyId, lcStep Step, bool AddKey, QVariant Value) override;
 	bool HasKeyFrame(lcObjectPropertyId PropertyId, lcStep Time) const override;
 	lcStep GetLastStep() const override;

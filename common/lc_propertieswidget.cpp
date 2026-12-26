@@ -101,15 +101,30 @@ void lcPropertiesWidget::AddSpacing()
 	mLayoutRow++;
 }
 
-void lcPropertiesWidget::AddLabel(lcObjectPropertyId PropertyId, const QString& Text, const QString& ToolTip)
+void lcPropertiesWidget::AddPropertyRow(lcObjectPropertyId PropertyId, const QString& Text, const QString& ToolTip, QWidget* Editor)
 {
-	QLabel* Label = new QLabel(Text, this);
-	Label->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-	Label->setToolTip(ToolTip);
+	PropertyWidgets& Property = mPropertyWidgets[static_cast<int>(PropertyId)];
+	mCurrentCategory->Properties.push_back(PropertyId);
+	Property.Category = mCurrentCategory->Category;
 
-	mLayout->addWidget(Label, mLayoutRow, 1);
+	Property.Label = new QLabel(Text, this);
+	Property.Label->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+	Property.Label->setToolTip(ToolTip);
+	mLayout->addWidget(Property.Label, mLayoutRow, 1);
 
-	mPropertyWidgets[static_cast<int>(PropertyId)].Label = Label;
+	Property.Editor = Editor;
+	Editor->setToolTip(ToolTip);
+	mLayout->addWidget(Editor, mLayoutRow, 2);
+
+	if (lcObject::SupportsKeyFrames(PropertyId))
+	{
+		Property.KeyFrame = new lcKeyFrameWidget(this);
+		Property.KeyFrame->setToolTip(tr("Toggle Keyframe"));
+		connect(Property.KeyFrame, &QCheckBox::stateChanged, this, &lcPropertiesWidget::KeyFrameChanged);
+		mLayout->addWidget(Property.KeyFrame, mLayoutRow, 3);
+	}
+
+	mLayoutRow++;
 }
 
 void lcPropertiesWidget::KeyFrameChanged()
@@ -167,32 +182,20 @@ void lcPropertiesWidget::UpdateKeyFrameWidget(lcObjectPropertyId PropertyId)
 	}
 }
 
-void lcPropertiesWidget::AddKeyFrameWidget(lcObjectPropertyId PropertyId)
-{
-	lcKeyFrameWidget* Widget = new lcKeyFrameWidget(this);
-	Widget->setToolTip(tr("Toggle Keyframe"));
-
-	connect(Widget, &QCheckBox::stateChanged, this, &lcPropertiesWidget::KeyFrameChanged);
-
-	mLayout->addWidget(Widget, mLayoutRow, 3);
-
-	mPropertyWidgets[static_cast<int>(PropertyId)].KeyFrame = Widget;
-}
-
 std::pair<QVariant, bool> lcPropertiesWidget::GetUpdateValue(lcObjectPropertyId PropertyId)
 {
 	QVariant Value;
 	bool Partial = false;
 
 	if (mFocusObject)
-		Value = mFocusObject->GetPropertyValue(PropertyId);
+		Value = mFocusObject->GetPropertyValue(PropertyId, std::nullopt);
 	else
 	{
 		bool First = true;
 
 		for (const lcObject* Object : mSelection)
 		{
-			const QVariant ObjectValue = Object->GetPropertyValue(PropertyId);
+			const QVariant ObjectValue = Object->GetPropertyValue(PropertyId, std::nullopt);
 
 			if (First)
 			{
@@ -260,25 +263,13 @@ void lcPropertiesWidget::UpdateBool(lcObjectPropertyId PropertyId)
 	UpdateKeyFrameWidget(PropertyId);
 }
 
-void lcPropertiesWidget::AddBoolProperty(lcObjectPropertyId PropertyId, const QString& Text, const QString& ToolTip, bool SupportsKeyFrames)
+void lcPropertiesWidget::AddBoolProperty(lcObjectPropertyId PropertyId, const QString& Text, const QString& ToolTip)
 {
-	AddLabel(PropertyId, Text, ToolTip);
-
 	QCheckBox* Widget = new QCheckBox(this);
-	Widget->setToolTip(ToolTip);
 
 	connect(Widget, &QCheckBox::stateChanged, this, &lcPropertiesWidget::BoolChanged);
 
-	mLayout->addWidget(Widget, mLayoutRow, 2);
-
-	mCurrentCategory->Properties.push_back(PropertyId);
-	mPropertyWidgets[static_cast<int>(PropertyId)].Category = mCurrentCategory->Category;
-	mPropertyWidgets[static_cast<int>(PropertyId)].Editor = Widget;
-
-	if (SupportsKeyFrames)
-		AddKeyFrameWidget(PropertyId);
-
-	mLayoutRow++;
+	AddPropertyRow(PropertyId, Text, ToolTip, Widget);
 }
 
 void lcPropertiesWidget::FloatEditingStarted()
@@ -613,12 +604,9 @@ void lcPropertiesWidget::UpdateFloat(lcObjectPropertyId PropertyId, float Value)
 	UpdateKeyFrameWidget(PropertyId);
 }
 
-void lcPropertiesWidget::AddFloatProperty(lcObjectPropertyId PropertyId, const QString& Text, const QString& ToolTip, bool SupportsKeyFrames, float Min, float Max)
+void lcPropertiesWidget::AddFloatProperty(lcObjectPropertyId PropertyId, const QString& Text, const QString& ToolTip, float Min, float Max)
 {
-	AddLabel(PropertyId, Text, ToolTip);
-
 	lcDoubleSpinBox* Widget = new lcDoubleSpinBox(this);
-	Widget->setToolTip(ToolTip);
 
 	Widget->setRange(Min, Max);
 
@@ -632,16 +620,7 @@ void lcPropertiesWidget::AddFloatProperty(lcObjectPropertyId PropertyId, const Q
 	connect(Widget, &lcDoubleSpinBox::valueChanged, this, &lcPropertiesWidget::FloatChanged);
 #endif
 
-	mLayout->addWidget(Widget, mLayoutRow, 2);
-
-	mCurrentCategory->Properties.push_back(PropertyId);
-	mPropertyWidgets[static_cast<int>(PropertyId)].Editor = Widget;
-	mPropertyWidgets[static_cast<int>(PropertyId)].Category = mCurrentCategory->Category;
-
-	if (SupportsKeyFrames)
-		AddKeyFrameWidget(PropertyId);
-
-	mLayoutRow++;
+	AddPropertyRow(PropertyId, Text, ToolTip, Widget);
 }
 
 void lcPropertiesWidget::IntegerChanged()
@@ -694,27 +673,15 @@ void lcPropertiesWidget::UpdateInteger(lcObjectPropertyId PropertyId)
 	UpdateKeyFrameWidget(PropertyId);
 }
 
-void lcPropertiesWidget::AddIntegerProperty(lcObjectPropertyId PropertyId, const QString& Text, const QString& ToolTip, bool SupportsKeyFrames, int Min, int Max)
+void lcPropertiesWidget::AddIntegerProperty(lcObjectPropertyId PropertyId, const QString& Text, const QString& ToolTip, int Min, int Max)
 {
-	AddLabel(PropertyId, Text, ToolTip);
-
 	QLineEdit* Widget = new QLineEdit(this);
-	Widget->setToolTip(ToolTip);
 
 	Widget->setValidator(new QIntValidator(Min, Max, Widget));
 
 	connect(Widget, &QLineEdit::editingFinished, this, &lcPropertiesWidget::IntegerChanged);
 
-	mLayout->addWidget(Widget, mLayoutRow, 2);
-
-	mCurrentCategory->Properties.push_back(PropertyId);
-	mPropertyWidgets[static_cast<int>(PropertyId)].Editor = Widget;
-	mPropertyWidgets[static_cast<int>(PropertyId)].Category = mCurrentCategory->Category;
-
-	if (SupportsKeyFrames)
-		AddKeyFrameWidget(PropertyId);
-
-	mLayoutRow++;
+	AddPropertyRow(PropertyId, Text, ToolTip, Widget);
 }
 
 void lcPropertiesWidget::StepNumberChanged()
@@ -762,25 +729,13 @@ void lcPropertiesWidget::UpdateStepNumber(lcObjectPropertyId PropertyId, lcStep 
 	UpdateKeyFrameWidget(PropertyId);
 }
 
-void lcPropertiesWidget::AddStepNumberProperty(lcObjectPropertyId PropertyId, const QString& Text, const QString& ToolTip, bool SupportsKeyFrames)
+void lcPropertiesWidget::AddStepNumberProperty(lcObjectPropertyId PropertyId, const QString& Text, const QString& ToolTip)
 {
-	AddLabel(PropertyId, Text, ToolTip);
-
 	QLineEdit* Widget = new QLineEdit(this);
-	Widget->setToolTip(ToolTip);
 
 	connect(Widget, &QLineEdit::editingFinished, this, &lcPropertiesWidget::StepNumberChanged);
 
-	mLayout->addWidget(Widget, mLayoutRow, 2);
-
-	mCurrentCategory->Properties.push_back(PropertyId);
-	mPropertyWidgets[static_cast<int>(PropertyId)].Editor = Widget;
-	mPropertyWidgets[static_cast<int>(PropertyId)].Category = mCurrentCategory->Category;
-
-	if (SupportsKeyFrames)
-		AddKeyFrameWidget(PropertyId);
-
-	mLayoutRow++;
+	AddPropertyRow(PropertyId, Text, ToolTip, Widget);
 }
 
 void lcPropertiesWidget::StringChanged()
@@ -827,25 +782,13 @@ void lcPropertiesWidget::UpdateString(lcObjectPropertyId PropertyId)
 	UpdateKeyFrameWidget(PropertyId);
 }
 
-void lcPropertiesWidget::AddStringProperty(lcObjectPropertyId PropertyId, const QString& Text, const QString& ToolTip, bool SupportsKeyFrames)
+void lcPropertiesWidget::AddStringProperty(lcObjectPropertyId PropertyId, const QString& Text, const QString& ToolTip)
 {
-	AddLabel(PropertyId, Text, ToolTip);
-
 	QLineEdit* Widget = new QLineEdit(this);
-	Widget->setToolTip(ToolTip);
 
 	connect(Widget, &QLineEdit::editingFinished, this, &lcPropertiesWidget::StringChanged);
 
-	mLayout->addWidget(Widget, mLayoutRow, 2);
-
-	mCurrentCategory->Properties.push_back(PropertyId);
-	mPropertyWidgets[static_cast<int>(PropertyId)].Editor = Widget;
-	mPropertyWidgets[static_cast<int>(PropertyId)].Category = mCurrentCategory->Category;
-
-	if (SupportsKeyFrames)
-		AddKeyFrameWidget(PropertyId);
-
-	mLayoutRow++;
+	AddPropertyRow(PropertyId, Text, ToolTip, Widget);
 }
 
 void lcPropertiesWidget::StringListChanged(int Value)
@@ -896,26 +839,14 @@ void lcPropertiesWidget::UpdateStringList(lcObjectPropertyId PropertyId)
 	UpdateKeyFrameWidget(PropertyId);
 }
 
-void lcPropertiesWidget::AddStringListProperty(lcObjectPropertyId PropertyId, const QString& Text, const QString& ToolTip, bool SupportsKeyFrames, const QStringList& Strings)
+void lcPropertiesWidget::AddStringListProperty(lcObjectPropertyId PropertyId, const QString& Text, const QString& ToolTip, const QStringList& Strings)
 {
-	AddLabel(PropertyId, Text, ToolTip);
-
 	QComboBox* Widget = new QComboBox(this);
-	Widget->setToolTip(ToolTip);
 	Widget->addItems(Strings);
 
 	connect(Widget, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &lcPropertiesWidget::StringListChanged);
 
-	mLayout->addWidget(Widget, mLayoutRow, 2);
-
-	mCurrentCategory->Properties.push_back(PropertyId);
-	mPropertyWidgets[static_cast<int>(PropertyId)].Editor = Widget;
-	mPropertyWidgets[static_cast<int>(PropertyId)].Category = mCurrentCategory->Category;
-
-	if (SupportsKeyFrames)
-		AddKeyFrameWidget(PropertyId);
-
-	mLayoutRow++;
+	AddPropertyRow(PropertyId, Text, ToolTip, Widget);
 }
 
 void lcPropertiesWidget::ColorButtonClicked()
@@ -989,27 +920,15 @@ void lcPropertiesWidget::UpdateColor(lcObjectPropertyId PropertyId)
 	UpdateKeyFrameWidget(PropertyId);
 }
 
-void lcPropertiesWidget::AddColorProperty(lcObjectPropertyId PropertyId, const QString& Text, const QString& ToolTip, bool SupportsKeyFrames)
+void lcPropertiesWidget::AddColorProperty(lcObjectPropertyId PropertyId, const QString& Text, const QString& ToolTip)
 {
-	AddLabel(PropertyId, Text, ToolTip);
-
 	QToolButton* Widget = new QToolButton(this);
-	Widget->setToolTip(ToolTip);
 	Widget->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
 	Widget->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
 
 	connect(Widget, &QToolButton::clicked, this, &lcPropertiesWidget::ColorButtonClicked);
 
-	mLayout->addWidget(Widget, mLayoutRow, 2);
-
-	mCurrentCategory->Properties.push_back(PropertyId);
-	mPropertyWidgets[static_cast<int>(PropertyId)].Editor = Widget;
-	mPropertyWidgets[static_cast<int>(PropertyId)].Category = mCurrentCategory->Category;
-
-	if (SupportsKeyFrames)
-		AddKeyFrameWidget(PropertyId);
-
-	mLayoutRow++;
+	AddPropertyRow(PropertyId, Text, ToolTip, Widget);
 }
 
 void lcPropertiesWidget::PieceColorChanged(int ColorIndex)
@@ -1085,27 +1004,15 @@ void lcPropertiesWidget::UpdatePieceColor(lcObjectPropertyId PropertyId)
 	UpdateKeyFrameWidget(PropertyId);
 }
 
-void lcPropertiesWidget::AddPieceColorProperty(lcObjectPropertyId PropertyId, const QString& Text, const QString& ToolTip, bool SupportsKeyFrames)
+void lcPropertiesWidget::AddPieceColorProperty(lcObjectPropertyId PropertyId, const QString& Text, const QString& ToolTip)
 {
-	AddLabel(PropertyId, Text, ToolTip);
-
 	QToolButton* Widget = new QToolButton(this);
-	Widget->setToolTip(ToolTip);
 	Widget->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
 	Widget->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
 
 	connect(Widget, &QToolButton::clicked, this, &lcPropertiesWidget::PieceColorButtonClicked);
 
-	mLayout->addWidget(Widget, mLayoutRow, 2);
-
-	mCurrentCategory->Properties.push_back(PropertyId);
-	mPropertyWidgets[static_cast<int>(PropertyId)].Editor = Widget;
-	mPropertyWidgets[static_cast<int>(PropertyId)].Category = mCurrentCategory->Category;
-
-	if (SupportsKeyFrames)
-		AddKeyFrameWidget(PropertyId);
-
-	mLayoutRow++;
+	AddPropertyRow(PropertyId, Text, ToolTip, Widget);
 }
 
 void lcPropertiesWidget::UpdatePieceId(lcObjectPropertyId PropertyId)
@@ -1164,12 +1071,9 @@ void lcPropertiesWidget::PieceIdButtonClicked()
 	}
 }
 
-void lcPropertiesWidget::AddPieceIdProperty(lcObjectPropertyId PropertyId, const QString& Text, const QString& ToolTip, bool SupportsKeyFrames)
+void lcPropertiesWidget::AddPieceIdProperty(lcObjectPropertyId PropertyId, const QString& Text, const QString& ToolTip)
 {
-	AddLabel(PropertyId, Text, ToolTip);
-
 	lcElidableToolButton* Widget = new lcElidableToolButton(this);
-	Widget->setToolTip(ToolTip);
 	Widget->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
 	Widget->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
 
@@ -1179,16 +1083,7 @@ void lcPropertiesWidget::AddPieceIdProperty(lcObjectPropertyId PropertyId, const
 
 	connect(Widget, &QToolButton::clicked, this, &lcPropertiesWidget::PieceIdButtonClicked);
 
-	mLayout->addWidget(Widget, mLayoutRow, 2);
-
-	mCurrentCategory->Properties.push_back(PropertyId);
-	mPropertyWidgets[static_cast<int>(PropertyId)].Editor = Widget;
-	mPropertyWidgets[static_cast<int>(PropertyId)].Category = mCurrentCategory->Category;
-
-	if (SupportsKeyFrames)
-		AddKeyFrameWidget(PropertyId);
-
-	mLayoutRow++;
+	AddPropertyRow(PropertyId, Text, ToolTip, Widget);
 }
 
 void lcPropertiesWidget::CreateWidgets()
@@ -1198,99 +1093,99 @@ void lcPropertiesWidget::CreateWidgets()
 
 	AddCategory(CategoryIndex::Piece, tr("Piece"));
 
-	AddPieceIdProperty(lcObjectPropertyId::PieceId, tr("Piece"), tr("Piece ID"), false);
-	AddPieceColorProperty(lcObjectPropertyId::PieceColor, tr("Color"), tr("Piece color"), false);
+	AddPieceIdProperty(lcObjectPropertyId::PieceId, tr("Piece"), tr("Piece ID"));
+	AddPieceColorProperty(lcObjectPropertyId::PieceColor, tr("Color"), tr("Piece color"));
 
 	AddSpacing();
 
-	AddStepNumberProperty(lcObjectPropertyId::PieceStepShow, tr("Show"), tr("Step when piece is added to the model"), false);
-	AddStepNumberProperty(lcObjectPropertyId::PieceStepHide, tr("Hide"), tr("Step when piece is hidden"), false);
+	AddStepNumberProperty(lcObjectPropertyId::PieceStepShow, tr("Show"), tr("Step when piece is added to the model"));
+	AddStepNumberProperty(lcObjectPropertyId::PieceStepHide, tr("Hide"), tr("Step when piece is hidden"));
 
 	AddSpacing();
 
 	AddCategory(CategoryIndex::Camera, tr("Camera"));
 
-	AddStringProperty(lcObjectPropertyId::CameraName, tr("Name"), tr("Camera name"), false);
-	AddStringListProperty(lcObjectPropertyId::CameraProjection, tr("Projection"), tr("Camera projection"), false, lcCamera::GetCameraProjectionStrings());
+	AddStringProperty(lcObjectPropertyId::CameraName, tr("Name"), tr("Camera name"));
+	AddStringListProperty(lcObjectPropertyId::CameraProjection, tr("Projection"), tr("Camera projection"), lcCamera::GetCameraProjectionStrings());
 
 	AddSpacing();
 
-	AddFloatProperty(lcObjectPropertyId::CameraFOV, tr("FOV"), tr("Field of view in degrees"), false, lcCamera::MinFOV, lcCamera::MaxFOV);
-	AddFloatProperty(lcObjectPropertyId::CameraNear, tr("Near"), tr("Near clipping distance"), false, lcCamera::MinClipDistance, FLT_MAX);
-	AddFloatProperty(lcObjectPropertyId::CameraFar, tr("Far"), tr("Far clipping distance"), false, lcCamera::MinClipDistance, FLT_MAX);
+	AddFloatProperty(lcObjectPropertyId::CameraFOV, tr("FOV"), tr("Field of view in degrees"), lcCamera::MinFOV, lcCamera::MaxFOV);
+	AddFloatProperty(lcObjectPropertyId::CameraNear, tr("Near"), tr("Near clipping distance"), lcCamera::MinClipDistance, FLT_MAX);
+	AddFloatProperty(lcObjectPropertyId::CameraFar, tr("Far"), tr("Far clipping distance"), lcCamera::MinClipDistance, FLT_MAX);
 
 	AddSpacing();
 
 	AddCategory(CategoryIndex::CameraTransform, tr("Transform"));
 
-	AddFloatProperty(lcObjectPropertyId::CameraPositionX, tr("Position X"), tr("Camera position"), true, -FLT_MAX, FLT_MAX);
-	AddFloatProperty(lcObjectPropertyId::CameraPositionY, tr("Y"), tr("Camera position"), true, -FLT_MAX, FLT_MAX);
-	AddFloatProperty(lcObjectPropertyId::CameraPositionZ, tr("Z"), tr("Camera position"), true, -FLT_MAX, FLT_MAX);
+	AddFloatProperty(lcObjectPropertyId::CameraPositionX, tr("Position X"), tr("Camera position"), -FLT_MAX, FLT_MAX);
+	AddFloatProperty(lcObjectPropertyId::CameraPositionY, tr("Y"), tr("Camera position"), -FLT_MAX, FLT_MAX);
+	AddFloatProperty(lcObjectPropertyId::CameraPositionZ, tr("Z"), tr("Camera position"), -FLT_MAX, FLT_MAX);
 
 	AddSpacing();
 
-	AddFloatProperty(lcObjectPropertyId::CameraTargetX, tr("Target X"), tr("Camera target position"), true, -FLT_MAX, FLT_MAX);
-	AddFloatProperty(lcObjectPropertyId::CameraTargetY, tr("Y"), tr("Camera target position"), true, -FLT_MAX, FLT_MAX);
-	AddFloatProperty(lcObjectPropertyId::CameraTargetZ, tr("Z"), tr("Camera target position"), true, -FLT_MAX, FLT_MAX);
+	AddFloatProperty(lcObjectPropertyId::CameraTargetX, tr("Target X"), tr("Camera target position"), -FLT_MAX, FLT_MAX);
+	AddFloatProperty(lcObjectPropertyId::CameraTargetY, tr("Y"), tr("Camera target position"), -FLT_MAX, FLT_MAX);
+	AddFloatProperty(lcObjectPropertyId::CameraTargetZ, tr("Z"), tr("Camera target position"), -FLT_MAX, FLT_MAX);
 
 	AddSpacing();
 
-	AddFloatProperty(lcObjectPropertyId::CameraUpX, tr("Up X"), tr("Camera up direction"), true, -FLT_MAX, FLT_MAX);
-	AddFloatProperty(lcObjectPropertyId::CameraUpY, tr("Y"), tr("Camera up direction"), true, -FLT_MAX, FLT_MAX);
-	AddFloatProperty(lcObjectPropertyId::CameraUpZ, tr("Z"), tr("Camera up direction"), true, -FLT_MAX, FLT_MAX);
+	AddFloatProperty(lcObjectPropertyId::CameraUpX, tr("Up X"), tr("Camera up direction"), -FLT_MAX, FLT_MAX);
+	AddFloatProperty(lcObjectPropertyId::CameraUpY, tr("Y"), tr("Camera up direction"), -FLT_MAX, FLT_MAX);
+	AddFloatProperty(lcObjectPropertyId::CameraUpZ, tr("Z"), tr("Camera up direction"), -FLT_MAX, FLT_MAX);
 
 	AddSpacing();
 
 	AddCategory(CategoryIndex::Light, tr("Light"));
 
-	AddStringProperty(lcObjectPropertyId::LightName, tr("Name"), tr("Light name"), false);
-	AddStringListProperty(lcObjectPropertyId::LightType, tr("Type"), tr("Light type"), false, lcLight::GetLightTypeStrings());
+	AddStringProperty(lcObjectPropertyId::LightName, tr("Name"), tr("Light name"));
+	AddStringListProperty(lcObjectPropertyId::LightType, tr("Type"), tr("Light type"), lcLight::GetLightTypeStrings());
 
 	AddSpacing();
 
-	AddColorProperty(lcObjectPropertyId::LightColor, tr("Color"), tr("Light color"), true);
-	AddBoolProperty(lcObjectPropertyId::LightCastShadow, tr("Cast Shadow"), tr("Cast a shadow from this light"), false);
+	AddColorProperty(lcObjectPropertyId::LightColor, tr("Color"), tr("Light color"));
+	AddBoolProperty(lcObjectPropertyId::LightCastShadow, tr("Cast Shadow"), tr("Cast a shadow from this light"));
 
 	AddSpacing();
 
-	AddFloatProperty(lcObjectPropertyId::LightSpotConeAngle, tr("Cone Angle"), tr("Angle in degrees of the spotlight's beam"), true, 0.0f, 179.9f);
-	AddFloatProperty(lcObjectPropertyId::LightSpotPenumbraAngle, tr("Penumbra Angle"), tr("Angle in degrees over which the intensity of the spotlight falls off to zero"), true, 0.0f, 179.9f);
-	AddStringListProperty(lcObjectPropertyId::LightAreaShape, tr("Area Shape"), tr("The shape of the area light"), false, lcLight::GetAreaShapeStrings());
-	AddFloatProperty(lcObjectPropertyId::LightAreaSizeX, tr("Size X"), tr("The width of the area light"), true, 0.0f, FLT_MAX);
-	AddFloatProperty(lcObjectPropertyId::LightAreaSizeY, tr("Y"), tr("The height of the area light"), true, 0.0f, FLT_MAX);
+	AddFloatProperty(lcObjectPropertyId::LightSpotConeAngle, tr("Cone Angle"), tr("Angle in degrees of the spotlight's beam"), 0.0f, lcLight::MaxSpotAngle);
+	AddFloatProperty(lcObjectPropertyId::LightSpotPenumbraAngle, tr("Penumbra Angle"), tr("Angle in degrees over which the intensity of the spotlight falls off to zero"), 0.0f, lcLight::MaxSpotAngle);
+	AddStringListProperty(lcObjectPropertyId::LightAreaShape, tr("Area Shape"), tr("The shape of the area light"), lcLight::GetAreaShapeStrings());
+	AddFloatProperty(lcObjectPropertyId::LightAreaSizeX, tr("Size X"), tr("The width of the area light"), 0.0f, FLT_MAX);
+	AddFloatProperty(lcObjectPropertyId::LightAreaSizeY, tr("Y"), tr("The height of the area light"), 0.0f, FLT_MAX);
 
 	AddSpacing();
 
 	AddCategory(CategoryIndex::LightBlender, tr("Blender Settings"));
 
-	AddFloatProperty(lcObjectPropertyId::LightBlenderPower, tr("Power"), tr("Power of the light in watts"), true, 0.0f, FLT_MAX);
-	AddFloatProperty(lcObjectPropertyId::LightBlenderRadius, tr("Radius"), tr("Shadow soft size"), true, 0.0f, FLT_MAX);
-	AddFloatProperty(lcObjectPropertyId::LightBlenderAngle, tr("Angle"), tr("Angular diameter of the light"), true, 0.0f, 180.0f);
+	AddFloatProperty(lcObjectPropertyId::LightBlenderPower, tr("Power"), tr("Power of the light in watts"), 0.0f, FLT_MAX);
+	AddFloatProperty(lcObjectPropertyId::LightBlenderRadius, tr("Radius"), tr("Shadow soft size"), 0.0f, FLT_MAX);
+	AddFloatProperty(lcObjectPropertyId::LightBlenderAngle, tr("Angle"), tr("Angular diameter of the light"), 0.0f, lcLight::MaxBlenderAngle);
 
 	AddSpacing();
 
 	AddCategory(CategoryIndex::LightPOVRay, tr("POV-Ray Settings"));
 
-	AddFloatProperty(lcObjectPropertyId::LightPOVRayPower, tr("Power"), tr("Power of the light (multiplicative factor)"), true, 0.0f, FLT_MAX);
-	AddFloatProperty(lcObjectPropertyId::LightPOVRayFadeDistance, tr("Fade Distance"), tr("The distance at which the full light intensity arrives"), true, 0.0f, FLT_MAX);
-	AddFloatProperty(lcObjectPropertyId::LightPOVRayFadePower, tr("Fade Power"), tr("Light falloff rate"), true, 0.0f, FLT_MAX);
-	AddFloatProperty(lcObjectPropertyId::LightPOVRaySpotTightness, tr("Tightness"), tr("Additional exponential spotlight edge softening"), true, 0.0f, FLT_MAX);
-	AddIntegerProperty(lcObjectPropertyId::LightPOVRayAreaGridX, tr("Grid X"), tr("Number of point sources along the X axis (1 to 64)."), true, 1, LC_MAX_AREA_LIGHT_GRID);
-	AddIntegerProperty(lcObjectPropertyId::LightPOVRayAreaGridY, tr("Y"), tr("Number of point sources along the Y axis (1 to 64)."), true, 1, LC_MAX_AREA_LIGHT_GRID);
+	AddFloatProperty(lcObjectPropertyId::LightPOVRayPower, tr("Power"), tr("Power of the light (multiplicative factor)"), 0.0f, FLT_MAX);
+	AddFloatProperty(lcObjectPropertyId::LightPOVRayFadeDistance, tr("Fade Distance"), tr("The distance at which the full light intensity arrives"), 0.0f, FLT_MAX);
+	AddFloatProperty(lcObjectPropertyId::LightPOVRayFadePower, tr("Fade Power"), tr("Light falloff rate"), 0.0f, FLT_MAX);
+	AddFloatProperty(lcObjectPropertyId::LightPOVRaySpotTightness, tr("Tightness"), tr("Additional exponential spotlight edge softening"), 0.0f, FLT_MAX);
+	AddIntegerProperty(lcObjectPropertyId::LightPOVRayAreaGridX, tr("Grid X"), tr("Number of point sources along the X axis (1 to 64)."), 1, LC_MAX_AREA_LIGHT_GRID);
+	AddIntegerProperty(lcObjectPropertyId::LightPOVRayAreaGridY, tr("Y"), tr("Number of point sources along the Y axis (1 to 64)."), 1, LC_MAX_AREA_LIGHT_GRID);
 
 	AddSpacing();
 
 	AddCategory(CategoryIndex::ObjectTransform, tr("Transform"));
 
-	AddFloatProperty(lcObjectPropertyId::ObjectPositionX, tr("Position X"), tr("Position of the object"), true, -FLT_MAX, FLT_MAX);
-	AddFloatProperty(lcObjectPropertyId::ObjectPositionY, tr("Y"), tr("Position of the object"), true, -FLT_MAX, FLT_MAX);
-	AddFloatProperty(lcObjectPropertyId::ObjectPositionZ, tr("Z"), tr("Position of the object"), true, -FLT_MAX, FLT_MAX);
+	AddFloatProperty(lcObjectPropertyId::ObjectPositionX, tr("Position X"), tr("Position of the object"), -FLT_MAX, FLT_MAX);
+	AddFloatProperty(lcObjectPropertyId::ObjectPositionY, tr("Y"), tr("Position of the object"), -FLT_MAX, FLT_MAX);
+	AddFloatProperty(lcObjectPropertyId::ObjectPositionZ, tr("Z"), tr("Position of the object"), -FLT_MAX, FLT_MAX);
 
 	AddSpacing();
 
-	AddFloatProperty(lcObjectPropertyId::ObjectRotationX, tr("Rotation X"), tr("Rotation of the object in degrees"), true, -FLT_MAX, FLT_MAX);
-	AddFloatProperty(lcObjectPropertyId::ObjectRotationY, tr("Y"), tr("Rotation of the object in degrees"), true, -FLT_MAX, FLT_MAX);
-	AddFloatProperty(lcObjectPropertyId::ObjectRotationZ, tr("Z"), tr("Rotation of the object in degrees"), true, -FLT_MAX, FLT_MAX);
+	AddFloatProperty(lcObjectPropertyId::ObjectRotationX, tr("Rotation X"), tr("Rotation of the object in degrees"), -FLT_MAX, FLT_MAX);
+	AddFloatProperty(lcObjectPropertyId::ObjectRotationY, tr("Y"), tr("Rotation of the object in degrees"), -FLT_MAX, FLT_MAX);
+	AddFloatProperty(lcObjectPropertyId::ObjectRotationZ, tr("Z"), tr("Rotation of the object in degrees"), -FLT_MAX, FLT_MAX);
 
 	AddSpacing();
 

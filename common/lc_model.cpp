@@ -4309,27 +4309,59 @@ lcResult<void> lcModel::SetPieceStep(lcPiece& Piece, lcObjectPropertyId Property
 	return lcResult<void>();
 }
 
-lcResult<void> lcModel::SetPieceTransform(lcPiece& Piece, const lcVector3* Position, const lcMatrix33* Rotation)
+lcResult<void> lcModel::EditObjectTransform(lcObject& Object, const QString& Description, const std::function<void(lcStep, bool)>& Apply)
 {
 	const bool Standalone = !IsEditGroupActive();
 
 	if (Standalone && !BeginEditGroup(std::nullopt))
 		return lcUnexpected(tr("The model already has an edit in progress."));
 
-	const bool AddKeys = GetAddKeysForEdit();
-
-	if (Position)
-		Piece.SetPosition(*Position, mCurrentStep, AddKeys);
-
-	if (Rotation)
-		Piece.SetRotation(*Rotation, mCurrentStep, AddKeys);
-
-	Piece.UpdatePosition(mCurrentStep);
+	Apply(mCurrentStep, GetAddKeysForEdit());
+	Object.UpdatePosition(mCurrentStep);
 
 	if (Standalone)
-		EndEditGroup(tr("Transform Piece"), true);
+		EndEditGroup(Description, true);
 
 	return lcResult<void>();
+}
+
+lcResult<void> lcModel::SetObjectTransform(lcPiece& Piece, const lcVector3* Position, const lcMatrix33* Rotation)
+{
+	return EditObjectTransform(Piece, tr("Transform Piece"), [&](lcStep Step, bool AddKeys)
+	{
+		if (Position)
+			Piece.SetPosition(*Position, Step, AddKeys);
+
+		if (Rotation)
+			Piece.SetRotation(*Rotation, Step, AddKeys);
+	});
+}
+
+lcResult<void> lcModel::SetObjectTransform(lcLight& Light, const lcVector3* Position, const lcMatrix33* Rotation)
+{
+	return EditObjectTransform(Light, tr("Transform Light"), [&](lcStep Step, bool AddKeys)
+	{
+		if (Position)
+			Light.SetPosition(*Position, Step, AddKeys);
+
+		if (Rotation)
+			Light.SetRotation(*Rotation, Step, AddKeys);
+	});
+}
+
+lcResult<void> lcModel::SetObjectTransform(lcCamera& Camera, const lcVector3* Position, const lcVector3* Target, const lcVector3* Up)
+{
+	return EditObjectTransform(Camera, tr("Move Camera"), [&](lcStep Step, bool AddKeys)
+	{
+		if (Position)
+			Camera.SetPosition(*Position, Step, AddKeys);
+
+		if (Target)
+			Camera.SetTargetPosition(*Target, Step, AddKeys);
+
+		if (Up)
+			Camera.SetUpVector(*Up, Step, AddKeys);
+	});
 }
 
 void lcModel::SetSelectedPiecesStepShow(lcStep Step)
@@ -4404,30 +4436,6 @@ void lcModel::SetSelectedPiecesStepHide(lcStep Step)
 
 	gMainWindow->UpdateTimeline(false, false);
 	gMainWindow->UpdateSelectedObjects(false);
-}
-
-lcResult<void> lcModel::SetCameraVector(lcCamera& Camera, lcCameraSection Section, const lcVector3& Value)
-{
-	const bool Standalone = !IsEditGroupActive();
-
-	if (Standalone && !BeginEditGroup(std::nullopt))
-		return lcUnexpected(tr("The model already has an edit in progress."));
-
-	const bool AddKeys = GetAddKeysForEdit();
-
-	if (Section == LC_CAMERA_SECTION_POSITION)
-		Camera.SetPosition(Value, mCurrentStep, AddKeys);
-	else if (Section == LC_CAMERA_SECTION_TARGET)
-		Camera.SetTargetPosition(Value, mCurrentStep, AddKeys);
-	else if (Section == LC_CAMERA_SECTION_UPVECTOR)
-		Camera.SetUpVector(Value, mCurrentStep, AddKeys);
-
-	Camera.UpdatePosition(mCurrentStep);
-
-	if (Standalone)
-		EndEditGroup(tr("Move Camera"), true);
-
-	return lcResult<void>();
 }
 
 void lcModel::SetCameraProjection(lcCamera* Camera, lcCameraProjection CameraProjection)
@@ -4527,17 +4535,20 @@ lcResult<void> lcModel::SetObjectsProperty(const std::vector<lcObject*>& Objects
                                           lcModelHistoryEditMerge Merge)
 {
 	const bool AddKeys = GetAddKeysForEdit();
-	const bool UnkeyedProperty = PropertyId == lcObjectPropertyId::PieceId || PropertyId == lcObjectPropertyId::PieceColor ||
-	                             PropertyId == lcObjectPropertyId::CameraName || PropertyId == lcObjectPropertyId::LightName;
-	const bool Unchanged = std::all_of(Objects.begin(), Objects.end(), [this, PropertyId, &Value, AddKeys, UnkeyedProperty](const lcObject* Object)
-	{
-		return Object->GetPropertyValue(PropertyId) == Value &&
-		       (!AddKeys || UnkeyedProperty || Object->HasKeyFrame(PropertyId, mCurrentStep));
-	});
 
-	// Avoid a full model snapshot for an unchanged standalone assignment, except when an animated property needs a key.
-	if (Merge == lcModelHistoryEditMerge::None && Unchanged)
-		return lcResult<void>();
+	// Skip the snapshot for unchanged values unless the edit would insert a key.
+	if (Merge == lcModelHistoryEditMerge::None)
+	{
+		const bool CheckKey = AddKeys && lcObject::SupportsKeyFrames(PropertyId);
+		const bool Unchanged = std::all_of(Objects.begin(), Objects.end(), [this, PropertyId, &Value, CheckKey](const lcObject* Object)
+		{
+			return Object->GetPropertyValue(PropertyId, mCurrentStep) == Value &&
+			       (!CheckKey || Object->HasKeyFrame(PropertyId, mCurrentStep));
+		});
+
+		if (Unchanged)
+			return lcResult<void>();
+	}
 
 	const bool PropertyEditActive = Merge == lcModelHistoryEditMerge::PropertiesEdit && mActivePropertyEdit == PropertyId;
 	const bool Standalone = !IsEditGroupActive() && !PropertyEditActive;

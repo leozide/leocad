@@ -4,7 +4,7 @@ The built-in `leocad` module lets a script keep several documents open.
 One file is displayed in the window. Its tabs select models within that
 file. Background files stay outside the window. File operations and Python
 code run on the application thread. You can rename models, change steps,
-edit piece and camera properties and rename lights.
+and edit piece, camera and light properties.
 
 ## Editor setup and runtime help
 
@@ -210,9 +210,9 @@ if document is not None:
 | `piece.step_hide` | First hidden step, or `None` for no hide step |
 | `piece.color` | LDraw color code from `GetColorCode()`, including 16 for inherited color. Internal palette indices stay private. |
 | `piece.position`, `camera.position`, `light.position` | Model-local origin of the object as three floats |
-| `piece.rotation` | Absolute X, Y and Z Euler angles in degrees, matching the Properties panel |
-| `piece.rotation_matrix` | Three rows of three floats, the upper-left 3×3 block of `piece.transform` at the current step |
-| `piece.transform` | Four rows of four floats each, mapping piece-local points to model space |
+| `piece.rotation`, `light.rotation` | Absolute X, Y and Z Euler angles in degrees, matching the Properties panel |
+| `piece.rotation_matrix`, `light.rotation_matrix` | Three rows of three floats, the upper-left 3×3 block of the transform at the current step |
+| `piece.transform`, `light.transform` | Four rows of four floats each, mapping object-local points to model space |
 | `camera.name`, `light.name` | Object name |
 | `camera.target`, `camera.up` | Target point and up direction as three floats each |
 | `camera.fov_degrees`, `camera.projection` | Vertical field of view in degrees and a `Camera.Projection` member |
@@ -310,7 +310,7 @@ plane, LeoCAD uses a farther distance for rendering.
 
 `Camera.Projection`, `Light.Type` and `Light.AreaShape` are Python
 `StrEnum` classes. Their values are lowercase strings. Use enum members
-when assigning a projection. Convert text from a configuration file with
+when assigning a projection, light type or area shape. Convert text from a configuration file with
 `Camera.Projection(text)`. A Boolean or plain string assignment raises
 `TypeError`.
 
@@ -325,8 +325,29 @@ for light in model.lights:
         print(light.name)
 ```
 
-`light.type` is read-only. Existing comparisons such as `light.type == "spot"`
-still work. The [API reference](python-api.md) lists all enum members.
+Comparisons such as `light.type == "spot"` still work. The
+[API reference](python-api.md) lists all enum members.
+
+### Light properties
+
+Changing `light.type` preserves the handle and stored settings. Point lights
+ignore the stored rotation. The same transform conventions and validation
+apply to lights and pieces. Light color is an RGB triple with each component
+between 0 and 1. Type, name, `cast_shadow` and `area_shape` are unkeyed.
+
+```python
+with model.edit("Set up area light"):
+    light.type = Light.Type.AREA
+    light.area_shape = Light.AreaShape.RECTANGLE
+    light.area_size_x, light.area_size_y = 200, 100
+    light.color = (1, 0.8, 0.6)
+    light.cast_shadow = True
+```
+
+Spot angles and `blender_angle` use degrees. The Properties panel ranges
+also apply to the Blender and POV-Ray settings. Switching types and back
+preserves settings in memory. Files store spot angles and tightness only
+for spotlights, and area shape and grid sizes only for area lights.
 
 ### Colors and names
 
@@ -338,7 +359,7 @@ the model. Names and undo labels must be nonempty single lines without
 surrounding whitespace or NUL. Light names cannot contain double quotes.
 These restrictions keep names intact when a saved file is reopened.
 
-Standalone edits to pieces, cameras and light names each add one undo entry
+Standalone edits to pieces, cameras and lights each add one undo entry
 to the owning model. Assigning twice to the same property creates two entries.
 If the second write fails, the first remains undoable. Changes to background
 files leave the window and the displayed file's history alone.

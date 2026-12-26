@@ -43,7 +43,9 @@ static void lcPythonCameraSetVector(const lcPythonCamera& Self, pybind11::handle
 	    Vector.LengthSquared() > 0.0f && std::isfinite(Vector.LengthSquared()))
 		Vector.Normalize();
 
-	lcPythonDocumentResult(Model.SetCameraVector(Camera, Section, Vector));
+	lcPythonDocumentResult(Model.SetObjectTransform(Camera, Section == LC_CAMERA_SECTION_POSITION ? &Vector : nullptr,
+	                                               Section == LC_CAMERA_SECTION_TARGET ? &Vector : nullptr,
+	                                               Section == LC_CAMERA_SECTION_UPVECTOR ? &Vector : nullptr));
 }
 
 static float lcPythonCameraGetFovDegrees(const lcPythonCamera& Self)

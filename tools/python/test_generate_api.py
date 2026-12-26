@@ -82,6 +82,23 @@ class GenerateApiTest(unittest.TestCase):
                    if isinstance(node, (ast.FunctionDef, ast.ClassDef))}
         constants = {node.target.id for node in module.body if isinstance(node, ast.AnnAssign)}
         self.assertEqual(set(entries) | constants, set(api["members"]))
+        writable_properties = {
+            "Camera.far_plane", "Camera.focused", "Camera.fov_degrees", "Camera.name",
+            "Camera.near_plane", "Camera.position", "Camera.projection", "Camera.selected",
+            "Camera.target", "Camera.up",
+            "Light.area_shape", "Light.area_size_x", "Light.area_size_y", "Light.blender_angle",
+            "Light.blender_power", "Light.blender_radius", "Light.cast_shadow", "Light.color",
+            "Light.focused", "Light.name", "Light.position", "Light.povray_area_grid_x",
+            "Light.povray_area_grid_y", "Light.povray_fade_distance", "Light.povray_fade_power",
+            "Light.povray_power", "Light.povray_spot_tightness", "Light.rotation",
+            "Light.rotation_matrix", "Light.selected", "Light.spot_cone_angle",
+            "Light.spot_penumbra_angle", "Light.transform", "Light.type",
+            "Model.current_step", "Model.name", "Model.selection",
+            "Piece.color", "Piece.focused", "Piece.part_id", "Piece.position", "Piece.rotation",
+            "Piece.rotation_matrix", "Piece.selected", "Piece.step_hide", "Piece.step_show",
+            "Piece.transform",
+        }
+        setters = set()
         for name, member in api["members"].items():
             if name in constants:
                 self.assertIn(member["doc"], reference.replace("`", ""))
@@ -112,21 +129,12 @@ class GenerateApiTest(unittest.TestCase):
                 self.assertIn(f"`{label}`", reference)
                 self.assertTrue(ast.get_docstring(method), label)
                 if member["members"][method.name]["kind"] == "property":
-                    writable = label in {
-                        "Camera.name", "Camera.position", "Camera.target", "Camera.up",
-                        "Camera.fov_degrees", "Camera.near_plane", "Camera.far_plane",
-                        "Camera.projection", "Light.name", "Piece.color",
-                        "Model.name", "Model.current_step",
-                        "Piece.part_id", "Piece.step_show", "Piece.step_hide",
-                        "Piece.position", "Piece.rotation", "Piece.rotation_matrix", "Piece.transform",
-                        "Camera.selected", "Camera.focused", "Light.selected", "Light.focused",
-                        "Piece.selected", "Piece.focused", "Model.selection",
-                    }
+                    writable = label in writable_properties
                     self.assertEqual(member["members"][method.name]["readonly"], not writable)
                     decorators = [ast.unparse(d) for d in method.decorator_list]
                     if decorators == ["property"]:
                         continue
-                    self.assertTrue(writable)
+                    setters.add(label)
                     self.assertEqual(decorators, [method.name + ".setter"])
                     expected = member["members"][method.name].get(
                         "setter_type", member["members"][method.name]["type"]
@@ -136,8 +144,8 @@ class GenerateApiTest(unittest.TestCase):
                     self.assertEqual(ast.unparse(method.args.args[1].annotation), expected)
                     self.assertEqual(ast.unparse(method.returns), "None")
 
-        self.assertEqual(stub.count(".setter"), 26)
-        self.assertEqual(reference.count("Read/write ·"), 26)
+        self.assertEqual(setters, writable_properties)
+        self.assertEqual(reference.count("Read/write ·"), len(writable_properties))
         self.assertIn("def edit(\n        self,\n        label: str,\n        *,\n        add_keys: bool | None = None,\n    ) -> AbstractContextManager[None]:", stub)
 
         for text in (
@@ -157,6 +165,8 @@ class GenerateApiTest(unittest.TestCase):
             "def transform(self) -> _Matrix4:",
             "_Matrix4 = tuple[_Vector4, _Vector4, _Vector4, _Vector4]",
             "def type(self) -> Light.Type:",
+            "def type(self, value: Light.Type) -> None:",
+            "def area_shape(self, value: Light.AreaShape) -> None:",
             "def projection(self) -> Camera.Projection:",
             "def projection(self, value: Camera.Projection) -> None:",
         ):

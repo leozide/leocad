@@ -105,7 +105,8 @@ public:
 		return mKeys.empty() ? 0 : mKeys.back().Step;
 	}
 
-	const T& GetValue(lcStep Step) const;
+	// A missing step reads the cached value without evaluating keys.
+	const T& GetValue(std::optional<lcStep> Step) const;
 	void Update(lcStep Step);
 	bool ChangeKey(const T& Value, lcStep Step, bool AddKey);
 	void InsertTime(lcStep Start, lcStep Time);

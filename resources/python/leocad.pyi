@@ -323,20 +323,6 @@ class Light:
 
     def __new__(cls, _native: Never, /) -> Self: ...
 
-    class Type(StrEnum):
-        """Light kind."""
-        POINT = "point"
-        SPOT = "spot"
-        DIRECTIONAL = "directional"
-        AREA = "area"
-
-    class AreaShape(StrEnum):
-        """Shape of an area light."""
-        RECTANGLE = "rectangle"
-        SQUARE = "square"
-        DISK = "disk"
-        ELLIPSE = "ellipse"
-
     def __eq__(self, other: object, /) -> bool:
         """Compare native identities, even after invalidation. Handles are
         unhashable.
@@ -375,16 +361,210 @@ class Light:
         """
 
     @property
-    def type(self) -> Light.Type:
-        """Light kind as a Light.Type member."""
+    def color(self) -> _Vector3:
+        """Red, green and blue components, each from 0 to 1."""
+
+    @color.setter
+    def color(self, value: _Vector3) -> None:
+        """Red, green and blue components, each from 0 to 1."""
+
+    @property
+    def cast_shadow(self) -> bool:
+        """Whether this light casts shadows."""
+
+    @cast_shadow.setter
+    def cast_shadow(self, value: bool) -> None:
+        """Whether this light casts shadows."""
 
     @property
     def position(self) -> _Vector3:
-        """Model-local light position (x, y, z) in LDraw units, with positive Z up."""
+        """Model-local (x, y, z) in LDraw units at the current step, with positive Z
+        up.
+        """
+
+    @position.setter
+    def position(self, value: _Vector3) -> None:
+        """Model-local (x, y, z) in LDraw units at the current step, with positive Z
+        up.
+        """
 
     @property
-    def color(self) -> _Vector3:
-        """Red, green and blue components as a tuple of floats."""
+    def rotation(self) -> _Vector3:
+        """Absolute X, Y and Z Euler angles in degrees, as displayed in the
+        Properties panel.
+        """
+
+    @rotation.setter
+    def rotation(self, value: _Vector3) -> None:
+        """Absolute X, Y and Z Euler angles in degrees, as displayed in the
+        Properties panel.
+        """
+
+    @property
+    def rotation_matrix(self) -> _Matrix3:
+        """Three orthonormal rows of the upper-left 3 by 3 block of transform.
+        Mirrored placements are supported.
+        """
+
+    @rotation_matrix.setter
+    def rotation_matrix(self, value: _Matrix3) -> None:
+        """Three orthonormal rows of the upper-left 3 by 3 block of transform.
+        Mirrored placements are supported.
+        """
+
+    @property
+    def transform(self) -> _Matrix4:
+        """Four rows of the object-local to model-local matrix at the current step.
+        Multiply (x, y, z, 1) on the left. The last row holds translation in LDraw
+        units. Assign an orthonormal basis and last column (0, 0, 0, 1) to update
+        position and rotation together.
+        """
+
+    @transform.setter
+    def transform(self, value: _Matrix4) -> None:
+        """Four rows of the object-local to model-local matrix at the current step.
+        Multiply (x, y, z, 1) on the left. The last row holds translation in LDraw
+        units. Assign an orthonormal basis and last column (0, 0, 0, 1) to update
+        position and rotation together.
+        """
+
+    class Type(StrEnum):
+        """Light kind."""
+        POINT = "point"
+        SPOT = "spot"
+        DIRECTIONAL = "directional"
+        AREA = "area"
+
+    @property
+    def type(self) -> Light.Type:
+        """Light kind as a Light.Type member. Changing it preserves the light and its
+        stored settings.
+        """
+
+    @type.setter
+    def type(self, value: Light.Type) -> None:
+        """Light kind as a Light.Type member. Changing it preserves the light and its
+        stored settings.
+        """
+
+    class AreaShape(StrEnum):
+        """Shape of an area light."""
+        RECTANGLE = "rectangle"
+        SQUARE = "square"
+        DISK = "disk"
+        ELLIPSE = "ellipse"
+
+    @property
+    def area_shape(self) -> Light.AreaShape:
+        """Area light shape as a Light.AreaShape member."""
+
+    @area_shape.setter
+    def area_shape(self, value: Light.AreaShape) -> None:
+        """Area light shape as a Light.AreaShape member."""
+
+    @property
+    def spot_cone_angle(self) -> float:
+        """Spot beam angle in degrees, from 0 to 179.9."""
+
+    @spot_cone_angle.setter
+    def spot_cone_angle(self, value: float) -> None:
+        """Spot beam angle in degrees, from 0 to 179.9."""
+
+    @property
+    def spot_penumbra_angle(self) -> float:
+        """Spot falloff angle in degrees, from 0 to 179.9."""
+
+    @spot_penumbra_angle.setter
+    def spot_penumbra_angle(self, value: float) -> None:
+        """Spot falloff angle in degrees, from 0 to 179.9."""
+
+    @property
+    def area_size_x(self) -> float:
+        """Nonnegative area width in LDraw units."""
+
+    @area_size_x.setter
+    def area_size_x(self, value: float) -> None:
+        """Nonnegative area width in LDraw units."""
+
+    @property
+    def area_size_y(self) -> float:
+        """Nonnegative area height in LDraw units. Ignored for squares and disks."""
+
+    @area_size_y.setter
+    def area_size_y(self, value: float) -> None:
+        """Nonnegative area height in LDraw units. Ignored for squares and disks."""
+
+    @property
+    def blender_power(self) -> float:
+        """Nonnegative Blender power in watts."""
+
+    @blender_power.setter
+    def blender_power(self, value: float) -> None:
+        """Nonnegative Blender power in watts."""
+
+    @property
+    def blender_radius(self) -> float:
+        """Nonnegative Blender shadow radius."""
+
+    @blender_radius.setter
+    def blender_radius(self, value: float) -> None:
+        """Nonnegative Blender shadow radius."""
+
+    @property
+    def blender_angle(self) -> float:
+        """Blender angular diameter in degrees, from 0 to 180."""
+
+    @blender_angle.setter
+    def blender_angle(self, value: float) -> None:
+        """Blender angular diameter in degrees, from 0 to 180."""
+
+    @property
+    def povray_power(self) -> float:
+        """Nonnegative POV-Ray intensity multiplier."""
+
+    @povray_power.setter
+    def povray_power(self, value: float) -> None:
+        """Nonnegative POV-Ray intensity multiplier."""
+
+    @property
+    def povray_fade_distance(self) -> float:
+        """Nonnegative POV-Ray fade distance."""
+
+    @povray_fade_distance.setter
+    def povray_fade_distance(self, value: float) -> None:
+        """Nonnegative POV-Ray fade distance."""
+
+    @property
+    def povray_fade_power(self) -> float:
+        """Nonnegative POV-Ray falloff exponent."""
+
+    @povray_fade_power.setter
+    def povray_fade_power(self, value: float) -> None:
+        """Nonnegative POV-Ray falloff exponent."""
+
+    @property
+    def povray_spot_tightness(self) -> float:
+        """Nonnegative POV-Ray spotlight tightness."""
+
+    @povray_spot_tightness.setter
+    def povray_spot_tightness(self, value: float) -> None:
+        """Nonnegative POV-Ray spotlight tightness."""
+
+    @property
+    def povray_area_grid_x(self) -> int:
+        """POV-Ray area light samples along X, from 1 to 64."""
+
+    @povray_area_grid_x.setter
+    def povray_area_grid_x(self, value: int) -> None:
+        """POV-Ray area light samples along X, from 1 to 64."""
+
+    @property
+    def povray_area_grid_y(self) -> int:
+        """POV-Ray area light samples along Y, from 1 to 64."""
+
+    @povray_area_grid_y.setter
+    def povray_area_grid_y(self, value: int) -> None:
+        """POV-Ray area light samples along Y, from 1 to 64."""
 
 
 @final
@@ -617,7 +797,7 @@ class Piece:
 
     @property
     def transform(self) -> _Matrix4:
-        """Four rows of the piece-local to model-local matrix at the current step.
+        """Four rows of the object-local to model-local matrix at the current step.
         Multiply (x, y, z, 1) on the left. The last row holds translation in LDraw
         units. Assign an orthonormal basis and last column (0, 0, 0, 1) to update
         position and rotation together.
@@ -625,7 +805,7 @@ class Piece:
 
     @transform.setter
     def transform(self, value: _Matrix4) -> None:
-        """Four rows of the piece-local to model-local matrix at the current step.
+        """Four rows of the object-local to model-local matrix at the current step.
         Multiply (x, y, z, 1) on the left. The last row holds translation in LDraw
         units. Assign an orthonormal basis and last column (0, 0, 0, 1) to update
         position and rotation together.

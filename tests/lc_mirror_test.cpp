@@ -712,6 +712,45 @@ void lcMirrorTests::MirrorSubmodels()
 	QVERIFY(Test.Result.NewModels.isEmpty());
 }
 
+void lcMirrorTests::MirrorNestedSubmodels_data()
+{
+	QTest::addColumn<int>("Levels");
+
+	QTest::newRow("3") << 3;
+	QTest::newRow("240") << 240;
+}
+
+// Models with the same number of pieces are compared with each other, also if one of them contains the other one.
+void lcMirrorTests::MirrorNestedSubmodels()
+{
+	QFETCH(int, Levels);
+
+	QByteArray LDraw = "0 FILE main.ldr\n1 1 100 0 0 1 0 0 0 1 0 0 0 1 n1.ldr\n";
+
+	for (int Level = 1; Level < Levels; Level++)
+		LDraw += "0 FILE n" + QByteArray::number(Level) + ".ldr\n1 1 0 0 0 1 0 0 0 1 0 0 0 1 n" + QByteArray::number(Level + 1) + ".ldr\n1 1 0 -24 0 1 0 0 0 1 0 0 0 1 101.dat\n";
+
+	LDraw += "0 FILE n" + QByteArray::number(Levels) + ".ldr\n1 1 0 0 0 1 0 0 0 1 0 0 0 1 200.dat\n";
+
+	lcMirrorTestWindow Test;
+	QVERIFY(Test.LoadParts(LDraw));
+
+	const lcVector3 Normal(1.0f, 0.0f, 0.0f), Point(0.0f, 0.0f, 0.0f);
+	const std::vector<std::unique_ptr<lcModel>>& Models = gApplication->mProject->GetModels();
+
+	Test.Mirror(Test.GetPiecePointers(), Normal, Point, true);
+	QCOMPARE(Test.Result.NewModels.size(), Levels);
+	QCOMPARE(static_cast<int>(Models.size()), 2 * Levels + 1);
+	QCOMPARE(lcGetMirrorPieces(Test.GetModel()), QString("n1.ldr 1 1, n1 mirrored.ldr 1 1"));
+	QCOMPARE(lcGetMirrorPieces(Models.back().get()), QString("201.dat 1 1"));
+
+	// The mirror images are found by their contents.
+	Test.Mirror({ Test.GetModel()->GetPieces()[1].get() }, Normal, Point, true);
+	QVERIFY(Test.Result.NewModels.isEmpty());
+	QCOMPARE(static_cast<int>(Models.size()), 2 * Levels + 1);
+	QCOMPARE(lcGetMirrorPieces(Test.GetModel()), QString("n1.ldr 1 1, n1 mirrored.ldr 1 1, n1.ldr 1 1"));
+}
+
 void lcMirrorTests::McpMirrorOp()
 {
 	lcMirrorTestWindow Test;

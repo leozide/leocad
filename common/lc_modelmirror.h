@@ -72,6 +72,8 @@ protected:
 	const lcPartMirror& CreateMirroredModel(const lcModel* Source, const lcMatrix44& World, const lcMatrix44& Plane);
 	QString GetMirroredModelName(const QString& Name) const;
 
+	static const lcModel* GetSubModel(const lcPieceData* PieceData);
+	int GetLevels(const lcModel* Model);
 	const PoseIndex& GetPoseIndex(const lcModel* Model);
 	bool CompareModels(const lcModel* First, const lcModel* Second, lcPartMirror& Mirror);
 	bool CompareMirroredPoses(const PoseIndex& First, const PoseIndex& Second, const lcMatrix44& Symmetry, lcPartMirrorType& Type);
@@ -81,4 +83,5 @@ protected:
 	lcPartMirrorCache mParts;
 	std::unordered_map<const lcPieceData*, lcPartMirror> mModels;
 	std::unordered_map<const lcModel*, PoseIndex> mPoseIndices;
+	std::unordered_map<const lcModel*, int> mLevels;
 };

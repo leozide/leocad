@@ -91,9 +91,9 @@ void lcModelMirror::MirrorPiece(lcPiece* Piece, const lcMatrix44& Plane, lcStep 
 
 const lcPartMirror& lcModelMirror::GetMirror(lcPieceData* PieceData)
 {
-	const lcModel* const Model = PieceData->IsModel() ? PieceData->GetModel() : nullptr;
+	const lcModel* const Model = GetSubModel(PieceData);
 
-	if (!Model || Model->GetPieces().empty() || Model->IsInlinePart())
+	if (!Model)
 		return mParts.GetMirror(PieceData);
 
 	const auto Existing = mModels.find(PieceData);
@@ -104,6 +104,30 @@ const lcPartMirror& lcModelMirror::GetMirror(lcPieceData* PieceData)
 	lcPartMirror Mirror = FindModelMirror(Model);
 
 	return mModels.emplace(PieceData, std::move(Mirror)).first->second;
+}
+
+// Returns null for something that is compared like a part.
+const lcModel* lcModelMirror::GetSubModel(const lcPieceData* PieceData)
+{
+	const lcModel* const Model = PieceData->IsModel() ? PieceData->GetModel() : nullptr;
+
+	return Model && !Model->GetPieces().empty() && !Model->IsInlinePart() ? Model : nullptr;
+}
+
+// Returns the number of levels of submodels, which is 1 for a model that only has parts. Projects limit how many there can be.
+int lcModelMirror::GetLevels(const lcModel* Model)
+{
+	const auto [Entry, Inserted] = mLevels.emplace(Model, 1);
+	int& Levels = Entry->second;
+
+	if (!Inserted)
+		return Levels;
+
+	for (const std::unique_ptr<lcPiece>& Piece : Model->GetPieces())
+		if (const lcModel* const SubModel = GetSubModel(Piece->mPieceData.Get()))
+			Levels = std::max(Levels, GetLevels(SubModel) + 1);
+
+	return Levels;
 }
 
 // Finds out if a submodel is symmetric, or if the project has another one that is its mirror image.
@@ -119,6 +143,10 @@ lcPartMirror lcModelMirror::FindModelMirror(const lcModel* Model)
 		for (const std::unique_ptr<lcModel>& Other : Model->GetProject()->GetModels())
 		{
 			if (Other.get() == Model || Other->HasDirectGeometry() || Other->GetPieces().size() != Model->GetPieces().size() || Other->GetPieceData()->IncludesModel(mModel))
+				continue;
+
+			// The mirror image of a model has the same levels. Comparing other models could need the result for the model that is being compared.
+			if (GetLevels(Other.get()) != GetLevels(Model))
 				continue;
 
 			if (!CompareModels(Other.get(), Model, Mirror))

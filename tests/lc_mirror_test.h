@@ -25,6 +25,8 @@ private slots:
 	void MirrorAnyDirection();
 	void MirrorPiecesWithoutMirrorImage();
 	void MirrorSubmodels();
+	void MirrorNestedSubmodels_data();
+	void MirrorNestedSubmodels();
 	void McpMirrorOp();
 	void McpMirrorErrors();
 	void MirrorWaitsForParts();

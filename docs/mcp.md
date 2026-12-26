@@ -199,6 +199,7 @@ each type with their id, the submodels that lead to them and their position in t
 - It can report parts that are fine: overlaps of clips, bars, hinges and pins that have no connection data and are inside of each other, and
   loose parts that only such a connection holds if both parts have data for their studs.
 - Pieces that a later step hides are left out, because they are only there during building.
+- The user can see the same problems in the window with [*View > Highlight Problems*](building-aids.md#highlighting-problems).
 
 ### Mirroring pieces
 

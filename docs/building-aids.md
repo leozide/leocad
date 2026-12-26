@@ -20,4 +20,25 @@ button to select them. The list also has prints that are not mirrored, and hoses
 Undo restores the pieces, but new submodels stay in the project. Delete them in *Submodel > Submodels...* if
 you don't need them.
 
-MCP clients can do the same with the op `mirror` of `edit_model`, see [mcp.md](mcp.md#mirroring-pieces).
+MCP clients can mirror pieces with the op `mirror` of `edit_model`, see [mcp.md](mcp.md#mirroring-pieces).
+
+## Highlighting problems
+
+*View > Highlight Problems* checks the model after each change and shows what can't be built:
+
+- **Red** pieces overlap another one.
+- **Orange** pieces are loose: nothing connects them to the parts that stand on the ground, which is the lowest point of the model.
+
+Pieces in submodels are marked, too. The colors are only in the window, never in saved pictures or instructions, and a
+selected piece has the color of the selection instead.
+
+The status bar shows the numbers, with "..." while a change isn't checked yet. The whole model is checked, including the
+steps after the current one.
+
+**"Hold not checked"** is the number of parts that LeoCAD can't tell about: they touch others or have a stud in the right place, but there is no
+connection data for one of the parts. They are not marked. Hold the mouse over the numbers to see which parts have no data. If there are
+many, the connection library is probably missing, see [connection-snap.md](connection-snap.md#loading-connection-definitions).
+
+The check runs in the background. Models with more than 500,000 parts are too large to do it after each change, so the status bar only
+says that. See [large-models.md](large-models.md#highlighting-problems) for the details. MCP clients can use `check_model`, see
+[mcp.md](mcp.md#checking-a-model), which finds the same problems.

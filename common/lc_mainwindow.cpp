@@ -2,6 +2,7 @@
 #include "lc_mainwindow.h"
 #include <QPrintPreviewDialog>
 #include "lc_partselectionwidget.h"
+#include "lc_problemchecker.h"
 #include "lc_thumbnailmanager.h"
 #include "lc_propertieswidget.h"
 #include "lc_timelinewidget.h"
@@ -109,6 +110,10 @@ void lcMainWindow::CreateWidgets()
 	restoreState(Settings.value("State").toByteArray());
 	mPartSelectionWidget->LoadState(Settings);
 	Settings.endGroup();
+
+	mProblemChecker = new lcProblemChecker([this]() { return GetCurrentTabModel(); }, this);
+	connect(mProblemChecker, &lcProblemChecker::ProblemsChanged, this, &lcMainWindow::UpdateProblems);
+	mProblemChecker->SetEnabled(lcGetPreferences().mHighlightProblems);
 }
 
 void lcMainWindow::CreateActions()
@@ -287,6 +292,8 @@ void lcMainWindow::CreateActions()
 	mActions[LC_EDIT_SNAP_ANGLE_TOGGLE]->setCheckable(true);
 	mActions[LC_VIEW_CAMERA_NONE]->setCheckable(true);
 	mActions[LC_VIEW_TIME_ADD_KEYS]->setCheckable(true);
+	mActions[LC_VIEW_HIGHLIGHT_PROBLEMS]->setCheckable(true);
+	mActions[LC_VIEW_HIGHLIGHT_PROBLEMS]->setChecked(lcGetPreferences().mHighlightProblems);
 
 	for (int ActionIndex = LC_VIEW_TOOLBAR_FIRST; ActionIndex <= LC_VIEW_TOOLBAR_LAST; ActionIndex++)
 		mActions[ActionIndex]->setCheckable(true);
@@ -517,6 +524,7 @@ void lcMainWindow::CreateMenus()
 	StepMenu->addAction(mActions[LC_VIEW_TIME_INSERT_BEFORE]);
 	StepMenu->addAction(mActions[LC_VIEW_TIME_INSERT_AFTER]);
 	StepMenu->addAction(mActions[LC_VIEW_TIME_DELETE]);
+	ViewMenu->addAction(mActions[LC_VIEW_HIGHLIGHT_PROBLEMS]);
 	ViewMenu->addSeparator();
 	ViewMenu->addAction(mActions[LC_VIEW_SPLIT_HORIZONTAL]);
 	ViewMenu->addAction(mActions[LC_VIEW_SPLIT_VERTICAL]);
@@ -1015,6 +1023,13 @@ void lcMainWindow::CreateStatusBar()
 	StatusBar->addPermanentWidget(mStatusLoadFailureLabel);
 	mStatusLoadFailureLabel->hide();
 
+	mStatusProblemsButton = new QToolButton();
+	mStatusProblemsButton->setObjectName("problems");
+	mStatusProblemsButton->setAutoRaise(true);
+	mStatusProblemsButton->setToolButtonStyle(Qt::ToolButtonTextOnly);
+	StatusBar->addPermanentWidget(mStatusProblemsButton);
+	mStatusProblemsButton->hide();
+
 	mStatusPositionLabel = new QLabel();
 	StatusBar->addPermanentWidget(mStatusPositionLabel);
 
@@ -1358,6 +1373,7 @@ void lcMainWindow::ModelTabChanged(int Index)
 	lcModelTabWidget* CurrentTab = (lcModelTabWidget*)mModelTabWidget->widget(Index);
 
 	Project->SetActiveModel(CurrentTab ? CurrentTab->GetModel() : nullptr, true);
+	CheckProblems();
 }
 
 void lcMainWindow::ClipboardChanged()
@@ -1762,6 +1778,107 @@ void lcMainWindow::ToggleFadePreviousSteps()
 {
 	lcGetPreferences().mFadeSteps = !lcGetPreferences().mFadeSteps;
 	lcSetProfileInt(LC_PROFILE_FADE_STEPS, lcGetPreferences().mFadeSteps);
+
+	lcView::UpdateAllViews();
+}
+
+void lcMainWindow::ToggleHighlightProblems()
+{
+	lcGetPreferences().mHighlightProblems = !lcGetPreferences().mHighlightProblems;
+	lcSetProfileInt(LC_PROFILE_HIGHLIGHT_PROBLEMS, lcGetPreferences().mHighlightProblems);
+
+	mActions[LC_VIEW_HIGHLIGHT_PROBLEMS]->setChecked(lcGetPreferences().mHighlightProblems);
+	mProblemChecker->SetEnabled(lcGetPreferences().mHighlightProblems);
+}
+
+void lcMainWindow::CheckProblems()
+{
+	if (mProblemChecker)
+		mProblemChecker->ModelChanged();
+}
+
+const lcProblemSet* lcMainWindow::GetProblems(const lcModel* Model) const
+{
+	const lcProblemSet* const Problems = mProblemChecker ? mProblemChecker->GetProblems() : nullptr;
+
+	return Problems && Problems->Model == Model ? Problems : nullptr;
+}
+
+QString lcMainWindow::GetProblemsDescription() const
+{
+	constexpr size_t MaxNames = 5;
+	const lcProblemSet* const Problems = mProblemChecker->GetProblems();
+
+	if (mProblemChecker->GetState() == lcProblemChecker::lcState::TooLarge)
+		return tr("The model has too many parts to check it after each change.");
+
+	if (!Problems)
+		return QString();
+
+	QStringList Lines;
+
+	if (!Problems->IsComplete)
+		Lines.append(tr("The check needed too much time, so there can be more overlaps and what holds the parts is not known."));
+
+	if (Problems->HasMoreOverlaps)
+		Lines.append(tr("Some parts overlap so many others that not all of them were counted."));
+
+	if (Problems->UncheckedCount)
+	{
+		QStringList Names;
+
+		for (const QString& Name : Problems->PartsWithoutData)
+		{
+			if (Names.size() == MaxNames)
+			{
+				Names.append(QLatin1String("..."));
+				break;
+			}
+
+			Names.append(Name);
+		}
+
+		Lines.append(tr("Parts that may be loose or not: %1. There is no connection data for %2.").arg(lcFormatIntegerLocalized(Problems->UncheckedCount, locale()), Names.join(QLatin1String(", "))));
+	}
+
+	if (!lcGetPiecesLibrary()->HasConnectionLibrary())
+		Lines.append(tr("The connection library (shadow.bin) isn't installed, so it isn't known what most parts connect to."));
+
+	if (Lines.isEmpty())
+		Lines.append(tr("All parts were checked."));
+
+	return Lines.join(QLatin1Char('\n'));
+}
+
+void lcMainWindow::UpdateProblems()
+{
+	const lcProblemChecker::lcState State = mProblemChecker->GetState();
+	const lcProblemSet* const Problems = mProblemChecker->GetProblems();
+	QString Text;
+
+	if (State == lcProblemChecker::lcState::TooLarge)
+		Text = tr("Problems: model too large");
+	else if (!Problems)
+		Text = tr("Problems: ...");
+	else
+	{
+		if (Problems->OverlapCount || Problems->LooseCount)
+			Text = tr("Overlaps: %1, loose: %2").arg(lcFormatIntegerLocalized(Problems->OverlapCount, locale()), lcFormatIntegerLocalized(Problems->LooseCount, locale()));
+		else if (Problems->IsComplete)
+			Text = tr("No problems found");
+		else
+			Text = tr("Problems: not everything was checked");
+
+		if (Problems->UncheckedCount)
+			Text = tr("%1, hold not checked: %2").arg(Text, lcFormatIntegerLocalized(Problems->UncheckedCount, locale()));
+
+		if (State != lcProblemChecker::lcState::Finished)
+			Text += QLatin1String(" ...");
+	}
+
+	mStatusProblemsButton->setText(Text);
+	mStatusProblemsButton->setToolTip(GetProblemsDescription());
+	mStatusProblemsButton->setVisible(State != lcProblemChecker::lcState::Disabled);
 
 	lcView::UpdateAllViews();
 }
@@ -3389,6 +3506,10 @@ void lcMainWindow::HandleCommand(lcCommandId CommandId)
 
 	case LC_VIEW_FADE_PREVIOUS_STEPS:
 		ToggleFadePreviousSteps();
+		break;
+
+	case LC_VIEW_HIGHLIGHT_PROBLEMS:
+		ToggleHighlightProblems();
 		break;
 
 	case LC_PIECE_INSERT:

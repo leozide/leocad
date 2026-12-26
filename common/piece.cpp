@@ -889,6 +889,8 @@ void lcPiece::AddMainModelRenderMeshes(lcScene* Scene, lcStep Step, bool Highlig
 			RenderMeshState = lcRenderMeshState::Faded;
 	}
 
+	RenderMeshState = Scene->GetProblemState(this, RenderMeshState);
+
 	if (mPieceData->GetSynthInfo() && !HasGeneratedMesh() && Scene->GetRequireGeneratedMeshes())
 	{
 		Scene->MarkMissingAssets();
@@ -924,6 +926,8 @@ void lcPiece::AddSubModelRenderMeshes(lcScene* Scene, const lcMatrix44& WorldMat
 		RenderMeshState = lcRenderMeshState::Default;
 	else if (ParentActive)
 		RenderMeshState = IsFocused() ? lcRenderMeshState::Focused : (IsSelected() ? lcRenderMeshState::Selected : lcRenderMeshState::Default);
+
+	RenderMeshState = Scene->GetProblemState(this, RenderMeshState);
 
 	if (mPieceData->GetSynthInfo() && !HasGeneratedMesh() && Scene->GetRequireGeneratedMeshes())
 	{

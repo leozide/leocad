@@ -56,6 +56,9 @@ void lcPreferences::LoadDefaults()
 	mFadeStepsColor = lcGetProfileUInt(LC_PROFILE_FADE_STEPS_COLOR);
 	mHighlightNewParts = lcGetProfileInt(LC_PROFILE_HIGHLIGHT_NEW_PARTS);
 	mHighlightNewPartsColor = lcGetProfileUInt(LC_PROFILE_HIGHLIGHT_NEW_PARTS_COLOR);
+	mHighlightProblems = lcGetProfileInt(LC_PROFILE_HIGHLIGHT_PROBLEMS);
+	mProblemOverlapColor = lcGetProfileUInt(LC_PROFILE_PROBLEM_OVERLAP_COLOR);
+	mProblemLooseColor = lcGetProfileUInt(LC_PROFILE_PROBLEM_LOOSE_COLOR);
 	mDrawGridStuds = lcGetProfileInt(LC_PROFILE_GRID_STUDS);
 	mGridStudColor = lcGetProfileUInt(LC_PROFILE_GRID_STUD_COLOR);
 	mDrawGridLines = lcGetProfileInt(LC_PROFILE_GRID_LINES);
@@ -123,6 +126,9 @@ void lcPreferences::SaveDefaults()
 	lcSetProfileUInt(LC_PROFILE_FADE_STEPS_COLOR, mFadeStepsColor);
 	lcSetProfileInt(LC_PROFILE_HIGHLIGHT_NEW_PARTS, mHighlightNewParts);
 	lcSetProfileUInt(LC_PROFILE_HIGHLIGHT_NEW_PARTS_COLOR, mHighlightNewPartsColor);
+	lcSetProfileInt(LC_PROFILE_HIGHLIGHT_PROBLEMS, mHighlightProblems);
+	lcSetProfileUInt(LC_PROFILE_PROBLEM_OVERLAP_COLOR, mProblemOverlapColor);
+	lcSetProfileUInt(LC_PROFILE_PROBLEM_LOOSE_COLOR, mProblemLooseColor);
 	lcSetProfileInt(LC_PROFILE_GRID_STUDS, mDrawGridStuds);
 	lcSetProfileUInt(LC_PROFILE_GRID_STUD_COLOR, mGridStudColor);
 	lcSetProfileInt(LC_PROFILE_GRID_LINES, mDrawGridLines);

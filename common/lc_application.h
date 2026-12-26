@@ -83,6 +83,9 @@ public:
 	quint32 mFadeStepsColor;
 	bool mHighlightNewParts;
 	quint32 mHighlightNewPartsColor;
+	bool mHighlightProblems;
+	quint32 mProblemOverlapColor;
+	quint32 mProblemLooseColor;
 	bool mGridEnabled = true;
 	bool mDrawGridStuds;
 	quint32 mGridStudColor;

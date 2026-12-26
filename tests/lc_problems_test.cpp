@@ -5,6 +5,7 @@
 #include "lc_modelcheck.h"
 #include "lc_piecedata.h"
 #include "lc_problemchecker.h"
+#include "lc_scene.h"
 #include "piece.h"
 #include "project.h"
 
@@ -463,4 +464,100 @@ void lcProblemsTests::CheckerDisabled()
 	QVERIFY(Checker.GetState() == lcProblemChecker::lcState::Disabled);
 	QVERIFY(!Checker.GetProblems());
 	QCOMPARE(Checker.GetCheckCount(), 1);
+}
+
+void lcProblemsTests::SceneProblemStates()
+{
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load(lcMakeProblemModel()));
+	Test.GetModel()->WaitForAssets();
+
+	const std::shared_ptr<const lcModelCheckSnapshot> Snapshot = std::make_shared<lcModelCheckSnapshot>(Test.GetModel(), nullptr, 60000);
+	const std::shared_ptr<const lcProblemSet> Problems = lcProblemChecker::FindProblems(Snapshot, nullptr);
+	const std::vector<std::unique_ptr<lcPiece>>& Pieces = Test.GetModel()->GetPieces();
+	const std::vector<std::unique_ptr<lcPiece>>& TowerPieces = Pieces[6]->mPieceData->GetModel()->GetPieces();
+	lcScene Scene;
+
+	// Problems are not shown.
+	QVERIFY(Scene.GetProblemState(Pieces[1].get(), lcRenderMeshState::Default) == lcRenderMeshState::Default);
+
+	Scene.SetProblems(Problems.get());
+	QVERIFY(Scene.GetProblemState(Pieces[0].get(), lcRenderMeshState::Default) == lcRenderMeshState::Default);
+	QVERIFY(Scene.GetProblemState(Pieces[3].get(), lcRenderMeshState::Default) == lcRenderMeshState::Default); // Not checked isn't loose.
+	QVERIFY(Scene.GetProblemState(Pieces[5].get(), lcRenderMeshState::Default) == lcRenderMeshState::Loose);
+
+	for (lcRenderMeshState State : { lcRenderMeshState::Default, lcRenderMeshState::Faded, lcRenderMeshState::Highlighted })
+		QVERIFY(Scene.GetProblemState(Pieces[1].get(), State) == lcRenderMeshState::Overlap);
+
+	for (lcRenderMeshState State : { lcRenderMeshState::Selected, lcRenderMeshState::Focused, lcRenderMeshState::Preview })
+		QVERIFY(Scene.GetProblemState(Pieces[1].get(), State) == State);
+
+	// The same brick has a problem in one of the submodels.
+	QVERIFY(Scene.GetProblemState(TowerPieces[0].get(), lcRenderMeshState::Default) == lcRenderMeshState::Default);
+
+	Scene.PushSubmodelInstance(Pieces[6].get());
+	QVERIFY(Scene.GetProblemState(TowerPieces[0].get(), lcRenderMeshState::Default) == lcRenderMeshState::Default);
+	QVERIFY(Scene.GetProblemState(TowerPieces[1].get(), lcRenderMeshState::Default) == lcRenderMeshState::Overlap);
+	Scene.PopSubmodelInstance();
+
+	Scene.PushSubmodelInstance(Pieces[8].get());
+	QVERIFY(Scene.GetProblemState(TowerPieces[0].get(), lcRenderMeshState::Default) == lcRenderMeshState::Loose);
+
+	// Submodels without problems.
+	Scene.PushSubmodelInstance(Pieces[8].get());
+	QVERIFY(Scene.GetProblemState(TowerPieces[0].get(), lcRenderMeshState::Default) == lcRenderMeshState::Default);
+	Scene.PopSubmodelInstance();
+	Scene.PopSubmodelInstance();
+	QVERIFY(Scene.GetProblemState(Pieces[1].get(), lcRenderMeshState::Default) == lcRenderMeshState::Overlap);
+}
+
+static QToolButton* lcFindProblemsButton(const lcMcpTestWindow& Test)
+{
+	return Test.Window->findChild<QToolButton*>("problems");
+}
+
+void lcProblemsTests::HighlightCommand()
+{
+	const bool Previous = lcGetPreferences().mHighlightProblems;
+	lcGetPreferences().mHighlightProblems = false;
+
+	{
+		lcMcpTestWindow Test;
+		QVERIFY(Test.Load(lcMakeProblemModel()));
+		Test.GetModel()->WaitForAssets();
+
+		QAction* const Action = Test.Window->mActions[LC_VIEW_HIGHLIGHT_PROBLEMS];
+		QToolButton* const Button = lcFindProblemsButton(Test);
+		QVERIFY(Button && Button->isHidden());
+		QVERIFY(Action->isCheckable() && !Action->isChecked());
+
+		Action->trigger();
+		QVERIFY(Action->isChecked());
+		QVERIFY(lcGetPreferences().mHighlightProblems);
+		QVERIFY(!Button->isHidden());
+		QCOMPARE(Button->text(), QString("Problems: ..."));
+		QTRY_COMPARE(Button->text(), QString("Overlaps: 4, loose: 7, hold not checked: 1"));
+		QVERIFY(Button->toolTip().contains("3020.dat"));
+		QVERIFY(Button->toolTip().contains("shadow.bin"));
+
+		// The window notices the changes of a client.
+		QVERIFY(Test.Edit(lcMakeProblemMove(Test.GetIds()[2], 300, 0, 300)).Ok);
+		QCOMPARE(Button->text(), QString("Overlaps: 4, loose: 7, hold not checked: 1 ..."));
+		QTRY_COMPARE(Button->text(), QString("Overlaps: 3, loose: 8, hold not checked: 1"));
+
+		// Also the ones in submodels, and undo.
+		const QString Before = Button->text();
+		const QJsonArray Pieces = Test.GetPieces({ { "model", "tower.ldr" } });
+		QVERIFY(Test.Call("edit_model", { { "model", "tower.ldr" }, { "ops", QJsonArray{ QJsonObject{ { "op", "remove" }, { "pieces", QJsonArray{ Pieces[1].toObject()["id"], Pieces[2].toObject()["id"] } } } } } }).Ok);
+		QTRY_COMPARE(Button->text(), QString("Overlaps: 0, loose: 4, hold not checked: 1"));
+		QVERIFY(Test.Call("undo", { { "model", "tower.ldr" } }).Ok);
+		QTRY_COMPARE(Button->text(), Before);
+
+		Action->trigger();
+		QVERIFY(!Action->isChecked());
+		QVERIFY(Button->isHidden());
+		QVERIFY(!Test.Window->GetProblems(Test.GetModel()));
+	}
+
+	lcGetPreferences().mHighlightProblems = Previous;
 }

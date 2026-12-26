@@ -140,6 +140,9 @@ void lcView::UpdateProjectViews(const Project* Project)
 		if (ViewModel && ViewModel->GetProject() == Project)
 			View->Redraw();
 	}
+
+	if (gMainWindow)
+		gMainWindow->CheckProblems();
 }
 
 void lcView::RefreshConnectionPlacement()
@@ -1181,6 +1184,7 @@ void lcView::OnDraw()
 
 	bool DrawInsertPreview = DrawInterface && ShouldDrawInsertPreview();
 	mScene->SetDrawInsertPreview(DrawInsertPreview);
+	mScene->SetProblems(DrawInterface && gMainWindow ? gMainWindow->GetProblems(mModel) : nullptr);
 	
 	mModel->GetScene(mScene.get(), mCamera, Preferences.mHighlightNewParts, Preferences.mFadeSteps && mViewType == lcViewType::View);
 

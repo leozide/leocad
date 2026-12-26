@@ -59,7 +59,7 @@ There are multiple ways to install LeoCAD on Linux.
 
 # Building Aids
 
-To mirror one half of a model, see [building-aids.md](building-aids.md).
+To mirror one half of a model, or to see pieces that overlap or are loose, see [building-aids.md](building-aids.md).
 
 
 # AI Assistants

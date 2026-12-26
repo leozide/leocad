@@ -1412,6 +1412,14 @@ const lcCommand gCommands[] =
 		"",
 		""
 	},
+	// LC_VIEW_HIGHLIGHT_PROBLEMS
+	{
+		QT_TRANSLATE_NOOP("Action", "View.HighlightProblems"),
+		QT_TRANSLATE_NOOP("Menu", "Highlight Problems"),
+		QT_TRANSLATE_NOOP("Status", "Show pieces that overlap others in red and pieces that nothing holds in orange"),
+		QT_TRANSLATE_NOOP("WhatsThis", "<p><b>Highlight Problems</b></p><p>Check the model after each change, also inside of submodels. Pieces that overlap others are red, and pieces that no connection holds are orange. The status bar shows how many there are, and for how many parts it isn't known if something holds them.</p><p>The colors are never in saved pictures or instructions. Very large models are only checked when you ask for it.</p>"),
+		""
+	},
 	// LC_PIECE_INSERT
 	{
 		QT_TRANSLATE_NOOP("Action", "Piece.Insert"),

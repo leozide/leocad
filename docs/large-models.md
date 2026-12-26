@@ -49,6 +49,24 @@ are only used for the views of the window and `get_snapshot`, unless it is calle
 The model that is edited in a view is always drawn piece by piece, and so are selected or highlighted pieces in it.
 A selected submodel can be a single mesh, with the color or the outline of the selection.
 
+## Highlighting problems
+
+*View > Highlight Problems* tints pieces one by one, and simplified geometry can't show the color of a single piece. So a piece is only marked
+where it's drawn with its own mesh: in the model that is edited, and in the submodels that are close enough. Zoom in to see the others.
+
+The model is copied on the thread of the window, and the check of the copy runs on another one. Measured with an Intel Core Ultra 5 335 and bricks, plates,
+tiles and slopes in one model, and with the Sydney park:
+
+| Parts | Copy, window waits | Check, in the background |
+|---|---|---|
+| 50,000 | 4 ms | 1.3 s |
+| 250,000 | 17 ms | 6.4 s |
+| 1,000,000 | 67 ms | 28 s |
+| 1,250,000 in submodels (Sydney) | 91 ms | 7.6 s |
+
+Models with more than 500,000 parts are only checked when somebody asks for it. By these numbers the copy takes 35 ms for them, so it stays below 100 ms on
+computers that are much slower.
+
 ## Changes
 
 Nothing is updated at the time of an edit. `lcPiece::SetChanged()` and the functions of `lcPieceList` count the changes of the pieces of a

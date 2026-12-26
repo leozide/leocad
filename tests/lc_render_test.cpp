@@ -9,6 +9,7 @@
 #include "lc_view.h"
 #include "lc_viewwidget.h"
 #include "camera.h"
+#include "lc_problemchecker.h"
 #include "piece.h"
 
 // Two submodels in each other with steps, translucent pieces, parts with patterns and curves, a mirrored submodel, and an inline part.
@@ -893,4 +894,68 @@ void lcRenderTests::DirectGeometryBounds()
 	QVERIFY(Main->GetPieceData()->GetBoundingBox().Max.x < 999.0f);
 	Main->WaitForAssets();
 	QCOMPARE(Main->GetPieceData()->GetBoundingBox().Max.x, 1000.0f);
+}
+
+// The colors of problems are only for the window, also in models that are drawn with simplified geometry from far away.
+void lcRenderTests::RenderProblems()
+{
+	if (!qEnvironmentVariableIsSet("LEOCAD_TEST_NATIVE_INTERFACE"))
+		QSKIP("Set LEOCAD_TEST_NATIVE_INTERFACE=1 with a native display to test pictures.");
+
+	const auto CountPixels = [](const QImage& Image, const std::function<bool(QRgb)>& Function)
+	{
+		int Count = 0;
+
+		for (int y = 0; y < Image.height(); y++)
+			for (int x = 0; x < Image.width(); x++)
+				Count += Function(Image.pixel(x, y));
+
+		return Count;
+	};
+
+	// White bricks are only red or orange because of the tint.
+	const auto IsRed = [](QRgb Color) { return qRed(Color) > 100 && qGreen(Color) < qRed(Color) / 2 && qAbs(qGreen(Color) - qBlue(Color)) < 10; };
+	const auto IsOrange = [](QRgb Color) { return qRed(Color) > 100 && qGreen(Color) > qRed(Color) / 2 && qGreen(Color) > qBlue(Color) + 40; };
+
+	for (const int LargeModelSize : { INT_MAX, 1 })
+	{
+		lcRenderTestScope Scope;
+		QVERIFY(Scope.Valid);
+		lcModelProxy::SetLargeModelSize(LargeModelSize);
+
+		lcRenderTestWindow Test;
+		QVERIFY(Test.Open("0 FILE main.ldr\n"
+			"1 15 0 -24 0 1 0 0 0 1 0 0 0 1 3001.dat\n"
+			"1 15 0 -24 80 1 0 0 0 1 0 0 0 1 house.ldr\n"
+			"0 FILE house.ldr\n"
+			"1 15 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n"
+			"1 15 20 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n"
+			"1 15 0 -72 0 1 0 0 0 1 0 0 0 1 3001.dat\n"));
+
+		const QImage View = Test.GetViewImage();
+		const QImage Export = Test.GetExportImage();
+		QCOMPARE(CountPixels(View, IsRed), 0);
+		QCOMPARE(CountPixels(View, IsOrange), 0);
+
+		Test.Window->mActions[LC_VIEW_HIGHLIGHT_PROBLEMS]->trigger();
+		QTRY_VERIFY(Test.Window->GetProblems(Test.GetModel()));
+
+		const lcProblemSet* const Problems = Test.Window->GetProblems(Test.GetModel());
+		QCOMPARE(Problems->OverlapCount, size_t(1));
+		QCOMPARE(Problems->LooseCount, size_t(1));
+
+		const QImage Tinted = Test.GetViewImage();
+		QVERIFY(CountPixels(Tinted, IsRed) > 500);
+		QVERIFY(CountPixels(Tinted, IsOrange) > 500);
+		QVERIFY(lcCountDifferentPixels(Test.GetExportImage(), Export) <= gMeshOrderPixels);
+
+		// The selection is more important.
+		Test.Select({ 1 }, 1);
+		QCOMPARE(CountPixels(Test.GetViewImage(), IsRed), 0);
+		Test.GetModel()->ClearSelectionAction();
+
+		Test.Window->mActions[LC_VIEW_HIGHLIGHT_PROBLEMS]->trigger();
+		QVERIFY(!Test.Window->GetProblems(Test.GetModel()));
+		QCOMPARE(CountPixels(Test.GetViewImage(), IsRed), 0);
+	}
 }

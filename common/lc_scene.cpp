@@ -6,12 +6,15 @@
 #include "lc_texture.h"
 #include "lc_library.h"
 #include "lc_modelproxy.h"
+#include "lc_problemchecker.h"
+#include "piece.h"
 #include "lc_application.h"
 #include "object.h"
 #include "lc_colors.h"
 
 // Edge lines would hide the colors of the pieces if studs are closer than about 8 pixels.
 constexpr float LC_SCENE_LINES_PIXELS_PER_UNIT = 0.4f;
+constexpr float LC_SCENE_PROBLEM_WEIGHT = 0.25f; // Of the color of a piece with a problem.
 
 lcScene::lcScene()
 {
@@ -36,6 +39,8 @@ void lcScene::Begin(const lcMatrix44& ViewMatrix)
 
 	const lcPreferences& Preferences = lcGetPreferences();
 	mHighlightColor = lcVector4FromColor(Preferences.mHighlightNewPartsColor);
+	mOverlapColor = lcVector4FromColor(Preferences.mProblemOverlapColor);
+	mLooseColor = lcVector4FromColor(Preferences.mProblemLooseColor);
 	mFadeColor = lcVector4FromColor(Preferences.mFadeStepsColor);
 	mHasFadedParts = false;
 	mTranslucentFade = mFadeColor.w != 1.0f;
@@ -55,6 +60,57 @@ void lcScene::SetProjection(const lcMatrix44& ProjectionMatrix, int Height, bool
 	mOrthographic = ProjectionMatrix[2][3] == 0.0f;
 	mPixelScale = ProjectionMatrix[1][1] * Height / 2.0f;
 	mNearDistance = mOrthographic ? 0.0f : ProjectionMatrix[3][2] / (ProjectionMatrix[2][2] - 1.0f);
+}
+
+void lcScene::PushSubmodelInstance(const lcPiece* Piece)
+{
+	mModelInstancePath.push_back(Piece);
+
+	if (mProblemNodes.empty())
+		return;
+
+	const lcProblemNode* Node = mProblemNodes.back();
+
+	if (Node)
+	{
+		const auto Submodel = Node->Submodels.find(Piece->GetId());
+
+		Node = Submodel != Node->Submodels.end() ? Submodel->second.get() : nullptr;
+	}
+
+	mProblemNodes.push_back(Node);
+}
+
+void lcScene::PopSubmodelInstance()
+{
+	mModelInstancePath.pop_back();
+
+	if (!mProblemNodes.empty())
+		mProblemNodes.pop_back();
+}
+
+void lcScene::SetProblems(const lcProblemSet* Problems)
+{
+	mProblemNodes.clear();
+
+	if (Problems)
+		mProblemNodes.push_back(&Problems->Root);
+}
+
+lcRenderMeshState lcScene::GetProblemState(const lcPiece* Piece, lcRenderMeshState State) const
+{
+	if (mProblemNodes.empty() || !mProblemNodes.back())
+		return State;
+
+	if (State != lcRenderMeshState::Default && State != lcRenderMeshState::Faded && State != lcRenderMeshState::Highlighted)
+		return State;
+
+	const auto Problems = mProblemNodes.back()->Parts.find(Piece->GetId());
+
+	if (Problems == mProblemNodes.back()->Parts.end())
+		return State;
+
+	return Problems->second.testFlag(lcPartProblem::Overlap) ? lcRenderMeshState::Overlap : lcRenderMeshState::Loose;
 }
 
 bool lcScene::CanSkipHiddenPieces(lcRenderMeshState State) const
@@ -355,6 +411,14 @@ void lcScene::DrawOpaqueMeshes(lcContext* Context, bool DrawLit, int PrimitiveTy
 					Context->SetColorIndexTinted(ColorIndex, FocusedColor, 0.5f);
 					break;
 
+				case lcRenderMeshState::Overlap:
+					Context->SetColorIndexTinted(ColorIndex, mOverlapColor, LC_SCENE_PROBLEM_WEIGHT);
+					break;
+
+				case lcRenderMeshState::Loose:
+					Context->SetColorIndexTinted(ColorIndex, mLooseColor, LC_SCENE_PROBLEM_WEIGHT);
+					break;
+
 				case lcRenderMeshState::Faded:
 					if (mTranslucentFade)
 						continue;
@@ -366,8 +430,12 @@ void lcScene::DrawOpaqueMeshes(lcContext* Context, bool DrawLit, int PrimitiveTy
 			{
 				switch (State)
 				{
+				case lcRenderMeshState::Overlap:
+				case lcRenderMeshState::Loose:
 				case lcRenderMeshState::Default:
-					if (mShadingMode != lcShadingMode::Wireframe)
+					if (mShadingMode == lcShadingMode::Wireframe && State != lcRenderMeshState::Default)
+						Context->SetColor(State == lcRenderMeshState::Overlap ? mOverlapColor : mLooseColor);
+					else if (mShadingMode != lcShadingMode::Wireframe)
 					{
 						if (ColorIndex != gEdgeColor)
 							Context->SetColorIndex(ColorIndex);
@@ -581,6 +649,14 @@ void lcScene::DrawTranslucentMeshes(lcContext* Context, bool DrawLit, bool DrawF
 		case lcRenderMeshState::Focused:
 		case lcRenderMeshState::Preview:
 			Context->SetColorIndexTinted(ColorIndex, FocusedColor, 0.5f);
+			break;
+
+		case lcRenderMeshState::Overlap:
+			Context->SetColorIndexTinted(ColorIndex, mOverlapColor, LC_SCENE_PROBLEM_WEIGHT);
+			break;
+
+		case lcRenderMeshState::Loose:
+			Context->SetColorIndexTinted(ColorIndex, mLooseColor, LC_SCENE_PROBLEM_WEIGHT);
 			break;
 
 		case lcRenderMeshState::Faded:

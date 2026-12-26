@@ -207,6 +207,7 @@ std::shared_ptr<lcProblemSet> lcProblemChecker::FindProblems(std::shared_ptr<con
 	Problems->LooseCount = Check.GetHoldCount(lcModelCheck::lcHold::Loose);
 	Problems->UncheckedCount = Check.GetHoldCount(lcModelCheck::lcHold::UncheckedStud) + Check.GetHoldCount(lcModelCheck::lcHold::UncheckedTouch);
 	Problems->PartsWithoutData = Check.GetPartsWithoutData();
+	Problems->HasMoreOverlaps = Check.GetCrowdedCount() != 0;
 	Problems->IsComplete = !Check.IsStopped();
 
 	for (const lcModelCheck::lcOverlap& Overlap : Check.GetOverlaps())

@@ -11,6 +11,7 @@ protected:
 	void CheckSceneChanges(bool LargeModel);
 
 private slots:
+	void RenderProblems();
 	void RenderScenes_data();
 	void RenderScenes();
 	void RenderSceneChanges();

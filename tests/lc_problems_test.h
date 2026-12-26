@@ -21,4 +21,6 @@ private slots:
 	void CheckerDeletedDuringCheck();
 	void CheckerLimit();
 	void CheckerDisabled();
+	void SceneProblemStates();
+	void HighlightCommand();
 };

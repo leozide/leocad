@@ -35,6 +35,7 @@ struct lcProblemSet
 	size_t LooseCount = 0;
 	size_t UncheckedCount = 0;
 	std::set<QString> PartsWithoutData;
+	bool HasMoreOverlaps = false; // Some parts overlap so many others that not all of them were counted.
 	bool IsComplete = true; // False if the check needed too much time, only some of the overlaps are known then.
 };
 
@@ -121,7 +122,7 @@ protected:
 	lcState mState = lcState::Disabled;
 	QTimer mTimer;
 	int mDelay = 400;
-	double mMaxPartCount = 250000.0;
+	double mMaxPartCount = 500000.0; // Reading them takes about 35 ms on the thread of the window, see docs/large-models.md.
 	bool mIgnoreLimit = false;
 	int mCheckCount = 0;
 	qint64 mSnapshotTime = 0;

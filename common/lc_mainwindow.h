@@ -9,6 +9,8 @@
 
 class lcPartSelectionWidget;
 class lcPreviewDockWidget;
+class lcProblemChecker;
+struct lcProblemSet;
 class PiecePreview;
 class lcQPartsTree;
 class lcColorList;
@@ -219,6 +221,14 @@ public:
 	void ToggleAxisIcon();
 	void ToggleGrid();
 	void ToggleFadePreviousSteps();
+	void ToggleHighlightProblems();
+
+	// Must be called when the model could be different.
+	void CheckProblems();
+
+	// Returns the problems to show in the views of a model, or null.
+	const lcProblemSet* GetProblems(const lcModel* Model) const;
+
 
 	void NewProject();
 	bool OpenProject(const QString& FileName);
@@ -282,6 +292,8 @@ protected slots:
 	void ProjectionMenuAboutToShow();
 	void ViewFocusReceived();
 	void UpdateDockWidgetActions();
+	void UpdateProblems();
+	QString GetProblemsDescription() const;
 	void UpdateGamepads();
 	void ModelTabContextMenuRequested(const QPoint& Point);
 	void ModelTabCloseOtherTabs();
@@ -381,6 +393,7 @@ protected:
 	lcPreviewDockWidget* mPreviewWidget = nullptr;
 
 	lcElidedLabel* mStatusBarLabel = nullptr;
+	QToolButton* mStatusProblemsButton = nullptr;
 	QLabel* mStatusPositionLabel = nullptr;
 	QLabel* mStatusSnapLabel = nullptr;
 	QLabel* mStatusTimeLabel = nullptr;
@@ -388,6 +401,7 @@ protected:
 	lcSpinnerWidget* mStatusLoadSpinner = nullptr;
 	QLabel* mStatusLoadFailureLabel = nullptr;
 	const Project* mStatusProject = nullptr;
+	lcProblemChecker* mProblemChecker = nullptr;
 	std::unordered_set<const lcPieceData*> mStatusRequiredAssets;
 	bool mAssetUpdateScheduled = false;
 	QTimer mAssetUpdateTimer; // Running while asset updates are deferred.

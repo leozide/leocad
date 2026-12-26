@@ -4,6 +4,8 @@
 
 enum class lcHighlightRenderMode;
 struct lcModelProxyLevel;
+struct lcProblemNode;
+struct lcProblemSet;
 
 enum class lcRenderMeshState : int
 {
@@ -12,7 +14,9 @@ enum class lcRenderMeshState : int
 	Focused,
 	Preview,
 	Faded,
-	Highlighted
+	Highlighted,
+	Overlap, // Has a problem, see lcProblemChecker.
+	Loose
 };
 
 struct lcRenderMesh
@@ -66,15 +70,14 @@ public:
 		return IsModelInstanceOnEditingPath() && mModelInstancePath.size() + 1 == mModelEditingPath.size() && mModelEditingPath.back() == Piece;
 	}
 
-	void PushSubmodelInstance(const lcPiece* Piece)
-	{
-		mModelInstancePath.push_back(Piece);
-	}
+	void PushSubmodelInstance(const lcPiece* Piece);
+	void PopSubmodelInstance();
 
-	void PopSubmodelInstance()
-	{
-		mModelInstancePath.pop_back();
-	}
+	// Shows these problems of the model that is added next, can be null.
+	void SetProblems(const lcProblemSet* Problems);
+
+	// Returns the state to draw a piece with, which is in the submodels that were pushed.
+	lcRenderMeshState GetProblemState(const lcPiece* Piece, lcRenderMeshState State) const;
 
 	lcPiece* GetActiveSubmodelInstance() const
 	{
@@ -238,6 +241,7 @@ protected:
 	lcPiece* mActiveSubmodelInstance = nullptr;
 	std::vector<lcPiece*> mModelEditingPath;
 	std::vector<const lcPiece*> mModelInstancePath;
+	std::vector<const lcProblemNode*> mProblemNodes; // For each model on the path, or null if it has no problems. Empty if they are not shown.
 	lcShadingMode mShadingMode;
 	bool mDrawInterface = false;
 	lcHighlightRenderMode mHighlightRenderMode;
@@ -260,6 +264,8 @@ protected:
 
 	lcVector4 mFadeColor;
 	lcVector4 mHighlightColor;
+	lcVector4 mOverlapColor;
+	lcVector4 mLooseColor;
 	bool mHasFadedParts = false;
 	bool mTranslucentFade = false;
 

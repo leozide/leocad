@@ -6,7 +6,7 @@ struct lcPartKeywords
 {
 	QStringList BrickLink;
 	QStringList Rebrickable;
-	QStringList Sets;
+	QStringList Sets; // Only numbers that a set can have.
 };
 
 // Reads the header of an LDraw file, everything after it is ignored.

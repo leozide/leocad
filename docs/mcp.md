@@ -214,7 +214,7 @@ Names of submodels in Studio have no extension, so `.ldr` is added to them. `imp
 
 `find_sets` returns the numbers of sets that contain a part. They come from the notes in the parts library, which about half of its parts have: mostly printed ones,
 stickers and rare parts. **It doesn't know the sets of ordinary bricks**, and the numbers are never complete, so `complete` is always `false`, and
-a `total` of 0 only means that there are no notes. See [exchange.md](exchange.md#finding-sets-with-a-part).
+a `total` of 0 only means that there are no notes. Up to `limit` sets are listed, 50 by default, beginning after `offset`; `next_offset` is there if there are more. See [exchange.md](exchange.md#finding-sets-with-a-part).
 
 ### Suggesting steps
 

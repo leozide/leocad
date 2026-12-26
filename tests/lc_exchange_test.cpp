@@ -32,7 +32,7 @@ static std::map<QByteArray, QByteArray> lcMakeExchangeLibrary()
 		{ "parts/3001.dat", lcMakeExchangePart("Brick  2 x  4") },
 		{ "parts/2436a.dat", lcMakeExchangePart("Bracket  1 x  2 - 1 x  4 Type 1") },
 		{ "parts/12825.dat", lcMakeExchangePart("Tile  1 x  1 with Clip with Rounded Edges") },
-		{ "parts/15712.dat", lcMakeExchangePart("Tile  1 x  1 with Clip with Rounded Top\n0 !KEYWORDS " + QByteArray("many words, ").repeated(200) + "set 42") },
+		{ "parts/15712.dat", lcMakeExchangePart("Tile  1 x  1 with Clip with Rounded Top\n0 !KEYWORDS " + QByteArray("many words, ").repeated(200) + "set 4200") },
 		{ "parts/3626bp01.dat", lcMakeExchangePart("Minifig Head with Standard Grin Pattern (Blocked Hollow Stud)\n0 !KEYWORDS BrickLink 3626p01, Rebrickable 3626bpr0001, set 1066, Set 1589\n0 !KEYWORDS set 7720") },
 		{ "parts/s/3001s01.dat", lcMakeExchangePart("~Brick  2 x  4 without Front Face") }
 	};
@@ -1694,7 +1694,7 @@ static std::map<QByteArray, QByteArray> lcMakeSetsLibrary()
 {
 	std::map<QByteArray, QByteArray> Files = lcMakeExchangeLibrary();
 
-	Files["parts/3626p01.dat"] = lcMakeExchangePart("~Moved to 3626bp01\n0 !KEYWORDS set 42, set 1066");
+	Files["parts/3626p01.dat"] = lcMakeExchangePart("~Moved to 3626bp01\n0 !KEYWORDS set 4200, set 1066");
 	Files["parts/1.dat"] = lcMakeExchangePart("~Moved to 2");
 	Files["parts/2.dat"] = lcMakeExchangePart("~Moved to 1");
 
@@ -1712,15 +1712,26 @@ void lcExchangeTests::FindSets()
 	};
 
 	QCOMPARE(GetSets("3626bp01.dat"), QStringList({ "1066", "1589", "7720" }));
-	QCOMPARE(GetSets("3626p01.dat"), QStringList({ "42", "1066", "1589", "7720" })); // Also the ones of its new number.
+	QCOMPARE(GetSets("3626p01.dat"), QStringList({ "4200", "1066", "1589", "7720" })); // Also the ones of its new number.
 	QCOMPARE(GetSets("3001.dat"), QStringList());
 	QCOMPARE(GetSets("1.dat"), QStringList());
 
 	const lcMcpToolResult Found = Test.Call("find_sets", { { "part", "3626bp01.dat" }, { "limit", 2 } });
 	QVERIFY2(Found.Ok, qPrintable(Found.Text));
-	QCOMPARE(Found.Data.toObject(), QJsonObject({ { "part", "3626bp01.dat" }, { "total", 3 }, { "complete", false }, { "source", "library_keywords" }, { "catalog_date", QJsonValue() },
+	QCOMPARE(Found.Data.toObject(), QJsonObject({ { "part", "3626bp01.dat" }, { "total", 3 }, { "offset", 0 }, { "count", 2 }, { "next_offset", 2 }, { "complete", false }, { "source", "library_keywords" }, { "catalog_date", QJsonValue() },
 		{ "sets", QJsonArray{ QJsonObject{ { "set", "1066" } }, QJsonObject{ { "set", "1589" } } } } }));
-	QVERIFY2(Found.Text.contains("2 of 3: 1066, 1589"), qPrintable(Found.Text));
+	QVERIFY2(Found.Text.contains("1 to 2 of 3, use offset 2 to continue: 1066, 1589"), qPrintable(Found.Text));
+
+	const lcMcpToolResult Rest = Test.Call("find_sets", { { "part", "3626bp01.dat" }, { "limit", 2 }, { "offset", 2 } });
+	QVERIFY2(Rest.Ok, qPrintable(Rest.Text));
+	QCOMPARE(Rest.Data.toObject()["sets"], QJsonValue(QJsonArray{ QJsonObject{ { "set", "7720" } } }));
+	QCOMPARE(Rest.Data.toObject()["total"].toInt(), 3);
+	QVERIFY(!Rest.Data.toObject().contains("next_offset"));
+
+	const lcMcpToolResult After = Test.Call("find_sets", { { "part", "3626bp01.dat" }, { "offset", 9 } });
+	QVERIFY(After.Ok);
+	QCOMPARE(After.Data.toObject()["count"].toInt(), 0);
+	QVERIFY2(After.Text.contains("No sets at this offset") && !After.Text.contains("has no notes"), qPrintable(After.Text));
 
 	// Nothing is known about ordinary bricks, which must not look like they are in no set.
 	const lcMcpToolResult Unknown = Test.Call("find_sets", { { "part", "3001.dat" } });
@@ -1829,7 +1840,7 @@ void lcExchangeTests::LibraryKeywords()
 	QCOMPARE(&Library->GetPartKeywords(Head), &Keywords);
 
 	// Longer than the lines that the file is read with.
-	QCOMPARE(Library->GetPartKeywords(Library->FindPieceData("15712.dat", nullptr)).Sets, QStringList{ "42" });
+	QCOMPARE(Library->GetPartKeywords(Library->FindPieceData("15712.dat", nullptr)).Sets, QStringList{ "4200" });
 
 	QVERIFY(Library->GetPartKeywords(Library->FindPieceData("3001.dat", nullptr)).BrickLink.isEmpty());
 	QVERIFY(Library->GetPartKeywords(Library->FindPieceData("sub.ldr", Test.Current.get())).BrickLink.isEmpty());

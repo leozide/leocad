@@ -140,7 +140,11 @@ lcMcpToolResult lcMcpCommands::FindSets(const QJsonObject& Arguments)
 
 	const QString Part = QString::fromLatin1(PieceData->mFileName);
 	const QStringList Sets = lcGetPiecesLibrary()->FindPartSets(PieceData.Get());
-	const QStringList Results = Sets.mid(0, Limit);
+	const int Total = static_cast<int>(Sets.size());
+	const double Offset = Arguments.value(QLatin1String("offset")).toDouble();
+	const int Begin = static_cast<int>(std::min(Offset, static_cast<double>(Total)));
+	const QStringList Results = Sets.mid(Begin, Limit);
+	const int End = Begin + static_cast<int>(Results.size());
 	QString Text = Part + QLatin1String(" | ") + QString::fromLatin1(PieceData->m_strDescription) + QLatin1Char('\n');
 	QJsonArray Array;
 
@@ -149,11 +153,23 @@ lcMcpToolResult lcMcpCommands::FindSets(const QJsonObject& Arguments)
 
 	if (Sets.isEmpty())
 		Text += QLatin1String("The parts library has no notes about the sets of this part. This doesn't mean that there are none: it only has them for some parts, mostly for printed ones and stickers, and not for ordinary bricks.\n");
+	else if (Results.isEmpty())
+		Text += QString::fromLatin1("No sets at this offset, there are %1.\n").arg(Total);
 	else
 	{
-		Text += QString::fromLatin1("Sets, %1 of %2: ").arg(QString::number(Results.size()), QString::number(Sets.size())) + Results.join(QLatin1String(", ")) + QLatin1Char('\n');
+		Text += QString::fromLatin1("Sets, %1 to %2 of %3").arg(QString::number(Begin + 1), QString::number(End), QString::number(Total));
+
+		if (End < Total)
+			Text += QString::fromLatin1(", use offset %1 to continue").arg(End);
+
+		Text += QLatin1String(": ") + Results.join(QLatin1String(", ")) + QLatin1Char('\n');
 		Text += QLatin1String("These are the notes in the parts library, there can be more sets with this part.\n");
 	}
 
-	return lcMcpToolResult::Success(Text, QJsonObject{ { "part", Part }, { "total", static_cast<double>(Sets.size()) }, { "complete", false }, { "source", "library_keywords" }, { "catalog_date", QJsonValue() }, { "sets", Array } });
+	QJsonObject Data{ { "part", Part }, { "total", Total }, { "offset", Offset }, { "count", End - Begin }, { "complete", false }, { "source", "library_keywords" }, { "catalog_date", QJsonValue() }, { "sets", Array } };
+
+	if (End < Total)
+		Data.insert(QLatin1String("next_offset"), End);
+
+	return lcMcpToolResult::Success(Text, Data);
 }

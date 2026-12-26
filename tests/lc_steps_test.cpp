@@ -1,6 +1,7 @@
 #include "lc_global.h"
 #include "lc_steps_test.h"
 #include "lc_mcptestproject.h"
+#include "camera.h"
 #include "lc_model.h"
 #include "piece.h"
 #include "project.h"
@@ -184,4 +185,58 @@ void lcStepsTests::StepsSaveReplacedModel()
 	lcSelectSteps(Test.GetModel(), { 4 });
 	Test.GetModel()->SetSelectedPiecesStepShow(1);
 	QCOMPARE(lcGetStepsLines(Test.GetModel()), lcStepsLine(3) + lcStepsLine(4));
+}
+
+void lcStepsTests::CameraSaveHidden_data()
+{
+	QTest::addColumn<bool>("Hidden");
+	QTest::addColumn<bool>("Orthographic");
+
+	QTest::newRow("visible") << false << false;
+	QTest::newRow("orthographic") << false << true;
+	QTest::newRow("hidden") << true << false;
+	QTest::newRow("hidden orthographic") << true << true;
+}
+
+// Older versions saved the names of hidden cameras like this.
+void lcStepsTests::CameraLoadHidden()
+{
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load("0 FILE main.ldr\n0 main\n" + lcStepsLine(1) + "0 !LEOCAD CAMERA HIDDENNAME First\r\n0 !LEOCAD CAMERA HIDDENORTHOGRAPHIC NAME Second one\r\n"));
+
+	const std::vector<std::unique_ptr<lcCamera>>& Cameras = Test.GetModel()->GetCameras();
+	QCOMPARE(Cameras.size(), size_t(2));
+	QCOMPARE(Cameras[0]->GetName(), QString("First"));
+	QVERIFY(Cameras[0]->IsHidden() && Cameras[1]->IsHidden());
+	QCOMPARE(Cameras[1]->GetName(), QString("Second one"));
+	QVERIFY(Cameras[1]->GetProjection() == lcCameraProjection::Orthographic);
+}
+
+void lcStepsTests::CameraSaveHidden()
+{
+	QFETCH(bool, Hidden);
+	QFETCH(bool, Orthographic);
+
+	lcMcpTestWindow Test;
+	const QByteArray Flags = QByteArray(Hidden ? "HIDDEN " : "") + (Orthographic ? "ORTHOGRAPHIC " : "");
+	const QByteArray Lines = "0 !LEOCAD CAMERA " + Flags + "NAME My camera\r\n0 !LEOCAD CAMERA NAME Other\r\n";
+	QVERIFY(Test.Load("0 FILE main.ldr\n0 main\n" + lcStepsLine(1) + Lines));
+
+	const std::vector<std::unique_ptr<lcCamera>>& Cameras = Test.GetModel()->GetCameras();
+	QCOMPARE(Cameras.size(), size_t(2));
+	QCOMPARE(Cameras[0]->IsHidden(), Hidden);
+
+	QByteArray Text = lcGetStepsText(Test.GetModel());
+	QVERIFY2(Text.contains("0 !LEOCAD CAMERA " + Flags + "NAME My camera\r\n"), Text.constData());
+
+	QBuffer Buffer(&Text);
+	QVERIFY(Buffer.open(QIODevice::ReadOnly));
+	lcModel Copy("copy.ldr", gApplication->mProject, false);
+	Copy.LoadLDraw(Buffer, gApplication->mProject);
+	QCOMPARE(Copy.GetCameras().size(), size_t(2));
+	QCOMPARE(Copy.GetCameras()[0]->GetName(), QString("My camera"));
+	QCOMPARE(Copy.GetCameras()[0]->IsHidden(), Hidden);
+	QCOMPARE(Copy.GetCameras()[0]->GetProjection() == lcCameraProjection::Orthographic, Orthographic);
+	QVERIFY(!Copy.GetCameras()[1]->IsHidden());
+	QCOMPARE(lcGetStepsText(&Copy), Text);
 }

@@ -10,7 +10,7 @@
 #include "lc_thumbnailmanager.h"
 #include "project.h"
 
-constexpr int LC_MCP_MAX_LDRAW_LINE = 1000; // The library reads the lines of a model in blocks of 1023 characters.
+constexpr int LC_MCP_MAX_LDRAW_LINE = 1000; // The library ignores what is after the first 1023 characters of a line.
 
 static bool lcMcpModelExists(const QString& Name)
 {
@@ -129,9 +129,6 @@ static QString lcMcpCheckMetaCommand(const QString& Line, const QStringList& Tok
 		return QString();
 	}
 
-	if (Line.toUtf8().size() > LC_MCP_MAX_LDRAW_LINE)
-		return QLatin1String("the line is too long.");
-
 	// The part of the library that reads geometry also skips other characters before the command.
 	const auto IsPrintable = [](QChar Character) { return Character.unicode() > 32 && Character.unicode() < 127; };
 	const QString Text = Line.trimmed().mid(1);
@@ -140,8 +137,12 @@ static QString lcMcpCheckMetaCommand(const QString& Line, const QStringList& Tok
 	if (Command.startsWith(QLatin1String("!TEXMAP")))
 		return QLatin1String("textures are not accepted because they are in other files.");
 
+	// Comments of other programs can have any length.
 	if (!Command.startsWith(QLatin1String("!:")))
 		return QString();
+
+	if (Line.toUtf8().size() > LC_MCP_MAX_LDRAW_LINE)
+		return QLatin1String("the line is too long.");
 
 	if (Tokens[1] != QLatin1String("!:") || Tokens.value(2).length() != 1 || Tokens[2] < QLatin1String("1") || Tokens[2] > QLatin1String("5"))
 		return QLatin1String("'!:' must be followed by a line type from 1 to 5.");
@@ -338,6 +339,12 @@ lcMcpToolResult lcMcpCommands::PutModel(const QJsonObject& Arguments)
 		{ "missing_parts", QJsonArray::fromStringList(MissingParts) },
 		{ "unknown_models", QJsonArray::fromStringList(UnknownModels) }
 	};
+
+	if (Model->IsInlinePart())
+	{
+		Text += QLatin1String("It has drawn geometry, so it counts as a single part.\n");
+		Data.insert(QLatin1String("inline_part"), true);
+	}
 
 	lcMcpAddWarnings(Warnings, Text, Data);
 

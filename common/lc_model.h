@@ -332,6 +332,9 @@ public:
 		return mHasDirectGeometry;
 	}
 
+	// Returns true if this is a part that is drawn in the project instead of a model that is made of parts.
+	bool IsInlinePart() const;
+
 	lcStep GetLastStep() const;
 
 	lcStep GetCurrentStep() const

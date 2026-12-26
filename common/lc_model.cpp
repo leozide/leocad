@@ -401,6 +401,12 @@ bool lcModel::RebindPieceData(lcPieceData* Previous, lcPieceData* Replacement)
 	return Changed;
 }
 
+bool lcModel::IsInlinePart() const
+{
+	// Parts can also use other files of the library, which are loaded as pieces.
+	return mHasDirectGeometry && (mPieces.empty() || GetFileName().endsWith(QLatin1String(".dat"), Qt::CaseInsensitive));
+}
+
 void lcModel::QueueMeshBuild()
 {
 	mPieceData->SetModel(this);

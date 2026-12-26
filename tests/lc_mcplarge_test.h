@@ -9,4 +9,6 @@ class lcMcpLargeTests : public lcMcpCommandsTests
 
 private slots:
 	void McpLongComments();
+	void McpOtherComments();
+	void McpInlineParts();
 };

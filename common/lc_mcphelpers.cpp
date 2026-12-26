@@ -235,6 +235,9 @@ QJsonArray lcMcpAddModels(const Project* CurrentProject, QString& Text)
 		if (!Description.isEmpty())
 			Text += QLatin1String(" | ") + Description;
 
+		if (Model->IsInlinePart())
+			Text += QLatin1String(" | drawn part");
+
 		if (Main)
 			Text += QLatin1String(" | main");
 
@@ -243,14 +246,19 @@ QJsonArray lcMcpAddModels(const Project* CurrentProject, QString& Text)
 
 		Text += QLatin1Char('\n');
 
-		Models.append(QJsonObject{
+		QJsonObject Entry{
 			{ "name", Name },
 			{ "description", Description },
 			{ "pieces", static_cast<double>(Model->GetPieces().size()) },
 			{ "steps", static_cast<double>(Model->GetLastStep()) },
 			{ "main", Main },
 			{ "active", Active }
-		});
+		};
+
+		if (Model->IsInlinePart())
+			Entry.insert(QLatin1String("inline_part"), true);
+
+		Models.append(Entry);
 	}
 
 	return Models;

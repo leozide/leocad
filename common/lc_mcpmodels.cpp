@@ -96,11 +96,16 @@ public:
 
 		double PartCount = 0.0;
 
-		for (const std::unique_ptr<lcPiece>& Piece : Model->GetPieces())
+		if (Model->IsInlinePart())
+			PartCount = 1.0;
+		else
 		{
-			const lcModel* Child = lcMcpGetPieceDataModel(Piece->mPieceData.Get());
+			for (const std::unique_ptr<lcPiece>& Piece : Model->GetPieces())
+			{
+				const lcModel* Child = lcMcpGetPieceDataModel(Piece->mPieceData.Get());
 
-			PartCount += Child ? GetPartCount(Child) : 1.0;
+				PartCount += Child ? GetPartCount(Child) : 1.0;
+			}
 		}
 
 		mPartCounts.emplace(Model, PartCount);
@@ -136,7 +141,12 @@ public:
 			Text += QString(Depth * 2, QLatin1Char(' ')) + QString::fromLatin1("%1 x ").arg(Count) + Model->GetFileName();
 			Text += QString::fromLatin1(": %1 pieces, %2 parts with submodels").arg(QString::number(Model->GetPieces().size()), QString::number(PartCount, 'f', 0));
 
-			if (Repeated)
+			if (Model->IsInlinePart())
+			{
+				Text += QLatin1String(" (drawn part)\n");
+				Entry.insert(QLatin1String("inline_part"), true);
+			}
+			else if (Repeated)
 			{
 				Text += QLatin1String(" (see above)\n");
 				Entry.insert(QLatin1String("repeated"), true);
@@ -214,6 +224,15 @@ static void lcMcpAddModelSummary(const lcModel* Model, const std::vector<std::pa
 			Box.Min = lcMin(Box.Min, Point);
 			Box.Max = lcMax(Box.Max, Point);
 		}
+	}
+
+	if (Model->IsInlinePart())
+	{
+		PartCount = 1.0;
+		Box.Min = lcMin(Box.Min, Model->GetPieceData()->GetBoundingBox().Min);
+		Box.Max = lcMax(Box.Max, Model->GetPieceData()->GetBoundingBox().Max);
+		Text += QLatin1String("This model is a drawn part.\n");
+		Data.insert(QLatin1String("inline_part"), true);
 	}
 
 	Text += QString::fromLatin1("Parts including the contents of submodels: %1\n").arg(PartCount, 0, 'f', 0);

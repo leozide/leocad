@@ -347,6 +347,8 @@ void lcModel::DeleteModel()
 	mLights.clear();
 	mGroups.clear();
 	mFileLines.clear();
+	mFileLastStep = 1;
+	mFileEmptySteps = 0;
 	mHasDirectGeometry = false;
 }
 
@@ -806,6 +808,8 @@ void lcModel::SaveLDraw(QTextStream& Stream, bool SelectedOnly, lcStep LastStep,
 			Stream << QLatin1String("0 !LEOCAD SYNTH END\r\n");
 	}
 
+	const lcStep MaxStep = LastStep ? LC_STEP_MAX : Step + GetEmptyLastSteps(Step);
+
 	while (!SavedStep && CurrentLine < mFileLines.size())
 	{
 		QString Line = mFileLines[CurrentLine];
@@ -821,7 +825,7 @@ void lcModel::SaveLDraw(QTextStream& Stream, bool SelectedOnly, lcStep LastStep,
 
 			if (Token == QLatin1String("STEP"))
 			{
-				if (AddedSteps-- > 0)
+				if (AddedSteps-- > 0 || Step >= MaxStep)
 					Skip = true;
 				else
 				{
@@ -853,6 +857,12 @@ void lcModel::SaveLDraw(QTextStream& Stream, bool SelectedOnly, lcStep LastStep,
 			Light->SaveLDraw(Stream);
 
 	Stream.flush();
+}
+
+// The steps of the file that are left over when the model gets fewer steps are not saved, except for the end of the last one that many programs write.
+lcStep lcModel::GetEmptyLastSteps(lcStep LastPieceStep) const
+{
+	return LastPieceStep < mFileLastStep ? lcMin(mFileEmptySteps, static_cast<lcStep>(1)) : mFileEmptySteps;
 }
 
 void lcModel::LoadLDraw(QIODevice& Device, Project* Project)
@@ -1121,6 +1131,8 @@ void lcModel::LoadLDraw(QIODevice& Device, Project* Project)
 		FirstLine = false;
 	}
 
+	mFileLastStep = mPieces.empty() ? 1 : mPieces.back()->GetStepShow();
+	mFileEmptySteps = CurrentStep - mFileLastStep;
 	mCurrentStep = CurrentStep;
 	CalculateStep(mCurrentStep);
 
@@ -4286,6 +4298,8 @@ void lcModel::ReplaceContents(lcModel& Source)
 	mLights = std::move(Source.mLights);
 	mGroups = std::move(Source.mGroups);
 	mFileLines = std::move(Source.mFileLines);
+	mFileLastStep = Source.mFileLastStep;
+	mFileEmptySteps = Source.mFileEmptySteps;
 	mHasDirectGeometry = Source.mHasDirectGeometry;
 	mPOVRayOptions = Source.mPOVRayOptions;
 	mAssetSourceDirectories = std::move(Source.mAssetSourceDirectories);

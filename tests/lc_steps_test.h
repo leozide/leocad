@@ -1,0 +1,16 @@
+#pragma once
+
+#include "lc_exchange_test.h"
+
+// Integration tests for the building steps of a model and what is saved for them, run by the model instance test executable.
+class lcStepsTests : public lcExchangeTests
+{
+	Q_OBJECT
+
+private slots:
+	void StepsSaveFewer_data();
+	void StepsSaveFewer();
+	void StepsSaveEmpty_data();
+	void StepsSaveEmpty();
+	void StepsSaveReplacedModel();
+};

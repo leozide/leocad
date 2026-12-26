@@ -617,6 +617,7 @@ protected:
 	// Puts a copy behind each piece and copies their groups. Returns the copies in the order of the pieces.
 	std::vector<lcPiece*> CopyPieces(const std::vector<lcPiece*>& SourcePieces);
 
+	lcStep GetEmptyLastSteps(lcStep LastPieceStep) const;
 	void DeleteModel();
 	lcPieceDataRef AcquireInsertPieceData(lcPieceData* PieceData) const;
 
@@ -701,6 +702,8 @@ protected:
 	std::vector<std::unique_ptr<lcLight>> mLights;
 	std::vector<std::unique_ptr<lcGroup>> mGroups;
 	QStringList mFileLines;
+	lcStep mFileLastStep = 1; // Of the pieces when the file was loaded.
+	lcStep mFileEmptySteps = 0; // After the last piece of the file.
 	bool mHasDirectGeometry = false;
 
 	std::vector<std::unique_ptr<lcModelHistory>> mHistorySequence;

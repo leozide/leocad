@@ -243,7 +243,7 @@ void lcPieceOrderTests::PieceOrderChanges()
 		{ "earlier", { 2, 4 }, [](lcPieceOrderProject& Test) { Test.GetModel()->ShowSelectedPiecesEarlier(); }, "1:1 2:1 3:2 4:2 5:3 6:4", "1 2 | 3 4 | 5 | 6" },
 		{ "earlier end", { 1, 3, 5 }, [](lcPieceOrderProject& Test) { Test.GetModel()->ShowSelectedPiecesEarlier(); }, "1:1 3:1 2:2 5:2 4:3 6:4", "1 3 | 2 5 | 4 | 6" },
 		{ "later", { 2, 4, 6 }, [](lcPieceOrderProject& Test) { Test.GetModel()->ShowSelectedPiecesLater(); }, "1:1 3:2 5:3 2:3 4:4 6:5", "1 | 3 | 5 2 | 4 | 6" },
-		{ "show step", { 3, 4, 6 }, [](lcPieceOrderProject& Test) { Test.GetModel()->SetSelectedPiecesStepShow(1); }, "1:1 3:1 4:1 6:1 2:2 5:3", "1 3 4 6 | 2 | 5 |" },
+		{ "show step", { 3, 4, 6 }, [](lcPieceOrderProject& Test) { Test.GetModel()->SetSelectedPiecesStepShow(1); }, "1:1 3:1 4:1 6:1 2:2 5:3", "1 3 4 6 | 2 | 5" },
 		{ "show last step", { 1, 5 }, [](lcPieceOrderProject& Test) { Test.GetModel()->SetSelectedPiecesStepShow(7); }, "2:2 3:2 4:3 6:4 1:7 5:7", "| 2 3 | 4 | 6 | | | 1 5" },
 		{ "hide step", { 1, 4 }, [](lcPieceOrderProject& Test) { Test.GetModel()->SetSelectedPiecesStepHide(4); }, "1:1 2:2 3:2 4:3 5:3 6:4", "<PIECE STEP_HIDE 4> 1 | 2 3 | <PIECE STEP_HIDE 4> 4 5 | 6" },
 		{ "insert step", {}, [](lcPieceOrderProject& Test) { Test.GetModel()->InsertStepAction(2); }, "1:1 2:3 3:3 4:4 5:4 6:5", "1 | | 2 3 | 4 5 | 6" },
@@ -254,8 +254,8 @@ void lcPieceOrderTests::PieceOrderChanges()
 		{ "delete", { 3, 4, 5 }, [](lcPieceOrderProject& Test) { Test.GetModel()->DeleteSelectedObjects(); }, "1:1 2:2 6:4", "1 | 2 | | 6" },
 		{ "erase", {}, [](lcPieceOrderProject& Test) { Test.GetModel()->EraserToolClicked(Test.GetPieces({ 4 }).front()); }, "1:1 2:2 3:2 5:3 6:4", "1 | 2 3 | 5 | 6" },
 		{ "timeline", {}, Rearrange, "1:1 6:1 3:2 2:2 5:5 4:6", "1 6 | 3 2 | | | 5 | 4" },
-		{ "edit step", {}, SetStep({ 3, 4, 6 }, 1), "1:1 3:1 4:1 6:1 2:2 5:3", "1 3 4 6 | 2 | 5 |" },
-		{ "edit same step", {}, SetStep({ 2, 4, 6 }, 3), "1:1 3:2 4:3 5:3 2:3 6:3", "1 | 3 | 4 5 2 6 |" }
+		{ "edit step", {}, SetStep({ 3, 4, 6 }, 1), "1:1 3:1 4:1 6:1 2:2 5:3", "1 3 4 6 | 2 | 5" },
+		{ "edit same step", {}, SetStep({ 2, 4, 6 }, 3), "1:1 3:2 4:3 5:3 2:3 6:3", "1 | 3 | 4 5 2 6" }
 	};
 
 	for (const lcChange& Change : Changes)

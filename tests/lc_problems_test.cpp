@@ -7,6 +7,7 @@
 #include "lc_problemchecker.h"
 #include "lc_scene.h"
 #include "lc_view.h"
+#include "camera.h"
 #include "piece.h"
 #include "project.h"
 
@@ -611,8 +612,27 @@ void lcProblemsTests::ProblemsList()
 		// Two pieces of the model itself.
 		QCOMPARE(Tree->topLevelItem(0)->text(0), QString("Overlap"));
 		QCOMPARE(Tree->topLevelItem(0)->text(3), QString());
+		lcView* const View = Test.Window->GetActiveView();
+		View->SetSize(800, 600);
+		View->GetCamera()->SetViewpoint(lcVector3(5000, 5000, 5000), lcVector3(4000, 4000, 4000), lcVector3(0, 0, 1));
 		Tree->setCurrentItem(Tree->topLevelItem(0));
 		QVERIFY(GetSelected() == (std::vector<size_t>{ 1, 2 }));
+
+		// They are in the middle of the view, large enough to see them, and not cut off.
+		lcVector3 Min(FLT_MAX, FLT_MAX, FLT_MAX), Max(-FLT_MAX, -FLT_MAX, -FLT_MAX);
+		Pieces[1]->CompareBoundingBox(Min, Max);
+		Pieces[2]->CompareBoundingBox(Min, Max);
+		lcVector3 Corners[8];
+		lcGetBoxCorners(Min, Max, Corners);
+		float Left = FLT_MAX, Right = -FLT_MAX;
+		for (const lcVector3& Corner : Corners)
+		{
+			const lcVector3 Screen = View->ProjectPoint(Corner);
+			QVERIFY(Screen.x > 0.0f && Screen.x < 800.0f && Screen.y > 0.0f && Screen.y < 600.0f);
+			Left = std::min(Left, Screen.x);
+			Right = std::max(Right, Screen.x);
+		}
+		QVERIFY(Right - Left > 100.0f);
 
 		// Parts in a submodel select it. It's in the second step, so it has to be shown first.
 		Model->SetCurrentStep(1);

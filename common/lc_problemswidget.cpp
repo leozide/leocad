@@ -24,7 +24,7 @@ lcProblemsWidget::lcProblemsWidget(QWidget* Parent, lcProblemChecker* Checker)
 	mTree->setSelectionMode(QAbstractItemView::ExtendedSelection);
 	mTree->setHeaderLabels({ tr("Problem"), tr("Pieces"), tr("Step"), tr("Submodel") });
 	mTree->setAccessibleName(tr("Problems"));
-	mTree->setWhatsThis(tr("<p>Select a row to select its pieces and look at them. If a piece is in a submodel, the submodel is selected in the model.</p>"));
+	mTree->setWhatsThis(tr("<p>Select a row to select its pieces and zoom in on them. If a piece is in a submodel, the submodel is selected in the model.</p>"));
 	Layout->addWidget(mTree);
 
 	mDescription = new QLabel(this);
@@ -201,5 +201,5 @@ void lcProblemsWidget::SelectPieces()
 		Model->SetCurrentStep(Step);
 
 	Model->SetSelectionAndFocusAction(Objects, nullptr, 0, lcSelectionMode::Single);
-	View->LookAt();
+	View->ZoomSelection();
 }

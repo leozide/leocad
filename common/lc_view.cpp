@@ -2335,6 +2335,15 @@ void lcView::ZoomExtents(lcGeometryBoundsMode Mode, bool AdjustFarPlane)
 	}
 }
 
+// Shows the selected pieces with some of their surroundings.
+void lcView::ZoomSelection()
+{
+	lcModel* ActiveModel = GetActiveModel();
+
+	if (ActiveModel)
+		ActiveModel->ZoomSelection(mCamera, (float)mWidth / (float)mHeight, GetModelToCameraMatrix());
+}
+
 void lcView::ZoomExtentsAtStep(lcStep Step, lcGeometryBoundsMode Mode, bool AdjustFarPlane)
 {
 	lcModel* ActiveModel = GetActiveModel();

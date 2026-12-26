@@ -39,7 +39,7 @@ steps after the current one.
 connection data for one of the parts. They are not marked. Hold the mouse over the numbers to see which parts have no data. If there are
 many, the connection library is probably missing, see [connection-snap.md](connection-snap.md#loading-connection-definitions).
 
-Click the numbers, or use *View > Toolbars > Problems*, for a list of the problems with their steps and submodels. Select a row to select its pieces and look at them. For
+Click the numbers, or use *View > Toolbars > Problems*, for a list of the problems with their steps and submodels. Select a row to select its pieces and zoom in on them. For
 a part in a submodel, the submodel is selected. The list has the first 1,000 problems of each type.
 
 The check runs in the background. Models with more than 500,000 parts are too large to do it after each change, so the status bar only

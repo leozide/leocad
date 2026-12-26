@@ -6672,9 +6672,45 @@ void lcModel::ZoomExtents(lcCamera* Camera, float Aspect, const lcMatrix44& Worl
 	std::vector<lcVector3> Points;
 	lcVector3 Center;
 
-	if (!GetZoomExtentsPoints(WorldMatrix, Mode, Points, Center))
+	if (GetZoomExtentsPoints(WorldMatrix, Mode, Points, Center))
+		ZoomToPoints(Camera, Aspect, Points, Center, AdjustFarPlane, tr("Zoom Extents"));
+}
+
+void lcModel::ZoomSelection(lcCamera* Camera, float Aspect, const lcMatrix44& WorldMatrix)
+{
+	lcVector3 Min(FLT_MAX, FLT_MAX, FLT_MAX), Max(-FLT_MAX, -FLT_MAX, -FLT_MAX);
+	bool Selected = false;
+
+	for (const std::unique_ptr<lcPiece>& Piece : mPieces)
+	{
+		if (Piece->IsSelected())
+		{
+			CompareBoundingBox(Piece.get(), Min, Max);
+			Selected = true;
+		}
+	}
+
+	if (!Selected || Min.x > Max.x)
 		return;
 
+	// Leave enough room to see what is around the pieces.
+	constexpr float MinMargin = 40.0f;
+	const lcVector3 Size = Max - Min;
+	const float Margin = lcMax(lcMax(lcMax(Size.x, Size.y), Size.z) * 0.5f, MinMargin);
+	const lcVector3 Extent(Margin, Margin, Margin);
+	lcVector3 Corners[8];
+	std::vector<lcVector3> Points;
+
+	lcGetBoxCorners(Min - Extent, Max + Extent, Corners);
+
+	for (const lcVector3& Corner : Corners)
+		Points.push_back(lcMul31(Corner, WorldMatrix));
+
+	ZoomToPoints(Camera, Aspect, Points, lcMul31((Min + Max) / 2.0f, WorldMatrix), false, tr("Zoom to Selection"));
+}
+
+void lcModel::ZoomToPoints(lcCamera* Camera, float Aspect, const std::vector<lcVector3>& Points, const lcVector3& Center, bool AdjustFarPlane, const QString& Description)
+{
 	if (!Camera->IsSimple())
 	{
 		BeginHistorySequence();
@@ -6691,7 +6727,7 @@ void lcModel::ZoomExtents(lcCamera* Camera, float Aspect, const lcMatrix44& Worl
 	if (!Camera->IsSimple())
 	{
 		EndEditHistory();
-		EndHistorySequence(tr("Zoom Extents"));
+		EndHistorySequence(Description);
 	}
 }
 

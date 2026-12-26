@@ -558,6 +558,7 @@ public:
 	void LookAt(lcCamera* Camera, const lcMatrix44& ModelToCamera);
 	void MoveCamera(lcCamera* Camera, const lcVector3& Direction);
 	void ZoomExtents(lcCamera* Camera, float Aspect, const lcMatrix44& WorldMatrix, lcGeometryBoundsMode Mode, bool AdjustFarPlane);
+	void ZoomSelection(lcCamera* Camera, float Aspect, const lcMatrix44& WorldMatrix);
 	void Zoom(lcCamera* Camera, float Amount, lcModelHistoryEditMerge ModelHistoryEditMerge);
 
 	void MoveSelectedObjects(const lcVector3& Distance, lcModelTransformFlags Flags, lcModelHistoryEditMerge ModelHistoryEditMerge)
@@ -649,6 +650,7 @@ protected:
 	void ShowMirrorResult(const lcMirrorResult& Result);
 	std::vector<lcPiece*> MirrorPieces(const std::vector<lcPiece*>& SourcePieces, const lcVector3& Normal, const lcVector3& Point, bool Copy, lcMirrorResult& Result);
 	bool GetZoomExtentsPoints(const lcMatrix44& WorldMatrix, lcGeometryBoundsMode Mode, std::vector<lcVector3>& Points, lcVector3& Center) const;
+	void ZoomToPoints(lcCamera* Camera, float Aspect, const std::vector<lcVector3>& Points, const lcVector3& Center, bool AdjustFarPlane, const QString& Description);
 	void InsertStep(lcStep Step);
 
 	lcPOVRayOptions mPOVRayOptions;

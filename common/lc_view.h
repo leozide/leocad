@@ -304,6 +304,7 @@ public:
 	void MoveCamera(const lcVector3& Direction);
 	void Zoom(float Amount, lcModelHistoryEditMerge ModelHistoryEditMerge);
 	void ZoomExtents(lcGeometryBoundsMode Mode, bool AdjustFarPlane);
+	void ZoomSelection();
 	void ZoomExtentsAtStep(lcStep Step, lcGeometryBoundsMode Mode, bool AdjustFarPlane);
 
 	void RemoveCamera();

@@ -222,7 +222,7 @@ protected:
 	void DrawOutlineGeometry(lcContext* Context, lcOutlineGeometry Geometry) const;
 	void DrawOpaqueMeshes(lcContext* Context, bool DrawLit, int PrimitiveTypes, bool DrawFaded, bool DrawNonFaded) const;
 	void DrawTranslucentMeshes(lcContext* Context, bool DrawLit, bool DrawFadePrepass, bool DrawFaded, bool DrawNonFaded) const;
-	void DrawProxy(lcContext* Context, const lcRenderProxy& RenderProxy, bool DrawLit, bool DrawOpaque, bool DrawTranslucent) const;
+	void DrawProxy(lcContext* Context, const lcRenderProxy& RenderProxy, bool DrawLit) const;
 	float GetPixelsPerUnit(const lcBoundingBox& BoundingBox, const lcMatrix44& WorldMatrix) const;
 	bool HasState(const std::function<bool(lcRenderMeshState)>& Function) const;
 	void DrawDebugNormals(lcContext* Context, const lcMesh* Mesh) const;

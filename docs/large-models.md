@@ -24,7 +24,9 @@ submodel that isn't edited in the view
 2. is a single mesh with one draw call if it's far away (`lcScene::AddProxy`). The pieces fill the cells of a grid of 10x10x8 units, half a stud and a plate, and the faces between full and empty
    cells are joined to larger ones with the same color. Larger cells for models that are further away have the average color of the ones that they
    replace, separately for each side. The cells are never larger than 1.5 pixels. A model that only has bricks, plates and tiles in line with the grid
-   is exactly the same without its studs, so this is used up to 2.5 pixels for a cell.
+   is exactly the same without its studs, so this is used up to 2.5 pixels for a cell. Translucent pieces aren't part of the mesh and are still drawn one by one, because
+   how much can be seen through them depends on the number of them behind each other. A submodel without a color of its own that is placed with a translucent color is
+   drawn piece by piece.
 3. is drawn piece by piece if it's closer, but without pieces that opaque boxes cover on all six sides, because these can't be seen. Parts that are
    smaller than about 8 pixels for a stud have no lines on their edges, which would hide the colors, and use the low level of detail.
 
@@ -69,6 +71,7 @@ no instanced draw calls, so it works like before with OpenGL 2.1 and OpenGL ES.
 ## What is still slow
 
 - One model with more than 50,000 pieces in it. The one that is edited is drawn piece by piece, and only its submodels are simplified.
+- Many translucent pieces, which are never simplified.
 - A view that shows many sections close enough to need all of their pieces, about 30,000 draw calls for 100,000 pieces.
 - The first frame of a view that needs a lot of new geometry. With a town of 10 million pieces that takes up to 5 s, later ones up to about a second.
 - Opening, saving and memory are still in proportion to the number of pieces.

@@ -574,6 +574,57 @@ void lcRenderTests::RenderLargeModelStates()
 	}
 }
 
+// How much can be seen through translucent pieces depends on the number of them behind each other.
+void lcRenderTests::RenderLargeModelTranslucent()
+{
+	if (!qEnvironmentVariableIsSet("LEOCAD_TEST_NATIVE_INTERFACE"))
+		QSKIP("Set LEOCAD_TEST_NATIVE_INTERFACE=1 with a native display to test pictures.");
+
+	lcRenderTestScope Scope;
+	QVERIFY(Scope.Valid);
+	lcGetPreferences().mDrawEdgeLines = false;
+	lcGetPreferences().mDrawConditionalLines = false;
+
+	const auto GetAverageColor = [](const QImage& Image)
+	{
+		std::array<double, 3> Color = {};
+
+		for (int y = 115; y < 125; y++)
+			for (int x = 155; x < 165; x++)
+				for (int Channel = 0; Channel < 3; Channel++)
+					Color[Channel] += ((Image.pixel(x, y) >> (Channel * 8)) & 0xff) / 100.0;
+
+		return Color;
+	};
+
+	// Pieces with a translucent color, and pieces with the translucent color of the submodel that they are in.
+	for (const bool OwnColor : { true, false })
+	{
+		QByteArray LDraw = QByteArray("0 FILE main.ldr\n1 ") + (OwnColor ? "16" : "43") + " 0 0 0 1 0 0 0 1 0 0 0 1 block.ldr\n0 FILE block.ldr\n";
+
+		for (int x = 0; x < 6; x++)
+			for (int y = 0; y < 10; y++)
+				for (int z = 0; z < 6; z++)
+					LDraw += QByteArray("1 ") + (y == 0 ? "4 " : OwnColor ? "43 " : "16 ") + QByteArray::number(x * 40) + ' ' + QByteArray::number(y * -24) + ' ' + QByteArray::number(z * 40) + " 1 0 0 0 1 0 0 0 1 3003.dat\n";
+
+		lcRenderTestWindow Test;
+		QVERIFY(Test.Open(LDraw));
+		Test.SetCamera(lcVector3(100.0f, 111.0f, 4000.0f), lcVector3(100.0f, 110.0f, 0.0f));
+
+		lcModelProxy::SetLargeModelSize(Scope.LargeModelSize);
+		const std::array<double, 3> Expected = GetAverageColor(Test.GetViewImage());
+
+		lcModelProxy::SetLargeModelSize(1);
+		const std::array<double, 3> Actual = GetAverageColor(Test.GetViewImage());
+
+		for (int Channel = 0; Channel < 3; Channel++)
+			QVERIFY2(fabs(Actual[Channel] - Expected[Channel]) < 12.0, qPrintable(QString("%1 %2: %3 %4").arg(OwnColor).arg(Channel).arg(Actual[Channel]).arg(Expected[Channel])));
+
+		// The other pieces are still simplified, but pieces that all have the color of the submodel can't be.
+		QCOMPARE(lcModelProxy::GetBuffersSize() > 0, OwnColor);
+	}
+}
+
 // The buffers belong to the renderer, and are created again with the next one.
 void lcRenderTests::RenderLargeModelImages()
 {

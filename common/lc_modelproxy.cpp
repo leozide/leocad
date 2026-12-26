@@ -79,7 +79,6 @@ public:
 	{
 		int X, Y, Z;
 		std::array<bool, BlockCells> Used = {};
-		std::array<bool, BlockCells> Opaque = {};
 		std::array<std::array<quint32, BlockCells>, LC_FACE_COUNT> Colors;
 	};
 
@@ -121,7 +120,7 @@ public:
 	}
 
 	// The end isn't part of the box.
-	void FillBox(const int (&Start)[3], const int (&End)[3], quint32 Color, bool Opaque)
+	void FillBox(const int (&Start)[3], const int (&End)[3], quint32 Color)
 	{
 		for (int BlockZ = Start[2] >> 3; BlockZ <= (End[2] - 1) >> 3; BlockZ++)
 			for (int BlockY = Start[1] >> 3; BlockY <= (End[1] - 1) >> 3; BlockY++)
@@ -132,13 +131,13 @@ public:
 					for (int Z = qMax(Start[2], BlockZ * 8); Z < qMin(End[2], BlockZ * 8 + 8); Z++)
 						for (int Y = qMax(Start[1], BlockY * 8); Y < qMin(End[1], BlockY * 8 + 8); Y++)
 							for (int X = qMax(Start[0], BlockX * 8); X < qMin(End[0], BlockX * 8 + 8); X++)
-								SetCell(Target, GetCellIndex(X & 7, Y & 7, Z & 7), Color, Opaque);
+								SetCell(Target, GetCellIndex(X & 7, Y & 7, Z & 7), Color);
 				}
 	}
 
-	void FillCell(int X, int Y, int Z, quint32 Color, bool Opaque)
+	void FillCell(int X, int Y, int Z, quint32 Color)
 	{
-		SetCell(GetBlock(X >> 3, Y >> 3, Z >> 3), GetCellIndex(X & 7, Y & 7, Z & 7), Color, Opaque);
+		SetCell(GetBlock(X >> 3, Y >> 3, Z >> 3), GetCellIndex(X & 7, Y & 7, Z & 7), Color);
 	}
 
 	bool IsFilled(const int (&Start)[3], const int (&End)[3]) const
@@ -193,7 +192,7 @@ public:
 							const Block* const Other = Inside ? &Current : Neighbor;
 							const int OtherCell = GetCellIndex(OtherX & 7, OtherY & 7, OtherZ & 7);
 
-							Visible[Cell] = !Other || !Other->Used[OtherCell] || (Current.Opaque[Cell] && !Other->Opaque[OtherCell]);
+							Visible[Cell] = !Other || !Other->Used[OtherCell];
 						}
 					}
 				}
@@ -211,13 +210,9 @@ protected:
 		return (X & Mask) | ((Y & Mask) << 21) | ((Z & Mask) << 42);
 	}
 
-	static void SetCell(Block& Target, int Cell, quint32 Color, bool Opaque)
+	static void SetCell(Block& Target, int Cell, quint32 Color)
 	{
-		if (Target.Used[Cell] && Target.Opaque[Cell] && !Opaque)
-			return;
-
 		Target.Used[Cell] = true;
-		Target.Opaque[Cell] = Opaque;
 
 		for (int Face = 0; Face < LC_FACE_COUNT; Face++)
 			Target.Colors[Face][Cell] = Color;
@@ -234,27 +229,21 @@ struct lcColorSum
 		Red += LC_RGBA_RED(Color);
 		Green += LC_RGBA_GREEN(Color);
 		Blue += LC_RGBA_BLUE(Color);
-		Alpha += LC_RGBA_ALPHA(Color);
 		Count++;
 	}
 
 	quint32 GetAverage() const
 	{
-		return LC_RGBA(Red / Count, Green / Count, Blue / Count, Alpha / Count);
+		return LC_RGBA(Red / Count, Green / Count, Blue / Count, 255);
 	}
 
-	quint32 Red = 0, Green = 0, Blue = 0, Alpha = 0, Count = 0;
+	quint32 Red = 0, Green = 0, Blue = 0, Count = 0;
 };
 
 // Each face gets the average color of the visible ones that it replaces, like in the smaller versions of a texture.
 std::unique_ptr<lcProxyGrid> lcCreateNextLevel(const lcProxyGrid& Grid)
 {
-	struct Sums
-	{
-		std::array<std::array<lcColorSum, LC_FACE_COUNT>, 2> Faces; // Translucent and opaque.
-	};
-
-	using lcBlockSums = std::array<Sums, lcProxyGrid::BlockCells>;
+	using lcBlockSums = std::array<std::array<lcColorSum, LC_FACE_COUNT>, lcProxyGrid::BlockCells>;
 	std::unordered_map<lcProxyGrid::Block*, std::unique_ptr<lcBlockSums>> BlockSums;
 	std::unique_ptr<lcProxyGrid> NextGrid = std::make_unique<lcProxyGrid>();
 
@@ -283,7 +272,7 @@ std::unique_ptr<lcProxyGrid> lcCreateNextLevel(const lcProxyGrid& Grid)
 			const int Y = ((Current.Y & 1) * 8 + ((Cell >> 3) & 7)) / 2;
 			const int Z = ((Current.Z & 1) * 8 + (Cell >> 6)) / 2;
 
-			(*NextSums)[lcProxyGrid::GetCellIndex(X, Y, Z)].Faces[Current.Opaque[Cell]][Face].Add(Current.Colors[Face][Cell]);
+			(*NextSums)[lcProxyGrid::GetCellIndex(X, Y, Z)][Face].Add(Current.Colors[Face][Cell]);
 		}
 	});
 
@@ -291,38 +280,31 @@ std::unique_ptr<lcProxyGrid> lcCreateNextLevel(const lcProxyGrid& Grid)
 	{
 		for (int Cell = 0; Cell < lcProxyGrid::BlockCells; Cell++)
 		{
-			for (int Opaque = 1; Opaque >= 0; Opaque--)
+			const std::array<lcColorSum, LC_FACE_COUNT>& Faces = (*NextSums)[Cell];
+			lcColorSum Total;
+
+			for (const lcColorSum& Face : Faces)
 			{
-				const std::array<lcColorSum, LC_FACE_COUNT>& Faces = (*NextSums)[Cell].Faces[Opaque];
-				lcColorSum Total;
-
-				for (const lcColorSum& Face : Faces)
-				{
-					Total.Red += Face.Red;
-					Total.Green += Face.Green;
-					Total.Blue += Face.Blue;
-					Total.Alpha += Face.Alpha;
-					Total.Count += Face.Count;
-				}
-
-				if (!Total.Count)
-					continue;
-
-				NextBlock->Used[Cell] = true;
-				NextBlock->Opaque[Cell] = Opaque;
-
-				for (int Face = 0; Face < LC_FACE_COUNT; Face++)
-					NextBlock->Colors[Face][Cell] = Faces[Face].Count ? Faces[Face].GetAverage() : Total.GetAverage();
-
-				break;
+				Total.Red += Face.Red;
+				Total.Green += Face.Green;
+				Total.Blue += Face.Blue;
+				Total.Count += Face.Count;
 			}
+
+			if (!Total.Count)
+				continue;
+
+			NextBlock->Used[Cell] = true;
+
+			for (int Face = 0; Face < LC_FACE_COUNT; Face++)
+				NextBlock->Colors[Face][Cell] = Faces[Face].Count ? Faces[Face].GetAverage() : Total.GetAverage();
 		}
 	}
 
 	return NextGrid;
 }
 
-void lcAddQuad(lcModelProxyLevel& Level, std::vector<quint32>& Indices, const lcVector3 (&Corners)[4], quint32 Normal, quint32 Color)
+void lcAddQuad(lcModelProxyLevel& Level, const lcVector3 (&Corners)[4], quint32 Normal, quint32 Color)
 {
 	const quint32 First = static_cast<quint32>(Level.Vertices.size());
 
@@ -330,13 +312,12 @@ void lcAddQuad(lcModelProxyLevel& Level, std::vector<quint32>& Indices, const lc
 		Level.Vertices.push_back(lcModelProxyLevel::Vertex{ Corner, Normal, Color });
 
 	for (const quint32 Index : { 0, 1, 2, 0, 2, 3 })
-		Indices.push_back(First + Index);
+		Level.Indices.push_back(First + Index);
 }
 
 void lcCreateGeometry(const lcProxyGrid& Grid, int LevelIndex, lcModelProxyLevel& Level)
 {
 	const lcVector3 CellSize(gCellSize * (1 << LevelIndex), gCellSize * (1 << LevelIndex), gCellHeight * (1 << LevelIndex));
-	std::vector<quint32> TranslucentIndices;
 
 	Grid.ForEachBlockFaces([&](const lcProxyGrid::Block& Current, int Face, const std::array<bool, lcProxyGrid::BlockCells>& Visible)
 	{
@@ -366,12 +347,11 @@ void lcCreateGeometry(const lcProxyGrid& Grid, int LevelIndex, lcModelProxyLevel
 						continue;
 
 					const quint32 Color = Current.Colors[Face][Cell];
-					const bool Opaque = Current.Opaque[Cell];
 
 					const auto IsSame = [&](int CellU, int CellV)
 					{
 						const int Other = GetCell(CellU, CellV);
-						return Remaining[Other] && Current.Colors[Face][Other] == Color && Current.Opaque[Other] == Opaque;
+						return Remaining[Other] && Current.Colors[Face][Other] == Color;
 					};
 
 					int EndU = U + 1, EndV = V + 1;
@@ -408,15 +388,13 @@ void lcCreateGeometry(const lcProxyGrid& Grid, int LevelIndex, lcModelProxyLevel
 						Corners[CornerIndex][AxisV] = (BlockPosition[AxisV] + CornerV) * CellSize[AxisV];
 					}
 
-					lcAddQuad(Level, Opaque ? Level.Indices : TranslucentIndices, Corners, PackedNormal, Color);
+					lcAddQuad(Level, Corners, PackedNormal, Color);
 				}
 			}
 		}
 	});
 
-	Level.OpaqueIndexCount = static_cast<int>(Level.Indices.size());
-	Level.TranslucentIndexCount = static_cast<int>(TranslucentIndices.size());
-	Level.Indices.insert(Level.Indices.end(), TranslucentIndices.begin(), TranslucentIndices.end());
+	Level.IndexCount = static_cast<int>(Level.Indices.size());
 	Level.Indices.shrink_to_fit();
 	Level.Vertices.shrink_to_fit();
 	Level.BufferSize = Level.Vertices.size() * sizeof(lcModelProxyLevel::Vertex) + Level.Indices.size() * sizeof(quint32);
@@ -440,7 +418,7 @@ bool lcIsAxisAligned(const lcMatrix44& WorldMatrix)
 	return true;
 }
 
-void lcFillBox(lcProxyGrid& Grid, const lcBoundingBox& Box, const lcMatrix44& WorldMatrix, quint32 Color, bool Opaque)
+void lcFillBox(lcProxyGrid& Grid, const lcBoundingBox& Box, const lcMatrix44& WorldMatrix, quint32 Color)
 {
 	const float CellSizes[3] = { gCellSize, gCellSize, gCellHeight };
 
@@ -465,7 +443,7 @@ void lcFillBox(lcProxyGrid& Grid, const lcBoundingBox& Box, const lcMatrix44& Wo
 			}
 		}
 
-		Grid.FillBox(Start, End, Color, Opaque);
+		Grid.FillBox(Start, End, Color);
 
 		return;
 	}
@@ -486,7 +464,7 @@ void lcFillBox(lcProxyGrid& Grid, const lcBoundingBox& Box, const lcMatrix44& Wo
 				const lcVector3 Factor((X * 0.98f + 0.01f * Steps[0]) / Steps[0], (Y * 0.98f + 0.01f * Steps[1]) / Steps[1], (Z * 0.98f + 0.01f * Steps[2]) / Steps[2]);
 				const lcVector3 Position = lcMul31(Box.Min + (Box.Max - Box.Min) * Factor, WorldMatrix);
 
-				Grid.FillCell(static_cast<int>(floorf(Position.x / CellSizes[0])), static_cast<int>(floorf(Position.y / CellSizes[1])), static_cast<int>(floorf(Position.z / CellSizes[2])), Color, Opaque);
+				Grid.FillCell(static_cast<int>(floorf(Position.x / CellSizes[0])), static_cast<int>(floorf(Position.y / CellSizes[1])), static_cast<int>(floorf(Position.z / CellSizes[2])), Color);
 			}
 		}
 	}
@@ -769,6 +747,7 @@ void lcModelProxy::UpdatePieces()
 	mShapesUpdated = false;
 	mVisiblePiecesUpdated = false;
 	mVisiblePieces = std::vector<const lcPiece*>();
+	mTranslucentPieces.clear();
 
 	for (const std::unique_ptr<lcPiece>& Piece : mPieces)
 	{
@@ -810,6 +789,9 @@ void lcModelProxy::UpdatePieces()
 
 			if (Piece->GetColorIndex() == gDefaultColor && (Mesh->mFlags & lcMeshFlag::HasDefault))
 				mUsesDefaultColor = true;
+
+			if (IsTranslucent(Piece.get(), Mesh))
+				mTranslucentPieces.push_back(Piece.get());
 		}
 	}
 
@@ -830,6 +812,16 @@ void lcModelProxy::ClearGeometry()
 	}
 
 	mGeometry.clear();
+}
+
+bool lcModelProxy::IsTranslucent(const lcPiece* Piece, const lcMesh* Mesh)
+{
+	return (Mesh->mFlags & lcMeshFlag::HasTranslucent) || ((Mesh->mFlags & lcMeshFlag::HasDefault) && lcIsColorTranslucent(Piece->GetColorIndex()));
+}
+
+bool lcModelProxy::HasGeometry(int ColorIndex) const
+{
+	return !mUsesDefaultColor || !lcIsColorTranslucent(ColorIndex);
 }
 
 int lcModelProxy::GetLevel(float PixelsPerUnit)
@@ -874,7 +866,7 @@ void lcModelProxy::UpdateShapes()
 
 		const lcMesh* const Mesh = Piece->GetRenderMesh();
 
-		if (!Mesh)
+		if (!Mesh || IsTranslucent(Piece.get(), Mesh))
 			return true;
 
 		const lcMatrix44 WorldMatrix = Piece->GetWorldMatrix(LC_STEP_MAX);
@@ -941,7 +933,7 @@ const std::vector<const lcPiece*>& lcModelProxy::GetVisiblePieces()
 		Pieces.push_back(Cells);
 
 		if (Opaque && FullStart[0] < FullEnd[0] && FullStart[1] < FullEnd[1] && FullStart[2] < FullEnd[2])
-			Grid.FillBox(FullStart, FullEnd, 0, true);
+			Grid.FillBox(FullStart, FullEnd, 0);
 	}
 
 	for (const PieceCells& Cells : Pieces)
@@ -1061,7 +1053,7 @@ void lcModelProxy::BuildGeometry(Geometry& Target, int Level) const
 
 		const lcMesh* const Mesh = Piece->GetRenderMesh();
 
-		if (!Mesh)
+		if (!Mesh || IsTranslucent(Piece.get(), Mesh))
 			continue;
 
 		const lcMeshShape& Shape = Mesh->GetShape();
@@ -1071,7 +1063,7 @@ void lcModelProxy::BuildGeometry(Geometry& Target, int Level) const
 		if (Shape.IsBox)
 		{
 			const int ColorIndex = Shape.ColorIndex == gDefaultColor ? PieceColorIndex : Shape.ColorIndex;
-			lcFillBox(*Grid, Shape.Box, WorldMatrix, GetColor(ColorIndex), !lcIsColorTranslucent(ColorIndex));
+			lcFillBox(*Grid, Shape.Box, WorldMatrix, GetColor(ColorIndex));
 			continue;
 		}
 
@@ -1081,7 +1073,7 @@ void lcModelProxy::BuildGeometry(Geometry& Target, int Level) const
 			const lcVector3 Position = lcMul31(Point.Position, WorldMatrix);
 
 			Grid->FillCell(static_cast<int>(floorf(Position.x / CellSizes[0])), static_cast<int>(floorf(Position.y / CellSizes[1])), static_cast<int>(floorf(Position.z / CellSizes[2])),
-				GetColor(ColorIndex), !lcIsColorTranslucent(ColorIndex));
+				GetColor(ColorIndex));
 		}
 	}
 

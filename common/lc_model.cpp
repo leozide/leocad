@@ -1541,6 +1541,9 @@ void lcModel::AddSubModelRenderMeshes(lcScene* Scene, const lcMatrix44& WorldMat
 
 		if (!Proxy.HasPieces() || Scene->AddProxy(Proxy, WorldMatrix, DefaultColorIndex, RenderMeshState))
 		{
+			for (const lcPiece* const Piece : Proxy.GetTranslucentPieces())
+				Piece->AddSubModelRenderMeshes(Scene, WorldMatrix, Step, DefaultColorIndex, RenderMeshState, false);
+
 			for (const lcModelProxy::Submodel& Submodel : Proxy.GetSubmodels())
 				Submodel.Piece->AddSubModelRenderMeshes(Scene, WorldMatrix, Step, DefaultColorIndex, RenderMeshState, false);
 

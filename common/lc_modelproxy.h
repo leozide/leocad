@@ -34,8 +34,7 @@ struct lcModelProxyLevel
 
 	std::vector<Vertex> Vertices;
 	std::vector<quint32> Indices;
-	int OpaqueIndexCount = 0;
-	int TranslucentIndexCount = 0;
+	int IndexCount = 0;
 	bool Valid = false;
 
 	lcVertexBuffer VertexBuffer;
@@ -148,6 +147,15 @@ public:
 		return mIncomplete;
 	}
 
+	// Pieces that can be seen through aren't in the simplified geometry: how much of the light goes through them depends on the number of pieces behind each other.
+	const std::vector<const lcPiece*>& GetTranslucentPieces() const
+	{
+		return mTranslucentPieces;
+	}
+
+	// Returns false if pieces that aren't in GetTranslucentPieces() become translucent with this color.
+	bool HasGeometry(int ColorIndex) const;
+
 	// Returns the level with cells that aren't larger than the pixels, or -1 if the simplified geometry isn't detailed enough.
 	int GetLevel(float PixelsPerUnit);
 
@@ -195,6 +203,7 @@ protected:
 	};
 
 	bool HaveMeshesChanged() const;
+	static bool IsTranslucent(const lcPiece* Piece, const lcMesh* Mesh);
 	void UpdatePieces();
 	void ClearGeometry();
 	void UpdateShapes();
@@ -222,6 +231,7 @@ protected:
 	bool mShapesUpdated = false;
 	bool mVisiblePiecesUpdated = false;
 	std::vector<const lcPiece*> mVisiblePieces;
+	std::vector<const lcPiece*> mTranslucentPieces;
 
 	std::vector<std::unique_ptr<Geometry>> mGeometry; // One for each color that replaces the default one.
 

@@ -19,6 +19,7 @@ private slots:
 	void RenderLargeModelChanges();
 	void RenderLargeModelHiddenPieces();
 	void RenderLargeModelStates();
+	void RenderLargeModelTranslucent();
 	void RenderLargeModelImages();
 	void RenderLargeModelBuffers();
 	void LargeModelAssetState();

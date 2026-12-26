@@ -102,7 +102,7 @@ bool lcScene::AddProxy(lcModelProxy& Proxy, const lcMatrix44& WorldMatrix, int C
 	if (!mSimplify || mShadingMode == lcShadingMode::Wireframe || !lcContext::SupportsMaterial(lcMaterialType::FakeLitVertexColor))
 		return false;
 
-	if (Proxy.IsIncomplete() && (mRequireCompleteAssets || mRequireGeneratedMeshes))
+	if (!Proxy.HasGeometry(ColorIndex) || (Proxy.IsIncomplete() && (mRequireCompleteAssets || mRequireGeneratedMeshes)))
 		return false;
 
 	const int Level = Proxy.GetLevel(GetPixelsPerUnit(Proxy.GetPiecesBoundingBox(), WorldMatrix));
@@ -152,7 +152,7 @@ void lcScene::End()
 
 			RenderProxy.Geometry = RenderProxy.Proxy->GetGeometry(RenderProxy.Level, RenderProxy.ColorIndex);
 
-			if (!RenderProxy.Geometry->TranslucentIndexCount && !(mTranslucentFade && RenderProxy.State == lcRenderMeshState::Faded))
+			if (!mTranslucentFade || RenderProxy.State != lcRenderMeshState::Faded)
 				continue;
 
 			const lcBoundingBox& BoundingBox = RenderProxy.Proxy->GetPiecesBoundingBox();
@@ -455,7 +455,7 @@ void lcScene::DrawOpaqueMeshes(lcContext* Context, bool DrawLit, int PrimitiveTy
 			const bool Faded = RenderProxy.State == lcRenderMeshState::Faded;
 
 			if ((Faded ? DrawFaded : DrawNonFaded) && !(Faded && mTranslucentFade))
-				DrawProxy(Context, RenderProxy, DrawLit, true, false);
+				DrawProxy(Context, RenderProxy, DrawLit);
 		}
 	}
 
@@ -463,13 +463,11 @@ void lcScene::DrawOpaqueMeshes(lcContext* Context, bool DrawLit, int PrimitiveTy
 	Context->SetPolygonOffset(lcPolygonOffset::None);
 }
 
-void lcScene::DrawProxy(lcContext* Context, const lcRenderProxy& RenderProxy, bool DrawLit, bool DrawOpaque, bool DrawTranslucent) const
+void lcScene::DrawProxy(lcContext* Context, const lcRenderProxy& RenderProxy, bool DrawLit) const
 {
 	const lcModelProxyLevel* const Geometry = RenderProxy.Geometry;
-	const int First = DrawOpaque ? 0 : Geometry->OpaqueIndexCount;
-	const int Count = (DrawOpaque ? Geometry->OpaqueIndexCount : 0) + (DrawTranslucent ? Geometry->TranslucentIndexCount : 0);
 
-	if (!Count)
+	if (!Geometry->IndexCount)
 		return;
 
 	const lcPreferences& Preferences = lcGetPreferences();
@@ -492,7 +490,7 @@ void lcScene::DrawProxy(lcContext* Context, const lcRenderProxy& RenderProxy, bo
 	else
 		Context->SetTint(lcVector4(1.0f, 1.0f, 1.0f, 1.0f), lcVector3(0.0f, 0.0f, 0.0f), DrawLit);
 
-	Context->DrawIndexedPrimitives(GL_TRIANGLES, Count, GL_UNSIGNED_INT, First * static_cast<int>(sizeof(quint32)));
+	Context->DrawIndexedPrimitives(GL_TRIANGLES, Geometry->IndexCount, GL_UNSIGNED_INT, 0);
 }
 
 void lcScene::DrawTranslucentMeshes(lcContext* Context, bool DrawLit, bool DrawFadePrepass, bool DrawFaded, bool DrawNonFaded) const
@@ -532,10 +530,9 @@ void lcScene::DrawTranslucentMeshes(lcContext* Context, bool DrawLit, bool DrawF
 		if (!MeshInstance.Section)
 		{
 			const lcRenderProxy& RenderProxy = mRenderProxies[MeshInstance.RenderMeshIndex];
-			const bool Faded = RenderProxy.State == lcRenderMeshState::Faded;
 
-			if (Faded ? DrawFaded : DrawNonFaded)
-				DrawProxy(Context, RenderProxy, DrawLit, Faded && mTranslucentFade, !DrawFadePrepass);
+			if (DrawFaded)
+				DrawProxy(Context, RenderProxy, DrawLit);
 
 			continue;
 		}
@@ -808,17 +805,14 @@ void lcScene::DrawOutlineGeometry(lcContext* Context, lcOutlineGeometry Geometry
 		if (!IsDrawn(RenderProxy.State))
 			continue;
 
-		const bool DrawTranslucent = Geometry != lcOutlineGeometry::Occluders || RenderProxy.State == lcRenderMeshState::Selected || RenderProxy.State == lcRenderMeshState::Focused;
-		const int Count = RenderProxy.Geometry->OpaqueIndexCount + (DrawTranslucent ? RenderProxy.Geometry->TranslucentIndexCount : 0);
-
-		if (!Count)
+		if (!RenderProxy.Geometry->IndexCount)
 			continue;
 
 		lcModelProxy::Bind(Context, RenderProxy.Geometry);
 		Context->SetWorldMatrix(RenderProxy.WorldMatrix);
 		SetMaskColor(RenderProxy.State);
 		Context->SetVertexFormat(0, 3, 1, 0, 4, false);
-		Context->DrawIndexedPrimitives(GL_TRIANGLES, Count, GL_UNSIGNED_INT, 0);
+		Context->DrawIndexedPrimitives(GL_TRIANGLES, RenderProxy.Geometry->IndexCount, GL_UNSIGNED_INT, 0);
 	}
 
 	for (const lcRenderMesh& RenderMesh : mRenderMeshes)

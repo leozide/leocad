@@ -497,6 +497,11 @@ lcStartupMode lcApplication::Initialize(const QList<QPair<QString, bool>>& Libra
 			StdErr.flush();
 		}
 	}
+	else if (!SaveAndExit && !mLibrary->HasConnectionLibrary())
+	{
+		StdErr << tr("The connection library shadow.bin isn't installed next to the Pieces Library, so most pieces don't have all of their connections.") << "\n";
+		StdErr.flush();
+	}
 
 	if (!SaveAndExit)
 		gMainWindow->CreateWidgets();

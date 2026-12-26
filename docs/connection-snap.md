@@ -9,7 +9,14 @@ The current placement solver is `lcPlacementSolver` in
 When the library builds a part mesh, it also builds that part's connection
 list. The library prefers `shadow.bin` beside the parts library and falls back
 to the embedded `resources/connections.zip` for stud and receiver definitions.
-It indexes normalized, upper-case paths and extracts entries up to 1 MiB.
+The embedded file only has some of the studs and receivers, and no hinges, balls or
+clips. Without `shadow.bin`, `HasConnectionLibrary()` is false: LeoCAD writes a
+message to standard error when it starts, the About dialog says so, and
+`check_model` has a warning. To make the file, run `prepare_libraries.py` in
+`tools/setup`, or copy it from a LeoCAD package, and put it into the folder of
+`library.bin`.
+
+The library indexes normalized, upper-case paths and extracts entries up to 1 MiB.
 While indexing the ZIP, the library combines each indexed path and its stored
 CRC-32 into a cache checksum. The connection cache key uses this checksum and
 the indexed entry count. Changes to the ZIP timestamp or archive size alone

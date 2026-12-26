@@ -2,6 +2,8 @@
 #include "lc_qutils.h"
 #include "lc_aboutdialog.h"
 #include "ui_lc_aboutdialog.h"
+#include "lc_application.h"
+#include "lc_library.h"
 #include "lc_mainwindow.h"
 #include "lc_view.h"
 #include "lc_glextensions.h"
@@ -42,6 +44,8 @@ lcAboutDialog::lcAboutDialog(QWidget* Parent)
 	const QString QtVersionFormat = tr("Qt Version %1 (compiled with %2)\n\n");
 	const QString QtVersion = QtVersionFormat.arg(qVersion(), QT_VERSION_STR);
 
+	const QString Connections = lcGetPiecesLibrary()->HasConnectionLibrary() ? tr("Connection Library: Installed\n\n") : tr("Connection Library: Not installed (shadow.bin), most pieces don't have all of their connections\n\n");
+
 	const QString VersionFormat = tr("OpenGL Version %1 (GLSL %2)\n%3 - %4\n\n");
 	const QString GLVersion(reinterpret_cast<const char*>(Functions->glGetString(GL_VERSION)));
 	const QString ShaderVersion(reinterpret_cast<const char*>(Functions->glGetString(GL_SHADING_LANGUAGE_VERSION)));
@@ -59,7 +63,7 @@ lcAboutDialog::lcAboutDialog(QWidget* Parent)
 
 	const QString Extensions = ExtensionsFormat.arg(VertexBuffers, Framebuffers, BlendFuncSeparate, Anisotropic);
 
-	ui->info->setText(QtVersion + Version + Buffers + Extensions);
+	ui->info->setText(QtVersion + Connections + Version + Buffers + Extensions);
 }
 
 lcAboutDialog::~lcAboutDialog()

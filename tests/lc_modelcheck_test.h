@@ -24,4 +24,5 @@ private slots:
 	void CheckModelPartLimit();
 	void CheckModelCrowded();
 	void CheckModelTimeLimit();
+	void CheckModelConnectionLibrary();
 };

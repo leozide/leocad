@@ -784,6 +784,7 @@ void lcPiecesLibrary::LoadConnectionArchive()
 	mArchiveCheckSum.ConnectionEntryCount = 0;
 	mConnectionArchiveEntries.clear();
 	mConnectionZipFile.reset();
+	mHasConnectionLibrary = false;
 
 	const QString ConnectionFileNames[] =
 	{
@@ -827,6 +828,7 @@ void lcPiecesLibrary::LoadConnectionArchive()
 		mArchiveCheckSum.ConnectionCrc = static_cast<quint32>(ConnectionCrc);
 		mArchiveCheckSum.ConnectionEntryCount = static_cast<quint32>(mConnectionArchiveEntries.size());
 		mConnectionZipFile = std::move(ConnectionZipFile);
+		mHasConnectionLibrary = &ConnectionFileName == std::begin(ConnectionFileNames);
 
 		break;
 	}

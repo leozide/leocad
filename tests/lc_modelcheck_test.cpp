@@ -5,6 +5,7 @@
 #include "lc_connectiongraph.h"
 #include "lc_piecedata.h"
 #include "lc_placement.h"
+#include "lc_testlibrary.h"
 #include "piece.h"
 #include <random>
 
@@ -685,4 +686,35 @@ void lcModelCheckTests::CheckModelTimeLimit()
 	const QJsonObject Complete = lcFastCommands(100000).CallTool("check_model", QJsonObject()).Data.toObject();
 	QCOMPARE(Complete["complete"], QJsonValue(true));
 	QVERIFY(Complete["overlap_count"].toInt() >= 2500);
+}
+
+void lcModelCheckTests::CheckModelConnectionLibrary()
+{
+	// The built-in parts have no connection library.
+	{
+		lcMcpTestWindow Test;
+		QVERIFY(Test.Load("0 FILE main.ldr\n" + lcCheckLine("3001.dat", 0, -24, 0)));
+		QVERIFY(!Test.Test.Library->HasConnectionLibrary());
+
+		lcMcpToolResult Result = Test.Call("check_model");
+		QCOMPARE(Result.Data.toObject()["connection_library"], QJsonValue(false));
+		QCOMPARE(Result.Data.toObject()["warnings"].toArray().size(), 0);
+
+		// It only matters if something isn't known to be held.
+		MCP_VERIFY(Test.Edit({ QJsonObject{ { "op", "add" }, { "part", "3020.dat" }, { "color", 4 }, { "position", QJsonArray{ 0, -32, 0 } } } }));
+		Result = Test.Call("check_model");
+		QCOMPARE(Result.Data.toObject()["hold_not_checked"].toInt(), 1);
+		QVERIFY2(Result.Text.contains("the connection library (shadow.bin) isn't installed"), qPrintable(Result.Text));
+	}
+
+	const QByteArray Part = "0 Brick\n3 16 0 0 0 1 0 0 0 1 0\n";
+
+	for (bool Installed : { false, true })
+	{
+		lcTestLibrary Test;
+		const std::map<QByteArray, QByteArray> Connections = { { "parts/3001.dat", "0 !LDCAD SNAP_CYL [secs=R 6 4]\n" } };
+
+		QVERIFY(Test.Load({ { "parts/3001.dat", Part } }, Installed ? Connections : std::map<QByteArray, QByteArray>()));
+		QCOMPARE(Test.Library->HasConnectionLibrary(), Installed);
+	}
 }

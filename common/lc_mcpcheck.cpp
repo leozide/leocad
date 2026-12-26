@@ -1,4 +1,6 @@
 #include "lc_global.h"
+#include "lc_application.h"
+#include "lc_library.h"
 #include "lc_mcpcommands.h"
 #include "lc_mcphelpers.h"
 #include "lc_modelcheck.h"
@@ -172,6 +174,12 @@ lcMcpToolResult lcMcpCommands::CheckModel(const QJsonObject& Arguments)
 	Data.insert(QLatin1String("parts_without_connection_data"), QJsonArray::fromStringList(WithoutData));
 
 	QStringList Warnings;
+	const bool HasConnectionLibrary = lcGetPiecesLibrary()->HasConnectionLibrary();
+
+	Data.insert(QLatin1String("connection_library"), HasConnectionLibrary);
+
+	if (!HasConnectionLibrary && Check.GetHoldCount(lcModelCheck::lcHold::Held) != Check.GetPartCount())
+		Warnings.append(QLatin1String("the connection library (shadow.bin) isn't installed next to the parts library, so LeoCAD doesn't know what most parts connect to. Tell the user that it's needed to find out if parts are held, it comes with the LeoCAD packages."));
 
 	if (!WithoutData.isEmpty())
 		Warnings.append(QString::fromLatin1("there is no data for the places that studs connect to in %1 types of parts: %2").arg(QString::number(Check.GetPartsWithoutData().size()), WithoutData.join(QLatin1String(", "))));

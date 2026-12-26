@@ -125,6 +125,13 @@ public:
 		return mOfficialPieceCount;
 	}
 
+	// False if there is no shadow.bin file next to the library. The connections that come with LeoCAD are used then, which only have
+	// some of the studs and don't know the lower side of most parts.
+	bool HasConnectionLibrary() const
+	{
+		return mHasConnectionLibrary;
+	}
+
 	// Reloads the configured colors and updates the loading mesh.
 	void LoadColors();
 
@@ -399,6 +406,7 @@ protected:
 	std::map<QString, quint32> mConnectionArchiveEntries;
 	std::vector<std::unique_ptr<lcLibrarySource>> mSources;
 	bool mHasUnofficial;
+	bool mHasConnectionLibrary = false;
 	bool mReplacingLibrary = false;
 
 	// Captured before unofficial additions/overrides; custom libraries skip update checks.

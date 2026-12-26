@@ -63,6 +63,7 @@ protected:
 	void AddSkippedEntries();
 
 	static bool GetLine(const QByteArray& Text, int& Position, QByteArray& Line);
+	static QByteArray GetCommand(const QByteArray& Line, int Position, int* SecondWord = nullptr);
 	static bool GetReference(const QByteArray& Text, int& Position, QByteArray& Place, QByteArray& Name);
 	static QString NormalizeName(const QString& Name);
 	static QString MakePartId(const QByteArray& Name);
@@ -277,6 +278,50 @@ bool lcStudioReader::GetLine(const QByteArray& Text, int& Position, QByteArray& 
 	return true;
 }
 
+// Returns the first words of a line with single spaces between them, and where the second one begins. LeoCAD splits lines at all spaces of Unicode, and there can be any number of them.
+QByteArray lcStudioReader::GetCommand(const QByteArray& Line, int Position, int* SecondWord)
+{
+	constexpr int MaxLength = 64;
+	QByteArray Command;
+	bool HasSpace = false;
+
+	const auto GetSpaceSize = [&Line](int Index)
+	{
+		const unsigned char First = static_cast<unsigned char>(Line.at(Index));
+
+		if (First < 128)
+			return isspace(First) ? 1 : 0;
+
+		const int Size = First < 0xe0 ? 2 : 3;
+		const QString Character = QString::fromUtf8(Line.constData() + Index, std::min(Size, static_cast<int>(Line.size()) - Index));
+
+		return Character.size() == 1 && Character.at(0).isSpace() ? Size : 0;
+	};
+
+	while (Position < Line.size() && Command.size() < MaxLength)
+	{
+		if (const int SpaceSize = GetSpaceSize(Position))
+		{
+			HasSpace = true;
+			Position += SpaceSize;
+			continue;
+		}
+
+		if (HasSpace && !Command.isEmpty())
+		{
+			if (SecondWord && !Command.contains(' '))
+				*SecondWord = Position;
+
+			Command += ' ';
+		}
+
+		HasSpace = false;
+		Command += Line.at(Position++);
+	}
+
+	return Command;
+}
+
 // Returns the models of an LDraw document, without its embedded data. They are only valid as long as the document.
 lcResult<std::vector<lcStudioReader::Block>> lcStudioReader::SplitModels(const QByteArray& Text, const QString& FirstName, bool ReportData)
 {
@@ -306,11 +351,13 @@ lcResult<std::vector<lcStudioReader::Block>> lcStudioReader::SplitModels(const Q
 
 		if (First < End && Text[First] == '0')
 		{
-			const QByteArray Line = Text.mid(First, std::min(End - First, 1024)).simplified();
-			const bool IsFile = Line.startsWith("0 FILE ");
-			const bool IsData = Line.startsWith("0 !DATA ");
+			const QByteArray Line = QByteArray::fromRawData(Text.constData() + First + 1, End - First - 1);
+			int NameBegin = 0;
+			const QByteArray Command = GetCommand(Line, 0, &NameBegin);
+			const bool IsFile = Command.startsWith("FILE ");
+			const bool IsData = Command.startsWith("!DATA ");
 
-			if (IsFile || IsData || Line == "0 NOFILE")
+			if (IsFile || IsData || Command == "NOFILE" || Command.startsWith("NOFILE "))
 			{
 				FinishModel(Begin);
 
@@ -324,10 +371,10 @@ lcResult<std::vector<lcStudioReader::Block>> lcStudioReader::SplitModels(const Q
 					return lcUnexpected(tr("The file has more than %1 models.").arg(LC_STUDIO_MAX_MODELS));
 
 				if (IsFile)
-					Blocks.push_back(Block{ QString::fromUtf8(Text.mid(First, End - First).trimmed().mid(1).trimmed().mid(4).trimmed()), QByteArray() });
+					Blocks.push_back(Block{ QString::fromUtf8(Line.mid(NameBegin)).trimmed(), QByteArray() });
 
 				if (IsData && ReportData)
-					AddName(mReport.SkippedBlocks, QString::fromUtf8(Line.mid(8)));
+					AddName(mReport.SkippedBlocks, QString::fromUtf8(Line.mid(NameBegin, LC_PIECE_NAME_LEN * 4)).trimmed());
 
 				InModel = IsFile;
 				ModelBegin = End;
@@ -681,7 +728,7 @@ lcResult<QByteArray> lcStudioReader::ConvertModel(const QByteArray& Text, bool I
 			while (CommandBegin < Line.size() && (Line.at(CommandBegin) <= 32 || Line.at(CommandBegin) >= 127))
 				CommandBegin++;
 
-			const QByteArray Command = Line.mid(CommandBegin, 64).simplified();
+			const QByteArray Command = GetCommand(Line, CommandBegin);
 
 			if (Command.startsWith("PE_TEX_"))
 			{
@@ -696,7 +743,13 @@ lcResult<QByteArray> lcStudioReader::ConvertModel(const QByteArray& Text, bool I
 				continue;
 			}
 
-			if (Command.startsWith("!LEOCAD MODEL ASSET_SOURCE"))
+			if (Command.startsWith("!LEOCAD MODEL ASSET_SOURCE") || Command.startsWith("!LEOCAD POV_RAY HEADER_INCLUDE_FILE") || Command.startsWith("!LEOCAD POV_RAY FOOTER_INCLUDE_FILE"))
+				continue;
+
+			const QByteArray FileCommand = GetCommand(Line, 1);
+
+			// Without a name these aren't the start of another model, but LeoCAD would ignore the rest of the text.
+			if (FileCommand == "FILE" || FileCommand == "NOFILE" || FileCommand == "!DATA")
 				continue;
 		}
 		else if (Line.at(0) >= '1' && Line.at(0) <= '5')

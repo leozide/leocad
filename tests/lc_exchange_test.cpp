@@ -862,6 +862,30 @@ void lcExchangeTests::StudioEmptyModels()
 	QCOMPARE(lcGetStudioModels(Several.value()), QStringList({ "top.ldr", "empty one.ldr", "inner.ldr" }));
 }
 
+// Commands are found with any number of spaces and with all kinds that LeoCAD knows.
+void lcExchangeTests::StudioCommands()
+{
+	lcExchangeTestProject Test;
+	QVERIFY(Test.Load(""));
+
+	const QByteArray Spaces(2000, ' '), WideSpaces = QByteArray("\xe2\x80\x83").repeated(500), NoBreakSpace("\xc2\xa0");
+	const QByteArray Text = "0 Name\n0" + Spaces + "!LEOCAD MODEL ASSET_SOURCE DIRECTORY /tmp\n0 !LEOCAD" + Spaces + "MODEL ASSET_SOURCE DIRECTORY /tmp\n0 !LEOCAD MODEL\t \t" + WideSpaces + "ASSET_SOURCE DIRECTORY /tmp\n" +
+		"0" + NoBreakSpace + "!LEOCAD" + NoBreakSpace + "MODEL ASSET_SOURCE DIRECTORY /tmp\n0 !LEOCAD POV_RAY " + Spaces + "HEADER_INCLUDE_FILE /etc/hostname\n0" + Spaces + "!TEXMAP START PLANAR 0 0 0 0 0 0 0 0 0 x.png\n" +
+		lcExchangeLine(4, "3001.dat") + "0 !LEOCAD MODEL AUTHOR Me\n0 FILE\n0 STEP\n0 \xc3\xa4""FILE x\n" +
+		"0" + Spaces + "FILE" + Spaces + "second  one.ldr\n" + lcExchangeLine(4, "3001.dat") + "0" + WideSpaces + "FILE" + NoBreakSpace + "third\n" + lcExchangeLine(4, "3001.dat") + "0 !DATA" + Spaces + "a.png\n0 !: AAAA\n";
+
+	const lcResult<lcStudioDocument> Document = lcReadStudioFiles({ { "model.ldr", "0 FILE top\n" + Text } });
+	const QByteArray Part = QByteArray(lcExchangeLine(4, "3001.dat")).replace("\n", "\r\n");
+
+	QVERIFY(Document);
+	QCOMPARE(lcGetStudioModels(Document.value()), QStringList({ "top.ldr", "second  one.ldr", "third.ldr" }));
+	QCOMPARE(Document.value().Models[0].second, "0 Name\r\n" + Part + "0 !LEOCAD MODEL AUTHOR Me\r\n0 STEP\r\n0 \xc3\xa4""FILE x\r\n");
+	QCOMPARE(Document.value().Models[1].second, Part);
+	QCOMPARE(Document.value().Models[2].second, Part);
+	QCOMPARE(Document.value().Report.SkippedBlocks, QStringList({ "a.png" }));
+	QCOMPARE(Document.value().Report.SkippedTextureLines, 1);
+}
+
 // Names that are only different in upper and lower case are the same in LeoCAD, but not in the file.
 void lcExchangeTests::StudioNamesCase()
 {

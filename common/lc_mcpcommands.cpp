@@ -57,6 +57,14 @@ lcMcpCommands::lcMcpCommands()
 		}, QJsonArray{ "part" }),
 		false, false, &lcMcpCommands::GetPart });
 
+	mCommands.push_back(lcMcpCommand{ "find_sets", "Find sets",
+		"Find LEGO sets that contain a part, in the notes of the parts library. They mostly have printed parts, stickers and rare parts, and are never complete. There is nothing about ordinary bricks: no result doesn't mean that the part isn't in any set. Works offline.",
+		lcMcpMakeSchema(QJsonObject{
+			{ "part", QJsonObject{ { "type", "string" }, { "maxLength", LC_PIECE_NAME_LEN - 1 }, { "description", "Part file name, for example 3626bp01.dat." } } },
+			{ "limit", QJsonObject{ { "type", "integer" }, { "minimum", 1 }, { "maximum", LC_MCP_SETS_MAX_LIMIT }, { "description", QString::fromLatin1("Maximum number of sets to return. Default: %1.").arg(LC_MCP_SETS_DEFAULT_LIMIT) } } }
+		}, QJsonArray{ "part" }),
+		false, false, &lcMcpCommands::FindSets });
+
 	mCommands.push_back(lcMcpCommand{ "list_colors", "List colors",
 		"List the available LDraw colors with their code, name and RGB value.",
 		lcMcpMakeSchema(QJsonObject{

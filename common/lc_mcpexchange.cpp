@@ -1,8 +1,10 @@
 #include "lc_global.h"
 #include "lc_mcpcommands.h"
 #include "lc_mcphelpers.h"
+#include "lc_application.h"
 #include "lc_bricklink.h"
 #include "lc_colors.h"
+#include "lc_library.h"
 #include "lc_piecedata.h"
 
 static std::pair<QString, QString> lcMcpGetIssueText(lcBrickLinkIssueType Type)
@@ -19,7 +21,7 @@ static std::pair<QString, QString> lcMcpGetIssueText(lcBrickLinkIssueType Type)
 		return { QLatin1String("no_number"), QLatin1String("Probably has another number at BrickLink that LeoCAD doesn't know") };
 
 	case lcBrickLinkIssueType::HelperPart:
-		return { QLatin1String("helper_part"), QLatin1String("Only a piece of another part, BrickLink may only have the complete one") };
+		return { QLatin1String("helper_part"), QLatin1String("Only a piece of another part, BrickLink may only have the complete one, or an obsolete part") };
 
 	case lcBrickLinkIssueType::OtherBrand:
 		return { QLatin1String("other_brand"), QLatin1String("Not made by LEGO") };
@@ -99,4 +101,36 @@ void lcMcpAddWantedList(const lcBrickLinkReport& Report, QString& Text, QJsonObj
 		{ "issues", Issues },
 		{ "issue_count", static_cast<double>(Report.Issues.size()) }
 	});
+}
+
+lcMcpToolResult lcMcpCommands::FindSets(const QJsonObject& Arguments)
+{
+	const QString Name = Arguments.value(QLatin1String("part")).toString().trimmed();
+	const int Limit = Arguments.value(QLatin1String("limit")).toInt(LC_MCP_SETS_DEFAULT_LIMIT);
+	const lcPieceDataRef PieceData(lcMcpFindPieceData(Name, lcGetActiveProject()));
+
+	if (!PieceData)
+		return lcMcpToolResult::Error(QString::fromLatin1("Unknown part '%1', use search_parts to find a part.").arg(Name));
+
+	if (!PieceData->IsLibraryPiece())
+		return lcMcpToolResult::Error(QString::fromLatin1("'%1' is not in the parts library, so no set has it.").arg(Name));
+
+	const QString Part = QString::fromLatin1(PieceData->mFileName);
+	const QStringList Sets = lcGetPiecesLibrary()->FindPartSets(PieceData.Get());
+	const QStringList Results = Sets.mid(0, Limit);
+	QString Text = Part + QLatin1String(" | ") + QString::fromLatin1(PieceData->m_strDescription) + QLatin1Char('\n');
+	QJsonArray Array;
+
+	for (const QString& Set : Results)
+		Array.append(QJsonObject{ { "set", Set } });
+
+	if (Sets.isEmpty())
+		Text += QLatin1String("The parts library has no notes about the sets of this part. This doesn't mean that there are none: it only has them for some parts, mostly for printed ones and stickers, and not for ordinary bricks.\n");
+	else
+	{
+		Text += QString::fromLatin1("Sets, %1 of %2: ").arg(QString::number(Results.size()), QString::number(Sets.size())) + Results.join(QLatin1String(", ")) + QLatin1Char('\n');
+		Text += QLatin1String("These are the notes in the parts library, there can be more sets with this part.\n");
+	}
+
+	return lcMcpToolResult::Success(Text, QJsonObject{ { "part", Part }, { "total", static_cast<double>(Sets.size()) }, { "complete", false }, { "source", "library_keywords" }, { "catalog_date", QJsonValue() }, { "sets", Array } });
 }

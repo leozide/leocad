@@ -8,6 +8,7 @@
 #include "lc_file.h"
 #include "lc_mcphelpers.h"
 #include "lc_model.h"
+#include "lc_partsetsdialog.h"
 #include "lc_piecedata.h"
 #include "piece.h"
 #include "lc_zipfile.h"
@@ -517,6 +518,66 @@ void lcExchangeTests::BrickLinkDialog()
 	Tree->clearSelection();
 	Tree->topLevelItem(1)->setSelected(true);
 	QVERIFY(IsSelected({ 1, 2 }));
+}
+
+static std::map<QByteArray, QByteArray> lcMakeSetsLibrary()
+{
+	std::map<QByteArray, QByteArray> Files = lcMakeExchangeLibrary();
+
+	Files["parts/3626p01.dat"] = lcMakeExchangePart("~Moved to 3626bp01\n0 !KEYWORDS set 42, set 1066");
+	Files["parts/1.dat"] = lcMakeExchangePart("~Moved to 2");
+	Files["parts/2.dat"] = lcMakeExchangePart("~Moved to 1");
+
+	return Files;
+}
+
+void lcExchangeTests::FindSets()
+{
+	lcExchangeTestProject Test;
+	QVERIFY(Test.Load("0 FILE main.ldr\n" + lcExchangeLine(4, "3001.dat") + "0 FILE sub.ldr\n" + lcExchangeLine(4, "3001.dat"), lcMakeSetsLibrary()));
+
+	const auto GetSets = [&Test](const char* Part)
+	{
+		return lcGetPiecesLibrary()->FindPartSets(Test.Library.Library->FindPieceData(Part, nullptr));
+	};
+
+	QCOMPARE(GetSets("3626bp01.dat"), QStringList({ "1066", "1589", "7720" }));
+	QCOMPARE(GetSets("3626p01.dat"), QStringList({ "42", "1066", "1589", "7720" })); // Also the ones of its new number.
+	QCOMPARE(GetSets("3001.dat"), QStringList());
+	QCOMPARE(GetSets("1.dat"), QStringList());
+
+	const lcMcpToolResult Found = Test.Call("find_sets", { { "part", "3626bp01.dat" }, { "limit", 2 } });
+	QVERIFY2(Found.Ok, qPrintable(Found.Text));
+	QCOMPARE(Found.Data.toObject(), QJsonObject({ { "part", "3626bp01.dat" }, { "total", 3 }, { "complete", false }, { "source", "library_keywords" }, { "catalog_date", QJsonValue() },
+		{ "sets", QJsonArray{ QJsonObject{ { "set", "1066" } }, QJsonObject{ { "set", "1589" } } } } }));
+	QVERIFY2(Found.Text.contains("2 of 3: 1066, 1589"), qPrintable(Found.Text));
+
+	// Nothing is known about ordinary bricks, which must not look like they are in no set.
+	const lcMcpToolResult Unknown = Test.Call("find_sets", { { "part", "3001.dat" } });
+	QVERIFY(Unknown.Ok);
+	QCOMPARE(Unknown.Data.toObject()["total"].toInt(), 0);
+	QCOMPARE(Unknown.Data.toObject()["complete"], QJsonValue(false));
+	QVERIFY2(Unknown.Text.contains("doesn't mean that there are none"), qPrintable(Unknown.Text));
+
+	MCP_ERROR(Test.Call("find_sets", { { "part", "missing.dat" } }), "Unknown part");
+	MCP_ERROR(Test.Call("find_sets", { { "part", "sub.ldr" } }), "not in the parts library");
+	MCP_ERROR(Test.Call("find_sets", { { "part", "3001.dat" }, { "limit", 0 } }), "limit");
+}
+
+void lcExchangeTests::FindSetsDialog()
+{
+	lcExchangeTestProject Test;
+	QVERIFY(Test.Load(lcExchangeLine(4, "3001.dat"), lcMakeSetsLibrary()));
+
+	const auto GetNote = [&Test](const char* Part, int Rows)
+	{
+		lcPartSetsDialog Dialog(nullptr, Test.Library.Library->FindPieceData(Part, nullptr));
+
+		return Dialog.findChild<QListWidget*>("sets")->count() == Rows ? Dialog.findChild<QLabel*>("note")->text() : QString();
+	};
+
+	QVERIFY(GetNote("3626bp01.dat", 3).contains("not complete"));
+	QVERIFY(GetNote("3001.dat", 0).contains("doesn't mean that there are none"));
 }
 
 void lcExchangeTests::BrickLinkExportEmpty()

@@ -118,6 +118,7 @@ of a `library.bin` to `args`, or set the `LEOCAD_LIB` environment variable.
 |---|---|---|
 | `search_parts` | Search the parts library by description, file name or category. | |
 | `get_part` | Description, size and bounding box of a part or submodel. | |
+| `find_sets` | Sets that contain a part, as far as the parts library knows them. | |
 | `list_colors` | LDraw colors with their code, name and RGB value. | |
 | `get_project` | File name and state of the project, active model and current step. | |
 | `list_models` | The models in the project. | |
@@ -186,12 +187,18 @@ The `type` says what is wrong. The ones with the `level` `error` are not in the 
 - `missing_part` (error): the parts library doesn't have it.
 - `custom_part` (error): it's drawn in the project.
 - `no_number` (warning): probably has another number at BrickLink: a print, a sticker, or a part with a number that LDraw made up, such as `u9328`.
-- `helper_part` (warning): only a piece of another part, BrickLink may only have the complete one.
+- `helper_part` (warning): only a piece of another part, BrickLink may only have the complete one, or an obsolete part.
 - `other_brand` (warning): not made by LEGO.
 - `no_color` (warning): in the list without a color, because LeoCAD doesn't know its number at BrickLink. Use another color, see `list_colors`.
 - `sticker` (info): in the list as the complete sheet of stickers, without a color.
 
 Nothing checks if a part was ever made in its color, so `color_history_checked` is always `false`. No tool connects to BrickLink.
+
+### Finding sets
+
+`find_sets` returns the numbers of sets that contain a part. They come from the notes in the parts library, which about half of its parts have: mostly printed ones,
+stickers and rare parts. **It doesn't know the sets of ordinary bricks**, and the numbers are never complete, so `complete` is always `false`, and
+a `total` of 0 only means that there are no notes. See [exchange.md](exchange.md#finding-sets-with-a-part).
 
 ### Checking a model
 

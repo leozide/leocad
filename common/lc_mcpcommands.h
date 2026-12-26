@@ -72,6 +72,7 @@ protected:
 
 	lcMcpToolResult SearchParts(const QJsonObject& Arguments);
 	lcMcpToolResult GetPart(const QJsonObject& Arguments);
+	lcMcpToolResult FindSets(const QJsonObject& Arguments);
 	lcMcpToolResult ListColors(const QJsonObject& Arguments);
 	lcMcpToolResult GetProject(const QJsonObject& Arguments);
 	lcMcpToolResult ListModels(const QJsonObject& Arguments);

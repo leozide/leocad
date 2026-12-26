@@ -20,6 +20,7 @@
 #include "lc_arraydialog.h"
 #include "lc_minifigdialog.h"
 #include "lc_mirrordialog.h"
+#include "lc_partsetsdialog.h"
 #include "lc_groupdialog.h"
 #include "lc_editgroupsdialog.h"
 #include "lc_qpropertiesdialog.h"
@@ -6972,6 +6973,25 @@ void lcModel::ShowMirrorDialog()
 	QGuiApplication::restoreOverrideCursor();
 
 	ShowMirrorResult(Result);
+}
+
+void lcModel::ShowPartSetsDialog()
+{
+	const lcObject* const Focus = GetFocusObject();
+	const lcPiece* Piece = Focus && Focus->IsPiece() ? static_cast<const lcPiece*>(Focus) : nullptr;
+
+	for (size_t PieceIndex = 0; !Piece && PieceIndex < mPieces.size(); PieceIndex++)
+		if (mPieces[PieceIndex]->IsSelected())
+			Piece = mPieces[PieceIndex].get();
+
+	if (!Piece)
+	{
+		QMessageBox::information(gMainWindow, tr("Find Sets"), tr("No pieces selected."));
+		return;
+	}
+
+	lcPartSetsDialog Dialog(gMainWindow, Piece->mPieceData.Get());
+	Dialog.exec();
 }
 
 void lcModel::ShowMirrorResult(const lcMirrorResult& Result)

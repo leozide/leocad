@@ -600,6 +600,7 @@ public:
 	void ShowPropertiesDialog();
 	void ShowArrayDialog();
 	void ShowMirrorDialog();
+	void ShowPartSetsDialog();
 	void ShowMinifigDialog();
 	void UpdateInterface();
 

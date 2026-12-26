@@ -562,6 +562,7 @@ void lcView::ShowContextMenu() const
 	Popup->addAction(Actions[LC_PIECE_VIEW_SELECTED_MODEL]);
 	Popup->addAction(Actions[LC_PIECE_INLINE_SELECTED_MODELS]);
 	Popup->addAction(Actions[LC_PIECE_MOVE_SELECTION_TO_MODEL]);
+	Popup->addAction(Actions[LC_PIECE_FIND_SETS]);
 
 	Popup->addSeparator();
 

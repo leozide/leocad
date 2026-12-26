@@ -338,6 +338,7 @@ public slots:
 	void AddToPalette();
 	void RemoveFromPalette();
 	void OpenSubmodel();
+	void ShowPartSetsDialog();
 	void DockLocationChanged(Qt::DockWidgetArea Area);
 
 protected slots:

@@ -179,6 +179,34 @@ const lcPartKeywords& lcPiecesLibrary::GetPartKeywords(const lcPieceData* PieceD
 	return KeywordsIt->second;
 }
 
+const lcPieceData* lcPiecesLibrary::FindMovedPart(const lcPieceData* PieceData)
+{
+	static const QRegularExpression Moved(QLatin1String("^~Moved to (\\S+)$"), QRegularExpression::CaseInsensitiveOption);
+
+	if (!PieceData->IsLibraryPiece())
+		return nullptr;
+
+	const QRegularExpressionMatch Match = Moved.match(QString::fromLatin1(PieceData->m_strDescription).simplified());
+
+	return Match.hasMatch() ? FindPieceData((Match.captured(1) + QLatin1String(".dat")).toLatin1().constData(), nullptr) : nullptr;
+}
+
+QStringList lcPiecesLibrary::FindPartSets(const lcPieceData* PieceData)
+{
+	constexpr int MaxMoves = 5;
+	QStringList Sets;
+
+	for (int MoveIndex = 0; PieceData && MoveIndex < MaxMoves; MoveIndex++)
+	{
+		Sets += GetPartKeywords(PieceData).Sets;
+		PieceData = FindMovedPart(PieceData);
+	}
+
+	Sets.removeDuplicates();
+
+	return Sets;
+}
+
 void lcPiecesLibrary::RemoveTemporaryPieceData()
 {
 	mPieceManager->RemoveTemporaryPieceData();

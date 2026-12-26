@@ -24,6 +24,8 @@ private slots:
 	void BrickLinkToolsLimits();
 	void BrickLinkDialog();
 	void BrickLinkExportEmpty();
+	void FindSets();
+	void FindSetsDialog();
 	void BrickLinkExportError();
 	void BrickLinkLibrary();
 	void BrickLinkLibraryModels();

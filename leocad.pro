@@ -281,6 +281,7 @@ SOURCES += \
 	common/lc_partpalettedialog.cpp \
 	common/lc_partselectionpopup.cpp \
 	common/lc_partselectionwidget.cpp \
+	common/lc_partsetsdialog.cpp \
 	common/lc_piecedata.cpp \
 	common/lc_piecelist.cpp \
 	common/lc_piecemanager.cpp \
@@ -391,6 +392,7 @@ HEADERS += \
 	common/lc_partpalettedialog.h \
 	common/lc_partselectionpopup.h \
 	common/lc_partselectionwidget.h \
+	common/lc_partsetsdialog.h \
 	common/lc_piecedata.h \
 	common/lc_piecelist.h \
 	common/lc_piecemanager.h \
@@ -441,6 +443,7 @@ FORMS += \
 	common/lc_minifigdialog.ui \
 	common/lc_bricklinkdialog.ui \
 	common/lc_mirrordialog.ui \
+	common/lc_partsetsdialog.ui \
 	common/lc_modellistdialog.ui \
 	common/lc_pagesetupdialog.ui \
 	common/lc_partpalettedialog.ui \

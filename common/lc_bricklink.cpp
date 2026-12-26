@@ -32,18 +32,6 @@ static QString lcGetPartNumber(const lcPieceData* PieceData)
 	return FileName.left(FileName.lastIndexOf(QLatin1Char('.')));
 }
 
-// Returns the part that has the shape of a part that was moved, or null.
-static const lcPieceData* lcGetMovedPart(const lcPieceData* PieceData)
-{
-	static const QRegularExpression Moved(QLatin1String("^~Moved to (\\S+)$"), QRegularExpression::CaseInsensitiveOption);
-	const QRegularExpressionMatch Match = Moved.match(QString::fromLatin1(PieceData->m_strDescription).simplified());
-
-	if (!PieceData->IsLibraryPiece() || !Match.hasMatch())
-		return nullptr;
-
-	return lcGetPiecesLibrary()->FindPieceData((Match.captured(1) + QLatin1String(".dat")).toLatin1().constData(), nullptr);
-}
-
 QString lcBrickLinkMapping::FindPart(const lcPieceData* PieceData) const
 {
 	const QString Number = lcGetPartNumber(PieceData);
@@ -69,7 +57,7 @@ lcBrickLinkPart lcBrickLinkMapping::GetPart(const lcPieceData* PieceData) const
 		if (!Id.isEmpty())
 			return lcBrickLinkPart{ Id, true };
 
-		Part = lcGetMovedPart(Part);
+		Part = lcGetPiecesLibrary()->FindMovedPart(Part);
 	}
 
 	return lcBrickLinkPart{ lcGetPartNumber(PieceData), false };
@@ -288,7 +276,7 @@ lcBrickLinkReport lcCheckBrickLink(const lcModel* Model, const lcPartColorCheck&
 		PartsList[PieceData][ColorIndex] = Count;
 
 		const lcBrickLinkPart Part = Mapping.GetPart(PieceData);
-		const bool Moved = lcGetMovedPart(PieceData) != nullptr;
+		const bool Moved = lcGetPiecesLibrary()->FindMovedPart(PieceData) != nullptr;
 		const bool Sticker = !strncmp(PieceData->m_strDescription, "Sticker", 7);
 		const char* const Name = PieceData->mFileName;
 

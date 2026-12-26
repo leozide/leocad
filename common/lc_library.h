@@ -140,6 +140,12 @@ public:
 	// Returns the numbers of other catalogs that the header of a library part has. Reads the file the first time, and remembers the result until the library is replaced.
 	const lcPartKeywords& GetPartKeywords(const lcPieceData* PieceData);
 
+	// Returns the part that has the shape of a part that was moved to another number, or null.
+	const lcPieceData* FindMovedPart(const lcPieceData* PieceData);
+
+	// Returns the numbers of the sets that are in the keywords of a part. They are never complete, and most ordinary parts have none.
+	QStringList FindPartSets(const lcPieceData* PieceData);
+
 	// Reloads the configured colors and updates the loading mesh.
 	void LoadColors();
 

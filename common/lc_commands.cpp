@@ -1644,6 +1644,14 @@ const lcCommand gCommands[] =
 		QT_TRANSLATE_NOOP("WhatsThis", "<p><b>Mirror</b></p><p>Flip the selected pieces left to right, front to back, or upside down. Parts that have a left and a right version are replaced with the other one. Keep the original pieces to build the other half of a symmetric model.</p>"),
 		"Ctrl+M"
 	},
+	// LC_PIECE_FIND_SETS
+	{
+		QT_TRANSLATE_NOOP("Action", "Piece.FindSets"),
+		QT_TRANSLATE_NOOP("Menu", "Find Sets with This Part..."),
+		QT_TRANSLATE_NOOP("Status", "Show the sets that the parts library knows for the selected part"),
+		QT_TRANSLATE_NOOP("WhatsThis", "<p><b>Find Sets with This Part</b></p><p>Show the numbers of LEGO sets that contain the selected part. They come from the notes in the parts library, which mostly has them for printed parts and stickers, and not for ordinary bricks.</p>"),
+		""
+	},
 	// LC_PIECE_VIEW_SELECTED_MODEL
 	{
 		QT_TRANSLATE_NOOP("Action", "Piece.ViewSelectedModel"),

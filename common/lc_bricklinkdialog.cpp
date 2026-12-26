@@ -23,7 +23,7 @@ lcBrickLinkDialog::lcBrickLinkDialog(QWidget* Parent, const lcBrickLinkReport& R
 
 	SelectButton->setEnabled(!GetSelectedPieces().empty());
 	ui->summary->setText(Report.Items.empty() ? tr("None of the parts can be ordered at BrickLink.") : tr("Some of the parts can't be ordered at BrickLink as they are."));
-	ui->unconfirmed->setText(tr("%n item(s) in the list have the LDraw number, because LeoCAD doesn't know if BrickLink uses another one. For ordinary parts both are nearly always the same.", nullptr, Report.Unconfirmed));
+	ui->unconfirmed->setText(tr("%n items in the list have the LDraw number, because LeoCAD doesn't know if BrickLink uses another one. For ordinary parts both are nearly always the same.", nullptr, Report.Unconfirmed));
 	ui->unconfirmed->setVisible(Report.Unconfirmed != 0);
 }
 
@@ -48,7 +48,7 @@ void lcBrickLinkDialog::AddIssues()
 			return tr("Probably has another number at BrickLink");
 
 		case lcBrickLinkIssueType::HelperPart:
-			return tr("Only a piece of another part");
+			return tr("Only a piece of another part, or an obsolete one");
 
 		case lcBrickLinkIssueType::OtherBrand:
 			return tr("Not made by LEGO");

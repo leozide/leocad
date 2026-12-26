@@ -46,7 +46,7 @@ If some parts can't be ordered as they are, LeoCAD shows them before the file is
 
 - *Not exported*: the parts library doesn't have the part, or it's drawn in the project.
 - *Probably has another number at BrickLink*: a print, a sticker, or a part with a number that LDraw made up, and nothing says which number BrickLink has.
-- *Only a piece of another part*: BrickLink may only have the complete one, for example a motor instead of the half of its case.
+- *Only a piece of another part, or an obsolete one*: BrickLink may only have the complete one, for example a motor instead of the half of its case.
 - *Not made by LEGO*.
 - *Exported without a color*.
 
@@ -56,3 +56,12 @@ of all rows, so that you can change their color or replace them. If the parts ar
 LeoCAD doesn't know if a part was ever made in its color.
 
 MCP clients can use `export` with the format `bricklink`, and `get_parts_list` with `check`, see [mcp.md](mcp.md#ordering-the-parts).
+
+## Finding sets with a part
+
+*Piece > Find Sets with This Part...* shows the numbers of LEGO sets that contain the selected part. The command is also in the context menus of the 3D view and of the parts list.
+
+The numbers come from the notes that the authors of the parts library wrote. About half of the parts have some, mostly printed parts, stickers and parts of only a few sets.
+**There is nothing about ordinary bricks and plates**, and a list is never complete: if LeoCAD shows no sets, there can still be many.
+
+LeoCAD doesn't use the internet for this. MCP clients can use `find_sets`, see [mcp.md](mcp.md#finding-sets).

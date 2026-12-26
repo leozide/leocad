@@ -1,5 +1,6 @@
 #include "lc_global.h"
 #include "lc_partselectionwidget.h"
+#include "lc_partsetsdialog.h"
 #include "lc_partpalettedialog.h"
 #include "lc_profile.h"
 #include "lc_application.h"
@@ -694,6 +695,12 @@ void lcPartSelectionListView::CustomContextMenuRequested(QPoint Pos)
 	{
 		Menu->addSeparator();
 		Menu->addAction(tr("Open Submodel"), mPartSelectionWidget, &lcPartSelectionWidget::OpenSubmodel);
+	}
+
+	if (mContextPieceData && mContextPieceData->IsLibraryPiece())
+	{
+		Menu->addSeparator();
+		Menu->addAction(tr("Find Sets with This Part..."), mPartSelectionWidget, &lcPartSelectionWidget::ShowPartSetsDialog);
 	}
 
 	Menu->exec(viewport()->mapToGlobal(Pos));
@@ -1629,6 +1636,15 @@ void lcPartSelectionWidget::OpenSubmodel()
 	lcModel* Model = PieceData->GetModel();
 
 	lcGetActiveProject()->SetActiveModel(Model, true);
+}
+
+void lcPartSelectionWidget::ShowPartSetsDialog()
+{
+	if (const lcPieceData* const PieceData = mPartsWidget->GetContextInfo())
+	{
+		lcPartSetsDialog Dialog(this, PieceData);
+		Dialog.exec();
+	}
 }
 
 void lcPartSelectionWidget::UpdateInUseCategory()

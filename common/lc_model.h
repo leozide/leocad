@@ -510,7 +510,7 @@ private:
 	bool IsInActiveProject() const;
 	std::vector<lcPieceData*> UpdateReferencedPieceData() const;
 	void UpdateHistoryActions() const;
-	void UpdateHistoryInterface() const;
+	void UpdateHistoryInterface(bool UpdatePartsInUse) const;
 	void UpdateTransformInterface() const;
 	lcContext* PrepareStepImage(const lcView* ActiveView, int Width, int Height, lcCamera& Camera, lcRenderTarget& Target) const;
 	QImage RenderStepImage(lcContext* Context, const lcCamera& Camera, lcRenderTarget& Target, lcStep Step, const lcBackgroundOptions& Background) const;
@@ -593,7 +593,6 @@ private:
 		lcEditMode Mode = lcEditMode::Interactive;
 		std::optional<bool> AddKeysOverride;
 		lcObjectPropertyId ActiveProperty = lcObjectPropertyId::Count;
-		bool PiecesChanged = false;
 	};
 
 	std::optional<PendingEdit> mEdit;

@@ -128,6 +128,7 @@ public:
 	virtual ~lcModelHistoryEdit();
 
 	void SaveEndSelection(const lcModel* Model);
+	bool AffectsPartsInUse() const;
 
 	std::unique_ptr<lcModelHistorySelect> TakeSelection()
 	{

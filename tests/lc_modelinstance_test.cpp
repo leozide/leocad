@@ -221,6 +221,7 @@ private slots:
 	void CommandLineColorValidation_data();
 	void CommandLineColorValidation();
 	void EditGroupThumbnailRollback();
+	void PartsInUseRefresh();
 	void ThumbnailShading();
 	void TranslucentThumbnails_data();
 	void TranslucentThumbnails();
@@ -8696,6 +8697,80 @@ void lcModelInstanceTests::EditGroupThumbnailRollback()
 	QCOMPARE(Restored, Original.toImage());
 	QCOMPARE(Camera->GetName(), QStringLiteral("After"));
 	QVERIFY(!Parent->IsModified());
+}
+
+void lcModelInstanceTests::PartsInUseRefresh()
+{
+	if (!qEnvironmentVariableIsSet("LEOCAD_TEST_NATIVE_INTERFACE"))
+		QSKIP("Set LEOCAD_TEST_NATIVE_INTERFACE=1 with a native display to test thumbnail rendering.");
+
+	QVERIFY(lcContext::InitializeRenderer(true));
+	lcScopedTestProject RestoreProject(gApplication->CreateProject());
+	Project* Document = lcGetActiveProject();
+	lcModel* Model = Document->GetMainModel();
+	QBuffer Buffer;
+	Buffer.setData("1 16 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n"
+	               "1 16 80 0 0 1 0 0 0 1 0 0 0 1 3002.dat\n");
+	QVERIFY(Buffer.open(QIODevice::ReadOnly));
+	Model->LoadLDraw(Buffer, Document);
+	Model->WaitForAssets();
+
+	lcMainWindow Window;
+	Window.CreateWidgets();
+	Window.SetCurrentModelTab(Model, false);
+	lcPartSelectionListView* View = Window.GetPartSelectionWidget()->findChild<lcPartSelectionListView*>();
+	QVERIFY(View);
+	View->SetCategory(lcPartCategoryType::PartsInUse, 0);
+	lcPartSelectionListModel* List = View->GetListModel();
+	QCOMPARE(List->rowCount(), 2);
+	List->SetIconSize(53, 1.0f);
+
+	// Keep the asset alive to query its thumbnail after removing the last instance.
+	const lcPieceDataRef Removed(List->GetPieceData(0));
+	lcPieceData* Kept = List->GetPieceData(1);
+	View->setCurrentIndex(List->index(1, 0));
+	List->RequestThumbnail(0);
+	List->RequestThumbnail(1);
+
+	lcThumbnailManager* Thumbnails = lcGetPiecesLibrary()->GetThumbnailManager();
+	const auto ThumbnailId = [&](lcPieceData* Data)
+	{
+		const auto [Id, Pixmap] = Thumbnails->RequestThumbnail(Data, List->GetColorIndex(), 53, 1.0f);
+		Thumbnails->ReleaseThumbnail(Id);
+		return Id;
+	};
+
+	const lcPartThumbnailId First = ThumbnailId(Removed.Get());
+	const lcPartThumbnailId Second = ThumbnailId(Kept);
+	QSignalSpy Resets(List, &QAbstractItemModel::modelReset);
+	View->UpdateInUseCategory();
+	QCOMPARE(Resets.size(), 0);
+	QCOMPARE(View->GetCurrentPart(), Kept);
+
+	const std::vector<std::unique_ptr<lcPiece>>& Pieces = Model->GetPieces();
+	Model->EraserToolClicked(Pieces[0]->mPieceData.Get() == Removed.Get() ? Pieces[0].get() : Pieces[1].get());
+	QCOMPARE(Resets.size(), 1);
+	QCOMPARE(List->rowCount(), 1);
+	QCOMPARE(List->GetPieceData(0), Kept);
+	QCOMPARE(ThumbnailId(Kept), Second);
+	QVERIFY(ThumbnailId(Removed.Get()) != First);
+
+	Model->UndoAction();
+	QCOMPARE(Resets.size(), 2);
+	QCOMPARE(List->rowCount(), 2);
+	QCOMPARE(List->GetPieceData(0), Removed.Get());
+	QCOMPARE(ThumbnailId(Kept), Second);
+
+	// A batch publishes visibility changes only on commit.
+	QVERIFY(Model->BeginEdit(lcEditMode::Batch, std::nullopt));
+	QVERIFY(Model->SetPieceStep(*Pieces.front(), lcObjectPropertyId::PieceStepHide, 2));
+	QCOMPARE(List->rowCount(), 2);
+	Model->EndEdit("Set hide step");
+	QCOMPARE(List->rowCount(), 1);
+	Model->UndoAction();
+	QCOMPARE(List->rowCount(), 2);
+	Model->RedoAction();
+	QCOMPARE(List->rowCount(), 1);
 }
 
 void lcModelInstanceTests::ThumbnailShading()

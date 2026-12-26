@@ -346,7 +346,7 @@ bool lcModel::IncludesModel(const lcModel* Model) const
 
 		// Another model can commit while this edit is open. Rollback must still be able
 		// to restore every original submodel reference without creating a cycle.
-		if (Current->IsBatchEditActive() && Current->mEdit->PiecesChanged)
+		if (Current->IsBatchEditActive())
 		{
 			for (const lcPieceHistoryState& State : Current->mEdit->History->GetStartPieces())
 				if (Visit(Current->FindHistorySubmodel(State)))
@@ -2153,12 +2153,8 @@ void lcModel::EndEdit(const QString& Description)
 		}
 	}
 
-	const bool PiecesChanged = mEdit->PiecesChanged;
 	mEdit->History->SaveEndState(this);
 	CommitHistory(TakeEditHistory(), Description);
-
-	if (PiecesChanged && gMainWindow && IsInActiveProject())
-		gMainWindow->UpdateInUseCategory();
 }
 
 void lcModel::CancelEdit()
@@ -2193,7 +2189,7 @@ void lcModel::SetModelProperties(const lcModelProperties& ModelProperties)
 	CommitHistory(std::move(ModelHistoryProperties), tr("Change Model Properties"));
 }
 
-void lcModel::UpdateHistoryInterface() const
+void lcModel::UpdateHistoryInterface(bool UpdatePartsInUse) const
 {
 	if (!gMainWindow || !IsInActiveProject())
 		return;
@@ -2205,6 +2201,9 @@ void lcModel::UpdateHistoryInterface() const
 		gMainWindow->UpdateSelectedObjects(true);
 		gMainWindow->UpdateCurrentStep();
 	}
+
+	if (UpdatePartsInUse)
+		gMainWindow->UpdateInUseCategory();
 
 	UpdateAllViews();
 }
@@ -2224,14 +2223,14 @@ void lcModel::RestoreHistory(const lcModelHistory& History, HistoryAction Action
 	else
 		History.LoadStartState(this);
 
-	const bool EditChanged = dynamic_cast<const lcModelHistoryEdit*>(&History) != nullptr;
+	const lcModelHistoryEdit* Edit = dynamic_cast<const lcModelHistoryEdit*>(&History);
 
-	if (EditChanged)
+	if (Edit)
 		UpdateCurrentStep();
 
-	UpdateHistoryInterface();
+	UpdateHistoryInterface(Edit && Edit->AffectsPartsInUse());
 
-	if (!EditChanged)
+	if (!Edit)
 		return;
 
 	if (Action == HistoryAction::Rollback)
@@ -2241,12 +2240,7 @@ void lcModel::RestoreHistory(const lcModelHistory& History, HistoryAction Action
 			lcGetPiecesLibrary()->GetThumbnailManager()->RefreshPieces(UpdateReferencedPieceData());
 	}
 	else
-	{
-		if (gMainWindow && IsInActiveProject())
-			gMainWindow->UpdateInUseCategory();
-
 		UpdateReferencedModels();
-	}
 }
 
 void lcModel::CommitHistory(std::unique_ptr<lcModelHistory> History, const QString& Description)
@@ -2254,7 +2248,8 @@ void lcModel::CommitHistory(std::unique_ptr<lcModelHistory> History, const QStri
 	if (mIsPreview || !History || !History->StateChanged())
 		return;
 
-	const bool EditChanged = dynamic_cast<const lcModelHistoryEdit*>(History.get()) != nullptr;
+	const lcModelHistoryEdit* Edit = dynamic_cast<const lcModelHistoryEdit*>(History.get());
+	const bool UpdatePartsInUse = Edit && Edit->AffectsPartsInUse();
 
 	if (!mUndoHistory.empty() && mUndoHistory.front()->Revision != mSavedHistoryRevision && History->CanMergeWith(mUndoHistory.front()->History.get()))
 	{
@@ -2277,9 +2272,9 @@ void lcModel::CommitHistory(std::unique_ptr<lcModelHistory> History, const QStri
 
 	mRedoHistory.clear();
 	UpdateHistoryActions();
-	UpdateHistoryInterface();
+	UpdateHistoryInterface(UpdatePartsInUse);
 
-	if (EditChanged)
+	if (Edit)
 		UpdateReferencedModels();
 }
 
@@ -2966,9 +2961,6 @@ void lcModel::InsertPieceAt(std::unique_ptr<lcPiece> Piece, size_t PieceIndex)
 
 void lcModel::AddPiece(std::unique_ptr<lcPiece> Piece)
 {
-	if (mEdit)
-		mEdit->PiecesChanged = true;
-
 	const auto Position = std::upper_bound(mPieces.begin(), mPieces.end(), Piece->GetStepShow(), [](lcStep Step, const std::unique_ptr<lcPiece>& Existing)
 	{
 		return Step < Existing->GetStepShow();
@@ -3211,8 +3203,6 @@ void lcModel::DeleteSelectedObjects()
 	}
 
 	EndEdit(tr("Delete"));
-
-	gMainWindow->UpdateInUseCategory();
 }
 
 void lcModel::ResetSelectedPiecesPivotPoint()
@@ -3622,7 +3612,6 @@ void lcModel::InlineSelectedModels()
 	SetSelectionAndFocus(NewPieces, nullptr, 0, lcSelectionMode::Single);
 
 	EndEdit(tr("Inline Model"));
-	gMainWindow->UpdateInUseCategory();
 }
 
 void lcModel::RemoveCameraFromViews(lcCamera* Camera)
@@ -3665,12 +3654,7 @@ bool lcModel::RemoveObjects(const std::function<bool(const lcObject&)>& Matches)
 	const bool RemovedLights = Remove(mLights);
 
 	if (RemovedPieces)
-	{
 		RemoveEmptyGroups();
-
-		if (mEdit)
-			mEdit->PiecesChanged = true;
-	}
 
 	return RemovedPieces || RemovedCameras || RemovedLights;
 }
@@ -4273,9 +4257,6 @@ lcResult<void> lcModel::SetObjectsProperty(const std::vector<lcObject*>& Objects
 	// focus change with the replacement so undo and rollback restore the section.
 	if (ReplacedFocus)
 		SetFocusedObject(ReplacedFocus, LC_PIECE_SECTION_POSITION, lcSelectionMode::Single);
-
-	if (PropertyId == lcObjectPropertyId::PieceId)
-		mEdit->PiecesChanged = true;
 
 	if (Standalone)
 		EndEdit(lcObject::GetCheckpointString(PropertyId));

@@ -212,6 +212,21 @@ bool lcModelHistoryEdit::StateChanged() const
 	return !mStartState.IsEmpty() || !mEndState.IsEmpty();
 }
 
+bool lcModelHistoryEdit::AffectsPartsInUse() const
+{
+	// Compaction leaves only changed pieces. GetPartsList skips hidden pieces
+	// and pieces with a hide step, and the category ignores colors and counts.
+	const auto SamePart = [](const lcPieceHistoryState& Before, const lcPieceHistoryState& After)
+	{
+		return Before.Id == After.Id && Before.PieceId == After.PieceId && Before.Hidden == After.Hidden && Before.StepHide == After.StepHide;
+	};
+
+	const std::vector<lcPieceHistoryState>& Before = GetStartPieces();
+	const std::vector<lcPieceHistoryState>& After = GetEndPieces();
+
+	return !std::equal(Before.begin(), Before.end(), After.begin(), After.end(), SamePart);
+}
+
 void lcModelHistoryEdit::RenamePieces(const std::vector<lcModelPieceRename>& Renames, const lcPieceData* ModelPieceData)
 {
 	Q_UNUSED(ModelPieceData);

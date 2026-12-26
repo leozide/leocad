@@ -71,11 +71,8 @@ class lcMcpPieceLookup
 {
 public:
 	explicit lcMcpPieceLookup(const lcModel* Model)
+		: mPieces(Model->GetPieceList())
 	{
-		mPieces.reserve(Model->GetPieces().size());
-
-		for (const std::unique_ptr<lcPiece>& Piece : Model->GetPieces())
-			mPieces.emplace(static_cast<double>(static_cast<uint32_t>(Piece->GetId())), Piece.get());
 	}
 
 	lcResult<std::vector<lcPiece*>> FindPieces(const QJsonArray& Ids) const
@@ -85,16 +82,19 @@ public:
 
 		for (const QJsonValue Id : Ids)
 		{
-			const auto Piece = mPieces.find(Id.toDouble());
+			// JSON numbers can be larger than any id, or have a fraction.
+			const double Number = Id.toDouble();
+			const uint32_t PieceId = Number >= 0.0 && Number <= std::numeric_limits<uint32_t>::max() ? static_cast<uint32_t>(Number) : 0;
+			lcPiece* Piece = static_cast<double>(PieceId) == Number ? mPieces.Find(PieceId) : nullptr;
 
-			if (Piece == mPieces.end())
-				return lcUnexpected(QString::fromLatin1("there is no piece with the id %1 in the model").arg(QString::number(Id.toDouble(), 'f', 0)));
+			if (!Piece)
+				return lcUnexpected(QString::fromLatin1("there is no piece with the id %1 in the model").arg(QString::number(Number, 'f', 0)));
 
-			if (mRemoved.find(Piece->second) != mRemoved.end())
-				return lcUnexpected(QString::fromLatin1("piece %1 was removed by an earlier op").arg(QString::number(Id.toDouble(), 'f', 0)));
+			if (mRemoved.find(Piece) != mRemoved.end())
+				return lcUnexpected(QString::fromLatin1("piece %1 was removed by an earlier op").arg(QString::number(Number, 'f', 0)));
 
-			if (Found.insert(Piece->second).second)
-				Pieces.push_back(Piece->second);
+			if (Found.insert(Piece).second)
+				Pieces.push_back(Piece);
 		}
 
 		return Pieces;
@@ -106,6 +106,6 @@ public:
 	}
 
 protected:
-	std::unordered_map<double, lcPiece*> mPieces;
+	const lcPieceList& mPieces;
 	std::unordered_set<const lcPiece*> mRemoved;
 };

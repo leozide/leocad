@@ -1330,27 +1330,37 @@ void lcModel::DuplicateSelectedPieces()
 		}
 	};
 
-	for (size_t PieceIndex = 0; PieceIndex < mPieces.size(); PieceIndex++)
+	// Each copy goes behind its original.
+	mPieces.Modify([this, &NewPieces, &Focus, &GetNewGroup](std::vector<std::unique_ptr<lcPiece>>& Pieces)
 	{
-		const lcPiece* Piece = mPieces[PieceIndex].get();
+		std::vector<std::unique_ptr<lcPiece>> OldPieces;
 
-		if (!Piece->IsSelected())
-			continue;
+		OldPieces.swap(Pieces);
+		Pieces.reserve(OldPieces.size());
 
-		lcPiece* NewPiece = new lcPiece(*Piece);
-		NewPiece->UpdatePosition(mCurrentStep);
-		NewPieces.emplace_back(NewPiece);
+		for (std::unique_ptr<lcPiece>& OldPiece : OldPieces)
+		{
+			const lcPiece* Piece = OldPiece.get();
 
-		if (Piece->IsFocused())
-			Focus = NewPiece;
+			Pieces.emplace_back(std::move(OldPiece));
 
-		PieceIndex++;
-		AddPiece(std::unique_ptr<lcPiece>(NewPiece), PieceIndex);
+			if (!Piece->IsSelected())
+				continue;
 
-		lcGroup* Group = Piece->GetGroup();
-		if (Group)
-			NewPiece->SetGroup(GetNewGroup(Group));
-	}
+			lcPiece* NewPiece = new lcPiece(*Piece);
+			NewPiece->UpdatePosition(mCurrentStep);
+			NewPieces.emplace_back(NewPiece);
+
+			if (Piece->IsFocused())
+				Focus = NewPiece;
+
+			Pieces.emplace_back(NewPiece);
+
+			lcGroup* Group = Piece->GetGroup();
+			if (Group)
+				NewPiece->SetGroup(GetNewGroup(Group));
+		}
+	});
 
 	EndEditHistory();
 
@@ -3810,34 +3820,10 @@ void lcModel::MoveSelectionToModel(lcModel* Model)
 	BeginHistorySequence();
 	BeginEditHistory();
 
-	std::vector<lcPiece*> Pieces;
-	lcPiece* ModelPiece = nullptr;
-	lcStep FirstStep = LC_STEP_MAX;
-	lcVector3 Min(FLT_MAX, FLT_MAX, FLT_MAX), Max(-FLT_MAX, -FLT_MAX, -FLT_MAX);
-
-	for (size_t PieceIndex = 0; PieceIndex < mPieces.size(); )
-	{
-		lcPiece* Piece = mPieces[PieceIndex].get();
-
-		if (Piece->IsSelected())
-		{
-			Piece->CompareBoundingBox(Min, Max);
-			static_cast<void>(mPieces.Take(PieceIndex).release());
-			Piece->SetGroup(nullptr); // todo: copy groups
-			Pieces.emplace_back(Piece);
-			FirstStep = qMin(FirstStep, Piece->GetStepShow());
-
-			if (!ModelPiece)
-			{
-				ModelPiece = new lcPiece(Model->mPieceData);
-				ModelPiece->SetColorIndex(gDefaultColor);
-				AddPiece(std::unique_ptr<lcPiece>(ModelPiece), PieceIndex);
-				PieceIndex++;
-			}
-		}
-		else
-			PieceIndex++;
-	}
+	// The new piece for the model replaces the first one that is moved.
+	const auto FirstPiece = std::find_if(mPieces.begin(), mPieces.end(), [](const std::unique_ptr<lcPiece>& Piece) { return Piece->IsSelected(); });
+	const size_t ModelPieceIndex = FirstPiece - mPieces.begin();
+	std::vector<std::unique_ptr<lcPiece>> Pieces = mPieces.TakeIf([](const lcPiece* Piece) { return Piece->IsSelected(); });
 
 	if (Pieces.empty())
 	{
@@ -3846,24 +3832,36 @@ void lcModel::MoveSelectionToModel(lcModel* Model)
 		return;
 	}
 
+	lcStep FirstStep = LC_STEP_MAX;
+	lcVector3 Min(FLT_MAX, FLT_MAX, FLT_MAX), Max(-FLT_MAX, -FLT_MAX, -FLT_MAX);
+
+	for (const std::unique_ptr<lcPiece>& Piece : Pieces)
+	{
+		Piece->CompareBoundingBox(Min, Max);
+		Piece->SetGroup(nullptr); // todo: copy groups
+		FirstStep = qMin(FirstStep, Piece->GetStepShow());
+	}
+
+	lcPiece* ModelPiece = new lcPiece(Model->mPieceData);
+	ModelPiece->SetColorIndex(gDefaultColor);
+	AddPiece(std::unique_ptr<lcPiece>(ModelPiece), ModelPieceIndex);
+
 	lcVector3 ModelCenter = (Min + Max) / 2.0f;
 	ModelCenter.z += (Min.z - Max.z) / 2.0f;
 
-	for (lcPiece* Piece : Pieces)
+	for (const std::unique_ptr<lcPiece>& Piece : Pieces)
 	{
 		Piece->SetFileLine(-1);
 		Piece->SetStepShow(Piece->GetStepShow() - FirstStep + 1);
 		Piece->MoveSelected(Piece->GetStepShow(), false, -ModelCenter);
-		Model->AddPiece(Piece);
 	}
+
+	Model->mPieces.Add(std::move(Pieces));
 
 	std::vector<lcModel*> UpdatedModels;
 	Model->UpdatePieceData(UpdatedModels);
-	if (ModelPiece)
-	{
-		ModelPiece->Initialize(lcMatrix44Translation(ModelCenter), FirstStep);
-		ModelPiece->UpdatePosition(mCurrentStep);
-	}
+	ModelPiece->Initialize(lcMatrix44Translation(ModelCenter), FirstStep);
+	ModelPiece->UpdatePosition(mCurrentStep);
 
 	EndEditHistory();
 
@@ -3882,45 +3880,47 @@ void lcModel::InlineSelectedModels()
 	std::vector<lcObject*> NewPieces;
 	bool Modified = false;
 
-	for (size_t PieceIndex = 0; PieceIndex < mPieces.size(); )
+	// The pieces of a model go to the place of the piece that they replace.
+	mPieces.Modify([this, &NewPieces, &Modified](std::vector<std::unique_ptr<lcPiece>>& Pieces)
 	{
-		lcPiece* Piece = mPieces[PieceIndex].get();
+		std::vector<std::unique_ptr<lcPiece>> OldPieces;
 
-		if (!Piece->IsSelected() || !Piece->mPieceData->IsModel())
+		OldPieces.swap(Pieces);
+		Pieces.reserve(OldPieces.size());
+
+		for (std::unique_ptr<lcPiece>& Piece : OldPieces)
 		{
-			PieceIndex++;
-			continue;
+			if (!Piece->IsSelected() || !Piece->mPieceData->IsModel())
+			{
+				Pieces.emplace_back(std::move(Piece));
+				continue;
+			}
+
+			lcModel* Model = Piece->mPieceData->GetModel();
+
+			Modified = true;
+
+			for (const std::unique_ptr<lcPiece>& ModelPiece : Model->mPieces)
+			{
+				lcPiece* NewPiece = new lcPiece(nullptr);
+
+				// todo: recreate in groups in the current model
+
+				int ColorIndex = ModelPiece->GetColorIndex();
+
+				if (ColorIndex == gDefaultColor)
+					ColorIndex = Piece->GetColorIndex();
+
+				NewPiece->SetPieceData(ModelPiece->mPieceData, ModelPiece->GetID(), true, true);
+				NewPiece->Initialize(lcMul(ModelPiece->mModelWorld, Piece->mModelWorld), Piece->GetStepShow());
+				NewPiece->SetColorIndex(ColorIndex);
+				NewPiece->UpdatePosition(mCurrentStep);
+
+				NewPieces.emplace_back(NewPiece);
+				Pieces.emplace_back(NewPiece);
+			}
 		}
-
-		static_cast<void>(mPieces.Take(PieceIndex).release());
-
-		lcModel* Model = Piece->mPieceData->GetModel();
-
-		Modified = true;
-
-		for (const std::unique_ptr<lcPiece>& ModelPiece : Model->mPieces)
-		{
-			lcPiece* NewPiece = new lcPiece(nullptr);
-
-			// todo: recreate in groups in the current model
-
-			int ColorIndex = ModelPiece->GetColorIndex();
-
-			if (ColorIndex == gDefaultColor)
-				ColorIndex = Piece->GetColorIndex();
-
-			NewPiece->SetPieceData(ModelPiece->mPieceData, ModelPiece->GetID(), true, true);
-			NewPiece->Initialize(lcMul(ModelPiece->mModelWorld, Piece->mModelWorld), Piece->GetStepShow());
-			NewPiece->SetColorIndex(ColorIndex);
-			NewPiece->UpdatePosition(mCurrentStep);
-
-			NewPieces.emplace_back(NewPiece);
-			AddPiece(std::unique_ptr<lcPiece>(NewPiece), PieceIndex);
-			PieceIndex++;
-		}
-
-		delete Piece;
-	}
+	});
 
 	if (!Modified)
 	{

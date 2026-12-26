@@ -28,10 +28,18 @@ void lcPieceList::Clear()
 
 size_t lcPieceList::Add(std::unique_ptr<lcPiece> Piece)
 {
-	size_t Index = 0;
+	size_t Index = mPieces.size();
 
-	while (Index < mPieces.size() && mPieces[Index]->GetStepShow() <= Piece->GetStepShow())
-		Index++;
+	// Files have the pieces in order, so most of them go to the end.
+	if (!mPieces.empty() && mPieces.back()->GetStepShow() > Piece->GetStepShow())
+	{
+		const auto Position = std::upper_bound(mPieces.begin(), mPieces.end(), Piece->GetStepShow(), [](lcStep Step, const std::unique_ptr<lcPiece>& Other)
+		{
+			return Step < Other->GetStepShow();
+		});
+
+		Index = Position - mPieces.begin();
+	}
 
 	Insert(std::move(Piece), Index);
 
@@ -77,18 +85,6 @@ void lcPieceList::Insert(std::unique_ptr<lcPiece> Piece, size_t Index)
 		mPiecesById.emplace(static_cast<uint32_t>(Piece->GetId()), Piece.get());
 
 	mPieces.insert(mPieces.begin() + Index, std::move(Piece));
-}
-
-std::unique_ptr<lcPiece> lcPieceList::Take(size_t Index)
-{
-	std::unique_ptr<lcPiece> Piece = std::move(mPieces[Index]);
-
-	mPieces.erase(mPieces.begin() + Index);
-
-	if (mPiecesByIdValid)
-		mPiecesById.erase(static_cast<uint32_t>(Piece->GetId()));
-
-	return Piece;
 }
 
 std::vector<std::unique_ptr<lcPiece>> lcPieceList::TakeIf(const std::function<bool(lcPiece*)>& Function)

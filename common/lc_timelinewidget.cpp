@@ -132,6 +132,7 @@ void lcTimelineWidget::Update(bool Clear, bool UpdateItems)
 	}
 
 	const std::vector<std::unique_ptr<lcPiece>>& Pieces = Model->GetPieces();
+	std::unordered_set<const lcPiece*> ExistingPieces;
 	QTreeWidgetItem* StepItem = nullptr;
 	int PieceItemIndex = 0;
 	lcStep Step = 0;
@@ -148,9 +149,13 @@ void lcTimelineWidget::Update(bool Clear, bool UpdateItems)
 				{
 					QTreeWidgetItem* PieceItem = StepItem->child(PieceItemIndex);
 					lcPiece* RemovePiece = (lcPiece*)PieceItem->data(0, Qt::UserRole).value<uintptr_t>();
-					auto RemoveIt = std::find_if(Pieces.begin(), Pieces.end(), [RemovePiece](const std::unique_ptr<lcPiece>& CheckPiece){ return CheckPiece.get() == RemovePiece; });
 
-					if (RemoveIt == Pieces.end())
+					// The item can be for a piece that was deleted, so only its address can be used.
+					if (ExistingPieces.empty())
+						for (const std::unique_ptr<lcPiece>& ExistingPiece : Pieces)
+							ExistingPieces.insert(ExistingPiece.get());
+
+					if (ExistingPieces.find(RemovePiece) == ExistingPieces.end())
 					{
 						mItems.remove(RemovePiece);
 						delete PieceItem;

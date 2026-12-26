@@ -59,8 +59,6 @@ public:
 	// Adds a piece at an index that must be right for its step.
 	void Insert(std::unique_ptr<lcPiece> Piece, size_t Index);
 
-	std::unique_ptr<lcPiece> Take(size_t Index);
-
 	// Removes and returns the pieces that a function returns true for. The function can change the step of these pieces.
 	std::vector<std::unique_ptr<lcPiece>> TakeIf(const std::function<bool(lcPiece*)>& Function);
 

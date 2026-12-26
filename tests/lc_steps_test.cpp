@@ -337,3 +337,108 @@ void lcStepsTests::RotationStepsChanges()
 
 	QCOMPARE(lcGetStepsLines(Model), Lines);
 }
+
+// A piece in each of the steps 1 to 4, and a piece, camera and light with keys.
+static QByteArray lcGetKeysModel()
+{
+	return "0 FILE main.ldr\n0 main\n0 Author: \n" + lcStepsLine(1) + "0 STEP\r\n" +
+		"0 !LEOCAD PIECE STEP_HIDE 4\r\n0 !LEOCAD PIECE POSITION_KEY 1 0 0 0 POSITION_KEY 2 0 0 10 POSITION_KEY 3 0 0 20\r\n" + lcStepsLine(2) + "0 STEP\r\n" + lcStepsLine(3) + "0 STEP\r\n" + lcStepsLine(4) +
+		"0 !LEOCAD CAMERA FOV 30 ZNEAR 25 ZFAR 50000\r\n0 !LEOCAD CAMERA POSITION_KEY 1 0 0 0 POSITION_KEY 2 0 0 10 POSITION_KEY 4 0 0 20 TARGET_POSITION 9 9 9 UP_VECTOR 0 0 1\r\n0 !LEOCAD CAMERA NAME cam\r\n"
+		"0 !LEOCAD LIGHT TYPE POINT\r\n0 !LEOCAD LIGHT POSITION_KEY 1 0 0 0 POSITION_KEY 3 0 0 10\r\n0 !LEOCAD LIGHT NAME light\r\n";
+}
+
+// The color and step of each piece, and then the steps of all other things in the order of the file.
+static QString lcGetKeySteps(const lcModel* Model)
+{
+	QString Steps = lcGetPieceSteps(Model);
+	QRegularExpressionMatchIterator Matches = QRegularExpression("!LEOCAD (PIECE|CAMERA|LIGHT) |(POSITION_KEY|STEP_HIDE) ([0-9]+)").globalMatch(QString::fromUtf8(lcGetStepsText(Model)));
+	QString Object;
+	QString LastObject;
+
+	while (Matches.hasNext())
+	{
+		const QRegularExpressionMatch Match = Matches.next();
+
+		if (!Match.captured(1).isEmpty())
+		{
+			Object = Match.captured(1).toLower();
+			continue;
+		}
+
+		if (Object != LastObject)
+			Steps += ", " + Object;
+
+		LastObject = Object;
+		Steps += (Match.captured(2) == "STEP_HIDE" ? " until " : " ") + Match.captured(3);
+	}
+
+	return Steps;
+}
+
+static void lcCheckStepChange(const std::function<void(lcModel*)>& Change, const QString& Before, const QString& Steps, int CurrentStep)
+{
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load(lcGetKeysModel()));
+
+	lcModel* const Model = Test.GetModel();
+	Model->SetCurrentStep(3);
+	QCOMPARE(lcGetKeySteps(Model), Before);
+
+	const QByteArray Text = lcGetStepsText(Model);
+	Change(Model);
+	QCOMPARE(lcGetKeySteps(Model), Steps);
+	QCOMPARE(Model->GetCurrentStep(), static_cast<lcStep>(CurrentStep));
+
+	if (Steps == Before)
+	{
+		QVERIFY(!Model->CanUndo());
+		return;
+	}
+
+	const QByteArray ChangedText = lcGetStepsText(Model);
+	Model->UndoAction();
+	QVERIFY(!Model->CanUndo());
+	QCOMPARE(lcGetStepsText(Model), Text);
+	Model->RedoAction();
+	QCOMPARE(lcGetStepsText(Model), ChangedText);
+}
+
+static const char* const gKeySteps = "1:1 2:2 3:3 4:4, piece until 4 1 2 3, camera 1 2 4, light 1 3";
+
+void lcStepsTests::InsertStepMovesKeys_data()
+{
+	QTest::addColumn<int>("Step");
+	QTest::addColumn<QString>("Steps");
+
+	QTest::newRow("first") << 1 << "1:2 2:3 3:4 4:5, piece until 5 1 3 4, camera 1 3 5, light 1 4";
+	QTest::newRow("middle") << 2 << "1:1 2:3 3:4 4:5, piece until 5 1 3 4, camera 1 3 5, light 1 4";
+	QTest::newRow("last") << 4 << "1:1 2:2 3:3 4:5, piece until 5 1 2 3, camera 1 2 5, light 1 3";
+	QTest::newRow("after last") << 5 << gKeySteps;
+}
+
+void lcStepsTests::InsertStepMovesKeys()
+{
+	QFETCH(int, Step);
+	QFETCH(QString, Steps);
+
+	lcCheckStepChange([Step](lcModel* Model) { Model->InsertStepAction(static_cast<lcStep>(Step)); }, gKeySteps, Steps, 3);
+}
+
+void lcStepsTests::RemoveStepMovesKeys_data()
+{
+	QTest::addColumn<int>("Step");
+	QTest::addColumn<QString>("Steps");
+
+	QTest::newRow("first") << 1 << "1:1 2:1 3:2 4:3, piece until 3 1 1 2, camera 1 1 3, light 1 2";
+	QTest::newRow("middle") << 2 << "1:1 2:1 3:2 4:3, piece until 3 1 2, camera 1 3, light 1 2";
+	QTest::newRow("last") << 4 << "1:1 2:2 3:3 4:3, piece until 3 1 2 3, camera 1 2, light 1 3";
+	QTest::newRow("after last") << 5 << gKeySteps;
+}
+
+void lcStepsTests::RemoveStepMovesKeys()
+{
+	QFETCH(int, Step);
+	QFETCH(QString, Steps);
+
+	lcCheckStepChange([Step](lcModel* Model) { Model->RemoveStepAction(static_cast<lcStep>(Step)); }, gKeySteps, Steps, 3);
+}

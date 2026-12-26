@@ -2749,24 +2749,8 @@ void lcModel::InsertStep(lcStep Step)
 		Light->InsertTime(Step, 1);
 }
 
-void lcModel::InsertStepAction(lcStep Step)
+void lcModel::RemoveStep(lcStep Step)
 {
-	BeginHistorySequence();
-	BeginEditHistory();
-
-	InsertStep(Step);
-
-	EndEditHistory();
-	EndHistorySequence(tr("Insert Step"));
-
-	SetCurrentStep(mCurrentStep);
-}
-
-void lcModel::RemoveStepAction(lcStep Step)
-{
-	BeginHistorySequence();
-	BeginEditHistory();
-
 	for (const std::unique_ptr<lcPiece>& Piece : mPieces)
 		Piece->RemoveTime(Step, 1);
 
@@ -2775,11 +2759,30 @@ void lcModel::RemoveStepAction(lcStep Step)
 
 	for (const std::unique_ptr<lcLight>& Light : mLights)
 		Light->RemoveTime(Step, 1);
+}
+
+// Everything that belongs to a step is moved by the function that changes the steps, so it's a single undo step.
+void lcModel::ChangeStepsAction(void (lcModel::*Change)(lcStep), lcStep Step, const QString& Description)
+{
+	BeginHistorySequence();
+	BeginEditHistory();
+
+	(this->*Change)(Step);
 
 	EndEditHistory();
-	EndHistorySequence(tr("Remove Step"));
+	EndHistorySequence(Description);
 
 	SetCurrentStep(mCurrentStep);
+}
+
+void lcModel::InsertStepAction(lcStep Step)
+{
+	ChangeStepsAction(&lcModel::InsertStep, Step, tr("Insert Step"));
+}
+
+void lcModel::RemoveStepAction(lcStep Step)
+{
+	ChangeStepsAction(&lcModel::RemoveStep, Step, tr("Remove Step"));
 }
 
 lcGroup* lcModel::AddGroup(const QString& Prefix, lcGroup* Parent)

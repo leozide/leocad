@@ -673,6 +673,8 @@ protected:
 	bool GetZoomExtentsPoints(const lcMatrix44& WorldMatrix, lcGeometryBoundsMode Mode, std::vector<lcVector3>& Points, lcVector3& Center) const;
 	void ZoomToPoints(lcCamera* Camera, float Aspect, const std::vector<lcVector3>& Points, const lcVector3& Center, bool AdjustFarPlane, const QString& Description);
 	void InsertStep(lcStep Step);
+	void RemoveStep(lcStep Step);
+	void ChangeStepsAction(void (lcModel::*Change)(lcStep), lcStep Step, const QString& Description);
 
 	lcPOVRayOptions mPOVRayOptions;
 	lcModelProperties mProperties;

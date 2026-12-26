@@ -19,4 +19,8 @@ private slots:
 	void RotationSteps_data();
 	void RotationSteps();
 	void RotationStepsChanges();
+	void InsertStepMovesKeys_data();
+	void InsertStepMovesKeys();
+	void RemoveStepMovesKeys_data();
+	void RemoveStepMovesKeys();
 };

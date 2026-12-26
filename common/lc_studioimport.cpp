@@ -584,6 +584,12 @@ void lcStudioReader::AddSkippedEntries()
 
 		mReport.SkippedEntryCount++;
 		AddName(mReport.SkippedEntries, Name);
+
+		// Studio writes these to all files, they only have copies of the model or can be made again.
+		static const QRegularExpression Copy(QLatin1String("^(model2|modelv1|modelv2)\\.ldr$|^model\\.lxfml$|^thumbnail\\.png$|^errorpartlist\\.err$|^\\.info$|^customparts/(connectivity|collider)/"));
+
+		if (!Copy.match(NormalizeName(Name)).hasMatch())
+			AddName(mReport.LostEntries, Name);
 	}
 }
 
@@ -737,8 +743,8 @@ QStringList lcStudioImportReport::GetWarnings() const
 	if (!SkippedBlocks.isEmpty())
 		Warnings.append(QCoreApplication::translate("lcStudioReader", "Embedded data and models without their own name that were left out: %1").arg(Join(SkippedBlocks)));
 
-	if (SkippedEntryCount)
-		Warnings.append(QCoreApplication::translate("lcStudioReader", "These parts of the file, such as instructions of BrickLink Studio, were left out: %1").arg(Join(SkippedEntries)));
+	if (!LostEntries.isEmpty())
+		Warnings.append(QCoreApplication::translate("lcStudioReader", "These parts of the file, such as instructions of BrickLink Studio, were left out: %1").arg(Join(LostEntries)));
 
 	return Warnings;
 }

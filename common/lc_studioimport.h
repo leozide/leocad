@@ -17,6 +17,7 @@ struct lcStudioImportReport
 	QString StudioVersion;            // Empty if the file wasn't written by Studio.
 	QStringList SkippedEntries;       // Files in the archive that were not used, only the first ones.
 	int SkippedEntryCount = 0;
+	QStringList LostEntries;          // The skipped ones that aren't only a copy of the model, such as instructions.
 	int SkippedTextures = 0;          // Pictures on parts in the format of Studio.
 	int SkippedTextureLines = 0;      // LDraw textures, which are in other files.
 	QStringList SkippedBlocks;        // Embedded data and models with a name that was already used.

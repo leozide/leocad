@@ -61,6 +61,8 @@ There are multiple ways to install LeoCAD on Linux.
 
 To mirror one half of a model, or to see pieces that overlap or are loose, see [building-aids.md](building-aids.md).
 
+To open files of BrickLink Studio, order the parts of a model at BrickLink, or find the sets that contain a part, see [exchange.md](exchange.md).
+
 
 # AI Assistants
 

@@ -44,6 +44,7 @@ private slots:
 	void StudioLimits();
 	void StudioImport();
 	void StudioImportBlocksFiles();
+	void StudioTools();
 	void FindSets();
 	void FindSetsDialog();
 	void BrickLinkExportError();

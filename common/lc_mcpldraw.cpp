@@ -487,52 +487,85 @@ lcMcpToolResult lcMcpCommands::ImportModels(const QJsonObject& Arguments)
 	if (!Path)
 		return lcMcpToolResult::Error(Path.error());
 
-	QFile File(Path.value());
-
-	if (!File.open(QIODevice::ReadOnly) || File.size() > std::numeric_limits<int>::max())
-		return lcMcpToolResult::Error(QString::fromLatin1("The file '%1' can't be read or is too large.").arg(Path.value()));
-
-	QByteArray Document = File.readAll();
-
-	if (File.error() != QFileDevice::NoError)
-		return lcMcpToolResult::Error(QString::fromLatin1("Error reading the file '%1': %2").arg(Path.value(), File.errorString()));
-
 	QStringList Warnings;
 	QStringList Conflicts;
 	QStringList Duplicates;
 	std::vector<std::pair<QString, QByteArray>> Models;
 	std::set<std::string> Names;
 
-	// Check everything before the first change.
-	for (const lcMcpDocumentModel& Model : lcMcpSplitDocument(Document, QFileInfo(Path.value()).fileName(), Warnings))
+	std::optional<lcStudioImportReport> StudioReport;
+
+	// Checks a model before the first change, and returns an error if it can't be used.
+	const auto AddModel = [&](const QString& ModelName, const QString& LDraw)
 	{
-		const QString NameError = lcMcpCheckModelName(Model.Name);
+		const QString NameError = lcMcpCheckModelName(ModelName);
 
 		if (!NameError.isEmpty())
-			return lcMcpToolResult::Error(NameError);
+			return NameError;
 
-		const std::string Name = lcPiecesLibrary::NormalizePieceDataName(Model.Name.toLatin1().constData());
+		const std::string Name = lcPiecesLibrary::NormalizePieceDataName(ModelName.toLatin1().constData());
 
 		if (!Names.insert(Name).second)
 		{
-			Duplicates.append(Model.Name);
-			continue;
+			Duplicates.append(ModelName);
+			return QString();
 		}
 
-		const lcModel* ExistingModel = lcMcpFindExistingModel(Model.Name);
+		const lcModel* ExistingModel = lcMcpFindExistingModel(ModelName);
 
 		if (ExistingModel)
 			Conflicts.append(ExistingModel->GetFileName());
 
-		lcResult<QByteArray> Prepared = lcMcpPrepareLDraw(QString::fromUtf8(Document.constData() + Model.Begin, Model.End - Model.Begin), ExistingModel);
+		lcResult<QByteArray> Prepared = lcMcpPrepareLDraw(LDraw, ExistingModel);
 
 		if (!Prepared)
-			return lcMcpToolResult::Error(QString::fromLatin1("Model '%1': %2").arg(Model.Name, Prepared.error()));
+			return QString::fromLatin1("Model '%1': %2").arg(ModelName, Prepared.error());
 
-		Models.emplace_back(Model.Name, std::move(Prepared.value()));
+		Models.emplace_back(ModelName, std::move(Prepared.value()));
+
+		return QString();
+	};
+
+	if (QFileInfo(Path.value()).suffix().compare(QLatin1String("io"), Qt::CaseInsensitive))
+	{
+		QFile File(Path.value());
+
+		if (!File.open(QIODevice::ReadOnly) || File.size() > std::numeric_limits<int>::max())
+			return lcMcpToolResult::Error(QString::fromLatin1("The file '%1' can't be read or is too large.").arg(Path.value()));
+
+		QByteArray Document = File.readAll();
+
+		if (File.error() != QFileDevice::NoError)
+			return lcMcpToolResult::Error(QString::fromLatin1("Error reading the file '%1': %2").arg(Path.value(), File.errorString()));
+
+		for (const lcMcpDocumentModel& Model : lcMcpSplitDocument(Document, QFileInfo(Path.value()).fileName(), Warnings))
+		{
+			const QString Error = AddModel(Model.Name, QString::fromUtf8(Document.constData() + Model.Begin, Model.End - Model.Begin));
+
+			if (!Error.isEmpty())
+				return lcMcpToolResult::Error(Error);
+		}
 	}
+	else
+	{
+		lcResult<lcStudioDocument> Document = lcReadStudioFile(Path.value(), true); // The name of the main model is often the same in all of these files.
 
-	Document.clear();
+		if (!Document)
+			return lcMcpToolResult::Error(Document.error());
+
+		for (auto& [ModelName, LDraw] : Document.value().Models)
+		{
+			const QString Error = AddModel(ModelName, QString::fromUtf8(LDraw));
+
+			if (!Error.isEmpty())
+				return lcMcpToolResult::Error(Error);
+
+			LDraw.clear();
+		}
+
+		StudioReport = std::move(Document.value().Report);
+		Warnings = StudioReport->GetWarnings();
+	}
 
 	if (!Conflicts.isEmpty() && !Arguments.value(QLatin1String("replace")).toBool())
 		return lcMcpToolResult::Error(QString::fromLatin1("These models already exist: %1. Set replace to true to replace their contents if the user agrees to that. Nothing was imported.").arg(lcMcpJoinModels(Conflicts)));
@@ -583,6 +616,10 @@ lcMcpToolResult lcMcpCommands::ImportModels(const QJsonObject& Arguments)
 	};
 
 	Warnings += lcMcpAddMissingPieces(Missing, Data);
+
+	if (StudioReport)
+		lcMcpAddStudioReport(StudioReport.value(), Data);
+
 	lcMcpAddWarnings(Warnings, Text, Data);
 
 	return lcMcpToolResult::Success(Text, Data);

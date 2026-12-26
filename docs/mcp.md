@@ -129,7 +129,7 @@ of a `library.bin` to `args`, or set the `LEOCAD_LIB` environment variable.
 | `list_connectors` | Where a piece or part can be connected: studs, holes, hinges, balls. | |
 | `get_snapshot` | A PNG picture of a model. | |
 | `new_project` | Close the project and create an empty one. | project |
-| `open_project` | Close the project and open a file. | project |
+| `open_project` | Close the project and open an LDraw or BrickLink Studio file. | project |
 | `save_project` | Save the project. | files |
 | `export` | Export to Wavefront, COLLADA, CSV, POV-Ray, LDraw or a BrickLink Wanted List. | files |
 | `set_active_model` | Show another model of the project. | view |
@@ -193,6 +193,21 @@ The `type` says what is wrong. The ones with the `level` `error` are not in the 
 - `sticker` (info): in the list as the complete sheet of stickers, without a color.
 
 Nothing checks if a part was ever made in its color, so `color_history_checked` is always `false`. No tool connects to BrickLink.
+
+### BrickLink Studio files
+
+`open_project` and `import_models` also read `.io` files, with the same rules for paths. `save_project` and `export` can't write them. The project has no file name after `open_project`, so `save_project` needs a `path`.
+BrickLink didn't publish a description of the format, so let the user check the result. See [exchange.md](exchange.md#opening-files-of-bricklink-studio) for what is left out, how the files were tried, and the limits.
+Tell the user what these members of the result have:
+
+- `skipped`: the `entries` of the file that were not used (the first 100 of `entry_count`), and the numbers of `textures`, `texture_lines` and `blocks`, such as embedded data.
+- `custom_parts`: parts that came with the file and are models of the project now. `replaced_custom_parts` has the ones that the parts library has itself, which are used instead.
+- `matched_parts`: parts that were found by their BrickLink number, such as `bl_98138pb174.dat = 98138p2q.dat`. They can be in another place or direction than in Studio.
+- `copied_parts`: parts that the parts library doesn't have. The shape comes from the file, without a print, and is a model of the project.
+- `unknown_parts` and `unknown_colors`: shown as placeholders and in gray.
+- `studio_version`: the version that saved the file, if the file has it.
+
+Names of submodels in Studio have no extension, so `.ldr` is added to them. `import_models` gives the main model the name of the file.
 
 ### Finding sets
 
@@ -384,7 +399,7 @@ They show these pieces in a default color.
 
 A connected client can do a lot with your account:
 
-- **It can read and write files.** `open_project` and `import_models` read LDraw files, and
+- **It can read and write files.** `open_project` and `import_models` read LDraw and BrickLink Studio files, and
   `save_project` and `export` write files, at any path that the client names and
   that you have access to, with the same rights as LeoCAD itself.
 - It can see, change and discard the project that is open.

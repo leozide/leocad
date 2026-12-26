@@ -1,5 +1,6 @@
 #include "lc_global.h"
 #include "lc_mainwindow.h"
+#include "lc_studioimport.h"
 #include "lc_bricklinkdialog.h"
 #include <QPrintPreviewDialog>
 #include "lc_partselectionwidget.h"
@@ -458,6 +459,7 @@ void lcMainWindow::CreateMenus()
 	FileMenu->addAction(mActions[LC_FILE_SAVE_IMAGE]);
 	QMenu* ImportMenu = FileMenu->addMenu(tr("&Import"));
 	ImportMenu->addAction(mActions[LC_FILE_IMPORT_LDD]);
+	ImportMenu->addAction(mActions[LC_FILE_IMPORT_STUDIO]);
 	ImportMenu->addAction(mActions[LC_FILE_IMPORT_INVENTORY]);
 	QMenu* ExportMenu = FileMenu->addMenu(tr("&Export"));
 	ExportMenu->addAction(mActions[LC_FILE_EXPORT_3DS]);
@@ -2997,7 +2999,7 @@ bool lcMainWindow::OpenProject(const QString& FileName)
 		if (LoadFileName.isEmpty())
 			LoadFileName = lcGetProfileString(LC_PROFILE_PROJECTS_PATH);
 
-		LoadFileName = QFileDialog::getOpenFileName(this, tr("Open Model"), LoadFileName, tr("Supported Files (*.ldr *.dat *.mpd);;All Files (*.*)"));
+		LoadFileName = QFileDialog::getOpenFileName(this, tr("Open Model"), LoadFileName, tr("Supported Files (*.ldr *.dat *.mpd *.io);;All Files (*.*)"));
 
 		if (LoadFileName.isEmpty())
 			return false;
@@ -3022,7 +3024,10 @@ bool lcMainWindow::OpenProjectFile(const QString& FileName)
 	const lcResult<void> LoadResult = LoadProjectFile(FileName);
 
 	if (LoadResult)
+	{
+		ShowStudioImportReport();
 		return true;
+	}
 
 	QMessageBox::warning(this, tr("Load Model"), LoadResult.error());
 	return false;
@@ -3126,6 +3131,52 @@ void lcMainWindow::ImportLDD()
 		delete NewProject;
 		lcGetPiecesLibrary()->RemoveTemporaryPieceData();
 	}
+}
+
+void lcMainWindow::ImportStudio()
+{
+	if (!SaveProjectIfModified())
+		return;
+
+	const QString LoadFileName = QFileDialog::getOpenFileName(this, tr("Import"), lcGetProfileString(LC_PROFILE_PROJECTS_PATH), tr("BrickLink Studio Files (*.io);;All Files (*.*)"));
+
+	if (!LoadFileName.isEmpty())
+		OpenProjectFile(LoadFileName);
+}
+
+void lcMainWindow::ShowStudioImportReport()
+{
+	const lcStudioImportReport* const Report = lcGetActiveProject()->GetStudioImportReport();
+	const QStringList Warnings = Report ? Report->GetWarnings() : QStringList();
+
+	if (Warnings.isEmpty())
+		return;
+
+	QMessageBox MessageBox(this);
+
+	MessageBox.setWindowTitle(tr("Import BrickLink Studio"));
+	MessageBox.setIcon(QMessageBox::Information);
+	MessageBox.setText(tr("The project isn't exactly the same as the file."));
+	MessageBox.setStandardButtons(QMessageBox::Ok);
+
+	// A long list would be larger than the screen.
+	QStringList Lines;
+	bool Shortened = false;
+
+	for (const QString& Warning : Warnings)
+	{
+		constexpr int MaxLength = 200;
+
+		Shortened |= Warning.size() > MaxLength;
+		Lines.append(Warning.size() > MaxLength ? Warning.left(MaxLength) + QLatin1String("...") : Warning);
+	}
+
+	MessageBox.setInformativeText(Lines.join(QLatin1String("\n\n")));
+
+	if (Shortened)
+		MessageBox.setDetailedText(Warnings.join(QLatin1String("\n\n")));
+
+	MessageBox.exec();
 }
 
 void lcMainWindow::ImportInventory()
@@ -3320,6 +3371,10 @@ void lcMainWindow::HandleCommand(lcCommandId CommandId)
 
 	case LC_FILE_IMPORT_LDD:
 		ImportLDD();
+		break;
+
+	case LC_FILE_IMPORT_STUDIO:
+		ImportStudio();
 		break;
 
 	case LC_FILE_IMPORT_INVENTORY:

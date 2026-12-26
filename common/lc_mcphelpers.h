@@ -3,6 +3,7 @@
 #include "lc_mcpcommands.h"
 #include "lc_bricklink.h"
 #include "lc_model.h"
+#include "lc_studioimport.h"
 #include "piece.h"
 
 // Shared by the files that implement the tools, not used by other code.
@@ -79,6 +80,7 @@ std::set<QString> lcMcpGetMissingPieces(const lcModel* Model);
 void lcMcpAddBoundingBox(const lcBoundingBox& Box, QString& Text, QJsonObject& Data);
 QJsonArray lcMcpAddModels(const Project* CurrentProject, QString& Text);
 void lcMcpAddWantedList(const lcBrickLinkReport& Report, QString& Text, QJsonObject& Data);
+void lcMcpAddStudioReport(const lcStudioImportReport& Report, QJsonObject& Data);
 void lcMcpAddWarnings(const QStringList& Warnings, QString& Text, QJsonObject& Data);
 
 // Updates the parts of the interface that a change to a model leaves out if the model isn't the one that the user is looking at.

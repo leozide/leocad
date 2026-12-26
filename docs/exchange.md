@@ -1,5 +1,34 @@
 # Exchanging models and parts lists
 
+## Opening files of BrickLink Studio
+
+*File > Import > BrickLink Studio...* opens the model of an `.io` file as a new project. *File > Open*, the command line and dropping a file on the window work, too.
+
+BrickLink didn't publish a description of this format. The import follows the [LDraw wiki](https://wiki.ldraw.org/wiki/IO) and was tried on 15 files from the internet, 13 of them saved by Studio 1.0 to 2.26. They look
+like the pictures of the models in the files, but nobody has compared them with what Studio itself shows, so check the result. If something is wrong or a file doesn't open, use *File > Export As > LDraw* in Studio and open that file.
+
+| In the file | In LeoCAD |
+|---|---|
+| Parts, colors, submodels and steps | the same |
+| Names of submodels | the same with `.ldr` at the end, because LeoCAD needs an extension |
+| Custom parts of LDraw lines | models of the project that count as one part |
+| Custom parts that the parts library has, too | the ones of the parts library |
+| Parts with a name that only Studio has, such as `bl_98138pb174.dat` | the part of the parts library that has this BrickLink number, if there is only one |
+| Other parts that the parts library doesn't have | the shape from the file as a model of the project, without its print, or a placeholder if the file has none |
+| Colors that LeoCAD doesn't have | gray |
+| Pictures on parts, and textures | left out |
+| Instructions, pages, settings for pictures, and everything else | left out |
+
+LeoCAD shows a list if something is different or left out. The project has no file name, so *Save* asks for one and the original is never changed. LeoCAD can't write `.io` files, but Studio can import LDraw files.
+
+Older versions of Studio encrypt their files, all with the same password, which is
+[published on the LDraw wiki](https://wiki.ldraw.org/wiki/Category:BrickLink_Studio). LeoCAD uses it by itself. The newest encrypted file that was tried is from Studio 2.23, and files from 2.24 on aren't encrypted.
+LeoCAD only reads the traditional encryption of ZIP files, which all of them have.
+
+Files can have up to 256 MB, 10,000 entries, 256 MB for each model or part, 512 MB for all of them, and 5,000 custom parts. Nothing in a file is written to the disk, and nothing in it can load other files of your computer.
+
+MCP clients can use `open_project` and `import_models`, see [mcp.md](mcp.md#bricklink-studio-files).
+
 ## Ordering the parts at BrickLink
 
 *File > Export > BrickLink...* saves the parts of the main model and its submodels as a Wanted List, an XML file that can be uploaded at

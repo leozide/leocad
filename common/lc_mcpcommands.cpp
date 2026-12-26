@@ -168,7 +168,8 @@ lcMcpCommands::lcMcpCommands()
 		true, true, &lcMcpCommands::NewProject });
 
 	mCommands.push_back(lcMcpCommand{ "open_project", "Open project",
-		"Close the open project and open an LDraw file (.ldr, .mpd or .dat). Fails if the open project has unsaved changes, unless discard_changes is true.",
+		"Close the open project and open an LDraw file (.ldr, .mpd or .dat), or import a BrickLink Studio file (.io). Fails if the open project has unsaved changes, unless discard_changes is true. "
+		"BrickLink didn't publish a description of .io files. The import was tried on files of Studio 1.0 to 2.26, but check the result. It leaves out instructions and pictures on custom parts, lists what is missing, and gives a project without a file name.",
 		lcMcpMakeSchema(QJsonObject{
 			{ "path", Describe(PathProperty, "Absolute path of the file.") },
 			{ "discard_changes", Describe(BooleanProperty, DiscardDescription) }
@@ -217,7 +218,7 @@ lcMcpCommands::lcMcpCommands()
 		true, true, &lcMcpCommands::PutModel });
 
 	mCommands.push_back(lcMcpCommand{ "import_models", "Import models",
-		"Add all models of an LDraw file (.ldr, .mpd or .dat) to the open project. Fails without a change if one of them already exists, unless replace is true. "
+		"Add all models of an LDraw file (.ldr, .mpd or .dat) or a BrickLink Studio file (.io) to the open project. Fails without a change if one of them already exists, unless replace is true. "
 		"Accepts the same lines as put_model in files of up to 2 GB, so use it for models that are too large for a message. Doesn't change the active model and doesn't place the models: add them to another model with edit_model or put_model. Can't be undone.",
 		lcMcpMakeSchema(QJsonObject{
 			{ "path", Describe(PathProperty, "Absolute path of the file.") },

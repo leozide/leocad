@@ -777,6 +777,7 @@ void lcExchangeTests::StudioDocument()
 	QCOMPARE(Report.SkippedBlocks, QStringList({ "picture.png", "sub model.LDR" }));
 	QCOMPARE(Report.SkippedEntries, QStringList({ "CustomParts/parts/unused.dat", "model.ins", "thumbnail.png" }));
 	QCOMPARE(Report.SkippedEntryCount, 3);
+	QCOMPARE(Report.LostEntries, QStringList({ "CustomParts/parts/unused.dat", "model.ins" })); // Not the picture, which all files have.
 	QVERIFY(Report.UnknownParts.isEmpty() && Report.UnknownColors.isEmpty() && Report.CustomParts.isEmpty());
 	QCOMPARE(static_cast<int>(Report.GetWarnings().size()), 2);
 
@@ -1164,6 +1165,76 @@ void lcExchangeTests::StudioImportBlocksFiles()
 		QVERIFY(!Piece->mPieceData->IsProject());
 		QVERIFY(!QByteArray(Piece->mPieceData->m_strDescription).contains("Secret"));
 	}
+}
+
+void lcExchangeTests::StudioTools()
+{
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load(lcExchangeLine(4, "3001.dat")));
+
+	const auto WriteFile = [&Test](const char* FileName, const QByteArray& Data)
+	{
+		QFile File(Test.FilePath(FileName));
+		return File.open(QIODevice::WriteOnly) && File.write(Data) == Data.size();
+	};
+
+	const QByteArray Archive = lcCreateTestArchive({
+		{ "model.ldr", "0 FILE main.ldr\n" + lcExchangeLine(4, "wall.ldr") + lcExchangeLine(1, "fancy.dat") + lcExchangeLine(9997, "nowhere.dat") + "0 FILE wall.ldr\n" + lcExchangeLine(16, "3001.dat") },
+		{ "CustomParts/parts/fancy.dat", "0 Fancy Part\n4 16 -10 0 -10 10 0 -10 10 0 10 -10 0 10\n0 PE_TEX_INFO iVBORw0K\n" },
+		{ "thumbnail.png", "1" } });
+
+	QVERIFY(WriteFile("house.io", Archive));
+	QVERIFY(WriteFile("noextension.io", lcCreateTestArchive({ { "model.ldr", "0 FILE main.ldr\n" + lcExchangeLine(4, "wall") + "0 FILE wall\n" + lcExchangeLine(16, "3001.dat") } })));
+	QVERIFY(WriteFile("damaged.io", Archive.left(200)));
+
+	const auto CheckReport = [](const QJsonObject& Data)
+	{
+		return Data["imported_from"].toString() == "studio" && Data["skipped"].toObject()["entries"].toArray() == QJsonArray{ "thumbnail.png" } && Data["skipped"].toObject()["entry_count"].toInt() == 1 &&
+			Data["skipped"].toObject()["textures"].toInt() == 1 && Data["custom_parts"].toArray() == QJsonArray{ "fancy.dat" } && Data["unknown_parts"].toArray() == QJsonArray{ "nowhere.dat" } &&
+			Data["unknown_colors"].toArray() == QJsonArray{ "9997" };
+	};
+
+	// Import into the project that is open. The main model has the name of the file.
+	const QJsonObject ImportArguments{ { "path", Test.FilePath("house.io") } };
+	const lcMcpToolResult Imported = Test.Call("import_models", ImportArguments);
+	QVERIFY2(Imported.Ok, qPrintable(Imported.Text));
+	QVERIFY2(CheckReport(Imported.Data.toObject()), qPrintable(Imported.Text));
+	QCOMPARE(Imported.Data.toObject()["added"].toArray(), QJsonArray({ "house.ldr", "wall.ldr", "fancy.dat" }));
+	MCP_ERROR(Test.Call("import_models", ImportArguments), "already exist");
+
+	QJsonObject Replace = ImportArguments;
+	Replace["replace"] = true;
+	const lcMcpToolResult Replaced = Test.Call("import_models", Replace);
+	QVERIFY2(Replaced.Ok, qPrintable(Replaced.Text));
+	QCOMPARE(Replaced.Data.toObject()["replaced"].toArray().size(), 3);
+	QVERIFY(CheckReport(Replaced.Data.toObject()));
+
+	const lcMcpToolResult NoExtension = Test.Call("import_models", { { "path", Test.FilePath("noextension.io") }, { "replace", true } });
+	QVERIFY2(NoExtension.Ok, qPrintable(NoExtension.Text));
+	QCOMPARE(NoExtension.Data.toObject()["added"].toArray(), QJsonArray({ "noextension.ldr" }));
+	QCOMPARE(NoExtension.Data.toObject()["replaced"].toArray(), QJsonArray({ "wall.ldr" }));
+	MCP_ERROR(Test.Call("import_models", { { "path", Test.FilePath("damaged.io") } }), "is damaged");
+
+	// Open it as a project.
+	MCP_ERROR(Test.Call("open_project", ImportArguments), "unsaved changes");
+	MCP_ERROR(Test.Call("open_project", { { "path", Test.FilePath("damaged.io") }, { "discard_changes", true } }), "is damaged");
+	MCP_ERROR(Test.Call("open_project", { { "path", "house.io" } }), "not an absolute path");
+
+	const lcMcpToolResult Opened = Test.Call("open_project", { { "path", Test.FilePath("house.io") }, { "discard_changes", true } });
+	QVERIFY2(Opened.Ok, qPrintable(Opened.Text));
+	QVERIFY2(CheckReport(Opened.Data.toObject()), qPrintable(Opened.Text));
+	QVERIFY(Opened.Data.toObject()["file"].isNull());
+	QCOMPARE(Opened.Data.toObject()["modified"], QJsonValue(true));
+	QCOMPARE(Opened.Data.toObject()["active_model"].toString(), QString("main.ldr"));
+	QCOMPARE(Opened.Data.toObject()["models"].toArray().size(), 3);
+
+	// The format is only for reading.
+	MCP_ERROR(Test.Call("save_project"), "never saved");
+	MCP_ERROR(Test.Call("save_project", { { "path", Test.FilePath("house.io") }, { "overwrite", true } }), "must have the extension");
+	MCP_ERROR(Test.Call("export", { { "format", "ldr" }, { "path", Test.FilePath("copy.io") } }), "must have the extension");
+	QCOMPARE(lcReadExchangeFile(Test.FilePath("house.io")), Archive);
+	MCP_VERIFY(Test.Call("save_project", { { "path", Test.FilePath("house.mpd") } }));
+	MCP_VERIFY(Test.Call("open_project", { { "path", Test.FilePath("noextension.io") } }));
 }
 
 static std::map<QByteArray, QByteArray> lcMakeSetsLibrary()

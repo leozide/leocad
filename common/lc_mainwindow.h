@@ -241,6 +241,8 @@ public:
 	void OpenRecentProject(int RecentFileIndex);
 	void ShowMergeDialog();
 	void ImportLDD();
+	void ImportStudio();
+	void ShowStudioImportReport();
 	void ImportInventory();
 	bool SaveProject(const QString& FileName);
 	bool SaveProjectIfModified();

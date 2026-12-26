@@ -103,6 +103,28 @@ void lcMcpAddWantedList(const lcBrickLinkReport& Report, QString& Text, QJsonObj
 	});
 }
 
+void lcMcpAddStudioReport(const lcStudioImportReport& Report, QJsonObject& Data)
+{
+	Data.insert(QLatin1String("imported_from"), QLatin1String("studio"));
+
+	if (!Report.StudioVersion.isEmpty())
+		Data.insert(QLatin1String("studio_version"), Report.StudioVersion);
+
+	Data.insert(QLatin1String("skipped"), QJsonObject{
+		{ "entries", QJsonArray::fromStringList(Report.SkippedEntries) },
+		{ "entry_count", Report.SkippedEntryCount },
+		{ "textures", Report.SkippedTextures },
+		{ "texture_lines", Report.SkippedTextureLines },
+		{ "blocks", QJsonArray::fromStringList(Report.SkippedBlocks) }
+	});
+	Data.insert(QLatin1String("custom_parts"), QJsonArray::fromStringList(Report.CustomParts));
+	Data.insert(QLatin1String("replaced_custom_parts"), QJsonArray::fromStringList(Report.ReplacedCustomParts));
+	Data.insert(QLatin1String("matched_parts"), QJsonArray::fromStringList(Report.MatchedParts));
+	Data.insert(QLatin1String("copied_parts"), QJsonArray::fromStringList(Report.CopiedParts));
+	Data.insert(QLatin1String("unknown_parts"), QJsonArray::fromStringList(Report.UnknownParts));
+	Data.insert(QLatin1String("unknown_colors"), QJsonArray::fromStringList(Report.UnknownColors));
+}
+
 lcMcpToolResult lcMcpCommands::FindSets(const QJsonObject& Arguments)
 {
 	const QString Name = Arguments.value(QLatin1String("part")).toString().trimmed();

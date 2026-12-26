@@ -59,6 +59,14 @@ const lcCommand gCommands[] =
 		"",
 		""
 	},
+	// LC_FILE_IMPORT_STUDIO
+	{
+		QT_TRANSLATE_NOOP("Action", "File.Import.Studio"),
+		QT_TRANSLATE_NOOP("Menu", "&BrickLink Studio..."),
+		QT_TRANSLATE_NOOP("Status", "Import a file in BrickLink Studio IO format"),
+		QT_TRANSLATE_NOOP("WhatsThis", "<p><b>Import BrickLink Studio</b></p><p>Open the model of an .io file as a new project. Instructions and pictures on custom parts are left out. BrickLink didn't publish a description of the format, so check the result.</p>"),
+		""
+	},
 	// LC_FILE_IMPORT_INVENTORY
 	{
 		QT_TRANSLATE_NOOP("Action", "File.Import.Inventory"),

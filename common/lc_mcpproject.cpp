@@ -120,7 +120,7 @@ lcMcpToolResult lcMcpCommands::NewProject(const QJsonObject& Arguments)
 lcResult<QString> lcMcpCommands::GetInputPath(const QJsonObject& Arguments)
 {
 	const QString Path = QDir::cleanPath(Arguments.value(QLatin1String("path")).toString());
-	const QString PathError = lcMcpCheckPath(Path, lcMcpGetModelExtensions());
+	const QString PathError = lcMcpCheckPath(Path, lcMcpGetModelExtensions() + QStringList(QLatin1String("io")));
 
 	if (!PathError.isEmpty())
 		return lcUnexpected(PathError);
@@ -164,6 +164,9 @@ lcMcpToolResult lcMcpCommands::OpenProject(const QJsonObject& Arguments)
 
 	lcMcpToolResult Result = GetProject(QJsonObject());
 	QJsonObject Data = Result.Data.toObject();
+
+	if (const lcStudioImportReport* const Report = CurrentProject->GetStudioImportReport())
+		lcMcpAddStudioReport(*Report, Data);
 
 	lcMcpAddWarnings(Warnings, Result.Text, Data);
 	Result.Data = Data;

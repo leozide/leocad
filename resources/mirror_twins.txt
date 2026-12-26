@@ -1,0 +1,23 @@
+# Parts that are mirror images of each other without saying so in their names, made by tools/mirror_twins.py
+11946.dat 11947.dat
+2387.dat 2389.dat
+2395.dat 2403.dat
+32188.dat 32189.dat
+32190.dat 32191.dat
+32527.dat 32528.dat
+32534.dat 32535.dat
+44350.dat 44351.dat
+44352.dat 44353.dat
+4527.dat 5426.dat
+47712.dat 47713.dat
+64391.dat 64683.dat
+64392.dat 64682.dat
+64393.dat 64681.dat
+64394.dat 64680.dat
+6606.dat 6609.dat
+67142.dat 68196.dat
+73389.dat 73398.dat
+80267.dat 80268.dat
+80271.dat 80272.dat
+80274.dat 80278.dat
+87080.dat 87086.dat

@@ -175,6 +175,13 @@ Large projects are drawn in another way, see docs/large-models.md. The tests wit
 number of pieces that makes a project large, compare the pictures, and check that
 each edit is in the next picture.
 
+The tests with `PartMirror` in their name find the mirror image of small parts that
+they make. `PartMirrorLibrary` does it with real parts if `LEOCAD_TEST_LIBRARY` is
+the path of a complete parts library, and also writes the result for all of its parts
+to the file in `LEOCAD_TEST_MIRROR_RESULTS`, which takes some minutes.
+`tools/mirror_twins.py` makes the table of the parts whose names don't say that they
+belong together, `resources/mirror_twins.txt`.
+
 The native gradient test checks premultiplied alpha, partial image tiles, PNG
 round trips, and JPEG encoding through the CLI image-saving path.
 Model image export also checks the shared background configuration for custom

@@ -12,4 +12,12 @@ private slots:
 	void DuplicateCopiesNestedGroups();
 	void DuplicateIsOneUndoStep();
 	void DuplicateSelectsCopies();
+	void PartMirrorSymmetry_data();
+	void PartMirrorSymmetry();
+	void PartMirrorTwins();
+	void PartMirrorPrints();
+	void PartMirrorStudStyle();
+	void PartMirrorTwinDescription();
+	void PartMirrorTwinTable();
+	void PartMirrorLibrary();
 };

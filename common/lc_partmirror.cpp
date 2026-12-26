@@ -1,0 +1,493 @@
+#include "lc_global.h"
+#include "lc_partmirror.h"
+#include "lc_application.h"
+#include "lc_library.h"
+#include "lc_mesh.h"
+#include "lc_piecedata.h"
+
+// Share of the vertices that must be at the same place in the mirror image. No part that has a left and a right version has more than 0.972.
+static constexpr float lcPartMirrorSymmetricMatch = 0.99f;
+static constexpr float lcPartMirrorTwinMatch = 0.95f;
+static constexpr float lcPartMirrorNearMatch = 0.90f;
+
+static constexpr float lcPartMirrorCellSize = 0.5f;
+static constexpr float lcPartMirrorSizeTolerance = 0.6f;
+static constexpr size_t lcPartMirrorMaxPoints = 200000;
+
+static constexpr float lcPartMirrorStudRadius = 5.9f;
+static constexpr float lcPartMirrorStudHeight = 5.0f;
+
+static quint64 lcPartMirrorGetCell(int x, int y, int z)
+{
+	constexpr quint64 Mask = (1 << 21) - 1;
+
+	return (static_cast<quint64>(x) & Mask) | ((static_cast<quint64>(y) & Mask) << 21) | ((static_cast<quint64>(z) & Mask) << 42);
+}
+
+// All matrices that swap or flip axes and mirror something, the ones that only flip an axis are the first.
+static const std::vector<lcMatrix33>& lcPartMirrorGetRotations()
+{
+	static const std::vector<lcMatrix33> Rotations = []()
+	{
+		constexpr int Permutations[6][3] = { { 0, 1, 2 }, { 1, 0, 2 }, { 0, 2, 1 }, { 2, 1, 0 }, { 1, 2, 0 }, { 2, 0, 1 } };
+		std::vector<lcMatrix33> Matrices;
+
+		for (const int (&Permutation)[3] : Permutations)
+		{
+			for (int Signs : { 1, 2, 4, 7, 0, 3, 5, 6 })
+			{
+				lcMatrix33 Matrix(lcVector3(0.0f, 0.0f, 0.0f), lcVector3(0.0f, 0.0f, 0.0f), lcVector3(0.0f, 0.0f, 0.0f));
+
+				for (int Row = 0; Row < 3; Row++)
+					Matrix[Row][Permutation[Row]] = Signs & (1 << Row) ? -1.0f : 1.0f;
+
+				if (lcDot(Matrix[0], lcCross(Matrix[1], Matrix[2])) < 0.0f)
+					Matrices.push_back(Matrix);
+			}
+		}
+
+		return Matrices;
+	}();
+
+	return Rotations;
+}
+
+lcPartMirrorCache::lcPartMirrorCache(const std::vector<std::pair<std::string, std::string>>& Twins)
+	: mTwins(Twins)
+{
+}
+
+const lcPartMirror& lcPartMirrorCache::GetMirror(lcPieceData* PieceData)
+{
+	const auto Existing = mMirrors.find(PieceData);
+
+	if (Existing != mMirrors.end())
+		return Existing->second;
+
+	lcPartMirror Mirror = FindMirror(PieceData);
+
+	return mMirrors.emplace(PieceData, std::move(Mirror)).first->second;
+}
+
+lcPartMirror lcPartMirrorCache::FindMirror(lcPieceData* PieceData)
+{
+	const Shape& PartShape = GetShape(PieceData);
+	lcPartMirror Mirror;
+	float Match;
+
+	Mirror.Symmetries = FindSymmetries(PartShape, PartShape, Match);
+
+	if (PartShape.Points.empty())
+		return Mirror;
+
+	if (Match >= lcPartMirrorSymmetricMatch)
+	{
+		Mirror.Type = lcPartMirrorType::Symmetric;
+
+		return Mirror;
+	}
+
+	lcPartMirror TwinMirror = FindTwin(FollowRedirect(PieceData), !PieceData->IsDecorated());
+
+	if (TwinMirror.Twin)
+		return TwinMirror;
+
+	if (PieceData->IsDecorated() && !PieceData->GetPatternParentId().empty())
+	{
+		lcPieceData* const Parent = lcGetPiecesLibrary()->FindPieceData(PieceData->GetPatternParentId().c_str(), nullptr);
+
+		if (Parent && Parent != PieceData)
+		{
+			lcPartMirror ParentMirror = GetMirror(Parent);
+
+			if (ParentMirror.Type == lcPartMirrorType::Symmetric || ParentMirror.Type == lcPartMirrorType::Twin)
+			{
+				ParentMirror.Type = lcPartMirrorType::PrintDiffers;
+
+				return ParentMirror;
+			}
+		}
+	}
+
+	if (Match >= lcPartMirrorNearMatch)
+		Mirror.Type = lcPartMirrorType::Nearly;
+
+	return Mirror;
+}
+
+lcPartMirror lcPartMirrorCache::FindTwin(lcPieceData* PieceData, bool UseTable)
+{
+	std::vector<lcPieceData*> PossibleTwins = GetPossibleTwins(PieceData);
+	lcPartMirror Mirror;
+	float TwinMatch = lcPartMirrorTwinMatch;
+
+	if (UseTable)
+	{
+		const std::string PartId = lcGetPiecesLibrary()->GetPartId(PieceData);
+
+		for (const std::pair<std::string, std::string>& Twins : mTwins)
+		{
+			if (Twins.first != PartId && Twins.second != PartId)
+				continue;
+
+			if (lcPieceData* const Twin = lcGetPiecesLibrary()->FindPieceData((Twins.first == PartId ? Twins.second : Twins.first).c_str(), nullptr))
+				PossibleTwins.push_back(Twin);
+		}
+	}
+
+	for (lcPieceData* PossibleTwin : PossibleTwins)
+	{
+		if (PossibleTwin == PieceData)
+			continue;
+
+		float Match;
+		std::vector<lcMatrix44> Symmetries = FindSymmetries(GetShape(PossibleTwin), GetShape(PieceData), Match);
+
+		if (Match < TwinMatch || (Mirror.Twin && Match == TwinMatch))
+			continue;
+
+		TwinMatch = Match;
+		Mirror.Type = lcPartMirrorType::Twin;
+		Mirror.Twin = lcPieceDataRef(PossibleTwin);
+		Mirror.Symmetries = std::move(Symmetries);
+	}
+
+	return Mirror;
+}
+
+// Parts that got another number only have the name of the new one.
+lcPieceData* lcPartMirrorCache::FollowRedirect(lcPieceData* PieceData) const
+{
+	const QLatin1String Prefix("~Moved to ");
+
+	for (int Redirects = 0; Redirects < 10; Redirects++)
+	{
+		const QString Description = QString::fromLatin1(PieceData->m_strDescription);
+
+		if (!Description.startsWith(Prefix, Qt::CaseInsensitive))
+			break;
+
+		lcPieceData* const Target = lcGetPiecesLibrary()->FindPieceData((Description.mid(Prefix.size()).trimmed() + QLatin1String(".dat")).toLatin1().constData(), nullptr);
+
+		if (!Target)
+			break;
+
+		PieceData = Target;
+	}
+
+	return PieceData;
+}
+
+QString lcPartMirrorCache::GetTwinDescription(const QString& Description)
+{
+	static const QRegularExpression Side(QLatin1String("\\b(left|right)\\b"));
+	const QString Source = Description.simplified().toLower();
+	QRegularExpressionMatchIterator Matches = Side.globalMatch(Source);
+	QString Result;
+	int End = 0;
+
+	if (!Matches.hasNext())
+		return QString();
+
+	while (Matches.hasNext())
+	{
+		const QRegularExpressionMatch Match = Matches.next();
+
+		Result += Source.mid(End, Match.capturedStart() - End);
+		Result += Match.captured() == QLatin1String("left") ? QLatin1String("right") : QLatin1String("left");
+		End = Match.capturedEnd();
+	}
+
+	return Result + Source.mid(End);
+}
+
+const std::map<QString, std::vector<lcPieceData*>>& lcPartMirrorCache::GetSideParts()
+{
+	if (mSidePartsValid)
+		return mSideParts;
+
+	mSidePartsValid = true;
+
+	for (lcPieceData* PieceData : lcGetPiecesLibrary()->GetParts())
+	{
+		const QString Description = QString::fromLatin1(PieceData->m_strDescription);
+
+		if (Description.contains(QLatin1String("left"), Qt::CaseInsensitive) || Description.contains(QLatin1String("right"), Qt::CaseInsensitive))
+			mSideParts[Description.simplified().toLower()].push_back(PieceData);
+	}
+
+	return mSideParts;
+}
+
+std::vector<lcPieceData*> lcPartMirrorCache::GetPossibleTwins(const lcPieceData* PieceData)
+{
+	const QString TwinDescription = GetTwinDescription(QString::fromLatin1(PieceData->m_strDescription));
+
+	if (TwinDescription.isEmpty())
+		return std::vector<lcPieceData*>();
+
+	const std::map<QString, std::vector<lcPieceData*>>& SideParts = GetSideParts();
+	const auto Twins = SideParts.find(TwinDescription);
+
+	return Twins != SideParts.end() ? Twins->second : std::vector<lcPieceData*>();
+}
+
+const lcPartMirrorCache::Shape& lcPartMirrorCache::GetShape(lcPieceData* PieceData)
+{
+	const auto [Entry, Inserted] = mShapes.emplace(PieceData, Shape());
+	Shape& PartShape = Entry->second;
+
+	if (!Inserted)
+		return PartShape;
+
+	// Parts that no model uses can be unloaded at any time.
+	const lcPieceDataRef PieceDataRef(PieceData);
+
+	if (!lcGetPiecesLibrary()->WaitForPieceData(PieceDataRef) || PieceData->mState != lcAssetState::Loaded || !PieceData->GetMesh())
+		return PartShape;
+
+	const lcMesh* const Mesh = PieceData->GetMesh();
+	const lcMeshLod& Lod = Mesh->mLods[LC_MESH_LOD_HIGH];
+	std::vector<bool> UsedVertices(Mesh->mNumVertices, false), UsedTexturedVertices(Mesh->mNumTexturedVertices, false);
+
+	for (int SectionIndex = 0; SectionIndex < Lod.NumSections; SectionIndex++)
+	{
+		const lcMeshSection& Section = Lod.Sections[SectionIndex];
+
+		if (!(Section.PrimitiveType & (LC_MESH_TRIANGLES | LC_MESH_TEXTURED_TRIANGLES)))
+			continue;
+
+		std::vector<bool>& Used = Section.PrimitiveType == LC_MESH_TRIANGLES ? UsedVertices : UsedTexturedVertices;
+		const char* const Indices = static_cast<const char*>(Mesh->mIndexData) + Section.DrawOffset;
+
+		for (int Index = 0; Index < Section.DrawCount; Index++)
+			Used[Mesh->mIndexType == GL_UNSIGNED_SHORT ? reinterpret_cast<const GLushort*>(Indices)[Index] : reinterpret_cast<const GLuint*>(Indices)[Index]] = true;
+	}
+
+	std::vector<std::pair<lcVector3, lcVector3>> Studs;
+
+	for (const lcConnection& Connection : PieceData->GetConnections())
+	{
+		const lcCylinderConnection* const Cylinder = std::get_if<lcCylinderConnection>(&Connection.Shape);
+
+		if (Cylinder && Cylinder->StudType == lcStudType::Male)
+			Studs.emplace_back(Connection.Frame.GetTranslation(), lcNormalize(lcVector3(Connection.Frame[2])));
+	}
+
+	const auto IsInsideStud = [&Studs](const lcVector3& Position)
+	{
+		return std::any_of(Studs.begin(), Studs.end(), [&Position](const std::pair<lcVector3, lcVector3>& Stud)
+		{
+			const lcVector3 Offset = Position - Stud.first;
+			const float Height = lcDot(Offset, Stud.second);
+
+			return Height > 0.05f && Height < lcPartMirrorStudHeight && lcLengthSquared(Offset) - Height * Height < lcPartMirrorStudRadius * lcPartMirrorStudRadius;
+		});
+	};
+
+	std::vector<lcVector3> Points;
+
+	for (int Vertex = 0; Vertex < Mesh->mNumVertices; Vertex++)
+		if (UsedVertices[Vertex] && !IsInsideStud(Mesh->GetVertexData()[Vertex].Position))
+			Points.push_back(Mesh->GetVertexData()[Vertex].Position);
+
+	for (int Vertex = 0; Vertex < Mesh->mNumTexturedVertices; Vertex++)
+		if (UsedTexturedVertices[Vertex] && !IsInsideStud(Mesh->GetTexturedVertexData()[Vertex].Position))
+			Points.push_back(Mesh->GetTexturedVertexData()[Vertex].Position);
+
+	if (Points.empty())
+		return PartShape;
+
+	// Vertices at the same place have one entry for each normal, which would count as many.
+	const auto IsLess = [](const lcVector3& First, const lcVector3& Second)
+	{
+		return std::tie(First.x, First.y, First.z) < std::tie(Second.x, Second.y, Second.z);
+	};
+
+	for (lcVector3& Point : Points)
+		for (int Axis = 0; Axis < 3; Axis++)
+			Point[Axis] = roundf(Point[Axis] * 1000.0f) / 1000.0f;
+
+	std::sort(Points.begin(), Points.end(), IsLess);
+	Points.erase(std::unique(Points.begin(), Points.end(), [&IsLess](const lcVector3& First, const lcVector3& Second) { return !IsLess(First, Second) && !IsLess(Second, First); }), Points.end());
+
+	lcVector3 Min(FLT_MAX, FLT_MAX, FLT_MAX), Max(-FLT_MAX, -FLT_MAX, -FLT_MAX);
+
+	for (const lcVector3& Point : Points)
+	{
+		Min = lcMin(Min, Point);
+		Max = lcMax(Max, Point);
+	}
+
+	PartShape.Center = (Min + Max) * 0.5f;
+	PartShape.HalfSize = (Max - Min) * 0.5f;
+
+	for (lcVector3& Point : Points)
+	{
+		Point -= PartShape.Center;
+		PartShape.Cells.insert(lcPartMirrorGetCell(static_cast<int>(floorf(Point.x / lcPartMirrorCellSize)), static_cast<int>(floorf(Point.y / lcPartMirrorCellSize)), static_cast<int>(floorf(Point.z / lcPartMirrorCellSize))));
+	}
+
+	PartShape.Points = std::move(Points);
+
+	return PartShape;
+}
+
+// Returns the share of points with a point of the other shape next to them. The result can be too large if it's less than MinMatch.
+float lcPartMirrorCache::GetMatch(const Shape& From, const Shape& To, const lcMatrix33& Rotation, float MinMatch)
+{
+	const size_t Step = (From.Points.size() + lcPartMirrorMaxPoints - 1) / lcPartMirrorMaxPoints;
+	const size_t Count = (From.Points.size() + Step - 1) / Step;
+	const size_t MaxMissing = static_cast<size_t>((1.0f - MinMatch) * Count) + 1;
+	size_t Missing = 0;
+
+	const auto HasPoint = [&To](const lcVector3& Point)
+	{
+		const int x = static_cast<int>(floorf(Point.x / lcPartMirrorCellSize));
+		const int y = static_cast<int>(floorf(Point.y / lcPartMirrorCellSize));
+		const int z = static_cast<int>(floorf(Point.z / lcPartMirrorCellSize));
+
+		if (To.Cells.find(lcPartMirrorGetCell(x, y, z)) != To.Cells.end())
+			return true;
+
+		for (int OffsetX = -1; OffsetX <= 1; OffsetX++)
+			for (int OffsetY = -1; OffsetY <= 1; OffsetY++)
+				for (int OffsetZ = -1; OffsetZ <= 1; OffsetZ++)
+					if (To.Cells.find(lcPartMirrorGetCell(x + OffsetX, y + OffsetY, z + OffsetZ)) != To.Cells.end())
+						return true;
+
+		return false;
+	};
+
+	for (size_t Index = 0; Index < From.Points.size() && Missing <= MaxMissing; Index += Step)
+		if (!HasPoint(lcMul(From.Points[Index], Rotation)))
+			Missing++;
+
+	return 1.0f - static_cast<float>(Missing) / static_cast<float>(Count);
+}
+
+// Returns the ways to mirror one shape into the other one that match best.
+std::vector<lcMatrix44> lcPartMirrorCache::FindSymmetries(const Shape& From, const Shape& To, float& BestMatch)
+{
+	constexpr float MatchTolerance = 0.005f;
+	const std::vector<lcMatrix33>& Rotations = lcPartMirrorGetRotations();
+	std::vector<std::pair<float, lcMatrix33>> Matches;
+
+	BestMatch = 0.0f;
+
+	if (From.Points.empty() || To.Points.empty())
+	{
+		for (int Axis = 0; Axis < 3; Axis++)
+			Matches.emplace_back(0.0f, Rotations[Axis]);
+	}
+	else
+	{
+		for (const lcMatrix33& Rotation : Rotations)
+		{
+			bool SameSize = true;
+
+			for (int Axis = 0; Axis < 3; Axis++)
+			{
+				const float HalfSize = fabsf(Rotation[0][Axis]) * From.HalfSize.x + fabsf(Rotation[1][Axis]) * From.HalfSize.y + fabsf(Rotation[2][Axis]) * From.HalfSize.z;
+
+				SameSize &= fabsf(HalfSize - To.HalfSize[Axis]) <= lcPartMirrorSizeTolerance;
+			}
+
+			if (!SameSize)
+				continue;
+
+			// Both directions, so that all points of both shapes count.
+			const float MinMatch = qMin(qMax(BestMatch - MatchTolerance, 0.0f), lcPartMirrorSymmetricMatch);
+			float Match = GetMatch(From, To, Rotation, MinMatch);
+
+			if (Match >= MinMatch)
+				Match = qMin(Match, GetMatch(To, From, lcMatrix33Transpose(Rotation), MinMatch));
+
+			BestMatch = qMax(BestMatch, Match);
+			Matches.emplace_back(Match, Rotation);
+		}
+	}
+
+	std::vector<lcMatrix44> Symmetries;
+	const float MinMatch = qMin(BestMatch - MatchTolerance, lcPartMirrorSymmetricMatch);
+
+	for (const auto& [Match, Rotation] : Matches)
+	{
+		if (Match < MinMatch)
+			continue;
+
+		lcVector3 Offset = To.Center - lcMul(From.Center, Rotation);
+
+		// Keep the pieces on the grid if the vertices are not exact.
+		for (int Axis = 0; Axis < 3; Axis++)
+		{
+			const float Rounded = roundf(Offset[Axis] * 2.0f) / 2.0f;
+
+			if (fabsf(Offset[Axis] - Rounded) < 0.05f)
+				Offset[Axis] = Rounded;
+		}
+
+		Symmetries.emplace_back(lcMatrix44(Rotation, Offset));
+	}
+
+	return Symmetries;
+}
+
+lcMatrix44 lcPartMirrorCache::GetMirroredTransform(const lcPartMirror& Mirror, const lcMatrix44& World, const lcMatrix44& Plane)
+{
+	// Files can have pieces with a mirrored matrix, which is right for the same part again.
+	if (World.Determinant() < 0.0f)
+		return lcMul(World, Plane);
+
+	lcMatrix44 Best = World;
+	float BestSimilarity = -FLT_MAX;
+
+	for (const lcMatrix44& Symmetry : Mirror.Symmetries)
+	{
+		const lcMatrix44 Mirrored = lcMul(lcMul(Symmetry, World), Plane);
+		float Similarity = 0.0f;
+
+		// Keep the orientation of the piece if there is more than one way.
+		for (int Row = 0; Row < 3; Row++)
+			Similarity += lcDot3(Mirrored[Row], World[Row]);
+
+		if (Similarity > BestSimilarity + 0.001f)
+		{
+			BestSimilarity = Similarity;
+			Best = Mirrored;
+		}
+	}
+
+	return Best;
+}
+
+lcMatrix44 lcPartMirrorCache::GetPlaneMatrix(const lcVector3& Normal, const lcVector3& Point)
+{
+	const lcVector3 Direction = lcNormalize(Normal);
+	lcMatrix33 Rotation = lcMatrix33Identity();
+
+	for (int Row = 0; Row < 3; Row++)
+		for (int Column = 0; Column < 3; Column++)
+			Rotation[Row][Column] -= 2.0f * Direction[Row] * Direction[Column];
+
+	return lcMatrix44(Rotation, Direction * (2.0f * lcDot(Point, Direction)));
+}
+
+std::vector<std::pair<std::string, std::string>> lcPartMirrorCache::LoadTwins(const QString& FileName)
+{
+	std::vector<std::pair<std::string, std::string>> Twins;
+	QFile File(FileName);
+
+	if (!File.open(QIODevice::ReadOnly))
+		return Twins;
+
+	while (!File.atEnd())
+	{
+		const QList<QByteArray> Names = File.readLine().simplified().toUpper().split(' ');
+
+		if (Names.size() == 2 && !Names[0].startsWith('#'))
+			Twins.emplace_back(Names[0].toStdString(), Names[1].toStdString());
+	}
+
+	return Twins;
+}

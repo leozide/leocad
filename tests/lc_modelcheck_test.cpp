@@ -2,6 +2,7 @@
 #include "lc_modelcheck_test.h"
 #include "lc_mcptestproject.h"
 #include "lc_boxgrid.h"
+#include "lc_connectiongraph.h"
 #include "lc_piecedata.h"
 #include "lc_placement.h"
 #include "piece.h"
@@ -223,6 +224,100 @@ void lcModelCheckTests::ConnectedPiecesVisibility()
 	QCOMPARE(lcCheckSelect(Model, 0, lcSelectionMode::Connected), (std::vector<size_t>{ 0 }));
 	QCOMPARE(lcCheckSelect(Model, 1, lcSelectionMode::Connected), (std::vector<size_t>{ 1 }));
 	QCOMPARE(lcCheckSelect(Model, 2, lcSelectionMode::Connected), (std::vector<size_t>{ 2, 3 }));
+}
+
+// The built-in library has no pins, axles, clips or bars, so this makes their connections. They are connected at any place along them.
+void lcModelCheckTests::ConnectionReach()
+{
+	using Profile = lcCylinderConnection::SectionProfile;
+	using Caps = lcCylinderConnection::CylinderCaps;
+
+	const auto MakeCylinder = [](Profile SectionProfile, float Radius, float Length, lcConnectionGender Gender, bool Centered)
+	{
+		lcCylinderConnection Cylinder;
+		Cylinder.Sections = { { SectionProfile, Radius, Length } };
+		Cylinder.Gender = Gender;
+		Cylinder.Caps = Caps::None;
+		Cylinder.Centered = Centered;
+		Cylinder.Sliding = true;
+
+		lcConnection Connection;
+		Connection.Shape = Cylinder;
+		return Connection;
+	};
+
+	lcConnection Clip;
+	Clip.Shape = lcClipConnection{ 4.0f, 8.0f, false, true };
+
+	const std::vector<std::pair<QByteArray, lcConnections>> Types = {
+		{ "axle", { MakeCylinder(Profile::Axle, 6.0f, 240.0f, lcConnectionGender::Male, true) } },
+		{ "axle from its end", { MakeCylinder(Profile::Axle, 6.0f, 120.0f, lcConnectionGender::Male, false) } },
+		{ "pin", { MakeCylinder(Profile::Round, 6.0f, 40.0f, lcConnectionGender::Male, true) } },
+		{ "bar", { MakeCylinder(Profile::Round, 4.0f, 80.0f, lcConnectionGender::Male, false) } },
+		{ "pin hole", { MakeCylinder(Profile::Round, 6.0f, 20.0f, lcConnectionGender::Female, true) } },
+		{ "axle hole", { MakeCylinder(Profile::Axle, 6.0f, 20.0f, lcConnectionGender::Female, false) } },
+		{ "clip", { Clip } }
+	};
+
+	std::mt19937 Generator(5);
+	const auto Random = [&Generator](unsigned Count) { return static_cast<int>(Generator() % Count); };
+	std::vector<size_t> ShapeTypes;
+	std::vector<lcMatrix44> Transforms;
+
+	// On a few lines, in both directions, and some of them turned away from it.
+	for (int Index = 0; Index < 400; Index++)
+	{
+		lcMatrix44 Transform = Random(2) ? lcMatrix44Identity() : lcMatrix44RotationX(LC_PI);
+
+		if (!Random(10))
+			Transform = lcMatrix44RotationX(LC_PI / 2.0f);
+
+		Transform.SetTranslation(lcVector3(100.0f * Random(3), 40.0f * Random(3), 5.0f * Random(200)));
+		ShapeTypes.push_back(static_cast<size_t>(Random(static_cast<unsigned>(Types.size()))));
+		Transforms.push_back(Transform);
+	}
+
+	std::vector<lcConnectionGraph::lcShape> Shapes;
+
+	for (size_t Index = 0; Index < Transforms.size(); Index++)
+		Shapes.push_back({ &Types[ShapeTypes[Index]].second, &Transforms[Index], static_cast<uint32_t>(Index) });
+
+	std::set<std::pair<uint32_t, uint32_t>> Expected;
+	std::map<std::set<QByteArray>, float> Distances;
+
+	for (uint32_t First = 0; First < Shapes.size(); First++)
+	{
+		for (uint32_t Second = First + 1; Second < Shapes.size(); Second++)
+		{
+			if (!lcPlacementSolver::AreConnectionsMated(Shapes[First].Connections->front(), Transforms[First], Shapes[Second].Connections->front(), Transforms[Second]))
+				continue;
+
+			float& Distance = Distances[{ Types[ShapeTypes[First]].first, Types[ShapeTypes[Second]].first }];
+
+			Distance = std::max(Distance, (Transforms[First].GetTranslation() - Transforms[Second].GetTranslation()).Length());
+			Expected.emplace(First, Second);
+		}
+	}
+
+	// The origins of these are far away from each other.
+	QVERIFY((Distances[{ "axle", "pin hole" }] > 90.0f));
+	QVERIFY((Distances[{ "axle", "axle hole" }] > 90.0f));
+	QVERIFY((Distances[{ "axle from its end", "axle hole" }] > 80.0f));
+	QVERIFY((Distances[{ "pin", "pin hole" }] >= 10.0f));
+	QVERIFY((Distances[{ "bar", "clip" }] > 60.0f));
+
+	const lcConnectionGraph Graph(Shapes);
+	std::set<std::pair<uint32_t, uint32_t>> Found;
+
+	Graph.ForEachConnection([](uint32_t, uint32_t) { return true; }, [&Found](uint32_t First, uint32_t Second) { Found.emplace(std::min(First, Second), std::max(First, Second)); });
+	QCOMPARE(Found.size(), Expected.size());
+	QVERIFY(Found == Expected);
+
+	for (uint32_t Node = 0; Node < Shapes.size(); Node++)
+		for (uint32_t Neighbour : Graph.GetNeighbours(Node))
+			QVERIFY(Expected.erase({ std::min(Node, Neighbour), std::max(Node, Neighbour) }) || Neighbour < Node);
+
+	QVERIFY(Expected.empty());
 }
 
 // Text of a piece that is turned by any angle around the x or y axis.

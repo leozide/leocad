@@ -6,6 +6,24 @@ file. Background files stay outside the window. File operations and Python
 code run on the application thread. You can rename models, change steps,
 and add, edit or remove pieces, cameras and lights.
 
+## Example scripts
+
+Run these scripts from the [Python Console](#console-and-scripts).
+
+| Task | Example |
+| --- | --- |
+| Create a submodel and build a three-step bridge with a camera and two lights | [create_scene.py](../resources/python/create_scene.py) |
+| List models and identify the active one | [list_models.py](../resources/python/list_models.py) |
+| Place two instances of a submodel | [Submodel example](#place-a-submodel) |
+| Count pieces | [inventory.py](../resources/python/inventory.py) |
+| Compare the displayed file with its saved copy | [compare_models.py](../resources/python/compare_models.py) |
+| Recolor pieces in one undoable edit | [recolor.py](../resources/python/recolor.py) |
+| Select lights | [select_lights.py](../resources/python/select_lights.py) |
+
+The bridge example places two copies of `Pier.ldr` in step 1, adds the deck
+in step 2 and caps it with a plate in step 3. It leaves the finished bridge
+open. Use **Save As** to keep the result.
+
 ## Editor setup and runtime help
 
 The [API reference](python-api.md) lists signatures, return values and

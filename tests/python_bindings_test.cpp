@@ -295,6 +295,69 @@ static bool lcPythonTestPieceHistory(lcModel& Model, const std::function<bool(co
 	return Model.GetCurrentHistoryRevision() == Initial && Run("assert not main.selection and not document.modified");
 }
 
+static bool lcPythonTestSceneExample(lcPythonRuntime& Runtime, const std::function<bool(const QString&)>& Run)
+{
+	QFile Example(QStringLiteral(":/create_scene.py"));
+
+	if (!Example.open(QIODevice::ReadOnly))
+		return false;
+
+	const lcPythonRuntime::ExecutionResult Result = Runtime.Execute(QString::fromUtf8(Example.readAll()),
+		QStringLiteral("create_scene.py"), QStringLiteral("__main__"), {}, {});
+
+	if (!Result.Succeeded)
+	{
+		qCritical().noquote() << Result.Error;
+		return false;
+	}
+
+	if (!Run("scene = get_current_file().main_model\n"
+	         "pier = get_current_file().models['Pier.ldr']\n"
+	         "assert scene != original and scene.current_step == 3\n"
+	         "assert [p.part_id for p in pier.pieces] == ['3003.dat']\n"
+	         "assert [p.part_id for p in scene.pieces] == [pier.name, pier.name, '3001.dat', '3020.dat']\n"
+	         "assert [p.step_show for p in scene.pieces] == [1, 1, 2, 3]\n"
+	         "assert scene.cameras[0].name == 'Overview' and len(scene.lights) == 2"))
+		return false;
+
+	lcModel* Model = lcGetActiveProject()->GetMainModel();
+	const quint64 Before = Model->GetCurrentHistoryHeadRevision();
+	const auto CheckRemoval = [&](const QString& Remove, const QString& Removed, const QString& Restored)
+	{
+		if (!Run(Remove) || !Run(Removed))
+			return false;
+
+		Model->UndoAction();
+
+		if (Model->GetCurrentHistoryHeadRevision() != Before || !Run(Restored))
+			return false;
+
+		Model->RedoAction();
+
+		if (!Run(Removed) || !Run("check_stale(*restored)"))
+			return false;
+
+		Model->UndoAction();
+		return Model->GetCurrentHistoryHeadRevision() == Before;
+	};
+
+	if (!CheckRemoval("left, top = scene.pieces[0], scene.pieces[-1]; scene.pieces.remove(top)",
+	                  "check_stale(top); assert len(scene.pieces) == 3 and scene.pieces[0] == left",
+	                  "check_stale(top); restored = scene.pieces[-1:]; assert restored[0].part_id == '3020.dat'") ||
+	    !CheckRemoval("bricks = scene.pieces[:]; scene.pieces.clear()",
+	                  "check_stale(*bricks); assert not scene.pieces and len(scene.lights) == 2",
+	                  "check_stale(*bricks); restored = scene.pieces[:]; assert [p.step_show for p in restored] == [1, 1, 2, 3]") ||
+	    !CheckRemoval("key, fill = scene.lights; scene.lights.remove(key)",
+	                  "check_stale(key); assert scene.lights[:] == (fill,)",
+	                  "check_stale(key); restored = scene.lights[:1]; assert restored[0].name == 'Key' and scene.lights[1] == fill"))
+		return false;
+
+	// Undoing the main model leaves the pier definition intact.
+	Model->UndoAction();
+	return Run("assert not scene.pieces and not scene.cameras and not scene.lights\n"
+	           "assert len(pier.pieces) == 1 and get_current_file().modified");
+}
+
 static bool lcPythonTestCollectionHistory(lcModel& Model, const std::function<bool(const QString&)>& Run, bool Gui)
 {
 	const quint64 Original = Model.GetCurrentHistoryHeadRevision();
@@ -722,6 +785,9 @@ static bool lcPythonTestBindings(lcApplication& Application, const QString& Libr
 		return false;
 
 	FileDialogs = 0;
+
+	if (!lcPythonTestSceneExample(Runtime, Run) || Questions || FileDialogs)
+		return false;
 
 	Application.SetProject(Application.CreateProject());
 

@@ -116,10 +116,10 @@ hit, the view direction is used. A hovered studded face has a wider world-space
 allowance so the gaps between studs remain selectable. The final anchor
 correction is limited to 20 model units.
 
-Before accepting the candidate, the solver checks occupancy. An endpoint
-already engaged by a non-sliding connection is exclusive. Sliding connections
-record the axial span they occupy and allow a new engagement only when its span
-does not overlap. The solver then applies the candidate transform virtually to
+Before accepting the candidate, the solver checks occupancy. A stud,
+a hinge, a clip or a ball that is already engaged is exclusive. Shafts and holes
+record the axial span that is occupied, so a pin can hold two beams, and allow a
+new engagement only when its span does not overlap. The solver then applies the candidate transform virtually to
 all moving endpoints and checks their contacts against the stationary set; a
 candidate is discarded if it would create an exclusive or overlapping
 engagement elsewhere in the moving assembly.
@@ -175,3 +175,13 @@ The chosen correction is combined with the proposed transform and returned as
 a connection placement result. If the candidate searches find no transform
 that passes fit, reach, screen/depth, and occupancy checks, the caller keeps
 the ordinary surface or free placement result.
+
+## Placement without a mouse
+
+`lcConnectionPlacement`, in the same file as `lcConnectionSeating`, finds the places
+where a piece can be connected to another one. The MCP tools `list_connectors` and
+`attach` use it. `GetConnectors()` lists the connections of a piece and the ones that
+they are connected to. `FindSeats()` puts each connector of the piece on each one of the
+target that is compatible, in all directions that are possible, and leaves out the places
+that `CanSeat()` rejects. It sorts the others, and uses the rules of the model check
+to find the first ones without overlaps.

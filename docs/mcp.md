@@ -125,6 +125,7 @@ of a `library.bin` to `args`, or set the `LEOCAD_LIB` environment variable.
 | `get_ldraw` | A model as LDraw text. | |
 | `get_parts_list` | Number of parts needed by part and color. | |
 | `check_model` | Find overlapping and loose parts. | |
+| `list_connectors` | Where a piece or part can be connected: studs, holes, hinges, balls. | |
 | `get_snapshot` | A PNG picture of a model. | |
 | `new_project` | Close the project and create an empty one. | project |
 | `open_project` | Close the project and open a file. | project |
@@ -135,6 +136,7 @@ of a `library.bin` to `args`, or set the `LEOCAD_LIB` environment variable.
 | `put_model` | Create or replace a model from LDraw text, can't be undone. | model |
 | `import_models` | Add the models of a file to the project, can't be undone. | model |
 | `edit_model` | Add, move, rotate, mirror, change, remove, group and ungroup pieces. | model |
+| `attach` | Connect a new or existing piece to another one, without coordinates. | model |
 | `select` | Select pieces to show them to the user. | view |
 | `set_step` | Show a building step. | view |
 | `insert_step` | Insert a building step. | model |
@@ -144,7 +146,7 @@ of a `library.bin` to `args`, or set the `LEOCAD_LIB` environment variable.
 
 `undo` and `redo` have a warning if they can't bring a submodel back, because it was replaced in between and the model would contain itself or have too many levels.
 
-Each call of `edit_model` is a single undo step, and changes nothing if one of
+Each call of `edit_model` or `attach` is a single undo step, and changes nothing if one of
 its operations fails.
 
 ### Large models
@@ -200,6 +202,53 @@ each type with their id, the submodels that lead to them and their position in t
   loose parts that only such a connection holds if both parts have data for their studs.
 - Pieces that a later step hides are left out, because they are only there during building.
 - The user can see the same problems in the window with [*View > Highlight Problems*](building-aids.md#highlighting-problems).
+
+### Connecting pieces
+
+`attach` puts a piece where its connectors meet the ones of another piece, and computes the position and rotation from the same data that the
+mouse uses to snap. `list_connectors` shows the connectors. With these two a client can build hinges, joints and Technic without
+any coordinates:
+
+```
+attach {"part": "44302a.dat", "color": 0, "to": 16, "type": "click_fingers", "angle": 45}
+```
+
+**Connectors** have an index, a type, a position, an axis, and the pieces that are connected there. The types and what they fit in:
+
+- `stud` in `tube`, which is any place that holds a stud
+- `pin` in `pin_hole`, `axle` in `axle_hole` and `pin_hole`
+- `bar` in `bar_hole`, which hollow studs also have, and in `clip`
+- `fingers` with `fingers`, the other half of a hinge, and `click_fingers` with `click_fingers`, a hinge with teeth
+- `ball` in `socket`
+- `shaft` in `hole`: other round shapes, such as large turntables
+
+How the tools use them:
+
+- `list_connectors` takes `piece`, with positions in the model and `connected_to`, or `part` for one that isn't in a model, with positions relative
+  to its origin. The index of a connector is the same in both. It returns 100 connectors, use `offset`, `limit`, `type` and `free_only` for parts with more.
+  A submodel has the connectors of all its parts. `free` is `false` if there is no room for another piece; a long bar can
+  have several clips and is free until it's full.
+- `attach` takes `part` and `color` for a new piece or `piece` to move one that is already there, and `to`. A moved piece leaves its group behind.
+- `connector` (of the piece) and `to_connector` (of the target) are an index or a point `[x, y, z]`, which uses the connectors next to it. On a bar or an axle the
+  point also chooses the place along it. `type` only uses pairs where one connector has this type, for example the hinge instead of the studs. Leave them
+  out to use the place with the most connections.
+- **The best place is used** if there are several: next to the points, then with the most connections, then turned as little as possible. A new piece
+  starts with the direction of the target, goes on top of it, and keeps its studs up if it can. `alternatives` has up to five others. To use one of them,
+  undo and repeat the call with its number as `seat`. `dry_run` only returns the places.
+- **It never overlaps**: places where the piece would be inside of others by the rules of `check_model`, or needs a connector that is taken, are left out. If
+  nothing is left it fails, says which pieces are in the way, and changes nothing.
+- `angle` turns the piece around the axis of the target's connector. An axle in an axle hole only fits every 90 degrees, and fails with other angles.
+
+To turn a hinge that is already connected, use `rotate` in `edit_model` with the axis and position from `list_connectors` as `axis` and `center`, and
+all pieces on one side of the hinge as `pieces`.
+
+Limits:
+
+- Pieces that are connected by something else than studs never overlap for LeoCAD, because a pin is inside of its hole. If a hinge is folded so far that its two
+  halves are in each other nobody notices, so look at a snapshot.
+- The data has no angles where click hinges click. Most of them are 22.5 degrees apart. LeoCAD also doesn't know how far a joint can turn.
+- It uses `shadow.bin`, see [Checking a model](#checking-a-model). Without this file only some studs are known, and the tools say so.
+- If there are more than 20,000 pairs of connectors, such as on a large baseplate, not all of them are tried and there is a warning. Name the connector then.
 
 ### Mirroring pieces
 

@@ -1968,6 +1968,25 @@ inline void lcGetBoxCorners(const lcBoundingBox& BoundingBox, lcVector3 (&Points
 	lcGetBoxCorners(BoundingBox.Min, BoundingBox.Max, Points);
 }
 
+// Returns the box around a box that is transformed.
+inline lcBoundingBox lcTransformBox(const lcBoundingBox& Box, const lcMatrix44& Transform)
+{
+	lcBoundingBox Result = { lcVector3(FLT_MAX, FLT_MAX, FLT_MAX), lcVector3(-FLT_MAX, -FLT_MAX, -FLT_MAX) };
+	lcVector3 Corners[8];
+
+	lcGetBoxCorners(Box, Corners);
+
+	for (const lcVector3& Corner : Corners)
+	{
+		const lcVector3 Point = lcMul31(Corner, Transform);
+
+		Result.Min = lcMin(Result.Min, Point);
+		Result.Max = lcMax(Result.Max, Point);
+	}
+
+	return Result;
+}
+
 lcVector3 lcRGBToHSL(const lcVector3& rgb);
 
 lcVector3 lcHSLToRGB(const lcVector3& hSL);

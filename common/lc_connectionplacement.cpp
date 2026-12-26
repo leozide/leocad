@@ -1,6 +1,14 @@
 #include "lc_global.h"
 #include "lc_connectionplacement.h"
+#include "lc_model.h"
+#include "lc_modelcheck.h"
 #include "lc_piecedata.h"
+#include "piece.h"
+
+constexpr size_t lcConnectionPlacementMaxCandidates = 20000;
+constexpr size_t lcConnectionPlacementMaxOverlapChecks = 100;
+constexpr size_t lcConnectionPlacementMaxOverlapParts = 200000;
+constexpr float lcConnectionPlacementMinRoom = 2.0f; // Shorter than all clips and holes.
 
 lcConnectionSeating::ConnectionPoint::ConnectionPoint(const lcConnection& SourceConnection, const lcMatrix44& PieceTransform)
 	: Type(lcStudType::None), Connection(&SourceConnection), Reach(SourceConnection.GetAxialReach())
@@ -281,4 +289,562 @@ bool lcConnectionSeating::CanSeat(std::vector<ConnectionEndpoint>& MovingEndpoin
 		*ContactCount = MatchedTargets.size();
 
 	return true;
+}
+
+bool lcConnectionPlacement::KeepsOrientation(const lcConnection& Connection)
+{
+	const lcGenericConnection* Generic = std::get_if<lcGenericConnection>(&Connection.Shape);
+
+	return Generic && (Generic->PlacementMode == "free" || Generic->PlacementMode == "retain");
+}
+
+lcConnectorType lcConnectionPlacement::GetType(const lcConnection& Connection)
+{
+	if (std::holds_alternative<lcClipConnection>(Connection.Shape))
+		return lcConnectorType::Clip;
+
+	// Only the data of the parts with teeth is in this group, the angles of the teeth are unknown.
+	if (std::holds_alternative<lcFingersConnection>(Connection.Shape))
+		return Connection.Group.find("Hng") != std::string::npos ? lcConnectorType::ClickFingers : lcConnectorType::Fingers;
+
+	if (const lcGenericConnection* Generic = std::get_if<lcGenericConnection>(&Connection.Shape))
+	{
+		if (Generic->BoundsShape != lcGenericConnection::Bounds::Sphere)
+			return lcConnectorType::Other;
+
+		return Generic->Gender == lcConnectionGender::Male ? lcConnectorType::Ball : lcConnectorType::Socket;
+	}
+
+	const lcCylinderConnection& Cylinder = std::get<lcCylinderConnection>(Connection.Shape);
+	const bool Male = Cylinder.Gender == lcConnectionGender::Male;
+
+	if (Cylinder.StudType != lcStudType::None)
+		return Male ? lcConnectorType::Stud : lcConnectorType::Tube;
+
+	// The ends of pins and the edges of holes have another radius.
+	const auto Longest = std::max_element(Cylinder.Sections.begin(), Cylinder.Sections.end(), [](const lcCylinderConnection::Section& First, const lcCylinderConnection::Section& Second)
+	{
+		return First.Length < Second.Length;
+	});
+
+	if (Longest == Cylinder.Sections.end())
+		return lcConnectorType::Other;
+
+	if (Longest->Profile == lcCylinderConnection::SectionProfile::Axle)
+		return Male ? lcConnectorType::Axle : lcConnectorType::AxleHole;
+
+	const float Radius = Longest->Radius * Connection.Scale.x;
+
+	if (Longest->Profile == lcCylinderConnection::SectionProfile::Round && fabsf(Radius - 6.0f) < 0.5f)
+		return Male ? lcConnectorType::Pin : lcConnectorType::PinHole;
+
+	if (Longest->Profile == lcCylinderConnection::SectionProfile::Round && fabsf(Radius - 4.0f) < 0.5f)
+		return Male ? lcConnectorType::Bar : lcConnectorType::BarHole;
+
+	return Male ? lcConnectorType::Shaft : lcConnectorType::Hole;
+}
+
+lcMatrix44 lcConnectionPlacement::GetStartTransform(const lcPiece* Target)
+{
+	const lcMatrix33 Rotation(Target->mModelWorld);
+	bool Scaled = lcDot(lcCross(Rotation[0], Rotation[1]), Rotation[2]) < 0.0f;
+
+	for (int Row = 0; Row < 3; Row++)
+		for (int Column = 0; Column < 3; Column++)
+			Scaled |= fabsf(lcDot(Rotation[Row], Rotation[Column]) - (Row == Column ? 1.0f : 0.0f)) > 0.01f;
+
+	return lcMatrix44(Scaled ? lcMatrix33Identity() : Rotation, Target->mModelWorld.GetTranslation());
+}
+
+void lcConnectionPlacement::AddEndpoints(std::vector<ConnectionEndpoint>& Endpoints, const lcPiece* Piece, const lcPieceData* PieceData, const lcMatrix44& Transform)
+{
+	std::vector<std::pair<const lcConnections*, lcMatrix44>> Shapes;
+	size_t Index = 0;
+
+	lcModel::AddPartConnections(PieceData, Transform, Shapes);
+
+	for (const auto& [Connections, ShapeTransform] : Shapes)
+	{
+		for (const lcConnection& Connection : *Connections)
+		{
+			const ConnectionPoint Point(Connection, ShapeTransform);
+
+			if (std::isfinite(Point.Position.x) && std::isfinite(Point.Position.y) && std::isfinite(Point.Position.z))
+				Endpoints.push_back({ Piece, Point, std::nullopt, PieceData, Index });
+
+			Index++;
+		}
+	}
+}
+
+// Returns the connections of the other pieces that are in a region.
+lcConnectionPlacement::Neighbours lcConnectionPlacement::GetNeighbours(const lcModel& Model, const lcPiece* IgnoredPiece, const lcBoundingBox& Region)
+{
+	static constexpr float Margin = 20.0f; // Connections can be outside of the box of a part.
+	Neighbours Others;
+
+	for (const std::unique_ptr<lcPiece>& Piece : Model.GetPieces())
+	{
+		// Pieces that are removed again are only there to help with building.
+		if (Piece.get() == IgnoredPiece || Piece->GetStepHide() != LC_STEP_MAX)
+			continue;
+
+		const lcBoundingBox Box = lcTransformBox(Piece->GetBoundingBox(), Piece->mModelWorld);
+
+		if (Box.Min.x > Region.Max.x + Margin || Box.Min.y > Region.Max.y + Margin || Box.Min.z > Region.Max.z + Margin ||
+			Box.Max.x < Region.Min.x - Margin || Box.Max.y < Region.Min.y - Margin || Box.Max.z < Region.Min.z - Margin)
+			continue;
+
+		AddEndpoints(Others.Endpoints, Piece.get(), Piece->mPieceData.Get(), Piece->mModelWorld);
+	}
+
+	// Most connections of a large submodel are somewhere else.
+	Others.Endpoints.erase(std::remove_if(Others.Endpoints.begin(), Others.Endpoints.end(), [&Region](const ConnectionEndpoint& Endpoint)
+	{
+		const lcVector3& Position = Endpoint.Connection.Position;
+		const float Distance = Margin + Endpoint.Connection.Reach;
+
+		return Position.x < Region.Min.x - Distance || Position.y < Region.Min.y - Distance || Position.z < Region.Min.z - Distance ||
+			Position.x > Region.Max.x + Distance || Position.y > Region.Max.y + Distance || Position.z > Region.Max.z + Distance;
+	}), Others.Endpoints.end());
+
+	std::stable_sort(Others.Endpoints.begin(), Others.Endpoints.end(), [](const ConnectionEndpoint& First, const ConnectionEndpoint& Second)
+	{
+		return First.Connection.Position.x < Second.Connection.Position.x;
+	});
+
+	for (const ConnectionEndpoint& Endpoint : Others.Endpoints)
+		Others.Reach = std::max(Others.Reach, Endpoint.Connection.Reach);
+
+	return Others;
+}
+
+lcBoundingBox lcConnectionPlacement::NeighbourGrid::GetBox(const ConnectionPoint& Point)
+{
+	const float Size = Point.Reach + lcConnectionSeating::Tolerance;
+	const lcVector3 Extent(Size, Size, Size);
+
+	return { Point.Position - Extent, Point.Position + Extent };
+}
+
+lcConnectionPlacement::NeighbourGrid::NeighbourGrid(const std::vector<ConnectionEndpoint>& Endpoints)
+	: mEndpoints(Endpoints), mGrid([&Endpoints]()
+	{
+		std::vector<lcBoundingBox> Boxes;
+
+		Boxes.reserve(Endpoints.size());
+
+		for (const ConnectionEndpoint& Endpoint : Endpoints)
+			Boxes.push_back(GetBox(Endpoint.Connection));
+
+		return Boxes;
+	}())
+{
+}
+
+lcConnectionPlacement::Neighbours lcConnectionPlacement::NeighbourGrid::GetNeighbours(const std::vector<ConnectionEndpoint>& Moving, const lcMatrix44& Transform) const
+{
+	std::vector<size_t> Near, All;
+	Neighbours Others;
+
+	for (const ConnectionEndpoint& Endpoint : Moving)
+	{
+		ConnectionPoint Point = Endpoint.Connection;
+
+		Point.Transform(Transform);
+		mGrid.ForEachBox(GetBox(Point), [&Near](size_t Index) { Near.push_back(Index); });
+	}
+
+	std::sort(Near.begin(), Near.end());
+	Near.erase(std::unique(Near.begin(), Near.end()), Near.end());
+
+	for (size_t Index : Near)
+		mGrid.ForEachBox(mGrid.GetBox(Index), [&All](size_t Other) { All.push_back(Other); });
+
+	std::sort(All.begin(), All.end());
+	All.erase(std::unique(All.begin(), All.end()), All.end());
+
+	for (size_t Index : All)
+	{
+		Others.Endpoints.push_back(mEndpoints[Index]);
+		Others.Reach = std::max(Others.Reach, mEndpoints[Index].Connection.Reach);
+	}
+
+	return Others;
+}
+
+std::vector<std::pair<const lcPiece*, uint32_t>> lcConnectionPlacement::GetMates(const ConnectionPoint& Point, const Neighbours& Others)
+{
+	std::vector<std::pair<const lcPiece*, uint32_t>> Mates;
+	const float X = Point.Position.x;
+	const float Range = Point.Reach + Others.Reach + lcConnectionSeating::Tolerance;
+
+	for (auto Other = lcConnectionSeating::FindEndpointByX(Others.Endpoints, X - Range); Other != Others.Endpoints.cend() && Other->Connection.Position.x <= X + Range; ++Other)
+		if (lcConnectionSeating::GetSnapCorrection(Point, Other->Connection, true, 0.0f, std::nullopt, std::nullopt))
+			Mates.emplace_back(Other->Piece, static_cast<uint32_t>(Other->Index));
+
+	return Mates;
+}
+
+// Several pieces can be on the same bar or axle, or in the same hole.
+bool lcConnectionPlacement::HasRoom(ConnectionEndpoint& Endpoint, const Neighbours& Others)
+{
+	const lcConnectionSeating::ConnectionOccupancy& Occupancy = lcConnectionSeating::GetOccupancy(Endpoint, Others.Endpoints, true, Others.Reach);
+
+	if (Occupancy.Exclusive || Occupancy.SlidingSpans.empty())
+		return !Occupancy.Exclusive;
+
+	std::vector<std::pair<float, float>> Spans = Occupancy.SlidingSpans;
+	const std::pair<float, float> Length = lcConnectionSeating::GetSeatedSpan(Endpoint.Connection, Endpoint.Connection);
+	float End = Length.first;
+
+	std::sort(Spans.begin(), Spans.end());
+
+	for (const std::pair<float, float>& Span : Spans)
+	{
+		if (Span.first - End > lcConnectionPlacementMinRoom)
+			return true;
+
+		End = std::max(End, Span.second);
+	}
+
+	return Length.second - End > lcConnectionPlacementMinRoom;
+}
+
+std::vector<lcPieceConnector> lcConnectionPlacement::GetConnectors(const lcModel& Model, const lcPiece* Piece)
+{
+	std::vector<ConnectionEndpoint> Endpoints;
+	std::vector<lcPieceConnector> Connectors;
+
+	AddEndpoints(Endpoints, Piece, Piece->mPieceData.Get(), Piece->mModelWorld);
+
+	const Neighbours RegionNeighbours = GetNeighbours(Model, Piece, lcTransformBox(Piece->GetBoundingBox(), Piece->mModelWorld));
+	const NeighbourGrid Grid(RegionNeighbours.Endpoints);
+
+	Connectors.reserve(Endpoints.size());
+
+	for (ConnectionEndpoint& Endpoint : Endpoints)
+	{
+		const ConnectionPoint& Point = Endpoint.Connection;
+		const Neighbours Others = Grid.GetNeighbours({ Endpoint }, lcMatrix44Identity());
+		std::vector<std::pair<const lcPiece*, uint32_t>> Mates = GetMates(Point, Others);
+		const bool IsFree = Mates.empty() || HasRoom(Endpoint, Others);
+
+		Connectors.push_back({ static_cast<uint32_t>(Endpoint.Index), Point.Connection, Point.Position, Point.Direction, std::move(Mates), IsFree });
+	}
+
+	return Connectors;
+}
+
+std::vector<lcPieceConnector> lcConnectionPlacement::GetConnectors(const lcPieceData* PieceData)
+{
+	std::vector<ConnectionEndpoint> Endpoints;
+	std::vector<lcPieceConnector> Connectors;
+
+	AddEndpoints(Endpoints, nullptr, PieceData, lcMatrix44Identity());
+
+	for (const ConnectionEndpoint& Endpoint : Endpoints)
+		Connectors.push_back({ static_cast<uint32_t>(Endpoint.Index), Endpoint.Connection.Connection, Endpoint.Connection.Position, Endpoint.Connection.Direction, {}, true });
+
+	return Connectors;
+}
+
+// Returns the pairs of connectors that fit to each other, the ones next to the points in the request first.
+std::vector<lcConnectionPlacement::Candidate> lcConnectionPlacement::GetCandidates(const std::vector<ConnectionEndpoint>& Moving, const std::vector<ConnectionEndpoint>& Targets,
+	const lcSeatRequest& Request, lcSeatResult& Result)
+{
+	const auto GetDistance = [](const ConnectionEndpoint& Endpoint, const std::optional<lcVector3>& Near)
+	{
+		if (!Near)
+			return 0;
+
+		// The point can be anywhere next to a long bar.
+		const ConnectionPoint& Point = Endpoint.Connection;
+		const float Along = Point.Type == lcStudType::None ? lcClamp(lcDot(*Near - Point.Position, Point.Direction), -Point.Reach, Point.Reach) : 0.0f;
+
+		return static_cast<int>(std::min(lcLength(*Near - Point.Position - Along * Point.Direction), 10000000.0f) * 10.0f + 0.5f);
+	};
+
+	const auto Select = [&GetDistance](const std::vector<ConnectionEndpoint>& Endpoints, const std::optional<uint32_t>& Index, const std::optional<lcVector3>& Near)
+	{
+		std::vector<std::pair<int, const ConnectionEndpoint*>> Selected;
+
+		for (const ConnectionEndpoint& Endpoint : Endpoints)
+			if (!Index || Endpoint.Index == *Index)
+				Selected.emplace_back(GetDistance(Endpoint, Near), &Endpoint);
+
+		std::stable_sort(Selected.begin(), Selected.end(), [](const std::pair<int, const ConnectionEndpoint*>& First, const std::pair<int, const ConnectionEndpoint*>& Second)
+		{
+			return First.first < Second.first;
+		});
+
+		return Selected;
+	};
+
+	const std::vector<std::pair<int, const ConnectionEndpoint*>> SelectedMoving = Select(Moving, Request.MovingConnector, Request.MovingNear);
+	std::vector<Candidate> Candidates;
+
+	for (const auto& [TargetDistance, Target] : Select(Targets, Request.TargetConnector, Request.TargetNear))
+	{
+		const bool TargetHasType = !Request.Type || GetType(*Target->Connection.Connection) == *Request.Type;
+
+		if (Candidates.size() > lcConnectionPlacementMaxCandidates)
+		{
+			Result.Complete = false;
+			break;
+		}
+
+		for (const auto& [MovingDistance, Endpoint] : SelectedMoving)
+			if ((TargetHasType || GetType(*Endpoint->Connection.Connection) == *Request.Type) && Endpoint->Connection.Connection->IsCompatibleWith(*Target->Connection.Connection))
+				Candidates.push_back({ Endpoint, Target, TargetDistance + MovingDistance });
+	}
+
+	return Candidates;
+}
+
+// Returns the ways to move a connector to a target, the ones that turn it as little as possible first.
+std::vector<lcMatrix44> lcConnectionPlacement::GetCorrections(const ConnectionPoint& Moving, const ConnectionPoint& Target, const lcSeatRequest& Request, bool& FixedAngle)
+{
+	constexpr float MaxDistance = 20.0f;
+	constexpr float MaxTurn = 0.005f;
+	const bool StudPair = Moving.Type != lcStudType::None && Target.Type != lcStudType::None;
+	const lcMatrix33 MovingFrame(Moving.Transverse, lcCross(Moving.Direction, Moving.Transverse), Moving.Direction);
+	std::vector<lcMatrix33> Rotations;
+
+	const auto AddTurns = [&](const lcMatrix33& Rotation, bool AlignTurn)
+	{
+		if (Request.Angle)
+		{
+			Rotations.push_back(lcMul(Rotation, lcMatrix33FromAxisAngle(Target.Direction, *Request.Angle)));
+			return;
+		}
+
+		const lcVector3 Transverse = lcMul(Moving.Transverse, Rotation);
+		const float Angle = remainderf(atan2f(lcDot(Target.Direction, lcCross(Transverse, Target.Transverse)), lcDot(Transverse, Target.Transverse)), LC_PI * 0.5f);
+
+		for (int Turn = 0; Turn < 4; Turn++)
+		{
+			Rotations.push_back(lcMul(Rotation, lcMatrix33FromAxisAngle(Target.Direction, Turn * LC_PI * 0.5f)));
+
+			if (AlignTurn && fabsf(Angle) > lcConnectionSeating::TurnTolerance)
+				Rotations.push_back(lcMul(Rotation, lcMatrix33FromAxisAngle(Target.Direction, Angle + Turn * LC_PI * 0.5f)));
+		}
+	};
+
+	if (KeepsOrientation(*Moving.Connection) || KeepsOrientation(*Target.Connection))
+		AddTurns(lcMatrix33Identity(), false);
+
+	AddTurns(lcConnectionSeating::GetStudAxisRotation(MovingFrame, Target.Direction), true);
+
+	if (!StudPair)
+		AddTurns(lcConnectionSeating::GetStudAxisRotation(MovingFrame, -Target.Direction), true);
+
+	// Things on a bar or an axle go next to the point if there is one.
+	lcVector3 Position = Target.Position;
+
+	if (Request.TargetNear && !StudPair)
+		Position += lcClamp(lcDot(*Request.TargetNear - Position, Target.Direction), -Target.Reach, Target.Reach) * Target.Direction;
+
+	std::vector<lcMatrix44> Corrections;
+
+	for (const lcMatrix33& Rotation : Rotations)
+	{
+		const lcMatrix44 Turned(Rotation, Position - lcMul(Moving.Position, Rotation));
+		ConnectionPoint Point = Moving;
+
+		Point.Transform(Turned);
+
+		const std::optional<lcConnectionSeating::SnapCorrection> Correction = lcConnectionSeating::GetSnapCorrection(Point, Target, false, MaxDistance, std::nullopt, std::nullopt);
+
+		if (!Correction)
+			continue;
+
+		if (Request.Angle && GetRotationAngle(Correction->Transform) > MaxTurn)
+		{
+			FixedAngle = true;
+			continue;
+		}
+
+		Corrections.push_back(lcMul(Turned, Correction->Transform));
+	}
+
+	return Corrections;
+}
+
+float lcConnectionPlacement::GetRotationAngle(const lcMatrix44& Transform)
+{
+	return acosf(lcClamp((Transform[0][0] + Transform[1][1] + Transform[2][2] - 1.0f) * 0.5f, -1.0f, 1.0f));
+}
+
+// Returns true if a hinge or something like it would be folded, so that most of one part is inside of the box of the other one.
+bool lcConnectionPlacement::IsFolded(const lcPieceData* PieceData, const lcMatrix44& Transform, const lcPiece* Target)
+{
+	const lcBoundingBox& TargetBox = Target->GetBoundingBox();
+	const lcBoundingBox Box = lcTransformBox(PieceData->GetBoundingBox(), lcMul(Transform, lcMatrix44AffineInverse(Target->mModelWorld)));
+	float Shared = 1.0f;
+
+	for (int Axis = 0; Axis < 3; Axis++)
+	{
+		const float Size = std::min(Box.Max[Axis] - Box.Min[Axis], TargetBox.Max[Axis] - TargetBox.Min[Axis]);
+
+		Shared *= std::max(std::min(Box.Max[Axis], TargetBox.Max[Axis]) - std::max(Box.Min[Axis], TargetBox.Min[Axis]), 0.0f) / std::max(Size, 1.0f);
+	}
+
+	return Shared > 0.5f;
+}
+
+lcSeatResult lcConnectionPlacement::FindSeats(const lcModel& Model, const lcSeatRequest& Request)
+{
+	lcSeatResult Result;
+	std::vector<ConnectionEndpoint> Moving;
+	std::vector<ConnectionEndpoint> Targets;
+
+	AddEndpoints(Moving, Request.MovingPiece, Request.PieceData, Request.StartTransform);
+	AddEndpoints(Targets, Request.TargetPiece, Request.TargetPiece->mPieceData.Get(), Request.TargetPiece->mModelWorld);
+
+	const std::vector<Candidate> Candidates = GetCandidates(Moving, Targets, Request, Result);
+
+	if (Candidates.empty())
+		return Result;
+
+	Result.Compatible = true;
+
+	// The piece can't reach further than this from any of the targets.
+	lcVector3 Corners[8];
+	float Radius = 0.0f;
+
+	lcGetBoxCorners(lcTransformBox(Request.PieceData->GetBoundingBox(), Request.StartTransform), Corners);
+
+	lcBoundingBox Region = { lcVector3(FLT_MAX, FLT_MAX, FLT_MAX), lcVector3(-FLT_MAX, -FLT_MAX, -FLT_MAX) };
+
+	for (const Candidate& Candidate : Candidates)
+	{
+		const ConnectionPoint& Target = Candidate.Target->Connection;
+
+		for (const lcVector3& Corner : Corners)
+			Radius = std::max(Radius, lcLength(Corner - Candidate.Moving->Connection.Position) + Candidate.Moving->Connection.Reach + Target.Reach);
+
+		Region.Min = lcMin(Region.Min, Target.Position);
+		Region.Max = lcMax(Region.Max, Target.Position);
+	}
+
+	Region.Min = Region.Min - lcVector3(Radius, Radius, Radius);
+	Region.Max = Region.Max + lcVector3(Radius, Radius, Radius);
+
+	const Neighbours RegionNeighbours = GetNeighbours(Model, Request.MovingPiece, Region);
+	const NeighbourGrid Grid(RegionNeighbours.Endpoints);
+	std::vector<RankedSeat> Ranked;
+	std::set<std::array<int, 12>> Known;
+
+	for (const Candidate& Candidate : Candidates)
+	{
+		const ConnectionPoint& Target = Candidate.Target->Connection;
+		const bool MovingStud = Candidate.Moving->Connection.Type != lcStudType::None;
+		const bool TargetStud = Target.Type != lcStudType::None;
+		const bool HollowStud = GetType(*Candidate.Moving->Connection.Connection) == lcConnectorType::BarHole || GetType(*Target.Connection) == lcConnectorType::BarHole;
+		const bool Unusual = MovingStud != TargetStud || HollowStud || Candidate.Moving->Connection.Type == lcStudType::Male;
+
+		for (const lcMatrix44& Correction : GetCorrections(Candidate.Moving->Connection, Target, Request, Result.FixedAngle))
+		{
+			const lcMatrix44 Transform = CleanTransform(lcMul(Request.StartTransform, Correction));
+			std::array<int, 12> Key;
+
+			for (int Row = 0; Row < 4; Row++)
+				for (int Column = 0; Column < 3; Column++)
+					Key[Row * 3 + Column] = static_cast<int>(floorf(Transform[Row][Column] * (Row < 3 ? 1000.0f : 20.0f) + 0.5f));
+
+			// The other studs of a brick lead to the same place.
+			if (!Known.insert(Key).second)
+				continue;
+
+			Neighbours Others = Grid.GetNeighbours(Moving, Correction);
+
+			if (!lcConnectionSeating::CanSeat(Moving, Others.Endpoints, Others.Reach, Correction, nullptr))
+			{
+				Result.Taken = true;
+				continue;
+			}
+
+			size_t ContactCount = 0;
+
+			for (const ConnectionEndpoint& Endpoint : Moving)
+			{
+				ConnectionPoint Point = Endpoint.Connection;
+
+				Point.Transform(Correction);
+				ContactCount += !GetMates(Point, Others).empty();
+			}
+
+			if (!ContactCount)
+				continue;
+
+			// A piece that is already in the model has the right direction, but a new hinge could be folded.
+			const bool Folded = !(MovingStud && TargetStud) && !Request.MovingPiece && IsFolded(Request.PieceData, Transform, Request.TargetPiece);
+			const lcVector3 Up(Request.StartTransform[2]);
+			const int Tilt = Request.MovingPiece ? 0 : static_cast<int>((1.0f - lcDot(lcNormalize(Up), lcNormalize(lcMul30(Up, Correction)))) * 1000.0f + 0.5f);
+			const int Turn = static_cast<int>(GetRotationAngle(Correction) * LC_RTOD * 10.0f + 0.5f);
+
+			Ranked.push_back({ { static_cast<uint32_t>(Candidate.Moving->Index), static_cast<uint32_t>(Candidate.Target->Index), Transform, ContactCount, {} }, Candidate.Distance, Unusual, Folded, Tilt, Turn });
+		}
+	}
+
+	Result.SeatCount = Ranked.size();
+
+	std::stable_sort(Ranked.begin(), Ranked.end(), [](const RankedSeat& First, const RankedSeat& Second)
+	{
+		return std::make_tuple(First.Distance, Second.Seat.ContactCount, First.Unusual, First.Folded, First.Tilt, First.Turn, First.Seat.TargetConnector, First.Seat.MovingConnector) <
+			std::make_tuple(Second.Distance, First.Seat.ContactCount, Second.Unusual, Second.Folded, Second.Tilt, Second.Turn, Second.Seat.TargetConnector, Second.Seat.MovingConnector);
+	});
+
+	FindOverlaps(Model, Request, Ranked, Region, Result);
+
+	return Result;
+}
+
+// Removes the rounding errors from places that are on the grid.
+lcMatrix44 lcConnectionPlacement::CleanTransform(const lcMatrix44& Transform)
+{
+	constexpr float Tolerance = 0.002f;
+	lcMatrix33 Rotation(Transform);
+	lcVector3 Position = Transform.GetTranslation();
+
+	Rotation.SnapToAxisAligned();
+
+	for (int Axis = 0; Axis < 3; Axis++)
+		if (fabsf(Position[Axis] - roundf(Position[Axis])) < Tolerance)
+			Position[Axis] = roundf(Position[Axis]) + 0.0f;
+
+	return lcMatrix44(Rotation, Position);
+}
+
+// Uses the same rules as the check of the model to find the first seats without overlaps.
+void lcConnectionPlacement::FindOverlaps(const lcModel& Model, const lcSeatRequest& Request, std::vector<RankedSeat>& Ranked, const lcBoundingBox& Region, lcSeatResult& Result)
+{
+	const lcModelCheckSnapshot MovingParts(Request.PieceData);
+	const lcModelCheckSnapshot OtherParts(&Model, Request.MovingPiece, Region);
+	const size_t PartCount = MovingParts.GetParts().size() + OtherParts.GetParts().size() + 1;
+	const size_t MaxChecks = lcClamp(lcConnectionPlacementMaxOverlapParts / PartCount, static_cast<size_t>(1), lcConnectionPlacementMaxOverlapChecks);
+	std::vector<lcConnectionSeat> Overlapping;
+
+	for (size_t Index = 0; Index < Ranked.size() && Result.Seats.size() < Request.MaxSeats; Index++)
+	{
+		if (Index == MaxChecks)
+		{
+			Result.Complete = false;
+			break;
+		}
+
+		lcConnectionSeat& Seat = Ranked[Index].Seat;
+
+		for (lcObjectId Id : lcModelCheck::FindOverlaps(MovingParts, Seat.Transform, OtherParts))
+			Seat.Overlaps.push_back(Model.GetPieceList().Find(static_cast<uint32_t>(Id)));
+
+		if (Seat.Overlaps.empty())
+			Result.Seats.push_back(Seat);
+		else if (Overlapping.size() < Request.MaxSeats)
+			Overlapping.push_back(Seat);
+	}
+
+	if (Result.Seats.empty())
+		Result.Seats = std::move(Overlapping);
 }

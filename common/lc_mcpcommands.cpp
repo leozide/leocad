@@ -102,6 +102,22 @@ lcMcpCommands::lcMcpCommands()
 		}),
 		false, false, &lcMcpCommands::CheckModel });
 
+	mCommands.push_back(lcMcpCommand{ "list_connectors", "List connectors",
+		"List the places where a piece can be connected to others: index, type, position, axis, and the pieces that are connected there. For attach, and to find the axis of a hinge to turn it with edit_model. "
+		"Use piece for a piece in a model, with positions in the model, or part for a part that isn't in one yet, with positions relative to its origin. "
+		"Fits: stud in tube (any place that holds a stud), pin in pin_hole, axle in axle_hole and pin_hole, bar in bar_hole and clip, fingers with fingers and click_fingers with click_fingers (the two halves of a hinge), ball in socket. "
+		"shaft and hole are other round shapes such as the ones of turntables and doors. A ball turns freely, the other round ones around their axis.",
+		lcMcpMakeSchema(QJsonObject{
+			{ "model", ModelProperty },
+			{ "piece", QJsonObject{ { "type", "integer" }, { "minimum", 0 }, { "description", "Id of a piece in the model." } } },
+			{ "part", QJsonObject{ { "type", "string" }, { "maxLength", LC_PIECE_NAME_LEN - 1 }, { "description", "Part file name such as 3001.dat, or the name of a model in the project." } } },
+			{ "type", QJsonObject{ { "type", "string" }, { "enum", lcMcpGetConnectorTypes() }, { "description", "Only this type. Default: all." } } },
+			{ "free_only", QJsonObject{ { "type", "boolean" }, { "description", "Leave out the ones that have no room for another piece. Default: false." } } },
+			{ "offset", QJsonObject{ { "type", "integer" }, { "minimum", 0 }, { "description", "Number of connectors to skip. Default: 0." } } },
+			{ "limit", QJsonObject{ { "type", "integer" }, { "minimum", 1 }, { "maximum", LC_MCP_CONNECTORS_MAX_LIMIT }, { "description", QString::fromLatin1("Maximum number of connectors to return. Default: %1.").arg(LC_MCP_CONNECTORS_DEFAULT_LIMIT) } } }
+		}),
+		false, false, &lcMcpCommands::ListConnectors });
+
 	const QString DiscardDescription = QLatin1String("Must be true to lose the unsaved changes of the project that is open. Default: false, which fails if there are any.");
 	const QString OverwriteDescription = QLatin1String("Must be true to replace a file that already exists. Default: false.");
 	const QJsonObject PathProperty{ { "type", "string" }, { "maxLength", LC_MAXPATH } };
@@ -229,6 +245,31 @@ lcMcpCommands::lcMcpCommands()
 		}, QJsonArray{ "ops" }),
 		true, true, &lcMcpCommands::EditModel });
 
+	const QJsonObject ConnectorProperty{ { "type", QJsonArray{ "integer", "array" } }, { "minimum", 0 }, { "items", QJsonObject{ { "type", "number" } } }, { "maxItems", 3 } };
+
+	mCommands.push_back(lcMcpCommand{ "attach", "Attach piece",
+		"Connect a piece to another one: LeoCAD computes the position and rotation so that a connector of the piece meets one of the target. Better than computing coordinates for edit_model, above all for hinges, clips, balls, pins and parts that are turned. "
+		"Adds a new part {part, color, to}, or moves a piece that is already in the model {piece, to}, without the rest of its group. "
+		"Without connector, to_connector and type it uses the place with the most connections. Name the connectors by index from list_connectors or by a point next to them, or use type to connect by the hinge instead of a stud. "
+		"It never uses connectors that are taken, and never a place where the piece overlaps others: if there is no other place nothing changes and the error says why. "
+		"If several places are possible it uses the best one: next to the given points, then with most connections, then turned as little as possible (a new part starts with the direction of the target). The result lists up to 5 others as alternatives. "
+		"A call is a single undo step. To turn a hinge later, use edit_model with rotate, the axis and position of the connector as axis and center, and all pieces on that side of the hinge.",
+		lcMcpMakeSchema(QJsonObject{
+			{ "model", ModelProperty },
+			{ "piece", QJsonObject{ { "type", "integer" }, { "minimum", 0 }, { "description", "Id of the piece to move, instead of part." } } },
+			{ "part", Describe(NameProperty, "Part file name of a new piece such as 3001.dat, or the name of a model in the project.") },
+			{ "color", QJsonObject{ { "type", QJsonArray{ "integer", "string" } }, { "maxLength", 64 }, { "description", "Required with part: LDraw color code or name, or \"#RRGGBB\"." } } },
+			{ "step", Describe(StepProperty, "With part: step in which the piece is added. Default: the current step of the model.") },
+			{ "to", QJsonObject{ { "type", "integer" }, { "minimum", 0 }, { "description", "Id of the piece to attach to." } } },
+			{ "connector", Describe(ConnectorProperty, "Connector of the piece that is attached: its index, or a point [x, y, z] next to it. The point is relative to the origin of a new part, or a place in the model with piece, the same as in list_connectors.") },
+			{ "to_connector", Describe(ConnectorProperty, "Connector of the target: its index, or a point [x, y, z] in the model next to it. On a bar or an axle the point also chooses the place along it.") },
+			{ "type", QJsonObject{ { "type", "string" }, { "enum", lcMcpGetConnectorTypes() }, { "description", "Only use pairs of connectors where one is of this type." } } },
+			{ "angle", QJsonObject{ { "type", "number" }, { "description", "Turn the piece by this angle in degrees around the axis of the connector of the target, from its current direction or from the direction of the target for a new part. Follows the right-hand rule like edit_model. Default: the best direction." } } },
+			{ "seat", QJsonObject{ { "type", "integer" }, { "minimum", 0 }, { "maximum", LC_MCP_CONNECTORS_MAX_LIMIT }, { "description", "Use one of the alternatives in the result of the same call. Default: 0, the best one." } } },
+			{ "dry_run", Describe(BooleanProperty, "Only return the places, without a change. Default: false.") }
+		}, QJsonArray{ "to" }),
+		true, false, &lcMcpCommands::Attach });
+
 	mCommands.push_back(lcMcpCommand{ "select", "Select pieces",
 		"Select pieces of the active model, to show them to the user. Replaces the current selection. A piece in a group selects the whole group.",
 		lcMcpMakeSchema(QJsonObject{
@@ -284,9 +325,13 @@ QString lcMcpCommands::GetInstructions()
 		"Pieces are addressed by the numeric id that get_model returns. Ids don't change when pieces are edited or with undo and redo, but they do when a file is loaded again. "
 		"Parts are LDraw file names such as 3001.dat. Colors are LDraw codes or names, such as 4 or Red, or any other color as \"#RRGGBB\"; a piece with color 16 takes the color of the submodel it is in.\n"
 		"\n"
-		"Routine: find parts with search_parts and check their size with get_part, make changes with edit_model, look at the result with get_snapshot, find overlapping and loose parts with check_model and correct what is wrong. "
+		"Routine: find parts with search_parts and check their size with get_part, build with attach and edit_model, look at the result with get_snapshot, find overlapping and loose parts with check_model and correct what is wrong. "
 		"Don't guess part numbers. Start with get_project, and use get_model with summary for a large model. "
 		"Each edit_model call is one undo step and changes nothing if one of its ops fails.\n"
+		"\n"
+		"Connecting pieces: attach puts a part on another piece and computes the position and rotation from the connectors of both, and list_connectors shows where these are. "
+		"Prefer them to computing coordinates yourself, always for hinges, clips, bars, balls, pins, axles, turntables and everything on a part that is turned or tilted. "
+		"edit_model is faster for many bricks and plates in a regular pattern.\n"
 		"\n"
 		"Models of more than a few hundred pieces: write the LDraw text yourself and send it with put_model, one submodel per call, with the submodels before the models that use them. "
 		"Repeat a part of the design by placing the same submodel several times. If you can write files, import_models reads any number of models from one.\n"
@@ -294,7 +339,8 @@ QString lcMcpCommands::GetInstructions()
 		"The user can work on the project at the same time. If a tool reports that LeoCAD is busy, wait a moment and try again. Never discard unsaved changes or overwrite a file unless the user agreed to it.\n"
 		"\n"
 		"Example, two red 2 x 4 bricks on top of each other: edit_model with ops "
-		"[{\"op\": \"add\", \"part\": \"3001.dat\", \"color\": 4, \"position\": [0, -24, 0]}, {\"op\": \"add\", \"part\": \"3001.dat\", \"color\": 4, \"position\": [0, -48, 0]}], then get_snapshot.\n");
+		"[{\"op\": \"add\", \"part\": \"3001.dat\", \"color\": 4, \"position\": [0, -24, 0]}, {\"op\": \"add\", \"part\": \"3001.dat\", \"color\": 4, \"position\": [0, -48, 0]}], then get_snapshot. "
+		"The same without coordinates: add the first brick, then attach with {\"part\": \"3001.dat\", \"color\": 4, \"to\": <id of the first one>, \"connector\": [0, 24, 0]}, which uses the bottom of the new brick.\n");
 }
 
 const lcMcpCommand* lcMcpCommands::FindCommand(const QString& Name) const

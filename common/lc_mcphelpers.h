@@ -10,6 +10,8 @@ constexpr int LC_MCP_SEARCH_DEFAULT_LIMIT = 50;
 constexpr int LC_MCP_PIECES_DEFAULT_LIMIT = 500;
 constexpr int LC_MCP_CHECK_DEFAULT_LIMIT = 20;
 constexpr int LC_MCP_CHECK_MAX_LIMIT = 1000;
+constexpr int LC_MCP_CONNECTORS_DEFAULT_LIMIT = 100;
+constexpr int LC_MCP_CONNECTORS_MAX_LIMIT = 1000;
 constexpr int LC_MCP_MAX_NEW_STEPS = 10000; // Number of steps that a single call can add after the last one.
 constexpr double LC_MCP_MAX_POSITION = 10000000.0; // There is no useful precision left in larger numbers.
 constexpr double LC_MCP_MAX_SCALE = 10000.0;
@@ -46,6 +48,9 @@ bool lcMcpIsSingular(const lcMatrix33& Matrix);
 QString lcMcpNormalizeColorName(const QString& Name);
 lcModel* lcMcpGetPieceDataModel(const lcPieceData* PieceData);
 QStringList lcMcpGetModelExtensions();
+
+// Names of the types of connectors.
+QJsonArray lcMcpGetConnectorTypes();
 
 // Returns true if a text can't be a part of a line in a file. Other programs can use more characters than LDraw as the end of a line.
 bool lcMcpHasControlCharacters(const QString& Text);

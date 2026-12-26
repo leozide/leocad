@@ -29,8 +29,8 @@ static QByteArray lcMakePlacementBox(int MinX, int MinY, int MinZ, int MaxX, int
 	return Lines;
 }
 
-// The connections are the ones of real parts, the shapes are simple.
-static void lcMakePlacementLibrary(std::map<QByteArray, QByteArray>& Files, std::map<QByteArray, QByteArray>& Connections)
+// The connections are the ones of real parts, the shapes are simple. The check for overlaps only recognizes studs that are not larger than a round one.
+static void lcMakePlacementLibrary(std::map<QByteArray, QByteArray>& Files, std::map<QByteArray, QByteArray>& Connections, int StudSize)
 {
 	const auto AddPart = [&Files, &Connections](const QByteArray& Name, const QByteArray& Description, const QByteArray& Geometry, const QByteArray& PartConnections)
 	{
@@ -42,10 +42,10 @@ static void lcMakePlacementLibrary(std::map<QByteArray, QByteArray>& Files, std:
 
 	for (int x : { -10, 10 })
 	{
-		PlateStuds += lcMakePlacementBox(x - 5, -4, -5, x + 5, 0, 5);
+		PlateStuds += lcMakePlacementBox(x - StudSize, -4, -StudSize, x + StudSize, 0, StudSize);
 
 		for (int z : { -10, 10 })
-			BrickStuds += lcMakePlacementBox(x - 5, -4, z - 5, x + 5, 0, z + 5);
+			BrickStuds += lcMakePlacementBox(x - StudSize, -4, z - StudSize, x + StudSize, 0, z + StudSize);
 	}
 
 	const QByteArray PlateShape = lcMakePlacementBox(-20, 0, -10, 20, 8, 10) + PlateStuds;
@@ -137,11 +137,11 @@ struct lcPlacementTestParts
 
 struct lcPlacementTestWindow : lcPlacementTestParts, lcMcpTestWindow
 {
-	bool LoadParts(const QByteArray& LDraw)
+	bool LoadParts(const QByteArray& LDraw, int StudSize)
 	{
 		std::map<QByteArray, QByteArray> Files, Connections;
 
-		lcMakePlacementLibrary(Files, Connections);
+		lcMakePlacementLibrary(Files, Connections, StudSize);
 
 		return Parts.Load(Files, Connections) && LoadLibrary(Parts.Directory.path(), LDraw);
 	}
@@ -381,7 +381,7 @@ void lcConnectionPlacementTests::PlacementSnap()
 	QFETCH(QString, Expected);
 
 	lcPlacementTestWindow Test;
-	QVERIFY(Test.LoadParts("1 4 0 0 0 1 0 0 0 1 0 0 0 1 " + Target + '\n'));
+	QVERIFY(Test.LoadParts("1 4 0 0 0 1 0 0 0 1 0 0 0 1 " + Target + '\n', 5));
 
 	const lcPiece* const Piece = Test.GetModel()->GetPieces().front().get();
 	const lcPieceDataRef Part = Test.GetPart(Moving);
@@ -429,7 +429,7 @@ void lcConnectionPlacementTests::PlacementSnap()
 void lcConnectionPlacementTests::PlacementPinInTwoParts()
 {
 	lcPlacementTestWindow Test;
-	QVERIFY(Test.LoadParts("1 4 0 0 0 1 0 0 0 1 0 0 0 1 beam.dat\n1 0 0 10 -10 0 0 1 0 1 0 -1 0 0 pin.dat\n"));
+	QVERIFY(Test.LoadParts("1 4 0 0 0 1 0 0 0 1 0 0 0 1 beam.dat\n1 0 0 10 -10 0 0 1 0 1 0 -1 0 0 pin.dat\n", 5));
 
 	const lcPiece* const Pin = Test.GetModel()->GetPieces()[1].get();
 	const lcPieceDataRef Beam = Test.GetPart("beam.dat");
@@ -486,7 +486,7 @@ void lcConnectionPlacementTests::PlacementInsertGrid()
 	QFETCH(QString, Expected);
 
 	lcPlacementTestWindow Test;
-	QVERIFY(Test.LoadParts("1 4 0 0 0 1 0 0 0 1 0 0 0 1 " + Target + '\n'));
+	QVERIFY(Test.LoadParts("1 4 0 0 0 1 0 0 0 1 0 0 0 1 " + Target + '\n', 5));
 
 	QStringList Lines;
 	Test.AddInsertPlaces(Test.GetPart(Moving), 2, Lines);
@@ -523,11 +523,612 @@ void lcConnectionPlacementTests::PlacementDrag()
 	QFETCH(QString, Expected);
 
 	lcPlacementTestWindow Test;
-	QVERIFY(Test.LoadParts(QByteArray()));
+	QVERIFY(Test.LoadParts(QByteArray(), 5));
 
 	QStringList Lines;
 	QVERIFY(Test.AddDragPlaces(Target, Moving, Lines));
 	QCOMPARE(lcCountPlaces(Lines), Expected);
+}
+
+static lcSeatRequest lcMakeSeatRequest(const lcPieceDataRef& Part, const lcPiece* Target, const std::optional<lcConnectorType>& Type, size_t MaxSeats)
+{
+	lcSeatRequest Request;
+
+	Request.PieceData = Part.Get();
+	Request.TargetPiece = Target;
+	Request.StartTransform = lcConnectionPlacement::GetStartTransform(Target);
+	Request.Type = Type;
+	Request.MaxSeats = MaxSeats;
+
+	return Request;
+}
+
+void lcConnectionPlacementTests::SeatPairs_data()
+{
+	QTest::addColumn<QByteArray>("Target");
+	QTest::addColumn<QByteArray>("Moving");
+	QTest::addColumn<int>("Type");
+	QTest::addColumn<QString>("Expected");
+
+	struct lcSeatTest
+	{
+		const char* Target;
+		const char* Moving;
+		lcConnectorType Type;
+		const char* Expected;
+	};
+
+	const lcSeatTest Tests[] =
+	{
+		{ "brick", "brick", lcConnectorType::Tube, "stud-receiver 4 @ 0 0 24 1 0 0 0 1 0" },
+		{ "brick", "plate", lcConnectorType::Tube, "stud-receiver 2 @ 0 -10 8 1 0 0 0 1 0" },
+		{ "plate", "brick", lcConnectorType::Tube, "stud-receiver 2 @ 0 10 24 1 0 0 0 1 0" },
+		{ "beam", "pin", lcConnectorType::PinHole, "hole-shaft 1 @ 0 10 -10 0 1 0 -1 0 0" },
+		{ "pin", "beam", lcConnectorType::PinHole, "shaft-hole 1 @ -10 0 10 0 -1 0 1 0 0" },
+		{ "beam", "axle", lcConnectorType::PinHole, "hole-shaft 1 @ 0 0 -10 0 1 0 -1 0 0" },
+		{ "gear", "axle", lcConnectorType::AxleHole, "hole-shaft 1 @ 0 0 0 0 1 0 -1 0 0" },
+		{ "axle", "gear", lcConnectorType::AxleHole, "shaft-hole 1 @ 0 0 0 0 -1 0 1 0 0" },
+		{ "handle", "clip", lcConnectorType::Clip, "shaft-clip 1 @ 0 -40 2 -1 0 0 0 -1 0" },
+		{ "clip", "handle", lcConnectorType::Clip, "clip-shaft 1 @ 0 -40 -2 -1 0 0 0 -1 0" },
+		{ "finger1", "finger2", lcConnectorType::ClickFingers, "fingers-fingers 1 @ 60 0 0 -1 0 0 0 -1 0" },
+		{ "finger2", "finger1", lcConnectorType::ClickFingers, "fingers-fingers 1 @ 60 0 0 -1 0 0 0 -1 0" },
+		{ "ball", "socket", lcConnectorType::Ball, "ball-ball 1 @ 30 -30 0 0 1 0 -1 0 0" },
+		{ "socket", "ball", lcConnectorType::Ball, "ball-ball 1 @ 30 -30 0 0 1 0 -1 0 0" }
+	};
+
+	for (const lcSeatTest& Test : Tests)
+		QTest::newRow(qPrintable(QString("%1-%2").arg(Test.Target, Test.Moving))) << QByteArray(Test.Target) + ".dat" << QByteArray(Test.Moving) + ".dat" << static_cast<int>(Test.Type) << QString(Test.Expected);
+}
+
+// Finds a place for each kind of connection without a view. The mouse has to snap to the same place.
+void lcConnectionPlacementTests::SeatPairs()
+{
+	QFETCH(QByteArray, Target);
+	QFETCH(QByteArray, Moving);
+	QFETCH(int, Type);
+	QFETCH(QString, Expected);
+
+	lcPlacementTestWindow Test;
+	QVERIFY(Test.LoadParts("1 4 0 0 0 1 0 0 0 1 0 0 0 1 " + Target + '\n', 4));
+
+	const lcPiece* const Piece = Test.GetModel()->GetPieces().front().get();
+	const lcPieceDataRef Part = Test.GetPart(Moving);
+	const lcSeatResult Result = lcConnectionPlacement::FindSeats(*Test.GetModel(), lcMakeSeatRequest(Part, Piece, static_cast<lcConnectorType>(Type), 1000));
+
+	QVERIFY(Result.Compatible);
+	QVERIFY(!Result.Seats.empty());
+	QVERIFY(Result.Seats.size() <= Result.SeatCount);
+
+	const lcConnectionSeat& Best = Result.Seats.front();
+
+	QCOMPARE(lcGetPlacementMates(Piece->mPieceData.Get(), Piece->mModelWorld, Part.Get(), Best.Transform) + " @ " + lcGetPlacementText(Best.Transform), Expected);
+
+	const lcMatrix44 Projection = lcMul(lcMatrix44Translation(lcVector3(0.0f, 0.0f, -300.0f)), lcMatrix44Ortho(-100.0f, 100.0f, -100.0f, 100.0f, 1.0f, 900.0f));
+	const lcPlacementConnectionSnapContext Context{ Projection, lcVector2(400.0f, 400.0f), lcVector3(0.0f, 0.0f, -1.0f), Piece, true };
+
+	for (const lcConnectionSeat& Seat : Result.Seats)
+	{
+		const lcConnection& First = Piece->mPieceData->GetConnections()[Seat.TargetConnector];
+		const lcConnection& Second = Part->GetConnections()[Seat.MovingConnector];
+
+		QVERIFY(Seat.Overlaps.empty());
+		QVERIFY(Seat.ContactCount > 0);
+		QVERIFY(lcConnectionSeating::AreMated(Second, Seat.Transform, First, Piece->mModelWorld));
+
+		const lcMatrix44 Transform = lcMul(Seat.Transform, lcMatrix44Translation(lcVector3(0.5f, 0.5f, 0.5f)));
+		const lcPlacementPieceInfo Info{ Part.Get(), Transform, 0 };
+		lcPlacementSolver Solver(nullptr);
+		const std::optional<lcMatrix44> Correction = Solver.GetConnectionSnapTransform(*Test.GetModel(), lcMatrix44Identity(), Transform, Context, &Info);
+
+		QVERIFY(Correction.has_value());
+
+		// The mouse can also be next to a stud if the two parts are inside of each other.
+		if (&Seat != &Best && lcGetPlacementMates(Piece->mPieceData.Get(), Piece->mModelWorld, Part.Get(), lcMul(Transform, *Correction)) != lcGetPlacementMates(Piece->mPieceData.Get(), Piece->mModelWorld, Part.Get(), Seat.Transform))
+			continue;
+
+		// Some of the parts slide along the other one.
+		const lcVector3 Axis = lcConnectionPlacement::GetConnectors(*Test.GetModel(), Piece)[Seat.TargetConnector].Axis;
+		const lcMatrix44 Snapped = lcMul(Transform, *Correction);
+		const lcVector3 Distance = Snapped.GetTranslation() - Seat.Transform.GetTranslation();
+
+		QVERIFY2(lcLength(Distance - lcDot(Distance, Axis) * Axis) < 0.01f, qPrintable(lcGetPlacementText(Seat.Transform) + " / " + lcGetPlacementText(Snapped)));
+		QVERIFY(lcLength(Distance) < 0.9f);
+
+		for (int Row = 0; Row < 3; Row++)
+			QVERIFY(lcLength(lcVector3(Snapped[Row]) - lcVector3(Seat.Transform[Row])) < 0.001f);
+	}
+}
+
+void lcConnectionPlacementTests::SeatOrder()
+{
+	lcPlacementTestWindow Test;
+	QVERIFY(Test.LoadParts("1 4 0 0 0 1 0 0 0 1 0 0 0 1 brick.dat\n", 4));
+
+	const lcPiece* const Target = Test.GetModel()->GetPieces().front().get();
+	const lcPieceDataRef Plate = Test.GetPart("plate.dat"), Brick = Test.GetPart("brick.dat");
+	lcSeatRequest Request = lcMakeSeatRequest(Brick, Target, lcConnectorType::Tube, 100);
+
+	// As many studs as possible, without a turn.
+	lcSeatResult Result = lcConnectionPlacement::FindSeats(*Test.GetModel(), Request);
+	QCOMPARE(Result.Seats.front().ContactCount, size_t(4));
+	QVERIFY(Result.Complete);
+
+	for (size_t Index = 1; Index < Result.Seats.size(); Index++)
+		QVERIFY(Result.Seats[Index - 1].ContactCount >= Result.Seats[Index].ContactCount);
+
+	// The same request always has the same result.
+	const lcSeatResult Same = lcConnectionPlacement::FindSeats(*Test.GetModel(), Request);
+	QCOMPARE(Same.Seats.size(), Result.Seats.size());
+
+	for (size_t Index = 0; Index < Result.Seats.size(); Index++)
+		QCOMPARE(lcGetPlacementText(Same.Seats[Index].Transform), lcGetPlacementText(Result.Seats[Index].Transform));
+
+	// The stud next to the point is more important than the number of studs, but it doesn't choose worse ones without a need.
+	Request = lcMakeSeatRequest(Plate, Target, lcConnectorType::Tube, 100);
+	Request.TargetNear = lcVector3(11.0f, -9.0f, 2.0f);
+	Result = lcConnectionPlacement::FindSeats(*Test.GetModel(), Request);
+	QCOMPARE(lcGetPlacementText(Result.Seats.front().Transform), QString("0 -10 8 1 0 0 0 1 0"));
+	QCOMPARE(Result.Seats.front().ContactCount, size_t(2));
+
+	Request.TargetNear.reset();
+	Request.MovingConnector = Result.Seats.front().MovingConnector;
+	Request.TargetConnector = Result.Seats.front().TargetConnector;
+	Result = lcConnectionPlacement::FindSeats(*Test.GetModel(), Request);
+	QCOMPARE(Result.Seats.size(), size_t(4));
+	QCOMPARE(lcGetPlacementText(Result.Seats.front().Transform), QString("0 -10 8 1 0 0 0 1 0"));
+
+	for (const lcConnectionSeat& Seat : Result.Seats)
+	{
+		QCOMPARE(Seat.MovingConnector, *Request.MovingConnector);
+		QCOMPARE(Seat.TargetConnector, *Request.TargetConnector);
+	}
+
+	Request.MaxSeats = 1;
+	QCOMPARE(lcConnectionPlacement::FindSeats(*Test.GetModel(), Request).Seats.size(), size_t(1));
+
+	// It keeps the direction of the start.
+	Request = lcMakeSeatRequest(Brick, Target, lcConnectorType::Tube, 1);
+	Request.StartTransform = lcMul(lcMatrix44RotationZ(LC_PI * 0.5f), lcMatrix44Translation(lcVector3(300.0f, 0.0f, 0.0f)));
+	QCOMPARE(lcGetPlacementText(lcConnectionPlacement::FindSeats(*Test.GetModel(), Request).Seats.front().Transform), QString("0 0 24 0 1 0 -1 0 0"));
+}
+
+void lcConnectionPlacementTests::SeatOccupied()
+{
+	lcPlacementTestWindow Test;
+	QVERIFY(Test.LoadParts("1 4 0 0 0 1 0 0 0 1 0 0 0 1 brick.dat\n1 4 0 -8 -10 1 0 0 0 1 0 0 0 1 plate.dat\n", 4));
+
+	const lcPiece* const Brick = Test.GetModel()->GetPieces()[0].get();
+	const lcPiece* const Plate = Test.GetModel()->GetPieces()[1].get();
+	const std::vector<lcPieceConnector> Connectors = lcConnectionPlacement::GetConnectors(*Test.GetModel(), Brick);
+	int Free = 0, Taken = 0;
+
+	for (const lcPieceConnector& Connector : Connectors)
+	{
+		if (lcConnectionPlacement::GetType(*Connector.Connection) != lcConnectorType::Stud)
+			continue;
+
+		(Connector.IsFree ? Free : Taken)++;
+		QCOMPARE(Connector.Mates.empty(), Connector.IsFree);
+
+		if (Connector.IsFree)
+			continue;
+
+		QCOMPARE(Connector.Mates.size(), size_t(1));
+		QCOMPARE(Connector.Mates.front().first, Plate);
+
+		lcSeatRequest Request = lcMakeSeatRequest(Test.GetPart("plate.dat"), Brick, std::nullopt, 10);
+		Request.TargetConnector = Connector.Index;
+
+		const lcSeatResult Result = lcConnectionPlacement::FindSeats(*Test.GetModel(), Request);
+		QVERIFY(Result.Seats.empty());
+		QVERIFY(Result.Compatible);
+		QVERIFY(Result.Taken);
+	}
+
+	QCOMPARE(Free, 2);
+	QCOMPARE(Taken, 2);
+
+	// The other two studs are still free.
+	const lcSeatResult Result = lcConnectionPlacement::FindSeats(*Test.GetModel(), lcMakeSeatRequest(Test.GetPart("plate.dat"), Brick, lcConnectorType::Stud, 1));
+	QCOMPARE(lcGetPlacementText(Result.Seats.front().Transform), QString("0 10 8 1 0 0 0 1 0"));
+
+	// Two clips have room on the bar, but not in the same place.
+	QVERIFY(Test.SetPieces("1 4 0 0 0 1 0 0 0 1 0 0 0 1 handle.dat\n1 1 6 -2 -40 -1 0 0 0 1 0 0 0 -1 clip.dat\n"));
+
+	const lcPiece* const Handle = Test.GetModel()->GetPieces()[0].get();
+	const std::vector<lcPieceConnector> HandleConnectors = lcConnectionPlacement::GetConnectors(*Test.GetModel(), Handle);
+	const auto Bar = std::find_if(HandleConnectors.begin(), HandleConnectors.end(), [](const lcPieceConnector& Connector) { return lcConnectionPlacement::GetType(*Connector.Connection) == lcConnectorType::Bar; });
+	QVERIFY(Bar != HandleConnectors.end());
+	QCOMPARE(Bar->Mates.size(), size_t(1));
+	QVERIFY(Bar->IsFree);
+}
+
+// A place where the piece would be inside of another one is only used if there is no other place.
+void lcConnectionPlacementTests::SeatOverlap()
+{
+	lcPlacementTestWindow Test;
+	QVERIFY(Test.LoadParts("1 4 0 0 0 1 0 0 0 1 0 0 0 1 plate.dat\n1 1 0 -24 -20 1 0 0 0 1 0 0 0 1 brick.dat\n", 4));
+
+	const lcPiece* const Plate = Test.GetModel()->GetPieces()[0].get();
+	const lcPieceDataRef Part = Test.GetPart("brick.dat");
+
+	const lcSeatResult Result = lcConnectionPlacement::FindSeats(*Test.GetModel(), lcMakeSeatRequest(Part, Plate, lcConnectorType::Tube, 100));
+	const auto UsesTube = [&Part](const lcConnectionSeat& Seat)
+	{
+		return lcConnectionPlacement::GetType(Part->GetConnections()[Seat.MovingConnector]) == lcConnectorType::Tube;
+	};
+
+	for (const lcConnectionSeat& Seat : Result.Seats)
+		QVERIFY(Seat.Overlaps.empty());
+
+	QVERIFY(!Result.Seats.empty());
+	QVERIFY(std::none_of(Result.Seats.begin(), Result.Seats.end(), UsesTube));
+
+	// The second row of studs of the brick would be in the other one.
+	QVERIFY(Test.SetPieces("1 4 0 0 0 1 0 0 0 1 0 0 0 1 plate.dat\n1 1 0 -24 -20 1 0 0 0 1 0 0 0 1 brick.dat\n1 1 0 -24 20 1 0 0 0 1 0 0 0 1 brick.dat\n"));
+
+	const lcPiece* const Target = Test.GetModel()->GetPieces()[0].get();
+	lcSeatRequest Request = lcMakeSeatRequest(Part, Target, std::nullopt, 100);
+
+	for (const lcPieceConnector& Connector : lcConnectionPlacement::GetConnectors(*Test.GetModel(), Target))
+	{
+		if (lcConnectionPlacement::GetType(*Connector.Connection) != lcConnectorType::Stud)
+			continue;
+
+		Request.TargetConnector = Connector.Index;
+		const lcSeatResult Blocked = lcConnectionPlacement::FindSeats(*Test.GetModel(), Request);
+		QVERIFY(!Blocked.Seats.empty());
+
+		for (const lcConnectionSeat& Seat : Blocked.Seats)
+			QVERIFY(!Seat.Overlaps.empty() && std::find(Seat.Overlaps.begin(), Seat.Overlaps.end(), Target) == Seat.Overlaps.end());
+	}
+}
+
+void lcConnectionPlacementTests::SeatAngle()
+{
+	lcPlacementTestWindow Test;
+	QVERIFY(Test.LoadParts("1 4 0 0 0 1 0 0 0 1 0 0 0 1 finger1.dat\n", 4));
+
+	const lcPiece* Target = Test.GetModel()->GetPieces().front().get();
+	lcSeatRequest Request = lcMakeSeatRequest(Test.GetPart("finger2.dat"), Target, lcConnectorType::ClickFingers, 10);
+	Request.Angle = 30.0f * LC_DTOR;
+
+	const lcSeatResult Result = lcConnectionPlacement::FindSeats(*Test.GetModel(), Request);
+	QVERIFY(!Result.Seats.empty());
+
+	const lcPieceConnector Hinge = lcConnectionPlacement::GetConnectors(*Test.GetModel(), Target)[Result.Seats.front().TargetConnector];
+	const lcMatrix33 Rotation = lcMatrix33FromAxisAngle(Hinge.Axis, *Request.Angle);
+
+	QVERIFY(std::any_of(Result.Seats.begin(), Result.Seats.end(), [&Rotation](const lcConnectionSeat& Seat)
+	{
+		return lcLength(lcVector3(Seat.Transform[0]) - Rotation[0]) < 0.001f && lcLength(lcVector3(Seat.Transform[2]) - Rotation[2]) < 0.001f;
+	}));
+
+	// An axle has edges.
+	QVERIFY(Test.SetPieces("1 4 0 0 0 1 0 0 0 1 0 0 0 1 gear.dat\n"));
+	Request = lcMakeSeatRequest(Test.GetPart("axle.dat"), Test.GetModel()->GetPieces().front().get(), lcConnectorType::Axle, 10);
+	Request.Angle = 90.0f * LC_DTOR;
+	QVERIFY(!lcConnectionPlacement::FindSeats(*Test.GetModel(), Request).Seats.empty());
+	Request.Angle = 30.0f * LC_DTOR;
+
+	const lcSeatResult Fixed = lcConnectionPlacement::FindSeats(*Test.GetModel(), Request);
+	QVERIFY(Fixed.Seats.empty());
+	QVERIFY(Fixed.Compatible);
+	QVERIFY(Fixed.FixedAngle);
+}
+
+// A new piece has the direction of the target, but isn't mirrored with it.
+void lcConnectionPlacementTests::SeatTurnedTarget()
+{
+	lcPlacementTestWindow Test;
+	QVERIFY(Test.LoadParts("1 4 40 -30 7 0.866025 0 0.5 0 1 0 -0.5 0 0.866025 brick.dat\n", 4));
+
+	const lcPieceDataRef Brick = Test.GetPart("brick.dat");
+	const lcPiece* Target = Test.GetModel()->GetPieces().front().get();
+	lcSeatResult Result = lcConnectionPlacement::FindSeats(*Test.GetModel(), lcMakeSeatRequest(Brick, Target, lcConnectorType::Tube, 1));
+
+	QCOMPARE(Result.Seats.front().ContactCount, size_t(4));
+
+	for (int Row = 0; Row < 3; Row++)
+		QVERIFY(lcLength(lcVector3(Result.Seats.front().Transform[Row]) - lcVector3(Target->mModelWorld[Row])) < 0.001f);
+
+	QVERIFY(Test.SetPieces("1 4 0 0 0 -1 0 0 0 1 0 0 0 1 brick.dat\n"));
+	Target = Test.GetModel()->GetPieces().front().get();
+	Result = lcConnectionPlacement::FindSeats(*Test.GetModel(), lcMakeSeatRequest(Brick, Target, lcConnectorType::Tube, 1));
+
+	QCOMPARE(Result.Seats.front().ContactCount, size_t(4));
+	
+	const lcMatrix33 Rotation(Result.Seats.front().Transform);
+	QVERIFY(lcDot(lcCross(Rotation[0], Rotation[1]), Rotation[2]) > 0.0f);
+}
+
+// A submodel has the connections of all of its parts.
+void lcConnectionPlacementTests::SeatSubmodels()
+{
+	lcPlacementTestWindow Test;
+	QVERIFY(Test.LoadParts("0 FILE main.ldr\n1 16 0 0 0 0 0 1 0 1 0 -1 0 0 sub.ldr\n0 NOFILE\n0 FILE sub.ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 brick.dat\n1 4 40 0 0 1 0 0 0 1 0 0 0 1 brick.dat\n0 NOFILE\n", 4));
+
+	const lcPiece* const Target = Test.GetModel()->GetPieces().front().get();
+	const std::vector<lcPieceConnector> Connectors = lcConnectionPlacement::GetConnectors(*Test.GetModel(), Target);
+
+	QCOMPARE(Connectors.size(), size_t(16));
+
+	for (size_t Index = 0; Index < Connectors.size(); Index++)
+		QCOMPARE(Connectors[Index].Index, static_cast<uint32_t>(Index));
+
+	const lcPieceDataRef Submodel(Target->mPieceData);
+	const lcSeatResult Result = lcConnectionPlacement::FindSeats(*Test.GetModel(), lcMakeSeatRequest(Submodel, Target, lcConnectorType::Tube, 100));
+
+	QCOMPARE(Result.Seats.front().ContactCount, size_t(8));
+
+	for (const lcConnectionSeat& Seat : Result.Seats)
+		QVERIFY(Seat.Overlaps.empty());
+}
+
+void lcConnectionPlacementTests::McpListConnectors()
+{
+	lcPlacementTestWindow Test;
+	QVERIFY(Test.LoadParts("1 4 100 0 0 1 0 0 0 1 0 0 0 1 brick.dat\n1 1 100 -8 10 1 0 0 0 1 0 0 0 1 plate.dat\n", 4));
+
+	const QJsonArray Ids = Test.GetIds();
+	QJsonObject Data = Test.Call("list_connectors", { { "piece", Ids[0] }, { "type", "stud" } }).Data.toObject();
+	QJsonArray Connectors = Data["connectors"].toArray();
+
+	QCOMPARE(Data["total"].toInt(), 8);
+	QCOMPARE(Data["matching"].toInt(), 4);
+	QCOMPARE(Data["types"].toObject(), (QJsonObject{ { "stud", 4 }, { "tube", 4 } }));
+	QCOMPARE(Connectors.size(), 4);
+
+	for (const QJsonValue Value : Connectors)
+	{
+		const QJsonObject Connector = Value.toObject();
+		const QJsonArray Position = Connector["position"].toArray();
+		const bool Taken = Position[2].toDouble() == 10.0;
+
+		QCOMPARE(Connector["type"].toString(), QString("stud"));
+		QCOMPARE(fabs(Position[0].toDouble() - 100.0), 10.0);
+		QCOMPARE(Position[1].toDouble(), 0.0);
+		QCOMPARE(Connector["axis"].toArray(), (QJsonArray{ 0, -1, 0 }));
+		QCOMPARE(Connector["free"].toBool(), !Taken);
+		QCOMPARE(Connector["connected_to"].toArray().size(), Taken ? 1 : 0);
+
+		if (Taken)
+			QCOMPARE(Connector["connected_to"].toArray()[0].toObject()["piece"], Ids[1]);
+	}
+
+	QCOMPARE(Test.Call("list_connectors", { { "piece", Ids[0] }, { "type", "stud" }, { "free_only", true } }).Data.toObject()["connectors"].toArray().size(), 2);
+
+	// In pages.
+	Data = Test.Call("list_connectors", { { "piece", Ids[0] }, { "offset", 6 }, { "limit", 5 } }).Data.toObject();
+	QCOMPARE(Data["connectors"].toArray().size(), 2);
+	QCOMPARE(Data["connectors"].toArray()[0].toObject()["index"].toInt(), 6);
+	const lcMcpToolResult Page = Test.Call("list_connectors", { { "piece", Ids[0] }, { "limit", 5 } });
+	QVERIFY2(Page.Text.contains("continue with offset 5"), qPrintable(Page.Text));
+	QCOMPARE(Test.Call("list_connectors", { { "piece", Ids[0] }, { "offset", 100 } }).Data.toObject()["connectors"].toArray().size(), 0);
+
+	// Relative to the origin of a part.
+	Data = Test.Call("list_connectors", { { "part", "finger1.dat" }, { "type", "click_fingers" } }).Data.toObject();
+	Connectors = Data["connectors"].toArray();
+	QCOMPARE(Connectors.size(), 1);
+	QCOMPARE(Connectors[0].toObject()["position"].toArray(), (QJsonArray{ 30, 4, 0 }));
+	QVERIFY(!Connectors[0].toObject().contains("free"));
+
+	const auto GetTypes = [&Test](const char* Part)
+	{
+		return Test.Call("list_connectors", { { "part", Part } }).Data.toObject()["types"].toObject().keys().join(' ');
+	};
+
+	QCOMPARE(GetTypes("beam.dat"), QString("pin_hole stud tube"));
+	QCOMPARE(GetTypes("pin.dat"), QString("pin"));
+	QCOMPARE(GetTypes("axle.dat"), QString("axle"));
+	QCOMPARE(GetTypes("gear.dat"), QString("axle_hole"));
+	QCOMPARE(GetTypes("handle.dat"), QString("bar stud tube"));
+	QCOMPARE(GetTypes("clip.dat"), QString("clip stud tube"));
+	QCOMPARE(GetTypes("ball.dat"), QString("ball stud tube"));
+	QCOMPARE(GetTypes("socket.dat"), QString("socket stud tube"));
+
+	const auto GetError = [&Test](const QJsonObject& Arguments)
+	{
+		const lcMcpToolResult Result = Test.Call("list_connectors", Arguments);
+		return !Result.Ok ? Result.Text : QString("no error");
+	};
+
+	QVERIFY(GetError({}).contains("Either piece or part"));
+	QVERIFY(GetError({ { "piece", Ids[0] }, { "part", "brick.dat" } }).contains("Either piece or part"));
+	QVERIFY(GetError({ { "piece", 99999 } }).contains("there is no piece with the id 99999"));
+	QVERIFY(GetError({ { "part", "nothing.dat" } }).contains("Unknown part"));
+	QVERIFY(GetError({ { "part", "brick.dat" }, { "model", "model.ldr" } }).contains("model can only be used with piece"));
+}
+
+void lcConnectionPlacementTests::McpAttach()
+{
+	lcPlacementTestWindow Test;
+	QVERIFY(Test.LoadParts("1 4 0 0 0 1 0 0 0 1 0 0 0 1 brick.dat\n", 4));
+
+	const QString Before = Test.GetLDraw();
+	const QJsonValue Target = Test.GetIds()[0];
+
+	// Nothing changes with dry_run.
+	QJsonObject Data = Test.Call("attach", { { "part", "brick.dat" }, { "color", 1 }, { "to", Target }, { "type", "tube" }, { "dry_run", true } }).Data.toObject();
+	QCOMPARE(Data["position"].toArray(), (QJsonArray{ 0, -24, 0 }));
+	QVERIFY(!Data["changed"].toBool());
+	QVERIFY(!Data.contains("id"));
+	QCOMPARE(Test.GetLDraw(), Before);
+
+	const lcMcpToolResult Result = Test.Call("attach", { { "part", "brick.dat" }, { "color", 1 }, { "to", Target }, { "type", "tube" } });
+	QVERIFY2(Result.Ok, qPrintable(Result.Text));
+	Data = Result.Data.toObject();
+
+	QVERIFY(Data["changed"].toBool());
+	QCOMPARE(Data["position"].toArray(), (QJsonArray{ 0, -24, 0 }));
+	QCOMPARE(Data["rotation"].toArray(), (QJsonArray{ 1, 0, 0, 0, 1, 0, 0, 0, 1 }));
+	QCOMPARE(Data["contacts"].toInt(), 4);
+	QCOMPARE(Data["connector"].toObject()["type"].toString(), QString("tube"));
+	QCOMPARE(Data["to_connector"].toObject()["type"].toString(), QString("stud"));
+	QCOMPARE(Data["overlaps"].toArray().size(), 0);
+	QCOMPARE(Data["alternatives"].toArray().size(), 5);
+	QCOMPARE(Data["id"], Test.GetIds()[1]);
+	QVERIFY(Test.GetLDraw().contains("1 1 0 -24 0 1 0 0 0 1 0 0 0 1 brick.dat"));
+
+	// It is a single undo step.
+	MCP_VERIFY(Test.Call("undo"));
+	QCOMPARE(Test.GetLDraw(), Before);
+	MCP_VERIFY(Test.Call("redo"));
+	QCOMPARE(Test.GetIds().size(), 2);
+	MCP_VERIFY(Test.Call("undo"));
+
+	// One of the alternatives of the first call.
+	const QJsonObject Alternative = Data["alternatives"].toArray()[2].toObject();
+	Data = Test.Call("attach", { { "part", "brick.dat" }, { "color", 1 }, { "to", Target }, { "type", "tube" }, { "seat", Alternative["seat"] } }).Data.toObject();
+	QCOMPARE(Data["position"], Alternative["position"]);
+	QCOMPARE(Data["rotation"], Alternative["rotation"]);
+	MCP_VERIFY(Test.Call("undo"));
+
+	// The bottom of the new brick next to a corner of the target.
+	Data = Test.Call("attach", { { "part", "plate.dat" }, { "color", 1 }, { "to", Target }, { "connector", QJsonArray{ 0, 8, 0 } }, { "to_connector", QJsonArray{ 10, 0, 10 } } }).Data.toObject();
+	QCOMPARE(Data["position"].toArray(), (QJsonArray{ 0, -8, 10 }));
+	QCOMPARE(Data["contacts"].toInt(), 2);
+
+	// Other models and steps work too, and the first piece of the chain is found by its id.
+	Data = Test.Call("attach", { { "part", "plate.dat" }, { "color", "Red" }, { "step", 1 }, { "to", Data["id"] }, { "type", "tube" } }).Data.toObject();
+	QCOMPARE(Data["position"].toArray(), (QJsonArray{ 0, -16, 10 }));
+
+	QCOMPARE(Test.Call("check_model").Data.toObject()["overlap_count"].toInt(), 0);
+	QCOMPARE(Test.Call("check_model").Data.toObject()["loose_count"].toInt(), 0);
+}
+
+void lcConnectionPlacementTests::McpAttachMove()
+{
+	lcPlacementTestWindow Test;
+	QVERIFY(Test.LoadParts("1 4 0 0 0 1 0 0 0 1 0 0 0 1 finger1.dat\n1 1 200 50 30 -1 0 0 0 1 0 0 0 -1 finger2.dat\n", 4));
+
+	const QJsonArray Ids = Test.GetIds();
+	const QString Before = Test.GetLDraw();
+
+	lcMcpToolResult Result = Test.Call("attach", { { "piece", Ids[1] }, { "to", Ids[0] }, { "type", "click_fingers" } });
+	QVERIFY2(Result.Ok, qPrintable(Result.Text));
+	QVERIFY2(Result.Text.contains("click hinge"), qPrintable(Result.Text));
+
+	// It keeps its direction.
+	QJsonObject Data = Result.Data.toObject();
+	QCOMPARE(Data["id"], Ids[1]);
+	QCOMPARE(Data["position"].toArray(), (QJsonArray{ 60, 0, 0 }));
+	QCOMPARE(Data["rotation"].toArray(), (QJsonArray{ -1, 0, 0, 0, 1, 0, 0, 0, -1 }));
+	QCOMPARE(Test.GetIds(), Ids);
+	const QString Straight = Test.GetLDraw();
+	MCP_VERIFY(Test.Call("undo"));
+	QCOMPARE(Test.GetLDraw(), Before);
+
+	// The angle has the same direction as the one of edit_model with the axis of the connector.
+	QJsonArray Expected;
+	MCP_VERIFY(Test.Call("redo"));
+	QCOMPARE(Test.GetLDraw(), Straight);
+	const QJsonObject Hinge = Test.Call("list_connectors", { { "piece", Ids[0] }, { "type", "click_fingers" } }).Data.toObject()["connectors"].toArray()[0].toObject();
+	QCOMPARE(Hinge["connected_to"].toArray()[0].toObject()["piece"], Ids[1]);
+	MCP_VERIFY(Test.Edit({ QJsonObject{ { "op", "rotate" }, { "pieces", QJsonArray{ Ids[1] } }, { "axis", Hinge["axis"] }, { "center", Hinge["position"] }, { "angle", 45 } } }));
+	const QJsonObject Turned = Test.GetPieces()[1].toObject();
+	QCOMPARE(Test.Call("list_connectors", { { "piece", Ids[0] }, { "type", "click_fingers" } }).Data.toObject()["connectors"].toArray()[0].toObject()["connected_to"].toArray().size(), 1);
+	MCP_VERIFY(Test.Call("undo"));
+
+	Data = Test.Call("attach", { { "piece", Ids[1] }, { "to", Ids[0] }, { "type", "click_fingers" }, { "angle", 45 } }).Data.toObject();
+
+	const auto Compare = [&Data, &Turned](const char* Name, int Count)
+	{
+		const QJsonArray First = Data[Name].toArray(), Second = Turned[Name].toArray();
+		double Difference = First.size() == Count && Second.size() == Count ? 0.0 : 1.0;
+
+		for (int Index = 0; Index < Count; Index++)
+			Difference = std::max(Difference, fabs(First[Index].toDouble() - Second[Index].toDouble()));
+
+		return Difference;
+	};
+
+	QVERIFY(Compare("position", 3) < 0.01);
+	QVERIFY(Compare("rotation", 9) < 0.001);
+}
+
+void lcConnectionPlacementTests::McpAttachErrors()
+{
+	lcPlacementTestWindow Test;
+	QVERIFY(Test.LoadParts("0 FILE main.ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 brick.dat\n1 1 0 -8 10 1 0 0 0 1 0 0 0 1 plate.dat\n1 1 200 0 0 1 0 0 0 1 0 0 0 1 gear.dat\n0 NOFILE\n", 4));
+
+	const QJsonArray Ids = Test.GetIds();
+	const QString Before = Test.GetLDraw();
+	const auto GetError = [&Test, &Before](const QJsonObject& Arguments)
+	{
+		const lcMcpToolResult Result = Test.Call("attach", Arguments);
+
+		if (Test.GetLDraw() != Before)
+			return QString("the model was changed");
+
+		return !Result.Ok ? Result.Text : QString("no error");
+	};
+
+	QVERIFY(GetError({ { "to", Ids[0] } }).contains("Either piece or part"));
+	QVERIFY(GetError({ { "to", Ids[0] }, { "piece", Ids[1] }, { "part", "brick.dat" } }).contains("Either piece or part"));
+	QVERIFY(GetError({ { "to", Ids[0] }, { "part", "brick.dat" } }).contains("color is required"));
+	QVERIFY(GetError({ { "to", Ids[0] }, { "piece", Ids[1] }, { "color", 4 } }).contains("only be used with part"));
+	QVERIFY(GetError({ { "to", 99999 }, { "piece", Ids[1] } }).contains("to: there is no piece"));
+	QVERIFY(GetError({ { "to", Ids[0] }, { "piece", 99999 } }).contains("piece: there is no piece"));
+	QVERIFY(GetError({ { "to", Ids[0] }, { "piece", Ids[0] } }).contains("attached to itself"));
+	QVERIFY(GetError({ { "to", Ids[0] }, { "part", "nothing.dat" }, { "color", 4 } }).contains("Unknown part"));
+	QVERIFY(GetError({ { "to", Ids[0] }, { "part", "main.ldr" }, { "color", 4 } }).contains("because it contains it"));
+	QVERIFY(GetError({ { "to", Ids[0] }, { "part", "brick.dat" }, { "color", "no color" } }).contains("color"));
+	QVERIFY(GetError({ { "to", Ids[0] }, { "part", "brick.dat" }, { "color", 4 }, { "connector", 8 } }).contains("connector must be less than 8"));
+	QVERIFY(GetError({ { "to", Ids[0] }, { "part", "brick.dat" }, { "color", 4 }, { "to_connector", QJsonArray{ 1, 2 } } }).contains("to_connector must be an index or a point"));
+	QVERIFY(GetError({ { "to", Ids[0] }, { "part", "brick.dat" }, { "color", 4 }, { "to_connector", QJsonArray{ 1e20, 0, 0 } } }).contains("out of range"));
+	QVERIFY(GetError({ { "to", Ids[0] }, { "part", "brick.dat" }, { "color", 4 }, { "seat", 1000 } }).contains("There are only"));
+
+	// The kinds on both sides.
+	QString Error = GetError({ { "to", Ids[2] }, { "part", "brick.dat" }, { "color", 4 } });
+	QVERIFY2(Error.contains("don't fit") && Error.contains("4 stud, 4 tube") && Error.contains("1 axle_hole"), qPrintable(Error));
+
+	Error = GetError({ { "to", Ids[0] }, { "part", "plate.dat" }, { "color", 4 }, { "type", "clip" } });
+	QVERIFY2(Error.contains("of the type clip"), qPrintable(Error));
+
+	Error = GetError({ { "to", Ids[2] }, { "part", "axle.dat" }, { "color", 4 }, { "angle", 30 } });
+	QVERIFY2(Error.contains("can't be turned by that angle"), qPrintable(Error));
+
+	// A stud that is already used.
+	const QJsonArray Studs = Test.Call("list_connectors", { { "piece", Ids[0] }, { "type", "stud" } }).Data.toObject()["connectors"].toArray();
+
+	for (const QJsonValue Stud : Studs)
+	{
+		if (Stud.toObject()["free"].toBool())
+			continue;
+
+		Error = GetError({ { "to", Ids[0] }, { "part", "plate.dat" }, { "color", 4 }, { "to_connector", Stud.toObject()["index"] } });
+		QVERIFY2(Error.contains(QString("already connected to piece %1").arg(Ids[1].toInt())), qPrintable(Error));
+	}
+
+	// The brick would be inside of the plate that is on the target.
+	MCP_VERIFY(Test.Edit({ QJsonObject{ { "op", "add" }, { "part", "brick.dat" }, { "color", 2 }, { "position", QJsonArray{ 0, -24, -20 } } }, QJsonObject{ { "op", "remove" }, { "pieces", QJsonArray{ Ids[1] } } } }));
+
+	for (const QJsonValue Stud : Studs)
+	{
+		const QJsonObject Connector = Stud.toObject();
+
+		if (Connector["position"].toArray()[2].toDouble() < 0.0)
+			continue;
+
+		const lcMcpToolResult Result = Test.Call("attach", { { "to", Ids[0] }, { "part", "handle.dat" }, { "color", 4 }, { "connector", QJsonArray{ -10, 8, 0 } }, { "to_connector", Connector["index"] }, { "angle", 0 } });
+		QVERIFY(!Result.Ok);
+		QVERIFY2(Result.Text.contains("would overlap others in all"), qPrintable(Result.Text));
+	}
+}
+
+void lcConnectionPlacementTests::McpAttachWithoutData()
+{
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load("1 4 0 0 0 1 0 0 0 1 0 0 0 1 3070b.dat\n"));
+
+	const lcMcpToolResult Result = Test.Call("list_connectors", { { "piece", Test.GetIds()[0] } });
+
+	if (!Result.Ok)
+		QVERIFY2(Result.Text.contains("shadow.bin"), qPrintable(Result.Text));
+
+	const lcMcpToolResult Attach = Test.Call("attach", { { "part", "3070b.dat" }, { "color", 4 }, { "to", Test.GetIds()[0] } });
+	QVERIFY(!Attach.Ok);
 }
 
 // Needs the path of a complete library in LEOCAD_TEST_LIBRARY. Writes the place of each part to a file if there is one in LEOCAD_TEST_PLACEMENT_RESULTS,

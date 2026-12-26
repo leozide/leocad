@@ -652,6 +652,29 @@ static QStringList lcMcpAddMirrorResult(const lcMirrorResult& Result, QString& T
 	return QStringList(QString::fromLatin1("%1 not mirrored completely, see the lists in mirrored and look at a snapshot").arg(UnexpectedCount == 1 ? QLatin1String("1 piece was") : QString::number(UnexpectedCount) + QLatin1String(" pieces were")));
 }
 
+// Applies the ops of edit_model to a model, or none of them if one is wrong. Returns the new pieces.
+lcResult<std::vector<lcPiece*>> lcMcpCommands::ApplyOps(lcModel* Model, const QJsonArray& Ops, const QString& Description, lcMirrorResult* MirrorResult, QStringList& Warnings)
+{
+	// Everything that can fail is checked before the first change, so that there is nothing to revert.
+	lcMcpEditParser Parser(Model);
+
+	for (int OpIndex = 0; OpIndex < Ops.size(); OpIndex++)
+	{
+		const QJsonObject Op = Ops.at(OpIndex).toObject();
+		const QString Error = Parser.AddOp(Op);
+
+		if (!Error.isEmpty())
+			return lcUnexpected(QString::fromLatin1("ops[%1] (%2): %3. Nothing was changed.").arg(QString::number(OpIndex), Op.value(QLatin1String("op")).toString(), Error.endsWith(QLatin1Char('.')) ? Error.left(Error.length() - 1) : Error));
+	}
+
+	const std::vector<lcPiece*> NewPieces = Model->EditPieces(Parser.GetEdits(), Description, MirrorResult);
+
+	lcMcpModelChanged(Model);
+	Warnings = Parser.GetWarnings();
+
+	return NewPieces;
+}
+
 lcMcpToolResult lcMcpCommands::EditModel(const QJsonObject& Arguments)
 {
 	const lcResult<lcModel*> ModelResult = GetModelArgument(Arguments);
@@ -665,29 +688,19 @@ lcMcpToolResult lcMcpCommands::EditModel(const QJsonObject& Arguments)
 	if (Ops.isEmpty())
 		return lcMcpToolResult::Error(QLatin1String("ops must have at least one op."));
 
-	// Everything that can fail is checked before the first change, so that there is nothing to revert.
-	lcMcpEditParser Parser(Model);
-
-	for (int OpIndex = 0; OpIndex < Ops.size(); OpIndex++)
-	{
-		const QJsonObject Op = Ops.at(OpIndex).toObject();
-		const QString Error = Parser.AddOp(Op);
-
-		if (!Error.isEmpty())
-			return lcMcpToolResult::Error(QString::fromLatin1("ops[%1] (%2): %3. Nothing was changed.").arg(QString::number(OpIndex), Op.value(QLatin1String("op")).toString(), Error.endsWith(QLatin1Char('.')) ? Error.left(Error.length() - 1) : Error));
-	}
-
 	const quint64 PreviousRevision = Model->GetCurrentHistoryHeadRevision();
 	lcMirrorResult MirrorResult;
-	const std::vector<lcPiece*> NewPieces = Model->EditPieces(Parser.GetEdits(), lcMcpGetEditDescription(Ops), &MirrorResult);
+	QStringList Warnings;
+	const lcResult<std::vector<lcPiece*>> NewPieces = ApplyOps(Model, Ops, lcMcpGetEditDescription(Ops), &MirrorResult, Warnings);
+
+	if (!NewPieces)
+		return lcMcpToolResult::Error(NewPieces.error());
+
 	const bool Changed = Model->GetCurrentHistoryHeadRevision() != PreviousRevision;
-
-	lcMcpModelChanged(Model);
-
 	QJsonArray Ids;
 	QStringList IdTexts;
 
-	for (const lcPiece* Piece : NewPieces)
+	for (const lcPiece* Piece : NewPieces.value())
 	{
 		const uint32_t Id = static_cast<uint32_t>(Piece->GetId());
 
@@ -707,9 +720,7 @@ lcMcpToolResult lcMcpCommands::EditModel(const QJsonObject& Arguments)
 		{ "pieces", static_cast<double>(Model->GetPieces().size()) }
 	};
 
-	QStringList Warnings = Parser.GetWarnings();
-
-	if (std::any_of(Parser.GetEdits().begin(), Parser.GetEdits().end(), [](const lcPieceEdit& Edit) { return Edit.Type == lcPieceEditType::Mirror; }))
+	if (std::any_of(Ops.begin(), Ops.end(), [](const QJsonValue& Op) { return Op.toObject().value(QLatin1String("op")).toString() == QLatin1String("mirror"); }))
 		Warnings += lcMcpAddMirrorResult(MirrorResult, Text, Data);
 
 	lcMcpAddWarnings(Warnings, Text, Data);

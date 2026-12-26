@@ -61,6 +61,16 @@ public:
 	// Stops after a time in milliseconds. The cache can be null.
 	lcModelCheckSnapshot(const lcModel* Model, lcShapeCache* ShapeCache, qint64 MaxTime);
 
+	// The parts of a single piece at the origin.
+	explicit lcModelCheckSnapshot(const lcPieceData* PieceData);
+
+	// The parts of a model that are in a region.
+	lcModelCheckSnapshot(const lcModel* Model, const lcPiece* IgnoredPiece, const lcBoundingBox& Region);
+
+	// The parts of a piece that is moved to another place, followed by the ones next to it. Both of the snapshots must exist as long as this one,
+	// and the parts in submodels only know the piece of the model that they belong to.
+	lcModelCheckSnapshot(const lcModelCheckSnapshot& Moving, const lcMatrix44& Transform, const lcModelCheckSnapshot& Others);
+
 	// Number of parts that a check of the model would look at, without adding them. Submodels can be used so often that this is a very large number.
 	static double CountParts(const lcModel* Model);
 
@@ -108,9 +118,10 @@ protected:
 		uint32_t Parent;
 	};
 
-	static const lcModel* GetSubmodel(const lcPiece* Piece);
+	static const lcModel* GetSubmodel(const lcPieceData* PieceData);
+	static bool IsInRegion(const lcBoundingBox& Box, const lcBoundingBox& Region);
 	bool AddModel(const lcModel* Model, const lcMatrix44& Transform, uint32_t Parent);
-	const lcPartShape* GetShape(const lcPiece* Piece);
+	const lcPartShape* GetShape(const lcPieceData* PieceData);
 	static std::shared_ptr<const lcPartShape> CreateShape(const lcPieceData* PieceData);
 	static void AddStuds(lcPartShape& Shape, const lcPieceData* PieceData);
 	static void AddGeometry(lcPartShape& Shape, const lcMesh* Mesh);
@@ -127,6 +138,8 @@ protected:
 	size_t mSkippedCount = 0;
 	bool mHasConnectionData = false;
 	std::set<QString> mPartsWithoutData;
+	const lcPiece* mIgnoredPiece = nullptr;
+	std::optional<lcBoundingBox> mRegion;
 };
 
 struct lcModelCheckOptions
@@ -191,6 +204,9 @@ public:
 	// Can run on any thread.
 	lcModelCheck(std::shared_ptr<const lcModelCheckSnapshot> Snapshot, const lcModelCheckOptions& Options);
 	~lcModelCheck();
+
+	// Returns the pieces that the parts of a piece overlap at another place.
+	static std::vector<lcObjectId> FindOverlaps(const lcModelCheckSnapshot& Moving, const lcMatrix44& Transform, const lcModelCheckSnapshot& Others);
 
 	const lcModelCheckSnapshot& GetSnapshot() const
 	{

@@ -123,24 +123,6 @@ static bool lcModelCheckIsAxisAligned(const lcMatrix44& Matrix)
 	return true;
 }
 
-static lcBoundingBox lcModelCheckTransformBox(const lcBoundingBox& Box, const lcMatrix44& Transform)
-{
-	lcBoundingBox Result = { lcVector3(FLT_MAX, FLT_MAX, FLT_MAX), lcVector3(-FLT_MAX, -FLT_MAX, -FLT_MAX) };
-	lcVector3 Corners[8];
-
-	lcGetBoxCorners(Box, Corners);
-
-	for (const lcVector3& Corner : Corners)
-	{
-		const lcVector3 Point = lcMul31(Corner, Transform);
-
-		Result.Min = lcMin(Result.Min, Point);
-		Result.Max = lcMax(Result.Max, Point);
-	}
-
-	return Result;
-}
-
 // Tests the edges of the first triangle with the area of the second one.
 static bool lcModelCheckEdgesIntersect(const lcVector3 (&First)[3], const lcVector3 (&Second)[3])
 {
@@ -222,10 +204,66 @@ lcModelCheckSnapshot::lcModelCheckSnapshot(const lcModel* Model, lcShapeCache* S
 	mTime = mTimer.elapsed();
 }
 
-// Returns the model with the parts of a piece, or null if the piece is a part.
-const lcModel* lcModelCheckSnapshot::GetSubmodel(const lcPiece* Piece)
+lcModelCheckSnapshot::lcModelCheckSnapshot(const lcPieceData* PieceData)
+	: mShapeCache(nullptr), mMaxTime(std::numeric_limits<qint64>::max())
 {
-	const lcPieceData* PieceData = Piece->mPieceData.Get();
+	if (const lcModel* SubModel = GetSubmodel(PieceData))
+	{
+		AddModel(SubModel, lcMatrix44Identity(), lcModelCheckNoParent);
+		return;
+	}
+
+	const lcPartShape* Shape = GetShape(PieceData);
+
+	if (Shape->HasGeometry)
+		mParts.push_back({ Shape, static_cast<lcObjectId>(0), lcModelCheckNoParent, lcMatrix44Identity(), true });
+}
+
+lcModelCheckSnapshot::lcModelCheckSnapshot(const lcModel* Model, const lcPiece* IgnoredPiece, const lcBoundingBox& Region)
+	: mShapeCache(nullptr), mMaxTime(std::numeric_limits<qint64>::max()), mIgnoredPiece(IgnoredPiece), mRegion(Region)
+{
+	AddModel(Model, lcMatrix44Identity(), lcModelCheckNoParent);
+}
+
+lcModelCheckSnapshot::lcModelCheckSnapshot(const lcModelCheckSnapshot& Moving, const lcMatrix44& Transform, const lcModelCheckSnapshot& Others)
+	: mShapeCache(nullptr), mMaxTime(std::numeric_limits<qint64>::max())
+{
+	lcBoundingBox Region = { lcVector3(FLT_MAX, FLT_MAX, FLT_MAX), lcVector3(-FLT_MAX, -FLT_MAX, -FLT_MAX) };
+
+	for (const lcPart& Part : Moving.mParts)
+	{
+		const lcMatrix44 World = lcMul(Part.World, Transform);
+		const lcBoundingBox Box = lcTransformBox(Part.Shape->Body, World);
+
+		Region.Min = lcMin(Region.Min, Box.Min);
+		Region.Max = lcMax(Region.Max, Box.Max);
+		mParts.push_back({ Part.Shape, Part.Piece, lcModelCheckNoParent, World, lcModelCheckIsAxisAligned(World) });
+	}
+
+	for (const lcPart& Part : Others.mParts)
+	{
+		if (!IsInRegion(lcTransformBox(Part.Shape->Body, Part.World), Region))
+			continue;
+
+		uint32_t Parent = Part.Parent;
+		lcObjectId Piece = Part.Piece;
+
+		for (; Parent != lcModelCheckNoParent; Parent = Others.mSubmodels[Parent].Parent)
+			Piece = Others.mSubmodels[Parent].Piece;
+
+		mParts.push_back({ Part.Shape, Piece, lcModelCheckNoParent, Part.World, Part.AxisAligned });
+	}
+}
+
+bool lcModelCheckSnapshot::IsInRegion(const lcBoundingBox& Box, const lcBoundingBox& Region)
+{
+	return Box.Min.x <= Region.Max.x && Box.Min.y <= Region.Max.y && Box.Min.z <= Region.Max.z &&
+		Box.Max.x >= Region.Min.x && Box.Max.y >= Region.Min.y && Box.Max.z >= Region.Min.z;
+}
+
+// Returns the model with the parts of a piece, or null if the piece is a part.
+const lcModel* lcModelCheckSnapshot::GetSubmodel(const lcPieceData* PieceData)
+{
 	const lcModel* SubModel = nullptr;
 
 	if (PieceData->IsModel())
@@ -253,7 +291,7 @@ double lcModelCheckSnapshot::CountParts(const lcModel* Model)
 			if (Piece->GetStepHide() != LC_STEP_MAX)
 				continue;
 
-			const lcModel* SubModel = GetSubmodel(Piece.get());
+			const lcModel* SubModel = GetSubmodel(Piece->mPieceData.Get());
 
 			PartCount += SubModel ? Count(SubModel) : 1.0;
 		}
@@ -272,7 +310,7 @@ bool lcModelCheckSnapshot::AddModel(const lcModel* Model, const lcMatrix44& Tran
 	for (const std::unique_ptr<lcPiece>& Piece : Model->GetPieces())
 	{
 		// Pieces that are removed again are only there to help with building.
-		if (Piece->GetStepHide() != LC_STEP_MAX)
+		if (Piece->GetStepHide() != LC_STEP_MAX || Piece.get() == mIgnoredPiece)
 			continue;
 
 		// Reading the time takes longer than most of the work between two calls.
@@ -281,7 +319,10 @@ bool lcModelCheckSnapshot::AddModel(const lcModel* Model, const lcMatrix44& Tran
 
 		const lcMatrix44 World = lcMul(Piece->GetWorldMatrix(LC_STEP_MAX), Transform);
 
-		if (const lcModel* SubModel = GetSubmodel(Piece.get()))
+		if (mRegion && !IsInRegion(lcTransformBox(Piece->GetBoundingBox(), World), *mRegion))
+			continue;
+
+		if (const lcModel* SubModel = GetSubmodel(Piece->mPieceData.Get()))
 		{
 			mSubmodels.push_back({ Piece->GetId(), Parent });
 
@@ -291,7 +332,7 @@ bool lcModelCheckSnapshot::AddModel(const lcModel* Model, const lcMatrix44& Tran
 			continue;
 		}
 
-		const lcPartShape* Shape = GetShape(Piece.get());
+		const lcPartShape* Shape = GetShape(Piece->mPieceData.Get());
 
 		if (!Shape->HasGeometry)
 		{
@@ -330,15 +371,14 @@ std::vector<const lcPiece*> lcModelCheckSnapshot::FindPieces(const lcModel* Mode
 			return std::vector<const lcPiece*>();
 
 		Pieces.push_back(Piece);
-		Model = GetSubmodel(Piece);
+		Model = GetSubmodel(Piece->mPieceData.Get());
 	}
 
 	return Pieces;
 }
 
-const lcModelCheckSnapshot::lcPartShape* lcModelCheckSnapshot::GetShape(const lcPiece* Piece)
+const lcModelCheckSnapshot::lcPartShape* lcModelCheckSnapshot::GetShape(const lcPieceData* PieceData)
 {
-	const lcPieceData* PieceData = Piece->mPieceData.Get();
 	std::shared_ptr<const lcPartShape>& Shape = mShapes[PieceData];
 
 	if (Shape)
@@ -361,7 +401,7 @@ const lcModelCheckSnapshot::lcPartShape* lcModelCheckSnapshot::GetShape(const lc
 		Shape = CreateShape(PieceData);
 
 	if (Shape->HasGeometry && !Shape->HasReceivers)
-		mPartsWithoutData.insert(Piece->GetID());
+		mPartsWithoutData.insert(QString::fromLatin1(PieceData->mFileName));
 
 	return Shape.get();
 }
@@ -590,6 +630,24 @@ lcModelCheck::lcModelCheck(std::shared_ptr<const lcModelCheckSnapshot> Snapshot,
 	}
 }
 
+std::vector<lcObjectId> lcModelCheck::FindOverlaps(const lcModelCheckSnapshot& Moving, const lcMatrix44& Transform, const lcModelCheckSnapshot& Others)
+{
+	const std::shared_ptr<const lcModelCheckSnapshot> Snapshot = std::make_shared<lcModelCheckSnapshot>(Moving, Transform, Others);
+	const lcModelCheck Check(Snapshot, lcModelCheckOptions{ std::numeric_limits<size_t>::max(), std::nullopt, std::numeric_limits<qint64>::max(), nullptr, false });
+	const uint32_t MovingCount = static_cast<uint32_t>(Moving.GetParts().size());
+	std::vector<lcObjectId> Pieces;
+
+	// Overlaps that are already in the model don't matter.
+	for (const lcOverlap& Overlap : Check.GetOverlaps())
+		if ((Overlap.First < MovingCount) != (Overlap.Second < MovingCount))
+			Pieces.push_back(Snapshot->GetParts()[std::max(Overlap.First, Overlap.Second)].Piece);
+
+	std::sort(Pieces.begin(), Pieces.end());
+	Pieces.erase(std::unique(Pieces.begin(), Pieces.end()), Pieces.end());
+
+	return Pieces;
+}
+
 lcModelCheck::~lcModelCheck()
 {
 }
@@ -621,7 +679,7 @@ void lcModelCheck::Check()
 	for (size_t Index = 0; Index < mParts.size(); Index++)
 	{
 		const lcPart& Part = mParts[Index];
-		const lcBoundingBox Box = lcModelCheckTransformBox(Part.Shape->Body, Part.World);
+		const lcBoundingBox Box = lcTransformBox(Part.Shape->Body, Part.World);
 
 		Boxes.push_back({ Box.Min - Margin, Box.Max + Margin });
 

@@ -269,6 +269,9 @@ public:
 	std::vector<lcPieceDataRef> GetRequiredPieceData() const;
 	std::vector<lcPiece*> GetRequiredSynthPieces() const;
 	void WaitForAssets() const;
+
+	// Adds the connections of a part, or of the visible parts of a submodel, with their places.
+	static void AddPartConnections(const lcPieceData* PieceData, const lcMatrix44& World, std::vector<std::pair<const lcConnections*, lcMatrix44>>& Shapes);
 	lcResult<void> EnsureAssetsReady() const;
 
 	lcPieceData* GetPieceData() const

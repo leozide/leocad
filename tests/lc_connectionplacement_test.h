@@ -15,5 +15,18 @@ private slots:
 	void PlacementDrag_data();
 	void PlacementDrag();
 	void PlacementPinInTwoParts();
+	void SeatPairs_data();
+	void SeatPairs();
+	void SeatOrder();
+	void SeatOccupied();
+	void SeatOverlap();
+	void SeatAngle();
+	void SeatTurnedTarget();
+	void SeatSubmodels();
+	void McpListConnectors();
+	void McpAttach();
+	void McpAttachMove();
+	void McpAttachErrors();
+	void McpAttachWithoutData();
 	void PlacementLibrary();
 };

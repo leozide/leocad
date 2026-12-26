@@ -249,6 +249,7 @@ SOURCES += \
 	common/lc_math.cpp \
 	common/lc_mcpcheck.cpp \
 	common/lc_mcpcommands.cpp \
+	common/lc_mcpconnections.cpp \
 	common/lc_mcpedit.cpp \
 	common/lc_mcphelpers.cpp \
 	common/lc_mcphttp.cpp \

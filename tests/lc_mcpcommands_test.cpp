@@ -1993,6 +1993,7 @@ void lcMcpCommandsTests::McpNoWindow()
 		{ "put_model", { { "name", "other.ldr" }, { "ldraw", "" } } },
 		{ "import_models", { { "path", "/model.ldr" } } },
 		{ "edit_model", { { "ops", QJsonArray{ lcMcpAddOp({ 0, 0, 0 }) } } } },
+		{ "attach", { { "part", "3001.dat" }, { "color", 4 }, { "to", 1 } } },
 		{ "select", { { "pieces", QJsonArray() } } },
 		{ "set_step", { { "step", 1 } } }
 	};
@@ -2011,7 +2012,7 @@ void lcMcpCommandsTests::McpNoWindow()
 		Count++;
 	}
 
-	QCOMPARE(Count, 15);
+	QCOMPARE(Count, 16);
 }
 
 void lcMcpCommandsTests::McpInstructionsExample()

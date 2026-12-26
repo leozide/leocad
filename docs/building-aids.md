@@ -22,6 +22,14 @@ you don't need them.
 
 MCP clients can mirror pieces with the op `mirror` of `edit_model`, see [mcp.md](mcp.md#mirroring-pieces).
 
+## Connecting pieces
+
+Pieces snap to the connections of others: studs, pins and axles in holes, clips on bars, the two halves of a hinge, and balls in sockets. Drag a selected piece
+by the end that you want to connect, for example by the fingers of a hinge plate, to the place where it belongs. See
+[connection-snap.md](connection-snap.md) for the details. This needs the connection library, *Help > About* says if it's there.
+
+MCP clients can connect pieces with `attach`, see [mcp.md](mcp.md#connecting-pieces). It uses the same data and the same rules.
+
 ## Highlighting problems
 
 *View > Highlight Problems* checks the model after each change and shows what can't be built:

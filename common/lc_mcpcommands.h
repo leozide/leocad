@@ -22,6 +22,7 @@ lcResult<int> lcMcpParseColor(const QJsonValue& Value);
 lcPieceData* lcMcpFindPieceData(const QString& Name, Project* CurrentProject);
 
 class lcMcpCommands;
+struct lcMirrorResult;
 
 struct lcMcpCommand
 {
@@ -67,6 +68,8 @@ protected:
 	// Returns true if a mouse button is held down and it's not only the leftover of a release that was sent to another program.
 	static bool IsMouseBusy(Qt::MouseButtons Buttons, const QPoint& Position, int Timeout);
 
+	static lcResult<std::vector<lcPiece*>> ApplyOps(lcModel* Model, const QJsonArray& Ops, const QString& Description, lcMirrorResult* MirrorResult, QStringList& Warnings);
+
 	lcMcpToolResult SearchParts(const QJsonObject& Arguments);
 	lcMcpToolResult GetPart(const QJsonObject& Arguments);
 	lcMcpToolResult ListColors(const QJsonObject& Arguments);
@@ -76,6 +79,7 @@ protected:
 	lcMcpToolResult GetLDraw(const QJsonObject& Arguments);
 	lcMcpToolResult GetPartsList(const QJsonObject& Arguments);
 	lcMcpToolResult CheckModel(const QJsonObject& Arguments);
+	lcMcpToolResult ListConnectors(const QJsonObject& Arguments);
 	lcMcpToolResult GetSnapshot(const QJsonObject& Arguments);
 
 	lcMcpToolResult NewProject(const QJsonObject& Arguments);
@@ -87,6 +91,7 @@ protected:
 	lcMcpToolResult PutModel(const QJsonObject& Arguments);
 	lcMcpToolResult ImportModels(const QJsonObject& Arguments);
 	lcMcpToolResult EditModel(const QJsonObject& Arguments);
+	lcMcpToolResult Attach(const QJsonObject& Arguments);
 	lcMcpToolResult Select(const QJsonObject& Arguments);
 	lcMcpToolResult SetStep(const QJsonObject& Arguments);
 	lcMcpToolResult InsertStep(const QJsonObject& Arguments);

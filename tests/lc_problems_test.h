@@ -1,0 +1,13 @@
+#pragma once
+
+#include "lc_mirror_test.h"
+
+// Tests for finding the problems of a model in the background, and for showing them in the window.
+class lcProblemsTests : public lcMirrorTests
+{
+	Q_OBJECT
+
+private slots:
+	void CheckModelTextOfFixedModel();
+	void CheckModelMirroredSubmodel();
+};

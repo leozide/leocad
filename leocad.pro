@@ -277,6 +277,7 @@ SOURCES += \
 	common/lc_modelproxy.cpp \
 	common/lc_objectproperty.cpp \
 	common/lc_pagesetupdialog.cpp \
+	common/lc_partimages.cpp \
 	common/lc_partkeywords.cpp \
 	common/lc_partmirror.cpp \
 	common/lc_partpalettedialog.cpp \
@@ -392,6 +393,7 @@ HEADERS += \
 	common/lc_objecthistory.h \
 	common/lc_objectproperty.h \
 	common/lc_pagesetupdialog.h \
+	common/lc_partimages.h \
 	common/lc_partkeywords.h \
 	common/lc_partmirror.h \
 	common/lc_partpalettedialog.h \

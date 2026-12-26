@@ -2,6 +2,7 @@
 #include "lc_model.h"
 #include "lc_modelproxy.h"
 #include "lc_modelhistory.h"
+#include "lc_partimages.h"
 #include "piece.h"
 #include "camera.h"
 #include "light.h"
@@ -1816,187 +1817,17 @@ lcResult<QImage> lcModel::GetPartsListImage(int MaxWidth, lcStep Step, quint32 B
 	if (PartsList.empty())
 		return QImage();
 
-	struct lcPartsListImage
+	const int ImageSize = qMin(MaxWidth, 512);
+	std::vector<lcPartImage> Images = lcGetPartImages(PartsList, KeepMissingParts);
+
+	if (!Images.empty())
 	{
-		QImage Thumbnail;
-		const lcPieceData* PieceData;
-		int ColorIndex;
-		int Count;
-		QRect Bounds;
-		QPoint Position;
-	};
+		const lcResult<void> Rendered = lcRenderPartImages(Images, ImageSize);
 
-	std::vector<lcPartsListImage> Images;
+		if (!Rendered)
+			return lcUnexpected(Rendered.error());
 
-	for (const auto& PartIt : PartsList)
-	{
-		const lcPieceData* PieceData = PartIt.first;
-
-		if (!KeepMissingParts && !PieceData->IsModel() && !PieceData->IsProject() && (PieceData->mState != lcAssetState::Loaded || !PieceData->GetMesh()))
-			continue;
-
-		for (const auto& ColorIt : PartIt.second)
-		{
-			Images.push_back(lcPartsListImage());
-			lcPartsListImage& Image = Images.back();
-			Image.PieceData = PartIt.first;
-			Image.ColorIndex = ColorIt.first;
-			Image.Count = ColorIt.second;
-		}
-	}
-
-	if (Images.empty())
-	{
-		QImage Image(1, 1, QImage::Format_ARGB32);
-
-		if (Image.isNull())
-			return lcUnexpected(tr("Could not allocate the pieces list image."));
-
-		Image.fill(lcQColorFromRGBA(BackgroundColor));
-		return Image;
-	}
-
-	auto ImageCompare = [](const lcPartsListImage& Image1, const lcPartsListImage& Image2)
-	{
-		if (Image1.ColorIndex != Image2.ColorIndex)
-			return Image1.ColorIndex < Image2.ColorIndex;
-
-		return strcmp(Image1.PieceData->m_strDescription, Image2.PieceData->m_strDescription) < 0;
-	};
-
-	std::sort(Images.begin(), Images.end(), ImageCompare);
-
-	lcView View(lcViewType::PartsList, nullptr);
-	View.SetOffscreenContext();
-	View.MakeCurrent();
-	lcContext* Context = View.mContext;
-	const int ThumbnailSize = qMin(MaxWidth, 512);
-
-	View.SetSize(ThumbnailSize, ThumbnailSize);
-
-	if (!View.BeginRenderToImage(ThumbnailSize, ThumbnailSize))
-		return lcUnexpected(tr("Could not create the pieces list framebuffer."));
-
-	float OrthoSize = 200.0f;
-
-	lcMatrix44 ProjectionMatrix = lcMatrix44Ortho(-OrthoSize, OrthoSize, -OrthoSize, OrthoSize, -5000.0f, 5000.0f);
-	const lcMatrix44 ViewMatrix = lcMatrix44LookAt(lcVector3(-100.0f, -100.0f, 75.0f), lcVector3(0.0f, 0.0f, 0.0f), lcVector3(0.0f, 0.0f, 1.0f));
-	const int Viewport[4] = { 0, 0, ThumbnailSize, ThumbnailSize };
-
-	float ExtraPixels = 0.0f;
-
-	for (const lcPartsListImage& Image : Images)
-	{
-		const lcPieceData* PieceData = Image.PieceData;
-		const lcBoundingBox& BoundingBox = PieceData->GetBoundingBox();
-
-		lcVector3 Points[8];
-		lcGetBoxCorners(BoundingBox.Min, BoundingBox.Max, Points);
-
-		for (lcVector3& Point : Points)
-		{
-			Point = lcProjectPoint(Point, ViewMatrix, ProjectionMatrix, Viewport);
-
-			ExtraPixels = qMax(ExtraPixels, -Point.x);
-			ExtraPixels = qMax(ExtraPixels, Point.x - ThumbnailSize);
-			ExtraPixels = qMax(ExtraPixels, -Point.y);
-			ExtraPixels = qMax(ExtraPixels, Point.y - ThumbnailSize);
-		}
-	}
-
-	if (ExtraPixels)
-	{
-		OrthoSize += ExtraPixels * (2.0f * OrthoSize / ThumbnailSize);
-		ProjectionMatrix = lcMatrix44Ortho(-OrthoSize, OrthoSize, -OrthoSize, OrthoSize, -5000.0f, 5000.0f);
-	}
-
-	Context->SetViewport(0, 0, ThumbnailSize, ThumbnailSize);
-	Context->SetDefaultState();
-	Context->SetProjectionMatrix(ProjectionMatrix);
-
-	bool RenderFailed = false;
-
-	for (lcPartsListImage& Image : Images)
-	{
-		View.BindRenderFramebuffer();
-		Context->ClearColorAndDepth(lcVector4(0.0f, 0.0f, 0.0f, 0.0f));
-
-		lcScene Scene;
-
-		const lcPreferences& Preferences = lcGetPreferences();
-		lcShadingMode ShadingMode = Preferences.mShadingMode;
-		if (ShadingMode == lcShadingMode::Wireframe)
-			ShadingMode = lcShadingMode::Flat;
-
-		Scene.SetShadingMode(ShadingMode);
-		Scene.SetRequireCompleteAssets(true);
-		Scene.SetAllowLOD(false);
-		Scene.Begin(ViewMatrix);
-
-		Image.PieceData->AddRenderMeshes(&Scene, lcMatrix44Identity(), Image.ColorIndex, lcRenderMeshState::Default, true);
-
-		Scene.End();
-
-		Scene.Draw(Context, {});
-
-		View.UnbindRenderFramebuffer();
-		Image.Thumbnail = View.GetRenderFramebufferImage().convertToFormat(QImage::Format_ARGB32);
-
-		if (Image.Thumbnail.isNull())
-		{
-			RenderFailed = true;
-			break;
-		}
-	}
-
-	View.EndRenderToImage();
-	Context->ClearResources();
-
-	if (RenderFailed)
-		return lcUnexpected(tr("Could not read the pieces list image."));
-
-	auto CalculateImageBounds = [](lcPartsListImage& Image)
-	{
-		const QImage& Thumbnail = Image.Thumbnail;
-		const int Width = Thumbnail.width();
-		const int Height = Thumbnail.height();
-
-		int MinX = Width;
-		int MinY = Height;
-		int MaxX = 0;
-		int MaxY = 0;
-
-		for (int x = 0; x < Width; x++)
-		{
-			for (int y = 0; y < Height; y++)
-			{
-				if (qAlpha(Thumbnail.pixel(x, y)))
-				{
-					MinX = qMin(x, MinX);
-					MinY = qMin(y, MinY);
-					MaxX = qMax(x, MaxX);
-					MaxY = qMax(y, MaxY);
-				}
-			}
-		}
-
-		Image.Bounds = QRect(QPoint(MinX, MinY), QPoint(MaxX, MaxY));
-	};
-
-	QtConcurrent::blockingMap(Images, CalculateImageBounds);
-
-	if (KeepMissingParts)
-	{
-		for (lcPartsListImage& Image : Images)
-			if (Image.Bounds.isEmpty())
-				Image.Bounds = QRect(0, 0, qMin(64, ThumbnailSize), qMin(64, ThumbnailSize));
-	}
-	else
-	{
-		Images.erase(std::remove_if(Images.begin(), Images.end(), [](const lcPartsListImage& Image)
-		{
-			return Image.Bounds.isEmpty();
-		}), Images.end());
+		lcCropPartImages(Images, ImageSize, KeepMissingParts);
 	}
 
 	if (Images.empty())
@@ -2018,52 +1849,11 @@ lcResult<QImage> lcModel::GetPartsListImage(int MaxWidth, lcStep Step, quint32 B
 	QPainter DummyPainter(&DummyImage);
 
 	DummyPainter.setFont(Font);
-	QFontMetrics FontMetrics = DummyPainter.fontMetrics();
-	const int Ascent = FontMetrics.ascent();
 
-	int CurrentHeight = 0;
-	int ImageWidth = MaxWidth;
+	const int Ascent = DummyPainter.fontMetrics().ascent();
+	const QSize ImagesSize = lcArrangePartImages(Images, MaxWidth, Ascent);
 
-	for (const lcPartsListImage& Image : Images)
-		CurrentHeight = qMax(Image.Bounds.height() + Ascent, CurrentHeight);
-
-	for (;;)
-	{
-		int CurrentWidth = 0;
-		int CurrentX = 0;
-		int CurrentY = 0;
-		int ColumnWidth = 0;
-		constexpr int Spacing = 20;
-		int NextHeightIncrease = INT_MAX;
-
-		for (lcPartsListImage& Image : Images)
-		{
-			if (CurrentY + Image.Bounds.height() + Ascent > CurrentHeight)
-			{
-				const int NeededSpace = Image.Bounds.height() + Ascent - (CurrentHeight - CurrentY);
-				NextHeightIncrease = qMin(NeededSpace, NextHeightIncrease);
-
-				CurrentY = 0;
-				CurrentX += ColumnWidth + Spacing;
-				ColumnWidth = 0;
-			}
-
-			Image.Position = QPoint(CurrentX, CurrentY);
-			CurrentY += Image.Bounds.height() + Ascent + Spacing;
-			CurrentWidth = qMax(CurrentWidth, CurrentX + Image.Bounds.width());
-			ColumnWidth = qMax(ColumnWidth, Image.Bounds.width());
-		}
-
-		if (CurrentWidth <= MaxWidth)
-		{
-			ImageWidth = CurrentWidth;
-			break;
-		}
-
-		CurrentHeight += NextHeightIncrease;
-	}
-
-	QImage PainterImage(ImageWidth + 40, CurrentHeight + 40, QImage::Format_ARGB32);
+	QImage PainterImage(ImagesSize.width() + 40, ImagesSize.height() + 40, QImage::Format_ARGB32);
 
 	if (PainterImage.isNull())
 		return lcUnexpected(tr("Could not allocate the pieces list image."));
@@ -2074,10 +1864,10 @@ lcResult<QImage> lcModel::GetPartsListImage(int MaxWidth, lcStep Step, quint32 B
 	Painter.setFont(Font);
 	Painter.setPen(TextColor);
 
-	for (const lcPartsListImage& Image : Images)
+	for (const lcPartImage& Image : Images)
 	{
 		const QPoint Position = Image.Position + QPoint(20, 20);
-		Painter.drawImage(Position, Image.Thumbnail, Image.Bounds);
+		Painter.drawImage(Position, Image.Image, Image.Bounds);
 		Painter.drawText(QPoint(Position.x(), Position.y() + Image.Bounds.height() + Ascent), QString::number(Image.Count) + 'x');
 	}
 

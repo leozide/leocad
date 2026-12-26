@@ -4,6 +4,7 @@
 #include "lc_assettypes.h"
 #include "lc_background.h"
 #include "lc_commands.h"
+#include "lc_modelmirror.h"
 #include "lc_objectproperty.h"
 #include "lc_piecelist.h"
 #include "lc_placement.h"
@@ -42,7 +43,8 @@ enum class lcPieceEditType
 	SetStep,
 	Remove,
 	Group,
-	Ungroup
+	Ungroup,
+	Mirror
 };
 
 enum class lcCameraProjection;
@@ -139,9 +141,12 @@ struct lcPieceEdit
 	QString PieceId; // File name for Add and SetPieceData.
 	quint32 ColorCode = 16; // Add and SetColor.
 	lcStep Step = 1; // Add and SetStep.
-	lcVector3 Position = lcVector3(0.0f, 0.0f, 0.0f); // Position for Add and SetPosition, distance for Move, center for Rotate.
+	lcVector3 Position = lcVector3(0.0f, 0.0f, 0.0f); // Position for Add and SetPosition, distance for Move, center for Rotate, a point on the plane for Mirror.
 	lcMatrix33 Rotation = lcMatrix33Identity(); // Orientation for Add and SetRotation, relative rotation for Rotate.
 	bool RotateInPlace = false; // Rotate each piece around its own origin and ignore the center.
+	lcVector3 Normal = lcVector3(1.0f, 0.0f, 0.0f); // Direction that Mirror flips.
+	bool Copy = false; // Mirror copies of the pieces and keep the originals.
+	bool MirrorAtCenter = false; // Mirror the pieces around their center and ignore the position.
 	QString GroupName; // Add and Group, created if it doesn't exist. Add ignores it if empty and Group creates a name.
 };
 
@@ -152,6 +157,7 @@ struct lcPieceEditState
 	std::unordered_map<const lcPiece*, size_t> PieceOrder; // Order of the pieces that have the same step, empty if it didn't change.
 	std::vector<lcPiece*> MovedPieces; // Pieces with another step that are still at their old place in the list, can have duplicates.
 	size_t NextOrder = 0;
+	lcMirrorResult MirrorResult;
 };
 
 struct lcModelAssetSourceState
@@ -373,6 +379,7 @@ public:
 
 	lcPiece* AddPiece(lcPieceData* PieceData, quint32 Section);
 	void AddPiece(std::unique_ptr<lcPiece> Piece, size_t PieceIndex);
+	void AddPieces(std::vector<std::unique_ptr<lcPiece>> Pieces);
 	void DeleteSelectedObjects();
 	void ResetSelectedPiecesPivotPoint();
 	void RemoveSelectedObjectsKeyFrames();
@@ -395,7 +402,14 @@ public:
 
 	// Applies all edits in order as a single undo step and returns the new pieces. The edits must be valid: they can't use a piece after removing it,
 	// and can't reference a model that includes this one. Nothing is added to the undo history if the edits don't change anything.
-	std::vector<lcPiece*> EditPieces(const std::vector<lcPieceEdit>& Edits, const QString& Description);
+	// The mirror result can be null.
+	std::vector<lcPiece*> EditPieces(const std::vector<lcPieceEdit>& Edits, const QString& Description, lcMirrorResult* MirrorResult);
+
+	// Mirrors the selected pieces, or selected copies of them, as a single undo step.
+	lcMirrorResult MirrorSelectedPieces(const lcVector3& Normal, const lcVector3& Point, bool Copy);
+
+	// Center of some pieces, rounded to keep them on the grid when they are mirrored there.
+	static lcVector3 GetMirrorCenter(const std::vector<lcPiece*>& Pieces);
 
 	// Takes the contents of a model that isn't used anywhere. Keeps the name and identity of this model but clears its undo history.
 	void ReplaceContents(lcModel& Source);
@@ -631,6 +645,7 @@ protected:
 	bool MovePieces(const std::function<bool(lcPiece*)>& SetStep);
 	void ApplyPieceEdit(const lcPieceEdit& Edit, lcPieceEditState& State);
 	void InsertMovedPieces(lcPieceEditState& State);
+	std::vector<lcPiece*> MirrorPieces(const std::vector<lcPiece*>& SourcePieces, const lcVector3& Normal, const lcVector3& Point, bool Copy, lcMirrorResult& Result);
 	bool GetZoomExtentsPoints(const lcMatrix44& WorldMatrix, lcGeometryBoundsMode Mode, std::vector<lcVector3>& Points, lcVector3& Center) const;
 	void InsertStep(lcStep Step);
 

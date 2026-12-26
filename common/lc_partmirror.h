@@ -31,6 +31,12 @@ public:
 	// The matrix of a piece in a mirror. Never mirrors the part itself, so it can be built.
 	static lcMatrix44 GetMirroredTransform(const lcPartMirror& Mirror, const lcMatrix44& World, const lcMatrix44& Plane);
 
+	// Returns the one that changes the orientation of a piece the least.
+	static const lcMatrix44& GetBestSymmetry(const std::vector<lcMatrix44>& Symmetries, const lcMatrix44& World, const lcMatrix44& Plane);
+
+	// All matrices that swap or flip axes and mirror something, the first three only flip one axis.
+	static const std::vector<lcMatrix33>& GetRotations();
+
 	static lcMatrix44 GetPlaneMatrix(const lcVector3& Normal, const lcVector3& Point);
 
 	// Pairs of parts with names that don't say that they are the mirror image of each other.

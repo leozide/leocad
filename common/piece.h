@@ -296,6 +296,11 @@ public:
 	lcVector3 GetRotationCenter() const;
 	lcMatrix33 GetRelativeRotation() const;
 
+	bool HasTransformKeyFrames() const
+	{
+		return mPosition.GetLastKeyFrame() || mRotation.GetLastKeyFrame();
+	}
+
 	void ResetPivotPoint()
 	{
 		mPivotPointValid = false;

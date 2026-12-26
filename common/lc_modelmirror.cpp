@@ -1,0 +1,363 @@
+#include "lc_global.h"
+#include "lc_modelmirror.h"
+#include "group.h"
+#include "lc_library.h"
+#include "lc_model.h"
+#include "lc_piecedata.h"
+#include "piece.h"
+#include "project.h"
+
+static constexpr float lcModelMirrorCellSize = 4.0f;
+static constexpr float lcModelMirrorMaxDistance = 0.25f;
+static constexpr float lcModelMirrorMaxRotation = 0.01f;
+
+static quint64 lcModelMirrorGetCell(const lcVector3& Position, int OffsetX, int OffsetY, int OffsetZ)
+{
+	constexpr quint64 Mask = (1 << 21) - 1;
+	const quint64 x = static_cast<quint64>(static_cast<qint64>(floorf(Position.x / lcModelMirrorCellSize)) + OffsetX) & Mask;
+	const quint64 y = static_cast<quint64>(static_cast<qint64>(floorf(Position.y / lcModelMirrorCellSize)) + OffsetY) & Mask;
+	const quint64 z = static_cast<quint64>(static_cast<qint64>(floorf(Position.z / lcModelMirrorCellSize)) + OffsetZ) & Mask;
+
+	return x | (y << 21) | (z << 42);
+}
+
+lcModelMirror::lcModelMirror(const lcModel* Model, lcMirrorResult& Result)
+	: mModel(Model), mResult(Result), mParts(lcPartMirrorCache::LoadTwins(QLatin1String(":/resources/mirror_twins.txt")))
+{
+}
+
+std::optional<lcMirrorNoteType> lcModelMirror::GetSkipReason(const lcPiece* Piece)
+{
+	if (Piece->HasTransformKeyFrames())
+		return lcMirrorNoteType::SkippedAnimated;
+
+	if (Piece->mPieceData && Piece->mPieceData->GetSynthInfo())
+		return lcMirrorNoteType::SkippedFlexible;
+
+	return std::nullopt;
+}
+
+void lcModelMirror::AddSkippedPiece(const lcPiece* Piece, lcMirrorNoteType Type)
+{
+	AddNote(Type, QString(), Piece, QString::fromLatin1(Piece->mPieceData->mFileName), QString());
+}
+
+void lcModelMirror::AddNote(lcMirrorNoteType Type, const QString& ModelName, const lcPiece* Piece, const QString& Part, const QString& Twin)
+{
+	mResult.Notes.push_back(lcMirrorNote{ Type, ModelName, Piece->GetId(), Part, Twin });
+}
+
+void lcModelMirror::MirrorPiece(lcPiece* Piece, const lcMatrix44& Plane, lcStep Step, const QString& ModelName)
+{
+	const lcMatrix44 World = Piece->mModelWorld;
+	const QString Part = QString::fromLatin1(Piece->mPieceData->mFileName);
+	const lcModel* const SubModel = Piece->mPieceData->IsModel() ? Piece->mPieceData->GetModel() : nullptr;
+	const lcPartMirror* Mirror = &GetMirror(Piece->mPieceData.Get());
+
+	// The same part is right for a piece that is already mirrored.
+	const bool Exact = World.Determinant() < 0.0f;
+
+	if (!Exact && Mirror->Type == lcPartMirrorType::None && SubModel && !SubModel->GetPieces().empty() && !SubModel->HasDirectGeometry() && SubModel->GetProject() == mModel->GetProject())
+		Mirror = &CreateMirroredModel(SubModel, World, Plane);
+
+	lcMatrix44 Mirrored = lcPartMirrorCache::GetMirroredTransform(*Mirror, World, Plane);
+	lcMatrix33 Rotation(Mirrored);
+
+	Rotation.SnapToAxisAligned();
+
+	if (!Exact)
+	{
+		if (Mirror->Twin && Mirror->Twin != Piece->mPieceData)
+		{
+			const QString Twin = QString::fromLatin1(Mirror->Twin->mFileName);
+
+			Piece->SetPieceData(Mirror->Twin, Twin, false, true);
+			AddNote(lcMirrorNoteType::Swapped, ModelName, Piece, Part, Twin);
+		}
+
+		if (Mirror->Type == lcPartMirrorType::Nearly)
+			AddNote(lcMirrorNoteType::Nearly, ModelName, Piece, Part, QString());
+		else if (Mirror->Type == lcPartMirrorType::PrintDiffers)
+			AddNote(lcMirrorNoteType::PrintDiffers, ModelName, Piece, Part, QString());
+		else if (Mirror->Type == lcPartMirrorType::None)
+			AddNote(lcMirrorNoteType::NotMirrored, ModelName, Piece, Part, QString());
+	}
+
+	Piece->SetRotation(Rotation, Step, false);
+	Piece->SetPosition(Mirrored.GetTranslation(), Step, false);
+	Piece->ResetPivotPoint();
+	Piece->UpdatePosition(Step);
+}
+
+const lcPartMirror& lcModelMirror::GetMirror(lcPieceData* PieceData)
+{
+	const lcModel* const Model = PieceData->IsModel() ? PieceData->GetModel() : nullptr;
+
+	if (!Model || Model->GetPieces().empty() || Model->IsInlinePart())
+		return mParts.GetMirror(PieceData);
+
+	const auto Existing = mModels.find(PieceData);
+
+	if (Existing != mModels.end())
+		return Existing->second;
+
+	lcPartMirror Mirror = FindModelMirror(Model);
+
+	return mModels.emplace(PieceData, std::move(Mirror)).first->second;
+}
+
+// Finds out if a submodel is symmetric, or if the project has another one that is its mirror image.
+lcPartMirror lcModelMirror::FindModelMirror(const lcModel* Model)
+{
+	lcPartMirror Mirror;
+
+	if (!Model->HasDirectGeometry())
+	{
+		if (CompareModels(Model, Model, Mirror))
+			return Mirror;
+
+		for (const std::unique_ptr<lcModel>& Other : Model->GetProject()->GetModels())
+		{
+			if (Other.get() == Model || Other->HasDirectGeometry() || Other->GetPieces().size() != Model->GetPieces().size() || Other->GetPieceData()->IncludesModel(mModel))
+				continue;
+
+			if (!CompareModels(Other.get(), Model, Mirror))
+				continue;
+
+			if (Mirror.Type == lcPartMirrorType::Symmetric)
+				Mirror.Type = lcPartMirrorType::Twin;
+
+			Mirror.Twin = lcPieceDataRef(Other->GetPieceData());
+
+			return Mirror;
+		}
+	}
+
+	Mirror.Type = lcPartMirrorType::None;
+	Mirror.Symmetries.clear();
+
+	for (int Axis = 0; Axis < 3; Axis++)
+		Mirror.Symmetries.emplace_back(lcMatrix44(lcPartMirrorCache::GetRotations()[Axis], lcVector3(0.0f, 0.0f, 0.0f)));
+
+	return Mirror;
+}
+
+const lcModelMirror::PoseIndex& lcModelMirror::GetPoseIndex(const lcModel* Model)
+{
+	const auto [Entry, Inserted] = mPoseIndices.emplace(Model, PoseIndex());
+	PoseIndex& Index = Entry->second;
+
+	if (!Inserted)
+		return Index;
+
+	std::array<double, 3> Center = { 0.0, 0.0, 0.0 };
+
+	for (const std::unique_ptr<lcPiece>& Piece : Model->GetPieces())
+	{
+		const lcBoundingBox& BoundingBox = Piece->mPieceData->GetBoundingBox();
+		const lcMatrix44 World = Piece->GetWorldMatrix(LC_STEP_MAX);
+		const lcVector3 PieceCenter = lcMul31((BoundingBox.Min + BoundingBox.Max) * 0.5f, World);
+
+		Index.Cells.emplace(lcModelMirrorGetCell(World.GetTranslation(), 0, 0, 0), Index.Poses.size());
+		Index.Poses.push_back(Pose{ Piece->mPieceData.Get(), Piece->GetColorCode(), World });
+
+		for (int Axis = 0; Axis < 3; Axis++)
+			Center[Axis] += PieceCenter[Axis];
+	}
+
+	for (int Axis = 0; Axis < 3; Axis++)
+		Index.Center[Axis] = static_cast<float>(Center[Axis] / static_cast<double>(Index.Poses.size()));
+
+	return Index;
+}
+
+// Fills the ways to mirror the first model into the second one, and returns false if there aren't any.
+bool lcModelMirror::CompareModels(const lcModel* First, const lcModel* Second, lcPartMirror& Mirror)
+{
+	const PoseIndex& FirstPoses = GetPoseIndex(First);
+	const PoseIndex& SecondPoses = GetPoseIndex(Second);
+
+	Mirror.Symmetries.clear();
+
+	for (const std::unique_ptr<lcPiece>& Piece : First->GetPieces())
+		if (GetSkipReason(Piece.get()))
+			return false;
+
+	for (const lcMatrix33& Rotation : lcPartMirrorCache::GetRotations())
+	{
+		const lcMatrix44 Symmetry(Rotation, SecondPoses.Center - lcMul(FirstPoses.Center, Rotation));
+		lcPartMirrorType Type = lcPartMirrorType::Symmetric;
+
+		if (!CompareMirroredPoses(FirstPoses, SecondPoses, Symmetry, Type))
+			continue;
+
+		Mirror.Type = Mirror.Symmetries.empty() ? Type : std::max(Mirror.Type, Type);
+		Mirror.Symmetries.push_back(Symmetry);
+	}
+
+	return !Mirror.Symmetries.empty();
+}
+
+// Checks if there is a piece at each place where one of the other model is after mirroring it.
+bool lcModelMirror::CompareMirroredPoses(const PoseIndex& First, const PoseIndex& Second, const lcMatrix44& Symmetry, lcPartMirrorType& Type)
+{
+	std::vector<bool> Used(Second.Poses.size(), false);
+
+	const auto UsePiece = [&Second, &Used](const lcPieceData* PieceData, quint32 ColorCode, const lcMatrix44& World)
+	{
+		const lcVector3 Position = World.GetTranslation();
+
+		for (int OffsetX = -1; OffsetX <= 1; OffsetX++)
+		{
+			for (int OffsetY = -1; OffsetY <= 1; OffsetY++)
+			{
+				for (int OffsetZ = -1; OffsetZ <= 1; OffsetZ++)
+				{
+					const auto Range = Second.Cells.equal_range(lcModelMirrorGetCell(Position, OffsetX, OffsetY, OffsetZ));
+
+					for (auto Cell = Range.first; Cell != Range.second; ++Cell)
+					{
+						const Pose& Other = Second.Poses[Cell->second];
+
+						if (Used[Cell->second] || Other.PieceData != PieceData || Other.ColorCode != ColorCode || lcLength(Other.World.GetTranslation() - Position) > lcModelMirrorMaxDistance)
+							continue;
+
+						bool SameRotation = true;
+
+						for (int Row = 0; Row < 3; Row++)
+							SameRotation &= lcLength(lcVector3(Other.World[Row]) - lcVector3(World[Row])) <= lcModelMirrorMaxRotation;
+
+						if (!SameRotation)
+							continue;
+
+						Used[Cell->second] = true;
+
+						return true;
+					}
+				}
+			}
+		}
+
+		return false;
+	};
+
+	for (const Pose& Part : First.Poses)
+	{
+		if (Part.World.Determinant() < 0.0f)
+		{
+			if (!UsePiece(Part.PieceData, Part.ColorCode, lcMul(Part.World, Symmetry)))
+				return false;
+
+			continue;
+		}
+
+		const lcPartMirror& Mirror = GetMirror(const_cast<lcPieceData*>(Part.PieceData));
+
+		if (Mirror.Type == lcPartMirrorType::None)
+			return false;
+
+		const lcPieceData* const PieceData = Mirror.Twin ? Mirror.Twin.Get() : Part.PieceData;
+
+		if (std::none_of(Mirror.Symmetries.begin(), Mirror.Symmetries.end(), [&](const lcMatrix44& PartSymmetry)
+			{
+				return UsePiece(PieceData, Part.ColorCode, lcMul(lcMul(PartSymmetry, Part.World), Symmetry));
+			}))
+			return false;
+
+		if (Mirror.Type != lcPartMirrorType::Twin)
+			Type = std::max(Type, Mirror.Type);
+	}
+
+	return true;
+}
+
+QString lcModelMirror::GetMirroredModelName(const QString& Name) const
+{
+	static const QRegularExpression Extension(QLatin1String("\\.[^.]*$"));
+	static const QRegularExpression Mirrored(QLatin1String(" mirrored( \\d+)?$"));
+	const Project* const Project = mModel->GetProject();
+	const QString BaseName = QString(Name).remove(Extension).remove(Mirrored);
+
+	for (int Number = 1; ; Number++)
+	{
+		const QString NewName = BaseName + (Number == 1 ? QString() : QLatin1Char(' ') + QString::number(Number)) + QLatin1String(" mirrored.ldr");
+
+		if (!lcGetPiecesLibrary()->FindPieceData(NewName.toLatin1().constData(), const_cast<class Project*>(Project)))
+			return NewName;
+	}
+}
+
+const lcPartMirror& lcModelMirror::CreateMirroredModel(const lcModel* Source, const lcMatrix44& World, const lcMatrix44& Plane)
+{
+	// Any axis would do, so use the one that keeps the orientation of the piece.
+	lcPartMirror Mirror;
+
+	for (int Axis = 0; Axis < 3; Axis++)
+		Mirror.Symmetries.emplace_back(lcMatrix44(lcPartMirrorCache::GetRotations()[Axis], lcVector3(0.0f, 0.0f, 0.0f)));
+
+	const lcMatrix44 Flip = lcPartMirrorCache::GetBestSymmetry(Mirror.Symmetries, World, Plane);
+
+	Mirror.Symmetries = { Flip };
+
+	lcModel* const Model = Source->GetProject()->CreateModel(GetMirroredModelName(Source->GetFileName()));
+
+	mResult.NewModels.append(Model->GetFileName());
+	Model->SetDescription(Source->GetProperties().mDescription);
+
+	// The parents of groups are not always in front of them.
+	for (const std::unique_ptr<lcGroup>& Group : Source->GetGroups())
+		Model->GetGroup(Group->mName, true);
+
+	for (const std::unique_ptr<lcGroup>& Group : Source->GetGroups())
+		if (Group->mGroup)
+			Model->GetGroup(Group->mName, true)->mGroup = Model->GetGroup(Group->mGroup->mName, true);
+
+	std::vector<std::unique_ptr<lcPiece>> Pieces;
+
+	Pieces.reserve(Source->GetPieces().size());
+
+	for (const std::unique_ptr<lcPiece>& Piece : Source->GetPieces())
+	{
+		std::unique_ptr<lcPiece> NewPiece = std::make_unique<lcPiece>(*Piece);
+
+		NewPiece->SetSelected(false);
+		NewPiece->SetGroup(Piece->GetGroup() ? Model->GetGroup(Piece->GetGroup()->mName, true) : nullptr);
+		NewPiece->UpdatePosition(LC_STEP_MAX);
+
+		// There is no original that could stay in its place, so add these pieces as well as possible.
+		if (GetSkipReason(NewPiece.get()))
+		{
+			NewPiece->RemoveKeyFrames();
+			AddNote(lcMirrorNoteType::NotMirrored, Model->GetFileName(), NewPiece.get(), QString::fromLatin1(NewPiece->mPieceData->mFileName), QString());
+
+			const lcMatrix44 Mirrored = lcPartMirrorCache::GetMirroredTransform(Mirror, NewPiece->mModelWorld, Flip);
+
+			NewPiece->SetRotation(lcMatrix33(Mirrored), LC_STEP_MAX, false);
+			NewPiece->SetPosition(Mirrored.GetTranslation(), LC_STEP_MAX, false);
+			NewPiece->UpdatePosition(LC_STEP_MAX);
+		}
+		else
+			MirrorPiece(NewPiece.get(), Flip, LC_STEP_MAX, Model->GetFileName());
+
+		Pieces.push_back(std::move(NewPiece));
+	}
+
+	Model->AddPieces(std::move(Pieces));
+	Model->SetTemporaryStep(Source->GetCurrentStep());
+	Model->SetActive(false);
+
+	std::vector<lcModel*> UpdatedModels;
+	Model->UpdatePieceData(UpdatedModels);
+
+	lcPartMirror SourceMirror;
+
+	SourceMirror.Type = lcPartMirrorType::Twin;
+	SourceMirror.Twin = lcPieceDataRef(Source->GetPieceData());
+	SourceMirror.Symmetries.push_back(Flip);
+	mModels[Model->GetPieceData()] = std::move(SourceMirror);
+
+	Mirror.Type = lcPartMirrorType::Twin;
+	Mirror.Twin = lcPieceDataRef(Model->GetPieceData());
+
+	return mModels[Source->GetPieceData()] = std::move(Mirror);
+}

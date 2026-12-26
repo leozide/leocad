@@ -224,7 +224,7 @@ void lcPieceOrderTests::PieceOrderChanges()
 			Edit.Type = lcPieceEditType::SetStep;
 			Edit.Pieces = Test.GetPieces(Colors);
 			Edit.Step = Step;
-			Test.GetModel()->EditPieces({ Edit }, "Edit");
+			Test.GetModel()->EditPieces({ Edit }, "Edit", nullptr);
 		};
 	};
 
@@ -329,7 +329,7 @@ void lcPieceOrderTests::PieceOrderEdits()
 
 	// Each edit sees the result of the ones before.
 	const std::vector<lcPiece*> NewPieces = Model->EditPieces({ Add(7, 2), Change(lcPieceEditType::SetStep, { 1, 5 }, 2), Add(8, 2), Change(lcPieceEditType::SetStep, { 6 }, 1),
-		Change(lcPieceEditType::SetStep, { 5 }, 1), Change(lcPieceEditType::Remove, { 3 }, 0), Add(9, 9), Add(10, 1), Change(lcPieceEditType::SetStep, { 6 }, 2) }, "Edit");
+		Change(lcPieceEditType::SetStep, { 5 }, 1), Change(lcPieceEditType::Remove, { 3 }, 0), Add(9, 9), Add(10, 1), Change(lcPieceEditType::SetStep, { 6 }, 2) }, "Edit", nullptr);
 
 	const QString Order("5:1 10:1 2:2 7:2 1:2 8:2 6:2 4:3 9:9");
 	QCOMPARE(lcGetPieceOrder(Model), Order);
@@ -818,7 +818,7 @@ void lcPieceOrderTests::PieceOrderRandomChanges()
 					Edits.push_back(MakeAddEdit());
 			}
 
-			Model->EditPieces(Edits, "Edit");
+			Model->EditPieces(Edits, "Edit", nullptr);
 			break;
 		}
 
@@ -860,7 +860,7 @@ void lcPieceOrderTests::PieceOrderRandomChanges()
 			if (!AnySelected)
 				break;
 
-			Model->EditPieces({ MakeSelectionEdit(lcPieceEditType::SetStep, Step), MakeSelectionEdit(lcPieceEditType::Remove, 0) }, "Edit");
+			Model->EditPieces({ MakeSelectionEdit(lcPieceEditType::SetStep, Step), MakeSelectionEdit(lcPieceEditType::Remove, 0) }, "Edit", nullptr);
 			Reference.RemoveSelected();
 			break;
 

@@ -426,3 +426,335 @@ void lcMirrorTests::PartMirrorLibrary()
 		}
 	}
 }
+
+// The window must be destroyed before the parts.
+struct lcMirrorTestParts
+{
+	lcTestLibrary Parts;
+};
+
+// Uses the parts of lcMakeMirrorLibrary() instead of the built-in ones.
+struct lcMirrorTestWindow : lcMirrorTestParts, lcMcpTestWindow
+{
+	bool LoadParts(const QByteArray& LDraw)
+	{
+		std::map<QByteArray, QByteArray> Files = lcMakeMirrorLibrary();
+
+		// A hose is made of other parts by the program.
+		Files["parts/76263.dat"] = lcMakeMirrorPart("Hose", gMirrorLeft, 0.8f, QByteArray());
+
+		return Parts.Load(Files, std::map<QByteArray, QByteArray>()) && Test.Library->Load(Parts.Directory.path(), false, false) && Load(LDraw);
+	}
+
+	std::vector<lcPiece*> GetPiecePointers() const
+	{
+		std::vector<lcPiece*> Pieces;
+
+		for (const std::unique_ptr<lcPiece>& Piece : GetModel()->GetPieces())
+			Pieces.push_back(Piece.get());
+
+		return Pieces;
+	}
+
+	std::vector<lcPiece*> Mirror(const std::vector<lcPiece*>& Pieces, const lcVector3& Normal, const lcVector3& Point, bool Copy)
+	{
+		lcPieceEdit Edit;
+
+		Edit.Type = lcPieceEditType::Mirror;
+		Edit.Pieces = Pieces;
+		Edit.Normal = Normal;
+		Edit.Position = Point;
+		Edit.Copy = Copy;
+
+		return GetModel()->EditPieces({ Edit }, "Mirror", &Result);
+	}
+
+	QString GetNotes() const
+	{
+		const char* const Types[] = { "swapped", "nearly", "print", "none", "flexible", "animated" };
+		QStringList Notes;
+
+		for (const lcMirrorNote& Note : Result.Notes)
+			Notes.append((QStringList{ QString::fromLatin1(Types[static_cast<int>(Note.Type)]), Note.Part, Note.Twin, Note.Model }).join(' ').simplified());
+
+		return Notes.join(", ");
+	}
+
+	lcMirrorResult Result;
+};
+
+// Adds the vertices of all parts of a model with their colors. Returns false if one of the parts is mirrored by its matrix.
+static bool lcGetModelVertices(const lcModel* Model, const lcMatrix44& World, quint32 ColorCode, std::vector<std::pair<lcVector3, quint32>>& Vertices)
+{
+	bool Buildable = true;
+
+	for (const std::unique_ptr<lcPiece>& Piece : Model->GetPieces())
+	{
+		const quint32 PieceColor = Piece->GetColorCode() == 16 ? ColorCode : Piece->GetColorCode();
+		const lcMatrix44 PieceWorld = lcMul(Piece->mModelWorld, World);
+
+		if (Piece->mPieceData->IsModel())
+		{
+			Buildable &= lcGetModelVertices(Piece->mPieceData->GetModel(), PieceWorld, PieceColor, Vertices);
+			continue;
+		}
+
+		Buildable &= PieceWorld.Determinant() > 0.0f;
+		lcGetPiecesLibrary()->WaitForPieceData(Piece->mPieceData);
+
+		for (int Vertex = 0; Vertex < Piece->mPieceData->GetMesh()->mNumVertices; Vertex++)
+			Vertices.emplace_back(lcMul31(Piece->mPieceData->GetMesh()->GetVertexData()[Vertex].Position, PieceWorld), PieceColor);
+	}
+
+	return Buildable;
+}
+
+static bool lcHasSameVertices(const std::vector<std::pair<lcVector3, quint32>>& First, const std::vector<std::pair<lcVector3, quint32>>& Second, const lcMatrix44& Transform)
+{
+	std::vector<std::pair<lcVector3, quint32>> Transformed;
+
+	for (const auto& [Position, Color] : First)
+		Transformed.emplace_back(lcMul31(Position, Transform), Color);
+
+	const auto Includes = [](const std::vector<std::pair<lcVector3, quint32>>& Points, const std::vector<std::pair<lcVector3, quint32>>& Others)
+	{
+		return std::all_of(Others.begin(), Others.end(), [&Points](const std::pair<lcVector3, quint32>& Other)
+		{
+			return std::any_of(Points.begin(), Points.end(), [&Other](const std::pair<lcVector3, quint32>& Point) { return Point.second == Other.second && lcLengthSquared(Point.first - Other.first) < 0.01f; });
+		});
+	};
+
+	return !Second.empty() && Includes(Transformed, Second) && Includes(Second, Transformed);
+}
+
+static const char gMirrorModel[] =
+	"0 FILE main.ldr\n"
+	"1 1 0 0 0 1 0 0 0 1 0 0 0 1 100.dat\n"
+	"1 2 100 0 20 1 0 0 0 1 0 0 0 1 200.dat\n"
+	"1 3 100 -24 20 0 0 1 0 1 0 -1 0 0 101.dat\n"
+	"0 STEP\n"
+	"1 4 -50 0 60 0.8 0 0.6 0 1 0 -0.6 0 0.8 201.dat\n"
+	"1 5 0 -48 0 0 1 0 -1 0 0 0 0 1 200.dat\n";
+
+void lcMirrorTests::MirrorInPlaceAndUndo()
+{
+	lcMirrorTestWindow Test;
+	QVERIFY(Test.LoadParts(gMirrorModel));
+
+	lcModel* Model = Test.GetModel();
+	const lcMatrix44 Plane = lcPartMirrorCache::GetPlaneMatrix(lcVector3(1.0f, 0.0f, 0.0f), lcVector3(30.0f, 0.0f, 0.0f));
+	const QString Before = Test.GetLDraw();
+	std::vector<std::pair<lcVector3, quint32>> OldVertices, NewVertices;
+
+	Model->SetCurrentStep(2);
+	QVERIFY(lcGetModelVertices(Model, lcMatrix44Identity(), 16, OldVertices));
+	QVERIFY(Test.Mirror(Test.GetPiecePointers(), lcVector3(2.0f, 0.0f, 0.0f), lcVector3(30.0f, 7.0f, 5.0f), false).empty());
+	QCOMPARE(lcGetMirrorPieces(Model), QString("100.dat 1 1, 201.dat 2 1, 101.dat 3 1, 200.dat 4 2, 201.dat 5 2"));
+	QCOMPARE(Test.GetNotes(), QString("swapped 200.dat 201.dat, swapped 201.dat 200.dat, swapped 200.dat 201.dat"));
+	QVERIFY(Test.Result.NewModels.isEmpty());
+	QVERIFY(lcGetModelVertices(Model, lcMatrix44Identity(), 16, NewVertices));
+	QVERIFY(lcHasSameVertices(OldVertices, NewVertices, Plane));
+
+	// Nothing is rotated without need.
+	QVERIFY(Test.GetLDraw().contains("1 1 60 0 0 1 0 0 0 1 0 0 0 1 100.dat"));
+
+	QCOMPARE(Model->GetUndoDescription(), QString("Mirror"));
+	MCP_VERIFY(Test.Call("undo"));
+	QCOMPARE(Test.GetLDraw(), Before);
+	MCP_VERIFY(Test.Call("redo"));
+	QCOMPARE(lcGetMirrorPieces(Model), QString("100.dat 1 1, 201.dat 2 1, 101.dat 3 1, 200.dat 4 2, 201.dat 5 2"));
+
+	// The second time restores the shape, a symmetric part can have another orientation.
+	Test.Mirror(Test.GetPiecePointers(), lcVector3(1.0f, 0.0f, 0.0f), lcVector3(30.0f, 0.0f, 0.0f), false);
+	QCOMPARE(lcGetMirrorPieces(Model), QString("100.dat 1 1, 200.dat 2 1, 101.dat 3 1, 201.dat 4 2, 200.dat 5 2"));
+	NewVertices.clear();
+	QVERIFY(lcGetModelVertices(Model, lcMatrix44Identity(), 16, NewVertices));
+	QVERIFY(lcHasSameVertices(OldVertices, NewVertices, lcMatrix44Identity()));
+}
+
+void lcMirrorTests::MirrorSelectionWithCopies()
+{
+	lcMirrorTestWindow Test;
+	QVERIFY(Test.LoadParts("0 FILE main.ldr\n"
+		"0 !LEOCAD GROUP BEGIN Side #1\n1 1 0 0 0 1 0 0 0 1 0 0 0 1 100.dat\n1 2 80 0 0 1 0 0 0 1 0 0 0 1 200.dat\n1 7 90 0 0 1 0 0 0 1 0 0 0 1 76263.dat\n0 !LEOCAD GROUP END\n"
+		"0 STEP\n1 3 160 0 0 1 0 0 0 1 0 0 0 1 201.dat\n"));
+
+	lcModel* Model = Test.GetModel();
+	const QString Before = Test.GetLDraw();
+	Model->SetSelectionAndFocusAction({}, Model->GetPieces()[1].get(), LC_PIECE_SECTION_POSITION, lcSelectionMode::Single);
+
+	Test.Result = Model->MirrorSelectedPieces(lcVector3(1.0f, 0.0f, 0.0f), lcVector3(-40.0f, 0.0f, 0.0f), true);
+	QCOMPARE(lcGetMirrorPieces(Model), QString("100.dat 1 1/Side #1, 100.dat 1 1/Side #2, 200.dat 2 1/Side #1, 201.dat 2 1/Side #2, 76263.dat 7 1/Side #1, 201.dat 3 2"));
+	QCOMPARE(Test.GetNotes(), QString("flexible 76263.dat, swapped 200.dat 201.dat"));
+	QCOMPARE(Model->GetPieces()[3]->mModelWorld.GetTranslation().x, -160.0f);
+
+	const std::vector<std::unique_ptr<lcPiece>>& Pieces = Model->GetPieces();
+	const std::vector<bool> Selected = { false, true, false, true, false, false };
+
+	for (size_t Index = 0; Index < Pieces.size(); Index++)
+		QCOMPARE(Pieces[Index]->IsSelected(), static_cast<bool>(Selected[Index]));
+
+	QVERIFY(Pieces[3]->IsFocused());
+	MCP_VERIFY(Test.Call("undo"));
+	QCOMPARE(Test.GetLDraw(), Before);
+	QVERIFY(Pieces[1]->IsFocused());
+
+	// The originals keep their selection when they are mirrored themselves.
+	Model->MirrorSelectedPieces(lcVector3(1.0f, 0.0f, 0.0f), lcVector3(-40.0f, 0.0f, 0.0f), false);
+	QCOMPARE(lcGetMirrorPieces(Model), QString("100.dat 1 1/Side #1, 201.dat 2 1/Side #1, 76263.dat 7 1/Side #1, 201.dat 3 2"));
+	QVERIFY(Pieces[1]->IsFocused());
+	MCP_VERIFY(Test.Call("undo"));
+	QCOMPARE(Test.GetLDraw(), Before);
+}
+
+void lcMirrorTests::MirrorAnyDirection()
+{
+	lcMirrorTestWindow Test;
+	QVERIFY(Test.LoadParts(gMirrorModel));
+
+	lcModel* Model = Test.GetModel();
+	std::mt19937 Random(2);
+	std::uniform_real_distribution<float> Distribution(-1.0f, 1.0f);
+
+	Model->SetCurrentStep(2);
+
+	for (int Iteration = 0; Iteration < 50; Iteration++)
+	{
+		const lcVector3 Normal(Distribution(Random), Distribution(Random), Distribution(Random) + 1.5f);
+		const lcVector3 Point = lcVector3(Distribution(Random), Distribution(Random), Distribution(Random)) * 50.0f;
+		std::vector<std::pair<lcVector3, quint32>> OldVertices, NewVertices;
+
+		QVERIFY(lcGetModelVertices(Model, lcMatrix44Identity(), 16, OldVertices));
+		Test.Mirror(Test.GetPiecePointers(), Normal, Point, false);
+		QVERIFY(lcGetModelVertices(Model, lcMatrix44Identity(), 16, NewVertices));
+		QVERIFY(lcHasSameVertices(OldVertices, NewVertices, lcPartMirrorCache::GetPlaneMatrix(Normal, Point)));
+	}
+}
+
+void lcMirrorTests::MirrorPiecesWithoutMirrorImage()
+{
+	lcMirrorTestWindow Test;
+	QVERIFY(Test.LoadParts("0 FILE main.ldr\n"
+		"1 1 0 0 0 1 0 0 0 1 0 0 0 1 400.dat\n"
+		"1 1 100 0 0 1 0 0 0 1 0 0 0 1 100p01.dat\n"
+		"1 1 200 0 0 1 0 0 0 1 0 0 0 1 76263.dat\n"
+		"0 !LEOCAD PIECE POSITION_KEY 1 300 0 0\n"
+		"0 !LEOCAD PIECE POSITION_KEY 2 320 0 0\n"
+		"1 1 300 0 0 1 0 0 0 1 0 0 0 1 100.dat\n"
+		"1 1 400 0 0 -1 0 0 0 1 0 0 0 1 200.dat\n"));
+
+	const std::vector<lcPiece*> Pieces = Test.GetPiecePointers();
+	Test.Mirror(Pieces, lcVector3(1.0f, 0.0f, 0.0f), lcVector3(0.0f, 0.0f, 0.0f), false);
+
+	// The last one is mirrored by its matrix and becomes a normal piece.
+	QCOMPARE(Test.GetNotes(), QString("flexible 76263.dat, animated 100.dat, none 400.dat, print 100p01.dat"));
+	QCOMPARE(lcGetMirrorPieces(Test.GetModel()), QString("400.dat 1 1, 100p01.dat 1 1, 76263.dat 1 1, 100.dat 1 1, 200.dat 1 1"));
+	QCOMPARE(Pieces[1]->mModelWorld.GetTranslation().x, -100.0f);
+	QCOMPARE(Pieces[2]->mModelWorld.GetTranslation().x, 200.0f);
+	QCOMPARE(Pieces[4]->mModelWorld.GetTranslation().x, -400.0f);
+
+	for (const lcPiece* Piece : Pieces)
+		QVERIFY(Piece->mModelWorld.Determinant() > 0.0f);
+}
+
+void lcMirrorTests::MirrorSubmodels()
+{
+	lcMirrorTestWindow Test;
+	QVERIFY(Test.LoadParts("0 FILE main.ldr\n1 1 200 0 0 1 0 0 0 1 0 0 0 1 wing.ldr\n1 2 200 -100 0 0 0 1 0 1 0 -1 0 0 wing.ldr\n1 3 0 0 0 1 0 0 0 1 0 0 0 1 pair.ldr\n"
+		"0 FILE wing.ldr\n0 Wing with tip\n0 !LEOCAD GROUP BEGIN Tip\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 200.dat\n1 4 100 0 50 1 0 0 0 1 0 0 0 1 tip.ldr\n0 !LEOCAD GROUP END\n0 STEP\n1 5 0 -24 0 1 0 0 0 1 0 0 0 1 400.dat\n"
+		"0 FILE tip.ldr\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 100.dat\n1 6 40 -24 20 1 0 0 0 1 0 0 0 1 101.dat\n1 6 0 -72 20 1 0 0 0 1 0 0 0 1 100.dat\n"
+		"0 FILE pair.ldr\n1 1 -50 0 0 1 0 0 0 1 0 0 0 1 200.dat\n1 1 50 0 0 1 0 0 0 1 0 0 0 1 201.dat\n"));
+
+	const lcVector3 Normal(1.0f, 0.0f, 0.0f), Point(0.0f, 0.0f, 0.0f);
+	const std::vector<std::unique_ptr<lcModel>>& Models = gApplication->mProject->GetModels();
+	const QString Before = Test.GetLDraw();
+	std::vector<std::pair<lcVector3, quint32>> OldVertices, NewVertices;
+
+	lcGetModelVertices(Models[2].get(), lcMatrix44Identity(), 16, OldVertices);
+
+	// A model with a left and a right part is symmetric, the other ones need a copy.
+	Test.Mirror(Test.GetPiecePointers(), Normal, Point, false);
+	QCOMPARE(lcGetMirrorPieces(Test.GetModel()), QString("wing mirrored.ldr 1 1, wing mirrored.ldr 2 1, pair.ldr 3 1"));
+	QCOMPARE(Test.Result.NewModels, QStringList({ "wing mirrored.ldr", "tip mirrored.ldr" }));
+	QCOMPARE(Test.GetNotes(), QString("swapped 200.dat 201.dat wing mirrored.ldr, swapped tip.ldr tip mirrored.ldr wing mirrored.ldr, none 400.dat wing mirrored.ldr, "
+		"swapped wing.ldr wing mirrored.ldr, swapped wing.ldr wing mirrored.ldr"));
+	QCOMPARE(static_cast<int>(Models.size()), 6);
+	QCOMPARE(lcGetMirrorPieces(Models[4].get()), QString("201.dat 10 1/Tip, tip mirrored.ldr 4 1/Tip, 400.dat 5 2"));
+	QCOMPARE(Models[4]->GetProperties().mDescription, QString("Wing with tip"));
+	QVERIFY(lcGetModelVertices(Models[5].get(), lcMatrix44Identity(), 16, NewVertices));
+	QVERIFY(lcHasSameVertices(OldVertices, NewVertices, lcPartMirrorCache::GetPlaneMatrix(Normal, Point)));
+
+	for (const lcModel* Model : { Models[0].get(), Models[4].get(), Models[5].get() })
+		for (const std::unique_ptr<lcPiece>& Piece : Model->GetPieces())
+			QVERIFY(Piece->mModelWorld.Determinant() > 0.0f);
+
+	// The new models stay in the project, and are found by their contents the next time.
+	MCP_VERIFY(Test.Call("undo"));
+	QCOMPARE(Test.GetLDraw(), Before);
+	QCOMPARE(static_cast<int>(Models.size()), 6);
+	MCP_VERIFY(Test.Call("redo"));
+	QCOMPARE(lcGetMirrorPieces(Test.GetModel()), QString("wing mirrored.ldr 1 1, wing mirrored.ldr 2 1, pair.ldr 3 1"));
+
+	MCP_VERIFY(Test.Edit({ QJsonObject{ { "op", "add" }, { "part", "tip mirrored.ldr" }, { "color", 1 }, { "position", QJsonArray{ 0, 0, 0 } } },
+		QJsonObject{ { "op", "add" }, { "part", "tip.ldr" }, { "color", 1 }, { "position", QJsonArray{ 0, 0, 0 } } } }));
+	std::vector<lcPiece*> Tips = Test.GetPiecePointers();
+	Tips.erase(Tips.begin(), Tips.begin() + 3);
+	Test.Mirror(Tips, Normal, Point, false);
+	QCOMPARE(lcGetMirrorPieces(Test.GetModel()), QString("wing mirrored.ldr 1 1, wing mirrored.ldr 2 1, pair.ldr 3 1, tip.ldr 1 1, tip mirrored.ldr 1 1"));
+	QVERIFY(Test.Result.NewModels.isEmpty());
+}
+
+void lcMirrorTests::McpMirrorOp()
+{
+	lcMirrorTestWindow Test;
+	QVERIFY(Test.LoadParts("0 FILE main.ldr\n1 1 40 0 0 1 0 0 0 1 0 0 0 1 100.dat\n1 2 100 0 0 1 0 0 0 1 0 0 0 1 200.dat\n1 2 200 0 0 1 0 0 0 1 0 0 0 1 400.dat\n"
+		"1 2 300 0 0 1 0 0 0 1 0 0 0 1 side.ldr\n0 FILE side.ldr\n1 2 0 0 0 1 0 0 0 1 0 0 0 1 200.dat\n"));
+
+	const QJsonArray Ids = Test.GetIds();
+	const lcMcpToolResult Result = Test.Edit({ QJsonObject{ { "op", "mirror" }, { "pieces", Ids }, { "axis", QJsonArray{ 1, 0, 0 } }, { "center", QJsonArray{ 0, 0, 0 } }, { "copy", true } } });
+	QVERIFY2(Result.Ok, qPrintable(Result.Text));
+
+	const QJsonObject Data = Result.Data.toObject();
+	const QJsonObject Mirrored = Data["mirrored"].toObject();
+	const QJsonArray NewIds = Data["ids"].toArray();
+
+	QCOMPARE(NewIds.size(), 4);
+	QCOMPARE(Mirrored["swapped"].toArray().size(), 3);
+	QCOMPARE(Mirrored["swapped"].toArray()[0].toObject(), (QJsonObject{ { "id", NewIds[1] }, { "part", "200.dat" }, { "new_part", "201.dat" } }));
+	QCOMPARE(Mirrored["not_mirrored"].toArray(), QJsonArray{ (QJsonObject{ { "id", NewIds[2] }, { "part", "400.dat" } }) });
+	QCOMPARE(Mirrored["new_models"].toArray(), QJsonArray{ "side mirrored.ldr" });
+	QCOMPARE(Data["warnings"].toArray().size(), 1);
+	QVERIFY2(Result.Text.contains("New models, which stay in the project after undo: side mirrored.ldr"), qPrintable(Result.Text));
+
+	const QString LDraw = Test.GetLDraw();
+	QVERIFY2(LDraw.contains("1 1 -40 0 0 1 0 0 0 1 0 0 0 1 100.dat"), qPrintable(LDraw));
+	QVERIFY2(LDraw.contains("1 2 -100 0 0 1 0 0 0 1 0 0 0 1 201.dat"), qPrintable(LDraw));
+
+	// Mirrored in place without a center, a later op uses the new position.
+	MCP_VERIFY(Test.Edit({ QJsonObject{ { "op", "mirror" }, { "pieces", QJsonArray{ Ids[0] } }, { "axis", QJsonArray{ 0, 0, 1 } } },
+		QJsonObject{ { "op", "move" }, { "pieces", QJsonArray{ Ids[0] } }, { "by", QJsonArray{ 0, -8, 0 } } } }));
+	QVERIFY2(Test.GetLDraw().contains("1 1 40 -8 0 1 0 0 0 1 0 0 0 1 100.dat"), qPrintable(Test.GetLDraw()));
+}
+
+void lcMirrorTests::McpMirrorErrors()
+{
+	lcMirrorTestWindow Test;
+	QVERIFY(Test.LoadParts(gMirrorModel));
+
+	const QJsonArray Ids = Test.GetIds();
+	const QString Before = Test.GetLDraw();
+	const quint64 Revision = Test.GetModel()->GetCurrentHistoryHeadRevision();
+	const QJsonArray Axis{ 1, 0, 0 };
+
+	MCP_ERROR(Test.Edit({ QJsonObject{ { "op", "mirror" }, { "pieces", Ids } } }), "ops[0] (mirror): axis is required. Nothing was changed.");
+	MCP_ERROR(Test.Edit({ QJsonObject{ { "op", "mirror" }, { "pieces", Ids }, { "axis", QJsonArray{ 0, 0, 0 } } } }), "axis must not be zero");
+	MCP_ERROR(Test.Edit({ QJsonObject{ { "op", "mirror" }, { "pieces", Ids }, { "axis", Axis }, { "copy", true } } }), "center is required with copy");
+	MCP_ERROR(Test.Edit({ QJsonObject{ { "op", "mirror" }, { "pieces", Ids }, { "axis", Axis }, { "angle", 90 } } }), "angle can't be used here");
+	MCP_ERROR(Test.Edit({ QJsonObject{ { "op", "mirror" }, { "pieces", Ids }, { "axis", Axis }, { "center", QJsonArray{ 9999999, 0, 0 } } } }), "would be out of range");
+	MCP_ERROR(Test.Edit({ QJsonObject{ { "op", "move" }, { "pieces", Ids }, { "by", Axis }, { "copy", true } } }), "copy can't be used here");
+
+	// Nothing is mirrored if a later op is wrong.
+	MCP_ERROR(Test.Edit({ QJsonObject{ { "op", "mirror" }, { "pieces", Ids }, { "axis", Axis } }, QJsonObject{ { "op", "remove" }, { "pieces", QJsonArray{ 999999 } } } }), "ops[1] (remove)");
+	QCOMPARE(Test.GetLDraw(), Before);
+	QCOMPARE(Test.GetModel()->GetCurrentHistoryHeadRevision(), Revision);
+}

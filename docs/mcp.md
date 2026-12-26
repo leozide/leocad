@@ -134,7 +134,7 @@ of a `library.bin` to `args`, or set the `LEOCAD_LIB` environment variable.
 | `add_model` | Add an empty model, can't be undone. | model |
 | `put_model` | Create or replace a model from LDraw text, can't be undone. | model |
 | `import_models` | Add the models of a file to the project, can't be undone. | model |
-| `edit_model` | Add, move, rotate, change, remove, group and ungroup pieces. | model |
+| `edit_model` | Add, move, rotate, mirror, change, remove, group and ungroup pieces. | model |
 | `select` | Select pieces to show them to the user. | view |
 | `set_step` | Show a building step. | view |
 | `insert_step` | Insert a building step. | model |
@@ -199,6 +199,26 @@ each type with their id, the submodels that lead to them and their position in t
 - It can report parts that are fine: overlaps of clips, bars, hinges and pins that have no connection data and are inside of each other, and
   loose parts that only such a connection holds if both parts have data for their studs.
 - Pieces that a later step hides are left out, because they are only there during building.
+
+### Mirroring pieces
+
+The op `mirror` of `edit_model` flips pieces at a plane, for example to build the right side of a plane from the left one:
+`{"op": "mirror", "pieces": [12, 13], "axis": [1, 0, 0], "center": [0, 0, 0], "copy": true}`. `axis` is the direction that is flipped, and `center`
+is a point on the plane. Copies get the colors and steps of their originals, and new groups. The result is always a model
+that can be built. Its object `mirrored` says what happened:
+
+- Most parts are symmetric, so they are only turned and moved. If there is more than one way, the piece keeps its orientation.
+- `swapped`: parts that have a left and a right version, such as wings and doors, are replaced with the other one.
+  A submodel that isn't symmetric is replaced with a mirrored copy, for example `wing mirrored.ldr`. If the project already has a model
+  that is its mirror image, that one is used. `new_models` has the names of the new ones. **They stay in the project after `undo`.**
+- `nearly`: small details of the part are at the wrong side, such as the text on a motor.
+- `print_not_mirrored`: the shape is right, but the print isn't.
+- `not_mirrored`: there is no part that looks like the mirror image. The piece is at the right place, in the orientation that comes closest. Replace or remove it.
+- `skipped_flexible` and `skipped_animated`: hoses and other flexible parts, and pieces with key frames, don't change and are not copied.
+
+There is a warning if any of the last five lists isn't empty. Each list has up to 100 pieces, and `<name>_count` the number if there are more. Pieces in a new model have
+its name in `model`. LeoCAD compares the shapes of the parts to find out if they are symmetric, which takes a few milliseconds for
+most parts, but can take a second for a large one.
 
 ### Coordinates, units and colors
 

@@ -24,8 +24,12 @@ static quint64 lcPartMirrorGetCell(int x, int y, int z)
 	return (static_cast<quint64>(x) & Mask) | ((static_cast<quint64>(y) & Mask) << 21) | ((static_cast<quint64>(z) & Mask) << 42);
 }
 
-// All matrices that swap or flip axes and mirror something, the ones that only flip an axis are the first.
-static const std::vector<lcMatrix33>& lcPartMirrorGetRotations()
+lcPartMirrorCache::lcPartMirrorCache(const std::vector<std::pair<std::string, std::string>>& Twins)
+	: mTwins(Twins)
+{
+}
+
+const std::vector<lcMatrix33>& lcPartMirrorCache::GetRotations()
 {
 	static const std::vector<lcMatrix33> Rotations = []()
 	{
@@ -50,11 +54,6 @@ static const std::vector<lcMatrix33>& lcPartMirrorGetRotations()
 	}();
 
 	return Rotations;
-}
-
-lcPartMirrorCache::lcPartMirrorCache(const std::vector<std::pair<std::string, std::string>>& Twins)
-	: mTwins(Twins)
-{
 }
 
 const lcPartMirror& lcPartMirrorCache::GetMirror(lcPieceData* PieceData)
@@ -370,7 +369,7 @@ float lcPartMirrorCache::GetMatch(const Shape& From, const Shape& To, const lcMa
 std::vector<lcMatrix44> lcPartMirrorCache::FindSymmetries(const Shape& From, const Shape& To, float& BestMatch)
 {
 	constexpr float MatchTolerance = 0.005f;
-	const std::vector<lcMatrix33>& Rotations = lcPartMirrorGetRotations();
+	const std::vector<lcMatrix33>& Rotations = GetRotations();
 	std::vector<std::pair<float, lcMatrix33>> Matches;
 
 	BestMatch = 0.0f;
@@ -433,32 +432,36 @@ std::vector<lcMatrix44> lcPartMirrorCache::FindSymmetries(const Shape& From, con
 	return Symmetries;
 }
 
-lcMatrix44 lcPartMirrorCache::GetMirroredTransform(const lcPartMirror& Mirror, const lcMatrix44& World, const lcMatrix44& Plane)
+const lcMatrix44& lcPartMirrorCache::GetBestSymmetry(const std::vector<lcMatrix44>& Symmetries, const lcMatrix44& World, const lcMatrix44& Plane)
 {
-	// Files can have pieces with a mirrored matrix, which is right for the same part again.
-	if (World.Determinant() < 0.0f)
-		return lcMul(World, Plane);
-
-	lcMatrix44 Best = World;
+	size_t Best = 0;
 	float BestSimilarity = -FLT_MAX;
 
-	for (const lcMatrix44& Symmetry : Mirror.Symmetries)
+	for (size_t Index = 0; Index < Symmetries.size(); Index++)
 	{
-		const lcMatrix44 Mirrored = lcMul(lcMul(Symmetry, World), Plane);
+		const lcMatrix44 Mirrored = lcMul(lcMul(Symmetries[Index], World), Plane);
 		float Similarity = 0.0f;
 
-		// Keep the orientation of the piece if there is more than one way.
 		for (int Row = 0; Row < 3; Row++)
 			Similarity += lcDot3(Mirrored[Row], World[Row]);
 
 		if (Similarity > BestSimilarity + 0.001f)
 		{
 			BestSimilarity = Similarity;
-			Best = Mirrored;
+			Best = Index;
 		}
 	}
 
-	return Best;
+	return Symmetries[Best];
+}
+
+lcMatrix44 lcPartMirrorCache::GetMirroredTransform(const lcPartMirror& Mirror, const lcMatrix44& World, const lcMatrix44& Plane)
+{
+	// Files can have pieces with a mirrored matrix, which is right for the same part again.
+	if (World.Determinant() < 0.0f)
+		return lcMul(World, Plane);
+
+	return lcMul(lcMul(GetBestSymmetry(Mirror.Symmetries, World, Plane), World), Plane);
 }
 
 lcMatrix44 lcPartMirrorCache::GetPlaneMatrix(const lcVector3& Normal, const lcVector3& Point)

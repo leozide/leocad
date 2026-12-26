@@ -20,4 +20,11 @@ private slots:
 	void PartMirrorTwinDescription();
 	void PartMirrorTwinTable();
 	void PartMirrorLibrary();
+	void MirrorInPlaceAndUndo();
+	void MirrorSelectionWithCopies();
+	void MirrorAnyDirection();
+	void MirrorPiecesWithoutMirrorImage();
+	void MirrorSubmodels();
+	void McpMirrorOp();
+	void McpMirrorErrors();
 };

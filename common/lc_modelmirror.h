@@ -1,0 +1,84 @@
+#pragma once
+
+#include "lc_partmirror.h"
+
+enum class lcObjectId : uint32_t;
+
+enum class lcMirrorNoteType
+{
+	Swapped,         // Replaced with the part or submodel that is its mirror image.
+	Nearly,          // Has small differences to the mirror image.
+	PrintDiffers,    // The print isn't mirrored.
+	NotMirrored,     // Placed as well as possible, but doesn't look like the mirror image.
+	SkippedFlexible, // Not changed because it's a flexible part.
+	SkippedAnimated  // Not changed because it has key frames.
+};
+
+// Something that is worth knowing about a piece that was mirrored.
+struct lcMirrorNote
+{
+	lcMirrorNoteType Type;
+	QString Model; // Name of the new submodel that has the piece, empty for the model that was changed.
+	lcObjectId Piece;
+	QString Part;  // The part before it was mirrored.
+	QString Twin;  // The new part for Swapped.
+};
+
+struct lcMirrorResult
+{
+	std::vector<lcMirrorNote> Notes;
+	QStringList NewModels; // Not removed by undo.
+};
+
+// Mirrors the pieces of a model, and creates a mirrored copy of a submodel if there is no other way.
+class lcModelMirror
+{
+public:
+	lcModelMirror(const lcModel* Model, lcMirrorResult& Result);
+
+	// Returns the type of the note if a piece can't be mirrored at all.
+	static std::optional<lcMirrorNoteType> GetSkipReason(const lcPiece* Piece);
+
+	// Moves, rotates and replaces a piece without changing anything else.
+	void MirrorPiece(lcPiece* Piece, const lcMatrix44& Plane, lcStep Step)
+	{
+		MirrorPiece(Piece, Plane, Step, QString());
+	}
+
+	void AddSkippedPiece(const lcPiece* Piece, lcMirrorNoteType Type);
+
+protected:
+	// The shape and place of a piece.
+	struct Pose
+	{
+		const lcPieceData* PieceData;
+		quint32 ColorCode;
+		lcMatrix44 World;
+	};
+
+	// Pieces of a model that can be found by their place.
+	struct PoseIndex
+	{
+		std::vector<Pose> Poses;
+		std::unordered_multimap<quint64, size_t> Cells;
+		lcVector3 Center = lcVector3(0.0f, 0.0f, 0.0f);
+	};
+
+	void MirrorPiece(lcPiece* Piece, const lcMatrix44& Plane, lcStep Step, const QString& ModelName);
+	void AddNote(lcMirrorNoteType Type, const QString& ModelName, const lcPiece* Piece, const QString& Part, const QString& Twin);
+
+	const lcPartMirror& GetMirror(lcPieceData* PieceData);
+	lcPartMirror FindModelMirror(const lcModel* Model);
+	const lcPartMirror& CreateMirroredModel(const lcModel* Source, const lcMatrix44& World, const lcMatrix44& Plane);
+	QString GetMirroredModelName(const QString& Name) const;
+
+	const PoseIndex& GetPoseIndex(const lcModel* Model);
+	bool CompareModels(const lcModel* First, const lcModel* Second, lcPartMirror& Mirror);
+	bool CompareMirroredPoses(const PoseIndex& First, const PoseIndex& Second, const lcMatrix44& Symmetry, lcPartMirrorType& Type);
+
+	const lcModel* mModel;
+	lcMirrorResult& mResult;
+	lcPartMirrorCache mParts;
+	std::unordered_map<const lcPieceData*, lcPartMirror> mModels;
+	std::unordered_map<const lcModel*, PoseIndex> mPoseIndices;
+};

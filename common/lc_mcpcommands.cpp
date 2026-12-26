@@ -200,16 +200,17 @@ lcMcpCommands::lcMcpCommands()
 		true, true, &lcMcpCommands::ImportModels });
 
 	const QJsonObject OpSchema = lcMcpMakeSchema(QJsonObject{
-		{ "op", QJsonObject{ { "type", "string" }, { "enum", QJsonArray{ "add", "move", "rotate", "set", "remove", "group", "ungroup" } } } },
+		{ "op", QJsonObject{ { "type", "string" }, { "enum", QJsonArray{ "add", "move", "rotate", "mirror", "set", "remove", "group", "ungroup" } } } },
 		{ "pieces", Describe(PiecesProperty, "All ops except add: ids of the pieces to change, from get_model or from the result of an earlier call.") },
 		{ "part", Describe(NameProperty, "add, set: part file name such as 3001.dat, or the name of a model in the project to place it as a submodel.") },
 		{ "color", QJsonObject{ { "type", QJsonArray{ "integer", "string" } }, { "maxLength", 64 }, { "description", "add, set: LDraw color code or name, or \"#RRGGBB\"." } } },
 		{ "position", Describe(VectorProperty, "add, move: position [x, y, z] of the origin of the piece. y points down. With move only for a single piece.") },
 		{ "by", Describe(VectorProperty, "move: distance [x, y, z] to move the pieces, instead of position.") },
 		{ "rotation", Describe(MatrixProperty, "add, rotate: orientation as a row-major 3x3 matrix [a, b, c, d, e, f, g, h, i], the same as in get_model and in LDraw files. With rotate it replaces the current orientation of the pieces and keeps their position. Default for add: not rotated.") },
-		{ "axis", Describe(VectorProperty, "rotate: axis [x, y, z] to turn the pieces around from their current orientation, instead of rotation. Follows the right-hand rule in LDraw axes: 90 degrees around [0, 1, 0] turns what points to +x to -z, which is clockwise seen from above.") },
+		{ "axis", Describe(VectorProperty, "rotate: axis [x, y, z] to turn the pieces around from their current orientation, instead of rotation. Follows the right-hand rule in LDraw axes: 90 degrees around [0, 1, 0] turns what points to +x to -z, which is clockwise seen from above. mirror: direction [x, y, z] that is flipped, [1, 0, 0] swaps left and right.") },
 		{ "angle", QJsonObject{ { "type", "number" }, { "description", "rotate: angle in degrees, required with axis." } } },
-		{ "center", Describe(VectorProperty, "rotate: point [x, y, z] that the axis goes through, the pieces move around it. Default: each piece turns around its own origin.") },
+		{ "center", Describe(VectorProperty, "rotate: point [x, y, z] that the axis goes through, the pieces move around it. Default: each piece turns around its own origin. mirror: a point [x, y, z] on the mirror plane, required with copy. Default: the center of the pieces, rounded to 10 units horizontally and 4 vertically.") },
+		{ "copy", Describe(BooleanProperty, "mirror: keep the pieces and mirror copies of them, in the same steps. Default: false.") },
 		{ "step", Describe(StepProperty, "add, set: step in which the piece is added. Default for add: the current step of the model.") },
 		{ "group", QJsonObject{ { "type", "string" }, { "maxLength", 255 }, { "description", "add: name of a group for the piece, created if it doesn't exist." } } },
 		{ "name", QJsonObject{ { "type", "string" }, { "maxLength", 255 }, { "description", "group: name of the group, the pieces join it if it already exists. Default: a new name." } } }
@@ -217,8 +218,11 @@ lcMcpCommands::lcMcpCommands()
 
 	mCommands.push_back(lcMcpCommand{ "edit_model", "Edit model",
 		"Change the pieces of a model with a list of ops that are applied in order: add {part, color, position, rotation?, step?, group?}, move {pieces, by or position}, rotate {pieces, rotation or axis + angle + center?}, "
+		"mirror {pieces, axis, center?, copy?}, "
 		"set {pieces, color?, step?, part?}, remove {pieces}, group {pieces, name?} and ungroup {pieces}. Pieces that are already in a group bring the whole group into the new one, ungroup dissolves the outermost group of the pieces. "
-		"All or none: if one op is wrong nothing changes and the error names it. A call is a single undo step. Returns the ids of the added pieces in the order of the ops, they can only be used in later calls. Positions and rotations are in LDraw units and axes.",
+		"All or none: if one op is wrong nothing changes and the error names it. A call is a single undo step. Returns the ids of the added pieces in the order of the ops, they can only be used in later calls. "
+		"mirror turns parts that are symmetric, replaces the other ones with their mirror image such as the left wing with the right one, and never mirrors the matrix of a part because it couldn't be built. A submodel that isn't symmetric is replaced with a mirrored copy of the model. The result lists what was replaced, and the pieces that have no mirror image or were skipped. "
+		"Positions and rotations are in LDraw units and axes.",
 		lcMcpMakeSchema(QJsonObject{
 			{ "model", ModelProperty },
 			{ "ops", QJsonObject{ { "type", "array" }, { "items", OpSchema }, { "maxItems", LC_MCP_MAX_EDIT_OPS }, { "description", QString::fromLatin1("Up to %1 ops.").arg(LC_MCP_MAX_EDIT_OPS) } } }

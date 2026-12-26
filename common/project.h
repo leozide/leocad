@@ -154,6 +154,9 @@ public:
 	lcModel* CreateNewModel(bool ShowModel);
 	// Adds an empty model without showing dialogs, the name must be valid and unused.
 	lcModel* AddModel(const QString& Name, bool ShowModel);
+
+	// Adds an empty model without updating the interface.
+	lcModel* CreateModel(const QString& Name);
 	// Creates a model from the LDraw lines of a single model, or replaces the contents of an existing one. Nothing changes if there is an error.
 	// Doesn't update the other models or the user interface, so the cost doesn't depend on the number of models: call lcMainWindow::DeferAssetUpdate() when done.
 	// The text can come from another program, so it can't make the project use other files: references only find library parts and the models of the project.

@@ -337,7 +337,7 @@ void lcRenderTests::CheckSceneChanges(bool LargeModel)
 			Edit.Type = lcPieceEditType::Move;
 			Edit.Pieces = { Model->GetPieces()[1].get() };
 			Edit.Position = lcVector3(0.0f, 0.0f, 24.0f);
-			Model->EditPieces({ Edit }, "Move");
+			Model->EditPieces({ Edit }, "Move", nullptr);
 		} },
 		{ "part", [](lcRenderTestWindow&, lcModel* Model)
 		{
@@ -346,7 +346,7 @@ void lcRenderTests::CheckSceneChanges(bool LargeModel)
 			Edit.Pieces = { Model->GetPieces()[1].get() };
 			Edit.PieceId = Model->GetPieces()[1]->GetID() == "3005.dat" ? "3024.dat" : "3068b.dat";
 			Edit.PieceData = lcPieceDataRef(lcGetPiecesLibrary()->FindPieceData(Edit.PieceId.toLatin1(), nullptr));
-			Model->EditPieces({ Edit }, "Part");
+			Model->EditPieces({ Edit }, "Part", nullptr);
 			Model->WaitForAssets();
 		} },
 		{ "remove", [](lcRenderTestWindow&, lcModel* Model)
@@ -354,7 +354,7 @@ void lcRenderTests::CheckSceneChanges(bool LargeModel)
 			lcPieceEdit Edit;
 			Edit.Type = lcPieceEditType::Remove;
 			Edit.Pieces = { Model->GetPieces()[0].get() };
-			Model->EditPieces({ Edit }, "Remove");
+			Model->EditPieces({ Edit }, "Remove", nullptr);
 		} },
 		{ "put_model", [](lcRenderTestWindow& Test, lcModel* Model)
 		{
@@ -840,7 +840,7 @@ void lcRenderTests::LargeModelBounds()
 		Edit.Type = lcPieceEditType::Move;
 		Edit.Pieces = { Model->GetPieces().back().get() };
 		Edit.Position = Position;
-		Model->EditPieces({ Edit }, "Move");
+		Model->EditPieces({ Edit }, "Move", nullptr);
 	};
 
 	lcModel* Roof = gApplication->mProject->GetModel("roof.ldr");

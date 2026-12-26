@@ -267,6 +267,7 @@ SOURCES += \
 	common/lc_modelcheck.cpp \
 	common/lc_modelhistory.cpp \
 	common/lc_modellistdialog.cpp \
+	common/lc_modelmirror.cpp \
 	common/lc_modelproxy.cpp \
 	common/lc_objectproperty.cpp \
 	common/lc_pagesetupdialog.cpp \
@@ -369,6 +370,7 @@ HEADERS += \
 	common/lc_modelcheck.h \
 	common/lc_modelhistory.h \
 	common/lc_modellistdialog.h \
+	common/lc_modelmirror.h \
 	common/lc_modelproxy.h \
 	common/lc_objecthistory.h \
 	common/lc_objectproperty.h \

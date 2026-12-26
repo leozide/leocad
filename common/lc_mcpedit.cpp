@@ -47,6 +47,9 @@ public:
 		if (Name == QLatin1String("rotate"))
 			return RotatePieces(Op, Edit);
 
+		if (Name == QLatin1String("mirror"))
+			return MirrorPieces(Op, Edit);
+
 		if (Name == QLatin1String("set"))
 			return SetPieces(Op, Edit);
 
@@ -90,6 +93,7 @@ protected:
 			{ "add", { { "part", "color", "position" }, { "rotation", "step", "group" } } },
 			{ "move", { { "pieces" }, { "by", "position" } } },
 			{ "rotate", { { "pieces" }, { "rotation", "axis", "angle", "center" } } },
+			{ "mirror", { { "pieces", "axis" }, { "center", "copy" } } },
 			{ "set", { { "pieces" }, { "color", "step", "part" } } },
 			{ "remove", { { "pieces" }, {} } },
 			{ "group", { { "pieces" }, { "name" } } },
@@ -139,6 +143,27 @@ protected:
 		Rotation.SnapToAxisAligned();
 
 		return Rotation;
+	}
+
+	static QString ParseAxis(const QJsonObject& Op, std::array<double, 3>& Axis)
+	{
+		const QJsonArray Array = Op.value(QLatin1String("axis")).toArray();
+
+		if (Array.size() != 3)
+			return QLatin1String("axis must have 3 numbers");
+
+		for (int Index = 0; Index < 3; Index++)
+			Axis[Index] = Array.at(Index).toDouble();
+
+		const double Length = std::sqrt(Axis[0] * Axis[0] + Axis[1] * Axis[1] + Axis[2] * Axis[2]);
+
+		if (!(Length > 0.000001) || !std::isfinite(Length))
+			return QLatin1String("axis must not be zero");
+
+		for (double& Value : Axis)
+			Value /= Length;
+
+		return QString();
 	}
 
 	QString ParseRotation(const QJsonObject& Op, lcMatrix33& Rotation)
@@ -262,13 +287,17 @@ protected:
 				Position = Edit.Position;
 			else if (Edit.Type == lcPieceEditType::Move)
 				Position = Position + Edit.Position;
+			else if (Edit.Type == lcPieceEditType::Mirror)
+				Position = lcMul31(Position, lcPartMirrorCache::GetPlaneMatrix(Edit.Normal, Edit.Position));
 			else
 				Position = lcMul(Position - Edit.Position, Edit.Rotation) + Edit.Position;
 
 			if (!(fabsf(Position.x) <= LC_MCP_MAX_POSITION && fabsf(Position.y) <= LC_MCP_MAX_POSITION && fabsf(Position.z) <= LC_MCP_MAX_POSITION))
 				return QString::fromLatin1("piece %1 would be out of range, the limit of a position is %2").arg(QString::number(static_cast<uint32_t>(Piece->GetId())), QString::number(LC_MCP_MAX_POSITION, 'f', 0));
 
-			mPositions[Piece] = Position;
+			// The ids of copies are not known yet, so no later op can move them.
+			if (!Edit.Copy)
+				mPositions[Piece] = Position;
 		}
 
 		return QString();
@@ -368,27 +397,20 @@ protected:
 		if (!Op.contains(QLatin1String("angle")))
 			return QLatin1String("angle is required with axis");
 
-		const QJsonArray AxisArray = Op.value(QLatin1String("axis")).toArray();
+		std::array<double, 3> Axis;
+		const QString AxisError = ParseAxis(Op, Axis);
 
-		if (AxisArray.size() != 3)
-			return QLatin1String("axis must have 3 numbers");
+		if (!AxisError.isEmpty())
+			return AxisError;
 
-		double x = AxisArray.at(0).toDouble();
-		double y = AxisArray.at(1).toDouble();
-		double z = AxisArray.at(2).toDouble();
-		const double Length = std::sqrt(x * x + y * y + z * z);
 		const double Angle = Op.value(QLatin1String("angle")).toDouble();
-
-		if (!(Length > 0.000001) || !std::isfinite(Length))
-			return QLatin1String("axis must not be zero");
 
 		if (!(fabs(Angle) <= 360000.0))
 			return QLatin1String("angle is out of range");
 
-		x /= Length;
-		y /= Length;
-		z /= Length;
-
+		const double x = Axis[0];
+		const double y = Axis[1];
+		const double z = Axis[2];
 		const double Radians = std::fmod(Angle, 360.0) * 3.14159265358979323846 / 180.0;
 		const double c = std::cos(Radians);
 		const double s = std::sin(Radians);
@@ -413,6 +435,43 @@ protected:
 		if (!Edit.RotateInPlace)
 		{
 			QString Error = ParseVector(Op, "center", Edit.Position);
+
+			if (Error.isEmpty())
+				Error = TrackPositions(Edit);
+
+			if (!Error.isEmpty())
+				return Error;
+		}
+
+		mEdits.push_back(Edit);
+
+		return QString();
+	}
+
+	QString MirrorPieces(const QJsonObject& Op, lcPieceEdit& Edit)
+	{
+		std::array<double, 3> Axis;
+		QString Error = ParseAxis(Op, Axis);
+
+		if (!Error.isEmpty())
+			return Error;
+
+		const lcMcpTransform Direction{ { static_cast<float>(Axis[0]), static_cast<float>(Axis[1]), static_cast<float>(Axis[2]) }, { 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f } };
+
+		Edit.Type = lcPieceEditType::Mirror;
+		Edit.Normal = lcMcpMatrixFromTransform(Direction).GetTranslation();
+		Edit.Copy = Op.value(QLatin1String("copy")).toBool();
+		Edit.MirrorAtCenter = !Op.contains(QLatin1String("center"));
+
+		if (Edit.MirrorAtCenter)
+		{
+			// The copies would be inside of the originals.
+			if (Edit.Copy)
+				return QLatin1String("center is required with copy");
+		}
+		else
+		{
+			Error = ParseVector(Op, "center", Edit.Position);
 
 			if (Error.isEmpty())
 				Error = TrackPositions(Edit);
@@ -500,6 +559,9 @@ static QString lcMcpGetEditDescription(const QJsonArray& Ops)
 	if (Name == QLatin1String("rotate"))
 		return QCoreApplication::translate("lcMcpCommands", "Rotate");
 
+	if (Name == QLatin1String("mirror"))
+		return QCoreApplication::translate("lcMcpCommands", "Mirror");
+
 	if (Name == QLatin1String("set"))
 		return QCoreApplication::translate("lcMcpCommands", "Change Pieces");
 
@@ -510,6 +572,84 @@ static QString lcMcpGetEditDescription(const QJsonArray& Ops)
 		return QCoreApplication::translate("lcMcpCommands", "Group");
 
 	return QCoreApplication::translate("lcMcpCommands", "Ungroup");
+}
+
+// Adds what the mirror ops couldn't do as expected, and returns a warning for the pieces that have to be checked.
+static QStringList lcMcpAddMirrorResult(const lcMirrorResult& Result, QString& Text, QJsonObject& Data)
+{
+	constexpr int MaxNotes = 100;
+
+	static const std::vector<std::tuple<lcMirrorNoteType, const char*, const char*>> Types =
+	{
+		{ lcMirrorNoteType::Swapped, "swapped", "Replaced with the part or model that is the mirror image" },
+		{ lcMirrorNoteType::Nearly, "nearly", "Not exactly symmetric, small details are not mirrored" },
+		{ lcMirrorNoteType::PrintDiffers, "print_not_mirrored", "The print is not mirrored" },
+		{ lcMirrorNoteType::NotMirrored, "not_mirrored", "There is no part that is the mirror image, placed as well as possible" },
+		{ lcMirrorNoteType::SkippedFlexible, "skipped_flexible", "Skipped flexible parts" },
+		{ lcMirrorNoteType::SkippedAnimated, "skipped_animated", "Skipped pieces with key frames" }
+	};
+
+	QJsonObject Mirrored;
+	int UnexpectedCount = 0;
+
+	for (const auto& [Type, Name, Description] : Types)
+	{
+		QJsonArray Notes;
+		QStringList Texts;
+		int Count = 0;
+
+		for (const lcMirrorNote& Note : Result.Notes)
+		{
+			if (Note.Type != Type || ++Count > MaxNotes)
+				continue;
+
+			const uint32_t Id = static_cast<uint32_t>(Note.Piece);
+			QJsonObject Object{ { "id", static_cast<double>(Id) }, { "part", Note.Part } };
+			QString NoteText = QString::number(Id) + QLatin1Char(' ') + Note.Part;
+
+			if (!Note.Twin.isEmpty())
+			{
+				Object.insert(QLatin1String("new_part"), Note.Twin);
+				NoteText += QLatin1String(" -> ") + Note.Twin;
+			}
+
+			if (!Note.Model.isEmpty())
+			{
+				Object.insert(QLatin1String("model"), Note.Model);
+				NoteText += QLatin1String(" in ") + Note.Model;
+			}
+
+			Notes.append(Object);
+			Texts.append(NoteText);
+		}
+
+		Mirrored.insert(QLatin1String(Name), Notes);
+
+		if (!Count)
+			continue;
+
+		if (Type != lcMirrorNoteType::Swapped)
+			UnexpectedCount += Count;
+
+		if (Count > MaxNotes)
+		{
+			Mirrored.insert(QLatin1String(Name) + QLatin1String("_count"), Count);
+			Texts.append(QString::fromLatin1("and %1 more").arg(Count - MaxNotes));
+		}
+
+		Text += QLatin1String(Description) + QLatin1String(": ") + Texts.join(QLatin1String(", ")) + QLatin1Char('\n');
+	}
+
+	Mirrored.insert(QLatin1String("new_models"), QJsonArray::fromStringList(Result.NewModels));
+	Data.insert(QLatin1String("mirrored"), Mirrored);
+
+	if (!Result.NewModels.isEmpty())
+		Text += QLatin1String("New models, which stay in the project after undo: ") + Result.NewModels.join(QLatin1String(", ")) + QLatin1Char('\n');
+
+	if (!UnexpectedCount)
+		return QStringList();
+
+	return QStringList(QString::fromLatin1("%1 not mirrored completely, see the lists in mirrored and look at a snapshot").arg(UnexpectedCount == 1 ? QLatin1String("1 piece was") : QString::number(UnexpectedCount) + QLatin1String(" pieces were")));
 }
 
 lcMcpToolResult lcMcpCommands::EditModel(const QJsonObject& Arguments)
@@ -538,7 +678,8 @@ lcMcpToolResult lcMcpCommands::EditModel(const QJsonObject& Arguments)
 	}
 
 	const quint64 PreviousRevision = Model->GetCurrentHistoryHeadRevision();
-	const std::vector<lcPiece*> NewPieces = Model->EditPieces(Parser.GetEdits(), lcMcpGetEditDescription(Ops));
+	lcMirrorResult MirrorResult;
+	const std::vector<lcPiece*> NewPieces = Model->EditPieces(Parser.GetEdits(), lcMcpGetEditDescription(Ops), &MirrorResult);
 	const bool Changed = Model->GetCurrentHistoryHeadRevision() != PreviousRevision;
 
 	lcMcpModelChanged(Model);
@@ -566,7 +707,12 @@ lcMcpToolResult lcMcpCommands::EditModel(const QJsonObject& Arguments)
 		{ "pieces", static_cast<double>(Model->GetPieces().size()) }
 	};
 
-	lcMcpAddWarnings(Parser.GetWarnings(), Text, Data);
+	QStringList Warnings = Parser.GetWarnings();
+
+	if (std::any_of(Parser.GetEdits().begin(), Parser.GetEdits().end(), [](const lcPieceEdit& Edit) { return Edit.Type == lcPieceEditType::Mirror; }))
+		Warnings += lcMcpAddMirrorResult(MirrorResult, Text, Data);
+
+	lcMcpAddWarnings(Warnings, Text, Data);
 
 	return lcMcpToolResult::Success(Text, Data);
 }

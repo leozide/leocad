@@ -3260,6 +3260,11 @@ void lcModel::AddPiece(std::unique_ptr<lcPiece> Piece, size_t PieceIndex)
 	mPieces.Insert(std::move(Piece), PieceIndex);
 }
 
+void lcModel::AddPieces(std::vector<std::unique_ptr<lcPiece>> Pieces)
+{
+	mPieces.Add(std::move(Pieces));
+}
+
 size_t lcModel::AddPiece(lcPiece* Piece)
 {
 	return mPieces.Add(std::unique_ptr<lcPiece>(Piece));
@@ -3767,7 +3772,7 @@ void lcModel::RenamePieces(const std::vector<lcModelPieceRename>& Renames)
 		RenameHistorySequence(HistoryEntry->HistorySequence);
 }
 
-std::vector<lcPiece*> lcModel::EditPieces(const std::vector<lcPieceEdit>& Edits, const QString& Description)
+std::vector<lcPiece*> lcModel::EditPieces(const std::vector<lcPieceEdit>& Edits, const QString& Description, lcMirrorResult* MirrorResult)
 {
 	lcPieceEditState State;
 	bool RemovePieces = false;
@@ -3809,6 +3814,12 @@ std::vector<lcPiece*> lcModel::EditPieces(const std::vector<lcPieceEdit>& Edits,
 	gMainWindow->UpdateSelectedObjects(true);
 	gMainWindow->UpdateInUseCategory();
 	gMainWindow->UpdateCurrentStep();
+
+	if (!State.MirrorResult.NewModels.isEmpty())
+		gMainWindow->UpdateModels();
+
+	if (MirrorResult)
+		*MirrorResult = std::move(State.MirrorResult);
 
 	return State.NewPieces;
 }
@@ -3985,7 +3996,119 @@ void lcModel::ApplyPieceEdit(const lcPieceEdit& Edit, lcPieceEditState& State)
 			RemoveGroup(Group);
 		break;
 	}
+
+	case lcPieceEditType::Mirror:
+	{
+		if (Edit.Copy)
+			InsertMovedPieces(State);
+
+		const lcVector3 Point = Edit.MirrorAtCenter ? GetMirrorCenter(Edit.Pieces) : Edit.Position;
+		const std::vector<lcPiece*> Pieces = MirrorPieces(Edit.Pieces, Edit.Normal, Point, Edit.Copy, State.MirrorResult);
+
+		if (Edit.Copy)
+		{
+			for (lcPiece* Piece : Pieces)
+				Piece->SetSelected(false);
+
+			State.NewPieces.insert(State.NewPieces.end(), Pieces.begin(), Pieces.end());
+		}
+		break;
 	}
+	}
+}
+
+lcVector3 lcModel::GetMirrorCenter(const std::vector<lcPiece*>& Pieces)
+{
+	lcVector3 Min(FLT_MAX, FLT_MAX, FLT_MAX), Max(-FLT_MAX, -FLT_MAX, -FLT_MAX);
+
+	if (Pieces.empty())
+		return lcVector3(0.0f, 0.0f, 0.0f);
+
+	for (const lcPiece* Piece : Pieces)
+		Piece->CompareBoundingBox(Min, Max);
+
+	const lcVector3 Center = (Min + Max) * 0.5f;
+
+	return lcVector3(roundf(Center.x / 10.0f) * 10.0f, roundf(Center.y / 10.0f) * 10.0f, roundf(Center.z / 4.0f) * 4.0f);
+}
+
+// Must be called while the history is being recorded. Returns the pieces that were mirrored, or their mirrored copies.
+std::vector<lcPiece*> lcModel::MirrorPieces(const std::vector<lcPiece*>& SourcePieces, const lcVector3& Normal, const lcVector3& Point, bool Copy, lcMirrorResult& Result)
+{
+	lcModelMirror Mirror(this, Result);
+	std::vector<lcPiece*> Pieces;
+
+	for (lcPiece* Piece : SourcePieces)
+	{
+		const std::optional<lcMirrorNoteType> SkipReason = lcModelMirror::GetSkipReason(Piece);
+
+		if (SkipReason)
+			Mirror.AddSkippedPiece(Piece, SkipReason.value());
+		else
+			Pieces.push_back(Piece);
+	}
+
+	if (Copy)
+		Pieces = CopyPieces(Pieces);
+
+	const lcMatrix44 Plane = lcPartMirrorCache::GetPlaneMatrix(Normal, Point);
+	const lcStep Step = mActive ? mCurrentStep : LC_STEP_MAX;
+
+	for (lcPiece* Piece : Pieces)
+		Mirror.MirrorPiece(Piece, Plane, Step);
+
+	return Pieces;
+}
+
+lcMirrorResult lcModel::MirrorSelectedPieces(const lcVector3& Normal, const lcVector3& Point, bool Copy)
+{
+	lcMirrorResult Result;
+	std::vector<lcPiece*> Pieces;
+
+	for (const std::unique_ptr<lcPiece>& Piece : mPieces)
+		if (Piece->IsSelected())
+			Pieces.push_back(Piece.get());
+
+	if (Pieces.empty())
+		return Result;
+
+	BeginHistorySequence();
+	BeginEditHistory();
+
+	const std::vector<lcPiece*> MirroredPieces = MirrorPieces(Pieces, Normal, Point, Copy, Result);
+
+	EndEditHistory();
+
+	if (Copy && !MirroredPieces.empty())
+	{
+		lcPiece* Focus = nullptr;
+		size_t MirroredIndex = 0;
+
+		// Skipped pieces have no copy.
+		for (const lcPiece* Piece : Pieces)
+		{
+			if (lcModelMirror::GetSkipReason(Piece))
+				continue;
+
+			if (Piece->IsFocused())
+				Focus = MirroredPieces[MirroredIndex];
+
+			MirroredIndex++;
+		}
+
+		SetSelectionAndFocus(std::vector<lcObject*>(MirroredPieces.begin(), MirroredPieces.end()), Focus, LC_PIECE_SECTION_POSITION, lcSelectionMode::Single);
+	}
+
+	EndHistorySequence(tr("Mirror"));
+
+	gMainWindow->UpdateSelectedObjects(true);
+	gMainWindow->UpdateInUseCategory();
+	gMainWindow->UpdateTimeline(false, false);
+
+	if (!Result.NewModels.isEmpty())
+		gMainWindow->UpdateModels();
+
+	return Result;
 }
 
 void lcModel::ReplaceContents(lcModel& Source)

@@ -440,13 +440,20 @@ lcModel* Project::CreateNewModel(bool ShowModel)
 	return AddModel(Name, ShowModel);
 }
 
-lcModel* Project::AddModel(const QString& Name, bool ShowModel)
+lcModel* Project::CreateModel(const QString& Name)
 {
 	mModified = true;
 	lcModel* Model = new lcModel(Name, this, false);
 	Model->CreatePieceData(this);
 	Model->SetSaved();
 	mModels.emplace_back(Model);
+
+	return Model;
+}
+
+lcModel* Project::AddModel(const QString& Name, bool ShowModel)
+{
+	lcModel* Model = CreateModel(Name);
 
 	if (ShowModel)
 	{

@@ -24,6 +24,7 @@ tools/mcp/mpd_import.py city.mpd --start build/release/leocad --library library.
   Embedded data (`0 !DATA`) is left out with a warning.
 - With `--save` and an empty project, the first model of the file becomes the main one. Otherwise the models are added to the project
   that is open.
+- `--check` also looks for overlapping and loose parts with the `check_model` tool.
 - At the end it compares the number of parts in LeoCAD with the file, and exits with 1 if they are different. `--out` writes the
   time and the memory of each step to a JSON file.
 

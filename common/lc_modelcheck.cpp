@@ -1,0 +1,729 @@
+#include "lc_global.h"
+#include "lc_modelcheck.h"
+#include "lc_connectiongraph.h"
+#include "lc_mesh.h"
+#include "lc_model.h"
+#include "lc_piecedata.h"
+#include "piece.h"
+#include "project.h"
+
+constexpr float lcModelCheckOverlapTolerance = 0.5f; // Each part is made smaller by this distance, so parts have to share twice as much.
+constexpr float lcModelCheckTouchTolerance = 0.25f;  // The same, but larger, to find parts that touch.
+constexpr float lcModelCheckGridMargin = 0.5f;       // More than the tolerance, because of the precision of positions in large models.
+constexpr float lcModelCheckGroundTolerance = 1.0f;
+constexpr float lcModelCheckFaceTolerance = 1.25f;   // Tiles have a groove on their lower edge.
+constexpr float lcModelCheckMinCoverage = 0.85f;     // Part of the sides that has to be closed to treat a part as a box.
+constexpr float lcModelCheckStudRadius = 6.1f;
+constexpr float lcModelCheckStudHeight = 4.5f;
+constexpr uint32_t lcModelCheckNoParent = UINT32_MAX;
+
+lcModelCheck::lcSets::lcSets(size_t Count)
+	: mParents(Count)
+{
+	for (size_t Index = 0; Index < Count; Index++)
+		mParents[Index] = static_cast<uint32_t>(Index);
+}
+
+uint32_t lcModelCheck::lcSets::Find(uint32_t Item)
+{
+	while (mParents[Item] != Item)
+	{
+		mParents[Item] = mParents[mParents[Item]];
+		Item = mParents[Item];
+	}
+
+	return Item;
+}
+
+// The smallest item always represents a set, so that the results don't depend on the order of the calls.
+bool lcModelCheck::lcSets::Join(uint32_t First, uint32_t Second)
+{
+	First = Find(First);
+	Second = Find(Second);
+
+	if (First == Second)
+		return false;
+
+	mParents[std::max(First, Second)] = std::min(First, Second);
+
+	return true;
+}
+
+lcModelCheck::lcOrientedBox::lcOrientedBox(const lcBoundingBox& Box, const lcMatrix44& World, float Grow)
+	: Center(lcMul31((Box.Min + Box.Max) * 0.5f, World))
+{
+	for (int Axis = 0; Axis < 3; Axis++)
+	{
+		const lcVector3 Direction(World[Axis]);
+		const float Scale = Direction.Length();
+		const float Extent = (Box.Max[Axis] - Box.Min[Axis]) * 0.5f * Scale;
+
+		Axes[Axis] = Scale > 0.0f ? Direction / Scale : lcVector3(0.0f, 0.0f, 0.0f);
+		Extents[Axis] = Extent + std::max(Grow, -0.5f * Extent); // Thin parts must not disappear.
+	}
+}
+
+bool lcModelCheck::lcOrientedBox::Intersects(const lcOrientedBox& Other) const
+{
+	const lcVector3 Offset = Other.Center - Center;
+	const auto IsSeparated = [this, &Other, &Offset](const lcVector3& Axis)
+	{
+		float Radius = 0.0f;
+
+		for (int Index = 0; Index < 3; Index++)
+			Radius += fabsf(lcDot(Axes[Index], Axis)) * Extents[Index] + fabsf(lcDot(Other.Axes[Index], Axis)) * Other.Extents[Index];
+
+		return fabsf(lcDot(Offset, Axis)) > Radius;
+	};
+
+	for (int Index = 0; Index < 3; Index++)
+		if (IsSeparated(Axes[Index]) || IsSeparated(Other.Axes[Index]))
+			return false;
+
+	for (int First = 0; First < 3; First++)
+	{
+		for (int Second = 0; Second < 3; Second++)
+		{
+			const lcVector3 Axis = lcCross(Axes[First], Other.Axes[Second]);
+
+			// Parallel edges don't have an axis.
+			if (lcLengthSquared(Axis) > 0.0001f && IsSeparated(lcNormalize(Axis)))
+				return false;
+		}
+	}
+
+	return true;
+}
+
+bool lcModelCheck::lcOrientedBox::Contains(const lcVector3& Point) const
+{
+	const lcVector3 Offset = Point - Center;
+
+	for (int Axis = 0; Axis < 3; Axis++)
+		if (fabsf(lcDot(Offset, Axes[Axis])) > Extents[Axis])
+			return false;
+
+	return true;
+}
+
+static bool lcModelCheckIsAxisAligned(const lcMatrix44& Matrix)
+{
+	for (int Row = 0; Row < 3; Row++)
+	{
+		int Count = 0;
+
+		for (int Column = 0; Column < 3; Column++)
+			Count += fabsf(Matrix[Row][Column]) > 0.00001f;
+
+		if (Count != 1)
+			return false;
+	}
+
+	return true;
+}
+
+static lcBoundingBox lcModelCheckTransformBox(const lcBoundingBox& Box, const lcMatrix44& Transform)
+{
+	lcBoundingBox Result = { lcVector3(FLT_MAX, FLT_MAX, FLT_MAX), lcVector3(-FLT_MAX, -FLT_MAX, -FLT_MAX) };
+	lcVector3 Corners[8];
+
+	lcGetBoxCorners(Box, Corners);
+
+	for (const lcVector3& Corner : Corners)
+	{
+		const lcVector3 Point = lcMul31(Corner, Transform);
+
+		Result.Min = lcMin(Result.Min, Point);
+		Result.Max = lcMax(Result.Max, Point);
+	}
+
+	return Result;
+}
+
+// Tests the edges of the first triangle with the area of the second one.
+static bool lcModelCheckEdgesIntersect(const lcVector3 (&First)[3], const lcVector3 (&Second)[3])
+{
+	const lcVector3 Edge1 = Second[1] - Second[0];
+	const lcVector3 Edge2 = Second[2] - Second[0];
+
+	for (int Index = 0; Index < 3; Index++)
+	{
+		const lcVector3& Start = First[Index];
+		const lcVector3 Direction = First[(Index + 1) % 3] - Start;
+		const lcVector3 P = lcCross(Direction, Edge2);
+		const float Determinant = lcDot(Edge1, P);
+
+		if (fabsf(Determinant) < 0.000001f)
+			continue;
+
+		const lcVector3 Offset = Start - Second[0];
+		const float u = lcDot(Offset, P) / Determinant;
+
+		if (u < 0.0f || u > 1.0f)
+			continue;
+
+		const lcVector3 Q = lcCross(Offset, Edge1);
+		const float v = lcDot(Direction, Q) / Determinant;
+
+		if (v < 0.0f || u + v > 1.0f)
+			continue;
+
+		const float t = lcDot(Edge2, Q) / Determinant;
+
+		if (t >= 0.0f && t <= 1.0f)
+			return true;
+	}
+
+	return false;
+}
+
+static bool lcModelCheckTriangleIntersectsBox(const lcVector3 (&Points)[3], const lcVector3& Extents)
+{
+	const lcVector3 Edges[3] = { Points[1] - Points[0], Points[2] - Points[1], Points[0] - Points[2] };
+	const auto IsSeparated = [&Points, &Extents](const lcVector3& Axis)
+	{
+		const float Projections[3] = { lcDot(Points[0], Axis), lcDot(Points[1], Axis), lcDot(Points[2], Axis) };
+		const float Radius = fabsf(Axis.x) * Extents.x + fabsf(Axis.y) * Extents.y + fabsf(Axis.z) * Extents.z;
+
+		return std::min({ Projections[0], Projections[1], Projections[2] }) > Radius || std::max({ Projections[0], Projections[1], Projections[2] }) < -Radius;
+	};
+
+	for (int Axis = 0; Axis < 3; Axis++)
+	{
+		lcVector3 BoxAxis(0.0f, 0.0f, 0.0f);
+		BoxAxis[Axis] = 1.0f;
+
+		if (IsSeparated(BoxAxis))
+			return false;
+
+		for (const lcVector3& Edge : Edges)
+			if (IsSeparated(lcCross(BoxAxis, Edge)))
+				return false;
+	}
+
+	return !IsSeparated(lcCross(Edges[0], Edges[1]));
+}
+
+lcModelCheck::lcModelCheck(const lcModel* Model, size_t MaxResults, std::optional<float> Ground)
+	: mMaxResults(MaxResults)
+{
+	Model->WaitForAssets();
+
+	if (!Model->IsInlinePart())
+		AddModel(Model, lcMatrix44Identity(), lcModelCheckNoParent);
+
+	std::vector<lcConnectionGraph::lcShape> Shapes;
+	std::vector<lcBoundingBox> Boxes;
+	const lcVector3 Margin(lcModelCheckGridMargin, lcModelCheckGridMargin, lcModelCheckGridMargin);
+
+	Boxes.reserve(mParts.size());
+
+	for (size_t Index = 0; Index < mParts.size(); Index++)
+	{
+		const lcPart& Part = mParts[Index];
+		const lcBoundingBox Box = lcModelCheckTransformBox(Part.Shape->Body, Part.World);
+
+		Boxes.push_back({ Box.Min - Margin, Box.Max + Margin });
+
+		if (Part.Shape->Connections)
+			Shapes.push_back({ Part.Shape->Connections, &Part.World, static_cast<uint32_t>(Index) });
+	}
+
+	const lcConnectionGraph Graph(std::move(Shapes));
+	const lcBoxGrid Grid(std::move(Boxes));
+	lcSets HeldSets(mParts.size());
+
+	Graph.ForEachConnection([&HeldSets](uint32_t First, uint32_t Second) { return HeldSets.Find(First) != HeldSets.Find(Second); },
+		[&HeldSets](uint32_t First, uint32_t Second) { HeldSets.Join(First, Second); });
+
+	lcSets StudSets = HeldSets;
+	lcSets TouchSets = HeldSets;
+
+	FindOverlaps(Grid, Graph, StudSets, TouchSets);
+	FindLooseParts(Grid, Ground, HeldSets, StudSets, TouchSets);
+}
+
+lcModelCheck::~lcModelCheck()
+{
+}
+
+void lcModelCheck::AddModel(const lcModel* Model, const lcMatrix44& Transform, uint32_t Parent)
+{
+	for (const std::unique_ptr<lcPiece>& Piece : Model->GetPieces())
+	{
+		// Pieces that are removed again are only there to help with building.
+		if (Piece->GetStepHide() != LC_STEP_MAX)
+			continue;
+
+		const lcMatrix44 World = lcMul(Piece->GetWorldMatrix(LC_STEP_MAX), Transform);
+		const lcPieceData* PieceData = Piece->mPieceData.Get();
+		const lcModel* SubModel = nullptr;
+
+		if (PieceData->IsModel())
+			SubModel = PieceData->GetModel();
+		else if (PieceData->IsProject())
+			SubModel = PieceData->GetProject()->GetMainModel();
+
+		if (SubModel && !SubModel->IsInlinePart())
+		{
+			mSubmodels.push_back({ Piece.get(), Parent });
+			AddModel(SubModel, World, static_cast<uint32_t>(mSubmodels.size() - 1));
+			continue;
+		}
+
+		const lcPartShape* Shape = GetShape(Piece.get());
+
+		if (!Shape->HasGeometry)
+		{
+			mSkippedCount++;
+			continue;
+		}
+
+		mParts.push_back({ Piece.get(), Parent, World, Shape, lcModelCheckIsAxisAligned(World) });
+		mHasConnectionData |= Shape->HasReceivers;
+	}
+}
+
+std::vector<const lcPiece*> lcModelCheck::GetPath(uint32_t Part) const
+{
+	std::vector<const lcPiece*> Path = { mParts[Part].Piece };
+
+	for (uint32_t Parent = mParts[Part].Parent; Parent != lcModelCheckNoParent; Parent = mSubmodels[Parent].Parent)
+		Path.push_back(mSubmodels[Parent].Piece);
+
+	std::reverse(Path.begin(), Path.end());
+
+	return Path;
+}
+
+const lcModelCheck::lcPartShape* lcModelCheck::GetShape(const lcPiece* Piece)
+{
+	const lcPieceData* PieceData = Piece->mPieceData.Get();
+	std::unique_ptr<lcPartShape>& Shape = mShapes[PieceData];
+
+	if (Shape)
+		return Shape.get();
+
+	Shape = std::make_unique<lcPartShape>();
+
+	// The shape of flexible parts is different for each piece.
+	if (PieceData->mState != lcAssetState::Loaded || !PieceData->GetMesh() || PieceData->GetSynthInfo())
+		return Shape.get();
+
+	AddStuds(*Shape, PieceData);
+	AddGeometry(*Shape, PieceData->GetMesh());
+
+	if (PieceData->IsModel() && !PieceData->GetModel()->GetPieces().empty())
+	{
+		// The other parts that this one uses are not in its mesh.
+		Shape->Body = PieceData->GetBoundingBox();
+		Shape->HasGeometry = true;
+		Shape->FillsBox = true;
+	}
+
+	if (Shape->HasGeometry && !Shape->HasReceivers)
+		mPartsWithoutData.insert(Piece->GetID());
+
+	return Shape.get();
+}
+
+void lcModelCheck::AddStuds(lcPartShape& Shape, const lcPieceData* PieceData)
+{
+	const lcConnections& Connections = PieceData->GetConnections();
+
+	for (const lcConnection& Connection : Connections)
+	{
+		const lcCylinderConnection* Cylinder = std::get_if<lcCylinderConnection>(&Connection.Shape);
+
+		if (Cylinder && Cylinder->StudType == lcStudType::Male)
+			Shape.Studs.push_back({ Connection.Frame.GetTranslation(), lcNormalize(lcVector3(Connection.Frame[2])) });
+		else
+			Shape.HasReceivers = true;
+	}
+
+	if (!Connections.empty())
+		Shape.Connections = &Connections;
+
+	if (!PieceData->IsModel())
+		return;
+
+	// Parts that are drawn in the project don't have connections, but use the same primitives for the studs.
+	for (const QString& Line : PieceData->GetModel()->GetFileLines())
+	{
+		const QStringList Tokens = Line.simplified().split(QLatin1Char(' '));
+
+		if (Tokens.size() != 15 || Tokens[0] != QLatin1String("1"))
+			continue;
+
+		const QString Name = Tokens[14].toLower();
+
+		if (Name != QLatin1String("stud.dat") && Name != QLatin1String("stud2.dat") && Name != QLatin1String("stud2a.dat") && Name != QLatin1String("stud10.dat") && Name != QLatin1String("stud26.dat"))
+			continue;
+
+		float Values[12];
+
+		for (int Index = 0; Index < 12; Index++)
+			Values[Index] = Tokens[Index + 2].toFloat();
+
+		const lcVector3 Direction(-Values[4], -Values[7], -Values[10]);
+
+		if (Direction.Length() > 0.0f)
+			Shape.Studs.push_back({ lcVector3LDrawToLeoCAD(lcVector3(Values[0], Values[1], Values[2])), lcNormalize(lcVector3LDrawToLeoCAD(Direction)) });
+	}
+}
+
+void lcModelCheck::AddGeometry(lcPartShape& Shape, const lcMesh* Mesh)
+{
+	std::vector<lcTriangle> Triangles;
+	const auto AddSection = [Mesh, &Triangles](const lcMeshSection& Section, const auto* Vertices, const auto* Indices)
+	{
+		Indices += Section.DrawOffset / sizeof(*Indices);
+
+		for (int Index = 0; Index + 2 < Section.DrawCount; Index += 3)
+			Triangles.push_back({ { Vertices[Indices[Index]].Position, Vertices[Indices[Index + 1]].Position, Vertices[Indices[Index + 2]].Position } });
+	};
+
+	const lcMeshLod& Lod = Mesh->mLods[LC_MESH_LOD_HIGH];
+
+	for (int SectionIndex = 0; SectionIndex < Lod.NumSections; SectionIndex++)
+	{
+		const lcMeshSection& Section = Lod.Sections[SectionIndex];
+		const auto AddIndices = [Mesh, &Section, &AddSection](const auto* Vertices)
+		{
+			if (Mesh->mIndexType == GL_UNSIGNED_SHORT)
+				AddSection(Section, Vertices, static_cast<const GLushort*>(Mesh->mIndexData));
+			else
+				AddSection(Section, Vertices, static_cast<const GLuint*>(Mesh->mIndexData));
+		};
+
+		if (Section.PrimitiveType == LC_MESH_TRIANGLES)
+			AddIndices(Mesh->GetVertexData());
+		else if (Section.PrimitiveType == LC_MESH_TEXTURED_TRIANGLES)
+			AddIndices(Mesh->GetTexturedVertexData());
+	}
+
+	// Remove the studs.
+	std::vector<lcBoundingBox> StudBoxes;
+
+	for (const lcStud& Stud : Shape.Studs)
+	{
+		const lcVector3 Center = Stud.Position + Stud.Direction * 2.0f;
+		const lcVector3 Extent(10.0f, 10.0f, 10.0f);
+
+		StudBoxes.push_back({ Center - Extent, Center + Extent });
+	}
+
+	const lcBoxGrid StudGrid(std::move(StudBoxes));
+	const auto IsStud = [&Shape, &StudGrid](const lcTriangle& Triangle)
+	{
+		bool Found = false;
+
+		StudGrid.ForEachBox({ Triangle.Points[0], Triangle.Points[0] }, [&Shape, &Triangle, &Found](size_t StudIndex)
+		{
+			const lcStud& Stud = Shape.Studs[StudIndex];
+
+			Found = Found || std::all_of(std::begin(Triangle.Points), std::end(Triangle.Points), [&Stud](const lcVector3& Point)
+			{
+				const lcVector3 Offset = Point - Stud.Position;
+				const float Height = lcDot(Offset, Stud.Direction);
+
+				return Height > -0.05f && Height < lcModelCheckStudHeight && lcLengthSquared(Offset) - Height * Height < lcModelCheckStudRadius * lcModelCheckStudRadius;
+			});
+		});
+
+		return Found;
+	};
+
+	Triangles.erase(std::remove_if(Triangles.begin(), Triangles.end(), IsStud), Triangles.end());
+
+	if (Triangles.empty())
+		return;
+
+	lcBoundingBox& Body = Shape.Body;
+	double Volume = 0.0;
+
+	Body = { lcVector3(FLT_MAX, FLT_MAX, FLT_MAX), lcVector3(-FLT_MAX, -FLT_MAX, -FLT_MAX) };
+
+	for (const lcTriangle& Triangle : Triangles)
+	{
+		for (const lcVector3& Point : Triangle.Points)
+		{
+			Body.Min = lcMin(Body.Min, Point);
+			Body.Max = lcMax(Body.Max, Point);
+		}
+
+		Volume += lcDot(Triangle.Points[0], lcCross(Triangle.Points[1], Triangle.Points[2]));
+	}
+
+	Shape.HasGeometry = true;
+
+	// A part fills its box if all sides are closed. The lower side usually isn't, and it doesn't matter because other parts only connect to it.
+	const lcVector3 Size = Body.Max - Body.Min;
+	float Areas[3][2] = {};
+
+	for (const lcTriangle& Triangle : Triangles)
+	{
+		const lcVector3 Normal = lcCross(Triangle.Points[1] - Triangle.Points[0], Triangle.Points[2] - Triangle.Points[0]) * 0.5f;
+
+		for (int Axis = 0; Axis < 3; Axis++)
+		{
+			for (int Side = 0; Side < 2; Side++)
+			{
+				const float Plane = Side ? Body.Max[Axis] : Body.Min[Axis];
+				const bool OnSide = std::all_of(std::begin(Triangle.Points), std::end(Triangle.Points), [Axis, Plane](const lcVector3& Point) { return fabsf(Point[Axis] - Plane) < lcModelCheckFaceTolerance; });
+
+				if (OnSide)
+					Areas[Axis][Side] += fabsf(Normal[Axis]);
+			}
+		}
+	}
+
+	Shape.FillsBox = true;
+
+	for (int Axis = 0; Axis < 3; Axis++)
+	{
+		const float Area = Size[(Axis + 1) % 3] * Size[(Axis + 2) % 3] * lcModelCheckMinCoverage;
+
+		Shape.FillsBox &= Areas[Axis][1] >= Area && (Axis == 2 || Areas[Axis][0] >= Area);
+	}
+
+	// The studs also cover a part of the top.
+	if (Shape.FillsBox)
+		return;
+
+	// Move the polygons into the part, so that they don't intersect the ones of a part that only touches it.
+	for (lcTriangle& Triangle : Triangles)
+	{
+		const lcVector3 Normal = lcCross(Triangle.Points[1] - Triangle.Points[0], Triangle.Points[2] - Triangle.Points[0]);
+		const float Length = Normal.Length();
+
+		if (Length < 0.0001f)
+			continue;
+
+		const lcVector3 Offset = Normal * ((Volume < 0.0 ? lcModelCheckOverlapTolerance : -lcModelCheckOverlapTolerance) / Length);
+
+		Shape.Triangles.push_back({ { Triangle.Points[0] + Offset, Triangle.Points[1] + Offset, Triangle.Points[2] + Offset } });
+	}
+}
+
+bool lcModelCheck::AreTouching(uint32_t First, uint32_t Second) const
+{
+	const lcPart& FirstPart = mParts[First];
+	const lcPart& SecondPart = mParts[Second];
+
+	return lcOrientedBox(FirstPart.Shape->Body, FirstPart.World, lcModelCheckTouchTolerance).Intersects(lcOrientedBox(SecondPart.Shape->Body, SecondPart.World, lcModelCheckTouchTolerance));
+}
+
+// Returns the polygons of a part that are inside of the box of another part, in the model.
+std::vector<lcModelCheck::lcTriangle> lcModelCheck::GetTrianglesInBox(uint32_t Part, uint32_t BoxPart) const
+{
+	const lcOrientedBox Box(mParts[BoxPart].Shape->Body, mParts[BoxPart].World, -lcModelCheckOverlapTolerance);
+	const lcVector3 Extents(Box.Extents[0], Box.Extents[1], Box.Extents[2]);
+	const lcMatrix44& World = mParts[Part].World;
+	std::vector<lcTriangle> Triangles;
+
+	for (const lcTriangle& Triangle : mParts[Part].Shape->Triangles)
+	{
+		lcTriangle Moved;
+		lcVector3 Points[3];
+
+		for (int Index = 0; Index < 3; Index++)
+		{
+			// Relative to the box, which is more precise in large models.
+			Moved.Points[Index] = lcMul30(Triangle.Points[Index], World) + (World.GetTranslation() - Box.Center);
+			Points[Index] = lcVector3(lcDot(Moved.Points[Index], Box.Axes[0]), lcDot(Moved.Points[Index], Box.Axes[1]), lcDot(Moved.Points[Index], Box.Axes[2]));
+		}
+
+		if (!lcModelCheckTriangleIntersectsBox(Points, Extents))
+			continue;
+
+		for (lcVector3& Point : Moved.Points)
+			Point += Box.Center;
+
+		Triangles.push_back(Moved);
+	}
+
+	return Triangles;
+}
+
+bool lcModelCheck::AreOverlapping(uint32_t First, uint32_t Second, const lcConnectionGraph& Graph) const
+{
+	const lcPart& FirstPart = mParts[First];
+	const lcPart& SecondPart = mParts[Second];
+
+	if (!lcOrientedBox(FirstPart.Shape->Body, FirstPart.World, -lcModelCheckOverlapTolerance).Intersects(lcOrientedBox(SecondPart.Shape->Body, SecondPart.World, -lcModelCheckOverlapTolerance)))
+		return false;
+
+	// An axle, a pin or a bar is inside of the other part.
+	if (Graph.HasOtherMate(First, Second))
+		return false;
+
+	if (FirstPart.Shape->FillsBox && SecondPart.Shape->FillsBox)
+		return true;
+
+	// The polygons of the same part in the same place don't intersect.
+	if (FirstPart.Shape == SecondPart.Shape)
+	{
+		float Distance = 0.0f;
+
+		for (int Row = 0; Row < 4; Row++)
+			for (int Column = 0; Column < 3; Column++)
+				Distance = std::max(Distance, fabsf(FirstPart.World[Row][Column] - SecondPart.World[Row][Column]) * (Row < 3 ? 20.0f : 1.0f));
+
+		if (Distance < 2.0f * lcModelCheckOverlapTolerance)
+			return true;
+	}
+
+	if (FirstPart.Shape->FillsBox)
+		return !GetTrianglesInBox(Second, First).empty();
+
+	const std::vector<lcTriangle> FirstTriangles = GetTrianglesInBox(First, Second);
+
+	if (SecondPart.Shape->FillsBox || FirstTriangles.empty())
+		return !FirstTriangles.empty();
+
+	for (const lcTriangle& SecondTriangle : GetTrianglesInBox(Second, First))
+		for (const lcTriangle& FirstTriangle : FirstTriangles)
+			if (lcModelCheckEdgesIntersect(FirstTriangle.Points, SecondTriangle.Points) || lcModelCheckEdgesIntersect(SecondTriangle.Points, FirstTriangle.Points))
+				return true;
+
+	return false;
+}
+
+bool lcModelCheck::HasStudInside(uint32_t StudPart, uint32_t BodyPart) const
+{
+	const std::vector<lcStud>& Studs = mParts[StudPart].Shape->Studs;
+
+	if (Studs.empty())
+		return false;
+
+	const lcOrientedBox Box(mParts[BodyPart].Shape->Body, mParts[BodyPart].World, 0.0f);
+
+	return std::any_of(Studs.begin(), Studs.end(), [this, StudPart, &Box](const lcStud& Stud)
+	{
+		return Box.Contains(lcMul31(Stud.Position + Stud.Direction * 2.0f, mParts[StudPart].World));
+	});
+}
+
+void lcModelCheck::FindOverlaps(const lcBoxGrid& Grid, const lcConnectionGraph& Graph, lcSets& StudSets, lcSets& TouchSets)
+{
+	Grid.ForEachPair([this, &Grid, &Graph, &StudSets, &TouchSets](size_t FirstIndex, size_t SecondIndex)
+	{
+		const uint32_t First = static_cast<uint32_t>(FirstIndex);
+		const uint32_t Second = static_cast<uint32_t>(SecondIndex);
+		const lcBoundingBox& FirstBox = Grid.GetBox(First);
+		const lcBoundingBox& SecondBox = Grid.GetBox(Second);
+		float Shared = FLT_MAX;
+
+		for (int Axis = 0; Axis < 3; Axis++)
+			Shared = std::min(Shared, std::min(FirstBox.Max[Axis], SecondBox.Max[Axis]) - std::max(FirstBox.Min[Axis], SecondBox.Min[Axis]) - 2.0f * lcModelCheckGridMargin);
+
+		// Most parts are next to each other. Boxes around the rotated ones are larger than the parts, so this is also right for them.
+		if (Shared > 0.5f * lcModelCheckOverlapTolerance && AreOverlapping(First, Second, Graph))
+		{
+			mOverlapCount++;
+
+			if (mOverlaps.size() < mMaxResults)
+				mOverlaps.push_back({ First, Second });
+		}
+
+		if (mParts[First].Shape->HasReceivers && mParts[Second].Shape->HasReceivers)
+			return;
+
+		if (StudSets.Find(First) != StudSets.Find(Second) && (HasStudInside(First, Second) || HasStudInside(Second, First)))
+		{
+			StudSets.Join(First, Second);
+			TouchSets.Join(First, Second);
+		}
+
+		if (TouchSets.Find(First) == TouchSets.Find(Second) || Shared < -2.0f * lcModelCheckTouchTolerance)
+			return;
+
+		if ((mParts[First].AxisAligned && mParts[Second].AxisAligned) || AreTouching(First, Second))
+			TouchSets.Join(First, Second);
+	});
+}
+
+void lcModelCheck::FindLooseParts(const lcBoxGrid& Grid, std::optional<float> Ground, lcSets& HeldSets, lcSets& StudSets, lcSets& TouchSets)
+{
+	const uint32_t PartCount = static_cast<uint32_t>(mParts.size());
+
+	if (!PartCount)
+		return;
+
+	const auto GetBottom = [&Grid](uint32_t Part) { return Grid.GetBox(Part).Min.z + lcModelCheckGridMargin; };
+	std::vector<uint32_t> Counts(PartCount, 0);
+	std::vector<float> Bottoms(PartCount, FLT_MAX);
+
+	for (uint32_t Part = 0; Part < PartCount; Part++)
+	{
+		const uint32_t Set = TouchSets.Find(Part);
+
+		Counts[Set]++;
+		Bottoms[Set] = std::min(Bottoms[Set], GetBottom(Part));
+	}
+
+	mGround = Ground.value_or(*std::min_element(Bottoms.begin(), Bottoms.end()));
+
+	const float MaxBottom = mGround + lcModelCheckGroundTolerance;
+	std::vector<quint8> OnGround(PartCount, 0);
+
+	for (uint32_t Part = 0; Part < PartCount; Part++)
+	{
+		if (GetBottom(Part) > MaxBottom)
+			continue;
+
+		OnGround[HeldSets.Find(Part)] |= 1;
+		OnGround[StudSets.Find(Part)] |= 2;
+		OnGround[TouchSets.Find(Part)] |= 4;
+	}
+
+	std::unordered_map<uint32_t, size_t> LooseGroups;
+
+	for (uint32_t Part = 0; Part < PartCount; Part++)
+	{
+		lcHold Hold = lcHold::Loose;
+
+		if (OnGround[HeldSets.Find(Part)] & 1)
+			Hold = lcHold::Held;
+		else if (OnGround[StudSets.Find(Part)] & 2)
+			Hold = lcHold::UncheckedStud;
+		else if (OnGround[TouchSets.Find(Part)] & 4)
+			Hold = lcHold::UncheckedTouch;
+
+		mHoldCounts[static_cast<size_t>(Hold)]++;
+
+		if (Hold == lcHold::UncheckedStud && mUncheckedStuds.size() < mMaxResults)
+			mUncheckedStuds.push_back(Part);
+
+		if (Hold == lcHold::UncheckedTouch && mUncheckedTouches.size() < mMaxResults)
+			mUncheckedTouches.push_back(Part);
+
+		if (Hold != lcHold::Loose)
+			continue;
+
+		const uint32_t Set = TouchSets.Find(Part);
+
+		if (Set == Part)
+		{
+			mLooseGroupCount++;
+
+			if (mLooseGroups.size() < mMaxResults)
+			{
+				LooseGroups.emplace(Part, mLooseGroups.size());
+				mLooseGroups.push_back({ Part, Counts[Set], false, Bottoms[Set] });
+			}
+		}
+
+		const auto Group = LooseGroups.find(Set);
+
+		if (Group == LooseGroups.end() || mLooseGroups[Group->second].TouchesOthers)
+			continue;
+
+		Grid.ForEachBox(Grid.GetBox(Part), [this, Part, Set, &Group, &TouchSets](size_t Other)
+		{
+			if (TouchSets.Find(static_cast<uint32_t>(Other)) != Set && AreTouching(Part, static_cast<uint32_t>(Other)))
+				mLooseGroups[Group->second].TouchesOthers = true;
+		});
+	}
+}

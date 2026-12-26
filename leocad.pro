@@ -246,6 +246,7 @@ SOURCES += \
 	common/lc_lxf.cpp \
 	common/lc_mainwindow.cpp \
 	common/lc_math.cpp \
+	common/lc_mcpcheck.cpp \
 	common/lc_mcpcommands.cpp \
 	common/lc_mcpedit.cpp \
 	common/lc_mcphelpers.cpp \
@@ -263,6 +264,7 @@ SOURCES += \
 	common/lc_meshloader.cpp \
 	common/lc_minifigdialog.cpp \
 	common/lc_model.cpp \
+	common/lc_modelcheck.cpp \
 	common/lc_modelhistory.cpp \
 	common/lc_modellistdialog.cpp \
 	common/lc_objectproperty.cpp \
@@ -362,6 +364,7 @@ HEADERS += \
 	common/lc_meshloader.h \
 	common/lc_minifigdialog.h \
 	common/lc_model.h \
+	common/lc_modelcheck.h \
 	common/lc_modelhistory.h \
 	common/lc_modellistdialog.h \
 	common/lc_objecthistory.h \

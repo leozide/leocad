@@ -222,7 +222,7 @@ class Scenario:
         self.result["phases"][name] = entry
         print(json.dumps({key: round(value, 3) if isinstance(value, float) else value for key, value in entry.items() if key != "samples"}), flush=True)
 
-        if "error" in entry and not entry["error"].startswith(("edit_model failed", "undo failed")):
+        if "error" in entry and not entry["error"].startswith(("edit_model failed", "undo failed", "check_model failed")):
             self.stop()
             return False
 
@@ -282,6 +282,11 @@ class Scenario:
         result, duration = self.app.call("get_model", {"model": self.root, "summary": True}, deadline)
         return {"seconds": duration, "total_parts": result["structuredContent"]["total_parts"]}
 
+    def check(self, deadline):
+        result, duration = self.app.call("check_model", {"model": self.root, "limit": 5}, deadline)
+        counts = {key: value for key, value in result["structuredContent"].items() if key in ("overlap_count", "held", "loose_count", "hold_not_checked", "hold_not_checked_with_stud")}
+        return {"seconds": duration, **counts}
+
     def snapshot(self, deadline):
         result, duration = self.app.call("get_snapshot", {"width": 800, "height": 600}, deadline)
         image = next(item for item in result["content"] if item["type"] == "image")
@@ -339,6 +344,7 @@ class Scenario:
             self.phase("settle", self.settle)
             self.phase("get_project", self.tool("get_project", {}))
             self.phase("summary", self.summary)
+            self.phase("check", self.check)
             self.phase("save", self.save(saved))
             self.phase("snapshot", self.snapshot)
             self.edits()

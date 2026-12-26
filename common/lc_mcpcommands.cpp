@@ -90,6 +90,17 @@ lcMcpCommands::lcMcpCommands()
 		}),
 		false, false, &lcMcpCommands::GetPartsList });
 
+	mCommands.push_back(lcMcpCommand{ "check_model", "Check model",
+		"Find mistakes that make a model impossible to build, also inside of its submodels: pairs of parts that overlap, and loose parts that no connection holds. "
+		"Parts are held if studs or other connections lead from them to the ground. Many parts have no connection data, what these hold is counted as not checked instead of loose. "
+		"Doesn't find parts that are too weak or impossible to put in place.",
+		lcMcpMakeSchema(QJsonObject{
+			{ "model", ModelProperty },
+			{ "limit", QJsonObject{ { "type", "integer" }, { "minimum", 0 }, { "maximum", LC_MCP_CHECK_MAX_LIMIT }, { "description", QString::fromLatin1("Maximum number of results of each type to return, the counts are always complete. Default: %1.").arg(LC_MCP_CHECK_DEFAULT_LIMIT) } } },
+			{ "ground", QJsonObject{ { "type", "number" }, { "minimum", -LC_MCP_MAX_POSITION }, { "maximum", LC_MCP_MAX_POSITION }, { "description", "Level that the model stands on as a y position, everything that reaches down to it is held. Default: the lowest point of the model, use another one if parts of it are deeper than the ground." } } }
+		}),
+		false, false, &lcMcpCommands::CheckModel });
+
 	const QString DiscardDescription = QLatin1String("Must be true to lose the unsaved changes of the project that is open. Default: false, which fails if there are any.");
 	const QString OverwriteDescription = QLatin1String("Must be true to replace a file that already exists. Default: false.");
 	const QJsonObject PathProperty{ { "type", "string" }, { "maxLength", LC_MAXPATH } };
@@ -266,7 +277,7 @@ QString lcMcpCommands::GetInstructions()
 		"Pieces are addressed by the numeric id that get_model returns. Ids don't change when pieces are edited or with undo and redo, but they do when a file is loaded again. "
 		"Parts are LDraw file names such as 3001.dat. Colors are LDraw codes or names, such as 4 or Red, or any other color as \"#RRGGBB\"; a piece with color 16 takes the color of the submodel it is in.\n"
 		"\n"
-		"Routine: find parts with search_parts and check their size with get_part, make changes with edit_model, look at the result with get_snapshot and correct what is wrong. "
+		"Routine: find parts with search_parts and check their size with get_part, make changes with edit_model, look at the result with get_snapshot, find overlapping and loose parts with check_model and correct what is wrong. "
 		"Don't guess part numbers. Start with get_project, and use get_model with summary for a large model. "
 		"Each edit_model call is one undo step and changes nothing if one of its ops fails.\n"
 		"\n"

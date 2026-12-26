@@ -8,6 +8,8 @@
 
 constexpr int LC_MCP_SEARCH_DEFAULT_LIMIT = 50;
 constexpr int LC_MCP_PIECES_DEFAULT_LIMIT = 500;
+constexpr int LC_MCP_CHECK_DEFAULT_LIMIT = 20;
+constexpr int LC_MCP_CHECK_MAX_LIMIT = 1000;
 constexpr int LC_MCP_MAX_NEW_STEPS = 10000; // Number of steps that a single call can add after the last one.
 constexpr double LC_MCP_MAX_POSITION = 10000000.0; // There is no useful precision left in larger numbers.
 constexpr double LC_MCP_MAX_SCALE = 10000.0;

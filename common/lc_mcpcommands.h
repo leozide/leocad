@@ -75,6 +75,7 @@ protected:
 	lcMcpToolResult GetModel(const QJsonObject& Arguments);
 	lcMcpToolResult GetLDraw(const QJsonObject& Arguments);
 	lcMcpToolResult GetPartsList(const QJsonObject& Arguments);
+	lcMcpToolResult CheckModel(const QJsonObject& Arguments);
 	lcMcpToolResult GetSnapshot(const QJsonObject& Arguments);
 
 	lcMcpToolResult NewProject(const QJsonObject& Arguments);

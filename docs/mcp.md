@@ -124,6 +124,7 @@ of a `library.bin` to `args`, or set the `LEOCAD_LIB` environment variable.
 | `get_model` | The pieces in a model, or a summary of a large one. | |
 | `get_ldraw` | A model as LDraw text. | |
 | `get_parts_list` | Number of parts needed by part and color. | |
+| `check_model` | Find overlapping and loose parts. | |
 | `get_snapshot` | A PNG picture of a model. | |
 | `new_project` | Close the project and create an empty one. | project |
 | `open_project` | Close the project and open a file. | project |
@@ -159,6 +160,29 @@ its operations fails.
   stored in the project. It counts as one part in summaries, and has `inline_part` in `list_models`.
 - Comments of other programs, such as `0 !GLOWBRICKS`, stay where they are in the model and can have any length.
 - [`tools/mcp/mpd_import.py`](../tools/mcp/README.md) sends a file of any size to LeoCAD, one model after the other.
+
+### Checking a model
+
+`check_model` looks at all parts of a model, also the ones in submodels, and returns the numbers of mistakes and the first ones of
+each type with their id, the submodels that lead to them and their position in the model.
+
+- **Overlaps**: the body of a part is the box around its geometry without the studs on it, so a stud inside of the part above
+  isn't a mistake. Two parts overlap if their bodies share more than about 1 LDraw unit in each direction. For
+  parts that don't fill their box, such as slopes and arches, the polygons are used instead. Parts that are connected by something else than
+  studs, if there is data for that, never overlap.
+- **Loose parts**: every part that reaches down to the ground is held, and so is everything that is connected to it. The ground is the
+  lowest point of the model. If some parts are deeper than the level that the model stands on, set `ground` to that level.
+  Loose parts are returned as groups that hold each other.
+- **Not checked**: the connection data that comes with LeoCAD doesn't know the lower side of many parts, for example
+  of the plates 1x2, 1x4 and 2x4 (3023, 3710 and 3020). `hold_not_checked` is the number of parts that only such parts could hold. It's not an error, but
+  it's also not known to be right. `hold_not_checked_with_stud` are the ones where the studs are in the
+  right place to hold them, the other ones only touch something. A library with a `shadow.bin` file has more data.
+- It doesn't find parts inside of the hollow side of another part or in the space between the polygons of a slope, studs
+  that are blocked by a wall, and models that are too weak or can't be put together in any order. Flexible parts and parts that are
+  missing from the library are left out.
+- It can report parts that are fine: overlaps of clips, bars, hinges and pins that have no connection data and are inside of each other, and
+  loose parts that only such a connection holds if both parts have data for their studs.
+- Pieces that a later step hides are left out, because they are only there during building.
 
 ### Coordinates, units and colors
 

@@ -224,3 +224,266 @@ void lcModelCheckTests::ConnectedPiecesVisibility()
 	QCOMPARE(lcCheckSelect(Model, 1, lcSelectionMode::Connected), (std::vector<size_t>{ 1 }));
 	QCOMPARE(lcCheckSelect(Model, 2, lcSelectionMode::Connected), (std::vector<size_t>{ 2, 3 }));
 }
+
+// Text of a piece that is turned by any angle around the x or y axis.
+static QByteArray lcCheckAngleLine(const char* Part, const lcVector3& Position, char Axis, float Degrees)
+{
+	const double Sin = sin(Degrees * LC_DTOR);
+	const double Cos = cos(Degrees * LC_DTOR);
+	const std::array<double, 12> Values = Axis == 'x' ?
+		std::array<double, 12>{ Position.x, Position.y, Position.z, 1.0, 0.0, 0.0, 0.0, Cos, -Sin, 0.0, Sin, Cos } :
+		std::array<double, 12>{ Position.x, Position.y, Position.z, Cos, 0.0, Sin, 0.0, 1.0, 0.0, -Sin, 0.0, Cos };
+	QByteArray Line = "1 4 ";
+
+	for (double Value : Values)
+		Line += QByteArray::number(Value, 'f', 6) + ' ';
+
+	return Line + Part + '\n';
+}
+
+void lcModelCheckTests::CheckModel_data()
+{
+	QTest::addColumn<QByteArray>("LDraw");
+	QTest::addColumn<int>("Overlaps");
+	QTest::addColumn<int>("Loose");
+	QTest::addColumn<int>("NotChecked");
+	QTest::addColumn<int>("NotCheckedStuds");
+	QTest::addColumn<bool>("HoldChecked");
+
+	const QByteArray Ground = lcCheckLine("3001.dat", 0, -24, 0);
+	const QByteArray Hide = "0 !LEOCAD PIECE STEP_HIDE 2\n";
+
+	QTest::newRow("empty") << QByteArray() << 0 << 0 << 0 << 0 << false;
+	QTest::newRow("one brick") << Ground << 0 << 0 << 0 << 0 << true;
+	QTest::newRow("bricks side by side") << Ground + lcCheckLine("3001.dat", 80, -24, 0) + lcCheckLine("3001.dat", 0, -24, 40) << 0 << 0 << 0 << 0 << true;
+	QTest::newRow("bricks that share a stud") << Ground + lcCheckLine("3001.dat", 60, -24, 0) << 1 << 0 << 0 << 0 << true;
+	QTest::newRow("bricks in the same place") << Ground + Ground << 1 << 0 << 0 << 0 << true;
+	QTest::newRow("small brick inside") << Ground + lcCheckLine("3005.dat", 10, -24, 10) << 1 << 0 << 0 << 0 << true;
+	QTest::newRow("small error of the position") << Ground + lcCheckLine("3001.dat", 79.5, -24, 0) << 0 << 0 << 0 << 0 << true;
+	QTest::newRow("brick on brick") << Ground + lcCheckLine("3001.dat", 0, -48, 0) << 0 << 0 << 0 << 0 << true;
+	QTest::newRow("brick on corner stud, turned") << Ground + lcCheckLine("3001.dat", 40, -48, 40, 1) << 0 << 0 << 0 << 0 << true;
+	QTest::newRow("brick on brick, too low") << Ground + lcCheckLine("3001.dat", 0, -44, 0) << 1 << 1 << 0 << 0 << true;
+	QTest::newRow("brick on brick, not on the studs") << Ground + lcCheckLine("3001.dat", 5, -48, 0) << 0 << 1 << 0 << 0 << true;
+	QTest::newRow("brick on brick, too high") << Ground + lcCheckLine("3001.dat", 0, -52, 0) << 0 << 1 << 0 << 0 << true;
+	QTest::newRow("tile on brick") << Ground + lcCheckLine("3068b.dat", 0, -32, 0) << 0 << 0 << 0 << 0 << true;
+	QTest::newRow("brick on tile") << Ground + lcCheckLine("3068b.dat", 0, -32, 0) + lcCheckLine("3001.dat", 0, -56, 0) << 0 << 1 << 0 << 0 << true;
+	QTest::newRow("tile on tile") << lcCheckLine("3068b.dat", 0, -8, 0) + lcCheckLine("3068b.dat", 0, -16, 0) << 0 << 1 << 0 << 0 << true;
+	QTest::newRow("floating brick") << Ground + lcCheckLine("3001.dat", 0, -48, 0) + lcCheckLine("3001.dat", 200, -48, 0) << 0 << 1 << 0 << 0 << true;
+	QTest::newRow("floating group") << Ground + lcCheckLine("3001.dat", 0, -48, 0) + lcCheckLine("3001.dat", 0, -72, 0) + lcCheckLine("3001.dat", 200, -96, 0) + lcCheckLine("3001.dat", 200, -120, 0) << 0 << 2 << 0 << 0 << true;
+	QTest::newRow("two buildings") << Ground + lcCheckLine("3001.dat", 0, -48, 0) + lcCheckLine("3001.dat", 200, -24, 0) << 0 << 0 << 0 << 0 << true;
+
+	// The last brick hangs below the end of the bridge.
+	QTest::newRow("bridge") << Ground + lcCheckLine("3001.dat", 0, -48, 0) + lcCheckLine("3001.dat", 60, -72, 0) + lcCheckLine("3001.dat", 120, -48, 0) << 0 << 0 << 0 << 0 << true;
+	QTest::newRow("bridge that is too short") << Ground + lcCheckLine("3001.dat", 0, -48, 0) + lcCheckLine("3001.dat", 60, -72, 0) + lcCheckLine("3001.dat", 140, -48, 0) << 0 << 1 << 0 << 0 << true;
+
+	QTest::newRow("turned by 45 degrees") << Ground + lcCheckAngleLine("3005.dat", lcVector3(-30, -48, -10), 'y', 45) << 0 << 0 << 0 << 0 << true;
+	QTest::newRow("turned by 45 degrees next to a brick") << Ground + lcCheckLine("3001.dat", 0, -48, 0) + lcCheckAngleLine("3005.dat", lcVector3(0, -24, 34.5), 'y', 45) << 0 << 0 << 0 << 0 << true;
+	QTest::newRow("turned by 45 degrees in a brick") << Ground + lcCheckAngleLine("3005.dat", lcVector3(0, -24, 31), 'y', 45) << 1 << 0 << 0 << 0 << true;
+	QTest::newRow("boxes meet but turned bricks don't") << Ground + lcCheckAngleLine("3005.dat", lcVector3(51, -24, 31), 'y', 45) << 0 << 0 << 0 << 0 << true;
+	QTest::newRow("on its side, next to a brick") << Ground + lcCheckAngleLine("3001.dat", lcVector3(0, -20, 44), 'x', -90) << 0 << 0 << 0 << 0 << true;
+	QTest::newRow("on its side, in a brick") << Ground + lcCheckAngleLine("3001.dat", lcVector3(0, -20, 36), 'x', -90) << 1 << 0 << 0 << 0 << true;
+
+	// The slope is in the half with positive z, so there is space for a tile on it that is inside of its box.
+	QTest::newRow("slope on brick") << Ground + lcCheckLine("3039.dat", 0, -48, 10) << 0 << 0 << 0 << 0 << true;
+	QTest::newRow("slopes side by side") << lcCheckLine("3039.dat", 0, -24, 0) + lcCheckLine("3039.dat", 40, -24, 0) + lcCheckLine("3039.dat", 0, -24, 40, 2) << 0 << 0 << 0 << 0 << true;
+	QTest::newRow("slopes in the same place") << lcCheckLine("3039.dat", 0, -24, 0) + lcCheckLine("3039.dat", 0, -24, 0) << 1 << 0 << 0 << 0 << true;
+	QTest::newRow("slopes that share a stud") << lcCheckLine("3039.dat", 0, -24, 0) + lcCheckLine("3039.dat", 20, -24, 0) << 1 << 0 << 0 << 0 << true;
+	QTest::newRow("brick in a slope") << lcCheckLine("3039.dat", 0, -24, 0) + lcCheckLine("3001.dat", 0, -24, 0) << 1 << 0 << 0 << 0 << true;
+
+	// This plate has no data for its lower side.
+	QTest::newRow("plate without data on brick") << Ground + lcCheckLine("3020.dat", 0, -32, 0) << 0 << 0 << 1 << 1 << true;
+	QTest::newRow("brick on plate without data") << lcCheckLine("3020.dat", 0, -8, 0) + lcCheckLine("3001.dat", 0, -32, 0) << 0 << 0 << 0 << 0 << true;
+	QTest::newRow("brick held by plate without data") << Ground + lcCheckLine("3020.dat", 0, -32, 0) + lcCheckLine("3001.dat", 0, -56, 0) << 0 << 0 << 2 << 2 << true;
+	QTest::newRow("plate without data next to brick") << Ground + lcCheckLine("3001.dat", 0, -48, 0) + lcCheckLine("3020.dat", 80, -40, 0) << 0 << 0 << 1 << 0 << true;
+	QTest::newRow("floating plate without data") << Ground + lcCheckLine("3001.dat", 0, -48, 0) + lcCheckLine("3020.dat", 100, -40, 0) << 0 << 1 << 0 << 0 << true;
+	QTest::newRow("only plates without data") << lcCheckLine("3020.dat", 0, -8, 0) + lcCheckLine("3020.dat", 0, -16, 0) + lcCheckLine("3020.dat", 0, -40, 0) << 0 << 1 << 1 << 1 << false;
+
+	QTest::newRow("missing part") << Ground + lcCheckLine("missing.dat", 0, -24, 0) << 0 << 0 << 0 << 0 << true;
+	QTest::newRow("removed later") << Ground + Hide + Ground << 0 << 0 << 0 << 0 << true;
+}
+
+void lcModelCheckTests::CheckModel()
+{
+	QFETCH(QByteArray, LDraw);
+	QFETCH(int, Overlaps);
+	QFETCH(int, Loose);
+	QFETCH(int, NotChecked);
+	QFETCH(int, NotCheckedStuds);
+	QFETCH(bool, HoldChecked);
+
+	// The result must not depend on the place or the rotation of the model.
+	const QByteArray Places[] = { "0 0 0 1 0 0 0 1 0 0 0 1", "30000 -500 12345 0 0 1 0 1 0 -1 0 0", "-1000 0 300 0.8 0 0.6 0 1 0 -0.6 0 0.8" };
+
+	for (const QByteArray& Place : Places)
+	{
+		lcMcpTestWindow Test;
+		QVERIFY(Test.Load("0 FILE main.ldr\n1 16 " + Place + " part.ldr\n0 FILE part.ldr\n" + LDraw));
+
+		const lcMcpToolResult Result = Test.Call("check_model");
+		QVERIFY2(Result.Ok, qPrintable(Result.Text));
+
+		const QJsonObject Data = Result.Data.toObject();
+		QVERIFY2(Data["overlap_count"].toInt() == Overlaps, qPrintable(Result.Text));
+		QVERIFY2(Data["loose_count"].toInt() == Loose, qPrintable(Result.Text));
+		QVERIFY2(Data["hold_not_checked"].toInt() == NotChecked, qPrintable(Result.Text));
+		QVERIFY2(Data["hold_not_checked_with_stud"].toInt() == NotCheckedStuds, qPrintable(Result.Text));
+		QVERIFY2(Data["hold_checked"].toBool() == HoldChecked, qPrintable(Result.Text));
+		QCOMPARE(Data["held"].toInt() + Loose + NotChecked, Data["parts"].toInt());
+		QCOMPARE(Data["not_checked"].toInt(), LDraw.contains("missing.dat") ? 1 : 0);
+		QCOMPARE(Data["overlaps"].toArray().size(), Overlaps);
+	}
+}
+
+// A wall of bricks where each layer is half a brick from the one below.
+static QByteArray lcCheckWall(int Columns, int Rows)
+{
+	QByteArray LDraw;
+
+	for (int Row = 0; Row < Rows; Row++)
+		for (int Column = 0; Column < Columns; Column++)
+			LDraw += lcCheckLine("3001.dat", Column * 80 + Row % 2 * 40, -24 * (Row + 1), 0);
+
+	return LDraw;
+}
+
+void lcModelCheckTests::CheckModelSubmodels()
+{
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load("0 FILE main.ldr\n" + lcCheckLine("3001.dat", 1000, -24, 0) +
+		lcCheckLine("house.ldr", 0, 0, 0) + lcCheckLine("house.ldr", 0, -96, 0) + lcCheckLine("house.ldr", 0, -192, 2000, 1) +
+		"0 FILE house.ldr\n" + lcCheckLine("wall.ldr", 0, 0, 0) + lcCheckLine("wall.ldr", 0, 0, 40) + lcCheckLine("3005.dat", 330, -24, 30) +
+		"0 FILE wall.ldr\n" + lcCheckWall(4, 4)));
+
+	// The second house is on the studs of the first one. The third one floats, and only the ground holds the small brick in the first one.
+	// The walls of a house stand next to each other.
+	QJsonObject Data = Test.Call("check_model").Data.toObject();
+	QCOMPARE(Data["parts"].toInt(), 1 + 3 * 33);
+	QCOMPARE(Data["overlap_count"].toInt(), 0);
+	QCOMPARE(Data["loose_count"].toInt(), 33 + 1);
+	QCOMPARE(Data["loose_group_count"].toInt(), 4);
+
+	const QJsonObject Loose = Data["loose_groups"].toArray()[0].toObject();
+	const std::vector<std::unique_ptr<lcPiece>>& Pieces = Test.GetModel()->GetPieces();
+	const lcModel* House = Pieces[1]->mPieceData->GetModel();
+	QCOMPARE(Loose["parts"].toInt(), 1);
+	QCOMPARE(Loose["floats"].toBool(), false);
+	QCOMPARE(Loose["first_part"].toObject()["part"].toString(), QString("3005.dat"));
+	QCOMPARE(Loose["first_part"].toObject()["model"].toString(), QString("house.ldr"));
+	QCOMPARE(Loose["first_part"].toObject()["id"].toInt(), static_cast<int>(House->GetPieces()[2]->GetId()));
+	QCOMPARE(Loose["first_part"].toObject()["position"].toArray(), (QJsonArray{ 330, -120, 30 }));
+	QCOMPARE(Loose["first_part"].toObject()["path"].toArray(), (QJsonArray{ QJsonObject{ { "id", static_cast<int>(Pieces[2]->GetId()) }, { "model", "main.ldr" } } }));
+
+	// Only one model.
+	Data = Test.Call("check_model", { { "model", "wall.ldr" } }).Data.toObject();
+	QCOMPARE(Data["parts"].toInt(), 16);
+	QCOMPARE(Data["held"].toInt(), 16);
+
+}
+
+void lcModelCheckTests::CheckModelPath()
+{
+	// An error in a submodel is found in all of its places, with the path to it.
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load("0 FILE main.ldr\n" + lcCheckLine("house.ldr", 0, 0, 0) + "0 FILE house.ldr\n" + lcCheckLine("wall.ldr", 0, 0, 0) + lcCheckLine("wall.ldr", 0, 0, 40) +
+		"0 FILE wall.ldr\n" + lcCheckWall(2, 2) + lcCheckLine("3001.dat", 10, -24, 0)));
+
+	const QJsonObject Data = Test.Call("check_model").Data.toObject();
+	QCOMPARE(Data["overlap_count"].toInt(), 4);
+
+	const QJsonObject Part = Data["overlaps"].toArray()[3].toArray()[1].toObject();
+	QCOMPARE(Part["model"].toString(), QString("wall.ldr"));
+	QCOMPARE(Part["path"].toArray().size(), 2);
+	QCOMPARE(Part["path"].toArray()[0].toObject()["model"].toString(), QString("main.ldr"));
+	QCOMPARE(Part["path"].toArray()[1].toObject()["model"].toString(), QString("house.ldr"));
+}
+
+void lcModelCheckTests::CheckModelBrokenCopy()
+{
+	const QByteArray Good = lcCheckWall(6, 6);
+	QList<QByteArray> Lines = Good.trimmed().split('\n');
+	const auto Check = [](const QByteArray& LDraw)
+	{
+		lcMcpTestWindow Test;
+		const QJsonObject Data = Test.Load("0 FILE main.ldr\n" + LDraw) ? Test.Call("check_model").Data.toObject() : QJsonObject();
+
+		return std::make_tuple(Data["overlap_count"].toInt(-1), Data["loose_count"].toInt(-1), Data["loose_group_count"].toInt(-1));
+	};
+
+	QCOMPARE(Check(Good), std::make_tuple(0, 0, 0));
+
+	// Move a brick by one stud, twice add one that is already there, and move one away from the wall.
+	QList<QByteArray> Broken = Lines;
+	Broken[14] = lcCheckLine("3001.dat", 2 * 80 + 20, -24 * 3, 0).trimmed();
+	QCOMPARE(Check(Broken.join('\n') + '\n'), std::make_tuple(1, 0, 0));
+
+	Broken = Lines;
+	Broken += Lines[20];
+	Broken += Lines[20];
+	QCOMPARE(Check(Broken.join('\n') + '\n'), std::make_tuple(3, 0, 0));
+
+	Broken = Lines;
+	Broken[35] = lcCheckLine("3001.dat", 5 * 80 + 40, -24 * 7, 0).trimmed();
+	QCOMPARE(Check(Broken.join('\n') + '\n'), std::make_tuple(0, 1, 1));
+
+	// Without the third row, the upper half of the wall is loose.
+	Broken = Lines.mid(0, 12) + Lines.mid(18);
+	QCOMPARE(Check(Broken.join('\n') + '\n'), std::make_tuple(0, 18, 1));
+}
+
+void lcModelCheckTests::CheckModelInlinePart()
+{
+	const QByteArray Part = "0 FILE drawn.dat\n0 Drawn\n0 BFC CERTIFY CCW\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 stud.dat\n"
+		"4 16 -10 0 -10 10 0 -10 10 0 10 -10 0 10\n4 16 -10 24 10 10 24 10 10 24 -10 -10 24 -10\n4 16 -10 0 -10 -10 24 -10 10 24 -10 10 0 -10\n"
+		"4 16 10 0 10 10 24 10 -10 24 10 -10 0 10\n4 16 -10 0 10 -10 24 10 -10 24 -10 -10 0 -10\n4 16 10 0 -10 10 24 -10 10 24 10 10 0 10\n";
+	const auto Check = [&Part](const QByteArray& LDraw)
+	{
+		lcMcpTestWindow Test;
+		const QJsonObject Data = Test.Load("0 FILE main.ldr\n" + LDraw + Part) ? Test.Call("check_model").Data.toObject() : QJsonObject();
+
+		return std::make_tuple(Data["overlap_count"].toInt(-1), Data["held"].toInt(-1), Data["hold_not_checked_with_stud"].toInt(-1), Data["loose_count"].toInt(-1));
+	};
+
+	// The stud isn't a part of the body, but nothing says what is on the lower side.
+	QCOMPARE(Check(lcCheckLine("3001.dat", 0, -24, 0) + lcCheckLine("drawn.dat", 10, -48, 10) + lcCheckLine("3005.dat", 10, -72, 10)), std::make_tuple(0, 1, 2, 0));
+	QCOMPARE(Check(lcCheckLine("3001.dat", 0, -24, 0) + lcCheckLine("drawn.dat", 10, -24, 10)), std::make_tuple(1, 2, 0, 0));
+	QCOMPARE(Check(lcCheckLine("3001.dat", 0, -24, 0) + lcCheckLine("drawn.dat", 10, -60, 10)), std::make_tuple(0, 1, 0, 1));
+}
+
+void lcModelCheckTests::CheckModelResults()
+{
+	QByteArray LDraw = "0 FILE main.ldr\n" + lcCheckWall(4, 1);
+
+	for (int Index = 0; Index < 30; Index++)
+		LDraw += lcCheckLine("3001.dat", 200 * Index, -500, 0) + lcCheckLine("3001.dat", 200 * Index + 20, -500, 0);
+
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load(LDraw + "0 FILE other.ldr\n"));
+
+	// The counts are complete, the lists are not.
+	QJsonObject Data = Test.Call("check_model").Data.toObject();
+	QCOMPARE(Data["overlap_count"].toInt(), 30);
+	QCOMPARE(Data["overlaps"].toArray().size(), 20);
+	QCOMPARE(Data["loose_count"].toInt(), 60);
+	QCOMPARE(Data["loose_groups"].toArray().size(), 20);
+	QCOMPARE(Data["loose_groups"].toArray()[0].toObject()["floats"].toBool(), false);
+
+	QCOMPARE(Data["ground"].toDouble(), 0.0);
+	QCOMPARE(Data["loose_groups"].toArray()[0].toObject()["bottom"].toDouble(), -476.0);
+
+	// Everything stands on this level, or is below it.
+	QCOMPARE(Test.Call("check_model", { { "ground", -476 } }).Data.toObject()["loose_count"].toInt(), 0);
+	QCOMPARE(Test.Call("check_model", { { "ground", 100 } }).Data.toObject()["loose_count"].toInt(), 64);
+
+	Data = Test.Call("check_model", { { "limit", 0 } }).Data.toObject();
+	QCOMPARE(Data["overlap_count"].toInt(), 30);
+	QCOMPARE(Data["overlaps"].toArray().size(), 0);
+
+	Data = Test.Call("check_model", { { "limit", 1000 } }).Data.toObject();
+	QCOMPARE(Data["overlaps"].toArray().size(), 30);
+	QCOMPARE(Data["loose_groups"].toArray().size(), 60);
+
+	QCOMPARE(Test.Call("check_model", { { "model", "other.ldr" } }).Data.toObject()["parts"].toInt(), 0);
+	MCP_ERROR(Test.Call("check_model", { { "model", "nothing.ldr" } }), "nothing.ldr");
+	MCP_ERROR(Test.Call("check_model", { { "limit", -1 } }), "limit");
+	QVERIFY(!gApplication->mProject->IsModified());
+}

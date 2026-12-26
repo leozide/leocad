@@ -1,0 +1,15 @@
+#pragma once
+
+#include "lc_connectionplacement_test.h"
+
+// Integration tests for the exchange with BrickLink and other programs, run by the model instance test executable.
+class lcExchangeTests : public lcConnectionPlacementTests
+{
+	Q_OBJECT
+
+private slots:
+	void BrickLinkExportParts();
+	void BrickLinkExportOwnTable();
+	void BrickLinkExportEmpty();
+	void BrickLinkExportError();
+};

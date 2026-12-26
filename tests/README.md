@@ -115,6 +115,8 @@ is the path of a parts library, and writes the place of each part to the file in
 `JointLibrary` tests with the same library that hinges, clips, pins and balls fit into each
 other at the angles where they are used, and not if they are folded too far.
 
+`lc_exchange_test.cpp` tests the exchange with BrickLink and other programs.
+
 `lc_pieceorder_test.cpp` is also part of the model instance integration test. It pins
 the order of the pieces in a model, in the timeline and in saved files after every
 operation that adds, moves or removes pieces, with undo and redo, and compares 6,000

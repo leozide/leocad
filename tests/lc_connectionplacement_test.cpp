@@ -1423,6 +1423,31 @@ void lcConnectionPlacementTests::McpAttachNear()
 	QVERIFY2(Warnings.contains("couldn't be connected to connector") && Warnings.contains("units away"), qPrintable(Warnings));
 }
 
+// The angle turns a piece around the axis of the ball, but never upside down.
+void lcConnectionPlacementTests::McpAttachBallAngle()
+{
+	lcPlacementTestWindow Test;
+	QVERIFY(Test.LoadParts("1 4 0 0 0 1 0 0 0 1 0 0 0 1 ball.dat\n", 4));
+
+	const QString Before = Test.GetLDraw();
+	QJsonObject Arguments{ { "part", "socket.dat" }, { "color", 1 }, { "to", Test.GetIds()[0] }, { "type", "ball" }, { "angle", 0 } };
+
+	// Both plates would be in the same place.
+	MCP_ERROR(Test.Call("attach", Arguments), "nearest angle without an overlap");
+	QCOMPARE(Test.GetLDraw(), Before);
+
+	for (const int Angle : { 90, 180, 270 })
+	{
+		Arguments["angle"] = Angle;
+
+		const lcMcpToolResult Result = Test.Call("attach", Arguments);
+		QVERIFY2(Result.Ok, qPrintable(Result.Text));
+		QCOMPARE(Result.Data.toObject()["rotation"].toArray()[4].toDouble(), 1.0);
+		QCOMPARE(Result.Data.toObject()["seat_count"].toInt(), 1);
+		MCP_VERIFY(Test.Call("undo"));
+	}
+}
+
 // A ball can be turned in all directions, but only if the exact rotation is known.
 void lcConnectionPlacementTests::McpAttachRotation()
 {

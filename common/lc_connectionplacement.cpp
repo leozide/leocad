@@ -920,12 +920,16 @@ std::vector<lcMatrix44> lcConnectionPlacement::GetCorrections(const ConnectionPo
 		Rotations.push_back(lcMul(lcMatrix33AffineInverse(lcMatrix33(Request.StartTransform)), *Request.Rotation));
 	else
 	{
+		// The axis of a ball has no other end, so an angle never means that the piece is upside down.
+		const lcConnectorType TargetType = GetType(*Target.Connection);
+		const bool KeepsAxis = StudPair || (Request.Angle && (TargetType == lcConnectorType::Ball || TargetType == lcConnectorType::Socket));
+
 		if (KeepsOrientation(*Moving.Connection) || KeepsOrientation(*Target.Connection))
 			AddTurns(lcMatrix33Identity(), false);
 
 		AddTurns(lcConnectionSeating::GetStudAxisRotation(MovingFrame, Target.Direction), true);
 
-		if (!StudPair)
+		if (!KeepsAxis)
 			AddTurns(lcConnectionSeating::GetStudAxisRotation(MovingFrame, -Target.Direction), true);
 	}
 

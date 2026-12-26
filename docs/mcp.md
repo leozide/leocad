@@ -245,7 +245,7 @@ How the tools use them:
 - `angle` turns the piece around the axis of the target's connector. An axle in an axle hole only fits every 90 degrees, and fails with other angles. It starts at the current direction of
   the piece, or at the direction of the target for a new one. That's not the direction that is used without `angle`, which is the best one: the two halves of a hinge or a ball joint are folded if
   they have the same direction, so an angle of 0 is often refused.
-- **A ball** can be turned in any direction, but `angle` only turns it around the axis that `list_connectors` shows, which is vertical for most plates with a ball. Use `rotation` for the others: the
+- **A ball** can be turned in any direction, but `angle` only turns it around the axis that `list_connectors` shows, which is vertical for most plates with a ball, and never puts the piece upside down. Use `rotation` for the others: the
   exact rotation of the piece in the model, a matrix of 9 numbers like in `edit_model`. LeoCAD computes the position so that the ball stays in its socket. `rotation` works for all connections, but
   fails if their axes don't fit to each other with it.
 - The **positions** of two connectors that are connected are the same for studs and balls. A pin and its hole, an axle, a bar or a clip only share their axis: the positions differ by how deep one of

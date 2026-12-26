@@ -55,7 +55,22 @@ Acceptance runs (numbers in `tools/mcp/README.md`, pictures in `build/frankfurt/
 Open small finds: `get_snapshot` has no limit for huge part counts; chains of external files load recursively; selection of thousands of
 pieces and `RemoveEmptyGroups` are slow (timeline update, groups times pieces).
 
-**Now: phase 3, package A** (design step first).
+**Correction (2026-12-26, found by the package A design step):** the weak spot above was a missing file,
+not missing data. `build/library/` had no `shadow.bin` (LDCad Shadow Library, built by
+`tools/setup/prepare_libraries.py`, shipped in the release packages), so LeoCAD fell back to a small built-in
+connection set. With it, plain parts with studs but no underside data drop from 2776 to 392. The file is in
+`build/library/` now (after the renderer benchmarks, which ran without it). To do: re-run `check_model` on
+Sydney and Frankfurt with it.
+
+**Renderer for large models: done** (user: "go ahead", 2026-12-26), commits 2fd92e4c..14737715, see
+[large-models.md](large-models.md); under review by Fable.
+
+**Now: phase 3, package A.** Its design is in `build/designA/package-a.md` (19 commits planned). Decisions
+taken by Fable on the design's open points: mirror op takes `axis` and `center` like the other ops; parts
+that cannot be mirrored are placed in the best rotation and listed; an asymmetric submodel gets a mirrored
+copy; highlight off by default with an automatic limit that is measured first; `attach` uses the best
+position and returns the alternatives; the change to mouse insertion of hinges and balls comes last and
+only after review of the solver work.
 
 ### Next steps, in order
 

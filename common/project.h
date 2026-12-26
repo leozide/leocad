@@ -100,6 +100,9 @@ public:
 		return !mModels.empty() ? mModels[0].get() : nullptr;
 	}
 
+	// Many functions call themselves for each level of submodels, so files and tools can't add more of them.
+	static constexpr int MaxModelLevels = 250;
+
 	bool IsPreview() const
 	{
 		return mIsPreview;
@@ -219,7 +222,7 @@ private:
 	static bool WriteRaw(QTextStream& Stream, const QByteArray& Bytes);
 	static bool SameEmbeddedData(const lcEmbeddedData& First, const lcEmbeddedData& Second);
 	static QString NormalizeEmbeddedDataName(const QString& FileName);
-	void LoadLDrawDocument(const QByteArray& FileData, const Project* ReferenceProject, bool ReuseExistingModels);
+	lcResult<void> LoadLDrawDocument(const QByteArray& FileData, const Project* ReferenceProject, bool ReuseExistingModels);
 	lcResult<void> CheckNewModels(const std::vector<std::unique_ptr<lcModel>>& Models) const;
 	std::vector<QString> GetMergedAssetDirectories(const lcModel* Model) const;
 	lcResult<void> ValidateMergedTextureBindings(const Project& Source, const std::map<QString, std::shared_ptr<const lcEmbeddedData>>& MergedData, const lcModel* ClipboardRoot) const;

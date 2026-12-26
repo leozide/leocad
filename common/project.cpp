@@ -564,7 +564,7 @@ protected:
 	std::unordered_map<const lcModel*, int> mLevels;
 };
 
-// Returns an error if new models, which are not in the project yet, contain themselves.
+// Returns an error if new models, which are not in the project yet, contain themselves or add too many levels.
 lcResult<void> Project::CheckNewModels(const std::vector<std::unique_ptr<lcModel>>& Models) const
 {
 	std::unordered_map<const lcPieceData*, const lcModel*> Replacements;
@@ -575,11 +575,38 @@ lcResult<void> Project::CheckNewModels(const std::vector<std::unique_ptr<lcModel
 			Replacements.emplace(PieceData, Model.get());
 
 	lcModelLevels ModelLevels(Replacements);
+	bool HasSubmodels = false;
+	const auto MakeLevelsError = [](const QString& Name, int Levels)
+	{
+		return lcUnexpected(tr("Model '%1' would have %2 levels of submodels, there can't be more than %3.").arg(Name, QString::number(Levels), QString::number(MaxModelLevels)));
+	};
 
 	for (const std::unique_ptr<lcModel>& Model : Models)
 	{
-		if (!ModelLevels.GetLevels(Model.get()))
+		const int Levels = ModelLevels.GetLevels(Model.get());
+
+		if (!Levels)
 			return lcUnexpected(tr("Model '%1' can't contain itself, directly or in one of its submodels.").arg(Model->GetFileName()));
+
+		if (Levels > MaxModelLevels)
+			return MakeLevelsError(Model->GetFileName(), Levels);
+
+		HasSubmodels |= Levels > 1;
+	}
+
+	// The models that use the new ones only get more levels if these have submodels.
+	if (!HasSubmodels || Replacements.empty())
+		return lcResult<void>();
+
+	for (const std::unique_ptr<lcModel>& Model : mModels)
+	{
+		if (Replacements.find(Model->GetPieceData()) != Replacements.end())
+			continue;
+
+		const int Levels = ModelLevels.GetLevels(Model.get());
+
+		if (Levels > MaxModelLevels)
+			return MakeLevelsError(Model->GetFileName(), Levels);
 	}
 
 	return lcResult<void>();
@@ -1078,7 +1105,7 @@ std::shared_ptr<const lcEmbeddedData> Project::FindEmbeddedData(const QString& F
 	return Entry->second;
 }
 
-void Project::LoadLDrawDocument(const QByteArray& FileData, const Project* ReferenceProject, bool ReuseExistingModels)
+lcResult<void> Project::LoadLDrawDocument(const QByteArray& FileData, const Project* ReferenceProject, bool ReuseExistingModels)
 {
 	enum class BlockType { ImplicitModel, Model, Data, Ignore };
 	struct ModelBlock
@@ -1198,18 +1225,20 @@ void Project::LoadLDrawDocument(const QByteArray& FileData, const Project* Refer
 		ModelBlocks.push_back({ QFileInfo(mFileName).fileName(), 0, 0, 0 });
 
 	std::vector<std::pair<const ModelBlock*, lcModel*>> Models;
+	const auto CompareNames = [](const QString& First, const QString& Second) { return First.compare(Second, Qt::CaseInsensitive) < 0; };
+	std::map<QString, lcModel*, decltype(CompareNames)> ModelNames(CompareNames);
+
+	for (const std::unique_ptr<lcModel>& Model : mModels)
+		ModelNames.emplace(Model->GetFileName(), Model.get());
 
 	for (const ModelBlock& Block : ModelBlocks)
 	{
-		const auto Existing = std::find_if(mModels.begin(), mModels.end(), [&Block](const std::unique_ptr<lcModel>& Model)
-		{
-			return Model->GetFileName().compare(Block.FileName, Qt::CaseInsensitive) == 0;
-		});
+		const auto Existing = ModelNames.find(Block.FileName);
 
-		if (Existing != mModels.end())
+		if (Existing != ModelNames.end())
 		{
 			AddLoadWarning(tr("Duplicate model '%1' was ignored; model names are case-insensitive.").arg(Block.FileName));
-			mDocumentBlocks[Block.LayoutIndex].Model = Existing->get();
+			mDocumentBlocks[Block.LayoutIndex].Model = Existing->second;
 			mDocumentBlocks[Block.LayoutIndex].DuplicateModel = true;
 			continue;
 		}
@@ -1228,6 +1257,7 @@ void Project::LoadLDrawDocument(const QByteArray& FileData, const Project* Refer
 
 		std::unique_ptr<lcModel> Model(new lcModel(Block.FileName, this, mIsPreview));
 		Models.emplace_back(&Block, Model.get());
+		ModelNames.emplace(Model->GetFileName(), Model.get());
 		mModels.emplace_back(std::move(Model));
 		mModels.back()->CreatePieceData(this);
 		mDocumentBlocks[Block.LayoutIndex].Model = mModels.back().get();
@@ -1240,6 +1270,9 @@ void Project::LoadLDrawDocument(const QByteArray& FileData, const Project* Refer
 			if (!FindPieceData(Name))
 				RegisterPieceData(Name, PieceData);
 
+	const auto MakeLevelsError = []() { return lcUnexpected(tr("There are more than %1 levels of submodels.").arg(MaxModelLevels)); };
+	std::unordered_map<const lcModel*, int> LoadedLevels;
+
 	// Every model and asset is registered before geometry resolves references.
 	for (const std::pair<const ModelBlock*, lcModel*>& Entry : Models)
 	{
@@ -1248,11 +1281,35 @@ void Project::LoadLDrawDocument(const QByteArray& FileData, const Project* Refer
 		ModelBuffer.open(QIODevice::ReadOnly);
 		Entry.second->LoadLDraw(ModelBuffer, this);
 		Entry.second->SetSaved();
+
+		// Each reference is compared with everything below it, so don't wait until all models are loaded if the ones that it uses came first.
+		int Levels = 1;
+
+		for (const std::unique_ptr<lcPiece>& Piece : Entry.second->GetPieces())
+		{
+			const auto Submodel = Piece->mPieceData->IsModel() ? LoadedLevels.find(Piece->mPieceData->GetModel()) : LoadedLevels.end();
+
+			if (Submodel != LoadedLevels.end())
+				Levels = std::max(Levels, Submodel->second + 1);
+		}
+
+		if (Levels > MaxModelLevels)
+			return MakeLevelsError();
+
+		LoadedLevels.emplace(Entry.second, Levels);
 	}
+
+	lcModelLevels ModelLevels;
+
+	for (const std::pair<const ModelBlock*, lcModel*>& Entry : Models)
+		if (ModelLevels.GetLevels(Entry.second) > MaxModelLevels)
+			return MakeLevelsError();
 
 	for (DocumentBlock& Block : mDocumentBlocks)
 		if (Block.Model)
 			Block.Baseline = SerializeModelText(Block.Model, false, 0, lcModelSaveMode::Document);
+
+	return lcResult<void>();
 }
 
 
@@ -1440,7 +1497,10 @@ lcResult<void> Project::Load(const QString& FileName)
 	mFileReadable = true;
 	mFileReadAttempts = 0;
 
-	LoadLDrawDocument(FileData, nullptr, false);
+	const lcResult<void> LoadResult = LoadLDrawDocument(FileData, nullptr, false);
+
+	if (!LoadResult)
+		return lcUnexpected(tr("Error loading file '%1':\n%2").arg(FileName, LoadResult.error()));
 
 	if (mModels.empty())
 		return lcUnexpected(tr("Error loading file '%1':\nFile format is not recognized.").arg(FileName));
@@ -2345,7 +2405,10 @@ lcResult<lcModel*> Project::ImportClipboard(const QByteArray& FileData)
 	const QByteArray Marker("0 !LEOCAD CLIPBOARD PROJECT ");
 	const QByteArray FirstLine = FileData.left(FileData.indexOf('\n') == -1 ? FileData.size() : FileData.indexOf('\n')).trimmed();
 	const bool SameProject = FirstLine.startsWith(Marker) && QUuid(QString::fromUtf8(FirstLine.mid(Marker.size()))) == mClipboardIdentity;
-	Source.LoadLDrawDocument(FileData, this, SameProject);
+	const lcResult<void> LoadResult = Source.LoadLDrawDocument(FileData, this, SameProject);
+
+	if (!LoadResult)
+		return lcUnexpected(LoadResult.error());
 
 	if (Source.mModels.empty())
 		return lcUnexpected(tr("Clipboard contains no model."));

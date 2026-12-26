@@ -307,27 +307,29 @@ bool lcModel::GetPieceWorldMatrix(lcPiece* Piece, lcMatrix44& ParentWorldMatrix)
 
 bool lcModel::IncludesModel(const lcModel* Model) const
 {
-	std::unordered_set<const lcModel*> Visited;
-	const std::function<bool(const lcModel*)> Visit = [Model, &Visited, &Visit](const lcModel* Current)
+	// Without recursion, because this is also used for files with models that are nested too deep.
+	std::unordered_set<const lcModel*> Visited = { this };
+	std::vector<const lcModel*> Models = { this };
+
+	while (!Models.empty())
 	{
+		const lcModel* Current = Models.back();
+		Models.pop_back();
+
 		if (Current == Model)
 			return true;
-
-		if (!Current || !Visited.insert(Current).second)
-			return false;
 
 		for (const std::unique_ptr<lcPiece>& Piece : Current->mPieces)
 		{
 			const lcPieceData* PieceData = Piece->mPieceData.Get();
+			const lcModel* Submodel = PieceData && PieceData->IsModel() ? PieceData->GetModel() : nullptr;
 
-			if (PieceData && PieceData->IsModel() && Visit(PieceData->GetModel()))
-				return true;
+			if (Submodel && Visited.insert(Submodel).second)
+				Models.push_back(Submodel);
 		}
+	}
 
-		return false;
-	};
-
-	return Visit(this);
+	return false;
 }
 
 void lcModel::DeleteModel()

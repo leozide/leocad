@@ -323,6 +323,77 @@ void lcMcpLargeTests::McpImportOrder()
 	QCoreApplication::processEvents();
 }
 
+// Models that each use the next one, the last one has a brick.
+static QByteArray lcMcpMakeNestedModels(int Count, bool SubmodelsFirst)
+{
+	QByteArray LDraw;
+
+	for (int Line = 0; Line < Count; Line++)
+	{
+		const int Index = SubmodelsFirst ? Count - 1 - Line : Line;
+		const QByteArray Reference = Index == Count - 1 ? QByteArray("3001.dat") : 'n' + QByteArray::number(Index + 1) + ".ldr";
+
+		LDraw += "0 FILE n" + QByteArray::number(Index) + ".ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 " + Reference + '\n';
+	}
+
+	return LDraw;
+}
+
+void lcMcpLargeTests::McpNestedModels()
+{
+	for (bool SubmodelsFirst : { false, true })
+	{
+		lcMcpTestWindow Test;
+		QVERIFY(Test.Load("0 FILE main.ldr\n"));
+		QVERIFY(lcMcpWriteFile(Test.FilePath("good.mpd"), lcMcpMakeNestedModels(250, SubmodelsFirst)));
+		QVERIFY(lcMcpWriteFile(Test.FilePath("bad.mpd"), lcMcpMakeNestedModels(251, SubmodelsFirst)));
+
+		MCP_ERROR(Test.Call("import_models", { { "path", Test.FilePath("bad.mpd") } }), "levels of submodels, there can't be more than 250. Nothing was imported.");
+		QCOMPARE(gApplication->mProject->GetModels().size(), size_t(1));
+		QVERIFY(!gApplication->mProject->IsModified());
+
+		MCP_VERIFY(Test.Call("import_models", { { "path", Test.FilePath("good.mpd") } }));
+		QCOMPARE(Test.Call("get_model", { { "model", "n0.ldr" }, { "summary", true } }).Data.toObject()["total_parts"].toInt(), 1);
+
+		// Neither above nor below the other ones.
+		const QString Line = "1 4 0 0 0 1 0 0 0 1 0 0 0 1 ";
+		MCP_ERROR(Test.Call("put_model", { { "name", "above.ldr" }, { "ldraw", Line + "n0.ldr" } }), "levels of submodels");
+		MCP_VERIFY(Test.Call("put_model", { { "name", "below.ldr" }, { "ldraw", Line + "3001.dat" } }));
+		MCP_ERROR(Test.Call("put_model", { { "name", "n249.ldr" }, { "ldraw", Line + "below.ldr" }, { "replace", true } }), "levels of submodels");
+		MCP_VERIFY(Test.Call("put_model", { { "name", "n248.ldr" }, { "ldraw", Line + "below.ldr" }, { "replace", true } }));
+		QCOMPARE(gApplication->mProject->GetModels().size(), size_t(252));
+
+		MCP_VERIFY(Test.Call("save_project", { { "path", Test.FilePath("saved.mpd") } }));
+		MCP_ERROR(Test.Call("open_project", { { "path", Test.FilePath("bad.mpd") } }), "There are more than 250 levels of submodels.");
+		QCOMPARE(gApplication->mProject->GetModels().size(), size_t(252));
+		MCP_VERIFY(Test.Call("open_project", { { "path", Test.FilePath("good.mpd") } }));
+		QCOMPARE(Test.Call("get_model", { { "summary", true } }).Data.toObject()["total_parts"].toInt(), 1);
+	}
+}
+
+void lcMcpLargeTests::McpNestedModelsCrash_data()
+{
+	QTest::addColumn<QString>("Tool");
+	QTest::addColumn<bool>("SubmodelsFirst");
+
+	QTest::newRow("import") << "import_models" << false;
+	QTest::newRow("import, submodels first") << "import_models" << true;
+	QTest::newRow("open") << "open_project" << false;
+	QTest::newRow("open, submodels first") << "open_project" << true;
+}
+
+void lcMcpLargeTests::McpNestedModelsCrash()
+{
+	QFETCH(QString, Tool);
+	QFETCH(bool, SubmodelsFirst);
+
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load("0 FILE main.ldr\n"));
+	QVERIFY(lcMcpWriteFile(Test.FilePath("deep.mpd"), lcMcpMakeNestedModels(100000, SubmodelsFirst)));
+	MCP_ERROR(Test.Call(Tool.toLatin1().constData(), { { "path", Test.FilePath("deep.mpd") } }), "levels of submodels");
+	QCOMPARE(gApplication->mProject->GetModels().size(), size_t(1));
+}
+
 void lcMcpLargeTests::McpOutOfMemory()
 {
 	class lcMemoryCommands : public lcMcpCommands

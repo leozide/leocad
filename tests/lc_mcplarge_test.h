@@ -17,5 +17,8 @@ private slots:
 	void McpImportErrors();
 	void McpImportPaths();
 	void McpImportOrder();
+	void McpNestedModels();
+	void McpNestedModelsCrash_data();
+	void McpNestedModelsCrash();
 	void McpOutOfMemory();
 };

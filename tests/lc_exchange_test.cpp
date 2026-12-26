@@ -905,8 +905,21 @@ public:
 		if (getrlimit(RLIMIT_AS, &mOldLimit) || !File.open(QIODevice::ReadOnly))
 			return;
 
+		// The memory that earlier tests used can be free but still belong to the process, so take it first.
+		constexpr size_t BlockSize = 8 * 1024 * 1024;
+		const quint64 UsedSize = File.readAll().split(' ').first().toULongLong() * static_cast<quint64>(sysconf(_SC_PAGESIZE));
 		rlimit Limit = mOldLimit;
-		Limit.rlim_cur = File.readAll().split(' ').first().toULongLong() * static_cast<quint64>(sysconf(_SC_PAGESIZE)) + Size;
+
+		mBlocks.reserve(100000);
+		Limit.rlim_cur = UsedSize + BlockSize / 2;
+
+		if (setrlimit(RLIMIT_AS, &Limit))
+			return;
+
+		while (void* Block = mBlocks.size() < mBlocks.capacity() ? malloc(BlockSize) : nullptr)
+			mBlocks.push_back(Block);
+
+		Limit.rlim_cur = UsedSize + Size;
 		mValid = setrlimit(RLIMIT_AS, &Limit) == 0;
 #else
 		Q_UNUSED(Size);
@@ -916,8 +929,11 @@ public:
 	~lcExchangeMemoryLimit()
 	{
 #if defined(Q_OS_LINUX) && !defined(__SANITIZE_ADDRESS__)
-		if (mValid)
+		if (mOldLimit.rlim_max)
 			setrlimit(RLIMIT_AS, &mOldLimit);
+
+		for (void* Block : mBlocks)
+			free(Block);
 #endif
 	}
 
@@ -933,6 +949,7 @@ protected:
 	bool mValid = false;
 #if defined(Q_OS_LINUX) && !defined(__SANITIZE_ADDRESS__)
 	rlimit mOldLimit = {};
+	std::vector<void*> mBlocks;
 #endif
 };
 
@@ -965,6 +982,43 @@ void lcExchangeTests::ZipFileMemory()
 	QVERIFY(!Extracted);
 	QVERIFY2(Error.contains("not enough memory"), qPrintable(Error));
 	QVERIFY(ZipFile.ExtractFile(quint32(0), File));
+}
+
+// A file that needs more memory than there is doesn't stop the program, and the project can be used for another file.
+void lcExchangeTests::StudioMemory()
+{
+	lcExchangeTestProject Test;
+	QVERIFY(Test.Load(""));
+
+	const QString LargeName = Test.Directory.filePath("large.io"), SmallName = Test.Directory.filePath("small.io");
+	const QByteArray Part = lcExchangeLine(4, "3001.dat");
+
+	for (const auto& [FileName, Text] : { std::make_pair(LargeName, QByteArray(100 * 1024 * 1024, ' ') + Part), std::make_pair(SmallName, Part) })
+	{
+		QFile File(FileName);
+		const QByteArray Archive = lcCreateTestArchiveFiles({ lcTestArchiveFile{ "model.ldr", Text, true } });
+
+		QVERIFY(File.open(QIODevice::WriteOnly) && File.write(Archive) == Archive.size());
+	}
+
+	Project Studio;
+	lcResult<void> Result;
+
+	// The file fits, but not the text for the project.
+	{
+		const lcExchangeMemoryLimit Limit(150 * 1024 * 1024);
+
+		if (!Limit.IsValid())
+			QSKIP("The memory can't be limited on this system.");
+
+		Result = Studio.Load(LargeName);
+	}
+
+	QVERIFY(!Result);
+	QVERIFY2(Result.error().contains(LargeName) && Result.error().contains("not enough memory"), qPrintable(Result.error()));
+
+	QVERIFY(Studio.Load(SmallName));
+	QCOMPARE(static_cast<int>(Studio.GetMainModel()->GetPieces().size()), 1);
 }
 
 // Commands are found with any number of spaces and with all kinds that LeoCAD knows.

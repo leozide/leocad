@@ -253,6 +253,7 @@ private:
 	static QString MakeUniqueExportIdentifier(const QString& BaseName, std::set<QString>& UsedNames, const QString& ReservedSuffix);
 
 protected:
+	lcResult<void> ReadStudioFile(const QString& FileName);
 	static bool CanShareMergePieceData(const lcPieceData* Existing, const lcPieceData* Incoming);
 	QString GetExportFileName(const QString& FileName, const QString& DefaultExtension, const QString& DialogTitle, const QString& DialogFilter) const;
 

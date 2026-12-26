@@ -2238,8 +2238,21 @@ bool Project::ImportLDD(const QString& FileName)
 	return true;
 }
 
-// The project has no file name, so that it can't be saved as an LDraw file with the name of the original.
 lcResult<void> Project::ImportStudio(const QString& FileName)
+{
+	try
+	{
+		return ReadStudioFile(FileName);
+	}
+	catch (const std::bad_alloc&)
+	{
+		// Everything that was needed to read the file is free again, and the caller doesn't use this project.
+		return lcUnexpected(tr("Error loading file '%1':\n%2").arg(FileName, tr("There is not enough memory for this file.")));
+	}
+}
+
+// The project has no file name, so that it can't be saved as an LDraw file with the name of the original.
+lcResult<void> Project::ReadStudioFile(const QString& FileName)
 {
 	lcResult<lcStudioDocument> Document = lcReadStudioFile(FileName);
 

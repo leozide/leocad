@@ -5,6 +5,7 @@
 #include "lc_bricklink.h"
 #include "lc_colors.h"
 #include "lc_file.h"
+#include "lc_mcphelpers.h"
 #include "lc_model.h"
 #include "lc_piecedata.h"
 #include "piece.h"
@@ -60,6 +61,11 @@ static QByteArray lcReadExchangeFile(const QString& FileName)
 // A project that uses the parts of a library of the test.
 struct lcExchangeTestProject
 {
+	~lcExchangeTestProject()
+	{
+		gApplication->mProject = PreviousProject;
+	}
+
 	bool Load(const QByteArray& LDraw, const std::map<QByteArray, QByteArray>& Files = lcMakeExchangeLibrary())
 	{
 		const QString FileName = Directory.filePath("model.mpd");
@@ -75,7 +81,13 @@ struct lcExchangeTestProject
 		File.close();
 		Current = std::make_unique<Project>();
 
-		return Current->Load(FileName).has_value();
+		if (!Current->Load(FileName))
+			return false;
+
+		gApplication->mProject = Current.get();
+		Current->SetActiveModel(0, false);
+
+		return true;
 	}
 
 	QByteArray Export()
@@ -85,9 +97,16 @@ struct lcExchangeTestProject
 		return Current->ExportBrickLink(FileName) ? lcReadExchangeFile(FileName) : QByteArray();
 	}
 
+	lcMcpToolResult Call(const char* Name, const QJsonObject& Arguments)
+	{
+		return Commands.CallTool(Name, Arguments);
+	}
+
 	lcTestLibrary Library;
 	QTemporaryDir Directory;
+	Project* PreviousProject = gApplication->mProject;
 	std::unique_ptr<Project> Current;
+	lcMcpCommands Commands;
 };
 
 void lcExchangeTests::BrickLinkExportParts()
@@ -354,6 +373,110 @@ void lcExchangeTests::BrickLinkCheckOrdinaryModel()
 	QVERIFY(!Report.HasWarnings());
 	QCOMPARE(static_cast<int>(Report.Items.size()), 3);
 	QCOMPARE(Report.Unconfirmed, 2);
+}
+
+void lcExchangeTests::BrickLinkTools()
+{
+	lcExchangeTestProject Test;
+
+	QVERIFY(Test.Load("0 FILE main.ldr\n" +
+		lcExchangeLine(4, "3001.dat") + lcExchangeLine(353, "3001.dat") + lcExchangeLine(353, "wall.ldr") + lcExchangeLine(1, "missing.dat") + lcExchangeLine(2, "drawn.ldr") +
+		"0 FILE wall.ldr\n" + lcExchangeLine(16, "3001.dat") +
+		"0 FILE drawn.ldr\n4 16 -10 0 -10 10 0 -10 10 0 10 -10 0 10\n"));
+
+	const std::vector<std::unique_ptr<lcPiece>>& Pieces = Test.Current->GetMainModel()->GetPieces();
+	const auto GetIds = [&Pieces](size_t Index) { return QJsonArray{ static_cast<double>(Pieces[Index]->GetId()) }; };
+
+	QVERIFY(!Test.Call("get_parts_list", {}).Data.toObject().contains("wanted_list"));
+
+	const lcMcpToolResult Checked = Test.Call("get_parts_list", { { "check", true } });
+	QVERIFY2(Checked.Ok, qPrintable(Checked.Text));
+
+	const QJsonObject WantedList = Checked.Data.toObject()["wanted_list"].toObject();
+	const QJsonArray Issues = WantedList["issues"].toArray();
+
+	QCOMPARE(WantedList["lots"].toInt(), 2);
+	QCOMPARE(WantedList["unconfirmed_ids"].toInt(), 2);
+	QCOMPARE(WantedList["color_history_checked"], QJsonValue(false));
+	QCOMPARE(WantedList["issue_count"].toInt(), 3);
+	QCOMPARE(Issues.size(), 3);
+	QCOMPARE(Issues[0].toObject()["type"].toString(), QString("missing_part"));
+	QCOMPARE(Issues[0].toObject()["level"].toString(), QString("error"));
+	QCOMPARE(Issues[0].toObject()["pieces"].toArray(), GetIds(3));
+	QCOMPARE(Issues[1].toObject()["type"].toString(), QString("custom_part"));
+	QCOMPARE(Issues[1].toObject()["part"].toString(), QString("drawn.ldr"));
+	QCOMPARE(Issues[2].toObject()["type"].toString(), QString("no_color"));
+	QCOMPARE(Issues[2].toObject()["level"].toString(), QString("warning"));
+	QCOMPARE(Issues[2].toObject()["color"].toInt(), 353);
+	QCOMPARE(Issues[2].toObject()["count"].toInt(), 2);
+	QCOMPARE(Issues[2].toObject()["pieces"].toArray(), GetIds(1));
+	QCOMPARE(Issues[2].toObject()["submodels"].toArray(), GetIds(2));
+	QVERIFY2(Checked.Text.contains("warning no_color: 3001.dat | 353 "), qPrintable(Checked.Text));
+	MCP_ERROR(Test.Call("get_parts_list", { { "check", true }, { "step", 1 } }), "leave out step");
+}
+
+// The export only works with a window, which uses the built-in library.
+void lcExchangeTests::BrickLinkExportTool()
+{
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load(lcExchangeLine(4, "3001.dat") + lcExchangeLine(353, "3001.dat") + lcExchangeLine(4, "missing.dat")));
+
+	const QString FileName = Test.FilePath("list.xml");
+	const QJsonObject Arguments{ { "format", "bricklink" }, { "path", FileName } };
+	const lcMcpToolResult Exported = Test.Call("export", Arguments);
+
+	// The file only has the parts that can be ordered, and the result says what is wrong with it.
+	QVERIFY2(Exported.Ok, qPrintable(Exported.Text));
+	QCOMPARE(Exported.Data.toObject()["files"].toArray(), QJsonArray{ FileName });
+	QCOMPARE(Exported.Data.toObject()["wanted_list"], Test.Call("get_parts_list", { { "check", true } }).Data.toObject()["wanted_list"]);
+	QCOMPARE(Exported.Data.toObject()["wanted_list"].toObject()["issue_count"].toInt(), 2);
+	lcCompareWantedLists(lcReadExchangeFile(FileName), "<INVENTORY>\n" + lcMakeWantedItem("3001", 1, 0) + lcMakeWantedItem("3001", 1, 5) + "</INVENTORY>\n");
+
+	MCP_ERROR(Test.Call("export", Arguments), "already exists");
+	MCP_ERROR(Test.Call("export", { { "format", "bricklink" }, { "path", Test.FilePath("list.bricklink") } }), "must have the extension .xml");
+	MCP_ERROR(Test.Call("export", { { "format", "bricklink" }, { "path", "list.xml" } }), "not an absolute path");
+
+	QJsonObject Overwrite = Arguments;
+	Overwrite["overwrite"] = true;
+	MCP_VERIFY(Test.Call("export", Overwrite));
+
+	// The file that exists stays if there is nothing to write.
+	const QByteArray Contents = lcReadExchangeFile(FileName);
+	MCP_VERIFY(Test.Edit({ QJsonObject{ { "op", "remove" }, { "pieces", QJsonArray{ Test.GetIds()[0], Test.GetIds()[1] } } } }));
+	MCP_ERROR(Test.Call("export", Overwrite), "Nothing to export");
+	QVERIFY(!Contents.isEmpty());
+	QCOMPARE(lcReadExchangeFile(FileName), Contents);
+}
+
+// Models with many different problems don't fill the memory of a client.
+void lcExchangeTests::BrickLinkToolsLimits()
+{
+	std::map<QByteArray, QByteArray> Files = lcMakeExchangeLibrary();
+	QByteArray LDraw;
+
+	for (int PartIndex = 0; PartIndex < LC_MCP_MAX_ISSUES + 1; PartIndex++)
+	{
+		const QByteArray Name = 'u' + QByteArray::number(1000 + PartIndex) + ".dat";
+
+		Files["parts/" + Name] = lcMakeExchangePart("Part");
+
+		for (int PieceIndex = 0; PieceIndex < (PartIndex ? 1 : LC_MCP_MAX_ISSUE_PIECES + 1); PieceIndex++)
+			LDraw += lcExchangeLine(4, Name);
+	}
+
+	lcExchangeTestProject Test;
+	QVERIFY(Test.Load(LDraw, Files));
+
+	const lcMcpToolResult Result = Test.Call("get_parts_list", { { "check", true } });
+	const QJsonObject WantedList = Result.Data.toObject()["wanted_list"].toObject();
+	const QJsonArray Issues = WantedList["issues"].toArray();
+
+	QCOMPARE(WantedList["issue_count"].toInt(), LC_MCP_MAX_ISSUES + 1);
+	QCOMPARE(Issues.size(), LC_MCP_MAX_ISSUES);
+	QCOMPARE(Issues[0].toObject()["pieces"].toArray().size(), LC_MCP_MAX_ISSUE_PIECES);
+	QCOMPARE(Issues[0].toObject()["pieces_count"].toInt(), LC_MCP_MAX_ISSUE_PIECES + 1);
+	QVERIFY(!Issues[1].toObject().contains("pieces_count"));
+	QVERIFY(Result.Text.contains(" and 1 more"));
 }
 
 void lcExchangeTests::BrickLinkExportEmpty()

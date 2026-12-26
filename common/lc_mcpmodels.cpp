@@ -16,7 +16,7 @@ constexpr int LC_MCP_MAX_TREE_ENTRIES = 1000;
 constexpr qsizetype LC_MCP_MAX_LDRAW_SIZE = 4 * 1024 * 1024;
 
 // Returns a value that is accepted by lcMcpParseColor().
-static QJsonValue lcMcpColorToJson(quint32 Code)
+QJsonValue lcMcpColorToJson(quint32 Code)
 {
 	if (!lcIsDirectColor(Code))
 		return static_cast<double>(Code);
@@ -24,7 +24,7 @@ static QJsonValue lcMcpColorToJson(quint32 Code)
 	return QString::fromLatin1("#%1").arg(QString::number(Code & 0x00ffffff, 16).toUpper(), 6, QLatin1Char('0'));
 }
 
-static QString lcMcpColorToText(quint32 Code)
+QString lcMcpColorToText(quint32 Code)
 {
 	return lcIsDirectColor(Code) ? lcMcpColorToJson(Code).toString() : QString::number(Code);
 }
@@ -437,10 +437,14 @@ lcMcpToolResult lcMcpCommands::GetPartsList(const QJsonObject& Arguments)
 
 	const lcModel* Model = ModelResult.value();
 	const lcStep Step = static_cast<lcStep>(Arguments.value(QLatin1String("step")).toDouble(0.0));
+	const bool Check = Arguments.value(QLatin1String("check")).toBool();
 	const QString StepError = lcMcpCheckStep(Model, Step);
 
 	if (!StepError.isEmpty())
 		return lcMcpToolResult::Error(StepError);
+
+	if (Step && Check)
+		return lcMcpToolResult::Error(QLatin1String("check only works for a complete model, leave out step."));
 
 	lcPartsList PartsList;
 
@@ -467,6 +471,9 @@ lcMcpToolResult lcMcpCommands::GetPartsList(const QJsonObject& Arguments)
 		Text += QString::fromLatin1("Parts: %1\n").arg(QString::number(Total, 'f', 0));
 
 	lcMcpAddParts(PartsList, Text, Data);
+
+	if (Check)
+		lcMcpAddWantedList(lcCheckBrickLink(Model), Text, Data);
 
 	return lcMcpToolResult::Success(Text, Data);
 }

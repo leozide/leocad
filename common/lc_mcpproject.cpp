@@ -213,6 +213,8 @@ lcMcpToolResult lcMcpCommands::Export(const QJsonObject& Arguments)
 
 	if (Format == QLatin1String("ldr"))
 		Extensions.append(QLatin1String("mpd"));
+	else if (Format == QLatin1String("bricklink"))
+		Extensions = QStringList{ QLatin1String("xml") };
 
 	QString PathError = lcMcpCheckOutputPath(Path, Extensions, Overwrite);
 
@@ -238,6 +240,7 @@ lcMcpToolResult lcMcpCommands::Export(const QJsonObject& Arguments)
 
 	const QString ExportPath = lcMcpResolveLinks(Path);
 	lcResult<void> ExportResult;
+	std::optional<lcBrickLinkReport> WantedList;
 
 	if (Format == QLatin1String("obj"))
 		ExportResult = CurrentProject->ExportWavefront(ExportPath);
@@ -247,6 +250,11 @@ lcMcpToolResult lcMcpCommands::Export(const QJsonObject& Arguments)
 		ExportResult = CurrentProject->ExportCSV(ExportPath);
 	else if (Format == QLatin1String("pov"))
 		ExportResult = CurrentProject->ExportPOVRay(ExportPath);
+	else if (Format == QLatin1String("bricklink"))
+	{
+		WantedList = lcCheckBrickLink(CurrentProject->GetMainModel());
+		ExportResult = lcSaveBrickLinkXml(ExportPath, WantedList->Items);
+	}
 	else
 		ExportResult = CurrentProject->ExportModel(ExportPath, CurrentProject->GetMainModel());
 
@@ -255,5 +263,11 @@ lcMcpToolResult lcMcpCommands::Export(const QJsonObject& Arguments)
 
 	const QString ModelName = CurrentProject->GetMainModel()->GetFileName();
 
-	return lcMcpToolResult::Success(QString::fromLatin1("Exported %1 to %2\n").arg(ModelName, Files.join(QLatin1String(" and "))), QJsonObject{ { "model", ModelName }, { "files", QJsonArray::fromStringList(Files) } });
+	QString Text = QString::fromLatin1("Exported %1 to %2\n").arg(ModelName, Files.join(QLatin1String(" and ")));
+	QJsonObject Data{ { "model", ModelName }, { "files", QJsonArray::fromStringList(Files) } };
+
+	if (WantedList)
+		lcMcpAddWantedList(WantedList.value(), Text, Data);
+
+	return lcMcpToolResult::Success(Text, Data);
 }

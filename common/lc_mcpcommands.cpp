@@ -29,6 +29,15 @@ static QJsonObject lcMcpMakeSchema(const QJsonObject& Properties, const QJsonArr
 
 lcMcpCommands::lcMcpCommands()
 {
+	const auto Describe = [](QJsonObject Property, const QString& Description)
+	{
+		Property.insert(QLatin1String("description"), Description);
+
+		return Property;
+	};
+
+	const QJsonObject BooleanProperty{ { "type", "boolean" } };
+
 	const QJsonObject ModelProperty{ { "type", "string" }, { "maxLength", 255 }, { "description", "Name of a model in the project, see list_models. Default: the active model." } };
 	const double MaxStep = LC_STEP_MAX - 1; // The tools also compare it with the last step of the model.
 
@@ -84,10 +93,11 @@ lcMcpCommands::lcMcpCommands()
 		false, false, &lcMcpCommands::GetLDraw });
 
 	mCommands.push_back(lcMcpCommand{ "get_parts_list", "Get parts list",
-		"Count the parts that are needed to build a model by part and color, including the parts in its submodels.",
+		"Count the parts that are needed to build a model by part and color, including the parts in its submodels. With check it also finds the ones that can't be ordered at BrickLink as they are.",
 		lcMcpMakeSchema(QJsonObject{
 			{ "model", ModelProperty },
-			{ "step", QJsonObject{ { "type", "integer" }, { "minimum", 1 }, { "maximum", MaxStep }, { "description", "Only count the pieces that are added in this step, with each submodel counted as one part." } } }
+			{ "step", QJsonObject{ { "type", "integer" }, { "minimum", 1 }, { "maximum", MaxStep }, { "description", "Only count the pieces that are added in this step, with each submodel counted as one part." } } },
+			{ "check", Describe(BooleanProperty, "Also return wanted_list, which has the problems that the parts have in a BrickLink Wanted List: parts that are missing or drawn in the project, parts and colors without a known BrickLink number, and single pieces of a part. Default: false.") }
 		}),
 		false, false, &lcMcpCommands::GetPartsList });
 
@@ -122,14 +132,6 @@ lcMcpCommands::lcMcpCommands()
 	const QString OverwriteDescription = QLatin1String("Must be true to replace a file that already exists. Default: false.");
 	const QJsonObject PathProperty{ { "type", "string" }, { "maxLength", LC_MAXPATH } };
 
-	const auto Describe = [](QJsonObject Property, const QString& Description)
-	{
-		Property.insert(QLatin1String("description"), Description);
-
-		return Property;
-	};
-
-	const QJsonObject BooleanProperty{ { "type", "boolean" } };
 	const QJsonObject StepProperty{ { "type", "integer" }, { "minimum", 1 }, { "maximum", MaxStep } };
 	const QJsonObject VectorProperty{ { "type", "array" }, { "items", QJsonObject{ { "type", "number" } } }, { "maxItems", 3 } };
 	const QJsonObject MatrixProperty{ { "type", "array" }, { "items", QJsonObject{ { "type", "number" } } }, { "maxItems", 9 } };
@@ -176,8 +178,8 @@ lcMcpCommands::lcMcpCommands()
 	mCommands.push_back(lcMcpCommand{ "export", "Export",
 		"Export the main model of the project, which is the first one in list_models, with all its submodels to a file. The project itself is still saved with save_project.",
 		lcMcpMakeSchema(QJsonObject{
-			{ "format", QJsonObject{ { "type", "string" }, { "enum", QJsonArray{ "obj", "dae", "csv", "pov", "ldr" } }, { "description", "obj: Wavefront, also writes a .mtl file next to it. dae: COLLADA. csv: parts list. pov: POV-Ray. ldr: a copy as an LDraw file." } } },
-			{ "path", Describe(PathProperty, "Absolute path of the file, in an existing directory. The extension must match the format, ldr also accepts .mpd.") },
+			{ "format", QJsonObject{ { "type", "string" }, { "enum", QJsonArray{ "obj", "dae", "csv", "pov", "ldr", "bricklink" } }, { "description", "obj: Wavefront, also writes a .mtl file next to it. dae: COLLADA. csv: parts list. pov: POV-Ray. ldr: a copy as an LDraw file. bricklink: a Wanted List as .xml for BrickLink, the result has the same wanted_list as get_parts_list with check; tell the user what is in it." } } },
+			{ "path", Describe(PathProperty, "Absolute path of the file, in an existing directory. The extension must match the format, ldr also accepts .mpd, and bricklink needs .xml.") },
 			{ "overwrite", Describe(BooleanProperty, OverwriteDescription) }
 		}, QJsonArray{ "format", "path" }),
 		true, true, &lcMcpCommands::Export });

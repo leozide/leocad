@@ -1,6 +1,7 @@
 #pragma once
 
 #include "lc_mcpcommands.h"
+#include "lc_bricklink.h"
 #include "lc_model.h"
 #include "piece.h"
 
@@ -15,6 +16,8 @@ constexpr int LC_MCP_CONNECTORS_MAX_LIMIT = 1000;
 constexpr int LC_MCP_MAX_NEW_STEPS = 10000; // Number of steps that a single call can add after the last one.
 constexpr double LC_MCP_MAX_POSITION = 10000000.0; // There is no useful precision left in larger numbers.
 constexpr double LC_MCP_MAX_SCALE = 10000.0;
+constexpr int LC_MCP_MAX_ISSUES = 100;
+constexpr int LC_MCP_MAX_ISSUE_PIECES = 20;
 constexpr int LC_MCP_SNAPSHOT_DEFAULT_WIDTH = 800;
 constexpr int LC_MCP_SNAPSHOT_DEFAULT_HEIGHT = 600;
 constexpr int LC_MCP_SNAPSHOT_EDGE_PIXELS = 25; // Edge lines cover the colors of a model if it has fewer pixels for each part.
@@ -46,6 +49,10 @@ QString lcMcpFloatsToText(const std::array<float, Size>& Values, int Precision)
 
 bool lcMcpIsSingular(const lcMatrix33& Matrix);
 QString lcMcpNormalizeColorName(const QString& Name);
+
+// Direct colors are returned as #RRGGBB, other ones as their code.
+QJsonValue lcMcpColorToJson(quint32 Code);
+QString lcMcpColorToText(quint32 Code);
 lcModel* lcMcpGetPieceDataModel(const lcPieceData* PieceData);
 QStringList lcMcpGetModelExtensions();
 
@@ -69,6 +76,7 @@ std::set<QString> lcMcpGetMissingPieces(const lcModel* Model);
 // These add the same information to the text and to the data of a result.
 void lcMcpAddBoundingBox(const lcBoundingBox& Box, QString& Text, QJsonObject& Data);
 QJsonArray lcMcpAddModels(const Project* CurrentProject, QString& Text);
+void lcMcpAddWantedList(const lcBrickLinkReport& Report, QString& Text, QJsonObject& Data);
 void lcMcpAddWarnings(const QStringList& Warnings, QString& Text, QJsonObject& Data);
 
 // Updates the parts of the interface that a change to a model leaves out if the model isn't the one that the user is looking at.

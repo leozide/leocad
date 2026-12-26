@@ -1,0 +1,102 @@
+#include "lc_global.h"
+#include "lc_mcpcommands.h"
+#include "lc_mcphelpers.h"
+#include "lc_bricklink.h"
+#include "lc_colors.h"
+#include "lc_piecedata.h"
+
+static std::pair<QString, QString> lcMcpGetIssueText(lcBrickLinkIssueType Type)
+{
+	switch (Type)
+	{
+	case lcBrickLinkIssueType::MissingPart:
+		return { QLatin1String("missing_part"), QLatin1String("Not in the list, because the parts library doesn't have this part") };
+
+	case lcBrickLinkIssueType::CustomPart:
+		return { QLatin1String("custom_part"), QLatin1String("Not in the list, because this part is drawn in the project") };
+
+	case lcBrickLinkIssueType::NoNumber:
+		return { QLatin1String("no_number"), QLatin1String("Probably has another number at BrickLink that LeoCAD doesn't know") };
+
+	case lcBrickLinkIssueType::HelperPart:
+		return { QLatin1String("helper_part"), QLatin1String("Only a piece of another part, BrickLink may only have the complete one") };
+
+	case lcBrickLinkIssueType::OtherBrand:
+		return { QLatin1String("other_brand"), QLatin1String("Not made by LEGO") };
+
+	case lcBrickLinkIssueType::NoColor:
+		return { QLatin1String("no_color"), QLatin1String("In the list without a color, because LeoCAD doesn't know its number at BrickLink") };
+
+	case lcBrickLinkIssueType::ColorUnknown:
+		return { QLatin1String("color_unknown"), QLatin1String("Not in any known set in this color") };
+
+	case lcBrickLinkIssueType::Sticker:
+	case lcBrickLinkIssueType::Count:
+		break;
+	}
+
+	return { QLatin1String("sticker"), QLatin1String("In the list as the complete sheet of stickers, without a color") };
+}
+
+void lcMcpAddWantedList(const lcBrickLinkReport& Report, QString& Text, QJsonObject& Data)
+{
+	const char* const Levels[] = { "error", "warning", "info" };
+	const size_t Count = std::min(Report.Issues.size(), static_cast<size_t>(LC_MCP_MAX_ISSUES));
+	QJsonArray Issues;
+
+	Text += QString::fromLatin1("\nBrickLink Wanted List: %1 lots, %2 of them with the LDraw number because nothing says that BrickLink has another one, which is normal for ordinary parts\n")
+		.arg(QString::number(Report.Items.size()), QString::number(Report.Unconfirmed));
+	Text += Report.Issues.empty() ? QString::fromLatin1("Issues: none\n") : QString::fromLatin1("Issues, %1 of %2:\n").arg(QString::number(Count), QString::number(Report.Issues.size()));
+
+	for (size_t Index = 0; Index < Count; Index++)
+	{
+		const lcBrickLinkIssue& Issue = Report.Issues[Index];
+		const lcColor& Color = gColorList[Issue.ColorIndex];
+		const QString Part = QString::fromLatin1(Issue.PieceData->mFileName);
+		const QString ColorName = QString::fromLatin1(Color.Name);
+		const QString Level = QLatin1String(Levels[static_cast<int>(lcGetBrickLinkIssueLevel(Issue.Type))]);
+		const auto [Name, Description] = lcMcpGetIssueText(Issue.Type);
+
+		QJsonObject Object{ { "type", Name }, { "level", Level }, { "part", Part }, { "color", lcMcpColorToJson(Color.Code) }, { "color_name", ColorName }, { "count", Issue.Count } };
+
+		Text += QString::fromLatin1("- %1 %2: %3 | %4 %5 | %6 parts").arg(Level, Name, Part, lcMcpColorToText(Color.Code), ColorName, QString::number(Issue.Count));
+
+		const auto AddIds = [&Text, &Object](const char* Key, const char* Label, const std::vector<lcObjectId>& Ids)
+		{
+			if (Ids.empty())
+				return;
+
+			QJsonArray Array;
+			QStringList List;
+
+			for (size_t IdIndex = 0; IdIndex < std::min(Ids.size(), static_cast<size_t>(LC_MCP_MAX_ISSUE_PIECES)); IdIndex++)
+			{
+				Array.append(static_cast<double>(Ids[IdIndex]));
+				List.append(QString::number(static_cast<uint32_t>(Ids[IdIndex])));
+			}
+
+			Object.insert(QLatin1String(Key), Array);
+			Text += QLatin1String(Label) + List.join(QLatin1String(", "));
+
+			if (static_cast<size_t>(Array.size()) == Ids.size())
+				return;
+
+			Object.insert(QLatin1String(Key) + QLatin1String("_count"), static_cast<double>(Ids.size()));
+			Text += QString::fromLatin1(" and %1 more").arg(Ids.size() - Array.size());
+		};
+
+		AddIds("pieces", " | pieces ", Issue.Pieces);
+		AddIds("submodels", " | in the submodels ", Issue.Submodels);
+
+		Text += QLatin1String(" | ") + Description + QLatin1Char('\n');
+		Issues.append(Object);
+	}
+
+	Data.insert(QLatin1String("wanted_list"), QJsonObject{
+		{ "lots", static_cast<double>(Report.Items.size()) },
+		{ "unconfirmed_ids", Report.Unconfirmed },
+		{ "color_history_checked", false },
+		{ "issues", Issues },
+		{ "issue_count", static_cast<double>(Report.Issues.size()) }
+	});
+}

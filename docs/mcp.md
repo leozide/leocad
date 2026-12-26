@@ -123,14 +123,14 @@ of a `library.bin` to `args`, or set the `LEOCAD_LIB` environment variable.
 | `list_models` | The models in the project. | |
 | `get_model` | The pieces in a model, or a summary of a large one. | |
 | `get_ldraw` | A model as LDraw text. | |
-| `get_parts_list` | Number of parts needed by part and color. | |
+| `get_parts_list` | Number of parts needed by part and color, and with `check` what is wrong with a Wanted List of them. | |
 | `check_model` | Find overlapping and loose parts. | |
 | `list_connectors` | Where a piece or part can be connected: studs, holes, hinges, balls. | |
 | `get_snapshot` | A PNG picture of a model. | |
 | `new_project` | Close the project and create an empty one. | project |
 | `open_project` | Close the project and open a file. | project |
 | `save_project` | Save the project. | files |
-| `export` | Export to Wavefront, COLLADA, CSV, POV-Ray or LDraw. | files |
+| `export` | Export to Wavefront, COLLADA, CSV, POV-Ray, LDraw or a BrickLink Wanted List. | files |
 | `set_active_model` | Show another model of the project. | view |
 | `add_model` | Add an empty model, can't be undone. | model |
 | `put_model` | Create or replace a model from LDraw text, can't be undone. | model |
@@ -171,6 +171,27 @@ its operations fails.
   `exact` for a picture with all details, which can take minutes for a model with millions of parts.
 - Comments of other programs, such as `0 !GLOWBRICKS`, stay where they are in the model and can have any length.
 - [`tools/mcp/mpd_import.py`](../tools/mcp/README.md) sends a file of any size to LeoCAD, one model after the other.
+
+### Ordering the parts
+
+`export` with the format `bricklink` writes a Wanted List of the main model and its submodels that can be uploaded to BrickLink, see
+[exchange.md](exchange.md#ordering-the-parts-at-bricklink). Its result, and the one of `get_parts_list` with `check`, has a `wanted_list` with:
+
+- `lots`: the number of items in the list, `unconfirmed_ids` of them have the LDraw number because no data says that BrickLink has another one. This is normal for ordinary parts.
+- `issues`: the first 100 of `issue_count` problems, each with the `part`, its `color`, the `count` including submodels, and the first 20 ids of the `pieces` in the model
+  and of the `submodels` that have the part. `pieces_count` and `submodels_count` are there if there are more.
+
+The `type` says what is wrong. The ones with the `level` `error` are not in the list:
+
+- `missing_part` (error): the parts library doesn't have it.
+- `custom_part` (error): it's drawn in the project.
+- `no_number` (warning): probably has another number at BrickLink: a print, a sticker, or a part with a number that LDraw made up, such as `u9328`.
+- `helper_part` (warning): only a piece of another part, BrickLink may only have the complete one.
+- `other_brand` (warning): not made by LEGO.
+- `no_color` (warning): in the list without a color, because LeoCAD doesn't know its number at BrickLink. Use another color, see `list_colors`.
+- `sticker` (info): in the list as the complete sheet of stickers, without a color.
+
+Nothing checks if a part was ever made in its color, so `color_history_checked` is always `false`. No tool connects to BrickLink.
 
 ### Checking a model
 

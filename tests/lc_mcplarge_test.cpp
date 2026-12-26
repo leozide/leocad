@@ -291,6 +291,38 @@ void lcMcpLargeTests::McpImportPaths()
 	gApplication->mProject->SetActiveModel(0, true);
 }
 
+void lcMcpLargeTests::McpImportOrder()
+{
+	// The models use each other the other way around after the import, so one of them would contain itself if only the first one was replaced.
+	const QByteArray Matrix = " 0 0 0 1 0 0 0 1 0 0 0 1 ";
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load("0 FILE a.ldr\n1 4" + Matrix + "b.ldr\n0 FILE b.ldr\n1 4" + Matrix + "3001.dat\n1 4" + Matrix + "3001.dat\n0 FILE top.ldr\n1 4" + Matrix + "new2.ldr\n"));
+	QVERIFY(lcMcpWriteFile(Test.FilePath("order.mpd"), "0 FILE new1.ldr\n1 4" + Matrix + "b.ldr\n0 FILE new2.ldr\n1 4" + Matrix + "new1.ldr\n1 4" + Matrix + "a.ldr\n"
+		"0 FILE b.ldr\n1 4" + Matrix + "a.ldr\n1 4" + Matrix + "a.ldr\n0 FILE a.ldr\n1 4" + Matrix + "3001.dat\n"));
+
+	const lcMcpToolResult Result = Test.Call("import_models", { { "path", Test.FilePath("order.mpd") }, { "replace", true } });
+	QVERIFY2(Result.Ok, qPrintable(Result.Text));
+	QCOMPARE(Result.Data.toObject()["added"].toArray(), (QJsonArray{ "new1.ldr", "new2.ldr" }));
+	QCOMPARE(Result.Data.toObject()["replaced"].toArray(), (QJsonArray{ "b.ldr", "a.ldr" }));
+
+	QStringList Names;
+
+	for (const std::unique_ptr<lcModel>& Model : gApplication->mProject->GetModels())
+		Names.append(Model->GetFileName());
+
+	QCOMPARE(Names, (QStringList{ "a.ldr", "b.ldr", "top.ldr", "new1.ldr", "new2.ldr" }));
+
+	const auto GetPartCount = [&Test](const char* Name)
+	{
+		return Test.Call("get_model", { { "model", Name }, { "summary", true } }).Data.toObject()["total_parts"].toInt();
+	};
+
+	QCOMPARE(GetPartCount("a.ldr"), 1);
+	QCOMPARE(GetPartCount("b.ldr"), 2);
+	QCOMPARE(GetPartCount("top.ldr"), 3);
+	QCoreApplication::processEvents();
+}
+
 void lcMcpLargeTests::McpOutOfMemory()
 {
 	class lcMemoryCommands : public lcMcpCommands

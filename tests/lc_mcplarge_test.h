@@ -16,5 +16,6 @@ private slots:
 	void McpImportErrors_data();
 	void McpImportErrors();
 	void McpImportPaths();
+	void McpImportOrder();
 	void McpOutOfMemory();
 };

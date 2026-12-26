@@ -479,65 +479,186 @@ void Project::AllowProjectFile(const std::string& Name)
 	mBlockedFiles.erase(Name);
 }
 
-lcResult<lcModel*> Project::SetModelLDraw(const QString& Name, const QByteArray& LDraw)
+// Counts the levels of submodels, without recursion because there can be any number of them.
+class lcModelLevels
 {
-	const std::string PieceName = lcPiecesLibrary::NormalizePieceDataName(Name.toLatin1().constData());
-	const lcPieceData* ExistingPieceData = FindPieceData(PieceName);
-	lcModel* Existing = ExistingPieceData && ExistingPieceData->IsModel() ? ExistingPieceData->GetModel() : nullptr;
-	std::unique_ptr<lcModel> Model = std::make_unique<lcModel>(Existing ? Existing->GetFileName() : Name, this, mIsPreview);
-	QBuffer Buffer;
-
-	Buffer.setData(LDraw);
-	Buffer.open(QIODevice::ReadOnly);
-
-	mBlockFiles = true;
-	Model->LoadLDraw(Buffer, this);
-	mBlockFiles = false;
-
-	// These settings are the names of other files, so they don't come from the text.
-	Model->RestoreAssetSourceState(Existing ? Existing->GetAssetSourceState() : lcModelAssetSourceState{ {}, true });
-	Model->SetPOVRayIncludeFiles(Existing ? Existing->GetPOVRayOptions().HeaderIncludeFile : QString(), Existing ? Existing->GetPOVRayOptions().FooterIncludeFile : QString());
-
-	// The new model doesn't have a piece data yet, so look for the one that references to this name use.
-	if (const lcPieceData* PieceData = FindPieceData(PieceName))
+public:
+	// The replacements are used instead of the current models of these pieces.
+	explicit lcModelLevels(std::unordered_map<const lcPieceData*, const lcModel*> Replacements = {})
+		: mReplacements(std::move(Replacements))
 	{
-		std::unordered_set<const lcModel*> Visited;
-		const std::function<bool(const lcModel*)> UsesPieceData = [PieceData, &Visited, &UsesPieceData](const lcModel* Current)
-		{
-			if (!Current || !Visited.insert(Current).second)
-				return false;
-
-			for (const std::unique_ptr<lcPiece>& Piece : Current->GetPieces())
-				if (Piece->mPieceData == PieceData || (Piece->mPieceData->IsModel() && UsesPieceData(Piece->mPieceData->GetModel())))
-					return true;
-
-			return false;
-		};
-
-		if (UsesPieceData(Model.get()))
-			return lcUnexpected(tr("Model '%1' can't contain itself, directly or in one of its submodels.").arg(Name));
 	}
 
-	if (Existing)
-		Existing->ReplaceContents(*Model);
-	else
+	// Returns 1 for a model without submodels, or 0 if a model contains itself. Placeholders and files count as models, because they can become one.
+	int GetLevels(const lcModel* Model)
 	{
-		const bool DeferModelMeshRequests = mDeferModelMeshRequests;
+		struct lcEntry
+		{
+			const lcModel* Model;
+			size_t PieceIndex;
+			int Levels;
+		};
 
-		mDeferModelMeshRequests = true;
+		const auto Existing = mLevels.find(Model);
+
+		if (Existing != mLevels.end())
+			return Existing->second;
+
+		// Models have 0 levels while they are in this list.
+		std::vector<lcEntry> Entries = { { Model, 0, 1 } };
+		mLevels.emplace(Model, 0);
+
+		while (!Entries.empty())
+		{
+			lcEntry& Entry = Entries.back();
+			const std::vector<std::unique_ptr<lcPiece>>& Pieces = Entry.Model->GetPieces();
+			const lcModel* NextModel = nullptr;
+
+			for (; Entry.PieceIndex < Pieces.size(); Entry.PieceIndex++)
+			{
+				const lcPieceData* PieceData = Pieces[Entry.PieceIndex]->mPieceData.Get();
+
+				if (PieceData->IsLibraryPiece())
+					continue;
+
+				const auto Replacement = mReplacements.find(PieceData);
+				const lcModel* Submodel = Replacement != mReplacements.end() ? Replacement->second : PieceData->IsModel() ? PieceData->GetModel() : nullptr;
+				int Levels = 1;
+
+				if (Submodel)
+				{
+					const auto SubmodelLevels = mLevels.find(Submodel);
+
+					// This piece is looked at again after the submodel.
+					if (SubmodelLevels == mLevels.end())
+					{
+						NextModel = Submodel;
+						break;
+					}
+
+					Levels = SubmodelLevels->second;
+
+					if (!Levels)
+						return 0;
+				}
+
+				Entry.Levels = std::max(Entry.Levels, Levels + 1);
+			}
+
+			if (NextModel)
+			{
+				mLevels.emplace(NextModel, 0);
+				Entries.push_back({ NextModel, 0, 1 });
+				continue;
+			}
+
+			mLevels[Entry.Model] = Entry.Levels;
+			Entries.pop_back();
+		}
+
+		return mLevels[Model];
+	}
+
+protected:
+	std::unordered_map<const lcPieceData*, const lcModel*> mReplacements;
+	std::unordered_map<const lcModel*, int> mLevels;
+};
+
+// Returns an error if new models, which are not in the project yet, contain themselves.
+lcResult<void> Project::CheckNewModels(const std::vector<std::unique_ptr<lcModel>>& Models) const
+{
+	std::unordered_map<const lcPieceData*, const lcModel*> Replacements;
+
+	// New models don't have a piece data yet, so look for the ones that references to their names use.
+	for (const std::unique_ptr<lcModel>& Model : Models)
+		if (const lcPieceData* PieceData = FindPieceData(lcPiecesLibrary::NormalizePieceDataName(Model->GetFileName().toLatin1().constData())))
+			Replacements.emplace(PieceData, Model.get());
+
+	lcModelLevels ModelLevels(Replacements);
+
+	for (const std::unique_ptr<lcModel>& Model : Models)
+	{
+		if (!ModelLevels.GetLevels(Model.get()))
+			return lcUnexpected(tr("Model '%1' can't contain itself, directly or in one of its submodels.").arg(Model->GetFileName()));
+	}
+
+	return lcResult<void>();
+}
+
+lcResult<lcModel*> Project::SetModelLDraw(const QString& Name, const QByteArray& LDraw)
+{
+	const lcResult<std::vector<lcModel*>> Models = SetModelsLDraw({ { Name, LDraw } });
+
+	if (!Models)
+		return lcUnexpected(Models.error());
+
+	return Models.value().front();
+}
+
+lcResult<std::vector<lcModel*>> Project::SetModelsLDraw(std::vector<std::pair<QString, QByteArray>> Models)
+{
+	std::vector<std::unique_ptr<lcModel>> NewModels;
+	std::vector<lcModel*> Results;
+
+	// Read all of them before the first change.
+	for (auto& [Name, LDraw] : Models)
+	{
+		const lcPieceData* PieceData = FindPieceData(lcPiecesLibrary::NormalizePieceDataName(Name.toLatin1().constData()));
+		lcModel* Existing = PieceData && PieceData->IsModel() ? PieceData->GetModel() : nullptr;
+		std::unique_ptr<lcModel> Model = std::make_unique<lcModel>(Existing ? Existing->GetFileName() : Name, this, mIsPreview);
+		QBuffer Buffer;
+
+		Buffer.setData(LDraw);
+		Buffer.open(QIODevice::ReadOnly);
+
+		{
+			const QScopedValueRollback<bool> BlockFiles(mBlockFiles, true);
+			Model->LoadLDraw(Buffer, this);
+		}
+
+		Buffer.close();
+		Buffer.setData(QByteArray());
+		LDraw.clear();
+
+		// These settings are the names of other files, so they don't come from the text.
+		Model->RestoreAssetSourceState(Existing ? Existing->GetAssetSourceState() : lcModelAssetSourceState{ {}, true });
+		Model->SetPOVRayIncludeFiles(Existing ? Existing->GetPOVRayOptions().HeaderIncludeFile : QString(), Existing ? Existing->GetPOVRayOptions().FooterIncludeFile : QString());
+
+		NewModels.push_back(std::move(Model));
+		Results.push_back(Existing);
+	}
+
+	const lcResult<void> CheckResult = CheckNewModels(NewModels);
+
+	if (!CheckResult)
+		return lcUnexpected(CheckResult.error());
+
+	// Models can contain themselves until all of them are replaced, so don't do anything else in between.
+	for (size_t Index = 0; Index < NewModels.size(); Index++)
+		if (Results[Index])
+			Results[Index]->ReplaceContents(*NewModels[Index]);
+
+	for (size_t Index = 0; Index < NewModels.size(); Index++)
+	{
+		if (Results[Index])
+			continue;
+
+		const QScopedValueRollback<bool> DeferModelMeshRequests(mDeferModelMeshRequests, true);
+		std::unique_ptr<lcModel>& Model = NewModels[Index];
+
 		Model->CreatePieceData(this);
-		mDeferModelMeshRequests = DeferModelMeshRequests;
-
 		Model->SetActive(false);
 		Model->SetSaved();
-		Existing = Model.get();
+		Results[Index] = Model.get();
 		mModels.emplace_back(std::move(Model));
 	}
 
-	Existing->QueueMeshBuild();
+	for (lcModel* Model : Results)
+		Model->QueueMeshBuild();
+
 	mModified = true;
 
-	return Existing;
+	return Results;
 }
 
 lcPieceDataRef Project::CreateModelPlaceholder(const QString& Name)

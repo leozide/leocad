@@ -10,6 +10,7 @@
 class lcPartSelectionWidget;
 class lcPreviewDockWidget;
 class lcProblemChecker;
+class lcProblemsWidget;
 struct lcProblemSet;
 class PiecePreview;
 class lcQPartsTree;
@@ -229,6 +230,10 @@ public:
 	// Returns the problems to show in the views of a model, or null.
 	const lcProblemSet* GetProblems(const lcModel* Model) const;
 
+	// The numbers of problems, and what isn't known about the model.
+	QString GetProblemsSummary() const;
+	QString GetProblemsDescription() const;
+
 
 	void NewProject();
 	bool OpenProject(const QString& FileName);
@@ -293,7 +298,6 @@ protected slots:
 	void ViewFocusReceived();
 	void UpdateDockWidgetActions();
 	void UpdateProblems();
-	QString GetProblemsDescription() const;
 	void UpdateGamepads();
 	void ModelTabContextMenuRequested(const QPoint& Point);
 	void ModelTabCloseOtherTabs();
@@ -381,6 +385,7 @@ protected:
 	QDockWidget* mColorsToolBar = nullptr;
 	QDockWidget* mPropertiesToolBar = nullptr;
 	QDockWidget* mTimelineToolBar = nullptr;
+	QDockWidget* mProblemsToolBar = nullptr;
 
 	lcPartSelectionWidget* mPartSelectionWidget = nullptr;
 	lcColorList* mColorList = nullptr;

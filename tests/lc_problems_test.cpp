@@ -6,6 +6,7 @@
 #include "lc_piecedata.h"
 #include "lc_problemchecker.h"
 #include "lc_scene.h"
+#include "lc_view.h"
 #include "piece.h"
 #include "project.h"
 
@@ -557,6 +558,96 @@ void lcProblemsTests::HighlightCommand()
 		QVERIFY(!Action->isChecked());
 		QVERIFY(Button->isHidden());
 		QVERIFY(!Test.Window->GetProblems(Test.GetModel()));
+	}
+
+	lcGetPreferences().mHighlightProblems = Previous;
+}
+
+void lcProblemsTests::ProblemsList()
+{
+	const bool Previous = lcGetPreferences().mHighlightProblems;
+	lcGetPreferences().mHighlightProblems = false;
+
+	{
+		lcMcpTestWindow Test;
+		QVERIFY(Test.Load(lcMakeProblemModel()));
+		Test.GetModel()->WaitForAssets();
+
+		QDockWidget* const Dock = Test.Window->findChild<QDockWidget*>("ProblemsToolbar");
+		QVERIFY(Dock && Dock->isHidden());
+		Dock->setFloating(true); // The views of the window need a renderer.
+		Test.Window->mActions[LC_VIEW_TOOLBAR_PROBLEMS]->trigger();
+		QVERIFY(Dock->isVisible());
+
+		QTreeWidget* const Tree = Dock->findChild<QTreeWidget*>();
+		QLabel* const Summary = Dock->findChild<QLabel*>("summary");
+		QLabel* const Description = Dock->findChild<QLabel*>("description");
+		QCOMPARE(Tree->topLevelItemCount(), 0);
+		QCOMPARE(Summary->text(), QString("The model isn't checked"));
+
+		// The button of the list also turns the check on.
+		for (QPushButton* Button : Dock->findChildren<QPushButton*>())
+			if (Button->text() == "Check Now")
+				Button->click();
+
+		QVERIFY(Test.Window->mActions[LC_VIEW_HIGHLIGHT_PROBLEMS]->isChecked());
+		QTRY_COMPARE(Summary->text(), QString("Overlaps: 4, loose: 7, hold not checked: 1"));
+		QVERIFY(Description->text().contains("3020.dat"));
+		QCOMPARE(Tree->topLevelItemCount(), 4 + 6);
+
+		lcModel* const Model = Test.GetModel();
+		const std::vector<std::unique_ptr<lcPiece>>& Pieces = Model->GetPieces();
+		const auto GetSelected = [&Pieces]()
+		{
+			std::vector<size_t> Selected;
+
+			for (size_t Index = 0; Index < Pieces.size(); Index++)
+				if (Pieces[Index]->IsSelected())
+					Selected.push_back(Index);
+
+			return Selected;
+		};
+
+		// Two pieces of the model itself.
+		QCOMPARE(Tree->topLevelItem(0)->text(0), QString("Overlap"));
+		QCOMPARE(Tree->topLevelItem(0)->text(3), QString());
+		Tree->setCurrentItem(Tree->topLevelItem(0));
+		QVERIFY(GetSelected() == (std::vector<size_t>{ 1, 2 }));
+
+		// Parts in a submodel select it. It's in the second step, so it has to be shown first.
+		Model->SetCurrentStep(1);
+		QCOMPARE(Tree->topLevelItem(3)->text(2), QString("2"));
+		QCOMPARE(Tree->topLevelItem(3)->text(3), QString("tower.ldr"));
+		Tree->setCurrentItem(Tree->topLevelItem(3));
+		QVERIFY(GetSelected() == (std::vector<size_t>{ 8 }));
+		QCOMPARE(Model->GetCurrentStep(), lcStep(2));
+
+		// Also while the submodel is edited.
+		Model->SetSelectionAndFocusAction({ Pieces[6].get() }, Pieces[6].get(), LC_PIECE_SECTION_POSITION, lcSelectionMode::Single);
+		Test.Window->GetActiveView()->SetSelectedSubmodelActive();
+		QVERIFY(Test.Window->GetActiveView()->GetActiveModel() != Model);
+		Tree->setCurrentItem(Tree->topLevelItem(4));
+		QVERIFY(Test.Window->GetActiveView()->GetActiveModel() == Model);
+		QVERIFY(GetSelected() == (std::vector<size_t>{ 5 }));
+
+		Tree->selectAll();
+		QVERIFY(GetSelected() == (std::vector<size_t>{ 1, 2, 5, 6, 7, 8 }));
+
+		// Rows of pieces that don't exist any more don't do anything.
+		const QJsonArray Ids = Test.GetIds();
+		QVERIFY(Test.Edit({ QJsonObject{ { "op", "remove" }, { "pieces", QJsonArray{ Ids[5] } } } }).Ok);
+		QVERIFY(Test.Call("select", { { "pieces", QJsonArray() } }).Ok);
+		Tree->setCurrentItem(Tree->topLevelItem(4));
+		QVERIFY(GetSelected().empty());
+
+		QTRY_COMPARE(Tree->topLevelItemCount(), 4 + 5);
+
+		// Closing the project empties the list.
+		QVERIFY(Test.Call("new_project", { { "discard_changes", true } }).Ok);
+		QTRY_COMPARE(Summary->text(), QString("No problems found"));
+		QCOMPARE(Tree->topLevelItemCount(), 0);
+
+		Test.Window->mActions[LC_VIEW_HIGHLIGHT_PROBLEMS]->trigger();
 	}
 
 	lcGetPreferences().mHighlightProblems = Previous;

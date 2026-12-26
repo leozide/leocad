@@ -1316,6 +1316,14 @@ const lcCommand gCommands[] =
 		"",
 		""
 	},
+	// LC_VIEW_TOOLBAR_PROBLEMS
+	{
+		QT_TRANSLATE_NOOP("Action", "View.Toolbars.Problems"),
+		QT_TRANSLATE_NOOP("Menu", "Problems"),
+		QT_TRANSLATE_NOOP("Status", "Toggle the list of overlapping and loose pieces"),
+		"",
+		""
+	},
 	// LC_VIEW_TOOLBAR_PREVIEW
 	{
 		QT_TRANSLATE_NOOP("Action", "View.Toolbars.Preview"),

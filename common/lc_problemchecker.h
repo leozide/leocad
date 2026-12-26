@@ -80,6 +80,12 @@ public:
 		return mProblems.get();
 	}
 
+	// The same, to keep them.
+	std::shared_ptr<const lcProblemSet> GetSharedProblems() const
+	{
+		return mProblems;
+	}
+
 	void SetDelay(int Delay)
 	{
 		mDelay = Delay;

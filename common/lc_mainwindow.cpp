@@ -3,6 +3,7 @@
 #include <QPrintPreviewDialog>
 #include "lc_partselectionwidget.h"
 #include "lc_problemchecker.h"
+#include "lc_problemswidget.h"
 #include "lc_thumbnailmanager.h"
 #include "lc_propertieswidget.h"
 #include "lc_timelinewidget.h"
@@ -80,6 +81,9 @@ void lcMainWindow::CreateWidgets()
 	setWindowIcon(QIcon(":/resources/leocad.png"));
 	setWindowFilePath(QString());
 
+	mProblemChecker = new lcProblemChecker([this]() { return GetCurrentTabModel(); }, this);
+	connect(mProblemChecker, &lcProblemChecker::ProblemsChanged, this, &lcMainWindow::UpdateProblems);
+
 	CreateActions();
 	CreateToolBars();
 	CreateMenus();
@@ -111,8 +115,6 @@ void lcMainWindow::CreateWidgets()
 	mPartSelectionWidget->LoadState(Settings);
 	Settings.endGroup();
 
-	mProblemChecker = new lcProblemChecker([this]() { return GetCurrentTabModel(); }, this);
-	connect(mProblemChecker, &lcProblemChecker::ProblemsChanged, this, &lcMainWindow::UpdateProblems);
 	mProblemChecker->SetEnabled(lcGetPreferences().mHighlightProblems);
 }
 
@@ -537,6 +539,7 @@ void lcMainWindow::CreateMenus()
 	ToolBarsMenu->addAction(mActions[LC_VIEW_TOOLBAR_COLORS]);
 	ToolBarsMenu->addAction(mActions[LC_VIEW_TOOLBAR_PROPERTIES]);
 	ToolBarsMenu->addAction(mActions[LC_VIEW_TOOLBAR_TIMELINE]);
+	ToolBarsMenu->addAction(mActions[LC_VIEW_TOOLBAR_PROBLEMS]);
 	ToolBarsMenu->addAction(mActions[LC_VIEW_TOOLBAR_PREVIEW]);
 	ToolBarsMenu->addSeparator();
 	ToolBarsMenu->addAction(mActions[LC_VIEW_TOOLBAR_STANDARD]);
@@ -836,14 +839,24 @@ void lcMainWindow::CreateToolBars()
 	mTimelineToolBar->setWidget(mTimelineWidget);
 	addDockWidget(Qt::RightDockWidgetArea, mTimelineToolBar);
 
+	mProblemsToolBar = new QDockWidget(tr("Problems"), this);
+	mProblemsToolBar->setObjectName("ProblemsToolbar");
+	mProblemsToolBar->setWhatsThis(tr("<p><b>Problems</b></p><p>Lists the pieces that overlap others and the ones that nothing holds. Select a row to look at its pieces. The model is checked after each change if <i>View > Highlight Problems</i> is on. The text below the list says what could not be checked.</p>"));
+	lcSetupWidgetHelp(mProblemsToolBar, nullptr);
+	mProblemsToolBar->setWidget(new lcProblemsWidget(mProblemsToolBar, mProblemChecker));
+	addDockWidget(Qt::RightDockWidgetArea, mProblemsToolBar);
+
 	CreatePreviewWidget();
 
 	tabifyDockWidget(mPartsToolBar, mPropertiesToolBar);
 	tabifyDockWidget(mPropertiesToolBar, mTimelineToolBar);
 	tabifyDockWidget(mTimelineToolBar, mPreviewToolBar);
+	tabifyDockWidget(mPreviewToolBar, mProblemsToolBar);
+	mProblemsToolBar->hide();
 
 	connect(mPropertiesToolBar, &QDockWidget::topLevelChanged, this, &lcMainWindow::EnableWindowFlags);
 	connect(mTimelineToolBar, &QDockWidget::topLevelChanged, this, &lcMainWindow::EnableWindowFlags);
+	connect(mProblemsToolBar, &QDockWidget::topLevelChanged, this, &lcMainWindow::EnableWindowFlags);
 	connect(mPartsToolBar, &QDockWidget::topLevelChanged, this, &lcMainWindow::EnableWindowFlags);
 	connect(mColorsToolBar, &QDockWidget::topLevelChanged, this, &lcMainWindow::EnableWindowFlags);
 
@@ -1028,6 +1041,11 @@ void lcMainWindow::CreateStatusBar()
 	mStatusProblemsButton->setAutoRaise(true);
 	mStatusProblemsButton->setToolButtonStyle(Qt::ToolButtonTextOnly);
 	StatusBar->addPermanentWidget(mStatusProblemsButton);
+	connect(mStatusProblemsButton, &QToolButton::clicked, this, [this]()
+	{
+		mProblemsToolBar->show();
+		mProblemsToolBar->raise();
+	});
 	mStatusProblemsButton->hide();
 
 	mStatusPositionLabel = new QLabel();
@@ -1283,6 +1301,7 @@ QMenu* lcMainWindow::createPopupMenu()
 	Menu->addAction(mActions[LC_VIEW_TOOLBAR_COLORS]);
 	Menu->addAction(mActions[LC_VIEW_TOOLBAR_PROPERTIES]);
 	Menu->addAction(mActions[LC_VIEW_TOOLBAR_TIMELINE]);
+	Menu->addAction(mActions[LC_VIEW_TOOLBAR_PROBLEMS]);
 	Menu->addAction(mActions[LC_VIEW_TOOLBAR_PREVIEW]);
 	Menu->addSeparator();
 	Menu->addAction(mActions[LC_VIEW_TOOLBAR_STANDARD]);
@@ -1298,6 +1317,7 @@ void lcMainWindow::UpdateDockWidgetActions()
 	mActions[LC_VIEW_TOOLBAR_COLORS]->setChecked(mColorsToolBar->isVisible());
 	mActions[LC_VIEW_TOOLBAR_PROPERTIES]->setChecked(mPropertiesToolBar->isVisible());
 	mActions[LC_VIEW_TOOLBAR_TIMELINE]->setChecked(mTimelineToolBar->isVisible());
+	mActions[LC_VIEW_TOOLBAR_PROBLEMS]->setChecked(mProblemsToolBar->isVisible());
 	mActions[LC_VIEW_TOOLBAR_STANDARD]->setChecked(mStandardToolBar->isVisible());
 	mActions[LC_VIEW_TOOLBAR_TOOLS]->setChecked(mToolsToolBar->isVisible());
 	mActions[LC_VIEW_TOOLBAR_TIME]->setChecked(mTimeToolBar->isVisible());
@@ -1850,35 +1870,43 @@ QString lcMainWindow::GetProblemsDescription() const
 	return Lines.join(QLatin1Char('\n'));
 }
 
-void lcMainWindow::UpdateProblems()
+QString lcMainWindow::GetProblemsSummary() const
 {
 	const lcProblemChecker::lcState State = mProblemChecker->GetState();
 	const lcProblemSet* const Problems = mProblemChecker->GetProblems();
-	QString Text;
+
+	if (State == lcProblemChecker::lcState::Disabled)
+		return tr("The model isn't checked");
 
 	if (State == lcProblemChecker::lcState::TooLarge)
-		Text = tr("Problems: model too large");
-	else if (!Problems)
-		Text = tr("Problems: ...");
+		return tr("Problems: model too large");
+
+	if (!Problems)
+		return tr("Problems: ...");
+
+	QString Text;
+
+	if (Problems->OverlapCount || Problems->LooseCount)
+		Text = tr("Overlaps: %1, loose: %2").arg(lcFormatIntegerLocalized(Problems->OverlapCount, locale()), lcFormatIntegerLocalized(Problems->LooseCount, locale()));
+	else if (Problems->IsComplete)
+		Text = tr("No problems found");
 	else
-	{
-		if (Problems->OverlapCount || Problems->LooseCount)
-			Text = tr("Overlaps: %1, loose: %2").arg(lcFormatIntegerLocalized(Problems->OverlapCount, locale()), lcFormatIntegerLocalized(Problems->LooseCount, locale()));
-		else if (Problems->IsComplete)
-			Text = tr("No problems found");
-		else
-			Text = tr("Problems: not everything was checked");
+		Text = tr("Problems: not everything was checked");
 
-		if (Problems->UncheckedCount)
-			Text = tr("%1, hold not checked: %2").arg(Text, lcFormatIntegerLocalized(Problems->UncheckedCount, locale()));
+	if (Problems->UncheckedCount)
+		Text = tr("%1, hold not checked: %2").arg(Text, lcFormatIntegerLocalized(Problems->UncheckedCount, locale()));
 
-		if (State != lcProblemChecker::lcState::Finished)
-			Text += QLatin1String(" ...");
-	}
+	if (State != lcProblemChecker::lcState::Finished)
+		Text += QLatin1String(" ...");
 
-	mStatusProblemsButton->setText(Text);
+	return Text;
+}
+
+void lcMainWindow::UpdateProblems()
+{
+	mStatusProblemsButton->setText(GetProblemsSummary());
 	mStatusProblemsButton->setToolTip(GetProblemsDescription());
-	mStatusProblemsButton->setVisible(State != lcProblemChecker::lcState::Disabled);
+	mStatusProblemsButton->setVisible(mProblemChecker->GetState() != lcProblemChecker::lcState::Disabled);
 
 	lcView::UpdateAllViews();
 }
@@ -3456,6 +3484,10 @@ void lcMainWindow::HandleCommand(lcCommandId CommandId)
 
 	case LC_VIEW_TOOLBAR_TIMELINE:
 		ToggleDockWidget(mTimelineToolBar);
+		break;
+
+	case LC_VIEW_TOOLBAR_PROBLEMS:
+		ToggleDockWidget(mProblemsToolBar);
 		break;
 
 	case LC_VIEW_TOOLBAR_PREVIEW:

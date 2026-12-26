@@ -23,4 +23,5 @@ private slots:
 	void CheckerDisabled();
 	void SceneProblemStates();
 	void HighlightCommand();
+	void ProblemsList();
 };

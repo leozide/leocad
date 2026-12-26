@@ -1,0 +1,456 @@
+#include "lc_global.h"
+#include "lc_stepsuggestion_test.h"
+#include "lc_mcptestproject.h"
+#include "lc_testlibrary.h"
+#include "lc_model.h"
+#include "lc_stepsuggestion.h"
+#include "lc_studioimport.h"
+#include "piece.h"
+#include "project.h"
+#include <numeric>
+#include <random>
+
+static QByteArray lcSuggestLine(int Color, const char* Part, double x, double y, double z)
+{
+	return "1 " + QByteArray::number(Color) + ' ' + QByteArray::number(x, 'g', 10) + ' ' + QByteArray::number(y, 'g', 10) + ' ' + QByteArray::number(z, 'g', 10) + " 1 0 0 0 1 0 0 0 1 " + Part + '\n';
+}
+
+// The indices of the pieces in each step, separated by a |.
+static QString lcGetSuggestedSteps(const lcStepSuggestion& Suggestion)
+{
+	std::vector<QStringList> Steps;
+
+	for (size_t PieceIndex = 0; PieceIndex < Suggestion.GetSteps().size(); PieceIndex++)
+	{
+		const lcStep Step = Suggestion.GetSteps()[PieceIndex];
+
+		if (Steps.size() < Step)
+			Steps.resize(Step);
+
+		Steps[Step - 1].append(QString::number(PieceIndex));
+	}
+
+	QStringList Text;
+
+	for (const QStringList& Step : Steps)
+		Text.append(Step.join(' '));
+
+	return Text.join(" | ");
+}
+
+static QString lcSuggestSteps(const lcMcpTestProject& Test, const lcStepSuggestionOptions& Options = lcStepSuggestionOptions())
+{
+	const lcResult<std::unique_ptr<lcStepSuggestion>> Result = lcStepSuggestion::Create(Test.Current->GetModels()[0].get(), Options);
+
+	return Result ? lcGetSuggestedSteps(*Result.value()) : Result.error();
+}
+
+static lcStepSuggestionOptions lcMakeStepOptions(size_t MaxPieces)
+{
+	lcStepSuggestionOptions Options;
+	Options.MaxPieces = MaxPieces;
+
+	return Options;
+}
+
+void lcStepSuggestionTests::SuggestStepsTower()
+{
+	lcMcpTestProject Test;
+
+	// From the top to the bottom in the file.
+	QVERIFY(Test.Load("0 FILE main.ldr\n" + lcSuggestLine(4, "3001.dat", 0, -96, 0) + lcSuggestLine(4, "3001.dat", 0, -72, 0) + lcSuggestLine(4, "3001.dat", 0, -48, 0) + lcSuggestLine(4, "3001.dat", 0, -24, 0)));
+
+	QCOMPARE(lcSuggestSteps(Test, lcMakeStepOptions(1)), QString("3 | 2 | 1 | 0"));
+	QCOMPARE(lcSuggestSteps(Test), QString("2 3 | 0 1")); // Not more than two pieces on top of each other.
+	QCOMPARE(lcSuggestSteps(Test, lcMakeStepOptions(1)), QString("3 | 2 | 1 | 0"));
+
+	// Equal pieces of a level go together, the limit is never exceeded.
+	QByteArray Wall = "0 FILE main.ldr\n";
+
+	for (int Index = 0; Index < 10; Index++)
+		Wall += lcSuggestLine(Index % 2 ? 4 : 1, "3005.dat", Index * 20, -24, 0);
+
+	QVERIFY(Test.Load(Wall + lcSuggestLine(2, "3001.dat", 40, 0, 0) + lcSuggestLine(2, "3001.dat", 120, 0, 0)));
+	QCOMPARE(lcSuggestSteps(Test, lcMakeStepOptions(5)), QString("10 11 | 0 2 4 6 8 | 1 3 5 7 9"));
+	QCOMPARE(lcSuggestSteps(Test, lcMakeStepOptions(4)).count('|'), 3);
+}
+
+void lcStepSuggestionTests::SuggestStepsHanging()
+{
+	lcMcpTestProject Test;
+
+	// A table: the piece 3 hangs on the top and doesn't reach the ground.
+	QVERIFY(Test.Load("0 FILE main.ldr\n" + lcSuggestLine(4, "3001.dat", 0, -48, 0) + lcSuggestLine(1, "3005.dat", -30, -24, -10) + lcSuggestLine(1, "3005.dat", 30, -24, -10) + lcSuggestLine(2, "3024.dat", 10, -24, 10)));
+
+	const lcResult<std::unique_ptr<lcStepSuggestion>> Result = lcStepSuggestion::Create(Test.Current->GetModels()[0].get(), lcMakeStepOptions(2));
+	QVERIFY(Result.has_value());
+	QCOMPARE(lcGetSuggestedSteps(*Result.value()), QString("1 2 | 0 3"));
+
+	const lcResult<std::unique_ptr<lcStepSuggestion>> SingleResult = lcStepSuggestion::Create(Test.Current->GetModels()[0].get(), lcMakeStepOptions(1));
+	QVERIFY(SingleResult.has_value());
+	QCOMPARE(lcGetSuggestedSteps(*SingleResult.value()), QString("1 | 2 | 0 | 3"));
+	QCOMPARE(SingleResult.value()->GetReport().Blocked, std::vector<uint32_t>({ 3 }));
+	QCOMPARE(SingleResult.value()->GetReport().HangingCount, size_t(1));
+	QCOMPARE(SingleResult.value()->GetReport().Floating, std::vector<uint32_t>());
+	QCOMPARE(SingleResult.value()->GetReport().StepSizes, std::vector<size_t>({ 1, 1, 1, 1 }));
+	QCOMPARE(SingleResult.value()->GetUncheckedCount(), size_t(0));
+	QCOMPARE(SingleResult.value()->GetPreviousReport().StepSizes, std::vector<size_t>({ 4 }));
+	QVERIFY(SingleResult.value()->GetPreviousReport().Blocked.empty());
+}
+
+void lcStepSuggestionTests::SuggestStepsWaiting()
+{
+	lcMcpTestProject Test;
+
+	// The piece 2 hangs on the piece 3 and is below the piece 1, which is on the same level as 3. So 3 comes first, then 2.
+	QVERIFY(Test.Load("0 FILE main.ldr\n" + lcSuggestLine(7, "3001.dat", 0, -24, 0) + lcSuggestLine(4, "3005.dat", -30, -72, -10) + lcSuggestLine(1, "3024.dat", 50, -48, 10) + lcSuggestLine(2, "3001.dat", 40, -72, 0) +
+		lcSuggestLine(5, "3005.dat", -30, -48, -10) + lcSuggestLine(5, "3005.dat", 30, -48, -10) + lcSuggestLine(5, "3001.dat", 80, -80, 0)));
+
+	const QStringList Steps = lcSuggestSteps(Test, lcMakeStepOptions(1)).split(" | ");
+	QVERIFY2(Steps.indexOf("3") < Steps.indexOf("2"), qPrintable(Steps.join(" | ")));
+	QCOMPARE(Steps.size(), 7);
+}
+
+void lcStepSuggestionTests::SuggestStepsGroups()
+{
+	lcMcpTestProject Test;
+
+	// Two towers that aren't connected are built one after the other, the larger one first.
+	const QByteArray SmallTower = lcSuggestLine(4, "3001.dat", 0, 0, 0) + lcSuggestLine(4, "3001.dat", 0, -24, 0);
+	const QByteArray Tower = lcSuggestLine(1, "3001.dat", 200, 0, 0) + lcSuggestLine(1, "3001.dat", 200, -24, 0) + lcSuggestLine(1, "3001.dat", 200, -48, 0);
+
+	QVERIFY(Test.Load("0 FILE main.ldr\n" + SmallTower + Tower));
+	QCOMPARE(lcSuggestSteps(Test, lcMakeStepOptions(1)), QString("2 | 3 | 4 | 0 | 1"));
+
+	// The smaller one is first if it's below the other one.
+	QVERIFY(Test.Load("0 FILE main.ldr\n" + SmallTower + lcSuggestLine(1, "3001.dat", 0, -96, 0) + lcSuggestLine(1, "3001.dat", 0, -120, 0) + lcSuggestLine(1, "3001.dat", 0, -144, 0)));
+	QCOMPARE(lcSuggestSteps(Test, lcMakeStepOptions(1)), QString("0 | 1 | 2 | 3 | 4"));
+
+	const lcResult<std::unique_ptr<lcStepSuggestion>> Result = lcStepSuggestion::Create(Test.Current->GetModels()[0].get(), lcMakeStepOptions(1));
+	QVERIFY(Result.has_value());
+	QCOMPARE(Result.value()->GetReport().Floating, std::vector<uint32_t>({ 2 }));
+	QVERIFY(Result.value()->GetReport().Blocked.empty());
+}
+
+void lcStepSuggestionTests::SuggestStepsLooseParts()
+{
+	lcMcpTestProject Test;
+	QByteArray Lines;
+
+	for (int Index = 0; Index < 6; Index++)
+		Lines += lcSuggestLine(Index % 2 ? 4 : 1, "3005.dat", Index * 100, 0, 0);
+
+	QVERIFY(Test.Load("0 FILE main.ldr\n" + Lines));
+	QCOMPARE(lcSuggestSteps(Test), QString("0 2 4 | 1 3 5"));
+}
+
+void lcStepSuggestionTests::SuggestStepsWithoutData()
+{
+	lcTestLibrary Library;
+	QVERIFY(Library.Load({ { "parts/box.dat", "0 Box\n4 16 -10 0 -10 10 0 -10 10 24 10 -10 24 10\n4 16 -10 24 -10 10 24 -10 10 0 10 -10 0 10\n" } }, {}));
+
+	Project BoxProject;
+	QTemporaryDir Directory;
+	QFile File(Directory.filePath("box.ldr"));
+	QVERIFY(File.open(QIODevice::WriteOnly));
+	File.write(lcSuggestLine(4, "box.dat", 0, -48, 0) + lcSuggestLine(4, "box.dat", 0, 0, 0) + lcSuggestLine(4, "box.dat", 0, -24, 0) + lcSuggestLine(4, "box.dat", 100, 0, 0) + lcSuggestLine(4, "missing.dat", 0, 200, 0));
+	File.close();
+	QVERIFY(BoxProject.Load(File.fileName()));
+
+	// The first three touch each other.
+	const lcResult<std::unique_ptr<lcStepSuggestion>> Result = lcStepSuggestion::Create(BoxProject.GetModels()[0].get(), lcMakeStepOptions(1));
+	QVERIFY2(Result, Result ? "" : qPrintable(Result.error()));
+	QCOMPARE(Result.value()->GetUncheckedCount(), size_t(3));
+	QCOMPARE(Result.value()->GetSteps().size(), size_t(5));
+	QVERIFY2(lcGetSuggestedSteps(*Result.value()).contains("1 | 2 | 0"), qPrintable(lcGetSuggestedSteps(*Result.value())));
+}
+
+// Two thin pieces in the same place could each be below the other one.
+void lcStepSuggestionTests::SuggestStepsThinParts()
+{
+	lcTestLibrary Library;
+	QVERIFY(Library.Load({ { "parts/sheet.dat", "0 Sheet\n4 16 -10 0 -10 10 0 -10 10 1 10 -10 1 10\n" } }, {}));
+
+	Project SheetProject;
+	QTemporaryDir Directory;
+	QFile File(Directory.filePath("sheet.ldr"));
+	QVERIFY(File.open(QIODevice::WriteOnly));
+
+	for (int Index = 0; Index < 200; Index++)
+		File.write(lcSuggestLine(4, "sheet.dat", 0, (Index % 5) * 0.5, 0));
+
+	File.close();
+	QVERIFY(SheetProject.Load(File.fileName()));
+
+	const lcResult<std::unique_ptr<lcStepSuggestion>> Result = lcStepSuggestion::Create(SheetProject.GetModels()[0].get(), lcMakeStepOptions(8));
+	QVERIFY2(Result, Result ? "" : qPrintable(Result.error()));
+	QCOMPARE(Result.value()->GetReport().StepSizes.size(), size_t(25));
+}
+
+void lcStepSuggestionTests::SuggestStepsSubmodels()
+{
+	lcMcpTestProject Test;
+
+	// The connections of the parts in a submodel are the ones of the piece.
+	QVERIFY(Test.Load("0 FILE main.ldr\n" + lcSuggestLine(4, "3001.dat", 0, -72, 0) + lcSuggestLine(16, "wall.ldr", 0, -24, 0) + lcSuggestLine(4, "3001.dat", 0, 0, 0) +
+		"0 FILE wall.ldr\n" + lcSuggestLine(1, "3001.dat", 0, -24, 0) + lcSuggestLine(1, "3001.dat", 0, 0, 0)));
+	QCOMPARE(lcSuggestSteps(Test, lcMakeStepOptions(1)), QString("2 | 1 | 0"));
+
+	const lcResult<std::unique_ptr<lcStepSuggestion>> Result = lcStepSuggestion::Create(Test.Current->GetModels()[1].get(), lcMakeStepOptions(1));
+	QVERIFY(Result.has_value());
+	QCOMPARE(lcGetSuggestedSteps(*Result.value()), QString("1 | 0"));
+}
+
+void lcStepSuggestionTests::SuggestStepsWithoutConnections()
+{
+	lcMcpTestProject Test;
+	lcStepSuggestionOptions Options = lcMakeStepOptions(1);
+	Options.UseConnections = false;
+
+	// The piece that hangs on the table comes with the ones of its level.
+	QVERIFY(Test.Load("0 FILE main.ldr\n" + lcSuggestLine(4, "3001.dat", 0, -48, 0) + lcSuggestLine(1, "3005.dat", -30, -24, -10) + lcSuggestLine(1, "3005.dat", 30, -24, -10) + lcSuggestLine(2, "3024.dat", 10, -24, 10)));
+
+	const lcResult<std::unique_ptr<lcStepSuggestion>> Result = lcStepSuggestion::Create(Test.Current->GetModels()[0].get(), Options);
+	QVERIFY(Result.has_value());
+	QCOMPARE(lcGetSuggestedSteps(*Result.value()), QString("1 | 2 | 3 | 0"));
+	QCOMPARE(Result.value()->GetReport().Floating, std::vector<uint32_t>({ 3 }));
+	QVERIFY(Result.value()->GetReport().Blocked.empty());
+}
+
+void lcStepSuggestionTests::SuggestStepsReport()
+{
+	lcMcpTestProject Test;
+
+	// Step 1 has the bottom and a piece in the air, step 3 is empty, and the piece in step 4 goes between them.
+	QVERIFY(Test.Load("0 FILE main.ldr\n" + lcSuggestLine(4, "3001.dat", 0, 0, 0) + "0 STEP\n" + lcSuggestLine(4, "3001.dat", 0, -48, 0) + "0 STEP\n0 STEP\n" + lcSuggestLine(4, "3001.dat", 0, -24, 0) + lcSuggestLine(4, "3005.dat", 200, -24, 0)));
+
+	const lcResult<std::unique_ptr<lcStepSuggestion>> Result = lcStepSuggestion::Create(Test.Current->GetModels()[0].get(), lcStepSuggestionOptions());
+	QVERIFY(Result.has_value());
+
+	const lcStepReport& Report = Result.value()->GetPreviousReport();
+	QCOMPARE(Report.StepSizes, std::vector<size_t>({ 1, 1, 0, 2 }));
+	QCOMPARE(Report.Blocked, std::vector<uint32_t>({ 2 }));
+	QCOMPARE(Report.HangingCount, size_t(0));
+	QCOMPARE(Report.Floating, std::vector<uint32_t>({ 1, 3 }));
+}
+
+void lcStepSuggestionTests::SuggestStepsRandom_data()
+{
+	QTest::addColumn<int>("Seed");
+
+	for (int Seed = 1; Seed <= 6; Seed++)
+		QTest::newRow(qPrintable(QString::number(Seed))) << Seed;
+}
+
+// Random pieces, also inside of each other.
+void lcStepSuggestionTests::SuggestStepsRandom()
+{
+	QFETCH(int, Seed);
+
+	std::mt19937 Generator(static_cast<unsigned>(Seed));
+	const auto Random = [&Generator](int Count) { return static_cast<int>(Generator() % static_cast<unsigned>(Count)); };
+	const char* const Parts[] = { "3001.dat", "3005.dat", "3024.dat", "3003.dat" };
+	QByteArray Lines;
+
+	for (int Index = 0; Index < 400; Index++)
+		Lines += lcSuggestLine(Random(4), Parts[Random(4)], Random(15) * 20, -Random(10) * 8 * Random(4), Random(10) * 20);
+
+	lcMcpTestProject Test;
+	QVERIFY(Test.Load("0 FILE main.ldr\n" + Lines));
+
+	const lcModel* Model = Test.Current->GetModels()[0].get();
+	const size_t MaxPieces = static_cast<size_t>(Random(12) + 1);
+	const lcResult<std::unique_ptr<lcStepSuggestion>> Result = lcStepSuggestion::Create(Model, lcMakeStepOptions(MaxPieces));
+	QVERIFY(Result.has_value());
+
+	const lcStepReport& Report = Result.value()->GetReport();
+	QCOMPARE(Result.value()->GetSteps().size(), Model->GetPieces().size());
+	QCOMPARE(std::accumulate(Report.StepSizes.begin(), Report.StepSizes.end(), size_t(0)), Model->GetPieces().size());
+	QVERIFY(std::all_of(Report.StepSizes.begin(), Report.StepSizes.end(), [MaxPieces](size_t Size) { return Size >= 1 && Size <= MaxPieces; }));
+
+	// The same suggestion each time.
+	QCOMPARE(lcSuggestSteps(Test, lcMakeStepOptions(MaxPieces)), lcGetSuggestedSteps(*Result.value()));
+}
+
+void lcStepSuggestionTests::SuggestStepsErrors()
+{
+	const QByteArray Line = lcSuggestLine(4, "3001.dat", 0, 0, 0);
+	lcMcpTestProject Test;
+
+	QVERIFY(Test.Load("0 FILE main.ldr\n0 main\n"));
+	QVERIFY2(lcSuggestSteps(Test).contains("has no pieces"), qPrintable(lcSuggestSteps(Test)));
+
+	QVERIFY(Test.Load("0 FILE main.ldr\n" + Line + "0 !LEOCAD PIECE STEP_HIDE 3\n" + Line));
+	QVERIFY2(lcSuggestSteps(Test).contains("removed in a later step"), qPrintable(lcSuggestSteps(Test)));
+
+	QVERIFY(Test.Load("0 FILE main.ldr\n" + Line + "0 !LEOCAD PIECE POSITION_KEY 1 0 0 0\n0 !LEOCAD PIECE POSITION_KEY 2 0 0 50\n" + Line));
+	QVERIFY2(lcSuggestSteps(Test).contains("key frames"), qPrintable(lcSuggestSteps(Test)));
+
+	QVERIFY(Test.Load("0 FILE main.ldr\n" + lcSuggestLine(4, "shape.ldr", 0, 0, 0) + "0 FILE shape.ldr\n4 16 -10 0 -10 10 0 -10 10 0 10 -10 0 10\n" + Line));
+	QCOMPARE(lcSuggestSteps(Test), QString("0"));
+
+	// 1.1 million parts in submodels.
+	QByteArray Submodels;
+
+	for (int Level = 0; Level < 6; Level++)
+		Submodels += "0 FILE level" + QByteArray::number(Level) + ".ldr\n" + lcSuggestLine(4, Level == 5 ? "3001.dat" : "level" + QByteArray::number(Level + 1) + ".ldr", 0, 0, 0).repeated(11);
+
+	QVERIFY(Test.Load("0 FILE main.ldr\n" + lcSuggestLine(4, "level0.ldr", 0, 0, 0) + Submodels));
+	QVERIFY2(lcSuggestSteps(Test).contains("1771561 parts"), qPrintable(lcSuggestSteps(Test)));
+
+	QByteArray Tower;
+
+	for (int Index = 0; Index < 5000; Index++)
+		Tower += lcSuggestLine(4, "3001.dat", 0, Index * 24, 0);
+
+	QVERIFY(Test.Load("0 FILE main.ldr\n" + Tower));
+	lcStepSuggestionOptions Options;
+	Options.MaxTime = -1;
+	QVERIFY2(lcSuggestSteps(Test, Options).contains("seconds"), qPrintable(lcSuggestSteps(Test, Options)));
+}
+
+void lcStepSuggestionTests::SuggestStepsLarge()
+{
+	lcMcpTestProject Test;
+	QByteArray Lines;
+
+	// 20 x 20 x 25 bricks in a bond.
+	for (int Level = 0; Level < 25; Level++)
+		for (int Row = 0; Row < 20; Row++)
+			for (int Column = 0; Column < 20; Column++)
+				Lines += lcSuggestLine((Row + Column) % 5, "3001.dat", Column * 80 + (Level % 2) * 40, -Level * 24, Row * 40 + (Level % 2) * 20);
+
+	QVERIFY(Test.Load("0 FILE main.ldr\n" + Lines));
+
+	QElapsedTimer Timer;
+	Timer.start();
+	const lcResult<std::unique_ptr<lcStepSuggestion>> Result = lcStepSuggestion::Create(Test.Current->GetModels()[0].get(), lcStepSuggestionOptions());
+	const qint64 Time = Timer.elapsed();
+
+	QVERIFY(Result.has_value());
+	QVERIFY2(Time < 5000, qPrintable(QString::number(Time)));
+	QVERIFY(Result.value()->GetReport().Blocked.empty());
+	QVERIFY(Result.value()->GetReport().Floating.empty());
+	QCOMPARE(Result.value()->GetUncheckedCount(), size_t(0));
+}
+
+struct lcStepComparison
+{
+	double SameOrder = 0.0;
+	double SameSteps = 0.0;
+};
+
+// Compares each pair of pieces: the share of the ones in different steps that have the same order, and how well the pairs in the same step match (F1).
+static lcStepComparison lcCompareSteps(const std::vector<lcStep>& First, const std::vector<lcStep>& Second)
+{
+	double Same = 0.0, Opposite = 0.0, Both = 0.0, OnlyOne = 0.0;
+
+	for (size_t Index = 0; Index < First.size(); Index++)
+	{
+		for (size_t Other = Index + 1; Other < First.size(); Other++)
+		{
+			const bool FirstTogether = First[Index] == First[Other];
+			const bool SecondTogether = Second[Index] == Second[Other];
+
+			if (!FirstTogether && !SecondTogether)
+				((First[Index] < First[Other]) == (Second[Index] < Second[Other]) ? Same : Opposite) += 1.0;
+
+			Both += FirstTogether && SecondTogether;
+			OnlyOne += FirstTogether != SecondTogether;
+		}
+	}
+
+	return { Same / std::max(Same + Opposite, 1.0), 2.0 * Both / std::max(2.0 * Both + OnlyOne, 1.0) };
+}
+
+// Compares the suggested steps with the ones of the authors, and writes the results to the log.
+void lcStepSuggestionTests::SuggestStepsSamples()
+{
+	const QString Path = QFile::decodeName(qgetenv("LEOCAD_TEST_STUDIO_FILES"));
+	const QByteArray LibraryPath = qgetenv("LEOCAD_TEST_LIBRARY");
+
+	if (Path.isEmpty() || LibraryPath.isEmpty())
+		QSKIP("Set LEOCAD_TEST_STUDIO_FILES to a folder with .io files and LEOCAD_TEST_LIBRARY to the path of a parts library to run this test.");
+
+	lcTestLibrary Library;
+	QVERIFY(Library.Library->Load(QFile::decodeName(LibraryPath), false, false));
+
+	QStringList FileNames;
+
+	for (QDirIterator Iterator(Path, { "*.io" }, QDir::Files, QDirIterator::Subdirectories); Iterator.hasNext(); )
+		FileNames.append(Iterator.next());
+
+	FileNames.sort();
+	QVERIFY(!FileNames.isEmpty());
+
+	for (const QString& FileName : FileNames)
+	{
+		Project Studio;
+
+		if (!Studio.Load(FileName))
+			continue;
+
+		for (const bool UseConnections : { true, false })
+		{
+			lcStepSuggestionOptions Options;
+			Options.UseConnections = UseConnections;
+			size_t PieceCount = 0, AuthorSteps = 0, Steps = 0, AuthorBlocked = 0, Blocked = 0, AuthorHanging = 0, Hanging = 0, AuthorFloating = 0, Floating = 0, Unchecked = 0, MaxModel = 0;
+			double SameOrder = 0.0, SameSteps = 0.0, Compared = 0.0;
+			qint64 MaxTime = 0;
+
+			for (const std::unique_ptr<lcModel>& Model : Studio.GetModels())
+			{
+				if (Model->GetPieces().size() < 5 || Model->IsInlinePart())
+					continue;
+
+				QElapsedTimer Timer;
+				Timer.start();
+				const lcResult<std::unique_ptr<lcStepSuggestion>> Result = lcStepSuggestion::Create(Model.get(), Options);
+				MaxTime = std::max(MaxTime, Timer.elapsed());
+
+				if (!Result)
+				{
+					qInfo("%s: %s", qPrintable(QFileInfo(FileName).fileName()), qPrintable(Result.error()));
+					continue;
+				}
+
+				const lcStepSuggestion& Suggestion = *Result.value();
+				const lcStepReport& AuthorReport = Suggestion.GetPreviousReport();
+				const lcStepReport& Report = Suggestion.GetReport();
+				std::vector<lcStep> ModelSteps;
+
+				for (const std::unique_ptr<lcPiece>& Piece : Model->GetPieces())
+					ModelSteps.push_back(Piece->GetStepShow());
+
+				PieceCount += ModelSteps.size();
+				MaxModel = std::max(MaxModel, ModelSteps.size());
+				AuthorSteps += static_cast<size_t>(std::count_if(AuthorReport.StepSizes.begin(), AuthorReport.StepSizes.end(), [](size_t Size) { return Size != 0; }));
+				Steps += Report.StepSizes.size();
+				AuthorBlocked += AuthorReport.Blocked.size();
+				Blocked += Report.Blocked.size();
+				AuthorHanging += AuthorReport.HangingCount;
+				Hanging += Report.HangingCount;
+				AuthorFloating += AuthorReport.Floating.size();
+				Floating += Report.Floating.size();
+				Unchecked += Suggestion.GetUncheckedCount();
+
+				if (AuthorReport.StepSizes.size() > 1 && ModelSteps.size() < 20000)
+				{
+					const lcStepComparison Comparison = lcCompareSteps(ModelSteps, Suggestion.GetSteps());
+
+					SameOrder += Comparison.SameOrder * ModelSteps.size();
+					SameSteps += Comparison.SameSteps * ModelSteps.size();
+					Compared += static_cast<double>(ModelSteps.size());
+				}
+
+				QCOMPARE(std::accumulate(Report.StepSizes.begin(), Report.StepSizes.end(), size_t(0)), ModelSteps.size());
+				QVERIFY(std::all_of(Report.StepSizes.begin(), Report.StepSizes.end(), [&Options](size_t Size) { return Size >= 1 && Size <= Options.MaxPieces; }));
+			}
+
+			qInfo("%s %s: %d pieces, largest model %d | steps %d -> %d | same order %.2f, same steps %.2f of %.0f pieces | blocked (hanging) %d (%d) -> %d (%d) | floating %d -> %d | unchecked %d | %lld ms",
+				qPrintable(QFileInfo(FileName).absoluteDir().dirName()), UseConnections ? "connections" : "layers", static_cast<int>(PieceCount), static_cast<int>(MaxModel), static_cast<int>(AuthorSteps), static_cast<int>(Steps),
+				SameOrder / std::max(Compared, 1.0), SameSteps / std::max(Compared, 1.0), Compared, static_cast<int>(AuthorBlocked), static_cast<int>(AuthorHanging), static_cast<int>(Blocked), static_cast<int>(Hanging),
+				static_cast<int>(AuthorFloating), static_cast<int>(Floating), static_cast<int>(Unchecked), static_cast<long long>(MaxTime));
+		}
+	}
+}

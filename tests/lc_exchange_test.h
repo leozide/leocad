@@ -18,6 +18,7 @@ private slots:
 	void BrickLinkCheck();
 	void BrickLinkCheckSubmodels();
 	void BrickLinkCheckColors();
+	void BrickLinkCheckLegs();
 	void BrickLinkCheckOrdinaryModel();
 	void BrickLinkTools();
 	void BrickLinkExportTool();

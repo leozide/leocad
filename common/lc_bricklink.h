@@ -51,7 +51,7 @@ enum class lcBrickLinkIssueType
 	MissingPart,  // Not in the parts library, isn't exported.
 	CustomPart,   // Drawn in the project, isn't exported.
 	NoNumber,     // Printed parts, stickers and parts with a number that LDraw made up have another number at BrickLink, but it isn't known.
-	HelperPart,   // Only a piece of another part.
+	HelperPart,   // Only a piece of another part, or a printed leg without the other one.
 	OtherBrand,   // Not made by LEGO.
 	NoColor,      // Exported without a color.
 	ColorUnknown, // Never made in this color, only found if there is data for that.
@@ -93,7 +93,7 @@ using lcPartColorCheck = std::function<std::optional<bool>(const lcPieceData* Pi
 // Counts the parts of a model and its submodels, and finds the ones that can't be ordered as they are.
 lcBrickLinkReport lcCheckBrickLink(const lcModel* Model, const lcPartColorCheck& ColorCheck = lcPartColorCheck());
 
-// Parts that have the same number and color at BrickLink are a single item.
+// Parts that have the same number and color at BrickLink are a single item, and so are a left and a right leg that BrickLink only has together.
 std::vector<lcBrickLinkItem> lcGetBrickLinkItems(const lcPartsList& PartsList, const lcBrickLinkMapping& Mapping);
 
 // Returns true if an item is a sheet of stickers, which single stickers are exported as.

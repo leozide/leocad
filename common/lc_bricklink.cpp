@@ -90,9 +90,88 @@ bool lcIsStickerSheet(const QString& Id)
 	return Sheet.match(Id).hasMatch();
 }
 
+namespace
+{
+
+// BrickLink has numbers for the hips with both legs, but not for a single printed leg. The library has a left and a right one, with the same number in their keywords.
+class lcBrickLinkLegs
+{
+public:
+	// Must be called for all parts before the other functions.
+	void Add(const lcPieceData* PieceData, const lcBrickLinkPart& Part, int Color, int Count)
+	{
+		if (const std::optional<Side> LegSide = GetSide(PieceData, Part))
+			mCounts[{ Part.Id, Color }][*LegSide] += Count;
+	}
+
+	// Returns how many legs of a part are the second one of a pair, which is already counted.
+	int TakePaired(const lcPieceData* PieceData, const lcBrickLinkPart& Part, int Color, int Count)
+	{
+		const std::optional<Side> LegSide = GetSide(PieceData, Part);
+
+		return LegSide == Left ? Take(mPaired, { Part.Id, Color }, Count, [](const Counts& Legs) { return std::min(Legs[Left], Legs[Right]); }) : 0;
+	}
+
+	// Returns how many legs of a part have no other one.
+	int TakeSingle(const lcPieceData* PieceData, const lcBrickLinkPart& Part, int Color, int Count)
+	{
+		const std::optional<Side> LegSide = GetSide(PieceData, Part);
+
+		if (!LegSide)
+			return 0;
+
+		const Side OtherSide = *LegSide == Left ? Right : Left;
+
+		return Take(mSingle, { Part.Id, Color }, Count, [LegSide, OtherSide](const Counts& Legs) { return std::max(Legs[*LegSide] - Legs[OtherSide], 0); });
+	}
+
+protected:
+	enum Side { Left, Right };
+	using Key = std::pair<QString, int>;
+	using Counts = std::array<int, 2>;
+
+	static std::optional<Side> GetSide(const lcPieceData* PieceData, const lcBrickLinkPart& Part)
+	{
+		static const QRegularExpression Leg(QLatin1String("^[~=_]?Minifig Leg (Medium )?(Left|Right)\\b"));
+
+		if (!Part.Id.startsWith(QLatin1String("970c")))
+			return std::nullopt;
+
+		const QRegularExpressionMatch Match = Leg.match(QString::fromLatin1(PieceData->m_strDescription));
+
+		if (!Match.hasMatch())
+			return std::nullopt;
+
+		return Match.captured(2) == QLatin1String("Left") ? Left : Right;
+	}
+
+	// Several parts can be the same leg, so the ones that are taken are not there for the next part.
+	template<typename FunctionType>
+	int Take(std::map<Key, int>& Taken, const Key& LegKey, int Count, FunctionType GetTotal) const
+	{
+		int& TakenCount = Taken[LegKey];
+		const int Result = std::max(std::min(Count, GetTotal(mCounts.at(LegKey)) - TakenCount), 0);
+
+		TakenCount += Result;
+
+		return Result;
+	}
+
+	std::map<Key, Counts> mCounts;
+	std::map<Key, int> mPaired;
+	std::map<Key, int> mSingle;
+};
+
+}
+
 std::vector<lcBrickLinkItem> lcGetBrickLinkItems(const lcPartsList& PartsList, const lcBrickLinkMapping& Mapping)
 {
 	std::map<std::pair<QString, int>, lcBrickLinkItem> Inventory;
+	lcBrickLinkLegs Legs;
+
+	for (const auto& [PieceData, Colors] : PartsList)
+		for (const auto& [ColorIndex, Count] : Colors)
+			Legs.Add(PieceData, Mapping.GetPart(PieceData), Mapping.GetColor(ColorIndex).value_or(0), Count);
 
 	for (const auto& [PieceData, Colors] : PartsList)
 	{
@@ -115,7 +194,7 @@ std::vector<lcBrickLinkItem> lcGetBrickLinkItems(const lcPartsList& PartsList, c
 				Item.Count = std::max(Item.Count, StickerCount);
 			}
 			else
-				Item.Count += Count;
+				Item.Count += Count - Legs.TakePaired(PieceData, Part, Color.value_or(0), Count);
 		}
 	}
 
@@ -258,8 +337,14 @@ lcBrickLinkReport lcCheckBrickLink(const lcModel* Model, const lcPartColorCheck&
 	lcBrickLinkReport Report;
 	lcPartsList PartsList;
 	std::map<lcBrickLinkCounter::lcPartKey, std::vector<size_t>> PartIssues;
+	const lcBrickLinkCounter::lcPartCounts& ModelParts = Counter.GetModelParts(Model, gDefaultColor);
+	lcBrickLinkLegs Legs;
 
-	for (const auto& [Key, Count] : Counter.GetModelParts(Model, gDefaultColor))
+	for (const auto& [Key, Count] : ModelParts)
+		if (Key.first->IsLibraryPiece())
+			Legs.Add(Key.first, Mapping.GetPart(Key.first), Mapping.GetColor(Key.second).value_or(0), Count);
+
+	for (const auto& [Key, Count] : ModelParts)
 	{
 		const auto& [PieceData, ColorIndex] = Key;
 		const auto AddIssue = [&, PieceData = PieceData, ColorIndex = ColorIndex, Count = Count](lcBrickLinkIssueType Type)
@@ -304,6 +389,24 @@ lcBrickLinkReport lcCheckBrickLink(const lcModel* Model, const lcPartColorCheck&
 		else if (ColorCheck && !ColorCheck(PieceData, ColorIndex).value_or(true))
 			AddIssue(lcBrickLinkIssueType::ColorUnknown);
 	}
+
+	// Sorted by name, so that the same legs are reported each time.
+	std::vector<std::pair<lcBrickLinkCounter::lcPartKey, int>> LegParts;
+
+	for (const auto& [Key, Count] : ModelParts)
+		if (Key.first->IsLibraryPiece())
+			LegParts.emplace_back(Key, Count);
+
+	std::sort(LegParts.begin(), LegParts.end(), [](const auto& First, const auto& Second)
+	{
+		const int Compare = strcmp(First.first.first->mFileName, Second.first.first->mFileName);
+
+		return Compare ? Compare < 0 : First.first.second < Second.first.second;
+	});
+
+	for (const auto& [Key, Count] : LegParts)
+		if (const int SingleCount = Legs.TakeSingle(Key.first, Mapping.GetPart(Key.first), Mapping.GetColor(Key.second).value_or(0), Count))
+			Report.Issues.push_back(lcBrickLinkIssue{ lcBrickLinkIssueType::HelperPart, Key.first, Key.second, SingleCount, {}, {} });
 
 	std::sort(Report.Issues.begin(), Report.Issues.end(), [](const lcBrickLinkIssue& First, const lcBrickLinkIssue& Second)
 	{

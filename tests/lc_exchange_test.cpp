@@ -372,6 +372,53 @@ void lcExchangeTests::BrickLinkCheckColors()
 	QCOMPARE(lcGetWantedIssues(Report, Model), QStringList({ "no color 3001.dat 353 x1 [3] []", "color unknown 3001.dat 4 x1 [1] []" }));
 }
 
+// BrickLink only has the number of both printed legs together.
+void lcExchangeTests::BrickLinkCheckLegs()
+{
+	std::map<QByteArray, QByteArray> Files = lcMakeExchangeLibrary();
+	Files["parts/3816bp1.dat"] = lcMakeExchangePart("~Minifig Leg Right with Test Pattern (Obsolete)\n0 !KEYWORDS BrickLink 970c00pb01");
+	Files["parts/3816cp1.dat"] = lcMakeExchangePart("Minifig Leg Right with Test Pattern\n0 !KEYWORDS BrickLink 970c00pb01");
+	Files["parts/3817cp1.dat"] = lcMakeExchangePart("Minifig Leg Left with Test Pattern\n0 !KEYWORDS BrickLink 970c00pb01");
+	Files["parts/37365p1.dat"] = lcMakeExchangePart("Minifig Leg Medium Right with Test Pattern\n0 !KEYWORDS BrickLink 970cm00pb1");
+	Files["parts/37366p1.dat"] = lcMakeExchangePart("Minifig Leg Medium Left with Test Pattern\n0 !KEYWORDS BrickLink 970cm00pb1");
+	Files["parts/3815c01p1.dat"] = lcMakeExchangePart("Minifig Hips and Legs with Test Pattern\n0 !KEYWORDS BrickLink 970c00pb01");
+	Files["parts/1l.dat"] = lcMakeExchangePart("Wing Left\n0 !KEYWORDS BrickLink 1");
+	Files["parts/1r.dat"] = lcMakeExchangePart("Wing Right\n0 !KEYWORDS BrickLink 1");
+
+	lcExchangeTestProject Test;
+
+	QVERIFY(Test.Load("0 FILE main.ldr\n" +
+		// Two pairs, one of them with an old leg.
+		lcExchangeLine(4, "3816bp1.dat") + lcExchangeLine(4, "3816cp1.dat") + lcExchangeLine(4, "3817cp1.dat") + lcExchangeLine(4, "3817cp1.dat") +
+		// A pair and two right legs without a left one, and only a left one.
+		lcExchangeLine(1, "3816bp1.dat") + lcExchangeLine(1, "3816cp1.dat") + lcExchangeLine(1, "3816cp1.dat") + lcExchangeLine(1, "3817cp1.dat") + lcExchangeLine(2, "3817cp1.dat") +
+		// The hips have legs already.
+		lcExchangeLine(4, "3815c01p1.dat") +
+		// Pairs in submodels.
+		lcExchangeLine(14, "sub.ldr") + lcExchangeLine(14, "sub.ldr") + lcExchangeLine(14, "37366p1.dat") + lcExchangeLine(14, "37366p1.dat") +
+		// Other parts are not pairs.
+		lcExchangeLine(4, "1l.dat") + lcExchangeLine(4, "1r.dat") +
+		"0 FILE sub.ldr\n" + lcExchangeLine(16, "37365p1.dat"), Files));
+
+	const QByteArray Expected = "<INVENTORY>\n" +
+		lcMakeWantedItem("1", 2, 5) +
+		lcMakeWantedItem("970c00pb01", 3, 5) +
+		lcMakeWantedItem("970c00pb01", 1, 6) +
+		lcMakeWantedItem("970c00pb01", 3, 7) +
+		lcMakeWantedItem("970cm00pb1", 2, 3) +
+		"</INVENTORY>\n";
+
+	lcCompareWantedLists(Test.Export(), Expected);
+
+	const lcModel* const Model = Test.Current->GetMainModel();
+	const lcBrickLinkReport Report = lcCheckBrickLink(Model);
+
+	QCOMPARE(lcGetWantedIssues(Report, Model), QStringList({
+		"helper 3817cp1.dat 2 x1 [9] []",
+		"helper 3816cp1.dat 1 x1 [6,7] []",
+		"helper 3816bp1.dat 1 x1 [5] []" }));
+}
+
 // Parts with numbers that nothing confirms are normal and must not look like mistakes.
 void lcExchangeTests::BrickLinkCheckOrdinaryModel()
 {

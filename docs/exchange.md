@@ -75,7 +75,8 @@ If some parts can't be ordered as they are, LeoCAD shows them before the file is
 
 - *Not exported*: the parts library doesn't have the part, or it's drawn in the project.
 - *Probably has another number at BrickLink*: a print, a sticker, or a part with a number that LDraw made up, and nothing says which number BrickLink has.
-- *Only a piece of another part, or an obsolete one*: BrickLink may only have the complete one, for example a motor instead of the half of its case.
+- *Only a piece of another part, or an obsolete one*: BrickLink may only have the complete one, for example a motor instead of the half of its case. A printed minifig leg without the other leg
+  is also here: BrickLink only has both of them with the hips, so a left and a right leg with the same print and color are exported as one part, and a single leg as a complete one.
 - *Not made by LEGO*.
 - *Exported without a color*.
 

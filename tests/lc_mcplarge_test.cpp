@@ -1,7 +1,9 @@
 #include "lc_global.h"
 #include "lc_mcplarge_test.h"
 #include "lc_mcptestproject.h"
+#include "lc_colors.h"
 #include "lc_piecedata.h"
+#include "lc_view.h"
 #include "piece.h"
 
 // A part of 20 x 16 x 20 units with a stud on top, drawn with polygons.
@@ -325,16 +327,16 @@ void lcMcpLargeTests::McpImportOrder()
 }
 
 // Models that each use the next one, the last one has a brick.
-static QByteArray lcMcpMakeNestedModels(int Count, bool SubmodelsFirst)
+static QByteArray lcMcpMakeNestedModels(int Count, bool SubmodelsFirst, char Prefix = 'n')
 {
 	QByteArray LDraw;
 
 	for (int Line = 0; Line < Count; Line++)
 	{
 		const int Index = SubmodelsFirst ? Count - 1 - Line : Line;
-		const QByteArray Reference = Index == Count - 1 ? QByteArray("3001.dat") : 'n' + QByteArray::number(Index + 1) + ".ldr";
+		const QByteArray Reference = Index == Count - 1 ? QByteArray("3001.dat") : Prefix + QByteArray::number(Index + 1) + ".ldr";
 
-		LDraw += "0 FILE n" + QByteArray::number(Index) + ".ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 " + Reference + '\n';
+		LDraw += QByteArray("0 FILE ") + Prefix + QByteArray::number(Index) + ".ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 " + Reference + '\n';
 	}
 
 	return LDraw;
@@ -370,6 +372,150 @@ void lcMcpLargeTests::McpNestedModels()
 		MCP_VERIFY(Test.Call("open_project", { { "path", Test.FilePath("good.mpd") } }));
 		QCOMPARE(Test.Call("get_model", { { "summary", true } }).Data.toObject()["total_parts"].toInt(), 1);
 	}
+}
+
+static const char* const gLevelsMessage = "there would be more than 250 levels of submodels";
+
+// Two chains with 250 and 100 levels, and a model that can be anywhere in them.
+static bool lcMcpLoadChains(lcMcpTestWindow& Test)
+{
+	return Test.Load(lcMcpMakeNestedModels(250, false, 'a') + lcMcpMakeNestedModels(100, false, 'b') + "0 FILE part.ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n");
+}
+
+void lcMcpLargeTests::McpNestedModelsEdit()
+{
+	lcMcpTestWindow Test;
+	QVERIFY(lcMcpLoadChains(Test));
+
+	const auto Add = [&Test](const QString& Model, const QString& Part)
+	{
+		const QJsonObject Op = { { "op", "add" }, { "part", Part }, { "color", 16 }, { "position", QJsonArray{ 40, 0, 0 } } };
+
+		return Test.Call("edit_model", { { "model", Model }, { "ops", QJsonArray{ Op } } });
+	};
+
+	// The 150th model has room for 100 more levels, which b0 has.
+	MCP_ERROR(Add("a249.ldr", "part.ldr"), gLevelsMessage);
+	MCP_ERROR(Add("a249.ldr", "b0.ldr"), gLevelsMessage);
+	MCP_VERIFY(Add("a149.ldr", "b0.ldr"));
+	MCP_ERROR(Add("a150.ldr", "b0.ldr"), gLevelsMessage);
+	MCP_VERIFY(Add("a150.ldr", "b1.ldr"));
+	MCP_VERIFY(Add("a248.ldr", "part.ldr"));
+
+	// Placeholders can become a model.
+	MCP_ERROR(Add("a249.ldr", "later.ldr"), gLevelsMessage);
+	MCP_VERIFY(Add("a249.ldr", "3001.dat"));
+
+	// b0 is in a149 now, and part.ldr in a248, where nothing more fits in.
+	MCP_ERROR(Add("b99.ldr", "part.ldr"), gLevelsMessage);
+	MCP_ERROR(Add("part.ldr", "later.ldr"), gLevelsMessage);
+
+	// Changing the part of a piece is the same. Nothing is changed if one of the ops is wrong.
+	lcModel* Model = gApplication->mProject->GetModel("a200.ldr");
+	const QJsonArray Pieces = { Test.Call("get_model", { { "model", "a200.ldr" } }).Data.toObject()["pieces"].toArray()[0].toObject()["id"] };
+	const QJsonArray Ops = { QJsonObject{ { "op", "set" }, { "pieces", Pieces }, { "color", 1 } }, QJsonObject{ { "op", "set" }, { "pieces", Pieces }, { "part", "b0.ldr" } } };
+	MCP_ERROR(Test.Call("edit_model", { { "model", "a200.ldr" }, { "ops", Ops } }), gLevelsMessage);
+	QCOMPARE(Model->GetPieces()[0]->GetColorCode(), quint32(4));
+
+	MCP_VERIFY(Test.Call("save_project", { { "path", Test.FilePath("saved.mpd") } }));
+	MCP_VERIFY(Test.Call("open_project", { { "path", Test.FilePath("saved.mpd") } }));
+}
+
+// Everything in the window that adds a piece or changes its part.
+void lcMcpLargeTests::NestedModelsWindow()
+{
+	struct lcClipboardScope
+	{
+		~lcClipboardScope()
+		{
+			gApplication->mClipboard = Clipboard;
+		}
+
+		QByteArray Clipboard = gApplication->mClipboard;
+	};
+
+	const lcClipboardScope Scope;
+	lcMcpTestWindow Test;
+	QVERIFY(lcMcpLoadChains(Test));
+
+	Project* Current = gApplication->mProject;
+	lcModel* Model = Current->GetModel("a200.ldr");
+	lcPieceData* PieceData = Current->GetModel("b0.ldr")->GetPieceData();
+	const auto GetText = [&Current]()
+	{
+		QString Text;
+		QTextStream Stream(&Text);
+		Current->Save(Stream);
+		Stream.flush();
+
+		return Text;
+	};
+
+	// Closes the message that the function shows and returns its text.
+	const auto GetMessage = [](const std::function<void()>& Function)
+	{
+		QTimer Timer;
+		QString Text;
+
+		QObject::connect(&Timer, &QTimer::timeout, &Timer, [&Text]()
+		{
+			QMessageBox* MessageBox = qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
+
+			if (!MessageBox)
+				return;
+
+			Text = MessageBox->text();
+			MessageBox->accept();
+		});
+
+		Timer.start(10);
+		Function();
+
+		return Text;
+	};
+
+	Current->SetActiveModel(Model, true);
+	const QString Before = GetText();
+	lcPiece* Piece = Model->GetPieces()[0].get();
+
+	QVERIFY(GetMessage([&]() { QVERIFY(!Model->AddPiece(PieceData, LC_PIECE_SECTION_INVALID)); }).contains(gLevelsMessage));
+	QVERIFY(GetMessage([&]() { Model->SetObjectsProperty({ Piece }, lcObjectPropertyId::PieceId, QVariant::fromValue<void*>(PieceData)); }).contains(gLevelsMessage));
+
+	lcFindReplaceParams Params;
+	Params.FindPieceData = Piece->mPieceData.Get();
+	Params.FindColorIndex = Piece->GetColorIndex();
+	Params.ReplacePieceData = lcPieceDataRef(PieceData);
+	Params.ReplaceColorIndex = lcGetColorIndex(LC_COLOR_NOCOLOR);
+	QVERIFY(GetMessage([&]() { Model->FindReplacePiece(Params, lcFindReplaceAction::ReplaceAll); }).contains(gLevelsMessage));
+
+	gApplication->mClipboard = "1 4 0 0 0 1 0 0 0 1 0 0 0 1 b0.ldr\n";
+	const lcResult<void> PasteResult = Model->Paste(false);
+	QVERIFY(!PasteResult);
+	QVERIFY(PasteResult.error().contains(gLevelsMessage));
+
+	QCOMPARE(GetText(), Before);
+	QVERIFY(!Model->CanUndo());
+
+	// The selected submodel would be one level further down.
+	lcModel* NewModel = Current->GetModel("part.ldr");
+	Model->SetSelectionAndFocusAction({ Piece }, Piece, LC_PIECE_SECTION_POSITION, lcSelectionMode::Single);
+	QVERIFY(GetMessage([&]() { Model->MoveSelectionToModel(NewModel); }).contains(gLevelsMessage));
+	QCOMPARE(GetText(), Before);
+
+	// Undo brings a submodel back that got more levels in between.
+	lcModel* Last = Current->GetModel("a249.ldr");
+	lcModel* Other = Current->GetModel("part.ldr");
+	Current->SetActiveModel(Current->GetModel("a248.ldr"), true);
+	lcModel* Above = Current->GetActiveModel();
+	QVERIFY(Above->AddPiece(Other->GetPieceData(), LC_PIECE_SECTION_INVALID));
+	Above->UndoAction();
+	MCP_VERIFY(Test.Call("put_model", { { "name", "part.ldr" }, { "ldraw", "1 4 0 0 0 1 0 0 0 1 0 0 0 1 b0.ldr\n" }, { "replace", true } }));
+	Above->RedoAction();
+	QCOMPARE(Above->GetPieces().size(), size_t(1));
+	QCOMPARE(Last->GetPieces().size(), size_t(1));
+
+	MCP_VERIFY(Test.Call("save_project", { { "path", Test.FilePath("saved.mpd") } }));
+	MCP_VERIFY(Test.Call("open_project", { { "path", Test.FilePath("saved.mpd") }, { "discard_changes", true } }));
 }
 
 void lcMcpLargeTests::McpNestedModelsCrash_data()

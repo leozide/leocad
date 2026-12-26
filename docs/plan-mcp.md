@@ -52,8 +52,7 @@ Acceptance runs (numbers in `tools/mcp/README.md`, pictures in `build/frankfurt/
 - Weak spot: the connection data has nothing for the underside of most plates, so `check_model` reports
   "hold not checked" for most pieces of a plate model; the grid check script covers that gap.
 
-Open small finds: `get_snapshot` has no limit for huge part counts; `edit_model` can nest deeper than the
-250 levels the other tools allow; chains of external files load recursively; selection of thousands of
+Open small finds: `get_snapshot` has no limit for huge part counts; chains of external files load recursively; selection of thousands of
 pieces and `RemoveEmptyGroups` are slow (timeline update, groups times pieces).
 
 **Now: phase 3, package A** (design step first).

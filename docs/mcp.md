@@ -254,8 +254,8 @@ They show these pieces in a default color.
 - The timeline shows 10,000 steps, its last item has the pieces of all later ones. The
   other commands for steps work for all of them.
 - Positions can have values up to 10,000,000.
-- Models can be nested 250 levels deep, a model without submodels is one level. `put_model`, `import_models` and `open_project` fail
-  if there are more, and so does opening such a file in the window.
+- Models can be nested 250 levels deep, a model without submodels is one level. `put_model`, `import_models`, `edit_model` and `open_project` fail
+  if there would be more, and so does opening such a file or adding such a submodel in the window.
 - If there is not enough memory for a tool it fails with a message, and LeoCAD goes on. The system can still end LeoCAD if it promises more
   memory than it has, as Linux does by default.
 - Tools run one at a time, no matter how many clients are connected.

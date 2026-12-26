@@ -574,6 +574,10 @@ public:
 protected:
 	void CompareBoundingBox(const lcPiece* Piece, lcVector3& Min, lcVector3& Max) const;
 	void AddApproximateBoundingBoxPoints(const lcMatrix44& WorldMatrix, std::vector<lcVector3>& Points) const;
+
+	// Shows a message if a piece can't be added because there would be too many levels of submodels.
+	bool CanAddSubmodel(const lcPieceData* PieceData) const;
+
 	void ApplyMoveTool(const lcVector3& Distance, const lcVector3& PieceDistance, bool AllowRelative, bool AlternateButtonDrag);
 	lcResult<QImage> RenderStepImageWithReadyAssets(bool Zoom, int Width, int Height, lcStep Step, lcCamera* OutputCamera, const lcBackgroundOptions& Background, std::optional<bool> DrawEdgeLines, bool Simplify);
 

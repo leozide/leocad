@@ -489,6 +489,13 @@ public:
 	{
 	}
 
+	// Counts at least this number of levels for a model, even if it has less.
+	void SetMinLevels(const lcModel* Model, int Levels)
+	{
+		mMinLevelsModel = Model;
+		mMinLevels = Levels;
+	}
+
 	// Returns 1 for a model without submodels, or 0 if a model contains itself. Placeholders and files count as models, because they can become one.
 	int GetLevels(const lcModel* Model)
 	{
@@ -505,7 +512,7 @@ public:
 			return Existing->second;
 
 		// Models have 0 levels while they are in this list.
-		std::vector<lcEntry> Entries = { { Model, 0, 1 } };
+		std::vector<lcEntry> Entries = { { Model, 0, GetMinLevels(Model) } };
 		mLevels.emplace(Model, 0);
 
 		while (!Entries.empty())
@@ -548,7 +555,7 @@ public:
 			if (NextModel)
 			{
 				mLevels.emplace(NextModel, 0);
-				Entries.push_back({ NextModel, 0, 1 });
+				Entries.push_back({ NextModel, 0, GetMinLevels(NextModel) });
 				continue;
 			}
 
@@ -560,9 +567,70 @@ public:
 	}
 
 protected:
+	int GetMinLevels(const lcModel* Model) const
+	{
+		return Model == mMinLevelsModel ? mMinLevels : 1;
+	}
+
 	std::unordered_map<const lcPieceData*, const lcModel*> mReplacements;
 	std::unordered_map<const lcModel*, int> mLevels;
+	const lcModel* mMinLevelsModel = nullptr;
+	int mMinLevels = 1;
 };
+
+// Returns the number of levels that a submodel of a model can have.
+int Project::GetMaxSubmodelLevels(const lcModel* Model) const
+{
+	// The models that contain this one have more levels than any other, so the difference is the number of levels above it.
+	constexpr int MinLevels = 1 << 24;
+	lcModelLevels ModelLevels;
+
+	ModelLevels.SetMinLevels(Model, MinLevels);
+
+	int Levels = ModelLevels.GetLevels(Model);
+
+	for (const std::unique_ptr<lcModel>& ProjectModel : mModels)
+		Levels = std::max(Levels, ModelLevels.GetLevels(ProjectModel.get()));
+
+	return MaxModelLevels - (Levels - MinLevels + 1);
+}
+
+lcResult<void> Project::CheckSubmodelLevels(const lcPieceData* PieceData, int MaxSubmodelLevels)
+{
+	if (PieceData->IsLibraryPiece())
+		return lcResult<void>();
+
+	const int Levels = PieceData->IsModel() ? lcModelLevels().GetLevels(PieceData->GetModel()) : 1;
+
+	if (Levels <= MaxSubmodelLevels)
+		return lcResult<void>();
+
+	return lcUnexpected(tr("'%1' can't be placed in this model because there would be more than %2 levels of submodels.").arg(QString::fromLatin1(PieceData->mFileName), QString::number(MaxModelLevels)));
+}
+
+lcResult<void> Project::CheckSubmodelLevels(const lcModel* Model, const std::vector<const lcPieceData*>& PieceData) const
+{
+	std::set<const lcPieceData*> Submodels;
+
+	for (const lcPieceData* Submodel : PieceData)
+		if (Submodel && !Submodel->IsLibraryPiece())
+			Submodels.insert(Submodel);
+
+	if (Submodels.empty())
+		return lcResult<void>();
+
+	const int MaxSubmodelLevels = GetMaxSubmodelLevels(Model);
+
+	for (const lcPieceData* Submodel : Submodels)
+	{
+		const lcResult<void> Result = CheckSubmodelLevels(Submodel, MaxSubmodelLevels);
+
+		if (!Result)
+			return Result;
+	}
+
+	return lcResult<void>();
+}
 
 // Returns an error if new models, which are not in the project yet, contain themselves or add too many levels.
 lcResult<void> Project::CheckNewModels(const std::vector<std::unique_ptr<lcModel>>& Models) const
@@ -727,6 +795,8 @@ void Project::ShowModelListDialog()
 			ModelIndex = 0;
 	}
 
+	std::unordered_map<const lcPieceData*, const lcModel*> RenamedModels;
+
 	// Validate the final names before changing any model or index entry.
 	for (const lcModelListDialogEntry& Entry : Results)
 	{
@@ -763,6 +833,23 @@ void Project::ShowModelListDialog()
 		{
 			QMessageBox::information(gMainWindow, tr("Submodels"), tr("A piece named '%1' already exists in this model.").arg(Entry.Name));
 			return;
+		}
+
+		RenamedModels.emplace(Occupant, Entry.ExistingModel);
+	}
+
+	// The pieces that use the previous model with this name get the levels of the renamed one.
+	if (!RenamedModels.empty())
+	{
+		lcModelLevels ModelLevels(RenamedModels);
+
+		for (const lcModelListDialogEntry& Entry : Results)
+		{
+			if (Entry.ExistingModel && ModelLevels.GetLevels(Entry.ExistingModel) > MaxModelLevels)
+			{
+				QMessageBox::information(gMainWindow, tr("Submodels"), tr("There are more than %1 levels of submodels.").arg(MaxModelLevels));
+				return;
+			}
 		}
 	}
 

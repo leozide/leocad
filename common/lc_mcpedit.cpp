@@ -202,6 +202,18 @@ protected:
 		if (Edit.PieceData->IncludesModel(mModel))
 			return QString::fromLatin1("'%1' can't be placed in this model because it contains it").arg(Name);
 
+		if (!Edit.PieceData->IsLibraryPiece())
+		{
+			// None of the ops changes this.
+			if (!mMaxSubmodelLevels)
+				mMaxSubmodelLevels = mModel->GetProject()->GetMaxSubmodelLevels(mModel);
+
+			const lcResult<void> LevelsResult = Project::CheckSubmodelLevels(Edit.PieceData.Get(), mMaxSubmodelLevels.value());
+
+			if (!LevelsResult)
+				return LevelsResult.error();
+		}
+
 		Edit.PieceId = QString::fromLatin1(Edit.PieceData->mFileName);
 
 		return QString();
@@ -468,6 +480,7 @@ protected:
 	QStringList mWarnings;
 	QStringList mUnknownModels;
 	lcStep mMaxStep;
+	std::optional<int> mMaxSubmodelLevels;
 };
 
 static QString lcMcpGetEditDescription(const QJsonArray& Ops)

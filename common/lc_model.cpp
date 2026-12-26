@@ -1323,6 +1323,16 @@ lcResult<void> lcModel::Paste(bool PasteToCurrentStep)
 		if (Piece->mPieceData && Piece->mPieceData->IncludesModel(this))
 			return lcUnexpected(tr("Pasting these pieces would create a circular model reference."));
 
+	std::vector<const lcPieceData*> PastedPieceData;
+
+	for (const std::unique_ptr<lcPiece>& Piece : PastedPieces)
+		PastedPieceData.push_back(Piece->mPieceData.Get());
+
+	const lcResult<void> LevelsResult = mProject ? mProject->CheckSubmodelLevels(this, PastedPieceData) : lcResult<void>();
+
+	if (!LevelsResult)
+		return LevelsResult;
+
 	for (const std::unique_ptr<lcPiece>& Piece : PastedPieces)
 	{
 		Piece->SetFileLine(-1);
@@ -2240,6 +2250,27 @@ void lcModel::RestorePieces(const lcObjectHistory<lcPieceHistoryState>& History,
 	{
 		return Piece->mPieceData && Piece->mPieceData->IncludesModel(this);
 	});
+
+	// The same for a submodel that got more levels.
+	if (mProject && std::any_of(mPieces.begin(), mPieces.end(), [](const std::unique_ptr<lcPiece>& Piece) { return Piece->mPieceData && !Piece->mPieceData->IsLibraryPiece(); }))
+	{
+		const int MaxSubmodelLevels = mProject->GetMaxSubmodelLevels(this);
+
+		mPieces.RemoveIf([MaxSubmodelLevels](const lcPiece* Piece)
+		{
+			return Piece->mPieceData && !Project::CheckSubmodelLevels(Piece->mPieceData.Get(), MaxSubmodelLevels);
+		});
+	}
+}
+
+bool lcModel::CanAddSubmodel(const lcPieceData* PieceData) const
+{
+	const lcResult<void> Result = mProject ? mProject->CheckSubmodelLevels(this, { PieceData }) : lcResult<void>();
+
+	if (!Result)
+		QMessageBox::warning(gMainWindow, tr("Submodels"), Result.error());
+
+	return Result.has_value();
 }
 
 void lcModel::RestoreCameras(const lcObjectHistory<lcCameraHistoryState>& History)
@@ -3086,6 +3117,9 @@ lcPiece* lcModel::AddPiece(lcPieceData* PieceData, quint32 Section)
 		return nullptr;
 
 	PieceData = PieceDataRef.Get();
+
+	if (!CanAddSubmodel(PieceData))
+		return nullptr;
 
 	lcPiece* Last = mPieces.empty() ? nullptr : mPieces.back().get();
 
@@ -3940,8 +3974,25 @@ void lcModel::ReplaceContents(lcModel& Source)
 
 void lcModel::MoveSelectionToModel(lcModel* Model)
 {
-	if (!Model)
+	if (!Model || !mProject)
 		return;
+
+	// The selected pieces will be one level further down.
+	const int MaxSubmodelLevels = mProject->GetMaxSubmodelLevels(this) - 1;
+
+	for (const std::unique_ptr<lcPiece>& Piece : mPieces)
+	{
+		if (!Piece->IsSelected())
+			continue;
+
+		const lcResult<void> LevelsResult = Project::CheckSubmodelLevels(Piece->mPieceData.Get(), MaxSubmodelLevels);
+
+		if (!LevelsResult)
+		{
+			QMessageBox::warning(gMainWindow, tr("Submodels"), LevelsResult.error());
+			return;
+		}
+	}
 
 	BeginHistorySequence();
 	BeginEditHistory();
@@ -4598,6 +4649,9 @@ void lcModel::SetCameraProjection(lcCamera* Camera, lcCameraProjection CameraPro
 
 void lcModel::SetObjectsProperty(const std::vector<lcObject*>& Objects, lcObjectPropertyId PropertyId, QVariant Value)
 {
+	if (PropertyId == lcObjectPropertyId::PieceId && !CanAddSubmodel(static_cast<const lcPieceData*>(Value.value<void*>())))
+		return;
+
 	const bool PropertyEditActive = mActivePropertyEdit == PropertyId;
 
 	if (!PropertyEditActive)
@@ -5582,6 +5636,9 @@ void lcModel::FindReplacePiece(const lcFindReplaceParams& Params, lcFindReplaceA
 	// Check if we are supposed to actually replace something
 	const bool Replacing = (ReplaceColor || ReplacePieceData);
 
+	if (ReplacePieceData && !CanAddSubmodel(Params.ReplacePieceData.Get()))
+		return;
+
 	auto PieceMatches = [&Params](const lcPiece* Piece)
 	{
 		if (Params.FindPieceData && Params.FindPieceData != Piece->mPieceData)
@@ -5950,6 +6007,12 @@ bool lcModel::InsertPieceToolClicked()
 		}
 
 		InsertPieceInfo.PieceData = std::move(PieceData);
+
+		if (!CanAddSubmodel(InsertPieceInfo.PieceData.Get()))
+		{
+			SetPreviewInsertPieceInfo(std::vector<lcPlacementPieceInfo>());
+			return false;
+		}
 	}
 
 	BeginHistorySequence();

@@ -103,6 +103,13 @@ public:
 	// Many functions call themselves for each level of submodels, so files and tools can't add more of them.
 	static constexpr int MaxModelLevels = 250;
 
+	// Returns an error if one of these can't be added as a piece of a model, because there would be too many levels.
+	lcResult<void> CheckSubmodelLevels(const lcModel* Model, const std::vector<const lcPieceData*>& PieceData) const;
+
+	// The same in two parts, for many pieces in the same model.
+	int GetMaxSubmodelLevels(const lcModel* Model) const;
+	static lcResult<void> CheckSubmodelLevels(const lcPieceData* PieceData, int MaxSubmodelLevels);
+
 	bool IsPreview() const
 	{
 		return mIsPreview;

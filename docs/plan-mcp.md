@@ -76,9 +76,15 @@ only after review of the solver work.
 Commits 1-12 of the design are done, c1a62e2c..1b66b04a: the notice about the connection library, mirroring
 (`mirror` op and *Piece > Mirror*), and problems in the window (*View > Highlight Problems* and the *Problems*
 panel, checked in the background for up to 500,000 parts), see [building-aids.md](building-aids.md). The findings of
-the renderer review are fixed in the same range. Open: review of these, then commits 13-19 (connections,
-`list_connectors`, `attach`, pivot, mouse insertion). `shadow.bin` has no data for the wedge plates
-43722a and 43723a, so they are "not checked".
+the renderer review are fixed in the same range, and the findings of their own review in 0bfa1b69..a5a8577c.
+
+Commits 13-19 are done, 817c0747..849bedcf: tests that pin where the mouse snaps, the seating code shared by the mouse and MCP (`lcConnectionSeating`,
+`lcConnectionPlacement`), `list_connectors` and `attach`, *Piece > Pivot Point to Connection*, and new hinges and balls that snap to the other half under the mouse. In 76,400 places with real parts nothing changed for
+studs, pins, axles and clips. Two bugs were found and fixed on the way: a second beam didn't fit on a pin (cb7913a4), and the axes of a turned
+pivot point were wrong (2afb1d63). Open: review of these commits, then package B.
+
+`shadow.bin` has no data for the lower side of the wings 43722a/b and 43723a/b, so they are "not checked": it has `s/43722s01.dat`, but
+the library renamed this file to `s/43722as01.dat` and added `s/43722bs01.dat`.
 
 ### Next steps, in order
 

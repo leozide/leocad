@@ -64,6 +64,9 @@ many, the connection library is probably missing, see [connection-snap.md](conne
 Click the numbers, or use *View > Toolbars > Problems*, for a list of the problems with their steps and submodels. Select a row to select its pieces and zoom in on them. For
 a part in a submodel, the submodel is selected. The list has the first 1,000 problems of each type.
 
+In projects with 50,000 pieces or more, submodels that are far away are drawn [simplified](large-models.md#highlighting-problems), without the colors of single pieces, so the list can have
+problems that the window doesn't show yet. Zoom in further on the selected submodel to see them.
+
 The check runs in the background. Models with more than 500,000 parts are too large to do it after each change, so the status bar only
 says that. *Check Now* in the list checks them once. See [large-models.md](large-models.md#highlighting-problems) for the details. MCP clients can use `check_model`, see
 [mcp.md](mcp.md#checking-a-model), which finds the same problems.

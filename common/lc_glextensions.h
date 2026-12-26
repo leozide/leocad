@@ -6,4 +6,5 @@ extern bool gSupportsVertexBufferObject;
 extern bool gSupportsFramebufferObject;
 extern bool gSupportsBlendFuncSeparate;
 extern bool gSupportsAnisotropic;
+extern bool gSupportsElementIndexUint;
 extern GLfloat gMaxAnisotropy;

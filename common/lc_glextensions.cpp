@@ -5,6 +5,7 @@ bool gSupportsVertexBufferObject;
 bool gSupportsFramebufferObject;
 bool gSupportsBlendFuncSeparate;
 bool gSupportsAnisotropic;
+bool gSupportsElementIndexUint;
 GLfloat gMaxAnisotropy;
 
 #if !defined(QT_NO_DEBUG) && defined(GL_ARB_debug_output)
@@ -59,4 +60,7 @@ void lcInitializeGLExtensions(const QOpenGLContext* Context)
 	gSupportsVertexBufferObject = Functions->hasOpenGLFeature(QOpenGLFunctions::Buffers);
 	gSupportsFramebufferObject = Functions->hasOpenGLFeature(QOpenGLFunctions::Framebuffers);
 	gSupportsBlendFuncSeparate = Functions->hasOpenGLFeature(QOpenGLFunctions::BlendFuncSeparate);
+
+	// Optional in OpenGL ES 2.
+	gSupportsElementIndexUint = !Context->isOpenGLES() || Context->format().majorVersion() >= 3 || Context->hasExtension("GL_OES_element_index_uint");
 }

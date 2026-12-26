@@ -4,6 +4,9 @@ Projects with 50,000 pieces or more are drawn in another way than smaller ones, 
 used and one with 10 million can still be opened, looked at and edited. Smaller projects are drawn piece by piece like before.
 The measurements are in [tools/mcp/README.md](../tools/mcp/README.md).
 
+What counts is the model in the view: its pieces and the ones of its submodels at each place where they are used, without hidden ones. That isn't always the
+number that `get_project` reports for the whole project. A small submodel of a large project is drawn like a small project when it's opened by itself.
+
 ## What was slow
 
 - Each piece needs one to three draw calls (its surface, the lines on its edges, and conditional lines), and each of them sets the
@@ -65,8 +68,9 @@ There are two ways to draw, chosen for each submodel in each frame:
 | Used for | far submodels of large projects | everything else |
 | Needs | the shaders `fakelit_vertex_color_*.glsl`, 32 bit indices | what LeoCAD always needs |
 
-If the new shader doesn't compile, LeoCAD draws everything piece by piece, still without what is outside of the view or covered. Nothing else is needed from the driver: there are
-no instanced draw calls, so it works like before with OpenGL 2.1 and OpenGL ES.
+If the new shader doesn't compile, or there are no 32 bit indices, LeoCAD draws everything piece by piece, still without what is outside of the view or covered. OpenGL 2.1 and
+OpenGL ES 3 always have 32 bit indices, and OpenGL ES 2 has them with the extension `GL_OES_element_index_uint`. Nothing else is needed from the driver, there are
+no instanced draw calls. This wasn't tried with OpenGL ES.
 
 ## What is still slow
 

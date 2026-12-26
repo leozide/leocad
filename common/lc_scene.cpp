@@ -1,6 +1,7 @@
 #include "lc_global.h"
 #include "lc_scene.h"
 #include "lc_context.h"
+#include "lc_glextensions.h"
 #include "lc_piecedata.h"
 #include "lc_texture.h"
 #include "lc_library.h"
@@ -99,7 +100,7 @@ float lcScene::GetPixelsPerUnit(const lcBoundingBox& BoundingBox, const lcMatrix
 
 bool lcScene::AddProxy(lcModelProxy& Proxy, const lcMatrix44& WorldMatrix, int ColorIndex, lcRenderMeshState State)
 {
-	if (!mSimplify || mShadingMode == lcShadingMode::Wireframe || !lcContext::SupportsMaterial(lcMaterialType::FakeLitVertexColor))
+	if (!mSimplify || mShadingMode == lcShadingMode::Wireframe || !gSupportsElementIndexUint || !lcContext::SupportsMaterial(lcMaterialType::FakeLitVertexColor))
 		return false;
 
 	if (!Proxy.HasGeometry(ColorIndex) || (Proxy.IsIncomplete() && (mRequireCompleteAssets || mRequireGeneratedMeshes)))

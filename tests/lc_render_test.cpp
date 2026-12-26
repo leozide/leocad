@@ -2,6 +2,7 @@
 #include "lc_render_test.h"
 #include "lc_mcptestproject.h"
 #include "lc_context.h"
+#include "lc_glextensions.h"
 #include "lc_modelproxy.h"
 #include "lc_piecedata.h"
 #include "lc_scene.h"
@@ -623,6 +624,32 @@ void lcRenderTests::RenderLargeModelTranslucent()
 		// The other pieces are still simplified, but pieces that all have the color of the submodel can't be.
 		QCOMPARE(lcModelProxy::GetBuffersSize() > 0, OwnColor);
 	}
+}
+
+// OpenGL ES 2 doesn't always have the indices that the simplified geometry needs.
+void lcRenderTests::RenderLargeModelShortIndices()
+{
+	if (!qEnvironmentVariableIsSet("LEOCAD_TEST_NATIVE_INTERFACE"))
+		QSKIP("Set LEOCAD_TEST_NATIVE_INTERFACE=1 with a native display to test pictures.");
+
+	lcRenderTestScope Scope;
+	QVERIFY(Scope.Valid);
+
+	lcRenderTestWindow Test;
+	QVERIFY(Test.Open(lcGetBlockModel(12, "")));
+	Test.SetCamera(lcVector3(1500.0f, -1600.0f, 3000.0f), lcVector3(110.0f, 110.0f, 264.0f));
+	lcModelProxy::SetLargeModelSize(1);
+
+	QVERIFY(gSupportsElementIndexUint);
+	gSupportsElementIndexUint = false;
+	const QImage Image = Test.GetViewImage();
+	const size_t Size = lcModelProxy::GetBuffersSize();
+	gSupportsElementIndexUint = true;
+
+	QVERIFY(!Image.isNull());
+	QCOMPARE(Size, size_t(0));
+	QVERIFY(!Test.GetViewImage().isNull());
+	QVERIFY(lcModelProxy::GetBuffersSize() > 0);
 }
 
 // The buffers belong to the renderer, and are created again with the next one.

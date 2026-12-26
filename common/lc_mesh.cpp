@@ -6,11 +6,15 @@
 #include "lc_math.h"
 #include "lc_application.h"
 #include "lc_library.h"
+#include "lc_modelproxy.h"
 
 #define LC_MESH_FILE_ID      LC_FOURCC('M', 'E', 'S', 'H')
 #define LC_MESH_FILE_VERSION 0x0123
 
+static std::atomic<quint64> gNextMeshId = { 1 };
+
 lcMesh::lcMesh()
+	: mId(gNextMeshId++)
 {
 }
 

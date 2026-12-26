@@ -7,6 +7,8 @@
 #include <math.h>
 #include "lc_piecedata.h"
 #include "piece.h"
+#include "project.h"
+#include "lc_piecelist.h"
 #include "group.h"
 #include "lc_application.h"
 #include "lc_library.h"
@@ -96,6 +98,8 @@ void lcPiece::SetPieceData(lcPieceDataRef PieceDataRef, const QString& ID, bool 
 
 	lcPieceDataRef PreviousData(std::move(mPieceData));
 	mPieceData = std::move(PieceDataRef);
+	SetChanged();
+
 	if (mPieceData)
 	{
 		if (Wait)
@@ -225,6 +229,7 @@ void lcPiece::Initialize(const lcMatrix44& WorldMatrix, lcStep Step)
 	mPosition.SetValue(WorldMatrix.GetTranslation());
 	mRotation.SetValue(lcMatrix33(WorldMatrix));
 
+	SetChanged();
 	UpdatePosition(Step);
 }
 
@@ -259,6 +264,7 @@ void lcPiece::InsertTime(lcStep Start, lcStep Time)
 
 	mPosition.InsertTime(Start, Time);
 	mRotation.InsertTime(Start, Time);
+	SetChanged();
 }
 
 void lcPiece::RemoveTime(lcStep Start, lcStep Time)
@@ -292,6 +298,7 @@ void lcPiece::RemoveTime(lcStep Start, lcStep Time)
 
 	mPosition.RemoveTime(Start, Time);
 	mRotation.RemoveTime(Start, Time);
+	SetChanged();
 }
 
 void lcPiece::RayTest(lcObjectRayTest& ObjectRayTest) const
@@ -735,6 +742,8 @@ bool lcPiece::HasKeyFrame(lcObjectPropertyId PropertyId, lcStep Time) const
 
 bool lcPiece::SetKeyFrame(lcObjectPropertyId PropertyId, lcStep Time, bool KeyFrame)
 {
+	SetChanged();
+
 	switch (PropertyId)
 	{
 	case lcObjectPropertyId::PieceId:
@@ -796,6 +805,7 @@ void lcPiece::RemoveKeyFrames()
 {
 	mPosition.RemoveAllKeys();
 	mRotation.RemoveAllKeys();
+	SetChanged();
 }
 
 lcPieceHistoryState lcPiece::GetHistoryState() const
@@ -836,6 +846,7 @@ void lcPiece::SetHistoryState(const lcPieceHistoryState& State, Project* Project
 	mControlPoints = State.ControlPoints;
 	mPosition = State.Position;
 	mRotation = State.Rotation;
+	SetChanged();
 
 	lcPieceDataRef RestoredData = lcGetPiecesLibrary()->AcquirePieceData(mID.toLatin1(), Project, lcAcquirePieceDataFlag::CreateMissing | lcAcquirePieceDataFlag::SearchProjectFolder);
 
@@ -1386,6 +1397,8 @@ void lcPiece::UpdatePosition(lcStep Step)
 
 void lcPiece::UpdateMesh()
 {
+	SetChanged();
+
 	mSynthPending = mPieceData && mPieceData->GetSynthInfo();
 
 	if (mSynthPending)
@@ -1396,6 +1409,32 @@ void lcPiece::UpdateMesh()
 		mMesh = nullptr;
 		lcGetPiecesLibrary()->CancelSynthMesh(this);
 	}
+}
+
+void lcPiece::SetChanged()
+{
+	if (mPieceList)
+		mPieceList->SetChanged();
+}
+
+const lcModel* lcPiece::GetSubmodel(const lcPieceData* PieceData)
+{
+	if (PieceData->IsModel())
+		return PieceData->GetModel();
+
+	if (!PieceData->IsProject())
+		return nullptr;
+
+	const lcModel* const Model = PieceData->GetProject()->GetMainModel();
+
+	return Model && Model->GetPieceData() ? Model : nullptr;
+}
+
+lcMesh* lcPiece::GetRenderMesh() const
+{
+	lcMesh* const Mesh = GetDisplayMesh();
+
+	return Mesh && !mPieceData->IsLoading() ? Mesh : mPieceData->GetDisplayMesh();
 }
 
 lcMesh* lcPiece::GetDisplayMesh() const
@@ -1417,6 +1456,7 @@ void lcPiece::SetGeneratedMesh(lcMesh* Mesh)
 	delete mMesh;
 	mMesh = Mesh;
 	mSynthPending = false;
+	SetChanged();
 }
 
 void lcPiece::RefreshGeneratedMesh()

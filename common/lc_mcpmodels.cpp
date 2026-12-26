@@ -539,7 +539,7 @@ lcMcpToolResult lcMcpCommands::GetSnapshot(const QJsonObject& Arguments)
 	else if (PartsTooSmall)
 		DrawEdgeLines = false;
 
-	const lcResult<QImage> Image = Model->RenderStepImage(Zoom, Width, Height, Step, &Camera, Background, DrawEdgeLines);
+	const lcResult<QImage> Image = Model->RenderStepImage(Zoom, Width, Height, Step, &Camera, Background, DrawEdgeLines, true);
 
 	if (!Image)
 		return lcMcpToolResult::Error(QLatin1String("Could not render the model: ") + Image.error());

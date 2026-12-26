@@ -90,6 +90,7 @@ public:
 	}
 
 	void SetMesh(lcMesh* Mesh);
+	void SetState(lcAssetState State);
 	// Interactive fallback geometry is never owned by this piece or returned by GetMesh().
 	lcMesh* GetDisplayMesh() const;
 	void SetFailed(QString Error);

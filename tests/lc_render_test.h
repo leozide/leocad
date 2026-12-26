@@ -7,8 +7,19 @@ class lcRenderTests : public lcPieceOrderTests
 {
 	Q_OBJECT
 
+protected:
+	void CheckSceneChanges(bool LargeModel);
+
 private slots:
 	void RenderScenes_data();
 	void RenderScenes();
 	void RenderSceneChanges();
+	void RenderLargeModel_data();
+	void RenderLargeModel();
+	void RenderLargeModelChanges();
+	void RenderLargeModelHiddenPieces();
+	void RenderLargeModelStates();
+	void RenderLargeModelImages();
+	void LargeModelBounds();
+	void DirectGeometryBounds();
 };

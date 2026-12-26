@@ -1,5 +1,6 @@
 #include "lc_global.h"
 #include "lc_piecelist.h"
+#include "lc_modelproxy.h"
 #include "piece.h"
 
 lcPieceList::~lcPieceList() = default;
@@ -14,6 +15,8 @@ lcPieceList& lcPieceList::operator=(lcPieceList&& Other)
 		mPiecesByIdValid = false;
 		Other.mPiecesById.clear();
 		Other.mPiecesByIdValid = false;
+		Other.SetChanged();
+		SetOwner();
 	}
 
 	return *this;
@@ -24,6 +27,21 @@ void lcPieceList::Clear()
 	mPiecesById.clear();
 	mPiecesByIdValid = false;
 	mPieces.clear();
+	SetChanged();
+}
+
+void lcPieceList::SetChanged()
+{
+	mRevision++;
+	lcModelProxy::SetChanged();
+}
+
+void lcPieceList::SetOwner()
+{
+	for (const std::unique_ptr<lcPiece>& Piece : mPieces)
+		Piece->SetPieceList(this);
+
+	SetChanged();
 }
 
 size_t lcPieceList::Add(std::unique_ptr<lcPiece> Piece)
@@ -56,6 +74,11 @@ void lcPieceList::Add(std::vector<std::unique_ptr<lcPiece>> Pieces)
 		return First->GetStepShow() < Second->GetStepShow();
 	});
 
+	for (const std::unique_ptr<lcPiece>& Piece : Pieces)
+		Piece->SetPieceList(this);
+
+	SetChanged();
+
 	if (mPiecesByIdValid)
 		for (const std::unique_ptr<lcPiece>& Piece : Pieces)
 			mPiecesById.emplace(static_cast<uint32_t>(Piece->GetId()), Piece.get());
@@ -84,7 +107,9 @@ void lcPieceList::Insert(std::unique_ptr<lcPiece> Piece, size_t Index)
 	if (mPiecesByIdValid)
 		mPiecesById.emplace(static_cast<uint32_t>(Piece->GetId()), Piece.get());
 
+	Piece->SetPieceList(this);
 	mPieces.insert(mPieces.begin() + Index, std::move(Piece));
+	SetChanged();
 }
 
 std::vector<std::unique_ptr<lcPiece>> lcPieceList::TakeIf(const std::function<bool(lcPiece*)>& Function)
@@ -99,6 +124,7 @@ std::vector<std::unique_ptr<lcPiece>> lcPieceList::TakeIf(const std::function<bo
 			if (mPiecesByIdValid)
 				mPiecesById.erase(static_cast<uint32_t>(Piece->GetId()));
 
+			Piece->SetPieceList(nullptr);
 			Pieces.emplace_back(std::move(Piece));
 		}
 		else
@@ -111,6 +137,9 @@ std::vector<std::unique_ptr<lcPiece>> lcPieceList::TakeIf(const std::function<bo
 	}
 
 	mPieces.resize(Count);
+
+	if (!Pieces.empty())
+		SetChanged();
 
 	return Pieces;
 }
@@ -126,6 +155,7 @@ void lcPieceList::Modify(const std::function<void(std::vector<std::unique_ptr<lc
 	mPiecesByIdValid = false;
 
 	Function(mPieces);
+	SetOwner();
 }
 
 lcPiece* lcPieceList::Find(uint32_t Id) const

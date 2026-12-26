@@ -1,6 +1,7 @@
 #pragma once
 
 class lcPieceData;
+class lcPieceList;
 
 #include "object.h"
 #include "lc_colors.h"
@@ -115,6 +116,7 @@ public:
 	void SetHidden(bool Hidden)
 	{
 		mHidden = Hidden;
+		SetChanged();
 	}
 
 	const std::vector<lcPieceControlPoint>& GetControlPoints() const
@@ -187,6 +189,18 @@ public:
 	void SetGeneratedMesh(lcMesh* Mesh);
 	void RefreshGeneratedMesh();
 
+	// The mesh that is drawn for this piece, without the ones of a submodel.
+	lcMesh* GetRenderMesh() const;
+
+	// Returns nullptr for parts.
+	static const lcModel* GetSubmodel(const lcPieceData* PieceData);
+
+	// The list that has this piece, only for lcPieceList.
+	void SetPieceList(lcPieceList* PieceList)
+	{
+		mPieceList = PieceList;
+	}
+
 	lcGroup* GetTopGroup();
 
 	void SetGroup(lcGroup* Group)
@@ -215,6 +229,7 @@ public:
 			Step = 2;
 
 		mStepHide = Step;
+		SetChanged();
 
 		if (mStepHide <= mStepShow)
 			SetStepShow(mStepHide - 1);
@@ -233,6 +248,8 @@ public:
 
 		if (mStepHide <= mStepShow)
 			mStepHide = mStepShow + 1;
+
+		SetChanged();
 	}
 
 	quint32 GetColorCode() const
@@ -244,6 +261,7 @@ public:
 	{
 		mColorCode = ColorCode;
 		mColorIndex = lcGetColorIndex(ColorCode);
+		SetChanged();
 	}
 
 	int GetColorIndex() const
@@ -258,6 +276,7 @@ public:
 
 		mColorIndex = ColorIndex;
 		mColorCode = lcGetColorCode(ColorIndex);
+		SetChanged();
 
 		return true;
 	}
@@ -265,11 +284,13 @@ public:
 	void SetPosition(const lcVector3& Position, lcStep Step, bool AddKey)
 	{
 		mPosition.ChangeKey(Position, Step, AddKey);
+		SetChanged();
 	}
 
 	void SetRotation(const lcMatrix33& Rotation, lcStep Step, bool AddKey)
 	{
 		mRotation.ChangeKey(Rotation, Step, AddKey);
+		SetChanged();
 	}
 
 	lcVector3 GetRotationCenter() const;
@@ -288,6 +309,8 @@ public:
 	lcMatrix44 mPivotMatrix = lcMatrix44Identity();
 
 protected:
+	// Must be called for changes that can be seen when the piece is part of a submodel.
+	void SetChanged();
 	void UpdateMesh();
 	lcMesh* GetDisplayMesh() const;
 
@@ -310,6 +333,7 @@ protected:
 	QString mID;
 
 	lcGroup* mGroup = nullptr;
+	lcPieceList* mPieceList = nullptr;
 
 	int mColorIndex;
 	quint32 mColorCode;

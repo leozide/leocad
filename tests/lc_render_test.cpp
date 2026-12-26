@@ -2,6 +2,9 @@
 #include "lc_render_test.h"
 #include "lc_mcptestproject.h"
 #include "lc_context.h"
+#include "lc_modelproxy.h"
+#include "lc_piecedata.h"
+#include "lc_scene.h"
 #include "lc_view.h"
 #include "lc_viewwidget.h"
 #include "camera.h"
@@ -61,10 +64,12 @@ struct lcRenderTestScope
 	~lcRenderTestScope()
 	{
 		lcGetPreferences() = Preferences;
+		lcModelProxy::SetLargeModelSize(LargeModelSize);
 		lcContext::ShutdownRenderer();
 	}
 
 	lcPreferences Preferences = lcGetPreferences();
+	int LargeModelSize = lcModelProxy::GetLargeModelSize();
 	bool Valid = false;
 };
 
@@ -114,7 +119,7 @@ struct lcRenderTestWindow : public lcMcpTestWindow
 		Background.Mode = lcBackgroundMode::Opaque;
 		View->CopyCameraPosition(&Camera);
 
-		const lcResult<QImage> Image = GetModel()->RenderStepImage(false, 320, 240, GetModel()->GetCurrentStep(), &Camera, Background, DrawEdgeLines);
+		const lcResult<QImage> Image = GetModel()->RenderStepImage(false, 320, 240, GetModel()->GetCurrentStep(), &Camera, Background, DrawEdgeLines, false);
 
 		return Image ? Image.value() : QImage();
 	}
@@ -144,7 +149,8 @@ struct lcRenderTestWindow : public lcMcpTestWindow
 };
 
 // Meshes are drawn in the order of their addresses, so pixels where two pieces touch can have the color of either one in another project.
-static constexpr int gMeshOrderPixels = 320 * 240 / 400;
+// Lines of a wireframe are the most different ones, with up to 240 pixels.
+static constexpr int gMeshOrderPixels = 320 * 240 / 240;
 
 static int lcCountDifferentPixels(const QImage& First, const QImage& Second)
 {
@@ -271,24 +277,39 @@ void lcRenderTests::RenderScenes()
 }
 
 // Pictures must not show anything of the model before a change: after each one the picture is the same as the one of a new project with the same contents.
-void lcRenderTests::RenderSceneChanges()
+void lcRenderTests::CheckSceneChanges(bool LargeModel)
 {
-	if (!qEnvironmentVariableIsSet("LEOCAD_TEST_NATIVE_INTERFACE"))
-		QSKIP("Set LEOCAD_TEST_NATIVE_INTERFACE=1 with a native display to test pictures.");
-
 	lcRenderTestScope Scope;
 	QVERIFY(Scope.Valid);
 
-	const auto GetNewImage = [](const QByteArray& Contents)
+	// Far away so that all pieces of the submodels are replaced with simplified geometry.
+	const auto OpenModel = [LargeModel](lcRenderTestWindow& Test, const QByteArray& Contents)
+	{
+		if (!Test.Open(Contents))
+			return false;
+
+		if (LargeModel)
+			Test.SetCamera(lcVector3(1800.0f, -2600.0f, 1900.0f), lcVector3(0.0f, 0.0f, 0.0f));
+
+		return true;
+	};
+
+	const auto GetNewImage = [&OpenModel](const QByteArray& Contents)
 	{
 		lcRenderTestWindow Test;
 
-		return Test.Open(Contents) ? Test.GetViewImage() : QImage();
+		return OpenModel(Test, Contents) ? Test.GetViewImage() : QImage();
 	};
+
+	const int VisiblePixels = LargeModel ? 0 : gMeshOrderPixels / 10;
+
+	if (LargeModel)
+		lcModelProxy::SetLargeModelSize(1);
 
 	const std::vector<std::pair<const char*, std::function<void(lcRenderTestWindow&, lcModel*)>>> Changes =
 	{
 		{ "color", [](lcRenderTestWindow&, lcModel* Model) { Model->SetObjectsProperty({ Model->GetPieces()[1].get() }, lcObjectPropertyId::PieceColor, lcGetColorIndex(10)); } },
+		{ "hidden", [](lcRenderTestWindow&, lcModel* Model) { Model->GetPieces()[0]->SetHidden(true); } },
 		{ "position", [](lcRenderTestWindow&, lcModel* Model)
 		{
 			lcPieceEdit Edit;
@@ -302,8 +323,8 @@ void lcRenderTests::RenderSceneChanges()
 			lcPieceEdit Edit;
 			Edit.Type = lcPieceEditType::SetPieceData;
 			Edit.Pieces = { Model->GetPieces()[1].get() };
-			Edit.PieceData = lcPieceDataRef(lcGetPiecesLibrary()->FindPieceData("3024.dat", nullptr));
-			Edit.PieceId = "3024.dat";
+			Edit.PieceId = Model->GetPieces()[1]->GetID() == "3005.dat" ? "3024.dat" : "3068b.dat";
+			Edit.PieceData = lcPieceDataRef(lcGetPiecesLibrary()->FindPieceData(Edit.PieceId.toLatin1(), nullptr));
 			Model->EditPieces({ Edit }, "Part");
 			Model->WaitForAssets();
 		} },
@@ -327,7 +348,7 @@ void lcRenderTests::RenderSceneChanges()
 		{
 			std::unique_ptr<lcRenderTestWindow> Window = std::make_unique<lcRenderTestWindow>();
 			lcRenderTestWindow& Test = *Window;
-			QVERIFY(Test.Open(gRenderModel));
+			QVERIFY(OpenModel(Test, gRenderModel));
 
 			const QImage Before = Test.GetViewImage();
 			lcModel* Model = gApplication->mProject->GetModel(ModelName);
@@ -336,7 +357,7 @@ void lcRenderTests::RenderSceneChanges()
 			Change(Test, Model);
 
 			const QImage After = Test.GetViewImage();
-			QVERIFY2(lcCountDifferentPixels(Before, After) > gMeshOrderPixels / 10, Name);
+			QVERIFY2(lcCountDifferentPixels(Before, After) > VisiblePixels, Name);
 
 			QFile File(Test.Test.Directory.filePath("changed.mpd"));
 			QVERIFY(gApplication->mProject->Save(File.fileName()));
@@ -355,4 +376,318 @@ void lcRenderTests::RenderSceneChanges()
 			QVERIFY2(lcCountDifferentPixels(After, GetNewImage(Contents)) <= gMeshOrderPixels, Name);
 		}
 	}
+}
+
+void lcRenderTests::RenderSceneChanges()
+{
+	if (!qEnvironmentVariableIsSet("LEOCAD_TEST_NATIVE_INTERFACE"))
+		QSKIP("Set LEOCAD_TEST_NATIVE_INTERFACE=1 with a native display to test pictures.");
+
+	CheckSceneChanges(false);
+}
+
+void lcRenderTests::RenderLargeModelChanges()
+{
+	if (!qEnvironmentVariableIsSet("LEOCAD_TEST_NATIVE_INTERFACE"))
+		QSKIP("Set LEOCAD_TEST_NATIVE_INTERFACE=1 with a native display to test pictures.");
+
+	CheckSceneChanges(true);
+}
+
+void lcRenderTests::RenderLargeModel_data()
+{
+	RenderScenes_data();
+}
+
+// Near pieces look the same in projects of any size.
+void lcRenderTests::RenderLargeModel()
+{
+	QFETCH(lcRenderSetup, Setup);
+
+	if (!qEnvironmentVariableIsSet("LEOCAD_TEST_NATIVE_INTERFACE"))
+		QSKIP("Set LEOCAD_TEST_NATIVE_INTERFACE=1 with a native display to test pictures.");
+
+	lcRenderTestScope Scope;
+	QVERIFY(Scope.Valid);
+
+	lcRenderTestWindow Test;
+	QVERIFY(Test.Open(gRenderModel));
+	Setup(Test, lcGetPreferences());
+
+	const QImage ViewImage = Test.GetViewImage();
+	const QImage ExportImage = Test.GetExportImage();
+
+	lcModelProxy::SetLargeModelSize(1);
+
+	// Pieces outside of the view aren't sorted, which can change the order of the other ones.
+	QVERIFY(lcCountDifferentPixels(Test.GetExportImage(), ExportImage) <= gMeshOrderPixels);
+	QVERIFY(lcCountDifferentPixels(Test.GetViewImage(), ViewImage) <= gMeshOrderPixels);
+}
+
+// A submodel with bricks in all directions, so that the ones in the middle can't be seen.
+static QByteArray lcGetBlockModel(int Size, const char* Hole)
+{
+	QByteArray LDraw = "0 FILE main.ldr\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 block.ldr\n0 FILE block.ldr\n";
+
+	for (int x = 0; x < Size; x++)
+	{
+		for (int y = 0; y < Size; y++)
+		{
+			for (int z = 0; z < Size; z++)
+			{
+				const QByteArray Position = QByteArray::number(x * 20) + ' ' + QByteArray::number(y * -24) + ' ' + QByteArray::number(z * 20);
+				const int Color = Position == Hole ? 47 : 1 + (x + y * 3 + z * 5) % 14;
+
+				LDraw += "1 " + QByteArray::number(Color) + ' ' + Position + " 1 0 0 0 1 0 0 0 1 3005.dat\n";
+			}
+		}
+	}
+
+	return LDraw;
+}
+
+void lcRenderTests::RenderLargeModelHiddenPieces()
+{
+	if (!qEnvironmentVariableIsSet("LEOCAD_TEST_NATIVE_INTERFACE"))
+		QSKIP("Set LEOCAD_TEST_NATIVE_INTERFACE=1 with a native display to test pictures.");
+
+	lcRenderTestScope Scope;
+	QVERIFY(Scope.Valid);
+
+	// Edge lines of hidden pieces are in the same place as the ones of their neighbors.
+	lcGetPreferences().mDrawEdgeLines = false;
+
+	// A translucent brick on the side doesn't hide the one behind it.
+	for (const auto& [Hole, HiddenCount] : { std::pair<const char*, size_t>("", 8), std::pair<const char*, size_t>("20 -24 0", 7) })
+	{
+		lcRenderTestWindow Test;
+		QVERIFY(Test.Open(lcGetBlockModel(4, Hole)));
+
+		for (const lcVector3& Direction : { lcVector3(1.0f, 1.0f, 1.0f), lcVector3(-1.0f, 0.5f, -0.7f), lcVector3(0.1f, -1.0f, 0.2f), lcVector3(0.2f, 0.1f, -1.0f) })
+		{
+			const lcVector3 Center(30.0f, 30.0f, 36.0f);
+			Test.SetCamera(Center + Direction * 180.0f, Center);
+
+			lcModelProxy::SetLargeModelSize(Scope.LargeModelSize);
+			const QImage Image = Test.GetViewImage();
+
+			lcModelProxy::SetLargeModelSize(1);
+
+			// Hidden pieces can be seen through a few gaps between the pixels of two pieces.
+			QVERIFY(lcCountDifferentPixels(Test.GetViewImage(), Image) <= 20);
+		}
+
+		QCOMPARE(gApplication->mProject->GetModel("block.ldr")->GetProxy().GetVisiblePieces().size(), 64 - HiddenCount);
+	}
+}
+
+// The simplified geometry has the same colors as the pieces.
+void lcRenderTests::RenderLargeModelStates()
+{
+	if (!qEnvironmentVariableIsSet("LEOCAD_TEST_NATIVE_INTERFACE"))
+		QSKIP("Set LEOCAD_TEST_NATIVE_INTERFACE=1 with a native display to test pictures.");
+
+	lcRenderTestScope Scope;
+	QVERIFY(Scope.Valid);
+
+	lcPreferences& Preferences = lcGetPreferences();
+	Preferences.mDrawEdgeLines = false;
+	Preferences.mDrawConditionalLines = false;
+
+	const auto GetAverageColor = [](const QImage& Image)
+	{
+		std::array<double, 3> Color = {};
+
+		for (int y = 115; y < 125; y++)
+			for (int x = 155; x < 165; x++)
+				for (int Channel = 0; Channel < 3; Channel++)
+					Color[Channel] += ((Image.pixel(x, y) >> (Channel * 8)) & 0xff) / 100.0;
+
+		return Color;
+	};
+
+	for (const lcShadingMode ShadingMode : { lcShadingMode::DefaultLights, lcShadingMode::Flat })
+	{
+		for (int State = 0; State < 4; State++)
+		{
+			for (const quint32 FadeAlpha : { 255, 128 })
+			{
+				Preferences.mShadingMode = ShadingMode;
+				Preferences.mFadeSteps = State == 3;
+				Preferences.mFadeStepsColor = LC_RGBA(128, 128, 128, FadeAlpha);
+
+				lcRenderTestWindow Test;
+				QByteArray LDraw = lcGetBlockModel(12, "");
+				LDraw.replace("block.ldr\n0 FILE", "block.ldr\n0 STEP\n1 4 -600 0 0 1 0 0 0 1 0 0 0 1 3005.dat\n1 4 -640 0 0 1 0 0 0 1 0 0 0 1 3005.dat\n0 FILE");
+				QVERIFY(Test.Open(LDraw));
+				Test.SetCamera(lcVector3(1500.0f, -1600.0f, 3000.0f), lcVector3(110.0f, 110.0f, 264.0f));
+
+				if (State == 3)
+					Test.GetModel()->SetCurrentStep(2);
+
+				// The first piece is the block.
+				if (State == 1)
+					Test.Select({ 0, 1 }, 1);
+				else if (State == 2)
+					Test.Select({ 0 }, 0);
+
+				lcModelProxy::SetLargeModelSize(Scope.LargeModelSize);
+				const std::array<double, 3> Expected = GetAverageColor(Test.GetExportImage());
+				const std::array<double, 3> ExpectedView = GetAverageColor(Test.GetViewImage());
+
+				lcModelProxy::SetLargeModelSize(1);
+				const std::array<double, 3> Actual = GetAverageColor(Test.GetExportImage());
+				const std::array<double, 3> ActualView = GetAverageColor(Test.GetViewImage());
+
+				QCOMPARE(Actual, Expected);
+
+				for (int Channel = 0; Channel < 3; Channel++)
+					QVERIFY2(fabs(ActualView[Channel] - ExpectedView[Channel]) < 12.0, qPrintable(QString("%1 %2 %3: %4 %5").arg(State).arg(FadeAlpha).arg(Channel).arg(ActualView[Channel]).arg(ExpectedView[Channel])));
+
+				QVERIFY(lcModelProxy::GetBuffersSize() > 0);
+			}
+		}
+	}
+}
+
+// The buffers belong to the renderer, and are created again with the next one.
+void lcRenderTests::RenderLargeModelImages()
+{
+	if (!qEnvironmentVariableIsSet("LEOCAD_TEST_NATIVE_INTERFACE"))
+		QSKIP("Set LEOCAD_TEST_NATIVE_INTERFACE=1 with a native display to test pictures.");
+
+	{
+		lcRenderTestScope Scope;
+		QVERIFY(Scope.Valid);
+
+		lcRenderTestWindow Test;
+		QVERIFY(Test.Open(lcGetBlockModel(12, "")));
+		Test.SetCamera(lcVector3(1500.0f, -1600.0f, 3000.0f), lcVector3(110.0f, 110.0f, 264.0f));
+
+		// Images of files never use simplified geometry, the ones of get_snapshot do.
+		lcModelProxy::SetLargeModelSize(1);
+		QVERIFY(!Test.GetExportImage().isNull());
+		QCOMPARE(lcModelProxy::GetBuffersSize(), size_t(0));
+
+		lcCamera Camera(true);
+		Test.View->CopyCameraPosition(&Camera);
+		QVERIFY(Test.GetModel()->RenderStepImage(false, 320, 240, 1, &Camera, lcBackgroundOptions(), false, true).has_value());
+		QVERIFY(lcModelProxy::GetBuffersSize() > 0);
+	}
+
+	QCOMPARE(lcModelProxy::GetBuffersSize(), size_t(0));
+}
+
+// The size of a large model is calculated from the sizes of its submodels, without looking at each piece again.
+void lcRenderTests::LargeModelBounds()
+{
+	struct SizeScope
+	{
+		~SizeScope()
+		{
+			lcModelProxy::SetLargeModelSize(Size);
+		}
+
+		int Size = lcModelProxy::GetLargeModelSize();
+	};
+
+	const SizeScope Scope;
+	lcMcpTestWindow Window;
+	QVERIFY(Window.Load(gRenderModel));
+	Window.GetModel()->WaitForAssets();
+
+	const auto GetBounds = [&Window](bool Large)
+	{
+		lcModelProxy::SetLargeModelSize(Large ? 1 : 1000000);
+
+		std::vector<float> Values;
+		lcVector3 Min, Max;
+		std::vector<lcModel*> UpdatedModels;
+		lcModel* Model = Window.GetModel();
+
+		Model->GetVisiblePiecesBoundingBox(Min, Max);
+		Model->UpdatePieceData(UpdatedModels);
+
+		const lcBoundingBox& Box = Model->GetPieceData()->GetBoundingBox();
+		lcVector3 PointsMin(FLT_MAX, FLT_MAX, FLT_MAX), PointsMax(-FLT_MAX, -FLT_MAX, -FLT_MAX);
+
+		for (const lcVector3& Point : Model->GetPiecesBoundingBoxPoints(lcGeometryBoundsMode::IncludeFallback))
+		{
+			PointsMin = lcMin(PointsMin, Point);
+			PointsMax = lcMax(PointsMax, Point);
+		}
+
+		for (const lcVector3& Vector : { Min, Max, Box.Min, Box.Max, PointsMin, PointsMax })
+			Values.insert(Values.end(), { Vector.x, Vector.y, Vector.z });
+
+		return Values;
+	};
+
+	const auto IsSame = [](const std::vector<float>& First, const std::vector<float>& Second)
+	{
+		return std::equal(First.begin(), First.end(), Second.begin(), Second.end(), [](float a, float b) { return fabsf(a - b) < 0.01f; });
+	};
+
+	std::vector<float> Previous = GetBounds(false);
+	QVERIFY(IsSame(GetBounds(true), Previous));
+
+	const auto Move = [](lcModel* Model, const lcVector3& Position)
+	{
+		lcPieceEdit Edit;
+		Edit.Type = lcPieceEditType::Move;
+		Edit.Pieces = { Model->GetPieces().back().get() };
+		Edit.Position = Position;
+		Model->EditPieces({ Edit }, "Move");
+	};
+
+	lcModel* Roof = gApplication->mProject->GetModel("roof.ldr");
+	lcModel* House = gApplication->mProject->GetModel("house.ldr");
+
+	const std::vector<std::pair<const char*, std::function<void()>>> Changes =
+	{
+		{ "move in the inner submodel", [&]() { Move(Roof, lcVector3(400.0f, 30.0f, 200.0f)); } },
+		{ "undo", [&]() { Roof->UndoAction(); } },
+		{ "redo", [&]() { Roof->RedoAction(); } },
+		{ "hide", [&]() { Roof->GetPieces().back()->SetHidden(true); } },
+		{ "move in the outer submodel", [&]() { Move(House, lcVector3(-500.0f, 0.0f, 0.0f)); } },
+		{ "move a submodel", [&]() { Window.GetModel()->GetPieces()[4]->SetPosition(lcVector3(0.0f, 900.0f, 0.0f), 1, false); Window.GetModel()->CalculateStep(LC_STEP_MAX); } }
+	};
+
+	for (const auto& [Name, Change] : Changes)
+	{
+		Change();
+
+		// The new size has to be known without the slow way.
+		const std::vector<float> Large = GetBounds(true);
+		QVERIFY2(!IsSame(Large, Previous), Name);
+
+		Previous = GetBounds(false);
+		QVERIFY2(IsSame(Large, Previous), Name);
+
+		// The box of the model for the ones that use it, which isn't calculated again if nothing changed.
+		QVERIFY2(IsSame(std::vector<float>(Previous.begin(), Previous.begin() + 6), std::vector<float>(Previous.begin() + 6, Previous.begin() + 12)), Name);
+	}
+}
+
+void lcRenderTests::DirectGeometryBounds()
+{
+	QTemporaryDir Directory;
+	QVERIFY(Directory.isValid());
+
+	QFile MainFile(Directory.filePath("main.ldr"));
+	QVERIFY(MainFile.open(QIODevice::WriteOnly));
+	MainFile.write("0 Direct\n3 16 0 0 0 1000 0 0 0 1000 0\n");
+	MainFile.close();
+
+	Project Host;
+	QVERIFY(Host.Load(MainFile.fileName()));
+
+	lcModel* Main = Host.GetMainModel();
+	std::vector<lcModel*> UpdatedModels;
+
+	// Called while the triangle is loading, and again after that.
+	Main->UpdatePieceData(UpdatedModels);
+	QVERIFY(Main->GetPieceData()->GetBoundingBox().Max.x < 999.0f);
+	Main->WaitForAssets();
+	QCOMPARE(Main->GetPieceData()->GetBoundingBox().Max.x, 1000.0f);
 }

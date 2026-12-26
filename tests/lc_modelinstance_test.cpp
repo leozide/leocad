@@ -2995,7 +2995,7 @@ void lcModelInstanceTests::AssetLoaderIndependentBuilds()
 	for (const lcPieceDataRef& Piece : Pieces)
 	{
 		QVERIFY(Piece);
-		Piece->mState = lcAssetState::Loading;
+		Piece->SetState(lcAssetState::Loading);
 		Loader.RequestPieceLoad(Piece.Get(), lcLoadPriority::Normal);
 	}
 
@@ -3026,7 +3026,7 @@ void lcModelInstanceTests::AssetLoaderIndependentBuilds()
 		lcAssetLoader CancelledLoader(Library);
 		for (const lcPieceDataRef& Piece : Pieces)
 		{
-			Piece->mState = lcAssetState::Loading;
+			Piece->SetState(lcAssetState::Loading);
 			CancelledLoader.RequestPieceLoad(Piece.Get(), lcLoadPriority::Normal);
 		}
 		CancelledLoader.InvalidatePieceLoad(Pieces.front().Get());
@@ -4314,7 +4314,7 @@ void lcModelInstanceTests::CompletedExportEvaluatesExternalModels()
 	lcMesh* Mesh = new lcMesh;
 	Mesh->CreateBox();
 	External->GetPieces()[0]->mPieceData->SetMesh(Mesh);
-	External->GetPieces()[0]->mPieceData->mState = lcAssetState::Loaded;
+	External->GetPieces()[0]->mPieceData->SetState(lcAssetState::Loaded);
 
 	const QString ExportName = Directory.filePath("completed.ldr");
 	QVERIFY(Host.ExportMainModel(ExportName));
@@ -4402,7 +4402,7 @@ void lcModelInstanceTests::TexturedDirectGeometry3DS()
 	}
 
 	Main->GetPieceData()->SetMesh(Mesh);
-	Main->GetPieceData()->mState = lcAssetState::Loaded;
+	Main->GetPieceData()->SetState(lcAssetState::Loaded);
 
 	const QString ExportName = Directory.filePath("direct.3ds");
 	QVERIFY(Host.Export3DStudio(ExportName));
@@ -4538,7 +4538,7 @@ void lcModelInstanceTests::TrainTrackFocusBeforeDraw()
 		Vertices[Index].Position.z = lcMax(0.0f, Vertices[Index].Position.z);
 	}
 	Piece->mPieceData->SetMesh(Mesh);
-	Piece->mPieceData->mState = lcAssetState::Loaded;
+	Piece->mPieceData->SetState(lcAssetState::Loaded);
 	Piece->mPieceData->SetTrainTrackInfo(new lcTrainTrackInfo({
 		{ lcMatrix44Translation(lcVector3(160, 0, 0)), { 1, lcTrainTrackConnectionSleeper::None } },
 		{ lcMatrix44(lcMatrix33RotationZ(LC_PI), lcVector3(-160, 0, 0)), { 1, lcTrainTrackConnectionSleeper::None } }
@@ -5143,7 +5143,7 @@ void lcModelInstanceTests::TrainTrackDragView()
 	}
 	Target->mPieceData->SetMesh(Mesh);
 	Target->mPieceData->SetBoundingBox(Mesh->mBoundingBox.Min, Mesh->mBoundingBox.Max);
-	Target->mPieceData->mState = lcAssetState::Loaded;
+	Target->mPieceData->SetState(lcAssetState::Loaded);
 	const lcTrainTrackConnectionSleeper SleeperType = NeedsSleeper ? lcTrainTrackConnectionSleeper::NeedsSleeper : lcTrainTrackConnectionSleeper::None;
 	Target->mPieceData->SetTrainTrackInfo(new lcTrainTrackInfo({
 		{ lcMatrix44Translation(lcVector3(160, 0, 0)), { 1, SleeperType } },
@@ -5158,7 +5158,7 @@ void lcModelInstanceTests::TrainTrackDragView()
 		lcMesh* SleeperMesh = new lcMesh;
 		SleeperMesh->CreateBox();
 		SleeperData->SetMesh(SleeperMesh);
-		SleeperData->mState = lcAssetState::Loaded;
+		SleeperData->SetState(lcAssetState::Loaded);
 		SleeperData->SetTrainTrackInfo(new lcTrainTrackInfo({
 			{ lcMatrix44(lcMatrix33RotationZ(LC_PI / 2), lcVector3(0, 0, 16)), { 1, lcTrainTrackConnectionSleeper::HasSleeper } },
 			{ lcMatrix44(lcMatrix33RotationZ(-LC_PI / 2), lcVector3(0, 0, 16)), { 1, lcTrainTrackConnectionSleeper::HasSleeper } }
@@ -5268,7 +5268,7 @@ void lcModelInstanceTests::TrainTrackSideViewDrag()
 	}
 	Moving->mPieceData->SetMesh(Mesh);
 	Moving->mPieceData->SetBoundingBox(Mesh->mBoundingBox.Min, Mesh->mBoundingBox.Max);
-	Moving->mPieceData->mState = lcAssetState::Loaded;
+	Moving->mPieceData->SetState(lcAssetState::Loaded);
 	Moving->mPieceData->SetTrainTrackInfo(new lcTrainTrackInfo({
 		{ lcMatrix44Translation(lcVector3(160, 0, 0)), { 1, lcTrainTrackConnectionSleeper::None } },
 		{ lcMatrix44(lcMatrix33RotationZ(LC_PI), lcVector3(-160, 0, 0)), { 1, lcTrainTrackConnectionSleeper::None } }
@@ -5400,7 +5400,7 @@ void lcModelInstanceTests::TrainTrackDragSleepers()
 	lcMesh* Mesh = new lcMesh;
 	Mesh->CreateBox();
 	SleeperData->SetMesh(Mesh);
-	SleeperData->mState = lcAssetState::Loaded;
+	SleeperData->SetState(lcAssetState::Loaded);
 	SleeperData->SetTrainTrackInfo(new lcTrainTrackInfo({
 		{ lcMatrix44(lcMatrix33RotationZ(LC_PI / 2), lcVector3(0, 0, 16)), { ConnectionGroup, lcTrainTrackConnectionSleeper::HasSleeper } },
 		{ lcMatrix44(lcMatrix33RotationZ(-LC_PI / 2), lcVector3(0, 0, 16)), { ConnectionGroup, lcTrainTrackConnectionSleeper::HasSleeper } }
@@ -5880,7 +5880,7 @@ void lcModelInstanceTests::RepeatedInstances()
 
 	for (const std::unique_ptr<lcModel>& Model : Project->GetModels())
 	{
-		Model->GetPieceData()->mState = lcAssetState::Loaded;
+		Model->GetPieceData()->SetState(lcAssetState::Loaded);
 
 		for (const std::unique_ptr<lcPiece>& Piece : Model->GetPieces())
 		{
@@ -5890,7 +5890,7 @@ void lcModelInstanceTests::RepeatedInstances()
 			lcMesh* Mesh = new lcMesh;
 			Mesh->CreateBox();
 			Piece->mPieceData->SetMesh(Mesh);
-			Piece->mPieceData->mState = lcAssetState::Loaded;
+			Piece->mPieceData->SetState(lcAssetState::Loaded);
 		}
 	}
 

@@ -1170,6 +1170,10 @@ void lcView::OnDraw()
 	mScene->SetModelEditingPath(mSubmodelEditingPath, mActiveSubmodelTransform);
 	mScene->SetDrawInterface(DrawInterface);
 
+	const bool ImageHasTiles = mRenderImage.width() > mWidth || mRenderImage.height() > mHeight;
+	const lcMatrix44 ProjectionMatrix = ImageHasTiles ? GetTileProjectionMatrix(0, 0, mRenderImage.width(), mRenderImage.height()) : GetProjectionMatrix();
+	mScene->SetProjection(ProjectionMatrix, ImageHasTiles ? mRenderImage.height() : mHeight, Preferences.mAllowLOD && (mWidget || mSimplify));
+
 	bool DrawInsertPreview = DrawInterface && ShouldDrawInsertPreview();
 	mScene->SetDrawInsertPreview(DrawInsertPreview);
 	

@@ -72,11 +72,22 @@ public:
 	// Returns nullptr if there is no piece with this id.
 	lcPiece* Find(uint32_t Id) const;
 
+	// Changes whenever the list or anything that is visible of its pieces changes.
+	quint64 GetRevision() const
+	{
+		return mRevision;
+	}
+
+	void SetChanged();
+
 	// Returns false if the pieces aren't sorted, or don't match the ones that Find() returns.
 	bool IsConsistent() const;
 
 protected:
+	void SetOwner();
+
 	std::vector<std::unique_ptr<lcPiece>> mPieces;
+	quint64 mRevision = 1;
 
 	// Many models are never searched, so this is empty until the first call of Find(). After that it's updated with the list.
 	mutable std::unordered_map<uint32_t, lcPiece*> mPiecesById;

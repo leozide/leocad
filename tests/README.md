@@ -167,6 +167,10 @@ change of the renderer has an effect on pictures, run them before and after it
 with a folder in `LEOCAD_TEST_RENDER_REFERENCE`: the first run saves its pictures
 there, and later ones fail if theirs are different. Use one folder for each
 version of Qt.
+Large projects are drawn in another way, see docs/large-models.md. The tests with
+`RenderLargeModel` in their name draw the same small model both ways by changing the
+number of pieces that makes a project large, compare the pictures, and check that
+each edit is in the next picture.
 
 The native gradient test checks premultiplied alpha, partial image tiles, PNG
 round trips, and JPEG encoding through the CLI image-saving path.

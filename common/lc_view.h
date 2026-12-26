@@ -216,6 +216,12 @@ public:
 
 	void SetDrawEdgeLines(std::optional<bool> DrawEdgeLines);
 
+	// Lets images of large models use simplified geometry like the window does. Other ones have all details.
+	void SetSimplify(bool Simplify)
+	{
+		mSimplify = Simplify;
+	}
+
 	lcMatrix44 GetActiveSubmodelTransform() const
 	{
 		return mActiveSubmodelTransform;
@@ -367,6 +373,7 @@ protected:
 	void ShowTrainTrackPopup();
 
 	lcViewWidget* mWidget = nullptr;
+	bool mSimplify = false;
 	int mWidth = 1;
 	int mHeight = 1;
 	lcViewType mViewType;

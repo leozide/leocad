@@ -7,6 +7,7 @@
 #include "lc_library.h"
 #include "lc_application.h"
 #include "lc_model.h"
+#include "lc_modelproxy.h"
 #include "project.h"
 #include "lc_scene.h"
 #include "lc_synth.h"
@@ -177,6 +178,13 @@ void lcPieceData::SetMesh(lcMesh* Mesh)
 	mBoundingBox = Mesh->mBoundingBox;
 	ReleaseMesh();
 	mMesh = Mesh;
+	lcModelProxy::SetChanged();
+}
+
+void lcPieceData::SetState(lcAssetState State)
+{
+	mState = State;
+	lcModelProxy::SetChanged();
 }
 
 lcMesh* lcPieceData::GetDisplayMesh() const
@@ -199,7 +207,7 @@ void lcPieceData::SetFailed(QString Error)
 	if (!IsModel() && !IsProject())
 		SetLoadingBoundingBox();
 
-	mState = lcAssetState::Failed;
+	SetState(lcAssetState::Failed);
 
 	if (IsModel())
 	{
@@ -219,6 +227,7 @@ void lcPieceData::DetachContainer()
 	mType = Type::Part;
 	mModel = nullptr;
 	mProject = nullptr;
+	lcModelProxy::SetChanged();
 	lcstrcpy(m_strDescription, mFileName);
 	delete PreviousProject;
 
@@ -239,7 +248,7 @@ void lcPieceData::SetModel(lcModel* Model)
 		delete PreviousProject;
 		delete mMesh;
 		mMesh = nullptr;
-		mState = lcAssetState::Unloaded;
+		SetState(lcAssetState::Unloaded);
 		lcGetPiecesLibrary()->ClearPieceDataLoadError(this);
 	}
 
@@ -257,7 +266,7 @@ void lcPieceData::CreateProject(Project* NewProject, const char* PieceName)
 		mType = Type::Project;
 		mModel = nullptr;
 		mProject = NewProject;
-		mState = lcAssetState::Loaded;
+		SetState(lcAssetState::Loaded);
 		ReleaseMesh();
 		delete PreviousProject;
 	}
@@ -306,6 +315,7 @@ void lcPieceData::ReleaseMesh()
 	{
 		delete mMesh;
 		mMesh = nullptr;
+		lcModelProxy::SetChanged();
 	}
 }
 
@@ -315,7 +325,7 @@ void lcPieceData::Unload()
 
 	ReleaseMesh();
 	SetConnections(lcConnections());
-	mState = lcAssetState::Unloaded;
+	SetState(lcAssetState::Unloaded);
 	SetLoadingBoundingBox();
 	mModel = nullptr;
 

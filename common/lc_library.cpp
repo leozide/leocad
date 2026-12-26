@@ -1594,14 +1594,14 @@ void lcPiecesLibrary::RequestPieceDataLoad(lcPieceData* PieceData, lcLoadPriorit
 
 	if (PieceData->IsProject() || (PieceData->IsModel() && !PieceData->GetModel()->HasDirectGeometry()))
 	{
-		PieceData->mState = lcAssetState::Loaded;
+		PieceData->SetState(lcAssetState::Loaded);
 		ClearPieceDataLoadError(PieceData);
 		return;
 	}
 
 	if (PieceData->mState == lcAssetState::Unloaded)
 	{
-		PieceData->mState = lcAssetState::Loading;
+		PieceData->SetState(lcAssetState::Loading);
 		ClearPieceDataLoadError(PieceData);
 
 		const lcBoundingBox& Box = GetLoadingMesh()->mBoundingBox;
@@ -1623,7 +1623,7 @@ void lcPiecesLibrary::PieceDataLoadCancelled(lcPieceData* PieceData)
 {
 	Q_ASSERT(QThread::currentThread() == thread());
 
-	PieceData->mState = lcAssetState::Unloaded;
+	PieceData->SetState(lcAssetState::Unloaded);
 	ClearPieceDataLoadError(PieceData);
 }
 
@@ -1748,7 +1748,7 @@ bool lcPiecesLibrary::PublishPieceDataMesh(lcPieceData* PieceData, std::unique_p
 			PieceData->SetMesh(Mesh.release());
 
 		PieceData->SetConnections(std::move(Connections));
-		PieceData->mState = lcAssetState::Loaded;
+		PieceData->SetState(lcAssetState::Loaded);
 		ClearPieceDataLoadError(PieceData);
 	}
 	else
@@ -1802,7 +1802,7 @@ void lcPiecesLibrary::InvalidatePieceDataLoad(lcPieceData* PieceData)
 {
 	Q_ASSERT(QThread::currentThread() == thread());
 
-	PieceData->mState = lcAssetState::Unloaded;
+	PieceData->SetState(lcAssetState::Unloaded);
 	ClearPieceDataLoadError(PieceData);
 
 	if (mAssetLoader)

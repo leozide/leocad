@@ -1,5 +1,6 @@
 #include "lc_global.h"
 #include "lc_colors.h"
+#include "lc_modelproxy.h"
 #include "lc_file.h"
 #include "lc_library.h"
 #include "lc_application.h"
@@ -7,6 +8,7 @@
 #include <float.h>
 
 std::vector<lcColor> gColorList;
+static quint32 gColorsRevision = 1;
 lcColorGroup gColorGroups[LC_NUM_COLORGROUPS];
 int gEdgeColor;
 int gDefaultColor;
@@ -328,6 +330,9 @@ bool lcLoadColorFile(lcFile& File, lcStudStyle StudStyle)
 		Colors.push_back(NoColor);
 	}
 
+	gColorsRevision++;
+	lcModelProxy::SetChanged();
+
 	for (lcColor& Color : gColorList)
 		Color.Group = LC_NUM_COLORGROUPS;
 
@@ -361,6 +366,11 @@ bool lcLoadColorFile(lcFile& File, lcStudStyle StudStyle)
 	}
 
 	return Valid;
+}
+
+quint32 lcGetColorsRevision()
+{
+	return gColorsRevision;
 }
 
 void lcLoadDefaultColors(lcStudStyle StudStyle)

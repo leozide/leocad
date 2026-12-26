@@ -71,6 +71,8 @@ enum class lcMeshFlag
 Q_DECLARE_FLAGS(lcMeshFlags, lcMeshFlag)
 Q_DECLARE_OPERATORS_FOR_FLAGS(lcMeshFlags)
 
+struct lcMeshShape;
+
 class lcMesh
 {
 public:
@@ -110,6 +112,15 @@ public:
 
 	int GetLodIndex(float Distance) const;
 
+	// Unlike the address, this is never used again for another mesh.
+	quint64 GetId() const
+	{
+		return mId;
+	}
+
+	// Only the first call isn't safe to use from other threads.
+	const lcMeshShape& GetShape() const;
+
 	const lcVertex* GetVertexData() const
 	{
 		return static_cast<lcVertex*>(mVertexData);
@@ -141,4 +152,8 @@ public:
 	int mNumTexturedVertices = 0;
 	int mConditionalVertexCount = 0;
 	int mIndexType = 0;
+
+protected:
+	const quint64 mId;
+	mutable std::unique_ptr<lcMeshShape> mShape;
 };

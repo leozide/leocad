@@ -56,6 +56,9 @@ inline quint32 lcGetColorCode(int ColorIndex)
 	return gColorList[ColorIndex].Code;
 }
 
+// Changes when a color gets another value.
+quint32 lcGetColorsRevision();
+
 inline bool lcIsColorTranslucent(size_t ColorIndex)
 {
 	return gColorList[ColorIndex].Translucent;

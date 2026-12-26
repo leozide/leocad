@@ -79,6 +79,7 @@ typedef quint32 lcStep;
 class lcPiecesLibrary;
 class Project;
 class lcModel;
+class lcModelProxy;
 enum class lcGeometryBoundsMode;
 class lcObject;
 class lcPiece;

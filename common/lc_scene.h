@@ -3,6 +3,7 @@
 #include "lc_mesh.h"
 
 enum class lcHighlightRenderMode;
+struct lcModelProxyLevel;
 
 enum class lcRenderMeshState : int
 {
@@ -21,11 +22,23 @@ struct lcRenderMesh
 	int ColorIndex;
 	int LodIndex;
 	lcRenderMeshState State;
+	bool DrawLines;
+};
+
+// The simplified geometry of a model, instead of the meshes of its pieces.
+struct lcRenderProxy
+{
+	lcMatrix44 WorldMatrix;
+	lcModelProxy* Proxy;
+	int Level;
+	int ColorIndex;
+	lcRenderMeshState State;
+	const lcModelProxyLevel* Geometry;
 };
 
 struct lcTranslucentMeshInstance
 {
-	const lcMeshSection* Section;
+	const lcMeshSection* Section; // Null for a proxy.
 	int RenderMeshIndex;
 	float Distance;
 };
@@ -144,6 +157,27 @@ public:
 		mMeshLODDistance = Distance;
 	}
 
+	// Needed to draw large models. Without Simplify pieces outside of the view are skipped, but all other ones have all details.
+	void SetProjection(const lcMatrix44& ProjectionMatrix, int Height, bool Simplify);
+
+	void SetLargeModel(bool LargeModel)
+	{
+		mLargeModel = LargeModel && mHasProjection;
+	}
+
+	bool IsLargeModel() const
+	{
+		return mLargeModel;
+	}
+
+	// Returns true if pieces that are inside of other ones don't need to be added.
+	bool CanSkipHiddenPieces(lcRenderMeshState State) const;
+
+	bool IsVisible(const lcBoundingBox& BoundingBox, const lcMatrix44& WorldMatrix) const;
+
+	// Returns false if the pieces of the model must be added instead.
+	bool AddProxy(lcModelProxy& Proxy, const lcMatrix44& WorldMatrix, int ColorIndex, lcRenderMeshState State);
+
 	lcMatrix44 ApplyActiveSubmodelTransform(const lcMatrix44& WorldMatrix) const
 	{
 		return !mActiveSubmodelInstance ? WorldMatrix : lcMul(WorldMatrix, mActiveSubmodelTransform);
@@ -188,6 +222,9 @@ protected:
 	void DrawOutlineGeometry(lcContext* Context, lcOutlineGeometry Geometry) const;
 	void DrawOpaqueMeshes(lcContext* Context, bool DrawLit, int PrimitiveTypes, bool DrawFaded, bool DrawNonFaded) const;
 	void DrawTranslucentMeshes(lcContext* Context, bool DrawLit, bool DrawFadePrepass, bool DrawFaded, bool DrawNonFaded) const;
+	void DrawProxy(lcContext* Context, const lcRenderProxy& RenderProxy, bool DrawLit, bool DrawOpaque, bool DrawTranslucent) const;
+	float GetPixelsPerUnit(const lcBoundingBox& BoundingBox, const lcMatrix44& WorldMatrix) const;
+	bool HasState(const std::function<bool(lcRenderMeshState)>& Function) const;
 	void DrawDebugNormals(lcContext* Context, const lcMesh* Mesh) const;
 
 	lcMatrix44 mViewMatrix;
@@ -206,12 +243,21 @@ protected:
 	std::optional<bool> mDrawEdgeLines;
 	float mMeshLODDistance;
 
+	bool mHasProjection = false;
+	bool mLargeModel = false;
+	bool mSimplify = false;
+	bool mOrthographic = false;
+	float mPixelScale = 1.0f;
+	float mNearDistance = 1.0f;
+	lcVector4 mFrustumPlanes[6];
+
 	lcVector4 mFadeColor;
 	lcVector4 mHighlightColor;
 	bool mHasFadedParts = false;
 	bool mTranslucentFade = false;
 
 	std::vector<lcRenderMesh> mRenderMeshes;
+	std::vector<lcRenderProxy> mRenderProxies;
 	std::vector<int> mOpaqueMeshes;
 	std::vector<lcTranslucentMeshInstance> mTranslucentMeshes;
 	std::vector<const lcObject*> mInterfaceObjects;

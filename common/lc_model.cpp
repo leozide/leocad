@@ -1,5 +1,6 @@
 #include "lc_global.h"
 #include "lc_model.h"
+#include "lc_modelproxy.h"
 #include "lc_modelhistory.h"
 #include "piece.h"
 #include "camera.h"
@@ -451,10 +452,15 @@ std::vector<lcPieceDataRef> lcModel::GetRequiredPieceData() const
 		if (Model->mPieceData)
 			RequiredPieceData.push_back(Model->mPieceData);
 
-		for (const std::unique_ptr<lcPiece>& Piece : Model->mPieces)
-		{
-			const lcPieceDataRef& PieceData = Piece->mPieceData;
+		lcModelProxy& Proxy = Model->GetProxy();
+		std::vector<lcPieceDataRef> ModelPieceData;
 
+		// Models with many pieces only use a few parts.
+		Proxy.Update();
+		Proxy.AddPieceData(ModelPieceData);
+
+		for (const lcPieceDataRef& PieceData : ModelPieceData)
+		{
 			if (PieceData->IsModel())
 				Collect(PieceData->GetModel());
 			else if (PieceData->IsProject())
@@ -482,17 +488,23 @@ std::vector<lcPiece*> lcModel::GetRequiredSynthPieces() const
 		if (!Model || !Visited.insert(Model).second)
 			return;
 
-		for (const std::unique_ptr<lcPiece>& Piece : Model->mPieces)
-		{
-			lcPieceData* PieceData = Piece->mPieceData.Get();
+		lcModelProxy& Proxy = Model->GetProxy();
+		std::vector<lcPieceDataRef> ModelPieceData;
 
+		Proxy.Update();
+		Proxy.AddPieceData(ModelPieceData);
+
+		for (const lcPieceDataRef& PieceData : ModelPieceData)
+		{
 			if (PieceData->IsModel())
 				Collect(PieceData->GetModel());
 			else if (PieceData->IsProject())
 				Collect(PieceData->GetProject()->GetMainModel());
-			else if (PieceData->GetSynthInfo())
-				Required.push_back(Piece.get());
 		}
+
+		for (lcPiece* Piece : Proxy.GetSynthPieces())
+			if (!Piece->mPieceData->IsModel() && !Piece->mPieceData->IsProject())
+				Required.push_back(Piece);
 	};
 
 	Collect(this);
@@ -568,6 +580,17 @@ void lcModel::UpdatePieceData(std::vector<lcModel*>& UpdatedModels)
 		return;
 	}
 
+	lcModelProxy& Proxy = GetProxy();
+	Proxy.Update();
+
+	const quint64 MeshId = Mesh ? Mesh->GetId() : 0;
+
+	if (mUpdatedBoundsRevision == Proxy.GetRevision() && mUpdatedBoundsMeshId == MeshId)
+	{
+		mPieceData->SetBoundingBox(mUpdatedBounds[0], mUpdatedBounds[1]);
+		return;
+	}
+
 	lcVector3 Min(FLT_MAX, FLT_MAX, FLT_MAX), Max(-FLT_MAX, -FLT_MAX, -FLT_MAX);
 
 	for (const std::unique_ptr<lcPiece>& Piece : mPieces)
@@ -575,7 +598,7 @@ void lcModel::UpdatePieceData(std::vector<lcModel*>& UpdatedModels)
 		if (Piece->IsVisibleInSubModel())
 		{
 			Piece->mPieceData->UpdateBoundingBox(UpdatedModels);
-			Piece->CompareBoundingBox(Min, Max);
+			CompareBoundingBox(Piece.get(), Min, Max);
 		}
 	}
 
@@ -586,6 +609,51 @@ void lcModel::UpdatePieceData(std::vector<lcModel*>& UpdatedModels)
 	}
 
 	mPieceData->SetBoundingBox(Min, Max);
+
+	mUpdatedBounds[0] = Min;
+	mUpdatedBounds[1] = Max;
+	mUpdatedBoundsRevision = Proxy.GetRevision();
+	mUpdatedBoundsMeshId = MeshId;
+}
+
+void lcModel::CompareBoundingBox(const lcPiece* Piece, lcVector3& Min, lcVector3& Max) const
+{
+	const lcModel* const Submodel = lcPiece::GetSubmodel(Piece->mPieceData.Get());
+
+	if (!Submodel || !IsLarge())
+	{
+		Piece->CompareBoundingBox(Min, Max);
+		return;
+	}
+
+	std::vector<lcVector3> Points;
+
+	Submodel->AddApproximateBoundingBoxPoints(Piece->mModelWorld, Points);
+
+	for (const lcVector3& Point : Points)
+	{
+		Min = lcMin(Point, Min);
+		Max = lcMax(Point, Max);
+	}
+}
+
+void lcModel::AddApproximateBoundingBoxPoints(const lcMatrix44& WorldMatrix, std::vector<lcVector3>& Points) const
+{
+	const lcMesh* const Mesh = mPieceData ? mPieceData->GetDisplayMesh() : nullptr;
+	lcModelProxy& Proxy = GetProxy();
+
+	Proxy.Update();
+
+	if (Mesh)
+	{
+		lcVector3 Corners[8];
+		lcGetBoxCorners(Mesh->mBoundingBox, Corners);
+
+		for (const lcVector3& Corner : Corners)
+			Points.push_back(lcMul31(Corner, WorldMatrix));
+	}
+
+	Proxy.AddBoundingBoxPoints(WorldMatrix, Points);
 }
 
 void lcModel::SaveLDraw(QTextStream& Stream, bool SelectedOnly, lcStep LastStep, lcModelSaveMode SaveMode) const
@@ -1392,6 +1460,9 @@ void lcModel::GetScene(lcScene* Scene, const lcCamera* ViewCamera, bool AllowHig
 
 	lcPiece* FocusPiece = nullptr;
 
+	lcModelProxy::BeginFrame();
+	Scene->SetLargeModel(IsLarge());
+
 	for (const std::unique_ptr<lcPiece>& Piece : mPieces)
 	{
 		if (Piece->IsVisibleInEditor(mCurrentStep))
@@ -1429,10 +1500,54 @@ void lcModel::GetScene(lcScene* Scene, const lcCamera* ViewCamera, bool AllowHig
 	}
 }
 
+lcModelProxy& lcModel::GetProxy() const
+{
+	if (!mProxy)
+		mProxy = std::make_unique<lcModelProxy>(mPieces);
+
+	return *mProxy;
+}
+
+bool lcModel::IsLarge() const
+{
+	lcModelProxy& Proxy = GetProxy();
+
+	Proxy.Update();
+
+	return Proxy.IsLarge();
+}
+
 void lcModel::AddSubModelRenderMeshes(lcScene* Scene, const lcMatrix44& WorldMatrix, int DefaultColorIndex, lcRenderMeshState RenderMeshState, bool ParentActive) const
 {
 	const bool Editing = ParentActive || (RenderMeshState != lcRenderMeshState::Preview && Scene->IsModelInstanceOnEditingPath());
 	const lcStep Step = Editing ? mCurrentStep : LC_STEP_MAX;
+
+	if (Scene->IsLargeModel() && !Editing)
+	{
+		lcModelProxy& Proxy = GetProxy();
+
+		if (!Scene->IsVisible(Proxy.GetBoundingBox(), WorldMatrix))
+			return;
+
+		if (!Proxy.HasPieces() || Scene->AddProxy(Proxy, WorldMatrix, DefaultColorIndex, RenderMeshState))
+		{
+			for (const lcModelProxy::Submodel& Submodel : Proxy.GetSubmodels())
+				Submodel.Piece->AddSubModelRenderMeshes(Scene, WorldMatrix, Step, DefaultColorIndex, RenderMeshState, false);
+
+			return;
+		}
+
+		if (Scene->CanSkipHiddenPieces(RenderMeshState) && !Proxy.IsIncomplete())
+		{
+			for (const lcPiece* const Piece : Proxy.GetVisiblePieces())
+				Piece->AddSubModelRenderMeshes(Scene, WorldMatrix, Step, DefaultColorIndex, RenderMeshState, false);
+
+			for (const lcModelProxy::Submodel& Submodel : Proxy.GetSubmodels())
+				Submodel.Piece->AddSubModelRenderMeshes(Scene, WorldMatrix, Step, DefaultColorIndex, RenderMeshState, false);
+
+			return;
+		}
+	}
 
 	for (const std::unique_ptr<lcPiece>& Piece : mPieces)
 	{
@@ -1460,7 +1575,7 @@ QImage lcModel::GetStepImage(bool Zoom, int Width, int Height, lcStep Step)
 
 	WaitForAssets();
 
-	const lcResult<QImage> Image = RenderStepImageWithReadyAssets(Zoom, Width, Height, Step, nullptr, {});
+	const lcResult<QImage> Image = RenderStepImageWithReadyAssets(Zoom, Width, Height, Step, nullptr, {}, std::nullopt, false);
 
 	if (!Image)
 	{
@@ -1473,7 +1588,7 @@ QImage lcModel::GetStepImage(bool Zoom, int Width, int Height, lcStep Step)
 	return Image.value();
 }
 
-lcResult<QImage> lcModel::RenderStepImage(bool Zoom, int Width, int Height, lcStep Step, lcCamera* Camera, const lcBackgroundOptions& Background, std::optional<bool> DrawEdgeLines)
+lcResult<QImage> lcModel::RenderStepImage(bool Zoom, int Width, int Height, lcStep Step, lcCamera* Camera, const lcBackgroundOptions& Background, std::optional<bool> DrawEdgeLines, bool Simplify)
 {
 	if (!lcContext::GetGlobalOffscreenContext())
 		return lcUnexpected(tr("Error creating images."));
@@ -1500,10 +1615,10 @@ lcResult<QImage> lcModel::RenderStepImage(bool Zoom, int Width, int Height, lcSt
 			CalculateStep(LC_STEP_MAX);
 	}
 
-	return RenderStepImageWithReadyAssets(false, Width, Height, Step, Camera, Background, DrawEdgeLines);
+	return RenderStepImageWithReadyAssets(false, Width, Height, Step, Camera, Background, DrawEdgeLines, Simplify);
 }
 
-lcResult<QImage> lcModel::RenderStepImageWithReadyAssets(bool Zoom, int Width, int Height, lcStep Step, lcCamera* OutputCamera, const lcBackgroundOptions& Background, std::optional<bool> DrawEdgeLines)
+lcResult<QImage> lcModel::RenderStepImageWithReadyAssets(bool Zoom, int Width, int Height, lcStep Step, lcCamera* OutputCamera, const lcBackgroundOptions& Background, std::optional<bool> DrawEdgeLines, bool Simplify)
 {
 	lcScopedGLContextState GLState;
 
@@ -1514,6 +1629,7 @@ lcResult<QImage> lcModel::RenderStepImageWithReadyAssets(bool Zoom, int Width, i
 
 	View.SetBackgroundOptions(Background);
 	View.SetDrawEdgeLines(DrawEdgeLines);
+	View.SetSimplify(Simplify);
 
 	if (OutputCamera)
 		View.SetCamera(OutputCamera, true);
@@ -1888,7 +2004,7 @@ lcResult<void> lcModel::SaveStepImages(const QString& BaseName, bool AddStepSuff
 		else
 			FileName = BaseName;
 
-		const lcResult<QImage> Image = RenderStepImageWithReadyAssets(Zoom, Width, Height, Step, Camera, Background);
+		const lcResult<QImage> Image = RenderStepImageWithReadyAssets(Zoom, Width, Height, Step, Camera, Background, std::nullopt, false);
 
 		if (!Image)
 			return lcUnexpected(Image.error());
@@ -4769,7 +4885,7 @@ bool lcModel::GetPieceFocusOrSelectionCenter(lcVector3& Center) const
 
 		if (Piece->IsSelected())
 		{
-			Piece->CompareBoundingBox(Min, Max);
+			CompareBoundingBox(Piece.get(), Min, Max);
 			Selected = Piece.get();
 			NumSelected++;
 		}
@@ -4829,7 +4945,7 @@ bool lcModel::GetSelectionCenter(lcVector3& Center) const
 	{
 		if (Piece->IsSelected())
 		{
-			Piece->CompareBoundingBox(Min, Max);
+			CompareBoundingBox(Piece.get(), Min, Max);
 			Selected = true;
 
 			if (!SelectedPiece)
@@ -4879,7 +4995,7 @@ lcBoundingBox lcModel::GetAllPiecesBoundingBox() const
 		Box.Max = lcVector3(-FLT_MAX, -FLT_MAX, -FLT_MAX);
 
 		for (const std::unique_ptr<lcPiece>& Piece : mPieces)
-			Piece->CompareBoundingBox(Box.Min, Box.Max);
+			CompareBoundingBox(Piece.get(), Box.Min, Box.Max);
 	}
 	else
 		Box.Min = Box.Max = lcVector3(0.0f, 0.0f, 0.0f);
@@ -4897,7 +5013,7 @@ bool lcModel::GetVisiblePiecesBoundingBox(lcVector3& Min, lcVector3& Max) const
 	{
 		if (Piece->IsVisibleInEditor(mCurrentStep))
 		{
-			Piece->CompareBoundingBox(Min, Max);
+			CompareBoundingBox(Piece.get(), Min, Max);
 			Valid = true;
 		}
 	}
@@ -4922,9 +5038,18 @@ std::vector<lcVector3> lcModel::GetPiecesBoundingBoxPoints(lcGeometryBoundsMode 
 			Points.emplace_back(Point);
 	}
 
+	const bool Large = IsLarge();
+
 	for (const std::unique_ptr<lcPiece>& Piece : mPieces)
-		if (Piece->IsVisibleInEditor(mCurrentStep))
+	{
+		if (!Piece->IsVisibleInEditor(mCurrentStep))
+			continue;
+
+		if (const lcModel* const Submodel = Large ? lcPiece::GetSubmodel(Piece->mPieceData.Get()) : nullptr)
+			Submodel->AddApproximateBoundingBoxPoints(Piece->mModelWorld, Points);
+		else
 			Piece->SubModelAddBoundingBoxPoints(lcMatrix44Identity(), Points, Mode);
+	}
 
 	return Points;
 }

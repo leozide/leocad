@@ -4,9 +4,13 @@
 #include "lc_piecedata.h"
 #include "lc_texture.h"
 #include "lc_library.h"
+#include "lc_modelproxy.h"
 #include "lc_application.h"
 #include "object.h"
 #include "lc_colors.h"
+
+// Edge lines would hide the colors of the pieces if studs are closer than about 8 pixels.
+constexpr float LC_SCENE_LINES_PIXELS_PER_UNIT = 0.4f;
 
 lcScene::lcScene()
 {
@@ -24,6 +28,7 @@ void lcScene::Begin(const lcMatrix44& ViewMatrix)
 	mModelEditingPath.clear();
 	mModelInstancePath.clear();
 	mRenderMeshes.clear();
+	mRenderProxies.clear();
 	mOpaqueMeshes.clear();
 	mTranslucentMeshes.clear();
 	mInterfaceObjects.clear();
@@ -33,6 +38,85 @@ void lcScene::Begin(const lcMatrix44& ViewMatrix)
 	mFadeColor = lcVector4FromColor(Preferences.mFadeStepsColor);
 	mHasFadedParts = false;
 	mTranslucentFade = mFadeColor.w != 1.0f;
+
+	mHasProjection = false;
+	mLargeModel = false;
+	mSimplify = false;
+}
+
+void lcScene::SetProjection(const lcMatrix44& ProjectionMatrix, int Height, bool Simplify)
+{
+	lcGetFrustumPlanes(mViewMatrix, ProjectionMatrix, mFrustumPlanes);
+
+	mHasProjection = true;
+	mSimplify = Simplify;
+	mOrthographic = ProjectionMatrix[2][3] == 0.0f;
+	mPixelScale = ProjectionMatrix[1][1] * Height / 2.0f;
+	mNearDistance = mOrthographic ? 0.0f : ProjectionMatrix[3][2] / (ProjectionMatrix[2][2] - 1.0f);
+}
+
+bool lcScene::CanSkipHiddenPieces(lcRenderMeshState State) const
+{
+	return mSimplify && mShadingMode != lcShadingMode::Wireframe && (State != lcRenderMeshState::Faded || !mTranslucentFade);
+}
+
+bool lcScene::IsVisible(const lcBoundingBox& BoundingBox, const lcMatrix44& WorldMatrix) const
+{
+	if (BoundingBox.Min.x > BoundingBox.Max.x)
+		return false;
+
+	const lcVector3 Center = lcMul31((BoundingBox.Min + BoundingBox.Max) * 0.5f, WorldMatrix);
+	const lcVector3 HalfSize = (BoundingBox.Max - BoundingBox.Min) * 0.5f;
+
+	for (const lcVector4& Plane : mFrustumPlanes)
+	{
+		const float Extent = HalfSize.x * fabsf(lcDot3(WorldMatrix[0], Plane)) + HalfSize.y * fabsf(lcDot3(WorldMatrix[1], Plane)) + HalfSize.z * fabsf(lcDot3(WorldMatrix[2], Plane));
+
+		if (lcDot3(Center, Plane) + Plane.w > Extent)
+			return false;
+	}
+
+	return true;
+}
+
+// Returns the size of the pixels at the point of a box that is closest to the camera, in units of the model.
+float lcScene::GetPixelsPerUnit(const lcBoundingBox& BoundingBox, const lcMatrix44& WorldMatrix) const
+{
+	const float Scale = mPixelScale * qMax(qMax(lcVector3(WorldMatrix[0]).Length(), lcVector3(WorldMatrix[1]).Length()), lcVector3(WorldMatrix[2]).Length());
+
+	if (mOrthographic)
+		return Scale;
+
+	const lcVector3 HalfSize = (BoundingBox.Max - BoundingBox.Min) * 0.5f;
+	const lcVector3 Center = lcMul31(lcMul31((BoundingBox.Min + BoundingBox.Max) * 0.5f, WorldMatrix), mViewMatrix);
+	float Distance = -Center.z;
+
+	for (int Axis = 0; Axis < 3; Axis++)
+		Distance -= fabsf(lcMul30(WorldMatrix[Axis], mViewMatrix).z) * HalfSize[Axis];
+
+	return Scale / qMax(Distance, mNearDistance);
+}
+
+bool lcScene::AddProxy(lcModelProxy& Proxy, const lcMatrix44& WorldMatrix, int ColorIndex, lcRenderMeshState State)
+{
+	if (!mSimplify || mShadingMode == lcShadingMode::Wireframe || !lcContext::SupportsMaterial(lcMaterialType::FakeLitVertexColor))
+		return false;
+
+	if (Proxy.IsIncomplete() && (mRequireCompleteAssets || mRequireGeneratedMeshes))
+		return false;
+
+	const int Level = Proxy.GetLevel(GetPixelsPerUnit(Proxy.GetPiecesBoundingBox(), WorldMatrix));
+
+	if (Level < 0)
+		return false;
+
+	if (IsVisible(Proxy.GetPiecesBoundingBox(), WorldMatrix))
+	{
+		mRenderProxies.push_back(lcRenderProxy{ WorldMatrix, &Proxy, Level, ColorIndex, State, nullptr });
+		mHasFadedParts |= State == lcRenderMeshState::Faded;
+	}
+
+	return true;
 }
 
 void lcScene::End()
@@ -53,6 +137,34 @@ void lcScene::End()
 
 	std::sort(mOpaqueMeshes.begin(), mOpaqueMeshes.end(), OpaqueMeshCompare);
 
+	if (!mRenderProxies.empty())
+	{
+		std::vector<lcModelProxy::Request> Requests;
+
+		for (const lcRenderProxy& RenderProxy : mRenderProxies)
+			Requests.push_back(lcModelProxy::Request{ RenderProxy.Proxy, RenderProxy.Level, RenderProxy.ColorIndex });
+
+		lcModelProxy::Build(Requests);
+
+		for (size_t ProxyIndex = 0; ProxyIndex < mRenderProxies.size(); ProxyIndex++)
+		{
+			lcRenderProxy& RenderProxy = mRenderProxies[ProxyIndex];
+
+			RenderProxy.Geometry = RenderProxy.Proxy->GetGeometry(RenderProxy.Level, RenderProxy.ColorIndex);
+
+			if (!RenderProxy.Geometry->TranslucentIndexCount && !(mTranslucentFade && RenderProxy.State == lcRenderMeshState::Faded))
+				continue;
+
+			const lcBoundingBox& BoundingBox = RenderProxy.Proxy->GetPiecesBoundingBox();
+			const lcVector3 Center = (BoundingBox.Min + BoundingBox.Max) * 0.5f;
+
+			lcTranslucentMeshInstance& Instance = mTranslucentMeshes.emplace_back();
+			Instance.Section = nullptr;
+			Instance.Distance = fabsf(lcMul31(lcMul31(Center, RenderProxy.WorldMatrix), mViewMatrix).z);
+			Instance.RenderMeshIndex = static_cast<int>(ProxyIndex);
+		}
+	}
+
 	auto TranslucentMeshCompare = [](const lcTranslucentMeshInstance& Mesh1, const lcTranslucentMeshInstance& Mesh2)
 	{
 		return Mesh1.Distance > Mesh2.Distance;
@@ -63,13 +175,25 @@ void lcScene::End()
 
 void lcScene::AddMesh(lcMesh* Mesh, const lcMatrix44& WorldMatrix, int ColorIndex, lcRenderMeshState State)
 {
+	float PixelsPerUnit = FLT_MAX;
+
+	if (mLargeModel)
+	{
+		if (!IsVisible(Mesh->mBoundingBox, WorldMatrix))
+			return;
+
+		if (mSimplify)
+			PixelsPerUnit = GetPixelsPerUnit(Mesh->mBoundingBox, WorldMatrix);
+	}
+
 	lcRenderMesh& RenderMesh = mRenderMeshes.emplace_back();
 
 	RenderMesh.WorldMatrix = WorldMatrix;
 	RenderMesh.Mesh = Mesh;
 	RenderMesh.ColorIndex = ColorIndex;
 	RenderMesh.State = State;
-	const float Distance = fabsf(lcMul31(WorldMatrix[3], mViewMatrix).z) - mMeshLODDistance;
+	RenderMesh.DrawLines = PixelsPerUnit >= LC_SCENE_LINES_PIXELS_PER_UNIT || State == lcRenderMeshState::Highlighted;
+	const float Distance = RenderMesh.DrawLines ? fabsf(lcMul31(WorldMatrix[3], mViewMatrix).z) - mMeshLODDistance : FLT_MAX;
 	RenderMesh.LodIndex = mAllowLOD ? RenderMesh.Mesh->GetLodIndex(Distance) : LC_MESH_LOD_HIGH;
 
 	const bool ForceTranslucent = (mTranslucentFade && State == lcRenderMeshState::Faded);
@@ -136,7 +260,7 @@ void lcScene::DrawDebugNormals(lcContext* Context, const lcMesh* Mesh) const
 
 void lcScene::DrawOpaqueMeshes(lcContext* Context, bool DrawLit, int PrimitiveTypes, bool DrawFaded, bool DrawNonFaded) const
 {
-	if (mOpaqueMeshes.empty())
+	if (mOpaqueMeshes.empty() && mRenderProxies.empty())
 		return;
 
 	lcMaterialType FlatMaterial, TexturedMaterial;
@@ -196,6 +320,9 @@ void lcScene::DrawOpaqueMeshes(lcContext* Context, bool DrawLit, int PrimitiveTy
 			const lcMeshSection* const Section = &Mesh->mLods[LodIndex].Sections[SectionIdx];
 
 			if ((Section->PrimitiveType & PrimitiveTypes) == 0)
+				continue;
+
+			if (!RenderMesh.DrawLines && (Section->PrimitiveType & (LC_MESH_LINES | LC_MESH_CONDITIONAL_LINES)))
 				continue;
 
 			int ColorIndex = Section->ColorIndex;
@@ -321,8 +448,51 @@ void lcScene::DrawOpaqueMeshes(lcContext* Context, bool DrawLit, int PrimitiveTy
 #endif
 	}
 
+	if (PrimitiveTypes & LC_MESH_TRIANGLES)
+	{
+		for (const lcRenderProxy& RenderProxy : mRenderProxies)
+		{
+			const bool Faded = RenderProxy.State == lcRenderMeshState::Faded;
+
+			if ((Faded ? DrawFaded : DrawNonFaded) && !(Faded && mTranslucentFade))
+				DrawProxy(Context, RenderProxy, DrawLit, true, false);
+		}
+	}
+
 	Context->ClearTexture2D();
 	Context->SetPolygonOffset(lcPolygonOffset::None);
+}
+
+void lcScene::DrawProxy(lcContext* Context, const lcRenderProxy& RenderProxy, bool DrawLit, bool DrawOpaque, bool DrawTranslucent) const
+{
+	const lcModelProxyLevel* const Geometry = RenderProxy.Geometry;
+	const int First = DrawOpaque ? 0 : Geometry->OpaqueIndexCount;
+	const int Count = (DrawOpaque ? Geometry->OpaqueIndexCount : 0) + (DrawTranslucent ? Geometry->TranslucentIndexCount : 0);
+
+	if (!Count)
+		return;
+
+	const lcPreferences& Preferences = lcGetPreferences();
+	const bool Outline = mHighlightRenderMode == lcHighlightRenderMode::Outline;
+	const lcVector4 HalfColor(0.5f, 0.5f, 0.5f, 1.0f);
+
+	lcModelProxy::Bind(Context, Geometry);
+	Context->SetWorldMatrix(RenderProxy.WorldMatrix);
+	Context->SetMaterial(lcMaterialType::FakeLitVertexColor);
+	Context->SetVertexFormat(0, 3, 1, 0, 4, true);
+
+	if (RenderProxy.State == lcRenderMeshState::Selected && !Outline)
+		Context->SetTint(HalfColor, lcVector3(lcVector4FromColor(Preferences.mObjectSelectedColor)) * 0.5f, DrawLit);
+	else if ((RenderProxy.State == lcRenderMeshState::Focused && !Outline) || RenderProxy.State == lcRenderMeshState::Preview)
+		Context->SetTint(HalfColor, lcVector3(lcVector4FromColor(Preferences.mObjectFocusedColor)) * 0.5f, DrawLit);
+	else if (RenderProxy.State == lcRenderMeshState::Highlighted && !Outline)
+		Context->SetTint(HalfColor, lcVector3(mHighlightColor) * 0.5f, DrawLit);
+	else if (RenderProxy.State == lcRenderMeshState::Faded)
+		Context->SetTint(mFadeColor, lcVector3(0.0f, 0.0f, 0.0f), DrawLit);
+	else
+		Context->SetTint(lcVector4(1.0f, 1.0f, 1.0f, 1.0f), lcVector3(0.0f, 0.0f, 0.0f), DrawLit);
+
+	Context->DrawIndexedPrimitives(GL_TRIANGLES, Count, GL_UNSIGNED_INT, First * static_cast<int>(sizeof(quint32)));
 }
 
 void lcScene::DrawTranslucentMeshes(lcContext* Context, bool DrawLit, bool DrawFadePrepass, bool DrawFaded, bool DrawNonFaded) const
@@ -359,6 +529,17 @@ void lcScene::DrawTranslucentMeshes(lcContext* Context, bool DrawLit, bool DrawF
 
 	for (const lcTranslucentMeshInstance& MeshInstance : mTranslucentMeshes)
 	{
+		if (!MeshInstance.Section)
+		{
+			const lcRenderProxy& RenderProxy = mRenderProxies[MeshInstance.RenderMeshIndex];
+			const bool Faded = RenderProxy.State == lcRenderMeshState::Faded;
+
+			if (Faded ? DrawFaded : DrawNonFaded)
+				DrawProxy(Context, RenderProxy, DrawLit, Faded && mTranslucentFade, !DrawFadePrepass);
+
+			continue;
+		}
+
 		const lcRenderMesh& RenderMesh = mRenderMeshes[MeshInstance.RenderMeshIndex];
 		const lcMesh* Mesh = RenderMesh.Mesh;
 		lcRenderMeshState State = RenderMesh.State;
@@ -449,6 +630,7 @@ void lcScene::Draw(lcContext* Context, const std::function<void()>& PreTransluce
 {
 	// TODO: find a better place for these updates
 	lcGetPiecesLibrary()->UpdateBuffers(Context);
+	lcModelProxy::ReleaseUnusedBuffers(Context);
 
 	Context->SetViewMatrix(mViewMatrix);
 
@@ -548,11 +730,17 @@ void lcScene::Draw(lcContext* Context, const std::function<void()>& PreTransluce
 	}
 }
 
+bool lcScene::HasState(const std::function<bool(lcRenderMeshState)>& Function) const
+{
+	return std::any_of(mRenderMeshes.begin(), mRenderMeshes.end(), [&Function](const lcRenderMesh& Mesh) { return Function(Mesh.State); }) ||
+		std::any_of(mRenderProxies.begin(), mRenderProxies.end(), [&Function](const lcRenderProxy& Proxy) { return Function(Proxy.State); });
+}
+
 bool lcScene::HasSelectedMeshes() const
 {
-	return std::any_of(mRenderMeshes.begin(), mRenderMeshes.end(), [](const lcRenderMesh& Mesh)
+	return HasState([](lcRenderMeshState State)
 	{
-		return Mesh.State == lcRenderMeshState::Selected || Mesh.State == lcRenderMeshState::Focused;
+		return State == lcRenderMeshState::Selected || State == lcRenderMeshState::Focused;
 	});
 }
 
@@ -562,17 +750,17 @@ bool lcScene::CanReuseSceneDepth() const
 	if (mTranslucentFade && mHasFadedParts)
 		return false;
 
-	return std::none_of(mRenderMeshes.begin(), mRenderMeshes.end(), [](const lcRenderMesh& Mesh)
+	return !HasState([](lcRenderMeshState State)
 	{
-		return Mesh.State == lcRenderMeshState::Preview;
+		return State == lcRenderMeshState::Preview;
 	});
 }
 
 bool lcScene::HasHighlightedMeshes() const
 {
-	return std::any_of(mRenderMeshes.begin(), mRenderMeshes.end(), [](const lcRenderMesh& Mesh)
+	return HasState([](lcRenderMeshState State)
 	{
-		return Mesh.State == lcRenderMeshState::Highlighted;
+		return State == lcRenderMeshState::Highlighted;
 	});
 }
 
@@ -597,23 +785,52 @@ void lcScene::DrawOutlineGeometry(lcContext* Context, lcOutlineGeometry Geometry
 	Context->SetMaterial(lcMaterialType::UnlitColor);
 	Context->ClearTexture2D();
 
+	const auto IsDrawn = [this, Geometry](lcRenderMeshState State)
+	{
+		const bool Selected = State == lcRenderMeshState::Selected || State == lcRenderMeshState::Focused;
+
+		if (State == lcRenderMeshState::Preview || (Geometry == lcOutlineGeometry::Selection && !Selected) ||
+			(Geometry == lcOutlineGeometry::Highlight && State != lcRenderMeshState::Highlighted))
+			return false;
+
+		return Geometry != lcOutlineGeometry::Occluders || !mTranslucentFade || State != lcRenderMeshState::Faded;
+	};
+
+	const auto SetMaskColor = [Context](lcRenderMeshState State)
+	{
+		const bool Selected = State == lcRenderMeshState::Selected || State == lcRenderMeshState::Focused;
+
+		Context->SetColor(lcVector4(Selected ? 1.0f : 0.0f, State == lcRenderMeshState::Focused ? 1.0f : 0.0f, State == lcRenderMeshState::Highlighted ? 1.0f : 0.0f, 1.0f));
+	};
+
+	for (const lcRenderProxy& RenderProxy : mRenderProxies)
+	{
+		if (!IsDrawn(RenderProxy.State))
+			continue;
+
+		const bool DrawTranslucent = Geometry != lcOutlineGeometry::Occluders || RenderProxy.State == lcRenderMeshState::Selected || RenderProxy.State == lcRenderMeshState::Focused;
+		const int Count = RenderProxy.Geometry->OpaqueIndexCount + (DrawTranslucent ? RenderProxy.Geometry->TranslucentIndexCount : 0);
+
+		if (!Count)
+			continue;
+
+		lcModelProxy::Bind(Context, RenderProxy.Geometry);
+		Context->SetWorldMatrix(RenderProxy.WorldMatrix);
+		SetMaskColor(RenderProxy.State);
+		Context->SetVertexFormat(0, 3, 1, 0, 4, false);
+		Context->DrawIndexedPrimitives(GL_TRIANGLES, Count, GL_UNSIGNED_INT, 0);
+	}
+
 	for (const lcRenderMesh& RenderMesh : mRenderMeshes)
 	{
+		if (!IsDrawn(RenderMesh.State))
+			continue;
+
 		const bool Selected = RenderMesh.State == lcRenderMeshState::Selected || RenderMesh.State == lcRenderMeshState::Focused;
-		const bool Highlighted = RenderMesh.State == lcRenderMeshState::Highlighted;
-
-		if (RenderMesh.State == lcRenderMeshState::Preview ||
-			(Geometry == lcOutlineGeometry::Selection && !Selected) ||
-			(Geometry == lcOutlineGeometry::Highlight && !Highlighted))
-			continue;
-
-		if (Geometry == lcOutlineGeometry::Occluders && mTranslucentFade && RenderMesh.State == lcRenderMeshState::Faded)
-			continue;
-
 		const lcMesh* Mesh = RenderMesh.Mesh;
 		Context->BindMesh(Mesh);
 		Context->SetWorldMatrix(RenderMesh.WorldMatrix);
-		Context->SetColor(lcVector4(Selected ? 1.0f : 0.0f, RenderMesh.State == lcRenderMeshState::Focused ? 1.0f : 0.0f, Highlighted ? 1.0f : 0.0f, 1.0f));
+		SetMaskColor(RenderMesh.State);
 
 		const lcMeshLod& Lod = Mesh->mLods[RenderMesh.LodIndex];
 		for (int SectionIndex = 0; SectionIndex < Lod.NumSections; SectionIndex++)

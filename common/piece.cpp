@@ -271,7 +271,7 @@ void lcPiece::RemoveTime(lcStep Start, lcStep Time)
 			mStepShow = 1;
 	}
 
-	if (mStepHide != LC_STEP_MAX)
+	if (mStepHide >= Start && mStepHide != LC_STEP_MAX)
 	{
 		if (mStepHide > Time)
 			mStepHide -= Time;

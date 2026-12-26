@@ -514,6 +514,27 @@ void lcPieceOrderTests::PieceOrderTimelineLimit()
 	QCOMPARE(lcGetTimelineOrder(Test.Timeline), QString("1:1 2:10000 3:10000 4:10000"));
 }
 
+void lcPieceOrderTests::PieceOrderRemoveLaterStep()
+{
+	lcPieceOrderProject Test;
+	QVERIFY(Test.Load("0 FILE main.ldr\n" + gPieceOrderModel));
+
+	lcModel* Model = Test.GetModel();
+	const lcPiece* Piece = Model->GetPieces()[0].get();
+	Test.Select({ 1 });
+	Model->SetSelectedPiecesStepHide(3);
+
+	// Only the steps after the removed one get another number.
+	Model->RemoveStepAction(4);
+	QCOMPARE(Piece->GetStepHide(), lcStep(3));
+	Model->InsertStepAction(4);
+	QCOMPARE(Piece->GetStepHide(), lcStep(3));
+	Model->RemoveStepAction(2);
+	QCOMPARE(Piece->GetStepHide(), lcStep(2));
+	Model->InsertStepAction(2);
+	QCOMPARE(Piece->GetStepHide(), lcStep(3));
+}
+
 // A simple model of the rules: a piece goes behind all pieces of its step, and is found by walking the whole list.
 class lcPieceOrderReference
 {

@@ -1,0 +1,153 @@
+# Progress: MCP server, large models, gap to Stud.io
+
+This file is the log of the work planned in [plan-mcp.md](plan-mcp.md). It gets a new entry after every
+step. Newest state first, then the steps in the order they were done.
+
+Numbers are from Linux with Qt 5.15 and Qt 6.10. Unless a step says otherwise, timings use software OpenGL
+under a virtual display. Windows, macOS and Qt 5.9 have never been built.
+
+## Where it stands (2026-12-26, 19:40)
+
+| Part | State |
+|---|---|
+| Phase 1: MCP server in LeoCAD | done, reviewed, fixed |
+| Phase 2: large models over MCP | done, reviewed, fixed; Sydney (1.25 M) and Frankfurt (10 M pieces) imported |
+| Renderer for large models | done, reviewed, fixed |
+| Phase 3, package A: building aids | done, reviewed, fixed |
+| Phase 3, package B: exchange and parts | in work (commits 1 to 7 of 11 done) |
+| Phase 3, package C: instruction maker | not started |
+| Phase 3, package D: render and part designer | not started |
+
+Last full test run (after the fixes of package A): unit 236 passed; integration 867 offscreen (67 skipped,
+they need native OpenGL) and 931 native; process test 22 of 22; tool scripts 22 of 22; Qt 5 and Qt 6 alike.
+
+### Waiting for the user
+
+- Try the server once with a real MCP client. Only test scripts and curl have talked to it so far.
+- Stud.io `.io` files that are encrypted: may LeoCAD open them with the password that the LDraw wiki
+  publishes? Default until answered: no, such files are refused with a hint to save them again.
+- Rebrickable's terms of use have to be read by a person before its data tables are used (full "which sets
+  contain this part", "never made in this colour").
+- One real `.io` file saved by a current Studio, to try the import on.
+- Upload one exported Wanted List to BrickLink by hand; nothing here proves that BrickLink accepts it.
+
+### Known open points
+
+- Flat projects (all pieces in one model, no submodels) are still drawn piece by piece: 200,000 pieces take
+  2.6 s for a frame with software OpenGL.
+- The connection library has no data for the undersides of wings 43722 and 43723 (a subpart was renamed in
+  the parts library); to be reported upstream.
+- Translations are not updated for the new texts.
+- The instruction text of `get_snapshot` in large projects: far sections are simplified; `detail: "exact"`
+  gives the complete picture.
+
+## Steps
+
+### 1. MCP server (phase 1) — 2026-12-25
+
+Commit b6a3162d. LeoCAD serves MCP itself: `--mcp` (HTTP on 127.0.0.1, port 3845) and `--mcp-stdio`; off by
+default. 23 tools to read and edit the open model, files, snapshots and exports. One `edit_model` call is
+all or none and one undo step.
+
+- Review by three reviewers, 26 findings fixed, re-check, second round of 9 fixes. Among them: a crash on
+  steps above 2^31, reading files through part references, a token file for `--mcp-stdio` that a second
+  instance verifies with a challenge.
+- Direct colours are saved as the standard `0x2RRGGBB`. LeoCAD up to 26.09 does not read that form on piece
+  lines.
+- Tests at the end: unit 236; integration 619 offscreen, 628 native; process 22 of 22.
+
+### 2. Benchmark and faster piece list (phase 2, items 1 and 1a) — 2026-12-26
+
+Commits 5a3a5ce5 to 7813835e. Reviewed: no defects.
+
+- `tools/mcp/bench.py` measures import, save, open, snapshot and edits at 100,000, 1 million and 10 million
+  pieces.
+- The pieces of a model moved from `lcModel` into `lcPieceList` (tests first, then the move, then the
+  change). Insertion uses a binary search, pieces are found by id through a map.
+- A flat model of 200,000 pieces opens in 7.4 s instead of 90 s.
+- Three bugs found by the new order tests and fixed: a hide step before the show step, more than 10,000
+  steps in the timeline, a hide step lowered by removing a later step.
+
+### 3. Import, check and generator (phase 2, items 2 to 4) — 2026-12-26
+
+Commits 713cdf14 to e6a360b5, review fixes 969cad19 to 5bdcc083 and 385ae612.
+
+- New tools `import_models` and `check_model` (overlapping and loose parts); `tools/mcp/mpd_import.py`,
+  `tools/mcp/voxels2mpd.py`, `tools/mcp/grid_check.py`.
+- The search for connected pieces moved into classes of its own (`lcConnectionGraph`, `lcBoxGrid`,
+  `lcModelCheck`).
+- Review found two crashes and a hang (no limits in `check_model`, deep chains of models, a partial
+  import); fixed: 15 million parts and 5 minutes at most for a check, 250 levels of submodels at most, an
+  import changes nothing if it fails, scripts start LeoCAD with a random token.
+- Sydney: 1,250,000 pieces in over MCP in 30 s, saved, reopened, both Qt versions, part lines identical to
+  the export.
+
+### 4. Frankfurt, 10,000,000 pieces — 2026-12-26
+
+Commits e64b4345, 60eaf980. The park of GlowBricks went in through the MCP interface with both Qt versions:
+5,107 models, 245 to 258 s for the import, 479 MB saved, the same count after a fresh start; all 10,005,106
+part lines identical to the export; one field read back by GlowBricks without loss; 0 overlaps.
+`get_snapshot` leaves out edge lines for large models, which gives pictures in colour.
+
+Not met at that point: the window could not show the model (over a minute for a frame). See step 5.
+
+### 5. Renderer for large models — 2026-12-26
+
+Commits 2fd92e4c to 3dd12a98, review fixes 5b00a90b to 722192ec. Described in
+[large-models.md](large-models.md).
+
+- Picture tests for small models first. Then: each model remembers its size and a simplified geometry
+  (`lcModelProxy`); in projects with 50,000 pieces or more, submodels outside the view are skipped and far
+  ones are one mesh. Smaller projects, exports, instructions and printing are drawn as before.
+- Frankfurt, 10 million pieces: 0.57 s for a frame of the whole park (0.14 s on the graphics card of the
+  processor), LeoCAD answers 4 s after opening it (was about 10 minutes), adding a piece takes 1 s (was
+  over 80 s).
+- Review: no old picture after 17 kinds of edits; small models unchanged. Fixed after it: the test that
+  should find old pictures could not; `get_snapshot` got `detail: "exact"`; translucent pieces of
+  simplified submodels are drawn one by one; OpenGL ES 2 without 32 bit indices uses the old way.
+
+### 6. Connection library — 2026-12-26
+
+Commits f7a97300, c1a62e2c, 20f25965. The file `shadow.bin` was missing on the development machine, so
+`check_model` could not confirm the hold of most plates. With it: Sydney 1,250,000 of 1,250,000 held;
+Frankfurt 9,988,290 held and 11,710 loose, which are exactly its vehicles. LeoCAD and `check_model` now say
+when the file is missing.
+
+### 7. Package A: mirror and problems in the window — 2026-12-26
+
+Commits 15e83f60 to 4a20769e, review fixes 0bfa1b69 to a5a8577c, 4729cd45, 72d041f9. Described in
+[building-aids.md](building-aids.md).
+
+- **Mirror** (Piece > Mirror, and op `mirror` of `edit_model`): handed parts are replaced by their twin,
+  symmetric parts are turned, no part gets a mirrored matrix; a submodel that is not symmetric gets a
+  mirrored copy. Of 23,496 parts about 14,000 are their own mirror image and about 1,400 have a twin; parts
+  without a mirror image are placed upright and listed.
+- **Problems** (View menu, off at first): overlapping parts red, loose parts orange, a count in the status
+  bar and a panel that selects them. The check runs in the background; not by itself above 500,000 parts.
+- Review found a crash when mirroring nested submodels and three more defects in the mirror; all fixed.
+
+### 8. Package A: connections — 2026-12-26
+
+Commits 817c0747 to 849bedcf, review fixes 052cd35a to 7c5e1253.
+
+- MCP tools `list_connectors` and `attach`: a client connects pieces by their connectors (studs, pins,
+  axles, clips, hinges, balls) instead of calculating coordinates. Tried on 32 pairs of real parts and on a
+  crane of 17 pieces built through MCP only.
+- Window: "Pivot Point to Connection"; new hinges and balls snap to the other half under the mouse. Of
+  76,400 pinned mouse places, only places that connected nothing before have changed.
+- Bugs fixed on the way: a part on a pin that is already in another part; the axes of a turned pivot.
+- Review fixes: `attach` says which pieces lose their connection and can move them along; submodels land
+  on top; a hinge turned past its stop is refused; `check_model` finds pieces that are turned into each
+  other at a joint.
+
+### 9. Package B: BrickLink export (in work) — 2026-12-26
+
+Commits e45d8720 to db98b9c9 so far. Design: the export of a Wanted List had no tests, ignored the BrickLink
+numbers that the parts library lists for 11,183 parts, wrote parts in 169 of 322 colours without a colour,
+and left out parts drawn in the project without a word.
+
+- Done: tests for the export as it was, the export split so that it can be tested and called without a
+  dialog, numbers read from the keywords of the parts, numbers and colours corrected, a check before the
+  export, `get_parts_list {check: true}` and `export {format: "bricklink"}` over MCP.
+- To come in this step: the report dialog in the window, `find_sets` without network, fixes of the zip
+  reader, import of `.io` files that are not encrypted.

@@ -86,6 +86,7 @@ protected:
 	static std::vector<lcMatrix44> FindSymmetries(const Shape& From, const Shape& To, bool KeepUpright, float& BestMatch);
 	static bool IsSamePrint(const Shape& From, const Shape& To, const lcMatrix33& Rotation);
 	static bool KeepPrintSymmetries(const Shape& From, const Shape& To, std::vector<lcMatrix44>& Symmetries);
+	static void KeepPrintPlaces(const Shape& From, const Shape& To, std::vector<lcMatrix44>& Symmetries);
 
 	const std::vector<std::pair<std::string, std::string>> mTwins;
 	std::unordered_map<const lcPieceData*, lcPartMirror> mMirrors;

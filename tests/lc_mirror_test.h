@@ -17,6 +17,7 @@ private slots:
 	void PartMirrorTwins();
 	void PartMirrorMovedRedirect();
 	void PartMirrorPrints();
+	void PartMirrorPrintedTwins();
 	void PartMirrorStudStyle();
 	void PartMirrorTwinDescription();
 	void PartMirrorTwinTable();

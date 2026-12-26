@@ -10,7 +10,7 @@ only one half of a car, a plane or a building.
    coordinate, such as 0 if the model is built around the origin.
 3. Leave *Keep the original pieces* on to add the other half, or turn it off to change the selected pieces themselves.
 
-The result only has parts that exist. Symmetric parts are turned, wings, doors and other parts with a left and a right
+The result only has parts that exist. Symmetric parts are turned, wings, doors, stickers and other parts with a left and a right
 version are replaced with the other one, and a submodel that isn't symmetric is replaced with a mirrored copy, for example
 `wing mirrored.ldr`. Mirroring the copy again uses the original submodel.
 

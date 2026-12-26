@@ -190,7 +190,23 @@ static std::map<QByteArray, QByteArray> lcMakeMirrorLibrary()
 		RoundPoints.emplace_back(20.0 * cos(Index * 6.283185307 / 1024), 20.0 * sin(Index * 6.283185307 / 1024));
 
 	const QByteArray NPrint = "4 0 -8 0 -10 -5 0 -10 -5 0 10 -8 0 10\n4 0 5 0 -10 8 0 -10 8 0 10 5 0 10\n4 0 -5 0 -10 -5 0 -5 5 0 10 5 0 5\n";
+	const QByteArray MirroredNPrint = "4 0 8 0 -10 5 0 -10 5 0 10 8 0 10\n4 0 -5 0 -10 -8 0 -10 -8 0 10 -5 0 10\n4 0 5 0 -10 5 0 -5 -5 0 10 -5 0 5\n";
 	const QByteArray TPrint = "4 0 -8 0 -10 8 0 -10 8 0 -7 -8 0 -7\n4 0 -1.5 0 -7 1.5 0 -7 1.5 0 10 -1.5 0 10\n";
+
+	// Has many more vertices than the part, like letters.
+	const auto GetWordPrint = [](double Left)
+	{
+		QByteArray Print = "3 0 " + QByteArray::number(Left) + " 0 5 " + QByteArray::number(Left + 20.0) + " 0 5 " + QByteArray::number(Left) + " 0 -10\n";
+
+		for (int Index = 0; Index < 15; Index++)
+		{
+			const double X = Left + Index * Index * 0.08;
+
+			Print += "3 0 " + QByteArray::number(X) + " 0 -8 " + QByteArray::number(X + 1.0) + " 0 -8 " + QByteArray::number(X) + " 0 " + QByteArray::number(-7.0 + Index * 0.3) + "\n";
+		}
+
+		return Print;
+	};
 
 	return {
 		{ "parts/100.dat", lcMakeMirrorPart("Brick", gMirrorBox, 1.0f, QByteArray()) },
@@ -205,10 +221,16 @@ static std::map<QByteArray, QByteArray> lcMakeMirrorLibrary()
 		{ "parts/401.dat", lcMakeMirrorPart("Rail Right", gMirrorRight, 0.9f, QByteArray()) },
 		{ "parts/500.dat", lcMakeMirrorPart("Hinge", gMirrorLeft, 1.0f, "4 16 -20 4 -30 -10 4 -30 -10 8 -30 -20 8 -30\n") },
 		{ "parts/100p01.dat", lcMakeMirrorPart("Brick with \"F\" Pattern", gMirrorBox, 1.0f, "3 4 -30 0 -10 -10 0 -10 -30 0 5\n") },
+		{ "parts/100p02.dat", lcMakeMirrorPart("Brick with Word Left Pattern", gMirrorBox, 1.0f, GetWordPrint(-30.0)) },
+		{ "parts/100p03.dat", lcMakeMirrorPart("Brick with Word Right Pattern", gMirrorBox, 1.0f, GetWordPrint(10.0)) },
 		{ "parts/102.dat", lcMakeMirrorPart("Tile Round", RoundPoints, 1.0f, QByteArray()) },
 		{ "parts/102p01.dat", lcMakeMirrorPart("Tile Round with Black \"N\" Pattern", RoundPoints, 1.0f, NPrint) },
 		{ "parts/102p02.dat", lcMakeMirrorPart("Tile Round with Black \"T\" Pattern", RoundPoints, 1.0f, TPrint) },
 		{ "parts/102p03.dat", lcMakeMirrorPart("Tile Round with Red and Blue Pattern", RoundPoints, 1.0f, "4 4 -8 0 -4 -4 0 -4 -4 0 4 -8 0 4\n4 1 8 0 -4 4 0 -4 4 0 4 8 0 4\n") },
+		{ "parts/102p04.dat", lcMakeMirrorPart("Tile Round with Black Arrow Left Pattern", RoundPoints, 1.0f, NPrint) },
+		{ "parts/102p05.dat", lcMakeMirrorPart("Tile Round with Black Arrow Right Pattern", RoundPoints, 1.0f, MirroredNPrint) },
+		{ "parts/102p06.dat", lcMakeMirrorPart("Tile Round with Black \"N\" Left Sticker", RoundPoints, 1.0f, NPrint) },
+		{ "parts/102p07.dat", lcMakeMirrorPart("Tile Round with Black \"N\" Right Sticker", RoundPoints, 1.0f, NPrint) },
 		{ "parts/200p01.dat", lcMakeMirrorPart("Wing  2 x  4 Left with Stripe Pattern", gMirrorLeft, 0.8f, "3 4 -10 0 -30 -5 0 -30 -10 0 5\n") },
 		{ "parts/200p02.dat", lcMakeMirrorPart("Wing  2 x  4 Left with Star Pattern", gMirrorLeft, 0.8f, "3 4 -10 0 -30 -5 0 -30 -10 0 5\n") },
 		{ "parts/201p02.dat", lcMakeMirrorPart("Wing  2 x  4 Right with Star Pattern", gMirrorRight, 0.8f, "3 4 10 0 -30 5 0 -30 10 0 5\n") }
@@ -350,6 +372,46 @@ void lcMirrorTests::PartMirrorMovedRedirect()
 	const lcMatrix44 Plane = lcPartMirrorCache::GetPlaneMatrix(lcVector3(1.0f, 0.0f, 0.0f), lcVector3(5.0f, 0.0f, 0.0f));
 
 	QVERIFY(lcIsMirrorImage(Part, World, Mirror.Twin, lcPartMirrorCache::GetMirroredTransform(Mirror, World, Plane), Plane));
+}
+
+// If the shape is symmetric, but not the print, there can still be a part with the print for the other side.
+void lcMirrorTests::PartMirrorPrintedTwins()
+{
+	lcTestLibrary Library;
+	QVERIFY(Library.Load(lcMakeMirrorLibrary(), std::map<QByteArray, QByteArray>()));
+
+	lcPartMirrorCache Cache(std::vector<std::pair<std::string, std::string>>{});
+	const lcMatrix44 World = lcMatrix44Identity();
+	const lcMatrix44 Plane = lcPartMirrorCache::GetPlaneMatrix(lcVector3(1.0f, 0.0f, 0.0f), lcVector3(5.0f, 0.0f, 0.0f));
+
+	for (const std::pair<const char*, const char*>& Names : { std::make_pair("102p04.dat", "102p05.dat"), std::make_pair("102p05.dat", "102p04.dat") })
+	{
+		lcPieceData* const Part = lcFindMirrorPart(Names.first);
+		const lcPartMirror& Mirror = Cache.GetMirror(Part);
+
+		QCOMPARE(Mirror.Twin, lcFindMirrorPart(Names.second));
+		QVERIFY(Mirror.Type == lcPartMirrorType::Twin);
+		QVERIFY(lcIsMirrorImage(Part, World, Mirror.Twin, lcPartMirrorCache::GetMirroredTransform(Mirror, World, Plane), Plane));
+	}
+
+	// Letters are not mirrored, but it's still the sticker for the other side.
+	const lcPartMirror& Letter = Cache.GetMirror(lcFindMirrorPart("102p06.dat"));
+
+	QCOMPARE(Letter.Twin, lcFindMirrorPart("102p07.dat"));
+	QVERIFY(Letter.Type == lcPartMirrorType::PrintDiffers);
+
+	// Most vertices belong to the letters. The part isn't turned, because the print would be on another side.
+	const lcPartMirror& Word = Cache.GetMirror(lcFindMirrorPart("100p02.dat"));
+
+	QCOMPARE(Word.Twin, lcFindMirrorPart("100p03.dat"));
+	QVERIFY(Word.Type == lcPartMirrorType::PrintDiffers);
+	QVERIFY(!Word.Symmetries.empty());
+
+	for (const lcMatrix44& Symmetry : Word.Symmetries)
+	{
+		QCOMPARE(Symmetry[0].x, -1.0f);
+		QCOMPARE(Symmetry[1].y, 1.0f);
+	}
 }
 
 void lcMirrorTests::PartMirrorPrints()

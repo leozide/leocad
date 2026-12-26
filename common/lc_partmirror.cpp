@@ -116,7 +116,13 @@ lcPartMirror lcPartMirrorCache::FindMirror(lcPieceData* PieceData)
 	{
 		Mirror.Type = KeepPrintSymmetries(PartShape, PartShape, Mirror.Symmetries) ? lcPartMirrorType::Symmetric : lcPartMirrorType::PrintDiffers;
 
-		return Mirror;
+		if (Mirror.Type == lcPartMirrorType::Symmetric)
+			return Mirror;
+
+		// There can be another part with the print for the other side.
+		lcPartMirror PrintedTwin = FindTwin(FollowRedirect(PieceData), PartShape, false);
+
+		return PrintedTwin.Twin ? PrintedTwin : Mirror;
 	}
 
 	lcPartMirror TwinMirror = FindTwin(FollowRedirect(PieceData), PartShape, !PieceData->IsDecorated());
@@ -134,7 +140,20 @@ lcPartMirror lcPartMirrorCache::FindMirror(lcPieceData* PieceData)
 
 			if (ParentMirror.Type == lcPartMirrorType::Symmetric || ParentMirror.Type == lcPartMirrorType::Twin)
 			{
+				lcPieceData* const MirroredParent = ParentMirror.Twin ? ParentMirror.Twin : Parent;
+
 				ParentMirror.Type = lcPartMirrorType::PrintDiffers;
+
+				// Letters have so many vertices that the shapes don't match, but the same part with the print for the other side is still better than one without a print.
+				for (lcPieceData* PossibleTwin : GetPossibleTwins(FollowRedirect(PieceData)))
+				{
+					if (PossibleTwin == PieceData || PossibleTwin->GetPatternParentId().empty() || lcGetPiecesLibrary()->FindPieceData(PossibleTwin->GetPatternParentId().c_str(), nullptr) != MirroredParent)
+						continue;
+
+					ParentMirror.Twin = PossibleTwin;
+					KeepPrintPlaces(GetShape(PossibleTwin), PartShape, ParentMirror.Symmetries);
+					break;
+				}
 
 				return ParentMirror;
 			}
@@ -185,6 +204,9 @@ lcPartMirror lcPartMirrorCache::FindTwin(lcPieceData* PieceData, const Shape& Pa
 
 		if (Mirror.Twin && std::make_pair(Type == lcPartMirrorType::Twin, Match) <= std::make_pair(Mirror.Type == lcPartMirrorType::Twin, TwinMatch))
 			continue;
+
+		if (Type == lcPartMirrorType::PrintDiffers)
+			KeepPrintPlaces(GetShape(PossibleTwin), PartShape, Symmetries);
 
 		TwinMatch = Match;
 		Mirror.Type = Type;
@@ -560,6 +582,50 @@ bool lcPartMirrorCache::KeepPrintSymmetries(const Shape& From, const Shape& To, 
 	Symmetries = std::move(PrintSymmetries);
 
 	return true;
+}
+
+// Only keeps the symmetries that put the print at the right place, if there are any. Used if it doesn't look the same.
+void lcPartMirrorCache::KeepPrintPlaces(const Shape& From, const Shape& To, std::vector<lcMatrix44>& Symmetries)
+{
+	constexpr float Tolerance = 2.0f;
+
+	const auto GetPrintBox = [](const Shape& PartShape, const lcMatrix33& Rotation, lcVector3& Min, lcVector3& Max)
+	{
+		Min = lcVector3(FLT_MAX, FLT_MAX, FLT_MAX);
+		Max = lcVector3(-FLT_MAX, -FLT_MAX, -FLT_MAX);
+
+		for (const auto& [ColorIndex, Print] : PartShape.Prints)
+		{
+			for (const lcVector3& Point : Print.Points)
+			{
+				const lcVector3 Rotated = lcMul(Point, Rotation);
+
+				Min = lcMin(Min, Rotated);
+				Max = lcMax(Max, Rotated);
+			}
+		}
+	};
+
+	if (From.Prints.empty() || To.Prints.empty())
+		return;
+
+	std::vector<lcMatrix44> PlaceSymmetries;
+	lcVector3 ToMin, ToMax;
+
+	GetPrintBox(To, lcMatrix33Identity(), ToMin, ToMax);
+
+	for (const lcMatrix44& Symmetry : Symmetries)
+	{
+		lcVector3 FromMin, FromMax;
+
+		GetPrintBox(From, lcMatrix33(Symmetry), FromMin, FromMax);
+
+		if (lcLength(FromMin - ToMin) < Tolerance && lcLength(FromMax - ToMax) < Tolerance)
+			PlaceSymmetries.push_back(Symmetry);
+	}
+
+	if (!PlaceSymmetries.empty())
+		Symmetries = std::move(PlaceSymmetries);
 }
 
 const lcMatrix44& lcPartMirrorCache::GetBestSymmetry(const std::vector<lcMatrix44>& Symmetries, const lcMatrix44& World, const lcMatrix44& Plane)

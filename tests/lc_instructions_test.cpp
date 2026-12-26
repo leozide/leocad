@@ -1,0 +1,219 @@
+#include "lc_global.h"
+#include "lc_instructions_test.h"
+#include "lc_rendertestproject.h"
+#include "lc_instructions.h"
+#include "lc_instructionsdialog.h"
+
+static QByteArray lcInstructionsLine(int Color, int Height, const char* Part)
+{
+	return "1 " + QByteArray::number(Color) + " 0 " + QByteArray::number(Height * -24) + " 0 1 0 0 0 1 0 0 0 1 " + Part + "\n";
+}
+
+// A model of submodels in each other: the wall is used by two models and by two steps, and the door only by a hidden piece.
+static QByteArray lcGetInstructionsModel()
+{
+	return "0 FILE main.ldr\n" + lcInstructionsLine(4, 0, "3001.dat") + "0 STEP\n" + lcInstructionsLine(4, 1, "3001.dat") + lcInstructionsLine(16, 2, "house.ldr") + "0 STEP\n" +
+		lcInstructionsLine(16, 3, "wall.ldr") + lcInstructionsLine(16, 4, "wall.ldr") + "0 STEP\n" + "0 !LEOCAD PIECE HIDDEN\n" + lcInstructionsLine(16, 5, "door.ldr") + lcInstructionsLine(2, 6, "3003.dat") +
+		"0 FILE house.ldr\n" + lcInstructionsLine(1, 0, "3001.dat") + "0 STEP\n" + lcInstructionsLine(16, 1, "wall.ldr") +
+		"0 FILE wall.ldr\n" + lcInstructionsLine(14, 0, "3003.dat") + "0 STEP\n" + lcInstructionsLine(14, 1, "3003.dat") + "0 STEP\n" + lcInstructionsLine(14, 2, "3003.dat") +
+		"0 FILE door.ldr\n" + lcInstructionsLine(0, 0, "3003.dat");
+}
+
+// Returns the steps of all pages, such as "main.ldr 1, main.ldr 2 | wall.ldr 1".
+static QString lcGetPageSteps(const lcInstructions* Instructions)
+{
+	QStringList Pages;
+
+	for (const lcInstructionsPage& Page : Instructions->mPages)
+	{
+		QStringList Steps;
+
+		for (const lcInstructionsStep& Step : Page.Steps)
+			Steps.append(QString("%1 %2").arg(Step.Model->GetFileName(), QString::number(Step.Step)));
+
+		Pages.append(Steps.join(", "));
+	}
+
+	return Pages.join(" | ");
+}
+
+void lcInstructionsTests::InstructionsPageOrder()
+{
+	lcMcpTestProject Test;
+	QVERIFY(Test.Load(lcGetInstructionsModel()));
+
+	QCOMPARE(lcGetPageSteps(Test.Current->GetInstructions()), QString("main.ldr 1 | house.ldr 1 | wall.ldr 1 | wall.ldr 2 | wall.ldr 3 | house.ldr 2 | main.ldr 2 | main.ldr 3 | main.ldr 4"));
+}
+
+void lcInstructionsTests::InstructionsPageGrid_data()
+{
+	QTest::addColumn<bool>("Vertical");
+	QTest::addColumn<QString>("Cells"); // Column and row of each step on the first page.
+
+	QTest::newRow("horizontal") << false << "0 0, 1 0, 2 0, 0 1, 1 1, 2 1";
+	QTest::newRow("vertical") << true << "0 0, 0 1, 1 0, 1 1, 2 0, 2 1";
+}
+
+void lcInstructionsTests::InstructionsPageGrid()
+{
+	QFETCH(bool, Vertical);
+	QFETCH(QString, Cells);
+
+	QByteArray LDraw = "0 FILE main.ldr\n";
+
+	for (int Step = 0; Step < 8; Step++)
+		LDraw += lcInstructionsLine(4, Step, "3001.dat") + "0 STEP\n";
+
+	lcMcpTestProject Test;
+	QVERIFY(Test.Load(LDraw + lcInstructionsLine(16, 8, "wall.ldr") + "0 FILE wall.ldr\n" + lcInstructionsLine(4, 0, "3001.dat") + "0 STEP\n" + lcInstructionsLine(4, 1, "3001.dat")));
+
+	lcInstructions* const Instructions = Test.Current->GetInstructions();
+	Instructions->SetDefaultPageSettings(lcInstructionsPageSettings{ 2, 3, Vertical ? lcInstructionsDirection::Vertical : lcInstructionsDirection::Horizontal });
+
+	// A submodel starts a new page.
+	QCOMPARE(lcGetPageSteps(Instructions), QString("main.ldr 1, main.ldr 2, main.ldr 3, main.ldr 4, main.ldr 5, main.ldr 6 | main.ldr 7, main.ldr 8 | wall.ldr 1, wall.ldr 2 | main.ldr 9"));
+
+	QStringList PageCells;
+
+	for (const lcInstructionsStep& Step : Instructions->mPages.front().Steps)
+	{
+		QVERIFY(qFuzzyCompare(Step.Rect.width(), 1.0 / 3.0) && qFuzzyCompare(Step.Rect.height(), 0.5));
+		PageCells.append(QString("%1 %2").arg(qRound(Step.Rect.x() * 3.0)).arg(qRound(Step.Rect.y() * 2.0)));
+	}
+
+	QCOMPARE(PageCells.join(", "), Cells);
+}
+
+void lcInstructionsTests::InstructionsPartsListImage_data()
+{
+	QTest::addColumn<QByteArray>("Pieces");
+	QTest::addColumn<int>("MaxWidth");
+	QTest::addColumn<bool>("KeepMissingParts");
+	QTest::addColumn<QSize>("Expected"); // Empty if it depends on the font, a width of 0 if there is no image.
+
+	const QByteArray Bricks = lcInstructionsLine(4, 0, "3001.dat") + lcInstructionsLine(4, 1, "3001.dat") + lcInstructionsLine(1, 2, "3001.dat") + lcInstructionsLine(4, 3, "3024.dat") + lcInstructionsLine(47, 4, "3005.dat");
+	const QByteArray Missing = lcInstructionsLine(4, 0, "missing.dat");
+
+	QTest::newRow("bricks") << Bricks << 300 << false << QSize();
+	QTest::newRow("bricks wide") << Bricks << 1024 << true << QSize();
+	QTest::newRow("bricks narrow") << Bricks << 60 << false << QSize();
+	QTest::newRow("large part") << Bricks + lcInstructionsLine(2, 0, "3811.dat") << 300 << false << QSize();
+	QTest::newRow("submodel") << Bricks + lcInstructionsLine(16, 5, "wall.ldr") << 300 << false << QSize();
+	QTest::newRow("missing left out") << Bricks + Missing << 300 << false << QSize();
+	QTest::newRow("missing kept") << Bricks + Missing << 300 << true << QSize();
+	QTest::newRow("only missing") << Missing << 300 << false << QSize(1, 1);
+	QTest::newRow("empty") << QByteArray() << 300 << false << QSize(0, 0);
+}
+
+// Run it with a folder in LEOCAD_TEST_RENDER_REFERENCE before and after a change to compare the pictures.
+void lcInstructionsTests::InstructionsPartsListImage()
+{
+	QFETCH(QByteArray, Pieces);
+	QFETCH(int, MaxWidth);
+	QFETCH(bool, KeepMissingParts);
+	QFETCH(QSize, Expected);
+
+	if (!qEnvironmentVariableIsSet("LEOCAD_TEST_NATIVE_INTERFACE"))
+		QSKIP("Set LEOCAD_TEST_NATIVE_INTERFACE=1 with a native display to test pictures.");
+
+	lcRenderTestScope Scope;
+	QVERIFY(Scope.Valid);
+
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load("0 FILE main.ldr\n" + Pieces + (Pieces.isEmpty() ? QByteArray() : "0 STEP\n" + lcInstructionsLine(4, 9, "3003.dat")) + "0 FILE wall.ldr\n" + lcInstructionsLine(14, 0, "3003.dat") + lcInstructionsLine(14, 1, "3003.dat")));
+
+	const auto GetImage = [&](lcStep Step)
+	{
+		const lcResult<QImage> Image = Test.GetModel()->GetPartsListImage(MaxWidth, Step, LC_RGBA(255, 255, 255, 255), QFont("Arial", 16, QFont::Bold), Qt::black, KeepMissingParts);
+
+		return Image ? Image.value() : QImage(2, 2, QImage::Format_ARGB32);
+	};
+
+	const QImage Image = GetImage(1);
+	QCOMPARE(GetImage(1), Image);
+
+	if (Expected.isValid())
+		QCOMPARE(Image.size(), Expected);
+	else
+	{
+		// The margins are not a part of the width.
+		QVERIFY(Image.width() > 40 && Image.width() <= MaxWidth + 40 && Image.height() > 40);
+		QVERIFY(lcCompareWithReference(QString("parts-%1").arg(QTest::currentDataTag()).replace(' ', '-'), Image));
+	}
+
+	// Step 0 has the parts of the whole model.
+	QCOMPARE(GetImage(0).isNull(), Pieces.isEmpty());
+	QVERIFY(Pieces.isEmpty() || lcCompareWithReference(QString("all-parts-%1").arg(QTest::currentDataTag()).replace(' ', '-'), GetImage(0)));
+}
+
+void lcInstructionsTests::InstructionsDialogPage()
+{
+	if (!qEnvironmentVariableIsSet("LEOCAD_TEST_NATIVE_INTERFACE"))
+		QSKIP("Set LEOCAD_TEST_NATIVE_INTERFACE=1 with a native display to test pictures.");
+
+	lcRenderTestScope Scope;
+	QVERIFY(Scope.Valid);
+
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load(lcGetInstructionsModel()));
+	gApplication->mProject->GetMainModel()->WaitForAssets();
+
+	lcInstructionsDialog Dialog(Test.Window.get(), gApplication->mProject);
+	QListWidget* const List = Dialog.findChild<QListWidget*>();
+	QGraphicsView* const Page = Dialog.findChild<QGraphicsView*>();
+
+	QVERIFY(List && Page);
+	QCOMPARE(List->count(), 9);
+
+	for (int Row = 0; Row < List->count(); Row++)
+	{
+		List->setCurrentRow(Row);
+
+		// The page, the picture of the step, its number and its parts.
+		QCOMPARE(Page->scene()->items().size(), 4);
+
+		QImage Image(612, 792, QImage::Format_RGB32);
+		Image.fill(Qt::white);
+		QPainter Painter(&Image);
+		Page->scene()->render(&Painter, QRectF(Image.rect()), QRectF(Image.rect()));
+		Painter.end();
+
+		QVERIFY(lcCompareWithReference(QString("page-%1").arg(Row + 1), Image));
+	}
+}
+
+static int lcCountPdfPages(const QString& FileName)
+{
+	QFile File(FileName);
+
+	return File.open(QIODevice::ReadOnly) ? File.readAll().count("/Type /Page\n") : 0;
+}
+
+void lcInstructionsTests::InstructionsPrint()
+{
+	if (!qEnvironmentVariableIsSet("LEOCAD_TEST_NATIVE_INTERFACE"))
+		QSKIP("Set LEOCAD_TEST_NATIVE_INTERFACE=1 with a native display to test pictures.");
+
+	lcRenderTestScope Scope;
+	QVERIFY(Scope.Valid);
+
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load(lcGetInstructionsModel()));
+
+	const auto Print = [&Test](const QString& FileName, const std::function<void(QPrinter&)>& Setup)
+	{
+		QPrinter Printer(QPrinter::ScreenResolution);
+
+		Printer.setOutputFormat(QPrinter::PdfFormat);
+		Printer.setOutputFileName(FileName);
+		Setup(Printer);
+
+		return QMetaObject::invokeMethod(Test.Window.get(), "Print", Qt::DirectConnection, Q_ARG(QPrinter*, &Printer)) ? lcCountPdfPages(FileName) : -1;
+	};
+
+	// The numbers of pages that the print dialog and the preview can ask for.
+	QCOMPARE(Print(Test.FilePath("all.pdf"), [](QPrinter&) {}), 9);
+	QCOMPARE(Print(Test.FilePath("range.pdf"), [](QPrinter& Printer) { Printer.setFromTo(2, 4); }), 3);
+	QCOMPARE(Print(Test.FilePath("after.pdf"), [](QPrinter& Printer) { Printer.setFromTo(8, 20); }), 2);
+	QCOMPARE(Print(Test.FilePath("reverse.pdf"), [](QPrinter& Printer) { Printer.setPageOrder(QPrinter::LastPageFirst); }), 9);
+}

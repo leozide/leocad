@@ -1,6 +1,8 @@
 #include "lc_global.h"
 #include "lc_problems_test.h"
 #include "lc_mcptestproject.h"
+#include "lc_model.h"
+#include "lc_modelcheck.h"
 #include "piece.h"
 
 static QByteArray lcProblemLine(const char* Part, int x, int y, int z, const char* Rotation = "1 0 0 0 1 0 0 0 1")
@@ -95,4 +97,127 @@ void lcProblemsTests::CheckModelMirroredSubmodel()
 
 	for (const char* Name : { "parts", "overlap_count", "held", "loose_count", "loose_group_count", "hold_not_checked", "hold_not_checked_with_stud", "ground" })
 		QCOMPARE(Results[1][Name], Results[0][Name]);
+}
+
+static lcModelCheckOptions lcGetProblemOptions()
+{
+	return lcModelCheckOptions{ 100, std::nullopt, 60000, nullptr, true };
+}
+
+// A check in the background must not depend on what happens to the model.
+void lcProblemsTests::SnapshotWithoutModel()
+{
+	std::shared_ptr<const lcModelCheckSnapshot> Snapshot;
+	std::vector<lcObjectId> Path;
+	size_t Counts[2][3];
+
+	{
+		lcMcpTestWindow Test;
+		QVERIFY(Test.Load(lcMakeProblemModel()));
+
+		Test.GetModel()->WaitForAssets();
+		Snapshot = std::make_shared<lcModelCheckSnapshot>(Test.GetModel(), nullptr, 60000);
+
+		const lcModelCheck Check(Snapshot, lcGetProblemOptions());
+		Path = Check.GetPath(Check.GetOverlaps()[1].First);
+
+		Counts[0][0] = Check.GetOverlapCount();
+		Counts[0][1] = Check.GetHoldCount(lcModelCheck::lcHold::Loose);
+		Counts[0][2] = Check.GetHoldCount(lcModelCheck::lcHold::Held);
+
+		QCOMPARE(lcModelCheckSnapshot::FindPieces(Test.GetModel(), Path).size(), size_t(2));
+		QVERIFY(lcModelCheckSnapshot::FindPieces(Test.GetModel(), { static_cast<lcObjectId>(~0U) }).empty());
+	}
+
+	const lcModelCheck Check(Snapshot, lcGetProblemOptions());
+
+	Counts[1][0] = Check.GetOverlapCount();
+	Counts[1][1] = Check.GetHoldCount(lcModelCheck::lcHold::Loose);
+	Counts[1][2] = Check.GetHoldCount(lcModelCheck::lcHold::Held);
+
+	QCOMPARE(Counts[1][0], size_t(4));
+
+	for (int Index = 0; Index < 3; Index++)
+		QCOMPARE(Counts[1][Index], Counts[0][Index]);
+
+	QVERIFY(Check.GetPath(Check.GetOverlaps()[1].First) == Path);
+}
+
+void lcProblemsTests::SnapshotShapeCache()
+{
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load(lcMakeProblemModel()));
+	Test.GetModel()->WaitForAssets();
+
+	lcModelCheckSnapshot::lcShapeCache Cache;
+	const lcModelCheckSnapshot First(Test.GetModel(), &Cache, 60000);
+	const lcModelCheckSnapshot Second(Test.GetModel(), &Cache, 60000);
+
+	QCOMPARE(First.GetParts().size(), size_t(18));
+	QCOMPARE(Second.GetParts().size(), size_t(18));
+	QVERIFY(First.GetPartsWithoutData() == std::set<QString>{ "3020.dat" });
+	QVERIFY(Second.GetPartsWithoutData() == First.GetPartsWithoutData());
+
+	for (size_t Index = 0; Index < First.GetParts().size(); Index++)
+		QVERIFY(Second.GetParts()[Index].Shape == First.GetParts()[Index].Shape);
+}
+
+void lcProblemsTests::CheckProblemsOfParts()
+{
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load(lcMakeProblemModel()));
+	Test.GetModel()->WaitForAssets();
+
+	const std::shared_ptr<const lcModelCheckSnapshot> Snapshot = std::make_shared<lcModelCheckSnapshot>(Test.GetModel(), nullptr, 60000);
+	const lcModelCheck Check(Snapshot, lcGetProblemOptions());
+	size_t Overlap = 0, Loose = 0, Unchecked = 0;
+
+	for (uint32_t Part = 0; Part < Check.GetPartCount(); Part++)
+	{
+		const lcPartProblems Problems = Check.GetProblems(Part);
+
+		Overlap += Problems.testFlag(lcPartProblem::Overlap);
+		Loose += Problems.testFlag(lcPartProblem::Loose);
+		Unchecked += Problems.testFlag(lcPartProblem::HoldUnchecked);
+		QVERIFY(!Problems.testFlag(lcPartProblem::Loose) || !Problems.testFlag(lcPartProblem::HoldUnchecked));
+	}
+
+	// The four pairs don't share a part. All parts of a loose group are marked, and not only the first one.
+	QCOMPARE(Overlap, 2 * Check.GetOverlapCount());
+	QCOMPARE(Loose, Check.GetHoldCount(lcModelCheck::lcHold::Loose));
+	QCOMPARE(Loose, Check.GetLooseGroupCount() + 1);
+	QCOMPARE(Unchecked, size_t(1));
+
+	lcModelCheckOptions Options = lcGetProblemOptions();
+	Options.KeepPartProblems = false;
+	QVERIFY(!lcModelCheck(Snapshot, Options).GetProblems(0));
+}
+
+void lcProblemsTests::CheckCanceled()
+{
+	QByteArray LDraw = "0 FILE main.ldr\n";
+
+	for (int Index = 0; Index < 2000; Index++)
+		LDraw += lcProblemLine("3001.dat", (Index % 50) * 60, -24, (Index / 50) * 30);
+
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load(LDraw));
+	Test.GetModel()->WaitForAssets();
+
+	const std::shared_ptr<const lcModelCheckSnapshot> Snapshot = std::make_shared<lcModelCheckSnapshot>(Test.GetModel(), nullptr, 60000);
+	const std::shared_ptr<std::atomic<bool>> Cancel = std::make_shared<std::atomic<bool>>(false);
+	lcModelCheckOptions Options = lcGetProblemOptions();
+	Options.Cancel = Cancel;
+
+	QVERIFY(!lcModelCheck(Snapshot, Options).IsStopped());
+
+	*Cancel = true;
+	const lcModelCheck Check(Snapshot, Options);
+	QVERIFY(Check.IsStopped());
+	QCOMPARE(Check.GetHoldCount(lcModelCheck::lcHold::Held), size_t(0));
+
+	// A snapshot that isn't complete doesn't give results.
+	const std::shared_ptr<const lcModelCheckSnapshot> Stopped = std::make_shared<lcModelCheckSnapshot>(Test.GetModel(), nullptr, -1);
+	QVERIFY(Stopped->IsStopped());
+	QVERIFY(lcModelCheck(Stopped, lcGetProblemOptions()).IsStopped());
 }

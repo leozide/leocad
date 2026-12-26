@@ -205,84 +205,25 @@ static bool lcModelCheckTriangleIntersectsBox(const lcVector3 (&Points)[3], cons
 	return !IsSeparated(lcCross(Edges[0], Edges[1]));
 }
 
-lcModelCheck::lcModelCheck(const lcModel* Model, size_t MaxResults, std::optional<float> Ground, qint64 MaxTime)
-	: mMaxResults(MaxResults), mMaxTime(MaxTime)
+lcModelCheckSnapshot::lcModelCheckSnapshot(const lcModel* Model, lcShapeCache* ShapeCache, qint64 MaxTime)
+	: mShapeCache(ShapeCache), mMaxTime(MaxTime)
 {
-	Model->WaitForAssets();
 	mTimer.start();
 
-	try
-	{
-		Check(Model, Ground);
-	}
-	catch (const lcTimeout&)
-	{
-		mStopped = true;
-		mGround = 0.0f;
-		mHoldCounts = {};
-		mLooseGroupCount = 0;
-		mLooseGroups.clear();
-		mUncheckedStuds.clear();
-		mUncheckedTouches.clear();
-	}
-}
-
-lcModelCheck::~lcModelCheck()
-{
-}
-
-// Reading the time takes longer than most of the work between two calls.
-void lcModelCheck::CheckTime()
-{
-	if (++mTimeCounter % 1024 == 0 && mTimer.elapsed() > mMaxTime)
-		throw lcTimeout();
-}
-
-void lcModelCheck::Check(const lcModel* Model, std::optional<float> Ground)
-{
 	const double PartCount = CountParts(Model);
 
-	if (PartCount > MaxParts)
-		return;
-
-	mParts.reserve(static_cast<size_t>(PartCount));
-
-	if (!Model->IsInlinePart())
-		AddModel(Model, lcMatrix44Identity(), lcModelCheckNoParent);
-
-	std::vector<lcConnectionGraph::lcShape> Shapes;
-	std::vector<lcBoundingBox> Boxes;
-	const lcVector3 Margin(lcModelCheckGridMargin, lcModelCheckGridMargin, lcModelCheckGridMargin);
-
-	Boxes.reserve(mParts.size());
-
-	for (size_t Index = 0; Index < mParts.size(); Index++)
+	if (!Model->IsInlinePart() && PartCount <= lcModelCheck::MaxParts)
 	{
-		const lcPart& Part = mParts[Index];
-		const lcBoundingBox Box = lcModelCheckTransformBox(Part.Shape->Body, Part.World);
-
-		Boxes.push_back({ Box.Min - Margin, Box.Max + Margin });
-
-		if (Part.Shape->Connections)
-			Shapes.push_back({ Part.Shape->Connections, &Part.World, static_cast<uint32_t>(Index) });
+		mParts.reserve(static_cast<size_t>(PartCount));
+		mStopped = !AddModel(Model, lcMatrix44Identity(), lcModelCheckNoParent);
 	}
 
-	const lcConnectionGraph Graph(std::move(Shapes));
-	const lcBoxGrid Grid(std::move(Boxes));
-	lcSets HeldSets(mParts.size());
-
-	Graph.ForEachConnection(lcModelCheckMaxPartOverlaps, [this, &HeldSets](uint32_t First, uint32_t Second) { CheckTime(); return HeldSets.Find(First) != HeldSets.Find(Second); },
-		[&HeldSets](uint32_t First, uint32_t Second) { HeldSets.Join(First, Second); });
-
-	lcSets StudSets = HeldSets;
-	lcSets TouchSets = HeldSets;
-
-	FindOverlaps(Grid, Graph, StudSets, TouchSets);
-	FindLooseParts(Grid, Ground, HeldSets, StudSets, TouchSets);
+	mShapeCache = nullptr;
+	mTime = mTimer.elapsed();
 }
 
 // Returns the model with the parts of a piece, or null if the piece is a part.
-const lcModel* lcModelCheck::GetSubmodel(const lcPiece* Piece)
+const lcModel* lcModelCheckSnapshot::GetSubmodel(const lcPiece* Piece)
 {
 	const lcPieceData* PieceData = Piece->mPieceData.Get();
 	const lcModel* SubModel = nullptr;
@@ -295,7 +236,7 @@ const lcModel* lcModelCheck::GetSubmodel(const lcPiece* Piece)
 	return SubModel && !SubModel->IsInlinePart() ? SubModel : nullptr;
 }
 
-double lcModelCheck::CountParts(const lcModel* Model)
+double lcModelCheckSnapshot::CountParts(const lcModel* Model)
 {
 	std::unordered_map<const lcModel*, double> Counts;
 	const std::function<double(const lcModel*)> Count = [&Counts, &Count](const lcModel* Current)
@@ -325,7 +266,8 @@ double lcModelCheck::CountParts(const lcModel* Model)
 	return Model->IsInlinePart() ? 0.0 : Count(Model);
 }
 
-void lcModelCheck::AddModel(const lcModel* Model, const lcMatrix44& Transform, uint32_t Parent)
+// Returns false if there wasn't enough time.
+bool lcModelCheckSnapshot::AddModel(const lcModel* Model, const lcMatrix44& Transform, uint32_t Parent)
 {
 	for (const std::unique_ptr<lcPiece>& Piece : Model->GetPieces())
 	{
@@ -333,14 +275,19 @@ void lcModelCheck::AddModel(const lcModel* Model, const lcMatrix44& Transform, u
 		if (Piece->GetStepHide() != LC_STEP_MAX)
 			continue;
 
-		CheckTime();
+		// Reading the time takes longer than most of the work between two calls.
+		if (++mTimeCounter % 1024 == 0 && mTimer.elapsed() > mMaxTime)
+			return false;
 
 		const lcMatrix44 World = lcMul(Piece->GetWorldMatrix(LC_STEP_MAX), Transform);
 
 		if (const lcModel* SubModel = GetSubmodel(Piece.get()))
 		{
-			mSubmodels.push_back({ Piece.get(), Parent });
-			AddModel(SubModel, World, static_cast<uint32_t>(mSubmodels.size() - 1));
+			mSubmodels.push_back({ Piece->GetId(), Parent });
+
+			if (!AddModel(SubModel, World, static_cast<uint32_t>(mSubmodels.size() - 1)))
+				return false;
+
 			continue;
 		}
 
@@ -352,14 +299,16 @@ void lcModelCheck::AddModel(const lcModel* Model, const lcMatrix44& Transform, u
 			continue;
 		}
 
-		mParts.push_back({ Piece.get(), Parent, World, Shape, lcModelCheckIsAxisAligned(World) });
+		mParts.push_back({ Shape, Piece->GetId(), Parent, World, lcModelCheckIsAxisAligned(World) });
 		mHasConnectionData |= Shape->HasReceivers;
 	}
+
+	return true;
 }
 
-std::vector<const lcPiece*> lcModelCheck::GetPath(uint32_t Part) const
+std::vector<lcObjectId> lcModelCheckSnapshot::GetPath(uint32_t Part) const
 {
-	std::vector<const lcPiece*> Path = { mParts[Part].Piece };
+	std::vector<lcObjectId> Path = { mParts[Part].Piece };
 
 	for (uint32_t Parent = mParts[Part].Parent; Parent != lcModelCheckNoParent; Parent = mSubmodels[Parent].Parent)
 		Path.push_back(mSubmodels[Parent].Piece);
@@ -369,19 +318,61 @@ std::vector<const lcPiece*> lcModelCheck::GetPath(uint32_t Part) const
 	return Path;
 }
 
-const lcModelCheck::lcPartShape* lcModelCheck::GetShape(const lcPiece* Piece)
+std::vector<const lcPiece*> lcModelCheckSnapshot::FindPieces(const lcModel* Model, const std::vector<lcObjectId>& Path)
+{
+	std::vector<const lcPiece*> Pieces;
+
+	for (lcObjectId Id : Path)
+	{
+		const lcPiece* const Piece = Model ? Model->GetPieceList().Find(static_cast<uint32_t>(Id)) : nullptr;
+
+		if (!Piece)
+			return std::vector<const lcPiece*>();
+
+		Pieces.push_back(Piece);
+		Model = GetSubmodel(Piece);
+	}
+
+	return Pieces;
+}
+
+const lcModelCheckSnapshot::lcPartShape* lcModelCheckSnapshot::GetShape(const lcPiece* Piece)
 {
 	const lcPieceData* PieceData = Piece->mPieceData.Get();
-	std::unique_ptr<lcPartShape>& Shape = mShapes[PieceData];
+	std::shared_ptr<const lcPartShape>& Shape = mShapes[PieceData];
 
 	if (Shape)
 		return Shape.get();
 
-	Shape = std::make_unique<lcPartShape>();
+	// The box of a part that uses other parts can change without a new mesh.
+	const lcMesh* const Mesh = PieceData->GetMesh();
+	const bool UseCache = mShapeCache && Mesh && PieceData->mState == lcAssetState::Loaded && !PieceData->IsModel();
+
+	if (UseCache)
+	{
+		std::shared_ptr<const lcPartShape>& CachedShape = mShapeCache->mShapes[Mesh->GetId()];
+
+		if (!CachedShape)
+			CachedShape = CreateShape(PieceData);
+
+		Shape = CachedShape;
+	}
+	else
+		Shape = CreateShape(PieceData);
+
+	if (Shape->HasGeometry && !Shape->HasReceivers)
+		mPartsWithoutData.insert(Piece->GetID());
+
+	return Shape.get();
+}
+
+std::shared_ptr<const lcModelCheckSnapshot::lcPartShape> lcModelCheckSnapshot::CreateShape(const lcPieceData* PieceData)
+{
+	std::shared_ptr<lcPartShape> Shape = std::make_shared<lcPartShape>();
 
 	// The shape of flexible parts is different for each piece.
 	if (PieceData->mState != lcAssetState::Loaded || !PieceData->GetMesh() || PieceData->GetSynthInfo())
-		return Shape.get();
+		return Shape;
 
 	AddStuds(*Shape, PieceData);
 	AddGeometry(*Shape, PieceData->GetMesh());
@@ -394,13 +385,10 @@ const lcModelCheck::lcPartShape* lcModelCheck::GetShape(const lcPiece* Piece)
 		Shape->FillsBox = true;
 	}
 
-	if (Shape->HasGeometry && !Shape->HasReceivers)
-		mPartsWithoutData.insert(Piece->GetID());
-
-	return Shape.get();
+	return Shape;
 }
 
-void lcModelCheck::AddStuds(lcPartShape& Shape, const lcPieceData* PieceData)
+void lcModelCheckSnapshot::AddStuds(lcPartShape& Shape, const lcPieceData* PieceData)
 {
 	const lcConnections& Connections = PieceData->GetConnections();
 
@@ -414,8 +402,7 @@ void lcModelCheck::AddStuds(lcPartShape& Shape, const lcPieceData* PieceData)
 			Shape.HasReceivers = true;
 	}
 
-	if (!Connections.empty())
-		Shape.Connections = &Connections;
+	Shape.Connections = Connections;
 
 	if (!PieceData->IsModel())
 		return;
@@ -445,7 +432,7 @@ void lcModelCheck::AddStuds(lcPartShape& Shape, const lcPieceData* PieceData)
 	}
 }
 
-void lcModelCheck::AddGeometry(lcPartShape& Shape, const lcMesh* Mesh)
+void lcModelCheckSnapshot::AddGeometry(lcPartShape& Shape, const lcMesh* Mesh)
 {
 	std::vector<lcTriangle> Triangles;
 	const auto AddSection = [Mesh, &Triangles](const lcMeshSection& Section, const auto* Vertices, const auto* Indices)
@@ -579,6 +566,83 @@ void lcModelCheck::AddGeometry(lcPartShape& Shape, const lcMesh* Mesh)
 	}
 }
 
+lcModelCheck::lcModelCheck(std::shared_ptr<const lcModelCheckSnapshot> Snapshot, const lcModelCheckOptions& Options)
+	: mSnapshot(std::move(Snapshot)), mParts(mSnapshot->GetParts()), mOptions(Options)
+{
+	mTimer.start();
+
+	try
+	{
+		if (mSnapshot->IsStopped())
+			throw lcTimeout();
+
+		Check();
+	}
+	catch (const lcTimeout&)
+	{
+		mStopped = true;
+		mGround = 0.0f;
+		mHoldCounts = {};
+		mLooseGroupCount = 0;
+		mLooseGroups.clear();
+		mUncheckedStuds.clear();
+		mUncheckedTouches.clear();
+	}
+}
+
+lcModelCheck::~lcModelCheck()
+{
+}
+
+// Reading the time takes longer than most of the work between two calls.
+void lcModelCheck::CheckTime()
+{
+	if (++mTimeCounter % 1024 == 0 && (mSnapshot->GetTime() + mTimer.elapsed() > mOptions.MaxTime || (mOptions.Cancel && *mOptions.Cancel)))
+		throw lcTimeout();
+}
+
+void lcModelCheck::AddProblem(uint32_t Part, lcPartProblem Problem)
+{
+	if (mOptions.KeepPartProblems)
+		mPartProblems[Part] |= static_cast<quint8>(Problem);
+}
+
+void lcModelCheck::Check()
+{
+	if (mOptions.KeepPartProblems)
+		mPartProblems.resize(mParts.size());
+
+	std::vector<lcConnectionGraph::lcShape> Shapes;
+	std::vector<lcBoundingBox> Boxes;
+	const lcVector3 Margin(lcModelCheckGridMargin, lcModelCheckGridMargin, lcModelCheckGridMargin);
+
+	Boxes.reserve(mParts.size());
+
+	for (size_t Index = 0; Index < mParts.size(); Index++)
+	{
+		const lcPart& Part = mParts[Index];
+		const lcBoundingBox Box = lcModelCheckTransformBox(Part.Shape->Body, Part.World);
+
+		Boxes.push_back({ Box.Min - Margin, Box.Max + Margin });
+
+		if (!Part.Shape->Connections.empty())
+			Shapes.push_back({ &Part.Shape->Connections, &Part.World, static_cast<uint32_t>(Index) });
+	}
+
+	const lcConnectionGraph Graph(std::move(Shapes));
+	const lcBoxGrid Grid(std::move(Boxes));
+	lcSets HeldSets(mParts.size());
+
+	Graph.ForEachConnection(lcModelCheckMaxPartOverlaps, [this, &HeldSets](uint32_t First, uint32_t Second) { CheckTime(); return HeldSets.Find(First) != HeldSets.Find(Second); },
+		[&HeldSets](uint32_t First, uint32_t Second) { HeldSets.Join(First, Second); });
+
+	lcSets StudSets = HeldSets;
+	lcSets TouchSets = HeldSets;
+
+	FindOverlaps(Grid, Graph, StudSets, TouchSets);
+	FindLooseParts(Grid, HeldSets, StudSets, TouchSets);
+}
+
 bool lcModelCheck::AreTouching(uint32_t First, uint32_t Second) const
 {
 	const lcPart& FirstPart = mParts[First];
@@ -699,8 +763,10 @@ void lcModelCheck::FindOverlaps(const lcBoxGrid& Grid, const lcConnectionGraph& 
 		if (Overlapping)
 		{
 			mOverlapCount++;
+			AddProblem(First, lcPartProblem::Overlap);
+			AddProblem(Second, lcPartProblem::Overlap);
 
-			if (mOverlaps.size() < mMaxResults)
+			if (mOverlaps.size() < mOptions.MaxResults)
 				mOverlaps.push_back({ First, Second });
 		}
 
@@ -727,7 +793,7 @@ void lcModelCheck::FindOverlaps(const lcBoxGrid& Grid, const lcConnectionGraph& 
 	});
 }
 
-void lcModelCheck::FindLooseParts(const lcBoxGrid& Grid, std::optional<float> Ground, lcSets& HeldSets, lcSets& StudSets, lcSets& TouchSets)
+void lcModelCheck::FindLooseParts(const lcBoxGrid& Grid, lcSets& HeldSets, lcSets& StudSets, lcSets& TouchSets)
 {
 	const uint32_t PartCount = static_cast<uint32_t>(mParts.size());
 
@@ -746,7 +812,7 @@ void lcModelCheck::FindLooseParts(const lcBoxGrid& Grid, std::optional<float> Gr
 		Bottoms[Set] = std::min(Bottoms[Set], GetBottom(Part));
 	}
 
-	mGround = Ground.value_or(*std::min_element(Bottoms.begin(), Bottoms.end()));
+	mGround = mOptions.Ground.value_or(*std::min_element(Bottoms.begin(), Bottoms.end()));
 
 	const float MaxBottom = mGround + lcModelCheckGroundTolerance;
 	std::vector<quint8> OnGround(PartCount, 0);
@@ -776,10 +842,15 @@ void lcModelCheck::FindLooseParts(const lcBoxGrid& Grid, std::optional<float> Gr
 
 		mHoldCounts[static_cast<size_t>(Hold)]++;
 
-		if (Hold == lcHold::UncheckedStud && mUncheckedStuds.size() < mMaxResults)
+		if (Hold == lcHold::Loose)
+			AddProblem(Part, lcPartProblem::Loose);
+		else if (Hold != lcHold::Held)
+			AddProblem(Part, lcPartProblem::HoldUnchecked);
+
+		if (Hold == lcHold::UncheckedStud && mUncheckedStuds.size() < mOptions.MaxResults)
 			mUncheckedStuds.push_back(Part);
 
-		if (Hold == lcHold::UncheckedTouch && mUncheckedTouches.size() < mMaxResults)
+		if (Hold == lcHold::UncheckedTouch && mUncheckedTouches.size() < mOptions.MaxResults)
 			mUncheckedTouches.push_back(Part);
 
 		if (Hold != lcHold::Loose)
@@ -791,7 +862,7 @@ void lcModelCheck::FindLooseParts(const lcBoxGrid& Grid, std::optional<float> Gr
 		{
 			mLooseGroupCount++;
 
-			if (mLooseGroups.size() < mMaxResults)
+			if (mLooseGroups.size() < mOptions.MaxResults)
 			{
 				LooseGroups.emplace(Part, mLooseGroups.size());
 				mLooseGroups.push_back({ Part, Counts[Set], false, Bottoms[Set] });

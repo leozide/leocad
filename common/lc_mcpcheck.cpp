@@ -10,7 +10,7 @@ constexpr int LC_MCP_CHECK_MAX_PART_NAMES = 50;
 // Describes a part of the model, also if it's in a submodel.
 static QJsonObject lcMcpAddCheckPart(const lcModel* Model, const lcModelCheck& Check, uint32_t Part, QString& Text)
 {
-	const std::vector<const lcPiece*> Path = Check.GetPath(Part);
+	const std::vector<const lcPiece*> Path = lcModelCheckSnapshot::FindPieces(Model, Check.GetPath(Part));
 	const lcPiece* Piece = Path.back();
 	const lcMcpTransform Transform = lcMcpTransformFromMatrix(Check.GetWorldMatrix(Part));
 	QString ModelName = Model->GetFileName();
@@ -65,12 +65,15 @@ lcMcpToolResult lcMcpCommands::CheckModel(const QJsonObject& Arguments)
 	const size_t Limit = static_cast<size_t>(Arguments.value(QLatin1String("limit")).toInt(LC_MCP_CHECK_DEFAULT_LIMIT));
 	const QJsonValue GroundValue = Arguments.value(QLatin1String("ground"));
 	const std::optional<float> Ground = GroundValue.isDouble() ? std::optional<float>(static_cast<float>(-GroundValue.toDouble())) : std::nullopt;
-	const double PartCount = lcModelCheck::CountParts(Model);
+	const double PartCount = lcModelCheckSnapshot::CountParts(Model);
 
 	if (PartCount > lcModelCheck::MaxParts)
 		return lcMcpToolResult::Error(QString::fromLatin1("%1 has %2 parts with the ones in its submodels, and check_model can only look at %3 at a time because it needs memory for each of them. Check the submodels one by one with the model argument.").arg(Model->GetFileName(), QString::number(PartCount, 'f', 0), QString::number(lcModelCheck::MaxParts, 'f', 0)));
 
-	const lcModelCheck Check(Model, Limit, Ground, mMaxCheckTime);
+	Model->WaitForAssets();
+
+	const std::shared_ptr<const lcModelCheckSnapshot> Snapshot = std::make_shared<lcModelCheckSnapshot>(Model, nullptr, mMaxCheckTime);
+	const lcModelCheck Check(Snapshot, lcModelCheckOptions{ Limit, Ground, mMaxCheckTime, nullptr, false });
 	const size_t Loose = Check.GetHoldCount(lcModelCheck::lcHold::Loose);
 	const size_t UncheckedStuds = Check.GetHoldCount(lcModelCheck::lcHold::UncheckedStud);
 	const size_t UncheckedTouches = Check.GetHoldCount(lcModelCheck::lcHold::UncheckedTouch);

@@ -10,4 +10,8 @@ class lcProblemsTests : public lcMirrorTests
 private slots:
 	void CheckModelTextOfFixedModel();
 	void CheckModelMirroredSubmodel();
+	void SnapshotWithoutModel();
+	void SnapshotShapeCache();
+	void CheckProblemsOfParts();
+	void CheckCanceled();
 };

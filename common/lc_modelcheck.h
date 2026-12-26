@@ -4,6 +4,149 @@
 #include "lc_connection.h"
 
 class lcConnectionGraph;
+enum class lcObjectId : uint32_t;
+
+// The shapes of the parts of a model, and their places. Reads the model on the thread of the library, and doesn't use the model or the library afterwards.
+class lcModelCheckSnapshot
+{
+public:
+	struct lcTriangle
+	{
+		lcVector3 Points[3];
+	};
+
+	struct lcStud
+	{
+		lcVector3 Position;
+		lcVector3 Direction;
+	};
+
+	struct lcPartShape
+	{
+		lcBoundingBox Body;
+		bool HasGeometry = false;
+		bool FillsBox = false;
+		bool HasReceivers = false;
+		lcConnections Connections;
+		std::vector<lcStud> Studs;
+		std::vector<lcTriangle> Triangles; // Moved into the part by the tolerance. Empty if the part fills its box.
+	};
+
+	struct lcPart
+	{
+		const lcPartShape* Shape;
+		lcObjectId Piece;
+		uint32_t Parent; // Index of the submodel that it's in.
+		lcMatrix44 World;
+		bool AxisAligned;
+	};
+
+	// Keeps the shapes for later snapshots, because it takes some time to make them.
+	class lcShapeCache
+	{
+	public:
+		void Clear()
+		{
+			mShapes.clear();
+		}
+
+	protected:
+		friend class lcModelCheckSnapshot;
+
+		// A part gets a new mesh when it's loaded again, all of them have different ids.
+		std::unordered_map<quint64, std::shared_ptr<const lcPartShape>> mShapes;
+	};
+
+	// The model can't have more parts than the limit of the check, and all of them must be loaded. Parts that are not are skipped.
+	// Stops after a time in milliseconds. The cache can be null.
+	lcModelCheckSnapshot(const lcModel* Model, lcShapeCache* ShapeCache, qint64 MaxTime);
+
+	// Number of parts that a check of the model would look at, without adding them. Submodels can be used so often that this is a very large number.
+	static double CountParts(const lcModel* Model);
+
+	bool IsStopped() const
+	{
+		return mStopped;
+	}
+
+	// Milliseconds that it took to read the model.
+	qint64 GetTime() const
+	{
+		return mTime;
+	}
+
+	const std::vector<lcPart>& GetParts() const
+	{
+		return mParts;
+	}
+
+	size_t GetSkippedCount() const
+	{
+		return mSkippedCount;
+	}
+
+	bool HasConnectionData() const
+	{
+		return mHasConnectionData;
+	}
+
+	const std::set<QString>& GetPartsWithoutData() const
+	{
+		return mPartsWithoutData;
+	}
+
+	// The pieces that lead to a part: a piece of the model, then one in its submodel and so on. The last one is the part itself.
+	std::vector<lcObjectId> GetPath(uint32_t Part) const;
+
+	// Returns the pieces of a path, or nothing if one of them was deleted.
+	static std::vector<const lcPiece*> FindPieces(const lcModel* Model, const std::vector<lcObjectId>& Path);
+
+protected:
+	struct lcSubmodel
+	{
+		lcObjectId Piece;
+		uint32_t Parent;
+	};
+
+	static const lcModel* GetSubmodel(const lcPiece* Piece);
+	bool AddModel(const lcModel* Model, const lcMatrix44& Transform, uint32_t Parent);
+	const lcPartShape* GetShape(const lcPiece* Piece);
+	static std::shared_ptr<const lcPartShape> CreateShape(const lcPieceData* PieceData);
+	static void AddStuds(lcPartShape& Shape, const lcPieceData* PieceData);
+	static void AddGeometry(lcPartShape& Shape, const lcMesh* Mesh);
+
+	lcShapeCache* mShapeCache;
+	qint64 mMaxTime;
+	qint64 mTime = 0;
+	QElapsedTimer mTimer;
+	uint32_t mTimeCounter = 0;
+	bool mStopped = false;
+	std::vector<lcPart> mParts;
+	std::vector<lcSubmodel> mSubmodels;
+	std::unordered_map<const lcPieceData*, std::shared_ptr<const lcPartShape>> mShapes;
+	size_t mSkippedCount = 0;
+	bool mHasConnectionData = false;
+	std::set<QString> mPartsWithoutData;
+};
+
+struct lcModelCheckOptions
+{
+	size_t MaxResults; // Everything is counted, but only the first results of each type are kept.
+	std::optional<float> Ground;
+	qint64 MaxTime; // Milliseconds, with the time for the snapshot. The results are not complete if there was not enough.
+	std::shared_ptr<const std::atomic<bool>> Cancel; // Another thread can stop the check with this, can be null.
+	bool KeepPartProblems; // Remember the problems of each part.
+};
+
+enum class lcPartProblem : quint8
+{
+	Overlap = 0x01,
+	Loose = 0x02,
+	HoldUnchecked = 0x04
+};
+
+Q_DECLARE_FLAGS(lcPartProblems, lcPartProblem)
+Q_DECLARE_OPERATORS_FOR_FLAGS(lcPartProblems)
 
 // Looks for mistakes in a model that make it impossible to build: pieces that are in the same place, and pieces that nothing holds.
 // Submodels are checked as if all of their parts were in the model.
@@ -43,15 +186,16 @@ public:
 	// The check needs about 300 MB for a million parts.
 	static constexpr double MaxParts = 15000000.0;
 
-	// Counts everything, but only keeps the first results of each type. The model can't have more parts than the limit.
-	// Stops after a time in milliseconds, the results are not complete then.
-	lcModelCheck(const lcModel* Model, size_t MaxResults, std::optional<float> Ground, qint64 MaxTime);
+	// Can run on any thread.
+	lcModelCheck(std::shared_ptr<const lcModelCheckSnapshot> Snapshot, const lcModelCheckOptions& Options);
 	~lcModelCheck();
 
-	// Number of parts that a check of the model would look at, without adding them. Submodels can be used so often that this is a very large number.
-	static double CountParts(const lcModel* Model);
+	const lcModelCheckSnapshot& GetSnapshot() const
+	{
+		return *mSnapshot;
+	}
 
-	// True if there was no time to look at everything. Only the overlaps that were found until then are known, but not what holds the parts.
+	// True if there was no time to look at everything, or the check was canceled. Only the overlaps that were found until then are known, but not what holds the parts.
 	bool IsStopped() const
 	{
 		return mStopped;
@@ -71,13 +215,13 @@ public:
 
 	size_t GetPartCount() const
 	{
-		return mParts.size();
+		return mSnapshot->GetParts().size();
 	}
 
 	// Number of parts that have no geometry to check, because they are missing or flexible.
 	size_t GetSkippedCount() const
 	{
-		return mSkippedCount;
+		return mSnapshot->GetSkippedCount();
 	}
 
 	size_t GetOverlapCount() const
@@ -104,7 +248,7 @@ public:
 	// False if there is no connection data for any of the parts.
 	bool HasConnectionData() const
 	{
-		return mHasConnectionData;
+		return mSnapshot->HasConnectionData();
 	}
 
 	const std::vector<lcOverlap>& GetOverlaps() const
@@ -125,54 +269,29 @@ public:
 	// Names of the parts that have no data for the places that studs connect to.
 	const std::set<QString>& GetPartsWithoutData() const
 	{
-		return mPartsWithoutData;
+		return mSnapshot->GetPartsWithoutData();
 	}
 
-	// The pieces that lead to a part: a piece of the model, then one in its submodel and so on. The last one is the part itself.
-	std::vector<const lcPiece*> GetPath(uint32_t Part) const;
+	// Only known if the options say so.
+	lcPartProblems GetProblems(uint32_t Part) const
+	{
+		return Part < mPartProblems.size() ? lcPartProblems(static_cast<lcPartProblem>(mPartProblems[Part])) : lcPartProblems();
+	}
+
+	std::vector<lcObjectId> GetPath(uint32_t Part) const
+	{
+		return mSnapshot->GetPath(Part);
+	}
 
 	const lcMatrix44& GetWorldMatrix(uint32_t Part) const
 	{
-		return mParts[Part].World;
+		return mSnapshot->GetParts()[Part].World;
 	}
 
 protected:
-	struct lcTriangle
-	{
-		lcVector3 Points[3];
-	};
-
-	struct lcStud
-	{
-		lcVector3 Position;
-		lcVector3 Direction;
-	};
-
-	struct lcPartShape
-	{
-		lcBoundingBox Body;
-		bool HasGeometry = false;
-		bool FillsBox = false;
-		bool HasReceivers = false;
-		const lcConnections* Connections = nullptr;
-		std::vector<lcStud> Studs;
-		std::vector<lcTriangle> Triangles; // Moved into the part by the tolerance. Empty if the part fills its box.
-	};
-
-	struct lcPart
-	{
-		const lcPiece* Piece;
-		uint32_t Parent; // Index of the submodel that it's in.
-		lcMatrix44 World;
-		const lcPartShape* Shape;
-		bool AxisAligned;
-	};
-
-	struct lcSubmodel
-	{
-		const lcPiece* Piece;
-		uint32_t Parent;
-	};
+	using lcPart = lcModelCheckSnapshot::lcPart;
+	using lcStud = lcModelCheckSnapshot::lcStud;
+	using lcTriangle = lcModelCheckSnapshot::lcTriangle;
 
 	// A box with any rotation.
 	struct lcOrientedBox
@@ -197,46 +316,38 @@ protected:
 		std::vector<uint32_t> mParents;
 	};
 
-	// Thrown when the time is over.
+	// Thrown when the time is over, or the check was canceled.
 	struct lcTimeout
 	{
 	};
 
-	static const lcModel* GetSubmodel(const lcPiece* Piece);
 	void CheckTime();
-	void Check(const lcModel* Model, std::optional<float> Ground);
-	void AddModel(const lcModel* Model, const lcMatrix44& Transform, uint32_t Parent);
-	const lcPartShape* GetShape(const lcPiece* Piece);
-	static void AddStuds(lcPartShape& Shape, const lcPieceData* PieceData);
-	static void AddGeometry(lcPartShape& Shape, const lcMesh* Mesh);
+	void Check();
+	void AddProblem(uint32_t Part, lcPartProblem Problem);
 
 	bool AreTouching(uint32_t First, uint32_t Second) const;
 	bool AreOverlapping(uint32_t First, uint32_t Second, const lcConnectionGraph& Graph) const;
 	std::vector<lcTriangle> GetTrianglesInBox(uint32_t Part, uint32_t BoxPart) const;
 	bool HasStudInside(uint32_t StudPart, uint32_t BodyPart) const;
 	void FindOverlaps(const lcBoxGrid& Grid, const lcConnectionGraph& Graph, lcSets& StudSets, lcSets& TouchSets);
-	void FindLooseParts(const lcBoxGrid& Grid, std::optional<float> Ground, lcSets& HeldSets, lcSets& StudSets, lcSets& TouchSets);
+	void FindLooseParts(const lcBoxGrid& Grid, lcSets& HeldSets, lcSets& StudSets, lcSets& TouchSets);
 
-	size_t mMaxResults;
-	qint64 mMaxTime;
+	const std::shared_ptr<const lcModelCheckSnapshot> mSnapshot;
+	const std::vector<lcPart>& mParts;
+	const lcModelCheckOptions mOptions;
 	QElapsedTimer mTimer;
 	uint32_t mTimeCounter = 0;
 	bool mStopped = false;
 	size_t mCrowdedCount = 0;
 	uint32_t mCrowdedPart = 0;
-	std::vector<lcPart> mParts;
-	std::vector<lcSubmodel> mSubmodels;
-	std::map<const lcPieceData*, std::unique_ptr<lcPartShape>> mShapes;
+	std::vector<quint8> mPartProblems;
 
 	float mGround = 0.0f;
-	size_t mSkippedCount = 0;
 	size_t mOverlapCount = 0;
 	size_t mLooseGroupCount = 0;
 	std::array<size_t, 4> mHoldCounts = {};
-	bool mHasConnectionData = false;
 	std::vector<lcOverlap> mOverlaps;
 	std::vector<lcLooseGroup> mLooseGroups;
 	std::vector<uint32_t> mUncheckedStuds;
 	std::vector<uint32_t> mUncheckedTouches;
-	std::set<QString> mPartsWithoutData;
 };

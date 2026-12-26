@@ -1,9 +1,11 @@
 # Large models over MCP
 
-These scripts use the [MCP server](../../docs/mcp.md) of LeoCAD without an AI client. They need Python 3 and no other packages.
+These scripts use the [MCP server](../../docs/mcp.md) of LeoCAD without an AI client. They need Python 3, and
+`voxels2mpd.py` also needs numpy.
 `leocad_client.py` is the part that they share.
 
 - [`mpd_import.py`](#importing-a-file) sends a file of any size to LeoCAD.
+- [`voxels2mpd.py`](#building-voxels-with-plates) builds colored voxels with plates and tiles.
 - [`bench.py`](#benchmark) measures how LeoCAD handles large models.
 
 ## Importing a file
@@ -27,6 +29,29 @@ tools/mcp/mpd_import.py city.mpd --start build/release/leocad --library library.
 - `--check` also looks for overlapping and loose parts with the `check_model` tool.
 - At the end it compares the number of parts in LeoCAD with the file, and exits with 1 if they are different. `--out` writes the
   time and the memory of each step to a JSON file.
+
+## Building voxels with plates
+
+```sh
+tools/mcp/voxels2mpd.py v.raw meta.json city.mpd
+tools/mcp/mpd_import.py city.mpd --check
+```
+
+- A voxel is as large as a 1x1 plate. `v.raw` has one byte for each of them, in the order `x + NX * (y + NY * z)` with z up: 0 if it's empty,
+  or an index in the palette. `meta.json` has `"dim": [NX, NY, NZ]` and `"pal": [null, {"color": "#rrggbb"}, ...]` with up to 254 colors.
+- Each layer gets the largest pieces that fit, preferably on several pieces of the layer below and not with joints above each other.
+  Voxels with nothing on top become tiles, `--no-tiles` keeps the studs. Voxels that can't be seen can have the color of
+  a piece next to them.
+- Then the pieces that studs don't connect to the ground are joined with their neighbors: other pieces in the same
+  layer, a plate below them, a tile on top, or a piece that covers another color. If there is nothing next to them, they stand on a
+  column of transparent plates. The output says how often each of these was needed, because they can change how the model looks.
+- The ground is the lowest layer that isn't empty.
+- The pieces are in sections of at most 2,000 that are next to each other, and these in fields of about 50 sections.
+- `check_model` agrees that nothing is loose or overlaps, but it can only confirm that studs are inside of the pieces above for
+  the many plates without connection data.
+
+A block of 64 x 64 x 40 voxels with a hole, a tunnel and an overhang becomes 4,860 pieces in 0.3 s. A landscape with houses and 5.7 million
+voxels becomes 490,755 pieces in 105 s, nearly all of it for the 2,598 groups that were loose at first.
 
 ## Benchmark
 

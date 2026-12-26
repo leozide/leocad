@@ -96,6 +96,9 @@ The tests of the MCP tools are in `lc_mcpcommands_test.cpp` and `lc_mcplarge_tes
 model instance integration test. One of them fails if a tool is missing from
 `docs/mcp.md`.
 
+`mcp_tools_test.py` tests the scripts in `tools/mcp` without LeoCAD. The tests
+of `voxels2mpd.py` are skipped if numpy isn't installed.
+
 ## Order of the pieces
 
 `lc_pieceorder_test.cpp` is also part of the model instance integration test. It pins
@@ -216,5 +219,3 @@ public loader interfaces.
 Consumer-release checks hold workers busy to verify cancellation of prepared jobs.
 Main-window checks verify update coalescing and synchronous readiness
 independent of the UI timer and deferred notifications.
-
-`mcp_tools_test.py` tests the scripts in `tools/mcp` without LeoCAD.

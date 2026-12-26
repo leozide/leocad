@@ -150,31 +150,33 @@ void lcInstructions::CreatePages()
 {
 	mPages.clear();
 
-	if (mProject)
-	{
-		std::vector<const lcModel*> AddedModels;
+	lcModel* const Model = mProject ? mProject->GetMainModel() : nullptr;
 
-		lcModel* Model = mProject->GetMainModel();
-
-		if (Model)
-			AddDefaultPages(Model, AddedModels);
-	}
-}
-
-void lcInstructions::AddDefaultPages(lcModel* Model, std::vector<const lcModel*>& AddedModels)
-{
-	if (std::find(AddedModels.begin(), AddedModels.end(), Model) != AddedModels.end())
+	if (!Model)
 		return;
 
+	std::vector<lcModel*> AddedModels;
+	std::vector<lcInstructionsBuildStep> BuildSteps;
+
+	AddBuildSteps(Model, AddedModels, BuildSteps);
+
+	for (lcModel* AddedModel : AddedModels)
+	{
+		lcInstructionsModel InstructionModel;
+		InstructionModel.StepProperties.resize(AddedModel->GetLastStep() + 1);
+		mModels.emplace(AddedModel, std::move(InstructionModel));
+	}
+
+	AddDefaultPages(BuildSteps);
+}
+
+// Adds the steps of a model, with the ones of each submodel before the step that uses it first.
+void lcInstructions::AddBuildSteps(lcModel* Model, std::vector<lcModel*>& AddedModels, std::vector<lcInstructionsBuildStep>& BuildSteps)
+{
 	AddedModels.push_back(Model);
 
 	const lcStep LastStep = Model->GetLastStep();
-	lcInstructionsPage Page;
-	int Row = 0, Column = 0;
-
-	lcInstructionsModel InstructionModel;
-	InstructionModel.StepProperties.resize(LastStep + 1);
-	mModels.emplace(Model, std::move(InstructionModel));
+	bool NewPage = true;
 
 	for (lcStep Step = 1; Step <= LastStep; Step++)
 	{
@@ -186,69 +188,52 @@ void lcInstructions::AddDefaultPages(lcModel* Model, std::vector<const lcModel*>
 			{
 				lcModel* SubModel = Piece->mPieceData->GetModel();
 
-				if (std::find(AddedModels.begin(), AddedModels.end(), SubModel) == AddedModels.end() && std::find(StepSubModels.begin(), StepSubModels.end(), SubModel) == StepSubModels.end())
+				if (std::find(StepSubModels.begin(), StepSubModels.end(), SubModel) == StepSubModels.end())
 					StepSubModels.push_back(SubModel);
 			}
 		}
 
-		if (!StepSubModels.empty())
+		for (lcModel* SubModel : StepSubModels)
 		{
-			if (!Page.Steps.empty())
+			if (std::find(AddedModels.begin(), AddedModels.end(), SubModel) == AddedModels.end())
 			{
-				mPages.emplace_back(std::move(Page));
-				Row = 0;
-				Column = 0;
+				AddBuildSteps(SubModel, AddedModels, BuildSteps);
+				NewPage = true;
 			}
-
-			for (lcModel* SubModel : StepSubModels)
-				AddDefaultPages(SubModel, AddedModels);
 		}
 
-		lcInstructionsStep InstructionsStep;
+		BuildSteps.push_back(lcInstructionsBuildStep{ Model, Step, NewPage });
+		NewPage = false;
+	}
+}
 
-		InstructionsStep.Model = Model;
-		InstructionsStep.Step = Step;
+void lcInstructions::AddDefaultPages(const std::vector<lcInstructionsBuildStep>& BuildSteps)
+{
+	lcInstructionsPage Page;
 
+	for (const lcInstructionsBuildStep& BuildStep : BuildSteps)
+	{
+		const int Index = static_cast<int>(Page.Steps.size());
+
+		if (Index == mPageSettings.Rows * mPageSettings.Columns || (Index && BuildStep.NewPage))
+		{
+			mPages.emplace_back(std::move(Page));
+			Page = lcInstructionsPage();
+		}
+
+		const int Cell = static_cast<int>(Page.Steps.size());
+		const bool Horizontal = mPageSettings.Direction == lcInstructionsDirection::Horizontal;
+		const int Row = Horizontal ? Cell / mPageSettings.Columns : Cell % mPageSettings.Rows;
+		const int Column = Horizontal ? Cell % mPageSettings.Columns : Cell / mPageSettings.Rows;
 		const double Width = 1.0 / (double)mPageSettings.Columns;
 		const double Height = 1.0 / (double)mPageSettings.Rows;
+		lcInstructionsStep InstructionsStep;
+
+		InstructionsStep.Model = BuildStep.Model;
+		InstructionsStep.Step = BuildStep.Step;
 		InstructionsStep.Rect = QRectF(Column * Width, Row * Height, Width, Height);
 
 		Page.Steps.push_back(std::move(InstructionsStep));
-
-		if (mPageSettings.Direction == lcInstructionsDirection::Horizontal)
-		{
-			Column++;
-
-			if (Column == mPageSettings.Columns)
-			{
-				Row++;
-				Column = 0;
-			}
-
-			if (Row == mPageSettings.Rows)
-			{
-				mPages.emplace_back(std::move(Page));
-				Row = 0;
-				Column = 0;
-			}
-		}
-		else
-		{
-			Row++;
-
-			if (Row == mPageSettings.Rows)
-			{
-				Row = 0;
-				Column++;
-			}
-
-			if (Column == mPageSettings.Columns)
-			{
-				mPages.emplace_back(std::move(Page));
-				Row = 0;
-				Column = 0;
-			}
-		}
 	}
 
 	if (!Page.Steps.empty())

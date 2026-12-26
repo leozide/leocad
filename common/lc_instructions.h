@@ -79,6 +79,14 @@ struct lcInstructionsModel
 	std::vector<lcInstructionsProperties> StepProperties;
 };
 
+// A step in the order in which they are built.
+struct lcInstructionsBuildStep
+{
+	lcModel* Model;
+	lcStep Step;
+	bool NewPage; // The steps before it belong to another model.
+};
+
 class lcInstructions : public QObject
 {
 	Q_OBJECT
@@ -111,7 +119,8 @@ signals:
 
 protected:
 	void CreatePages();
-	void AddDefaultPages(lcModel* Model, std::vector<const lcModel*>& AddedModels);
+	static void AddBuildSteps(lcModel* Model, std::vector<lcModel*>& AddedModels, std::vector<lcInstructionsBuildStep>& BuildSteps);
+	void AddDefaultPages(const std::vector<lcInstructionsBuildStep>& BuildSteps);
 
 	QVariant GetProperty(lcInstructionsPropertyType Type, lcModel* Model, lcStep Step) const;
 	void SetDefaultProperty(lcInstructionsPropertyType Type, const QVariant& Value);

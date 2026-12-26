@@ -1460,6 +1460,14 @@ const lcCommand gCommands[] =
 		"",
 		""
 	},
+	// LC_PIECE_PIVOT_TO_CONNECTION
+	{
+		QT_TRANSLATE_NOOP("Action", "Piece.PivotPointToConnection"),
+		QT_TRANSLATE_NOOP("Menu", "Pivot Point to &Connection"),
+		QT_TRANSLATE_NOOP("Status", "Move the pivot point to the next connection between the selected pieces and other ones"),
+		"",
+		""
+	},
 	// LC_PIECE_RESET_PIVOT_POINT
 	{
 		QT_TRANSLATE_NOOP("Action", "Piece.ResetPivotPoint"),

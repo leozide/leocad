@@ -214,6 +214,7 @@ public:
 	void SetMoveXYSnapIndex(int Index);
 	void SetMoveZSnapIndex(int Index);
 	void SetAngleSnapIndex(int Index);
+	void ShowMessage(const QString& Message);
 	void SetRelativeTransform(bool RelativeTransform);
 	void SetSeparateTransform(bool SelectionTransform);
 	void SetShadingMode(lcShadingMode ShadingMode);

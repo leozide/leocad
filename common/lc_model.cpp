@@ -12,6 +12,7 @@
 #include "lc_library.h"
 #include "lc_scene.h"
 #include "lc_connectiongraph.h"
+#include "lc_connectionplacement.h"
 #include "lc_traintrack.h"
 #include "lc_piecedata.h"
 #include "lc_view.h"
@@ -3531,6 +3532,123 @@ void lcModel::ResetSelectedPiecesPivotPoint()
 
 	EndEditHistory();
 	EndHistorySequence(tr("Reset Pivot Point"));
+}
+
+size_t lcModel::SetSelectedPiecesPivotToConnection()
+{
+	std::vector<const lcPiece*> Pieces;
+	std::vector<lcObject*> Selection;
+	lcPiece* FocusPiece = nullptr;
+
+	for (const std::unique_ptr<lcPiece>& Piece : mPieces)
+	{
+		if (!Piece->IsSelected())
+			continue;
+
+		Pieces.push_back(Piece.get());
+
+		if (Piece->IsFocused())
+			FocusPiece = Piece.get();
+	}
+
+	if (Pieces.empty())
+		return 0;
+
+	WaitForAssets();
+
+	const std::vector<lcConnectionAxis> Axes = lcConnectionPlacement::GetAxes(*this, Pieces);
+
+	if (Axes.empty())
+		return 0;
+
+	size_t AxisIndex = 0;
+
+	if (FocusPiece && FocusPiece->HasPivotPoint())
+	{
+		const lcMatrix44 Pivot = lcMul(FocusPiece->mPivotMatrix, FocusPiece->mModelWorld);
+		const lcVector3 PivotAxis(Pivot[2][0], Pivot[2][1], Pivot[2][2]);
+
+		const auto Current = std::find_if(Axes.begin(), Axes.end(), [&Pivot, &PivotAxis](const lcConnectionAxis& Axis)
+		{
+			const bool Ball = Axis.Type == lcConnectorType::Ball || Axis.Type == lcConnectorType::Socket;
+
+			return lcLength(Axis.Position - Pivot.GetTranslation()) < 0.1f && (Ball || fabsf(lcDot(Axis.Axis, PivotAxis)) > 0.999f);
+		});
+
+		if (Current != Axes.end())
+			AxisIndex = (static_cast<size_t>(Current - Axes.begin()) + 1) % Axes.size();
+	}
+
+	const lcConnectionAxis& Axis = Axes[AxisIndex];
+
+	BeginHistorySequence();
+
+	// The tools only use the pivot point of the focused piece.
+	if (!FocusPiece || FocusPiece->GetFocusSection() != LC_PIECE_SECTION_POSITION)
+	{
+		const lcPiece* const Connected = FocusPiece ? FocusPiece : Axis.Piece;
+
+		for (const std::unique_ptr<lcPiece>& Piece : mPieces)
+		{
+			if (Piece->IsSelected())
+				Selection.push_back(Piece.get());
+
+			if (Piece.get() == Connected)
+				FocusPiece = Piece.get();
+		}
+
+		SetSelectionAndFocus(Selection, FocusPiece, LC_PIECE_SECTION_POSITION, lcSelectionMode::Single);
+	}
+
+	lcMatrix33 Rotation(FocusPiece->mModelWorld);
+
+	// A ball can turn in all directions. The Z axis is the one of all other connections, and the piece decides about the other two.
+	if (Axis.Type != lcConnectorType::Ball && Axis.Type != lcConnectorType::Socket)
+	{
+		lcVector3 AxisZ = lcNormalize(Axis.Axis);
+		int LargestIndex = 0, SideIndex = 0;
+
+		for (int Index = 1; Index < 3; Index++)
+		{
+			if (fabsf(AxisZ[Index]) > fabsf(AxisZ[LargestIndex]) + 0.001f)
+				LargestIndex = Index;
+
+			if (fabsf(lcDot(Rotation.r[Index], AxisZ)) < fabsf(lcDot(Rotation.r[SideIndex], AxisZ)) - 0.001f)
+				SideIndex = Index;
+		}
+
+		// A connection has no front, but the angles should have the same sign as for the axis of the model.
+		if (AxisZ[LargestIndex] < 0.0f)
+			AxisZ = -AxisZ;
+
+		const lcVector3 AxisY = lcNormalize(lcCross(AxisZ, Rotation.r[SideIndex]));
+
+		Rotation = lcMatrix33(lcCross(AxisY, AxisZ), AxisY, AxisZ);
+		Rotation.SnapToAxisAligned();
+	}
+
+	BeginEditHistory();
+	FocusPiece->SetPivotTransform(lcMatrix44(Rotation, Axis.Position));
+	EndEditHistory();
+	EndHistorySequence(tr("Pivot Point to Connection"));
+
+	// The tools use the pivot point with these settings, and turn all selected pieces around it.
+	gMainWindow->SetRelativeTransform(true);
+
+	if (Pieces.size() > 1)
+		gMainWindow->SetSeparateTransform(false);
+
+	return Axes.size();
+}
+
+void lcModel::ShowSelectedPiecesPivotToConnection()
+{
+	const size_t AxisCount = SetSelectedPiecesPivotToConnection();
+
+	if (!AxisCount)
+		QMessageBox::information(gMainWindow, tr("Pivot Point to Connection"), tr("The selected pieces are not connected to any other piece."));
+	else if (AxisCount > 1)
+		gMainWindow->ShowMessage(tr("The selected pieces are connected at %n places, so they can't turn on their own. Also select the pieces that turn with them, or repeat the command to use the next place.", nullptr, static_cast<int>(AxisCount)));
 }
 
 void lcModel::RemoveSelectedObjectsKeyFrames()

@@ -301,6 +301,18 @@ public:
 		return mPosition.GetLastKeyFrame() || mRotation.GetLastKeyFrame();
 	}
 
+	bool HasPivotPoint() const
+	{
+		return mPivotPointValid;
+	}
+
+	// The transform is in the model, not relative to the piece.
+	void SetPivotTransform(const lcMatrix44& Transform)
+	{
+		mPivotMatrix = lcMul(Transform, lcMatrix44AffineInverse(mModelWorld));
+		mPivotPointValid = true;
+	}
+
 	void ResetPivotPoint()
 	{
 		mPivotPointValid = false;

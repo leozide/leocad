@@ -28,6 +28,19 @@ Pieces snap to the connections of others: studs, pins and axles in holes, clips 
 by the end that you want to connect, for example by the fingers of a hinge plate, to the place where it belongs. See
 [connection-snap.md](connection-snap.md) for the details. This needs the connection library, *Help > About* says if it's there.
 
+### Turning a hinge
+
+*Piece > Pivot Point to Connection* moves the pivot point of the selection to the place where it's connected to the other pieces:
+
+1. Select everything that turns, for example the lid of a box with its half of the hinge.
+2. Choose *Piece > Pivot Point to Connection*. The blue arrow is the axis of the hinge, bar or pin now. A ball has no axis, so the arrows keep the direction of the piece.
+3. Drag the blue handle next to the piece, or use the rotate tool. *Rotation Snap* in the toolbar sets the steps. The connection data doesn't have the angles where a click hinge clicks, most of them are
+   22.5 degrees apart.
+
+If the selection is connected at more than one place it can't turn on its own, and the status bar says so. Select more pieces, or repeat the command to use the
+next place. Studs are the last ones. The command turns on *Relative Transforms*, because the tools only use the pivot point with it, and turns off *Separate Transforms*
+for more than one piece. *Reset Pivot Point* moves the pivot point back to the origin of the piece.
+
 MCP clients can connect pieces with `attach`, see [mcp.md](mcp.md#connecting-pieces). It uses the same data and the same rules.
 
 ## Highlighting problems

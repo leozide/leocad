@@ -160,6 +160,15 @@ struct lcSeatResult
 	bool Complete = true; // False if there were too many places to look at all of them.
 };
 
+// A line, or the center of a ball, where some pieces are connected to other ones.
+struct lcConnectionAxis
+{
+	lcVector3 Position;
+	lcVector3 Axis;
+	lcConnectorType Type;
+	const lcPiece* Piece; // One of the pieces that are connected there.
+};
+
 // Finds the places where a piece can be connected to another one.
 class lcConnectionPlacement
 {
@@ -174,6 +183,9 @@ public:
 	static std::vector<lcPieceConnector> GetConnectors(const lcModel& Model, const lcPiece* Piece);
 	static std::vector<lcPieceConnector> GetConnectors(const lcPieceData* PieceData);
 	static lcSeatResult FindSeats(const lcModel& Model, const lcSeatRequest& Request);
+
+	// Returns where some pieces are connected to the rest of the model. The studs are at the end, because pieces usually turn around something else.
+	static std::vector<lcConnectionAxis> GetAxes(const lcModel& Model, const std::vector<const lcPiece*>& Pieces);
 
 private:
 	using ConnectionPoint = lcConnectionSeating::ConnectionPoint;
@@ -219,7 +231,7 @@ private:
 	};
 
 	static void AddEndpoints(std::vector<ConnectionEndpoint>& Endpoints, const lcPiece* Piece, const lcPieceData* PieceData, const lcMatrix44& Transform);
-	static Neighbours GetNeighbours(const lcModel& Model, const lcPiece* IgnoredPiece, const lcBoundingBox& Region);
+	static Neighbours GetNeighbours(const lcModel& Model, const std::set<const lcPiece*>& IgnoredPieces, const lcBoundingBox& Region);
 	static std::vector<std::pair<const lcPiece*, uint32_t>> GetMates(const ConnectionPoint& Point, const Neighbours& Others);
 	static bool HasRoom(ConnectionEndpoint& Endpoint, const Neighbours& Others);
 	static std::vector<Candidate> GetCandidates(const std::vector<ConnectionEndpoint>& Moving, const std::vector<ConnectionEndpoint>& Targets, const lcSeatRequest& Request, lcSeatResult& Result);

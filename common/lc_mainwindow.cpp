@@ -555,6 +555,7 @@ void lcMainWindow::CreateMenus()
 	PieceMenu->addAction(mActions[LC_PIECE_ARRAY]);
 	PieceMenu->addAction(mActions[LC_PIECE_MIRROR]);
 	PieceMenu->addAction(mActions[LC_PIECE_MINIFIG_WIZARD]);
+	PieceMenu->addAction(mActions[LC_PIECE_PIVOT_TO_CONNECTION]);
 	PieceMenu->addAction(mActions[LC_PIECE_RESET_PIVOT_POINT]);
 	PieceMenu->addAction(mActions[LC_PIECE_REMOVE_KEY_FRAMES]);
 	PieceMenu->addSeparator();
@@ -1738,12 +1739,17 @@ void lcMainWindow::ShowSelectDialog()
 	ActiveModel->SetSelectionAndFocusAction(Dialog.mObjects, nullptr, 0, lcSelectionMode::Single);
 }
 
-void lcMainWindow::ShowUnrestoredSubmodels(const QStringList& Submodels)
+void lcMainWindow::ShowMessage(const QString& Message)
 {
 	constexpr int MessageTime = 15000;
 
+	statusBar()->showMessage(Message, MessageTime);
+}
+
+void lcMainWindow::ShowUnrestoredSubmodels(const QStringList& Submodels)
+{
 	if (!Submodels.isEmpty())
-		statusBar()->showMessage(tr("Left out because the model would contain itself or have too many levels of submodels: %1").arg(Submodels.join(QLatin1String(", "))), MessageTime);
+		ShowMessage(tr("Left out because the model would contain itself or have too many levels of submodels: %1").arg(Submodels.join(QLatin1String(", "))));
 }
 
 void lcMainWindow::ShowResultError(const lcResult<void>& Result, const QString& Title)
@@ -2541,6 +2547,7 @@ void lcMainWindow::UpdateSelectedObjects(bool SelectionChanged)
 		mActions[LC_PIECE_DELETE]->setEnabled(Flags & LC_SEL_SELECTED);
 		mActions[LC_PIECE_DUPLICATE]->setEnabled(Flags & LC_SEL_SELECTED);
 		mActions[LC_PIECE_PAINT_SELECTED]->setEnabled(Flags & LC_SEL_PIECE);
+		mActions[LC_PIECE_PIVOT_TO_CONNECTION]->setEnabled(Flags & LC_SEL_PIECE);
 		mActions[LC_PIECE_RESET_PIVOT_POINT]->setEnabled(Flags & LC_SEL_SELECTED);
 		mActions[LC_PIECE_REMOVE_KEY_FRAMES]->setEnabled(Flags & LC_SEL_SELECTED);
 		mActions[LC_PIECE_ARRAY]->setEnabled(Flags & LC_SEL_PIECE);
@@ -3562,6 +3569,11 @@ void lcMainWindow::HandleCommand(lcCommandId CommandId)
 	case LC_PIECE_PAINT_SELECTED:
 		if (ActiveModel)
 			ActiveModel->PaintSelectedPieces();
+		break;
+
+	case LC_PIECE_PIVOT_TO_CONNECTION:
+		if (ActiveModel)
+			ActiveModel->ShowSelectedPiecesPivotToConnection();
 		break;
 
 	case LC_PIECE_RESET_PIVOT_POINT:

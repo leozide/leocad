@@ -385,6 +385,11 @@ public:
 	void AddPieces(std::vector<std::unique_ptr<lcPiece>> Pieces);
 	void DeleteSelectedObjects();
 	void ResetSelectedPiecesPivotPoint();
+
+	// Moves the pivot point to a connection between the selected pieces and the other ones, or to the next one if it's already there.
+	// Returns the number of connections with different axes.
+	size_t SetSelectedPiecesPivotToConnection();
+	void ShowSelectedPiecesPivotToConnection();
 	void RemoveSelectedObjectsKeyFrames();
 	void InsertControlPoint();
 	void RemoveFocusedControlPoint();

@@ -1,5 +1,6 @@
 #include "lc_global.h"
 #include "lc_connectionplacement_test.h"
+#include "lc_mainwindow.h"
 #include "lc_mcptestproject.h"
 #include "lc_modelhistory.h"
 #include "lc_piecedata.h"
@@ -1240,4 +1241,145 @@ void lcConnectionPlacementTests::PivotTurnsPiece()
 	gMainWindow->SetRelativeTransform(true);
 	Model->RotateSelectedObjects(lcMatrix33RotationX(30.0f * LC_DTOR), lcModelTransformFlag::Relative, lcModelHistoryEditMerge::None);
 	QVERIFY(lcLength(lcMul30(PieceAxis, Piece->mModelWorld) - Axis) < 0.001f);
+}
+
+static const char gPivotModel[] = "1 4 0 0 0 1 0 0 0 1 0 0 0 1 finger1.dat\n1 1 60 0 0 -1 0 0 0 1 0 0 0 -1 finger2.dat\n1 2 0 -8 0 1 0 0 0 1 0 0 0 1 plate.dat\n";
+
+static void lcSelectPivotPieces(lcModel* Model, const std::vector<int>& Indices, int FocusIndex)
+{
+	std::vector<lcObject*> Objects;
+
+	for (int Index : Indices)
+		Objects.push_back(Model->GetPieces()[Index].get());
+
+	Model->SetSelectionAndFocusAction(Objects, FocusIndex < 0 ? nullptr : Model->GetPieces()[FocusIndex].get(), LC_PIECE_SECTION_POSITION, lcSelectionMode::Single);
+}
+
+static bool lcIsPivotAt(const lcPiece* Piece, const lcVector3& Position, const lcVector3& Axis)
+{
+	const lcMatrix44 Pivot = lcMul(Piece->mPivotMatrix, Piece->mModelWorld);
+
+	return Piece->HasPivotPoint() && lcLength(Pivot.GetTranslation() - Position) < 0.01f && lcLength(lcVector3(Pivot[2][0], Pivot[2][1], Pivot[2][2]) - Axis) < 0.001f &&
+		fabsf(lcMatrix44(lcMatrix33(Pivot), lcVector3(0.0f, 0.0f, 0.0f)).Determinant() - 1.0f) < 0.001f;
+}
+
+void lcConnectionPlacementTests::PivotToConnection()
+{
+	lcPlacementTestWindow Test;
+	QVERIFY(Test.LoadParts(gPivotModel, 4));
+
+	lcModel* const Model = Test.GetModel();
+	const lcPiece* const Piece = Model->GetPieces()[1].get();
+	const lcVector3 Hinge(30.0f, 0.0f, -4.0f), Axis(0.0f, 1.0f, 0.0f);
+	const QString Before = Test.GetLDraw();
+
+	// The rotate tool turns the piece around the hinge.
+	Test.Window->SetRelativeTransform(false);
+	lcSelectPivotPieces(Model, { 1 }, 1);
+	QCOMPARE(Model->SetSelectedPiecesPivotToConnection(), size_t(1));
+	QVERIFY(lcIsPivotAt(Piece, Hinge, Axis));
+	QVERIFY(Test.Window->GetRelativeTransform());
+
+	Model->RotateSelectedObjects(lcVector3(0.0f, 0.0f, 90.0f), lcModelTransformFlag::Relative | lcModelTransformFlag::Checkpoint, lcModelHistoryEditMerge::None);
+	QVERIFY(lcIsPivotAt(Piece, Hinge, Axis));
+	QVERIFY(lcLength(Piece->mModelWorld.GetTranslation() - lcVector3(34.0f, 0.0f, -34.0f)) < 0.01f);
+	QCOMPARE(lcConnectionPlacement::GetAxes(*Model, { Piece }).size(), size_t(1));
+
+	// Each of the two changes is a single step.
+	Model->UndoAction();
+	QVERIFY(Piece->HasPivotPoint());
+	Model->UndoAction();
+	QVERIFY(!Piece->HasPivotPoint());
+	QCOMPARE(Test.GetLDraw(), Before);
+
+	// Something that turns with the piece doesn't have to be connected itself, or have the focus.
+	Test.Window->SetSeparateTransform(true);
+	lcSelectPivotPieces(Model, { 0, 2 }, -1);
+	QCOMPARE(Model->SetSelectedPiecesPivotToConnection(), size_t(1));
+	QVERIFY(Model->GetPieces()[0]->IsFocused());
+	QVERIFY(Model->GetPieces()[2]->IsSelected());
+	QVERIFY(lcIsPivotAt(Model->GetPieces()[0].get(), Hinge, Axis));
+	QVERIFY(!Test.Window->GetSeparateTransform());
+
+	lcSelectPivotPieces(Model, { 0, 2 }, 2);
+	QCOMPARE(Model->SetSelectedPiecesPivotToConnection(), size_t(1));
+	QVERIFY(lcIsPivotAt(Model->GetPieces()[2].get(), Hinge, Axis));
+	Model->RotateSelectedObjects(lcVector3(0.0f, 0.0f, 45.0f), lcModelTransformFlag::Relative, lcModelHistoryEditMerge::None);
+	QCOMPARE(lcConnectionPlacement::GetAxes(*Model, { Piece }).size(), size_t(1));
+	QCOMPARE(lcConnectionPlacement::GetAxes(*Model, { Model->GetPieces()[2].get() }).size(), size_t(2));
+}
+
+void lcConnectionPlacementTests::PivotToConnectionOrder()
+{
+	lcPlacementTestWindow Test;
+	QVERIFY(Test.LoadParts(gPivotModel, 4));
+
+	// The hinge is first, and then the two studs.
+	lcModel* const Model = Test.GetModel();
+	const lcPiece* const Piece = Model->GetPieces()[0].get();
+	std::vector<float> Positions;
+	lcSelectPivotPieces(Model, { 0 }, 0);
+
+	for (int Repeat = 0; Repeat < 4; Repeat++)
+	{
+		QCOMPARE(Model->SetSelectedPiecesPivotToConnection(), size_t(3));
+		Positions.push_back(lcMul(Piece->mPivotMatrix, Piece->mModelWorld).GetTranslation().x);
+		QVERIFY(lcIsPivotAt(Piece, Repeat % 3 ? lcVector3(Positions.back(), 0.0f, 0.0f) : lcVector3(30.0f, 0.0f, -4.0f), Repeat % 3 ? lcVector3(0.0f, 0.0f, 1.0f) : lcVector3(0.0f, 1.0f, 0.0f)));
+	}
+
+	QCOMPARE(Positions[0], Positions[3]);
+	QCOMPARE(std::set<int>({ qRound(Positions[1]), qRound(Positions[2]) }), std::set<int>({ -10, 10 }));
+
+	// The menu does the same, and says that the piece can't turn.
+	QAction* const Action = Test.Window->mActions[LC_PIECE_PIVOT_TO_CONNECTION];
+	QVERIFY(Action->isEnabled());
+	Action->trigger();
+	QCOMPARE(lcMul(Piece->mPivotMatrix, Piece->mModelWorld).GetTranslation().x, Positions[1]);
+	QVERIFY2(Test.Window->statusBar()->currentMessage().contains("3 places"), qPrintable(Test.Window->statusBar()->currentMessage()));
+
+	Model->ClearSelectionAction();
+	QVERIFY(!Action->isEnabled());
+}
+
+void lcConnectionPlacementTests::PivotToConnectionBall()
+{
+	lcPlacementTestWindow Test;
+	QVERIFY(Test.LoadParts("1 4 0 0 0 1 0 0 0 1 0 0 0 1 ball.dat\n1 1 60 0 0 -1 0 0 0 1 0 0 0 -1 socket.dat\n", 4));
+
+	// A ball has no axis, so the pivot point has the direction of the piece.
+	lcModel* const Model = Test.GetModel();
+	const lcPiece* const Piece = Model->GetPieces()[1].get();
+	lcSelectPivotPieces(Model, { 1 }, 1);
+	QCOMPARE(Model->SetSelectedPiecesPivotToConnection(), size_t(1));
+	QVERIFY(lcIsPivotAt(Piece, lcVector3(30.0f, 0.0f, -4.0f), lcVector3(0.0f, 0.0f, 1.0f)));
+
+	const lcMatrix33 Rotation = Piece->GetRelativeRotation();
+
+	for (int Row = 0; Row < 3; Row++)
+		QVERIFY(lcLength(Rotation.r[Row] - lcMatrix33(Piece->mModelWorld).r[Row]) < 0.001f);
+
+	Model->RotateSelectedObjects(lcVector3(30.0f, 0.0f, 0.0f), lcModelTransformFlag::Relative, lcModelHistoryEditMerge::None);
+	QCOMPARE(lcConnectionPlacement::GetAxes(*Model, { Piece }).size(), size_t(1));
+}
+
+void lcConnectionPlacementTests::PivotToConnectionNone()
+{
+	lcPlacementTestWindow Test;
+	QVERIFY(Test.LoadParts("1 4 0 0 0 1 0 0 0 1 0 0 0 1 brick.dat\n1 1 100 0 0 1 0 0 0 1 0 0 0 1 brick.dat\n", 4));
+
+	lcModel* const Model = Test.GetModel();
+	QCOMPARE(Model->SetSelectedPiecesPivotToConnection(), size_t(0));
+	lcSelectPivotPieces(Model, { 0 }, 0);
+
+	const QString Before = Test.GetLDraw();
+	const QString Undo = Test.Window->mActions[LC_EDIT_UNDO]->text();
+	QCOMPARE(Model->SetSelectedPiecesPivotToConnection(), size_t(0));
+	QVERIFY(!Model->GetPieces()[0]->HasPivotPoint());
+	QCOMPARE(Test.GetLDraw(), Before);
+	QCOMPARE(Test.Window->mActions[LC_EDIT_UNDO]->text(), Undo);
+
+	// All of them together aren't connected to anything else.
+	QVERIFY(Test.SetPieces(gPivotModel));
+	lcSelectPivotPieces(Model, { 0, 1, 2 }, 0);
+	QCOMPARE(Model->SetSelectedPiecesPivotToConnection(), size_t(0));
 }

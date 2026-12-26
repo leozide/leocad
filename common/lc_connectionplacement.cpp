@@ -378,7 +378,7 @@ void lcConnectionPlacement::AddEndpoints(std::vector<ConnectionEndpoint>& Endpoi
 }
 
 // Returns the connections of the other pieces that are in a region.
-lcConnectionPlacement::Neighbours lcConnectionPlacement::GetNeighbours(const lcModel& Model, const lcPiece* IgnoredPiece, const lcBoundingBox& Region)
+lcConnectionPlacement::Neighbours lcConnectionPlacement::GetNeighbours(const lcModel& Model, const std::set<const lcPiece*>& IgnoredPieces, const lcBoundingBox& Region)
 {
 	static constexpr float Margin = 20.0f; // Connections can be outside of the box of a part.
 	Neighbours Others;
@@ -386,7 +386,7 @@ lcConnectionPlacement::Neighbours lcConnectionPlacement::GetNeighbours(const lcM
 	for (const std::unique_ptr<lcPiece>& Piece : Model.GetPieces())
 	{
 		// Pieces that are removed again are only there to help with building.
-		if (Piece.get() == IgnoredPiece || Piece->GetStepHide() != LC_STEP_MAX)
+		if (IgnoredPieces.count(Piece.get()) || Piece->GetStepHide() != LC_STEP_MAX)
 			continue;
 
 		const lcBoundingBox Box = lcTransformBox(Piece->GetBoundingBox(), Piece->mModelWorld);
@@ -518,7 +518,7 @@ std::vector<lcPieceConnector> lcConnectionPlacement::GetConnectors(const lcModel
 
 	AddEndpoints(Endpoints, Piece, Piece->mPieceData.Get(), Piece->mModelWorld);
 
-	const Neighbours RegionNeighbours = GetNeighbours(Model, Piece, lcTransformBox(Piece->GetBoundingBox(), Piece->mModelWorld));
+	const Neighbours RegionNeighbours = GetNeighbours(Model, { Piece }, lcTransformBox(Piece->GetBoundingBox(), Piece->mModelWorld));
 	const NeighbourGrid Grid(RegionNeighbours.Endpoints);
 
 	Connectors.reserve(Endpoints.size());
@@ -731,7 +731,7 @@ lcSeatResult lcConnectionPlacement::FindSeats(const lcModel& Model, const lcSeat
 	Region.Min = Region.Min - lcVector3(Radius, Radius, Radius);
 	Region.Max = Region.Max + lcVector3(Radius, Radius, Radius);
 
-	const Neighbours RegionNeighbours = GetNeighbours(Model, Request.MovingPiece, Region);
+	const Neighbours RegionNeighbours = GetNeighbours(Model, { Request.MovingPiece }, Region);
 	const NeighbourGrid Grid(RegionNeighbours.Endpoints);
 	std::vector<RankedSeat> Ranked;
 	std::set<std::array<int, 12>> Known;
@@ -847,4 +847,70 @@ void lcConnectionPlacement::FindOverlaps(const lcModel& Model, const lcSeatReque
 
 	if (Result.Seats.empty())
 		Result.Seats = std::move(Overlapping);
+}
+
+std::vector<lcConnectionAxis> lcConnectionPlacement::GetAxes(const lcModel& Model, const std::vector<const lcPiece*>& Pieces)
+{
+	constexpr size_t MaxAxes = 1000;
+	const std::set<const lcPiece*> PieceSet(Pieces.begin(), Pieces.end());
+	lcBoundingBox Region = { lcVector3(FLT_MAX, FLT_MAX, FLT_MAX), lcVector3(-FLT_MAX, -FLT_MAX, -FLT_MAX) };
+	std::vector<lcConnectionAxis> Axes;
+
+	for (const lcPiece* Piece : Pieces)
+	{
+		const lcBoundingBox Box = lcTransformBox(Piece->GetBoundingBox(), Piece->mModelWorld);
+
+		Region.Min = lcMin(Region.Min, Box.Min);
+		Region.Max = lcMax(Region.Max, Box.Max);
+	}
+
+	const Neighbours RegionNeighbours = GetNeighbours(Model, PieceSet, Region);
+	const NeighbourGrid Grid(RegionNeighbours.Endpoints);
+
+	const auto IsStud = [](lcConnectorType Type)
+	{
+		return Type == lcConnectorType::Stud || Type == lcConnectorType::Tube;
+	};
+
+	const auto IsSameAxis = [](const lcConnectionAxis& First, const lcConnectionAxis& Second)
+	{
+		const lcVector3 Offset = Second.Position - First.Position;
+		const bool FirstBall = First.Type == lcConnectorType::Ball || First.Type == lcConnectorType::Socket;
+		const bool SecondBall = Second.Type == lcConnectorType::Ball || Second.Type == lcConnectorType::Socket;
+
+		if (FirstBall || SecondBall)
+			return FirstBall == SecondBall && lcLength(Offset) < lcConnectionSeating::Tolerance;
+
+		return fabsf(lcDot(First.Axis, Second.Axis)) > 0.999f && lcLength(Offset - First.Axis * lcDot(Offset, First.Axis)) < lcConnectionSeating::Tolerance;
+	};
+
+	for (const lcPiece* Piece : Pieces)
+	{
+		std::vector<ConnectionEndpoint> Endpoints;
+
+		AddEndpoints(Endpoints, Piece, Piece->mPieceData.Get(), Piece->mModelWorld);
+
+		for (const ConnectionEndpoint& Endpoint : Endpoints)
+		{
+			const ConnectionPoint& Point = Endpoint.Connection;
+
+			if (GetMates(Point, Grid.GetNeighbours({ Endpoint }, lcMatrix44Identity())).empty())
+				continue;
+
+			const lcConnectionAxis Axis = { Point.Position, Point.Direction, GetType(*Point.Connection), Piece };
+			const auto Existing = std::find_if(Axes.begin(), Axes.end(), [&Axis, &IsSameAxis](const lcConnectionAxis& Other) { return IsSameAxis(Other, Axis); });
+
+			if (Existing == Axes.end())
+			{
+				if (Axes.size() < MaxAxes)
+					Axes.push_back(Axis);
+			}
+			else if (IsStud(Existing->Type) && !IsStud(Axis.Type))
+				*Existing = Axis;
+		}
+	}
+
+	std::stable_partition(Axes.begin(), Axes.end(), [&IsStud](const lcConnectionAxis& Axis) { return !IsStud(Axis.Type); });
+
+	return Axes;
 }

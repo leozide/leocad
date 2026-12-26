@@ -30,5 +30,9 @@ private slots:
 	void McpAttachWithoutData();
 	void PivotTurned();
 	void PivotTurnsPiece();
+	void PivotToConnection();
+	void PivotToConnectionOrder();
+	void PivotToConnectionBall();
+	void PivotToConnectionNone();
 	void PlacementLibrary();
 };

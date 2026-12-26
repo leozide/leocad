@@ -26,6 +26,7 @@ private slots:
 	void BrickLinkDialog();
 	void BrickLinkExportEmpty();
 	void ZipFileCount();
+	void ZipFile64();
 	void ZipFileCheck_data();
 	void ZipFileCheck();
 	void ZipFileEncrypted_data();

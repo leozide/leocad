@@ -228,11 +228,11 @@ quint64 lcZipFile::SearchCentralDir64()
 	if (mFile->ReadU64(&RelativeOffset, 1) != 1)
 		return 0;
 
-	// Total number of disks.
+	// Total number of disks, some programs write 0.
 	if (mFile->ReadU32(&Number, 1) != 1)
 		return 0;
 
-	if (Number != 0)
+	if (Number > 1)
 		return 0;
 
 	// Go to end of central directory record.

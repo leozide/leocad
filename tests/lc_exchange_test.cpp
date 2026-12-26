@@ -628,6 +628,44 @@ void lcExchangeTests::ZipFileCount()
 	QCOMPARE(Archive.GetOpenError(), lcZipFileError::Damaged);
 }
 
+// Archives with more than 65535 files have another end. Programs write 1 for the number of disks there, as the specification says, but a few write 0.
+void lcExchangeTests::ZipFile64()
+{
+	constexpr int EndSize = 22;
+	const QByteArray Files = lcCreateTestArchive(std::map<QByteArray, QByteArray>{ { "a.txt", "12345" }, { "b.txt", "2" } });
+	const QByteArray End = Files.right(EndSize);
+	quint32 Size, Offset;
+	QDataStream Reader(End);
+
+	Reader.setByteOrder(QDataStream::LittleEndian);
+	Reader.skipRawData(12);
+	Reader >> Size >> Offset;
+
+	for (const quint32 DiskCount : { 0, 1, 2 })
+	{
+		QByteArray Zip = Files.left(Files.size() - EndSize);
+		const quint64 EndOffset = static_cast<quint64>(Zip.size());
+		QByteArray End64;
+		QDataStream Stream(&End64, QIODevice::WriteOnly);
+
+		Stream.setByteOrder(QDataStream::LittleEndian);
+		Stream << quint32(0x06064b50) << quint64(44) << quint16(45) << quint16(45) << quint32(0) << quint32(0) << quint64(2) << quint64(2) << quint64(Size) << quint64(Offset);
+		Stream << quint32(0x07064b50) << quint32(0) << EndOffset << DiskCount;
+		Stream << quint32(0x06054b50) << quint16(0) << quint16(0) << quint16(0xffff) << quint16(0xffff) << quint32(0xffffffff) << quint32(0xffffffff) << quint16(0);
+
+		lcZipFile Archive;
+		lcMemFile File;
+
+		QCOMPARE(lcOpenTestArchive(Archive, Zip + End64), DiskCount < 2);
+
+		if (DiskCount < 2)
+		{
+			QVERIFY(Archive.ExtractFile("a.txt", File));
+			QCOMPARE(QByteArray(reinterpret_cast<const char*>(File.mBuffer), static_cast<int>(File.GetLength())), QByteArray("12345"));
+		}
+	}
+}
+
 void lcExchangeTests::ZipFileCheck_data()
 {
 	QTest::addColumn<QByteArray>("Archive");

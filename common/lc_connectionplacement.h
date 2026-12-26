@@ -129,6 +129,7 @@ struct lcSeatRequest
 {
 	const lcPieceData* PieceData = nullptr;
 	const lcPiece* MovingPiece = nullptr; // Null for a new piece.
+	std::vector<const lcPiece*> MovingGroup; // Other pieces that move with it, and must not overlap anything.
 	const lcPiece* TargetPiece = nullptr;
 	lcMatrix44 StartTransform = lcMatrix44Identity(); // The seats that turn the piece less than others are better.
 	std::optional<uint32_t> MovingConnector;
@@ -180,9 +181,19 @@ public:
 	// Returns the start for a new piece, which has the same direction as the target.
 	static lcMatrix44 GetStartTransform(const lcPiece* Target);
 
+	// Removes the rounding errors from places that are on the grid.
+	static lcMatrix44 CleanTransform(const lcMatrix44& Transform);
+
 	// The assets of the model or of the part must be loaded.
 	static std::vector<lcPieceConnector> GetConnectors(const lcModel& Model, const lcPiece* Piece);
 	static std::vector<lcPieceConnector> GetConnectors(const lcPieceData* PieceData);
+
+	// Returns the pieces that a piece would be connected to at another place, with the index of one of their connectors. Pieces that would move with it are left out.
+	static std::vector<std::pair<const lcPiece*, uint32_t>> GetConnectedPieces(const lcModel& Model, const lcPiece* Piece, const lcMatrix44& Transform, const std::vector<const lcPiece*>& MovingGroup);
+
+	// Returns the pieces that hang on a piece, which are all that are connected to it and not to the target in some other way. They are in the order of the model.
+	static std::vector<const lcPiece*> GetHangingPieces(const lcModel& Model, const lcPiece* Piece, const lcPiece* Target);
+
 	static lcSeatResult FindSeats(const lcModel& Model, const lcSeatRequest& Request);
 
 	// Returns where some pieces are connected to the rest of the model. The studs are at the end, because pieces usually turn around something else.
@@ -260,6 +271,7 @@ private:
 
 	static void AddEndpoints(std::vector<ConnectionEndpoint>& Endpoints, const lcPiece* Piece, const lcPieceData* PieceData, const lcMatrix44& Transform);
 	static Neighbours GetNeighbours(const lcModel& Model, const std::set<const lcPiece*>& IgnoredPieces, const lcBoundingBox& Region);
+	static std::set<const lcPiece*> GetMovingPieces(const lcPiece* Piece, const std::vector<const lcPiece*>& MovingGroup);
 	static std::vector<std::pair<const lcPiece*, uint32_t>> GetMates(const ConnectionPoint& Point, const Neighbours& Others);
 	static bool HasRoom(ConnectionEndpoint& Endpoint, const Neighbours& Others);
 	static bool IsStudPair(const ConnectionPoint& First, const ConnectionPoint& Second);
@@ -271,6 +283,5 @@ private:
 	static std::vector<lcMatrix44> GetCorrections(const ConnectionPoint& Moving, const ConnectionPoint& Target, const lcSeatRequest& Request, bool& FixedAngle);
 	static bool IsFolded(const lcPieceData* PieceData, const lcMatrix44& Transform, const lcPiece* Target);
 	static float GetRotationAngle(const lcMatrix44& Transform);
-	static lcMatrix44 CleanTransform(const lcMatrix44& Transform);
 	static void FindOverlaps(const lcModel& Model, const lcSeatRequest& Request, std::vector<RankedSeat>& Ranked, const lcBoundingBox& Region, const QElapsedTimer& Timer, lcSeatResult& Result);
 };

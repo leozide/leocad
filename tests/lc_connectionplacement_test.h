@@ -32,6 +32,8 @@ private slots:
 	void McpAttachSeats();
 	void McpAttachLevels();
 	void McpAttachMove();
+	void McpAttachConnected();
+	void McpAttachConnectedHinge();
 	void McpAttachErrors();
 	void McpAttachWithoutData();
 	void PivotTurned();

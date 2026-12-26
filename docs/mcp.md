@@ -229,6 +229,9 @@ How the tools use them:
   A submodel has the connectors of all its parts. `free` is `false` if there is no room for another piece; a long bar can
   have several clips and is free until it's full. Studs that are connected inside of a submodel are never free.
 - `attach` takes `part` and `color` for a new piece or `piece` to move one that is already there, and `to`. A moved piece leaves its group behind.
+- A moved piece also leaves the pieces behind that are connected to it. The result lists the ones that lost their connection as `disconnected`, with the index of one of their connectors, and
+  there is a warning. With `with_connected` everything that hangs on the piece moves with it, as if it were a single piece: all pieces that are connected to it and don't lead to the target in
+  another way. `moved` has the ids of all pieces that moved. They must not overlap anything at the new place either.
 - `connector` (of the piece) and `to_connector` (of the target) are an index or a point `[x, y, z]`, which uses the connectors next to it. On a bar or an axle the
   point also chooses the place along it. `type` only uses pairs where one connector has this type, for example the hinge instead of the studs. Leave them
   out to use the best place.

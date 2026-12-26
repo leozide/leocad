@@ -339,6 +339,56 @@ static QString lcMcpGetNoSeatError(const lcSeatResult& Result, const lcSeatReque
 	return QLatin1String("There is no place where the connectors are connected.");
 }
 
+// Adds the ops that move the pieces that hang on another one.
+static void lcMcpAddGroupOps(const lcSeatRequest& Request, const lcMatrix44& Transform, QJsonArray& Ops)
+{
+	const lcMatrix44 Change = lcMul(lcMatrix44AffineInverse(Request.StartTransform), Transform);
+
+	for (const lcPiece* Piece : Request.MovingGroup)
+	{
+		const lcMcpTransform PieceTransform = lcMcpTransformFromMatrix(lcConnectionPlacement::CleanTransform(lcMul(Piece->mModelWorld, Change)));
+		const QJsonArray Pieces{ lcMcpGetId(Piece) };
+
+		Ops.append(QJsonObject{ { "op", "rotate" }, { "pieces", Pieces }, { "rotation", lcMcpFloatsToJson(PieceTransform.Rotation, 6) } });
+		Ops.append(QJsonObject{ { "op", "move" }, { "pieces", Pieces }, { "position", lcMcpFloatsToJson(PieceTransform.Position, 4) } });
+	}
+}
+
+// Adds the pieces that lose their connection to a piece that is moved. Returns a warning, or an empty string.
+static QString lcMcpAddDisconnected(const lcModel& Model, const lcSeatRequest& Request, const lcMatrix44& Transform, bool WithConnected, QJsonObject& Data)
+{
+	constexpr int MaxIds = 20;
+	const std::vector<std::pair<const lcPiece*, uint32_t>> Before = lcConnectionPlacement::GetConnectedPieces(Model, Request.MovingPiece, Request.StartTransform, Request.MovingGroup);
+	const std::vector<std::pair<const lcPiece*, uint32_t>> After = lcConnectionPlacement::GetConnectedPieces(Model, Request.MovingPiece, Transform, Request.MovingGroup);
+	QJsonArray Disconnected;
+	QStringList Ids;
+
+	for (const auto& [Piece, Connector] : Before)
+	{
+		const lcPiece* const BeforePiece = Piece;
+
+		if (std::any_of(After.begin(), After.end(), [BeforePiece](const std::pair<const lcPiece*, uint32_t>& Mate) { return Mate.first == BeforePiece; }))
+			continue;
+
+		Disconnected.append(QJsonObject{ { "piece", lcMcpGetId(Piece) }, { "connector", static_cast<double>(Connector) } });
+
+		if (Ids.size() < MaxIds)
+			Ids.append(QString::number(lcMcpGetId(Piece), 'f', 0));
+	}
+
+	Data.insert(QLatin1String("disconnected"), Disconnected);
+
+	if (Disconnected.isEmpty())
+		return QString();
+
+	const QString Pieces = Ids.join(QLatin1String(", ")) + (Disconnected.size() > Ids.size() ? QString::fromLatin1(" and %1 others").arg(Disconnected.size() - Ids.size()) : QString());
+
+	if (WithConnected)
+		return QString::fromLatin1("the piece is not connected to %1 anymore, which stays because it's connected to the target in another way").arg(Pieces);
+
+	return QString::fromLatin1("the piece is not connected to %1 anymore. To move everything that hangs on it too, undo and repeat the call with with_connected").arg(Pieces);
+}
+
 lcMcpToolResult lcMcpCommands::Attach(const QJsonObject& Arguments)
 {
 	const lcResult<lcModel*> ModelResult = GetModelArgument(Arguments);
@@ -353,6 +403,11 @@ lcMcpToolResult lcMcpCommands::Attach(const QJsonObject& Arguments)
 
 	if (!MovesPiece && !Arguments.contains(QLatin1String("color")))
 		return lcMcpToolResult::Error(QLatin1String("color is required with part."));
+
+	const bool WithConnected = Arguments.value(QLatin1String("with_connected")).toBool();
+
+	if (!MovesPiece && WithConnected)
+		return lcMcpToolResult::Error(QLatin1String("with_connected can only be used with piece."));
 
 	if (MovesPiece && (Arguments.contains(QLatin1String("color")) || Arguments.contains(QLatin1String("step"))))
 		return lcMcpToolResult::Error(QLatin1String("color and step can only be used with part."));
@@ -407,6 +462,9 @@ lcMcpToolResult lcMcpCommands::Attach(const QJsonObject& Arguments)
 	}
 
 	Model->WaitForAssets();
+
+	if (WithConnected)
+		Request.MovingGroup = lcConnectionPlacement::GetHangingPieces(*Model, Request.MovingPiece, Request.TargetPiece);
 
 	const std::vector<lcPieceConnector> Moving = lcConnectionPlacement::GetConnectors(Request.PieceData);
 	const std::vector<lcPieceConnector> Target = lcConnectionPlacement::GetConnectors(*Model, Request.TargetPiece);
@@ -465,6 +523,18 @@ lcMcpToolResult lcMcpCommands::Attach(const QJsonObject& Arguments)
 	const bool DryRun = Arguments.value(QLatin1String("dry_run")).toBool();
 	double Id = MovesPiece ? lcMcpGetId(Request.MovingPiece) : 0.0;
 	QStringList Warnings;
+	QString DisconnectedWarning;
+
+	if (MovesPiece)
+	{
+		QJsonArray MovedPieces{ Id };
+
+		for (const lcPiece* Piece : Request.MovingGroup)
+			MovedPieces.append(lcMcpGetId(Piece));
+
+		DisconnectedWarning = lcMcpAddDisconnected(*Model, Request, Seat.Transform, WithConnected, Data);
+		Data.insert(QLatin1String("moved"), MovedPieces);
+	}
 
 	if (!DryRun)
 	{
@@ -476,6 +546,7 @@ lcMcpToolResult lcMcpCommands::Attach(const QJsonObject& Arguments)
 
 			Ops.append(QJsonObject{ { "op", "rotate" }, { "pieces", Pieces }, { "rotation", Data.value(QLatin1String("rotation")) } });
 			Ops.append(QJsonObject{ { "op", "move" }, { "pieces", Pieces }, { "position", Data.value(QLatin1String("position")) } });
+			lcMcpAddGroupOps(Request, Seat.Transform, Ops);
 		}
 		else
 		{
@@ -495,6 +566,9 @@ lcMcpToolResult lcMcpCommands::Attach(const QJsonObject& Arguments)
 		if (!MovesPiece)
 			Id = lcMcpGetId(Pieces.value().front());
 	}
+
+	if (!DisconnectedWarning.isEmpty())
+		Warnings.append(DisconnectedWarning);
 
 	const lcConnectorType MovingType = lcConnectionPlacement::GetType(*Moving[Seat.MovingConnector].Connection);
 	const lcConnectorType TargetType = lcConnectionPlacement::GetType(*Target[Seat.TargetConnector].Connection);
@@ -528,6 +602,9 @@ lcMcpToolResult lcMcpCommands::Attach(const QJsonObject& Arguments)
 		Text = QString::fromLatin1("%1 can be attached, nothing was changed: %2.\n").arg(Name, SeatText);
 	else
 		Text = QString::fromLatin1("%1 piece %2 (%3): %4.\n").arg(MovesPiece ? QLatin1String("Moved") : QLatin1String("Added"), QString::number(Id, 'f', 0), Name, SeatText);
+
+	if (!Request.MovingGroup.empty())
+		Text += QString::fromLatin1("%1 other pieces that hang on it %2 with it.\n").arg(QString::number(Request.MovingGroup.size()), DryRun ? QLatin1String("would move") : QLatin1String("moved"));
 
 	if (!AlternativesText.isEmpty())
 		Text += QString::fromLatin1("Other seats, %1 of %2. To use one of them instead, undo and repeat the call with its number as seat:\n%3").arg(QString::number(Alternatives.size()), QString::number(Result.Seats.size() - 1), AlternativesText);

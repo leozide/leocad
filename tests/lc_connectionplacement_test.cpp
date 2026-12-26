@@ -1208,6 +1208,108 @@ void lcConnectionPlacementTests::McpAttachMove()
 	QVERIFY(Compare("rotation", 9) < 0.001);
 }
 
+static const char gPivotModel[] = "1 4 0 0 0 1 0 0 0 1 0 0 0 1 finger1.dat\n1 1 60 0 0 -1 0 0 0 1 0 0 0 -1 finger2.dat\n1 2 0 -8 0 1 0 0 0 1 0 0 0 1 plate.dat\n";
+
+// Moving a piece says which other ones lost their connection, or takes them along.
+void lcConnectionPlacementTests::McpAttachConnected()
+{
+	// Two bricks next to each other are the target, with a brick on the first one. A plate and another brick are on top of it.
+	lcPlacementTestWindow Test;
+	QVERIFY(Test.LoadParts(
+		"0 FILE main.ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 sub.ldr\n1 1 0 -24 0 1 0 0 0 1 0 0 0 1 brick.dat\n1 2 0 -32 10 1 0 0 0 1 0 0 0 1 plate.dat\n1 3 0 -56 20 1 0 0 0 1 0 0 0 1 brick.dat\n0 NOFILE\n"
+		"0 FILE sub.ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 brick.dat\n1 4 80 0 0 1 0 0 0 1 0 0 0 1 brick.dat\n0 NOFILE\n", 4));
+
+	const QJsonArray Ids = Test.GetIds();
+	const QString Before = Test.GetLDraw();
+	QJsonObject Arguments{ { "piece", Ids[1] }, { "to", Ids[0] }, { "connector", QJsonArray{ 0, 0, 0 } }, { "to_connector", QJsonArray{ 80, 0, 0 } }, { "dry_run", true } };
+
+	const auto HasWarning = [](const QJsonObject& Data, const char* Text)
+	{
+		const QJsonArray Warnings = Data["warnings"].toArray();
+
+		return std::any_of(Warnings.begin(), Warnings.end(), [Text](const QJsonValue& Warning) { return Warning.toString().contains(Text); });
+	};
+
+	QJsonObject Data = Test.Call("attach", Arguments).Data.toObject();
+	QCOMPARE(Test.GetLDraw(), Before);
+	QCOMPARE(Data["disconnected"].toArray().size(), 1);
+	QVERIFY(HasWarning(Data, "with_connected"));
+
+	Arguments.remove("dry_run");
+	Data = Test.Call("attach", Arguments).Data.toObject();
+	QCOMPARE(Data["position"].toArray(), (QJsonArray{ 80, -24, 0 }));
+	QCOMPARE(Data["moved"].toArray(), (QJsonArray{ Ids[1] }));
+	QCOMPARE(Data["disconnected"].toArray().size(), 1);
+
+	const QJsonObject Disconnected = Data["disconnected"].toArray()[0].toObject();
+	QCOMPARE(Disconnected["piece"], Ids[2]);
+	QVERIFY(HasWarning(Data, "with_connected"));
+	QVERIFY(HasWarning(Data, qPrintable(QString::number(Ids[2].toInt()))));
+	QCOMPARE(Test.Call("check_model").Data.toObject()["loose_count"].toInt(), 2);
+
+	MCP_VERIFY(Test.Call("undo"));
+	QCOMPARE(Test.GetLDraw(), Before);
+
+	// The connector is one that was connected to the piece.
+	const QJsonArray Connectors = Test.Call("list_connectors", { { "piece", Ids[2] } }).Data.toObject()["connectors"].toArray();
+	QCOMPARE(Connectors[Disconnected["connector"].toInt()].toObject()["connected_to"].toArray()[0].toObject()["piece"], Ids[1]);
+
+	// Everything above it moves with it.
+	Arguments["with_connected"] = true;
+	Data = Test.Call("attach", Arguments).Data.toObject();
+	QCOMPARE(Data["moved"].toArray(), (QJsonArray{ Ids[1], Ids[2], Ids[3] }));
+	QCOMPARE(Data["disconnected"].toArray(), QJsonArray());
+	QVERIFY(!HasWarning(Data, "connected"));
+	QVERIFY(Test.GetLDraw().contains("1 1 80 -24 0 1 0 0 0 1 0 0 0 1 brick.dat"));
+	QVERIFY(Test.GetLDraw().contains("1 2 80 -32 10 1 0 0 0 1 0 0 0 1 plate.dat"));
+	QVERIFY(Test.GetLDraw().contains("1 3 80 -56 20 1 0 0 0 1 0 0 0 1 brick.dat"));
+	QCOMPARE(Test.Call("check_model").Data.toObject()["loose_count"].toInt(), 0);
+	QCOMPARE(Test.Call("check_model").Data.toObject()["overlap_count"].toInt(), 0);
+
+	// It is a single undo step.
+	MCP_VERIFY(Test.Call("undo"));
+	QCOMPARE(Test.GetLDraw(), Before);
+
+	// The pieces that move with it must not overlap others.
+	QJsonArray Ops;
+
+	for (int X = 40; X <= 160; X += 40)
+		for (int Z = -40; Z <= 40; Z += 40)
+			Ops.append(QJsonObject{ { "op", "add" }, { "part", "brick.dat" }, { "color", 5 }, { "position", QJsonArray{ X, -60, Z } } });
+
+	MCP_VERIFY(Test.Edit(Ops));
+	const QString Blocked = Test.GetLDraw();
+	Arguments["connector"] = Data["connector"].toObject()["index"];
+	Arguments["to_connector"] = Data["to_connector"].toObject()["index"];
+	MCP_ERROR(Test.Call("attach", Arguments), "overlap");
+	QCOMPARE(Test.GetLDraw(), Blocked);
+
+	MCP_ERROR(Test.Call("attach", { { "part", "brick.dat" }, { "color", 1 }, { "to", Ids[0] }, { "with_connected", true } }), "with piece");
+}
+
+// A piece that is turned at its hinge takes along what is on it, but not what is on the side of the target.
+void lcConnectionPlacementTests::McpAttachConnectedHinge()
+{
+	lcPlacementTestWindow Test;
+	QVERIFY(Test.LoadParts(gPivotModel, 4));
+
+	const QJsonArray Ids = Test.GetIds();
+	const int Loose = Test.Call("check_model").Data.toObject()["loose_count"].toInt();
+	QJsonObject Data = Test.Call("attach", { { "piece", Ids[1] }, { "to", Ids[0] }, { "type", "click_fingers" }, { "angle", 45 }, { "with_connected", true } }).Data.toObject();
+	const QJsonArray Moved = Data["moved"].toArray();
+
+	QVERIFY(!Moved.isEmpty());
+	QCOMPARE(Moved[0], Ids[1]);
+	QVERIFY(!Moved.contains(Ids[0]));
+	QCOMPARE(Data["disconnected"].toArray(), QJsonArray());
+	QCOMPARE(Test.Call("check_model").Data.toObject()["loose_count"].toInt(), Loose);
+
+	// The other side is free to move too.
+	Data = Test.Call("attach", { { "piece", Ids[0] }, { "to", Ids[1] }, { "type", "click_fingers" }, { "with_connected", true } }).Data.toObject();
+	QCOMPARE(Data["moved"].toArray().size() + Moved.size(), Ids.size());
+	QCOMPARE(Data["disconnected"].toArray(), QJsonArray());
+}
+
 void lcConnectionPlacementTests::McpAttachErrors()
 {
 	lcPlacementTestWindow Test;
@@ -1401,8 +1503,6 @@ void lcConnectionPlacementTests::PivotTurnsPiece()
 	Model->RotateSelectedObjects(lcMatrix33RotationX(30.0f * LC_DTOR), lcModelTransformFlag::Relative, lcModelHistoryEditMerge::None);
 	QVERIFY(lcLength(lcMul30(PieceAxis, Piece->mModelWorld) - Axis) < 0.001f);
 }
-
-static const char gPivotModel[] = "1 4 0 0 0 1 0 0 0 1 0 0 0 1 finger1.dat\n1 1 60 0 0 -1 0 0 0 1 0 0 0 -1 finger2.dat\n1 2 0 -8 0 1 0 0 0 1 0 0 0 1 plate.dat\n";
 
 static void lcSelectPivotPieces(lcModel* Model, const std::vector<int>& Indices, int FocusIndex)
 {

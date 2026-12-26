@@ -205,23 +205,25 @@ lcModelCheckSnapshot::lcModelCheckSnapshot(const lcModel* Model, lcShapeCache* S
 	mTime = mTimer.elapsed();
 }
 
-lcModelCheckSnapshot::lcModelCheckSnapshot(const lcPieceData* PieceData)
+lcModelCheckSnapshot::lcModelCheckSnapshot(const lcPieceData* PieceData, const std::vector<const lcPiece*>& OtherPieces, const lcMatrix44& OtherTransform)
 	: mShapeCache(nullptr), mMaxTime(std::numeric_limits<qint64>::max())
 {
 	if (const lcModel* SubModel = GetSubmodel(PieceData))
-	{
 		AddModel(SubModel, lcMatrix44Identity(), lcModelCheckNoParent);
-		return;
+	else
+	{
+		const lcPartShape* Shape = GetShape(PieceData);
+
+		if (Shape->HasGeometry)
+			mParts.push_back({ Shape, static_cast<lcObjectId>(0), lcModelCheckNoParent, lcMatrix44Identity(), true });
 	}
 
-	const lcPartShape* Shape = GetShape(PieceData);
-
-	if (Shape->HasGeometry)
-		mParts.push_back({ Shape, static_cast<lcObjectId>(0), lcModelCheckNoParent, lcMatrix44Identity(), true });
+	for (const lcPiece* Piece : OtherPieces)
+		AddPiece(Piece, OtherTransform, lcModelCheckNoParent);
 }
 
-lcModelCheckSnapshot::lcModelCheckSnapshot(const lcModel* Model, const lcPiece* IgnoredPiece, const lcBoundingBox& Region)
-	: mShapeCache(nullptr), mMaxTime(std::numeric_limits<qint64>::max()), mIgnoredPiece(IgnoredPiece), mRegion(Region)
+lcModelCheckSnapshot::lcModelCheckSnapshot(const lcModel* Model, const std::set<const lcPiece*>& IgnoredPieces, const lcBoundingBox& Region)
+	: mShapeCache(nullptr), mMaxTime(std::numeric_limits<qint64>::max()), mIgnoredPieces(IgnoredPieces), mRegion(Region)
 {
 	AddModel(Model, lcMatrix44Identity(), lcModelCheckNoParent);
 }
@@ -280,40 +282,48 @@ bool lcModelCheckSnapshot::AddModel(const lcModel* Model, const lcMatrix44& Tran
 {
 	for (const std::unique_ptr<lcPiece>& Piece : Model->GetPieces())
 	{
-		// Pieces that are removed again are only there to help with building.
-		if (Piece->GetStepHide() != LC_STEP_MAX || Piece.get() == mIgnoredPiece)
+		if (!mIgnoredPieces.empty() && mIgnoredPieces.count(Piece.get()))
 			continue;
 
-		// Reading the time takes longer than most of the work between two calls.
-		if (++mTimeCounter % 1024 == 0 && mTimer.elapsed() > mMaxTime)
+		if (!AddPiece(Piece.get(), Transform, Parent))
 			return false;
-
-		const lcMatrix44 World = lcMul(Piece->GetWorldMatrix(LC_STEP_MAX), Transform);
-
-		if (mRegion && !IsInRegion(lcTransformBox(Piece->GetBoundingBox(), World), *mRegion))
-			continue;
-
-		if (const lcModel* SubModel = GetSubmodel(Piece->mPieceData.Get()))
-		{
-			mSubmodels.push_back({ Piece->GetId(), Parent });
-
-			if (!AddModel(SubModel, World, static_cast<uint32_t>(mSubmodels.size() - 1)))
-				return false;
-
-			continue;
-		}
-
-		const lcPartShape* Shape = GetShape(Piece->mPieceData.Get());
-
-		if (!Shape->HasGeometry)
-		{
-			mSkippedCount++;
-			continue;
-		}
-
-		mParts.push_back({ Shape, Piece->GetId(), Parent, World, lcModelCheckIsAxisAligned(World) });
-		mHasConnectionData |= Shape->HasReceivers;
 	}
+
+	return true;
+}
+
+bool lcModelCheckSnapshot::AddPiece(const lcPiece* Piece, const lcMatrix44& Transform, uint32_t Parent)
+{
+	// Pieces that are removed again are only there to help with building.
+	if (Piece->GetStepHide() != LC_STEP_MAX)
+		return true;
+
+	// Reading the time takes longer than most of the work between two calls.
+	if (++mTimeCounter % 1024 == 0 && mTimer.elapsed() > mMaxTime)
+		return false;
+
+	const lcMatrix44 World = lcMul(Piece->GetWorldMatrix(LC_STEP_MAX), Transform);
+
+	if (mRegion && !IsInRegion(lcTransformBox(Piece->GetBoundingBox(), World), *mRegion))
+		return true;
+
+	if (const lcModel* SubModel = GetSubmodel(Piece->mPieceData.Get()))
+	{
+		mSubmodels.push_back({ Piece->GetId(), Parent });
+
+		return AddModel(SubModel, World, static_cast<uint32_t>(mSubmodels.size() - 1));
+	}
+
+	const lcPartShape* Shape = GetShape(Piece->mPieceData.Get());
+
+	if (!Shape->HasGeometry)
+	{
+		mSkippedCount++;
+		return true;
+	}
+
+	mParts.push_back({ Shape, Piece->GetId(), Parent, World, lcModelCheckIsAxisAligned(World) });
+	mHasConnectionData |= Shape->HasReceivers;
 
 	return true;
 }

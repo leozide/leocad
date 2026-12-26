@@ -61,11 +61,11 @@ public:
 	// Stops after a time in milliseconds. The cache can be null.
 	lcModelCheckSnapshot(const lcModel* Model, lcShapeCache* ShapeCache, qint64 MaxTime);
 
-	// The parts of a single piece at the origin.
-	explicit lcModelCheckSnapshot(const lcPieceData* PieceData);
+	// The parts of a single piece at the origin, and of other pieces that are moved by a transform.
+	lcModelCheckSnapshot(const lcPieceData* PieceData, const std::vector<const lcPiece*>& OtherPieces, const lcMatrix44& OtherTransform);
 
-	// The parts of a model that are in a region.
-	lcModelCheckSnapshot(const lcModel* Model, const lcPiece* IgnoredPiece, const lcBoundingBox& Region);
+	// The parts of a model that are in a region, without some of its pieces.
+	lcModelCheckSnapshot(const lcModel* Model, const std::set<const lcPiece*>& IgnoredPieces, const lcBoundingBox& Region);
 
 	// Number of parts that a check of the model would look at, without adding them. Submodels can be used so often that this is a very large number.
 	static double CountParts(const lcModel* Model);
@@ -117,6 +117,7 @@ protected:
 	static const lcModel* GetSubmodel(const lcPieceData* PieceData);
 	static bool IsInRegion(const lcBoundingBox& Box, const lcBoundingBox& Region);
 	bool AddModel(const lcModel* Model, const lcMatrix44& Transform, uint32_t Parent);
+	bool AddPiece(const lcPiece* Piece, const lcMatrix44& Transform, uint32_t Parent);
 	const lcPartShape* GetShape(const lcPieceData* PieceData);
 	static std::shared_ptr<const lcPartShape> CreateShape(const lcPieceData* PieceData);
 	static void AddStuds(lcPartShape& Shape, const lcPieceData* PieceData);
@@ -134,7 +135,7 @@ protected:
 	size_t mSkippedCount = 0;
 	bool mHasConnectionData = false;
 	std::set<QString> mPartsWithoutData;
-	const lcPiece* mIgnoredPiece = nullptr;
+	std::set<const lcPiece*> mIgnoredPieces;
 	std::optional<lcBoundingBox> mRegion;
 };
 

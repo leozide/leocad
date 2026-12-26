@@ -581,6 +581,109 @@ std::vector<lcPieceConnector> lcConnectionPlacement::GetConnectors(const lcModel
 	return Connectors;
 }
 
+std::set<const lcPiece*> lcConnectionPlacement::GetMovingPieces(const lcPiece* Piece, const std::vector<const lcPiece*>& MovingGroup)
+{
+	std::set<const lcPiece*> Pieces(MovingGroup.begin(), MovingGroup.end());
+
+	Pieces.insert(Piece);
+
+	return Pieces;
+}
+
+std::vector<std::pair<const lcPiece*, uint32_t>> lcConnectionPlacement::GetConnectedPieces(const lcModel& Model, const lcPiece* Piece, const lcMatrix44& Transform, const std::vector<const lcPiece*>& MovingGroup)
+{
+	std::vector<ConnectionEndpoint> Endpoints;
+	std::vector<std::pair<const lcPiece*, uint32_t>> Pieces;
+	std::set<const lcPiece*> Known;
+
+	AddEndpoints(Endpoints, Piece, Piece->mPieceData.Get(), Transform);
+
+	const Neighbours RegionNeighbours = GetNeighbours(Model, GetMovingPieces(Piece, MovingGroup), lcTransformBox(Piece->GetBoundingBox(), Transform));
+	const NeighbourGrid Grid(RegionNeighbours.Endpoints);
+
+	for (const ConnectionEndpoint& Endpoint : Endpoints)
+		for (const std::pair<const lcPiece*, uint32_t>& Mate : GetMates(Endpoint.Connection, Grid.GetNeighbours({ Endpoint }, lcMatrix44Identity())))
+			if (Known.insert(Mate.first).second)
+				Pieces.push_back(Mate);
+
+	return Pieces;
+}
+
+std::vector<const lcPiece*> lcConnectionPlacement::GetHangingPieces(const lcModel& Model, const lcPiece* Piece, const lcPiece* Target)
+{
+	std::vector<ConnectionEndpoint> Endpoints;
+	std::map<const lcPiece*, std::pair<size_t, size_t>> Ranges;
+
+	for (const std::unique_ptr<lcPiece>& ModelPiece : Model.GetPieces())
+	{
+		if (ModelPiece->GetStepHide() != LC_STEP_MAX)
+			continue;
+
+		const size_t First = Endpoints.size();
+
+		AddEndpoints(Endpoints, ModelPiece.get(), ModelPiece->mPieceData.Get(), ModelPiece->mModelWorld);
+		Ranges.emplace(ModelPiece.get(), std::make_pair(First, Endpoints.size()));
+	}
+
+	const NeighbourGrid Grid(Endpoints);
+
+	// Returns all pieces that are connected to one of these, without going through the piece in the middle.
+	const auto GetGroup = [Piece, &Endpoints, &Ranges, &Grid](const lcPiece* Start)
+	{
+		std::set<const lcPiece*> Group{ Start };
+		std::vector<const lcPiece*> Open{ Start };
+
+		while (!Open.empty())
+		{
+			const auto Range = Ranges.find(Open.back());
+
+			Open.pop_back();
+
+			if (Range == Ranges.end())
+				continue;
+
+			for (size_t Index = Range->second.first; Index < Range->second.second; Index++)
+			{
+				const ConnectionPoint& Point = Endpoints[Index].Connection;
+
+				Grid.ForEachNeighbour(Point, [Piece, &Endpoints, &Point, &Group, &Open](size_t Other)
+				{
+					const ConnectionEndpoint& Endpoint = Endpoints[Other];
+
+					if (Endpoint.Piece != Piece && !Group.count(Endpoint.Piece) && lcConnectionSeating::GetSnapCorrection(Point, Endpoint.Connection, true, 0.0f, std::nullopt, std::nullopt))
+					{
+						Group.insert(Endpoint.Piece);
+						Open.push_back(Endpoint.Piece);
+					}
+				});
+			}
+		}
+
+		return Group;
+	};
+
+	const std::set<const lcPiece*> TargetGroup = GetGroup(Target);
+	std::set<const lcPiece*> Hanging;
+
+	for (const std::pair<const lcPiece*, uint32_t>& Connected : GetConnectedPieces(Model, Piece, Piece->mModelWorld, {}))
+	{
+		if (TargetGroup.count(Connected.first) || Hanging.count(Connected.first))
+			continue;
+
+		const std::set<const lcPiece*> Group = GetGroup(Connected.first);
+
+		Hanging.insert(Group.begin(), Group.end());
+	}
+
+	std::vector<const lcPiece*> Pieces;
+
+	for (const std::unique_ptr<lcPiece>& ModelPiece : Model.GetPieces())
+		if (Hanging.count(ModelPiece.get()))
+			Pieces.push_back(ModelPiece.get());
+
+	return Pieces;
+}
+
 std::vector<lcPieceConnector> lcConnectionPlacement::GetConnectors(const lcPieceData* PieceData)
 {
 	std::vector<ConnectionEndpoint> Endpoints;
@@ -905,7 +1008,17 @@ lcSeatResult lcConnectionPlacement::FindSeats(const lcModel& Model, const lcSeat
 	lcVector3 Corners[8];
 	float Radius = 0.0f;
 
-	lcGetBoxCorners(lcTransformBox(Request.PieceData->GetBoundingBox(), Request.StartTransform), Corners);
+	lcBoundingBox MovingBox = lcTransformBox(Request.PieceData->GetBoundingBox(), Request.StartTransform);
+
+	for (const lcPiece* Piece : Request.MovingGroup)
+	{
+		const lcBoundingBox Box = lcTransformBox(Piece->GetBoundingBox(), Piece->mModelWorld);
+
+		MovingBox.Min = lcMin(MovingBox.Min, Box.Min);
+		MovingBox.Max = lcMax(MovingBox.Max, Box.Max);
+	}
+
+	lcGetBoxCorners(MovingBox, Corners);
 
 	lcBoundingBox Region = { lcVector3(FLT_MAX, FLT_MAX, FLT_MAX), lcVector3(-FLT_MAX, -FLT_MAX, -FLT_MAX) };
 
@@ -923,7 +1036,7 @@ lcSeatResult lcConnectionPlacement::FindSeats(const lcModel& Model, const lcSeat
 	Region.Min = Region.Min - lcVector3(Radius, Radius, Radius);
 	Region.Max = Region.Max + lcVector3(Radius, Radius, Radius);
 
-	const Neighbours RegionNeighbours = GetNeighbours(Model, { Request.MovingPiece }, Region);
+	const Neighbours RegionNeighbours = GetNeighbours(Model, GetMovingPieces(Request.MovingPiece, Request.MovingGroup), Region);
 	const NeighbourGrid Grid(RegionNeighbours.Endpoints);
 	const NeighbourGrid MovingGrid(Moving);
 	std::map<const ConnectionEndpoint*, bool> TakenTargets;
@@ -1027,7 +1140,6 @@ lcSeatResult lcConnectionPlacement::FindSeats(const lcModel& Model, const lcSeat
 	return Result;
 }
 
-// Removes the rounding errors from places that are on the grid.
 lcMatrix44 lcConnectionPlacement::CleanTransform(const lcMatrix44& Transform)
 {
 	constexpr float Tolerance = 0.002f;
@@ -1047,8 +1159,8 @@ lcMatrix44 lcConnectionPlacement::CleanTransform(const lcMatrix44& Transform)
 void lcConnectionPlacement::FindOverlaps(const lcModel& Model, const lcSeatRequest& Request, std::vector<RankedSeat>& Ranked, const lcBoundingBox& Region, const QElapsedTimer& Timer,
 	lcSeatResult& Result)
 {
-	const lcModelCheckSnapshot MovingParts(Request.PieceData);
-	const lcModelCheckSnapshot OtherParts(&Model, Request.MovingPiece, Region);
+	const lcModelCheckSnapshot MovingParts(Request.PieceData, Request.MovingGroup, lcMatrix44AffineInverse(Request.StartTransform));
+	const lcModelCheckSnapshot OtherParts(&Model, GetMovingPieces(Request.MovingPiece, Request.MovingGroup), Region);
 	const lcOverlapSearch Search(MovingParts, OtherParts);
 
 	const auto GetOverlaps = [&Model, &Search](const lcConnectionSeat& Seat, size_t MaxPieces)

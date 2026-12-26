@@ -164,6 +164,8 @@ void lcStepSuggestion::AddConnections(const lcModel* Model)
 {
 	mNeighbours.resize(mNodes.size());
 
+	std::vector<bool> OnlyStuds(mNodes.size(), true); // Or nothing.
+
 	std::unordered_map<uint32_t, uint32_t> NodesById;
 
 	for (size_t Index = 0; Index < mNodes.size(); Index++)
@@ -182,8 +184,17 @@ void lcStepSuggestion::AddConnections(const lcModel* Model)
 		{
 			const lcModelCheckSnapshot::lcPart& Part = Snapshot.GetParts()[PartIndex];
 
-			if (!Part.Shape->Connections.empty())
-				Shapes.push_back({ &Part.Shape->Connections, &Part.World, NodesById.at(static_cast<uint32_t>(Snapshot.GetPath(static_cast<uint32_t>(PartIndex)).front())) });
+			if (Part.Shape->Connections.empty())
+				continue;
+
+			const uint32_t Node = NodesById.at(static_cast<uint32_t>(Snapshot.GetPath(static_cast<uint32_t>(PartIndex)).front()));
+
+			OnlyStuds[Node] = OnlyStuds[Node] && std::all_of(Part.Shape->Connections.begin(), Part.Shape->Connections.end(), [](const lcConnection& Connection)
+			{
+				return Connection.GetStudType() == lcStudType::Male;
+			});
+
+			Shapes.push_back({ &Part.Shape->Connections, &Part.World, Node });
 		}
 
 		const lcConnectionGraph Graph(std::move(Shapes));
@@ -199,23 +210,23 @@ void lcStepSuggestion::AddConnections(const lcModel* Model)
 		});
 	}
 
-	// Nothing is known about how these are held.
-	lcNodeList Unchecked;
+	// Nothing is known about how these are held, or only the studs on top of them.
+	std::vector<std::pair<uint32_t, bool>> Unchecked;
 
 	for (size_t Index = 0; Index < mNodes.size(); Index++)
-		if (mNeighbours[Index].empty())
-			Unchecked.push_back(static_cast<uint32_t>(Index));
+		if (mNeighbours[Index].empty() || OnlyStuds[Index])
+			Unchecked.emplace_back(static_cast<uint32_t>(Index), !mNeighbours[Index].empty());
 
-	for (uint32_t Node : Unchecked)
+	for (const auto& [Node, OnlyBelow] : Unchecked)
 	{
 		const lcVector3 Margin(lcStepTouchDistance, lcStepTouchDistance, lcStepTouchDistance);
 		size_t TouchingCount = 0;
 
-		mGrid->ForEachBox({ mNodes[Node].Box.Min - Margin, mNodes[Node].Box.Max + Margin }, [this, Node, &TouchingCount](size_t Other)
+		mGrid->ForEachBox({ mNodes[Node].Box.Min - Margin, mNodes[Node].Box.Max + Margin }, [this, Node = Node, OnlyBelow = OnlyBelow, &TouchingCount](size_t Other)
 		{
 			CheckTime();
 
-			if (Other == Node)
+			if (Other == Node || (OnlyBelow && !IsBelow(mNodes[Other].Box, mNodes[Node].Box)))
 				return true;
 
 			TouchingCount++;

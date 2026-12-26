@@ -10,6 +10,7 @@ replaces all steps of the model as one undo step. The positions of the pieces do
 - From the bottom to the top. A piece is added when it stands on the lowest level or is connected to a piece that is already there, so only groups that nothing holds begin in the air.
 - Parts of the model that aren't connected are built one after the other, the largest first, but not before the ones below it.
 - Equal pieces go together, and pieces near the last step come first. *Pieces per step* limits the size of a step, and not more than two pieces are stacked in one.
+- If the parts library doesn't say how a part is connected, or only knows its studs, LeoCAD counts it as held by the pieces that it touches, or by the ones below it.
 - A submodel is one piece. Open it to suggest steps for it. Use submodels for parts that a person would build on their own, such as a door or a vehicle: LeoCAD doesn't find them by itself.
 
 The report has two numbers, also for the steps that the model has now:

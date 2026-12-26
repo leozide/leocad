@@ -14,6 +14,7 @@ private slots:
 	void SuggestStepsGroups();
 	void SuggestStepsLooseParts();
 	void SuggestStepsWithoutData();
+	void SuggestStepsOnlyStuds();
 	void SuggestStepsThinParts();
 	void SuggestStepsSubmodels();
 	void SuggestStepsWithoutConnections();

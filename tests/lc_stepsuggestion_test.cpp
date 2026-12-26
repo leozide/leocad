@@ -166,6 +166,31 @@ void lcStepSuggestionTests::SuggestStepsWithoutData()
 	QVERIFY2(lcGetSuggestedSteps(*Result.value()).contains("1 | 2 | 0"), qPrintable(lcGetSuggestedSteps(*Result.value())));
 }
 
+// The data of some parts only has their studs. Nothing is known about how they are held, so they stand on the pieces that they touch.
+void lcStepSuggestionTests::SuggestStepsOnlyStuds()
+{
+	const QByteArray Box("4 16 -10 0 -10 10 0 -10 10 24 10 -10 24 10\n4 16 -10 24 -10 10 24 -10 10 0 10 -10 0 10\n");
+	const QByteArray Stud("0 !LDCAD SNAP_CYL [gender=M] [caps=one] [secs=R 6 4]\n");
+	const QByteArray Receiver("0 !LDCAD SNAP_CYL [gender=F] [caps=one] [secs=S 6 4] [pos=0 24 0]\n");
+
+	lcTestLibrary Library;
+	QVERIFY(Library.Load({ { "parts/brick.dat", "0 Brick\n" + Box }, { "parts/wing.dat", "0 Wing\n" + Box } }, { { "parts/brick.dat", Stud + Receiver }, { "parts/wing.dat", Stud } }));
+
+	Project WingProject;
+	QTemporaryDir Directory;
+	QFile File(Directory.filePath("wing.ldr"));
+	QVERIFY(File.open(QIODevice::WriteOnly));
+	File.write(lcSuggestLine(4, "brick.dat", 0, -48, 0) + lcSuggestLine(4, "wing.dat", 0, -24, 0) + lcSuggestLine(4, "brick.dat", 0, 0, 0) + lcSuggestLine(4, "brick.dat", 0, 24, 0));
+	File.close();
+	QVERIFY(WingProject.Load(File.fileName()));
+
+	const lcResult<std::unique_ptr<lcStepSuggestion>> Result = lcStepSuggestion::Create(WingProject.GetModels()[0].get(), lcMakeStepOptions(1));
+	QVERIFY2(Result, Result ? "" : qPrintable(Result.error()));
+	QCOMPARE(lcGetSuggestedSteps(*Result.value()), QString("3 | 2 | 1 | 0"));
+	QCOMPARE(Result.value()->GetReport().Floating, std::vector<uint32_t>());
+	QCOMPARE(Result.value()->GetUncheckedCount(), size_t(1));
+}
+
 // Two thin pieces in the same place could each be below the other one.
 void lcStepSuggestionTests::SuggestStepsThinParts()
 {

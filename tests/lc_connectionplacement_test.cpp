@@ -1274,11 +1274,9 @@ void lcConnectionPlacementTests::PivotToConnection()
 	const QString Before = Test.GetLDraw();
 
 	// The rotate tool turns the piece around the hinge.
-	Test.Window->SetRelativeTransform(false);
 	lcSelectPivotPieces(Model, { 1 }, 1);
 	QCOMPARE(Model->SetSelectedPiecesPivotToConnection(), size_t(1));
 	QVERIFY(lcIsPivotAt(Piece, Hinge, Axis));
-	QVERIFY(Test.Window->GetRelativeTransform());
 
 	Model->RotateSelectedObjects(lcVector3(0.0f, 0.0f, 90.0f), lcModelTransformFlag::Relative | lcModelTransformFlag::Checkpoint, lcModelHistoryEditMerge::None);
 	QVERIFY(lcIsPivotAt(Piece, Hinge, Axis));
@@ -1293,13 +1291,11 @@ void lcConnectionPlacementTests::PivotToConnection()
 	QCOMPARE(Test.GetLDraw(), Before);
 
 	// Something that turns with the piece doesn't have to be connected itself, or have the focus.
-	Test.Window->SetSeparateTransform(true);
 	lcSelectPivotPieces(Model, { 0, 2 }, -1);
 	QCOMPARE(Model->SetSelectedPiecesPivotToConnection(), size_t(1));
 	QVERIFY(Model->GetPieces()[0]->IsFocused());
 	QVERIFY(Model->GetPieces()[2]->IsSelected());
 	QVERIFY(lcIsPivotAt(Model->GetPieces()[0].get(), Hinge, Axis));
-	QVERIFY(!Test.Window->GetSeparateTransform());
 
 	lcSelectPivotPieces(Model, { 0, 2 }, 2);
 	QCOMPARE(Model->SetSelectedPiecesPivotToConnection(), size_t(1));
@@ -1382,6 +1378,87 @@ void lcConnectionPlacementTests::PivotToConnectionNone()
 	QVERIFY(Test.SetPieces(gPivotModel));
 	lcSelectPivotPieces(Model, { 0, 1, 2 }, 0);
 	QCOMPARE(Model->SetSelectedPiecesPivotToConnection(), size_t(0));
+}
+
+void lcConnectionPlacementTests::PivotToConnectionOptions_data()
+{
+	QTest::addColumn<bool>("Relative");
+	QTest::addColumn<bool>("Separate");
+
+	QTest::newRow("relative together") << true << false;
+	QTest::newRow("relative separate") << true << true;
+	QTest::newRow("absolute together") << false << false;
+	QTest::newRow("absolute separate") << false << true;
+}
+
+// The options for transforms belong to the user. The hinge turns with all of them, until the user changes them or selects something else.
+void lcConnectionPlacementTests::PivotToConnectionOptions()
+{
+	QFETCH(bool, Relative);
+	QFETCH(bool, Separate);
+
+	lcPlacementTestWindow Test;
+	QVERIFY(Test.LoadParts(gPivotModel, 4));
+
+	lcModel* const Model = Test.GetModel();
+	const lcPiece* const Other = Model->GetPieces()[1].get();
+	const lcVector3 Angles(0.0f, 0.0f, 45.0f);
+
+	const auto HasOptions = [&Test, Relative, Separate]()
+	{
+		return Test.Window->GetRelativeTransform() == Relative && Test.Window->GetSeparateTransform() == Separate &&
+			Test.Window->mActions[Relative ? LC_EDIT_TRANSFORM_RELATIVE : LC_EDIT_TRANSFORM_ABSOLUTE]->isChecked() && Test.Window->mActions[Separate ? LC_EDIT_TRANSFORM_SEPARATELY : LC_EDIT_TRANSFORM_TOGETHER]->isChecked();
+	};
+
+	const auto IsConnected = [Model, Other]()
+	{
+		return lcConnectionPlacement::GetAxes(*Model, { Other }).size() == 1 && lcConnectionPlacement::GetAxes(*Model, { Model->GetPieces()[0].get() }).size() == 3;
+	};
+
+	Test.Window->SetRelativeTransform(Relative);
+	Test.Window->SetSeparateTransform(Separate);
+	const QString Before = Test.GetLDraw();
+
+	lcSelectPivotPieces(Model, { 0, 2 }, 0);
+	Test.Window->mActions[LC_PIECE_PIVOT_TO_CONNECTION]->trigger();
+	QVERIFY(HasOptions());
+	QCOMPARE(Test.Window->statusBar()->currentMessage().contains("turn together"), !Relative || Separate);
+	Model->RotateSelectedObjects(Angles, lcModelTransformFlag::Relative | lcModelTransformFlag::Checkpoint, lcModelHistoryEditMerge::None);
+	QVERIFY(IsConnected());
+	QVERIFY(Test.GetLDraw() != Before);
+	QVERIFY(HasOptions());
+
+	// The same after undo and redo of both changes.
+	for (int Count = 0; Count < 2; Count++)
+		Model->UndoAction();
+
+	QVERIFY(HasOptions());
+	QCOMPARE(Test.GetLDraw(), Before);
+	QVERIFY(!Model->UsesConnectionPivot());
+
+	Model->RedoAction();
+	QVERIFY(Model->UsesConnectionPivot());
+	Model->RotateSelectedObjects(Angles, lcModelTransformFlag::Relative, lcModelHistoryEditMerge::None);
+	QVERIFY(IsConnected());
+
+	// Another piece turns as the options say.
+	lcSelectPivotPieces(Model, { 1 }, 1);
+	QVERIFY(!Model->UsesConnectionPivot());
+	QCOMPARE(Model->IsTransformRelative(), Relative);
+	QCOMPARE(Model->IsTransformSeparate(), Separate);
+	lcSelectPivotPieces(Model, { 0, 2 }, 0);
+	QVERIFY(Model->UsesConnectionPivot());
+
+	// The user can still change the options.
+	Test.Window->mActions[Separate ? LC_EDIT_TRANSFORM_SEPARATELY : LC_EDIT_TRANSFORM_TOGETHER]->trigger();
+	QVERIFY(HasOptions());
+	QVERIFY(!Model->UsesConnectionPivot());
+
+	QCOMPARE(Model->SetSelectedPiecesPivotToConnection(), size_t(1));
+	QVERIFY(Model->UsesConnectionPivot());
+	Model->ResetSelectedPiecesPivotPoint();
+	QVERIFY(!Model->UsesConnectionPivot());
+	QVERIFY(HasOptions());
 }
 
 void lcConnectionPlacementTests::PlacementInsertJoint()

@@ -390,6 +390,13 @@ public:
 	// Returns the number of connections with different axes.
 	size_t SetSelectedPiecesPivotToConnection();
 	void ShowSelectedPiecesPivotToConnection();
+
+	// The tools always use the pivot point at a connection, and turn all selected pieces around it, no matter what the options for transforms are.
+	// This ends when another piece gets the focus, the pivot point is reset, or the user changes these options.
+	bool UsesConnectionPivot() const;
+	void ClearConnectionPivot();
+	bool IsTransformRelative() const;
+	bool IsTransformSeparate() const;
 	void RemoveSelectedObjectsKeyFrames();
 	void InsertControlPoint();
 	void RemoveFocusedControlPoint();
@@ -681,6 +688,7 @@ protected:
 	bool mMouseToolMovePositionValid = false;
 	bool mMouseToolMoveUsesFocus = false;
 	bool mMouseToolFirstMove;
+	std::optional<lcObjectId> mConnectionPivotPiece;
 	std::vector<lcPreviewInsertPieceInfo> mPreviewInsertPieceInfo;
 
 	lcPieceList mPieces;

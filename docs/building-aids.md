@@ -39,8 +39,10 @@ other half of the joint. Studs and other connections next to the mouse are used 
    22.5 degrees apart.
 
 If the selection is connected at more than one place it can't turn on its own, and the status bar says so. Select more pieces, or repeat the command to use the
-next place. Studs are the last ones. The command turns on *Relative Transforms*, because the tools only use the pivot point with it, and turns off *Separate Transforms*
-for more than one piece. *Reset Pivot Point* moves the pivot point back to the origin of the piece.
+next place. Studs are the last ones.
+
+The tools use this pivot point with any of the transform options, which stay as they are: the selected pieces always move and turn together, along the axes of the connection. This ends when
+another piece gets the focus, or when you change *Relative Transforms* or *Separate Transforms*. *Reset Pivot Point* moves the pivot point back to the origin of the piece.
 
 MCP clients can connect pieces with `attach`, see [mcp.md](mcp.md#connecting-pieces). It uses the same data and the same rules.
 

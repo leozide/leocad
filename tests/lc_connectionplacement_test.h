@@ -35,5 +35,7 @@ private slots:
 	void PivotToConnectionOrder();
 	void PivotToConnectionBall();
 	void PivotToConnectionNone();
+	void PivotToConnectionOptions_data();
+	void PivotToConnectionOptions();
 	void PlacementLibrary();
 };

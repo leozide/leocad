@@ -3128,7 +3128,7 @@ lcVector3 lcModel::SnapRotation(const lcVector3& Angles) const
 
 lcMatrix33 lcModel::GetRelativeRotation() const
 {
-	if (gMainWindow->GetRelativeTransform())
+	if (IsTransformRelative())
 	{
 		const lcObject* Focus = GetFocusObject();
 
@@ -3632,13 +3632,36 @@ size_t lcModel::SetSelectedPiecesPivotToConnection()
 	EndEditHistory();
 	EndHistorySequence(tr("Pivot Point to Connection"));
 
-	// The tools use the pivot point with these settings, and turn all selected pieces around it.
-	gMainWindow->SetRelativeTransform(true);
+	mConnectionPivotPiece = FocusPiece->GetId();
 
-	if (Pieces.size() > 1)
-		gMainWindow->SetSeparateTransform(false);
+	UpdateAllViews();
 
 	return Axes.size();
+}
+
+bool lcModel::UsesConnectionPivot() const
+{
+	if (!mConnectionPivotPiece)
+		return false;
+
+	const lcPiece* const Piece = mPieces.Find(static_cast<uint32_t>(*mConnectionPivotPiece));
+
+	return Piece && Piece->IsFocused(LC_PIECE_SECTION_POSITION) && Piece->HasPivotPoint();
+}
+
+void lcModel::ClearConnectionPivot()
+{
+	mConnectionPivotPiece.reset();
+}
+
+bool lcModel::IsTransformRelative() const
+{
+	return gMainWindow->GetRelativeTransform() || UsesConnectionPivot();
+}
+
+bool lcModel::IsTransformSeparate() const
+{
+	return gMainWindow->GetSeparateTransform() && !UsesConnectionPivot();
 }
 
 void lcModel::ShowSelectedPiecesPivotToConnection()
@@ -3646,9 +3669,21 @@ void lcModel::ShowSelectedPiecesPivotToConnection()
 	const size_t AxisCount = SetSelectedPiecesPivotToConnection();
 
 	if (!AxisCount)
+	{
 		QMessageBox::information(gMainWindow, tr("Pivot Point to Connection"), tr("The selected pieces are not connected to any other piece."));
-	else if (AxisCount > 1)
-		gMainWindow->ShowMessage(tr("The selected pieces are connected at %n places, so they can't turn on their own. Also select the pieces that turn with them, or repeat the command to use the next place.", nullptr, static_cast<int>(AxisCount)));
+		return;
+	}
+
+	QStringList Messages;
+
+	if (AxisCount > 1)
+		Messages.append(tr("The selected pieces are connected at %n places, so they can't turn on their own. Also select the pieces that turn with them, or repeat the command to use the next place.", nullptr, static_cast<int>(AxisCount)));
+
+	if (!gMainWindow->GetRelativeTransform() || gMainWindow->GetSeparateTransform())
+		Messages.append(tr("The selected pieces turn together around the pivot point until you select something else, reset the pivot point or change the transform options."));
+
+	if (!Messages.isEmpty())
+		gMainWindow->ShowMessage(Messages.join(QLatin1Char(' ')));
 }
 
 void lcModel::RemoveSelectedObjectsKeyFrames()
@@ -4492,11 +4527,13 @@ void lcModel::MoveSelectedObjects(const lcVector3& PieceDistance, const lcVector
 		}
 		else
 		{
+			const bool Separate = IsTransformSeparate();
+
 			for (const std::unique_ptr<lcPiece>& Piece : mPieces)
 			{
 				if (Piece->IsSelected())
 				{
-					if (gMainWindow->GetSeparateTransform())
+					if (Separate)
 						TransformedPieceDistance = lcMul(PieceDistance, Piece->GetRelativeRotation());
 
 					Piece->MoveSelected(mCurrentStep, gMainWindow->GetAddKeys(), TransformedPieceDistance);
@@ -4604,7 +4641,7 @@ void lcModel::RotateSelectedObjects(const lcMatrix33& InputRotationMatrix, lcMod
 		Q_UNUSED(SelectionFlags);
 		Q_UNUSED(Focus);
 
-		if (!gMainWindow->GetSeparateTransform())
+		if (!IsTransformSeparate())
 		{
 			lcVector3 Center;
 			lcMatrix33 RelativeRotation;
@@ -5118,7 +5155,7 @@ void lcModel::GetSubModels(std::set<lcModel*>& SubModels) const
 
 bool lcModel::GetMoveRotateTransform(lcVector3& Center, lcMatrix33& RelativeRotation) const
 {
-	const bool Relative = gMainWindow->GetRelativeTransform();
+	const bool Relative = IsTransformRelative();
 	int NumSelected = 0;
 
 	Center = lcVector3(0.0f, 0.0f, 0.0f);

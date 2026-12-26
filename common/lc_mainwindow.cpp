@@ -2259,10 +2259,23 @@ void lcMainWindow::SetAngleSnapIndex(int Index)
 	UpdateSnap();
 }
 
+// The user chose another way to use the pivot point than the one of Pivot Point to Connection.
+static void lcClearConnectionPivots()
+{
+	const Project* const CurrentProject = lcGetActiveProject();
+
+	if (!CurrentProject)
+		return;
+
+	for (const std::unique_ptr<lcModel>& Model : CurrentProject->GetModels())
+		Model->ClearConnectionPivot();
+}
+
 void lcMainWindow::SetRelativeTransform(bool RelativeTransform)
 {
 	mRelativeTransform = RelativeTransform;
 
+	lcClearConnectionPivots();
 	UpdateLockSnap();
 	lcView::UpdateAllViews();
 }
@@ -2271,6 +2284,7 @@ void lcMainWindow::SetSeparateTransform(bool SelectionTransform)
 {
 	mLocalTransform = SelectionTransform;
 
+	lcClearConnectionPivots();
 	UpdateLockSnap();
 }
 

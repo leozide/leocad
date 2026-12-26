@@ -592,7 +592,7 @@ lcVector3 lcView::GetMoveDirection(const lcVector3& Direction, bool Relative) co
 
 	// Separate transforms always use each piece's axes. Use the focused piece
 	// as the reference for the shared keyboard direction.
-	if (Relative && gMainWindow->GetSeparateTransform())
+	if (Relative && GetActiveModel()->IsTransformSeparate())
 	{
 		lcObject* Focus = GetActiveModel()->GetFocusObject();
 

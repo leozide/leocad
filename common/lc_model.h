@@ -582,6 +582,9 @@ protected:
 	void ApplyMoveTool(const lcVector3& Distance, const lcVector3& PieceDistance, bool AllowRelative, bool AlternateButtonDrag);
 	lcResult<QImage> RenderStepImageWithReadyAssets(bool Zoom, int Width, int Height, lcStep Step, lcCamera* OutputCamera, const lcBackgroundOptions& Background, std::optional<bool> DrawEdgeLines, bool Simplify, bool* Simplified);
 
+	// Puts a copy behind each piece and copies their groups. Returns the copies in the order of the pieces.
+	std::vector<lcPiece*> CopyPieces(const std::vector<lcPiece*>& SourcePieces);
+
 	void DeleteModel();
 	lcPieceDataRef AcquireInsertPieceData(lcPieceData* PieceData) const;
 

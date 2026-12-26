@@ -1373,20 +1373,14 @@ lcResult<void> lcModel::Paste(bool PasteToCurrentStep)
 	return lcResult<void>();
 }
 
-void lcModel::DuplicateSelectedPieces()
+std::vector<lcPiece*> lcModel::CopyPieces(const std::vector<lcPiece*>& SourcePieces)
 {
-	if (!AnyPiecesSelected())
-	{
-		QMessageBox::information(gMainWindow, tr("Duplicate Pieces"), tr("No pieces selected."));
-		return;
-	}
-
-	BeginHistorySequence();
-	BeginEditHistory();
-
-	std::vector<lcObject*> NewPieces;
-	lcPiece* Focus = nullptr;
+	std::unordered_map<const lcPiece*, size_t> SourceIndices;
+	std::vector<lcPiece*> Copies(SourcePieces.size());
 	std::map<lcGroup*, lcGroup*> GroupMap;
+
+	for (size_t Index = 0; Index < SourcePieces.size(); Index++)
+		SourceIndices.emplace(SourcePieces[Index], Index);
 
 	std::function<lcGroup*(lcGroup*)> GetNewGroup = [this, &GroupMap, &GetNewGroup](lcGroup* Group)
 	{
@@ -1418,7 +1412,7 @@ void lcModel::DuplicateSelectedPieces()
 	};
 
 	// Each copy goes behind its original.
-	mPieces.Modify([this, &NewPieces, &Focus, &GetNewGroup](std::vector<std::unique_ptr<lcPiece>>& Pieces)
+	mPieces.Modify([this, &SourceIndices, &Copies, &GetNewGroup](std::vector<std::unique_ptr<lcPiece>>& Pieces)
 	{
 		std::vector<std::unique_ptr<lcPiece>> OldPieces;
 
@@ -1431,15 +1425,14 @@ void lcModel::DuplicateSelectedPieces()
 
 			Pieces.emplace_back(std::move(OldPiece));
 
-			if (!Piece->IsSelected())
+			const auto Source = SourceIndices.find(Piece);
+
+			if (Source == SourceIndices.end())
 				continue;
 
 			lcPiece* NewPiece = new lcPiece(*Piece);
 			NewPiece->UpdatePosition(mCurrentStep);
-			NewPieces.emplace_back(NewPiece);
-
-			if (Piece->IsFocused())
-				Focus = NewPiece;
+			Copies[Source->second] = NewPiece;
 
 			Pieces.emplace_back(NewPiece);
 
@@ -1448,6 +1441,34 @@ void lcModel::DuplicateSelectedPieces()
 				NewPiece->SetGroup(GetNewGroup(Group));
 		}
 	});
+
+	return Copies;
+}
+
+void lcModel::DuplicateSelectedPieces()
+{
+	if (!AnyPiecesSelected())
+	{
+		QMessageBox::information(gMainWindow, tr("Duplicate Pieces"), tr("No pieces selected."));
+		return;
+	}
+
+	BeginHistorySequence();
+	BeginEditHistory();
+
+	std::vector<lcPiece*> Pieces;
+	lcPiece* Focus = nullptr;
+
+	for (const std::unique_ptr<lcPiece>& Piece : mPieces)
+		if (Piece->IsSelected())
+			Pieces.push_back(Piece.get());
+
+	const std::vector<lcPiece*> Copies = CopyPieces(Pieces);
+	const std::vector<lcObject*> NewPieces(Copies.begin(), Copies.end());
+
+	for (size_t Index = 0; Index < Pieces.size(); Index++)
+		if (Pieces[Index]->IsFocused())
+			Focus = Copies[Index];
 
 	EndEditHistory();
 

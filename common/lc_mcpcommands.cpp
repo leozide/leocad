@@ -251,7 +251,7 @@ lcMcpCommands::lcMcpCommands()
 		"Connect a piece to another one: LeoCAD computes the position and rotation so that a connector of the piece meets one of the target. Better than computing coordinates for edit_model, above all for hinges, clips, balls, pins and parts that are turned. "
 		"Adds a new part {part, color, to}, or moves a piece that is already in the model {piece, to}, without the rest of its group. Pieces that were connected to a moved piece stay behind and are listed as disconnected, use with_connected to move them too. "
 		"Without connector, to_connector and type it puts the piece on top of the target, studs up, where it has the most connections. Name the connectors by index from list_connectors or by a point next to them, or use type to connect by the hinge instead of a stud. "
-		"It never uses connectors that are taken, and never a place where the piece overlaps others: if there is no other place nothing changes and the error says why. "
+		"It never uses connectors that are taken, and never a place where the piece overlaps others, which also finds a hinge that is turned too far: if there is no other place nothing changes and the error says why. "
 		"If several places are possible it uses the best one: next to the given points, then on top of the target, then with most connections, then turned as little as possible (a new part starts with the direction of the target). The result lists up to 5 others as alternatives. "
 		"A call is a single undo step. To turn a hinge later, use edit_model with rotate, the axis and position of the connector as axis and center, and all pieces on that side of the hinge.",
 		lcMcpMakeSchema(QJsonObject{
@@ -267,6 +267,7 @@ lcMcpCommands::lcMcpCommands()
 			{ "angle", QJsonObject{ { "type", "number" }, { "description", "Turn the piece by this angle in degrees around the axis of the connector of the target, from its current direction or from the direction of the target for a new part. Follows the right-hand rule like edit_model. Default: the best direction." } } },
 			{ "seat", QJsonObject{ { "type", "integer" }, { "minimum", 0 }, { "maximum", LC_MCP_CONNECTORS_MAX_LIMIT }, { "description", "Use another place, 0 is the best one and seat_count in the result of the same call says how many there are. Default: 0." } } },
 			{ "with_connected", Describe(BooleanProperty, "With piece: also move everything that hangs on it, which are all pieces that are connected to it and not to the target in another way. Default: false.") },
+			{ "allow_overlap", Describe(BooleanProperty, "Also place the piece if it's inside of other pieces everywhere, such as a hinge that is folded too far. Default: false.") },
 			{ "dry_run", Describe(BooleanProperty, "Only return the places, without a change. Default: false.") }
 		}, QJsonArray{ "to" }),
 		true, false, &lcMcpCommands::Attach });

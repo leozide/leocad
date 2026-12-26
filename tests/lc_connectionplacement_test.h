@@ -34,6 +34,7 @@ private slots:
 	void McpAttachMove();
 	void McpAttachConnected();
 	void McpAttachConnectedHinge();
+	void McpAttachFolded();
 	void CheckStackedShapes();
 	void McpAttachErrors();
 	void McpAttachWithoutData();
@@ -46,4 +47,5 @@ private slots:
 	void PivotToConnectionOptions_data();
 	void PivotToConnectionOptions();
 	void PlacementLibrary();
+	void JointLibrary();
 };

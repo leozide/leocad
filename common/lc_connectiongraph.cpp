@@ -87,11 +87,12 @@ std::pair<const lcConnectionGraph::lcShape*, const lcConnectionGraph::lcShape*> 
 	return { mShapes.data() + (Range.first - mShapes.begin()), mShapes.data() + (Range.second - mShapes.begin()) };
 }
 
-bool lcConnectionGraph::HasMate(const std::vector<lcConnectionSet::lcPoint>& First, const lcMatrix44& FirstTransform,
-	const std::vector<lcConnectionSet::lcPoint>& Second, const lcMatrix44& SecondTransform)
+template<typename Function>
+void lcConnectionGraph::ForEachMate(const std::vector<lcConnectionSet::lcPoint>& First, const lcMatrix44& FirstTransform, const std::vector<lcConnectionSet::lcPoint>& Second, const lcMatrix44& SecondTransform,
+	Function Callback)
 {
 	if (First.empty() || Second.empty())
-		return false;
+		return;
 
 	std::vector<lcVector3> SecondPositions;
 
@@ -112,22 +113,35 @@ bool lcConnectionGraph::HasMate(const std::vector<lcConnectionSet::lcPoint>& Fir
 			if (lcLengthSquared(SecondPositions[Index] - Position) > Distance * Distance)
 				continue;
 
-			if (lcConnectionSeating::AreMated(*FirstPoint.Connection, FirstTransform, *Second[Index].Connection, SecondTransform))
-				return true;
+			if (lcConnectionSeating::AreMated(*FirstPoint.Connection, FirstTransform, *Second[Index].Connection, SecondTransform) && !Callback(*FirstPoint.Connection, *Second[Index].Connection))
+				return;
 		}
 	}
-
-	return false;
 }
 
-lcConnectionMateType lcConnectionGraph::GetMateType(const lcShape& First, const lcShape& Second, bool OnlyOther) const
+bool lcConnectionGraph::HasMate(const std::vector<lcConnectionSet::lcPoint>& First, const lcMatrix44& FirstTransform,
+	const std::vector<lcConnectionSet::lcPoint>& Second, const lcMatrix44& SecondTransform)
+{
+	bool Found = false;
+
+	ForEachMate(First, FirstTransform, Second, SecondTransform, [&Found](const lcConnection&, const lcConnection&)
+	{
+		Found = true;
+
+		return false;
+	});
+
+	return Found;
+}
+
+lcConnectionMateType lcConnectionGraph::GetMateType(const lcShape& First, const lcShape& Second) const
 {
 	const lcConnectionSet& FirstSet = GetConnectionSet(First.Connections);
 	const lcConnectionSet& SecondSet = GetConnectionSet(Second.Connections);
 	const lcMatrix44& FirstTransform = *First.Transform;
 	const lcMatrix44& SecondTransform = *Second.Transform;
 
-	if (!OnlyOther && (HasMate(FirstSet.Studs, FirstTransform, SecondSet.Receivers, SecondTransform) || HasMate(FirstSet.Receivers, FirstTransform, SecondSet.Studs, SecondTransform)))
+	if (HasMate(FirstSet.Studs, FirstTransform, SecondSet.Receivers, SecondTransform) || HasMate(FirstSet.Receivers, FirstTransform, SecondSet.Studs, SecondTransform))
 		return lcConnectionMateType::Stud;
 
 	if (HasMate(FirstSet.Others, FirstTransform, SecondSet.Others, SecondTransform) ||
@@ -156,15 +170,64 @@ std::vector<uint32_t> lcConnectionGraph::GetNeighbours(uint32_t Node) const
 	return Neighbours;
 }
 
-bool lcConnectionGraph::HasOtherMate(uint32_t First, uint32_t Second) const
+float lcConnectionGraph::GetRadius(const lcConnection& Connection)
 {
+	if (const lcCylinderConnection* Cylinder = std::get_if<lcCylinderConnection>(&Connection.Shape))
+	{
+		float Radius = 0.0f;
+
+		for (const lcCylinderConnection::Section& Section : Cylinder->Sections)
+			Radius = std::max(Radius, Section.Radius);
+
+		return Radius * Connection.Scale.x;
+	}
+
+	if (const lcFingersConnection* Fingers = std::get_if<lcFingersConnection>(&Connection.Shape))
+		return Fingers->Radius * Connection.Scale.x;
+
+	if (const lcClipConnection* Clip = std::get_if<lcClipConnection>(&Connection.Shape))
+		return Clip->Radius * Connection.Scale.x;
+
+	return std::get<lcGenericConnection>(Connection.Shape).GetScaledDimensions(Connection.Scale).x;
+}
+
+std::vector<lcConnectionJoint> lcConnectionGraph::GetJoints(uint32_t First, uint32_t Second) const
+{
+	using lcPoints = std::vector<lcConnectionSet::lcPoint>;
+
 	const auto [FirstBegin, FirstEnd] = GetShapes(First);
 	const auto [SecondBegin, SecondEnd] = GetShapes(Second);
+	std::vector<lcConnectionJoint> Joints;
 
 	for (const lcShape* FirstShape = FirstBegin; FirstShape != FirstEnd; FirstShape++)
+	{
 		for (const lcShape* SecondShape = SecondBegin; SecondShape != SecondEnd; SecondShape++)
-			if (GetMateType(*FirstShape, *SecondShape, true) != lcConnectionMateType::None)
-				return true;
+		{
+			const lcConnectionSet& FirstSet = GetConnectionSet(FirstShape->Connections);
+			const lcConnectionSet& SecondSet = GetConnectionSet(SecondShape->Connections);
+			const lcMatrix44& FirstTransform = *FirstShape->Transform;
 
-	return false;
+			const auto AddJoint = [&FirstTransform, &Joints](const lcConnection& FirstConnection, const lcConnection& SecondConnection)
+			{
+				const lcMatrix44 Frame = lcMul(FirstConnection.Frame, FirstTransform);
+				const lcGenericConnection* Generic = std::get_if<lcGenericConnection>(&FirstConnection.Shape);
+
+				Joints.push_back({ Frame.GetTranslation(), lcNormalize(lcVector3(Frame[2])), std::max(GetRadius(FirstConnection), GetRadius(SecondConnection)),
+					Generic && Generic->BoundsShape == lcGenericConnection::Bounds::Sphere });
+
+				return true;
+			};
+
+			const std::pair<const lcPoints*, const lcPoints*> Pairs[] =
+			{
+				{ &FirstSet.Others, &SecondSet.Others }, { &FirstSet.Others, &SecondSet.Studs }, { &FirstSet.Others, &SecondSet.Receivers },
+				{ &FirstSet.Studs, &SecondSet.Others }, { &FirstSet.Receivers, &SecondSet.Others }
+			};
+
+			for (const std::pair<const lcPoints*, const lcPoints*>& Pair : Pairs)
+				ForEachMate(*Pair.first, FirstTransform, *Pair.second, *SecondShape->Transform, AddJoint);
+		}
+	}
+
+	return Joints;
 }

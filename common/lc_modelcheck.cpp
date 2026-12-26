@@ -15,6 +15,8 @@ constexpr float lcModelCheckGroundTolerance = 1.0f;
 constexpr float lcModelCheckFaceTolerance = 1.25f;   // Tiles have a groove on their lower edge.
 constexpr float lcModelCheckMinCoverage = 0.85f;     // Part of the sides that has to be closed to treat a part as a box.
 constexpr float lcModelCheckStudRadius = 6.1f;
+constexpr float lcModelCheckJointMargin = 5.0f;      // Around a joint, where two parts are allowed to be inside of each other.
+constexpr float lcModelCheckMinJointRadius = 10.5f;
 constexpr float lcModelCheckStudHeight = 4.5f;
 constexpr uint32_t lcModelCheckNoParent = UINT32_MAX;
 constexpr size_t lcModelCheckMaxPartOverlaps = 100;  // Of a single part with the ones after it, only parts that are in the same place have more.
@@ -578,7 +580,9 @@ void lcModelCheckSnapshot::AddGeometry(lcPartShape& Shape, const lcMesh* Mesh)
 	}
 
 	// The studs also cover a part of the top.
-	if (Shape.FillsBox)
+	const bool HasJoints = std::any_of(Shape.Connections.begin(), Shape.Connections.end(), [](const lcConnection& Connection) { return Connection.GetStudType() == lcStudType::None; });
+
+	if (Shape.FillsBox && !HasJoints)
 		return;
 
 	// Move the polygons into the part, so that they don't intersect the ones of a part that only touches it.
@@ -730,15 +734,71 @@ float lcModelCheck::GetSharedSize(const lcBoundingBox& First, const lcBoundingBo
 	return Shared;
 }
 
-// The function returns true if the parts are connected by something else than studs, and is only called if it matters.
-bool lcModelCheck::AreOverlapping(const lcPart& FirstPart, const lcPart& SecondPart, const std::function<bool()>& HasOtherMate)
+// Returns true if the bodies of two parts that are connected by a joint are inside of each other. The connection and what is around it doesn't matter,
+// because the fingers of a hinge are between each other, and a ball and a pin are larger than their holes.
+bool lcModelCheck::HasBodyOverlap(const lcPart& First, const lcPart& Second, const std::vector<lcConnectionJoint>& Joints)
+{
+	// This is the smallest distance where the hinges, clips, pins and balls of the library can be turned as far as the real parts, and don't fit into each other if they are folded.
+	const auto IsInJoint = [&Joints](const lcVector3& Point)
+	{
+		return std::any_of(Joints.begin(), Joints.end(), [&Point](const lcConnectionJoint& Joint)
+		{
+			const float Radius = std::max(Joint.Radius + lcModelCheckJointMargin, lcModelCheckMinJointRadius);
+			const lcVector3 Offset = Point - Joint.Position;
+			const float Along = Joint.IsBall ? 0.0f : lcDot(Offset, Joint.Axis);
+
+			return lcLengthSquared(Offset) - Along * Along < Radius * Radius;
+		});
+	};
+
+	const auto GetBodyTriangles = [&IsInJoint](const lcPart& Part, const lcPart& Other)
+	{
+		std::vector<std::pair<lcTriangle, lcBoundingBox>> Triangles;
+
+		for (const lcTriangle& Triangle : GetTrianglesInBox(Part, Other))
+			if (!std::all_of(std::begin(Triangle.Points), std::end(Triangle.Points), IsInJoint))
+				Triangles.emplace_back(Triangle, lcBoundingBox{ lcMin(lcMin(Triangle.Points[0], Triangle.Points[1]), Triangle.Points[2]), lcMax(lcMax(Triangle.Points[0], Triangle.Points[1]), Triangle.Points[2]) });
+
+		return Triangles;
+	};
+
+	const std::vector<std::pair<lcTriangle, lcBoundingBox>> FirstTriangles = GetBodyTriangles(First, Second);
+
+	if (FirstTriangles.empty())
+		return false;
+
+	for (const auto& [SecondTriangle, SecondBox] : GetBodyTriangles(Second, First))
+	{
+		for (const auto& [FirstTriangle, FirstBox] : FirstTriangles)
+		{
+			if (FirstBox.Min.x > SecondBox.Max.x || FirstBox.Min.y > SecondBox.Max.y || FirstBox.Min.z > SecondBox.Max.z ||
+				FirstBox.Max.x < SecondBox.Min.x || FirstBox.Max.y < SecondBox.Min.y || FirstBox.Max.z < SecondBox.Min.z)
+				continue;
+
+			for (const lcVector3& Point : lcModelCheckGetIntersections(FirstTriangle.Points, SecondTriangle.Points))
+				if (!IsInJoint(Point))
+					return true;
+
+			for (const lcVector3& Point : lcModelCheckGetIntersections(SecondTriangle.Points, FirstTriangle.Points))
+				if (!IsInJoint(Point))
+					return true;
+		}
+	}
+
+	return false;
+}
+
+// The function returns where the parts are connected by something else than studs, and is only called if it matters.
+bool lcModelCheck::AreOverlapping(const lcPart& FirstPart, const lcPart& SecondPart, const std::function<std::vector<lcConnectionJoint>()>& GetJoints)
 {
 	if (!lcOrientedBox(FirstPart.Shape->Body, FirstPart.World, -lcModelCheckOverlapTolerance).Intersects(lcOrientedBox(SecondPart.Shape->Body, SecondPart.World, -lcModelCheckOverlapTolerance)))
 		return false;
 
 	// An axle, a pin or a bar is inside of the other part.
-	if (HasOtherMate())
-		return false;
+	const std::vector<lcConnectionJoint> Joints = GetJoints();
+
+	if (!Joints.empty())
+		return HasBodyOverlap(FirstPart, SecondPart, Joints);
 
 	if (FirstPart.Shape->FillsBox && SecondPart.Shape->FillsBox)
 		return true;
@@ -798,7 +858,7 @@ void lcModelCheck::FindOverlaps(const lcBoxGrid& Grid, const lcConnectionGraph& 
 		const float Shared = GetSharedSize(Grid.GetBox(First), Grid.GetBox(Second));
 
 		// Most parts are next to each other. Boxes around the rotated ones are larger than the parts, so this is also right for them.
-		const bool Overlapping = Shared > lcModelCheckMinShared && AreOverlapping(mParts[First], mParts[Second], [&Graph, First, Second]() { return Graph.HasOtherMate(First, Second); });
+		const bool Overlapping = Shared > lcModelCheckMinShared && AreOverlapping(mParts[First], mParts[Second], [&Graph, First, Second]() { return Graph.GetJoints(First, Second); });
 
 		if (Overlapping)
 		{
@@ -973,12 +1033,12 @@ std::vector<lcObjectId> lcOverlapSearch::FindPieces(const lcMatrix44& Transform,
 			if (lcModelCheck::GetSharedSize(Box, mGrid.GetBox(Index)) <= lcModelCheckMinShared)
 				return true;
 
-			const auto HasOtherMate = [&Part, &Other]()
+			const auto GetJoints = [&Part, &Other]()
 			{
-				return lcConnectionGraph({ { &Part.Shape->Connections, &Part.World, 0 }, { &Other.Shape->Connections, &Other.World, 1 } }).HasOtherMate(0, 1);
+				return lcConnectionGraph({ { &Part.Shape->Connections, &Part.World, 0 }, { &Other.Shape->Connections, &Other.World, 1 } }).GetJoints(0, 1);
 			};
 
-			if (lcModelCheck::AreOverlapping(Part, Other, HasOtherMate))
+			if (lcModelCheck::AreOverlapping(Part, Other, GetJoints))
 				Pieces.insert(mOthers.GetPath(static_cast<uint32_t>(Index)).front());
 
 			return Pieces.size() < MaxPieces;

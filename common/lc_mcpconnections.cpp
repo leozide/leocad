@@ -389,6 +389,40 @@ static QString lcMcpAddDisconnected(const lcModel& Model, const lcSeatRequest& R
 	return QString::fromLatin1("the piece is not connected to %1 anymore. To move everything that hangs on it too, undo and repeat the call with with_connected").arg(Pieces);
 }
 
+// Returns the angle in degrees next to the one in the request where the same connectors can be used without an overlap.
+static std::optional<int> lcMcpFindFreeAngle(const lcModel& Model, lcSeatRequest Request, const lcConnectionSeat& Seat)
+{
+	constexpr int Step = 5;
+	constexpr qint64 MaxTime = 1000;
+	const float Angle = *Request.Angle * LC_RTOD;
+	QElapsedTimer Timer;
+
+	Timer.start();
+	Request.MovingConnector = Seat.MovingConnector;
+	Request.TargetConnector = Seat.TargetConnector;
+	Request.MaxSeats = 1;
+
+	for (int Offset = 1; Offset <= 180 / Step; Offset++)
+	{
+		for (const int Side : { -1, 1 })
+		{
+			const int FreeAngle = static_cast<int>(remainderf((roundf(Angle / Step) + Side * Offset) * Step, 360.0f));
+
+			if (Timer.elapsed() > MaxTime)
+				return std::nullopt;
+
+			Request.Angle = FreeAngle * LC_DTOR;
+
+			const lcSeatResult Result = lcConnectionPlacement::FindSeats(Model, Request);
+
+			if (!Result.Seats.empty() && Result.Seats.front().Overlaps.empty())
+				return FreeAngle;
+		}
+	}
+
+	return std::nullopt;
+}
+
 lcMcpToolResult lcMcpCommands::Attach(const QJsonObject& Arguments)
 {
 	const lcResult<lcModel*> ModelResult = GetModelArgument(Arguments);
@@ -516,9 +550,23 @@ lcMcpToolResult lcMcpCommands::Attach(const QJsonObject& Arguments)
 	QJsonObject Data;
 	const QString SeatText = lcMcpAddSeat(Seat, Moving, Target, Data);
 
-	if (!Seat.Overlaps.empty())
+	const bool AllowOverlap = Arguments.value(QLatin1String("allow_overlap")).toBool();
+
+	if (!Seat.Overlaps.empty() && !AllowOverlap)
+	{
+		if (Request.Angle)
+		{
+			const std::optional<int> FreeAngle = lcMcpFindFreeAngle(*Model, Request, Seat);
+
+			AlternativesText += FreeAngle ? QString::fromLatin1("The nearest angle without an overlap is %1 degrees.").arg(*FreeAngle) : QLatin1String("There is no angle without an overlap, or it takes too long to find it.");
+			AlternativesText += QLatin1Char('\n');
+		}
+
+		AlternativesText += QLatin1String("Use allow_overlap to place it anyway.\n");
+
 		return lcMcpToolResult::Error(QString::fromLatin1("The piece would overlap others in all of the %1 places where it fits%2. Nothing was changed. The first ones:\n- seat %3: %4\n%5").arg(QString::number(Result.PlaceCount),
 			Result.Complete ? QLatin1String("") : QLatin1String(" that were tried, there are more. Use connector and to_connector to choose the place"), QString::number(SeatIndex), SeatText, AlternativesText));
+	}
 
 	const bool DryRun = Arguments.value(QLatin1String("dry_run")).toBool();
 	double Id = MovesPiece ? lcMcpGetId(Request.MovingPiece) : 0.0;
@@ -576,8 +624,8 @@ lcMcpToolResult lcMcpCommands::Attach(const QJsonObject& Arguments)
 	if (MovingType == lcConnectorType::ClickFingers || TargetType == lcConnectorType::ClickFingers)
 		Warnings.append(QLatin1String("this is a click hinge. The angles where it clicks are not in the data, most of them are 22.5 degrees apart. Use the angle argument, or turn it with edit_model, to choose one of them"));
 
-	if (MovingType != lcConnectorType::Stud && MovingType != lcConnectorType::Tube)
-		Warnings.append(QLatin1String("overlaps between the two pieces are not found at this type of connection, look at a snapshot"));
+	if (!Seat.Overlaps.empty())
+		Warnings.append(QLatin1String("the piece overlaps other ones, see overlaps"));
 
 	const lcVector3 MovingPosition = lcMul31(Moving[Seat.MovingConnector].Position, Seat.Transform);
 

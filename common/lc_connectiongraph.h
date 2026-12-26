@@ -10,6 +10,15 @@ enum class lcConnectionMateType : quint8
 	Other
 };
 
+// The place where two pieces are connected by something else than studs, such as a hinge. One of them can be inside of the other one here.
+struct lcConnectionJoint
+{
+	lcVector3 Position;
+	lcVector3 Axis;
+	float Radius; // Of the connection.
+	bool IsBall;
+};
+
 // Finds which pieces are connected to each other. A piece is a node that has the connections of one or more parts at their place.
 class lcConnectionGraph
 {
@@ -42,8 +51,8 @@ public:
 		}, MaxShapesInPlace, [](size_t) {});
 	}
 
-	// Returns true if two nodes are connected by something else than studs.
-	bool HasOtherMate(uint32_t First, uint32_t Second) const;
+	// Returns where two nodes are connected by something else than studs.
+	std::vector<lcConnectionJoint> GetJoints(uint32_t First, uint32_t Second) const;
 
 protected:
 	static bool IsSamePlace(const lcShape& First, const lcShape& Second)
@@ -74,9 +83,15 @@ protected:
 	}
 
 	std::pair<const lcShape*, const lcShape*> GetShapes(uint32_t Node) const;
-	lcConnectionMateType GetMateType(const lcShape& First, const lcShape& Second, bool OnlyOther = false) const;
+	lcConnectionMateType GetMateType(const lcShape& First, const lcShape& Second) const;
 	static bool HasMate(const std::vector<lcConnectionSet::lcPoint>& First, const lcMatrix44& FirstTransform,
 		const std::vector<lcConnectionSet::lcPoint>& Second, const lcMatrix44& SecondTransform);
+	static float GetRadius(const lcConnection& Connection);
+
+	// Calls a function for each pair of connected points until it returns false.
+	template<typename Function>
+	static void ForEachMate(const std::vector<lcConnectionSet::lcPoint>& First, const lcMatrix44& FirstTransform, const std::vector<lcConnectionSet::lcPoint>& Second, const lcMatrix44& SecondTransform,
+		Function Callback);
 
 	std::vector<lcShape> mShapes;
 	std::unordered_map<const lcConnections*, lcConnectionSet> mConnectionSets;

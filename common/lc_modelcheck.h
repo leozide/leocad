@@ -1,7 +1,7 @@
 #pragma once
 
 #include "lc_boxgrid.h"
-#include "lc_connection.h"
+#include "lc_connectiongraph.h"
 
 class lcConnectionGraph;
 enum class lcObjectId : uint32_t;
@@ -29,7 +29,7 @@ public:
 		bool HasReceivers = false;
 		lcConnections Connections;
 		std::vector<lcStud> Studs;
-		std::vector<lcTriangle> Triangles; // Moved into the part by the tolerance. Empty if the part fills its box.
+		std::vector<lcTriangle> Triangles; // Moved into the part by the tolerance. Empty if the part fills its box and only has studs.
 	};
 
 	struct lcPart
@@ -163,7 +163,7 @@ Q_DECLARE_OPERATORS_FOR_FLAGS(lcPartProblems)
 //
 // Overlaps: the body of a part is the box around its geometry without the studs on it, so a stud in a receiver isn't an overlap.
 // Two parts overlap if their bodies share more than about one LDraw unit in each direction. If a part doesn't fill its box, like a slope,
-// its polygons are used instead. Parts that are inside of the hollow side of another part, and studs that are blocked by a wall, are not found.
+// its polygons are used instead. Two parts that are connected by a hinge, a pin or a ball only overlap if their polygons meet away from this joint. Parts that are inside of the hollow side of another part, and studs that are blocked by a wall, are not found.
 //
 // Hold: a part is held if connections lead from it to the ground, which is the lowest point of the model if no other level is given.
 // Parts without data for the places that studs connect to could be held by anything that they touch, this is counted separately and never guessed.
@@ -342,7 +342,8 @@ protected:
 	bool AreTouching(uint32_t First, uint32_t Second) const;
 	static lcBoundingBox GetGridBox(const lcBoundingBox& Body, const lcMatrix44& World);
 	static float GetSharedSize(const lcBoundingBox& First, const lcBoundingBox& Second);
-	static bool AreOverlapping(const lcPart& First, const lcPart& Second, const std::function<bool()>& HasOtherMate);
+	static bool AreOverlapping(const lcPart& First, const lcPart& Second, const std::function<std::vector<lcConnectionJoint>()>& GetJoints);
+	static bool HasBodyOverlap(const lcPart& First, const lcPart& Second, const std::vector<lcConnectionJoint>& Joints);
 	static std::vector<lcTriangle> GetTrianglesInBox(const lcPart& Part, const lcPart& BoxPart);
 	bool HasStudInside(uint32_t StudPart, uint32_t BodyPart) const;
 	void FindOverlaps(const lcBoxGrid& Grid, const lcConnectionGraph& Graph, lcSets& StudSets, lcSets& TouchSets);

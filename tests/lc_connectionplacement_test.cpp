@@ -1336,6 +1336,58 @@ void lcConnectionPlacementTests::McpAttachConnectedHinge()
 	QCOMPARE(Data["disconnected"].toArray(), QJsonArray());
 }
 
+// The halves of a hinge are between each other at the joint, but one of them must not be turned into the body of the other one.
+void lcConnectionPlacementTests::McpAttachFolded()
+{
+	lcPlacementTestWindow Test;
+	QVERIFY(Test.LoadParts("1 4 0 0 0 1 0 0 0 1 0 0 0 1 finger1.dat\n", 4));
+
+	const QString Before = Test.GetLDraw();
+	const QJsonValue Target = Test.GetIds()[0];
+	QJsonObject Arguments{ { "part", "finger2.dat" }, { "color", 1 }, { "to", Target }, { "type", "click_fingers" } };
+
+	for (const int Angle : { 90, 135, 180, 225, 270 })
+	{
+		Arguments["angle"] = Angle;
+
+		const lcMcpToolResult Result = Test.Call("attach", Arguments);
+		QVERIFY2(Result.Ok, qPrintable(Result.Text));
+		QCOMPARE(Test.Call("check_model").Data.toObject()["overlap_count"].toInt(), 0);
+		QCOMPARE(Result.Data.toObject()["overlaps"].toArray(), QJsonArray());
+		MCP_VERIFY(Test.Call("undo"));
+	}
+
+	Arguments["angle"] = 0;
+
+	const lcMcpToolResult Folded = Test.Call("attach", Arguments);
+	const QRegularExpressionMatch Match = QRegularExpression("nearest angle without an overlap is (-?\\d+) degrees").match(Folded.Text);
+
+	QVERIFY(!Folded.Ok);
+	QVERIFY2(Folded.Text.contains("overlap"), qPrintable(Folded.Text));
+	QVERIFY2(Folded.Text.contains("allow_overlap"), qPrintable(Folded.Text));
+	QVERIFY2(Match.hasMatch(), qPrintable(Folded.Text));
+	QCOMPARE(Test.GetLDraw(), Before);
+
+	// The angle in the error works, and is really the nearest one.
+	const int Free = Match.captured(1).toInt();
+	QVERIFY(Free && abs(Free) < 90);
+	Arguments["dry_run"] = true;
+	Arguments["angle"] = Free;
+	MCP_VERIFY(Test.Call("attach", Arguments));
+	Arguments["angle"] = Free > 0 ? Free - 5 : Free + 5;
+	MCP_ERROR(Test.Call("attach", Arguments), "overlap");
+
+	Arguments["dry_run"] = false;
+	Arguments["angle"] = 0;
+	Arguments["allow_overlap"] = true;
+
+	const lcMcpToolResult Allowed = Test.Call("attach", Arguments);
+	QVERIFY2(Allowed.Ok, qPrintable(Allowed.Text));
+	QCOMPARE(Allowed.Data.toObject()["overlaps"].toArray(), (QJsonArray{ Target }));
+	QVERIFY2(Allowed.Data.toObject()["warnings"].toArray()[1].toString().contains("overlaps"), qPrintable(Allowed.Text));
+	QCOMPARE(Test.Call("check_model").Data.toObject()["overlap_count"].toInt(), 1);
+}
+
 void lcConnectionPlacementTests::McpAttachErrors()
 {
 	lcPlacementTestWindow Test;
@@ -1420,6 +1472,35 @@ void lcConnectionPlacementTests::McpAttachWithoutData()
 	QVERIFY(!Attach.Ok);
 }
 
+static const char* const gPlacementPairs[][2] = { { "3001.dat", "3020.dat" }, { "3020.dat", "3001.dat" }, { "3003.dat", "3022.dat" }, { "3024.dat", "3003.dat" }, { "3023b.dat", "3070b.dat" }, { "3039.dat", "3022.dat" },
+	{ "3700.dat", "2780.dat" },
+	{ "32524.dat", "2780.dat" },
+	{ "3700.dat", "3705.dat" },
+	{ "32524.dat", "3705.dat" },
+	{ "3705.dat", "4019.dat" },
+	{ "3705.dat", "32064a.dat" },
+	{ "32064a.dat", "3705.dat" },
+	{ "32316.dat", "6558.dat" },
+	{ "48336.dat", "60470a.dat" },
+	{ "30374.dat", "4085c.dat" },
+	{ "30374.dat", "2555.dat" },
+	{ "44301a.dat", "44302a.dat" },
+	{ "44302a.dat", "44301a.dat" },
+	{ "60471.dat", "44301a.dat" },
+	{ "2429.dat", "2430.dat" },
+	{ "3937.dat", "3938.dat" },
+	{ "4275b.dat", "4276b.dat" },
+	{ "3831.dat", "3830.dat" },
+	{ "3680.dat", "3679.dat" },
+	{ "22890.dat", "14418.dat" },
+	{ "14418.dat", "14417.dat" },
+	{ "57909.dat", "92013.dat" },
+	{ "63082.dat", "22890.dat" },
+	{ "3184.dat", "3183a.dat" },
+	{ "60616a.dat", "60596.dat" },
+	{ "3820.dat", "30374.dat" }
+};
+
 // Needs the path of a complete library in LEOCAD_TEST_LIBRARY. Writes the place of each part to a file if there is one in LEOCAD_TEST_PLACEMENT_RESULTS,
 // so that the files from before and after a change can be compared.
 void lcConnectionPlacementTests::PlacementLibrary()
@@ -1432,38 +1513,9 @@ void lcConnectionPlacementTests::PlacementLibrary()
 	lcPlacementTestWindow Test;
 	QVERIFY(Test.LoadLibrary(QFile::decodeName(Path), QByteArray()));
 
-	const char* const Pairs[][2] = { { "3001.dat", "3020.dat" }, { "3020.dat", "3001.dat" }, { "3003.dat", "3022.dat" }, { "3024.dat", "3003.dat" }, { "3023b.dat", "3070b.dat" }, { "3039.dat", "3022.dat" },
-		{ "3700.dat", "2780.dat" },
-		{ "32524.dat", "2780.dat" },
-		{ "3700.dat", "3705.dat" },
-		{ "32524.dat", "3705.dat" },
-		{ "3705.dat", "4019.dat" },
-		{ "3705.dat", "32064a.dat" },
-		{ "32064a.dat", "3705.dat" },
-		{ "32316.dat", "6558.dat" },
-		{ "48336.dat", "60470a.dat" },
-		{ "30374.dat", "4085c.dat" },
-		{ "30374.dat", "2555.dat" },
-		{ "44301a.dat", "44302a.dat" },
-		{ "44302a.dat", "44301a.dat" },
-		{ "60471.dat", "44301a.dat" },
-		{ "2429.dat", "2430.dat" },
-		{ "3937.dat", "3938.dat" },
-		{ "4275b.dat", "4276b.dat" },
-		{ "3831.dat", "3830.dat" },
-		{ "3680.dat", "3679.dat" },
-		{ "22890.dat", "14418.dat" },
-		{ "14418.dat", "14417.dat" },
-		{ "57909.dat", "92013.dat" },
-		{ "63082.dat", "22890.dat" },
-		{ "3184.dat", "3183a.dat" },
-		{ "60616a.dat", "60596.dat" },
-		{ "3820.dat", "30374.dat" }
-	};
-
 	QStringList Lines;
 
-	for (const char* const (&Pair)[2] : Pairs)
+	for (const char* const (&Pair)[2] : gPlacementPairs)
 	{
 		QStringList PairLines;
 
@@ -1489,6 +1541,95 @@ void lcConnectionPlacementTests::PlacementLibrary()
 		QVERIFY(File.open(QIODevice::WriteOnly));
 		File.write(Lines.join('\n').toLatin1() + '\n');
 	}
+}
+
+// Real parts have to fit into each other at the angles where they are used, and not where one half is inside of the other one.
+void lcConnectionPlacementTests::JointLibrary()
+{
+	const QByteArray Path = qgetenv("LEOCAD_TEST_LIBRARY");
+
+	if (Path.isEmpty())
+		QSKIP("Set LEOCAD_TEST_LIBRARY to the path of a parts library to test real parts.");
+
+	lcPlacementTestWindow Test;
+	QVERIFY(Test.LoadLibrary(QFile::decodeName(Path), QByteArray()));
+
+	QStringList Refused;
+
+	for (const char* const (&Pair)[2] : gPlacementPairs)
+	{
+		QVERIFY(Test.SetPieces(QByteArray("1 4 0 0 0 1 0 0 0 1 0 0 0 1 ") + Pair[0] + '\n'));
+
+		const lcPiece* const Target = Test.GetModel()->GetPieces().front().get();
+		const lcPieceDataRef Part = Test.GetPart(Pair[1]);
+
+		for (const lcConnection& Connection : Target->mPieceData->GetConnections())
+		{
+			const lcConnectorType Type = lcConnectionPlacement::GetType(Connection);
+
+			if (std::none_of(Part->GetConnections().begin(), Part->GetConnections().end(), [&Connection](const lcConnection& Other) { return Other.IsCompatibleWith(Connection); }))
+				continue;
+
+			// The pin below a plate with a ball fits into the hole of a socket, but only if one of the plates is inside of the other one.
+			if (Pair[0] == QByteArray("63082.dat") && Type == lcConnectorType::BarHole)
+				continue;
+
+			const lcSeatResult Result = lcConnectionPlacement::FindSeats(*Test.GetModel(), lcMakeSeatRequest(Part, Target, Type, 1));
+
+			if (Result.Seats.empty() || !Result.Seats.front().Overlaps.empty())
+				Refused.append(QString("%1 %2 %3").arg(Pair[0], Pair[1], QString::number(static_cast<int>(Type))));
+		}
+	}
+
+	Refused.removeDuplicates();
+	QVERIFY2(Refused.empty(), qPrintable(Refused.join(", ")));
+
+	struct lcAngleTest
+	{
+		const char* Target;
+		const char* Moving;
+		lcConnectorType Type;
+		int Angle;
+		bool Fits;
+	};
+
+	const lcAngleTest Angles[] =
+	{
+		{ "3937.dat", "3938.dat", lcConnectorType::Fingers, 0, true },
+		{ "3937.dat", "3938.dat", lcConnectorType::Fingers, 45, true },
+		{ "3937.dat", "3938.dat", lcConnectorType::Fingers, 90, true },
+		{ "3937.dat", "3938.dat", lcConnectorType::Fingers, 180, false },
+		{ "3937.dat", "3938.dat", lcConnectorType::Fingers, -90, false },
+		{ "44301a.dat", "44302a.dat", lcConnectorType::ClickFingers, 90, true },
+		{ "44301a.dat", "44302a.dat", lcConnectorType::ClickFingers, 135, true },
+		{ "44301a.dat", "44302a.dat", lcConnectorType::ClickFingers, 180, true },
+		{ "44301a.dat", "44302a.dat", lcConnectorType::ClickFingers, 225, true },
+		{ "44301a.dat", "44302a.dat", lcConnectorType::ClickFingers, 270, true },
+		{ "44301a.dat", "44302a.dat", lcConnectorType::ClickFingers, 0, false },
+		{ "3831.dat", "3830.dat", lcConnectorType::PinHole, 0, true },
+		{ "3831.dat", "3830.dat", lcConnectorType::PinHole, 180, true },
+		{ "22890.dat", "14418.dat", lcConnectorType::Ball, 180, true },
+		{ "22890.dat", "14418.dat", lcConnectorType::Ball, 0, false }
+	};
+
+	QStringList Wrong;
+
+	for (const lcAngleTest& Angle : Angles)
+	{
+		QVERIFY(Test.SetPieces(QByteArray("1 4 0 0 0 1 0 0 0 1 0 0 0 1 ") + Angle.Target + '\n'));
+
+		const lcPieceDataRef Part = Test.GetPart(Angle.Moving);
+		lcSeatRequest Request = lcMakeSeatRequest(Part, Test.GetModel()->GetPieces().front().get(), Angle.Type, 1);
+
+		Request.Angle = Angle.Angle * LC_DTOR;
+
+		const lcSeatResult Result = lcConnectionPlacement::FindSeats(*Test.GetModel(), Request);
+
+		if ((!Result.Seats.empty() && Result.Seats.front().Overlaps.empty()) != Angle.Fits)
+			Wrong.append(QString("%1 %2 %3").arg(Angle.Target, Angle.Moving, QString::number(Angle.Angle)));
+	}
+
+	QVERIFY2(Wrong.empty(), qPrintable(Wrong.join(", ")));
 }
 
 void lcConnectionPlacementTests::PivotTurned()

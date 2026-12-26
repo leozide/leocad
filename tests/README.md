@@ -112,6 +112,8 @@ The first tests pin where parts snap to with the mouse, so that changes of the p
 code can be noticed. `PlacementLibrary` does it with real parts if `LEOCAD_TEST_LIBRARY`
 is the path of a parts library, and writes the place of each part to the file in
 `LEOCAD_TEST_PLACEMENT_RESULTS`, which can be compared with the one of another version.
+`JointLibrary` tests with the same library that hinges, clips, pins and balls fit into each
+other at the angles where they are used, and not if they are folded too far.
 
 `lc_pieceorder_test.cpp` is also part of the model instance integration test. It pins
 the order of the pieces in a model, in the timeline and in saved files after every

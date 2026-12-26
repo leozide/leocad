@@ -180,7 +180,7 @@ each type with their id, the submodels that lead to them and their position in t
 - **Overlaps**: the body of a part is the box around its geometry without the studs on it, so a stud inside of the part above
   isn't a mistake. Two parts overlap if their bodies share more than about 1 LDraw unit in each direction. For
   parts that don't fill their box, such as slopes and arches, the polygons are used instead. Parts that are connected by something else than
-  studs, if there is data for that, never overlap.
+  studs, if there is data for that, can be inside of each other near the joint: a hinge that is folded too far is found, but not the pin in its hole.
 - **Loose parts**: every part that reaches down to the ground is held, and so is everything that is connected to it. The ground is the
   lowest point of the model. If some parts are deeper than the level that the model stands on, set `ground` to that level.
   Loose parts are returned as groups that hold each other.
@@ -199,7 +199,7 @@ each type with their id, the submodels that lead to them and their position in t
 - If a part overlaps 100 others, the rest of its pairs is left out, because the work for thousands of parts in one place would have no end. `complete`
   is also `false` then, and `crowded_part` is one of these parts. The parts in other places are checked as always.
 - It can report parts that are fine: overlaps of clips, bars, hinges and pins that have no connection data and are inside of each other, and
-  loose parts that only such a connection holds if both parts have data for their studs.
+  loose parts that only such a connection holds if both parts have data for their studs. The two halves of some animals, and the heads of a horse and a cow on their body, overlap too.
 - Pieces that a later step hides are left out, because they are only there during building.
 - The user can see the same problems in the window with [*View > Highlight Problems*](building-aids.md#highlighting-problems).
 
@@ -239,7 +239,9 @@ How the tools use them:
   turned as little as possible. A new piece starts with the direction of the target. It only goes below the target if there is no room on top. `alternatives` has up to five others. To use one of
   them, undo and repeat the call with its number as `seat`. All numbers below `seat_count` work, which are at most 1,000 places. `dry_run` only returns the places.
 - **It never overlaps**: places where the piece would be inside of others by the rules of `check_model`, or needs a connector that is taken, are left out. If
-  nothing is left it fails, says which pieces are in the way, and changes nothing.
+  nothing is left it fails, says which pieces are in the way, and changes nothing. With `allow_overlap` it uses the best of these places and warns.
+- **Two pieces that are connected by a hinge, a clip, a pin or a ball** can be inside of each other near the joint, but not further away. So a hinge that is turned into its other half is refused,
+  and if there is an `angle` the error says which one is next to it that works.
 - `angle` turns the piece around the axis of the target's connector. An axle in an axle hole only fits every 90 degrees, and fails with other angles.
 
 To turn a hinge that is already connected, use `rotate` in `edit_model` with the axis and position from `list_connectors` as `axis` and `center`, and
@@ -247,9 +249,9 @@ all pieces on one side of the hinge as `pieces`.
 
 Limits:
 
-- Pieces that are connected by something else than studs never overlap for LeoCAD, because a pin is inside of its hole. If a hinge is folded so far that its two
-  halves are in each other nobody notices, so look at a snapshot.
-- The data has no angles where click hinges click. Most of them are 22.5 degrees apart. LeoCAD also doesn't know how far a joint can turn.
+- Within about 10 LDraw units of the axis of a joint, or 5 more than its radius, two connected pieces never overlap for LeoCAD, because a pin is inside of its hole. A hinge can be turned a little further than
+  the real one before that is noticed.
+- The data has no angles where click hinges click. Most of them are 22.5 degrees apart. LeoCAD also doesn't know how far a joint can turn, only when its halves are in each other.
 - It uses `shadow.bin`, see [Checking a model](#checking-a-model). Without this file only some studs are known, and the tools say so.
 - The search ends after about two seconds, 20,000 pairs of connectors or 1,000 places, such as on a large baseplate. The best places are tried first, and there is a warning or an error
   that says so. Name the connectors then.

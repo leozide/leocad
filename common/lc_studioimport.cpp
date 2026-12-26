@@ -203,6 +203,7 @@ lcResult<std::vector<lcStudioReader::Block>> lcStudioReader::SplitModels(const Q
 {
 	std::vector<Block> Blocks{ Block{ FirstName, QByteArray() } };
 	bool InModel = true;
+	bool HasName = false;
 	bool HasGeometry = false;
 	int ModelBegin = 0;
 
@@ -235,8 +236,10 @@ lcResult<std::vector<lcStudioReader::Block>> lcStudioReader::SplitModels(const Q
 				FinishModel(Begin);
 
 				// Comments before the first model don't belong to it.
-				if (IsFile && Blocks.size() == 1 && !HasGeometry)
+				if (IsFile && !HasName && !HasGeometry)
 					Blocks.clear();
+
+				HasName |= IsFile;
 
 				if (IsFile && Blocks.size() == LC_STUDIO_MAX_MODELS)
 					return lcUnexpected(tr("The file has more than %1 models.").arg(LC_STUDIO_MAX_MODELS));
@@ -414,7 +417,7 @@ lcStudioReader::ModelCopy* lcStudioReader::FindCopy(const QString& Name)
 			QByteArray Line;
 
 			for (int Position = 0; !PartCopy.IsShape.value() && GetLine(PartCopy.Text, Position, Line); )
-				PartCopy.IsShape = Line.size() > 1 && (Line[0] == '1' || Line[0] == '3' || Line[0] == '4') && isspace(static_cast<unsigned char>(Line[1]));
+				PartCopy.IsShape = Line.size() > 1 && (Line.at(0) == '1' || Line.at(0) == '3' || Line.at(0) == '4') && isspace(static_cast<unsigned char>(Line.at(1)));
 		}
 	}
 
@@ -569,15 +572,15 @@ lcResult<QByteArray> lcStudioReader::ConvertModel(const QByteArray& Text, bool I
 		if (++mLineCount > LC_STUDIO_MAX_LINES)
 			return lcUnexpected(tr("The file has more than %1 lines.").arg(LC_STUDIO_MAX_LINES));
 
-		if (Line[0] == '1' && ++mPieceCount > LC_STUDIO_MAX_PIECES)
+		if (Line.at(0) == '1' && ++mPieceCount > LC_STUDIO_MAX_PIECES)
 			return lcUnexpected(tr("The file has more than %1 parts.").arg(LC_STUDIO_MAX_PIECES));
 
-		if (Line[0] == '0')
+		if (Line.at(0) == '0')
 		{
 			int CommandBegin = 1;
 
 			// The library also skips other characters before a command.
-			while (CommandBegin < Line.size() && (Line[CommandBegin] <= 32 || Line[CommandBegin] >= 127))
+			while (CommandBegin < Line.size() && (Line.at(CommandBegin) <= 32 || Line.at(CommandBegin) >= 127))
 				CommandBegin++;
 
 			const QByteArray Command = Line.mid(CommandBegin, 64).simplified();
@@ -598,10 +601,10 @@ lcResult<QByteArray> lcStudioReader::ConvertModel(const QByteArray& Text, bool I
 			if (Command.startsWith("!LEOCAD MODEL ASSET_SOURCE"))
 				continue;
 		}
-		else if (Line[0] >= '1' && Line[0] <= '5')
+		else if (Line.at(0) >= '1' && Line.at(0) <= '5')
 		{
 			// Only split what is needed, the name can have spaces.
-			const int TokenCount = Line[0] == '1' ? 14 : 2;
+			const int TokenCount = Line.at(0) == '1' ? 14 : 2;
 			int Position = 0;
 			int ColorBegin = 0;
 			int ColorEnd = 0;
@@ -610,7 +613,7 @@ lcResult<QByteArray> lcStudioReader::ConvertModel(const QByteArray& Text, bool I
 			{
 				const int TokenBegin = Position;
 
-				while (Position < Line.size() && !isspace(static_cast<unsigned char>(Line[Position])))
+				while (Position < Line.size() && !isspace(static_cast<unsigned char>(Line.at(Position))))
 					Position++;
 
 				if (TokenIndex == 1)
@@ -619,7 +622,7 @@ lcResult<QByteArray> lcStudioReader::ConvertModel(const QByteArray& Text, bool I
 					ColorEnd = Position;
 				}
 
-				while (Position < Line.size() && isspace(static_cast<unsigned char>(Line[Position])))
+				while (Position < Line.size() && isspace(static_cast<unsigned char>(Line.at(Position))))
 					Position++;
 			}
 
@@ -632,7 +635,7 @@ lcResult<QByteArray> lcStudioReader::ConvertModel(const QByteArray& Text, bool I
 
 			Model += Line.left(ColorBegin) + Color;
 
-			if (Line[0] == '1' && Position < Line.size())
+			if (Line.at(0) == '1' && Position < Line.size())
 				Model += Line.mid(ColorEnd, Position - ColorEnd) + ConvertReference(Line.mid(Position)) + "\r\n";
 			else
 				Model += Line.mid(ColorEnd) + "\r\n";

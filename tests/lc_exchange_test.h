@@ -34,6 +34,7 @@ private slots:
 	void StudioDocument();
 	void StudioNames();
 	void StudioModelNames();
+	void StudioEmptyModels();
 	void StudioUnknownParts();
 	void StudioSamples();
 	void StudioCustomParts();

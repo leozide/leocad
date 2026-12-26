@@ -845,6 +845,22 @@ void lcExchangeTests::StudioModelNames()
 	QVERIFY(NoVersion.value().Report.StudioVersion.isEmpty());
 }
 
+// Models without parts stay, so that the main model is always the first one.
+void lcExchangeTests::StudioEmptyModels()
+{
+	lcExchangeTestProject Test;
+	QVERIFY(Test.Load(""));
+
+	const lcResult<lcStudioDocument> Main = lcReadStudioFiles({ { "model.ldr", "0 Comment\n0 FILE top.io\n0 Top\n0 STEP\n0 NOFILE\n0 FILE inner\n" + lcExchangeLine(4, "3001.dat") + "0 NOFILE\n0 FILE last\n0 NOFILE\n" } });
+	QVERIFY(Main);
+	QCOMPARE(lcGetStudioModels(Main.value()), QStringList({ "top.ldr", "inner.ldr", "last.ldr" }));
+	QCOMPARE(Main.value().Models[0].second, QByteArray("0 Top\r\n0 STEP\r\n"));
+
+	const lcResult<lcStudioDocument> Several = lcReadStudioFiles({ { "model.ldr", "0 FILE top.io\n0 Top\n0 FILE empty one\n0 FILE inner\n" + lcExchangeLine(4, "3001.dat") } });
+	QVERIFY(Several);
+	QCOMPARE(lcGetStudioModels(Several.value()), QStringList({ "top.ldr", "empty one.ldr", "inner.ldr" }));
+}
+
 // Printed parts have the numbers of BrickLink, and the shapes of all parts are in the file.
 void lcExchangeTests::StudioUnknownParts()
 {

@@ -10,7 +10,7 @@
 #include "lc_findreplacewidget.h"
 #include "lc_library.h"
 #include "lc_mainwindow.h"
-#include "lc_mcplarge_test.h"
+#include "lc_modelcheck_test.h"
 #include "lc_partselectionwidget.h"
 #include "lc_partselectionpopup.h"
 #include "lc_profile.h"
@@ -89,7 +89,7 @@ static bool HasConnectionPlacement(const std::optional<lcPreviewInsertPieceInfo>
 }
 
 // Qt Test also runs the inherited test functions.
-class lcModelInstanceTests : public lcMcpLargeTests
+class lcModelInstanceTests : public lcModelCheckTests
 {
 	Q_OBJECT
 

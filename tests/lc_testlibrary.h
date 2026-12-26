@@ -19,6 +19,7 @@ struct lcTestArchiveFile
 	std::optional<quint16> Method = std::nullopt;
 	std::optional<quint32> Size = std::nullopt;
 	std::optional<quint32> Crc = std::nullopt;
+	QByteArray Password = QByteArray(); // Encrypts the data if it isn't empty, the flag isn't set by itself.
 };
 
 QByteArray lcCreateTestArchiveFiles(const std::vector<lcTestArchiveFile>& Files);

@@ -48,8 +48,9 @@ enum class lcZipFileError
 {
 	None,
 	Damaged,
-	Encrypted,
-	Unsupported, // Uses a compression method that LeoCAD can't read.
+	Encrypted,             // There is no password.
+	UnsupportedEncryption, // Uses AES or another newer method.
+	Unsupported,           // Uses a compression method that LeoCAD can't read.
 	TooLarge
 };
 
@@ -77,7 +78,13 @@ public:
 		return mOpenError;
 	}
 
-	// Returns why a file can't be extracted, without reading it. ExtractFile() can still fail if its data is damaged.
+	// Only the traditional encryption is supported, which has nothing to do with security: it's only good for files with a password that everyone knows.
+	void SetPassword(const QByteArray& Password)
+	{
+		mPassword = Password;
+	}
+
+	// Returns why a file can't be extracted, without reading it. ExtractFile() can still fail if its data is damaged or the password is wrong.
 	lcZipFileError CheckFile(quint32 FileIndex, quint64 MaxSize = std::numeric_limits<quint32>::max()) const;
 
 	// Only extracts the start of files that are longer than the maximum.
@@ -96,6 +103,7 @@ protected:
 	QMutex mMutex;
 	std::unique_ptr<lcFile> mFile;
 
+	QByteArray mPassword;
 	lcZipFileError mOpenError = lcZipFileError::None;
 	bool mModified;
 	bool mZip64;

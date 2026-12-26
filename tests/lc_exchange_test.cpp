@@ -617,6 +617,111 @@ void lcExchangeTests::ZipFileCheck()
 		QCOMPARE(static_cast<int>(File.GetLength()), 0);
 }
 
+void lcExchangeTests::ZipFileEncrypted_data()
+{
+	QTest::addColumn<QByteArray>("Archive");
+	QTest::addColumn<int>("Error");
+	QTest::addColumn<bool>("Extracted");
+
+	const QByteArray Data = QByteArray("some text ").repeated(10000);
+	const auto AddRow = [](const char* Name, const lcTestArchiveFile& File, lcZipFileError Error, bool Extracted)
+	{
+		QTest::newRow(Name) << lcCreateTestArchiveFiles({ File }) << static_cast<int>(Error) << Extracted;
+	};
+	const auto MakeFile = [&Data](bool Deflated, quint16 Flags, const QByteArray& Password)
+	{
+		lcTestArchiveFile File{ "a", Data, Deflated, Flags };
+		File.Password = Password;
+		return File;
+	};
+
+	AddRow("plain", MakeFile(true, 0, ""), lcZipFileError::None, true); // The password isn't used.
+	AddRow("stored", MakeFile(false, 1, "test"), lcZipFileError::None, true);
+	AddRow("deflated", MakeFile(true, 1, "test"), lcZipFileError::None, true);
+	AddRow("checksum after the data", MakeFile(true, 9, "test"), lcZipFileError::None, true);
+	AddRow("strong encryption", MakeFile(true, 0x41, "test"), lcZipFileError::UnsupportedEncryption, false);
+
+	lcTestArchiveFile Aes = MakeFile(false, 1, "test");
+	Aes.Method = 99;
+	AddRow("AES", Aes, lcZipFileError::UnsupportedEncryption, false);
+
+	lcTestArchiveFile Large = MakeFile(true, 1, "test");
+	Large.Size = 0xfffffff0;
+	AddRow("claims 4 GB", Large, lcZipFileError::Damaged, false);
+
+	AddRow("no header", { "a", "short", false, 1 }, lcZipFileError::Damaged, false);
+
+	lcTestArchiveFile Damaged = MakeFile(true, 1, "test");
+	Damaged.Crc = 0;
+	AddRow("wrong checksum", Damaged, lcZipFileError::None, false);
+
+}
+
+// Only one byte of the header is compared, so some wrong passwords are only found by the decompression or the checksum.
+void lcExchangeTests::ZipFileWrongPassword()
+{
+	const QByteArray Data = QByteArray("some text ").repeated(1000);
+	int PassedHeader = 0;
+
+	for (const bool Deflated : { false, true })
+	{
+		lcTestArchiveFile ArchiveFile{ "a", Data, Deflated, 1 };
+		ArchiveFile.Password = "test";
+
+		const QByteArray Archive = lcCreateTestArchiveFiles({ ArchiveFile });
+
+		for (int Index = 0; Index < 3000; Index++)
+		{
+			lcZipFile ZipFile;
+			lcMemFile File;
+
+			QVERIFY(lcOpenTestArchive(ZipFile, Archive));
+			ZipFile.SetPassword(QByteArray::number(Index));
+			QVERIFY(!ZipFile.ExtractFile(quint32(0), File));
+			QVERIFY(File.GetLength() <= static_cast<size_t>(Data.size()));
+			PassedHeader += File.GetLength() != 0;
+		}
+	}
+
+	QVERIFY(PassedHeader);
+}
+
+void lcExchangeTests::ZipFileEncrypted()
+{
+	QFETCH(QByteArray, Archive);
+	QFETCH(int, Error);
+	QFETCH(bool, Extracted);
+
+	lcZipFile ZipFile;
+	lcMemFile File;
+
+	QVERIFY(lcOpenTestArchive(ZipFile, Archive));
+	ZipFile.SetPassword("test");
+	QCOMPARE(static_cast<int>(ZipFile.CheckFile(0)), Error);
+	QCOMPARE(ZipFile.ExtractFile(quint32(0), File), Extracted);
+	QVERIFY(File.GetLength() <= 100000);
+
+	if (Extracted)
+		QCOMPARE(QByteArray(reinterpret_cast<const char*>(File.mBuffer), static_cast<int>(File.GetLength())), QByteArray("some text ").repeated(10000));
+}
+
+// An archive of another program, because the other tests would not find a mistake that they have in common with LeoCAD.
+void lcExchangeTests::ZipFileEncryptedInfoZip()
+{
+	const QByteArray Archive = QByteArray::fromBase64("UEsDBBQACQAIAFugml1bh52rKQAAAC0AAAAFAAAAYS50eHQ9KY+VUSYyBCHhy+wfCGlDMX3CGXMR16i3qK3+WSsdT2skg7kFY5ozlVBLBwhbh52rKQAAAC0AAABQSwECHgMUAAkACABboJpdW4edqykAAAAtAAAABQAAAAAAAAABAAAAtIEAAAAAYS50eHRQSwUGAAAAAAEAAQAzAAAAXAAAAAAA");
+	lcZipFile ZipFile;
+	lcMemFile File;
+
+	QVERIFY(lcOpenTestArchive(ZipFile, Archive));
+	QCOMPARE(ZipFile.CheckFile(0), lcZipFileError::Encrypted);
+	QVERIFY(!ZipFile.ExtractFile("a.txt", File));
+	ZipFile.SetPassword("other");
+	QVERIFY(!ZipFile.ExtractFile("a.txt", File));
+	ZipFile.SetPassword("test");
+	QVERIFY(ZipFile.ExtractFile("a.txt", File));
+	QCOMPARE(QByteArray(reinterpret_cast<const char*>(File.mBuffer), static_cast<int>(File.GetLength())), QByteArray("Encrypted by Info-ZIP, Encrypted by Info-ZIP\n"));
+}
+
 static std::map<QByteArray, QByteArray> lcMakeSetsLibrary()
 {
 	std::map<QByteArray, QByteArray> Files = lcMakeExchangeLibrary();

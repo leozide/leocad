@@ -1,9 +1,8 @@
 #include "lc_global.h"
 #include "lc_testlibrary.h"
 
-static quint32 lcGetTestCrc(const QByteArray& Data)
+static quint32 lcGetTestCrc(const QByteArray& Data, quint32 Crc = 0xffffffff)
 {
-	quint32 Crc = 0xffffffff;
 
 	for (unsigned char Byte : Data)
 	{
@@ -14,6 +13,34 @@ static quint32 lcGetTestCrc(const QByteArray& Data)
 	}
 
 	return Crc ^ 0xffffffff;
+}
+
+// Encrypts data with the traditional method of ZIP archives, with a header that ends with a byte to check the password.
+static QByteArray lcEncryptTestData(const QByteArray& Data, const QByteArray& Password, quint8 Check)
+{
+	quint32 Keys[3] = { 305419896, 591751049, 878082192 };
+	QByteArray Encrypted;
+
+	const auto UpdateKeys = [&Keys](char Byte)
+	{
+		// The checksum function inverts its result, but the encryption doesn't.
+		Keys[0] = ~lcGetTestCrc(QByteArray(1, Byte), Keys[0]);
+		Keys[1] = (Keys[1] + (Keys[0] & 255)) * 134775813 + 1;
+		Keys[2] = ~lcGetTestCrc(QByteArray(1, static_cast<char>(Keys[1] >> 24)), Keys[2]);
+	};
+
+	for (const char Byte : Password)
+		UpdateKeys(Byte);
+
+	for (const char Byte : QByteArray("random text") + static_cast<char>(Check) + Data)
+	{
+		const quint16 Key = static_cast<quint16>(Keys[2] | 2);
+
+		Encrypted.append(static_cast<char>(Byte ^ ((quint32(Key) * (Key ^ 1u)) >> 8)));
+		UpdateKeys(Byte);
+	}
+
+	return Encrypted;
 }
 
 QByteArray lcCreateTestArchiveFiles(const std::vector<lcTestArchiveFile>& Files)
@@ -28,9 +55,14 @@ QByteArray lcCreateTestArchiveFiles(const std::vector<lcTestArchiveFile>& Files)
 	for (const lcTestArchiveFile& File : Files)
 	{
 		// The size, the header and the checksum of Qt and zlib are not part of the compressed data.
-		const QByteArray Compressed = File.Deflated ? qCompress(File.Data).mid(6).chopped(4) : File.Data;
+		QByteArray Compressed = File.Deflated ? qCompress(File.Data).mid(6).chopped(4) : File.Data;
 		const quint32 Offset = static_cast<quint32>(Zip.size());
 		const quint32 Crc = File.Crc.value_or(lcGetTestCrc(File.Data));
+
+		// Programs that write the checksum after the data use the time instead, which is always 0 here.
+		if (!File.Password.isEmpty())
+			Compressed = lcEncryptTestData(Compressed, File.Password, File.Flags & 8 ? 0 : static_cast<quint8>(Crc >> 24));
+
 		const quint32 CompressedSize = static_cast<quint32>(Compressed.size());
 		const quint32 Size = File.Size.value_or(static_cast<quint32>(File.Data.size()));
 		const quint16 Method = File.Method.value_or(File.Deflated ? 8 : 0);

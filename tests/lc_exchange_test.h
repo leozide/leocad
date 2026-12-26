@@ -27,6 +27,10 @@ private slots:
 	void ZipFileCount();
 	void ZipFileCheck_data();
 	void ZipFileCheck();
+	void ZipFileEncrypted_data();
+	void ZipFileEncrypted();
+	void ZipFileWrongPassword();
+	void ZipFileEncryptedInfoZip();
 	void FindSets();
 	void FindSetsDialog();
 	void BrickLinkExportError();

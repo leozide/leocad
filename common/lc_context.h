@@ -278,6 +278,16 @@ public:
 
 	void BindMesh(const lcMesh* Mesh);
 
+	int GetDrawCallCount() const
+	{
+		return mDrawCallCount;
+	}
+
+	void ResetDrawCallCount()
+	{
+		mDrawCallCount = 0;
+	}
+
 protected:
 	static lcResult<void> CreateOffscreenContext();
 	static void DestroyOffscreenContext();
@@ -293,6 +303,7 @@ protected:
 
 	QOpenGLWidget* mWidget = nullptr;
 	QOpenGLContext* mContext = nullptr;
+	int mDrawCallCount = 0;
 
 	GLuint mVertexBufferObject;
 	GLuint mIndexBufferObject;

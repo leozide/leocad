@@ -1597,10 +1597,12 @@ void lcContext::DrawPrimitives(GLenum Mode, GLint First, GLsizei Count)
 {
 	FlushState();
 	glDrawArrays(Mode, First, Count);
+	mDrawCallCount++;
 }
 
 void lcContext::DrawIndexedPrimitives(GLenum Mode, GLsizei Count, GLenum Type, int Offset)
 {
 	FlushState();
 	glDrawElements(Mode, Count, Type, mIndexBufferPointer + Offset);
+	mDrawCallCount++;
 }

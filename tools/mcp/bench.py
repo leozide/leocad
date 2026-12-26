@@ -27,12 +27,14 @@ import time
 
 import leocad_client
 from leocad_client import ToolError
+from window_input import FrameLog, RIGHT_BUTTON, WHEEL_UP, WindowInput
 
 SEED = 20261225
 SECTION_PIECES = 2000
 FIELD_SECTIONS = 50
 FLAT_STEP_PIECES = 100
 STEP_PIECES = 40000  # Number of pieces that are moved to another step.
+VIEW_SIZE = (800, 600)
 FOOTPRINT = 20  # Studs on each side of a section, a multiple of 4.
 PLATE_HEIGHT = 8
 STUD = 20
@@ -135,7 +137,13 @@ class LeoCAD(leocad_client.Instance):
     def __init__(self, options, binary, directory):
         self.options = options
         self.samples = []
-        super().__init__(binary, options.library, directory, limit=options.limit, min_free=options.min_free, name="bench", debugger=options.samples)
+        frame_log = os.path.join(directory, "frames.log")
+
+        if os.path.exists(frame_log):
+            os.remove(frame_log)
+
+        self.frame_log = FrameLog(frame_log)
+        super().__init__(binary, options.library, directory, limit=options.limit, min_free=options.min_free, name="bench", debugger=options.samples, variables={"LEOCAD_FRAME_LOG": frame_log})
 
     def timed_request(self, name, method, params, deadline):
         done = threading.Event()
@@ -196,6 +204,7 @@ class Scenario:
         self.directory = os.path.join(options.work, "%s-%s-%d" % (name, kind, pieces))
         self.result = {"binary": name, "kind": kind, "pieces": pieces, "phases": {}}
         self.app = None
+        self.window = None
         self.root = None
 
     def phase(self, name, function):
@@ -204,6 +213,7 @@ class Scenario:
             return False
 
         print("  %-14s" % name, end="", flush=True)
+        self.app.frame_log.read()
         start = time.monotonic()
         entry = {}
 
@@ -214,6 +224,12 @@ class Scenario:
             entry = {"error": self.app.stop_reason or str(error), "after_seconds": time.monotonic() - start, **getattr(error, "details", {})}
 
         entry.update(self.app.memory())
+        frames = [frame for frame in self.app.frame_log.read() if frame["view"] == "view" and not frame["image"]]
+
+        if frames:
+            entry.setdefault("view_frames", len(frames))
+            entry.setdefault("slowest_frame", max(frame["ms"] for frame in frames) / 1000)
+
         samples = self.app.take_samples()
 
         if samples:
@@ -229,6 +245,10 @@ class Scenario:
         return True
 
     def stop(self):
+        if self.window:
+            self.window.close()
+            self.window = None
+
         if self.app:
             self.app.stop()
             self.app = None
@@ -316,15 +336,109 @@ class Scenario:
         _, duration = self.app.call("edit_model", {"model": self.root, "ops": [{"op": "set", "pieces": pieces, "step": step} for pieces in ids]}, deadline)
         return {"seconds": duration, "moved": sum(map(len, ids))}
 
+    def open_window(self, deadline):
+        self.window = WindowInput(self.app, self.app.frame_log)
+        self.window.set_view_size(*VIEW_SIZE, deadline - time.monotonic())
+        self.app.settle(deadline)
+
+    def orbit(self, clicks):
+        """Turns the camera with the mouse, after moving it closer by a number of clicks of the wheel."""
+        def function(deadline):
+            x, y = VIEW_SIZE[0] // 2, VIEW_SIZE[1] // 2
+            window = self.window
+            window.move(x, y)
+
+            if clicks:
+                window.click(WHEEL_UP, clicks)
+
+            window.button(RIGHT_BUTTON, 1)
+            self.app.settle(deadline)
+            self.app.frame_log.read()
+            frames, steps, moves = [], [], 0
+            start = time.monotonic()
+
+            # At least a few frames, even if each of them takes a minute.
+            while len(steps) < self.options.frames and (len(steps) < 3 or time.monotonic() - start < 30):
+                moves += 1
+                step_start = time.monotonic()
+                window.move(x + moves * 8, y + moves % 2 * 4)
+
+                try:
+                    drawn = window.wait_for_frame(min(5, deadline - time.monotonic()) if steps and max(steps) < 1 else deadline - time.monotonic())
+                except ToolError:
+                    # LeoCAD can draw a single frame for two moves of the mouse.
+                    if self.app.stop_reason or not steps or time.monotonic() >= deadline:
+                        raise
+
+                    continue
+
+                self.app.ping(deadline)
+                steps.append(time.monotonic() - step_start)
+                frames += [frame for frame in drawn if frame["view"] == "view" and not frame["image"]]
+
+            window.button(RIGHT_BUTTON, 0)
+            self.app.settle(deadline)
+            self.app.frame_log.read()
+            times = [frame["ms"] / 1000 for frame in frames]
+
+            # The step is the time from moving the mouse until LeoCAD waits for the next event.
+            return {"seconds": statistics.median(times), "max": max(times), "step": statistics.median(steps), "max_step": max(steps), "view_frames": len(frames),
+                    "draw_calls": statistics.median(frame["draw_calls"] for frame in frames), "slowest_frame": max(times)}
+        return function
+
+    def click(self, deadline):
+        """Selects what is in the middle of the view."""
+        self.window.move(VIEW_SIZE[0] // 2, VIEW_SIZE[1] // 2)
+        self.app.settle(deadline)
+        self.app.frame_log.read()
+        start = time.monotonic()
+        self.window.click()
+        self.window.wait_for_frame(deadline - time.monotonic())
+        self.app.ping(deadline)
+        seconds = time.monotonic() - start
+        self.app.settle(deadline)
+        return {"seconds": seconds}
+
+    def edit(self, name, arguments):
+        def function(deadline):
+            seconds = self.app.call(name, arguments, deadline)[1]
+            return {"seconds": seconds, "answers_after": self.app.settle(deadline)["seconds"]}
+        return function
+
     def edits(self):
-        self.phase("edit", self.tool("edit_model", {"model": self.root, "ops": [{"op": "add", "part": "3024.dat", "color": 4, "position": [0, 8, 0]}]}))
-        self.phase("undo", self.tool("undo", {"model": self.root}))
+        self.phase("edit", self.edit("edit_model", {"model": self.root, "ops": [{"op": "add", "part": "3024.dat", "color": 4, "position": [0, 8, 0]}]}))
+        self.phase("undo", self.edit("undo", {"model": self.root}))
 
         if self.kind == "flat":
             self.phase("insert_step", self.tool("insert_step", {"step": 2}))
             self.phase("undo_step", self.tool("undo", {"model": self.root}))
             self.phase("change_step", self.change_step)
             self.phase("undo_change", self.tool("undo", {"model": self.root}))
+
+    def use_window(self):
+        if self.phase("window", self.open_window):
+            self.phase("orbit", self.orbit(0))
+            self.phase("orbit_near", self.orbit(round((self.pieces / 28) ** 0.5)))
+            self.phase("click", self.click)
+
+    def run_window(self):
+        """Only opens the generated project and uses it in the window."""
+        generated = os.path.join(self.directory, "generated.mpd")
+        os.makedirs(self.directory, exist_ok=True)
+
+        try:
+            write_flat(generated, self.pieces) if self.kind == "flat" else write_project(generated, self.pieces)
+            self.start()
+            self.phase("reopen", self.open_file(generated))
+            self.phase("reopen_settle", self.settle)
+            self.use_window()
+            self.phase("snapshot", self.snapshot)
+            self.edits()
+        finally:
+            self.stop()
+
+            if not self.options.keep:
+                shutil.rmtree(self.directory, ignore_errors=True)
 
     def run(self):
         saved = os.path.join(self.directory, "saved.mpd")
@@ -365,6 +479,8 @@ class Scenario:
                 if name not in phases:
                     self.phase(name, function)
 
+            self.use_window()
+
             if "edit" not in phases:
                 self.edits()
         finally:
@@ -395,6 +511,10 @@ def format_table(results):
 
     for key, title in (("median", "put_model median (s)"), ("p95", "put_model p95 (s)"), ("max", "put_model max (s)")):
         rows.append([title] + ["%.3f" % result["phases"]["import"][key] if key in result["phases"].get("import", {}) else "-" for result in results])
+
+    for phase, key, title in (("reopen_settle", "view_frames", "frames after reopen"), ("orbit", "max", "orbit max (s)"), ("orbit", "step", "orbit step (s)"), ("orbit", "draw_calls", "orbit draw calls"),
+                              ("orbit_near", "max", "orbit_near max (s)"), ("orbit_near", "draw_calls", "orbit_near draw calls"), ("edit", "answers_after", "edit answers after (s)"), ("edit", "view_frames", "frames of edit")):
+        rows.append([title] + ["%.3g" % result["phases"][phase][key] if key in result["phases"].get(phase, {}) else "-" for result in results])
 
     rows.append(["file (MB)"] + [str(result["phases"].get("save", {}).get("file_mb", "-")) for result in results])
     rows.append(["peak memory (MB)"] + [str(max((entry.get("peak_mb", 0) for entry in result["phases"].values()), default="-")) for result in results])
@@ -428,6 +548,8 @@ def parse_arguments():
     parser.add_argument("--min-free", type=float, default=3, help="stop LeoCAD if less memory than this is free, in GB, default: 3")
     parser.add_argument("--no-samples", dest="samples", action="store_false", help="don't use gdb to find out what LeoCAD does in slow calls")
     parser.add_argument("--sample-delay", type=float, default=5, help="seconds until the first sample of a call, later ones take twice as long, default: 5")
+    parser.add_argument("--frames", type=int, default=20, help="frames for each measurement of the window, at most 30 seconds or 3 frames, default: 20")
+    parser.add_argument("--window", action="store_true", help="only measure opening a project, the window, a snapshot and an edit")
     parser.add_argument("--keep", action="store_true", help="keep the models and the logs")
     options = parser.parse_args()
     options.library = os.path.abspath(options.library)
@@ -474,7 +596,7 @@ def main():
                 print("%s, %s, %s pieces, software OpenGL" % (name, kind, format(pieces, ",")), flush=True)
                 scenario = Scenario(options, name, path, kind, pieces)
                 report["results"].append(scenario.result)
-                scenario.run()
+                scenario.run_window() if options.window else scenario.run()
 
                 with open(options.out, "w", encoding="utf-8") as file:
                     json.dump(report, file, indent=1)

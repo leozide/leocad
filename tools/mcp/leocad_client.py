@@ -147,12 +147,12 @@ class Instance(Client):
     Other programs on the computer can't use its server, because they don't know the token.
     """
 
-    def __init__(self, binary, library, directory, limit=1200, min_free=3, name="leocad-client", debugger=False):
+    def __init__(self, binary, library, directory, limit=1200, min_free=3, name="leocad-client", debugger=False, variables=None):
         super().__init__("http://127.0.0.1:%d/mcp" % free_port(), secrets.token_hex(32), limit, name)
         self.min_free = min_free
         self.pid = None
         # Not on the command line, which all users can see.
-        environment = dict(os.environ, QT_QPA_PLATFORM="xcb", LIBGL_ALWAYS_SOFTWARE="true", LEOCAD_MCP_TOKEN=self.token)
+        environment = {**os.environ, "QT_QPA_PLATFORM": "xcb", "LIBGL_ALWAYS_SOFTWARE": "true", "LEOCAD_MCP_TOKEN": self.token, **(variables or {})}
 
         for variable in ("LEOCAD_LIB", "WAYLAND_DISPLAY"):
             environment.pop(variable, None)

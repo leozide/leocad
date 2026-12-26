@@ -1072,10 +1072,51 @@ void lcView::SetDrawEdgeLines(std::optional<bool> DrawEdgeLines)
 	mScene->SetDrawEdgeLines(DrawEdgeLines);
 }
 
+void lcView::LogFrame(const QElapsedTimer& Timer, qint64 SceneTime) const
+{
+	static QFile LogFile(QFile::decodeName(qgetenv("LEOCAD_FRAME_LOG")));
+
+	if (!LogFile.isOpen() && !LogFile.open(QIODevice::WriteOnly | QIODevice::Append))
+		return;
+
+	// Without this the time wouldn't include what the driver still has to do.
+	mContext->glFinish();
+
+	constexpr const char* ViewTypes[] = { "view", "preview", "minifig", "parts_list" };
+	LC_ARRAY_SIZE_CHECK(ViewTypes, lcViewType::Count);
+
+	const QPoint Position = mWidget ? mWidget->mapToGlobal(QPoint(0, 0)) : QPoint(0, 0);
+	const QJsonObject Frame =
+	{
+		{ QLatin1String("view"), QLatin1String(ViewTypes[static_cast<int>(mViewType)]) },
+		{ QLatin1String("image"), !mRenderImage.isNull() },
+		{ QLatin1String("x"), Position.x() },
+		{ QLatin1String("y"), Position.y() },
+		{ QLatin1String("width"), mWidth },
+		{ QLatin1String("height"), mHeight },
+		{ QLatin1String("scene_ms"), SceneTime / 1000000.0 },
+		{ QLatin1String("ms"), Timer.nsecsElapsed() / 1000000.0 },
+		{ QLatin1String("draw_calls"), mContext->GetDrawCallCount() }
+	};
+
+	LogFile.write(QJsonDocument(Frame).toJson(QJsonDocument::Compact) + '\n');
+	LogFile.flush();
+}
+
 void lcView::OnDraw()
 {
 	if (!mModel)
 		return;
+
+	static const bool LogFrames = qEnvironmentVariableIsSet("LEOCAD_FRAME_LOG");
+	QElapsedTimer FrameTimer;
+	qint64 SceneTime = 0;
+
+	if (LogFrames)
+	{
+		FrameTimer.start();
+		mContext->ResetDrawCallCount();
+	}
 
 //#define LC_PROFILE_DRAW
 #ifdef LC_PROFILE_DRAW
@@ -1135,6 +1176,9 @@ void lcView::OnDraw()
 	mModel->GetScene(mScene.get(), mCamera, Preferences.mHighlightNewParts, Preferences.mFadeSteps && mViewType == lcViewType::View);
 
 	mScene->End();
+
+	if (LogFrames)
+		SceneTime = FrameTimer.nsecsElapsed();
 
 	int TotalTileRows = 1;
 	int TotalTileColumns = 1;
@@ -1334,6 +1378,9 @@ void lcView::OnDraw()
 #endif
 
 	mContext->ClearResources();
+
+	if (LogFrames)
+		LogFrame(FrameTimer, SceneTime);
 }
 
 bool lcView::HasMissingAssets() const

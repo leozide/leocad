@@ -338,6 +338,9 @@ protected:
 	void DestroyOutlineFramebuffers();
 	bool GenerateOutlineMasks();
 
+	// Adds the time of a frame to the file in the LEOCAD_FRAME_LOG environment variable, for tools/mcp/bench.py.
+	void LogFrame(const QElapsedTimer& Timer, qint64 SceneTime) const;
+
 	void DrawBackground(int CurrentTileRow, int TotalTileRows, int CurrentTileHeight) const;
 	void DrawViewport() const;
 	void DrawAxes() const;

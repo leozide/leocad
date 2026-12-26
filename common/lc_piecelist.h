@@ -60,9 +60,10 @@ public:
 	void Insert(std::unique_ptr<lcPiece> Piece, size_t Index);
 
 	// Removes and returns the pieces that a function returns true for. The function can change the step of these pieces.
+	// It must not read the list, because some of the pieces were already moved out of it while the function runs.
 	std::vector<std::unique_ptr<lcPiece>> TakeIf(const std::function<bool(lcPiece*)>& Function);
 
-	// Returns true if any pieces were deleted.
+	// Returns true if any pieces were deleted. The function must not read the list, like in TakeIf().
 	bool RemoveIf(const std::function<bool(lcPiece*)>& Function);
 
 	// Lets a function change anything in the list, including the ids of the pieces. They must be sorted by step at the end.

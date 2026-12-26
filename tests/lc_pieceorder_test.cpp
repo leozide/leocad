@@ -720,6 +720,10 @@ void lcPieceOrderTests::PieceOrderRandomChanges()
 	Reference.Entries.push_back({ static_cast<uint32_t>(Model->GetPieces()[0]->GetId()), 1, 1, false });
 	Test.Timeline->Update(true, true);
 
+	// The map of the ids is only created when it's needed, and must then be updated by every change.
+	const lcPieceList& PieceList = Model->GetPieceList();
+	QVERIFY(PieceList.Find(Reference.Entries[0].Id));
+
 	// The state after each entry in the undo history.
 	std::map<quint64, std::vector<lcPieceOrderReference::lcEntry>> States;
 	States[Model->GetCurrentHistoryHeadRevision()] = Reference.Entries;
@@ -968,6 +972,13 @@ void lcPieceOrderTests::PieceOrderRandomChanges()
 		const QString Error = Reference.Compare(Model);
 		QVERIFY2(Error.isEmpty(), qPrintable(QString("Seed %1, change %2 (%3): %4").arg(QString::number(Seed), QString::number(ChangeIndex), QString::number(Change), Error)));
 		States[Model->GetCurrentHistoryHeadRevision()] = Entries;
+
+		// Find() creates the map again if a change discarded it, so that the next change also has one.
+		QVERIFY2(PieceList.IsConsistent(), qPrintable(QString("Seed %1, change %2 (%3)").arg(QString::number(Seed), QString::number(ChangeIndex), QString::number(Change))));
+		QVERIFY(!PieceList.Find(0xffffffff));
+
+		for (const std::unique_ptr<lcPiece>& Piece : Model->GetPieces())
+			QCOMPARE(PieceList.Find(static_cast<uint32_t>(Piece->GetId())), Piece.get());
 
 		QCOMPARE(lcGetTimelineOrder(Test.Timeline), lcGetPieceOrder(Model));
 

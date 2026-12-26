@@ -1612,6 +1612,14 @@ const lcCommand gCommands[] =
 		"",
 		""
 	},
+	// LC_PIECE_MIRROR
+	{
+		QT_TRANSLATE_NOOP("Action", "Piece.Mirror"),
+		QT_TRANSLATE_NOOP("Menu", "M&irror..."),
+		QT_TRANSLATE_NOOP("Status", "Mirror the selected pieces or a copy of them"),
+		QT_TRANSLATE_NOOP("WhatsThis", "<p><b>Mirror</b></p><p>Flip the selected pieces left to right, front to back, or upside down. Parts that have a left and a right version are replaced with the other one. Keep the original pieces to build the other half of a symmetric model.</p>"),
+		"Ctrl+M"
+	},
 	// LC_PIECE_VIEW_SELECTED_MODEL
 	{
 		QT_TRANSLATE_NOOP("Action", "Piece.ViewSelectedModel"),

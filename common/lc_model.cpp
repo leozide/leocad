@@ -18,6 +18,7 @@
 #include "minifig.h"
 #include "lc_arraydialog.h"
 #include "lc_minifigdialog.h"
+#include "lc_mirrordialog.h"
 #include "lc_groupdialog.h"
 #include "lc_editgroupsdialog.h"
 #include "lc_qpropertiesdialog.h"
@@ -6735,6 +6736,126 @@ void lcModel::ShowPropertiesDialog()
 	BeginHistorySequence();
 	SetModelProperties(Options.Properties);
 	EndHistorySequence(tr("Change Model Properties"));
+}
+
+void lcModel::ShowMirrorDialog()
+{
+	lcMirrorDialogBounds Bounds;
+	std::vector<lcPiece*> Pieces;
+
+	WaitForAssets();
+
+	Bounds.Min = lcVector3(FLT_MAX, FLT_MAX, FLT_MAX);
+	Bounds.Max = lcVector3(-FLT_MAX, -FLT_MAX, -FLT_MAX);
+
+	for (const std::unique_ptr<lcPiece>& Piece : mPieces)
+	{
+		if (!Piece->IsSelected())
+			continue;
+
+		if (Piece->IsFocused())
+			Bounds.Focus = Piece->mModelWorld.GetTranslation();
+
+		Piece->CompareBoundingBox(Bounds.Min, Bounds.Max);
+		Pieces.push_back(Piece.get());
+	}
+
+	if (Pieces.empty())
+	{
+		QMessageBox::information(gMainWindow, tr("Mirror"), tr("No pieces selected."));
+		return;
+	}
+
+	Bounds.Center = GetMirrorCenter(Pieces);
+
+	lcMirrorDialog Dialog(gMainWindow, Bounds);
+
+	if (Dialog.exec() != QDialog::Accepted)
+		return;
+
+	QGuiApplication::setOverrideCursor(Qt::WaitCursor);
+	const lcMirrorResult Result = MirrorSelectedPieces(Dialog.mNormal, Dialog.mPoint, Dialog.mCopy);
+	QGuiApplication::restoreOverrideCursor();
+
+	ShowMirrorResult(Result);
+}
+
+void lcModel::ShowMirrorResult(const lcMirrorResult& Result)
+{
+	constexpr int MaxLines = 100;
+
+	const std::vector<std::pair<lcMirrorNoteType, QString>> Types =
+	{
+		{ lcMirrorNoteType::NotMirrored, tr("No part looks like the mirror image:") },
+		{ lcMirrorNoteType::PrintDiffers, tr("The print is not mirrored:") },
+		{ lcMirrorNoteType::Nearly, tr("Small details are not mirrored:") },
+		{ lcMirrorNoteType::SkippedFlexible, tr("Flexible parts were not changed:") },
+		{ lcMirrorNoteType::SkippedAnimated, tr("Pieces with key frames were not changed:") }
+	};
+
+	std::unordered_set<uint32_t> Ids;
+	QStringList Lines;
+
+	for (const auto& [Type, Title] : Types)
+	{
+		std::map<QString, int> Parts;
+
+		for (const lcMirrorNote& Note : Result.Notes)
+		{
+			if (Note.Type != Type)
+				continue;
+
+			const lcPieceData* const PieceData = lcGetPiecesLibrary()->FindPieceData(Note.Part.toLatin1().constData(), mProject);
+			const QString Part = PieceData && !PieceData->IsModel() ? tr("%1 (%2)").arg(QString::fromLatin1(PieceData->m_strDescription), Note.Part) : Note.Part;
+
+			Parts[Note.Model.isEmpty() ? Part : tr("%1 in %2").arg(Part, Note.Model)]++;
+
+			if (Note.Model.isEmpty())
+				Ids.insert(static_cast<uint32_t>(Note.Piece));
+		}
+
+		if (Parts.empty())
+			continue;
+
+		Lines.append(Title);
+
+		for (const auto& [Part, PartCount] : Parts)
+			Lines.append(QLatin1String("    ") + (PartCount == 1 ? Part : tr("%1 x %2").arg(QString::number(PartCount), Part)));
+	}
+
+	if (Lines.isEmpty())
+		return;
+
+	if (Lines.size() > MaxLines)
+		Lines = Lines.mid(0, MaxLines) + QStringList(QLatin1String("..."));
+
+	QMessageBox MessageBox(gMainWindow);
+
+	MessageBox.setWindowTitle(tr("Mirror"));
+	MessageBox.setIcon(QMessageBox::Information);
+	MessageBox.setText(tr("Some pieces could not be mirrored exactly."));
+	MessageBox.setStandardButtons(QMessageBox::Ok);
+
+	// A long list would be larger than the screen.
+	if (Lines.size() <= 15)
+		MessageBox.setInformativeText(Lines.join(QLatin1Char('\n')));
+	else
+		MessageBox.setDetailedText(Lines.join(QLatin1Char('\n')));
+
+	const QAbstractButton* const SelectButton = Ids.empty() ? nullptr : MessageBox.addButton(tr("&Select Them"), QMessageBox::ActionRole);
+
+	MessageBox.exec();
+
+	if (!SelectButton || MessageBox.clickedButton() != SelectButton)
+		return;
+
+	std::vector<lcObject*> Objects;
+
+	for (const std::unique_ptr<lcPiece>& Piece : mPieces)
+		if (Ids.find(static_cast<uint32_t>(Piece->GetId())) != Ids.end())
+			Objects.push_back(Piece.get());
+
+	SetSelectionAndFocusAction(Objects, nullptr, 0, lcSelectionMode::Single);
 }
 
 void lcModel::ShowArrayDialog()

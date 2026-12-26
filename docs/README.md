@@ -57,6 +57,11 @@ There are multiple ways to install LeoCAD on Linux.
   available in the Documentation section of https://www.leocad.org
 
 
+# Building Aids
+
+To mirror one half of a model, see [building-aids.md](building-aids.md).
+
+
 # AI Assistants
 
 LeoCAD has an optional MCP (Model Context Protocol) server that lets AI

@@ -583,6 +583,7 @@ public:
 
 	void ShowPropertiesDialog();
 	void ShowArrayDialog();
+	void ShowMirrorDialog();
 	void ShowMinifigDialog();
 	void UpdateInterface();
 
@@ -645,6 +646,7 @@ protected:
 	bool MovePieces(const std::function<bool(lcPiece*)>& SetStep);
 	void ApplyPieceEdit(const lcPieceEdit& Edit, lcPieceEditState& State);
 	void InsertMovedPieces(lcPieceEditState& State);
+	void ShowMirrorResult(const lcMirrorResult& Result);
 	std::vector<lcPiece*> MirrorPieces(const std::vector<lcPiece*>& SourcePieces, const lcVector3& Normal, const lcVector3& Point, bool Copy, lcMirrorResult& Result);
 	bool GetZoomExtentsPoints(const lcMatrix44& WorldMatrix, lcGeometryBoundsMode Mode, std::vector<lcVector3>& Points, lcVector3& Center) const;
 	void InsertStep(lcStep Step);

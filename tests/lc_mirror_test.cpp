@@ -767,6 +767,133 @@ void lcMirrorTests::McpMirrorErrors()
 	QCOMPARE(Test.GetModel()->GetCurrentHistoryHeadRevision(), Revision);
 }
 
+// Runs a menu command and calls a function for each dialog that it opens.
+static void lcTriggerMirrorCommand(lcMainWindow* Window, const std::vector<std::function<void(QDialog*)>>& Functions, int& DialogCount)
+{
+	QTimer Timer;
+	QPointer<QDialog> LastDialog;
+
+	DialogCount = 0;
+	QObject::connect(&Timer, &QTimer::timeout, [&Functions, &DialogCount, &LastDialog]()
+	{
+		QDialog* const Dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+
+		if (!Dialog || Dialog == LastDialog)
+			return;
+
+		LastDialog = Dialog;
+
+		const std::function<void(QDialog*)> Function = DialogCount < static_cast<int>(Functions.size()) ? Functions[DialogCount] : [](QDialog* Unexpected) { Unexpected->reject(); };
+
+		DialogCount++;
+
+		// The timer has to run again if the function opens another dialog.
+		QTimer::singleShot(0, Dialog, [Dialog, Function]() { Function(Dialog); });
+	});
+
+	Timer.start(20);
+	Window->mActions[LC_PIECE_MIRROR]->trigger();
+}
+
+void lcMirrorTests::MirrorCommand()
+{
+	lcMirrorTestWindow Test;
+	QVERIFY(Test.LoadParts(gMirrorModel));
+
+	lcModel* Model = Test.GetModel();
+	const QString Before = Test.GetLDraw();
+	int DialogCount = 0;
+
+	Test.Window->UpdateSelectedObjects(true);
+	QVERIFY(!Test.Window->mActions[LC_PIECE_MIRROR]->isEnabled());
+	Model->SetSelectionAndFocusAction(lcGetMirrorObjects(Model, { 0, 1 }), nullptr, 0, lcSelectionMode::Single);
+	QVERIFY(Test.Window->mActions[LC_PIECE_MIRROR]->isEnabled());
+
+	const auto SetOptions = [](QDialog* Dialog, int Direction, const QString& Plane, bool Copy)
+	{
+		QComboBox* const PlaneBox = Dialog->findChild<QComboBox*>("plane");
+
+		Dialog->findChild<QComboBox*>("direction")->setCurrentIndex(Direction);
+		PlaneBox->setCurrentIndex(PlaneBox->findText(Plane));
+		Dialog->findChild<QCheckBox*>("copy")->setChecked(Copy);
+	};
+
+	// The left side of the first piece is at -40.
+	lcTriggerMirrorCommand(Test.Window.get(), { [&SetOptions](QDialog* Dialog)
+	{
+		SetOptions(Dialog, 0, "Left side of the selection", true);
+		QCOMPARE(Dialog->findChild<QLineEdit*>("coordinate")->text(), QString("-40"));
+		QVERIFY(!Dialog->findChild<QLineEdit*>("coordinate")->isEnabled());
+		Dialog->accept();
+	} }, DialogCount);
+
+	// There is no message if everything is mirrored.
+	QCOMPARE(DialogCount, 1);
+	QCOMPARE(lcGetMirrorPieces(Model), QString("100.dat 1 1, 100.dat 1 1, 200.dat 2 1, 201.dat 2 1, 101.dat 3 1, 201.dat 4 2, 200.dat 5 2"));
+	QCOMPARE(Model->GetPieces()[1]->mModelWorld.GetTranslation().x, -80.0f);
+	MCP_VERIFY(Test.Call("undo"));
+	QCOMPARE(Test.GetLDraw(), Before);
+
+	// The dialog remembers the options, but the place depends on the pieces. Copies can't be mirrored at the center.
+	lcTriggerMirrorCommand(Test.Window.get(), { [&SetOptions](QDialog* Dialog)
+	{
+		QCOMPARE(Dialog->findChild<QComboBox*>("plane")->currentText(), QString("Left side of the selection"));
+		QVERIFY(Dialog->findChild<QCheckBox*>("copy")->isChecked());
+		SetOptions(Dialog, 1, "Center of the selection", true);
+		Dialog->accept();
+	}, [](QDialog* Dialog)
+	{
+		QVERIFY(qobject_cast<QMessageBox*>(Dialog));
+		Dialog->accept();
+	}, [&SetOptions](QDialog* Dialog)
+	{
+		SetOptions(Dialog, 1, "Coordinate", false);
+		QVERIFY(Dialog->findChild<QLineEdit*>("coordinate")->isEnabled());
+		Dialog->findChild<QLineEdit*>("coordinate")->setText("100");
+		Dialog->accept();
+	} }, DialogCount);
+
+	QCOMPARE(DialogCount, 3);
+	QCOMPARE(Model->GetPieces()[0]->mModelWorld.GetTranslation().y, 200.0f);
+
+	lcTriggerMirrorCommand(Test.Window.get(), { [](QDialog* Dialog) { Dialog->reject(); } }, DialogCount);
+	QCOMPARE(DialogCount, 1);
+	QCOMPARE(Model->GetPieces()[0]->mModelWorld.GetTranslation().y, 200.0f);
+}
+
+void lcMirrorTests::MirrorCommandShowsProblems()
+{
+	lcMirrorTestWindow Test;
+	QVERIFY(Test.LoadParts("0 FILE main.ldr\n1 1 0 0 0 1 0 0 0 1 0 0 0 1 400.dat\n1 1 100 0 0 1 0 0 0 1 0 0 0 1 200.dat\n1 1 200 0 0 1 0 0 0 1 0 0 0 1 100p01.dat\n"));
+
+	lcModel* Model = Test.GetModel();
+	QString Text;
+	int DialogCount = 0;
+
+	Model->SetSelectionAndFocusAction(lcGetMirrorObjects(Model, { 0, 1, 2 }), nullptr, 0, lcSelectionMode::Single);
+	lcTriggerMirrorCommand(Test.Window.get(), { [](QDialog* Dialog)
+	{
+		Dialog->findChild<QComboBox*>("plane")->setCurrentIndex(0);
+		Dialog->findChild<QCheckBox*>("copy")->setChecked(false);
+		Dialog->accept();
+	}, [&Text](QDialog* Dialog)
+	{
+		QMessageBox* const MessageBox = qobject_cast<QMessageBox*>(Dialog);
+		QVERIFY(MessageBox);
+		Text = MessageBox->text() + '\n' + MessageBox->informativeText();
+
+		for (QAbstractButton* Button : MessageBox->buttons())
+			if (MessageBox->buttonRole(Button) == QMessageBox::ActionRole)
+				Button->click();
+	} }, DialogCount);
+
+	QCOMPARE(DialogCount, 2);
+	QVERIFY2(Text.contains("Rail Left (400.dat)") && Text.contains("(100p01.dat)") && !Text.contains("200.dat"), qPrintable(Text));
+	QVERIFY(Model->GetPieces()[0]->IsSelected());
+	QVERIFY(!Model->GetPieces()[1]->IsSelected());
+	QVERIFY(Model->GetPieces()[2]->IsSelected());
+}
+
 // The sizes of the parts are only known after they are loaded, which happens in the background.
 void lcMirrorTests::MirrorWaitsForParts()
 {

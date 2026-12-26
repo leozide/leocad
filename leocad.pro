@@ -263,6 +263,7 @@ SOURCES += \
 	common/lc_mesh.cpp \
 	common/lc_meshloader.cpp \
 	common/lc_minifigdialog.cpp \
+	common/lc_mirrordialog.cpp \
 	common/lc_model.cpp \
 	common/lc_modelcheck.cpp \
 	common/lc_modelhistory.cpp \
@@ -366,6 +367,7 @@ HEADERS += \
 	common/lc_mesh.h \
 	common/lc_meshloader.h \
 	common/lc_minifigdialog.h \
+	common/lc_mirrordialog.h \
 	common/lc_model.h \
 	common/lc_modelcheck.h \
 	common/lc_modelhistory.h \
@@ -425,6 +427,7 @@ FORMS += \
 	common/lc_htmldialog.ui \
 	common/lc_imagedialog.ui \
 	common/lc_minifigdialog.ui \
+	common/lc_mirrordialog.ui \
 	common/lc_modellistdialog.ui \
 	common/lc_pagesetupdialog.ui \
 	common/lc_partpalettedialog.ui \

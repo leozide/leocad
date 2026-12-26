@@ -28,4 +28,6 @@ private slots:
 	void McpMirrorOp();
 	void McpMirrorErrors();
 	void MirrorWaitsForParts();
+	void MirrorCommand();
+	void MirrorCommandShowsProblems();
 };

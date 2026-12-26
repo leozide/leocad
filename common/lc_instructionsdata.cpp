@@ -1,0 +1,291 @@
+#include "lc_global.h"
+#include "lc_instructionsdata.h"
+#include "lc_qutils.h"
+
+constexpr float lcInstructionsMinPageSize = 20.0f;
+constexpr float lcInstructionsMaxPageSize = 2000.0f;
+constexpr int lcInstructionsMaxRows = 10;
+constexpr float lcInstructionsMinZoom = 0.05f;
+constexpr float lcInstructionsMaxZoom = 20.0f;
+constexpr float lcInstructionsMaxAngle = 360.0f;
+
+// Reads a number, and returns nothing if it's missing, broken or outside of the limits.
+static std::optional<float> lcReadNumber(QTextStream& Stream, float Min, float Max)
+{
+	QString Token;
+	bool Ok = false;
+
+	Stream >> Token;
+
+	const float Value = Token.toFloat(&Ok);
+
+	return Ok && Value >= Min && Value <= Max ? std::optional<float>(Value) : std::nullopt;
+}
+
+static std::optional<int> lcReadCount(QTextStream& Stream)
+{
+	QString Token;
+	bool Ok = false;
+
+	Stream >> Token;
+
+	const int Value = Token.toInt(&Ok);
+
+	return Ok && Value >= 1 && Value <= lcInstructionsMaxRows ? std::optional<int>(Value) : std::nullopt;
+}
+
+lcInstructionsStepData lcInstructionsModelData::GetStep(lcStep Step) const
+{
+	const auto Entry = mSteps.find(Step);
+
+	return Entry != mSteps.end() ? Entry->second : lcInstructionsStepData();
+}
+
+void lcInstructionsModelData::SetStep(lcStep Step, const lcInstructionsStepData& Data)
+{
+	if (Data == lcInstructionsStepData())
+		mSteps.erase(Step);
+	else
+		mSteps[Step] = Data;
+}
+
+void lcInstructionsModelData::ClearSteps()
+{
+	mSteps.clear();
+}
+
+void lcInstructionsModelData::InsertStep(lcStep Step)
+{
+	std::map<lcStep, lcInstructionsStepData> Steps;
+
+	for (const auto& [OldStep, Data] : mSteps)
+	{
+		if (OldStep < Step)
+			Steps.emplace(OldStep, Data);
+		else if (OldStep < LC_STEP_MAX)
+			Steps.emplace(OldStep + 1, Data);
+	}
+
+	mSteps = std::move(Steps);
+}
+
+void lcInstructionsModelData::RemoveStep(lcStep Step, lcStep LastStep)
+{
+	const std::optional<lcInstructionsStepData::lcStepView> View = GetStep(Step).View;
+
+	if (View && !View->ThisStepOnly)
+	{
+		// The steps that have a view of their own go back to this one afterwards.
+		for (lcStep NextStep = Step + 1; NextStep > Step && NextStep <= LastStep; NextStep++)
+		{
+			lcInstructionsStepData Data = GetStep(NextStep);
+
+			if (Data.View && Data.View->ThisStepOnly)
+				continue;
+
+			if (!Data.View)
+			{
+				Data.View = View;
+				SetStep(NextStep, Data);
+			}
+
+			break;
+		}
+	}
+
+	std::map<lcStep, lcInstructionsStepData> Steps;
+
+	for (const auto& [OldStep, Data] : mSteps)
+	{
+		if (OldStep < Step)
+			Steps.emplace(OldStep, Data);
+		else if (OldStep > Step)
+			Steps.emplace(OldStep - 1, Data);
+	}
+
+	mSteps = std::move(Steps);
+}
+
+void lcInstructionsModelData::SaveSettings(QTextStream& Stream) const
+{
+	const lcInstructionsSettings Defaults;
+
+	if (!mSettings.IsPageEqual(Defaults))
+	{
+		Stream << QLatin1String("0 !LEOCAD INSTRUCTIONS PAGE SIZE ") << lcFormatValue(mSettings.Width, 4) << ' ' << lcFormatValue(mSettings.Height, 4);
+		Stream << QLatin1String(" MARGINS ") << lcFormatValue(mSettings.MarginLeft, 4) << ' ' << lcFormatValue(mSettings.MarginTop, 4) << ' ' << lcFormatValue(mSettings.MarginRight, 4) << ' ' << lcFormatValue(mSettings.MarginBottom, 4);
+		Stream << QLatin1String(" ROWS ") << mSettings.Rows << QLatin1String(" COLUMNS ") << mSettings.Columns << QLatin1String(" DIRECTION ") << QLatin1String(mSettings.Vertical ? "VERTICAL" : "HORIZONTAL") << QLatin1String("\r\n");
+	}
+
+	if (!mSettings.IsShowEqual(Defaults))
+	{
+		Stream << QLatin1String("0 !LEOCAD INSTRUCTIONS SHOW STEP_NUMBER ") << (mSettings.StepNumber ? 1 : 0) << QLatin1String(" PARTS_LIST ") << (mSettings.PartsList ? 1 : 0);
+		Stream << QLatin1String(" BOM ") << (mSettings.BillOfMaterials ? 1 : 0) << QLatin1String(" HIGHLIGHT ") << (mSettings.Highlight ? 1 : 0) << QLatin1String("\r\n");
+	}
+}
+
+void lcInstructionsModelData::SaveSteps(QTextStream& Stream, lcStep LastStep) const
+{
+	for (const auto& [Step, Data] : mSteps)
+	{
+		if (LastStep && Step > LastStep)
+			break;
+
+		const QString Prefix = QString::fromLatin1("0 !LEOCAD INSTRUCTIONS STEP %1 ").arg(Step);
+
+		if (Data.View)
+		{
+			Stream << Prefix << QLatin1String("VIEW ") << lcFormatValue(Data.View->Latitude, 4) << ' ' << lcFormatValue(Data.View->Longitude, 4) << ' ' << lcFormatValue(Data.View->Roll, 4);
+			Stream << QLatin1String(" ZOOM ") << lcFormatValue(Data.View->Zoom, 4) << QLatin1String(Data.View->ThisStepOnly ? " ONLY\r\n" : "\r\n");
+		}
+
+		if (Data.PageBreak)
+			Stream << Prefix << QLatin1String("PAGE_BREAK\r\n");
+
+		if (Data.Hidden)
+			Stream << Prefix << QLatin1String("HIDDEN\r\n");
+	}
+}
+
+void lcInstructionsModelData::ParseLDrawLine(QTextStream& Stream)
+{
+	QString Token;
+
+	Stream >> Token;
+
+	if (Token == QLatin1String("PAGE"))
+		ParsePageLine(Stream);
+	else if (Token == QLatin1String("SHOW"))
+		ParseShowLine(Stream);
+	else if (Token == QLatin1String("STEP"))
+		ParseStepLine(Stream);
+}
+
+void lcInstructionsModelData::ParsePageLine(QTextStream& Stream)
+{
+	lcInstructionsSettings Settings = mSettings;
+
+	while (!Stream.atEnd())
+	{
+		QString Token;
+
+		Stream >> Token;
+
+		if (Token == QLatin1String("SIZE"))
+		{
+			const std::optional<float> Width = lcReadNumber(Stream, lcInstructionsMinPageSize, lcInstructionsMaxPageSize);
+			const std::optional<float> Height = lcReadNumber(Stream, lcInstructionsMinPageSize, lcInstructionsMaxPageSize);
+
+			if (Width && Height)
+			{
+				Settings.Width = *Width;
+				Settings.Height = *Height;
+			}
+		}
+		else if (Token == QLatin1String("MARGINS"))
+		{
+			std::array<std::optional<float>, 4> Margins;
+
+			for (std::optional<float>& Margin : Margins)
+				Margin = lcReadNumber(Stream, 0.0f, lcInstructionsMaxPageSize);
+
+			if (std::all_of(Margins.begin(), Margins.end(), [](const std::optional<float>& Margin) { return Margin.has_value(); }))
+			{
+				Settings.MarginLeft = *Margins[0];
+				Settings.MarginTop = *Margins[1];
+				Settings.MarginRight = *Margins[2];
+				Settings.MarginBottom = *Margins[3];
+			}
+		}
+		else if (Token == QLatin1String("ROWS"))
+			Settings.Rows = lcReadCount(Stream).value_or(Settings.Rows);
+		else if (Token == QLatin1String("COLUMNS"))
+			Settings.Columns = lcReadCount(Stream).value_or(Settings.Columns);
+		else if (Token == QLatin1String("DIRECTION"))
+		{
+			Stream >> Token;
+			Settings.Vertical = Token == QLatin1String("VERTICAL");
+		}
+	}
+
+	// There must be something left of the page.
+	if (Settings.MarginLeft + Settings.MarginRight > Settings.Width - lcInstructionsMinPageSize / 2.0f || Settings.MarginTop + Settings.MarginBottom > Settings.Height - lcInstructionsMinPageSize / 2.0f)
+		return;
+
+	mSettings = Settings;
+}
+
+void lcInstructionsModelData::ParseShowLine(QTextStream& Stream)
+{
+	while (!Stream.atEnd())
+	{
+		QString Token, Value;
+
+		Stream >> Token >> Value;
+
+		if (Value != QLatin1String("0") && Value != QLatin1String("1"))
+			continue;
+
+		const bool Show = Value == QLatin1String("1");
+
+		if (Token == QLatin1String("STEP_NUMBER"))
+			mSettings.StepNumber = Show;
+		else if (Token == QLatin1String("PARTS_LIST"))
+			mSettings.PartsList = Show;
+		else if (Token == QLatin1String("BOM"))
+			mSettings.BillOfMaterials = Show;
+		else if (Token == QLatin1String("HIGHLIGHT"))
+			mSettings.Highlight = Show;
+	}
+}
+
+void lcInstructionsModelData::ParseStepLine(QTextStream& Stream)
+{
+	QString Token;
+	bool Ok = false;
+
+	Stream >> Token;
+
+	const lcStep Step = Token.toUInt(&Ok);
+
+	if (!Ok || Step < 1 || Step >= LC_STEP_MAX)
+		return;
+
+	lcInstructionsStepData Data = GetStep(Step);
+
+	Stream >> Token;
+
+	if (Token == QLatin1String("VIEW"))
+	{
+		const std::optional<float> Latitude = lcReadNumber(Stream, -90.0f, 90.0f);
+		const std::optional<float> Longitude = lcReadNumber(Stream, -lcInstructionsMaxAngle, lcInstructionsMaxAngle);
+		const std::optional<float> Roll = lcReadNumber(Stream, -lcInstructionsMaxAngle, lcInstructionsMaxAngle);
+
+		if (!Latitude || !Longitude || !Roll)
+			return;
+
+		lcInstructionsStepData::lcStepView View;
+
+		View.Latitude = *Latitude;
+		View.Longitude = *Longitude;
+		View.Roll = *Roll;
+
+		while (!Stream.atEnd())
+		{
+			Stream >> Token;
+
+			if (Token == QLatin1String("ZOOM"))
+				View.Zoom = lcReadNumber(Stream, lcInstructionsMinZoom, lcInstructionsMaxZoom).value_or(View.Zoom);
+			else if (Token == QLatin1String("ONLY"))
+				View.ThisStepOnly = true;
+		}
+
+		Data.View = View;
+	}
+	else if (Token == QLatin1String("PAGE_BREAK"))
+		Data.PageBreak = true;
+	else if (Token == QLatin1String("HIDDEN"))
+		Data.Hidden = true;
+
+	SetStep(Step, Data);
+}

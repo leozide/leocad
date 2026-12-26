@@ -83,10 +83,11 @@ struct lcModelHistoryEditState
 	lcObjectHistory<lcPieceHistoryState> Pieces;
 	lcObjectHistory<lcCameraHistoryState> Cameras;
 	lcObjectHistory<lcLightHistoryState> Lights;
+	std::optional<lcInstructionsModelData> Instructions; // Empty if they didn't change.
 
 	bool IsEmpty() const
 	{
-		return Groups.IsEmpty() && Pieces.IsEmpty() && Cameras.IsEmpty() && Lights.IsEmpty();
+		return Groups.IsEmpty() && Pieces.IsEmpty() && Cameras.IsEmpty() && Lights.IsEmpty() && !Instructions;
 	}
 };
 

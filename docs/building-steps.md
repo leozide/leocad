@@ -30,3 +30,25 @@ The steps of a model are saved as LDraw lines, so that other programs can read t
 - `0 ROTSTEP ...` ends a step, too. Other programs write it instead of `0 STEP` if the step is shown from another side. Directly after a `0 STEP`, or before the first piece, it only has the
   rotation and doesn't end another step. **LeoCAD doesn't use the rotation**, but the line stays in the file as it is. Versions up to 26.09 don't read it as the end of a step, so files
   with this line have more steps now.
+
+## Instruction data in files
+
+How the building instructions show a model is saved in lines that begin with `0 !LEOCAD INSTRUCTIONS`. Other programs ignore them, and a model without such data is saved as before. **LeoCAD reads, keeps and saves
+these lines, but nothing uses or sets them yet**: the pages of the instructions window will. Versions up to 26.09 drop the lines when they save a file.
+
+```
+0 !LEOCAD INSTRUCTIONS PAGE SIZE 210 297 MARGINS 12.7 12.7 12.7 12.7 ROWS 1 COLUMNS 1 DIRECTION HORIZONTAL
+0 !LEOCAD INSTRUCTIONS SHOW STEP_NUMBER 1 PARTS_LIST 1 BOM 1 HIGHLIGHT 1
+0 !LEOCAD INSTRUCTIONS STEP 2 VIEW 30 135 0 ZOOM 1.2
+0 !LEOCAD INSTRUCTIONS STEP 2 PAGE_BREAK
+0 !LEOCAD INSTRUCTIONS STEP 3 VIEW -30 45 0 ZOOM 1 ONLY
+0 !LEOCAD INSTRUCTIONS STEP 4 HIDDEN
+```
+
+- `PAGE` has the size and the margins (left, top, right, bottom) in millimeters, how many steps are on a page, and if the next step is to the right (`HORIZONTAL`) or below (`VERTICAL`). `SHOW` has what is drawn: `1` or `0`.
+  They come after the header, and only the ones of the main model count. They are only written if something isn't the default, which is what the example shows for both.
+- `STEP` lines come after the pieces, and have the number of the step, like the key frames of cameras.
+  - `VIEW` is the direction of the camera (latitude, longitude and roll in degrees) and the zoom, where 1 fits the model. It's used until the next step that has a view, or with `ONLY` for this step.
+  - `PAGE_BREAK` starts a new page with this step. `HIDDEN` leaves the step out, its pieces appear with the next one that is shown.
+- The numbers move along when steps are inserted or removed. If a step is removed, its view goes to the next step that needs it. Suggested steps replace the data of the old ones. All of this can be undone.
+- Sizes from 20 to 2000 mm, up to 10 rows and columns, a zoom from 0.05 to 20, latitudes up to 90 and other angles up to 360 degrees. Numbers outside of these limits and unknown words are ignored, and not saved again.

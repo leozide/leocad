@@ -4,6 +4,7 @@
 #include "lc_assettypes.h"
 #include "lc_background.h"
 #include "lc_commands.h"
+#include "lc_instructionsdata.h"
 #include "lc_modelmirror.h"
 #include "lc_objectproperty.h"
 #include "lc_piecelist.h"
@@ -337,6 +338,11 @@ public:
 		mProperties.mDescription = Description;
 	}
 
+	const lcInstructionsModelData& GetInstructionsData() const
+	{
+		return mInstructionsData;
+	}
+
 	const QStringList& GetFileLines() const
 	{
 		return mFileLines;
@@ -375,6 +381,7 @@ public:
 	void ShowPreviousStep();
 	void ShowNextStep();
 	void InsertStepAction(lcStep Step);
+	void SetInstructionsDataAction(const lcInstructionsModelData& Data, const QString& Description);
 	void RemoveStepAction(lcStep Step);
 
 	void LoadEditHistoryState(const lcModelHistoryEditState& HistoryState);
@@ -708,6 +715,7 @@ protected:
 	std::vector<std::unique_ptr<lcLight>> mLights;
 	std::vector<std::unique_ptr<lcGroup>> mGroups;
 	QStringList mFileLines;
+	lcInstructionsModelData mInstructionsData;
 	lcStep mFileLastStep = 1; // Of the pieces when the file was loaded.
 	lcStep mFileEmptySteps = 0; // After the last piece of the file.
 	bool mHasDirectGeometry = false;

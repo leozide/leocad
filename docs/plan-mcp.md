@@ -95,6 +95,17 @@ included (decision of the user, 2026-12-26). See [exchange.md](exchange.md) for 
 - Compare one model in Studio itself and in LeoCAD. The import was tried on 15 real files, but only compared with the pictures in them.
 - `.io` files are only read. There is no export, Studio can import LDraw files.
 
+**Package C, stage 1: done** (`build/designC/package-c.md`), 58b626b3 and later: empty steps and hidden cameras in saved files, `ROTSTEP`, *Piece > Suggest Steps...* and `suggest_steps`, and saved data per step.
+See [building-steps.md](building-steps.md) for users and step 10 of [progress-mcp.md](progress-mcp.md) for numbers. Decisions taken by the planner on the design's open points:
+
+1. The order of the design: first steps, then pages (layout, PDF and PNG, MCP tools for pages), then callouts.
+2. LeoCAD's own `0 !LEOCAD INSTRUCTIONS` lines with step numbers. A model without such data is saved byte for byte as before.
+3. `0 ROTSTEP` ends a step. Its angles are kept in the file, but not used, because their meaning couldn't be checked.
+4. The instructions window stays modal.
+5. No import of the page layout from Studio.
+
+Next: review of stage 1, then stage 2.
+
 `shadow.bin` has no data for the lower side of the wings 43722a/b and 43723a/b, so they are "not checked": it has `s/43722s01.dat`, but
 the library renamed this file to `s/43722as01.dat` and added `s/43722bs01.dat`.
 

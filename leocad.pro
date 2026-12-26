@@ -241,6 +241,7 @@ SOURCES += \
 	common/lc_http.cpp \
 	common/lc_imagedialog.cpp \
 	common/lc_instructions.cpp \
+	common/lc_instructionsdata.cpp \
 	common/lc_instructionsdialog.cpp \
 	common/lc_keyframewidget.cpp \
 	common/lc_ladderwidget.cpp \
@@ -363,6 +364,7 @@ HEADERS += \
 	common/lc_http.h \
 	common/lc_imagedialog.h \
 	common/lc_instructions.h \
+	common/lc_instructionsdata.h \
 	common/lc_instructionsdialog.h \
 	common/lc_keyframewidget.h \
 	common/lc_ladderwidget.h \

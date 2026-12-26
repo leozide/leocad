@@ -6,7 +6,7 @@ step. Newest state first, then the steps in the order they were done.
 Numbers are from Linux with Qt 5.15 and Qt 6.10. Unless a step says otherwise, timings use software OpenGL
 under a virtual display. Windows, macOS and Qt 5.9 have never been built.
 
-## Where it stands (2026-12-26, 21:35)
+## Where it stands (2026-12-26, 23:10)
 
 | Part | State |
 |---|---|
@@ -15,11 +15,11 @@ under a virtual display. Windows, macOS and Qt 5.9 have never been built.
 | Renderer for large models | done, reviewed, fixed |
 | Phase 3, package A: building aids | done, reviewed, fixed |
 | Phase 3, package B: exchange and parts | done as far as it needs no data of Rebrickable (commits 1 to 11 of the design); not reviewed yet |
-| Phase 3, package C: instruction maker | stage 1 (steps) in progress: bugs fixed, automatic steps done; data per step to do; then stage 2 (pages, PDF) |
+| Phase 3, package C: instruction maker | stage 1 (steps) done, not reviewed yet; next is stage 2 (pages, PDF, MCP tools for them), then callouts |
 | Phase 3, package D: render and part designer | not started |
 
-Last full test run (`ROTSTEP`): unit 246 passed; integration 981 offscreen (71 skipped) and 1045 native (7 skipped, they need
-the full parts library and the sample files); process test 22 of 22; tool scripts 22 of 22; Qt 5 and Qt 6 alike.
+Last full test run (data for the instructions): unit 246 passed; integration 1064 offscreen (72 skipped) and 1128 native (8 skipped); process test 22 of 22; tool scripts 22 of 22; Qt 5 and Qt 6 alike. The 8 need the full parts library and
+the sample files, and passed with these.
 
 ### Waiting for the user
 
@@ -41,6 +41,8 @@ the full parts library and the sample files); process test 22 of 22; tool script
 - The connection library has no data for the undersides of wings 43722 and 43723 (a subpart was renamed in
   the parts library); to be reported upstream.
 - Translations are not updated for the new texts.
+- Suggested steps: tall thin parts stand early, and nothing checks if new pieces can be seen. The window shows no picture of a step before it's applied.
+- Removing step 1 can leave two key frames at step 1 for a piece, camera or light. It was like that before, and a test pins it.
 - The instruction text of `get_snapshot` in large projects: far sections are simplified; `detail: "exact"`
   gives the complete picture.
 
@@ -209,3 +211,7 @@ Bugs first, each with tests that failed before:
 - Looked at six steps in a row of three models: a person could build them. Weak: tall thin parts and tools stand early and are in the way, and some steps add pieces that can't be seen from the front.
 - Size: walls of 98,000 bricks 3 s, 196,000 bricks 13 s, 196,000 bricks in random places 37 s. 1 million pieces in one model needed more than 2 minutes, so more than 200,000 are refused. The file with 95,549 parts has them in
   submodels, 0.1 s for the largest one with 4,651 pieces.
+
+**Data for the instructions** (the last two commits of this step): a view, a page break or "hidden" for each step, and the page setup, are saved as `0 !LEOCAD INSTRUCTIONS` lines, see
+[building-steps.md](building-steps.md#instruction-data-in-files). They move along when steps are inserted or removed, and all of it can be undone. A file without such data is saved as before. **Nothing sets or
+shows them yet**, that's stage 2.

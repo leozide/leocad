@@ -1,0 +1,106 @@
+#pragma once
+
+#include "lc_math.h"
+
+// How the building instructions show a step. Everything that isn't set comes from the defaults.
+struct lcInstructionsStepData
+{
+	struct lcStepView
+	{
+		// Degrees.
+		float Latitude = 30.0f;
+		float Longitude = 45.0f;
+		float Roll = 0.0f;
+		float Zoom = 1.0f; // 1 fits the model.
+		bool ThisStepOnly = false; // Otherwise it's used until the next step that has a view.
+
+		bool operator==(const lcStepView& Other) const
+		{
+			return Latitude == Other.Latitude && Longitude == Other.Longitude && Roll == Other.Roll && Zoom == Other.Zoom && ThisStepOnly == Other.ThisStepOnly;
+		}
+	};
+
+	std::optional<lcStepView> View;
+	bool PageBreak = false; // The step starts a new page.
+	bool Hidden = false; // The pieces appear with the next step that is shown.
+
+	bool operator==(const lcInstructionsStepData& Other) const
+	{
+		return View == Other.View && PageBreak == Other.PageBreak && Hidden == Other.Hidden;
+	}
+};
+
+// The pages, only used from the main model of a project.
+struct lcInstructionsSettings
+{
+	// Millimeters.
+	float Width = 210.0f;
+	float Height = 297.0f;
+	float MarginLeft = 12.7f;
+	float MarginTop = 12.7f;
+	float MarginRight = 12.7f;
+	float MarginBottom = 12.7f;
+
+	int Rows = 1;
+	int Columns = 1;
+	bool Vertical = false; // The steps go down a column before the next one starts.
+
+	bool StepNumber = true;
+	bool PartsList = true;
+	bool BillOfMaterials = true;
+	bool Highlight = true;
+
+	bool IsPageEqual(const lcInstructionsSettings& Other) const
+	{
+		return Width == Other.Width && Height == Other.Height && MarginLeft == Other.MarginLeft && MarginTop == Other.MarginTop && MarginRight == Other.MarginRight && MarginBottom == Other.MarginBottom &&
+			Rows == Other.Rows && Columns == Other.Columns && Vertical == Other.Vertical;
+	}
+
+	bool IsShowEqual(const lcInstructionsSettings& Other) const
+	{
+		return StepNumber == Other.StepNumber && PartsList == Other.PartsList && BillOfMaterials == Other.BillOfMaterials && Highlight == Other.Highlight;
+	}
+
+	bool operator==(const lcInstructionsSettings& Other) const
+	{
+		return IsPageEqual(Other) && IsShowEqual(Other);
+	}
+};
+
+// The building instructions of a model. They are saved as "0 !LEOCAD INSTRUCTIONS" lines, but only what isn't the default.
+class lcInstructionsModelData
+{
+public:
+	lcInstructionsSettings mSettings;
+
+	const std::map<lcStep, lcInstructionsStepData>& GetSteps() const
+	{
+		return mSteps;
+	}
+
+	lcInstructionsStepData GetStep(lcStep Step) const;
+	void SetStep(lcStep Step, const lcInstructionsStepData& Data);
+	void ClearSteps();
+
+	// These do the same as the functions of the model that insert and remove a step. A view that is used until the next one isn't lost with its step.
+	void InsertStep(lcStep Step);
+	void RemoveStep(lcStep Step, lcStep LastStep);
+
+	void SaveSettings(QTextStream& Stream) const;
+	void SaveSteps(QTextStream& Stream, lcStep LastStep) const;
+
+	// Reads what comes after INSTRUCTIONS. Ignores words that it doesn't know and numbers that make no sense.
+	void ParseLDrawLine(QTextStream& Stream);
+
+	bool operator==(const lcInstructionsModelData& Other) const
+	{
+		return mSettings == Other.mSettings && mSteps == Other.mSteps;
+	}
+
+protected:
+	void ParsePageLine(QTextStream& Stream);
+	void ParseShowLine(QTextStream& Stream);
+	void ParseStepLine(QTextStream& Stream);
+
+	std::map<lcStep, lcInstructionsStepData> mSteps; // Only the ones that have something.
+};

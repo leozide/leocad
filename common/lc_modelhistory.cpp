@@ -158,6 +158,7 @@ void lcModelHistoryEdit::SaveState(lcModelHistoryEditState& State, const lcModel
 	State.Pieces.Save(Model->GetPieces());
 	State.Cameras.Save(Model->GetCameras());
 	State.Lights.Save(Model->GetLights());
+	State.Instructions = Model->GetInstructionsData();
 }
 
 void lcModelHistoryEdit::LoadState(const lcModelHistoryEditState& State, lcModel* Model)
@@ -178,6 +179,12 @@ void lcModelHistoryEdit::SaveEndState(const lcModel* Model)
 	lcObjectHistory<lcPieceHistoryState>::Compact(mStartState.Pieces, mEndState.Pieces);
 	lcObjectHistory<lcCameraHistoryState>::Compact(mStartState.Cameras, mEndState.Cameras);
 	lcObjectHistory<lcLightHistoryState>::Compact(mStartState.Lights, mEndState.Lights);
+
+	if (mStartState.Instructions == mEndState.Instructions)
+	{
+		mStartState.Instructions.reset();
+		mEndState.Instructions.reset();
+	}
 }
 
 void lcModelHistoryEdit::LoadStartState(lcModel* Model) const
@@ -238,6 +245,14 @@ void lcModelHistoryEdit::MergeWith(lcModelHistory* Other)
 	lcObjectHistory<lcPieceHistoryState>::Merge(mStartState.Pieces, mEndState.Pieces, OtherModelHistoryEdit->mStartState.Pieces, OtherModelHistoryEdit->mEndState.Pieces);
 	lcObjectHistory<lcCameraHistoryState>::Merge(mStartState.Cameras, mEndState.Cameras, OtherModelHistoryEdit->mStartState.Cameras, OtherModelHistoryEdit->mEndState.Cameras);
 	lcObjectHistory<lcLightHistoryState>::Merge(mStartState.Lights, mEndState.Lights, OtherModelHistoryEdit->mStartState.Lights, OtherModelHistoryEdit->mEndState.Lights);
+
+	if (OtherModelHistoryEdit->mEndState.Instructions)
+	{
+		if (!mStartState.Instructions)
+			mStartState.Instructions = std::move(OtherModelHistoryEdit->mStartState.Instructions);
+
+		mEndState.Instructions = std::move(OtherModelHistoryEdit->mEndState.Instructions);
+	}
 }
 
 void lcModelHistoryProperties::SaveStartState(const lcModel* Model)

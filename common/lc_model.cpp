@@ -348,6 +348,7 @@ void lcModel::DeleteModel()
 	mLights.clear();
 	mGroups.clear();
 	mFileLines.clear();
+	mInstructionsData = lcInstructionsModelData();
 	mFileLastStep = 1;
 	mFileEmptySteps = 0;
 	mHasDirectGeometry = false;
@@ -701,6 +702,9 @@ void lcModel::SaveLDraw(QTextStream& Stream, bool SelectedOnly, lcStep LastStep,
 	if (!mAssetSourceDirectories.empty() && !mPreferCurrentAssetDirectory)
 		Stream << QLatin1String("0 !LEOCAD MODEL ASSET_SOURCE_PRIORITY SOURCE") << LineEnding;
 
+	if (!SelectedOnly)
+		mInstructionsData.SaveSettings(Stream);
+
 	std::vector<lcGroup*> CurrentGroups;
 	lcStep Step = 1;
 	int CurrentLine = 0;
@@ -880,6 +884,9 @@ void lcModel::SaveLDraw(QTextStream& Stream, bool SelectedOnly, lcStep LastStep,
 		Stream << QLatin1String("0 !LEOCAD GROUP END\r\n");
 	}
 
+	if (!SelectedOnly)
+		mInstructionsData.SaveSteps(Stream, LastStep);
+
 	for (const std::unique_ptr<lcCamera>& Camera : mCameras)
 		if (!SelectedOnly || Camera->IsSelected())
 			Camera->SaveLDraw(Stream);
@@ -913,6 +920,7 @@ void lcModel::LoadLDraw(QIODevice& Device, Project* Project)
 	mProperties.mComments.clear();
 	mAssetSourceDirectories.clear();
 	mPreferCurrentAssetDirectory = true;
+	mInstructionsData = lcInstructionsModelData();
 	bool ReadingHeader = true;
 	bool FirstLine = true;
 	bool AfterStep = true;
@@ -1026,6 +1034,10 @@ void lcModel::LoadLDraw(QIODevice& Device, Project* Project)
 					QTextStream PropertiesStream(&PropertiesLine, QIODevice::ReadOnly);
 					mProperties.ParseLDrawLine(PropertiesStream);
 				}
+			}
+			else if (Token == QLatin1String("INSTRUCTIONS"))
+			{
+				mInstructionsData.ParseLDrawLine(LineStream);
 			}
 			else if (Token == QLatin1String("PIECE"))
 			{
@@ -2301,6 +2313,9 @@ void lcModel::LoadEditHistoryState(const lcModelHistoryEditState& HistoryState)
 	RestorePieces(HistoryState.Pieces, GroupsById);
 	RestoreCameras(HistoryState.Cameras);
 	RestoreLights(HistoryState.Lights);
+
+	if (HistoryState.Instructions)
+		mInstructionsData = HistoryState.Instructions.value();
 }
 
 std::unordered_map<uint32_t, lcGroup*> lcModel::RestoreGroups(const lcObjectHistory<lcGroupHistoryState>& History)
@@ -2747,10 +2762,14 @@ void lcModel::InsertStep(lcStep Step)
 
 	for (const std::unique_ptr<lcLight>& Light : mLights)
 		Light->InsertTime(Step, 1);
+
+	mInstructionsData.InsertStep(Step);
 }
 
 void lcModel::RemoveStep(lcStep Step)
 {
+	mInstructionsData.RemoveStep(Step, GetLastStep());
+
 	for (const std::unique_ptr<lcPiece>& Piece : mPieces)
 		Piece->RemoveTime(Step, 1);
 
@@ -2783,6 +2802,17 @@ void lcModel::InsertStepAction(lcStep Step)
 void lcModel::RemoveStepAction(lcStep Step)
 {
 	ChangeStepsAction(&lcModel::RemoveStep, Step, tr("Remove Step"));
+}
+
+void lcModel::SetInstructionsDataAction(const lcInstructionsModelData& Data, const QString& Description)
+{
+	BeginHistorySequence();
+	BeginEditHistory();
+
+	mInstructionsData = Data;
+
+	EndEditHistory();
+	EndHistorySequence(Description);
 }
 
 lcGroup* lcModel::AddGroup(const QString& Prefix, lcGroup* Parent)
@@ -3993,6 +4023,9 @@ bool lcModel::SetSuggestedStepsAction(const std::vector<lcStep>& Steps)
 		return false;
 	}
 
+	// These belong to the steps that were replaced.
+	mInstructionsData.ClearSteps();
+
 	EndEditHistory();
 	EndHistorySequence(tr("Suggest Steps"));
 
@@ -4396,6 +4429,7 @@ void lcModel::ReplaceContents(lcModel& Source)
 	mLights = std::move(Source.mLights);
 	mGroups = std::move(Source.mGroups);
 	mFileLines = std::move(Source.mFileLines);
+	mInstructionsData = std::move(Source.mInstructionsData);
 	mFileLastStep = Source.mFileLastStep;
 	mFileEmptySteps = Source.mFileEmptySteps;
 	mHasDirectGeometry = Source.mHasDirectGeometry;

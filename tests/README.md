@@ -128,7 +128,7 @@ operation that adds, moves or removes pieces, with undo and redo, and compares 6
 random changes with a simple model of the rules.
 
 `lc_steps_test.cpp` tests the building steps of a model and what is saved for them, and `lc_stepsuggestion_test.cpp` the steps
-that LeoCAD suggests.
+that LeoCAD suggests. `lc_instructionsdata_test.cpp` tests the lines for the building instructions.
 
 ## Model instance integration test
 

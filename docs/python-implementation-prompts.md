@@ -293,8 +293,8 @@ Each stage should leave the application buildable and its tests passing.
 > Camera.name and Light.name. Each standalone write that changes the model
 > creates one undo entry. Never merge successive standalone writes. Implement
 > model.edit(label) as an optional context manager that groups writes to
-> one model into a single labeled entry. Put BeginEditGroup, EndEditGroup,
-> IsEditGroupActive and standalone property history in lcModel. Preserve
+> one model into a single labeled entry. Put BeginEdit, EndEdit, CancelEdit,
+> IsBatchEditActive and standalone property history in lcModel. Preserve
 > pending UI edits. Allow independent groups on distinct models within
 > and across files. Reject a second group on the same model. A write to
 > a model without a group is standalone even inside another model's block.

@@ -653,7 +653,7 @@ static bool lcPythonTestBindings(lcApplication& Application, const QString& Libr
 		               "child.edit('also unfinished').__enter__(); camera.name = 'Temporary'"),
 		QStringLiteral("unfinished.py"), Namespace, {}, {});
 
-	if (Abandoned.Succeeded || !Abandoned.Error.contains("rolled back") || File.HasActiveEditGroup() ||
+	if (Abandoned.Succeeded || !Abandoned.Error.contains("rolled back") || File.HasActiveBatchEdit() ||
 	    File.GetMainModel()->GetAddKeysForEdit() != Application.GetAddKeys() ||
 	    !Run("assert rotated.color == 4 and camera.name == 'Detail' and not document.modified\n"
 	         "with check.assertRaises(DocumentError): unfinished.__exit__(None, None, None)"))

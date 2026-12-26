@@ -65,7 +65,7 @@ static lcPythonFile lcPythonLoadFile(pybind11::handle Path)
 
 void lcPythonCheckFileEdit(const std::shared_ptr<Project>& Target)
 {
-	if (Target && Target->HasActiveEditGroup())
+	if (Target && Target->HasActiveBatchEdit())
 		throw lcPythonDocumentError("The file has an active edit group.");
 }
 

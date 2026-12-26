@@ -168,6 +168,8 @@ void lcModelHistoryEdit::LoadState(const lcModelHistoryEditState& State, lcModel
 void lcModelHistoryEdit::SaveStartState(const lcModel* Model)
 {
 	SaveState(mStartState, Model);
+	mSelection = std::make_unique<lcModelHistorySelect>();
+	mSelection->SaveStartState(Model);
 }
 
 void lcModelHistoryEdit::SaveEndState(const lcModel* Model)
@@ -180,14 +182,29 @@ void lcModelHistoryEdit::SaveEndState(const lcModel* Model)
 	lcObjectHistory<lcLightHistoryState>::Compact(mStartState.Lights, mEndState.Lights);
 }
 
+void lcModelHistoryEdit::SaveEndSelection(const lcModel* Model)
+{
+	// A replacement can leave the same camera or light index selected.
+	mSelection->SaveEndState(Model);
+
+	if (!mSelection->StateChanged() && !mStartState.Cameras.GetOrder() && !mStartState.Lights.GetOrder())
+		mSelection.reset();
+}
+
 void lcModelHistoryEdit::LoadStartState(lcModel* Model) const
 {
 	LoadState(mStartState, Model);
+
+	if (mSelection)
+		mSelection->LoadStartState(Model);
 }
 
 void lcModelHistoryEdit::LoadEndState(lcModel* Model) const
 {
 	LoadState(mEndState, Model);
+
+	if (mSelection)
+		mSelection->LoadEndState(Model);
 }
 
 bool lcModelHistoryEdit::StateChanged() const
@@ -224,7 +241,7 @@ bool lcModelHistoryEdit::CanMergeWith(const lcModelHistory* Other) const
 {
 	const lcModelHistoryEdit* OtherModelHistoryEdit = dynamic_cast<const lcModelHistoryEdit*>(Other);
 
-	return OtherModelHistoryEdit && mMergeKey.Operation != lcModelHistoryEditMerge::None && mMergeKey == OtherModelHistoryEdit->mMergeKey;
+	return OtherModelHistoryEdit && !mSelection && !OtherModelHistoryEdit->mSelection && mMergeKey.Operation != lcModelHistoryEditMerge::None && mMergeKey == OtherModelHistoryEdit->mMergeKey;
 }
 
 void lcModelHistoryEdit::MergeWith(lcModelHistory* Other)

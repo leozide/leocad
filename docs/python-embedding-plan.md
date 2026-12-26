@@ -153,13 +153,15 @@ An exception escaping the block, including `SystemExit`, rolls back the
 whole group. A failed standalone operation rolls back only that operation.
 Failed and no-op edits leave undo and redo history unchanged.
 
-Each `lcModel` owns its edit group. `BeginEditGroup()` rejects a second group
+Each `lcModel` owns its pending edit. `BeginEdit(lcEditMode::Batch, ...)` rejects a second edit
 on the same model, including through an alias, and preserves any pending UI
 edit. The properties widget and Python both call `SetObjectsProperty()`.
 Python passes `lcModelHistoryEditMerge::None` so each write joins its
-model's group or records a separate undo entry. `EndEditGroup()` commits
-through the native history path or reverts the pending sequence in reverse
-order. The properties widget leaves a model with an open group alone.
+model's batch or records a separate undo entry. `EndEdit()` commits
+through native history and `CancelEdit()` restores the initial state. Each undo
+entry holds one record. Object edits restore selection and focus after
+restoring objects. Selection-only edits use a separate lightweight record.
+The properties widget leaves a model with an open group alone.
 Otherwise it passes `PropertiesEdit` and the current Add Keys setting to
 preserve native merging and live feedback.
 

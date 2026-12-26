@@ -52,7 +52,7 @@ bool lcPythonEdit::Begin()
 {
 	auto [Target, ProjectOwner] = Model.GetWithOwner();
 
-	if (!Target.BeginEditGroup(AddKeysOverride))
+	if (!Target.BeginEdit(lcEditMode::Batch, AddKeysOverride))
 		return false;
 
 	Owner = std::move(ProjectOwner);
@@ -61,7 +61,11 @@ bool lcPythonEdit::Begin()
 
 void lcPythonEdit::Finish(bool Accept)
 {
-	Model.Get().EndEditGroup(Label, Accept);
+	if (Accept)
+		Model.Get().EndEdit(Label);
+	else
+		Model.Get().CancelEdit();
+
 	Owner.reset();
 }
 

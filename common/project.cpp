@@ -103,7 +103,7 @@ lcResult<void> Project::Close()
 {
 	Q_ASSERT(QThread::currentThread() == qApp->thread());
 
-	if (HasActiveEditGroup())
+	if (HasActiveBatchEdit())
 		return lcUnexpected(tr("The project has an active edit group."));
 
 	if (this == lcGetActiveProject())
@@ -229,11 +229,11 @@ lcModel* Project::GetModel(const QString& FileName) const
 	return nullptr;
 }
 
-bool Project::HasActiveEditGroup() const
+bool Project::HasActiveBatchEdit() const
 {
 	return std::any_of(mModels.begin(), mModels.end(), [](const std::unique_ptr<lcModel>& Model)
 	{
-		return Model->IsEditGroupActive();
+		return Model->IsBatchEditActive();
 	});
 }
 
@@ -1297,7 +1297,7 @@ lcResult<void> Project::Load(const QString& FileName)
 
 lcResult<void> Project::Save(const QString& FileName)
 {
-	if (HasActiveEditGroup())
+	if (HasActiveBatchEdit())
 		return lcUnexpected(tr("The project has an active edit group."));
 
 	if (mClosed)

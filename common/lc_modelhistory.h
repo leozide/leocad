@@ -127,6 +127,13 @@ public:
 	lcModelHistoryEdit(lcModelHistoryEditMergeKey MergeKey);
 	virtual ~lcModelHistoryEdit();
 
+	void SaveEndSelection(const lcModel* Model);
+
+	std::unique_ptr<lcModelHistorySelect> TakeSelection()
+	{
+		return std::move(mSelection);
+	}
+
 	const std::vector<lcPieceHistoryState>& GetStartPieces() const
 	{
 		return mStartState.Pieces.GetStates();
@@ -151,6 +158,7 @@ protected:
 	static void SaveState(lcModelHistoryEditState& State, const lcModel* Model);
 	static void LoadState(const lcModelHistoryEditState& State, lcModel* Model);
 
+	std::unique_ptr<lcModelHistorySelect> mSelection;
 	lcModelHistoryEditState mStartState;
 	lcModelHistoryEditState mEndState;
 	lcModelHistoryEditMergeKey mMergeKey;

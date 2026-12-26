@@ -15,6 +15,12 @@ enum class lcGeometryBoundsMode
 	AvailableOnly
 };
 
+enum class lcEditMode
+{
+	Interactive,
+	Batch
+};
+
 enum class lcModelSaveMode
 {
 	Document,
@@ -41,12 +47,10 @@ struct lcLightHistoryState;
 struct lcTrainTrackSnapContext;
 template<typename StateType> class lcObjectHistory;
 class lcModelHistory;
-class lcModelHistorySelect;
 class lcModelHistoryEdit;
 class lcModelHistoryProperties;
 class lcRenderTarget;
 enum class lcModelHistoryEditMerge;
-struct lcModelHistoryEditMergeKey;
 
 #define LC_SEL_NO_PIECES                0x0001 // No pieces in model
 #define LC_SEL_PIECE                    0x0002 // At least 1 piece selected
@@ -180,7 +184,7 @@ public:
 
 struct lcModelHistoryEntry
 {
-	std::vector<std::unique_ptr<lcModelHistory>> HistorySequence;
+	std::unique_ptr<lcModelHistory> History;
 	QString Description;
 	quint64 Revision = 0;
 };
@@ -433,7 +437,7 @@ public:
 		return true;
 	}
 
-	void BeginMouseTool(lcTool Tool, lcView* View);
+	[[nodiscard]] bool BeginMouseTool(lcTool Tool, lcView* View);
 	void EndMouseTool(lcTool Tool, lcView* View, bool Accept);
 	bool InsertPieceToolClicked();
 	void InsertCameraToolClicked(const lcVector3& Position);
@@ -459,9 +463,11 @@ public:
 	void MoveSelectedObjects(const lcVector3& Distance, lcModelTransformFlags Flags, lcModelHistoryEditMerge ModelHistoryEditMerge)
 	{
 		MoveSelectedObjects(Distance, Distance, Flags, ModelHistoryEditMerge);
+
+		if (!Flags.testFlag(lcModelTransformFlag::Checkpoint))
+			UpdateTransformInterface();
 	}
 
-	void MoveSelectedObjects(const lcVector3& PieceDistance, const lcVector3& ObjectDistance, lcModelTransformFlags Flags, lcModelHistoryEditMerge ModelHistoryEditMerge);
 	void RotateSelectedObjects(const lcVector3& Angles, lcModelTransformFlags Flags, lcModelHistoryEditMerge ModelHistoryEditMerge);
 	void RotateSelectedObjects(const lcMatrix33& RotationMatrix, lcModelTransformFlags Flags, lcModelHistoryEditMerge ModelHistoryEditMerge);
 	void ScaleSelectedPieces(const float Scale);
@@ -475,13 +481,11 @@ public:
 	void SetSelectedPiecesStepShow(lcStep Step);
 	void SetSelectedPiecesStepHide(lcStep Step);
 
-	bool BeginEditGroup(std::optional<bool> AddKeysOverride);
-	void EndEditGroup(const QString& Description, bool Accept);
+	bool BeginEdit(lcEditMode Mode = lcEditMode::Interactive, std::optional<bool> AddKeysOverride = std::nullopt);
+	void EndEdit(const QString& Description);
+	void CancelEdit();
+	bool IsBatchEditActive() const;
 	bool GetAddKeysForEdit() const;
-	bool IsEditGroupActive() const
-	{
-		return mEditGroupActive;
-	}
 
 	lcResult<void> SetObjectsProperty(const std::vector<lcObject*>& Objects, lcObjectPropertyId PropertyId, const QVariant& Value,
 	                                  lcModelHistoryEditMerge Merge);
@@ -499,8 +503,11 @@ private:
 	bool IsInActiveProject() const;
 	std::vector<lcPieceData*> UpdateReferencedPieceData() const;
 	void UpdateHistoryActions() const;
+	void UpdateHistoryInterface() const;
+	void UpdateTransformInterface() const;
 	lcContext* PrepareStepImage(const lcView* ActiveView, int Width, int Height, lcCamera& Camera, lcRenderTarget& Target) const;
 	QImage RenderStepImage(lcContext* Context, const lcCamera& Camera, lcRenderTarget& Target, lcStep Step, const lcBackgroundOptions& Background) const;
+	void MoveSelectedObjects(const lcVector3& PieceDistance, const lcVector3& ObjectDistance, lcModelTransformFlags Flags, lcModelHistoryEditMerge ModelHistoryEditMerge);
 	void ApplyMoveTool(const lcVector3& Distance, const lcVector3& PieceDistance, bool AllowRelative, bool AlternateButtonDrag);
 
 	std::vector<lcVector3> GetPiecesBoundingBoxPoints(lcStep Step, lcGeometryBoundsMode Mode, bool UseEditorState) const;
@@ -515,42 +522,33 @@ private:
 
 	lcResult<void> EditObjectTransform(lcObject& Object, const QString& Description, const std::function<void(lcStep, bool)>& Apply);
 
-	bool AddSelectionHistory(std::function<void()> Callback, bool Standalone);
-	bool ClearSelection(bool Standalone);
-	bool SetFocus(lcObject* FocusObject, uint32_t FocusSection, lcSelectionMode SelectionMode, bool Standalone);
-	bool SetSelectionAndFocus(const std::vector<lcObject*>& Objects, lcObject* FocusObject, uint32_t FocusSection, lcSelectionMode SelectionMode, bool Standalone);
-	void SelectAllPieces();
-	void InvertPieceSelection();
+	// Selection actions record history. Direct mutations are part of the current edit.
+	bool ApplySelectionChange(std::function<void()> Callback);
+	void SetSelectionAndFocus(const std::vector<lcObject*>& Objects, lcObject* FocusObject, uint32_t FocusSection, lcSelectionMode SelectionMode);
+	std::vector<lcObject*> GetSelectionModePieces(lcSelectionMode SelectionMode, const lcPiece* SelectedPiece) const;
+	void DeselectAllObjects();
+	void SetFocusedObject(lcObject* FocusObject, uint32_t FocusSection, lcSelectionMode SelectionMode);
+	void SetObjectsSelected(const std::vector<lcObject*>& Objects, bool Selected);
+	void SelectGroup(lcGroup* TopGroup, bool Select);
+
 	std::vector<lcObject*> FindConnectedPieces(const lcPiece* Seed, bool AllConnected) const;
 	static void AddPieceConnections(const lcPiece* Piece, lcStep Step, const lcMatrix44& Transform, std::vector<std::pair<const lcConnections*, lcMatrix44>>& Shapes);
-	bool AddToSelection(const std::vector<lcObject*>& Objects, bool Standalone);
-	void BeginEditHistory();
-	void BeginEditHistoryWithMergeKey(const lcModelHistoryEditMergeKey& MergeKey);
-	void BeginMergeableEditHistory(lcModelHistoryEditMerge ModelHistoryEditMerge, lcObjectPropertyId PropertyId, uint32_t ObjectId);
-	void EndEditHistory();
+
+	bool BeginEdit(lcModelHistoryEditMerge Merge, lcObjectPropertyId PropertyId, uint32_t ObjectId);
+	std::unique_ptr<lcModelHistory> TakeEditHistory();
+	void CommitHistory(std::unique_ptr<lcModelHistory> History, const QString& Description);
 	void SetModelProperties(const lcModelProperties& ModelProperties);
 
 	enum class HistoryAction { Undo, Redo, Rollback };
 
 	const lcModel* FindHistorySubmodel(const lcPieceHistoryState& State) const;
 	void ApplyHistoryAction(HistoryAction Action);
-	void RunHistorySequence(const std::vector<std::unique_ptr<lcModelHistory>>& HistorySequence, HistoryAction Action);
-	void BeginHistorySequence();
-	void EndHistorySequence(const QString& Description);
-	void DiscardHistorySequence();
-	void RevertHistorySequence();
-	void RemoveFirstUndoIfUnchanged();
+	void RestoreHistory(const lcModelHistory& History, HistoryAction Action);
 
 	QString GetGroupName(const QString& Prefix);
 	void RemoveEmptyGroups();
 	bool RemoveSelectedObjects();
 	void RemoveCameraFromViews(lcCamera* Camera);
-
-	std::vector<lcObject*> GetSelectionModePieces(lcSelectionMode SelectionMode, const lcPiece* SelectedPiece) const;
-	void DeselectAllObjects();
-	void SetFocusedObject(lcObject* FocusObject, uint32_t FocusSection, lcSelectionMode SelectionMode);
-	void SetObjectsSelected(const std::vector<lcObject*>& Objects, bool Selected);
-	void SelectGroup(lcGroup* TopGroup, bool Select);
 
 	size_t AddPiece(lcPiece* Piece);
 	void InsertStep(lcStep Step);
@@ -581,12 +579,16 @@ private:
 	QStringList mFileLines;
 	bool mHasDirectGeometry = false;
 
-	std::vector<std::unique_ptr<lcModelHistory>> mHistorySequence;
-	std::unique_ptr<lcModelHistorySelect> mEditGroupSelection;
-	bool mEditGroupActive = false;
-	bool mEditGroupPieceIdChanged = false;
-	std::optional<bool> mEditGroupAddKeysOverride;
-	lcObjectPropertyId mActivePropertyEdit = lcObjectPropertyId::Count;
+	struct PendingEdit
+	{
+		std::unique_ptr<lcModelHistoryEdit> History;
+		lcEditMode Mode = lcEditMode::Interactive;
+		std::optional<bool> AddKeysOverride;
+		lcObjectPropertyId ActiveProperty = lcObjectPropertyId::Count;
+		bool PieceIdChanged = false;
+	};
+
+	std::optional<PendingEdit> mEdit;
 	quint64 mSavedHistoryRevision = 0;
 	quint64 mNextHistoryRevision = 1;
 	std::vector<std::unique_ptr<lcModelHistoryEntry>> mUndoHistory;

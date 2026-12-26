@@ -215,7 +215,7 @@ std::pair<QVariant, bool> lcPropertiesWidget::GetUpdateValue(lcObjectPropertyId 
 
 void lcPropertiesWidget::SetProperty(lcModel& Model, lcObjectPropertyId PropertyId, const QVariant& Value)
 {
-	if (Model.IsEditGroupActive())
+	if (Model.IsBatchEditActive())
 		return;
 
 	const lcResult<void> Result = Model.SetObjectsProperty(mFocusObject ? std::vector<lcObject*>{ mFocusObject } : mSelection,

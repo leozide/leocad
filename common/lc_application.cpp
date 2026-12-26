@@ -457,7 +457,7 @@ lcResult<bool> lcApplication::ConfirmSave(std::shared_ptr<Project> Target)
 	if (!Target || Target != mProject || Target->IsClosed())
 		return lcUnexpected(tr("The project is no longer active."));
 
-	if (Target->HasActiveEditGroup())
+	if (Target->HasActiveBatchEdit())
 		return lcUnexpected(tr("The project has an active edit group."));
 
 	if (!Target->IsModified())
@@ -548,7 +548,7 @@ lcResult<bool> lcApplication::ReloadProject(std::shared_ptr<Project> Target)
 
 lcResult<bool> lcApplication::ReplaceProjectFromAbsolutePath(const std::shared_ptr<Project>& Target, const QString& Path)
 {
-	if (Target->HasActiveEditGroup())
+	if (Target->HasActiveBatchEdit())
 		return lcUnexpected(tr("The project has an active edit group."));
 
 	const lcResult<std::shared_ptr<Project>> Candidate = LoadProjectFromAbsolutePath(Path);
@@ -595,7 +595,7 @@ lcResult<bool> lcApplication::PromptSaveProjectAs(std::shared_ptr<Project> Targe
 	if (!Target || Target->IsClosed() || Target != mProject || !gMainWindow)
 		return lcUnexpected(tr("A file name is required. Use save_as(path) to save this project."));
 
-	if (Target->HasActiveEditGroup())
+	if (Target->HasActiveBatchEdit())
 		return lcUnexpected(tr("The project has an active edit group."));
 
 	const quint64 Revision = Target->GetFileRevision();

@@ -116,7 +116,7 @@ public:
 		mDeferModelMeshRequests = Defer;
 	}
 
-	bool HasActiveEditGroup() const;
+	bool HasActiveBatchEdit() const;
 	bool IsModified() const;
 	void MarkAsModified();
 	QString GetTitle() const;

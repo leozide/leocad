@@ -346,11 +346,9 @@ bool lcModel::IncludesModel(const lcModel* Model) const
 
 		// Another model can commit while this edit is open. Rollback must still be able
 		// to restore every original submodel reference without creating a cycle.
-		if (Current->IsEditGroupActive() && Current->mEditGroupPieceIdChanged)
+		if (Current->IsBatchEditActive() && Current->mEdit->PieceIdChanged)
 		{
-			const lcModelHistoryEdit* Edit = static_cast<const lcModelHistoryEdit*>(Current->mHistorySequence.front().get());
-
-			for (const lcPieceHistoryState& State : Edit->GetStartPieces())
+			for (const lcPieceHistoryState& State : Current->mEdit->History->GetStartPieces())
 				if (Visit(Current->FindHistorySubmodel(State)))
 					return true;
 		}
@@ -1223,8 +1221,6 @@ void lcModel::Merge(std::unique_ptr<lcModel> Other)
 	}
 
 	Other->mGroups.clear();
-
-	gMainWindow->UpdateTimeline(false, false);
 }
 
 lcResult<void> lcModel::Cut()
@@ -1237,16 +1233,12 @@ lcResult<void> lcModel::Cut()
 	if (!Result)
 		return Result;
 
-	BeginHistorySequence();
-	BeginEditHistory();
+	if (!BeginEdit())
+		return lcUnexpected(tr("The model already has an edit in progress."));
 
 	RemoveSelectedObjects();
 
-	EndEditHistory();
-	EndHistorySequence(tr("Cut"));
-
-	gMainWindow->UpdateTimeline(false, false);
-	gMainWindow->UpdateSelectedObjects(true);
+	EndEdit(tr("Cut"));
 
 	return lcResult<void>();
 }
@@ -1315,23 +1307,19 @@ lcResult<void> lcModel::Paste(bool PasteToCurrentStep)
 	if (PastedPieces.empty())
 		return lcResult<void>();
 
-	BeginHistorySequence();
-	BeginEditHistory();
+	if (!BeginEdit())
+		return lcUnexpected(tr("The model already has an edit in progress."));
 
 	Merge(std::move(Model));
 
 	UpdateCurrentStep();
 
-	EndEditHistory();
-
 	if (SelectedObjects.size() == 1)
-		SetSelectionAndFocus(std::vector<lcObject*>(), SelectedObjects.front(), LC_PIECE_SECTION_POSITION, lcSelectionMode::Single, false);
+		SetSelectionAndFocus(std::vector<lcObject*>(), SelectedObjects.front(), LC_PIECE_SECTION_POSITION, lcSelectionMode::Single);
 	else
-		SetSelectionAndFocus(SelectedObjects, nullptr, 0, lcSelectionMode::Single, false);
+		SetSelectionAndFocus(SelectedObjects, nullptr, 0, lcSelectionMode::Single);
 
-	EndHistorySequence(tr("Paste"));
-
-	gMainWindow->UpdateTimeline(false, false);
+	EndEdit(tr("Paste"));
 
 	return lcResult<void>();
 }
@@ -1344,8 +1332,8 @@ void lcModel::DuplicateSelectedPieces()
 		return;
 	}
 
-	BeginHistorySequence();
-	BeginEditHistory();
+	if (!BeginEdit())
+		return;
 
 	std::vector<lcObject*> NewPieces;
 	lcPiece* Focus = nullptr;
@@ -1402,13 +1390,9 @@ void lcModel::DuplicateSelectedPieces()
 			NewPiece->SetGroup(GetNewGroup(Group));
 	}
 
-	EndEditHistory();
+	SetSelectionAndFocus(NewPieces, Focus, LC_PIECE_SECTION_POSITION, lcSelectionMode::Single);
 
-	SetSelectionAndFocus(NewPieces, Focus, LC_PIECE_SECTION_POSITION, lcSelectionMode::Single, false);
-
-	EndHistorySequence(tr("Duplicate"));
-
-	gMainWindow->UpdateTimeline(false, false);
+	EndEdit(tr("Duplicate"));
 }
 
 void lcModel::PaintSelectedPieces()
@@ -1999,89 +1983,37 @@ void lcModel::SubModelAddBoundingBoxPoints(const lcMatrix44& WorldMatrix, std::v
 			Piece->AddBoundingBoxPoints(lcMul(Piece->GetWorldMatrixAtStep(LC_STEP_MAX), WorldMatrix), Points, Mode);
 }
 
-bool lcModel::AddSelectionHistory(std::function<void()> Callback, bool Standalone)
+bool lcModel::ApplySelectionChange(std::function<void()> Callback)
 {
-	if (IsEditGroupActive())
+	if (mEdit)
 	{
-		// Keep one before/after pair for the group, separate from its property snapshot.
-		if (!mEditGroupSelection)
-		{
-			mEditGroupSelection = std::make_unique<lcModelHistorySelect>();
-			mEditGroupSelection->SaveStartState(this);
-		}
+		if (!IsBatchEditActive())
+			return false;
 
 		Callback();
 		return true;
 	}
 
-	if (Standalone && !mHistorySequence.empty())
-		return false;
-
-	std::unique_ptr<lcModelHistorySelect> ModelHistorySelect = std::make_unique<lcModelHistorySelect>();
-	ModelHistorySelect->SaveStartState(this);
+	std::unique_ptr<lcModelHistorySelect> Selection = std::make_unique<lcModelHistorySelect>();
+	Selection->SaveStartState(this);
 	Callback();
-	ModelHistorySelect->SaveEndState(this);
-
-	if (ModelHistorySelect->StateChanged())
-	{
-		mHistorySequence.emplace_back(std::move(ModelHistorySelect));
-
-		if (Standalone)
-			EndHistorySequence(tr("Selection"));
-	}
+	Selection->SaveEndState(this);
+	CommitHistory(std::move(Selection), tr("Selection"));
 
 	return true;
 }
 
-bool lcModel::ClearSelection(bool Standalone)
+void lcModel::SetSelectionAndFocus(const std::vector<lcObject*>& Objects, lcObject* FocusObject, uint32_t FocusSection, lcSelectionMode SelectionMode)
 {
-	return AddSelectionHistory([this]() { DeselectAllObjects(); }, Standalone);
-}
+	// An unspecified section keeps existing focus only if the expanded selection includes it.
+	const bool KeepFocus = FocusObject && FocusSection == LC_OBJECT_SECTION_INVALID;
+	const quint32 Section = KeepFocus ? FocusObject->GetFocusSection() : FocusSection;
 
-bool lcModel::SetFocus(lcObject* FocusObject, uint32_t FocusSection, lcSelectionMode SelectionMode, bool Standalone)
-{
-	return AddSelectionHistory([this, FocusObject, FocusSection, SelectionMode]() { SetFocusedObject(FocusObject, FocusSection, SelectionMode); }, Standalone);
-}
+	DeselectAllObjects();
+	SetObjectsSelected(Objects, true);
 
-bool lcModel::SetSelectionAndFocus(const std::vector<lcObject*>& Objects, lcObject* FocusObject, uint32_t FocusSection, lcSelectionMode SelectionMode, bool Standalone)
-{
-	return AddSelectionHistory([this, &Objects, FocusObject, FocusSection, SelectionMode]()
-	{
-		// An unspecified section keeps existing focus only if the expanded selection includes it.
-		const bool KeepFocus = FocusObject && FocusSection == LC_OBJECT_SECTION_INVALID;
-		const quint32 Section = KeepFocus ? FocusObject->GetFocusSection() : FocusSection;
-
-		DeselectAllObjects();
-		SetObjectsSelected(Objects, true);
-
-		if (!KeepFocus || FocusObject->IsSelected())
-			SetFocusedObject(FocusObject, Section, SelectionMode);
-	}, Standalone);
-}
-
-void lcModel::SelectAllPieces()
-{
-	AddSelectionHistory([this]()
-	{
-		for (const std::unique_ptr<lcPiece>& Piece : mPieces)
-			if (Piece->IsVisible(mCurrentStep))
-				Piece->SetSelected(true);
-	}, false);
-}
-
-void lcModel::InvertPieceSelection()
-{
-	AddSelectionHistory([this]()
-	{
-		for (const std::unique_ptr<lcPiece>& Piece : mPieces)
-			if (Piece->IsVisibleInEditor(mCurrentStep))
-				Piece->SetSelected(!Piece->IsSelected());
-	}, false);
-}
-
-bool lcModel::AddToSelection(const std::vector<lcObject*>& Objects, bool Standalone)
-{
-	return AddSelectionHistory([this, &Objects]() { SetObjectsSelected(Objects, true); }, Standalone);
+	if (!KeepFocus || FocusObject->IsSelected())
+		SetFocusedObject(FocusObject, Section, SelectionMode);
 }
 
 void lcModel::LoadEditHistoryState(const lcModelHistoryEditState& HistoryState)
@@ -2171,54 +2103,96 @@ void lcModel::RestoreLights(const lcObjectHistory<lcLightHistoryState>& History)
 	}
 }
 
-void lcModel::BeginEditHistory()
+bool lcModel::IsBatchEditActive() const
 {
-	BeginEditHistoryWithMergeKey(lcModelHistoryEditMergeKey{ lcModelHistoryEditMerge::None, lcObjectPropertyId::Count, mCurrentStep, false, 0 });
+	return mEdit && mEdit->Mode == lcEditMode::Batch;
 }
 
-void lcModel::BeginMergeableEditHistory(lcModelHistoryEditMerge ModelHistoryEditMerge, lcObjectPropertyId PropertyId, uint32_t ObjectId)
+bool lcModel::GetAddKeysForEdit() const
 {
-	const bool AddKeys = ModelHistoryEditMerge != lcModelHistoryEditMerge::None && gApplication->GetAddKeys();
-	BeginEditHistoryWithMergeKey(lcModelHistoryEditMergeKey{ ModelHistoryEditMerge, PropertyId, mCurrentStep, AddKeys, ObjectId });
+	if (mEdit && mEdit->AddKeysOverride)
+		return *mEdit->AddKeysOverride;
+
+	return gApplication->GetAddKeys();
 }
 
-void lcModel::BeginEditHistoryWithMergeKey(const lcModelHistoryEditMergeKey& MergeKey)
+bool lcModel::BeginEdit(lcEditMode Mode, std::optional<bool> AddKeysOverride)
 {
-	std::unique_ptr<lcModelHistoryEdit> ModelHistoryEdit = std::make_unique<lcModelHistoryEdit>(MergeKey);
+	if (!BeginEdit(lcModelHistoryEditMerge::None, lcObjectPropertyId::Count, 0))
+		return false;
 
-	ModelHistoryEdit->SaveStartState(this);
-
-	mHistorySequence.emplace_back(std::move(ModelHistoryEdit));
+	mEdit->Mode = Mode;
+	mEdit->AddKeysOverride = AddKeysOverride;
+	return true;
 }
 
-void lcModel::EndEditHistory()
+bool lcModel::BeginEdit(lcModelHistoryEditMerge Merge, lcObjectPropertyId PropertyId, uint32_t ObjectId)
 {
-	if (mHistorySequence.empty())
+	if (mEdit)
+		return false;
+
+	const bool AddKeys = Merge != lcModelHistoryEditMerge::None && gApplication->GetAddKeys();
+	std::unique_ptr<lcModelHistoryEdit> History = std::make_unique<lcModelHistoryEdit>(lcModelHistoryEditMergeKey{ Merge, PropertyId, mCurrentStep, AddKeys, ObjectId });
+	History->SaveStartState(this);
+
+	mEdit.emplace();
+	mEdit->History = std::move(History);
+	return true;
+}
+
+std::unique_ptr<lcModelHistory> lcModel::TakeEditHistory()
+{
+	std::unique_ptr<lcModelHistoryEdit> Edit = std::move(mEdit->History);
+	mEdit.reset();
+	Edit->SaveEndSelection(this);
+
+	// Selection alone should not mark the document as modified.
+	if (!Edit->StateChanged())
+		return Edit->TakeSelection();
+
+	return Edit;
+}
+
+void lcModel::EndEdit(const QString& Description)
+{
+	if (!mEdit)
 		return;
 
-	lcModelHistoryEdit* ModelHistoryEdit = dynamic_cast<lcModelHistoryEdit*>(mHistorySequence.back().get());
-
-	if (!ModelHistoryEdit)
-		return;
-
-	// SetStepShow clears file lines. Keep the original comment placement if the
-	// group restored both the show steps and the piece order.
-	const std::vector<lcPieceHistoryState>& Start = ModelHistoryEdit->GetStartPieces();
-	const auto SamePlacement = [](const lcPieceHistoryState& State, const std::unique_ptr<lcPiece>& Piece)
+	if (IsBatchEditActive())
 	{
-		return State.Id == Piece->GetId() && State.StepShow == Piece->GetStepShow();
-	};
+		// SetStepShow clears file lines. Keep the original comment placement if the
+		// batch restored both the show steps and the piece order.
+		const std::vector<lcPieceHistoryState>& Start = mEdit->History->GetStartPieces();
+		const auto SamePlacement = [](const lcPieceHistoryState& State, const std::unique_ptr<lcPiece>& Piece)
+		{
+			return State.Id == Piece->GetId() && State.StepShow == Piece->GetStepShow();
+		};
 
-	if (IsEditGroupActive() && std::equal(Start.begin(), Start.end(), mPieces.begin(), mPieces.end(), SamePlacement))
-	{
-		for (size_t Index = 0; Index < Start.size(); Index++)
-			mPieces[Index]->SetFileLine(Start[Index].FileLine);
+		if (std::equal(Start.begin(), Start.end(), mPieces.begin(), mPieces.end(), SamePlacement))
+		{
+			for (size_t Index = 0; Index < Start.size(); Index++)
+				mPieces[Index]->SetFileLine(Start[Index].FileLine);
+		}
 	}
 
-	ModelHistoryEdit->SaveEndState(this);
+	const bool PieceIdChanged = mEdit->PieceIdChanged;
+	mEdit->History->SaveEndState(this);
+	CommitHistory(TakeEditHistory(), Description);
 
-	if (!ModelHistoryEdit->StateChanged())
-		mHistorySequence.pop_back();
+	if (PieceIdChanged && gMainWindow && IsInActiveProject())
+		gMainWindow->UpdateInUseCategory();
+}
+
+void lcModel::CancelEdit()
+{
+	if (!mEdit)
+		return;
+
+	mEdit->History->SaveEndState(this);
+	std::unique_ptr<lcModelHistory> History = TakeEditHistory();
+
+	if (History)
+		RestoreHistory(*History, HistoryAction::Rollback);
 }
 
 void lcModel::LoadModelPropertiesState(const lcModelProperties& ModelProperties)
@@ -2238,168 +2212,97 @@ void lcModel::SetModelProperties(const lcModelProperties& ModelProperties)
 
 	ModelHistoryProperties->SaveEndState(this);
 
-	if (ModelHistoryProperties->StateChanged())
-		mHistorySequence.emplace_back(std::move(ModelHistoryProperties));
+	CommitHistory(std::move(ModelHistoryProperties), tr("Change Model Properties"));
 }
 
-void lcModel::RunHistorySequence(const std::vector<std::unique_ptr<lcModelHistory>>& HistorySequence, HistoryAction Action)
+void lcModel::UpdateHistoryInterface() const
 {
-	const bool UpdateInterface = Action != HistoryAction::Rollback;
-	bool SelectionChanged = false;
-	bool EditChanged = false;
+	if (!gMainWindow || !IsInActiveProject())
+		return;
 
-	auto LoadState=[this, &SelectionChanged, &EditChanged, UpdateInterface](const lcModelHistory* ModelHistory, bool EndState)
+	if (gMainWindow->GetActiveModel() == this)
 	{
-		if (!ModelHistory)
-			return;
+		// Visibility and grouping affect commands even when selection stays the same.
+		gMainWindow->UpdateTimeline(true, false);
+		gMainWindow->UpdateSelectedObjects(true);
+		gMainWindow->UpdateCurrentStep();
+	}
 
-		if (EndState)
-			ModelHistory->LoadEndState(this);
-		else
-			ModelHistory->LoadStartState(this);
+	UpdateAllViews();
+}
 
-		if (dynamic_cast<const lcModelHistorySelect*>(ModelHistory))
-		{
-			SelectionChanged = true;
-		}
-		else if (dynamic_cast<const lcModelHistoryEdit*>(ModelHistory))
-		{
-			EditChanged = true;
-			SetCurrentStep(mCurrentStep, UpdateInterface);
-		}
-		else if (dynamic_cast<const lcModelHistoryProperties*>(ModelHistory))
-		{
-		}
-	};
+void lcModel::UpdateTransformInterface() const
+{
+	if (!mIsPreview && gMainWindow && gMainWindow->GetActiveModel() == this)
+		gMainWindow->UpdateSelectedObjects(false);
 
+	UpdateAllViews();
+}
+
+void lcModel::RestoreHistory(const lcModelHistory& History, HistoryAction Action)
+{
 	if (Action == HistoryAction::Redo)
+		History.LoadEndState(this);
+	else
+		History.LoadStartState(this);
+
+	const bool EditChanged = dynamic_cast<const lcModelHistoryEdit*>(&History) != nullptr;
+
+	if (EditChanged)
+		UpdateCurrentStep();
+
+	UpdateHistoryInterface();
+
+	if (!EditChanged)
+		return;
+
+	if (Action == HistoryAction::Rollback)
 	{
-		for (auto ModelHistory = HistorySequence.begin(); ModelHistory != HistorySequence.end(); ++ModelHistory)
-			LoadState(ModelHistory->get(), true);
+		// Other models may have rendered thumbnails using the provisional edit.
+		if (gMainWindow && IsInActiveProject())
+			lcGetPiecesLibrary()->GetThumbnailManager()->RefreshPieces(UpdateReferencedPieceData());
 	}
 	else
 	{
-		for (auto ModelHistory = HistorySequence.rbegin(); ModelHistory != HistorySequence.rend(); ++ModelHistory)
-			LoadState(ModelHistory->get(), false);
-	}
-
-	if (!UpdateInterface)
-		return;
-
-	if (gMainWindow && IsInActiveProject())
-	{
-		if (EditChanged)
+		if (gMainWindow && IsInActiveProject())
 			gMainWindow->UpdateInUseCategory();
 
-		if (gMainWindow->GetActiveModel() == this)
-		{
-			if (SelectionChanged)
-				gMainWindow->UpdateSelectedObjects(true);
-
-			gMainWindow->UpdateCurrentStep();
-			gMainWindow->UpdateTimeline(true, false);
-		}
-
-		UpdateAllViews();
-	}
-
-	if (EditChanged)
 		UpdateReferencedModels();
+	}
 }
 
-void lcModel::BeginHistorySequence()
+void lcModel::CommitHistory(std::unique_ptr<lcModelHistory> History, const QString& Description)
 {
-	mHistorySequence.clear();
-}
-
-void lcModel::EndHistorySequence(const QString& Description)
-{
-	if (mHistorySequence.empty())
+	if (mIsPreview || !History || !History->StateChanged())
 		return;
 
-	if (mIsPreview)
+	const bool EditChanged = dynamic_cast<const lcModelHistoryEdit*>(History.get()) != nullptr;
+
+	if (!mUndoHistory.empty() && mUndoHistory.front()->Revision != mSavedHistoryRevision && History->CanMergeWith(mUndoHistory.front()->History.get()))
 	{
-		mHistorySequence.clear();
+		lcModelHistoryEntry& Last = *mUndoHistory.front();
+		Last.History->MergeWith(History.get());
 
-		return;
-	}
-
-	bool EditChanged = false;
-
-	for (const std::unique_ptr<lcModelHistory>& ModelHistory : mHistorySequence)
-	{
-		if (dynamic_cast<const lcModelHistoryEdit*>(ModelHistory.get()))
-		{
-			EditChanged = true;
-			break;
-		}
-	}
-
-	bool CanMerge = false;
-
-	if (mHistorySequence.size() == 1 && !mUndoHistory.empty() && mUndoHistory.front()->Revision != mSavedHistoryRevision && mUndoHistory.front()->HistorySequence.size() == 1)
-		CanMerge = mHistorySequence.front()->CanMergeWith(mUndoHistory.front()->HistorySequence.front().get());
-
-	if (!CanMerge)
-	{
-		std::unique_ptr<lcModelHistoryEntry> ModelHistoryEntry = std::make_unique<lcModelHistoryEntry>(lcModelHistoryEntry());
-
-		ModelHistoryEntry->Description = Description;
-		ModelHistoryEntry->HistorySequence = std::move(mHistorySequence);
-
-		mUndoHistory.insert(mUndoHistory.begin(), std::move(ModelHistoryEntry));
+		if (Last.History->StateChanged())
+			Last.Revision = mNextHistoryRevision++;
+		else
+			mUndoHistory.erase(mUndoHistory.begin());
 	}
 	else
 	{
-		lcModelHistoryEdit* ModelHistoryEdit = dynamic_cast<lcModelHistoryEdit*>(mHistorySequence.front().get());
-		lcModelHistoryEntry* LastHistoryEntry = mUndoHistory.front().get();
-		lcModelHistoryEdit* LastModelHistoryEdit = dynamic_cast<lcModelHistoryEdit*>(LastHistoryEntry->HistorySequence.front().get());
-
-		LastModelHistoryEdit->MergeWith(ModelHistoryEdit);
-
-		mHistorySequence.clear();
+		std::unique_ptr<lcModelHistoryEntry> Entry = std::make_unique<lcModelHistoryEntry>();
+		Entry->Description = Description;
+		Entry->History = std::move(History);
+		Entry->Revision = mNextHistoryRevision++;
+		mUndoHistory.insert(mUndoHistory.begin(), std::move(Entry));
 	}
-
-	// A merged edit changes the model even when it keeps the same undo entry.
-	mUndoHistory.front()->Revision = mNextHistoryRevision++;
 
 	mRedoHistory.clear();
-
 	UpdateHistoryActions();
-
-	if (gMainWindow && IsInActiveProject())
-	{
-		if (gMainWindow->GetActiveModel() == this)
-		{
-			gMainWindow->UpdateTimeline(true, false);
-
-			for (const std::unique_ptr<lcModelHistory>& ModelHistory : mUndoHistory.front()->HistorySequence)
-			{
-				if (dynamic_cast<const lcModelHistorySelect*>(ModelHistory.get()))
-				{
-					gMainWindow->UpdateSelectedObjects(true);
-					break;
-				}
-			}
-		}
-
-		UpdateAllViews();
-	}
+	UpdateHistoryInterface();
 
 	if (EditChanged)
 		UpdateReferencedModels();
-}
-
-void lcModel::DiscardHistorySequence()
-{
-	mHistorySequence.clear();
-}
-
-void lcModel::RevertHistorySequence()
-{
-	RunHistorySequence(mHistorySequence, HistoryAction::Undo);
-
-	mHistorySequence.clear();
 }
 
 bool lcModel::IsModified() const
@@ -2410,20 +2313,6 @@ bool lcModel::IsModified() const
 void lcModel::SetSaved()
 {
 	mSavedHistoryRevision = GetCurrentHistoryRevision();
-}
-
-void lcModel::RemoveFirstUndoIfUnchanged()
-{
-	if (mUndoHistory.empty())
-		return;
-
-	for (const std::unique_ptr<lcModelHistory>& ModelHistory : mUndoHistory.front()->HistorySequence)
-		if (ModelHistory->StateChanged())
-			return;
-
-	mUndoHistory.erase(mUndoHistory.begin());
-
-	UpdateHistoryActions();
 }
 
 void lcModel::UpdateHistoryActions() const
@@ -2440,7 +2329,7 @@ void lcModel::UpdateHistoryActions() const
 quint64 lcModel::GetCurrentHistoryRevision() const
 {
 	for (const std::unique_ptr<lcModelHistoryEntry>& UndoEntry : mUndoHistory)
-		if (UndoEntry->HistorySequence.size() != 1 || !dynamic_cast<lcModelHistorySelect*>(UndoEntry->HistorySequence.front().get()))
+		if (!dynamic_cast<lcModelHistorySelect*>(UndoEntry->History.get()))
 			return UndoEntry->Revision;
 
 	return 0;
@@ -2545,21 +2434,19 @@ void lcModel::InsertStep(lcStep Step)
 
 void lcModel::InsertStepAction(lcStep Step)
 {
-	BeginHistorySequence();
-	BeginEditHistory();
+	if (!BeginEdit())
+		return;
 
 	InsertStep(Step);
 
-	EndEditHistory();
-	EndHistorySequence(tr("Insert Step"));
-
-	SetCurrentStep(mCurrentStep, true);
+	UpdateCurrentStep();
+	EndEdit(tr("Insert Step"));
 }
 
 void lcModel::RemoveStepAction(lcStep Step)
 {
-	BeginHistorySequence();
-	BeginEditHistory();
+	if (!BeginEdit())
+		return;
 
 	for (const std::unique_ptr<lcPiece>& Piece : mPieces)
 		Piece->RemoveTime(Step, 1);
@@ -2570,10 +2457,8 @@ void lcModel::RemoveStepAction(lcStep Step)
 	for (const std::unique_ptr<lcLight>& Light : mLights)
 		Light->RemoveTime(Step, 1);
 
-	EndEditHistory();
-	EndHistorySequence(tr("Remove Step"));
-
-	SetCurrentStep(mCurrentStep, true);
+	UpdateCurrentStep();
+	EndEdit(tr("Remove Step"));
 }
 
 lcGroup* lcModel::AddGroup(const QString& Prefix, lcGroup* Parent)
@@ -2630,8 +2515,8 @@ void lcModel::GroupSelection()
 	if (Dialog.exec() != QDialog::Accepted)
 		return;
 
-	BeginHistorySequence();
-	BeginEditHistory();
+	if (!BeginEdit())
+		return;
 
 	lcGroup* NewGroup = GetGroup(Dialog.mName, true);
 
@@ -2648,10 +2533,7 @@ void lcModel::GroupSelection()
 		}
 	}
 
-	EndEditHistory();
-	EndHistorySequence(tr("Group"));
-
-	gMainWindow->UpdateSelectedObjects(true);
+	EndEdit(tr("Group"));
 }
 
 void lcModel::UngroupSelection()
@@ -2664,8 +2546,8 @@ void lcModel::UngroupSelection()
 
 	std::set<lcGroup*> SelectedGroups;
 
-	BeginHistorySequence();
-	BeginEditHistory();
+	if (!BeginEdit())
+		return;
 
 	for (const std::unique_ptr<lcPiece>& Piece : mPieces)
 	{
@@ -2690,7 +2572,7 @@ void lcModel::UngroupSelection()
 
 	if (SelectedGroups.empty())
 	{
-		DiscardHistorySequence();
+		mEdit.reset();
 
 		QMessageBox::information(gMainWindow, tr("Ungroup Selection"), tr("No groups selected."));
 
@@ -2714,10 +2596,7 @@ void lcModel::UngroupSelection()
 
 	RemoveEmptyGroups();
 
-	EndEditHistory();
-	EndHistorySequence(tr("Ungroup"));
-
-	gMainWindow->UpdateSelectedObjects(true);
+	EndEdit(tr("Ungroup"));
 }
 
 void lcModel::AddSelectedPiecesToGroup()
@@ -2737,8 +2616,8 @@ void lcModel::AddSelectedPiecesToGroup()
 	if (!Group)
 		return;
 
-	BeginHistorySequence();
-	BeginEditHistory();
+	if (!BeginEdit())
+		return;
 
 	for (const std::unique_ptr<lcPiece>& Piece : mPieces)
 	{
@@ -2751,18 +2630,15 @@ void lcModel::AddSelectedPiecesToGroup()
 
 	RemoveEmptyGroups();
 
-	EndEditHistory();
-	EndHistorySequence(tr("Group"));
-
-	gMainWindow->UpdateSelectedObjects(false);
+	EndEdit(tr("Group"));
 }
 
 void lcModel::RemoveFocusPieceFromGroup()
 {
 	bool Modified = false;
 
-	BeginHistorySequence();
-	BeginEditHistory();
+	if (!BeginEdit())
+		return;
 
 	for (const std::unique_ptr<lcPiece>& Piece : mPieces)
 	{
@@ -2778,15 +2654,14 @@ void lcModel::RemoveFocusPieceFromGroup()
 
 	if (!Modified)
 	{
-		DiscardHistorySequence();
+		mEdit.reset();
 
 		return;
 	}
 
 	RemoveEmptyGroups();
 
-	EndEditHistory();
-	EndHistorySequence(tr("Ungroup"));
+	EndEdit(tr("Ungroup"));
 }
 
 void lcModel::ShowEditGroupsDialog()
@@ -2796,8 +2671,8 @@ void lcModel::ShowEditGroupsDialog()
 	if (Dialog.exec() != QDialog::Accepted)
 		return;
 
-	BeginHistorySequence();
-	BeginEditHistory();
+	if (!BeginEdit())
+		return;
 
 	std::function<void(const lcEditGroupsDialog::GroupInfo&, lcGroup*)> UpdateGroups=[this, &UpdateGroups](const lcEditGroupsDialog::GroupInfo& GroupInfo, lcGroup* ParentGroup)
 	{
@@ -2829,19 +2704,17 @@ void lcModel::ShowEditGroupsDialog()
 
 	RemoveEmptyGroups();
 
-	EndEditHistory();
+	mEdit->History->SaveEndState(this);
 
-	if (mHistorySequence.empty())
+	if (!mEdit->History->StateChanged())
 	{
-		DiscardHistorySequence();
+		mEdit.reset();
 		return;
 	}
 
-	ClearSelection(false);
+	DeselectAllObjects();
 
-	EndHistorySequence(tr("Edit Groups"));
-
-	gMainWindow->UpdateSelectedObjects(true);
+	CommitHistory(TakeEditHistory(), tr("Edit Groups"));
 }
 
 QString lcModel::GetGroupName(const QString& Prefix)
@@ -3052,8 +2925,8 @@ lcPiece* lcModel::AddPiece(lcPieceData* PieceData, quint32 Section)
 		AddPiece(Piece);
 	};
 
-	BeginHistorySequence();
-	BeginEditHistory();
+	if (!BeginEdit())
+		return nullptr;
 
 	if (Last)
 	{
@@ -3095,18 +2968,14 @@ lcPiece* lcModel::AddPiece(lcPieceData* PieceData, quint32 Section)
 
 	if (!Piece)
 	{
-		DiscardHistorySequence();
+		mEdit.reset();
 
 		return nullptr;
 	}
 
-	EndEditHistory();
+	SetSelectionAndFocus(std::vector<lcObject*>(), Piece, LC_PIECE_SECTION_POSITION, lcSelectionMode::Single);
 
-	SetSelectionAndFocus(std::vector<lcObject*>(), Piece, LC_PIECE_SECTION_POSITION, lcSelectionMode::Single, false);
-
-	EndHistorySequence(tr("Add Piece"));
-
-	gMainWindow->UpdateTimeline(false, false);
+	EndEdit(tr("Add Piece"));
 
 	return Piece;
 }
@@ -3157,9 +3026,10 @@ void lcModel::FocusNextTrainTrack()
 		ConnectionIndex = (ConnectionIndex + 1) % TrainTrackInfo->GetConnections().size();
 	}
 
-	BeginHistorySequence();
-	SetFocus(FocusPiece, LC_PIECE_SECTION_TRAIN_TRACK_CONNECTION_FIRST + ConnectionIndex, lcSelectionMode::Single, false);
-	EndHistorySequence(tr("Selection"));
+	ApplySelectionChange([&]()
+	{
+		SetFocusedObject(FocusPiece, LC_PIECE_SECTION_TRAIN_TRACK_CONNECTION_FIRST + ConnectionIndex, lcSelectionMode::Single);
+	});
 }
 
 void lcModel::FocusPreviousTrainTrack()
@@ -3184,9 +3054,10 @@ void lcModel::FocusPreviousTrainTrack()
 		ConnectionIndex = (ConnectionIndex + static_cast<int>(TrainTrackInfo->GetConnections().size()) - 1) % TrainTrackInfo->GetConnections().size();
 	}
 
-	BeginHistorySequence();
-	SetFocus(FocusPiece, LC_PIECE_SECTION_TRAIN_TRACK_CONNECTION_FIRST + ConnectionIndex, lcSelectionMode::Single, false);
-	EndHistorySequence(tr("Selection"));
+	ApplySelectionChange([&]()
+	{
+		SetFocusedObject(FocusPiece, LC_PIECE_SECTION_TRAIN_TRACK_CONNECTION_FIRST + ConnectionIndex, lcSelectionMode::Single);
+	});
 }
 
 void lcModel::RotateFocusedTrainTrack(int Direction)
@@ -3241,22 +3112,17 @@ void lcModel::RotateFocusedTrainTrack(int Direction)
 	if (!Transform)
 		return;
 
-	BeginHistorySequence();
-
-	BeginEditHistory();
+	if (!BeginEdit())
+		return;
 
 	FocusPiece->SetPosition(Transform.value().GetTranslation(), mCurrentStep, gApplication->GetAddKeys());
 	FocusPiece->SetRotation(lcMatrix33(Transform.value()), mCurrentStep, gApplication->GetAddKeys());
 	FocusPiece->UpdatePosition(mCurrentStep);
 
-	EndEditHistory();
-
 	if ((FocusSection != LC_PIECE_SECTION_INVALID && FocusSection != LC_PIECE_SECTION_POSITION) || !TracksConnected)
-		SetFocus(FocusPiece, LC_PIECE_SECTION_TRAIN_TRACK_CONNECTION_FIRST + NewConnectionIndex, lcSelectionMode::Single, false);
+		SetFocusedObject(FocusPiece, LC_PIECE_SECTION_TRAIN_TRACK_CONNECTION_FIRST + NewConnectionIndex, lcSelectionMode::Single);
 
-	EndHistorySequence(tr("Rotate"));
-
-	gMainWindow->UpdateSelectedObjects(true);
+	EndEdit(tr("Rotate"));
 }
 
 void lcModel::UpdateTrainTrackConnections(lcPiece* TrackPiece, bool IgnoreSelected) const
@@ -3284,7 +3150,6 @@ void lcModel::UpdateTrainTrackConnections(lcPiece* TrackPiece, bool IgnoreSelect
 
 	TrackPiece->SetTrainTrackConnections(std::move(Connections));
 }
-
 
 void lcModel::UpdateSelectedPiecesTrainTrackConnections()
 {
@@ -3348,43 +3213,39 @@ void lcModel::DeleteSelectedObjects()
 		return;
 	}
 
-	BeginHistorySequence();
-	BeginEditHistory();
+	if (!BeginEdit())
+		return;
 
 	bool Modified = RemoveSelectedObjects();
 
 	if (!Modified)
 	{
-		DiscardHistorySequence();
+		mEdit.reset();
 
 		return;
 	}
 
-	EndEditHistory();
-	EndHistorySequence(tr("Delete"));
+	EndEdit(tr("Delete"));
 
-	gMainWindow->UpdateTimeline(false, false);
-	gMainWindow->UpdateSelectedObjects(true);
 	gMainWindow->UpdateInUseCategory();
 }
 
 void lcModel::ResetSelectedPiecesPivotPoint()
 {
-	BeginHistorySequence();
-	BeginEditHistory();
+	if (!BeginEdit())
+		return;
 
 	for (const std::unique_ptr<lcPiece>& Piece : mPieces)
 		if (Piece->IsSelected())
 			Piece->ResetPivotPoint();
 
-	EndEditHistory();
-	EndHistorySequence(tr("Reset Pivot Point"));
+	EndEdit(tr("Reset Pivot Point"));
 }
 
 void lcModel::RemoveSelectedObjectsKeyFrames()
 {
-	BeginHistorySequence();
-	BeginEditHistory();
+	if (!BeginEdit())
+		return;
 
 	for (const std::unique_ptr<lcPiece>& Piece : mPieces)
 		if (Piece->IsSelected())
@@ -3398,8 +3259,7 @@ void lcModel::RemoveSelectedObjectsKeyFrames()
 		if (Light->IsSelected())
 			Light->RemoveKeyFrames();
 
-	EndEditHistory();
-	EndHistorySequence(tr("Remove Keyframes"));
+	EndEdit(tr("Remove Keyframes"));
 }
 
 void lcModel::InsertControlPoint()
@@ -3413,22 +3273,19 @@ void lcModel::InsertControlPoint()
 
 	gMainWindow->GetActiveView()->GetRayUnderPointer(Start, End);
 
-	BeginHistorySequence();
-	BeginEditHistory();
+	if (!BeginEdit())
+		return;
 
 	bool Modified = Piece->InsertControlPoint(Start, End);
 
 	if (!Modified)
 	{
-		DiscardHistorySequence();
+		mEdit.reset();
 
 		return;
 	}
 
-	EndEditHistory();
-	EndHistorySequence(tr("Add Control Point"));
-
-	gMainWindow->UpdateSelectedObjects(true);
+	EndEdit(tr("Add Control Point"));
 }
 
 void lcModel::RemoveFocusedControlPoint()
@@ -3438,28 +3295,25 @@ void lcModel::RemoveFocusedControlPoint()
 	if (!Piece)
 		return;
 
-	BeginHistorySequence();
-	BeginEditHistory();
+	if (!BeginEdit())
+		return;
 
 	bool Modified = Piece->RemoveFocusedControlPoint();
 
 	if (!Modified)
 	{
-		DiscardHistorySequence();
+		mEdit.reset();
 
 		return;
 	}
 
-	EndEditHistory();
-	EndHistorySequence(tr("Remove Control Point"));
-
-	gMainWindow->UpdateSelectedObjects(true);
+	EndEdit(tr("Remove Control Point"));
 }
 
 void lcModel::ShowSelectedPiecesEarlier()
 {
-	BeginHistorySequence();
-	BeginEditHistory();
+	if (!BeginEdit())
+		return;
 
 	std::vector<lcPiece*> MovedPieces;
 
@@ -3487,7 +3341,7 @@ void lcModel::ShowSelectedPiecesEarlier()
 
 	if (MovedPieces.empty())
 	{
-		DiscardHistorySequence();
+		mEdit.reset();
 
 		return;
 	}
@@ -3498,17 +3352,13 @@ void lcModel::ShowSelectedPiecesEarlier()
 		AddPiece(Piece);
 	}
 
-	EndEditHistory();
-	EndHistorySequence(tr("Show Earlier"));
-
-	gMainWindow->UpdateTimeline(false, false);
-	gMainWindow->UpdateSelectedObjects(true);
+	EndEdit(tr("Show Earlier"));
 }
 
 void lcModel::ShowSelectedPiecesLater()
 {
-	BeginHistorySequence();
-	BeginEditHistory();
+	if (!BeginEdit())
+		return;
 
 	std::vector<lcPiece*> MovedPieces;
 
@@ -3537,7 +3387,7 @@ void lcModel::ShowSelectedPiecesLater()
 
 	if (MovedPieces.empty())
 	{
-		DiscardHistorySequence();
+		mEdit.reset();
 
 		return;
 	}
@@ -3548,17 +3398,13 @@ void lcModel::ShowSelectedPiecesLater()
 		AddPiece(Piece);
 	}
 
-	EndEditHistory();
-	EndHistorySequence(tr("Show Later"));
-
-	gMainWindow->UpdateTimeline(false, false);
-	gMainWindow->UpdateSelectedObjects(false);
+	EndEdit(tr("Show Later"));
 }
 
 void lcModel::InsertStepAndMoveSelectedPieces(lcStep Step)
 {
-	BeginHistorySequence();
-	BeginEditHistory();
+	if (!BeginEdit())
+		return;
 
 	InsertStep(Step);
 
@@ -3587,11 +3433,7 @@ void lcModel::InsertStepAndMoveSelectedPieces(lcStep Step)
 		AddPiece(Piece);
 	}
 
-	EndEditHistory();
-	EndHistorySequence(tr("Show Pieces"));
-
-	gMainWindow->UpdateTimeline(false, false);
-	gMainWindow->UpdateSelectedObjects(false);
+	EndEdit(tr("Show Pieces"));
 }
 
 void lcModel::SetPieceSteps(const std::vector<std::pair<lcPiece*, lcStep>>& PieceSteps)
@@ -3599,8 +3441,8 @@ void lcModel::SetPieceSteps(const std::vector<std::pair<lcPiece*, lcStep>>& Piec
 	if (PieceSteps.size() != mPieces.size())
 		return;
 
-	BeginHistorySequence();
-	BeginEditHistory();
+	if (!BeginEdit())
+		return;
 
 	bool Modified = false;
 
@@ -3623,17 +3465,9 @@ void lcModel::SetPieceSteps(const std::vector<std::pair<lcPiece*, lcStep>>& Piec
 	}
 
 	if (Modified)
-	{
-		EndEditHistory();
-		EndHistorySequence(tr("Change Step"));
-
-		gMainWindow->UpdateTimeline(false, false);
-		gMainWindow->UpdateSelectedObjects(false);
-	}
+		EndEdit(tr("Change Step"));
 	else
-	{
-		DiscardHistorySequence();
-	}
+		mEdit.reset();
 }
 
 void lcModel::RenamePieces(const std::vector<lcModelPieceRename>& Renames)
@@ -3648,19 +3482,14 @@ void lcModel::RenamePieces(const std::vector<lcModelPieceRename>& Renames)
 				break;
 	}
 
-	auto RenameHistorySequence = [&Renames, ModelPieceData = mPieceData.Get()](std::vector<std::unique_ptr<lcModelHistory>>& HistorySequence)
-	{
-		for (const std::unique_ptr<lcModelHistory>& ModelHistory : HistorySequence)
-			ModelHistory->RenamePieces(Renames, ModelPieceData);
-	};
+	if (mEdit)
+		mEdit->History->RenamePieces(Renames, mPieceData.Get());
 
-	RenameHistorySequence(mHistorySequence);
+	for (const std::unique_ptr<lcModelHistoryEntry>& Entry : mUndoHistory)
+		Entry->History->RenamePieces(Renames, mPieceData.Get());
 
-	for (const std::unique_ptr<lcModelHistoryEntry>& HistoryEntry : mUndoHistory)
-		RenameHistorySequence(HistoryEntry->HistorySequence);
-
-	for (const std::unique_ptr<lcModelHistoryEntry>& HistoryEntry : mRedoHistory)
-		RenameHistorySequence(HistoryEntry->HistorySequence);
+	for (const std::unique_ptr<lcModelHistoryEntry>& Entry : mRedoHistory)
+		Entry->History->RenamePieces(Renames, mPieceData.Get());
 }
 
 void lcModel::MoveSelectionToModel(lcModel* Model)
@@ -3668,8 +3497,8 @@ void lcModel::MoveSelectionToModel(lcModel* Model)
 	if (!Model)
 		return;
 
-	BeginHistorySequence();
-	BeginEditHistory();
+	if (!BeginEdit())
+		return;
 
 	std::vector<lcPiece*> Pieces;
 	lcPiece* ModelPiece = nullptr;
@@ -3705,7 +3534,7 @@ void lcModel::MoveSelectionToModel(lcModel* Model)
 
 	if (Pieces.empty())
 	{
-		DiscardHistorySequence();
+		mEdit.reset();
 
 		return;
 	}
@@ -3742,19 +3571,15 @@ void lcModel::MoveSelectionToModel(lcModel* Model)
 		ModelPiece->UpdatePosition(mCurrentStep);
 	}
 
-	EndEditHistory();
+	SetSelectionAndFocus(std::vector<lcObject*>(), ModelPiece, LC_PIECE_SECTION_POSITION, lcSelectionMode::Single);
 
-	gMainWindow->UpdateTimeline(false, false);
-
-	SetSelectionAndFocus(std::vector<lcObject*>(), ModelPiece, LC_PIECE_SECTION_POSITION, lcSelectionMode::Single, false);
-
-	EndHistorySequence(tr("Move to Model"));
+	EndEdit(tr("Move to Model"));
 }
 
 void lcModel::InlineSelectedModels()
 {
-	BeginHistorySequence();
-	BeginEditHistory();
+	if (!BeginEdit())
+		return;
 
 	std::vector<lcObject*> NewPieces;
 	bool Modified = false;
@@ -3804,18 +3629,14 @@ void lcModel::InlineSelectedModels()
 	{
 		QMessageBox::information(gMainWindow, tr("Inline Selected Models"), tr("No models selected."));
 
-		DiscardHistorySequence();
+		mEdit.reset();
 
 		return;
 	}
 
-	EndEditHistory();
+	SetSelectionAndFocus(NewPieces, nullptr, 0, lcSelectionMode::Single);
 
-	SetSelectionAndFocus(NewPieces, nullptr, 0, lcSelectionMode::Single, false);
-
-	EndHistorySequence(tr("Inline Model"));
-
-	gMainWindow->UpdateTimeline(false, false);
+	EndEdit(tr("Inline Model"));
 	gMainWindow->UpdateInUseCategory();
 }
 
@@ -3883,10 +3704,11 @@ void lcModel::MoveSelectedObjects(const lcVector3& PieceDistance, const lcVector
 {
 	if (Flags.testFlag(lcModelTransformFlag::Checkpoint))
 	{
-		BeginHistorySequence();
 		lcObject* Focus = GetFocusObject();
 		const uint32_t ObjectId = Focus ? static_cast<uint32_t>(Focus->GetId()) : 0;
-		BeginMergeableEditHistory(ModelHistoryEditMerge, lcObjectPropertyId::Count, ObjectId);
+
+		if (!BeginEdit(ModelHistoryEditMerge, lcObjectPropertyId::Count, ObjectId))
+			return;
 	}
 
 	bool Moved = false;
@@ -3958,21 +3780,13 @@ void lcModel::MoveSelectedObjects(const lcVector3& PieceDistance, const lcVector
 	if (!Moved)
 	{
 		if (Flags.testFlag(lcModelTransformFlag::Checkpoint))
-			DiscardHistorySequence();
+			mEdit.reset();
 
 		return;
 	}
 
 	if (Flags.testFlag(lcModelTransformFlag::Checkpoint))
-	{
-		EndEditHistory();
-		EndHistorySequence(tr("Move"));
-
-		RemoveFirstUndoIfUnchanged();
-	}
-
-	UpdateAllViews();
-	gMainWindow->UpdateSelectedObjects(false);
+		EndEdit(tr("Move"));
 }
 
 void lcModel::RotateSelectedObjects(const lcVector3& Angles, lcModelTransformFlags Flags, lcModelHistoryEditMerge ModelHistoryEditMerge)
@@ -3998,10 +3812,11 @@ void lcModel::RotateSelectedObjects(const lcMatrix33& InputRotationMatrix, lcMod
 {
 	if (Flags.testFlag(lcModelTransformFlag::Checkpoint))
 	{
-		BeginHistorySequence();
 		lcObject* Focus = GetFocusObject();
 		const uint32_t ObjectId = Focus ? static_cast<uint32_t>(Focus->GetId()) : 0;
-		BeginMergeableEditHistory(ModelHistoryEditMerge, lcObjectPropertyId::Count, ObjectId);
+
+		if (!BeginEdit(ModelHistoryEditMerge, lcObjectPropertyId::Count, ObjectId))
+			return;
 	}
 
 	lcMatrix33 RotationMatrix = InputRotationMatrix;
@@ -4155,21 +3970,15 @@ void lcModel::RotateSelectedObjects(const lcMatrix33& InputRotationMatrix, lcMod
 	if (!Rotated)
 	{
 		if (Flags.testFlag(lcModelTransformFlag::Checkpoint))
-			DiscardHistorySequence();
+			mEdit.reset();
 
 		return;
 	}
 
 	if (Flags.testFlag(lcModelTransformFlag::Checkpoint))
-	{
-		EndEditHistory();
-		EndHistorySequence(tr("Rotate"));
-
-		RemoveFirstUndoIfUnchanged();
-	}
-
-	UpdateAllViews();
-	gMainWindow->UpdateSelectedObjects(false);
+		EndEdit(tr("Rotate"));
+	else
+		UpdateTransformInterface();
 }
 
 void lcModel::ScaleSelectedPieces(const float Scale)
@@ -4218,8 +4027,8 @@ void lcModel::TransformSelectedObjects(lcTransformType TransformType, const lcVe
 
 void lcModel::SetObjectsKeyFrame(const std::vector<lcObject*>& Objects, lcObjectPropertyId PropertyId, bool KeyFrame)
 {
-	BeginHistorySequence();
-	BeginEditHistory();
+	if (!BeginEdit())
+		return;
 
 	bool Modified = false;
 
@@ -4230,22 +4039,15 @@ void lcModel::SetObjectsKeyFrame(const std::vector<lcObject*>& Objects, lcObject
 	}
 
 	if (Modified)
-	{
-		EndEditHistory();
-		EndHistorySequence(KeyFrame ? tr("Add Keyframe") : tr("Remove Keyframe"));
-
-		gMainWindow->UpdateSelectedObjects(false);
-	}
+		EndEdit(KeyFrame ? tr("Add Keyframe") : tr("Remove Keyframe"));
 	else
-	{
-		DiscardHistorySequence();
-	}
+		mEdit.reset();
 }
 
 void lcModel::SetSelectedPiecesColorIndex(int ColorIndex)
 {
-	BeginHistorySequence();
-	BeginEditHistory();
+	if (!BeginEdit())
+		return;
 
 	bool Modified = false;
 
@@ -4259,17 +4061,9 @@ void lcModel::SetSelectedPiecesColorIndex(int ColorIndex)
 	}
 
 	if (Modified)
-	{
-		EndEditHistory();
-		EndHistorySequence(tr("Paint"));
-
-		gMainWindow->UpdateSelectedObjects(false);
-		gMainWindow->UpdateTimeline(false, true);
-	}
+		EndEdit(tr("Paint"));
 	else
-	{
-		DiscardHistorySequence();
-	}
+		mEdit.reset();
 }
 
 lcResult<void> lcModel::SetPieceStep(lcPiece& Piece, lcObjectPropertyId PropertyId, lcStep Step)
@@ -4288,9 +4082,9 @@ lcResult<void> lcModel::SetPieceStep(lcPiece& Piece, lcObjectPropertyId Property
 	    (Show && (!Step || Step >= Piece.GetStepHide())) || (!Show && Step <= Piece.GetStepShow()))
 		return lcUnexpected(tr("Invalid piece step."));
 
-	const bool Standalone = !IsEditGroupActive();
+	const bool Standalone = !IsBatchEditActive();
 
-	if (Standalone && !BeginEditGroup(std::nullopt))
+	if (Standalone && !BeginEdit())
 		return lcUnexpected(tr("The model already has an edit in progress."));
 
 	if (Show)
@@ -4304,23 +4098,23 @@ lcResult<void> lcModel::SetPieceStep(lcPiece& Piece, lcObjectPropertyId Property
 		Piece.SetStepHide(Step);
 
 	if (Standalone)
-		EndEditGroup(Show ? tr("Set Show Step") : tr("Set Hide Step"), true);
+		EndEdit(Show ? tr("Set Show Step") : tr("Set Hide Step"));
 
 	return lcResult<void>();
 }
 
 lcResult<void> lcModel::EditObjectTransform(lcObject& Object, const QString& Description, const std::function<void(lcStep, bool)>& Apply)
 {
-	const bool Standalone = !IsEditGroupActive();
+	const bool Standalone = !IsBatchEditActive();
 
-	if (Standalone && !BeginEditGroup(std::nullopt))
+	if (Standalone && !BeginEdit())
 		return lcUnexpected(tr("The model already has an edit in progress."));
 
 	Apply(mCurrentStep, GetAddKeysForEdit());
 	Object.UpdatePosition(mCurrentStep);
 
 	if (Standalone)
-		EndEditGroup(Description, true);
+		EndEdit(Description);
 
 	return lcResult<void>();
 }
@@ -4368,8 +4162,8 @@ void lcModel::SetSelectedPiecesStepShow(lcStep Step)
 {
 	std::vector<lcPiece*> MovedPieces;
 
-	BeginHistorySequence();
-	BeginEditHistory();
+	if (!BeginEdit())
+		return;
 
 	for (auto PieceIt = mPieces.begin(); PieceIt != mPieces.end(); )
 	{
@@ -4389,7 +4183,7 @@ void lcModel::SetSelectedPiecesStepShow(lcStep Step)
 
 	if (MovedPieces.empty())
 	{
-		DiscardHistorySequence();
+		mEdit.reset();
 
 		return;
 	}
@@ -4400,19 +4194,15 @@ void lcModel::SetSelectedPiecesStepShow(lcStep Step)
 		AddPiece(Piece);
 	}
 
-	EndEditHistory();
-	EndHistorySequence(tr("Set Show Step"));
-
-	gMainWindow->UpdateTimeline(false, false);
-	gMainWindow->UpdateSelectedObjects(false);
+	EndEdit(tr("Set Show Step"));
 }
 
 void lcModel::SetSelectedPiecesStepHide(lcStep Step)
 {
 	bool Modified = false;
 
-	BeginHistorySequence();
-	BeginEditHistory();
+	if (!BeginEdit())
+		return;
 
 	for (const std::unique_ptr<lcPiece>& Piece : mPieces)
 	{
@@ -4426,16 +4216,12 @@ void lcModel::SetSelectedPiecesStepHide(lcStep Step)
 
 	if (!Modified)
 	{
-		DiscardHistorySequence();
+		mEdit.reset();
 
 		return;
 	}
 
-	EndEditHistory();
-	EndHistorySequence(tr("Set Hide Step"));
-
-	gMainWindow->UpdateTimeline(false, false);
-	gMainWindow->UpdateSelectedObjects(false);
+	EndEdit(tr("Set Hide Step"));
 }
 
 void lcModel::SetCameraProjection(lcCamera* Camera, lcCameraProjection CameraProjection)
@@ -4443,92 +4229,16 @@ void lcModel::SetCameraProjection(lcCamera* Camera, lcCameraProjection CameraPro
 	if (Camera->GetProjection() == CameraProjection)
 		return;
 
-	if (!Camera->IsSimple())
-	{
-		BeginHistorySequence();
-		BeginEditHistory();
-	}
+	if (!Camera->IsSimple() && !BeginEdit())
+		return;
 
 	Camera->SetProjection(CameraProjection);
 	Camera->UpdatePosition(mCurrentStep);
 
-	if (!Camera->IsSimple())
-	{
-		EndEditHistory();
-		EndHistorySequence(tr("Change Projection"));
-	}
-
-	UpdateAllViews();
-	gMainWindow->UpdateSelectedObjects(false);
-}
-
-bool lcModel::BeginEditGroup(std::optional<bool> AddKeysOverride)
-{
-	if (mEditGroupActive || !mHistorySequence.empty())
-		return false;
-
-	BeginEditHistory();
-	mEditGroupAddKeysOverride = AddKeysOverride;
-	mEditGroupPieceIdChanged = false;
-	mEditGroupActive = true;
-	return true;
-}
-
-bool lcModel::GetAddKeysForEdit() const
-{
-	return mEditGroupAddKeysOverride.value_or(gApplication->GetAddKeys());
-}
-
-void lcModel::EndEditGroup(const QString& Description, bool Accept)
-{
-	if (!mEditGroupActive)
-	{
-		mEditGroupAddKeysOverride.reset();
-		return;
-	}
-
-	EndEditHistory();
-	mEditGroupActive = false;
-	mEditGroupAddKeysOverride.reset();
-
-	const bool EditChanged = !mHistorySequence.empty();
-	std::unique_ptr<lcModelHistorySelect> Selection = std::move(mEditGroupSelection);
-
-	if (Selection)
-	{
-		Selection->SaveEndState(this);
-
-		if (Selection->StateChanged())
-			mHistorySequence.emplace_back(std::move(Selection));
-	}
-
-	if (mHistorySequence.empty())
-		return;
-
-	if (!Accept)
-	{
-		RunHistorySequence(mHistorySequence, HistoryAction::Rollback);
-		DiscardHistorySequence();
-
-		// A commit in a referenced model can render thumbnails using our provisional colors.
-		if (EditChanged && gMainWindow && IsInActiveProject())
-			lcGetPiecesLibrary()->GetThumbnailManager()->RefreshPieces(UpdateReferencedPieceData());
-
-		return;
-	}
-
-	// EndHistorySequence already updates the properties widget for selection changes.
-	const bool PropertiesOnly = EditChanged && mHistorySequence.size() == 1;
-	EndHistorySequence(Description);
-
-	if (mEditGroupPieceIdChanged && gMainWindow && IsInActiveProject())
-	{
-		gMainWindow->ScheduleAssetUpdate();
-		gMainWindow->UpdateInUseCategory();
-	}
-
-	if (PropertiesOnly && gMainWindow && IsInActiveProject() && gMainWindow->GetActiveModel() == this)
-		gMainWindow->UpdateSelectedObjects(false);
+	if (Camera->IsSimple())
+		UpdateTransformInterface();
+	else
+		EndEdit(tr("Change Projection"));
 }
 
 lcResult<void> lcModel::SetObjectsProperty(const std::vector<lcObject*>& Objects, lcObjectPropertyId PropertyId, const QVariant& Value,
@@ -4550,17 +4260,15 @@ lcResult<void> lcModel::SetObjectsProperty(const std::vector<lcObject*>& Objects
 			return lcResult<void>();
 	}
 
-	const bool PropertyEditActive = Merge == lcModelHistoryEditMerge::PropertiesEdit && mActivePropertyEdit == PropertyId;
-	const bool Standalone = !IsEditGroupActive() && !PropertyEditActive;
+	const bool PropertyEditActive = mEdit && Merge == lcModelHistoryEditMerge::PropertiesEdit && mEdit->ActiveProperty == PropertyId;
+	const bool Standalone = !IsBatchEditActive() && !PropertyEditActive;
 
 	if (Standalone)
 	{
-		if (Merge == lcModelHistoryEditMerge::None && !mHistorySequence.empty())
-			return lcUnexpected(tr("The model already has an edit in progress."));
-
-		BeginHistorySequence();
 		const uint32_t ObjectId = Objects.size() == 1 ? static_cast<uint32_t>(Objects.front()->GetId()) : 0;
-		BeginEditHistoryWithMergeKey(lcModelHistoryEditMergeKey{ Merge, PropertyId, mCurrentStep, AddKeys, ObjectId });
+
+		if (!BeginEdit(Merge, PropertyId, ObjectId))
+			return lcUnexpected(tr("The model already has an edit in progress."));
 	}
 
 	bool Modified = false;
@@ -4581,51 +4289,34 @@ lcResult<void> lcModel::SetObjectsProperty(const std::vector<lcObject*>& Objects
 	if (!Modified)
 	{
 		if (Standalone)
-			DiscardHistorySequence();
+			mEdit.reset();
 
 		return lcResult<void>();
 	}
-
-	if (Standalone)
-		EndEditHistory();
 
 	// Control points and track connections belong to the old part. Record the
 	// focus change with the replacement so undo and rollback restore the section.
 	if (ReplacedFocus)
-		SetFocus(ReplacedFocus, LC_PIECE_SECTION_POSITION, lcSelectionMode::Single, false);
-
-	// Groups publish changes on commit. The properties widget needs live feedback.
-	if (IsEditGroupActive())
-	{
-		if (PropertyId == lcObjectPropertyId::PieceId)
-			mEditGroupPieceIdChanged = true;
-
-		return lcResult<void>();
-	}
-
-	if (Standalone)
-	{
-		EndHistorySequence(lcObject::GetCheckpointString(PropertyId));
-
-		if (Merge != lcModelHistoryEditMerge::None)
-			RemoveFirstUndoIfUnchanged();
-	}
-
-	if (!gMainWindow || !IsInActiveProject())
-		return lcResult<void>();
-
-	if (gMainWindow->GetActiveModel() == this)
-	{
-		gMainWindow->UpdateSelectedObjects(false);
-
-		if (PropertyId == lcObjectPropertyId::PieceId || PropertyId == lcObjectPropertyId::PieceColor)
-			gMainWindow->UpdateTimeline(false, true);
-	}
+		SetFocusedObject(ReplacedFocus, LC_PIECE_SECTION_POSITION, lcSelectionMode::Single);
 
 	if (PropertyId == lcObjectPropertyId::PieceId)
+		mEdit->PieceIdChanged = true;
+
+	if (Standalone)
+		EndEdit(lcObject::GetCheckpointString(PropertyId));
+	else if (PropertyEditActive && gMainWindow && IsInActiveProject())
 	{
-		gMainWindow->ScheduleAssetUpdate();
-		gMainWindow->UpdateInUseCategory();
+		// The property editor needs live feedback before the edit is committed.
+		if (gMainWindow->GetActiveModel() == this)
+		{
+			gMainWindow->UpdateSelectedObjects(false);
+
+			if (PropertyId == lcObjectPropertyId::PieceId || PropertyId == lcObjectPropertyId::PieceColor)
+				gMainWindow->UpdateTimeline(false, true);
+		}
+
+		if (PropertyId == lcObjectPropertyId::PieceId)
+			gMainWindow->ScheduleAssetUpdate();
 	}
 
 	return lcResult<void>();
@@ -4633,31 +4324,26 @@ lcResult<void> lcModel::SetObjectsProperty(const std::vector<lcObject*>& Objects
 
 void lcModel::BeginPropertyEdit(lcObjectPropertyId PropertyId, uint32_t ObjectId)
 {
-	if (IsEditGroupActive())
+	if (IsBatchEditActive())
 		return;
 
-	if (mActivePropertyEdit != lcObjectPropertyId::Count)
-		EndPropertyEdit(mActivePropertyEdit, true);
+	if (mEdit && mEdit->ActiveProperty != lcObjectPropertyId::Count)
+		EndPropertyEdit(mEdit->ActiveProperty, true);
 
-	mActivePropertyEdit = PropertyId;
-	BeginHistorySequence();
-	BeginMergeableEditHistory(lcModelHistoryEditMerge::PropertiesEdit, PropertyId, ObjectId);
+	if (BeginEdit(lcModelHistoryEditMerge::PropertiesEdit, PropertyId, ObjectId))
+		mEdit->ActiveProperty = PropertyId;
 }
 
 void lcModel::EndPropertyEdit(lcObjectPropertyId PropertyId, bool Accept)
 {
-	if (mActivePropertyEdit != PropertyId)
+	if (!mEdit || mEdit->ActiveProperty == lcObjectPropertyId::Count || mEdit->ActiveProperty != PropertyId)
 		return;
-
-	mActivePropertyEdit = lcObjectPropertyId::Count;
 
 	if (!Accept)
 	{
-		RevertHistorySequence();
+		CancelEdit();
 		return;
 	}
-
-	EndEditHistory();
 
 	switch (PropertyId)
 	{
@@ -4673,21 +4359,19 @@ void lcModel::EndPropertyEdit(lcObjectPropertyId PropertyId, bool Accept)
 	case lcObjectPropertyId::CameraUpX:
 	case lcObjectPropertyId::CameraUpY:
 	case lcObjectPropertyId::CameraUpZ:
-		EndHistorySequence(tr("Move"));
+		EndEdit(tr("Move"));
 		break;
 
 	case lcObjectPropertyId::ObjectRotationX:
 	case lcObjectPropertyId::ObjectRotationY:
 	case lcObjectPropertyId::ObjectRotationZ:
-		EndHistorySequence(tr("Rotate"));
+		EndEdit(tr("Rotate"));
 		break;
 
 	default:
-		EndHistorySequence(lcObject::GetCheckpointString(PropertyId));
+		EndEdit(lcObject::GetCheckpointString(PropertyId));
 		break;
 	}
-
-	RemoveFirstUndoIfUnchanged();
 }
 
 bool lcModel::AnyPiecesSelected() const
@@ -5174,34 +4858,43 @@ void lcModel::GetSelectionInformation(int* Flags, std::vector<lcObject*>& Select
 
 bool lcModel::ClearSelectionAction()
 {
-	return ClearSelection(true);
+	return ApplySelectionChange([this]() { DeselectAllObjects(); });
 }
 
 bool lcModel::SetSelectionAndFocusAction(const std::vector<lcObject*>& Objects, lcObject* Focus, quint32 Section, lcSelectionMode SelectionMode)
 {
-	return SetSelectionAndFocus(Objects, Focus, Section, SelectionMode, true);
+	return ApplySelectionChange([&]() { SetSelectionAndFocus(Objects, Focus, Section, SelectionMode); });
 }
 
 bool lcModel::FocusOrDeselectObjectAction(lcObject* Object, uint32_t Section, lcSelectionMode SelectionMode)
 {
-	if (Object && !Object->IsFocused(Section))
-		return SetFocus(Object, Section, SelectionMode, true);
-
-	return SetFocus(nullptr, 0, SelectionMode, true);
+	return ApplySelectionChange([&]()
+	{
+		if (Object && !Object->IsFocused(Section))
+			SetFocusedObject(Object, Section, SelectionMode);
+		else
+			SetFocusedObject(nullptr, 0, SelectionMode);
+	});
 }
 
 void lcModel::SelectAllPiecesAction()
 {
-	BeginHistorySequence();
-	SelectAllPieces();
-	EndHistorySequence(tr("Selection"));
+	ApplySelectionChange([this]()
+	{
+		for (const std::unique_ptr<lcPiece>& Piece : mPieces)
+			if (Piece->IsVisible(mCurrentStep))
+				Piece->SetSelected(true);
+	});
 }
 
 void lcModel::InvertPieceSelectionAction()
 {
-	BeginHistorySequence();
-	InvertPieceSelection();
-	EndHistorySequence(tr("Selection"));
+	ApplySelectionChange([this]()
+	{
+		for (const std::unique_ptr<lcPiece>& Piece : mPieces)
+			if (Piece->IsVisibleInEditor(mCurrentStep))
+				Piece->SetSelected(!Piece->IsSelected());
+	});
 }
 
 // Find visible pieces connected to Seed, either directly or through other pieces.
@@ -5327,12 +5020,12 @@ void lcModel::AddPieceConnections(const lcPiece* Piece, lcStep Step, const lcMat
 
 bool lcModel::AddToSelectionAction(const std::vector<lcObject*>& Objects)
 {
-	return AddToSelection(Objects, true);
+	return ApplySelectionChange([this, &Objects]() { SetObjectsSelected(Objects, true); });
 }
 
 bool lcModel::RemoveFromSelectionAction(const std::vector<lcObject*>& Objects)
 {
-	return AddSelectionHistory([this, &Objects]() { SetObjectsSelected(Objects, false); }, true);
+	return ApplySelectionChange([this, &Objects]() { SetObjectsSelected(Objects, false); });
 }
 
 std::vector<lcObject*> lcModel::GetSelectionModePieces(lcSelectionMode SelectionMode, const lcPiece* SelectedPiece) const
@@ -5439,8 +5132,8 @@ void lcModel::SelectGroup(lcGroup* TopGroup, bool Select)
 
 void lcModel::HideSelectedPieces()
 {
-	BeginHistorySequence();
-	BeginEditHistory();
+	if (!BeginEdit())
+		return;
 
 	bool Modified = false;
 
@@ -5456,25 +5149,20 @@ void lcModel::HideSelectedPieces()
 
 	if (!Modified)
 	{
-		DiscardHistorySequence();
+		mEdit.reset();
 
 		return;
 	}
 
-	EndEditHistory();
+	DeselectAllObjects();
 
-	ClearSelection(false);
-
-	EndHistorySequence(tr("Hide Pieces"));
-
-	gMainWindow->UpdateTimeline(false, true);
-	gMainWindow->UpdateSelectedObjects(true);
+	EndEdit(tr("Hide Pieces"));
 }
 
 void lcModel::HideUnselectedPieces()
 {
-	BeginHistorySequence();
-	BeginEditHistory();
+	if (!BeginEdit())
+		return;
 
 	bool Modified = false;
 
@@ -5490,22 +5178,18 @@ void lcModel::HideUnselectedPieces()
 
 	if (!Modified)
 	{
-		DiscardHistorySequence();
+		mEdit.reset();
 
 		return;
 	}
 
-	EndEditHistory();
-	EndHistorySequence(tr("Hide Pieces"));
-
-	gMainWindow->UpdateTimeline(false, true);
-	gMainWindow->UpdateSelectedObjects(true);
+	EndEdit(tr("Hide Pieces"));
 }
 
 void lcModel::UnhideSelectedPieces()
 {
-	BeginHistorySequence();
-	BeginEditHistory();
+	if (!BeginEdit())
+		return;
 
 	bool Modified = false;
 
@@ -5521,22 +5205,18 @@ void lcModel::UnhideSelectedPieces()
 
 	if (!Modified)
 	{
-		DiscardHistorySequence();
+		mEdit.reset();
 
 		return;
 	}
 
-	EndEditHistory();
-	EndHistorySequence(tr("Unhide Pieces"));
-
-	gMainWindow->UpdateTimeline(false, true);
-	gMainWindow->UpdateSelectedObjects(true);
+	EndEdit(tr("Unhide Pieces"));
 }
 
 void lcModel::UnhideAllPieces()
 {
-	BeginHistorySequence();
-	BeginEditHistory();
+	if (!BeginEdit())
+		return;
 
 	bool Modified = false;
 
@@ -5552,16 +5232,12 @@ void lcModel::UnhideAllPieces()
 
 	if (!Modified)
 	{
-		DiscardHistorySequence();
+		mEdit.reset();
 
 		return;
 	}
 
-	EndEditHistory();
-	EndHistorySequence(tr("Unhide Pieces"));
-
-	gMainWindow->UpdateTimeline(false, true);
-	gMainWindow->UpdateSelectedObjects(true);
+	EndEdit(tr("Unhide Pieces"));
 }
 
 void lcModel::FindReplacePiece(const lcFindReplaceParams& Params, lcFindReplaceAction Action)
@@ -5602,8 +5278,8 @@ void lcModel::FindReplacePiece(const lcFindReplaceParams& Params, lcFindReplaceA
 	size_t StartIndex = mPieces.size() - 1;
 	int ReplacedCount = 0;
 
-	BeginHistorySequence();
-	BeginEditHistory();
+	if (!BeginEdit())
+		return;
 
 	if (!FindAll)
 	{
@@ -5674,22 +5350,15 @@ void lcModel::FindReplacePiece(const lcFindReplaceParams& Params, lcFindReplaceA
 			break;
 	}
 
-	EndEditHistory();
-
 	if (FindAll)
-		SetSelectionAndFocus(Selection, nullptr, 0, lcSelectionMode::Single, false);
+		SetSelectionAndFocus(Selection, nullptr, 0, lcSelectionMode::Single);
 	else
-		SetSelectionAndFocus(std::vector<lcObject*>(), Focus, LC_PIECE_SECTION_POSITION, lcSelectionMode::Single, false);
+		SetSelectionAndFocus(std::vector<lcObject*>(), Focus, LC_PIECE_SECTION_POSITION, lcSelectionMode::Single);
 
 	if (ReplacedCount)
-	{
-		EndHistorySequence(tr("Replace Pieces", nullptr, ReplacedCount));
-
-		gMainWindow->UpdateSelectedObjects(false);
-		gMainWindow->UpdateTimeline(false, true);
-	}
+		EndEdit(tr("Replace Pieces", nullptr, ReplacedCount));
 	else
-		EndHistorySequence(tr("Selection"));
+		EndEdit(tr("Selection"));
 }
 
 void lcModel::UndoAction()
@@ -5708,20 +5377,14 @@ void lcModel::ApplyHistoryAction(HistoryAction Action)
 	std::vector<std::unique_ptr<lcModelHistoryEntry>>& Source = Undo ? mUndoHistory : mRedoHistory;
 	std::vector<std::unique_ptr<lcModelHistoryEntry>>& Destination = Undo ? mRedoHistory : mUndoHistory;
 
-	if (Source.empty())
+	if (mEdit || Source.empty())
 		return;
 
 	// A different model may now reference us. Check all references the entry
 	// would restore before changing selection, loading any state or moving it.
-	std::unordered_set<const lcModel*> Checked;
-
-	for (const std::unique_ptr<lcModelHistory>& History : Source.front()->HistorySequence)
+	if (const lcModelHistoryEdit* Edit = dynamic_cast<const lcModelHistoryEdit*>(Source.front()->History.get()))
 	{
-		const lcModelHistoryEdit* Edit = dynamic_cast<const lcModelHistoryEdit*>(History.get());
-
-		if (!Edit)
-			continue;
-
+		std::unordered_set<const lcModel*> Checked;
 		const std::vector<lcPieceHistoryState>& Pieces = Undo ? Edit->GetStartPieces() : Edit->GetEndPieces();
 
 		for (const lcPieceHistoryState& State : Pieces)
@@ -5741,61 +5404,42 @@ void lcModel::ApplyHistoryAction(HistoryAction Action)
 
 	std::unique_ptr<lcModelHistoryEntry> Entry = std::move(Source.front());
 
-	RunHistorySequence(Entry->HistorySequence, Action);
+	RestoreHistory(*Entry->History, Action);
 	Source.erase(Source.begin());
 	Destination.insert(Destination.begin(), std::move(Entry));
 
 	UpdateHistoryActions();
 }
 
-void lcModel::BeginMouseTool(lcTool Tool, lcView* View)
+bool lcModel::BeginMouseTool(lcTool Tool, lcView* View)
 {
+	if (mEdit)
+		return false;
+
 	switch (Tool)
 	{
-		case lcTool::Insert:
-		case lcTool::PointLight:
-		case lcTool::SpotLight:
-		case lcTool::DirectionalLight:
-		case lcTool::AreaLight:
-		case lcTool::Camera:
-		case lcTool::Select:
-			break;
+	case lcTool::Move:
+	case lcTool::Rotate:
+		if (!BeginEdit())
+			return false;
 
-		case lcTool::Move:
-		case lcTool::Rotate:
-			mPreviewInsertPieceInfo.clear();
-			BeginHistorySequence();
-			BeginEditHistory();
-			break;
+		mPreviewInsertPieceInfo.clear();
+		break;
 
-		case lcTool::Eraser:
-		case lcTool::Paint:
-		case lcTool::ColorPicker:
-			break;
+	case lcTool::Pan:
+	case lcTool::RotateView:
+	case lcTool::Roll:
+		if (!View->GetCamera()->IsSimple() && !BeginEdit())
+			return false;
+		break;
 
-		case lcTool::Pan:
-		case lcTool::RotateView:
-		case lcTool::Roll:
-			if (!View->GetCamera()->IsSimple())
-			{
-				BeginHistorySequence();
-				BeginEditHistory();
-			}
-			break;
+	case lcTool::Zoom:
+		if (!View->GetCamera()->IsSimple() && !BeginEdit(lcModelHistoryEditMerge::DragZoom, lcObjectPropertyId::Count, static_cast<uint32_t>(View->GetCamera()->GetId())))
+			return false;
+		break;
 
-		case lcTool::Zoom:
-			if (!View->GetCamera()->IsSimple())
-			{
-				BeginHistorySequence();
-				BeginMergeableEditHistory(lcModelHistoryEditMerge::DragZoom, lcObjectPropertyId::Count, static_cast<uint32_t>(View->GetCamera()->GetId()));
-			}
-			break;
-
-		case lcTool::ZoomRegion:
-			break;
-
-		case lcTool::Count:
-			break;
+	default:
+		break;
 	}
 
 	mMouseToolDistance = lcVector3(0.0f, 0.0f, 0.0f);
@@ -5824,16 +5468,20 @@ void lcModel::BeginMouseTool(lcTool Tool, lcView* View)
 	}
 
 	mMouseToolFirstMove = true;
+	return true;
 }
 
 void lcModel::EndMouseTool(lcTool Tool, lcView* View, bool Accept)
 {
+	if (mEdit && (IsBatchEditActive() || mEdit->ActiveProperty != lcObjectPropertyId::Count))
+		return;
+
 	if (!Accept)
 	{
 		if (Tool == lcTool::Move)
 			mPreviewInsertPieceInfo.clear();
 
-		RevertHistorySequence();
+		CancelEdit();
 		return;
 	}
 
@@ -5859,17 +5507,12 @@ void lcModel::EndMouseTool(lcTool Tool, lcView* View, bool Accept)
 			AddPiece(Piece);
 		}
 
-		if (!mPreviewInsertPieceInfo.empty())
-			gMainWindow->UpdateTimeline(false, false);
-
 		mPreviewInsertPieceInfo.clear();
-		EndEditHistory();
-		EndHistorySequence(tr("Move"));
+		EndEdit(tr("Move"));
 		break;
 
 	case lcTool::Rotate:
-		EndEditHistory();
-		EndHistorySequence(tr("Rotate"));
+		EndEdit(tr("Rotate"));
 		break;
 
 	case lcTool::Eraser:
@@ -5879,36 +5522,22 @@ void lcModel::EndMouseTool(lcTool Tool, lcView* View, bool Accept)
 
 	case lcTool::Zoom:
 		if (!Camera->IsSimple())
-		{
-			EndEditHistory();
-			EndHistorySequence(tr("Zoom"));
-
-			RemoveFirstUndoIfUnchanged();
-		}
+			EndEdit(tr("Zoom"));
 		break;
 
 	case lcTool::Pan:
 		if (!Camera->IsSimple())
-		{
-			EndEditHistory();
-			EndHistorySequence(tr("Pan"));
-		}
+			EndEdit(tr("Pan"));
 		break;
 
 	case lcTool::RotateView:
 		if (!Camera->IsSimple())
-		{
-			EndEditHistory();
-			EndHistorySequence(tr("Orbit"));
-		}
+			EndEdit(tr("Orbit"));
 		break;
 
 	case lcTool::Roll:
 		if (!Camera->IsSimple())
-		{
-			EndEditHistory();
-			EndHistorySequence(tr("Roll"));
-		}
+			EndEdit(tr("Roll"));
 		break;
 
 	case lcTool::ZoomRegion:
@@ -5948,8 +5577,8 @@ bool lcModel::InsertPieceToolClicked()
 		InsertPieceInfo.PieceData = std::move(PieceData);
 	}
 
-	BeginHistorySequence();
-	BeginEditHistory();
+	if (!BeginEdit())
+		return false;
 
 	lcPiece* Piece = nullptr;
 
@@ -5966,13 +5595,9 @@ bool lcModel::InsertPieceToolClicked()
 
 	SetPreviewInsertPieceInfo(std::vector<lcPlacementPieceInfo>());
 
-	EndEditHistory();
+	SetSelectionAndFocus(std::vector<lcObject*>(), Piece, LC_PIECE_SECTION_POSITION, lcSelectionMode::Single);
 
-	SetSelectionAndFocus(std::vector<lcObject*>(), Piece, LC_PIECE_SECTION_POSITION, lcSelectionMode::Single, false);
-
-	EndHistorySequence(tr("Add Piece"));
-
-	gMainWindow->UpdateTimeline(false, false);
+	EndEdit(tr("Add Piece"));
 	gMainWindow->UpdateInUseCategory();
 
 	UpdateTrainTrackConnections(Piece, false);
@@ -5982,19 +5607,17 @@ bool lcModel::InsertPieceToolClicked()
 
 void lcModel::InsertCameraToolClicked(const lcVector3& Position)
 {
-	BeginHistorySequence();
-	BeginEditHistory();
+	if (!BeginEdit())
+		return;
 
 	lcCamera* Camera = new lcCamera(false, Position, GetSelectionOrModelCenter());
 
 	Camera->CreateName(mCameras);
 	mCameras.emplace_back(Camera);
 
-	EndEditHistory();
+	SetSelectionAndFocus(std::vector<lcObject*>(), Camera, LC_CAMERA_SECTION_POSITION, lcSelectionMode::Single);
 
-	SetSelectionAndFocus(std::vector<lcObject*>(), Camera, LC_CAMERA_SECTION_POSITION, lcSelectionMode::Single, false);
-
-	EndHistorySequence(tr("Add Camera"));
+	EndEdit(tr("Add Camera"));
 }
 
 void lcModel::InsertLightToolClicked(const lcVector3& Position, lcLightType LightType)
@@ -6023,19 +5646,17 @@ void lcModel::InsertLightToolClicked(const lcVector3& Position, lcLightType Ligh
 		return;
 	}
 
-	BeginHistorySequence();
-	BeginEditHistory();
+	if (!BeginEdit())
+		return;
 
 	lcLight* Light = new lcLight(Position, LightType);
 
 	Light->CreateName(mLights);
 	mLights.emplace_back(Light);
 
-	EndEditHistory();
+	SetSelectionAndFocus(std::vector<lcObject*>(), Light, LC_LIGHT_SECTION_POSITION, lcSelectionMode::Single);
 
-	SetSelectionAndFocus(std::vector<lcObject*>(), Light, LC_LIGHT_SECTION_POSITION, lcSelectionMode::Single, false);
-
-	EndHistorySequence(ActionName);
+	EndEdit(ActionName);
 }
 
 void lcModel::UpdateMoveTool(const lcVector3& Distance, bool AllowRelative, bool AlternateButtonDrag, bool Snap)
@@ -6072,8 +5693,7 @@ void lcModel::ApplyMoveTool(const lcVector3& Distance, const lcVector3& PieceDis
 	mMouseToolDistance = Distance;
 	mMouseToolFirstMove = false;
 
-	gMainWindow->UpdateSelectedObjects(false);
-	UpdateAllViews();
+	UpdateTransformInterface();
 }
 
 void lcModel::UpdateFreeMoveTool(lcPiece* MousePiece, const lcMatrix44& StartTransform, const lcPlacementResult& Placement, bool AlternateButtonDrag)
@@ -6171,8 +5791,7 @@ void lcModel::UpdateFreeMoveTool(lcPiece* MousePiece, const lcMatrix44& StartTra
 		mMouseToolDistance = RequestedPosition - StartPosition;
 		mMouseToolFirstMove = false;
 
-		gMainWindow->UpdateSelectedObjects(false);
-		UpdateAllViews();
+		UpdateTransformInterface();
 	}
 	else
 	{
@@ -6205,8 +5824,7 @@ void lcModel::UpdateScaleTool(const float Scale)
 {
 	ScaleSelectedPieces(Scale);
 
-	gMainWindow->UpdateSelectedObjects(false);
-	UpdateAllViews();
+	UpdateTransformInterface();
 }
 
 void lcModel::EraserToolClicked(lcObject* Object)
@@ -6214,8 +5832,8 @@ void lcModel::EraserToolClicked(lcObject* Object)
 	if (!Object)
 		return;
 
-	BeginHistorySequence();
-	BeginEditHistory();
+	if (!BeginEdit())
+		return;
 
 	switch (Object->GetType())
 	{
@@ -6256,11 +5874,7 @@ void lcModel::EraserToolClicked(lcObject* Object)
 		break;
 	}
 
-	EndEditHistory();
-	EndHistorySequence(tr("Delete"));
-
-	gMainWindow->UpdateTimeline(false, false);
-	gMainWindow->UpdateSelectedObjects(true);
+	EndEdit(tr("Delete"));
 }
 
 void lcModel::PaintToolClicked(lcObject* Object)
@@ -6272,16 +5886,12 @@ void lcModel::PaintToolClicked(lcObject* Object)
 
 	if (Piece->GetColorIndex() != gMainWindow->mColorIndex)
 	{
-		BeginHistorySequence();
-		BeginEditHistory();
+		if (!BeginEdit())
+			return;
 
 		Piece->SetColorIndex(gMainWindow->mColorIndex);
 
-		EndEditHistory();
-		EndHistorySequence(tr("Paint"));
-
-		gMainWindow->UpdateSelectedObjects(false);
-		gMainWindow->UpdateTimeline(false, true);
+		EndEdit(tr("Paint"));
 	}
 }
 
@@ -6333,22 +5943,15 @@ void lcModel::ZoomRegionToolClicked(lcView* View, float AspectRatio, const lcVec
 {
 	lcCamera* Camera = View->GetCamera();
 
-	if (!Camera->IsSimple())
-	{
-		BeginHistorySequence();
-		BeginEditHistory();
-	}
+	if (!Camera->IsSimple() && !BeginEdit())
+		return;
 
 	Camera->ZoomRegion(AspectRatio, Position, TargetPosition, Corners, mCurrentStep, gApplication->GetAddKeys());
 
-	if (!Camera->IsSimple())
-	{
-		EndEditHistory();
-		EndHistorySequence(tr("Zoom"));
-	}
-
-	gMainWindow->UpdateSelectedObjects(false);
-	UpdateAllViews();
+	if (Camera->IsSimple())
+		UpdateTransformInterface();
+	else
+		EndEdit(tr("Zoom"));
 }
 
 void lcModel::LookAt(lcCamera* Camera, const lcMatrix44& ModelToCamera)
@@ -6365,44 +5968,28 @@ void lcModel::LookAt(lcCamera* Camera, const lcMatrix44& ModelToCamera)
 			Center = lcVector3(0.0f, 0.0f, 0.0f);
 	}
 
-	if (!Camera->IsSimple())
-	{
-		BeginHistorySequence();
-		BeginEditHistory();
-	}
+	if (!Camera->IsSimple() && !BeginEdit())
+		return;
 
 	Camera->Center(lcMul31(Center, ModelToCamera), mCurrentStep, gApplication->GetAddKeys());
 
-	gMainWindow->UpdateSelectedObjects(false);
-	UpdateAllViews();
-
-	if (!Camera->IsSimple())
-	{
-		EndEditHistory();
-		EndHistorySequence(tr("Look At"));
-	}
+	if (Camera->IsSimple())
+		UpdateTransformInterface();
+	else
+		EndEdit(tr("Look At"));
 }
 
 void lcModel::MoveCamera(lcCamera* Camera, const lcVector3& Direction)
 {
-	if (!Camera->IsSimple())
-	{
-		BeginHistorySequence();
-		BeginMergeableEditHistory(lcModelHistoryEditMerge::KeyboardMoveCamera, lcObjectPropertyId::Count, static_cast<uint32_t>(Camera->GetId()));
-	}
+	if (!Camera->IsSimple() && !BeginEdit(lcModelHistoryEditMerge::KeyboardMoveCamera, lcObjectPropertyId::Count, static_cast<uint32_t>(Camera->GetId())))
+		return;
 
 	Camera->MoveRelative(Direction, mCurrentStep, gApplication->GetAddKeys());
 
-	gMainWindow->UpdateSelectedObjects(false);
-	UpdateAllViews();
-
-	if (!Camera->IsSimple())
-	{
-		EndEditHistory();
-		EndHistorySequence(tr("Move"));
-
-		RemoveFirstUndoIfUnchanged();
-	}
+	if (Camera->IsSimple())
+		UpdateTransformInterface();
+	else
+		EndEdit(tr("Move"));
 }
 
 void lcModel::ZoomExtents(lcCamera* Camera, float Aspect, const lcMatrix44& WorldMatrix, lcGeometryBoundsMode Mode, bool AdjustFarPlane)
@@ -6415,46 +6002,28 @@ void lcModel::ZoomExtents(lcCamera* Camera, float Aspect, const lcMatrix44& Worl
 	for (lcVector3& Point : Points)
 		Point = lcMul31(Point, WorldMatrix);
 
-	if (!Camera->IsSimple())
-	{
-		BeginHistorySequence();
-		BeginEditHistory();
-	}
+	if (!Camera->IsSimple() && !BeginEdit())
+		return;
 
 	Camera->ZoomExtents(Aspect, Points, mCurrentStep, gApplication->GetAddKeys(), AdjustFarPlane);
 
-	if (!mIsPreview && gMainWindow)
-		gMainWindow->UpdateSelectedObjects(false);
-
-	UpdateAllViews();
-
-	if (!Camera->IsSimple())
-	{
-		EndEditHistory();
-		EndHistorySequence(tr("Zoom Extents"));
-	}
+	if (Camera->IsSimple())
+		UpdateTransformInterface();
+	else
+		EndEdit(tr("Zoom Extents"));
 }
 
 void lcModel::Zoom(lcCamera* Camera, float Amount, lcModelHistoryEditMerge ModelHistoryEditMerge)
 {
-	if (!Camera->IsSimple())
-	{
-		BeginHistorySequence();
-		BeginMergeableEditHistory(ModelHistoryEditMerge, lcObjectPropertyId::Count, static_cast<uint32_t>(Camera->GetId()));
-	}
+	if (!Camera->IsSimple() && !BeginEdit(ModelHistoryEditMerge, lcObjectPropertyId::Count, static_cast<uint32_t>(Camera->GetId())))
+		return;
 
 	Camera->Zoom(Amount, mCurrentStep, gApplication->GetAddKeys());
 
-	if (!mIsPreview)
-		gMainWindow->UpdateSelectedObjects(false);
-
-	UpdateAllViews();
-
-	if (!Camera->IsSimple())
-	{
-		EndEditHistory();
-		EndHistorySequence(tr("Zoom"));
-	}
+	if (Camera->IsSimple())
+		UpdateTransformInterface();
+	else
+		EndEdit(tr("Zoom"));
 }
 
 void lcModel::ShowPropertiesDialog()
@@ -6470,12 +6039,10 @@ void lcModel::ShowPropertiesDialog()
 	if (Dialog.exec() != QDialog::Accepted)
 		return;
 
-	if (mProperties == Options.Properties)
+	if (mEdit || mProperties == Options.Properties)
 		return;
 
-	BeginHistorySequence();
 	SetModelProperties(Options.Properties);
-	EndHistorySequence(tr("Change Model Properties"));
 }
 
 void lcModel::ShowArrayDialog()
@@ -6499,8 +6066,8 @@ void lcModel::ShowArrayDialog()
 		return;
 	}
 
-	BeginHistorySequence();
-	BeginEditHistory();
+	if (!BeginEdit())
+		return;
 
 	std::vector<lcObject*> NewPieces;
 
@@ -6550,13 +6117,9 @@ void lcModel::ShowArrayDialog()
 		AddPiece(Piece);
 	}
 
-	EndEditHistory();
+	SetObjectsSelected(NewPieces, true);
 
-	AddToSelection(NewPieces, false);
-
-	EndHistorySequence(tr("Piece Array"));
-
-	gMainWindow->UpdateTimeline(false, false);
+	EndEdit(tr("Piece Array"));
 }
 
 void lcModel::ShowMinifigDialog()
@@ -6568,8 +6131,8 @@ void lcModel::ShowMinifigDialog()
 
 	gMainWindow->GetActiveView()->MakeCurrent();
 
-	BeginHistorySequence();
-	BeginEditHistory();
+	if (!BeginEdit())
+		return;
 
 	lcGroup* Group = AddGroup(tr("Minifig #"), nullptr);
 	std::vector<lcObject*> Pieces;
@@ -6593,13 +6156,9 @@ void lcModel::ShowMinifigDialog()
 		Pieces.emplace_back(Piece);
 	}
 
-	EndEditHistory();
+	SetSelectionAndFocus(Pieces, nullptr, 0, lcSelectionMode::Single);
 
-	SetSelectionAndFocus(Pieces, nullptr, 0, lcSelectionMode::Single, false);
-
-	EndHistorySequence(tr("Add Minifig"));
-
-	gMainWindow->UpdateTimeline(false, false);
+	EndEdit(tr("Add Minifig"));
 }
 
 void lcModel::SetMinifig(const lcMinifig& Minifig)

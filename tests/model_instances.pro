@@ -11,8 +11,8 @@ for(form, FORMS): MODEL_INSTANCE_FORMS += $$absolute_path($$form, $$MODEL_INSTAN
 for(resource, RESOURCES): MODEL_INSTANCE_RESOURCES += $$absolute_path($$resource, $$MODEL_INSTANCE_ROOT)
 for(directory, INCLUDEPATH): MODEL_INSTANCE_INCLUDES += $$absolute_path($$directory, $$MODEL_INSTANCE_ROOT)
 
-SOURCES = $$MODEL_INSTANCE_SOURCES $$PWD/lc_mcpcommands_test.cpp $$PWD/lc_modelinstance_test.cpp
-HEADERS = $$MODEL_INSTANCE_HEADERS $$PWD/lc_mcpcommands_test.h
+SOURCES = $$MODEL_INSTANCE_SOURCES $$PWD/lc_mcpcommands_test.cpp $$PWD/lc_modelinstance_test.cpp $$PWD/lc_pieceorder_test.cpp
+HEADERS = $$MODEL_INSTANCE_HEADERS $$PWD/lc_mcpcommands_test.h $$PWD/lc_pieceorder_test.h
 FORMS = $$MODEL_INSTANCE_FORMS
 RESOURCES = $$MODEL_INSTANCE_RESOURCES
 INCLUDEPATH = $$MODEL_INSTANCE_INCLUDES

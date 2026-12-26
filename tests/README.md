@@ -96,6 +96,13 @@ The tests of the MCP tools are in `lc_mcpcommands_test.cpp`, which is part of th
 model instance integration test. One of them fails if a tool is missing from
 `docs/mcp.md`.
 
+## Order of the pieces
+
+`lc_pieceorder_test.cpp` is also part of the model instance integration test. It pins
+the order of the pieces in a model, in the timeline and in saved files after every
+operation that adds, moves or removes pieces, with undo and redo, and compares 6,000
+random changes with a simple model of the rules.
+
 ## Model instance integration test
 
 `model_instances.pro` builds a separate Qt Test executable using the application

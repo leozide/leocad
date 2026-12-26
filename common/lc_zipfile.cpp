@@ -768,7 +768,10 @@ bool lcZipFile::ExtractFile(quint32 FileIndex, lcMemFile& File, quint32 MaxLengt
 	Stream.avail_in = (uInt)0;
 
 	quint32 Length = lcMin(static_cast<quint32>(FileInfo.uncompressed_size), MaxLength);
-	File.SetLength(Length);
+
+	if (!File.SetLength(Length))
+		return false;
+
 	File.Seek(0, SEEK_SET);
 
 	Stream.next_in = (Bytef*)ReadBuffer;

@@ -15,6 +15,11 @@
 #include "lc_zipfile.h"
 #include "project.h"
 
+#ifdef Q_OS_LINUX
+#include <sys/resource.h>
+#include <unistd.h>
+#endif
+
 static QByteArray lcMakeExchangePart(const QByteArray& Header)
 {
 	return "0 " + Header + "\n4 16 -10 0 -10 10 0 -10 10 0 10 -10 0 10\n";
@@ -860,6 +865,106 @@ void lcExchangeTests::StudioEmptyModels()
 	const lcResult<lcStudioDocument> Several = lcReadStudioFiles({ { "model.ldr", "0 FILE top.io\n0 Top\n0 FILE empty one\n0 FILE inner\n" + lcExchangeLine(4, "3001.dat") } });
 	QVERIFY(Several);
 	QCOMPARE(lcGetStudioModels(Several.value()), QStringList({ "top.ldr", "empty one.ldr", "inner.ldr" }));
+}
+
+void lcExchangeTests::MemoryFile()
+{
+	lcMemFile File;
+
+	QVERIFY(!File.SetLength(std::numeric_limits<size_t>::max()));
+	QVERIFY(!File.SetLength(std::numeric_limits<size_t>::max() / 2));
+	QVERIFY(!File.mBuffer);
+	QCOMPARE(File.GetLength(), size_t(0));
+
+	QCOMPARE(File.WriteBuffer("12345", 5), size_t(5));
+	QVERIFY(!File.SetLength(std::numeric_limits<size_t>::max() / 2));
+	QCOMPARE(File.GetLength(), size_t(5));
+	QCOMPARE(File.GetPosition(), 5L);
+
+	File.Seek(std::numeric_limits<qint64>::max() / 2, SEEK_SET);
+	QVERIFY_EXCEPTION_THROWN(File.WriteBuffer("6", 1), std::bad_alloc);
+	QCOMPARE(File.GetLength(), size_t(5));
+
+	char Buffer[5];
+	File.Seek(0, SEEK_SET);
+	QCOMPARE(File.ReadBuffer(Buffer, 5), size_t(5));
+	QCOMPARE(QByteArray(Buffer, 5), QByteArray("12345"));
+	QVERIFY(File.SetLength(3));
+	QCOMPARE(File.GetLength(), size_t(3));
+}
+
+// Limits the memory of the process until it's deleted.
+class lcExchangeMemoryLimit
+{
+public:
+	explicit lcExchangeMemoryLimit(quint64 Size)
+	{
+#if defined(Q_OS_LINUX) && !defined(__SANITIZE_ADDRESS__)
+		QFile File("/proc/self/statm");
+
+		if (getrlimit(RLIMIT_AS, &mOldLimit) || !File.open(QIODevice::ReadOnly))
+			return;
+
+		rlimit Limit = mOldLimit;
+		Limit.rlim_cur = File.readAll().split(' ').first().toULongLong() * static_cast<quint64>(sysconf(_SC_PAGESIZE)) + Size;
+		mValid = setrlimit(RLIMIT_AS, &Limit) == 0;
+#else
+		Q_UNUSED(Size);
+#endif
+	}
+
+	~lcExchangeMemoryLimit()
+	{
+#if defined(Q_OS_LINUX) && !defined(__SANITIZE_ADDRESS__)
+		if (mValid)
+			setrlimit(RLIMIT_AS, &mOldLimit);
+#endif
+	}
+
+	lcExchangeMemoryLimit(const lcExchangeMemoryLimit&) = delete;
+	lcExchangeMemoryLimit& operator=(const lcExchangeMemoryLimit&) = delete;
+
+	bool IsValid() const
+	{
+		return mValid;
+	}
+
+protected:
+	bool mValid = false;
+#if defined(Q_OS_LINUX) && !defined(__SANITIZE_ADDRESS__)
+	rlimit mOldLimit = {};
+#endif
+};
+
+// Files that are too large for the memory are errors.
+void lcExchangeTests::ZipFileMemory()
+{
+	const QByteArray Archive = lcCreateTestArchiveFiles({ lcTestArchiveFile{ "model.ldr", QByteArray(100 * 1024 * 1024, '\n') } });
+	std::unique_ptr<lcMemFile> StudioContents = std::make_unique<lcMemFile>();
+	lcZipFile ZipFile;
+	lcMemFile File;
+
+	StudioContents->WriteBuffer(Archive.constData(), Archive.size());
+	QVERIFY(lcOpenTestArchive(ZipFile, Archive));
+
+	bool Extracted = true;
+	QString Error;
+
+	{
+		const lcExchangeMemoryLimit Limit(60 * 1024 * 1024);
+
+		if (!Limit.IsValid())
+			QSKIP("The memory can't be limited on this system.");
+
+		Extracted = ZipFile.ExtractFile(quint32(0), File);
+
+		if (const lcResult<lcStudioDocument> Document = lcReadStudioFile(std::move(StudioContents), "Main.ldr"); !Document)
+			Error = Document.error();
+	}
+
+	QVERIFY(!Extracted);
+	QVERIFY2(Error.contains("not enough memory"), qPrintable(Error));
+	QVERIFY(ZipFile.ExtractFile(quint32(0), File));
 }
 
 // Commands are found with any number of spaces and with all kinds that LeoCAD knows.

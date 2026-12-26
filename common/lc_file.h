@@ -482,16 +482,19 @@ public:
 
 	long GetPosition() const override;
 	void Seek(qint64 Offset, int From) override;
-	void SetLength(size_t NewLength);
+	// Returns false and leaves the file unchanged if there is not enough memory.
+	bool SetLength(size_t NewLength);
 	size_t GetLength() const override;
 
 	void Close() override;
 
 	char* ReadLine(char* Buffer, size_t BufferSize) override;
 	size_t ReadBuffer(void* Buffer, size_t Bytes) override;
+	// Throws std::bad_alloc if there is not enough memory, because most code doesn't check what was written.
 	size_t WriteBuffer(const void* Buffer, size_t Bytes) override;
 
-	void GrowFile(size_t NewLength);
+	// Returns false and leaves the file unchanged if there is not enough memory.
+	bool GrowFile(size_t NewLength);
 
 	size_t mGrowBytes;
 	size_t mPosition;

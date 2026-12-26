@@ -235,6 +235,9 @@ lcResult<QByteArray> lcStudioReader::ReadEntry(quint32 FileIndex)
 
 	lcMemFile Contents;
 
+	if (!Contents.SetLength(mZipFile.mFiles[FileIndex].uncompressed_size))
+		return lcUnexpected(tr("There is not enough memory for '%1' in the file.").arg(Name));
+
 	if (!mZipFile.ExtractFile(FileIndex, Contents))
 	{
 		if (mZipFile.mFiles[FileIndex].flag & 1)

@@ -52,6 +52,8 @@ private slots:
 	void StudioLimitLines();
 	void StudioSharedShapes();
 	void StudioEmptyLines();
+	void MemoryFile();
+	void ZipFileMemory();
 	void StudioImport();
 	void StudioImportBlocksFiles();
 	void StudioTools();

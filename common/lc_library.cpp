@@ -1425,11 +1425,10 @@ bool lcPiecesLibrary::ReadCacheFile(const QString& FileName, lcMemFile& CacheFil
 	if (Data.isEmpty() || static_cast<quint64>(Data.size()) != UncompressedSize)
 		return false;
 
-	CacheFile.SetLength(Data.size());
-	CacheFile.Seek(0, SEEK_SET);
-
-	if (!CacheFile.mBuffer)
+	if (!CacheFile.SetLength(Data.size()))
 		return false;
+
+	CacheFile.Seek(0, SEEK_SET);
 
 	CacheFile.WriteBuffer(Data.constData(), Data.size());
 	CacheFile.Seek(0, SEEK_SET);

@@ -174,6 +174,7 @@ protected:
 		lcPieceData* PieceData;
 		const lcModel* Model;
 		quint64 MeshId;
+		lcAssetState State;
 	};
 
 	struct Geometry

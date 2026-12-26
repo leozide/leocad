@@ -20,6 +20,7 @@ private slots:
 	void RenderLargeModelHiddenPieces();
 	void RenderLargeModelStates();
 	void RenderLargeModelImages();
+	void LargeModelAssetState();
 	void LargeModelBounds();
 	void DirectGeometryBounds();
 };

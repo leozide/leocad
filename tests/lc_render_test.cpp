@@ -578,6 +578,32 @@ void lcRenderTests::RenderLargeModelImages()
 	QCOMPARE(lcModelProxy::GetBuffersSize(), size_t(0));
 }
 
+// A part can become ready without another mesh, for example if it's a model.
+void lcRenderTests::LargeModelAssetState()
+{
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load(lcGetBlockModel(2, "")));
+
+	lcModel* Model = gApplication->mProject->GetModel("main.ldr");
+	QVERIFY(Model->EnsureAssetsReady());
+
+	lcPieceData* PieceData = Model->GetPieces()[0]->mPieceData.Get();
+	lcModelProxy& Proxy = Model->GetProxy();
+	const lcAssetState State = PieceData->mState;
+
+	Proxy.Update();
+	QVERIFY(!Proxy.IsIncomplete());
+
+	PieceData->SetState(lcAssetState::Failed);
+	Proxy.Update();
+	const bool WasIncomplete = Proxy.IsIncomplete();
+
+	PieceData->SetState(State);
+	Proxy.Update();
+	QVERIFY(WasIncomplete);
+	QVERIFY(!Proxy.IsIncomplete());
+}
+
 // The size of a large model is calculated from the sizes of its submodels, without looking at each piece again.
 void lcRenderTests::LargeModelBounds()
 {

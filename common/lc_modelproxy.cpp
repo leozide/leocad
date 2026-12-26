@@ -674,7 +674,7 @@ bool lcModelProxy::HaveMeshesChanged() const
 	{
 		const lcMesh* const Mesh = Used.PieceData->GetDisplayMesh();
 
-		return (Mesh ? Mesh->GetId() : 0) != Used.MeshId || lcPiece::GetSubmodel(Used.PieceData) != Used.Model;
+		return Used.PieceData->mState != Used.State || (Mesh ? Mesh->GetId() : 0) != Used.MeshId || lcPiece::GetSubmodel(Used.PieceData) != Used.Model;
 	});
 }
 
@@ -775,7 +775,7 @@ void lcModelProxy::UpdatePieces()
 		if (UsedPieces.insert(PieceData).second)
 		{
 			const lcMesh* const Mesh = PieceData->GetDisplayMesh();
-			mUsedPieceData.push_back(UsedPieceData{ PieceData, Model, Mesh ? Mesh->GetId() : 0 });
+			mUsedPieceData.push_back(UsedPieceData{ PieceData, Model, Mesh ? Mesh->GetId() : 0, PieceData->mState });
 		}
 
 		if (PieceData->GetSynthInfo())

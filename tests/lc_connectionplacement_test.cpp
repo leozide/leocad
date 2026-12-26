@@ -1208,6 +1208,32 @@ void lcConnectionPlacementTests::McpAttachMove()
 	QVERIFY(Compare("rotation", 9) < 0.001);
 }
 
+// Parts with a ball don't fill their box, so their polygons are compared. The sides of two plates on top of each other have a common edge.
+void lcConnectionPlacementTests::CheckStackedShapes()
+{
+	lcPlacementTestWindow Test;
+
+	const auto GetOverlapCount = [&Test]()
+	{
+		return Test.Call("check_model").Data.toObject()["overlap_count"].toInt();
+	};
+
+	QVERIFY(Test.LoadParts("1 4 0 0 0 1 0 0 0 1 0 0 0 1 ball.dat\n1 1 0 -8 0 -1 0 0 0 1 0 0 0 -1 ball.dat\n", 4));
+	QCOMPARE(GetOverlapCount(), 0);
+
+	for (const char* const Position : { "0 -8 20", "-40 0 0", "-20 -8 0" })
+	{
+		QVERIFY(Test.SetPieces(QByteArray("1 4 0 0 0 1 0 0 0 1 0 0 0 1 ball.dat\n1 1 ") + Position + " -1 0 0 0 1 0 0 0 -1 ball.dat\n"));
+		QCOMPARE(GetOverlapCount(), 0);
+	}
+
+	for (const char* const Position : { "0 -5 0", "-10 0 0", "10 -6 10" })
+	{
+		QVERIFY(Test.SetPieces(QByteArray("1 4 0 0 0 1 0 0 0 1 0 0 0 1 ball.dat\n1 1 ") + Position + " -1 0 0 0 1 0 0 0 -1 ball.dat\n"));
+		QCOMPARE(GetOverlapCount(), 1);
+	}
+}
+
 static const char gPivotModel[] = "1 4 0 0 0 1 0 0 0 1 0 0 0 1 finger1.dat\n1 1 60 0 0 -1 0 0 0 1 0 0 0 -1 finger2.dat\n1 2 0 -8 0 1 0 0 0 1 0 0 0 1 plate.dat\n";
 
 // Moving a piece says which other ones lost their connection, or takes them along.

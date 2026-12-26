@@ -124,41 +124,50 @@ static bool lcModelCheckIsAxisAligned(const lcMatrix44& Matrix)
 	return true;
 }
 
-// Tests the edges of the first triangle with the area of the second one.
-static bool lcModelCheckEdgesIntersect(const lcVector3 (&First)[3], const lcVector3 (&Second)[3])
+// Returns where the edges of the first triangle go through the area of the second one. Triangles that only touch each other at their edges don't count.
+static std::vector<lcVector3> lcModelCheckGetIntersections(const lcVector3 (&First)[3], const lcVector3 (&Second)[3])
 {
-	const lcVector3 Edge1 = Second[1] - Second[0];
-	const lcVector3 Edge2 = Second[2] - Second[0];
+	constexpr float MinDistance = 0.25f;
+	const lcVector3 Cross = lcCross(Second[1] - Second[0], Second[2] - Second[0]);
+	const float Length = Cross.Length();
+	std::vector<lcVector3> Points;
+
+	if (Length < 0.0001f)
+		return Points;
+
+	const lcVector3 Normal = Cross / Length;
 
 	for (int Index = 0; Index < 3; Index++)
 	{
 		const lcVector3& Start = First[Index];
-		const lcVector3 Direction = First[(Index + 1) % 3] - Start;
-		const lcVector3 P = lcCross(Direction, Edge2);
-		const float Determinant = lcDot(Edge1, P);
+		const lcVector3 Edge = First[(Index + 1) % 3] - Start;
+		const float StartDistance = lcDot(Start - Second[0], Normal);
+		const float EndDistance = StartDistance + lcDot(Edge, Normal);
 
-		if (fabsf(Determinant) < 0.000001f)
+		if (StartDistance * EndDistance >= 0.0f)
 			continue;
 
-		const lcVector3 Offset = Start - Second[0];
-		const float u = lcDot(Offset, P) / Determinant;
+		const float Along = StartDistance / (StartDistance - EndDistance);
+		const float EdgeLength = Edge.Length();
 
-		if (u < 0.0f || u > 1.0f)
+		if (Along * EdgeLength < MinDistance || (1.0f - Along) * EdgeLength < MinDistance)
 			continue;
 
-		const lcVector3 Q = lcCross(Offset, Edge1);
-		const float v = lcDot(Direction, Q) / Determinant;
+		const lcVector3 Point = Start + Along * Edge;
+		bool Inside = true;
 
-		if (v < 0.0f || u + v > 1.0f)
-			continue;
+		for (int SecondIndex = 0; SecondIndex < 3; SecondIndex++)
+		{
+			const lcVector3 SecondEdge = Second[(SecondIndex + 1) % 3] - Second[SecondIndex];
 
-		const float t = lcDot(Edge2, Q) / Determinant;
+			Inside &= lcDot(lcCross(Normal, SecondEdge), Point - Second[SecondIndex]) > MinDistance * SecondEdge.Length();
+		}
 
-		if (t >= 0.0f && t <= 1.0f)
-			return true;
+		if (Inside)
+			Points.push_back(Point);
 	}
 
-	return false;
+	return Points;
 }
 
 static bool lcModelCheckTriangleIntersectsBox(const lcVector3 (&Points)[3], const lcVector3& Extents)
@@ -757,7 +766,7 @@ bool lcModelCheck::AreOverlapping(const lcPart& FirstPart, const lcPart& SecondP
 
 	for (const lcTriangle& SecondTriangle : GetTrianglesInBox(SecondPart, FirstPart))
 		for (const lcTriangle& FirstTriangle : FirstTriangles)
-			if (lcModelCheckEdgesIntersect(FirstTriangle.Points, SecondTriangle.Points) || lcModelCheckEdgesIntersect(SecondTriangle.Points, FirstTriangle.Points))
+			if (!lcModelCheckGetIntersections(FirstTriangle.Points, SecondTriangle.Points).empty() || !lcModelCheckGetIntersections(SecondTriangle.Points, FirstTriangle.Points).empty())
 				return true;
 
 	return false;

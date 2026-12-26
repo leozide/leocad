@@ -124,7 +124,7 @@ void lcExchangeTests::BrickLinkExportParts()
 	QVERIFY(Test.Load("0 FILE main.ldr\n" +
 		lcExchangeLine(4, "3001.dat") + lcExchangeLine(4, "3001.dat") + lcExchangeLine(1, "3001.dat") +
 		lcExchangeLine(0, "2436a.dat") + // In the table.
-		lcExchangeLine(15, "12825.dat") + lcExchangeLine(15, "15712.dat") + // Both are the same part in the table.
+		lcExchangeLine(15, "12825.dat") + lcExchangeLine(15, "15712.dat") + // Different parts in the table.
 		lcExchangeLine(14, "3626bp01.dat") +
 		lcExchangeLine(353, "3001.dat") + // Not in the table.
 		lcExchangeLine(16, "3001.dat") + lcExchangeLine(24, "3001.dat") + lcExchangeLine(493, "3001.dat") + // Not above 0 in the table.
@@ -136,8 +136,9 @@ void lcExchangeTests::BrickLinkExportParts()
 		"0 FILE drawn.ldr\n4 16 -10 0 -10 10 0 -10 10 0 10 -10 0 10\n"));
 
 	const QByteArray Expected = "<INVENTORY>\n" +
+		lcMakeWantedItem("15712", 1, 1) +
 		lcMakeWantedItem("2436", 1, 11) +
-		lcMakeWantedItem("2555", 2, 1) +
+		lcMakeWantedItem("2555", 1, 1) +
 		lcMakeWantedItem("3001", 4, 0) +
 		lcMakeWantedItem("3001", 3, 5) +
 		lcMakeWantedItem("3001", 1, 6) +
@@ -159,6 +160,7 @@ void lcExchangeTests::BrickLinkNumbers_data()
 	QTest::addColumn<bool>("Confirmed");
 
 	QTest::newRow("ordinary part") << QByteArray("3001") << QByteArray("Brick  2 x  4") << "3001" << "3001" << false;
+	QTest::newRow("keywords before the table") << QByteArray("15712") << QByteArray("Tile  1 x  1 with Clip\n0 !KEYWORDS BrickLink 15712a") << "2555" << "15712a" << true;
 	QTest::newRow("other keywords") << QByteArray("32062") << QByteArray("Technic Axle  2 Notched\n0 !KEYWORDS bar, cross-axle, cut, slot") << "32062" << "32062" << false;
 	QTest::newRow("print") << QByteArray("3626bp01") << QByteArray("Minifig Head with Standard Grin Pattern\n0 !KEYWORDS BrickLink 3626p01, Rebrickable 3626bpr0001") << "3626bp01" << "3626p01" << true;
 	QTest::newRow("print without a number") << QByteArray("3068bp99") << QByteArray("Tile  2 x  2 with Test Pattern\n0 !KEYWORDS set 1") << "3068bp99" << "3068bp99" << false;

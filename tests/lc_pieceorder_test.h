@@ -16,6 +16,7 @@ private slots:
 	void PieceOrderHideStep();
 	void PieceOrderTimelineLimit();
 	void PieceOrderRemoveLaterStep();
+	void PieceListFind();
 	void PieceOrderRandomChanges_data();
 	void PieceOrderRandomChanges();
 };

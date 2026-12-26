@@ -535,6 +535,60 @@ void lcPieceOrderTests::PieceOrderRemoveLaterStep()
 	QCOMPARE(Piece->GetStepHide(), lcStep(3));
 }
 
+void lcPieceOrderTests::PieceListFind()
+{
+	lcPieceOrderProject Test;
+	QVERIFY(Test.Load("0 FILE main.ldr\n" + gPieceOrderModel + "0 FILE sub.ldr\n" + lcPieceLine(7)));
+
+	lcModel* Model = Test.GetModel();
+	std::set<uint32_t> KnownIds;
+
+	const auto Check = [Model, &KnownIds]()
+	{
+		const std::vector<uint32_t> Ids = lcGetPieceIds(Model);
+
+		KnownIds.insert(Ids.begin(), Ids.end());
+		QVERIFY(Model->GetPieceList().IsConsistent());
+
+		for (const std::unique_ptr<lcPiece>& Piece : Model->GetPieces())
+			QCOMPARE(Model->GetPieceList().Find(static_cast<uint32_t>(Piece->GetId())), Piece.get());
+
+		for (uint32_t Id : KnownIds)
+			if (std::find(Ids.begin(), Ids.end(), Id) == Ids.end())
+				QVERIFY(!Model->GetPieceList().Find(Id));
+
+		QVERIFY(Model->GetPieceList().IsConsistent());
+	};
+
+	const std::vector<std::function<void()>> Changes
+	{
+		[&]() { Test.Select({ 2, 5 }); },
+		[&]() { Model->ShowSelectedPiecesLater(); },
+		[&]() { Model->DuplicateSelectedPieces(); },
+		[&]() { Model->DeleteSelectedObjects(); },
+		[&]() { Model->UndoAction(); },
+		[&]() { Test.Select({ 3, 4 }); },
+		[&]() { Model->MoveSelectionToModel(gApplication->mProject->GetModels()[1].get()); },
+		[&]() { Model->InlineSelectedModels(); },
+		[&]() { gApplication->mClipboard = lcPieceLine(8) + lcPieceLine(9); QVERIFY(Model->Paste(false).has_value()); },
+		[&]() { Model->EraserToolClicked(Model->GetPieces().front().get()); },
+		[&]() { Model->InsertStepAction(2); },
+		[&]() { Model->UndoAction(); },
+		[&]() { Model->UndoAction(); },
+		[&]() { Model->UndoAction(); },
+		[&]() { Model->RedoAction(); },
+		[&]() { QVERIFY(gApplication->mProject->SetModelLDraw("main.ldr", gPieceOrderModel).has_value()); }
+	};
+
+	Check();
+
+	for (const std::function<void()>& Change : Changes)
+	{
+		Change();
+		Check();
+	}
+}
+
 // A simple model of the rules: a piece goes behind all pieces of its step, and is found by walking the whole list.
 class lcPieceOrderReference
 {

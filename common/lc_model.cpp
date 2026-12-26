@@ -335,7 +335,7 @@ void lcModel::DeleteModel()
 		for (const std::unique_ptr<lcCamera>& Camera : mCameras)
 			RemoveCameraFromViews(Camera.get());
 
-	mPieces.clear();
+	mPieces.Clear();
 	mCameras.clear();
 	mLights.clear();
 	mGroups.clear();
@@ -353,10 +353,10 @@ void lcModel::CreatePieceData(Project* Project)
 	if (Reused)
 	{
 		// Reusing a referenced name can turn an existing placement into a cycle.
-		mPieces.erase(std::remove_if(mPieces.begin(), mPieces.end(), [this](const std::unique_ptr<lcPiece>& Piece)
+		mPieces.RemoveIf([this](const lcPiece* Piece)
 		{
 			return Piece->mPieceData && Piece->mPieceData->IncludesModel(this);
-		}), mPieces.end());
+		});
 	}
 
 	// The model owns the reference acquired by AcquireModelPieceData(), including while
@@ -382,7 +382,7 @@ bool lcModel::RebindPieceData(lcPieceData* Previous, lcPieceData* Replacement)
 {
 	bool Changed = false;
 
-	mPieces.erase(std::remove_if(mPieces.begin(), mPieces.end(), [this, Previous, Replacement, &Changed](const std::unique_ptr<lcPiece>& Piece)
+	mPieces.RemoveIf([this, Previous, Replacement, &Changed](lcPiece* Piece)
 	{
 		if (Piece->mPieceData != Previous)
 			return false;
@@ -396,7 +396,7 @@ bool lcModel::RebindPieceData(lcPieceData* Previous, lcPieceData* Replacement)
 		Piece->SetPieceData(lcPieceDataRef(Replacement), PieceId, false, false);
 
 		return false;
-	}), mPieces.end());
+	});
 
 	return Changed;
 }
@@ -1144,13 +1144,10 @@ bool lcModel::LoadInventory(const std::vector<lcSetInventoryItem>& SetInventory)
 
 void lcModel::Merge(std::unique_ptr<lcModel> Other)
 {
-	for (std::unique_ptr<lcPiece>& Piece : Other->mPieces)
-	{
+	for (const std::unique_ptr<lcPiece>& Piece : Other->mPieces)
 		Piece->SetFileLine(-1);
-		AddPiece(Piece.release());
-	}
 
-	Other->mPieces.clear();
+	mPieces.Add(Other->mPieces.TakeIf([](const lcPiece*) { return true; }));
 
 	for (std::unique_ptr<lcCamera>& Camera : Other->mCameras)
 	{
@@ -1241,7 +1238,7 @@ lcResult<void> lcModel::Paste(bool PasteToCurrentStep)
 	if (!Model)
 		return lcResult<void>();
 
-	const std::vector<std::unique_ptr<lcPiece>>& PastedPieces = Model->mPieces;
+	const std::vector<std::unique_ptr<lcPiece>>& PastedPieces = Model->GetPieces();
 	std::vector<lcObject*> SelectedObjects;
 	SelectedObjects.reserve(PastedPieces.size());
 
@@ -2087,23 +2084,26 @@ std::unordered_map<uint32_t, lcGroup*> lcModel::RestoreGroups(const lcObjectHist
 
 void lcModel::RestorePieces(const lcObjectHistory<lcPieceHistoryState>& History, const std::unordered_map<uint32_t, lcGroup*>& GroupsById)
 {
-	const std::unordered_map<uint32_t, lcPiece*> PiecesById = History.RestoreObjects(mPieces);
-
-	for (const lcPieceHistoryState& State : History.GetStates())
+	mPieces.Modify([this, &History, &GroupsById](std::vector<std::unique_ptr<lcPiece>>& Pieces)
 	{
-		const auto Piece = PiecesById.find(static_cast<uint32_t>(State.Id));
-		const auto Group = GroupsById.find(State.GroupId);
+		const std::unordered_map<uint32_t, lcPiece*> PiecesById = History.RestoreObjects(Pieces);
 
-		if (Piece != PiecesById.end())
-			Piece->second->SetHistoryState(State, mProject, Group != GroupsById.end() ? Group->second : nullptr);
-	}
+		for (const lcPieceHistoryState& State : History.GetStates())
+		{
+			const auto Piece = PiecesById.find(static_cast<uint32_t>(State.Id));
+			const auto Group = GroupsById.find(State.GroupId);
+
+			if (Piece != PiecesById.end())
+				Piece->second->SetHistoryState(State, mProject, Group != GroupsById.end() ? Group->second : nullptr);
+		}
+	});
 
 	// Model-list changes are not undoable, but older edit states can still name
 	// a submodel that was replaced. Do not restore references that now recurse.
-	mPieces.erase(std::remove_if(mPieces.begin(), mPieces.end(), [this](const std::unique_ptr<lcPiece>& Piece)
+	mPieces.RemoveIf([this](const lcPiece* Piece)
 	{
 		return Piece->mPieceData && Piece->mPieceData->IncludesModel(this);
-	}), mPieces.end());
+	});
 }
 
 void lcModel::RestoreCameras(const lcObjectHistory<lcCameraHistoryState>& History)
@@ -2172,6 +2172,7 @@ void lcModel::EndEditHistory()
 	if (!ModelHistoryEdit)
 		return;
 
+	Q_ASSERT(mPieces.IsConsistent());
 	ModelHistoryEdit->SaveEndState(this);
 
 	if (!ModelHistoryEdit->StateChanged())
@@ -3043,26 +3044,28 @@ lcPiece* lcModel::AddPiece(lcPieceData* PieceData, quint32 Section)
 
 void lcModel::AddPiece(std::unique_ptr<lcPiece> Piece, size_t PieceIndex)
 {
-	mPieces.insert(mPieces.begin() + PieceIndex, std::move(Piece));
+	mPieces.Insert(std::move(Piece), PieceIndex);
 }
 
 size_t lcModel::AddPiece(lcPiece* Piece)
 {
-	size_t PieceIndex;
+	return mPieces.Add(std::unique_ptr<lcPiece>(Piece));
+}
 
-	for (PieceIndex = 0; PieceIndex < mPieces.size(); PieceIndex++)
-	{
-		if (mPieces[PieceIndex]->GetStepShow() > Piece->GetStepShow())
-		{
-			AddPiece(std::unique_ptr<lcPiece>(Piece), PieceIndex);
+// Moves pieces behind the other ones of their new step. The function returns true for the pieces to move, after changing their step.
+bool lcModel::MovePieces(const std::function<bool(lcPiece*)>& SetStep)
+{
+	std::vector<std::unique_ptr<lcPiece>> MovedPieces = mPieces.TakeIf(SetStep);
 
-			return PieceIndex;
-		}
-	}
+	if (MovedPieces.empty())
+		return false;
 
-	AddPiece(std::unique_ptr<lcPiece>(Piece), PieceIndex);
+	for (const std::unique_ptr<lcPiece>& Piece : MovedPieces)
+		Piece->SetFileLine(-1);
 
-	return PieceIndex;
+	mPieces.Add(std::move(MovedPieces));
+
+	return true;
 }
 
 void lcModel::FocusNextTrainTrack()
@@ -3391,41 +3394,21 @@ void lcModel::ShowSelectedPiecesEarlier()
 	BeginHistorySequence();
 	BeginEditHistory();
 
-	std::vector<lcPiece*> MovedPieces;
-
-	for (auto PieceIt = mPieces.begin(); PieceIt != mPieces.end(); )
+	const bool Modified = MovePieces([](lcPiece* Piece)
 	{
-		lcPiece* Piece = PieceIt->get();
+		if (!Piece->IsSelected() || Piece->GetStepShow() <= 1)
+			return false;
 
-		if (Piece->IsSelected())
-		{
-			lcStep Step = Piece->GetStepShow();
+		Piece->SetStepShow(Piece->GetStepShow() - 1);
 
-			if (Step > 1)
-			{
-				Step--;
-				Piece->SetStepShow(Step);
+		return true;
+	});
 
-				MovedPieces.emplace_back(PieceIt->release());
-				PieceIt = mPieces.erase(PieceIt);
-				continue;
-			}
-		}
-
-		PieceIt++;
-	}
-
-	if (MovedPieces.empty())
+	if (!Modified)
 	{
 		DiscardHistorySequence();
 
 		return;
-	}
-
-	for (lcPiece* Piece : MovedPieces)
-	{
-		Piece->SetFileLine(-1);
-		AddPiece(Piece);
 	}
 
 	EndEditHistory();
@@ -3440,42 +3423,21 @@ void lcModel::ShowSelectedPiecesLater()
 	BeginHistorySequence();
 	BeginEditHistory();
 
-	std::vector<lcPiece*> MovedPieces;
-
-	for (auto PieceIt = mPieces.begin(); PieceIt != mPieces.end(); )
+	const bool Modified = MovePieces([](lcPiece* Piece)
 	{
-		lcPiece* Piece = PieceIt->get();
+		if (!Piece->IsSelected() || Piece->GetStepShow() >= LC_STEP_MAX)
+			return false;
 
-		if (Piece->IsSelected())
-		{
-			lcStep Step = Piece->GetStepShow();
+		Piece->SetStepShow(Piece->GetStepShow() + 1);
 
-			if (Step < LC_STEP_MAX)
-			{
-				Step++;
-				Piece->SetStepShow(Step);
+		return true;
+	});
 
-				MovedPieces.emplace_back(PieceIt->release());
-				PieceIt = mPieces.erase(PieceIt);
-
-				continue;
-			}
-		}
-
-		PieceIt++;
-	}
-
-	if (MovedPieces.empty())
+	if (!Modified)
 	{
 		DiscardHistorySequence();
 
 		return;
-	}
-
-	for (lcPiece* Piece : MovedPieces)
-	{
-		Piece->SetFileLine(-1);
-		AddPiece(Piece);
 	}
 
 	EndEditHistory();
@@ -3492,30 +3454,15 @@ void lcModel::InsertStepAndMoveSelectedPieces(lcStep Step)
 
 	InsertStep(Step);
 
-	std::vector<lcPiece*> MovedPieces;
-
-	for (auto PieceIt = mPieces.begin(); PieceIt != mPieces.end(); )
+	MovePieces([Step](lcPiece* Piece)
 	{
-		lcPiece* Piece = PieceIt->get();
+		if (!Piece->IsSelected())
+			return false;
 
-		if (Piece->IsSelected())
-		{
-			Piece->SetStepShow(Step);
+		Piece->SetStepShow(Step);
 
-			MovedPieces.emplace_back(PieceIt->release());
-			PieceIt = mPieces.erase(PieceIt);
-
-			continue;
-		}
-
-		PieceIt++;
-	}
-
-	for (lcPiece* Piece : MovedPieces)
-	{
-		Piece->SetFileLine(-1);
-		AddPiece(Piece);
-	}
+		return true;
+	});
 
 	EndEditHistory();
 	EndHistorySequence(tr("Show Pieces"));
@@ -3534,32 +3481,35 @@ void lcModel::SetPieceSteps(const std::vector<std::pair<lcPiece*, lcStep>>& Piec
 
 	bool Modified = false;
 
-	for (size_t PieceIdx = 0; PieceIdx < PieceSteps.size(); PieceIdx++)
+	mPieces.Modify([&PieceSteps, &Modified](std::vector<std::unique_ptr<lcPiece>>& Pieces)
 	{
-		const std::pair<lcPiece*, lcStep>& PieceStep = PieceSteps[PieceIdx];
-		lcPiece* Piece = mPieces[PieceIdx].get();
-
-		if (Piece != PieceStep.first || Piece->GetStepShow() != PieceStep.second)
+		for (size_t PieceIdx = 0; PieceIdx < PieceSteps.size(); PieceIdx++)
 		{
-			Piece = PieceStep.first;
-			const lcStep Step = PieceStep.second;
+			const std::pair<lcPiece*, lcStep>& PieceStep = PieceSteps[PieceIdx];
+			lcPiece* Piece = Pieces[PieceIdx].get();
 
-			mPieces[PieceIdx].release();
-			mPieces[PieceIdx] = std::unique_ptr<lcPiece>(Piece);
-			Piece->SetStepShow(Step);
+			if (Piece != PieceStep.first || Piece->GetStepShow() != PieceStep.second)
+			{
+				Piece = PieceStep.first;
+				const lcStep Step = PieceStep.second;
 
-			Modified = true;
+				Pieces[PieceIdx].release();
+				Pieces[PieceIdx] = std::unique_ptr<lcPiece>(Piece);
+				Piece->SetStepShow(Step);
+
+				Modified = true;
+			}
 		}
-	}
 
-	// The last item of the timeline can have pieces of several steps, in any order after moving them.
-	if (Modified)
-	{
-		std::stable_sort(mPieces.begin(), mPieces.end(), [](const std::unique_ptr<lcPiece>& First, const std::unique_ptr<lcPiece>& Second)
+		// The last item of the timeline can have pieces of several steps, in any order after moving them.
+		std::stable_sort(Pieces.begin(), Pieces.end(), [](const std::unique_ptr<lcPiece>& First, const std::unique_ptr<lcPiece>& Second)
 		{
 			return First->GetStepShow() < Second->GetStepShow();
 		});
+	});
 
+	if (Modified)
+	{
 		EndEditHistory();
 		EndHistorySequence(tr("Change Step"));
 
@@ -3659,42 +3609,15 @@ void lcModel::InsertMovedPieces(lcPieceEditState& State)
 		return;
 	}
 
-	const auto Compare = [&State](const lcPiece* First, const lcPiece* Second)
-	{
-		if (First->GetStepShow() != Second->GetStepShow())
-			return First->GetStepShow() < Second->GetStepShow();
-
-		return State.PieceOrder.at(First) < State.PieceOrder.at(Second);
-	};
-
-	std::sort(State.MovedPieces.begin(), State.MovedPieces.end(), Compare);
-	State.MovedPieces.erase(std::unique(State.MovedPieces.begin(), State.MovedPieces.end()), State.MovedPieces.end());
-
 	const std::unordered_set<const lcPiece*> Moved(State.MovedPieces.begin(), State.MovedPieces.end());
-	std::vector<std::unique_ptr<lcPiece>> Pieces;
-	auto NextPiece = State.MovedPieces.begin();
+	std::vector<std::unique_ptr<lcPiece>> Pieces = mPieces.TakeIf([&Moved](const lcPiece* Piece) { return Moved.find(Piece) != Moved.end(); });
 
-	Pieces.reserve(mPieces.size());
-
-	for (std::unique_ptr<lcPiece>& Piece : mPieces)
+	std::sort(Pieces.begin(), Pieces.end(), [&State](const std::unique_ptr<lcPiece>& First, const std::unique_ptr<lcPiece>& Second)
 	{
-		if (Moved.find(Piece.get()) != Moved.end())
-		{
-			// The list of moved pieces has the pointer until it's inserted.
-			static_cast<void>(Piece.release());
-			continue;
-		}
+		return State.PieceOrder.at(First.get()) < State.PieceOrder.at(Second.get());
+	});
 
-		while (NextPiece != State.MovedPieces.end() && (*NextPiece)->GetStepShow() < Piece->GetStepShow())
-			Pieces.emplace_back(*NextPiece++);
-
-		Pieces.emplace_back(std::move(Piece));
-	}
-
-	while (NextPiece != State.MovedPieces.end())
-		Pieces.emplace_back(*NextPiece++);
-
-	mPieces.swap(Pieces);
+	mPieces.Add(std::move(Pieces));
 
 	State.PieceOrder.clear();
 	State.MovedPieces.clear();
@@ -3808,10 +3731,7 @@ void lcModel::ApplyPieceEdit(const lcPieceEdit& Edit, lcPieceEditState& State)
 
 		InsertMovedPieces(State);
 
-		mPieces.erase(std::remove_if(mPieces.begin(), mPieces.end(), [&EditedPieces](const std::unique_ptr<lcPiece>& Piece)
-		{
-			return EditedPieces.find(Piece.get()) != EditedPieces.end();
-		}), mPieces.end());
+		mPieces.RemoveIf([&EditedPieces](const lcPiece* Piece) { return EditedPieces.find(Piece) != EditedPieces.end(); });
 		break;
 	}
 
@@ -3902,8 +3822,7 @@ void lcModel::MoveSelectionToModel(lcModel* Model)
 		if (Piece->IsSelected())
 		{
 			Piece->CompareBoundingBox(Min, Max);
-			mPieces[PieceIndex].release();
-			mPieces.erase(mPieces.begin() + PieceIndex);
+			static_cast<void>(mPieces.Take(PieceIndex).release());
 			Piece->SetGroup(nullptr); // todo: copy groups
 			Pieces.emplace_back(Piece);
 			FirstStep = qMin(FirstStep, Piece->GetStepShow());
@@ -3973,8 +3892,7 @@ void lcModel::InlineSelectedModels()
 			continue;
 		}
 
-		mPieces[PieceIndex].release();
-		mPieces.erase(mPieces.begin() + PieceIndex);
+		static_cast<void>(mPieces.Take(PieceIndex).release());
 
 		lcModel* Model = Piece->mPieceData->GetModel();
 
@@ -4033,22 +3951,10 @@ void lcModel::RemoveCameraFromViews(lcCamera* Camera)
 
 bool lcModel::RemoveSelectedObjects()
 {
-	bool RemovedPiece = false;
 	bool RemovedCamera = false;
 	bool RemovedLight = false;
 
-	for (std::vector<std::unique_ptr<lcPiece>>::iterator PieceIt = mPieces.begin(); PieceIt != mPieces.end(); )
-	{
-		lcPiece* Piece = PieceIt->get();
-
-		if (Piece->IsSelected())
-		{
-			RemovedPiece = true;
-			PieceIt = mPieces.erase(PieceIt);
-		}
-		else
-			PieceIt++;
-	}
+	const bool RemovedPiece = mPieces.RemoveIf([](const lcPiece* Piece) { return Piece->IsSelected(); });
 
 	for (std::vector<std::unique_ptr<lcCamera>>::iterator CameraIt = mCameras.begin(); CameraIt != mCameras.end(); )
 	{
@@ -4478,38 +4384,24 @@ void lcModel::SetSelectedPiecesColorIndex(int ColorIndex)
 
 void lcModel::SetSelectedPiecesStepShow(lcStep Step)
 {
-	std::vector<lcPiece*> MovedPieces;
-
 	BeginHistorySequence();
 	BeginEditHistory();
 
-	for (auto PieceIt = mPieces.begin(); PieceIt != mPieces.end(); )
+	const bool Modified = MovePieces([Step](lcPiece* Piece)
 	{
-		lcPiece* Piece = PieceIt->get();
+		if (!Piece->IsSelected() || Piece->GetStepShow() == Step)
+			return false;
 
-		if (Piece->IsSelected() && Piece->GetStepShow() != Step)
-		{
-			Piece->SetStepShow(Step);
+		Piece->SetStepShow(Step);
 
-			MovedPieces.emplace_back(PieceIt->release());
-			PieceIt = mPieces.erase(PieceIt);
-			continue;
-		}
+		return true;
+	});
 
-		PieceIt++;
-	}
-
-	if (MovedPieces.empty())
+	if (!Modified)
 	{
 		DiscardHistorySequence();
 
 		return;
-	}
-
-	for (lcPiece* Piece : MovedPieces)
-	{
-		Piece->SetFileLine(-1);
-		AddPiece(Piece);
 	}
 
 	EndEditHistory();
@@ -4521,37 +4413,24 @@ void lcModel::SetSelectedPiecesStepShow(lcStep Step)
 
 void lcModel::SetSelectedPiecesStepHide(lcStep Step)
 {
-	std::vector<lcPiece*> MovedPieces;
 	bool Modified = false;
 
 	BeginHistorySequence();
 	BeginEditHistory();
 
-	for (auto PieceIt = mPieces.begin(); PieceIt != mPieces.end(); )
+	MovePieces([Step, &Modified](lcPiece* Piece)
 	{
-		lcPiece* Piece = PieceIt->get();
+		if (!Piece->IsSelected() || Piece->GetStepHide() == Step)
+			return false;
 
-		if (Piece->IsSelected() && Piece->GetStepHide() != Step)
-		{
-			const lcStep StepShow = Piece->GetStepShow();
+		const lcStep StepShow = Piece->GetStepShow();
 
-			Piece->SetStepHide(Step);
-			Modified = true;
+		Piece->SetStepHide(Step);
+		Modified = true;
 
-			// Pieces are shown earlier if they would be hidden before that.
-			if (Piece->GetStepShow() != StepShow)
-			{
-				MovedPieces.emplace_back(PieceIt->release());
-				PieceIt = mPieces.erase(PieceIt);
-				continue;
-			}
-		}
-
-		PieceIt++;
-	}
-
-	for (lcPiece* Piece : MovedPieces)
-		AddPiece(Piece);
+		// Pieces are shown earlier if they would be hidden before that.
+		return Piece->GetStepShow() != StepShow;
+	});
 
 	if (!Modified)
 	{
@@ -6245,13 +6124,8 @@ void lcModel::EraserToolClicked(lcObject* Object)
 	switch (Object->GetType())
 	{
 	case lcObjectType::Piece:
-		for (auto PieceIt = mPieces.begin(); PieceIt != mPieces.end(); ++PieceIt)
-			if (PieceIt->get() == Object)
-			{
-				mPieces.erase(PieceIt);
-				RemoveEmptyGroups();
-				break;
-			}
+		if (mPieces.RemoveIf([Object](const lcPiece* Piece) { return Piece == Object; }))
+			RemoveEmptyGroups();
 		break;
 
 	case lcObjectType::Camera:

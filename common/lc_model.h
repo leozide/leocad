@@ -5,6 +5,7 @@
 #include "lc_background.h"
 #include "lc_commands.h"
 #include "lc_objectproperty.h"
+#include "lc_piecelist.h"
 #include "lc_placement.h"
 #include "lc_result.h"
 
@@ -270,6 +271,11 @@ public:
 	}
 
 	const std::vector<std::unique_ptr<lcPiece>>& GetPieces() const
+	{
+		return mPieces.GetPieces();
+	}
+
+	const lcPieceList& GetPieceList() const
 	{
 		return mPieces;
 	}
@@ -602,6 +608,7 @@ protected:
 	void SelectGroup(lcGroup* TopGroup, bool Select);
 
 	size_t AddPiece(lcPiece* Piece);
+	bool MovePieces(const std::function<bool(lcPiece*)>& SetStep);
 	void ApplyPieceEdit(const lcPieceEdit& Edit, lcPieceEditState& State);
 	void InsertMovedPieces(lcPieceEditState& State);
 	bool GetZoomExtentsPoints(const lcMatrix44& WorldMatrix, lcGeometryBoundsMode Mode, std::vector<lcVector3>& Points, lcVector3& Center) const;
@@ -629,7 +636,7 @@ protected:
 	bool mMouseToolFirstMove;
 	std::vector<lcPreviewInsertPieceInfo> mPreviewInsertPieceInfo;
 
-	std::vector<std::unique_ptr<lcPiece>> mPieces;
+	lcPieceList mPieces;
 	std::vector<std::unique_ptr<lcCamera>> mCameras;
 	std::vector<std::unique_ptr<lcLight>> mLights;
 	std::vector<std::unique_ptr<lcGroup>> mGroups;

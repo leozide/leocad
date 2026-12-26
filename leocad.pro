@@ -269,6 +269,7 @@ SOURCES += \
 	common/lc_partselectionpopup.cpp \
 	common/lc_partselectionwidget.cpp \
 	common/lc_piecedata.cpp \
+	common/lc_piecelist.cpp \
 	common/lc_piecemanager.cpp \
 	common/lc_placement.cpp \
 	common/lc_previewwidget.cpp \
@@ -366,6 +367,7 @@ HEADERS += \
 	common/lc_partselectionpopup.h \
 	common/lc_partselectionwidget.h \
 	common/lc_piecedata.h \
+	common/lc_piecelist.h \
 	common/lc_piecemanager.h \
 	common/lc_placement.h \
 	common/lc_previewwidget.h \

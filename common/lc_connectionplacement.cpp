@@ -822,6 +822,7 @@ void lcConnectionPlacement::FindOverlaps(const lcModel& Model, const lcSeatReque
 {
 	const lcModelCheckSnapshot MovingParts(Request.PieceData);
 	const lcModelCheckSnapshot OtherParts(&Model, Request.MovingPiece, Region);
+	const lcOverlapSearch Search(MovingParts, OtherParts);
 	const size_t PartCount = MovingParts.GetParts().size() + OtherParts.GetParts().size() + 1;
 	const size_t MaxChecks = lcClamp(lcConnectionPlacementMaxOverlapParts / PartCount, static_cast<size_t>(1), lcConnectionPlacementMaxOverlapChecks);
 	std::vector<lcConnectionSeat> Overlapping;
@@ -836,7 +837,7 @@ void lcConnectionPlacement::FindOverlaps(const lcModel& Model, const lcSeatReque
 
 		lcConnectionSeat& Seat = Ranked[Index].Seat;
 
-		for (lcObjectId Id : lcModelCheck::FindOverlaps(MovingParts, Seat.Transform, OtherParts))
+		for (lcObjectId Id : Search.FindPieces(Seat.Transform, std::numeric_limits<size_t>::max()))
 			Seat.Overlaps.push_back(Model.GetPieceList().Find(static_cast<uint32_t>(Id)));
 
 		if (Seat.Overlaps.empty())

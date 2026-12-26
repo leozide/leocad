@@ -8,6 +8,7 @@
 #include "project.h"
 
 constexpr float lcModelCheckOverlapTolerance = 0.5f; // Each part is made smaller by this distance, so parts have to share twice as much.
+constexpr float lcModelCheckMinShared = 0.25f;       // Boxes that share less than this don't overlap.
 constexpr float lcModelCheckTouchTolerance = 0.25f;  // The same, but larger, to find parts that touch.
 constexpr float lcModelCheckGridMargin = 0.5f;       // More than the tolerance, because of the precision of positions in large models.
 constexpr float lcModelCheckGroundTolerance = 1.0f;
@@ -223,36 +224,6 @@ lcModelCheckSnapshot::lcModelCheckSnapshot(const lcModel* Model, const lcPiece* 
 	: mShapeCache(nullptr), mMaxTime(std::numeric_limits<qint64>::max()), mIgnoredPiece(IgnoredPiece), mRegion(Region)
 {
 	AddModel(Model, lcMatrix44Identity(), lcModelCheckNoParent);
-}
-
-lcModelCheckSnapshot::lcModelCheckSnapshot(const lcModelCheckSnapshot& Moving, const lcMatrix44& Transform, const lcModelCheckSnapshot& Others)
-	: mShapeCache(nullptr), mMaxTime(std::numeric_limits<qint64>::max())
-{
-	lcBoundingBox Region = { lcVector3(FLT_MAX, FLT_MAX, FLT_MAX), lcVector3(-FLT_MAX, -FLT_MAX, -FLT_MAX) };
-
-	for (const lcPart& Part : Moving.mParts)
-	{
-		const lcMatrix44 World = lcMul(Part.World, Transform);
-		const lcBoundingBox Box = lcTransformBox(Part.Shape->Body, World);
-
-		Region.Min = lcMin(Region.Min, Box.Min);
-		Region.Max = lcMax(Region.Max, Box.Max);
-		mParts.push_back({ Part.Shape, Part.Piece, lcModelCheckNoParent, World, lcModelCheckIsAxisAligned(World) });
-	}
-
-	for (const lcPart& Part : Others.mParts)
-	{
-		if (!IsInRegion(lcTransformBox(Part.Shape->Body, Part.World), Region))
-			continue;
-
-		uint32_t Parent = Part.Parent;
-		lcObjectId Piece = Part.Piece;
-
-		for (; Parent != lcModelCheckNoParent; Parent = Others.mSubmodels[Parent].Parent)
-			Piece = Others.mSubmodels[Parent].Piece;
-
-		mParts.push_back({ Part.Shape, Piece, lcModelCheckNoParent, Part.World, Part.AxisAligned });
-	}
 }
 
 bool lcModelCheckSnapshot::IsInRegion(const lcBoundingBox& Box, const lcBoundingBox& Region)
@@ -630,24 +601,6 @@ lcModelCheck::lcModelCheck(std::shared_ptr<const lcModelCheckSnapshot> Snapshot,
 	}
 }
 
-std::vector<lcObjectId> lcModelCheck::FindOverlaps(const lcModelCheckSnapshot& Moving, const lcMatrix44& Transform, const lcModelCheckSnapshot& Others)
-{
-	const std::shared_ptr<const lcModelCheckSnapshot> Snapshot = std::make_shared<lcModelCheckSnapshot>(Moving, Transform, Others);
-	const lcModelCheck Check(Snapshot, lcModelCheckOptions{ std::numeric_limits<size_t>::max(), std::nullopt, std::numeric_limits<qint64>::max(), nullptr, false });
-	const uint32_t MovingCount = static_cast<uint32_t>(Moving.GetParts().size());
-	std::vector<lcObjectId> Pieces;
-
-	// Overlaps that are already in the model don't matter.
-	for (const lcOverlap& Overlap : Check.GetOverlaps())
-		if ((Overlap.First < MovingCount) != (Overlap.Second < MovingCount))
-			Pieces.push_back(Snapshot->GetParts()[std::max(Overlap.First, Overlap.Second)].Piece);
-
-	std::sort(Pieces.begin(), Pieces.end());
-	Pieces.erase(std::unique(Pieces.begin(), Pieces.end()), Pieces.end());
-
-	return Pieces;
-}
-
 lcModelCheck::~lcModelCheck()
 {
 }
@@ -672,16 +625,14 @@ void lcModelCheck::Check()
 
 	std::vector<lcConnectionGraph::lcShape> Shapes;
 	std::vector<lcBoundingBox> Boxes;
-	const lcVector3 Margin(lcModelCheckGridMargin, lcModelCheckGridMargin, lcModelCheckGridMargin);
 
 	Boxes.reserve(mParts.size());
 
 	for (size_t Index = 0; Index < mParts.size(); Index++)
 	{
 		const lcPart& Part = mParts[Index];
-		const lcBoundingBox Box = lcTransformBox(Part.Shape->Body, Part.World);
 
-		Boxes.push_back({ Box.Min - Margin, Box.Max + Margin });
+		Boxes.push_back(GetGridBox(Part.Shape->Body, Part.World));
 
 		if (!Part.Shape->Connections.empty())
 			Shapes.push_back({ &Part.Shape->Connections, &Part.World, static_cast<uint32_t>(Index) });
@@ -701,6 +652,14 @@ void lcModelCheck::Check()
 	FindLooseParts(Grid, HeldSets, StudSets, TouchSets);
 }
 
+lcBoundingBox lcModelCheck::GetGridBox(const lcBoundingBox& Body, const lcMatrix44& World)
+{
+	const lcVector3 Margin(lcModelCheckGridMargin, lcModelCheckGridMargin, lcModelCheckGridMargin);
+	const lcBoundingBox Box = lcTransformBox(Body, World);
+
+	return { Box.Min - Margin, Box.Max + Margin };
+}
+
 bool lcModelCheck::AreTouching(uint32_t First, uint32_t Second) const
 {
 	const lcPart& FirstPart = mParts[First];
@@ -710,14 +669,14 @@ bool lcModelCheck::AreTouching(uint32_t First, uint32_t Second) const
 }
 
 // Returns the polygons of a part that are inside of the box of another part, in the model.
-std::vector<lcModelCheck::lcTriangle> lcModelCheck::GetTrianglesInBox(uint32_t Part, uint32_t BoxPart) const
+std::vector<lcModelCheck::lcTriangle> lcModelCheck::GetTrianglesInBox(const lcPart& Part, const lcPart& BoxPart)
 {
-	const lcOrientedBox Box(mParts[BoxPart].Shape->Body, mParts[BoxPart].World, -lcModelCheckOverlapTolerance);
+	const lcOrientedBox Box(BoxPart.Shape->Body, BoxPart.World, -lcModelCheckOverlapTolerance);
 	const lcVector3 Extents(Box.Extents[0], Box.Extents[1], Box.Extents[2]);
-	const lcMatrix44& World = mParts[Part].World;
+	const lcMatrix44& World = Part.World;
 	std::vector<lcTriangle> Triangles;
 
-	for (const lcTriangle& Triangle : mParts[Part].Shape->Triangles)
+	for (const lcTriangle& Triangle : Part.Shape->Triangles)
 	{
 		lcTriangle Moved;
 		lcVector3 Points[3];
@@ -741,16 +700,25 @@ std::vector<lcModelCheck::lcTriangle> lcModelCheck::GetTrianglesInBox(uint32_t P
 	return Triangles;
 }
 
-bool lcModelCheck::AreOverlapping(uint32_t First, uint32_t Second, const lcConnectionGraph& Graph) const
+// Returns the size of the smallest side of the box that two boxes with a margin share, which is negative if they don't share anything.
+float lcModelCheck::GetSharedSize(const lcBoundingBox& First, const lcBoundingBox& Second)
 {
-	const lcPart& FirstPart = mParts[First];
-	const lcPart& SecondPart = mParts[Second];
+	float Shared = FLT_MAX;
 
+	for (int Axis = 0; Axis < 3; Axis++)
+		Shared = std::min(Shared, std::min(First.Max[Axis], Second.Max[Axis]) - std::max(First.Min[Axis], Second.Min[Axis]) - 2.0f * lcModelCheckGridMargin);
+
+	return Shared;
+}
+
+// The function returns true if the parts are connected by something else than studs, and is only called if it matters.
+bool lcModelCheck::AreOverlapping(const lcPart& FirstPart, const lcPart& SecondPart, const std::function<bool()>& HasOtherMate)
+{
 	if (!lcOrientedBox(FirstPart.Shape->Body, FirstPart.World, -lcModelCheckOverlapTolerance).Intersects(lcOrientedBox(SecondPart.Shape->Body, SecondPart.World, -lcModelCheckOverlapTolerance)))
 		return false;
 
 	// An axle, a pin or a bar is inside of the other part.
-	if (Graph.HasOtherMate(First, Second))
+	if (HasOtherMate())
 		return false;
 
 	if (FirstPart.Shape->FillsBox && SecondPart.Shape->FillsBox)
@@ -770,14 +738,14 @@ bool lcModelCheck::AreOverlapping(uint32_t First, uint32_t Second, const lcConne
 	}
 
 	if (FirstPart.Shape->FillsBox)
-		return !GetTrianglesInBox(Second, First).empty();
+		return !GetTrianglesInBox(SecondPart, FirstPart).empty();
 
-	const std::vector<lcTriangle> FirstTriangles = GetTrianglesInBox(First, Second);
+	const std::vector<lcTriangle> FirstTriangles = GetTrianglesInBox(FirstPart, SecondPart);
 
 	if (SecondPart.Shape->FillsBox || FirstTriangles.empty())
 		return !FirstTriangles.empty();
 
-	for (const lcTriangle& SecondTriangle : GetTrianglesInBox(Second, First))
+	for (const lcTriangle& SecondTriangle : GetTrianglesInBox(SecondPart, FirstPart))
 		for (const lcTriangle& FirstTriangle : FirstTriangles)
 			if (lcModelCheckEdgesIntersect(FirstTriangle.Points, SecondTriangle.Points) || lcModelCheckEdgesIntersect(SecondTriangle.Points, FirstTriangle.Points))
 				return true;
@@ -808,15 +776,10 @@ void lcModelCheck::FindOverlaps(const lcBoxGrid& Grid, const lcConnectionGraph& 
 
 		const uint32_t First = static_cast<uint32_t>(FirstIndex);
 		const uint32_t Second = static_cast<uint32_t>(SecondIndex);
-		const lcBoundingBox& FirstBox = Grid.GetBox(First);
-		const lcBoundingBox& SecondBox = Grid.GetBox(Second);
-		float Shared = FLT_MAX;
-
-		for (int Axis = 0; Axis < 3; Axis++)
-			Shared = std::min(Shared, std::min(FirstBox.Max[Axis], SecondBox.Max[Axis]) - std::max(FirstBox.Min[Axis], SecondBox.Min[Axis]) - 2.0f * lcModelCheckGridMargin);
+		const float Shared = GetSharedSize(Grid.GetBox(First), Grid.GetBox(Second));
 
 		// Most parts are next to each other. Boxes around the rotated ones are larger than the parts, so this is also right for them.
-		const bool Overlapping = Shared > 0.5f * lcModelCheckOverlapTolerance && AreOverlapping(First, Second, Graph);
+		const bool Overlapping = Shared > lcModelCheckMinShared && AreOverlapping(mParts[First], mParts[Second], [&Graph, First, Second]() { return Graph.HasOtherMate(First, Second); });
 
 		if (Overlapping)
 		{
@@ -950,4 +913,58 @@ void lcModelCheck::FindLooseParts(const lcBoxGrid& Grid, lcSets& HeldSets, lcSet
 			return false;
 		});
 	}
+}
+
+lcOverlapSearch::lcOverlapSearch(const lcModelCheckSnapshot& Moving, const lcModelCheckSnapshot& Others)
+	: mMoving(Moving), mOthers(Others), mGrid(GetBoxes(Others))
+{
+}
+
+std::vector<lcBoundingBox> lcOverlapSearch::GetBoxes(const lcModelCheckSnapshot& Snapshot)
+{
+	std::vector<lcBoundingBox> Boxes;
+
+	Boxes.reserve(Snapshot.GetParts().size());
+
+	for (const lcModelCheckSnapshot::lcPart& Part : Snapshot.GetParts())
+		Boxes.push_back(lcModelCheck::GetGridBox(Part.Shape->Body, Part.World));
+
+	return Boxes;
+}
+
+std::vector<lcObjectId> lcOverlapSearch::FindPieces(const lcMatrix44& Transform, size_t MaxPieces) const
+{
+	std::set<lcObjectId> Pieces;
+
+	for (const lcModelCheckSnapshot::lcPart& MovingPart : mMoving.GetParts())
+	{
+		if (Pieces.size() >= MaxPieces)
+			break;
+
+		lcModelCheckSnapshot::lcPart Part = MovingPart;
+
+		Part.World = lcMul(MovingPart.World, Transform);
+
+		const lcBoundingBox Box = lcModelCheck::GetGridBox(Part.Shape->Body, Part.World);
+
+		mGrid.ForEachBox(Box, [this, MaxPieces, &Part, &Box, &Pieces](size_t Index)
+		{
+			const lcModelCheckSnapshot::lcPart& Other = mOthers.GetParts()[Index];
+
+			if (lcModelCheck::GetSharedSize(Box, mGrid.GetBox(Index)) <= lcModelCheckMinShared)
+				return true;
+
+			const auto HasOtherMate = [&Part, &Other]()
+			{
+				return lcConnectionGraph({ { &Part.Shape->Connections, &Part.World, 0 }, { &Other.Shape->Connections, &Other.World, 1 } }).HasOtherMate(0, 1);
+			};
+
+			if (lcModelCheck::AreOverlapping(Part, Other, HasOtherMate))
+				Pieces.insert(mOthers.GetPath(static_cast<uint32_t>(Index)).front());
+
+			return Pieces.size() < MaxPieces;
+		});
+	}
+
+	return std::vector<lcObjectId>(Pieces.begin(), Pieces.end());
 }

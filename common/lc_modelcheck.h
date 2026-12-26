@@ -67,10 +67,6 @@ public:
 	// The parts of a model that are in a region.
 	lcModelCheckSnapshot(const lcModel* Model, const lcPiece* IgnoredPiece, const lcBoundingBox& Region);
 
-	// The parts of a piece that is moved to another place, followed by the ones next to it. Both of the snapshots must exist as long as this one,
-	// and the parts in submodels only know the piece of the model that they belong to.
-	lcModelCheckSnapshot(const lcModelCheckSnapshot& Moving, const lcMatrix44& Transform, const lcModelCheckSnapshot& Others);
-
 	// Number of parts that a check of the model would look at, without adding them. Submodels can be used so often that this is a very large number.
 	static double CountParts(const lcModel* Model);
 
@@ -205,9 +201,6 @@ public:
 	lcModelCheck(std::shared_ptr<const lcModelCheckSnapshot> Snapshot, const lcModelCheckOptions& Options);
 	~lcModelCheck();
 
-	// Returns the pieces that the parts of a piece overlap at another place.
-	static std::vector<lcObjectId> FindOverlaps(const lcModelCheckSnapshot& Moving, const lcMatrix44& Transform, const lcModelCheckSnapshot& Others);
-
 	const lcModelCheckSnapshot& GetSnapshot() const
 	{
 		return *mSnapshot;
@@ -307,6 +300,8 @@ public:
 	}
 
 protected:
+	friend class lcOverlapSearch;
+
 	using lcPart = lcModelCheckSnapshot::lcPart;
 	using lcStud = lcModelCheckSnapshot::lcStud;
 	using lcTriangle = lcModelCheckSnapshot::lcTriangle;
@@ -344,8 +339,10 @@ protected:
 	void AddProblem(uint32_t Part, lcPartProblem Problem);
 
 	bool AreTouching(uint32_t First, uint32_t Second) const;
-	bool AreOverlapping(uint32_t First, uint32_t Second, const lcConnectionGraph& Graph) const;
-	std::vector<lcTriangle> GetTrianglesInBox(uint32_t Part, uint32_t BoxPart) const;
+	static lcBoundingBox GetGridBox(const lcBoundingBox& Body, const lcMatrix44& World);
+	static float GetSharedSize(const lcBoundingBox& First, const lcBoundingBox& Second);
+	static bool AreOverlapping(const lcPart& First, const lcPart& Second, const std::function<bool()>& HasOtherMate);
+	static std::vector<lcTriangle> GetTrianglesInBox(const lcPart& Part, const lcPart& BoxPart);
 	bool HasStudInside(uint32_t StudPart, uint32_t BodyPart) const;
 	void FindOverlaps(const lcBoxGrid& Grid, const lcConnectionGraph& Graph, lcSets& StudSets, lcSets& TouchSets);
 	void FindLooseParts(const lcBoxGrid& Grid, lcSets& HeldSets, lcSets& StudSets, lcSets& TouchSets);
@@ -368,4 +365,22 @@ protected:
 	std::vector<lcLooseGroup> mLooseGroups;
 	std::vector<uint32_t> mUncheckedStuds;
 	std::vector<uint32_t> mUncheckedTouches;
+};
+
+// Finds the pieces that a piece would overlap at different places, by the rules of the check. Both snapshots must exist as long as this.
+class lcOverlapSearch
+{
+public:
+	// The other parts are the ones of a model, and the parts in submodels belong to the piece of this model.
+	lcOverlapSearch(const lcModelCheckSnapshot& Moving, const lcModelCheckSnapshot& Others);
+
+	// Returns the pieces without duplicates in ascending order. Stops after the maximum number of them.
+	std::vector<lcObjectId> FindPieces(const lcMatrix44& Transform, size_t MaxPieces) const;
+
+protected:
+	static std::vector<lcBoundingBox> GetBoxes(const lcModelCheckSnapshot& Snapshot);
+
+	const lcModelCheckSnapshot& mMoving;
+	const lcModelCheckSnapshot& mOthers;
+	const lcBoxGrid mGrid;
 };

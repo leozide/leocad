@@ -2203,6 +2203,30 @@ void lcMainWindow::SetCurrentModelTab(lcModel* Model, bool AdjustFarPlane)
 	NewView->ZoomExtents(lcGeometryBoundsMode::IncludeFallback, AdjustFarPlane);
 }
 
+void lcMainWindow::ShowToolModel(const std::function<void()>& ShowModel)
+{
+	const int TabCount = mModelTabWidget->count();
+
+	ShowModel();
+
+	if (mModelTabWidget->count() <= TabCount)
+		return;
+
+	// Tabs that were closed, or that the user split into several views, are not counted.
+	mToolTabs.erase(std::remove_if(mToolTabs.begin(), mToolTabs.end(), [](const QPointer<lcModelTabWidget>& Tab)
+	{
+		return !Tab || Tab->GetAnyViewWidget() != Tab->layout()->itemAt(0)->widget();
+	}), mToolTabs.end());
+
+	mToolTabs.emplace_back(static_cast<lcModelTabWidget*>(mModelTabWidget->currentWidget()));
+
+	while (mToolTabs.size() > LC_MAX_TOOL_TABS)
+	{
+		delete mToolTabs.front();
+		mToolTabs.erase(mToolTabs.begin());
+	}
+}
+
 void lcMainWindow::AddView(lcView* View)
 {
 	lcModelTabWidget* TabWidget = GetTabWidgetForModel(View->GetModel());

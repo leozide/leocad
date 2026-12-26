@@ -21,6 +21,9 @@ class lcElidedLabel;
 class lcSpinnerWidget;
 enum class lcRenderDialogMode;
 
+// Each tab needs about 15 MB for its view, or more in a large window.
+constexpr int LC_MAX_TOOL_TABS = 10;
+
 class lcModelTabWidget : public QWidget
 {
 	Q_OBJECT
@@ -203,6 +206,9 @@ public:
 	void RemoveAllModelTabs();
 	void CloseCurrentModelTab();
 	void SetCurrentModelTab(lcModel* Model, bool AdjustFarPlane);
+
+	// Runs a function of an MCP tool that shows a model, and closes the oldest of the tabs that were opened this way if there are too many.
+	void ShowToolModel(const std::function<void()>& ShowModel);
 	void AddView(lcView* View);
 	void RemoveView(lcView* View);
 
@@ -381,6 +387,7 @@ protected:
 	QAction* mActionFileRecentSeparator = nullptr;
 
 	QTabWidget* mModelTabWidget = nullptr;
+	std::vector<QPointer<lcModelTabWidget>> mToolTabs;
 	QToolBar* mStandardToolBar = nullptr;
 	QToolBar* mToolsToolBar = nullptr;
 	QToolBar* mTimeToolBar = nullptr;

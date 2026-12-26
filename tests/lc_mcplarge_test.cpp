@@ -585,3 +585,50 @@ void lcMcpLargeTests::McpOutOfMemory()
 	QVERIFY(Commands.CallTool("change_memory", QJsonObject()).Text.contains("can be changed in part"));
 	QVERIFY(Commands.CallTool("get_project", QJsonObject()).Ok);
 }
+
+// Each tab has a view with its own memory for the picture, so the tools don't keep one for each model that they showed.
+void lcMcpLargeTests::McpModelTabs()
+{
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load("0 FILE main.ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3005.dat\n0 FILE user.ldr\n0 FILE last.ldr\n"));
+
+	const QTabWidget* const Tabs = qobject_cast<QTabWidget*>(gMainWindow->centralWidget());
+	QVERIFY(Tabs);
+
+	const auto HasTab = [Tabs](const QString& Name)
+	{
+		for (int TabIndex = 0; TabIndex < Tabs->count(); TabIndex++)
+			if (static_cast<const lcModelTabWidget*>(Tabs->widget(TabIndex))->GetModel()->GetFileName() == Name)
+				return true;
+
+		return false;
+	};
+
+	// The tabs that the user opened stay.
+	gApplication->mProject->SetActiveModel("main.ldr", true);
+	gApplication->mProject->SetActiveModel("user.ldr", true);
+
+	const int UserTabs = Tabs->count();
+
+	for (int ModelIndex = 0; ModelIndex < 3 * LC_MAX_TOOL_TABS; ModelIndex++)
+	{
+		const QString Name = QString("model%1.ldr").arg(ModelIndex);
+
+		QVERIFY(Test.Call("add_model", { { "name", Name } }).Ok);
+		QCOMPARE(gApplication->mProject->GetActiveModel()->GetFileName(), Name);
+		QVERIFY(HasTab(Name));
+	}
+
+	QCOMPARE(Tabs->count(), UserTabs + LC_MAX_TOOL_TABS);
+	QVERIFY(HasTab("main.ldr") && HasTab("user.ldr") && !HasTab("model0.ldr"));
+
+	// Models without a tab can be shown again, and the ones with a tab don't need another one.
+	QVERIFY(Test.Call("set_active_model", { { "model", "model0.ldr" } }).Ok);
+	QCOMPARE(Tabs->count(), UserTabs + LC_MAX_TOOL_TABS);
+	QVERIFY(HasTab("model0.ldr"));
+
+	QVERIFY(Test.Call("set_active_model", { { "model", "user.ldr" } }).Ok);
+	QCOMPARE(gApplication->mProject->GetActiveModel()->GetFileName(), QString("user.ldr"));
+	QCOMPARE(Tabs->count(), UserTabs + LC_MAX_TOOL_TABS);
+	QCOMPARE(static_cast<int>(gApplication->mProject->GetModels().size()), 3 + 3 * LC_MAX_TOOL_TABS);
+}

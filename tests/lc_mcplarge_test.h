@@ -23,4 +23,5 @@ private slots:
 	void McpNestedModelsCrash_data();
 	void McpNestedModelsCrash();
 	void McpOutOfMemory();
+	void McpModelTabs();
 };

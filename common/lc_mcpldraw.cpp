@@ -307,7 +307,12 @@ lcMcpToolResult lcMcpCommands::SetActiveModel(const QJsonObject& Arguments)
 	if (!Model)
 		return lcMcpToolResult::Error(Model.error());
 
-	lcGetActiveProject()->SetActiveModel(Model.value(), true);
+	const auto ShowModel = [&Model]() { lcGetActiveProject()->SetActiveModel(Model.value(), true); };
+
+	if (gMainWindow)
+		gMainWindow->ShowToolModel(ShowModel);
+	else
+		ShowModel();
 
 	const QString ModelName = Model.value()->GetFileName();
 
@@ -325,7 +330,7 @@ lcMcpToolResult lcMcpCommands::AddModel(const QJsonObject& Arguments)
 	if (lcMcpModelExists(Name))
 		return lcMcpToolResult::Error(QString::fromLatin1("A model named '%1' already exists.").arg(Name));
 
-	lcGetActiveProject()->AddModel(Name, true);
+	gMainWindow->ShowToolModel([&Name]() { lcGetActiveProject()->AddModel(Name, true); });
 	gMainWindow->ScheduleAssetUpdate();
 
 	return lcMcpToolResult::Success(QString::fromLatin1("Added the model %1, it is now the active model.\n").arg(Name), QJsonObject{ { "active_model", Name } });

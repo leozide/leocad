@@ -86,7 +86,7 @@ lcPartMirror lcPartMirrorCache::FindMirror(lcPieceData* PieceData)
 		return Mirror;
 	}
 
-	lcPartMirror TwinMirror = FindTwin(FollowRedirect(PieceData), !PieceData->IsDecorated());
+	lcPartMirror TwinMirror = FindTwin(FollowRedirect(PieceData), PartShape, !PieceData->IsDecorated());
 
 	if (TwinMirror.Twin)
 		return TwinMirror;
@@ -116,7 +116,8 @@ lcPartMirror lcPartMirrorCache::FindMirror(lcPieceData* PieceData)
 	return Mirror;
 }
 
-lcPartMirror lcPartMirrorCache::FindTwin(lcPieceData* PieceData, bool UseTable)
+// The shape is the one of the original part, because the part that it was moved to can have another origin.
+lcPartMirror lcPartMirrorCache::FindTwin(lcPieceData* PieceData, const Shape& PartShape, bool UseTable)
 {
 	std::vector<lcPieceData*> PossibleTwins = GetPossibleTwins(PieceData);
 	lcPartMirror Mirror;
@@ -142,7 +143,7 @@ lcPartMirror lcPartMirrorCache::FindTwin(lcPieceData* PieceData, bool UseTable)
 			continue;
 
 		float Match;
-		std::vector<lcMatrix44> Symmetries = FindSymmetries(GetShape(PossibleTwin), GetShape(PieceData), false, Match);
+		std::vector<lcMatrix44> Symmetries = FindSymmetries(GetShape(PossibleTwin), PartShape, false, Match);
 
 		if (Match < TwinMatch || (Mirror.Twin && Match == TwinMatch))
 			continue;
@@ -177,6 +178,25 @@ lcPieceData* lcPartMirrorCache::FollowRedirect(lcPieceData* PieceData) const
 	}
 
 	return PieceData;
+}
+
+lcPieceData* lcPartMirrorCache::GetCurrentPart(lcPieceData* PieceData)
+{
+	lcPieceData* const Target = FollowRedirect(PieceData);
+
+	if (Target == PieceData)
+		return PieceData;
+
+	const Shape& PartShape = GetShape(PieceData);
+	const Shape& TargetShape = GetShape(Target);
+
+	if (PartShape.Points.empty() || TargetShape.Points.empty() || lcLength(PartShape.Center - TargetShape.Center) > lcPartMirrorSizeTolerance)
+		return PieceData;
+
+	const bool SameShape = GetMatch(PartShape, TargetShape, lcMatrix33Identity(), lcPartMirrorSymmetricMatch) >= lcPartMirrorSymmetricMatch &&
+		GetMatch(TargetShape, PartShape, lcMatrix33Identity(), lcPartMirrorSymmetricMatch) >= lcPartMirrorSymmetricMatch;
+
+	return SameShape ? Target : PieceData;
 }
 
 QString lcPartMirrorCache::GetTwinDescription(const QString& Description)

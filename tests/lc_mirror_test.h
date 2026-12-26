@@ -15,6 +15,7 @@ private slots:
 	void PartMirrorSymmetry_data();
 	void PartMirrorSymmetry();
 	void PartMirrorTwins();
+	void PartMirrorMovedRedirect();
 	void PartMirrorPrints();
 	void PartMirrorStudStyle();
 	void PartMirrorTwinDescription();
@@ -27,6 +28,7 @@ private slots:
 	void MirrorSubmodels();
 	void MirrorNestedSubmodels_data();
 	void MirrorNestedSubmodels();
+	void MirrorSubmodelWithRedirects();
 	void McpMirrorOp();
 	void McpMirrorErrors();
 	void MirrorWaitsForParts();

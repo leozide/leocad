@@ -186,8 +186,11 @@ const lcModelMirror::PoseIndex& lcModelMirror::GetPoseIndex(const lcModel* Model
 		const lcMatrix44 World = Piece->GetWorldMatrix(LC_STEP_MAX);
 		const lcVector3 PieceCenter = lcMul31((BoundingBox.Min + BoundingBox.Max) * 0.5f, World);
 
+		// The mirror image of a part never has an old number.
+		lcPieceData* const PieceData = Piece->mPieceData->IsModel() ? Piece->mPieceData.Get() : mParts.GetCurrentPart(Piece->mPieceData.Get());
+
 		Index.Cells.emplace(lcModelMirrorGetCell(World.GetTranslation(), 0, 0, 0), Index.Poses.size());
-		Index.Poses.push_back(Pose{ Piece->mPieceData.Get(), Piece->GetColorCode(), World });
+		Index.Poses.push_back(Pose{ PieceData, Piece->GetColorCode(), World });
 
 		for (int Axis = 0; Axis < 3; Axis++)
 			Center[Axis] += PieceCenter[Axis];

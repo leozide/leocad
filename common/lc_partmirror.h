@@ -28,6 +28,9 @@ public:
 	// Waits until the part is loaded, and the ones that could be its mirror image. Submodels are not compared here.
 	const lcPartMirror& GetMirror(lcPieceData* PieceData);
 
+	// Returns the part that replaced one with an old number if both look the same at the same place, or the part itself.
+	lcPieceData* GetCurrentPart(lcPieceData* PieceData);
+
 	// The matrix of a piece in a mirror. Never mirrors the part itself, so it can be built.
 	static lcMatrix44 GetMirroredTransform(const lcPartMirror& Mirror, const lcMatrix44& World, const lcMatrix44& Plane);
 
@@ -59,7 +62,7 @@ protected:
 	const std::map<QString, std::vector<lcPieceData*>>& GetSideParts();
 	lcPieceData* FollowRedirect(lcPieceData* PieceData) const;
 	std::vector<lcPieceData*> GetPossibleTwins(const lcPieceData* PieceData);
-	lcPartMirror FindTwin(lcPieceData* PieceData, bool UseTable);
+	lcPartMirror FindTwin(lcPieceData* PieceData, const Shape& PartShape, bool UseTable);
 	lcPartMirror FindMirror(lcPieceData* PieceData);
 
 	static float GetMatch(const Shape& From, const Shape& To, const lcMatrix33& Rotation, float MinMatch);

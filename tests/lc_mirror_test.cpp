@@ -189,6 +189,7 @@ static std::map<QByteArray, QByteArray> lcMakeMirrorLibrary()
 		{ "parts/200.dat", lcMakeMirrorPart("Wing  2 x  4 Left", gMirrorLeft, 0.8f, QByteArray()) },
 		{ "parts/201.dat", lcMakeMirrorPart("Wing 2 x 4 Right", gMirrorRight, 0.8f, QByteArray()) },
 		{ "parts/202.dat", "0 ~Moved to 200\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 200.dat\n" },
+		{ "parts/203.dat", "0 ~Moved to 200\n1 16 30 -8 60 0 0 1 0 1 0 -1 0 0 200.dat\n" },
 		{ "parts/300.dat", lcMakeMirrorPart("Panel #1", gMirrorLeft, 0.7f, QByteArray()) },
 		{ "parts/301.dat", lcMakeMirrorPart("Panel #2", gMirrorRight, 0.7f, QByteArray()) },
 		{ "parts/400.dat", lcMakeMirrorPart("Rail Left", gMirrorLeft, 0.6f, QByteArray()) },
@@ -317,6 +318,25 @@ void lcMirrorTests::PartMirrorTwins()
 	// It isn't in this table, and symmetric parts stay the same even if they are.
 	QVERIFY(Cache.GetMirror(lcFindMirrorPart("300.dat")).Type == lcPartMirrorType::None);
 	QVERIFY(Cache.GetMirror(lcFindMirrorPart("100.dat")).Type == lcPartMirrorType::Symmetric);
+}
+
+// Some old numbers have another origin than the part that replaced them.
+void lcMirrorTests::PartMirrorMovedRedirect()
+{
+	lcTestLibrary Library;
+	QVERIFY(Library.Load(lcMakeMirrorLibrary(), std::map<QByteArray, QByteArray>()));
+
+	lcPartMirrorCache Cache(std::vector<std::pair<std::string, std::string>>{});
+	lcPieceData* const Part = lcFindMirrorPart("203.dat");
+	const lcPartMirror& Mirror = Cache.GetMirror(Part);
+
+	QVERIFY(Mirror.Type == lcPartMirrorType::Twin);
+	QCOMPARE(Mirror.Twin.Get(), lcFindMirrorPart("201.dat"));
+
+	const lcMatrix44 World(lcMatrix33RotationZ(0.5f), lcVector3(10.0f, 20.0f, 30.0f));
+	const lcMatrix44 Plane = lcPartMirrorCache::GetPlaneMatrix(lcVector3(1.0f, 0.0f, 0.0f), lcVector3(5.0f, 0.0f, 0.0f));
+
+	QVERIFY(lcIsMirrorImage(Part, World, Mirror.Twin.Get(), lcPartMirrorCache::GetMirroredTransform(Mirror, World, Plane), Plane));
 }
 
 void lcMirrorTests::PartMirrorPrints()
@@ -749,6 +769,38 @@ void lcMirrorTests::MirrorNestedSubmodels()
 	QVERIFY(Test.Result.NewModels.isEmpty());
 	QCOMPARE(static_cast<int>(Models.size()), 2 * Levels + 1);
 	QCOMPARE(lcGetMirrorPieces(Test.GetModel()), QString("n1.ldr 1 1, n1 mirrored.ldr 1 1, n1.ldr 1 1"));
+}
+
+// A mirrored submodel has the new number of a part that was used with the old one.
+void lcMirrorTests::MirrorSubmodelWithRedirects()
+{
+	lcMirrorTestWindow Test;
+	QVERIFY(Test.LoadParts("0 FILE main.ldr\n1 1 200 0 0 1 0 0 0 1 0 0 0 1 wing.ldr\n1 1 200 0 200 1 0 0 0 1 0 0 0 1 moved.ldr\n1 1 200 0 400 1 0 0 0 1 0 0 0 1 pair.ldr\n"
+		"0 FILE wing.ldr\n1 1 0 0 0 1 0 0 0 1 0 0 0 1 202.dat\n1 1 0 -24 0 1 0 0 0 1 0 0 0 1 101.dat\n"
+		"0 FILE moved.ldr\n1 1 0 0 0 1 0 0 0 1 0 0 0 1 203.dat\n"
+		"0 FILE pair.ldr\n1 1 -50 0 0 1 0 0 0 1 0 0 0 1 202.dat\n1 1 50 0 0 1 0 0 0 1 0 0 0 1 201.dat\n"));
+
+	const std::vector<lcPiece*> Pieces = Test.GetPiecePointers();
+	const lcVector3 Normal(1.0f, 0.0f, 0.0f), Point(0.0f, 0.0f, 0.0f);
+
+	Test.Mirror({ Pieces[0] }, Normal, Point, true);
+	QCOMPARE(Test.Result.NewModels, QStringList("wing mirrored.ldr"));
+
+	for (int Count = 0; Count < 2; Count++)
+	{
+		const std::vector<lcPiece*> Copies = Test.Mirror({ Pieces[0] }, Normal, Point, true);
+		QCOMPARE(Test.Result.NewModels, QStringList());
+		QCOMPARE(Copies.front()->GetID(), QString("wing mirrored.ldr"));
+	}
+
+	// The old number has another origin, so it can't be compared like the new one.
+	Test.Mirror({ Pieces[1] }, Normal, Point, true);
+	QCOMPARE(Test.Result.NewModels, QStringList("moved mirrored.ldr"));
+
+	// Symmetric with either number.
+	const std::vector<lcPiece*> Copies = Test.Mirror({ Pieces[2] }, Normal, Point, true);
+	QCOMPARE(Test.Result.NewModels, QStringList());
+	QCOMPARE(Copies.front()->GetID(), QString("pair.ldr"));
 }
 
 void lcMirrorTests::McpMirrorOp()

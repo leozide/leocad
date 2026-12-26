@@ -25,7 +25,8 @@ MCP clients can mirror pieces with the op `mirror` of `edit_model`, see [mcp.md]
 ## Connecting pieces
 
 Pieces snap to the connections of others: studs, pins and axles in holes, clips on bars, the two halves of a hinge, and balls in sockets. Drag a selected piece
-by the end that you want to connect, for example by the fingers of a hinge plate, to the place where it belongs. See
+by the end that you want to connect, for example by the fingers of a hinge plate, to the place where it belongs. To insert a new hinge plate, ball or socket, move the mouse over the
+other half of the joint. Studs and other connections next to the mouse are used first. See
 [connection-snap.md](connection-snap.md) for the details. This needs the connection library, *Help > About* says if it's there.
 
 ### Turning a hinge

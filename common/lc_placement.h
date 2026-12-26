@@ -144,6 +144,16 @@ private:
 		std::vector<ConnectionEndpoint> Stationary;
 	};
 
+	// The place of a new piece at a hinge or ball, which stays the same while the mouse is on it.
+	struct JointSeat
+	{
+		quint64 HistoryRevision;
+		quint64 ConnectionsRevision;
+		ConnectionEndpointId Target;
+		const lcPieceData* PieceData;
+		std::optional<lcMatrix44> Transform;
+	};
+
 	struct RetainedSnap
 	{
 		static constexpr float DefaultReleaseRadius = 16.0f;
@@ -267,6 +277,8 @@ private:
 	std::optional<lcPlacementResult> TryConnectionPlacement(const lcMatrix44& ProposedTransform,
 		const lcPiece* SurfacePiece, bool HasSurfaceHit,
 		const std::optional<lcPlacementStudTurnContext>& Turn, const lcObjectRayTest& ObjectRayTest);
+	bool IsConnected(const lcPlacementResult& Placement) const;
+	std::optional<lcPlacementResult> GetJointPlacement(const lcObjectRayTest& ObjectRayTest);
 	std::optional<lcPlacementResult> TryStudPlacementOnFace(const StudMatingFace& MatingFace,
 		const lcMatrix33& PlacementRotation, float PlacementOffset, const lcObjectRayTest& ObjectRayTest);
 	std::optional<lcPlacementResult> GetSurfacePlacement(const lcObjectRayTest& ObjectRayTest);
@@ -274,6 +286,7 @@ private:
 
 	EndpointCache mEndpoints;
 	std::optional<RetainedSnap> mRetained;
+	std::optional<JointSeat> mJointSeat;
 	lcPlacementOptions mInsertOptions;
 	std::optional<lcPlacementDrag> mDrag;
 	lcView* mView;

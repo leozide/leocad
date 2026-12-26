@@ -103,6 +103,7 @@ void lcPlacementSolver::Reset()
 {
 	mEndpoints = EndpointCache();
 	mRetained.reset();
+	mJointSeat.reset();
 	mInsertOptions = lcPlacementOptions();
 	mDrag.reset();
 }
@@ -144,11 +145,131 @@ std::optional<lcPlacementResult> lcPlacementSolver::GetInsertPlacement(const lcO
 			if (TrackPlacement)
 				return TrackPlacement;
 		}
-
-		return GetSurfacePlacement(ObjectRayTest);
 	}
 
-	return GetPlacementWithoutHit(ObjectRayTest);
+	const std::optional<lcPlacementResult> Placement = ObjectRayTest.ObjectSection.Object ? GetSurfacePlacement(ObjectRayTest) : GetPlacementWithoutHit(ObjectRayTest);
+
+	// Studs and everything else that is next to the mouse are more important.
+	if (Placement && Placement->ResultMode == lcPlacementResultMode::Connection)
+		return Placement;
+
+	const std::optional<lcPlacementResult> JointPlacement = GetJointPlacement(ObjectRayTest);
+
+	return JointPlacement && !(Placement && IsConnected(*Placement)) ? JointPlacement : Placement;
+}
+
+// A piece can also be next to a stud or a hole without a snap.
+bool lcPlacementSolver::IsConnected(const lcPlacementResult& Placement) const
+{
+	const lcMatrix44& Transform = Placement.PrimaryPiece.Transform;
+	std::vector<ConnectionEndpoint> Moving;
+
+	lcConnectionSeating::AddConnectionEndpoints(Moving, nullptr, Placement.PrimaryPiece.PieceData, Transform);
+
+	return std::any_of(Moving.begin(), Moving.end(), [this, &Transform](const ConnectionEndpoint& Endpoint)
+	{
+		const ConnectionPoint& Point = Endpoint.Connection;
+		const float Range = Point.Reach + mEndpoints.StationaryReach + lcConnectionSeating::Tolerance;
+
+		for (auto Other = lcConnectionSeating::FindEndpointByX(mEndpoints.Stationary, Point.Position.x - Range); Other != mEndpoints.Stationary.cend() && Other->Connection.Position.x <= Point.Position.x + Range; ++Other)
+			if (lcConnectionSeating::AreMated(*Point.Connection, Transform, *Other->Connection.Connection, Other->Piece->mModelWorld))
+				return true;
+
+		return false;
+	});
+}
+
+// A new piece hangs at the mouse by its origin, so its half of a hinge isn't near the other one. The mouse only has to be on the half that is already there.
+std::optional<lcPlacementResult> lcPlacementSolver::GetJointPlacement(const lcObjectRayTest& ObjectRayTest)
+{
+	constexpr float Allowance = 4.0f; // The surface of the part is outside of the connection.
+	lcPieceData* const PieceData = mInsertOptions.PieceData.Get();
+
+	if (!mInsertOptions.AllowConnectionSnap || !PieceData)
+		return std::nullopt;
+
+	const lcConnections& MovingConnections = PieceData->GetConnections();
+	const auto IsJoint = [](const lcConnection& Connection)
+	{
+		const lcConnectorType Type = lcConnectionPlacement::GetType(Connection);
+
+		return Type == lcConnectorType::Fingers || Type == lcConnectorType::ClickFingers || Type == lcConnectorType::Ball || Type == lcConnectorType::Socket;
+	};
+
+	if (std::none_of(MovingConnections.begin(), MovingConnections.end(), IsJoint))
+		return std::nullopt;
+
+	const lcModel& ActiveModel = *mView->GetActiveModel();
+	const float RayLength = lcLength(ObjectRayTest.End - ObjectRayTest.Start);
+	const float HitDistance = ObjectRayTest.ObjectSection.Object ? ObjectRayTest.Distance : RayLength;
+	const lcPlacementConnectionSnapRay Ray{ ObjectRayTest.Start, ObjectRayTest.End, lcVector3(0.0f, 0.0f, 0.0f), HitDistance, nullptr, false };
+	const ConnectionEndpoint* Target = nullptr;
+	float TargetDepth = FLT_MAX;
+
+	if (RayLength <= LC_EPSILON)
+		return std::nullopt;
+
+	RefreshConnectionPlacement(ActiveModel, PieceData);
+
+	for (const ConnectionEndpoint& Endpoint : mEndpoints.Stationary)
+	{
+		const ConnectionPoint& Point = Endpoint.Connection;
+		const lcConnection& Connection = *Point.Connection;
+
+		if (Point.Type != lcStudType::None || !IsJoint(Connection))
+			continue;
+
+		std::optional<float> Depth;
+
+		if (const lcFingersConnection* const Fingers = std::get_if<lcFingersConnection>(&Connection.Shape))
+		{
+			const float Length = Point.Reach * (Fingers->Centered ? 2.0f : 1.0f);
+
+			Depth = lcPlacementCylinderPickingRay(Connection, GetPickCenter(Point), Point.Direction, Point.Transverse, Ray, RayLength).Intersect(-Length * 0.5f, Length, Fingers->Radius + Allowance);
+		}
+		else
+		{
+			const float Radius = std::get<lcGenericConnection>(Connection.Shape).Dimensions.x * Connection.Scale.x + Allowance;
+			float SphereDepth;
+
+			if (lcSphereRayMinIntersectDistance(Point.Position, Radius, Ray.Start, Ray.End, &SphereDepth))
+				Depth = SphereDepth;
+		}
+
+		// Something in front of it hides the connection.
+		if (!Depth || *Depth > HitDistance || *Depth >= TargetDepth)
+			continue;
+
+		if (std::none_of(MovingConnections.begin(), MovingConnections.end(), [&Connection](const lcConnection& Moving) { return Moving.IsCompatibleWith(Connection); }))
+			continue;
+
+		Target = &Endpoint;
+		TargetDepth = *Depth;
+	}
+
+	if (!Target)
+		return std::nullopt;
+
+	if (!mJointSeat || mJointSeat->HistoryRevision != ActiveModel.GetCurrentHistoryHeadRevision() || mJointSeat->ConnectionsRevision != lcPieceData::GetConnectionsRevision() ||
+		!(mJointSeat->Target == Target->GetId()) || mJointSeat->PieceData != PieceData)
+	{
+		lcSeatRequest Request;
+
+		Request.PieceData = PieceData;
+		Request.TargetPiece = Target->Piece;
+		Request.TargetConnector = static_cast<uint32_t>(Target->Index);
+		Request.StartTransform = lcConnectionPlacement::GetStartTransform(Target->Piece);
+
+		const lcSeatResult Result = lcConnectionPlacement::FindSeats(ActiveModel, Request);
+		const bool Found = !Result.Seats.empty() && Result.Seats.front().Overlaps.empty();
+
+		mJointSeat = JointSeat{ ActiveModel.GetCurrentHistoryHeadRevision(), lcPieceData::GetConnectionsRevision(), Target->GetId(), PieceData, Found ? std::optional<lcMatrix44>(Result.Seats.front().Transform) : std::nullopt };
+	}
+
+	if (!mJointSeat->Transform)
+		return std::nullopt;
+
+	return lcPlacementResult::FromPrimaryPiece(lcPlacementPieceInfo{ PieceData, *mJointSeat->Transform, mInsertOptions.ColorIndex }, lcPlacementResultMode::Connection);
 }
 
 std::optional<lcPlacementResult> lcPlacementSolver::GetTrainTrackDragPlacement(lcModel& Model,

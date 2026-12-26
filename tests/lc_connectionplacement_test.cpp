@@ -470,10 +470,10 @@ void lcConnectionPlacementTests::PlacementInsertGrid_data()
 		{ "axle", "gear", "none: 200" },
 		{ "handle", "clip", "none: 442; receiver-stud 1: 98; receiver-stud 2: 141; shaft-clip 1: 43; stud-receiver 1: 128; stud-receiver 2: 148" },
 		{ "clip", "handle", "clip-shaft 1: 28; none: 442; receiver-stud 1: 97; receiver-stud 2: 137; stud-receiver 1: 130; stud-receiver 2: 166" },
-		{ "finger1", "finger2", "fingers-fingers 1: 32; none: 427; receiver-stud 1: 131; receiver-stud 2: 123; stud-receiver 1: 152; stud-receiver 2: 135" },
-		{ "finger2", "finger1", "fingers-fingers 1: 32; none: 434; receiver-stud 1: 138; receiver-stud 2: 123; stud-receiver 1: 138; stud-receiver 2: 135" },
-		{ "ball", "socket", "ball-ball 1: 32; none: 461; receiver-stud 1: 105; receiver-stud 2: 123; stud-receiver 1: 146; stud-receiver 2: 133" },
-		{ "socket", "ball", "ball-ball 1: 29; none: 478; receiver-stud 1: 89; receiver-stud 2: 123; stud-receiver 1: 145; stud-receiver 2: 136" }
+		{ "finger1", "finger2", "fingers-fingers 1: 46; none: 413; receiver-stud 1: 131; receiver-stud 2: 123; stud-receiver 1: 152; stud-receiver 2: 135" },
+		{ "finger2", "finger1", "fingers-fingers 1: 69; none: 397; receiver-stud 1: 138; receiver-stud 2: 123; stud-receiver 1: 138; stud-receiver 2: 135" },
+		{ "ball", "socket", "ball-ball 1: 206; none: 287; receiver-stud 1: 105; receiver-stud 2: 123; stud-receiver 1: 146; stud-receiver 2: 133" },
+		{ "socket", "ball", "ball-ball 1: 220; none: 287; receiver-stud 1: 89; receiver-stud 2: 123; stud-receiver 1: 145; stud-receiver 2: 136" }
 	};
 
 	for (const char* const (&Pair)[3] : Pairs)
@@ -1382,4 +1382,50 @@ void lcConnectionPlacementTests::PivotToConnectionNone()
 	QVERIFY(Test.SetPieces(gPivotModel));
 	lcSelectPivotPieces(Model, { 0, 1, 2 }, 0);
 	QCOMPARE(Model->SetSelectedPiecesPivotToConnection(), size_t(0));
+}
+
+void lcConnectionPlacementTests::PlacementInsertJoint()
+{
+	lcPlacementTestWindow Test;
+	QVERIFY(Test.LoadParts("1 4 0 0 0 0 0 1 0 1 0 -1 0 0 ball.dat\n1 4 200 0 0 1 0 0 0 1 0 0 0 1 brick.dat\n", 4));
+
+	const lcPieceDataRef Socket = Test.GetPart("socket.dat");
+	lcModel* const Model = Test.GetModel();
+	const lcPiece* const Target = Model->GetPieces()[0].get();
+	const lcVector3 Ball = lcMul31(lcVector3(30.0f, 0.0f, -4.0f), Target->mModelWorld);
+
+	const auto GetPreview = [&Test, &Socket, Model](const lcVector3& Position)
+	{
+		Test.LookAt(Position, 3);
+		Test.PointAt(Position);
+		Test.View->EndDrag(false);
+		Test.Window->SetInsertPieceData(Socket.Get());
+		Test.Window->SetTool(lcTool::Insert);
+		Test.View->UpdatePiecePreview();
+
+		return Model->GetPreviewInsertPieceInfo().empty() ? QString() : lcGetPlacementText(Model->GetPreviewInsertPieceInfo().back().Transform);
+	};
+
+	// The mouse and the MCP tool use the same place.
+	const lcSeatResult Result = lcConnectionPlacement::FindSeats(*Model, lcMakeSeatRequest(Socket, Target, lcConnectorType::Ball, 1));
+	QVERIFY(!Result.Seats.empty());
+	const QString Expected = lcGetPlacementText(Result.Seats.front().Transform);
+	QCOMPARE(GetPreview(Ball), Expected);
+
+	// It isn't used next to the ball, or if the ball is taken.
+	QVERIFY(GetPreview(lcVector3(200.0f, -20.0f, -12.0f)) != Expected);
+	QCOMPARE(GetPreview(Ball), Expected);
+	MCP_VERIFY(Test.Call("attach", { { "part", "socket.dat" }, { "color", 4 }, { "to", Test.GetIds()[0] }, { "type", "ball" } }));
+	QCOMPARE(lcGetPlacementText(Model->GetPieces().back()->mModelWorld), Expected);
+
+	const QString Taken = GetPreview(Ball);
+	QVERIFY(!Taken.isEmpty());
+	QVERIFY(Taken != Expected);
+	QCOMPARE(lcConnectionPlacement::GetAxes(*Model, { Target }).size(), size_t(1));
+
+	MCP_VERIFY(Test.Call("undo"));
+	QCOMPARE(GetPreview(Ball), Expected);
+
+	Test.View->EndDrag(false);
+	Model->SetPreviewInsertPieceInfo(std::vector<lcPlacementPieceInfo>());
 }

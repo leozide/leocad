@@ -176,6 +176,14 @@ a connection placement result. If the candidate searches find no transform
 that passes fit, reach, screen/depth, and occupancy checks, the caller keeps
 the ordinary surface or free placement result.
 
+### New hinges and balls
+
+A new piece hangs at the mouse by its origin, so its half of a hinge is far from the other
+one. If nothing else connects the piece, `GetJointPlacement()` looks for a hinge or
+ball under the mouse that isn't hidden, and `FindSeats()` finds the place for it, as for the MCP
+tool `attach`. Any other connection of the piece is more important, so this never changes where studs,
+pins, axles and clips snap to.
+
 ## Placement without a mouse
 
 `lcConnectionPlacement`, in the same file as `lcConnectionSeating`, finds the places

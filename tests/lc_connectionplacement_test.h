@@ -15,6 +15,7 @@ private slots:
 	void PlacementDrag_data();
 	void PlacementDrag();
 	void PlacementPinInTwoParts();
+	void PlacementInsertJoint();
 	void SeatPairs_data();
 	void SeatPairs();
 	void SeatOrder();

@@ -103,7 +103,7 @@ properties and arguments, and `UPPER_CASE` for constants.
   when present. Each `Model` exposes its own pieces, cameras and lights.
 - Return `None` for an unsaved path or missing active model. Keep the main
   model distinct from the active model. Exclude temporary view cameras.
-- Return tuples of handles in model order. Membership is a snapshot. Properties
+- Scene collections are live. Iteration snapshots handles in model order. Properties
   read live values at the model's current step. A submodel reference is one
   piece in its parent. Do not recursively flatten instances.
 - Use Python strings, LDraw color codes, RGB float triples, and model-local
@@ -283,37 +283,12 @@ Use nested `StrEnum` classes for `Camera.Projection`, `Light.Type` and
 Light settings use the Properties panel's in-place edits, so changing
 `Light.type` preserves the existing handle. Lights share the piece transform API.
 
-Task 09 adds these methods to `Model`. Creation returns a live handle to
-a model-owned piece. Use the same undo rules for creation, removal and transforms.
-
-```python
-def add_piece(
-    self,
-    part_id: str,
-    *,
-    color: int = 16,
-    position: Vector3 = (0, 0, 0),
-    rotation: Matrix3 | None = None,
-    step: int | None = None,
-) -> Piece: ...
-
-def add_submodel(
-    self,
-    model: Model,
-    *,
-    color: int = 16,
-    position: Vector3 = (0, 0, 0),
-    rotation: Matrix3 | None = None,
-    step: int | None = None,
-) -> Piece: ...
-
-def remove_piece(self, piece: Piece) -> None: ...
-```
-
-`Vector3` is a model-local triple in LDraw units. `Matrix3` is a 3×3
-rotation matrix. The defaults use LDraw color 16, identity rotation and
-the model's current step as the first visible step. A submodel reference
-must target a model in the same file and must not create a cycle.
+The [scene collections](python-file-model.md#adding-and-removing-objects)
+provide `add()`, `remove()` and `clear()`. A collection stays live while
+iterators and slices capture handles in native order. Each change participates
+in the owning model's undo history and edit group. Use `model.pieces.add(child)`
+for a reference to another model in the same file. Reject cycles and preserve
+selection and focus on surviving objects.
 
 ## Multiple files and one window (07A–07C)
 

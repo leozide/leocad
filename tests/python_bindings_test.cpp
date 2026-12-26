@@ -4,6 +4,7 @@
 #include "lc_library.h"
 #include "lc_model.h"
 #include "lc_modelhistory.h"
+#include "lc_view.h"
 #include "lc_modellistdialog.h"
 #include "camera.h"
 #include "light.h"
@@ -276,6 +277,120 @@ static bool lcPythonTestPieceHistory(lcModel& Model, const std::function<bool(co
 	Model.UndoAction();
 
 	return Model.GetCurrentHistoryRevision() == Initial && Run("assert not main.selection and not document.modified");
+}
+
+static bool lcPythonTestCollectionHistory(lcModel& Model, const std::function<bool(const QString&)>& Run, bool Gui)
+{
+	const quint64 Original = Model.GetCurrentHistoryHeadRevision();
+
+	// Collection changes may join a Python batch, but must leave an interactive edit alone.
+	if (!Model.BeginEdit())
+		return false;
+
+	const bool Rejected = Run("with check.assertRaises(DocumentError): main.pieces.add('3002.dat')\n"
+	                          "with check.assertRaises(DocumentError): main.pieces.remove(main.pieces[0])\n"
+	                          "with check.assertRaises(DocumentError): main.pieces.clear()");
+	Model.CancelEdit();
+
+	if (!Rejected || Model.GetCurrentHistoryHeadRevision() != Original)
+		return false;
+
+	if (!Run("added = main.pieces.add('3002.dat', color=14, position=(4, 5, 6), rotation=(0, 90, 0), step_hide=3)"))
+		return false;
+
+	Model.UndoAction();
+
+	if (Model.GetCurrentHistoryHeadRevision() != Original || !Run("check_stale(added); assert len(main.pieces) == 3"))
+		return false;
+
+	Model.RedoAction();
+
+	if (!Run("added = main.pieces[-1]; assert added.color == 14 and added.position == (4, 5, 6) and added.step_hide == 3"))
+		return false;
+
+	const quint64 BeforeGroup = Model.GetCurrentHistoryHeadRevision();
+
+	if (!Run("with main.edit('Add camera and lights'):\n"
+	         "    view = main.cameras.add(position=(100, -200, 100), target=(0, 0, 0))\n"
+	         "    fill = main.lights.add(Light.Type.SPOT, position=(80, 0, 20))\n"
+	         "    key = main.lights.add(Light.Type.DIRECTIONAL, position=(10, 0, 20))\n"
+	         "    main.set_selection([added, fill], focus=view)"))
+		return false;
+
+	Model.UndoAction();
+
+	if (Model.GetCurrentHistoryHeadRevision() != BeforeGroup || !Run("check_stale(view, fill, key); assert not main.selection"))
+		return false;
+
+	Model.RedoAction();
+
+	if (!Run("view, = main.cameras; fill, key = main.lights; assert main.focus == view and added.selected and fill.selected"))
+		return false;
+
+	lcView* ActiveView = Gui ? gMainWindow->GetActiveView() : nullptr;
+	lcCamera* Camera = Model.GetCameras().front().get();
+
+	if (Gui && (!ActiveView || ActiveView->GetActiveModel() != &Model))
+		return false;
+
+	if (ActiveView)
+		ActiveView->SetCamera(Camera, false);
+
+	const lcVector3 Eye = Camera->GetPositionAtStep(Model.GetCurrentStep());
+	const lcVector3 Target = Camera->GetTargetPositionAtStep(Model.GetCurrentStep());
+
+	if (!Run("main.cameras.remove(view); check_stale(view); assert main.focus is None and added.selected and fill.selected"))
+		return false;
+
+	if (ActiveView && (!ActiveView->GetCamera()->IsSimple() || ActiveView->GetCamera()->GetPositionAtStep(1) != Eye ||
+	                   ActiveView->GetCamera()->GetTargetPositionAtStep(1) != Target))
+		return false;
+
+	Model.UndoAction();
+
+	if (!Run("check_stale(view); assert main.focus == main.cameras[0] and added.selected and fill.selected"))
+		return false;
+
+	const quint64 BeforeClear = Model.GetCurrentHistoryHeadRevision();
+
+	if (!Run("main.lights.clear(); check_stale(fill, key); assert not main.lights and main.focus == main.cameras[0]"))
+		return false;
+
+	Model.UndoAction();
+
+	if (Model.GetCurrentHistoryHeadRevision() != BeforeClear ||
+	    !Run("check_stale(fill, key); assert len(main.lights) == 2 and main.lights[0].selected and not main.lights[1].selected"))
+		return false;
+
+	Model.RedoAction();
+
+	if (!Run("assert not main.lights; main.lights.clear()"))
+		return false;
+
+	Model.UndoAction();
+
+	// The same selection index can refer to a different object after replacement.
+	if (!Run("with main.edit('Replace lights'):\n"
+	         "    main.lights.clear()\n"
+	         "    main.lights.add(Light.Type.POINT, position=(0, 0, 0)).selected = True\n"
+	         "    main.lights.add(Light.Type.AREA, position=(0, 0, 0))"))
+		return false;
+
+	Model.UndoAction();
+
+	if (!Run("assert main.lights[0].type == Light.Type.SPOT and main.lights[0].selected"))
+		return false;
+
+	Model.RedoAction();
+
+	if (!Run("assert main.lights[0].type == Light.Type.POINT and main.lights[0].selected"))
+		return false;
+
+	Model.UndoAction();
+	Model.UndoAction();
+	Model.UndoAction();
+
+	return Model.GetCurrentHistoryHeadRevision() == Original && Run("assert not main.selection and not document.modified");
 }
 
 static bool lcPythonTestEdits(lcApplication& Application, Project& File, const std::function<bool(const QString&)>& Run)
@@ -626,7 +741,7 @@ static bool lcPythonTestBindings(lcApplication& Application, const QString& Libr
 	const lcModel& Inactive = *File.GetModels()[1];
 	const lcStep CurrentStep = Inactive.GetCurrentStep();
 	const lcVector3 LightPosition = Inactive.GetLights().front()->GetPosition();
-	if (!Run(QStringLiteral("check_scene(); check_model_writes(); check_piece_writes(); check_camera_writes(); check_light_writes()")) || !Run(QStringLiteral("check_selection_api()")) ||
+	if (!Run(QStringLiteral("check_scene(); check_model_writes(); check_piece_writes(); check_camera_writes(); check_light_writes()")) || !Run(QStringLiteral("check_collections()")) || !Run(QStringLiteral("check_selection_api()")) ||
 	    !Run(QStringLiteral("check_add_keys()")) || !lcPythonTestInventory(Runtime, File) ||
 	    Inactive.GetCurrentStep() != CurrentStep || Inactive.GetLights().front()->GetPosition().x != LightPosition.x)
 		return false;
@@ -645,7 +760,8 @@ static bool lcPythonTestBindings(lcApplication& Application, const QString& Libr
 		Application.SetAddKeys(false);
 	}
 
-	if (!lcPythonTestPieceHistory(*File.GetMainModel(), Run) || !lcPythonTestEdits(Application, File, Run) || Questions || FileDialogs)
+	if (!lcPythonTestCollectionHistory(*File.GetMainModel(), Run, Gui) || !lcPythonTestPieceHistory(*File.GetMainModel(), Run) ||
+	    !lcPythonTestEdits(Application, File, Run) || Questions || FileDialogs)
 		return false;
 
 	const lcPythonRuntime::ExecutionResult Abandoned = Runtime.Execute(
@@ -679,7 +795,7 @@ static bool lcPythonTestBindings(lcApplication& Application, const QString& Libr
 	const quint64 BeforeSelection = File.GetActiveModel()->GetCurrentHistoryHeadRevision();
 
 	if (!SelectLights.open(QIODevice::ReadOnly) || !Run(QString::fromUtf8(SelectLights.readAll())) ||
-	    !Run("assert tuple(child.selection) == child.lights and child.focus == light"))
+	    !Run("assert tuple(child.selection) == tuple(child.lights) and child.focus == light"))
 		return false;
 
 	File.GetActiveModel()->UndoAction();

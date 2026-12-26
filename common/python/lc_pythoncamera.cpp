@@ -1,5 +1,5 @@
 #include "lc_global.h"
-#include "lc_pythonobjecthandle.h"
+#include "lc_pythoncollection.h"
 #include "lc_modelhistory.h"
 #include "camera.h"
 
@@ -54,11 +54,10 @@ static float lcPythonCameraGetFovDegrees(const lcPythonCamera& Self)
 }
 
 template<lcObjectPropertyId Property>
-static void lcPythonCameraSetFloat(const lcPythonCamera& Self, pybind11::handle Value)
+static float lcPythonCameraReadFloat(pybind11::handle Value)
 {
 	lcPythonRuntime::CheckApi();
 	const float Number = lcPythonReadFloat(Value);
-	auto [Model, Camera] = Self.GetWithModel();
 
 	if (Property == lcObjectPropertyId::CameraFOV && (Number < lcCamera::MinFOV || Number > lcCamera::MaxFOV))
 		throw pybind11::value_error("Field of view must be between 0.1 and 179.9 degrees.");
@@ -66,7 +65,23 @@ static void lcPythonCameraSetFloat(const lcPythonCamera& Self, pybind11::handle 
 	if (Property != lcObjectPropertyId::CameraFOV && Number < lcCamera::MinClipDistance)
 		throw pybind11::value_error("Clipping distances must be at least 0.1.");
 
+	return Number;
+}
+
+template<lcObjectPropertyId Property>
+static void lcPythonCameraSetFloat(const lcPythonCamera& Self, pybind11::handle Value)
+{
+	const float Number = lcPythonCameraReadFloat<Property>(Value);
+	auto [Model, Camera] = Self.GetWithModel();
 	lcPythonDocumentResult(Model.SetObjectsProperty({ &Camera }, Property, Number, lcModelHistoryEditMerge::None));
+}
+
+static lcCameraProjection lcPythonCameraReadProjection(const pybind11::object& Projection, pybind11::handle Value)
+{
+	if (!pybind11::type::of(Value).is(Projection))
+		throw pybind11::type_error("Expected a Camera.Projection member.");
+
+	return Value.is(Projection.attr("ORTHOGRAPHIC")) ? lcCameraProjection::Orthographic : lcCameraProjection::Perspective;
 }
 
 void lcPythonRegisterCamera(pybind11::module_& Module)
@@ -101,10 +116,43 @@ void lcPythonRegisterCamera(pybind11::module_& Module)
 		{
 			auto [Model, Camera] = Self.GetWithModel();
 
-			if (!pybind11::type::of(Value).is(Projection))
-				throw pybind11::type_error("Expected a Camera.Projection member.");
-
-			const lcCameraProjection Mode = Value.is(Projection.attr("ORTHOGRAPHIC")) ? lcCameraProjection::Orthographic : lcCameraProjection::Perspective;
+			const lcCameraProjection Mode = lcPythonCameraReadProjection(Projection, Value);
 			lcPythonDocumentResult(Model.SetObjectsProperty({ &Camera }, lcObjectPropertyId::CameraProjection, static_cast<int>(Mode), lcModelHistoryEditMerge::None));
 		}, "Assign Camera.Projection.PERSPECTIVE or Camera.Projection.ORTHOGRAPHIC.");
+
+	lcPythonCameraCollection::Register(Module, "CameraCollection", "Live model cameras in insertion order.", "camera")
+		.def("add", [Projection](const lcPythonCameraCollection& Self, pybind11::handle Position, pybind11::handle Target,
+		                         pybind11::handle Up, pybind11::handle Name, pybind11::handle Mode, pybind11::handle Fov)
+		{
+			lcPythonRuntime::CheckApi();
+			const lcVector3 Eye = lcPythonReadVector<lcVector3>(Position, 3);
+			const lcVector3 Aim = lcPythonReadVector<lcVector3>(Target, 3);
+			lcVector3 UpVector = lcPythonReadVector<lcVector3>(Up, 3);
+			const lcCameraProjection CameraMode = lcPythonCameraReadProjection(Projection, Mode);
+			const float Degrees = lcPythonCameraReadFloat<lcObjectPropertyId::CameraFOV>(Fov);
+			lcModel& Model = Self.Model.Get();
+			std::unique_ptr<lcCamera> Camera = std::make_unique<lcCamera>(false);
+
+			if (!Name.is_none())
+			{
+				const QString Text = lcPythonEditText(Name);
+				lcPythonCheckUniqueName(Model.GetCameras(), *Camera, Text);
+				Camera->SetName(Text);
+			}
+
+			if (UpVector.LengthSquared() > 0.0f && std::isfinite(UpVector.LengthSquared()))
+				UpVector.Normalize();
+
+			const lcStep Step = Model.GetCurrentStep();
+			Camera->SetPosition(Eye, Step, false);
+			Camera->SetTargetPosition(Aim, Step, false);
+			Camera->SetUpVector(UpVector, Step, false);
+			Camera->SetProjection(CameraMode);
+			Camera->SetFOV(Degrees);
+			Camera->UpdatePosition(Step);
+			return Self.Insert(std::move(Camera), &lcModel::AddCamera, lcModel::tr("Add Camera"));
+		}, pybind11::kw_only(), pybind11::arg("position"), pybind11::arg("target"), pybind11::arg("up") = pybind11::make_tuple(0, 0, 1),
+		   pybind11::arg("name") = pybind11::none(), pybind11::arg_v("projection", Projection.attr("PERSPECTIVE"), "Camera.Projection.PERSPECTIVE"),
+		   pybind11::arg("fov_degrees") = lcCamera::DefaultFOV,
+		   "Create a model camera with model-local position and target. Omitting the name generates a unique camera name.");
 }

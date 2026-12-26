@@ -4,7 +4,7 @@ The built-in `leocad` module lets a script keep several documents open.
 One file is displayed in the window. Its tabs select models within that
 file. Background files stay outside the window. File operations and Python
 code run on the application thread. You can rename models, change steps,
-and edit piece, camera and light properties.
+and add, edit or remove pieces, cameras and lights.
 
 ## Editor setup and runtime help
 
@@ -187,8 +187,8 @@ the highest accepted step is the greater of 100,000 and the last model step.
 
 ## Scene objects
 
-`model.pieces`, `model.cameras` and `model.lights` return tuples in native
-model order. They include hidden objects and pieces from other steps.
+`model.pieces`, `model.cameras` and `model.lights` are live collections.
+They include hidden objects and pieces from other steps.
 Cameras belong to the model. Temporary view cameras are excluded. A
 submodel reference is one piece in the parent. Inspect the child model
 separately to list its contents.
@@ -245,6 +245,54 @@ step. Steps before the first key use that key's value. Reading properties
 leaves the renderer's cached step and the window selection unchanged.
 
 ## Editing a model
+
+### Adding and removing objects
+
+Use `add()`, `remove()` and `clear()` on the owning collection. Each
+successful change is one undo entry. Group several changes with `model.edit()`.
+Adding an object returns a live handle and leaves the selection alone.
+
+```python
+from leocad import Camera, Light
+
+with model.edit("Set up scene"):
+    brick = model.pieces.add("3001.dat", color=4, position=(0, 0, 24),
+                             rotation=(0, 0, 90), step_show=2)
+    camera = model.cameras.add(position=(100, -200, 100), target=(0, 0, 0),
+                               projection=Camera.Projection.ORTHOGRAPHIC)
+    light = model.lights.add(Light.Type.SPOT, position=(100, 0, 200))
+```
+
+Pass a library identifier or a model handle to `model.pieces.add()`.
+For example, `parent.pieces.add(child)` places a submodel instance. Both
+models must belong to the same file and the reference cannot create a
+cycle. Removing an instance leaves the referenced model intact.
+
+Pieces follow `step_show` order. New pieces go after others with the same
+show step, which defaults to the owning model's current step. Adding a piece
+does not move the timeline. Rotations use XYZ degrees. Cameras and lights
+follow insertion order and get unique names when `name` is omitted.
+
+A collection reflects changes immediately. Use `len()`, `in`, indexing or
+negative indexing to inspect it. Slices return tuples. Each iterator captures
+the handles in order when iteration begins, so removing or reordering pieces
+will not skip or repeat other placements.
+
+```python
+parts = model.pieces
+with model.edit("Remove red bricks"):
+    for piece in parts:
+        if piece.color == 4:
+            parts.remove(piece)
+print(len(parts))
+```
+
+The collection properties are read-only. Item assignment, explicit insertion
+indices and sorting are unsupported. `remove()` accepts a handle from the
+same collection. `clear()` removes every member of that collection. Both
+preserve unrelated selection and focus. A view using a removed camera keeps
+its pose in a temporary camera. Removal invalidates handles immediately.
+After undo or rollback, get fresh handles from the collection.
 
 ### Piece properties
 
@@ -482,7 +530,7 @@ execution. The following operations raise `leocad.DocumentError`.
 
 ## Keeping handles between commands
 
-The tuple captures membership and order when read. Each handle reads live
+The `file.models` tuple captures membership and order when read. Each handle reads live
 properties. Renaming a model changes its name in an old tuple. Reordering
 models only changes the order of a newly requested tuple.
 
@@ -566,7 +614,7 @@ An optional external check is
 
 Write help text at registration, including a description for each overload.
 Keep constant descriptions at the end of the module docstring, one line
-starting with each constant's name. Use typed pybind11 tuples for collections,
+starting with each constant's name. Use typed pybind11 tuples for slices,
 vectors and matrices. The exporter reads the registered signatures and
 property getters' metadata without invoking the getters. It refines the
 generic path parameters, context and equality protocols, light kinds and

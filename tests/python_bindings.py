@@ -80,7 +80,7 @@ def check_untitled():
     assert isinstance(original, Model)
     assert original == untitled.main_model == untitled.active_model
     assert original.current_step == 1
-    assert original.pieces == original.cameras == original.lights == ()
+    assert not original.pieces and not original.cameras and not original.lights
     with check.assertRaises(AttributeError):
         untitled.path = "other.ldr"
     with File() as fresh:
@@ -147,8 +147,8 @@ def check_scene():
         (0, 0, 1, 0),
         (10, 20, 30, 1),
     )
-    assert main.cameras == main.lights == ()
-    pieces = child.pieces
+    assert not main.cameras and not main.lights
+    pieces = tuple(child.pieces)
     (camera,) = child.cameras
     (light,) = child.lights
     (removed_piece,) = removed.pieces
@@ -159,7 +159,7 @@ def check_scene():
     assert isinstance(light, Light) and light.type is Light.Type.SPOT
     assert light.name == "Key light"
     for collection in (child.pieces, child.cameras, child.lights):
-        assert isinstance(collection, tuple)
+        assert collection[:] == tuple(collection)
     assert not hasattr(pieces[0], "id")
     assert not hasattr(light, "direction")
     check_worker(
@@ -215,6 +215,135 @@ def check_model_writes():
             assert reopened.main_model.pieces[-1].part_id == "Roue arrière.ldr"
     assert get_current_file() == document and not document.modified
     assert main.pieces[-1].part_id == child.name == "B.ldr"
+
+
+def check_collections():
+    with File(document.path) as file:
+        parent, model, other = file.models
+        parts, cams, lamps = model.pieces, model.cameras, model.lights
+        first, second = parts
+        for collection, cls in ((parts, leocad.PieceCollection), (cams, leocad.CameraCollection),
+                                (lamps, leocad.LightCollection)):
+            assert isinstance(collection, cls)
+            assert collection[-1] in collection and None not in collection
+            assert collection[::-1] == tuple(collection)[::-1]
+            with check.assertRaises(IndexError):
+                _ = collection[len(collection)]
+            with check.assertRaises(IndexError):
+                _ = collection[-len(collection) - 1]
+            with check.assertRaises(TypeError):
+                collection[0] = collection[0]
+            with check.assertRaises(ValueError):
+                _ = collection[::0]
+        with check.assertRaises(AttributeError):
+            model.pieces = []
+        check_worker(lambda: len(parts), lambda: cams[0], lambda: lamps.clear(),
+                     lambda: parts.add("3001.dat"), lambda: parts.remove(first))
+        for invalid in (
+            lambda: parts.add("missing-brick.dat"), lambda: parts.add(parent),
+            lambda: parts.add(model), lambda: parts.add(child), lambda: parts.add("3001.dat", step_show=0),
+            lambda: parts.add("3001.dat", step_hide=1), lambda: parts.add("3001.dat", color=-1),
+            lambda: parts.add("3001.dat", rotation=(0, 0, float("nan"))),
+            lambda: cams.add(position=(0, 0, 0), target=(1, 2, 3), name=cams[0].name),
+            lambda: cams.add(position=(0, 0, 0), target=(1, 2, 3), fov_degrees=180),
+            lambda: lamps.add(Light.Type.SPOT, position=(1, 2, 3), color=(0, 2, 1)),
+            lambda: lamps.add(Light.Type.AREA, position=(1, 2, 3), name='Bad"Name'),
+            lambda: parts.remove(parent.pieces[0]), lambda: lamps.remove(light), lambda: cams.remove(camera),
+        ):
+            with check.assertRaises(ValueError):
+                invalid()
+        for invalid in (lambda: lamps.add("spot", position=(0, 0, 0)), lambda: cams.remove(first),
+                        lambda: cams.add(position=(0, 0, 0), target=(1, 2, 3), projection="perspective"),
+                        lambda: parts.add("3001.dat", step_show=True)):
+            with check.assertRaises(TypeError):
+                invalid()
+        assert not file.modified and parts[:] == (first, second)
+        model.current_step = 3
+        model.set_selection([first, cams[0], lamps[0]], focus=cams[0])
+        previous = tuple(model.selection)
+        iterator = iter(parts)
+        with model.edit("Populate scene"):
+            a = parts.add("3001.dat", color=4, position=(1, 2, 3), rotation=(0, 0, 90), step_hide=7)
+            b = parts.add("3002.dat", step_show=1)
+            c = parts.add(other, step_show=3)
+            cam = cams.add(position=(100, -100, 20), target=(1, 2, 3), name="Test camera",
+                           projection=Camera.Projection.ORTHOGRAPHIC, fov_degrees=45)
+            lamp = lamps.add(Light.Type.AREA, position=(0, 10, 20), rotation=(90, 0, 0),
+                             color=(0.5, 1, 0.25), name="Test light")
+        assert file.modified and tuple(iterator) == (first, second)
+        assert tuple(model.selection) == previous and model.focus == cams[0]
+        assert parts[-3:] == (b, a, c) and model.current_step == 3 and b.color == 16
+        assert (a.step_show, a.step_hide, a.rotation) == (3, 7, (0, 0, 90))
+        assert c.part_id == other.name and c in parts and c not in parent.pieces
+        assert cam == cams[-1] and lamp == lamps[-1]
+        assert file.save_as(Path(document.path).with_name("collections.mpd"))
+        with File(file.path) as copy:
+            saved = copy.models[1]
+            brick, instance = saved.pieces[-2:]
+            assert (brick.color, brick.step_show, brick.step_hide) == (4, 3, 7)
+            assert brick.transform == a.transform and instance.part_id == other.name
+            view, source = saved.cameras[-1], saved.lights[-1]
+            assert view.name == cam.name and view.position == cam.position and view.target == cam.target
+            assert view.projection is cam.projection and view.fov_degrees == 45
+            assert source.name == lamp.name and source.type is lamp.type
+            assert source.transform == lamp.transform and source.color == lamp.color
+
+        with check.assertRaises(ValueError):
+            with model.edit("Cancel"):
+                cams.clear()
+                lamps.clear()
+                parts.remove(first)
+                extra = parts.add("3001.dat")
+                parts.add(parent)
+        check_stale(*previous, extra)
+        assert len(cams) == len(lamps) == 2 and model.focus == cams[0]
+        assert selected_indices(model) == ([0], [0], [0]) and not file.modified
+        assert a in parts and second in parts and first not in parts
+        with check.assertRaises(InvalidHandleError):
+            parts.remove(first)
+        parts.remove(c)
+        assert other in file.models and other.pieces[0].part_id == "3004.dat"
+        check_stale(c)
+        for item in parts:
+            parts.remove(item)
+        assert not parts and len(cams) == len(lamps) == 2
+        assert model.focus == cams[0]
+        cams.clear()
+        lamps.clear()
+        assert not cams and not lamps and model.focus is None
+        assert file.save_as(Path(document.path).with_name("emptied.mpd"))
+        with File(file.path) as copy:
+            saved = copy.models[1]
+            assert not saved.pieces and not saved.cameras and not saved.lights
+
+        with check.assertRaises(ValueError):
+            with parent.edit("Temporarily remove submodel"):
+                parent.pieces.remove(parent.pieces[-1])
+                parts.add(parent)
+        assert parent.pieces[-1].part_id == model.name
+    for collection in (parts, cams, lamps):
+        with check.assertRaises(InvalidHandleError):
+            len(collection)
+
+    with File() as file:
+        model = file.main_model
+        model.pieces.clear()
+        assert not file.modified
+        a = model.pieces.add("3001.dat", step_show=3)
+        b = model.pieces.add("3002.dat", step_show=1)
+        c = model.pieces.add("3003.dat", step_show=3)
+        assert model.pieces[:] == (b, a, c)
+        a.step_show = 1
+        assert model.pieces[:] == (b, a, c)
+        cam = model.cameras.add(position=(10, 20, 30), target=(0, 0, 0))
+        lamp = model.lights.add(Light.Type.SPOT, position=(1, 2, 3))
+        assert cam.name and cam.projection is Camera.Projection.PERSPECTIVE and cam.fov_degrees == 30
+        assert lamp.name and lamp.color == (1, 1, 1) and lamp.rotation == (0, 0, 0)
+
+
+def selected_indices(model):
+    return tuple([i for i, obj in enumerate(items) if obj.selected]
+                 for items in (model.pieces, model.cameras, model.lights))
 
 
 def check_light_writes():
@@ -430,10 +559,10 @@ def check_piece_writes():
                 part.rotation = tuple(angle - 360 for angle in part.rotation)
                 assert part.rotation_matrix == basis
                 part.step_show = 3
-                assert model.pieces == (second, part)
+                assert tuple(model.pieces) == (second, part)
                 second.focused = True
                 raise RuntimeError()
-        assert model.pieces == (part, second) and model.focus == part
+        assert tuple(model.pieces) == (part, second) and model.focus == part
         assert tuple(model.selection) == (part,)
         assert part.part_id == "3002.dat" and part.transform == original
         assert part.step_show == 1 and not file.modified
@@ -930,7 +1059,7 @@ def check_background_edits():
 
 def check_step(step):
     assert child.current_step == step
-    assert pieces == child.pieces
+    assert pieces == tuple(child.pieces)
     assert camera == child.cameras[0] and light == child.lights[0]
     x = 10 if step == 1 else 30
     assert pieces[0].position == (x, 0, 0)
@@ -961,8 +1090,8 @@ def check_stale(*objects):
 
 
 def check_deleted():
-    assert child.pieces == (pieces[1],)
-    assert child.cameras == child.lights == ()
+    assert tuple(child.pieces) == (pieces[1],)
+    assert not child.cameras and not child.lights
     check_stale(pieces[0], camera, light)
 
 
@@ -1101,7 +1230,7 @@ def check_background():
     assert empty != document and empty != File()
     assert empty.path is None and not empty.modified
     assert empty.models == (empty.main_model,) == (empty.active_model,)
-    assert empty.main_model.pieces == ()
+    assert not empty.main_model.pieces
     with check.assertRaises(TypeError):
         File.open(source)
     with check.assertRaises(TypeError):

@@ -307,8 +307,15 @@ public:
 	void LoadEditHistoryState(const lcModelHistoryEditState& HistoryState);
 	void LoadModelPropertiesState(const lcModelProperties& ModelProperties);
 
-	lcPiece* AddPiece(lcPieceData* PieceData, quint32 Section);
-	void AddPiece(std::unique_ptr<lcPiece> Piece, size_t PieceIndex);
+	// Place and focus a piece using the current UI settings and record the action.
+	lcPiece* AddPieceAction(lcPieceData* PieceData, quint32 Section);
+
+	// Take ownership without starting an edit or changing selection. Pieces follow
+	// existing pieces at the same step. Cameras and lights get unique names.
+	void AddPiece(std::unique_ptr<lcPiece> Piece);
+	void AddCamera(std::unique_ptr<lcCamera> Camera);
+	void AddLight(std::unique_ptr<lcLight> Light);
+	bool RemoveObjects(const std::function<bool(const lcObject&)>& Matches);
 	void DeleteSelectedObjects();
 	void ResetSelectedPiecesPivotPoint();
 	void RemoveSelectedObjectsKeyFrames();
@@ -550,7 +557,8 @@ private:
 	bool RemoveSelectedObjects();
 	void RemoveCameraFromViews(lcCamera* Camera);
 
-	size_t AddPiece(lcPiece* Piece);
+	// Preserve an exact position within a step. The caller must maintain step order.
+	void InsertPieceAt(std::unique_ptr<lcPiece> Piece, size_t PieceIndex);
 	void InsertStep(lcStep Step);
 
 	lcPOVRayOptions mPOVRayOptions;
@@ -585,7 +593,7 @@ private:
 		lcEditMode Mode = lcEditMode::Interactive;
 		std::optional<bool> AddKeysOverride;
 		lcObjectPropertyId ActiveProperty = lcObjectPropertyId::Count;
-		bool PieceIdChanged = false;
+		bool PiecesChanged = false;
 	};
 
 	std::optional<PendingEdit> mEdit;

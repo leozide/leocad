@@ -86,6 +86,8 @@ def methods(members, indent):
                 if len(member["overloads"]) > 1:
                     yield indent + "@overload"
                 signature = variant["signature"]
+                for alias, expanded in ALIASES.items():
+                    signature = signature.replace(expanded, alias)
                 if len(indent + signature) > 83:
                     # Wrap at parameter boundaries, never inside tuple annotations.
                     prefix, tail = signature.split("(", 1)
@@ -102,9 +104,9 @@ def methods(members, indent):
 def split_parameters(params):
     start = depth = 0
     for index, char in enumerate(params):
-        if char == "[":
+        if char in "[(":
             depth += 1
-        elif char == "]":
+        elif char in "])":
             depth -= 1
         elif char == "," and not depth:
             yield params[start:index].strip()

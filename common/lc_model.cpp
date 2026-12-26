@@ -346,7 +346,7 @@ bool lcModel::IncludesModel(const lcModel* Model) const
 
 		// Another model can commit while this edit is open. Rollback must still be able
 		// to restore every original submodel reference without creating a cycle.
-		if (Current->IsBatchEditActive() && Current->mEdit->PieceIdChanged)
+		if (Current->IsBatchEditActive() && Current->mEdit->PiecesChanged)
 		{
 			for (const lcPieceHistoryState& State : Current->mEdit->History->GetStartPieces())
 				if (Visit(Current->FindHistorySubmodel(State)))
@@ -823,9 +823,9 @@ void lcModel::SaveLDraw(QTextStream& Stream, bool SelectedOnly, lcStep LastStep,
 
 void lcModel::LoadLDraw(QIODevice& Device, Project* Project)
 {
-	lcPiece* Piece = nullptr;
-	lcCamera* Camera = nullptr;
-	lcLight* Light = nullptr;
+	std::unique_ptr<lcPiece> Piece;
+	std::unique_ptr<lcCamera> Camera;
+	std::unique_ptr<lcLight> Light;
 	std::vector<lcGroup*> CurrentGroups;
 	std::vector<lcPieceControlPoint> ControlPoints;
 	int CurrentStep = 1;
@@ -882,8 +882,7 @@ void lcModel::LoadLDraw(QIODevice& Device, Project* Project)
 
 			if (Token == QLatin1String("STEP"))
 			{
-				delete Piece;
-				Piece = nullptr;
+				Piece.reset();
 				CurrentStep++;
 				mFileLines.append(OriginalLine);
 				continue;
@@ -937,33 +936,25 @@ void lcModel::LoadLDraw(QIODevice& Device, Project* Project)
 			else if (Token == QLatin1String("PIECE"))
 			{
 				if (!Piece)
-					Piece = new lcPiece(nullptr);
+					Piece = std::make_unique<lcPiece>(nullptr);
 
 				Piece->ParseLDrawLine(LineStream);
 			}
 			else if (Token == QLatin1String("CAMERA"))
 			{
 				if (!Camera)
-					Camera = new lcCamera(false);
+					Camera = std::make_unique<lcCamera>(false);
 
 				if (Camera->ParseLDrawLine(LineStream))
-				{
-					Camera->CreateName(mCameras);
-					mCameras.emplace_back(Camera);
-					Camera = nullptr;
-				}
+					AddCamera(std::move(Camera));
 			}
 			else if (Token == QLatin1String("LIGHT"))
 			{
 				if (!Light)
-					Light = new lcLight(lcVector3(0.0f, 0.0f, 0.0f), lcLightType::Point);
+					Light = std::make_unique<lcLight>(lcVector3(0.0f, 0.0f, 0.0f), lcLightType::Point);
 
 				if (Light->ParseLDrawLine(LineStream))
-				{
-					Light->CreateName(mLights);
-					mLights.emplace_back(Light);
-					Light = nullptr;
-				}
+					AddLight(std::move(Light));
 			}
 			else if (Token == QLatin1String("POV_RAY"))
 			{
@@ -1044,7 +1035,7 @@ void lcModel::LoadLDraw(QIODevice& Device, Project* Project)
 			else
 			{
 				if (!Piece)
-					Piece = new lcPiece(nullptr);
+					Piece = std::make_unique<lcPiece>(nullptr);
 
 				if (!CurrentGroups.empty())
 					Piece->SetGroup(CurrentGroups[CurrentGroups.size() - 1]);
@@ -1066,13 +1057,11 @@ void lcModel::LoadLDraw(QIODevice& Device, Project* Project)
 				if (Piece->mPieceData->IsModel() && Piece->mPieceData->GetModel()->IncludesModel(this))
 				{
 					Project->AddLoadWarning(tr("Model '%1': reference to '%2' was ignored because it would create a circular reference.").arg(GetFileName(), PartId));
-					delete Piece;
-					Piece = nullptr;
+					Piece.reset();
 					continue;
 				}
 
-				AddPiece(Piece);
-				Piece = nullptr;
+				AddPiece(std::move(Piece));
 			}
 		}
 		else
@@ -1088,10 +1077,6 @@ void lcModel::LoadLDraw(QIODevice& Device, Project* Project)
 	}
 
 	SetCurrentStep(CurrentStep, false);
-
-	delete Piece;
-	delete Camera;
-	delete Light;
 }
 
 bool lcModel::LoadLDD(const QString& FileData)
@@ -1103,7 +1088,7 @@ bool lcModel::LoadLDD(const QString& FileData)
 		return false;
 
 	for (lcPiece* Piece : Pieces)
-		AddPiece(Piece);
+		AddPiece(std::unique_ptr<lcPiece>(Piece));
 
 	for (const std::vector<lcPiece*>& Group : Groups)
 	{
@@ -1128,11 +1113,11 @@ bool lcModel::LoadInventory(const std::vector<lcSetInventoryItem>& SetInventory)
 
 		while (Quantity--)
 		{
-			lcPiece* Piece = new lcPiece(nullptr);
+			std::unique_ptr<lcPiece> Piece = std::make_unique<lcPiece>(nullptr);
 			Piece->SetPieceData(PieceData, QString(), false, true);
 			Piece->Initialize(lcMatrix44Identity(), 1);
 			Piece->SetColorCode(SetInventoryItem.ColorCode);
-			AddPiece(Piece);
+			AddPiece(std::move(Piece));
 		}
 	}
 
@@ -1192,24 +1177,18 @@ void lcModel::Merge(std::unique_ptr<lcModel> Other)
 	for (std::unique_ptr<lcPiece>& Piece : Other->mPieces)
 	{
 		Piece->SetFileLine(-1);
-		AddPiece(Piece.release());
+		AddPiece(std::move(Piece));
 	}
 
 	Other->mPieces.clear();
 
 	for (std::unique_ptr<lcCamera>& Camera : Other->mCameras)
-	{
-		Camera->CreateName(mCameras);
-		mCameras.emplace_back(std::move(Camera));
-	}
+		AddCamera(std::move(Camera));
 
 	Other->mCameras.clear();
 
 	for (std::unique_ptr<lcLight>& Light : Other->mLights)
-	{
-		Light->CreateName(mLights);
-		mLights.emplace_back(std::move(Light));
-	}
+		AddLight(std::move(Light));
 
 	Other->mLights.clear();
 
@@ -1375,19 +1354,18 @@ void lcModel::DuplicateSelectedPieces()
 		if (!Piece->IsSelected())
 			continue;
 
-		lcPiece* NewPiece = new lcPiece(*Piece);
+		std::unique_ptr<lcPiece> NewPiece = std::make_unique<lcPiece>(*Piece);
 		NewPiece->UpdatePosition(mCurrentStep);
-		NewPieces.emplace_back(NewPiece);
+		NewPieces.emplace_back(NewPiece.get());
 
 		if (Piece->IsFocused())
-			Focus = NewPiece;
+			Focus = NewPiece.get();
+
+		if (lcGroup* Group = Piece->GetGroup())
+			NewPiece->SetGroup(GetNewGroup(Group));
 
 		PieceIndex++;
-		AddPiece(std::unique_ptr<lcPiece>(NewPiece), PieceIndex);
-
-		lcGroup* Group = Piece->GetGroup();
-		if (Group)
-			NewPiece->SetGroup(GetNewGroup(Group));
+		InsertPieceAt(std::move(NewPiece), PieceIndex);
 	}
 
 	SetSelectionAndFocus(NewPieces, Focus, LC_PIECE_SECTION_POSITION, lcSelectionMode::Single);
@@ -2175,11 +2153,11 @@ void lcModel::EndEdit(const QString& Description)
 		}
 	}
 
-	const bool PieceIdChanged = mEdit->PieceIdChanged;
+	const bool PiecesChanged = mEdit->PiecesChanged;
 	mEdit->History->SaveEndState(this);
 	CommitHistory(TakeEditHistory(), Description);
 
-	if (PieceIdChanged && gMainWindow && IsInActiveProject())
+	if (PiecesChanged && gMainWindow && IsInActiveProject())
 		gMainWindow->UpdateInUseCategory();
 }
 
@@ -2878,7 +2856,7 @@ lcMatrix33 lcModel::GetRelativeRotation() const
 	return lcMatrix33Identity();
 }
 
-lcPiece* lcModel::AddPiece(lcPieceData* PieceData, quint32 Section)
+lcPiece* lcModel::AddPieceAction(lcPieceData* PieceData, quint32 Section)
 {
 	if (!PieceData)
 		PieceData = gMainWindow->GetInsertPieceData().Get();
@@ -2919,10 +2897,11 @@ lcPiece* lcModel::AddPiece(lcPieceData* PieceData, quint32 Section)
 
 	auto CreatePiece=[this, &Piece](lcPieceData* NewPieceData, const lcMatrix44& WorldMatrix, int ColorIndex)
 	{
-		Piece = new lcPiece(NewPieceData);
+		std::unique_ptr<lcPiece> NewPiece = std::make_unique<lcPiece>(NewPieceData);
+		Piece = NewPiece.get();
 		Piece->Initialize(WorldMatrix, mCurrentStep);
 		Piece->SetColorIndex(ColorIndex);
-		AddPiece(Piece);
+		AddPiece(std::move(NewPiece));
 	};
 
 	if (!BeginEdit())
@@ -2980,28 +2959,34 @@ lcPiece* lcModel::AddPiece(lcPieceData* PieceData, quint32 Section)
 	return Piece;
 }
 
-void lcModel::AddPiece(std::unique_ptr<lcPiece> Piece, size_t PieceIndex)
+void lcModel::InsertPieceAt(std::unique_ptr<lcPiece> Piece, size_t PieceIndex)
 {
 	mPieces.insert(mPieces.begin() + PieceIndex, std::move(Piece));
 }
 
-size_t lcModel::AddPiece(lcPiece* Piece)
+void lcModel::AddPiece(std::unique_ptr<lcPiece> Piece)
 {
-	size_t PieceIndex;
+	if (mEdit)
+		mEdit->PiecesChanged = true;
 
-	for (PieceIndex = 0; PieceIndex < mPieces.size(); PieceIndex++)
+	const auto Position = std::upper_bound(mPieces.begin(), mPieces.end(), Piece->GetStepShow(), [](lcStep Step, const std::unique_ptr<lcPiece>& Existing)
 	{
-		if (mPieces[PieceIndex]->GetStepShow() > Piece->GetStepShow())
-		{
-			AddPiece(std::unique_ptr<lcPiece>(Piece), PieceIndex);
+		return Step < Existing->GetStepShow();
+	});
 
-			return PieceIndex;
-		}
-	}
+	mPieces.insert(Position, std::move(Piece));
+}
 
-	AddPiece(std::unique_ptr<lcPiece>(Piece), PieceIndex);
+void lcModel::AddCamera(std::unique_ptr<lcCamera> Camera)
+{
+	Camera->CreateName(mCameras);
+	mCameras.emplace_back(std::move(Camera));
+}
 
-	return PieceIndex;
+void lcModel::AddLight(std::unique_ptr<lcLight> Light)
+{
+	Light->CreateName(mLights);
+	mLights.emplace_back(std::move(Light));
 }
 
 void lcModel::FocusNextTrainTrack()
@@ -3315,7 +3300,7 @@ void lcModel::ShowSelectedPiecesEarlier()
 	if (!BeginEdit())
 		return;
 
-	std::vector<lcPiece*> MovedPieces;
+	std::vector<std::unique_ptr<lcPiece>> MovedPieces;
 
 	for (auto PieceIt = mPieces.begin(); PieceIt != mPieces.end(); )
 	{
@@ -3330,7 +3315,7 @@ void lcModel::ShowSelectedPiecesEarlier()
 				Step--;
 				Piece->SetStepShow(Step);
 
-				MovedPieces.emplace_back(PieceIt->release());
+				MovedPieces.emplace_back(std::move(*PieceIt));
 				PieceIt = mPieces.erase(PieceIt);
 				continue;
 			}
@@ -3346,10 +3331,10 @@ void lcModel::ShowSelectedPiecesEarlier()
 		return;
 	}
 
-	for (lcPiece* Piece : MovedPieces)
+	for (std::unique_ptr<lcPiece>& Piece : MovedPieces)
 	{
 		Piece->SetFileLine(-1);
-		AddPiece(Piece);
+		AddPiece(std::move(Piece));
 	}
 
 	EndEdit(tr("Show Earlier"));
@@ -3360,7 +3345,7 @@ void lcModel::ShowSelectedPiecesLater()
 	if (!BeginEdit())
 		return;
 
-	std::vector<lcPiece*> MovedPieces;
+	std::vector<std::unique_ptr<lcPiece>> MovedPieces;
 
 	for (auto PieceIt = mPieces.begin(); PieceIt != mPieces.end(); )
 	{
@@ -3375,7 +3360,7 @@ void lcModel::ShowSelectedPiecesLater()
 				Step++;
 				Piece->SetStepShow(Step);
 
-				MovedPieces.emplace_back(PieceIt->release());
+				MovedPieces.emplace_back(std::move(*PieceIt));
 				PieceIt = mPieces.erase(PieceIt);
 
 				continue;
@@ -3392,10 +3377,10 @@ void lcModel::ShowSelectedPiecesLater()
 		return;
 	}
 
-	for (lcPiece* Piece : MovedPieces)
+	for (std::unique_ptr<lcPiece>& Piece : MovedPieces)
 	{
 		Piece->SetFileLine(-1);
-		AddPiece(Piece);
+		AddPiece(std::move(Piece));
 	}
 
 	EndEdit(tr("Show Later"));
@@ -3408,7 +3393,7 @@ void lcModel::InsertStepAndMoveSelectedPieces(lcStep Step)
 
 	InsertStep(Step);
 
-	std::vector<lcPiece*> MovedPieces;
+	std::vector<std::unique_ptr<lcPiece>> MovedPieces;
 
 	for (auto PieceIt = mPieces.begin(); PieceIt != mPieces.end(); )
 	{
@@ -3418,7 +3403,7 @@ void lcModel::InsertStepAndMoveSelectedPieces(lcStep Step)
 		{
 			Piece->SetStepShow(Step);
 
-			MovedPieces.emplace_back(PieceIt->release());
+			MovedPieces.emplace_back(std::move(*PieceIt));
 			PieceIt = mPieces.erase(PieceIt);
 
 			continue;
@@ -3427,10 +3412,10 @@ void lcModel::InsertStepAndMoveSelectedPieces(lcStep Step)
 		PieceIt++;
 	}
 
-	for (lcPiece* Piece : MovedPieces)
+	for (std::unique_ptr<lcPiece>& Piece : MovedPieces)
 	{
 		Piece->SetFileLine(-1);
-		AddPiece(Piece);
+		AddPiece(std::move(Piece));
 	}
 
 	EndEdit(tr("Show Pieces"));
@@ -3500,7 +3485,7 @@ void lcModel::MoveSelectionToModel(lcModel* Model)
 	if (!BeginEdit())
 		return;
 
-	std::vector<lcPiece*> Pieces;
+	std::vector<std::unique_ptr<lcPiece>> Pieces;
 	lcPiece* ModelPiece = nullptr;
 	lcStep FirstStep = LC_STEP_MAX;
 	lcVector3 Min(FLT_MAX, FLT_MAX, FLT_MAX), Max(-FLT_MAX, -FLT_MAX, -FLT_MAX);
@@ -3514,17 +3499,17 @@ void lcModel::MoveSelectionToModel(lcModel* Model)
 			// The piece survives the transfer, but handles belong to its original model.
 			Piece->InvalidateHandles();
 			Piece->CompareBoundingBox(Piece->GetWorldMatrix(), Min, Max);
-			mPieces[PieceIndex].release();
+			Pieces.emplace_back(std::move(mPieces[PieceIndex]));
 			mPieces.erase(mPieces.begin() + PieceIndex);
 			Piece->SetGroup(nullptr); // todo: copy groups
-			Pieces.emplace_back(Piece);
 			FirstStep = qMin(FirstStep, Piece->GetStepShow());
 
 			if (!ModelPiece)
 			{
-				ModelPiece = new lcPiece(Model->mPieceData);
-				ModelPiece->SetColorIndex(gDefaultColor);
-				AddPiece(std::unique_ptr<lcPiece>(ModelPiece), PieceIndex);
+				std::unique_ptr<lcPiece> NewPiece = std::make_unique<lcPiece>(Model->mPieceData);
+				NewPiece->SetColorIndex(gDefaultColor);
+				ModelPiece = NewPiece.get();
+				InsertPieceAt(std::move(NewPiece), PieceIndex);
 				PieceIndex++;
 			}
 		}
@@ -3543,7 +3528,7 @@ void lcModel::MoveSelectionToModel(lcModel* Model)
 	{
 		Min = Max = Pieces.front()->GetWorldMatrix().GetTranslation();
 
-		for (const lcPiece* Piece : Pieces)
+		for (const std::unique_ptr<lcPiece>& Piece : Pieces)
 		{
 			const lcVector3 Position = Piece->GetWorldMatrix().GetTranslation();
 			Min = lcMin(Min, Position);
@@ -3554,13 +3539,13 @@ void lcModel::MoveSelectionToModel(lcModel* Model)
 	lcVector3 ModelCenter = Min * 0.5f + Max * 0.5f;
 	ModelCenter.z = Min.z;
 
-	for (lcPiece* Piece : Pieces)
+	for (std::unique_ptr<lcPiece>& Piece : Pieces)
 	{
 		Piece->SetFileLine(-1);
 		Piece->SetStepShow(Piece->GetStepShow() - FirstStep + 1);
 		Piece->MoveSelected(Piece->GetStepShow(), false, -ModelCenter);
 		Piece->UpdatePosition(Model->GetCurrentStep());
-		Model->AddPiece(Piece);
+		Model->AddPiece(std::move(Piece));
 	}
 
 	std::vector<lcModel*> UpdatedModels;
@@ -3603,7 +3588,7 @@ void lcModel::InlineSelectedModels()
 
 		for (const std::unique_ptr<lcPiece>& ModelPiece : Model->mPieces)
 		{
-			lcPiece* NewPiece = new lcPiece(nullptr);
+			std::unique_ptr<lcPiece> NewPiece = std::make_unique<lcPiece>(nullptr);
 
 			// todo: recreate in groups in the current model
 
@@ -3617,8 +3602,8 @@ void lcModel::InlineSelectedModels()
 			NewPiece->SetColorIndex(ColorIndex);
 			NewPiece->UpdatePosition(mCurrentStep);
 
-			NewPieces.emplace_back(NewPiece);
-			AddPiece(std::unique_ptr<lcPiece>(NewPiece), PieceIndex);
+			NewPieces.emplace_back(NewPiece.get());
+			InsertPieceAt(std::move(NewPiece), PieceIndex);
 			PieceIndex++;
 		}
 
@@ -3650,54 +3635,44 @@ void lcModel::RemoveCameraFromViews(lcCamera* Camera)
 
 bool lcModel::RemoveSelectedObjects()
 {
-	bool RemovedPiece = false;
-	bool RemovedCamera = false;
-	bool RemovedLight = false;
+	return RemoveObjects([](const lcObject& Object) { return Object.IsSelected(); });
+}
 
-	for (std::vector<std::unique_ptr<lcPiece>>::iterator PieceIt = mPieces.begin(); PieceIt != mPieces.end(); )
+bool lcModel::RemoveObjects(const std::function<bool(const lcObject&)>& Matches)
+{
+	const auto Remove = [this, &Matches](auto& Objects)
 	{
-		lcPiece* Piece = PieceIt->get();
-
-		if (Piece->IsSelected())
+		const auto First = std::remove_if(Objects.begin(), Objects.end(), [this, &Matches](const auto& Entry)
 		{
-			RemovedPiece = true;
-			PieceIt = mPieces.erase(PieceIt);
-		}
-		else
-			PieceIt++;
+			lcObject* Object = Entry.get();
+
+			if (!Matches(*Object))
+				return false;
+
+			if (Object->IsCamera())
+				RemoveCameraFromViews(static_cast<lcCamera*>(Object));
+
+			return true;
+		});
+
+		const bool Removed = First != Objects.end();
+		Objects.erase(First, Objects.end());
+		return Removed;
+	};
+
+	const bool RemovedPieces = Remove(mPieces);
+	const bool RemovedCameras = Remove(mCameras);
+	const bool RemovedLights = Remove(mLights);
+
+	if (RemovedPieces)
+	{
+		RemoveEmptyGroups();
+
+		if (mEdit)
+			mEdit->PiecesChanged = true;
 	}
 
-	for (std::vector<std::unique_ptr<lcCamera>>::iterator CameraIt = mCameras.begin(); CameraIt != mCameras.end(); )
-	{
-		lcCamera* Camera = CameraIt->get();
-
-		if (Camera->IsSelected())
-		{
-			RemoveCameraFromViews(Camera);
-
-			RemovedCamera = true;
-			CameraIt = mCameras.erase(CameraIt);
-		}
-		else
-			CameraIt++;
-	}
-
-	for (std::vector<std::unique_ptr<lcLight>>::iterator LightIt = mLights.begin(); LightIt != mLights.end(); )
-	{
-		lcLight* Light = LightIt->get();
-
-		if (Light->IsSelected())
-		{
-			RemovedLight = true;
-			LightIt = mLights.erase(LightIt);
-		}
-		else
-			LightIt++;
-	}
-
-	RemoveEmptyGroups();
-
-	return RemovedPiece || RemovedCamera || RemovedLight;
+	return RemovedPieces || RemovedCameras || RemovedLights;
 }
 
 void lcModel::MoveSelectedObjects(const lcVector3& PieceDistance, const lcVector3& ObjectDistance, lcModelTransformFlags Flags, lcModelHistoryEditMerge ModelHistoryEditMerge)
@@ -4092,7 +4067,7 @@ lcResult<void> lcModel::SetPieceStep(lcPiece& Piece, lcObjectPropertyId Property
 		Piece.SetStepShow(Step);
 		std::unique_ptr<lcPiece> Moved = std::move(*It);
 		mPieces.erase(It);
-		AddPiece(Moved.release());
+		AddPiece(std::move(Moved));
 	}
 	else
 		Piece.SetStepHide(Step);
@@ -4160,7 +4135,7 @@ lcResult<void> lcModel::SetObjectTransform(lcCamera& Camera, const lcVector3* Po
 
 void lcModel::SetSelectedPiecesStepShow(lcStep Step)
 {
-	std::vector<lcPiece*> MovedPieces;
+	std::vector<std::unique_ptr<lcPiece>> MovedPieces;
 
 	if (!BeginEdit())
 		return;
@@ -4173,7 +4148,7 @@ void lcModel::SetSelectedPiecesStepShow(lcStep Step)
 		{
 			Piece->SetStepShow(Step);
 
-			MovedPieces.emplace_back(PieceIt->release());
+			MovedPieces.emplace_back(std::move(*PieceIt));
 			PieceIt = mPieces.erase(PieceIt);
 			continue;
 		}
@@ -4188,10 +4163,10 @@ void lcModel::SetSelectedPiecesStepShow(lcStep Step)
 		return;
 	}
 
-	for (lcPiece* Piece : MovedPieces)
+	for (std::unique_ptr<lcPiece>& Piece : MovedPieces)
 	{
 		Piece->SetFileLine(-1);
-		AddPiece(Piece);
+		AddPiece(std::move(Piece));
 	}
 
 	EndEdit(tr("Set Show Step"));
@@ -4300,7 +4275,7 @@ lcResult<void> lcModel::SetObjectsProperty(const std::vector<lcObject*>& Objects
 		SetFocusedObject(ReplacedFocus, LC_PIECE_SECTION_POSITION, lcSelectionMode::Single);
 
 	if (PropertyId == lcObjectPropertyId::PieceId)
-		mEdit->PieceIdChanged = true;
+		mEdit->PiecesChanged = true;
 
 	if (Standalone)
 		EndEdit(lcObject::GetCheckpointString(PropertyId));
@@ -5501,10 +5476,10 @@ void lcModel::EndMouseTool(lcTool Tool, lcView* View, bool Accept)
 	case lcTool::Move:
 		for (const lcPreviewInsertPieceInfo& Info : mPreviewInsertPieceInfo)
 		{
-			lcPiece* Piece = new lcPiece(Info.PieceData);
+			std::unique_ptr<lcPiece> Piece = std::make_unique<lcPiece>(Info.PieceData);
 			Piece->Initialize(Info.Transform, mCurrentStep);
 			Piece->SetColorIndex(Info.ColorIndex);
-			AddPiece(Piece);
+			AddPiece(std::move(Piece));
 		}
 
 		mPreviewInsertPieceInfo.clear();
@@ -5584,13 +5559,14 @@ bool lcModel::InsertPieceToolClicked()
 
 	for (const lcPreviewInsertPieceInfo& InsertPieceInfo : mPreviewInsertPieceInfo)
 	{
-		Piece = new lcPiece(InsertPieceInfo.PieceData);
+		std::unique_ptr<lcPiece> NewPiece = std::make_unique<lcPiece>(InsertPieceInfo.PieceData);
+		Piece = NewPiece.get();
 
 		Piece->Initialize(InsertPieceInfo.Transform, mCurrentStep);
 		Piece->SetColorIndex(InsertPieceInfo.ColorIndex);
 		Piece->UpdatePosition(mCurrentStep);
 
-		AddPiece(Piece);
+		AddPiece(std::move(NewPiece));
 	}
 
 	SetPreviewInsertPieceInfo(std::vector<lcPlacementPieceInfo>());
@@ -5598,7 +5574,6 @@ bool lcModel::InsertPieceToolClicked()
 	SetSelectionAndFocus(std::vector<lcObject*>(), Piece, LC_PIECE_SECTION_POSITION, lcSelectionMode::Single);
 
 	EndEdit(tr("Add Piece"));
-	gMainWindow->UpdateInUseCategory();
 
 	UpdateTrainTrackConnections(Piece, false);
 
@@ -5610,12 +5585,8 @@ void lcModel::InsertCameraToolClicked(const lcVector3& Position)
 	if (!BeginEdit())
 		return;
 
-	lcCamera* Camera = new lcCamera(false, Position, GetSelectionOrModelCenter());
-
-	Camera->CreateName(mCameras);
-	mCameras.emplace_back(Camera);
-
-	SetSelectionAndFocus(std::vector<lcObject*>(), Camera, LC_CAMERA_SECTION_POSITION, lcSelectionMode::Single);
+	AddCamera(std::make_unique<lcCamera>(false, Position, GetSelectionOrModelCenter()));
+	SetSelectionAndFocus(std::vector<lcObject*>(), mCameras.back().get(), LC_CAMERA_SECTION_POSITION, lcSelectionMode::Single);
 
 	EndEdit(tr("Add Camera"));
 }
@@ -5649,12 +5620,8 @@ void lcModel::InsertLightToolClicked(const lcVector3& Position, lcLightType Ligh
 	if (!BeginEdit())
 		return;
 
-	lcLight* Light = new lcLight(Position, LightType);
-
-	Light->CreateName(mLights);
-	mLights.emplace_back(Light);
-
-	SetSelectionAndFocus(std::vector<lcObject*>(), Light, LC_LIGHT_SECTION_POSITION, lcSelectionMode::Single);
+	AddLight(std::make_unique<lcLight>(Position, LightType));
+	SetSelectionAndFocus(std::vector<lcObject*>(), mLights.back().get(), LC_LIGHT_SECTION_POSITION, lcSelectionMode::Single);
 
 	EndEdit(ActionName);
 }
@@ -5835,44 +5802,7 @@ void lcModel::EraserToolClicked(lcObject* Object)
 	if (!BeginEdit())
 		return;
 
-	switch (Object->GetType())
-	{
-	case lcObjectType::Piece:
-		for (auto PieceIt = mPieces.begin(); PieceIt != mPieces.end(); ++PieceIt)
-			if (PieceIt->get() == Object)
-			{
-				mPieces.erase(PieceIt);
-				RemoveEmptyGroups();
-				break;
-			}
-		break;
-
-	case lcObjectType::Camera:
-		{
-			RemoveCameraFromViews(static_cast<lcCamera*>(Object));
-
-			for (std::vector<std::unique_ptr<lcCamera>>::iterator CameraIt = mCameras.begin(); CameraIt != mCameras.end(); CameraIt++)
-			{
-				if (CameraIt->get() == Object)
-				{
-					mCameras.erase(CameraIt);
-					break;
-				}
-			}
-		}
-		break;
-
-	case lcObjectType::Light:
-		for (std::vector<std::unique_ptr<lcLight>>::iterator LightIt = mLights.begin(); LightIt != mLights.end(); LightIt++)
-		{
-			if (LightIt->get() == Object)
-			{
-				mLights.erase(LightIt);
-				break;
-			}
-		}
-		break;
-	}
+	RemoveObjects([Object](const lcObject& Item) { return &Item == Object; });
 
 	EndEdit(tr("Delete"));
 }
@@ -6069,7 +5999,7 @@ void lcModel::ShowArrayDialog()
 	if (!BeginEdit())
 		return;
 
-	std::vector<lcObject*> NewPieces;
+	std::vector<std::unique_ptr<lcPiece>> NewPieces;
 
 	for (int Step1 = 0; Step1 < Dialog.mCounts[0]; Step1++)
 	{
@@ -6099,25 +6029,23 @@ void lcModel::ShowArrayDialog()
 					Position = lcVector3(ModelWorld.r[3].x, ModelWorld.r[3].y, ModelWorld.r[3].z);
 					ModelWorld.SetTranslation(Position + Offset);
 
-					lcPiece* NewPiece = new lcPiece(nullptr);
+					std::unique_ptr<lcPiece> NewPiece = std::make_unique<lcPiece>(nullptr);
 					NewPiece->SetPieceData(Piece->mPieceData, Piece->GetID(), true, true);
 					NewPiece->Initialize(ModelWorld, mCurrentStep);
 					NewPiece->SetColorIndex(Piece->GetColorIndex());
 
-					NewPieces.emplace_back(NewPiece);
+					NewPieces.emplace_back(std::move(NewPiece));
 				}
 			}
 		}
 	}
 
-	for (size_t PieceIdx = 0; PieceIdx < NewPieces.size(); PieceIdx++)
+	for (std::unique_ptr<lcPiece>& Piece : NewPieces)
 	{
-		lcPiece* Piece = (lcPiece*)NewPieces[PieceIdx];
 		Piece->UpdatePosition(mCurrentStep);
-		AddPiece(Piece);
+		Piece->SetSelected(true);
+		AddPiece(std::move(Piece));
 	}
-
-	SetObjectsSelected(NewPieces, true);
 
 	EndEdit(tr("Piece Array"));
 }
@@ -6145,15 +6073,15 @@ void lcModel::ShowMinifigDialog()
 		if (!Minifig.PieceData[PartIndex])
 			continue;
 
-		lcPiece* Piece = new lcPiece(Minifig.PieceData[PartIndex]);
+		std::unique_ptr<lcPiece> Piece = std::make_unique<lcPiece>(Minifig.PieceData[PartIndex]);
 
 		Piece->Initialize(Minifig.Matrices[PartIndex], mCurrentStep);
 		Piece->SetColorIndex(Minifig.ColorIndices[PartIndex]);
 		Piece->SetGroup(Group);
-		AddPiece(Piece);
 		Piece->UpdatePosition(mCurrentStep);
 
-		Pieces.emplace_back(Piece);
+		Pieces.emplace_back(Piece.get());
+		AddPiece(std::move(Piece));
 	}
 
 	SetSelectionAndFocus(Pieces, nullptr, 0, lcSelectionMode::Single);
@@ -6165,22 +6093,17 @@ void lcModel::SetMinifig(const lcMinifig& Minifig)
 {
 	DeleteModel();
 
-	std::vector<lcObject*> Pieces;
-	Pieces.reserve(LC_MFW_NUMITEMS);
-
 	for (int PartIdx = 0; PartIdx < LC_MFW_NUMITEMS; PartIdx++)
 	{
 		if (!Minifig.PieceData[PartIdx])
 			continue;
 
-		lcPiece* Piece = new lcPiece(Minifig.PieceData[PartIdx]);
+		std::unique_ptr<lcPiece> Piece = std::make_unique<lcPiece>(Minifig.PieceData[PartIdx]);
 
 		Piece->Initialize(Minifig.Matrices[PartIdx], 1);
 		Piece->SetColorIndex(Minifig.ColorIndices[PartIdx]);
-		AddPiece(Piece);
 		Piece->UpdatePosition(1);
-
-		Pieces.emplace_back(Piece);
+		AddPiece(std::move(Piece));
 	}
 }
 
@@ -6188,12 +6111,12 @@ void lcModel::SetPreviewPieceData(lcPieceData* PieceData, int ColorIndex)
 {
 	DeleteModel();
 
-	lcPiece* Piece = new lcPiece(PieceData);
+	std::unique_ptr<lcPiece> Piece = std::make_unique<lcPiece>(PieceData);
 
 	Piece->Initialize(lcMatrix44Identity(), 1);
 	Piece->SetColorIndex(ColorIndex);
-	AddPiece(Piece);
 	Piece->UpdatePosition(1);
+	AddPiece(std::move(Piece));
 
 	SetCurrentStep(LC_STEP_MAX, false);
 }

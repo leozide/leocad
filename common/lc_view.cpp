@@ -447,7 +447,7 @@ void lcView::ShowTrainTrackPopup()
 
 	if (PieceData)
 	{
-		Piece = ActiveModel->AddPiece(PieceData, mTrackToolSection);
+		Piece = ActiveModel->AddPieceAction(PieceData, mTrackToolSection);
 
 		if (Piece)
 			ActiveModel->UpdateTrainTrackConnections(Piece, false);

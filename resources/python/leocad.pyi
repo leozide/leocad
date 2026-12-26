@@ -274,18 +274,18 @@ class Model:
         """
 
     @property
-    def pieces(self) -> tuple[Piece, ...]:
-        """Snapshot of piece handles in model order, including hidden pieces and
-        other steps. Each submodel instance counts once.
+    def pieces(self) -> PieceCollection:
+        """Live placements ordered by first visible step, including hidden pieces and
+        submodel instances.
         """
 
     @property
-    def cameras(self) -> tuple[Camera, ...]:
-        """Snapshot of model cameras in order, excluding temporary view cameras."""
+    def cameras(self) -> CameraCollection:
+        """Live cameras in insertion order, excluding temporary view cameras."""
 
     @property
-    def lights(self) -> tuple[Light, ...]:
-        """Snapshot of model lights in order."""
+    def lights(self) -> LightCollection:
+        """Live lights in insertion order."""
 
 
 @final
@@ -313,6 +313,51 @@ class Selection:
 
     def clear(self) -> None:
         """Clear selection and focus."""
+
+
+@final
+class LightCollection:
+    """Live model lights in insertion order."""
+
+    def __new__(cls, _native: Never, /) -> Self: ...
+
+    def __len__(self) -> int:
+        """Current number of objects."""
+
+    @overload
+    def __getitem__(self, index: int) -> Light:
+        """Get a handle by index. Negative indices count from the end."""
+
+    @overload
+    def __getitem__(self, index: slice) -> tuple[Light, ...]:
+        """Return a tuple of handles for a slice."""
+
+    def __iter__(self) -> Iterator[Light]:
+        """Iterate a snapshot of handles in model order, even if the collection
+        changes.
+        """
+
+    def __contains__(self, object: object) -> bool:
+        """Whether this handle is in the collection."""
+
+    def remove(self, light: Light) -> None:
+        """Remove one object from this model. Its handle becomes invalid."""
+
+    def clear(self) -> None:
+        """Remove all objects in this collection in one edit."""
+
+    def add(
+        self,
+        type: Light.Type,
+        *,
+        position: _Vector3,
+        name: str | None = None,
+        color: _Vector3 = (1, 1, 1),
+        rotation: _Vector3 = (0, 0, 0),
+    ) -> Light:
+        """Create a light at a model-local position with RGB color and XYZ rotation
+        in degrees. Omitting the name generates a unique light name.
+        """
 
 
 @final
@@ -568,6 +613,52 @@ class Light:
 
 
 @final
+class CameraCollection:
+    """Live model cameras in insertion order."""
+
+    def __new__(cls, _native: Never, /) -> Self: ...
+
+    def __len__(self) -> int:
+        """Current number of objects."""
+
+    @overload
+    def __getitem__(self, index: int) -> Camera:
+        """Get a handle by index. Negative indices count from the end."""
+
+    @overload
+    def __getitem__(self, index: slice) -> tuple[Camera, ...]:
+        """Return a tuple of handles for a slice."""
+
+    def __iter__(self) -> Iterator[Camera]:
+        """Iterate a snapshot of handles in model order, even if the collection
+        changes.
+        """
+
+    def __contains__(self, object: object) -> bool:
+        """Whether this handle is in the collection."""
+
+    def remove(self, camera: Camera) -> None:
+        """Remove one object from this model. Its handle becomes invalid."""
+
+    def clear(self) -> None:
+        """Remove all objects in this collection in one edit."""
+
+    def add(
+        self,
+        *,
+        position: _Vector3,
+        target: _Vector3,
+        up: _Vector3 = (0, 0, 1),
+        name: str | None = None,
+        projection: Camera.Projection = Camera.Projection.PERSPECTIVE,
+        fov_degrees: float = 30.0,
+    ) -> Camera:
+        """Create a model camera with model-local position and target. Omitting the
+        name generates a unique camera name.
+        """
+
+
+@final
 class Camera:
     """A non-owning model camera. Values follow the owning model's current step. Keep
     the file alive.
@@ -676,6 +767,54 @@ class Camera:
     @projection.setter
     def projection(self, value: Camera.Projection) -> None:
         """Assign Camera.Projection.PERSPECTIVE or Camera.Projection.ORTHOGRAPHIC."""
+
+
+@final
+class PieceCollection:
+    """Live placements in step order, including instances of submodels."""
+
+    def __new__(cls, _native: Never, /) -> Self: ...
+
+    def __len__(self) -> int:
+        """Current number of objects."""
+
+    @overload
+    def __getitem__(self, index: int) -> Piece:
+        """Get a handle by index. Negative indices count from the end."""
+
+    @overload
+    def __getitem__(self, index: slice) -> tuple[Piece, ...]:
+        """Return a tuple of handles for a slice."""
+
+    def __iter__(self) -> Iterator[Piece]:
+        """Iterate a snapshot of handles in model order, even if the collection
+        changes.
+        """
+
+    def __contains__(self, object: object) -> bool:
+        """Whether this handle is in the collection."""
+
+    def remove(self, piece: Piece) -> None:
+        """Remove one object from this model. Its handle becomes invalid."""
+
+    def clear(self) -> None:
+        """Remove all objects in this collection in one edit."""
+
+    def add(
+        self,
+        part_id: str | Model,
+        *,
+        color: int = 16,
+        position: _Vector3 = (0, 0, 0),
+        rotation: _Vector3 = (0, 0, 0),
+        step_show: int | None = None,
+        step_hide: int | None = None,
+    ) -> Piece:
+        """Insert a library part or a Model from this file. Rotation uses XYZ
+        degrees. The first visible step defaults to the current step. New
+        placements follow existing ones at that step. No hide step is set by
+        default.
+        """
 
 
 @final

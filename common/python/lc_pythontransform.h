@@ -47,13 +47,8 @@ static lcPythonVector3 lcPythonGetRotation(const T& Self)
 	return lcPythonVector(lcPythonAngles(Self.Get().GetWorldMatrixAtStep(Self.GetStep())));
 }
 
-template<typename T>
-static void lcPythonSetRotation(const T& Self, pybind11::handle Value)
+inline lcMatrix33 lcPythonRotation(lcVector3 Degrees, const lcMatrix44& Current)
 {
-	lcPythonRuntime::CheckApi();
-	lcVector3 Degrees = lcPythonReadVector<lcVector3>(Value, 3);
-	auto [Model, Object] = Self.GetWithModel();
-	const lcMatrix44 Current = Object.GetWorldMatrixAtStep(Model.GetCurrentStep());
 	lcMatrix33 Rotation(Current);
 
 	// Reading and writing the displayed angles must preserve the exact basis when inserting a key.
@@ -73,6 +68,18 @@ static void lcPythonSetRotation(const T& Self, pybind11::handle Value)
 		Rotation = lcMatrix33(lcMatrix44FromEulerAngles(Degrees * LC_DTOR));
 		Rotation.SnapToAxisAligned();
 	}
+
+	return Rotation;
+}
+
+template<typename T>
+static void lcPythonSetRotation(const T& Self, pybind11::handle Value)
+{
+	lcPythonRuntime::CheckApi();
+	lcVector3 Degrees = lcPythonReadVector<lcVector3>(Value, 3);
+	auto [Model, Object] = Self.GetWithModel();
+	const lcMatrix44 Current = Object.GetWorldMatrixAtStep(Model.GetCurrentStep());
+	const lcMatrix33 Rotation = lcPythonRotation(Degrees, Current);
 
 	lcPythonDocumentResult(Model.SetObjectTransform(Object, nullptr, &Rotation));
 }

@@ -1,5 +1,5 @@
 #include "lc_global.h"
-#include "lc_pythonobjecthandle.h"
+#include "lc_pythoncollection.h"
 #include "camera.h"
 #include "light.h"
 #include "piece.h"
@@ -141,30 +141,11 @@ static void lcPythonModelSetCurrentStep(const lcPythonModel& Self, pybind11::han
 		Model.SetCurrentStep(Step, true);
 }
 
-template<typename Handle, typename T>
-static pybind11::typing::Tuple<Handle, pybind11::ellipsis> lcPythonModelSnapshot(const lcPythonModel& Self, const std::vector<std::unique_ptr<T>>& Objects)
+template<typename Collection>
+static Collection lcPythonModelCollection(const lcPythonModel& Self)
 {
-	pybind11::typing::Tuple<Handle, pybind11::ellipsis> Snapshot(Objects.size());
-
-	for (size_t Index = 0; Index < Objects.size(); Index++)
-		Snapshot[Index] = Handle(Self, *Objects[Index]);
-
-	return Snapshot;
-}
-
-static pybind11::typing::Tuple<lcPythonPiece, pybind11::ellipsis> lcPythonModelGetPieces(const lcPythonModel& Self)
-{
-	return lcPythonModelSnapshot<lcPythonPiece>(Self, Self.Get().GetPieces());
-}
-
-static pybind11::typing::Tuple<lcPythonCamera, pybind11::ellipsis> lcPythonModelGetCameras(const lcPythonModel& Self)
-{
-	return lcPythonModelSnapshot<lcPythonCamera>(Self, Self.Get().GetCameras());
-}
-
-static pybind11::typing::Tuple<lcPythonLight, pybind11::ellipsis> lcPythonModelGetLights(const lcPythonModel& Self)
-{
-	return lcPythonModelSnapshot<lcPythonLight>(Self, Self.Get().GetLights());
+	Self.Get();
+	return Collection{ Self };
 }
 
 struct lcPythonSelection
@@ -338,10 +319,10 @@ void lcPythonRegisterModel(pybind11::module_& Module)
 			"Focused piece, camera or light, or None if nothing has focus.")
 		.def("set_selection", lcPythonModelSetSelection, pybind11::arg("objects"), pybind11::kw_only(), pybind11::arg("focus") = pybind11::none(),
 			"Replace selection and focus together. Validate all handles before changing anything. The focused object is included in the selection.")
-		.def_property_readonly("pieces", lcPythonModelGetPieces,
-			"Snapshot of piece handles in model order, including hidden pieces and other steps. Each submodel instance counts once.")
-		.def_property_readonly("cameras", lcPythonModelGetCameras,
-			"Snapshot of model cameras in order, excluding temporary view cameras.")
-		.def_property_readonly("lights", lcPythonModelGetLights,
-			"Snapshot of model lights in order.");
+		.def_property_readonly("pieces", lcPythonModelCollection<lcPythonPieceCollection>,
+			"Live placements ordered by first visible step, including hidden pieces and submodel instances.")
+		.def_property_readonly("cameras", lcPythonModelCollection<lcPythonCameraCollection>,
+			"Live cameras in insertion order, excluding temporary view cameras.")
+		.def_property_readonly("lights", lcPythonModelCollection<lcPythonLightCollection>,
+			"Live lights in insertion order.");
 }

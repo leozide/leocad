@@ -154,7 +154,16 @@ class GenerateApiTest(unittest.TestCase):
             "def open_file(path: str | PathLike[str]) -> File | None:",
             "def __init__(self, path: str | PathLike[str]) -> None:",
             "def __enter__(self) -> Self:", "def exit() -> Never:",
-            "def cameras(self) -> tuple[Camera, ...]:",
+            "def cameras(self) -> CameraCollection:",
+            "def lights(self) -> LightCollection:",
+            "def pieces(self) -> PieceCollection:",
+            "def __getitem__(self, index: int) -> Piece:",
+            "def __getitem__(self, index: slice) -> tuple[Light, ...]:",
+            "def __iter__(self) -> Iterator[Camera]:",
+            "part_id: str | Model,",
+            "rotation: _Vector3 = (0, 0, 0),",
+            "projection: Camera.Projection = Camera.Projection.PERSPECTIVE,",
+            "type: Light.Type,",
             "def get_add_keys() -> bool:",
             "def set_add_keys(enabled: bool) -> None:",
             "def selection(self, value: Iterable[Piece | Camera | Light]) -> None:",
@@ -171,7 +180,7 @@ class GenerateApiTest(unittest.TestCase):
             "def projection(self, value: Camera.Projection) -> None:",
         ):
             self.assertIn(text, stub)
-        self.assertEqual(stub.count("@overload"), 2)
+        self.assertEqual(stub.count("@overload"), 8)
         exit_method = next(m for m in entries["File"].body
                            if isinstance(m, ast.FunctionDef) and m.name == "__exit__")
         self.assertEqual(len(exit_method.args.posonlyargs), 4)

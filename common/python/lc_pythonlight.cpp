@@ -1,4 +1,5 @@
 #include "lc_global.h"
+#include "lc_pythoncollection.h"
 #include "lc_pythontransform.h"
 #include "lc_qutils.h"
 #include "lc_modelhistory.h"
@@ -9,13 +10,19 @@ static std::string lcPythonLightGetName(const lcPythonLight& Self)
 	return Self.Get().GetName().toStdString();
 }
 
-static void lcPythonLightSetName(const lcPythonLight& Self, pybind11::handle Value)
+static QString lcPythonLightReadName(pybind11::handle Value)
 {
 	const QString Name = lcPythonEditText(Value);
 
 	if (Name.contains('"'))
 		throw pybind11::value_error("A light name cannot contain double quotes.");
 
+	return Name;
+}
+
+static void lcPythonLightSetName(const lcPythonLight& Self, pybind11::handle Value)
+{
+	const QString Name = lcPythonLightReadName(Value);
 	auto [Model, Light] = Self.GetWithModel();
 
 	lcPythonCheckUniqueName(Model.GetLights(), Light, Name);
@@ -28,7 +35,7 @@ static void lcPythonLightSetProperty(const lcPythonLight& Self, lcObjectProperty
 	lcPythonDocumentResult(Model.SetObjectsProperty({ &Light }, Property, Value, lcModelHistoryEditMerge::None));
 }
 
-static void lcPythonLightSetColor(const lcPythonLight& Self, pybind11::handle Value)
+static lcVector3 lcPythonLightReadColor(pybind11::handle Value)
 {
 	lcPythonRuntime::CheckApi();
 	const lcVector3 Color = lcPythonReadVector<lcVector3>(Value, 3);
@@ -37,7 +44,22 @@ static void lcPythonLightSetColor(const lcPythonLight& Self, pybind11::handle Va
 		if (Color[Axis] < 0.0f || Color[Axis] > 1.0f)
 			throw pybind11::value_error("Light color components must be between 0 and 1.");
 
-	lcPythonLightSetProperty(Self, lcObjectPropertyId::LightColor, QVariant::fromValue(Color));
+	return Color;
+}
+
+static void lcPythonLightSetColor(const lcPythonLight& Self, pybind11::handle Value)
+{
+	lcPythonLightSetProperty(Self, lcObjectPropertyId::LightColor, QVariant::fromValue(lcPythonLightReadColor(Value)));
+}
+
+static int lcPythonLightEnumIndex(const pybind11::object& Enum, const pybind11::tuple& Members, pybind11::handle Value)
+{
+	lcPythonRuntime::CheckApi();
+
+	if (!pybind11::type::of(Value).is(Enum))
+		throw pybind11::type_error("Expected a " + Enum.attr("__qualname__").cast<std::string>() + " member.");
+
+	return Members.attr("index")(Value).cast<int>();
 }
 
 void lcPythonRegisterLight(pybind11::module_& Module)
@@ -56,12 +78,7 @@ void lcPythonRegisterLight(pybind11::module_& Module)
 			return Members[Self.Get().GetPropertyValue(Property, Self.GetStep()).toInt()];
 		}, [Enum, Members, Property](const lcPythonLight& Self, pybind11::handle Value)
 		{
-			lcPythonRuntime::CheckApi();
-
-			if (!pybind11::type::of(Value).is(Enum))
-				throw pybind11::type_error("Expected a " + Enum.attr("__qualname__").cast<std::string>() + " member.");
-
-			lcPythonLightSetProperty(Self, Property, Members.attr("index")(Value).cast<int>());
+			lcPythonLightSetProperty(Self, Property, lcPythonLightEnumIndex(Enum, Members, Value));
 		}, Doc);
 	};
 
@@ -127,7 +144,8 @@ void lcPythonRegisterLight(pybind11::module_& Module)
 		}, "Whether this light casts shadows.");
 
 	lcPythonRegisterTransform(LightClass);
-	AddEnum("type", Id::LightType, lcPythonRegisterEnum(LightClass, "Type", "POINT SPOT DIRECTIONAL AREA", "Light kind."),
+	const pybind11::object Type = lcPythonRegisterEnum(LightClass, "Type", "POINT SPOT DIRECTIONAL AREA", "Light kind.");
+	AddEnum("type", Id::LightType, Type,
 		"Light kind as a Light.Type member. Changing it preserves the light and its stored settings.");
 	AddEnum("area_shape", Id::LightAreaShape, lcPythonRegisterEnum(LightClass, "AreaShape", "RECTANGLE SQUARE DISK ELLIPSE", "Shape of an area light."),
 		"Area light shape as a Light.AreaShape member.");
@@ -144,4 +162,31 @@ void lcPythonRegisterLight(pybind11::module_& Module)
 	AddFloat("povray_spot_tightness", Id::LightPOVRaySpotTightness, "Nonnegative POV-Ray spotlight tightness.");
 	AddGrid("povray_area_grid_x", Id::LightPOVRayAreaGridX, "POV-Ray area light samples along X, from 1 to 64.");
 	AddGrid("povray_area_grid_y", Id::LightPOVRayAreaGridY, "POV-Ray area light samples along Y, from 1 to 64.");
+
+	lcPythonLightCollection::Register(Module, "LightCollection", "Live model lights in insertion order.", "light")
+		.def("add", [Type, Members = pybind11::tuple(Type)](const lcPythonLightCollection& Self, pybind11::handle Kind,
+		              pybind11::handle Position, pybind11::handle Name, pybind11::handle Color, pybind11::handle Rotation)
+		{
+			const lcLightType LightType = static_cast<lcLightType>(lcPythonLightEnumIndex(Type, Members, Kind));
+			const lcVector3 Location = lcPythonReadVector<lcVector3>(Position, 3);
+			const lcVector3 RGB = lcPythonLightReadColor(Color);
+			const lcMatrix33 Basis = lcPythonRotation(lcPythonReadVector<lcVector3>(Rotation, 3), lcMatrix44Identity());
+			lcModel& Model = Self.Model.Get();
+			std::unique_ptr<lcLight> Light = std::make_unique<lcLight>(Location, LightType);
+
+			if (!Name.is_none())
+			{
+				const QString Text = lcPythonLightReadName(Name);
+				lcPythonCheckUniqueName(Model.GetLights(), *Light, Text);
+				Light->SetName(Text);
+			}
+
+			const lcStep Step = Model.GetCurrentStep();
+			Light->SetColor(RGB, Step, false);
+			Light->SetRotation(Basis, Step, false);
+			Light->UpdatePosition(Step);
+			return Self.Insert(std::move(Light), &lcModel::AddLight, lcModel::tr("Add Light"));
+		}, pybind11::arg("type"), pybind11::kw_only(), pybind11::arg("position"), pybind11::arg("name") = pybind11::none(),
+		   pybind11::arg("color") = pybind11::make_tuple(1, 1, 1), pybind11::arg("rotation") = pybind11::make_tuple(0, 0, 0),
+		   "Create a light at a model-local position with RGB color and XYZ rotation in degrees. Omitting the name generates a unique light name.");
 }

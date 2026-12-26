@@ -360,9 +360,9 @@ Each stage should leave the application buildable and its tests passing.
 ## 09 — Extend editing to transforms and object lifecycle
 
 > Requires 08B. Inspect existing placement, parts lookup, model ownership,
-> camera/view and light creation paths. Implement Model.add_piece,
-> Model.add_submodel and Model.remove_piece as specified in the design.
-> Add typed camera and light creation/removal methods and writable transforms.
+> camera/view and light creation paths. Implement add, remove and clear on
+> live Model.pieces, Model.cameras and Model.lights collections. Accept a
+> Model in pieces.add for submodel instances. Support writable transforms.
 > Make Light.type writable through the UI property path. Preserve the existing
 > writable piece properties. Piece.rotation uses UI angles in degrees and
 > Piece.rotation_matrix uses a 3×3 basis.
@@ -371,7 +371,7 @@ Each stage should leave the application buildable and its tests passing.
 > Model.current_step navigates without changing document undo
 > or modified state. Use the new step for subsequent animated writes.
 > Apply task 08's standalone and grouped undo rules to scene mutations,
-> including a single add_piece call with multiple initial properties.
+> including a single pieces.add call with multiple initial properties.
 > Document the bindings, regenerate the stub and reference and run the
 > 07D check. Reuse native validation and history. Apply 08A's global and
 > per-group Add Keys rules to animated writes. Test same-value key insertion,

@@ -12,7 +12,7 @@ Each changed property creates a separate undo entry unless grouped with Model.ed
 
 Keep a File alive while using its children. Accessing an expired handle raises InvalidHandleError.
 
-[Functions](#functions) · [File](#file) · [Model](#model) · [Selection](#selection) · [Light](#light) · [Camera](#camera) · [Piece](#piece) · [Constants](#constants) · [Exceptions](#exceptions)
+[Functions](#functions) · [File](#file) · [Model](#model) · [Selection](#selection) · [LightCollection](#lightcollection) · [Light](#light) · [CameraCollection](#cameracollection) · [Camera](#camera) · [PieceCollection](#piececollection) · [Piece](#piece) · [Constants](#constants) · [Exceptions](#exceptions)
 
 See the [file guide](python-file-model.md) for examples and editor setup.
 
@@ -256,21 +256,21 @@ Replace selection and focus together. Validate all handles before changing anyth
 
 ### `Model.pieces`
 
-Read-only · `tuple[Piece, ...]`
+Read-only · `PieceCollection`
 
-Snapshot of piece handles in model order, including hidden pieces and other steps. Each submodel instance counts once.
+Live placements ordered by first visible step, including hidden pieces and submodel instances.
 
 ### `Model.cameras`
 
-Read-only · `tuple[Camera, ...]`
+Read-only · `CameraCollection`
 
-Snapshot of model cameras in order, excluding temporary view cameras.
+Live cameras in insertion order, excluding temporary view cameras.
 
 ### `Model.lights`
 
-Read-only · `tuple[Light, ...]`
+Read-only · `LightCollection`
 
-Snapshot of model lights in order.
+Live lights in insertion order.
 
 ## Selection
 
@@ -325,6 +325,74 @@ clear(self) -> None
 ```
 
 Clear selection and focus.
+
+## LightCollection
+
+Live model lights in insertion order.
+
+Obtain this handle from its owner. Direct construction is unavailable.
+
+### `LightCollection.__len__`
+
+```python
+__len__(self) -> int
+```
+
+Current number of objects.
+
+### `LightCollection.__getitem__`
+
+```python
+__getitem__(self, index: int) -> Light
+```
+
+Get a handle by index. Negative indices count from the end.
+
+```python
+__getitem__(self, index: slice) -> tuple[Light, ...]
+```
+
+Return a tuple of handles for a slice.
+
+### `LightCollection.__iter__`
+
+```python
+__iter__(self) -> Iterator[Light]
+```
+
+Iterate a snapshot of handles in model order, even if the collection changes.
+
+### `LightCollection.__contains__`
+
+```python
+__contains__(self, object: object) -> bool
+```
+
+Whether this handle is in the collection.
+
+### `LightCollection.remove`
+
+```python
+remove(self, light: Light) -> None
+```
+
+Remove one object from this model. Its handle becomes invalid.
+
+### `LightCollection.clear`
+
+```python
+clear(self) -> None
+```
+
+Remove all objects in this collection in one edit.
+
+### `LightCollection.add`
+
+```python
+add(self, type: Light.Type, *, position: tuple[float, float, float], name: str | None = None, color: tuple[float, float, float] = (1, 1, 1), rotation: tuple[float, float, float] = (0, 0, 0)) -> Light
+```
+
+Create a light at a model-local position with RGB color and XYZ rotation in degrees. Omitting the name generates a unique light name.
 
 ## Light
 
@@ -502,6 +570,74 @@ Read/write · `int`
 
 POV-Ray area light samples along Y, from 1 to 64.
 
+## CameraCollection
+
+Live model cameras in insertion order.
+
+Obtain this handle from its owner. Direct construction is unavailable.
+
+### `CameraCollection.__len__`
+
+```python
+__len__(self) -> int
+```
+
+Current number of objects.
+
+### `CameraCollection.__getitem__`
+
+```python
+__getitem__(self, index: int) -> Camera
+```
+
+Get a handle by index. Negative indices count from the end.
+
+```python
+__getitem__(self, index: slice) -> tuple[Camera, ...]
+```
+
+Return a tuple of handles for a slice.
+
+### `CameraCollection.__iter__`
+
+```python
+__iter__(self) -> Iterator[Camera]
+```
+
+Iterate a snapshot of handles in model order, even if the collection changes.
+
+### `CameraCollection.__contains__`
+
+```python
+__contains__(self, object: object) -> bool
+```
+
+Whether this handle is in the collection.
+
+### `CameraCollection.remove`
+
+```python
+remove(self, camera: Camera) -> None
+```
+
+Remove one object from this model. Its handle becomes invalid.
+
+### `CameraCollection.clear`
+
+```python
+clear(self) -> None
+```
+
+Remove all objects in this collection in one edit.
+
+### `CameraCollection.add`
+
+```python
+add(self, *, position: tuple[float, float, float], target: tuple[float, float, float], up: tuple[float, float, float] = (0, 0, 1), name: str | None = None, projection: Camera.Projection = Camera.Projection.PERSPECTIVE, fov_degrees: float = 30.0) -> Camera
+```
+
+Create a model camera with model-local position and target. Omitting the name generates a unique camera name.
+
 ## Camera
 
 A non-owning model camera. Values follow the owning model's current step. Keep the file alive.
@@ -582,6 +718,74 @@ Far clipping distance in LDraw units, at least 0.1.
 Read/write · `Camera.Projection`
 
 Assign Camera.Projection.PERSPECTIVE or Camera.Projection.ORTHOGRAPHIC.
+
+## PieceCollection
+
+Live placements in step order, including instances of submodels.
+
+Obtain this handle from its owner. Direct construction is unavailable.
+
+### `PieceCollection.__len__`
+
+```python
+__len__(self) -> int
+```
+
+Current number of objects.
+
+### `PieceCollection.__getitem__`
+
+```python
+__getitem__(self, index: int) -> Piece
+```
+
+Get a handle by index. Negative indices count from the end.
+
+```python
+__getitem__(self, index: slice) -> tuple[Piece, ...]
+```
+
+Return a tuple of handles for a slice.
+
+### `PieceCollection.__iter__`
+
+```python
+__iter__(self) -> Iterator[Piece]
+```
+
+Iterate a snapshot of handles in model order, even if the collection changes.
+
+### `PieceCollection.__contains__`
+
+```python
+__contains__(self, object: object) -> bool
+```
+
+Whether this handle is in the collection.
+
+### `PieceCollection.remove`
+
+```python
+remove(self, piece: Piece) -> None
+```
+
+Remove one object from this model. Its handle becomes invalid.
+
+### `PieceCollection.clear`
+
+```python
+clear(self) -> None
+```
+
+Remove all objects in this collection in one edit.
+
+### `PieceCollection.add`
+
+```python
+add(self, part_id: str | Model, *, color: int = 16, position: tuple[float, float, float] = (0, 0, 0), rotation: tuple[float, float, float] = (0, 0, 0), step_show: int | None = None, step_hide: int | None = None) -> Piece
+```
+
+Insert a library part or a Model from this file. Rotation uses XYZ degrees. The first visible step defaults to the current step. New placements follow existing ones at that step. No hide step is set by default.
 
 ## Piece
 

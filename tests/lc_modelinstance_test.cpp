@@ -3864,7 +3864,7 @@ void lcModelInstanceTests::ProjectFilesCategory()
 	// References selected from Files keep their relative disk identity on save/reload.
 	std::unique_ptr<lcPiece> Piece = std::make_unique<lcPiece>(lcPieceDataRef(List->GetPieceData(0)));
 	Piece->Initialize(lcMatrix44Identity(), 1);
-	Scope.Current.GetMainModel()->AddPiece(std::move(Piece), 0);
+	Scope.Current.GetMainModel()->AddPiece(std::move(Piece));
 	QCOMPARE(Scope.Current.GetMainModel()->GetPieces()[0]->GetID(), QString("child.ldr"));
 	QVERIFY(Scope.Current.Save(Directory.filePath("host.mpd")));
 	QFile SavedFile(Directory.filePath("host.mpd"));
@@ -4083,17 +4083,17 @@ void lcModelInstanceTests::ProjectFileInsertionValidation()
 	QVERIFY(!Model->InsertPieceToolClicked());
 	QCOMPARE(Model->GetPieces().size(), size_t(1));
 	QVERIFY(Model->GetPreviewInsertPieceInfo().empty());
-	QVERIFY(!Model->AddPiece(Data.Get(), LC_PIECE_SECTION_INVALID));
+	QVERIFY(!Model->AddPieceAction(Data.Get(), LC_PIECE_SECTION_INVALID));
 	QCOMPARE(Model->GetPieces().size(), size_t(1));
 
 	// Keyboard insertion also reloads valid edits, and rejects a deleted file.
 	QVERIFY(WriteFile("child.ldr", "0 Changed child\n3 16 0 0 0 30 0 0 0 30 0\n"));
-	QVERIFY(Model->AddPiece(Data.Get(), LC_PIECE_SECTION_INVALID));
+	QVERIFY(Model->AddPieceAction(Data.Get(), LC_PIECE_SECTION_INVALID));
 	QCOMPARE(Model->GetPieces().size(), size_t(2));
 	Model->SetPreviewInsertPieceInfo({ { Data.Get(), lcMatrix44Identity(), gDefaultColor } });
 	QVERIFY(QFile::remove(Directory.filePath("child.ldr")));
 	QVERIFY(!Model->InsertPieceToolClicked());
-	QVERIFY(!Model->AddPiece(Data.Get(), LC_PIECE_SECTION_INVALID));
+	QVERIFY(!Model->AddPieceAction(Data.Get(), LC_PIECE_SECTION_INVALID));
 	QCOMPARE(Model->GetPieces().size(), size_t(2));
 }
 
@@ -5594,12 +5594,12 @@ void lcModelInstanceTests::StepSceneSampling()
 	First->mModelWorld.SetTranslation(lcVector3(500, 0, 0));
 	const lcPiece* FirstPiece = First.get();
 	const lcMatrix44 TransientWorld = First->GetWorldMatrix();
-	Model.AddPiece(std::move(First), 0);
+	Model.AddPiece(std::move(First));
 
 	std::unique_ptr<lcPiece> Second = std::make_unique<lcPiece>(PieceData);
 	Second->Initialize(lcMatrix44Translation(lcVector3(200, 0, 0)), 2);
 	Second->SetSelected(true);
-	Model.AddPiece(std::move(Second), 1);
+	Model.AddPiece(std::move(Second));
 
 	lcModelInstanceTestScene Scene;
 	const auto BuildScene = [&](lcStep Step, bool UseEditorVisibility)
@@ -5649,20 +5649,20 @@ void lcModelInstanceTests::OutputZoomSampling()
 	Visible->mModelWorld.SetTranslation(lcVector3(810, 0, 0));
 	const lcPiece* VisiblePiece = Visible.get();
 	const lcMatrix44 CachedWorld = Visible->GetWorldMatrix();
-	Model.AddPiece(std::move(Visible), 0);
+	Model.AddPiece(std::move(Visible));
 
 	std::unique_ptr<lcPiece> Hidden = std::make_unique<lcPiece>(PieceData);
 	Hidden->Initialize(lcMatrix44Translation(lcVector3(-900, 0, 0)), 1);
 	Hidden->SetHidden(true);
 	Hidden->SetSelected(true);
 	lcPiece* HiddenPiece = Hidden.get();
-	Model.AddPiece(std::move(Hidden), 1);
+	Model.AddPiece(std::move(Hidden));
 
 	std::unique_ptr<lcPiece> Future = std::make_unique<lcPiece>(PieceData);
 	Future->Initialize(lcMatrix44Translation(lcVector3(10000, 0, 0)), 3);
 	Future->SetSelected(true);
 	lcPiece* FuturePiece = Future.get();
-	Model.AddPiece(std::move(Future), 2);
+	Model.AddPiece(std::move(Future));
 
 	lcCamera NamedCamera(false);
 	NamedCamera.SetPosition(lcVector3(0, -200, 100), 2, true);
@@ -5704,7 +5704,7 @@ void lcModelInstanceTests::OutputZoomSampling()
 	FallbackData->SetBoundingBox(lcVector3(-10, -10, -24), lcVector3(10, 10, 4));
 	std::unique_ptr<lcPiece> Fallback = std::make_unique<lcPiece>(FallbackData);
 	Fallback->Initialize(lcMatrix44Translation(lcVector3(600, 0, 0)), 2);
-	Model.AddPiece(std::move(Fallback), 2);
+	Model.AddPiece(std::move(Fallback));
 
 	const std::vector<lcVector3> AvailableBounds = Model.GetPiecesBoundingBoxPointsAtStep(2, lcGeometryBoundsMode::AvailableOnly);
 	const std::vector<lcVector3> FallbackBounds = Model.GetPiecesBoundingBoxPointsAtStep(2, lcGeometryBoundsMode::IncludeFallback);
@@ -6134,7 +6134,7 @@ void lcModelInstanceTests::TrainTrackFocusBeforeDraw()
 	// Keyboard insertion on a focused track also needs current occupancy without a preceding draw.
 	Model->GetPieces()[1]->SetHidden(false);
 	Piece->SetTrainTrackConnections({});
-	lcPiece* Inserted = Model->AddPiece(Piece->mPieceData.Get(), LC_PIECE_SECTION_TRAIN_TRACK_CONNECTION_FIRST);
+	lcPiece* Inserted = Model->AddPieceAction(Piece->mPieceData.Get(), LC_PIECE_SECTION_TRAIN_TRACK_CONNECTION_FIRST);
 	QVERIFY(Inserted);
 	QVERIFY(lcLength(Inserted->mModelWorld.GetTranslation() - lcVector3(-320, 0, 0)) < 0.001f);
 }
@@ -6225,7 +6225,7 @@ void lcModelInstanceTests::TrainTrackInsertionSection()
 	Window.SetCurrentModelTab(Model, false);
 	Model->SetSelectionAndFocusAction({}, First, LC_PIECE_SECTION_TRAIN_TRACK_CONNECTION_FIRST, lcSelectionMode::Single);
 	Model->UpdateTrainTrackConnections(First, false);
-	lcPiece* Inserted = Model->AddPiece(First->mPieceData.Get(), ExplicitSection ? LC_PIECE_SECTION_TRAIN_TRACK_CONNECTION_FIRST + 1 : LC_PIECE_SECTION_INVALID);
+	lcPiece* Inserted = Model->AddPieceAction(First->mPieceData.Get(), ExplicitSection ? LC_PIECE_SECTION_TRAIN_TRACK_CONNECTION_FIRST + 1 : LC_PIECE_SECTION_INVALID);
 	QVERIFY(Inserted);
 	QCOMPARE(Model->GetPieces().size(), size_t(2));
 	const lcVector3 Expected(ExplicitSection ? -320.0f : 320.0f, 0, 0);
@@ -6966,7 +6966,7 @@ void lcModelInstanceTests::TrainTrackDragSleepers()
 	{
 		Model->SetSelectionAndFocusAction({}, Target, LC_PIECE_SECTION_TRAIN_TRACK_CONNECTION_FIRST, lcSelectionMode::Single);
 		Model->UpdateTrainTrackConnections(Target, false);
-		QVERIFY(Model->AddPiece(Target->mPieceData.Get(), LC_PIECE_SECTION_TRAIN_TRACK_CONNECTION_FIRST));
+		QVERIFY(Model->AddPieceAction(Target->mPieceData.Get(), LC_PIECE_SECTION_TRAIN_TRACK_CONNECTION_FIRST));
 		QCOMPARE(Model->GetPieces().size(), size_t(4));
 		QCOMPARE(Model->GetPieces()[2]->mPieceData, SleeperData);
 		QVERIFY(lcTrainTrackInfo::GetPieceConnectionIndex(Model->GetPieces()[3].get(), 0, Model->GetPieces()[2].get()) != -1);
@@ -7945,7 +7945,9 @@ void lcModelInstanceTests::RepeatedInstances()
 	QVERIFY(std::find(Scene.GetInterfaceObjects().begin(), Scene.GetInterfaceObjects().end(), A->GetLights()[0].get()) != Scene.GetInterfaceObjects().end());
 	A->UndoAction();
 	QVERIFY(A->GetLights().empty());
+	QVERIFY(A->GetCameras()[0]->IsFocused());
 	A->RedoAction();
+	QVERIFY(!A->GetCameras()[0]->IsSelected());
 	Render({ SecondA });
 	QVERIFY(A->GetLights()[0]->IsFocused());
 	QVERIFY(std::find(Scene.GetInterfaceObjects().begin(), Scene.GetInterfaceObjects().end(), A->GetLights()[0].get()) != Scene.GetInterfaceObjects().end());

@@ -38,6 +38,7 @@ contains(CONFIG, python) {
 		common/python/lc_pythonruntime.cpp
 	HEADERS += \
 		common/python/lc_pythonbindings.h \
+		common/python/lc_pythoncollection.h \
 		common/python/lc_pythondockwidget.h \
 		common/python/lc_pythonobjecthandle.h \
 		common/python/lc_pythonprivate.h \

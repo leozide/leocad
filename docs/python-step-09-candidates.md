@@ -16,7 +16,7 @@ in its parent. Editing its placement affects only that instance.
 | `Piece` | Implemented `part_id` (str), `step_show: int`, `step_hide: int \| None`, `position: Vector3`, `rotation: Vector3` (degrees), `rotation_matrix: Matrix3`, `transform: Matrix4` | Writable `color` (LDraw code) | Read-only `submodel: Model \| None` |
 | `Camera` | Implemented `position: Vector3`, `target: Vector3`, `up: Vector3`, `fov_degrees: float`, `projection: Camera.Projection`, `near_plane: float`, `far_plane: float` | Writable `name` | None needed for 09 |
 | `Light` | Implemented `type: Light.Type`, `position`, `rotation`, `rotation_matrix`, `transform`, `color`, `cast_shadow`, spot, area, Blender and POV-Ray settings | Writable `name` | None needed for 09 |
-| `Model` | Implemented `name: str`, `current_step: int` | Read-only `pieces`, `cameras`, `lights`. Keep `selection` and `focus` writable | None needed for 09 |
+| `Model` | Implemented `name: str`, `current_step: int` | Live `pieces`, `cameras`, `lights`. Writable `selection` and read-only `focus` | None needed for 09 |
 | `File` | None | Keep document ownership, model collections and activation unchanged | None needed for 09 |
 | `Selection` | None | Keep `add`, `discard`, `clear` and model-level replacement | None needed for 09 |
 
@@ -28,7 +28,7 @@ in its parent. Editing its placement affects only that instance.
   in place. Keep the handle, placement, color, grouping and selection.
   Reject missing parts and invalid or cyclic submodel references before editing.
   The internal object ID stays private.
-- **`light.type`** — Accept `Light.Type` members as in `add_light`. Use
+- **`light.type`** — Accept `Light.Type` members as in `model.lights.add`. Use
   `SetObjectsProperty` with `LightType` to call `SetLightType` in place.
   Keep the light's name, transform, color and stored type-specific settings
   when switching types and back.
@@ -47,73 +47,13 @@ in its parent. Editing its placement affects only that instance.
   leave background files in the background. Navigation creates no keys,
   document undo entry or modified flag. Subsequent edits use the new step.
 
-## Creation and removal on Model
+## Creation and removal through live collections
 
-Use the owning model for all seven operations. Return live handles on creation.
-Removal takes one handle and leaves unrelated objects alone, even when selected.
-
-### Piece and submodel signatures from the design
-
-```python
-def add_piece(
-    self,
-    part_id: str,
-    *,
-    color: int = 16,
-    position: Vector3 = (0, 0, 0),
-    rotation: Matrix3 | None = None,
-    step: int | None = None,
-) -> Piece: ...
-
-def add_submodel(
-    self,
-    model: Model,
-    *,
-    color: int = 16,
-    position: Vector3 = (0, 0, 0),
-    rotation: Matrix3 | None = None,
-    step: int | None = None,
-) -> Piece: ...
-
-def remove_piece(self, piece: Piece) -> None: ...
-```
-
-Use identity rotation and the parent's current step for omitted values.
-`step` sets first visibility without moving the timeline. Removing an instance
-keeps the referenced model and its other instances intact.
-
-### Proposed camera and light signatures
-
-```python
-def add_camera(
-    self,
-    *,
-    position: Vector3,
-    target: Vector3,
-    up: Vector3 = (0, 0, 1),
-    name: str | None = None,
-    fov_degrees: float | None = None,
-) -> Camera: ...
-
-def remove_camera(self, camera: Camera) -> None: ...
-
-
-def add_light(
-    self,
-    type: Light.Type,
-    *,
-    position: Vector3,
-    name: str | None = None,
-    color: Vector3 = (1, 1, 1),
-) -> Light: ...
-
-def remove_light(self, light: Light) -> None: ...
-```
-
-Use native `CreateName` for omitted names and the native camera default for
-omitted FOV. Validate supplied names against the same object kind in this
-model. A camera looking straight down can supply an up vector to control roll.
-Use the native initial orientation for non-point lights. Scripts can then set `rotation`.
+See the [file guide](python-file-model.md#adding-and-removing-objects) for
+examples and the [generated API](python-api.md) for the signatures of
+`PieceCollection`, `CameraCollection` and `LightCollection`. Each exposes
+`add()`, `remove()` and `clear()`. The model owns the objects and maintains
+the collection order. Pass a `Model` to `pieces.add()` to place a submodel.
 
 ## Optional Python helpers, in priority order
 
@@ -138,9 +78,9 @@ Names in backticks refer to existing code unless labeled proposed.
   and removal out of [interactive tools](../common/lc_model.cpp) so scripts
   neither use the active view for placement nor call `DeleteSelectedObjects`.
   Record object order, selection and focus sections for replay.
-- **Piece** — Share a proposed `resolve_part` helper around `FindPieceData`.
+- **Piece** — Share part lookup with the `part_id` setter.
   Reject missing parts, placeholders and model references through this path.
-  For `add_submodel`, check same project, self-reference and
+  For `pieces.add(child)`, check same project, self-reference and
   `child.IncludesModel(parent)`. Share placement validation and initialization
   across both paths. Check color and step before insertion.
 - **Piece transforms** — Use [row vectors and model-local units](python-file-model.md#coordinates-and-animation).

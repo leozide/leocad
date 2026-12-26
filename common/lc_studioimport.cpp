@@ -97,6 +97,7 @@ protected:
 	quint64 mConvertedSize = 0;
 	int mLineCount = 0;
 	int mPieceCount = 0;
+	int mObjectCount = 0;
 	int mUnknownPartCount = 0;
 	lcStudioImportReport mReport;
 };
@@ -748,6 +749,10 @@ lcResult<QByteArray> lcStudioReader::ConvertModel(const QByteArray& Text, bool I
 
 			if (Command.startsWith("!LEOCAD MODEL ASSET_SOURCE") || Command.startsWith("!LEOCAD POV_RAY HEADER_INCLUDE_FILE") || Command.startsWith("!LEOCAD POV_RAY FOOTER_INCLUDE_FILE"))
 				continue;
+
+			// Their names are compared with all others, which takes long for a large number of them.
+			if ((Command.startsWith("!LEOCAD CAMERA") || Command.startsWith("!LEOCAD LIGHT") || Command.startsWith("!LEOCAD GROUP BEGIN")) && ++mObjectCount > LC_STUDIO_MAX_OBJECTS)
+				return lcUnexpected(tr("The file has more than %1 cameras, lights and groups.").arg(LC_STUDIO_MAX_OBJECTS));
 
 			const QByteArray FileCommand = GetCommand(Line, 1);
 

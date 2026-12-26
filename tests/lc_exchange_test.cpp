@@ -1435,6 +1435,9 @@ void lcExchangeTests::StudioLimitLines_data()
 
 	QTest::newRow("lines") << QByteArray("0 x\n") << LC_STUDIO_MAX_LINES << "more than 5000000 lines";
 	QTest::newRow("parts") << QByteArray(lcExchangeLine(4, "3001.dat")) << LC_STUDIO_MAX_PIECES << "more than 1000000 parts";
+	QTest::newRow("cameras") << QByteArray("0 !LEOCAD  CAMERA FOV 45 NAME c\n") << LC_STUDIO_MAX_OBJECTS << "more than 10000 cameras, lights and groups";
+	QTest::newRow("lights") << QByteArray("0 !LEOCAD LIGHT TYPE POINT NAME l\n") << LC_STUDIO_MAX_OBJECTS << "more than 10000 cameras, lights and groups";
+	QTest::newRow("groups") << QByteArray("0 !LEOCAD GROUP BEGIN g\n") << LC_STUDIO_MAX_OBJECTS << "more than 10000 cameras, lights and groups";
 	QTest::newRow("models") << QByteArray("0 FILE a\n3 16\n") << LC_STUDIO_MAX_MODELS << "more than 10000 models";
 }
 

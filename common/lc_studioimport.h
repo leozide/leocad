@@ -13,6 +13,7 @@ constexpr int LC_STUDIO_MAX_CUSTOM_PARTS = 5000;
 constexpr int LC_STUDIO_MAX_UNKNOWN_PARTS = 10000;
 constexpr int LC_STUDIO_MAX_PIECES = 1000000; // The ones of submodels are only counted once.
 constexpr int LC_STUDIO_MAX_LINES = 5000000;
+constexpr int LC_STUDIO_MAX_OBJECTS = 10000; // Lines with cameras, lights or groups.
 constexpr int LC_STUDIO_MAX_LISTED_NAMES = 100;
 
 // What a BrickLink Studio file has that isn't in the project after the import, or that is different.

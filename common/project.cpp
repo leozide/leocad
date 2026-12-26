@@ -869,7 +869,7 @@ std::shared_ptr<const lcEmbeddedData> Project::FindEmbeddedData(const QString& F
 	return Entry->second;
 }
 
-void Project::LoadLDrawDocument(const QByteArray& FileData, const Project* ReferenceProject, bool ReuseExistingModels)
+lcResult<void> Project::LoadLDrawDocument(const QByteArray& FileData, const Project* ReferenceProject, bool ReuseExistingModels)
 {
 	enum class BlockType { ImplicitModel, Model, Data, Ignore };
 	struct ModelBlock
@@ -1037,15 +1037,18 @@ void Project::LoadLDrawDocument(const QByteArray& FileData, const Project* Refer
 		QBuffer ModelBuffer;
 		ModelBuffer.setData(FileData.mid(Entry.first->Begin, Entry.first->End - Entry.first->Begin));
 		ModelBuffer.open(QIODevice::ReadOnly);
-		Entry.second->LoadLDraw(ModelBuffer, this);
+		if (!Entry.second->LoadLDraw(ModelBuffer, this))
+			return lcUnexpected(tr("Model '%1' contains a circular reference.").arg(Entry.second->GetFileName()));
+
 		Entry.second->SetSaved();
 	}
 
 	for (DocumentBlock& Block : mDocumentBlocks)
 		if (Block.Model)
 			Block.Baseline = SerializeModelText(Block.Model, false, 0, lcModelSaveMode::Document);
-}
 
+	return lcResult<void>();
+}
 
 QByteArray Project::SerializeModelText(const lcModel* Model, bool SelectedOnly, lcStep LastStep, lcModelSaveMode SaveMode)
 {
@@ -1235,7 +1238,10 @@ lcResult<void> Project::Load(const QString& FileName)
 	mFileReadable = true;
 	mFileReadAttempts = 0;
 
-	LoadLDrawDocument(FileData, nullptr, false);
+	const lcResult<void> Loaded = LoadLDrawDocument(FileData, nullptr, false);
+
+	if (!Loaded)
+		return lcUnexpected(tr("Error loading file '%1':\n%2").arg(FileName, Loaded.error()));
 
 	if (mModels.empty())
 		return lcUnexpected(tr("Error loading file '%1':\nFile format is not recognized.").arg(FileName));
@@ -2159,7 +2165,10 @@ lcResult<lcModel*> Project::ImportClipboard(const QByteArray& FileData)
 	const QByteArray Marker("0 !LEOCAD CLIPBOARD PROJECT ");
 	const QByteArray FirstLine = FileData.left(FileData.indexOf('\n') == -1 ? FileData.size() : FileData.indexOf('\n')).trimmed();
 	const bool SameProject = FirstLine.startsWith(Marker) && QUuid(QString::fromUtf8(FirstLine.mid(Marker.size()))) == mClipboardIdentity;
-	Source.LoadLDrawDocument(FileData, this, SameProject);
+	const lcResult<void> Loaded = Source.LoadLDrawDocument(FileData, this, SameProject);
+
+	if (!Loaded)
+		return lcUnexpected(Loaded.error());
 
 	if (Source.mModels.empty())
 		return lcUnexpected(tr("Clipboard contains no model."));

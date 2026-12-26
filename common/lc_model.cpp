@@ -821,7 +821,7 @@ void lcModel::SaveLDraw(QTextStream& Stream, bool SelectedOnly, lcStep LastStep,
 	Stream.flush();
 }
 
-void lcModel::LoadLDraw(QIODevice& Device, Project* Project)
+bool lcModel::LoadLDraw(QIODevice& Device, Project* Project)
 {
 	std::unique_ptr<lcPiece> Piece;
 	std::unique_ptr<lcCamera> Camera;
@@ -1055,11 +1055,7 @@ void lcModel::LoadLDraw(QIODevice& Device, Project* Project)
 				ControlPoints.clear();
 
 				if (Piece->mPieceData->IsModel() && Piece->mPieceData->GetModel()->IncludesModel(this))
-				{
-					Project->AddLoadWarning(tr("Model '%1': reference to '%2' was ignored because it would create a circular reference.").arg(GetFileName(), PartId));
-					Piece.reset();
-					continue;
-				}
+					return false;
 
 				AddPiece(std::move(Piece));
 			}
@@ -1077,6 +1073,7 @@ void lcModel::LoadLDraw(QIODevice& Device, Project* Project)
 	}
 
 	SetCurrentStep(CurrentStep, false);
+	return true;
 }
 
 bool lcModel::LoadLDD(const QString& FileData)

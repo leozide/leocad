@@ -114,6 +114,10 @@ the old contents and handles. An explicitly completed save still takes effect.
 Background operations never prompt. Save a modified background file before
 replacing its contents, or close it to discard changes.
 
+When opening an MPD, LeoCAD resolves filenames against the models defined
+in the file before searching the parts library. If a reference leads back
+to its own model, directly or indirectly, opening raises `DocumentError`.
+
 Paths accept `str` and `os.PathLike[str]`, including `pathlib.Path`. Relative
 paths resolve against the working directory before any dialog opens.
 Later working directory changes do not redirect `save()`. Empty paths and

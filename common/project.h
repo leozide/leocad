@@ -225,7 +225,7 @@ private:
 	static bool WriteRaw(QTextStream& Stream, const QByteArray& Bytes);
 	static bool SameEmbeddedData(const lcEmbeddedData& First, const lcEmbeddedData& Second);
 	static QString NormalizeEmbeddedDataName(const QString& FileName);
-	void LoadLDrawDocument(const QByteArray& FileData, const Project* ReferenceProject, bool ReuseExistingModels);
+	lcResult<void> LoadLDrawDocument(const QByteArray& FileData, const Project* ReferenceProject, bool ReuseExistingModels);
 	std::vector<QString> GetMergedAssetDirectories(const lcModel* Model) const;
 	lcResult<void> ValidateMergedTextureBindings(const Project& Source, const std::map<QString, std::shared_ptr<const lcEmbeddedData>>& MergedData, const lcModel* ClipboardRoot) const;
 	lcResult<void> MergeInternal(const std::vector<Project*>& Sources, const lcModel* ClipboardRoot);

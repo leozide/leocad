@@ -1246,6 +1246,17 @@ def check_background():
     with check.assertRaises(DocumentError):
         File(folder / "missing.ldr")
 
+    include = "1 16 0 0 0 1 0 0 0 1 0 0 0 1 "
+    cycle = folder / "cycle.mpd"
+    cycle.write_text(f"0 FILE Main.ldr\n{include}3001.dat\n0 FILE 3001.dat\n{include}3001.dat\n")
+    with check.assertRaisesRegex(DocumentError, "3001.dat.*circular reference"):
+        File(cycle)
+    original = empty.main_model
+    cycle.write_text(f"0 FILE A.ldr\n{include}B.ldr\n0 FILE B.ldr\n{include}A.ldr\n")
+    with check.assertRaisesRegex(DocumentError, "circular reference"):
+        empty.open(cycle)
+    assert empty.main_model == original and empty.path is None and not empty.modified
+
     for operation in (File, empty.open, empty.save_as, leocad.open_file, leocad.save_file_as):
         for path in (None, 123, b"file.ldr", CallbackPath(lambda: None, b"x"),
                      CallbackPath(lambda: None, 42)):
@@ -1354,7 +1365,7 @@ def check_window_commands():
         assert leocad.save_file() is True
         assert not Path("新建.ldr").exists()
         os.chdir(folder)
-        for name in ("invalid.ldr", "missing.ldr"):
+        for name in ("invalid.ldr", "missing.ldr", "cycle.mpd"):
             with check.assertRaises(DocumentError):
                 leocad.open_file(name)
             assert get_current_file() == created and created_model.name

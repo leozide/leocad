@@ -65,11 +65,13 @@ struct lcRenderTestScope
 	{
 		lcGetPreferences() = Preferences;
 		lcModelProxy::SetLargeModelSize(LargeModelSize);
+		lcModelProxy::SetMaxBuffersSize(MaxBuffersSize);
 		lcContext::ShutdownRenderer();
 	}
 
 	lcPreferences Preferences = lcGetPreferences();
 	int LargeModelSize = lcModelProxy::GetLargeModelSize();
+	size_t MaxBuffersSize = lcModelProxy::GetMaxBuffersSize();
 	bool Valid = false;
 };
 
@@ -574,6 +576,37 @@ void lcRenderTests::RenderLargeModelImages()
 		QVERIFY(Test.GetModel()->RenderStepImage(false, 320, 240, 1, &Camera, lcBackgroundOptions(), false, true).has_value());
 		QVERIFY(lcModelProxy::GetBuffersSize() > 0);
 	}
+
+	QCOMPARE(lcModelProxy::GetBuffersSize(), size_t(0));
+}
+
+// Several views and thumbnails are drawn in turns, so geometry that wasn't needed in the last frame can still be in use.
+void lcRenderTests::RenderLargeModelBuffers()
+{
+	if (!qEnvironmentVariableIsSet("LEOCAD_TEST_NATIVE_INTERFACE"))
+		QSKIP("Set LEOCAD_TEST_NATIVE_INTERFACE=1 with a native display to test pictures.");
+
+	lcRenderTestScope Scope;
+	QVERIFY(Scope.Valid);
+
+	lcRenderTestWindow Test;
+	QVERIFY(Test.Open(lcGetBlockModel(12, "")));
+	Test.SetCamera(lcVector3(1500.0f, -1600.0f, 3000.0f), lcVector3(110.0f, 110.0f, 264.0f));
+	lcModelProxy::SetLargeModelSize(1);
+	lcModelProxy::SetMaxBuffersSize(1);
+
+	QVERIFY(!Test.GetViewImage().isNull());
+	const size_t Size = lcModelProxy::GetBuffersSize();
+	QVERIFY(Size > 0);
+
+	// Images of files don't use simplified geometry.
+	for (int Frame = 0; Frame < 5; Frame++)
+		QVERIFY(!Test.GetExportImage().isNull());
+
+	QCOMPARE(lcModelProxy::GetBuffersSize(), Size);
+
+	for (int Frame = 0; Frame < 100; Frame++)
+		QVERIFY(!Test.GetExportImage().isNull());
 
 	QCOMPARE(lcModelProxy::GetBuffersSize(), size_t(0));
 }

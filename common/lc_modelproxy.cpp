@@ -18,7 +18,9 @@ constexpr int gMaxLevel = 16;
 // The largest cells in pixels. Pieces that don't fill their cells need smaller ones.
 constexpr float gMaxCellPixels = 1.5f;
 constexpr float gMaxExactCellPixels = 2.5f;
-constexpr size_t gMaxBuffersSize = size_t(512) * 1024 * 1024;
+
+// Views, the preview and thumbnails are drawn in turns, and each of them is a frame.
+constexpr quint32 gMinUnusedFrames = 30;
 
 quint32 gCurrentFrame = 1;
 quint64 gChangeCount = 1;
@@ -635,6 +637,7 @@ std::unique_ptr<lcMeshShape> lcCreateMeshShape(const lcMesh& Mesh)
 }
 
 int lcModelProxy::mLargeModelSize = 50000;
+size_t lcModelProxy::mMaxBuffersSize = size_t(512) * 1024 * 1024;
 
 const lcMeshShape& lcMesh::GetShape() const
 {
@@ -1138,14 +1141,14 @@ void lcModelProxy::Bind(lcContext* Context, const lcModelProxyLevel* Level)
 
 void lcModelProxy::ReleaseUnusedBuffers(lcContext* Context)
 {
-	if (gBuffersSize > gMaxBuffersSize)
+	if (gBuffersSize > mMaxBuffersSize)
 	{
 		std::vector<std::pair<quint32, std::pair<Geometry*, int>>> Levels;
 
 		for (const lcModelProxy* const Proxy : gProxies)
 			for (const std::unique_ptr<Geometry>& Entry : Proxy->mGeometry)
 				for (const auto& [LevelIndex, Level] : Entry->Levels)
-					if (Level.LastFrame != gCurrentFrame)
+					if (gCurrentFrame - Level.LastFrame >= gMinUnusedFrames)
 						Levels.emplace_back(Level.LastFrame, std::make_pair(Entry.get(), LevelIndex));
 
 		std::sort(Levels.begin(), Levels.end());
@@ -1161,7 +1164,7 @@ void lcModelProxy::ReleaseUnusedBuffers(lcContext* Context)
 
 			Entry.first->Levels.erase(Level);
 
-			if (gBuffersSize <= gMaxBuffersSize / 4 * 3)
+			if (gBuffersSize <= mMaxBuffersSize / 4 * 3)
 				break;
 		}
 	}

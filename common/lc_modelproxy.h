@@ -168,6 +168,17 @@ public:
 	static void ReleaseAllBuffers(lcContext* Context);
 	static size_t GetBuffersSize();
 
+	static size_t GetMaxBuffersSize()
+	{
+		return mMaxBuffersSize;
+	}
+
+	// Geometry that isn't used any more is released if there is more of it than this.
+	static void SetMaxBuffersSize(size_t MaxBuffersSize)
+	{
+		mMaxBuffersSize = MaxBuffersSize;
+	}
+
 protected:
 	struct UsedPieceData
 	{
@@ -215,4 +226,5 @@ protected:
 	std::vector<std::unique_ptr<Geometry>> mGeometry; // One for each color that replaces the default one.
 
 	static int mLargeModelSize;
+	static size_t mMaxBuffersSize;
 };

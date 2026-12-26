@@ -116,6 +116,8 @@ is the path of a parts library, and writes the place of each part to the file in
 other at the angles where they are used, and not if they are folded too far.
 
 `lc_exchange_test.cpp` tests the exchange with BrickLink and other programs.
+`BrickLinkLibrary` writes the numbers of all parts and colors of the library in `LEOCAD_TEST_LIBRARY`
+to the file in `LEOCAD_TEST_BRICKLINK_RESULTS`, to compare them with the ones of another version.
 
 `lc_pieceorder_test.cpp` is also part of the model instance integration test. It pins
 the order of the pieces in a model, in the timeline and in saved files after every

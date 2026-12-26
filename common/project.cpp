@@ -3152,7 +3152,7 @@ lcResult<void> Project::Export3DStudio(const QString& FileName)
 	return lcResult<void>();
 }
 
-lcResult<void> Project::ExportBrickLink()
+lcResult<void> Project::ExportBrickLink(const QString& FileName)
 {
 	lcPartsList PartsList;
 
@@ -3162,7 +3162,7 @@ lcResult<void> Project::ExportBrickLink()
 	if (PartsList.empty())
 		return lcUnexpected(tr("Nothing to export."));
 
-	QString SaveFileName = GetExportFileName(QString(), "xml", tr("Export BrickLink"), tr("XML Files (*.xml);;All Files (*.*)"));
+	QString SaveFileName = GetExportFileName(FileName, "xml", tr("Export BrickLink"), tr("XML Files (*.xml);;All Files (*.*)"));
 
 	if (SaveFileName.isEmpty())
 		return lcUnexpected(QString());

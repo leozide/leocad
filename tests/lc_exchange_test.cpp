@@ -5,6 +5,7 @@
 #include "lc_bricklink.h"
 #include "lc_colors.h"
 #include "lc_model.h"
+#include "lc_piecedata.h"
 #include "project.h"
 
 static QByteArray lcMakeExchangePart(const char* Header)
@@ -141,10 +142,24 @@ void lcExchangeTests::BrickLinkExportEmpty()
 	lcExchangeTestProject Test;
 	QVERIFY(Test.Load("0 Empty\n"));
 
-	const lcResult<void> Result = Test.Current->ExportBrickLink();
+	const lcResult<void> Result = Test.Current->ExportBrickLink(QString());
 
 	QVERIFY(!Result);
 	QCOMPARE(Result.error(), QString("Nothing to export."));
+}
+
+// With a file name there is no dialog.
+void lcExchangeTests::BrickLinkExportProject()
+{
+	lcExchangeTestProject Test;
+	QVERIFY(Test.Load(lcExchangeLine(4, "3001.dat") + lcExchangeLine(16, "3001.dat")));
+
+	const QByteArray Expected = Test.Export();
+	const QString FileName = Test.Directory.filePath("project.xml");
+
+	QVERIFY(Test.Current->ExportBrickLink(FileName));
+	QVERIFY(!Expected.isEmpty());
+	lcCompareWantedLists(lcReadExchangeFile(FileName), Expected);
 }
 
 void lcExchangeTests::BrickLinkExportError()
@@ -159,4 +174,49 @@ void lcExchangeTests::BrickLinkExportError()
 
 	QVERIFY(!Result);
 	QVERIFY2(Result.error().contains("wanted.xml"), qPrintable(Result.error()));
+}
+
+// Writes what is exported for all parts and colors of a complete library, so that it can be compared with another version.
+void lcExchangeTests::BrickLinkLibrary()
+{
+	const QByteArray Path = qgetenv("LEOCAD_TEST_LIBRARY");
+
+	if (Path.isEmpty())
+		QSKIP("Set LEOCAD_TEST_LIBRARY to the path of a parts library to run this test.");
+
+	lcTestLibrary Library;
+	QVERIFY(Library.Library->Load(QFile::decodeName(Path), false, false));
+
+	const QString FileName = Library.Directory.filePath("wanted.xml");
+	const std::vector<lcPieceData*> Parts = Library.Library->GetParts();
+	QByteArray Results;
+
+	QVERIFY(!Parts.empty());
+
+	const auto AddResult = [&FileName, &Results](const QByteArray& Name, const lcPieceData* PieceData, int ColorIndex)
+	{
+		lcPartsList PartsList;
+		PartsList[PieceData][ColorIndex] = 1;
+
+		if (!lcExportBrickLink(FileName, PartsList))
+			return false;
+
+		Results += Name + '\t' + lcReadExchangeFile(FileName).simplified() + '\n';
+
+		return true;
+	};
+
+	for (const lcPieceData* PieceData : Parts)
+		QVERIFY(AddResult(PieceData->mFileName, PieceData, lcGetColorIndex(4)));
+
+	for (size_t ColorIndex = 0; ColorIndex < gColorList.size(); ColorIndex++)
+		QVERIFY(AddResult("color " + QByteArray::number(gColorList[ColorIndex].Code), Parts.front(), static_cast<int>(ColorIndex)));
+
+	const QByteArray ResultsPath = qgetenv("LEOCAD_TEST_BRICKLINK_RESULTS");
+
+	if (ResultsPath.isEmpty())
+		return;
+
+	QFile File(QFile::decodeName(ResultsPath));
+	QVERIFY(File.open(QIODevice::WriteOnly) && File.write(Results) == Results.size());
 }

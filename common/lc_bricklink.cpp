@@ -7,10 +7,8 @@
 #include "lc_piecedata.h"
 #include "lc_colors.h"
 
-static QJsonDocument lcLoadBrickLinkMapping()
+lcBrickLinkMapping::lcBrickLinkMapping()
 {
-	std::map<std::string, std::string> Remapping;
-
 	QFile File(lcGetPiecesLibrary()->GetLibraryFilePath(QLatin1String("ldraw2bl.txt")));
 	QByteArray Data;
 
@@ -24,107 +22,87 @@ static QJsonDocument lcLoadBrickLinkMapping()
 			Data = DefaultFile.readAll();
 	}
 
-	return QJsonDocument::fromJson(Data);
+	const QJsonObject Root = QJsonDocument::fromJson(Data).object();
+
+	mParts = Root["Parts"].toObject();
+	mColors = Root["Colors"].toObject();
 }
 
-static std::string lcGetBrickLinkPart(const QJsonObject& PartMapping, const QString& LDrawPart)
+std::string lcBrickLinkMapping::GetPart(const lcPieceData* PieceData) const
 {
-	QJsonObject::const_iterator PartIt = PartMapping.find(LDrawPart);
+	char FileName[LC_PIECE_NAME_LEN];
+	lcstrcpy(FileName, PieceData->mFileName);
+	char* Ext = strchr(FileName, '.');
+	if (Ext)
+		*Ext = 0;
 
-	return (PartIt != PartMapping.end()) ? PartIt.value().toString().toStdString() : LDrawPart.toStdString();
+	const QJsonObject::const_iterator PartIt = mParts.find(FileName);
+
+	return (PartIt != mParts.end()) ? PartIt.value().toString().toStdString() : std::string(FileName);
 }
 
-static int lcGetBrickLinkColor(const QJsonObject& ColorMapping, int ColorIndex)
+int lcBrickLinkMapping::GetColor(int ColorIndex) const
 {
-	int ColorCode = gColorList[ColorIndex].Code;
-	QJsonObject::const_iterator ColorIt = ColorMapping.find(QString::number(ColorCode));
+	const QJsonObject::const_iterator ColorIt = mColors.find(QString::number(static_cast<int>(gColorList[ColorIndex].Code)));
 
-	return (ColorIt != ColorMapping.end()) ? ColorIt.value().toString().toInt() : 0;
+	return (ColorIt != mColors.end()) ? ColorIt.value().toString().toInt() : 0;
 }
 
-class lcBrickLinkItem
+std::vector<lcBrickLinkItem> lcGetBrickLinkItems(const lcPartsList& PartsList, const lcBrickLinkMapping& Mapping)
 {
-public:
-	lcBrickLinkItem(const std::string& id, int color, int count)
-		: mId(id), mColor(color), mCount(count)
-	{
-	}
-
-	void AddToCount(int count)
-	{
-		mCount += count;
-	}
-
-	std::string mId;
-	int mColor;
-	int mCount;
-};
-
-lcResult<void> lcExportBrickLink(const QString& SaveFileName, const lcPartsList& PartsList)
-{
-	QJsonDocument Document = lcLoadBrickLinkMapping();
-	QJsonObject Root = Document.object();
-	QJsonObject PartMapping = Root["Parts"].toObject();
-	QJsonObject ColorMapping = Root["Colors"].toObject();
-
-	lcDiskFile BrickLinkFile(SaveFileName);
-	char Line[1024];
-
-	if (!BrickLinkFile.Open(QIODevice::WriteOnly))
-		return lcUnexpected(QObject::tr("Could not open file '%1' for writing.").arg(SaveFileName));
-
 	std::map<std::string, lcBrickLinkItem> Inventory;
 
-	BrickLinkFile.WriteLine("<INVENTORY>\n");
-
-	for (const auto& PartIt : PartsList)
+	for (const auto& [PieceData, Colors] : PartsList)
 	{
-		const lcPieceData* PieceData = PartIt.first;
+		const std::string Id = Mapping.GetPart(PieceData);
 
-		for (const auto& ColorIt : PartIt.second)
+		for (const auto& [ColorIndex, Count] : Colors)
 		{
-			char FileName[LC_PIECE_NAME_LEN];
-			lcstrcpy(FileName, PieceData->mFileName);
-			char* Ext = strchr(FileName, '.');
-			if (Ext)
-				*Ext = 0;
+			const int Color = Mapping.GetColor(ColorIndex);
 
-			std::string Remapped = lcGetBrickLinkPart(PartMapping, FileName);
-			int Color = lcGetBrickLinkColor(ColorMapping, ColorIt.first);
-			std::string key(Remapped);
-			key += "-" + std::to_string(Color);
-			auto iter = Inventory.find(key);
-			if (iter == Inventory.end())
-			{
-				Inventory.emplace(std::make_pair(key, lcBrickLinkItem(Remapped, Color, ColorIt.second)));
-			}
-			else
-			{
-				iter->second.AddToCount(ColorIt.second);
-			}
+			Inventory.emplace(Id + "-" + std::to_string(Color), lcBrickLinkItem{ Id, Color, 0 }).first->second.Count += Count;
 		}
 	}
 
-	for (const auto& Item : Inventory)
+	std::vector<lcBrickLinkItem> Items;
+	Items.reserve(Inventory.size());
+
+	for (auto& [Key, Item] : Inventory)
+		Items.push_back(std::move(Item));
+
+	return Items;
+}
+
+QByteArray lcMakeBrickLinkXml(const std::vector<lcBrickLinkItem>& Items)
+{
+	QByteArray Xml = "<INVENTORY>\n";
+
+	for (const lcBrickLinkItem& Item : Items)
 	{
-		BrickLinkFile.WriteLine("  <ITEM>\n");
-		BrickLinkFile.WriteLine("    <ITEMTYPE>P</ITEMTYPE>\n");
-		snprintf(Line, sizeof(Line), "    <ITEMID>%s</ITEMID>\n", Item.second.mId.c_str());
-		BrickLinkFile.WriteLine(Line);
+		Xml += "  <ITEM>\n";
+		Xml += "    <ITEMTYPE>P</ITEMTYPE>\n";
+		Xml += "    <ITEMID>" + QByteArray::fromStdString(Item.Id) + "</ITEMID>\n";
+		Xml += "    <MINQTY>" + QByteArray::number(Item.Count) + "</MINQTY>\n";
 
-		snprintf(Line, sizeof(Line), "    <MINQTY>%d</MINQTY>\n", Item.second.mCount);
-		BrickLinkFile.WriteLine(Line);
+		if (Item.Color)
+			Xml += "    <COLOR>" + QByteArray::number(Item.Color) + "</COLOR>\n";
 
-		if (Item.second.mColor)
-		{
-			snprintf(Line, sizeof(Line), "    <COLOR>%d</COLOR>\n", Item.second.mColor);
-			BrickLinkFile.WriteLine(Line);
-		}
-
-		BrickLinkFile.WriteLine("  </ITEM>\n");
+		Xml += "  </ITEM>\n";
 	}
 
-	BrickLinkFile.WriteLine("</INVENTORY>\n");
+	return Xml + "</INVENTORY>\n";
+}
+
+lcResult<void> lcExportBrickLink(const QString& FileName, const lcPartsList& PartsList)
+{
+	lcDiskFile BrickLinkFile(FileName);
+
+	if (!BrickLinkFile.Open(QIODevice::WriteOnly))
+		return lcUnexpected(QObject::tr("Could not open file '%1' for writing.").arg(FileName));
+
+	const QByteArray Xml = lcMakeBrickLinkXml(lcGetBrickLinkItems(PartsList, lcBrickLinkMapping()));
+
+	BrickLinkFile.WriteBuffer(Xml.constData(), Xml.size());
 
 	return lcResult<void>();
 }

@@ -3303,7 +3303,7 @@ void lcMainWindow::HandleCommand(lcCommandId CommandId)
 		break;
 
 	case LC_FILE_EXPORT_BRICKLINK:
-		ShowResultError(lcGetActiveProject()->ExportBrickLink(), tr("Export BrickLink"));
+		ShowResultError(lcGetActiveProject()->ExportBrickLink(QString()), tr("Export BrickLink"));
 		break;
 
 	case LC_FILE_EXPORT_CSV:

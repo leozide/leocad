@@ -11,5 +11,7 @@ private slots:
 	void BrickLinkExportParts();
 	void BrickLinkExportOwnTable();
 	void BrickLinkExportEmpty();
+	void BrickLinkExportProject();
 	void BrickLinkExportError();
+	void BrickLinkLibrary();
 };

@@ -194,7 +194,7 @@ public:
 	lcResult<lcModel*> ImportClipboard(const QByteArray& FileData);
 	lcResult<void> ExportModel(const QString& FileName, lcModel* Model) const;
 	lcResult<void> Export3DStudio(const QString& FileName);
-	lcResult<void> ExportBrickLink();
+	lcResult<void> ExportBrickLink(const QString& FileName);
 	lcResult<void> ExportCOLLADA(const QString& FileName);
 	lcResult<void> ExportCSV(const QString& FileName);
 	lcResult<void> ExportHTML(const lcHTMLExportOptions& Options);

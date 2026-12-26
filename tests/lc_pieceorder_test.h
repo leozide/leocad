@@ -14,6 +14,7 @@ private slots:
 	void PieceOrderSubmodels();
 	void PieceOrderReplaceContents();
 	void PieceOrderHideStep();
+	void PieceOrderTimelineLimit();
 	void PieceOrderRandomChanges_data();
 	void PieceOrderRandomChanges();
 };

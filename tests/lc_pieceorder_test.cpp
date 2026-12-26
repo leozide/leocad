@@ -483,6 +483,37 @@ void lcPieceOrderTests::PieceOrderHideStep()
 	QCOMPARE(lcGetPieceOrder(Model), Order);
 }
 
+void lcPieceOrderTests::PieceOrderTimelineLimit()
+{
+	lcPieceOrderProject Test;
+	QByteArray LDraw = "0 FILE main.ldr\n" + lcPieceLine(1) + lcPieceLine(2);
+
+	for (int StepIndex = 0; StepIndex < 10500; StepIndex++)
+		LDraw += "0 STEP\n";
+
+	QVERIFY(Test.Load(LDraw + lcPieceLine(3) + "0 STEP\n" + lcPieceLine(4)));
+
+	lcModel* Model = Test.GetModel();
+	Model->SetCurrentStep(1);
+	Test.Timeline->Update(true, true);
+
+	// The last item of the timeline has the pieces of several steps, new ones go behind them but get the first of these steps.
+	QTreeWidgetItem* LastItem = Test.Timeline->topLevelItem(Test.Timeline->topLevelItemCount() - 1);
+	QCOMPARE(LastItem->childCount(), 2);
+
+	Test.Timeline->setCurrentItem(LastItem);
+	Test.Timeline->clearSelection();
+	Test.Timeline->topLevelItem(0)->child(1)->setSelected(true);
+	Test.Timeline->MoveSelection();
+
+	QCOMPARE(lcGetPieceOrder(Model), QString("1:1 2:10000 3:10501 4:10502"));
+	QCOMPARE(lcGetSavedText(Model).count("0 STEP"), 10501);
+
+	Test.Timeline->Update(false, false);
+	QCOMPARE(LastItem->childCount(), 3);
+	QCOMPARE(lcGetTimelineOrder(Test.Timeline), QString("1:1 2:10000 3:10000 4:10000"));
+}
+
 // A simple model of the rules: a piece goes behind all pieces of its step, and is found by walking the whole list.
 class lcPieceOrderReference
 {

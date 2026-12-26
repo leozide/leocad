@@ -3552,8 +3552,14 @@ void lcModel::SetPieceSteps(const std::vector<std::pair<lcPiece*, lcStep>>& Piec
 		}
 	}
 
+	// The last item of the timeline can have pieces of several steps, in any order after moving them.
 	if (Modified)
 	{
+		std::stable_sort(mPieces.begin(), mPieces.end(), [](const std::unique_ptr<lcPiece>& First, const std::unique_ptr<lcPiece>& Second)
+		{
+			return First->GetStepShow() < Second->GetStepShow();
+		});
+
 		EndEditHistory();
 		EndHistorySequence(tr("Change Step"));
 

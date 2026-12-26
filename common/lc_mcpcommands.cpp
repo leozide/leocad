@@ -176,6 +176,15 @@ lcMcpCommands::lcMcpCommands()
 		}, QJsonArray{ "name", "ldraw" }),
 		true, true, &lcMcpCommands::PutModel });
 
+	mCommands.push_back(lcMcpCommand{ "import_models", "Import models",
+		"Add all models of an LDraw file (.ldr, .mpd or .dat) to the open project. Fails without a change if one of them already exists, unless replace is true. "
+		"Accepts the same lines as put_model and has no limit for the size, so use it for models that are too large for a message. Doesn't change the active model and doesn't place the models: add them to another model with edit_model or put_model. Can't be undone.",
+		lcMcpMakeSchema(QJsonObject{
+			{ "path", Describe(PathProperty, "Absolute path of the file.") },
+			{ "replace", Describe(BooleanProperty, "Must be true to replace the contents of models that already exist. Default: false.") }
+		}, QJsonArray{ "path" }),
+		true, true, &lcMcpCommands::ImportModels });
+
 	const QJsonObject OpSchema = lcMcpMakeSchema(QJsonObject{
 		{ "op", QJsonObject{ { "type", "string" }, { "enum", QJsonArray{ "add", "move", "rotate", "set", "remove", "group", "ungroup" } } } },
 		{ "pieces", Describe(PiecesProperty, "All ops except add: ids of the pieces to change, from get_model or from the result of an earlier call.") },
@@ -262,7 +271,7 @@ QString lcMcpCommands::GetInstructions()
 		"Each edit_model call is one undo step and changes nothing if one of its ops fails.\n"
 		"\n"
 		"Models of more than a few hundred pieces: write the LDraw text yourself and send it with put_model, one submodel per call, with the submodels before the models that use them. "
-		"Repeat a part of the design by placing the same submodel several times.\n"
+		"Repeat a part of the design by placing the same submodel several times. If you can write files, import_models reads any number of models from one.\n"
 		"\n"
 		"The user can work on the project at the same time. If a tool reports that LeoCAD is busy, wait a moment and try again. Never discard unsaved changes or overwrite a file unless the user agreed to it.\n"
 		"\n"

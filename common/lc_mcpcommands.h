@@ -58,6 +58,9 @@ protected:
 	// Returns the model named in the "model" argument, or the active model if there isn't one.
 	static lcResult<lcModel*> GetModelArgument(const QJsonObject& Arguments);
 
+	// Returns the path of the LDraw file in the "path" argument if the tools are allowed to read it.
+	static lcResult<QString> GetInputPath(const QJsonObject& Arguments);
+
 	// Returns the reason why the project can't be changed at the moment, or an empty string.
 	static QString GetBusyError();
 
@@ -81,6 +84,7 @@ protected:
 	lcMcpToolResult SetActiveModel(const QJsonObject& Arguments);
 	lcMcpToolResult AddModel(const QJsonObject& Arguments);
 	lcMcpToolResult PutModel(const QJsonObject& Arguments);
+	lcMcpToolResult ImportModels(const QJsonObject& Arguments);
 	lcMcpToolResult EditModel(const QJsonObject& Arguments);
 	lcMcpToolResult Select(const QJsonObject& Arguments);
 	lcMcpToolResult SetStep(const QJsonObject& Arguments);

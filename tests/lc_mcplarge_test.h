@@ -11,4 +11,9 @@ private slots:
 	void McpLongComments();
 	void McpOtherComments();
 	void McpInlineParts();
+	void McpImportModels();
+	void McpImportReplace();
+	void McpImportErrors_data();
+	void McpImportErrors();
+	void McpImportPaths();
 };

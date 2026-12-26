@@ -11,6 +11,14 @@
 #include "project.h"
 
 constexpr int LC_MCP_MAX_LDRAW_LINE = 1000; // The library ignores what is after the first 1023 characters of a line.
+constexpr int LC_MCP_MAX_LISTED_MODELS = 100;
+
+// Text that was checked, for lcMcpApplyModel().
+struct lcMcpPreparedModel
+{
+	QByteArray LDraw;
+	std::set<std::string> References; // Normalized names of the pieces.
+};
 
 static bool lcMcpModelExists(const QString& Name)
 {
@@ -152,9 +160,10 @@ static QString lcMcpCheckMetaCommand(const QString& Line, const QStringList& Tok
 
 // Checks the text of a single model and converts it to the format that lcModel::LoadLDraw() expects.
 // Lines that could use other files are only accepted if they are already in the model that is replaced.
-static lcResult<QByteArray> lcMcpPrepareLDraw(const QString& Text, const lcModel* Existing)
+static lcResult<lcMcpPreparedModel> lcMcpPrepareLDraw(const QString& Text, const lcModel* Existing)
 {
-	QByteArray LDraw;
+	lcMcpPreparedModel Prepared;
+	QByteArray& LDraw = Prepared.LDraw;
 	std::unordered_set<std::string> ExistingLines;
 	int LineNumber = 0;
 
@@ -232,13 +241,76 @@ static lcResult<QByteArray> lcMcpPrepareLDraw(const QString& Text, const lcModel
 
 			if (!Error.isEmpty())
 				return MakeError(Error);
+
+			Prepared.References.insert(lcPiecesLibrary::NormalizePieceDataName(Name.toLatin1().constData()));
 		}
 
 		LDraw += Line.toUtf8();
 		LDraw += "\r\n";
 	}
 
-	return LDraw;
+	return Prepared;
+}
+
+static lcModel* lcMcpFindExistingModel(const QString& Name)
+{
+	return lcMcpModelExists(Name) ? lcGetActiveProject()->FindPieceData(lcPiecesLibrary::NormalizePieceDataName(Name.toLatin1().constData()))->GetModel() : nullptr;
+}
+
+// Creates a model or replaces its contents.
+static lcResult<lcModel*> lcMcpApplyModel(const QString& Name, const QByteArray& LDraw)
+{
+	const bool Exists = lcMcpModelExists(Name);
+	const lcModel* PreviousActiveModel = gMainWindow->GetActiveModel();
+	const lcResult<lcModel*> ModelResult = lcGetActiveProject()->SetModelLDraw(Name, LDraw);
+
+	if (!ModelResult)
+		return ModelResult;
+
+	lcModel* Model = ModelResult.value();
+	lcModel* ActiveModel = gMainWindow->GetActiveModel();
+
+	// The interface keeps references to the pieces of the active model. Replacing a piece can also end the editing of a submodel in place.
+	if (Exists && ActiveModel && (ActiveModel == Model || ActiveModel != PreviousActiveModel))
+		ActiveModel->UpdateInterface();
+
+	lcGetPiecesLibrary()->GetThumbnailManager()->RefreshPieces({ Model->GetPieceData() });
+
+	if (gMainWindow->GetPreviewWidget())
+		gMainWindow->GetPreviewWidget()->RefreshModel(Model);
+
+	// Everything else depends on the size of the project, so wait until there are no more changes.
+	gMainWindow->DeferAssetUpdate();
+
+	return Model;
+}
+
+// Adds the names that are not known to a result, and returns a warning for each type.
+static QStringList lcMcpAddMissingPieces(const std::set<QString>& Missing, QJsonObject& Data)
+{
+	QStringList MissingParts;
+	QStringList UnknownModels;
+
+	for (const QString& Name : Missing)
+	{
+		if (Name.endsWith(QLatin1String(".ldr"), Qt::CaseInsensitive) || Name.endsWith(QLatin1String(".mpd"), Qt::CaseInsensitive))
+			UnknownModels.append(Name);
+		else
+			MissingParts.append(Name);
+	}
+
+	Data.insert(QLatin1String("missing_parts"), QJsonArray::fromStringList(MissingParts));
+	Data.insert(QLatin1String("unknown_models"), QJsonArray::fromStringList(UnknownModels));
+
+	QStringList Warnings;
+
+	if (!MissingParts.isEmpty())
+		Warnings.append(QLatin1String("these parts are not in the library, they are shown as a placeholder: ") + MissingParts.join(QLatin1String(", ")));
+
+	if (!UnknownModels.isEmpty())
+		Warnings.append(lcMcpMakeUnknownModelsWarning(UnknownModels));
+
+	return Warnings;
 }
 
 lcMcpToolResult lcMcpCommands::SetActiveModel(const QJsonObject& Arguments)
@@ -280,64 +352,28 @@ lcMcpToolResult lcMcpCommands::PutModel(const QJsonObject& Arguments)
 	if (!NameError.isEmpty())
 		return lcMcpToolResult::Error(NameError);
 
-	const bool Exists = lcMcpModelExists(Name);
+	const lcModel* ExistingModel = lcMcpFindExistingModel(Name);
 
-	if (Exists && !Arguments.value(QLatin1String("replace")).toBool())
+	if (ExistingModel && !Arguments.value(QLatin1String("replace")).toBool())
 		return lcMcpToolResult::Error(QString::fromLatin1("A model named '%1' already exists. Set replace to true to replace its contents.").arg(Name));
 
-	const lcModel* ExistingModel = Exists ? lcGetActiveProject()->FindPieceData(lcPiecesLibrary::NormalizePieceDataName(Name.toLatin1().constData()))->GetModel() : nullptr;
-	const lcResult<QByteArray> LDraw = lcMcpPrepareLDraw(Arguments.value(QLatin1String("ldraw")).toString(), ExistingModel);
+	const lcResult<lcMcpPreparedModel> Prepared = lcMcpPrepareLDraw(Arguments.value(QLatin1String("ldraw")).toString(), ExistingModel);
 
-	if (!LDraw)
-		return lcMcpToolResult::Error(LDraw.error());
+	if (!Prepared)
+		return lcMcpToolResult::Error(Prepared.error());
 
-	const lcModel* PreviousActiveModel = gMainWindow->GetActiveModel();
-	const lcResult<lcModel*> ModelResult = lcGetActiveProject()->SetModelLDraw(Name, LDraw.value());
+	const lcResult<lcModel*> ModelResult = lcMcpApplyModel(Name, Prepared.value().LDraw);
 
 	if (!ModelResult)
 		return lcMcpToolResult::Error(ModelResult.error());
 
-	lcModel* Model = ModelResult.value();
-	lcModel* ActiveModel = gMainWindow->GetActiveModel();
-
-	// The interface keeps references to the pieces of the active model. Replacing a piece can also end the editing of a submodel in place.
-	if (Exists && ActiveModel && (ActiveModel == Model || ActiveModel != PreviousActiveModel))
-		ActiveModel->UpdateInterface();
-
-	lcGetPiecesLibrary()->GetThumbnailManager()->RefreshPieces({ Model->GetPieceData() });
-
-	if (gMainWindow->GetPreviewWidget())
-		gMainWindow->GetPreviewWidget()->RefreshModel(Model);
-
-	// Everything else depends on the size of the project, so wait until there are no more changes.
-	gMainWindow->DeferAssetUpdate();
-
-	QStringList MissingParts;
-	QStringList UnknownModels;
-
-	for (const QString& Missing : lcMcpGetMissingPieces(Model))
-	{
-		if (Missing.endsWith(QLatin1String(".ldr"), Qt::CaseInsensitive) || Missing.endsWith(QLatin1String(".mpd"), Qt::CaseInsensitive))
-			UnknownModels.append(Missing);
-		else
-			MissingParts.append(Missing);
-	}
-
-	QStringList Warnings;
-
-	if (!MissingParts.isEmpty())
-		Warnings.append(QLatin1String("these parts are not in the library, they are shown as a placeholder: ") + MissingParts.join(QLatin1String(", ")));
-
-	if (!UnknownModels.isEmpty())
-		Warnings.append(lcMcpMakeUnknownModelsWarning(UnknownModels));
-
-	QString Text = QString::fromLatin1("%1 %2: %3 pieces, %4 steps\n").arg(Exists ? QLatin1String("Replaced") : QLatin1String("Created"), Model->GetFileName(), QString::number(Model->GetPieces().size()), QString::number(Model->GetLastStep()));
+	const lcModel* Model = ModelResult.value();
+	const QString PieceCount = QString::number(Model->GetPieces().size());
+	QString Text = QString::fromLatin1("%1 %2: %3 pieces, %4 steps\n").arg(ExistingModel ? QLatin1String("Replaced") : QLatin1String("Created"), Model->GetFileName(), PieceCount, QString::number(Model->GetLastStep()));
 	QJsonObject Data{
 		{ "model", Model->GetFileName() },
-		{ "created", !Exists },
-		{ "pieces", static_cast<double>(Model->GetPieces().size()) },
-		{ "missing_parts", QJsonArray::fromStringList(MissingParts) },
-		{ "unknown_models", QJsonArray::fromStringList(UnknownModels) }
+		{ "created", !ExistingModel },
+		{ "pieces", static_cast<double>(Model->GetPieces().size()) }
 	};
 
 	if (Model->IsInlinePart())
@@ -346,6 +382,248 @@ lcMcpToolResult lcMcpCommands::PutModel(const QJsonObject& Arguments)
 		Data.insert(QLatin1String("inline_part"), true);
 	}
 
+	lcMcpAddWarnings(lcMcpAddMissingPieces(lcMcpGetMissingPieces(Model), Data), Text, Data);
+
+	return lcMcpToolResult::Success(Text, Data);
+}
+
+struct lcMcpDocumentModel
+{
+	QString Name;
+	int Begin;
+	int End;
+};
+
+// Finds the models in a file, like Project::LoadLDrawDocument().
+static std::vector<lcMcpDocumentModel> lcMcpSplitDocument(const QByteArray& Document, const QString& FileName, QStringList& Warnings)
+{
+	std::vector<lcMcpDocumentModel> Models;
+	QStringList EmbeddedData;
+	bool InModel = false;
+	int FirstBlockEnd = -1;
+
+	for (int Begin = 0; Begin < Document.size();)
+	{
+		int End = Document.indexOf('\n', Begin);
+		End = End == -1 ? Document.size() : End + 1;
+
+		int First = Begin;
+
+		while (First < End && isspace(static_cast<unsigned char>(Document[First])))
+			First++;
+
+		if (First < End && Document[First] == '0')
+		{
+			const QString Line = QString::fromUtf8(Document.constData() + First, std::min(End - First, LC_MCP_MAX_LDRAW_LINE)).trimmed();
+			const QString Command = Line.section(QRegularExpression(QLatin1String("\\s+")), 1, 1);
+			const bool IsFile = Command == QLatin1String("FILE");
+			const bool IsData = Command == QLatin1String("!DATA");
+
+			if (IsFile || IsData || Command == QLatin1String("NOFILE"))
+			{
+				if (InModel)
+					Models.back().End = Begin;
+
+				if (FirstBlockEnd == -1)
+					FirstBlockEnd = Begin;
+
+				const QString Name = Line.section(QRegularExpression(QLatin1String("\\s+")), 2).trimmed();
+
+				if (IsFile)
+					Models.push_back({ Name, End, static_cast<int>(Document.size()) });
+
+				if (IsData)
+					EmbeddedData.append(Name);
+
+				InModel = IsFile;
+			}
+		}
+
+		Begin = End;
+	}
+
+	// A file with a single model doesn't need a name for it.
+	if (Models.empty())
+		Models.push_back({ FileName, 0, FirstBlockEnd == -1 ? static_cast<int>(Document.size()) : FirstBlockEnd });
+
+	if (!EmbeddedData.isEmpty())
+		Warnings.append(QLatin1String("embedded data was not imported: ") + EmbeddedData.join(QLatin1String(", ")));
+
+	return Models;
+}
+
+// Returns the name of a model that would contain itself, or an empty string.
+static std::string lcMcpFindCircularReference(const std::map<std::string, std::set<std::string>>& Models)
+{
+	const Project* CurrentProject = lcGetActiveProject();
+	std::map<std::string, std::set<std::string>> References = Models;
+
+	for (const std::unique_ptr<lcModel>& Model : CurrentProject->GetModels())
+	{
+		const std::string Name = lcPiecesLibrary::NormalizePieceDataName(Model->GetFileName().toLatin1().constData());
+
+		if (Models.find(Name) != Models.end())
+			continue;
+
+		std::set<std::string>& ModelReferences = References[Name];
+
+		for (const std::unique_ptr<lcPiece>& Piece : Model->GetPieces())
+			if (!Piece->mPieceData->IsLibraryPiece())
+				ModelReferences.insert(lcPiecesLibrary::NormalizePieceDataName(Piece->GetID().toLatin1().constData()));
+	}
+
+	std::map<std::string, bool> Finished;
+	const std::function<std::string(const std::string&)> Visit = [&References, &Finished, &Visit](const std::string& Name)
+	{
+		const auto Model = References.find(Name);
+
+		if (Model == References.end())
+			return std::string();
+
+		const auto [State, New] = Finished.emplace(Name, false);
+
+		if (!New)
+			return State->second ? std::string() : Name;
+
+		for (const std::string& Reference : Model->second)
+		{
+			const std::string Circular = Visit(Reference);
+
+			if (!Circular.empty())
+				return Circular;
+		}
+
+		Finished[Name] = true;
+
+		return std::string();
+	};
+
+	for (const auto& [Name, ModelReferences] : Models)
+	{
+		const std::string Circular = Visit(Name);
+
+		if (!Circular.empty())
+			return Circular;
+	}
+
+	return std::string();
+}
+
+static QString lcMcpJoinModels(const QStringList& Names)
+{
+	if (Names.size() <= LC_MCP_MAX_LISTED_MODELS)
+		return Names.join(QLatin1String(", "));
+
+	return QStringList(Names.mid(0, LC_MCP_MAX_LISTED_MODELS)).join(QLatin1String(", ")) + QString::fromLatin1(" and %1 more").arg(Names.size() - LC_MCP_MAX_LISTED_MODELS);
+}
+
+lcMcpToolResult lcMcpCommands::ImportModels(const QJsonObject& Arguments)
+{
+	const lcResult<QString> Path = GetInputPath(Arguments);
+
+	if (!Path)
+		return lcMcpToolResult::Error(Path.error());
+
+	QFile File(Path.value());
+
+	if (!File.open(QIODevice::ReadOnly) || File.size() > std::numeric_limits<int>::max())
+		return lcMcpToolResult::Error(QString::fromLatin1("The file '%1' can't be read or is too large.").arg(Path.value()));
+
+	QByteArray Document = File.readAll();
+
+	if (File.error() != QFileDevice::NoError)
+		return lcMcpToolResult::Error(QString::fromLatin1("Error reading the file '%1': %2").arg(Path.value(), File.errorString()));
+
+	QStringList Warnings;
+	QStringList Conflicts;
+	QStringList Duplicates;
+	std::vector<std::pair<QString, QByteArray>> Models;
+	std::map<std::string, std::set<std::string>> References;
+
+	// Check everything before the first change.
+	for (const lcMcpDocumentModel& Model : lcMcpSplitDocument(Document, QFileInfo(Path.value()).fileName(), Warnings))
+	{
+		const QString NameError = lcMcpCheckModelName(Model.Name);
+
+		if (!NameError.isEmpty())
+			return lcMcpToolResult::Error(NameError);
+
+		const std::string Name = lcPiecesLibrary::NormalizePieceDataName(Model.Name.toLatin1().constData());
+
+		if (References.find(Name) != References.end())
+		{
+			Duplicates.append(Model.Name);
+			continue;
+		}
+
+		const lcModel* ExistingModel = lcMcpFindExistingModel(Model.Name);
+
+		if (ExistingModel)
+			Conflicts.append(ExistingModel->GetFileName());
+
+		lcResult<lcMcpPreparedModel> Prepared = lcMcpPrepareLDraw(QString::fromUtf8(Document.constData() + Model.Begin, Model.End - Model.Begin), ExistingModel);
+
+		if (!Prepared)
+			return lcMcpToolResult::Error(QString::fromLatin1("Model '%1': %2").arg(Model.Name, Prepared.error()));
+
+		Models.emplace_back(Model.Name, std::move(Prepared.value().LDraw));
+		References.emplace(Name, std::move(Prepared.value().References));
+	}
+
+	Document.clear();
+
+	if (!Conflicts.isEmpty() && !Arguments.value(QLatin1String("replace")).toBool())
+		return lcMcpToolResult::Error(QString::fromLatin1("These models already exist: %1. Set replace to true to replace their contents if the user agrees to that. Nothing was imported.").arg(lcMcpJoinModels(Conflicts)));
+
+	const std::string Circular = lcMcpFindCircularReference(References);
+
+	if (!Circular.empty())
+		return lcMcpToolResult::Error(QString::fromLatin1("Model '%1' can't contain itself, directly or in one of its submodels. Nothing was imported.").arg(QString::fromStdString(Circular)));
+
+	QStringList Added;
+	QStringList Replaced;
+	std::set<QString> Missing;
+	size_t PieceCount = 0;
+
+	for (auto& [Name, LDraw] : Models)
+	{
+		const bool Exists = lcMcpModelExists(Name);
+		const lcResult<lcModel*> Model = lcMcpApplyModel(Name, LDraw);
+
+		if (!Model)
+			return lcMcpToolResult::Error(QString::fromLatin1("%1 %2 models were already imported.").arg(Model.error(), QString::number(Added.size() + Replaced.size())));
+
+		LDraw.clear();
+		(Exists ? Replaced : Added).append(Model.value()->GetFileName());
+		PieceCount += Model.value()->GetPieces().size();
+	}
+
+	// A model can use one that is after it in the file.
+	for (const auto& Imported : Models)
+	{
+		const std::set<QString> ModelMissing = lcMcpGetMissingPieces(lcMcpFindExistingModel(Imported.first));
+
+		Missing.insert(ModelMissing.begin(), ModelMissing.end());
+	}
+
+	QString Text = QString::fromLatin1("Imported %1 models with %2 pieces from %3\n").arg(QString::number(Models.size()), QString::number(PieceCount), Path.value());
+
+	if (!Added.isEmpty())
+		Text += QLatin1String("Added: ") + lcMcpJoinModels(Added) + QLatin1Char('\n');
+
+	if (!Replaced.isEmpty())
+		Text += QLatin1String("Replaced: ") + lcMcpJoinModels(Replaced) + QLatin1Char('\n');
+
+	if (!Duplicates.isEmpty())
+		Warnings.append(QLatin1String("only the first model with each of these names was imported: ") + lcMcpJoinModels(Duplicates));
+
+	QJsonObject Data{
+		{ "added", QJsonArray::fromStringList(Added) },
+		{ "replaced", QJsonArray::fromStringList(Replaced) },
+		{ "pieces", static_cast<double>(PieceCount) }
+	};
+
+	Warnings += lcMcpAddMissingPieces(Missing, Data);
 	lcMcpAddWarnings(Warnings, Text, Data);
 
 	return lcMcpToolResult::Success(Text, Data);

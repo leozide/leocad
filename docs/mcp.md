@@ -132,6 +132,7 @@ of a `library.bin` to `args`, or set the `LEOCAD_LIB` environment variable.
 | `set_active_model` | Show another model of the project. | view |
 | `add_model` | Add an empty model, can't be undone. | model |
 | `put_model` | Create or replace a model from LDraw text, can't be undone. | model |
+| `import_models` | Add the models of a file to the project, can't be undone. | model |
 | `edit_model` | Add, move, rotate, change, remove, group and ungroup pieces. | model |
 | `select` | Select pieces to show them to the user. | view |
 | `set_step` | Show a building step. | view |
@@ -142,6 +143,21 @@ of a `library.bin` to `args`, or set the `LEOCAD_LIB` environment variable.
 
 Each call of `edit_model` is a single undo step, and changes nothing if one of
 its operations fails.
+
+### Large models
+
+- `get_model` with `summary` describes a model of any size: the number of pieces by part and
+  color, the bounding box in LDraw units, the submodels with the number of times that each one is
+  placed, and the number of parts including the ones in submodels. Without `summary` it returns
+  the pieces in parts, use `offset` and `limit`.
+- `put_model` writes one model per call. `import_models` reads all models of an LDraw file on the
+  disk of the computer, without a limit for the size, and leaves the other models of the project as they
+  are. It changes nothing if a line is wrong, if a model would contain itself, or if a model already
+  exists and `replace` isn't set. Models that are in the project but not in the file can be used by the ones in
+  the file. Embedded data (`0 !DATA`) and lines that load textures aren't imported, use `open_project` for these files.
+- A model with drawn geometry (lines of type 2 to 5, or primitives such as `stud.dat`) is a part that is
+  stored in the project. It counts as one part in summaries, and has `inline_part` in `list_models`.
+- Comments of other programs, such as `0 !GLOWBRICKS`, stay where they are in the model and can have any length.
 
 ### Coordinates, units and colors
 
@@ -195,7 +211,7 @@ They show these pieces in a default color.
 ## Limits
 
 - A message can have 4 MiB. Send larger models one submodel at a time with
-  `put_model`, or let the client write a file and open it with `open_project`.
+  `put_model`, or let the client write a file and use `import_models` or `open_project`.
 - `edit_model` accepts 100 operations per call, `get_model` returns up to 5000
   pieces per call, and pictures can have up to 2048 x 2048 pixels.
 - A model can have any number of steps. Tools that show, read or insert a step accept
@@ -212,7 +228,7 @@ They show these pieces in a default color.
 
 A connected client can do a lot with your account:
 
-- **It can read and write files.** `open_project` reads LDraw files, and
+- **It can read and write files.** `open_project` and `import_models` read LDraw files, and
   `save_project` and `export` write files, at any path that the client names and
   that you have access to, with the same rights as LeoCAD itself.
 - It can see, change and discard the project that is open.
@@ -223,13 +239,13 @@ It can't use these ways to reach other files:
   their name. A path is an error, and so is a file that the project already uses. The
   name of a model that doesn't exist yet, such as `roof.ldr`, becomes a placeholder until
   the model is created, with a warning. No file with that name is read. `edit_model`
-  doesn't accept unknown names that end in `.dat`, `put_model` also makes them
+  doesn't accept unknown names that end in `.dat`, `put_model` and `import_models` also make them
   placeholders.
 - `get_ldraw` doesn't return the contents of other files that the project uses.
 - A link is refused if it leads to a file of another type than the ones that the tool
   accepts. Links to folders and to other models work.
-- `put_model` doesn't accept lines that load textures, unless they were already in the
-  model that is replaced.
+- `put_model` and `import_models` don't accept lines that load textures, unless they were
+  already in the model that is replaced.
 
 There are limits to this:
 

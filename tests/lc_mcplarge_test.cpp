@@ -17,6 +17,13 @@ static const char gMcpInlinePart[] =
 	"2 24 10 0 -10 10 0 10\n"
 	"1 16 0 0 0 1 0 0 0 1 0 0 0 1 stud.dat\n";
 
+static bool lcMcpWriteFile(const QString& FileName, const QByteArray& Contents)
+{
+	QFile File(FileName);
+
+	return File.open(QIODevice::WriteOnly) && File.write(Contents) == Contents.size();
+}
+
 void lcMcpLargeTests::McpLongComments()
 {
 	// What is behind the first 1023 characters of a comment looks like a large triangle.
@@ -126,4 +133,160 @@ void lcMcpLargeTests::McpInlineParts()
 	MCP_VERIFY(Test.Call("open_project", { { "path", Test.FilePath("drawn.mpd") } }));
 	QCOMPARE(Test.GetLDraw({ { "model", "drawn.dat" } }), "0 FILE drawn.dat\n" + Before);
 	QCOMPARE(Test.Call("get_model", { { "summary", true } }).Data.toObject()["total_parts"].toInt(), 6);
+}
+
+void lcMcpLargeTests::McpImportModels()
+{
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load("0 FILE main.ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 house.ldr\n"));
+
+	const QByteArray File =
+		"0 ignored\r\n"
+		"0 FILE house.ldr\r\n0 House\r\n"
+		"1 16 0 0 0 1 0 0 0 1 0 0 0 1 Wall 1.ldr\r\n1 16 0 0 20 1 0 0 0 1 0 0 0 1 wall 1.ldr\r\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 drawn.dat\r\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 nothing.dat\r\n"
+		"0 NOFILE\r\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 not a part\r\n"
+		"0 FILE Wall 1.ldr\r\n0 Wall\r\n0 !OTHER text\r\n1 0x2FF8000 0 -24 0 1 0 0 0 1 0 0 0 1 3001.dat\r\n0 STEP\r\n1 4 0 -48 0 1 0 0 0 1 0 0 0 1 3001.dat\r\n"
+		"0 FILE WALL 1.LDR\r\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\r\n"
+		"0 !DATA picture.png\r\n0 !: AAAA\r\n"
+		"0 FILE drawn.dat\r\n" + QByteArray(gMcpInlinePart);
+	QVERIFY(lcMcpWriteFile(Test.FilePath("house.mpd"), File));
+
+	Project* CurrentProject = gApplication->mProject;
+	const lcMcpToolResult Result = Test.Call("import_models", { { "path", Test.FilePath("house.mpd") } });
+	QVERIFY2(Result.Ok, qPrintable(Result.Text));
+
+	const QJsonObject Data = Result.Data.toObject();
+	QCOMPARE(Data["added"].toArray(), (QJsonArray{ "house.ldr", "Wall 1.ldr", "drawn.dat" }));
+	QCOMPARE(Data["replaced"].toArray(), QJsonArray());
+	QCOMPARE(Data["pieces"].toInt(), 6);
+	QCOMPARE(Data["missing_parts"].toArray(), QJsonArray{ "nothing.dat" });
+	QCOMPARE(Data["unknown_models"].toArray(), QJsonArray());
+	QCOMPARE(Data["warnings"].toArray().size(), 3);
+	QVERIFY(Result.Text.contains("picture.png"));
+	QVERIFY(Result.Text.contains("only the first model with each of these names was imported: WALL 1.LDR"));
+
+	QCOMPARE(gApplication->mProject, CurrentProject);
+	QCOMPARE(CurrentProject->GetModels().size(), size_t(4));
+	QCOMPARE(CurrentProject->GetActiveModel(), CurrentProject->GetMainModel());
+	QVERIFY(CurrentProject->IsModified());
+	QCOMPARE(CurrentProject->GetFileName(), Test.FilePath("model.mpd"));
+
+	// The placeholder in the main model is the new model now. One 2 x 4 brick is in the main one, and 4 bricks and 2 other parts are in the house.
+	QVERIFY(Test.GetModel()->GetPieces()[1]->mPieceData->IsModel());
+	QCOMPARE(Test.Call("get_model", { { "summary", true } }).Data.toObject()["total_parts"].toInt(), 7);
+	QVERIFY(Test.GetLDraw({ { "model", "wall 1.ldr" } }).contains("0 !OTHER text\n1 0x2FF8000 0 -24 0 "));
+
+	// A file without names is one model.
+	QVERIFY(lcMcpWriteFile(Test.FilePath("Plain.ldr"), "0 Title\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3024.dat\n"));
+	MCP_VERIFY(Test.Call("import_models", { { "path", Test.FilePath("Plain.ldr") } }));
+	QCOMPARE(Test.GetPieces({ { "model", "Plain.ldr" } }).size(), 1);
+
+	MCP_VERIFY(Test.Call("save_project", { { "path", Test.FilePath("saved.mpd") } }));
+	const QString Saved = Test.GetLDraw();
+	MCP_VERIFY(Test.Call("open_project", { { "path", Test.FilePath("saved.mpd") } }));
+	QCOMPARE(Test.GetLDraw(), Saved);
+	QCOMPARE(gApplication->mProject->GetModels().size(), size_t(5));
+}
+
+void lcMcpLargeTests::McpImportReplace()
+{
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load("0 FILE main.ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 a.ldr\n0 FILE a.ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n0 FILE b.ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n"));
+	QVERIFY(lcMcpWriteFile(Test.FilePath("new.mpd"), "0 FILE new.ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 A.ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 b.ldr\n"
+		"0 FILE A.ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3024.dat\n1 4 0 -8 0 1 0 0 0 1 0 0 0 1 3024.dat\n"));
+
+	const QString Before = Test.GetLDraw();
+	MCP_ERROR(Test.Call("import_models", { { "path", Test.FilePath("new.mpd") } }), "These models already exist: a.ldr.");
+	QCOMPARE(Test.GetLDraw(), Before);
+	QCOMPARE(gApplication->mProject->GetModels().size(), size_t(3));
+	QVERIFY(!gApplication->mProject->IsModified());
+
+	const lcModel* Model = gApplication->mProject->GetModel("a.ldr");
+	const lcMcpToolResult Result = Test.Call("import_models", { { "path", Test.FilePath("new.mpd") }, { "replace", true } });
+	QVERIFY2(Result.Ok, qPrintable(Result.Text));
+	QCOMPARE(Result.Data.toObject()["added"].toArray(), QJsonArray{ "new.ldr" });
+	QCOMPARE(Result.Data.toObject()["replaced"].toArray(), QJsonArray{ "a.ldr" });
+
+	// The replaced model keeps its places, and models that are not in the file can be used by it.
+	QCOMPARE(gApplication->mProject->GetModel("a.ldr"), Model);
+	QCOMPARE(Test.Call("get_model", { { "summary", true } }).Data.toObject()["total_parts"].toInt(), 2);
+	QCOMPARE(Test.Call("get_model", { { "model", "new.ldr" }, { "summary", true } }).Data.toObject()["total_parts"].toInt(), 3);
+
+	// Replacing the model that the user is looking at must not leave references to its old pieces.
+	MCP_VERIFY(Test.Call("select", { { "pieces", Test.GetIds() } }));
+	QVERIFY(lcMcpWriteFile(Test.FilePath("main.mpd"), "0 FILE main.ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3024.dat\n"));
+	MCP_VERIFY(Test.Call("import_models", { { "path", Test.FilePath("main.mpd") }, { "replace", true } }));
+	QCoreApplication::processEvents();
+	QCOMPARE(Test.GetPieces().size(), 1);
+	MCP_ERROR(Test.Call("undo"), "nothing to undo");
+}
+
+void lcMcpLargeTests::McpImportErrors_data()
+{
+	QTest::addColumn<QByteArray>("Contents");
+	QTest::addColumn<QString>("Error");
+
+	const QByteArray Good = "0 FILE good.ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n";
+	const QByteArray Matrix = " 0 0 0 1 0 0 0 1 0 0 0 1 ";
+
+	QTest::newRow("library part") << QByteArray(Good + "0 FILE 3001.dat\n") << "'3001.dat' is the name of a part in the library.";
+	QTest::newRow("name of a path") << QByteArray(Good + "0 FILE ../other.ldr\n") << "Invalid model name '../other.ldr'";
+	QTest::newRow("no name") << QByteArray(Good + "0 FILE\n") << "Invalid model name ''";
+	QTest::newRow("other file") << QByteArray(Good + "0 FILE bad.ldr\n1 4" + Matrix + "/etc/other.ldr\n") << "Model 'bad.ldr': Line 1 of the LDraw text: '/etc/other.ldr' is not the name of a part";
+	QTest::newRow("texture") << QByteArray(Good + "0 FILE bad.ldr\n0 !TEXMAP START PLANAR 0 0 0 1 0 0 0 1 0 a.png\n") << "Model 'bad.ldr': Line 1 of the LDraw text: textures are not accepted";
+	QTest::newRow("broken line") << QByteArray(Good + "0 FILE bad.ldr\n0 Title\n1 4 0 0 3001.dat\n") << "Model 'bad.ldr': Line 2 of the LDraw text";
+	QTest::newRow("in itself") << QByteArray(Good + "0 FILE bad.ldr\n1 4" + Matrix + "BAD.ldr\n") << "can't contain itself";
+	QTest::newRow("circle") << QByteArray(Good + "0 FILE one.ldr\n1 4" + Matrix + "two.ldr\n0 FILE two.ldr\n1 4" + Matrix + "one.ldr\n") << "can't contain itself";
+	QTest::newRow("circle with the project") << QByteArray(Good + "0 FILE used.ldr\n1 4" + Matrix + "main.ldr\n") << "can't contain itself";
+}
+
+void lcMcpLargeTests::McpImportErrors()
+{
+	QFETCH(QByteArray, Contents);
+	QFETCH(QString, Error);
+
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load("0 FILE main.ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 used.ldr\n"));
+	QVERIFY(lcMcpWriteFile(Test.FilePath("import.mpd"), Contents));
+
+	const QString Before = Test.GetLDraw();
+	MCP_ERROR(Test.Call("import_models", { { "path", Test.FilePath("import.mpd") }, { "replace", true } }), Error);
+
+	// Nothing changes, not even the models that are right.
+	QCOMPARE(gApplication->mProject->GetModels().size(), size_t(1));
+	QCOMPARE(Test.GetLDraw(), Before);
+	QVERIFY(!gApplication->mProject->IsModified());
+}
+
+void lcMcpLargeTests::McpImportPaths()
+{
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load("0 FILE main.ldr\n"));
+
+	const auto Import = [&Test](const QString& Path)
+	{
+		return Test.Call("import_models", { { "path", Path } });
+	};
+
+	QVERIFY(lcMcpWriteFile(Test.FilePath("notes.txt"), "0 FILE notes.ldr\n"));
+
+	MCP_ERROR(Import("model.mpd"), "is not an absolute path");
+	MCP_ERROR(Import(":/resources/ldconfig.ldr"), "is not an absolute path");
+	MCP_ERROR(Import(Test.FilePath("notes.txt")), "must have the extension");
+	MCP_ERROR(Import(Test.FilePath("missing.mpd")), "does not exist");
+	MCP_ERROR(Import(Test.Test.Directory.path()), "is a directory");
+	MCP_ERROR(Test.Call("import_models"), "path: is required");
+
+#ifndef Q_OS_WIN
+	QVERIFY(QFile::link(Test.FilePath("notes.txt"), Test.FilePath("link.mpd")));
+	MCP_ERROR(Import(Test.FilePath("link.mpd")), "is a link");
+#endif
+
+	QCOMPARE(gApplication->mProject->GetModels().size(), size_t(1));
+
+	Test.Window.reset();
+	MCP_ERROR(Import(Test.FilePath("model.mpd")), "needs the LeoCAD window");
+	Test.Window = std::make_unique<lcMainWindow>();
+	Test.Window->CreateWidgets();
+	gApplication->mProject->SetActiveModel(0, true);
 }

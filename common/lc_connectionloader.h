@@ -1,6 +1,7 @@
 #pragma once
 
 #include "lc_connection.h"
+#include "lc_file.h"
 
 class lcConnectionLoader
 {
@@ -57,7 +58,19 @@ private:
 		lcConnectionRecords Connections;
 		size_t NextLine = 0;
 	};
-
+	
+	struct lcConnectionInclude
+	{
+		QString Path;
+		lcMemFile File;
+		lcConnectionRecords Connections;
+		lcMatrix44 Frame;
+		lcMatrix44 Transform;
+		lcConnectionGrid Grid;
+		QByteArray Id;
+		QByteArray Slide;
+	};
+	
 	static lcConnectionTokens SplitWords(const QByteArray& Text);
 	static QByteArray GetProperty(const lcConnectionProperties& Values, const char* Key, const char* Default = "");
 	static bool ReadProperties(const QByteArray& Text, int Offset, lcConnectionProperties& Values);
@@ -76,9 +89,9 @@ private:
 	lcConnectionRecords ReadGeometry(lcFile& File, const QString& Path, const std::set<std::string>& UnavailableTextures);
 	std::vector<lcGeometryLine> ReadGeometryLines(lcFile& File, lcGeometryTexture InheritedTexture,
 		const std::set<std::string>& UnavailableTextures);
-	void ReadConnectionDirectives(lcFile& File, lcConnectionRecords& Result, bool AllowIncludes);
-	void ReadConnectionDirective(const QByteArray& Line, lcConnectionRecords& Result, bool AllowIncludes);
-	void Include(const lcConnectionProperties& Values, const lcMatrix44& Frame, const lcConnectionGrid& Grid, lcConnectionRecords& Result);
+	void ReadConnectionLine(const QByteArray& Line, const QString& Path, lcConnectionRecords& Result);
+	std::unique_ptr<lcConnectionInclude> ReadConnectionDirective(const QByteArray& Line, lcConnectionRecords& Result);
+	std::unique_ptr<lcConnectionInclude> OpenInclude(const lcConnectionProperties& Values, const lcMatrix44& Frame, const lcConnectionGrid& Grid);
 	void PlaceGrid(const lcConnectionGrid& Grid, const lcMatrix44& Frame, const lcConnectionRecord* Connections, size_t Count, lcConnectionRecords& Result);
 	void Append(lcConnectionRecords& Result, const lcConnectionRecords& Included, const lcMatrix44& Frame,
 		const QByteArray& Id, const QByteArray& Slide, lcConnectionTransformKind Kind);
@@ -89,5 +102,4 @@ private:
 	const lcPiecesLibrary& mLibrary;
 	size_t mRemainingBytes = lcConnectionBudget;
 	bool mExceededBudget = false;
-	std::map<QString, lcConnectionRecords> mConnectionIncludes;
 };

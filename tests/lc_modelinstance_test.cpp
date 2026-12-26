@@ -114,6 +114,7 @@ private slots:
 	void ConnectionsRejectInvalidCache();
 	void BlindBoreRequiresVisibleOpening();
 	void ConnectionsWithArchiveCacheInvalidation();
+	void ConnectionsNestedIncludes();
 	void ConnectionsLargeGrid();
 	void ConnectionsDeepReferences();
 	void StudDragAcceptance_data();
@@ -977,6 +978,67 @@ void lcModelInstanceTests::ConnectionsWithArchiveCacheInvalidation()
 		QCOMPARE(Piece->GetConnections().size(), size_t(8));
 		QCOMPARE(std::get<lcCylinderConnection>(Piece->GetConnections().front().Shape).Sections.front().Radius, 7.0f);
 	}
+}
+
+void lcModelInstanceTests::ConnectionsNestedIncludes()
+{
+	QTemporaryDir Directory;
+	QVERIFY(Directory.isValid());
+	QVERIFY(QDir(Directory.path()).mkpath("parts"));
+	QVERIFY(QDir(Directory.path()).mkpath("p"));
+
+	std::map<QByteArray, QByteArray> Shadow = {
+		{ "parts/60475b.dat", "0 !LDCAD SNAP_CLP\n"
+			"0 !LDCAD SNAP_INCL [ref=60475a.dat] [pos=10 0 0]\n"
+			"0 !LDCAD SNAP_INCL [ref=parts/60475a.dat] [pos=20 0 0]\n" },
+		{ "parts/60475a.dat", "0 !LDCAD SNAP_CLEAR\n"
+			"0 !LDCAD SNAP_INCL [ref=s/3005s01.dat] [pos=2 0 0]\n" },
+		{ "parts/s/3005s01.dat", "0 !LDCAD SNAP_CYL [gender=F] [secs=R 6 4]\n"
+			"0 !LDCAD SNAP_INCL [ref=60475b.dat]\n" },
+		{ "p/pin.dat", "0 !LDCAD SNAP_CLP\n0 !LDCAD SNAP_INCL [ref=pin.dat]\n" },
+		{ "parts/empty16.dat", "0 Empty\n" }
+	};
+
+	constexpr int Depth = 300;
+	for (int Index = 0; Index < Depth; Index++)
+		Shadow["parts/link" + QByteArray::number(Index) + ".dat"] =
+			"0 !LDCAD SNAP_INCL [ref=link" + QByteArray::number(Index + 1) + ".dat] [pos=1 0 0]\n";
+	Shadow["parts/link" + QByteArray::number(Depth) + ".dat"] = "0 !LDCAD SNAP_CLP\n";
+
+	// Repeated empty includes must consume the budget even without record copies.
+	for (int Index = 0; Index < 16; Index++)
+	{
+		const QByteArray Include = "0 !LDCAD SNAP_INCL [ref=empty" + QByteArray::number(Index + 1) + ".dat]\n";
+		Shadow["parts/empty" + QByteArray::number(Index) + ".dat"] = Include + Include;
+	}
+	Shadow["parts/empty0.dat"] += "0 !LDCAD SNAP_CLP\n";
+
+	QFile Part(Directory.filePath("parts/60475b.dat"));
+	QVERIFY(Part.open(QIODevice::WriteOnly));
+	QVERIFY(Part.write("0 Test part\n") > 0);
+	Part.close();
+	QFile Archive(Directory.filePath("shadow.bin"));
+	QVERIFY(Archive.open(QIODevice::WriteOnly));
+	const QByteArray Data = CreateArchive(Shadow);
+	QCOMPARE(Archive.write(Data), static_cast<qint64>(Data.size()));
+	Archive.close();
+
+	lcPiecesLibrary Library(lcStudStyle::Plain, false);
+	QVERIFY(Library.Load(Directory.path(), false, false));
+	lcConnectionLoader Loader(Library);
+	lcMemFile Geometry;
+	QVERIFY(Loader.Load(Geometry, QStringLiteral("parts/empty0.dat"), {}).empty());
+	QCOMPARE(Loader.Load(Geometry, QStringLiteral("p/pin.dat"), {}).size(), size_t(1));
+
+	const lcConnections Deep = Loader.Load(Geometry, QStringLiteral("parts/link0.dat"), {});
+	QCOMPARE(Deep.size(), size_t(1));
+	QCOMPARE(Deep.front().Frame.GetTranslation().x, static_cast<float>(Depth));
+
+	const lcConnections Connections = Loader.Load(Geometry, QStringLiteral("parts/60475b.dat"), {});
+	QCOMPARE(Connections.size(), size_t(3));
+	QVERIFY(std::holds_alternative<lcClipConnection>(Connections[0].Shape));
+	QCOMPARE(Connections[1].Frame.GetTranslation().x, 12.0f);
+	QCOMPARE(Connections[2].Frame.GetTranslation().x, 22.0f);
 }
 
 void lcModelInstanceTests::ConnectionsLargeGrid()

@@ -225,3 +225,13 @@ the pieces only once and sorts them, and the times of these phases are linear. T
   memory. Each frame takes more than a minute and a picture nearly 5, so this isn't usable for more than building a file.
 - In both cases drawing is what's in the way: one draw call for each piece, and more frames than needed. How much
   a graphics card helps wasn't measured.
+
+### Checking a model
+
+`check_model` with the nested projects, 2026-12-26, commit 97208e92, same machine. The time is nearly in proportion to the number of pieces.
+
+| Qt 5 / Qt 6 | 100,000 | 1,000,000 |
+|---|---|---|
+| Seconds | 0.26 / 0.26 | 3.7 / 3.3 |
+| Peak memory of LeoCAD in MB, before | 442 / 460 | 1082 / 1097 |
+| Peak memory of LeoCAD in MB, after | 470 / 501 | 1370 / 1384 |

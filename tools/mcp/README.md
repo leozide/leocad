@@ -288,3 +288,44 @@ with 1,232,331 of them is in its place, and the 23 models around it are next to 
 - The pictures of single parts of the house look right. The one of the whole park is a dark shape, because the edges cover everything.
   Parts whose color has light edges, like black and brown, are gray in it.
 - The time with Qt 6 to open the file is too long, because other programs were running.
+
+### Importing a GlowBricks park
+
+The skyline of Frankfurt of GlowBricks has 10,000,000 bricks: a town in 48 fields and the tops of its towers with 9,988,290, and 11,710 in ships, a tram, a train, a plane and a
+balloon. This is how it gets into LeoCAD:
+
+1. Build the park with its own script, `make.sh`, in a work folder. Without the address of a server it doesn't write anywhere else. 85 s, 3.3 GB for Node.js.
+2. Write it as LDraw with the exporter of GlowBricks (`dist/engine/ldraw`). One text can have up to 200 million characters, so export each
+   build that a scene of the story uses by itself, and append the models that aren't in the file yet. The root model has a line for each of them, first in the file:
+   `1 16 20x -8z 20y a b c d e f g h i name.ldr` with the place in studs and plates and the rotation around y. 32 s, 2.8 GB for Node.js. This script isn't in this
+   folder because it only works with GlowBricks.
+3. `mpd_import.py frankfurt.mpd --save saved.mpd --check --limit 3600`. The longer time limit is needed for the frames of the window.
+4. `grid_check.py saved.mpd` as a second opinion, 53 s and 7 GB.
+
+2026-12-26, commit e64b4345, same machine as above, software OpenGL (Mesa under Xvfb). The file has 5,107 models and 479 MB. The largest model has 116 KB of text, so
+all of them went through `put_model` and `import_models` wasn't needed. The peak is the one of LeoCAD since it was started. Other programs were running
+during a part of the runs, mostly the one with Qt 6, so don't compare the two versions. The import was done again with Qt 6 after `check_model` and the levels of
+submodels got their limits: the saved file and the result of the check are the same.
+
+| Seconds, Qt 5 / Qt 6 | A section, 2,000 | A field, 111,341 | Everything, 10,000,000 | Peak memory in MB, everything |
+|---|---|---|---|---|
+| Import: all `put_model` calls | 0.09 / 0.09 | 2.9 / 2.8 | 245 / 258 | 6504 / 6523 |
+| - of these the root, which draws the window | - | 1.0 / 1.0 | 75 / 79 | |
+| Until it answers after that | less than 0.1 | 2.3 / 1.9 | 155 / 194 | |
+| Select the root and get the summary | 0.03 / 0.03 | 2.2 / 2.3 | 155 / 206 | |
+| `save_project` | 0.01 / 0.01 | 0.30 / 0.25 | 26 / 27 | 6504 / 6615 |
+| `check_model` | 0.00 / 0.00 | 0.38 / 0.38 | 42 / 60 | 9119 / 9201 |
+| `get_snapshot` without edge lines | 0.08 / 0.08 | 2.3 / 2.5 | 155 / 197 | |
+| `get_snapshot` with edge lines | 0.14 / 0.14 | 4.6 / 5.1 | 311 / - | |
+| New start, `open_project` | 0.17 / 0.16 | 5.1 / 5.9 | 354 / 373 | 8556 / 8622 |
+| Until it answers after that | 0.1 / 0.1 | 7.9 / 9.3 | 606 / 590 | |
+| `check_model` again | 0.00 / 0.00 | 0.36 / 0.35 | 48 / 40 | 10271 / 10274 |
+
+- LeoCAD has exactly 10,000,000 parts, also after it opened the saved file. The part lines of each model are the same as in the export and in the same order, and so are
+  all 389,959 comments of GlowBricks. Only the order of the models is different, and the `0 NOFILE` lines are gone. Qt 5 and Qt 6 save the same bytes.
+- `check_model` finds no overlaps. 9,173 parts are loose: the plane, the balloon, and 9 parts of a rowing boat that lies on tiles. It can confirm the
+  connections of 448,089 parts, nearly all others have a stud inside but no connection data.
+- `grid_check.py` finds no overlaps either, and nothing loose in the town. It reports 2,546 parts of the ships, a tram and a train as loose, because they stand on tiles without studs.
+  It doesn't check the plane and the balloon, which are between the studs of the town.
+- The pictures of the whole park have the right colors and buildings without edge lines, which is what `get_snapshot` does by itself for a model of this size. With them it's a dark shape.
+- The window can't be used at this size: with software OpenGL one frame takes more than a minute, and LeoCAD draws several of them after the project was opened.

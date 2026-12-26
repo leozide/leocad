@@ -1,6 +1,7 @@
 #include "lc_global.h"
 #include "lc_connectionplacement_test.h"
 #include "lc_mcptestproject.h"
+#include "lc_modelhistory.h"
 #include "lc_piecedata.h"
 #include "lc_placement.h"
 #include "lc_testlibrary.h"
@@ -837,7 +838,7 @@ void lcConnectionPlacementTests::SeatTurnedTarget()
 	Result = lcConnectionPlacement::FindSeats(*Test.GetModel(), lcMakeSeatRequest(Brick, Target, lcConnectorType::Tube, 1));
 
 	QCOMPARE(Result.Seats.front().ContactCount, size_t(4));
-	
+
 	const lcMatrix33 Rotation(Result.Seats.front().Transform);
 	QVERIFY(lcDot(lcCross(Rotation[0], Rotation[1]), Rotation[2]) > 0.0f);
 }
@@ -1200,4 +1201,43 @@ void lcConnectionPlacementTests::PlacementLibrary()
 		QVERIFY(File.open(QIODevice::WriteOnly));
 		File.write(Lines.join('\n').toLatin1() + '\n');
 	}
+}
+
+void lcConnectionPlacementTests::PivotTurned()
+{
+	// The rotation of the pivot point is relative to the piece, like its position. They are only the same if one of them isn't turned.
+	const lcMatrix33 PieceRotation = lcMatrix33RotationX(90.0f * LC_DTOR), PivotRotation = lcMatrix33RotationY(90.0f * LC_DTOR);
+	lcPiece Piece(nullptr);
+
+	Piece.SetFileLine(1);
+	Piece.Initialize(lcMatrix44(PieceRotation, lcVector3(10.0f, 20.0f, 30.0f)), 1);
+	Piece.SetFocused(LC_PIECE_SECTION_POSITION, true);
+	Piece.RotatePivotPoint(PivotRotation);
+
+	const lcMatrix33 Expected = lcMul(PivotRotation, PieceRotation);
+	const lcMatrix33 Rotation = Piece.GetRelativeRotation();
+
+	for (int Row = 0; Row < 3; Row++)
+		for (int Column = 0; Column < 3; Column++)
+			QCOMPARE(Rotation[Row][Column] + 0.0f, Expected[Row][Column] + 0.0f);
+}
+
+void lcConnectionPlacementTests::PivotTurnsPiece()
+{
+	lcPlacementTestWindow Test;
+	QVERIFY(Test.LoadParts("1 4 0 0 0 0 0 1 0 1 0 -1 0 0 brick.dat\n", 4));
+
+	lcModel* const Model = Test.GetModel();
+	lcPiece* const Piece = Model->GetPieces().front().get();
+	Model->SetSelectionAndFocusAction({ Piece }, Piece, LC_PIECE_SECTION_POSITION, lcSelectionMode::Single);
+
+	// The X axis of the pivot point is the one that is drawn, and the piece turns around it.
+	Model->RotateSelectedObjects(lcMatrix33RotationX(90.0f * LC_DTOR), lcModelTransformFlag::Relative | lcModelTransformFlag::RotatePivotPoint, lcModelHistoryEditMerge::None);
+	Model->RotateSelectedObjects(lcMatrix33RotationZ(90.0f * LC_DTOR), lcModelTransformFlag::Relative | lcModelTransformFlag::RotatePivotPoint, lcModelHistoryEditMerge::None);
+	const lcVector3 Axis = lcMul30(lcVector3(1.0f, 0.0f, 0.0f), lcMul(Piece->mPivotMatrix, Piece->mModelWorld));
+	const lcVector3 PieceAxis = lcMul30(Axis, lcMatrix44AffineInverse(Piece->mModelWorld));
+
+	gMainWindow->SetRelativeTransform(true);
+	Model->RotateSelectedObjects(lcMatrix33RotationX(30.0f * LC_DTOR), lcModelTransformFlag::Relative, lcModelHistoryEditMerge::None);
+	QVERIFY(lcLength(lcMul30(PieceAxis, Piece->mModelWorld) - Axis) < 0.001f);
 }

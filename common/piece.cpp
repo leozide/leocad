@@ -1202,7 +1202,7 @@ lcMatrix33 lcPiece::GetRelativeRotation() const
 	if (Section == LC_PIECE_SECTION_POSITION || Section == LC_PIECE_SECTION_INVALID)
 	{
 		if (mPivotPointValid)
-			return lcMatrix33(lcMul(mModelWorld, mPivotMatrix));
+			return lcMatrix33(lcMul(mPivotMatrix, mModelWorld));
 		else
 			return lcMatrix33(mModelWorld);
 	}

@@ -28,5 +28,7 @@ private slots:
 	void McpAttachMove();
 	void McpAttachErrors();
 	void McpAttachWithoutData();
+	void PivotTurned();
+	void PivotTurnsPiece();
 	void PlacementLibrary();
 };

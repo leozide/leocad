@@ -250,9 +250,9 @@ lcMcpCommands::lcMcpCommands()
 	mCommands.push_back(lcMcpCommand{ "attach", "Attach piece",
 		"Connect a piece to another one: LeoCAD computes the position and rotation so that a connector of the piece meets one of the target. Better than computing coordinates for edit_model, above all for hinges, clips, balls, pins and parts that are turned. "
 		"Adds a new part {part, color, to}, or moves a piece that is already in the model {piece, to}, without the rest of its group. "
-		"Without connector, to_connector and type it uses the place with the most connections. Name the connectors by index from list_connectors or by a point next to them, or use type to connect by the hinge instead of a stud. "
+		"Without connector, to_connector and type it puts the piece on top of the target, studs up, where it has the most connections. Name the connectors by index from list_connectors or by a point next to them, or use type to connect by the hinge instead of a stud. "
 		"It never uses connectors that are taken, and never a place where the piece overlaps others: if there is no other place nothing changes and the error says why. "
-		"If several places are possible it uses the best one: next to the given points, then with most connections, then turned as little as possible (a new part starts with the direction of the target). The result lists up to 5 others as alternatives. "
+		"If several places are possible it uses the best one: next to the given points, then on top of the target, then with most connections, then turned as little as possible (a new part starts with the direction of the target). The result lists up to 5 others as alternatives. "
 		"A call is a single undo step. To turn a hinge later, use edit_model with rotate, the axis and position of the connector as axis and center, and all pieces on that side of the hinge.",
 		lcMcpMakeSchema(QJsonObject{
 			{ "model", ModelProperty },
@@ -265,7 +265,7 @@ lcMcpCommands::lcMcpCommands()
 			{ "to_connector", Describe(ConnectorProperty, "Connector of the target: its index, or a point [x, y, z] in the model next to it. On a bar or an axle the point also chooses the place along it.") },
 			{ "type", QJsonObject{ { "type", "string" }, { "enum", lcMcpGetConnectorTypes() }, { "description", "Only use pairs of connectors where one is of this type." } } },
 			{ "angle", QJsonObject{ { "type", "number" }, { "description", "Turn the piece by this angle in degrees around the axis of the connector of the target, from its current direction or from the direction of the target for a new part. Follows the right-hand rule like edit_model. Default: the best direction." } } },
-			{ "seat", QJsonObject{ { "type", "integer" }, { "minimum", 0 }, { "maximum", LC_MCP_CONNECTORS_MAX_LIMIT }, { "description", "Use one of the alternatives in the result of the same call. Default: 0, the best one." } } },
+			{ "seat", QJsonObject{ { "type", "integer" }, { "minimum", 0 }, { "maximum", LC_MCP_CONNECTORS_MAX_LIMIT }, { "description", "Use another place, 0 is the best one and seat_count in the result of the same call says how many there are. Default: 0." } } },
 			{ "dry_run", Describe(BooleanProperty, "Only return the places, without a change. Default: false.") }
 		}, QJsonArray{ "to" }),
 		true, false, &lcMcpCommands::Attach });

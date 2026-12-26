@@ -24,8 +24,13 @@ private slots:
 	void SeatAngle();
 	void SeatTurnedTarget();
 	void SeatSubmodels();
+	void SeatLargeSubmodels_data();
+	void SeatLargeSubmodels();
+	void SeatTime();
 	void McpListConnectors();
 	void McpAttach();
+	void McpAttachSeats();
+	void McpAttachLevels();
 	void McpAttachMove();
 	void McpAttachErrors();
 	void McpAttachWithoutData();

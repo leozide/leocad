@@ -6,8 +6,7 @@
 #include "piece.h"
 
 constexpr size_t lcConnectionPlacementMaxCandidates = 20000;
-constexpr size_t lcConnectionPlacementMaxOverlapChecks = 100;
-constexpr size_t lcConnectionPlacementMaxOverlapParts = 200000;
+constexpr size_t lcConnectionPlacementMaxOverlapSeats = 10; // Seats with all pieces that they overlap.
 constexpr float lcConnectionPlacementMinRoom = 2.0f; // Shorter than all clips and holes.
 
 lcConnectionSeating::ConnectionPoint::ConnectionPoint(const lcConnection& SourceConnection, const lcMatrix44& PieceTransform)
@@ -438,8 +437,53 @@ lcConnectionPlacement::NeighbourGrid::NeighbourGrid(const std::vector<Connection
 			Boxes.push_back(GetBox(Endpoint.Connection));
 
 		return Boxes;
-	}())
+	}()), mBox{ lcVector3(FLT_MAX, FLT_MAX, FLT_MAX), lcVector3(-FLT_MAX, -FLT_MAX, -FLT_MAX) }
 {
+	for (const ConnectionEndpoint& Endpoint : Endpoints)
+	{
+		const lcBoundingBox Box = GetBox(Endpoint.Connection);
+
+		mBox.Min = lcMin(mBox.Min, Box.Min);
+		mBox.Max = lcMax(mBox.Max, Box.Max);
+	}
+}
+
+std::vector<lcConnectionSeating::ConnectionEndpoint> lcConnectionPlacement::NeighbourGrid::GetMeeting(const NeighbourGrid& Others, const lcMatrix44& Transform) const
+{
+	std::vector<ConnectionEndpoint> Meeting;
+	std::vector<size_t> Near;
+
+	if (mEndpoints.empty())
+		return Meeting;
+
+	Others.mGrid.ForEachBox(lcTransformBox(mBox, Transform), [this, &Near](size_t Index)
+	{
+		Near.push_back(Index);
+
+		return Near.size() < mEndpoints.size();
+	});
+
+	if (Near.size() >= mEndpoints.size())
+		return mEndpoints;
+
+	const lcMatrix44 Inverse = lcMatrix44AffineInverse(Transform);
+	std::vector<size_t> Indices;
+
+	for (size_t Index : Near)
+	{
+		ConnectionPoint Point = Others.mEndpoints[Index].Connection;
+
+		Point.Transform(Inverse);
+		ForEachNeighbour(Point, [&Indices](size_t Other) { Indices.push_back(Other); });
+	}
+
+	std::sort(Indices.begin(), Indices.end());
+	Indices.erase(std::unique(Indices.begin(), Indices.end()), Indices.end());
+
+	for (size_t Index : Indices)
+		Meeting.push_back(mEndpoints[Index]);
+
+	return Meeting;
 }
 
 lcConnectionPlacement::Neighbours lcConnectionPlacement::NeighbourGrid::GetNeighbours(const std::vector<ConnectionEndpoint>& Moving, const lcMatrix44& Transform) const
@@ -520,6 +564,7 @@ std::vector<lcPieceConnector> lcConnectionPlacement::GetConnectors(const lcModel
 
 	const Neighbours RegionNeighbours = GetNeighbours(Model, { Piece }, lcTransformBox(Piece->GetBoundingBox(), Piece->mModelWorld));
 	const NeighbourGrid Grid(RegionNeighbours.Endpoints);
+	const std::vector<bool> UsedStuds = GetUsedStuds(Endpoints, Piece->mPieceData.Get());
 
 	Connectors.reserve(Endpoints.size());
 
@@ -528,7 +573,7 @@ std::vector<lcPieceConnector> lcConnectionPlacement::GetConnectors(const lcModel
 		const ConnectionPoint& Point = Endpoint.Connection;
 		const Neighbours Others = Grid.GetNeighbours({ Endpoint }, lcMatrix44Identity());
 		std::vector<std::pair<const lcPiece*, uint32_t>> Mates = GetMates(Point, Others);
-		const bool IsFree = Mates.empty() || HasRoom(Endpoint, Others);
+		const bool IsFree = !UsedStuds[Connectors.size()] && (Mates.empty() || HasRoom(Endpoint, Others));
 
 		Connectors.push_back({ static_cast<uint32_t>(Endpoint.Index), Point.Connection, Point.Position, Point.Direction, std::move(Mates), IsFree });
 	}
@@ -543,16 +588,141 @@ std::vector<lcPieceConnector> lcConnectionPlacement::GetConnectors(const lcPiece
 
 	AddEndpoints(Endpoints, nullptr, PieceData, lcMatrix44Identity());
 
+	const std::vector<bool> UsedStuds = GetUsedStuds(Endpoints, PieceData);
+
 	for (const ConnectionEndpoint& Endpoint : Endpoints)
-		Connectors.push_back({ static_cast<uint32_t>(Endpoint.Index), Endpoint.Connection.Connection, Endpoint.Connection.Position, Endpoint.Connection.Direction, {}, true });
+		Connectors.push_back({ static_cast<uint32_t>(Endpoint.Index), Endpoint.Connection.Connection, Endpoint.Connection.Position, Endpoint.Connection.Direction, {}, !UsedStuds[Connectors.size()] });
 
 	return Connectors;
 }
 
-// Returns the pairs of connectors that fit to each other, the ones next to the points in the request first.
-std::vector<lcConnectionPlacement::Candidate> lcConnectionPlacement::GetCandidates(const std::vector<ConnectionEndpoint>& Moving, const std::vector<ConnectionEndpoint>& Targets,
+bool lcConnectionPlacement::IsStudPair(const ConnectionPoint& First, const ConnectionPoint& Second)
+{
+	return First.Type != lcStudType::None && Second.Type != lcStudType::None;
+}
+
+// Returns which studs and tubes of a submodel are connected to other parts of the same submodel.
+std::vector<bool> lcConnectionPlacement::GetUsedStuds(const std::vector<ConnectionEndpoint>& Endpoints, const lcPieceData* PieceData)
+{
+	std::vector<bool> Used(Endpoints.size(), false);
+
+	if (!PieceData->IsModel())
+		return Used;
+
+	const NeighbourGrid Grid(Endpoints);
+
+	for (size_t Index = 0; Index < Endpoints.size(); Index++)
+	{
+		const ConnectionPoint& Point = Endpoints[Index].Connection;
+
+		if (Point.Type != lcStudType::Male)
+			continue;
+
+		Grid.ForEachNeighbour(Point, [&Endpoints, &Used, &Point, Index](size_t Other)
+		{
+			const ConnectionPoint& OtherPoint = Endpoints[Other].Connection;
+
+			if (Other != Index && IsStudPair(Point, OtherPoint) && lcConnectionSeating::GetSnapCorrection(Point, OtherPoint, true, 0.0f, std::nullopt, std::nullopt))
+			{
+				Used[Index] = true;
+				Used[Other] = true;
+			}
+		});
+	}
+
+	return Used;
+}
+
+std::vector<const lcConnectionSeating::ConnectionEndpoint*> lcConnectionPlacement::GetFreeEndpoints(const std::vector<ConnectionEndpoint>& Endpoints, const lcPieceData* PieceData,
+	const std::optional<uint32_t>& Index)
+{
+	const std::vector<bool> Used = GetUsedStuds(Endpoints, PieceData);
+	std::vector<const ConnectionEndpoint*> Free;
+
+	for (size_t EndpointIndex = 0; EndpointIndex < Endpoints.size(); EndpointIndex++)
+		if (!Used[EndpointIndex] && (!Index || Endpoints[EndpointIndex].Index == *Index))
+			Free.push_back(&Endpoints[EndpointIndex]);
+
+	return Free;
+}
+
+// Returns how far the tubes of a submodel are above the lowest ones with the same direction.
+std::vector<int> lcConnectionPlacement::GetLevels(const std::vector<const ConnectionEndpoint*>& Endpoints)
+{
+	std::vector<std::pair<lcVector3, float>> Bottoms;
+	std::vector<int> Levels;
+
+	const auto FindBottom = [&Bottoms](const ConnectionPoint& Point)
+	{
+		return std::find_if(Bottoms.begin(), Bottoms.end(), [&Point](const std::pair<lcVector3, float>& Bottom) { return lcDot(Bottom.first, Point.Direction) > 0.999f; });
+	};
+
+	for (const ConnectionEndpoint* Endpoint : Endpoints)
+	{
+		const ConnectionPoint& Point = Endpoint->Connection;
+
+		if (Point.Type != lcStudType::Female)
+			continue;
+
+		const auto Bottom = FindBottom(Point);
+
+		if (Bottom != Bottoms.end())
+			Bottom->second = std::min(Bottom->second, lcDot(Bottom->first, Point.Position));
+		else
+			Bottoms.emplace_back(Point.Direction, lcDot(Point.Direction, Point.Position));
+	}
+
+	Levels.reserve(Endpoints.size());
+
+	for (const ConnectionEndpoint* Endpoint : Endpoints)
+	{
+		const ConnectionPoint& Point = Endpoint->Connection;
+		int Level = 0;
+
+		if (Point.Type == lcStudType::Female)
+		{
+			const auto Bottom = FindBottom(Point);
+
+			Level = static_cast<int>(std::min(lcDot(Bottom->first, Point.Position) - Bottom->second, 10000000.0f) + 0.5f);
+		}
+
+		Levels.push_back(Level);
+	}
+
+	return Levels;
+}
+
+bool lcConnectionPlacement::AreCompatible(const std::vector<ConnectionEndpoint>& Moving, const std::vector<ConnectionEndpoint>& Targets, const lcSeatRequest& Request)
+{
+	for (const ConnectionEndpoint& Target : Targets)
+	{
+		if (Request.TargetConnector && Target.Index != *Request.TargetConnector)
+			continue;
+
+		const lcConnection& TargetConnection = *Target.Connection.Connection;
+		const bool TargetHasType = !Request.Type || GetType(TargetConnection) == *Request.Type;
+
+		for (const ConnectionEndpoint& Endpoint : Moving)
+			if ((!Request.MovingConnector || Endpoint.Index == *Request.MovingConnector) && (TargetHasType || GetType(*Endpoint.Connection.Connection) == *Request.Type) &&
+				Endpoint.Connection.Connection->IsCompatibleWith(TargetConnection))
+				return true;
+	}
+
+	return false;
+}
+
+// Returns the pairs of connectors that fit to each other. The ones next to the points in the request are first, then the lowest ones on top of the target,
+// and the ones below it are last, because there can be too many of them.
+std::vector<lcConnectionPlacement::Candidate> lcConnectionPlacement::GetCandidates(const std::vector<const ConnectionEndpoint*>& Moving, const std::vector<const ConnectionEndpoint*>& Targets,
 	const lcSeatRequest& Request, lcSeatResult& Result)
 {
+	struct SelectedEndpoint
+	{
+		int Distance;
+		int Level;
+		const ConnectionEndpoint* Endpoint;
+	};
+
 	const auto GetDistance = [](const ConnectionEndpoint& Endpoint, const std::optional<lcVector3>& Near)
 	{
 		if (!Near)
@@ -565,38 +735,50 @@ std::vector<lcConnectionPlacement::Candidate> lcConnectionPlacement::GetCandidat
 		return static_cast<int>(std::min(lcLength(*Near - Point.Position - Along * Point.Direction), 10000000.0f) * 10.0f + 0.5f);
 	};
 
-	const auto Select = [&GetDistance](const std::vector<ConnectionEndpoint>& Endpoints, const std::optional<uint32_t>& Index, const std::optional<lcVector3>& Near)
+	const auto Select = [&GetDistance](const std::vector<const ConnectionEndpoint*>& Endpoints, const std::vector<int>& Levels, const std::optional<lcVector3>& Near)
 	{
-		std::vector<std::pair<int, const ConnectionEndpoint*>> Selected;
+		std::vector<SelectedEndpoint> Selected;
 
-		for (const ConnectionEndpoint& Endpoint : Endpoints)
-			if (!Index || Endpoint.Index == *Index)
-				Selected.emplace_back(GetDistance(Endpoint, Near), &Endpoint);
+		for (size_t Index = 0; Index < Endpoints.size(); Index++)
+			Selected.push_back({ GetDistance(*Endpoints[Index], Near), Levels.empty() ? 0 : Levels[Index], Endpoints[Index] });
 
-		std::stable_sort(Selected.begin(), Selected.end(), [](const std::pair<int, const ConnectionEndpoint*>& First, const std::pair<int, const ConnectionEndpoint*>& Second)
+		std::stable_sort(Selected.begin(), Selected.end(), [](const SelectedEndpoint& First, const SelectedEndpoint& Second)
 		{
-			return First.first < Second.first;
+			return std::make_pair(First.Distance, First.Level) < std::make_pair(Second.Distance, Second.Level);
 		});
 
 		return Selected;
 	};
 
-	const std::vector<std::pair<int, const ConnectionEndpoint*>> SelectedMoving = Select(Moving, Request.MovingConnector, Request.MovingNear);
+	const std::vector<SelectedEndpoint> SelectedMoving = Select(Moving, Request.PieceData->IsModel() ? GetLevels(Moving) : std::vector<int>(), Request.MovingNear);
+	const std::vector<SelectedEndpoint> SelectedTargets = Select(Targets, std::vector<int>(), Request.TargetNear);
 	std::vector<Candidate> Candidates;
 
-	for (const auto& [TargetDistance, Target] : Select(Targets, Request.TargetConnector, Request.TargetNear))
+	for (const bool Below : { false, true })
 	{
-		const bool TargetHasType = !Request.Type || GetType(*Target->Connection.Connection) == *Request.Type;
-
-		if (Candidates.size() > lcConnectionPlacementMaxCandidates)
+		for (const SelectedEndpoint& Target : SelectedTargets)
 		{
-			Result.Complete = false;
-			break;
-		}
+			const ConnectionPoint& TargetPoint = Target.Endpoint->Connection;
+			const bool TargetHasType = !Request.Type || GetType(*TargetPoint.Connection) == *Request.Type;
 
-		for (const auto& [MovingDistance, Endpoint] : SelectedMoving)
-			if ((TargetHasType || GetType(*Endpoint->Connection.Connection) == *Request.Type) && Endpoint->Connection.Connection->IsCompatibleWith(*Target->Connection.Connection))
-				Candidates.push_back({ Endpoint, Target, TargetDistance + MovingDistance });
+			for (const SelectedEndpoint& Endpoint : SelectedMoving)
+			{
+				const ConnectionPoint& Point = Endpoint.Endpoint->Connection;
+
+				if ((IsStudPair(Point, TargetPoint) && Point.Type == lcStudType::Male) != Below || (!TargetHasType && GetType(*Point.Connection) != *Request.Type) ||
+					!Point.Connection->IsCompatibleWith(*TargetPoint.Connection))
+					continue;
+
+				if (Candidates.size() >= lcConnectionPlacementMaxCandidates)
+				{
+					Result.Complete = false;
+
+					return Candidates;
+				}
+
+				Candidates.push_back({ Endpoint.Endpoint, Target.Endpoint, Target.Distance + Endpoint.Distance, IsStudPair(Point, TargetPoint) ? Endpoint.Level : 0 });
+			}
+		}
 	}
 
 	return Candidates;
@@ -607,7 +789,7 @@ std::vector<lcMatrix44> lcConnectionPlacement::GetCorrections(const ConnectionPo
 {
 	constexpr float MaxDistance = 20.0f;
 	constexpr float MaxTurn = 0.005f;
-	const bool StudPair = Moving.Type != lcStudType::None && Target.Type != lcStudType::None;
+	const bool StudPair = IsStudPair(Moving, Target);
 	const lcMatrix33 MovingFrame(Moving.Transverse, lcCross(Moving.Direction, Moving.Transverse), Moving.Direction);
 	std::vector<lcMatrix33> Rotations;
 
@@ -695,17 +877,27 @@ bool lcConnectionPlacement::IsFolded(const lcPieceData* PieceData, const lcMatri
 
 lcSeatResult lcConnectionPlacement::FindSeats(const lcModel& Model, const lcSeatRequest& Request)
 {
+	constexpr int MaxTilt = 10; // About 8 degrees.
 	lcSeatResult Result;
+	QElapsedTimer Timer;
 	std::vector<ConnectionEndpoint> Moving;
 	std::vector<ConnectionEndpoint> Targets;
 
+	Timer.start();
 	AddEndpoints(Moving, Request.MovingPiece, Request.PieceData, Request.StartTransform);
 	AddEndpoints(Targets, Request.TargetPiece, Request.TargetPiece->mPieceData.Get(), Request.TargetPiece->mModelWorld);
 
-	const std::vector<Candidate> Candidates = GetCandidates(Moving, Targets, Request, Result);
+	const std::vector<const ConnectionEndpoint*> FreeMoving = GetFreeEndpoints(Moving, Request.PieceData, Request.MovingConnector);
+	const std::vector<const ConnectionEndpoint*> FreeTargets = GetFreeEndpoints(Targets, Request.TargetPiece->mPieceData.Get(), Request.TargetConnector);
+	const std::vector<Candidate> Candidates = GetCandidates(FreeMoving, FreeTargets, Request, Result);
 
 	if (Candidates.empty())
+	{
+		Result.Compatible = AreCompatible(Moving, Targets, Request);
+		Result.Taken = Result.Compatible;
+
 		return Result;
+	}
 
 	Result.Compatible = true;
 
@@ -733,12 +925,37 @@ lcSeatResult lcConnectionPlacement::FindSeats(const lcModel& Model, const lcSeat
 
 	const Neighbours RegionNeighbours = GetNeighbours(Model, { Request.MovingPiece }, Region);
 	const NeighbourGrid Grid(RegionNeighbours.Endpoints);
+	const NeighbourGrid MovingGrid(Moving);
+	std::map<const ConnectionEndpoint*, bool> TakenTargets;
 	std::vector<RankedSeat> Ranked;
 	std::set<std::array<int, 12>> Known;
 
 	for (const Candidate& Candidate : Candidates)
 	{
+		// The search for overlaps needs the remaining time.
+		if (Timer.elapsed() > (Ranked.empty() ? Request.MaxTime : Request.MaxTime / 2) && &Candidate != &Candidates.front())
+		{
+			Result.Complete = false;
+			break;
+		}
+
 		const ConnectionPoint& Target = Candidate.Target->Connection;
+		const auto [Taken, Inserted] = TakenTargets.emplace(Candidate.Target, false);
+
+		if (Inserted && Target.Type != lcStudType::None)
+		{
+			ConnectionEndpoint Endpoint = *Candidate.Target;
+			const Neighbours Others = Grid.GetNeighbours({ Endpoint }, lcMatrix44Identity());
+
+			Taken->second = lcConnectionSeating::GetOccupancy(Endpoint, Others.Endpoints, true, Others.Reach).Exclusive;
+		}
+
+		if (Taken->second)
+		{
+			Result.Taken = true;
+			continue;
+		}
+
 		const bool MovingStud = Candidate.Moving->Connection.Type != lcStudType::None;
 		const bool TargetStud = Target.Type != lcStudType::None;
 		const bool HollowStud = GetType(*Candidate.Moving->Connection.Connection) == lcConnectorType::BarHole || GetType(*Target.Connection) == lcConnectorType::BarHole;
@@ -757,9 +974,10 @@ lcSeatResult lcConnectionPlacement::FindSeats(const lcModel& Model, const lcSeat
 			if (!Known.insert(Key).second)
 				continue;
 
-			Neighbours Others = Grid.GetNeighbours(Moving, Correction);
+			std::vector<ConnectionEndpoint> Meeting = MovingGrid.GetMeeting(Grid, Correction);
+			Neighbours Others = Grid.GetNeighbours(Meeting, Correction);
 
-			if (!lcConnectionSeating::CanSeat(Moving, Others.Endpoints, Others.Reach, Correction, nullptr))
+			if (!lcConnectionSeating::CanSeat(Meeting, Others.Endpoints, Others.Reach, Correction, nullptr))
 			{
 				Result.Taken = true;
 				continue;
@@ -767,7 +985,7 @@ lcSeatResult lcConnectionPlacement::FindSeats(const lcModel& Model, const lcSeat
 
 			size_t ContactCount = 0;
 
-			for (const ConnectionEndpoint& Endpoint : Moving)
+			for (const ConnectionEndpoint& Endpoint : Meeting)
 			{
 				ConnectionPoint Point = Endpoint.Connection;
 
@@ -784,19 +1002,27 @@ lcSeatResult lcConnectionPlacement::FindSeats(const lcModel& Model, const lcSeat
 			const int Tilt = Request.MovingPiece ? 0 : static_cast<int>((1.0f - lcDot(lcNormalize(Up), lcNormalize(lcMul30(Up, Correction)))) * 1000.0f + 0.5f);
 			const int Turn = static_cast<int>(GetRotationAngle(Correction) * LC_RTOD * 10.0f + 0.5f);
 
-			Ranked.push_back({ { static_cast<uint32_t>(Candidate.Moving->Index), static_cast<uint32_t>(Candidate.Target->Index), Transform, ContactCount, {} }, Candidate.Distance, Unusual, Folded, Tilt, Turn });
+			StudPlace Place = StudPlace::OnTop;
+
+			if (IsStudPair(Candidate.Moving->Connection, Target))
+			{
+				if (Candidate.Moving->Connection.Type == lcStudType::Male)
+					Place = StudPlace::Below;
+				else if (Tilt > MaxTilt)
+					Place = StudPlace::Tilted;
+			}
+
+			Ranked.push_back({ { static_cast<uint32_t>(Candidate.Moving->Index), static_cast<uint32_t>(Candidate.Target->Index), Transform, ContactCount, {} }, Candidate.Distance, Place, Candidate.Level, Unusual, Folded, Tilt, Turn });
 		}
 	}
 
-	Result.SeatCount = Ranked.size();
-
 	std::stable_sort(Ranked.begin(), Ranked.end(), [](const RankedSeat& First, const RankedSeat& Second)
 	{
-		return std::make_tuple(First.Distance, Second.Seat.ContactCount, First.Unusual, First.Folded, First.Tilt, First.Turn, First.Seat.TargetConnector, First.Seat.MovingConnector) <
-			std::make_tuple(Second.Distance, First.Seat.ContactCount, Second.Unusual, Second.Folded, Second.Tilt, Second.Turn, Second.Seat.TargetConnector, Second.Seat.MovingConnector);
+		return std::make_tuple(First.Distance, First.Place, First.Level, Second.Seat.ContactCount, First.Unusual, First.Folded, First.Tilt, First.Turn, First.Seat.TargetConnector, First.Seat.MovingConnector) <
+			std::make_tuple(Second.Distance, Second.Place, Second.Level, First.Seat.ContactCount, Second.Unusual, Second.Folded, Second.Tilt, Second.Turn, Second.Seat.TargetConnector, Second.Seat.MovingConnector);
 	});
 
-	FindOverlaps(Model, Request, Ranked, Region, Result);
+	FindOverlaps(Model, Request, Ranked, Region, Timer, Result);
 
 	return Result;
 }
@@ -818,36 +1044,54 @@ lcMatrix44 lcConnectionPlacement::CleanTransform(const lcMatrix44& Transform)
 }
 
 // Uses the same rules as the check of the model to find the first seats without overlaps.
-void lcConnectionPlacement::FindOverlaps(const lcModel& Model, const lcSeatRequest& Request, std::vector<RankedSeat>& Ranked, const lcBoundingBox& Region, lcSeatResult& Result)
+void lcConnectionPlacement::FindOverlaps(const lcModel& Model, const lcSeatRequest& Request, std::vector<RankedSeat>& Ranked, const lcBoundingBox& Region, const QElapsedTimer& Timer,
+	lcSeatResult& Result)
 {
 	const lcModelCheckSnapshot MovingParts(Request.PieceData);
 	const lcModelCheckSnapshot OtherParts(&Model, Request.MovingPiece, Region);
 	const lcOverlapSearch Search(MovingParts, OtherParts);
-	const size_t PartCount = MovingParts.GetParts().size() + OtherParts.GetParts().size() + 1;
-	const size_t MaxChecks = lcClamp(lcConnectionPlacementMaxOverlapParts / PartCount, static_cast<size_t>(1), lcConnectionPlacementMaxOverlapChecks);
-	std::vector<lcConnectionSeat> Overlapping;
 
-	for (size_t Index = 0; Index < Ranked.size() && Result.Seats.size() < Request.MaxSeats; Index++)
+	const auto GetOverlaps = [&Model, &Search](const lcConnectionSeat& Seat, size_t MaxPieces)
 	{
-		if (Index == MaxChecks)
-		{
-			Result.Complete = false;
+		std::vector<const lcPiece*> Pieces;
+
+		for (lcObjectId Id : Search.FindPieces(Seat.Transform, MaxPieces))
+			Pieces.push_back(Model.GetPieceList().Find(static_cast<uint32_t>(Id)));
+
+		return Pieces;
+	};
+
+	size_t Tried = 0;
+
+	for (; Tried < Ranked.size() && Result.Seats.size() < Request.MaxSeats; Tried++)
+	{
+		// The best place is always tried.
+		if (Tried && Timer.elapsed() > Request.MaxTime)
 			break;
-		}
 
-		lcConnectionSeat& Seat = Ranked[Index].Seat;
+		lcConnectionSeat& Seat = Ranked[Tried].Seat;
 
-		for (lcObjectId Id : Search.FindPieces(Seat.Transform, std::numeric_limits<size_t>::max()))
-			Seat.Overlaps.push_back(Model.GetPieceList().Find(static_cast<uint32_t>(Id)));
+		Seat.Overlaps = GetOverlaps(Seat, 1);
 
 		if (Seat.Overlaps.empty())
 			Result.Seats.push_back(Seat);
-		else if (Overlapping.size() < Request.MaxSeats)
-			Overlapping.push_back(Seat);
 	}
 
-	if (Result.Seats.empty())
-		Result.Seats = std::move(Overlapping);
+	if (Tried < Ranked.size())
+		Result.Complete = false;
+
+	Result.PlaceCount = Tried;
+
+	if (!Result.Seats.empty())
+		return;
+
+	for (size_t Index = 0; Index < std::min(Tried, Request.MaxSeats); Index++)
+	{
+		if (Index < lcConnectionPlacementMaxOverlapSeats)
+			Ranked[Index].Seat.Overlaps = GetOverlaps(Ranked[Index].Seat, std::numeric_limits<size_t>::max());
+
+		Result.Seats.push_back(Ranked[Index].Seat);
+	}
 }
 
 std::vector<lcConnectionAxis> lcConnectionPlacement::GetAxes(const lcModel& Model, const std::vector<const lcPiece*>& Pieces)

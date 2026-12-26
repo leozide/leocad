@@ -7,6 +7,7 @@
 #include "project.h"
 
 constexpr size_t LC_MCP_ATTACH_ALTERNATIVES = 5;
+constexpr size_t LC_MCP_ATTACH_MAX_SEATS = 1000;
 constexpr float LC_MCP_ATTACH_NEAR_DISTANCE = 20.0f;
 
 // Names of the types in the order of lcConnectorType.
@@ -189,7 +190,7 @@ lcMcpToolResult lcMcpCommands::ListConnectors(const QJsonObject& Arguments)
 		Text += QString::number(Connector.Index) + QLatin1String(" | ") + TypeName + QLatin1String(" | ") + lcMcpFloatsToText(Position, 3) + QLatin1String(" | ") + lcMcpFloatsToText(Axis, 4) + QLatin1String(" | ");
 
 		if (HasPiece)
-			Text += (MateTexts.isEmpty() ? QString::fromLatin1("free") : MateTexts.join(QLatin1String(", ")) + (Connector.IsFree ? QLatin1String(", has room for more") : QLatin1String("")));
+			Text += (MateTexts.isEmpty() ? QString::fromLatin1(Connector.IsFree ? "free" : "used inside of the submodel") : MateTexts.join(QLatin1String(", ")) + (Connector.IsFree ? QLatin1String(", has room for more") : QLatin1String("")));
 		else
 			Text += QLatin1Char('-');
 
@@ -315,7 +316,7 @@ static QString lcMcpGetNoSeatError(const lcSeatResult& Result, const lcSeatReque
 		return QString::fromLatin1("The connectors don't fit to each other. The piece has: %1. The target has: %2.").arg(lcMcpDescribeConnectors(Moving, Request.MovingConnector), lcMcpDescribeConnectors(Target, Request.TargetConnector));
 	}
 
-	if (Result.Taken)
+	if (Result.Taken && Result.Complete)
 	{
 		QStringList Pieces;
 
@@ -326,11 +327,14 @@ static QString lcMcpGetNoSeatError(const lcSeatResult& Result, const lcSeatReque
 		if (!Pieces.isEmpty())
 			return QString::fromLatin1("to_connector is already connected to piece %1.").arg(Pieces.join(QLatin1String(", ")));
 
-		return QLatin1String("The connectors are already used by other pieces, or the piece would need others that are. See connected_to in list_connectors.");
+		return QLatin1String("The connectors are already used by other pieces or inside of the submodel, or the piece would need others that are. See connected_to in list_connectors.");
 	}
 
 	if (Result.FixedAngle)
 		return QLatin1String("This connection can't be turned by that angle. Axles in axle holes only fit every 90 degrees, and some connections don't turn at all.");
+
+	if (!Result.Complete)
+		return QLatin1String("There are too many ways to connect these pieces, and there was no place among the ones that were tried. Use connector and to_connector to choose the place.");
 
 	return QLatin1String("There is no place where the connectors are connected.");
 }
@@ -358,8 +362,6 @@ lcMcpToolResult lcMcpCommands::Attach(const QJsonObject& Arguments)
 
 	if (!TargetResult)
 		return lcMcpToolResult::Error(QLatin1String("to: ") + TargetResult.error());
-
-	Model->WaitForAssets();
 
 	lcSeatRequest Request;
 	lcPieceDataRef PieceData;
@@ -396,7 +398,15 @@ lcMcpToolResult lcMcpCommands::Attach(const QJsonObject& Arguments)
 
 		if (PieceData->IncludesModel(Model))
 			return lcMcpToolResult::Error(QString::fromLatin1("'%1' can't be placed in this model because it contains it.").arg(Name));
+
+		// The connectors of a submodel with this number of levels take long.
+		const lcResult<void> Levels = lcGetActiveProject()->CheckSubmodelLevels(Model, { PieceData.Get() });
+
+		if (!Levels)
+			return lcMcpToolResult::Error(Levels.error() + QLatin1String(" Nothing was changed."));
 	}
+
+	Model->WaitForAssets();
 
 	const std::vector<lcPieceConnector> Moving = lcConnectionPlacement::GetConnectors(Request.PieceData);
 	const std::vector<lcPieceConnector> Target = lcConnectionPlacement::GetConnectors(*Model, Request.TargetPiece);
@@ -417,7 +427,7 @@ lcMcpToolResult lcMcpCommands::Attach(const QJsonObject& Arguments)
 	const QJsonValue Angle = Arguments.value(QLatin1String("angle"));
 
 	Request.Type = lcMcpFindConnectorType(Arguments.value(QLatin1String("type")).toString());
-	Request.MaxSeats = SeatIndex + LC_MCP_ATTACH_ALTERNATIVES + 1;
+	Request.MaxSeats = LC_MCP_ATTACH_MAX_SEATS;
 
 	if (Angle.isDouble())
 		Request.Angle = static_cast<float>(std::fmod(Angle.toDouble(), 360.0) * 3.14159265358979323846 / 180.0);
@@ -449,8 +459,8 @@ lcMcpToolResult lcMcpCommands::Attach(const QJsonObject& Arguments)
 	const QString SeatText = lcMcpAddSeat(Seat, Moving, Target, Data);
 
 	if (!Seat.Overlaps.empty())
-		return lcMcpToolResult::Error(QString::fromLatin1("The piece would overlap others in all of the %1 places where it fits%2. Nothing was changed. The first ones:\n- seat %3: %4\n%5").arg(QString::number(Result.SeatCount),
-			Result.Complete ? QLatin1String("") : QLatin1String(" that were tried"), QString::number(SeatIndex), SeatText, AlternativesText));
+		return lcMcpToolResult::Error(QString::fromLatin1("The piece would overlap others in all of the %1 places where it fits%2. Nothing was changed. The first ones:\n- seat %3: %4\n%5").arg(QString::number(Result.PlaceCount),
+			Result.Complete ? QLatin1String("") : QLatin1String(" that were tried, there are more. Use connector and to_connector to choose the place"), QString::number(SeatIndex), SeatText, AlternativesText));
 
 	const bool DryRun = Arguments.value(QLatin1String("dry_run")).toBool();
 	double Id = MovesPiece ? lcMcpGetId(Request.MovingPiece) : 0.0;
@@ -506,7 +516,7 @@ lcMcpToolResult lcMcpCommands::Attach(const QJsonObject& Arguments)
 	Data.insert(QLatin1String("model"), Model->GetFileName());
 	Data.insert(QLatin1String("changed"), !DryRun);
 	Data.insert(QLatin1String("seat"), static_cast<double>(SeatIndex));
-	Data.insert(QLatin1String("seat_count"), static_cast<double>(Result.SeatCount));
+	Data.insert(QLatin1String("seat_count"), static_cast<double>(Result.Seats.size()));
 	Data.insert(QLatin1String("alternatives"), Alternatives);
 
 	if (MovesPiece || !DryRun)
@@ -520,7 +530,7 @@ lcMcpToolResult lcMcpCommands::Attach(const QJsonObject& Arguments)
 		Text = QString::fromLatin1("%1 piece %2 (%3): %4.\n").arg(MovesPiece ? QLatin1String("Moved") : QLatin1String("Added"), QString::number(Id, 'f', 0), Name, SeatText);
 
 	if (!AlternativesText.isEmpty())
-		Text += QString::fromLatin1("Other seats, %1 of %2. To use one of them instead, undo and repeat the call with its number as seat:\n%3").arg(QString::number(Alternatives.size()), QString::number(Result.SeatCount - 1), AlternativesText);
+		Text += QString::fromLatin1("Other seats, %1 of %2. To use one of them instead, undo and repeat the call with its number as seat:\n%3").arg(QString::number(Alternatives.size()), QString::number(Result.Seats.size() - 1), AlternativesText);
 
 	lcMcpAddWarnings(Warnings, Text, Data);
 

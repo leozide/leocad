@@ -599,7 +599,7 @@ void lcConnectionPlacementTests::SeatPairs()
 
 	QVERIFY(Result.Compatible);
 	QVERIFY(!Result.Seats.empty());
-	QVERIFY(Result.Seats.size() <= Result.SeatCount);
+	QVERIFY(Result.Seats.size() <= Result.PlaceCount);
 
 	const lcConnectionSeat& Best = Result.Seats.front();
 
@@ -650,13 +650,26 @@ void lcConnectionPlacementTests::SeatOrder()
 	const lcPieceDataRef Plate = Test.GetPart("plate.dat"), Brick = Test.GetPart("brick.dat");
 	lcSeatRequest Request = lcMakeSeatRequest(Brick, Target, lcConnectorType::Tube, 100);
 
-	// As many studs as possible, without a turn.
+	// On top of the target with as many studs as possible, without a turn.
 	lcSeatResult Result = lcConnectionPlacement::FindSeats(*Test.GetModel(), Request);
 	QCOMPARE(Result.Seats.front().ContactCount, size_t(4));
 	QVERIFY(Result.Complete);
 
+	// The places below the target are only used after all others.
+	const auto IsBelow = [](const lcConnectionSeat& Seat)
+	{
+		return Seat.Transform[3][2] < 0.0f;
+	};
+
+	QVERIFY(IsBelow(Result.Seats.back()));
+
 	for (size_t Index = 1; Index < Result.Seats.size(); Index++)
-		QVERIFY(Result.Seats[Index - 1].ContactCount >= Result.Seats[Index].ContactCount);
+	{
+		const lcConnectionSeat& Previous = Result.Seats[Index - 1];
+		const lcConnectionSeat& Seat = Result.Seats[Index];
+
+		QVERIFY(IsBelow(Previous) < IsBelow(Seat) || (IsBelow(Previous) == IsBelow(Seat) && Previous.ContactCount >= Seat.ContactCount));
+	}
 
 	// The same request always has the same result.
 	const lcSeatResult Same = lcConnectionPlacement::FindSeats(*Test.GetModel(), Request);
@@ -867,6 +880,101 @@ void lcConnectionPlacementTests::SeatSubmodels()
 		QVERIFY(Seat.Overlaps.empty());
 }
 
+static QString lcMakeTestModels(const QStringList& Lines, const QString& Submodel)
+{
+	return "0 FILE main.ldr\n" + Lines.join('\n') + "\n0 NOFILE\n0 FILE sub.ldr\n" + Submodel + "0 NOFILE\n";
+}
+
+void lcConnectionPlacementTests::SeatLargeSubmodels_data()
+{
+	QTest::addColumn<int>("Width");
+	QTest::addColumn<int>("Height");
+	QTest::addColumn<bool>("OriginOnTop");
+
+	QTest::newRow("tower") << 1 << 60 << false;
+	QTest::newRow("tower with origin on top") << 1 << 120 << true;
+	QTest::newRow("slab") << 12 << 1 << true;
+	QTest::newRow("block") << 8 << 8 << true;
+}
+
+// The bottom of a submodel goes on top of the target, even if there are thousands of studs that could meet each other.
+void lcConnectionPlacementTests::SeatLargeSubmodels()
+{
+	QFETCH(int, Width);
+	QFETCH(int, Height);
+	QFETCH(bool, OriginOnTop);
+
+	QString Submodel;
+
+	// Each other layer is turned to have another order of the connections.
+	for (int Layer = 0; Layer < Height; Layer++)
+		for (int X = 0; X < Width; X++)
+			for (int Z = 0; Z < Width; Z++)
+				Submodel += QString("1 4 %1 %2 %3 %4 brick.dat\n").arg(QString::number(X * 40), QString::number(OriginOnTop ? Layer * 24 : -24 - Layer * 24), QString::number(Z * 40), Layer & 1 ? "0 0 1 0 1 0 -1 0 0" : "1 0 0 0 1 0 0 0 1");
+
+	lcPlacementTestWindow Test;
+	QVERIFY(Test.LoadParts(lcMakeTestModels({ "1 4 0 0 0 1 0 0 0 1 0 0 0 1 brick.dat", "1 4 2000 0 0 1 0 0 0 1 0 0 0 1 sub.ldr" }, Submodel).toLatin1(), 4));
+
+	const lcPiece* const Target = Test.GetModel()->GetPieces()[0].get();
+	const lcPieceDataRef Part(Test.GetModel()->GetPieces()[1]->mPieceData);
+	const float Bottom = OriginOnTop ? Height * 24.0f : 0.0f;
+	lcSeatRequest Request;
+
+	Request.PieceData = Part.Get();
+	Request.TargetPiece = Target;
+	Request.StartTransform = lcConnectionPlacement::GetStartTransform(Target);
+	Request.MaxSeats = 1000;
+	Request.MaxTime = 60000;
+
+	const lcSeatResult Result = lcConnectionPlacement::FindSeats(*Test.GetModel(), Request);
+
+	QVERIFY(!Result.Seats.empty());
+
+	const lcConnectionSeat& Best = Result.Seats.front();
+
+	QVERIFY(Best.Overlaps.empty());
+	QCOMPARE(Best.ContactCount, size_t(4));
+	QCOMPARE(Best.Transform[3][2], Bottom);
+	QCOMPARE(lcMatrix33(Best.Transform)[2], lcVector3(0.0f, 0.0f, 1.0f));
+
+	// Only studs that aren't covered by other parts of the submodel are used.
+	const std::vector<lcPieceConnector> Connectors = lcConnectionPlacement::GetConnectors(Part.Get());
+
+	for (const lcConnectionSeat& Seat : Result.Seats)
+		QVERIFY(Connectors[Seat.MovingConnector].IsFree);
+
+	QCOMPARE(std::count_if(Connectors.begin(), Connectors.end(), [](const lcPieceConnector& Connector) { return Connector.IsFree; }), static_cast<std::ptrdiff_t>(Width * Width * 8));
+}
+
+// The search ends after some time, but always tries the best place.
+void lcConnectionPlacementTests::SeatTime()
+{
+	lcPlacementTestWindow Test;
+	QVERIFY(Test.LoadParts("1 4 0 0 0 1 0 0 0 1 0 0 0 1 brick.dat\n", 4));
+
+	const lcPieceDataRef Brick = Test.GetPart("brick.dat");
+	lcSeatRequest Request = lcMakeSeatRequest(Brick, Test.GetModel()->GetPieces().front().get(), lcConnectorType::Tube, 100);
+
+	Request.MaxTime = -1;
+
+	const lcSeatResult Result = lcConnectionPlacement::FindSeats(*Test.GetModel(), Request);
+
+	QVERIFY(!Result.Complete);
+	QCOMPARE(Result.PlaceCount, size_t(1));
+	QCOMPARE(Result.Seats.size(), size_t(1));
+	QVERIFY(Result.Seats.front().Overlaps.empty());
+
+	// A place that wasn't tried is never one without overlaps.
+	QVERIFY(Test.SetPieces("1 4 0 0 0 1 0 0 0 1 0 0 0 1 brick.dat\n1 4 0 -30 0 1 0 0 0 1 0 0 0 1 brick.dat\n"));
+	Request.TargetPiece = Test.GetModel()->GetPieces().front().get();
+
+	const lcSeatResult Blocked = lcConnectionPlacement::FindSeats(*Test.GetModel(), Request);
+
+	QVERIFY(!Blocked.Complete);
+	QCOMPARE(Blocked.Seats.size(), size_t(1));
+	QCOMPARE(Blocked.Seats.front().Overlaps.size(), size_t(1));
+}
+
 void lcConnectionPlacementTests::McpListConnectors()
 {
 	lcPlacementTestWindow Test;
@@ -997,6 +1105,57 @@ void lcConnectionPlacementTests::McpAttach()
 
 	QCOMPARE(Test.Call("check_model").Data.toObject()["overlap_count"].toInt(), 0);
 	QCOMPARE(Test.Call("check_model").Data.toObject()["loose_count"].toInt(), 0);
+}
+
+// All numbers below seat_count can be used as seat.
+void lcConnectionPlacementTests::McpAttachSeats()
+{
+	QString Submodel;
+
+	for (int X = 0; X < 4; X++)
+		for (int Z = 0; Z < 4; Z++)
+			Submodel += QString("1 4 %1 0 %2 1 0 0 0 1 0 0 0 1 brick.dat\n").arg(QString::number(X * 40), QString::number(Z * 40));
+
+	lcPlacementTestWindow Test;
+	QVERIFY(Test.LoadParts(lcMakeTestModels({ "1 4 0 0 0 1 0 0 0 1 0 0 0 1 sub.ldr" }, Submodel).toLatin1(), 4));
+
+	QJsonObject Arguments{ { "part", "brick.dat" }, { "color", 1 }, { "to", Test.GetIds()[0] }, { "dry_run", true } };
+	QJsonObject Data = Test.Call("attach", Arguments).Data.toObject();
+	const int Count = Data["seat_count"].toInt();
+
+	QVERIFY(Count > 100);
+	QCOMPARE(Data["position"].toArray()[1].toInt(), -24);
+	QCOMPARE(Data["warnings"].toArray(), QJsonArray());
+
+	Arguments["seat"] = Count - 1;
+	Data = Test.Call("attach", Arguments).Data.toObject();
+	QCOMPARE(Data["seat"].toInt(), Count - 1);
+	QCOMPARE(Data["seat_count"].toInt(), Count);
+	QCOMPARE(Data["overlaps"].toArray(), QJsonArray());
+
+	Arguments["seat"] = Count;
+	MCP_ERROR(Test.Call("attach", Arguments), QString("There are only %1 seats").arg(Count));
+}
+
+// A submodel with too many levels is refused before looking for its connectors.
+void lcConnectionPlacementTests::McpAttachLevels()
+{
+	QString Models = "0 FILE main.ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 brick.dat\n0 NOFILE\n";
+
+	for (int Level = 0; Level < 250; Level++)
+		Models += QString("0 FILE level%1.ldr\n%20 NOFILE\n").arg(QString::number(Level), Level < 249 ? QString("1 4 0 0 0 1 0 0 0 1 0 0 0 1 level%1.ldr\n").arg(Level + 1) : QString("1 4 0 0 0 1 0 0 0 1 0 0 0 1 brick.dat\n"));
+
+	lcPlacementTestWindow Test;
+	QVERIFY(Test.LoadParts(Models.toLatin1(), 4));
+
+	const QJsonValue Target = Test.GetIds()[0];
+	const QString Before = Test.GetLDraw();
+
+	for (const bool DryRun : { true, false })
+		MCP_ERROR(Test.Call("attach", { { "part", "level0.ldr" }, { "color", 1 }, { "to", Target }, { "dry_run", DryRun } }), "levels of submodels");
+
+	QCOMPARE(Test.GetLDraw(), Before);
+	MCP_VERIFY(Test.Call("attach", { { "part", "level1.ldr" }, { "color", 1 }, { "to", Target } }));
 }
 
 void lcConnectionPlacementTests::McpAttachMove()

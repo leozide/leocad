@@ -227,14 +227,14 @@ How the tools use them:
 - `list_connectors` takes `piece`, with positions in the model and `connected_to`, or `part` for one that isn't in a model, with positions relative
   to its origin. The index of a connector is the same in both. It returns 100 connectors, use `offset`, `limit`, `type` and `free_only` for parts with more.
   A submodel has the connectors of all its parts. `free` is `false` if there is no room for another piece; a long bar can
-  have several clips and is free until it's full.
+  have several clips and is free until it's full. Studs that are connected inside of a submodel are never free.
 - `attach` takes `part` and `color` for a new piece or `piece` to move one that is already there, and `to`. A moved piece leaves its group behind.
 - `connector` (of the piece) and `to_connector` (of the target) are an index or a point `[x, y, z]`, which uses the connectors next to it. On a bar or an axle the
   point also chooses the place along it. `type` only uses pairs where one connector has this type, for example the hinge instead of the studs. Leave them
-  out to use the place with the most connections.
-- **The best place is used** if there are several: next to the points, then with the most connections, then turned as little as possible. A new piece
-  starts with the direction of the target, goes on top of it, and keeps its studs up if it can. `alternatives` has up to five others. To use one of them,
-  undo and repeat the call with its number as `seat`. `dry_run` only returns the places.
+  out to use the best place.
+- **The best place is used** if there are several: next to the points, then on top of the target with the studs up, with the lowest studs of a submodel, then with the most connections, then
+  turned as little as possible. A new piece starts with the direction of the target. It only goes below the target if there is no room on top. `alternatives` has up to five others. To use one of
+  them, undo and repeat the call with its number as `seat`. All numbers below `seat_count` work, which are at most 1,000 places. `dry_run` only returns the places.
 - **It never overlaps**: places where the piece would be inside of others by the rules of `check_model`, or needs a connector that is taken, are left out. If
   nothing is left it fails, says which pieces are in the way, and changes nothing.
 - `angle` turns the piece around the axis of the target's connector. An axle in an axle hole only fits every 90 degrees, and fails with other angles.
@@ -248,7 +248,8 @@ Limits:
   halves are in each other nobody notices, so look at a snapshot.
 - The data has no angles where click hinges click. Most of them are 22.5 degrees apart. LeoCAD also doesn't know how far a joint can turn.
 - It uses `shadow.bin`, see [Checking a model](#checking-a-model). Without this file only some studs are known, and the tools say so.
-- If there are more than 20,000 pairs of connectors, such as on a large baseplate, not all of them are tried and there is a warning. Name the connector then.
+- The search ends after about two seconds, 20,000 pairs of connectors or 1,000 places, such as on a large baseplate. The best places are tried first, and there is a warning or an error
+  that says so. Name the connectors then.
 
 ### Mirroring pieces
 

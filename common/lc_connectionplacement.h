@@ -122,7 +122,7 @@ struct lcPieceConnector
 	lcVector3 Position;
 	lcVector3 Axis;
 	std::vector<std::pair<const lcPiece*, uint32_t>> Mates; // Connectors of other pieces that this one is connected to.
-	bool IsFree; // False if there is no room for another connection.
+	bool IsFree; // False if there is no room for another connection, or if it's a stud that is used inside of the submodel.
 };
 
 struct lcSeatRequest
@@ -138,6 +138,7 @@ struct lcSeatRequest
 	std::optional<lcVector3> TargetNear;
 	std::optional<float> Angle; // Turn the piece by this angle around the axis of the target from the start, in radians.
 	size_t MaxSeats = 1;
+	qint64 MaxTime = 2000; // In milliseconds. The best places are tried first.
 };
 
 // A place for a piece where one of its connectors is connected to one of the target.
@@ -147,13 +148,13 @@ struct lcConnectionSeat
 	uint32_t TargetConnector;
 	lcMatrix44 Transform;
 	size_t ContactCount; // Connectors of the piece that are connected to any piece.
-	std::vector<const lcPiece*> Overlaps;
+	std::vector<const lcPiece*> Overlaps; // All of them for the first few seats, or just one.
 };
 
 struct lcSeatResult
 {
 	std::vector<lcConnectionSeat> Seats; // The best ones first. If there are any without overlaps, these are the only ones.
-	size_t SeatCount = 0; // Places where the connections fit, before looking for overlaps.
+	size_t PlaceCount = 0; // Places where the connections fit, and that were tested for overlaps.
 	bool Compatible = false; // There are connectors that fit to each other.
 	bool Taken = false; // There were other seats, but they need connections that are already used.
 	bool FixedAngle = false; // There were other seats, but the connection can't be turned by the angle.
@@ -206,11 +207,27 @@ private:
 		// Returns the connections that can meet the moving ones, and all others that can meet these.
 		Neighbours GetNeighbours(const std::vector<ConnectionEndpoint>& Moving, const lcMatrix44& Transform) const;
 
+		// Returns the connections of this grid that can meet one of another grid after it moved. This only looks at the ones in the smaller grid.
+		std::vector<ConnectionEndpoint> GetMeeting(const NeighbourGrid& Others, const lcMatrix44& Transform) const;
+
+		// Calls a function with the index of each connection that can meet a point.
+		template<typename Function>
+		void ForEachNeighbour(const ConnectionPoint& Point, Function Callback) const
+		{
+			mGrid.ForEachBox(GetBox(Point), Callback);
+		}
+
+		const std::vector<ConnectionEndpoint>& GetEndpoints() const
+		{
+			return mEndpoints;
+		}
+
 	private:
 		static lcBoundingBox GetBox(const ConnectionPoint& Point);
 
 		const std::vector<ConnectionEndpoint>& mEndpoints;
 		lcBoxGrid mGrid;
+		lcBoundingBox mBox;
 	};
 
 	struct Candidate
@@ -218,12 +235,23 @@ private:
 		const ConnectionEndpoint* Moving;
 		const ConnectionEndpoint* Target;
 		int Distance;
+		int Level;
+	};
+
+	// How a stud is connected. A new piece goes on top of the target if possible.
+	enum class StudPlace
+	{
+		OnTop,
+		Tilted,
+		Below
 	};
 
 	struct RankedSeat
 	{
 		lcConnectionSeat Seat;
 		int Distance; // From the points in the request. All of these are integers so that the order doesn't depend on rounding errors.
+		StudPlace Place;
+		int Level; // Of the connector, how far it is above the bottom of a submodel.
 		bool Unusual; // Such as a pin in the bottom of a brick, something in a hollow stud, or a brick below the target.
 		bool Folded;
 		int Tilt; // Of a new piece, so that its studs point up if possible.
@@ -234,10 +262,15 @@ private:
 	static Neighbours GetNeighbours(const lcModel& Model, const std::set<const lcPiece*>& IgnoredPieces, const lcBoundingBox& Region);
 	static std::vector<std::pair<const lcPiece*, uint32_t>> GetMates(const ConnectionPoint& Point, const Neighbours& Others);
 	static bool HasRoom(ConnectionEndpoint& Endpoint, const Neighbours& Others);
-	static std::vector<Candidate> GetCandidates(const std::vector<ConnectionEndpoint>& Moving, const std::vector<ConnectionEndpoint>& Targets, const lcSeatRequest& Request, lcSeatResult& Result);
+	static bool IsStudPair(const ConnectionPoint& First, const ConnectionPoint& Second);
+	static std::vector<bool> GetUsedStuds(const std::vector<ConnectionEndpoint>& Endpoints, const lcPieceData* PieceData);
+	static std::vector<const ConnectionEndpoint*> GetFreeEndpoints(const std::vector<ConnectionEndpoint>& Endpoints, const lcPieceData* PieceData, const std::optional<uint32_t>& Index);
+	static std::vector<int> GetLevels(const std::vector<const ConnectionEndpoint*>& Endpoints);
+	static bool AreCompatible(const std::vector<ConnectionEndpoint>& Moving, const std::vector<ConnectionEndpoint>& Targets, const lcSeatRequest& Request);
+	static std::vector<Candidate> GetCandidates(const std::vector<const ConnectionEndpoint*>& Moving, const std::vector<const ConnectionEndpoint*>& Targets, const lcSeatRequest& Request, lcSeatResult& Result);
 	static std::vector<lcMatrix44> GetCorrections(const ConnectionPoint& Moving, const ConnectionPoint& Target, const lcSeatRequest& Request, bool& FixedAngle);
 	static bool IsFolded(const lcPieceData* PieceData, const lcMatrix44& Transform, const lcPiece* Target);
 	static float GetRotationAngle(const lcMatrix44& Transform);
 	static lcMatrix44 CleanTransform(const lcMatrix44& Transform);
-	static void FindOverlaps(const lcModel& Model, const lcSeatRequest& Request, std::vector<RankedSeat>& Ranked, const lcBoundingBox& Region, lcSeatResult& Result);
+	static void FindOverlaps(const lcModel& Model, const lcSeatRequest& Request, std::vector<RankedSeat>& Ranked, const lcBoundingBox& Region, const QElapsedTimer& Timer, lcSeatResult& Result);
 };

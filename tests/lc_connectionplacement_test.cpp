@@ -106,7 +106,7 @@ static QString lcGetPlacementMates(const lcPieceData* Target, const lcMatrix44& 
 
 	for (const lcConnection& First : Target->GetConnections())
 		for (const lcConnection& Second : Moving->GetConnections())
-			if (lcPlacementSolver::AreConnectionsMated(First, TargetTransform, Second, MovingTransform))
+			if (lcConnectionSeating::AreMated(First, TargetTransform, Second, MovingTransform))
 				Counts[QString("%1-%2").arg(lcGetPlacementKind(First), lcGetPlacementKind(Second))]++;
 
 	QStringList Mates;

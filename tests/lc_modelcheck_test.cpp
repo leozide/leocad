@@ -3,8 +3,8 @@
 #include "lc_mcptestproject.h"
 #include "lc_boxgrid.h"
 #include "lc_connectiongraph.h"
+#include "lc_connectionplacement.h"
 #include "lc_piecedata.h"
-#include "lc_placement.h"
 #include "lc_testlibrary.h"
 #include "piece.h"
 #include <random>
@@ -26,7 +26,7 @@ static bool lcCheckIsConnected(const lcCheckShapes& First, const lcCheckShapes& 
 		for (const auto& [SecondConnections, SecondTransform] : Second)
 			for (const lcConnection& FirstConnection : *FirstConnections)
 				for (const lcConnection& SecondConnection : *SecondConnections)
-					if (lcPlacementSolver::AreConnectionsMated(FirstConnection, FirstTransform, SecondConnection, SecondTransform))
+					if (lcConnectionSeating::AreMated(FirstConnection, FirstTransform, SecondConnection, SecondTransform))
 						return true;
 
 	return false;
@@ -308,7 +308,7 @@ void lcModelCheckTests::ConnectionReach()
 	{
 		for (uint32_t Second = First + 1; Second < Shapes.size(); Second++)
 		{
-			if (!lcPlacementSolver::AreConnectionsMated(Shapes[First].Connections->front(), Transforms[First], Shapes[Second].Connections->front(), Transforms[Second]))
+			if (!lcConnectionSeating::AreMated(Shapes[First].Connections->front(), Transforms[First], Shapes[Second].Connections->front(), Transforms[Second]))
 				continue;
 
 			float& Distance = Distances[{ Types[ShapeTypes[First]].first, Types[ShapeTypes[Second]].first }];

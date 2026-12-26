@@ -1,6 +1,6 @@
 #include "lc_global.h"
 #include "lc_connectiongraph.h"
-#include "lc_placement.h"
+#include "lc_connectionplacement.h"
 
 constexpr float lcConnectionGraphMargin = 0.5f; // Larger than the distance between seated connections that the placement code accepts.
 
@@ -112,7 +112,7 @@ bool lcConnectionGraph::HasMate(const std::vector<lcConnectionSet::lcPoint>& Fir
 			if (lcLengthSquared(SecondPositions[Index] - Position) > Distance * Distance)
 				continue;
 
-			if (lcPlacementSolver::AreConnectionsMated(*FirstPoint.Connection, FirstTransform, *Second[Index].Connection, SecondTransform))
+			if (lcConnectionSeating::AreMated(*FirstPoint.Connection, FirstTransform, *Second[Index].Connection, SecondTransform))
 				return true;
 		}
 	}

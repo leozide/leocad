@@ -105,6 +105,10 @@ For a pair, `GetSnapCorrection()` does the geometric work:
    rotation, and a small penalty for axle-in-round-hole fits, so an equally
    close pin fit wins. The lowest-scoring fit becomes a rigid transform.
 
+The geometry and the occupancy checks are in `lcConnectionSeating`
+([`common/lc_connectionplacement.cpp`](../common/lc_connectionplacement.cpp)),
+which knows nothing about views, so that code without a mouse can also use them.
+
 The geometric fit is only a candidate. The projected seat and moving anchors
 must also be close on screen (normally within 12 logical pixels) and have valid
 depth. A ray hit on the hovered surface helps disambiguate depth; without that

@@ -226,6 +226,7 @@ SOURCES += \
 	common/lc_connection.cpp \
 	common/lc_connectiongraph.cpp \
 	common/lc_connectionloader.cpp \
+	common/lc_connectionplacement.cpp \
 	common/lc_context.cpp \
 	common/lc_doublespinbox.cpp \
 	common/lc_edgecolordialog.cpp \
@@ -338,6 +339,7 @@ HEADERS += \
 	common/lc_connection.h \
 	common/lc_connectiongraph.h \
 	common/lc_connectionloader.h \
+	common/lc_connectionplacement.h \
 	common/lc_context.h \
 	common/lc_doublespinbox.h \
 	common/lc_edgecolordialog.h \

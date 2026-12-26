@@ -171,23 +171,37 @@ lcPieceData* Project::FindPieceData(const std::string& Name) const
 
 void Project::RegisterPieceData(const std::string& Name, lcPieceData* PieceData)
 {
-	mPieceIndex[Name] = PieceData;
+	lcPieceData*& Entry = mPieceIndex[Name];
+
+	if (Entry == PieceData)
+		return;
+
+	Entry = PieceData;
+	mPieceNames[PieceData].push_back(Name);
 }
 
 void Project::UnregisterPieceData(lcPieceData* PieceData)
 {
-	for (std::map<std::string, lcPieceData*>::iterator It = mPieceIndex.begin(); It != mPieceIndex.end();)
+	const auto Names = mPieceNames.find(PieceData);
+
+	if (Names == mPieceNames.end())
+		return;
+
+	for (const std::string& Name : Names->second)
 	{
-		if (It->second == PieceData)
-			It = mPieceIndex.erase(It);
-		else
-			It++;
+		const auto Entry = mPieceIndex.find(Name);
+
+		if (Entry != mPieceIndex.end() && Entry->second == PieceData)
+			mPieceIndex.erase(Entry);
 	}
+
+	mPieceNames.erase(Names);
 }
 
 void Project::ClearPieceDataIndex()
 {
 	mPieceIndex.clear();
+	mPieceNames.clear();
 }
 
 void Project::TransferPieceDataIndexTo(Project* Destination)
@@ -198,7 +212,7 @@ void Project::TransferPieceDataIndexTo(Project* Destination)
 			Destination->RegisterPieceData(Entry.first, Entry.second);
 	}
 
-	mPieceIndex.clear();
+	ClearPieceDataIndex();
 }
 
 bool Project::CanShareMergePieceData(const lcPieceData* Existing, const lcPieceData* Incoming)

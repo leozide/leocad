@@ -255,6 +255,8 @@ protected:
 	// Maps normalized local filenames to lcPieceData objects visible in this project.
 	// This map does not own them; lcPiecesLibrary tracks and deletes them.
 	std::map<std::string, lcPieceData*> mPieceIndex;
+	// All names that a piece data was registered with, another one can have replaced it since then.
+	std::unordered_map<const lcPieceData*, std::vector<std::string>> mPieceNames;
 	// Normalized names that were only used by SetModelLDraw() and CreateModelPlaceholder(), files with these names are not loaded.
 	std::set<std::string> mBlockedFiles;
 	bool mBlockFiles = false;

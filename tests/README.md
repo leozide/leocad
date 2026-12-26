@@ -161,6 +161,13 @@ Color CLI tests check shared RGB/RGBA parsing with alpha last, optional # prefix
 all rendering-color aliases, and invalid input. Background CLI tests validate
 RGB/RGBA syntax, output-format alpha support,
 defaults, missing parameters, and duplicate/conflicting options without OpenGL.
+The native render tests check that pictures of a small model with submodels change
+with each edit, and are the same as the ones of a new project. To find out if a
+change of the renderer has an effect on pictures, run them before and after it
+with a folder in `LEOCAD_TEST_RENDER_REFERENCE`: the first run saves its pictures
+there, and later ones fail if theirs are different. Use one folder for each
+version of Qt.
+
 The native gradient test checks premultiplied alpha, partial image tiles, PNG
 round trips, and JPEG encoding through the CLI image-saving path.
 Model image export also checks the shared background configuration for custom

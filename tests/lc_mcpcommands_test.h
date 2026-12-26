@@ -1,9 +1,9 @@
 #pragma once
 
-#include "lc_pieceorder_test.h"
+#include "lc_render_test.h"
 
 // Integration tests for the MCP tools, run by the model instance test executable.
-class lcMcpCommandsTests : public lcPieceOrderTests
+class lcMcpCommandsTests : public lcRenderTests
 {
 	Q_OBJECT
 

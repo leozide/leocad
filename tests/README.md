@@ -216,3 +216,5 @@ public loader interfaces.
 Consumer-release checks hold workers busy to verify cancellation of prepared jobs.
 Main-window checks verify update coalescing and synchronous readiness
 independent of the UI timer and deferred notifications.
+
+`mcp_tools_test.py` tests the scripts in `tools/mcp` without LeoCAD.

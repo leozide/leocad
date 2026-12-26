@@ -158,6 +158,7 @@ its operations fails.
 - A model with drawn geometry (lines of type 2 to 5, or primitives such as `stud.dat`) is a part that is
   stored in the project. It counts as one part in summaries, and has `inline_part` in `list_models`.
 - Comments of other programs, such as `0 !GLOWBRICKS`, stay where they are in the model and can have any length.
+- [`tools/mcp/mpd_import.py`](../tools/mcp/README.md) sends a file of any size to LeoCAD, one model after the other.
 
 ### Coordinates, units and colors
 

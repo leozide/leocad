@@ -1,8 +1,36 @@
 # Large models over MCP
 
-`bench.py` measures how LeoCAD handles large models that a client builds through its
-[MCP server](../../docs/mcp.md). It needs Python 3, `xvfb-run` and a parts library, and no other
-Python packages. If `gdb` is installed it also samples what LeoCAD does in calls that take longer
+These scripts use the [MCP server](../../docs/mcp.md) of LeoCAD without an AI client. They need Python 3 and no other packages.
+`leocad_client.py` is the part that they share.
+
+- [`mpd_import.py`](#importing-a-file) sends a file of any size to LeoCAD.
+- [`bench.py`](#benchmark) measures how LeoCAD handles large models.
+
+## Importing a file
+
+```sh
+# Into the LeoCAD that is open
+tools/mcp/mpd_import.py city.mpd
+# Without a window, needs xvfb-run
+tools/mcp/mpd_import.py city.mpd --start build/release/leocad --library library.bin --snapshot city.png --save /path/of/new/city.mpd
+```
+
+- Each `0 FILE` section of the file is one call of `put_model`, or of `import_models` if it's too large for a message. Submodels are sent before
+  the ones that use them. A model that contains itself is an error, and nothing is sent.
+- The file is read line by line, then one section at a time, so the script only needs memory for the largest section.
+- Models that are already in the project with the same number of pieces are left out. If an import was stopped, start it again.
+  Models with another number of pieces are only replaced with `--replace`.
+- All comments stay as they are, also the ones of other programs. A section with drawn geometry becomes a part in the project.
+  Embedded data (`0 !DATA`) is left out with a warning.
+- With `--save` and an empty project, the first model of the file becomes the main one. Otherwise the models are added to the project
+  that is open.
+- At the end it compares the number of parts in LeoCAD with the file, and exits with 1 if they are different. `--out` writes the
+  time and the memory of each step to a JSON file.
+
+## Benchmark
+
+`bench.py` measures how LeoCAD handles large models that a client builds through the
+MCP server. It needs `xvfb-run` and a parts library. If `gdb` is installed it also samples what LeoCAD does in calls that take longer
 than 5 seconds.
 
 ```sh
@@ -29,7 +57,7 @@ tools/mcp/bench.py --binary qt6=build/release/leocad --library library.bin --out
 its window after the call. The largest nested project needs about 9 GB of memory for LeoCAD, and about
 1 GB in the work folder.
 
-## Baseline
+### Baseline
 
 2026-12-25 and 26, commit ad54be7c, before the faster list of pieces. Intel Core Ultra 5 335 (8 threads), 30 GB, Linux 7.0,
 Qt 5.15.18 and Qt 6.10.2, software OpenGL (Mesa under Xvfb). All data is in `bench-baseline.json`. The phase `get_project` was
@@ -59,7 +87,7 @@ difference at these sizes.
 | File in MB | 5 / 5 | 49 / 49 | 486 / 486 | 2 / 2 | 10 / 10 |
 | Peak memory in MB | 545 / 529 | 1116 / 1149 | 8371 / 8468 | 576 / 606 | 1017 / 1047 |
 
-### Bottlenecks
+#### Bottlenecks
 
 By the time that they cost in these runs. The functions are the ones that the samples of `gdb` were in.
 
@@ -87,7 +115,7 @@ LeoCAD uses about 600 bytes of memory for each piece, and up to 850 while it ope
 pixels, so the only thing that is left are the lines of its edges, which are nearly as dark as the
 background.
 
-## After the faster list of pieces
+### After the faster list of pieces
 
 2026-12-26, commit 99fbfbb9, same machine and options, still software OpenGL. All data is in `bench-after.json`. The
 differences of a few percent are noise, only the time to open a flat model changed.
@@ -135,7 +163,7 @@ Nested projects were not slowed down by the list, because each section has only 
 | File in MB | 49 / 49 | 49 / 49 | 486 / 486 | 486 / 486 |
 | Peak memory in MB | 1116 / 1149 | 1097 / 1130 | 8371 / 8468 | 8371 / 8467 |
 
-### What still takes more than linear time
+#### What still takes more than linear time
 
 Measured with Qt 6. The time of a frame is in all of these numbers, it's the time of an edit of a single piece.
 
@@ -163,7 +191,7 @@ projects with 2,500, 5,000 and 10,000 models of 2 pieces didn't show it: opening
 `Project::GetRequiredPieceData` was in the samples while saving and opening, but the code goes through
 the pieces only once and sorts them, and the times of these phases are linear. The state of the pieces that is saved for undo didn't show up either.
 
-### Is this usable?
+#### Is this usable?
 
 - **1 million pieces**: import (23 s), save (2 s) and opening the file (35 s, and nearly a minute until the window is updated)
   work. With software OpenGL each change of the view takes 7 s, so the window can't be used, and a picture takes 27 s.

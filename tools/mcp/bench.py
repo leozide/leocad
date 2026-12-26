@@ -10,9 +10,7 @@ See README.md in this folder for the options and for results.
 import argparse
 import base64
 import collections
-import ctypes
 import datetime
-import http.client
 import json
 import os
 import platform
@@ -20,13 +18,15 @@ import random
 import re
 import shutil
 import signal
-import socket
 import statistics
 import subprocess
 import sys
 import tempfile
 import threading
 import time
+
+import leocad_client
+from leocad_client import ToolError
 
 SEED = 20261225
 SECTION_PIECES = 2000
@@ -36,15 +36,10 @@ STEP_PIECES = 40000  # Number of pieces that are moved to another step.
 FOOTPRINT = 20  # Studs on each side of a section, a multiple of 4.
 PLATE_HEIGHT = 8
 STUD = 20
-SCREEN = "-screen 0 1280x1024x24"
 
 # LDraw codes of common solid colors, and direct colors.
 COLORS = ["0", "1", "2", "4", "5", "6", "7", "14", "15", "19", "25", "27", "28", "70", "71", "72", "73", "84", "85", "288", "308", "320", "326", "378"]
 COLORS += ["0x2%06X" % color for color in random.Random(SEED).sample(range(0x1000000), 24)]
-
-
-class PhaseError(Exception):
-    """A phase that has no result, the text says why."""
 
 
 def section_lines(index, count=SECTION_PIECES, steps=0):
@@ -134,154 +129,23 @@ def write_flat(path, pieces):
         file.write("\n".join(section_lines(0, pieces, FLAT_STEP_PIECES)) + "\n")
 
 
-def available_memory():
-    with open("/proc/meminfo", encoding="ascii") as file:
-        return next(int(line.split()[1]) * 1024 for line in file if line.startswith("MemAvailable:"))
+class LeoCAD(leocad_client.Instance):
+    """An instance that also records what LeoCAD does in slow calls."""
 
-
-def free_port():
-    with socket.socket() as listener:
-        listener.bind(("127.0.0.1", 0))
-        return listener.getsockname()[1]
-
-
-def allow_debugger(command):
-    """Runs in the process that becomes LeoCAD, so that gdb can attach where only a parent process may do that."""
-    try:
-        PR_SET_PTRACER = 0x59616D61
-        ctypes.CDLL(None).prctl(PR_SET_PTRACER, ctypes.c_ulong(-1), 0, 0, 0)
-    except (OSError, AttributeError):
-        pass
-
-    os.execv(command[0], command)
-
-
-class LeoCAD:
     def __init__(self, options, binary, directory):
         self.options = options
-        self.port = free_port()
-        self.stop_reason = None
-        self.pid = None
-        self.next_id = 1
         self.samples = []
-        environment = dict(os.environ, QT_QPA_PLATFORM="xcb", LIBGL_ALWAYS_SOFTWARE="true")
-
-        for name in ("LEOCAD_MCP_TOKEN", "LEOCAD_LIB", "WAYLAND_DISPLAY"):
-            environment.pop(name, None)
-
-        for name in ("CONFIG", "CACHE", "DATA"):
-            environment["XDG_%s_HOME" % name] = os.path.join(directory, name.lower())
-
-        environment["XDG_RUNTIME_DIR"] = os.path.join(directory, "runtime")
-        environment["TMPDIR"] = directory
-        os.makedirs(environment["XDG_RUNTIME_DIR"], mode=0o700, exist_ok=True)
-
-        self.log = open(os.path.join(directory, "leocad.log"), "ab")
-        self.process = subprocess.Popen(["xvfb-run", "-a", "-s", SCREEN, sys.executable, os.path.abspath(__file__), "--exec", binary, "--mcp", "--mcp-port", str(self.port), "-l", options.library],
-                                        env=environment, stdin=subprocess.DEVNULL, stdout=self.log, stderr=self.log, start_new_session=True)
-        self.finished = threading.Event()
-        self.watcher = threading.Thread(target=self.watch_memory, daemon=True)
-        self.watcher.start()
-
-        try:
-            self.start_time = self.wait_until_ready(binary)
-        except BaseException:
-            self.stop()
-            raise
-
-    def wait_until_ready(self, binary):
-        start = time.monotonic()
-
-        while time.monotonic() - start < 120:
-            if self.process.poll() is not None:
-                raise PhaseError("LeoCAD exited at startup, see leocad.log")
-
-            try:
-                self.request("initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "bench", "version": "1"}}, 60)
-                self.pid = self.find_process(os.path.realpath(binary))
-                return time.monotonic() - start
-            except OSError:
-                time.sleep(0.1)
-
-        raise PhaseError("LeoCAD didn't start its server")
-
-    def find_process(self, binary):
-        for name in os.listdir("/proc"):
-            try:
-                if name.isdigit() and os.getpgid(int(name)) == self.process.pid and os.readlink("/proc/%s/exe" % name) == binary:
-                    return int(name)
-            except OSError:
-                pass
-
-        raise PhaseError("the LeoCAD process wasn't found")
-
-    def watch_memory(self):
-        while not self.finished.wait(0.5):
-            if available_memory() < self.options.min_free * 2 ** 30:
-                self.stop_reason = "stopped because less than %g GB of memory was free" % self.options.min_free
-                self.kill()
-                return
-
-    def memory(self):
-        """Peak and current resident memory in MB."""
-        try:
-            with open("/proc/%d/status" % self.pid, encoding="ascii") as file:
-                values = dict(line.split(":", 1) for line in file)
-
-            return {"peak_mb": int(values["VmHWM"].split()[0]) // 1024, "current_mb": int(values["VmRSS"].split()[0]) // 1024}
-        except (OSError, KeyError, TypeError):
-            return {}
-
-    def request(self, method, params, timeout):
-        body = json.dumps({"jsonrpc": "2.0", "id": self.next_id, "method": method, "params": params}).encode()
-        self.next_id += 1
-        connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=max(timeout, 0.01))
-
-        try:
-            connection.request("POST", "/mcp", body, {"Content-Type": "application/json", "Accept": "application/json, text/event-stream"})
-            response = connection.getresponse()
-            data = response.read()
-        finally:
-            connection.close()
-
-        if response.status != 200:
-            raise PhaseError("HTTP status %d: %s" % (response.status, data[:200]))
-
-        return json.loads(data)
-
-    def call(self, name, arguments=None, deadline=None):
-        """Returns the result of a tool and the time that it took."""
-        reply, duration = self.timed_request(name, "tools/call", {"name": name, "arguments": arguments or {}}, deadline)
-        result = reply.get("result")
-
-        if result is None or result.get("isError"):
-            raise PhaseError("%s failed: %s" % (name, json.dumps(reply)[:400]))
-
-        return result, duration
-
-    def ping(self, deadline):
-        """Returns the time until LeoCAD answers a request that it has nothing to do for."""
-        return self.timed_request("ping", "ping", {}, deadline)[1]
+        super().__init__(binary, options.library, directory, limit=options.limit, min_free=options.min_free, name="bench")
 
     def timed_request(self, name, method, params, deadline):
-        timeout = deadline - time.monotonic() if deadline else self.options.limit
         done = threading.Event()
         sampler = threading.Thread(target=self.sample, args=(name, done), daemon=True)
 
         if self.options.samples:
             sampler.start()
 
-        start = time.monotonic()
-
         try:
-            if timeout <= 0:
-                raise socket.timeout()
-
-            return self.request(method, params, timeout), time.monotonic() - start
-        except socket.timeout as error:
-            raise PhaseError("no answer to %s within the time limit" % name) from error
-        except (OSError, http.client.HTTPException) as error:
-            raise PhaseError(self.stop_reason or "LeoCAD closed the connection during %s: %r" % (name, error)) from error
+            return super().timed_request(name, method, params, deadline)
         finally:
             done.set()
 
@@ -320,34 +184,6 @@ class LeoCAD:
 
         return {"count": count, "innermost": inner.most_common(6), "inclusive": inclusive.most_common(12)} if count else None
 
-    def kill(self):
-        # SIGTERM would make LeoCAD write a copy of the project.
-        if self.pid:
-            try:
-                os.kill(self.pid, signal.SIGKILL)
-            except OSError:
-                pass
-
-    def stop(self):
-        self.finished.set()
-        self.kill()
-
-        try:
-            self.process.wait(10 if self.pid else 0.1)  # This also ends the X server.
-        except subprocess.TimeoutExpired:
-            pass
-
-        for number in (signal.SIGTERM, signal.SIGKILL):
-            try:
-                os.killpg(self.process.pid, number)
-                time.sleep(0.5)
-            except OSError:
-                break
-
-        self.process.wait()
-        self.watcher.join()
-        self.log.close()
-
 
 class Scenario:
     """A model of one size with one executable. Phases that can't finish become a part of the result."""
@@ -374,7 +210,7 @@ class Scenario:
         try:
             entry.update(function(start + self.options.limit) or {})
             entry.setdefault("seconds", time.monotonic() - start)
-        except PhaseError as error:
+        except ToolError as error:
             entry = {"error": self.app.stop_reason or str(error), "after_seconds": time.monotonic() - start, **getattr(error, "details", {})}
 
         entry.update(self.app.memory())
@@ -402,7 +238,7 @@ class Scenario:
 
         try:
             self.app = LeoCAD(self.options, self.binary, self.directory)
-        except PhaseError as error:
+        except ToolError as error:
             self.result["phases"]["start"] = {"error": str(error)}
 
     def import_models(self, deadline):
@@ -425,7 +261,7 @@ class Scenario:
 
                 if len(times) % 500 == 0:
                     print("[%d calls %.0f s] " % (len(times), time.monotonic() - start), end="", flush=True)
-        except PhaseError as error:
+        except ToolError as error:
             error.details = {"calls": len(times), "pieces_sent": sent}
             raise
 
@@ -433,20 +269,7 @@ class Scenario:
                 "max": slowest[0], "max_model": slowest[1], "root_call": times[-1]}
 
     def settle(self, deadline):
-        """Waits until LeoCAD has nothing more to do for a few seconds, the time doesn't include these."""
-        start = last_busy = time.monotonic()
-        longest = 0
-
-        while time.monotonic() - last_busy < 3:
-            duration = self.app.ping(deadline)
-            longest = max(longest, duration)
-
-            if duration > 0.1:
-                last_busy = time.monotonic()
-
-            time.sleep(0.05)
-
-        return {"seconds": last_busy - start, "longest_wait": longest}
+        return self.app.settle(deadline)
 
     def open_file(self, path):
         def function(deadline):
@@ -618,9 +441,6 @@ def parse_arguments():
 
 
 def main():
-    if sys.argv[1:2] == ["--exec"]:
-        allow_debugger(sys.argv[2:])
-
     options = parse_arguments()
     temporary = None
 

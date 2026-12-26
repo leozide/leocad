@@ -16,9 +16,10 @@ InvalidHandleError.
 
 from collections.abc import Iterable, Iterator
 from contextlib import AbstractContextManager
+from enum import StrEnum
 from os import PathLike
 from types import TracebackType
-from typing import Final, Literal, Never, Self, final, overload
+from typing import Final, Never, Self, final, overload
 
 _Vector3 = tuple[float, float, float]
 _Vector4 = tuple[float, float, float, float]
@@ -322,6 +323,20 @@ class Light:
 
     def __new__(cls, _native: Never, /) -> Self: ...
 
+    class Type(StrEnum):
+        """Light kind."""
+        POINT = "point"
+        SPOT = "spot"
+        DIRECTIONAL = "directional"
+        AREA = "area"
+
+    class AreaShape(StrEnum):
+        """Shape of an area light."""
+        RECTANGLE = "rectangle"
+        SQUARE = "square"
+        DISK = "disk"
+        ELLIPSE = "ellipse"
+
     def __eq__(self, other: object, /) -> bool:
         """Compare native identities, even after invalidation. Handles are
         unhashable.
@@ -360,8 +375,8 @@ class Light:
         """
 
     @property
-    def type(self) -> Literal["point", "spot", "directional", "area"]:
-        """Light kind as a stable string independent of the interface language."""
+    def type(self) -> Light.Type:
+        """Light kind as a Light.Type member."""
 
     @property
     def position(self) -> _Vector3:
@@ -379,6 +394,11 @@ class Camera:
     """
 
     def __new__(cls, _native: Never, /) -> Self: ...
+
+    class Projection(StrEnum):
+        """Camera projection mode."""
+        PERSPECTIVE = "perspective"
+        ORTHOGRAPHIC = "orthographic"
 
     def __eq__(self, other: object, /) -> bool:
         """Compare native identities, even after invalidation. Handles are
@@ -470,12 +490,12 @@ class Camera:
         """Far clipping distance in LDraw units, at least 0.1."""
 
     @property
-    def orthographic(self) -> bool:
-        """True for orthographic projection and False for perspective."""
+    def projection(self) -> Camera.Projection:
+        """Assign Camera.Projection.PERSPECTIVE or Camera.Projection.ORTHOGRAPHIC."""
 
-    @orthographic.setter
-    def orthographic(self, value: bool) -> None:
-        """True for orthographic projection and False for perspective."""
+    @projection.setter
+    def projection(self, value: Camera.Projection) -> None:
+        """Assign Camera.Projection.PERSPECTIVE or Camera.Projection.ORTHOGRAPHIC."""
 
 
 @final

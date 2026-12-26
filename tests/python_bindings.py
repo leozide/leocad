@@ -4,6 +4,7 @@ import io
 import json
 import os
 from contextlib import redirect_stdout
+from enum import StrEnum
 from pathlib import Path
 from threading import Thread
 from unittest import TestCase
@@ -44,6 +45,19 @@ def check_help():
 
 check_help()
 check = TestCase()
+for owner, name, values in (
+    (Camera, "Projection", ("perspective", "orthographic")),
+    (Light, "Type", ("point", "spot", "directional", "area")),
+    (Light, "AreaShape", ("rectangle", "square", "disk", "ellipse")),
+):
+    enum = getattr(owner, name)
+    assert issubclass(enum, StrEnum) and enum.__module__ == "leocad"
+    assert enum.__qualname__ == f"{owner.__name__}.{name}"
+    assert tuple(enum) == values
+    for value in values:
+        assert enum(value) is enum[value.upper()]
+assert not hasattr(Camera, "orthographic")
+
 assert get_current_file() is None
 with check.assertRaises(DocumentError):
     leocad.save_file()
@@ -139,10 +153,12 @@ def check_scene():
     (light,) = child.lights
     (removed_piece,) = removed.pieces
     assert isinstance(pieces[0], Piece) and len(pieces) == 2
-    assert isinstance(camera, Camera) and camera.orthographic
+    assert isinstance(camera, Camera) and camera.projection is Camera.Projection.ORTHOGRAPHIC
     assert camera.name == "Detail" and camera.fov_degrees == 42
     assert camera.up == (0, 0, 1)
-    assert isinstance(light, Light) and light.type == "spot"
+    assert isinstance(light, Light) and light.type is Light.Type.SPOT
+    with check.assertRaises(AttributeError):
+        light.type = Light.Type.POINT
     assert light.name == "Key light"
     for collection in (child.pieces, child.cameras, child.lights):
         assert isinstance(collection, tuple)
@@ -207,12 +223,13 @@ def check_model_writes():
 def check_camera_writes():
     check_worker(lambda: setattr(camera, "position", (0, 0, 0)),
                  lambda: setattr(camera, "fov_degrees", 45),
-                 lambda: setattr(camera, "orthographic", False))
+                 lambda: setattr(camera, "projection", Camera.Projection.PERSPECTIVE))
     with File(document.path) as file:
         model = file.models[1]
         cam = model.cameras[0]
         model.current_step = 3
-        for prop, value in (("orthographic", 1), ("fov_degrees", True),
+        for prop, value in (("projection", False), ("projection", "perspective"),
+                            ("projection", Light.Type.SPOT), ("fov_degrees", True),
                             ("near_plane", "1"), ("target", (0, False, 0))):
             with check.assertRaises(TypeError):
                 setattr(cam, prop, value)
@@ -230,13 +247,13 @@ def check_camera_writes():
             with model.edit("Cancel camera edit", add_keys=True):
                 cam.position = cam.target
                 cam.up = (0, 0, 0)
-                cam.orthographic = False
+                cam.projection = Camera.Projection.PERSPECTIVE
                 cam.near_plane = 5
                 cam.far_plane = 5
                 assert cam.position == cam.target and cam.up == (0, 0, 0)
                 assert cam.near_plane == cam.far_plane == 5
                 cam.fov_degrees = 0
-        assert cam.position == (30, -200, 100) and cam.orthographic
+        assert cam.position == (30, -200, 100) and cam.projection is Camera.Projection.ORTHOGRAPHIC
         assert cam.near_plane == 25 and not file.modified
 
         model.set_selection([model.pieces[0]], focus=model.pieces[0])
@@ -247,7 +264,7 @@ def check_camera_writes():
             cam.fov_degrees = 55
             cam.near_plane = 2
             cam.far_plane = 10000
-            cam.orthographic = False
+            cam.projection = Camera.Projection.PERSPECTIVE
         assert model.focus == model.pieces[0] and not cam.selected
         assert model.pieces[0].position == (30, 0, 0)
         assert file.save_as(Path(document.path).with_name("camera-edits.mpd"))
@@ -256,7 +273,7 @@ def check_camera_writes():
             view = saved.cameras[0]
             saved.current_step = 2
             assert view.position == (30, -200, 100) and view.target == (30, 0, 0)
-            assert view.fov_degrees == 55 and not view.orthographic
+            assert view.fov_degrees == 55 and view.projection is Camera.Projection.PERSPECTIVE
             assert (view.near_plane, view.far_plane) == (2, 10000)
             saved.current_step = 3
             assert view.position == (40, -100, 30) and view.target == (40, 0, 0)
@@ -864,7 +881,7 @@ def print_scene():
     print(json.dumps([
         rotated.part_id, rotated.color, rotated.transform,
         pieces[0].position, camera.name, camera.position, camera.target,
-        camera.up, camera.fov_degrees, camera.orthographic, light.name,
+        camera.up, camera.fov_degrees, camera.projection, light.name,
         light.type, light.position, light.color,
     ]))
 

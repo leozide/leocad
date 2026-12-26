@@ -215,9 +215,9 @@ if document is not None:
 | `piece.transform` | Four rows of four floats each, mapping piece-local points to model space |
 | `camera.name`, `light.name` | Object name |
 | `camera.target`, `camera.up` | Target point and up direction as three floats each |
-| `camera.fov_degrees`, `camera.orthographic` | Vertical field of view in degrees and a Boolean projection flag |
+| `camera.fov_degrees`, `camera.projection` | Vertical field of view in degrees and a `Camera.Projection` member |
 | `camera.near_plane`, `camera.far_plane` | Near and far clipping distances in LDraw units |
-| `light.type` | One of `"point"`, `"spot"`, `"directional"` or `"area"`, independent of UI language |
+| `light.type` | A `Light.Type` member, independent of UI language |
 | `light.color` | Red, green and blue components as three floats |
 
 ### Coordinates and animation
@@ -289,12 +289,14 @@ coincide, or up is zero or parallel to the view, LeoCAD uses a fallback
 direction for rendering and leaves the camera properties unchanged.
 
 ```python
+from leocad import Camera
+
 camera = model.cameras[0]
 with model.edit("Frame assembly"):
     camera.position = (100, -200, 120)
     camera.target = (0, 0, 0)
     camera.up = (0, 0, 1)
-    camera.orthographic = False
+    camera.projection = Camera.Projection.PERSPECTIVE
     camera.fov_degrees = 45
     camera.near_plane = 1
     camera.far_plane = 10000
@@ -302,8 +304,29 @@ with model.edit("Frame assembly"):
 
 The vertical field of view ranges from 0.1 to 179.9 degrees. Each clipping
 distance must be at least 0.1. If the far plane is at or before the near
-plane, LeoCAD uses a farther distance for rendering. Set `orthographic`
-to `True` for an orthographic view or `False` for perspective.
+plane, LeoCAD uses a farther distance for rendering.
+
+### Camera and light enums
+
+`Camera.Projection`, `Light.Type` and `Light.AreaShape` are Python
+`StrEnum` classes. Their values are lowercase strings. Use enum members
+when assigning a projection. Convert text from a configuration file with
+`Camera.Projection(text)`. A Boolean or plain string assignment raises
+`TypeError`.
+
+```python
+from leocad import Camera, Light
+
+camera.projection = Camera.Projection.ORTHOGRAPHIC
+assert camera.projection.value == "orthographic"
+
+for light in model.lights:
+    if light.type is Light.Type.SPOT:
+        print(light.name)
+```
+
+`light.type` is read-only. Existing comparisons such as `light.type == "spot"`
+still work. The [API reference](python-api.md) lists all enum members.
 
 ### Colors and names
 

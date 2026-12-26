@@ -14,8 +14,8 @@ in its parent. Editing its placement affects only that instance.
 | Type | Writable properties for 09 | Keep unchanged | Optional additions |
 | --- | --- | --- | --- |
 | `Piece` | Implemented `part_id` (str), `step_show: int`, `step_hide: int \| None`, `position: Vector3`, `rotation: Vector3` (degrees), `rotation_matrix: Matrix3`, `transform: Matrix4` | Writable `color` (LDraw code) | Read-only `submodel: Model \| None` |
-| `Camera` | Implemented `position: Vector3`, `target: Vector3`, `up: Vector3`, `fov_degrees: float`, `orthographic: bool`, `near_plane: float`, `far_plane: float` | Writable `name` | None needed for 09 |
-| `Light` | `type: LightType`, `position: Vector3`, `color: Vector3` (RGB) | Writable `name` | `rotation: Matrix3` for oriented lights, spot cone and penumbra angles, area shape and dimensions |
+| `Camera` | Implemented `position: Vector3`, `target: Vector3`, `up: Vector3`, `fov_degrees: float`, `projection: Camera.Projection`, `near_plane: float`, `far_plane: float` | Writable `name` | None needed for 09 |
+| `Light` | `type: Light.Type`, `position: Vector3`, `color: Vector3` (RGB) | Writable `name` | `rotation: Matrix3` for oriented lights, spot cone and penumbra angles, area shape and dimensions |
 | `Model` | Implemented `name: str`, `current_step: int` | Read-only `pieces`, `cameras`, `lights`. Keep `selection` and `focus` writable | None needed for 09 |
 | `File` | None | Keep document ownership, model collections and activation unchanged | None needed for 09 |
 | `Selection` | None | Keep `add`, `discard`, `clear` and model-level replacement | None needed for 09 |
@@ -28,7 +28,7 @@ in its parent. Editing its placement affects only that instance.
   in place. Keep the handle, placement, color, grouping and selection.
   Reject missing parts and invalid or cyclic submodel references before editing.
   The internal object ID stays private.
-- **`light.type`** — Accept the same four tokens as `add_light`. Use
+- **`light.type`** — Accept `Light.Type` members as in `add_light`. Use
   `SetObjectsProperty` with `LightType` to call `SetLightType` in place.
   Keep the light's name, transform, color and stored type-specific settings
   when switching types and back.
@@ -85,9 +85,6 @@ keeps the referenced model and its other instances intact.
 ### Proposed camera and light signatures
 
 ```python
-LightType = Literal["point", "spot", "directional", "area"]
-
-
 def add_camera(
     self,
     *,
@@ -103,7 +100,7 @@ def remove_camera(self, camera: Camera) -> None: ...
 
 def add_light(
     self,
-    type: LightType,
+    type: Light.Type,
     *,
     position: Vector3,
     name: str | None = None,
@@ -156,7 +153,7 @@ Names in backticks refer to existing code unless labeled proposed.
   parallel up, and overlapping clipping planes. Use
   `RemoveCameraFromViews` to preserve viewing poses in every affected view.
   Exclude temporary view cameras.
-- **Light** — Map the four existing tokens to `lcLightType` independently
+- **Light** — Map `Light.Type` members to `lcLightType` independently
   of UI language. Share RGB parsing between creation and `SetColor`.
   Preserve native type-specific defaults.
 - **File and Selection** — Reuse [handle checks](../common/python/lc_pythonobjecthandle.h)

@@ -124,7 +124,8 @@ static bool lcPythonCompareScene(lcPythonRuntime& Runtime, quint64 Namespace, co
 		Piece.GetID(), static_cast<int>(Piece.GetColorCode()), Rows,
 		lcPythonTestVector(Child.GetPieces().front()->GetWorldMatrixAtStep(Child.GetCurrentStep()).GetTranslation()),
 		Camera.GetName(), lcPythonTestVector(Camera.GetPositionAtStep(Child.GetCurrentStep())), lcPythonTestVector(Camera.GetTargetPositionAtStep(Child.GetCurrentStep())),
-		lcPythonTestVector(Camera.GetUpVectorAtStep(Child.GetCurrentStep())), Camera.m_fovy, Camera.GetProjection() == lcCameraProjection::Orthographic,
+		lcPythonTestVector(Camera.GetUpVectorAtStep(Child.GetCurrentStep())), Camera.m_fovy,
+		Camera.GetProjection() == lcCameraProjection::Orthographic ? QStringLiteral("orthographic") : QStringLiteral("perspective"),
 		Light.GetName(), QString(Light.GetLightTypeToken()).toLower(),
 		lcPythonTestVector(Light.GetPositionAtStep(Child.GetCurrentStep())), lcPythonTestVector(Light.GetColorAtStep(Child.GetCurrentStep()))
 	};
@@ -303,6 +304,21 @@ static bool lcPythonTestEdits(lcApplication& Application, Project& File, const s
 	lcModel& Twin = *Other.value()->GetMainModel();
 
 	lcCamera& Camera = *Child.GetCameras().front();
+
+	if (!Run("camera.projection = Camera.Projection.PERSPECTIVE") || Camera.GetProjection() != lcCameraProjection::Perspective)
+		return false;
+
+	Child.UndoAction();
+
+	if (!Run("assert camera.projection is Camera.Projection.ORTHOGRAPHIC; camera.projection = camera.projection"))
+		return false;
+
+	Child.RedoAction();
+
+	if (!Run("assert camera.projection is Camera.Projection.PERSPECTIVE"))
+		return false;
+
+	Child.UndoAction();
 
 	if (!Run("child.current_step = 3\nwith child.edit('Key camera', add_keys=True):\n    camera.position = camera.position") ||
 	    !Camera.HasKeyFrame(lcObjectPropertyId::CameraPositionX, 3) || Camera.HasKeyFrame(lcObjectPropertyId::CameraTargetX, 3))

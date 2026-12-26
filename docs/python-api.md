@@ -332,6 +332,24 @@ A non-owning model light. Values follow the owning model's current step. Keep th
 
 Obtain this handle from its owner. Direct construction is unavailable.
 
+### `Light.Type`
+
+String enum · Light kind.
+
+- `Light.Type.POINT` = `"point"`
+- `Light.Type.SPOT` = `"spot"`
+- `Light.Type.DIRECTIONAL` = `"directional"`
+- `Light.Type.AREA` = `"area"`
+
+### `Light.AreaShape`
+
+String enum · Shape of an area light.
+
+- `Light.AreaShape.RECTANGLE` = `"rectangle"`
+- `Light.AreaShape.SQUARE` = `"square"`
+- `Light.AreaShape.DISK` = `"disk"`
+- `Light.AreaShape.ELLIPSE` = `"ellipse"`
+
 ### `Light.__eq__`
 
 ```python
@@ -360,9 +378,9 @@ Name unique among lights in this model. Assign a nonempty single line without su
 
 ### `Light.type`
 
-Read-only · `Literal["point", "spot", "directional", "area"]`
+Read-only · `Light.Type`
 
-Light kind as a stable string independent of the interface language.
+Light kind as a Light.Type member.
 
 ### `Light.position`
 
@@ -381,6 +399,13 @@ Red, green and blue components as a tuple of floats.
 A non-owning model camera. Values follow the owning model's current step. Keep the file alive.
 
 Obtain this handle from its owner. Direct construction is unavailable.
+
+### `Camera.Projection`
+
+String enum · Camera projection mode.
+
+- `Camera.Projection.PERSPECTIVE` = `"perspective"`
+- `Camera.Projection.ORTHOGRAPHIC` = `"orthographic"`
 
 ### `Camera.__eq__`
 
@@ -444,11 +469,11 @@ Read/write · `float`
 
 Far clipping distance in LDraw units, at least 0.1.
 
-### `Camera.orthographic`
+### `Camera.projection`
 
-Read/write · `bool`
+Read/write · `Camera.Projection`
 
-True for orthographic projection and False for perspective.
+Assign Camera.Projection.PERSPECTIVE or Camera.Projection.ORTHOGRAPHIC.
 
 ## Piece
 

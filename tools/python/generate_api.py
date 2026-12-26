@@ -58,7 +58,13 @@ def docstring(doc, indent=""):
 
 def methods(members, indent):
     for name, member in members.items():
-        if member["kind"] == "property":
+        if member["kind"] == "enum":
+            yield ""
+            yield f"{indent}class {name}(StrEnum):"
+            yield from docstring(member["doc"], indent + "    ")
+            for key, value in member["values"].items():
+                yield f"{indent}    {key} = {json.dumps(value)}"
+        elif member["kind"] == "property":
             annotation = member["type"]
             for alias, expanded in ALIASES.items():
                 annotation = annotation.replace(expanded, alias)
@@ -112,9 +118,10 @@ def stub(api):
     yield ""
     yield "from collections.abc import Iterable, Iterator"
     yield "from contextlib import AbstractContextManager"
+    yield "from enum import StrEnum"
     yield "from os import PathLike"
     yield "from types import TracebackType"
-    yield "from typing import Final, Literal, Never, Self, final, overload"
+    yield "from typing import Final, Never, Self, final, overload"
     yield ""
     for alias, value in ALIASES.items():
         yield f"{alias} = {value}"
@@ -167,7 +174,12 @@ def reference(api):
             entries = ((name, item) for name, item in members.items()
                        if item["kind"] + "s" == section.lower())
         for name, item in entries:
-            if item["kind"] == "function":
+            if item["kind"] == "enum":
+                yield f"### `{section}.{name}`"
+                yield f'String enum · {item["doc"]}'
+                yield "\n".join(f"- `{section}.{name}.{key}` = `{json.dumps(value)}`"
+                                for key, value in item["values"].items())
+            elif item["kind"] == "function":
                 label = f"{section}.{name}" if section in classes else name
                 yield f"### `{label}`"
                 for variant in item["overloads"]:

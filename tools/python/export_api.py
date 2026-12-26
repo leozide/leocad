@@ -1,5 +1,6 @@
 """Binding-test resource. Export the built-in API without reading live properties."""
 
+from enum import StrEnum
 import json
 import re
 import types
@@ -64,7 +65,10 @@ def describe(owner):
             # Native-only handles have the default CPython tp_init wrapper.
             continue
         if isinstance(member, type):
-            if issubclass(member, Exception):
+            if issubclass(member, StrEnum):
+                yield name, dict(kind="enum", doc=member.__doc__,
+                                 values={item.name: item.value for item in member})
+            elif issubclass(member, Exception):
                 yield name, dict(kind="exception", doc=member.__doc__,
                                  base=member.__base__.__name__, members=dict(describe(member)))
             else:
@@ -76,7 +80,9 @@ def describe(owner):
             _, _, annotation = member.fget.__doc__.partition(" -> ")
             annotation = annotation.strip().replace("leocad.", "")
             if owner is leocad.Light and name == "type":
-                annotation = 'Literal["point", "spot", "directional", "area"]'
+                annotation = "Light.Type"
+            elif owner is leocad.Camera and name == "projection":
+                annotation = "Camera.Projection"
             elif owner is leocad.Model and name == "selection":
                 annotation = "Selection"
             elif owner is leocad.Model and name == "focus":

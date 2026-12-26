@@ -88,7 +88,7 @@ on it. Ship a single `leocad.pyi` type stub and example scripts.
 | `leocad.File` | `File()`, `File(path)`, `open(path)`, `save()`, `save_as(path)`, `close()`, `path`, `title`, `modified`, `models`, `main_model`, `active_model` | Shared `Project` |
 | `leocad.Model` | `name`, `current_step`, `pieces`, `cameras`, `lights`, `edit(label)` | `lcModel` |
 | `leocad.Piece` | `part_id`, `color`, `step_show`, `step_hide`, `position`, `rotation`, `rotation_matrix`, `transform` | `lcPiece` |
-| `leocad.Camera` | `name`, `position`, `target`, `up`, `fov_degrees`, `orthographic`, `near_plane`, `far_plane` | Model-owned `lcCamera` |
+| `leocad.Camera` | `name`, `position`, `target`, `up`, `fov_degrees`, `projection`, `near_plane`, `far_plane` | Model-owned `lcCamera` |
 | `leocad.Light` | `name`, `type`, `position`, `color` | `lcLight` |
 
 Follow PEP 8 for the Python API and stubs. Use lowercase module names,
@@ -275,6 +275,9 @@ A hide step of `None` leaves the piece visible after its show step.
 Camera position, target and up are writable at the owning model's current
 step. Field of view, projection and clipping distances are writable and unkeyed.
 
+Use nested `StrEnum` classes for `Camera.Projection`, `Light.Type` and
+`Light.AreaShape`. Their lowercase values are independent of UI language.
+
 Make light type, position and color writable. Use the Properties UI's in-place edit for
 `Light.type` to preserve the existing handle.
 
@@ -423,7 +426,7 @@ invalidation, exceptions and the units and layout of scene values. Use the
 registered signatures wherever they are precise. Supply missing Python type
 information once near the bindings, including overloaded constructors,
 `str | os.PathLike[str]`, optional handles, typed collections, fixed-size
-matrices, light type literals and `Never` for `exit()`. Preserve property
+matrices, nested string enums and `Never` for `exit()`. Preserve property
 mutability and prevent direct construction of native-only handles in the stub.
 
 Run a development exporter inside the real embedded interpreter through the

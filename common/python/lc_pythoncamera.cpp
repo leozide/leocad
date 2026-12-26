@@ -51,22 +51,6 @@ static float lcPythonCameraGetFovDegrees(const lcPythonCamera& Self)
 	return Self.Get().m_fovy;
 }
 
-static bool lcPythonCameraGetOrthographic(const lcPythonCamera& Self)
-{
-	return Self.Get().GetProjection() == lcCameraProjection::Orthographic;
-}
-
-static void lcPythonCameraSetOrthographic(const lcPythonCamera& Self, pybind11::handle Value)
-{
-	auto [Model, Camera] = Self.GetWithModel();
-
-	if (!PyBool_Check(Value.ptr()))
-		throw pybind11::type_error("orthographic must be a bool.");
-
-	const lcCameraProjection Projection = Value.ptr() == Py_True ? lcCameraProjection::Orthographic : lcCameraProjection::Perspective;
-	lcPythonDocumentResult(Model.SetObjectsProperty({ &Camera }, lcObjectPropertyId::CameraProjection, static_cast<int>(Projection), lcModelHistoryEditMerge::None));
-}
-
 template<lcObjectPropertyId Property>
 static void lcPythonCameraSetFloat(const lcPythonCamera& Self, pybind11::handle Value)
 {
@@ -85,9 +69,11 @@ static void lcPythonCameraSetFloat(const lcPythonCamera& Self, pybind11::handle 
 
 void lcPythonRegisterCamera(pybind11::module_& Module)
 {
-	pybind11::class_<lcPythonCamera>(Module, "Camera", pybind11::is_final(),
-		"A non-owning model camera. Values follow the owning model's current step. Keep the file alive.")
-		.def("__eq__", &lcPythonCamera::operator==, pybind11::is_operator(), lcPythonEqualityDoc)
+	pybind11::class_<lcPythonCamera> CameraClass(Module, "Camera", pybind11::is_final(),
+		"A non-owning model camera. Values follow the owning model's current step. Keep the file alive.");
+	const pybind11::object Projection = lcPythonRegisterEnum(CameraClass, "Projection", "PERSPECTIVE ORTHOGRAPHIC", "Camera projection mode.");
+
+	CameraClass.def("__eq__", &lcPythonCamera::operator==, pybind11::is_operator(), lcPythonEqualityDoc)
 		.def_property("selected", &lcPythonCamera::IsSelected, &lcPythonCamera::SetSelected,
 			"Whether this camera is selected in its owning model.")
 		.def_property("focused", &lcPythonCamera::IsFocused, &lcPythonCamera::SetFocused,
@@ -106,6 +92,17 @@ void lcPythonRegisterCamera(pybind11::module_& Module)
 			"Near clipping distance in LDraw units, at least 0.1.")
 		.def_property("far_plane", [](const lcPythonCamera& Self) { return Self.Get().m_zFar; }, lcPythonCameraSetFloat<lcObjectPropertyId::CameraFar>,
 			"Far clipping distance in LDraw units, at least 0.1.")
-		.def_property("orthographic", lcPythonCameraGetOrthographic, lcPythonCameraSetOrthographic,
-			"True for orthographic projection and False for perspective.");
+		.def_property("projection", [Projection](const lcPythonCamera& Self) -> pybind11::object
+		{
+			return Projection.attr(Self.Get().GetProjection() == lcCameraProjection::Orthographic ? "ORTHOGRAPHIC" : "PERSPECTIVE");
+		}, [Projection](const lcPythonCamera& Self, pybind11::handle Value)
+		{
+			auto [Model, Camera] = Self.GetWithModel();
+
+			if (!pybind11::type::of(Value).is(Projection))
+				throw pybind11::type_error("Expected a Camera.Projection member.");
+
+			const lcCameraProjection Mode = Value.is(Projection.attr("ORTHOGRAPHIC")) ? lcCameraProjection::Orthographic : lcCameraProjection::Perspective;
+			lcPythonDocumentResult(Model.SetObjectsProperty({ &Camera }, lcObjectPropertyId::CameraProjection, static_cast<int>(Mode), lcModelHistoryEditMerge::None));
+		}, "Assign Camera.Projection.PERSPECTIVE or Camera.Projection.ORTHOGRAPHIC.");
 }

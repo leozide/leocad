@@ -79,6 +79,7 @@ private:
 QString lcPythonFilePath(pybind11::handle Path);
 lcPythonFile lcPythonCreateFile();
 
+pybind11::object lcPythonRegisterEnum(const pybind11::object& Owner, const char* Name, const char* Members, const char* Doc);
 void lcPythonRegisterApplication(pybind11::module_& Module);
 void lcPythonRegisterCamera(pybind11::module_& Module);
 void lcPythonRegisterFile(pybind11::module_& Module);

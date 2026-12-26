@@ -94,7 +94,19 @@ class GenerateApiTest(unittest.TestCase):
                 continue
             methods = [item for item in node.body if isinstance(item, ast.FunctionDef)
                        and item.name != "__new__"]
-            self.assertEqual({item.name for item in methods}, set(member["members"]))
+            enums = [item for item in node.body if isinstance(item, ast.ClassDef)]
+            self.assertEqual({item.name for item in methods + enums}, set(member["members"]))
+            for enum in enums:
+                label = f"{name}.{enum.name}"
+                exported = member["members"][enum.name]
+                self.assertEqual(exported["kind"], "enum")
+                self.assertEqual(ast.unparse(enum.bases[0]), "StrEnum")
+                self.assertEqual(ast.get_docstring(enum), exported["doc"])
+                values = {item.targets[0].id: ast.literal_eval(item.value)
+                          for item in enum.body if isinstance(item, ast.Assign)}
+                self.assertEqual(values, exported["values"])
+                for key, value in values.items():
+                    self.assertIn(f'`{label}.{key}` = `"{value}"`', reference)
             for method in methods:
                 label = f"{name}.{method.name}"
                 self.assertIn(f"`{label}`", reference)
@@ -103,7 +115,7 @@ class GenerateApiTest(unittest.TestCase):
                     writable = label in {
                         "Camera.name", "Camera.position", "Camera.target", "Camera.up",
                         "Camera.fov_degrees", "Camera.near_plane", "Camera.far_plane",
-                        "Camera.orthographic", "Light.name", "Piece.color",
+                        "Camera.projection", "Light.name", "Piece.color",
                         "Model.name", "Model.current_step",
                         "Piece.part_id", "Piece.step_show", "Piece.step_hide",
                         "Piece.position", "Piece.rotation", "Piece.rotation_matrix", "Piece.transform",
@@ -144,7 +156,9 @@ class GenerateApiTest(unittest.TestCase):
             "def main_model(self) -> Model | None:",
             "def transform(self) -> _Matrix4:",
             "_Matrix4 = tuple[_Vector4, _Vector4, _Vector4, _Vector4]",
-            'Literal["point", "spot", "directional", "area"]',
+            "def type(self) -> Light.Type:",
+            "def projection(self) -> Camera.Projection:",
+            "def projection(self, value: Camera.Projection) -> None:",
         ):
             self.assertIn(text, stub)
         self.assertEqual(stub.count("@overload"), 2)

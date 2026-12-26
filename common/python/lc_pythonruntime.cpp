@@ -267,6 +267,18 @@ static void lcPythonRaiseSystemExit()
 	throw pybind11::error_already_set();
 }
 
+pybind11::object lcPythonRegisterEnum(const pybind11::object& Owner, const char* Name, const char* Members, const char* Doc)
+{
+	// StrEnum assigns each member its lowercase name as the stable string value.
+	const std::string QualifiedName = Owner.attr("__qualname__").cast<std::string>() + "." + Name;
+	pybind11::object Enum = pybind11::module_::import("enum").attr("StrEnum")(Name, Members,
+		pybind11::arg("module") = Owner.attr("__module__"), pybind11::arg("qualname") = QualifiedName);
+
+	Enum.attr("__doc__") = Doc;
+	Owner.attr(Name) = Enum;
+	return Enum;
+}
+
 static void lcPythonRegisterLeoCADModule(pybind11::module_& Module)
 {
 	Module.doc() =

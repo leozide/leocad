@@ -178,7 +178,7 @@ void lcInstructions::AddDefaultPages(lcModel* Model, std::vector<const lcModel*>
 
 	for (lcStep Step = 1; Step <= LastStep; Step++)
 	{
-		std::set<lcModel*> StepSubModels;
+		std::vector<lcModel*> StepSubModels;
 
 		for (const std::unique_ptr<lcPiece>& Piece : Model->GetPieces())
 		{
@@ -186,8 +186,8 @@ void lcInstructions::AddDefaultPages(lcModel* Model, std::vector<const lcModel*>
 			{
 				lcModel* SubModel = Piece->mPieceData->GetModel();
 
-				if (std::find(AddedModels.begin(), AddedModels.end(), SubModel) == AddedModels.end())
-					StepSubModels.insert(SubModel);
+				if (std::find(AddedModels.begin(), AddedModels.end(), SubModel) == AddedModels.end() && std::find(StepSubModels.begin(), StepSubModels.end(), SubModel) == StepSubModels.end())
+					StepSubModels.push_back(SubModel);
 			}
 		}
 

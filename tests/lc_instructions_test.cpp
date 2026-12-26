@@ -45,6 +45,30 @@ void lcInstructionsTests::InstructionsPageOrder()
 	QCOMPARE(lcGetPageSteps(Test.Current->GetInstructions()), QString("main.ldr 1 | house.ldr 1 | wall.ldr 1 | wall.ldr 2 | wall.ldr 3 | house.ldr 2 | main.ldr 2 | main.ldr 3 | main.ldr 4"));
 }
 
+// The submodels of a step are built in the order in which it uses them, wherever they are in the file or in memory.
+void lcInstructionsTests::InstructionsPageOrderInStep()
+{
+	QByteArray Main = "0 FILE main.ldr\n", SubModels;
+	QStringList Expected;
+
+	for (int Index = 0; Index < 12; Index++)
+	{
+		// 0, 5, 10, 3 and so on.
+		const QByteArray Name = "part" + QByteArray::number(Index * 5 % 12) + ".ldr";
+
+		Main += lcInstructionsLine(16, Index, Name);
+		SubModels += "0 FILE part" + QByteArray::number(Index) + ".ldr\n" + lcInstructionsLine(4, 0, "3003.dat");
+		Expected.append(QString::fromLatin1(Name) + " 1");
+	}
+
+	Expected.append("main.ldr 1");
+
+	lcMcpTestProject Test;
+	QVERIFY(Test.Load(Main + SubModels));
+
+	QCOMPARE(lcGetPageSteps(Test.Current->GetInstructions()), Expected.join(" | "));
+}
+
 void lcInstructionsTests::InstructionsPageGrid_data()
 {
 	QTest::addColumn<bool>("Vertical");

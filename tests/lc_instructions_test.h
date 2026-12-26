@@ -9,6 +9,7 @@ class lcInstructionsTests : public lcInstructionsDataTests
 
 private slots:
 	void InstructionsPageOrder();
+	void InstructionsPageOrderInStep();
 	void InstructionsPageGrid_data();
 	void InstructionsPageGrid();
 	void InstructionsPartsListImage_data();

@@ -2,6 +2,7 @@
 #include "lc_stepsuggestion_test.h"
 #include "lc_mcptestproject.h"
 #include "lc_testlibrary.h"
+#include "lc_testmemorylimit.h"
 #include "lc_model.h"
 #include "lc_stepsuggestion.h"
 #include "lc_studioimport.h"
@@ -587,6 +588,128 @@ void lcStepSuggestionTests::McpSuggestStepsPages()
 	QCOMPARE(Result.Data.toObject()["steps"].toArray(), QJsonArray());
 	QCOMPARE(Result.Data.toObject()["step_count"].toInt(), 7);
 	QCOMPARE(Result.Data.toObject()["next_step"].toInt(), 1);
+}
+
+void lcStepSuggestionTests::SuggestStepsCrowded_data()
+{
+	QTest::addColumn<int>("Count");
+	QTest::addColumn<int>("Kind");
+
+	QTest::newRow("one place") << 10000 << 0;
+	QTest::newRow("nearly one place") << 20000 << 1;
+	QTest::newRow("one stack") << 20000 << 2;
+	QTest::newRow("stacks") << 60000 << 3;
+	QTest::newRow("flat") << 60000 << 4;
+}
+
+// Many pieces in one place are all next to each other and take more memory and time than usual. Either there is a result in time, or it's refused.
+void lcStepSuggestionTests::SuggestStepsCrowded()
+{
+	QFETCH(int, Count);
+	QFETCH(int, Kind);
+
+	lcMcpTestProject Test;
+	QByteArray Lines = "0 FILE main.ldr\n";
+
+	for (int Index = 0; Index < Count; Index++)
+	{
+		switch (Kind)
+		{
+		case 0:
+			Lines += lcSuggestLine(4, "3001.dat", 0, 0, 0);
+			break;
+
+		case 1:
+			Lines += lcSuggestLine(4, "3001.dat", Index % 7, -(Index % 5), Index % 3);
+			break;
+
+		case 2:
+			Lines += lcSuggestLine(4, "3024.dat", 0, -8.0 * Index, 0);
+			break;
+
+		case 3:
+			Lines += lcSuggestLine(4, "3024.dat", 40 * (Index % 50), -8 * (Index / 50), 0);
+			break;
+
+		default:
+			Lines += lcSuggestLine(4, "3024.dat", 20 * (Index % 250), 0, 20 * (Index / 250));
+			break;
+		}
+	}
+
+	QVERIFY(Test.Load(Lines));
+
+	lcStepSuggestionOptions Options;
+	Options.MaxTime = 1000;
+
+	QElapsedTimer Timer;
+	Timer.start();
+	const lcResult<std::unique_ptr<lcStepSuggestion>> Result = lcStepSuggestion::Create(Test.Current->GetModels()[0].get(), Options);
+	const qint64 Time = Timer.elapsed();
+
+	QVERIFY2(Result || Result.error().contains("more than 1 seconds"), qPrintable(Result ? QString() : Result.error()));
+	QVERIFY2(Time < 3000, qPrintable(QString::number(Time)));
+
+	if (Result)
+		QCOMPARE(std::accumulate(Result.value()->GetReport().StepSizes.begin(), Result.value()->GetReport().StepSizes.end(), size_t(0)), static_cast<size_t>(Count));
+}
+
+// Pieces in one place are not all remembered as neighbours of each other. If there isn't enough memory, this is an error.
+void lcStepSuggestionTests::SuggestStepsMemory()
+{
+	lcMcpTestProject Test;
+
+	QVERIFY(Test.Load("0 FILE main.ldr\n" + lcSuggestLine(4, "3001.dat", 0, 0, 0).repeated(8000)));
+
+	QString Steps;
+	QString Error;
+
+	{
+		const lcTestMemoryLimit Limit(250 * 1024 * 1024);
+
+		if (!Limit.IsValid())
+			QSKIP("The memory of the process can't be limited here.");
+
+		const lcResult<std::unique_ptr<lcStepSuggestion>> Result = lcStepSuggestion::Create(Test.Current->GetModels()[0].get(), lcStepSuggestionOptions());
+
+		if (Result)
+			Steps = QString::number(Result.value()->GetReport().StepSizes.size());
+		else
+			Error = Result.error();
+	}
+
+	QCOMPARE(Error, QString());
+	QCOMPARE(Steps, QString("1000"));
+
+	{
+		const lcTestMemoryLimit Limit(1024 * 1024);
+		const lcResult<std::unique_ptr<lcStepSuggestion>> Result = lcStepSuggestion::Create(Test.Current->GetModels()[0].get(), lcStepSuggestionOptions());
+
+		if (!Result)
+			Error = Result.error();
+	}
+
+	QVERIFY2(Error.contains("not enough memory"), qPrintable(Error));
+}
+
+// Each of these is above all of the ones before it, which are too many pairs to look at. Then they are built from the bottom to the top.
+void lcStepSuggestionTests::SuggestStepsLooseStack()
+{
+	lcMcpTestProject Test;
+	QByteArray Lines = "0 FILE main.ldr\n";
+	const int Count = 4000;
+
+	for (int Index = 0; Index < Count; Index++)
+		Lines += lcSuggestLine(4, "3024.dat", 0, 20.0 * Index, 0);
+
+	QVERIFY(Test.Load(Lines));
+
+	const lcResult<std::unique_ptr<lcStepSuggestion>> Result = lcStepSuggestion::Create(Test.Current->GetModels()[0].get(), lcMakeStepOptions(1));
+	QVERIFY(Result.has_value());
+	QVERIFY(Result.value()->GetReport().Blocked.empty());
+
+	for (int Index = 0; Index < Count; Index++)
+		QCOMPARE(Result.value()->GetSteps()[Index], static_cast<lcStep>(Count - Index));
 }
 
 struct lcStepComparison

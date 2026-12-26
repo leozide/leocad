@@ -20,7 +20,11 @@ The report has two numbers, also for the steps that the model has now:
 If *Keep connected pieces together* is off, the pieces are only sorted by height. Then no piece goes below another one, but more of them are in the air.
 
 It doesn't know if new pieces can be seen, if a wall is already in the way of the hand, or if it's easier to build something upside down. Models with more than 200,000 pieces (1 million parts with the ones in submodels) are
-refused, and so are ones that take longer than a minute. 100,000 pieces take 3 to 8 seconds, 200,000 pieces 13 to 37 seconds.
+refused, and so are ones that take longer than a minute. In a test, 100,000 1x1 plates next to each other took 8 seconds and 200,000 of them 28 seconds. Models with many pieces above each other take longer: one stack of 20,000 plates
+took 18 seconds, 50 stacks with 100,000 plates 52 seconds, and 20,000 bricks in the same place 55 seconds. Larger ones of this kind, or a slower computer, can reach the minute. If that happens nothing is changed, and submodels help.
+
+In such crowded places LeoCAD only looks at a part of the pieces around another one: up to 200 that a piece without known connections touches, and 500 below it. These suggestions
+needed up to 0.1 GB of memory, and with these limits it can't be more than about 2 GB. If there isn't enough, this is an error, too.
 
 ## Steps in files
 

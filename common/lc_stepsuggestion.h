@@ -26,7 +26,7 @@ struct lcStepReport
 class lcStepSuggestion
 {
 public:
-	static constexpr size_t MaxModelPieces = 200000; // 13 s for walls of 2 x 4 bricks, 37 s for random places. The time grows with the square of the height.
+	static constexpr size_t MaxModelPieces = 200000; // 28 s for flat 1 x 1 plates. Models with high stacks can reach the time limit before this.
 	static constexpr double MaxModelParts = 1000000.0; // With the ones in submodels.
 
 	// Waits for the parts to load. Fails if the model is too large, if there wasn't enough time, or if the steps can't be changed.
@@ -68,7 +68,9 @@ protected:
 		bool IsSubmodel;
 		bool IsPlaced = false;
 		bool IsReady = false;
-		std::optional<std::vector<uint32_t>> PiecesBelow; // Only known if it was needed.
+		bool HasPiecesBelow = false; // The list is only made if it's needed.
+		bool HasMoreBelow = false; // Than the ones in the list.
+		std::vector<uint32_t> PiecesBelow;
 	};
 
 	using lcNodeList = std::vector<uint32_t>;
@@ -81,12 +83,13 @@ protected:
 	explicit lcStepSuggestion(const lcStepSuggestionOptions& Options);
 
 	static lcResult<void> CheckModel(const lcModel* Model);
-	void CheckTime();
+	void CheckTime() const;
 	void Run(const lcModel* Model);
 	void AddNodes(const lcModel* Model);
 	void AddConnections(const lcModel* Model);
 	std::vector<lcNodeList> FindGroups();
 	std::vector<lcNodeList> SortGroups(std::vector<lcNodeList> Groups);
+	std::vector<lcNodeList> SortGroupsByHeight(std::vector<lcNodeList> Groups) const;
 	void AddGroupSteps(const lcNodeList& Group);
 	lcNodeList GetNextStep(const lcNodeList& Ready, const lcVector3& Center);
 	bool IsWaiting(uint32_t Node);
@@ -105,7 +108,7 @@ protected:
 
 	const lcStepSuggestionOptions mOptions;
 	QElapsedTimer mTimer;
-	uint32_t mTimeCounter = 0;
+	mutable uint32_t mTimeCounter = 0;
 	std::vector<lcNode> mNodes;
 	std::vector<lcNodeList> mNeighbours;
 	std::unique_ptr<lcBoxGrid> mGrid;

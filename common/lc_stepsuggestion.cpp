@@ -17,6 +17,9 @@ constexpr int lcStepMaxStack = 2;               // Number of pieces that are sta
 constexpr size_t lcStepMaxCandidates = 1000;    // Of a level, the nearest ones are used if there are more.
 constexpr size_t lcStepMaxSearch = 100;         // Pieces to look at to find out if a piece can be placed in another way.
 constexpr size_t lcStepMaxShapesInPlace = 100;
+constexpr size_t lcStepMaxTouching = 200;       // Neighbours that a piece without known connections gets.
+constexpr size_t lcStepMaxBelow = 500;          // Pieces below another one that are remembered.
+constexpr size_t lcStepMaxGroupPairs = 2000000; // Groups that are above each other, usually there are only a few.
 
 lcStepSuggestion::lcStepSuggestion(const lcStepSuggestionOptions& Options)
 	: mOptions(Options)
@@ -71,21 +74,28 @@ lcResult<std::unique_ptr<lcStepSuggestion>> lcStepSuggestion::Create(const lcMod
 
 	Model->WaitForAssets();
 
-	std::unique_ptr<lcStepSuggestion> Suggestion(new lcStepSuggestion(Options));
+	std::unique_ptr<lcStepSuggestion> Suggestion;
 
 	try
 	{
+		Suggestion.reset(new lcStepSuggestion(Options));
 		Suggestion->Run(Model);
 	}
 	catch (const lcTimeout&)
 	{
 		return lcUnexpected(QCoreApplication::translate("lcStepSuggestion", "The steps of the model '%1' took more than %2 seconds. Move parts of it to submodels, which have steps of their own.").arg(Model->GetFileName(), QString::number(Options.MaxTime / 1000)));
 	}
+	catch (const std::bad_alloc&)
+	{
+		Suggestion.reset();
+
+		return lcUnexpected(QCoreApplication::translate("lcStepSuggestion", "There is not enough memory to suggest steps for the model '%1'.").arg(Model->GetFileName()));
+	}
 
 	return Suggestion;
 }
 
-void lcStepSuggestion::CheckTime()
+void lcStepSuggestion::CheckTime() const
 {
 	// Reading the time takes longer than most of the work between two calls.
 	if (++mTimeCounter % 1024 == 0 && mTimer.elapsed() > mOptions.MaxTime)
@@ -160,7 +170,7 @@ void lcStepSuggestion::AddConnections(const lcModel* Model)
 		NodesById.emplace(static_cast<uint32_t>(Model->GetPieces()[Index]->GetId()), static_cast<uint32_t>(Index));
 
 	{
-		const lcModelCheckSnapshot Snapshot(Model, nullptr, mOptions.MaxTime);
+		const lcModelCheckSnapshot Snapshot(Model, nullptr, mOptions.MaxTime - mTimer.elapsed());
 
 		if (Snapshot.IsStopped())
 			throw lcTimeout();
@@ -180,6 +190,10 @@ void lcStepSuggestion::AddConnections(const lcModel* Model)
 
 		Graph.ForEachConnection(lcStepMaxShapesInPlace, [this](uint32_t, uint32_t) { CheckTime(); return true; }, [this](uint32_t First, uint32_t Second)
 		{
+			// Submodels can be connected in many places.
+			if (!mNeighbours[First].empty() && mNeighbours[First].back() == Second)
+				return;
+
 			mNeighbours[First].push_back(Second);
 			mNeighbours[Second].push_back(First);
 		});
@@ -195,25 +209,28 @@ void lcStepSuggestion::AddConnections(const lcModel* Model)
 	for (uint32_t Node : Unchecked)
 	{
 		const lcVector3 Margin(lcStepTouchDistance, lcStepTouchDistance, lcStepTouchDistance);
-		bool Touches = false;
+		size_t TouchingCount = 0;
 
-		mGrid->ForEachBox({ mNodes[Node].Box.Min - Margin, mNodes[Node].Box.Max + Margin }, [this, Node, &Touches](size_t Other)
+		mGrid->ForEachBox({ mNodes[Node].Box.Min - Margin, mNodes[Node].Box.Max + Margin }, [this, Node, &TouchingCount](size_t Other)
 		{
 			CheckTime();
 
 			if (Other == Node)
-				return;
+				return true;
 
-			Touches = true;
+			TouchingCount++;
 			mNeighbours[Node].push_back(static_cast<uint32_t>(Other));
 			mNeighbours[Other].push_back(Node);
+
+			return TouchingCount < lcStepMaxTouching;
 		});
 
-		mUncheckedCount += Touches;
+		mUncheckedCount += TouchingCount != 0;
 	}
 
 	for (lcNodeList& Neighbours : mNeighbours)
 	{
+		CheckTime();
 		std::sort(Neighbours.begin(), Neighbours.end());
 		Neighbours.erase(std::unique(Neighbours.begin(), Neighbours.end()), Neighbours.end());
 	}
@@ -245,6 +262,8 @@ void lcStepSuggestion::ForEachAbove(uint32_t Node, Function Callback) const
 
 	mGrid->ForEachBox(Box, [this, Node, &Callback](size_t Other)
 	{
+		CheckTime();
+
 		return Other == Node || !IsBelow(mNodes[Node].Box, mNodes[Other].Box) || Callback(static_cast<uint32_t>(Other));
 	});
 }
@@ -258,6 +277,8 @@ void lcStepSuggestion::ForEachBelow(uint32_t Node, Function Callback) const
 
 	mGrid->ForEachBox(Box, [this, Node, &Callback](size_t Other)
 	{
+		CheckTime();
+
 		return Other == Node || !IsBelow(mNodes[Other].Box, mNodes[Node].Box) || Callback(static_cast<uint32_t>(Other));
 	});
 }
@@ -294,6 +315,8 @@ std::vector<lcStepSuggestion::lcNodeList> lcStepSuggestion::FindGroups()
 
 			for (uint32_t Neighbour : mNeighbours[Group[GroupIndex]])
 			{
+				CheckTime();
+
 				if (!Found[Neighbour])
 				{
 					Found[Neighbour] = true;
@@ -319,16 +342,22 @@ std::vector<lcStepSuggestion::lcNodeList> lcStepSuggestion::SortGroups(std::vect
 
 	// The number of times that a piece of a group is above one of another group, without the times that it's the other way around.
 	std::vector<std::map<uint32_t, int64_t>> Above(Groups.size());
-	const auto AddPair = [this, &Above](uint32_t Lower, uint32_t Upper)
+	size_t PairCount = 0;
+	const auto AddPair = [this, &Above, &PairCount](uint32_t Lower, uint32_t Upper)
 	{
 		const uint32_t LowerGroup = mNodes[Lower].Group;
 		const uint32_t UpperGroup = mNodes[Upper].Group;
 
 		if (LowerGroup != UpperGroup)
 		{
-			Above[UpperGroup][LowerGroup]++;
+			const auto [Entry, New] = Above[UpperGroup].try_emplace(LowerGroup, 0);
+
+			Entry->second++;
 			Above[LowerGroup][UpperGroup]--;
+			PairCount += New;
 		}
+
+		return PairCount <= lcStepMaxGroupPairs;
 	};
 
 	for (uint32_t Index = 0; Index < static_cast<uint32_t>(mNodes.size()); Index++)
@@ -336,24 +365,22 @@ std::vector<lcStepSuggestion::lcNodeList> lcStepSuggestion::SortGroups(std::vect
 		if (mNodes[Index].Group == Largest)
 			continue;
 
-		ForEachBelow(Index, [this, Index, &AddPair](uint32_t Lower)
+		ForEachBelow(Index, [Index, &AddPair](uint32_t Lower)
 		{
-			CheckTime();
-			AddPair(Lower, Index);
-
-			return true;
+			return AddPair(Lower, Index);
 		});
 
-		ForEachAbove(Index, [this, Index, Largest, &AddPair](uint32_t Upper)
+		if (PairCount <= lcStepMaxGroupPairs)
 		{
-			CheckTime();
+			ForEachAbove(Index, [this, Index, Largest, &AddPair](uint32_t Upper)
+			{
+				// The others already have this pair.
+				return mNodes[Upper].Group != Largest || AddPair(Index, Upper);
+			});
+		}
 
-			// The others already have this pair.
-			if (mNodes[Upper].Group == Largest)
-				AddPair(Index, Upper);
-
-			return true;
-		});
+		if (PairCount > lcStepMaxGroupPairs)
+			return SortGroupsByHeight(std::move(Groups));
 	}
 
 	std::vector<int64_t> Waiting(Groups.size(), 0);
@@ -384,6 +411,8 @@ std::vector<lcStepSuggestion::lcNodeList> lcStepSuggestion::SortGroups(std::vect
 
 		for (const auto& [Other, Count] : Above[Index])
 		{
+			CheckTime();
+
 			if (Groups[Other].empty())
 				continue;
 
@@ -394,6 +423,32 @@ std::vector<lcStepSuggestion::lcNodeList> lcStepSuggestion::SortGroups(std::vect
 			Queue.insert(GetKey(Other));
 		}
 	}
+
+	return Sorted;
+}
+
+std::vector<lcStepSuggestion::lcNodeList> lcStepSuggestion::SortGroupsByHeight(std::vector<lcNodeList> Groups) const
+{
+	std::vector<std::pair<float, uint32_t>> Order;
+	std::vector<lcNodeList> Sorted;
+
+	Order.reserve(Groups.size());
+	Sorted.reserve(Groups.size());
+
+	for (uint32_t Index = 0; Index < static_cast<uint32_t>(Groups.size()); Index++)
+	{
+		float Bottom = FLT_MAX;
+
+		for (uint32_t Node : Groups[Index])
+			Bottom = std::min(Bottom, mNodes[Node].Box.Min.z);
+
+		Order.emplace_back(Bottom, Index);
+	}
+
+	std::sort(Order.begin(), Order.end());
+
+	for (const auto& [Bottom, Index] : Order)
+		Sorted.push_back(std::move(Groups[Index]));
 
 	return Sorted;
 }
@@ -482,7 +537,10 @@ void lcStepSuggestion::AddGroupSteps(const lcNodeList& Group)
 		lcNodeList Step = GetNextStep(Candidates, Center.value());
 
 		for (uint32_t Node : Step)
+		{
 			mNodes[Node].IsPlaced = true;
+			mNodes[Node].PiecesBelow = lcNodeList();
+		}
 
 		LevelNodes.erase(std::remove_if(LevelNodes.begin(), LevelNodes.end(), [this](uint32_t Node) { return mNodes[Node].IsPlaced; }), LevelNodes.end());
 
@@ -551,33 +609,37 @@ lcStepSuggestion::lcNodeList lcStepSuggestion::GetNextStep(const lcNodeList& Rea
 // Returns true if a piece has to wait for one below it that is still missing, and that another piece of the same level can hold.
 bool lcStepSuggestion::IsWaiting(uint32_t Node)
 {
-	std::optional<lcNodeList>& PiecesBelow = mNodes[Node].PiecesBelow;
+	lcNodeList& PiecesBelow = mNodes[Node].PiecesBelow;
+	bool Search = !mNodes[Node].HasPiecesBelow;
 	const uint32_t Group = mNodes[Node].Group;
 	const float MaxBottom = mNodes[Node].Box.Min.z + lcStepLevelHeight;
 	const auto IsPlaced = [this](uint32_t Other) { return mNodes[Other].IsPlaced; };
 
-	if (!PiecesBelow)
+	if (!Search)
 	{
-		PiecesBelow = lcNodeList();
-
-		ForEachBelow(Node, [this, Group, &PiecesBelow](uint32_t Other)
-		{
-			CheckTime();
-
-			if (!mNodes[Other].IsPlaced && mNodes[Other].Group == Group)
-				PiecesBelow->push_back(Other);
-
-			return true;
-		});
+		PiecesBelow.erase(std::remove_if(PiecesBelow.begin(), PiecesBelow.end(), IsPlaced), PiecesBelow.end());
+		Search = PiecesBelow.empty() && mNodes[Node].HasMoreBelow;
 	}
 
-	PiecesBelow->erase(std::remove_if(PiecesBelow->begin(), PiecesBelow->end(), IsPlaced), PiecesBelow->end());
+	if (Search)
+	{
+		ForEachBelow(Node, [this, Group, &PiecesBelow](uint32_t Other)
+		{
+			if (!mNodes[Other].IsPlaced && mNodes[Other].Group == Group)
+				PiecesBelow.push_back(Other);
 
-	if (PiecesBelow->empty())
+			return PiecesBelow.size() < lcStepMaxBelow;
+		});
+
+		mNodes[Node].HasPiecesBelow = true;
+		mNodes[Node].HasMoreBelow = PiecesBelow.size() == lcStepMaxBelow;
+	}
+
+	if (PiecesBelow.empty())
 		return false;
 
-	std::unordered_set<uint32_t> Found(PiecesBelow->begin(), PiecesBelow->end());
-	lcNodeList Queue = PiecesBelow.value();
+	std::unordered_set<uint32_t> Found(PiecesBelow.begin(), PiecesBelow.end());
+	lcNodeList Queue = PiecesBelow;
 
 	std::sort(Queue.begin(), Queue.end());
 	Found.insert(Node);
@@ -588,8 +650,12 @@ bool lcStepSuggestion::IsWaiting(uint32_t Node)
 			return true;
 
 		for (uint32_t Neighbour : mNeighbours[Queue[Index]])
+		{
+			CheckTime();
+
 			if (mNodes[Neighbour].Box.Min.z <= MaxBottom && Found.insert(Neighbour).second)
 				Queue.push_back(Neighbour);
+		}
 	}
 
 	return false;
@@ -694,8 +760,6 @@ lcStepReport lcStepSuggestion::CreateReport(const std::vector<lcStep>& Steps)
 
 			ForEachAbove(Node, [this, Node, Step, &Steps, &IsBlocked, &HangsOnPiece](uint32_t Upper)
 			{
-				CheckTime();
-
 				if (Steps[Upper] < Step)
 				{
 					IsBlocked = true;
@@ -743,6 +807,8 @@ lcStepReport lcStepSuggestion::CreateReport(const std::vector<lcStep>& Steps)
 
 			for (uint32_t Neighbour : mNeighbours[Node])
 			{
+				CheckTime();
+
 				if (Steps[Neighbour] == Step && !Held[Neighbour])
 				{
 					Held[Neighbour] = true;

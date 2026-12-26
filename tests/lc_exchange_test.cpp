@@ -2,6 +2,7 @@
 #include "lc_exchange_test.h"
 #include "lc_mcptestproject.h"
 #include "lc_testlibrary.h"
+#include "lc_testmemorylimit.h"
 #include "lc_bricklink.h"
 #include "lc_bricklinkdialog.h"
 #include "lc_colors.h"
@@ -14,11 +15,6 @@
 #include "lc_studioimport.h"
 #include "lc_zipfile.h"
 #include "project.h"
-
-#ifdef Q_OS_LINUX
-#include <sys/resource.h>
-#include <unistd.h>
-#endif
 
 static QByteArray lcMakeExchangePart(const QByteArray& Header)
 {
@@ -980,66 +976,6 @@ void lcExchangeTests::MemoryFile()
 	QCOMPARE(File.GetLength(), size_t(3));
 }
 
-// Limits the memory of the process until it's deleted.
-class lcExchangeMemoryLimit
-{
-public:
-	explicit lcExchangeMemoryLimit(quint64 Size)
-	{
-#if defined(Q_OS_LINUX) && !defined(__SANITIZE_ADDRESS__)
-		QFile File("/proc/self/statm");
-
-		if (getrlimit(RLIMIT_AS, &mOldLimit) || !File.open(QIODevice::ReadOnly))
-			return;
-
-		// The memory that earlier tests used can be free but still belong to the process, so take it first.
-		constexpr size_t BlockSize = 8 * 1024 * 1024;
-		const quint64 UsedSize = File.readAll().split(' ').first().toULongLong() * static_cast<quint64>(sysconf(_SC_PAGESIZE));
-		rlimit Limit = mOldLimit;
-
-		mBlocks.reserve(100000);
-		Limit.rlim_cur = UsedSize + BlockSize / 2;
-
-		if (setrlimit(RLIMIT_AS, &Limit))
-			return;
-
-		while (void* Block = mBlocks.size() < mBlocks.capacity() ? malloc(BlockSize) : nullptr)
-			mBlocks.push_back(Block);
-
-		Limit.rlim_cur = UsedSize + Size;
-		mValid = setrlimit(RLIMIT_AS, &Limit) == 0;
-#else
-		Q_UNUSED(Size);
-#endif
-	}
-
-	~lcExchangeMemoryLimit()
-	{
-#if defined(Q_OS_LINUX) && !defined(__SANITIZE_ADDRESS__)
-		if (mOldLimit.rlim_max)
-			setrlimit(RLIMIT_AS, &mOldLimit);
-
-		for (void* Block : mBlocks)
-			free(Block);
-#endif
-	}
-
-	lcExchangeMemoryLimit(const lcExchangeMemoryLimit&) = delete;
-	lcExchangeMemoryLimit& operator=(const lcExchangeMemoryLimit&) = delete;
-
-	bool IsValid() const
-	{
-		return mValid;
-	}
-
-protected:
-	bool mValid = false;
-#if defined(Q_OS_LINUX) && !defined(__SANITIZE_ADDRESS__)
-	rlimit mOldLimit = {};
-	std::vector<void*> mBlocks;
-#endif
-};
-
 // Files that are too large for the memory are errors.
 void lcExchangeTests::ZipFileMemory()
 {
@@ -1055,7 +991,7 @@ void lcExchangeTests::ZipFileMemory()
 	QString Error;
 
 	{
-		const lcExchangeMemoryLimit Limit(60 * 1024 * 1024);
+		const lcTestMemoryLimit Limit(60 * 1024 * 1024);
 
 		if (!Limit.IsValid())
 			QSKIP("The memory can't be limited on this system.");
@@ -1093,7 +1029,7 @@ void lcExchangeTests::StudioMemory()
 
 	// The file fits, but not the text for the project.
 	{
-		const lcExchangeMemoryLimit Limit(150 * 1024 * 1024);
+		const lcTestMemoryLimit Limit(150 * 1024 * 1024);
 
 		if (!Limit.IsValid())
 			QSKIP("The memory can't be limited on this system.");

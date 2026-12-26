@@ -16,4 +16,7 @@ private slots:
 	void CameraSaveHidden_data();
 	void CameraSaveHidden();
 	void CameraLoadHidden();
+	void RotationSteps_data();
+	void RotationSteps();
+	void RotationStepsChanges();
 };

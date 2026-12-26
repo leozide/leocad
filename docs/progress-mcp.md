@@ -6,7 +6,7 @@ step. Newest state first, then the steps in the order they were done.
 Numbers are from Linux with Qt 5.15 and Qt 6.10. Unless a step says otherwise, timings use software OpenGL
 under a virtual display. Windows, macOS and Qt 5.9 have never been built.
 
-## Where it stands (2026-12-26, 20:49)
+## Where it stands (2026-12-26, 21:35)
 
 | Part | State |
 |---|---|
@@ -15,12 +15,11 @@ under a virtual display. Windows, macOS and Qt 5.9 have never been built.
 | Renderer for large models | done, reviewed, fixed |
 | Phase 3, package A: building aids | done, reviewed, fixed |
 | Phase 3, package B: exchange and parts | done as far as it needs no data of Rebrickable (commits 1 to 11 of the design); not reviewed yet |
-| Phase 3, package C: instruction maker | not started |
+| Phase 3, package C: instruction maker | stage 1 (steps) in progress: bugs fixed; automatic steps and data per step to do; then stage 2 (pages, PDF) |
 | Phase 3, package D: render and part designer | not started |
 
-Last full test run (`.io` import of package B): unit 246 passed; integration 958 offscreen (64 skipped, they need
-native OpenGL) and 1022 native, with the full parts library; process test 22 of 22; tool scripts 22 of 22;
-Qt 5 and Qt 6 alike.
+Last full test run (`ROTSTEP`): unit 246 passed; integration 981 offscreen (71 skipped) and 1045 native (7 skipped, they need
+the full parts library and the sample files); process test 22 of 22; tool scripts 22 of 22; Qt 5 and Qt 6 alike.
 
 ### Waiting for the user
 
@@ -176,3 +175,15 @@ Commits e45d8720 to a3eb2cf1 (Wanted List) and "Find the sets that contain a par
   List: of 327 different parts 299 have the number that Studio uses (272 before this step), and all colors but one. That
   one, Medium Tan, was added (22878962). Most of the others are parts that Studio divides in another way, or older
   numbers in older files.
+
+### 10. Package C: steps — 2026-12-26
+
+Design in `build/designC/package-c.md`. How steps are saved is described in [building-steps.md](building-steps.md).
+
+Bugs first, each with tests that failed before:
+
+- **Empty steps** (58b626b3): a model that got fewer steps kept the `0 STEP` lines of the file. The sample with 42 steps was
+  saved with 33 empty ones after changing it to 10.
+- **Hidden cameras** (d6944eee) were lost on saving because of a missing space. Files that have it are read now.
+- **`ROTSTEP`** ends a step like `STEP`. **Files with this line show more steps than before.** The line is saved as it is,
+  and its rotation isn't used: there was no way to check the meaning of the angles.

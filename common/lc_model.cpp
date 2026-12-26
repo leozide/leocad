@@ -661,6 +661,33 @@ void lcModel::AddApproximateBoundingBoxPoints(const lcMatrix44& WorldMatrix, std
 	Proxy.AddBoundingBoxPoints(WorldMatrix, Points);
 }
 
+enum class lcStepLine
+{
+	None,
+	Step,
+	Rotation
+};
+
+// Returns how a line of a file ends a step. Other programs write ROTSTEP instead of STEP if the step is shown from another side.
+static lcStepLine lcGetStepLine(const QString& Line)
+{
+	QString Text = Line;
+	QTextStream LineStream(&Text, QIODevice::ReadOnly);
+	QString Token;
+
+	LineStream >> Token;
+
+	if (Token != QLatin1String("0"))
+		return lcStepLine::None;
+
+	LineStream >> Token;
+
+	if (Token == QLatin1String("STEP"))
+		return lcStepLine::Step;
+
+	return Token == QLatin1String("ROTSTEP") ? lcStepLine::Rotation : lcStepLine::None;
+}
+
 void lcModel::SaveLDraw(QTextStream& Stream, bool SelectedOnly, lcStep LastStep, lcModelSaveMode SaveMode) const
 {
 	const QLatin1String LineEnding("\r\n");
@@ -678,6 +705,8 @@ void lcModel::SaveLDraw(QTextStream& Stream, bool SelectedOnly, lcStep LastStep,
 	int CurrentLine = 0;
 	int AddedSteps = 0;
 	bool SavedStep = false;
+	bool SkippedStep = false;
+	bool AfterStep = true; // There are no pieces since the last STEP, so ROTSTEP doesn't end another one.
 
 	for (const std::unique_ptr<lcPiece>& Piece : mPieces)
 	{
@@ -689,32 +718,31 @@ void lcModel::SaveLDraw(QTextStream& Stream, bool SelectedOnly, lcStep LastStep,
 
 		while (Piece->GetFileLine() > CurrentLine && CurrentLine < mFileLines.size())
 		{
-			QString Line = mFileLines[CurrentLine];
-			QTextStream LineStream(&Line, QIODevice::ReadOnly);
-
-			QString Token;
-			LineStream >> Token;
+			const lcStepLine StepLine = lcGetStepLine(mFileLines[CurrentLine]);
 			bool Skip = false;
 
-			if (Token == QLatin1String("0"))
+			if (StepLine == lcStepLine::Step || (StepLine == lcStepLine::Rotation && !AfterStep))
 			{
-				LineStream >> Token;
-
-				if (Token == QLatin1String("STEP"))
+				if (Piece->GetStepShow() > Step)
 				{
-					if (Piece->GetStepShow() > Step)
+					if (LastStep && Step >= LastStep)
 					{
-						if (LastStep && Step >= LastStep)
-						{
-							SavedStep = true;
-							break;
-						}
-
-						Step++;
+						SavedStep = true;
+						break;
 					}
-					else
-						Skip = true;
+
+					Step++;
 				}
+				else
+					Skip = true;
+			}
+
+			if (StepLine != lcStepLine::None)
+			{
+				SkippedStep = Skip;
+
+				if (!Skip)
+					AfterStep = StepLine == lcStepLine::Step;
 			}
 
 			if (!Skip)
@@ -734,6 +762,7 @@ void lcModel::SaveLDraw(QTextStream& Stream, bool SelectedOnly, lcStep LastStep,
 			Stream << QLatin1String("0 STEP\r\n");
 			AddedSteps++;
 			Step++;
+			AfterStep = true;
 		}
 
 		lcGroup* PieceGroup = Piece->GetGroup();
@@ -803,6 +832,7 @@ void lcModel::SaveLDraw(QTextStream& Stream, bool SelectedOnly, lcStep LastStep,
 		}
 
 		Piece->SaveLDraw(Stream);
+		AfterStep = false;
 
 		if (Piece->mPieceData->GetSynthInfo())
 			Stream << QLatin1String("0 !LEOCAD SYNTH END\r\n");
@@ -812,29 +842,30 @@ void lcModel::SaveLDraw(QTextStream& Stream, bool SelectedOnly, lcStep LastStep,
 
 	while (!SavedStep && CurrentLine < mFileLines.size())
 	{
-		QString Line = mFileLines[CurrentLine];
-		QTextStream LineStream(&Line, QIODevice::ReadOnly);
-
-		QString Token;
-		LineStream >> Token;
+		const lcStepLine StepLine = lcGetStepLine(mFileLines[CurrentLine]);
 		bool Skip = false;
 
-		if (Token == QLatin1String("0"))
+		if (StepLine == lcStepLine::Rotation && SkippedStep)
+			Skip = true;
+		else if (StepLine == lcStepLine::Step || (StepLine == lcStepLine::Rotation && !AfterStep))
 		{
-			LineStream >> Token;
-
-			if (Token == QLatin1String("STEP"))
+			if (AddedSteps-- > 0 || Step >= MaxStep)
+				Skip = true;
+			else
 			{
-				if (AddedSteps-- > 0 || Step >= MaxStep)
-					Skip = true;
-				else
-				{
-					if (LastStep && Step >= LastStep)
-						break;
+				if (LastStep && Step >= LastStep)
+					break;
 
-					Step++;
-				}
+				Step++;
 			}
+		}
+
+		if (StepLine != lcStepLine::None)
+		{
+			SkippedStep = Skip;
+
+			if (!Skip)
+				AfterStep = StepLine == lcStepLine::Step;
 		}
 
 		if (!Skip)
@@ -883,6 +914,7 @@ void lcModel::LoadLDraw(QIODevice& Device, Project* Project)
 	mPreferCurrentAssetDirectory = true;
 	bool ReadingHeader = true;
 	bool FirstLine = true;
+	bool AfterStep = true;
 
 	while (!Device.atEnd())
 	{
@@ -929,6 +961,22 @@ void lcModel::LoadLDraw(QIODevice& Device, Project* Project)
 				delete Piece;
 				Piece = nullptr;
 				CurrentStep++;
+				AfterStep = true;
+				mFileLines.append(OriginalLine);
+				continue;
+			}
+
+			// The rotation isn't used, but the line is kept. Directly after a STEP it belongs to that one.
+			if (Token == QLatin1String("ROTSTEP"))
+			{
+				if (!AfterStep)
+				{
+					delete Piece;
+					Piece = nullptr;
+					CurrentStep++;
+				}
+
+				AfterStep = false;
 				mFileLines.append(OriginalLine);
 				continue;
 			}
@@ -1117,6 +1165,7 @@ void lcModel::LoadLDraw(QIODevice& Device, Project* Project)
 
 				AddPiece(Piece);
 				Piece = nullptr;
+				AfterStep = false;
 			}
 		}
 		else

@@ -5,6 +5,7 @@
 #include "lc_model.h"
 #include "piece.h"
 #include "project.h"
+#include <random>
 
 // A piece that can be recognized by its color.
 static QByteArray lcStepsLine(int Color)
@@ -239,4 +240,100 @@ void lcStepsTests::CameraSaveHidden()
 	QCOMPARE(Copy.GetCameras()[0]->GetProjection() == lcCameraProjection::Orthographic, Orthographic);
 	QVERIFY(!Copy.GetCameras()[1]->IsHidden());
 	QCOMPARE(lcGetStepsText(&Copy), Text);
+}
+
+static QString lcGetPieceSteps(const lcModel* Model)
+{
+	QStringList Steps;
+
+	for (const std::unique_ptr<lcPiece>& Piece : Model->GetPieces())
+		Steps.append(QString("%1:%2").arg(QString::number(Piece->GetColorCode()), QString::number(Piece->GetStepShow())));
+
+	return Steps.join(' ');
+}
+
+void lcStepsTests::RotationSteps_data()
+{
+	QTest::addColumn<QByteArray>("Lines");
+	QTest::addColumn<QString>("Steps");
+
+	const QByteArray Rotation("0 ROTSTEP 30 -45.5  0 REL\r\n");
+	const QByteArray End("0 ROTSTEP END\r\n");
+	const QByteArray Step("0 STEP\r\n");
+	const QByteArray Comment("0 // comment\r\n");
+
+	// Programs write it instead of STEP.
+	QTest::newRow("one") << lcStepsLine(1) + Rotation + lcStepsLine(2) << "1:1 2:2 at 2";
+	QTest::newRow("mixed") << lcStepsLine(1) + Rotation + lcStepsLine(2) + Step + lcStepsLine(3) + End + lcStepsLine(4) << "1:1 2:2 3:3 4:4 at 4";
+	QTest::newRow("last") << lcStepsLine(1) + Rotation + lcStepsLine(2) + End << "1:1 2:2 at 3";
+	QTest::newRow("several") << lcStepsLine(1) + Rotation + End + lcStepsLine(2) << "1:1 2:3 at 3";
+
+	// It doesn't end another step if there is nothing between them.
+	QTest::newRow("after step") << lcStepsLine(1) + Step + Rotation + lcStepsLine(2) + Step + Comment + End + lcStepsLine(3) << "1:1 2:2 3:3 at 3";
+	QTest::newRow("after last step") << lcStepsLine(1) + Step + Rotation << "1:1 at 2";
+	QTest::newRow("two after step") << lcStepsLine(1) + Step + Rotation + End + lcStepsLine(2) << "1:1 2:3 at 3";
+	QTest::newRow("first") << Comment + Rotation + lcStepsLine(1) + Step + lcStepsLine(2) << "1:1 2:2 at 2";
+	QTest::newRow("before step") << lcStepsLine(1) + Rotation + Step + lcStepsLine(2) << "1:1 2:3 at 3";
+}
+
+void lcStepsTests::RotationSteps()
+{
+	QFETCH(QByteArray, Lines);
+	QFETCH(QString, Steps);
+
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load("0 FILE main.ldr\n0 main\n0 Author: \n" + Lines));
+
+	lcModel* Model = Test.GetModel();
+	QCOMPARE(QString("%1 at %2").arg(lcGetPieceSteps(Model), QString::number(Model->GetCurrentStep())), Steps);
+	QCOMPARE(lcGetStepsLines(Model), Lines);
+	QCOMPARE(lcGetSavedSteps(Model), Steps);
+}
+
+// Whatever happens to the steps, the file has the same ones when it's opened again, and no empty steps at the end.
+void lcStepsTests::RotationStepsChanges()
+{
+	const QByteArray Lines = lcStepsLine(1) + "0 STEP\r\n0 ROTSTEP 1 0 0 ABS\r\n" + lcStepsLine(2) + "0 ROTSTEP 2 0 0 ABS\r\n" + lcStepsLine(3) + "0 STEP\r\n" + lcStepsLine(4) +
+		"0 ROTSTEP 3 0 0 ABS\r\n0 ROTSTEP 4 0 0 ABS\r\n" + lcStepsLine(5) + "0 ROTSTEP END\r\n" + lcStepsLine(6);
+	std::mt19937 Generator(1);
+	const auto Random = [&Generator](unsigned int Count) { return static_cast<quint32>(Generator() % Count); };
+
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load("0 FILE main.ldr\n0 main\n0 Author: \n" + Lines));
+
+	lcModel* Model = Test.GetModel();
+	QCOMPARE(lcGetPieceSteps(Model), QString("1:1 2:2 3:3 4:4 5:6 6:7"));
+
+	for (int ChangeIndex = 0; ChangeIndex < 500; ChangeIndex++)
+	{
+		switch (Random(5))
+		{
+		case 0:
+			if (Model->GetLastStep() < 20)
+				Model->InsertStepAction(Random(8) + 1);
+			break;
+
+		case 1:
+			Model->RemoveStepAction(Random(8) + 1);
+			break;
+
+		case 2:
+		case 3:
+			lcSelectSteps(Model, { Random(6) + 1, Random(6) + 1 });
+			Model->SetSelectedPiecesStepShow(Random(8) + 1);
+			break;
+
+		default:
+			for (quint32 Count = Random(12); Count && Model->CanUndo(); Count--)
+				Model->UndoAction();
+			break;
+		}
+
+		QCOMPARE(lcGetSavedSteps(Model), QString("%1 at %2").arg(lcGetPieceSteps(Model), QString::number(Model->GetPieces().back()->GetStepShow())));
+	}
+
+	while (Model->CanUndo())
+		Model->UndoAction();
+
+	QCOMPARE(lcGetStepsLines(Model), Lines);
 }

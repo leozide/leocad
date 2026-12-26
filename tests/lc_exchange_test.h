@@ -9,6 +9,11 @@ class lcExchangeTests : public lcConnectionPlacementTests
 
 private slots:
 	void BrickLinkExportParts();
+	void BrickLinkNumbers_data();
+	void BrickLinkNumbers();
+	void BrickLinkColors();
+	void BrickLinkStickerSheets();
+	void BrickLinkXmlText();
 	void BrickLinkExportOwnTable();
 	void BrickLinkExportEmpty();
 	void BrickLinkExportProject();

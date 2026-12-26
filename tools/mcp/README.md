@@ -20,9 +20,12 @@ tools/mcp/mpd_import.py city.mpd --start build/release/leocad --library library.
 
 - Each `0 FILE` section of the file is one call of `put_model`, or of `import_models` if it's too large for a message. Submodels are sent before
   the ones that use them. A model that contains itself is an error, and nothing is sent.
-- The file is read line by line, then one section at a time, so the script only needs memory for the largest section.
-- Models that are already in the project with the same number of pieces are left out. If an import was stopped, start it again.
-  Models with another number of pieces are only replaced with `--replace`.
+- The file is read line by line, then one section at a time, so the script only needs memory for the largest section, about three times
+  its size.
+- Models that are already in the project with the same number of pieces are left out, without comparing the pieces. If an import was stopped, start it
+  again. Models with another number of pieces are only replaced with `--replace`. A part with drawn geometry that is already in the project is always left
+  out, also if it's a different one in the file.
+- Lines before the first `0 FILE` don't belong to a model and are left out with a warning.
 - All comments stay as they are, also the ones of other programs. A section with drawn geometry becomes a part in the project.
   Embedded data (`0 !DATA`) is left out with a warning.
 - With `--save` and an empty project, the first model of the file becomes the main one. Otherwise the models are added to the project

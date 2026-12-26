@@ -152,10 +152,11 @@ its operations fails.
   placed, and the number of parts including the ones in submodels. Without `summary` it returns
   the pieces in parts, use `offset` and `limit`.
 - `put_model` writes one model per call. `import_models` reads all models of an LDraw file on the
-  disk of the computer, without a limit for the size, and leaves the other models of the project as they
+  disk of the computer, which can have up to 2 GB, and leaves the other models of the project as they
   are. It changes nothing if a line is wrong, if a model would contain itself, or if a model already
   exists and `replace` isn't set. The models can be in any order, and can use models that are in the project but not in
   the file. Embedded data (`0 !DATA`) and lines that load textures aren't imported, use `open_project` for these files.
+  Lines before the first `0 FILE` don't belong to a model and aren't imported either, a warning says how many there are.
 - A model with drawn geometry (lines of type 2 to 5, or primitives such as `stud.dat`) is a part that is
   stored in the project. It counts as one part in summaries, and has `inline_part` in `list_models`.
 - `get_snapshot` leaves out the lines on the edges of the parts if it fits all pieces in the image and the image has less than 25

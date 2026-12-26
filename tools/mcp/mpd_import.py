@@ -5,7 +5,7 @@
     tools/mcp/mpd_import.py city.mpd --start build/release/leocad --library library.bin --check --snapshot city.png --save /tmp/city.mpd
 
 Submodels are sent before the models that use them. A model that is already in the project with the same number of pieces
-is left out, so an import that was stopped can be started again.
+is left out, so an import that was stopped can be started again. A part with drawn geometry that is already there is always left out.
 """
 
 import argparse
@@ -48,6 +48,7 @@ def scan(path, default_name):
     """Reads the file line by line and returns the models in it, and warnings."""
     sections, warnings = [], []
     names = {}
+    early_lines = 0  # Before the first marker, or outside of all models if the first one isn't FILE.
     current = Section(default_name, 0)
     implicit = current
     position = 0
@@ -62,6 +63,9 @@ def scan(path, default_name):
                 continue
 
             kind = tokens[0]
+
+            if current is implicit and implicit and not (kind == b"0" and tokens[1:2] and tokens[1] in (b"FILE", b"NOFILE", b"!DATA")):
+                early_lines += 1
 
             if kind == b"0":
                 command = tokens[1] if len(tokens) > 1 else b""
@@ -97,6 +101,9 @@ def scan(path, default_name):
 
     if current:
         current.end = position
+
+    if sections and early_lines:
+        warnings.append("%d lines before the first model were left out" % early_lines)
 
     # A file without names has a single model.
     return sections or ([implicit] if implicit else []), warnings

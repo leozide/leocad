@@ -47,6 +47,14 @@ class ImportTest(unittest.TestCase):
         self.assertEqual(texts[1], "3 4 0 0 0 1 0 0 0 0 1\n")
         self.assertEqual(len(warnings), 1)
 
+    def test_lines_before_models(self):
+        """They don't belong to a model."""
+        sections, warnings, _ = self.scan("0 Title\n\n1 4" + MATRIX + "3001.dat\n0 FILE a.ldr\n0 Other\n")
+        self.assertEqual([section.name for section in sections], ["a.ldr"])
+        self.assertEqual(warnings, ["2 lines before the first model were left out"])
+        self.assertEqual(self.scan("\n0 FILE a.ldr\n0 Other\n")[1], [])
+        self.assertEqual(self.scan("0 Title\n1 4" + MATRIX + "3001.dat\n0 NOFILE\n")[1], [])
+
     def test_one_model(self):
         sections, _, texts = self.scan("0 Title\n1 4" + MATRIX + "3001.dat")
         self.assertEqual([section.name for section in sections], ["default.ldr"])

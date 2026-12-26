@@ -387,6 +387,26 @@ struct lcMcpDocumentModel
 	int End;
 };
 
+// Returns the number of lines that are not empty.
+static int lcMcpCountLines(const char* Text, int Size)
+{
+	int Count = 0;
+	bool Empty = true;
+
+	for (int Index = 0; Index < Size; Index++)
+	{
+		if (Text[Index] == '\n')
+			Empty = true;
+		else if (Empty && !isspace(static_cast<unsigned char>(Text[Index])))
+		{
+			Empty = false;
+			Count++;
+		}
+	}
+
+	return Count;
+}
+
 // Finds the models in a file, like Project::LoadLDrawDocument().
 static std::vector<lcMcpDocumentModel> lcMcpSplitDocument(const QByteArray& Document, const QString& FileName, QStringList& Warnings)
 {
@@ -435,8 +455,15 @@ static std::vector<lcMcpDocumentModel> lcMcpSplitDocument(const QByteArray& Docu
 		Begin = End;
 	}
 
-	// A file with a single model doesn't need a name for it.
-	if (Models.empty())
+	// A file with a single model doesn't need a name for it, but otherwise nothing says which model these lines are in.
+	if (!Models.empty())
+	{
+		const int LineCount = lcMcpCountLines(Document.constData(), FirstBlockEnd);
+
+		if (LineCount)
+			Warnings.append(QString::fromLatin1("%1 lines before the first model were not imported.").arg(LineCount));
+	}
+	else
 		Models.push_back({ FileName, 0, FirstBlockEnd == -1 ? static_cast<int>(Document.size()) : FirstBlockEnd });
 
 	if (!EmbeddedData.isEmpty())

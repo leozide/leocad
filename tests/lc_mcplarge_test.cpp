@@ -161,7 +161,8 @@ void lcMcpLargeTests::McpImportModels()
 	QCOMPARE(Data["pieces"].toInt(), 6);
 	QCOMPARE(Data["missing_parts"].toArray(), QJsonArray{ "nothing.dat" });
 	QCOMPARE(Data["unknown_models"].toArray(), QJsonArray());
-	QCOMPARE(Data["warnings"].toArray().size(), 3);
+	QCOMPARE(Data["warnings"].toArray().size(), 4);
+	QVERIFY(Result.Text.contains("1 lines before the first model were not imported."));
 	QVERIFY(Result.Text.contains("picture.png"));
 	QVERIFY(Result.Text.contains("only the first model with each of these names was imported: WALL 1.LDR"));
 

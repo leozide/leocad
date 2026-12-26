@@ -190,7 +190,7 @@ lcMcpCommands::lcMcpCommands()
 
 	mCommands.push_back(lcMcpCommand{ "import_models", "Import models",
 		"Add all models of an LDraw file (.ldr, .mpd or .dat) to the open project. Fails without a change if one of them already exists, unless replace is true. "
-		"Accepts the same lines as put_model and has no limit for the size, so use it for models that are too large for a message. Doesn't change the active model and doesn't place the models: add them to another model with edit_model or put_model. Can't be undone.",
+		"Accepts the same lines as put_model in files of up to 2 GB, so use it for models that are too large for a message. Doesn't change the active model and doesn't place the models: add them to another model with edit_model or put_model. Can't be undone.",
 		lcMcpMakeSchema(QJsonObject{
 			{ "path", Describe(PathProperty, "Absolute path of the file.") },
 			{ "replace", Describe(BooleanProperty, "Must be true to replace the contents of models that already exist. Default: false.") }

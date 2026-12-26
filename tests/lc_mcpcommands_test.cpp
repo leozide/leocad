@@ -2012,7 +2012,7 @@ void lcMcpCommandsTests::McpNoWindow()
 		Count++;
 	}
 
-	QCOMPARE(Count, 16);
+	QCOMPARE(Count, 17);
 }
 
 void lcMcpCommandsTests::McpInstructionsExample()

@@ -297,6 +297,7 @@ SOURCES += \
 	common/lc_shortcuts.cpp \
 	common/lc_spinnerwidget.cpp \
 	common/lc_stepsuggestion.cpp \
+	common/lc_stepsuggestiondialog.cpp \
 	common/lc_string.cpp \
 	common/lc_stringcache.cpp \
 	common/lc_studioimport.cpp \
@@ -411,6 +412,7 @@ HEADERS += \
 	common/lc_shortcuts.h \
 	common/lc_spinnerwidget.h \
 	common/lc_stepsuggestion.h \
+	common/lc_stepsuggestiondialog.h \
 	common/lc_string.h \
 	common/lc_stringcache.h \
 	common/lc_studioimport.h \
@@ -447,6 +449,7 @@ FORMS += \
 	common/lc_minifigdialog.ui \
 	common/lc_bricklinkdialog.ui \
 	common/lc_mirrordialog.ui \
+	common/lc_stepsuggestiondialog.ui \
 	common/lc_partsetsdialog.ui \
 	common/lc_modellistdialog.ui \
 	common/lc_pagesetupdialog.ui \

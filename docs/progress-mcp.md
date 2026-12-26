@@ -15,7 +15,7 @@ under a virtual display. Windows, macOS and Qt 5.9 have never been built.
 | Renderer for large models | done, reviewed, fixed |
 | Phase 3, package A: building aids | done, reviewed, fixed |
 | Phase 3, package B: exchange and parts | done as far as it needs no data of Rebrickable (commits 1 to 11 of the design); not reviewed yet |
-| Phase 3, package C: instruction maker | stage 1 (steps) in progress: bugs fixed; automatic steps and data per step to do; then stage 2 (pages, PDF) |
+| Phase 3, package C: instruction maker | stage 1 (steps) in progress: bugs fixed, automatic steps done; data per step to do; then stage 2 (pages, PDF) |
 | Phase 3, package D: render and part designer | not started |
 
 Last full test run (`ROTSTEP`): unit 246 passed; integration 981 offscreen (71 skipped) and 1045 native (7 skipped, they need
@@ -187,3 +187,25 @@ Bugs first, each with tests that failed before:
 - **Hidden cameras** (d6944eee) were lost on saving because of a missing space. Files that have it are read now.
 - **`ROTSTEP`** ends a step like `STEP`. **Files with this line show more steps than before.** The line is saved as it is,
   and its rotation isn't used: there was no way to check the meaning of the angles.
+
+**Automatic steps** (a77b9ca8 and "Suggest the building steps of a model"): *Piece > Suggest Steps...* shows a first draft before it changes anything, over MCP it's
+`suggest_steps`. One undo step.
+
+- Compared with the steps of the authors, for the files that have some (limit 8 pieces, only models with 5 pieces or more). "Same order" is the share of pairs of pieces from different steps that come in the same
+  order, "same steps" how well the groups match (F1), "below" are pieces that go below or into something that is already there, "held by nothing" the ones in the air.
+
+| File, pieces | Steps: author, LeoCAD | Same order | Same steps | Below: author, LeoCAD | Held by nothing: author, LeoCAD |
+|---|---|---|---|---|---|
+| 03, 205 | 4, 37 | 0.72 | 0.10 | 6, 6 | 5, 7 |
+| 05, 471 | 85, 91 | 0.84 | 0.52 | 45, 10 | 11, 5 |
+| 06, 28 | 13, 5 | 0.99 | 0.58 | 0, 0 | 0, 0 |
+| 07, 221 | 11, 49 | (9 pieces) | (9 pieces) | 1, 34 | 0, 0 |
+| 09, 148 | 13, 23 | 0.77 | 0.40 | 18, 15 | 1, 0 |
+| 11, 224 | 25, 36 | 0.67 (41 pieces) | 0.34 | 15, 0 | 1, 0 |
+| 12, 612 | 106, 114 | 0.88 | 0.31 | 59, 58 | 46, 9 |
+| 15, 116 | 43, 19 | 0.64 | 0.42 | 23, 1 | 4, 0 |
+
+- For the five files of the design (05, 06, 09, 12, 15) 84 pieces go below something, the prototype had 97. 37 of the 84 hang on the piece above, so there is hardly another way. The others are avoidable in part.
+- Looked at six steps in a row of three models: a person could build them. Weak: tall thin parts and tools stand early and are in the way, and some steps add pieces that can't be seen from the front.
+- Size: walls of 98,000 bricks 3 s, 196,000 bricks 13 s, 196,000 bricks in random places 37 s. 1 million pieces in one model needed more than 2 minutes, so more than 200,000 are refused. The file with 95,549 parts has them in
+  submodels, 0.1 s for the largest one with 4,651 pieces.

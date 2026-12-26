@@ -312,6 +312,20 @@ lcMcpCommands::lcMcpCommands()
 		}),
 		true, false, &lcMcpCommands::RemoveStep });
 
+	mCommands.push_back(lcMcpCommand{ "suggest_steps", "Suggest steps",
+		"Sort the pieces of one model into building steps from the bottom to the top, with connected and equal pieces together. Changes nothing unless apply is true. "
+		"A submodel is one piece here, so call it for each submodel that needs steps. It's a first draft: blocked are the pieces that are placed below or into others that are already there, floating the ones that nothing holds in their step. "
+		"Look at the steps with get_snapshot and move pieces with op set of edit_model.",
+		lcMcpMakeSchema(QJsonObject{
+			{ "model", ModelProperty },
+			{ "max_per_step", QJsonObject{ { "type", "integer" }, { "minimum", 1 }, { "maximum", 100 }, { "description", "Largest number of pieces in a step. Default: 8." } } },
+			{ "use_connections", QJsonObject{ { "type", "boolean" }, { "description", "Only add pieces that are connected to others that are already there, and build groups that aren't connected one after the other. If false, pieces are only sorted by height. Default: true." } } },
+			{ "apply", QJsonObject{ { "type", "boolean" }, { "description", "Put the pieces into these steps, as one undo step. Replaces all steps of the model. Default: false." } } },
+			{ "first_step", Describe(StepProperty, "First step to list the pieces of. Default: 1.") },
+			{ "limit", QJsonObject{ { "type", "integer" }, { "minimum", 0 }, { "maximum", LC_MCP_STEPS_MAX_LIMIT }, { "description", QString::fromLatin1("Maximum number of steps to list. Default: %1.").arg(LC_MCP_STEPS_DEFAULT_LIMIT) } } }
+		}),
+		true, false, &lcMcpCommands::SuggestSteps });
+
 	mCommands.push_back(lcMcpCommand{ "undo", "Undo",
 		"Undo the last change to a model, no matter if it was made by a tool or by the user. Each model has its own history, which includes changes of the selection.",
 		lcMcpMakeSchema(QJsonObject{
@@ -349,6 +363,9 @@ QString lcMcpCommands::GetInstructions()
 		"\n"
 		"Models of more than a few hundred pieces: write the LDraw text yourself and send it with put_model, one submodel per call, with the submodels before the models that use them. "
 		"Repeat a part of the design by placing the same submodel several times. If you can write files, import_models reads any number of models from one.\n"
+		"\n"
+		"Building instructions: use submodels for the parts of a model that are built on their own. If a model has no steps, call suggest_steps for it and for its submodels, with apply once the result looks right, "
+		"then look at some steps with get_snapshot and correct them with op set of edit_model.\n"
 		"\n"
 		"The user can work on the project at the same time. If a tool reports that LeoCAD is busy, wait a moment and try again. Never discard unsaved changes or overwrite a file unless the user agreed to it.\n"
 		"\n"

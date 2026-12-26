@@ -3,6 +3,8 @@
 #include "lc_mcphelpers.h"
 #include "lc_application.h"
 #include "lc_model.h"
+#include "lc_piecedata.h"
+#include "lc_stepsuggestion.h"
 #include "piece.h"
 #include "project.h"
 
@@ -80,6 +82,150 @@ lcMcpToolResult lcMcpCommands::RemoveStep(const QJsonObject& Arguments)
 	lcMcpModelChanged(Model);
 
 	return lcMcpMakeStepResult(QString::fromLatin1("Removed step %1.").arg(Step), Model);
+}
+
+static QJsonArray lcMcpGetPieceIds(const std::vector<double>& Ids, const std::vector<uint32_t>& Pieces, QString& Text)
+{
+	QJsonArray Array;
+	QStringList List;
+
+	for (size_t Index = 0; Index < Pieces.size() && Index < static_cast<size_t>(LC_MCP_STEPS_MAX_NOTES); Index++)
+	{
+		Array.append(Ids[Pieces[Index]]);
+		List.append(QString::number(Ids[Pieces[Index]], 'f', 0));
+	}
+
+	if (Pieces.size() > static_cast<size_t>(LC_MCP_STEPS_MAX_NOTES))
+		List.append(QLatin1String("..."));
+
+	Text += List.isEmpty() ? QLatin1String("none") : List.join(QLatin1Char(' '));
+	Text += QLatin1Char('\n');
+
+	return Array;
+}
+
+static double lcMcpCountFilledSteps(const lcStepReport& Report)
+{
+	return static_cast<double>(std::count_if(Report.StepSizes.begin(), Report.StepSizes.end(), [](size_t Size) { return Size != 0; }));
+}
+
+lcMcpToolResult lcMcpCommands::SuggestSteps(const QJsonObject& Arguments)
+{
+	const lcResult<lcModel*> ModelResult = GetModelArgument(Arguments);
+
+	if (!ModelResult)
+		return lcMcpToolResult::Error(ModelResult.error());
+
+	lcModel* const Model = ModelResult.value();
+	const bool Apply = Arguments.value(QLatin1String("apply")).toBool();
+	const size_t FirstStep = static_cast<size_t>(Arguments.value(QLatin1String("first_step")).toDouble(1));
+	const size_t Limit = static_cast<size_t>(Arguments.value(QLatin1String("limit")).toInt(LC_MCP_STEPS_DEFAULT_LIMIT));
+	lcStepSuggestionOptions Options;
+
+	Options.MaxPieces = static_cast<size_t>(Arguments.value(QLatin1String("max_per_step")).toInt(static_cast<int>(Options.MaxPieces)));
+	Options.UseConnections = Arguments.value(QLatin1String("use_connections")).toBool(Options.UseConnections);
+
+	const lcResult<std::unique_ptr<lcStepSuggestion>> Suggestion = lcStepSuggestion::Create(Model, Options);
+
+	if (!Suggestion)
+		return lcMcpToolResult::Error(Suggestion.error());
+
+	const std::vector<lcStep>& Steps = Suggestion.value()->GetSteps();
+	const lcStepReport& Report = Suggestion.value()->GetReport();
+	const lcStepReport& Previous = Suggestion.value()->GetPreviousReport();
+	const size_t StepCount = Report.StepSizes.size();
+
+	// Applying the steps changes the order of the pieces.
+	std::vector<double> Ids;
+	std::set<const lcModel*> Submodels;
+
+	for (const std::unique_ptr<lcPiece>& Piece : Model->GetPieces())
+	{
+		Ids.push_back(static_cast<double>(static_cast<uint32_t>(Piece->GetId())));
+
+		if (Piece->mPieceData->IsModel())
+			Submodels.insert(Piece->mPieceData->GetModel());
+	}
+
+	if (FirstStep > StepCount)
+		return lcMcpToolResult::Error(QString::fromLatin1("There is no step %1, the suggestion has %2 steps.").arg(QString::number(FirstStep), QString::number(StepCount)));
+
+	const bool Changed = Apply && Model->SetSuggestedStepsAction(Steps);
+
+	if (Changed)
+		lcMcpModelChanged(Model);
+
+	QString Text = QString::fromLatin1("Model: %1\n%2\nSteps with pieces: %3, before: %4\n").arg(Model->GetFileName(),
+		Changed ? QLatin1String("The pieces were put into the suggested steps.") : Apply ? QLatin1String("The model already has the suggested steps.") : QLatin1String("Nothing was changed, use apply to put the pieces into these steps."),
+		QString::number(StepCount), QString::number(lcMcpCountFilledSteps(Previous), 'f', 0));
+
+	Text += QString::fromLatin1("Pieces that are placed below or into others that are already there: %1 (before: %2), %3 of them hang on these: ").arg(QString::number(Report.Blocked.size()), QString::number(Previous.Blocked.size()), QString::number(Report.HangingCount));
+	const QJsonArray Blocked = lcMcpGetPieceIds(Ids, Report.Blocked, Text);
+	Text += QString::fromLatin1("Pieces that nothing holds in their step: %1 (before: %2): ").arg(QString::number(Report.Floating.size()), QString::number(Previous.Floating.size()));
+	const QJsonArray Floating = lcMcpGetPieceIds(Ids, Report.Floating, Text);
+
+	std::vector<QJsonArray> StepIds(FirstStep <= StepCount ? std::min(Limit, StepCount - FirstStep + 1) : 0);
+
+	for (size_t PieceIndex = 0; PieceIndex < Steps.size(); PieceIndex++)
+		if (Steps[PieceIndex] >= FirstStep && Steps[PieceIndex] - FirstStep < StepIds.size())
+			StepIds[Steps[PieceIndex] - FirstStep].append(Ids[PieceIndex]);
+
+	QJsonArray StepArray;
+
+	for (size_t Index = 0; Index < StepIds.size(); Index++)
+	{
+		QStringList List;
+
+		for (const QJsonValue& Id : StepIds[Index])
+			List.append(QString::number(Id.toDouble(), 'f', 0));
+
+		Text += QString::fromLatin1("Step %1: %2\n").arg(QString::number(FirstStep + Index), List.join(QLatin1Char(' ')));
+		StepArray.append(QJsonObject{ { "step", static_cast<double>(FirstStep + Index) }, { "pieces", StepIds[Index] } });
+	}
+
+	QStringList SubmodelNames;
+
+	for (const lcModel* const Submodel : Submodels)
+		if (!Submodel->IsInlinePart() && Submodel->GetPieces().size() > Options.MaxPieces && Submodel->GetPieces().back()->GetStepShow() == 1)
+			SubmodelNames.append(Submodel->GetFileName());
+
+	SubmodelNames.sort();
+
+	QStringList Warnings;
+
+	if (!SubmodelNames.isEmpty())
+	{
+		SubmodelNames = SubmodelNames.mid(0, LC_MCP_STEPS_MAX_NOTES);
+		Warnings.append(QString::fromLatin1("these submodels have all of their pieces in one step, call suggest_steps for them: %1").arg(SubmodelNames.join(QLatin1String(", "))));
+	}
+
+	if (Suggestion.value()->GetUncheckedCount())
+		Warnings.append(QString::fromLatin1("the connections of %1 pieces aren't known, so they count as held by the pieces that they touch").arg(Suggestion.value()->GetUncheckedCount()));
+
+	QJsonObject Data{
+		{ "model", Model->GetFileName() },
+		{ "applied", Changed },
+		{ "step_count", static_cast<double>(StepCount) },
+		{ "steps", StepArray },
+		{ "blocked", Blocked },
+		{ "blocked_count", static_cast<double>(Report.Blocked.size()) },
+		{ "hanging_count", static_cast<double>(Report.HangingCount) },
+		{ "floating", Floating },
+		{ "floating_count", static_cast<double>(Report.Floating.size()) },
+		{ "unchecked", static_cast<double>(Suggestion.value()->GetUncheckedCount()) },
+		{ "before", QJsonObject{ { "step_count", lcMcpCountFilledSteps(Previous) }, { "blocked_count", static_cast<double>(Previous.Blocked.size()) }, { "floating_count", static_cast<double>(Previous.Floating.size()) } } },
+		{ "submodels_without_steps", QJsonArray::fromStringList(SubmodelNames) }
+	};
+
+	if (FirstStep + StepIds.size() <= StepCount)
+	{
+		Data.insert(QLatin1String("next_step"), static_cast<double>(FirstStep + StepIds.size()));
+		Text += QString::fromLatin1("There are more steps, use first_step %1 to list them.\n").arg(FirstStep + StepIds.size());
+	}
+
+	lcMcpAddWarnings(Warnings, Text, Data);
+
+	return lcMcpToolResult::Success(Text, Data);
 }
 
 static QStringList lcMcpGetUnrestoredWarnings(const QStringList& Submodels)

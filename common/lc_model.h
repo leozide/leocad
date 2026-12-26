@@ -407,6 +407,9 @@ public:
 	void ShowSelectedPiecesLater();
 	void InsertStepAndMoveSelectedPieces(lcStep Step);
 	void SetPieceSteps(const std::vector<std::pair<lcPiece*, lcStep>>& PieceSteps);
+
+	// Replaces all steps with the ones of a lcStepSuggestion, which has one for each piece in the order of the model, and shows the last step. Returns false if the model already has these steps.
+	bool SetSuggestedStepsAction(const std::vector<lcStep>& Steps);
 	void RenamePieces(const std::vector<lcModelPieceRename>& Renames);
 
 	void SetPOVRayIncludeFiles(const QString& HeaderIncludeFile, const QString& FooterIncludeFile)
@@ -600,6 +603,7 @@ public:
 	void ShowPropertiesDialog();
 	void ShowArrayDialog();
 	void ShowMirrorDialog();
+	void ShowSuggestStepsDialog();
 	void ShowPartSetsDialog();
 	void ShowMinifigDialog();
 	void UpdateInterface();

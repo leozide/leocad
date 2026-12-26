@@ -97,6 +97,7 @@ protected:
 	lcMcpToolResult SetStep(const QJsonObject& Arguments);
 	lcMcpToolResult InsertStep(const QJsonObject& Arguments);
 	lcMcpToolResult RemoveStep(const QJsonObject& Arguments);
+	lcMcpToolResult SuggestSteps(const QJsonObject& Arguments);
 	lcMcpToolResult Undo(const QJsonObject& Arguments);
 	lcMcpToolResult Redo(const QJsonObject& Arguments);
 

@@ -334,6 +334,261 @@ void lcStepSuggestionTests::SuggestStepsLarge()
 	QCOMPARE(Result.value()->GetUncheckedCount(), size_t(0));
 }
 
+static QString lcGetModelSteps(const lcModel* Model)
+{
+	QStringList Steps;
+
+	for (const std::unique_ptr<lcPiece>& Piece : Model->GetPieces())
+		Steps.append(QString("%1:%2").arg(QString::number(Piece->GetColorCode()), QString::number(Piece->GetStepShow())));
+
+	return Steps.join(' ');
+}
+
+static QByteArray lcGetSuggestModelText(const lcModel* Model)
+{
+	QByteArray Text;
+	QTextStream Stream(&Text, QIODevice::WriteOnly);
+	Model->SaveLDraw(Stream, false, 0, lcModelSaveMode::Document);
+
+	return Text;
+}
+
+// The table of SuggestStepsHanging with other steps.
+static QByteArray lcMakeTable()
+{
+	return lcSuggestLine(4, "3001.dat", 0, -48, 0) + "0 STEP\n0 // comment\n" + lcSuggestLine(1, "3005.dat", -30, -24, -10) + "0 STEP\n" + lcSuggestLine(2, "3005.dat", 30, -24, -10) + "0 STEP\n" + lcSuggestLine(3, "3024.dat", 10, -24, 10) + "0 STEP\n";
+}
+
+void lcStepSuggestionTests::SuggestStepsApply()
+{
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load("0 FILE main.ldr\n0 main\n" + lcMakeTable()));
+
+	lcModel* const Model = Test.GetModel();
+	const QByteArray Before = lcGetSuggestModelText(Model);
+	std::map<lcObjectId, lcMatrix44> Positions;
+
+	for (const std::unique_ptr<lcPiece>& Piece : Model->GetPieces())
+		Positions[Piece->GetId()] = Piece->mModelWorld;
+
+	Model->SetCurrentStep(2);
+	QVERIFY(!Model->SetSuggestedStepsAction({ 1, 2 }));
+	QVERIFY(!Model->SetSuggestedStepsAction({ 1, 2, 3, 4 }));
+	QVERIFY(!Model->CanUndo());
+
+	QVERIFY(Model->SetSuggestedStepsAction({ 2, 1, 1, 3 }));
+	QCOMPARE(lcGetModelSteps(Model), QString("1:1 2:1 4:2 3:3"));
+	QCOMPARE(Model->GetCurrentStep(), lcStep(3));
+	QCOMPARE(Model->GetUndoDescription(), QString("Suggest Steps"));
+
+	for (const std::unique_ptr<lcPiece>& Piece : Model->GetPieces())
+		QVERIFY(Positions.at(Piece->GetId()) == Piece->mModelWorld);
+
+	// Three steps, the empty one at the end of the file, and the comment.
+	const QByteArray After = lcGetSuggestModelText(Model);
+	QCOMPARE(After.count("0 STEP"), 3);
+	QCOMPARE(After.count("0 // comment"), 1);
+
+	Model->UndoAction();
+	QVERIFY(!Model->CanUndo());
+	QCOMPARE(lcGetSuggestModelText(Model), Before);
+
+	Model->RedoAction();
+	QCOMPARE(lcGetSuggestModelText(Model), After);
+}
+
+// Runs the menu command and calls a function for the dialog that it opens.
+static void lcTriggerSuggestSteps(lcMainWindow* Window, const std::function<void(QDialog*)>& Function, int& DialogCount)
+{
+	QTimer Timer;
+	QPointer<QDialog> LastDialog;
+
+	DialogCount = 0;
+	QObject::connect(&Timer, &QTimer::timeout, [&Function, &DialogCount, &LastDialog]()
+	{
+		QDialog* const Dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+
+		if (!Dialog || Dialog == LastDialog)
+			return;
+
+		LastDialog = Dialog;
+		DialogCount++;
+		QTimer::singleShot(0, Dialog, [Dialog, &Function]()
+		{
+			Function(Dialog);
+
+			// A check that failed leaves it open.
+			if (Dialog->isVisible())
+				Dialog->reject();
+		});
+	});
+
+	Timer.start(20);
+	Window->mActions[LC_PIECE_SUGGEST_STEPS]->trigger();
+}
+
+void lcStepSuggestionTests::SuggestStepsDialog()
+{
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load("0 FILE main.ldr\n0 main\n" + lcMakeTable()));
+
+	lcModel* const Model = Test.GetModel();
+	const QString Before = lcGetModelSteps(Model);
+	int DialogCount = 0;
+
+	QVERIFY(Test.Window->mActions[LC_PIECE_SUGGEST_STEPS]->isEnabled());
+
+	lcTriggerSuggestSteps(Test.Window.get(), [](QDialog* Dialog)
+	{
+		QSpinBox* const MaxPieces = Dialog->findChild<QSpinBox*>("maxPieces");
+		QTreeWidget* const Steps = Dialog->findChild<QTreeWidget*>("steps");
+		QLabel* const Report = Dialog->findChild<QLabel*>("report");
+
+		QCOMPARE(MaxPieces->value(), 8);
+		MaxPieces->setValue(1);
+		QCOMPARE(Steps->topLevelItemCount(), 4);
+		QCOMPARE(Steps->topLevelItem(3)->text(1), QString("1"));
+		QVERIFY2(Steps->topLevelItem(3)->text(2).startsWith("1x Dark Turquoise"), qPrintable(Steps->topLevelItem(3)->text(2)));
+		QVERIFY(!Steps->topLevelItem(3)->text(3).isEmpty());
+		QVERIFY(Steps->topLevelItem(2)->text(3).isEmpty());
+		QVERIFY2(Report->text().startsWith("4 pieces in 4 steps."), qPrintable(Report->text()));
+		QVERIFY2(Report->text().contains("1 pieces go below"), qPrintable(Report->text()));
+
+		Dialog->findChild<QCheckBox*>("useConnections")->setChecked(false);
+		QVERIFY2(Report->text().contains("1 pieces aren't held"), qPrintable(Report->text()));
+		Dialog->findChild<QCheckBox*>("useConnections")->setChecked(true);
+
+		MaxPieces->setValue(2);
+		QCOMPARE(Steps->topLevelItemCount(), 2);
+		Dialog->reject();
+	}, DialogCount);
+	QCOMPARE(DialogCount, 1);
+	QCOMPARE(lcGetModelSteps(Model), Before);
+	QVERIFY(!Model->CanUndo());
+
+	// The last options are used again.
+	lcTriggerSuggestSteps(Test.Window.get(), [](QDialog* Dialog)
+	{
+		QCOMPARE(Dialog->findChild<QSpinBox*>("maxPieces")->value(), 2);
+		Dialog->accept();
+	}, DialogCount);
+	QCOMPARE(DialogCount, 1);
+	QVERIFY(lcGetModelSteps(Model) != Before);
+	Model->UndoAction();
+	QCOMPARE(lcGetModelSteps(Model), Before);
+	QVERIFY(!Model->CanUndo());
+
+	// The other tests get the defaults.
+	lcTriggerSuggestSteps(Test.Window.get(), [](QDialog* Dialog)
+	{
+		Dialog->findChild<QSpinBox*>("maxPieces")->setValue(8);
+		Dialog->reject();
+	}, DialogCount);
+
+	// A message instead of the dialog if there can't be a suggestion.
+	Model->GetPieces()[0]->SetStepHide(9);
+	lcTriggerSuggestSteps(Test.Window.get(), [](QDialog* Dialog)
+	{
+		QMessageBox* const Message = qobject_cast<QMessageBox*>(Dialog);
+
+		QVERIFY(Message);
+		QVERIFY2(Message->text().contains("removed in a later step"), qPrintable(Message->text()));
+		Dialog->accept();
+	}, DialogCount);
+	QCOMPARE(DialogCount, 1);
+	QCOMPARE(lcGetModelSteps(Model), Before);
+}
+
+void lcStepSuggestionTests::McpSuggestSteps()
+{
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load("0 FILE main.ldr\n0 main\n" + lcMakeTable() + lcSuggestLine(16, "wall.ldr", 200, -24, 0) + "0 FILE wall.ldr\n0 wall\n" + lcSuggestLine(1, "3001.dat", 0, -48, 0) + lcSuggestLine(2, "3001.dat", 0, -24, 0) + lcSuggestLine(3, "3001.dat", 0, 0, 0)));
+
+	lcModel* const Model = Test.GetModel();
+	const QByteArray Before = lcGetSuggestModelText(Model);
+	const QJsonArray Ids = Test.GetIds();
+
+	const lcMcpToolResult Suggestion = Test.Call("suggest_steps", { { "max_per_step", 1 } });
+	QVERIFY2(Suggestion.Ok, qPrintable(Suggestion.Text));
+
+	const QJsonObject Data = Suggestion.Data.toObject();
+	QCOMPARE(Data["model"].toString(), QString("main.ldr"));
+	QVERIFY(!Data["applied"].toBool());
+	QCOMPARE(Data["step_count"].toInt(), 5);
+	QCOMPARE(Data["steps"].toArray().size(), 5);
+	QCOMPARE(Data["steps"].toArray()[0].toObject()["step"].toInt(), 1);
+	QCOMPARE(Data["blocked"].toArray(), QJsonArray({ Ids[3] }));
+	QCOMPARE(Data["hanging_count"].toInt(), 1);
+	QCOMPARE(Data["floating"].toArray(), QJsonArray());
+	QCOMPARE(Data["before"].toObject()["step_count"].toInt(), 5);
+	QCOMPARE(Data["submodels_without_steps"].toArray(), QJsonArray({ "wall.ldr" }));
+	QVERIFY(Suggestion.Text.contains("Nothing was changed"));
+	QCOMPARE(lcGetSuggestModelText(Model), Before);
+	QVERIFY(!Model->CanUndo());
+
+	const lcMcpToolResult Applied = Test.Call("suggest_steps", { { "max_per_step", 1 }, { "apply", true } });
+	QVERIFY2(Applied.Ok, qPrintable(Applied.Text));
+	QVERIFY(Applied.Data.toObject()["applied"].toBool());
+	QCOMPARE(Applied.Data.toObject()["steps"], Data["steps"]);
+
+	for (const QJsonValue Piece : Test.GetPieces())
+		QVERIFY(Data["steps"].toArray()[Piece.toObject()["step"].toInt() - 1].toObject()["pieces"].toArray().contains(Piece.toObject()["id"]));
+
+	// Nothing changes the second time.
+	const lcMcpToolResult Again = Test.Call("suggest_steps", { { "max_per_step", 1 }, { "apply", true } });
+	QVERIFY(Again.Ok);
+	QVERIFY(!Again.Data.toObject()["applied"].toBool());
+
+	MCP_VERIFY(Test.Call("undo"));
+	QCOMPARE(lcGetSuggestModelText(Model), Before);
+	QVERIFY(!Model->CanUndo());
+
+	// The submodel isn't the active one.
+	MCP_VERIFY(Test.Call("suggest_steps", { { "model", "wall.ldr" }, { "max_per_step", 1 }, { "apply", true } }));
+	QCOMPARE(Test.GetModel(), Model);
+	QCOMPARE(lcGetModelSteps(gApplication->mProject->GetModels()[1].get()), QString("3:1 2:2 1:3"));
+	MCP_VERIFY(Test.Call("undo", { { "model", "wall.ldr" } }));
+	QCOMPARE(lcGetModelSteps(gApplication->mProject->GetModels()[1].get()), QString("1:1 2:1 3:1"));
+
+	MCP_ERROR(Test.Call("suggest_steps", { { "max_per_step", 0 } }), "max_per_step");
+	MCP_ERROR(Test.Call("suggest_steps", { { "model", "other.ldr" } }), "other.ldr");
+	MCP_ERROR(Test.Call("suggest_steps", { { "max_per_step", 1 }, { "first_step", 6 }, { "apply", true } }), "the suggestion has 5 steps");
+	QCOMPARE(lcGetSuggestModelText(Model), Before);
+}
+
+void lcStepSuggestionTests::McpSuggestStepsPages()
+{
+	QByteArray Tower;
+
+	for (int Index = 0; Index < 7; Index++)
+		Tower += lcSuggestLine(4, "3001.dat", 0, -Index * 24, 0);
+
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load("0 FILE main.ldr\n0 main\n" + Tower));
+
+	QJsonArray Steps;
+	int FirstStep = 1;
+
+	for (int Page = 0; Page < 3; Page++)
+	{
+		const lcMcpToolResult Result = Test.Call("suggest_steps", { { "max_per_step", 1 }, { "limit", 3 }, { "first_step", FirstStep } });
+		QVERIFY2(Result.Ok, qPrintable(Result.Text));
+
+		for (const QJsonValue Step : Result.Data.toObject()["steps"].toArray())
+			Steps.append(Step.toObject()["pieces"].toArray()[0]);
+
+		FirstStep = Result.Data.toObject()["next_step"].toInt(0);
+		QCOMPARE(FirstStep, Page == 2 ? 0 : Page * 3 + 4);
+	}
+
+	QCOMPARE(Steps, Test.GetIds());
+
+	const lcMcpToolResult Result = Test.Call("suggest_steps", { { "max_per_step", 1 }, { "limit", 0 } });
+	QCOMPARE(Result.Data.toObject()["steps"].toArray(), QJsonArray());
+	QCOMPARE(Result.Data.toObject()["step_count"].toInt(), 7);
+	QCOMPARE(Result.Data.toObject()["next_step"].toInt(), 1);
+}
+
 struct lcStepComparison
 {
 	double SameOrder = 0.0;

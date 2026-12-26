@@ -142,6 +142,7 @@ of a `library.bin` to `args`, or set the `LEOCAD_LIB` environment variable.
 | `set_step` | Show a building step. | view |
 | `insert_step` | Insert a building step. | model |
 | `remove_step` | Remove a building step, but not its pieces. | model |
+| `suggest_steps` | Sort the pieces of a model into building steps, and with `apply` put them there. | model |
 | `undo` | Undo the last change to a model. | model |
 | `redo` | Repeat a change that was undone. | model |
 
@@ -214,6 +215,19 @@ Names of submodels in Studio have no extension, so `.ldr` is added to them. `imp
 `find_sets` returns the numbers of sets that contain a part. They come from the notes in the parts library, which about half of its parts have: mostly printed ones,
 stickers and rare parts. **It doesn't know the sets of ordinary bricks**, and the numbers are never complete, so `complete` is always `false`, and
 a `total` of 0 only means that there are no notes. See [exchange.md](exchange.md#finding-sets-with-a-part).
+
+### Suggesting steps
+
+`suggest_steps` sorts the pieces of one model into building steps, and returns the ids in each step. **It only changes the model with `apply`**, then as one undo step that replaces all steps of
+the model. How it works, and what it can't do, is in [building-steps.md](building-steps.md#suggested-steps).
+
+- `max_per_step` is the largest number of pieces in a step, 8 by default. With `use_connections` set to `false` the pieces are only sorted by height.
+- `blocked` are pieces that are placed below or into others that are already there; `hanging_count` of them hang on these and have nothing below them, so they are pushed on from below. `floating` are pieces that nothing holds in
+  their step. Both list up to 200 ids, the counts include all of them. `before` has the same numbers for the steps that the model had.
+- A submodel is one piece of the model. `submodels_without_steps` lists the ones that have more pieces than `max_per_step` in a single step; call the tool for each of them.
+- Up to `limit` steps are listed, 100 by default, beginning with `first_step`. `next_step` is there if there are more. Use the same options for all pages.
+- **Limits**: 200,000 pieces in the model, 1 million parts with the ones in submodels, and one minute. Larger models are an error and nothing is changed. Pieces that are removed in a later step or have key frames are an error, too,
+  because new steps would change the animation.
 
 ### Checking a model
 

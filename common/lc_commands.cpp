@@ -1652,6 +1652,14 @@ const lcCommand gCommands[] =
 		QT_TRANSLATE_NOOP("WhatsThis", "<p><b>Mirror</b></p><p>Flip the selected pieces left to right, front to back, or upside down. Parts that have a left and a right version are replaced with the other one. Keep the original pieces to build the other half of a symmetric model.</p>"),
 		"Ctrl+M"
 	},
+	// LC_PIECE_SUGGEST_STEPS
+	{
+		QT_TRANSLATE_NOOP("Action", "Piece.SuggestSteps"),
+		QT_TRANSLATE_NOOP("Menu", "Suggest &Steps..."),
+		QT_TRANSLATE_NOOP("Status", "Sort the pieces of the model into building steps"),
+		QT_TRANSLATE_NOOP("WhatsThis", "<p><b>Suggest Steps</b></p><p>Sort the pieces of the model into building steps, from the bottom to the top. LeoCAD shows the steps first, and only changes the model if you apply them. Use it as a first draft for a model without steps.</p>"),
+		""
+	},
 	// LC_PIECE_FIND_SETS
 	{
 		QT_TRANSLATE_NOOP("Action", "Piece.FindSets"),

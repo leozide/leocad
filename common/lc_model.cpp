@@ -21,6 +21,7 @@
 #include "lc_minifigdialog.h"
 #include "lc_mirrordialog.h"
 #include "lc_partsetsdialog.h"
+#include "lc_stepsuggestiondialog.h"
 #include "lc_groupdialog.h"
 #include "lc_editgroupsdialog.h"
 #include "lc_qpropertiesdialog.h"
@@ -3956,6 +3957,51 @@ void lcModel::SetPieceSteps(const std::vector<std::pair<lcPiece*, lcStep>>& Piec
 	}
 }
 
+bool lcModel::SetSuggestedStepsAction(const std::vector<lcStep>& Steps)
+{
+	if (Steps.size() != mPieces.size())
+		return false;
+
+	BeginHistorySequence();
+	BeginEditHistory();
+
+	bool Modified = false;
+
+	mPieces.Modify([&Steps, &Modified](std::vector<std::unique_ptr<lcPiece>>& Pieces)
+	{
+		for (size_t PieceIndex = 0; PieceIndex < Steps.size(); PieceIndex++)
+		{
+			if (Pieces[PieceIndex]->GetStepShow() != Steps[PieceIndex])
+			{
+				Pieces[PieceIndex]->SetStepShow(Steps[PieceIndex]);
+				Modified = true;
+			}
+		}
+
+		std::stable_sort(Pieces.begin(), Pieces.end(), [](const std::unique_ptr<lcPiece>& First, const std::unique_ptr<lcPiece>& Second)
+		{
+			return First->GetStepShow() < Second->GetStepShow();
+		});
+	});
+
+	if (!Modified)
+	{
+		DiscardHistorySequence();
+		return false;
+	}
+
+	EndEditHistory();
+	EndHistorySequence(tr("Suggest Steps"));
+
+	// The step that was shown has other pieces now.
+	if (mActive)
+		SetCurrentStep(GetLastStep());
+	else
+		mCurrentStep = GetLastStep();
+
+	return true;
+}
+
 void lcModel::RenamePieces(const std::vector<lcModelPieceRename>& Renames)
 {
 	if (Renames.empty())
@@ -7036,6 +7082,14 @@ void lcModel::ShowMirrorDialog()
 	QGuiApplication::restoreOverrideCursor();
 
 	ShowMirrorResult(Result);
+}
+
+void lcModel::ShowSuggestStepsDialog()
+{
+	lcStepSuggestionDialog Dialog(gMainWindow, this);
+
+	if (Dialog.HasSteps() && Dialog.exec() == QDialog::Accepted)
+		SetSuggestedStepsAction(Dialog.GetSteps());
 }
 
 void lcModel::ShowPartSetsDialog()

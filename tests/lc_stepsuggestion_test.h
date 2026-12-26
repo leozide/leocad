@@ -22,5 +22,9 @@ private slots:
 	void SuggestStepsRandom();
 	void SuggestStepsErrors();
 	void SuggestStepsLarge();
+	void SuggestStepsApply();
+	void SuggestStepsDialog();
+	void McpSuggestSteps();
+	void McpSuggestStepsPages();
 	void SuggestStepsSamples();
 };

@@ -520,6 +520,103 @@ void lcExchangeTests::BrickLinkDialog()
 	QVERIFY(IsSelected({ 1, 2 }));
 }
 
+static bool lcOpenTestArchive(lcZipFile& Archive, const QByteArray& Data, quint64 MaxFiles = std::numeric_limits<quint64>::max())
+{
+	std::unique_ptr<lcMemFile> File = std::make_unique<lcMemFile>();
+
+	File->WriteBuffer(Data.constData(), Data.size());
+
+	return Archive.OpenRead(std::move(File), MaxFiles);
+}
+
+// The number of files in an archive is not used before it was checked.
+void lcExchangeTests::ZipFileCount()
+{
+	const auto MakeZip64 = [](quint64 Count, quint64 Size, quint64 Offset)
+	{
+		QByteArray Zip;
+		QDataStream Stream(&Zip, QIODevice::WriteOnly);
+
+		Stream.setByteOrder(QDataStream::LittleEndian);
+		Stream << quint64(0) << quint64(0); // The record can't be at the start of the file.
+		Stream << quint32(0x06064b50) << quint64(44) << quint16(45) << quint16(45) << quint32(0) << quint32(0) << Count << Count << Size << Offset;
+		Stream << quint32(0x07064b50) << quint32(0) << quint64(16) << quint32(0);
+		Stream << quint32(0x06054b50) << quint16(0) << quint16(0) << quint16(0xffff) << quint16(0xffff) << quint32(0xffffffff) << quint32(0xffffffff) << quint16(0);
+
+		return Zip;
+	};
+
+	for (const quint64 Count : { quint64(1), quint64(1) << 32, quint64(1) << 61, std::numeric_limits<quint64>::max() })
+	{
+		lcZipFile Archive;
+		QVERIFY(!lcOpenTestArchive(Archive, MakeZip64(Count, 0, 0)));
+		QCOMPARE(Archive.GetOpenError(), lcZipFileError::Damaged);
+	}
+
+	// The end of this directory is before its start.
+	lcZipFile Overflow;
+	QVERIFY(!lcOpenTestArchive(Overflow, MakeZip64(quint64(1) << 50, std::numeric_limits<quint64>::max() - 15, 16)));
+
+	const QByteArray Valid = lcCreateTestArchive(std::map<QByteArray, QByteArray>{ { "a", "1" }, { "b", "2" } });
+	QByteArray Wrong = Valid;
+	Wrong[Valid.size() - 14] = Wrong[Valid.size() - 12] = char(0xff);
+
+	lcZipFile Archive;
+	QVERIFY(lcOpenTestArchive(Archive, Valid, 2));
+	QCOMPARE(Archive.GetOpenError(), lcZipFileError::None);
+	QVERIFY(!lcOpenTestArchive(Archive, Valid, 1));
+	QCOMPARE(Archive.GetOpenError(), lcZipFileError::TooLarge);
+	QVERIFY(!lcOpenTestArchive(Archive, Wrong));
+	QCOMPARE(Archive.GetOpenError(), lcZipFileError::Damaged);
+	QVERIFY(!lcOpenTestArchive(Archive, "Not an archive"));
+	QCOMPARE(Archive.GetOpenError(), lcZipFileError::Damaged);
+}
+
+void lcExchangeTests::ZipFileCheck_data()
+{
+	QTest::addColumn<QByteArray>("Archive");
+	QTest::addColumn<int>("Error");
+	QTest::addColumn<bool>("Extracted");
+
+	const auto AddRow = [](const char* Name, const lcTestArchiveFile& File, lcZipFileError Error, bool Extracted)
+	{
+		QTest::newRow(Name) << lcCreateTestArchiveFiles(std::vector<lcTestArchiveFile>{ File }) << static_cast<int>(Error) << Extracted;
+	};
+
+	const QByteArray Data("some text, some text, some text");
+
+	AddRow("stored", { "a", Data }, lcZipFileError::None, true);
+	AddRow("deflated", { "a", Data, true }, lcZipFileError::None, true);
+	AddRow("empty", { "a", "" }, lcZipFileError::None, true);
+	AddRow("zeros", { "a", QByteArray(1000000, 0), true }, lcZipFileError::None, true); // Compressed as much as possible.
+	AddRow("encrypted stored", { "a", Data, false, 1 }, lcZipFileError::Encrypted, false);
+	AddRow("encrypted deflated", { "a", Data, true, 1 }, lcZipFileError::Encrypted, false);
+	AddRow("encrypted with AES", { "a", Data, false, 1, 99 }, lcZipFileError::Encrypted, false);
+	AddRow("LZMA", { "a", Data, false, 0, 14 }, lcZipFileError::Unsupported, false);
+	AddRow("claims 4 GB", { "a", Data, true, 0, std::nullopt, 0xfffffff0 }, lcZipFileError::Damaged, false);
+	AddRow("claims 4 GB stored", { "a", Data, false, 0, std::nullopt, 0xfffffff0 }, lcZipFileError::Damaged, false);
+	AddRow("above the limit", { "a", QByteArray(2000000, 0), true }, lcZipFileError::TooLarge, true);
+	AddRow("wrong checksum", { "a", Data, true, 0, std::nullopt, std::nullopt, 1 }, lcZipFileError::None, false);
+}
+
+void lcExchangeTests::ZipFileCheck()
+{
+	QFETCH(QByteArray, Archive);
+	QFETCH(int, Error);
+	QFETCH(bool, Extracted);
+
+	lcZipFile ZipFile;
+	lcMemFile File;
+
+	QVERIFY(lcOpenTestArchive(ZipFile, Archive));
+	QCOMPARE(static_cast<int>(ZipFile.CheckFile(0, 1000000)), Error);
+	QCOMPARE(ZipFile.ExtractFile(quint32(0), File), Extracted);
+
+	// A wrong size doesn't take any memory.
+	if (Error != static_cast<int>(lcZipFileError::None) && !Extracted)
+		QCOMPARE(static_cast<int>(File.GetLength()), 0);
+}
+
 static std::map<QByteArray, QByteArray> lcMakeSetsLibrary()
 {
 	std::map<QByteArray, QByteArray> Files = lcMakeExchangeLibrary();

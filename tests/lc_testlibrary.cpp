@@ -1,53 +1,66 @@
 #include "lc_global.h"
 #include "lc_testlibrary.h"
 
-QByteArray lcCreateTestArchive(const std::map<QByteArray, QByteArray>& Files)
+static quint32 lcGetTestCrc(const QByteArray& Data)
 {
-	struct Entry
-	{
-		QByteArray Name;
-		QByteArray Data;
-		quint32 Crc;
-		quint32 Offset;
-	};
+	quint32 Crc = 0xffffffff;
 
-	QByteArray Zip;
+	for (unsigned char Byte : Data)
+	{
+		Crc ^= Byte;
+
+		for (int Bit = 0; Bit < 8; Bit++)
+			Crc = (Crc >> 1) ^ (0xedb88320u & (0u - (Crc & 1u)));
+	}
+
+	return Crc ^ 0xffffffff;
+}
+
+QByteArray lcCreateTestArchiveFiles(const std::vector<lcTestArchiveFile>& Files)
+{
+	QByteArray Zip, Central;
 	QDataStream Stream(&Zip, QIODevice::WriteOnly);
+	QDataStream CentralStream(&Central, QIODevice::WriteOnly);
+
 	Stream.setByteOrder(QDataStream::LittleEndian);
-	std::vector<Entry> Entries;
+	CentralStream.setByteOrder(QDataStream::LittleEndian);
 
-	for (const auto& [Name, Data] : Files)
+	for (const lcTestArchiveFile& File : Files)
 	{
-		quint32 Crc = 0xffffffff;
-		for (unsigned char Byte : Data)
-		{
-			Crc ^= Byte;
-			for (int Bit = 0; Bit < 8; Bit++)
-				Crc = (Crc >> 1) ^ (0xedb88320u & (0u - (Crc & 1u)));
-		}
-		Crc ^= 0xffffffff;
-
+		// The size, the header and the checksum of Qt and zlib are not part of the compressed data.
+		const QByteArray Compressed = File.Deflated ? qCompress(File.Data).mid(6).chopped(4) : File.Data;
 		const quint32 Offset = static_cast<quint32>(Zip.size());
-		Stream << quint32(0x04034b50) << quint16(20) << quint16(0) << quint16(0) << quint32(0)
-			<< Crc << quint32(Data.size()) << quint32(Data.size()) << quint16(Name.size()) << quint16(0);
-		Stream.writeRawData(Name.constData(), Name.size());
-		Stream.writeRawData(Data.constData(), Data.size());
-		Entries.push_back({ Name, Data, Crc, Offset });
+		const quint32 Crc = File.Crc.value_or(lcGetTestCrc(File.Data));
+		const quint32 CompressedSize = static_cast<quint32>(Compressed.size());
+		const quint32 Size = File.Size.value_or(static_cast<quint32>(File.Data.size()));
+		const quint16 Method = File.Method.value_or(File.Deflated ? 8 : 0);
+		const quint16 NameSize = static_cast<quint16>(File.Name.size());
+
+		Stream << quint32(0x04034b50) << quint16(20) << File.Flags << Method << quint32(0) << Crc << CompressedSize << Size << NameSize << quint16(0);
+		Stream.writeRawData(File.Name.constData(), NameSize);
+		Stream.writeRawData(Compressed.constData(), Compressed.size());
+
+		CentralStream << quint32(0x02014b50) << quint16(0x0314) << quint16(20) << File.Flags << Method << quint32(0) << Crc << CompressedSize << Size << NameSize
+			<< quint16(0) << quint16(0) << quint16(0) << quint16(0) << (quint32(0100644) << 16) << Offset;
+		CentralStream.writeRawData(File.Name.constData(), NameSize);
 	}
 
 	const quint32 CentralOffset = static_cast<quint32>(Zip.size());
-	for (const Entry& Item : Entries)
-	{
-		Stream << quint32(0x02014b50) << quint16(0x0314) << quint16(20) << quint16(0) << quint16(0) << quint32(0)
-			<< Item.Crc << quint32(Item.Data.size()) << quint32(Item.Data.size()) << quint16(Item.Name.size())
-			<< quint16(0) << quint16(0) << quint16(0) << quint16(0) << (quint32(0100644) << 16) << Item.Offset;
-		Stream.writeRawData(Item.Name.constData(), Item.Name.size());
-	}
 
-	const quint32 CentralSize = static_cast<quint32>(Zip.size()) - CentralOffset;
-	Stream << quint32(0x06054b50) << quint16(0) << quint16(0) << quint16(Entries.size()) << quint16(Entries.size())
-		<< CentralSize << CentralOffset << quint16(0);
+	Stream.writeRawData(Central.constData(), Central.size());
+	Stream << quint32(0x06054b50) << quint16(0) << quint16(0) << quint16(Files.size()) << quint16(Files.size()) << quint32(Central.size()) << CentralOffset << quint16(0);
+
 	return Zip;
+}
+
+QByteArray lcCreateTestArchive(const std::map<QByteArray, QByteArray>& Files)
+{
+	std::vector<lcTestArchiveFile> ArchiveFiles;
+
+	for (const auto& [Name, Data] : Files)
+		ArchiveFiles.push_back(lcTestArchiveFile{ Name, Data });
+
+	return lcCreateTestArchiveFiles(ArchiveFiles);
 }
 
 lcTestLibrary::lcTestLibrary()

@@ -9,6 +9,20 @@
 // Returns a ZIP archive with uncompressed files.
 QByteArray lcCreateTestArchive(const std::map<QByteArray, QByteArray>& Files);
 
+// A file of an archive that can be different from what a program would write.
+struct lcTestArchiveFile
+{
+	QByteArray Name;
+	QByteArray Data;
+	bool Deflated = false;
+	quint16 Flags = 0;
+	std::optional<quint16> Method = std::nullopt;
+	std::optional<quint32> Size = std::nullopt;
+	std::optional<quint32> Crc = std::nullopt;
+};
+
+QByteArray lcCreateTestArchiveFiles(const std::vector<lcTestArchiveFile>& Files);
+
 // Replaces the library of the application with a folder of parts until it's destroyed.
 struct lcTestLibrary
 {

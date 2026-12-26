@@ -2199,8 +2199,11 @@ bool Project::ImportLDD(const QString& FileName)
 	if (!ZipFile.OpenRead(FileName))
 		return false;
 
+	constexpr quint64 MaxXMLSize = 256 * 1024 * 1024;
+	const std::optional<quint32> FileIndex = ZipFile.FindFileIndex("IMAGE100.LXFML");
 	lcMemFile XMLFile;
-	if (!ZipFile.ExtractFile("IMAGE100.LXFML", XMLFile))
+
+	if (!FileIndex || ZipFile.CheckFile(*FileIndex, MaxXMLSize) != lcZipFileError::None || !ZipFile.ExtractFile(*FileIndex, XMLFile))
 		return false;
 
 	QString ModelName = QFileInfo(FileName).completeBaseName();

@@ -24,6 +24,9 @@ private slots:
 	void BrickLinkToolsLimits();
 	void BrickLinkDialog();
 	void BrickLinkExportEmpty();
+	void ZipFileCount();
+	void ZipFileCheck_data();
+	void ZipFileCheck();
 	void FindSets();
 	void FindSetsDialog();
 	void BrickLinkExportError();

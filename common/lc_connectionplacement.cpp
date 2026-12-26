@@ -916,13 +916,18 @@ std::vector<lcMatrix44> lcConnectionPlacement::GetCorrections(const ConnectionPo
 		}
 	};
 
-	if (KeepsOrientation(*Moving.Connection) || KeepsOrientation(*Target.Connection))
-		AddTurns(lcMatrix33Identity(), false);
+	if (Request.Rotation)
+		Rotations.push_back(lcMul(lcMatrix33AffineInverse(lcMatrix33(Request.StartTransform)), *Request.Rotation));
+	else
+	{
+		if (KeepsOrientation(*Moving.Connection) || KeepsOrientation(*Target.Connection))
+			AddTurns(lcMatrix33Identity(), false);
 
-	AddTurns(lcConnectionSeating::GetStudAxisRotation(MovingFrame, Target.Direction), true);
+		AddTurns(lcConnectionSeating::GetStudAxisRotation(MovingFrame, Target.Direction), true);
 
-	if (!StudPair)
-		AddTurns(lcConnectionSeating::GetStudAxisRotation(MovingFrame, -Target.Direction), true);
+		if (!StudPair)
+			AddTurns(lcConnectionSeating::GetStudAxisRotation(MovingFrame, -Target.Direction), true);
+	}
 
 	// Things on a bar or an axle go next to the point if there is one.
 	lcVector3 Position = Target.Position;
@@ -942,9 +947,13 @@ std::vector<lcMatrix44> lcConnectionPlacement::GetCorrections(const ConnectionPo
 		const std::optional<lcConnectionSeating::SnapCorrection> Correction = lcConnectionSeating::GetSnapCorrection(Point, Target, false, MaxDistance, std::nullopt, std::nullopt);
 
 		if (!Correction)
+		{
+			// Studs don't meet with another direction at all.
+			FixedAngle |= Request.Rotation.has_value();
 			continue;
+		}
 
-		if (Request.Angle && GetRotationAngle(Correction->Transform) > MaxTurn)
+		if ((Request.Angle || Request.Rotation) && GetRotationAngle(Correction->Transform) > MaxTurn)
 		{
 			FixedAngle = true;
 			continue;

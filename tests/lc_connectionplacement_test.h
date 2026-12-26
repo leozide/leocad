@@ -36,6 +36,8 @@ private slots:
 	void McpAttachConnectedHinge();
 	void McpAttachFolded();
 	void CheckStackedShapes();
+	void McpAttachNear();
+	void McpAttachRotation();
 	void McpAttachErrors();
 	void McpAttachWithoutData();
 	void PivotTurned();

@@ -138,6 +138,7 @@ struct lcSeatRequest
 	std::optional<lcVector3> MovingNear; // Prefer the connector next to this point, for a piece at the start transform.
 	std::optional<lcVector3> TargetNear;
 	std::optional<float> Angle; // Turn the piece by this angle around the axis of the target from the start, in radians.
+	std::optional<lcMatrix33> Rotation; // The exact rotation of the piece, instead of an angle.
 	size_t MaxSeats = 1;
 	qint64 MaxTime = 2000; // In milliseconds. The best places are tried first.
 };

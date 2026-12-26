@@ -242,7 +242,14 @@ How the tools use them:
   nothing is left it fails, says which pieces are in the way, and changes nothing. With `allow_overlap` it uses the best of these places and warns.
 - **Two pieces that are connected by a hinge, a clip, a pin or a ball** can be inside of each other near the joint, but not further away. So a hinge that is turned into its other half is refused,
   and if there is an `angle` the error says which one is next to it that works.
-- `angle` turns the piece around the axis of the target's connector. An axle in an axle hole only fits every 90 degrees, and fails with other angles.
+- `angle` turns the piece around the axis of the target's connector. An axle in an axle hole only fits every 90 degrees, and fails with other angles. It starts at the current direction of
+  the piece, or at the direction of the target for a new one. That's not the direction that is used without `angle`, which is the best one: the two halves of a hinge or a ball joint are folded if
+  they have the same direction, so an angle of 0 is often refused.
+- **A ball** can be turned in any direction, but `angle` only turns it around the axis that `list_connectors` shows, which is vertical for most plates with a ball. Use `rotation` for the others: the
+  exact rotation of the piece in the model, a matrix of 9 numbers like in `edit_model`. LeoCAD computes the position so that the ball stays in its socket. `rotation` works for all connections, but
+  fails if their axes don't fit to each other with it.
+- The **positions** of two connectors that are connected are the same for studs and balls. A pin and its hole, an axle, a bar or a clip only share their axis: the positions differ by how deep one of
+  them is in the other one, for example 10 units for a pin in the hole of a beam. That's not a mistake, `connected_to` says what is connected.
 
 To turn a hinge that is already connected, use `rotate` in `edit_model` with the axis and position from `list_connectors` as `axis` and `center`, and
 all pieces on one side of the hinge as `pieces`.

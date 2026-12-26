@@ -9,6 +9,7 @@
 constexpr size_t LC_MCP_ATTACH_ALTERNATIVES = 5;
 constexpr size_t LC_MCP_ATTACH_MAX_SEATS = 1000;
 constexpr float LC_MCP_ATTACH_NEAR_DISTANCE = 20.0f;
+constexpr float LC_MCP_ATTACH_NEAR_TOLERANCE = 0.1f;
 
 // Names of the types in the order of lcConnectorType.
 static const std::array<const char*, static_cast<size_t>(lcConnectorType::Count)> gMcpConnectorTypes =
@@ -331,7 +332,7 @@ static QString lcMcpGetNoSeatError(const lcSeatResult& Result, const lcSeatReque
 	}
 
 	if (Result.FixedAngle)
-		return QLatin1String("This connection can't be turned by that angle. Axles in axle holes only fit every 90 degrees, and some connections don't turn at all.");
+		return QLatin1String("This connection can't be turned like that. Axles in axle holes only fit every 90 degrees, and some connections don't turn at all.");
 
 	if (!Result.Complete)
 		return QLatin1String("There are too many ways to connect these pieces, and there was no place among the ones that were tried. Use connector and to_connector to choose the place.");
@@ -387,6 +388,81 @@ static QString lcMcpAddDisconnected(const lcModel& Model, const lcSeatRequest& R
 		return QString::fromLatin1("the piece is not connected to %1 anymore, which stays because it's connected to the target in another way").arg(Pieces);
 
 	return QString::fromLatin1("the piece is not connected to %1 anymore. To move everything that hangs on it too, undo and repeat the call with with_connected").arg(Pieces);
+}
+
+static QString lcMcpParseSeatRotation(const QJsonArray& Array, std::optional<lcMatrix33>& Rotation)
+{
+	lcMcpTransform Transform{ {}, {} };
+
+	if (Array.size() != 9)
+		return QLatin1String("rotation must have 9 numbers.");
+
+	for (int Index = 0; Index < 9; Index++)
+		Transform.Rotation[Index] = static_cast<float>(Array.at(Index).toDouble());
+
+	const lcMatrix33 Matrix(lcMcpMatrixFromTransform(Transform));
+	bool Valid = lcDot(lcCross(Matrix[0], Matrix[1]), Matrix[2]) > 0.0f;
+
+	for (int Row = 0; Row < 3; Row++)
+		for (int Column = 0; Column < 3; Column++)
+			Valid &= fabsf(lcDot(Matrix[Row], Matrix[Column]) - (Row == Column ? 1.0f : 0.0f)) < 0.001f;
+
+	if (!Valid)
+		return QLatin1String("rotation must be a rotation matrix that doesn't scale, skew or mirror the piece.");
+
+	Rotation = Matrix;
+
+	return QString();
+}
+
+// Returns how far a point is from a connector, which can be a long bar.
+static float lcMcpGetConnectorDistance(const lcPieceConnector& Connector, const lcVector3& Point)
+{
+	const float Reach = Connector.Connection->GetStudType() == lcStudType::None ? Connector.Connection->GetAxialReach() : 0.0f;
+	const lcVector3 Offset = Point - Connector.Position;
+
+	return lcLength(Offset - lcClamp(lcDot(Offset, Connector.Axis), -Reach, Reach) * Connector.Axis);
+}
+
+// Returns a warning if a piece isn't connected to the connector next to the point in the arguments, or an empty string.
+static QString lcMcpGetNearWarning(const lcSeatRequest& Request, const lcConnectionSeat& Seat, const std::vector<lcPieceConnector>& Moving, const std::vector<lcPieceConnector>& Target)
+{
+	if (!Request.TargetNear)
+		return QString();
+
+	const float SeatDistance = lcMcpGetConnectorDistance(Target[Seat.TargetConnector], *Request.TargetNear);
+	const lcPieceConnector* Nearest = nullptr;
+	float NearestDistance = FLT_MAX;
+
+	for (const lcPieceConnector& Connector : Target)
+	{
+		const float Distance = lcMcpGetConnectorDistance(Connector, *Request.TargetNear);
+
+		if (Distance >= NearestDistance)
+			continue;
+
+		const bool Fits = std::any_of(Moving.begin(), Moving.end(), [&Request, &Connector](const lcPieceConnector& Other)
+		{
+			const bool HasType = !Request.Type || lcConnectionPlacement::GetType(*Connector.Connection) == *Request.Type || lcConnectionPlacement::GetType(*Other.Connection) == *Request.Type;
+
+			return HasType && (!Request.MovingConnector || Other.Index == *Request.MovingConnector) && Other.Connection->IsCompatibleWith(*Connector.Connection);
+		});
+
+		if (Fits)
+		{
+			Nearest = &Connector;
+			NearestDistance = Distance;
+		}
+	}
+
+	if (Nearest && NearestDistance < SeatDistance - LC_MCP_ATTACH_NEAR_TOLERANCE)
+		return QString::fromLatin1("the piece couldn't be connected to connector %1, which is next to the point in to_connector. It's connected to connector %2, which is %3 units away from the point")
+			.arg(QString::number(Nearest->Index), QString::number(Seat.TargetConnector), QString::number(SeatDistance, 'f', 1));
+
+	if (SeatDistance > LC_MCP_ATTACH_NEAR_DISTANCE)
+		return QString::fromLatin1("the nearest connector that fits is %1 units away from the point in to_connector").arg(QString::number(SeatDistance, 'f', 1));
+
+	return QString();
 }
 
 // Returns the angle in degrees next to the one in the request where the same connectors can be used without an overlap.
@@ -521,6 +597,17 @@ lcMcpToolResult lcMcpCommands::Attach(const QJsonObject& Arguments)
 	Request.Type = lcMcpFindConnectorType(Arguments.value(QLatin1String("type")).toString());
 	Request.MaxSeats = LC_MCP_ATTACH_MAX_SEATS;
 
+	if (Arguments.contains(QLatin1String("rotation")))
+	{
+		if (Angle.isDouble())
+			return lcMcpToolResult::Error(QLatin1String("angle and rotation can't be used together."));
+
+		Error = lcMcpParseSeatRotation(Arguments.value(QLatin1String("rotation")).toArray(), Request.Rotation);
+
+		if (!Error.isEmpty())
+			return lcMcpToolResult::Error(Error);
+	}
+
 	if (Angle.isDouble())
 		Request.Angle = static_cast<float>(std::fmod(Angle.toDouble(), 360.0) * 3.14159265358979323846 / 180.0);
 
@@ -627,10 +714,10 @@ lcMcpToolResult lcMcpCommands::Attach(const QJsonObject& Arguments)
 	if (!Seat.Overlaps.empty())
 		Warnings.append(QLatin1String("the piece overlaps other ones, see overlaps"));
 
-	const lcVector3 MovingPosition = lcMul31(Moving[Seat.MovingConnector].Position, Seat.Transform);
+	const QString NearWarning = lcMcpGetNearWarning(Request, Seat, Moving, Target);
 
-	if (Request.TargetNear && lcLength(MovingPosition - *Request.TargetNear) > LC_MCP_ATTACH_NEAR_DISTANCE)
-		Warnings.append(QLatin1String("the piece couldn't be connected next to the point in to_connector"));
+	if (!NearWarning.isEmpty())
+		Warnings.append(NearWarning);
 
 	if (!Result.Complete)
 		Warnings.append(QLatin1String("there are too many ways to connect these pieces, not all of them were tried. Use connector and to_connector to choose one"));

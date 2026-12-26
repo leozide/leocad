@@ -1388,6 +1388,102 @@ void lcConnectionPlacementTests::McpAttachFolded()
 	QCOMPARE(Test.Call("check_model").Data.toObject()["overlap_count"].toInt(), 1);
 }
 
+// The warning about the point says whether another connector would have been closer.
+void lcConnectionPlacementTests::McpAttachNear()
+{
+	lcPlacementTestWindow Test;
+	QVERIFY(Test.LoadParts(lcMakeTestModels({ "1 4 100 0 0 1 0 0 0 1 0 0 0 1 sub.ldr" }, "1 4 0 0 0 1 0 0 0 1 0 0 0 1 brick.dat\n1 4 40 0 0 1 0 0 0 1 0 0 0 1 brick.dat\n").toLatin1(), 4));
+
+	const QJsonValue Target = Test.GetIds()[0];
+	QJsonObject Arguments{ { "part", "brick.dat" }, { "color", 1 }, { "to", Target }, { "type", "tube" }, { "to_connector", QJsonArray{ 150, 0, 10 } } };
+
+	const auto GetWarnings = [&Test, &Arguments]()
+	{
+		const lcMcpToolResult Result = Test.Call("attach", Arguments);
+		QStringList Warnings;
+
+		for (const QJsonValue Warning : Result.Data.toObject()["warnings"].toArray())
+			Warnings.append(Warning.toString());
+
+		return Result.Ok ? Warnings.join('|') : Result.Text;
+	};
+
+	// It uses the nearest stud of the submodel, even if the point is not so close to it.
+	Arguments["dry_run"] = true;
+	QCOMPARE(GetWarnings(), QString());
+	Arguments["to_connector"] = QJsonArray{ 150, -30, 10 };
+	QCOMPARE(GetWarnings(), QString("the nearest connector that fits is 30.0 units away from the point in to_connector"));
+
+	// The nearest stud is taken.
+	Arguments["to_connector"] = QJsonArray{ 150, 0, 10 };
+	Arguments["dry_run"] = false;
+	QCOMPARE(GetWarnings(), QString());
+
+	const QString Warnings = GetWarnings();
+	QVERIFY2(Warnings.contains("couldn't be connected to connector") && Warnings.contains("units away"), qPrintable(Warnings));
+}
+
+// A ball can be turned in all directions, but only if the exact rotation is known.
+void lcConnectionPlacementTests::McpAttachRotation()
+{
+	lcPlacementTestWindow Test;
+	QVERIFY(Test.LoadParts("1 4 0 0 0 1 0 0 0 1 0 0 0 1 ball.dat\n", 4));
+
+	const QJsonValue Target = Test.GetIds()[0];
+	const QString Before = Test.GetLDraw();
+	// Straight on, and then up by 30 degrees.
+	const QJsonArray Tilted{ -0.866025, -0.5, 0, -0.5, 0.866025, 0, 0, 0, -1 };
+	QJsonObject Arguments{ { "part", "socket.dat" }, { "color", 1 }, { "to", Target }, { "type", "ball" }, { "rotation", Tilted } };
+	lcMcpToolResult Result = Test.Call("attach", Arguments);
+
+	QVERIFY2(Result.Ok, qPrintable(Result.Text));
+
+	const QJsonObject Data = Result.Data.toObject();
+
+	for (int Index = 0; Index < 9; Index++)
+		QVERIFY(fabs(Data["rotation"].toArray()[Index].toDouble() - Tilted[Index].toDouble()) < 0.0001);
+
+	// Both centers are in the same place.
+	const auto GetCenter = [&Test](const QJsonValue& Id, const char* Type)
+	{
+		return Test.Call("list_connectors", { { "piece", Id }, { "type", Type } }).Data.toObject()["connectors"].toArray()[0].toObject();
+	};
+
+	const QJsonObject Ball = GetCenter(Target, "ball"), Socket = GetCenter(Data["id"], "socket");
+
+	for (int Axis = 0; Axis < 3; Axis++)
+		QVERIFY(fabs(Ball["position"].toArray()[Axis].toDouble() - Socket["position"].toArray()[Axis].toDouble()) < 0.01);
+
+	QCOMPARE(Ball["connected_to"].toArray()[0].toObject()["piece"], Data["id"]);
+
+	// A piece that is already there turns too, and its rotation doesn't have to be the start.
+	Arguments = QJsonObject{ { "piece", Data["id"] }, { "to", Target }, { "type", "ball" }, { "rotation", QJsonArray{ -1, 0, 0, 0, 1, 0, 0, 0, -1 } } };
+	Result = Test.Call("attach", Arguments);
+	QVERIFY2(Result.Ok, qPrintable(Result.Text));
+	QCOMPARE(Result.Data.toObject()["rotation"].toArray(), Arguments["rotation"].toArray());
+	QCOMPARE(Result.Data.toObject()["disconnected"].toArray(), QJsonArray());
+
+	MCP_VERIFY(Test.Call("undo"));
+	MCP_VERIFY(Test.Call("undo"));
+	QCOMPARE(Test.GetLDraw(), Before);
+
+	// Studs only turn around their axis.
+	Arguments = QJsonObject{ { "part", "brick.dat" }, { "color", 1 }, { "to", Target }, { "type", "tube" }, { "rotation", QJsonArray{ 0, 0, 1, 0, 1, 0, -1, 0, 0 } } };
+	Result = Test.Call("attach", Arguments);
+	QVERIFY2(Result.Ok, qPrintable(Result.Text));
+	QCOMPARE(Result.Data.toObject()["rotation"].toArray(), Arguments["rotation"].toArray());
+	MCP_VERIFY(Test.Call("undo"));
+	Arguments["rotation"] = Tilted;
+	MCP_ERROR(Test.Call("attach", Arguments), "can't be turned");
+	Arguments["rotation"] = QJsonArray{ 1, 0, 0 };
+	MCP_ERROR(Test.Call("attach", Arguments), "9 numbers");
+	Arguments["rotation"] = QJsonArray{ -1, 0, 0, 0, 1, 0, 0, 0, 1 };
+	MCP_ERROR(Test.Call("attach", Arguments), "rotation matrix");
+	Arguments["angle"] = 0;
+	MCP_ERROR(Test.Call("attach", Arguments), "together");
+	QCOMPARE(Test.GetLDraw(), Before);
+}
+
 void lcConnectionPlacementTests::McpAttachErrors()
 {
 	lcPlacementTestWindow Test;
@@ -1428,7 +1524,7 @@ void lcConnectionPlacementTests::McpAttachErrors()
 	QVERIFY2(Error.contains("of the type clip"), qPrintable(Error));
 
 	Error = GetError({ { "to", Ids[2] }, { "part", "axle.dat" }, { "color", 4 }, { "angle", 30 } });
-	QVERIFY2(Error.contains("can't be turned by that angle"), qPrintable(Error));
+	QVERIFY2(Error.contains("can't be turned like that"), qPrintable(Error));
 
 	// A stud that is already used.
 	const QJsonArray Studs = Test.Call("list_connectors", { { "piece", Ids[0] }, { "type", "stud" } }).Data.toObject()["connectors"].toArray();

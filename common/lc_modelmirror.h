@@ -56,12 +56,28 @@ protected:
 		lcMatrix44 World;
 	};
 
-	// Pieces of a model that can be found by their place.
+	// Pieces of a model that can be found by their place. Submodels with the same pieces as another one are replaced with the first one of these.
 	struct PoseIndex
 	{
 		std::vector<Pose> Poses;
 		std::unordered_multimap<quint64, size_t> Cells;
 		lcVector3 Center = lcVector3(0.0f, 0.0f, 0.0f);
+	};
+
+	// Finds a different piece of a model for each pose.
+	class PoseMatcher
+	{
+	public:
+		explicit PoseMatcher(const PoseIndex& Index)
+			: mIndex(Index), mUsed(Index.Poses.size(), false)
+		{
+		}
+
+		bool UsePiece(const lcPieceData* PieceData, quint32 ColorCode, const lcMatrix44& World);
+
+	protected:
+		const PoseIndex& mIndex;
+		std::vector<bool> mUsed;
 	};
 
 	void MirrorPiece(lcPiece* Piece, const lcMatrix44& Plane, lcStep Step, const QString& ModelName);
@@ -74,7 +90,10 @@ protected:
 	QString GetMirroredModelName(const QString& Name) const;
 
 	static const lcModel* GetSubModel(const lcPieceData* PieceData);
+	static bool HasSkippedPieces(const lcModel* Model);
 	int GetLevels(const lcModel* Model);
+	const lcPieceData* GetFirstCopy(const lcPieceData* PieceData);
+	const lcModel* FindFirstCopy(const lcModel* Model);
 	const PoseIndex& GetPoseIndex(const lcModel* Model);
 	bool CompareModels(const lcModel* First, const lcModel* Second, lcPartMirror& Mirror);
 	bool CompareMirroredPoses(const PoseIndex& First, const PoseIndex& Second, const lcMatrix44& Symmetry, lcPartMirrorType& Type);
@@ -85,4 +104,5 @@ protected:
 	std::unordered_map<const lcPieceData*, lcPartMirror> mModels;
 	std::unordered_map<const lcModel*, PoseIndex> mPoseIndices;
 	std::unordered_map<const lcModel*, int> mLevels;
+	std::unordered_map<const lcModel*, const lcModel*> mFirstCopies;
 };

@@ -102,14 +102,15 @@ const lcPartMirror& lcModelMirror::GetMirror(lcPieceData* PieceData)
 	if (!Model)
 		return GetParts(PieceData).GetMirror(PieceData);
 
-	const auto Existing = mModels.find(PieceData);
+	const lcPieceData* const FirstCopy = GetFirstCopy(PieceData);
+	const auto Existing = mModels.find(FirstCopy);
 
 	if (Existing != mModels.end())
 		return Existing->second;
 
 	lcPartMirror Mirror = FindModelMirror(Model);
 
-	return mModels.emplace(PieceData, std::move(Mirror)).first->second;
+	return mModels.emplace(FirstCopy, std::move(Mirror)).first->second;
 }
 
 // Returns null for something that is compared like a part.
@@ -134,6 +135,54 @@ int lcModelMirror::GetLevels(const lcModel* Model)
 			Levels = std::max(Levels, GetLevels(SubModel) + 1);
 
 	return Levels;
+}
+
+bool lcModelMirror::HasSkippedPieces(const lcModel* Model)
+{
+	return std::any_of(Model->GetPieces().begin(), Model->GetPieces().end(), [](const std::unique_ptr<lcPiece>& Piece) { return GetSkipReason(Piece.get()).has_value(); });
+}
+
+// Projects can have several submodels with the same pieces, and any of them can be in the mirror image of another model. Returns the first one, or the same part.
+const lcPieceData* lcModelMirror::GetFirstCopy(const lcPieceData* PieceData)
+{
+	const lcModel* const Model = GetSubModel(PieceData);
+
+	if (!Model)
+		return PieceData;
+
+	const auto Existing = mFirstCopies.find(Model);
+
+	if (Existing != mFirstCopies.end())
+		return Existing->second->GetPieceData();
+
+	const lcModel* const FirstCopy = FindFirstCopy(Model);
+
+	mFirstCopies.emplace(Model, FirstCopy);
+
+	return FirstCopy->GetPieceData();
+}
+
+const lcModel* lcModelMirror::FindFirstCopy(const lcModel* Model)
+{
+	if (Model->HasDirectGeometry() || HasSkippedPieces(Model))
+		return Model;
+
+	for (const std::unique_ptr<lcModel>& Other : Model->GetProject()->GetModels())
+	{
+		if (Other.get() == Model)
+			break;
+
+		if (Other->HasDirectGeometry() || Other->GetPieces().size() != Model->GetPieces().size() || GetLevels(Other.get()) != GetLevels(Model) || HasSkippedPieces(Other.get()))
+			continue;
+
+		const PoseIndex& OtherPoses = GetPoseIndex(Other.get());
+		PoseMatcher Matcher(GetPoseIndex(Model));
+
+		if (std::all_of(OtherPoses.Poses.begin(), OtherPoses.Poses.end(), [&Matcher](const Pose& Part) { return Matcher.UsePiece(Part.PieceData, Part.ColorCode, Part.World); }))
+			return Other.get();
+	}
+
+	return Model;
 }
 
 // Finds out if a submodel is symmetric, or if the project has another one that is its mirror image.
@@ -193,7 +242,7 @@ const lcModelMirror::PoseIndex& lcModelMirror::GetPoseIndex(const lcModel* Model
 		const lcVector3 PieceCenter = lcMul31((BoundingBox.Min + BoundingBox.Max) * 0.5f, World);
 
 		// The mirror image of a part never has an old number.
-		lcPieceData* const PieceData = Piece->mPieceData->IsModel() ? Piece->mPieceData.Get() : GetParts(Piece->mPieceData.Get()).GetCurrentPart(Piece->mPieceData.Get());
+		const lcPieceData* const PieceData = Piece->mPieceData->IsModel() ? GetFirstCopy(Piece->mPieceData.Get()) : GetParts(Piece->mPieceData.Get()).GetCurrentPart(Piece->mPieceData.Get());
 
 		Index.Cells.emplace(lcModelMirrorGetCell(World.GetTranslation(), 0, 0, 0), Index.Poses.size());
 		Index.Poses.push_back(Pose{ PieceData, Piece->GetColorCode(), World });
@@ -216,9 +265,8 @@ bool lcModelMirror::CompareModels(const lcModel* First, const lcModel* Second, l
 
 	Mirror.Symmetries.clear();
 
-	for (const std::unique_ptr<lcPiece>& Piece : First->GetPieces())
-		if (GetSkipReason(Piece.get()))
-			return false;
+	if (HasSkippedPieces(First))
+		return false;
 
 	for (const lcMatrix33& Rotation : lcPartMirrorCache::GetRotations())
 	{
@@ -235,54 +283,54 @@ bool lcModelMirror::CompareModels(const lcModel* First, const lcModel* Second, l
 	return !Mirror.Symmetries.empty();
 }
 
-// Checks if there is a piece at each place where one of the other model is after mirroring it.
-bool lcModelMirror::CompareMirroredPoses(const PoseIndex& First, const PoseIndex& Second, const lcMatrix44& Symmetry, lcPartMirrorType& Type)
+bool lcModelMirror::PoseMatcher::UsePiece(const lcPieceData* PieceData, quint32 ColorCode, const lcMatrix44& World)
 {
-	std::vector<bool> Used(Second.Poses.size(), false);
+	const lcVector3 Position = World.GetTranslation();
 
-	const auto UsePiece = [&Second, &Used](const lcPieceData* PieceData, quint32 ColorCode, const lcMatrix44& World)
+	for (int OffsetX = -1; OffsetX <= 1; OffsetX++)
 	{
-		const lcVector3 Position = World.GetTranslation();
-
-		for (int OffsetX = -1; OffsetX <= 1; OffsetX++)
+		for (int OffsetY = -1; OffsetY <= 1; OffsetY++)
 		{
-			for (int OffsetY = -1; OffsetY <= 1; OffsetY++)
+			for (int OffsetZ = -1; OffsetZ <= 1; OffsetZ++)
 			{
-				for (int OffsetZ = -1; OffsetZ <= 1; OffsetZ++)
+				const auto Range = mIndex.Cells.equal_range(lcModelMirrorGetCell(Position, OffsetX, OffsetY, OffsetZ));
+
+				for (auto Cell = Range.first; Cell != Range.second; ++Cell)
 				{
-					const auto Range = Second.Cells.equal_range(lcModelMirrorGetCell(Position, OffsetX, OffsetY, OffsetZ));
+					const Pose& Other = mIndex.Poses[Cell->second];
 
-					for (auto Cell = Range.first; Cell != Range.second; ++Cell)
-					{
-						const Pose& Other = Second.Poses[Cell->second];
+					if (mUsed[Cell->second] || Other.PieceData != PieceData || Other.ColorCode != ColorCode || lcLength(Other.World.GetTranslation() - Position) > lcModelMirrorMaxDistance)
+						continue;
 
-						if (Used[Cell->second] || Other.PieceData != PieceData || Other.ColorCode != ColorCode || lcLength(Other.World.GetTranslation() - Position) > lcModelMirrorMaxDistance)
-							continue;
+					bool SameRotation = true;
 
-						bool SameRotation = true;
+					for (int Row = 0; Row < 3; Row++)
+						SameRotation &= lcLength(lcVector3(Other.World[Row]) - lcVector3(World[Row])) <= lcModelMirrorMaxRotation;
 
-						for (int Row = 0; Row < 3; Row++)
-							SameRotation &= lcLength(lcVector3(Other.World[Row]) - lcVector3(World[Row])) <= lcModelMirrorMaxRotation;
+					if (!SameRotation)
+						continue;
 
-						if (!SameRotation)
-							continue;
+					mUsed[Cell->second] = true;
 
-						Used[Cell->second] = true;
-
-						return true;
-					}
+					return true;
 				}
 			}
 		}
+	}
 
-		return false;
-	};
+	return false;
+}
+
+// Checks if there is a piece at each place where one of the other model is after mirroring it.
+bool lcModelMirror::CompareMirroredPoses(const PoseIndex& First, const PoseIndex& Second, const lcMatrix44& Symmetry, lcPartMirrorType& Type)
+{
+	PoseMatcher Matcher(Second);
 
 	for (const Pose& Part : First.Poses)
 	{
 		if (Part.World.Determinant() < 0.0f)
 		{
-			if (!UsePiece(Part.PieceData, Part.ColorCode, lcMul(Part.World, Symmetry)))
+			if (!Matcher.UsePiece(Part.PieceData, Part.ColorCode, lcMul(Part.World, Symmetry)))
 				return false;
 
 			continue;
@@ -293,11 +341,11 @@ bool lcModelMirror::CompareMirroredPoses(const PoseIndex& First, const PoseIndex
 		if (Mirror.Type == lcPartMirrorType::None)
 			return false;
 
-		const lcPieceData* const PieceData = Mirror.Twin ? Mirror.Twin : Part.PieceData;
+		const lcPieceData* const PieceData = Mirror.Twin ? GetFirstCopy(Mirror.Twin) : Part.PieceData;
 
 		if (std::none_of(Mirror.Symmetries.begin(), Mirror.Symmetries.end(), [&](const lcMatrix44& PartSymmetry)
 			{
-				return UsePiece(PieceData, Part.ColorCode, lcMul(lcMul(PartSymmetry, Part.World), Symmetry));
+				return Matcher.UsePiece(PieceData, Part.ColorCode, lcMul(lcMul(PartSymmetry, Part.World), Symmetry));
 			}))
 			return false;
 
@@ -391,10 +439,10 @@ const lcPartMirror& lcModelMirror::CreateMirroredModel(const lcModel* Source, co
 	SourceMirror.Type = lcPartMirrorType::Twin;
 	SourceMirror.Twin = Source->GetPieceData();
 	SourceMirror.Symmetries.push_back(Flip);
-	mModels[Model->GetPieceData()] = std::move(SourceMirror);
+	mModels[GetFirstCopy(Model->GetPieceData())] = std::move(SourceMirror);
 
 	Mirror.Type = lcPartMirrorType::Twin;
 	Mirror.Twin = Model->GetPieceData();
 
-	return mModels[Source->GetPieceData()] = std::move(Mirror);
+	return mModels[GetFirstCopy(Source->GetPieceData())] = std::move(Mirror);
 }

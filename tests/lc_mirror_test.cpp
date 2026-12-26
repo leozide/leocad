@@ -801,6 +801,62 @@ void lcMirrorTests::MirrorNestedSubmodels()
 	QCOMPARE(lcGetMirrorPieces(Test.GetModel()), QString("n1.ldr 1 1, n1 mirrored.ldr 1 1, n1.ldr 1 1"));
 }
 
+void lcMirrorTests::MirrorSubmodelCopies_data()
+{
+	QTest::addColumn<int>("Levels");
+
+	QTest::newRow("3") << 3;
+	QTest::newRow("10") << 10;
+	QTest::newRow("100") << 100;
+	QTest::newRow("240") << 240;
+}
+
+// The project has another model with the same pieces for some of the submodels, so there are two mirror images of each mirrored one.
+void lcMirrorTests::MirrorSubmodelCopies()
+{
+	QFETCH(int, Levels);
+
+	const auto GetChain = [](const QByteArray& Name, int Count)
+	{
+		QByteArray LDraw;
+
+		for (int Level = 1; Level < Count; Level++)
+			LDraw += "0 FILE " + Name + QByteArray::number(Level) + ".ldr\n1 1 10 0 0 1 0 0 0 1 0 0 0 1 " + Name + QByteArray::number(Level + 1) + ".ldr\n";
+
+		return LDraw + "0 FILE " + Name + QByteArray::number(Count) + ".ldr\n1 1 0 0 0 1 0 0 0 1 0 0 0 1 200.dat\n";
+	};
+
+	lcMirrorTestWindow Test;
+	QVERIFY(Test.LoadParts("0 FILE main.ldr\n1 1 100 0 0 1 0 0 0 1 0 0 0 1 a1.ldr\n1 1 100 0 0 1 0 0 0 1 0 0 0 1 b1.ldr\n" + GetChain("a", 3) + GetChain("b", Levels)));
+
+	const std::vector<lcPiece*> Pieces = Test.GetPiecePointers();
+	const lcVector3 Normal(1.0f, 0.0f, 0.0f), Point(0.0f, 0.0f, 0.0f);
+
+	Test.Mirror({ Pieces[0] }, Normal, Point, true);
+	QCOMPARE(static_cast<int>(Test.Result.NewModels.size()), 3);
+
+	// The lowest levels are the same as in the first chain.
+	const std::vector<lcPiece*> Copies = Test.Mirror({ Pieces[1] }, Normal, Point, true);
+	QCOMPARE(static_cast<int>(Test.Result.NewModels.size()), Levels - 3);
+
+	for (int Count = 0; Count < 2; Count++)
+	{
+		QCOMPARE(Test.Mirror({ Pieces[1] }, Normal, Point, true).front()->GetID(), Copies.front()->GetID());
+		QCOMPARE(Test.Result.NewModels, QStringList());
+	}
+
+	std::vector<std::pair<lcVector3, quint32>> OldVertices, NewVertices;
+
+	QVERIFY(lcGetModelVertices(Pieces[1]->mPieceData->GetModel(), Pieces[1]->mModelWorld, 16, OldVertices));
+	QVERIFY(lcGetModelVertices(Copies.front()->mPieceData->GetModel(), Copies.front()->mModelWorld, 16, NewVertices));
+	QVERIFY(lcHasSameVertices(OldVertices, NewVertices, lcPartMirrorCache::GetPlaneMatrix(Normal, Point)));
+
+	// The way back leads to the first model with the same pieces.
+	const std::vector<lcPiece*> Originals = Test.Mirror({ Copies.front() }, Normal, Point, true);
+	QCOMPARE(Test.Result.NewModels, QStringList());
+	QCOMPARE(Originals.front()->GetID(), Levels == 3 ? QString("a1.ldr") : QString("b1.ldr"));
+}
+
 // A mirrored submodel has the new number of a part that was used with the old one.
 void lcMirrorTests::MirrorSubmodelWithRedirects()
 {

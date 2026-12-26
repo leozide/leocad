@@ -59,8 +59,9 @@ pieces and `RemoveEmptyGroups` are slow (timeline update, groups times pieces).
 not missing data. `build/library/` had no `shadow.bin` (LDCad Shadow Library, built by
 `tools/setup/prepare_libraries.py`, shipped in the release packages), so LeoCAD fell back to a small built-in
 connection set. With it, plain parts with studs but no underside data drop from 2776 to 392. The file is in
-`build/library/` now (after the renderer benchmarks, which ran without it). To do: re-run `check_model` on
-Sydney and Frankfurt with it.
+`build/library/` now (after the renderer benchmarks, which ran without it). Checked again with it: all 1,250,000 parts of
+Sydney are held, and all 9,988,290 of the town of Frankfurt; the 11,710 parts of its vehicles are loose, and no part is
+left whose hold can't be checked. Numbers in [tools/mcp/README.md](../tools/mcp/README.md#with-the-connection-library).
 
 **Renderer for large models: done** (user: "go ahead", 2026-12-26), commits 2fd92e4c..14737715, see
 [large-models.md](large-models.md); under review by Fable.

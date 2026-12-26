@@ -55,8 +55,8 @@ tools/mcp/mpd_import.py city.mpd --check
   column of transparent plates. The output says how often each of these was needed, because they can change how the model looks.
 - The ground is the lowest layer that isn't empty.
 - The pieces are in sections of at most 2,000 that are next to each other, and these in fields of about 50 sections.
-- `check_model` agrees that nothing is loose or overlaps, but it can only confirm that studs are inside of the pieces above for
-  the many plates without connection data.
+- `check_model` agrees that nothing is loose or overlaps, and that every piece is held. It needs `shadow.bin` next to the library for that,
+  without it the underside of most plates [is unknown](#with-the-connection-library).
 
 A block of 64 x 64 x 40 voxels with a hole, a tunnel and an overhang becomes 4,860 pieces in 0.3 s. A landscape with houses and 5.7 million
 voxels becomes 490,755 pieces in 105 s, nearly all of it for the 2,598 groups that were loose at first.
@@ -347,11 +347,31 @@ with 1,232,331 of them is in its place, and the 23 models around it are next to 
 - LeoCAD has the same 1,250,000 parts, also after it opened the saved file. The parts of each model are the same and in the same order in both
   files, and so are all 71,527 comments of GlowBricks. Only the order of the models is different.
 - `check_model` finds no overlaps and nothing loose. It can only confirm the connections of 25,917 parts, the other 1,224,083 have a stud
-  inside or are held by such a part, but are plates without connection data, or on top of them. A separate script that looked at the file as a grid
+  inside or are held by such a part, but are plates without connection data, or on top of them ([not with the connection library](#with-the-connection-library)). A separate script that looked at the file as a grid
   of studs came to the same result: no overlaps, all parts connected to the ground.
 - The pictures of single parts of the house look right. The one of the whole park is a dark shape, because the edges cover everything.
   Parts whose color has light edges, like black and brown, are gray in it.
 - The time with Qt 6 to open the file is too long, because other programs were running.
+
+### With the connection library
+
+The checks above ran without `shadow.bin`, the LDCad shadow library, next to `library.bin`. LeoCAD then only has a small list of connections and none
+for the underside of most plates. The same two parks with it, 2026-12-26, commit f7a97300, same machine, renderer for large projects:
+
+| Qt 5 / Qt 6 | Sydney without it | Sydney with it | Frankfurt without it | Frankfurt with it |
+|---|---|---|---|---|
+| Parts | 1,250,000 | 1,250,000 | 10,000,000 | 10,000,000 |
+| Held | 25,917 | 1,250,000 | 448,089 | 9,988,290 |
+| Hold not checked | 1,224,083 | 0 | 9,542,738 | 0 |
+| Loose | 0 | 0 | 9,173 | 11,710 |
+| Overlaps | 0 | 0 | 0 | 0 |
+| `check_model`, seconds | 2.3 / 2.3 | 7.4 / 7.3 | 25 / 25 | 24 / 24 |
+| Peak memory of LeoCAD in MB | 1584 / 1604 | 1634 / 1649 | 8100 to 8600 | 9075 / 9162 |
+
+- No part is left whose hold can't be checked. The town of Frankfurt with its 9,988,290 parts and all of Sydney are held, as `grid_check.py` says too.
+- The loose parts of Frankfurt are exactly the ones that aren't part of the town: the ships, tram, train, plane and balloon. The ships, tram and train stand on
+  tiles without studs. Without the connection library 2,537 of them were "not checked".
+- The import takes the same time with it.
 
 ### Importing a GlowBricks park
 
@@ -388,7 +408,8 @@ submodels got their limits: the saved file and the result of the check are the s
 - LeoCAD has exactly 10,000,000 parts, also after it opened the saved file. The part lines of each model are the same as in the export and in the same order, and so are
   all 389,959 comments of GlowBricks. Only the order of the models is different, and the `0 NOFILE` lines are gone. Qt 5 and Qt 6 save the same bytes.
 - `check_model` finds no overlaps. 9,173 parts are loose: the plane, the balloon, and 9 parts of a rowing boat that lies on tiles. It can confirm the
-  connections of 448,089 parts, nearly all others have a stud inside but no connection data.
+  connections of 448,089 parts, nearly all others have a stud inside but no connection data. [With the connection library](#with-the-connection-library)
+  it can check all of them.
 - `grid_check.py` finds no overlaps either, and nothing loose in the town. It reports 2,546 parts of the ships, a tram and a train as loose, because they stand on tiles without studs.
   It doesn't check the plane and the balloon, which are between the studs of the town.
 - The pictures of the whole park have the right colors and buildings without edge lines, which is what `get_snapshot` does by itself for a model of this size. With them it's a dark shape.

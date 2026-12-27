@@ -233,6 +233,7 @@ SOURCES += \
 	common/lc_doublespinbox.cpp \
 	common/lc_edgecolordialog.cpp \
 	common/lc_editgroupsdialog.cpp \
+	common/lc_exportfolder.cpp \
 	common/lc_file.cpp \
 	common/lc_filter.cpp \
 	common/lc_findreplacewidget.cpp \
@@ -364,6 +365,7 @@ HEADERS += \
 	common/lc_doublespinbox.h \
 	common/lc_edgecolordialog.h \
 	common/lc_editgroupsdialog.h \
+	common/lc_exportfolder.h \
 	common/lc_file.h \
 	common/lc_filter.h \
 	common/lc_findreplacewidget.h \

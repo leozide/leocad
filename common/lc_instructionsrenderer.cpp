@@ -2,6 +2,7 @@
 #include "lc_instructionsrenderer.h"
 #include "lc_application.h"
 #include "lc_background.h"
+#include "lc_exportfolder.h"
 #include "lc_mcpruntime.h"
 #include "lc_model.h"
 #include "lc_partimages.h"
@@ -16,7 +17,6 @@ constexpr double lcInstructionsMaxStepPixels = 64.0e6;
 constexpr double lcInstructionsMaxPagePixels = 128.0e6;
 constexpr double lcInstructionsMinSampleDpi = 300.0; // Pictures for less are made twice as large first.
 constexpr size_t lcInstructionsMaxPartImagesSize = 128 * 1024 * 1024;
-static const QLatin1String lcInstructionsExportMarker("leocad-export");
 static const QColor lcInstructionsOutlineColor(255, 80, 0);
 
 lcInstructionsRenderer::lcInstructionsRenderer(const lcInstructions& Instructions)
@@ -430,102 +430,6 @@ QStringList lcInstructionsRenderer::GetPngFileNames(const QString& FileName, int
 	return FileNames;
 }
 
-constexpr int lcInstructionsExportFolderDays = 1;
-
-static QString lcGetInstructionsExportOwner()
-{
-	const qint64 ProcessId = QCoreApplication::applicationPid();
-
-	return QString::fromLatin1("%1 %2\n").arg(QString::number(ProcessId), QString::number(lcMcpGetProcessStartTime(ProcessId)));
-}
-
-// Removes the folders of exports that didn't end because the program was killed. Leaves everything alone that isn't known.
-static void lcRemoveOldInstructionsFolders(const QDir& Directory)
-{
-	const QDateTime OldTime = QDateTime::currentDateTime().addDays(-lcInstructionsExportFolderDays);
-	const QRegularExpression PageName(QLatin1String("^new-[0-9]+$"));
-
-	for (const QFileInfo& Info : Directory.entryInfoList({ QLatin1String(".leocad-??????") }, QDir::Dirs | QDir::Hidden | QDir::NoSymLinks))
-	{
-		const QDir Folder(Info.filePath());
-		const QFileInfo MarkerInfo(Folder.filePath(lcInstructionsExportMarker));
-
-		// Another computer can use the same folder, so it must be old.
-		if (!MarkerInfo.isFile() || MarkerInfo.isSymLink() || MarkerInfo.size() > 100 || MarkerInfo.lastModified() > OldTime)
-			continue;
-
-		QFile Marker(MarkerInfo.filePath());
-
-		if (!Marker.open(QIODevice::ReadOnly))
-			continue;
-
-		const QStringList Owner = QString::fromLatin1(Marker.readAll()).trimmed().split(QLatin1Char(' '));
-		const qint64 StartTime = lcMcpGetProcessStartTime(Owner.front().toLongLong());
-
-		Marker.close();
-
-		if (Owner.size() != 2 || (StartTime && StartTime == Owner.back().toLongLong()))
-			continue;
-
-		QStringList FileNames = Folder.entryList(QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot);
-
-		FileNames.removeOne(lcInstructionsExportMarker);
-
-		// The others can be files of the user that were there before the export.
-		if (std::any_of(FileNames.begin(), FileNames.end(), [&](const QString& FileName) { return !PageName.match(FileName).hasMatch() || !QFileInfo(Folder.filePath(FileName)).isFile(); }))
-			continue;
-
-		for (const QString& FileName : FileNames)
-			QFile::remove(Folder.filePath(FileName));
-
-		QFile::remove(Marker.fileName());
-		Directory.rmdir(Info.fileName());
-	}
-}
-
-// Moves all files to their places, or none of them.
-static lcResult<void> lcPlaceInstructionsFiles(const QDir& Directory, const QStringList& FileNames)
-{
-	QString ErrorFileName;
-	int Moved = 0;
-
-	for (; Moved < FileNames.size() && ErrorFileName.isEmpty(); Moved++)
-	{
-		const QString& FileName = FileNames[Moved];
-		const QString Old = Directory.filePath(QString("old-%1").arg(Moved));
-
-		if (QFile::exists(FileName) && !QFile::rename(FileName, Old))
-		{
-			ErrorFileName = FileName;
-			break;
-		}
-
-		if (!QFile::rename(Directory.filePath(QString("new-%1").arg(Moved)), FileName))
-		{
-			if (QFile::exists(Old))
-				QFile::rename(Old, FileName);
-
-			ErrorFileName = FileName;
-			break;
-		}
-	}
-
-	if (ErrorFileName.isEmpty())
-		return lcResult<void>();
-
-	while (Moved--)
-	{
-		QFile::remove(FileNames[Moved]);
-
-		const QString Old = Directory.filePath(QString("old-%1").arg(Moved));
-
-		if (QFile::exists(Old))
-			QFile::rename(Old, FileNames[Moved]);
-	}
-
-	return lcUnexpected(lcInstructions::tr("Error writing file '%1'.").arg(ErrorFileName));
-}
-
 lcResult<QStringList> lcInstructionsRenderer::ExportPng(const QString& FileName, const lcInstructionsExportOptions& Options)
 {
 	int FirstPage, LastPage;
@@ -549,23 +453,11 @@ lcResult<QStringList> lcInstructionsRenderer::ExportPng(const QString& FileName,
 	if (PageSize.width() * PageSize.height() > lcInstructionsMaxPagePixels)
 		return lcUnexpected(tr("The pages are too large for pictures with this resolution."));
 
-	// The pictures are made in a folder next to them, that is deleted in any case.
-	const QDir TargetDirectory = QFileInfo(FileName).dir();
+	// The pictures are made in a folder next to them.
+	lcExportFolder Folder(QFileInfo(FileName).dir());
 
-	lcRemoveOldInstructionsFolders(TargetDirectory);
-
-	QTemporaryDir Directory(TargetDirectory.filePath(QLatin1String(".leocad-XXXXXX")));
-
-	if (!Directory.isValid())
+	if (!Folder.IsValid())
 		return lcUnexpected(tr("Error writing file '%1'.").arg(FileNames.front()));
-
-	// It stays there if the program is killed, the marker says that the next export can remove it.
-	QFile Marker(Directory.filePath(lcInstructionsExportMarker));
-
-	if (Marker.open(QIODevice::WriteOnly))
-		Marker.write(lcGetInstructionsExportOwner().toLatin1());
-
-	Marker.close();
 
 	QElapsedTimer Timer;
 	Timer.start();
@@ -587,11 +479,11 @@ lcResult<QStringList> lcInstructionsRenderer::ExportPng(const QString& FileName,
 		Image.setDotsPerMeterX(qRound(Options.Dpi / 0.0254));
 		Image.setDotsPerMeterY(qRound(Options.Dpi / 0.0254));
 
-		if (!Image.save(QDir(Directory.path()).filePath(QString("new-%1").arg(Index)), "PNG"))
+		if (!Image.save(Folder.GetFilePath(Index), "PNG"))
 			return lcUnexpected(tr("Error writing file '%1'.").arg(FileNames[Index]));
 	}
 
-	if (const lcResult<void> Placed = lcPlaceInstructionsFiles(QDir(Directory.path()), FileNames); !Placed)
+	if (const lcResult<void> Placed = Folder.PlaceFiles(FileNames); !Placed)
 		return lcUnexpected(Placed.error());
 
 	return FileNames;

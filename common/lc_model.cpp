@@ -20,6 +20,7 @@
 #include "lc_view.h"
 #include "minifig.h"
 #include "lc_arraydialog.h"
+#include "lc_decoratedialog.h"
 #include "lc_minifigdialog.h"
 #include "lc_mirrordialog.h"
 #include "lc_partsetsdialog.h"
@@ -6954,6 +6955,60 @@ void lcModel::ShowMirrorDialog()
 	QGuiApplication::restoreOverrideCursor();
 
 	ShowMirrorResult(Result);
+}
+
+lcResult<void> lcModel::DecoratePieces(const std::vector<lcPiece*>& Pieces, const lcDecoratedPart& Part)
+{
+	const lcResult<lcModel*> Model = mProject->AddDecoratedPart(Part, false);
+
+	if (!Model)
+		return lcUnexpected(Model.error());
+
+	lcPieceEdit Edit;
+
+	Edit.Type = lcPieceEditType::SetPieceData;
+	Edit.Pieces = Pieces;
+	Edit.PieceData = lcPieceDataRef(Model.value()->GetPieceData());
+	Edit.PieceId = Model.value()->GetFileName();
+
+	EditPieces({ Edit }, tr("Decorate Part"), nullptr);
+	gMainWindow->DeferAssetUpdate();
+
+	return lcResult<void>();
+}
+
+void lcModel::ShowDecorateDialog()
+{
+	std::vector<std::pair<const lcPieceData*, int>> Parts;
+	const auto GetPart = [](const lcPiece* Piece) { return Piece->mPieceData->IsLibraryPiece() ? Piece->mPieceData.Get() : Piece->mPieceData->GetBasePart(); };
+
+	for (const std::unique_ptr<lcPiece>& Piece : mPieces)
+	{
+		const lcPieceData* const PieceData = Piece->IsSelected() ? GetPart(Piece.get()) : nullptr;
+
+		if (PieceData && std::none_of(Parts.begin(), Parts.end(), [PieceData](const std::pair<const lcPieceData*, int>& Part) { return Part.first == PieceData; }))
+			Parts.emplace_back(PieceData, Piece->GetColorIndex());
+	}
+
+	if (Parts.empty())
+	{
+		QMessageBox::information(gMainWindow, tr("Decorate Part"), tr("Select a piece that is a part of the parts library first."));
+		return;
+	}
+
+	lcDecorateDialog Dialog(gMainWindow, std::move(Parts));
+
+	if (Dialog.exec() != QDialog::Accepted)
+		return;
+
+	std::vector<lcPiece*> Pieces;
+
+	for (const std::unique_ptr<lcPiece>& Piece : mPieces)
+		if (Piece->IsSelected() && GetPart(Piece.get()) == Dialog.GetPieceData())
+			Pieces.push_back(Piece.get());
+
+	if (const lcResult<void> Result = DecoratePieces(Pieces, Dialog.GetPart()); !Result)
+		QMessageBox::warning(gMainWindow, tr("Decorate Part"), Result.error());
 }
 
 void lcModel::ShowSuggestStepsDialog()

@@ -2,6 +2,18 @@
 
 A decorated part is a part of the library with a picture on one of its faces: a sign on a tile, a grille on a slope, a print on a minifig torso. The part and its picture are saved in the project, so the `.mpd` file has everything.
 
+## In the window
+
+Select one or more pieces and choose *Piece > Decorate Part...*.
+
+- **Part**: the parts of the selection. All selected pieces of this part are replaced. A piece that has a picture already starts again without it.
+- **Face**: the flat faces of the part, the largest one first, with their width and height in LDraw units. A stud is 20 units wide. The names are the ones of the viewpoints: *Left* is the side that *View > Viewpoints > Left* shows.
+- **Picture**: a PNG or JPEG file. Transparent areas of a PNG file show the color of the piece.
+- **Fit**, **Position**, **Scale** and **Rotation** move the picture on the face. What is outside of the face is cut off.
+- **Description**: the name of the new part in the parts list.
+
+The preview shows the result, drag it to turn the part. *OK* replaces the pieces as one undo step. The new part stays in the project after undo.
+
 ## Which faces can be decorated
 
 Only flat faces that can be seen from outside. These are left out:

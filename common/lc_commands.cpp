@@ -1652,6 +1652,14 @@ const lcCommand gCommands[] =
 		QT_TRANSLATE_NOOP("WhatsThis", "<p><b>Mirror</b></p><p>Flip the selected pieces left to right, front to back, or upside down. Parts that have a left and a right version are replaced with the other one. Keep the original pieces to build the other half of a symmetric model.</p>"),
 		"Ctrl+M"
 	},
+	// LC_PIECE_DECORATE
+	{
+		QT_TRANSLATE_NOOP("Action", "Piece.Decorate"),
+		QT_TRANSLATE_NOOP("Menu", "Decorate Part..."),
+		QT_TRANSLATE_NOOP("Status", "Put a picture on a face of the selected pieces"),
+		QT_TRANSLATE_NOOP("WhatsThis", "<p><b>Decorate Part</b></p><p>Put a picture on a flat face of the selected pieces, such as a sign on a tile or a print on a minifigure. LeoCAD makes a new part with it, which is saved in the project.</p>"),
+		""
+	},
 	// LC_PIECE_SUGGEST_STEPS
 	{
 		QT_TRANSLATE_NOOP("Action", "Piece.SuggestSteps"),

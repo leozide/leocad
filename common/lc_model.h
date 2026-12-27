@@ -49,6 +49,7 @@ enum class lcPieceEditType
 };
 
 enum class lcCameraProjection;
+struct lcDecoratedPart;
 struct lcSetInventoryItem;
 struct lcFindReplaceParams;
 struct lcModelHistoryEditState;
@@ -451,6 +452,9 @@ public:
 	// The mirror result can be null.
 	std::vector<lcPiece*> EditPieces(const std::vector<lcPieceEdit>& Edits, const QString& Description, lcMirrorResult* MirrorResult);
 
+	// Replaces the part of the pieces with a decorated one, which is added to the project. This is one undo step, but the part stays in the project.
+	lcResult<void> DecoratePieces(const std::vector<lcPiece*>& Pieces, const lcDecoratedPart& Part);
+
 	// Mirrors the selected pieces, or selected copies of them, as a single undo step.
 	lcMirrorResult MirrorSelectedPieces(const lcVector3& Normal, const lcVector3& Point, bool Copy);
 
@@ -634,6 +638,7 @@ public:
 	void ShowPropertiesDialog();
 	void ShowArrayDialog();
 	void ShowMirrorDialog();
+	void ShowDecorateDialog();
 	void ShowSuggestStepsDialog();
 	void ShowPartSetsDialog();
 	void ShowMinifigDialog();

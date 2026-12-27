@@ -229,6 +229,7 @@ SOURCES += \
 	common/lc_connectionloader.cpp \
 	common/lc_connectionplacement.cpp \
 	common/lc_context.cpp \
+	common/lc_decoratedialog.cpp \
 	common/lc_doublespinbox.cpp \
 	common/lc_edgecolordialog.cpp \
 	common/lc_editgroupsdialog.cpp \
@@ -359,6 +360,7 @@ HEADERS += \
 	common/lc_connectionloader.h \
 	common/lc_connectionplacement.h \
 	common/lc_context.h \
+	common/lc_decoratedialog.h \
 	common/lc_doublespinbox.h \
 	common/lc_edgecolordialog.h \
 	common/lc_editgroupsdialog.h \
@@ -459,6 +461,7 @@ FORMS += \
 	common/lc_aboutdialog.ui \
 	common/lc_arraydialog.ui \
 	common/lc_categorydialog.ui \
+	common/lc_decoratedialog.ui \
 	common/lc_editgroupsdialog.ui \
 	common/lc_groupdialog.ui \
 	common/lc_htmldialog.ui \

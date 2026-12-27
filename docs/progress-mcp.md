@@ -16,7 +16,7 @@ under a virtual display. Windows, macOS and Qt 5.9 have never been built.
 | Phase 3, package A: building aids | done, reviewed, fixed |
 | Phase 3, package B: exchange and parts | done as far as it needs no data of Rebrickable (commits 1 to 11 of the design), reviewed, fixed |
 | Phase 3, package C: instruction maker | stage 1 (steps) done and reviewed; stage 2 (pages, window, PDF and pictures, MCP tools) done, reviewed, fixed; stage 3 (callouts, movable items) done, not reviewed yet |
-| Phase 3, package D: render and part designer | the old render dialogs and the scene for POV-Ray are repaired, not reviewed yet; decorating parts: the core and the MCP tools are done, next is the window; a renderer in LeoCAD waits for a decision |
+| Phase 3, package D: render and part designer | the old render dialogs and the scene for POV-Ray are repaired, not reviewed yet; decorating parts: done, not reviewed yet; a renderer in LeoCAD waits for a decision |
 
 Last full test run (movable items in the instructions, 4317b3d5): unit 278 passed; integration 1340 offscreen (113 skipped) and 1442 native (11 skipped); process test 22 of 22; tool scripts 22 of 22; Qt 5 and Qt 6 alike. The 11 need the full
 parts library, the sample files, the PDF programs or folders for POV-Ray scenes, and all but the one for POV-Ray passed with these in both Qt versions.
@@ -25,6 +25,7 @@ parts library, the sample files, the PDF programs or folders for POV-Ray scenes,
 
 - Choose which of the features under "Left out on purpose" are to be built.
 - Decide about a renderer in LeoCAD and a `render` tool for MCP, the rest of package D.
+- Open a project with a decorated part in LDView, LPub3D and Studio. By its documentation LDView shows the picture, for the other two nothing is known. None of them is installed here.
 - Render one model with a real POV-Ray and one with Blender.
 - Try the server once with a real MCP client. Only test scripts and curl have talked to it so far.
 - Rebrickable's terms of use have to be read by a person before its data tables are used (full "which sets
@@ -72,6 +73,7 @@ Render and parts (later list of package D):
 - Translations are not updated for the new texts.
 - Rendering was never tried with a real POV-Ray or Blender, nor on Windows and macOS. In the scene for POV-Ray, lights of the model are 25 times too far away, and the default lights make hard shadows.
 - The Blender add-on is compared with a checksum from the same address it is downloaded from.
+- Decorated parts: one picture for each part, flat faces only, and no stickers as parts of their own. Pictures on parts in Studio files are still not read.
 - Instructions: no arrows or cover page, and new pieces behind others can't be seen. The orange outline is hard to see on brown and orange parts.
 - Suggested steps: tall thin parts stand early, and nothing checks if new pieces can be seen. The window shows no picture of a step before it's applied.
 - Removing step 1 can leave two key frames at step 1 for a piece, camera or light. It was like that before, and a test pins it.
@@ -374,3 +376,7 @@ after they are opened and saved again. ("Make decorated parts")
 - Tried from start to end with MCP only: signs on a tile, a slope, three sides of 1 x 4 bricks and a torso. In the snapshots they are the right way up, not mirrored and inside of the face, and transparent areas have the color of the part. The
   picture after saving and opening is identical, pages of the instructions and their pictures of parts have the prints, and the scene for POV-Ray uses them. A test checks the direction of four colors on seven faces.
 - `get_parts_list` with `check` reports the parts as custom parts and names the plain ones.
+
+**In the window**: *Piece > Decorate Part...* with a preview. It was tried with the script on a tile and a torso: choosing the picture, turning and moving it, other faces, applying, undo and redo.
+
+**Not tried**: other programs that open these files, Windows and macOS. Pictures with an orientation in their EXIF data are read without it.

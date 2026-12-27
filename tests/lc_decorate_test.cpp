@@ -3,6 +3,7 @@
 #include "lc_bricklink.h"
 #include "lc_colors.h"
 #include "lc_context.h"
+#include "lc_decoratedialog.h"
 #include "lc_file.h"
 #include "lc_imagereader.h"
 #include "lc_partdecorator.h"
@@ -1171,6 +1172,85 @@ void lcDecorateTests::McpDecoratedPartSnapshots()
 
 	QVERIFY(Red.x() < Green.x() - 20 && Blue.x() < White.x() - 20);
 	QVERIFY(Red.y() < Blue.y() - 20 && Green.y() < White.y() - 20);
+}
+
+void lcDecorateTests::DecorateDialog()
+{
+	const bool Native = qEnvironmentVariableIsSet("LEOCAD_TEST_NATIVE_INTERFACE");
+	QVERIFY(!Native || lcContext::InitializeRenderer(true));
+
+	const QByteArray Matrix = " 1 0 0 0 1 0 0 0 1 ";
+	lcMcpTestWindow Window;
+	QVERIFY(Window.Load("1 4 0 0 0" + Matrix + "3068b.dat\n1 1 40 0 0" + Matrix + "3068b.dat\n1 2 80 0 0" + Matrix + "3005.dat\n"));
+
+	const QString FileName = Window.FilePath("sign.png");
+	QVERIFY(lcMakeQuarters(64, 64).save(FileName));
+	QVERIFY(QFile::copy(FileName, Window.FilePath("damaged.png")));
+
+	QFile Damaged(Window.FilePath("damaged.png"));
+	QVERIFY(Damaged.resize(Damaged.size() / 2));
+
+	lcModel* const Model = Window.GetModel();
+	const lcPieceData* const Tile = Model->GetPieces()[0]->mPieceData.Get();
+	const lcPieceData* const Brick = Model->GetPieces()[2]->mPieceData.Get();
+	const QString Before = Window.GetLDraw();
+	lcDecoratedPart Part;
+
+	{
+		lcDecorateDialog Dialog(nullptr, { { Tile, lcGetColorIndex(4) }, { Brick, lcGetColorIndex(2) } });
+		const QPushButton* const Ok = Dialog.findChild<QDialogButtonBox*>("buttonBox")->button(QDialogButtonBox::Ok);
+		QComboBox* const PartBox = Dialog.findChild<QComboBox*>("part");
+		QComboBox* const FaceBox = Dialog.findChild<QComboBox*>("face");
+
+		QCOMPARE(PartBox->count(), 2);
+		QCOMPARE(FaceBox->count(), 6);
+		QCOMPARE(FaceBox->itemData(0).toString(), QString("top"));
+		QVERIFY(!Ok->isEnabled());
+
+		QVERIFY(!Dialog.LoadPicture(Window.FilePath("missing.png")));
+		QVERIFY(!Dialog.LoadPicture(Window.FilePath("damaged.png")));
+		QVERIFY(!Ok->isEnabled());
+		QVERIFY(Dialog.LoadPicture(FileName));
+		QVERIFY(Ok->isEnabled());
+
+		// The other part has other faces.
+		PartBox->setCurrentIndex(1);
+		QCOMPARE(Dialog.GetPieceData(), Brick);
+		QCOMPARE(FaceBox->itemData(0).toString(), QString("front"));
+		QVERIFY(Ok->isEnabled());
+		PartBox->setCurrentIndex(0);
+
+		// Changes are shown after a moment, with a message if nothing of the picture is left.
+		Dialog.findChild<QDoubleSpinBox*>("rotation")->setValue(90.0);
+		Dialog.findChild<QLineEdit*>("title")->setText("Tile with Sign");
+		QTRY_VERIFY(Ok->isEnabled());
+
+		Dialog.accept();
+		QCOMPARE(Dialog.result(), static_cast<int>(QDialog::Accepted));
+		Part = Dialog.GetPart();
+	}
+
+	QCOMPARE(Part.Base, QString("3068b.dat"));
+	QCOMPARE(Part.Title, QString("Tile with Sign"));
+
+	// The dialog itself doesn't change the project.
+	QCOMPARE(gApplication->mProject->GetModels().size(), size_t(1));
+	QCOMPARE(Window.GetLDraw(), Before);
+
+	// Replacing the pieces is one step that can be undone.
+	QVERIFY(Model->DecoratePieces({ Model->GetPieces()[0].get(), Model->GetPieces()[1].get() }, Part));
+	QCOMPARE(gApplication->mProject->GetModels().size(), size_t(2));
+	QCOMPARE(QString(Model->GetPieces()[0]->GetID()), Part.Name);
+	QCOMPARE(QString(Model->GetPieces()[1]->GetID()), Part.Name);
+	QCOMPARE(QString(Model->GetPieces()[2]->GetID()), QString("3005.dat"));
+	QCOMPARE(Model->GetPieces()[1]->GetColorCode(), 1);
+
+	Model->UndoAction();
+	QCOMPARE(QString(Model->GetPieces()[0]->GetID()), QString("3068b.dat"));
+	QCOMPARE(QString(Model->GetPieces()[1]->GetID()), QString("3068b.dat"));
+	Model->RedoAction();
+	QCOMPARE(QString(Model->GetPieces()[0]->GetID()), Part.Name);
+	QCOMPARE(Model->GetPieces()[0]->mPieceData->GetBasePart(), Tile);
 }
 
 // Parts that are drawn in the project are parts like others, and models that are made of parts aren't.

@@ -37,4 +37,5 @@ private slots:
 	void McpPutModelTextures();
 	void McpDecoratedPartSnapshots_data();
 	void McpDecoratedPartSnapshots();
+	void DecorateDialog();
 };

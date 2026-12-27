@@ -116,6 +116,14 @@ Next: review of stage 3. Stage 4 (arrows, cover page, styles, a window that is n
 - The HTML export still has its own code for steps and pictures.
 - `lcModel` still draws parts lists for the HTML export in another way than the new pages.
 
+**Package D: repair and part designer done**, the renderer waits for the user. The old render dialogs and the scene for POV-Ray are repaired (step 12 of [progress-mcp.md](progress-mcp.md)), and pictures can be put on parts in the window and over MCP,
+see [decorate.md](decorate.md) for users and step 14 of [progress-mcp.md](progress-mcp.md). Not reviewed yet. The user has to decide:
+
+1. If LeoCAD gets a ray tracer of its own, as the design suggests, or only uses POV-Ray and Blender. The MCP tool `render` depends on this.
+2. If POV-Ray and Blender may be installed here, to try the scenes and the dialogs with the real programs.
+
+Later, if somebody asks for it: pictures of parts from Studio files, stickers as parts of their own, more than one picture on a part, and curved faces.
+
 `shadow.bin` has no data for the lower side of the wings 43722a/b and 43723a/b, so they are "not checked": it has `s/43722s01.dat`, but
 the library renamed this file to `s/43722as01.dat` and added `s/43722bs01.dat`.
 
@@ -445,7 +453,7 @@ Gap table (LeoCAD state checked in the code on 2026-12-25):
 | Exchange with Stud.io | LDraw only; cannot open `.io` files | B |
 | Instruction maker: automatic steps, callouts, camera per step, page breaks, layout, PDF | basic dialog: page setup, step properties, parts list, print (`common/lc_instructions.*`, `lc_instructionsdialog.*`, about 1000 lines) | C |
 | Photoreal render in a few clicks | external POV-Ray or Blender set up by the user (`qt/lc_renderdialog.*`, `common/lc_blenderpreferences.*`) | D |
-| Part Designer: printed tiles, torsos, stickers | renders `!TEXMAP` parts, no designer | D |
+| Part Designer: printed tiles, torsos, stickers | renders `!TEXMAP` parts, no designer; now pictures on flat faces, see [decorate.md](decorate.md) | D |
 | BrickLink account, cloud saving, community gallery | none | **not closable**: closed BrickLink services; out of scope, said so to the user |
 
 Already equal or ahead: free, full library and colours, search by name/number/category, 90 degree and fine

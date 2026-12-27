@@ -7,7 +7,7 @@ class lcPythonDockWidget : public QDockWidget
 	Q_OBJECT
 public:
 	explicit lcPythonDockWidget(QWidget* Parent);
-	void RunScriptFile(const QString& Path);
+	void RunScriptFile(const QString& Path, const QStringList& Arguments);
 
 protected:
 	bool eventFilter(QObject* Object, QEvent* Event) override;

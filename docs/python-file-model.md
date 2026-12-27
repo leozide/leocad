@@ -8,7 +8,8 @@ and add, edit or remove pieces, cameras and lights.
 
 ## Example scripts
 
-Run these scripts from the [Python Console](#console-and-scripts).
+Run these scripts from the [Python Console](#console-and-scripts) or the
+[command line](#run-a-script-at-startup).
 
 | Task | Example |
 | --- | --- |
@@ -23,6 +24,25 @@ Run these scripts from the [Python Console](#console-and-scripts).
 The bridge example places two copies of `Pier.ldr` in step 1, adds the deck
 in step 2 and caps it with a plate in step 3. It leaves the finished bridge
 open. Use **Save As** to keep the result.
+
+## Run a script at startup
+
+Open a model and run a trusted UTF-8 Python file in the Python Console.
+
+```sh
+leocad assembly.mpd -script docs/python/inventory.py
+```
+
+Omit the model to start with an untitled file. The script runs once with
+the same privileges as LeoCAD. Output and tracebacks appear in the console.
+LeoCAD stays open when the script returns or calls `sys.exit()`. Call
+`leocad.exit()` to request a normal close, including any save prompt.
+
+Use `--` after the LeoCAD options to pass arguments to your script.
+For example, `leocad -script report.py -- "parts list.csv"` sets
+`sys.argv[0]` to the absolute script path and `sys.argv[1]` to
+`"parts list.csv"`. The option also accepts the spelling `--script`.
+Run exports separately.
 
 ## Editor setup and runtime help
 

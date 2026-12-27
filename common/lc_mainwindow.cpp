@@ -2774,6 +2774,13 @@ void lcMainWindow::UpdateShortcuts()
 		mActions[ActionIdx]->setShortcut(QKeySequence(gKeyboardShortcuts.mShortcuts[ActionIdx]));
 }
 
+#ifdef LC_ENABLE_PYTHON
+void lcMainWindow::RunPythonScript(const QString& Path, const QStringList& Arguments)
+{
+	mPythonToolBar->RunScriptFile(Path, Arguments);
+}
+#endif
+
 void lcMainWindow::NewProject()
 {
 	CheckResult(gApplication->ActivateProject(gApplication->CreateProject()), tr("Save Model"));

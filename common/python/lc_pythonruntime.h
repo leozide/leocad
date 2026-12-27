@@ -32,6 +32,8 @@ public:
 	bool DestroyNamespace(quint64 NamespaceId);
 	ExecutionResult Execute(const QString& Source, const QString& Filename, const QString& NamespaceName,
 	                        const OutputCallback& Stdout, const OutputCallback& Stderr);
+	ExecutionResult Execute(const QString& Source, const QString& Filename, const QString& NamespaceName,
+	                        const QStringList& Arguments, const OutputCallback& Stdout, const OutputCallback& Stderr);
 	ExecutionResult Execute(const QString& Source, const QString& Filename, quint64 NamespaceId,
 	                        const OutputCallback& Stdout, const OutputCallback& Stderr);
 	ExecutionResult ExecuteInteractive(const QString& Source, quint64 NamespaceId,
@@ -49,7 +51,7 @@ signals:
 	void PythonCloseRequested();
 
 private:
-	ExecutionResult ExecuteInternal(const QString& Source, const QString& Filename, quint64 NamespaceId,
+	ExecutionResult ExecuteInternal(const QString& Source, const QString& Filename, quint64 NamespaceId, const QStringList& Arguments,
 	                                const OutputCallback& Stdout, const OutputCallback& Stderr, bool Interactive);
 	bool Initialize(QString& Error);
 	static bool IsApplicationThread();

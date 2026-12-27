@@ -1,5 +1,6 @@
 #include "lc_global.h"
 #include "lc_application.h"
+#include "lc_commandline.h"
 #include "lc_mainwindow.h"
 #include "python/lc_pythonruntime.h"
 #include "python/lc_pythondockwidget.h"
@@ -197,7 +198,9 @@ static bool lcPythonConsoleTest(lcApplication& Application, const QTemporaryDir&
 	if (!Script.open(QIODevice::WriteOnly))
 		return false;
 	Script.write(R"PY(import leocad
+import sys
 from pathlib import Path
+assert sys.argv == [__file__, '--name', 'two words']
 assert 'temporary' not in globals()
 temporary = leocad.File()
 original = leocad.get_current_file()
@@ -218,8 +221,18 @@ assert leocad.set_current_file(original)
 print('script-ok')
 )PY");
 	Script.close();
-	Dock->RunScriptFile(Path);
-	Dock->RunScriptFile(Path);
+
+	for (const QString& Option : { QStringLiteral("-script"), QStringLiteral("--script") })
+	{
+		const lcCommandLineOptions Options({ QStringLiteral("leocad"), Option, Path, QStringLiteral("--"),
+		                                    QStringLiteral("--name"), QStringLiteral("two words") });
+
+		if (!lcPythonCloseCheck(Options.mParseOK && !Options.mExit && !Options.HasExportRequest() &&
+		                        Options.mProjectName.isEmpty() && Options.mScriptName == Path, "Script argument parsing failed"))
+			return false;
+
+		gMainWindow->RunPythonScript(Options.mScriptName, Options.mScriptArguments);
+	}
 	Text = Transcript->toPlainText();
 	Passed &= lcPythonCloseCheck(Text.count(QStringLiteral("script-ok")) == 2 && Application.GetProject() == Displayed.lock() &&
 		!Text.contains(QStringLiteral("AssertionError")), "Unicode script or fresh globals failed");

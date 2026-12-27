@@ -219,6 +219,9 @@ public:
 	void ToggleGrid();
 	void ToggleFadePreviousSteps();
 
+#ifdef LC_ENABLE_PYTHON
+	void RunPythonScript(const QString& Path, const QStringList& Arguments);
+#endif
 	void NewProject();
 	bool OpenProject(const QString& FileName);
 	void OpenRecentProject(int RecentFileIndex);

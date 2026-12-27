@@ -408,7 +408,13 @@ bool lcPythonRuntime::Initialize(QString& Error)
 	Config.parse_argv = 0;
 	Config.module_search_paths_set = 1;
 
-	PyStatus Status = PyConfig_SetBytesString(&Config, &Config.program_name, "LeoCAD");
+	const std::wstring Executable = QCoreApplication::applicationFilePath().toStdWString();
+	const std::wstring Home = QDir::cleanPath(RuntimeRoot).toStdWString();
+	PyStatus Status = PyConfig_SetString(&Config, &Config.program_name, Executable.c_str());
+
+	if (!PyStatus_Exception(Status))
+		Status = PyConfig_SetString(&Config, &Config.home, Home.c_str());
+
 	auto AppendPath = [&Config, &Status](const QString& Path)
 	{
 		if (!PyStatus_Exception(Status))
@@ -562,6 +568,13 @@ lcPythonRuntime::ExecutionResult lcPythonRuntime::Execute(const QString& Source,
 	                                                        const QString& NamespaceName,
 	                                                        const OutputCallback& Stdout, const OutputCallback& Stderr)
 {
+	return Execute(Source, Filename, NamespaceName, QStringList(), Stdout, Stderr);
+}
+
+lcPythonRuntime::ExecutionResult lcPythonRuntime::Execute(const QString& Source, const QString& Filename,
+                                                        const QString& NamespaceName, const QStringList& Arguments,
+                                                        const OutputCallback& Stdout, const OutputCallback& Stderr)
+{
 	if (!IsApplicationThread())
 	{
 		ExecutionResult Result;
@@ -580,7 +593,7 @@ lcPythonRuntime::ExecutionResult lcPythonRuntime::Execute(const QString& Source,
 	{
 		const quint64 NamespaceId = CreateNamespace(NamespaceName);
 		lcPythonNamespaceGuard NamespaceGuard(*this, NamespaceId);
-		return Execute(Source, Filename, NamespaceId, Stdout, Stderr);
+		return ExecuteInternal(Source, Filename, NamespaceId, Arguments, Stdout, Stderr, false);
 	}
 	catch (const std::exception& Exception)
 	{
@@ -594,13 +607,13 @@ lcPythonRuntime::ExecutionResult lcPythonRuntime::Execute(const QString& Source,
 	                                                        quint64 NamespaceId,
 	                                                        const OutputCallback& Stdout, const OutputCallback& Stderr)
 {
-	return ExecuteInternal(Source, Filename, NamespaceId, Stdout, Stderr, false);
+	return ExecuteInternal(Source, Filename, NamespaceId, QStringList(), Stdout, Stderr, false);
 }
 
 lcPythonRuntime::ExecutionResult lcPythonRuntime::ExecuteInteractive(const QString& Source, quint64 NamespaceId,
 	                                                               const OutputCallback& Stdout, const OutputCallback& Stderr)
 {
-	return ExecuteInternal(Source, QStringLiteral("<console>"), NamespaceId, Stdout, Stderr, true);
+	return ExecuteInternal(Source, QStringLiteral("<console>"), NamespaceId, QStringList(), Stdout, Stderr, true);
 }
 
 static pybind11::object lcPythonCompileInteractive(const QByteArray& Source, lcPythonNamespace& Namespace)
@@ -638,8 +651,8 @@ static pybind11::object lcPythonCompileInteractive(const QByteArray& Source, lcP
 }
 
 lcPythonRuntime::ExecutionResult lcPythonRuntime::ExecuteInternal(const QString& Source, const QString& Filename,
-	                                                        quint64 NamespaceId,
-	                                                        const OutputCallback& Stdout, const OutputCallback& Stderr, bool Interactive)
+                                                                quint64 NamespaceId, const QStringList& Arguments,
+                                                                const OutputCallback& Stdout, const OutputCallback& Stderr, bool Interactive)
 {
 	ExecutionResult Result;
 	if (!IsApplicationThread())
@@ -684,7 +697,12 @@ lcPythonRuntime::ExecutionResult lcPythonRuntime::ExecuteInternal(const QString&
 				Sys.attr("stdin") = pybind11::module_::import("io").attr("StringIO")();
 				Sys.attr("stdout") = mPrivate->OutputWriterType(OutputGuard.MakeWriter(0));
 				Sys.attr("stderr") = mPrivate->OutputWriterType(OutputGuard.MakeWriter(1));
-				Sys.attr("argv") = pybind11::list(pybind11::make_tuple(Filename.toUtf8().constData()));
+				pybind11::list Argv(pybind11::make_tuple(Filename.toStdString()));
+
+				for (const QString& Argument : Arguments)
+					Argv.append(Argument.toStdString());
+
+				Sys.attr("argv") = Argv;
 
 				const QByteArray FilenameUtf8 = Filename.toUtf8();
 				const QByteArray SourceUtf8 = Source.toUtf8();

@@ -780,7 +780,7 @@ lcStartupMode lcApplication::Initialize(const QList<QPair<QString, bool>>& Libra
 
 	SetProject(CreateProject());
 
-	if (!SaveAndExit && Options.mProjectName.isEmpty() && lcGetProfileInt(LC_PROFILE_AUTOLOAD_MOSTRECENT))
+	if (!SaveAndExit && Options.mProjectName.isEmpty() && Options.mScriptName.isEmpty() && lcGetProfileInt(LC_PROFILE_AUTOLOAD_MOSTRECENT))
 		Options.mProjectName = lcGetProfileString(LC_PROFILE_RECENT_FILE1);
 
 	bool ProjectLoaded = false;
@@ -788,7 +788,10 @@ lcStartupMode lcApplication::Initialize(const QList<QPair<QString, bool>>& Libra
 	if (!Options.mProjectName.isEmpty())
 	{
 		if (gMainWindow)
-			gMainWindow->OpenProject(Options.mProjectName);
+		{
+			if (!gMainWindow->OpenProject(Options.mProjectName) && !Options.mScriptName.isEmpty())
+				return lcStartupMode::Error;
+		}
 		else
 		{
 			const lcResult<std::shared_ptr<Project>> LoadResult = LoadProject(Options.mProjectName);
@@ -1000,6 +1003,16 @@ lcStartupMode lcApplication::Initialize(const QList<QPair<QString, bool>>& Libra
 #endif
 
 		gMainWindow->show();
+
+#ifdef LC_ENABLE_PYTHON
+		if (!Options.mScriptName.isEmpty())
+		{
+			gMainWindow->RunPythonScript(Options.mScriptName, Options.mScriptArguments);
+
+			if (!GetPythonRuntime()->IsInitialized())
+				return lcStartupMode::Error;
+		}
+#endif
 
 #ifdef Q_OS_WIN
 #if (QT_VERSION < QT_VERSION_CHECK(6, 0, 0))

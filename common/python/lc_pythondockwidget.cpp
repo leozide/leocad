@@ -319,10 +319,10 @@ void lcPythonDockWidget::RunScript()
 	const QString Path = QFileDialog::getOpenFileName(this, tr("Run Trusted Python Script"), QString(), tr("Python Scripts (*.py);;All Files (*)"));
 	SetBusy(false);
 	if (!Path.isEmpty())
-		RunScriptFile(Path);
+		RunScriptFile(Path, QStringList());
 }
 
-void lcPythonDockWidget::RunScriptFile(const QString& Path)
+void lcPythonDockWidget::RunScriptFile(const QString& Path, const QStringList& Arguments)
 {
 	lcPythonRuntime* Runtime = gApplication->GetPythonRuntime();
 	if (mBusy || !Runtime || Runtime->IsExecuting())
@@ -356,7 +356,7 @@ void lcPythonDockWidget::RunScriptFile(const QString& Path)
 	Append(tr("Running %1\n").arg(Path));
 	SetBusy(true);
 	const auto Output = [this](const QString& Text) { Append(Text); };
-	const lcPythonRuntime::ExecutionResult Result = Runtime->Execute(Source, Path, QStringLiteral("__main__"), Output, Output);
+	const lcPythonRuntime::ExecutionResult Result = Runtime->Execute(Source, Path, QStringLiteral("__main__"), Arguments, Output, Output);
 	if (!Result.Error.isEmpty())
 		Append(Result.Error + QLatin1Char('\n'));
 	if (Result.IsSystemExit)

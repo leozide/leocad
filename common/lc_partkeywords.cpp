@@ -6,8 +6,9 @@ lcPartKeywords lcParsePartKeywords(const QByteArray& Header)
 	// Several of them can be in one keyword, such as "Set 71285 Rebrickable 970c05pat10pr0001".
 	static const QRegularExpression Reference(QLatin1String("\\b(bricklink|rebrickable|sets?)\\s+(?!sets?\\b)([a-z0-9][a-z0-9._/-]*)"), QRegularExpression::CaseInsensitiveOption);
 	static const QRegularExpression Name(QLatin1String("^[A-Z][a-z]+$"));
-	// Most sets have 3 to 7 digits, sometimes with a letter for one of several versions, and catalogs have names like "comcon023-1" for sets without a number. Everything else is the number of a part or a book, or the name of an event.
-	static const QRegularExpression SetNumber(QLatin1String("^(K?\\d{3,7}(\\.\\d|[A-D])?(-\\d{1,2})?|[a-z]{3,8}\\d*-\\d{1,2})$"));
+	// Most sets have 3 to 7 digits, sometimes with a letter for one of several versions, and old ones can have less. Catalogs have names like "comcon023-1" or "BL19003" for sets without a number.
+	// Everything else is the number of a part or a book, or the name of an event.
+	static const QRegularExpression SetNumber(QLatin1String("^(K?\\d{1,7}(\\.\\d|[A-D])?(-\\d{1,2})?|[A-Za-z]{2,8}\\d+(-\\d{1,2})?|[A-Za-z]{3,8}-\\d{1,2})$"));
 	lcPartKeywords Keywords;
 
 	const auto Add = [](QStringList& List, const QString& Number)

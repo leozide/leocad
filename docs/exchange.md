@@ -105,7 +105,8 @@ MCP clients can use `export` with the format `bricklink`, and `get_parts_list` w
 The numbers come from the notes that the authors of the parts library wrote. About half of the parts have some, mostly printed parts, stickers and parts of only a few sets.
 **There is nothing about ordinary bricks and plates**, and a list is never complete: if LeoCAD shows no sets, there can still be many.
 
-Some of these notes are not numbers of sets, but of parts and books, or names of events. LeoCAD only shows what looks like a set: 3 to 7 digits, with a letter from A to D, a "K" in front or a
-version such as `-1` where the notes have one, and the names that catalogs use for sets without a number, such as `comcon023-1`. In the complete parts library of the tests this leaves out 33 of 5620 different values.
+**The list is what these notes say, nobody checked it.** Some of them are not numbers of sets, but of parts and books, or names of events. LeoCAD shows what looks like a number of a set in a catalog: up to 7 digits, with a letter
+from A to D, a "K" in front or a version such as `-1` where the notes have one, or a short name with a number, such as `comcon023-1` or `BL19003`. So a number with one or two digits is listed, too: there are old sets
+like that. In the complete parts library of the tests, this leaves out 17 of 5619 different values: 5 numbers of parts, 6 of books, and 6 names of events or series.
 
 LeoCAD doesn't use the internet for this. MCP clients can use `find_sets`, see [mcp.md](mcp.md#finding-sets).

@@ -22,7 +22,9 @@ void lcTests::PartKeywords_data()
 		<< None << QStringList{ "970c05pat10pr0001" } << QStringList{ "71285", "10767", "43212", "6066", "6103", "6280", "6291", "76414" };
 	QTest::newRow("set names") << QByteArray("Set 663-1, Set comcon023-1, Set 113-2-DBASE, Set 242.2, sets 7066") << None << None << QStringList{ "663-1", "comcon023-1", "113-2", "242.2", "7066" };
 	QTest::newRow("set letters") << QByteArray("Set 102A, Set 1242D, set K8761, Set coltlnm-6, Set 42055-B, Set 2000430-2") << None << None << QStringList{ "102A", "1242D", "K8761", "coltlnm-6", "42055", "2000430-2" };
-	QTest::newRow("not a set number") << QByteArray("Set 4707pb01, Set 12, set 50, Set 3-8, Set 00-6, Set 0756672805, Set 5907762001021, Set PAB-2024, Set BAM2020-4, Set TOYFAIR-2012, Set DOTS-SERIES-6, Set BL19003, Set 1066") << None << None << QStringList{ "1066" };
+	QTest::newRow("set capital letters") << QByteArray("Set BL19003, Set LCP2012-1, Set BAM2019, Set BAM2020-4, Set Leonardo-1, set comcon023-1, Set COMCON023-1") << None << None << QStringList{ "BL19003", "LCP2012-1", "BAM2019", "BAM2020-4", "Leonardo-1", "comcon023-1" };
+	QTest::newRow("old sets") << QByteArray("Set 10, Set 12, set 50, Set 3-8, Set 00-6") << None << None << QStringList{ "10", "12", "50", "3-8", "00-6" };
+	QTest::newRow("not a set number") << QByteArray("Set 4707pb01, Set 0756672805, Set 5907762001021, Set PAB-2024, Set TOYFAIR-2012, Set DOTS-SERIES-6, Set Build-a-Mini-2019, Set DATABASE-HO-4, Set 1066") << None << None << QStringList{ "1066" };
 	QTest::newRow("not a set") << QByteArray("tea set 4, train sets 9, setting 5, offset 6") << None << None << None;
 }
 

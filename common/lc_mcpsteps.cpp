@@ -40,6 +40,19 @@ static lcMcpToolResult lcMcpMakeStepResult(const QString& Text, const lcModel* M
 		QJsonObject{ { "current_step", static_cast<double>(Model->GetCurrentStep()) }, { "steps", static_cast<double>(Model->GetLastStep()) } });
 }
 
+static lcMcpToolResult lcMcpMakeChangedStepResult(const QString& Text, const lcModel* Model, size_t PreviousRotationCount)
+{
+	lcMcpToolResult Result = lcMcpMakeStepResult(Text, Model);
+	QJsonObject Data = Result.Data.toObject();
+	QStringList Warnings;
+
+	lcMcpAddRemovedRotations(Model, PreviousRotationCount, Warnings, Data);
+	lcMcpAddWarnings(Warnings, Result.Text, Data);
+	Result.Data = Data;
+
+	return Result;
+}
+
 lcMcpToolResult lcMcpCommands::SetStep(const QJsonObject& Arguments)
 {
 	lcModel* Model = lcGetActiveProject()->GetActiveModel();
@@ -64,10 +77,12 @@ lcMcpToolResult lcMcpCommands::InsertStep(const QJsonObject& Arguments)
 	if (!Error.isEmpty())
 		return lcMcpToolResult::Error(Error);
 
+	const size_t PreviousRotationCount = Model->GetStepRotationCount();
+
 	Model->InsertStepAction(Step);
 	lcMcpModelChanged(Model);
 
-	return lcMcpMakeStepResult(QString::fromLatin1("Inserted step %1.").arg(Step), Model);
+	return lcMcpMakeChangedStepResult(QString::fromLatin1("Inserted step %1.").arg(Step), Model, PreviousRotationCount);
 }
 
 lcMcpToolResult lcMcpCommands::RemoveStep(const QJsonObject& Arguments)
@@ -78,10 +93,12 @@ lcMcpToolResult lcMcpCommands::RemoveStep(const QJsonObject& Arguments)
 	if (Step > Model->GetLastStep())
 		return lcMcpToolResult::Error(QString::fromLatin1("There is no step %1, the last step is %2.").arg(QString::number(Step), QString::number(Model->GetLastStep())));
 
+	const size_t PreviousRotationCount = Model->GetStepRotationCount();
+
 	Model->RemoveStepAction(Step);
 	lcMcpModelChanged(Model);
 
-	return lcMcpMakeStepResult(QString::fromLatin1("Removed step %1.").arg(Step), Model);
+	return lcMcpMakeChangedStepResult(QString::fromLatin1("Removed step %1.").arg(Step), Model, PreviousRotationCount);
 }
 
 static QJsonArray lcMcpGetPieceIds(const std::vector<double>& Ids, const std::vector<uint32_t>& Pieces, QString& Text)

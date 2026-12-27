@@ -33,10 +33,17 @@ The steps of a model are saved as LDraw lines, so that other programs can read t
 
 - `0 STEP` ends a step. Many programs also write it after the last piece. LeoCAD keeps empty steps at the end of a file, but if the model gets fewer steps it only keeps one of them.
 - `0 ROTSTEP ...` ends a step, too. Other programs write it instead of `0 STEP` if the step is shown from another side. Directly after a `0 STEP`, or before the first piece, it only has the
-  rotation and doesn't end another step. **LeoCAD doesn't use the rotation**, but keeps the line at the end of its step, also when
-  steps are inserted or removed before it, or when pieces are added to it. A step can only have one: if several become one, the line of the step with the most pieces stays. The line is also removed if none of the pieces stay in
-  the step, for example with new suggested steps: then *Suggest Steps* and `suggest_steps` say how many rotation steps are removed. Undo brings them back. Versions up to 26.09 don't read it as the end of a step, so files
-  with this line have more steps now.
+  rotation and doesn't end another step. **LeoCAD doesn't use the rotation**, but keeps the line. Versions up to 26.09 don't read it as the end of a step, so files with this line have more steps now.
+
+When the steps change, a rotation follows the pieces of the step that it ended in the file:
+
+- If the pieces get another step number, or steps are inserted or removed before them, it ends their new step. If they are in different steps now, it ends the one with most of them, or the first one of these.
+- A step can only have one. If several want the same step, for example because their steps were joined, the one with the most pieces there stays, or the last one of these.
+- If none of its pieces are left, it's removed. It never ends a step with pieces that weren't in its own step. Copies and new pieces don't count.
+- If its step had no pieces, it stays with the step of the same number as long as that has none. Otherwise it goes to the step that is as far after the last pieces before it, if that is empty, or it's removed.
+- Before the first piece it stays there.
+
+If a rotation is removed, the status bar of the window says so. So do the *Suggest Steps* window, and `suggest_steps`, `edit_model`, `insert_step` and `remove_step` for MCP clients. Undo brings it back.
 
 ## Instruction data in files
 

@@ -97,6 +97,8 @@ void lcMcpAddBoundingBox(const lcBoundingBox& Box, QString& Text, QJsonObject& D
 QJsonArray lcMcpAddModels(const Project* CurrentProject, QString& Text);
 void lcMcpAddWantedList(const lcBrickLinkReport& Report, QString& Text, QJsonObject& Data);
 void lcMcpAddStudioReport(const lcStudioImportReport& Report, QJsonObject& Data);
+// Adds how many rotations of steps were removed from a model that had more of them before.
+void lcMcpAddRemovedRotations(const lcModel* Model, size_t PreviousCount, QStringList& Warnings, QJsonObject& Data);
 void lcMcpAddWarnings(const QStringList& Warnings, QString& Text, QJsonObject& Data);
 
 // Updates the parts of the interface that a change to a model leaves out if the model isn't the one that the user is looking at.

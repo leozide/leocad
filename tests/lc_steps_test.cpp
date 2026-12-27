@@ -313,8 +313,8 @@ void lcStepsTests::RotationStepsKept_data()
 	AddRow("step is inserted", [](lcModel* Model) { Model->InsertStepAction(1); }, Step + lcStepsLine(1) + lcStepsLine(2) + First + lcStepsLine(3) + Second + End);
 	AddRow("joined with the next step", [](lcModel* Model) { Model->RemoveStepAction(3); }, lcStepsLine(1) + lcStepsLine(2) + First + lcStepsLine(3) + lcStepsLine(4) + Second + lcStepsLine(5));
 
-	// Before the first piece it doesn't end a step.
-	AddRow("step is deleted", [](lcModel* Model) { lcSelectSteps(Model, { 1, 2 }); Model->DeleteSelectedObjects(); Model->RemoveStepAction(1); }, First + lcStepsLine(3) + Second + End);
+	// It has no pieces anymore.
+	AddRow("step is deleted", [](lcModel* Model) { lcSelectSteps(Model, { 1, 2 }); Model->DeleteSelectedObjects(); Model->RemoveStepAction(1); }, lcStepsLine(3) + Second + End);
 
 	// Only one is left.
 	AddRow("both are joined", [](lcModel* Model) { Model->RemoveStepAction(1); }, lcStepsLine(1) + lcStepsLine(2) + lcStepsLine(3) + First + End);
@@ -603,6 +603,282 @@ void lcStepsTests::StepsSaveReference()
 			QCOMPARE(lcGetStepsLines(Model, 0, true), lcGetReferenceLines(Model, FileLastStep, FileEmptySteps, 0, true));
 		}
 	}
+}
+
+void lcStepsTests::RotationStepsFollow_data()
+{
+	QTest::addColumn<QByteArray>("Lines");
+	QTest::addColumn<QVector<int>>("Steps");
+	QTest::addColumn<QByteArray>("Result");
+	QTest::addColumn<int>("Removed");
+
+	const QByteArray First("0 ROTSTEP 1 1 1 REL\r\n");
+	const QByteArray Second("0 ROTSTEP 2 2 2 REL\r\n");
+	const QByteArray Step("0 STEP\r\n");
+	const QByteArray P1 = lcStepsLine(1);
+	const QByteArray P2 = lcStepsLine(2);
+	const QByteArray P3 = lcStepsLine(3);
+	const QByteArray P4 = lcStepsLine(4);
+
+	// The new steps of the pieces in the order of the file, 0 deletes one.
+	const QByteArray Two = P1 + First + P2 + Second + P3;
+	QTest::newRow("all move") << Two << QVector<int>{ 2, 3, 4 } << Step + P1 + First + P2 + Second + P3 << 0;
+	QTest::newRow("later ones move") << Two << QVector<int>{ 1, 3, 4 } << P1 + First + Step + P2 + Second + P3 << 0;
+	QTest::newRow("change places") << Two << QVector<int>{ 1, 3, 2 } << P1 + First + P3 + Step + P2 + Second << 0;
+	QTest::newRow("opposite order") << Two << QVector<int>{ 3, 2, 1 } << P3 + Step + P2 + Second + P1 + First << 0;
+	QTest::newRow("same step") << Two << QVector<int>{ 2, 2, 3 } << Step + P2 + P1 + Second + P3 << 1;
+	QTest::newRow("delete") << Two << QVector<int>{ 1, 0, 3 } << P1 + First + Step + P3 << 1;
+	QTest::newRow("delete and move") << Two << QVector<int>{ 0, 1, 2 } << P2 + Second + P3 << 1;
+
+	const QByteArray Pair = P1 + P2 + Step + P3 + Second + P4;
+	QTest::newRow("behind a step") << Pair << QVector<int>{ 1, 2, 3, 4 } << P1 + Step + P2 + Step + P3 + Second + P4 << 0;
+
+	const QByteArray After = P1 + P2 + P3 + Step + Second + P4;
+	QTest::newRow("most pieces") << After << QVector<int>{ 1, 4, 4, 2 } << P1 + Step + P4 + Step + Step + P2 + P3 + Step + Second << 0;
+	QTest::newRow("first of equal steps") << After << QVector<int>{ 3, 4, 2, 5 } << Step + P3 + Step + Second + P1 + Step + P2 + Step + P4 << 0;
+
+	// The step before it has no pieces.
+	const QByteArray Empty = P1 + First + Second + P2 + Step + P3;
+	QTest::newRow("empty step") << Empty << QVector<int>{ 1, 4, 5 } << P1 + First + Second + Step + P2 + Step + P3 << 0;
+	QTest::newRow("empty step moves") << Empty << QVector<int>{ 2, 4, 5 } << Step + P1 + First + Second + P2 + Step + P3 << 0;
+	QTest::newRow("empty step gets a piece") << Empty << QVector<int>{ 1, 2, 3 } << P1 + First + P2 + Step + P3 << 1;
+
+	// The first one doesn't end a step, and doesn't have to do so if the pieces move.
+	QTest::newRow("before the first piece") << First + P1 + Step + P2 << QVector<int>{ 2, 1 } << First + P2 + Step + P1 << 0;
+}
+
+static int lcGetRemovedRotations(const lcMcpToolResult& Result)
+{
+	const QJsonObject Data = Result.Data.toObject();
+	const int Count = Data["removed_rotations"].toInt(-1);
+
+	return Result.Text.contains(QString("%1 rotation steps (ROTSTEP) were removed").arg(Count)) == (Count > 0) && Data.contains("warnings") ? Count : -1;
+}
+
+// The rotation follows the pieces of its step if they get another number.
+void lcStepsTests::RotationStepsFollow()
+{
+	QFETCH(QByteArray, Lines);
+	QFETCH(QVector<int>, Steps);
+	QFETCH(QByteArray, Result);
+	QFETCH(int, Removed);
+
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load("0 FILE main.ldr\n0 main\n0 Author: \n" + Lines));
+
+	lcModel* const Model = Test.GetModel();
+	const QJsonArray Ids = Test.GetIds();
+	QJsonArray Ops;
+
+	for (int Index = 0; Index < Steps.size(); Index++)
+	{
+		if (!Steps[Index])
+			Ops.append(QJsonObject{ { "op", "remove" }, { "pieces", QJsonArray{ Ids[Index] } } });
+		else if (static_cast<lcStep>(Steps[Index]) != Model->GetPieces()[Index]->GetStepShow())
+			Ops.append(QJsonObject{ { "op", "set" }, { "pieces", QJsonArray{ Ids[Index] } }, { "step", Steps[Index] } });
+	}
+
+	const lcMcpToolResult Edited = Test.Edit(Ops);
+	MCP_VERIFY(Edited);
+	QCOMPARE(lcGetStepsLines(Model), Result);
+	QCOMPARE(lcGetRemovedRotations(Edited), Removed);
+
+	Model->UndoAction();
+	QCOMPARE(lcGetStepsLines(Model), Lines);
+	Model->RedoAction();
+	QCOMPARE(lcGetStepsLines(Model), Result);
+}
+
+// The steps of a file: the colors of their pieces, and the step that each ROTSTEP line ends, or 0 for one that doesn't end a step.
+struct lcStepsContent
+{
+	std::map<int, std::vector<int>> Pieces;
+	std::map<QByteArray, int> Rotations;
+};
+
+static lcStepsContent lcParseSteps(const QByteArray& Lines)
+{
+	lcStepsContent Content;
+	int Step = 1;
+	bool AfterStep = true;
+
+	for (const QByteArray& Line : Lines.split('\n'))
+	{
+		if (Line.startsWith("1 "))
+		{
+			Content.Pieces[Step].push_back(Line.split(' ')[1].toInt());
+			AfterStep = false;
+		}
+		else if (Line.startsWith("0 STEP"))
+		{
+			Step++;
+			AfterStep = true;
+		}
+		else if (Line.startsWith("0 ROTSTEP"))
+		{
+			if (!AfterStep)
+				Step++;
+
+			Content.Rotations[Line] = Step - 1;
+			AfterStep = false;
+		}
+	}
+
+	return Content;
+}
+
+// Random files and changes, each rotation has to end the step with most of its pieces, and never one that has none of them.
+void lcStepsTests::RotationStepsRandom()
+{
+	constexpr unsigned int PieceCount = 8;
+	std::mt19937 Generator(3);
+	const auto Random = [&Generator](unsigned int Count) { return static_cast<unsigned int>(Generator() % Count); };
+	int KeptCount = 0;
+	int RemovedCount = 0;
+	int EmptyCount = 0;
+
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load("0 FILE main.ldr\n0 main\n" + lcStepsLine(1)));
+
+	for (int FileIndex = 0; FileIndex < 100; FileIndex++)
+	{
+		QByteArray Lines;
+		int RotationIndex = 0;
+
+		for (unsigned int Color = 1; Color <= PieceCount + 1; Color++)
+		{
+			for (unsigned int Count = Random(3); Count; Count--)
+			{
+				const unsigned int Type = Random(5);
+
+				if (Type < 2)
+					Lines += "0 STEP\r\n";
+				else if (Type < 4)
+					Lines += "0 ROTSTEP " + QByteArray::number(++RotationIndex) + " 0 0 ABS\r\n";
+				else
+					Lines += "0 // " + QByteArray::number(Random(1000)) + "\r\n";
+			}
+
+			if (Color <= PieceCount)
+				Lines += lcStepsLine(static_cast<int>(Color));
+		}
+
+		MCP_VERIFY(Test.Call("put_model", { { "name", "main.ldr" }, { "ldraw", QString::fromLatin1("0 main\r\n0 Author: \r\n" + Lines) }, { "replace", true } }));
+
+		lcModel* const Model = Test.GetModel();
+		const lcStepsContent Original = lcParseSteps(Lines);
+		QCOMPARE(lcGetStepsLines(Model), Lines);
+
+		for (int ChangeIndex = 0; ChangeIndex < 30; ChangeIndex++)
+		{
+			lcChangeSteps(Model, Generator, PieceCount);
+
+			const QByteArray SavedLines = lcGetStepsLines(Model);
+			const lcStepsContent Saved = lcParseSteps(SavedLines);
+			std::map<int, std::vector<int>> Pieces;
+			std::map<int, int> ColorSteps;
+
+			for (const std::unique_ptr<lcPiece>& Piece : Model->GetPieces())
+			{
+				Pieces[static_cast<int>(Piece->GetStepShow())].push_back(static_cast<int>(Piece->GetColorCode()));
+
+				if (Piece->GetOriginalFileLine() >= 0)
+					ColorSteps[static_cast<int>(Piece->GetColorCode())] = static_cast<int>(Piece->GetStepShow());
+			}
+
+			QVERIFY2(Saved.Pieces == Pieces, SavedLines.constData());
+			QCOMPARE(Model->GetStepRotationCount(), Saved.Rotations.size());
+
+			std::map<QByteArray, std::pair<int, int>> Targets; // The step and the number of pieces that were in the step of the rotation.
+			std::map<int, int> LargestCounts;
+
+			for (const auto& [Rotation, Step] : Original.Rotations)
+			{
+				const auto StepPieces = Original.Pieces.find(Step);
+				std::map<int, int> Counts;
+
+				if (StepPieces != Original.Pieces.end())
+					for (int Color : StepPieces->second)
+						if (ColorSteps.find(Color) != ColorSteps.end())
+							Counts[ColorSteps[Color]]++;
+
+				std::pair<int, int>& Target = Targets[Rotation];
+
+				for (const auto& [NewStep, Count] : Counts)
+					if (Count > Target.second)
+						Target = { NewStep, Count };
+
+				LargestCounts[Target.first] = std::max(LargestCounts[Target.first], Target.second);
+			}
+
+			for (const auto& [Rotation, Step] : Original.Rotations)
+			{
+				const auto SavedRotation = Saved.Rotations.find(Rotation);
+				const QByteArray Message = Rotation + "\n" + Lines + "\n" + SavedLines;
+
+				if (!Step)
+					QVERIFY2(SavedRotation != Saved.Rotations.end() && !SavedRotation->second, Message.constData());
+				else if (Original.Pieces.find(Step) == Original.Pieces.end())
+				{
+					QVERIFY2(SavedRotation == Saved.Rotations.end() || (SavedRotation->second && Pieces.find(SavedRotation->second) == Pieces.end()), Message.constData());
+					EmptyCount += SavedRotation != Saved.Rotations.end();
+				}
+				else if (SavedRotation != Saved.Rotations.end())
+				{
+					QVERIFY2(SavedRotation->second == Targets[Rotation].first && Targets[Rotation].second == LargestCounts[SavedRotation->second], Message.constData());
+					KeptCount++;
+				}
+				else if (Targets[Rotation].first)
+				{
+					// Only if another one ends the same step.
+					QVERIFY2(std::any_of(Saved.Rotations.begin(), Saved.Rotations.end(), [&](const auto& Other) { return Other.second == Targets[Rotation].first; }), Message.constData());
+					RemovedCount++;
+				}
+				else
+					RemovedCount++;
+			}
+		}
+
+		while (Model->CanUndo())
+			Model->UndoAction();
+
+		QCOMPARE(lcGetStepsLines(Model), Lines);
+	}
+
+	QVERIFY2(KeptCount > 1000 && RemovedCount > 100 && EmptyCount > 100, qPrintable(QString("%1 %2 %3").arg(KeptCount).arg(RemovedCount).arg(EmptyCount)));
+}
+
+// Commands of the window and tools say if a rotation is removed.
+void lcStepsTests::RotationStepsWarning()
+{
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load("0 FILE main.ldr\n0 main\n" + lcStepsLine(1) + "0 ROTSTEP 1 0 0 ABS\n" + lcStepsLine(2) + "0 ROTSTEP 2 0 0 ABS\n" + lcStepsLine(3)));
+
+	lcModel* const Model = Test.GetModel();
+	const auto GetMessage = [&Test]() { return Test.Window->statusBar()->currentMessage(); };
+
+	const lcMcpToolResult Inserted = Test.Call("insert_step", { { "step", 2 } });
+	MCP_VERIFY(Inserted);
+	QCOMPARE(lcGetRemovedRotations(Inserted), 0);
+	QVERIFY(!GetMessage().contains("ROTSTEP"));
+	Model->UndoAction();
+
+	const lcMcpToolResult Removed = Test.Call("remove_step", { { "step", 1 } });
+	MCP_VERIFY(Removed);
+	QCOMPARE(lcGetRemovedRotations(Removed), 1);
+	Model->UndoAction();
+	QCOMPARE(Model->GetStepRotationCount(), size_t(2));
+
+	// Like the timeline.
+	Test.Window->statusBar()->clearMessage();
+	lcMergeSteps(Model);
+	QVERIFY2(GetMessage().contains("ROTSTEP") && GetMessage().contains(": 1."), qPrintable(GetMessage()));
+	Model->UndoAction();
+
+	Test.Window->statusBar()->clearMessage();
+	lcSelectSteps(Model, { 1, 2 });
+	Model->DeleteSelectedObjects();
+	QVERIFY2(GetMessage().contains(": 2."), qPrintable(GetMessage()));
 }
 
 // A piece in each of the steps 1 to 4, and a piece, camera and light with keys.

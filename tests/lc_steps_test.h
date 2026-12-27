@@ -22,6 +22,10 @@ private slots:
 	void RotationStepsKept_data();
 	void RotationStepsKept();
 	void RotationStepsChanges();
+	void RotationStepsFollow_data();
+	void RotationStepsFollow();
+	void RotationStepsRandom();
+	void RotationStepsWarning();
 	void InsertStepMovesKeys_data();
 	void InsertStepMovesKeys();
 	void RemoveStepMovesKeys_data();

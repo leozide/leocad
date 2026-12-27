@@ -198,6 +198,17 @@ std::set<QString> lcMcpGetMissingPieces(const lcModel* Model)
 	return Missing;
 }
 
+void lcMcpAddRemovedRotations(const lcModel* Model, size_t PreviousCount, QStringList& Warnings, QJsonObject& Data)
+{
+	const size_t Count = Model->GetStepRotationCount();
+	const size_t RemovedCount = PreviousCount > Count ? PreviousCount - Count : 0;
+
+	if (RemovedCount)
+		Warnings.append(QString::fromLatin1("%1 rotation steps (ROTSTEP) were removed, because none of their pieces are left or their step was joined with another one").arg(RemovedCount));
+
+	Data.insert(QLatin1String("removed_rotations"), static_cast<double>(RemovedCount));
+}
+
 void lcMcpAddWarnings(const QStringList& Warnings, QString& Text, QJsonObject& Data)
 {
 	for (const QString& Warning : Warnings)

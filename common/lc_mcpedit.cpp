@@ -689,6 +689,7 @@ lcMcpToolResult lcMcpCommands::EditModel(const QJsonObject& Arguments)
 		return lcMcpToolResult::Error(QLatin1String("ops must have at least one op."));
 
 	const quint64 PreviousRevision = Model->GetCurrentHistoryHeadRevision();
+	const size_t PreviousRotationCount = Model->GetStepRotationCount();
 	lcMirrorResult MirrorResult;
 	QStringList Warnings;
 	const lcResult<std::vector<lcPiece*>> NewPieces = ApplyOps(Model, Ops, lcMcpGetEditDescription(Ops), &MirrorResult, Warnings);
@@ -723,6 +724,7 @@ lcMcpToolResult lcMcpCommands::EditModel(const QJsonObject& Arguments)
 	if (std::any_of(Ops.begin(), Ops.end(), [](const QJsonValue& Op) { return Op.toObject().value(QLatin1String("op")).toString() == QLatin1String("mirror"); }))
 		Warnings += lcMcpAddMirrorResult(MirrorResult, Text, Data);
 
+	lcMcpAddRemovedRotations(Model, PreviousRotationCount, Warnings, Data);
 	lcMcpAddWarnings(Warnings, Text, Data);
 
 	return lcMcpToolResult::Success(Text, Data);

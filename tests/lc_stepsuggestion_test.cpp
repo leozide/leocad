@@ -607,18 +607,18 @@ void lcStepSuggestionTests::McpSuggestStepsRotations()
 	QCOMPARE(Single.Data.toObject()["removed_rotations"].toInt(), 0);
 	QVERIFY(!Single.Text.contains("ROTSTEP"));
 
-	// Two pieces in each step, only the first one stays in its step.
+	// Two pieces in each step, so two of the rotations are in the same one.
 	const lcMcpToolResult Suggestion = Test.Call("suggest_steps", {});
 	MCP_VERIFY(Suggestion);
-	QCOMPARE(Suggestion.Data.toObject()["removed_rotations"].toInt(), 2);
-	QVERIFY2(Suggestion.Text.contains("2 rotation steps (ROTSTEP) of the old steps are removed if"), qPrintable(Suggestion.Text));
+	QCOMPARE(Suggestion.Data.toObject()["removed_rotations"].toInt(), 1);
+	QVERIFY2(Suggestion.Text.contains("1 rotation steps (ROTSTEP) of the old steps are removed if"), qPrintable(Suggestion.Text));
 	QCOMPARE(GetRotationCount(), 3);
 
 	const lcMcpToolResult Applied = Test.Call("suggest_steps", { { "apply", true } });
 	MCP_VERIFY(Applied);
-	QCOMPARE(Applied.Data.toObject()["removed_rotations"].toInt(), 2);
-	QVERIFY2(Applied.Text.contains("2 rotation steps (ROTSTEP) of the old steps were removed"), qPrintable(Applied.Text));
-	QCOMPARE(GetRotationCount(), 1);
+	QCOMPARE(Applied.Data.toObject()["removed_rotations"].toInt(), 1);
+	QVERIFY2(Applied.Text.contains("1 rotation steps (ROTSTEP) of the old steps were removed"), qPrintable(Applied.Text));
+	QCOMPARE(GetRotationCount(), 2);
 
 	Test.GetModel()->UndoAction();
 	QCOMPARE(GetRotationCount(), 3);

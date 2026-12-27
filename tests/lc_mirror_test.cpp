@@ -77,9 +77,11 @@ void lcMirrorTests::DuplicateKeepsOrderStepsAndProperties()
 		QVERIFY(Original.Id != Copy.Id);
 		Original.Id = Copy.Id;
 		Original.FileLine = Copy.FileLine;
+		Original.OriginalFileLine = Copy.OriginalFileLine;
 		QVERIFY(Original == Copy);
 		QVERIFY(Pieces[Index]->mModelWorld == Pieces[Index + 1]->mModelWorld);
 		QCOMPARE(Copy.FileLine, -1);
+		QCOMPARE(Copy.OriginalFileLine, -1);
 	}
 
 	QCOMPARE(Pieces[2]->GetStepHide(), lcStep(7));

@@ -350,6 +350,8 @@ void lcModel::DeleteModel()
 	mLights.clear();
 	mGroups.clear();
 	mFileLines.clear();
+	mFilePieceLines.clear();
+	mHasStepRotations = false;
 	mInstructionsData = lcInstructionsModelData();
 	mFileLastStep = 1;
 	mFileEmptySteps = 0;
@@ -677,37 +679,47 @@ std::vector<lcStepLinePiece> lcModel::GetStepLinePieces(const std::vector<lcStep
 		const lcPiece* const Piece = mPieces[PieceIndex].get();
 		const lcStep Step = Steps ? (*Steps)[PieceIndex] : Piece->GetStepShow();
 
-		// The piece forgets its line if its step changes.
-		Pieces.push_back({ Step == Piece->GetStepShow() ? Piece->GetFileLine() : -1, Step });
+		// The piece isn't saved at its line if its step changes.
+		Pieces.push_back({ Step == Piece->GetStepShow() ? Piece->GetFileLine() : -1, Piece->GetOriginalFileLine(), Step });
 	}
 
 	return Pieces;
+}
+
+lcStepLineWriter lcModel::MakeStepLineWriter(const std::vector<lcStepLinePiece>& Pieces, lcStep LastStep, std::function<void(const QString& Line)> WriteFunction) const
+{
+	return lcStepLineWriter({ mFileLines, mFilePieceLines }, Pieces, LastStep, [this](lcStep LastPieceStep) { return GetEmptyLastSteps(LastPieceStep); }, std::move(WriteFunction));
 }
 
 // Counts the rotation lines that are saved.
 size_t lcModel::CountStepRotations(const std::vector<lcStepLinePiece>& Pieces) const
 {
 	size_t Count = 0;
-	lcStepLineWriter LineWriter(mFileLines, Pieces, 0, [&Count](const QString& Line) { Count += lcStepLineWriter::IsRotation(Line); });
+	lcStepLineWriter LineWriter = MakeStepLineWriter(Pieces, 0, [&Count](const QString& Line) { Count += lcStepLineWriter::IsRotation(Line); });
 
 	for (const lcStepLinePiece& Piece : Pieces)
 		LineWriter.BeginPiece(Piece);
 
-	LineWriter.Finish([this](lcStep LastPieceStep) { return GetEmptyLastSteps(LastPieceStep); });
+	LineWriter.Finish();
 
 	return Count;
 }
 
+size_t lcModel::GetStepRotationCount() const
+{
+	return mHasStepRotations ? CountStepRotations(GetStepLinePieces(nullptr)) : 0;
+}
+
 size_t lcModel::GetRemovedStepRotations(const std::vector<lcStep>& Steps) const
 {
-	if (Steps.size() != mPieces.size() || std::none_of(mFileLines.begin(), mFileLines.end(), lcStepLineWriter::IsRotation))
+	if (Steps.size() != mPieces.size() || !mHasStepRotations)
 		return 0;
 
 	std::vector<lcStepLinePiece> Pieces = GetStepLinePieces(&Steps);
 
 	std::stable_sort(Pieces.begin(), Pieces.end(), [](const lcStepLinePiece& First, const lcStepLinePiece& Second) { return First.Step < Second.Step; });
 
-	const size_t OldCount = CountStepRotations(GetStepLinePieces(nullptr));
+	const size_t OldCount = GetStepRotationCount();
 	const size_t NewCount = CountStepRotations(Pieces);
 
 	return OldCount > NewCount ? OldCount - NewCount : 0;
@@ -729,7 +741,7 @@ void lcModel::SaveLDraw(QTextStream& Stream, bool SelectedOnly, lcStep LastStep,
 		mInstructionsData.SaveSettings(Stream);
 
 	std::vector<lcGroup*> CurrentGroups;
-	lcStepLineWriter LineWriter(mFileLines, GetStepLinePieces(nullptr), LastStep, [&Stream](const QString& Line) { Stream << Line; });
+	lcStepLineWriter LineWriter = MakeStepLineWriter(GetStepLinePieces(nullptr), LastStep, [&Stream](const QString& Line) { Stream << Line; });
 
 	for (const std::unique_ptr<lcPiece>& Piece : mPieces)
 	{
@@ -739,7 +751,7 @@ void lcModel::SaveLDraw(QTextStream& Stream, bool SelectedOnly, lcStep LastStep,
 		if (SaveMode == lcModelSaveMode::CompletedModel && !Piece->IsVisibleInSubModel())
 			continue;
 
-		if (!LineWriter.BeginPiece({ Piece->GetFileLine(), Piece->GetStepShow() }))
+		if (!LineWriter.BeginPiece({ Piece->GetFileLine(), Piece->GetOriginalFileLine(), Piece->GetStepShow() }))
 			break;
 
 		lcGroup* PieceGroup = Piece->GetGroup();
@@ -814,7 +826,7 @@ void lcModel::SaveLDraw(QTextStream& Stream, bool SelectedOnly, lcStep LastStep,
 			Stream << QLatin1String("0 !LEOCAD SYNTH END\r\n");
 	}
 
-	LineWriter.Finish([this](lcStep LastPieceStep) { return GetEmptyLastSteps(LastPieceStep); });
+	LineWriter.Finish();
 
 	while (CurrentGroups.size())
 	{
@@ -929,6 +941,7 @@ void lcModel::LoadLDraw(QIODevice& Device, Project* Project)
 				}
 
 				AfterStep = false;
+				mHasStepRotations = true;
 				mFileLines.append(OriginalLine);
 				continue;
 			}
@@ -1135,6 +1148,14 @@ void lcModel::LoadLDraw(QIODevice& Device, Project* Project)
 		}
 
 		FirstLine = false;
+	}
+
+	if (mHasStepRotations)
+	{
+		for (const std::unique_ptr<lcPiece>& FilePiece : mPieces)
+			mFilePieceLines.push_back(FilePiece->GetFileLine());
+
+		std::sort(mFilePieceLines.begin(), mFilePieceLines.end());
 	}
 
 	mFileLastStep = mPieces.empty() ? 1 : mPieces.back()->GetStepShow();
@@ -2183,6 +2204,7 @@ void lcModel::BeginMergeableEditHistory(lcModelHistoryEditMerge ModelHistoryEdit
 	std::unique_ptr<lcModelHistoryEdit> ModelHistoryEdit = std::make_unique<lcModelHistoryEdit>(MergeKey);
 
 	ModelHistoryEdit->SaveStartState(this);
+	mEditStepRotationCount = GetStepRotationCount();
 
 	mHistorySequence.emplace_back(std::move(ModelHistoryEdit));
 }
@@ -2202,6 +2224,16 @@ void lcModel::EndEditHistory()
 
 	if (!ModelHistoryEdit->StateChanged())
 		mHistorySequence.pop_back();
+	else
+		ShowRemovedStepRotations();
+}
+
+void lcModel::ShowRemovedStepRotations() const
+{
+	const size_t RotationCount = GetStepRotationCount();
+
+	if (gMainWindow && RotationCount < mEditStepRotationCount)
+		gMainWindow->ShowMessage(tr("Rotation steps (ROTSTEP) that are removed from the file by this change: %1. Undo brings them back.").arg(mEditStepRotationCount - RotationCount));
 }
 
 void lcModel::LoadModelPropertiesState(const lcModelProperties& ModelProperties)
@@ -3112,7 +3144,7 @@ bool lcModel::MovePieces(const std::function<bool(lcPiece*)>& SetStep)
 		return false;
 
 	for (const std::unique_ptr<lcPiece>& Piece : MovedPieces)
-		Piece->SetFileLine(-1);
+		Piece->ResetFileLine();
 
 	mPieces.Add(std::move(MovedPieces));
 
@@ -3977,7 +4009,7 @@ void lcModel::ApplyPieceEdit(const lcPieceEdit& Edit, lcPieceEditState& State)
 		for (lcPiece* Piece : Pieces)
 		{
 			Piece->SetStepShow(Edit.Step);
-			Piece->SetFileLine(-1);
+			Piece->ResetFileLine();
 		}
 		break;
 	}
@@ -4164,6 +4196,8 @@ void lcModel::ReplaceContents(lcModel& Source)
 	mLights = std::move(Source.mLights);
 	mGroups = std::move(Source.mGroups);
 	mFileLines = std::move(Source.mFileLines);
+	mFilePieceLines = std::move(Source.mFilePieceLines);
+	mHasStepRotations = Source.mHasStepRotations;
 	mInstructionsData = Source.mInstructionsData;
 	mFileLastStep = Source.mFileLastStep;
 	mFileEmptySteps = Source.mFileEmptySteps;

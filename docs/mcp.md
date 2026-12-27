@@ -155,6 +155,9 @@ of a `library.bin` to `args`, or set the `LEOCAD_LIB` environment variable.
 Each call of `edit_model` or `attach` is a single undo step, and changes nothing if one of
 its operations fails.
 
+`removed_rotations` in the results of `edit_model`, `insert_step` and `remove_step` is the number of `ROTSTEP` lines that the change removes from the file, with a warning if it isn't 0. The line of a step
+follows its pieces if they get another step, see [building-steps.md](building-steps.md#steps-in-files).
+
 ### Large models
 
 - `get_model` with `summary` describes a model of any size: the number of pieces by part and

@@ -35,6 +35,7 @@ struct lcPieceHistoryState
 	lcObjectId Id;
 	bool Hidden;
 	int FileLine;
+	int OriginalFileLine;
 	QString PieceId;
 	uint32_t GroupId;
 	int ColorIndex;
@@ -49,7 +50,7 @@ struct lcPieceHistoryState
 
 	bool operator==(const lcPieceHistoryState& Other) const
 	{
-		return Id == Other.Id && Hidden == Other.Hidden && FileLine == Other.FileLine && PieceId == Other.PieceId &&
+		return Id == Other.Id && Hidden == Other.Hidden && FileLine == Other.FileLine && OriginalFileLine == Other.OriginalFileLine && PieceId == Other.PieceId &&
             GroupId == Other.GroupId && ColorIndex == Other.ColorIndex && ColorCode == Other.ColorCode &&
             StepShow == Other.StepShow && StepHide == Other.StepHide && PivotMatrix == Other.PivotMatrix &&
             PivotPointValid == Other.PivotPointValid && ControlPoints == Other.ControlPoints &&
@@ -76,14 +77,27 @@ public:
 	void SaveLDraw(QTextStream& Stream) const;
 	bool ParseLDrawLine(QTextStream& Stream);
 
+	// The number of lines before the piece in the file, or -1 if it isn't from the file of its model.
 	void SetFileLine(int Line)
 	{
 		mFileLine = Line;
+		mOriginalFileLine = Line;
+	}
+
+	// The piece is saved at another place now.
+	void ResetFileLine()
+	{
+		mFileLine = -1;
 	}
 
 	int GetFileLine() const
 	{
 		return mFileLine;
+	}
+
+	int GetOriginalFileLine() const
+	{
+		return mOriginalFileLine;
 	}
 
 	void RayTest(lcObjectRayTest& ObjectRayTest) const override;
@@ -242,7 +256,7 @@ public:
 
 		if (mStepShow != Step)
 		{
-			mFileLine = -1;
+			ResetFileLine();
 			mStepShow = Step;
 		}
 
@@ -347,6 +361,7 @@ protected:
 	lcObjectProperty<lcMatrix33> mRotation = lcObjectProperty<lcMatrix33>(lcMatrix33Identity());
 
 	int mFileLine = -1;
+	int mOriginalFileLine = -1;
 	QString mID;
 
 	lcGroup* mGroup = nullptr;

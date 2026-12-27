@@ -134,6 +134,7 @@ struct lcModelPieceRename
 };
 
 struct lcStepLinePiece;
+class lcStepLineWriter;
 
 // A change made by lcModel::EditPieces(), only the members that the type needs are used.
 struct lcPieceEdit
@@ -426,6 +427,9 @@ public:
 	// Replaces all steps with the ones of a lcStepSuggestion, which has one for each piece in the order of the model, and shows the last step. Returns false if the model already has these steps.
 	bool SetSuggestedStepsAction(const std::vector<lcStep>& Steps);
 
+	// The number of ROTSTEP lines that are saved.
+	size_t GetStepRotationCount() const;
+
 	// The number of ROTSTEP lines that these steps would remove from the file, because several of their steps become one.
 	size_t GetRemovedStepRotations(const std::vector<lcStep>& Steps) const;
 
@@ -645,6 +649,7 @@ protected:
 
 	lcStep GetEmptyLastSteps(lcStep LastPieceStep) const;
 	std::vector<lcStepLinePiece> GetStepLinePieces(const std::vector<lcStep>* Steps) const;
+	lcStepLineWriter MakeStepLineWriter(const std::vector<lcStepLinePiece>& Pieces, lcStep LastStep, std::function<void(const QString& Line)> WriteFunction) const;
 	size_t CountStepRotations(const std::vector<lcStepLinePiece>& Pieces) const;
 	void DeleteModel();
 	lcPieceDataRef AcquireInsertPieceData(lcPieceData* PieceData) const;
@@ -668,6 +673,7 @@ protected:
 	void BeginEditHistory();
 	void BeginMergeableEditHistory(lcModelHistoryEditMerge ModelHistoryEditMerge, lcObjectPropertyId PropertyId, uint32_t ObjectId);
 	void EndEditHistory();
+	void ShowRemovedStepRotations() const;
 	void SetModelProperties(const lcModelProperties& ModelProperties);
 
 	void RunHistorySequence(const std::vector<std::unique_ptr<lcModelHistory>>& HistorySequence, bool Apply);
@@ -732,12 +738,15 @@ protected:
 	std::vector<std::unique_ptr<lcLight>> mLights;
 	std::vector<std::unique_ptr<lcGroup>> mGroups;
 	QStringList mFileLines;
+	std::vector<int> mFilePieceLines; // The lines of the pieces when the file was loaded, only for files with rotations.
+	bool mHasStepRotations = false; // The file had ROTSTEP lines.
 	lcInstructionsModelData mInstructionsData;
 	lcStep mFileLastStep = 1; // Of the pieces when the file was loaded.
 	lcStep mFileEmptySteps = 0; // After the last piece of the file.
 	bool mHasDirectGeometry = false;
 
 	std::vector<std::unique_ptr<lcModelHistory>> mHistorySequence;
+	size_t mEditStepRotationCount = 0; // Before the current edit.
 	QStringList mUnrestoredSubmodels;
 	lcObjectPropertyId mActivePropertyEdit = lcObjectPropertyId::Count;
 	quint64 mSavedHistoryRevision = 0;

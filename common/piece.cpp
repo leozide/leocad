@@ -815,6 +815,7 @@ lcPieceHistoryState lcPiece::GetHistoryState() const
 	State.Id = mId;
 	State.Hidden = mHidden;
 	State.FileLine = mFileLine;
+	State.OriginalFileLine = mOriginalFileLine;
 	State.PieceId = mID;
 	State.GroupId = mGroup ? static_cast<uint32_t>(mGroup->GetId()) : LC_GROUP_ID_INVALID;
 	State.ColorIndex = mColorIndex;
@@ -835,6 +836,7 @@ void lcPiece::SetHistoryState(const lcPieceHistoryState& State, Project* Project
 	mId = State.Id;
 	mHidden = State.Hidden;
 	mFileLine = State.FileLine;
+	mOriginalFileLine = State.OriginalFileLine;
 	mID = State.PieceId;
 	mGroup = Group;
 	mColorIndex = State.ColorIndex;

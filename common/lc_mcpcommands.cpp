@@ -96,7 +96,7 @@ lcMcpCommands::lcMcpCommands()
 		false, false, &lcMcpCommands::GetModel });
 
 	mCommands.push_back(lcMcpCommand{ "get_ldraw", "Get LDraw text",
-		"Get a model as LDraw text, followed by the submodels that it uses. Files outside of the project are only mentioned by their name.",
+		"Get a model as LDraw text, followed by the submodels that it uses. Files outside of the project are only mentioned by their name, and the pictures of decorated parts are left out: put_model accepts the text as it is.",
 		lcMcpMakeSchema(QJsonObject{
 			{ "model", ModelProperty }
 		}),
@@ -227,6 +227,35 @@ lcMcpCommands::lcMcpCommands()
 			{ "replace", Describe(BooleanProperty, "Must be true to replace the contents of models that already exist. Default: false.") }
 		}, QJsonArray{ "path" }),
 		true, true, &lcMcpCommands::ImportModels });
+
+	const QJsonObject PartProperty{ { "type", "string" }, { "maxLength", LC_PIECE_NAME_LEN - 1 }, { "description", "File name of a part in the library, for example 3068b.dat for a 2 x 2 tile." } };
+
+	mCommands.push_back(lcMcpCommand{ "list_part_faces", "List part faces",
+		"List the flat faces of a part that decorate_part can put a picture on, the largest one first: id such as top, front or front2, width and height, center, normal and the direction that is up in the picture, in LDraw units and axes. "
+		"front is the side towards the default camera (-z). Curved faces such as minifig heads and round bricks, faces with studs and faces inside of a part are not in the list.",
+		lcMcpMakeSchema(QJsonObject{
+			{ "part", PartProperty }
+		}, QJsonArray{ "part" }),
+		false, false, &lcMcpCommands::ListPartFaces });
+
+	mCommands.push_back(lcMcpCommand{ "decorate_part", "Decorate part",
+		"Make a new part from one of the library with a picture on one of its flat faces, such as a sign on a tile, a grille on a slope or a print on a minifig torso. The part and the picture are saved in the project. Transparent pixels show the color of the piece. "
+		"Doesn't place it: use its name as the part in edit_model or attach. Only one picture per part. The part itself can't be undone, only placing it.",
+		lcMcpMakeSchema(QJsonObject{
+			{ "part", PartProperty },
+			{ "face", QJsonObject{ { "type", "string" }, { "maxLength", 32 }, { "description", "Id of the face from list_part_faces, for example top." } } },
+			{ "image_path", Describe(PathProperty, "Absolute path of a .png or .jpg file on the computer of LeoCAD. Use this or image_base64.") },
+			{ "image_base64", QJsonObject{ { "type", "string" }, { "description", QString::fromLatin1("The PNG or JPEG file as Base64 text, up to %1 MiB. The picture gets 8 pixels per LDraw unit but not more than 1024, so there is no need for a large one.").arg(LC_MCP_MAX_PICTURE_SIZE / (1024 * 1024)) } } },
+			{ "fit", QJsonObject{ { "type", "string" }, { "enum", QJsonArray{ "contain", "cover", "stretch" } }, { "description", "contain: the whole picture is on the face. cover: it covers all of the face and is cut off. stretch: it gets the proportions of the face. Default: contain." } } },
+			{ "scale", QJsonObject{ { "type", "number" }, { "minimum", 0.01 }, { "maximum", 100 }, { "description", "Size of the picture, 1 is the size from fit. Default: 1." } } },
+			{ "position", QJsonObject{ { "type", "array" }, { "items", QJsonObject{ { "type", "number" }, { "minimum", 0 }, { "maximum", 1 } } }, { "minItems", 2 }, { "maxItems", 2 }, { "description", "Place of the center of the picture on the face, from [0, 0] for the top left corner to [1, 1] for the bottom right one. Default: [0.5, 0.5]." } } },
+			{ "rotation", QJsonObject{ { "type", "number" }, { "minimum", -360 }, { "maximum", 360 }, { "description", "Turns the picture clockwise, in degrees. Default: 0." } } },
+			{ "color", QJsonObject{ { "type", QJsonArray{ "integer", "string" } }, { "maxLength", 64 }, { "description", "Color for the op in the result, that can be used to place the part. The part itself works in all colors." } } },
+			{ "title", QJsonObject{ { "type", "string" }, { "maxLength", 200 }, { "description", "Description of the part, for example Tile 2 x 2 with Stop Sign." } } },
+			{ "name", Describe(NameProperty, "File name of the new part, must end in .dat. Default: a name made from the one of the part and the picture.") },
+			{ "replace", Describe(BooleanProperty, "Must be true to replace a decorated part with the same name, in all places where it's used. Default: false.") }
+		}, QJsonArray{ "part", "face" }),
+		true, true, &lcMcpCommands::DecoratePart });
 
 	const QJsonObject OpSchema = lcMcpMakeSchema(QJsonObject{
 		{ "op", QJsonObject{ { "type", "string" }, { "enum", QJsonArray{ "add", "move", "rotate", "mirror", "set", "remove", "group", "ungroup" } } } },
@@ -436,6 +465,8 @@ QString lcMcpCommands::GetInstructions()
 		"\n"
 		"Models of more than a few hundred pieces: write the LDraw text yourself and send it with put_model, one submodel per call, with the submodels before the models that use them. "
 		"Repeat a part of the design by placing the same submodel several times. If you can write files, import_models reads any number of models from one.\n"
+		"\n"
+		"Prints: list_part_faces shows where decorate_part can put a picture on a part. Make a simple picture with a transparent background and large shapes, place the new part with edit_model and look at it with get_snapshot.\n"
 		"\n"
 		"Building instructions: use submodels for the parts of a model that are built on their own. If a model has no steps, call suggest_steps for it and for its submodels, with apply once the result looks right, "
 		"then look at some steps with get_snapshot and correct them with op set of edit_model. "

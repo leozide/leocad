@@ -125,6 +125,7 @@ of a `library.bin` to `args`, or set the `LEOCAD_LIB` environment variable.
 | `get_model` | The pieces in a model, or a summary of a large one. | |
 | `get_ldraw` | A model as LDraw text. | |
 | `get_parts_list` | Number of parts needed by part and color, with `custom: true` for parts that are drawn in the project, and with `check` what is wrong with a Wanted List of them. | |
+| `list_part_faces` | The faces of a part that a picture can be put on. | |
 | `check_model` | Find overlapping and loose parts. | |
 | `list_connectors` | Where a piece or part can be connected: studs, holes, hinges, balls. | |
 | `get_snapshot` | A PNG picture of a model. | |
@@ -139,6 +140,7 @@ of a `library.bin` to `args`, or set the `LEOCAD_LIB` environment variable.
 | `add_model` | Add an empty model and show it, can't be undone. | model |
 | `put_model` | Create or replace a model from LDraw text, can't be undone. | model |
 | `import_models` | Add the models of a file to the project, can't be undone. | model |
+| `decorate_part` | Make a part with a picture on one of its faces, can't be undone. | model |
 | `edit_model` | Add, move, rotate, mirror, change, remove, group and ungroup pieces. | model |
 | `attach` | Connect a new or existing piece to another one, without coordinates. | model |
 | `select` | Select pieces to show them to the user. | view |
@@ -168,7 +170,7 @@ follows its pieces if they get another step, see [building-steps.md](building-st
   disk of the computer, which can have up to 2 GB, and leaves the other models of the project as they
   are. It changes nothing if a line is wrong, if a model would contain itself, or if a model already
   exists and `replace` isn't set. The models can be in any order, and can use models that are in the project but not in
-  the file. Embedded data (`0 !DATA`) and lines that load textures aren't imported, use `open_project` for these files.
+  the file. Embedded data (`0 !DATA`) and lines with pictures that aren't in the project aren't imported, use `open_project` for these files.
   Lines before the first `0 FILE` don't belong to a model and aren't imported either, a warning says how many there are.
 - A model with drawn geometry (lines of type 2 to 5, or primitives such as `stud.dat`) is a part that is
   stored in the project. It counts as one part in summaries, and has `inline_part` in `list_models`.
@@ -227,6 +229,25 @@ The first 100 names are listed in each member. Names with folders never get into
 `find_sets` returns the numbers of sets that contain a part. They come from the notes in the parts library, which about half of its parts have: mostly printed ones,
 stickers and rare parts. **It doesn't know the sets of ordinary bricks**, and the numbers are never complete, so `complete` is always `false`, and
 a `total` of 0 only means that there are no notes. Up to `limit` sets are listed, 50 by default, beginning after `offset`; `next_offset` is there if there are more. See [exchange.md](exchange.md#finding-sets-with-a-part).
+
+### Decorating parts
+
+`decorate_part` puts a picture on a flat face of a part of the library and makes a new part from it, which is saved in the project. The rules and the limits are in [decorate.md](decorate.md). A client uses it in these steps:
+
+1. `list_part_faces` with a `part` returns `faces`, the largest one first: `id`, `width` and `height`, `center`, `normal`, and `up`, the direction of the top of the picture. The names are the ones of the viewpoints of `get_snapshot`:
+   the face `left` can be seen from the viewpoint `left`, which is at +x. `has_curved_faces` says that the part also has curved faces, which can't be used.
+2. `decorate_part` with `part`, `face` and the picture: `image_path`, the absolute path of a `.png` or `.jpg` file, or `image_base64` with up to 2 MiB. `fit` is `contain`, `cover` or `stretch`; `scale`, `position` and `rotation` (clockwise) move the
+   picture on the face. Transparent pixels show the color of the piece.
+3. The result has the name of the new `part`, and an `op` for `edit_model` that adds it, in the `color` of the call. A `position` has to be added. Use the op `set` to change the part of pieces that are there already. This is one undo step.
+4. Look at it with `get_snapshot`.
+
+Without a `name` the part gets one that depends on the picture and the other settings, so the same call returns the same part, and `created` is `false`. With `name` and `replace` the part changes in all places where it's used, and its old
+picture is removed from the project if nothing else uses it. Only decorated parts can be replaced like this.
+
+`get_ldraw` returns the text of a decorated part without its picture. `put_model` accepts this text, also with changes: a line that uses a picture (`!TEXMAP`) is allowed if a picture with this name is in the project already.
+Pictures only get into the project with `decorate_part`, which reads and saves them again, or with `open_project`.
+
+`get_parts_list` has the original part as `base_part`, also in the problems that `check` finds.
 
 ### Suggesting steps
 
@@ -459,11 +480,13 @@ It can't use these ways to reach other files:
   the model is created, with a warning. No file with that name is read. `edit_model`
   doesn't accept unknown names that end in `.dat`, `put_model` and `import_models` also make them
   placeholders.
-- `get_ldraw` doesn't return the contents of other files that the project uses.
+- `get_ldraw` doesn't return the contents of other files that the project uses, or embedded pictures.
 - A link is refused if it leads to a file of another type than the ones that the tool
   accepts. Links to folders and to other models work.
 - `put_model` and `import_models` don't accept lines that load textures, unless they were
-  already in the model that is replaced.
+  already in the model that is replaced, or their picture is embedded in the project.
+- `decorate_part` only reads files that end in `.png`, `.jpg` or `.jpeg` and are a picture of this type. The picture
+  gets into the project, so a client can get a copy of it with `save_project` or see it with `get_snapshot`.
 
 There are limits to this:
 

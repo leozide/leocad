@@ -1,0 +1,62 @@
+# Decorating parts
+
+A decorated part is a part of the library with a picture on one of its faces: a sign on a tile, a grille on a slope, a print on a minifig torso. The part and its picture are saved in the project, so the `.mpd` file has everything.
+
+## Which faces can be decorated
+
+Only flat faces that can be seen from outside. These are left out:
+
+- curved faces, such as minifig heads, round bricks, dishes and curved slopes. The flat sides of a curved slope can be used.
+- faces with studs, and rims with a hole in the middle, such as the bottom of a brick.
+- faces inside of a part, and ones that are smaller than 3 units on a side or 60 square units.
+
+Panels, windows and minifig legs have several faces on a side, which are numbered: `front`, `front2`. Parts that have a picture of their own in the library can't be decorated.
+
+A part can only have one picture. For a picture on two sides, or on several pieces, make one part for each.
+
+## Pictures
+
+- PNG and JPEG files of up to 8 MiB, 8192 pixels on a side and 32 megapixels. Damaged files are refused.
+- The picture is saved again with 8 pixels for each LDraw unit, and at most 1024 on a side: 512 x 512 for the top of a 2 x 2 tile. Comments, places and other data of the original file are not saved. Photos of a phone can be on their side, because the note that says which side is up isn't used: turn them with *Rotation*.
+- A project can have 64 pictures with 32 MiB together.
+
+The first limits are also used for pictures in files that are opened, and all pictures of a file together can have 256 megapixels. Pictures that are refused stay in the file, and the part is drawn without them.
+
+## In parts lists
+
+Decorated parts are listed as custom parts, with the part that they were made from, for example *Tile 2 x 2 with Stop Sign (custom print of 3068b.dat)*. The check for BrickLink says that they can't be ordered, and names the plain part.
+Pieces are never replaced with the plain part in the list.
+
+## In files
+
+The part is an embedded file with the lines of the original part, which is a common way to share custom parts:
+
+```
+0 FILE 3068b-deco-0e058821.dat
+0 Tile 2 x 2 with Stop Sign
+0 Name: 3068b-deco-0e058821.dat
+0 Author: ...
+0 !LEOCAD PART BASE 3068b.dat
+0 !LDRAW_ORG Unofficial_Part
+0 !LICENSE ...
+0 BFC CERTIFY CCW
+1 16 0 0 0 1 0 0 0 1 0 0 0 1 s\3068bs01.dat
+0 !TEXMAP START PLANAR -20 0 20 20 0 20 -20 0 -20 0e058821.png
+0 !: 4 16 -20 0 -20 20 0 -20 20 0 20 -20 0 20
+0 !TEXMAP FALLBACK
+4 16 -20 0 -20 20 0 -20 20 0 20 -20 0 20
+0 !TEXMAP END
+0 !DATA 0e058821.png
+0 !: iVBORw0KGgo...
+```
+
+- `0 !LEOCAD PART BASE` names the part that was decorated. LeoCAD uses its connections, so the new part can be attached like the original one. Other programs and older versions of LeoCAD skip the line as a comment.
+  It only works with a part of the library, anything else is ignored and stays in the file.
+- `!TEXMAP` and `!DATA` are commands of the LDraw standard. Programs that don't know them draw the lines after `FALLBACK`, so the part has no print there.
+- The author and the license of the original part stay in the file, because its shape is still their work.
+
+LDView reads both commands by its documentation, but that was not tried. It isn't known what LPub3D and BrickLink Studio show. Studio has its own format for decorated parts.
+
+## For AI assistants
+
+`list_part_faces` and `decorate_part` do the same over MCP, see [mcp.md](mcp.md#decorating-parts).

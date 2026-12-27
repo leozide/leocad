@@ -29,6 +29,7 @@ constexpr int LC_MCP_INSTRUCTIONS_MIN_WIDTH = 200;
 constexpr int LC_MCP_INSTRUCTIONS_MAX_WIDTH = 2048;
 constexpr size_t LC_MCP_INSTRUCTIONS_MAX_ISSUES = 20;
 constexpr size_t LC_MCP_INSTRUCTIONS_MAX_STEP_PIECES = 20; // More of them in one step are probably a mistake.
+constexpr int LC_MCP_MAX_PICTURE_SIZE = 2 * 1024 * 1024; // The Base64 text has to fit in a message.
 constexpr int LC_MCP_MAX_ISSUES = 100;
 constexpr int LC_MCP_MAX_ISSUE_PIECES = 20;
 constexpr int LC_MCP_SNAPSHOT_DEFAULT_WIDTH = 800;
@@ -74,6 +75,12 @@ QJsonArray lcMcpGetConnectorTypes();
 
 // Returns true if a text can't be a part of a line in a file. Other programs can use more characters than LDraw as the end of a line.
 bool lcMcpHasControlCharacters(const QString& Text);
+
+// Returns an error if a model can't be created or replaced with this name.
+QString lcMcpCheckModelName(const QString& Name);
+
+// Updates the main window after a function that creates models or replaces their contents.
+lcResult<std::vector<lcModel*>> lcMcpApplyModelChange(const std::function<lcResult<std::vector<lcModel*>>()>& Change);
 
 // Returns an error if the name of a part in LDraw text could refer to a file outside of the library and the project.
 QString lcMcpCheckReference(const QString& Name);

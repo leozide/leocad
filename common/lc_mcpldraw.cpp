@@ -20,7 +20,7 @@ static bool lcMcpModelExists(const QString& Name)
 	return PieceData && PieceData->IsModel();
 }
 
-static QString lcMcpCheckModelName(const QString& Name)
+QString lcMcpCheckModelName(const QString& Name)
 {
 	if (Name.trimmed() != Name || Name.length() < 5 || lcMcpHasControlCharacters(Name) || std::any_of(Name.begin(), Name.end(), [](QChar Character) { return Character.unicode() > 255; }))
 		return QString::fromLatin1("Invalid model name '%1', it can't be empty, start or end with a space or contain control characters or ones outside of Latin-1.").arg(Name);
@@ -102,6 +102,39 @@ static QString lcMcpCheckPlacement(const QStringList& Numbers, bool Primitive)
 	return QString();
 }
 
+// Textures can only be pictures that are already in the project, so that a client can send back the text of a decorated part but can't make LeoCAD open a file.
+static QString lcMcpCheckTextureCommand(const QString& Line, const QStringList& Tokens)
+{
+	// The library only knows the spaces and tabs of ASCII between the words.
+	if (std::any_of(Line.begin(), Line.end(), [](QChar Character) { return Character.unicode() > 126; }))
+		return QLatin1String("the texture command has invalid characters.");
+
+	const QString Action = Tokens.value(2);
+
+	if (Tokens[1] == QLatin1String("!TEXMAP") && Tokens.size() == 3 && (Action == QLatin1String("FALLBACK") || Action == QLatin1String("END")))
+		return QString();
+
+	const QString Projection = Tokens.value(3);
+	const int NumberCount = Projection == QLatin1String("PLANAR") ? 9 : (Projection == QLatin1String("CYLINDRICAL") ? 10 : (Projection == QLatin1String("SPHERICAL") ? 11 : 0));
+
+	if (Tokens[1] != QLatin1String("!TEXMAP") || (Action != QLatin1String("START") && Action != QLatin1String("NEXT")) || !NumberCount || Tokens.size() != 5 + NumberCount)
+		return QLatin1String("the texture command isn't valid.");
+
+	for (const QString& Token : Tokens.mid(4, NumberCount))
+	{
+		bool Ok = false;
+		const double Value = Token.toDouble(&Ok);
+
+		if (!Ok || !(fabs(Value) <= LC_MCP_MAX_POSITION))
+			return QString::fromLatin1("'%1' is not a number, or out of range.").arg(Token);
+	}
+
+	if (!Tokens.last().endsWith(QLatin1String(".png"), Qt::CaseInsensitive) || !lcGetActiveProject()->FindEmbeddedData(Tokens.last()))
+		return QString::fromLatin1("textures are not accepted if their picture isn't in the project already, and '%1' isn't. Use decorate_part to put a picture on a part.").arg(Tokens.last());
+
+	return QString();
+}
+
 // Returns an error if a line of type 0 could load other files or has numbers that are not usable.
 static QString lcMcpCheckMetaCommand(const QString& Line, const QStringList& Tokens)
 {
@@ -130,7 +163,7 @@ static QString lcMcpCheckMetaCommand(const QString& Line, const QStringList& Tok
 	const QString Command = Text.mid(static_cast<int>(std::find_if(Text.begin(), Text.end(), IsPrintable) - Text.begin()));
 
 	if (Command.startsWith(QLatin1String("!TEXMAP")))
-		return QLatin1String("textures are not accepted because they are in other files.");
+		return lcMcpCheckTextureCommand(Line, Tokens);
 
 	// Comments of other programs can have any length.
 	if (!Command.startsWith(QLatin1String("!:")))
@@ -241,11 +274,10 @@ static lcModel* lcMcpFindExistingModel(const QString& Name)
 	return lcMcpModelExists(Name) ? lcGetActiveProject()->FindPieceData(lcPiecesLibrary::NormalizePieceDataName(Name.toLatin1().constData()))->GetModel() : nullptr;
 }
 
-// Creates models or replaces their contents, and adds a warning for lines that were ignored. Nothing changes if there is an error.
-static lcResult<std::vector<lcModel*>> lcMcpApplyModels(std::vector<std::pair<QString, QByteArray>> Models, QStringList& Warnings)
+lcResult<std::vector<lcModel*>> lcMcpApplyModelChange(const std::function<lcResult<std::vector<lcModel*>>()>& Change)
 {
 	const lcModel* PreviousActiveModel = gMainWindow->GetActiveModel();
-	lcResult<std::vector<lcModel*>> Result = lcGetActiveProject()->SetModelsLDraw(std::move(Models), Warnings);
+	lcResult<std::vector<lcModel*>> Result = Change();
 
 	if (!Result)
 		return Result;
@@ -270,6 +302,12 @@ static lcResult<std::vector<lcModel*>> lcMcpApplyModels(std::vector<std::pair<QS
 	gMainWindow->DeferAssetUpdate();
 
 	return Result;
+}
+
+// Creates models or replaces their contents, and adds a warning for lines that were ignored. Nothing changes if there is an error.
+static lcResult<std::vector<lcModel*>> lcMcpApplyModels(std::vector<std::pair<QString, QByteArray>> Models, QStringList& Warnings)
+{
+	return lcMcpApplyModelChange([&Models, &Warnings]() { return lcGetActiveProject()->SetModelsLDraw(std::move(Models), Warnings); });
 }
 
 // Adds the names that are not known to a result, and returns a warning for each type.

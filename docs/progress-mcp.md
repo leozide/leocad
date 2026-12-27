@@ -16,7 +16,7 @@ under a virtual display. Windows, macOS and Qt 5.9 have never been built.
 | Phase 3, package A: building aids | done, reviewed, fixed |
 | Phase 3, package B: exchange and parts | done as far as it needs no data of Rebrickable (commits 1 to 11 of the design), reviewed, fixed |
 | Phase 3, package C: instruction maker | stage 1 (steps) done and reviewed; stage 2 (pages, window, PDF and pictures, MCP tools) done, reviewed, fixed; stage 3 (callouts, movable items) done, not reviewed yet |
-| Phase 3, package D: render and part designer | the old render dialogs and the scene for POV-Ray are repaired, not reviewed yet; decorating parts: the core is done (faces, the new part, its connections and parts lists), next are the MCP tools and the window; a renderer in LeoCAD waits for a decision |
+| Phase 3, package D: render and part designer | the old render dialogs and the scene for POV-Ray are repaired, not reviewed yet; decorating parts: the core and the MCP tools are done, next is the window; a renderer in LeoCAD waits for a decision |
 
 Last full test run (movable items in the instructions, 4317b3d5): unit 278 passed; integration 1340 offscreen (113 skipped) and 1442 native (11 skipped); process test 22 of 22; tool scripts 22 of 22; Qt 5 and Qt 6 alike. The 11 need the full
 parts library, the sample files, the PDF programs or folders for POV-Ray scenes, and all but the one for POV-Ray passed with these in both Qt versions.
@@ -368,3 +368,9 @@ if a face can be seen fixed that. 4,500 random parts of the library took 25 ms e
 **The new part** is a file in the project with the lines of the original one, `!TEXMAP` lines for the face and the picture as `!DATA`. The line `0 !LEOCAD PART BASE 3068b.dat` names the original part: from there LeoCAD takes the connections, and
 the parts lists say *custom print of 3068b.dat*. Names of other files, of the part itself and of unknown parts are ignored there. The surface of the new part was compared with the original one triangle by triangle, and saved files are the same
 after they are opened and saved again. ("Make decorated parts")
+
+**Over MCP**: `list_part_faces` and `decorate_part`, see [mcp.md](mcp.md#decorating-parts) and [decorate.md](decorate.md). `put_model` accepts texture lines only if their picture is in the project already.
+
+- Tried from start to end with MCP only: signs on a tile, a slope, three sides of 1 x 4 bricks and a torso. In the snapshots they are the right way up, not mirrored and inside of the face, and transparent areas have the color of the part. The
+  picture after saving and opening is identical, pages of the instructions and their pictures of parts have the prints, and the scene for POV-Ray uses them. A test checks the direction of four colors on seven faces.
+- `get_parts_list` with `check` reports the parts as custom parts and names the plain ones.

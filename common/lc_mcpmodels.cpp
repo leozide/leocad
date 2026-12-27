@@ -418,6 +418,34 @@ lcMcpToolResult lcMcpCommands::GetModel(const QJsonObject& Arguments)
 	return lcMcpToolResult::Success(Text, Data);
 }
 
+// Embedded pictures would be most of the text, and put_model doesn't accept them.
+static QByteArray lcMcpRemovePictures(const QByteArray& LDraw)
+{
+	QByteArray Text;
+	bool InPicture = false;
+
+	Text.reserve(LDraw.size());
+
+	for (int Begin = 0; Begin < LDraw.size();)
+	{
+		const int LineEnd = static_cast<int>(LDraw.indexOf('\n', Begin));
+		const int End = LineEnd == -1 ? static_cast<int>(LDraw.size()) : LineEnd + 1;
+		const QByteArray Line = QByteArray::fromRawData(LDraw.constData() + Begin, End - Begin);
+
+		if (Line.startsWith("0 !DATA"))
+			InPicture = true;
+		else if (!Line.startsWith("0 !:"))
+			InPicture = false;
+
+		if (!InPicture)
+			Text += Line;
+
+		Begin = End;
+	}
+
+	return Text;
+}
+
 lcMcpToolResult lcMcpCommands::GetLDraw(const QJsonObject& Arguments)
 {
 	const lcResult<lcModel*> Model = GetModelArgument(Arguments);
@@ -430,10 +458,11 @@ lcMcpToolResult lcMcpCommands::GetLDraw(const QJsonObject& Arguments)
 	if (!LDraw)
 		return lcMcpToolResult::Error(LDraw.error());
 
-	if (LDraw.value().size() > LC_MCP_MAX_LDRAW_SIZE)
-		return lcMcpToolResult::Error(QString::fromLatin1("The model is too large to return as text (%1 bytes, the limit is %2). Use get_model with summary, or with offset and limit.").arg(QString::number(LDraw.value().size()), QString::number(LC_MCP_MAX_LDRAW_SIZE)));
+	QByteArray Text = lcMcpRemovePictures(LDraw.value());
 
-	QByteArray Text = LDraw.value();
+	if (Text.size() > LC_MCP_MAX_LDRAW_SIZE)
+		return lcMcpToolResult::Error(QString::fromLatin1("The model is too large to return as text (%1 bytes, the limit is %2). Use get_model with summary, or with offset and limit.").arg(QString::number(Text.size()), QString::number(LC_MCP_MAX_LDRAW_SIZE)));
+
 	Text.replace("\r\n", "\n");
 
 	// No structured data because it would only repeat the text.

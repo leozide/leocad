@@ -888,6 +888,291 @@ void lcDecorateTests::BasePartConnections()
 	QCOMPARE(GetConnections("plain.dat"), 0);
 }
 
+void lcDecorateTests::McpListPartFaces()
+{
+	lcMcpTestWindow Window;
+	QVERIFY(Window.Load("0 FILE main.ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 sub.ldr\n0 FILE sub.ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3005.dat\n"));
+
+	const lcMcpToolResult Result = Window.Call("list_part_faces", { { "part", "3068b.dat" } });
+	QVERIFY2(Result.Ok, qPrintable(Result.Text));
+
+	const QJsonObject Data = Result.Data.toObject();
+	QCOMPARE(Data["part"].toString(), QString("3068b.dat"));
+	QCOMPARE(Data["has_curved_faces"].toBool(), false);
+	QCOMPARE(Data["faces"].toArray().size(), 6);
+
+	const QJsonObject Top = Data["faces"].toArray()[0].toObject();
+	QCOMPARE(Top["id"].toString(), QString("top"));
+	QCOMPARE(Top["width"].toDouble(), 40.0);
+	QCOMPARE(Top["height"].toDouble(), 40.0);
+	QCOMPARE(Top["center"].toArray(), (QJsonArray{ 0, 0, 0 }));
+	QCOMPARE(Top["normal"].toArray(), (QJsonArray{ 0, -1, 0 }));
+	QCOMPARE(Top["up"].toArray(), (QJsonArray{ 0, 0, 1 }));
+
+	MCP_ERROR(Window.Call("list_part_faces", { { "part", "no.dat" } }), "Unknown part");
+	MCP_ERROR(Window.Call("list_part_faces", { { "part", "sub.ldr" } }), "not in the parts library");
+	MCP_ERROR(Window.Call("list_part_faces", { { "part", "../3005.dat" } }), "Unknown part");
+	MCP_ERROR(Window.Call("list_part_faces"), "part");
+}
+
+void lcDecorateTests::McpDecoratePart()
+{
+	lcMcpTestWindow Window;
+	QVERIFY(Window.Load("0 FILE main.ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3068b.dat\n"));
+
+	const QByteArray Png = lcSavePicture(lcMakeQuarters(64, 64), "PNG");
+	const QString Base64 = QString::fromLatin1(Png.toBase64());
+	const QString Path = Window.FilePath("sign.png");
+	QFile File(Path);
+	QVERIFY(File.open(QIODevice::WriteOnly) && File.write(Png) == Png.size());
+	File.close();
+
+	lcMcpToolResult Result = Window.Call("decorate_part", { { "part", "3068b.dat" }, { "face", "top" }, { "image_path", Path }, { "color", "Yellow" } });
+	QVERIFY2(Result.Ok, qPrintable(Result.Text));
+
+	const QString Name = Result.Data.toObject()["part"].toString();
+	QVERIFY(Name.startsWith("3068b-deco-") && Name.endsWith(".dat"));
+	QCOMPARE(Result.Data.toObject()["base_part"].toString(), QString("3068b.dat"));
+	QCOMPARE(Result.Data.toObject()["created"].toBool(), true);
+	QCOMPARE(Result.Data.toObject()["face"].toObject()["id"].toString(), QString("top"));
+	QCOMPARE(gApplication->mProject->GetModels().size(), size_t(2));
+	QVERIFY(gApplication->mProject->IsModified());
+
+	// The same picture from the text gives the same part.
+	Result = Window.Call("decorate_part", { { "part", "3068b.dat" }, { "face", "top" }, { "image_base64", Base64 } });
+	QVERIFY2(Result.Ok, qPrintable(Result.Text));
+	QCOMPARE(Result.Data.toObject()["part"].toString(), Name);
+	QCOMPARE(Result.Data.toObject()["created"].toBool(), false);
+	QCOMPARE(gApplication->mProject->GetModels().size(), size_t(2));
+
+	// Placing it is one step that can be undone.
+	QJsonObject Op = Window.Call("decorate_part", { { "part", "3068b.dat" }, { "face", "top" }, { "image_path", Path }, { "color", 14 } }).Data.toObject()["op"].toObject();
+	QCOMPARE(Op["part"].toString(), Name);
+	QCOMPARE(Op["color"].toInt(), 14);
+	Op["position"] = QJsonArray{ 0, -8, 0 };
+	MCP_VERIFY(Window.Edit({ Op }));
+	QCOMPARE(Window.GetPieces().size(), 2);
+	MCP_VERIFY(Window.Edit({ QJsonObject{ { "op", "set" }, { "pieces", QJsonArray{ Window.GetIds()[0] } }, { "part", Name } } }));
+
+	const auto GetParts = [&Window]()
+	{
+		QStringList Parts;
+
+		for (const QJsonValue Value : Window.Call("get_parts_list").Data.toObject()["parts"].toArray())
+			Parts += QString("%1 %2 x%3 %4 %5").arg(Value.toObject()["part"].toString(), QString::number(Value.toObject()["color"].toInt()), QString::number(Value.toObject()["count"].toInt()), Value.toObject()["base_part"].toString(), Value.toObject()["custom"].toBool() ? "custom" : "");
+
+		Parts.sort();
+
+		return Parts;
+	};
+
+	QCOMPARE(GetParts(), (QStringList{ Name + " 14 x1 3068b.dat custom", Name + " 4 x1 3068b.dat custom" }));
+
+	const QJsonObject WantedList = Window.Call("get_parts_list", { { "check", true } }).Data.toObject()["wanted_list"].toObject();
+	QCOMPARE(WantedList["issues"].toArray()[0].toObject()["base_part"].toString(), QString("3068b.dat"));
+
+	// Another picture for a part with a name.
+	const QJsonObject Named{ { "part", "3068b.dat" }, { "face", "top" }, { "image_path", Path }, { "name", "sign.dat" }, { "title", "Tile with Sign" } };
+	MCP_VERIFY(Window.Call("decorate_part", Named));
+	QJsonObject Turned = Named;
+	Turned["rotation"] = 90;
+	MCP_ERROR(Window.Call("decorate_part", Turned), "already has a model");
+	Turned["replace"] = true;
+	Result = Window.Call("decorate_part", Turned);
+	QVERIFY2(Result.Ok, qPrintable(Result.Text));
+	QCOMPARE(Result.Data.toObject()["created"].toBool(), false);
+	QCOMPARE(Result.Data.toObject()["description"].toString(), QString("Tile with Sign"));
+
+	// The text comes back without the picture, and is accepted as it is.
+	const QString LDraw = Window.GetLDraw({ { "model", "sign.dat" } });
+	QVERIFY(LDraw.contains("0 !LEOCAD PART BASE 3068b.dat\n"));
+	QVERIFY(LDraw.contains("0 !TEXMAP START PLANAR"));
+	QVERIFY(LDraw.contains("\n0 !: 4 16"));
+	QVERIFY(!LDraw.contains("!DATA"));
+	MCP_VERIFY(Window.Call("put_model", { { "name", "sign.dat" }, { "ldraw", LDraw }, { "replace", true } }));
+	QCOMPARE(Window.GetLDraw({ { "model", "sign.dat" } }), LDraw);
+	MCP_VERIFY(Window.Call("put_model", { { "name", "copy.dat" }, { "ldraw", LDraw } }));
+
+	MCP_VERIFY(Window.Call("save_project", { { "path", Window.FilePath("saved.mpd") } }));
+	const QString Before = Window.GetLDraw();
+	MCP_VERIFY(Window.Call("open_project", { { "path", Window.FilePath("saved.mpd") } }));
+	QCOMPARE(Window.GetLDraw(), Before);
+	QCOMPARE(GetParts(), (QStringList{ Name + " 14 x1 3068b.dat custom", Name + " 4 x1 3068b.dat custom" }));
+
+	MCP_ERROR(Window.Call("list_part_faces", { { "part", Name } }), "decorate 3068b.dat again");
+}
+
+void lcDecorateTests::McpDecoratePartErrors_data()
+{
+	QTest::addColumn<QJsonObject>("Changes");
+	QTest::addColumn<QString>("Error");
+
+	QImage Empty(QSize(16, 16), QImage::Format_ARGB32);
+	Empty.fill(Qt::transparent);
+	const QString Transparent = QString::fromLatin1(lcSavePicture(Empty, "PNG").toBase64());
+
+	QTest::newRow("part") << QJsonObject{ { "part", "no.dat" } } << "Unknown part";
+	QTest::newRow("model") << QJsonObject{ { "part", "main.ldr" } } << "not in the parts library";
+	QTest::newRow("face") << QJsonObject{ { "face", "inside" } } << "only: top, ";
+	QTest::newRow("no picture") << QJsonObject{ { "image_base64", QJsonValue::Null } } << "either image_path or image_base64";
+	QTest::newRow("two pictures") << QJsonObject{ { "image_path", "/a.png" } } << "either image_path or image_base64";
+	QTest::newRow("not base64") << QJsonObject{ { "image_base64", "a*b" } } << "valid Base64";
+	QTest::newRow("empty") << QJsonObject{ { "image_base64", "" } } << "";
+	QTest::newRow("not a picture") << QJsonObject{ { "image_base64", "AAAAAAAAAAAAAAAAAAAA" } } << "PNG";
+	QTest::newRow("svg") << QJsonObject{ { "image_base64", QString::fromLatin1(QByteArray("<svg xmlns='http://www.w3.org/2000/svg'><image href='/etc/passwd'/></svg>").toBase64()) } } << "PNG";
+	QTest::newRow("large text") << QJsonObject{ { "image_base64", QString::fromLatin1(QByteArray(LC_MCP_MAX_PICTURE_SIZE + 1, 'a').toBase64()) } } << "more than 2 MiB";
+	QTest::newRow("transparent") << QJsonObject{ { "image_base64", Transparent } } << "transparent";
+	QTest::newRow("relative path") << QJsonObject{ { "image_path", "a.png" } } << "absolute path";
+	QTest::newRow("resource") << QJsonObject{ { "image_path", ":/a.png" } } << "absolute path";
+	QTest::newRow("missing file") << QJsonObject{ { "image_path", "%/no.png" } } << "does not exist";
+	QTest::newRow("other type") << QJsonObject{ { "image_path", "%/secret.txt" } } << "extension";
+	QTest::newRow("folder") << QJsonObject{ { "image_path", "%/folder.png" } } << "directory";
+	QTest::newRow("wrong contents") << QJsonObject{ { "image_path", "%/text.png" } } << "PNG";
+#ifndef Q_OS_WIN
+	QTest::newRow("link") << QJsonObject{ { "image_path", "%/link.png" } } << "link";
+#endif
+	QTest::newRow("position") << QJsonObject{ { "position", QJsonArray{ 0.5 } } } << "position";
+	QTest::newRow("far position") << QJsonObject{ { "position", QJsonArray{ 0.5, 2 } } } << "position";
+	QTest::newRow("scale") << QJsonObject{ { "scale", 0 } } << "scale";
+	QTest::newRow("rotation") << QJsonObject{ { "rotation", 1000 } } << "rotation";
+	QTest::newRow("fit") << QJsonObject{ { "fit", "tile" } } << "fit";
+	QTest::newRow("color") << QJsonObject{ { "color", "Nothing" } } << "color";
+	QTest::newRow("library name") << QJsonObject{ { "name", "3001.dat" } } << "part in the library";
+	QTest::newRow("path name") << QJsonObject{ { "name", "../a.dat" } } << "path";
+	QTest::newRow("name of a model") << QJsonObject{ { "name", "a.ldr" } } << "must end in .dat";
+	QTest::newRow("other model") << QJsonObject{ { "name", "drawn.dat" }, { "replace", true } } << "isn't a decorated part";
+	QTest::newRow("name with lines") << QJsonObject{ { "name", "a\nb.dat" } } << "Invalid model name";
+	QTest::newRow("title with lines") << QJsonObject{ { "title", "a\n0 !DATA b" } } << "control characters";
+}
+
+void lcDecorateTests::McpDecoratePartErrors()
+{
+	QFETCH(QJsonObject, Changes);
+	QFETCH(QString, Error);
+
+	lcMcpTestWindow Window;
+	QVERIFY(Window.Load("0 FILE main.ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3068b.dat\n0 FILE drawn.dat\n0 Drawn\n4 16 0 0 0 1 0 0 1 1 0 0 1 0\n"));
+
+	for (const char* Name : { "secret.txt", "text.png" })
+	{
+		QFile File(Window.FilePath(Name));
+		QVERIFY(File.open(QIODevice::WriteOnly) && File.write("secret") == 6);
+	}
+
+	QVERIFY(QDir().mkdir(Window.FilePath("folder.png")));
+	QFile::link(Window.FilePath("secret.txt"), Window.FilePath("link.png"));
+
+	QJsonObject Arguments{ { "part", "3068b.dat" }, { "face", "top" }, { "image_base64", QString::fromLatin1(lcSavePicture(lcMakeQuarters(16, 16), "PNG").toBase64()) } };
+
+	for (auto Change = Changes.constBegin(); Change != Changes.constEnd(); ++Change)
+	{
+		if (Change.value().isNull() || Change.key() == "image_path")
+			Arguments.remove("image_base64");
+
+		if (!Change.value().isNull())
+			Arguments[Change.key()] = Change.value().isString() ? QJsonValue(Change.value().toString().replace("%/", Window.FilePath("") + '/')) : Change.value();
+	}
+
+	if (QTest::currentDataTag() == QByteArray("two pictures"))
+		Arguments["image_base64"] = "AAAA";
+
+	MCP_ERROR(Window.Call("decorate_part", Arguments), Error);
+	QCOMPARE(gApplication->mProject->GetModels().size(), size_t(2));
+	QVERIFY(!gApplication->mProject->IsModified());
+}
+
+// A client can only use pictures that are in the project, so its text can't make LeoCAD open a file.
+void lcDecorateTests::McpPutModelTextures()
+{
+	lcMcpTestWindow Window;
+	QVERIFY(Window.Load("0 FILE main.ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3068b.dat\n0 FILE print.dat\n0 Print\n4 16 0 0 0 1 0 0 1 1 0 0 1 0\n" + lcMakeData("sign.png", lcSavePicture(lcMakeQuarters(16, 16), "PNG"))));
+
+	QFile File(Window.FilePath("secret.png"));
+	QVERIFY(File.open(QIODevice::WriteOnly) && File.write(lcSavePicture(lcMakeQuarters(16, 16), "PNG")) > 0);
+	File.close();
+
+	const auto Put = [&Window](const QString& Line) { return Window.Call("put_model", { { "name", "new.dat" }, { "ldraw", "0 New\n" + Line + "\n4 16 0 0 0 1 0 0 1 1 0 0 1 0\n" }, { "replace", true } }); };
+
+	MCP_VERIFY(Put("0 !TEXMAP START PLANAR 0 0 0 1 0 0 0 0 1 sign.png\n0 !: 4 16 0 0 0 1 0 0 1 1 0 0 1 0\n0 !TEXMAP FALLBACK\n4 16 0 0 0 1 0 0 1 1 0 0 1 0\n0 !TEXMAP END"));
+	MCP_VERIFY(Put("0 !TEXMAP NEXT CYLINDRICAL 0 0 0 1 0 0 0 0 1 90 SIGN.PNG"));
+	MCP_VERIFY(Put("0 !TEXMAP NEXT SPHERICAL 0 0 0 1 0 0 0 0 1 90 90 sign.png"));
+
+	for (const QString& Name : { QString("secret.png"), Window.FilePath("secret.png"), QString("../secret.png"), QString("sign"), QString("\"sign.png\""), QString("sign.png GLOSSMAP secret.png"), QString::fromUtf8("sign.png\xc2\xa0") })
+		MCP_ERROR(Put("0 !TEXMAP START PLANAR 0 0 0 1 0 0 0 0 1 " + Name), "Line 2");
+
+	for (const char* Line : { "0 !TEXMAP", "0 !TEXMAP START", "0 !TEXMAP START sign.png", "0 !TEXMAP START PLANAR 0 0 0 1 0 0 0 0 sign.png", "0 !TEXMAP START PLANAR 0 0 0 1 0 0 0 0 nan sign.png", "0 !TEXMAP START PLANAR 0 0 0 1 0 0 0 0 1e30 sign.png",
+	                          "0 !TEXMAP START CUBE 0 0 0 1 0 0 0 0 1 sign.png", "0 !TEXMAPX END", "0 !TEXMAP END 1", "0 !DATA sign.png" })
+		MCP_ERROR(Put(Line), "Line 2");
+}
+
+// The print is the right way up and not mirrored on all sides.
+void lcDecorateTests::McpDecoratedPartSnapshots_data()
+{
+	QTest::addColumn<QByteArray>("Part");
+	QTest::addColumn<QByteArray>("Face");
+	QTest::addColumn<QByteArray>("Viewpoint");
+
+	QTest::newRow("tile") << QByteArray("3068b.dat") << QByteArray("top") << QByteArray("top");
+	QTest::newRow("tile bottom") << QByteArray("3068b.dat") << QByteArray("bottom") << QByteArray("bottom");
+
+	for (const char* Face : { "front", "back", "left", "right" })
+		QTest::newRow(Face) << QByteArray("3005.dat") << QByteArray(Face) << QByteArray(Face);
+
+	QTest::newRow("slope") << QByteArray("3039.dat") << QByteArray("front") << QByteArray("front");
+}
+
+void lcDecorateTests::McpDecoratedPartSnapshots()
+{
+	if (!qEnvironmentVariableIsSet("LEOCAD_TEST_NATIVE_INTERFACE"))
+		QSKIP("Set LEOCAD_TEST_NATIVE_INTERFACE=1 with a native display to test snapshots.");
+
+	QFETCH(QByteArray, Part);
+	QFETCH(QByteArray, Face);
+	QFETCH(QByteArray, Viewpoint);
+
+	QVERIFY(lcContext::InitializeRenderer(true));
+
+	lcMcpTestWindow Window;
+	QVERIFY(Window.Load("0 Empty\n"));
+
+	const lcMcpToolResult Result = Window.Call("decorate_part", { { "part", QString(Part) }, { "face", QString(Face) }, { "image_base64", QString::fromLatin1(lcSavePicture(lcMakeQuarters(64, 64), "PNG").toBase64()) }, { "fit", "stretch" } });
+	QVERIFY2(Result.Ok, qPrintable(Result.Text));
+
+	// Black, so that all other colors are from the picture.
+	MCP_VERIFY(Window.Edit({ QJsonObject{ { "op", "add" }, { "part", Result.Data.toObject()["part"].toString() }, { "color", 0 }, { "position", QJsonArray{ 0, 0, 0 } } } }));
+
+	const lcMcpToolResult Snapshot = Window.Call("get_snapshot", { { "viewpoint", QString(Viewpoint) }, { "width", 400 }, { "height", 400 } });
+	QVERIFY2(Snapshot.Ok, qPrintable(Snapshot.Text));
+
+	const QImage Image = QImage::fromData(Snapshot.Images.at(0).Bytes);
+	std::map<QString, std::pair<QPointF, int>> Colors;
+
+	for (int y = 0; y < Image.height(); y++)
+	{
+		for (int x = 0; x < Image.width(); x++)
+		{
+			const QColor Color = Image.pixelColor(x, y);
+			const int Limit = 60 + qMin(Color.red(), qMin(Color.green(), Color.blue()));
+			const int Count = (Color.red() > Limit) + (Color.green() > Limit) + (Color.blue() > Limit);
+			const QString Name = Count == 1 ? (Color.red() > Limit ? "red" : (Color.green() > Limit ? "green" : "blue")) : (Color.lightness() > 120 && Color.saturation() < 30 ? "white" : "");
+
+			Colors[Name].first += QPointF(x, y);
+			Colors[Name].second++;
+		}
+	}
+
+	for (const char* Name : { "red", "green", "blue", "white" })
+	{
+		QVERIFY2(Colors[Name].second > 200, Name);
+		Colors[Name].first /= Colors[Name].second;
+	}
+
+	const QPointF Red = Colors["red"].first, Green = Colors["green"].first, Blue = Colors["blue"].first, White = Colors["white"].first;
+
+	QVERIFY(Red.x() < Green.x() - 20 && Blue.x() < White.x() - 20);
+	QVERIFY(Red.y() < Blue.y() - 20 && Green.y() < White.y() - 20);
+}
+
 // Parts that are drawn in the project are parts like others, and models that are made of parts aren't.
 void lcDecorateTests::PartsListInlineParts()
 {

@@ -30,4 +30,11 @@ private slots:
 	void BasePartLines_data();
 	void BasePartLines();
 	void BasePartConnections();
+	void McpListPartFaces();
+	void McpDecoratePart();
+	void McpDecoratePartErrors_data();
+	void McpDecoratePartErrors();
+	void McpPutModelTextures();
+	void McpDecoratedPartSnapshots_data();
+	void McpDecoratedPartSnapshots();
 };

@@ -1801,13 +1801,24 @@ void lcInstructionsPagesTests::PagesMovedItemsLimits()
 	const lcInstructions Instructions(Test.Current.get());
 	const lcInstructionsPage& Page = Instructions.GetPages()[1];
 	const QRectF PageRect = QRectF(QPointF(0.0, 0.0), Instructions.GetPageSize()).adjusted(-0.01, -0.01, 0.01, 0.01);
+	const QRectF PageArea = Instructions.GetPageArea();
+	constexpr double PrinterMargin = 5.0 / 25.4 * 72.0 - 0.01;
 	int MovedCount = 0;
 
 	for (const lcInstructionsItem& Item : Page.Items)
 		QVERIFY(PageRect.contains(Item.Rect) && Item.Rect.width() > 5.0 && Item.Rect.height() > 5.0);
 
+	// In the margins, but where printers can print, and never over the number of the page or the title at the bottom.
 	for (const lcInstructionsElement& Element : Page.Elements)
+	{
+		QVERIFY(PageRect.adjusted(PrinterMargin, PrinterMargin, -PrinterMargin, 0.0).contains(Element.Rect));
+		QVERIFY(Element.Rect.bottom() <= PageArea.bottom() + 0.01);
+
+		for (const QRectF& Title : Page.Titles)
+			QVERIFY(!Title.intersects(Element.Rect.adjusted(0.01, 0.01, -0.01, -0.01)));
+
 		MovedCount += Element.Moved;
+	}
 
 	QCOMPARE(MovedCount, 1);
 	QCOMPARE(Page.Steps.size(), size_t(3));
@@ -1862,8 +1873,8 @@ void lcInstructionsPagesTests::PagesMovedItemsOverlap()
 	// The room around the model in the picture is empty, so something can be there.
 	QCOMPARE(GetIssues(gPagesPrefix + "STEP 2 RECT STEP_IMAGE 0 0 1 0.8\n" + gPagesPrefix + "STEP 2 RECT STEP_NUMBER 0 0.7 0.05 0.05\n" + gPagesPrefix + "STEP 2 RECT PARTS_LIST 0 0 0.2 0.5\n").contains("the number of step 2"), false);
 
-	// The number of the page, and other steps on the same page.
-	QVERIFY(GetIssues(gPagesPrefix + "STEP 1 RECT PARTS_LIST 0.7 0.98 0.3 0.1\n").contains("the parts list of step 1 and the title or the number of the page"));
+	// It can't be moved over the number of the page, but over other steps on the same page.
+	QVERIFY(!GetIssues(gPagesPrefix + "STEP 1 RECT PARTS_LIST 0.7 0.98 0.3 0.1\n").contains("number of the page"));
 	QVERIFY(GetIssues(gPagesPrefix + "PAGE SIZE 297 210 MARGINS 10 10 10 10 ROWS 1 COLUMNS 2\n" + gPagesPrefix + "STEP 1 RECT PARTS_LIST 1.3 0 0.5 0.3\n").contains("the parts list of step 1 and the"));
 }
 
@@ -1972,7 +1983,7 @@ void lcInstructionsPagesTests::PagesWindowMoveItems()
 
 	const lcInstructionsElementId Id{ lcInstructionsElementType::Callout, "wall.ldr" };
 	const double Scale = Before.GetPageSize().width() * View->devicePixelRatioF() / View->GetImageSize(Before.GetPageSize()).width();
-	const QRectF Moved = lcPlaceInstructionsRect(QRectF(GetRects()[Id].Left, GetRects()[Id].Top, GetRects()[Id].Width, GetRects()[Id].Height), Cell, QRectF(QPointF(0.0, 0.0), Before.GetPageSize()), QSizeF());
+	const QRectF Moved = lcPlaceInstructionsRect(QRectF(GetRects()[Id].Left, GetRects()[Id].Top, GetRects()[Id].Width, GetRects()[Id].Height), Cell, Before.GetMoveArea(), QSizeF());
 
 	QVERIFY(lcIsPagesRect(Moved, Callout.translated(0.0, -60.0 * Scale)));
 	QVERIFY(Reset->isEnabled() && ResetAll->isEnabled());
@@ -1982,8 +1993,8 @@ void lcInstructionsPagesTests::PagesWindowMoveItems()
 	const QPoint Corner = GetPlace(Before, Moved.bottomRight());
 	Drag(Corner, Corner + QPoint(30, 40));
 
-	const QRectF Larger = lcPlaceInstructionsRect(QRectF(GetRects()[Id].Left, GetRects()[Id].Top, GetRects()[Id].Width, GetRects()[Id].Height), Cell, QRectF(QPointF(0.0, 0.0), Before.GetPageSize()), QSizeF());
-	QVERIFY(lcIsPagesRect(Larger, Moved.adjusted(0.0, 0.0, 30.0 * Scale, 40.0 * Scale)));
+	const QRectF Larger = lcPlaceInstructionsRect(QRectF(GetRects()[Id].Left, GetRects()[Id].Top, GetRects()[Id].Width, GetRects()[Id].Height), Cell, Before.GetMoveArea(), QSizeF());
+	QVERIFY(lcIsPagesRect(Larger, Moved.adjusted(0.0, 0.0, 30.0 * Scale, 40.0 * Scale) & Before.GetMoveArea()));
 
 	FindAction("Undo")->trigger();
 	QTest::qWait(300);
@@ -1999,6 +2010,14 @@ void lcInstructionsPagesTests::PagesWindowMoveItems()
 	FindAction("Undo")->trigger();
 	FindAction("Undo")->trigger();
 	QVERIFY(GetRects().empty() && !Main->IsModified());
+
+	// It stops at the line with the number of the page, and the saved place is the one that is shown.
+	Drag(Middle, Middle + QPoint(0, 1000));
+	const lcInstructions Below(gApplication->mProject);
+	QCOMPARE(GetRects().size(), size_t(1));
+	QVERIFY(qAbs(lcFindPagesElement(Below.GetPages()[1], Id.Type)->Rect.bottom() - Below.GetPageArea().bottom()) < 0.01);
+	QVERIFY(qAbs(Cell.top() + (GetRects()[Id].Top + GetRects()[Id].Height) * Cell.height() - Below.GetPageArea().bottom()) < 0.5);
+	FindAction("Undo")->trigger();
 
 	// The mouse turns the model again.
 	MoveItems->trigger();

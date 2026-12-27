@@ -52,12 +52,13 @@ void lcInstructionsPageView::SetPage(const QImage& Image, const std::vector<QRec
 	update();
 }
 
-void lcInstructionsPageView::SetItems(const std::vector<QRectF>& Items, const std::vector<QRectF>& Frames, int CurrentItem)
+void lcInstructionsPageView::SetItems(const std::vector<QRectF>& Items, const std::vector<QRectF>& Frames, const QRectF& MoveArea, int CurrentItem)
 {
 	StopDragging();
 
 	mItems = Items;
 	mFrames = Frames;
+	mMoveArea = MoveArea;
 	mCurrentItem = CurrentItem;
 
 	update();
@@ -157,7 +158,6 @@ void lcInstructionsPageView::DragItem(const QPointF& Point, bool Snap)
 {
 	const QPointF Distance = Point - GetPagePoint(mDragStart);
 	const QRectF& Item = mItems[mCurrentItem];
-	const QRectF PageRect(QPointF(0.0, 0.0), mPageSize);
 
 	mDragRect = Item;
 
@@ -198,9 +198,9 @@ void lcInstructionsPageView::DragItem(const QPointF& Point, bool Snap)
 	}
 
 	if (mDragEdges)
-		mDragRect &= PageRect;
+		mDragRect &= mMoveArea;
 	else
-		mDragRect = lcPlaceInstructionsRect(QRectF(0.0, 0.0, 1.0, 1.0), mDragRect, PageRect, QSizeF());
+		mDragRect = lcPlaceInstructionsRect(QRectF(0.0, 0.0, 1.0, 1.0), mDragRect, mMoveArea, QSizeF());
 
 	update();
 }
@@ -920,7 +920,7 @@ void lcInstructionsDialog::UpdateItems()
 		if (!Step.Parent)
 			Frames.push_back(Step.Rect);
 
-	mPageView->SetItems(Items, Frames, CurrentItem ? static_cast<int>(CurrentItem - Page.Elements.data()) : -1);
+	mPageView->SetItems(Items, Frames, mInstructions.GetMoveArea(), CurrentItem ? static_cast<int>(CurrentItem - Page.Elements.data()) : -1);
 }
 
 void lcInstructionsDialog::UpdateControls()

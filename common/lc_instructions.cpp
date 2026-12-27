@@ -9,6 +9,7 @@
 
 constexpr double lcInstructionsPointsPerMillimeter = 72.0 / 25.4;
 constexpr double lcInstructionsFooterHeight = 16.0;
+constexpr double lcInstructionsPrinterMargin = 5.0 * lcInstructionsPointsPerMillimeter; // Most printers can't print closer to the edges.
 constexpr int lcInstructionsFooterFontSize = 9;
 constexpr double lcInstructionsPartScale = 0.45; // Points for each unit.
 constexpr double lcInstructionsMaxPartSize = 130.0;
@@ -685,11 +686,19 @@ void lcInstructions::AddStep(lcInstructionsStep Step)
 		AddCallout(Page, StepIndex, CalloutIndex, Layout.Callouts.Callouts[CalloutIndex]);
 }
 
+QRectF lcInstructions::GetMoveArea() const
+{
+	const QSizeF PageSize = GetPageSize();
+	const double Left = qMin(mArea.left(), lcInstructionsPrinterMargin), Top = qMin(mArea.top(), lcInstructionsPrinterMargin);
+
+	return QRectF(QPointF(Left, Top), QPointF(qMax(mArea.right(), PageSize.width() - lcInstructionsPrinterMargin), mArea.bottom()));
+}
+
 // Puts what was moved by the user to its place. The rest stays where it is, so that nothing jumps around.
 void lcInstructions::MoveElements(const lcInstructionsStep& Step, lcStepLayout& Layout)
 {
 	const lcInstructionsStepData Data = Step.Model->GetInstructionsData().GetStep(Step.Step);
-	const QRectF PageRect(QPointF(0.0, 0.0), GetPageSize());
+	const QRectF MoveArea = GetMoveArea();
 
 	Layout.NumberFontSize = qRound(lcInstructionsNumberFontSize * mScale);
 
@@ -697,13 +706,13 @@ void lcInstructions::MoveElements(const lcInstructionsStep& Step, lcStepLayout& 
 	{
 		Layout.MovedElements.insert(Id);
 
-		return lcPlaceInstructionsRect(QRectF(Rect.Left, Rect.Top, Rect.Width, Rect.Height), Layout.Cell, PageRect, MinSize);
+		return lcPlaceInstructionsRect(QRectF(Rect.Left, Rect.Top, Rect.Width, Rect.Height), Layout.Cell, MoveArea, MinSize);
 	};
 	const auto Enlarge = [&](const QRectF& Rect, const QSizeF& Size, const QString& Text)
 	{
 		AddIssue(Step.Model, Step.Step, Text);
 
-		return lcPlaceInstructionsRect(QRectF(0.0, 0.0, 1.0, 1.0), QRectF(Rect.topLeft(), Size), PageRect, QSizeF());
+		return lcPlaceInstructionsRect(QRectF(0.0, 0.0, 1.0, 1.0), QRectF(Rect.topLeft(), Size), MoveArea, QSizeF());
 	};
 
 	for (const auto& [Id, Rect] : Data.Rects)
@@ -737,7 +746,7 @@ void lcInstructions::MoveElements(const lcInstructionsStep& Step, lcStepLayout& 
 				QRectF Box = Place(Id, Rect, QSizeF());
 				lcInstructionsPartsBoxLayout Parts = lcLayoutInstructionsPartsBox(GetPartSizes(GetStepParts(Step), false), Box.size());
 
-				if (Parts.Size.width() > PageRect.width() || Parts.Size.height() > PageRect.height())
+				if (Parts.Size.width() > MoveArea.width() || Parts.Size.height() > MoveArea.height())
 				{
 					AddIssue(Step.Model, Step.Step, tr("The parts list can't be moved, there is not enough room on the page for this shape."));
 					Layout.MovedElements.erase(Id);
@@ -771,7 +780,7 @@ void lcInstructions::MoveElements(const lcInstructionsStep& Step, lcStepLayout& 
 				lcInstructionsCalloutBoxLayout CalloutBox = lcLayoutInstructionsCalloutBox(GetCalloutContent(Callout), Box.size(), mScale);
 				const QSizeF Size = CalloutBox.Callout.Box.size();
 
-				if (Size.width() > PageRect.width() || Size.height() > PageRect.height())
+				if (Size.width() > MoveArea.width() || Size.height() > MoveArea.height())
 				{
 					AddIssue(Step.Model, Step.Step, tr("The callout for %1 can't be moved, there is not enough room on the page for this shape.").arg(CalloutId.Model));
 					Layout.MovedElements.erase(CalloutId);

@@ -165,6 +165,9 @@ public:
 	QSizeF GetPageSize() const;
 
 	// The page without its margins.
+	// Returns the room for items that were moved. It includes most of the margins, but not the line with the number of the page.
+	QRectF GetMoveArea() const;
+
 	const QRectF& GetPageArea() const
 	{
 		return mArea;

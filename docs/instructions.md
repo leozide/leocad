@@ -57,7 +57,8 @@ you hold Shift. Press Escape while dragging to cancel. *Reset Item* makes the pl
 
 - The place belongs to the room that the step has on its page. If the page setup changes, it moves along.
 - The other items stay where they are, nothing makes room. If two items overlap, the window and the tools say which. The empty margin around the model in a picture doesn't count.
-- An item can be in the margins, but it never leaves the page.
+- An item can be in the margins at the top and the sides, but it stays 5 mm away from the edges of the paper, because most printers can't print there. It can't go below the room for the steps, where the number of the page and the
+  name of the submodel are.
 - The model, the number and the pictures in a callout get as large as fits. The parts list keeps the scale of the parts, and makes them smaller if it's too small, down to half of the size. If the contents still don't fit, the box
   is larger than it was made, which the window and the tools say too.
 - The titles, page numbers and the lists of all parts can't be moved.

@@ -15,7 +15,7 @@ public:
 	void SetMessage(const QString& Message);
 
 	// What can be moved, the lines that it's moved to if they are close, and the number of the current one or -1.
-	void SetItems(const std::vector<QRectF>& Items, const std::vector<QRectF>& Frames, int CurrentItem);
+	void SetItems(const std::vector<QRectF>& Items, const std::vector<QRectF>& Frames, const QRectF& MoveArea, int CurrentItem);
 	void SetMoveItems(bool MoveItems);
 
 	// Returns the size of a page of these proportions in device pixels.
@@ -64,6 +64,7 @@ protected:
 	bool mMoveItems = false;
 	std::vector<QRectF> mItems; // In points.
 	std::vector<QRectF> mFrames;
+	QRectF mMoveArea;
 	int mCurrentItem = -1;
 	Qt::Edges mDragEdges; // None if all of the item is moved.
 	QRectF mDragRect;

@@ -245,6 +245,7 @@ Bugs, each with a test that failed before:
 - **The window is new**: pages on the left, the page in the middle, settings on the right. The font and color settings of the old one are gone, they were never saved. It stays modal, so the MCP tools say that it has to be closed.
 - The old pages cut off large models at the top and bottom. Now the camera fits the model in each step, and new pieces have an orange outline.
 - Found by using it: canceling the print preview crashed, Qt can't show a preview without pages. Test and fix are in the same commit, the code wasn't released.
+- Pieces of very large models were black on the pages, the edge lines covered them. The lines are thinner now, and left out if they are still too wide. The test failed before.
 - Tried with samples 05 (91 pages), 12 (112) and 15 (22 after `suggest_steps`) in the window and over MCP, and with sample 13 (95,549 parts, 121 pages, 1.0 GB, 0.2 s for a page on the screen).
 
 Export as PDF with 300 dpi, OpenGL in software, while other tests were running on the computer:

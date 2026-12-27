@@ -15,7 +15,7 @@
 - A model starts on a new page. If there are several steps on a page, they fill it across or down.
 - Steps without anything new are left out, and so are hidden pieces.
 
-The pages look the same with any preferences for colors, edges and shading. Transparent, textured and custom parts are drawn as in the window.
+The pages look the same with any preferences for colors, edges and shading. The edge lines of large models are thinner, and there are none if they would cover the pieces. Transparent, textured and custom parts are drawn as in the window.
 
 ## The window
 

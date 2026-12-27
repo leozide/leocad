@@ -10,6 +10,8 @@
 
 constexpr double lcInstructionsLineWidth = 0.4; // Points.
 constexpr double lcInstructionsOutlineWidth = 1.8;
+constexpr double lcInstructionsMaxLineStuds = 0.1; // The edge lines of large models are thinner.
+constexpr double lcInstructionsMinStudPixels = 3.0; // Without edge lines below that, they would cover the pieces.
 constexpr double lcInstructionsMaxStepPixels = 64.0e6;
 constexpr double lcInstructionsMaxPagePixels = 128.0e6;
 constexpr double lcInstructionsMinSampleDpi = 300.0; // Pictures for less are made twice as large first.
@@ -185,7 +187,6 @@ lcResult<void> lcInstructionsRenderer::DrawStepImage(QPainter& Painter, const lc
 	const double PointScale = Dpi / 72.0;
 	const int SampleScale = lcGetSampleScale(Dpi);
 	const double PixelsPerPoint = PointScale * SampleScale;
-	const lcRenderOptions Options = lcGetInstructionsRenderOptions(PixelsPerPoint);
 	const QSizeF Border(lcInstructionsOutlineWidth * 2.0 + 3.0, lcInstructionsOutlineWidth * 2.0 + 3.0);
 	const QSizeF FitSize = Step.ImageRect.size() - Border;
 
@@ -220,6 +221,12 @@ lcResult<void> lcInstructionsRenderer::DrawStepImage(QPainter& Painter, const lc
 		Scale = qMin(Scale, static_cast<double>(FitExtents.GetScale(FitSize) * lcInstructionsMaxStepScale));
 
 	Scale *= Step.View.Zoom;
+
+	lcRenderOptions Options = lcGetInstructionsRenderOptions(PixelsPerPoint);
+	const double StudPixels = 20.0 * Scale * PixelsPerPoint;
+
+	Options.LineWidth = static_cast<float>(qMax(qMin(lcInstructionsLineWidth * PixelsPerPoint, lcInstructionsMaxLineStuds * StudPixels), 1.0));
+	Options.DrawEdgeLines = StudPixels >= lcInstructionsMinStudPixels;
 
 	// Only the part of the page with the model is rendered. The place is a whole number of pixels, so that pictures aren't blurred.
 	const QSizeF ModelSize = (QSizeF(Extents.MaxX - Extents.MinX, Extents.MaxY - Extents.MinY) * Scale + Border).boundedTo(Step.ImageRect.size());

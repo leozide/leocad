@@ -265,6 +265,53 @@ void lcInstructionsPagesTests::PagesShowAllOfTheModel()
 	}
 }
 
+// A frame that is 480 studs long and wide. Edge lines as wide as those of small models would cover all of it.
+void lcInstructionsPagesTests::PagesLargeModelColors()
+{
+	LC_TEST_NEEDS_PICTURES();
+
+	QByteArray LDraw("0 FILE main.ldr\n");
+
+	for (int Index = 0; Index < 120; Index++)
+	{
+		for (int Side = 0; Side < 2; Side++)
+		{
+			LDraw += "1 4 " + QByteArray::number(Index * 80) + " 0 " + QByteArray::number(Side * 9600) + " 1 0 0 0 1 0 0 0 1 3001.dat\n";
+			LDraw += "1 4 " + QByteArray::number(Side * 9600) + " 0 " + QByteArray::number(Index * 80) + " 0 0 1 0 1 0 -1 0 0 3001.dat\n";
+		}
+	}
+
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load(LDraw));
+
+	const lcInstructions Instructions(gApplication->mProject);
+	lcInstructionsRenderer Renderer(Instructions);
+
+	for (int Width : { 800, 2480 })
+	{
+		const lcResult<QImage> Image = Renderer.RenderPage(0, Width);
+		QVERIFY(Image);
+
+		const QRect StepRect = lcGetPagesStepRect(Instructions, 0, Image.value());
+		int Red = 0, Dark = 0;
+
+		for (int y = StepRect.top(); y <= StepRect.bottom(); y++)
+		{
+			for (int x = StepRect.left(); x <= StepRect.right(); x++)
+			{
+				const QRgb Pixel = Image.value().pixel(x, y);
+
+				if (qRed(Pixel) > 100 && qRed(Pixel) > qGreen(Pixel) * 2)
+					Red++;
+				else if (qRed(Pixel) < 100)
+					Dark++;
+			}
+		}
+
+		QVERIFY2(Red > 1000 && Red > Dark, qPrintable(QString("Width %1: %2 red and %3 dark pixels").arg(Width).arg(Red).arg(Dark)));
+	}
+}
+
 // The same pages have the same bytes, whatever the preferences, the selection or the current step are.
 void lcInstructionsPagesTests::PagesDontChange()
 {

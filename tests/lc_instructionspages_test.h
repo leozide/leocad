@@ -14,6 +14,7 @@ private slots:
 	void PagesStayInMargins_data();
 	void PagesStayInMargins();
 	void PagesShowAllOfTheModel();
+	void PagesLargeModelColors();
 	void PagesDontChange();
 	void PagesOutlineNewPieces();
 	void PagesExportPdf();

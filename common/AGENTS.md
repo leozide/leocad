@@ -1,5 +1,6 @@
 # Code instructions
 
+- Get explicit user approval before changing any file format, including serialized metadata, directives, and clipboard LDraw content.
 - Keep the file lists in `leocad.pro` alphabetically sorted within their existing groups.
 - Get Qt and std includes through the precompiled header, `lc_global.h`.
 - Prefer std containers, use Qt containers where a Qt API boundary makes them useful.

@@ -290,3 +290,31 @@ void lcInstructionsTests::InstructionsRenderOptions()
 	Options.FadeSteps = true;
 	QCOMPARE(Test.GetExportImage(Options), Faded);
 }
+
+// Where faces are in the same place, the picture doesn't depend on the addresses of the meshes in memory.
+void lcInstructionsTests::InstructionsMeshOrder()
+{
+	if (!qEnvironmentVariableIsSet("LEOCAD_TEST_NATIVE_INTERFACE"))
+		QSKIP("Set LEOCAD_TEST_NATIVE_INTERFACE=1 with a native display to test pictures.");
+
+	lcRenderTestScope Scope;
+	QVERIFY(Scope.Valid);
+
+	const auto GetColor = [](const char* FirstPart, const char* SecondPart)
+	{
+		lcRenderTestWindow Test;
+
+		if (!Test.Open("0 FILE main.ldr\n" + lcInstructionsLine(4, 0, FirstPart) + lcInstructionsLine(1, 0, SecondPart)))
+			return QColor();
+
+		// From above the bottom of the plates has the same depth everywhere.
+		Test.SetCamera(lcVector3(0.0f, -1.0f, -1000.0f), lcVector3(0.0f, 0.0f, 0.0f));
+
+		return QColor(Test.GetExportImage().pixel(160, 120));
+	};
+
+	const QColor Color = GetColor("3022.dat", "3020.dat");
+
+	QVERIFY(Color.isValid() && Color != QColor(Qt::white));
+	QCOMPARE(GetColor("3020.dat", "3022.dat"), Color);
+}

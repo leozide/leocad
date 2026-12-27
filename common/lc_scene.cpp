@@ -180,7 +180,14 @@ bool lcScene::AddProxy(lcModelProxy& Proxy, const lcMatrix44& WorldMatrix, int C
 
 void lcScene::End()
 {
-	const auto OpaqueMeshCompare = [this](int Index1, int Index2)
+	// Images are the same each time, even where faces are in the same place, so they can't depend on the addresses of the meshes.
+	std::unordered_map<const lcMesh*, int> MeshOrder;
+
+	if (!mDrawInterface)
+		for (const int Index : mOpaqueMeshes)
+			MeshOrder.emplace(mRenderMeshes[Index].Mesh, static_cast<int>(MeshOrder.size()));
+
+	const auto OpaqueMeshCompare = [this, &MeshOrder](int Index1, int Index2)
 	{
 		const lcMesh* Mesh1 = mRenderMeshes[Index1].Mesh;
 		const lcMesh* Mesh2 = mRenderMeshes[Index2].Mesh;
@@ -188,10 +195,13 @@ void lcScene::End()
 		const int Texture1 = Mesh1->mFlags & lcMeshFlag::HasTexture;
 		const int Texture2 = Mesh2->mFlags & lcMeshFlag::HasTexture;
 
-		if (Texture1 == Texture2)
-			return Mesh1 < Mesh2;
+		if (Texture1 != Texture2)
+			return !Texture1;
 
-		return Texture1 ? false : true;
+		if (Mesh1 == Mesh2)
+			return Index1 < Index2;
+
+		return mDrawInterface ? Mesh1 < Mesh2 : MeshOrder.at(Mesh1) < MeshOrder.at(Mesh2);
 	};
 
 	std::sort(mOpaqueMeshes.begin(), mOpaqueMeshes.end(), OpaqueMeshCompare);

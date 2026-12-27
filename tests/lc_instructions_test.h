@@ -17,4 +17,5 @@ private slots:
 	void InstructionsDialogPage();
 	void InstructionsPrint();
 	void InstructionsRenderOptions();
+	void InstructionsMeshOrder();
 };

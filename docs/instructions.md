@@ -50,6 +50,18 @@ A submodel has pages of its own as before, and the window and the tools say why,
 There are no callouts in callouts: a submodel of a callout has pages of its own before the step. The number in the title is the number of submodels to build at that point: for a callout with two windows in a door that is built
 three times, it's six. If a later step has the callout again, the box is drawn again.
 
+## Moving items
+
+Click *Move Items* to give the picture of a step, its number, its parts list or a callout another place. Drag the item to move it, or its edges and corners to change its size. It snaps to the margins and to the other items, unless
+you hold Shift. Press Escape while dragging to cancel. *Reset Item* makes the place of the selected item automatic again, *Reset All Items* does it for the whole step.
+
+- The place belongs to the room that the step has on its page. If the page setup changes, it moves along.
+- The other items stay where they are, nothing makes room. If two items overlap, the window and the tools say which. The empty margin around the model in a picture doesn't count.
+- An item can be in the margins, but it never leaves the page.
+- The model, the number and the pictures in a callout get as large as fits. The parts list keeps the scale of the parts, and makes them smaller if it's too small, down to half of the size. If the contents still don't fit, the box
+  is larger than it was made, which the window and the tools say too.
+- The titles, page numbers and the lists of all parts can't be moved.
+
 ## Printing
 
 *File > Print...*, the print preview and *Print...* in the instructions window print the same pages as in the PDF file. **This is different from versions up to 26.09**, which printed something else than the
@@ -85,9 +97,12 @@ The settings are lines that begin with `0 !LEOCAD INSTRUCTIONS`, see [building-s
 `STEP 4 CALLOUT window.ldr` shows this submodel as a callout in step 4. The name changes with the one of the submodel. If the submodel is deleted in the window, the line is removed too, with a message. Versions that don't know this line keep it.
 A line for a submodel that the step doesn't use is kept and has no effect, the window and the tools say so.
 
+`STEP 4 RECT PARTS_LIST 0.3 0 0.5 0.2` has the left and top side, width and height of an item, as parts of the room for step 4. The items are `STEP_IMAGE`, `STEP_NUMBER`, `PARTS_LIST` and `CALLOUT`, which has the name of the
+submodel at the end.
+
 ## Limits
 
 - Pages from 20 to 2000 mm, up to 10 by 10 steps on each.
 - 72 to 600 dpi. Pictures of a step have up to 64 million pixels, for larger ones the resolution is lower. PNG files have up to 128 million pixels.
 - Up to 6 steps in a callout. There are no arrows from a callout to its place in the model.
-- There are no arrows, cover pages or styles yet, and texts and pictures can't be moved. New pieces that are behind others aren't seen: turn the step.
+- There are no arrows, cover pages or styles yet. New pieces that are behind others aren't seen: turn the step.

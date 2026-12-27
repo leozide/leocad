@@ -3,7 +3,7 @@
 #include "lc_instructions.h"
 #include "lc_instructionsrenderer.h"
 
-// Shows a page, and turns the model of a step while it's dragged.
+// Shows a page, and turns the model of a step while it's dragged. Or moves the items of the page instead.
 class lcInstructionsPageView : public QWidget
 {
 	Q_OBJECT
@@ -13,6 +13,10 @@ public:
 
 	void SetPage(const QImage& Image, const std::vector<QRectF>& Steps, int CurrentStep, const QSizeF& PageSize);
 	void SetMessage(const QString& Message);
+
+	// What can be moved, the lines that it's moved to if they are close, and the number of the current one or -1.
+	void SetItems(const std::vector<QRectF>& Items, const std::vector<QRectF>& Frames, int CurrentItem);
+	void SetMoveItems(bool MoveItems);
 
 	// Returns the size of a page of these proportions in device pixels.
 	QSize GetImageSize(const QSizeF& PageSize) const;
@@ -25,6 +29,8 @@ public:
 signals:
 	void StepClicked(int StepIndex);
 	void Turned(const QPoint& Distance, bool Finished);
+	void ItemClicked(int ItemIndex);
+	void ItemMoved(int ItemIndex, const QRectF& Rect);
 	void Zoomed(int Delta);
 	void Resized();
 
@@ -34,10 +40,18 @@ protected:
 	void mouseMoveEvent(QMouseEvent* Event) override;
 	void mouseReleaseEvent(QMouseEvent* Event) override;
 	void wheelEvent(QWheelEvent* Event) override;
+	void keyPressEvent(QKeyEvent* Event) override;
 	void resizeEvent(QResizeEvent* Event) override;
 
 	QRectF GetPageRect() const;
 	int FindStep(const QPointF& Position) const;
+	double GetScale() const; // Pixels for each point.
+	QPointF GetPagePoint(const QPointF& Position) const;
+	int FindItem(const QPointF& Point) const;
+	Qt::Edges GetItemEdges(const QRectF& Item, const QPointF& Point) const;
+	void DragItem(const QPointF& Point, bool Snap);
+	void UpdateItemCursor(const QPointF& Position);
+	void StopDragging();
 
 	QImage mImage;
 	QString mMessage;
@@ -47,6 +61,12 @@ protected:
 	QPoint mDragStart;
 	bool mDragging = false;
 	bool mMoved = false;
+	bool mMoveItems = false;
+	std::vector<QRectF> mItems; // In points.
+	std::vector<QRectF> mFrames;
+	int mCurrentItem = -1;
+	Qt::Edges mDragEdges; // None if all of the item is moved.
+	QRectF mDragRect;
 };
 
 // Shows how much of an export or print is done, with a button to stop it.
@@ -85,6 +105,11 @@ protected slots:
 	void ResetView();
 	void ShowHiddenSteps();
 	void CalloutClicked();
+	void SetMoveItems(bool MoveItems);
+	void ItemClicked(int ItemIndex);
+	void ItemMoved(int ItemIndex, const QRectF& Rect);
+	void ResetItem();
+	void ResetAllItems();
 	void CurrentPageChanged(int Page);
 	void StepClicked(int StepIndex);
 	void PageTurned(const QPoint& Distance, bool Finished);
@@ -103,6 +128,8 @@ protected:
 	void UpdateInstructions(const lcModel* Model, lcStep Step);
 	void UpdateControls();
 	void UpdateCalloutControls(const lcInstructionsStep* Step);
+	void UpdateItems();
+	const lcInstructionsElement* GetCurrentItem() const;
 	void UpdateActions();
 	const lcInstructionsStep* GetCurrentStep() const;
 	void ChangeData(lcModel* Model, const lcInstructionsModelData& Data, const QString& Description);
@@ -164,6 +191,10 @@ protected:
 	QCheckBox* mPageBreakCheck = nullptr;
 	QCheckBox* mHiddenCheck = nullptr;
 	QPushButton* mShowHiddenButton = nullptr;
+	std::optional<lcInstructionsElementId> mCurrentItem; // Of the current step.
+	QAction* mMoveItemsAction = nullptr;
+	QPushButton* mResetItemButton = nullptr;
+	QPushButton* mResetAllItemsButton = nullptr;
 	QGroupBox* mCalloutGroup = nullptr;
 	QVBoxLayout* mCalloutLayout = nullptr;
 	std::vector<QCheckBox*> mCalloutChecks; // One for each submodel of the step.

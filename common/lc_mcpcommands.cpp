@@ -341,7 +341,7 @@ lcMcpCommands::lcMcpCommands()
 		false, false, &lcMcpCommands::GetInstructionsPages });
 
 	mCommands.push_back(lcMcpCommand{ "get_instructions_page", "Get page of the building instructions",
-		"Get a picture of a page of the building instructions, as it is printed and exported. New pieces have an orange outline.",
+		"Get a picture of a page of the building instructions, as it is printed and exported. New pieces have an orange outline. The result also has the places of the items of each step, which edit_instructions can move.",
 		lcMcpMakeSchema(QJsonObject{
 			{ "page", Describe(PageProperty, "Number of the page, see get_instructions.") },
 			{ "width", QJsonObject{ { "type", "integer" }, { "minimum", LC_MCP_INSTRUCTIONS_MIN_WIDTH }, { "maximum", LC_MCP_INSTRUCTIONS_MAX_WIDTH }, { "description", QString::fromLatin1("Width in pixels, less for a page that would be higher than %1. Default: %2.").arg(LC_MCP_INSTRUCTIONS_MAX_WIDTH).arg(LC_MCP_INSTRUCTIONS_DEFAULT_WIDTH) } } }
@@ -349,14 +349,14 @@ lcMcpCommands::lcMcpCommands()
 		false, false, &lcMcpCommands::GetInstructionsPage });
 
 	mCommands.push_back(lcMcpCommand{ "edit_instructions", "Edit building instructions",
-		"Change the page setup of the building instructions, or how they show a step: its view, a page break before it, its pieces together with the ones of the next step, or its submodels as callouts. "
+		"Change the page setup of the building instructions, or how they show a step: its view, a page break before it, its pieces together with the ones of the next step, its submodels as callouts, or where the picture, the parts list, the number and the callouts are. "
 		"The pieces themselves are changed with edit_model. All ops of a call must be for the same model and are one undo step of it, nothing is changed if one of them fails.",
 		lcMcpMakeSchema(QJsonObject{
 			{ "ops", QJsonObject{ { "type", "array" }, { "maxItems", LC_MCP_MAX_EDIT_OPS }, { "items", lcMcpMakeSchema(QJsonObject{
-				{ "op", QJsonObject{ { "type", "string" }, { "enum", QJsonArray{ "page_setup", "step", "callout", "clear" } }, { "description", "page_setup changes the pages of the project, step how a step is shown, callout if a submodel is built in a box next to the steps that use it instead of on pages of its own, "
-					"clear removes everything that was set for the steps of a model." } } },
+				{ "op", QJsonObject{ { "type", "string" }, { "enum", QJsonArray{ "page_setup", "step", "callout", "move_item", "reset_items", "clear" } }, { "description", "page_setup changes the pages of the project, step how a step is shown, callout if a submodel is built in a box next to the steps that use it instead of on pages of its own, "
+					"move_item gives something on the page of a step another place and size, reset_items makes the places of a step automatic again, clear removes everything that was set for the steps of a model." } } },
 				{ "model", ModelProperty },
-				{ "step", QJsonObject{ { "type", "integer" }, { "minimum", 1 }, { "maximum", MaxStep }, { "description", "For step. For callout: default is all steps that use the submodel." } } },
+				{ "step", QJsonObject{ { "type", "integer" }, { "minimum", 1 }, { "maximum", MaxStep }, { "description", "For step. For callout: default is all steps that use the submodel. Required for move_item and reset_items." } } },
 				{ "view", Describe(lcMcpMakeSchema(QJsonObject{
 					{ "latitude", QJsonObject{ { "type", "number" }, { "minimum", -lcInstructionsMaxLatitude }, { "maximum", lcInstructionsMaxLatitude }, { "description", "Degrees above the ground, negative to look from below. Default: 30." } } },
 					{ "longitude", Describe(AngleProperty, "Degrees around the model, 0 looks from the front. Default: 45.") },
@@ -367,7 +367,10 @@ lcMcpCommands::lcMcpCommands()
 				{ "reset_view", Describe(BooleanProperty, "For step: remove its own view.") },
 				{ "page_break", Describe(BooleanProperty, "For step: start a new page.") },
 				{ "hidden", Describe(BooleanProperty, "For step: leave it out, its pieces are added in the next step that is shown.") },
-				{ "submodel", QJsonObject{ { "type", "string" }, { "description", "For callout: name of the submodel. The model is the one that uses it." } } },
+				{ "submodel", QJsonObject{ { "type", "string" }, { "description", "For callout, and for the item callout: name of the submodel. The model is the one that uses it." } } },
+				{ "item", QJsonObject{ { "type", "string" }, { "enum", QJsonArray{ "picture", "step_number", "parts_list", "callout" } }, { "description", "For move_item and reset_items. Default for reset_items: all of the step." } } },
+				{ "rect", QJsonObject{ { "type", "array" }, { "maxItems", 4 }, { "items", QJsonObject{ { "type", "number" }, { "minimum", -lcInstructionsMaxRect }, { "maximum", lcInstructionsMaxRect } } },
+					{ "description", "For move_item: left, top, width and height as parts of the room for the step, 0 0 1 1 is all of it. Other items don't make room, so look at the warnings and at the page." } } },
 				{ "callout", Describe(BooleanProperty, "For callout: false gives the submodel pages of its own again. Default: true.") },
 				{ "paper", QJsonObject{ { "type", "string" }, { "enum", QJsonArray{ "a4", "a5", "letter" } }, { "description", "For page_setup." } } },
 				{ "landscape", Describe(BooleanProperty, "For page_setup.") },

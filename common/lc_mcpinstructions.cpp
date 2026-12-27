@@ -59,8 +59,59 @@ static QJsonObject lcMcpGetView(const lcInstructionsStepData::lcStepView& View, 
 	return Data;
 }
 
-static QJsonObject lcMcpGetInstructionsStep(const lcInstructionsPage& Page, const lcInstructionsStep& Step, const QString& Indent, QString& Text)
+static const std::array<std::pair<const char*, lcInstructionsElementType>, 4> gMcpInstructionsItems =
+{{
+	{ "picture", lcInstructionsElementType::StepImage },
+	{ "step_number", lcInstructionsElementType::StepNumber },
+	{ "parts_list", lcInstructionsElementType::PartsList },
+	{ "callout", lcInstructionsElementType::Callout }
+}};
+
+// Returns the places of the things that can be moved, or only of the ones that were.
+static QJsonArray lcMcpGetInstructionsItems(const lcInstructionsPage& Page, size_t StepIndex, bool MovedOnly, const QString& Indent, QString& Text)
 {
+	QJsonArray Items;
+
+	for (const lcInstructionsElement& Element : Page.Elements)
+	{
+		if (Element.StepIndex != StepIndex || (MovedOnly && !Element.Moved))
+			continue;
+
+		const QRectF Rect = lcGetInstructionsRelativeRect(Element.Rect, Page.Steps[StepIndex].Rect);
+		QJsonObject Item{ { "moved", Element.Moved } };
+		QJsonArray Numbers;
+		QStringList NumberTexts;
+		QString Name;
+
+		for (const auto& [ItemName, Type] : gMcpInstructionsItems)
+			if (Type == Element.Id.Type)
+				Name = QLatin1String(ItemName);
+
+		for (const double Number : { Rect.left(), Rect.top(), Rect.width(), Rect.height() })
+		{
+			Numbers.append(lcMcpRound(Number, 4));
+			NumberTexts.append(QString::number(lcMcpRound(Number, 4)));
+		}
+
+		Item.insert(QLatin1String("item"), Name);
+		Item.insert(QLatin1String("rect"), Numbers);
+
+		if (Element.Id.Type == lcInstructionsElementType::Callout)
+		{
+			Item.insert(QLatin1String("submodel"), Element.Id.Model);
+			Name += QLatin1Char(' ') + Element.Id.Model;
+		}
+
+		Items.append(Item);
+		Text += QString::fromLatin1("%1  %2 at %3%4\n").arg(Indent, Name, NumberTexts.join(QLatin1Char(' ')), QLatin1String(Element.Moved ? " (moved)" : ""));
+	}
+
+	return Items;
+}
+
+static QJsonObject lcMcpGetInstructionsStep(const lcInstructionsPage& Page, size_t StepIndex, bool AllItems, const QString& Indent, QString& Text)
+{
+	const lcInstructionsStep& Step = Page.Steps[StepIndex];
 	const lcInstructionsStepData StepData = Step.Model->GetInstructionsData().GetStep(Step.Step);
 	QJsonArray Parts;
 	QStringList PartTexts;
@@ -108,6 +159,9 @@ static QJsonObject lcMcpGetInstructionsStep(const lcInstructionsPage& Page, cons
 
 	Text += QString::fromLatin1(", new: %1\n").arg(PartTexts.isEmpty() ? QLatin1String("nothing") : PartTexts.join(QLatin1String(", ")));
 
+	if (const QJsonArray Items = lcMcpGetInstructionsItems(Page, StepIndex, !AllItems, Indent, Text); !Items.isEmpty())
+		StepObject.insert(QLatin1String("items"), Items);
+
 	QJsonArray Callouts;
 
 	for (const lcInstructionsCallout& Callout : Step.Callouts)
@@ -118,8 +172,8 @@ static QJsonObject lcMcpGetInstructionsStep(const lcInstructionsPage& Page, cons
 
 		Text += QString::fromLatin1("%1  callout %2, build it %3:\n").arg(Indent, Callout.Model->GetFileName(), Count);
 
-		for (const size_t StepIndex : Callout.StepIndices)
-			CalloutSteps.append(lcMcpGetInstructionsStep(Page, Page.Steps[StepIndex], Indent + QLatin1String("    "), Text));
+		for (const size_t CalloutStepIndex : Callout.StepIndices)
+			CalloutSteps.append(lcMcpGetInstructionsStep(Page, CalloutStepIndex, AllItems, Indent + QLatin1String("    "), Text));
 
 		Callouts.append(QJsonObject{ { "submodel", Callout.Model->GetFileName() }, { "multiplier", Callout.Count }, { "steps", CalloutSteps } });
 	}
@@ -130,7 +184,7 @@ static QJsonObject lcMcpGetInstructionsStep(const lcInstructionsPage& Page, cons
 	return StepObject;
 }
 
-static void lcMcpAddPage(const lcInstructions& Instructions, size_t PageIndex, QString& Text, QJsonObject& Data)
+static void lcMcpAddPage(const lcInstructions& Instructions, size_t PageIndex, bool AllItems, QString& Text, QJsonObject& Data)
 {
 	const lcInstructionsPage& Page = Instructions.GetPages()[PageIndex];
 
@@ -151,9 +205,9 @@ static void lcMcpAddPage(const lcInstructions& Instructions, size_t PageIndex, Q
 
 	Text += QLatin1Char('\n');
 
-	for (const lcInstructionsStep& Step : Page.Steps)
-		if (!Step.Parent)
-			Steps.append(lcMcpGetInstructionsStep(Page, Step, QLatin1String("  "), Text));
+	for (size_t StepIndex = 0; StepIndex < Page.Steps.size(); StepIndex++)
+		if (!Page.Steps[StepIndex].Parent)
+			Steps.append(lcMcpGetInstructionsStep(Page, StepIndex, AllItems, QLatin1String("  "), Text));
 
 	Data.insert(QLatin1String("steps"), Steps);
 }
@@ -225,7 +279,7 @@ lcMcpToolResult lcMcpCommands::GetInstructionsPages(const QJsonObject& Arguments
 	{
 		QJsonObject Page;
 
-		lcMcpAddPage(Instructions, PageIndex, Text, Page);
+		lcMcpAddPage(Instructions, PageIndex, false, Text, Page);
 		Pages.append(Page);
 	}
 
@@ -278,7 +332,7 @@ lcMcpToolResult lcMcpCommands::GetInstructionsPage(const QJsonObject& Arguments)
 	QString Text = QString::fromLatin1("Page %1 of %2, %3x%4 pixels\n").arg(QString::number(Page), QString::number(PageCount), QString::number(Image.value().width()), QString::number(Image.value().height()));
 	QJsonObject Data;
 
-	lcMcpAddPage(Instructions, Page - 1, Text, Data);
+	lcMcpAddPage(Instructions, Page - 1, true, Text, Data);
 
 	lcMcpToolResult Result = lcMcpToolResult::Success(Text);
 
@@ -462,6 +516,87 @@ static QString lcMcpEditCallout(const QJsonObject& Op, const lcModel* Model, lcI
 	return QString();
 }
 
+// Finds the item of an op, and checks if the step has it.
+static QString lcMcpGetItem(const QJsonObject& Op, const lcInstructionsModelData& Data, lcStep Step, lcInstructionsElementId& Id)
+{
+	const QString Name = Op.value(QLatin1String("item")).toString();
+	const QString SubModel = Op.value(QLatin1String("submodel")).toString();
+	const auto Item = std::find_if(gMcpInstructionsItems.begin(), gMcpInstructionsItems.end(), [&Name](const std::pair<const char*, lcInstructionsElementType>& Candidate) { return Name == QLatin1String(Candidate.first); });
+
+	if (Item == gMcpInstructionsItems.end())
+		return QLatin1String("item is required");
+
+	Id = lcInstructionsElementId{ Item->second, SubModel };
+
+	if (Id.Type != lcInstructionsElementType::Callout)
+		return SubModel.isEmpty() ? QString() : QLatin1String("submodel is only for callouts");
+
+	if (SubModel.isEmpty())
+		return QLatin1String("submodel is required for a callout");
+
+	// The callouts of hidden steps are shown with the next step.
+	bool Callout = Data.GetStep(Step).HasCallout(SubModel);
+
+	for (lcStep Hidden = Step - 1; Hidden > 0 && Data.GetStep(Hidden).Hidden; Hidden--)
+		Callout |= Data.GetStep(Hidden).HasCallout(SubModel);
+
+	return Callout ? QString() : QString::fromLatin1("'%1' is not a callout of step %2, use op callout first").arg(SubModel, QString::number(Step));
+}
+
+// Gives an item a place, or all items of a step their automatic ones.
+static QString lcMcpMoveItems(const QJsonObject& Op, const lcModel* Model, lcInstructionsModelData& Data)
+{
+	const QJsonValue StepValue = Op.value(QLatin1String("step"));
+	const bool Move = Op.value(QLatin1String("op")).toString() == QLatin1String("move_item");
+
+	if (!StepValue.isDouble())
+		return QLatin1String("step is required");
+
+	const lcStep Step = static_cast<lcStep>(StepValue.toDouble());
+
+	if (Step > Model->GetLastStep())
+		return QString::fromLatin1("there is no step %1 in %2, the last step is %3").arg(QString::number(Step), Model->GetFileName(), QString::number(Model->GetLastStep()));
+
+	lcInstructionsStepData StepData = Data.GetStep(Step);
+
+	if (!Move && !Op.contains(QLatin1String("item")))
+	{
+		StepData.Rects.clear();
+		Data.SetStep(Step, StepData);
+
+		return QString();
+	}
+
+	lcInstructionsElementId Id{ lcInstructionsElementType::StepImage, QString() };
+	const QString Error = lcMcpGetItem(Op, Data, Step, Id);
+
+	if (!Error.isEmpty())
+		return Error;
+
+	std::optional<lcInstructionsRect> Rect;
+
+	if (Move)
+	{
+		const QJsonArray Numbers = Op.value(QLatin1String("rect")).toArray();
+
+		if (Numbers.size() != 4)
+			return QLatin1String("rect must have 4 numbers");
+
+		if (StepData.Hidden)
+			return QString::fromLatin1("step %1 is hidden, use the next one").arg(Step);
+
+		Rect = lcInstructionsRect{ static_cast<float>(Numbers[0].toDouble()), static_cast<float>(Numbers[1].toDouble()), static_cast<float>(Numbers[2].toDouble()), static_cast<float>(Numbers[3].toDouble()) };
+
+		if (Rect->Width <= 0.0f || Rect->Height <= 0.0f)
+			return QLatin1String("the width and height of rect must be larger than 0");
+	}
+
+	StepData.SetRect(Id, Rect);
+	Data.SetStep(Step, StepData);
+
+	return QString();
+}
+
 static QString lcMcpCheckOpArguments(const QJsonObject& Op)
 {
 	const QString Type = Op.value(QLatin1String("op")).toString();
@@ -473,6 +608,10 @@ static QString lcMcpCheckOpArguments(const QJsonObject& Op)
 		Allowed += { "step", "view", "reset_view", "page_break", "hidden" };
 	else if (Type == QLatin1String("callout"))
 		Allowed += { "step", "submodel", "callout" };
+	else if (Type == QLatin1String("move_item"))
+		Allowed += { "step", "item", "submodel", "rect" };
+	else if (Type == QLatin1String("reset_items"))
+		Allowed += { "step", "item", "submodel" };
 
 	for (const QString& Name : Op.keys())
 		if (!Allowed.contains(Name))
@@ -538,8 +677,10 @@ lcMcpToolResult lcMcpCommands::EditInstructions(const QJsonObject& Arguments)
 			Error = lcMcpEditCallout(Op, Model, Data, Steps);
 			ChangedSteps.insert(Steps.begin(), Steps.end());
 		}
-		else if (Error.isEmpty())
+		else if (Error.isEmpty() && Type == QLatin1String("clear"))
 			Data.ClearSteps();
+		else if (Error.isEmpty())
+			Error = lcMcpMoveItems(Op, Model, Data);
 
 		if (Error.isEmpty() && PageSetup)
 		{

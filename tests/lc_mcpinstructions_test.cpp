@@ -270,6 +270,67 @@ void lcMcpInstructionsTests::McpInstructionsCallouts()
 	QVERIFY2(Long.Ok && Long.Data.toObject()["warnings"].toArray()[0].toString().contains("callouts can only have 6"), qPrintable(Long.Text));
 }
 
+void lcMcpInstructionsTests::McpInstructionsMoveItems()
+{
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load(gMcpInstructionsModel));
+
+	const QString Before = Test.GetLDraw();
+	const QJsonObject Callout{ { "op", "callout" }, { "submodel", "wall.ldr" } };
+	const auto MakeOp = [](const char* Item, const QJsonArray& Rect, const QJsonObject& Arguments = QJsonObject())
+	{
+		QJsonObject Op = Arguments;
+
+		Op.insert("op", "move_item");
+		Op.insert("step", 2);
+		Op.insert("item", Item);
+		Op.insert("rect", Rect);
+
+		return Op;
+	};
+	const auto GetItems = [&Test]()
+	{
+		return Test.Call("get_instructions").Data.toObject()["pages"].toArray()[1].toObject()["steps"].toArray()[0].toObject()["items"].toArray();
+	};
+
+	// All in one undo step.
+	const lcMcpToolResult Result = lcMcpEditInstructions(Test, { Callout, MakeOp("picture", { 0, 0.3, 0.5, 0.5 }), MakeOp("callout", { 0.55, 0.2, 0.45, 0.6 }, { { "submodel", "WALL.ldr" } }) });
+	QVERIFY2(Result.Ok, qPrintable(Result.Text));
+	QVERIFY2(Result.Data.toObject()["warnings"].toArray().isEmpty(), qPrintable(Result.Text));
+
+	const QString Changed = Test.GetLDraw();
+	QVERIFY2(Changed.contains("STEP 2 RECT STEP_IMAGE 0 0.3 0.5 0.5") && Changed.contains("STEP 2 RECT CALLOUT 0.55 0.2 0.45 0.6 wall.ldr"), qPrintable(Changed));
+
+	// Only the ones that were moved are listed.
+	const QJsonArray Items = GetItems();
+	QCOMPARE(Items.size(), 2);
+	QCOMPARE(Items[0].toObject()["item"].toString(), QString("picture"));
+	QCOMPARE(Items[1].toObject()["submodel"].toString(), QString("wall.ldr"));
+
+	const QJsonArray Rect = Items[1].toObject()["rect"].toArray();
+	QVERIFY(qAbs(Rect[0].toDouble() - 0.55) < 0.001 && qAbs(Rect[1].toDouble() - 0.2) < 0.001 && qAbs(Rect[2].toDouble() - 0.45) < 0.001 && qAbs(Rect[3].toDouble() - 0.6) < 0.001);
+
+	MCP_VERIFY(Test.Call("undo"));
+	QCOMPARE(Test.GetLDraw(), Before);
+	MCP_VERIFY(Test.Call("redo"));
+	QCOMPARE(Test.GetLDraw(), Changed);
+
+	// Overlaps are allowed and reported.
+	const lcMcpToolResult Overlap = lcMcpEditInstructions(Test, { MakeOp("step_number", { 0.6, 0.4, 0.1, 0.1 }) });
+	QVERIFY2(Overlap.Ok && Overlap.Data.toObject()["warnings"].toArray()[0].toString().contains("main.ldr step 2: These overlap: the number of step 2 and the callout for wall.ldr"), qPrintable(Overlap.Text));
+
+	MCP_VERIFY(lcMcpEditInstructions(Test, { QJsonObject{ { "op", "reset_items" }, { "step", 2 }, { "item", "step_number" } } }));
+	QCOMPARE(Test.GetLDraw(), Changed);
+	MCP_VERIFY(lcMcpEditInstructions(Test, { QJsonObject{ { "op", "reset_items" }, { "step", 2 } } }));
+	QVERIFY(GetItems().isEmpty() && !Test.GetLDraw().contains("RECT") && Test.GetLDraw().contains("CALLOUT"));
+
+	// The place goes with the callout.
+	MCP_VERIFY(lcMcpEditInstructions(Test, { MakeOp("callout", { 0.5, 0.2, 0.45, 0.6 }, { { "submodel", "wall.ldr" } }) }));
+	QVERIFY(Test.GetLDraw().contains("RECT CALLOUT"));
+	MCP_VERIFY(lcMcpEditInstructions(Test, { QJsonObject{ { "op", "callout" }, { "submodel", "wall.ldr" }, { "callout", false } } }));
+	QCOMPARE(Test.GetLDraw(), Before);
+}
+
 void lcMcpInstructionsTests::McpEditInstructionsErrors_data()
 {
 	QTest::addColumn<QJsonArray>("Ops");
@@ -284,6 +345,16 @@ void lcMcpInstructionsTests::McpEditInstructionsErrors_data()
 	QTest::newRow("callout of an unused model") << QJsonArray{ QJsonObject{ { "op", "callout" }, { "submodel", "main.ldr" } } } << "main.ldr doesn't use 'main.ldr'";
 	QTest::newRow("callout of another step") << QJsonArray{ QJsonObject{ { "op", "callout" }, { "submodel", "wall.ldr" }, { "step", 1 } } } << "step 1 of main.ldr doesn't use";
 	QTest::newRow("callout in the submodel") << QJsonArray{ QJsonObject{ { "op", "callout" }, { "model", "wall.ldr" }, { "submodel", "wall.ldr" } } } << "wall.ldr doesn't use";
+	QTest::newRow("item without step") << QJsonArray{ QJsonObject{ { "op", "move_item" }, { "item", "picture" } } } << "step is required";
+	QTest::newRow("item of a missing step") << QJsonArray{ QJsonObject{ { "op", "reset_items" }, { "step", 99 } } } << "no step 99";
+	QTest::newRow("no item") << QJsonArray{ QJsonObject{ { "op", "move_item" }, { "step", 1 }, { "rect", QJsonArray{ 0, 0, 1, 1 } } } } << "item is required";
+	QTest::newRow("unknown item") << QJsonArray{ QJsonObject{ { "op", "move_item" }, { "step", 1 }, { "item", "arrow" }, { "rect", QJsonArray{ 0, 0, 1, 1 } } } } << "item";
+	QTest::newRow("no rect") << QJsonArray{ QJsonObject{ { "op", "move_item" }, { "step", 1 }, { "item", "picture" } } } << "rect must have 4 numbers";
+	QTest::newRow("short rect") << QJsonArray{ QJsonObject{ { "op", "move_item" }, { "step", 1 }, { "item", "picture" }, { "rect", QJsonArray{ 0, 0, 1 } } } } << "rect must have 4 numbers";
+	QTest::newRow("empty rect") << QJsonArray{ QJsonObject{ { "op", "move_item" }, { "step", 1 }, { "item", "picture" }, { "rect", QJsonArray{ 0, 0, 0, 1 } } } } << "larger than 0";
+	QTest::newRow("large rect") << QJsonArray{ QJsonObject{ { "op", "move_item" }, { "step", 1 }, { "item", "picture" }, { "rect", QJsonArray{ 0, 0, 21, 1 } } } } << "20";
+	QTest::newRow("submodel of a picture") << QJsonArray{ QJsonObject{ { "op", "move_item" }, { "step", 1 }, { "item", "picture" }, { "submodel", "wall.ldr" }, { "rect", QJsonArray{ 0, 0, 1, 1 } } } } << "only for callouts";
+	QTest::newRow("callout that isn't one") << QJsonArray{ QJsonObject{ { "op", "move_item" }, { "step", 2 }, { "item", "callout" }, { "submodel", "wall.ldr" }, { "rect", QJsonArray{ 0, 0, 1, 1 } } } } << "is not a callout of step 2";
 	QTest::newRow("submodel of a step") << QJsonArray{ lcMcpStepOp(1, { { "submodel", "wall.ldr" } }) } << "submodel can't be used";
 	QTest::newRow("no step") << QJsonArray{ QJsonObject{ { "op", "step" }, { "hidden", true } } } << "step is required";
 	QTest::newRow("step 0") << QJsonArray{ lcMcpStepOp(0) } << "step";

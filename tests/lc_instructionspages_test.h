@@ -48,4 +48,5 @@ private slots:
 	void PagesMovedCallout();
 	void PagesMovedItemsOverlap();
 	void PagesMovedPicture();
+	void PagesWindowMoveItems();
 };

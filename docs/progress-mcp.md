@@ -15,7 +15,7 @@ under a virtual display. Windows, macOS and Qt 5.9 have never been built.
 | Renderer for large models | done, reviewed, fixed |
 | Phase 3, package A: building aids | done, reviewed, fixed |
 | Phase 3, package B: exchange and parts | done as far as it needs no data of Rebrickable (commits 1 to 11 of the design), reviewed, fixed |
-| Phase 3, package C: instruction maker | stage 1 (steps) done and reviewed; stage 2 (pages, window, PDF and pictures, MCP tools) done, reviewed, fixed; stage 3: callouts done, next are movable items |
+| Phase 3, package C: instruction maker | stage 1 (steps) done and reviewed; stage 2 (pages, window, PDF and pictures, MCP tools) done, reviewed, fixed; stage 3 (callouts, movable items) done, not reviewed yet |
 | Phase 3, package D: render and part designer | the old render dialogs and the scene for POV-Ray are repaired, not reviewed yet; the rest waits for a decision |
 
 Last full test run (building instructions, 463b4076): unit 258 passed; integration 1136 offscreen (98 skipped) and 1225 native (9 skipped); process test 22 of 22; tool scripts 22 of 22; Qt 5 and Qt 6 alike. The 9 need the full parts library,
@@ -45,7 +45,7 @@ the sample files or the PDF programs, and those for BrickLink, joints, keywords,
 - Translations are not updated for the new texts.
 - Rendering was never tried with a real POV-Ray or Blender, nor on Windows and macOS. In the scene for POV-Ray, lights of the model are 25 times too far away, and the default lights make hard shadows.
 - The Blender add-on is compared with a checksum from the same address it is downloaded from.
-- Instructions: no arrows or cover page, nothing on a page can be moved, and new pieces behind others can't be seen. The orange outline is hard to see on brown and orange parts.
+- Instructions: no arrows or cover page, and new pieces behind others can't be seen. The orange outline is hard to see on brown and orange parts.
 - Suggested steps: tall thin parts stand early, and nothing checks if new pieces can be seen. The window shows no picture of a step before it's applied.
 - Removing step 1 can leave two key frames at step 1 for a piece, camera or light. It was like that before, and a test pins it.
 - The instruction text of `get_snapshot` in large projects: far sections are simplified; `detail: "exact"`
@@ -311,3 +311,12 @@ same pixels as before.
 - What doesn't fit has pages of its own as before, with a reason in the window and in the answers of the tools.
 - Renamed and mirrored submodels stay callouts. If one is deleted, a message says which callouts are removed.
 - Sample 05 has 72 pages instead of 91 with four of its submodels as callouts.
+
+**Movable items.** The picture, the number, the parts list and the callouts of a step can be dragged in the window or placed with `move_item`, and reset.
+
+- Nothing makes room for an item. It can't leave the page, and the window and the tools say what overlaps.
+- One drag is one undo step. The places are parts of the room for the step, so they survive another page size.
+- A file with callouts and places was opened and saved with stage 2, Qt 5 and Qt 6: no byte was different.
+
+**Tried** over MCP only: a house with 98 pieces and four equal windows, steps suggested, the window as a callout, exported as a PDF with 11 pages. It can be built from the pages. What is still poor: most pages have a lot of empty room, the
+last page has one row of parts, nothing shows where pieces behind others go, and no arrow points from the box to its place. In the window with sample 05: a callout set, moved, reset and undone.

@@ -1774,3 +1774,110 @@ void lcInstructionsPagesTests::PagesMovedPicture()
 	QVERIFY(Black > 50);
 	QVERIFY(!Instructions.GetIssues().empty());
 }
+
+void lcInstructionsPagesTests::PagesWindowMoveItems()
+{
+	LC_TEST_NEEDS_PICTURES();
+
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load(lcGetPagesMoveModel(QByteArray())));
+
+	const lcModel* const Main = gApplication->mProject->GetMainModel();
+	lcInstructionsDialog Dialog(Test.Window.get(), gApplication->mProject);
+	QListWidget* const List = Dialog.findChild<QListWidget*>();
+	lcInstructionsPageView* const View = Dialog.findChild<lcInstructionsPageView*>();
+	QPushButton* const Reset = Dialog.findChild<QPushButton*>("ResetItem");
+	QPushButton* const ResetAll = Dialog.findChild<QPushButton*>("ResetAllItems");
+	const auto FindAction = [&Dialog](const QString& Text)
+	{
+		for (QAction* Action : Dialog.findChildren<QAction*>())
+			if (Action->text() == Text)
+				return Action;
+
+		return static_cast<QAction*>(nullptr);
+	};
+	QAction* const MoveItems = FindAction("Move Items");
+	const auto GetRects = [Main]() { return lcGetPagesStep(2, Main).Rects; };
+
+	QVERIFY(List && View && Reset && ResetAll && MoveItems);
+	Dialog.show();
+	QVERIFY(QTest::qWaitForWindowExposed(&Dialog));
+	List->setCurrentRow(1);
+	QVERIFY(Reset->isHidden());
+	MoveItems->trigger();
+	QTest::qWait(300);
+	QVERIFY(!Reset->isHidden() && !Reset->isEnabled() && !ResetAll->isEnabled());
+
+	// The places in the window.
+	const auto GetPlace = [View](const lcInstructions& Instructions, const QPointF& Point)
+	{
+		const QSizeF Size = QSizeF(View->GetImageSize(Instructions.GetPageSize())) / View->devicePixelRatioF();
+		const QPointF Corner(qRound((View->width() - Size.width()) / 2.0), qRound((View->height() - Size.height()) / 2.0));
+
+		return (Corner + Point * (Size.width() / Instructions.GetPageSize().width())).toPoint();
+	};
+	const auto Drag = [View](const QPoint& From, const QPoint& To, bool Cancel = false)
+	{
+		QTest::mousePress(View, Qt::LeftButton, Qt::ShiftModifier, From);
+
+		for (const QPoint& Position : { (From + To) / 2, To })
+		{
+			QMouseEvent Move(QEvent::MouseMove, Position, View->mapToGlobal(Position), Qt::NoButton, Qt::LeftButton, Qt::ShiftModifier);
+			QApplication::sendEvent(View, &Move);
+		}
+
+		if (Cancel)
+			QTest::keyClick(View, Qt::Key_Escape);
+
+		QTest::mouseRelease(View, Qt::LeftButton, Qt::ShiftModifier, To);
+		QTest::qWait(300);
+	};
+
+	const lcInstructions Before(gApplication->mProject);
+	const QRectF Callout = lcFindPagesElement(Before.GetPages()[1], lcInstructionsElementType::Callout)->Rect;
+	const QRectF Cell = Before.GetPages()[1].Steps[0].Rect;
+	const QPoint Middle = GetPlace(Before, Callout.center());
+
+	// Moved up, a click alone changes nothing.
+	Drag(Middle, Middle);
+	QVERIFY(GetRects().empty());
+	Drag(Middle, Middle - QPoint(0, 60), true);
+	QVERIFY(GetRects().empty());
+	Drag(Middle, Middle - QPoint(0, 60));
+	QCOMPARE(GetRects().size(), size_t(1));
+
+	const lcInstructionsElementId Id{ lcInstructionsElementType::Callout, "wall.ldr" };
+	const double Scale = Before.GetPageSize().width() * View->devicePixelRatioF() / View->GetImageSize(Before.GetPageSize()).width();
+	const QRectF Moved = lcPlaceInstructionsRect(QRectF(GetRects()[Id].Left, GetRects()[Id].Top, GetRects()[Id].Width, GetRects()[Id].Height), Cell, QRectF(QPointF(0.0, 0.0), Before.GetPageSize()), QSizeF());
+
+	QVERIFY(lcIsPagesRect(Moved, Callout.translated(0.0, -60.0 * Scale)));
+	QVERIFY(Reset->isEnabled() && ResetAll->isEnabled());
+	QCOMPARE(List->currentRow(), 1);
+
+	// Larger at the corner, which is the next undo step.
+	const QPoint Corner = GetPlace(Before, Moved.bottomRight());
+	Drag(Corner, Corner + QPoint(30, 40));
+
+	const QRectF Larger = lcPlaceInstructionsRect(QRectF(GetRects()[Id].Left, GetRects()[Id].Top, GetRects()[Id].Width, GetRects()[Id].Height), Cell, QRectF(QPointF(0.0, 0.0), Before.GetPageSize()), QSizeF());
+	QVERIFY(lcIsPagesRect(Larger, Moved.adjusted(0.0, 0.0, 30.0 * Scale, 40.0 * Scale)));
+
+	FindAction("Undo")->trigger();
+	QTest::qWait(300);
+	QVERIFY(qAbs(GetRects()[Id].Height - static_cast<float>(Moved.height() / Cell.height())) < 0.001f);
+
+	// Back to automatic, also with undo.
+	Reset->click();
+	QVERIFY(GetRects().empty() && !Reset->isEnabled());
+	FindAction("Undo")->trigger();
+	QCOMPARE(GetRects().size(), size_t(1));
+	ResetAll->click();
+	QVERIFY(GetRects().empty());
+	FindAction("Undo")->trigger();
+	FindAction("Undo")->trigger();
+	QVERIFY(GetRects().empty() && !Main->IsModified());
+
+	// The mouse turns the model again.
+	MoveItems->trigger();
+	Drag(GetPlace(Before, Before.GetPages()[1].Steps[0].ImageRect.center()), GetPlace(Before, Before.GetPages()[1].Steps[0].ImageRect.center()) + QPoint(40, 0));
+	QVERIFY(GetRects().empty() && lcGetPagesStep(2, Main).View);
+}

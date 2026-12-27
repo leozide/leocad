@@ -13,6 +13,7 @@ private slots:
 	void McpEditInstructions();
 	void McpInstructionsIgnoredLines();
 	void McpInstructionsCallouts();
+	void McpInstructionsMoveItems();
 	void McpEditInstructionsErrors_data();
 	void McpEditInstructionsErrors();
 	void McpInstructionsWindowIsOpen();

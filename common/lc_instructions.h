@@ -164,6 +164,12 @@ public:
 	// In points.
 	QSizeF GetPageSize() const;
 
+	// The page without its margins.
+	const QRectF& GetPageArea() const
+	{
+		return mArea;
+	}
+
 	// Returns the page with a step, or with the next one that isn't left out.
 	size_t FindPage(const lcModel* Model, lcStep Step) const;
 

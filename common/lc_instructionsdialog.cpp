@@ -10,6 +10,9 @@
 constexpr int lcInstructionsThumbnailSize = 120;
 constexpr int lcInstructionsMaxThumbnailTime = 1000; // Milliseconds.
 constexpr double lcInstructionsMillimetersPerInch = 25.4;
+constexpr double lcInstructionsItemBorder = 6.0; // Pixels around the edges of an item that change its size.
+constexpr double lcInstructionsSnapDistance = 6.0; // Pixels.
+constexpr double lcInstructionsMinItemSize = 6.0; // Points.
 
 struct lcInstructionsPaper
 {
@@ -42,7 +45,32 @@ void lcInstructionsPageView::SetPage(const QImage& Image, const std::vector<QRec
 	mCurrentStep = CurrentStep;
 	mPageSize = PageSize;
 
-	setCursor(Steps.empty() ? Qt::ArrowCursor : Qt::OpenHandCursor);
+	if (!mMoveItems)
+		setCursor(Steps.empty() ? Qt::ArrowCursor : Qt::OpenHandCursor);
+
+	update();
+}
+
+void lcInstructionsPageView::SetItems(const std::vector<QRectF>& Items, const std::vector<QRectF>& Frames, int CurrentItem)
+{
+	StopDragging();
+
+	mItems = Items;
+	mFrames = Frames;
+	mCurrentItem = CurrentItem;
+
+	update();
+}
+
+void lcInstructionsPageView::SetMoveItems(bool MoveItems)
+{
+	StopDragging();
+
+	mMoveItems = MoveItems;
+
+	setMouseTracking(MoveItems);
+	setFocusPolicy(MoveItems ? Qt::ClickFocus : Qt::NoFocus);
+	setCursor(mSteps.empty() || MoveItems ? Qt::ArrowCursor : Qt::OpenHandCursor);
 	update();
 }
 
@@ -68,13 +96,160 @@ QRectF lcInstructionsPageView::GetPageRect() const
 	return Rect;
 }
 
+double lcInstructionsPageView::GetScale() const
+{
+	return GetPageRect().width() / mPageSize.width();
+}
+
+QPointF lcInstructionsPageView::GetPagePoint(const QPointF& Position) const
+{
+	return (Position - GetPageRect().topLeft()) / GetScale();
+}
+
+// Returns the smallest one, since the others are behind it.
+int lcInstructionsPageView::FindItem(const QPointF& Point) const
+{
+	const double Border = lcInstructionsItemBorder / GetScale();
+	int FoundItem = -1;
+
+	// The edges of the current one can be outside of it.
+	if (mCurrentItem >= 0 && mCurrentItem < static_cast<int>(mItems.size()) && GetItemEdges(mItems[mCurrentItem], Point))
+		return mCurrentItem;
+
+	for (size_t ItemIndex = 0; ItemIndex < mItems.size(); ItemIndex++)
+	{
+		const QRectF& Item = mItems[ItemIndex];
+
+		if (Item.adjusted(-Border, -Border, Border, Border).contains(Point) && (FoundItem < 0 || Item.width() * Item.height() < mItems[FoundItem].width() * mItems[FoundItem].height()))
+			FoundItem = static_cast<int>(ItemIndex);
+	}
+
+	return FoundItem;
+}
+
+Qt::Edges lcInstructionsPageView::GetItemEdges(const QRectF& Item, const QPointF& Point) const
+{
+	const double Border = lcInstructionsItemBorder / GetScale();
+	Qt::Edges Edges;
+
+	if (!Item.adjusted(-Border, -Border, Border, Border).contains(Point))
+		return Edges;
+
+	// Small items need some room in the middle to move them.
+	const double HorizontalBorder = qMin(Border, Item.width() / 4.0);
+	const double VerticalBorder = qMin(Border, Item.height() / 4.0);
+
+	if (Point.x() > Item.right() - HorizontalBorder)
+		Edges |= Qt::RightEdge;
+	else if (Point.x() < Item.left() + HorizontalBorder)
+		Edges |= Qt::LeftEdge;
+
+	if (Point.y() > Item.bottom() - VerticalBorder)
+		Edges |= Qt::BottomEdge;
+	else if (Point.y() < Item.top() + VerticalBorder)
+		Edges |= Qt::TopEdge;
+
+	return Edges;
+}
+
+void lcInstructionsPageView::DragItem(const QPointF& Point, bool Snap)
+{
+	const QPointF Distance = Point - GetPagePoint(mDragStart);
+	const QRectF& Item = mItems[mCurrentItem];
+	const QRectF PageRect(QPointF(0.0, 0.0), mPageSize);
+
+	mDragRect = Item;
+
+	if (!mDragEdges)
+		mDragRect.translate(Distance);
+	else
+	{
+		if (mDragEdges & Qt::LeftEdge)
+			mDragRect.setLeft(qMin(Item.left() + Distance.x(), Item.right() - lcInstructionsMinItemSize));
+
+		if (mDragEdges & Qt::RightEdge)
+			mDragRect.setRight(qMax(Item.right() + Distance.x(), Item.left() + lcInstructionsMinItemSize));
+
+		if (mDragEdges & Qt::TopEdge)
+			mDragRect.setTop(qMin(Item.top() + Distance.y(), Item.bottom() - lcInstructionsMinItemSize));
+
+		if (mDragEdges & Qt::BottomEdge)
+			mDragRect.setBottom(qMax(Item.bottom() + Distance.y(), Item.top() + lcInstructionsMinItemSize));
+	}
+
+	if (Snap)
+	{
+		std::vector<double> VerticalLines, HorizontalLines;
+		const auto AddLines = [&](const QRectF& Rect)
+		{
+			VerticalLines.insert(VerticalLines.end(), { Rect.left(), Rect.right() });
+			HorizontalLines.insert(HorizontalLines.end(), { Rect.top(), Rect.bottom() });
+		};
+
+		for (const QRectF& Frame : mFrames)
+			AddLines(Frame);
+
+		for (size_t ItemIndex = 0; ItemIndex < mItems.size(); ItemIndex++)
+			if (static_cast<int>(ItemIndex) != mCurrentItem)
+				AddLines(mItems[ItemIndex]);
+
+		mDragRect = lcSnapInstructionsRect(mDragRect, mDragEdges, VerticalLines, HorizontalLines, lcInstructionsSnapDistance / GetScale());
+	}
+
+	if (mDragEdges)
+		mDragRect &= PageRect;
+	else
+		mDragRect = lcPlaceInstructionsRect(QRectF(0.0, 0.0, 1.0, 1.0), mDragRect, PageRect, QSizeF());
+
+	update();
+}
+
+void lcInstructionsPageView::UpdateItemCursor(const QPointF& Position)
+{
+	const QPointF Point = mImage.isNull() ? QPointF() : GetPagePoint(Position);
+	const int Item = mImage.isNull() ? -1 : FindItem(Point);
+
+	if (Item < 0)
+	{
+		setCursor(Qt::ArrowCursor);
+		return;
+	}
+
+	const Qt::Edges Edges = GetItemEdges(mItems[Item], Point);
+
+	if (!Edges)
+		setCursor(Qt::SizeAllCursor);
+	else if (Edges == Qt::LeftEdge || Edges == Qt::RightEdge)
+		setCursor(Qt::SizeHorCursor);
+	else if (Edges == Qt::TopEdge || Edges == Qt::BottomEdge)
+		setCursor(Qt::SizeVerCursor);
+	else if (Edges == (Qt::LeftEdge | Qt::TopEdge) || Edges == (Qt::RightEdge | Qt::BottomEdge))
+		setCursor(Qt::SizeFDiagCursor);
+	else
+		setCursor(Qt::SizeBDiagCursor);
+}
+
+void lcInstructionsPageView::StopDragging()
+{
+	mDragging = false;
+	mMoved = false;
+	update();
+}
+
+void lcInstructionsPageView::keyPressEvent(QKeyEvent* Event)
+{
+	if (mMoveItems && mDragging && Event->key() == Qt::Key_Escape)
+		StopDragging();
+	else
+		QWidget::keyPressEvent(Event);
+}
+
 int lcInstructionsPageView::FindStep(const QPointF& Position) const
 {
 	if (mImage.isNull())
 		return -1;
 
-	const QRectF PageRect = GetPageRect();
-	const QPointF Point = (Position - PageRect.topLeft()) * (mPageSize.width() / PageRect.width());
+	const QPointF Point = GetPagePoint(Position);
 
 	int FoundStep = -1;
 
@@ -105,6 +280,26 @@ void lcInstructionsPageView::paintEvent(QPaintEvent* Event)
 
 	Painter.drawImage(PageRect, mImage);
 
+	if (mMoveItems)
+	{
+		const double Scale = GetScale();
+		const auto DrawFrame = [&](const QRectF& Rect, Qt::PenStyle Style, double Width)
+		{
+			Painter.setPen(QPen(palette().color(QPalette::Highlight), Width, Style));
+			Painter.drawRect(QRectF(PageRect.topLeft() + Rect.topLeft() * Scale, Rect.size() * Scale));
+		};
+
+		Painter.setRenderHint(QPainter::Antialiasing);
+
+		for (size_t ItemIndex = 0; ItemIndex < mItems.size(); ItemIndex++)
+			DrawFrame(mItems[ItemIndex], static_cast<int>(ItemIndex) == mCurrentItem ? Qt::SolidLine : Qt::DotLine, static_cast<int>(ItemIndex) == mCurrentItem ? 2.0 : 1.0);
+
+		if (mDragging && mMoved)
+			DrawFrame(mDragRect, Qt::DashLine, 2.0);
+
+		return;
+	}
+
 	// Shows which step the controls belong to.
 	if (mSteps.size() > 1 && mCurrentStep >= 0 && mCurrentStep < static_cast<int>(mSteps.size()))
 	{
@@ -119,6 +314,24 @@ void lcInstructionsPageView::paintEvent(QPaintEvent* Event)
 
 void lcInstructionsPageView::mousePressEvent(QMouseEvent* Event)
 {
+	if (mMoveItems)
+	{
+		const int Item = mImage.isNull() || Event->button() != Qt::LeftButton ? -1 : FindItem(GetPagePoint(Event->pos()));
+
+		if (Item < 0)
+			return;
+
+		emit ItemClicked(Item);
+
+		mCurrentItem = Item;
+		mDragStart = Event->pos();
+		mDragEdges = GetItemEdges(mItems[Item], GetPagePoint(mDragStart));
+		mDragging = true;
+		mMoved = false;
+		update();
+		return;
+	}
+
 	const int Step = FindStep(Event->pos());
 
 	if (Event->button() != Qt::LeftButton || Step < 0)
@@ -135,7 +348,12 @@ void lcInstructionsPageView::mousePressEvent(QMouseEvent* Event)
 void lcInstructionsPageView::mouseMoveEvent(QMouseEvent* Event)
 {
 	if (!mDragging)
+	{
+		if (mMoveItems)
+			UpdateItemCursor(Event->pos());
+
 		return;
+	}
 
 	const QPoint Distance = Event->pos() - mDragStart;
 
@@ -143,7 +361,11 @@ void lcInstructionsPageView::mouseMoveEvent(QMouseEvent* Event)
 		return;
 
 	mMoved = true;
-	emit Turned(Distance, false);
+
+	if (mMoveItems)
+		DragItem(GetPagePoint(Event->pos()), !(Event->modifiers() & Qt::ShiftModifier));
+	else
+		emit Turned(Distance, false);
 }
 
 void lcInstructionsPageView::mouseReleaseEvent(QMouseEvent* Event)
@@ -152,6 +374,17 @@ void lcInstructionsPageView::mouseReleaseEvent(QMouseEvent* Event)
 		return;
 
 	mDragging = false;
+
+	if (mMoveItems)
+	{
+		update();
+
+		if (mMoved)
+			emit ItemMoved(mCurrentItem, mDragRect);
+
+		return;
+	}
+
 	setCursor(Qt::OpenHandCursor);
 
 	if (mMoved)
@@ -160,7 +393,7 @@ void lcInstructionsPageView::mouseReleaseEvent(QMouseEvent* Event)
 
 void lcInstructionsPageView::wheelEvent(QWheelEvent* Event)
 {
-	if (!mSteps.empty() && !mDragging && Event->angleDelta().y())
+	if (!mSteps.empty() && !mDragging && !mMoveItems && Event->angleDelta().y())
 		emit Zoomed(Event->angleDelta().y());
 
 	Event->accept();
@@ -235,7 +468,7 @@ lcInstructionsDialog::lcInstructionsDialog(QWidget* Parent, Project* Project)
 	setCentralWidget(Splitter);
 
 	CreateToolBar();
-	statusBar()->showMessage(tr("Drag the model to turn it, use the mouse wheel to change its size."));
+	SetMoveItems(false);
 
 	mThumbnailTimer.setSingleShot(true);
 	mThumbnailTimer.setInterval(0);
@@ -251,6 +484,8 @@ lcInstructionsDialog::lcInstructionsDialog(QWidget* Parent, Project* Project)
 	connect(mPageView, &lcInstructionsPageView::StepClicked, this, &lcInstructionsDialog::StepClicked);
 	connect(mPageView, &lcInstructionsPageView::Turned, this, &lcInstructionsDialog::PageTurned);
 	connect(mPageView, &lcInstructionsPageView::Zoomed, this, &lcInstructionsDialog::PageZoomed);
+	connect(mPageView, &lcInstructionsPageView::ItemClicked, this, &lcInstructionsDialog::ItemClicked);
+	connect(mPageView, &lcInstructionsPageView::ItemMoved, this, &lcInstructionsDialog::ItemMoved);
 	connect(mPageView, &lcInstructionsPageView::Resized, &mPageTimer, qOverload<>(&QTimer::start));
 
 	resize(1180, 820);
@@ -287,6 +522,13 @@ void lcInstructionsDialog::CreateToolBar()
 	mUndoAction->setShortcut(QKeySequence::Undo);
 	mRedoAction = ToolBar->addAction(tr("Redo"), this, &lcInstructionsDialog::Redo);
 	mRedoAction->setShortcut(QKeySequence::Redo);
+
+	ToolBar->addSeparator();
+
+	mMoveItemsAction = ToolBar->addAction(tr("Move Items"));
+	mMoveItemsAction->setCheckable(true);
+	mMoveItemsAction->setToolTip(tr("Changes the places and sizes of the things on a page with the mouse, instead of the view of the model."));
+	connect(mMoveItemsAction, &QAction::toggled, this, &lcInstructionsDialog::SetMoveItems);
 }
 
 void lcInstructionsDialog::CreatePageControls(QVBoxLayout* Layout)
@@ -439,6 +681,18 @@ void lcInstructionsDialog::CreateStepControls(QVBoxLayout* Layout)
 	mShowHiddenButton->setObjectName("ShowHidden");
 	connect(mShowHiddenButton, &QPushButton::clicked, this, &lcInstructionsDialog::ShowHiddenSteps);
 	Form->addRow(mShowHiddenButton);
+
+	mResetItemButton = new QPushButton(tr("Reset Item"), this);
+	mResetItemButton->setObjectName("ResetItem");
+	mResetItemButton->setToolTip(tr("Makes the place of the selected item automatic again."));
+	connect(mResetItemButton, &QPushButton::clicked, this, &lcInstructionsDialog::ResetItem);
+	Form->addRow(mResetItemButton);
+
+	mResetAllItemsButton = new QPushButton(tr("Reset All Items"), this);
+	mResetAllItemsButton->setObjectName("ResetAllItems");
+	mResetAllItemsButton->setToolTip(tr("Makes the places of all items of this step automatic again."));
+	connect(mResetAllItemsButton, &QPushButton::clicked, this, &lcInstructionsDialog::ResetAllItems);
+	Form->addRow(mResetAllItemsButton);
 
 	Layout->addWidget(mStepGroup);
 
@@ -633,6 +887,39 @@ void lcInstructionsDialog::UpdatePageImage()
 		Steps.push_back(Step.Rect);
 
 	mPageView->SetPage(Image.value(), Steps, static_cast<int>(mCurrentStep), PageSize);
+	UpdateItems();
+}
+
+const lcInstructionsElement* lcInstructionsDialog::GetCurrentItem() const
+{
+	if (!GetCurrentStep() || !mCurrentItem)
+		return nullptr;
+
+	const std::vector<lcInstructionsElement>& Elements = mInstructions.GetPages()[mCurrentPage].Elements;
+	const auto Element = std::find_if(Elements.begin(), Elements.end(), [this](const lcInstructionsElement& Candidate) { return Candidate.StepIndex == mCurrentStep && Candidate.Id == *mCurrentItem; });
+
+	return Element != Elements.end() ? &*Element : nullptr;
+}
+
+void lcInstructionsDialog::UpdateItems()
+{
+	const std::vector<lcInstructionsPage>& Pages = mInstructions.GetPages();
+
+	if (mCurrentPage >= Pages.size())
+		return;
+
+	const lcInstructionsPage& Page = Pages[mCurrentPage];
+	const lcInstructionsElement* const CurrentItem = GetCurrentItem();
+	std::vector<QRectF> Items, Frames{ mInstructions.GetPageArea() };
+
+	for (const lcInstructionsElement& Element : Page.Elements)
+		Items.push_back(Element.Rect);
+
+	for (const lcInstructionsStep& Step : Page.Steps)
+		if (!Step.Parent)
+			Frames.push_back(Step.Rect);
+
+	mPageView->SetItems(Items, Frames, CurrentItem ? static_cast<int>(CurrentItem - Page.Elements.data()) : -1);
 }
 
 void lcInstructionsDialog::UpdateControls()
@@ -673,6 +960,14 @@ void lcInstructionsDialog::UpdateControls()
 
 	mStepGroup->setEnabled(Step != nullptr);
 	UpdateCalloutControls(Step);
+
+	const lcInstructionsElement* const CurrentItem = GetCurrentItem();
+
+	mResetItemButton->setEnabled(CurrentItem && CurrentItem->Moved);
+	mResetAllItemsButton->setEnabled(Step && !Step->Parent && !Step->Model->GetInstructionsData().GetStep(Step->Step).Rects.empty());
+
+	for (QPushButton* const Button : { mResetItemButton, mResetAllItemsButton })
+		Button->setVisible(mMoveItemsAction->isChecked() || mResetAllItemsButton->isEnabled());
 
 	if (!Step)
 	{
@@ -776,6 +1071,7 @@ void lcInstructionsDialog::CurrentPageChanged(int Page)
 
 	mCurrentPage = Page;
 	mCurrentStep = 0;
+	mCurrentItem.reset();
 	mPageTimer.start();
 	UpdateControls();
 }
@@ -1021,6 +1317,67 @@ void lcInstructionsDialog::ShowHiddenSteps()
 
 	ChangeData(Model, Data, tr("Instructions Step"));
 	UpdateInstructions(Model, FirstStep);
+}
+
+void lcInstructionsDialog::SetMoveItems(bool MoveItems)
+{
+	FinishZoom();
+	mCurrentItem.reset();
+	mPageView->SetMoveItems(MoveItems);
+	statusBar()->showMessage(MoveItems ? tr("Drag an item to move it, or its edges to change its size. Hold Shift to place it freely, press Escape while dragging to cancel.") : tr("Drag the model to turn it, use the mouse wheel to change its size."));
+	UpdateItems();
+	UpdateControls();
+}
+
+void lcInstructionsDialog::ItemClicked(int ItemIndex)
+{
+	const std::vector<lcInstructionsPage>& Pages = mInstructions.GetPages();
+
+	if (mCurrentPage >= Pages.size() || ItemIndex >= static_cast<int>(Pages[mCurrentPage].Elements.size()))
+		return;
+
+	mCurrentItem = Pages[mCurrentPage].Elements[ItemIndex].Id;
+	mCurrentStep = Pages[mCurrentPage].Elements[ItemIndex].StepIndex;
+	UpdateControls();
+}
+
+void lcInstructionsDialog::ItemMoved(int ItemIndex, const QRectF& Rect)
+{
+	ItemClicked(ItemIndex);
+
+	const lcInstructionsStep* const Step = GetCurrentStep();
+
+	if (!GetCurrentItem() || !Step)
+		return;
+
+	const QRectF Relative = lcGetInstructionsRelativeRect(Rect, Step->Rect);
+	const lcInstructionsElementId Item = *mCurrentItem;
+
+	ChangeStep([&](lcInstructionsStepData& Data)
+	{
+		Data.SetRect(Item, lcInstructionsRect{ static_cast<float>(Relative.left()), static_cast<float>(Relative.top()), static_cast<float>(Relative.width()), static_cast<float>(Relative.height()) });
+	}, tr("Move Instructions Item"));
+}
+
+void lcInstructionsDialog::ResetItem()
+{
+	if (!GetCurrentItem())
+		return;
+
+	const lcInstructionsElementId Item = *mCurrentItem;
+
+	ChangeStep([&Item](lcInstructionsStepData& Data)
+	{
+		Data.SetRect(Item, std::nullopt);
+	}, tr("Reset Instructions Item"));
+}
+
+void lcInstructionsDialog::ResetAllItems()
+{
+	ChangeStep([](lcInstructionsStepData& Data)
+	{
+		Data.Rects.clear();
+	}, tr("Reset Instructions Items"));
 }
 
 void lcInstructionsDialog::CalloutClicked()

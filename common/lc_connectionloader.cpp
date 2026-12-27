@@ -658,7 +658,7 @@ void lcConnectionLoader::ReadConnectionLine(const QByteArray& Line, const QStrin
 	if (!Include || Include->Path == Path)
 		return;
 
-	std::unordered_set<QString> Active{ Path, Include->Path };
+	std::set<QString> Active{ Path, Include->Path };
 	std::vector<std::unique_ptr<lcConnectionInclude>> Stack;
 	Stack.push_back(std::move(Include));
 	char Buffer[lcConnectionLineSize];

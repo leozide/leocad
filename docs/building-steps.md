@@ -47,8 +47,8 @@ If a rotation is removed, the status bar of the window says so. So do the *Sugge
 
 ## Instruction data in files
 
-How the building instructions show a model is saved in lines that begin with `0 !LEOCAD INSTRUCTIONS`. Other programs ignore them, and a model without such data is saved as before. **LeoCAD reads, keeps and saves
-these lines, but nothing uses or sets them yet**: the pages of the instructions window will. Versions up to 26.09 drop the lines when they save a file.
+How the building instructions show a model is saved in lines that begin with `0 !LEOCAD INSTRUCTIONS`. Other programs ignore them, and a model without such data is saved as before. The *Instructions* window,
+*File > Print...* and the tools for AI assistants use these lines, and the window and the tools change them, see [instructions.md](instructions.md). Versions up to 26.09 drop the lines when they save a file.
 
 ```
 0 !LEOCAD INSTRUCTIONS PAGE SIZE 210 297 MARGINS 12.7 12.7 12.7 12.7 ROWS 1 COLUMNS 1 DIRECTION HORIZONTAL
@@ -65,9 +65,5 @@ these lines, but nothing uses or sets them yet**: the pages of the instructions 
   - `VIEW` is the direction of the camera (latitude, longitude and roll in degrees) and the zoom, where 1 fits the model. It's used until the next step that has a view, or with `ONLY` for this step.
   - `PAGE_BREAK` starts a new page with this step. `HIDDEN` leaves the step out, its pieces appear with the next one that is shown.
 - The numbers move along when steps are inserted or removed. If a step is removed, its view goes to the next step that needs it. Suggested steps replace the data of the old ones. All of this can be undone.
-- Sizes from 20 to 2000 mm, up to 10 rows and columns, a zoom from 0.05 to 20, latitudes up to 90 and other angles up to 360 degrees. Numbers outside of these limits and unknown words are ignored, and not saved again.
-
-## Where the instruction data is used
-
-The Instructions window, *File > Print...* and the tools for AI assistants use these lines, and the window and the tools can change them. See [instructions.md](instructions.md), also for lines of later versions and for
-the data of steps that a model doesn't have any more.
+- Sizes from 20 to 2000 mm, up to 10 rows and columns, a zoom from 0.05 to 20, latitudes up to 90 and other angles up to 360 degrees. Numbers outside of these limits are ignored, and not saved again.
+- Lines that this version doesn't know are kept and saved again, up to 1,000 for each model. Unknown words in a `PAGE`, `SHOW` or `VIEW` line are not. Steps after 10,000 can't have data.

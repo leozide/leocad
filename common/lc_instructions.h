@@ -24,7 +24,7 @@ struct lcInstructionsStep
 	lcStep Step;
 	lcStep FirstStep; // Before the step if some steps are left out, their pieces are new in this one.
 	int Number; // On the page.
-	int Multiplier; // How often the model is needed where it's used first.
+	int Multiplier; // How often the model is built for the step that uses it first, also if that is in a submodel that is built several times.
 	bool FirstOfModel;
 	bool PageBreak;
 	lcInstructionsStepData::lcStepView View;

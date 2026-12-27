@@ -171,6 +171,12 @@ std::vector<lcInstructionsPart> lcInstructions::GetParts(const lcPartsList& Part
 	return Parts;
 }
 
+// The product can be very large if submodels are nested.
+static int lcMultiplyCounts(int First, int Second)
+{
+	return static_cast<int>(qMin(static_cast<qint64>(First) * Second, static_cast<qint64>(std::numeric_limits<int>::max())));
+}
+
 // Adds the steps of a model, with the ones of each submodel before the step that uses it first.
 void lcInstructions::AddModel(lcModel* Model, int Multiplier)
 {
@@ -180,7 +186,7 @@ void lcInstructions::AddModel(lcModel* Model, int Multiplier)
 	{
 		for (const lcInstructionsSubModel& SubModel : Step.SubModels)
 			if (mAddedModels.find(SubModel.Model) == mAddedModels.end())
-				AddModel(SubModel.Model, SubModel.Count);
+				AddModel(SubModel.Model, lcMultiplyCounts(SubModel.Count, Multiplier));
 
 		AddStep(std::move(Step));
 	}

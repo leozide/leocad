@@ -5,7 +5,8 @@
 
 ## What is on the pages
 
-- The steps come in the order in which the model is built. A submodel has pages of its own right before the step that uses it first, with its name as the title. `2× wall` means that this step needs two of it.
+- The steps come in the order in which the model is built. A submodel has pages of its own right before the step that uses it first, with its name as the title. `2× wall` means that two of it are built for this step.
+  If the step is in a submodel that is built several times itself, they are all counted: for three houses with two doors each, the title is `6× door`. The parts lists have the pieces for one of them.
   If a later step uses it again, its parts list says on which page it was built.
 - Each step has its number, its new parts and a picture. The picture shows all pieces up to this step and is never cut off, unless you zoom in. New pieces have an orange outline. There is none in the first
   step of a model, where everything is new.

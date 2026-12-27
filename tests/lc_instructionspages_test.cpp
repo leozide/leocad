@@ -830,6 +830,54 @@ void lcInstructionsPagesTests::PagesWindowDuringExport()
 	QCOMPARE(Clicks, 2);
 }
 
+// The number is what has to be built for the step that is next, also if the submodel around it is built several times.
+void lcInstructionsPagesTests::PagesMultipliers()
+{
+	const auto GetMultipliers = [](const lcInstructions& Instructions)
+	{
+		QStringList Multipliers;
+
+		for (const lcInstructionsPage& Page : Instructions.GetPages())
+			for (const lcInstructionsStep& Step : Page.Steps)
+				if (Step.FirstOfModel)
+					Multipliers.append(QString("%1x%2").arg(Step.Multiplier).arg(QString(Step.Model->GetFileName()).remove(".ldr")));
+
+		return Multipliers.join(' ');
+	};
+	const auto AddUses = [](int Count, int Height, const char* Model)
+	{
+		QByteArray Lines;
+
+		for (int Use = 0; Use < Count; Use++)
+			Lines += lcPagesLine(16, Height + Use * 3, Model);
+
+		return Lines;
+	};
+	const QByteArray Brick = lcPagesLine(4, 0, "3001.dat"), Step = "0 STEP\n", D = "0 FILE d.ldr\n" + Brick;
+	const QByteArray A = "0 FILE a.ldr\n" + Brick + AddUses(2, 1, "d.ldr");
+	lcMcpTestProject Test;
+
+	// Three with two each.
+	QVERIFY(Test.Load("0 FILE main.ldr\n" + AddUses(3, 0, "a.ldr") + A + D));
+	QCOMPARE(GetMultipliers(lcInstructions(Test.Current.get())), QString("6xd 3xa 1xmain"));
+
+	// One more level.
+	QVERIFY(Test.Load("0 FILE main.ldr\n" + AddUses(2, 0, "b.ldr") + "0 FILE b.ldr\n" + AddUses(3, 0, "a.ldr") + A + D));
+	QCOMPARE(GetMultipliers(lcInstructions(Test.Current.get())), QString("12xd 6xa 2xb 1xmain"));
+
+	// Used by two submodels: the pages are for the first one, the second one says how many it needs in its parts list.
+	QVERIFY(Test.Load("0 FILE main.ldr\n" + AddUses(3, 0, "a.ldr") + Step + AddUses(1, 9, "b.ldr") + A + "0 FILE b.ldr\n" + AddUses(4, 0, "d.ldr") + D));
+
+	const lcInstructions Both(Test.Current.get());
+
+	QCOMPARE(GetMultipliers(Both), QString("6xd 3xa 1xmain 1xb"));
+	QVERIFY(lcGetPageTexts(Both.GetPages()[Both.FindPage(Test.Current->GetModel("b.ldr"), 1)]).contains(QString("4") + QChar(0x00d7) + " (page 1)"));
+
+	// Used in several steps of the same model.
+	QVERIFY(Test.Load("0 FILE main.ldr\n" + AddUses(3, 0, "a.ldr") + "0 FILE a.ldr\n" + Brick + AddUses(2, 1, "d.ldr") + Step + AddUses(5, 9, "d.ldr") + D));
+	QCOMPARE(GetMultipliers(lcInstructions(Test.Current.get())), QString("6xd 3xa 1xmain"));
+}
+
 // The names of files and models can have the placeholders of texts.
 void lcInstructionsPagesTests::PagesFileNames()
 {

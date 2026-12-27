@@ -1171,7 +1171,7 @@ std::vector<float> lcPlacementSolver::GetStudTurnAngles(const std::vector<lcPlac
 
 	for (const lcPlacementSolver::ConnectionEndpoint& Moving : MovingEndpoints)
 	{
-		if (Moving.Piece != MovingAnchor.Piece || Moving.Connection.Type != MovingAnchor.Connection.Type)
+		if (Moving.Connection.Type != MovingAnchor.Connection.Type)
 			continue;
 
 		const lcVector3 MovingOffset = lcMul30(Moving.Connection.Position - MovingAnchor.Connection.Position, MovingToProposed);
@@ -1186,7 +1186,7 @@ std::vector<float> lcPlacementSolver::GetStudTurnAngles(const std::vector<lcPlac
 		const float Range = Distance + lcPlacementOccupiedTolerance;
 		for (auto Target = FindEndpointByX(StationaryEndpoints, X - Range); Target != StationaryEndpoints.cend() && Target->Connection.Position.x <= X + Range; ++Target)
 		{
-			if (Target->Piece != TargetAnchor.Piece || Target->Connection.Type != TargetAnchor.Connection.Type)
+			if (Target->Connection.Type != TargetAnchor.Connection.Type)
 				continue;
 
 			const lcVector3 TargetOffset = Target->Connection.Position - TargetAnchor.Connection.Position;

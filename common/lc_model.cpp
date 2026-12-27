@@ -5016,10 +5016,12 @@ std::vector<lcObject*> lcModel::FindConnectedPieces(const lcPiece* Seed, bool Al
 void lcModel::AddPieceConnections(const lcPiece* Piece, lcStep Step, const lcMatrix44& Transform, std::vector<std::pair<const lcConnections*, lcMatrix44>>& Shapes)
 {
 	const lcMatrix44 World = lcMul(Piece->GetWorldMatrixAtStep(Step), Transform);
+	const lcPieceData* PieceData = Piece->mPieceData.Get();
+	const lcModel* Model = PieceData->IsProject() ? PieceData->GetProject()->GetMainModel() : PieceData->GetModel();
 
-	if (!Piece->mPieceData->IsModel())
+	if (!Model)
 	{
-		const lcConnections& Connections = Piece->mPieceData->GetConnections();
+		const lcConnections& Connections = PieceData->GetConnections();
 
 		if (!Connections.empty())
 			Shapes.emplace_back(&Connections, World);
@@ -5028,7 +5030,7 @@ void lcModel::AddPieceConnections(const lcPiece* Piece, lcStep Step, const lcMat
 	}
 
 	// The parent view shows inactive submodel instances at their final step.
-	for (const std::unique_ptr<lcPiece>& SubModelPiece : Piece->mPieceData->GetModel()->GetPieces())
+	for (const std::unique_ptr<lcPiece>& SubModelPiece : Model->GetPieces())
 		if (SubModelPiece->IsVisibleInSubModel())
 			AddPieceConnections(SubModelPiece.get(), LC_STEP_MAX, World, Shapes);
 }

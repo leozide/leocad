@@ -144,7 +144,7 @@ void lcView::RefreshConnectionPlacement()
 
 	mPreviewConnectionsRevision = Revision;
 	
-	if (mTrackTool == lcTrackTool::Insert && gMainWindow->GetTool() == lcTool::Insert)
+	if (mTrackTool == lcTrackTool::Insert && (mDragState == lcDragState::Piece || gMainWindow->GetTool() == lcTool::Insert))
 		UpdatePiecePreview();
 	else if (IsTracking() && mTrackUpdated && mTrackButton == lcTrackButton::Left && mTrackTool == lcTrackTool::MoveXYZ &&
 		mMouseDownPiece && !mMouseDownPiece->mPieceData->GetTrainTrackInfo())
@@ -1956,6 +1956,7 @@ void lcView::BeginDrag(lcDragState DragState)
 
 	if (DragState == lcDragState::Piece)
 	{
+		mPreviewConnectionsRevision = lcPieceData::GetConnectionsRevision();
 		const lcPieceDataRef PieceData = gMainWindow->GetInsertPieceData();
 		mPlacementSolver.SetInsertOptions(lcPlacementOptions{ PieceData, gMainWindow->mColorIndex, true, true, gMainWindow->GetRelativeTransform() });
 	}
@@ -1977,6 +1978,7 @@ void lcView::EndDrag(bool Accept)
 			break;
 
 		case lcDragState::Piece:
+			RefreshConnectionPlacement();
 			ActiveModel->InsertPieceToolClicked();
 			break;
 

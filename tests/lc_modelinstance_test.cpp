@@ -131,12 +131,14 @@ private slots:
 	void StudDragAcceptance();
 	void TerminalStudPlacement();
 	void ConnectedSelectionModes();
+	void ConnectedSelectionExternalProject();
 	void StudDragOccupiedContact();
 	void StudDragIncludesSelectedPieceOutsideStep();
 	void ConnectionInsertionTracksEditorVisibility();
 	void ConnectionInsertionRefreshesAfterMergedMoves();
 	void StudDragShallowViewRetention();
 	void StudDragTurnsForMoreContacts();
+	void StudTurnAcrossPieces();
 	void StudDragTurnRetainsInAngledView();
 	void StudDragBaseplateBenchmark();
 	void StudDragBaseplateViewBenchmark();
@@ -1416,6 +1418,32 @@ void lcModelInstanceTests::ConnectionPlacementRefreshesPublishedConnections()
 	QCOMPARE(Model->GetPreviewInsertPieceInfo().size(), size_t(1));
 	QVERIFY(lcMatrix33Similar(lcMatrix33(Model->GetPreviewInsertPieceInfo().front().Transform), lcMatrix33(Preview)));
 	QVERIFY(lcLengthSquared(Preview.GetTranslation() - Seated.GetTranslation()) < 1.0f);
+
+	// A palette drag uses the insert preview even with the Select tool active.
+	Window.SetTool(lcTool::Select);
+	Window.SetInsertPieceData(Clip.Get());
+	Published = Bar->mPieceData->GetConnections();
+	Bar->mPieceData->SetConnections(lcConnections());
+	View->BeginDrag(lcDragState::Piece);
+	View->OnMouseMove();
+	QCOMPARE(Model->GetPreviewInsertPieceInfo().size(), size_t(1));
+	QVERIFY(lcMatrix33Similar(lcMatrix33(Model->GetPreviewInsertPieceInfo().front().Transform), lcMatrix33Identity()));
+	Bar->mPieceData->SetConnections(std::move(Published));
+	View->RefreshConnectionPlacement();
+	QCOMPARE(Model->GetPreviewInsertPieceInfo().size(), size_t(1));
+	QVERIFY(lcMatrix33Similar(lcMatrix33(Model->GetPreviewInsertPieceInfo().front().Transform), lcMatrix33(Preview)));
+	// Drop before the next scheduled asset update.
+	Published = Bar->mPieceData->GetConnections();
+	Bar->mPieceData->SetConnections(lcConnections());
+	View->RefreshConnectionPlacement();
+	Bar->mPieceData->SetConnections(std::move(Published));
+	View->EndDrag(true);
+	QCOMPARE(Model->GetPieces().size(), size_t(6));
+	QVERIFY(lcMatrix33Similar(lcMatrix33(Model->GetPieces().back()->mModelWorld), lcMatrix33(Preview)));
+	Model->UndoAction();
+
+	Window.SetTool(lcTool::Insert);
+	View->OnMouseMove();
 	View->OnLeftButtonDown();
 	View->OnLeftButtonUp();
 	QCOMPARE(Model->GetPieces().size(), size_t(6));
@@ -2123,6 +2151,44 @@ void lcModelInstanceTests::ConnectedSelectionModes()
 	QVERIFY(ChildPiece->mModelWorld.GetTranslation() == EarlyPosition);
 }
 
+void lcModelInstanceTests::ConnectedSelectionExternalProject()
+{
+	const std::vector<lcPieceDataRef> FixtureParts = LoadStudFixtures();
+	QCOMPARE(FixtureParts.size(), size_t(4));
+	QTemporaryDir Directory;
+	QVERIFY(Directory.isValid());
+	QFile Child(Directory.filePath("child.ldr"));
+	QVERIFY(Child.open(QIODevice::WriteOnly));
+	Child.write("0 Child\n1 16 0 -8 0 1 0 0 0 1 0 0 0 1 3005.dat\n");
+	Child.close();
+
+	QFile Parent(Directory.filePath("main.ldr"));
+	QVERIFY(Parent.open(QIODevice::WriteOnly));
+	Parent.write("0 Main\n"
+				 "1 16 0 0 0 1 0 0 0 1 0 0 0 1 3005.dat\n"
+				 "1 16 0 -16 0 1 0 0 0 1 0 0 0 1 child.ldr\n"
+				 "1 16 0 -48 0 1 0 0 0 1 0 0 0 1 3005.dat\n");
+	Parent.close();
+
+	lcModelInstanceTestStudProject Scope;
+	QVERIFY(Scope.Current.Load(Parent.fileName()));
+	lcModel* Model = Scope.Current.GetMainModel();
+	Model->WaitForAssets();
+	const std::vector<std::unique_ptr<lcPiece>>& Pieces = Model->GetPieces();
+	QCOMPARE(Pieces.size(), size_t(3));
+	QVERIFY(Pieces[1]->mPieceData->IsProject());
+	lcMainWindow Window;
+	Window.CreateWidgets();
+	Window.SetCurrentModelTab(Model, false);
+
+	Model->SetSelectionAndFocusAction({}, Pieces[0].get(), LC_PIECE_SECTION_POSITION, lcSelectionMode::Adjacent);
+	QVERIFY(Pieces[1]->IsSelected());
+	QVERIFY(!Pieces[2]->IsSelected());
+	Model->SetSelectionAndFocusAction({}, Pieces[0].get(), LC_PIECE_SECTION_POSITION, lcSelectionMode::Connected);
+	QVERIFY(Pieces[1]->IsSelected());
+	QVERIFY(Pieces[2]->IsSelected());
+}
+
 void lcModelInstanceTests::StudDragOccupiedContact()
 {
 	const std::vector<lcPieceDataRef> FixtureParts = LoadStudFixtures();
@@ -2507,6 +2573,39 @@ void lcModelInstanceTests::StudDragTurnsForMoreContacts()
 	const std::optional<lcMatrix44> Correction = Placement.GetConnectionSnapTransform(*Model, MovingToSeated, Seated, Context, nullptr);
 	QVERIFY(Correction);
 	QVERIFY(lcMatrix33Similar(lcMatrix33(*Correction), lcMatrix33Identity()));
+	QVERIFY(lcLengthSquared(Correction->GetTranslation()) < 0.0001f);
+}
+
+void lcModelInstanceTests::StudTurnAcrossPieces()
+{
+	const std::vector<lcPieceDataRef> FixtureParts = LoadStudFixtures();
+	QCOMPARE(FixtureParts.size(), size_t(4));
+	lcModelInstanceTestStudProject Scope;
+	lcModel* Model = Scope.Current.GetMainModel();
+	// Drag two 1x1 bricks onto two adjacent 1x1 bricks rotated by 30 degrees.
+	QBuffer Buffer;
+	Buffer.setData("1 4 -8.660254 0 5 0.866025 0 0.5 0 1 0 -0.5 0 0.866025 3005.dat\n"
+				   "1 4 8.660254 0 -5 0.866025 0 0.5 0 1 0 -0.5 0 0.866025 3005.dat\n"
+				   "1 1 90 -24 0 1 0 0 0 1 0 0 0 1 3005.dat\n"
+				   "1 1 110 -24 0 1 0 0 0 1 0 0 0 1 3005.dat\n");
+	QVERIFY(Buffer.open(QIODevice::ReadOnly));
+	QVERIFY(Model->LoadLDraw(Buffer, &Scope.Current));
+	const std::vector<std::unique_ptr<lcPiece>>& Pieces = Model->GetPieces();
+	QCOMPARE(Pieces.size(), size_t(4));
+	Pieces[2]->SetSelected(true);
+	Pieces[3]->SetSelected(true);
+	const lcPlacementConnectionSnapContext Context
+	{
+		lcMul(lcMatrix44Translation(lcVector3(0, 0, -100)), lcMatrix44Ortho(-100, 100, -100, 100, 1, 200)),
+		lcVector2(400, 400), lcVector3(0, 0, -1), Pieces[0].get(), true,
+		lcPlacementStudTurnContext{ lcVector3(0, 0, 24), lcVector3(0, 0, 0), lcVector3(0, 0, 1), lcStudType::Male },
+		lcVector2(200, 200)
+	};
+	const lcMatrix44 Move = lcMatrix44Translation(lcVector3(-100, 0, 0));
+	lcPlacementSolver Placement(nullptr);
+	const std::optional<lcMatrix44> Correction = Placement.GetConnectionSnapTransform(*Model, Move, lcMul(Pieces[2]->mModelWorld, Move), Context, nullptr);
+	QVERIFY(Correction);
+	QVERIFY(lcMatrix33Similar(lcMatrix33(*Correction), lcMatrix33(Pieces[0]->mModelWorld)));
 	QVERIFY(lcLengthSquared(Correction->GetTranslation()) < 0.0001f);
 }
 

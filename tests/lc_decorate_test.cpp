@@ -2,11 +2,17 @@
 #include "lc_decorate_test.h"
 #include "lc_bricklink.h"
 #include "lc_colors.h"
+#include "lc_context.h"
 #include "lc_file.h"
 #include "lc_imagereader.h"
+#include "lc_partdecorator.h"
+#include "lc_mcphelpers.h"
+#include "lc_mcptestproject.h"
+#include "lc_mesh.h"
 #include "lc_piecedata.h"
 #include "lc_qpropertiesdialog.h"
 #include "lc_rendertestproject.h"
+#include "lc_testlibrary.h"
 #include "lc_texture.h"
 #include "lc_texturemanager.h"
 #include "lc_zipfile.h"
@@ -330,6 +336,163 @@ void lcDecorateTests::EmbeddedPictureErrors()
 
 	QVERIFY(GetWarnings("text").contains("The picture is not a PNG or JPEG file."));
 	QVERIFY(GetWarnings(lcSetPngSize(lcSavePicture(lcMakePicture(4, 4), "PNG"), 16000, 16000)).contains("16000 x 16000 pixels"));
+}
+
+// The faces of parts of a complete library that people would print on, and nothing for curved ones.
+void lcDecorateTests::DecoratorLibraryParts()
+{
+	const QByteArray Path = qgetenv("LEOCAD_TEST_LIBRARY");
+
+	if (Path.isEmpty())
+		QSKIP("Set LEOCAD_TEST_LIBRARY to the path of a parts library to run this test.");
+
+	lcTestLibrary Library;
+	QVERIFY(Library.Library->Load(QFile::decodeName(Path), false, false));
+
+	const std::map<QByteArray, QString> Parts =
+	{
+		{ "3068b.dat", "top 40x40, front 40x7, back 40x7, left 40x7, right 40x7, bottom 12x12" },
+		{ "2431.dat", "top 80x20, front 80x7, back 80x7, left 20x7, right 20x7" },
+		{ "98138.dat", "top 20x20" },
+		{ "3001.dat", "front 80x24, back 80x24, left 40x24, right 40x24" },
+		{ "3010.dat", "front 80x24, back 80x24, left 20x24, right 20x24" },
+		{ "30414.dat", "back 80x24, left 20x24, right 20x24" },
+		{ "3039.dat", "front 40x28, back 40x24, left 40x24, right 40x24, front2 40x4" },
+		{ "85984.dat", "top 40x23, back 40x15, left 20x13, right 20x13, front 40x3" },
+		{ "15068.dat", "left 40x16, right 40x16, curved" },
+		{ "50950.dat", "left 60x24, right 60x24, back 20x16, curved" },
+		{ "4864b.dat", "back 40x48, front 40x36, front2 40x8, front3 40x4" },
+		{ "973.dat", "front 38x32, back 38x32, left 20x29, right 20x29, top 12x12, left2 20x3, right2 20x3" },
+		{ "3626c.dat", "curved" },
+		{ "3062b.dat", "curved" },
+		{ "3941.dat", "curved" }
+	};
+
+	for (const auto& [Name, Expected] : Parts)
+	{
+		const lcResult<lcPartDecorator> Decorator = lcPartDecorator::Open(Library.Library.get(), Library.Library->FindPieceData(Name.constData(), nullptr));
+		QVERIFY2(Decorator, Name.constData());
+
+		QStringList Faces;
+
+		for (const lcPartFace& Face : Decorator.value().GetFaces().Faces)
+			Faces += QString("%1 %2x%3").arg(Face.Id).arg(qRound(Face.Width)).arg(qRound(Face.Height));
+
+		if (Decorator.value().GetFaces().Curved)
+			Faces += "curved";
+
+		QVERIFY2(Faces.join(", ") == Expected, qPrintable(QString("%1: %2").arg(QString(Name), Faces.join(", "))));
+	}
+}
+
+// The faces that are offered for parts of the built-in library, with their size and direction.
+void lcDecorateTests::DecoratorFaces_data()
+{
+	QTest::addColumn<QString>("Part");
+	QTest::addColumn<QString>("Faces");
+	QTest::addColumn<bool>("Curved");
+
+	QTest::newRow("tile") << "3068b.dat" << "top 40x40 (0.0 -1.0 0.0); bottom 32x32 (0.0 1.0 0.0); front 40x8 (0.0 0.0 -1.0); back 40x8 (0.0 0.0 1.0); left 40x8 (1.0 0.0 0.0); right 40x8 (-1.0 0.0 0.0)" << false;
+	QTest::newRow("brick") << "3010.dat" << "front 80x24 (0.0 0.0 -1.0); back 80x24 (0.0 0.0 1.0); left 20x24 (1.0 0.0 0.0); right 20x24 (-1.0 0.0 0.0)" << false;
+	QTest::newRow("slope") << "3039.dat" << "back 40x24 (0.0 0.0 1.0); front 40x28 (0.0 -0.7 -0.7); left 40x24 (1.0 0.0 0.0); right 40x24 (-1.0 0.0 0.0); bottom 32x12 (0.0 1.0 0.0); front2 40x4 (0.0 0.0 -1.0)" << false;
+	QTest::newRow("low slope") << "85984.dat" << "top 40x23 (0.0 -0.9 -0.5); back 40x16 (0.0 0.0 1.0); bottom 32x12 (0.0 1.0 0.0); left 20x16 (1.0 0.0 0.0); right 20x16 (-1.0 0.0 0.0); front 40x4 (0.0 0.0 -1.0)" << false;
+	QTest::newRow("plate") << "3024.dat" << "front 20x8 (0.0 0.0 -1.0); back 20x8 (0.0 0.0 1.0); left 20x8 (1.0 0.0 0.0); right 20x8 (-1.0 0.0 0.0); bottom 12x12 (0.0 1.0 0.0)" << false;
+	QTest::newRow("large slope") << "30363.dat" << "bottom 32x63 (0.0 0.9 0.3); top 40x63 (0.0 -0.9 -0.3); left 80x24 (1.0 0.0 0.0); right 80x24 (-1.0 0.0 0.0); back 40x24 (0.0 0.0 1.0); bottom2 32x12 (0.0 1.0 0.0); front 40x4 (0.0 0.0 -1.0)" << false;
+}
+
+void lcDecorateTests::DecoratorFaces()
+{
+	QFETCH(QString, Part);
+	QFETCH(QString, Faces);
+	QFETCH(bool, Curved);
+
+	lcMcpTestProject Test;
+	QVERIFY(Test.Load("1 4 0 0 0 1 0 0 0 1 0 0 0 1 3005.dat\n"));
+
+	const lcResult<lcPartDecorator> Decorator = lcPartDecorator::Open(Test.Library.get(), Test.Library->FindPieceData(Part.toLatin1().constData(), nullptr));
+	QVERIFY2(Decorator, qPrintable(Decorator ? QString() : Decorator.error()));
+
+	QStringList Text;
+
+	for (const lcPartFace& Face : Decorator.value().GetFaces().Faces)
+	{
+		Text += QString("%1 %2x%3 (%4 %5 %6)").arg(Face.Id).arg(Face.Width, 0, 'f', 0).arg(Face.Height, 0, 'f', 0).arg(Face.Normal.x, 0, 'f', 1).arg(Face.Normal.y, 0, 'f', 1).arg(Face.Normal.z, 0, 'f', 1).replace("-0.0", "0.0");
+
+		// The picture is not mirrored: seen from the front of the face, right and up make a right-handed system with the direction to the viewer.
+		const lcVector3 Cross = lcCross(Face.Right, Face.Up);
+		QVERIFY(lcDot(Cross, Face.Normal) > 0.999f);
+	}
+
+	QCOMPARE(Text.join("; "), Faces);
+	QCOMPARE(Decorator.value().GetFaces().Curved, Curved);
+}
+
+static QByteArray lcMakeQuad(std::initializer_list<lcVector3> Points)
+{
+	QByteArray Line = "4 16";
+
+	for (const lcVector3& Point : Points)
+		Line += QByteArray(" ") + QByteArray::number(Point.x, 'f', 4) + ' ' + QByteArray::number(Point.y, 'f', 4) + ' ' + QByteArray::number(Point.z, 'f', 4);
+
+	return Line + "\n";
+}
+
+// Faces that a picture can't be printed on are not offered: curves, planes inside of a part, rims and faces with studs.
+void lcDecorateTests::DecoratorHiddenFaces()
+{
+	const QByteArray Header = "0 Part\n0 !LDRAW_ORG Part\n0 BFC CERTIFY CCW\n";
+	const QByteArray Matrix = " 1 0 0 0 1 0 0 0 1 ";
+	QByteArray Curve = Header;
+
+	// Half of a cylinder with smooth edges between its flat parts, open at the bottom and with a plane inside.
+	for (int Segment = 0; Segment < 8; Segment++)
+	{
+		const auto GetPoint = [](int Index, float x) { return lcVector3(x, -20.0f * sinf(Index * LC_PI / 8.0f), 20.0f * cosf(Index * LC_PI / 8.0f)); };
+
+		Curve += lcMakeQuad({ GetPoint(Segment, -20), GetPoint(Segment + 1, -20), GetPoint(Segment + 1, 20), GetPoint(Segment, 20) });
+
+		for (int Edge = Segment; Edge <= Segment + 1; Edge++)
+			Curve += "5 24" + lcMakeQuad({ GetPoint(Edge, -20), GetPoint(Edge, 20), GetPoint(Edge - 1, 20), GetPoint(Edge + 1, 20) }).mid(4);
+	}
+
+	Curve += lcMakeQuad({ { -20, -4, 10 }, { 20, -4, 10 }, { 20, -4, -10 }, { -20, -4, -10 } });
+
+	// A frame with a hole that is smaller than the area around it.
+	const QByteArray Frame = Header + lcMakeQuad({ { -20, 0, 20 }, { 20, 0, 20 }, { 20, 0, 8 }, { -20, 0, 8 } }) + lcMakeQuad({ { -20, 0, -8 }, { 20, 0, -8 }, { 20, 0, -20 }, { -20, 0, -20 } }) +
+		lcMakeQuad({ { -20, 0, 8 }, { -8, 0, 8 }, { -8, 0, -8 }, { -20, 0, -8 } }) + lcMakeQuad({ { 8, 0, 8 }, { 20, 0, 8 }, { 20, 0, -8 }, { 8, 0, -8 } });
+	const QByteArray Top = lcMakeQuad({ { -20, 0, 20 }, { 20, 0, 20 }, { 20, 0, -20 }, { -20, 0, -20 } });
+	const QByteArray Stud = Header + lcMakeQuad({ { -4, -4, 4 }, { 4, -4, 4 }, { 4, -4, -4 }, { -4, -4, -4 } }) + lcMakeQuad({ { -4, -4, -4 }, { 4, -4, -4 }, { 4, 0, -4 }, { -4, 0, -4 } });
+
+	lcTestLibrary Library;
+	QVERIFY(Library.Load({ { "parts/curve.dat", Curve }, { "parts/frame.dat", Frame }, { "parts/flat.dat", Header + Top }, { "p/stud.dat", Stud }, { "parts/studs.dat", Header + Top + "1 16 0 0 0" + Matrix + "stud.dat\n" },
+		{ "parts/loop.dat", Header + Top + "1 16 0 0 0" + Matrix + "loop.dat\n" }, { "parts/lines.dat", Header + "2 24 0 0 0 1 1 1\n" } }, {}));
+
+	const auto GetFaces = [&Library](const char* Name)
+	{
+		const lcResult<lcPartDecorator> Decorator = lcPartDecorator::Open(Library.Library.get(), Library.Library->FindPieceData(Name, nullptr));
+		QStringList Ids;
+
+		if (!Decorator)
+			return QStringList("error");
+
+		for (const lcPartFace& Face : Decorator.value().GetFaces().Faces)
+			Ids += Face.Id;
+
+		if (Decorator.value().GetFaces().Curved)
+			Ids += "curved";
+
+		return Ids;
+	};
+
+	QCOMPARE(GetFaces("flat.dat"), (QStringList{ "top", "bottom" }));
+	QCOMPARE(GetFaces("studs.dat"), QStringList("bottom"));
+	QCOMPARE(GetFaces("frame.dat"), QStringList());
+	QCOMPARE(GetFaces("lines.dat"), QStringList());
+	QCOMPARE(GetFaces("loop.dat"), QStringList("error"));
+
+	const QStringList CurveFaces = GetFaces("curve.dat");
+	QVERIFY(CurveFaces.contains("curved"));
+	QVERIFY2(!CurveFaces.contains("top"), qPrintable(CurveFaces.join(' ')));
 }
 
 // Parts that are drawn in the project are parts like others, and models that are made of parts aren't.

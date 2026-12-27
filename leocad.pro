@@ -280,6 +280,7 @@ SOURCES += \
 	common/lc_modelmirror.cpp \
 	common/lc_modelproxy.cpp \
 	common/lc_objectproperty.cpp \
+	common/lc_partdecorator.cpp \
 	common/lc_partimages.cpp \
 	common/lc_partkeywords.cpp \
 	common/lc_partmirror.cpp \
@@ -400,6 +401,7 @@ HEADERS += \
 	common/lc_modelproxy.h \
 	common/lc_objecthistory.h \
 	common/lc_objectproperty.h \
+	common/lc_partdecorator.h \
 	common/lc_partimages.h \
 	common/lc_partkeywords.h \
 	common/lc_partmirror.h \

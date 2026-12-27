@@ -15,7 +15,7 @@ under a virtual display. Windows, macOS and Qt 5.9 have never been built.
 | Renderer for large models | done, reviewed, fixed |
 | Phase 3, package A: building aids | done, reviewed, fixed |
 | Phase 3, package B: exchange and parts | done as far as it needs no data of Rebrickable (commits 1 to 11 of the design), reviewed, fixed |
-| Phase 3, package C: instruction maker | stage 1 (steps) done, not reviewed yet; next is stage 2 (pages, PDF, MCP tools for them), then callouts |
+| Phase 3, package C: instruction maker | stage 1 (steps) done and reviewed; stage 2 (pages, PDF, MCP tools for them) in work; then callouts |
 | Phase 3, package D: render and part designer | not started |
 
 Last full test run (data for the instructions): unit 246 passed; integration 1064 offscreen (72 skipped) and 1128 native (8 skipped); process test 22 of 22; tool scripts 22 of 22; Qt 5 and Qt 6 alike. The 8 need the full parts library and
@@ -221,3 +221,17 @@ Bugs first, each with tests that failed before:
 **Data for the instructions** (the last two commits of this step): a view, a page break or "hidden" for each step, and the page setup, are saved as `0 !LEOCAD INSTRUCTIONS` lines, see
 [building-steps.md](building-steps.md#instruction-data-in-files). They move along when steps are inserted or removed, and all of it can be undone. A file without such data is saved as before. **Nothing sets or
 shows them yet**, that's stage 2.
+
+### 11. Package C: pages and export — 2026-12-27
+
+**Before the new pages.** Tests for the old pages, their printing and the pictures of the parts lists came first (b5346296), then the changes that keep the behaviour: pictures of parts lists have their own file
+(81755c53, same pictures as before in both Qt versions), so has the order of the steps (c2f0e61e), and the options of a picture are one structure instead of the preferences (d5763208).
+
+Bugs, each with a test that failed before:
+
+- **Order of the pages** (2b06e5dc): several new submodels in one step came in the order of their addresses in memory, another one each time.
+- **Pixels where two pieces touch** (45ff36b8) had another color after opening a project again, because meshes were sorted by address too.
+- **Data for steps that aren't there** (review, "Limit the data of the instructions"): a million lines used 270 MB and slowed down each edit. Only steps up to 10,000 can have data now, undo steps share it, and data after the
+  last step is kept for undo but not saved.
+- **Mirrored copies of submodels** (review) lost the data. They have it now, with mirrored views. The other ways to copy a model already kept it.
+- **Lines of later versions** were dropped on saving. They are kept now, up to 1000 for each model.

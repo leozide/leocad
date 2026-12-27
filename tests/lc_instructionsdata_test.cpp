@@ -505,7 +505,7 @@ void lcInstructionsDataTests::InstructionsCalloutLimits()
 	QVERIFY(Test.Load("0 FILE main.ldr\r\n" + lcInstructionsPiece(1) + "0 STEP\r\n" + lcInstructionsPiece(1) + Lines));
 	QCOMPARE(Test.GetModel()->GetInstructionsData().GetStep(1).Callouts.size(), lcInstructionsMaxCallouts);
 	QVERIFY(Test.GetModel()->GetInstructionsData().GetStep(2) == lcInstructionsStepData());
-	QCOMPARE(gApplication->mProject->GetLoadWarningDetails().size(), size_t(1));
+	QCOMPARE(gApplication->mProject->GetLoadWarningDetails().size(), size_t(2)); // One for the names and one for the number of callouts.
 }
 
 void lcInstructionsDataTests::InstructionsCalloutsRemoveStep_data()

@@ -1041,7 +1041,11 @@ void lcModel::LoadLDraw(QIODevice& Device, Project* Project)
 			}
 			else if (Token == QLatin1String("INSTRUCTIONS"))
 			{
-				if (!mInstructionsData.ParseLDrawLine(LineStream) && Project)
+				const lcInstructionsLineResult Result = mInstructionsData.ParseLDrawLine(LineStream);
+
+				if (Result == lcInstructionsLineResult::Invalid && Project)
+					Project->AddLoadWarning(tr("Model '%1': building instructions with numbers or names that make no sense were ignored.").arg(GetFileName()));
+				else if (Result == lcInstructionsLineResult::TooMuch && Project)
 					Project->AddLoadWarning(tr("Model '%1': building instructions for steps after %2, or in more than %3 lines that this version doesn't know, or more than %4 callouts of a step, were ignored.").arg(GetFileName(), QString::number(lcInstructionsMaxStep), QString::number(lcInstructionsMaxUnknownLines), QString::number(lcInstructionsMaxCallouts)));
 			}
 			else if (Token == QLatin1String("PIECE"))

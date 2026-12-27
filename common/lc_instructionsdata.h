@@ -159,6 +159,13 @@ struct lcInstructionsSettings
 	}
 };
 
+enum class lcInstructionsLineResult
+{
+	Read,
+	TooMuch, // For steps or in numbers above the limits.
+	Invalid // Something in it makes no sense.
+};
+
 // The building instructions of a model. They are saved as "0 !LEOCAD INSTRUCTIONS" lines, but only what isn't the default.
 class lcInstructionsModelData
 {
@@ -200,8 +207,8 @@ public:
 	void SaveSettings(QTextStream& Stream) const;
 	void SaveSteps(QTextStream& Stream, lcStep LastStep) const;
 
-	// Reads what comes after INSTRUCTIONS. Ignores numbers that make no sense, and keeps lines that it doesn't know to save them again. Returns false if there is too much of it.
-	bool ParseLDrawLine(QTextStream& Stream);
+	// Reads what comes after INSTRUCTIONS. Ignores numbers that make no sense, and keeps lines that it doesn't know to save them again. Returns if something was ignored.
+	lcInstructionsLineResult ParseLDrawLine(QTextStream& Stream);
 
 	bool operator==(const lcInstructionsModelData& Other) const
 	{
@@ -209,11 +216,11 @@ public:
 	}
 
 protected:
-	void ParsePageLine(QTextStream& Stream);
-	void ParseShowLine(QTextStream& Stream);
-	bool ParseStepLine(QTextStream& Stream);
-	bool ParseRect(lcInstructionsStepData& Data, QTextStream& Stream);
-	bool AddUnknownLine(QStringList& Lines, const QString& Token, QTextStream& Stream);
+	lcInstructionsLineResult ParsePageLine(QTextStream& Stream);
+	lcInstructionsLineResult ParseShowLine(QTextStream& Stream);
+	lcInstructionsLineResult ParseStepLine(QTextStream& Stream);
+	lcInstructionsLineResult ParseRect(lcInstructionsStepData& Data, QTextStream& Stream);
+	lcInstructionsLineResult AddUnknownLine(QStringList& Lines, const QString& Token, QTextStream& Stream);
 
 	using lcStepMap = std::map<lcStep, lcInstructionsStepData>;
 

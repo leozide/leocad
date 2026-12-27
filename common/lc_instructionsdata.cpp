@@ -376,39 +376,48 @@ void lcInstructionsModelData::SaveSteps(QTextStream& Stream, lcStep LastStep) co
 	}
 }
 
-bool lcInstructionsModelData::ParseLDrawLine(QTextStream& Stream)
+lcInstructionsLineResult lcInstructionsModelData::ParseLDrawLine(QTextStream& Stream)
 {
 	QString Token;
 
 	Stream >> Token;
 
 	if (Token == QLatin1String("PAGE"))
-		ParsePageLine(Stream);
+		return ParsePageLine(Stream);
 	else if (Token == QLatin1String("SHOW"))
-		ParseShowLine(Stream);
+		return ParseShowLine(Stream);
 	else if (Token == QLatin1String("STEP"))
 		return ParseStepLine(Stream);
 	else if (!Token.isEmpty())
 		return AddUnknownLine(mUnknownLines, Token, Stream);
 
-	return true;
+	return lcInstructionsLineResult::Read;
 }
 
 // Keeps a line that starts with this word.
-bool lcInstructionsModelData::AddUnknownLine(QStringList& Lines, const QString& Token, QTextStream& Stream)
+lcInstructionsLineResult lcInstructionsModelData::AddUnknownLine(QStringList& Lines, const QString& Token, QTextStream& Stream)
 {
 	if (mUnknownLineCount >= lcInstructionsMaxUnknownLines)
-		return false;
+		return lcInstructionsLineResult::TooMuch;
 
 	mUnknownLineCount++;
 	Lines.append((Token + Stream.readLine()).trimmed());
 
-	return true;
+	return lcInstructionsLineResult::Read;
 }
 
-void lcInstructionsModelData::ParsePageLine(QTextStream& Stream)
+lcInstructionsLineResult lcInstructionsModelData::ParsePageLine(QTextStream& Stream)
 {
 	lcInstructionsSettings Settings = mSettings;
+	bool Valid = true;
+
+	const auto ReadCount = [&Stream, &Valid](int& Count)
+	{
+		if (const std::optional<int> Value = lcReadCount(Stream))
+			Count = *Value;
+		else
+			Valid = false;
+	};
 
 	while (!Stream.atEnd())
 	{
@@ -426,6 +435,8 @@ void lcInstructionsModelData::ParsePageLine(QTextStream& Stream)
 				Settings.Width = *Width;
 				Settings.Height = *Height;
 			}
+			else
+				Valid = false;
 		}
 		else if (Token == QLatin1String("MARGINS"))
 		{
@@ -441,50 +452,63 @@ void lcInstructionsModelData::ParsePageLine(QTextStream& Stream)
 				Settings.MarginRight = *Margins[2];
 				Settings.MarginBottom = *Margins[3];
 			}
+			else
+				Valid = false;
 		}
 		else if (Token == QLatin1String("ROWS"))
-			Settings.Rows = lcReadCount(Stream).value_or(Settings.Rows);
+			ReadCount(Settings.Rows);
 		else if (Token == QLatin1String("COLUMNS"))
-			Settings.Columns = lcReadCount(Stream).value_or(Settings.Columns);
+			ReadCount(Settings.Columns);
 		else if (Token == QLatin1String("DIRECTION"))
 		{
 			Stream >> Token;
 			Settings.Vertical = Token == QLatin1String("VERTICAL");
+			Valid &= Settings.Vertical || Token == QLatin1String("HORIZONTAL");
 		}
 	}
 
 	// There must be something left of the page.
 	if (Settings.MarginLeft + Settings.MarginRight > Settings.Width - lcInstructionsMinPageSize / 2.0f || Settings.MarginTop + Settings.MarginBottom > Settings.Height - lcInstructionsMinPageSize / 2.0f)
-		return;
+		return lcInstructionsLineResult::Invalid;
 
 	mSettings = Settings;
+
+	return Valid ? lcInstructionsLineResult::Read : lcInstructionsLineResult::Invalid;
 }
 
-void lcInstructionsModelData::ParseShowLine(QTextStream& Stream)
+lcInstructionsLineResult lcInstructionsModelData::ParseShowLine(QTextStream& Stream)
 {
+	lcInstructionsLineResult Result = lcInstructionsLineResult::Read;
+
 	while (!Stream.atEnd())
 	{
 		QString Token, Value;
+		bool* Show = nullptr;
 
 		Stream >> Token >> Value;
 
-		if (Value != QLatin1String("0") && Value != QLatin1String("1"))
+		if (Token == QLatin1String("STEP_NUMBER"))
+			Show = &mSettings.StepNumber;
+		else if (Token == QLatin1String("PARTS_LIST"))
+			Show = &mSettings.PartsList;
+		else if (Token == QLatin1String("BOM"))
+			Show = &mSettings.BillOfMaterials;
+		else if (Token == QLatin1String("HIGHLIGHT"))
+			Show = &mSettings.Highlight;
+
+		if (!Show)
 			continue;
 
-		const bool Show = Value == QLatin1String("1");
-
-		if (Token == QLatin1String("STEP_NUMBER"))
-			mSettings.StepNumber = Show;
-		else if (Token == QLatin1String("PARTS_LIST"))
-			mSettings.PartsList = Show;
-		else if (Token == QLatin1String("BOM"))
-			mSettings.BillOfMaterials = Show;
-		else if (Token == QLatin1String("HIGHLIGHT"))
-			mSettings.Highlight = Show;
+		if (Value == QLatin1String("0") || Value == QLatin1String("1"))
+			*Show = Value == QLatin1String("1");
+		else
+			Result = lcInstructionsLineResult::Invalid;
 	}
+
+	return Result;
 }
 
-bool lcInstructionsModelData::ParseRect(lcInstructionsStepData& Data, QTextStream& Stream)
+lcInstructionsLineResult lcInstructionsModelData::ParseRect(lcInstructionsStepData& Data, QTextStream& Stream)
 {
 	QString Token;
 
@@ -504,13 +528,15 @@ bool lcInstructionsModelData::ParseRect(lcInstructionsStepData& Data, QTextStrea
 	const lcInstructionsElementId Element{ Name->second, Name->second == lcInstructionsElementType::Callout ? Model : QString() };
 
 	// The callout comes first, so that a callout that was removed leaves nothing.
-	if (Left && Top && Width && Height && (Element.Type != lcInstructionsElementType::Callout || Data.HasCallout(Model)))
-		Data.SetRect(Element, lcInstructionsRect{ *Left, *Top, *Width, *Height });
+	if (!Left || !Top || !Width || !Height || (Element.Type == lcInstructionsElementType::Callout && !Data.HasCallout(Model)))
+		return lcInstructionsLineResult::Invalid;
 
-	return true;
+	Data.SetRect(Element, lcInstructionsRect{ *Left, *Top, *Width, *Height });
+
+	return lcInstructionsLineResult::Read;
 }
 
-bool lcInstructionsModelData::ParseStepLine(QTextStream& Stream)
+lcInstructionsLineResult lcInstructionsModelData::ParseStepLine(QTextStream& Stream)
 {
 	QString Token;
 	bool Ok = false;
@@ -519,11 +545,16 @@ bool lcInstructionsModelData::ParseStepLine(QTextStream& Stream)
 
 	const lcStep Step = Token.toUInt(&Ok);
 
+	if (Token.isEmpty())
+		return lcInstructionsLineResult::Read;
+
 	if (!Ok || Step < 1)
-		return true;
+		return lcInstructionsLineResult::Invalid;
 
 	if (Step > lcInstructionsMaxStep)
-		return false;
+		return lcInstructionsLineResult::TooMuch;
+
+	lcInstructionsLineResult Result = lcInstructionsLineResult::Read;
 
 	lcInstructionsStepData Data = GetStep(Step);
 
@@ -536,7 +567,7 @@ bool lcInstructionsModelData::ParseStepLine(QTextStream& Stream)
 		const std::optional<float> Roll = lcReadNumber(Stream, -lcInstructionsMaxAngle, lcInstructionsMaxAngle);
 
 		if (!Latitude || !Longitude || !Roll)
-			return true;
+			return lcInstructionsLineResult::Invalid;
 
 		lcInstructionsStepData::lcStepView View;
 
@@ -549,7 +580,12 @@ bool lcInstructionsModelData::ParseStepLine(QTextStream& Stream)
 			Stream >> Token;
 
 			if (Token == QLatin1String("ZOOM"))
-				View.Zoom = lcReadNumber(Stream, lcInstructionsMinZoom, lcInstructionsMaxZoom).value_or(View.Zoom);
+			{
+				if (const std::optional<float> Zoom = lcReadNumber(Stream, lcInstructionsMinZoom, lcInstructionsMaxZoom))
+					View.Zoom = *Zoom;
+				else
+					Result = lcInstructionsLineResult::Invalid;
+			}
 			else if (Token == QLatin1String("ONLY"))
 				View.ThisStepOnly = true;
 		}
@@ -566,22 +602,19 @@ bool lcInstructionsModelData::ParseStepLine(QTextStream& Stream)
 		const QString Callout = Stream.readLine().trimmed();
 
 		if (Callout.isEmpty() || Callout.size() >= LC_PIECE_NAME_LEN)
-			return true;
+			return lcInstructionsLineResult::Invalid;
 
 		if (Data.Callouts.size() >= lcInstructionsMaxCallouts && !Data.HasCallout(Callout))
-			return false;
+			return lcInstructionsLineResult::TooMuch;
 
 		Data.SetCallout(Callout, true);
 	}
 	else if (Token == QLatin1String("RECT"))
-	{
-		if (!ParseRect(Data, Stream))
-			return false;
-	}
-	else if (!Token.isEmpty() && !AddUnknownLine(Data.UnknownLines, Token, Stream))
-		return false;
+		Result = ParseRect(Data, Stream);
+	else if (!Token.isEmpty())
+		Result = AddUnknownLine(Data.UnknownLines, Token, Stream);
 
 	SetStep(Step, Data);
 
-	return true;
+	return Result;
 }

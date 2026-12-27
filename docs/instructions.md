@@ -91,6 +91,7 @@ texts a little differently and compress the pictures differently. With Qt before
 The settings are lines that begin with `0 !LEOCAD INSTRUCTIONS`, see [building-steps.md](building-steps.md#instruction-data-in-files). In addition to what is written there:
 
 - Only steps up to 10,000 can have data. Lines for later steps are ignored, with a warning when the file is opened or imported. The tools for AI assistants report it as well.
+- The same goes for lines that make no sense, for example a place with a width of 99, a name that is too long, or a place for a callout that the step doesn't have.
 - If a model gets fewer steps, the data of the others is kept as long as the project is open, so that undo brings it back. It isn't saved, and if new steps are added at the end instead, they get it.
 - Lines with words that this version doesn't know are kept and saved again, up to 1000 for each model. So a file of a later version keeps them if it's edited with this one. There are two exceptions: words that it doesn't
   know inside of a `PAGE`, `SHOW` or `VIEW` line are not kept, and [suggested steps](building-steps.md#suggested-steps) remove the lines for steps that the model no longer has, and say so before. Versions up to 26.09 drop all of the lines.

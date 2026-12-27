@@ -181,6 +181,20 @@ void lcMcpInstructionsTests::McpInstructionsIgnoredLines()
 		QCOMPARE(GetWarnings(PutModel(Piece + Prefix + "STEP 1 HIDDEN\n")), QStringList());
 	}
 
+	// Damaged lines, and the ones that stay.
+	for (const char* Ignored : { "STEP 1 RECT STEP_IMAGE nan 0 1 1", "STEP 1 RECT STEP_IMAGE 0 0 99 1", "STEP 1 RECT STEP_IMAGE 0 0 1", "STEP 1 RECT CALLOUT 0 0 1 1 other.ldr", "STEP 1 CALLOUT", "STEP 0 HIDDEN", "STEP x HIDDEN", "STEP 1 VIEW 100 0 0",
+		"STEP 1 VIEW 1 0 0 ZOOM inf", "PAGE SIZE 1 1", "PAGE MARGINS 200 0 200 0", "PAGE ROWS 0", "PAGE DIRECTION UP", "SHOW BOM yes" })
+	{
+		const lcMcpToolResult Result = PutModel(Piece + Prefix + Ignored + '\n');
+
+		QVERIFY2(Result.Ok, qPrintable(Result.Text));
+		QVERIFY2(GetWarnings(Result).size() == 1, Ignored);
+		QVERIFY2(GetWarnings(Result).front().contains("wall.ldr") && GetWarnings(Result).front().contains("make no sense"), qPrintable(Result.Text));
+	}
+
+	QCOMPARE(GetWarnings(PutModel(Piece + Prefix + "STEP 1 CALLOUT " + QByteArray(300, 'n') + ".ldr\n" + Prefix + "STEP 1 RECT PARTS_LIST x\n")).size(), 1);
+	QCOMPARE(GetWarnings(PutModel(Piece + Prefix + "STEP 1 CALLOUT a.ldr\n" + Prefix + "STEP 1 RECT CALLOUT 0 0 1 1 a.ldr\n" + Prefix + "STEP 1 RECT ARROW nan\n" + Prefix + "PAGE SIZE 100 100 COLOR 4\n" + Prefix + "SHOW LOGO big\n" + Prefix + "STEP\n" + Prefix + "STEP 1\n")), QStringList());
+
 	// The project doesn't have the model of a call that failed.
 	QVERIFY(!PutModel(Piece + Unknown + "1 16 0 0 0 1 0 0 0 1 0 0 0 1 wall.ldr\n").Ok);
 	QVERIFY(gApplication->mProject->GetLoadWarningDetails().empty());
@@ -197,6 +211,15 @@ void lcMcpInstructionsTests::McpInstructionsIgnoredLines()
 	QVERIFY2(Imported.Ok, qPrintable(Imported.Text));
 	QCOMPARE(GetWarnings(Imported).size(), 1);
 	QVERIFY(GetWarnings(Imported).front().contains("roof.ldr"));
+
+	// The file that is opened.
+	QVERIFY(File.open(QIODevice::WriteOnly));
+	File.write("0 FILE door.ldr\n" + Piece + Prefix + "STEP 1 RECT PARTS_LIST 0 0 nan 1\n");
+	File.close();
+
+	const lcMcpToolResult Opened = Test.Call("open_project", { { "path", File.fileName() }, { "discard_changes", true } });
+	QVERIFY2(Opened.Ok, qPrintable(Opened.Text));
+	QVERIFY2(Opened.Text.contains("make no sense"), qPrintable(Opened.Text));
 }
 
 void lcMcpInstructionsTests::McpInstructionsCallouts()

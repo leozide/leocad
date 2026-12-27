@@ -69,5 +69,5 @@ How the building instructions show a model is saved in lines that begin with `0 
 - **Suggested steps remove what was set for the old ones**: views, page breaks, hidden steps, callouts and places of items, because the numbers belong to other pieces now. The *Suggest Steps* window and `suggest_steps` say how many of them
   before anything is changed. The page setup stays, and so do lines of a later version: the ones for the whole model always, the ones for a step if there is still a step with this number. What they mean isn't known, so look at the result with
   the version that wrote them.
-- Sizes from 20 to 2000 mm, up to 10 rows and columns, a zoom from 0.05 to 20, latitudes up to 90 and other angles up to 360 degrees. Numbers outside of these limits are ignored, and not saved again.
+- Sizes from 20 to 2000 mm, up to 10 rows and columns, a zoom from 0.05 to 20, latitudes up to 90 and other angles up to 360 degrees. Numbers outside of these limits are ignored with a warning, and not saved again.
 - Lines that this version doesn't know are kept and saved again, up to 1,000 for each model. Unknown words in a `PAGE`, `SHOW` or `VIEW` line are not. Steps after 10,000 can't have data.

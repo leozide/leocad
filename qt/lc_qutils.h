@@ -29,7 +29,11 @@ QString lcGetAsciiJson(const QJsonObject& Object);
 QString lcGetWindowsCommandLine(const QStringList& Arguments);
 
 // Windows starts these files with a shell that reads the arguments in another way, so they must not get any that come from a project.
+// It's also true for the other files that can be in a file, because their names don't tell how Windows starts them.
 bool lcIsBatchFile(const QString& FileName);
+
+// Returns true for the full path of an .exe file that exists. Nothing else can be started as administrator.
+bool lcIsWindowsProgram(const QString& FileName);
 
 QScreen* lcScreenAt(const QPoint& Position);
 

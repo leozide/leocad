@@ -962,6 +962,12 @@ void lcBlenderPreferences::ConfigureBlenderAddon(bool TestBlender, bool AddonUpd
 #ifdef Q_OS_WIN
 			if (Action == PR_INSTALL)
 			{
+				if (!lcIsWindowsProgram(BlenderExe))
+				{
+					QMessageBox::warning(this, tr("Install Blender Add-on"), tr("'%1' is not a program. Choose the Blender program itself.").arg(BlenderExe));
+					return PR_FAIL;
+				}
+
 				lcRunElevatedProcess(BlenderExe.toStdWString().c_str(), lcGetWindowsCommandLine(Arguments).toStdWString().c_str(), BlenderDir.toStdWString().c_str());
 
 				mAddonVersionLabel->clear();

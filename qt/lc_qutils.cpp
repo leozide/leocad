@@ -203,7 +203,20 @@ bool lcIsBatchFile(const QString& FileName)
 	while (Name.endsWith(QLatin1Char(' ')) || Name.endsWith(QLatin1Char('.')))
 		Name.chop(1);
 
-	return Name.endsWith(QLatin1String(".bat"), Qt::CaseInsensitive) || Name.endsWith(QLatin1String(".cmd"), Qt::CaseInsensitive);
+	if (Name.endsWith(QLatin1String(".bat"), Qt::CaseInsensitive) || Name.endsWith(QLatin1String(".cmd"), Qt::CaseInsensitive))
+		return true;
+
+	// Files can have other files in them, like "a.bat::$DATA" or "a.exe:b.bat". The only other colon is the one after the drive.
+	static const QRegularExpression Drive(QLatin1String("^([\\\\/]{2}[?.][\\\\/])?[A-Za-z]:"));
+
+	return QString(FileName).remove(Drive).contains(QLatin1Char(':'));
+}
+
+bool lcIsWindowsProgram(const QString& FileName)
+{
+	const QFileInfo Info(FileName);
+
+	return Info.isAbsolute() && Info.isFile() && !Info.isSymLink() && !Info.suffix().compare(QLatin1String("exe"), Qt::CaseInsensitive) && !lcIsBatchFile(FileName);
 }
 
 #ifdef Q_OS_WIN

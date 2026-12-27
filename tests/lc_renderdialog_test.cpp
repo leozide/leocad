@@ -903,11 +903,31 @@ void lcRenderDialogTests::RenderWindowsCommandLine()
 
 void lcRenderDialogTests::RenderBatchFiles()
 {
-	for (const char* Name : { "C:/a.bat", "a.CMD", "a.cmd.", "a.bat ", "a.bat. ." })
+	for (const char* Name : { "C:/a.bat", "a.CMD", "a.cmd.", "a.bat ", "a.bat. .", "a.bat::$DATA", "C:/a.bat::$DATA", "C:\\a.exe:b.bat", "a.exe:b", "C:a.exe:", "\\\\?\\C:\\a.exe:b", "1:/a.exe" })
 		QVERIFY2(lcIsBatchFile(Name), Name);
 
-	for (const char* Name : { "C:/blender.exe", "/usr/bin/blender", "bat", "a.bat/blender", "a.bat.exe", "" })
+	for (const char* Name : { "C:/blender.exe", "/usr/bin/blender", "bat", "a.bat/blender", "a.bat.exe", "", "C:\\blender.exe", "c:blender.exe", "\\\\?\\C:\\blender.exe", "\\\\server\\share\\blender.exe" })
 		QVERIFY2(!lcIsBatchFile(Name), Name);
+
+	// Only these are started as administrator.
+	QTemporaryDir Folder;
+	const QDir Directory(Folder.path());
+
+	for (const char* Name : { "blender.exe", "BLENDER.EXE", "blender.com", "blender", "a.exe:b.exe" })
+	{
+		QFile File(Directory.filePath(Name));
+		QVERIFY(File.open(QIODevice::WriteOnly));
+	}
+
+	QVERIFY(Directory.mkdir("folder.exe") && QFile::link(Directory.filePath("blender.exe"), Directory.filePath("link.exe")));
+
+	for (const char* Name : { "blender.exe", "BLENDER.EXE" })
+		QVERIFY2(lcIsWindowsProgram(Directory.filePath(Name)), Name);
+
+	for (const char* Name : { "blender.com", "blender", "a.exe:b.exe", "folder.exe", "missing.exe", "link.exe" })
+		QVERIFY2(!lcIsWindowsProgram(Directory.filePath(Name)), Name);
+
+	QVERIFY(!lcIsWindowsProgram("blender.exe") && !lcIsWindowsProgram(QString()));
 }
 
 void lcRenderDialogTests::RenderJson()

@@ -599,6 +599,20 @@ void lcInstructionsPagesTests::PagesExportCanceled()
 	QCOMPARE(lcReadPagesFile(Folder.filePath("old-001.png")), Png);
 }
 
+// The names of files and models can have the placeholders of texts.
+void lcInstructionsPagesTests::PagesFileNames()
+{
+	QCOMPARE(lcInstructionsRenderer::GetPngFileNames("/folder/a%1b%2.png", 9, 10), QStringList({ "/folder/a%1b%2-009.png", "/folder/a%1b%2-010.png" }));
+	QCOMPARE(lcInstructionsRenderer::GetPngFileNames("/%1/%L2.x.png", 1000, 1000), QStringList({ "/%1/%L2.x-1000.png" }));
+
+	lcMcpTestProject Test;
+	QVERIFY(Test.Load("0 FILE main.ldr\n" + lcPagesLine(16, 0, "a%2b%1.ldr") + "0 STEP\n" + lcPagesLine(16, 1, "a%2b%1.ldr") + "0 FILE a%2b%1.ldr\n" + lcPagesLine(4, 0, "3001.dat")));
+
+	const lcInstructions Instructions(Test.Current.get());
+
+	QVERIFY(lcGetPageTexts(Instructions.GetPages()[0]).contains("a%2b%1"));
+}
+
 // Checks the PDF file with the programs of Poppler, if they were asked for and are installed.
 void lcInstructionsPagesTests::PagesPdfTools()
 {

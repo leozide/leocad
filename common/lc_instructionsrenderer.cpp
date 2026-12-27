@@ -412,7 +412,7 @@ QStringList lcInstructionsRenderer::GetPngFileNames(const QString& FileName, int
 	QStringList FileNames;
 
 	for (int Page = FirstPage; Page <= LastPage; Page++)
-		FileNames.append(Info.dir().filePath(QString("%1-%2.png").arg(Info.completeBaseName()).arg(Page, Digits, 10, QLatin1Char('0'))));
+		FileNames.append(Info.dir().filePath(Info.completeBaseName() + QLatin1Char('-') + QString::number(Page).rightJustified(Digits, QLatin1Char('0')) + QLatin1String(".png")));
 
 	return FileNames;
 }

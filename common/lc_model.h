@@ -338,6 +338,12 @@ public:
 		mProperties.mDescription = Description;
 	}
 
+	// For new models, see SetInstructionsDataAction for the other ones.
+	void SetInstructionsData(const lcInstructionsModelData& Data)
+	{
+		mInstructionsData = Data;
+	}
+
 	const lcInstructionsModelData& GetInstructionsData() const
 	{
 		return mInstructionsData;

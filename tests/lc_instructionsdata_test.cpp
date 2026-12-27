@@ -382,3 +382,40 @@ void lcInstructionsDataTests::InstructionsAfterLastStep()
 	Model->UndoAction();
 	QCOMPARE(lcGetInstructionsLines(lcGetInstructionsText(Model)), QString("STEP 2 PAGE_BREAK | STEP 3 HIDDEN"));
 }
+
+void lcInstructionsDataTests::InstructionsMirroredModel_data()
+{
+	QTest::addColumn<QVector<double>>("Axis");
+	QTest::addColumn<QString>("View");
+
+	QTest::newRow("x") << QVector<double>{ 1.0, 0.0, 0.0 } << "20 -30 -10";
+	QTest::newRow("z") << QVector<double>{ 0.0, 0.0, 1.0 } << "20 150 -10";
+	QTest::newRow("y") << QVector<double>{ 0.0, 1.0, 0.0 } << "-20 30 170";
+}
+
+// A mirrored copy of a submodel has the same instructions, seen from the mirrored direction.
+void lcInstructionsDataTests::InstructionsMirroredModel()
+{
+	QFETCH(QVector<double>, Axis);
+	QFETCH(QString, View);
+
+	// The slope makes the submodel different from its mirror image.
+	const QByteArray Settings = gInstructionsPrefix + "PAGE SIZE 148 210 MARGINS 10 10 10 10 ROWS 2 COLUMNS 1 DIRECTION VERTICAL\r\n";
+	const QByteArray Wall = "0 FILE wall.ldr\r\n" + Settings + "1 1 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\r\n0 STEP\r\n1 2 10 -24 30 1 0 0 0 1 0 0 0 1 3024.dat\r\n1 4 -30 -8 -10 0 0 1 0 1 0 -1 0 0 3005.dat\r\n";
+	const QByteArray Steps = gInstructionsPrefix + "STEP 1 VIEW %1 ZOOM 1.5\r\n" + gInstructionsPrefix + "STEP 2 PAGE_BREAK\r\n";
+	lcMcpTestWindow Test;
+
+	QVERIFY(Test.Load("0 FILE main.ldr\r\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 wall.ldr\r\n" + Wall + QByteArray(Steps).replace("%1", "20 30 10")));
+
+	const QJsonArray JsonAxis{ Axis[0], Axis[1], Axis[2] };
+	const double Id = static_cast<uint32_t>(Test.GetModel()->GetPieces().front()->GetId());
+
+	MCP_VERIFY(Test.Edit({ QJsonObject{ { "op", "mirror" }, { "pieces", QJsonArray{ Id } }, { "axis", JsonAxis }, { "center", QJsonArray{ 0, 0, 0 } }, { "copy", true } } }));
+	QCOMPARE(gApplication->mProject->GetModels().size(), size_t(3));
+
+	const QString Lines = lcGetInstructionsLines(lcGetInstructionsText(gApplication->mProject->GetModels().back().get()));
+	const QString Expected = lcGetInstructionsLines(Settings + Steps).replace("%1", View);
+
+	// Another axis can be used for the copy if the piece is turned.
+	QCOMPARE(Lines, Expected);
+}

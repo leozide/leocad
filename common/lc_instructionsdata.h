@@ -92,6 +92,9 @@ public:
 	void InsertStep(lcStep Step);
 	void RemoveStep(lcStep Step, lcStep LastStep);
 
+	// Changes the views for a model that is mirrored along an axis of its own, 0 to 2.
+	void Mirror(int Axis);
+
 	void SaveSettings(QTextStream& Stream) const;
 	void SaveSteps(QTextStream& Stream, lcStep LastStep) const;
 

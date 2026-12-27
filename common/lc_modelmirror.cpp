@@ -389,6 +389,15 @@ const lcPartMirror& lcModelMirror::CreateMirroredModel(const lcModel* Source, co
 	mResult.NewModels.append(Model->GetFileName());
 	Model->SetDescription(Source->GetProperties().mDescription);
 
+	lcInstructionsModelData InstructionsData = Source->GetInstructionsData();
+	int FlipAxis = 0;
+
+	while (FlipAxis < 2 && Flip[FlipAxis][FlipAxis] > 0.0f)
+		FlipAxis++;
+
+	InstructionsData.Mirror(FlipAxis);
+	Model->SetInstructionsData(InstructionsData);
+
 	// The parents of groups are not always in front of them.
 	for (const std::unique_ptr<lcGroup>& Group : Source->GetGroups())
 		Model->GetGroup(Group->mName, true);

@@ -109,6 +109,34 @@ void lcInstructionsModelData::RemoveStep(lcStep Step, lcStep LastStep)
 	mSteps = std::make_shared<lcStepMap>(std::move(Steps));
 }
 
+void lcInstructionsModelData::Mirror(int Axis)
+{
+	const auto GetAngle = [](float Angle)
+	{
+		const float Result = std::remainder(Angle, 360.0f);
+
+		return Result == 0.0f ? 0.0f : Result; // Not -0.
+	};
+
+	for (auto& [Step, Data] : EditSteps())
+	{
+		if (!Data.View)
+			continue;
+
+		// The camera looks at a mirrored picture from the mirrored place.
+		if (Axis == 2)
+		{
+			Data.View->Latitude = GetAngle(-Data.View->Latitude);
+			Data.View->Roll = GetAngle(180.0f - Data.View->Roll);
+		}
+		else
+		{
+			Data.View->Longitude = GetAngle(Axis ? 180.0f - Data.View->Longitude : -Data.View->Longitude);
+			Data.View->Roll = GetAngle(-Data.View->Roll);
+		}
+	}
+}
+
 void lcInstructionsModelData::SaveSettings(QTextStream& Stream) const
 {
 	const lcInstructionsSettings Defaults;

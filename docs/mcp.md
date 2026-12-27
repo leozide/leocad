@@ -183,6 +183,8 @@ follows its pieces if they get another step, see [building-steps.md](building-st
 
 ### Ordering the parts
 
+`export` with the format `pov` also writes the pictures on the parts as `.png` files next to the scene, and lists them in the result.
+
 `export` with the format `bricklink` writes a Wanted List of the main model and its submodels that can be uploaded to BrickLink, see
 [exchange.md](exchange.md#ordering-the-parts-at-bricklink). Its result, and the one of `get_parts_list` with `check`, has a `wanted_list` with:
 

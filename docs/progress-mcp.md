@@ -16,13 +16,15 @@ under a virtual display. Windows, macOS and Qt 5.9 have never been built.
 | Phase 3, package A: building aids | done, reviewed, fixed |
 | Phase 3, package B: exchange and parts | done as far as it needs no data of Rebrickable (commits 1 to 11 of the design), reviewed, fixed |
 | Phase 3, package C: instruction maker | stage 1 (steps) done and reviewed; stage 2 (pages, window, PDF and pictures, MCP tools) done, not reviewed yet; next are callouts and movable items |
-| Phase 3, package D: render and part designer | not started |
+| Phase 3, package D: render and part designer | the old render dialogs and the scene for POV-Ray are repaired, not reviewed yet; the rest waits for a decision |
 
 Last full test run (building instructions, 463b4076): unit 258 passed; integration 1136 offscreen (98 skipped) and 1225 native (9 skipped); process test 22 of 22; tool scripts 22 of 22; Qt 5 and Qt 6 alike. The 9 need the full parts library,
 the sample files or the PDF programs, and those for BrickLink, joints, keywords, Studio files, suggested steps and PDF files passed with these.
 
 ### Waiting for the user
 
+- Decide about the rest of package D: a renderer in LeoCAD, a `render` tool for MCP, and the part designer.
+- Render one model with a real POV-Ray and one with Blender.
 - Try the server once with a real MCP client. Only test scripts and curl have talked to it so far.
 - Rebrickable's terms of use have to be read by a person before its data tables are used (full "which sets
   contain this part", "never made in this colour").
@@ -41,6 +43,9 @@ the sample files or the PDF programs, and those for BrickLink, joints, keywords,
 - The connection library has no data for the undersides of wings 43722 and 43723 (a subpart was renamed in
   the parts library); to be reported upstream.
 - Translations are not updated for the new texts.
+- Rendering was never tried with a real POV-Ray or Blender, nor on Windows and macOS. In the scene for POV-Ray, lights of the model are 25 times too far away, and the default lights make hard shadows.
+- A model can name a file on the computer that is put into its scene for POV-Ray (`HEADER_INCLUDE_FILE`, `FOOTER_INCLUDE_FILE`).
+- The Blender add-on is compared with a checksum from the same address it is downloaded from.
 - Instructions: no callouts, arrows or cover page, nothing on a page can be moved, and new pieces behind others can't be seen. The orange outline is hard to see on brown and orange parts.
 - Suggested steps: tall thin parts stand early, and nothing checks if new pieces can be seen. The window shows no picture of a step before it's applied.
 - Removing step 1 can leave two key frames at step 1 for a piece, camera or light. It was like that before, and a test pins it.
@@ -257,3 +262,24 @@ Export as PDF with 300 dpi, OpenGL in software, while other tests were running o
 
 `export_instructions` stops after 5 minutes and leaves no file. A page needs longer the more pieces the model has at that step, about 1.5 s with 4,000. So long instructions have to be exported in ranges of pages over MCP;
 the window has no limit, and shows the progress.
+
+### 12. Package D: render repair — 2026-12-27
+
+The first part of package D, for the render dialogs that were there already. Nothing is decided yet about a renderer in LeoCAD, a `render` tool for MCP and the part designer. **Neither POV-Ray nor Blender is installed on this
+computer**, so no picture was rendered: a script that remembers its arguments took their place, and the scenes were checked as text.
+
+- **Blender is started without a shell**: names and paths from the opened file ended up in a shell script and in Python code. Now LeoCAD starts Blender itself, with code that is always the same, and passes the values as JSON.
+  The test of the Blender program in the settings and the installation of the add-on on Windows are done the same way. All other places where LeoCAD starts a program were checked, they had no shell.
+- **Folder of Blender**: two names for one folder (`Blender` and `blender`) kept Blender from working on Linux. Then the first render crashed if the settings had never been opened.
+- **Results**: an old picture is not shown as the new one anymore. The dialog asks before it replaces a file, and the file only changes when the picture is complete.
+- **Missing programs**: the dialog says what it looked for and how to set it up.
+- **"Open in Blender"** waited forever if Blender wrote nothing.
+- **Scene for POV-Ray**: the floor was a wall far away and is now under the model. Two of the four default lights were below the model. The camera angle was too wide in wide pictures. Pictures on parts are written now, as PNG files
+  next to the scene (`car-texture-1.png`); `export` over MCP lists them and refuses to replace one without `overwrite`.
+- `Project::ExportPOVRay` (740 lines) is now the class `lcPOVRayExporter`, with the same scenes for nine models before and after. Its tests came first.
+- Tried in the window with the script: both renderers, cancel, a file that exists, nothing installed, and a name full of special characters.
+
+Tests on de27b4a1: unit 258; integration 1217 offscreen (104 skipped) and 1319 native (2 skipped); process test 22 of 22; tool scripts 22 of 22; Qt 5 and Qt 6 alike. `SaveDialogSuffix` still hangs now and then: the project of an earlier
+test is still watched, and the question about its changed file opens on top of the file dialog.
+
+**Not tried**: Windows and macOS, the download of the add-on, and all of it with the real programs.

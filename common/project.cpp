@@ -14,6 +14,7 @@
 #include "lc_thumbnailmanager.h"
 #include "lc_application.h"
 #include "lc_profile.h"
+#include "lc_exportfolder.h"
 #include "lc_file.h"
 #include "lc_imagereader.h"
 #include "lc_studioimport.h"
@@ -4016,7 +4017,7 @@ lcResult<void> Project::ExportHTML(const lcHTMLExportOptions& Options)
 	return lcResult<void>();
 }
 
-lcResult<void> Project::ExportPOVRay(const QString& FileName, const std::function<QString(const QString&)>& CheckImageFile)
+lcResult<void> Project::ExportPOVRay(const QString& FileName, const std::function<lcResult<void>(const QStringList&)>& CheckImageFiles)
 {
 	const std::vector<lcModelPartsEntry> ModelParts = GetModelParts();
 
@@ -4026,22 +4027,18 @@ lcResult<void> Project::ExportPOVRay(const QString& FileName, const std::functio
 		return lcUnexpected(QString());
 
 	const std::vector<lcPOVRayImage> Images = lcPOVRayExporter::GetImages(ModelParts, SaveFileName);
+	QStringList ImageFiles;
 
 	for (const lcPOVRayImage& Image : Images)
-	{
-		const QString Error = CheckImageFile ? CheckImageFile(Image.FileName) : QString();
+		ImageFiles.append(Image.FileName);
 
-		if (!Error.isEmpty())
-			return lcUnexpected(Error);
-	}
+	if (CheckImageFiles && !ImageFiles.isEmpty())
+		if (const lcResult<void> Result = CheckImageFiles(ImageFiles); !Result)
+			return Result;
 
-	for (const lcPOVRayImage& Image : Images)
-		if (!Image.Image.save(Image.FileName, "PNG"))
-			return lcUnexpected(tr("Could not open file '%1' for writing.").arg(Image.FileName));
+	lcSaveFile POVFile(SaveFileName);
 
-	lcDiskFile POVFile(SaveFileName);
-
-	if (!POVFile.Open(QIODevice::WriteOnly))
+	if (!POVFile.Open())
 		return lcUnexpected(tr("Could not open file '%1' for writing.").arg(SaveFileName));
 
 	lcCamera WorldCamera(true);
@@ -4065,7 +4062,32 @@ lcResult<void> Project::ExportPOVRay(const QString& FileName, const std::functio
 		lcGetProfileString(LC_PROFILE_POVRAY_LGEO_PATH)
 	};
 
-	return lcPOVRayExporter(POVFile, Scene).Export();
+	if (const lcResult<void> Result = lcPOVRayExporter(POVFile, Scene).Export(); !Result)
+		return Result;
+
+	std::unique_ptr<lcExportFolder> ImageFolder;
+
+	if (!Images.empty())
+	{
+		ImageFolder = std::make_unique<lcExportFolder>(QFileInfo(SaveFileName).absoluteDir());
+
+		for (size_t ImageIndex = 0; ImageIndex < Images.size(); ImageIndex++)
+			if (!ImageFolder->IsValid() || !Images[ImageIndex].Image.save(ImageFolder->GetFilePath(static_cast<int>(ImageIndex)), "PNG"))
+				return lcUnexpected(tr("Could not open file '%1' for writing.").arg(Images[ImageIndex].FileName));
+
+		if (const lcResult<void> Result = ImageFolder->PlaceFiles(ImageFiles); !Result)
+			return Result;
+	}
+
+	if (!POVFile.Commit())
+	{
+		if (ImageFolder)
+			ImageFolder->UndoPlaceFiles();
+
+		return lcUnexpected(tr("Error writing file '%1'.").arg(SaveFileName));
+	}
+
+	return lcResult<void>();
 }
 
 lcResult<void> Project::ExportWavefront(const QString& FileName)

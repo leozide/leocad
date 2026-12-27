@@ -211,8 +211,8 @@ public:
 	lcResult<void> ExportCOLLADA(const QString& FileName);
 	lcResult<void> ExportCSV(const QString& FileName);
 	lcResult<void> ExportHTML(const lcHTMLExportOptions& Options);
-	// Writes the pictures of the textures next to the scene. CheckImageFile gets their names before anything is written, and can return an error.
-	lcResult<void> ExportPOVRay(const QString& FileName, const std::function<QString(const QString&)>& CheckImageFile = nullptr);
+	// Writes the pictures of the textures next to the scene. CheckImageFiles gets their names before anything is written, and can return an error. All files are replaced at the end, or none of them.
+	lcResult<void> ExportPOVRay(const QString& FileName, const std::function<lcResult<void>(const QStringList&)>& CheckImageFiles = nullptr);
 	lcResult<void> ExportWavefront(const QString& FileName);
 	static QString MakeExportNameFragment(const QString& Name);
 	static QString MakeUniqueExportIdentifier(const QString& BaseName, std::set<QString>& UsedNames, const QString& ReservedSuffix);

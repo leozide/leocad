@@ -76,45 +76,50 @@ void lcExportFolder::RemoveOldFolders(const QDir& Directory)
 	}
 }
 
+QString lcExportFolder::GetOldFilePath(int Index) const
+{
+	return QDir(mFolder.path()).filePath(QString::fromLatin1("old-%1").arg(Index));
+}
+
 lcResult<void> lcExportFolder::PlaceFiles(const QStringList& FileNames)
 {
-	const QDir Folder(mFolder.path());
-	QString ErrorFileName;
-	int Moved = 0;
+	mPlacedFiles.clear();
 
-	for (; Moved < FileNames.size() && ErrorFileName.isEmpty(); Moved++)
+	for (const QString& FileName : FileNames)
 	{
-		const QString& FileName = FileNames[Moved];
-		const QString Old = Folder.filePath(QString("old-%1").arg(Moved));
+		const int Index = static_cast<int>(mPlacedFiles.size());
+		const QString Old = GetOldFilePath(Index);
+		const QFileInfo Info(FileName);
+		// A folder or a protected file would be moved and deleted with the others.
+		const bool Free = !Info.exists() || (Info.isFile() && Info.isWritable() && QFile::rename(FileName, Old));
 
-		if (QFile::exists(FileName) && !QFile::rename(FileName, Old))
+		if (Free && QFile::rename(GetFilePath(Index), FileName))
 		{
-			ErrorFileName = FileName;
-			break;
+			mPlacedFiles.append(FileName);
+			continue;
 		}
 
-		if (!QFile::rename(GetFilePath(Moved), FileName))
-		{
-			if (QFile::exists(Old))
-				QFile::rename(Old, FileName);
+		if (Free && QFile::exists(Old))
+			QFile::rename(Old, FileName);
 
-			ErrorFileName = FileName;
-			break;
-		}
+		UndoPlaceFiles();
+
+		return lcUnexpected(tr("Error writing file '%1'.").arg(FileName));
 	}
 
-	if (ErrorFileName.isEmpty())
-		return lcResult<void>();
+	return lcResult<void>();
+}
 
-	while (Moved--)
+void lcExportFolder::UndoPlaceFiles()
+{
+	while (!mPlacedFiles.isEmpty())
 	{
-		QFile::remove(FileNames[Moved]);
+		const QString FileName = mPlacedFiles.takeLast();
+		const QString Old = GetOldFilePath(static_cast<int>(mPlacedFiles.size()));
 
-		const QString Old = Folder.filePath(QString("old-%1").arg(Moved));
+		QFile::remove(FileName);
 
 		if (QFile::exists(Old))
-			QFile::rename(Old, FileNames[Moved]);
+			QFile::rename(Old, FileName);
 	}
-
-	return lcUnexpected(tr("Error writing file '%1'.").arg(ErrorFileName));
 }

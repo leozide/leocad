@@ -487,6 +487,173 @@ void lcPovRayTests::PovScenePrintsMcp()
 	QVERIFY(QFileInfo(Path).size() > 0);
 }
 
+static QByteArray lcGetPrintData()
+{
+	QByteArray Data;
+	QBuffer Buffer(&Data);
+
+	Buffer.open(QIODevice::WriteOnly);
+	lcGetPrint().save(&Buffer, "PNG");
+
+	return Data;
+}
+
+static bool lcWritePovFile(const QString& FileName, const QByteArray& Data)
+{
+	QFile File(FileName);
+
+	return File.open(QIODevice::WriteOnly) && File.write(Data) == Data.size();
+}
+
+static QByteArray lcReadPovFile(const QString& FileName)
+{
+	QFile File(FileName);
+
+	return File.open(QIODevice::ReadOnly) ? File.readAll() : QByteArray();
+}
+
+// If a file can't be written, the ones that were there before are still the same.
+void lcPovRayTests::PovScenePrintsFailed()
+{
+	LC_TEST_NEEDS_PICTURES();
+
+	const QByteArray Models = lcGetPrintedModel(lcGetPrintData());
+	QByteArray OtherPart = Models.mid(Models.indexOf("0 FILE print.dat"));
+	OtherPart.replace("print.dat", "other.dat").replace("picture.png", "other.png");
+	lcMcpTestWindow Window;
+	QVERIFY(Window.Load("0 FILE main.ldr\n1 4 0 0 300 1 0 0 0 1 0 0 0 1 other.dat\n" + Models + OtherPart + gBoxPart));
+
+	QTemporaryDir Folder;
+	const QString ScenePath = Folder.filePath("car.pov");
+	const QString ImagePaths[2] = { Folder.filePath("car-texture-1.png"), Folder.filePath("car-texture-2.png") };
+	const auto GetFiles = [&Folder]() { return QDir(Folder.path()).entryList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot, QDir::Name); };
+
+	// The second picture can't be replaced.
+	QVERIFY(lcWritePovFile(ScenePath, "old scene") && lcWritePovFile(ImagePaths[0], "old picture"));
+	QVERIFY(QDir().mkpath(ImagePaths[1] + "/folder"));
+
+	const lcResult<void> ImageResult = gApplication->mProject->ExportPOVRay(ScenePath);
+	QVERIFY(!ImageResult);
+	QVERIFY2(ImageResult.error().contains(ImagePaths[1]), qPrintable(ImageResult.error()));
+	QCOMPARE(lcReadPovFile(ScenePath), QByteArray("old scene"));
+	QCOMPARE(lcReadPovFile(ImagePaths[0]), QByteArray("old picture"));
+	QCOMPARE(GetFiles(), QStringList({ "car-texture-1.png", "car-texture-2.png", "car.pov" }));
+
+	// The scene can't be replaced.
+	QVERIFY(QDir(ImagePaths[1]).removeRecursively() && lcWritePovFile(ImagePaths[1], "old picture 2"));
+	QVERIFY(QFile::remove(ScenePath) && QDir().mkpath(ScenePath));
+
+	const lcResult<void> SceneResult = gApplication->mProject->ExportPOVRay(ScenePath);
+	QVERIFY(!SceneResult);
+	QVERIFY2(SceneResult.error().contains(ScenePath), qPrintable(SceneResult.error()));
+	QCOMPARE(lcReadPovFile(ImagePaths[0]), QByteArray("old picture"));
+	QCOMPARE(lcReadPovFile(ImagePaths[1]), QByteArray("old picture 2"));
+	QCOMPARE(GetFiles(), QStringList({ "car-texture-1.png", "car-texture-2.png", "car.pov" }));
+
+	// Now all of them can be replaced.
+	QVERIFY(QDir().rmdir(ScenePath));
+	QVERIFY(gApplication->mProject->ExportPOVRay(ScenePath));
+	QVERIFY(lcReadPovFile(ScenePath).contains("car-texture-2.png"));
+	QCOMPARE(QImage(ImagePaths[0]).size(), QSize(2, 2));
+	QCOMPARE(QImage(ImagePaths[1]).size(), QSize(2, 2));
+	QCOMPARE(GetFiles(), QStringList({ "car-texture-1.png", "car-texture-2.png", "car.pov" }));
+}
+
+// Scenes in the same folder never share a picture, and the names can be read by POV-Ray.
+void lcPovRayTests::PovScenePrintsNames()
+{
+	LC_TEST_NEEDS_PICTURES();
+
+	lcMcpTestWindow Window;
+	QVERIFY(Window.Load("0 FILE main.ldr\n" + lcGetPrintedModel(lcGetPrintData()) + gBoxPart));
+
+	QTemporaryDir Folder;
+	const QString LongName(120, QChar(0xE4));
+	QStringList Scenes{ "a b", "a_b", "a-b", "a.b", "a  b", " a b", "a%20b", QString::fromUtf8("\303\244"), QString::fromUtf8("\303\266"), QString::fromUtf8("\360\237\232\227"), LongName, LongName + "b" };
+	QSet<QString> Images;
+
+	for (const QString& Scene : Scenes)
+	{
+		QVERIFY2(gApplication->mProject->ExportPOVRay(Folder.filePath(Scene + ".pov")), qPrintable(Scene));
+
+		const QStringList Files = QDir(Folder.path()).entryList({ "*.png" }, QDir::Files);
+		const QString Text = QString::fromLatin1(lcReadPovFile(Folder.filePath(Scene + ".pov")));
+		const int Begin = Text.indexOf("png \"") + 5;
+		const QString Image = Text.mid(Begin, Text.indexOf('"', Begin) - Begin);
+
+		QVERIFY2(!Images.contains(Image), qPrintable(Image));
+		QVERIFY2(Files.contains(Image), qPrintable(Image));
+		QVERIFY2(QRegularExpression("^[A-Za-z0-9._%~-]+-texture-1\\.png$").match(Image).hasMatch(), qPrintable(Image));
+		Images.insert(Image);
+		QCOMPARE(Files.size(), Images.size());
+	}
+
+	QVERIFY(Images.contains("a_b-texture-1.png"));
+}
+
+// The question of the file dialog is only about the scene, so there is another one for the pictures.
+void lcPovRayTests::PovScenePrintsWindow()
+{
+	LC_TEST_NEEDS_PICTURES();
+
+	lcMcpTestWindow Window;
+	QVERIFY(Window.Load("0 FILE main.ldr\n" + lcGetPrintedModel(lcGetPrintData()) + gBoxPart));
+
+	const bool DontUseNativeDialogs = QApplication::testAttribute(Qt::AA_DontUseNativeDialogs);
+	QApplication::setAttribute(Qt::AA_DontUseNativeDialogs, true);
+
+	QTemporaryDir Folder;
+	const QString ScenePath = Folder.filePath("car.pov"), ImagePath = Folder.filePath("car-texture-1.png");
+	QStringList Questions;
+
+	const auto Export = [&](QMessageBox::StandardButton Button)
+	{
+		QTimer Timer;
+		QPointer<QWidget> LastDialog;
+
+		Questions.clear();
+		connect(&Timer, &QTimer::timeout, &Timer, [&]()
+		{
+			QWidget* const Dialog = QApplication::activeModalWidget();
+
+			if (!Dialog || Dialog == LastDialog)
+				return;
+
+			LastDialog = Dialog;
+
+			if (QFileDialog* const FileDialog = qobject_cast<QFileDialog*>(Dialog))
+			{
+				FileDialog->findChild<QLineEdit*>("fileNameEdit")->setText(ScenePath);
+				QMetaObject::invokeMethod(FileDialog, "accept");
+			}
+			else if (QMessageBox* const MessageBox = qobject_cast<QMessageBox*>(Dialog))
+			{
+				Questions.append(MessageBox->text());
+				MessageBox->button(Button)->click();
+			}
+		});
+		Timer.start(20);
+		Window.Window->mActions[LC_FILE_EXPORT_POVRAY]->trigger();
+	};
+
+	Export(QMessageBox::No);
+	QCOMPARE(Questions, QStringList());
+	QVERIFY(QFile::remove(ScenePath) && lcWritePovFile(ImagePath, "mine"));
+
+	Export(QMessageBox::No);
+	QCOMPARE(Questions.size(), 1);
+	QVERIFY2(Questions[0].contains("car-texture-1.png"), qPrintable(Questions[0]));
+	QCOMPARE(lcReadPovFile(ImagePath), QByteArray("mine"));
+	QVERIFY(!QFileInfo::exists(ScenePath));
+
+	Export(QMessageBox::Yes);
+	QCOMPARE(Questions.size(), 1);
+	QCOMPARE(QImage(ImagePath).size(), QSize(2, 2));
+	QVERIFY(QFileInfo::exists(ScenePath));
+
+	QApplication::setAttribute(Qt::AA_DontUseNativeDialogs, DontUseNativeDialogs);
+}
+
 void lcPovRayTests::PovSceneLgeo()
 {
 	QTemporaryDir Folder;

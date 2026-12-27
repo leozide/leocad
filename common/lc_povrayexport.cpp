@@ -38,6 +38,18 @@ static QString lcMakePovIdentifier(const QString& Name, const QString& Fallback)
 	return Identifier.isEmpty() ? Fallback : Identifier.left(48);
 }
 
+// Different scenes have pictures with different names. POV-Ray reads names in other encodings in its own way, so these only have plain characters.
+static QString lcGetPovImageBaseName(const QString& SceneName)
+{
+	constexpr int MaxLength = 150;
+	const QByteArray Name = QUrl::toPercentEncoding(SceneName);
+
+	if (Name.size() <= MaxLength)
+		return QString::fromLatin1(Name);
+
+	return QString::fromLatin1(Name.left(MaxLength - 33) + '-' + QCryptographicHash::hash(Name, QCryptographicHash::Sha256).toHex().left(32));
+}
+
 lcPOVRayExporter::lcPOVRayExporter(lcFile& File, const lcPOVRayScene& Scene)
 	: mFile(File), mScene(Scene), mUseLGEO(Scene.Options.UseLGEO && !Scene.LGEOPath.isEmpty()), mColorTable(gColorList.size()), mLgeoColorTable(gColorList.size())
 {
@@ -46,7 +58,7 @@ lcPOVRayExporter::lcPOVRayExporter(lcFile& File, const lcPOVRayScene& Scene)
 std::vector<lcPOVRayImage> lcPOVRayExporter::GetImages(const std::vector<lcModelPartsEntry>& ModelParts, const QString& FileName)
 {
 	const QFileInfo FileInfo(FileName);
-	const QString BaseName = Project::MakeExportNameFragment(FileInfo.completeBaseName());
+	const QString BaseName = lcGetPovImageBaseName(FileInfo.completeBaseName());
 	std::vector<lcPOVRayImage> Images;
 	std::set<const lcTexture*> Textures;
 

@@ -25,8 +25,13 @@ public:
 	// Moves all files to their places, or none of them.
 	lcResult<void> PlaceFiles(const QStringList& FileNames);
 
+	// Brings back what was there before PlaceFiles().
+	void UndoPlaceFiles();
+
 private:
 	static void RemoveOldFolders(const QDir& Directory);
+	QString GetOldFilePath(int Index) const;
 
 	QTemporaryDir mFolder;
+	QStringList mPlacedFiles;
 };

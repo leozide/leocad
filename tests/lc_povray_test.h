@@ -19,6 +19,9 @@ private slots:
 	void PovScenePrints();
 	void PovScenePrintsUnreadable();
 	void PovScenePrintsMcp();
+	void PovScenePrintsFailed();
+	void PovScenePrintsNames();
+	void PovScenePrintsWindow();
 	void PovSceneLgeo();
 	void PovSceneEmpty();
 	void PovSceneReference();

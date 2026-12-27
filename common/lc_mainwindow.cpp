@@ -1588,7 +1588,30 @@ void lcMainWindow::ShowExportBrickLinkDialog()
 
 void lcMainWindow::ShowExportPOVRayDialog()
 {
-	lcResult<void> ExportResult = lcGetActiveProject()->ExportPOVRay(QString());
+	lcResult<void> ExportResult = lcGetActiveProject()->ExportPOVRay(QString(), [this](const QStringList& ImageFiles) -> lcResult<void>
+	{
+		constexpr int MaxNames = 20;
+		QStringList Existing;
+
+		for (const QString& ImageFile : ImageFiles)
+			if (QFileInfo::exists(ImageFile))
+				Existing.append(QFileInfo(ImageFile).fileName());
+
+		if (Existing.isEmpty())
+			return lcResult<void>();
+
+		QString Names = QStringList(Existing.mid(0, MaxNames)).join(QLatin1Char('\n'));
+
+		if (Existing.size() > MaxNames)
+			Names += QLatin1Char('\n') + tr("and %1 more").arg(Existing.size() - MaxNames);
+
+		const QString Text = tr("The pictures of the parts are saved next to the scene. These files already exist:\n\n%1\n\nDo you want to replace them?").arg(Names);
+
+		if (QMessageBox::question(this, tr("POV-Ray Export"), Text) != QMessageBox::Yes)
+			return lcUnexpected(QString());
+
+		return lcResult<void>();
+	});
 
 	if (!ExportResult && !ExportResult.error().isEmpty())
 		QMessageBox::warning(this, tr("POV-Ray Export" ), ExportResult.error());

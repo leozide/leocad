@@ -185,7 +185,9 @@ follows its pieces if they get another step, see [building-steps.md](building-st
 
 ### Ordering the parts
 
-`export` with the format `pov` also writes the pictures on the parts as `.png` files next to the scene, and lists them in the result.
+`export` with the format `pov` also writes the pictures on the parts as `.png` files next to the scene, and lists them in the result. `car.pov` has `car-texture-1.png` and so on, characters other than letters, digits and `-._~` are written
+like in web addresses (`a b.pov` has `a%20b-texture-1.png`), so two scenes never share a picture. All files are replaced at the end, or none of them if one can't be written. In the window, *File > Export > POV-Ray* asks before it
+replaces pictures.
 
 `export` with the format `bricklink` writes a Wanted List of the main model and its submodels that can be uploaded to BrickLink, see
 [exchange.md](exchange.md#ordering-the-parts-at-bricklink). Its result, and the one of `get_parts_list` with `check`, has a `wanted_list` with:

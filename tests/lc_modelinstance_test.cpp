@@ -131,6 +131,7 @@ private slots:
 	void StudDragAcceptance();
 	void TerminalStudPlacement();
 	void ConnectedSelectionModes();
+	void SubmodelConnectionPlacement();
 	void ConnectedSelectionExternalProject();
 	void StudDragOccupiedContact();
 	void StudDragIncludesSelectedPieceOutsideStep();
@@ -2149,6 +2150,65 @@ void lcModelInstanceTests::ConnectedSelectionModes()
 	QVERIFY(!Pieces[3]->IsSelected());
 	QVERIFY(!Pieces[4]->IsSelected());
 	QVERIFY(ChildPiece->mModelWorld.GetTranslation() == EarlyPosition);
+}
+
+void lcModelInstanceTests::SubmodelConnectionPlacement()
+{
+	const std::vector<lcPieceDataRef> FixtureParts = LoadStudFixtures();
+	QCOMPARE(FixtureParts.size(), size_t(4));
+	QTemporaryFile File(QDir::temp().filePath("leocad-snap-XXXXXX.mpd"));
+	QVERIFY(File.open());
+	File.write("0 FILE main.ldr\n"
+			   "1 16 0 0 0 1 0 0 0 1 0 0 0 1 3005.dat\n"
+			   "1 16 0 -16 0 1 0 0 0 1 0 0 0 1 child.ldr\n"
+			   "1 16 60 -16 0 1 0 0 0 1 0 0 0 1 child.ldr\n"
+			   "0 FILE child.ldr\n"
+			   "1 16 0 -8 0 1 0 0 0 1 0 0 0 1 3005.dat\n"
+			   "1 16 0 -32 0 1 0 0 0 1 0 0 0 1 3005.dat\n");
+	File.close();
+
+	lcModelInstanceTestStudProject Scope;
+	QVERIFY(Scope.Current.Load(File.fileName()));
+	lcModel* Model = Scope.Current.GetMainModel();
+	Model->WaitForAssets();
+	const std::vector<std::unique_ptr<lcPiece>>& Pieces = Model->GetPieces();
+	QCOMPARE(Pieces.size(), size_t(3));
+	lcModel* Child = Pieces[1]->mPieceData->GetModel();
+	QVERIFY(Child);
+	lcPiece* Top = Child->GetPieces().back().get();
+	Top->SetPosition(lcVector3(100, 0, 32), 1, true);
+	Top->SetPosition(lcVector3(0, 0, 32), 2, true);
+	Child->SetCurrentStep(1, false);
+
+	lcPlacementSolver Placement(nullptr);
+	const auto Snap = [&](size_t Target, float X, float Z, size_t Source)
+	{
+		const lcPlacementConnectionSnapContext Context
+		{
+			lcMul(lcMatrix44Translation(lcVector3(0, 0, -120)), lcMatrix44Ortho(-100, 100, -100, 100, 1, 240)),
+			lcVector2(600, 600), lcVector3(0, 0, -1), Pieces[Target].get(), true
+		};
+		const lcPlacementPieceInfo Insert{ Pieces[Source]->mPieceData.Get(), lcMatrix44Translation(lcVector3(X + 1, 0, Z)), gDefaultColor };
+		return Placement.GetConnectionSnapTransform(*Model, lcMatrix44Identity(), Insert.Transform, Context, &Insert);
+	};
+
+	QVERIFY(Snap(1, 0, 72, 0));
+	QVERIFY(Snap(2, 60, 72, 0));
+	QVERIFY(!Snap(0, 0, 24, 0)); // Occupied by the child.
+	QVERIFY(!Snap(1, 0, 48, 0)); // Occupied inside the child.
+	QVERIFY(Top->mModelWorld.GetTranslation() == lcVector3(100, 0, 32));
+
+	// The lower receiver of an inserted child is 16 units below its origin.
+	QVERIFY(Snap(2, 60, 64, 1));
+
+	lcMainWindow Window;
+	Window.CreateWidgets();
+	Window.SetCurrentModelTab(Child, false);
+	Top->SetSelected(true);
+	Child->HideSelectedPieces();
+	QVERIFY(!Placement.IsConnectionPlacementCurrent(*Model, Pieces[1]->mPieceData.Get()));
+	QVERIFY(Snap(2, 60, 48, 0));
+	QVERIFY(!Snap(2, 60, 72, 0));
 }
 
 void lcModelInstanceTests::ConnectedSelectionExternalProject()

@@ -122,7 +122,7 @@ for:
       - python3 tools/setup/prepare_libraries.py
      
     build_script:
-      - qmake PREFIX=/usr QMAKE_APPLE_DEVICE_ARCHS="x86_64 arm64"
+      - qmake PREFIX=/usr QMAKE_APPLE_DEVICE_ARCHS="x86_64 arm64" -after 'QMAKE_LIBS_OPENGL = -framework OpenGL'
       - make
     
     after_build:

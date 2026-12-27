@@ -144,6 +144,61 @@ void lcMcpInstructionsTests::McpEditInstructions()
 	QCOMPARE(GetStep(2, 0)["step"].toInt(), 1);
 }
 
+// A client is told about lines that are not in the model.
+void lcMcpInstructionsTests::McpInstructionsIgnoredLines()
+{
+	const QByteArray Prefix = "0 !LEOCAD INSTRUCTIONS ", Piece = "1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n";
+	QByteArray Unknown;
+
+	for (int Line = 0; Line < 1001; Line++)
+		Unknown += Prefix + "STYLE " + QByteArray::number(Line) + "\n";
+
+	lcMcpTestWindow Test;
+	const auto GetWarnings = [](const lcMcpToolResult& Result)
+	{
+		QStringList Warnings;
+
+		for (const QJsonValue& Warning : Result.Data.toObject()["warnings"].toArray())
+			Warnings.append(Warning.toString());
+
+		return Warnings.filter("building instructions");
+	};
+	const auto PutModel = [&Test](const QByteArray& LDraw)
+	{
+		return Test.Call("put_model", { { "name", "wall.ldr" }, { "ldraw", QString::fromLatin1(LDraw) }, { "replace", true } });
+	};
+
+	QVERIFY(Test.Load("0 FILE main.ldr\n" + Piece));
+
+	// The same warning every time, but not for something else.
+	for (const QByteArray& Ignored : { Prefix + "STEP 10001 HIDDEN\n", Unknown, Unknown })
+	{
+		const lcMcpToolResult Result = PutModel(Piece + Ignored);
+
+		QVERIFY2(Result.Ok, qPrintable(Result.Text));
+		QCOMPARE(GetWarnings(Result).size(), 1);
+		QVERIFY(GetWarnings(Result).front().contains("wall.ldr") && Result.Text.contains("Warning: "));
+		QCOMPARE(GetWarnings(PutModel(Piece + Prefix + "STEP 1 HIDDEN\n")), QStringList());
+	}
+
+	// The project doesn't have the model of a call that failed.
+	QVERIFY(!PutModel(Piece + Unknown + "1 16 0 0 0 1 0 0 0 1 0 0 0 1 wall.ldr\n").Ok);
+	QVERIFY(gApplication->mProject->GetLoadWarningDetails().empty());
+
+	// The files that are imported.
+	QTemporaryDir Folder;
+	QFile File(Folder.filePath("house.mpd"));
+
+	QVERIFY(File.open(QIODevice::WriteOnly));
+	File.write("0 FILE door.ldr\n" + Piece + "0 FILE roof.ldr\n" + Piece + Prefix + "STEP 10001 HIDDEN\n");
+	File.close();
+
+	const lcMcpToolResult Imported = Test.Call("import_models", { { "path", File.fileName() } });
+	QVERIFY2(Imported.Ok, qPrintable(Imported.Text));
+	QCOMPARE(GetWarnings(Imported).size(), 1);
+	QVERIFY(GetWarnings(Imported).front().contains("roof.ldr"));
+}
+
 void lcMcpInstructionsTests::McpEditInstructionsErrors_data()
 {
 	QTest::addColumn<QJsonArray>("Ops");

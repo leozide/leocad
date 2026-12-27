@@ -162,8 +162,8 @@ public:
 	// Doesn't update the other models or the user interface, so the cost doesn't depend on the number of models: call lcMainWindow::DeferAssetUpdate() when done.
 	// The text can come from another program, so it can't make the project use other files: references only find library parts and the models of the project.
 	lcResult<lcModel*> SetModelLDraw(const QString& Name, const QByteArray& LDraw);
-	// The same for any number of models with different names, which can use each other in any order.
-	lcResult<std::vector<lcModel*>> SetModelsLDraw(std::vector<std::pair<QString, QByteArray>> Models);
+	// The same for any number of models with different names, which can use each other in any order. Adds a message for the lines that were ignored.
+	lcResult<std::vector<lcModel*>> SetModelsLDraw(std::vector<std::pair<QString, QByteArray>> Models, QStringList& Warnings);
 
 	// Returns the piece data for a model that isn't in the project yet, without looking for a file with that name.
 	lcPieceDataRef CreateModelPlaceholder(const QString& Name);

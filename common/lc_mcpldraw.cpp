@@ -241,11 +241,11 @@ static lcModel* lcMcpFindExistingModel(const QString& Name)
 	return lcMcpModelExists(Name) ? lcGetActiveProject()->FindPieceData(lcPiecesLibrary::NormalizePieceDataName(Name.toLatin1().constData()))->GetModel() : nullptr;
 }
 
-// Creates models or replaces their contents. Nothing changes if there is an error.
-static lcResult<std::vector<lcModel*>> lcMcpApplyModels(std::vector<std::pair<QString, QByteArray>> Models)
+// Creates models or replaces their contents, and adds a warning for lines that were ignored. Nothing changes if there is an error.
+static lcResult<std::vector<lcModel*>> lcMcpApplyModels(std::vector<std::pair<QString, QByteArray>> Models, QStringList& Warnings)
 {
 	const lcModel* PreviousActiveModel = gMainWindow->GetActiveModel();
-	lcResult<std::vector<lcModel*>> Result = lcGetActiveProject()->SetModelsLDraw(std::move(Models));
+	lcResult<std::vector<lcModel*>> Result = lcGetActiveProject()->SetModelsLDraw(std::move(Models), Warnings);
 
 	if (!Result)
 		return Result;
@@ -354,7 +354,8 @@ lcMcpToolResult lcMcpCommands::PutModel(const QJsonObject& Arguments)
 	if (!Prepared)
 		return lcMcpToolResult::Error(Prepared.error());
 
-	const lcResult<std::vector<lcModel*>> ModelResult = lcMcpApplyModels({ { Name, Prepared.value() } });
+	QStringList Warnings;
+	const lcResult<std::vector<lcModel*>> ModelResult = lcMcpApplyModels({ { Name, Prepared.value() } }, Warnings);
 
 	if (!ModelResult)
 		return lcMcpToolResult::Error(ModelResult.error());
@@ -374,7 +375,8 @@ lcMcpToolResult lcMcpCommands::PutModel(const QJsonObject& Arguments)
 		Data.insert(QLatin1String("inline_part"), true);
 	}
 
-	lcMcpAddWarnings(lcMcpAddMissingPieces(lcMcpGetMissingPieces(Model), Data), Text, Data);
+	Warnings += lcMcpAddMissingPieces(lcMcpGetMissingPieces(Model), Data);
+	lcMcpAddWarnings(Warnings, Text, Data);
 
 	return lcMcpToolResult::Success(Text, Data);
 }
@@ -584,7 +586,7 @@ lcMcpToolResult lcMcpCommands::ImportModels(const QJsonObject& Arguments)
 			Added.append(Model.first);
 	}
 
-	const lcResult<std::vector<lcModel*>> ModelsResult = lcMcpApplyModels(std::move(Models));
+	const lcResult<std::vector<lcModel*>> ModelsResult = lcMcpApplyModels(std::move(Models), Warnings);
 
 	if (!ModelsResult)
 		return lcMcpToolResult::Error(ModelsResult.error() + QLatin1String(" Nothing was imported."));

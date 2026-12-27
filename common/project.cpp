@@ -689,7 +689,8 @@ lcResult<void> Project::CheckNewModels(const std::vector<std::unique_ptr<lcModel
 
 lcResult<lcModel*> Project::SetModelLDraw(const QString& Name, const QByteArray& LDraw)
 {
-	const lcResult<std::vector<lcModel*>> Models = SetModelsLDraw({ { Name, LDraw } });
+	QStringList Warnings;
+	const lcResult<std::vector<lcModel*>> Models = SetModelsLDraw({ { Name, LDraw } }, Warnings);
 
 	if (!Models)
 		return lcUnexpected(Models.error());
@@ -697,8 +698,13 @@ lcResult<lcModel*> Project::SetModelLDraw(const QString& Name, const QByteArray&
 	return Models.value().front();
 }
 
-lcResult<std::vector<lcModel*>> Project::SetModelsLDraw(std::vector<std::pair<QString, QByteArray>> Models)
+lcResult<std::vector<lcModel*>> Project::SetModelsLDraw(std::vector<std::pair<QString, QByteArray>> Models, QStringList& Warnings)
 {
+	// The caller reports the messages for these models, the other ones belong to the file of the project.
+	std::vector<LoadWarning> ProjectWarnings = std::move(mLoadWarnings);
+
+	mLoadWarnings.clear();
+
 	std::vector<std::unique_ptr<lcModel>> NewModels;
 	std::vector<lcModel*> Results;
 
@@ -729,6 +735,11 @@ lcResult<std::vector<lcModel*>> Project::SetModelsLDraw(std::vector<std::pair<QS
 		NewModels.push_back(std::move(Model));
 		Results.push_back(Existing);
 	}
+
+	for (const LoadWarning& Warning : mLoadWarnings)
+		Warnings.append(Warning.Message);
+
+	mLoadWarnings = std::move(ProjectWarnings);
 
 	const lcResult<void> CheckResult = CheckNewModels(NewModels);
 
@@ -2268,7 +2279,8 @@ lcResult<void> Project::ReadStudioFile(const QString& FileName)
 	lcGetPiecesLibrary()->ReleaseProjectPieceData(this);
 	SetFileName(QString());
 
-	const lcResult<std::vector<lcModel*>> Models = SetModelsLDraw(std::move(Document.value().Models));
+	QStringList Warnings;
+	const lcResult<std::vector<lcModel*>> Models = SetModelsLDraw(std::move(Document.value().Models), Warnings);
 
 	if (!Models)
 		return lcUnexpected(tr("Error loading file '%1':\n%2").arg(FileName, Models.error()));
@@ -2281,7 +2293,7 @@ lcResult<void> Project::ReadStudioFile(const QString& FileName)
 
 	mStudioImportReport = std::make_shared<const lcStudioImportReport>(std::move(Document.value().Report));
 
-	for (const QString& Warning : mStudioImportReport->GetWarnings())
+	for (const QString& Warning : mStudioImportReport->GetWarnings() + Warnings)
 		AddLoadWarning(LoadWarning{ FileName, Warning });
 
 	mModified = true;

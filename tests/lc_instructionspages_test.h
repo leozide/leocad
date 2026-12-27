@@ -33,4 +33,12 @@ private slots:
 	void PagesWindowControls();
 	void PagesWindowMouse();
 	void PagesWindowEmptyModel();
+	void PagesCallouts();
+	void PagesCalloutMarks();
+	void PagesCalloutFallback_data();
+	void PagesCalloutFallback();
+	void PagesNestedCallouts();
+	void PagesCalloutsStayInMargins_data();
+	void PagesCalloutsStayInMargins();
+	void PagesCalloutPicture();
 };

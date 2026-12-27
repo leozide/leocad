@@ -4,6 +4,7 @@
 #include "lc_instructions.h"
 #include "lc_instructionsdialog.h"
 #include "lc_instructionsrenderer.h"
+#include "lc_piecedata.h"
 #include "lc_mcpruntime.h"
 #include <QPrintPreviewWidget>
 #include <csignal>
@@ -1121,4 +1122,359 @@ void lcInstructionsPagesTests::PagesWindowEmptyModel()
 	Dialog.findChild<QSpinBox*>("Rows")->setValue(3);
 	QCOMPARE(gApplication->mProject->GetMainModel()->GetInstructionsData().mSettings.Rows, 3);
 	QCOMPARE(Dialog.findChild<QListWidget*>()->count(), 0);
+}
+
+// Steps, callouts in brackets with their number, and what the parts lists have.
+static QString lcGetCalloutPages(const lcInstructions& Instructions)
+{
+	QStringList Pages;
+	const auto GetStep = [](const lcInstructionsStep& Step)
+	{
+		QStringList Parts;
+
+		for (const lcInstructionsPart& Part : Step.Parts)
+			Parts.append(QString("%1x%2").arg(Part.Count).arg(QString::fromLatin1(Part.PieceData->mFileName).remove(".dat").remove(".ldr")));
+
+		return QString("%1%2(%3)").arg(QString(Step.Model->GetFileName()).remove(".ldr")).arg(Step.Number).arg(Parts.join(' '));
+	};
+
+	for (const lcInstructionsPage& Page : Instructions.GetPages())
+	{
+		QStringList Steps;
+
+		for (const lcInstructionsStep& Step : Page.Steps)
+		{
+			if (Step.Parent)
+				continue;
+
+			QString Text = GetStep(Step);
+
+			for (const lcInstructionsCallout& Callout : Step.Callouts)
+			{
+				QStringList CalloutSteps;
+
+				for (const size_t StepIndex : Callout.StepIndices)
+					CalloutSteps.append(GetStep(Page.Steps[StepIndex]));
+
+				Text += QString(" [%1x %2]").arg(Callout.Count).arg(CalloutSteps.join(' '));
+			}
+
+			Steps.append(Text);
+		}
+
+		Pages.append(Steps.isEmpty() ? Page.Title : Steps.join(", "));
+	}
+
+	return Pages.join(" | ");
+}
+
+static QString lcGetPageIssues(const lcInstructions& Instructions)
+{
+	QStringList Issues;
+
+	for (const lcInstructionsIssue& Issue : Instructions.GetIssues())
+		Issues.append(QString("%1 %2: %3").arg(QString(Issue.Model->GetFileName()).remove(".ldr")).arg(Issue.Step).arg(Issue.Text));
+
+	return Issues.join(" | ");
+}
+
+static const QByteArray gPagesWall = "0 FILE wall.ldr\n" + lcPagesLine(1, 0, "3003.dat") + "0 STEP\n" + lcPagesLine(1, 1, "3003.dat") + lcPagesLine(1, 2, "3005.dat");
+
+void lcInstructionsPagesTests::PagesCallouts()
+{
+	const QByteArray Main = "0 FILE main.ldr\n" + lcPagesLine(4, 0, "3001.dat") + lcPagesLine(16, 1, "wall.ldr") + lcPagesLine(16, 4, "wall.ldr") + "0 STEP\n" + lcPagesLine(4, 7, "3001.dat") + "0 STEP\n" + lcPagesLine(16, 8, "wall.ldr");
+	lcMcpTestProject Test;
+
+	QVERIFY(Test.Load(Main + gPagesWall));
+	QCOMPARE(lcGetCalloutPages(lcInstructions(Test.Current.get())), QString("wall1(1x3003) | wall2(1x3005 1x3003) | main1(1x3001 2xwall) | main2(1x3001) | main3(1xwall) | Parts List"));
+
+	QVERIFY(Test.Load(Main + gPagesPrefix + "STEP 1 CALLOUT Wall.ldr\n" + gPagesWall));
+
+	const lcInstructions Instructions(Test.Current.get());
+	const lcInstructionsPage& Page = Instructions.GetPages()[0];
+	const QStringList Texts = lcGetPageTexts(Page);
+	const QString Times(QChar(0x00d7));
+
+	// The parts of the submodel are only in the callout, and the later step says where it is.
+	QCOMPARE(lcGetCalloutPages(Instructions), QString("main1(1x3001) [2x wall1(1x3003) wall2(1x3005 1x3003)] | main2(1x3001) | main3(1xwall) | Parts List"));
+	QCOMPARE(lcGetPageIssues(Instructions), QString());
+	QVERIFY(Texts.contains("2" + Times + " wall") && Texts.count("1") == 3 && Texts.contains("2"));
+	QVERIFY(lcGetPageTexts(Instructions.GetPages()[2]).contains("1" + Times + " (page 1)"));
+
+	// The parts at the end are the same.
+	QStringList Counts = lcGetPageTexts(Instructions.GetPages()[3]).filter(Times);
+
+	Counts.sort();
+	QCOMPARE(Counts, QStringList({ "2" + Times, "3" + Times, "6" + Times }));
+
+	const lcModel* const Wall = Test.Current->GetModel("wall.ldr");
+
+	QCOMPARE(Page.Steps.size(), size_t(3));
+	QCOMPARE(Page.Steps[1].Parent.value(), size_t(0));
+	QVERIFY(Page.Steps[0].Callouts[0].Rect.contains(Page.Steps[2].Rect) && Page.Steps[0].Rect.contains(Page.Steps[0].Callouts[0].Rect));
+	QVERIFY(!Page.Steps[0].Callouts[0].Rect.intersects(Page.Steps[0].ImageRect));
+	QCOMPARE(Instructions.FindPage(Wall, 2), size_t(0));
+
+	// Each step that is marked has a callout, with the number that it needs.
+	QVERIFY(Test.Load(Main + gPagesPrefix + "STEP 1 CALLOUT wall.ldr\n" + gPagesPrefix + "STEP 3 CALLOUT wall.ldr\n" + gPagesPrefix + "SHOW STEP_NUMBER 0 PARTS_LIST 0 BOM 0\n" + gPagesWall));
+
+	const lcInstructions Both(Test.Current.get());
+
+	QCOMPARE(lcGetCalloutPages(Both), QString("main1(1x3001) [2x wall1(1x3003) wall2(1x3005 1x3003)] | main2(1x3001) | main3() [1x wall1(1x3003) wall2(1x3005 1x3003)]"));
+	QCOMPARE(lcGetPageTexts(Both.GetPages()[0]), QStringList({ "2" + Times + " wall", "1" }));
+	QCOMPARE(lcInstructions::GetSubModelSteps(Test.Current->GetMainModel(), Test.Current->GetModel("wall.ldr")), std::vector<lcStep>({ 1, 3 }));
+
+	// It has pages of its own if a step before the callout uses it.
+	QVERIFY(Test.Load(Main + gPagesPrefix + "STEP 3 CALLOUT wall.ldr\n" + gPagesWall));
+	QCOMPARE(lcGetCalloutPages(lcInstructions(Test.Current.get())), QString("wall1(1x3003) | wall2(1x3005 1x3003) | main1(1x3001 2xwall) | main2(1x3001) | main3() [1x wall1(1x3003) wall2(1x3005 1x3003)] | Parts List"));
+}
+
+// Marks that can't be shown are reported.
+void lcInstructionsPagesTests::PagesCalloutMarks()
+{
+	lcMcpTestProject Test;
+	QVERIFY(Test.Load("0 FILE main.ldr\n" + lcPagesLine(16, 0, "wall.ldr") + "0 STEP\n" + lcPagesLine(4, 7, "3001.dat") + "0 STEP\n" + lcPagesLine(16, 8, "empty.ldr") + gPagesPrefix + "SHOW BOM 0\n" +
+		gPagesPrefix + "STEP 1 HIDDEN\n" + gPagesPrefix + "STEP 1 CALLOUT wall.ldr\n" + gPagesPrefix + "STEP 2 CALLOUT wall.ldr\n" + gPagesPrefix + "STEP 2 CALLOUT gone.ldr\n" + gPagesPrefix + "STEP 3 CALLOUT empty.ldr\n" + gPagesPrefix + "STEP 3 CALLOUT main.ldr\n" +
+		gPagesWall + "0 FILE empty.ldr\n"));
+
+	const lcInstructions Instructions(Test.Current.get());
+
+	// The callout of a hidden step comes with its pieces.
+	QCOMPARE(lcGetCalloutPages(Instructions), QString("main1(1x3001) [1x wall1(1x3003) wall2(1x3005 1x3003)] | main2(1xempty)"));
+
+	const QString Issues = lcGetPageIssues(Instructions);
+
+	QCOMPARE(Instructions.GetIssues().size(), size_t(3));
+	QVERIFY2(Issues.contains("main 2: There is no callout for gone.ldr") && Issues.contains("main 3: There is no callout for empty.ldr, because it has no") && Issues.contains("main 3: There is no callout for main.ldr"), qPrintable(Issues));
+}
+
+void lcInstructionsPagesTests::PagesCalloutFallback_data()
+{
+	QTest::addColumn<QByteArray>("Setup");
+	QTest::addColumn<int>("StepCount");
+	QTest::addColumn<int>("PartCount"); // In each step.
+	QTest::addColumn<bool>("Callout");
+	QTest::addColumn<QString>("Issue");
+
+	QTest::newRow("six steps") << QByteArray() << 6 << 2 << true << "";
+	QTest::newRow("seven steps") << QByteArray() << 7 << 1 << false << "7 steps";
+	QTest::newRow("many parts") << QByteArray() << 6 << 60 << false << "more room";
+	QTest::newRow("small page") << QByteArray("PAGE SIZE 50 50 MARGINS 5 5 5 5 ROWS 1 COLUMNS 1") << 2 << 1 << false << "more room";
+	QTest::newRow("small cells") << QByteArray("PAGE SIZE 210 297 MARGINS 12 12 12 12 ROWS 4 COLUMNS 4") << 3 << 1 << true << "";
+	QTest::newRow("large page") << QByteArray("PAGE SIZE 1000 1000 MARGINS 0 0 0 0 ROWS 3 COLUMNS 3") << 6 << 20 << true << "";
+}
+
+void lcInstructionsPagesTests::PagesCalloutFallback()
+{
+	QFETCH(QByteArray, Setup);
+	QFETCH(int, StepCount);
+	QFETCH(int, PartCount);
+	QFETCH(bool, Callout);
+	QFETCH(QString, Issue);
+
+	QByteArray LDraw = "0 FILE main.ldr\n" + (Setup.isEmpty() ? QByteArray() : gPagesPrefix + Setup + "\n") + lcPagesLine(4, 0, "3001.dat") + "0 STEP\n" + lcPagesLine(16, 1, "wall.ldr") + gPagesPrefix + "STEP 2 CALLOUT wall.ldr\n0 FILE wall.ldr\n";
+
+	for (int Step = 0; Step < StepCount; Step++)
+	{
+		for (int Part = 0; Part < PartCount; Part++)
+			LDraw += lcPagesLine(0x2000000 + Part, Step, "3001.dat");
+
+		LDraw += "0 STEP\n";
+	}
+
+	lcMcpTestProject Test;
+	QVERIFY(Test.Load(LDraw));
+
+	const lcInstructions Instructions(Test.Current.get());
+	const lcModel* const Wall = Test.Current->GetModel("wall.ldr");
+	const lcModel* const Main = Test.Current->GetMainModel();
+	const size_t MainPage = Instructions.FindPage(Main, 2);
+	int WallSteps = 0;
+
+	QCOMPARE(Instructions.FindPage(Wall, 1) == MainPage, Callout);
+	QCOMPARE(Instructions.GetPages()[MainPage].Steps.back().Model == Wall, Callout);
+
+	for (const lcInstructionsPage& Page : Instructions.GetPages())
+		for (const lcInstructionsStep& Step : Page.Steps)
+			WallSteps += Step.Model == Wall;
+
+	// No step is lost, and the reader is told what is different.
+	QCOMPARE(WallSteps, StepCount);
+	QCOMPARE(Instructions.GetIssues().size(), size_t(Issue.isEmpty() ? 0 : 1));
+	QVERIFY2(lcGetPageIssues(Instructions).contains(Issue), qPrintable(lcGetPageIssues(Instructions)));
+	QVERIFY(Issue.isEmpty() || (Instructions.GetIssues()[0].Model == Main && Instructions.GetIssues()[0].Step == 2));
+}
+
+// A submodel in a callout has pages of its own before it.
+void lcInstructionsPagesTests::PagesNestedCallouts()
+{
+	const QByteArray Wall = "0 FILE wall.ldr\n" + lcPagesLine(1, 0, "3003.dat") + "0 STEP\n" + lcPagesLine(1, 1, "door.ldr") + lcPagesLine(1, 2, "door.ldr") + gPagesPrefix + "STEP 2 CALLOUT door.ldr\n";
+	const QByteArray Door = "0 FILE door.ldr\n" + lcPagesLine(1, 0, "3005.dat");
+	const QByteArray Main = "0 FILE main.ldr\n" + gPagesPrefix + "SHOW BOM 0\n" + lcPagesLine(4, 0, "3001.dat") + "0 STEP\n" + lcPagesLine(16, 1, "wall.ldr");
+	lcMcpTestProject Test;
+
+	QVERIFY(Test.Load(Main + Wall + Door));
+	QCOMPARE(lcGetCalloutPages(lcInstructions(Test.Current.get())), QString("main1(1x3001) | wall1(1x3003) | wall2() [2x door1(1x3005)] | main2(1xwall)"));
+
+	// All doors are counted if there are more walls.
+	QVERIFY(Test.Load(Main + lcPagesLine(16, 5, "wall.ldr") + lcPagesLine(16, 9, "wall.ldr") + Wall + Door));
+	QCOMPARE(lcGetCalloutPages(lcInstructions(Test.Current.get())), QString("main1(1x3001) | wall1(1x3003) | wall2() [6x door1(1x3005)] | main2(3xwall)"));
+
+	QVERIFY(Test.Load(Main + gPagesPrefix + "STEP 2 CALLOUT wall.ldr\n" + Wall + Door));
+
+	const lcInstructions Instructions(Test.Current.get());
+
+	QCOMPARE(lcGetCalloutPages(Instructions), QString("main1(1x3001) | door1(1x3005) | main2() [1x wall1(1x3003) wall2(2xdoor)]"));
+	QCOMPARE(lcGetPageIssues(Instructions), QString("main 2: The callouts in wall.ldr are not shown, because it's a callout itself."));
+}
+
+void lcInstructionsPagesTests::PagesCalloutsStayInMargins_data()
+{
+	PagesStayInMargins_data();
+}
+
+void lcInstructionsPagesTests::PagesCalloutsStayInMargins()
+{
+	QFETCH(QByteArray, Setup);
+
+	QByteArray LDraw = "0 FILE main.ldr\n" + (Setup.isEmpty() ? QByteArray() : gPagesPrefix + Setup + "\n");
+	std::mt19937 Random(11);
+	const std::array<QByteArray, 4> Names = { "a wall with a long name.ldr", "door.ldr", "window.ldr", "roof.ldr" };
+	const auto AddPieces = [&Random, &LDraw](int Step, unsigned int MaxCount)
+	{
+		for (unsigned int Piece = Random() % MaxCount; Piece < MaxCount; Piece++)
+			LDraw += lcPagesLine(Random() % 16, Step, std::array<const char*, 4>{ "3001.dat", "3005.dat", "3024.dat", "3811.dat" }[Random() % 4]);
+	};
+
+	for (int Step = 0; Step < 20; Step++)
+	{
+		AddPieces(Step, 9);
+
+		for (unsigned int Callout = Random() % 3; Callout > 0; Callout--)
+		{
+			const QByteArray& Name = Names[Random() % Names.size()];
+
+			LDraw += lcPagesLine(16, Step, Name) + gPagesPrefix + "STEP " + QByteArray::number(Step + 1) + " CALLOUT " + Name + "\n";
+		}
+
+		LDraw += "0 STEP\n";
+	}
+
+	for (size_t Model = 0; Model < Names.size(); Model++)
+	{
+		LDraw += "0 FILE " + Names[Model] + "\n";
+
+		for (size_t Step = 0; Step <= Model; Step++)
+		{
+			AddPieces(static_cast<int>(Step), 5);
+			LDraw += "0 STEP\n";
+		}
+	}
+
+	lcMcpTestProject Test;
+	QVERIFY(Test.Load(LDraw));
+
+	const lcInstructions Instructions(Test.Current.get());
+	const lcInstructionsSettings& Settings = Instructions.GetSettings();
+	const double Points = 72.0 / 25.4;
+	const QRectF Area = QRectF(QPointF(0.0, 0.0), Instructions.GetPageSize()).adjusted(Settings.MarginLeft * Points - 0.01, Settings.MarginTop * Points - 0.01, 0.01 - Settings.MarginRight * Points, 0.01 - Settings.MarginBottom * Points);
+	size_t CalloutCount = 0;
+
+	for (const lcInstructionsPage& Page : Instructions.GetPages())
+	{
+		std::vector<QRectF> Used, Callouts;
+
+		for (const lcInstructionsItem& Item : Page.Items)
+		{
+			QVERIFY(!Item.Rect.isEmpty() && Area.contains(Item.Rect));
+
+			if (Item.Type != lcInstructionsItemType::Part && Item.Type != lcInstructionsItemType::StepImage)
+				continue;
+
+			for (const QRectF& Rect : Used)
+				QVERIFY(!Rect.intersects(Item.Rect));
+
+			Used.push_back(Item.Rect.adjusted(0.01, 0.01, -0.01, -0.01));
+		}
+
+		for (const lcInstructionsStep& Step : Page.Steps)
+		{
+			for (const lcInstructionsCallout& Callout : Step.Callouts)
+			{
+				QVERIFY(Step.Rect.adjusted(-0.01, -0.01, 0.01, 0.01).contains(Callout.Rect));
+
+				for (const QRectF& Rect : Callouts)
+					QVERIFY(!Rect.intersects(Callout.Rect));
+
+				Callouts.push_back(Callout.Rect);
+
+				for (const size_t StepIndex : Callout.StepIndices)
+				{
+					QVERIFY(Callout.Rect.contains(Page.Steps[StepIndex].Rect));
+					QVERIFY(Page.Steps[StepIndex].ImageRect.width() >= 60.0 && Page.Steps[StepIndex].ImageRect.height() >= 48.0);
+				}
+			}
+
+			if (!Step.Parent)
+				for (const QRectF& Rect : Callouts)
+					QVERIFY(!Rect.intersects(Step.ImageRect));
+		}
+
+		CalloutCount += Callouts.size();
+	}
+
+	QCOMPARE(CalloutCount > 0, QTest::currentDataTag() != QByteArray("small"));
+}
+
+// The box has a frame, and the pictures of its steps are inside of it.
+void lcInstructionsPagesTests::PagesCalloutPicture()
+{
+	LC_TEST_NEEDS_PICTURES();
+
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load("0 FILE main.ldr\n" + lcPagesLine(4, 0, "3001.dat") + "0 STEP\n" + lcPagesLine(16, 1, "wall.ldr") + gPagesPrefix + "STEP 2 CALLOUT wall.ldr\n0 FILE wall.ldr\n" + lcPagesLine(1, 0, "3003.dat") + "0 STEP\n" + lcPagesLine(2, 1, "3003.dat")));
+
+	const lcInstructions Instructions(gApplication->mProject);
+	QCOMPARE(Instructions.GetPages().size(), size_t(3));
+
+	const lcInstructionsPage& Page = Instructions.GetPages()[1];
+	const lcResult<QImage> Rendered = lcInstructionsRenderer(Instructions).RenderPage(1, 1000);
+	QVERIFY(Rendered);
+
+	const QImage& Image = Rendered.value();
+	const double Scale = Image.width() / Instructions.GetPageSize().width();
+	const auto GetPixels = [Scale](const QRectF& Rect)
+	{
+		return QRectF(Rect.topLeft() * Scale, Rect.size() * Scale).toRect();
+	};
+	const auto CountColor = [&Image](const QRect& Rect, const std::function<bool(const QColor&)>& IsColor)
+	{
+		int Count = 0;
+
+		for (int y = Rect.top(); y <= Rect.bottom(); y++)
+			for (int x = Rect.left(); x <= Rect.right(); x++)
+				Count += IsColor(Image.pixelColor(x, y));
+
+		return Count;
+	};
+	const auto IsBlue = [](const QColor& Color) { return Color.blue() > 100 && Color.blue() > Color.red() * 2; };
+	const auto IsGreen = [](const QColor& Color) { return Color.green() > 60 && Color.green() > Color.red() * 2 && Color.green() > Color.blue(); };
+	const QRect First = GetPixels(Page.Steps[1].ImageRect), Second = GetPixels(Page.Steps[2].ImageRect), Box = GetPixels(Page.Steps[0].Callouts[0].Rect);
+
+	// The first step has the blue brick, the second one both, with an outline around the new one.
+	QVERIFY(CountColor(First, IsBlue) > 500 && CountColor(First, IsGreen) == 0);
+	QVERIFY(CountColor(Second, IsBlue) > 200 && CountColor(Second, IsGreen) > 200);
+	QCOMPARE(lcCountOrange(Image.copy(First)), 0);
+	QVERIFY(lcCountOrange(Image.copy(Second)) > 50);
+
+	// The picture of the step has the new pieces of the callout.
+	QVERIFY(CountColor(GetPixels(Page.Steps[0].ImageRect), IsGreen) > 500);
+
+	// Nothing touches the frame from the inside.
+	const QRect Inside = Box.adjusted(4, 4, -4, -4);
+	const QRect Ink = lcGetPagesInk(Image, Inside);
+	QVERIFY(!Ink.isEmpty() && Inside.adjusted(1, 1, -1, -1).contains(Ink));
+
+	const QPoint Middle(Box.center().x(), Box.top());
+	QVERIFY(lcGetPagesInk(Image, QRect(Middle - QPoint(20, 2), QSize(40, 5))).width() == 40);
 }

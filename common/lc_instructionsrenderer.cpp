@@ -261,6 +261,13 @@ lcResult<void> lcInstructionsRenderer::DrawPage(QPainter& Painter, size_t PageIn
 			Painter.setBrush(Qt::NoBrush);
 			break;
 
+		case lcInstructionsItemType::CalloutBox:
+			Painter.setPen(QPen(QColor(96, 96, 96), 1.25));
+			Painter.setBrush(Qt::white);
+			Painter.drawRoundedRect(Item.Rect, 4.0, 4.0);
+			Painter.setBrush(Qt::NoBrush);
+			break;
+
 		case lcInstructionsItemType::StepImage:
 			if (lcResult<void> Drawn = DrawStepImage(Painter, Page.Steps[Item.StepIndex], Dpi); !Drawn)
 				return Drawn;

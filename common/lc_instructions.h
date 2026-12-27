@@ -1,8 +1,10 @@
 #pragma once
 
 #include "lc_instructionsdata.h"
+#include "lc_instructionslayout.h"
 
 constexpr double lcInstructionsOutlineWidth = 1.8; // Points, of new pieces.
+constexpr int lcInstructionsMaxCalloutSteps = 6;
 
 struct lcInstructionsPart
 {
@@ -17,6 +19,8 @@ struct lcInstructionsSubModel
 	int Count;
 };
 
+struct lcInstructionsCallout;
+
 // A step in the order in which it is built.
 struct lcInstructionsStep
 {
@@ -30,8 +34,28 @@ struct lcInstructionsStep
 	lcInstructionsStepData::lcStepView View;
 	std::vector<lcInstructionsPart> Parts;
 	std::vector<lcInstructionsSubModel> SubModels; // Used by the new pieces, in the order of these.
+	std::vector<lcInstructionsCallout> Callouts; // Of the submodels, the others have pages of their own.
+	std::optional<size_t> Parent; // In the steps of the page, for the steps of a callout.
 	QRectF Rect; // The place on the page.
 	QRectF ImageRect;
+};
+
+// A submodel that is built in a box next to the step that uses it.
+struct lcInstructionsCallout
+{
+	lcModel* Model;
+	int Count; // How often it's built for the step.
+	std::vector<lcInstructionsStep> Steps; // Moved to the page once this is placed.
+	std::vector<size_t> StepIndices; // In the steps of the page.
+	QRectF Rect; // The place on the page.
+};
+
+// Something that isn't shown as it was asked for.
+struct lcInstructionsIssue
+{
+	const lcModel* Model;
+	lcStep Step;
+	QString Text;
 };
 
 // The extents of some points along the axes of a view, in units.
@@ -65,6 +89,7 @@ struct lcInstructionsStepFit
 enum class lcInstructionsItemType
 {
 	Box,
+	CalloutBox,
 	StepImage,
 	Part,
 	Text
@@ -136,6 +161,14 @@ public:
 		return mEmptyStepCount;
 	}
 
+	const std::vector<lcInstructionsIssue>& GetIssues() const
+	{
+		return mIssues;
+	}
+
+	// Returns the steps of a model with new pieces that use a submodel.
+	static std::vector<lcStep> GetSubModelSteps(const lcModel* Model, const lcModel* SubModel);
+
 	// Returns what is on a page, to find out if it changed. Only for as long as the models don't.
 	QByteArray GetPageKey(size_t PageIndex) const;
 
@@ -151,14 +184,32 @@ public:
 	static lcInstructionsStepFit GetStepFit(const lcInstructionsStep& Step, const std::vector<lcVector3>& ModelPoints);
 
 protected:
+	// The layout of a step, and where it goes.
+	struct lcStepLayout
+	{
+		bool NewPage = false;
+		bool Complete = false; // False if the callouts don't fit.
+		QRectF Cell;
+		lcInstructionsCellLayout Contents;
+		lcInstructionsCalloutsLayout Callouts;
+	};
+
 	void SetupPages();
+	lcStepLayout LayoutStep(const lcInstructionsStep& Step) const;
+	std::vector<lcInstructionsPart> GetStepParts(const lcInstructionsStep& Step) const;
 	void AddModel(lcModel* Model, int Multiplier);
 	std::vector<lcInstructionsStep> GetModelSteps(lcModel* Model, int Multiplier);
+	const std::vector<lcInstructionsStep>& GetCalloutSteps(lcModel* Model);
+	void FindCallouts(lcInstructionsStep& Step);
+	void AddIssue(const lcModel* Model, lcStep Step, const QString& Text);
 	std::vector<lcInstructionsPart> GetParts(const lcPartsList& PartsList) const;
 	void AddStep(lcInstructionsStep Step);
+	lcInstructionsCalloutContent GetCalloutContent(const lcInstructionsCallout& Callout) const;
+	void AddCallout(lcInstructionsPage& Page, size_t ParentIndex, size_t CalloutIndex, const lcInstructionsCalloutLayout& Layout);
+	void RemoveLastCallout(lcInstructionsStep& Step);
 	void AddPartsPages(const QString& Title, const std::vector<lcInstructionsPart>& Parts, bool AddNames);
-	void AddParts(lcInstructionsPage& Page, const std::vector<lcInstructionsPart>& Parts, size_t First, const std::vector<struct lcInstructionsPartRects>& Rects, bool AddNames) const;
-	std::vector<struct lcInstructionsPartSize> GetPartSizes(const std::vector<lcInstructionsPart>& Parts, bool AddNames) const;
+	void AddParts(lcInstructionsPage& Page, const std::vector<lcInstructionsPart>& Parts, size_t First, const std::vector<lcInstructionsPartRects>& Rects, bool AddNames) const;
+	std::vector<lcInstructionsPartSize> GetPartSizes(const std::vector<lcInstructionsPart>& Parts, bool AddNames) const;
 	QString GetPartText(const lcInstructionsPart& Part) const;
 	void AddPageNumbers();
 
@@ -166,7 +217,10 @@ protected:
 	lcInstructionsSettings mSettings;
 	std::vector<lcInstructionsPage> mPages;
 	std::set<const lcModel*> mAddedModels;
-	std::map<const lcModel*, size_t> mModelPages; // The first page of each submodel.
+	std::map<const lcModel*, size_t> mModelPages; // The first page of each submodel, or the one with its first callout.
+	std::set<const lcModel*> mCountedModels; // For the steps that are left out.
+	std::map<const lcModel*, std::vector<lcInstructionsStep>> mCalloutSteps;
+	std::vector<lcInstructionsIssue> mIssues;
 	size_t mEmptyStepCount = 0;
 
 	std::vector<QRectF> mCells;

@@ -13,6 +13,9 @@ private slots:
 	void InstructionsParts();
 	void InstructionsCell_data();
 	void InstructionsCell();
+	void InstructionsCallouts_data();
+	void InstructionsCallouts();
+	void InstructionsRandomCallouts();
 	void MathMatrixRoundTrips();
 	void MathTriangleIntersections();
 	void MathTriangleClipping();

@@ -1,6 +1,5 @@
 #include "lc_global.h"
 #include "lc_instructions.h"
-#include "lc_instructionslayout.h"
 #include "lc_model.h"
 #include "lc_partimages.h"
 #include "lc_piecedata.h"
@@ -19,6 +18,10 @@ constexpr double lcInstructionsNumberFontSize = 36.0;
 constexpr double lcInstructionsTitleFontSize = 20.0;
 constexpr double lcInstructionsCountFontSize = 11.0;
 constexpr double lcInstructionsNameFontSize = 7.0;
+constexpr double lcInstructionsCalloutNumberFontSize = 18.0;
+constexpr double lcInstructionsCalloutTitleFontSize = 12.0;
+constexpr size_t lcInstructionsMaxIssues = 200;
+constexpr double lcInstructionsCalloutPartScale = 0.8; // Of the parts of other steps.
 constexpr double lcInstructionsPictureBorder = lcInstructionsOutlineWidth * 2.0 + 3.0;
 constexpr float lcInstructionsMaxStepScale = 2.0f; // Of the one that fits the complete model.
 
@@ -50,6 +53,29 @@ static QString lcGetModelTitle(const lcModel* Model)
 	const QString Suffix = QFileInfo(Name).suffix().toLower();
 
 	return Suffix == QLatin1String("ldr") || Suffix == QLatin1String("mpd") || Suffix == QLatin1String("dat") ? Name.left(Name.size() - Suffix.size() - 1) : Name;
+}
+
+static QString lcGetTitleWithCount(const lcModel* Model, int Count)
+{
+	const QString Title = lcGetModelTitle(Model);
+
+	return Count > 1 ? QString::number(Count) + QChar(0x00d7) + QLatin1Char(' ') + Title : Title;
+}
+
+static int lcGetCalloutFontSize(double Size, double Scale)
+{
+	return qMax(qRound(Size * Scale), 7);
+}
+
+static lcInstructionsItem lcMakeStepImageItem(const QRectF& Rect, size_t StepIndex)
+{
+	lcInstructionsItem Item;
+
+	Item.Type = lcInstructionsItemType::StepImage;
+	Item.Rect = Rect;
+	Item.StepIndex = StepIndex;
+
+	return Item;
 }
 
 static QString lcGetPartName(const lcPieceData* PieceData)
@@ -135,6 +161,9 @@ void lcInstructions::Update()
 	mPages.clear();
 	mAddedModels.clear();
 	mModelPages.clear();
+	mCountedModels.clear();
+	mCalloutSteps.clear();
+	mIssues.clear();
 	mEmptyStepCount = 0;
 
 	lcModel* const Model = mProject->GetMainModel();
@@ -182,19 +211,124 @@ void lcInstructions::AddModel(lcModel* Model, int Multiplier)
 {
 	mAddedModels.insert(Model);
 
+	const auto AddSubModel = [this](const lcInstructionsSubModel& SubModel, int ParentCount)
+	{
+		if (mAddedModels.find(SubModel.Model) == mAddedModels.end())
+			AddModel(SubModel.Model, lcMultiplyCounts(SubModel.Count, ParentCount));
+	};
+	lcStep LastStep = 0;
+
 	for (lcInstructionsStep& Step : GetModelSteps(Model, Multiplier))
 	{
+		LastStep = Step.Step;
+		FindCallouts(Step);
+
 		for (const lcInstructionsSubModel& SubModel : Step.SubModels)
-			if (mAddedModels.find(SubModel.Model) == mAddedModels.end())
-				AddModel(SubModel.Model, lcMultiplyCounts(SubModel.Count, Multiplier));
+		{
+			const auto Callout = std::find_if(Step.Callouts.begin(), Step.Callouts.end(), [&SubModel](const lcInstructionsCallout& Candidate) { return Candidate.Model == SubModel.Model; });
+
+			if (Callout == Step.Callouts.end())
+			{
+				AddSubModel(SubModel, Multiplier);
+				continue;
+			}
+
+			// There are no callouts in callouts.
+			for (const lcInstructionsStep& CalloutStep : Callout->Steps)
+				for (const lcInstructionsSubModel& CalloutSubModel : CalloutStep.SubModels)
+					AddSubModel(CalloutSubModel, Callout->Count);
+		}
+
+		for (const lcInstructionsCallout& Callout : Step.Callouts)
+			mAddedModels.insert(Callout.Model);
 
 		AddStep(std::move(Step));
 	}
+
+	// Steps after the last piece aren't shown.
+	for (auto DataIt = Model->GetInstructionsData().GetSteps().upper_bound(LastStep); DataIt != Model->GetInstructionsData().GetSteps().end() && DataIt->first <= Model->GetLastStep(); ++DataIt)
+		for (const QString& Callout : DataIt->second.Callouts)
+			AddIssue(Model, DataIt->first, tr("There is no callout for %1, because the step doesn't use it.").arg(Callout));
+}
+
+// Finds the submodels that are shown in a box next to the step. Keeps the reasons why others are not.
+void lcInstructions::FindCallouts(lcInstructionsStep& Step)
+{
+	const std::map<lcStep, lcInstructionsStepData>& Steps = Step.Model->GetInstructionsData().GetSteps();
+
+	for (auto DataIt = Steps.lower_bound(Step.FirstStep); DataIt != Steps.end() && DataIt->first <= Step.Step; ++DataIt)
+	{
+		for (const QString& Name : DataIt->second.Callouts)
+		{
+			const auto SubModel = std::find_if(Step.SubModels.begin(), Step.SubModels.end(), [&Name](const lcInstructionsSubModel& Candidate) { return Candidate.Model->GetFileName().compare(Name, Qt::CaseInsensitive) == 0; });
+
+			if (SubModel == Step.SubModels.end())
+			{
+				AddIssue(Step.Model, DataIt->first, tr("There is no callout for %1, because the step doesn't use it.").arg(Name));
+				continue;
+			}
+
+			// The steps that are left out can have the same ones.
+			if (std::any_of(Step.Callouts.begin(), Step.Callouts.end(), [&SubModel](const lcInstructionsCallout& Candidate) { return Candidate.Model == SubModel->Model; }))
+				continue;
+
+			lcInstructionsCallout Callout;
+
+			Callout.Model = SubModel->Model;
+			Callout.Count = lcMultiplyCounts(SubModel->Count, Step.Multiplier);
+			Callout.Steps = GetCalloutSteps(SubModel->Model);
+
+			if (Callout.Steps.empty())
+				AddIssue(Step.Model, Step.Step, tr("There is no callout for %1, because it has no visible pieces.").arg(Name));
+			else if (Callout.Steps.size() > static_cast<size_t>(lcInstructionsMaxCalloutSteps))
+				AddIssue(Step.Model, Step.Step, tr("%1 has %2 steps, but callouts can only have %3. It has pages of its own.").arg(Name, QString::number(Callout.Steps.size()), QString::number(lcInstructionsMaxCalloutSteps)));
+			else
+				Step.Callouts.push_back(std::move(Callout));
+		}
+	}
+
+	while (!Step.Callouts.empty() && !LayoutStep(Step).Complete)
+		RemoveLastCallout(Step);
+
+	for (const lcInstructionsCallout& Callout : Step.Callouts)
+		if (Callout.Model->GetInstructionsData().HasCallouts())
+			AddIssue(Step.Model, Step.Step, tr("The callouts in %1 are not shown, because it's a callout itself.").arg(Callout.Model->GetFileName()));
+}
+
+// The same submodel can be a callout in many steps, so the steps are only made once.
+const std::vector<lcInstructionsStep>& lcInstructions::GetCalloutSteps(lcModel* Model)
+{
+	const auto Existing = mCalloutSteps.find(Model);
+
+	return Existing != mCalloutSteps.end() ? Existing->second : mCalloutSteps.emplace(Model, GetModelSteps(Model, 1)).first->second;
+}
+
+void lcInstructions::AddIssue(const lcModel* Model, lcStep Step, const QString& Text)
+{
+	if (mIssues.size() >= lcInstructionsMaxIssues)
+		return;
+
+	const bool Known = std::any_of(mIssues.begin(), mIssues.end(), [&](const lcInstructionsIssue& Issue) { return Issue.Model == Model && Issue.Step == Step && Issue.Text == Text; });
+
+	if (!Known)
+		mIssues.push_back(lcInstructionsIssue{ Model, Step, Text });
+}
+
+std::vector<lcStep> lcInstructions::GetSubModelSteps(const lcModel* Model, const lcModel* SubModel)
+{
+	std::vector<lcStep> Steps;
+
+	for (const std::unique_ptr<lcPiece>& Piece : Model->GetPieces())
+		if (!Piece->IsHidden() && Piece->mPieceData->IsModel() && Piece->mPieceData->GetModel() == SubModel && (Steps.empty() || Steps.back() != Piece->GetStepShow()))
+			Steps.push_back(Piece->GetStepShow());
+
+	return Steps;
 }
 
 // Returns the steps that are shown, without the ones of submodels.
 std::vector<lcInstructionsStep> lcInstructions::GetModelSteps(lcModel* Model, int Multiplier)
 {
+	const bool FirstUse = mCountedModels.insert(Model).second;
 	std::vector<lcInstructionsStep> Steps;
 	std::map<lcStep, std::vector<const lcPiece*>> StepPieces;
 	std::set<lcStep> ChangedSteps;
@@ -234,7 +368,7 @@ std::vector<lcInstructionsStep> lcInstructions::GetModelSteps(lcModel* Model, in
 		// The last pieces must be shown somewhere.
 		if ((StepData.Hidden && Step != LastStep) || !Changed)
 		{
-			if (!StepData.Hidden)
+			if (!StepData.Hidden && FirstUse)
 				mEmptyStepCount++;
 
 			continue;
@@ -359,49 +493,130 @@ void lcInstructions::SetupPages()
 	mLastModel = nullptr;
 }
 
+// Returns the parts that are listed for a step. The ones of a callout are listed for its steps.
+std::vector<lcInstructionsPart> lcInstructions::GetStepParts(const lcInstructionsStep& Step) const
+{
+	std::vector<lcInstructionsPart> Parts;
+
+	for (const lcInstructionsPart& Part : Step.Parts)
+		if (std::none_of(Step.Callouts.begin(), Step.Callouts.end(), [&Part](const lcInstructionsCallout& Callout) { return Part.PieceData == Callout.Model->GetPieceData(); }))
+			Parts.push_back(Part);
+
+	return Parts;
+}
+
+lcInstructions::lcStepLayout lcInstructions::LayoutStep(const lcInstructionsStep& Step) const
+{
+	lcInstructionsCellContent Content;
+
+	if (Step.FirstOfModel && Step.Model != mProject->GetMainModel())
+		Content.TitleHeight = lcGetTextSize(QLatin1String("X"), qRound(lcInstructionsTitleFontSize * mScale), true).height() + 6.0 * mScale;
+
+	if (mSettings.StepNumber)
+		Content.Number = lcGetTextSize(QString::number(Step.Number), qRound(lcInstructionsNumberFontSize * mScale), true);
+
+	if (mSettings.PartsList)
+		Content.Parts = GetPartSizes(GetStepParts(Step), false);
+
+	std::vector<lcInstructionsCalloutContent> Callouts;
+	QSizeF ModelSize;
+
+	for (const lcInstructionsCallout& Callout : Step.Callouts)
+		Callouts.push_back(GetCalloutContent(Callout));
+
+	if (!Callouts.empty())
+	{
+		lcInstructionsStep FitStep;
+
+		FitStep.Model = Step.Model;
+		FitStep.Step = Step.Step;
+		FitStep.View = Step.View;
+		FitStep.ImageRect = mArea;
+
+		ModelSize = GetStepFit(FitStep, std::vector<lcVector3>()).Size;
+	}
+
+	lcStepLayout Layout;
+	const auto LayoutCallouts = [&]()
+	{
+		if (Callouts.empty())
+			Layout.Complete = true;
+		else
+		{
+			Layout.Callouts = lcLayoutInstructionsCallouts(Layout.Contents.Image, Callouts, ModelSize, mScale);
+			Layout.Complete = Layout.Callouts.Complete;
+
+			if (Layout.Complete)
+				Layout.Contents.Image = Layout.Callouts.Image;
+		}
+	};
+
+	Layout.NewPage = mPages.empty() || mPages.back().Steps.empty() || mUsedCells >= mCells.size() || Step.PageBreak || mLastModel != Step.Model;
+	Layout.Cell = mCells[Layout.NewPage ? 0 : mUsedCells];
+	Layout.Contents = lcLayoutInstructionsCell(Layout.Cell, Content, lcInstructionsMaxPartsHeight);
+
+	if (Layout.Contents.Complete)
+	{
+		LayoutCallouts();
+
+		if (Layout.Complete)
+			return Layout;
+	}
+
+	// The step gets a page of its own.
+	Layout.Cell = mArea;
+	Layout.NewPage = true;
+	Layout.Contents = lcLayoutInstructionsCell(Layout.Cell, Content, lcInstructionsMaxPartsHeight);
+
+	if (!Layout.Contents.Complete)
+		Layout.Contents = lcLayoutInstructionsCell(Layout.Cell, Content, lcInstructionsMaxPartsHeightPage);
+
+	if (!Layout.Contents.Complete)
+	{
+		// The parts are on pages before the step.
+		Content.Parts.clear();
+		Layout.Contents = lcLayoutInstructionsCell(Layout.Cell, Content, lcInstructionsMaxPartsHeight);
+	}
+
+	LayoutCallouts();
+
+	return Layout;
+}
+
 void lcInstructions::AddStep(lcInstructionsStep Step)
 {
+	lcStepLayout Layout = LayoutStep(Step);
+
+	// This was checked before, but the numbers of pages in the texts can need more room now.
+	while (!Layout.Complete)
+	{
+		lcModel* const Model = Step.Callouts.back().Model;
+		const int Count = Step.Callouts.back().Count;
+
+		RemoveLastCallout(Step);
+
+		if (mModelPages.find(Model) == mModelPages.end())
+			AddModel(Model, Count);
+
+		Layout = LayoutStep(Step);
+	}
+
 	const int NumberFontSize = qRound(lcInstructionsNumberFontSize * mScale);
 	const int TitleFontSize = qRound(lcInstructionsTitleFontSize * mScale);
 	const QString Number = QString::number(Step.Number);
-	const bool HasTitle = Step.FirstOfModel && Step.Model != mProject->GetMainModel();
-	lcInstructionsCellContent Content;
+	const bool HasTitle = !Layout.Contents.Title.isEmpty();
 
-	if (HasTitle)
-		Content.TitleHeight = lcGetTextSize(QLatin1String("X"), TitleFontSize, true).height() + 6.0 * mScale;
+	Step.Parts = GetStepParts(Step);
 
-	if (mSettings.StepNumber)
-		Content.Number = lcGetTextSize(Number, NumberFontSize, true);
-
-	if (mSettings.PartsList)
-		Content.Parts = GetPartSizes(Step.Parts, false);
-
-	bool NewPage = mPages.empty() || mPages.back().Steps.empty() || mUsedCells >= mCells.size() || Step.PageBreak || mPages.back().Steps.back().Model != Step.Model;
-	QRectF Cell = mCells[NewPage ? 0 : mUsedCells];
-	lcInstructionsCellLayout Layout = lcLayoutInstructionsCell(Cell, Content, lcInstructionsMaxPartsHeight);
-
-	if (!Layout.Complete)
+	if (mSettings.PartsList && !Step.Parts.empty() && Layout.Contents.Parts.empty())
 	{
-		Cell = mArea;
-		NewPage = true;
-		Layout = lcLayoutInstructionsCell(Cell, Content, lcInstructionsMaxPartsHeight);
+		if (HasTitle)
+			mModelPages.emplace(Step.Model, mPages.size());
 
-		if (!Layout.Complete)
-			Layout = lcLayoutInstructionsCell(Cell, Content, lcInstructionsMaxPartsHeightPage);
-
-		if (!Layout.Complete)
-		{
-			if (HasTitle)
-				mModelPages.emplace(Step.Model, mPages.size());
-
-			AddPartsPages(tr("Parts for Step %1").arg(Number), Step.Parts, false);
-
-			Content.Parts.clear();
-			Layout = lcLayoutInstructionsCell(Cell, Content, lcInstructionsMaxPartsHeight);
-		}
+		AddPartsPages(tr("Parts for Step %1").arg(Number), Step.Parts, false);
 	}
 
-	if (NewPage)
+	if (Layout.NewPage)
 	{
 		mPages.emplace_back();
 		mUsedCells = 0;
@@ -409,43 +624,111 @@ void lcInstructions::AddStep(lcInstructionsStep Step)
 
 	lcInstructionsPage& Page = mPages.back();
 
-	mUsedCells = Cell == mArea ? mCells.size() : mUsedCells + 1;
+	mUsedCells = Layout.Cell == mArea ? mCells.size() : mUsedCells + 1;
 
 	if (HasTitle)
 	{
 		mModelPages.emplace(Step.Model, mPages.size() - 1);
-
-		const QString Title = lcGetModelTitle(Step.Model);
-
-		Page.Items.push_back(lcMakeTextItem(Layout.Title, Step.Multiplier > 1 ? QString::number(Step.Multiplier) + QChar(0x00d7) + QLatin1Char(' ') + Title : Title, TitleFontSize, true, Qt::AlignLeft | Qt::AlignTop));
+		Page.Items.push_back(lcMakeTextItem(Layout.Contents.Title, lcGetTitleWithCount(Step.Model, Step.Multiplier), TitleFontSize, true, Qt::AlignLeft | Qt::AlignTop));
 	}
 
-	Step.Rect = Cell;
-	Step.ImageRect = Layout.Image;
+	Step.Rect = Layout.Cell;
+	Step.ImageRect = Layout.Contents.Image;
 
-	lcInstructionsItem Image;
+	Page.Items.push_back(lcMakeStepImageItem(Step.ImageRect, Page.Steps.size()));
 
-	Image.Type = lcInstructionsItemType::StepImage;
-	Image.Rect = Layout.Image;
-	Image.StepIndex = Page.Steps.size();
-	Page.Items.push_back(Image);
+	if (!Layout.Contents.Number.isEmpty())
+		Page.Items.push_back(lcMakeTextItem(Layout.Contents.Number, Number, NumberFontSize, true, Qt::AlignLeft | Qt::AlignTop));
 
-	if (!Layout.Number.isEmpty())
-		Page.Items.push_back(lcMakeTextItem(Layout.Number, Number, NumberFontSize, true, Qt::AlignLeft | Qt::AlignTop));
-
-	if (!Layout.Parts.empty())
+	if (!Layout.Contents.Parts.empty())
 	{
 		lcInstructionsItem Box;
 
 		Box.Type = lcInstructionsItemType::Box;
-		Box.Rect = Layout.PartsBox;
+		Box.Rect = Layout.Contents.PartsBox;
 		Page.Items.push_back(Box);
 
-		AddParts(Page, Step.Parts, 0, Layout.Parts, false);
+		AddParts(Page, Step.Parts, 0, Layout.Contents.Parts, false);
 	}
+
+	const size_t StepIndex = Page.Steps.size();
 
 	mLastModel = Step.Model;
 	Page.Steps.push_back(std::move(Step));
+
+	for (size_t CalloutIndex = 0; CalloutIndex < Layout.Callouts.Callouts.size(); CalloutIndex++)
+		AddCallout(Page, StepIndex, CalloutIndex, Layout.Callouts.Callouts[CalloutIndex]);
+}
+
+lcInstructionsCalloutContent lcInstructions::GetCalloutContent(const lcInstructionsCallout& Callout) const
+{
+	lcInstructionsCalloutContent Content;
+
+	Content.Title = lcGetTextSize(lcGetTitleWithCount(Callout.Model, Callout.Count), lcGetCalloutFontSize(lcInstructionsCalloutTitleFontSize, mScale), true);
+
+	for (const lcInstructionsStep& Step : Callout.Steps)
+	{
+		lcInstructionsCalloutStepContent StepContent;
+
+		if (mSettings.StepNumber && Callout.Steps.size() > 1)
+			StepContent.Number = lcGetTextSize(QString::number(Step.Number), lcGetCalloutFontSize(lcInstructionsCalloutNumberFontSize, mScale), true);
+
+		if (mSettings.PartsList)
+			StepContent.Parts = GetPartSizes(Step.Parts, false);
+
+		for (lcInstructionsPartSize& Part : StepContent.Parts)
+			Part.Image *= lcInstructionsCalloutPartScale;
+
+		Content.Steps.push_back(std::move(StepContent));
+	}
+
+	return Content;
+}
+
+// Adds the box of a callout, and its steps after the one that it belongs to.
+void lcInstructions::AddCallout(lcInstructionsPage& Page, size_t ParentIndex, size_t CalloutIndex, const lcInstructionsCalloutLayout& Layout)
+{
+	lcInstructionsCallout& Callout = Page.Steps[ParentIndex].Callouts[CalloutIndex];
+	std::vector<lcInstructionsStep> Steps = std::move(Callout.Steps);
+	lcInstructionsItem Box;
+
+	mModelPages.emplace(Callout.Model, mPages.size() - 1);
+
+	Box.Type = lcInstructionsItemType::CalloutBox;
+	Box.Rect = Layout.Box;
+	Page.Items.push_back(Box);
+	Page.Items.push_back(lcMakeTextItem(Layout.Title, lcGetTitleWithCount(Callout.Model, Callout.Count), lcGetCalloutFontSize(lcInstructionsCalloutTitleFontSize, mScale), true, Qt::AlignLeft | Qt::AlignTop));
+
+	Callout.Steps.clear();
+	Callout.Rect = Layout.Box;
+
+	for (size_t Index = 0; Index < Steps.size(); Index++)
+		Callout.StepIndices.push_back(Page.Steps.size() + Index);
+
+	for (size_t Index = 0; Index < Steps.size(); Index++)
+	{
+		const lcInstructionsCalloutStepLayout& StepLayout = Layout.Steps[Index];
+		lcInstructionsStep& Step = Steps[Index];
+
+		Step.Parent = ParentIndex;
+		Step.Rect = StepLayout.Rect;
+		Step.ImageRect = StepLayout.Image;
+
+		Page.Items.push_back(lcMakeStepImageItem(Step.ImageRect, Page.Steps.size()));
+
+		if (!StepLayout.Number.isEmpty())
+			Page.Items.push_back(lcMakeTextItem(StepLayout.Number, QString::number(Step.Number), lcGetCalloutFontSize(lcInstructionsCalloutNumberFontSize, mScale), true, Qt::AlignLeft | Qt::AlignTop));
+
+		AddParts(Page, Step.Parts, 0, StepLayout.Parts, false);
+		Page.Steps.push_back(std::move(Step));
+	}
+}
+
+// Shows the last callout of a step on pages of its own instead.
+void lcInstructions::RemoveLastCallout(lcInstructionsStep& Step)
+{
+	AddIssue(Step.Model, Step.Step, tr("The callout for %1 needs more room than there is on a page, so it has pages of its own.").arg(Step.Callouts.back().Model->GetFileName()));
+	Step.Callouts.pop_back();
 }
 
 QString lcInstructions::GetPartText(const lcInstructionsPart& Part) const

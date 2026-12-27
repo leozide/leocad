@@ -4,6 +4,12 @@
 constexpr double lcInstructionsPartSpacing = 8.0;
 constexpr double lcInstructionsBoxPadding = 6.0;
 constexpr double lcInstructionsCellSpacing = 12.0;
+constexpr double lcInstructionsCalloutWidth = 130.0; // Of the picture of a step in a callout, if there is enough room.
+constexpr double lcInstructionsCalloutMinWidth = 60.0; // About 2 cm, also on small pages.
+constexpr double lcInstructionsCalloutHeight = 0.8; // Of the width.
+constexpr double lcInstructionsMinPicture = 0.4; // Of the area next to the callouts that is left for the picture of the step.
+constexpr double lcInstructionsMinPictureGain = 1.4; // How much larger it must get if the pictures in the callouts get smaller.
+constexpr double lcInstructionsUnlimited = 1.0e6;
 
 lcInstructionsPartsLayout lcLayoutInstructionsParts(const std::vector<lcInstructionsPartSize>& Parts, size_t First, const QSizeF& Area, double Scale)
 {
@@ -124,6 +130,198 @@ lcInstructionsCellLayout lcLayoutInstructionsCell(const QRectF& Cell, const lcIn
 	Layout.Image = Area;
 
 	return Layout;
+}
+
+// Places the steps of a callout in rows, with the size that they need. The parts are next to the number of their step, and the picture is below them.
+static lcInstructionsCalloutLayout lcLayoutInstructionsCallout(const lcInstructionsCalloutContent& Content, int Columns, const QSizeF& ImageSize, double PartsScale)
+{
+	double CellWidth = ImageSize.width();
+
+	// No part is smaller than the others, so the widest one can need more room.
+	for (const lcInstructionsCalloutStepContent& Step : Content.Steps)
+		for (const lcInstructionsPartSize& Part : Step.Parts)
+			CellWidth = qMax(CellWidth, (Step.Number.isEmpty() ? 0.0 : Step.Number.width() + lcInstructionsPartSpacing) + qMax(Part.Image.width() * PartsScale, Part.Text.width()));
+
+	const int UsedColumns = qMin(Columns, static_cast<int>(Content.Steps.size()));
+	const double Spacing = (UsedColumns - 1) * lcInstructionsCellSpacing;
+
+	// Makes some room for a long name.
+	CellWidth = qMax(CellWidth, (qMin(Content.Title.width(), ImageSize.width() * 1.5) - Spacing) / UsedColumns);
+
+	const double Width = UsedColumns * CellWidth + Spacing;
+	lcInstructionsCalloutLayout Layout;
+	double Top = lcInstructionsBoxPadding;
+
+	if (!Content.Title.isEmpty())
+	{
+		Layout.Title = QRectF(lcInstructionsBoxPadding, Top, Width, Content.Title.height());
+		Top = Layout.Title.bottom() + lcInstructionsPartSpacing / 2.0;
+	}
+
+	for (size_t RowStart = 0; RowStart < Content.Steps.size(); RowStart += UsedColumns)
+	{
+		const size_t RowEnd = qMin(RowStart + UsedColumns, Content.Steps.size());
+		double HeaderHeight = 0.0;
+
+		for (size_t Index = RowStart; Index < RowEnd; Index++)
+		{
+			const lcInstructionsCalloutStepContent& Step = Content.Steps[Index];
+			const double Left = lcInstructionsBoxPadding + (Index - RowStart) * (CellWidth + lcInstructionsCellSpacing);
+			lcInstructionsCalloutStepLayout StepLayout;
+			double PartsLeft = Left;
+
+			if (!Step.Number.isEmpty())
+			{
+				StepLayout.Number = QRectF(QPointF(Left, Top), Step.Number);
+				HeaderHeight = qMax(HeaderHeight, Step.Number.height());
+				PartsLeft = StepLayout.Number.right() + lcInstructionsPartSpacing;
+			}
+
+			if (!Step.Parts.empty())
+			{
+				// Rounding must not break a row.
+				const QSizeF PartsArea(Left + CellWidth - PartsLeft + 0.001, lcInstructionsUnlimited);
+				lcInstructionsPartsLayout Parts = lcLayoutInstructionsParts(Step.Parts, 0, PartsArea, PartsScale);
+
+				for (lcInstructionsPartRects& Part : Parts.Parts)
+				{
+					Part.Image.translate(PartsLeft, Top);
+					Part.Text.translate(PartsLeft, Top);
+				}
+
+				StepLayout.Parts = std::move(Parts.Parts);
+				HeaderHeight = qMax(HeaderHeight, Parts.Size.height());
+			}
+
+			StepLayout.Rect = QRectF(Left, Top, CellWidth, 0.0);
+			Layout.Steps.push_back(std::move(StepLayout));
+		}
+
+		const double ImageTop = Top + (HeaderHeight > 0.0 ? HeaderHeight + lcInstructionsPartSpacing / 2.0 : 0.0);
+
+		// The pictures of a row are next to each other.
+		for (size_t Index = RowStart; Index < RowEnd; Index++)
+		{
+			lcInstructionsCalloutStepLayout& Step = Layout.Steps[Index];
+
+			Step.Image = QRectF(Step.Rect.left(), ImageTop, CellWidth, ImageSize.height());
+			Step.Rect.setBottom(Step.Image.bottom());
+		}
+
+		Top = ImageTop + ImageSize.height() + lcInstructionsPartSpacing;
+	}
+
+	Layout.Box = QRectF(0.0, 0.0, Width + lcInstructionsBoxPadding * 2.0, Top - lcInstructionsPartSpacing + lcInstructionsBoxPadding);
+
+	return Layout;
+}
+
+static void lcMoveInstructionsCallout(lcInstructionsCalloutLayout& Layout, const QPointF& Offset)
+{
+	Layout.Box.translate(Offset);
+	Layout.Title.translate(Offset);
+
+	for (lcInstructionsCalloutStepLayout& Step : Layout.Steps)
+	{
+		Step.Rect.translate(Offset);
+		Step.Number.translate(Offset);
+		Step.Image.translate(Offset);
+
+		for (lcInstructionsPartRects& Part : Step.Parts)
+		{
+			Part.Image.translate(Offset);
+			Part.Text.translate(Offset);
+		}
+	}
+}
+
+// Moves the boxes to the right or the bottom side of the area. They are above each other on the right, and next to each other at the bottom.
+static lcInstructionsCalloutsLayout lcPlaceInstructionsCallouts(const QRectF& Area, std::vector<lcInstructionsCalloutLayout> Callouts, bool Right)
+{
+	const double MaxWidth = Right ? 0.0 : Area.width();
+	std::vector<QPointF> Positions;
+	double Left = 0.0, Top = 0.0, RowHeight = 0.0, Width = 0.0;
+
+	for (const lcInstructionsCalloutLayout& Callout : Callouts)
+	{
+		if (Left > 0.0 && Left + Callout.Box.width() > MaxWidth)
+		{
+			Left = 0.0;
+			Top += RowHeight + lcInstructionsPartSpacing;
+			RowHeight = 0.0;
+		}
+
+		Positions.emplace_back(Left, Top);
+		RowHeight = qMax(RowHeight, Callout.Box.height());
+		Width = qMax(Width, Left + Callout.Box.width());
+		Left += Callout.Box.width() + lcInstructionsPartSpacing;
+	}
+
+	const QSizeF Size(Width, Top + RowHeight);
+	lcInstructionsCalloutsLayout Layout;
+
+	Layout.Image = Right ? Area.adjusted(0.0, 0.0, -Size.width() - lcInstructionsCellSpacing, 0.0) : Area.adjusted(0.0, 0.0, 0.0, -Size.height() - lcInstructionsCellSpacing);
+
+	if (Size.width() > Area.width() || Size.height() > Area.height() || Layout.Image.width() < Area.width() * lcInstructionsMinPicture || Layout.Image.height() < Area.height() * lcInstructionsMinPicture)
+		return Layout;
+
+	const QPointF Corner(Right ? Area.right() - Size.width() : Area.left(), Right ? Area.top() : Area.bottom() - Size.height());
+
+	for (size_t Index = 0; Index < Callouts.size(); Index++)
+		lcMoveInstructionsCallout(Callouts[Index], Corner + Positions[Index]);
+
+	Layout.Callouts = std::move(Callouts);
+	Layout.Complete = true;
+
+	return Layout;
+}
+
+lcInstructionsCalloutsLayout lcLayoutInstructionsCallouts(const QRectF& Area, const std::vector<lcInstructionsCalloutContent>& Callouts, const QSizeF& ModelSize, double Scale)
+{
+	const double MaxWidth = qMax(lcInstructionsCalloutWidth * Scale, lcInstructionsCalloutMinWidth);
+	lcInstructionsCalloutsLayout Best;
+	double BestScale = 0.0;
+	size_t MaxColumns = 1;
+
+	for (const lcInstructionsCalloutContent& Callout : Callouts)
+		MaxColumns = qMax(MaxColumns, Callout.Steps.size());
+
+	for (const double Size : { 1.0, 0.85, 0.7, 0.55 })
+	{
+		const QSizeF ImageSize(MaxWidth * Size, MaxWidth * Size * lcInstructionsCalloutHeight);
+
+		if (ImageSize.width() < lcInstructionsCalloutMinWidth)
+			break;
+
+		// Smaller pictures in the callouts must make the one of the step noticeably larger.
+		double MinScale = BestScale * lcInstructionsMinPictureGain;
+		double BestArea = 0.0;
+
+		for (size_t Columns = 1; Columns <= MaxColumns; Columns++)
+		{
+			std::vector<lcInstructionsCalloutLayout> Boxes;
+
+			for (const lcInstructionsCalloutContent& Callout : Callouts)
+				Boxes.push_back(lcLayoutInstructionsCallout(Callout, static_cast<int>(Columns), ImageSize, qMin(1.0, Size + 0.15)));
+
+			for (const bool Right : { true, false })
+			{
+				lcInstructionsCalloutsLayout Layout = lcPlaceInstructionsCallouts(Area, Boxes, Right);
+				const double PictureScale = qMin(Layout.Image.width() / qMax(ModelSize.width(), 1.0), Layout.Image.height() / qMax(ModelSize.height(), 1.0));
+				const double PictureArea = Layout.Image.width() * Layout.Image.height();
+
+				// If the model has the same size, the one that leaves more room looks better.
+				if (!Layout.Complete || PictureScale < MinScale * 0.999 || (PictureScale < MinScale * 1.001 && PictureArea <= BestArea))
+					continue;
+
+				MinScale = BestScale = PictureScale;
+				BestArea = PictureArea;
+				Best = std::move(Layout);
+			}
+		}
+	}
+
+	return Best;
 }
 
 std::vector<QRectF> lcGetInstructionsCells(const QRectF& Area, int Rows, int Columns, bool Vertical)

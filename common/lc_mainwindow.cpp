@@ -256,11 +256,6 @@ void lcMainWindow::CreateActions()
 	FileRenderEyesightIcon.addFile(":/resources/file_render_eyesight_16.png");
 	mActions[LC_FILE_RENDER_EYESIGHT]->setIcon(FileRenderEyesightIcon);
 
-	QIcon FileOpenInBlenderIcon;
-	FileOpenInBlenderIcon.addFile(":/resources/file_render_open_in_blender.png");
-	FileOpenInBlenderIcon.addFile(":/resources/file_render_open_in_blender_16.png");
-	mActions[LC_FILE_RENDER_OPEN_IN_BLENDER]->setIcon(FileOpenInBlenderIcon);
-
 	mActions[LC_EDIT_ACTION_CAMERA]->setIcon(QIcon(":/resources/action_camera.png"));
 	mActions[LC_EDIT_ACTION_ROTATE_VIEW]->setIcon(QIcon(":/resources/action_rotate_view.png"));
 	mActions[LC_EDIT_ACTION_ROLL]->setIcon(QIcon(":/resources/action_roll.png"));
@@ -465,7 +460,6 @@ void lcMainWindow::CreateMenus()
 	RenderMenu->addAction(mActions[LC_FILE_RENDER_POVRAY]);
 	RenderMenu->addAction(mActions[LC_FILE_RENDER_BLENDER]);
 	RenderMenu->addAction(mActions[LC_FILE_RENDER_EYESIGHT]);
-	RenderMenu->addAction(mActions[LC_FILE_RENDER_OPEN_IN_BLENDER]);
 #endif // !LC_DISABLE_RENDER_DIALOG
 	FileMenu->addAction(mActions[LC_FILE_INSTRUCTIONS]);
 	FileMenu->addAction(mActions[LC_FILE_PRINT]);
@@ -3069,10 +3063,6 @@ void lcMainWindow::HandleCommand(lcCommandId CommandId)
 
 	case LC_FILE_RENDER_EYESIGHT:
 		ShowRenderDialog(lcRenderDialogMode::RenderEyesight);
-		break;
-
-	case LC_FILE_RENDER_OPEN_IN_BLENDER:
-		ShowRenderDialog(lcRenderDialogMode::OpenInBlender);
 		break;
 
 	case LC_FILE_INSTRUCTIONS:

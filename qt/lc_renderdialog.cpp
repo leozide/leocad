@@ -107,57 +107,22 @@ lcRenderDialog::lcRenderDialog(QWidget* Parent, lcRenderDialogMode RenderDialogM
 	}
 	else
 	{
-		setWindowTitle(mDialogMode == lcRenderDialogMode::OpenInBlender ? tr("Blender LDraw Import") : tr("Blender Image Render"));
-		setWhatsThis(tr("<p><b>Blender Image Render</b></p><p>Render the main model with the Blender LDraw add-on at its last building step. Configure Blender and its add-on through Settings, choose an output image, then select Render.</p><p>The preview is scaled to fit the dialog. View Log shows diagnostic output when available.</p>"));
+		setWindowTitle(tr("Blender Image Render"));
+		setWhatsThis(tr("<p><b>Blender Image Render</b></p><p>Render the main model with the Blender LDraw add-on at its last building step. Configure Blender and its add-on through Settings. Choose an output image and select Render, or select Open in Blender to edit the model without rendering an image.</p><p>The preview is scaled to fit the dialog. View Log shows diagnostic output when available.</p>"));
 		mSettingsButton->setWhatsThis(tr("<p><b>Blender Settings</b></p><p>Configure the Blender executable, LDraw import modules, library paths, and render settings. Blender and an import module must be configured before rendering or opening the model.</p>"));
-
-		bool BlenderConfigured = !lcGetProfileString(LC_PROFILE_BLENDER_IMPORT_MODULE).isEmpty();
-
-		QStringList const& DataPathList = QStandardPaths::standardLocations(QStandardPaths::AppLocalDataLocation);
-		if (!QDir(QString("%1/Blender/addons/%2").arg(DataPathList.first(), LC_BLENDER_ADDON_RENDER_FOLDER)).isReadable())
-		{
-			BlenderConfigured = false;
-			lcSetProfileString(LC_PROFILE_BLENDER_IMPORT_MODULE, QString());
-		}
-
-		mRenderButton->setToolTip(BlenderConfigured ? tr("Render the main model with Blender.") : tr("Blender not configured. Use Settings to configure."));
-		mRenderButton->setEnabled(BlenderConfigured);
 
 		mSettingsButton->setToolTip(tr("Configure Blender, its add-on, and render settings."));
 
-		if (mDialogMode == lcRenderDialogMode::OpenInBlender)
-		{
-			mSettingsButton->setToolTip(tr("Configure Blender and its LDraw import settings."));
+		mOpenInBlenderButton = ui->buttonBox->addButton(tr("Open in Blender"), QDialogButtonBox::ActionRole);
+		mOpenInBlenderButton->setWhatsThis(tr("<p><b>Open in Blender</b></p><p>Import the main model at its last building step into Blender for editing. Configure Blender and its LDraw import add-on through Settings if this action is unavailable.</p>"));
+		connect(mOpenInBlenderButton, &QPushButton::clicked, this, [this]() { RenderBlender(nullptr); });
+		UpdateBlenderButtons();
 
-			mRenderButton->setText(tr("Open in Blender"));
-			setWhatsThis(tr("<p><b>Open in Blender</b></p><p>Export the main model at its last building step and open it in Blender for editing. Use Settings to configure Blender and its LDraw import add-on, then select Open in Blender.</p><p>This mode does not save a rendered image.</p>"));
-			mRenderButton->setWhatsThis(tr("<p><b>Open in Blender</b></p><p>Import the main model at its last building step into Blender for editing. Configure Blender and its LDraw import add-on through Settings if this action is unavailable.</p>"));
-
-			if (BlenderConfigured)
-				mRenderButton->setToolTip(tr("Import the main model and open it in Blender."));
-
-			ui->outputLabel->hide();
-			ui->OutputEdit->hide();
-			ui->RenderProgress->hide();
-			ui->OutputBrowseButton->hide();
-			ui->CameraLabel->hide();
-			ui->CameraComboBox->hide();
-			mLogButton->hide();
-
-			adjustSize();
-			setMinimumWidth(ui->preview->geometry().width());
-			ui->preview->hide();
-		}
-		else
-		{
-			QImage Image(QPixmap(":/resources/file_render_blender_logo_1280x720.png").toImage());
-			Image = Image.convertToFormat(QImage::Format_ARGB32_Premultiplied);
-			ui->preview->SetImage(Image);
-		}
+		QImage Image(":/resources/file_render_blender_logo_1280x720.png");
+		ui->preview->SetImage(Image.convertToFormat(QImage::Format_ARGB32_Premultiplied));
 	}
 
-	if (mDialogMode != lcRenderDialogMode::OpenInBlender)
-		PopulateCameras();
+	PopulateCameras();
 
 	connect(&mUpdateTimer, &QTimer::timeout, this, &lcRenderDialog::Update);
 
@@ -190,6 +155,19 @@ QString lcRenderDialog::GetEyesightImageFileName() const
 QString lcRenderDialog::GetEyesightPreviewFileName() const
 {
 	return mRenderDirectory.filePath(QLatin1String("leocad-eyesight-render.preview"));
+}
+
+void lcRenderDialog::UpdateBlenderButtons()
+{
+	const QDir DataDirectory(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation));
+	const QDir AddonDirectory(DataDirectory.filePath(QStringLiteral("Blender/addons/") + QLatin1String(LC_BLENDER_ADDON_RENDER_FOLDER)));
+	const bool Configured = AddonDirectory.isReadable() && !lcGetProfileString(LC_PROFILE_BLENDER_IMPORT_MODULE).isEmpty();
+	const QString Configure = tr("Blender not configured. Use Settings to configure.");
+
+	mRenderButton->setEnabled(Configured);
+	mRenderButton->setToolTip(Configured ? tr("Render the main model with Blender.") : Configure);
+	mOpenInBlenderButton->setEnabled(Configured);
+	mOpenInBlenderButton->setToolTip(Configured ? tr("Import the main model and open it in Blender.") : Configure);
 }
 
 void lcRenderDialog::UpdateEyesightRenderButton()
@@ -240,15 +218,15 @@ void lcRenderDialog::FinishRender()
 	mRenderCameras.clear();
 	mRenderOutputFiles.clear();
 
-	if (mDialogMode != lcRenderDialogMode::OpenInBlender)
-	{
-		mRenderButton->setText(tr("Render"));
-		mSettingsButton->setEnabled(true);
-		ui->CameraComboBox->setEnabled(ui->CameraComboBox->count() > 1);
-		ui->OutputEdit->setEnabled(true);
-		ui->OutputBrowseButton->setEnabled(true);
-		ui->RenderProgress->setFormat("%p%");
-	}
+	mRenderButton->setText(tr("Render"));
+	mSettingsButton->setEnabled(true);
+	ui->CameraComboBox->setEnabled(ui->CameraComboBox->count() > 1);
+	ui->OutputEdit->setEnabled(true);
+	ui->OutputBrowseButton->setEnabled(true);
+	ui->RenderProgress->setFormat("%p%");
+
+	if (mOpenInBlenderButton)
+		UpdateBlenderButtons();
 }
 
 bool lcRenderDialog::PromptCancel()
@@ -288,12 +266,6 @@ void lcRenderDialog::RenderButtonClicked()
 
 	mPreviewWidth  = ui->preview->width();
 	mPreviewHeight = ui->preview->height();
-
-	if (mDialogMode == lcRenderDialogMode::OpenInBlender)
-	{
-		RenderBlender(nullptr);
-		return;
-	}
 
 	if (!mRenderDirectory.isValid())
 	{
@@ -388,6 +360,10 @@ void lcRenderDialog::RenderButtonClicked()
 	}
 
 	mRenderCameraIndex = 0;
+
+	if (mOpenInBlenderButton)
+		mOpenInBlenderButton->setEnabled(false);
+
 	mSettingsButton->setEnabled(false);
 	ui->CameraComboBox->setEnabled(false);
 	ui->OutputEdit->setEnabled(false);
@@ -664,7 +640,7 @@ void lcRenderDialog::RenderBlender(const lcCamera* Camera)
 		return QString::fromUtf8(Literal.mid(1, Literal.size() - 2));
 	};
 
-	const QString ImageFile = Camera ? mRenderDirectory.filePath(QLatin1String("leocad-blender-render.png")) : ui->OutputEdit->text();
+	const QString ImageFile = Camera ? mRenderDirectory.filePath(QLatin1String("leocad-blender-render.png")) : lcGetActiveProject()->GetImageFileName(false);
 	QString Expression = QStringLiteral("import bpy; bpy.ops.render_scene.lpub3d_render_ldraw('EXEC_DEFAULT', "
 		"resolution_width=%1, resolution_height=%2, render_percentage=%3, model_file=%4, image_file=%5, "
 		"use_ldraw_import_mm=%6, search_additional_paths=True, cli_render=True")
@@ -1212,11 +1188,7 @@ void lcRenderDialog::SettingsButtonClicked()
 	else
 	{
 		lcBlenderPreferencesDialog::GetBlenderPreferences(mWidth, mHeight, mScale, this);
-
-		if (lcGetProfileString(LC_PROFILE_BLENDER_IMPORT_MODULE).isEmpty())
-			mRenderButton->setToolTip(tr("Blender not configured. Use Settings to configure."));
-		else
-			mRenderButton->setEnabled(true);
+		UpdateBlenderButtons();
 	}
 }
 

@@ -11,7 +11,6 @@ enum class lcRenderDialogMode
 {
 	RenderPOVRay,
 	RenderBlender,
-	OpenInBlender,
 	RenderEyesight
 };
 
@@ -96,6 +95,7 @@ protected:
 	void RenderEyesight(const lcCamera& Camera);
 	void UpdatePOVRayPreview(bool ProcessFinished);
 	void UpdateEyesightPreview();
+	void UpdateBlenderButtons();
 	void UpdateEyesightRenderButton();
 	void ResetEyesightRun();
 	void CloseProcess();
@@ -108,6 +108,7 @@ protected:
 	QImage mImage;
 	QString mStdOut;
 	QPushButton* mRenderButton = nullptr;
+	QPushButton* mOpenInBlenderButton = nullptr;
 	QPushButton* mSettingsButton = nullptr;
 	QPushButton* mLogButton = nullptr;
 	lcRenderProcess* mProcess = nullptr;

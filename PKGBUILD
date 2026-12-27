@@ -1,6 +1,6 @@
 # Maintainer: Peter Bartfai <pbartfai[at]stardust[dot]hu>
 pkgname=leocad
-pkgver=18.02
+pkgver=26.09
 pkgrel=1
 pkgdesc="LeoCAD is a CAD program for creating virtual LEGO models."
 url="http://leocad.org"
@@ -45,7 +45,7 @@ package() {
 				${pkgdir}/usr/share/mime/packages/leocad.xml
   install -m 644 qt/leocad.desktop \
 				${pkgdir}/usr/share/applications/leocad.desktop
-  install -m 644 resources/application-vnd.leocad.svg \
+  install -m 644 tools/icon/scalable/mimetypes/application-vnd.leocad.svg \
 				${pkgdir}/usr/share/icons/hicolor/scalable/mimetypes/application-vnd.leocad.svg
   make INSTALL_ROOT="${pkgdir}" install
 }

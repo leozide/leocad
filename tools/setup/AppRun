@@ -16,10 +16,13 @@ possible_locations=(
     "/etc/ssl/cert.pem"                                 # Alpine Linux
 )
 
-for location in "\${possible_locations[@]}"; do
-    if [ -r "\${location}" ]; then
-    export SSL_CERT_FILE="\${location}"
-    break
+for location in "${possible_locations[@]}"; do
+    if [ -f "$location" ] && [ -r "$location" ]; then
+        export SSL_CERT_FILE="$location"
+        break
+    elif [ -d "$location" ] && [ -r "$location" ]; then
+        export SSL_CERT_DIR="$location"
+        break
     fi
 done
 

@@ -98,9 +98,14 @@ protected:
 	lcMcpToolResult InsertStep(const QJsonObject& Arguments);
 	lcMcpToolResult RemoveStep(const QJsonObject& Arguments);
 	lcMcpToolResult SuggestSteps(const QJsonObject& Arguments);
+	lcMcpToolResult GetInstructionsPages(const QJsonObject& Arguments);
+	lcMcpToolResult GetInstructionsPage(const QJsonObject& Arguments);
+	lcMcpToolResult EditInstructions(const QJsonObject& Arguments);
+	lcMcpToolResult ExportInstructions(const QJsonObject& Arguments);
 	lcMcpToolResult Undo(const QJsonObject& Arguments);
 	lcMcpToolResult Redo(const QJsonObject& Arguments);
 
 	std::vector<lcMcpCommand> mCommands;
+	qint64 mMaxInstructionsTime = 300000; // The same for an export of the pages.
 	qint64 mMaxCheckTime = 300000; // In milliseconds, LeoCAD can't do anything else during a check.
 };

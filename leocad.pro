@@ -258,6 +258,7 @@ SOURCES += \
 	common/lc_mcpexchange.cpp \
 	common/lc_mcphelpers.cpp \
 	common/lc_mcphttp.cpp \
+	common/lc_mcpinstructions.cpp \
 	common/lc_mcpldraw.cpp \
 	common/lc_mcpmodels.cpp \
 	common/lc_mcpparts.cpp \

@@ -128,10 +128,13 @@ of a `library.bin` to `args`, or set the `LEOCAD_LIB` environment variable.
 | `check_model` | Find overlapping and loose parts. | |
 | `list_connectors` | Where a piece or part can be connected: studs, holes, hinges, balls. | |
 | `get_snapshot` | A PNG picture of a model. | |
+| `get_instructions` | The pages of the building instructions: steps, views, new parts and page setup. | |
+| `get_instructions_page` | A PNG picture of a page of the building instructions. | |
 | `new_project` | Close the project and create an empty one. | project |
 | `open_project` | Close the project and open an LDraw or BrickLink Studio file. | project |
 | `save_project` | Save the project. | files |
 | `export` | Export to Wavefront, COLLADA, CSV, POV-Ray, LDraw or a BrickLink Wanted List. | files |
+| `export_instructions` | Save the building instructions as a PDF file or as pictures. | files |
 | `set_active_model` | Show another model of the project. LeoCAD keeps the last 10 tabs that this tool and `add_model` opened. | view |
 | `add_model` | Add an empty model and show it, can't be undone. | model |
 | `put_model` | Create or replace a model from LDraw text, can't be undone. | model |
@@ -143,6 +146,7 @@ of a `library.bin` to `args`, or set the `LEOCAD_LIB` environment variable.
 | `insert_step` | Insert a building step. | model |
 | `remove_step` | Remove a building step, but not its pieces. | model |
 | `suggest_steps` | Sort the pieces of a model into building steps, and with `apply` put them there. | model |
+| `edit_instructions` | Change the page setup, or the view, page break and visibility of steps. | model |
 | `undo` | Undo the last change to a model. | model |
 | `redo` | Repeat a change that was undone. | model |
 
@@ -232,6 +236,21 @@ the model. How it works, and what it can't do, is in [building-steps.md](buildin
 - Up to `limit` steps are listed, 100 by default, beginning with `first_step`. `next_step` is there if there are more. Use the same options for all pages.
 - **Limits**: 200,000 pieces in the model, 1 million parts with the ones in submodels, and one minute. Larger models are an error and nothing is changed. Pieces that are removed in a later step or have key frames are an error, too,
   because new steps would change the animation.
+
+### Building instructions
+
+The pages of the building instructions are made from the steps of the models, so a model needs some steps first, see `suggest_steps`. What is on them is described in [instructions.md](instructions.md).
+
+- `get_instructions` lists up to `limit` pages, 50 by default, beginning with `first_page`; `next_page` is there if there are more. Each step has its `model`, its number in the model as `step`, the `number` on the page, its `view` and
+  the new `parts`. `own` is `true` if the view was set for this step, and not for an earlier one. `first_step` is there if the pieces of hidden steps before it are included, and `multiplier` if the submodel is needed more than once.
+- `get_instructions_page` returns the same picture that is exported, 800 pixels wide by default and up to 2048.
+- `edit_instructions` has the ops `page_setup` for the pages of the project, `step` for a step of a model, and `clear` to remove all that was set for the steps of a model. What is left out in an op stays as it is. A view with
+  `latitude`, `longitude`, `roll` and `zoom` is used until the next step with a view of its own, or only for one step with `this_step_only`. **All ops of a call must be for the same model**, and are one undo step of it. `page_setup` belongs
+  to the main model.
+- `export_instructions` writes a PDF file with 300 dpi or PNG files with 150 dpi, unless `dpi` says something else from 72 to 600. The path `house.png` becomes `house-001.png` and so on. `first_page` and `last_page` export a part.
+  The same rules as for `export` are used for the path and for existing files. If anything goes wrong there is no file, and an old one is as it was.
+- **Limits**: LeoCAD can't do anything else during an export, so it stops after 5 minutes with an error. Export fewer pages at a time then.
+- The Instructions window has to be closed: all tools fail while it's open, because the user could be changing the same pages.
 
 ### Checking a model
 
@@ -361,7 +380,7 @@ They show these pieces in a default color.
 ## Unsaved changes
 
 - `new_project` and `open_project` fail if there are unsaved changes, unless the
-  client sets `discard_changes`. `save_project` and `export` don't replace an
+  client sets `discard_changes`. `save_project`, `export` and `export_instructions` don't replace an
   existing file unless it sets `overwrite`, except for the file of the project
   itself. The tools never open a dialog.
 - When a client that started LeoCAD with `--mcp-stdio` ends, LeoCAD exits too if
@@ -398,7 +417,7 @@ They show these pieces in a default color.
 - A message can have 4 MiB. Send larger models one submodel at a time with
   `put_model`, or let the client write a file and use `import_models` or `open_project`.
 - `edit_model` accepts 100 operations per call, `get_model` returns up to 5000
-  pieces per call, and pictures can have up to 2048 x 2048 pixels.
+  pieces per call, and pictures can have up to 2048 x 2048 pixels. Files of `export_instructions` can have more.
 - A model can have any number of steps. Tools that show, read or insert a step accept
   at most one after the last one, and a call of `edit_model` can put pieces up to 10,000
   steps after it.
@@ -418,7 +437,7 @@ They show these pieces in a default color.
 A connected client can do a lot with your account:
 
 - **It can read and write files.** `open_project` and `import_models` read LDraw and BrickLink Studio files, and
-  `save_project` and `export` write files, at any path that the client names and
+  `save_project`, `export` and `export_instructions` write files, at any path that the client names and
   that you have access to, with the same rights as LeoCAD itself.
 - It can see, change and discard the project that is open.
 

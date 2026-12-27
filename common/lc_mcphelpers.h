@@ -22,6 +22,12 @@ constexpr int LC_MCP_SETS_MAX_LIMIT = 500;
 constexpr int LC_MCP_STEPS_DEFAULT_LIMIT = 100;
 constexpr int LC_MCP_STEPS_MAX_LIMIT = 1000;
 constexpr int LC_MCP_STEPS_MAX_NOTES = 200; // Pieces and models that are listed by a suggestion, the counts include all of them.
+constexpr int LC_MCP_INSTRUCTIONS_DEFAULT_LIMIT = 50;
+constexpr int LC_MCP_INSTRUCTIONS_MAX_LIMIT = 200;
+constexpr int LC_MCP_INSTRUCTIONS_DEFAULT_WIDTH = 800;
+constexpr int LC_MCP_INSTRUCTIONS_MIN_WIDTH = 200;
+constexpr int LC_MCP_INSTRUCTIONS_MAX_WIDTH = 2048;
+constexpr size_t LC_MCP_INSTRUCTIONS_MAX_STEP_PIECES = 20; // More of them in one step are probably a mistake.
 constexpr int LC_MCP_MAX_ISSUES = 100;
 constexpr int LC_MCP_MAX_ISSUE_PIECES = 20;
 constexpr int LC_MCP_SNAPSHOT_DEFAULT_WIDTH = 800;
@@ -73,6 +79,13 @@ QString lcMcpCheckReference(const QString& Name);
 
 // Returns an error if a step is more than one after the last step of the model and it's not the one that is shown.
 QString lcMcpCheckStep(const lcModel* Model, lcStep Step);
+
+// These return an error if the tools can't read a file with this path, or can't write it.
+QString lcMcpCheckPath(const QString& Path, const QStringList& Extensions);
+QString lcMcpCheckOutputPath(const QString& Path, const QStringList& Extensions, bool Overwrite);
+
+// Returns the file that a link leads to, or the path with the links to its folders resolved.
+QString lcMcpResolveLinks(const QString& Path);
 
 QString lcMcpMakeUnknownModelsWarning(const QStringList& Names);
 

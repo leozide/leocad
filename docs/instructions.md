@@ -28,7 +28,7 @@ The pages are on the left. Click a page to see it. On a page with several steps,
 - *Export PDF...* and *Export Images...* ask for the pages and the resolution. Pictures get a number each, such as `house-001.png`. An export can be canceled, and then there is no new file, and an old one is not changed.
 - All changes are saved in the model file and can be undone, here with *Undo*, and in the main window for each model.
 
-The window has to be closed before you can go on with the model, and the tools for [AI assistants](mcp.md) wait for that too.
+The window has to be closed before you can go on with the model, and the tools for [AI assistants](mcp.md) are refused until then.
 
 Pages of projects with very many pieces take a while. If a small picture on the left needs more than a second, the others only have their numbers.
 

@@ -1995,7 +1995,9 @@ void lcMcpCommandsTests::McpNoWindow()
 		{ "edit_model", { { "ops", QJsonArray{ lcMcpAddOp({ 0, 0, 0 }) } } } },
 		{ "attach", { { "part", "3001.dat" }, { "color", 4 }, { "to", 1 } } },
 		{ "select", { { "pieces", QJsonArray() } } },
-		{ "set_step", { { "step", 1 } } }
+		{ "set_step", { { "step", 1 } } },
+		{ "edit_instructions", { { "ops", QJsonArray{ QJsonObject{ { "op", "page_setup" }, { "rows", 2 } } } } } },
+		{ "export_instructions", { { "path", "/model.pdf" }, { "format", "pdf" } } }
 	};
 
 	int Count = 0;
@@ -2012,7 +2014,7 @@ void lcMcpCommandsTests::McpNoWindow()
 		Count++;
 	}
 
-	QCOMPARE(Count, 17);
+	QCOMPARE(Count, 19);
 }
 
 void lcMcpCommandsTests::McpInstructionsExample()

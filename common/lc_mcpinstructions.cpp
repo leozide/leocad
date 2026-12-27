@@ -1,0 +1,547 @@
+#include "lc_global.h"
+#include "lc_mcpcommands.h"
+#include "lc_mcphelpers.h"
+#include "lc_application.h"
+#include "lc_colors.h"
+#include "lc_instructions.h"
+#include "lc_instructionsrenderer.h"
+#include "lc_model.h"
+#include "lc_piecedata.h"
+#include "project.h"
+
+static QString lcMcpGetNoPagesError()
+{
+	return QLatin1String("There are no pages, because the main model has no visible pieces.");
+}
+
+static QJsonObject lcMcpGetPageSetup(const lcInstructionsSettings& Settings)
+{
+	return QJsonObject{
+		{ "size", lcMcpFloatsToJson(std::array<float, 2>{ Settings.Width, Settings.Height }, 4) },
+		{ "margins", lcMcpFloatsToJson(std::array<float, 4>{ Settings.MarginLeft, Settings.MarginTop, Settings.MarginRight, Settings.MarginBottom }, 4) },
+		{ "rows", Settings.Rows },
+		{ "columns", Settings.Columns },
+		{ "vertical", Settings.Vertical },
+		{ "step_numbers", Settings.StepNumber },
+		{ "parts_list", Settings.PartsList },
+		{ "bom", Settings.BillOfMaterials },
+		{ "highlight", Settings.Highlight }
+	};
+}
+
+static QString lcMcpPageSetupToText(const lcInstructionsSettings& Settings)
+{
+	const auto OnOff = [](bool On)
+	{
+		return QLatin1String(On ? "on" : "off");
+	};
+
+	return QString::fromLatin1("%1 mm, margins %2 mm, %3 rows and %4 columns %5, step numbers %6, parts lists %7, list of all parts %8, outline of new pieces %9").arg(
+		lcMcpFloatsToText(std::array<float, 2>{ Settings.Width, Settings.Height }, 4).replace(QLatin1Char(' '), QLatin1String(" x ")),
+		lcMcpFloatsToText(std::array<float, 4>{ Settings.MarginLeft, Settings.MarginTop, Settings.MarginRight, Settings.MarginBottom }, 4),
+		QString::number(Settings.Rows), QString::number(Settings.Columns), QLatin1String(Settings.Vertical ? "(down first)" : "(across first)"),
+		OnOff(Settings.StepNumber), OnOff(Settings.PartsList), OnOff(Settings.BillOfMaterials), OnOff(Settings.Highlight));
+}
+
+static QJsonObject lcMcpGetView(const lcInstructionsStepData::lcStepView& View, bool Own)
+{
+	QJsonObject Data{
+		{ "latitude", lcMcpRound(View.Latitude, 4) },
+		{ "longitude", lcMcpRound(View.Longitude, 4) },
+		{ "roll", lcMcpRound(View.Roll, 4) },
+		{ "zoom", lcMcpRound(View.Zoom, 4) },
+		{ "own", Own }
+	};
+
+	if (Own && View.ThisStepOnly)
+		Data.insert(QLatin1String("this_step_only"), true);
+
+	return Data;
+}
+
+static void lcMcpAddPage(const lcInstructions& Instructions, size_t PageIndex, QString& Text, QJsonObject& Data)
+{
+	const lcInstructionsPage& Page = Instructions.GetPages()[PageIndex];
+
+	Data.insert(QLatin1String("page"), static_cast<double>(PageIndex + 1));
+	Text += QString::fromLatin1("Page %1:").arg(PageIndex + 1);
+
+	if (Page.Steps.empty())
+	{
+		const int PartCount = static_cast<int>(std::count_if(Page.Items.begin(), Page.Items.end(), [](const lcInstructionsItem& Item) { return Item.Type == lcInstructionsItemType::Part; }));
+
+		Data.insert(QLatin1String("title"), Page.Title);
+		Data.insert(QLatin1String("kinds_of_parts"), PartCount);
+		Text += QString::fromLatin1(" %1 with %2 kinds of parts\n").arg(Page.Title, QString::number(PartCount));
+		return;
+	}
+
+	QJsonArray Steps;
+
+	Text += QLatin1Char('\n');
+
+	for (const lcInstructionsStep& Step : Page.Steps)
+	{
+		const lcInstructionsStepData StepData = Step.Model->GetInstructionsData().GetStep(Step.Step);
+		QJsonArray Parts;
+		QStringList PartTexts;
+
+		for (const lcInstructionsPart& Part : Step.Parts)
+		{
+			const quint32 ColorCode = lcGetColorCode(Part.ColorIndex);
+			const QString Name = QString::fromLatin1(Part.PieceData->mFileName);
+
+			Parts.append(QJsonObject{ { "part", Name }, { "color", lcMcpColorToJson(ColorCode) }, { "count", Part.Count } });
+			PartTexts.append(QString::fromLatin1("%1 x %2 color %3").arg(QString::number(Part.Count), Name, lcMcpColorToText(ColorCode)));
+		}
+
+		QJsonObject StepObject{
+			{ "model", Step.Model->GetFileName() },
+			{ "step", static_cast<double>(Step.Step) },
+			{ "number", Step.Number },
+			{ "view", lcMcpGetView(Step.View, StepData.View.has_value()) },
+			{ "page_break", StepData.PageBreak },
+			{ "parts", Parts }
+		};
+
+		Text += QString::fromLatin1("  %1 step %2").arg(Step.Model->GetFileName(), QString::number(Step.Step));
+
+		if (Step.FirstStep < Step.Step)
+		{
+			StepObject.insert(QLatin1String("first_step"), static_cast<double>(Step.FirstStep));
+			Text += QString::fromLatin1(" with the pieces since step %1").arg(Step.FirstStep);
+		}
+
+		if (Step.Number != static_cast<int>(Step.Step))
+			Text += QString::fromLatin1(", shown as number %1").arg(Step.Number);
+
+		if (Step.FirstOfModel && Step.Multiplier > 1)
+		{
+			StepObject.insert(QLatin1String("multiplier"), Step.Multiplier);
+			Text += QString::fromLatin1(", build the model %1 times").arg(Step.Multiplier);
+		}
+
+		Text += QString::fromLatin1(", view %1 %2 roll %3 zoom %4%5").arg(QString::number(lcMcpRound(Step.View.Latitude, 4)), QString::number(lcMcpRound(Step.View.Longitude, 4)),
+			QString::number(lcMcpRound(Step.View.Roll, 4)), QString::number(lcMcpRound(Step.View.Zoom, 4)), QLatin1String(StepData.View ? " (own)" : ""));
+
+		if (StepData.PageBreak)
+			Text += QLatin1String(", page break");
+
+		Text += QString::fromLatin1(", new: %1\n").arg(PartTexts.isEmpty() ? QLatin1String("nothing") : PartTexts.join(QLatin1String(", ")));
+		Steps.append(StepObject);
+	}
+
+	Data.insert(QLatin1String("steps"), Steps);
+}
+
+static QStringList lcMcpGetInstructionsWarnings(const lcInstructions& Instructions)
+{
+	QStringList Warnings, SingleStepModels, HiddenLastSteps;
+	std::map<const lcModel*, size_t> StepCounts;
+	std::vector<const lcModel*> Models;
+
+	for (const lcInstructionsPage& Page : Instructions.GetPages())
+		for (const lcInstructionsStep& Step : Page.Steps)
+			if (StepCounts[Step.Model]++ == 0)
+				Models.push_back(Step.Model);
+
+	for (const lcModel* const Model : Models)
+	{
+		if (StepCounts[Model] == 1 && Model->GetPieces().size() > LC_MCP_INSTRUCTIONS_MAX_STEP_PIECES)
+			SingleStepModels.append(Model->GetFileName());
+
+		if (Model->GetInstructionsData().GetStep(Model->GetLastStep()).Hidden)
+			HiddenLastSteps.append(Model->GetFileName());
+	}
+
+	if (!SingleStepModels.isEmpty())
+		Warnings.append(QString::fromLatin1("these models have many pieces in a single step, use suggest_steps for them: %1").arg(SingleStepModels.join(QLatin1String(", "))));
+
+	if (!HiddenLastSteps.isEmpty())
+		Warnings.append(QString::fromLatin1("the last step can't be hidden, it's shown for these models: %1").arg(HiddenLastSteps.join(QLatin1String(", "))));
+
+	if (Instructions.GetEmptyStepCount())
+		Warnings.append(QString::fromLatin1("%1 steps without new pieces are left out").arg(Instructions.GetEmptyStepCount()));
+
+	return Warnings;
+}
+
+lcMcpToolResult lcMcpCommands::GetInstructionsPages(const QJsonObject& Arguments)
+{
+	const lcInstructions Instructions(lcGetActiveProject());
+	const size_t PageCount = Instructions.GetPages().size();
+	const size_t FirstPage = static_cast<size_t>(Arguments.value(QLatin1String("first_page")).toDouble(1));
+	const size_t Limit = static_cast<size_t>(Arguments.value(QLatin1String("limit")).toInt(LC_MCP_INSTRUCTIONS_DEFAULT_LIMIT));
+
+	if (PageCount && FirstPage > PageCount)
+		return lcMcpToolResult::Error(QString::fromLatin1("There is no page %1, the last page is %2.").arg(QString::number(FirstPage), QString::number(PageCount)));
+
+	const lcInstructionsSettings& Settings = Instructions.GetSettings();
+	QString Text = QString::fromLatin1("%1 pages, %2\n").arg(QString::number(PageCount), lcMcpPageSetupToText(Settings));
+	QJsonArray Pages;
+	const size_t LastPage = std::min(PageCount, FirstPage - 1 + Limit);
+
+	for (size_t PageIndex = FirstPage - 1; PageIndex < LastPage; PageIndex++)
+	{
+		QJsonObject Page;
+
+		lcMcpAddPage(Instructions, PageIndex, Text, Page);
+		Pages.append(Page);
+	}
+
+	QJsonObject Data{ { "page_count", static_cast<double>(PageCount) }, { "page_setup", lcMcpGetPageSetup(Settings) }, { "pages", Pages } };
+
+	if (LastPage < PageCount)
+	{
+		Data.insert(QLatin1String("next_page"), static_cast<double>(LastPage + 1));
+		Text += QString::fromLatin1("There are more pages, use first_page %1 to list them.\n").arg(LastPage + 1);
+	}
+
+	QStringList Warnings = lcMcpGetInstructionsWarnings(Instructions);
+
+	if (!PageCount)
+		Warnings.append(QLatin1String("there are no pages, because the main model has no visible pieces"));
+
+	lcMcpAddWarnings(Warnings, Text, Data);
+
+	return lcMcpToolResult::Success(Text, Data);
+}
+
+lcMcpToolResult lcMcpCommands::GetInstructionsPage(const QJsonObject& Arguments)
+{
+	const lcInstructions Instructions(lcGetActiveProject());
+	const size_t PageCount = Instructions.GetPages().size();
+	const size_t Page = static_cast<size_t>(Arguments.value(QLatin1String("page")).toDouble());
+	int Width = Arguments.value(QLatin1String("width")).toInt(LC_MCP_INSTRUCTIONS_DEFAULT_WIDTH);
+
+	if (!PageCount)
+		return lcMcpToolResult::Error(lcMcpGetNoPagesError());
+
+	if (Page > PageCount)
+		return lcMcpToolResult::Error(QString::fromLatin1("There is no page %1, the last page is %2.").arg(QString::number(Page), QString::number(PageCount)));
+
+	// Neither side of a picture is larger than the ones of get_snapshot can be.
+	const QSizeF PageSize = Instructions.GetPageSize();
+	Width = qBound(1, qMin(Width, static_cast<int>(LC_MCP_INSTRUCTIONS_MAX_WIDTH * PageSize.width() / PageSize.height())), LC_MCP_INSTRUCTIONS_MAX_WIDTH);
+
+	const lcResult<QImage> Image = lcInstructionsRenderer(Instructions).RenderPage(Page - 1, Width);
+
+	if (!Image)
+		return lcMcpToolResult::Error(QLatin1String("Could not draw the page: ") + Image.error());
+
+	QByteArray Bytes;
+	QBuffer Buffer(&Bytes);
+
+	if (!Buffer.open(QIODevice::WriteOnly) || !Image.value().save(&Buffer, "PNG"))
+		return lcMcpToolResult::Error(QLatin1String("Could not create the PNG image."));
+
+	QString Text = QString::fromLatin1("Page %1 of %2, %3x%4 pixels\n").arg(QString::number(Page), QString::number(PageCount), QString::number(Image.value().width()), QString::number(Image.value().height()));
+	QJsonObject Data;
+
+	lcMcpAddPage(Instructions, Page - 1, Text, Data);
+
+	lcMcpToolResult Result = lcMcpToolResult::Success(Text);
+
+	Result.Images.push_back(lcMcpImage{ QLatin1String("image/png"), Bytes });
+
+	return Result;
+}
+
+static void lcMcpSetBool(const QJsonObject& Op, const char* Name, bool& Value)
+{
+	if (const QJsonValue NewValue = Op.value(QLatin1String(Name)); NewValue.isBool())
+		Value = NewValue.toBool();
+}
+
+static bool lcMcpSetFloat(const QJsonObject& Op, const char* Name, float& Value)
+{
+	const QJsonValue NewValue = Op.value(QLatin1String(Name));
+
+	if (!NewValue.isDouble())
+		return false;
+
+	Value = static_cast<float>(NewValue.toDouble());
+
+	return true;
+}
+
+static QString lcMcpSetupPages(const QJsonObject& Op, lcInstructionsSettings& Settings)
+{
+	const QJsonArray Size = Op.value(QLatin1String("size")).toArray();
+	const QString Paper = Op.value(QLatin1String("paper")).toString();
+
+	if (!Size.isEmpty() && !Paper.isEmpty())
+		return QLatin1String("use either paper or size");
+
+	if (Op.contains(QLatin1String("size")) && Size.size() != 2)
+		return QLatin1String("size must have 2 numbers");
+
+	if (Op.contains(QLatin1String("margins")) && Op.value(QLatin1String("margins")).toArray().size() != 4)
+		return QLatin1String("margins must have 4 numbers");
+
+	if (!Size.isEmpty())
+	{
+		Settings.Width = static_cast<float>(Size[0].toDouble());
+		Settings.Height = static_cast<float>(Size[1].toDouble());
+	}
+
+	bool Landscape = Settings.Width > Settings.Height;
+
+	if (!Paper.isEmpty())
+	{
+		Settings.Width = Paper == QLatin1String("a4") ? 210.0f : Paper == QLatin1String("a5") ? 148.0f : 215.9f;
+		Settings.Height = Paper == QLatin1String("a4") ? 297.0f : Paper == QLatin1String("a5") ? 210.0f : 279.4f;
+	}
+
+	lcMcpSetBool(Op, "landscape", Landscape);
+
+	if (Landscape != (Settings.Width > Settings.Height))
+		std::swap(Settings.Width, Settings.Height);
+
+	if (const QJsonArray Margins = Op.value(QLatin1String("margins")).toArray(); !Margins.isEmpty())
+	{
+		Settings.MarginLeft = static_cast<float>(Margins[0].toDouble());
+		Settings.MarginTop = static_cast<float>(Margins[1].toDouble());
+		Settings.MarginRight = static_cast<float>(Margins[2].toDouble());
+		Settings.MarginBottom = static_cast<float>(Margins[3].toDouble());
+	}
+
+	Settings.Rows = Op.value(QLatin1String("rows")).toInt(Settings.Rows);
+	Settings.Columns = Op.value(QLatin1String("columns")).toInt(Settings.Columns);
+	lcMcpSetBool(Op, "vertical", Settings.Vertical);
+	lcMcpSetBool(Op, "step_numbers", Settings.StepNumber);
+	lcMcpSetBool(Op, "parts_list", Settings.PartsList);
+	lcMcpSetBool(Op, "bom", Settings.BillOfMaterials);
+	lcMcpSetBool(Op, "highlight", Settings.Highlight);
+
+	return QString();
+}
+
+static QString lcMcpEditInstructionsStep(const QJsonObject& Op, const lcModel* Model, lcInstructionsModelData& Data)
+{
+	const QJsonValue StepValue = Op.value(QLatin1String("step"));
+
+	if (!StepValue.isDouble())
+		return QLatin1String("step is required");
+
+	const lcStep Step = static_cast<lcStep>(StepValue.toDouble());
+
+	if (Step > Model->GetLastStep())
+		return QString::fromLatin1("there is no step %1 in %2, the last step is %3").arg(QString::number(Step), Model->GetFileName(), QString::number(Model->GetLastStep()));
+
+	lcInstructionsStepData StepData = Data.GetStep(Step);
+	const QJsonValue ViewValue = Op.value(QLatin1String("view"));
+	const bool ResetView = Op.value(QLatin1String("reset_view")).toBool();
+
+	if (ResetView && ViewValue.isObject())
+		return QLatin1String("use either view or reset_view");
+
+	if (ResetView)
+		StepData.View.reset();
+
+	if (ViewValue.isObject())
+	{
+		const QJsonObject NewView = ViewValue.toObject();
+		lcInstructionsStepData::lcStepView View = Data.GetView(Step);
+
+		if (!StepData.View)
+			View.ThisStepOnly = false;
+
+		lcMcpSetFloat(NewView, "latitude", View.Latitude);
+		lcMcpSetFloat(NewView, "longitude", View.Longitude);
+		lcMcpSetFloat(NewView, "roll", View.Roll);
+		lcMcpSetFloat(NewView, "zoom", View.Zoom);
+		lcMcpSetBool(NewView, "this_step_only", View.ThisStepOnly);
+
+		StepData.View = View;
+	}
+
+	lcMcpSetBool(Op, "page_break", StepData.PageBreak);
+	lcMcpSetBool(Op, "hidden", StepData.Hidden);
+	Data.SetStep(Step, StepData);
+
+	return QString();
+}
+
+static QString lcMcpCheckOpArguments(const QJsonObject& Op)
+{
+	const QString Type = Op.value(QLatin1String("op")).toString();
+	const QStringList Allowed = Type == QLatin1String("page_setup") ? QStringList{ "op", "model", "paper", "landscape", "size", "margins", "rows", "columns", "vertical", "step_numbers", "parts_list", "bom", "highlight" } :
+		Type == QLatin1String("step") ? QStringList{ "op", "model", "step", "view", "reset_view", "page_break", "hidden" } : QStringList{ "op", "model" };
+
+	for (const QString& Name : Op.keys())
+		if (!Allowed.contains(Name))
+			return QString::fromLatin1("%1 can't be used with this op").arg(Name);
+
+	return QString();
+}
+
+lcMcpToolResult lcMcpCommands::EditInstructions(const QJsonObject& Arguments)
+{
+	const Project* const CurrentProject = lcGetActiveProject();
+	const QJsonArray Ops = Arguments.value(QLatin1String("ops")).toArray();
+	lcModel* Model = nullptr;
+	lcInstructionsModelData Data;
+
+	if (Ops.isEmpty())
+		return lcMcpToolResult::Error(QLatin1String("There are no ops, so nothing was changed."));
+
+	for (int OpIndex = 0; OpIndex < Ops.size(); OpIndex++)
+	{
+		const QJsonObject Op = Ops[OpIndex].toObject();
+		const QString Type = Op.value(QLatin1String("op")).toString();
+		const bool PageSetup = Type == QLatin1String("page_setup");
+		const auto MakeError = [OpIndex](const QString& Error)
+		{
+			return lcMcpToolResult::Error(QString::fromLatin1("Nothing was changed. Op %1: %2.").arg(QString::number(OpIndex), Error));
+		};
+
+		lcModel* OpModel = CurrentProject->GetMainModel();
+
+		if (!PageSetup || Op.contains(QLatin1String("model")))
+		{
+			const lcResult<lcModel*> ModelResult = GetModelArgument(Op);
+
+			if (!ModelResult)
+				return lcMcpToolResult::Error(ModelResult.error());
+
+			if (PageSetup && ModelResult.value() != OpModel)
+				return MakeError(QString::fromLatin1("the page setup belongs to the main model '%1'").arg(OpModel->GetFileName()));
+
+			OpModel = ModelResult.value();
+		}
+
+		if (!Model)
+		{
+			Model = OpModel;
+			Data = Model->GetInstructionsData();
+		}
+		else if (Model != OpModel)
+			return MakeError(QString::fromLatin1("it changes '%1', but an earlier op changes '%2'. Each model has its own undo history, so use one call for each model").arg(OpModel->GetFileName(), Model->GetFileName()));
+
+		QString Error = lcMcpCheckOpArguments(Op);
+
+		if (Error.isEmpty() && PageSetup)
+			Error = lcMcpSetupPages(Op, Data.mSettings);
+		else if (Error.isEmpty() && Type == QLatin1String("step"))
+			Error = lcMcpEditInstructionsStep(Op, Model, Data);
+		else if (Error.isEmpty())
+			Data.ClearSteps();
+
+		if (Error.isEmpty() && PageSetup)
+		{
+			Error = Data.mSettings.GetError();
+
+			if (Error.endsWith(QLatin1Char('.')))
+				Error.chop(1);
+		}
+
+		if (!Error.isEmpty())
+			return MakeError(Error);
+	}
+
+	const bool Changed = !(Data == Model->GetInstructionsData());
+
+	if (Changed)
+	{
+		Model->SetInstructionsDataAction(Data, lcInstructions::tr("Edit Instructions"));
+		lcMcpModelChanged(Model);
+	}
+
+	const lcInstructions Instructions(lcGetActiveProject());
+	std::set<int> Pages;
+	QString Text = QString::fromLatin1(Changed ? "Changed the instructions of %1, as one undo step of this model." : "The instructions of %1 already are like this, nothing was changed.").arg(Model->GetFileName());
+	QJsonObject Result{ { "changed", Changed }, { "model", Model->GetFileName() }, { "page_count", static_cast<double>(Instructions.GetPages().size()) } };
+
+	for (const QJsonValue Op : Ops)
+		if (const QJsonValue Step = Op.toObject().value(QLatin1String("step")); Step.isDouble() && !Instructions.GetPages().empty())
+			Pages.insert(static_cast<int>(Instructions.FindPage(Model, static_cast<lcStep>(Step.toDouble()))) + 1);
+
+	Text += QString::fromLatin1(" There are %1 pages now.").arg(Instructions.GetPages().size());
+
+	QJsonArray PageArray;
+	QStringList PageTexts;
+
+	for (const int Page : Pages)
+	{
+		PageArray.append(Page);
+		PageTexts.append(QString::number(Page));
+	}
+
+	Result.insert(QLatin1String("pages"), PageArray);
+
+	if (!PageTexts.isEmpty())
+		Text += QString::fromLatin1(" The steps are on these pages: %1.").arg(PageTexts.join(QLatin1String(", ")));
+
+	Text += QLatin1Char('\n');
+	lcMcpAddWarnings(lcMcpGetInstructionsWarnings(Instructions), Text, Result);
+
+	return lcMcpToolResult::Success(Text, Result);
+}
+
+lcMcpToolResult lcMcpCommands::ExportInstructions(const QJsonObject& Arguments)
+{
+	const QString Format = Arguments.value(QLatin1String("format")).toString();
+	const bool Pdf = Format == QLatin1String("pdf");
+	const QString Path = QDir::cleanPath(Arguments.value(QLatin1String("path")).toString());
+	const lcInstructions Instructions(lcGetActiveProject());
+	const int PageCount = static_cast<int>(Instructions.GetPages().size());
+	lcInstructionsExportOptions Options;
+
+	// The names of the pictures have a number, the file without one can exist.
+	QString PathError = lcMcpCheckOutputPath(Path, { Format }, Arguments.value(QLatin1String("overwrite")).toBool() || !Pdf);
+
+	if (!PathError.isEmpty())
+		return lcMcpToolResult::Error(PathError);
+
+	if (!PageCount)
+		return lcMcpToolResult::Error(lcMcpGetNoPagesError());
+
+	const double FirstPage = Arguments.value(QLatin1String("first_page")).toDouble(1);
+	const double LastPage = Arguments.value(QLatin1String("last_page")).toDouble(PageCount);
+
+	if (FirstPage > PageCount || LastPage > PageCount || FirstPage > LastPage)
+		return lcMcpToolResult::Error(QString::fromLatin1("There are no pages from %1 to %2, the last page is %3.").arg(QString::number(FirstPage), QString::number(LastPage), QString::number(PageCount)));
+
+	Options.FirstPage = static_cast<int>(FirstPage);
+	Options.LastPage = static_cast<int>(LastPage);
+	Options.Dpi = Arguments.value(QLatin1String("dpi")).toInt(Pdf ? 300 : 150);
+	Options.MaxTime = mMaxInstructionsTime;
+	Options.Overwrite = Arguments.value(QLatin1String("overwrite")).toBool();
+
+	const QString ExportPath = lcMcpResolveLinks(Path);
+	QStringList Files{ ExportPath };
+	lcInstructionsRenderer Renderer(Instructions);
+
+	if (Pdf)
+	{
+		if (const lcResult<void> Result = Renderer.ExportPdf(ExportPath, Options); !Result)
+			return lcMcpToolResult::Error(Result.error());
+	}
+	else
+	{
+		Files = lcInstructionsRenderer::GetPngFileNames(ExportPath, Options.FirstPage, Options.LastPage);
+
+		for (const QString& File : Files)
+		{
+			PathError = lcMcpCheckOutputPath(File, { Format }, Options.Overwrite);
+
+			if (!PathError.isEmpty())
+				return lcMcpToolResult::Error(PathError);
+		}
+
+		if (const lcResult<QStringList> Result = Renderer.ExportPng(ExportPath, Options); !Result)
+			return lcMcpToolResult::Error(Result.error());
+	}
+
+	double Bytes = 0.0;
+
+	for (const QString& File : Files)
+		Bytes += static_cast<double>(QFileInfo(File).size());
+
+	const int Count = Options.LastPage - Options.FirstPage + 1;
+	const QString Text = QString::fromLatin1("Exported %1 pages with %2 dpi to %3, %4 bytes\n").arg(QString::number(Count), QString::number(Options.Dpi),
+		Files.size() > 1 ? QString::fromLatin1("%1 to %2").arg(Files.front(), QFileInfo(Files.back()).fileName()) : Files.front(), QString::number(Bytes, 'f', 0));
+
+	return lcMcpToolResult::Success(Text, QJsonObject{ { "files", QJsonArray::fromStringList(Files) }, { "pages", Count }, { "bytes", Bytes } });
+}

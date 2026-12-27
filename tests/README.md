@@ -129,7 +129,7 @@ random changes with a simple model of the rules.
 
 `lc_steps_test.cpp` tests the building steps of a model and what is saved for them, and `lc_stepsuggestion_test.cpp` the steps
 that LeoCAD suggests. `lc_instructionsdata_test.cpp` tests the lines for the building instructions,
-and `lc_instructions_test.cpp` and `lc_instructionspages_test.cpp` their pages, files and window. `PagesPdfTools` checks a PDF file
+and `lc_instructions_test.cpp` and `lc_instructionspages_test.cpp` their pages, files and window, and `lc_mcpinstructions_test.cpp` the MCP tools for them. `PagesPdfTools` checks a PDF file
 with `pdfinfo` and `pdftotext` if they are installed and `LEOCAD_TEST_PDF_TOOLS` is set. The tests with pictures of parts lists and pages also use the folder in `LEOCAD_TEST_RENDER_REFERENCE`, see below.
 
 ## Model instance integration test

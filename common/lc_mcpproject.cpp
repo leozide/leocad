@@ -6,66 +6,6 @@
 #include "lc_model.h"
 #include "project.h"
 
-// Returns an error if a path can't be used for a file with one of the extensions, no matter if it exists.
-static QString lcMcpCheckPath(const QString& Path, const QStringList& Extensions)
-{
-	// Qt also treats the resources in the executable as absolute paths.
-	if (!QDir::isAbsolutePath(Path) || Path.startsWith(QLatin1Char(':')) || Path.startsWith(QLatin1String("qrc:")))
-		return QString::fromLatin1("'%1' is not an absolute path.").arg(Path);
-
-	if (std::any_of(Path.begin(), Path.end(), [](QChar Character) { return Character.unicode() < 32; }))
-		return QLatin1String("The path contains control characters.");
-
-	const QFileInfo FileInfo(Path);
-
-	if (FileInfo.isDir())
-		return QString::fromLatin1("'%1' is a directory.").arg(Path);
-
-	if (!Extensions.contains(FileInfo.suffix(), Qt::CaseInsensitive))
-		return QString::fromLatin1("The file name in '%1' must have the extension .%2.").arg(Path, Extensions.join(QLatin1String(" or .")));
-
-	// A link must not give access to other types of files. Links to directories don't matter because the name in the path is the one of the file.
-	if (FileInfo.isSymLink() && !Extensions.contains(QFileInfo(FileInfo.canonicalFilePath()).suffix(), Qt::CaseInsensitive))
-		return QString::fromLatin1("'%1' is a link to a missing file, or to one that doesn't have the extension .%2.").arg(Path, Extensions.join(QLatin1String(" or .")));
-
-	return QString();
-}
-
-// Returns the file that a path with links refers to, so that the file that is written is the one that was checked.
-static QString lcMcpResolveLinks(const QString& Path)
-{
-	const QFileInfo FileInfo(Path);
-
-	if (FileInfo.isSymLink())
-		return FileInfo.canonicalFilePath();
-
-	return QDir(QFileInfo(FileInfo.absolutePath()).canonicalFilePath()).filePath(FileInfo.fileName());
-}
-
-static QString lcMcpCheckOutputPath(const QString& Path, const QStringList& Extensions, bool Overwrite)
-{
-	const QString Error = lcMcpCheckPath(Path, Extensions);
-
-	if (!Error.isEmpty())
-		return Error;
-
-	const QFileInfo FileInfo(Path);
-
-	if (!QFileInfo(FileInfo.absolutePath()).isDir())
-		return QString::fromLatin1("The directory '%1' does not exist.").arg(FileInfo.absolutePath());
-
-	if (!FileInfo.exists() && !FileInfo.isSymLink())
-		return QString();
-
-	if (!FileInfo.isFile())
-		return QString::fromLatin1("'%1' is not a regular file.").arg(Path);
-
-	if (!Overwrite)
-		return QString::fromLatin1("The file '%1' already exists. Set overwrite to true to replace it if the user agrees to that.").arg(Path);
-
-	return QString();
-}
-
 lcMcpToolResult lcMcpCommands::GetProject(const QJsonObject& Arguments)
 {
 	Q_UNUSED(Arguments);

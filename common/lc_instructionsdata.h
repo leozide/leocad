@@ -2,6 +2,8 @@
 
 #include "lc_math.h"
 
+constexpr lcStep lcInstructionsMaxStep = 10000; // Later steps have no data.
+
 // How the building instructions show a step. Everything that isn't set comes from the defaults.
 struct lcInstructionsStepData
 {
@@ -71,15 +73,19 @@ struct lcInstructionsSettings
 class lcInstructionsModelData
 {
 public:
+	lcInstructionsModelData() = default;
+	lcInstructionsModelData(const lcInstructionsModelData&) = default; // There is no move, it would leave nothing for the steps.
+	lcInstructionsModelData& operator=(const lcInstructionsModelData&) = default;
+
 	lcInstructionsSettings mSettings;
 
 	const std::map<lcStep, lcInstructionsStepData>& GetSteps() const
 	{
-		return mSteps;
+		return *mSteps;
 	}
 
 	lcInstructionsStepData GetStep(lcStep Step) const;
-	void SetStep(lcStep Step, const lcInstructionsStepData& Data);
+	void SetStep(lcStep Step, const lcInstructionsStepData& Data); // Does nothing after the last step that can have data.
 	void ClearSteps();
 
 	// These do the same as the functions of the model that insert and remove a step. A view that is used until the next one isn't lost with its step.
@@ -89,18 +95,30 @@ public:
 	void SaveSettings(QTextStream& Stream) const;
 	void SaveSteps(QTextStream& Stream, lcStep LastStep) const;
 
-	// Reads what comes after INSTRUCTIONS. Ignores words that it doesn't know and numbers that make no sense.
-	void ParseLDrawLine(QTextStream& Stream);
+	// Reads what comes after INSTRUCTIONS. Ignores words that it doesn't know and numbers that make no sense. Returns false if there is too much of it.
+	bool ParseLDrawLine(QTextStream& Stream);
 
 	bool operator==(const lcInstructionsModelData& Other) const
 	{
-		return mSettings == Other.mSettings && mSteps == Other.mSteps;
+		return mSettings == Other.mSettings && (mSteps == Other.mSteps || *mSteps == *Other.mSteps);
 	}
 
 protected:
 	void ParsePageLine(QTextStream& Stream);
 	void ParseShowLine(QTextStream& Stream);
-	void ParseStepLine(QTextStream& Stream);
+	bool ParseStepLine(QTextStream& Stream);
 
-	std::map<lcStep, lcInstructionsStepData> mSteps; // Only the ones that have something.
+	using lcStepMap = std::map<lcStep, lcInstructionsStepData>;
+
+	// Returns the steps to change them.
+	lcStepMap& EditSteps()
+	{
+		if (mSteps.use_count() > 1)
+			mSteps = std::make_shared<lcStepMap>(*mSteps);
+
+		return *mSteps;
+	}
+
+	// Every edit of a model has a copy for undo, so they share the steps as long as these are the same.
+	std::shared_ptr<lcStepMap> mSteps = std::make_shared<lcStepMap>(); // Only the ones that have something.
 };

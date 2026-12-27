@@ -16,4 +16,6 @@ private slots:
 	void InstructionsUndo();
 	void InstructionsRandomChanges();
 	void InstructionsReplacedModel();
+	void InstructionsManySteps();
+	void InstructionsAfterLastStep();
 };

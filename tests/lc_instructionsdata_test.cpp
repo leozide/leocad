@@ -121,7 +121,7 @@ void lcInstructionsDataTests::InstructionsLines()
 	QFETCH(QString, Saved);
 
 	lcMcpTestWindow Test;
-	QVERIFY(Test.Load("0 FILE main.ldr\n0 main\n" + lcInstructionsPiece(1) + gInstructionsPrefix + Line + "\r\n" + lcInstructionsPiece(2)));
+	QVERIFY(Test.Load("0 FILE main.ldr\n0 main\n" + lcInstructionsPiece(1) + "0 STEP\n" + gInstructionsPrefix + Line + "\r\n" + lcInstructionsPiece(2)));
 	QCOMPARE(lcGetInstructionsLines(lcGetInstructionsText(Test.GetModel())), Saved);
 	QCOMPARE(Test.GetModel()->GetPieces().size(), size_t(2));
 }
@@ -297,7 +297,14 @@ void lcInstructionsDataTests::InstructionsRandomChanges()
 		Buffer.open(QIODevice::ReadOnly);
 		lcModel Copy("main.ldr", gApplication->mProject, false);
 		Copy.LoadLDraw(Buffer, gApplication->mProject);
-		QVERIFY(Copy.GetInstructionsData() == Model->GetInstructionsData());
+
+		// Without the steps that the model doesn't have any more.
+		lcInstructionsModelData Saved = Model->GetInstructionsData();
+
+		for (lcStep Step = Model->GetLastStep() + 1; Step < 40; Step++)
+			Saved.SetStep(Step, lcInstructionsStepData());
+
+		QVERIFY(Copy.GetInstructionsData() == Saved);
 	}
 
 	QVERIFY(Texts.size() > 100);
@@ -325,4 +332,53 @@ void lcInstructionsDataTests::InstructionsReplacedModel()
 	QCOMPARE(lcGetInstructionsLines(lcGetInstructionsText(Models[1].get())), QString("STEP 1 VIEW 1 2 3 ZOOM 1"));
 	QCOMPARE(lcGetInstructionsLines(lcGetInstructionsText(Models[0].get())), QString("STEP 1 HIDDEN"));
 	QVERIFY(Test.GetLDraw({ { "model", "wall.ldr" } }).contains("INSTRUCTIONS STEP 1 VIEW 1 2 3 ZOOM 1"));
+}
+
+// The lines of steps that no model has can't use up the memory, and don't make edits slow.
+void lcInstructionsDataTests::InstructionsManySteps()
+{
+	QByteArray Lines;
+
+	for (int Step = 1; Step <= 20000; Step++)
+		Lines += gInstructionsPrefix + "STEP " + QByteArray::number(Step) + " HIDDEN\r\n";
+
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load("0 FILE main.ldr\n" + lcInstructionsPiece(1) + "0 STEP\n" + lcInstructionsPiece(2) + Lines + gInstructionsPrefix + "STEP 4294967294 PAGE_BREAK\r\n"));
+
+	lcModel* const Model = Test.GetModel();
+	const std::map<lcStep, lcInstructionsStepData>& Steps = Model->GetInstructionsData().GetSteps();
+
+	QCOMPARE(Steps.size(), size_t(10000));
+	QCOMPARE(Steps.rbegin()->first, lcStep(10000));
+
+	const std::vector<QString> Warnings = gApplication->mProject->GetLoadWarningDetails();
+	QCOMPARE(Warnings.size(), size_t(1));
+	QVERIFY2(Warnings.front().contains("main.ldr") && Warnings.front().contains("10000"), qPrintable(Warnings.front()));
+
+	// Copies share their steps until one of them changes.
+	lcInstructionsModelData Copy = Model->GetInstructionsData();
+	QCOMPARE(&Copy.GetSteps(), &Steps);
+
+	Copy.SetStep(1, lcInstructionsStepData());
+	QVERIFY(&Copy.GetSteps() != &Steps);
+	QCOMPARE(Copy.GetSteps().size(), size_t(9999));
+	QCOMPARE(Steps.size(), size_t(10000));
+}
+
+// Undo brings pieces back and what was set for their steps, but files only have the steps that are there.
+void lcInstructionsDataTests::InstructionsAfterLastStep()
+{
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load("0 FILE main.ldr\n" + lcInstructionsPiece(1) + "0 STEP\n" + lcInstructionsPiece(2) + "0 STEP\n" + lcInstructionsPiece(3) + gInstructionsPrefix + "STEP 2 PAGE_BREAK\r\n" + gInstructionsPrefix + "STEP 3 HIDDEN\r\n"));
+
+	lcModel* const Model = Test.GetModel();
+	QCOMPARE(lcGetInstructionsLines(lcGetInstructionsText(Model)), QString("STEP 2 PAGE_BREAK | STEP 3 HIDDEN"));
+
+	Model->SetSelectionAndFocusAction({ Model->GetPieces().back().get() }, nullptr, 0, lcSelectionMode::Single);
+	Model->DeleteSelectedObjects();
+	QCOMPARE(Model->GetLastStep(), lcStep(2));
+	QCOMPARE(lcGetInstructionsLines(lcGetInstructionsText(Model)), QString("STEP 2 PAGE_BREAK"));
+
+	Model->UndoAction();
+	QCOMPARE(lcGetInstructionsLines(lcGetInstructionsText(Model)), QString("STEP 2 PAGE_BREAK | STEP 3 HIDDEN"));
 }

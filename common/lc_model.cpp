@@ -886,7 +886,12 @@ void lcModel::SaveLDraw(QTextStream& Stream, bool SelectedOnly, lcStep LastStep,
 	}
 
 	if (!SelectedOnly)
-		mInstructionsData.SaveSteps(Stream, LastStep);
+	{
+		// Data of steps that are gone is kept for undo, but not saved.
+		const lcStep ModelLastStep = GetLastStep();
+
+		mInstructionsData.SaveSteps(Stream, LastStep ? lcMin(LastStep, ModelLastStep) : ModelLastStep);
+	}
 
 	for (const std::unique_ptr<lcCamera>& Camera : mCameras)
 		if (!SelectedOnly || Camera->IsSelected())
@@ -1038,7 +1043,8 @@ void lcModel::LoadLDraw(QIODevice& Device, Project* Project)
 			}
 			else if (Token == QLatin1String("INSTRUCTIONS"))
 			{
-				mInstructionsData.ParseLDrawLine(LineStream);
+				if (!mInstructionsData.ParseLDrawLine(LineStream) && Project)
+					Project->AddLoadWarning(tr("Model '%1': building instructions for steps after %2 were ignored.").arg(GetFileName(), QString::number(lcInstructionsMaxStep)));
 			}
 			else if (Token == QLatin1String("PIECE"))
 			{
@@ -4218,7 +4224,7 @@ void lcModel::ReplaceContents(lcModel& Source)
 	mLights = std::move(Source.mLights);
 	mGroups = std::move(Source.mGroups);
 	mFileLines = std::move(Source.mFileLines);
-	mInstructionsData = std::move(Source.mInstructionsData);
+	mInstructionsData = Source.mInstructionsData;
 	mFileLastStep = Source.mFileLastStep;
 	mFileEmptySteps = Source.mFileEmptySteps;
 	mHasDirectGeometry = Source.mHasDirectGeometry;

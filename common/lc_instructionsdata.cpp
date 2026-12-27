@@ -36,37 +36,40 @@ static std::optional<int> lcReadCount(QTextStream& Stream)
 
 lcInstructionsStepData lcInstructionsModelData::GetStep(lcStep Step) const
 {
-	const auto Entry = mSteps.find(Step);
+	const auto Entry = mSteps->find(Step);
 
-	return Entry != mSteps.end() ? Entry->second : lcInstructionsStepData();
+	return Entry != mSteps->end() ? Entry->second : lcInstructionsStepData();
 }
 
 void lcInstructionsModelData::SetStep(lcStep Step, const lcInstructionsStepData& Data)
 {
+	if (Step > lcInstructionsMaxStep || Data == GetStep(Step))
+		return;
+
 	if (Data == lcInstructionsStepData())
-		mSteps.erase(Step);
+		EditSteps().erase(Step);
 	else
-		mSteps[Step] = Data;
+		EditSteps()[Step] = Data;
 }
 
 void lcInstructionsModelData::ClearSteps()
 {
-	mSteps.clear();
+	mSteps = std::make_shared<lcStepMap>();
 }
 
 void lcInstructionsModelData::InsertStep(lcStep Step)
 {
-	std::map<lcStep, lcInstructionsStepData> Steps;
+	lcStepMap Steps;
 
-	for (const auto& [OldStep, Data] : mSteps)
+	for (const auto& [OldStep, Data] : *mSteps)
 	{
 		if (OldStep < Step)
 			Steps.emplace(OldStep, Data);
-		else if (OldStep < LC_STEP_MAX)
+		else if (OldStep < lcInstructionsMaxStep)
 			Steps.emplace(OldStep + 1, Data);
 	}
 
-	mSteps = std::move(Steps);
+	mSteps = std::make_shared<lcStepMap>(std::move(Steps));
 }
 
 void lcInstructionsModelData::RemoveStep(lcStep Step, lcStep LastStep)
@@ -93,9 +96,9 @@ void lcInstructionsModelData::RemoveStep(lcStep Step, lcStep LastStep)
 		}
 	}
 
-	std::map<lcStep, lcInstructionsStepData> Steps;
+	lcStepMap Steps;
 
-	for (const auto& [OldStep, Data] : mSteps)
+	for (const auto& [OldStep, Data] : *mSteps)
 	{
 		if (OldStep < Step)
 			Steps.emplace(OldStep, Data);
@@ -103,7 +106,7 @@ void lcInstructionsModelData::RemoveStep(lcStep Step, lcStep LastStep)
 			Steps.emplace(OldStep - 1, Data);
 	}
 
-	mSteps = std::move(Steps);
+	mSteps = std::make_shared<lcStepMap>(std::move(Steps));
 }
 
 void lcInstructionsModelData::SaveSettings(QTextStream& Stream) const
@@ -126,9 +129,9 @@ void lcInstructionsModelData::SaveSettings(QTextStream& Stream) const
 
 void lcInstructionsModelData::SaveSteps(QTextStream& Stream, lcStep LastStep) const
 {
-	for (const auto& [Step, Data] : mSteps)
+	for (const auto& [Step, Data] : *mSteps)
 	{
-		if (LastStep && Step > LastStep)
+		if (Step > LastStep)
 			break;
 
 		const QString Prefix = QString::fromLatin1("0 !LEOCAD INSTRUCTIONS STEP %1 ").arg(Step);
@@ -147,7 +150,7 @@ void lcInstructionsModelData::SaveSteps(QTextStream& Stream, lcStep LastStep) co
 	}
 }
 
-void lcInstructionsModelData::ParseLDrawLine(QTextStream& Stream)
+bool lcInstructionsModelData::ParseLDrawLine(QTextStream& Stream)
 {
 	QString Token;
 
@@ -158,7 +161,9 @@ void lcInstructionsModelData::ParseLDrawLine(QTextStream& Stream)
 	else if (Token == QLatin1String("SHOW"))
 		ParseShowLine(Stream);
 	else if (Token == QLatin1String("STEP"))
-		ParseStepLine(Stream);
+		return ParseStepLine(Stream);
+
+	return true;
 }
 
 void lcInstructionsModelData::ParsePageLine(QTextStream& Stream)
@@ -239,7 +244,7 @@ void lcInstructionsModelData::ParseShowLine(QTextStream& Stream)
 	}
 }
 
-void lcInstructionsModelData::ParseStepLine(QTextStream& Stream)
+bool lcInstructionsModelData::ParseStepLine(QTextStream& Stream)
 {
 	QString Token;
 	bool Ok = false;
@@ -248,8 +253,11 @@ void lcInstructionsModelData::ParseStepLine(QTextStream& Stream)
 
 	const lcStep Step = Token.toUInt(&Ok);
 
-	if (!Ok || Step < 1 || Step >= LC_STEP_MAX)
-		return;
+	if (!Ok || Step < 1)
+		return true;
+
+	if (Step > lcInstructionsMaxStep)
+		return false;
 
 	lcInstructionsStepData Data = GetStep(Step);
 
@@ -262,7 +270,7 @@ void lcInstructionsModelData::ParseStepLine(QTextStream& Stream)
 		const std::optional<float> Roll = lcReadNumber(Stream, -lcInstructionsMaxAngle, lcInstructionsMaxAngle);
 
 		if (!Latitude || !Longitude || !Roll)
-			return;
+			return true;
 
 		lcInstructionsStepData::lcStepView View;
 
@@ -288,4 +296,6 @@ void lcInstructionsModelData::ParseStepLine(QTextStream& Stream)
 		Data.Hidden = true;
 
 	SetStep(Step, Data);
+
+	return true;
 }

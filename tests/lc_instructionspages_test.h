@@ -42,4 +42,10 @@ private slots:
 	void PagesCalloutsStayInMargins();
 	void PagesCalloutPicture();
 	void PagesWindowCallouts();
+	void PagesMovedItems();
+	void PagesMovedItemsLimits_data();
+	void PagesMovedItemsLimits();
+	void PagesMovedCallout();
+	void PagesMovedItemsOverlap();
+	void PagesMovedPicture();
 };

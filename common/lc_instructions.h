@@ -113,10 +113,22 @@ struct lcInstructionsItem
 	Qt::Alignment Alignment = Qt::AlignLeft | Qt::AlignTop;
 };
 
+// Something on a page that can be moved.
+struct lcInstructionsElement
+{
+	lcInstructionsElementId Id;
+	size_t StepIndex; // The step that it belongs to, in the steps of the page.
+	QRectF Rect;
+	QRectF UsedRect; // The part with something to see, the picture of a step can have room around the model.
+	bool Moved; // By the user, otherwise the place is automatic.
+};
+
 struct lcInstructionsPage
 {
 	std::vector<lcInstructionsStep> Steps; // Empty for a page that only has a list of parts.
 	std::vector<lcInstructionsItem> Items;
+	std::vector<lcInstructionsElement> Elements;
+	std::vector<QRectF> Titles; // The texts that belong to no step.
 	QString Title; // Of a list of parts.
 };
 
@@ -192,6 +204,8 @@ protected:
 		QRectF Cell;
 		lcInstructionsCellLayout Contents;
 		lcInstructionsCalloutsLayout Callouts;
+		int NumberFontSize = 0;
+		std::set<lcInstructionsElementId> MovedElements;
 	};
 
 	void SetupPages();
@@ -207,6 +221,9 @@ protected:
 	lcInstructionsCalloutContent GetCalloutContent(const lcInstructionsCallout& Callout) const;
 	void AddCallout(lcInstructionsPage& Page, size_t ParentIndex, size_t CalloutIndex, const lcInstructionsCalloutLayout& Layout);
 	void RemoveLastCallout(lcInstructionsStep& Step);
+	void MoveElements(const lcInstructionsStep& Step, lcStepLayout& Layout);
+	void AddElement(lcInstructionsPage& Page, size_t StepIndex, const lcInstructionsElementId& Id, const QRectF& Rect, bool Moved) const;
+	void CheckOverlaps();
 	void AddPartsPages(const QString& Title, const std::vector<lcInstructionsPart>& Parts, bool AddNames);
 	void AddParts(lcInstructionsPage& Page, const std::vector<lcInstructionsPart>& Parts, size_t First, const std::vector<lcInstructionsPartRects>& Rects, bool AddNames) const;
 	std::vector<lcInstructionsPartSize> GetPartSizes(const std::vector<lcInstructionsPart>& Parts, bool AddNames) const;

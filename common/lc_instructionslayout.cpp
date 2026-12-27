@@ -216,7 +216,7 @@ static lcInstructionsCalloutLayout lcLayoutInstructionsCallout(const lcInstructi
 	return Layout;
 }
 
-static void lcMoveInstructionsCallout(lcInstructionsCalloutLayout& Layout, const QPointF& Offset)
+void lcMoveInstructionsCallout(lcInstructionsCalloutLayout& Layout, const QPointF& Offset)
 {
 	Layout.Box.translate(Offset);
 	Layout.Title.translate(Offset);
@@ -322,6 +322,142 @@ lcInstructionsCalloutsLayout lcLayoutInstructionsCallouts(const QRectF& Area, co
 	}
 
 	return Best;
+}
+
+QRectF lcPlaceInstructionsRect(const QRectF& Rect, const QRectF& Cell, const QRectF& Page, const QSizeF& MinSize)
+{
+	const QSizeF Size = QSizeF(Rect.width() * Cell.width(), Rect.height() * Cell.height()).expandedTo(MinSize).boundedTo(Page.size());
+	const double Left = Cell.left() + Rect.left() * Cell.width();
+	const double Top = Cell.top() + Rect.top() * Cell.height();
+
+	return QRectF(QPointF(qBound(Page.left(), Left, Page.right() - Size.width()), qBound(Page.top(), Top, Page.bottom() - Size.height())), Size);
+}
+
+// Returns how far the closest of the positions is from a line, or nothing if all of them are too far away.
+static double lcGetInstructionsSnapOffset(const std::vector<double>& Positions, const std::vector<double>& Lines, double Distance)
+{
+	double Offset = 0.0;
+	double Closest = Distance;
+
+	for (const double Position : Positions)
+	{
+		for (const double Line : Lines)
+		{
+			if (qAbs(Line - Position) >= Closest)
+				continue;
+
+			Closest = qAbs(Line - Position);
+			Offset = Line - Position;
+		}
+	}
+
+	return Offset;
+}
+
+QRectF lcSnapInstructionsRect(const QRectF& Rect, Qt::Edges Edges, const std::vector<double>& VerticalLines, const std::vector<double>& HorizontalLines, double Distance)
+{
+	QRectF Snapped = Rect;
+
+	if (!Edges)
+	{
+		Snapped.translate(lcGetInstructionsSnapOffset({ Rect.left(), Rect.right() }, VerticalLines, Distance), lcGetInstructionsSnapOffset({ Rect.top(), Rect.bottom() }, HorizontalLines, Distance));
+
+		return Snapped;
+	}
+
+	if (Edges & Qt::LeftEdge)
+		Snapped.setLeft(Rect.left() + lcGetInstructionsSnapOffset({ Rect.left() }, VerticalLines, Distance));
+
+	if (Edges & Qt::RightEdge)
+		Snapped.setRight(Rect.right() + lcGetInstructionsSnapOffset({ Rect.right() }, VerticalLines, Distance));
+
+	if (Edges & Qt::TopEdge)
+		Snapped.setTop(Rect.top() + lcGetInstructionsSnapOffset({ Rect.top() }, HorizontalLines, Distance));
+
+	if (Edges & Qt::BottomEdge)
+		Snapped.setBottom(Rect.bottom() + lcGetInstructionsSnapOffset({ Rect.bottom() }, HorizontalLines, Distance));
+
+	return Snapped;
+}
+
+QRectF lcGetInstructionsRelativeRect(const QRectF& Rect, const QRectF& Cell)
+{
+	return QRectF((Rect.left() - Cell.left()) / Cell.width(), (Rect.top() - Cell.top()) / Cell.height(), Rect.width() / Cell.width(), Rect.height() / Cell.height());
+}
+
+lcInstructionsPartsBoxLayout lcLayoutInstructionsPartsBox(const std::vector<lcInstructionsPartSize>& Parts, const QSizeF& Size)
+{
+	constexpr double MinScale = 0.5;
+	const QSizeF Padding(lcInstructionsBoxPadding * 2.0, lcInstructionsBoxPadding * 2.0);
+	QSizeF Area = Size - Padding;
+	lcInstructionsPartsBoxLayout Layout;
+	lcInstructionsPartsLayout PartsLayout;
+
+	for (const lcInstructionsPartSize& Part : Parts)
+		Area.setWidth(qMax(Area.width(), qMax(Part.Image.width() * MinScale, Part.Text.width())));
+
+	Layout.Enlarged = Area.width() > Size.width() - Padding.width() + 0.001;
+
+	for (const double Scale : { 1.0, 0.85, 0.7, 0.6, MinScale })
+	{
+		// The height has no limit, so that a part doesn't get smaller than the others.
+		PartsLayout = lcLayoutInstructionsParts(Parts, 0, QSizeF(Area.width(), lcInstructionsUnlimited), Scale);
+
+		const bool Wide = std::any_of(Parts.begin(), Parts.end(), [&](const lcInstructionsPartSize& Part) { return Part.Image.width() * Scale > Area.width() + 0.001; });
+
+		if (!Wide && PartsLayout.Size.height() <= Area.height() + 0.001)
+			break;
+	}
+
+	if (PartsLayout.Size.height() > Area.height() + 0.001)
+	{
+		Area.setHeight(PartsLayout.Size.height());
+		Layout.Enlarged = true;
+	}
+
+	Layout.Size = Area + Padding;
+	Layout.Parts = std::move(PartsLayout.Parts);
+
+	for (lcInstructionsPartRects& Part : Layout.Parts)
+	{
+		Part.Image.translate(lcInstructionsBoxPadding, lcInstructionsBoxPadding);
+		Part.Text.translate(lcInstructionsBoxPadding, lcInstructionsBoxPadding);
+	}
+
+	return Layout;
+}
+
+lcInstructionsCalloutBoxLayout lcLayoutInstructionsCalloutBox(const lcInstructionsCalloutContent& Content, const QSizeF& Size, double Scale)
+{
+	const double MaxWidth = qMax(lcInstructionsCalloutWidth * Scale, lcInstructionsCalloutMinWidth);
+	const int MaxColumns = static_cast<int>(Content.Steps.size());
+	lcInstructionsCalloutBoxLayout Layout;
+	double BestExcess = 0.0;
+
+	for (const double ImageScale : { 3.0, 2.5, 2.0, 1.7, 1.5, 1.3, 1.15, 1.0, 0.85, 0.7, 0.55 })
+	{
+		const double Width = qMax(MaxWidth * ImageScale, lcInstructionsCalloutMinWidth);
+
+		for (int Columns = 1; Columns <= MaxColumns; Columns++)
+		{
+			lcInstructionsCalloutLayout Callout = lcLayoutInstructionsCallout(Content, Columns, QSizeF(Width, Width * lcInstructionsCalloutHeight), qMin(1.0, ImageScale + 0.15));
+			const double Excess = qMax(Callout.Box.width() - Size.width(), 0.0) + qMax(Callout.Box.height() - Size.height(), 0.0);
+
+			if (!Layout.Callout.Steps.empty() && Excess >= BestExcess)
+				continue;
+
+			BestExcess = Excess;
+			Layout.Callout = std::move(Callout);
+		}
+
+		if (BestExcess < 0.001)
+			break;
+	}
+
+	Layout.Enlarged = BestExcess >= 0.001;
+	Layout.Callout.Box.setSize(Layout.Callout.Box.size().expandedTo(Size));
+
+	return Layout;
 }
 
 std::vector<QRectF> lcGetInstructionsCells(const QRectF& Area, int Rows, int Columns, bool Vertical)

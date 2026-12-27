@@ -1562,3 +1562,215 @@ void lcInstructionsPagesTests::PagesWindowCallouts()
 	QCOMPARE(GetCallouts(), QString("|"));
 	QVERIFY(!Main->IsModified() && !Wall->IsModified());
 }
+
+// The steps have several parts, so that there is something to move.
+static QByteArray lcGetPagesMoveModel(const QByteArray& Lines)
+{
+	QByteArray LDraw = "0 FILE main.ldr\n" + lcPagesLine(4, 0, "3001.dat") + "0 STEP\n" + lcPagesLine(16, 1, "wall.ldr") + lcPagesLine(16, 4, "wall.ldr");
+
+	for (int Color = 1; Color < 7; Color++)
+		LDraw += lcPagesLine(Color, 6 + Color, "3001.dat");
+
+	return LDraw + gPagesPrefix + "SHOW BOM 0\n" + gPagesPrefix + "STEP 2 CALLOUT wall.ldr\n" + Lines + gPagesWall;
+}
+
+static const lcInstructionsElement* lcFindPagesElement(const lcInstructionsPage& Page, lcInstructionsElementType Type, size_t StepIndex = 0)
+{
+	for (const lcInstructionsElement& Element : Page.Elements)
+		if (Element.Id.Type == Type && Element.StepIndex == StepIndex)
+			return &Element;
+
+	return nullptr;
+}
+
+// Compares with the accuracy of what is saved.
+static bool lcIsPagesRect(const QRectF& First, const QRectF& Second)
+{
+	return qAbs(First.left() - Second.left()) < 0.1 && qAbs(First.top() - Second.top()) < 0.1 && qAbs(First.right() - Second.right()) < 0.1 && qAbs(First.bottom() - Second.bottom()) < 0.1;
+}
+
+void lcInstructionsPagesTests::PagesMovedItems()
+{
+	lcMcpTestProject Test;
+	QVERIFY(Test.Load(lcGetPagesMoveModel(QByteArray())));
+
+	const lcInstructions Automatic(Test.Current.get());
+	const lcInstructionsPage OldPage = Automatic.GetPages()[1];
+	const QRectF Cell = OldPage.Steps[0].Rect;
+
+	QCOMPARE(OldPage.Elements.size(), size_t(4));
+
+	for (const lcInstructionsElement& Element : OldPage.Elements)
+		QVERIFY(!Element.Moved && Element.StepIndex == 0);
+
+	const auto GetPlace = [&Cell](double Left, double Top, double Width, double Height)
+	{
+		return QRectF(Cell.left() + Left * Cell.width(), Cell.top() + Top * Cell.height(), Width * Cell.width(), Height * Cell.height());
+	};
+
+	QVERIFY(Test.Load(lcGetPagesMoveModel(gPagesPrefix + "STEP 2 RECT PARTS_LIST 0 0.7 0.5 0.3\n" + gPagesPrefix + "STEP 2 RECT STEP_NUMBER 0 0 0.2 0.1\n" + gPagesPrefix + "STEP 2 RECT STEP_IMAGE 0 0.15 0.6 0.5\n")));
+
+	const lcInstructions Instructions(Test.Current.get());
+	const lcInstructionsPage& Page = Instructions.GetPages()[1];
+	const lcInstructionsElement* const Parts = lcFindPagesElement(Page, lcInstructionsElementType::PartsList);
+	const lcInstructionsElement* const Number = lcFindPagesElement(Page, lcInstructionsElementType::StepNumber);
+	const lcInstructionsElement* const Image = lcFindPagesElement(Page, lcInstructionsElementType::StepImage);
+	const lcInstructionsElement* const Callout = lcFindPagesElement(Page, lcInstructionsElementType::Callout);
+
+	QVERIFY(Parts->Moved && Number->Moved && Image->Moved && !Callout->Moved);
+	QVERIFY(lcIsPagesRect(Parts->Rect, GetPlace(0.0, 0.7, 0.5, 0.3)));
+	QVERIFY(lcIsPagesRect(Number->Rect, GetPlace(0.0, 0.0, 0.2, 0.1)));
+	QVERIFY(lcIsPagesRect(Image->Rect, GetPlace(0.0, 0.15, 0.6, 0.5)));
+	QCOMPARE(Page.Steps[0].ImageRect, Image->Rect);
+
+	// The callout stays where it was, although there is more room now.
+	QCOMPARE(Callout->Rect, lcFindPagesElement(OldPage, lcInstructionsElementType::Callout)->Rect);
+	QCOMPARE(lcGetPageIssues(Instructions), QString());
+
+	int PartCount = 0;
+
+	for (const lcInstructionsItem& Item : Page.Items)
+	{
+		// The number is larger if it has more room.
+		if (Item.Type == lcInstructionsItemType::Text && Item.Text == "2" && Item.Rect == Number->Rect)
+			QVERIFY(Item.FontSize > 36);
+
+		PartCount += Item.Type == lcInstructionsItemType::Part && Parts->Rect.contains(Item.Rect);
+	}
+
+	QCOMPARE(PartCount, 6);
+
+	// The other pages are the same, and the parts of the cell are the same on another paper.
+	QCOMPARE(Instructions.GetPages()[0].Steps[0].ImageRect, Automatic.GetPages()[0].Steps[0].ImageRect);
+	QVERIFY(Test.Load(lcGetPagesMoveModel(gPagesPrefix + "PAGE SIZE 420 297 MARGINS 10 10 10 10 ROWS 1 COLUMNS 1\n" + gPagesPrefix + "STEP 2 RECT STEP_IMAGE 0 0.1 0.6 0.4\n")));
+
+	const lcInstructions Large(Test.Current.get());
+	const QRectF LargeCell = Large.GetPages()[1].Steps[0].Rect;
+
+	QVERIFY(lcIsPagesRect(Large.GetPages()[1].Steps[0].ImageRect, QRectF(LargeCell.left(), LargeCell.top() + LargeCell.height() * 0.1, LargeCell.width() * 0.6, LargeCell.height() * 0.4)));
+}
+
+void lcInstructionsPagesTests::PagesMovedItemsLimits_data()
+{
+	QTest::addColumn<QByteArray>("Rect");
+	QTest::addColumn<QString>("Issue");
+
+	QTest::newRow("outside") << QByteArray("STEP_IMAGE -5 9 0.5 0.3") << "";
+	QTest::newRow("small picture") << QByteArray("STEP_IMAGE 0 0.9 0 0") << "";
+	QTest::newRow("large number") << QByteArray("STEP_NUMBER 0 0 20 20") << "overlap";
+	QTest::newRow("small number") << QByteArray("STEP_NUMBER 0 0 0 0") << "";
+	QTest::newRow("small parts list") << QByteArray("PARTS_LIST 0.1 0 0.01 0.01") << "The parts list needs more room";
+	QTest::newRow("low parts list") << QByteArray("PARTS_LIST 0.1 1.5 1 0.01") << "The parts list needs more room";
+	QTest::newRow("small callout") << QByteArray("CALLOUT 0.9 0.9 0.01 0.01 wall.ldr") << "The callout for wall.ldr needs more room";
+	QTest::newRow("large callout") << QByteArray("CALLOUT 0 0 20 20 wall.ldr") << "overlap";
+}
+
+// Everything stays on the page, and is large enough.
+void lcInstructionsPagesTests::PagesMovedItemsLimits()
+{
+	QFETCH(QByteArray, Rect);
+	QFETCH(QString, Issue);
+
+	lcMcpTestProject Test;
+	QVERIFY(Test.Load(lcGetPagesMoveModel(gPagesPrefix + "STEP 2 RECT " + Rect + "\n")));
+
+	const lcInstructions Instructions(Test.Current.get());
+	const lcInstructionsPage& Page = Instructions.GetPages()[1];
+	const QRectF PageRect = QRectF(QPointF(0.0, 0.0), Instructions.GetPageSize()).adjusted(-0.01, -0.01, 0.01, 0.01);
+	int MovedCount = 0;
+
+	for (const lcInstructionsItem& Item : Page.Items)
+		QVERIFY(PageRect.contains(Item.Rect) && Item.Rect.width() > 5.0 && Item.Rect.height() > 5.0);
+
+	for (const lcInstructionsElement& Element : Page.Elements)
+		MovedCount += Element.Moved;
+
+	QCOMPARE(MovedCount, 1);
+	QCOMPARE(Page.Steps.size(), size_t(3));
+	QVERIFY2(Issue.isEmpty() ? !lcGetPageIssues(Instructions).contains("needs more room") : lcGetPageIssues(Instructions).contains(Issue), qPrintable(lcGetPageIssues(Instructions)));
+}
+
+void lcInstructionsPagesTests::PagesMovedCallout()
+{
+	lcMcpTestProject Test;
+	QVERIFY(Test.Load(lcGetPagesMoveModel(gPagesPrefix + "STEP 2 RECT CALLOUT 0 0.55 1 0.45 WALL.LDR\n")));
+
+	const lcInstructions Instructions(Test.Current.get());
+	const lcInstructionsPage& Page = Instructions.GetPages()[1];
+	const lcInstructionsElement* const Callout = lcFindPagesElement(Page, lcInstructionsElementType::Callout);
+	const QRectF Cell = Page.Steps[0].Rect;
+
+	QVERIFY(Callout && Callout->Moved);
+	QVERIFY(lcIsPagesRect(Callout->Rect, QRectF(Cell.left(), Cell.top() + Cell.height() * 0.55, Cell.width(), Cell.height() * 0.45)));
+	QCOMPARE(Page.Steps[0].Callouts[0].Rect, Callout->Rect);
+
+	// All of its contents come along, and the pictures are larger than with the automatic size.
+	for (const size_t StepIndex : Page.Steps[0].Callouts[0].StepIndices)
+	{
+		QVERIFY(Callout->Rect.contains(Page.Steps[StepIndex].Rect));
+		QVERIFY(Page.Steps[StepIndex].Rect.contains(Page.Steps[StepIndex].ImageRect));
+		QVERIFY(Page.Steps[StepIndex].ImageRect.width() > 150.0);
+	}
+
+	// A place without a callout does nothing.
+	QVERIFY(Test.Load(lcGetPagesMoveModel(gPagesPrefix + "STEP 1 RECT CALLOUT 0 0.55 1 0.45 wall.ldr\n" + gPagesPrefix + "STEP 9 RECT PARTS_LIST 0 0 1 1\n")));
+
+	const lcInstructions Others(Test.Current.get());
+
+	for (const lcInstructionsPage& OtherPage : Others.GetPages())
+		for (const lcInstructionsElement& Element : OtherPage.Elements)
+			QVERIFY(!Element.Moved);
+}
+
+void lcInstructionsPagesTests::PagesMovedItemsOverlap()
+{
+	const auto GetIssues = [](const QByteArray& Lines)
+	{
+		lcMcpTestProject Test;
+
+		return Test.Load(lcGetPagesMoveModel(Lines)) ? lcGetPageIssues(lcInstructions(Test.Current.get())) : QString("error");
+	};
+
+	QCOMPARE(GetIssues(QByteArray()), QString());
+	QCOMPARE(GetIssues(gPagesPrefix + "STEP 2 RECT STEP_NUMBER 0.4 0.03 0.1 0.05\n"), QString("main 2: These overlap: the number of step 2 and the parts list of step 2."));
+	QVERIFY(GetIssues(gPagesPrefix + "STEP 2 RECT CALLOUT 0 0 1 0.9 wall.ldr\n").contains("the picture of step 2 and the callout for wall.ldr"));
+
+	// The room around the model in the picture is empty, so something can be there.
+	QCOMPARE(GetIssues(gPagesPrefix + "STEP 2 RECT STEP_IMAGE 0 0 1 0.8\n" + gPagesPrefix + "STEP 2 RECT STEP_NUMBER 0 0.7 0.05 0.05\n" + gPagesPrefix + "STEP 2 RECT PARTS_LIST 0 0 0.2 0.5\n").contains("the number of step 2"), false);
+
+	// The number of the page, and other steps on the same page.
+	QVERIFY(GetIssues(gPagesPrefix + "STEP 1 RECT PARTS_LIST 0.7 0.98 0.3 0.1\n").contains("the parts list of step 1 and the title or the number of the page"));
+	QVERIFY(GetIssues(gPagesPrefix + "PAGE SIZE 297 210 MARGINS 10 10 10 10 ROWS 1 COLUMNS 2\n" + gPagesPrefix + "STEP 1 RECT PARTS_LIST 1.3 0 0.5 0.3\n").contains("the parts list of step 1 and the"));
+}
+
+// The picture is drawn at its new place, and behind everything else.
+void lcInstructionsPagesTests::PagesMovedPicture()
+{
+	LC_TEST_NEEDS_PICTURES();
+
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load("0 FILE main.ldr\n" + lcPagesLine(4, 0, "3001.dat") + gPagesPrefix + "SHOW BOM 0 PARTS_LIST 0\n" + gPagesPrefix + "STEP 1 RECT STEP_IMAGE 0.5 0.5 0.4 0.3\n" + gPagesPrefix + "STEP 1 RECT STEP_NUMBER 0.68 0.63 0.1 0.05\n"));
+
+	const lcInstructions Instructions(gApplication->mProject);
+	const lcResult<QImage> Rendered = lcInstructionsRenderer(Instructions).RenderPage(0, 1000);
+	QVERIFY(Rendered);
+
+	const QImage& Image = Rendered.value();
+	const double Scale = Image.width() / Instructions.GetPageSize().width();
+	const lcInstructionsPage& Page = Instructions.GetPages()[0];
+	const QRectF ImageRect = Page.Steps[0].ImageRect;
+	const QRectF NumberRect = lcFindPagesElement(Page, lcInstructionsElementType::StepNumber)->Rect;
+	const QRect Pixels = QRectF(ImageRect.topLeft() * Scale, ImageRect.size() * Scale).toAlignedRect();
+	const QRect Ink = lcGetPagesInk(Image, QRect(0, 0, Image.width(), qRound(Image.height() * 0.93)));
+
+	QVERIFY(Pixels.contains(Ink) && Ink.width() > Pixels.width() / 2);
+
+	int Black = 0;
+
+	for (int y = qRound(NumberRect.top() * Scale); y < qRound(NumberRect.bottom() * Scale); y++)
+		for (int x = qRound(NumberRect.left() * Scale); x < qRound(NumberRect.right() * Scale); x++)
+			Black += qGray(Image.pixel(x, y)) < 20;
+
+	QVERIFY(Black > 50);
+	QVERIFY(!Instructions.GetIssues().empty());
+}

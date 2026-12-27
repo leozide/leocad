@@ -20,6 +20,9 @@ constexpr double lcInstructionsCountFontSize = 11.0;
 constexpr double lcInstructionsNameFontSize = 7.0;
 constexpr double lcInstructionsCalloutNumberFontSize = 18.0;
 constexpr double lcInstructionsCalloutTitleFontSize = 12.0;
+constexpr double lcInstructionsMinStepImageSize = 40.0;
+constexpr int lcInstructionsMinNumberFontSize = 8;
+constexpr double lcInstructionsMinOverlap = 1.0;
 constexpr size_t lcInstructionsMaxIssues = 200;
 constexpr double lcInstructionsCalloutPartScale = 0.8; // Of the parts of other steps.
 constexpr double lcInstructionsPictureBorder = lcInstructionsOutlineWidth * 2.0 + 3.0;
@@ -188,6 +191,7 @@ void lcInstructions::Update()
 	}
 
 	AddPageNumbers();
+	CheckOverlaps();
 }
 
 std::vector<lcInstructionsPart> lcInstructions::GetParts(const lcPartsList& PartsList) const
@@ -601,10 +605,11 @@ void lcInstructions::AddStep(lcInstructionsStep Step)
 		Layout = LayoutStep(Step);
 	}
 
-	const int NumberFontSize = qRound(lcInstructionsNumberFontSize * mScale);
 	const int TitleFontSize = qRound(lcInstructionsTitleFontSize * mScale);
 	const QString Number = QString::number(Step.Number);
 	const bool HasTitle = !Layout.Contents.Title.isEmpty();
+
+	MoveElements(Step, Layout);
 
 	Step.Parts = GetStepParts(Step);
 
@@ -629,16 +634,23 @@ void lcInstructions::AddStep(lcInstructionsStep Step)
 	if (HasTitle)
 	{
 		mModelPages.emplace(Step.Model, mPages.size() - 1);
-		Page.Items.push_back(lcMakeTextItem(Layout.Contents.Title, lcGetTitleWithCount(Step.Model, Step.Multiplier), TitleFontSize, true, Qt::AlignLeft | Qt::AlignTop));
+
+		const QString Title = lcGetTitleWithCount(Step.Model, Step.Multiplier);
+
+		Page.Items.push_back(lcMakeTextItem(Layout.Contents.Title, Title, TitleFontSize, true, Qt::AlignLeft | Qt::AlignTop));
+		Page.Titles.push_back(QRectF(Layout.Contents.Title.topLeft(), lcGetTextSize(Title, TitleFontSize, true).boundedTo(Layout.Contents.Title.size())));
 	}
 
 	Step.Rect = Layout.Cell;
 	Step.ImageRect = Layout.Contents.Image;
 
-	Page.Items.push_back(lcMakeStepImageItem(Step.ImageRect, Page.Steps.size()));
+	// The pictures come before everything else, so that one that was moved doesn't cover the parts of another step.
+	const auto FirstItem = std::find_if(Page.Items.begin(), Page.Items.end(), [](const lcInstructionsItem& Item) { return Item.Type != lcInstructionsItemType::StepImage; });
+
+	Page.Items.insert(FirstItem, lcMakeStepImageItem(Step.ImageRect, Page.Steps.size()));
 
 	if (!Layout.Contents.Number.isEmpty())
-		Page.Items.push_back(lcMakeTextItem(Layout.Contents.Number, Number, NumberFontSize, true, Qt::AlignLeft | Qt::AlignTop));
+		Page.Items.push_back(lcMakeTextItem(Layout.Contents.Number, Number, Layout.NumberFontSize, true, Qt::AlignLeft | Qt::AlignTop));
 
 	if (!Layout.Contents.Parts.empty())
 	{
@@ -653,11 +665,197 @@ void lcInstructions::AddStep(lcInstructionsStep Step)
 
 	const size_t StepIndex = Page.Steps.size();
 
+	const auto AddStepElement = [&](const lcInstructionsElementId& Id, const QRectF& Rect)
+	{
+		if (!Rect.isEmpty())
+			AddElement(Page, StepIndex, Id, Rect, Layout.MovedElements.find(Id) != Layout.MovedElements.end());
+	};
+
 	mLastModel = Step.Model;
 	Page.Steps.push_back(std::move(Step));
 
+	AddStepElement(lcInstructionsElementId{ lcInstructionsElementType::StepImage, QString() }, Layout.Contents.Image);
+	AddStepElement(lcInstructionsElementId{ lcInstructionsElementType::StepNumber, QString() }, Layout.Contents.Number);
+	AddStepElement(lcInstructionsElementId{ lcInstructionsElementType::PartsList, QString() }, Layout.Contents.PartsBox);
+
+	for (size_t CalloutIndex = 0; CalloutIndex < Layout.Callouts.Callouts.size(); CalloutIndex++)
+		AddStepElement(lcInstructionsElementId{ lcInstructionsElementType::Callout, Page.Steps[StepIndex].Callouts[CalloutIndex].Model->GetFileName() }, Layout.Callouts.Callouts[CalloutIndex].Box);
+
 	for (size_t CalloutIndex = 0; CalloutIndex < Layout.Callouts.Callouts.size(); CalloutIndex++)
 		AddCallout(Page, StepIndex, CalloutIndex, Layout.Callouts.Callouts[CalloutIndex]);
+}
+
+// Puts what was moved by the user to its place. The rest stays where it is, so that nothing jumps around.
+void lcInstructions::MoveElements(const lcInstructionsStep& Step, lcStepLayout& Layout)
+{
+	const lcInstructionsStepData Data = Step.Model->GetInstructionsData().GetStep(Step.Step);
+	const QRectF PageRect(QPointF(0.0, 0.0), GetPageSize());
+
+	Layout.NumberFontSize = qRound(lcInstructionsNumberFontSize * mScale);
+
+	const auto Place = [&](const lcInstructionsElementId& Id, const lcInstructionsRect& Rect, const QSizeF& MinSize)
+	{
+		Layout.MovedElements.insert(Id);
+
+		return lcPlaceInstructionsRect(QRectF(Rect.Left, Rect.Top, Rect.Width, Rect.Height), Layout.Cell, PageRect, MinSize);
+	};
+	const auto Enlarge = [&](const QRectF& Rect, const QSizeF& Size, const QString& Text)
+	{
+		AddIssue(Step.Model, Step.Step, Text);
+
+		return lcPlaceInstructionsRect(QRectF(0.0, 0.0, 1.0, 1.0), QRectF(Rect.topLeft(), Size), PageRect, QSizeF());
+	};
+
+	for (const auto& [Id, Rect] : Data.Rects)
+	{
+		switch (Id.Type)
+		{
+		case lcInstructionsElementType::StepImage:
+			Layout.Contents.Image = Place(Id, Rect, QSizeF(lcInstructionsMinStepImageSize, lcInstructionsMinStepImageSize));
+			break;
+
+		case lcInstructionsElementType::StepNumber:
+			if (!Layout.Contents.Number.isEmpty())
+			{
+				const QString Number = QString::number(Step.Number);
+				const QSizeF NormalSize = lcGetTextSize(Number, 100, true);
+				const QRectF NumberRect = Place(Id, Rect, lcGetTextSize(Number, lcInstructionsMinNumberFontSize, true));
+
+				Layout.NumberFontSize = qMax(lcInstructionsMinNumberFontSize, qFloor(100.0 * qMin(NumberRect.width() / NormalSize.width(), NumberRect.height() / NormalSize.height()) + 0.01));
+
+				// The size of a font is a whole number, so the text can need a little more.
+				while (Layout.NumberFontSize > lcInstructionsMinNumberFontSize && (lcGetTextSize(Number, Layout.NumberFontSize, true).width() > NumberRect.width() + 0.01 || lcGetTextSize(Number, Layout.NumberFontSize, true).height() > NumberRect.height() + 0.01))
+					Layout.NumberFontSize--;
+
+				Layout.Contents.Number = NumberRect;
+			}
+			break;
+
+		case lcInstructionsElementType::PartsList:
+			if (!Layout.Contents.Parts.empty())
+			{
+				QRectF Box = Place(Id, Rect, QSizeF());
+				lcInstructionsPartsBoxLayout Parts = lcLayoutInstructionsPartsBox(GetPartSizes(GetStepParts(Step), false), Box.size());
+
+				if (Parts.Size.width() > PageRect.width() || Parts.Size.height() > PageRect.height())
+				{
+					AddIssue(Step.Model, Step.Step, tr("The parts list can't be moved, there is not enough room on the page for this shape."));
+					Layout.MovedElements.erase(Id);
+					break;
+				}
+
+				if (Parts.Enlarged)
+					Box = Enlarge(Box, Parts.Size, tr("The parts list needs more room than it was given, so it's larger."));
+
+				for (lcInstructionsPartRects& Part : Parts.Parts)
+				{
+					Part.Image.translate(Box.topLeft());
+					Part.Text.translate(Box.topLeft());
+				}
+
+				Layout.Contents.PartsBox = Box;
+				Layout.Contents.Parts = std::move(Parts.Parts);
+			}
+			break;
+
+		case lcInstructionsElementType::Callout:
+			for (size_t CalloutIndex = 0; CalloutIndex < Layout.Callouts.Callouts.size(); CalloutIndex++)
+			{
+				const lcInstructionsCallout& Callout = Step.Callouts[CalloutIndex];
+				const lcInstructionsElementId CalloutId{ Id.Type, Callout.Model->GetFileName() };
+
+				if (CalloutId.Model.compare(Id.Model, Qt::CaseInsensitive) != 0)
+					continue;
+
+				QRectF Box = Place(CalloutId, Rect, QSizeF());
+				lcInstructionsCalloutBoxLayout CalloutBox = lcLayoutInstructionsCalloutBox(GetCalloutContent(Callout), Box.size(), mScale);
+				const QSizeF Size = CalloutBox.Callout.Box.size();
+
+				if (Size.width() > PageRect.width() || Size.height() > PageRect.height())
+				{
+					AddIssue(Step.Model, Step.Step, tr("The callout for %1 can't be moved, there is not enough room on the page for this shape.").arg(CalloutId.Model));
+					Layout.MovedElements.erase(CalloutId);
+					break;
+				}
+
+				if (CalloutBox.Enlarged)
+					Box = Enlarge(Box, Size, tr("The callout for %1 needs more room than it was given, so it's larger.").arg(CalloutId.Model));
+
+				lcMoveInstructionsCallout(CalloutBox.Callout, Box.topLeft());
+				Layout.Callouts.Callouts[CalloutIndex] = std::move(CalloutBox.Callout);
+			}
+			break;
+		}
+	}
+}
+
+void lcInstructions::AddElement(lcInstructionsPage& Page, size_t StepIndex, const lcInstructionsElementId& Id, const QRectF& Rect, bool Moved) const
+{
+	lcInstructionsElement Element{ Id, StepIndex, Rect, Rect, Moved };
+
+	Page.Elements.push_back(std::move(Element));
+}
+
+// Finds everything that was moved on top of something else. What is placed automatically never overlaps.
+void lcInstructions::CheckOverlaps()
+{
+	for (lcInstructionsPage& Page : mPages)
+	{
+		if (std::none_of(Page.Elements.begin(), Page.Elements.end(), [](const lcInstructionsElement& Element) { return Element.Moved; }))
+			continue;
+
+		// The room around the model in the picture is empty.
+		for (lcInstructionsElement& Element : Page.Elements)
+		{
+			if (Element.Id.Type != lcInstructionsElementType::StepImage)
+				continue;
+
+			const lcInstructionsStep& Step = Page.Steps[Element.StepIndex];
+			const QSizeF Size = GetStepFit(Step, Step.Model->GetStepBoundingBoxPoints(LC_STEP_MAX)).Size;
+
+			Element.UsedRect = QRectF(Element.Rect.center() - QPointF(Size.width() / 2.0, Size.height() / 2.0), Size);
+		}
+
+		const auto Overlaps = [](const QRectF& First, const QRectF& Second)
+		{
+			const QRectF Both = First & Second;
+
+			return Both.width() > lcInstructionsMinOverlap && Both.height() > lcInstructionsMinOverlap;
+		};
+		const auto GetName = [&Page](const lcInstructionsElement& Element)
+		{
+			switch (Element.Id.Type)
+			{
+			case lcInstructionsElementType::StepImage:
+				return tr("the picture of step %1").arg(Page.Steps[Element.StepIndex].Number);
+			case lcInstructionsElementType::StepNumber:
+				return tr("the number of step %1").arg(Page.Steps[Element.StepIndex].Number);
+			case lcInstructionsElementType::PartsList:
+				return tr("the parts list of step %1").arg(Page.Steps[Element.StepIndex].Number);
+			case lcInstructionsElementType::Callout:
+				return tr("the callout for %1").arg(Element.Id.Model);
+			}
+
+			return QString();
+		};
+
+		for (size_t FirstIndex = 0; FirstIndex < Page.Elements.size(); FirstIndex++)
+		{
+			const lcInstructionsElement& First = Page.Elements[FirstIndex];
+			const lcInstructionsStep& Step = Page.Steps[First.StepIndex];
+
+			for (size_t SecondIndex = FirstIndex + 1; SecondIndex < Page.Elements.size(); SecondIndex++)
+			{
+				const lcInstructionsElement& Second = Page.Elements[SecondIndex];
+
+				if ((First.Moved || Second.Moved) && Overlaps(First.UsedRect, Second.UsedRect))
+					AddIssue(Step.Model, Step.Step, tr("These overlap: %1 and %2.").arg(GetName(First), GetName(Second)));
+			}
+
+			if (First.Moved && std::any_of(Page.Titles.begin(), Page.Titles.end(), [&](const QRectF& Title) { return Overlaps(First.UsedRect, Title); }))
+				AddIssue(Step.Model, Step.Step, tr("These overlap: %1 and the title or the number of the page.").arg(GetName(First)));
+		}
+	}
 }
 
 lcInstructionsCalloutContent lcInstructions::GetCalloutContent(const lcInstructionsCallout& Callout) const
@@ -842,13 +1040,21 @@ void lcInstructions::AddPageNumbers()
 	{
 		lcInstructionsPage& Page = mPages[PageIndex];
 
-		Page.Items.push_back(lcMakeTextItem(Footer, QString::number(PageIndex + 1), FontSize, false, Qt::AlignRight | Qt::AlignBottom));
+		const QString Number = QString::number(PageIndex + 1);
+		const QSizeF NumberSize = lcGetTextSize(Number, FontSize, false);
+
+		Page.Items.push_back(lcMakeTextItem(Footer, Number, FontSize, false, Qt::AlignRight | Qt::AlignBottom));
+		Page.Titles.push_back(QRectF(Footer.bottomRight() - QPointF(NumberSize.width(), NumberSize.height()), NumberSize));
 
 		if (Page.Steps.empty() || Page.Steps.front().Model == mProject->GetMainModel())
 			continue;
 
 		// The title is only on the first page of a submodel.
-		lcInstructionsItem Name = lcMakeTextItem(Footer, lcGetModelTitle(Page.Steps.front().Model), FontSize, false, Qt::AlignLeft | Qt::AlignBottom);
+		const QString Title = lcGetModelTitle(Page.Steps.front().Model);
+		const QSizeF TitleSize = lcGetTextSize(Title, FontSize, false).boundedTo(Footer.size());
+		lcInstructionsItem Name = lcMakeTextItem(Footer, Title, FontSize, false, Qt::AlignLeft | Qt::AlignBottom);
+
+		Page.Titles.push_back(QRectF(Footer.bottomLeft() - QPointF(0.0, TitleSize.height()), TitleSize));
 
 		Name.Gray = true;
 		Page.Items.push_back(Name);

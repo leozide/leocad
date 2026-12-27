@@ -85,5 +85,35 @@ struct lcInstructionsCalloutsLayout
 // They don't get smaller than what can be read, and leave enough of the area for the picture. The scale is the one of the texts and parts.
 lcInstructionsCalloutsLayout lcLayoutInstructionsCallouts(const QRectF& Area, const std::vector<lcInstructionsCalloutContent>& Callouts, const QSizeF& ModelSize, double Scale);
 
+// Returns a place on a page that was saved as parts of the size of a cell. Everything stays on the page, and nothing is smaller than the minimum.
+QRectF lcPlaceInstructionsRect(const QRectF& Rect, const QRectF& Cell, const QRectF& Page, const QSizeF& MinSize);
+
+// Moves a place to lines that are closer than the distance, or only some of its edges if there are any.
+QRectF lcSnapInstructionsRect(const QRectF& Rect, Qt::Edges Edges, const std::vector<double>& VerticalLines, const std::vector<double>& HorizontalLines, double Distance);
+
+// The opposite of lcPlaceInstructionsRect().
+QRectF lcGetInstructionsRelativeRect(const QRectF& Rect, const QRectF& Cell);
+
+// Fills a parts list of this size with all parts, that are up to half as large if there is not enough room. If that isn't enough, the box gets larger.
+struct lcInstructionsPartsBoxLayout
+{
+	QSizeF Size;
+	bool Enlarged = false;
+	std::vector<lcInstructionsPartRects> Parts;
+};
+
+lcInstructionsPartsBoxLayout lcLayoutInstructionsPartsBox(const std::vector<lcInstructionsPartSize>& Parts, const QSizeF& Size);
+
+// Fills the box of a callout of this size with steps that are as large as possible. If they would be too small, the box gets larger.
+struct lcInstructionsCalloutBoxLayout
+{
+	bool Enlarged = false;
+	lcInstructionsCalloutLayout Callout; // At the origin.
+};
+
+lcInstructionsCalloutBoxLayout lcLayoutInstructionsCalloutBox(const lcInstructionsCalloutContent& Content, const QSizeF& Size, double Scale);
+
+void lcMoveInstructionsCallout(lcInstructionsCalloutLayout& Layout, const QPointF& Offset);
+
 // Returns the places for steps on a page in the order in which they are used.
 std::vector<QRectF> lcGetInstructionsCells(const QRectF& Area, int Rows, int Columns, bool Vertical);

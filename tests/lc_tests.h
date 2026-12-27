@@ -16,6 +16,10 @@ private slots:
 	void InstructionsCallouts_data();
 	void InstructionsCallouts();
 	void InstructionsRandomCallouts();
+	void InstructionsPlacedRects();
+	void InstructionsSnappedRects();
+	void InstructionsPartsBox();
+	void InstructionsCalloutBox();
 	void MathMatrixRoundTrips();
 	void MathTriangleIntersections();
 	void MathTriangleClipping();

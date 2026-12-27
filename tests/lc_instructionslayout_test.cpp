@@ -329,3 +329,89 @@ void lcTests::InstructionsRandomCallouts()
 
 	QVERIFY(Complete > 100);
 }
+
+void lcTests::InstructionsPlacedRects()
+{
+	const QRectF Page(0.0, 0.0, 600.0, 800.0), Cell(100.0, 200.0, 400.0, 500.0);
+
+	QCOMPARE(lcPlaceInstructionsRect(QRectF(0.25, 0.5, 0.5, 0.2), Cell, Page, QSizeF(10.0, 10.0)), QRectF(200.0, 450.0, 200.0, 100.0));
+	QCOMPARE(lcGetInstructionsRelativeRect(QRectF(200.0, 450.0, 200.0, 100.0), Cell), QRectF(0.25, 0.5, 0.5, 0.2));
+
+	// Moved back to the page with the same size.
+	QCOMPARE(lcPlaceInstructionsRect(QRectF(-3.0, 9.0, 0.5, 0.2), Cell, Page, QSizeF(10.0, 10.0)), QRectF(0.0, 700.0, 200.0, 100.0));
+	QCOMPARE(lcPlaceInstructionsRect(QRectF(20.0, -20.0, 0.5, 0.2), Cell, Page, QSizeF(10.0, 10.0)), QRectF(400.0, 0.0, 200.0, 100.0));
+
+	// Not larger than the page, and not smaller than the minimum.
+	QCOMPARE(lcPlaceInstructionsRect(QRectF(0.0, 0.0, 20.0, 20.0), Cell, Page, QSizeF(10.0, 10.0)), Page);
+	QCOMPARE(lcPlaceInstructionsRect(QRectF(0.0, 0.0, 0.0, 0.001), Cell, Page, QSizeF(10.0, 20.0)), QRectF(100.0, 200.0, 10.0, 20.0));
+}
+
+void lcTests::InstructionsSnappedRects()
+{
+	const std::vector<double> VerticalLines = { 10.0, 100.0 }, HorizontalLines = { 50.0 };
+	const QRectF Rect(13.0, 30.0, 40.0, 15.0);
+
+	// The left side and the bottom are close.
+	QCOMPARE(lcSnapInstructionsRect(Rect, Qt::Edges(), VerticalLines, HorizontalLines, 6.0), QRectF(10.0, 35.0, 40.0, 15.0));
+	QCOMPARE(lcSnapInstructionsRect(Rect, Qt::Edges(), VerticalLines, HorizontalLines, 2.0), Rect);
+	QCOMPARE(lcSnapInstructionsRect(Rect, Qt::Edges(), std::vector<double>(), std::vector<double>(), 6.0), Rect);
+
+	// The other sides stay where they are.
+	QCOMPARE(lcSnapInstructionsRect(Rect, Qt::LeftEdge | Qt::TopEdge, VerticalLines, HorizontalLines, 6.0), QRectF(QPointF(10.0, 30.0), QPointF(53.0, 45.0)));
+	QCOMPARE(lcSnapInstructionsRect(Rect, Qt::BottomEdge | Qt::RightEdge, VerticalLines, HorizontalLines, 6.0), QRectF(QPointF(13.0, 30.0), QPointF(53.0, 50.0)));
+
+	// The closest line of all.
+	QCOMPARE(lcSnapInstructionsRect(QRectF(12.0, 0.0, 87.0, 10.0), Qt::Edges(), VerticalLines, HorizontalLines, 6.0).left(), 13.0);
+}
+
+void lcTests::InstructionsPartsBox()
+{
+	const std::vector<lcInstructionsPartSize> Parts = lcMakeInstructionsParts(12, QSizeF(40.0, 30.0));
+
+	for (const QSizeF& Size : { QSizeF(400.0, 200.0), QSizeF(120.0, 700.0), QSizeF(700.0, 70.0), QSizeF(200.0, 150.0), QSizeF(60.0, 60.0), QSizeF(1.0, 1.0) })
+	{
+		const lcInstructionsPartsBoxLayout Layout = lcLayoutInstructionsPartsBox(Parts, Size);
+		std::vector<QRectF> Rects;
+
+		QCOMPARE(Layout.Parts.size(), Parts.size());
+		QCOMPARE(Layout.Enlarged, Size.width() < 100.0);
+		QVERIFY(Layout.Size.width() >= Size.width() && Layout.Size.height() >= Size.height());
+		QCOMPARE(Layout.Size == Size, !Layout.Enlarged);
+
+		for (const lcInstructionsPartRects& Part : Layout.Parts)
+		{
+			Rects.push_back(Part.Image);
+			Rects.push_back(Part.Text);
+			QVERIFY(Part.Image.width() >= 20.0 - 0.001);
+			QCOMPARE(Part.Image.size(), Layout.Parts[0].Image.size());
+		}
+
+		QVERIFY(lcCheckInstructionsRects(Rects, QRectF(QPointF(0.0, 0.0), Layout.Size).adjusted(5.0, 5.0, -5.0, -5.0)));
+	}
+}
+
+void lcTests::InstructionsCalloutBox()
+{
+	const lcInstructionsCalloutContent Content = lcMakeInstructionsCallout(4, 2);
+	double LastWidth = 1000.0;
+
+	// Larger boxes have larger pictures.
+	for (const QSizeF& Size : { QSizeF(900.0, 900.0), QSizeF(500.0, 500.0), QSizeF(320.0, 350.0), QSizeF(190.0, 260.0), QSizeF(20.0, 20.0) })
+	{
+		const lcInstructionsCalloutBoxLayout Layout = lcLayoutInstructionsCalloutBox(Content, Size, 1.0);
+		std::vector<QRectF> Rects = { Layout.Callout.Title };
+
+		QCOMPARE(Layout.Enlarged, Size.width() < 100.0);
+		QCOMPARE(Layout.Callout.Box.size() == Size, !Layout.Enlarged);
+		QCOMPARE(Layout.Callout.Box.topLeft(), QPointF(0.0, 0.0));
+		QCOMPARE(Layout.Callout.Steps.size(), size_t(4));
+		QVERIFY(Layout.Callout.Steps[0].Image.width() < LastWidth || Layout.Enlarged);
+		QVERIFY(Layout.Callout.Steps[0].Image.width() >= 60.0);
+		LastWidth = Layout.Callout.Steps[0].Image.width();
+
+		for (const lcInstructionsCalloutStepLayout& Step : Layout.Callout.Steps)
+			Rects.push_back(Step.Rect);
+
+		QVERIFY(lcCheckInstructionsRects(Rects, Layout.Callout.Box.adjusted(5.0, 5.0, -5.0, -5.0)));
+	}
+}

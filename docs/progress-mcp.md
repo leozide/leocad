@@ -333,3 +333,4 @@ Before parts can get pictures of their own, some things that were there already 
   wrong sizes and 10,000 tiny pictures were tried. The 138 pictures of the parts library look the same as before. ("Read pictures of models with limits")
 - **Parts that are drawn in the project were missing in the parts lists.** They were only in the list of a single step, with their file name. Now they are in `get_parts_list`, the parts of the model properties, the CSV and HTML files and the
   pictures of parts, marked as custom parts. The check for BrickLink still says that they can't be ordered. ("List parts that are drawn in the project")
+- Models that were changed and saved lost their options for POV-Ray, such as the floor. They are saved now. ("Save the options for POV-Ray with the model")

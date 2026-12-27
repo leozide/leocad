@@ -22,4 +22,5 @@ private slots:
 	void PovSceneLgeo();
 	void PovSceneEmpty();
 	void PovSceneReference();
+	void PovOptionsSaved();
 };

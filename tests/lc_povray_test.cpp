@@ -555,3 +555,23 @@ void lcPovRayTests::PovSceneReference()
 		QVERIFY(Output.open(QIODevice::WriteOnly) && Output.write(Scene.Text.toLatin1()) == Scene.Text.size());
 	}
 }
+
+// The options for POV-Ray are not lost if the model is written again.
+void lcPovRayTests::PovOptionsSaved()
+{
+	const QByteArray Options = "0 !LEOCAD POV_RAY HEADER_INCLUDE_FILE my colors.inc\r\n0 !LEOCAD POV_RAY FLOOR_AXIS 2\r\n0 !LEOCAD POV_RAY FLOOR_COLOR_RGB 0.5 0.25 1\r\n0 !LEOCAD POV_RAY FLOOR_AMBIENT 0.5\r\n"
+		"0 !LEOCAD POV_RAY EXCLUDE_BACKGROUND\r\n0 !LEOCAD POV_RAY NO_SHADOWS\r\n";
+	lcMcpTestWindow Window;
+	QVERIFY(Window.Load("0 Car\r\n" + Options + "1 4 0 0 0 1 0 0 0 1 0 0 0 1 3005.dat\r\n"));
+
+	const QString FileName = Window.FilePath("saved.ldr");
+	Window.GetModel()->SetDescription("Changed");
+	QVERIFY(gApplication->mProject->Save(FileName));
+
+	QFile File(FileName);
+	QVERIFY(File.open(QIODevice::ReadOnly));
+
+	const QByteArray Saved = File.readAll();
+	QVERIFY(Saved.contains("0 Changed\r\n"));
+	QVERIFY2(Saved.contains(Options), Saved.constData());
+}

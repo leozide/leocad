@@ -734,6 +734,8 @@ void lcModel::SaveLDraw(QTextStream& Stream, bool SelectedOnly, lcStep LastStep,
 	if (!mAssetSourceDirectories.empty() && !mPreferCurrentAssetDirectory)
 		Stream << QLatin1String("0 !LEOCAD MODEL ASSET_SOURCE_PRIORITY SOURCE") << LineEnding;
 
+	mPOVRayOptions.SaveLDraw(Stream);
+
 	if (!SelectedOnly)
 		mInstructionsData.SaveSettings(Stream);
 

@@ -5,6 +5,7 @@
 #include "lc_application.h"
 #include "lc_profile.h"
 #include "lc_blenderpreferences.h"
+#include "lc_mcpruntime.h"
 #include "lc_model.h"
 #include "lc_povrayexport.h"
 #include "lc_qutils.h"
@@ -19,6 +20,38 @@
 
 // Blender runs this text as code, so it must never contain a value. The values are in the last argument as JSON.
 static const char gBlenderRenderCode[] = "import bpy, json, sys; bpy.ops.render_scene.lpub3d_render_ldraw('EXEC_DEFAULT', **json.loads(sys.argv[-1]))";
+
+lcOpenedInBlender::lcOpenedInBlender(const QString& Path, qint64 ProcessId, int LauncherTime, int Interval)
+	: QObject(qApp), mPath(Path), mProcessId(ProcessId), mStartTime(lcMcpGetProcessStartTime(ProcessId)), mLauncherTime(LauncherTime)
+{
+	connect(&mTimer, &QTimer::timeout, this, &lcOpenedInBlender::Update);
+
+	mTime.start();
+	mTimer.start(Interval);
+}
+
+lcOpenedInBlender::~lcOpenedInBlender()
+{
+	// If Blender is still running, or could be, the folder stays.
+	if (!IsRunning() && mTime.elapsed() >= mLauncherTime)
+		QDir(mPath).removeRecursively();
+}
+
+bool lcOpenedInBlender::IsRunning() const
+{
+	return mStartTime && lcMcpGetProcessStartTime(mProcessId) == mStartTime;
+}
+
+void lcOpenedInBlender::Update()
+{
+	if (IsRunning())
+		return;
+
+	mTimer.stop();
+
+	if (mTime.elapsed() >= mLauncherTime)
+		deleteLater();
+}
 
 void lcRenderPreviewWidget::resizeEvent(QResizeEvent* Event)
 {
@@ -541,6 +574,7 @@ void lcRenderDialog::RenderBlender()
 	if (mDialogMode == lcRenderDialogMode::OpenInBlender)
 	{
 		const QString LogFileName = GetStdOutFileName();
+		qint64 ProcessId = 0;
 
 		QFile::remove(LogFileName);
 
@@ -549,14 +583,17 @@ void lcRenderDialog::RenderBlender()
 		mProcess->setProgram(BlenderPath);
 		mProcess->setArguments(Arguments);
 
-		const bool Started = mProcess->startDetached();
+		const bool Started = mProcess->startDetached(&ProcessId);
 #else
-		const bool Started = QProcess::startDetached(BlenderPath, Arguments, mProcess->workingDirectory());
+		const bool Started = QProcess::startDetached(BlenderPath, Arguments, mProcess->workingDirectory(), &ProcessId);
 #endif
 
 		// The program runs on without the dialog, and reads the model from the folder.
 		if (Started)
+		{
 			mTemporaryDirectory.setAutoRemove(false);
+			new lcOpenedInBlender(mTemporaryDirectory.path(), ProcessId, 60000, 5000);
+		}
 
 		CloseProcess();
 

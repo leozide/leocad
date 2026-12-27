@@ -20,6 +20,7 @@ private slots:
 	void RenderBlenderArguments();
 	void RenderBlenderFailure();
 	void RenderOpenInBlender();
+	void RenderOpenInBlenderFolder();
 	void RenderBlenderModelFile();
 	void RenderOpenInBlenderMessages();
 	void RenderBlenderModelNames_data();

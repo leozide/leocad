@@ -32,6 +32,28 @@ public:
 	~lcRenderProcess();
 };
 
+// Removes the folder with the model that was opened in Blender when it isn't needed anymore. Belongs to the application, because Blender runs longer than the dialog.
+class lcOpenedInBlender : public QObject
+{
+	Q_OBJECT
+
+public:
+	// Something that ends before LauncherTime can be a program that only started Blender. The times are in milliseconds.
+	lcOpenedInBlender(const QString& Path, qint64 ProcessId, int LauncherTime, int Interval);
+	~lcOpenedInBlender();
+
+protected:
+	void Update();
+	bool IsRunning() const;
+
+	QString mPath;
+	qint64 mProcessId;
+	qint64 mStartTime; // Another process can get the same number later.
+	int mLauncherTime;
+	QElapsedTimer mTime;
+	QTimer mTimer;
+};
+
 class lcRenderPreviewWidget : public QWidget
 {
 	Q_OBJECT

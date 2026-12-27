@@ -629,7 +629,67 @@ void lcRenderDialogTests::RenderOpenInBlender()
 	// Blender can still be reading the model when the dialog is gone.
 	Test.Dialog.reset();
 	QVERIFY(QFileInfo::exists(ModelFile));
+
+	// Someone removes the folder later. It stays if LeoCAD exits now, because a program that ends at once can have started another one.
+	const QList<lcOpenedInBlender*> Opened = qApp->findChildren<lcOpenedInBlender*>();
+	QCOMPARE(Opened.size(), 1);
+	delete Opened[0];
+	QVERIFY(QFileInfo::exists(ModelFile));
 	Test.RemoveOpenedModel();
+#else
+	QSKIP("The renderers are only replaced on Linux.");
+#endif
+}
+
+// The folder with the model for Blender is removed when Blender ends, or when LeoCAD exits after that.
+void lcRenderDialogTests::RenderOpenInBlenderFolder()
+{
+#if LC_TEST_RENDER_DIALOG
+	QTemporaryDir Folder;
+	const QString Path = Folder.filePath("model");
+	QProcess Program;
+
+	const auto Start = [&Path, &Program]()
+	{
+		QFile File(Path + "/textures/car.ldr");
+
+		if (!QDir().mkpath(Path + "/textures") || !File.open(QIODevice::WriteOnly))
+			return false;
+
+		Program.start("sleep", { "60" });
+
+		return Program.waitForStarted();
+	};
+	const auto Stop = [&Program]()
+	{
+		Program.kill();
+
+		return Program.waitForFinished();
+	};
+
+	// Blender ends first.
+	QVERIFY(Start());
+	QPointer<lcOpenedInBlender> Opened = new lcOpenedInBlender(Path, Program.processId(), 0, 20);
+	QTest::qWait(200);
+	QVERIFY(Opened && QFileInfo::exists(Path + "/textures/car.ldr"));
+	QVERIFY(Stop());
+	QTRY_VERIFY(!Opened);
+	QVERIFY(!QFileInfo::exists(Path));
+
+	// LeoCAD exits first.
+	QVERIFY(Start());
+	delete new lcOpenedInBlender(Path, Program.processId(), 0, 20);
+	QVERIFY(QFileInfo::exists(Path + "/textures/car.ldr"));
+
+	// The program only started another one, so nobody knows when it ends.
+	Opened = new lcOpenedInBlender(Path, Program.processId(), 500, 20);
+	QVERIFY(Stop());
+	QTest::qWait(1000);
+	QVERIFY(Opened && QFileInfo::exists(Path));
+
+	// But it must have read the model until LeoCAD exits.
+	delete Opened;
+	QVERIFY(!QFileInfo::exists(Path) && QFileInfo::exists(Folder.path()));
 #else
 	QSKIP("The renderers are only replaced on Linux.");
 #endif

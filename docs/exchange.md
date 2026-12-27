@@ -40,6 +40,12 @@ Names with a folder, such as `../other/roof.ldr` or `C:\roof.ldr`, are changed t
 
 MCP clients can use `open_project` and `import_models`, see [mcp.md](mcp.md#bricklink-studio-files).
 
+## Opening the model in Blender
+
+*File > Render > Open in Blender* exports the model to a temporary folder that Blender reads it from. LeoCAD removes the folder when Blender ends. If you close LeoCAD first, the folder stays, because Blender may still need it. The same
+goes for a Blender that ended in its first minute, because it can be a program that only starts the real one: then the folder is removed when you close LeoCAD, but not before the minute is over. A folder that stayed is in the
+folder for temporary files of your system, has a name like `LeoCAD-` with some letters, and can be deleted when Blender is closed.
+
 ## Ordering the parts at BrickLink
 
 *File > Export > BrickLink...* saves the parts of the main model and its submodels as a Wanted List, an XML file that can be uploaded at

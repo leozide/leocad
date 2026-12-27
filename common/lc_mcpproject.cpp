@@ -2,6 +2,7 @@
 #include "lc_mcpcommands.h"
 #include "lc_mcphelpers.h"
 #include "lc_application.h"
+#include "lc_exportfolder.h"
 #include "lc_mainwindow.h"
 #include "lc_model.h"
 #include "project.h"
@@ -237,6 +238,7 @@ lcMcpToolResult lcMcpCommands::Export(const QJsonObject& Arguments)
 	const QString ExportPath = lcMcpResolveLinks(Path);
 	lcResult<void> ExportResult;
 	std::optional<lcBrickLinkReport> WantedList;
+	QStringList Warnings;
 
 	if (Format == QLatin1String("obj"))
 		ExportResult = CurrentProject->ExportWavefront(ExportPath);
@@ -247,8 +249,9 @@ lcMcpToolResult lcMcpCommands::Export(const QJsonObject& Arguments)
 	else if (Format == QLatin1String("pov"))
 	{
 		// The names are only known when the model is loaded.
-		ExportResult = CurrentProject->ExportPOVRay(ExportPath, [&Files, Overwrite](const QStringList& ImageFiles) -> lcResult<void>
+		ExportResult = CurrentProject->ExportPOVRay(ExportPath, [&Files, &Warnings, Overwrite](const QStringList& ImageFiles) -> lcResult<void>
 		{
+			Warnings = lcExportFolder::RestoreFiles(QFileInfo(ImageFiles.front()).dir()).GetMessages();
 			Files += ImageFiles;
 
 			for (const QString& ImageFile : ImageFiles)
@@ -267,7 +270,7 @@ lcMcpToolResult lcMcpCommands::Export(const QJsonObject& Arguments)
 		ExportResult = CurrentProject->ExportModel(ExportPath, CurrentProject->GetMainModel());
 
 	if (!ExportResult)
-		return lcMcpToolResult::Error(ExportResult.error().isEmpty() ? QLatin1String("The export failed.") : ExportResult.error());
+		return lcMcpToolResult::Error((QStringList(ExportResult.error().isEmpty() ? QLatin1String("The export failed.") : ExportResult.error()) + Warnings).join(QLatin1Char('\n')));
 
 	const QString ModelName = CurrentProject->GetMainModel()->GetFileName();
 
@@ -276,6 +279,9 @@ lcMcpToolResult lcMcpCommands::Export(const QJsonObject& Arguments)
 
 	if (WantedList)
 		lcMcpAddWantedList(WantedList.value(), Text, Data);
+
+	if (!Warnings.isEmpty())
+		lcMcpAddWarnings(Warnings, Text, Data);
 
 	return lcMcpToolResult::Success(Text, Data);
 }

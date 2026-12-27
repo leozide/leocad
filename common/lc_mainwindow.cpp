@@ -18,6 +18,7 @@
 #include "lc_setsdatabasedialog.h"
 #include "lc_htmldialog.h"
 #include "lc_renderdialog.h"
+#include "lc_exportfolder.h"
 #include "lc_instructionsdialog.h"
 #include "lc_instructionsrenderer.h"
 #include "lc_imagedialog.h"
@@ -1592,6 +1593,8 @@ void lcMainWindow::ShowExportPOVRayDialog()
 	{
 		constexpr int MaxNames = 20;
 		QStringList Existing;
+
+		lcShowExportLeftovers(this, tr("POV-Ray Export"), lcExportFolder::RestoreFiles(QFileInfo(ImageFiles.front()).dir()));
 
 		for (const QString& ImageFile : ImageFiles)
 			if (QFileInfo::exists(ImageFile))

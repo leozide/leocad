@@ -28,6 +28,8 @@ private slots:
 	void PagesWindowDuringExport();
 	void PagesExportSignal();
 	void PagesOldExportFolders();
+	void PagesRestoreFiles();
+	void PagesRestoreFilesMcp();
 	void PagesPdfTools();
 	void PagesPreviewCanceled();
 	void PagesWindowControls();

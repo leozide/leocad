@@ -3,6 +3,7 @@
 #include "lc_mcphelpers.h"
 #include "lc_application.h"
 #include "lc_colors.h"
+#include "lc_exportfolder.h"
 #include "lc_instructions.h"
 #include "lc_instructionsrenderer.h"
 #include "lc_model.h"
@@ -767,7 +768,7 @@ lcMcpToolResult lcMcpCommands::ExportInstructions(const QJsonObject& Arguments)
 	Options.Overwrite = Arguments.value(QLatin1String("overwrite")).toBool();
 
 	const QString ExportPath = lcMcpResolveLinks(Path);
-	QStringList Files{ ExportPath };
+	QStringList Files{ ExportPath }, Warnings;
 	lcInstructionsRenderer Renderer(Instructions);
 
 	if (Pdf)
@@ -778,17 +779,18 @@ lcMcpToolResult lcMcpCommands::ExportInstructions(const QJsonObject& Arguments)
 	else
 	{
 		Files = lcInstructionsRenderer::GetPngFileNames(ExportPath, Options.FirstPage, Options.LastPage);
+		Warnings = lcExportFolder::RestoreFiles(QFileInfo(ExportPath).dir()).GetMessages();
 
 		for (const QString& File : Files)
 		{
 			PathError = lcMcpCheckOutputPath(File, { Format }, Options.Overwrite);
 
 			if (!PathError.isEmpty())
-				return lcMcpToolResult::Error(PathError);
+				return lcMcpToolResult::Error((QStringList(PathError) + Warnings).join(QLatin1Char('\n')));
 		}
 
 		if (const lcResult<QStringList> Result = Renderer.ExportPng(ExportPath, Options); !Result)
-			return lcMcpToolResult::Error(Result.error());
+			return lcMcpToolResult::Error((QStringList(Result.error()) + Warnings).join(QLatin1Char('\n')));
 	}
 
 	double Bytes = 0.0;
@@ -797,8 +799,13 @@ lcMcpToolResult lcMcpCommands::ExportInstructions(const QJsonObject& Arguments)
 		Bytes += static_cast<double>(QFileInfo(File).size());
 
 	const int Count = Options.LastPage - Options.FirstPage + 1;
-	const QString Text = QString::fromLatin1("Exported %1 pages with %2 dpi to %3, %4 bytes\n").arg(QString::number(Count), QString::number(Options.Dpi),
+	QString Text = QString::fromLatin1("Exported %1 pages with %2 dpi to %3, %4 bytes\n").arg(QString::number(Count), QString::number(Options.Dpi),
 		Files.size() > 1 ? QString::fromLatin1("%1 to %2").arg(Files.front(), QFileInfo(Files.back()).fileName()) : Files.front(), QString::number(Bytes, 'f', 0));
 
-	return lcMcpToolResult::Success(Text, QJsonObject{ { "files", QJsonArray::fromStringList(Files) }, { "pages", Count }, { "bytes", Bytes } });
+	QJsonObject Data{ { "files", QJsonArray::fromStringList(Files) }, { "pages", Count }, { "bytes", Bytes } };
+
+	if (!Warnings.isEmpty())
+		lcMcpAddWarnings(Warnings, Text, Data);
+
+	return lcMcpToolResult::Success(Text, Data);
 }

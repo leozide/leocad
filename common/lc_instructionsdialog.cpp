@@ -1,5 +1,6 @@
 #include "lc_global.h"
 #include "lc_instructionsdialog.h"
+#include "lc_exportfolder.h"
 #include "lc_mainwindow.h"
 #include "lc_mcpruntime.h"
 #include "lc_model.h"
@@ -1638,6 +1639,8 @@ void lcInstructionsDialog::ExportImages()
 
 	if (QFileInfo(FileName).suffix().isEmpty())
 		FileName += QLatin1String(".png");
+
+	lcShowExportLeftovers(this, tr("Export Images"), lcExportFolder::RestoreFiles(QFileInfo(FileName).dir()));
 
 	QStringList Existing;
 

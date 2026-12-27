@@ -1,6 +1,7 @@
 #include "lc_global.h"
 #include "lc_instructionspages_test.h"
 #include "lc_rendertestproject.h"
+#include "lc_exportfolder.h"
 #include "lc_instructions.h"
 #include "lc_instructionsdialog.h"
 #include "lc_instructionsrenderer.h"
@@ -762,6 +763,129 @@ void lcInstructionsPagesTests::PagesOldExportFolders()
 	QCOMPARE(QDir(Folder.path()).entryList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot, QDir::Name), QStringList({ ".leocad-bbbbbb", ".leocad-cccccc", ".leocad-dddddd", ".leocad-eeeeee", ".leocad-ffffff", "house-001.png", "leocad-aaaaaa" }));
 	QCOMPARE(QDir(Folder.filePath(".leocad-eeeeee")).entryList(QDir::Files).size(), 3);
 #endif
+}
+
+static bool lcWritePagesFile(const QString& FileName, const QByteArray& Data)
+{
+	QFile File(FileName);
+
+	return File.open(QIODevice::WriteOnly) && File.write(Data) == Data.size();
+}
+
+// The first line of the marker as if an export of this computer was killed.
+static QByteArray lcGetKilledExportOwner(const QDir& Directory)
+{
+	const lcExportFolder Folder(Directory);
+	const QStringList Names = Directory.entryList({ ".leocad-*" }, QDir::Dirs | QDir::Hidden, QDir::Time);
+	const QList<QByteArray> Owner = lcReadPagesFile(Directory.filePath(Names.value(0) + "/leocad-export")).split('\n').front().split(' ');
+
+	return Owner.size() == 3 ? "999999999 1 " + Owner[2] + '\n' : QByteArray();
+}
+
+// Files from before an export that was killed while it replaced them. They are never deleted.
+void lcInstructionsPagesTests::PagesRestoreFiles()
+{
+	QTemporaryDir Folder;
+	const QDir Directory(Folder.path());
+	const QStringList Names{ Folder.filePath("a%b-001.png"), Folder.filePath("a%b-002.png"), Folder.filePath("a%b-003.png") };
+
+	{
+		// The names are in the marker as soon as files are moved away.
+		lcExportFolder Export(Directory);
+		QVERIFY(lcWritePagesFile(Names[1], "mine"));
+
+		for (int Index = 0; Index < 3; Index++)
+			QVERIFY(lcWritePagesFile(Export.GetFilePath(Index), "new"));
+
+		QVERIFY(Export.PlaceFiles(Names));
+		const QList<QByteArray> Marker = lcReadPagesFile(QFileInfo(Export.GetFilePath(0)).dir().filePath("leocad-export")).split('\n');
+		QCOMPARE(Marker.mid(1), QList<QByteArray>({ "a%25b-001.png", "a%25b-002.png", "a%25b-003.png", "" }));
+
+		// It's still used, and nobody can take its files.
+		const lcExportLeftovers Leftovers = lcExportFolder::RestoreFiles(Directory);
+		QVERIFY(Leftovers.Restored.isEmpty() && Leftovers.Kept.isEmpty() && Leftovers.GetMessages().isEmpty());
+		Export.UndoPlaceFiles();
+		QCOMPARE(lcReadPagesFile(Names[1]), QByteArray("mine"));
+	}
+
+	QCOMPARE(Directory.entryList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot), QStringList("a%b-002.png"));
+
+	{
+		// A file that can't be brought back is not deleted with the folder.
+		lcExportFolder Export(Directory);
+
+		QVERIFY(lcWritePagesFile(Export.GetFilePath(0), "new") && Export.PlaceFiles({ Names[1] }));
+		QVERIFY(QFile::remove(Names[1]) && Directory.mkdir("a%b-002.png"));
+		Export.UndoPlaceFiles();
+	}
+
+	const QStringList Folders = Directory.entryList({ ".leocad-*" }, QDir::Dirs | QDir::Hidden);
+	QCOMPARE(Folders.size(), 1);
+	QVERIFY(Directory.rmdir("a%b-002.png") && QFile::rename(Folder.filePath(Folders[0] + "/old-0"), Names[1]) && QDir(Folder.filePath(Folders[0])).removeRecursively());
+
+	const QByteArray Owner = lcGetKilledExportOwner(Directory);
+	QVERIFY(!Owner.isEmpty());
+
+	const auto AddFolder = [&](const QString& Name, const QByteArray& Marker, const QStringList& FileNames)
+	{
+		QVERIFY(Directory.mkpath(Name));
+		QVERIFY(lcWritePagesFile(Folder.filePath(Name + "/leocad-export"), Marker));
+
+		for (const QString& FileName : FileNames)
+			QVERIFY(lcWritePagesFile(Folder.filePath(Name + '/' + FileName), "from " + (Name + '/' + FileName).toUtf8()));
+	};
+
+	AddFolder(".leocad-aaaaaa", Owner + "free.png\ntwo%20words.png\n", { "new-1", "old-0", "old-1" });
+	AddFolder(".leocad-bbbbbb", Owner + "x.png\na%25b-002.png\n", { "old-1" }); // There is another file now.
+	AddFolder(".leocad-cccccc", Owner, { "old-0" }); // The name isn't known.
+	AddFolder(".leocad-dddddd", Owner + "..%2Fevil.png\nevil.txt\n", { "old-0", "old-1" });
+	AddFolder(".leocad-eeeeee", "999999999 1 0123456789abcdef\nother.png\n", { "old-0" }); // Another computer that could still use it.
+	AddFolder(".leocad-ffffff", Owner + "letter.png\n", { "old-0", "letter.txt" });
+	AddFolder(".leocad-gggggg", Owner, { "new-0" });
+
+	const lcExportLeftovers Leftovers = lcExportFolder::RestoreFiles(Directory);
+	QCOMPARE(Leftovers.Restored, QStringList({ Folder.filePath("free.png"), Folder.filePath("two words.png") }));
+	QCOMPARE(Leftovers.Kept, QStringList({ Folder.filePath(".leocad-bbbbbb/old-1") + " (a%b-002.png)", Folder.filePath(".leocad-cccccc/old-0"), Folder.filePath(".leocad-dddddd/old-0"), Folder.filePath(".leocad-dddddd/old-1"), Folder.filePath(".leocad-ffffff/old-0") }));
+	QCOMPARE(Leftovers.GetMessages().size(), 2);
+	QCOMPARE(lcReadPagesFile(Folder.filePath("free.png")), QByteArray("from .leocad-aaaaaa/old-0"));
+	QCOMPARE(lcReadPagesFile(Folder.filePath("two words.png")), QByteArray("from .leocad-aaaaaa/old-1"));
+	QCOMPARE(lcReadPagesFile(Names[1]), QByteArray("mine"));
+	QCOMPARE(Directory.entryList({ ".leocad-*" }, QDir::Dirs | QDir::Hidden, QDir::Name), QStringList({ ".leocad-bbbbbb", ".leocad-cccccc", ".leocad-dddddd", ".leocad-eeeeee", ".leocad-ffffff" }));
+
+	QCOMPARE(lcExportFolder::RestoreFiles(Directory).Kept, Leftovers.Kept);
+}
+
+// The next export doesn't replace a file that was just brought back.
+void lcInstructionsPagesTests::PagesRestoreFilesMcp()
+{
+	LC_TEST_NEEDS_PICTURES();
+
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load(lcGetPagesTower(1)));
+
+	QTemporaryDir Folder;
+	const QDir Directory(Folder.path());
+	const QJsonObject Arguments{ { "format", "png" }, { "path", Folder.filePath("house.png") }, { "dpi", 72 }, { "last_page", 1 } };
+	const QByteArray Owner = lcGetKilledExportOwner(Directory);
+
+	QVERIFY(Directory.mkpath(".leocad-aaaaaa") && lcWritePagesFile(Folder.filePath(".leocad-aaaaaa/leocad-export"), Owner + "house-001.png\n") && lcWritePagesFile(Folder.filePath(".leocad-aaaaaa/old-0"), "mine"));
+
+	const lcMcpToolResult Result = Test.Call("export_instructions", Arguments);
+	QVERIFY(!Result.Ok);
+	QVERIFY2(Result.Text.contains("already exists") && Result.Text.contains("at their places again: " + Folder.filePath("house-001.png")), qPrintable(Result.Text));
+	QCOMPARE(lcReadPagesFile(Folder.filePath("house-001.png")), QByteArray("mine"));
+	QCOMPARE(Directory.entryList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot), QStringList("house-001.png"));
+
+	// This one can't be brought back.
+	QVERIFY(Directory.mkpath(".leocad-aaaaaa") && lcWritePagesFile(Folder.filePath(".leocad-aaaaaa/leocad-export"), Owner + "house-001.png\n") && lcWritePagesFile(Folder.filePath(".leocad-aaaaaa/old-0"), "older"));
+	QJsonObject OverwriteArguments = Arguments;
+	OverwriteArguments["overwrite"] = true;
+
+	const lcMcpToolResult Overwritten = Test.Call("export_instructions", OverwriteArguments);
+	QVERIFY2(Overwritten.Ok, qPrintable(Overwritten.Text));
+	QVERIFY2(Overwritten.Data.toObject()["warnings"].toArray()[0].toString().contains(".leocad-aaaaaa/old-0 (house-001.png)"), qPrintable(Overwritten.Text));
+	QCOMPARE(lcReadPagesFile(Folder.filePath(".leocad-aaaaaa/old-0")), QByteArray("older"));
+	QVERIFY(!QImage(Folder.filePath("house-001.png")).isNull());
 }
 
 void lcInstructionsPagesTests::PagesMissingPage()

@@ -862,13 +862,13 @@ lcMesh* lcLibraryMeshData::CreateMesh(const std::atomic_bool* Cancelled)
 
 	for (int LodIdx = 0; LodIdx < LC_NUM_MESH_LODS; LodIdx++)
 	{
-		auto AddFinalSection = [](lcMeshLoaderSection* Section, std::vector<lcMeshLoaderFinalSection>& FinalSections)
+		auto AddFinalSection = [](lcMeshLoaderSection* Section, std::vector<lcMeshLoaderFinalSection>& Sections)
 		{
-			for (const lcMeshLoaderFinalSection& FinalSection : FinalSections)
+			for (const lcMeshLoaderFinalSection& FinalSection : Sections)
 				if (FinalSection.PrimitiveType == Section->mPrimitiveType && FinalSection.Color == Section->mMaterial->Color && !strcmp(FinalSection.Name, Section->mMaterial->Name))
 					return;
 
-			lcMeshLoaderFinalSection& FinalSection = FinalSections.emplace_back();
+			lcMeshLoaderFinalSection& FinalSection = Sections.emplace_back();
 
 			FinalSection.PrimitiveType = Section->mPrimitiveType;
 			FinalSection.Color = Section->mMaterial->Color;

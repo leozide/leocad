@@ -11,7 +11,6 @@
 #include "lc_view.h"
 #include "lc_mainwindow.h"
 #include "lc_library.h"
-#include "lc_eyesightsettings.h"
 
 #if !LC_DISABLE_RENDER_DIALOG
 
@@ -103,6 +102,7 @@ lcRenderDialog::lcRenderDialog(QWidget* Parent, lcRenderDialogMode RenderDialogM
 		mSettingsButton->setToolTip(tr("Set the image, the scene around the model and the eyesight-ng renderer."));
 		mSettingsButton->setWhatsThis(tr("<p><b>eyesight-ng Settings</b></p><p>Set the image size, quality and background, the environment and sun around the model, the stud logo, and the eyesight-ng executable, LDraw library and device. Scene templates save the image and scene settings under a name.</p>"));
 
+		mEyesightSettings = lcEyesightSettings::LoadRendererSettings();
 		UpdateEyesightRenderButton();
 	}
 	else
@@ -172,22 +172,6 @@ lcRenderDialog::~lcRenderDialog()
 	delete ui;
 }
 
-QString lcRenderDialog::GetStdOutFileName() const
-{
-	QString LogFile = mDialogMode == lcRenderDialogMode::RenderPOVRay ? QLatin1String("leocad-povray-render.out") : mDialogMode == lcRenderDialogMode::RenderEyesight ? QLatin1String("leocad-eyesight-render.out") : QLatin1String("leocad-blender-render.out");
-
-	const QString Directory = mDialogMode == lcRenderDialogMode::OpenInBlender ? QDir::tempPath() : mRenderDirectory.path();
-	return QDir(Directory).absoluteFilePath(LogFile);
-}
-
-QString lcRenderDialog::GetStdErrFileName() const
-{
-	QString LogFile = mDialogMode == lcRenderDialogMode::RenderPOVRay ? QLatin1String("leocad-povray-render.err") : mDialogMode == lcRenderDialogMode::RenderEyesight ? QLatin1String("leocad-eyesight-render.err") : QLatin1String("leocad-blender-render.err");
-
-	const QString Directory = mDialogMode == lcRenderDialogMode::OpenInBlender ? QDir::tempPath() : mRenderDirectory.path();
-	return QDir(Directory).absoluteFilePath(LogFile);
-}
-
 QString lcRenderDialog::GetPOVFileName() const
 {
 	return mRenderDirectory.filePath(QLatin1String("leocad-render.pov"));
@@ -208,23 +192,9 @@ QString lcRenderDialog::GetEyesightPreviewFileName() const
 	return mRenderDirectory.filePath(QLatin1String("leocad-eyesight-render.preview"));
 }
 
-QString lcRenderDialog::GetEyesightLDrawPath() const
-{
-	const QString LDrawPath = lcGetProfileString(LC_PROFILE_EYESIGHT_LDRAW_PATH);
-
-	return LDrawPath.isEmpty() ? GetEyesightDefaultLDrawPath() : LDrawPath;
-}
-
-QString lcRenderDialog::GetEyesightDefaultLDrawPath() const
-{
-	// Use the parts library LeoCAD loaded: a folder or an archive such as complete.zip, eyesight-ng reads both
-	// (with complete.zip it also finds an ldrawunf.zip next to it). Empty for the built-in library.
-	return lcGetPiecesLibrary()->GetLibraryPath();
-}
-
 void lcRenderDialog::UpdateEyesightRenderButton()
 {
-	const bool EyesightConfigured = QFileInfo(lcEyesightSettings::Load().ExecutablePath).isExecutable();
+	const bool EyesightConfigured = QFileInfo(mEyesightSettings.ExecutablePath).isExecutable();
 
 	mRenderButton->setEnabled(EyesightConfigured);
 	mRenderButton->setToolTip(EyesightConfigured ? tr("Render the main model with eyesight-ng.") : tr("eyesight-ng not configured. Use Settings to configure."));
@@ -245,7 +215,7 @@ void lcRenderDialog::CloseProcess()
 		}
 		mOutputFile.close();
 
-		QFile::remove(GetStdOutFileName());
+		QFile::remove(mRenderDirectory.filePath(QLatin1String("render.out")));
 #endif
 
 		QFile::remove(GetPOVFileName());
@@ -299,11 +269,8 @@ bool lcRenderDialog::PromptCancel()
 
 	FinishRender();
 
-	if (mStdOutList.size())
-	{
-		WriteStdOut();
+	if (!mStdOut.isEmpty())
 		mLogButton->setEnabled(true);
-	}
 
 	return true;
 }
@@ -317,13 +284,10 @@ void lcRenderDialog::RenderButtonClicked()
 	}
 
 	mLogButton->setEnabled(false);
-	mStdOutList.clear();
-	mStdErrList.clear();
+	mStdOut.clear();
 
 	mPreviewWidth  = ui->preview->width();
 	mPreviewHeight = ui->preview->height();
-
-	mRenderTime.start();
 
 	if (mDialogMode == lcRenderDialogMode::OpenInBlender)
 	{
@@ -361,8 +325,7 @@ void lcRenderDialog::RenderButtonClicked()
 			std::unique_ptr<lcCamera> Snapshot = std::make_unique<lcCamera>(true);
 			Snapshot->CopyPosition(Camera);
 			Snapshot->SetName(Camera->GetName());
-			Snapshot->RemoveKeyFrames();
-			Snapshot->SetViewpoint(Camera->mPosition.GetValue(Step), Camera->mTargetPosition.GetValue(Step), Camera->mUpVector.GetValue(Step));
+			Snapshot->SetViewpoint(Camera->GetPositionAtStep(Step), Camera->GetTargetPositionAtStep(Step), Camera->GetUpVectorAtStep(Step));
 			mRenderCameras.push_back(std::move(Snapshot));
 		}
 	}
@@ -472,8 +435,6 @@ void lcRenderDialog::RenderPOVRay(const lcCamera* Camera)
 {
 	QString FileName = GetPOVFileName();
 
-	ui->preview->SetImage(QImage());
-	ui->RenderProgress->setValue(ui->RenderProgress->minimum());
 	ui->RenderProgress->setFormat(tr("Exporting Model"));
 
 	QApplication::setOverrideCursor(Qt::WaitCursor);
@@ -500,7 +461,7 @@ void lcRenderDialog::RenderPOVRay(const lcCamera* Camera)
 	Arguments.append("-O-");
 
 #if LC_POVRAY_MEMORY_MAPPED_FILE
-	Arguments.append(QString::fromLatin1("+SM\"%1\"").arg(GetStdOutFileName()));
+	Arguments.append(QString::fromLatin1("+SM\"%1\"").arg(mRenderDirectory.filePath(QLatin1String("render.out"))));
 #endif
 
 	switch (mQuality)
@@ -562,29 +523,34 @@ void lcRenderDialog::RenderPOVRay(const lcCamera* Camera)
 		}
 	}
 
-	lcRenderProcess* Process = new lcRenderProcess(this);
-#if LC_ENABLE_SYSTEM_POVRAY
-	connect(Process, &QProcess::readyReadStandardError, this, [this]() { bool Error; ReadStdErr(Error); });
-#endif // LC_ENABLE_SYSTEM_POVRAY
-	QStringList POVEnv = QProcess::systemEnvironment();
-	POVEnv.prepend("POV_IGNORE_SYSCONF_MSG=1");
-	Process->setEnvironment(POVEnv);
-	Process->setStandardErrorFile(GetStdErrFileName());
-	Process->start(POVRayPath, Arguments);
+	QProcessEnvironment Environment = QProcessEnvironment::systemEnvironment();
+	Environment.insert(QStringLiteral("POV_IGNORE_SYSCONF_MSG"), QStringLiteral("1"));
+	StartRenderer(POVRayPath, Arguments, QString(), Environment);
+}
 
-	if (Process->waitForStarted())
+void lcRenderDialog::StartRenderer(const QString& Program, const QStringList& Arguments, const QString& Directory, const QProcessEnvironment& Environment)
+{
+	mProcess = new lcRenderProcess(this);
+	mProcess->setWorkingDirectory(Directory);
+	mProcess->setProcessEnvironment(Environment);
+
+	const bool Append = mRenderCameraIndex > 0 && mDialogMode != lcRenderDialogMode::RenderPOVRay;
+	mProcess->setStandardErrorFile(mRenderDirectory.filePath(QLatin1String("render.err")), Append ? QIODevice::Append : QIODevice::Truncate);
+
+	if (mDialogMode != lcRenderDialogMode::RenderPOVRay)
+		connect(mProcess, &QProcess::readyReadStandardOutput, this, &lcRenderDialog::ReadStdOut);
+
+	mProcess->start(Program, Arguments);
+
+	if (!mProcess->waitForStarted())
 	{
-		mProcess = Process;
-		mRenderButton->setText(tr("Cancel"));
-		ui->RenderProgress->setValue(ui->RenderProgress->minimum());
-		mStdErrList.clear();
-	}
-	else
-	{
-		delete Process;
-		QMessageBox::warning(this, windowTitle(), tr("Error starting POV-Ray."));
+		const QString Error = mProcess->errorString();
 		CloseProcess();
+		QMessageBox::warning(this, windowTitle(), tr("Could not start '%1':\n%2").arg(Program, Error));
+		return;
 	}
+
+	mRenderButton->setText(tr("Cancel"));
 }
 
 bool lcRenderDialog::PrepareBlenderRenderPreferences(const QString& ConfigFile, const QString& PreferencesFile, const QString& ImportModule)
@@ -653,9 +619,8 @@ void lcRenderDialog::RenderBlender(const lcCamera* Camera)
 
 	ui->RenderProgress->setFormat(tr("Saving Blender Model"));
 
-	const QStringList DataPathList = QStandardPaths::standardLocations(QStandardPaths::AppLocalDataLocation);
-	mDataPath = DataPathList.first();
-	const QString DefaultBlendFile = QString("%1/blender/config/%2").arg(mDataPath, LC_BLENDER_ADDON_BLEND_FILE);
+	const QDir BlenderDirectory(QDir(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)).filePath(QLatin1String("Blender")));
+	const QString DefaultBlendFile = BlenderDirectory.filePath(QStringLiteral("config/") + QLatin1String(LC_BLENDER_ADDON_BLEND_FILE));
 
 	lcModel* Model = lcGetActiveProject()->GetMainModel();
 	if (!Model)
@@ -693,175 +658,77 @@ void lcRenderDialog::RenderBlender(const lcCamera* Camera)
 	if (!QFileInfo(ModelFileName).isReadable())
 		return;
 
-	if (Camera)
+	auto PythonString = [](const QString& Value)
 	{
-		auto PythonString = [](const QString& Value)
-		{
-			const QByteArray Literal = QJsonDocument(QJsonArray{Value}).toJson(QJsonDocument::Compact);
-			return QString::fromUtf8(Literal.mid(1, Literal.size() - 2));
-		};
+		const QByteArray Literal = QJsonDocument(QJsonArray{Value}).toJson(QJsonDocument::Compact);
+		return QString::fromUtf8(Literal.mid(1, Literal.size() - 2));
+	};
 
-		const QString ImageFile = mRenderDirectory.filePath(QLatin1String("leocad-blender-render.png"));
-		QFile::remove(ImageFile);
-
-		const QString Expression = QStringLiteral("import bpy; bpy.ops.render_scene.lpub3d_render_ldraw('EXEC_DEFAULT', "
-			"resolution_width=%1, resolution_height=%2, render_percentage=%3, model_file=%4, image_file=%5, "
-			"preferences_file=%6, use_ldraw_import_mm=%7, search_additional_paths=True, cli_render=True)")
-			.arg(QString::number(mWidth), QString::number(mHeight), QString::number(mScale * 100), PythonString(ModelFileName),
-			     PythonString(ImageFile), PythonString(PreferencesFile),
-			     BlenderImportModule == QLatin1String("MM") ? QStringLiteral("True") : QStringLiteral("False"));
-
-		QStringList Arguments{QStringLiteral("--background")};
-
-		if (QFileInfo::exists(DefaultBlendFile))
-			Arguments << DefaultBlendFile;
-
-		Arguments << QStringLiteral("--python-exit-code") << QStringLiteral("1") << QStringLiteral("--python-expr") << Expression;
-
-		mProcess = new lcRenderProcess(this);
-		connect(mProcess, &QProcess::readyReadStandardOutput, this, &lcRenderDialog::ReadStdOut);
-		QProcessEnvironment Environment = QProcessEnvironment::systemEnvironment();
-		Environment.insert(QStringLiteral("LDRAW_DIRECTORY"), QFileInfo(lcGetProfileString(LC_PROFILE_PARTS_LIBRARY)).absolutePath());
-		mProcess->setProcessEnvironment(Environment);
-		mProcess->setWorkingDirectory(QDir(mDataPath).filePath(QLatin1String("blender")));
-		mProcess->setStandardErrorFile(GetStdErrFileName(), mRenderCameraIndex > 0 ? QIODevice::Append : QIODevice::Truncate);
-		mProcess->start(lcGetProfileString(LC_PROFILE_BLENDER_PATH), Arguments);
-
-		if (mProcess->waitForStarted())
-			mRenderButton->setText(tr("Cancel"));
-		else
-		{
-			QMessageBox::warning(this, windowTitle(), tr("Error starting Blender render process."));
-			CloseProcess();
-		}
-
-		return;
-	}
+	const QString ImageFile = Camera ? mRenderDirectory.filePath(QLatin1String("leocad-blender-render.png")) : ui->OutputEdit->text();
+	QString Expression = QStringLiteral("import bpy; bpy.ops.render_scene.lpub3d_render_ldraw('EXEC_DEFAULT', "
+		"resolution_width=%1, resolution_height=%2, render_percentage=%3, model_file=%4, image_file=%5, "
+		"use_ldraw_import_mm=%6, search_additional_paths=True, cli_render=True")
+		.arg(QString::number(mWidth), QString::number(mHeight), QString::number(mScale * 100), PythonString(ModelFileName),
+		     PythonString(ImageFile), BlenderImportModule == QLatin1String("MM") ? QStringLiteral("True") : QStringLiteral("False"));
 
 	QStringList Arguments;
-	QString PythonExpression = QString("\"import bpy; bpy.ops.render_scene.lpub3d_render_ldraw("
-	                                     "'EXEC_DEFAULT', resolution_width=%1, resolution_height=%2, "
-	                                     "render_percentage=%3, model_file=r'%4', image_file=r'%5'")
-	                            .arg(mWidth).arg(mHeight).arg(mScale * 100)
-	                            .arg(QDir::toNativeSeparators(ModelFileName).replace("\\", "\\\\"),
-	                                 QDir::toNativeSeparators(ui->OutputEdit->text()).replace("\\", "\\\\"));
 
-	if (BlenderImportModule == QLatin1String("MM"))
-		PythonExpression.append(", use_ldraw_import_mm=True");
-
-	PythonExpression.append(", search_additional_paths=True, import_only=True, cli_render=True)\"");
-
-	Arguments << QLatin1String("--window-geometry");
-	Arguments << QLatin1String("200 100 1440 900");
-	if (QFileInfo::exists(DefaultBlendFile))
-		Arguments << QDir::toNativeSeparators(DefaultBlendFile);
-	Arguments << QString("--python-expr");
-	Arguments << PythonExpression;
-
-	QString ScriptName, ScriptCommand, ShellProgram;
-
-#ifdef Q_OS_WIN
-	ScriptName =  QLatin1String("render_ldraw_model.bat");
-#else
-	ScriptName =  QLatin1String("render_ldraw_model.sh");
-#endif
-	ScriptCommand = QString("\"%1\" %2").arg(lcGetProfileString(LC_PROFILE_BLENDER_PATH), Arguments.join(" "));
-
-	ScriptCommand.append(QString(" > %1").arg(QDir::toNativeSeparators(GetStdOutFileName())));
-
-	const QLatin1String LineEnding("\r\n");
-
-	QFile ScriptFile(QString("%1/%2").arg(QDir::tempPath(), ScriptName));
-	if (ScriptFile.open(QIODevice::WriteOnly | QIODevice::Text))
+	if (Camera)
 	{
-		QTextStream Stream(&ScriptFile);
-#ifdef Q_OS_WIN
-		Stream << QLatin1String("@ECHO OFF &SETLOCAL") << LineEnding;
-#else
-		Stream << QLatin1String("#!/bin/bash") << LineEnding;
-#endif
-		Stream << ScriptCommand << LineEnding;
-		ScriptFile.close();
+		QFile::remove(ImageFile);
+		Expression += QStringLiteral(", preferences_file=") + PythonString(PreferencesFile) + QLatin1Char(')');
+		Arguments << QStringLiteral("--background");
 	}
 	else
 	{
-		QMessageBox::warning(this, windowTitle(), tr("Cannot write Blender render script file '%1':\n%2.").arg(ScriptFile.fileName(), ScriptFile.errorString()));
-
-		return;
+		Expression += QStringLiteral(", import_only=True)");
+		Arguments << QStringLiteral("--window-geometry") << QStringLiteral("200") << QStringLiteral("100") << QStringLiteral("1440") << QStringLiteral("900");
 	}
 
-	QThread::sleep(2);
+	if (QFileInfo::exists(DefaultBlendFile))
+		Arguments << DefaultBlendFile;
 
-#ifdef Q_OS_WIN
-	ShellProgram = QLatin1String(LC_WINDOWS_SHELL);
-#else
-	ShellProgram = QLatin1String(LC_UNIX_SHELL);
-#endif
+	if (Camera)
+		Arguments << QStringLiteral("--python-exit-code") << QStringLiteral("1");
 
-	mProcess = new lcRenderProcess(this);
+	Arguments << QStringLiteral("--python-expr") << Expression;
 
-	connect(mProcess, &QProcess::readyReadStandardOutput, this, &lcRenderDialog::ReadStdOut);
+	const QString Program = lcGetProfileString(LC_PROFILE_BLENDER_PATH);
+	QProcessEnvironment Environment = QProcessEnvironment::systemEnvironment();
+	const QString LibraryDirectory = lcGetPiecesLibrary()->GetLibraryDirectory();
 
-	const QString LDrawLibPath = QFileInfo(lcGetProfileString(LC_PROFILE_PARTS_LIBRARY)).absolutePath();
-	QStringList SystemEnvironment = QProcess::systemEnvironment();
-	SystemEnvironment.prepend("LDRAW_DIRECTORY=" + LDrawLibPath);
+	if (!LibraryDirectory.isEmpty())
+		Environment.insert(QStringLiteral("LDRAW_DIRECTORY"), LibraryDirectory);
 
-	mProcess->setEnvironment(SystemEnvironment);
-
-	mProcess->setWorkingDirectory(QDir::toNativeSeparators(QString("%1/blender").arg(mDataPath)));
-
-	mProcess->setStandardErrorFile(GetStdErrFileName());
-
-	QFileInfo Info(GetStdOutFileName());
-	if (Info.exists())
-		QFile::remove(Info.absoluteFilePath());
-#ifdef Q_OS_WIN
-	mProcess->startDetached(ShellProgram, QStringList() << "/C" << ScriptFile.fileName());
-#else
-	mProcess->startDetached(ShellProgram, QStringList() << ScriptFile.fileName());
-#endif
-	if (mProcess)
+	if (Camera)
 	{
-		mProcess->kill();
-		CloseProcess();
-		if (mStdOutList.size())
-			WriteStdOut();
-		if (Info.exists())
-		{
-			QFile Log(Info.absoluteFilePath());
-			QTime Wait = QTime::currentTime().addSecs(3);
-			while (!Log.size() || QTime::currentTime() < Wait)
-				QCoreApplication::processEvents(QEventLoop::AllEvents, 100);
-			if (Log.size()) {
-				if (Log.open(QFile::ReadOnly | QFile::Text))
-				{
-					QByteArray Ba = Log.readAll();
-#if (QT_VERSION >= QT_VERSION_CHECK(6, 0, 0))
-					const bool Error = QString(Ba).contains(QRegularExpression("(?:\\w)*ERROR: ", QRegularExpression::CaseInsensitiveOption));
-					const bool Warning = QString(Ba).contains(QRegularExpression("(?:\\w)*WARNING: ", QRegularExpression::CaseInsensitiveOption));
-#else
-					const bool Error = QString(Ba).contains(QRegExp("(?:\\w)*ERROR: ", Qt::CaseInsensitive));
-					const bool Warning = QString(Ba).contains(QRegExp("(?:\\w)*WARNING: ", Qt::CaseInsensitive));
-#endif
-					if (Error || Warning)
-					{
-						QMessageBox::Icon Icon = QMessageBox::Warning;
-						const QString Items = Error ? tr("errors%1").arg(Warning ? tr(" and warnings") : "") : Warning ? tr("warnings") : "";
-						const QString Title = tr("Open in Blender Output");
-						const QString Body = tr("Open in Blender encountered %1. See Show Details...").arg(Items);
-						lcBlenderPreferences::ShowMessage(this, Body, Title, QString(), QString(Ba), 0, Icon);
-					}
-				}
-			}
-		}
-		close();
+		StartRenderer(Program, Arguments, BlenderDirectory.absolutePath(), Environment);
 		return;
 	}
+
+	// The editor must outlive the render dialog.
+#if QT_VERSION >= QT_VERSION_CHECK(5, 10, 0)
+	QProcess Blender;
+	Blender.setProgram(Program);
+	Blender.setArguments(Arguments);
+	Blender.setWorkingDirectory(BlenderDirectory.absolutePath());
+	Blender.setProcessEnvironment(Environment);
+	const bool Started = Blender.startDetached();
+#else
+	const bool Started = QProcess::startDetached(Program, Arguments, BlenderDirectory.absolutePath());
+#endif
+
+	if (Started)
+		accept();
+	else
+		QMessageBox::warning(this, windowTitle(), tr("Could not start Blender."));
 }
 
 void lcRenderDialog::RenderEyesight(const lcCamera& Camera)
 {
-	const QString EyesightPath = lcEyesightSettings::Load().ExecutablePath;
+	const lcEyesightSettings& Settings = mEyesightSettings;
+	const QString& EyesightPath = Settings.ExecutablePath;
+	const QString LDrawPath = Settings.LDrawPath.isEmpty() ? lcGetPiecesLibrary()->GetLibraryPath() : Settings.LDrawPath;
 
 	if (!QFileInfo(EyesightPath).isExecutable())
 	{
@@ -872,15 +739,15 @@ void lcRenderDialog::RenderEyesight(const lcCamera& Camera)
 		return;
 	}
 
-	if (GetEyesightLDrawPath().isEmpty() && qEnvironmentVariableIsEmpty("LDRAWDIR"))
+	if (LDrawPath.isEmpty() && qEnvironmentVariableIsEmpty("LDRAWDIR"))
 	{
 		QMessageBox::warning(this, windowTitle(), tr("eyesight-ng needs an LDraw library, but LeoCAD uses its built-in parts library.\nUse Settings to choose an LDraw library folder or zip file."));
 		return;
 	}
 
-	if (lcGetProfileString(LC_PROFILE_EYESIGHT_ENVIRONMENT) == QLatin1String("custom"))
+	if (Settings.Environment == QLatin1String("custom"))
 	{
-		const QString EnvironmentMap = lcGetProfileString(LC_PROFILE_EYESIGHT_ENVIRONMENT_MAP);
+		const QString EnvironmentMap = Settings.EnvironmentMap;
 
 		if (!QFileInfo(EnvironmentMap).isReadable())
 		{
@@ -891,16 +758,11 @@ void lcRenderDialog::RenderEyesight(const lcCamera& Camera)
 
 	const QString ModelFileName = GetEyesightModelFileName();
 
-	ui->preview->SetImage(QImage());
-	ui->RenderProgress->setRange(0, 1);
-	ui->RenderProgress->setValue(0);
 	ui->RenderProgress->setFormat(tr("Exporting Model"));
 
 	QApplication::setOverrideCursor(Qt::WaitCursor);
 
-	const QString ProjectsPath = lcGetProfileString(LC_PROFILE_PROJECTS_PATH);
 	lcResult<void> ExportResult = lcGetActiveProject()->ExportMainModel(ModelFileName, &Camera);
-	lcSetProfileString(LC_PROFILE_PROJECTS_PATH, ProjectsPath);
 
 	QGuiApplication::restoreOverrideCursor();
 
@@ -914,17 +776,11 @@ void lcRenderDialog::RenderEyesight(const lcCamera& Camera)
 		return;
 	}
 
-	const lcEyesightSettings Settings = lcEyesightSettings::Load();
-	mWidth = Settings.Width;
-	mHeight = Settings.Height;
-
 	QStringList Arguments;
 	Arguments << QLatin1String("--background");
 	Arguments << QLatin1String("--sample-progress");
 	Arguments << QLatin1String("--preview-file") << QDir::toNativeSeparators(GetEyesightPreviewFileName());
 	Arguments << Settings.GetSceneArguments();
-
-	const QString LDrawPath = GetEyesightLDrawPath();
 
 	if (!LDrawPath.isEmpty())
 		Arguments << QLatin1String("--ldraw-dir") << QDir::toNativeSeparators(LDrawPath);
@@ -933,44 +789,18 @@ void lcRenderDialog::RenderEyesight(const lcCamera& Camera)
 	Arguments << QLatin1String("--output") << QDir::toNativeSeparators(GetEyesightImageFileName());
 	Arguments << QLatin1String("--camera") << Camera.GetName();
 
-	lcRenderProcess* Process = new lcRenderProcess(this);
+	StartRenderer(EyesightPath, Arguments, QFileInfo(EyesightPath).absolutePath(), QProcessEnvironment::systemEnvironment());
 
-	connect(Process, &QProcess::readyReadStandardOutput, this, &lcRenderDialog::ReadStdOut);
-
-	Process->setWorkingDirectory(QFileInfo(EyesightPath).absolutePath());
-	Process->setStandardErrorFile(GetStdErrFileName(), mRenderCameraIndex > 0 ? QIODevice::Append : QIODevice::Truncate);
-	Process->start(EyesightPath, Arguments);
-
-	mImage = QImage(mWidth, mHeight, QImage::Format_ARGB32);
-	mImage.fill(Qt::transparent);
-	ui->preview->SetImage(mImage);
-
-	if (Process->waitForStarted())
+	if (mProcess)
 	{
-		mProcess = Process;
-		mRenderButton->setText(tr("Cancel"));
 		mLogButton->setEnabled(true);
 		ui->RenderProgress->setRange(0, Settings.GetSamples());
 		ui->RenderProgress->setValue(0);
-	}
-	else
-	{
-		delete Process;
-		QMessageBox::warning(this, windowTitle(), tr("Error starting eyesight-ng."));
-		CloseProcess();
 	}
 }
 
 void lcRenderDialog::ResetEyesightRun()
 {
-	if (mOutputBuffer)
-	{
-		mOutputFile.unmap((uchar*)mOutputBuffer);
-		mOutputBuffer = nullptr;
-	}
-
-	mOutputFile.close();
-
 	QFile::remove(GetEyesightPreviewFileName());
 	QFile::remove(GetEyesightImageFileName());
 }
@@ -1000,40 +830,28 @@ void lcRenderDialog::PopulateCameras()
 
 void lcRenderDialog::UpdateEyesightPreview()
 {
-	if (!mOutputBuffer)
-	{
-		mOutputFile.setFileName(GetEyesightPreviewFileName());
+	QFile Preview(GetEyesightPreviewFileName());
 
-		if (!mOutputFile.open(QFile::ReadWrite))
-			return;
+	if (!Preview.open(QIODevice::ReadOnly))
+		return;
 
-		if (mOutputFile.size() < qint64(sizeof(lcSharedMemoryHeader)))
-		{
-			mOutputFile.close();
-			return;
-		}
+	// The renderer can grow the file during setup. Check against the mapped length.
+	const qint64 Size = Preview.size();
 
-		mOutputBuffer = mOutputFile.map(0, mOutputFile.size());
+	if (Size < qint64(sizeof(lcSharedMemoryHeader)))
+		return;
 
-		if (!mOutputBuffer)
-		{
-			mOutputFile.close();
-			return;
-		}
-	}
+	const lcSharedMemoryHeader* Header = reinterpret_cast<const lcSharedMemoryHeader*>(Preview.map(0, Size));
 
-	lcSharedMemoryHeader* Header = (lcSharedMemoryHeader*)mOutputBuffer;
+	if (!Header)
+		return;
+
 	const int Width = Header->Width;
 	const int Height = Header->Height;
 
-	if (Width <= 0 || Height <= 0 || mOutputFile.size() < qint64(sizeof(lcSharedMemoryHeader)) + qint64(Width) * Height * 4)
-	{
-		// The file is still being set up, map it again on the next update.
-		mOutputFile.unmap((uchar*)mOutputBuffer);
-		mOutputBuffer = nullptr;
-		mOutputFile.close();
+	if (Width <= 0 || Width > LC_MAX_IMAGE_DIMENSION || Height <= 0 || Height > LC_MAX_IMAGE_DIMENSION ||
+		Size < qint64(sizeof(lcSharedMemoryHeader)) + qint64(Width) * Height * 4)
 		return;
-	}
 
 	// eyesight-ng replaces the whole frame as samples come in, so the pixel counters do not tell
 	// whether the image changed since the last update. Copy it whenever pixels were written.
@@ -1048,111 +866,29 @@ void lcRenderDialog::UpdateEyesightPreview()
 
 void lcRenderDialog::ReadStdOut()
 {
-	if (mDialogMode == lcRenderDialogMode::RenderPOVRay)
-		return;
+	const QString Output = QString::fromUtf8(mProcess->readAllStandardOutput());
+	mStdOut += Output;
 
-	QString StdOut = QString(mProcess->readAllStandardOutput());
-	mStdOutList.append(StdOut);
+	const bool Tiles = mDialogMode == lcRenderDialogMode::RenderBlender && lcGetProfileString(LC_PROFILE_BLENDER_VERSION).mid(1, 1).toInt() < 3;
+	const QRegularExpression Progress(Tiles ? QStringLiteral("(\\d+)/(\\d+) Tiles") : QStringLiteral("Sample (\\d+)/(\\d+)"), QRegularExpression::CaseInsensitiveOption);
+	QRegularExpressionMatchIterator Matches = Progress.globalMatch(Output);
 
-	if (mDialogMode == lcRenderDialogMode::RenderEyesight)
+	while (Matches.hasNext())
 	{
-		QRegularExpressionMatchIterator MatchIterator = QRegularExpression("Sample (\\d+)\\/(\\d+)").globalMatch(StdOut);
-		QRegularExpressionMatch Match;
-
-		while (MatchIterator.hasNext())
-			Match = MatchIterator.next();
-
-		if (Match.hasMatch())
-		{
-			ui->RenderProgress->setMaximum(Match.captured(2).toInt());
-			ui->RenderProgress->setValue(Match.captured(1).toInt());
-		}
-
-		return;
-	}
-
-#if (QT_VERSION >= QT_VERSION_CHECK(6, 0, 0))
-	QRegularExpression RxRenderProgress;
-	RxRenderProgress.setPatternOptions(QRegularExpression::CaseInsensitiveOption);
-#else
-	QRegExp RxRenderProgress;
-	RxRenderProgress.setCaseSensitivity(Qt::CaseInsensitive);
-#endif
-	int BlenderVersionNum = QString(lcGetProfileString(LC_PROFILE_BLENDER_VERSION).mid(1, 1)).toInt();
-	bool BlenderVersion3OrGreater = BlenderVersionNum > 2;
-
-	if (BlenderVersion3OrGreater)
-		RxRenderProgress.setPattern("Sample (\\d+)\\/(\\d+)");
-	else
-		RxRenderProgress.setPattern("(\\d+)\\/(\\d+) Tiles");
-
-#if (QT_VERSION >= QT_VERSION_CHECK(6, 0, 0))
-	QRegularExpressionMatch Match = RxRenderProgress.match(StdOut);
-	if (Match.hasMatch())
-	{
+		const QRegularExpressionMatch Match = Matches.next();
 		ui->RenderProgress->setMaximum(Match.captured(2).toInt());
 		ui->RenderProgress->setValue(Match.captured(1).toInt());
 	}
-#else
-	if (StdOut.contains(RxRenderProgress))
-	{
-		ui->RenderProgress->setMaximum(RxRenderProgress.cap(2).toInt());
-		ui->RenderProgress->setValue(RxRenderProgress.cap(1).toInt());
-	}
-#endif
 }
 
-QString lcRenderDialog::ReadStdErr(bool& HasError) const
+QString lcRenderDialog::ReadStdErr() const
 {
-	HasError = mDialogMode == lcRenderDialogMode::RenderPOVRay;
+	QFile File(mRenderDirectory.filePath(QLatin1String("render.err")));
 
-	QFile File;
-	QStringList ReturnLines;
+	if (!File.open(QIODevice::ReadOnly | QIODevice::Text))
+		return tr("Failed to open log file: '%1':\n%2").arg(File.fileName(), File.errorString());
 
-	File.setFileName(GetStdErrFileName());
-
-	if (!File.open(QFile::ReadOnly | QFile::Text))
-	{
-		const QString Message = tr("Failed to open log file: '%1':\n%2").arg(File.fileName(), File.errorString());
-		return Message;
-	}
-
-	QTextStream In(&File);
-	while (!In.atEnd())
-	{
-		QString Line = In.readLine(0);
-		ReturnLines << Line.trimmed() + "<br>";
-
-		if (mDialogMode == lcRenderDialogMode::RenderPOVRay)
-		{
-#if (QT_VERSION >= QT_VERSION_CHECK(6, 0, 0))
-			if (Line.contains(QRegularExpression("^POV-Ray finished$", QRegularExpression::CaseInsensitiveOption)))
-				HasError = false;
-#else
-			if (Line.contains(QRegExp("^POV-Ray finished$", Qt::CaseSensitive)))
-				HasError = false;
-#endif
-		}
-	}
-
-	return ReturnLines.join(" ");
-}
-
-void lcRenderDialog::WriteStdOut()
-{
-	QFile File(GetStdOutFileName());
-
-	if (File.open(QFile::WriteOnly | QIODevice::Truncate | QFile::Text))
-	{
-		QTextStream Out(&File);
-
-		for (const QString& Line : std::as_const(mStdOutList))
-			Out << Line;
-
-		File.close();
-
-		mLogButton->setEnabled(true);
-	}
+	return QString::fromUtf8(File.readAll());
 }
 
 void lcRenderDialog::UpdatePOVRayPreview(bool ProcessFinished)
@@ -1160,7 +896,7 @@ void lcRenderDialog::UpdatePOVRayPreview(bool ProcessFinished)
 #if LC_POVRAY_MEMORY_MAPPED_FILE
 	if (!mOutputBuffer)
 	{
-		mOutputFile.setFileName(GetStdOutFileName());
+		mOutputFile.setFileName(mRenderDirectory.filePath(QLatin1String("render.out")));
 
 		if (!mOutputFile.open(QFile::ReadWrite))
 			return;
@@ -1247,27 +983,21 @@ void lcRenderDialog::Update()
 
 bool lcRenderDialog::ShowResult()
 {
-	bool Error;
-	const QString StdErrLog = ReadStdErr(Error);
+	const QString StdErrLog = ReadStdErr();
+	mLogButton->setEnabled(!mStdOut.isEmpty() || !StdErrLog.isEmpty());
 
-	if (mProcess->exitStatus() != QProcess::NormalExit || mProcess->exitCode() != 0 || Error)
+	const bool Incomplete = mDialogMode == lcRenderDialogMode::RenderPOVRay &&
+		!StdErrLog.contains(QRegularExpression(QStringLiteral("^POV-Ray finished$"), QRegularExpression::MultilineOption | QRegularExpression::CaseInsensitiveOption));
+
+	if (mProcess->exitStatus() != QProcess::NormalExit || mProcess->exitCode() != 0 || Incomplete)
 	{
 		ui->RenderProgress->setRange(0, 1);
 		ui->RenderProgress->setValue(0);
-
-		if (mDialogMode == lcRenderDialogMode::RenderPOVRay)
-			mLogButton->setEnabled(QFileInfo::exists(GetStdErrFileName()));
-		else
-			WriteStdOut();
-
-		const QString Body  = tr("An error occurred while rendering.");
-		lcBlenderPreferences::ShowMessage(this, Body, windowTitle(), QString(), StdErrLog, 0, QMessageBox::Warning);
+		lcBlenderPreferences::ShowMessage(this, tr("An error occurred while rendering."), windowTitle(), QString(), StdErrLog.toHtmlEscaped().replace(QLatin1Char('\n'), QLatin1String("<br>")), 0, QMessageBox::Warning);
 		return false;
 	}
-	else
-	{
-		ui->RenderProgress->setValue(ui->RenderProgress->maximum());
-	}
+
+	ui->RenderProgress->setValue(ui->RenderProgress->maximum());
 
 	const QString& FileName = mRenderOutputFiles[mRenderCameraIndex];
 	QImage Image;
@@ -1280,11 +1010,6 @@ bool lcRenderDialog::ShowResult()
 		QImageReader Reader(ImageFile);
 		Image = Reader.read();
 	}
-
-	if (mDialogMode != lcRenderDialogMode::RenderPOVRay)
-		WriteStdOut();
-	else
-		mLogButton->setEnabled(QFileInfo::exists(GetStdErrFileName()));
 
 	if (Image.isNull())
 	{
@@ -1475,16 +1200,13 @@ void lcRenderDialog::SettingsButtonClicked()
 	}
 	else if (mDialogMode == lcRenderDialogMode::RenderEyesight)
 	{
-		lcEyesightSettingsDialog Dialog(this, lcEyesightSettings::Load(), GetEyesightDefaultLDrawPath());
+		lcEyesightSettingsDialog Dialog(this, mEyesightSettings, lcGetPiecesLibrary()->GetLibraryPath());
 
 		if (Dialog.exec() != QDialog::Accepted)
 			return;
 
-		const lcEyesightSettings Settings = Dialog.GetSettings();
-		Settings.Save();
-
-		mWidth = Settings.Width;
-		mHeight = Settings.Height;
+		mEyesightSettings = Dialog.GetSettings();
+		mEyesightSettings.SaveRendererSettings();
 		UpdateEyesightRenderButton();
 	}
 	else
@@ -1500,53 +1222,7 @@ void lcRenderDialog::SettingsButtonClicked()
 
 void lcRenderDialog::LogButtonClicked()
 {
-	QFileInfo FileInfo;
-	QString Message ;
-
-	if (mDialogMode == lcRenderDialogMode::RenderPOVRay)
-	{
-		FileInfo.setFile(GetStdErrFileName());
-		Message = tr("POV-Ray standard error file not found: '%1'.").arg(FileInfo.absoluteFilePath());
-	}
-	else if (mDialogMode == lcRenderDialogMode::RenderEyesight)
-	{
-		// The log can be opened while rendering, write what eyesight-ng printed so far.
-		if (mProcess)
-			WriteStdOut();
-
-		FileInfo.setFile(GetStdOutFileName());
-		Message = tr("eyesight-ng standard output file not found: '%1'.").arg(FileInfo.absoluteFilePath());
-	}
-	else
-	{
-		FileInfo.setFile(GetStdOutFileName());
-		Message = tr("Blender standard output file not found: '%1'.").arg(FileInfo.absoluteFilePath());
-	}
-
-	if (!FileInfo.exists())
-	{
-		QMessageBox::warning(this, tr("Render Log"), Message);
-		return;
-	}
-
-	QFile File(FileInfo.absoluteFilePath());
-
-	if (!File.open(QFile::ReadOnly | QFile::Text))
-	{
-		QMessageBox::warning(this, tr("Render Log"), tr("Error opening log file '%1':\n%2.").arg(FileInfo.absoluteFilePath(), File.errorString()));
-		return;
-	}
-
-	QString Text = File.readAll();
-	File.close();
-
-	if (mDialogMode == lcRenderDialogMode::RenderEyesight || mDialogMode == lcRenderDialogMode::RenderBlender)
-	{
-		QFile StdErrFile(GetStdErrFileName());
-
-		if (StdErrFile.open(QFile::ReadOnly | QFile::Text))
-			Text += QLatin1Char('\n') + QString::fromUtf8(StdErrFile.readAll());
-	}
+	const QString Text = mStdOut + QLatin1Char('\n') + ReadStdErr();
 
 	QDialog Dialog(this);
 
@@ -1561,7 +1237,7 @@ void lcRenderDialog::LogButtonClicked()
 	TextBrowser->setAccessibleName(tr("Renderer Output"));
 	TextBrowser->setToolTip(tr("Read and copy renderer output and diagnostic messages."));
 
-	TextBrowser->setText(Text);
+	TextBrowser->setPlainText(Text.trimmed());
 
 	QDialogButtonBox* ButtonBox = new QDialogButtonBox(QDialogButtonBox::Close | QDialogButtonBox::Help, Qt::Horizontal, &Dialog);
 	Layout->addWidget(ButtonBox);

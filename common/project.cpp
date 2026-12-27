@@ -2208,8 +2208,6 @@ lcResult<void> Project::ExportMainModel(const QString& FileName, const lcCamera*
 	if (!File.open(QIODevice::WriteOnly) || File.write(Bytes) != Bytes.size() || !File.commit())
 		return lcUnexpected(tr("Error writing to file '%1':\n%2").arg(FileName, File.errorString()));
 
-	lcSetProfileString(LC_PROFILE_PROJECTS_PATH, QFileInfo(FileName).absolutePath());
-
 	return lcResult<void>();
 }
 
@@ -3813,7 +3811,7 @@ lcResult<void> Project::ExportPOVRay(const QString& FileName, const lcCamera* Re
 	snprintf(Line, sizeof(Line), "#ifndef (Skip%s)\n  camera {\n", CameraName.toLatin1().constData());
 	POVFile.WriteLine(Line);
 
-	const bool Orthographic = RenderCamera && Camera->GetProjection() == lcCameraProjection::Orthographic;
+	const bool Orthographic = Camera->GetProjection() == lcCameraProjection::Orthographic;
 
 	if (Orthographic)
 	{
@@ -3828,9 +3826,7 @@ lcResult<void> Project::ExportPOVRay(const QString& FileName, const lcCamera* Re
 
 	POVFile.WriteLine("    sky CameraSky\n    location CameraLocation\n    look_at CameraTarget\n");
 
-	if (!RenderCamera)
-		POVFile.WriteLine("    angle CameraAngle * image_width / image_height\n");
-	else if (!Orthographic)
+	if (!Orthographic)
 		POVFile.WriteLine("    angle degrees(2 * atan(tan(radians(CameraAngle) / 2) * image_width / image_height))\n");
 
 	POVFile.WriteLine("  }\n#end\n\n");

@@ -152,6 +152,7 @@ private slots:
 	void AssetUpdateThrottle();
 	void ArchiveSubpartPrecedence();
 	void LgeoLongColorTokens();
+	void RenderCameraExport();
 	void ZipExtractionIntegrity_data();
 	void ZipExtractionIntegrity();
 #if !LC_DISABLE_BLENDER
@@ -849,6 +850,8 @@ void lcModelInstanceTests::ConnectionsWithArchiveCacheInvalidation()
 	std::map<std::string, lcConnections> ColdConnections;
 
 	QVERIFY(Library.Load(LibraryPath, false, true));
+	QCOMPARE(Library.GetLibraryPath(), LibraryPath);
+	QCOMPARE(Library.GetLibraryDirectory(), QFileInfo(LibraryPath).absolutePath());
 	for (const char* Name : PieceNames)
 	{
 		const lcPieceDataRef Piece = Library.AcquirePieceData(Name, nullptr, lcAcquirePieceDataFlag::None);
@@ -988,6 +991,8 @@ void lcModelInstanceTests::ConnectionsWithArchiveCacheInvalidation()
 	QVERIFY(Write(QDir(UnpackedPath).filePath("p/stud.dat"), Triangle + UnpackedStud));
 	QVERIFY(Write(QDir(UnpackedPath).filePath("shadow.bin"), CreateArchive({ { "parts/unrelated.dat", "0 unrelated\n" } })));
 	QVERIFY(Library.Load(UnpackedPath, false, false));
+	QCOMPARE(Library.GetLibraryPath(), UnpackedPath);
+	QCOMPARE(Library.GetLibraryDirectory(), UnpackedPath);
 	{
 		const lcPieceDataRef Piece = Library.AcquirePieceData("studfixture.dat", nullptr, lcAcquirePieceDataFlag::None);
 		QVERIFY(Piece);
@@ -3032,17 +3037,11 @@ void lcModelInstanceTests::LgeoLongColorTokens()
 	lcMainWindow Window;
 	Window.CreateWidgets();
 	Window.SetCurrentModelTab(Scope.Current.GetMainModel(), false);
-	lcCamera RenderCamera(true);
-	RenderCamera.SetName(QLatin1String("Alternate"));
-	RenderCamera.SetProjection(lcCameraProjection::Orthographic);
-	RenderCamera.SetViewpoint(lcVector3(100, 25, 200), lcVector3(0, 0, 0), lcVector3(0, 0, 1));
-	QVERIFY(Scope.Current.ExportPOVRay(Directory.filePath("model.pov"), &RenderCamera));
+	QVERIFY(Scope.Current.ExportPOVRay(Directory.filePath("model.pov"), nullptr));
 	QFile Output(Directory.filePath("model.pov"));
 	QVERIFY(Output.open(QIODevice::ReadOnly));
 	const QByteArray Scene = Output.readAll();
 	QVERIFY(Scene.contains("safe_color"));
-	QVERIFY(Scene.contains("#ifndef (SkipAlternate)\n  camera {\n    orthographic"));
-	QVERIFY(Scene.contains("#declare CameraLocation = <1, 4, 8>"));
 	QVERIFY(Scene.contains("#declare lc_Red = OpaqueColor("));
 	QVERIFY(Scene.contains("#macro TranslucentColor("));
 	QVERIFY(Scene.contains("#declare lc_Trans_Clear = TranslucentColor("));
@@ -3056,6 +3055,61 @@ void lcModelInstanceTests::LgeoLongColorTokens()
 	const QByteArray PlainScene = PlainOutput.readAll();
 	QVERIFY(PlainScene.contains("material { texture { lc_Red "));
 	QVERIFY(PlainScene.contains("material { lc_Trans_Clear }"));
+}
+
+void lcModelInstanceTests::RenderCameraExport()
+{
+	QTemporaryDir Directory;
+	QVERIFY(Directory.isValid());
+	QFile ModelFile(Directory.filePath("main.mpd"));
+	QVERIFY(ModelFile.open(QIODevice::WriteOnly));
+	ModelFile.write("0 FILE main.ldr\n0 Main\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 child.ldr\n"
+	                "0 FILE child.ldr\n0 Child\n3 4 0 0 0 10 0 0 0 10 0\n");
+	ModelFile.close();
+
+	Project Document;
+	const QScopedValueRollback<Project*> RestoreProject(gApplication->mProject, &Document);
+	const QScopedValueRollback<lcMainWindow*> RestoreWindow(gMainWindow);
+	lcLoadDefaultColors(lcStudStyle::Plain);
+	QVERIFY(Document.Load(ModelFile.fileName()));
+	lcMainWindow Window;
+	Window.CreateWidgets();
+	Window.SetCurrentModelTab(Document.GetMainModel(), false);
+	lcCamera Camera(true);
+	Camera.SetName(QLatin1String("Alternate"));
+	Camera.SetViewpoint(lcVector3(100, 25, 200), lcVector3(0, 0, 0), lcVector3(0, 0, 1));
+
+	const QString ProjectsPath = lcGetProfileString(LC_PROFILE_PROJECTS_PATH);
+	QFile ExportFile(Directory.filePath("completed.mpd"));
+	QVERIFY(Document.ExportMainModel(ExportFile.fileName(), &Camera));
+	QCOMPARE(lcGetProfileString(LC_PROFILE_PROJECTS_PATH), ProjectsPath);
+	QVERIFY(ExportFile.open(QIODevice::ReadOnly));
+	QVERIFY(ExportFile.readLine().startsWith("0 FILE "));
+	QVERIFY(ExportFile.readLine().startsWith("0 !LEOCAD CAMERA FOV "));
+	QVERIFY(ExportFile.readAll().contains("0 !LEOCAD CAMERA NAME Alternate"));
+
+	for (lcCameraProjection Projection : { lcCameraProjection::Orthographic, lcCameraProjection::Perspective })
+	{
+		Camera.SetProjection(Projection);
+		lcCamera* ViewCamera = Window.GetActiveView()->GetCamera();
+		ViewCamera->CopyPosition(&Camera);
+		ViewCamera->SetName(Camera.GetName());
+
+		QFile Render(Directory.filePath("render.pov"));
+		QFile Export(Directory.filePath("export.pov"));
+		QVERIFY(Document.ExportPOVRay(Render.fileName(), &Camera));
+		QVERIFY(Document.ExportPOVRay(Export.fileName(), nullptr));
+		QVERIFY(Render.open(QIODevice::ReadOnly));
+		QVERIFY(Export.open(QIODevice::ReadOnly));
+		const QByteArray Scene = Render.readAll();
+		QVERIFY(Scene.contains("#declare CameraLocation = <1, 4, 8>"));
+		if (Projection == lcCameraProjection::Orthographic)
+			QVERIFY(Scene.contains("#ifndef (SkipAlternate)\n  camera {\n    orthographic"));
+		else
+			QVERIFY(Scene.contains("angle degrees(2 * atan(tan(radians(CameraAngle) / 2) * image_width / image_height))"));
+
+		QCOMPARE(Export.readAll(), Scene);
+	}
 }
 
 void lcModelInstanceTests::SaveDialogSuffix()
@@ -6237,17 +6291,11 @@ void lcModelInstanceTests::CompletedExportEvaluatesExternalModels()
 	QCOMPARE(Leaf->GetWorldMatrix().GetTranslation(), CachedPosition);
 
 	const QString ExportName = Directory.filePath("completed.ldr");
-	lcCamera RenderCamera(true);
-	RenderCamera.SetName(QLatin1String("Render Camera"));
-	QVERIFY(Host.ExportMainModel(ExportName, &RenderCamera));
+	QVERIFY(Host.ExportMainModel(ExportName, nullptr));
 
 	QFile ExportFile(ExportName);
 	QVERIFY(ExportFile.open(QIODevice::ReadOnly));
-	QVERIFY(ExportFile.readLine().startsWith("0 FILE "));
-	QVERIFY(ExportFile.readLine().startsWith("0 !LEOCAD CAMERA FOV "));
-	const QByteArray Exported = ExportFile.readAll();
-	QVERIFY(Exported.contains("0 !LEOCAD CAMERA NAME Render Camera"));
-	QVERIFY(Exported.contains("1 16 100 0 0 1 0 0 0 1 0 0 0 1 missing.dat"));
+	QVERIFY(ExportFile.readAll().contains("1 16 100 0 0 1 0 0 0 1 0 0 0 1 missing.dat"));
 	QCOMPARE(External->GetCurrentStep(), lcStep(1));
 	QCOMPARE(Leaf->GetWorldMatrix().GetTranslation(), CachedPosition);
 

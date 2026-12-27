@@ -17,6 +17,8 @@ enum class lcRenderDialogMode
 
 #if !LC_DISABLE_RENDER_DIALOG
 
+#include "lc_eyesightsettingsdialog.h"
+
 namespace Ui {
 class lcRenderDialog;
 }
@@ -78,20 +80,16 @@ protected slots:
 	void SettingsButtonClicked();
 	void LogButtonClicked();
 	void ReadStdOut();
-	void WriteStdOut();
 
 protected:
-	QString GetStdOutFileName() const;
-	QString GetStdErrFileName() const;
 	QString GetPOVFileName() const;
 	QString GetEyesightModelFileName() const;
 	QString GetEyesightImageFileName() const;
 	QString GetEyesightPreviewFileName() const;
-	QString GetEyesightLDrawPath() const;
-	QString GetEyesightDefaultLDrawPath() const;
-	QString ReadStdErr(bool& Error) const;
+	QString ReadStdErr() const;
 	void PopulateCameras();
 	void StartRenderCamera();
+	void StartRenderer(const QString& Program, const QStringList& Arguments, const QString& Directory, const QProcessEnvironment& Environment);
 	void FinishRender();
 	void RenderPOVRay(const lcCamera* Camera);
 	void RenderBlender(const lcCamera* Camera);
@@ -105,12 +103,10 @@ protected:
 	bool ShowResult();
 
 	QTimer mUpdateTimer;
-	QElapsedTimer mRenderTime;
 	QFile mOutputFile;
 	void* mOutputBuffer = nullptr;
 	QImage mImage;
-	QStringList mStdErrList;
-	QStringList mStdOutList;
+	QString mStdOut;
 	QPushButton* mRenderButton = nullptr;
 	QPushButton* mSettingsButton = nullptr;
 	QPushButton* mLogButton = nullptr;
@@ -122,8 +118,8 @@ protected:
 	int mPreviewWidth;
 	int mPreviewHeight;
 	lcRenderDialogMode mDialogMode;
+	lcEyesightSettings mEyesightSettings;
 	double mScale;
-	QString mDataPath;
 	std::vector<std::unique_ptr<lcCamera>> mRenderCameras;
 	QStringList mRenderOutputFiles;
 	int mRenderCameraIndex = 0;

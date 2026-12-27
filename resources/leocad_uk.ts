@@ -1591,6 +1591,10 @@
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Help.About</translation>
     </message>
+    <message>
+        <source>File.Render.Eyesight</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>Camera Projection</name>
@@ -3405,6 +3409,10 @@
         <source>Set Current Step</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Установити поточний крок</translation>
+    </message>
+    <message>
+        <source>&amp;Eyesight-ng Render...</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -6676,6 +6684,10 @@ The legacy LeoCAD format is no longer supported. Open this file in an older vers
     <message>
         <location filename="../common/lc_commands.cpp" line="130"/>
         <source>Render the main model using POV-Ray</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Render the main model using eyesight-ng</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -16191,6 +16203,417 @@ Unsupported video cards use face tint and colored edges.</source>
     </message>
 </context>
 <context>
+    <name>lcEyesightSettingsDialog</name>
+    <message>
+        <source>eyesight-ng Settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Image</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set the rendered image width in pixels (1 to 32768).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Width:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set the rendered image height in pixels (1 to 32768).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Height:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Preview (64 samples)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Standard (256 samples)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fine (1024 samples)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Custom</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose how many samples per pixel are rendered; more samples reduce noise but take longer.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&lt;p&gt;&lt;b&gt;Quality&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Preview renders quickly with some noise, Standard suits most images and Fine takes longest for the cleanest result. Custom uses the number of samples you enter.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Quality:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set the number of samples per pixel for the Custom quality.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Samples:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Environment</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Color</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Transparent</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose what fills the image behind the model.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&lt;p&gt;&lt;b&gt;Background&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Environment shows the sky, the lightbox or the HDR image behind the model. Color shows a plain color instead, and Transparent leaves the background empty; save the image as PNG to keep the transparency. The shadows on the floor stay, and the environment still lights the model in every case.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose the background color.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Background Color</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Background:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Scene</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Outdoor</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Lightbox</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Night</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Night Courtyard</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Night Street</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Space</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Plain</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Custom HDR Image</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose the light and background eyesight-ng adds around the model.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&lt;p&gt;&lt;b&gt;Environment&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Outdoor lights the model with a sunny sky, Lightbox with the soft light of a room with large soft boxes, the night scenes with distant lights, lamps or streetlights under a dark sky; they add a floor that catches shadows. Space shows a starry sky with a small bright sun and lets the model float without a floor. Plain adds no sky, floor or light rig, only two default lights. Custom HDR Image lights the model with an HDR image of your choice, such as a night sky, and adds the floor.&lt;/p&gt;&lt;p&gt;Lights placed in the model are added to the environment and replace its default light rig.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Environment:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>HDR Image:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set the HDR image that lights the model and fills the background when the environment is Custom HDR Image.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select HDR Image</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>HDR Images (*.hdr *.exr);;All Files (*.*)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Scale the light of the environment; lower it for a night scene lit by the lights in the model.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&lt;p&gt;&lt;b&gt;Brightness&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Scales the light and background of the environment, 100 % keeps it as it is. Lower it, for example to 5 %, for a dark scene that the lights placed in the model light up. It does not change the lights in the model.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Brightness:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Scale the lights placed in the model.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&lt;p&gt;&lt;b&gt;Model Lights&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Scales the strength of all lights placed in the model, 100 % keeps them as they are. It does not change the light of the environment, which Brightness sets.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Model Lights:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show the beams of the lights placed in the model in a light haze.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&lt;p&gt;&lt;b&gt;Light Beams&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Fills the scene with a haze that only the lights placed in the model light up, so their beams become visible; the haze itself is not shown. 3 % is a light haze, higher values give stronger beams. Off by default.&lt;/p&gt;&lt;p&gt;It also switches eyesight-ng to its physical light model, in which the lights shine through transparent parts and light the ground. Rendering takes longer.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Light Beams:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Turn the environment and its sun around the model.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&lt;p&gt;&lt;b&gt;Sun Direction&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Turns the environment around the vertical axis, which moves the sun and the shadows around the model. 0° keeps the default, where the outdoor sun comes from the front left.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sun Direction:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tilt the environment to raise or lower the sun.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&lt;p&gt;&lt;b&gt;Sun Tilt&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Tilts the environment around the horizontal axis, which raises or lowers the sun. The horizon of the background tilts with it, so keep small values when the background is visible.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sun Tilt:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ground Shadow</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show the shadow of the model on an invisible floor.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&lt;p&gt;&lt;b&gt;Ground Shadow&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Places an invisible floor under the model that only shows the shadows falling on it. Turn it off for a model that floats in front of the background. Plain has no floor.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Same as Stud Style</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No Logo</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Thin Lines Logo</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Outline Logo</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sharp Top Logo</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rounded Top Logo</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Flattened Logo</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose the logo on the studs.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&lt;p&gt;&lt;b&gt;Stud Logo&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Choose the logo eyesight-ng puts on the studs. Same as Stud Style follows the stud style of the LeoCAD preferences. The logo shapes come from the LDraw library.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stud Logo:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Renderer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Executable:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set the path of the eyesight-ng executable.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select eyesight-ng Executable</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Executable Files (*.exe);;All Files (*.*)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>eyesight-ng is a free renderer that runs as a separate program. &lt;a href=&quot;%1&quot;&gt;Download eyesight-ng&lt;/a&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>LDraw Library:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set the LDraw library eyesight-ng reads parts from, a folder or a zip file such as complete.zip. Leave empty to use the parts library of LeoCAD.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select LDraw Library Folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose the device eyesight-ng renders on.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Device:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Browse</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select Background Color</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Please enter a width between 1 and %1 pixels.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Please enter a height between 1 and %1 pixels.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Please choose an HDR image for the Custom HDR Image environment.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&lt;p&gt;&lt;b&gt;eyesight-ng Settings&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Set the image, the scene around the model and the renderer. Presets save the image and scene settings under a name, so you can switch between looks such as a sunny outdoor scene and a night scene.&lt;/p&gt;&lt;p&gt;Choose OK to apply these settings while the render dialog is open. Use Save to keep image and scene settings as a preset. Each new render dialog starts with Default and remembers your executable, LDraw library, and device.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&lt;p&gt;&lt;b&gt;Presets&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Load a saved set of image and scene settings, or save the current one under a name. The executable, the LDraw library and the device are not part of a preset.&lt;/p&gt;&lt;p&gt;Default restores the initial image and scene settings. An asterisk means the settings differ from the selected preset. Saving or deleting a preset takes effect even if you cancel this dialog.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Presets</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose a preset to load its settings.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Preset</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save the current image and scene settings as a named preset.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Delete the selected preset.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Default</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save Preset</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Preset Name:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Preset name cannot be empty.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cannot overwrite the default preset.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Are you sure you want to overwrite the preset &apos;%1&apos;?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Overwrite Preset</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Are you sure you want to delete the preset &apos;%1&apos;?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Delete Preset</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>lcRenderDialog</name>
     <message>
         <location filename="../qt/lc_renderdialog.ui" line="14"/>
@@ -16755,6 +17178,57 @@ Unsupported video cards use face tint and colored edges.</source>
     </message>
     <message>
         <source>The output file &apos;%1&apos; already exists. Enable Overwrite Image in the Blender settings to replace it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>eyesight-ng Image Render</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&lt;p&gt;&lt;b&gt;eyesight-ng Image Render&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Render the main model at its last building step with eyesight-ng, a path tracer based on Cycles. The image is rendered from the current view or a camera of the model, with the lights of the model. eyesight-ng is a separate program: configure its executable through Settings, choose an output image, then select Render.&lt;/p&gt;&lt;p&gt;The preview shows the image while it is being rendered. View Log shows diagnostic output when available.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set the image, the scene around the model and the eyesight-ng renderer.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&lt;p&gt;&lt;b&gt;eyesight-ng Settings&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Set the image size, quality and background, the environment and sun around the model, the stud logo, and the eyesight-ng executable, LDraw library and device. Scene templates save the image and scene settings under a name.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Render the main model with eyesight-ng.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>eyesight-ng not configured. Use Settings to configure.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Some camera images already exist. Replace them?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not start &apos;%1&apos;:
+%2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not start Blender.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&lt;p&gt;eyesight-ng executable not found: &apos;%1&apos;.&lt;/p&gt;&lt;p&gt;eyesight-ng is a separate program; &lt;a href=&quot;%2&quot;&gt;download it&lt;/a&gt; and choose its executable in Settings.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>eyesight-ng needs an LDraw library, but LeoCAD uses its built-in parts library.
+Use Settings to choose an LDraw library folder or zip file.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Environment image not found: &apos;%1&apos;.
+Use Settings to choose an HDR image.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

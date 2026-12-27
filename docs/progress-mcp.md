@@ -15,11 +15,11 @@ under a virtual display. Windows, macOS and Qt 5.9 have never been built.
 | Renderer for large models | done, reviewed, fixed |
 | Phase 3, package A: building aids | done, reviewed, fixed |
 | Phase 3, package B: exchange and parts | done as far as it needs no data of Rebrickable (commits 1 to 11 of the design), reviewed, fixed |
-| Phase 3, package C: instruction maker | stage 1 (steps) done and reviewed; stage 2 (pages, PDF, MCP tools for them) in work; then callouts |
+| Phase 3, package C: instruction maker | stage 1 (steps) done and reviewed; stage 2 (pages, window, PDF and pictures, MCP tools) done, not reviewed yet; next are callouts and movable items |
 | Phase 3, package D: render and part designer | not started |
 
-Last full test run (data for the instructions): unit 246 passed; integration 1064 offscreen (72 skipped) and 1128 native (8 skipped); process test 22 of 22; tool scripts 22 of 22; Qt 5 and Qt 6 alike. The 8 need the full parts library and
-the sample files, and passed with these.
+Last full test run (building instructions, 63431601): unit 258 passed; integration 1136 offscreen (97 skipped) and 1224 native (9 skipped); process test 22 of 22; tool scripts 22 of 22; Qt 5 and Qt 6 alike. The 9 need the full parts library,
+the sample files or the PDF programs, and those for BrickLink, joints, keywords, Studio files, suggested steps and PDF files passed with these.
 
 ### Waiting for the user
 
@@ -41,6 +41,7 @@ the sample files, and passed with these.
 - The connection library has no data for the undersides of wings 43722 and 43723 (a subpart was renamed in
   the parts library); to be reported upstream.
 - Translations are not updated for the new texts.
+- Instructions: no callouts, arrows or cover page, nothing on a page can be moved, and new pieces behind others can't be seen. The orange outline is hard to see on brown and orange parts.
 - Suggested steps: tall thin parts stand early, and nothing checks if new pieces can be seen. The window shows no picture of a step before it's applied.
 - Removing step 1 can leave two key frames at step 1 for a piece, camera or light. It was like that before, and a test pins it.
 - The instruction text of `get_snapshot` in large projects: far sections are simplified; `detail: "exact"`
@@ -235,3 +236,23 @@ Bugs, each with a test that failed before:
   last step is kept for undo but not saved.
 - **Mirrored copies of submodels** (review) lost the data. They have it now, with mirrored views. The other ways to copy a model already kept it.
 - **Lines of later versions** were dropped on saving. They are kept now, up to 1000 for each model.
+
+**The new pages.** Layout, pages, one renderer for the window, printing, PDF and PNG, and the new window ("Replace the pages, the printing and the window of the instructions"), then the MCP tools `get_instructions`,
+`get_instructions_page`, `edit_instructions` and `export_instructions`. For users: [instructions.md](instructions.md).
+
+- **Printing is different now**: all steps of a page and the parts lists are printed, with 300 dpi instead of the resolution of the screen, on the paper size of the instructions. Before, only the first step of each page was
+  printed, without parts. The HTML export and the export of images are as before.
+- **The window is new**: pages on the left, the page in the middle, settings on the right. The font and color settings of the old one are gone, they were never saved. It stays modal, so the MCP tools say that it has to be closed.
+- The old pages cut off large models at the top and bottom. Now the camera fits the model in each step, and new pieces have an orange outline.
+- Found by using it: canceling the print preview crashed, Qt can't show a preview without pages. Test and fix are in the same commit, the code wasn't released.
+- Tried with samples 05 (91 pages), 12 (112) and 15 (22 after `suggest_steps`) in the window and over MCP, and with sample 13 (95,549 parts, 121 pages, 1.0 GB, 0.2 s for a page on the screen).
+
+Export as PDF with 300 dpi, OpenGL in software, while other tests were running on the computer:
+
+| Model | Pages | Time | File | Peak memory |
+|---|---|---|---|---|
+| sample 05 | 91 | 23 s | 14.7 MB | 717 MB |
+| 4,990 bricks in 499 steps | 500, in five ranges | 497 s | 244 MB | 1.36 GB |
+
+`export_instructions` stops after 5 minutes and leaves no file. A page needs longer the more pieces the model has at that step, about 1.5 s with 4,000. So long instructions have to be exported in ranges of pages over MCP;
+the window has no limit, and shows the progress.

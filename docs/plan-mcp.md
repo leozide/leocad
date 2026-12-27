@@ -104,7 +104,14 @@ See [building-steps.md](building-steps.md) for users and step 10 of [progress-mc
 4. The instructions window stays modal.
 5. No import of the page layout from Studio.
 
-Next: review of stage 1, then stage 2.
+**Package C, stage 2: done**, b5346296 and later: pages that fit the model, submodel titles, parts lists, one renderer for the window, printing, PDF and PNG, the new window with undo, and four MCP tools. See
+[instructions.md](instructions.md) for users and step 11 of [progress-mcp.md](progress-mcp.md) for numbers.
+
+Next: review of stage 2, then stage 3 of the design (callouts and movable items). Larger things that were found and not done:
+
+- The window blocks the main window and all MCP tools. Without that, the pages would have to follow changes of the models.
+- The HTML export still has its own code for steps and pictures.
+- `lcModel` still draws parts lists for the HTML export in another way than the new pages.
 
 `shadow.bin` has no data for the lower side of the wings 43722a/b and 43723a/b, so they are "not checked": it has `s/43722s01.dat`, but
 the library renamed this file to `s/43722as01.dat` and added `s/43722bs01.dat`.

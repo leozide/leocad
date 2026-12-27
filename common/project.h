@@ -147,7 +147,6 @@ public:
 	std::vector<const Project*> GetDependencies() const;
 	bool ReferencesFile(const QString& FileName) const;
 
-	lcInstructions* GetInstructions();
 
 	void SetActiveModel(lcModel* Model, bool UpdateInterface);
 	void SetActiveModel(int ModelIndex, bool UpdateInterface);
@@ -289,7 +288,6 @@ protected:
 	std::set<std::string> mBlockedFiles;
 	bool mBlockFiles = false;
 	lcModel* mActiveModel;
-	std::unique_ptr<lcInstructions> mInstructions;
 
 	Q_DECLARE_TR_FUNCTIONS(Project);
 };

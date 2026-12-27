@@ -862,6 +862,12 @@ void lcScene::DrawHighlightMask(lcContext* Context) const
 	DrawOutlineGeometry(Context, lcOutlineGeometry::Highlight);
 }
 
+// Other than for the outlines in the window, translucent new pieces are in this mask, and other translucent pieces don't cover it.
+void lcScene::DrawVisibleHighlightMask(lcContext* Context) const
+{
+	DrawOutlineGeometry(Context, lcOutlineGeometry::VisibleHighlight);
+}
+
 void lcScene::DrawOutlineOccluders(lcContext* Context) const
 {
 	DrawOutlineGeometry(Context, lcOutlineGeometry::Occluders);
@@ -926,6 +932,9 @@ void lcScene::DrawOutlineGeometry(lcContext* Context, lcOutlineGeometry Geometry
 
 			const int ColorIndex = Section.ColorIndex == gDefaultColor ? RenderMesh.ColorIndex : Section.ColorIndex;
 			if (Geometry == lcOutlineGeometry::Occluders && !Selected && lcIsColorTranslucent(ColorIndex))
+				continue;
+
+			if (Geometry == lcOutlineGeometry::VisibleHighlight && RenderMesh.State != lcRenderMeshState::Highlighted && lcIsColorTranslucent(ColorIndex))
 				continue;
 
 			int VertexOffset = Mesh->mVertexCacheOffset != -1 ? Mesh->mVertexCacheOffset : 0;

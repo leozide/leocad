@@ -1,0 +1,68 @@
+# Building instructions
+
+*File > Instructions...* shows the pages of the building instructions of the project, and saves them as a PDF file, as pictures or on paper. The pages are made from the steps of the models, see
+[building-steps.md](building-steps.md) if your model has none. They are updated from the models each time, so there is no second file to keep up to date.
+
+## What is on the pages
+
+- The steps come in the order in which the model is built. A submodel has pages of its own right before the step that uses it first, with its name as the title. `2× wall` means that this step needs two of it.
+  If a later step uses it again, its parts list says on which page it was built.
+- Each step has its number, its new parts and a picture. The picture shows all pieces up to this step and is never cut off, unless you zoom in. New pieces have an orange outline. There is none in the first
+  step of a model, where everything is new.
+- The parts of a step are drawn at the same scale on all pages, except for parts that are too large, and for steps with so many parts that they need to be smaller. If there is no room for the parts at half of the
+  size, they get pages of their own before the step.
+- The last pages list all parts with their colors, numbers of pieces and part numbers.
+- A model starts on a new page. If there are several steps on a page, they fill it across or down.
+- Steps without anything new are left out, and so are hidden pieces.
+
+The pages look the same with any preferences for colors, edges and shading. Transparent, textured and custom parts are drawn as in the window.
+
+## The window
+
+The pages are on the left. Click a page to see it. On a page with several steps, click a step to select it.
+
+- **Drag the model to turn it, use the mouse wheel to zoom.** The next steps of this model have the same view, until a step with a view of its own. Check *View for this step only* if they should not. The
+  controls on the right have the same as numbers, *Use View of Main Window* takes the direction from there, and *Use View of Earlier Steps* removes the view of the step.
+- *Start a new page* puts a page break before the step. *Show with the next step* leaves the step out, and its pieces come with the next one. To get it back, select that next step and click *Show Hidden Step*.
+- The settings of the pages are for the whole project: the size of the paper, margins, steps on a page, and what is drawn.
+- *Export PDF...* and *Export Images...* ask for the pages and the resolution. Pictures get a number each, such as `house-001.png`. An export can be canceled, and then there is no new file, and an old one is not changed.
+- All changes are saved in the model file and can be undone, here with *Undo*, and in the main window for each model.
+
+The window has to be closed before you can go on with the model, and the tools for [AI assistants](mcp.md) wait for that too.
+
+Pages of projects with very many pieces take a while. If a small picture on the left needs more than a second, the others only have their numbers.
+
+## Printing
+
+*File > Print...*, the print preview and *Print...* in the instructions window print the same pages as in the PDF file. **This is different from versions up to 26.09**, which printed something else than the
+instructions window showed:
+
+- All steps, submodels, parts lists and the list of all parts are printed. Before, only the first step of each page was printed, without its parts.
+- Pictures have up to 300 dots per inch, before it was the resolution of the screen.
+- The size of the paper and the margins are the ones of the instructions, also as the suggestion in the print dialog. If the printer has other paper, the page is made smaller or larger to fit, in the middle.
+- If several copies are not collated, all copies of the first page come first. It was the other way round.
+
+*File > Export > HTML* and the export of images from the command line are as before.
+
+## Files
+
+The PDF file has the size of the pages. Texts can be searched and copied, the models are pictures with the resolution that you choose: 300 dpi is enough for printing, 150 dpi makes smaller files.
+
+The same project gives the same pixels again on the same computer, with the same version of LeoCAD and Qt. The PDF file also has the time in it. Another graphics driver or another font changes some pixels. Qt 5 and Qt 6 place
+texts a little differently and compress the pictures differently. With Qt before 5.13 the pictures in a PDF file are JPEG with small losses.
+
+## What is saved in the model
+
+The settings are lines that begin with `0 !LEOCAD INSTRUCTIONS`, see [building-steps.md](building-steps.md#instruction-data-in-files). In addition to what is written there:
+
+- Only steps up to 10,000 can have data. Lines for later steps are ignored, with a warning when the file is opened.
+- If a model gets fewer steps, the data of the others is kept as long as the project is open, so that undo brings it back. It isn't saved, and if new steps are added at the end instead, they get it.
+- Lines with words that this version doesn't know are kept and saved again, up to 1000 for each model. So a file of a later version loses nothing if it's edited with this one. Words that it doesn't know inside of a
+  `PAGE`, `SHOW` or `VIEW` line are not kept. Versions up to 26.09 drop all of the lines.
+- A mirrored copy of a submodel has the same data, and its views are mirrored too.
+
+## Limits
+
+- Pages from 20 to 2000 mm, up to 10 by 10 steps on each.
+- 72 to 600 dpi. Pictures of a step have up to 64 million pixels, for larger ones the resolution is lower. PNG files have up to 128 million pixels.
+- There are no callouts, arrows, cover pages or styles yet, and texts and pictures can't be moved. New pieces that are behind others aren't seen: turn the step.

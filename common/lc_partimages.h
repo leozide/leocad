@@ -24,3 +24,9 @@ void lcCropPartImages(std::vector<lcPartImage>& Images, int ImageSize, bool Keep
 
 // Puts the parts and their counts in columns, and returns the size of all of them.
 QSize lcArrangePartImages(std::vector<lcPartImage>& Images, int MaxWidth, int TextHeight);
+
+// Returns the size of a part in units, as it's drawn by the next function.
+QSizeF lcGetPartImageSize(const lcPieceData* PieceData);
+
+// Draws a part so that it fills an image of this size, with a transparent background. The options must have a shading mode and a line width.
+lcResult<QImage> lcRenderPartImage(const lcPieceData* PieceData, int ColorIndex, const QSize& Size, const lcRenderOptions& Options);

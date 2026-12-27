@@ -2,7 +2,7 @@
 #include "lc_instructions_test.h"
 #include "lc_rendertestproject.h"
 #include "lc_instructions.h"
-#include "lc_instructionsdialog.h"
+#include "lc_instructionsrenderer.h"
 
 static QByteArray lcInstructionsLine(int Color, int Height, const char* Part)
 {
@@ -20,18 +20,18 @@ static QByteArray lcGetInstructionsModel()
 }
 
 // Returns the steps of all pages, such as "main.ldr 1, main.ldr 2 | wall.ldr 1".
-static QString lcGetPageSteps(const lcInstructions* Instructions)
+static QString lcGetPageSteps(const lcInstructions& Instructions)
 {
 	QStringList Pages;
 
-	for (const lcInstructionsPage& Page : Instructions->mPages)
+	for (const lcInstructionsPage& Page : Instructions.GetPages())
 	{
 		QStringList Steps;
 
 		for (const lcInstructionsStep& Step : Page.Steps)
 			Steps.append(QString("%1 %2").arg(Step.Model->GetFileName(), QString::number(Step.Step)));
 
-		Pages.append(Steps.join(", "));
+		Pages.append(Steps.isEmpty() ? Page.Title : Steps.join(", "));
 	}
 
 	return Pages.join(" | ");
@@ -42,7 +42,7 @@ void lcInstructionsTests::InstructionsPageOrder()
 	lcMcpTestProject Test;
 	QVERIFY(Test.Load(lcGetInstructionsModel()));
 
-	QCOMPARE(lcGetPageSteps(Test.Current->GetInstructions()), QString("main.ldr 1 | house.ldr 1 | wall.ldr 1 | wall.ldr 2 | wall.ldr 3 | house.ldr 2 | main.ldr 2 | main.ldr 3 | main.ldr 4"));
+	QCOMPARE(lcGetPageSteps(lcInstructions(Test.Current.get())), QString("main.ldr 1 | house.ldr 1 | wall.ldr 1 | wall.ldr 2 | wall.ldr 3 | house.ldr 2 | main.ldr 2 | main.ldr 3 | main.ldr 4 | Parts List"));
 }
 
 // The submodels of a step are built in the order in which it uses them, wherever they are in the file or in memory.
@@ -62,11 +62,12 @@ void lcInstructionsTests::InstructionsPageOrderInStep()
 	}
 
 	Expected.append("main.ldr 1");
+	Expected.append("Parts List");
 
 	lcMcpTestProject Test;
 	QVERIFY(Test.Load(Main + SubModels));
 
-	QCOMPARE(lcGetPageSteps(Test.Current->GetInstructions()), Expected.join(" | "));
+	QCOMPARE(lcGetPageSteps(lcInstructions(Test.Current.get())), Expected.join(" | "));
 }
 
 void lcInstructionsTests::InstructionsPageGrid_data()
@@ -83,7 +84,7 @@ void lcInstructionsTests::InstructionsPageGrid()
 	QFETCH(bool, Vertical);
 	QFETCH(QString, Cells);
 
-	QByteArray LDraw = "0 FILE main.ldr\n";
+	QByteArray LDraw = "0 FILE main.ldr\n0 !LEOCAD INSTRUCTIONS PAGE SIZE 210 297 MARGINS 10 10 10 10 ROWS 2 COLUMNS 3 DIRECTION " + QByteArray(Vertical ? "VERTICAL\n" : "HORIZONTAL\n");
 
 	for (int Step = 0; Step < 8; Step++)
 		LDraw += lcInstructionsLine(4, Step, "3001.dat") + "0 STEP\n";
@@ -91,18 +92,18 @@ void lcInstructionsTests::InstructionsPageGrid()
 	lcMcpTestProject Test;
 	QVERIFY(Test.Load(LDraw + lcInstructionsLine(16, 8, "wall.ldr") + "0 FILE wall.ldr\n" + lcInstructionsLine(4, 0, "3001.dat") + "0 STEP\n" + lcInstructionsLine(4, 1, "3001.dat")));
 
-	lcInstructions* const Instructions = Test.Current->GetInstructions();
-	Instructions->SetDefaultPageSettings(lcInstructionsPageSettings{ 2, 3, Vertical ? lcInstructionsDirection::Vertical : lcInstructionsDirection::Horizontal });
+	const lcInstructions Instructions(Test.Current.get());
 
 	// A submodel starts a new page.
-	QCOMPARE(lcGetPageSteps(Instructions), QString("main.ldr 1, main.ldr 2, main.ldr 3, main.ldr 4, main.ldr 5, main.ldr 6 | main.ldr 7, main.ldr 8 | wall.ldr 1, wall.ldr 2 | main.ldr 9"));
+	QCOMPARE(lcGetPageSteps(Instructions), QString("main.ldr 1, main.ldr 2, main.ldr 3, main.ldr 4, main.ldr 5, main.ldr 6 | main.ldr 7, main.ldr 8 | wall.ldr 1, wall.ldr 2 | main.ldr 9 | Parts List"));
 
+	const QSizeF PageSize = Instructions.GetPageSize();
 	QStringList PageCells;
 
-	for (const lcInstructionsStep& Step : Instructions->mPages.front().Steps)
+	for (const lcInstructionsStep& Step : Instructions.GetPages().front().Steps)
 	{
-		QVERIFY(qFuzzyCompare(Step.Rect.width(), 1.0 / 3.0) && qFuzzyCompare(Step.Rect.height(), 0.5));
-		PageCells.append(QString("%1 %2").arg(qRound(Step.Rect.x() * 3.0)).arg(qRound(Step.Rect.y() * 2.0)));
+		QVERIFY(Step.Rect.width() > PageSize.width() / 4.0 && Step.Rect.height() > PageSize.height() / 3.0);
+		PageCells.append(QString("%1 %2").arg(static_cast<int>(Step.Rect.center().x() / PageSize.width() * 3.0)).arg(static_cast<int>(Step.Rect.center().y() / PageSize.height() * 2.0)));
 	}
 
 	QCOMPARE(PageCells.join(", "), Cells);
@@ -170,7 +171,7 @@ void lcInstructionsTests::InstructionsPartsListImage()
 	QVERIFY(Pieces.isEmpty() || lcCompareWithReference(QString("all-parts-%1").arg(QTest::currentDataTag()).replace(' ', '-'), GetImage(0)));
 }
 
-void lcInstructionsTests::InstructionsDialogPage()
+void lcInstructionsTests::InstructionsPageImages()
 {
 	if (!qEnvironmentVariableIsSet("LEOCAD_TEST_NATIVE_INTERFACE"))
 		QSKIP("Set LEOCAD_TEST_NATIVE_INTERFACE=1 with a native display to test pictures.");
@@ -182,27 +183,19 @@ void lcInstructionsTests::InstructionsDialogPage()
 	QVERIFY(Test.Load(lcGetInstructionsModel()));
 	gApplication->mProject->GetMainModel()->WaitForAssets();
 
-	lcInstructionsDialog Dialog(Test.Window.get(), gApplication->mProject);
-	QListWidget* const List = Dialog.findChild<QListWidget*>();
-	QGraphicsView* const Page = Dialog.findChild<QGraphicsView*>();
+	lcInstructions Instructions(gApplication->mProject);
+	lcInstructionsRenderer Renderer(Instructions);
 
-	QVERIFY(List && Page);
-	QCOMPARE(List->count(), 9);
+	// The nine steps and the parts list.
+	QCOMPARE(Instructions.GetPages().size(), size_t(10));
 
-	for (int Row = 0; Row < List->count(); Row++)
+	for (size_t PageIndex = 0; PageIndex < Instructions.GetPages().size(); PageIndex++)
 	{
-		List->setCurrentRow(Row);
+		const lcResult<QImage> Image = Renderer.RenderPage(PageIndex, 612);
 
-		// The page, the picture of the step, its number and its parts.
-		QCOMPARE(Page->scene()->items().size(), 4);
-
-		QImage Image(612, 792, QImage::Format_RGB32);
-		Image.fill(Qt::white);
-		QPainter Painter(&Image);
-		Page->scene()->render(&Painter, QRectF(Image.rect()), QRectF(Image.rect()));
-		Painter.end();
-
-		QVERIFY(lcCompareWithReference(QString("page-%1").arg(Row + 1), Image));
+		QVERIFY2(Image, qPrintable(Image ? QString() : Image.error()));
+		QCOMPARE(Image.value().size(), QSize(612, 866));
+		QVERIFY(lcCompareWithReference(QString("page-%1").arg(PageIndex + 1), Image.value()));
 	}
 }
 
@@ -236,10 +229,10 @@ void lcInstructionsTests::InstructionsPrint()
 	};
 
 	// The numbers of pages that the print dialog and the preview can ask for.
-	QCOMPARE(Print(Test.FilePath("all.pdf"), [](QPrinter&) {}), 9);
+	QCOMPARE(Print(Test.FilePath("all.pdf"), [](QPrinter&) {}), 10);
 	QCOMPARE(Print(Test.FilePath("range.pdf"), [](QPrinter& Printer) { Printer.setFromTo(2, 4); }), 3);
-	QCOMPARE(Print(Test.FilePath("after.pdf"), [](QPrinter& Printer) { Printer.setFromTo(8, 20); }), 2);
-	QCOMPARE(Print(Test.FilePath("reverse.pdf"), [](QPrinter& Printer) { Printer.setPageOrder(QPrinter::LastPageFirst); }), 9);
+	QCOMPARE(Print(Test.FilePath("after.pdf"), [](QPrinter& Printer) { Printer.setFromTo(9, 20); }), 2);
+	QCOMPARE(Print(Test.FilePath("reverse.pdf"), [](QPrinter& Printer) { Printer.setPageOrder(QPrinter::LastPageFirst); }), 10);
 }
 
 // A view with options of its own draws the same picture with any preferences.

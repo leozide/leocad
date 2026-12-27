@@ -488,7 +488,7 @@ public:
 		return mPreviewInsertPieceInfo;
 	}
 
-	void GetScene(lcScene* Scene, const lcCamera* ViewCamera, bool AllowHighlight, bool AllowFade) const;
+	void GetScene(lcScene* Scene, const lcCamera* ViewCamera, const lcRenderOptions& Options) const;
 	void AddSubModelRenderMeshes(lcScene* Scene, const lcMatrix44& WorldMatrix, int DefaultColorIndex, lcRenderMeshState RenderMeshState, bool ParentActive) const;
 	QImage GetStepImage(bool Zoom, int Width, int Height, lcStep Step);
 	// Waits for the required assets and never shows messages. The camera must be a simple camera, it's only changed to show all pieces if Zoom is set.
@@ -522,7 +522,10 @@ public:
 	bool GetSelectionCenter(lcVector3& Center) const;
 	lcBoundingBox GetAllPiecesBoundingBox() const;
 	bool GetVisiblePiecesBoundingBox(lcVector3& Min, lcVector3& Max) const;
-	std::vector<lcVector3> GetPiecesBoundingBoxPoints(lcGeometryBoundsMode Mode) const;
+	std::vector<lcVector3> GetPiecesBoundingBoxPoints(lcGeometryBoundsMode Mode, bool ShowSelectedPieces = true) const;
+
+	// Returns points around the pieces that are visible in a step, without the ones that are only shown because they are selected.
+	std::vector<lcVector3> GetStepBoundingBoxPoints(lcStep Step);
 	void GetPartsList(int DefaultColorIndex, bool ScanSubModels, bool AddSubModels, lcPartsList& PartsList) const;
 	void GetPartsListForStep(lcStep Step, int DefaultColorIndex, lcPartsList& PartsList, bool Cumulative) const;
 	void GetModelParts(const lcMatrix44& WorldMatrix, int DefaultColorIndex, std::vector<lcModelPartsEntry>& ModelParts) const;

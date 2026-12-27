@@ -1505,7 +1505,7 @@ void lcModel::PaintSelectedPieces()
 	SetSelectedPiecesColorIndex(gMainWindow->mColorIndex);
 }
 
-void lcModel::GetScene(lcScene* Scene, const lcCamera* ViewCamera, bool AllowHighlight, bool AllowFade) const
+void lcModel::GetScene(lcScene* Scene, const lcCamera* ViewCamera, const lcRenderOptions& Options) const
 {
 	if (mPieceData)
 		mPieceData->AddRenderMesh(*Scene);
@@ -1517,13 +1517,16 @@ void lcModel::GetScene(lcScene* Scene, const lcCamera* ViewCamera, bool AllowHig
 
 	for (const std::unique_ptr<lcPiece>& Piece : mPieces)
 	{
-		if (Piece->IsVisibleInEditor(mCurrentStep))
+		if (Options.ShowSelectedPieces ? Piece->IsVisibleInEditor(mCurrentStep) : Piece->IsVisible(mCurrentStep))
 		{
 			if (Piece->IsFocused())
 				FocusPiece = Piece.get();
 
 			const lcStep StepShow = Piece->GetStepShow();
-			Piece->AddMainModelRenderMeshes(Scene, mCurrentStep, AllowHighlight && StepShow == mCurrentStep, AllowFade && StepShow < mCurrentStep);
+			const bool New = StepShow <= mCurrentStep && StepShow >= qMin(mCurrentStep, Options.HighlightFirstStep);
+			const bool Old = StepShow < mCurrentStep && !New;
+
+			Piece->AddMainModelRenderMeshes(Scene, mCurrentStep, New && Options.HighlightNewParts.value_or(false), Old && Options.FadeSteps.value_or(false));
 		}
 	}
 
@@ -5281,7 +5284,23 @@ bool lcModel::GetVisiblePiecesBoundingBox(lcVector3& Min, lcVector3& Max) const
 	return Valid;
 }
 
-std::vector<lcVector3> lcModel::GetPiecesBoundingBoxPoints(lcGeometryBoundsMode Mode) const
+std::vector<lcVector3> lcModel::GetStepBoundingBoxPoints(lcStep Step)
+{
+	const lcStep CurrentStep = mCurrentStep;
+
+	SetTemporaryStep(Step);
+
+	std::vector<lcVector3> Points = GetPiecesBoundingBoxPoints(lcGeometryBoundsMode::AvailableOnly, false);
+
+	SetTemporaryStep(CurrentStep);
+
+	if (!mActive)
+		CalculateStep(LC_STEP_MAX);
+
+	return Points;
+}
+
+std::vector<lcVector3> lcModel::GetPiecesBoundingBoxPoints(lcGeometryBoundsMode Mode, bool ShowSelectedPieces) const
 {
 	std::vector<lcVector3> Points;
 	const lcMesh* Mesh = mPieceData ? mPieceData->GetDisplayMesh() : nullptr;
@@ -5302,7 +5321,7 @@ std::vector<lcVector3> lcModel::GetPiecesBoundingBoxPoints(lcGeometryBoundsMode 
 
 	for (const std::unique_ptr<lcPiece>& Piece : mPieces)
 	{
-		if (!Piece->IsVisibleInEditor(mCurrentStep))
+		if (!(ShowSelectedPieces ? Piece->IsVisibleInEditor(mCurrentStep) : Piece->IsVisible(mCurrentStep)))
 			continue;
 
 		if (const lcModel* const Submodel = Large ? lcPiece::GetSubmodel(Piece->mPieceData.Get()) : nullptr)

@@ -99,7 +99,6 @@ enum class lcViewpoint;
 enum class lcShadingMode;
 enum class lcStudStyle;
 class lcInstructions;
-struct lcInstructionsPageSetup;
 struct lcObjectRayTest;
 struct lcObjectBoxTest;
 

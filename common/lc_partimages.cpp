@@ -4,6 +4,7 @@
 #include "lc_context.h"
 #include "lc_model.h"
 #include "lc_piecedata.h"
+#include "lc_renderoptions.h"
 #include "lc_scene.h"
 #include "lc_view.h"
 
@@ -225,4 +226,97 @@ QSize lcArrangePartImages(std::vector<lcPartImage>& Images, int MaxWidth, int Te
 	}
 
 	return QSize(ImageWidth, CurrentHeight);
+}
+
+static lcMatrix44 lcGetPartImageViewMatrix()
+{
+	return lcMatrix44LookAt(lcVector3(-100.0f, -100.0f, 75.0f), lcVector3(0.0f, 0.0f, 0.0f), lcVector3(0.0f, 0.0f, 1.0f));
+}
+
+// Returns the bounds of a part as it's seen in the picture, with room for its lines.
+static lcBoundingBox lcGetPartImageBounds(const lcPieceData* PieceData)
+{
+	lcBoundingBox Bounds = lcTransformBox(PieceData->GetBoundingBox(), lcGetPartImageViewMatrix());
+
+	if (PieceData->IsModel())
+	{
+		// The box around all pieces is a lot larger than what is seen of them.
+		const std::vector<lcVector3> Points = PieceData->GetModel()->GetStepBoundingBoxPoints(LC_STEP_MAX);
+
+		if (!Points.empty())
+		{
+			const lcMatrix44 ViewMatrix = lcGetPartImageViewMatrix();
+
+			Bounds = { lcVector3(FLT_MAX, FLT_MAX, FLT_MAX), lcVector3(-FLT_MAX, -FLT_MAX, -FLT_MAX) };
+
+			for (const lcVector3& Point : Points)
+			{
+				const lcVector3 ViewPoint = lcMul31(Point, ViewMatrix);
+
+				Bounds.Min = lcMin(Bounds.Min, ViewPoint);
+				Bounds.Max = lcMax(Bounds.Max, ViewPoint);
+			}
+		}
+	}
+
+	Bounds.Min -= lcVector3(1.0f, 1.0f, 1.0f);
+	Bounds.Max += lcVector3(1.0f, 1.0f, 1.0f);
+
+	return Bounds;
+}
+
+QSizeF lcGetPartImageSize(const lcPieceData* PieceData)
+{
+	const lcBoundingBox Bounds = lcGetPartImageBounds(PieceData);
+
+	return QSizeF(Bounds.Max.x - Bounds.Min.x, Bounds.Max.y - Bounds.Min.y);
+}
+
+lcResult<QImage> lcRenderPartImage(const lcPieceData* PieceData, int ColorIndex, const QSize& Size, const lcRenderOptions& Options)
+{
+	lcScopedGLContextState GLState;
+
+	if (!lcContext::GetGlobalOffscreenContext())
+		return lcUnexpected(lcModel::tr("Could not create the pieces list framebuffer."));
+
+	const lcBoundingBox Bounds = lcGetPartImageBounds(PieceData);
+	lcView View(lcViewType::PartsList, nullptr);
+
+	View.SetRenderOptions(Options);
+	View.SetOffscreenContext();
+	View.MakeCurrent();
+
+	if (!View.BeginRenderToImage(Size.width(), Size.height()))
+		return lcUnexpected(lcModel::tr("Could not create the pieces list framebuffer."));
+
+	lcContext* const Context = View.mContext;
+	lcScene Scene;
+
+	Context->SetViewport(0, 0, Size.width(), Size.height());
+	Context->SetDefaultState();
+	Context->SetProjectionMatrix(lcMatrix44Ortho(Bounds.Min.x, Bounds.Max.x, Bounds.Min.y, Bounds.Max.y, -Bounds.Max.z - 10.0f, -Bounds.Min.z + 10.0f));
+	Context->ClearColorAndDepth(lcVector4(0.0f, 0.0f, 0.0f, 0.0f));
+
+	Scene.SetRenderOptions(Options);
+	Scene.SetRequireCompleteAssets(true);
+	Scene.SetAllowLOD(false);
+	Scene.Begin(lcGetPartImageViewMatrix());
+
+	PieceData->AddRenderMeshes(&Scene, lcMatrix44Identity(), ColorIndex, lcRenderMeshState::Default, true);
+
+	Scene.End();
+
+	Context->SetLineWidth(Options.LineWidth.value_or(1.0f));
+	Scene.Draw(Context, {});
+	View.UnbindRenderFramebuffer();
+
+	const QImage Image = View.GetRenderFramebufferImage().convertToFormat(QImage::Format_ARGB32_Premultiplied);
+
+	View.EndRenderToImage();
+	Context->ClearResources();
+
+	if (Image.isNull())
+		return lcUnexpected(lcModel::tr("Could not read the pieces list image."));
+
+	return Image;
 }

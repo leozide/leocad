@@ -42,6 +42,13 @@ struct lcRenderTestScope
 	bool Valid = false;
 };
 
+// For the start of a test that draws something.
+#define LC_TEST_NEEDS_PICTURES() \
+	if (!qEnvironmentVariableIsSet("LEOCAD_TEST_NATIVE_INTERFACE")) \
+		QSKIP("Set LEOCAD_TEST_NATIVE_INTERFACE=1 with a native display to test pictures."); \
+	lcRenderTestScope Scope; \
+	QVERIFY(Scope.Valid)
+
 struct lcRenderTestWindow : public lcMcpTestWindow
 {
 	bool Open(const QByteArray& LDraw)

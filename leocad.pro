@@ -243,6 +243,7 @@ SOURCES += \
 	common/lc_instructions.cpp \
 	common/lc_instructionsdata.cpp \
 	common/lc_instructionsdialog.cpp \
+	common/lc_instructionsrenderer.cpp \
 	common/lc_instructionslayout.cpp \
 	common/lc_keyframewidget.cpp \
 	common/lc_ladderwidget.cpp \
@@ -277,7 +278,6 @@ SOURCES += \
 	common/lc_modelmirror.cpp \
 	common/lc_modelproxy.cpp \
 	common/lc_objectproperty.cpp \
-	common/lc_pagesetupdialog.cpp \
 	common/lc_partimages.cpp \
 	common/lc_partkeywords.cpp \
 	common/lc_partmirror.cpp \
@@ -369,6 +369,7 @@ HEADERS += \
 	common/lc_instructions.h \
 	common/lc_instructionsdata.h \
 	common/lc_instructionsdialog.h \
+	common/lc_instructionsrenderer.h \
 	common/lc_instructionslayout.h \
 	common/lc_keyframewidget.h \
 	common/lc_ladderwidget.h \
@@ -395,7 +396,6 @@ HEADERS += \
 	common/lc_modelproxy.h \
 	common/lc_objecthistory.h \
 	common/lc_objectproperty.h \
-	common/lc_pagesetupdialog.h \
 	common/lc_partimages.h \
 	common/lc_partkeywords.h \
 	common/lc_partmirror.h \
@@ -461,7 +461,6 @@ FORMS += \
 	common/lc_stepsuggestiondialog.ui \
 	common/lc_partsetsdialog.ui \
 	common/lc_modellistdialog.ui \
-	common/lc_pagesetupdialog.ui \
 	common/lc_partpalettedialog.ui \
 	common/lc_selectdialog.ui \
 	common/lc_setsdatabasedialog.ui \

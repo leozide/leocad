@@ -1,755 +1,1206 @@
 #include "lc_global.h"
 #include "lc_instructionsdialog.h"
-#include "lc_pagesetupdialog.h"
-#include "project.h"
+#include "lc_mainwindow.h"
 #include "lc_model.h"
 #include "lc_view.h"
-#include "lc_collapsiblewidget.h"
-#include "lc_qutils.h"
+#include "camera.h"
+#include "project.h"
 
-lcInstructionsStepImageItem::lcInstructionsStepImageItem(QGraphicsItem* Parent, lcInstructions* Instructions, lcModel* Model, lcStep Step)
-	: QGraphicsPixmapItem(Parent), mInstructions(Instructions), mModel(Model), mStep(Step)
+constexpr int lcInstructionsThumbnailSize = 120;
+constexpr int lcInstructionsMaxThumbnailTime = 1000; // Milliseconds.
+constexpr double lcInstructionsMillimetersPerInch = 25.4;
+
+struct lcInstructionsPaper
 {
-	setFlags(QGraphicsItem::ItemIsMovable | QGraphicsItem::ItemIsSelectable | QGraphicsItem::ItemIsFocusable);
+	const char* Name;
+	float Width; // Millimeters.
+	float Height;
+};
+
+static const std::array<lcInstructionsPaper, 5> gInstructionsPapers =
+{{
+	{ "A4", 210.0f, 297.0f },
+	{ "A5", 148.0f, 210.0f },
+	{ "A3", 297.0f, 420.0f },
+	{ "Letter", 215.9f, 279.4f },
+	{ "Legal", 215.9f, 355.6f }
+}};
+
+lcInstructionsPageView::lcInstructionsPageView(QWidget* Parent)
+	: QWidget(Parent)
+{
+	setMinimumSize(200, 200);
+	setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
 }
 
-void lcInstructionsStepImageItem::Update()
+void lcInstructionsPageView::SetPage(const QImage& Image, const std::vector<QRectF>& Steps, int CurrentStep, const QSizeF& PageSize)
 {
-	lcView View(lcViewType::View, mModel);
+	mImage = Image;
+	mMessage.clear();
+	mSteps = Steps;
+	mCurrentStep = CurrentStep;
+	mPageSize = PageSize;
 
-	View.SetOffscreenContext();
-	View.MakeCurrent();
-	View.SetBackgroundOptions({ lcBackgroundMode::CustomColor, lcRGBAFromQColor(mInstructions->GetColorProperty(lcInstructionsPropertyType::StepBackgroundColor, mModel, mStep)) });
-	View.SetSize(mWidth, mHeight);
-
-	std::vector<QImage> Images = View.GetStepImages(mStep, mStep);
-
-	if (!Images.empty())
-		setPixmap(QPixmap::fromImage(Images.front()));
-	else
-		setPixmap(QPixmap());
+	setCursor(Steps.empty() ? Qt::ArrowCursor : Qt::OpenHandCursor);
+	update();
 }
 
-lcInstructionsStepNumberItem::lcInstructionsStepNumberItem(QGraphicsItem* Parent, lcInstructions* Instructions, lcModel* Model, lcStep Step)
-	: QGraphicsSimpleTextItem(Parent), mInstructions(Instructions), mModel(Model), mStep(Step)
+void lcInstructionsPageView::SetMessage(const QString& Message)
 {
-	setFlags(QGraphicsItem::ItemIsMovable | QGraphicsItem::ItemIsSelectable | QGraphicsItem::ItemIsFocusable);
+	SetPage(QImage(), std::vector<QRectF>(), -1, QSizeF());
+	mMessage = Message;
 }
 
-void lcInstructionsStepNumberItem::Update()
+QSize lcInstructionsPageView::GetImageSize(const QSizeF& PageSize) const
 {
-	bool Visible = mInstructions->GetBoolProperty(lcInstructionsPropertyType::ShowStepNumber, mModel, mStep);
-	setVisible(Visible);
+	const QSizeF Available(qMax(width() - 16, 16), qMax(height() - 16, 16));
 
-	QFont StepNumberFont = mInstructions->GetFontProperty(lcInstructionsPropertyType::StepNumberFont, mModel, mStep);
-
-	setFont(StepNumberFont);
-	setBrush(QBrush(mInstructions->GetColorProperty(lcInstructionsPropertyType::StepNumberColor, mModel, mStep)));
-	setText(QString::number(mStep));
+	return (PageSize.scaled(Available, Qt::KeepAspectRatio) * devicePixelRatioF()).toSize().expandedTo(QSize(1, 1));
 }
 
-lcInstructionsPartsListItem::lcInstructionsPartsListItem(QGraphicsItem* Parent, lcInstructions* Instructions, lcModel* Model, lcStep Step)
-	: QGraphicsPixmapItem(Parent), mInstructions(Instructions), mModel(Model), mStep(Step)
+QRectF lcInstructionsPageView::GetPageRect() const
 {
-	setFlags(QGraphicsItem::ItemIsMovable | QGraphicsItem::ItemIsSelectable | QGraphicsItem::ItemIsFocusable);
+	QRectF Rect(QPointF(0.0, 0.0), QSizeF(mImage.size()) / devicePixelRatioF());
+
+	Rect.moveTopLeft(QPointF(qRound((width() - Rect.width()) / 2.0), qRound((height() - Rect.height()) / 2.0)));
+
+	return Rect;
 }
 
-void lcInstructionsPartsListItem::Update()
+int lcInstructionsPageView::FindStep(const QPointF& Position) const
 {
-	bool Visible = mInstructions->GetBoolProperty(lcInstructionsPropertyType::ShowStepPLI, mModel, mStep);
-	setVisible(Visible);
+	if (mImage.isNull())
+		return -1;
 
-	if (!Visible)
-		return;
+	const QRectF PageRect = GetPageRect();
+	const QPointF Point = (Position - PageRect.topLeft()) * (mPageSize.width() / PageRect.width());
 
-	QColor BackgroundColor = mInstructions->GetColorProperty(lcInstructionsPropertyType::PLIBackgroundColor, mModel, mStep);
-	QFont Font = mInstructions->GetFontProperty(lcInstructionsPropertyType::PLIFont, mModel, mStep);
-	QColor TextColor = mInstructions->GetColorProperty(lcInstructionsPropertyType::PLITextColor, mModel, mStep);
+	for (size_t StepIndex = 0; StepIndex < mSteps.size(); StepIndex++)
+		if (mSteps[StepIndex].contains(Point))
+			return static_cast<int>(StepIndex);
 
-	const lcResult<QImage> PartsImage = mModel->GetPartsListImage(300, mStep, lcRGBAFromQColor(BackgroundColor), Font, TextColor, false);
+	return -1;
+}
 
-	if (!PartsImage)
+void lcInstructionsPageView::paintEvent(QPaintEvent* Event)
+{
+	Q_UNUSED(Event);
+
+	QPainter Painter(this);
+
+	Painter.fillRect(rect(), palette().color(QPalette::Dark));
+
+	if (mImage.isNull())
 	{
-		setPixmap(QPixmap());
-
-		QWidget* Parent = scene() && !scene()->views().isEmpty() ? scene()->views().front() : nullptr;
-		QMessageBox::warning(Parent, QObject::tr("Create Pieces List"), PartsImage.error());
-
-		return;
-	}
-
-	setPixmap(QPixmap::fromImage(PartsImage.value()));
-}
-
-lcInstructionsPageWidget::lcInstructionsPageWidget(QWidget* Parent, lcInstructions* Instructions, lcInstructionsPropertiesWidget* PropertiesWidget)
-	: QGraphicsView(Parent), mInstructions(Instructions), mPropertiesWidget(PropertiesWidget)
-{
-	QGraphicsScene* Scene = new QGraphicsScene();
-	setScene(Scene);
-
-	connect(mInstructions, &lcInstructions::StepSettingsChanged, this, &lcInstructionsPageWidget::StepSettingsChanged);
-	connect(Scene, &QGraphicsScene::selectionChanged, this, &lcInstructionsPageWidget::SelectionChanged);
-}
-
-void lcInstructionsPageWidget::StepSettingsChanged(lcModel* Model, lcStep Step)
-{
-	QGraphicsScene* Scene = scene();
-
-	const QList<QGraphicsItem*> Items = Scene->items();
-
-	for (QGraphicsItem* Item : Items)
-	{
-		lcInstructionsStepImageItem* ImageItem = dynamic_cast<lcInstructionsStepImageItem*>(Item);
-
-		if (ImageItem)
-		{
-			if (!Model || (ImageItem->GetModel() == Model && ImageItem->GetStep() == Step))
-				ImageItem->Update();
-
-			continue;
-		}
-
-		lcInstructionsStepNumberItem* NumberItem = dynamic_cast<lcInstructionsStepNumberItem*>(Item);
-
-		if (NumberItem)
-		{
-			if (!Model || (NumberItem->GetModel() == Model && NumberItem->GetStep() == Step))
-				NumberItem->Update();
-
-			continue;
-		}
-
-		lcInstructionsPartsListItem* PartsItem = dynamic_cast<lcInstructionsPartsListItem*>(Item);
-
-		if (PartsItem)
-		{
-			if (!Model || (PartsItem->GetModel() == Model && PartsItem->GetStep() == Step))
-				PartsItem->Update();
-
-			continue;
-		}
-	}
-}
-
-void lcInstructionsPageWidget::SelectionChanged()
-{
-	QGraphicsScene* Scene = qobject_cast<QGraphicsScene*>(sender());
-	QGraphicsItem* Focus = nullptr;
-
-	if (Scene)
-	{
-		QList<QGraphicsItem*> SelectedItems = Scene->selectedItems();
-
-		if (!SelectedItems.isEmpty())
-			Focus = SelectedItems.first();
-	}
-
-	mPropertiesWidget->SelectionChanged(Focus);
-}
-
-static void lcUpdateInstructionsPageScene(lcInstructions* Instructions, const lcInstructionsPage* Page, QGraphicsScene* Scene)
-{
-	Scene->clear();
-
-	if (!Page)
-		return;
-
-	const lcInstructionsPageSetup& PageSetup = Instructions->mPageSetup;
-	//	Scene->setSceneRect(0, 0, mInstructions->mPageSetup.Width, mInstructions->mPageSetup.Height);
-
-	QGraphicsRectItem* PageItem = Scene->addRect(QRectF(0.0f, 0.0f, PageSetup.Width, PageSetup.Height), QPen(Qt::black), QBrush(Qt::white));
-	PageItem->setFlag(QGraphicsItem::ItemClipsChildrenToShape, true);
-
-	QRectF MarginsRect(PageSetup.MarginLeft, PageSetup.MarginTop, PageSetup.Width - PageSetup.MarginLeft - PageSetup.MarginRight, PageSetup.Height - PageSetup.MarginTop - PageSetup.MarginBottom);
-
-	for (const lcInstructionsStep& Step : Page->Steps)
-	{
-		lcInstructionsStepImageItem* StepImageItem = new lcInstructionsStepImageItem(PageItem, Instructions, Step.Model, Step.Step);
-		StepImageItem->setPos(MarginsRect.left() + MarginsRect.width() * Step.Rect.x(), MarginsRect.top() + MarginsRect.height() * Step.Rect.y());
-		StepImageItem->SetImageSize(MarginsRect.width() * Step.Rect.width(), MarginsRect.height() * Step.Rect.height());
-		StepImageItem->Update();
-
-		lcInstructionsStepNumberItem* StepNumberItem = new lcInstructionsStepNumberItem(StepImageItem, Instructions, Step.Model, Step.Step);
-		StepNumberItem->Update();
-
-		lcInstructionsPartsListItem* PartsImageItem = new lcInstructionsPartsListItem(StepImageItem, Instructions, Step.Model, Step.Step);
-		PartsImageItem->setPos(StepNumberItem->boundingRect().topRight());
-		PartsImageItem->Update();
-	}
-}
-
-void lcInstructionsPageWidget::SetCurrentPage(const lcInstructionsPage* Page)
-{
-	QGraphicsScene* Scene = scene();
-
-	lcUpdateInstructionsPageScene(mInstructions, Page, Scene);
-}
-
-lcInstructionsPageListWidget::lcInstructionsPageListWidget(QWidget* Parent, lcInstructions* Instructions)
-	: QDockWidget(Parent), mInstructions(Instructions)
-{
-	QWidget* CentralWidget = new QWidget(this);
-	setWidget(CentralWidget);
-	setWindowTitle(tr("Pages"));
-
-	QVBoxLayout* Layout = new QVBoxLayout(CentralWidget);
-	Layout->setContentsMargins(0, 0, 0, 0);
-
-	QHBoxLayout* ButtonsLayout = new QHBoxLayout();
-	ButtonsLayout->setContentsMargins(0, 0, 0, 0);
-	Layout->addLayout(ButtonsLayout);
-
-	QToolButton* PageSetupButton = new QToolButton();
-	PageSetupButton->setText(tr("Page Setup"));
-	ButtonsLayout->addWidget(PageSetupButton);
-
-	connect(PageSetupButton, &QToolButton::clicked, this, &lcInstructionsPageListWidget::ShowPageSetupDialog);
-
-	ButtonsLayout->addStretch(1);
-
-	/*
-	lcCollapsibleWidget* SetupWidget = new lcCollapsibleWidget(tr("Page Setup"), CentralWidget);
-	Layout->addWidget(SetupWidget);
-
-//	QVBoxLayout* SetupLayout = new QVBoxLayout();
-//	SetupWidget->SetChildLayout(SetupLayout);
-
-	QGridLayout* SetupLayout = new QGridLayout();
-	SetupWidget->SetChildLayout(SetupLayout);
-
-//	lcCollapsibleWidget* SizeWidget = new lcCollapsibleWidget(tr("Size"));
-	QGroupBox* SizeWidget = new QGroupBox(tr("Size"));
-
-	SetupLayout->addWidget(SizeWidget);
-
-	QGridLayout* SizeLayout = new QGridLayout();
-//	SizeWidget->SetChildLayout(SizeLayout);
-	SizeWidget->setLayout(SizeLayout);
-
-	mWidthEdit = new lcSmallLineEdit();
-	SizeLayout->addWidget(new QLabel(tr("Width:")), 1, 0);
-	SizeLayout->addWidget(mWidthEdit, 1, 1);
-
-	mHeightEdit = new lcSmallLineEdit();
-	SizeLayout->addWidget(new QLabel(tr("Height:")), 1, 2);
-	SizeLayout->addWidget(mHeightEdit, 1, 3);
-
-	mUnitsComboBox = new QComboBox();
-	mUnitsComboBox->addItems(QStringList() << tr("Pixels") << tr("Centimeters") << tr("Inches"));
-	SizeLayout->addWidget(new QLabel(tr("Units:")), 4, 0);
-	SizeLayout->addWidget(mUnitsComboBox, 4, 1, 1, -1);
-
-	mSizeComboBox = new QComboBox();
-	SizeLayout->addWidget(new QLabel(tr("Preset:")), 5, 0);
-	SizeLayout->addWidget(mSizeComboBox, 5, 1, 1, -1);
-
-
-//	lcCollapsibleWidget* OrientationWidget = new lcCollapsibleWidget(tr("Orientation"));
-//	SetupLayout->addWidget(OrientationWidget);
-//
-//	QVBoxLayout* OrientationLayout = new QVBoxLayout();
-//	OrientationWidget->SetChildLayout(OrientationLayout);
-//
-//	mPortraitButton = new QRadioButton(tr("Portrait"));
-//	OrientationLayout->addWidget(mPortraitButton);
-//	mLandscapeButton = new QRadioButton(tr("Landscape"));
-//	OrientationLayout->addWidget(mLandscapeButton);
-
-	QGroupBox* MarginsWidget = new QGroupBox(tr("Margins"));
-//	lcCollapsibleWidget* MarginsWidget = new lcCollapsibleWidget(tr("Margins"));
-	SetupLayout->addWidget(MarginsWidget);
-
-	QGridLayout* MarginsLayout = new QGridLayout();
-//	MarginsWidget->SetChildLayout(MarginsLayout);
-	MarginsWidget->setLayout(MarginsLayout);
-
-	mLeftMarginEdit = new lcSmallLineEdit();
-	MarginsLayout->addWidget(new QLabel(tr("Left:")), 2, 0);
-	MarginsLayout->addWidget(mLeftMarginEdit, 2, 1);
-
-	mRightMarginEdit = new lcSmallLineEdit();
-	MarginsLayout->addWidget(new QLabel(tr("Right:")), 2, 2);
-	MarginsLayout->addWidget(mRightMarginEdit, 2, 3);
-
-	mTopMarginEdit = new lcSmallLineEdit();
-	MarginsLayout->addWidget(new QLabel(tr("Top:")), 3, 0);
-	MarginsLayout->addWidget(mTopMarginEdit, 3, 1);
-
-	mBottomMarginEdit = new lcSmallLineEdit();
-	MarginsLayout->addWidget(new QLabel(tr("Bottom:")), 3, 2);
-	MarginsLayout->addWidget(mBottomMarginEdit, 3, 3);
-
-//	lcCollapsibleWidget* UnitsWidget = new lcCollapsibleWidget(tr("Units"));
-//	SetupLayout->addWidget(UnitsWidget);
-//
-//	QVBoxLayout* UnitsLayout = new QVBoxLayout();
-//	UnitsWidget->SetChildLayout(UnitsLayout);
-
-//	SetupWidget->Collapse();
-*/
-	mThumbnailsWidget = new QListWidget(CentralWidget);
-	Layout->addWidget(mThumbnailsWidget);
-}
-
-void lcInstructionsPageListWidget::ShowPageSetupDialog()
-{
-	lcPageSetupDialog Dialog(this, &mInstructions->mPageSetup);
-
-	if (Dialog.exec() != QDialog::Accepted)
-		return;
-}
-
-lcInstructionsPropertiesWidget::lcInstructionsPropertiesWidget(QWidget* Parent, lcInstructions* Instructions)
-	: QDockWidget(Parent), mInstructions(Instructions)
-{
-	QWidget* CentralWidget = new QWidget(this);
-	setWidget(CentralWidget);
-	setWindowTitle(tr("Properties"));
-
-	QGridLayout* Layout = new QGridLayout(CentralWidget);
-	Layout->setContentsMargins(0, 0, 0, 0);
-
-	QComboBox* ScopeComboBox = new QComboBox(CentralWidget);
-	ScopeComboBox->addItems(QStringList() << tr("Default") << tr("Current Model") << tr("Current Step Only") << tr("Current Step Forward"));
-
-	Layout->addWidget(new QLabel(tr("Scope:")), 0, 0);
-	Layout->addWidget(ScopeComboBox, 0, 1);
-
-	QComboBox* PresetComboBox = new QComboBox(CentralWidget);
-
-	Layout->addWidget(new QLabel(tr("Preset:")), 1, 0);
-	Layout->addWidget(PresetComboBox, 1, 1);
-
-	Layout->setRowStretch(3, 1);
-}
-
-void lcInstructionsPropertiesWidget::AddBoolProperty(lcInstructionsPropertyType Type)
-{
-	const QString Label = mInstructions->GetPropertyLabel(Type);
-	const int Row = mPropertiesLayout->rowCount();
-
-	QCheckBox* CheckBox = new QCheckBox(Label);
-	mPropertiesLayout->addWidget(CheckBox, Row, 0, 1, -1);
-
-	bool Enabled = mInstructions->GetBoolProperty(Type, mModel, mStep);
-	CheckBox->setChecked(Enabled);
-
-	connect(CheckBox, &QToolButton::toggled, [this, Type](bool Checked)
-	{
-		mInstructions->SetDefaultBool(Type, Checked);
-	});
-}
-
-void lcInstructionsPropertiesWidget::AddColorProperty(lcInstructionsPropertyType Type)
-{
-	const QString Label = mInstructions->GetPropertyLabel(Type);
-	const int Row = mPropertiesLayout->rowCount();
-
-	mPropertiesLayout->addWidget(new QLabel(Label), Row, 0);
-
-	QToolButton* ColorButton = new QToolButton();
-	mPropertiesLayout->addWidget(ColorButton, Row, 1);
-
-	auto UpdateButton = [this, Type, ColorButton]()
-	{
-		QPixmap Pixmap(12, 12);
-		QColor Color = mInstructions->GetColorProperty(Type, mModel, mStep);
-		Pixmap.fill(Color);
-		ColorButton->setIcon(Pixmap);
-	};
-
-	UpdateButton();
-
-	connect(ColorButton, &QToolButton::clicked, [this, Type, UpdateButton]()
-	{
-		QString Title;
-
-		switch (Type)
-		{
-			case lcInstructionsPropertyType::StepNumberColor:
-				Title = tr("Select Step Number Color");
-				break;
-
-			case lcInstructionsPropertyType::StepBackgroundColor:
-				Title = tr("Select Step Background Color");
-				break;
-
-			case lcInstructionsPropertyType::PLIBackgroundColor:
-				Title = tr("Select Pieces List Background Color");
-				break;
-
-			case lcInstructionsPropertyType::PLIBorderColor:
-				Title = tr("Select Pieces List Border Color");
-				break;
-
-			case lcInstructionsPropertyType::PLITextColor:
-				Title = tr("Select Pieces List Text Color");
-				break;
-
-			case lcInstructionsPropertyType::ShowStepNumber:
-			case lcInstructionsPropertyType::ShowStepPLI:
-			case lcInstructionsPropertyType::StepNumberFont:
-			case lcInstructionsPropertyType::PLIFont:
-//			case lcInstructionsPropertyType::StepPLIBorderWidth:
-//			case lcInstructionsPropertyType::StepPLIBorderRound:
-			case lcInstructionsPropertyType::Count:
-				break;
-		}
-
-		QColor Color = mInstructions->GetColorProperty(Type, mModel, mStep);
-		Color = QColorDialog::getColor(Color, this, Title);
-
-		if (Color.isValid())
-		{
-			mInstructions->SetDefaultColor(Type, Color);
-			UpdateButton();
-		}
-	});
-}
-
-void lcInstructionsPropertiesWidget::AddFontProperty(lcInstructionsPropertyType Type)
-{
-	const QString Label = mInstructions->GetPropertyLabel(Type);
-	const int Row = mPropertiesLayout->rowCount();
-
-	mPropertiesLayout->addWidget(new QLabel(Label), Row, 0);
-
-	QToolButton* FontButton = new QToolButton();
-	mPropertiesLayout->addWidget(FontButton, Row, 1);
-
-	auto UpdateButton = [this, Type, FontButton]()
-	{
-		QFont Font = mInstructions->GetFontProperty(Type, mModel, mStep);
-		QString FontName = QString("%1 %2").arg(Font.family(), lcFormatIntegerLocalized(Font.pointSize(), locale()));
-		FontButton->setText(FontName);
-	};
-
-	UpdateButton();
-
-	connect(FontButton, &QToolButton::clicked, [this, Type, UpdateButton]()
-	{
-		QString Title;
-
-		switch (Type)
-		{
-			case lcInstructionsPropertyType::StepNumberFont:
-				Title = tr("Select Step Number Font");
-				break;
-
-			case lcInstructionsPropertyType::PLIFont:
-				Title = tr("Select Pieces List Font");
-				break;
-
-			case lcInstructionsPropertyType::ShowStepNumber:
-			case lcInstructionsPropertyType::ShowStepPLI:
-			case lcInstructionsPropertyType::StepNumberColor:
-			case lcInstructionsPropertyType::StepBackgroundColor:
-			case lcInstructionsPropertyType::PLIBackgroundColor:
-			case lcInstructionsPropertyType::PLITextColor:
-			case lcInstructionsPropertyType::PLIBorderColor:
-			case lcInstructionsPropertyType::Count:
-				break;
-		}
-
-		bool Ok = false;
-
-		QFont Font = mInstructions->GetFontProperty(Type, mModel, mStep);
-		Font = QFontDialog::getFont(&Ok, Font, this, tr("Select Step Number Font"));
-
-		if (Ok)
-		{
-			UpdateButton();
-			mInstructions->SetDefaultFont(Type, Font);
-		}
-	});
-}
-
-void lcInstructionsPropertiesWidget::SelectionChanged(QGraphicsItem* FocusItem)
-{
-	if (mFocusItem == FocusItem)
-		return;
-
-	delete mWidget;
-	mWidget = nullptr;
-	mFocusItem = FocusItem;
-	mModel = nullptr;
-	mStep = 1;
-
-	if (!FocusItem)
-		return;
-
-	auto CreatePropertyWidget = [this](const QString& Title)
-	{
-		mWidget = new lcCollapsibleWidget(Title); // todo: disable collapse
-
-		QGridLayout* WidgetLayout = qobject_cast<QGridLayout*>(widget()->layout());
-		WidgetLayout->addWidget(mWidget, 2, 0, 1, -1);
-
-		mPropertiesLayout = new QGridLayout();
-		mWidget->SetChildLayout(mPropertiesLayout);
-	};
-
-	lcInstructionsStepImageItem* ImageItem = dynamic_cast<lcInstructionsStepImageItem*>(FocusItem);
-
-	if (ImageItem)
-	{
-		CreatePropertyWidget(tr("Step Properties"));
-
-		mModel = ImageItem->GetModel();
-		mStep = ImageItem->GetStep();
-
-		AddBoolProperty(lcInstructionsPropertyType::ShowStepNumber);
-		AddBoolProperty(lcInstructionsPropertyType::ShowStepPLI);
-		AddColorProperty(lcInstructionsPropertyType::StepBackgroundColor);
-
+		Painter.setPen(palette().color(QPalette::BrightText));
+		Painter.drawText(rect().adjusted(8, 8, -8, -8), static_cast<int>(Qt::AlignCenter) | Qt::TextWordWrap, mMessage);
 		return;
 	}
 
-	lcInstructionsStepNumberItem* NumberItem = dynamic_cast<lcInstructionsStepNumberItem*>(FocusItem);
+	const QRectF PageRect = GetPageRect();
 
-	if (NumberItem)
+	Painter.drawImage(PageRect, mImage);
+
+	// Shows which step the controls belong to.
+	if (mSteps.size() > 1 && mCurrentStep >= 0 && mCurrentStep < static_cast<int>(mSteps.size()))
 	{
-		CreatePropertyWidget(tr("Step Number Properties"));
+		const double Scale = PageRect.width() / mPageSize.width();
+		const QRectF& Step = mSteps[mCurrentStep];
 
-		mModel = NumberItem->GetModel();
-		mStep = NumberItem->GetStep();
-
-		AddFontProperty(lcInstructionsPropertyType::StepNumberFont);
-		AddColorProperty(lcInstructionsPropertyType::StepNumberColor);
-
-		return;
+		Painter.setRenderHint(QPainter::Antialiasing);
+		Painter.setPen(QPen(palette().color(QPalette::Highlight), 2.0));
+		Painter.drawRect(QRectF(PageRect.topLeft() + Step.topLeft() * Scale, Step.size() * Scale).adjusted(-3.0, -3.0, 3.0, 3.0));
 	}
+}
 
-	lcInstructionsPartsListItem* PartsItem = dynamic_cast<lcInstructionsPartsListItem*>(FocusItem);
+void lcInstructionsPageView::mousePressEvent(QMouseEvent* Event)
+{
+	const int Step = FindStep(Event->pos());
 
-	if (PartsItem)
-	{
-		CreatePropertyWidget(tr("Pieces List Properties"));
-
-		mModel = PartsItem->GetModel();
-		mStep = PartsItem->GetStep();
-
-		AddColorProperty(lcInstructionsPropertyType::PLIBackgroundColor);
-		AddFontProperty(lcInstructionsPropertyType::PLIFont);
-		AddColorProperty(lcInstructionsPropertyType::PLITextColor);
-		AddColorProperty(lcInstructionsPropertyType::PLIBorderColor);
-//		PLIBorderWidth,
-//		PLIBorderRound,
-
+	if (Event->button() != Qt::LeftButton || Step < 0)
 		return;
-	}
+
+	emit StepClicked(Step);
+
+	mDragStart = Event->pos();
+	mDragging = true;
+	mMoved = false;
+	setCursor(Qt::ClosedHandCursor);
+}
+
+void lcInstructionsPageView::mouseMoveEvent(QMouseEvent* Event)
+{
+	if (!mDragging)
+		return;
+
+	const QPoint Distance = Event->pos() - mDragStart;
+
+	if (!mMoved && Distance.manhattanLength() < QApplication::startDragDistance())
+		return;
+
+	mMoved = true;
+	emit Turned(Distance, false);
+}
+
+void lcInstructionsPageView::mouseReleaseEvent(QMouseEvent* Event)
+{
+	if (!mDragging || Event->button() != Qt::LeftButton)
+		return;
+
+	mDragging = false;
+	setCursor(Qt::OpenHandCursor);
+
+	if (mMoved)
+		emit Turned(Event->pos() - mDragStart, true);
+}
+
+void lcInstructionsPageView::wheelEvent(QWheelEvent* Event)
+{
+	if (!mSteps.empty() && !mDragging && Event->angleDelta().y())
+		emit Zoomed(Event->angleDelta().y());
+
+	Event->accept();
+}
+
+void lcInstructionsPageView::resizeEvent(QResizeEvent* Event)
+{
+	QWidget::resizeEvent(Event);
+
+	emit Resized();
+}
+
+lcInstructionsProgress::lcInstructionsProgress(QWidget* Parent, const QString& Title)
+	: mDialog(std::make_shared<QProgressDialog>(Parent))
+{
+	mDialog->setWindowTitle(Title);
+	mDialog->setWindowModality(Qt::ApplicationModal);
+	mDialog->setMinimumDuration(500);
+	mDialog->setAutoClose(false);
+	mDialog->setAutoReset(false);
+}
+
+bool lcInstructionsProgress::operator()(int Page, int Count)
+{
+	mDialog->setMaximum(Count);
+	mDialog->setLabelText(lcInstructionsDialog::tr("Page %1 of %2").arg(Page + 1).arg(Count));
+	mDialog->setValue(Page);
+	QApplication::processEvents();
+
+	return !mDialog->wasCanceled();
 }
 
 lcInstructionsDialog::lcInstructionsDialog(QWidget* Parent, Project* Project)
-	: QMainWindow(Parent), mProject(Project)
+	: QMainWindow(Parent), mProject(Project), mInstructions(Project), mRenderer(mInstructions)
 {
 	setWindowTitle(tr("Instructions"));
 
-	mInstructions = mProject->GetInstructions();
+	mInches = locale().measurementSystem() == QLocale::ImperialUSSystem;
 
-	mPropertiesWidget = new lcInstructionsPropertiesWidget(this, mInstructions);
-	mPropertiesWidget->setObjectName("InstructionsProperties");
-	addDockWidget(Qt::RightDockWidgetArea, mPropertiesWidget);
+	mPageList = new QListWidget(this);
+	mPageList->setIconSize(QSize(lcInstructionsThumbnailSize, lcInstructionsThumbnailSize));
+	mPageList->setSpacing(3);
+	mPageList->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+	mPageList->setAccessibleName(tr("Pages"));
+	mPageList->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Expanding);
 
-	mPageWidget = new lcInstructionsPageWidget(this, mInstructions, mPropertiesWidget);
-	setCentralWidget(mPageWidget);
+	mPageView = new lcInstructionsPageView(this);
 
-	mPageListWidget = new lcInstructionsPageListWidget(this, mInstructions);
-	mPageListWidget->setObjectName("InstructionsPageList");
-	addDockWidget(Qt::LeftDockWidgetArea, mPageListWidget);
+	QWidget* const Controls = new QWidget(this);
+	QVBoxLayout* const ControlsLayout = new QVBoxLayout(Controls);
 
-	mPageSettingsToolBar = addToolBar(tr("Page Settings"));
-	mPageSettingsToolBar->setObjectName("PageSettings");
-	mPageSettingsToolBar->setFloatable(false);
-	mPageSettingsToolBar->setMovable(false);
+	CreatePageControls(ControlsLayout);
+	CreateStepControls(ControlsLayout);
+	ControlsLayout->addStretch();
 
-	mPrintAction = mPageSettingsToolBar->addAction(tr("Print"));
+	QScrollArea* const ControlsArea = new QScrollArea(this);
+	ControlsArea->setWidget(Controls);
+	ControlsArea->setWidgetResizable(true);
+	ControlsArea->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+	ControlsArea->setMinimumWidth(Controls->sizeHint().width() + 24);
 
-	mVerticalPageAction = mPageSettingsToolBar->addAction(tr("Vertical"));
-	mVerticalPageAction->setCheckable(true);
+	QSplitter* const Splitter = new QSplitter(this);
+	Splitter->addWidget(mPageList);
+	Splitter->addWidget(mPageView);
+	Splitter->addWidget(ControlsArea);
+	Splitter->setStretchFactor(1, 1);
+	Splitter->setSizes({ lcInstructionsThumbnailSize + 90, 700, ControlsArea->minimumWidth() });
+	Splitter->setChildrenCollapsible(false);
+	setCentralWidget(Splitter);
 
-	mHorizontalPageAction = mPageSettingsToolBar->addAction(tr("Horizontal"));
-	mHorizontalPageAction->setCheckable(true);
+	CreateToolBar();
+	statusBar()->showMessage(tr("Drag the model to turn it, use the mouse wheel to change its size."));
 
-	mRowsSpinBox = new QSpinBox(mPageSettingsToolBar);
-	mPageSettingsToolBar->addWidget(mRowsSpinBox);
+	mThumbnailTimer.setSingleShot(true);
+	mThumbnailTimer.setInterval(0);
+	mPageTimer.setSingleShot(true);
+	mPageTimer.setInterval(0);
+	mZoomTimer.setSingleShot(true);
+	mZoomTimer.setInterval(600);
 
-	mColumnsSpinBox = new QSpinBox(mPageSettingsToolBar);
-	mPageSettingsToolBar->addWidget(mColumnsSpinBox);
+	connect(&mThumbnailTimer, &QTimer::timeout, this, &lcInstructionsDialog::UpdateNextThumbnail);
+	connect(&mPageTimer, &QTimer::timeout, this, &lcInstructionsDialog::UpdatePageImage);
+	connect(&mZoomTimer, &QTimer::timeout, this, &lcInstructionsDialog::FinishZoom);
+	connect(mPageList, &QListWidget::currentRowChanged, this, &lcInstructionsDialog::CurrentPageChanged);
+	connect(mPageView, &lcInstructionsPageView::StepClicked, this, &lcInstructionsDialog::StepClicked);
+	connect(mPageView, &lcInstructionsPageView::Turned, this, &lcInstructionsDialog::PageTurned);
+	connect(mPageView, &lcInstructionsPageView::Zoomed, this, &lcInstructionsDialog::PageZoomed);
+	connect(mPageView, &lcInstructionsPageView::Resized, &mPageTimer, qOverload<>(&QTimer::start));
 
-	QActionGroup* PageDirectionGroup = new QActionGroup(mPageSettingsToolBar);
-	PageDirectionGroup->addAction(mVerticalPageAction);
-	PageDirectionGroup->addAction(mHorizontalPageAction);
+	resize(1180, 820);
+	UpdateInstructions(nullptr, 1);
+	mPageList->setFocus();
+}
 
-	for (size_t PageNumber = 0; PageNumber < mInstructions->mPages.size(); PageNumber++)
-		mPageListWidget->mThumbnailsWidget->addItem(QString(tr("Page %1")).arg(lcFormatIntegerLocalized(PageNumber + 1, locale())));
+lcInstructionsDialog::~lcInstructionsDialog()
+{
+}
 
-	connect(mPageListWidget->mThumbnailsWidget, &QListWidget::currentRowChanged, this, &lcInstructionsDialog::CurrentThumbnailChanged);
-	mPageListWidget->mThumbnailsWidget->setCurrentRow(0);
+void lcInstructionsDialog::closeEvent(QCloseEvent* Event)
+{
+	FinishZoom();
+	QMainWindow::closeEvent(Event);
+}
 
-	connect(mPrintAction, &QAction::triggered, this, &lcInstructionsDialog::ShowPrintDialog);
-	connect(mVerticalPageAction, &QAction::toggled, this, &lcInstructionsDialog::UpdatePageSettings);
-	connect(mHorizontalPageAction, &QAction::toggled, this, &lcInstructionsDialog::UpdatePageSettings);
-	connect(mRowsSpinBox, qOverload<int>(&QSpinBox::valueChanged), this, &lcInstructionsDialog::UpdatePageSettings);
-	connect(mColumnsSpinBox, qOverload<int>(&QSpinBox::valueChanged), this, &lcInstructionsDialog::UpdatePageSettings);
+void lcInstructionsDialog::CreateToolBar()
+{
+	QToolBar* const ToolBar = addToolBar(tr("Toolbar"));
+
+	ToolBar->setObjectName("Toolbar");
+	ToolBar->setToolButtonStyle(Qt::ToolButtonTextOnly);
+	ToolBar->setMovable(false);
+
+	mPdfAction = ToolBar->addAction(tr("Export PDF..."), this, &lcInstructionsDialog::ExportPdf);
+	mImagesAction = ToolBar->addAction(tr("Export Images..."), this, &lcInstructionsDialog::ExportImages);
+	mPrintAction = ToolBar->addAction(tr("Print..."), this, &lcInstructionsDialog::ShowPrintDialog);
+	mPrintAction->setShortcut(QKeySequence::Print);
+
+	ToolBar->addSeparator();
+
+	mUndoAction = ToolBar->addAction(tr("Undo"), this, &lcInstructionsDialog::Undo);
+	mUndoAction->setShortcut(QKeySequence::Undo);
+	mRedoAction = ToolBar->addAction(tr("Redo"), this, &lcInstructionsDialog::Redo);
+	mRedoAction->setShortcut(QKeySequence::Redo);
+}
+
+void lcInstructionsDialog::CreatePageControls(QVBoxLayout* Layout)
+{
+	QGroupBox* const Group = new QGroupBox(tr("Pages"), this);
+	QFormLayout* const Form = new QFormLayout(Group);
+	const auto AddLength = [this](double Max)
+	{
+		QDoubleSpinBox* const Spin = new QDoubleSpinBox(this);
+
+		Spin->setDecimals(mInches ? 3 : 1);
+		Spin->setSingleStep(mInches ? 0.125 : 1.0);
+		Spin->setMaximum(mInches ? Max / lcInstructionsMillimetersPerInch : Max);
+		Spin->setSuffix(mInches ? tr(" in") : tr(" mm"));
+		Spin->setKeyboardTracking(false);
+
+		return Spin;
+	};
+
+	mSizeCombo = new QComboBox(this);
+	mSizeCombo->setObjectName("PageSize");
+
+	for (const lcInstructionsPaper& Paper : gInstructionsPapers)
+		mSizeCombo->addItem(QString::fromLatin1(Paper.Name));
+
+	mSizeCombo->addItem(tr("Custom"));
+	Form->addRow(tr("Size:"), mSizeCombo);
+
+	mOrientationCombo = new QComboBox(this);
+	mOrientationCombo->addItems({ tr("Portrait"), tr("Landscape") });
+	Form->addRow(tr("Orientation:"), mOrientationCombo);
+
+	mWidthSpin = AddLength(lcInstructionsMaxPageSize);
+	mHeightSpin = AddLength(lcInstructionsMaxPageSize);
+
+	for (QDoubleSpinBox* Spin : { mWidthSpin, mHeightSpin })
+		Spin->setMinimum(mInches ? lcInstructionsMinPageSize / lcInstructionsMillimetersPerInch : lcInstructionsMinPageSize);
+
+	Form->addRow(tr("Width:"), mWidthSpin);
+	Form->addRow(tr("Height:"), mHeightSpin);
+
+	const std::array<QString, 4> MarginNames = { tr("Left margin:"), tr("Top margin:"), tr("Right margin:"), tr("Bottom margin:") };
+
+	for (size_t Index = 0; Index < mMarginSpins.size(); Index++)
+	{
+		mMarginSpins[Index] = AddLength(lcInstructionsMaxPageSize);
+		Form->addRow(MarginNames[Index], mMarginSpins[Index]);
+	}
+
+	mRowsSpin = new QSpinBox(this);
+	mRowsSpin->setObjectName("Rows");
+	mColumnsSpin = new QSpinBox(this);
+	mColumnsSpin->setObjectName("Columns");
+
+	for (QSpinBox* Spin : { mRowsSpin, mColumnsSpin })
+	{
+		Spin->setRange(1, lcInstructionsMaxRows);
+		Spin->setKeyboardTracking(false);
+	}
+
+	Form->addRow(tr("Rows of steps:"), mRowsSpin);
+	Form->addRow(tr("Columns of steps:"), mColumnsSpin);
+
+	mDirectionCombo = new QComboBox(this);
+	mDirectionCombo->addItems({ tr("Across, then down"), tr("Down, then across") });
+	Form->addRow(tr("Order:"), mDirectionCombo);
+
+	mStepNumberCheck = new QCheckBox(tr("Step numbers"), this);
+	mPartsListCheck = new QCheckBox(tr("Parts of each step"), this);
+	mBillOfMaterialsCheck = new QCheckBox(tr("List of all parts at the end"), this);
+	mBillOfMaterialsCheck->setObjectName("BillOfMaterials");
+	mHighlightCheck = new QCheckBox(tr("Outline new pieces"), this);
+
+	for (QCheckBox* Check : { mStepNumberCheck, mPartsListCheck, mBillOfMaterialsCheck, mHighlightCheck })
+	{
+		Form->addRow(Check);
+		connect(Check, &QCheckBox::clicked, this, &lcInstructionsDialog::PageSettingsChanged);
+	}
+
+	for (QComboBox* Combo : { mSizeCombo, mOrientationCombo })
+		connect(Combo, qOverload<int>(&QComboBox::activated), this, &lcInstructionsDialog::PageSizeChanged);
+
+	connect(mDirectionCombo, qOverload<int>(&QComboBox::activated), this, &lcInstructionsDialog::PageSettingsChanged);
+
+	for (QDoubleSpinBox* Spin : { mWidthSpin, mHeightSpin, mMarginSpins[0], mMarginSpins[1], mMarginSpins[2], mMarginSpins[3] })
+		connect(Spin, qOverload<double>(&QDoubleSpinBox::valueChanged), this, &lcInstructionsDialog::PageSettingsChanged);
+
+	for (QSpinBox* Spin : { mRowsSpin, mColumnsSpin })
+		connect(Spin, qOverload<int>(&QSpinBox::valueChanged), this, &lcInstructionsDialog::PageSettingsChanged);
+
+	Layout->addWidget(Group);
+}
+
+void lcInstructionsDialog::CreateStepControls(QVBoxLayout* Layout)
+{
+	mStepGroup = new QGroupBox(this);
+
+	QFormLayout* const Form = new QFormLayout(mStepGroup);
+	const auto AddNumber = [this](double Min, double Max, const QString& Suffix)
+	{
+		QDoubleSpinBox* const Spin = new QDoubleSpinBox(this);
+
+		Spin->setDecimals(1);
+		Spin->setRange(Min, Max);
+		Spin->setSuffix(Suffix);
+		Spin->setSingleStep(5.0);
+		Spin->setKeyboardTracking(false);
+		connect(Spin, qOverload<double>(&QDoubleSpinBox::valueChanged), this, &lcInstructionsDialog::StepSettingsChanged);
+
+		return Spin;
+	};
+	const QString Degrees = QChar(0x00b0);
+
+	mLatitudeSpin = AddNumber(-lcInstructionsMaxLatitude, lcInstructionsMaxLatitude, Degrees);
+	mLatitudeSpin->setObjectName("Latitude");
+	mLongitudeSpin = AddNumber(-lcInstructionsMaxAngle, lcInstructionsMaxAngle, Degrees);
+	mLongitudeSpin->setObjectName("Longitude");
+	mRollSpin = AddNumber(-lcInstructionsMaxAngle, lcInstructionsMaxAngle, Degrees);
+	mZoomSpin = AddNumber(lcInstructionsMinZoom * 100.0, lcInstructionsMaxZoom * 100.0, QLatin1String("%"));
+	mZoomSpin->setObjectName("Zoom");
+
+	Form->addRow(tr("From above:"), mLatitudeSpin);
+	Form->addRow(tr("Around:"), mLongitudeSpin);
+	Form->addRow(tr("Roll:"), mRollSpin);
+	Form->addRow(tr("Zoom:"), mZoomSpin);
+
+	QPushButton* const MainWindowButton = new QPushButton(tr("Use View of Main Window"), this);
+	connect(MainWindowButton, &QPushButton::clicked, this, &lcInstructionsDialog::UseMainWindowView);
+	Form->addRow(MainWindowButton);
+
+	mResetViewButton = new QPushButton(tr("Use View of Earlier Steps"), this);
+	mResetViewButton->setObjectName("ResetView");
+	connect(mResetViewButton, &QPushButton::clicked, this, &lcInstructionsDialog::ResetView);
+	Form->addRow(mResetViewButton);
+
+	mThisStepOnlyCheck = new QCheckBox(tr("View for this step only"), this);
+	mThisStepOnlyCheck->setToolTip(tr("Otherwise the next steps have the same view, until one with a view of its own."));
+	mPageBreakCheck = new QCheckBox(tr("Start a new page"), this);
+	mPageBreakCheck->setObjectName("PageBreak");
+	mHiddenCheck = new QCheckBox(tr("Show with the next step"), this);
+	mHiddenCheck->setObjectName("Hidden");
+
+	for (QCheckBox* Check : { mThisStepOnlyCheck, mPageBreakCheck, mHiddenCheck })
+	{
+		Form->addRow(Check);
+		connect(Check, &QCheckBox::clicked, this, &lcInstructionsDialog::StepSettingsChanged);
+	}
+
+	mShowHiddenButton = new QPushButton(this);
+	mShowHiddenButton->setObjectName("ShowHidden");
+	connect(mShowHiddenButton, &QPushButton::clicked, this, &lcInstructionsDialog::ShowHiddenSteps);
+	Form->addRow(mShowHiddenButton);
+
+	Layout->addWidget(mStepGroup);
+}
+
+const lcInstructionsStep* lcInstructionsDialog::GetCurrentStep() const
+{
+	const std::vector<lcInstructionsPage>& Pages = mInstructions.GetPages();
+
+	if (mCurrentPage >= Pages.size() || mCurrentStep >= Pages[mCurrentPage].Steps.size())
+		return nullptr;
+
+	return &Pages[mCurrentPage].Steps[mCurrentStep];
+}
+
+// Makes the pages again, and stays at the page with this step.
+void lcInstructionsDialog::UpdateInstructions(const lcModel* Model, lcStep Step)
+{
+	const size_t OldPage = mCurrentPage;
+
+	mInstructions.Update();
+
+	const std::vector<lcInstructionsPage>& Pages = mInstructions.GetPages();
+
+	mCurrentPage = Model ? mInstructions.FindPage(Model, Step) : qMin(OldPage, Pages.empty() ? 0 : Pages.size() - 1);
+	mCurrentStep = 0;
+
+	if (Model && mCurrentPage < Pages.size())
+	{
+		const std::vector<lcInstructionsStep>& Steps = Pages[mCurrentPage].Steps;
+
+		while (mCurrentStep + 1 < Steps.size() && Steps[mCurrentStep].Step < Step)
+			mCurrentStep++;
+	}
+
+	{
+		const QSignalBlocker Blocker(mPageList);
+
+		while (mPageList->count() > static_cast<int>(Pages.size()))
+			delete mPageList->takeItem(mPageList->count() - 1);
+
+		while (mPageList->count() < static_cast<int>(Pages.size()))
+			mPageList->addItem(QString::number(mPageList->count() + 1));
+
+		mPageList->setCurrentRow(Pages.empty() ? -1 : static_cast<int>(mCurrentPage));
+	}
+
+	// Thumbnails of pages that are the same as before are used again.
+	std::map<QByteArray, QImage> Thumbnails;
+
+	for (size_t PageIndex = 0; PageIndex < Pages.size(); PageIndex++)
+	{
+		const QByteArray Key = mInstructions.GetPageKey(PageIndex);
+		const auto Thumbnail = mThumbnails.find(Key);
+		QListWidgetItem* const Item = mPageList->item(static_cast<int>(PageIndex));
+
+		if (Thumbnail != mThumbnails.end())
+		{
+			Item->setIcon(QPixmap::fromImage(Thumbnail->second));
+			Item->setData(Qt::UserRole, true);
+			Thumbnails.emplace(*Thumbnail);
+		}
+		else
+			Item->setData(Qt::UserRole, false);
+	}
+
+	mThumbnails = std::move(Thumbnails);
+
+	if (!mSlow)
+		mThumbnailTimer.start();
+
+	mPageTimer.start();
+	UpdateControls();
+	UpdateActions();
+}
+
+void lcInstructionsDialog::UpdateNextThumbnail()
+{
+	// The page comes first, and nothing is done in between if it's being changed.
+	if (mPageTimer.isActive() || mStartView)
+	{
+		mThumbnailTimer.start(50);
+		return;
+	}
+
+	mThumbnailTimer.setInterval(0);
+
+	for (int Row = 0; Row < mPageList->count(); Row++)
+	{
+		// Starts with the ones that are visible.
+		const int Index = (Row + qMax(mPageList->indexAt(QPoint(5, 5)).row(), 0)) % mPageList->count();
+		QListWidgetItem* const Item = mPageList->item(Index);
+
+		if (Item->data(Qt::UserRole).toBool())
+			continue;
+
+		QElapsedTimer Timer;
+		Timer.start();
+
+		const QSizeF PageSize = mInstructions.GetPageSize();
+		const double PixelRatio = devicePixelRatioF();
+		const lcResult<QImage> Rendered = mRenderer.RenderPage(Index, qMax(qRound(PageSize.scaled(lcInstructionsThumbnailSize, lcInstructionsThumbnailSize, Qt::KeepAspectRatio).width() * PixelRatio), 1));
+
+		// Models with very many pieces need too long for all pages, they only have numbers.
+		mSlow = !Rendered || Timer.elapsed() > lcInstructionsMaxThumbnailTime;
+
+		if (Rendered)
+		{
+			QImage Image = Rendered.value();
+
+			Image.setDevicePixelRatio(PixelRatio);
+			Item->setIcon(QPixmap::fromImage(Image));
+			mThumbnails[mInstructions.GetPageKey(Index)] = Image;
+		}
+
+		Item->setData(Qt::UserRole, true);
+
+		if (!mSlow)
+			mThumbnailTimer.start();
+
+		return;
+	}
+}
+
+void lcInstructionsDialog::UpdatePageImage()
+{
+	const std::vector<lcInstructionsPage>& Pages = mInstructions.GetPages();
+
+	if (mCurrentPage >= Pages.size())
+	{
+		mPageView->SetMessage(tr("The model has no pieces, so there are no pages."));
+		return;
+	}
+
+	const QSizeF PageSize = mInstructions.GetPageSize();
+	const lcResult<QImage> Image = mRenderer.RenderPage(mCurrentPage, mPageView->GetImageSize(PageSize).width());
+
+	if (!Image)
+	{
+		mPageView->SetMessage(Image.error());
+		return;
+	}
+
+	std::vector<QRectF> Steps;
+
+	for (const lcInstructionsStep& Step : Pages[mCurrentPage].Steps)
+		Steps.push_back(Step.Rect);
+
+	mPageView->SetPage(Image.value(), Steps, static_cast<int>(mCurrentStep), PageSize);
+}
+
+void lcInstructionsDialog::UpdateControls()
+{
+	const QScopedValueRollback<bool> Updating(mUpdating, true);
+	const lcInstructionsSettings& Settings = mInstructions.GetSettings();
+	const double Scale = mInches ? 1.0 / lcInstructionsMillimetersPerInch : 1.0;
+	const bool Landscape = Settings.Width > Settings.Height;
+	int PaperIndex = 0;
+
+	while (PaperIndex < static_cast<int>(gInstructionsPapers.size()))
+	{
+		const lcInstructionsPaper& Paper = gInstructionsPapers[PaperIndex];
+
+		if (qAbs(qMin(Settings.Width, Settings.Height) - Paper.Width) < 0.05f && qAbs(qMax(Settings.Width, Settings.Height) - Paper.Height) < 0.05f)
+			break;
+
+		PaperIndex++;
+	}
+
+	mSizeCombo->setCurrentIndex(PaperIndex);
+	mOrientationCombo->setCurrentIndex(Landscape ? 1 : 0);
+	mWidthSpin->setValue(Settings.Width * Scale);
+	mHeightSpin->setValue(Settings.Height * Scale);
+	mMarginSpins[0]->setValue(Settings.MarginLeft * Scale);
+	mMarginSpins[1]->setValue(Settings.MarginTop * Scale);
+	mMarginSpins[2]->setValue(Settings.MarginRight * Scale);
+	mMarginSpins[3]->setValue(Settings.MarginBottom * Scale);
+	mRowsSpin->setValue(Settings.Rows);
+	mColumnsSpin->setValue(Settings.Columns);
+	mDirectionCombo->setCurrentIndex(Settings.Vertical ? 1 : 0);
+	mStepNumberCheck->setChecked(Settings.StepNumber);
+	mPartsListCheck->setChecked(Settings.PartsList);
+	mBillOfMaterialsCheck->setChecked(Settings.BillOfMaterials);
+	mHighlightCheck->setChecked(Settings.Highlight);
+
+	const lcInstructionsStep* const Step = GetCurrentStep();
+
+	mStepGroup->setEnabled(Step != nullptr);
+
+	if (!Step)
+	{
+		mStepGroup->setTitle(tr("No step"));
+		mShowHiddenButton->hide();
+		return;
+	}
+
+	const lcInstructionsModelData& Data = Step->Model->GetInstructionsData();
+	const lcInstructionsStepData StepData = Data.GetStep(Step->Step);
+	int HiddenCount = 0;
+
+	for (auto StepIt = Data.GetSteps().lower_bound(Step->FirstStep); StepIt != Data.GetSteps().end() && StepIt->first <= Step->Step; ++StepIt)
+		HiddenCount += StepIt->second.Hidden ? 1 : 0;
+
+	mStepGroup->setTitle(tr("Step %1 of %2").arg(QString::number(Step->Step), Step->Model->GetFileName()));
+	mLatitudeSpin->setValue(Step->View.Latitude);
+	mLongitudeSpin->setValue(Step->View.Longitude);
+	mRollSpin->setValue(Step->View.Roll);
+	mZoomSpin->setValue(Step->View.Zoom * 100.0);
+	mThisStepOnlyCheck->setChecked(StepData.View && StepData.View->ThisStepOnly);
+	mResetViewButton->setEnabled(StepData.View.has_value());
+	mPageBreakCheck->setChecked(StepData.PageBreak);
+	mHiddenCheck->setChecked(StepData.Hidden);
+	mShowHiddenButton->setVisible(HiddenCount > 0);
+	mShowHiddenButton->setText(tr("Show %n Hidden Step(s)", "", HiddenCount));
+}
+
+void lcInstructionsDialog::UpdateActions()
+{
+	const bool HasPages = !mInstructions.GetPages().empty();
+
+	mUndoAction->setEnabled(!mUndoModels.empty());
+	mRedoAction->setEnabled(!mRedoModels.empty());
+	mPdfAction->setEnabled(HasPages);
+	mImagesAction->setEnabled(HasPages);
+	mPrintAction->setEnabled(HasPages);
+}
+
+void lcInstructionsDialog::SetCurrentPage(int Page)
+{
+	mPageList->setCurrentRow(Page);
+}
+
+void lcInstructionsDialog::CurrentPageChanged(int Page)
+{
+	if (Page < 0)
+		return;
+
+	FinishZoom();
+
+	mCurrentPage = Page;
+	mCurrentStep = 0;
+	mPageTimer.start();
+	UpdateControls();
+}
+
+void lcInstructionsDialog::StepClicked(int StepIndex)
+{
+	if (static_cast<size_t>(StepIndex) == mCurrentStep)
+		return;
+
+	FinishZoom();
+
+	mCurrentStep = StepIndex;
+	mPageTimer.start();
+	UpdateControls();
+}
+
+void lcInstructionsDialog::ChangeData(lcModel* Model, const lcInstructionsModelData& Data, const QString& Description)
+{
+	if (Data == Model->GetInstructionsData())
+		return;
+
+	Model->SetInstructionsDataAction(Data, Description);
+	mUndoModels.push_back(Model);
+	mRedoModels.clear();
+}
+
+void lcInstructionsDialog::ChangeStep(const std::function<void(lcInstructionsStepData&)>& Change, const QString& Description)
+{
+	const lcInstructionsStep* const Step = GetCurrentStep();
+
+	if (!Step)
+		return;
+
+	lcModel* const Model = Step->Model;
+	const lcStep StepNumber = Step->Step;
+	lcInstructionsModelData Data = Model->GetInstructionsData();
+	lcInstructionsStepData StepData = Data.GetStep(StepNumber);
+
+	Change(StepData);
+	Data.SetStep(StepNumber, StepData);
+	ChangeData(Model, Data, Description);
+	UpdateInstructions(Model, StepNumber);
+}
+
+void lcInstructionsDialog::ChangeView(const lcInstructionsStepData::lcStepView& View, const QString& Description)
+{
+	ChangeStep([&View](lcInstructionsStepData& Data)
+	{
+		Data.View = View;
+	}, Description);
+}
+
+void lcInstructionsDialog::PageSizeChanged()
+{
+	const int PaperIndex = mSizeCombo->currentIndex();
+
+	if (PaperIndex < static_cast<int>(gInstructionsPapers.size()))
+	{
+		const lcInstructionsPaper& Paper = gInstructionsPapers[PaperIndex];
+		const bool Landscape = mOrientationCombo->currentIndex() == 1;
+		const double Scale = mInches ? 1.0 / lcInstructionsMillimetersPerInch : 1.0;
+		const QScopedValueRollback<bool> Updating(mUpdating, true);
+
+		mWidthSpin->setValue((Landscape ? Paper.Height : Paper.Width) * Scale);
+		mHeightSpin->setValue((Landscape ? Paper.Width : Paper.Height) * Scale);
+	}
+	else if ((mWidthSpin->value() > mHeightSpin->value()) != (mOrientationCombo->currentIndex() == 1))
+	{
+		const QScopedValueRollback<bool> Updating(mUpdating, true);
+		const double Width = mWidthSpin->value();
+
+		mWidthSpin->setValue(mHeightSpin->value());
+		mHeightSpin->setValue(Width);
+	}
+
+	PageSettingsChanged();
+}
+
+void lcInstructionsDialog::PageSettingsChanged()
+{
+	if (mUpdating)
+		return;
+
+	FinishZoom();
+
+	lcModel* const Model = mProject->GetMainModel();
+	lcInstructionsModelData Data = Model->GetInstructionsData();
+	const lcInstructionsSettings Old = Data.mSettings;
+	const double Scale = mInches ? lcInstructionsMillimetersPerInch : 1.0;
+	const auto SetLength = [Scale](float& Value, const QDoubleSpinBox* Spin)
+	{
+		// The control has fewer digits, which is not a change.
+		if (qAbs(Value / Scale - Spin->value()) > std::pow(0.1, Spin->decimals()) * 0.51)
+			Value = static_cast<float>(Spin->value() * Scale);
+	};
+
+	SetLength(Data.mSettings.Width, mWidthSpin);
+	SetLength(Data.mSettings.Height, mHeightSpin);
+
+	// The size of a paper isn't a whole number of the digits that are shown.
+	for (const lcInstructionsPaper& Paper : gInstructionsPapers)
+	{
+		if (qAbs(Data.mSettings.Width - Paper.Width) < 0.02f && qAbs(Data.mSettings.Height - Paper.Height) < 0.02f)
+			std::tie(Data.mSettings.Width, Data.mSettings.Height) = std::make_pair(Paper.Width, Paper.Height);
+		else if (qAbs(Data.mSettings.Width - Paper.Height) < 0.02f && qAbs(Data.mSettings.Height - Paper.Width) < 0.02f)
+			std::tie(Data.mSettings.Width, Data.mSettings.Height) = std::make_pair(Paper.Height, Paper.Width);
+	}
+
+	SetLength(Data.mSettings.MarginLeft, mMarginSpins[0]);
+	SetLength(Data.mSettings.MarginTop, mMarginSpins[1]);
+	SetLength(Data.mSettings.MarginRight, mMarginSpins[2]);
+	SetLength(Data.mSettings.MarginBottom, mMarginSpins[3]);
+	Data.mSettings.Rows = mRowsSpin->value();
+	Data.mSettings.Columns = mColumnsSpin->value();
+	Data.mSettings.Vertical = mDirectionCombo->currentIndex() == 1;
+	Data.mSettings.StepNumber = mStepNumberCheck->isChecked();
+	Data.mSettings.PartsList = mPartsListCheck->isChecked();
+	Data.mSettings.BillOfMaterials = mBillOfMaterialsCheck->isChecked();
+	Data.mSettings.Highlight = mHighlightCheck->isChecked();
+
+	const QString Error = Data.mSettings.GetError();
+
+	if (!Error.isEmpty())
+	{
+		statusBar()->showMessage(Error, 10000);
+		QApplication::beep();
+		UpdateControls();
+		return;
+	}
+
+	if (Data.mSettings == Old)
+	{
+		UpdateControls();
+		return;
+	}
+
+	ChangeData(Model, Data, tr("Instructions Page Setup"));
+
+	if (const lcInstructionsStep* const Step = GetCurrentStep())
+		UpdateInstructions(Step->Model, Step->Step);
+	else
+		UpdateInstructions(nullptr, 1);
+}
+
+void lcInstructionsDialog::StepSettingsChanged()
+{
+	const lcInstructionsStep* const Step = GetCurrentStep();
+
+	if (mUpdating || !Step)
+		return;
+
+	FinishZoom();
+
+	lcInstructionsStepData::lcStepView View = Step->View;
+	bool ViewChanged = false;
+	const auto SetNumber = [&ViewChanged](float& Value, const QDoubleSpinBox* Spin, float Scale)
+	{
+		if (qAbs(Value * Scale - Spin->value()) < 0.051)
+			return;
+
+		Value = static_cast<float>(Spin->value()) / Scale;
+		ViewChanged = true;
+	};
+
+	SetNumber(View.Latitude, mLatitudeSpin, 1.0f);
+	SetNumber(View.Longitude, mLongitudeSpin, 1.0f);
+	SetNumber(View.Roll, mRollSpin, 1.0f);
+	SetNumber(View.Zoom, mZoomSpin, 100.0f);
+
+	const bool ThisStepOnly = mThisStepOnlyCheck->isChecked();
+	const bool PageBreak = mPageBreakCheck->isChecked();
+	const bool Hidden = mHiddenCheck->isChecked();
+
+	ChangeStep([&](lcInstructionsStepData& Data)
+	{
+		if (ViewChanged || ThisStepOnly || Data.View)
+		{
+			Data.View = View;
+			Data.View->ThisStepOnly = ThisStepOnly;
+		}
+
+		Data.PageBreak = PageBreak;
+		Data.Hidden = Hidden;
+	}, ViewChanged ? tr("Instructions View") : tr("Instructions Step"));
+}
+
+void lcInstructionsDialog::UseMainWindowView()
+{
+	const lcInstructionsStep* const Step = GetCurrentStep();
+	const lcView* const ActiveView = gMainWindow ? gMainWindow->GetActiveView() : nullptr;
+
+	if (!Step || !ActiveView)
+		return;
+
+	FinishZoom();
+
+	const lcVector3 Front = lcNormalize(ActiveView->GetWorldCameraDirection() * -1.0f);
+	lcInstructionsStepData::lcStepView View = Step->View;
+
+	View.Latitude = asinf(qBound(-1.0f, Front.z, 1.0f)) * LC_RTOD;
+	View.Roll = 0.0f;
+
+	// From straight above there is no direction, it's in the way up.
+	if (qAbs(Front.z) < 0.9999f)
+		View.Longitude = atan2f(Front.x, -Front.y) * LC_RTOD;
+
+	ChangeView(View, tr("Instructions View"));
+}
+
+void lcInstructionsDialog::ResetView()
+{
+	FinishZoom();
+
+	ChangeStep([](lcInstructionsStepData& Data)
+	{
+		Data.View.reset();
+	}, tr("Instructions View"));
+}
+
+void lcInstructionsDialog::ShowHiddenSteps()
+{
+	const lcInstructionsStep* const Step = GetCurrentStep();
+
+	if (!Step)
+		return;
+
+	FinishZoom();
+
+	lcModel* const Model = Step->Model;
+	const lcStep FirstStep = Step->FirstStep;
+	lcInstructionsModelData Data = Model->GetInstructionsData();
+
+	for (const auto& [HiddenStep, HiddenData] : Model->GetInstructionsData().GetSteps())
+	{
+		if (HiddenStep < FirstStep || HiddenStep > Step->Step || !HiddenData.Hidden)
+			continue;
+
+		lcInstructionsStepData StepData = HiddenData;
+
+		StepData.Hidden = false;
+		Data.SetStep(HiddenStep, StepData);
+	}
+
+	ChangeData(Model, Data, tr("Instructions Step"));
+	UpdateInstructions(Model, FirstStep);
+}
+
+void lcInstructionsDialog::PageTurned(const QPoint& Distance, bool Finished)
+{
+	const lcInstructionsStep* const Step = GetCurrentStep();
+
+	if (!Step)
+		return;
+
+	if (!mStartView || mZoomTimer.isActive())
+	{
+		FinishZoom();
+		mStartView = GetCurrentStep()->View;
+	}
+
+	lcInstructionsStepData::lcStepView View = *mStartView;
+
+	View.Latitude = qBound(-lcInstructionsMaxLatitude, View.Latitude + Distance.y() * 0.5f, lcInstructionsMaxLatitude);
+	View.Longitude = std::remainder(View.Longitude - Distance.x() * 0.5f, 360.0f);
+
+	if (Finished)
+	{
+		mStartView.reset();
+		ChangeView(View, tr("Instructions View"));
+		return;
+	}
+
+	mInstructions.SetStepView(mCurrentPage, mCurrentStep, View);
+	mPageTimer.start();
+	UpdateControls();
+}
+
+void lcInstructionsDialog::PageZoomed(int Delta)
+{
+	const lcInstructionsStep* const Step = GetCurrentStep();
+
+	if (!Step)
+		return;
+
+	if (!mStartView)
+		mStartView = Step->View;
+
+	lcInstructionsStepData::lcStepView View = Step->View;
+
+	View.Zoom = qBound(lcInstructionsMinZoom, View.Zoom * std::pow(1.1f, Delta / 120.0f), lcInstructionsMaxZoom);
+
+	mInstructions.SetStepView(mCurrentPage, mCurrentStep, View);
+	mPageTimer.start();
+	mZoomTimer.start();
+	UpdateControls();
+}
+
+// All turns of the wheel that follow each other are one change.
+void lcInstructionsDialog::FinishZoom()
+{
+	const lcInstructionsStep* const Step = GetCurrentStep();
+
+	mZoomTimer.stop();
+
+	if (!mStartView || !Step)
+		return;
+
+	const lcInstructionsStepData::lcStepView View = Step->View;
+
+	mStartView.reset();
+	ChangeView(View, tr("Instructions View"));
+}
+
+void lcInstructionsDialog::Undo()
+{
+	FinishZoom();
+
+	if (mUndoModels.empty())
+		return;
+
+	lcModel* const Model = mUndoModels.back();
+	const lcInstructionsStep* const Step = GetCurrentStep();
+	const lcStep StepNumber = Step && Step->Model == Model ? Step->Step : 1;
+	const lcModel* const StepModel = Step ? Step->Model : nullptr;
+
+	mUndoModels.pop_back();
+	mRedoModels.push_back(Model);
+	Model->UndoAction();
+	UpdateInstructions(StepModel, StepModel == Model ? StepNumber : Step ? Step->Step : 1);
+}
+
+void lcInstructionsDialog::Redo()
+{
+	FinishZoom();
+
+	if (mRedoModels.empty())
+		return;
+
+	lcModel* const Model = mRedoModels.back();
+	const lcInstructionsStep* const Step = GetCurrentStep();
+	const lcModel* const StepModel = Step ? Step->Model : nullptr;
+	const lcStep StepNumber = Step ? Step->Step : 1;
+
+	mRedoModels.pop_back();
+	mUndoModels.push_back(Model);
+	Model->RedoAction();
+	UpdateInstructions(StepModel, StepNumber);
+}
+
+void lcInstructionsDialog::ShowResult(const lcResult<void>& Result, const QString& Title)
+{
+	if (!Result)
+		QMessageBox::warning(this, Title, Result.error());
+}
+
+bool lcInstructionsDialog::GetExportOptions(const QString& Title, lcInstructionsExportOptions& Options)
+{
+	const int PageCount = static_cast<int>(mInstructions.GetPages().size());
+	QDialog Dialog(this);
+	QFormLayout* const Form = new QFormLayout(&Dialog);
+	QSpinBox* const FromSpin = new QSpinBox(&Dialog);
+	QSpinBox* const ToSpin = new QSpinBox(&Dialog);
+	QSpinBox* const DpiSpin = new QSpinBox(&Dialog);
+	QDialogButtonBox* const Buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &Dialog);
+
+	Dialog.setWindowTitle(Title);
+	FromSpin->setRange(1, PageCount);
+	ToSpin->setRange(1, PageCount);
+	ToSpin->setValue(PageCount);
+	DpiSpin->setRange(lcInstructionsMinDpi, lcInstructionsMaxDpi);
+	DpiSpin->setValue(Options.Dpi);
+	DpiSpin->setSingleStep(50);
+	DpiSpin->setSuffix(tr(" dpi"));
+
+	Form->addRow(tr("First page:"), FromSpin);
+	Form->addRow(tr("Last page:"), ToSpin);
+	Form->addRow(tr("Resolution of the pictures:"), DpiSpin);
+	Form->addRow(Buttons);
+
+	connect(FromSpin, qOverload<int>(&QSpinBox::valueChanged), ToSpin, &QSpinBox::setMinimum);
+	connect(Buttons, &QDialogButtonBox::accepted, &Dialog, &QDialog::accept);
+	connect(Buttons, &QDialogButtonBox::rejected, &Dialog, &QDialog::reject);
+
+	if (Dialog.exec() != QDialog::Accepted)
+		return false;
+
+	Options.FirstPage = FromSpin->value();
+	Options.LastPage = ToSpin->value();
+	Options.Dpi = DpiSpin->value();
+
+	return true;
+}
+
+QString lcInstructionsDialog::GetExportFileName(const QString& Suffix) const
+{
+	const QString FileName = mProject->GetFileName();
+
+	if (FileName.isEmpty())
+		return tr("Instructions") + Suffix;
+
+	const QFileInfo Info(FileName);
+
+	return Info.dir().filePath(Info.completeBaseName() + Suffix);
+}
+
+void lcInstructionsDialog::ExportPdf()
+{
+	FinishZoom();
+
+	lcInstructionsExportOptions Options;
+
+	if (!GetExportOptions(tr("Export PDF"), Options))
+		return;
+
+	QString FileName = QFileDialog::getSaveFileName(this, tr("Export PDF"), GetExportFileName(".pdf"), tr("PDF Files (*.pdf)"));
+
+	if (FileName.isEmpty())
+		return;
+
+	Options.Overwrite = true;
+
+	// The dialog didn't ask if this file can be replaced.
+	if (QFileInfo(FileName).suffix().isEmpty())
+	{
+		FileName += QLatin1String(".pdf");
+		Options.Overwrite = !QFile::exists(FileName);
+	}
+
+	bool Canceled = false;
+	lcResult<void> Result;
+
+	{
+		lcInstructionsProgress Progress(this, tr("Export PDF"));
+
+		Options.Progress = [&Progress, &Canceled](int Page, int Count)
+		{
+			Canceled = !Progress(Page, Count);
+
+			return !Canceled;
+		};
+
+		Result = mRenderer.ExportPdf(FileName, Options);
+	}
+
+	if (!Canceled)
+		ShowResult(Result, tr("Export PDF"));
+}
+
+void lcInstructionsDialog::ExportImages()
+{
+	FinishZoom();
+
+	lcInstructionsExportOptions Options;
+
+	Options.Dpi = 150;
+
+	if (!GetExportOptions(tr("Export Images"), Options))
+		return;
+
+	QString FileName = QFileDialog::getSaveFileName(this, tr("Export Images"), GetExportFileName(".png"), tr("PNG Files (*.png)"), nullptr, QFileDialog::DontConfirmOverwrite);
+
+	if (FileName.isEmpty())
+		return;
+
+	if (QFileInfo(FileName).suffix().isEmpty())
+		FileName += QLatin1String(".png");
+
+	QStringList Existing;
+
+	for (const QString& PageFileName : lcInstructionsRenderer::GetPngFileNames(FileName, Options.FirstPage, Options.LastPage))
+		if (QFile::exists(PageFileName))
+			Existing.append(QFileInfo(PageFileName).fileName());
+
+	if (!Existing.isEmpty())
+	{
+		const QString Text = tr("%n file(s) already exist, the first one is '%1'. Do you want to replace them?", "", static_cast<int>(Existing.size())).arg(Existing.front());
+
+		if (QMessageBox::question(this, tr("Export Images"), Text) != QMessageBox::Yes)
+			return;
+
+		Options.Overwrite = true;
+	}
+
+	bool Canceled = false;
+	QString Error;
+
+	{
+		lcInstructionsProgress Progress(this, tr("Export Images"));
+
+		Options.Progress = [&Progress, &Canceled](int Page, int Count)
+		{
+			Canceled = !Progress(Page, Count);
+
+			return !Canceled;
+		};
+
+		if (const lcResult<QStringList> Result = mRenderer.ExportPng(FileName, Options); !Result)
+			Error = Result.error();
+	}
+
+	if (!Canceled && !Error.isEmpty())
+		QMessageBox::warning(this, tr("Export Images"), Error);
 }
 
 void lcInstructionsDialog::ShowPrintDialog()
 {
 #ifndef QT_NO_PRINTER
-	int PageCount = static_cast<int>(mInstructions->mPages.size());
+	FinishZoom();
 
 	QPrinter Printer(QPrinter::HighResolution);
-	Printer.setFromTo(1, PageCount + 1);
+
+	mRenderer.SetupPrinter(Printer);
 
 	QPrintDialog PrintDialog(&Printer, this);
 
-	if (PrintDialog.exec() == QDialog::Accepted)
-		Print(&Printer);
-#endif
-}
+	PrintDialog.setOption(QAbstractPrintDialog::PrintPageRange);
+	PrintDialog.setMinMax(1, static_cast<int>(mInstructions.GetPages().size()));
 
-void lcInstructionsDialog::Print(QPrinter* Printer)
-{
-#ifndef QT_NO_PRINTER
-	int DocCopies;
-	int PageCopies;
-
-	const int PageCount = static_cast<int>(mInstructions->mPages.size());
-
-	if (Printer->collateCopies())
-	{
-		DocCopies = 1;
-		PageCopies = Printer->supportsMultipleCopies() ? 1 : Printer->copyCount();
-	}
-	else
-	{
-		DocCopies = Printer->supportsMultipleCopies() ? 1 : Printer->copyCount();
-		PageCopies = 1;
-	}
-
-	int FromPage = Printer->fromPage();
-	int ToPage = Printer->toPage();
-	bool Ascending = true;
-
-	if (FromPage == 0 && ToPage == 0)
-	{
-		FromPage = 1;
-		ToPage = PageCount;
-	}
-
-	FromPage = qMax(1, FromPage);
-	ToPage = qMin(PageCount, ToPage);
-
-	if (ToPage < FromPage)
+	if (PrintDialog.exec() != QDialog::Accepted)
 		return;
 
-	if (Printer->pageOrder() == QPrinter::LastPageFirst)
+	lcResult<void> Result;
+
 	{
-		std::swap(FromPage, ToPage);
-		Ascending = false;
+		lcInstructionsProgress Progress(this, tr("Print"));
+
+		Result = mRenderer.Print(&Printer, lcInstructionsPrintDpi, Progress, false);
 	}
 
-	QGraphicsScene* Scene = new QGraphicsScene();
-	QPainter Painter(Printer);
-	bool FirstPage = true;
-
-	for (int DocCopy = 0; DocCopy < DocCopies; DocCopy++)
-	{
-		int Page = FromPage;
-
-		for (;;)
-		{
-			for (int PageCopy = 0; PageCopy < PageCopies; PageCopy++)
-			{
-				if (Printer->printerState() == QPrinter::Aborted || Printer->printerState() == QPrinter::Error)
-				{
-					delete Scene;
-
-					return;
-				}
-
-				if (!FirstPage)
-					Printer->newPage();
-				else
-					FirstPage = false;
-
-				const lcInstructionsPage* InstructionsPage = &mInstructions->mPages[Page - 1];
-				lcUpdateInstructionsPageScene(mInstructions, InstructionsPage, Scene);
-
-				Scene->render(&Painter);
-			}
-
-			if (Page == ToPage)
-				break;
-
-			if (Ascending)
-				Page++;
-			else
-				Page--;
-		}
-	}
-
-	delete Scene;
+	ShowResult(Result, tr("Print"));
 #endif
-}
-
-void lcInstructionsDialog::UpdatePageSettings()
-{
-	lcInstructionsPageSettings PageSettings;
-
-	PageSettings.Rows = mRowsSpinBox->value();
-	PageSettings.Columns = mColumnsSpinBox->value();
-
-	if (mHorizontalPageAction->isChecked())
-		PageSettings.Direction = lcInstructionsDirection::Horizontal;
-	else
-		PageSettings.Direction = lcInstructionsDirection::Vertical;
-
-	mInstructions->SetDefaultPageSettings(PageSettings);
-//	lcInstructionsPage* Page = &mInstructions.mPages[mThumbnailsWidget->currentIndex().row()];
-
-	mPageListWidget->mThumbnailsWidget->clear();
-	for (size_t PageNumber = 0; PageNumber < mInstructions->mPages.size(); PageNumber++)
-		mPageListWidget->mThumbnailsWidget->addItem(tr("Page %1").arg(lcFormatIntegerLocalized(PageNumber + 1, locale())));
-
-//	mThumbnailsWidget->setCurrentRow(0);
-
-//	mPageWidget->SetCurrentPage(Page);
-}
-
-void lcInstructionsDialog::CurrentThumbnailChanged(int Index)
-{
-	if (Index < 0 || Index >= static_cast<int>(mInstructions->mPages.size()))
-	{
-		mPageWidget->SetCurrentPage(nullptr);
-		return;
-	}
-
-	const lcInstructionsPage* Page = &mInstructions->mPages[Index];
-//	const lcInstructionsPageSettings& PageSettings = Page->Settings;
-	const lcInstructionsPageSettings& PageSettings = mInstructions->mPageSettings;
-
-	mPageWidget->SetCurrentPage(Page);
-
-	if (PageSettings.Direction == lcInstructionsDirection::Horizontal)
-	{
-		mHorizontalPageAction->blockSignals(true);
-		mHorizontalPageAction->setChecked(true);
-		mHorizontalPageAction->blockSignals(false);
-	}
-	else
-	{
-		mVerticalPageAction->blockSignals(true);
-		mVerticalPageAction->setChecked(true);
-		mVerticalPageAction->blockSignals(false);
-	}
-
-	mRowsSpinBox->blockSignals(true);
-	mRowsSpinBox->setValue(PageSettings.Rows);
-	mRowsSpinBox->blockSignals(false);
-
-	mColumnsSpinBox->blockSignals(true);
-	mColumnsSpinBox->setValue(PageSettings.Columns);
-	mColumnsSpinBox->blockSignals(false);
 }

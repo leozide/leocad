@@ -1,0 +1,27 @@
+#pragma once
+
+#include "lc_instructions_test.h"
+
+// Integration tests for the contents of the pages of the building instructions, their files and their window, run by the model instance test executable.
+class lcInstructionsPagesTests : public lcInstructionsTests
+{
+	Q_OBJECT
+
+private slots:
+	void PagesHiddenSteps();
+	void PagesSubmodels();
+	void PagesOfManyParts();
+	void PagesStayInMargins_data();
+	void PagesStayInMargins();
+	void PagesShowAllOfTheModel();
+	void PagesDontChange();
+	void PagesOutlineNewPieces();
+	void PagesExportPdf();
+	void PagesExportImages();
+	void PagesExportCanceled();
+	void PagesPdfTools();
+	void PagesPreviewCanceled();
+	void PagesWindowControls();
+	void PagesWindowMouse();
+	void PagesWindowEmptyModel();
+};

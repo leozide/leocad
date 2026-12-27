@@ -1210,7 +1210,12 @@ void lcView::OnDraw()
 	mScene->SetDrawInsertPreview(DrawInsertPreview);
 	mScene->SetProblems(DrawInterface && gMainWindow ? gMainWindow->GetProblems(mModel) : nullptr);
 	
-	mModel->GetScene(mScene.get(), mCamera, mRenderOptions.HighlightNewParts.value_or(Preferences.mHighlightNewParts), mRenderOptions.FadeSteps.value_or(Preferences.mFadeSteps) && mViewType == lcViewType::View);
+	lcRenderOptions SceneOptions = mRenderOptions;
+
+	SceneOptions.HighlightNewParts = mRenderOptions.HighlightNewParts.value_or(Preferences.mHighlightNewParts);
+	SceneOptions.FadeSteps = mRenderOptions.FadeSteps.value_or(Preferences.mFadeSteps) && mViewType == lcViewType::View;
+
+	mModel->GetScene(mScene.get(), mCamera, SceneOptions);
 
 	mScene->End();
 
@@ -1277,7 +1282,11 @@ void lcView::OnDraw()
 			bool OutlineMasksReady = false;
 
 			mScene->SetHighlightRenderMode(OutlineEnabled ? lcHighlightRenderMode::Outline : lcHighlightRenderMode::Tint);
-			mScene->Draw(mContext, [this, OutlineEnabled, DrawInterface, &OutlineMasksReady]()
+
+			if (mRenderOptions.HighlightMask)
+				mScene->DrawVisibleHighlightMask(mContext);
+			else
+				mScene->Draw(mContext, [this, OutlineEnabled, DrawInterface, &OutlineMasksReady]()
 			{
 				if (OutlineEnabled)
 					OutlineMasksReady = GenerateOutlineMasks();

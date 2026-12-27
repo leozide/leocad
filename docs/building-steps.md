@@ -59,3 +59,8 @@ these lines, but nothing uses or sets them yet**: the pages of the instructions 
   - `PAGE_BREAK` starts a new page with this step. `HIDDEN` leaves the step out, its pieces appear with the next one that is shown.
 - The numbers move along when steps are inserted or removed. If a step is removed, its view goes to the next step that needs it. Suggested steps replace the data of the old ones. All of this can be undone.
 - Sizes from 20 to 2000 mm, up to 10 rows and columns, a zoom from 0.05 to 20, latitudes up to 90 and other angles up to 360 degrees. Numbers outside of these limits and unknown words are ignored, and not saved again.
+
+## Where the instruction data is used
+
+The Instructions window, *File > Print...* and the tools for AI assistants use these lines, and the window and the tools can change them. See [instructions.md](instructions.md), also for lines of later versions and for
+the data of steps that a model doesn't have any more.

@@ -8,6 +8,7 @@ struct lcRenderOptions
 	std::optional<lcShadingMode> ShadingMode;
 	std::optional<bool> DrawEdgeLines;
 	std::optional<bool> HighlightNewParts;
+	lcStep HighlightFirstStep = LC_STEP_MAX; // Pieces since this step are new too.
 	std::optional<bool> FadeSteps;
 	std::optional<float> LineWidth;
 	std::optional<bool> DrawConditionalLines;
@@ -15,4 +16,7 @@ struct lcRenderOptions
 
 	// Lets images of large models use simplified geometry like the window does. Other ones have all details.
 	bool Simplify = false;
+
+	bool ShowSelectedPieces = true; // Even if they are hidden or not there yet.
+	bool HighlightMask = false; // Draws only what can be seen of the new pieces, in blue, and everything else in black.
 };

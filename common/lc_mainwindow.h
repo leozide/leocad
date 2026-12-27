@@ -321,6 +321,7 @@ protected slots:
 	void EnableWindowFlags(bool);
 
 protected:
+	void PrintInstructions(QPrinter* Printer, int MaxDpi, bool Preview);
 	void closeEvent(QCloseEvent *event) override;
 	void dragEnterEvent(QDragEnterEvent* Event) override;
 	void dropEvent(QDropEvent* Event) override;

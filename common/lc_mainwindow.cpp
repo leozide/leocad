@@ -19,6 +19,7 @@
 #include "lc_htmldialog.h"
 #include "lc_renderdialog.h"
 #include "lc_instructionsdialog.h"
+#include "lc_instructionsrenderer.h"
 #include "lc_imagedialog.h"
 #include "lc_profile.h"
 #include "lc_view.h"
@@ -1503,130 +1504,27 @@ void lcMainWindow::ProjectFileChanged(const QString& Path)
 
 void lcMainWindow::Print(QPrinter* Printer)
 {
+	PrintInstructions(Printer, lcInstructionsPrintDpi, false);
+}
+
+void lcMainWindow::PrintInstructions(QPrinter* Printer, int MaxDpi, bool Preview)
+{
 #ifndef QT_NO_PRINTER
-	lcGetActiveProject()->GetMainModel()->WaitForAssets();
+	const lcInstructions Instructions(lcGetActiveProject());
+	lcInstructionsRenderer Renderer(Instructions);
+	lcResult<void> Result;
 
-	int DocCopies;
-	int PageCopies;
-
-	lcInstructions* Instructions = lcGetActiveProject()->GetInstructions();
-	const int PageCount = static_cast<int>(Instructions->mPages.size());
-
-	if (Printer->collateCopies())
 	{
-		DocCopies = 1;
-		PageCopies = Printer->supportsMultipleCopies() ? 1 : Printer->copyCount();
-	}
-	else
-	{
-		DocCopies = Printer->supportsMultipleCopies() ? 1 : Printer->copyCount();
-		PageCopies = 1;
+		lcInstructionsProgress Progress(this, tr("Print"));
+
+		Result = Renderer.Print(Printer, MaxDpi, Progress, Preview);
 	}
 
-	int FromPage = Printer->fromPage();
-	int ToPage = Printer->toPage();
-	bool Ascending = true;
-
-	if (FromPage == 0 && ToPage == 0)
-	{
-		FromPage = 1;
-		ToPage = PageCount;
-	}
-
-	FromPage = qMax(1, FromPage);
-	ToPage = qMin(PageCount, ToPage);
-
-	if (ToPage < FromPage)
-		return;
-
-	if (Printer->pageOrder() == QPrinter::LastPageFirst)
-	{
-		int Tmp = FromPage;
-		FromPage = ToPage;
-		ToPage = Tmp;
-		Ascending = false;
-	}
-
-	QRect PageRect = Printer->pageLayout().paintRectPixels(Printer->resolution());
-	const int Resolution = Printer->resolution();
-	const int Margin = Resolution / 2; // todo: user setting
-	QRect MarginRect = QRect(PageRect.left() + Margin, PageRect.top() + Margin, PageRect.width() - Margin * 2, PageRect.height() - Margin * 2);
-
-	QPainter Painter(Printer);
-	bool FirstPage = true;
-	// TODO: option to print background
-
-	for (int DocCopy = 0; DocCopy < DocCopies; DocCopy++)
-	{
-		int Page = FromPage;
-
-		for (;;)
-		{
-			for (int PageCopy = 0; PageCopy < PageCopies; PageCopy++)
-			{
-				if (Printer->printerState() == QPrinter::Aborted || Printer->printerState() == QPrinter::Error)
-					return;
-
-				if (!FirstPage)
-					Printer->newPage();
-				else
-					FirstPage = false;
-
-				int StepWidth = MarginRect.width();
-				int StepHeight = MarginRect.height();
-
-				const lcInstructionsPage& PageLayout = Instructions->mPages[Page - 1];
-				lcModel* Model = PageLayout.Steps[0].Model;
-				lcStep Step = PageLayout.Steps[0].Step;
-				QImage Image = Model->GetStepImage(false, StepWidth, StepHeight, Step);
-
-				if (Image.isNull())
-				{
-					Printer->abort();
-					return;
-				}
-
-				Painter.drawImage(MarginRect.left(), MarginRect.top(), Image);
-
-				// TODO: add print options somewhere but Qt doesn't allow changes to the page setup dialog
-//				DWORD dwPrint = theApp.GetProfileInt("Settings","Print", PRINT_NUMBERS|PRINT_BORDER);
-
-//				if (print text)
-				{
-					QFont Font("Helvetica", 96);
-					Painter.setFont(Font);
-
-					QFontMetrics FontMetrics(Font);
-
-					int TextMargin = Resolution / 2;
-					QRect TextRect = QRect(MarginRect.left() + TextMargin, MarginRect.top() + TextMargin, MarginRect.width() - TextMargin * 2, MarginRect.height() - TextMargin * 2);
-
-					Painter.drawText(TextRect, Qt::AlignTop | Qt::AlignLeft, QString::number(Step));
-				}
-/*
-//				if (print border)
-				{
-					QPen BlackPen(Qt::black, 2);
-					Painter.setPen(BlackPen);
-
-					Painter.drawLine(MarginRect.left(), MarginRect.top(), MarginRect.right(), MarginRect.top());
-					Painter.drawLine(MarginRect.left(), MarginRect.bottom(), MarginRect.right(), MarginRect.bottom());
-					Painter.drawLine(MarginRect.left(), MarginRect.top(), MarginRect.left(), MarginRect.bottom());
-					Painter.drawLine(MarginRect.right(), MarginRect.top(), MarginRect.right(), MarginRect.bottom());
-				}
-*/
-				// TODO: print header and footer
-			}
-
-			if (Page == ToPage)
-				break;
-
-			if (Ascending)
-				Page++;
-			else
-				Page--;
-		}
-	}
+	if (!Result)
+		QMessageBox::warning(this, tr("Print"), Result.error());
+#else
+	Q_UNUSED(Printer);
+	Q_UNUSED(MaxDpi);
 #endif
 }
 
@@ -1705,8 +1603,6 @@ void lcMainWindow::ShowRenderDialog(lcRenderDialogMode RenderDialogMode)
 
 void lcMainWindow::ShowInstructionsDialog()
 {
-	lcGetActiveProject()->GetMainModel()->WaitForAssets();
-
 	lcInstructionsDialog* Dialog = new lcInstructionsDialog(this, lcGetActiveProject());
 	Dialog->setWindowModality(Qt::ApplicationModal);
 	Dialog->setAttribute(Qt::WA_DeleteOnClose);
@@ -1715,15 +1611,22 @@ void lcMainWindow::ShowInstructionsDialog()
 
 void lcMainWindow::ShowPrintDialog()
 {
-	lcGetActiveProject()->GetMainModel()->WaitForAssets();
-
 #ifndef QT_NO_PRINTER
-	int PageCount = static_cast<int>(lcGetActiveProject()->GetInstructions()->mPages.size());
+	const lcInstructions Instructions(lcGetActiveProject());
+	const int PageCount = static_cast<int>(Instructions.GetPages().size());
+
+	if (!PageCount)
+	{
+		QMessageBox::information(this, tr("Print"), tr("The model has no pieces, so there are no pages."));
+		return;
+	}
 
 	QPrinter Printer(QPrinter::HighResolution);
-	Printer.setFromTo(1, PageCount + 1);
+	lcInstructionsRenderer(Instructions).SetupPrinter(Printer);
 
 	QPrintDialog PrintDialog(&Printer, this);
+	PrintDialog.setOption(QAbstractPrintDialog::PrintPageRange);
+	PrintDialog.setMinMax(1, PageCount);
 
 	if (PrintDialog.exec() == QDialog::Accepted)
 		Print(&Printer);
@@ -2545,13 +2448,28 @@ void lcMainWindow::TogglePrintPreview()
 #ifndef QT_NO_PRINTER
 	// todo: print preview inside main window
 
-	int PageCount = static_cast<int>(lcGetActiveProject()->GetInstructions()->mPages.size());
+	const lcInstructions Instructions(lcGetActiveProject());
 
-	QPrinter Printer(QPrinter::ScreenResolution);
-	Printer.setFromTo(1, PageCount + 1);
+	if (Instructions.GetPages().empty())
+	{
+		QMessageBox::information(this, tr("Print Preview"), tr("The model has no pieces, so there are no pages."));
+		return;
+	}
+
+	QPrinter Printer(QPrinter::HighResolution);
+	lcInstructionsRenderer(Instructions).SetupPrinter(Printer);
+
+	// The preview keeps the pictures of all pages in memory.
+	constexpr double MaxPreviewSize = 512.0 * 1024.0 * 1024.0;
+	const QSizeF PageSize = Instructions.GetPageSize() / 72.0;
+	const double DotSize = PageSize.width() * PageSize.height() * Instructions.GetPages().size() * 4.0;
+	const int MaxDpi = qBound(50, qFloor(std::sqrt(MaxPreviewSize / DotSize)), 150);
 
 	QPrintPreviewDialog Preview(&Printer, this);
-	connect(&Preview, &QPrintPreviewDialog::paintRequested, this, &lcMainWindow::Print);
+	connect(&Preview, &QPrintPreviewDialog::paintRequested, this, [this, MaxDpi](QPrinter* PreviewPrinter)
+	{
+		PrintInstructions(PreviewPrinter, MaxDpi, true);
+	});
 	Preview.exec();
 #endif
 }

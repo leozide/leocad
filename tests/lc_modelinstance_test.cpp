@@ -10,7 +10,7 @@
 #include "lc_findreplacewidget.h"
 #include "lc_library.h"
 #include "lc_mainwindow.h"
-#include "lc_instructions_test.h"
+#include "lc_instructionspages_test.h"
 #include "lc_partselectionwidget.h"
 #include "lc_partselectionpopup.h"
 #include "lc_profile.h"
@@ -90,7 +90,7 @@ static bool HasConnectionPlacement(const std::optional<lcPreviewInsertPieceInfo>
 }
 
 // Qt Test also runs the inherited test functions.
-class lcModelInstanceTests : public lcInstructionsTests
+class lcModelInstanceTests : public lcInstructionsPagesTests
 {
 	Q_OBJECT
 
@@ -5996,7 +5996,7 @@ void lcModelInstanceTests::RepeatedInstances()
 		Scene.Begin(lcMatrix44Identity());
 		Scene.SetDrawInterface(true);
 		Scene.SetModelEditingPath(EditingPath, View->GetActiveSubmodelTransform());
-		Main->GetScene(&Scene, View->GetCamera(), false, false);
+		Main->GetScene(&Scene, View->GetCamera(), lcRenderOptions());
 		Scene.End();
 
 		for (const ModelState& State : Before)

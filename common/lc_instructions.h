@@ -1,131 +1,136 @@
 #pragma once
 
-#include "lc_math.h"
+#include "lc_instructionsdata.h"
 
-struct lcInstructionsPageSetup
+struct lcInstructionsPart
 {
-	float Width;
-	float Height;
-	float MarginLeft;
-	float MarginRight;
-	float MarginTop;
-	float MarginBottom;
+	const lcPieceData* PieceData;
+	int ColorIndex;
+	int Count;
 };
 
-enum class lcInstructionsDirection
-{
-	Horizontal,
-	Vertical
-};
-
-struct lcInstructionsPageSettings
-{
-	int Rows;
-	int Columns;
-	lcInstructionsDirection Direction;
-};
-
-enum class lcInstructionsPropertyMode
-{
-	NotSet,
-	Default,
-	Model,
-	StepForward,
-	StepOnly
-};
-
-enum class lcInstructionsPropertyType
-{
-	ShowStepNumber,
-	ShowStepPLI,
-	StepNumberFont,
-	StepNumberColor,
-	StepBackgroundColor,
-	PLIBackgroundColor,
-	PLIFont,
-	PLITextColor,
-	PLIBorderColor,
-//	PLIBorderWidth,
-//	PLIBorderRound,
-	// pli: spacing and margins, text alignment
-	Count
-};
-
-struct lcInstructionsProperty
-{
-	lcInstructionsPropertyMode Mode = lcInstructionsPropertyMode::NotSet;
-	QVariant Value;
-};
-
-using lcInstructionsProperties = std::array<lcInstructionsProperty, static_cast<int>(lcInstructionsPropertyType::Count)>;
-
+// A step in the order in which it is built.
 struct lcInstructionsStep
 {
-	QRectF Rect;
 	lcModel* Model;
 	lcStep Step;
+	lcStep FirstStep; // Before the step if some steps are left out, their pieces are new in this one.
+	int Number; // On the page.
+	int Multiplier; // How often the model is needed where it's used first.
+	bool FirstOfModel;
+	bool PageBreak;
+	lcInstructionsStepData::lcStepView View;
+	std::vector<lcInstructionsPart> Parts;
+	QRectF Rect; // The place on the page.
+	QRectF ImageRect;
+};
 
-	lcInstructionsProperties Properties;
+enum class lcInstructionsItemType
+{
+	Box,
+	StepImage,
+	Part,
+	Text
+};
+
+// Something that is drawn on a page. All types have a place, in points from the top left corner of the page.
+struct lcInstructionsItem
+{
+	lcInstructionsItemType Type;
+	QRectF Rect;
+
+	const lcPieceData* PieceData = nullptr; // Part.
+	int ColorIndex = 0;
+
+	size_t StepIndex = 0; // StepImage, in the steps of the page.
+
+	QString Text;
+	int FontSize = 0;
+	bool Bold = false;
+	bool Gray = false;
+	Qt::Alignment Alignment = Qt::AlignLeft | Qt::AlignTop;
 };
 
 struct lcInstructionsPage
 {
-//	lcInstructionsPageSettings Settings;
-	std::vector<lcInstructionsStep> Steps;
+	std::vector<lcInstructionsStep> Steps; // Empty for a page that only has a list of parts.
+	std::vector<lcInstructionsItem> Items;
+	QString Title; // Of a list of parts.
 };
 
-struct lcInstructionsModel
+// The pages of the building instructions of a project: which steps are on them, and where everything is. Has no pictures, they are drawn by lcInstructionsRenderer.
+// It has pointers to the models, so it must be updated after they change.
+class lcInstructions
 {
-	std::vector<lcInstructionsProperties> StepProperties;
-};
-
-// A step in the order in which they are built.
-struct lcInstructionsBuildStep
-{
-	lcModel* Model;
-	lcStep Step;
-	bool NewPage; // The steps before it belong to another model.
-};
-
-class lcInstructions : public QObject
-{
-	Q_OBJECT
+	Q_DECLARE_TR_FUNCTIONS(lcInstructions)
 
 public:
-	lcInstructions(Project* Project = nullptr);
+	explicit lcInstructions(Project* Project);
 
-	static QString GetPropertyLabel(lcInstructionsPropertyType Type);
+	lcInstructions(const lcInstructions&) = delete;
+	lcInstructions& operator=(const lcInstructions&) = delete;
 
-	void SetDefaultPageSettings(const lcInstructionsPageSettings& PageSettings);
+	void Update();
 
-	bool GetBoolProperty(lcInstructionsPropertyType Type, lcModel* Model, lcStep Step) const;
-	QColor GetColorProperty(lcInstructionsPropertyType Type, lcModel* Model, lcStep Step) const;
-	QFont GetFontProperty(lcInstructionsPropertyType Type, lcModel* Model, lcStep Step) const;
+	const std::vector<lcInstructionsPage>& GetPages() const
+	{
+		return mPages;
+	}
 
-	void SetDefaultBool(lcInstructionsPropertyType Type, bool Enabled);
-	void SetDefaultColor(lcInstructionsPropertyType Type, const QColor& Color);
-	void SetDefaultFont(lcInstructionsPropertyType Type, const QFont& Font);
+	const lcInstructionsSettings& GetSettings() const
+	{
+		return mSettings;
+	}
 
-//protected:
-	std::vector<lcInstructionsPage> mPages;
-	lcInstructionsPageSettings mPageSettings;
-	lcInstructionsPageSetup mPageSetup;
-	lcInstructionsProperties mStepProperties;
+	Project* GetProject() const
+	{
+		return mProject;
+	}
 
-	std::map<lcModel*, lcInstructionsModel> mModels;
+	// In points.
+	QSizeF GetPageSize() const;
 
-signals:
-	void StepSettingsChanged(lcModel* Model, lcStep Step);
+	// Returns the page with a step, or with the next one that isn't left out.
+	size_t FindPage(const lcModel* Model, lcStep Step) const;
+
+	// Steps without anything new that are left out.
+	size_t GetEmptyStepCount() const
+	{
+		return mEmptyStepCount;
+	}
+
+	// Returns what is on a page, to find out if it changed. Only for as long as the models don't.
+	QByteArray GetPageKey(size_t PageIndex) const;
+
+	// Shows a step from another direction until the next update.
+	void SetStepView(size_t PageIndex, size_t StepIndex, const lcInstructionsStepData::lcStepView& View)
+	{
+		mPages[PageIndex].Steps[StepIndex].View = View;
+	}
+
+	static QFont GetFont(int Size, bool Bold);
 
 protected:
+	void AddModel(lcModel* Model, int Multiplier, std::set<const lcModel*>& AddedModels);
+	std::vector<lcInstructionsPart> GetParts(const lcPartsList& PartsList) const;
 	void CreatePages();
-	static void AddBuildSteps(lcModel* Model, std::vector<lcModel*>& AddedModels, std::vector<lcInstructionsBuildStep>& BuildSteps);
-	void AddDefaultPages(const std::vector<lcInstructionsBuildStep>& BuildSteps);
+	void AddStep(lcInstructionsStep Step);
+	void AddPartsPages(const QString& Title, const std::vector<lcInstructionsPart>& Parts, bool AddNames);
+	void AddParts(lcInstructionsPage& Page, const std::vector<lcInstructionsPart>& Parts, size_t First, const std::vector<struct lcInstructionsPartRects>& Rects, bool AddNames) const;
+	std::vector<struct lcInstructionsPartSize> GetPartSizes(const std::vector<lcInstructionsPart>& Parts, bool AddNames) const;
+	QString GetPartText(const lcInstructionsPart& Part) const;
+	void AddPageNumbers();
 
-	QVariant GetProperty(lcInstructionsPropertyType Type, lcModel* Model, lcStep Step) const;
-	void SetDefaultProperty(lcInstructionsPropertyType Type, const QVariant& Value);
+	Project* mProject;
+	lcInstructionsSettings mSettings;
+	std::vector<lcInstructionsStep> mSteps;
+	std::vector<lcInstructionsPage> mPages;
+	std::map<const lcModel*, size_t> mModelPages; // The first page of each submodel.
+	size_t mEmptyStepCount = 0;
 
-	Project* mProject = nullptr;
-
-	static const float mDisplayDPI;
+	std::vector<QRectF> mCells;
+	QRectF mArea; // Inside of the margins, without the page number.
+	size_t mUsedCells = 0; // On the last page.
+	const lcModel* mLastModel = nullptr; // Of the step before.
+	double mScale = 1.0; // Of texts and parts, smaller if there is less room for a step.
 };

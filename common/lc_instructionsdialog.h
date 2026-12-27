@@ -1,186 +1,164 @@
 #pragma once
 
 #include "lc_instructions.h"
+#include "lc_instructionsrenderer.h"
 
-class lcInstructionsPropertiesWidget;
-
-class lcInstructionsStepImageItem : public QGraphicsPixmapItem
-{
-public:
-	lcInstructionsStepImageItem(QGraphicsItem* Parent, lcInstructions* Instructions, lcModel* Model, lcStep Step);
-
-	lcModel* GetModel() const
-	{
-		return mModel;
-	}
-
-	lcStep GetStep() const
-	{
-		return mStep;
-	}
-
-	void SetImageSize(int Width, int Height)
-	{
-		mWidth = Width;
-		mHeight = Height;
-	}
-
-	void Update();
-
-protected:
-	lcInstructions* mInstructions = nullptr;
-	lcModel* mModel = nullptr;
-	lcStep mStep = 1;
-	int mWidth = 1;
-	int mHeight = 1;
-};
-
-class lcInstructionsStepNumberItem : public QGraphicsSimpleTextItem
-{
-public:
-	lcInstructionsStepNumberItem(QGraphicsItem* Parent, lcInstructions* Instructions, lcModel* Model, lcStep Step);
-
-	lcModel* GetModel() const
-	{
-		return mModel;
-	}
-
-	lcStep GetStep() const
-	{
-		return mStep;
-	}
-
-	void Update();
-
-protected:
-	lcInstructions* mInstructions = nullptr;
-	lcModel* mModel = nullptr;
-	lcStep mStep = 1;
-};
-
-class lcInstructionsPartsListItem : public QGraphicsPixmapItem
-{
-public:
-	lcInstructionsPartsListItem(QGraphicsItem* Parent, lcInstructions* Instructions, lcModel* Model, lcStep Step);
-
-	lcModel* GetModel() const
-	{
-		return mModel;
-	}
-
-	lcStep GetStep() const
-	{
-		return mStep;
-	}
-
-	void Update();
-
-protected:
-	lcInstructions* mInstructions = nullptr;
-	lcModel* mModel = nullptr;
-	lcStep mStep = 1;
-};
-
-class lcInstructionsPageWidget : public QGraphicsView
+// Shows a page, and turns the model of a step while it's dragged.
+class lcInstructionsPageView : public QWidget
 {
 	Q_OBJECT
 
 public:
-	lcInstructionsPageWidget(QWidget* Parent, lcInstructions* Instructions, lcInstructionsPropertiesWidget* PropertiesWidget);
+	explicit lcInstructionsPageView(QWidget* Parent);
 
-	void SetCurrentPage(const lcInstructionsPage* Page);
+	void SetPage(const QImage& Image, const std::vector<QRectF>& Steps, int CurrentStep, const QSizeF& PageSize);
+	void SetMessage(const QString& Message);
 
-protected slots:
-	void StepSettingsChanged(lcModel* Model, lcStep Step);
-	void SelectionChanged();
+	// Returns the size of a page of these proportions in device pixels.
+	QSize GetImageSize(const QSizeF& PageSize) const;
+
+	QSize sizeHint() const override
+	{
+		return QSize(560, 740);
+	}
+
+signals:
+	void StepClicked(int StepIndex);
+	void Turned(const QPoint& Distance, bool Finished);
+	void Zoomed(int Delta);
+	void Resized();
 
 protected:
-	lcInstructions* mInstructions;
-	lcInstructionsPropertiesWidget* mPropertiesWidget;
+	void paintEvent(QPaintEvent* Event) override;
+	void mousePressEvent(QMouseEvent* Event) override;
+	void mouseMoveEvent(QMouseEvent* Event) override;
+	void mouseReleaseEvent(QMouseEvent* Event) override;
+	void wheelEvent(QWheelEvent* Event) override;
+	void resizeEvent(QResizeEvent* Event) override;
+
+	QRectF GetPageRect() const;
+	int FindStep(const QPointF& Position) const;
+
+	QImage mImage;
+	QString mMessage;
+	std::vector<QRectF> mSteps; // In points.
+	int mCurrentStep = -1;
+	QSizeF mPageSize;
+	QPoint mDragStart;
+	bool mDragging = false;
+	bool mMoved = false;
 };
 
-class lcInstructionsPageListWidget : public QDockWidget
+// Shows how much of an export or print is done, with a button to stop it.
+class lcInstructionsProgress
 {
-	Q_OBJECT
-
 public:
-	lcInstructionsPageListWidget(QWidget* Parent, lcInstructions* Instructions);
+	lcInstructionsProgress(QWidget* Parent, const QString& Title);
 
-protected slots:
-	void ShowPageSetupDialog();
-
-public:
-//protected:
-//	QComboBox* mSizeComboBox = nullptr;
-//	QLineEdit* mWidthEdit = nullptr;
-//	QLineEdit* mHeightEdit = nullptr;
-//
-//	QRadioButton* mPortraitButton = nullptr;
-//	QRadioButton* mLandscapeButton = nullptr;
-//
-//	QLineEdit* mLeftMarginEdit = nullptr;
-//	QLineEdit* mRightMarginEdit = nullptr;
-//	QLineEdit* mTopMarginEdit = nullptr;
-//	QLineEdit* mBottomMarginEdit = nullptr;
-//
-//	QComboBox* mUnitsComboBox = nullptr;
-
-	QListWidget* mThumbnailsWidget = nullptr;
+	bool operator()(int Page, int Count);
 
 protected:
-	lcInstructions* mInstructions;
+	std::shared_ptr<QProgressDialog> mDialog;
 };
 
-class lcInstructionsPropertiesWidget : public QDockWidget
-{
-	Q_OBJECT
-
-public:
-	lcInstructionsPropertiesWidget(QWidget* Parent, lcInstructions* Instructions);
-
-	void SelectionChanged(QGraphicsItem* FocusItem);
-
-protected:
-	void AddBoolProperty(lcInstructionsPropertyType Type);
-	void AddColorProperty(lcInstructionsPropertyType Type);
-	void AddFontProperty(lcInstructionsPropertyType Type);
-
-	lcCollapsibleWidget* mWidget = nullptr;
-	QGridLayout* mPropertiesLayout = nullptr;
-	lcInstructions* mInstructions = nullptr;
-	QGraphicsItem* mFocusItem = nullptr;
-	lcModel* mModel = nullptr;
-	lcStep mStep = 1;
-};
-
+// The building instructions of a project. Changes are saved in the models, and can be undone here and in the main window.
 class lcInstructionsDialog : public QMainWindow
 {
 	Q_OBJECT
 
 public:
 	lcInstructionsDialog(QWidget* Parent, Project* Project);
+	~lcInstructionsDialog();
+
+	void SetCurrentPage(int Page);
 
 protected slots:
+	void ExportPdf();
+	void ExportImages();
 	void ShowPrintDialog();
-	void UpdatePageSettings();
-	void CurrentThumbnailChanged(int Index);
+	void Undo();
+	void Redo();
+	void PageSettingsChanged();
+	void PageSizeChanged();
+	void StepSettingsChanged();
+	void UseMainWindowView();
+	void ResetView();
+	void ShowHiddenSteps();
+	void CurrentPageChanged(int Page);
+	void StepClicked(int StepIndex);
+	void PageTurned(const QPoint& Distance, bool Finished);
+	void PageZoomed(int Delta);
+	void UpdatePageImage();
+	void UpdateNextThumbnail();
+	void FinishZoom();
 
 protected:
-	void Print(QPrinter* Printer);
+	void closeEvent(QCloseEvent* Event) override;
 
-	Project* mProject = nullptr;
+	void CreateToolBar();
+	void CreatePageControls(QVBoxLayout* Layout);
+	void CreateStepControls(QVBoxLayout* Layout);
+	void UpdateInstructions(const lcModel* Model, lcStep Step);
+	void UpdateControls();
+	void UpdateActions();
+	const lcInstructionsStep* GetCurrentStep() const;
+	void ChangeData(lcModel* Model, const lcInstructionsModelData& Data, const QString& Description);
+	void ChangeStep(const std::function<void(lcInstructionsStepData&)>& Change, const QString& Description);
+	void ChangeView(const lcInstructionsStepData::lcStepView& View, const QString& Description);
+	bool GetExportOptions(const QString& Title, lcInstructionsExportOptions& Options);
+	QString GetExportFileName(const QString& Suffix) const;
+	void ShowResult(const lcResult<void>& Result, const QString& Title);
 
-	int mCurrentPageNumber;
-	lcInstructions* mInstructions;
+	Project* mProject;
+	lcInstructions mInstructions;
+	lcInstructionsRenderer mRenderer;
 
-	lcInstructionsPageWidget* mPageWidget = nullptr;
-	lcInstructionsPageListWidget* mPageListWidget = nullptr;
-	lcInstructionsPropertiesWidget* mPropertiesWidget = nullptr;
+	// The models in the order in which their data was changed, since each of them has an undo history of its own.
+	std::vector<lcModel*> mUndoModels;
+	std::vector<lcModel*> mRedoModels;
 
-	QToolBar* mPageSettingsToolBar = nullptr;
+	size_t mCurrentPage = 0;
+	size_t mCurrentStep = 0; // On the page.
+	bool mUpdating = false;
+	std::optional<lcInstructionsStepData::lcStepView> mStartView; // While the view is turned or zoomed.
+
+	std::map<QByteArray, QImage> mThumbnails;
+	QTimer mThumbnailTimer;
+	QTimer mPageTimer;
+	QTimer mZoomTimer;
+	bool mSlow = false; // Thumbnails take too long.
+
+	QListWidget* mPageList = nullptr;
+	lcInstructionsPageView* mPageView = nullptr;
+
+	QAction* mUndoAction = nullptr;
+	QAction* mRedoAction = nullptr;
+	QAction* mPdfAction = nullptr;
+	QAction* mImagesAction = nullptr;
 	QAction* mPrintAction = nullptr;
-	QAction* mVerticalPageAction = nullptr;
-	QAction* mHorizontalPageAction = nullptr;
-	QSpinBox* mRowsSpinBox = nullptr;
-	QSpinBox* mColumnsSpinBox = nullptr;
+
+	bool mInches = false;
+	QComboBox* mSizeCombo = nullptr;
+	QComboBox* mOrientationCombo = nullptr;
+	QDoubleSpinBox* mWidthSpin = nullptr;
+	QDoubleSpinBox* mHeightSpin = nullptr;
+	std::array<QDoubleSpinBox*, 4> mMarginSpins = {}; // Left, top, right, bottom.
+	QSpinBox* mRowsSpin = nullptr;
+	QSpinBox* mColumnsSpin = nullptr;
+	QComboBox* mDirectionCombo = nullptr;
+	QCheckBox* mStepNumberCheck = nullptr;
+	QCheckBox* mPartsListCheck = nullptr;
+	QCheckBox* mBillOfMaterialsCheck = nullptr;
+	QCheckBox* mHighlightCheck = nullptr;
+
+	QGroupBox* mStepGroup = nullptr;
+	QDoubleSpinBox* mLatitudeSpin = nullptr;
+	QDoubleSpinBox* mLongitudeSpin = nullptr;
+	QDoubleSpinBox* mRollSpin = nullptr;
+	QDoubleSpinBox* mZoomSpin = nullptr;
+	QCheckBox* mThisStepOnlyCheck = nullptr;
+	QPushButton* mResetViewButton = nullptr;
+	QCheckBox* mPageBreakCheck = nullptr;
+	QCheckBox* mHiddenCheck = nullptr;
+	QPushButton* mShowHiddenButton = nullptr;
 };

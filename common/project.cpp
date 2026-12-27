@@ -6,7 +6,6 @@
 #include "lc_piecedata.h"
 #include "camera.h"
 #include "project.h"
-#include "lc_instructions.h"
 #include "light.h"
 #include "lc_mainwindow.h"
 #include "lc_view.h"
@@ -3569,14 +3568,6 @@ lcResult<void> Project::ExportCSV(const QString& FileName)
 		return lcUnexpected(tr("Error writing to file '%1':\n%2").arg(SaveFileName, CSVFile.errorString()));
 
 	return lcResult<void>();
-}
-
-lcInstructions* Project::GetInstructions()
-{
-	mInstructions.reset();
-	mInstructions = std::unique_ptr<lcInstructions>(new lcInstructions(this));
-
-	return mInstructions.get();
 }
 
 lcResult<void> Project::ExportHTML(const lcHTMLExportOptions& Options)

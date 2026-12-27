@@ -63,6 +63,8 @@ To mirror one half of a model, or to see pieces that overlap or are loose, see [
 
 To let LeoCAD suggest building steps for a model, and for how they are saved, see [building-steps.md](building-steps.md).
 
+To make building instructions as a PDF file or on paper, see [instructions.md](instructions.md).
+
 To open files of BrickLink Studio, order the parts of a model at BrickLink, or find the sets that contain a part, see [exchange.md](exchange.md).
 
 

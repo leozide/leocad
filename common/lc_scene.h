@@ -209,6 +209,7 @@ public:
 	void DrawSelectionMask(lcContext* Context) const;
 	void DrawHighlightMask(lcContext* Context) const;
 	void DrawOutlineOccluders(lcContext* Context) const;
+	void DrawVisibleHighlightMask(lcContext* Context) const;
 	void SetHighlightRenderMode(lcHighlightRenderMode HighlightRenderMode)
 	{
 		mHighlightRenderMode = HighlightRenderMode;
@@ -226,7 +227,8 @@ protected:
 	{
 		Selection,
 		Highlight,
-		Occluders
+		Occluders,
+		VisibleHighlight
 	};
 
 	void DrawOutlineGeometry(lcContext* Context, lcOutlineGeometry Geometry) const;

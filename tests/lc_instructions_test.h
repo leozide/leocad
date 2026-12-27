@@ -14,7 +14,7 @@ private slots:
 	void InstructionsPageGrid();
 	void InstructionsPartsListImage_data();
 	void InstructionsPartsListImage();
-	void InstructionsDialogPage();
+	void InstructionsPageImages();
 	void InstructionsPrint();
 	void InstructionsRenderOptions();
 	void InstructionsMeshOrder();

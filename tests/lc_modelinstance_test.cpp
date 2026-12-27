@@ -99,6 +99,10 @@ private slots:
 	{
 		// Release deferred asset references before the next fixture replaces the library.
 		QCoreApplication::sendPostedEvents(nullptr, QEvent::User + 1);
+
+		// The file of a project that stays open is deleted with its folder, and the question about that would block a later test that shows a dialog.
+		if (gApplication->mProject)
+			gApplication->mProject->DetachFile();
 	}
 
 	void ConnectionCompatibility();

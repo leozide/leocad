@@ -1937,7 +1937,6 @@ void lcMcpCommandsTests::McpBusy()
 	Model->BeginPropertyEdit(lcObjectPropertyId::ObjectPositionX, 0);
 	QVERIFY(Model->IsEditing());
 	MCP_ERROR(Test.Edit(Ops), "busy");
-	MCP_ERROR(Test.Call("get_snapshot"), "busy");
 	MCP_VERIFY(Test.Call("get_model"));
 	Model->EndPropertyEdit(lcObjectPropertyId::ObjectPositionX, true);
 	QVERIFY(!Model->IsEditing());
@@ -1995,6 +1994,7 @@ void lcMcpCommandsTests::McpNoWindow()
 		{ "attach", { { "part", "3001.dat" }, { "color", 4 }, { "to", 1 } } },
 		{ "select", { { "pieces", QJsonArray() } } },
 		{ "set_step", { { "step", 1 } } },
+		{ "suggest_steps", { { "apply", true } } },
 		{ "edit_instructions", { { "ops", QJsonArray{ QJsonObject{ { "op", "page_setup" }, { "rows", 2 } } } } } },
 		{ "export_instructions", { { "path", "/model.pdf" }, { "format", "pdf" } } }
 	};

@@ -480,6 +480,7 @@ The assistant can always look at the project, but it can't change it at every mo
 | A menu is open | work | fail until it's closed |
 | You are changing a number in the properties | work | fail until you leave the field |
 
+- `suggest_steps` only reads if it doesn't have `apply`.
 - The tools never close a dialog and never answer a question for you. If the assistant says that a window is
   in its way, finish or close that window.
 - `get_project` has a `state` for clients: `accepts_changes`, and if it's false the `reason` (`dialog`, `progress`,

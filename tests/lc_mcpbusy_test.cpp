@@ -63,7 +63,7 @@ static QStringList lcMcpBusyRead(lcMcpTestWindow& Test)
 	const std::vector<std::pair<const char*, QJsonObject>> Calls
 	{
 		{ "search_parts", { { "query", "brick" } } }, { "get_part", { { "part", "3001.dat" } } }, { "list_colors", {} }, { "get_project", {} }, { "list_models", {} }, { "get_model", {} },
-		{ "get_ldraw", {} }, { "get_parts_list", {} }, { "check_model", {} }, { "list_connectors", { { "part", "3001.dat" } } }, { "list_part_faces", { { "part", "3001.dat" } } },
+		{ "get_ldraw", {} }, { "get_parts_list", {} }, { "check_model", {} }, { "list_connectors", { { "part", "3001.dat" } } }, { "list_part_faces", { { "part", "3001.dat" } } }, { "suggest_steps", { { "model", "sub.ldr" } } },
 		{ "get_instructions", {} }, { "get_snapshot", { { "width", 64 }, { "height", 64 }, { "step", 1 } } }, { "get_instructions_page", { { "page", 1 }, { "width", 200 } } }
 	};
 	QStringList Errors;
@@ -73,9 +73,6 @@ static QStringList lcMcpBusyRead(lcMcpTestWindow& Test)
 		const QByteArray Tool(Name);
 
 		if (!lcMcpBusyHasPictures() && (Tool == "get_snapshot" || Tool == "get_instructions_page"))
-			continue;
-
-		if (Tool == "get_snapshot")
 			continue;
 
 		if (const lcMcpToolResult Result = Test.Call(Name, Arguments); !Result.Ok)
@@ -578,7 +575,7 @@ void lcMcpBusyTests::McpDialogs()
 
 	const QString Before = Test.GetLDraw();
 	QStringList Errors;
-	lcMcpToolResult Change, Save;
+	lcMcpToolResult Change, Save, Suggest;
 	QJsonObject State;
 	QString During;
 	QPointer<QWidget> Window;
@@ -589,6 +586,7 @@ void lcMcpBusyTests::McpDialogs()
 		Errors = lcMcpBusyRead(Test);
 		Change = lcMcpBusyAdd(Test);
 		Save = Test.Call("save_project");
+		Suggest = Test.Call("suggest_steps", { { "apply", true } });
 		State = lcMcpBusyGetState(Test);
 		During = Test.GetLDraw();
 	}));
@@ -598,6 +596,7 @@ void lcMcpBusyTests::McpDialogs()
 	QVERIFY2(Change.Text.contains(Title), qPrintable(Change.Text));
 	QVERIFY2(Change.Text.startsWith("This tool can't be used while") && Change.Text.contains("Ask the user to"), qPrintable(Change.Text));
 	QCOMPARE(Save.Text, Change.Text);
+	QCOMPARE(Suggest.Text, Change.Text);
 	QCOMPARE(State["accepts_changes"], QJsonValue(false));
 	QCOMPARE(State["reason"], QJsonValue("dialog"));
 	QCOMPARE(State["message"], QJsonValue(Change.Text));
@@ -776,6 +775,8 @@ void lcMcpBusyTests::McpProjectState()
 	Model->BeginMouseTool(lcTool::Move, View);
 	QCOMPARE(lcMcpBusyGetState(Test)["reason"], QJsonValue("editing"));
 	QVERIFY2(Test.Call("get_project").Text.contains("Can't be changed at the moment: LeoCAD is busy"), qPrintable(Test.Call("get_project").Text));
+	const QStringList EditErrors = lcMcpBusyRead(Test);
+	QVERIFY2(EditErrors.isEmpty(), qPrintable(EditErrors.join(QChar(10))));
 	Model->EndMouseTool(lcTool::Move, View, false);
 
 	View->BeginDrag(lcDragState::Piece);

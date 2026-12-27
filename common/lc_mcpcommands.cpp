@@ -355,7 +355,10 @@ lcMcpCommands::lcMcpCommands()
 			{ "first_step", Describe(StepProperty, "First step to list the pieces of. Default: 1.") },
 			{ "limit", QJsonObject{ { "type", "integer" }, { "minimum", 0 }, { "maximum", LC_MCP_STEPS_MAX_LIMIT }, { "description", QString::fromLatin1("Maximum number of steps to list. Default: %1.").arg(LC_MCP_STEPS_DEFAULT_LIMIT) } } }
 		}),
-		lcMcpAccess::Change, false, &lcMcpCommands::SuggestSteps });
+		lcMcpAccess::Change, false, &lcMcpCommands::SuggestSteps, [](const QJsonObject& Arguments)
+		{
+			return Arguments.value(QLatin1String("apply")).toBool() ? lcMcpAccess::Change : lcMcpAccess::Read;
+		} });
 
 	const QJsonObject AngleProperty{ { "type", "number" }, { "minimum", -lcInstructionsMaxAngle }, { "maximum", lcInstructionsMaxAngle } };
 	const QJsonObject PageProperty{ { "type", "integer" }, { "minimum", 1 }, { "maximum", 1000000 } };
@@ -536,7 +539,9 @@ lcMcpToolResult lcMcpCommands::CallTool(const QString& Name, const QJsonObject& 
 	if (!Error.isEmpty())
 		return lcMcpToolResult::Error(QLatin1String("Invalid arguments: ") + Error);
 
-	if (!Command->IsReadOnly())
+	const lcMcpAccess Access = Command->GetCallAccess ? Command->GetCallAccess(Arguments) : Command->Access;
+
+	if (Access != lcMcpAccess::Read)
 		if (const std::optional<lcMcpBusyState> State = GetBusyState())
 			return lcMcpToolResult::Error(State->Message);
 
@@ -549,7 +554,7 @@ lcMcpToolResult lcMcpCommands::CallTool(const QString& Name, const QJsonObject& 
 	catch (const std::bad_alloc&)
 	{
 		// Everything that the tool used is free again, so there is enough memory for the answer.
-		return lcMcpToolResult::Error(QString::fromLatin1("There is not enough memory for this.%1").arg(!Command->IsReadOnly() ? QLatin1String(" The project can be changed in part, look at it before you go on.") : QLatin1String()));
+		return lcMcpToolResult::Error(QString::fromLatin1("There is not enough memory for this.%1").arg(Access != lcMcpAccess::Read ? QLatin1String(" The project can be changed in part, look at it before you go on.") : QLatin1String()));
 	}
 }
 

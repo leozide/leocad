@@ -60,6 +60,7 @@ struct lcMcpCommand
 	lcMcpAccess Access;
 	bool Destructive; // Can discard existing work, only meaningful if the command doesn't only read.
 	lcMcpToolResult (lcMcpCommands::*Handler)(const QJsonObject& Arguments);
+	lcMcpAccess (*GetCallAccess)(const QJsonObject& Arguments) = nullptr; // For a tool that uses less with some arguments.
 
 	bool IsReadOnly() const
 	{

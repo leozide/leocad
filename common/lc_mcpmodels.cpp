@@ -528,11 +528,6 @@ lcMcpToolResult lcMcpCommands::GetSnapshot(const QJsonObject& Arguments)
 
 	lcModel* Model = ModelResult.value();
 
-	// Rendering changes the current step for a moment.
-	if (gMainWindow)
-		if (const std::optional<lcMcpBusyState> State = GetBusyState())
-			return lcMcpToolResult::Error(State->Message);
-
 	const int Width = Arguments.value(QLatin1String("width")).toInt(LC_MCP_SNAPSHOT_DEFAULT_WIDTH);
 	const int Height = Arguments.value(QLatin1String("height")).toInt(LC_MCP_SNAPSHOT_DEFAULT_HEIGHT);
 	const lcStep Step = static_cast<lcStep>(Arguments.value(QLatin1String("step")).toDouble(Model->GetCurrentStep()));

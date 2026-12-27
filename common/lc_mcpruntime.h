@@ -39,6 +39,9 @@ void lcMcpRemoveRuntimeFile(quint16 Port);
 // Removes the file in the last case.
 std::optional<lcMcpRuntimeInfo> lcMcpReadRuntimeFile(quint16 Port);
 
+// Returns true after a request to end the process, also before the event loop has reported it. Something that takes long can stop then.
+bool lcMcpIsQuitRequested();
+
 // Reports requests of the system or of an MCP client to end the process, from the event loop where everything is allowed.
 // There can only be one object at a time.
 class lcMcpSignalHandler : public QObject

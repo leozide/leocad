@@ -4,7 +4,9 @@
 #include "lc_instructions.h"
 #include "lc_instructionsdialog.h"
 #include "lc_instructionsrenderer.h"
+#include "lc_mcpruntime.h"
 #include <QPrintPreviewWidget>
+#include <csignal>
 
 static const QByteArray gPagesPrefix("0 !LEOCAD INSTRUCTIONS ");
 
@@ -597,6 +599,107 @@ void lcInstructionsPagesTests::PagesExportCanceled()
 	QCOMPARE(lcGetPagesFolder(Folder.path()), Names);
 	QCOMPARE(lcReadPagesFile(Folder.filePath("old.pdf")), Pdf);
 	QCOMPARE(lcReadPagesFile(Folder.filePath("old-001.png")), Png);
+}
+
+// The program is asked to end during an export.
+void lcInstructionsPagesTests::PagesExportSignal()
+{
+#ifndef Q_OS_UNIX
+	QSKIP("Only for systems with signals.");
+#else
+	LC_TEST_NEEDS_PICTURES();
+
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load(lcGetPagesTower(6)));
+
+	const lcInstructions Instructions(gApplication->mProject);
+	lcInstructionsRenderer Renderer(Instructions);
+	QTemporaryDir Folder;
+	lcInstructionsExportOptions Options;
+	int LastPage = 0;
+
+	Options.Dpi = 72;
+	Options.Progress = [&LastPage](int Page, int)
+	{
+		LastPage = Page;
+
+		if (Page == 2)
+			raise(SIGTERM);
+
+		return true;
+	};
+
+	{
+		lcMcpSignalHandler Handler;
+		int Count = 0;
+
+		connect(&Handler, &lcMcpSignalHandler::QuitRequested, this, [&Count]() { Count++; });
+
+		QVERIFY(!Renderer.ExportPng(Folder.filePath("house.png"), Options));
+		QCOMPARE(LastPage, 2);
+		QVERIFY(!Renderer.ExportPdf(Folder.filePath("house.pdf"), Options));
+		QCOMPARE(LastPage, 0);
+
+		// Nothing is left, and the program finds out about it.
+		QCOMPARE(QDir(Folder.path()).entryList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot), QStringList());
+		QTRY_COMPARE(Count, 1);
+	}
+
+	Options.Progress = nullptr;
+	QVERIFY(Renderer.ExportPdf(Folder.filePath("house.pdf"), Options));
+#endif
+}
+
+// What is left from a program that was killed during an export goes away with the next one, but nothing that could belong to somebody else.
+void lcInstructionsPagesTests::PagesOldExportFolders()
+{
+#if QT_VERSION < QT_VERSION_CHECK(5, 10, 0)
+	QSKIP("Needs a function to change the time of a file.");
+#else
+	LC_TEST_NEEDS_PICTURES();
+
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load(lcGetPagesTower(1)));
+
+	const lcInstructions Instructions(gApplication->mProject);
+	QTemporaryDir Folder;
+	QByteArray InUse;
+	const auto AddFolder = [&Folder](const QString& Name, const QByteArray& Owner, int Days, const QStringList& FileNames)
+	{
+		const QDir Directory(Folder.filePath(Name));
+
+		QVERIFY(QDir().mkpath(Directory.path()));
+
+		for (const QString& FileName : FileNames + QStringList("leocad-export"))
+		{
+			QFile File(Directory.filePath(FileName));
+
+			if (FileName == "leocad-export" && Owner.isEmpty())
+				continue;
+
+			QVERIFY(File.open(QIODevice::WriteOnly));
+			File.write(Owner);
+			File.flush();
+			QVERIFY(File.setFileTime(QDateTime::currentDateTime().addDays(-Days), QFileDevice::FileModificationTime));
+		}
+	};
+
+	AddFolder(".leocad-aaaaaa", "999999999 1\n", 2, { "new-0", "new-1" });
+	AddFolder(".leocad-bbbbbb", "999999999 1\n", 0, { "new-0" }); // Not old, it could be from another computer.
+	AddFolder(".leocad-cccccc", QByteArray(), 2, { "new-0" }); // No marker.
+	AddFolder(".leocad-dddddd", "999999999 1\n", 2, { "new-0", "old-0" }); // The only copy of a file that was there before.
+	AddFolder(".leocad-eeeeee", "999999999 1\n", 2, { "new-0", "letter.txt" });
+	AddFolder(".leocad-ffffff", QByteArray::number(QCoreApplication::applicationPid()) + ' ' + QByteArray::number(lcMcpGetProcessStartTime(QCoreApplication::applicationPid())) + '\n', 2, { "new-0" }); // Still used.
+	AddFolder("leocad-aaaaaa", "999999999 1\n", 2, { "new-0" });
+
+	lcInstructionsExportOptions Options;
+
+	Options.Dpi = 72;
+	Options.LastPage = 1;
+	QVERIFY(lcInstructionsRenderer(Instructions).ExportPng(Folder.filePath("house.png"), Options));
+	QCOMPARE(QDir(Folder.path()).entryList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot, QDir::Name), QStringList({ ".leocad-bbbbbb", ".leocad-cccccc", ".leocad-dddddd", ".leocad-eeeeee", ".leocad-ffffff", "house-001.png", "leocad-aaaaaa" }));
+	QCOMPARE(QDir(Folder.filePath(".leocad-eeeeee")).entryList(QDir::Files).size(), 3);
+#endif
 }
 
 // The names of files and models can have the placeholders of texts.

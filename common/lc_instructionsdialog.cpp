@@ -1,6 +1,7 @@
 #include "lc_global.h"
 #include "lc_instructionsdialog.h"
 #include "lc_mainwindow.h"
+#include "lc_mcpruntime.h"
 #include "lc_model.h"
 #include "lc_view.h"
 #include "camera.h"
@@ -186,7 +187,7 @@ bool lcInstructionsProgress::operator()(int Page, int Count)
 	mDialog->setValue(Page);
 	QApplication::processEvents();
 
-	return !mDialog->wasCanceled();
+	return !mDialog->wasCanceled() && !lcMcpIsQuitRequested();
 }
 
 lcInstructionsDialog::lcInstructionsDialog(QWidget* Parent, Project* Project)

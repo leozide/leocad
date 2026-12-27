@@ -48,6 +48,9 @@ instructions window showed:
 
 The PDF file has the size of the pages. Texts can be searched and copied, the models are pictures with the resolution that you choose: 300 dpi is enough for printing, 150 dpi makes smaller files.
 
+If LeoCAD is asked to end during an export, for example by the program that started it for an AI assistant, the export stops and leaves no files. If it's killed, a hidden folder with a name like `.leocad-a1B2c3` can stay next to
+the pictures. The next export of pictures to the same place removes it if it's older than a day. It's kept if it has files that were there before the export, named `old-0` and so on: these are your files, move them back.
+
 The same project gives the same pixels again on the same computer, with the same version of LeoCAD and Qt. The PDF file also has the time in it. Another graphics driver or another font changes some pixels. Qt 5 and Qt 6 place
 texts a little differently and compress the pictures differently. With Qt before 5.13 the pictures in a PDF file are JPEG with small losses.
 

@@ -21,6 +21,8 @@ private slots:
 	void PagesExportImages();
 	void PagesExportCanceled();
 	void PagesFileNames();
+	void PagesExportSignal();
+	void PagesOldExportFolders();
 	void PagesPdfTools();
 	void PagesPreviewCanceled();
 	void PagesWindowControls();

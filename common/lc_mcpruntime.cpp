@@ -257,6 +257,13 @@ std::optional<lcMcpRuntimeInfo> lcMcpReadRuntimeFile(quint16 Port)
 	return std::nullopt;
 }
 
+static std::atomic<int> gMcpQuitRequested{ 0 };
+
+bool lcMcpIsQuitRequested()
+{
+	return gMcpQuitRequested != 0;
+}
+
 #ifdef Q_OS_WIN
 
 static std::atomic<lcMcpSignalHandler*> gMcpSignalHandler{ nullptr };
@@ -269,6 +276,7 @@ static BOOL WINAPI lcMcpConsoleHandler(DWORD Type)
 	if (!Handler)
 		return FALSE;
 
+	gMcpQuitRequested = 1;
 	QMetaObject::invokeMethod(Handler, "QuitRequested", Qt::QueuedConnection);
 
 	// Windows ends the process when this returns for the other types, so leave some time to save the project.
@@ -288,6 +296,7 @@ lcMcpSignalHandler::~lcMcpSignalHandler()
 {
 	SetConsoleCtrlHandler(lcMcpConsoleHandler, FALSE);
 	gMcpSignalHandler = nullptr;
+	gMcpQuitRequested = 0;
 }
 
 void lcMcpSignalHandler::HandleSignal()
@@ -304,6 +313,7 @@ extern "C" void lcMcpHandleSignal(int)
 {
 	// Only a few functions are allowed here, the rest is done when the event loop finds the byte. The pipe doesn't block if it's full.
 	const int Error = errno;
+	gMcpQuitRequested = 1;
 	const ssize_t Written = write(gMcpSignalPipe, "", 1);
 
 	static_cast<void>(Written);
@@ -361,6 +371,7 @@ lcMcpSignalHandler::~lcMcpSignalHandler()
 	mNotifier.reset();
 	close(gMcpSignalPipe.exchange(-1));
 	close(gMcpSignalReadPipe);
+	gMcpQuitRequested = 0;
 }
 
 void lcMcpSignalHandler::HandleSignal()

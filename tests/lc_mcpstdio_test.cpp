@@ -786,8 +786,12 @@ void lcTests::McpSignals()
 		lcMcpSignalHandler Handler;
 		connect(&Handler, &lcMcpSignalHandler::QuitRequested, this, [&Count]() { Count++; });
 
+		QVERIFY(!lcMcpIsQuitRequested());
 		QCOMPARE(raise(SIGTERM), 0);
 		QCOMPARE(Count, 0);
+
+		// Something that takes long can stop before the event loop runs.
+		QVERIFY(lcMcpIsQuitRequested());
 		QVERIFY(lcMcpStdioWaitFor([&Count]() { return Count == 1; }));
 
 		// Several signals are the same as one.
@@ -800,6 +804,8 @@ void lcTests::McpSignals()
 		QTest::qWait(20);
 		QCOMPARE(Count, 2);
 	}
+
+	QVERIFY(!lcMcpIsQuitRequested());
 
 	struct sigaction Current = {};
 	QCOMPARE(sigaction(SIGTERM, nullptr, &Current), 0);

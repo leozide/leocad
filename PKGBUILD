@@ -1,6 +1,6 @@
 # Maintainer: Peter Bartfai <pbartfai[at]stardust[dot]hu>
 pkgname=leocad
-pkgver=26.09
+pkgver=26.12
 pkgrel=1
 pkgdesc="LeoCAD is a CAD program for creating virtual LEGO models."
 url="http://leocad.org"

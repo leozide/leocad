@@ -1,7 +1,7 @@
 name: leocad
 base: core18
 adopt-info: leocad
-version: '26.09'
+version: '26.12'
 
 grade: stable
 confinement: strict

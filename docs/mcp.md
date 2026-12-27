@@ -124,7 +124,7 @@ of a `library.bin` to `args`, or set the `LEOCAD_LIB` environment variable.
 | `list_models` | The models in the project. | |
 | `get_model` | The pieces in a model, or a summary of a large one. | |
 | `get_ldraw` | A model as LDraw text. | |
-| `get_parts_list` | Number of parts needed by part and color, and with `check` what is wrong with a Wanted List of them. | |
+| `get_parts_list` | Number of parts needed by part and color, with `custom: true` for parts that are drawn in the project, and with `check` what is wrong with a Wanted List of them. | |
 | `check_model` | Find overlapping and loose parts. | |
 | `list_connectors` | Where a piece or part can be connected: studs, holes, hinges, balls. | |
 | `get_snapshot` | A PNG picture of a model. | |

@@ -16,14 +16,14 @@ under a virtual display. Windows, macOS and Qt 5.9 have never been built.
 | Phase 3, package A: building aids | done, reviewed, fixed |
 | Phase 3, package B: exchange and parts | done as far as it needs no data of Rebrickable (commits 1 to 11 of the design), reviewed, fixed |
 | Phase 3, package C: instruction maker | stage 1 (steps) done and reviewed; stage 2 (pages, window, PDF and pictures, MCP tools) done, reviewed, fixed; stage 3 (callouts, movable items) done, not reviewed yet |
-| Phase 3, package D: render and part designer | the old render dialogs and the scene for POV-Ray are repaired, not reviewed yet; the rest waits for a decision |
+| Phase 3, package D: render and part designer | the old render dialogs and the scene for POV-Ray are repaired, not reviewed yet; decorating parts: pictures are read safely and the parts lists are complete, next are the faces of parts; a renderer in LeoCAD waits for a decision |
 
 Last full test run (building instructions, 463b4076): unit 258 passed; integration 1136 offscreen (98 skipped) and 1225 native (9 skipped); process test 22 of 22; tool scripts 22 of 22; Qt 5 and Qt 6 alike. The 9 need the full parts library,
 the sample files or the PDF programs, and those for BrickLink, joints, keywords, Studio files, suggested steps and PDF files passed with these.
 
 ### Waiting for the user
 
-- Decide about the rest of package D: a renderer in LeoCAD, a `render` tool for MCP, and the part designer.
+- Decide about a renderer in LeoCAD and a `render` tool for MCP, the rest of package D.
 - Render one model with a real POV-Ray and one with Blender.
 - Try the server once with a real MCP client. Only test scripts and curl have talked to it so far.
 - Rebrickable's terms of use have to be read by a person before its data tables are used (full "which sets
@@ -320,3 +320,16 @@ same pixels as before.
 
 **Tried** over MCP only: a house with 98 pieces and four equal windows, steps suggested, the window as a callout, exported as a PDF with 11 pages. It can be built from the pages. What is still poor: most pages have a lot of empty room, the
 last page has one row of parts, nothing shows where pieces behind others go, and no arrow points from the box to its place. In the window with sample 05: a callout set, moved, reset and undone.
+
+### 14. Package D: decorate parts — 2026-12-27
+
+Before parts can get pictures of their own, some things that were there already had to be repaired. The tests for them failed before, unless it says something else.
+
+- `SaveDialogSuffix` doesn't hang anymore: the test programs stop watching the files of finished tests. ("Stop watching files of finished tests")
+- **A model could put any file that LeoCAD can read into the scene for POV-Ray**, with a name such as `/etc/hostname` in `HEADER_INCLUDE_FILE`. Only plain names of files in the include folders of POV-Ray and LGEO are used now, other ones
+  give a warning when the file is opened and stay in the file. *Who used a path there* has to copy the file to the `include` folder of POV-Ray and to write only its name. ("Include only files of the POV-Ray folders in scenes")
+- The model for Blender was written to the projects folder, over a file with the same name, and was never removed. It's in a temporary folder now. ("Write the model for Blender to a temporary folder")
+- **Pictures in opened files had no limits**, so a file of some kilobytes could use the whole memory. Now there are: PNG and JPEG only, 8 MiB, 8192 pixels on a side, 32 megapixels, and 256 megapixels for all pictures of a file. Damaged pictures,
+  wrong sizes and 10,000 tiny pictures were tried. The 138 pictures of the parts library look the same as before. ("Read pictures of models with limits")
+- **Parts that are drawn in the project were missing in the parts lists.** They were only in the list of a single step, with their file name. Now they are in `get_parts_list`, the parts of the model properties, the CSV and HTML files and the
+  pictures of parts, marked as custom parts. The check for BrickLink still says that they can't be ordered. ("List parts that are drawn in the project")

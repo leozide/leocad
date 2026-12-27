@@ -303,7 +303,7 @@ lcPropertiesDialog::lcPropertiesDialog(QWidget* Parent, lcPropertiesDialogOption
 
 	for (const auto& PartIt : PartsList)
 	{
-		PartsTable->setItem(Row, 0, new lcPartsTableWidgetItem(PartIt.first->m_strDescription));
+		PartsTable->setItem(Row, 0, new lcPartsTableWidgetItem(PartIt.first->GetPartsListDescription()));
 
 		for (const auto& ColorIt : PartIt.second)
 		{

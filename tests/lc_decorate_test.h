@@ -17,4 +17,5 @@ private slots:
 	void EmbeddedPictureLimits();
 	void EmbeddedPicturesMany();
 	void EmbeddedPictureErrors();
+	void PartsListInlineParts();
 };

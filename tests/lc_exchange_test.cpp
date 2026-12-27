@@ -338,19 +338,21 @@ void lcExchangeTests::BrickLinkCheckSubmodels()
 	QCOMPARE(lcGetWantedIssues(Report, Model), QStringList({ "custom drawn.ldr 15 x5 [] [2,3,4]", "no color 3001.dat 353 x5 [1] [2,4]" }));
 	lcCompareWantedLists(Test.Export(), "<INVENTORY>\n" + lcMakeWantedItem("2436", 1, 5) + lcMakeWantedItem("3001", 5, 0) + lcMakeWantedItem("3001", 6, 5) + "</INVENTORY>\n");
 
-	// All other parts are counted like in the parts list.
+	// All parts are counted like in the parts list, but the drawn ones are not exported.
 	lcPartsList PartsList;
 	Model->GetPartsList(gDefaultColor, true, false, PartsList);
 
 	int Counts[2] = { 0, 0 };
+	int CustomCount = 0;
 
 	for (const auto& [PieceData, Colors] : PartsList)
 		for (const auto& [ColorIndex, Count] : Colors)
-			Counts[0] += Count;
+			(PieceData->GetInlinePart() ? CustomCount : Counts[0]) += Count;
 
 	for (const lcBrickLinkItem& Item : Report.Items)
 		Counts[1] += Item.Count;
 
+	QCOMPARE(CustomCount, 5);
 	QCOMPARE(Counts[1], Counts[0]);
 }
 

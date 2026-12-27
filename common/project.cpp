@@ -3590,8 +3590,6 @@ lcResult<void> Project::ExportCSV(const QString& FileName)
 		return lcUnexpected(QString());
 
 	QSaveFile CSVFile(SaveFileName);
-	char Line[1024];
-
 	if (!CSVFile.open(QIODevice::WriteOnly))
 		return lcUnexpected(tr("Error writing to file '%1':\n%2").arg(SaveFileName, CSVFile.errorString()));
 
@@ -3603,11 +3601,10 @@ lcResult<void> Project::ExportCSV(const QString& FileName)
 
 		for (const auto& ColorIt : PartIt.second)
 		{
-			std::string Description = PieceData->m_strDescription;
-			Description.erase(std::remove(Description.begin(), Description.end(), ','), Description.end());
+			QString Description = PieceData->GetPartsListDescription();
+			Description.remove(QLatin1Char(',')).replace(QLatin1Char('"'), QLatin1String("\"\""));
 
-			snprintf(Line, sizeof(Line), "\"%s\",\"%s\",%d,%s,%d\n", Description.c_str(), gColorList[ColorIt.first].Name, ColorIt.second, PieceData->mFileName, gColorList[ColorIt.first].Code);
-			CSVFile.write(Line);
+			CSVFile.write(QString::fromLatin1("\"%1\",\"%2\",%3,%4,%5\n").arg(Description, QString::fromLatin1(gColorList[ColorIt.first].Name), QString::number(ColorIt.second), QString::fromLatin1(PieceData->mFileName), QString::number(gColorList[ColorIt.first].Code)).toUtf8());
 		}
 	}
 

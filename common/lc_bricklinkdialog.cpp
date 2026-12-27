@@ -75,7 +75,7 @@ void lcBrickLinkDialog::AddIssues()
 		const lcBrickLinkIssue& Issue = mReport.Issues[Index];
 		const lcColor& Color = gColorList[Issue.ColorIndex];
 		const QString FileName = QString::fromLatin1(Issue.PieceData->mFileName);
-		const QString Description = QString::fromLatin1(Issue.PieceData->m_strDescription).simplified();
+		const QString Description = Issue.PieceData->GetDescription().simplified();
 
 		if (!Previous || Previous->Type != Issue.Type)
 		{

@@ -275,7 +275,7 @@ bool lcBrickLinkReport::HasWarnings() const
 namespace
 {
 
-// Counts parts like lcModel::GetPartsList(), but also the ones that are drawn in the project, and each submodel only once.
+// Counts parts like lcModel::GetPartsList(), but also what is drawn in submodels, and each submodel only once.
 class lcBrickLinkCounter
 {
 public:

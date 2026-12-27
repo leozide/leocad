@@ -16,6 +16,8 @@ struct lcModelPartsEntry
 
 class lcPieceData
 {
+	Q_DECLARE_TR_FUNCTIONS(lcPieceData)
+
 public:
 	explicit lcPieceData(bool IsLibraryPiece);
 	~lcPieceData();
@@ -184,6 +186,12 @@ public:
 	}
 
 	bool IsProjectPiece() const;
+	// Returns the model if this is a part that is drawn in a project instead of a model that is made of parts.
+	const lcModel* GetInlinePart() const;
+	// The description for people. Models only have their name in m_strDescription.
+	QString GetDescription() const;
+	// Also says if the part is drawn in a project.
+	QString GetPartsListDescription() const;
 	void ZoomExtents(float FoV, float AspectRatio, lcMatrix44& ProjectionMatrix, lcMatrix44& ViewMatrix) const;
 	void AddRenderMesh(lcScene& Scene);
 	void AddRenderMeshes(lcScene* Scene, const lcMatrix44& WorldMatrix, int ColorIndex, lcRenderMeshState RenderMeshState, bool ParentActive) const;

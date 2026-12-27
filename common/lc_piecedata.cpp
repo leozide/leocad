@@ -282,6 +282,28 @@ bool lcPieceData::IsProjectPiece() const
 	return false;
 }
 
+const lcModel* lcPieceData::GetInlinePart() const
+{
+	const lcModel* const Model = IsModel() ? mModel : (IsProject() && !IsProjectPiece() ? mProject->GetMainModel() : nullptr);
+
+	return Model && Model->IsInlinePart() ? Model : nullptr;
+}
+
+QString lcPieceData::GetDescription() const
+{
+	const lcModel* const Model = GetInlinePart();
+
+	if (Model && !Model->GetProperties().mDescription.isEmpty())
+		return Model->GetProperties().mDescription;
+
+	return QString::fromLatin1(m_strDescription);
+}
+
+QString lcPieceData::GetPartsListDescription() const
+{
+	return GetInlinePart() ? tr("%1 (custom part)").arg(GetDescription()) : GetDescription();
+}
+
 bool lcPieceData::GetPieceWorldMatrix(lcPiece* Piece, lcMatrix44& WorldMatrix) const
 {
 	if (IsModel())
@@ -491,7 +513,9 @@ void lcPieceData::AddRenderMeshes(lcScene* Scene, const lcMatrix44& WorldMatrix,
 
 void lcPieceData::GetPartsList(int DefaultColorIndex, bool ScanSubModels, bool AddSubModels, lcPartsList& PartsList) const
 {
-	if (IsModel())
+	if (GetInlinePart())
+		PartsList[this][DefaultColorIndex]++;
+	else if (IsModel())
 	{
 		if (ScanSubModels)
 			mModel->GetPartsList(DefaultColorIndex, ScanSubModels, AddSubModels, PartsList);

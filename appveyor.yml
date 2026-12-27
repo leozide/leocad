@@ -1,5 +1,4 @@
 version: '{branch}.{build}'
-skip_tags: false
 image:
 - Ubuntu2004
 - macOS

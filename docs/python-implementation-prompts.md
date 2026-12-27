@@ -251,7 +251,7 @@ Each stage should leave the application buildable and its tests passing.
 ## 07D — Generate the API reference and external editor stub
 
 > Requires 07C. Read “Generated Python API reference and editor support”
-> in the design. Inspect common/python/, resources/python/leocad.pyi,
+> in the design. Inspect common/python/, docs/python/leocad.pyi,
 > tests/python_bindings_test.cpp and docs/python-file-model.md. Preserve the
 > public API and its behavior. Leave editing operations to task 08.
 >
@@ -267,7 +267,7 @@ Each stage should leave the application buildable and its tests passing.
 >    information lost through generic handles, tuples and overloads. Avoid
 >    maintaining a second inventory of the API or parsing C++ source.
 > 3. Provide a reproducible command under tools/python/ to generate both
->    resources/python/leocad.pyi and docs/python-api.md from that export.
+>    docs/python/leocad.pyi and docs/python-api.md from that export.
 >    Check in both outputs with a generated-file notice and regeneration
 >    instructions. Preserve the existing stub's typing precision, overloads,
 >    PEP 8 names, keyword and positional arguments, final classes, exception

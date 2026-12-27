@@ -20,7 +20,7 @@ class GenerateApiTest(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name) / "new tree"
-        self.stub = self.root / "resources/python/leocad.pyi"
+        self.stub = self.root / "docs/python/leocad.pyi"
         self.reference = self.root / "docs/python-api.md"
         self.binary = Path(os.environ["LEOCAD_BINDINGS_TEST"]).resolve()
         self.command = [sys.executable, generate_api.__file__, "--bindings", str(self.binary),

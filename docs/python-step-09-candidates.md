@@ -3,7 +3,7 @@
 [Step 09](python-implementation-prompts.md#09--extend-editing-to-transforms-and-object-lifecycle)
 implements [transforms and object lifecycle](python-embedding-plan.md#transforms-and-object-lifecycle-09).
 See the [API reference](python-api.md) for exact signatures, the
-[editor stub](../resources/python/leocad.pyi) for types and the
+[editor stub](python/leocad.pyi) for types and the
 [examples](python-file-model.md#example-scripts) for common operations.
 
 ## Implemented API

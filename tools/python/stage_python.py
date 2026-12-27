@@ -128,7 +128,7 @@ def build_layout(target, source, destination):
     copy_contents(licenses, license_destination)
     examples = examples_directory(target, destination)
     examples.mkdir(parents=True, exist_ok=True)
-    sources = prepare_python.ROOT / "resources/python"
+    sources = prepare_python.ROOT / "docs/python"
     for script in [sources / "leocad.pyi", *sources.glob("*.py")]:
         shutil.copyfile(str(script), str(examples / script.name))
 

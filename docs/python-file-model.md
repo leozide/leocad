@@ -12,13 +12,13 @@ Run these scripts from the [Python Console](#console-and-scripts).
 
 | Task | Example |
 | --- | --- |
-| Create a submodel and build a three-step bridge with a camera and two lights | [create_scene.py](../resources/python/create_scene.py) |
-| List models and identify the active one | [list_models.py](../resources/python/list_models.py) |
+| Create a submodel and build a three-step bridge with a camera and two lights | [create_scene.py](python/create_scene.py) |
+| List models and identify the active one | [list_models.py](python/list_models.py) |
 | Place two instances of a submodel | [Submodel example](#place-a-submodel) |
-| Count pieces | [inventory.py](../resources/python/inventory.py) |
-| Compare the displayed file with its saved copy | [compare_models.py](../resources/python/compare_models.py) |
-| Recolor pieces in one undoable edit | [recolor.py](../resources/python/recolor.py) |
-| Select lights | [select_lights.py](../resources/python/select_lights.py) |
+| Count pieces | [inventory.py](python/inventory.py) |
+| Compare the displayed file with its saved copy | [compare_models.py](python/compare_models.py) |
+| Recolor pieces in one undoable edit | [recolor.py](python/recolor.py) |
+| Select lights | [select_lights.py](python/select_lights.py) |
 
 The bridge example places two copies of `Pier.ldr` in step 1, adds the deck
 in step 2 and caps it with a plate in step 3. It leaves the finished bridge
@@ -32,7 +32,7 @@ exceptions. In LeoCAD's Python Console, use `help(leocad)` for an overview,
 for the matrix convention.
 
 For completion, type checking and hover help in an external editor, use
-the [standalone leocad.pyi](../resources/python/leocad.pyi) matching your
+the [standalone leocad.pyi](python/leocad.pyi) matching your
 LeoCAD build. The stub works on its own. Choose either setup.
 
 - Copy `leocad.pyi` into the directory containing your scripts.
@@ -83,7 +83,7 @@ if document is not None and leocad.save_file():
 ## Work with a specific document
 
 To inspect a saved file without changing the window, use a context manager.
-The [comparison example](../resources/python/compare_models.py) uses this
+The [comparison example](python/compare_models.py) uses this
 pattern to compare the saved version with the current models.
 
 ```python
@@ -156,8 +156,8 @@ propagate. Neither close nor last release saves changes automatically.
 
 ## Inspect the displayed file
 
-See the [model listing](../resources/python/list_models.py) and
-[inventory](../resources/python/inventory.py) examples.
+See the [model listing](python/list_models.py) and
+[inventory](python/inventory.py) examples.
 
 ```python
 from leocad import get_current_file
@@ -512,7 +512,7 @@ object clears focus. Discarding a group member clears focus if the group contain
 `set_selection(objects, *, focus=None)` replaces selection and focus together.
 The focused object is included in the selection. It validates every handle
 and requires all objects to belong to the same model before changing state.
-The [select lights script](../resources/python/select_lights.py) shows how to
+The [select lights script](python/select_lights.py) shows how to
 select all lights and focus the first in a single undo step.
 
 Selection changes inside `model.edit()` share the group's undo entry with
@@ -541,7 +541,7 @@ effective key or the unanimated value. Part IDs, colors, show and hide steps,
 names, projection, field of view and clipping distances stay unkeyed.
 
 This example changes all red pieces in the active model to yellow. The
-[recolor script](../resources/python/recolor.py) leaves saving to you.
+[recolor script](python/recolor.py) leaves saving to you.
 
 ```python
 import leocad
@@ -671,14 +671,14 @@ python3 -m unittest discover -s tools/python -p test_generate_api.py
 ```
 
 The first command after setting the environment variable generates
-`resources/python/leocad.pyi` and `docs/python-api.md`. Commit both outputs
+`docs/python/leocad.pyi` and `docs/python-api.md`. Commit both outputs
 with the binding change. In CI, run the check against the checked-in
 files **before** generating anything. It returns a nonzero status for
 missing or stale bytes or undocumented members and leaves the files
 untouched. The tests use temporary output directories. To inspect the
 raw JSON, run `QT_QPA_PLATFORM=offscreen "$LEOCAD_BINDINGS_TEST" --export-api`.
 An optional external check is
-`mypy --strict --python-version 3.13 resources/python/leocad.pyi resources/python/*.py`.
+`mypy --strict --python-version 3.13 docs/python/leocad.pyi docs/python/*.py`.
 
 Write help text at registration, including a description for each overload.
 Keep constant descriptions at the end of the module docstring, one line

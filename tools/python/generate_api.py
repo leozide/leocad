@@ -216,7 +216,7 @@ def generate(api, root, check):
     source = "\n".join(stub(api)) + "\n"
     ast.parse(source)
     outputs = {
-        "resources/python/leocad.pyi": source,
+        "docs/python/leocad.pyi": source,
         "docs/python-api.md": "\n\n".join(reference(api)) + "\n",
     }
     passed = True

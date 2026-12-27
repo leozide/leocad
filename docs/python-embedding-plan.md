@@ -403,7 +403,7 @@ a background file never saves it implicitly. Save wanted changes first.
 
 Use the registered pybind11 bindings as the source for three views of the
 same API. The console exposes docstrings through `help()`. External editors
-use [leocad.pyi](../resources/python/leocad.pyi) for completion, type checking
+use [leocad.pyi](python/leocad.pyi) for completion, type checking
 and hover help. Readers can browse [the API reference](python-api.md)
 without running LeoCAD. Keep [the file guide](python-file-model.md) and
 examples handwritten and link them to the generated reference.

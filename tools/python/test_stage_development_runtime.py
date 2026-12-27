@@ -79,7 +79,7 @@ class StageRuntimeTest(unittest.TestCase):
         )
 
     def test_standalone_examples_match_sources(self):
-        sources = stage_runtime.prepare_python.ROOT / "resources/python"
+        sources = stage_runtime.prepare_python.ROOT / "docs/python"
         for target, relative in (
             ("windows-x86_64", "examples/python"),
             ("linux-x86_64", "usr/share/leocad/examples/python"),

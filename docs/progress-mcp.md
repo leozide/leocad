@@ -23,6 +23,7 @@ parts library, the sample files, the PDF programs or folders for POV-Ray scenes,
 
 ### Waiting for the user
 
+- Choose which of the features under "Left out on purpose" are to be built.
 - Decide about a renderer in LeoCAD and a `render` tool for MCP, the rest of package D.
 - Render one model with a real POV-Ray and one with Blender.
 - Try the server once with a real MCP client. Only test scripts and curl have talked to it so far.
@@ -31,6 +32,32 @@ parts library, the sample files, the PDF programs or folders for POV-Ray scenes,
 - Open one model in Studio and in LeoCAD and compare them. The import was only compared with the small pictures in the
   files, because Studio doesn't run here.
 - Upload one exported Wanted List to BrickLink by hand; nothing here proves that BrickLink accepts it.
+
+### Left out on purpose, built only if the user asks (written down 2026-12-27)
+
+The user asked which features these are and which make sense. No effort has been estimated for any of them;
+each would get its own design check, code and review. The user has not chosen yet.
+
+Instructions (stage 4 of package C):
+
+| Feature | What it does | Recommendation |
+|---|---|---|
+| Warning for hidden new pieces | Marks steps where a new piece is behind others and can't be seen, so that the view can be turned; a step further, turn the view by itself | Do it: the main weakness of the pages, and suggested steps produce such cases |
+| Arrows | An arrow from the box of a callout to the place of the submodel | Do it: with several outlined places on a page nothing says which one the box means |
+| Window that doesn't block | The instructions window no longer blocks the main window and the MCP tools | Do it if Claude should edit instructions while the user watches; the riskiest of the five, because two windows then share one model |
+| Cover page and text | A first page with a picture of the finished model, and free text on pages | Optional |
+| Styles | Fonts, colours, backgrounds, colour of the outline | Mostly not; only a colour for the outline, which is hard to see on brown and orange parts |
+
+Weak points of the pages that are in no stage yet: simple pages leave much room empty (several steps on a
+page would use it), and a callout that is used in two steps is drawn twice.
+
+Render and parts (later list of package D):
+
+| Feature | Recommendation |
+|---|---|
+| Keep the prints of Studio when a `.io` file is imported | Makes sense: imported printed parts lose their print today |
+| Prints on curved faces | Later |
+| Less grain in pictures of the built-in renderer, pictures for a turntable | Only if the user wants the built-in renderer at all |
 
 ### Decided by the user
 

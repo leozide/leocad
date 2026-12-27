@@ -2,10 +2,18 @@
 
 #include "lc_instructionsdata.h"
 
+constexpr double lcInstructionsOutlineWidth = 1.8; // Points, of new pieces.
+
 struct lcInstructionsPart
 {
 	const lcPieceData* PieceData;
 	int ColorIndex;
+	int Count;
+};
+
+struct lcInstructionsSubModel
+{
+	lcModel* Model;
 	int Count;
 };
 
@@ -21,8 +29,37 @@ struct lcInstructionsStep
 	bool PageBreak;
 	lcInstructionsStepData::lcStepView View;
 	std::vector<lcInstructionsPart> Parts;
+	std::vector<lcInstructionsSubModel> SubModels; // Used by the new pieces, in the order of these.
 	QRectF Rect; // The place on the page.
 	QRectF ImageRect;
+};
+
+// The extents of some points along the axes of a view, in units.
+struct lcInstructionsExtents
+{
+	float MinX = FLT_MAX, MinY = FLT_MAX, MinZ = FLT_MAX;
+	float MaxX = -FLT_MAX, MaxY = -FLT_MAX, MaxZ = -FLT_MAX;
+
+	bool IsValid() const
+	{
+		return MinX <= MaxX;
+	}
+
+	// Returns the scale that makes everything fit.
+	float GetScale(const QSizeF& Size) const
+	{
+		return qMin(static_cast<float>(Size.width()) / qMax(MaxX - MinX, 1.0f), static_cast<float>(Size.height()) / qMax(MaxY - MinY, 1.0f));
+	}
+};
+
+// How the model is shown in the picture of a step.
+struct lcInstructionsStepFit
+{
+	lcVector3 Front; // From the model to the camera.
+	lcVector3 Up;
+	lcInstructionsExtents Extents; // Not valid if there is nothing to see.
+	double Scale = 0.0; // Points for each unit.
+	QSizeF Size; // Of the part of the picture with the model.
 };
 
 enum class lcInstructionsItemType
@@ -110,10 +147,14 @@ public:
 
 	static QFont GetFont(int Size, bool Bold);
 
+	// ModelPoints has the corners of the pieces of the complete model.
+	static lcInstructionsStepFit GetStepFit(const lcInstructionsStep& Step, const std::vector<lcVector3>& ModelPoints);
+
 protected:
-	void AddModel(lcModel* Model, int Multiplier, std::set<const lcModel*>& AddedModels);
+	void SetupPages();
+	void AddModel(lcModel* Model, int Multiplier);
+	std::vector<lcInstructionsStep> GetModelSteps(lcModel* Model, int Multiplier);
 	std::vector<lcInstructionsPart> GetParts(const lcPartsList& PartsList) const;
-	void CreatePages();
 	void AddStep(lcInstructionsStep Step);
 	void AddPartsPages(const QString& Title, const std::vector<lcInstructionsPart>& Parts, bool AddNames);
 	void AddParts(lcInstructionsPage& Page, const std::vector<lcInstructionsPart>& Parts, size_t First, const std::vector<struct lcInstructionsPartRects>& Rects, bool AddNames) const;
@@ -123,8 +164,8 @@ protected:
 
 	Project* mProject;
 	lcInstructionsSettings mSettings;
-	std::vector<lcInstructionsStep> mSteps;
 	std::vector<lcInstructionsPage> mPages;
+	std::set<const lcModel*> mAddedModels;
 	std::map<const lcModel*, size_t> mModelPages; // The first page of each submodel.
 	size_t mEmptyStepCount = 0;
 

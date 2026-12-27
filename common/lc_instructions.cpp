@@ -4,6 +4,7 @@
 #include "lc_model.h"
 #include "lc_partimages.h"
 #include "lc_piecedata.h"
+#include "camera.h"
 #include "piece.h"
 #include "project.h"
 
@@ -18,6 +19,8 @@ constexpr double lcInstructionsNumberFontSize = 36.0;
 constexpr double lcInstructionsTitleFontSize = 20.0;
 constexpr double lcInstructionsCountFontSize = 11.0;
 constexpr double lcInstructionsNameFontSize = 7.0;
+constexpr double lcInstructionsPictureBorder = lcInstructionsOutlineWidth * 2.0 + 3.0;
+constexpr float lcInstructionsMaxStepScale = 2.0f; // Of the one that fits the complete model.
 
 static QSizeF lcGetTextSize(const QString& Text, int FontSize, bool Bold)
 {
@@ -129,8 +132,8 @@ QByteArray lcInstructions::GetPageKey(size_t PageIndex) const
 
 void lcInstructions::Update()
 {
-	mSteps.clear();
 	mPages.clear();
+	mAddedModels.clear();
 	mModelPages.clear();
 	mEmptyStepCount = 0;
 
@@ -144,10 +147,18 @@ void lcInstructions::Update()
 
 	mSettings = Model->GetInstructionsData().mSettings;
 
-	std::set<const lcModel*> AddedModels;
+	SetupPages();
+	AddModel(Model, 1);
 
-	AddModel(Model, 1, AddedModels);
-	CreatePages();
+	if (mSettings.BillOfMaterials)
+	{
+		lcPartsList PartsList;
+
+		Model->GetPartsList(gDefaultColor, true, false, PartsList);
+		AddPartsPages(tr("Parts List"), GetParts(PartsList), true);
+	}
+
+	AddPageNumbers();
 }
 
 std::vector<lcInstructionsPart> lcInstructions::GetParts(const lcPartsList& PartsList) const
@@ -161,10 +172,24 @@ std::vector<lcInstructionsPart> lcInstructions::GetParts(const lcPartsList& Part
 }
 
 // Adds the steps of a model, with the ones of each submodel before the step that uses it first.
-void lcInstructions::AddModel(lcModel* Model, int Multiplier, std::set<const lcModel*>& AddedModels)
+void lcInstructions::AddModel(lcModel* Model, int Multiplier)
 {
-	AddedModels.insert(Model);
+	mAddedModels.insert(Model);
 
+	for (lcInstructionsStep& Step : GetModelSteps(Model, Multiplier))
+	{
+		for (const lcInstructionsSubModel& SubModel : Step.SubModels)
+			if (mAddedModels.find(SubModel.Model) == mAddedModels.end())
+				AddModel(SubModel.Model, SubModel.Count);
+
+		AddStep(std::move(Step));
+	}
+}
+
+// Returns the steps that are shown, without the ones of submodels.
+std::vector<lcInstructionsStep> lcInstructions::GetModelSteps(lcModel* Model, int Multiplier)
+{
+	std::vector<lcInstructionsStep> Steps;
 	std::map<lcStep, std::vector<const lcPiece*>> StepPieces;
 	std::set<lcStep> ChangedSteps;
 	bool Animated = false;
@@ -184,7 +209,7 @@ void lcInstructions::AddModel(lcModel* Model, int Multiplier, std::set<const lcM
 	}
 
 	if (StepPieces.empty())
-		return;
+		return Steps;
 
 	const lcInstructionsModelData& Data = Model->GetInstructionsData();
 	const lcStep LastStep = StepPieces.rbegin()->first;
@@ -209,9 +234,9 @@ void lcInstructions::AddModel(lcModel* Model, int Multiplier, std::set<const lcM
 			continue;
 		}
 
+		lcInstructionsStep InstructionsStep;
 		lcPartsList PartsList;
-		std::vector<lcModel*> SubModels;
-		std::map<const lcModel*, int> SubModelCounts;
+		std::map<const lcModel*, size_t> SubModelIndices;
 
 		for (auto StepIt = StepPieces.lower_bound(FirstStep); StepIt != StepPieces.end() && StepIt->first <= Step; ++StepIt)
 		{
@@ -226,16 +251,17 @@ void lcInstructions::AddModel(lcModel* Model, int Multiplier, std::set<const lcM
 
 				lcModel* const SubModel = Piece->mPieceData->GetModel();
 
-				if (!SubModel->IsInlinePart() && SubModelCounts[SubModel]++ == 0)
-					SubModels.push_back(SubModel);
+				if (SubModel->IsInlinePart())
+					continue;
+
+				const auto [SubModelIndex, NewSubModel] = SubModelIndices.emplace(SubModel, InstructionsStep.SubModels.size());
+
+				if (NewSubModel)
+					InstructionsStep.SubModels.push_back(lcInstructionsSubModel{ SubModel, 1 });
+				else
+					InstructionsStep.SubModels[SubModelIndex->second].Count++;
 			}
 		}
-
-		for (lcModel* const SubModel : SubModels)
-			if (AddedModels.find(SubModel) == AddedModels.end())
-				AddModel(SubModel, SubModelCounts[SubModel], AddedModels);
-
-		lcInstructionsStep InstructionsStep;
 
 		InstructionsStep.Model = Model;
 		InstructionsStep.Step = Step;
@@ -247,15 +273,74 @@ void lcInstructions::AddModel(lcModel* Model, int Multiplier, std::set<const lcM
 		InstructionsStep.View = Data.GetView(Step);
 		InstructionsStep.Parts = GetParts(PartsList);
 
-		mSteps.push_back(std::move(InstructionsStep));
+		Steps.push_back(std::move(InstructionsStep));
 
 		FirstStep = Step + 1;
 		PageBreak = false;
 		Number++;
 	}
+
+	return Steps;
 }
 
-void lcInstructions::CreatePages()
+static lcInstructionsExtents lcGetInstructionsExtents(const std::vector<lcVector3>& Points, const lcMatrix44& ViewMatrix)
+{
+	lcInstructionsExtents Extents;
+
+	for (const lcVector3& Point : Points)
+	{
+		const lcVector3 ViewPoint = lcMul31(Point, ViewMatrix);
+
+		Extents.MinX = qMin(Extents.MinX, ViewPoint.x);
+		Extents.MinY = qMin(Extents.MinY, ViewPoint.y);
+		Extents.MinZ = qMin(Extents.MinZ, ViewPoint.z);
+		Extents.MaxX = qMax(Extents.MaxX, ViewPoint.x);
+		Extents.MaxY = qMax(Extents.MaxY, ViewPoint.y);
+		Extents.MaxZ = qMax(Extents.MaxZ, ViewPoint.z);
+	}
+
+	return Extents;
+}
+
+lcInstructionsStepFit lcInstructions::GetStepFit(const lcInstructionsStep& Step, const std::vector<lcVector3>& ModelPoints)
+{
+	const QSizeF Border(lcInstructionsPictureBorder, lcInstructionsPictureBorder);
+	const QSizeF FitSize = Step.ImageRect.size() - Border;
+	lcInstructionsStepFit Fit;
+
+	if (FitSize.width() < 1.0 || FitSize.height() < 1.0)
+		return Fit;
+
+	// The direction only, the position doesn't matter for an orthographic camera.
+	lcCamera Camera(true);
+
+	Camera.SetProjection(lcCameraProjection::Orthographic);
+	Camera.SetAngles(Step.View.Latitude, Step.View.Longitude, 1.0f);
+
+	Fit.Front = lcNormalize(Camera.mPosition - Camera.mTargetPosition);
+	Fit.Up = lcMul(Camera.mUpVector, lcMatrix33FromAxisAngle(Fit.Front, Step.View.Roll * LC_DTOR));
+
+	const lcMatrix44 ViewMatrix = lcMatrix44LookAt(Fit.Front, lcVector3(0.0f, 0.0f, 0.0f), Fit.Up);
+
+	Fit.Extents = lcGetInstructionsExtents(Step.Model->GetStepBoundingBoxPoints(Step.Step), ViewMatrix);
+
+	if (!Fit.Extents.IsValid())
+		return Fit;
+
+	const lcInstructionsExtents ModelExtents = lcGetInstructionsExtents(ModelPoints, ViewMatrix);
+
+	Fit.Scale = Fit.Extents.GetScale(FitSize);
+
+	if (ModelExtents.IsValid())
+		Fit.Scale = qMin(Fit.Scale, static_cast<double>(ModelExtents.GetScale(FitSize) * lcInstructionsMaxStepScale));
+
+	Fit.Scale *= Step.View.Zoom;
+	Fit.Size = (QSizeF(Fit.Extents.MaxX - Fit.Extents.MinX, Fit.Extents.MaxY - Fit.Extents.MinY) * Fit.Scale + Border).boundedTo(Step.ImageRect.size());
+
+	return Fit;
+}
+
+void lcInstructions::SetupPages()
 {
 	const QSizeF PageSize = GetPageSize();
 
@@ -266,21 +351,6 @@ void lcInstructions::CreatePages()
 	mScale = qBound(0.35, qMin(mCells.front().width() / 400.0, mCells.front().height() / 500.0), 1.0);
 	mUsedCells = 0;
 	mLastModel = nullptr;
-
-	for (lcInstructionsStep& Step : mSteps)
-		AddStep(std::move(Step));
-
-	mSteps.clear();
-
-	if (mSettings.BillOfMaterials)
-	{
-		lcPartsList PartsList;
-
-		mProject->GetMainModel()->GetPartsList(gDefaultColor, true, false, PartsList);
-		AddPartsPages(tr("Parts List"), GetParts(PartsList), true);
-	}
-
-	AddPageNumbers();
 }
 
 void lcInstructions::AddStep(lcInstructionsStep Step)

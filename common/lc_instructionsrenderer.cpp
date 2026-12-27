@@ -9,13 +9,11 @@
 #include "piece.h"
 
 constexpr double lcInstructionsLineWidth = 0.4; // Points.
-constexpr double lcInstructionsOutlineWidth = 1.8;
 constexpr double lcInstructionsMaxLineStuds = 0.1; // The edge lines of large models are thinner.
 constexpr double lcInstructionsMinStudPixels = 3.0; // Without edge lines below that, they would cover the pieces.
 constexpr double lcInstructionsMaxStepPixels = 64.0e6;
 constexpr double lcInstructionsMaxPagePixels = 128.0e6;
 constexpr double lcInstructionsMinSampleDpi = 300.0; // Pictures for less are made twice as large first.
-constexpr float lcInstructionsMaxStepScale = 2.0f; // Of the one that fits the complete model.
 constexpr size_t lcInstructionsMaxPartImagesSize = 128 * 1024 * 1024;
 static const QColor lcInstructionsOutlineColor(255, 80, 0);
 
@@ -85,42 +83,6 @@ lcResult<QImage> lcInstructionsRenderer::GetPartImage(const lcInstructionsItem& 
 	return Image;
 }
 
-struct lcInstructionsExtents
-{
-	float MinX = FLT_MAX, MinY = FLT_MAX, MinZ = FLT_MAX;
-	float MaxX = -FLT_MAX, MaxY = -FLT_MAX, MaxZ = -FLT_MAX;
-
-	bool IsValid() const
-	{
-		return MinX <= MaxX;
-	}
-
-	// Pixels for each unit so that everything fits.
-	float GetScale(const QSizeF& Size) const
-	{
-		return qMin(static_cast<float>(Size.width()) / qMax(MaxX - MinX, 1.0f), static_cast<float>(Size.height()) / qMax(MaxY - MinY, 1.0f));
-	}
-};
-
-static lcInstructionsExtents lcGetInstructionsExtents(const std::vector<lcVector3>& Points, const lcMatrix44& ViewMatrix)
-{
-	lcInstructionsExtents Extents;
-
-	for (const lcVector3& Point : Points)
-	{
-		const lcVector3 ViewPoint = lcMul31(Point, ViewMatrix);
-
-		Extents.MinX = qMin(Extents.MinX, ViewPoint.x);
-		Extents.MinY = qMin(Extents.MinY, ViewPoint.y);
-		Extents.MinZ = qMin(Extents.MinZ, ViewPoint.z);
-		Extents.MaxX = qMax(Extents.MaxX, ViewPoint.x);
-		Extents.MaxY = qMax(Extents.MaxY, ViewPoint.y);
-		Extents.MaxZ = qMax(Extents.MaxZ, ViewPoint.z);
-	}
-
-	return Extents;
-}
-
 // Draws a line around the pixels that are set in the mask.
 static void lcDrawInstructionsOutline(QImage& Image, const QImage& Mask, double OutlineWidth)
 {
@@ -187,21 +149,6 @@ lcResult<void> lcInstructionsRenderer::DrawStepImage(QPainter& Painter, const lc
 	const double PointScale = Dpi / 72.0;
 	const int SampleScale = lcGetSampleScale(Dpi);
 	const double PixelsPerPoint = PointScale * SampleScale;
-	const QSizeF Border(lcInstructionsOutlineWidth * 2.0 + 3.0, lcInstructionsOutlineWidth * 2.0 + 3.0);
-	const QSizeF FitSize = Step.ImageRect.size() - Border;
-
-	if (FitSize.width() < 1.0 || FitSize.height() < 1.0)
-		return lcResult<void>();
-
-	// The direction only, the position doesn't matter for an orthographic camera.
-	lcCamera Camera(true);
-
-	Camera.SetProjection(lcCameraProjection::Orthographic);
-	Camera.SetAngles(Step.View.Latitude, Step.View.Longitude, 1.0f);
-
-	const lcVector3 Front = lcNormalize(Camera.mPosition - Camera.mTargetPosition);
-	const lcVector3 Up = lcMul(Camera.mUpVector, lcMatrix33FromAxisAngle(Front, Step.View.Roll * LC_DTOR));
-	const lcMatrix44 ViewMatrix = lcMatrix44LookAt(Front, lcVector3(0.0f, 0.0f, 0.0f), Up);
 
 	if (mFitModel != Step.Model)
 	{
@@ -209,41 +156,36 @@ lcResult<void> lcInstructionsRenderer::DrawStepImage(QPainter& Painter, const lc
 		mFitPoints = Step.Model->GetStepBoundingBoxPoints(LC_STEP_MAX);
 	}
 
-	const lcInstructionsExtents Extents = lcGetInstructionsExtents(Step.Model->GetStepBoundingBoxPoints(Step.Step), ViewMatrix);
+	const lcInstructionsStepFit Fit = lcInstructions::GetStepFit(Step, mFitPoints);
+	const lcInstructionsExtents& Extents = Fit.Extents;
 
 	if (!Extents.IsValid())
 		return lcResult<void>();
 
-	const lcInstructionsExtents FitExtents = lcGetInstructionsExtents(mFitPoints, ViewMatrix);
-	double Scale = Extents.GetScale(FitSize);
-
-	if (FitExtents.IsValid())
-		Scale = qMin(Scale, static_cast<double>(FitExtents.GetScale(FitSize) * lcInstructionsMaxStepScale));
-
-	Scale *= Step.View.Zoom;
-
 	lcRenderOptions Options = lcGetInstructionsRenderOptions(PixelsPerPoint);
-	const double StudPixels = 20.0 * Scale * PixelsPerPoint;
+	const double StudPixels = 20.0 * Fit.Scale * PixelsPerPoint;
 
 	Options.LineWidth = static_cast<float>(qMax(qMin(lcInstructionsLineWidth * PixelsPerPoint, lcInstructionsMaxLineStuds * StudPixels), 1.0));
 	Options.DrawEdgeLines = StudPixels >= lcInstructionsMinStudPixels;
 
 	// Only the part of the page with the model is rendered. The place is a whole number of pixels, so that pictures aren't blurred.
-	const QSizeF ModelSize = (QSizeF(Extents.MaxX - Extents.MinX, Extents.MaxY - Extents.MinY) * Scale + Border).boundedTo(Step.ImageRect.size());
 	const QPointF Center = Step.ImageRect.center();
-	const QRect PixelRect(QPoint(qCeil((Center.x() - ModelSize.width() / 2.0) * PointScale), qCeil((Center.y() - ModelSize.height() / 2.0) * PointScale)),
-		QSize(qMax(qFloor(ModelSize.width() * PointScale), 1), qMax(qFloor(ModelSize.height() * PointScale), 1)));
+	const QRect PixelRect(QPoint(qCeil((Center.x() - Fit.Size.width() / 2.0) * PointScale), qCeil((Center.y() - Fit.Size.height() / 2.0) * PointScale)),
+		QSize(qMax(qFloor(Fit.Size.width() * PointScale), 1), qMax(qFloor(Fit.Size.height() * PointScale), 1)));
 	const QSize ImageSize = PixelRect.size() * SampleScale;
 
 	const float Depth = Extents.MaxZ - Extents.MinZ + 100.0f;
-	const lcVector3 Side = lcNormalize(lcCross(Up, Front));
-	const lcVector3 UpDirection = lcNormalize(lcCross(Front, Side));
-	const lcVector3 Target = Side * ((Extents.MinX + Extents.MaxX) / 2.0f) + UpDirection * ((Extents.MinY + Extents.MaxY) / 2.0f) + Front * ((Extents.MinZ + Extents.MaxZ) / 2.0f);
+	const lcVector3 Side = lcNormalize(lcCross(Fit.Up, Fit.Front));
+	const lcVector3 UpDirection = lcNormalize(lcCross(Fit.Front, Side));
+	const lcVector3 Target = Side * ((Extents.MinX + Extents.MaxX) / 2.0f) + UpDirection * ((Extents.MinY + Extents.MaxY) / 2.0f) + Fit.Front * ((Extents.MinZ + Extents.MaxZ) / 2.0f);
 
-	Camera.SetViewpoint(Target + Front * Depth, Target, UpDirection);
+	lcCamera Camera(true);
+
+	Camera.SetProjection(lcCameraProjection::Orthographic);
+	Camera.SetViewpoint(Target + Fit.Front * Depth, Target, UpDirection);
 	Camera.SetNearPlane(Depth * 0.25f);
 	Camera.SetFarPlane(Depth * 0.5f); // Four times as far for this projection.
-	Camera.SetFOV(static_cast<float>(ImageSize.height() / (Scale * PixelsPerPoint) / Depth * LC_RTOD));
+	Camera.SetFOV(static_cast<float>(ImageSize.height() / (Fit.Scale * PixelsPerPoint) / Depth * LC_RTOD));
 
 	lcBackgroundOptions Background;
 	Background.Mode = lcBackgroundMode::CustomColor;

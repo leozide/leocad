@@ -44,7 +44,6 @@ the sample files or the PDF programs, and those for BrickLink, joints, keywords,
   the parts library); to be reported upstream.
 - Translations are not updated for the new texts.
 - Rendering was never tried with a real POV-Ray or Blender, nor on Windows and macOS. In the scene for POV-Ray, lights of the model are 25 times too far away, and the default lights make hard shadows.
-- A model can name a file on the computer that is put into its scene for POV-Ray (`HEADER_INCLUDE_FILE`, `FOOTER_INCLUDE_FILE`).
 - The Blender add-on is compared with a checksum from the same address it is downloaded from.
 - Instructions: no arrows or cover page, nothing on a page can be moved, and new pieces behind others can't be seen. The orange outline is hard to see on brown and orange parts.
 - Suggested steps: tall thin parts stand early, and nothing checks if new pieces can be seen. The window shows no picture of a step before it's applied.

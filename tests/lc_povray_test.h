@@ -10,6 +10,8 @@ class lcPovRayTests : public lcRenderDialogTests
 private slots:
 	void PovSceneNumbers();
 	void PovSceneOptions();
+	void PovSceneIncludes_data();
+	void PovSceneIncludes();
 	void PovSceneLights();
 	void PovSceneUserLights();
 	void PovSceneMaterials();

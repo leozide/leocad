@@ -6,6 +6,7 @@
 #include "lc_profile.h"
 #include "lc_blenderpreferences.h"
 #include "lc_model.h"
+#include "lc_povrayexport.h"
 #include "lc_qutils.h"
 
 #if !LC_DISABLE_RENDER_DIALOG
@@ -161,17 +162,6 @@ QString lcRenderDialog::GetPOVFileName() const
 	return GetTemporaryFileName(QLatin1String("leocad-render.pov"));
 }
 
-QString lcRenderDialog::GetPOVRayPath() const
-{
-#if LC_ENABLE_SYSTEM_POVRAY
-	return lcGetProfileString(LC_PROFILE_POVRAY_PATH);
-#elif defined(Q_OS_WIN)
-	return QDir::cleanPath(QCoreApplication::applicationDirPath() + QLatin1String("/povconsole32-sse2.exe"));
-#else
-	return QDir::cleanPath(QCoreApplication::applicationDirPath() + QLatin1String("/povray"));
-#endif
-}
-
 static bool lcIsProgram(const QString& FileName)
 {
 	const QFileInfo FileInfo(FileName);
@@ -309,9 +299,9 @@ void lcRenderDialog::RenderButtonClicked()
 
 	if (mDialogMode != lcRenderDialogMode::RenderPOVRay)
 		Problem = GetBlenderProblem();
-	else if (!lcIsProgram(GetPOVRayPath()))
+	else if (!lcIsProgram(lcPOVRayExporter::GetProgramPath()))
 	{
-		Problem = tr("POV-Ray wasn't found. LeoCAD looked for the program '%1'.").arg(QDir::toNativeSeparators(GetPOVRayPath())) + QLatin1String("\n\n");
+		Problem = tr("POV-Ray wasn't found. LeoCAD looked for the program '%1'.").arg(QDir::toNativeSeparators(lcPOVRayExporter::GetProgramPath())) + QLatin1String("\n\n");
 #if LC_ENABLE_SYSTEM_POVRAY
 		Problem += tr("Install POV-Ray 3.7, for example with the package manager of your system. If the program is in another place, choose it as POV-Ray Executable on the General page of the preferences (View > Preferences...).");
 #else
@@ -405,7 +395,7 @@ void lcRenderDialog::RenderPOVRay()
 		break;
 	}
 
-	const QString POVRayPath = GetPOVRayPath();
+	const QString POVRayPath = lcPOVRayExporter::GetProgramPath();
 
 #if LC_ENABLE_SYSTEM_POVRAY
 	Arguments.append("+FN");
@@ -415,34 +405,8 @@ void lcRenderDialog::RenderPOVRay()
 	// The scene has the names of its pictures without the folder.
 	Arguments.append(QString::fromLatin1("+L\"%1\"").arg(mTemporaryDirectory.path()));
 
-	const QString POVRayDir = QFileInfo(POVRayPath).absolutePath();
-	const QString IncludePath = QDir::cleanPath(POVRayDir + "/include");
-
-	if (QFileInfo::exists(IncludePath))
-		Arguments.append(QString("+L\"%1\"").arg(IncludePath));
-
-	const QString IniPath = QDir::cleanPath(POVRayDir + "/ini");
-
-	if (QFileInfo::exists(IniPath))
-		Arguments.append(QString("+L\"%1\"").arg(IniPath));
-
-	if (lcGetActiveProject()->GetModels()[0]->GetPOVRayOptions().UseLGEO)
-	{
-		const QString LGEOPath = lcGetProfileString(LC_PROFILE_POVRAY_LGEO_PATH);
-
-		if (QFileInfo::exists(LGEOPath))
-		{
-			const QString LgPath = QDir::cleanPath(LGEOPath + "/lg");
-			if (QFileInfo::exists(LgPath))
-				Arguments.append(QString("+L\"%1\"").arg(LgPath));
-			const QString ArPath = QDir::cleanPath(LGEOPath + "/ar");
-			if (QFileInfo::exists(ArPath))
-				Arguments.append(QString("+L\"%1\"").arg(ArPath));
-			const QString StlPath = QDir::cleanPath(LGEOPath + "/stl");
-			if (QFileInfo::exists(StlPath))
-				Arguments.append(QString("+L\"%1\"").arg(StlPath));
-		}
-	}
+	for (const QString& Folder : lcPOVRayExporter::GetIncludeFolders(lcGetActiveProject()->GetModels()[0]->GetPOVRayOptions().UseLGEO))
+		Arguments.append(QString("+L\"%1\"").arg(Folder));
 
 	lcRenderProcess* Process = new lcRenderProcess(this);
 #if LC_ENABLE_SYSTEM_POVRAY

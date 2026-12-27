@@ -41,6 +41,13 @@ public:
 
 	static std::vector<lcPOVRayImage> GetImages(const std::vector<lcModelPartsEntry>& ModelParts, const QString& FileName);
 
+	// Returns the program that is used to render scenes.
+	static QString GetProgramPath();
+	// Returns the folders that exist of the ones where the program looks for include files.
+	static QStringList GetIncludeFolders(bool UseLGEO);
+	// Models come from anywhere, so they can only name files that the user put in one of these folders.
+	static bool CanInclude(const QString& FileName, bool UseLGEO);
+
 private:
 	void CalculateLimits();
 	void WriteHeader();

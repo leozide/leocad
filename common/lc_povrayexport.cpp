@@ -5,6 +5,7 @@
 #include "lc_file.h"
 #include "lc_library.h"
 #include "lc_mesh.h"
+#include "lc_profile.h"
 #include "lc_string.h"
 #include "lc_texture.h"
 #include "light.h"
@@ -73,6 +74,60 @@ std::vector<lcPOVRayImage> lcPOVRayExporter::GetImages(const std::vector<lcModel
 	}
 
 	return Images;
+}
+
+QString lcPOVRayExporter::GetProgramPath()
+{
+#if LC_ENABLE_SYSTEM_POVRAY
+	return lcGetProfileString(LC_PROFILE_POVRAY_PATH);
+#elif defined(Q_OS_WIN)
+	return QDir::cleanPath(QCoreApplication::applicationDirPath() + QLatin1String("/povconsole32-sse2.exe"));
+#else
+	return QDir::cleanPath(QCoreApplication::applicationDirPath() + QLatin1String("/povray"));
+#endif
+}
+
+QStringList lcPOVRayExporter::GetIncludeFolders(bool UseLGEO)
+{
+	QStringList Folders;
+	const auto AddFolders = [&Folders](const QString& Path, const QStringList& Names)
+	{
+		for (const QString& Name : Names)
+		{
+			const QString Folder = QDir::cleanPath(Path + QLatin1Char('/') + Name);
+
+			if (QFileInfo::exists(Folder))
+				Folders.append(Folder);
+		}
+	};
+
+	QString ProgramPath = GetProgramPath();
+
+	// A program without a path is found like in a terminal, it isn't in the current folder.
+	if (!ProgramPath.isEmpty() && !QFileInfo(ProgramPath).isAbsolute())
+		ProgramPath = QStandardPaths::findExecutable(ProgramPath);
+
+	if (!ProgramPath.isEmpty())
+		AddFolders(QFileInfo(ProgramPath).absolutePath(), { QLatin1String("include"), QLatin1String("ini") });
+
+	const QString LGEOPath = UseLGEO ? lcGetProfileString(LC_PROFILE_POVRAY_LGEO_PATH) : QString();
+
+	if (!LGEOPath.isEmpty())
+		AddFolders(LGEOPath, { QLatin1String("lg"), QLatin1String("ar"), QLatin1String("stl") });
+
+	return Folders;
+}
+
+bool lcPOVRayExporter::CanInclude(const QString& FileName, bool UseLGEO)
+{
+	const auto IsInvalid = [](QChar Character) { return Character.unicode() < 32 || Character.unicode() > 255 || Character == QLatin1Char('"'); };
+
+	if (FileName.isEmpty() || !lcPiecesLibrary::IsPlainFileName(FileName) || std::any_of(FileName.begin(), FileName.end(), IsInvalid))
+		return false;
+
+	const QStringList Folders = GetIncludeFolders(UseLGEO);
+
+	return std::any_of(Folders.begin(), Folders.end(), [&FileName](const QString& Folder) { return QFileInfo(QDir(Folder), FileName).isFile(); });
 }
 
 lcResult<void> lcPOVRayExporter::Export()
@@ -169,7 +224,7 @@ void lcPOVRayExporter::WriteInclude(const QString& FileName, const char* Before,
 {
 	char Line[2048];
 
-	if (FileName.isEmpty())
+	if (!CanInclude(FileName, mScene.Options.UseLGEO))
 		return;
 
 	snprintf(Line, sizeof(Line), "%s#include \"%s\"%s", Before, FileName.toLatin1().constData(), After);

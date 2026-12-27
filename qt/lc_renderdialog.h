@@ -90,7 +90,6 @@ protected:
 	bool PromptCancel();
 	void ShowResult();
 	QString GetTemporaryFileName(const QString& Name) const;
-	QString GetPOVRayPath() const;
 	QString GetBlenderProblem() const;
 	bool ConfirmOutputFile();
 	bool SaveOutputFile(const QByteArray& Data);

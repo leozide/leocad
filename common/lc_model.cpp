@@ -3,6 +3,7 @@
 #include "lc_modelproxy.h"
 #include "lc_modelhistory.h"
 #include "lc_partimages.h"
+#include "lc_povrayexport.h"
 #include "piece.h"
 #include "camera.h"
 #include "light.h"
@@ -121,15 +122,11 @@ void lcPOVRayOptions::ParseLDrawLine(QTextStream& LineStream)
 
 	if (Token == QLatin1String("HEADER_INCLUDE_FILE"))
 	{
-		LineStream >> HeaderIncludeFile;
-		if (!QFileInfo(HeaderIncludeFile).isReadable())
-			HeaderIncludeFile.clear();
+		HeaderIncludeFile = LineStream.readAll().trimmed();
 	}
 	else if (Token == QLatin1String("FOOTER_INCLUDE_FILE"))
 	{
-		LineStream >> FooterIncludeFile;
-		if (!QFileInfo(FooterIncludeFile).isReadable())
-			FooterIncludeFile.clear();
+		FooterIncludeFile = LineStream.readAll().trimmed();
 	}
 	else if (Token == QLatin1String("FLOOR_AXIS"))
 	{
@@ -159,9 +156,9 @@ void lcPOVRayOptions::SaveLDraw(QTextStream& Stream) const
 {
 	const QLatin1String LineEnding("\r\n");
 	if (!HeaderIncludeFile.isEmpty())
-		Stream << QLatin1String("0 !LEOCAD POV_RAY HEADER_INCLUDE_FILE ") << QDir::toNativeSeparators(HeaderIncludeFile) << LineEnding;
+		Stream << QLatin1String("0 !LEOCAD POV_RAY HEADER_INCLUDE_FILE ") << HeaderIncludeFile << LineEnding;
 	if (!FooterIncludeFile.isEmpty())
-		Stream << QLatin1String("0 !LEOCAD POV_RAY FOOTER_INCLUDE_FILE ") << QDir::toNativeSeparators(FooterIncludeFile) << LineEnding;
+		Stream << QLatin1String("0 !LEOCAD POV_RAY FOOTER_INCLUDE_FILE ") << FooterIncludeFile << LineEnding;
 	if (FloorAxis != 1)
 		Stream << QLatin1String("0 !LEOCAD POV_RAY FLOOR_AXIS ") << FloorAxis << LineEnding;
 	if (FloorColor != lcVector3(0.8f,0.8f,0.8f))
@@ -1157,6 +1154,10 @@ void lcModel::LoadLDraw(QIODevice& Device, Project* Project)
 
 		std::sort(mFilePieceLines.begin(), mFilePieceLines.end());
 	}
+
+	for (const QString& FileName : { mPOVRayOptions.HeaderIncludeFile, mPOVRayOptions.FooterIncludeFile })
+		if (!FileName.isEmpty() && Project && !lcPOVRayExporter::CanInclude(FileName, mPOVRayOptions.UseLGEO))
+			Project->AddLoadWarning(tr("Model '%1': the include file '%2' for POV-Ray is ignored. It must be the name of a file in the include folder of POV-Ray or LGEO, without a path.").arg(GetFileName(), FileName));
 
 	mFileLastStep = mPieces.empty() ? 1 : mPieces.back()->GetStepShow();
 	mFileEmptySteps = CurrentStep - mFileLastStep;

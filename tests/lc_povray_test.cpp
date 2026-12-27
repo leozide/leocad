@@ -154,22 +154,115 @@ void lcPovRayTests::PovSceneOptions()
 	}
 
 	lcPovScene Scene;
-	// Names with spaces can't be read from a model.
-	QTemporaryDir Folder(QDir(QDir::tempPath()).filePath("include-XXXXXX"));
-	QFile Include(Folder.filePath("header.inc"));
 
-	QVERIFY(Folder.isValid() && Include.open(QIODevice::WriteOnly));
-	Include.close();
 	QVERIFY(Scene.Export("0 !LEOCAD POV_RAY EXCLUDE_FLOOR\n0 !LEOCAD POV_RAY EXCLUDE_BACKGROUND\n0 !LEOCAD POV_RAY NO_REFLECTION\n0 !LEOCAD POV_RAY NO_SHADOWS\n"
-		"0 !LEOCAD POV_RAY FLOOR_COLOR_RGB 0.5 0.25 1\n0 !LEOCAD POV_RAY HEADER_INCLUDE_FILE " + Include.fileName().toUtf8() + "\n0 !LEOCAD POV_RAY FOOTER_INCLUDE_FILE missing.inc\n"
+		"0 !LEOCAD POV_RAY FLOOR_COLOR_RGB 0.5 0.25 1\n"
 		"1 4 0 0 0 1 0 0 0 1 0 0 0 1 box.dat\n"));
 	QCOMPARE(Scene.GetValue("Floor"), QString("false"));
 	QCOMPARE(Scene.GetValue("Background"), QString("false"));
 	QCOMPARE(Scene.GetValue("ModelReflection"), QString("0"));
 	QCOMPARE(Scene.GetValue("ModelShadow"), QString("0"));
 	QVERIFY(lcIsNear(Scene.GetVector("FloorColor"), lcVector3(0.5f, 0.25f, 1.0f)));
-	QCOMPARE(Scene.Text.count("#include"), 1);
-	QVERIFY(Scene.Text.indexOf("#include \"" + Include.fileName() + "\"\n") < Scene.Text.indexOf("#ifndef (MinX)"));
+	QCOMPARE(Scene.Text.count("#include"), 0);
+}
+
+// Restores a value of the profile.
+struct lcPovProfileScope
+{
+	~lcPovProfileScope()
+	{
+		lcSetProfileString(LC_PROFILE_POVRAY_PATH, PovPath);
+		lcSetProfileString(LC_PROFILE_POVRAY_LGEO_PATH, LgeoPath);
+	}
+
+	QString PovPath = lcGetProfileString(LC_PROFILE_POVRAY_PATH);
+	QString LgeoPath = lcGetProfileString(LC_PROFILE_POVRAY_LGEO_PATH);
+};
+
+static bool lcWriteFile(const QString& FileName, const QByteArray& Data = "// text\n")
+{
+	QFile File(FileName);
+
+	return QDir().mkpath(QFileInfo(FileName).absolutePath()) && File.open(QIODevice::WriteOnly) && File.write(Data) == Data.size();
+}
+
+// The names are a part of the file, which can come from anywhere, so they can't choose a file of the computer.
+void lcPovRayTests::PovSceneIncludes_data()
+{
+	QTest::addColumn<QString>("Name");
+	QTest::addColumn<bool>("UseLGEO");
+	QTest::addColumn<bool>("Included");
+
+	QTest::newRow("include folder") << "studio.inc" << false << true;
+	QTest::newRow("name with spaces") << "my studio.inc" << false << true;
+	QTest::newRow("LGEO folder") << "lamps.inc" << true << true;
+	QTest::newRow("LGEO not used") << "lamps.inc" << false << false;
+	QTest::newRow("missing") << "missing.inc" << false << false;
+	QTest::newRow("folder") << "folder" << false << false;
+	QTest::newRow("absolute path") << "%1/secret.inc" << false << false;
+	QTest::newRow("absolute path of the include folder") << "%1/include/studio.inc" << false << false;
+	QTest::newRow("path to a parent folder") << "../secret.inc" << false << false;
+	QTest::newRow("path with backslashes") << "..\\secret.inc" << false << false;
+	QTest::newRow("folder in the include folder") << "folder/inner.inc" << false << false;
+	QTest::newRow("parent folder") << ".." << false << false;
+	QTest::newRow("quotes") << "a\" #declare b = \"c.inc" << false << false;
+	QTest::newRow("system file") << "/etc/passwd" << false << false;
+}
+
+void lcPovRayTests::PovSceneIncludes()
+{
+	QFETCH(QString, Name);
+	QFETCH(bool, UseLGEO);
+	QFETCH(bool, Included);
+
+	const lcPovProfileScope Profile;
+	QTemporaryDir Folder(QDir(QDir::tempPath()).filePath("include-XXXXXX")); // Without spaces.
+
+	QVERIFY(Folder.isValid());
+
+	for (const char* FileName : { "secret.inc", "include/studio.inc", "include/my studio.inc", "include/folder/inner.inc", "lgeo/lg/lamps.inc" })
+		QVERIFY(lcWriteFile(Folder.filePath(FileName)));
+
+	QVERIFY(lcWriteFile(Folder.filePath("lgeo/lg_elements.lst")) && lcWriteFile(Folder.filePath("lgeo/lg_colors.lst")));
+#ifdef Q_OS_LINUX
+	QVERIFY(lcWriteFile(Folder.filePath("include/a\" #declare b = \"c.inc")));
+#endif
+	lcSetProfileString(LC_PROFILE_POVRAY_PATH, Folder.filePath("povray"));
+	lcSetProfileString(LC_PROFILE_POVRAY_LGEO_PATH, Folder.filePath("lgeo"));
+
+	if (Name.contains("%1"))
+		Name = Name.arg(Folder.path());
+
+#if !LC_ENABLE_SYSTEM_POVRAY
+	if (Included && !UseLGEO)
+		QSKIP("The include folder is the one of the application.");
+#endif
+
+	for (const char* Type : { "HEADER", "FOOTER" })
+	{
+		const QByteArray Line = QByteArray("0 !LEOCAD POV_RAY ") + Type + "_INCLUDE_FILE " + Name.toUtf8();
+		lcPovScene Scene;
+
+		QVERIFY(Scene.Export((UseLGEO ? "0 !LEOCAD POV_RAY USE_LGEO\n" : "") + Line + "\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 box.dat\n"));
+
+		const int Position = Scene.Text.indexOf("#include \"" + Name + "\"\n");
+
+		QCOMPARE(Position != -1, Included);
+		QCOMPARE(Scene.Text.contains("secret") || Scene.Text.contains("passwd") || Scene.Text.contains("#declare b"), false);
+
+		if (Included)
+			QCOMPARE(Position < Scene.Text.indexOf("#ifndef (MinX)"), Type == QByteArray("HEADER"));
+
+		// The user is told about the ones that are left out, and the file keeps the line.
+		const std::vector<QString> Warnings = gApplication->mProject->GetLoadWarningDetails();
+
+		QCOMPARE(std::count_if(Warnings.begin(), Warnings.end(), [](const QString& Warning) { return Warning.contains("include file"); }), Included ? 0 : 1);
+		QVERIFY(gApplication->mProject->Save(Scene.Window.FilePath("saved.mpd")));
+
+		QFile Saved(Scene.Window.FilePath("saved.mpd"));
+
+		QVERIFY(Saved.open(QIODevice::ReadOnly) && Saved.readAll().contains(Line + "\n"));
+	}
 }
 
 void lcPovRayTests::PovSceneLights()

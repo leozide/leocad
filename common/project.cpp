@@ -3886,7 +3886,7 @@ lcResult<void> Project::ExportHTML(const lcHTMLExportOptions& Options)
 	return lcResult<void>();
 }
 
-lcResult<void> Project::ExportPOVRay(const QString& FileName)
+lcResult<void> Project::ExportPOVRay(const QString& FileName, const std::function<QString(const QString&)>& CheckImageFile)
 {
 	const std::vector<lcModelPartsEntry> ModelParts = GetModelParts();
 
@@ -3894,6 +3894,20 @@ lcResult<void> Project::ExportPOVRay(const QString& FileName)
 
 	if (SaveFileName.isEmpty())
 		return lcUnexpected(QString());
+
+	const std::vector<lcPOVRayImage> Images = lcPOVRayExporter::GetImages(ModelParts, SaveFileName);
+
+	for (const lcPOVRayImage& Image : Images)
+	{
+		const QString Error = CheckImageFile ? CheckImageFile(Image.FileName) : QString();
+
+		if (!Error.isEmpty())
+			return lcUnexpected(Error);
+	}
+
+	for (const lcPOVRayImage& Image : Images)
+		if (!Image.Image.save(Image.FileName, "PNG"))
+			return lcUnexpected(tr("Could not open file '%1' for writing.").arg(Image.FileName));
 
 	lcDiskFile POVFile(SaveFileName);
 
@@ -3909,6 +3923,7 @@ lcResult<void> Project::ExportPOVRay(const QString& FileName)
 		QLatin1String("LC_") + MakeExportNameFragment(QString(mModels[0]->GetFileName())),
 		mModels[0]->GetPOVRayOptions(),
 		ModelParts,
+		Images,
 		gMainWindow->GetActiveModel()->GetLights(),
 		gMainWindow->GetActiveView()->GetActiveSubmodelTransform(),
 		gMainWindow->GetActiveView()->GetCamera()->GetName(),

@@ -270,18 +270,70 @@ bool lcMesh::IntersectsPlanes(const lcVector4 (&Planes)[6])
 		return IntersectsPlanes<GLuint>(Planes);
 }
 
+// Writes the triangles of a section again with the picture, which can have transparent parts. They are 0.05 LDU above the ones with the color.
 template<typename IndexType>
-void lcMesh::ExportPOVRay(lcFile& File, const char* MeshName, const char** ColorTable)
+void lcMesh::ExportPOVRayImage(lcFile& File, const lcMeshSection* Section, const char* ImageName)
+{
+	const lcVertexTextured* Verts = GetTexturedVertexData();
+	const IndexType* Indices = (IndexType*)mIndexData + Section->DrawOffset / sizeof(IndexType);
+	char Line[1024];
+
+	File.WriteLine(" mesh {\n");
+
+	for (int Idx = 0; Idx < Section->DrawCount; Idx += 3)
+	{
+		lcVector3 Positions[3], Normals[3];
+		lcVector2 TexCoords[3];
+
+		for (int CornerIdx = 0; CornerIdx < 3; CornerIdx++)
+		{
+			const lcVertexTextured& Vertex = Verts[Indices[Idx + CornerIdx]];
+			const lcVector3 Normal = lcUnpackNormal(Vertex.Normal);
+			const lcVector3 Position = Vertex.Position / 25.0f + Normal * 0.002f;
+
+			Positions[CornerIdx] = lcVector3(-Position.y, -Position.x, Position.z);
+			Normals[CornerIdx] = lcVector3(-Normal.y, -Normal.x, Normal.z);
+			// The first row of the picture is at 0 in LeoCAD and at 1 in POV-Ray.
+			TexCoords[CornerIdx] = lcVector2(Vertex.TexCoord.x, 1.0f - Vertex.TexCoord.y);
+		}
+
+		snprintf(Line, sizeof(Line), "  smooth_triangle { <%g, %g, %g>, <%g, %g, %g>, <%g, %g, %g>, <%g, %g, %g>, <%g, %g, %g>, <%g, %g, %g> uv_vectors <%g, %g>, <%g, %g>, <%g, %g> }\n",
+		         Positions[0].x, Positions[0].y, Positions[0].z, Normals[0].x, Normals[0].y, Normals[0].z,
+		         Positions[1].x, Positions[1].y, Positions[1].z, Normals[1].x, Normals[1].y, Normals[1].z,
+		         Positions[2].x, Positions[2].y, Positions[2].z, Normals[2].x, Normals[2].y, Normals[2].z,
+		         TexCoords[0].x, TexCoords[0].y, TexCoords[1].x, TexCoords[1].y, TexCoords[2].x, TexCoords[2].y);
+		File.WriteLine(Line);
+	}
+
+	snprintf(Line, sizeof(Line), "  texture { pigment { uv_mapping image_map { png \"%s\" once interpolate 2 } } finish { emission 0 ambient Ambient diffuse Diffuse } }\n }\n", ImageName);
+	File.WriteLine(Line);
+}
+
+template<typename IndexType>
+void lcMesh::ExportPOVRay(lcFile& File, const char* MeshName, const char** ColorTable, const std::map<const lcTexture*, QByteArray>& ImageNames)
 {
 	char Line[1024];
 
 	int NumSections = 0;
+
+	const auto GetImageName = [&ImageNames](const lcMeshSection* Section) -> const char*
+	{
+		if (Section->PrimitiveType != LC_MESH_TEXTURED_TRIANGLES)
+			return nullptr;
+
+		const auto ImageName = ImageNames.find(Section->Texture.Get());
+
+		return ImageName != ImageNames.end() ? ImageName->second.constData() : nullptr;
+	};
 
 	for (int SectionIdx = 0; SectionIdx < mLods[LC_MESH_LOD_HIGH].NumSections; SectionIdx++)
 	{
 		const lcMeshSection* const Section = &mLods[LC_MESH_LOD_HIGH].Sections[SectionIdx];
 
 		if (Section->PrimitiveType == LC_MESH_TRIANGLES || Section->PrimitiveType == LC_MESH_TEXTURED_TRIANGLES)
+			NumSections++;
+
+		if (GetImageName(Section))
 			NumSections++;
 	}
 
@@ -350,17 +402,20 @@ void lcMesh::ExportPOVRay(lcFile& File, const char* MeshName, const char** Color
 
 		if (NumSections > 1)
 			File.WriteLine(" }\n");
+
+		if (const char* ImageName = GetImageName(Section))
+			ExportPOVRayImage<IndexType>(File, Section, ImageName);
 	}
 
 	File.WriteLine("}\n\n");
 }
 
-void lcMesh::ExportPOVRay(lcFile& File, const char* MeshName, const char** ColorTable)
+void lcMesh::ExportPOVRay(lcFile& File, const char* MeshName, const char** ColorTable, const std::map<const lcTexture*, QByteArray>& ImageNames)
 {
 	if (mIndexType == GL_UNSIGNED_SHORT)
-		ExportPOVRay<GLushort>(File, MeshName, ColorTable);
+		ExportPOVRay<GLushort>(File, MeshName, ColorTable, ImageNames);
 	else
-		ExportPOVRay<GLuint>(File, MeshName, ColorTable);
+		ExportPOVRay<GLuint>(File, MeshName, ColorTable, ImageNames);
 }
 
 template<typename IndexType>

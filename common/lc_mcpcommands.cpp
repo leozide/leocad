@@ -189,7 +189,7 @@ lcMcpCommands::lcMcpCommands()
 	mCommands.push_back(lcMcpCommand{ "export", "Export",
 		"Export the main model of the project, which is the first one in list_models, with all its submodels to a file. The project itself is still saved with save_project.",
 		lcMcpMakeSchema(QJsonObject{
-			{ "format", QJsonObject{ { "type", "string" }, { "enum", QJsonArray{ "obj", "dae", "csv", "pov", "ldr", "bricklink" } }, { "description", "obj: Wavefront, also writes a .mtl file next to it. dae: COLLADA. csv: parts list. pov: POV-Ray. ldr: a copy as an LDraw file. bricklink: a Wanted List as .xml for BrickLink, the result has the same wanted_list as get_parts_list with check; tell the user what is in it." } } },
+			{ "format", QJsonObject{ { "type", "string" }, { "enum", QJsonArray{ "obj", "dae", "csv", "pov", "ldr", "bricklink" } }, { "description", "obj: Wavefront, also writes a .mtl file next to it. dae: COLLADA. csv: parts list. pov: POV-Ray, also writes the pictures on the parts as .png files next to it. ldr: a copy as an LDraw file. bricklink: a Wanted List as .xml for BrickLink, the result has the same wanted_list as get_parts_list with check; tell the user what is in it." } } },
 			{ "path", Describe(PathProperty, "Absolute path of the file, in an existing directory. The extension must match the format, ldr also accepts .mpd, and bricklink needs .xml.") },
 			{ "overwrite", Describe(BooleanProperty, OverwriteDescription) }
 		}, QJsonArray{ "format", "path" }),

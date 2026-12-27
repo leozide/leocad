@@ -5,6 +5,14 @@
 #include "lc_model.h"
 #include "lc_piecedata.h"
 
+// The picture of a texture, in a file next to the scene.
+struct lcPOVRayImage
+{
+	const lcTexture* Texture;
+	QString FileName;
+	QImage Image;
+};
+
 // What a scene for POV-Ray is made of. The objects are only borrowed.
 struct lcPOVRayScene
 {
@@ -12,6 +20,7 @@ struct lcPOVRayScene
 	QString TopModelName;
 	lcPOVRayOptions Options;
 	const std::vector<lcModelPartsEntry>& ModelParts;
+	const std::vector<lcPOVRayImage>& Images;
 	const std::vector<std::unique_ptr<lcLight>>& Lights;
 	lcMatrix44 LightToWorld;
 	QString CameraName;
@@ -29,6 +38,8 @@ public:
 	lcPOVRayExporter(lcFile& File, const lcPOVRayScene& Scene);
 
 	lcResult<void> Export();
+
+	static std::vector<lcPOVRayImage> GetImages(const std::vector<lcModelPartsEntry>& ModelParts, const QString& FileName);
 
 private:
 	void CalculateLimits();

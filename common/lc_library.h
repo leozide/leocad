@@ -299,6 +299,9 @@ public:
 	// Returns the borrowed placeholder mesh for pending or failed piece geometry.
 	lcMesh* GetLoadingMesh() const;
 
+	// Returns private decoded pixels/errors without GL upload or publication.
+	lcTextureBuildResult BuildTextureData(const lcFileSource& Source);
+
 signals:
 	void AssetStatusChanged();
 	void PartLoaded(lcPieceData* PieceData);
@@ -331,9 +334,6 @@ protected:
 
 	// Serializes geometry on the UI thread; compression and atomic writes run in the global pool.
 	void SaveBuiltPieceDataCache(const lcPieceSourceSnapshot& Source, lcMesh& Mesh, const lcConnections& Connections = lcConnections());
-
-	// Returns private decoded pixels/errors without GL upload or publication.
-	lcTextureBuildResult BuildTextureData(const lcFileSource& Source);
 
 	// The loader calls this only when cancelling the current request, before releasing its hold.
 	void PieceDataLoadCancelled(lcPieceData* PieceData);

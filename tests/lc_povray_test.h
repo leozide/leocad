@@ -14,6 +14,9 @@ private slots:
 	void PovSceneUserLights();
 	void PovSceneMaterials();
 	void PovSceneMeshes();
+	void PovScenePrints();
+	void PovScenePrintsUnreadable();
+	void PovScenePrintsMcp();
 	void PovSceneLgeo();
 	void PovSceneEmpty();
 	void PovSceneReference();

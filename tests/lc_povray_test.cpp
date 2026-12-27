@@ -3,6 +3,7 @@
 #include "lc_colors.h"
 #include "lc_mcptestproject.h"
 #include "lc_profile.h"
+#include "lc_rendertestproject.h"
 #include "lc_view.h"
 #include "light.h"
 
@@ -119,25 +120,20 @@ void lcPovRayTests::PovSceneNumbers()
 	QVERIFY(Scene.Text.contains("\n// LDraw File: main.ldr\n// Date: "));
 	QVERIFY(Scene.Text.contains("\n#version 3.7;\n\nglobal_settings { assumed_gamma 1.0 }\n"));
 
-	// The other limits are in LDU and in the axes of LeoCAD, but not the bottom.
-	QCOMPARE(Scene.GetNumber("MinX"), 80.0f);
-	QCOMPARE(Scene.GetNumber("MinY"), -10.0f);
-	QCOMPARE(Scene.GetNumber("MinZ"), -16.0f);
-	QCOMPARE(Scene.GetNumber("MaxX"), 120.0f);
-	QCOMPARE(Scene.GetNumber("MaxY"), -10.0f);
-	QCOMPARE(Scene.GetNumber("MaxZ"), 8.0f);
-
 	// The scene has 25 LDU for each unit, and X and Y swapped.
+	QVERIFY(lcIsNear(lcVector3(Scene.GetNumber("MinX"), Scene.GetNumber("MinY"), Scene.GetNumber("MinZ")), lcVector3(-0.4f, 3.2f, -0.64f)));
+	QVERIFY(lcIsNear(lcVector3(Scene.GetNumber("MaxX"), Scene.GetNumber("MaxY"), Scene.GetNumber("MaxZ")), lcVector3(0.4f, 4.8f, 0.32f)));
 	QVERIFY(lcIsNear(lcVector3(Scene.GetNumber("CenterX"), Scene.GetNumber("CenterY"), Scene.GetNumber("CenterZ")), lcVector3(0.0f, 4.0f, -0.16f)));
 	QVERIFY(qAbs(Scene.GetNumber("Radius") - sqrtf(20.0f * 20.0f + 10.0f * 10.0f + 12.0f * 12.0f) / 25.0f) < 0.001f);
 	QVERIFY(lcIsNear(Scene.GetVector("CameraLocation"), lcVector3(-20.0f, 6.0f, 10.0f)));
 	QVERIFY(lcIsNear(Scene.GetVector("CameraTarget"), lcVector3(1.0f, 4.0f, -2.0f)));
 	QCOMPARE(Scene.GetNumber("CameraAngle"), 30.0f);
 	QVERIFY(Scene.GetVector("CameraSky").z > 0.8f);
-	QVERIFY(Scene.Text.contains("    angle CameraAngle * image_width / image_height\n"));
+	QVERIFY(Scene.Text.contains("    angle degrees(2 * atan2(tan(radians(CameraAngle) / 2) * image_width / image_height, 1))\n"));
 
-	QCOMPARE(Scene.GetValue("FloorAxis"), QString("y"));
-	QCOMPARE(Scene.GetValue("FloorLocation"), QString("MaxY"));
+	// Under the model.
+	QCOMPARE(Scene.GetValue("FloorAxis"), QString("z"));
+	QCOMPARE(Scene.GetValue("FloorLocation"), QString("MinZ"));
 	QCOMPARE(Scene.GetValue("Floor"), QString("true"));
 	QCOMPARE(Scene.GetValue("Background"), QString("true"));
 	QVERIFY(Scene.Text.contains("    plane { FloorAxis, FloorLocation hollow }\n"));
@@ -145,7 +141,8 @@ void lcPovRayTests::PovSceneNumbers()
 
 void lcPovRayTests::PovSceneOptions()
 {
-	const QList<QPair<QByteArray, QStringList>> Axes{ { "0", { "x", "MaxX" } }, { "1", { "y", "MaxY" } }, { "2", { "z", "MaxZ" } } };
+	// The axes of LDraw, with Y down.
+	const QList<QPair<QByteArray, QStringList>> Axes{ { "0", { "y", "MaxY" } }, { "1", { "z", "MinZ" } }, { "2", { "x", "MaxX" } } };
 
 	for (const QPair<QByteArray, QStringList>& Axis : Axes)
 	{
@@ -187,12 +184,14 @@ void lcPovRayTests::PovSceneLights()
 
 	QCOMPARE(Lights.size(), size_t(4));
 
-	const lcVector3 Directions[4] = { { 0.0f, -1.5f, -1.5f }, { 1.5f, -1.0f, 0.866026f }, { 0.0f, -2.0f, 0.0f }, { 2.0f, 0.0f, -2.0f } };
+	const lcVector3 Directions[4] = { { -1.5f, 0.0f, 1.5f }, { 0.866026f, 1.5f, 1.0f }, { 0.0f, 0.0f, 2.0f }, { -2.0f, 2.0f, 0.0f } };
 
 	for (int LightIndex = 0; LightIndex < 4; LightIndex++)
 	{
 		QCOMPARE(Lights[LightIndex].Type, static_cast<int>(lcLightType::Area));
 		QVERIFY(lcIsNear(Lights[LightIndex].Position, Center + Directions[LightIndex] * Radius));
+		QVERIFY(Lights[LightIndex].Position.z >= Center.z);
+		QVERIFY(Lights[LightIndex].Position.z > Scene.GetNumber("MinZ"));
 		QCOMPARE(Lights[LightIndex].Power, LightIndex < 2 ? 0.75f : 0.5f);
 		QVERIFY(Scene.Text.contains(QString("#ifndef (SkipLight%1)\n").arg(LightIndex)));
 	}
@@ -266,6 +265,135 @@ void lcPovRayTests::PovSceneMeshes()
 	QVERIFY(Scene.Text.contains("#declare LC_main_ldr = union {\n"));
 }
 
+// Two times two pixels: red and transparent, green and blue.
+static QImage lcGetPrint()
+{
+	QImage Image(2, 2, QImage::Format_ARGB32);
+
+	Image.setPixelColor(0, 0, Qt::red);
+	Image.setPixelColor(1, 0, Qt::transparent);
+	Image.setPixelColor(0, 1, Qt::green);
+	Image.setPixelColor(1, 1, Qt::blue);
+
+	return Image;
+}
+
+// The top of the box has the picture, with its first row at the front.
+static QByteArray lcGetPrintedModel(const QByteArray& Data)
+{
+	return "1 4 0 0 0 1 0 0 0 1 0 0 0 1 print.dat\n1 1 100 0 0 1 0 0 0 1 0 0 0 1 print.dat\n1 1 200 0 0 1 0 0 0 1 0 0 0 1 box.dat\n"
+		"0 FILE print.dat\n0 Print\n0 Name: print.dat\n0 !LDRAW_ORG Unofficial_Part\n0 BFC CERTIFY CCW\n0 !TEXMAP START PLANAR -20 0 -10 20 0 -10 -20 0 10 picture.png\n"
+		"4 16 -20 0 -10 20 0 -10 20 0 10 -20 0 10\n0 !TEXMAP END\n4 16 -20 24 10 20 24 10 20 24 -10 -20 24 -10\n0 !DATA picture.png\n0 !: " + Data.toBase64() + "\n";
+}
+
+void lcPovRayTests::PovScenePrints()
+{
+	// Textures are only loaded with OpenGL.
+	if (!qEnvironmentVariableIsSet("LEOCAD_TEST_NATIVE_INTERFACE"))
+		QSKIP("Set LEOCAD_TEST_NATIVE_INTERFACE=1 with a native display to test the prints of parts.");
+
+	const lcRenderTestScope Scope;
+	QVERIFY(Scope.Valid);
+
+	lcPovScene Scene;
+	QByteArray Data;
+	QBuffer Buffer(&Data);
+
+	QVERIFY(Buffer.open(QIODevice::WriteOnly) && lcGetPrint().save(&Buffer, "PNG"));
+	QVERIFY(Scene.Export(lcGetPrintedModel(Data)));
+
+	const QString ImageFile = Scene.Window.FilePath("scene-texture-1.png");
+	const QImage Image(ImageFile);
+	QCOMPARE(Image.size(), QSize(2, 2));
+
+	for (int Pixel = 0; Pixel < 4; Pixel++)
+		QCOMPARE(Image.pixelColor(Pixel % 2, Pixel / 2).rgba(), lcGetPrint().pixelColor(Pixel % 2, Pixel / 2).rgba());
+
+	// One picture for both pieces, on top of the side with the color.
+	const int Start = Scene.Text.indexOf("#declare lc_print_dat = union {\n");
+	const int End = Scene.Text.indexOf("\n}\n", Start);
+	QVERIFY(Start != -1 && End != -1);
+
+	const QString Mesh = Scene.Text.mid(Start, End - Start);
+	QCOMPARE(Mesh.count(" mesh {\n"), 3);
+	QCOMPARE(Mesh.count("  smooth_triangle {"), 6);
+	QCOMPARE(Scene.Text.count("image_map"), 1);
+	QVERIFY(Mesh.contains("  texture { pigment { uv_mapping image_map { png \"scene-texture-1.png\" once interpolate 2 } } finish { emission 0 ambient Ambient diffuse Diffuse } }\n"));
+
+	// The first row of the picture is at the front, and that is at the top in POV-Ray.
+	const std::map<QString, lcVector3> Corners{ { "0, 1", { 0.4f, 0.8f, 0.002f } }, { "1, 1", { 0.4f, -0.8f, 0.002f } }, { "0, 0", { -0.4f, 0.8f, 0.002f } }, { "1, 0", { -0.4f, -0.8f, 0.002f } } };
+	const QRegularExpression Expression("smooth_triangle \\{ (<[^>]+>), <([^>]+)>, (<[^>]+>), <[^>]+>, (<[^>]+>), <[^>]+> uv_vectors <([^>]+)>, <([^>]+)>, <([^>]+)> \\}");
+	QRegularExpressionMatchIterator Matches = Expression.globalMatch(Mesh);
+	int TriangleCount = 0;
+
+	for (; Matches.hasNext(); TriangleCount++)
+	{
+		const QRegularExpressionMatch Match = Matches.next();
+
+		QVERIFY(lcIsNear(lcPovScene::ParseVector(Match.captured(2)), lcVector3(0.0f, 0.0f, 1.0f)));
+
+		for (const QPair<int, int>& Corner : { qMakePair(1, 5), qMakePair(3, 6), qMakePair(4, 7) })
+		{
+			const auto Expected = Corners.find(Match.captured(Corner.second));
+
+			QVERIFY2(Expected != Corners.end(), qPrintable(Match.captured(Corner.second)));
+			QVERIFY2(lcIsNear(lcPovScene::ParseVector(Match.captured(Corner.first)), Expected->second), qPrintable(Match.captured()));
+		}
+	}
+
+	QCOMPARE(TriangleCount, 2);
+}
+
+// The part has no picture then, but the scene is written.
+void lcPovRayTests::PovScenePrintsUnreadable()
+{
+	lcPovScene Scene;
+
+	QVERIFY(Scene.Export(lcGetPrintedModel("no picture")));
+	QVERIFY(!Scene.Text.contains("image_map"));
+	QCOMPARE(Scene.Text.count("    lc_box_dat\n"), 1);
+	QVERIFY(!QFileInfo::exists(Scene.Window.FilePath("scene-texture-1.png")));
+}
+
+void lcPovRayTests::PovScenePrintsMcp()
+{
+	// Textures are only loaded with OpenGL.
+	if (!qEnvironmentVariableIsSet("LEOCAD_TEST_NATIVE_INTERFACE"))
+		QSKIP("Set LEOCAD_TEST_NATIVE_INTERFACE=1 with a native display to test the prints of parts.");
+
+	const lcRenderTestScope Scope;
+	QVERIFY(Scope.Valid);
+
+	lcMcpTestWindow Window;
+	QByteArray Data;
+	QBuffer Buffer(&Data);
+
+	QVERIFY(Buffer.open(QIODevice::WriteOnly) && lcGetPrint().save(&Buffer, "PNG"));
+	QVERIFY(Window.Load("0 FILE main.ldr\n" + lcGetPrintedModel(Data) + gBoxPart));
+
+	const QString Path = Window.FilePath("car.pov");
+	const QString ImagePath = Window.FilePath("car-texture-1.png");
+	QJsonObject Arguments{ { "format", "pov" }, { "path", Path } };
+
+	// Another file isn't replaced, and nothing is written.
+	QFile Existing(ImagePath);
+	QVERIFY(Existing.open(QIODevice::WriteOnly) && Existing.write("mine") == 4);
+	Existing.close();
+
+	lcMcpToolResult Result = Window.Call("export", Arguments);
+	QVERIFY(!Result.Ok);
+	QVERIFY2(Result.Text.contains("car-texture-1.png' already exists"), qPrintable(Result.Text));
+	QVERIFY(!QFileInfo::exists(Path));
+	QCOMPARE(QFileInfo(ImagePath).size(), qint64(4));
+
+	Arguments["overwrite"] = true;
+	Result = Window.Call("export", Arguments);
+	QVERIFY2(Result.Ok, qPrintable(Result.Text));
+	QCOMPARE(Result.Data.toObject()["files"].toArray(), (QJsonArray{ Path, ImagePath }));
+	QCOMPARE(QImage(ImagePath).size(), QSize(2, 2));
+	QVERIFY(QFileInfo(Path).size() > 0);
+}
+
 void lcPovRayTests::PovSceneLgeo()
 {
 	QTemporaryDir Folder;
@@ -305,8 +433,8 @@ void lcPovRayTests::PovSceneEmpty()
 	lcPovScene Scene;
 
 	QVERIFY(Scene.Export(QByteArray()));
-	QCOMPARE(Scene.GetNumber("MinX"), -10.0f);
-	QCOMPARE(Scene.GetNumber("MaxZ"), 10.0f);
+	QCOMPARE(Scene.GetNumber("MinX"), -0.4f);
+	QCOMPARE(Scene.GetNumber("MaxZ"), 0.4f);
 	QVERIFY(!Scene.Text.contains("union"));
 	QVERIFY(!Scene.Text.contains("object {\n  LC_"));
 }

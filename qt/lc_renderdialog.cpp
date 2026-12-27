@@ -412,6 +412,9 @@ void lcRenderDialog::RenderPOVRay()
 	Arguments.append("-D");
 #endif // LC_ENABLE_SYSTEM_POVRAY
 
+	// The scene has the names of its pictures without the folder.
+	Arguments.append(QString::fromLatin1("+L\"%1\"").arg(mTemporaryDirectory.path()));
+
 	const QString POVRayDir = QFileInfo(POVRayPath).absolutePath();
 	const QString IncludePath = QDir::cleanPath(POVRayDir + "/include");
 

@@ -6,6 +6,7 @@
 #include "lc_library.h"
 #include "lc_mesh.h"
 #include "lc_string.h"
+#include "lc_texture.h"
 #include "light.h"
 #include "project.h"
 
@@ -39,6 +40,39 @@ static QString lcMakePovIdentifier(const QString& Name, const QString& Fallback)
 lcPOVRayExporter::lcPOVRayExporter(lcFile& File, const lcPOVRayScene& Scene)
 	: mFile(File), mScene(Scene), mUseLGEO(Scene.Options.UseLGEO && !Scene.LGEOPath.isEmpty()), mColorTable(gColorList.size()), mLgeoColorTable(gColorList.size())
 {
+}
+
+std::vector<lcPOVRayImage> lcPOVRayExporter::GetImages(const std::vector<lcModelPartsEntry>& ModelParts, const QString& FileName)
+{
+	const QFileInfo FileInfo(FileName);
+	const QString BaseName = Project::MakeExportNameFragment(FileInfo.completeBaseName());
+	std::vector<lcPOVRayImage> Images;
+	std::set<const lcTexture*> Textures;
+
+	for (const lcModelPartsEntry& ModelPart : ModelParts)
+	{
+		const lcMesh* Mesh = ModelPart.Mesh ? ModelPart.Mesh : ModelPart.PieceData->GetMesh();
+
+		if (!Mesh)
+			continue;
+
+		for (int SectionIdx = 0; SectionIdx < Mesh->mLods[LC_MESH_LOD_HIGH].NumSections; SectionIdx++)
+		{
+			const lcMeshSection& Section = Mesh->mLods[LC_MESH_LOD_HIGH].Sections[SectionIdx];
+			const lcTexture* Texture = Section.Texture.Get();
+
+			if (Section.PrimitiveType != LC_MESH_TEXTURED_TRIANGLES || !Texture || !Textures.insert(Texture).second)
+				continue;
+
+			// The texture itself doesn't keep its pixels. The part has only its color if they can't be read.
+			QImage Image = lcGetPiecesLibrary()->BuildTextureData(Texture->mSource).DecodedImage;
+
+			if (!Image.isNull())
+				Images.push_back({ Texture, QDir(FileInfo.absolutePath()).absoluteFilePath(QString::fromLatin1("%1-texture-%2.png").arg(BaseName, QString::number(Images.size() + 1))), std::move(Image) });
+		}
+	}
+
+	return Images;
 }
 
 lcResult<void> lcPOVRayExporter::Export()
@@ -152,20 +186,21 @@ void lcPOVRayExporter::WriteSettings()
 	const char* FloorLocation;
 	const char* FloorAxis;
 
+	// The option has an axis of LDraw, where Y points down. In the scene Z points up, and the two others are swapped.
 	if (mScene.Options.FloorAxis == 0)
-	{
-		FloorAxis = "x";
-		FloorLocation = "MaxX";
-	}
-	else if (mScene.Options.FloorAxis == 1)
 	{
 		FloorAxis = "y";
 		FloorLocation = "MaxY";
 	}
-	else
+	else if (mScene.Options.FloorAxis == 1)
 	{
 		FloorAxis = "z";
-		FloorLocation = "MaxZ";
+		FloorLocation = "MinZ";
+	}
+	else
+	{
+		FloorAxis = "x";
+		FloorLocation = "MaxX";
 	}
 
 	for (const std::unique_ptr<lcLight>& Light : mScene.Lights)
@@ -182,6 +217,10 @@ void lcPOVRayExporter::WriteSettings()
 		}
 	}
 
+	// The scene has 25 LDU for each unit.
+	const lcVector3 Min = lcVector3(mMin[1], mMin[0], mMin[2]) / 25.0f;
+	const lcVector3 Max = lcVector3(mMax[1], mMax[0], mMax[2]) / 25.0f;
+
 	snprintf(Line, sizeof(Line),
 			"#ifndef (MinX) #declare MinX = %g; #end\n"
 			"#ifndef (MinY) #declare MinY = %g; #end\n"
@@ -194,7 +233,7 @@ void lcPOVRayExporter::WriteSettings()
 			"#ifndef (CenterZ) #declare CenterZ = %g; #end\n"
 			"#ifndef (Center) #declare Center = <CenterX,CenterY,CenterZ>; #end\n"
 			"#ifndef (Radius) #declare Radius = %g; #end\n",
-			mMin[0], mMin[1], mMin[2], mMax[0], -mMax[1], mMax[2], mCenter[0], mCenter[1], mCenter[2], mRadius);
+			Min[0], Min[1], Min[2], Max[0], Max[1], Max[2], mCenter[0], mCenter[1], mCenter[2], mRadius);
 	mFile.WriteLine(Line);
 	snprintf(Line, sizeof(Line),
 			"#ifndef (CameraSky) #declare CameraSky = <%g,%g,%g>; #end\n"
@@ -400,7 +439,8 @@ void lcPOVRayExporter::WriteCamera()
 	snprintf(Line, sizeof(Line), "#if (Background)\n  background {\n    color rgb BackgroundColor\n  }\n#end\n\n");
 	mFile.WriteLine(Line);
 
-	snprintf(Line, sizeof(Line), "#ifndef (Skip%s)\n  camera {\n    perspective\n    right x * image_width / image_height\n    sky CameraSky\n    location CameraLocation\n    look_at CameraTarget\n    angle CameraAngle * image_width / image_height\n  }\n#end\n\n",
+	// CameraAngle is the vertical one, but POV-Ray wants the horizontal one.
+	snprintf(Line, sizeof(Line), "#ifndef (Skip%s)\n  camera {\n    perspective\n    right x * image_width / image_height\n    sky CameraSky\n    location CameraLocation\n    look_at CameraTarget\n    angle degrees(2 * atan2(tan(radians(CameraAngle) / 2) * image_width / image_height, 1))\n  }\n#end\n\n",
 			CameraName.toLatin1().constData());
 	mFile.WriteLine(Line);
 }
@@ -420,10 +460,11 @@ void lcPOVRayExporter::WriteLights()
 		const lcVector3 LightTarget(0.0f, 0.0f, 0.0f), LightColor(1.0f, 1.0f, 1.0f);
 		lcVector3 Location[4];
 
-		Location[0] = {0.0f * mRadius + mCenter[0], -1.5f * mRadius + mCenter[1], -1.5f * mRadius + mCenter[2]};
-		Location[1] = {1.5f * mRadius + mCenter[0], -1.0f * mRadius + mCenter[1],  0.866026f * mRadius + mCenter[2]};
-		Location[2] = {0.0f * mRadius + mCenter[0], -2.0f * mRadius + mCenter[1],  0.0f * mRadius + mCenter[2]};
-		Location[3] = {2.0f * mRadius + mCenter[0],  0.0f * mRadius + mCenter[1], -2.0f * mRadius + mCenter[2]};
+		// None is below the center, because the floor would hide it.
+		Location[0] = mCenter + lcVector3(-1.5f, 0.0f, 1.5f) * mRadius;
+		Location[1] = mCenter + lcVector3(0.866026f, 1.5f, 1.0f) * mRadius;
+		Location[2] = mCenter + lcVector3(0.0f, 0.0f, 2.0f) * mRadius;
+		Location[3] = mCenter + lcVector3(-2.0f, 2.0f, 0.0f) * mRadius;
 
 		for (int Idx = 0; Idx < 4; Idx++)
 		{
@@ -673,6 +714,12 @@ void lcPOVRayExporter::WriteMeshes()
 	ColorTablePointer.resize(mColorTable.size());
 	for (size_t ColorIdx = 0; ColorIdx < mColorTable.size(); ColorIdx++)
 		ColorTablePointer[ColorIdx] = mColorTable[ColorIdx].data();
+	std::map<const lcTexture*, QByteArray> ImageNames;
+
+	// The names have no folder, so that the files can be moved together.
+	for (const lcPOVRayImage& Image : mScene.Images)
+		ImageNames.emplace(Image.Texture, QFileInfo(Image.FileName).fileName().toLatin1());
+
 	std::set<QString> UsedPovNames;
 	UsedPovNames.insert(mScene.TopModelName);
 
@@ -716,7 +763,7 @@ void lcPOVRayExporter::WriteMeshes()
 		if (!Added)
 			continue;
 
-		Mesh->ExportPOVRay(mFile, MeshName.c_str(), &ColorTablePointer[0]);
+		Mesh->ExportPOVRay(mFile, MeshName.c_str(), &ColorTablePointer[0], ImageNames);
 
 		snprintf(Line, sizeof(Line), "#declare lc_%s_clear = lc_%s\n\n", MeshName.c_str(), MeshName.c_str());
 		mFile.WriteLine(Line);

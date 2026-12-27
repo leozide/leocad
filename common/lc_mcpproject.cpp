@@ -192,7 +192,15 @@ lcMcpToolResult lcMcpCommands::Export(const QJsonObject& Arguments)
 	else if (Format == QLatin1String("csv"))
 		ExportResult = CurrentProject->ExportCSV(ExportPath);
 	else if (Format == QLatin1String("pov"))
-		ExportResult = CurrentProject->ExportPOVRay(ExportPath);
+	{
+		// The names are only known when the model is loaded.
+		ExportResult = CurrentProject->ExportPOVRay(ExportPath, [&Files, Overwrite](const QString& ImageFile)
+		{
+			Files.append(ImageFile);
+
+			return lcMcpCheckOutputPath(ImageFile, { QLatin1String("png") }, Overwrite);
+		});
+	}
 	else if (Format == QLatin1String("bricklink"))
 	{
 		WantedList = lcCheckBrickLink(CurrentProject->GetMainModel());

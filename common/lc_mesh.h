@@ -95,8 +95,11 @@ public:
 	void FinalizeSections();
 
 	template<typename IndexType>
-	void ExportPOVRay(lcFile& File, const char* MeshName, const char** ColorTable);
-	void ExportPOVRay(lcFile& File, const char* MeshName, const char** ColorTable);
+	void ExportPOVRayImage(lcFile& File, const lcMeshSection* Section, const char* ImageName);
+
+	template<typename IndexType>
+	void ExportPOVRay(lcFile& File, const char* MeshName, const char** ColorTable, const std::map<const lcTexture*, QByteArray>& ImageNames);
+	void ExportPOVRay(lcFile& File, const char* MeshName, const char** ColorTable, const std::map<const lcTexture*, QByteArray>& ImageNames);
 
 	template<typename IndexType>
 	void ExportWavefrontIndices(QIODevice& File, int DefaultColorIndex, int VertexOffset);

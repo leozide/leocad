@@ -73,6 +73,9 @@ void lcModelMirror::MirrorPiece(lcPiece* Piece, const lcMatrix44& Plane, lcStep 
 
 			Piece->SetPieceData(lcPieceDataRef(Mirror->Twin), Twin, false, true);
 			AddNote(lcMirrorNoteType::Swapped, ModelName, Piece, Part, Twin);
+
+			if (SubModel && Mirror->Twin->IsModel())
+				mSwappedSubModels.push_back(SwappedSubModel{ ModelName, Piece->GetStepShow(), SubModel->GetFileName(), Mirror->Twin->GetModel()->GetFileName() });
 		}
 
 		if (Mirror->Type == lcPartMirrorType::Nearly)
@@ -87,6 +90,40 @@ void lcModelMirror::MirrorPiece(lcPiece* Piece, const lcMatrix44& Plane, lcStep 
 	Piece->SetPosition(Mirrored.GetTranslation(), Step, false);
 	Piece->ResetPivotPoint();
 	Piece->UpdatePosition(Step);
+}
+
+void lcModelMirror::UpdateCallouts(lcInstructionsModelData& Data, const QString& ModelName, const std::vector<std::unique_ptr<lcPiece>>& Pieces)
+{
+	if (!Data.HasCallouts())
+		return;
+
+	std::set<std::pair<lcStep, QString>> UsedSubModels;
+
+	for (const std::unique_ptr<lcPiece>& Piece : Pieces)
+		if (Piece->mPieceData->IsModel())
+			UsedSubModels.emplace(Piece->GetStepShow(), Piece->mPieceData->GetModel()->GetFileName());
+
+	for (const SwappedSubModel& SubModel : mSwappedSubModels)
+	{
+		lcInstructionsStepData StepData = Data.GetStep(SubModel.Step);
+
+		if (SubModel.ModelName != ModelName || !StepData.HasCallout(SubModel.Name))
+			continue;
+
+		StepData.SetCallout(SubModel.Twin, true);
+		Data.SetStep(SubModel.Step, StepData);
+	}
+
+	for (const SwappedSubModel& SubModel : mSwappedSubModels)
+	{
+		if (SubModel.ModelName != ModelName || UsedSubModels.find(std::make_pair(SubModel.Step, SubModel.Name)) != UsedSubModels.end())
+			continue;
+
+		lcInstructionsStepData StepData = Data.GetStep(SubModel.Step);
+
+		StepData.SetCallout(SubModel.Name, false);
+		Data.SetStep(SubModel.Step, StepData);
+	}
 }
 
 // The results for library parts are kept, but the parts of a project can change.
@@ -395,9 +432,6 @@ const lcPartMirror& lcModelMirror::CreateMirroredModel(const lcModel* Source, co
 	while (FlipAxis < 2 && Flip[FlipAxis][FlipAxis] > 0.0f)
 		FlipAxis++;
 
-	InstructionsData.Mirror(FlipAxis);
-	Model->SetInstructionsData(InstructionsData);
-
 	// The parents of groups are not always in front of them.
 	for (const std::unique_ptr<lcGroup>& Group : Source->GetGroups())
 		Model->GetGroup(Group->mName, true);
@@ -437,6 +471,11 @@ const lcPartMirror& lcModelMirror::CreateMirroredModel(const lcModel* Source, co
 	}
 
 	Model->AddPieces(std::move(Pieces));
+
+	InstructionsData.Mirror(FlipAxis);
+	UpdateCallouts(InstructionsData, Model->GetFileName(), Model->GetPieces());
+	Model->SetInstructionsData(InstructionsData);
+
 	Model->SetTemporaryStep(Source->GetCurrentStep());
 	Model->SetActive(false);
 

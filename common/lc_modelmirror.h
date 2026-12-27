@@ -2,6 +2,7 @@
 
 #include "lc_partmirror.h"
 
+class lcInstructionsModelData;
 enum class lcObjectId : uint32_t;
 
 enum class lcMirrorNoteType
@@ -47,6 +48,9 @@ public:
 
 	void AddSkippedPiece(const lcPiece* Piece, lcMirrorNoteType Type);
 
+	// Adds the mirrored copies of submodels to the steps that show the submodels as callouts, and removes the ones that the steps don't use any more. The name is empty for the model that is changed.
+	void UpdateCallouts(lcInstructionsModelData& Data, const QString& ModelName, const std::vector<std::unique_ptr<lcPiece>>& Pieces);
+
 protected:
 	// The shape and place of a piece.
 	struct Pose
@@ -80,6 +84,15 @@ protected:
 		std::vector<bool> mUsed;
 	};
 
+	// A piece that uses a mirrored copy of its submodel now.
+	struct SwappedSubModel
+	{
+		QString ModelName; // Of the model with the piece.
+		lcStep Step;
+		QString Name;
+		QString Twin;
+	};
+
 	void MirrorPiece(lcPiece* Piece, const lcMatrix44& Plane, lcStep Step, const QString& ModelName);
 	void AddNote(lcMirrorNoteType Type, const QString& ModelName, const lcPiece* Piece, const QString& Part, const QString& Twin);
 
@@ -102,6 +115,7 @@ protected:
 	lcMirrorResult& mResult;
 	lcPartMirrorCache mProjectParts;
 	std::unordered_map<const lcPieceData*, lcPartMirror> mModels;
+	std::vector<SwappedSubModel> mSwappedSubModels;
 	std::unordered_map<const lcModel*, PoseIndex> mPoseIndices;
 	std::unordered_map<const lcModel*, int> mLevels;
 	std::unordered_map<const lcModel*, const lcModel*> mFirstCopies;

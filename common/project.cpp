@@ -796,6 +796,7 @@ void Project::ShowModelListDialog()
 	std::vector<std::pair<lcPieceData*, lcPieceData*>> Replacements;
 	std::vector<lcModel*> ChangedModels;
 	std::vector<lcModelPieceRename> Renames;
+	std::vector<lcInstructionsRename> RemovedModels;
 	std::set<std::string> FinalNames;
 	int ModelIndex = Dialog.GetActiveModelIndex();
 
@@ -894,6 +895,9 @@ void Project::ShowModelListDialog()
 		lcView::RemoveEditingPathsFor(nullptr, Model);
 
 		const std::string OldName = lcPiecesLibrary::NormalizePieceDataName(Model->GetFileName().toLatin1().constData());
+
+		if (FinalNames.find(OldName) == FinalNames.end())
+			RemovedModels.push_back(lcInstructionsRename{ Model->GetFileName(), QString() });
 
 		for (const lcModelListDialogEntry& Entry : Results)
 		{
@@ -1002,6 +1006,11 @@ void Project::ShowModelListDialog()
 			mModified = true;
 	}
 
+	QStringList RemovedCallouts;
+
+	for (const std::unique_ptr<lcModel>& Model : NewModels)
+		RemovedCallouts += Model->RenameCallouts(RemovedModels);
+
 	mModels = std::move(NewModels);
 
 	gMainWindow->UpdateTitle();
@@ -1014,6 +1023,11 @@ void Project::ShowModelListDialog()
 
 	for (lcModel* Model : ChangedModels)
 		Model->RefreshPreview();
+
+	RemovedCallouts.removeDuplicates();
+
+	if (!RemovedCallouts.isEmpty())
+		QMessageBox::information(gMainWindow, tr("Submodels"), tr("These submodels were deleted, so the building instructions don't show them as callouts any more: %1").arg(RemovedCallouts.join(QLatin1String(", "))));
 }
 
 std::vector<const Project*> Project::GetDependencies() const

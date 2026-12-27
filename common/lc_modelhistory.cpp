@@ -227,6 +227,13 @@ void lcModelHistoryEdit::RenamePieces(const std::vector<lcModelPieceRename>& Ren
 	RenamePieceIds(mEndState);
 }
 
+void lcModelHistoryEdit::RenameCallouts(const std::vector<lcInstructionsRename>& Renames)
+{
+	for (lcModelHistoryEditState* const State : { &mStartState, &mEndState })
+		if (State->Instructions)
+			State->Instructions->RenameCallouts(Renames);
+}
+
 bool lcModelHistoryEdit::CanMergeWith(const lcModelHistory* Other) const
 {
 	const lcModelHistoryEdit* OtherModelHistoryEdit = dynamic_cast<const lcModelHistoryEdit*>(Other);

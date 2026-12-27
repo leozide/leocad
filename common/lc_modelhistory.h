@@ -23,6 +23,11 @@ public:
 		Q_UNUSED(ModelPieceData);
 	}
 
+	virtual void RenameCallouts(const std::vector<lcInstructionsRename>& Renames)
+	{
+		Q_UNUSED(Renames);
+	}
+
 	virtual bool CanMergeWith(const lcModelHistory* Other) const
 	{
 		Q_UNUSED(Other);
@@ -132,6 +137,7 @@ public:
 	void LoadEndState(lcModel* Model) const override;
 	bool StateChanged() const override;
 	void RenamePieces(const std::vector<lcModelPieceRename>& Renames, const lcPieceData* ModelPieceData) override;
+	void RenameCallouts(const std::vector<lcInstructionsRename>& Renames) override;
 
 	bool CanMergeWith(const lcModelHistory* Other) const override;
 	void MergeWith(lcModelHistory* Other) override;

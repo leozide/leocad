@@ -1,5 +1,6 @@
 #include "lc_global.h"
 #include "lc_instructionsdata.h"
+#include "lc_piecedata.h"
 #include "lc_qutils.h"
 
 // Reads a number, and returns nothing if it's missing, broken or outside of the limits.
@@ -25,6 +26,16 @@ static std::optional<int> lcReadCount(QTextStream& Stream)
 	const int Value = Token.toInt(&Ok);
 
 	return Ok && Value >= 1 && Value <= lcInstructionsMaxRows ? std::optional<int>(Value) : std::nullopt;
+}
+
+void lcInstructionsStepData::SetCallout(const QString& Model, bool Callout)
+{
+	const auto Existing = std::find_if(Callouts.begin(), Callouts.end(), [&Model](const QString& Name) { return Name.compare(Model, Qt::CaseInsensitive) == 0; });
+
+	if (Callout && Existing == Callouts.end())
+		Callouts.append(Model);
+	else if (!Callout && Existing != Callouts.end())
+		Callouts.erase(Existing);
 }
 
 QString lcInstructionsSettings::GetError() const
@@ -91,6 +102,42 @@ void lcInstructionsModelData::ClearSteps()
 	mSteps = std::make_shared<lcStepMap>();
 }
 
+bool lcInstructionsModelData::HasCallouts() const
+{
+	return std::any_of(mSteps->begin(), mSteps->end(), [](const std::pair<const lcStep, lcInstructionsStepData>& Step) { return !Step.second.Callouts.isEmpty(); });
+}
+
+QStringList lcInstructionsModelData::RenameCallouts(const std::vector<lcInstructionsRename>& Renames)
+{
+	QStringList Removed;
+
+	if (Renames.empty() || !HasCallouts())
+		return Removed;
+
+	for (const auto& [Step, OldData] : lcStepMap(*mSteps))
+	{
+		lcInstructionsStepData Data = OldData;
+
+		Data.Callouts.clear();
+
+		for (const QString& Callout : OldData.Callouts)
+		{
+			const auto Rename = std::find_if(Renames.begin(), Renames.end(), [&Callout](const lcInstructionsRename& Candidate) { return Candidate.OldName.compare(Callout, Qt::CaseInsensitive) == 0; });
+
+			if (Rename == Renames.end())
+				Data.SetCallout(Callout, true);
+			else if (!Rename->NewName.isEmpty())
+				Data.SetCallout(Rename->NewName, true);
+			else if (!Removed.contains(Callout))
+				Removed.append(Callout);
+		}
+
+		SetStep(Step, Data);
+	}
+
+	return Removed;
+}
+
 void lcInstructionsModelData::InsertStep(lcStep Step)
 {
 	lcStepMap Steps;
@@ -128,6 +175,18 @@ void lcInstructionsModelData::RemoveStep(lcStep Step, lcStep LastStep)
 
 			break;
 		}
+	}
+
+	if (const QStringList Callouts = GetStep(Step).Callouts; Step <= LastStep && !Callouts.isEmpty())
+	{
+		// The pieces join the step before, or the next one if there is none.
+		const lcStep OtherStep = Step > 1 ? Step - 1 : Step + 1;
+		lcInstructionsStepData Data = GetStep(OtherStep);
+
+		for (const QString& Callout : Callouts)
+			Data.SetCallout(Callout, true);
+
+		SetStep(OtherStep, Data);
 	}
 
 	lcStepMap Steps;
@@ -212,6 +271,9 @@ void lcInstructionsModelData::SaveSteps(QTextStream& Stream, lcStep LastStep) co
 
 		if (Data.Hidden)
 			Stream << Prefix << QLatin1String("HIDDEN\r\n");
+
+		for (const QString& Callout : Data.Callouts)
+			Stream << Prefix << QLatin1String("CALLOUT ") << Callout << QLatin1String("\r\n");
 
 		for (const QString& Line : Data.UnknownLines)
 			Stream << Prefix << Line << QLatin1String("\r\n");
@@ -376,6 +438,19 @@ bool lcInstructionsModelData::ParseStepLine(QTextStream& Stream)
 		Data.PageBreak = true;
 	else if (Token == QLatin1String("HIDDEN"))
 		Data.Hidden = true;
+	else if (Token == QLatin1String("CALLOUT"))
+	{
+		// Names can have spaces.
+		const QString Callout = Stream.readLine().trimmed();
+
+		if (Callout.isEmpty() || Callout.size() >= LC_PIECE_NAME_LEN)
+			return true;
+
+		if (Data.Callouts.size() >= lcInstructionsMaxCallouts && !Data.HasCallout(Callout))
+			return false;
+
+		Data.SetCallout(Callout, true);
+	}
 	else if (!Token.isEmpty() && !AddUnknownLine(Data.UnknownLines, Token, Stream))
 		return false;
 

@@ -435,6 +435,9 @@ public:
 
 	void RenamePieces(const std::vector<lcModelPieceRename>& Renames);
 
+	// Updates the names of submodels that are shown as callouts in the instructions, also for undo. Returns the names of the ones that were removed because the submodel was deleted.
+	QStringList RenameCallouts(const std::vector<lcInstructionsRename>& Renames);
+
 	void SetPOVRayIncludeFiles(const QString& HeaderIncludeFile, const QString& FooterIncludeFile)
 	{
 		mPOVRayOptions.HeaderIncludeFile = HeaderIncludeFile;

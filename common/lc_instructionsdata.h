@@ -13,6 +13,14 @@ constexpr float lcInstructionsMaxAngle = 360.0f;
 
 constexpr lcStep lcInstructionsMaxStep = 10000; // Later steps have no data.
 constexpr int lcInstructionsMaxUnknownLines = 1000; // Of a model.
+constexpr int lcInstructionsMaxCallouts = 20; // Of a step.
+
+// A submodel that has another name now, or none if it was deleted.
+struct lcInstructionsRename
+{
+	QString OldName;
+	QString NewName;
+};
 
 // How the building instructions show a step. Everything that isn't set comes from the defaults.
 struct lcInstructionsStepData
@@ -35,11 +43,19 @@ struct lcInstructionsStepData
 	std::optional<lcStepView> View;
 	bool PageBreak = false; // The step starts a new page.
 	bool Hidden = false; // The pieces appear with the next step that is shown.
+	QStringList Callouts; // Submodels that are built in a box next to the step, instead of on pages of their own.
 	QStringList UnknownLines; // From later versions, what comes after the number of the step.
+
+	bool HasCallout(const QString& Model) const
+	{
+		return Callouts.contains(Model, Qt::CaseInsensitive);
+	}
+
+	void SetCallout(const QString& Model, bool Callout);
 
 	bool operator==(const lcInstructionsStepData& Other) const
 	{
-		return View == Other.View && PageBreak == Other.PageBreak && Hidden == Other.Hidden && UnknownLines == Other.UnknownLines;
+		return View == Other.View && PageBreak == Other.PageBreak && Hidden == Other.Hidden && Callouts == Other.Callouts && UnknownLines == Other.UnknownLines;
 	}
 };
 
@@ -106,7 +122,12 @@ public:
 
 	void ClearSteps();
 
-	// These do the same as the functions of the model that insert and remove a step. A view that is used until the next one isn't lost with its step.
+	bool HasCallouts() const;
+
+	// Changes the names of callouts after submodels were renamed or deleted. All of them at once, since they can swap their names. Returns the names of the ones that were removed.
+	QStringList RenameCallouts(const std::vector<lcInstructionsRename>& Renames);
+
+	// These do the same as the functions of the model that insert and remove a step. A view that is used until the next one isn't lost with its step, and callouts go where the pieces go.
 	void InsertStep(lcStep Step);
 	void RemoveStep(lcStep Step, lcStep LastStep);
 

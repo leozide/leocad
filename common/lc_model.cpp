@@ -994,7 +994,7 @@ void lcModel::LoadLDraw(QIODevice& Device, Project* Project)
 			else if (Token == QLatin1String("INSTRUCTIONS"))
 			{
 				if (!mInstructionsData.ParseLDrawLine(LineStream) && Project)
-					Project->AddLoadWarning(tr("Model '%1': building instructions for steps after %2, or in more than %3 lines that this version doesn't know, were ignored.").arg(GetFileName(), QString::number(lcInstructionsMaxStep), QString::number(lcInstructionsMaxUnknownLines)));
+					Project->AddLoadWarning(tr("Model '%1': building instructions for steps after %2, or in more than %3 lines that this version doesn't know, or more than %4 callouts of a step, were ignored.").arg(GetFileName(), QString::number(lcInstructionsMaxStep), QString::number(lcInstructionsMaxUnknownLines), QString::number(lcInstructionsMaxCallouts)));
 			}
 			else if (Token == QLatin1String("PIECE"))
 			{
@@ -3835,6 +3835,26 @@ void lcModel::RenamePieces(const std::vector<lcModelPieceRename>& Renames)
 
 	for (const std::unique_ptr<lcModelHistoryEntry>& HistoryEntry : mRedoHistory)
 		RenameHistorySequence(HistoryEntry->HistorySequence);
+
+	std::vector<lcInstructionsRename> CalloutRenames;
+
+	for (const lcModelPieceRename& Rename : Renames)
+		CalloutRenames.push_back(lcInstructionsRename{ Rename.OldName, Rename.NewName });
+
+	RenameCallouts(CalloutRenames);
+}
+
+QStringList lcModel::RenameCallouts(const std::vector<lcInstructionsRename>& Renames)
+{
+	for (const std::unique_ptr<lcModelHistory>& ModelHistory : mHistorySequence)
+		ModelHistory->RenameCallouts(Renames);
+
+	for (const std::vector<std::unique_ptr<lcModelHistoryEntry>>* const History : { &mUndoHistory, &mRedoHistory })
+		for (const std::unique_ptr<lcModelHistoryEntry>& HistoryEntry : *History)
+			for (const std::unique_ptr<lcModelHistory>& ModelHistory : HistoryEntry->HistorySequence)
+				ModelHistory->RenameCallouts(Renames);
+
+	return mInstructionsData.RenameCallouts(Renames);
 }
 
 std::vector<lcPiece*> lcModel::EditPieces(const std::vector<lcPieceEdit>& Edits, const QString& Description, lcMirrorResult* MirrorResult)
@@ -4126,6 +4146,8 @@ std::vector<lcPiece*> lcModel::MirrorPieces(const std::vector<lcPiece*>& SourceP
 
 	for (lcPiece* Piece : Pieces)
 		Mirror.MirrorPiece(Piece, Plane, Step);
+
+	Mirror.UpdateCallouts(mInstructionsData, QString(), mPieces.GetPieces());
 
 	return Pieces;
 }

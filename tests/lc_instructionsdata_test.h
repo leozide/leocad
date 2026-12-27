@@ -22,4 +22,14 @@ private slots:
 	void InstructionsManyUnknownLines();
 	void InstructionsMirroredModel_data();
 	void InstructionsMirroredModel();
+	void InstructionsCallouts();
+	void InstructionsCalloutLimits();
+	void InstructionsCalloutsRemoveStep_data();
+	void InstructionsCalloutsRemoveStep();
+	void InstructionsNewLinesInOldVersion();
+	void InstructionsRenamedCallouts();
+	void InstructionsDeletedCallouts();
+	void InstructionsMergedCallouts();
+	void InstructionsMirroredCallouts_data();
+	void InstructionsMirroredCallouts();
 };

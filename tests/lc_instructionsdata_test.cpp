@@ -450,10 +450,321 @@ void lcInstructionsDataTests::InstructionsManyUnknownLines()
 	QByteArray Lines;
 
 	for (int Line = 0; Line < 5000; Line++)
-		Lines += gInstructionsPrefix + "STYLE " + QByteArray::number(Line) + "\r\n" + gInstructionsPrefix + "STEP 1 CALLOUT " + QByteArray::number(Line) + "\r\n";
+		Lines += gInstructionsPrefix + "STYLE " + QByteArray::number(Line) + "\r\n" + gInstructionsPrefix + "STEP 1 ARROW " + QByteArray::number(Line) + "\r\n";
 
 	lcMcpTestWindow Test;
 	QVERIFY(Test.Load("0 FILE main.ldr\r\n" + lcInstructionsPiece(1) + Lines));
 	QCOMPARE(lcGetInstructionsText(Test.GetModel()).count("INSTRUCTIONS"), 1000);
 	QCOMPARE(gApplication->mProject->GetLoadWarningDetails().size(), size_t(1));
+}
+
+static QByteArray lcInstructionsSubModel(int Height, const QByteArray& Name)
+{
+	return "1 16 0 " + QByteArray::number(Height * -24) + " 0 1 0 0 0 1 0 0 0 1 " + Name + "\r\n";
+}
+
+void lcInstructionsDataTests::InstructionsCallouts()
+{
+	const QByteArray Steps = gInstructionsPrefix + "STEP 1 VIEW 30 135 0 ZOOM 1\r\n" + gInstructionsPrefix + "STEP 1 PAGE_BREAK\r\n" + gInstructionsPrefix + "STEP 1 CALLOUT my  side wall.ldr\r\n" + gInstructionsPrefix + "STEP 1 CALLOUT door.ldr\r\n" +
+		gInstructionsPrefix + "STEP 1 ARROW 1 2 3\r\n" + gInstructionsPrefix + "STEP 3 CALLOUT door.ldr\r\n";
+	lcMcpTestWindow Test;
+
+	QVERIFY(Test.Load("0 FILE main.ldr\r\n" + lcInstructionsSubModel(0, "my  side wall.ldr") + lcInstructionsSubModel(1, "door.ldr") + "0 STEP\r\n" + lcInstructionsPiece(1) + "0 STEP\r\n" + lcInstructionsSubModel(2, "door.ldr") + Steps +
+		"0 FILE my  side wall.ldr\r\n" + lcInstructionsPiece(1) + "0 FILE door.ldr\r\n" + lcInstructionsPiece(1)));
+
+	lcModel* const Model = Test.GetModel();
+	const QByteArray Text = lcGetInstructionsText(Model);
+	lcInstructionsModelData Data = Model->GetInstructionsData();
+
+	QVERIFY2(Text.endsWith(Steps), Text.constData());
+	QCOMPARE(Data.GetStep(1).Callouts, QStringList({ "my  side wall.ldr", "door.ldr" }));
+	QVERIFY(Data.HasCallouts() && Data.GetStep(3).HasCallout("DOOR.ldr") && !Data.GetStep(2).HasCallout("door.ldr"));
+
+	lcInstructionsStepData Step = Data.GetStep(1);
+
+	Step.SetCallout("Door.ldr", true);
+	QVERIFY(Step == Data.GetStep(1));
+	Step.SetCallout("Door.ldr", false);
+	Data.SetStep(1, Step);
+	Data.SetStep(3, lcInstructionsStepData());
+	Model->SetInstructionsDataAction(Data, "Data");
+	QVERIFY(lcGetInstructionsText(Model).endsWith("STEP 1 CALLOUT my  side wall.ldr\r\n" + gInstructionsPrefix + "STEP 1 ARROW 1 2 3\r\n"));
+
+	Model->UndoAction();
+	QCOMPARE(lcGetInstructionsText(Model), Text);
+}
+
+void lcInstructionsDataTests::InstructionsCalloutLimits()
+{
+	QByteArray Lines = gInstructionsPrefix + "STEP 2 CALLOUT\r\n" + gInstructionsPrefix + "STEP 2 CALLOUT " + QByteArray(300, 'a') + "\r\n";
+
+	for (int Line = 0; Line < 5000; Line++)
+		Lines += gInstructionsPrefix + "STEP 1 CALLOUT " + QByteArray::number(Line) + ".ldr\r\n";
+
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load("0 FILE main.ldr\r\n" + lcInstructionsPiece(1) + "0 STEP\r\n" + lcInstructionsPiece(1) + Lines));
+	QCOMPARE(Test.GetModel()->GetInstructionsData().GetStep(1).Callouts.size(), lcInstructionsMaxCallouts);
+	QVERIFY(Test.GetModel()->GetInstructionsData().GetStep(2) == lcInstructionsStepData());
+	QCOMPARE(gApplication->mProject->GetLoadWarningDetails().size(), size_t(1));
+}
+
+void lcInstructionsDataTests::InstructionsCalloutsRemoveStep_data()
+{
+	QTest::addColumn<int>("Remove");
+	QTest::addColumn<QString>("Expected");
+
+	// The callouts go where the pieces go, which is the step before.
+	QTest::newRow("first") << 1 << "STEP 1 CALLOUT wall.ldr | STEP 1 CALLOUT door.ldr | STEP 2 CALLOUT wall.ldr";
+	QTest::newRow("second") << 2 << "STEP 1 CALLOUT door.ldr | STEP 1 CALLOUT wall.ldr | STEP 2 CALLOUT wall.ldr";
+	QTest::newRow("same callout") << 3 << "STEP 1 CALLOUT door.ldr | STEP 2 CALLOUT wall.ldr";
+	QTest::newRow("after the last") << 4 << "STEP 1 CALLOUT door.ldr | STEP 2 CALLOUT wall.ldr | STEP 3 CALLOUT wall.ldr";
+}
+
+void lcInstructionsDataTests::InstructionsCalloutsRemoveStep()
+{
+	QFETCH(int, Remove);
+	QFETCH(QString, Expected);
+
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load("0 FILE main.ldr\n" + lcInstructionsSubModel(0, "door.ldr") + "0 STEP\n" + lcInstructionsSubModel(1, "wall.ldr") + "0 STEP\n" + lcInstructionsSubModel(2, "wall.ldr") +
+		gInstructionsPrefix + "STEP 1 CALLOUT door.ldr\n" + gInstructionsPrefix + "STEP 2 CALLOUT wall.ldr\n" + gInstructionsPrefix + "STEP 3 CALLOUT wall.ldr\n" +
+		"0 FILE wall.ldr\n" + lcInstructionsPiece(1) + "0 FILE door.ldr\n" + lcInstructionsPiece(1)));
+
+	lcModel* const Model = Test.GetModel();
+	const QByteArray Text = lcGetInstructionsText(Model);
+
+	Model->RemoveStepAction(static_cast<lcStep>(Remove));
+	QCOMPARE(lcGetInstructionsLines(lcGetInstructionsText(Model)), Expected);
+
+	// Each callout is at a step that has a piece for it.
+	for (const auto& [Step, Data] : Model->GetInstructionsData().GetSteps())
+		for (const QString& Callout : Data.Callouts)
+			QVERIFY(std::any_of(Model->GetPieces().begin(), Model->GetPieces().end(), [Step = Step, &Callout](const std::unique_ptr<lcPiece>& Piece) { return Piece->GetStepShow() == Step && Piece->GetID() == Callout; }));
+
+	if (Model->CanUndo())
+		Model->UndoAction();
+
+	QCOMPARE(lcGetInstructionsText(Model), Text);
+}
+
+// The version before callouts reads these lines like any others that it doesn't know. Words that no version knows do the same here.
+void lcInstructionsDataTests::InstructionsNewLinesInOldVersion()
+{
+	const QList<QPair<QByteArray, QByteArray>> Words = { { " CALLOUT ", " LATER_WORD_1 " } };
+	const QByteArray Lines = gInstructionsPrefix + "STEP 1 VIEW 30 135 0 ZOOM 1\r\n" + gInstructionsPrefix + "STEP 1 HIDDEN\r\n" + gInstructionsPrefix + "STEP 1 CALLOUT side wall.ldr\r\n" + gInstructionsPrefix + "STEP 2 CALLOUT side wall.ldr\r\n";
+	const QByteArray Models("0 FILE side wall.ldr\r\n" + lcInstructionsPiece(1));
+	const QByteArray Main = "0 FILE main.ldr\r\n" + lcInstructionsSubModel(0, "side wall.ldr") + "0 STEP\r\n" + lcInstructionsSubModel(1, "side wall.ldr");
+	QByteArray OldLines = Lines;
+
+	for (const QPair<QByteArray, QByteArray>& Word : Words)
+		OldLines.replace(Word.first, Word.second);
+
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load(Main + OldLines + Models));
+
+	lcModel* const Model = Test.GetModel();
+
+	QVERIFY(!Model->GetInstructionsData().HasCallouts());
+	Model->InsertStepAction(1);
+	Model->UndoAction();
+	Model->SetSelectionAndFocusAction({ Model->GetPieces()[1].get() }, nullptr, 0, lcSelectionMode::Single);
+	Model->MoveSelectedObjects(lcVector3(20.0f, 0.0f, 0.0f), lcModelTransformFlag::Checkpoint, lcModelHistoryEditMerge::None);
+
+	QByteArray Saved = lcGetInstructionsText(Model);
+
+	for (const QPair<QByteArray, QByteArray>& Word : Words)
+		Saved.replace(Word.second, Word.first);
+
+	QVERIFY2(Saved.endsWith(Lines), Saved.constData());
+}
+
+// Changes the list of submodels like a user, and returns the texts of the messages after that.
+static QStringList lcEditInstructionsModels(const std::function<void(QListWidget*)>& Edit)
+{
+	QStringList Messages;
+	QTimer Timer;
+
+	QObject::connect(&Timer, &QTimer::timeout, [&]()
+	{
+		if (QMessageBox* const Message = qobject_cast<QMessageBox*>(QApplication::activeModalWidget()))
+		{
+			Messages.append(Message->text());
+			Message->accept();
+		}
+		else if (QDialog* const Dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget()))
+		{
+			Edit(Dialog->findChild<QListWidget*>("ModelList"));
+			Dialog->accept();
+		}
+	});
+
+	Timer.start(10);
+	gApplication->mProject->ShowModelListDialog();
+
+	return Messages;
+}
+
+static QListWidgetItem* lcFindInstructionsModel(QListWidget* List, const QString& Name)
+{
+	return List->findItems(Name, Qt::MatchExactly).value(0);
+}
+
+static const char* const gInstructionsCalloutModels =
+	"1 16 0 0 0 1 0 0 0 1 0 0 0 1 wall.ldr\n"
+	"0 STEP\n"
+	"1 16 0 -24 0 1 0 0 0 1 0 0 0 1 door.ldr\n"
+	"0 !LEOCAD INSTRUCTIONS STEP 1 CALLOUT wall.ldr\n"
+	"0 !LEOCAD INSTRUCTIONS STEP 2 CALLOUT door.ldr\n"
+	"0 FILE wall.ldr\n"
+	"1 1 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n"
+	"0 FILE door.ldr\n"
+	"1 2 0 0 0 1 0 0 0 1 0 0 0 1 3003.dat\n"
+	"1 2 0 -24 0 1 0 0 0 1 0 0 0 1 3005.dat\n";
+
+void lcInstructionsDataTests::InstructionsRenamedCallouts()
+{
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load(QByteArray("0 FILE main.ldr\n") + gInstructionsCalloutModels));
+
+	lcModel* const Model = Test.GetModel();
+	const auto GetLines = [Model]()
+	{
+		return lcGetInstructionsLines(lcGetInstructionsText(Model));
+	};
+
+	// A change that can be undone, and one that can be done again.
+	lcInstructionsModelData Data = Model->GetInstructionsData();
+	lcInstructionsStepData Step = Data.GetStep(1);
+
+	Step.SetCallout("wall.ldr", false);
+	Data.SetStep(1, Step);
+	Model->SetInstructionsDataAction(Data, "Remove");
+	Data.SetStep(2, lcInstructionsStepData());
+	Model->SetInstructionsDataAction(Data, "Remove");
+	Model->UndoAction();
+	QCOMPARE(GetLines(), QString("STEP 2 CALLOUT door.ldr"));
+
+	// The submodels swap their names, and one is copied.
+	QCOMPARE(lcEditInstructionsModels([](QListWidget* List)
+	{
+		QListWidgetItem* const Wall = lcFindInstructionsModel(List, "wall.ldr");
+		QListWidgetItem* const Door = lcFindInstructionsModel(List, "door.ldr");
+
+		Wall->setText("door.ldr");
+		Door->setText("wall.ldr");
+	}), QStringList());
+
+	QCOMPARE(Model->GetPieces()[1]->GetID(), QString("wall.ldr"));
+	QCOMPARE(GetLines(), QString("STEP 2 CALLOUT wall.ldr"));
+	Model->UndoAction();
+	QCOMPARE(GetLines(), QString("STEP 1 CALLOUT door.ldr | STEP 2 CALLOUT wall.ldr"));
+
+	// A copy of a model has the same callouts, and the copy of a submodel changes nothing.
+	QCOMPARE(lcEditInstructionsModels([Model](QListWidget* List)
+	{
+		const lcModel* const Wall = gApplication->mProject->GetModel("wall.ldr");
+
+		for (const std::pair<const lcModel*, QString>& Copy : { std::pair<const lcModel*, QString>(Model, "copy.ldr"), std::pair<const lcModel*, QString>(Wall, "second wall.ldr") })
+		{
+			QListWidgetItem* const Item = new QListWidgetItem(Copy.second);
+
+			Item->setData(Qt::UserRole + 1, QVariant::fromValue<uintptr_t>(reinterpret_cast<uintptr_t>(Copy.first)));
+			List->addItem(Item);
+		}
+	}), QStringList());
+	QCOMPARE(gApplication->mProject->GetModels().size(), size_t(5));
+	QCOMPARE(lcGetInstructionsLines(lcGetInstructionsText(gApplication->mProject->GetModel("copy.ldr"))), GetLines());
+	QCOMPARE(GetLines(), QString("STEP 1 CALLOUT door.ldr | STEP 2 CALLOUT wall.ldr"));
+
+	Model->RedoAction();
+	Model->RedoAction();
+	QCOMPARE(GetLines(), QString());
+}
+
+void lcInstructionsDataTests::InstructionsDeletedCallouts()
+{
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load(QByteArray("0 FILE main.ldr\n") + gInstructionsCalloutModels + "0 FILE spare.ldr\n" + lcInstructionsPiece(1)));
+
+	lcModel* const Model = Test.GetModel();
+
+	// Nothing to say about a submodel that isn't a callout.
+	QCOMPARE(lcEditInstructionsModels([](QListWidget* List) { delete lcFindInstructionsModel(List, "spare.ldr"); }), QStringList());
+
+	const QStringList Messages = lcEditInstructionsModels([](QListWidget* List) { delete lcFindInstructionsModel(List, "wall.ldr"); });
+
+	QCOMPARE(lcGetInstructionsLines(lcGetInstructionsText(Model)), QString("STEP 2 CALLOUT door.ldr"));
+	QCOMPARE(Messages.size(), 1);
+	QVERIFY2(Messages[0].contains("wall.ldr") && !Messages[0].contains("door.ldr"), qPrintable(Messages[0]));
+
+	// The pieces use the submodel that has the name now, and so does the callout.
+	QCOMPARE(lcEditInstructionsModels([](QListWidget* List)
+	{
+		QListWidgetItem* const New = new QListWidgetItem("door.ldr");
+
+		delete lcFindInstructionsModel(List, "door.ldr");
+		List->addItem(New);
+	}), QStringList());
+
+	QCOMPARE(lcGetInstructionsLines(lcGetInstructionsText(Model)), QString("STEP 2 CALLOUT door.ldr"));
+}
+
+void lcInstructionsDataTests::InstructionsMergedCallouts()
+{
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load(QByteArray("0 FILE main.ldr\n") + gInstructionsCalloutModels));
+
+	QFile File(Test.FilePath("other.mpd"));
+	QVERIFY(File.open(QIODevice::WriteOnly) && File.write(QByteArray("0 FILE other.ldr\n") + gInstructionsCalloutModels) > 0);
+	File.close();
+
+	std::unique_ptr<Project> Other = std::make_unique<Project>();
+	QVERIFY(Other->Load(File.fileName()));
+
+	const lcModel* const Merged = Other->GetMainModel();
+
+	QVERIFY(gApplication->mProject->Merge({ Other.get() }));
+	QCOMPARE(Merged->GetPieces()[0]->GetID(), QString("Merged wall.ldr"));
+	QCOMPARE(lcGetInstructionsLines(lcGetInstructionsText(Merged)), QString("STEP 1 CALLOUT Merged wall.ldr | STEP 2 CALLOUT Merged door.ldr"));
+	QCOMPARE(lcGetInstructionsLines(lcGetInstructionsText(Test.GetModel())), QString("STEP 1 CALLOUT wall.ldr | STEP 2 CALLOUT door.ldr"));
+}
+
+void lcInstructionsDataTests::InstructionsMirroredCallouts_data()
+{
+	QTest::addColumn<bool>("Copy");
+	QTest::addColumn<int>("Count");
+	QTest::addColumn<QString>("Expected");
+
+	QTest::newRow("all pieces") << false << 2 << "STEP 1 CALLOUT wall mirrored.ldr";
+	QTest::newRow("one piece") << false << 1 << "STEP 1 CALLOUT wall.ldr | STEP 1 CALLOUT wall mirrored.ldr";
+	QTest::newRow("copy") << true << 2 << "STEP 1 CALLOUT wall.ldr | STEP 1 CALLOUT wall mirrored.ldr";
+}
+
+void lcInstructionsDataTests::InstructionsMirroredCallouts()
+{
+	QFETCH(bool, Copy);
+	QFETCH(int, Count);
+	QFETCH(QString, Expected);
+
+	// Both submodels are different from their mirror images.
+	const QByteArray Uneven("1 1 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n1 2 10 -24 30 1 0 0 0 1 0 0 0 1 3024.dat\n1 4 -30 -8 -10 0 0 1 0 1 0 -1 0 0 3005.dat\n");
+	lcMcpTestWindow Test;
+
+	QVERIFY(Test.Load("0 FILE main.ldr\n" + lcInstructionsSubModel(0, "wall.ldr") + lcInstructionsSubModel(4, "wall.ldr") + gInstructionsPrefix + "STEP 1 CALLOUT wall.ldr\n" +
+		"0 FILE wall.ldr\n" + Uneven + lcInstructionsSubModel(2, "door.ldr") + gInstructionsPrefix + "STEP 1 CALLOUT door.ldr\n" + "0 FILE door.ldr\n" + Uneven));
+
+	const QString Before = Test.GetLDraw();
+	QJsonArray Ids = Test.GetIds();
+
+	if (Count == 1)
+		Ids.removeLast();
+
+	MCP_VERIFY(Test.Edit({ QJsonObject{ { "op", "mirror" }, { "pieces", Ids }, { "axis", QJsonArray{ 1, 0, 0 } }, { "center", QJsonArray{ 0, 0, 0 } }, { "copy", Copy } } }));
+
+	QCOMPARE(lcGetInstructionsLines(lcGetInstructionsText(Test.GetModel())), Expected);
+	QCOMPARE(lcGetInstructionsLines(lcGetInstructionsText(gApplication->mProject->GetModel("wall mirrored.ldr"))), QString("STEP 1 CALLOUT door mirrored.ldr"));
+	QCOMPARE(lcGetInstructionsLines(lcGetInstructionsText(gApplication->mProject->GetModel("wall.ldr"))), QString("STEP 1 CALLOUT door.ldr"));
+
+	MCP_VERIFY(Test.Call("undo"));
+	QCOMPARE(Test.GetLDraw(), Before);
 }

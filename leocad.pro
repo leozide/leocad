@@ -290,6 +290,7 @@ SOURCES += \
 	common/lc_piecelist.cpp \
 	common/lc_piecemanager.cpp \
 	common/lc_placement.cpp \
+	common/lc_povrayexport.cpp \
 	common/lc_previewwidget.cpp \
 	common/lc_problemchecker.cpp \
 	common/lc_problemswidget.cpp \
@@ -408,6 +409,7 @@ HEADERS += \
 	common/lc_piecelist.h \
 	common/lc_piecemanager.h \
 	common/lc_placement.h \
+	common/lc_povrayexport.h \
 	common/lc_previewwidget.h \
 	common/lc_problemchecker.h \
 	common/lc_problemswidget.h \

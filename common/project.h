@@ -209,6 +209,8 @@ public:
 	lcResult<void> ExportHTML(const lcHTMLExportOptions& Options);
 	lcResult<void> ExportPOVRay(const QString& FileName);
 	lcResult<void> ExportWavefront(const QString& FileName);
+	static QString MakeExportNameFragment(const QString& Name);
+	static QString MakeUniqueExportIdentifier(const QString& BaseName, std::set<QString>& UsedNames, const QString& ReservedSuffix);
 
 	void UpdatePieceData(lcPieceData* PieceData) const;
 
@@ -248,8 +250,6 @@ private:
 	lcResult<void> MergeInternal(const std::vector<Project*>& Sources, const lcModel* ClipboardRoot);
 	static FileState ReadFileState(const QString& FileName);
 	bool CheckForFileChanges(const QString& Path);
-	static QString MakeExportNameFragment(const QString& Name);
-	static QString MakeUniqueExportIdentifier(const QString& BaseName, std::set<QString>& UsedNames, const QString& ReservedSuffix);
 
 protected:
 	lcResult<void> ReadStudioFile(const QString& FileName);

@@ -3,6 +3,8 @@
 #include "lc_mcptestproject.h"
 #include "camera.h"
 #include "lc_model.h"
+#include "lc_testlibrary.h"
+#include "lc_timelinewidget.h"
 #include "piece.h"
 #include "project.h"
 #include <random>
@@ -211,39 +213,114 @@ void lcStepsTests::StepsSaveReplacedModel()
 void lcStepsTests::StepsLoadCurrent_data()
 {
 	QTest::addColumn<QByteArray>("End");
-	QTest::addColumn<int>("LastStep");
+	QTest::addColumn<int>("CurrentStep");
 
 	QTest::newRow("none") << QByteArray() << 2;
-	QTest::newRow("last step") << QByteArray("0 STEP\r\n") << 2;
-	QTest::newRow("several") << QByteArray("0 STEP\r\n0 STEP\r\n") << 2;
-	QTest::newRow("rotation") << QByteArray("0 ROTSTEP 1 0 0 ABS\r\n") << 2;
+	QTest::newRow("last step") << QByteArray("0 STEP\r\n") << 3;
+	QTest::newRow("several") << QByteArray("0 STEP\r\n0 STEP\r\n") << 4;
+	QTest::newRow("rotation") << QByteArray("0 ROTSTEP 1 0 0 ABS\r\n") << 3;
 	QTest::newRow("camera key") << QByteArray("0 STEP\r\n0 !LEOCAD CAMERA POSITION_KEY 1 0 0 0 POSITION_KEY 3 0 0 10 TARGET_POSITION 9 9 9 UP_VECTOR 0 0 1\r\n0 !LEOCAD CAMERA NAME cam\r\n") << 3;
 }
 
-// A model is shown at its last step, also if the file has the end of it.
+// The step after the last "0 STEP" is the current one, also if it's empty, and all numbers of steps include it.
 void lcStepsTests::StepsLoadCurrent()
 {
 	QFETCH(QByteArray, End);
-	QFETCH(int, LastStep);
+	QFETCH(int, CurrentStep);
+
+	const QByteArray Lines = lcStepsLine(1) + "0 STEP\r\n" + lcStepsLine(2);
+	const QByteArray SubmodelLine("1 16 0 0 0 1 0 0 0 1 0 0 0 1 sub.ldr\r\n");
 
 	lcMcpTestWindow Test;
-	QVERIFY(Test.Load("0 FILE main.ldr\n0 main\n0 Author: \n" + lcStepsLine(1) + "0 STEP\r\n" + lcStepsLine(2) + End));
+	QVERIFY(Test.Load("0 empty\n"));
 
-	const lcMcpToolResult Result = Test.Call("get_project");
-	const QString Step = QString("at step %1 of %1").arg(LastStep);
-	MCP_VERIFY(Result);
-	QVERIFY2(Result.Text.contains(Step), qPrintable(Result.Text));
-	QCOMPARE(Result.Data.toObject()["current_step"].toInt(), LastStep);
+	const auto CheckModel = [&]()
+	{
+		const QString Step = QString("tep %1 of %1").arg(CurrentStep);
+		const lcMcpToolResult Result = Test.Call("get_project");
+		QVERIFY2(Result.Text.contains("at s" + Step), qPrintable(Result.Text));
+		QCOMPARE(Result.Data.toObject()["current_step"].toInt(), CurrentStep);
 
-	QStringList Labels;
+		for (const QJsonValue Model : Result.Data.toObject()["models"].toArray())
+			if (Model.toObject()["active"].toBool())
+				QCOMPARE(Model.toObject()["steps"].toInt(), CurrentStep);
 
-	for (const QLabel* Label : Test.Window->statusBar()->findChildren<QLabel*>())
-		Labels.append(Label->text());
+		const lcMcpToolResult ModelResult = Test.Call("get_model");
+		QVERIFY2(ModelResult.Text.contains(QString("step: %1 of %1").arg(CurrentStep)), qPrintable(ModelResult.Text));
+		QCOMPARE(ModelResult.Data.toObject()["steps"].toInt(), CurrentStep);
 
-	QVERIFY2(Labels.contains(QString("Step %1").arg(LastStep)), qPrintable(Labels.join('|')));
+		QStringList Labels;
 
-	const QByteArray Lines = lcGetStepsLines(Test.GetModel());
-	QVERIFY2(Lines.startsWith(lcStepsLine(1) + "0 STEP\r\n" + lcStepsLine(2) + End.left(End.indexOf("0 !LEOCAD"))), Lines.constData());
+		for (const QLabel* Label : Test.Window->statusBar()->findChildren<QLabel*>())
+			Labels.append(Label->text());
+
+		QVERIFY2(Labels.contains(QString("Step %1").arg(CurrentStep)), qPrintable(Labels.join('|')));
+
+		const lcTimelineWidget* Timeline = Test.Window->findChild<lcTimelineWidget*>();
+		QVERIFY(Timeline);
+		QVERIFY(Timeline->topLevelItemCount() >= CurrentStep);
+
+		for (int StepIndex = 0; StepIndex < Timeline->topLevelItemCount(); StepIndex++)
+			QCOMPARE(Timeline->topLevelItem(StepIndex)->font(0).bold(), StepIndex + 1 == CurrentStep);
+
+		// The empty steps stay in the file, new pieces are added to the last one.
+		const QByteArray SavedLines = lcGetStepsLines(Test.GetModel());
+		const QByteArray FileEnd = End.contains("0 !LEOCAD") ? End.left(End.indexOf("0 !LEOCAD")) : End;
+		QVERIFY2(SavedLines.startsWith(Lines + FileEnd), SavedLines.constData());
+
+		MCP_VERIFY(Test.Edit({ QJsonObject{ { "op", "add" }, { "part", "3001" }, { "color", 9 }, { "position", QJsonArray{ 0, 0, 0 } } } }));
+		QCOMPARE(Test.GetModel()->GetPieces().back()->GetStepShow(), static_cast<lcStep>(CurrentStep));
+		QVERIFY2(lcGetStepsLines(Test.GetModel()).startsWith(Lines + FileEnd + lcStepsLine(9)), lcGetStepsLines(Test.GetModel()).constData());
+		Test.GetModel()->UndoAction();
+		QCOMPARE(lcGetStepsLines(Test.GetModel()), SavedLines);
+
+		const lcMcpToolResult StepResult = Test.Call("insert_step", { { "step", CurrentStep } });
+		QVERIFY2(StepResult.Ok, qPrintable(StepResult.Text));
+		Test.GetModel()->UndoAction();
+
+		if (CurrentStep > 3)
+			MCP_ERROR(Test.Call("remove_step"), "empty one at the end");
+	};
+
+	const auto CheckFile = [&](const char* FileName, const QByteArray& Data, int ModelIndex)
+	{
+		QFile File(Test.FilePath(FileName));
+		QVERIFY(File.open(QIODevice::WriteOnly) && File.write(Data) == Data.size());
+		File.close();
+
+		MCP_VERIFY(Test.Call("open_project", { { "path", File.fileName() }, { "discard_changes", true } }));
+		gApplication->mProject->SetActiveModel(ModelIndex, true);
+		CheckModel();
+	};
+
+	const QByteArray Header("0 main\r\n0 Name: main.ldr\r\n0 Author: \r\n");
+
+	CheckFile("steps.ldr", Header + Lines + End, 0);
+	CheckFile("steps.mpd", "0 FILE main.ldr\r\n" + Header + Lines + End + "0 FILE sub.ldr\r\n0 sub\r\n" + lcStepsLine(3), 0);
+	CheckFile("submodel.mpd", "0 FILE main.ldr\r\n0 main\r\n" + SubmodelLine + "0 FILE sub.ldr\r\n0 sub\r\n0 Author: \r\n" + Lines + End, 1);
+	CheckFile("steps.io", lcCreateTestArchive({ { "model.ldr", "0 FILE main.ldr\r\n" + Header + Lines + End } }), 0);
+}
+
+// Opening and saving a file that wasn't changed gives the same bytes, with all of its empty steps.
+void lcStepsTests::StepsSaveUnchanged()
+{
+	for (const char* End : { "", "0 STEP\r\n", "0 STEP\r\n0 STEP\r\n" })
+	{
+		lcMcpTestWindow Test;
+		QVERIFY(Test.Load("0 empty\n"));
+
+		QFile File(Test.FilePath("steps.mpd")), Saved(Test.FilePath("saved.mpd"));
+		QVERIFY(File.open(QIODevice::WriteOnly));
+		File.write("0 FILE main.ldr\r\n0 main\r\n0 Name: main.ldr\r\n0 Author: \r\n" + lcStepsLine(1) + "0 STEP\r\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 sub.ldr\r\n" + End + "0 NOFILE\r\n" +
+			"0 FILE sub.ldr\r\n0 sub\r\n0 Name: sub.ldr\r\n0 Author: \r\n" + lcStepsLine(2) + End + "0 NOFILE\r\n");
+		File.close();
+
+		MCP_VERIFY(Test.Call("open_project", { { "path", File.fileName() }, { "discard_changes", true } }));
+		MCP_VERIFY(Test.Call("save_project", { { "path", Saved.fileName() } }));
+
+		QVERIFY(File.open(QIODevice::ReadOnly) && Saved.open(QIODevice::ReadOnly));
+		QCOMPARE(Saved.readAll(), File.readAll());
+	}
 }
 
 void lcStepsTests::CameraSaveHidden_data()

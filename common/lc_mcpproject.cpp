@@ -25,7 +25,7 @@ lcMcpToolResult lcMcpCommands::GetProject(const QJsonObject& Arguments)
 
 	Text += QLatin1String("File: ") + (FileName.isEmpty() ? QString::fromLatin1("never saved") : FileName) + QLatin1Char('\n');
 	Text += QLatin1String("Unsaved changes: ") + (Modified ? QLatin1String("yes") : QLatin1String("no")) + QLatin1Char('\n');
-	Text += QLatin1String("Active model: ") + ActiveName + QString::fromLatin1(", at step %1 of %2\n").arg(QString::number(CurrentStep), QString::number(ActiveModel.value()->GetLastStep()));
+	Text += QLatin1String("Active model: ") + ActiveName + QString::fromLatin1(", at step %1 of %2\n").arg(QString::number(CurrentStep), QString::number(ActiveModel.value()->GetStepCount()));
 
 	const QStringList RecoveryFiles = lcApplication::GetMcpRecoveryFiles();
 

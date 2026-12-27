@@ -392,10 +392,10 @@ lcMcpToolResult lcMcpCommands::GetModel(const QJsonObject& Arguments)
 		{ "model", Model->GetFileName() },
 		{ "total", static_cast<double>(Pieces.size()) },
 		{ "current_step", static_cast<double>(Model->GetCurrentStep()) },
-		{ "steps", static_cast<double>(Model->GetLastStep()) }
+		{ "steps", static_cast<double>(Model->GetStepCount()) }
 	};
 
-	Text += QString::fromLatin1("Current step: %1 of %2\n").arg(QString::number(Model->GetCurrentStep()), QString::number(Model->GetLastStep()));
+	Text += QString::fromLatin1("Current step: %1 of %2\n").arg(QString::number(Model->GetCurrentStep()), QString::number(Model->GetStepCount()));
 
 	if (Step)
 	{
@@ -603,7 +603,7 @@ lcMcpToolResult lcMcpCommands::GetSnapshot(const QJsonObject& Arguments)
 	if (!Buffer.open(QIODevice::WriteOnly) || !Image.value().save(&Buffer, "PNG"))
 		return lcMcpToolResult::Error(QLatin1String("Could not create the PNG image."));
 
-	QString Text = QString::fromLatin1("%1 at step %2 of %3, %4 visible pieces, %5x%6 pixels").arg(Model->GetFileName(), QString::number(Step), QString::number(Model->GetLastStep()), QString::number(VisibleCount), QString::number(Width), QString::number(Height));
+	QString Text = QString::fromLatin1("%1 at step %2 of %3, %4 visible pieces, %5x%6 pixels").arg(Model->GetFileName(), QString::number(Step), QString::number(Model->GetStepCount()), QString::number(VisibleCount), QString::number(Width), QString::number(Height));
 
 	if (!ViewpointName.isUndefined())
 		Text += QLatin1String(", viewpoint ") + ViewpointName.toString();

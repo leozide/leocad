@@ -451,7 +451,8 @@ They show these pieces in a default color.
   pieces per call, and pictures can have up to 2048 x 2048 pixels. Files of `export_instructions` can have more.
 - A model can have any number of steps. Tools that show, read or insert a step accept
   at most one after the last one, and a call of `edit_model` can put pieces up to 10,000
-  steps after it.
+  steps after it. Many files end the last step too, then the current step after opening them is the
+  empty one behind it: new pieces go there, and the number of steps includes it.
 - The timeline shows 10,000 steps, its last item has the pieces of all later ones. The
   other commands for steps work for all of them.
 - Positions can have values up to 10,000,000.

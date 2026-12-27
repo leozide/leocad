@@ -16,6 +16,7 @@ private slots:
 	void StepsSaveReference();
 	void StepsLoadCurrent_data();
 	void StepsLoadCurrent();
+	void StepsSaveUnchanged();
 	void CameraSaveHidden_data();
 	void CameraSaveHidden();
 	void CameraLoadHidden();

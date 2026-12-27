@@ -400,7 +400,7 @@ lcMcpToolResult lcMcpCommands::PutModel(const QJsonObject& Arguments)
 
 	const lcModel* Model = ModelResult.value().front();
 	const QString PieceCount = QString::number(Model->GetPieces().size());
-	QString Text = QString::fromLatin1("%1 %2: %3 pieces, %4 steps\n").arg(ExistingModel ? QLatin1String("Replaced") : QLatin1String("Created"), Model->GetFileName(), PieceCount, QString::number(Model->GetLastStep()));
+	QString Text = QString::fromLatin1("%1 %2: %3 pieces, %4 steps\n").arg(ExistingModel ? QLatin1String("Replaced") : QLatin1String("Created"), Model->GetFileName(), PieceCount, QString::number(Model->GetStepCount()));
 	QJsonObject Data{
 		{ "model", Model->GetFileName() },
 		{ "created", !ExistingModel },

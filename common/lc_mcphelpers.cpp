@@ -241,7 +241,7 @@ QJsonArray lcMcpAddModels(const Project* CurrentProject, QString& Text)
 		const QString Name = Model->GetFileName();
 		const QString Description = Model->GetProperties().mDescription;
 
-		Text += Name + QString::fromLatin1(" | %1 pieces | %2 steps").arg(QString::number(Model->GetPieces().size()), QString::number(Model->GetLastStep()));
+		Text += Name + QString::fromLatin1(" | %1 pieces | %2 steps").arg(QString::number(Model->GetPieces().size()), QString::number(Model->GetStepCount()));
 
 		if (!Description.isEmpty())
 			Text += QLatin1String(" | ") + Description;
@@ -261,7 +261,7 @@ QJsonArray lcMcpAddModels(const Project* CurrentProject, QString& Text)
 			{ "name", Name },
 			{ "description", Description },
 			{ "pieces", static_cast<double>(Model->GetPieces().size()) },
-			{ "steps", static_cast<double>(Model->GetLastStep()) },
+			{ "steps", static_cast<double>(Model->GetStepCount()) },
 			{ "main", Main },
 			{ "active", Active }
 		};

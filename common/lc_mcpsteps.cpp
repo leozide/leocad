@@ -36,8 +36,8 @@ lcMcpToolResult lcMcpCommands::Select(const QJsonObject& Arguments)
 
 static lcMcpToolResult lcMcpMakeStepResult(const QString& Text, const lcModel* Model)
 {
-	return lcMcpToolResult::Success(Text + QString::fromLatin1(" %1 shows step %2 of %3.\n").arg(Model->GetFileName(), QString::number(Model->GetCurrentStep()), QString::number(Model->GetLastStep())),
-		QJsonObject{ { "current_step", static_cast<double>(Model->GetCurrentStep()) }, { "steps", static_cast<double>(Model->GetLastStep()) } });
+	return lcMcpToolResult::Success(Text + QString::fromLatin1(" %1 shows step %2 of %3.\n").arg(Model->GetFileName(), QString::number(Model->GetCurrentStep()), QString::number(Model->GetStepCount())),
+		QJsonObject{ { "current_step", static_cast<double>(Model->GetCurrentStep()) }, { "steps", static_cast<double>(Model->GetStepCount()) } });
 }
 
 static lcMcpToolResult lcMcpMakeChangedStepResult(const QString& Text, const lcModel* Model, size_t PreviousRotationCount)
@@ -90,8 +90,11 @@ lcMcpToolResult lcMcpCommands::RemoveStep(const QJsonObject& Arguments)
 	lcModel* Model = lcGetActiveProject()->GetActiveModel();
 	const lcStep Step = static_cast<lcStep>(Arguments.value(QLatin1String("step")).toDouble(Model->GetCurrentStep()));
 
+	if (Step > Model->GetStepCount())
+		return lcMcpToolResult::Error(QString::fromLatin1("There is no step %1, the last step is %2.").arg(QString::number(Step), QString::number(Model->GetStepCount())));
+
 	if (Step > Model->GetLastStep())
-		return lcMcpToolResult::Error(QString::fromLatin1("There is no step %1, the last step is %2.").arg(QString::number(Step), QString::number(Model->GetLastStep())));
+		return lcMcpToolResult::Error(QString::fromLatin1("There is nothing to remove, step %1 is an empty one at the end.").arg(Step));
 
 	const size_t PreviousRotationCount = Model->GetStepRotationCount();
 

@@ -368,7 +368,8 @@ public:
 	// Returns the part of the library that was decorated to make this one, or nullptr. The file can have anything there, so it's only a hint.
 	const lcPieceData* GetBasePart() const;
 
-	lcStep GetLastStep() const;
+	lcStep GetLastStep() const; // The last one that has something.
+	lcStep GetStepCount() const; // With the current step, which can be an empty one at the end.
 
 	lcStep GetCurrentStep() const
 	{

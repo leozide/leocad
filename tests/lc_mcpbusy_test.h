@@ -15,6 +15,8 @@ private slots:
 	void McpPropertyEditHistory();
 	void McpPropertyFieldHistory();
 	void MinifigWithoutParts();
+	void PropertyFieldAfterReturn();
+	void PropertyFieldWithoutFocus();
 	void McpDialogs_data();
 	void McpDialogs();
 	void McpNestedDialogs();

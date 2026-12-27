@@ -486,6 +486,76 @@ void lcMcpBusyTests::McpPropertyFieldHistory()
 	}
 }
 
+// The focus stays in the field after Return, and what is typed next is another edit.
+void lcMcpBusyTests::PropertyFieldAfterReturn()
+{
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load(gMcpBusyModel));
+
+	lcModel* const Model = Test.GetModel();
+	const auto GetX = [Model]() { return Model->GetPieces()[0]->mModelWorld.r[3].x; };
+	lcMcpBusyField Position(Test, "Position of the object");
+
+	QVERIFY(Position.Field);
+	MCP_VERIFY(Test.Call("select", { { "pieces", QJsonArray{ Test.GetIds()[0] } } }));
+	Position.SetFocus(true);
+	Position.Type("37");
+	Position.PressKey(Qt::Key_Return);
+	Model->SetSaved();
+	QVERIFY(!Model->IsModified());
+
+	Position.Type("52");
+	QCOMPARE(GetX(), 52.0f);
+	Position.PressKey(Qt::Key_Escape);
+	QCOMPARE(GetX(), 37.0f);
+	QVERIFY(!Model->IsModified());
+
+	Position.SetFocus(true);
+	Position.PressKey(Qt::Key_Return);
+	Position.Type("52");
+	Position.PressKey(Qt::Key_Return);
+	QCOMPARE(GetX(), 52.0f);
+	QVERIFY(Model->IsModified());
+	QVERIFY(!Model->IsEditing());
+	Model->UndoAction();
+	QCOMPARE(GetX(), 37.0f);
+	Model->UndoAction();
+	QCOMPARE(GetX(), 0.0f);
+}
+
+// The ladder of the middle mouse button takes the focus and then changes the value.
+void lcMcpBusyTests::PropertyFieldWithoutFocus()
+{
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load(gMcpBusyModel));
+
+	lcModel* const Model = Test.GetModel();
+	const auto GetX = [Model]() { return Model->GetPieces()[0]->mModelWorld.r[3].x; };
+	lcMcpBusyField Position(Test, "Position of the object");
+
+	QVERIFY(Position.Field);
+	MCP_VERIFY(Test.Call("select", { { "pieces", QJsonArray{ Test.GetIds()[0] } } }));
+	const QString Before = Model->GetUndoDescription();
+
+	Position.Field->setValue(10.0);
+	Position.Field->setValue(20.0);
+	QCOMPARE(GetX(), 20.0f);
+	QVERIFY(!Model->IsEditing());
+	QVERIFY(Model->IsModified());
+	QCOMPARE(Model->GetUndoDescription(), QString("Move"));
+
+	// What the ladder does if it's canceled.
+	Position.Field->setValue(0.0);
+	QCOMPARE(GetX(), 0.0f);
+	QCOMPARE(Model->GetUndoDescription(), Before);
+
+	Position.Field->setValue(10.0);
+	Position.Field->setValue(20.0);
+	Model->UndoAction();
+	QCOMPARE(GetX(), 0.0f);
+	QCOMPARE(Model->GetUndoDescription(), Before);
+}
+
 // The library of the tests has no parts of minifigs, the same as LeoCAD without a parts library.
 void lcMcpBusyTests::MinifigWithoutParts()
 {

@@ -116,6 +116,7 @@ protected:
 	void UpdatePieceColor(lcObjectPropertyId PropertyId);
 	void UpdatePieceId(lcObjectPropertyId PropertyId);
 
+	void BeginFloatEdit(lcObjectPropertyId PropertyId);
 	void ChangeFloatValue(lcObjectPropertyId PropertyId, float Value);
 
 	void SetEmpty();

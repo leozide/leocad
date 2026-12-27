@@ -635,6 +635,12 @@ public:
 
 	void SetObjectsProperty(const std::vector<lcObject*>& Objects, lcObjectPropertyId PropertyId, QVariant Value);
 	void BeginPropertyEdit(lcObjectPropertyId PropertyId, uint32_t ObjectId);
+
+	bool IsPropertyEditActive(lcObjectPropertyId PropertyId) const
+	{
+		return mActivePropertyEdit == PropertyId;
+	}
+
 	void EndPropertyEdit(lcObjectPropertyId PropertyId, bool Accept);
 
 	void SetCameraProjection(lcCamera* Camera, lcCameraProjection CameraProjection);

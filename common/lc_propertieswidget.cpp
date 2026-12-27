@@ -272,8 +272,12 @@ void lcPropertiesWidget::AddBoolProperty(lcObjectPropertyId PropertyId, const QS
 void lcPropertiesWidget::FloatEditingStarted()
 {
 	lcDoubleSpinBox* Widget = qobject_cast<lcDoubleSpinBox*>(sender());
-	lcObjectPropertyId PropertyId = GetEditorWidgetPropertyId(Widget);
 
+	BeginFloatEdit(GetEditorWidgetPropertyId(Widget));
+}
+
+void lcPropertiesWidget::BeginFloatEdit(lcObjectPropertyId PropertyId)
+{
 	if (PropertyId == lcObjectPropertyId::Count)
 		return;
 
@@ -331,8 +335,21 @@ void lcPropertiesWidget::FloatChanged(double Value)
 {
 	lcDoubleSpinBox* Widget = qobject_cast<lcDoubleSpinBox*>(sender());
 	lcObjectPropertyId PropertyId = GetEditorWidgetPropertyId(Widget);
+	lcModel* Model = gMainWindow->GetActiveModel();
+
+	if (PropertyId == lcObjectPropertyId::Count || !Model)
+		return;
+
+	// The value can also change without the focus, for example with the ladder.
+	const bool BeginEdit = !Model->IsPropertyEditActive(PropertyId);
+
+	if (BeginEdit)
+		BeginFloatEdit(PropertyId);
 
 	ChangeFloatValue(PropertyId, Value);
+
+	if (BeginEdit && !Widget->IsEditing())
+		Model->EndPropertyEdit(PropertyId, true);
 }
 
 void lcPropertiesWidget::ChangeFloatValue(lcObjectPropertyId PropertyId, float Value)

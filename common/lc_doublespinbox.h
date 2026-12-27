@@ -13,6 +13,11 @@ public:
 	void SetValue(double Value);
 	void SetSnap(lcFloatPropertySnap Snap);
 
+	bool IsEditing() const
+	{
+		return mEditing;
+	}
+
 	QString	textFromValue(double Value) const override;
 	bool eventFilter(QObject* Object, QEvent* Event) override;
 
@@ -57,6 +62,7 @@ protected:
 
 	bool mModified = false;
 	bool mEditing = false;
+	bool mFocused = false;
 	double mLadderWidgetInitialValue = 0.0;
 	QPoint mLastPosition;
 	DragMode mDragMode = DragMode::None;

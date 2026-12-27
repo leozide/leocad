@@ -49,14 +49,14 @@ lcMcpCommands::lcMcpCommands()
 			{ "category", QJsonObject{ { "type", "string" }, { "maxLength", 256 }, { "description", "Only search in this category, for example Brick, Plate, Tile or Slope." } } },
 			{ "limit", QJsonObject{ { "type", "integer" }, { "minimum", 1 }, { "maximum", LC_MCP_SEARCH_MAX_LIMIT }, { "description", QString::fromLatin1("Maximum number of parts to return. Default: %1.").arg(LC_MCP_SEARCH_DEFAULT_LIMIT) } } }
 		}, QJsonArray{ "query" }),
-		false, false, &lcMcpCommands::SearchParts });
+		lcMcpAccess::Read, false, &lcMcpCommands::SearchParts });
 
 	mCommands.push_back(lcMcpCommand{ "get_part", "Get part",
 		"Get the description, size and bounding box of a part, or of a submodel, in LDraw units relative to its origin.",
 		lcMcpMakeSchema(QJsonObject{
 			{ "part", QJsonObject{ { "type", "string" }, { "maxLength", LC_PIECE_NAME_LEN - 1 }, { "description", "Part file name, for example 3001.dat." } } }
 		}, QJsonArray{ "part" }),
-		false, false, &lcMcpCommands::GetPart });
+		lcMcpAccess::Read, false, &lcMcpCommands::GetPart });
 
 	mCommands.push_back(lcMcpCommand{ "find_sets", "Find sets",
 		"Find LEGO sets that contain a part, in the notes of the parts library. They mostly have printed parts, stickers and rare parts, and are never complete. There is nothing about ordinary bricks: no result doesn't mean that the part isn't in any set. Works offline.",
@@ -65,24 +65,24 @@ lcMcpCommands::lcMcpCommands()
 			{ "offset", QJsonObject{ { "type", "integer" }, { "minimum", 0 }, { "description", "Number of sets to skip. Default: 0." } } },
 			{ "limit", QJsonObject{ { "type", "integer" }, { "minimum", 1 }, { "maximum", LC_MCP_SETS_MAX_LIMIT }, { "description", QString::fromLatin1("Maximum number of sets to return. Default: %1.").arg(LC_MCP_SETS_DEFAULT_LIMIT) } } }
 		}, QJsonArray{ "part" }),
-		false, false, &lcMcpCommands::FindSets });
+		lcMcpAccess::Read, false, &lcMcpCommands::FindSets });
 
 	mCommands.push_back(lcMcpCommand{ "list_colors", "List colors",
 		"List the available LDraw colors with their code, name and RGB value.",
 		lcMcpMakeSchema(QJsonObject{
 			{ "query", QJsonObject{ { "type", "string" }, { "maxLength", 256 }, { "description", "Only list colors with this code, or with this text in their name." } } }
 		}),
-		false, false, &lcMcpCommands::ListColors });
+		lcMcpAccess::Read, false, &lcMcpCommands::ListColors });
 
 	mCommands.push_back(lcMcpCommand{ "get_project", "Get project",
 		"Get the file name and state of the open project, its models, the active model and the current step.",
 		lcMcpMakeSchema(QJsonObject()),
-		false, false, &lcMcpCommands::GetProject });
+		lcMcpAccess::Read, false, &lcMcpCommands::GetProject });
 
 	mCommands.push_back(lcMcpCommand{ "list_models", "List models",
 		"List the models in the project. The first one is the main model, any model can be placed in another one as a submodel.",
 		lcMcpMakeSchema(QJsonObject()),
-		false, false, &lcMcpCommands::ListModels });
+		lcMcpAccess::Read, false, &lcMcpCommands::ListModels });
 
 	mCommands.push_back(lcMcpCommand{ "get_model", "Get model",
 		"List the pieces in a model with their id, part, color, step, position, rotation and group. Use summary for an overview of a large model: number of pieces per part and color, bounding box and submodels.",
@@ -93,14 +93,14 @@ lcMcpCommands::lcMcpCommands()
 			{ "limit", QJsonObject{ { "type", "integer" }, { "minimum", 1 }, { "maximum", LC_MCP_PIECES_MAX_LIMIT }, { "description", QString::fromLatin1("Maximum number of pieces to return. Default: %1.").arg(LC_MCP_PIECES_DEFAULT_LIMIT) } } },
 			{ "summary", QJsonObject{ { "type", "boolean" }, { "description", "Return an overview instead of the list of pieces. Default: false." } } }
 		}),
-		false, false, &lcMcpCommands::GetModel });
+		lcMcpAccess::Read, false, &lcMcpCommands::GetModel });
 
 	mCommands.push_back(lcMcpCommand{ "get_ldraw", "Get LDraw text",
 		"Get a model as LDraw text, followed by the submodels that it uses. Files outside of the project are only mentioned by their name, and the pictures of decorated parts are left out: put_model accepts the text as it is.",
 		lcMcpMakeSchema(QJsonObject{
 			{ "model", ModelProperty }
 		}),
-		false, false, &lcMcpCommands::GetLDraw });
+		lcMcpAccess::Read, false, &lcMcpCommands::GetLDraw });
 
 	mCommands.push_back(lcMcpCommand{ "get_parts_list", "Get parts list",
 		"Count the parts that are needed to build a model by part and color, including the parts in its submodels. With check it also finds the ones that can't be ordered at BrickLink as they are.",
@@ -109,7 +109,7 @@ lcMcpCommands::lcMcpCommands()
 			{ "step", QJsonObject{ { "type", "integer" }, { "minimum", 1 }, { "maximum", MaxStep }, { "description", "Only count the pieces that are added in this step, with each submodel counted as one part." } } },
 			{ "check", Describe(BooleanProperty, "Also return wanted_list, which has the problems that the parts have in a BrickLink Wanted List: parts that are missing or drawn in the project, parts and colors without a known BrickLink number, and single pieces of a part. Default: false.") }
 		}),
-		false, false, &lcMcpCommands::GetPartsList });
+		lcMcpAccess::Read, false, &lcMcpCommands::GetPartsList });
 
 	mCommands.push_back(lcMcpCommand{ "check_model", "Check model",
 		"Find mistakes that make a model impossible to build, also inside of its submodels: pairs of parts that overlap, and loose parts that no connection holds. "
@@ -120,7 +120,7 @@ lcMcpCommands::lcMcpCommands()
 			{ "limit", QJsonObject{ { "type", "integer" }, { "minimum", 0 }, { "maximum", LC_MCP_CHECK_MAX_LIMIT }, { "description", QString::fromLatin1("Maximum number of results of each type to return, the counts include all of them. Default: %1.").arg(LC_MCP_CHECK_DEFAULT_LIMIT) } } },
 			{ "ground", QJsonObject{ { "type", "number" }, { "minimum", -LC_MCP_MAX_POSITION }, { "maximum", LC_MCP_MAX_POSITION }, { "description", "Level that the model stands on as a y position, everything that reaches down to it is held. Default: the lowest point of the model, use another one if parts of it are deeper than the ground." } } }
 		}),
-		false, false, &lcMcpCommands::CheckModel });
+		lcMcpAccess::Read, false, &lcMcpCommands::CheckModel });
 
 	mCommands.push_back(lcMcpCommand{ "list_connectors", "List connectors",
 		"List the places where a piece can be connected to others: index, type, position, axis, and the pieces that are connected there. For attach, and to find the axis of a hinge to turn it with edit_model. "
@@ -136,7 +136,7 @@ lcMcpCommands::lcMcpCommands()
 			{ "offset", QJsonObject{ { "type", "integer" }, { "minimum", 0 }, { "description", "Number of connectors to skip. Default: 0." } } },
 			{ "limit", QJsonObject{ { "type", "integer" }, { "minimum", 1 }, { "maximum", LC_MCP_CONNECTORS_MAX_LIMIT }, { "description", QString::fromLatin1("Maximum number of connectors to return. Default: %1.").arg(LC_MCP_CONNECTORS_DEFAULT_LIMIT) } } }
 		}),
-		false, false, &lcMcpCommands::ListConnectors });
+		lcMcpAccess::Read, false, &lcMcpCommands::ListConnectors });
 
 	const QString DiscardDescription = QLatin1String("Must be true to lose the unsaved changes of the project that is open. Default: false, which fails if there are any.");
 	const QString OverwriteDescription = QLatin1String("Must be true to replace a file that already exists. Default: false.");
@@ -160,14 +160,14 @@ lcMcpCommands::lcMcpCommands()
 			{ "edges", QJsonObject{ { "type", QJsonArray{ "boolean", "string" } }, { "enum", QJsonArray{ "auto", true, false } }, { "description", QString::fromLatin1("Draw lines on the edges of the parts. Default: auto, which uses the preferences of the user, but draws no lines if all pieces are fit in the image and it has less than %1 pixels for each part. The lines of parts that small would cover all colors.").arg(LC_MCP_SNAPSHOT_EDGE_PIXELS) } } },
 			{ "detail", QJsonObject{ { "type", "string" }, { "enum", QJsonArray{ "auto", "exact" } }, { "description", QString::fromLatin1("Default: auto, which draws models with %1 parts or more like the window does: submodels whose parts are only a few pixels large are simplified, without studs and lines and with average colors, and the text of the result says so. Use exact to draw all parts with all details, which can take minutes for millions of parts.").arg(lcModelProxy::GetLargeModelSize()) } } }
 		}),
-		false, false, &lcMcpCommands::GetSnapshot });
+		lcMcpAccess::Read, false, &lcMcpCommands::GetSnapshot });
 
 	mCommands.push_back(lcMcpCommand{ "new_project", "New project",
 		"Close the open project and create an empty one. Fails if the open project has unsaved changes, unless discard_changes is true.",
 		lcMcpMakeSchema(QJsonObject{
 			{ "discard_changes", Describe(BooleanProperty, DiscardDescription) }
 		}),
-		true, true, &lcMcpCommands::NewProject });
+		lcMcpAccess::Change, true, &lcMcpCommands::NewProject });
 
 	mCommands.push_back(lcMcpCommand{ "open_project", "Open project",
 		"Close the open project and open an LDraw file (.ldr, .mpd or .dat), or import a BrickLink Studio file (.io). Fails if the open project has unsaved changes, unless discard_changes is true. "
@@ -176,7 +176,7 @@ lcMcpCommands::lcMcpCommands()
 			{ "path", Describe(PathProperty, "Absolute path of the file.") },
 			{ "discard_changes", Describe(BooleanProperty, DiscardDescription) }
 		}, QJsonArray{ "path" }),
-		true, true, &lcMcpCommands::OpenProject });
+		lcMcpAccess::Change, true, &lcMcpCommands::OpenProject });
 
 	mCommands.push_back(lcMcpCommand{ "save_project", "Save project",
 		"Save the project to its file, or to another file which then becomes the file of the project. Use the .mpd extension for a project with more than one model.",
@@ -184,7 +184,7 @@ lcMcpCommands::lcMcpCommands()
 			{ "path", Describe(PathProperty, "Absolute path of the file, in an existing directory and with the extension .ldr, .mpd or .dat. Default: the file that the project was opened from or last saved to.") },
 			{ "overwrite", Describe(BooleanProperty, OverwriteDescription + QLatin1String(" Not needed for the file of the project itself, unless another program changed it.")) }
 		}),
-		true, true, &lcMcpCommands::SaveProject });
+		lcMcpAccess::WriteFiles, true, &lcMcpCommands::SaveProject });
 
 	mCommands.push_back(lcMcpCommand{ "export", "Export",
 		"Export the main model of the project, which is the first one in list_models, with all its submodels to a file. The project itself is still saved with save_project.",
@@ -193,21 +193,21 @@ lcMcpCommands::lcMcpCommands()
 			{ "path", Describe(PathProperty, "Absolute path of the file, in an existing directory. The extension must match the format, ldr also accepts .mpd, and bricklink needs .xml.") },
 			{ "overwrite", Describe(BooleanProperty, OverwriteDescription) }
 		}, QJsonArray{ "format", "path" }),
-		true, true, &lcMcpCommands::Export });
+		lcMcpAccess::WriteFiles, true, &lcMcpCommands::Export });
 
 	mCommands.push_back(lcMcpCommand{ "set_active_model", "Set active model",
 		"Show another model of the project to the user. It becomes the default for the tools that have a model argument.",
 		lcMcpMakeSchema(QJsonObject{
 			{ "model", Describe(NameProperty, "Name of a model in the project, see list_models.") }
 		}, QJsonArray{ "model" }),
-		true, false, &lcMcpCommands::SetActiveModel });
+		lcMcpAccess::Change, false, &lcMcpCommands::SetActiveModel });
 
 	mCommands.push_back(lcMcpCommand{ "add_model", "Add model",
 		"Add an empty model to the project and make it the active one. Place it in another model by using its name as the part. Can't be undone.",
 		lcMcpMakeSchema(QJsonObject{
 			{ "name", Describe(NameProperty, "Name of the new model, must end in .ldr, .mpd or .dat.") }
 		}, QJsonArray{ "name" }),
-		true, false, &lcMcpCommands::AddModel });
+		lcMcpAccess::Change, false, &lcMcpCommands::AddModel });
 
 	mCommands.push_back(lcMcpCommand{ "put_model", "Put model",
 		"Create one model of the project from LDraw text, or replace all of its contents. The fastest way to build large models: send one call per submodel, with the submodels before the models that use them. "
@@ -217,7 +217,7 @@ lcMcpCommands::lcMcpCommands()
 			{ "ldraw", QJsonObject{ { "type", "string" }, { "description", "Lines of this model only, without the ones of its submodels. A piece is one line \"1 color x y z a b c d e f g h i part\", for example \"1 4 0 -24 0 1 0 0 0 1 0 0 0 1 3001.dat\", with a line \"0 STEP\" between building steps. The part can be the name of another model of the project, also of one that is created later, but not of other files. Write a direct color as 0x2RRGGBB." } } },
 			{ "replace", Describe(BooleanProperty, "Must be true to replace a model that already exists. Default: false.") }
 		}, QJsonArray{ "name", "ldraw" }),
-		true, true, &lcMcpCommands::PutModel });
+		lcMcpAccess::Change, true, &lcMcpCommands::PutModel });
 
 	mCommands.push_back(lcMcpCommand{ "import_models", "Import models",
 		"Add all models of an LDraw file (.ldr, .mpd or .dat) or a BrickLink Studio file (.io) to the open project. Fails without a change if one of them already exists, unless replace is true. "
@@ -226,7 +226,7 @@ lcMcpCommands::lcMcpCommands()
 			{ "path", Describe(PathProperty, "Absolute path of the file.") },
 			{ "replace", Describe(BooleanProperty, "Must be true to replace the contents of models that already exist. Default: false.") }
 		}, QJsonArray{ "path" }),
-		true, true, &lcMcpCommands::ImportModels });
+		lcMcpAccess::Change, true, &lcMcpCommands::ImportModels });
 
 	const QJsonObject PartProperty{ { "type", "string" }, { "maxLength", LC_PIECE_NAME_LEN - 1 }, { "description", "File name of a part in the library, for example 3068b.dat for a 2 x 2 tile." } };
 
@@ -236,7 +236,7 @@ lcMcpCommands::lcMcpCommands()
 		lcMcpMakeSchema(QJsonObject{
 			{ "part", PartProperty }
 		}, QJsonArray{ "part" }),
-		false, false, &lcMcpCommands::ListPartFaces });
+		lcMcpAccess::Read, false, &lcMcpCommands::ListPartFaces });
 
 	mCommands.push_back(lcMcpCommand{ "decorate_part", "Decorate part",
 		"Make a new part from one of the library with a picture on one of its flat faces, such as a sign on a tile, a grille on a slope or a print on a minifig torso. The part and the picture are saved in the project. Transparent pixels show the color of the piece. "
@@ -255,7 +255,7 @@ lcMcpCommands::lcMcpCommands()
 			{ "name", Describe(NameProperty, "File name of the new part, must end in .dat. Default: a name made from the one of the part and the picture.") },
 			{ "replace", Describe(BooleanProperty, "Must be true to replace a decorated part with the same name, in all places where it's used. Default: false.") }
 		}, QJsonArray{ "part", "face" }),
-		true, true, &lcMcpCommands::DecoratePart });
+		lcMcpAccess::Change, true, &lcMcpCommands::DecoratePart });
 
 	const QJsonObject OpSchema = lcMcpMakeSchema(QJsonObject{
 		{ "op", QJsonObject{ { "type", "string" }, { "enum", QJsonArray{ "add", "move", "rotate", "mirror", "set", "remove", "group", "ungroup" } } } },
@@ -285,7 +285,7 @@ lcMcpCommands::lcMcpCommands()
 			{ "model", ModelProperty },
 			{ "ops", QJsonObject{ { "type", "array" }, { "items", OpSchema }, { "maxItems", LC_MCP_MAX_EDIT_OPS }, { "description", QString::fromLatin1("Up to %1 ops.").arg(LC_MCP_MAX_EDIT_OPS) } } }
 		}, QJsonArray{ "ops" }),
-		true, true, &lcMcpCommands::EditModel });
+		lcMcpAccess::Change, true, &lcMcpCommands::EditModel });
 
 	const QJsonObject ConnectorProperty{ { "type", QJsonArray{ "integer", "array" } }, { "minimum", 0 }, { "items", QJsonObject{ { "type", "number" } } }, { "maxItems", 3 } };
 
@@ -313,35 +313,35 @@ lcMcpCommands::lcMcpCommands()
 			{ "allow_overlap", Describe(BooleanProperty, "Also place the piece if it's inside of other pieces everywhere, such as a hinge that is folded too far. Default: false.") },
 			{ "dry_run", Describe(BooleanProperty, "Only return the places, without a change. Default: false.") }
 		}, QJsonArray{ "to" }),
-		true, false, &lcMcpCommands::Attach });
+		lcMcpAccess::Change, false, &lcMcpCommands::Attach });
 
 	mCommands.push_back(lcMcpCommand{ "select", "Select pieces",
 		"Select pieces of the active model, to show them to the user. Replaces the current selection. A piece in a group selects the whole group.",
 		lcMcpMakeSchema(QJsonObject{
 			{ "pieces", Describe(PiecesProperty, "Ids of the pieces to select. An empty list clears the selection.") }
 		}, QJsonArray{ "pieces" }),
-		true, false, &lcMcpCommands::Select });
+		lcMcpAccess::Change, false, &lcMcpCommands::Select });
 
 	mCommands.push_back(lcMcpCommand{ "set_step", "Set step",
 		"Show the active model as it is at a building step. New pieces are added to this step by default.",
 		lcMcpMakeSchema(QJsonObject{
 			{ "step", Describe(StepProperty, "Step to show, at most one after the last one.") }
 		}, QJsonArray{ "step" }),
-		true, false, &lcMcpCommands::SetStep });
+		lcMcpAccess::Change, false, &lcMcpCommands::SetStep });
 
 	mCommands.push_back(lcMcpCommand{ "insert_step", "Insert step",
 		"Insert an empty building step in the active model, the pieces in this step and the later ones move one step further.",
 		lcMcpMakeSchema(QJsonObject{
 			{ "step", Describe(StepProperty, "Number of the new step, at most one after the last one. Default: the current step.") }
 		}),
-		true, false, &lcMcpCommands::InsertStep });
+		lcMcpAccess::Change, false, &lcMcpCommands::InsertStep });
 
 	mCommands.push_back(lcMcpCommand{ "remove_step", "Remove step",
 		"Remove a building step from the active model without removing pieces: the pieces in this step and the later ones move one step back, so the ones in this step join the previous step.",
 		lcMcpMakeSchema(QJsonObject{
 			{ "step", Describe(StepProperty, "Number of the step to remove. Default: the current step.") }
 		}),
-		true, false, &lcMcpCommands::RemoveStep });
+		lcMcpAccess::Change, false, &lcMcpCommands::RemoveStep });
 
 	mCommands.push_back(lcMcpCommand{ "suggest_steps", "Suggest steps",
 		"Sort the pieces of one model into building steps from the bottom to the top, with connected and equal pieces together. Changes nothing unless apply is true. "
@@ -355,7 +355,7 @@ lcMcpCommands::lcMcpCommands()
 			{ "first_step", Describe(StepProperty, "First step to list the pieces of. Default: 1.") },
 			{ "limit", QJsonObject{ { "type", "integer" }, { "minimum", 0 }, { "maximum", LC_MCP_STEPS_MAX_LIMIT }, { "description", QString::fromLatin1("Maximum number of steps to list. Default: %1.").arg(LC_MCP_STEPS_DEFAULT_LIMIT) } } }
 		}),
-		true, false, &lcMcpCommands::SuggestSteps });
+		lcMcpAccess::Change, false, &lcMcpCommands::SuggestSteps });
 
 	const QJsonObject AngleProperty{ { "type", "number" }, { "minimum", -lcInstructionsMaxAngle }, { "maximum", lcInstructionsMaxAngle } };
 	const QJsonObject PageProperty{ { "type", "integer" }, { "minimum", 1 }, { "maximum", 1000000 } };
@@ -367,7 +367,7 @@ lcMcpCommands::lcMcpCommands()
 			{ "first_page", Describe(PageProperty, "First page to list. Default: 1.") },
 			{ "limit", QJsonObject{ { "type", "integer" }, { "minimum", 1 }, { "maximum", LC_MCP_INSTRUCTIONS_MAX_LIMIT }, { "description", QString::fromLatin1("Maximum number of pages to list. Default: %1.").arg(LC_MCP_INSTRUCTIONS_DEFAULT_LIMIT) } } }
 		}),
-		false, false, &lcMcpCommands::GetInstructionsPages });
+		lcMcpAccess::Read, false, &lcMcpCommands::GetInstructionsPages });
 
 	mCommands.push_back(lcMcpCommand{ "get_instructions_page", "Get page of the building instructions",
 		"Get a picture of a page of the building instructions, as it is printed and exported. New pieces have an orange outline. The result also has the places of the items of each step, which edit_instructions can move.",
@@ -375,7 +375,7 @@ lcMcpCommands::lcMcpCommands()
 			{ "page", Describe(PageProperty, "Number of the page, see get_instructions.") },
 			{ "width", QJsonObject{ { "type", "integer" }, { "minimum", LC_MCP_INSTRUCTIONS_MIN_WIDTH }, { "maximum", LC_MCP_INSTRUCTIONS_MAX_WIDTH }, { "description", QString::fromLatin1("Width in pixels, less for a page that would be higher than %1. Default: %2.").arg(LC_MCP_INSTRUCTIONS_MAX_WIDTH).arg(LC_MCP_INSTRUCTIONS_DEFAULT_WIDTH) } } }
 		}, QJsonArray{ "page" }),
-		false, false, &lcMcpCommands::GetInstructionsPage });
+		lcMcpAccess::Read, false, &lcMcpCommands::GetInstructionsPage });
 
 	mCommands.push_back(lcMcpCommand{ "edit_instructions", "Edit building instructions",
 		"Change the page setup of the building instructions, or how they show a step: its view, a page break before it, its pieces together with the ones of the next step, its submodels as callouts, or where the picture, the parts list, the number and the callouts are. "
@@ -414,7 +414,7 @@ lcMcpCommands::lcMcpCommands()
 				{ "highlight", Describe(BooleanProperty, "For page_setup: draw an outline around new pieces.") }
 			}, QJsonArray{ "op" }) } } }
 		}, QJsonArray{ "ops" }),
-		true, false, &lcMcpCommands::EditInstructions });
+		lcMcpAccess::Change, false, &lcMcpCommands::EditInstructions });
 
 	mCommands.push_back(lcMcpCommand{ "export_instructions", "Export building instructions",
 		"Write the building instructions to a PDF file, or to a PNG file for each page: with the path /home/me/house.png they are house-001.png and so on. Look at the pages with get_instructions_page first.",
@@ -426,21 +426,21 @@ lcMcpCommands::lcMcpCommands()
 			{ "dpi", QJsonObject{ { "type", "integer" }, { "minimum", lcInstructionsMinDpi }, { "maximum", lcInstructionsMaxDpi }, { "description", "Resolution of the pictures, texts in a PDF file are always sharp. Default: 300 for pdf, 150 for png." } } },
 			{ "overwrite", Describe(BooleanProperty, "Replace files that already exist. Only use this if the user agrees to it. Default: false.") }
 		}, QJsonArray{ "path", "format" }),
-		true, true, &lcMcpCommands::ExportInstructions });
+		lcMcpAccess::WriteFiles, true, &lcMcpCommands::ExportInstructions });
 
 	mCommands.push_back(lcMcpCommand{ "undo", "Undo",
 		"Undo the last change to a model, no matter if it was made by a tool or by the user. Each model has its own history, which includes changes of the selection.",
 		lcMcpMakeSchema(QJsonObject{
 			{ "model", ModelProperty }
 		}),
-		true, false, &lcMcpCommands::Undo });
+		lcMcpAccess::Change, false, &lcMcpCommands::Undo });
 
 	mCommands.push_back(lcMcpCommand{ "redo", "Redo",
 		"Repeat the last change to a model that was undone.",
 		lcMcpMakeSchema(QJsonObject{
 			{ "model", ModelProperty }
 		}),
-		true, false, &lcMcpCommands::Redo });
+		lcMcpAccess::Change, false, &lcMcpCommands::Redo });
 }
 
 QString lcMcpCommands::GetInstructions()
@@ -495,8 +495,8 @@ QJsonArray lcMcpCommands::ListTools() const
 	{
 		const QJsonObject Annotations{
 			{ "title", Command.Title },
-			{ "readOnlyHint", !Command.Mutates },
-			{ "destructiveHint", Command.Mutates && Command.Destructive },
+			{ "readOnlyHint", Command.IsReadOnly() },
+			{ "destructiveHint", !Command.IsReadOnly() && Command.Destructive },
 			{ "openWorldHint", false }
 		};
 
@@ -540,13 +540,9 @@ lcMcpToolResult lcMcpCommands::CallTool(const QString& Name, const QJsonObject& 
 	if (!Error.isEmpty())
 		return lcMcpToolResult::Error(QLatin1String("Invalid arguments: ") + Error);
 
-	if (Command->Mutates)
-	{
-		const QString BusyError = GetBusyError();
-
-		if (!BusyError.isEmpty())
-			return lcMcpToolResult::Error(BusyError);
-	}
+	if (!Command->IsReadOnly())
+		if (const std::optional<lcMcpBusyState> State = GetBusyState())
+			return lcMcpToolResult::Error(State->Message);
 
 	try
 	{
@@ -555,7 +551,7 @@ lcMcpToolResult lcMcpCommands::CallTool(const QString& Name, const QJsonObject& 
 	catch (const std::bad_alloc&)
 	{
 		// Everything that the tool used is free again, so there is enough memory for the answer.
-		return lcMcpToolResult::Error(QString::fromLatin1("There is not enough memory for this.%1").arg(Command->Mutates ? QLatin1String(" The project can be changed in part, look at it before you go on.") : QLatin1String()));
+		return lcMcpToolResult::Error(QString::fromLatin1("There is not enough memory for this.%1").arg(!Command->IsReadOnly() ? QLatin1String(" The project can be changed in part, look at it before you go on.") : QLatin1String()));
 	}
 }
 
@@ -571,27 +567,27 @@ static bool lcMcpIsMouseGrabbed()
 	return std::any_of(Widgets.begin(), Widgets.end(), [](const QWidget* Widget) { return Widget->findChild<QDrag*>() != nullptr; });
 }
 
-QString lcMcpCommands::GetBusyError()
+std::optional<lcMcpBusyState> lcMcpCommands::GetBusyState()
 {
 	const Project* CurrentProject = lcGetActiveProject();
 
 	if (!CurrentProject)
-		return QLatin1String("No project is open.");
+		return lcMcpBusyState{ lcMcpBusyReason::NoProject, QLatin1String("No project is open.") };
 
 	if (!gMainWindow || !gMainWindow->GetActiveView())
-		return QLatin1String("This tool needs the LeoCAD window, which is not open.");
+		return lcMcpBusyState{ lcMcpBusyReason::NoWindow, QLatin1String("This tool needs the LeoCAD window, which is not open.") };
 
 	if (lcView::IsAnyViewTracking() || lcMcpIsMouseGrabbed() || IsMouseBusy(QGuiApplication::mouseButtons(), QCursor::pos(), LC_MCP_MOUSE_TIMEOUT))
-		return QLatin1String("LeoCAD is busy because the user is using the mouse in it. Try again in a moment.");
+		return lcMcpBusyState{ lcMcpBusyReason::Mouse, QLatin1String("LeoCAD is busy because the user is using the mouse in it. Try again in a moment.") };
 
 	if (QApplication::activePopupWidget())
-		return QLatin1String("LeoCAD is busy because the user has a menu open. Try again in a moment.");
+		return lcMcpBusyState{ lcMcpBusyReason::Menu, QLatin1String("LeoCAD is busy because the user has a menu open. Try again in a moment.") };
 
 	for (const std::unique_ptr<lcModel>& Model : CurrentProject->GetModels())
 		if (Model->IsEditing())
-			return QString::fromLatin1("LeoCAD is busy because the user is changing a value in model '%1'. Try again in a moment.").arg(Model->GetFileName());
+			return lcMcpBusyState{ lcMcpBusyReason::Editing, QString::fromLatin1("LeoCAD is busy because the user is changing a value in model '%1'. Try again in a moment.").arg(Model->GetFileName()) };
 
-	return QString();
+	return std::nullopt;
 }
 
 bool lcMcpCommands::IsMouseBusy(Qt::MouseButtons Buttons, const QPoint& Position, int Timeout)

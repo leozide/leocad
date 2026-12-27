@@ -144,7 +144,7 @@ void lcMcpCommandsTests::McpToolDefinitions()
 		QVERIFY(!Tool["title"].toString().isEmpty());
 		QVERIFY(!Tool["description"].toString().isEmpty());
 		QCOMPARE(Annotations["title"], Tool["title"]);
-		QCOMPARE(Annotations["readOnlyHint"].toBool(), !Commands.FindCommand(Names.back())->Mutates);
+		QCOMPARE(Annotations["readOnlyHint"].toBool(), Commands.FindCommand(Names.back())->IsReadOnly());
 		QCOMPARE(Annotations["openWorldHint"], QJsonValue(false));
 		QVERIFY(Annotations["destructiveHint"].isBool());
 		QCOMPARE(Schema["type"].toString(), QString("object"));
@@ -157,7 +157,7 @@ void lcMcpCommandsTests::McpToolDefinitions()
 	for (const char* Name : { "search_parts", "get_part", "list_colors", "get_project", "list_models", "get_model", "get_ldraw", "get_parts_list" })
 	{
 		QCOMPARE(Names.count(Name), 1);
-		QVERIFY(!Commands.FindCommand(Name)->Mutates);
+		QVERIFY(Commands.FindCommand(Name)->IsReadOnly());
 	}
 
 	QVERIFY(!Commands.HasTool("other"));
@@ -2007,7 +2007,7 @@ void lcMcpCommandsTests::McpNoWindow()
 	{
 		const QString Name = Tool.toObject()["name"].toString();
 
-		if (!Test.Commands.FindCommand(Name)->Mutates)
+		if (Test.Commands.FindCommand(Name)->IsReadOnly())
 			continue;
 
 		const auto Entry = Arguments.find(Name);

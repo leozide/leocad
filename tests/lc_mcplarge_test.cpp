@@ -565,8 +565,8 @@ void lcMcpLargeTests::McpOutOfMemory()
 		{
 			const auto Handler = static_cast<lcMcpToolResult (lcMcpCommands::*)(const QJsonObject&)>(&lcMemoryCommands::UseAllMemory);
 
-			mCommands.push_back(lcMcpCommand{ "use_memory", "Use memory", "", QJsonObject(), false, false, Handler });
-			mCommands.push_back(lcMcpCommand{ "change_memory", "Change memory", "", QJsonObject(), true, false, Handler });
+			mCommands.push_back(lcMcpCommand{ "use_memory", "Use memory", "", QJsonObject(), lcMcpAccess::Read, false, Handler });
+			mCommands.push_back(lcMcpCommand{ "change_memory", "Change memory", "", QJsonObject(), lcMcpAccess::Change, false, Handler });
 		}
 
 		lcMcpToolResult UseAllMemory(const QJsonObject&)

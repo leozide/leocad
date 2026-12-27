@@ -24,20 +24,49 @@ lcPieceData* lcMcpFindPieceData(const QString& Name, Project* CurrentProject);
 class lcMcpCommands;
 struct lcMirrorResult;
 
+// What a tool uses, which decides when it has to wait for the user.
+enum class lcMcpAccess
+{
+	Read, // Leaves the project, the window and files alone.
+	WriteFiles, // Reads the project and writes files.
+	Change // Changes the project or what the window shows.
+};
+
+enum class lcMcpBusyReason
+{
+	NoProject,
+	NoWindow,
+	Mouse,
+	Menu,
+	Editing
+};
+
+// Why the tools can't change the project at the moment.
+struct lcMcpBusyState
+{
+	lcMcpBusyReason Reason;
+	QString Message;
+};
+
 struct lcMcpCommand
 {
 	QString Name;
 	QString Title;
 	QString Description;
 	QJsonObject InputSchema;
-	bool Mutates;
-	bool Destructive; // Can discard existing work, only meaningful if the command mutates.
+	lcMcpAccess Access;
+	bool Destructive; // Can discard existing work, only meaningful if the command doesn't only read.
 	lcMcpToolResult (lcMcpCommands::*Handler)(const QJsonObject& Arguments);
+
+	bool IsReadOnly() const
+	{
+		return Access == lcMcpAccess::Read;
+	}
 };
 
 // Tools that work on the active project. Must be used from the GUI thread; handlers never show dialogs.
-// All tools fail while a modal dialog is open, no matter which transport the call came from. The ones that mutate
-// also require a main window, and fail while the user is in the middle of a change.
+// All tools fail while a modal dialog is open, no matter which transport the call came from. The ones that don't only
+// read also require a main window, and fail while the user is in the middle of a change.
 class lcMcpCommands : public lcMcpToolProvider
 {
 public:
@@ -62,8 +91,8 @@ protected:
 	// Returns the path of the LDraw file in the "path" argument if the tools are allowed to read it.
 	static lcResult<QString> GetInputPath(const QJsonObject& Arguments);
 
-	// Returns the reason why the project can't be changed at the moment, or an empty string.
-	static QString GetBusyError();
+	// Returns the reason why the project can't be changed at the moment, or nothing.
+	static std::optional<lcMcpBusyState> GetBusyState();
 
 	// Returns true if a mouse button is held down and it's not only the leftover of a release that was sent to another program.
 	static bool IsMouseBusy(Qt::MouseButtons Buttons, const QPoint& Position, int Timeout);

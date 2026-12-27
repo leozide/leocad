@@ -379,4 +379,6 @@ after they are opened and saved again. ("Make decorated parts")
 
 **In the window**: *Piece > Decorate Part...* with a preview. It was tried with the script on a tile and a torso: choosing the picture, turning and moving it, other faces, applying, undo and redo.
 
+Tests on a6ec33fa with the window: unit 278; integration 1408 offscreen (121 skipped) and 1527 native (2 skipped); process test 22 of 22; tool scripts 22 of 22; Qt 5 and Qt 6 alike.
+
 **Not tried**: other programs that open these files, Windows and macOS. Pictures with an orientation in their EXIF data are read without it.

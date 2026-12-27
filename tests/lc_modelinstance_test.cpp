@@ -156,6 +156,8 @@ private slots:
 	void EmbeddedDataAfterLastPieceDeletion();
 	void AssetSourcePathsStayInMemory();
 	void ModelTerminatorsAndClipboardIdentity();
+	void PasteUndoRestoresCleanProject();
+	void MergeIdenticalEmbeddedData();
 	void MergeAfterFinalNoFile();
 	void AxisAlignedRotations_data();
 	void AxisAlignedRotations();
@@ -3298,12 +3300,20 @@ void lcModelInstanceTests::StudStyleReplacesPendingNotification()
 	QVERIFY(QDir(Directory.path()).mkpath("p"));
 	QFile Part(Directory.filePath("parts/test.dat"));
 	QVERIFY(Part.open(QIODevice::WriteOnly));
-	Part.write("0 Test\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 stud.dat\n");
+	Part.write("0 Test\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 wrapper.dat\n");
 	Part.close();
 	QFile Stud(Directory.filePath("p/stud.dat"));
 	QVERIFY(Stud.open(QIODevice::WriteOnly));
 	Stud.write("0 Stud\n3 16 0 0 0 1 0 0 0 1 0\n");
 	Stud.close();
+
+	// Only the fallback branch of the nested primitive uses a styled stud.
+	QFile Wrapper(Directory.filePath("p/wrapper.dat"));
+	QVERIFY(Wrapper.open(QIODevice::WriteOnly));
+	Wrapper.write("0 Wrapper\n0 !TEXMAP START PLANAR 0 0 0 1 0 0 0 1 0 missing.png\n"
+	              "3 16 0 0 0 1 0 0 0 1 0\n0 !TEXMAP FALLBACK\n"
+	              "1 16 0 0 0 1 0 0 0 1 0 0 0 1 stud.dat\n0 !TEXMAP END\n");
+	Wrapper.close();
 
 	QScopedValueRollback<lcPiecesLibrary*> Restore(gApplication->mLibrary);
 	lcPiecesLibrary Library(lcStudStyle::Plain, false);
@@ -4041,6 +4051,65 @@ void lcModelInstanceTests::ModelTerminatorsAndClipboardIdentity()
 	QVERIFY(Single);
 	QVERIFY(!Single.value().contains("0 FILE "));
 	QVERIFY(!Single.value().contains("0 NOFILE"));
+}
+
+void lcModelInstanceTests::PasteUndoRestoresCleanProject()
+{
+	QTemporaryDir Directory;
+	QFile File(Directory.filePath("host.mpd"));
+	QVERIFY(File.open(QIODevice::WriteOnly));
+	File.write("0 FILE host.ldr\n0 Host\n0 NOFILE\n0 FILE child.ldr\n0 Child\n0 NOFILE\n");
+	File.close();
+
+	Project Document;
+	const QScopedValueRollback<Project*> RestoreProject(gApplication->mProject, &Document);
+	const QScopedValueRollback<lcMainWindow*> RestoreWindow(gMainWindow);
+	const QScopedValueRollback<lcClipboardData> RestoreClipboard(gApplication->mClipboard, lcClipboardData());
+	QVERIFY(Document.Load(File.fileName()));
+	lcModel* Main = Document.GetMainModel();
+	lcMainWindow Window;
+	Window.CreateWidgets();
+	Window.SetCurrentModelTab(Main, false);
+	gApplication->mClipboard.ProjectId = Document.GetClipboardIdentity();
+	gApplication->mClipboard.Data = "0 FILE wrapper.ldr\n0 Wrapper\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 child.ldr\n0 FILE child.ldr\n0 Child\n";
+	QVERIFY(Main->Paste(false));
+	QVERIFY(Document.IsModified());
+	QCOMPARE(Main->GetPieces().size(), size_t(1));
+	Main->UndoAction();
+	QVERIFY(Main->GetPieces().empty());
+	QVERIFY(!Document.IsModified());
+
+	// A definition imported from another project survives undo of its placement.
+	gApplication->mClipboard.ProjectId = QUuid();
+	QVERIFY(Main->Paste(false));
+	Main->UndoAction();
+	QCOMPARE(Document.GetModels().size(), size_t(3));
+	QVERIFY(Document.IsModified());
+}
+
+void lcModelInstanceTests::MergeIdenticalEmbeddedData()
+{
+	QTemporaryDir Directory;
+	QFile File(Directory.filePath("host.mpd"));
+	QVERIFY(File.open(QIODevice::WriteOnly));
+	File.write("0 FILE host.ldr\n0 Host\n0 NOFILE\n0 !DATA image.png\n0 !: YWJj\n");
+	File.close();
+	Project Document;
+	QVERIFY(Document.Load(File.fileName()));
+
+	File.setFileName(Directory.filePath("child.mpd"));
+	QVERIFY(File.open(QIODevice::WriteOnly));
+	File.write("0 FILE child.ldr\n0 Child\n0 NOFILE\n0 !DATA image.png\n0 !: YWJj\n0 !DATA other.png\n0 !: YWJj\n");
+	File.close();
+	Project Source;
+	QVERIFY(Source.Load(File.fileName()));
+	QVERIFY(Document.Merge({ &Source }));
+	QCOMPARE(Document.GetEmbeddedData().size(), size_t(2));
+	QByteArray Saved;
+	QTextStream Stream(&Saved, QIODevice::WriteOnly);
+	QVERIFY(Document.Save(Stream));
+	QCOMPARE(int(Saved.count("0 !DATA image.png")), 1);
+	QCOMPARE(int(Saved.count("0 !DATA other.png")), 1);
 }
 
 void lcModelInstanceTests::MergeAfterFinalNoFile()

@@ -1581,18 +1581,25 @@ lcResult<void> Project::MergeInternal(const std::vector<Project*>& Sources, cons
 
 	std::vector<ModelPlan> PlannedModels;
 	std::map<QString, std::shared_ptr<const lcEmbeddedData>> MergedData = mEmbeddedDataIndex;
+	std::unordered_set<const lcEmbeddedData*> ReusedData;
+	const size_t OriginalDataCount = mEmbeddedData.size();
 
 	// Validate every incoming asset before reserving names or moving models.
 	for (const Project* Source : Sources)
 	{
 		for (const auto& [Name, Data] : Source->mEmbeddedDataIndex)
 		{
-			const auto Existing = MergedData.find(Name);
+			const auto [Existing, Inserted] = MergedData.emplace(Name, Data);
 
-			if (Existing != MergedData.end() && !SameEmbeddedData(*Existing->second, *Data))
+			if (Inserted)
+				continue;
+
+			if (!SameEmbeddedData(*Existing->second, *Data))
 				return lcUnexpected(tr("Both models contain different embedded data named '%1'. Rename one before merging.").arg(Data->FileName));
 
-			MergedData.emplace(Name, Data);
+			// Preserve malformed blocks and any unindexed duplicates from the source document.
+			if (Data->Error.isEmpty() && Data->HasValidEncoding())
+				ReusedData.insert(Data.get());
 		}
 	}
 
@@ -1799,8 +1806,15 @@ lcResult<void> Project::MergeInternal(const std::vector<Project*>& Sources, cons
 
 		Library->TransferProjectPieceData(Source, this);
 		Source->mModels.clear();
-		mEmbeddedData.insert(mEmbeddedData.end(), Source->mEmbeddedData.begin(), Source->mEmbeddedData.end());
-		mDocumentBlocks.insert(mDocumentBlocks.end(), Source->mDocumentBlocks.begin(), Source->mDocumentBlocks.end());
+
+		for (const std::shared_ptr<const lcEmbeddedData>& Data : Source->mEmbeddedData)
+			if (!ReusedData.count(Data.get()))
+				mEmbeddedData.push_back(Data);
+
+		for (const DocumentBlock& Block : Source->mDocumentBlocks)
+			if (!ReusedData.count(Block.Data.get()))
+				mDocumentBlocks.push_back(Block);
+
 		for (const LoadWarning& Warning : Source->mLoadWarnings)
 			AddLoadWarning(Warning);
 
@@ -1817,7 +1831,9 @@ lcResult<void> Project::MergeInternal(const std::vector<Project*>& Sources, cons
 		for (const ModelPlan& Planned : PlannedModels)
 			Planned.Model->UpdatePieceData(UpdatedModels);
 
-		mModified = true;
+		// The temporary clipboard root is discarded. Its placements belong to model undo.
+		if (!ClipboardRoot || PlannedModels.size() > 1 || mEmbeddedData.size() != OriginalDataCount)
+			mModified = true;
 	}
 
 	return lcResult<void>();

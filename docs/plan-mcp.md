@@ -107,7 +107,10 @@ See [building-steps.md](building-steps.md) for users and step 10 of [progress-mc
 **Package C, stage 2: done**, b5346296 and later: pages that fit the model, submodel titles, parts lists, one renderer for the window, printing, PDF and PNG, the new window with undo, and four MCP tools. See
 [instructions.md](instructions.md) for users and step 11 of [progress-mcp.md](progress-mcp.md) for numbers.
 
-Next: review of stage 2, then stage 3 of the design (callouts and movable items). Larger things that were found and not done:
+**Package C, stage 3: done**, 12adc651 and later: the findings of the review of stage 2, callouts, and items that can be moved, in the window and over MCP. See the last entry of package C in [progress-mcp.md](progress-mcp.md).
+What is different from the design: MCP has the ops `callout`, `move_item` and `reset_items` instead of the list `callouts` in the op `step`, so that a submodel can be set for all steps with one op.
+
+Next: review of stage 3. Stage 4 (arrows, cover page, styles, a window that is not modal) only if somebody asks for it. Larger things that were found and not done:
 
 - The window blocks the main window and all MCP tools. Without that, the pages would have to follow changes of the models.
 - The HTML export still has its own code for steps and pictures.

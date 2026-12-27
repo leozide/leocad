@@ -6,7 +6,7 @@ step. Newest state first, then the steps in the order they were done.
 Numbers are from Linux with Qt 5.15 and Qt 6.10. Unless a step says otherwise, timings use software OpenGL
 under a virtual display. Windows, macOS and Qt 5.9 have never been built.
 
-## Where it stands (2026-12-26, 23:10)
+## Where it stands (2026-12-27, 07:50)
 
 | Part | State |
 |---|---|
@@ -18,8 +18,8 @@ under a virtual display. Windows, macOS and Qt 5.9 have never been built.
 | Phase 3, package C: instruction maker | stage 1 (steps) done and reviewed; stage 2 (pages, window, PDF and pictures, MCP tools) done, reviewed, fixed; stage 3 (callouts, movable items) done, not reviewed yet |
 | Phase 3, package D: render and part designer | the old render dialogs and the scene for POV-Ray are repaired, not reviewed yet; decorating parts: pictures are read safely and the parts lists are complete, next are the faces of parts; a renderer in LeoCAD waits for a decision |
 
-Last full test run (building instructions, 463b4076): unit 258 passed; integration 1136 offscreen (98 skipped) and 1225 native (9 skipped); process test 22 of 22; tool scripts 22 of 22; Qt 5 and Qt 6 alike. The 9 need the full parts library,
-the sample files or the PDF programs, and those for BrickLink, joints, keywords, Studio files, suggested steps and PDF files passed with these.
+Last full test run (movable items in the instructions, 4317b3d5): unit 278 passed; integration 1340 offscreen (113 skipped) and 1442 native (11 skipped); process test 22 of 22; tool scripts 22 of 22; Qt 5 and Qt 6 alike. The 11 need the full
+parts library, the sample files, the PDF programs or folders for POV-Ray scenes, and all but the one for POV-Ray passed with these in both Qt versions.
 
 ### Waiting for the user
 

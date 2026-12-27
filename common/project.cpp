@@ -1,6 +1,7 @@
 #include "lc_global.h"
 #include "lc_math.h"
 #include "lc_mesh.h"
+#include "lc_meshloader.h"
 #include "lc_previewwidget.h"
 #include "piece.h"
 #include "lc_piecedata.h"
@@ -18,6 +19,7 @@
 #include "lc_studioimport.h"
 #include "lc_zipfile.h"
 #include "lc_modellistdialog.h"
+#include "lc_partdecorator.h"
 #include "lc_povrayexport.h"
 #include "lc_bricklink.h"
 #include "lc_string.h"
@@ -696,6 +698,109 @@ lcResult<lcModel*> Project::SetModelLDraw(const QString& Name, const QByteArray&
 
 	if (!Models)
 		return lcUnexpected(Models.error());
+
+	return Models.value().front();
+}
+
+std::set<QString> Project::GetUsedPictures(const lcModel* Model) const
+{
+	std::set<QString> Names;
+
+	for (const std::string& Reference : lcMeshLoader::GetTextureReferences(SerializeModelText(Model, false, 0, lcModelSaveMode::Document)))
+		for (const QString& Name : { QString::fromStdString(Reference), QString::fromStdString(Reference) + QLatin1String(".PNG") })
+			if (FindEmbeddedData(Name))
+				Names.insert(NormalizeEmbeddedDataName(Name));
+
+	return Names;
+}
+
+void Project::RemoveEmbeddedData(const QString& FileName)
+{
+	const std::shared_ptr<const lcEmbeddedData> Data = FindEmbeddedData(FileName);
+
+	mEmbeddedDataIndex.erase(NormalizeEmbeddedDataName(FileName));
+	mEmbeddedData.erase(std::remove(mEmbeddedData.begin(), mEmbeddedData.end(), Data), mEmbeddedData.end());
+	mDocumentBlocks.erase(std::remove_if(mDocumentBlocks.begin(), mDocumentBlocks.end(), [&Data](const DocumentBlock& Block) { return Block.Data && Block.Data == Data; }), mDocumentBlocks.end());
+}
+
+lcResult<lcModel*> Project::AddDecoratedPart(const lcDecoratedPart& Part, bool Replace)
+{
+	const lcPieceData* const ExistingPieceData = FindPieceData(lcPiecesLibrary::NormalizePieceDataName(Part.Name.toLatin1().constData()));
+	lcModel* const Existing = ExistingPieceData && ExistingPieceData->IsModel() ? ExistingPieceData->GetModel() : nullptr;
+	std::set<QString> PreviousPictures;
+
+	if (Existing)
+	{
+		PreviousPictures = GetUsedPictures(Existing);
+
+		// The name of the picture depends on everything that the part was made from.
+		if (Existing->GetBasePart() && PreviousPictures.count(NormalizeEmbeddedDataName(Part.PictureName)))
+			return Existing;
+
+		if (!Replace)
+			return lcUnexpected(tr("The project already has a model with the name '%1'.").arg(Existing->GetFileName()));
+
+		if (!Existing->GetBasePart())
+			return lcUnexpected(tr("'%1' can't be replaced, because it isn't a decorated part.").arg(Existing->GetFileName()));
+	}
+
+	std::shared_ptr<lcEmbeddedData> Data = std::make_shared<lcEmbeddedData>();
+
+	Data->FileName = Part.PictureName;
+	Data->EncodedData = Part.Picture.toBase64();
+	Data->RawBlock = "0 !DATA " + Part.PictureName.toUtf8() + "\r\n";
+
+	for (int Position = 0; Position < Data->EncodedData.size(); Position += 80)
+		Data->RawBlock += "0 !: " + Data->EncodedData.mid(Position, 80) + "\r\n";
+
+	const bool AddPicture = !FindEmbeddedData(Part.PictureName);
+
+	if (AddPicture)
+	{
+		qint64 Size = Data->EncodedData.size();
+		qint64 Pixels = 0;
+
+		if (const lcResult<QSize> PictureSize = lcReadUntrustedImageSize(Part.Picture))
+			Pixels = static_cast<qint64>(PictureSize.value().width()) * PictureSize.value().height();
+
+		for (const std::shared_ptr<const lcEmbeddedData>& Picture : mEmbeddedData)
+		{
+			Size += Picture->EncodedData.size();
+
+			if (const lcResult<QSize> PictureSize = lcReadUntrustedImageSize(QByteArray::fromBase64(Picture->EncodedData)))
+				Pixels += static_cast<qint64>(PictureSize.value().width()) * PictureSize.value().height();
+		}
+
+		if (mEmbeddedData.size() >= LC_DECORATOR_MAX_PICTURES || Size > LC_DECORATOR_MAX_PICTURES_SIZE || Pixels > lcImageLimits::MaxProjectPixels)
+			return lcUnexpected(tr("The project can't have more than %1 pictures, with %2 MiB and %3 megapixels together.").arg(QString::number(LC_DECORATOR_MAX_PICTURES), QString::number(LC_DECORATOR_MAX_PICTURES_SIZE / (1024 * 1024)), QString::number(lcImageLimits::MaxProjectPixels / (1024 * 1024))));
+
+		mEmbeddedData.push_back(Data);
+		mEmbeddedDataIndex.emplace(NormalizeEmbeddedDataName(Data->FileName), Data);
+	}
+
+	QStringList Warnings;
+	const lcResult<std::vector<lcModel*>> Models = SetModelsLDraw({ { Part.Name, Part.LDraw } }, Warnings);
+
+	if (!Models)
+	{
+		if (AddPicture)
+			RemoveEmbeddedData(Part.PictureName);
+
+		return lcUnexpected(Models.error());
+	}
+
+	// Other parts can still use the previous picture.
+	for (const std::unique_ptr<lcModel>& Model : mModels)
+	{
+		if (PreviousPictures.empty())
+			break;
+
+		for (const QString& Name : GetUsedPictures(Model.get()))
+			PreviousPictures.erase(Name);
+	}
+
+	for (const QString& Name : PreviousPictures)
+		RemoveEmbeddedData(Name);
 
 	return Models.value().front();
 }

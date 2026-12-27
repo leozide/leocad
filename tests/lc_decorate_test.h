@@ -22,4 +22,12 @@ private slots:
 	void DecoratorFaces();
 	void DecoratorLibraryParts();
 	void DecoratorHiddenFaces();
+	void DecoratorPictures();
+	void DecoratorErrors();
+	void DecoratorParts_data();
+	void DecoratorParts();
+	void DecoratorReplaceParts();
+	void BasePartLines_data();
+	void BasePartLines();
+	void BasePartConnections();
 };

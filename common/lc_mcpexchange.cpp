@@ -90,7 +90,15 @@ void lcMcpAddWantedList(const lcBrickLinkReport& Report, QString& Text, QJsonObj
 		AddIds("pieces", " | pieces ", Issue.Pieces);
 		AddIds("submodels", " | in the submodels ", Issue.Submodels);
 
-		Text += QLatin1String(" | ") + Description + QLatin1Char('\n');
+		Text += QLatin1String(" | ") + Description;
+
+		if (const lcPieceData* const BasePart = Issue.PieceData->GetBasePart())
+		{
+			Text += QString::fromLatin1(". It's a printed version of %1, order the plain part?").arg(QLatin1String(BasePart->mFileName));
+			Object.insert(QLatin1String("base_part"), QLatin1String(BasePart->mFileName));
+		}
+
+		Text += QLatin1Char('\n');
 		Issues.append(Object);
 	}
 

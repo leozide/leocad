@@ -436,10 +436,10 @@ void lcModelCheckSnapshot::AddStuds(lcPartShape& Shape, const lcPieceData* Piece
 
 	Shape.Connections = Connections;
 
-	if (!PieceData->IsModel())
+	if (!PieceData->IsModel() || !Connections.empty())
 		return;
 
-	// Parts that are drawn in the project don't have connections, but use the same primitives for the studs.
+	// Parts that are drawn in the project only have connections if they are a decorated part of the library, but use the same primitives for the studs.
 	for (const QString& Line : PieceData->GetModel()->GetFileLines())
 	{
 		const QStringList Tokens = Line.simplified().split(QLatin1Char(' '));

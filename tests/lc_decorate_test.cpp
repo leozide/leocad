@@ -495,6 +495,399 @@ void lcDecorateTests::DecoratorHiddenFaces()
 	QVERIFY2(!CurveFaces.contains("top"), qPrintable(CurveFaces.join(' ')));
 }
 
+// Triangles of the mesh of a part without the ones of its picture, as text that doesn't depend on their order.
+static QStringList lcGetMeshTriangles(const lcPieceData* PieceData)
+{
+	const lcMesh* const Mesh = PieceData->GetMesh();
+	QStringList Triangles;
+
+	const auto AddSection = [Mesh, &Triangles](const lcMeshSection& Section, const auto* Vertices, const auto* Indices)
+	{
+		Indices += Section.DrawOffset / sizeof(*Indices);
+
+		for (int Index = 0; Index + 2 < Section.DrawCount; Index += 3)
+		{
+			std::array<QString, 3> Points;
+
+			for (int PointIndex = 0; PointIndex < 3; PointIndex++)
+			{
+				const lcVector3& Position = Vertices[Indices[Index + PointIndex]].Position;
+
+				Points[PointIndex] = QString("%1 %2 %3").arg(qRound(Position.x * 100.0f)).arg(qRound(Position.y * 100.0f)).arg(qRound(Position.z * 100.0f));
+			}
+
+			// The order of the points says which side is the outside.
+			std::rotate(Points.begin(), std::min_element(Points.begin(), Points.end()), Points.end());
+			Triangles += Points[0] + ", " + Points[1] + ", " + Points[2];
+		}
+	};
+
+	const lcMeshLod& Lod = Mesh->mLods[LC_MESH_LOD_HIGH];
+
+	for (int SectionIndex = 0; SectionIndex < Lod.NumSections; SectionIndex++)
+	{
+		const lcMeshSection& Section = Lod.Sections[SectionIndex];
+
+		if (Section.PrimitiveType != LC_MESH_TRIANGLES && Section.PrimitiveType != LC_MESH_TEXTURED_TRIANGLES)
+			continue;
+
+		if (Section.PrimitiveType == LC_MESH_TEXTURED_TRIANGLES)
+		{
+			if (Mesh->mIndexType == GL_UNSIGNED_SHORT)
+				AddSection(Section, Mesh->GetTexturedVertexData(), static_cast<const GLushort*>(Mesh->mIndexData));
+			else
+				AddSection(Section, Mesh->GetTexturedVertexData(), static_cast<const GLuint*>(Mesh->mIndexData));
+		}
+		else if (Mesh->mIndexType == GL_UNSIGNED_SHORT)
+			AddSection(Section, Mesh->GetVertexData(), static_cast<const GLushort*>(Mesh->mIndexData));
+		else
+			AddSection(Section, Mesh->GetVertexData(), static_cast<const GLuint*>(Mesh->mIndexData));
+	}
+
+	Triangles.sort();
+
+	return Triangles;
+}
+
+// A picture with red, green, blue and white quarters: top left, top right, bottom left and bottom right.
+static QImage lcMakeQuarters(int Width, int Height)
+{
+	QImage Image(Width, Height, QImage::Format_ARGB32);
+
+	for (int y = 0; y < Height; y++)
+		for (int x = 0; x < Width; x++)
+			Image.setPixelColor(x, y, y < Height / 2 ? (x < Width / 2 ? Qt::red : Qt::green) : (x < Width / 2 ? Qt::blue : Qt::white));
+
+	return Image;
+}
+
+static lcResult<lcDecoratedPart> lcDecorate(const char* Part, const QString& Face, const lcDecoration& Decoration)
+{
+	const lcResult<lcPartDecorator> Decorator = lcPartDecorator::Open(lcGetPiecesLibrary(), lcGetPiecesLibrary()->FindPieceData(Part, nullptr));
+
+	if (!Decorator)
+		return lcUnexpected(Decorator.error());
+
+	return Decorator.value().Create(Face, Decoration);
+}
+
+// The place of a picture on a face, with the pixels at the middle of its quarters.
+void lcDecorateTests::DecoratorPictures()
+{
+	lcPartFace Face;
+	Face.Width = 80.0f;
+	Face.Height = 20.0f;
+
+	lcDecoration Decoration;
+	Decoration.Image = lcMakeQuarters(100, 100);
+
+	const auto GetColors = [&Face, &Decoration](std::initializer_list<QPointF> Points)
+	{
+		const lcResult<QImage> Picture = lcPartDecorator::ComposePicture(Face, Decoration);
+		QStringList Colors;
+
+		if (!Picture || Picture.value().size() != QSize(1024, 256))
+			return QStringList("error");
+
+		for (const QPointF& Point : Points)
+		{
+			const QColor Color = Picture.value().pixelColor(static_cast<int>(Point.x() * 1024), static_cast<int>(Point.y() * 256));
+
+			Colors += Color.alpha() == 0 ? QString("none") : (Color == Qt::red ? "red" : (Color == Qt::green ? "green" : (Color == Qt::blue ? "blue" : (Color == Qt::white ? "white" : Color.name(QColor::HexArgb)))));
+		}
+
+		return Colors;
+	};
+
+	// A square is a quarter as wide as the face.
+	QCOMPARE(GetColors({ { 0.1, 0.5 }, { 0.42, 0.25 }, { 0.58, 0.25 }, { 0.42, 0.75 }, { 0.58, 0.75 }, { 0.9, 0.5 } }), (QStringList{ "none", "red", "green", "blue", "white", "none" }));
+
+	Decoration.Rotation = 90.0;
+	QCOMPARE(GetColors({ { 0.42, 0.25 }, { 0.58, 0.25 }, { 0.42, 0.75 }, { 0.58, 0.75 } }), (QStringList{ "blue", "red", "white", "green" }));
+
+	Decoration.Rotation = 0.0;
+	Decoration.Position = QPointF(0.125, 0.5);
+	QCOMPARE(GetColors({ { 0.05, 0.25 }, { 0.2, 0.75 }, { 0.3, 0.5 } }), (QStringList{ "red", "white", "none" }));
+
+	Decoration.Position = QPointF(0.5, 0.5);
+	Decoration.Scale = 0.5;
+	QCOMPARE(GetColors({ { 0.42, 0.25 }, { 0.47, 0.35 }, { 0.53, 0.65 } }), (QStringList{ "none", "red", "white" }));
+
+	Decoration.Scale = 1.0;
+	Decoration.Fit = lcDecorationFit::Stretch;
+	QCOMPARE(GetColors({ { 0.02, 0.05 }, { 0.98, 0.05 }, { 0.02, 0.95 }, { 0.98, 0.95 } }), (QStringList{ "red", "green", "blue", "white" }));
+
+	Decoration.Image = lcMakeQuarters(200, 100);
+	Decoration.Fit = lcDecorationFit::Cover;
+	QCOMPARE(GetColors({ { 0.02, 0.05 }, { 0.98, 0.05 }, { 0.02, 0.95 }, { 0.98, 0.95 } }), (QStringList{ "red", "green", "blue", "white" }));
+
+	Decoration.Scale = 0.0;
+	QVERIFY(!lcPartDecorator::ComposePicture(Face, Decoration));
+	Decoration.Scale = qQNaN();
+	QVERIFY(!lcPartDecorator::ComposePicture(Face, Decoration));
+	Decoration.Scale = 1.0;
+	Decoration.Rotation = qInf();
+	QVERIFY(!lcPartDecorator::ComposePicture(Face, Decoration));
+	Decoration.Rotation = 0.0;
+	Decoration.Position = QPointF(1.5, 0.5);
+	QVERIFY(!lcPartDecorator::ComposePicture(Face, Decoration));
+	Decoration.Position = QPointF(0.5, 0.5);
+	Decoration.Image = QImage();
+	QVERIFY(!lcPartDecorator::ComposePicture(Face, Decoration));
+
+	// The colors of transparent pixels don't get into the edges of the print.
+	Face.Width = Face.Height = 16.0f;
+	Decoration.Image = QImage(64, 64, QImage::Format_ARGB32);
+	Decoration.Image.fill(Qt::transparent);
+
+	for (int y = 16; y < 48; y++)
+		for (int x = 16; x < 48; x++)
+			Decoration.Image.setPixelColor(x, y, Qt::white);
+
+	const lcResult<QImage> Picture = lcPartDecorator::ComposePicture(Face, Decoration);
+	QVERIFY(Picture);
+
+	const QRgb Corner = Picture.value().pixel(0, 0);
+	QCOMPARE(qAlpha(Corner), 0);
+	QVERIFY(qRed(Corner) > 250 && qGreen(Corner) > 250 && qBlue(Corner) > 250);
+}
+
+void lcDecorateTests::DecoratorErrors()
+{
+	lcMcpTestProject Test;
+	QVERIFY(Test.Load("1 4 0 0 0 1 0 0 0 1 0 0 0 1 3005.dat\n"));
+
+	lcDecoration Decoration;
+	Decoration.Image = lcMakeQuarters(64, 64);
+
+	const auto GetError = [&Decoration](const char* Part, const char* Face)
+	{
+		const lcResult<lcDecoratedPart> Result = lcDecorate(Part, Face, Decoration);
+
+		return Result ? QString() : Result.error();
+	};
+
+	QCOMPARE(GetError("3005.dat", "front"), QString());
+	QVERIFY(GetError("3005.dat", "top").contains("only: front, "));
+	QVERIFY(GetError("3062b.dat", "front").contains("Only parts of the parts library"));
+	QVERIFY(GetError("no.dat", "front").contains("Only parts of the parts library"));
+
+	Decoration.Image.fill(Qt::transparent);
+	QVERIFY(GetError("3005.dat", "front").contains("transparent"));
+}
+
+void lcDecorateTests::DecoratorParts_data()
+{
+	QTest::addColumn<QByteArray>("Part");
+
+	for (const char* Part : { "3005.dat", "3010.dat", "3039.dat", "3068b.dat", "4162.dat", "85984.dat", "3024.dat", "3245a.dat" })
+		QTest::newRow(Part) << QByteArray(Part);
+}
+
+// Decorated parts have the same surface as the original ones, with the same outside, and are the same after they are saved.
+void lcDecorateTests::DecoratorParts()
+{
+	QFETCH(QByteArray, Part);
+
+	// The part is drawn without the picture if there is no graphics driver, so this also tests the lines for other programs.
+	const bool Native = qEnvironmentVariableIsSet("LEOCAD_TEST_NATIVE_INTERFACE");
+	QVERIFY(!Native || lcContext::InitializeRenderer(true));
+
+	lcMcpTestWindow Window;
+	QVERIFY(Window.Load("1 4 0 0 0 1 0 0 0 1 0 0 0 1 3005.dat\n"));
+
+	lcPiecesLibrary* const Library = lcGetPiecesLibrary();
+	const lcPieceDataRef Base(Library->FindPieceData(Part.constData(), nullptr));
+	QVERIFY(Library->WaitForPieceData(Base));
+
+	const QStringList Triangles = lcGetMeshTriangles(Base.Get());
+	const lcResult<lcPartDecorator> Decorator = lcPartDecorator::Open(Library, Base.Get());
+	QVERIFY(Decorator);
+	QVERIFY(!Triangles.isEmpty() && !Decorator.value().GetFaces().Faces.empty());
+
+	lcDecoration Decoration;
+	Decoration.Image = lcMakeQuarters(64, 64);
+	QStringList Names;
+
+	for (const lcPartFace& Face : Decorator.value().GetFaces().Faces)
+	{
+		const lcResult<lcDecoratedPart> Decorated = Decorator.value().Create(Face.Id, Decoration);
+		QVERIFY(Decorated);
+
+		const lcResult<lcModel*> Model = gApplication->mProject->AddDecoratedPart(Decorated.value(), false);
+		QVERIFY2(Model, qPrintable(Model ? QString() : Model.error()));
+
+		// The same part isn't added again.
+		QCOMPARE(gApplication->mProject->AddDecoratedPart(Decorated.value(), false).value(), Model.value());
+
+		const lcPieceDataRef PieceData(Model.value()->GetPieceData());
+		QVERIFY(Library->WaitForPieceData(PieceData));
+		QCOMPARE(PieceData->GetBasePart(), Base.Get());
+		QCOMPARE(PieceData->GetMesh()->mNumTexturedVertices > 0, Native);
+		QCOMPARE(lcGetMeshTriangles(PieceData.Get()), Triangles);
+		Names += Model.value()->GetFileName();
+	}
+
+	const QString FileName = Window.FilePath("saved.mpd");
+	const QString SecondName = Window.FilePath("second.mpd");
+	QVERIFY(gApplication->mProject->Save(FileName));
+
+	Project Reopened;
+	QVERIFY(Reopened.Load(FileName));
+	QCOMPARE(Reopened.GetModels().size(), size_t(Names.size() + 1));
+
+	for (const QString& Name : Names)
+	{
+		const lcPieceDataRef PieceData(Reopened.FindPieceData(lcPiecesLibrary::NormalizePieceDataName(Name.toLatin1().constData())));
+		QVERIFY(PieceData);
+		QVERIFY(Library->WaitForPieceData(PieceData));
+		QCOMPARE(PieceData->GetBasePart(), Base.Get());
+		QCOMPARE(lcGetMeshTriangles(PieceData.Get()), Triangles);
+	}
+
+	QVERIFY(Reopened.Save(SecondName));
+
+	QFile First(FileName), Second(SecondName);
+	QVERIFY(First.open(QIODevice::ReadOnly) && Second.open(QIODevice::ReadOnly));
+	QCOMPARE(First.readAll(), Second.readAll());
+}
+
+// Replacing a part removes its picture if nothing else uses it.
+void lcDecorateTests::DecoratorReplaceParts()
+{
+	lcMcpTestWindow Window;
+	QVERIFY(Window.Load("0 FILE main.ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3005.dat\n0 FILE sub.dat\n0 Not decorated\n4 16 0 0 0 1 0 0 1 1 0 0 1 0\n"));
+
+	Project* const CurrentProject = gApplication->mProject;
+	lcDecoration Decoration;
+	Decoration.Name = "sign.dat";
+	Decoration.Image = lcMakeQuarters(64, 64);
+
+	const lcResult<lcDecoratedPart> First = lcDecorate("3068b.dat", "top", Decoration);
+	QVERIFY(First);
+	Decoration.Rotation = 90.0;
+	const lcResult<lcDecoratedPart> Second = lcDecorate("3068b.dat", "top", Decoration);
+	QVERIFY(Second);
+	QVERIFY(First.value().PictureName != Second.value().PictureName);
+	QCOMPARE(First.value().Name, QString("sign.dat"));
+
+	const lcResult<lcModel*> Model = CurrentProject->AddDecoratedPart(First.value(), false);
+	QVERIFY(Model);
+	QVERIFY(CurrentProject->FindEmbeddedData(First.value().PictureName));
+
+	QVERIFY(!CurrentProject->AddDecoratedPart(Second.value(), false));
+	QVERIFY(!CurrentProject->FindEmbeddedData(Second.value().PictureName));
+
+	const lcResult<lcModel*> Replaced = CurrentProject->AddDecoratedPart(Second.value(), true);
+	QVERIFY(Replaced);
+	QCOMPARE(Replaced.value(), Model.value());
+	QVERIFY(!CurrentProject->FindEmbeddedData(First.value().PictureName));
+	QVERIFY(CurrentProject->FindEmbeddedData(Second.value().PictureName));
+
+	// Other models can't be replaced.
+	Decoration.Name = "sub.dat";
+	const lcResult<lcDecoratedPart> Other = lcDecorate("3068b.dat", "top", Decoration);
+	QVERIFY(Other);
+	const lcResult<lcModel*> Refused = CurrentProject->AddDecoratedPart(Other.value(), true);
+	QVERIFY(!Refused);
+	QVERIFY(Refused.error().contains("isn't a decorated part"));
+	QVERIFY(!CurrentProject->FindEmbeddedData(Other.value().PictureName));
+}
+
+void lcDecorateTests::BasePartLines_data()
+{
+	QTest::addColumn<QByteArray>("Value");
+	QTest::addColumn<QString>("Base");
+
+	QTest::newRow("part") << QByteArray("3005.dat") << "3005.dat";
+	QTest::newRow("case") << QByteArray("  3068B.DAT ") << "3068b.dat";
+	QTest::newRow("nothing") << QByteArray("") << "";
+	QTest::newRow("unknown") << QByteArray("no such part.dat") << "";
+	QTest::newRow("itself") << QByteArray("print.dat") << "";
+	QTest::newRow("cycle") << QByteArray("other.dat") << "";
+	QTest::newRow("path") << QByteArray("../../../../etc/passwd") << "";
+	QTest::newRow("absolute path") << QByteArray("/etc/passwd") << "";
+	QTest::newRow("windows path") << QByteArray("..\\parts\\3005.dat") << "";
+	QTest::newRow("primitive") << QByteArray("stud.dat") << "";
+	QTest::newRow("long") << QByteArray(5000, 'a') + ".dat" << "";
+	QTest::newRow("not latin-1") << QByteArray("\xe4\xb8\xad.dat") << "";
+	QTest::newRow("format") << QByteArray("%s%n%1.dat") << "";
+}
+
+// The line for the base part can have anything, and stays in the file as it is.
+void lcDecorateTests::BasePartLines()
+{
+	QFETCH(QByteArray, Value);
+	QFETCH(QString, Base);
+
+	const QByteArray Matrix = " 1 0 0 0 1 0 0 0 1 ";
+	const QByteArray Line = "0 !LEOCAD PART BASE " + Value + "\r\n";
+	const QByteArray Quad = "4 16 -10 0 -10 10 0 -10 10 0 10 -10 0 10\r\n";
+	lcMcpTestWindow Window;
+
+	QVERIFY(Window.Load("0 FILE main.ldr\r\n1 4 0 0 0" + Matrix + "print.dat\r\n1 4 40 0 0" + Matrix + "other.dat\r\n0 FILE print.dat\r\n0 Print\r\n" + Line + Quad +
+		"0 FILE other.dat\r\n0 Other\r\n0 !LEOCAD PART BASE print.dat\r\n0 !LEOCAD PART FUTURE a b\r\n" + Quad));
+
+	const lcPieceDataRef PieceData(gApplication->mProject->FindPieceData("PRINT.DAT"));
+	QVERIFY(PieceData && PieceData->GetInlinePart());
+	QCOMPARE(PieceData->GetBasePart() ? QString(PieceData->GetBasePart()->mFileName) : QString(), Base);
+	QVERIFY(lcGetPiecesLibrary()->WaitForPieceData(PieceData));
+
+	const QString FileName = Window.FilePath("saved.mpd");
+	QVERIFY(gApplication->mProject->Save(FileName));
+
+	QFile File(FileName);
+	QVERIFY(File.open(QIODevice::ReadOnly));
+
+	const QByteArray Saved = File.readAll();
+	QVERIFY(Saved.contains(Line));
+	QVERIFY(Saved.contains("0 !LEOCAD PART FUTURE a b\r\n"));
+
+	// It isn't lost if the part is written again.
+	for (const std::unique_ptr<lcModel>& Model : gApplication->mProject->GetModels())
+		if (Model->GetPieceData() == PieceData.Get())
+			Model->SetDescription("Changed");
+
+	QVERIFY(gApplication->mProject->Save(FileName));
+
+	QFile ChangedFile(FileName);
+	QVERIFY(ChangedFile.open(QIODevice::ReadOnly));
+
+	const QByteArray Changed = ChangedFile.readAll();
+	QVERIFY(Changed.contains("0 Changed\r\n"));
+	QCOMPARE(Changed.contains("0 !LEOCAD PART BASE " + Value.trimmed() + "\r\n"), !Value.trimmed().isEmpty());
+}
+
+// Decorated parts have the connections of their base.
+void lcDecorateTests::BasePartConnections()
+{
+	const QByteArray Matrix = " 1 0 0 0 1 0 0 0 1 ";
+	const QByteArray Quad = "4 16 -20 0 -20 20 0 -20 20 0 20 -20 0 20\n";
+	lcTestLibrary Library;
+
+	QVERIFY(Library.Load({ { "parts/plate.dat", "0 Plate\n0 !LDRAW_ORG Part\n0 BFC CERTIFY CCW\n" + Quad } }, { { "parts/plate.dat", "0 Plate\n0 !LDCAD SNAP_CYL [gender=M] [caps=one] [secs=R 6 4] [grid=C 2 C 2 20 20]\n" } }));
+
+	QTemporaryDir Directory;
+	QFile File(Directory.filePath("model.mpd"));
+	QVERIFY(File.open(QIODevice::WriteOnly));
+	File.write("0 FILE main.ldr\n1 4 0 0 0" + Matrix + "print.dat\n1 4 80 0 0" + Matrix + "plain.dat\n1 4 160 0 0" + Matrix + "plate.dat\n0 FILE print.dat\n0 Print\n0 !LEOCAD PART BASE plate.dat\n" + Quad + "0 FILE plain.dat\n0 Plain\n" + Quad);
+	File.close();
+
+	Project Current;
+	QVERIFY(Current.Load(File.fileName()));
+
+	const auto GetConnections = [&Library, &Current](const char* Name) -> int
+	{
+		const lcPieceDataRef PieceData(Library.Library->FindPieceData(Name, &Current));
+
+		return PieceData && Library.Library->WaitForPieceData(PieceData) ? static_cast<int>(PieceData->GetConnections().size()) : -1;
+	};
+
+	QCOMPARE(GetConnections("plate.dat"), 4);
+	QCOMPARE(GetConnections("print.dat"), 4);
+	QCOMPARE(GetConnections("plain.dat"), 0);
+}
+
 // Parts that are drawn in the project are parts like others, and models that are made of parts aren't.
 void lcDecorateTests::PartsListInlineParts()
 {

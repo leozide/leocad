@@ -695,3 +695,293 @@ void lcPartDecorator::FindFaces()
 		mFaceLines.push_back(std::move(Current.Lines));
 	}
 }
+
+QSize lcPartDecorator::GetPictureSize(const lcPartFace& Face)
+{
+	constexpr float PixelsPerUnit = 8.0f;
+	constexpr int MaxSize = 1024;
+
+	// Textures have powers of two.
+	const auto GetSize = [](float Length)
+	{
+		int Size = 16;
+
+		while (Size < MaxSize && Size < Length * PixelsPerUnit)
+			Size *= 2;
+
+		return Size;
+	};
+
+	return QSize(GetSize(Face.Width), GetSize(Face.Height));
+}
+
+// The transparent pixels get the color of the ones next to them, because it's mixed into the edges of the print when it's drawn in another size.
+static void lcFillTransparentPixels(QImage& Image)
+{
+	std::vector<QPoint> Pixels;
+	QImage Filled(Image.size(), QImage::Format_Grayscale8);
+
+	Filled.fill(0);
+
+	for (int y = 0; y < Image.height(); y++)
+	{
+		for (int x = 0; x < Image.width(); x++)
+		{
+			if (qAlpha(reinterpret_cast<const QRgb*>(Image.constScanLine(y))[x]))
+			{
+				Filled.scanLine(y)[x] = 1;
+				Pixels.emplace_back(x, y);
+			}
+		}
+	}
+
+	for (size_t PixelIndex = 0; PixelIndex < Pixels.size(); PixelIndex++)
+	{
+		const QPoint Pixel = Pixels[PixelIndex];
+		const QRgb Color = reinterpret_cast<const QRgb*>(Image.constScanLine(Pixel.y()))[Pixel.x()] & 0x00ffffff;
+
+		for (const QPoint& Offset : { QPoint(-1, 0), QPoint(1, 0), QPoint(0, -1), QPoint(0, 1) })
+		{
+			const QPoint Next = Pixel + Offset;
+
+			if (!Image.rect().contains(Next) || Filled.constScanLine(Next.y())[Next.x()])
+				continue;
+
+			Filled.scanLine(Next.y())[Next.x()] = 1;
+			reinterpret_cast<QRgb*>(Image.scanLine(Next.y()))[Next.x()] = Color;
+			Pixels.push_back(Next);
+		}
+	}
+}
+
+lcResult<QImage> lcPartDecorator::ComposePicture(const lcPartFace& Face, const lcDecoration& Decoration)
+{
+	if (Decoration.Image.isNull())
+		return lcUnexpected(tr("There is no picture."));
+
+	const auto IsInRange = [](double Value, double Min, double Max) { return Value >= Min && Value <= Max; };
+
+	if (!IsInRange(Decoration.Position.x(), 0.0, 1.0) || !IsInRange(Decoration.Position.y(), 0.0, 1.0))
+		return lcUnexpected(tr("The position of the picture must be from 0 to 1."));
+
+	if (!IsInRange(Decoration.Scale, 0.01, 100.0))
+		return lcUnexpected(tr("The scale of the picture must be from 0.01 to 100."));
+
+	if (!IsInRange(Decoration.Rotation, -360.0, 360.0))
+		return lcUnexpected(tr("The rotation of the picture must be from -360 to 360 degrees."));
+
+	const double Angle = qDegreesToRadians(Decoration.Rotation);
+	const double Cosine = fabs(cos(Angle));
+	const double Sine = fabs(sin(Angle));
+	const double ImageWidth = Decoration.Image.width();
+	const double ImageHeight = Decoration.Image.height();
+	double ScaleX, ScaleY;
+
+	if (Decoration.Fit == lcDecorationFit::Contain)
+		ScaleX = ScaleY = qMin(Face.Width / (ImageWidth * Cosine + ImageHeight * Sine), Face.Height / (ImageWidth * Sine + ImageHeight * Cosine));
+	else
+	{
+		ScaleX = (Face.Width * Cosine + Face.Height * Sine) / ImageWidth;
+		ScaleY = (Face.Width * Sine + Face.Height * Cosine) / ImageHeight;
+
+		if (Decoration.Fit == lcDecorationFit::Cover)
+			ScaleX = ScaleY = qMax(ScaleX, ScaleY);
+	}
+
+	ScaleX *= Decoration.Scale;
+	ScaleY *= Decoration.Scale;
+
+	const QSize Size = GetPictureSize(Face);
+	const double PixelsX = Size.width() / static_cast<double>(Face.Width);
+	const double PixelsY = Size.height() / static_cast<double>(Face.Height);
+	const double Pixels = qMax(PixelsX, PixelsY);
+	QImage Source = Decoration.Image.convertToFormat(QImage::Format_ARGB32_Premultiplied);
+	QImage Picture(Size, QImage::Format_ARGB32_Premultiplied);
+
+	// The painter only looks at the nearest pixels, which isn't enough if the picture gets much smaller.
+	const QSize SmallSize(qMax(1, qCeil(ImageWidth * ScaleX * Pixels)), qMax(1, qCeil(ImageHeight * ScaleY * Pixels)));
+
+	if (SmallSize.width() < Source.width() || SmallSize.height() < Source.height())
+		Source = Source.scaled(SmallSize.boundedTo(Source.size()), Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+
+	Picture.fill(Qt::transparent);
+
+	{
+		QPainter Painter(&Picture);
+
+		Painter.setRenderHints(QPainter::SmoothPixmapTransform | QPainter::Antialiasing);
+		Painter.scale(PixelsX, PixelsY);
+		Painter.translate(Decoration.Position.x() * Face.Width, Decoration.Position.y() * Face.Height);
+		Painter.rotate(Decoration.Rotation);
+		Painter.drawImage(QRectF(-ImageWidth * ScaleX / 2.0, -ImageHeight * ScaleY / 2.0, ImageWidth * ScaleX, ImageHeight * ScaleY), Source);
+	}
+
+	Picture = Picture.convertToFormat(QImage::Format_ARGB32);
+	lcFillTransparentPixels(Picture);
+
+	return Picture;
+}
+
+static bool lcIsVisible(const QImage& Image)
+{
+	for (int y = 0; y < Image.height(); y++)
+		for (int x = 0; x < Image.width(); x++)
+			if (qAlpha(reinterpret_cast<const QRgb*>(Image.constScanLine(y))[x]))
+				return true;
+
+	return false;
+}
+
+static QString lcFormatNumber(float Value, int Decimals)
+{
+	QString Text = QString::number(Value, 'f', Decimals);
+
+	while (Text.endsWith(QLatin1Char('0')))
+		Text.chop(1);
+
+	if (Text.endsWith(QLatin1Char('.')))
+		Text.chop(1);
+
+	return Text == QLatin1String("-0") ? QStringLiteral("0") : Text;
+}
+
+static QString lcFormatPoint(const lcVector3& Point)
+{
+	return lcFormatNumber(Point.x, 4) + QLatin1Char(' ') + lcFormatNumber(Point.y, 4) + QLatin1Char(' ') + lcFormatNumber(Point.z, 4);
+}
+
+void lcPartDecorator::WriteLines(QTextStream& Stream, const std::set<size_t>& FaceLines, bool Printed, QLatin1String Prefix) const
+{
+	const QLatin1String LineEnding("\r\n");
+
+	for (size_t LineIndex = 0; LineIndex < mLines.size(); LineIndex++)
+	{
+		const lcDecoratorLine& Line = mLines[LineIndex];
+
+		if (Line.Type != 1)
+		{
+			if ((FaceLines.count(LineIndex) != 0) != Printed)
+				continue;
+
+			Stream << Prefix << Line.Type << QLatin1Char(' ') << QLatin1String(Line.Color);
+
+			for (int PointIndex = 0; PointIndex < Line.GetPointCount(); PointIndex++)
+				Stream << QLatin1Char(' ') << lcFormatPoint(Line.Points[PointIndex]);
+
+			Stream << LineEnding;
+			continue;
+		}
+
+		// Files are used as they are if nothing in them is printed. Whole parts are opened, because they would be separate pieces in the project.
+		const auto FaceLine = FaceLines.lower_bound(LineIndex);
+
+		if (!Line.Primitive || (FaceLine != FaceLines.end() && *FaceLine < Line.End))
+			continue;
+
+		if (!Printed)
+		{
+			if (Line.Invert)
+				Stream << QLatin1String("0 BFC INVERTNEXT") << LineEnding;
+
+			const float* Values = Line.Transform.GetFloats();
+
+			Stream << QLatin1String("1 ") << QLatin1String(Line.Color) << QLatin1Char(' ') << lcFormatPoint(lcVector3(Values[12], Values[13], Values[14]));
+
+			for (int Row = 0; Row < 3; Row++)
+				for (int Column = 0; Column < 3; Column++)
+					Stream << QLatin1Char(' ') << lcFormatNumber(Values[Column * 4 + Row], 6);
+
+			Stream << QLatin1Char(' ') << QString::fromLatin1(Line.Name) << LineEnding;
+		}
+
+		LineIndex = Line.End - 1;
+	}
+}
+
+lcResult<lcDecoratedPart> lcPartDecorator::Create(const QString& FaceId, const lcDecoration& Decoration) const
+{
+	const auto Face = std::find_if(mFaces.Faces.begin(), mFaces.Faces.end(), [&FaceId](const lcPartFace& Current) { return Current.Id == FaceId; });
+
+	if (mFaces.Faces.empty())
+		return lcUnexpected(tr("Part '%1' has no flat face for a picture. Curved faces and faces with studs can't be decorated.").arg(mBase));
+
+	if (Face == mFaces.Faces.end())
+	{
+		QStringList Ids;
+
+		for (const lcPartFace& Current : mFaces.Faces)
+			Ids += Current.Id;
+
+		return lcUnexpected(tr("Part '%1' has no face '%2', only: %3. Curved faces and faces with studs can't be decorated.").arg(mBase, FaceId, Ids.join(QLatin1String(", "))));
+	}
+
+	const lcResult<QImage> Picture = ComposePicture(*Face, Decoration);
+
+	if (!Picture)
+		return lcUnexpected(Picture.error());
+
+	if (!lcIsVisible(Picture.value()))
+		return lcUnexpected(tr("Nothing of the picture is on the face, or all of it is transparent."));
+
+	lcDecoratedPart Part;
+	QBuffer Buffer(&Part.Picture);
+
+	// A new file never has the comments or the place of the original one.
+	if (!Buffer.open(QIODevice::WriteOnly) || !QImageWriter(&Buffer, "png").write(Picture.value()))
+		return lcUnexpected(tr("The picture can't be saved."));
+
+	Part.Base = mBase;
+	Part.Face = *Face;
+	Part.Title = Decoration.Title.simplified();
+
+	if (Part.Title.isEmpty())
+		Part.Title = tr("%1 with Decoration").arg(mDescription);
+
+	// The same picture on the same face is the same part.
+	QCryptographicHash Hash(QCryptographicHash::Sha256);
+
+	Hash.addData(Part.Picture);
+	Hash.addData((mBase + QLatin1Char('\n') + Face->Id + QLatin1Char('\n') + Part.Title + QLatin1Char('\n') + Decoration.Name).toUtf8());
+
+	const QString Id = QString::fromLatin1(Hash.result().toHex().left(8));
+
+	Part.PictureName = Id + QLatin1String(".png");
+	Part.Name = !Decoration.Name.isEmpty() ? Decoration.Name : QStringLiteral("%1-deco-%2.dat").arg(QFileInfo(mBase).completeBaseName().toLower(), Id);
+
+	const QLatin1String LineEnding("\r\n");
+	QString Text;
+	QTextStream Stream(&Text);
+	const std::set<size_t> FaceLines(mFaceLines[Face - mFaces.Faces.begin()].begin(), mFaceLines[Face - mFaces.Faces.begin()].end());
+	const lcVector3 Right = Face->Right * (Face->Width / 2.0f);
+	const lcVector3 Up = Face->Up * (Face->Height / 2.0f);
+
+	Stream << QLatin1String("0 ") << Part.Title << LineEnding;
+	Stream << QLatin1String("0 Name: ") << Part.Name << LineEnding;
+
+	if (!mAuthor.isEmpty())
+		Stream << QString::fromLatin1(mAuthor) << LineEnding;
+
+	Stream << QLatin1String("0 !LDRAW_ORG Unofficial_Part") << LineEnding;
+
+	if (!mLicense.isEmpty())
+		Stream << QString::fromLatin1(mLicense) << LineEnding;
+
+	Stream << (mCertified ? QLatin1String("0 BFC CERTIFY CCW") : QLatin1String("0 BFC NOCERTIFY")) << LineEnding;
+	Stream << QLatin1String("0 !LEOCAD PART BASE ") << mBase << LineEnding;
+
+	WriteLines(Stream, FaceLines, false, QLatin1String(""));
+
+	Stream << QLatin1String("0 !TEXMAP START PLANAR ") << lcFormatPoint(Face->Center - Right + Up) << QLatin1Char(' ') << lcFormatPoint(Face->Center + Right + Up) << QLatin1Char(' ')
+	       << lcFormatPoint(Face->Center - Right - Up) << QLatin1Char(' ') << Part.PictureName << LineEnding;
+
+	// Without the picture, or in programs that don't know textures, the face is drawn without the print.
+	WriteLines(Stream, FaceLines, true, QLatin1String("0 !: "));
+	Stream << QLatin1String("0 !TEXMAP FALLBACK") << LineEnding;
+	WriteLines(Stream, FaceLines, true, QLatin1String(""));
+	Stream << QLatin1String("0 !TEXMAP END") << LineEnding;
+	Stream.flush();
+
+	Part.LDraw = Text.toUtf8();
+
+	return Part;
+}

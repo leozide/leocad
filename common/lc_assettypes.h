@@ -159,6 +159,9 @@ struct lcPieceSourceSnapshot
 	QStringList InlineMeshLines;
 	std::set<std::string> UnavailableTextures;
 	bool InlineModel = false;
+	// The library part of a decorated part, which has the same connections.
+	lcFileSource ConnectionSource;
+	QString ConnectionFileName;
 	lcZipFileType ZipFileType;
 	int ZipFileIndex = -1;
 	lcStudStyle StudStyle;

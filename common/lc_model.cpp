@@ -419,6 +419,17 @@ bool lcModel::IsInlinePart() const
 	return mHasDirectGeometry && (mPieces.empty() || GetFileName().endsWith(QLatin1String(".dat"), Qt::CaseInsensitive));
 }
 
+const lcPieceData* lcModel::GetBasePart() const
+{
+	if (mBasePart.isEmpty() || mBasePart.size() >= LC_PIECE_NAME_LEN || !IsInlinePart())
+		return nullptr;
+
+	// Only parts of the library, so this can't lead to another file or back to this model.
+	const lcPieceData* const PieceData = lcGetPiecesLibrary()->FindPieceData(mBasePart.toLatin1().constData(), nullptr);
+
+	return PieceData && PieceData->IsLibraryPiece() ? PieceData : nullptr;
+}
+
 void lcModel::QueueMeshBuild()
 {
 	mPieceData->SetModel(this);
@@ -736,6 +747,9 @@ void lcModel::SaveLDraw(QTextStream& Stream, bool SelectedOnly, lcStep LastStep,
 
 	mPOVRayOptions.SaveLDraw(Stream);
 
+	if (!mBasePart.isEmpty())
+		Stream << QLatin1String("0 !LEOCAD PART BASE ") << mBasePart << LineEnding;
+
 	if (!SelectedOnly)
 		mInstructionsData.SaveSettings(Stream);
 
@@ -868,6 +882,7 @@ void lcModel::LoadLDraw(QIODevice& Device, Project* Project)
 	int CurrentStep = 1;
 	lcPiecesLibrary* Library = lcGetPiecesLibrary();
 	mHasDirectGeometry = false;
+	mBasePart.clear();
 
 	mProperties.mAuthor.clear();
 	mProperties.mDescription.clear();
@@ -989,6 +1004,16 @@ void lcModel::LoadLDraw(QIODevice& Device, Project* Project)
 					QTextStream PropertiesStream(&PropertiesLine, QIODevice::ReadOnly);
 					mProperties.ParseLDrawLine(PropertiesStream);
 				}
+			}
+			else if (Token == QLatin1String("PART"))
+			{
+				// Other lines for parts stay in the file, they can be from a newer version.
+				LineStream >> Token;
+
+				if (Token == QLatin1String("BASE") && mBasePart.isEmpty())
+					mBasePart = LineStream.readAll().trimmed();
+				else
+					mFileLines.append(OriginalLine);
 			}
 			else if (Token == QLatin1String("INSTRUCTIONS"))
 			{
@@ -4228,6 +4253,7 @@ void lcModel::ReplaceContents(lcModel& Source)
 	mFileEmptySteps = Source.mFileEmptySteps;
 	mHasDirectGeometry = Source.mHasDirectGeometry;
 	mPOVRayOptions = Source.mPOVRayOptions;
+	mBasePart = Source.mBasePart;
 	mAssetSourceDirectories = std::move(Source.mAssetSourceDirectories);
 	mPreferCurrentAssetDirectory = Source.mPreferCurrentAssetDirectory;
 	mProperties = Source.mProperties;
@@ -5649,15 +5675,14 @@ void lcModel::AddPieceConnections(const lcPiece* Piece, lcStep Step, const lcMat
 
 void lcModel::AddPartConnections(const lcPieceData* PieceData, const lcMatrix44& World, std::vector<std::pair<const lcConnections*, lcMatrix44>>& Shapes)
 {
+	// Models only have some of their own if they are decorated parts.
+	const lcConnections& Connections = PieceData->GetConnections();
+
+	if (!Connections.empty())
+		Shapes.emplace_back(&Connections, World);
+
 	if (!PieceData->IsModel())
-	{
-		const lcConnections& Connections = PieceData->GetConnections();
-
-		if (!Connections.empty())
-			Shapes.emplace_back(&Connections, World);
-
 		return;
-	}
 
 	// The parent view shows inactive submodel instances at their final step.
 	for (const std::unique_ptr<lcPiece>& SubModelPiece : PieceData->GetModel()->GetPieces())

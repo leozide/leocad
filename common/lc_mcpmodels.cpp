@@ -66,13 +66,19 @@ static void lcMcpAddParts(const lcPartsList& PartsList, QString& Text, QJsonObje
 		const QString Description = Entry.PieceData->GetDescription();
 		const QString ColorName = QString::fromLatin1(Color.Name);
 		const bool Custom = Entry.PieceData->GetInlinePart() != nullptr;
+		const lcPieceData* const BasePart = Entry.PieceData->GetBasePart();
 
-		Text += QString::number(Entry.Count) + QLatin1String(" | ") + Part + QLatin1String(" | ") + Description + QLatin1String(" | ") + lcMcpColorToText(Color.Code) + QLatin1Char(' ') + ColorName + (Custom ? QLatin1String(" | custom part, drawn in the project\n") : QLatin1String("\n"));
+		Text += QString::number(Entry.Count) + QLatin1String(" | ") + Part + QLatin1String(" | ") + Description + QLatin1String(" | ") + lcMcpColorToText(Color.Code) + QLatin1Char(' ') + ColorName;
+		Text += BasePart ? QString::fromLatin1(" | custom print of %1").arg(QLatin1String(BasePart->mFileName)) : (Custom ? QLatin1String(" | custom part, drawn in the project") : QLatin1String(""));
+		Text += QLatin1Char('\n');
 
 		QJsonObject PartObject{ { "part", Part }, { "description", Description }, { "color", lcMcpColorToJson(Color.Code) }, { "color_name", ColorName }, { "count", Entry.Count } };
 
 		if (Custom)
 			PartObject.insert(QLatin1String("custom"), true);
+
+		if (BasePart)
+			PartObject.insert(QLatin1String("base_part"), QLatin1String(BasePart->mFileName));
 
 		Parts.append(PartObject);
 	}

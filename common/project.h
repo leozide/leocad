@@ -58,6 +58,8 @@ struct lcEmbeddedData
 	QString Error;
 };
 
+struct lcDecoratedPart;
+
 class Project
 {
 public:
@@ -164,6 +166,8 @@ public:
 	lcResult<lcModel*> SetModelLDraw(const QString& Name, const QByteArray& LDraw);
 	// The same for any number of models with different names, which can use each other in any order. Adds a message for the lines that were ignored.
 	lcResult<std::vector<lcModel*>> SetModelsLDraw(std::vector<std::pair<QString, QByteArray>> Models, QStringList& Warnings);
+	// Adds a part and its picture, or replaces another decorated part. The same part isn't added again.
+	lcResult<lcModel*> AddDecoratedPart(const lcDecoratedPart& Part, bool Replace);
 
 	// Returns the piece data for a model that isn't in the project yet, without looking for a file with that name.
 	lcPieceDataRef CreateModelPlaceholder(const QString& Name);
@@ -243,6 +247,8 @@ private:
 	static QByteArray SerializeStoredModel(const lcModel* Model, const QString& Name, const DocumentBlock* Original, bool NeedsHeader, bool SelectedOnly, lcStep LastStep, lcModelSaveMode SaveMode);
 	static bool WriteRaw(QTextStream& Stream, const QByteArray& Bytes);
 	static bool SameEmbeddedData(const lcEmbeddedData& First, const lcEmbeddedData& Second);
+	std::set<QString> GetUsedPictures(const lcModel* Model) const;
+	void RemoveEmbeddedData(const QString& FileName);
 	static QString NormalizeEmbeddedDataName(const QString& FileName);
 	lcResult<void> LoadLDrawDocument(const QByteArray& FileData, const Project* ReferenceProject, bool ReuseExistingModels);
 	lcResult<void> CheckNewModels(const std::vector<std::unique_ptr<lcModel>>& Models) const;

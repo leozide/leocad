@@ -289,6 +289,13 @@ const lcModel* lcPieceData::GetInlinePart() const
 	return Model && Model->IsInlinePart() ? Model : nullptr;
 }
 
+const lcPieceData* lcPieceData::GetBasePart() const
+{
+	const lcModel* const Model = GetInlinePart();
+
+	return Model ? Model->GetBasePart() : nullptr;
+}
+
 QString lcPieceData::GetDescription() const
 {
 	const lcModel* const Model = GetInlinePart();
@@ -301,7 +308,13 @@ QString lcPieceData::GetDescription() const
 
 QString lcPieceData::GetPartsListDescription() const
 {
-	return GetInlinePart() ? tr("%1 (custom part)").arg(GetDescription()) : GetDescription();
+	if (!GetInlinePart())
+		return GetDescription();
+
+	if (const lcPieceData* const BasePart = GetBasePart())
+		return tr("%1 (custom print of %2)").arg(GetDescription(), QString::fromLatin1(BasePart->mFileName));
+
+	return tr("%1 (custom part)").arg(GetDescription());
 }
 
 bool lcPieceData::GetPieceWorldMatrix(lcPiece* Piece, lcMatrix44& WorldMatrix) const

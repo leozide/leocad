@@ -1960,6 +1960,19 @@ lcPieceSourceSnapshot lcPiecesLibrary::SnapshotPieceDataSource(const lcPieceData
 
 		if (Model->GetProject())
 			Source.EmbeddedData = Model->GetProject()->GetEmbeddedDataLookup();
+
+		if (const lcPieceData* BasePart = Model->GetBasePart())
+		{
+			Source.ConnectionFileName = QString::fromLatin1(BasePart->mFileName);
+
+			if (BasePart->mZipFileType != lcZipFileType::Count && mZipFiles[static_cast<int>(BasePart->mZipFileType)])
+			{
+				Source.ConnectionSource.ArchiveType = static_cast<int>(BasePart->mZipFileType);
+				Source.ConnectionSource.ArchiveIndex = BasePart->mZipFileIndex;
+			}
+			else
+				Source.ConnectionSource.FilePath = QDir(Source.LibraryDirectory).absoluteFilePath(QStringLiteral("parts/") + Source.ConnectionFileName);
+		}
 	}
 
 	return Source;
@@ -2106,6 +2119,10 @@ lcPieceBuildResult lcPiecesLibrary::BuildPieceData(const lcPieceSourceSnapshot& 
 		if (PieceFile)
 			Result.Connections = lcConnectionLoader(*this).Load(*PieceFile, RelativePartPath, Source.UnavailableTextures);
 	}
+
+	if (!Source.ConnectionFileName.isEmpty() && mConnectionZipFile && !ShouldCancelLoading())
+		if (const lcResult<std::unique_ptr<lcFile>> BaseFile = OpenFile(Source.ConnectionSource))
+			Result.Connections = lcConnectionLoader(*this).Load(*BaseFile.value(), QStringLiteral("parts/") + Source.ConnectionFileName, {});
 
 	if (!Source.InlineModel && ShouldCancelLoading())
 		Result.Error = tr("Library loading was canceled.");

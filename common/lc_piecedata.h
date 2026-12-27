@@ -188,9 +188,11 @@ public:
 	bool IsProjectPiece() const;
 	// Returns the model if this is a part that is drawn in a project instead of a model that is made of parts.
 	const lcModel* GetInlinePart() const;
+	// Returns the part of the library if this is one of a project that was made by decorating it.
+	const lcPieceData* GetBasePart() const;
 	// The description for people. Models only have their name in m_strDescription.
 	QString GetDescription() const;
-	// Also says if the part is drawn in a project.
+	// Also says if the part is drawn in a project, and from which part it's made.
 	QString GetPartsListDescription() const;
 	void ZoomExtents(float FoV, float AspectRatio, lcMatrix44& ProjectionMatrix, lcMatrix44& ViewMatrix) const;
 	void AddRenderMesh(lcScene& Scene);

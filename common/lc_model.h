@@ -364,6 +364,8 @@ public:
 
 	// Returns true if this is a part that is drawn in the project instead of a model that is made of parts.
 	bool IsInlinePart() const;
+	// Returns the part of the library that was decorated to make this one, or nullptr. The file can have anything there, so it's only a hint.
+	const lcPieceData* GetBasePart() const;
 
 	lcStep GetLastStep() const;
 
@@ -710,6 +712,7 @@ protected:
 	void ChangeStepsAction(void (lcModel::*Change)(lcStep), lcStep Step, const QString& Description);
 
 	lcPOVRayOptions mPOVRayOptions;
+	QString mBasePart;
 	lcModelProperties mProperties;
 	Project* mProject;
 	// Search roots retained when a model moves between project directories.

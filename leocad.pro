@@ -287,6 +287,7 @@ SOURCES += \
 	common/piece.cpp \
 	common/project.cpp \
 	common/texfont.cpp \
+	qt/lc_eyesightsettingsdialog.cpp \
 	qt/lc_qpreferencesdialog.cpp \
 	qt/lc_qpropertiesdialog.cpp \
 	qt/lc_qutils.cpp \
@@ -379,6 +380,7 @@ HEADERS += \
 	common/piece.h \
 	common/project.h \
 	common/texfont.h \
+	qt/lc_eyesightsettingsdialog.h \
 	qt/lc_qpreferencesdialog.h \
 	qt/lc_qpropertiesdialog.h \
 	qt/lc_qutils.h \
@@ -398,8 +400,9 @@ FORMS += \
 	common/lc_selectdialog.ui \
 	common/lc_setsdatabasedialog.ui \
 	common/lc_updatedialog.ui \
-	qt/lc_qpropertiesdialog.ui \
+	qt/lc_eyesightsettingsdialog.ui \
 	qt/lc_qpreferencesdialog.ui \
+	qt/lc_qpropertiesdialog.ui \
 	qt/lc_renderdialog.ui
 OTHER_FILES +=
 RESOURCES += leocad.qrc resources/stylesheet/stylesheet.qrc

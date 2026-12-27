@@ -11,10 +11,12 @@ enum class lcRenderDialogMode
 {
 	RenderPOVRay,
 	RenderBlender,
-	OpenInBlender
+	RenderEyesight
 };
 
 #if !LC_DISABLE_RENDER_DIALOG
+
+#include "lc_eyesightsettingsdialog.h"
 
 namespace Ui {
 class lcRenderDialog;
@@ -77,27 +79,36 @@ protected slots:
 	void SettingsButtonClicked();
 	void LogButtonClicked();
 	void ReadStdOut();
-	void WriteStdOut();
 
 protected:
-	QString GetStdOutFileName() const;
-	QString GetStdErrFileName() const;
 	QString GetPOVFileName() const;
-	QString ReadStdErr(bool& Error) const;
-	void RenderPOVRay();
-	void RenderBlender();
+	QString GetEyesightModelFileName() const;
+	QString GetEyesightImageFileName() const;
+	QString GetEyesightPreviewFileName() const;
+	QString ReadStdErr() const;
+	void PopulateCameras();
+	void StartRenderCamera();
+	void StartRenderer(const QString& Program, const QStringList& Arguments, const QString& Directory, const QProcessEnvironment& Environment);
+	void FinishRender();
+	void RenderPOVRay(const lcCamera* Camera);
+	void RenderBlender(const lcCamera* Camera);
+	void RenderEyesight(const lcCamera& Camera);
+	void UpdatePOVRayPreview(bool ProcessFinished);
+	void UpdateEyesightPreview();
+	void UpdateBlenderButtons();
+	void UpdateEyesightRenderButton();
+	void ResetEyesightRun();
 	void CloseProcess();
 	bool PromptCancel();
-	void ShowResult();
+	bool ShowResult();
 
 	QTimer mUpdateTimer;
-	QElapsedTimer mRenderTime;
 	QFile mOutputFile;
 	void* mOutputBuffer = nullptr;
 	QImage mImage;
-	QStringList mStdErrList;
-	QStringList mStdOutList;
+	QString mStdOut;
 	QPushButton* mRenderButton = nullptr;
+	QPushButton* mOpenInBlenderButton = nullptr;
 	QPushButton* mSettingsButton = nullptr;
 	QPushButton* mLogButton = nullptr;
 	lcRenderProcess* mProcess = nullptr;
@@ -108,12 +119,21 @@ protected:
 	int mPreviewWidth;
 	int mPreviewHeight;
 	lcRenderDialogMode mDialogMode;
-	int mBlendProgValue;
-	int mBlendProgMax;
+	lcEyesightSettings mEyesightSettings;
 	double mScale;
-	QString mDataPath;
+	std::vector<std::unique_ptr<lcCamera>> mRenderCameras;
+	QStringList mRenderOutputFiles;
+	int mRenderCameraIndex = 0;
+	QTemporaryDir mRenderDirectory;
+	QString mBlenderRenderModel;
+	bool mBlenderOverwriteImages = true;
 
 	Ui::lcRenderDialog* ui;
+
+private:
+	bool PrepareBlenderRenderPreferences(const QString& ConfigFile, const QString& PreferencesFile, const QString& ImportModule);
+	bool WriteNewBlenderImage(const QString& FileName, const QImage& Image);
+	void WarnBlenderOutputExists(const QString& FileName);
 };
 
 #else

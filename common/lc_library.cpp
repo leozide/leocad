@@ -115,6 +115,7 @@ void lcPiecesLibrary::Unload()
 	mPieceManager->Clear();
 
 	mSources.clear();
+	mArchiveFileName.clear();
 
 	mTextureManager->Clear();
 	mTextureDiskEntries.clear();
@@ -631,9 +632,11 @@ bool lcPiecesLibrary::Load(const QString& LibraryPath, bool ShowProgress, bool O
 		if (OfficialLibrary)
 			mOfficialPieceCount = static_cast<int>(mPieceManager->GetLibraryPieceDataCount());
 
+		const QFileInfo ArchiveInfo(LibraryPath);
+		mLibraryDir = ArchiveInfo.absoluteDir();
+		mArchiveFileName = ArchiveInfo.fileName();
 		LoadColors();
 
-		mLibraryDir = QFileInfo(LibraryPath).absoluteDir();
 		UnofficialFileName = mLibraryDir.absoluteFilePath(QLatin1String("ldrawunf.zip"));
 
 		if (!OpenArchive(UnofficialFileName, lcZipFileType::Unofficial))
@@ -641,12 +644,12 @@ bool lcPiecesLibrary::Load(const QString& LibraryPath, bool ShowProgress, bool O
 	}
 	else
 	{
-		mLibraryDir.setPath(LibraryPath);
+		mLibraryDir.setPath(QDir(LibraryPath).absolutePath());
 
-		if (OpenDirectory(mLibraryDir, ShowProgress))
-			LoadColors();
-		else
+		if (!OpenDirectory(mLibraryDir, ShowProgress))
 			return false;
+
+		LoadColors();
 	}
 
 	LoadConnectionArchive();

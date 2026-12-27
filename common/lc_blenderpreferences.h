@@ -2,8 +2,6 @@
 
 #if !LC_DISABLE_BLENDER
 
-#define LC_UNIX_SHELL                  "/bin/sh"
-#define LC_WINDOWS_SHELL               "cmd.exe"
 #define LC_BLENDER_ADDON_BLEND_FILE    "leocad.blend"
 #define LC_BLENDER_ADDON_IMPORT_MODULE "TN"
 #define LC_BLENDER_ADDON_RENDER_FOLDER "io_scene_render_ldraw"

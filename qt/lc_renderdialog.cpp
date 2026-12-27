@@ -16,6 +16,9 @@
 #define LC_POVRAY_MEMORY_MAPPED_FILE 1
 #endif // !LC_ENABLE_SYSTEM_POVRAY
 
+// Blender runs this text as code, so it must never contain a value. The values are in the last argument as JSON.
+static const char gBlenderRenderCode[] = "import bpy, json, sys; bpy.ops.render_scene.lpub3d_render_ldraw('EXEC_DEFAULT', **json.loads(sys.argv[-1]))";
+
 void lcRenderPreviewWidget::resizeEvent(QResizeEvent* Event)
 {
 	mScaledImage = QImage();
@@ -398,83 +401,46 @@ void lcRenderDialog::RenderBlender()
 	if (!QFileInfo(ModelFileName).isReadable())
 		return;
 
-	bool SearchCustomDir = true;
+	const QString BlenderPath = lcGetProfileString(LC_PROFILE_BLENDER_PATH);
 
-	QString Message;
-	QStringList Arguments;
-	QString PythonExpression = QString("\"import bpy; bpy.ops.render_scene.lpub3d_render_ldraw("
-										"'EXEC_DEFAULT', "
-										"resolution_width=%1, resolution_height=%2, "
-										"render_percentage=%3, model_file=r'%4', "
-										"image_file=r'%5'")
-										.arg(mWidth).arg(mHeight)
-										.arg(mScale * 100)
-										.arg(QDir::toNativeSeparators(ModelFileName).replace("\\","\\\\"),
-	                                         QDir::toNativeSeparators(ui->OutputEdit->text()).replace("\\","\\\\"));
+#ifdef Q_OS_WIN
+	if (lcIsBatchFile(BlenderPath))
+	{
+		QMessageBox::warning(this, windowTitle(), tr("'%1' is a batch file. Choose the Blender program itself in the settings.").arg(BlenderPath));
+		return;
+	}
+#endif
+
+	QJsonObject Values;
+
+	Values[QLatin1String("resolution_width")] = mWidth;
+	Values[QLatin1String("resolution_height")] = mHeight;
+	// Rounded, so that Python gets a whole number for a scale like 0.55.
+	Values[QLatin1String("render_percentage")] = QString::number(mScale * 100).toDouble();
+	Values[QLatin1String("model_file")] = QDir::toNativeSeparators(ModelFileName);
+	Values[QLatin1String("image_file")] = QDir::toNativeSeparators(ui->OutputEdit->text());
+	Values[QLatin1String("search_additional_paths")] = true;
+	Values[QLatin1String("cli_render")] = true;
+
 	if (BlenderImportModule == QLatin1String("MM"))
-		PythonExpression.append(", use_ldraw_import_mm=True");
-	if (SearchCustomDir)
-		PythonExpression.append(", search_additional_paths=True");
+		Values[QLatin1String("use_ldraw_import_mm")] = true;
+
+	QStringList Arguments;
 
 	if (mDialogMode == lcRenderDialogMode::OpenInBlender)
 	{
-		PythonExpression.append(", import_only=True");
+		Values[QLatin1String("import_only")] = true;
 
-		Arguments << QLatin1String("--window-geometry");
-		Arguments << QLatin1String("200 100 1440 900");
+		Arguments << QLatin1String("--window-geometry") << QLatin1String("200") << QLatin1String("100") << QLatin1String("1440") << QLatin1String("900");
 	}
 	else
-	{
 		Arguments << QLatin1String("--background");
-	}
-
-	PythonExpression.append(", cli_render=True)\"");
 
 	if (QFileInfo::exists(DefaultBlendFile))
 		Arguments << QDir::toNativeSeparators(DefaultBlendFile);
-	Arguments << QString("--python-expr");
-	Arguments << PythonExpression;
 
-	QString ScriptName, ScriptCommand, ShellProgram;
-
-#ifdef Q_OS_WIN
-	ScriptName =  QLatin1String("render_ldraw_model.bat");
-#else
-	ScriptName =  QLatin1String("render_ldraw_model.sh");
-#endif
-	ScriptCommand = QString("\"%1\" %2").arg(lcGetProfileString(LC_PROFILE_BLENDER_PATH), Arguments.join(" "));
-
-	if (mDialogMode == lcRenderDialogMode::OpenInBlender)
-		ScriptCommand.append(QString(" > %1").arg(QDir::toNativeSeparators(GetStdOutFileName())));
-
-	const QLatin1String LineEnding("\r\n");
-
-	QFile ScriptFile(QString("%1/%2").arg(QDir::tempPath(), ScriptName));
-	if (ScriptFile.open(QIODevice::WriteOnly | QIODevice::Text))
-	{
-		QTextStream Stream(&ScriptFile);
-#ifdef Q_OS_WIN
-		Stream << QLatin1String("@ECHO OFF &SETLOCAL") << LineEnding;
-#else
-		Stream << QLatin1String("#!/bin/bash") << LineEnding;
-#endif
-		Stream << ScriptCommand << LineEnding;
-		ScriptFile.close();
-	}
-	else
-	{
-		QMessageBox::warning(this, windowTitle(), tr("Cannot write Blender render script file '%1':\n%2.").arg(ScriptFile.fileName(), ScriptFile.errorString()));
-
-		return;
-	}
-
-	QThread::sleep(2);
-
-#ifdef Q_OS_WIN
-	ShellProgram = QLatin1String(LC_WINDOWS_SHELL);
-#else
-	ShellProgram = QLatin1String(LC_UNIX_SHELL);
-#endif
+	Arguments << QLatin1String("--python-expr") << QLatin1String(gBlenderRenderCode);
+	Arguments << QLatin1String("--") << lcGetAsciiJson(Values);
 
 	mProcess = new lcRenderProcess(this);
 
@@ -492,62 +458,71 @@ void lcRenderDialog::RenderBlender()
 
 	if (mDialogMode == lcRenderDialogMode::OpenInBlender)
 	{
-		QFileInfo Info(GetStdOutFileName());
-		if (Info.exists())
-			QFile::remove(Info.absoluteFilePath());
-#ifdef Q_OS_WIN
-		mProcess->startDetached(ShellProgram, QStringList() << "/C" << ScriptFile.fileName());
+		const QString LogFileName = GetStdOutFileName();
+
+		QFile::remove(LogFileName);
+
+#if (QT_VERSION >= QT_VERSION_CHECK(5, 10, 0))
+		mProcess->setStandardOutputFile(LogFileName);
+		mProcess->setProgram(BlenderPath);
+		mProcess->setArguments(Arguments);
+
+		const bool Started = mProcess->startDetached();
 #else
-		mProcess->startDetached(ShellProgram, QStringList() << ScriptFile.fileName());
+		const bool Started = QProcess::startDetached(BlenderPath, Arguments, mProcess->workingDirectory());
 #endif
-		if (mProcess)
+
+		CloseProcess();
+
+		if (!Started)
 		{
-			mProcess->kill();
-			CloseProcess();
-			if (mStdOutList.size())
-				WriteStdOut();
-			if (Info.exists())
-			{
-				QFile Log(Info.absoluteFilePath());
-				QTime Wait = QTime::currentTime().addSecs(3);
-				while (!Log.size() || QTime::currentTime() < Wait)
-					QCoreApplication::processEvents(QEventLoop::AllEvents, 100);
-				if (Log.size()) {
-					if (Log.open(QFile::ReadOnly | QFile::Text))
-					{
-						QByteArray Ba = Log.readAll();
-#if (QT_VERSION >= QT_VERSION_CHECK(6, 0, 0))
-						const bool Error = QString(Ba).contains(QRegularExpression("(?:\\w)*ERROR: ", QRegularExpression::CaseInsensitiveOption));
-						const bool Warning = QString(Ba).contains(QRegularExpression("(?:\\w)*WARNING: ", QRegularExpression::CaseInsensitiveOption));
-#else
-						const bool Error = QString(Ba).contains(QRegExp("(?:\\w)*ERROR: ", Qt::CaseInsensitive));
-						const bool Warning = QString(Ba).contains(QRegExp("(?:\\w)*WARNING: ", Qt::CaseInsensitive));
-#endif
-						if (Error || Warning)
-						{
-							QMessageBox::Icon Icon = QMessageBox::Warning;
-							const QString Items = Error ? tr("errors%1").arg(Warning ? tr(" and warnings") : "") : Warning ? tr("warnings") : "";
-							const QString Title = tr("Open in Blender Output");
-							const QString Body = tr("Open in Blender encountered %1. See Show Details...").arg(Items);
-							lcBlenderPreferences::ShowMessage(this, Body, Title, QString(), QString(Ba), 0, Icon);
-						}
-					}
-				}
-			}
-			close();
+			QMessageBox::warning(this, windowTitle(), tr("Error starting Blender render process."));
 			return;
 		}
-	}
-	else
-	{
-		ui->RenderProgress->setRange(mBlendProgValue, mBlendProgMax);
-		ui->RenderProgress->setValue(1);
-#ifdef Q_OS_WIN
-		mProcess->start(ShellProgram, QStringList() << "/C" << ScriptFile.fileName());
+
+		if (mStdOutList.size())
+			WriteStdOut();
+
+		QFile Log(LogFileName);
+		QElapsedTimer Timer;
+
+		Timer.start();
+
+		// Blender may write nothing at all.
+		while (Timer.elapsed() < 3000 || (!Log.size() && Timer.elapsed() < 10000))
+			QCoreApplication::processEvents(QEventLoop::AllEvents, 100);
+
+		if (Log.size())
+		{
+			if (Log.open(QFile::ReadOnly | QFile::Text))
+			{
+				QByteArray Ba = Log.readAll();
+#if (QT_VERSION >= QT_VERSION_CHECK(6, 0, 0))
+				const bool Error = QString(Ba).contains(QRegularExpression("(?:\\w)*ERROR: ", QRegularExpression::CaseInsensitiveOption));
+				const bool Warning = QString(Ba).contains(QRegularExpression("(?:\\w)*WARNING: ", QRegularExpression::CaseInsensitiveOption));
 #else
-		mProcess->start(ShellProgram, QStringList() << ScriptFile.fileName());
+				const bool Error = QString(Ba).contains(QRegExp("(?:\\w)*ERROR: ", Qt::CaseInsensitive));
+				const bool Warning = QString(Ba).contains(QRegExp("(?:\\w)*WARNING: ", Qt::CaseInsensitive));
 #endif
+				if (Error || Warning)
+				{
+					QMessageBox::Icon Icon = QMessageBox::Warning;
+					const QString Items = Error ? tr("errors%1").arg(Warning ? tr(" and warnings") : "") : Warning ? tr("warnings") : "";
+					const QString Title = tr("Open in Blender Output");
+					const QString Body = tr("Open in Blender encountered %1. See Show Details...").arg(Items);
+					lcBlenderPreferences::ShowMessage(this, Body, Title, QString(), QString(Ba), 0, Icon);
+				}
+			}
+		}
+
+		close();
+		return;
 	}
+
+	ui->RenderProgress->setRange(mBlendProgValue, mBlendProgMax);
+	ui->RenderProgress->setValue(1);
+
+	mProcess->start(BlenderPath, Arguments);
 
 	if (mProcess->waitForStarted())
 	{
@@ -557,8 +532,7 @@ void lcRenderDialog::RenderBlender()
 	}
 	else
 	{
-		Message = tr("Error starting Blender render process.");
-		QMessageBox::warning(this, windowTitle(), Message);
+		QMessageBox::warning(this, windowTitle(), tr("Error starting Blender render process."));
 		CloseProcess();
 	}
 }

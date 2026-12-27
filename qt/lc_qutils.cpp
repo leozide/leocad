@@ -154,6 +154,58 @@ std::optional<float> lcParseFloatLocalized(const QString& Value, QLocale Locale)
 	return Number;
 }
 
+QString lcGetAsciiJson(const QJsonObject& Object)
+{
+	const QString Json = QString::fromUtf8(QJsonDocument(Object).toJson(QJsonDocument::Compact));
+	QString Text;
+
+	for (QChar Character : Json)
+	{
+		if (Character.unicode() < 128)
+			Text.append(Character);
+		else
+			Text.append(QString::fromLatin1("\\u%1").arg(static_cast<uint>(Character.unicode()), 4, 16, QLatin1Char('0')));
+	}
+
+	return Text;
+}
+
+QString lcGetWindowsCommandLine(const QStringList& Arguments)
+{
+	QStringList Quoted;
+
+	for (const QString& Argument : Arguments)
+	{
+		QString Text = QLatin1String("\"");
+		int Backslashes = 0;
+
+		// Backslashes are only special in front of a quotation mark.
+		for (QChar Character : Argument)
+		{
+			if (Character == QLatin1Char('"'))
+				Text.append(QString(Backslashes + 1, QLatin1Char('\\')));
+
+			Backslashes = Character == QLatin1Char('\\') ? Backslashes + 1 : 0;
+			Text.append(Character);
+		}
+
+		Quoted.append(Text + QString(Backslashes, QLatin1Char('\\')) + QLatin1Char('"'));
+	}
+
+	return Quoted.join(QLatin1Char(' '));
+}
+
+bool lcIsBatchFile(const QString& FileName)
+{
+	QString Name = FileName;
+
+	// Windows ignores these at the end of a name.
+	while (Name.endsWith(QLatin1Char(' ')) || Name.endsWith(QLatin1Char('.')))
+		Name.chop(1);
+
+	return Name.endsWith(QLatin1String(".bat"), Qt::CaseInsensitive) || Name.endsWith(QLatin1String(".cmd"), Qt::CaseInsensitive);
+}
+
 #ifdef Q_OS_WIN
 
 int lcTerminateChildProcess(QWidget* Parent, const qint64 Pid, const qint64 Ppid)

@@ -11,6 +11,7 @@ private slots:
 	void RenderPovArguments_data();
 	void RenderPovArguments();
 	void RenderPovLibraries();
+	void RenderPovModelName();
 	void RenderPovFailure_data();
 	void RenderPovFailure();
 	void RenderPovMissing();
@@ -19,4 +20,13 @@ private slots:
 	void RenderBlenderArguments();
 	void RenderBlenderFailure();
 	void RenderOpenInBlender();
+	void RenderOpenInBlenderMessages();
+	void RenderBlenderModelNames_data();
+	void RenderBlenderModelNames();
+	void RenderBlenderFolders_data();
+	void RenderBlenderFolders();
+	void RenderBlenderCheck();
+	void RenderWindowsCommandLine();
+	void RenderBatchFiles();
+	void RenderJson();
 };

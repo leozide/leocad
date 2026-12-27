@@ -21,6 +21,16 @@ std::optional<float> lcParseFloatLocalized(const QString& Value, QLocale Locale)
 void lcSetupDialogHelp(QDialog* Dialog, QDialogButtonBox* ButtonBox);
 void lcSetupWidgetHelp(QWidget* Root, QDialogButtonBox* ButtonBox);
 QString lcGetSaveFileName(QWidget* Parent, const QString& Title, const QString& FileName, const QString& Filter, const QString& DefaultSuffix);
+
+// Returns JSON that only has ASCII characters, so that it can be passed to a program with any locale.
+QString lcGetAsciiJson(const QJsonObject& Object);
+
+// Returns the parameters of a command line that a Windows program splits into the same arguments. QProcess does this by itself.
+QString lcGetWindowsCommandLine(const QStringList& Arguments);
+
+// Windows starts these files with a shell that reads the arguments in another way, so they must not get any that come from a project.
+bool lcIsBatchFile(const QString& FileName);
+
 QScreen* lcScreenAt(const QPoint& Position);
 
 // ScreenPosition selects the monitor independently of the desired popup position.

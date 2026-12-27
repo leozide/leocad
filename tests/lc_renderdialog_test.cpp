@@ -3,7 +3,9 @@
 #include "lc_blenderpreferences.h"
 #include "lc_mcptestproject.h"
 #include "lc_profile.h"
+#include "lc_qutils.h"
 #include "lc_renderdialog.h"
+#include "lc_rendertestproject.h"
 
 // The renderers are replaced by a shell script that the tests write, so nothing here says how a real renderer reads its arguments.
 #if defined(Q_OS_LINUX) && LC_ENABLE_SYSTEM_POVRAY && !LC_DISABLE_RENDER_DIALOG
@@ -141,6 +143,45 @@ struct lcFakeRenderer
 	QString Program;
 };
 
+// Blender runs this text as code, so it must be the same for all projects. The values are in the last argument.
+static const char gBlenderCode[] = "import bpy, json, sys; bpy.ops.render_scene.lpub3d_render_ldraw('EXEC_DEFAULT', **json.loads(sys.argv[-1]))";
+
+static QJsonObject lcGetBlenderValues(const QStringList& Arguments)
+{
+	return QJsonDocument::fromJson(Arguments.isEmpty() ? QByteArray() : Arguments.last().toUtf8()).object();
+}
+
+// Names that a shell, a batch file or Python would change or run.
+static QStringList lcGetHostileNames()
+{
+	return QStringList
+	{
+		"a$(touch INJECTED)b",
+		"a`touch INJECTED`b",
+		"a\"; touch INJECTED; \"b",
+		"a'; touch INJECTED; 'b",
+		"a & touch INJECTED & b",
+		"a | touch INJECTED | b",
+		"a', x=__import__('os').system('touch INJECTED'), y='b",
+		"a\\', x=__import__('os').system('touch INJECTED'), y='b",
+		"%PATH% $HOME ${HOME} !PATH! ^",
+		"  two  spaces",
+		"H\u00e4user \u6a21\u578b \U0001F697",
+		"%1 %2 %3 {0} \\n"
+	};
+}
+
+static QStringList lcFindFiles(const QString& Folder, const QString& Name)
+{
+	QStringList Files;
+	QDirIterator Iterator(Folder, QStringList(Name), QDir::Files, QDirIterator::Subdirectories);
+
+	while (Iterator.hasNext())
+		Files.append(Iterator.next());
+
+	return Files;
+}
+
 static QImage lcGetTestPicture(const QColor& Color = Qt::red)
 {
 	QImage Image(40, 30, QImage::Format_RGB32);
@@ -238,9 +279,9 @@ struct lcRenderDialogTest
 
 struct lcPovTest : public lcRenderDialogTest
 {
-	bool Start()
+	bool Start(const QByteArray& LDraw = "0 FILE car.ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3005.dat\n")
 	{
-		if (!Load())
+		if (!Load(LDraw))
 			return false;
 
 		lcSetProfileString(LC_PROFILE_POVRAY_PATH, Fake.Program);
@@ -339,6 +380,24 @@ void lcRenderDialogTests::RenderPovLibraries()
 
 	QVERIFY(Test.Render());
 	QCOMPARE(Test.Fake.GetArguments().mid(Test.Fake.GetArguments().indexOf("-D") + 1), (QStringList{ "+L\"" + Program.filePath("include") + "\"", "+L\"" + Program.filePath("ini") + "\"" }));
+#else
+	QSKIP("The renderers are only replaced on Linux.");
+#endif
+}
+
+// The scene is code too, and has the name in a comment.
+void lcRenderDialogTests::RenderPovModelName()
+{
+#if LC_TEST_RENDER_DIALOG
+	lcPovTest Test;
+
+	QVERIFY(Test.Start("0 FILE a\r#error \"code\"\vb.ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3005.dat\n"));
+	QVERIFY(Test.Render());
+
+	const QByteArray Scene = Test.Fake.Read("scene.pov");
+	QVERIFY(Scene.contains("\n// LDraw File: a #error \"code\" b.ldr\n// Date: "));
+	QVERIFY(!Scene.contains('\r'));
+	QVERIFY(!Scene.contains('\v'));
 #else
 	QSKIP("The renderers are only replaced on Linux.");
 #endif
@@ -450,13 +509,19 @@ void lcRenderDialogTests::RenderBlenderArguments()
 	QVERIFY(Test.Render());
 
 	const QString ModelFile = Test.Data.filePath("car_Blender.ldr");
+	const QStringList Arguments = Test.Fake.GetArguments();
+	QJsonObject Values{ { "resolution_width", lcGetProfileInt(LC_PROFILE_RENDER_WIDTH) }, { "resolution_height", lcGetProfileInt(LC_PROFILE_RENDER_HEIGHT) }, { "render_percentage", 100 },
+		{ "model_file", ModelFile }, { "image_file", Test.GetOutput()->text() }, { "search_additional_paths", true }, { "cli_render", true } };
 
-	// The end of the line of the script became a part of the last argument.
-	const QString Expression = QString("import bpy; bpy.ops.render_scene.lpub3d_render_ldraw('EXEC_DEFAULT', resolution_width=%1, resolution_height=%2, render_percentage=100, "
-		"model_file=r'%3', image_file=r'%4'%5, search_additional_paths=True, cli_render=True)\r").arg(QString::number(lcGetProfileInt(LC_PROFILE_RENDER_WIDTH)),
-		QString::number(lcGetProfileInt(LC_PROFILE_RENDER_HEIGHT)), ModelFile, Test.GetOutput()->text(), Module == "MM" ? ", use_ldraw_import_mm=True" : "");
+	if (Module == "MM")
+		Values["use_ldraw_import_mm"] = true;
 
-	QCOMPARE(Test.Fake.GetArguments(), (QStringList{ "--background", "--python-expr", Expression }));
+	QCOMPARE(Arguments.mid(0, 4), (QStringList{ "--background", "--python-expr", gBlenderCode, "--" }));
+	QCOMPARE(Arguments.size(), 5);
+	QCOMPARE(lcGetBlenderValues(Arguments), Values);
+
+	// Python needs a whole number.
+	QVERIFY(Arguments.last().contains("\"render_percentage\":100,"));
 	QVERIFY(Test.Fake.Read("environment").contains("LDRAW_DIRECTORY=" + QFile::encodeName(Test.Fake.Directory.path()) + "\n"));
 	QCOMPARE(QString::fromUtf8(Test.Fake.Read("folder")).trimmed(), QDir(Test.GetDataFolder()).filePath("blender"));
 
@@ -503,8 +568,10 @@ void lcRenderDialogTests::RenderOpenInBlender()
 #if LC_TEST_RENDER_DIALOG
 	lcBlenderTest Test;
 
-	// The dialog waits forever for new output if there is a file of an earlier render.
-	QFile::remove(QDir(QDir::tempPath()).absoluteFilePath("leocad-blender-render.out"));
+	// A program that writes nothing, with the output of an earlier render.
+	QFile Log(QDir(QDir::tempPath()).absoluteFilePath("leocad-blender-render.out"));
+	QVERIFY(Log.open(QIODevice::WriteOnly) && Log.write("Error: old\n") > 0);
+	Log.close();
 
 	QVERIFY(Test.Start(lcRenderDialogMode::OpenInBlender));
 	Test.GetButton("Open in Blender")->click();
@@ -512,13 +579,277 @@ void lcRenderDialogTests::RenderOpenInBlender()
 	QVERIFY(QTest::qWaitFor([&Test]() { return Test.Fake.WasStarted(); }, 10000));
 
 	const QStringList Arguments = Test.Fake.GetArguments();
-	QCOMPARE(Arguments.size(), 7);
-	QCOMPARE(Arguments.mid(0, 6), (QStringList{ "--window-geometry", "200", "100", "1440", "900", "--python-expr" }));
-	QVERIFY(Arguments[6].startsWith("import bpy; bpy.ops.render_scene.lpub3d_render_ldraw('EXEC_DEFAULT', "));
-	QVERIFY(Arguments[6].contains("model_file=r'" + Test.Data.filePath("car_Blender.ldr") + "'"));
-	QVERIFY(Arguments[6].endsWith(", search_additional_paths=True, import_only=True, cli_render=True)"));
+	QCOMPARE(Arguments.size(), 9);
+	QCOMPARE(Arguments.mid(0, 8), (QStringList{ "--window-geometry", "200", "100", "1440", "900", "--python-expr", gBlenderCode, "--" }));
+	const QJsonObject Values = lcGetBlenderValues(Arguments);
+	QCOMPARE(Values["model_file"].toString(), Test.Data.filePath("car_Blender.ldr"));
+	QCOMPARE(Values["import_only"].toBool(), true);
+	QCOMPARE(Values["cli_render"].toBool(), true);
+#if QT_VERSION >= QT_VERSION_CHECK(5, 10, 0)
+	QVERIFY(Test.Fake.Read("environment").contains("LDRAW_DIRECTORY=" + QFile::encodeName(Test.Fake.Directory.path()) + "\n"));
+#endif
 	QCOMPARE(Test.Messages.Messages, QStringList());
 #else
 	QSKIP("The renderers are only replaced on Linux.");
 #endif
+}
+
+void lcRenderDialogTests::RenderOpenInBlenderMessages()
+{
+#if LC_TEST_RENDER_DIALOG
+	lcBlenderTest Test;
+
+	QVERIFY(Test.Start(lcRenderDialogMode::OpenInBlender));
+	QVERIFY(Test.Fake.Write("output", "Warning: no lights\n"));
+	Test.GetButton("Open in Blender")->click();
+	QCOMPARE(Test.Messages.Messages, QStringList("Open in Blender encountered warnings. See Show Details..."));
+#else
+	QSKIP("The renderers are only replaced on Linux.");
+#endif
+}
+
+void lcRenderDialogTests::RenderBlenderModelNames_data()
+{
+	QTest::addColumn<int>("Mode");
+	QTest::addColumn<QString>("Name");
+
+#if LC_TEST_RENDER_DIALOG
+	const QStringList Names = lcGetHostileNames();
+
+	for (int NameIndex = 0; NameIndex < Names.size(); NameIndex++)
+		QTest::newRow(qPrintable(QString("render %1").arg(NameIndex))) << static_cast<int>(lcRenderDialogMode::RenderBlender) << Names[NameIndex].trimmed();
+
+	// These wait some seconds for the output of Blender.
+	for (int NameIndex : { 0, 2, 6 })
+		QTest::newRow(qPrintable(QString("open %1").arg(NameIndex))) << static_cast<int>(lcRenderDialogMode::OpenInBlender) << Names[NameIndex].trimmed();
+#endif
+}
+
+void lcRenderDialogTests::RenderBlenderModelNames()
+{
+#if LC_TEST_RENDER_DIALOG
+	QFETCH(int, Mode);
+	QFETCH(QString, Name);
+	lcBlenderTest Test;
+	const lcRenderDialogMode DialogMode = static_cast<lcRenderDialogMode>(Mode);
+
+	QVERIFY(Test.Start(DialogMode, "0 FILE " + Name.toUtf8() + ".ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3005.dat\n"));
+
+	QVERIFY(Test.Fake.Write("output", "Blender 4.2\n"));
+
+	if (DialogMode == lcRenderDialogMode::OpenInBlender)
+	{
+		Test.GetButton("Open in Blender")->click();
+		QVERIFY(QTest::qWaitFor([&Test]() { return Test.Fake.WasStarted(); }, 10000));
+	}
+	else
+		QVERIFY(Test.Render());
+
+	const QStringList Arguments = Test.Fake.GetArguments();
+	const QString ModelFile = Test.Data.filePath(Name + "_Blender.ldr");
+
+	QCOMPARE(lcFindFiles(Test.Data.path(), "INJECTED"), QStringList());
+	QVERIFY(!QFileInfo::exists("INJECTED"));
+	QVERIFY(Arguments.contains(gBlenderCode));
+	QCOMPARE(lcGetBlenderValues(Arguments)["model_file"].toString(), ModelFile);
+	QVERIFY(QFileInfo::exists(ModelFile));
+#else
+	QSKIP("The renderers are only replaced on Linux.");
+#endif
+}
+
+void lcRenderDialogTests::RenderBlenderFolders_data()
+{
+	QTest::addColumn<QString>("Name");
+
+#if LC_TEST_RENDER_DIALOG
+	const QStringList Names = lcGetHostileNames() + QStringList{ "a\ntouch INJECTED\nb", "a\r\ntouch INJECTED\r\nb" };
+
+	for (int NameIndex = 0; NameIndex < Names.size(); NameIndex++)
+		QTest::newRow(qPrintable(QString("folder %1").arg(NameIndex))) << Names[NameIndex];
+#endif
+}
+
+// The folder of the projects, the picture, the program and the parts library.
+void lcRenderDialogTests::RenderBlenderFolders()
+{
+#if LC_TEST_RENDER_DIALOG
+	QFETCH(QString, Name);
+	lcBlenderTest Test;
+
+	QVERIFY(Test.Start(lcRenderDialogMode::RenderBlender));
+
+	const QDir Folder(Test.Data.path());
+	const QString Projects = Folder.filePath(Name);
+	const QString Program = Test.Fake.Directory.filePath(Name);
+
+	QVERIFY(Folder.mkdir(Name));
+	QVERIFY(QFile::copy(Test.Fake.Program, Program));
+	lcSetProfileString(LC_PROFILE_PROJECTS_PATH, Projects);
+	lcSetProfileString(LC_PROFILE_BLENDER_PATH, Program);
+	lcSetProfileString(LC_PROFILE_PARTS_LIBRARY, Projects + "/library.bin");
+
+	// The text field has no line breaks.
+	QString Picture = Projects + '/' + Name + ".png";
+	Test.SetOutput(Picture);
+
+	if (Name.contains('\n'))
+	{
+		Picture = Folder.filePath("picture.png");
+		Test.SetOutput(Picture);
+	}
+
+	QVERIFY(Test.Render());
+
+	const QStringList Arguments = Test.Fake.GetArguments();
+	const QJsonObject Values = lcGetBlenderValues(Arguments);
+
+	QCOMPARE(lcFindFiles(Test.Data.path(), "INJECTED"), QStringList());
+	QCOMPARE(lcFindFiles(Test.Fake.Directory.path(), "INJECTED"), QStringList());
+	QVERIFY(!QFileInfo::exists("INJECTED"));
+	QVERIFY(Arguments.contains(gBlenderCode));
+	QCOMPARE(Values["model_file"].toString(), Projects + "/car_Blender.ldr");
+	QCOMPARE(Values["image_file"].toString(), Picture);
+	QVERIFY(Test.Fake.Read("environment").contains("LDRAW_DIRECTORY=" + QFile::encodeName(Projects) + "\n"));
+	QCOMPARE(Test.Messages.Messages, QStringList());
+	QVERIFY(lcIsPicture(Picture, lcGetTestPicture()));
+#else
+	QSKIP("The renderers are only replaced on Linux.");
+#endif
+}
+
+void lcRenderDialogTests::RenderBlenderCheck()
+{
+#if LC_TEST_RENDER_DIALOG
+	// The settings show the size of a picture of the model.
+	if (!qEnvironmentVariableIsSet("LEOCAD_TEST_NATIVE_INTERFACE"))
+		QSKIP("Set LEOCAD_TEST_NATIVE_INTERFACE=1 with a native display to test the Blender settings.");
+
+	const lcRenderTestScope Scope;
+	QVERIFY(Scope.Valid);
+
+	lcRenderDialogTest Test;
+
+	QVERIFY(Test.Load());
+	QVERIFY(QDir(Test.GetDataFolder()).mkpath("Blender"));
+
+	const QString Program = Test.Fake.Directory.filePath("a$(touch INJECTED)b");
+	QVERIFY(QFile::copy(Test.Fake.Program, Program));
+
+	// The program isn't Blender, so nothing is downloaded.
+	lcBlenderPreferences Preferences(640, 480, 1.0);
+	QLineEdit* PathEdit = nullptr;
+
+	for (QLineEdit* Edit : Preferences.findChildren<QLineEdit*>())
+		if (Edit->accessibleName().contains("Blender Executable") || Edit->toolTip().contains("Blender application"))
+			PathEdit = Edit;
+
+	QVERIFY(PathEdit);
+	PathEdit->setText(Program);
+	QVERIFY(QMetaObject::invokeMethod(&Preferences, "ConfigureBlenderAddon", Q_ARG(bool, true)));
+
+	QCOMPARE(Test.Fake.GetArguments(), (QStringList{ "--factory-startup", "-b", "--python-expr", "import sys;print('###TEST_BLENDER###');sys.stdout.flush();sys.exit()" }));
+	QCOMPARE(lcFindFiles(Test.Data.path(), "INJECTED"), QStringList());
+	QCOMPARE(Test.Messages.Messages.size(), 1);
+	QVERIFY(lcGetProfileString(LC_PROFILE_BLENDER_PATH).isEmpty());
+
+	// A file that can't be started isn't Blender either.
+	QVERIFY(QFile::setPermissions(Program, QFile::ReadOwner));
+	QVERIFY(QMetaObject::invokeMethod(&Preferences, "ConfigureBlenderAddon", Q_ARG(bool, true)));
+	QCOMPARE(Test.Messages.Messages.size(), 2);
+	QVERIFY(lcGetProfileString(LC_PROFILE_BLENDER_PATH).isEmpty());
+#else
+	QSKIP("The renderers are only replaced on Linux.");
+#endif
+}
+
+// Splits a command line in the way that is documented for the arguments of programs on Windows.
+static QStringList lcSplitWindowsCommandLine(const QString& CommandLine)
+{
+	QStringList Arguments;
+	QString Argument;
+	bool Quoted = false, Started = false;
+
+	for (int Index = 0; Index < CommandLine.size(); Index++)
+	{
+		int Backslashes = 0;
+
+		while (Index < CommandLine.size() && CommandLine[Index] == QLatin1Char('\\'))
+		{
+			Backslashes++;
+			Index++;
+		}
+
+		const QChar Character = Index < CommandLine.size() ? CommandLine[Index] : QChar();
+
+		if (Character == QLatin1Char('"'))
+		{
+			Argument += QString(Backslashes / 2, QLatin1Char('\\'));
+			Started = true;
+
+			if (Backslashes % 2)
+				Argument += Character;
+			else
+				Quoted = !Quoted;
+
+			continue;
+		}
+
+		Argument += QString(Backslashes, QLatin1Char('\\'));
+		Started |= Backslashes > 0;
+
+		if (Index == CommandLine.size())
+			break;
+
+		if (!Quoted && (Character == QLatin1Char(' ') || Character == QLatin1Char('\t')))
+		{
+			if (Started)
+				Arguments.append(Argument);
+
+			Argument.clear();
+			Started = false;
+		}
+		else
+		{
+			Argument += Character;
+			Started = true;
+		}
+	}
+
+	if (Started)
+		Arguments.append(Argument);
+
+	return Arguments;
+}
+
+void lcRenderDialogTests::RenderWindowsCommandLine()
+{
+	const QStringList Arguments
+	{
+		"--background", "", "two words", "C:\\Program Files\\", "C:\\a\\b.py", "a\"b", "a\\\"b", "a\\\\\"", "\"", "\\", "\\\\", "tab\there", "line\nbreak", "%PATH% & calc | ^", "{\"a\":\"b\\\\c\"}"
+	};
+
+	QCOMPARE(lcGetWindowsCommandLine({ "a", "b c" }), QString("\"a\" \"b c\""));
+	QCOMPARE(lcGetWindowsCommandLine({ "C:\\x\\", "say \"hi\"" }), QString("\"C:\\x\\\\\" \"say \\\"hi\\\"\""));
+	QCOMPARE(lcSplitWindowsCommandLine(lcGetWindowsCommandLine(Arguments)), Arguments);
+	QCOMPARE(lcGetWindowsCommandLine({}), QString());
+}
+
+void lcRenderDialogTests::RenderBatchFiles()
+{
+	for (const char* Name : { "C:/a.bat", "a.CMD", "a.cmd.", "a.bat ", "a.bat. ." })
+		QVERIFY2(lcIsBatchFile(Name), Name);
+
+	for (const char* Name : { "C:/blender.exe", "/usr/bin/blender", "bat", "a.bat/blender", "a.bat.exe", "" })
+		QVERIFY2(!lcIsBatchFile(Name), Name);
+}
+
+void lcRenderDialogTests::RenderJson()
+{
+	const QJsonObject Object{ { "a", QString::fromUtf8("H\303\244user \360\237\232\227 \"\\ '\n") }, { "b", 100 }, { "c", 55.5 } };
+	const QString Json = lcGetAsciiJson(Object);
+
+	QVERIFY(std::all_of(Json.begin(), Json.end(), [](QChar Character) { return Character.unicode() >= 32 && Character.unicode() < 127; }));
+	QVERIFY(Json.contains("\"b\":100"));
+	QCOMPARE(QJsonDocument::fromJson(Json.toLatin1()).object(), Object);
 }

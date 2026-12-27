@@ -940,10 +940,9 @@ void lcBlenderPreferences::ConfigureBlenderAddon(bool TestBlender, bool AddonUpd
 		const QString BlenderInstallFile = QDir::toNativeSeparators(QString("%1/%2").arg(BlenderDir, LC_BLENDER_ADDON_INSTALL_FILE));
 		const QString BlenderTestString = QLatin1String("###TEST_BLENDER###");
 		QByteArray AddonPathsAndModuleNames;
-		QString Message, ShellProgram;
+		QString Message;
 		QStringList Arguments;
 		ProcEnc Result = PR_OK;
-		QFile ScriptFile;
 
 		bool NewBlenderExe = BlenderExeCompare != BlenderExe.toLower();
 
@@ -951,16 +950,19 @@ void lcBlenderPreferences::ConfigureBlenderAddon(bool TestBlender, bool AddonUpd
 			return;
 
 #ifdef Q_OS_WIN
-		ShellProgram = QLatin1String(LC_WINDOWS_SHELL);
-#else
-		ShellProgram = QLatin1String(LC_UNIX_SHELL);
+		if (lcIsBatchFile(BlenderExe))
+		{
+			QMessageBox::warning(this, tr("Install Blender Add-on"), tr("'%1' is a batch file. Choose the Blender program itself.").arg(BlenderExe));
+			return;
+		}
 #endif
+
 		auto ProcessCommand = [&](ProcEnc Action)
 		{
 #ifdef Q_OS_WIN
 			if (Action == PR_INSTALL)
 			{
-				lcRunElevatedProcess(ShellProgram.toStdWString().c_str(), QString("/C %1").arg(ScriptFile.fileName()).toStdWString().c_str(), BlenderDir.toStdWString().c_str());
+				lcRunElevatedProcess(BlenderExe.toStdWString().c_str(), lcGetWindowsCommandLine(Arguments).toStdWString().c_str(), BlenderDir.toStdWString().c_str());
 
 				mAddonVersionLabel->clear();
 
@@ -993,25 +995,14 @@ void lcBlenderPreferences::ConfigureBlenderAddon(bool TestBlender, bool AddonUpd
 
 			mProcess->setStandardErrorFile(QString("%1/stderr-blender-addon-install").arg(BlenderDir));
 
-			if (Action == PR_INSTALL)
-			{
-				mProcess->start(BlenderExe, Arguments);
-			}
-			else
-			{
-#ifdef Q_OS_WIN
-				mProcess->start(ShellProgram, QStringList() << "/C" << ScriptFile.fileName());
-#else
-				mProcess->start(ShellProgram, QStringList() << ScriptFile.fileName());
-#endif
-			}
+			mProcess->start(BlenderExe, Arguments);
 
 			if (!mProcess->waitForStarted())
 			{
 				Message = tr("Cannot start Blender %1 process.\n%2").arg(ProcessAction, QString(mProcess->readAllStandardError()));
 				delete mProcess;
 				mProcess = nullptr;
-				return PR_WAIT;
+				return Action == PR_TEST ? PR_FAIL : PR_WAIT;
 			}
 			else
 			{
@@ -1086,44 +1077,7 @@ void lcBlenderPreferences::ConfigureBlenderAddon(bool TestBlender, bool AddonUpd
 				Arguments << QString("--factory-startup");
 				Arguments << QString("-b");
 				Arguments << QString("--python-expr");
-				Arguments << QString("\"import sys;print('%1');sys.stdout.flush();sys.exit()\"").arg(BlenderTestString);
-
-				bool Error = false;
-
-				QString ScriptName, ScriptCommand;
-
-#ifdef Q_OS_WIN
-				ScriptName =  QLatin1String("blender_test.bat");
-#else
-				ScriptName =  QLatin1String("blender_test.sh");
-#endif
-				ScriptCommand = QString("\"%1\" %2").arg(BlenderExe, Arguments.join(" "));
-
-				ScriptFile.setFileName(QString("%1/%2").arg(QDir::tempPath(), ScriptName));
-				if (ScriptFile.open(QIODevice::WriteOnly | QIODevice::Text))
-				{
-					QTextStream Stream(&ScriptFile);
-#ifdef Q_OS_WIN
-					Stream << QLatin1String("@ECHO OFF& SETLOCAL") << LineEnding;
-#else
-					Stream << QLatin1String("#!/bin/bash") << LineEnding;
-#endif
-					Stream << ScriptCommand << LineEnding;
-					ScriptFile.close();
-				}
-				else
-				{
-					Message = tr("Error writing to file '%1':\n%2.").arg(ScriptFile.fileName(), ScriptFile.errorString());
-					Error = true;
-				}
-
-				if (Error)
-				{
-					StatusUpdate(false);
-					return;
-				}
-
-				QThread::sleep(1);
+				Arguments << QString("import sys;print('%1');sys.stdout.flush();sys.exit()").arg(BlenderTestString);
 
 				Result = ProcessCommand(PR_TEST);
 				bool TestOk = Result != PR_FAIL;
@@ -1285,37 +1239,16 @@ void lcBlenderPreferences::ConfigureBlenderAddon(bool TestBlender, bool AddonUpd
 		}
 
 #ifdef Q_OS_WIN
-		bool Error = false;
+		// A process with other rights doesn't get the environment of this one, so Blender sets it before it runs the add-on's script. The
+		// first script removes the last argument, which has the values, because the second one doesn't know it.
+		QJsonObject Environment;
 
-		QString ScriptName =  QLatin1String("blender_install.bat");
+		Environment[QLatin1String("LDRAW_DIRECTORY")] = QFileInfo(lcGetProfileString(LC_PROFILE_PARTS_LIBRARY)).absolutePath();
+		Environment[QLatin1String("ADDONS_TO_LOAD")] = QString::fromUtf8(AddonPathsAndModuleNames);
 
-		ScriptFile.setFileName(QString("%1/%2").arg(QDir::tempPath()).arg(ScriptName));
-		if (ScriptFile.open(QIODevice::WriteOnly | QIODevice::Text))
-		{
-			const QString& LdrawLibPath = QFileInfo(lcGetProfileString(LC_PROFILE_PARTS_LIBRARY)).absolutePath();
-			QTextStream Stream(&ScriptFile);
-
-			Stream << QLatin1String("@ECHO OFF& SETLOCAL") << Qt::endl;
-			Stream << QLatin1String("SET LDRAW_DIRECTORY=") << LdrawLibPath << Qt::endl;
-			Stream << QLatin1String("SET ADDONS_TO_LOAD=") << AddonPathsAndModuleNames << Qt::endl;
-			Stream << QString("\"%1\"").arg(BlenderExe);
-			for (const QString& Argument : Arguments)
-				Stream << " " << QString("\"%1\"").arg(Argument);
-			Stream << Qt::endl;
-
-			ScriptFile.close();
-		}
-		else
-		{
-			Message = tr("Error writing to file '%1':\n%2.").arg(ScriptFile.fileName(), ScriptFile.errorString());
-			Error = true;
-		}
-
-		if (Error)
-		{
-			StatusUpdate(false);
-			return;
-		}
+		Arguments.insert(1, QLatin1String("--python-expr"));
+		Arguments.insert(2, QLatin1String("import json, os, sys; os.environ.update(json.loads(sys.argv.pop()))"));
+		Arguments << lcGetAsciiJson(Environment);
 #endif
 
 		Result = ProcessCommand(PR_INSTALL);

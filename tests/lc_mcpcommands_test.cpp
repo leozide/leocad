@@ -1879,6 +1879,7 @@ void lcMcpCommandsTests::McpLostMouseRelease()
 {
 	struct lcMouseCommands : lcMcpCommands
 	{
+		using lcMcpCommands::GetMouseTimeout;
 		using lcMcpCommands::IsMouseBusy;
 	};
 
@@ -1893,6 +1894,10 @@ void lcMcpCommandsTests::McpLostMouseRelease()
 	QVERIFY(!lcMouseCommands::IsMouseBusy(Qt::NoButton, Position, 50));
 	QVERIFY(lcMouseCommands::IsMouseBusy(Qt::LeftButton, Position, 50));
 	QVERIFY(!lcMouseCommands::IsMouseBusy(Qt::NoButton, Position, 50));
+
+	// The user can hold a scroll bar for a while, but LeoCAD never waits without an end.
+	QCOMPARE(lcMouseCommands::GetMouseTimeout(false), 10000);
+	QCOMPARE(lcMouseCommands::GetMouseTimeout(true), 60000);
 }
 
 void lcMcpCommandsTests::McpMouseGrab()

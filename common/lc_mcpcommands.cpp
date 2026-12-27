@@ -15,7 +15,6 @@ constexpr int LC_MCP_SEARCH_MAX_LIMIT = 200;
 constexpr int LC_MCP_PIECES_MAX_LIMIT = 5000;
 constexpr int LC_MCP_MAX_EDIT_OPS = 100;
 constexpr int LC_MCP_MAX_EDIT_PIECES = 10000;
-constexpr int LC_MCP_MOUSE_TIMEOUT = 10000;
 constexpr int LC_MCP_SNAPSHOT_MIN_SIZE = 16;
 constexpr int LC_MCP_SNAPSHOT_MAX_SIZE = 2048;
 
@@ -630,7 +629,9 @@ std::optional<lcMcpBusyState> lcMcpCommands::GetBusyState()
 	if (!gMainWindow || !gMainWindow->GetActiveView())
 		return lcMcpBusyState{ lcMcpBusyReason::NoWindow, QLatin1String("This tool needs the LeoCAD window, which is not open."), QString() };
 
-	if (lcView::IsAnyViewTracking() || lcMcpIsMouseGrabbed() || IsMouseBusy(QGuiApplication::mouseButtons(), QCursor::pos(), LC_MCP_MOUSE_TIMEOUT))
+	const bool PointerInWindow = QGuiApplication::applicationState() == Qt::ApplicationActive && QApplication::topLevelAt(QCursor::pos());
+
+	if (lcView::IsAnyViewTracking() || lcMcpIsMouseGrabbed() || IsMouseBusy(QGuiApplication::mouseButtons(), QCursor::pos(), GetMouseTimeout(PointerInWindow)))
 		return lcMcpBusyState{ lcMcpBusyReason::Mouse, QLatin1String("LeoCAD is busy because the user is using the mouse in it. Try again in a moment."), QString() };
 
 	if (QApplication::activePopupWidget())
@@ -687,6 +688,13 @@ bool lcMcpCommands::IsMouseBusy(Qt::MouseButtons Buttons, const QPoint& Position
 	}
 
 	return !Timer.hasExpired(Timeout);
+}
+
+int lcMcpCommands::GetMouseTimeout(bool PointerInWindow)
+{
+	// The release can only be missed over another window. Over one of LeoCAD the next move of the mouse corrects the state, so the user is probably holding
+	// a scroll bar or an item of a list. There is still a limit, because some systems don't update the position outside of the window.
+	return PointerInWindow ? 60000 : 10000;
 }
 
 lcResult<lcModel*> lcMcpCommands::GetModelArgument(const QJsonObject& Arguments)

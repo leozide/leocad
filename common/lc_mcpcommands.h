@@ -111,6 +111,9 @@ protected:
 	// Returns true if a mouse button is held down and it's not only the leftover of a release that was sent to another program.
 	static bool IsMouseBusy(Qt::MouseButtons Buttons, const QPoint& Position, int Timeout);
 
+	// Returns how long to believe that a button is held down while the mouse doesn't move, in milliseconds.
+	static int GetMouseTimeout(bool PointerInWindow);
+
 	static lcResult<std::vector<lcPiece*>> ApplyOps(lcModel* Model, const QJsonArray& Ops, const QString& Description, lcMirrorResult* MirrorResult, QStringList& Warnings);
 
 	lcMcpToolResult SearchParts(const QJsonObject& Arguments);

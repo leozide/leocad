@@ -1,6 +1,7 @@
 #pragma once
 
 #include "lc_mesh.h"
+#include "lc_renderoptions.h"
 
 enum class lcHighlightRenderMode;
 struct lcModelProxyLevel;
@@ -149,10 +150,10 @@ public:
 		mAllowLOD = AllowLOD;
 	}
 
-	// Overrides the preference for the lines on the edges of the pieces.
-	void SetDrawEdgeLines(std::optional<bool> DrawEdgeLines)
+	// Overrides the preferences for the lines of the pieces. Their width must also be set in the context.
+	void SetRenderOptions(const lcRenderOptions& RenderOptions)
 	{
-		mDrawEdgeLines = DrawEdgeLines;
+		mRenderOptions = RenderOptions;
 	}
 
 	void SetLODDistance(float Distance)
@@ -250,7 +251,7 @@ protected:
 	bool mMissingAssets = false;
 	bool mDrawInsertPreview = false;
 	bool mAllowLOD = true;
-	std::optional<bool> mDrawEdgeLines;
+	lcRenderOptions mRenderOptions;
 	float mMeshLODDistance;
 
 	bool mHasProjection = false;

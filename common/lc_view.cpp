@@ -978,7 +978,7 @@ bool lcView::BeginRenderToImage(int Width, int Height)
 	lcContext* Context = lcContext::GetGlobalOffscreenContext();
 	int MaxTexture = qMin(Context->GetMaxTextureSize(), 2048);
 
-	const int Samples = QSurfaceFormat::defaultFormat().samples();
+	const int Samples = mRenderOptions.Multisample ? QSurfaceFormat::defaultFormat().samples() : 0;
 	if (Samples > 1)
 		MaxTexture /= Samples;
 
@@ -992,8 +992,8 @@ bool lcView::BeginRenderToImage(int Width, int Height)
 	QOpenGLFramebufferObjectFormat Format;
 	Format.setAttachment(QOpenGLFramebufferObject::Depth);
 
-	if (QSurfaceFormat::defaultFormat().samples() > 1)
-		Format.setSamples(QSurfaceFormat::defaultFormat().samples());
+	if (Samples > 1)
+		Format.setSamples(Samples);
 
 	mRenderFramebuffer = std::unique_ptr<QOpenGLFramebufferObject>(new QOpenGLFramebufferObject(QSize(TileWidth, TileHeight), Format));
 
@@ -1098,9 +1098,10 @@ bool lcView::IsSimplified() const
 	return mScene->IsSimplified();
 }
 
-void lcView::SetDrawEdgeLines(std::optional<bool> DrawEdgeLines)
+void lcView::SetRenderOptions(const lcRenderOptions& RenderOptions)
 {
-	mScene->SetDrawEdgeLines(DrawEdgeLines);
+	mRenderOptions = RenderOptions;
+	mScene->SetRenderOptions(RenderOptions);
 }
 
 void lcView::LogFrame(const QElapsedTimer& Timer, qint64 SceneTime) const
@@ -1168,7 +1169,7 @@ void lcView::OnDraw()
 	const lcPreferences& Preferences = lcGetPreferences();
 	const bool DrawOverlays = mWidget != nullptr;
 	const bool DrawInterface = mWidget != nullptr && mViewType == lcViewType::View;
-	lcShadingMode ShadingMode = Preferences.mShadingMode;
+	lcShadingMode ShadingMode = mRenderOptions.ShadingMode.value_or(Preferences.mShadingMode);
 
 	if (mViewType == lcViewType::PartsList)
 	{
@@ -1203,13 +1204,13 @@ void lcView::OnDraw()
 
 	const bool ImageHasTiles = mRenderImage.width() > mWidth || mRenderImage.height() > mHeight;
 	const lcMatrix44 ProjectionMatrix = ImageHasTiles ? GetTileProjectionMatrix(0, 0, mRenderImage.width(), mRenderImage.height()) : GetProjectionMatrix();
-	mScene->SetProjection(ProjectionMatrix, ImageHasTiles ? mRenderImage.height() : mHeight, Preferences.mAllowLOD && (mWidget || mSimplify));
+	mScene->SetProjection(ProjectionMatrix, ImageHasTiles ? mRenderImage.height() : mHeight, Preferences.mAllowLOD && (mWidget || mRenderOptions.Simplify));
 
 	bool DrawInsertPreview = DrawInterface && ShouldDrawInsertPreview();
 	mScene->SetDrawInsertPreview(DrawInsertPreview);
 	mScene->SetProblems(DrawInterface && gMainWindow ? gMainWindow->GetProblems(mModel) : nullptr);
 	
-	mModel->GetScene(mScene.get(), mCamera, Preferences.mHighlightNewParts, Preferences.mFadeSteps && mViewType == lcViewType::View);
+	mModel->GetScene(mScene.get(), mCamera, mRenderOptions.HighlightNewParts.value_or(Preferences.mHighlightNewParts), mRenderOptions.FadeSteps.value_or(Preferences.mFadeSteps) && mViewType == lcViewType::View);
 
 	mScene->End();
 
@@ -1267,7 +1268,7 @@ void lcView::OnDraw()
 				mContext->SetProjectionMatrix(GetProjectionMatrix());
 			}
 
-			mContext->SetLineWidth(Preferences.mLineWidth);
+			mContext->SetLineWidth(mRenderOptions.LineWidth.value_or(Preferences.mLineWidth));
 
 			const bool OutlineEnabled = DrawInterface && !mRenderFramebuffer && mRenderImage.isNull() &&
 				ShadingMode != lcShadingMode::Wireframe && Preferences.mHighlightRenderMode == lcHighlightRenderMode::Outline &&

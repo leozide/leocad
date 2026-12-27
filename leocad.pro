@@ -409,6 +409,7 @@ HEADERS += \
 	common/lc_problemswidget.h \
 	common/lc_profile.h \
 	common/lc_propertieswidget.h \
+	common/lc_renderoptions.h \
 	common/lc_result.h \
 	common/lc_scene.h \
 	common/lc_selectdialog.h \

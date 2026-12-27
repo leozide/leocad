@@ -526,7 +526,10 @@ void lcRenderTests::RenderLargeModelImages()
 
 		lcCamera Camera(true);
 		Test.View->CopyCameraPosition(&Camera);
-		QVERIFY(Test.GetModel()->RenderStepImage(false, 320, 240, 1, &Camera, lcBackgroundOptions(), false, true, nullptr).has_value());
+		lcRenderOptions Options;
+		Options.DrawEdgeLines = false;
+		Options.Simplify = true;
+		QVERIFY(Test.GetModel()->RenderStepImage(false, 320, 240, 1, &Camera, lcBackgroundOptions(), Options, nullptr).has_value());
 		QVERIFY(lcModelProxy::GetBuffersSize() > 0);
 	}
 

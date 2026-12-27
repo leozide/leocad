@@ -480,7 +480,7 @@ public:
 	void AddSubModelRenderMeshes(lcScene* Scene, const lcMatrix44& WorldMatrix, int DefaultColorIndex, lcRenderMeshState RenderMeshState, bool ParentActive) const;
 	QImage GetStepImage(bool Zoom, int Width, int Height, lcStep Step);
 	// Waits for the required assets and never shows messages. The camera must be a simple camera, it's only changed to show all pieces if Zoom is set.
-	lcResult<QImage> RenderStepImage(bool Zoom, int Width, int Height, lcStep Step, lcCamera* Camera, const lcBackgroundOptions& Background, std::optional<bool> DrawEdgeLines, bool Simplify, bool* Simplified);
+	lcResult<QImage> RenderStepImage(bool Zoom, int Width, int Height, lcStep Step, lcCamera* Camera, const lcBackgroundOptions& Background, const lcRenderOptions& Options, bool* Simplified);
 	// Empty inventory succeeds with a null image; rendering failures return an error.
 	lcResult<QImage> GetPartsListImage(int MaxWidth, lcStep Step, quint32 BackgroundColor, QFont Font, QColor TextColor, bool KeepMissingParts) const;
 	lcResult<void> SaveStepImages(const QString& BaseName, bool AddStepSuffix, bool Zoom, int Width, int Height, lcStep Start, lcStep End, const lcBackgroundOptions& Background);
@@ -623,7 +623,7 @@ protected:
 	bool CanAddSubmodel(const lcPieceData* PieceData) const;
 
 	void ApplyMoveTool(const lcVector3& Distance, const lcVector3& PieceDistance, bool AllowRelative, bool AlternateButtonDrag);
-	lcResult<QImage> RenderStepImageWithReadyAssets(bool Zoom, int Width, int Height, lcStep Step, lcCamera* OutputCamera, const lcBackgroundOptions& Background, std::optional<bool> DrawEdgeLines, bool Simplify, bool* Simplified);
+	lcResult<QImage> RenderStepImageWithReadyAssets(bool Zoom, int Width, int Height, lcStep Step, lcCamera* OutputCamera, const lcBackgroundOptions& Background, const lcRenderOptions& Options, bool* Simplified);
 
 	// Puts a copy behind each piece and copies their groups. Returns the copies in the order of the pieces.
 	std::vector<lcPiece*> CopyPieces(const std::vector<lcPiece*>& SourcePieces);

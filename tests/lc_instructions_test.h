@@ -16,4 +16,5 @@ private slots:
 	void InstructionsPartsListImage();
 	void InstructionsDialogPage();
 	void InstructionsPrint();
+	void InstructionsRenderOptions();
 };

@@ -241,3 +241,52 @@ void lcInstructionsTests::InstructionsPrint()
 	QCOMPARE(Print(Test.FilePath("after.pdf"), [](QPrinter& Printer) { Printer.setFromTo(8, 20); }), 2);
 	QCOMPARE(Print(Test.FilePath("reverse.pdf"), [](QPrinter& Printer) { Printer.setPageOrder(QPrinter::LastPageFirst); }), 9);
 }
+
+// A view with options of its own draws the same picture with any preferences.
+void lcInstructionsTests::InstructionsRenderOptions()
+{
+	if (!qEnvironmentVariableIsSet("LEOCAD_TEST_NATIVE_INTERFACE"))
+		QSKIP("Set LEOCAD_TEST_NATIVE_INTERFACE=1 with a native display to test pictures.");
+
+	lcRenderTestScope Scope;
+	QVERIFY(Scope.Valid);
+
+	lcRenderTestWindow Test;
+	QVERIFY(Test.Open("0 FILE main.ldr\n" + lcInstructionsLine(4, 0, "3001.dat") + "0 STEP\n" + lcInstructionsLine(1, 1, "3001.dat") + "0 STEP\n"));
+	Test.GetModel()->SetCurrentStep(2);
+
+	const QImage Plain = Test.GetExportImage();
+	QCOMPARE(Test.GetExportImage(), Plain);
+
+	lcPreferences& Preferences = lcGetPreferences();
+
+	Preferences.mHighlightNewParts = true;
+	const QImage Highlighted = Test.GetExportImage();
+	QVERIFY(lcCountDifferentPixels(Plain, Highlighted) > 50);
+
+	Preferences.mFadeSteps = true;
+	const QImage Faded = Test.GetExportImage();
+	QVERIFY(lcCountDifferentPixels(Highlighted, Faded) > 1000);
+
+	Preferences.mLineWidth = 0.0f;
+	Preferences.mDrawEdgeLines = false;
+	Preferences.mDrawConditionalLines = false;
+	Preferences.mShadingMode = lcShadingMode::Flat;
+	QVERIFY(lcCountDifferentPixels(Faded, Test.GetExportImage()) > 1000);
+
+	lcRenderOptions Options;
+
+	Options.ShadingMode = lcShadingMode::DefaultLights;
+	Options.DrawEdgeLines = true;
+	Options.DrawConditionalLines = true;
+	Options.LineWidth = 1.0f;
+	Options.HighlightNewParts = false;
+	Options.FadeSteps = false;
+	QCOMPARE(Test.GetExportImage(Options), Plain);
+
+	Options.HighlightNewParts = true;
+	QCOMPARE(Test.GetExportImage(Options), Highlighted);
+
+	Options.FadeSteps = true;
+	QCOMPARE(Test.GetExportImage(Options), Faded);
+}

@@ -122,6 +122,7 @@ struct lcObjectSection;
 struct lcPieceRayTest;
 class lcTexture;
 class lcScene;
+struct lcRenderOptions;
 class lcViewManipulator;
 class lcViewSphere;
 enum class lcRenderMeshState : int;

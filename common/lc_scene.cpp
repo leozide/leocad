@@ -252,7 +252,7 @@ void lcScene::AddMesh(lcMesh* Mesh, const lcMatrix44& WorldMatrix, int ColorInde
 	RenderMesh.ColorIndex = ColorIndex;
 	RenderMesh.State = State;
 	RenderMesh.DrawLines = PixelsPerUnit >= LC_SCENE_LINES_PIXELS_PER_UNIT || State == lcRenderMeshState::Highlighted;
-	mSimplified |= !RenderMesh.DrawLines && mDrawEdgeLines.value_or(lcGetPreferences().mDrawEdgeLines);
+	mSimplified |= !RenderMesh.DrawLines && mRenderOptions.DrawEdgeLines.value_or(lcGetPreferences().mDrawEdgeLines);
 	const float Distance = RenderMesh.DrawLines ? fabsf(lcMul31(WorldMatrix[3], mViewMatrix).z) - mMeshLODDistance : FLT_MAX;
 	RenderMesh.LodIndex = mAllowLOD ? RenderMesh.Mesh->GetLodIndex(Distance) : LC_MESH_LOD_HIGH;
 
@@ -712,8 +712,9 @@ void lcScene::Draw(lcContext* Context, const std::function<void()>& PreTransluce
 	Context->SetViewMatrix(mViewMatrix);
 
 	const lcPreferences& Preferences = lcGetPreferences();
-	const bool DrawLines = mDrawEdgeLines.value_or(Preferences.mDrawEdgeLines) && Preferences.mLineWidth > 0.0f;
-	const bool DrawConditional = mDrawEdgeLines.value_or(true) && Preferences.mDrawConditionalLines && Preferences.mLineWidth > 0.0f && lcContext::SupportsMaterial(lcMaterialType::UnlitColorConditional);
+	const bool HasLineWidth = mRenderOptions.LineWidth.value_or(Preferences.mLineWidth) > 0.0f;
+	const bool DrawLines = mRenderOptions.DrawEdgeLines.value_or(Preferences.mDrawEdgeLines) && HasLineWidth;
+	const bool DrawConditional = mRenderOptions.DrawEdgeLines.value_or(true) && mRenderOptions.DrawConditionalLines.value_or(Preferences.mDrawConditionalLines) && HasLineWidth && lcContext::SupportsMaterial(lcMaterialType::UnlitColorConditional);
 
 	lcShadingMode ShadingMode = mShadingMode;
 

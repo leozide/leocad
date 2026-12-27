@@ -82,13 +82,22 @@ struct lcRenderTestWindow : public lcMcpTestWindow
 	// What get_snapshot and the image export draw.
 	QImage GetExportImage(std::optional<bool> DrawEdgeLines = std::nullopt) const
 	{
+		lcRenderOptions Options;
+
+		Options.DrawEdgeLines = DrawEdgeLines;
+
+		return GetExportImage(Options);
+	}
+
+	QImage GetExportImage(const lcRenderOptions& Options) const
+	{
 		lcCamera Camera(true);
 		lcBackgroundOptions Background;
 
 		Background.Mode = lcBackgroundMode::Opaque;
 		View->CopyCameraPosition(&Camera);
 
-		const lcResult<QImage> Image = GetModel()->RenderStepImage(false, 320, 240, GetModel()->GetCurrentStep(), &Camera, Background, DrawEdgeLines, false, nullptr);
+		const lcResult<QImage> Image = GetModel()->RenderStepImage(false, 320, 240, GetModel()->GetCurrentStep(), &Camera, Background, Options, nullptr);
 
 		return Image ? Image.value() : QImage();
 	}

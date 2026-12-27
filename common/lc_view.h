@@ -6,6 +6,7 @@
 #include "lc_math.h"
 #include "lc_commands.h"
 #include "lc_placement.h"
+#include "lc_renderoptions.h"
 #include "lc_result.h"
 
 enum class lcCameraProjection;
@@ -214,13 +215,7 @@ public:
 		mBackground = Background;
 	}
 
-	void SetDrawEdgeLines(std::optional<bool> DrawEdgeLines);
-
-	// Lets images of large models use simplified geometry like the window does. Other ones have all details.
-	void SetSimplify(bool Simplify)
-	{
-		mSimplify = Simplify;
-	}
+	void SetRenderOptions(const lcRenderOptions& RenderOptions);
 
 	// Returns true if the last frame doesn't have all details.
 	bool IsSimplified() const;
@@ -378,7 +373,7 @@ protected:
 	void ShowTrainTrackPopup();
 
 	lcViewWidget* mWidget = nullptr;
-	bool mSimplify = false;
+	lcRenderOptions mRenderOptions;
 	int mWidth = 1;
 	int mHeight = 1;
 	lcViewType mViewType;

@@ -539,16 +539,19 @@ lcMcpToolResult lcMcpCommands::GetSnapshot(const QJsonObject& Arguments)
 
 	const QJsonValue Edges = Arguments.value(QLatin1String("edges"));
 	const bool PartsTooSmall = Zoom && static_cast<double>(Width) * Height < PartCount * LC_MCP_SNAPSHOT_EDGE_PIXELS;
-	std::optional<bool> DrawEdgeLines;
+	lcRenderOptions Options;
 
 	if (Edges.isBool())
-		DrawEdgeLines = Edges.toBool();
+		Options.DrawEdgeLines = Edges.toBool();
 	else if (PartsTooSmall)
-		DrawEdgeLines = false;
+		Options.DrawEdgeLines = false;
 
 	const bool Exact = Arguments.value(QLatin1String("detail")).toString() == QLatin1String("exact");
 	bool Simplified = false;
-	const lcResult<QImage> Image = Model->RenderStepImage(Zoom, Width, Height, Step, &Camera, Background, DrawEdgeLines, !Exact, &Simplified);
+
+	Options.Simplify = !Exact;
+
+	const lcResult<QImage> Image = Model->RenderStepImage(Zoom, Width, Height, Step, &Camera, Background, Options, &Simplified);
 
 	if (!Image)
 		return lcMcpToolResult::Error(QLatin1String("Could not render the model: ") + Image.error());

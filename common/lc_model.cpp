@@ -2257,7 +2257,7 @@ void lcModel::EndHistorySequence(const QString& Description)
 
 	bool CanMerge = false;
 
-	if (mHistorySequence.size() == 1 && !mUndoHistory.empty() && mUndoHistory.front()->Revision != mSavedHistoryRevision && mUndoHistory.front()->HistorySequence.size() == 1)
+	if (mHistorySequence.size() == 1 && mRedoHistory.empty() && !mUndoHistory.empty() && mUndoHistory.front()->Revision != mSavedHistoryRevision && mUndoHistory.front()->HistorySequence.size() == 1)
 		CanMerge = mHistorySequence.front()->CanMergeWith(mUndoHistory.front()->HistorySequence.front().get());
 
 	if (!CanMerge)
@@ -6144,6 +6144,8 @@ void lcModel::Zoom(lcCamera* Camera, float Amount, lcModelHistoryEditMerge Model
 	{
 		EndEditHistory();
 		EndHistorySequence(tr("Zoom"));
+
+		RemoveFirstUndoIfUnchanged();
 	}
 }
 

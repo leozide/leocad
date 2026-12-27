@@ -2440,6 +2440,16 @@ void lcModelInstanceTests::ConnectionInsertionRefreshesAfterMergedMoves()
 	QCOMPARE(Target->mModelWorld.GetTranslation().y, 0.0f);
 	Model->RedoAction();
 	QCOMPARE(Target->mModelWorld.GetTranslation().y, 60.0f);
+
+	// A keyboard move after undo must start a new entry at the branch point.
+	Model->MoveSelectedObjects(lcVector3(0, 20, 0), Flags, lcModelHistoryEditMerge::None);
+	Model->UndoAction();
+	QCOMPARE(Target->mModelWorld.GetTranslation().y, 60.0f);
+	Model->MoveSelectedObjects(lcVector3(0, 10, 0), Flags, lcModelHistoryEditMerge::KeyboardMove);
+	Model->UndoAction();
+	QCOMPARE(Target->mModelWorld.GetTranslation().y, 60.0f);
+	Model->RedoAction();
+	QCOMPARE(Target->mModelWorld.GetTranslation().y, 70.0f);
 }
 
 void lcModelInstanceTests::StudDragShallowViewRetention()
@@ -7887,6 +7897,15 @@ void lcModelInstanceTests::RepeatedInstances()
 		Main->MoveCamera(Camera, lcVector3(-1.0f, 0.0f, 0.0f));
 		QVERIFY(Camera->GetHistoryState() == Before);
 		QVERIFY(!Main->IsModified());
+
+		for (lcModelHistoryEditMerge Source : { lcModelHistoryEditMerge::KeyboardZoom, lcModelHistoryEditMerge::WheelZoom, lcModelHistoryEditMerge::PinchZoom })
+		{
+			Main->Zoom(Camera, 1.0f, Source);
+			QVERIFY(Main->IsModified());
+			Main->Zoom(Camera, -1.0f, Source);
+			QVERIFY(Camera->GetHistoryState() == Before);
+			QVERIFY(!Main->IsModified());
+		}
 	}
 
 	{

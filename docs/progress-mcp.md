@@ -18,7 +18,7 @@ under a virtual display. Windows, macOS and Qt 5.9 have never been built.
 | Phase 3, package C: instruction maker | stage 1 (steps) done and reviewed; stage 2 (pages, window, PDF and pictures, MCP tools) done, not reviewed yet; next are callouts and movable items |
 | Phase 3, package D: render and part designer | not started |
 
-Last full test run (building instructions, 63431601): unit 258 passed; integration 1136 offscreen (97 skipped) and 1224 native (9 skipped); process test 22 of 22; tool scripts 22 of 22; Qt 5 and Qt 6 alike. The 9 need the full parts library,
+Last full test run (building instructions, 463b4076): unit 258 passed; integration 1136 offscreen (98 skipped) and 1225 native (9 skipped); process test 22 of 22; tool scripts 22 of 22; Qt 5 and Qt 6 alike. The 9 need the full parts library,
 the sample files or the PDF programs, and those for BrickLink, joints, keywords, Studio files, suggested steps and PDF files passed with these.
 
 ### Waiting for the user

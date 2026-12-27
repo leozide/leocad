@@ -13,19 +13,19 @@ static QByteArray lcStepsLine(int Color)
 	return "1 " + QByteArray::number(Color) + " 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\r\n";
 }
 
-static QByteArray lcGetStepsText(const lcModel* Model)
+static QByteArray lcGetStepsText(const lcModel* Model, lcStep LastStep = 0, bool SelectedOnly = false)
 {
 	QByteArray Text;
 	QTextStream Stream(&Text, QIODevice::WriteOnly);
-	Model->SaveLDraw(Stream, false, 0, lcModelSaveMode::Document);
+	Model->SaveLDraw(Stream, SelectedOnly, LastStep, lcModelSaveMode::Document);
 
 	return Text;
 }
 
 // The lines of a model without the header.
-static QByteArray lcGetStepsLines(const lcModel* Model)
+static QByteArray lcGetStepsLines(const lcModel* Model, lcStep LastStep = 0, bool SelectedOnly = false)
 {
-	const QByteArray Text = lcGetStepsText(Model);
+	const QByteArray Text = lcGetStepsText(Model, LastStep, SelectedOnly);
 	const QByteArray Header("0 Author: \r\n");
 
 	return Text.mid(Text.indexOf(Header) + Header.size());
@@ -391,6 +391,218 @@ void lcStepsTests::RotationStepsChanges()
 		Model->UndoAction();
 
 	QCOMPARE(lcGetStepsLines(Model), Lines);
+}
+
+// How the lines between the pieces were saved before ROTSTEP was read, for files without it and pieces without groups.
+static QByteArray lcGetReferenceLines(const lcModel* Model, lcStep FileLastStep, lcStep FileEmptySteps, lcStep LastStep, bool SelectedOnly)
+{
+	const QStringList& Lines = Model->GetFileLines();
+	QByteArray Text;
+	QTextStream Stream(&Text, QIODevice::WriteOnly);
+	lcStep Step = 1;
+	int CurrentLine = 0;
+	int AddedSteps = 0;
+	bool SavedStep = false;
+
+	const auto IsStep = [](const QString& Line)
+	{
+		return Line.simplified() == QLatin1String("0 STEP");
+	};
+
+	for (const std::unique_ptr<lcPiece>& Piece : Model->GetPieces())
+	{
+		if (SelectedOnly && !Piece->IsSelected())
+			continue;
+
+		while (Piece->GetFileLine() > CurrentLine && CurrentLine < Lines.size())
+		{
+			bool Skip = false;
+
+			if (IsStep(Lines[CurrentLine]))
+			{
+				if (Piece->GetStepShow() > Step)
+				{
+					if (LastStep && Step >= LastStep)
+					{
+						SavedStep = true;
+						break;
+					}
+
+					Step++;
+				}
+				else
+					Skip = true;
+			}
+
+			if (!Skip)
+			{
+				Stream << Lines[CurrentLine];
+
+				if (AddedSteps > 0)
+					AddedSteps--;
+			}
+
+			CurrentLine++;
+		}
+
+		if (SavedStep || (LastStep && Piece->GetStepShow() > LastStep))
+			break;
+
+		while (Piece->GetStepShow() > Step)
+		{
+			Stream << QLatin1String("0 STEP\r\n");
+			AddedSteps++;
+			Step++;
+		}
+
+		Piece->SaveLDraw(Stream);
+	}
+
+	const lcStep MaxStep = LastStep ? LC_STEP_MAX : Step + (Step < FileLastStep ? lcMin(FileEmptySteps, static_cast<lcStep>(1)) : FileEmptySteps);
+
+	while (!SavedStep && CurrentLine < Lines.size())
+	{
+		bool Skip = false;
+
+		if (IsStep(Lines[CurrentLine]))
+		{
+			if (AddedSteps-- > 0 || Step >= MaxStep)
+				Skip = true;
+			else
+			{
+				if (LastStep && Step >= LastStep)
+					break;
+
+				Step++;
+			}
+		}
+
+		if (!Skip)
+			Stream << Lines[CurrentLine];
+
+		CurrentLine++;
+	}
+
+	Stream.flush();
+
+	return Text;
+}
+
+// A random change of the steps or the pieces, which have colors up to a number. Can also be undo or redo.
+static void lcChangeSteps(lcModel* Model, std::mt19937& Generator, unsigned int ColorCount)
+{
+	const auto Random = [&Generator](unsigned int Count) { return static_cast<quint32>(Generator() % Count); };
+	std::vector<lcPiece*> Pieces;
+
+	for (const std::unique_ptr<lcPiece>& Piece : Model->GetPieces())
+		if (!Random(3))
+			Pieces.push_back(Piece.get());
+
+	switch (Random(9))
+	{
+	case 0:
+		if (Model->GetLastStep() < 20)
+			Model->InsertStepAction(Random(8) + 1);
+		break;
+
+	case 1:
+		Model->RemoveStepAction(Random(8) + 1);
+		break;
+
+	case 2:
+	case 3:
+		lcSelectSteps(Model, { Random(ColorCount) + 1, Random(ColorCount) + 1 });
+		Model->SetSelectedPiecesStepShow(Random(8) + 1);
+		break;
+
+	case 4:
+	{
+		std::vector<std::pair<lcPiece*, lcStep>> PieceSteps;
+
+		for (const std::unique_ptr<lcPiece>& Piece : Model->GetPieces())
+			PieceSteps.emplace_back(Piece.get(), Random(3) ? Piece->GetStepShow() : Random(8) + 1);
+
+		Model->SetPieceSteps(PieceSteps);
+		break;
+	}
+
+	case 5:
+	{
+		std::vector<lcPieceEdit> Edits;
+
+		for (lcPiece* Piece : Pieces)
+		{
+			lcPieceEdit Edit;
+			Edit.Type = Random(8) ? lcPieceEditType::SetStep : lcPieceEditType::Remove;
+			Edit.Pieces = { Piece };
+			Edit.Step = Random(8) + 1;
+			Edits.push_back(Edit);
+		}
+
+		if (!Edits.empty())
+			Model->EditPieces(Edits, "Edit", nullptr);
+		break;
+	}
+
+	case 6:
+		lcSelectSteps(Model, { Random(ColorCount) + 1 });
+
+		if (Model->AnyPiecesSelected())
+			Model->DuplicateSelectedPieces();
+		break;
+
+	case 7:
+		for (quint32 Count = Random(6); Count && Model->CanRedo(); Count--)
+			Model->RedoAction();
+		break;
+
+	default:
+		for (quint32 Count = Random(6); Count && Model->CanUndo(); Count--)
+			Model->UndoAction();
+		break;
+	}
+}
+
+// Files without rotations are saved like in the versions that didn't read them.
+void lcStepsTests::StepsSaveReference()
+{
+	constexpr unsigned int PieceCount = 7;
+	std::mt19937 Generator(2);
+	const auto Random = [&Generator](unsigned int Count) { return static_cast<unsigned int>(Generator() % Count); };
+
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load("0 FILE main.ldr\n0 main\n" + lcStepsLine(1)));
+
+	for (int FileIndex = 0; FileIndex < 60; FileIndex++)
+	{
+		QByteArray Lines;
+
+		for (unsigned int Color = 1; Color <= PieceCount + 1; Color++)
+		{
+			for (unsigned int Count = Random(4); Count; Count--)
+				Lines += Random(3) ? QByteArray("0 STEP\r\n") : "0 // " + QByteArray::number(Random(1000)) + "\r\n";
+
+			if (Color <= PieceCount)
+				Lines += lcStepsLine(static_cast<int>(Color));
+		}
+
+		MCP_VERIFY(Test.Call("put_model", { { "name", "main.ldr" }, { "ldraw", QString::fromLatin1("0 main\r\n0 Author: \r\n" + Lines) }, { "replace", true } }));
+
+		lcModel* const Model = Test.GetModel();
+		const lcStep FileLastStep = Model->GetPieces().back()->GetStepShow();
+		const lcStep FileEmptySteps = static_cast<lcStep>(Lines.count("0 STEP")) + 1 - FileLastStep;
+		QCOMPARE(lcGetStepsLines(Model), Lines);
+
+		for (int ChangeIndex = 0; ChangeIndex < 20; ChangeIndex++)
+		{
+			lcChangeSteps(Model, Generator, PieceCount);
+
+			for (lcStep LastStep = 0; LastStep < 4; LastStep++)
+				QCOMPARE(lcGetStepsLines(Model, LastStep), lcGetReferenceLines(Model, FileLastStep, FileEmptySteps, LastStep, false));
+
+			QCOMPARE(lcGetStepsLines(Model, 0, true), lcGetReferenceLines(Model, FileLastStep, FileEmptySteps, 0, true));
+		}
+	}
 }
 
 // A piece in each of the steps 1 to 4, and a piece, camera and light with keys.

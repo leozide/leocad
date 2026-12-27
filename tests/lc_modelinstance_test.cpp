@@ -224,6 +224,7 @@ private slots:
 private:
 	static QByteArray CreateAddonArchive(const QByteArray& Name, const QByteArray& Data, quint32 Mode, quint32 DeclaredSize, bool BadCrc, bool Deflated);
 	static QByteArray CreateArchive(const std::map<QByteArray, QByteArray>& Files);
+	static void SetLogicalViewSize(lcView* View, int Width, int Height);
 	void SeparateRotations(lcMainWindow* Window, lcModel* Model);
 	void CameraContexts(lcMainWindow* Window, lcView* View, lcModel* Main, lcModel* A, lcModel* B);
 };
@@ -1569,6 +1570,13 @@ void lcModelInstanceTests::AxleConnectionPlacementThroughBore()
 	View->StopTracking(false);
 }
 
+void lcModelInstanceTests::SetLogicalViewSize(lcView* View, int Width, int Height)
+{
+	// Match lcViewWidget::resizeGL so the drag point stays clear of the scaled move handles.
+	const float Scale = View->GetUIScale();
+	View->SetSize(qRound(Width * Scale), qRound(Height * Scale));
+}
+
 void lcModelInstanceTests::TechnicPinConnectionPlacementThroughBore()
 {
 	struct ScopedLibrary
@@ -1655,7 +1663,7 @@ void lcModelInstanceTests::TechnicPinConnectionPlacementThroughBore()
 	Window.CreateWidgets();
 	Window.SetCurrentModelTab(Model, false);
 	lcView* View = Window.GetActiveView();
-	View->SetSize(1200, 900);
+	SetLogicalViewSize(View, 1200, 900);
 	lcCamera Camera(true);
 	Camera.SetProjection(lcCameraProjection::Orthographic);
 	const lcVector3 Bore(20, 0, 50);
@@ -1715,6 +1723,7 @@ void lcModelInstanceTests::TechnicPinConnectionPlacementThroughBore()
 	View->OnMouseMove();
 	View->OnLeftButtonDown();
 	QVERIFY(View->IsTracking());
+	QVERIFY(View->ShouldDrawInsertPreview());
 	PointAt(Bore);
 	View->OnMouseMove();
 	// Dragging from the axle half gives that end priority.
@@ -1946,7 +1955,7 @@ void lcModelInstanceTests::StudDragAcceptance()
 	Window.CreateWidgets();
 	Window.SetCurrentModelTab(Model, false);
 	lcView* View = Window.GetActiveView();
-	View->SetSize(1200, 600);
+	SetLogicalViewSize(View, 1200, 600);
 	lcCamera Camera(true);
 	Camera.SetViewpoint(lcVector3(-40, 0, 420), lcVector3(-40, 0, 0), lcVector3(0, 1, 0));
 	Camera.SetProjection(lcCameraProjection::Orthographic);
@@ -2838,8 +2847,27 @@ void lcModelInstanceTests::SaveDialogSuffix()
 {
 	QTemporaryDir Directory;
 	QVERIFY(Directory.isValid());
-	const bool DontUseNativeDialogs = QApplication::testAttribute(Qt::AA_DontUseNativeDialogs);
+	struct RestoreDialogAttribute
+	{
+		const bool Previous = QApplication::testAttribute(Qt::AA_DontUseNativeDialogs);
+		~RestoreDialogAttribute() { QApplication::setAttribute(Qt::AA_DontUseNativeDialogs, Previous); }
+	} RestoreDialogs;
 	QApplication::setAttribute(Qt::AA_DontUseNativeDialogs, true);
+
+	// selectFile() can leave a focused filename field unchanged on macOS.
+	const auto EnterFileName = [](QFileDialog* Dialog, const QString& Name)
+	{
+		QTimer::singleShot(5000, Dialog, &QDialog::reject);
+		QLineEdit* Edit = Dialog->findChild<QLineEdit*>("fileNameEdit");
+		if (!Edit)
+		{
+			Dialog->reject();
+			return false;
+		}
+
+		Edit->setText(Name);
+		return true;
+	};
 
 	const QString Filter = QStringLiteral("Images (*.bmp *.png *.jpg);;JPEG (*.jpg);;All Files (*)");
 	for (int Case = 0; Case < 4; Case++)
@@ -2855,7 +2883,7 @@ void lcModelInstanceTests::SaveDialogSuffix()
 				QMetaObject::invokeMethod(Dialog, "filterSelected", Q_ARG(QString, QStringLiteral("JPEG (*.jpg)")));
 			}
 
-			Dialog->selectFile(Directory.filePath(Case == 1 ? QStringLiteral("model.custom") : QStringLiteral("model")));
+			QVERIFY(EnterFileName(Dialog, Case == 1 ? QStringLiteral("model.custom") : QStringLiteral("model")));
 			QMetaObject::invokeMethod(Dialog, Case == 3 ? "reject" : "accept");
 		});
 
@@ -2878,21 +2906,25 @@ void lcModelInstanceTests::SaveDialogSuffix()
 	{
 		QFileDialog* Dialog = qobject_cast<QFileDialog*>(QApplication::activeModalWidget());
 		QVERIFY(Dialog);
-		Dialog->selectFile(Directory.filePath(QStringLiteral("existing")));
-		QTimer::singleShot(0, [&]()
+		QVERIFY(EnterFileName(Dialog, QStringLiteral("existing")));
+		// accept() can process events before the overwrite prompt becomes modal.
+		QTimer AnswerPrompt;
+		connect(&AnswerPrompt, &QTimer::timeout, Dialog, [&OverwritePrompted]()
 		{
 			QMessageBox* Prompt = qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
-			OverwritePrompted = Prompt != nullptr;
 			if (Prompt)
+			{
+				OverwritePrompted = true;
 				Prompt->done(QMessageBox::No);
-			Dialog->reject();
+			}
 		});
+		AnswerPrompt.start(10);
 		QMetaObject::invokeMethod(Dialog, "accept");
+		if (Dialog->isVisible())
+			Dialog->reject();
 	});
 	QVERIFY(lcGetSaveFileName(nullptr, QStringLiteral("Save"), Directory.path(), QStringLiteral("Wavefront (*.obj);;All Files (*)"), QStringLiteral("obj")).isEmpty());
 	QVERIFY(OverwritePrompted);
-
-	QApplication::setAttribute(Qt::AA_DontUseNativeDialogs, DontUseNativeDialogs);
 }
 
 void lcModelInstanceTests::ArchiveSubpartPrecedence()

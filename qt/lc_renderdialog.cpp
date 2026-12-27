@@ -458,7 +458,7 @@ void lcRenderDialog::RenderBlender()
 	if (!Model)
 		return;
 
-	const QString ModelFileName = QFileInfo(QDir(lcGetProfileString(LC_PROFILE_PROJECTS_PATH)), QString("%1_Blender.ldr").arg(QFileInfo(Model->GetProperties().mFileName).completeBaseName())).absoluteFilePath();
+	const QString ModelFileName = GetTemporaryFileName(QString("%1_Blender.ldr").arg(QFileInfo(Model->GetProperties().mFileName).completeBaseName()));
 
 	lcResult<void> ExportResult = lcGetActiveProject()->ExportMainModel(ModelFileName);
 
@@ -553,6 +553,10 @@ void lcRenderDialog::RenderBlender()
 #else
 		const bool Started = QProcess::startDetached(BlenderPath, Arguments, mProcess->workingDirectory());
 #endif
+
+		// The program runs on without the dialog, and reads the model from the folder.
+		if (Started)
+			mTemporaryDirectory.setAutoRemove(false);
 
 		CloseProcess();
 

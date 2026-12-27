@@ -2683,8 +2683,6 @@ lcResult<void> Project::ExportMainModel(const QString& FileName)
 	if (!File.open(QIODevice::WriteOnly) || File.write(Bytes.value()) != Bytes.value().size() || !File.commit())
 		return lcUnexpected(tr("Error writing to file '%1':\n%2").arg(FileName, File.errorString()));
 
-	lcSetProfileString(LC_PROFILE_PROJECTS_PATH, QFileInfo(FileName).absolutePath());
-
 	return lcResult<void>();
 }
 

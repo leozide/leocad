@@ -258,6 +258,15 @@ struct lcRenderDialogTest
 		return FileInfo.fileName() == Name && Folder.absolutePath() == QDir(QDir::tempPath()).absolutePath() && Private ? FileName : QString();
 	}
 
+	// Blender still needs the folder with the model after the dialog that opened it is gone.
+	void RemoveOpenedModel() const
+	{
+		const QDir Folder = QFileInfo(lcGetBlenderValues(Fake.GetArguments())["model_file"].toString()).dir();
+
+		if (Folder.dirName().startsWith(QFileInfo(QTemporaryDir().path()).fileName().section('-', 0, -2)) && QFileInfo(Folder.path()).absolutePath() == QDir(QDir::tempPath()).absolutePath())
+			QDir(Folder).removeRecursively();
+	}
+
 	// Presses Render and waits until the program ends.
 	bool Render()
 	{
@@ -534,8 +543,9 @@ void lcRenderDialogTests::RenderBlenderArguments()
 	QVERIFY(Test.Fake.Write("output", "Sample 3/9\n"));
 	QVERIFY(Test.Render());
 
-	const QString ModelFile = Test.Data.filePath("car_Blender.ldr");
 	const QStringList Arguments = Test.Fake.GetArguments();
+	const QString ModelFile = Test.GetTemporaryFile(lcGetBlenderValues(Arguments)["model_file"].toString(), "car_Blender.ldr");
+	QVERIFY(!ModelFile.isEmpty());
 	const QString ImageFile = Test.GetTemporaryFile(lcGetBlenderValues(Arguments)["image_file"].toString(), "leocad-blender-render.png");
 	QVERIFY(!ImageFile.isEmpty());
 
@@ -607,13 +617,46 @@ void lcRenderDialogTests::RenderOpenInBlender()
 	QCOMPARE(Arguments.size(), 9);
 	QCOMPARE(Arguments.mid(0, 8), (QStringList{ "--window-geometry", "200", "100", "1440", "900", "--python-expr", gBlenderCode, "--" }));
 	const QJsonObject Values = lcGetBlenderValues(Arguments);
-	QCOMPARE(Values["model_file"].toString(), Test.Data.filePath("car_Blender.ldr"));
+	const QString ModelFile = Test.GetTemporaryFile(Values["model_file"].toString(), "car_Blender.ldr");
+	QVERIFY(!ModelFile.isEmpty());
 	QCOMPARE(Values["import_only"].toBool(), true);
 	QCOMPARE(Values["cli_render"].toBool(), true);
 #if QT_VERSION >= QT_VERSION_CHECK(5, 10, 0)
 	QVERIFY(Test.Fake.Read("environment").contains("LDRAW_DIRECTORY=" + QFile::encodeName(Test.Fake.Directory.path()) + "\n"));
 #endif
 	QCOMPARE(Test.Messages.Messages, QStringList());
+
+	// Blender can still be reading the model when the dialog is gone.
+	Test.Dialog.reset();
+	QVERIFY(QFileInfo::exists(ModelFile));
+	Test.RemoveOpenedModel();
+#else
+	QSKIP("The renderers are only replaced on Linux.");
+#endif
+}
+
+void lcRenderDialogTests::RenderBlenderModelFile()
+{
+#if LC_TEST_RENDER_DIALOG
+	lcBlenderTest Test;
+
+	QVERIFY(Test.Start(lcRenderDialogMode::RenderBlender, "0 FILE car.ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3005.dat\n"));
+
+	// A file of the user, that happens to have the name of the one for Blender.
+	QFile File(Test.Data.filePath("car_Blender.ldr"));
+	QVERIFY(File.open(QIODevice::WriteOnly) && File.write("mine") == 4);
+	File.close();
+
+	QVERIFY(Test.Render());
+
+	const QString ModelFile = lcGetBlenderValues(Test.Fake.GetArguments())["model_file"].toString();
+	QVERIFY(QFileInfo::exists(ModelFile));
+	QCOMPARE(lcGetProfileString(LC_PROFILE_PROJECTS_PATH), Test.Data.path());
+	QVERIFY(File.open(QIODevice::ReadOnly));
+	QCOMPARE(File.readAll(), QByteArray("mine"));
+
+	Test.Dialog.reset();
+	QVERIFY(!QFileInfo::exists(ModelFile));
 #else
 	QSKIP("The renderers are only replaced on Linux.");
 #endif
@@ -627,6 +670,7 @@ void lcRenderDialogTests::RenderOpenInBlenderMessages()
 	QVERIFY(Test.Start(lcRenderDialogMode::OpenInBlender));
 	QVERIFY(Test.Fake.Write("output", "Warning: no lights\n"));
 	Test.GetButton("Open in Blender")->click();
+	Test.RemoveOpenedModel();
 	QCOMPARE(Test.Messages.Messages, QStringList("Open in Blender encountered warnings. See Show Details..."));
 #else
 	QSKIP("The renderers are only replaced on Linux.");
@@ -671,13 +715,16 @@ void lcRenderDialogTests::RenderBlenderModelNames()
 		QVERIFY(Test.Render());
 
 	const QStringList Arguments = Test.Fake.GetArguments();
-	const QString ModelFile = Test.Data.filePath(Name + "_Blender.ldr");
+	const QString ModelFile = lcGetBlenderValues(Arguments)["model_file"].toString();
 
 	QCOMPARE(lcFindFiles(Test.Data.path(), "INJECTED"), QStringList());
 	QVERIFY(!QFileInfo::exists("INJECTED"));
 	QVERIFY(Arguments.contains(gBlenderCode));
-	QCOMPARE(lcGetBlenderValues(Arguments)["model_file"].toString(), ModelFile);
+	QVERIFY(!Test.GetTemporaryFile(ModelFile, Name + "_Blender.ldr").isEmpty());
 	QVERIFY(QFileInfo::exists(ModelFile));
+
+	if (DialogMode == lcRenderDialogMode::OpenInBlender)
+		Test.RemoveOpenedModel();
 #else
 	QSKIP("The renderers are only replaced on Linux.");
 #endif
@@ -727,7 +774,7 @@ void lcRenderDialogTests::RenderBlenderFolders()
 	QCOMPARE(lcFindFiles(Test.Fake.Directory.path(), "INJECTED"), QStringList());
 	QVERIFY(!QFileInfo::exists("INJECTED"));
 	QVERIFY(Arguments.contains(gBlenderCode));
-	QCOMPARE(Values["model_file"].toString(), Projects + "/car_Blender.ldr");
+	QVERIFY(!Test.GetTemporaryFile(Values["model_file"].toString(), "car_Blender.ldr").isEmpty());
 	QVERIFY(!Test.GetTemporaryFile(Values["image_file"].toString(), "leocad-blender-render.png").isEmpty());
 	QVERIFY(Test.Fake.Read("environment").contains("LDRAW_DIRECTORY=" + QFile::encodeName(Projects) + "\n"));
 	QCOMPARE(Test.Messages.Messages, QStringList());

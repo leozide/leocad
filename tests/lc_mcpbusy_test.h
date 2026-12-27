@@ -14,4 +14,5 @@ private slots:
 	void McpSnapshotWhileEditing();
 	void McpPropertyEditHistory();
 	void McpPropertyFieldHistory();
+	void MinifigWithoutParts();
 };

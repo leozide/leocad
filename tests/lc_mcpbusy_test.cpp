@@ -2,6 +2,7 @@
 #include "lc_mcpbusy_test.h"
 #include "lc_rendertestproject.h"
 #include "lc_doublespinbox.h"
+#include "minifig.h"
 #include "lc_propertieswidget.h"
 #include <QtTest/QtTest>
 
@@ -368,4 +369,18 @@ void lcMcpBusyTests::McpPropertyFieldHistory()
 		QCOMPARE(GetX(), 0.0f);
 		QCOMPARE(Model->GetUndoDescription(), Before);
 	}
+}
+
+// The library of the tests has no parts of minifigs, the same as LeoCAD without a parts library.
+void lcMcpBusyTests::MinifigWithoutParts()
+{
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load(gMcpBusyModel));
+
+	MinifigWizard Wizard;
+	Wizard.LoadTemplate(MinifigWizard::GetDefaultTemplateName());
+	Wizard.Calculate();
+
+	for (int Type = 0; Type < LC_MFW_NUMITEMS; Type++)
+		QVERIFY(!Wizard.mSettings[Type].empty());
 }

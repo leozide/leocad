@@ -122,6 +122,10 @@ to the file in `LEOCAD_TEST_BRICKLINK_RESULTS`, to compare them with the ones of
 parts library in `LEOCAD_TEST_LIBRARY`, and writes what it found to the log.
 `KeywordsLibrary` counts the parts of the same library that have numbers of other catalogs.
 
+`lc_renderdialog_test.cpp` tests how the render dialogs start POV-Ray and Blender and what they do with the result. Neither has to be
+installed: the tests write a shell script that is started instead and remembers its arguments. They only run on Linux, and don't
+show how a real renderer reads the arguments.
+
 `lc_pieceorder_test.cpp` is also part of the model instance integration test. It pins
 the order of the pieces in a model, in the timeline and in saved files after every
 operation that adds, moves or removes pieces, with undo and redo, and compares 6,000

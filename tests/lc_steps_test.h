@@ -1,9 +1,9 @@
 #pragma once
 
-#include "lc_exchange_test.h"
+#include "lc_renderdialog_test.h"
 
 // Integration tests for the building steps of a model and what is saved for them, run by the model instance test executable.
-class lcStepsTests : public lcExchangeTests
+class lcStepsTests : public lcRenderDialogTests
 {
 	Q_OBJECT
 

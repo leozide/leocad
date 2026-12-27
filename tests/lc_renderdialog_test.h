@@ -1,0 +1,22 @@
+#pragma once
+
+#include "lc_exchange_test.h"
+
+// Integration tests for the dialogs that start POV-Ray and Blender, run by the model instance test executable.
+class lcRenderDialogTests : public lcExchangeTests
+{
+	Q_OBJECT
+
+private slots:
+	void RenderPovArguments_data();
+	void RenderPovArguments();
+	void RenderPovLibraries();
+	void RenderPovFailure_data();
+	void RenderPovFailure();
+	void RenderPovMissing();
+	void RenderCancel();
+	void RenderBlenderArguments_data();
+	void RenderBlenderArguments();
+	void RenderBlenderFailure();
+	void RenderOpenInBlender();
+};

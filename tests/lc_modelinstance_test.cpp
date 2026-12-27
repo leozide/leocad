@@ -152,6 +152,9 @@ private slots:
 	void MeshCacheBackgroundWrite();
 	void MeshSectionCountOverflow();
 	void EmbeddedDataAfterLastPieceDeletion();
+	void AssetSourcePathsStayInMemory();
+	void ModelTerminatorsAndClipboardIdentity();
+	void MergeAfterFinalNoFile();
 	void AxisAlignedRotations_data();
 	void AxisAlignedRotations();
 	void AxisAlignedRotationTolerance();
@@ -214,6 +217,8 @@ private slots:
 	void MoveSelectionToModelPreservesPlacement_data();
 	void MoveSelectionToModelPreservesPlacement();
 	void CompletedExportEvaluatesExternalModels();
+	void SaveAfterSubmodelDeletionAndMerge();
+	void CircularPasteLeavesProjectUnchanged();
 	void ProjectFilesCategory();
 	void ProjectFilesRecoveryAndCycles();
 	void ProjectFilePopupOwnership();
@@ -3850,6 +3855,246 @@ void lcModelInstanceTests::EmbeddedDataAfterLastPieceDeletion()
 	QCOMPARE(Reloaded.GetEmbeddedData().front()->RawBlock, DataBlock);
 }
 
+void lcModelInstanceTests::AssetSourcePathsStayInMemory()
+{
+	QTemporaryDir Original, Destination;
+	QVERIFY(Original.isValid());
+	QVERIFY(Destination.isValid());
+	const QByteArray Fixture =
+		"0 FILE main.ldr\r\n0 Main\r\n0 NOFILE\r\n"
+		"0 !DATA unused.bin\r\n0 !: YQ==\r\n";
+	QFile Input(Original.filePath("main.mpd"));
+	QVERIFY(Input.open(QIODevice::WriteOnly));
+	QCOMPARE(Input.write(Fixture), qint64(Fixture.size()));
+	Input.close();
+
+	Project Document;
+	QVERIFY(Document.Load(Input.fileName()));
+	lcModel* Main = Document.GetMainModel();
+	QVERIFY(Main->GetAssetSourceState().Directories.empty());
+	QVERIFY(Main->GetAssetSourceState().PreferCurrentDirectory);
+	QFile Saved(Destination.filePath("copy.mpd"));
+	QVERIFY(Document.Save(Saved.fileName()));
+	QVERIFY(Saved.open(QIODevice::ReadOnly));
+	QCOMPARE(Saved.readAll(), Fixture);
+	Saved.close();
+	const std::vector<QString> SaveAsOrder{ Destination.path(), Original.path() };
+	QVERIFY(Main->GetAssetSearchDirectories() == SaveAsOrder);
+
+	Project Reloaded;
+	QVERIFY(Reloaded.Load(Saved.fileName()));
+	QVERIFY(Reloaded.GetMainModel()->GetAssetSourceState().Directories.empty());
+
+	QFile ChildFile(Original.filePath("child.ldr"));
+	QVERIFY(ChildFile.open(QIODevice::WriteOnly));
+	ChildFile.write("0 Child\n");
+	ChildFile.close();
+	Project Source;
+	QVERIFY(Source.Load(ChildFile.fileName()));
+	QVERIFY(Document.Merge({ &Source }));
+	lcModel* Child = Document.GetModel("child.ldr");
+	QVERIFY(Child);
+	const std::vector<QString> MergeOrder{ Original.path(), Destination.path() };
+	QVERIFY(Child->GetAssetSearchDirectories() == MergeOrder);
+	const lcResult<QByteArray> Clipboard = Document.SerializeModel(Child, true, 0, lcModelSaveMode::Document);
+	QVERIFY(Clipboard);
+	QVERIFY(!Clipboard.value().contains("MODEL ASSET_SOURCE"));
+	QVERIFY(Document.Save(Saved.fileName()));
+	QVERIFY(Saved.open(QIODevice::ReadOnly));
+	QVERIFY(!Saved.readAll().contains("MODEL ASSET_SOURCE"));
+}
+
+void lcModelInstanceTests::ModelTerminatorsAndClipboardIdentity()
+{
+	QTemporaryDir Directory;
+	QVERIFY(Directory.isValid());
+	const QByteArray Main =
+		"0 FILE main.ldr\n0 Main\n"
+		"1 16 0 0 0 1 0 0 0 1 0 0 0 1 child.ldr\n";
+	const QByteArray Child = "0 FILE child.ldr\n0 Child";
+	const QByteArray Fixture = Main + Child;
+	const QByteArray Expected = Main + "0 NOFILE\n" + Child + "\n0 NOFILE\n";
+	QFile File(Directory.filePath("model.mpd"));
+	QVERIFY(File.open(QIODevice::WriteOnly));
+	QCOMPARE(File.write(Fixture), qint64(Fixture.size()));
+	File.close();
+
+	Project Document;
+	QVERIFY(Document.Load(File.fileName()));
+	QVERIFY(Document.Save(File.fileName()));
+	QVERIFY(File.open(QIODevice::ReadOnly));
+	QCOMPARE(File.readAll(), Expected);
+	File.close();
+
+	Project Other;
+	QVERIFY(Other.Load(File.fileName()));
+	QByteArray RoundTrip;
+	QTextStream Stream(&RoundTrip, QIODevice::WriteOnly);
+	QVERIFY(Other.Save(Stream));
+	QCOMPARE(RoundTrip, Expected);
+
+	lcModel* Root = Document.GetMainModel();
+	const lcResult<QByteArray> Export = Document.SerializeModel(Root, false, 0, lcModelSaveMode::CompletedModel);
+	QVERIFY(Export);
+	QCOMPARE(int(Export.value().count("0 NOFILE")), 2);
+	QCOMPARE(Root->GetPieces().size(), size_t(1));
+	Root->GetPieces().front()->SetSelected(true);
+	const lcResult<QByteArray> Selection = Document.SerializeModel(Root, true, 0, lcModelSaveMode::Document);
+	QVERIFY(Selection);
+	QVERIFY(Selection.value().startsWith("0 FILE main.ldr\n"));
+	QCOMPARE(int(Selection.value().count("0 NOFILE")), 2);
+	QVERIFY(!Selection.value().contains("CLIPBOARD"));
+	QVERIFY(!Selection.value().contains(Document.GetClipboardIdentity().toString().toUtf8()));
+
+	const lcClipboardData Copy{ Selection.value(), Document.GetClipboardIdentity() };
+	const std::unique_ptr<QMimeData> MimeData(Copy.ToMimeData());
+	QCOMPARE(MimeData->data("application/vnd.leocad-clipboard"), Selection.value());
+	const lcClipboardData Clipboard = lcClipboardData::FromMimeData(MimeData.get());
+	QCOMPARE(Clipboard.ProjectId, Document.GetClipboardIdentity());
+	QCOMPARE(Clipboard.Data, Selection.value());
+
+	for (Project* Target : { &Document, &Other })
+	{
+		const lcResult<lcModel*> Imported = Target->ImportClipboard(Clipboard, *Target->GetMainModel());
+		QVERIFY(Imported);
+		const std::unique_ptr<lcModel> Wrapper(Imported.value());
+		QVERIFY(Wrapper);
+		QCOMPARE(Wrapper->GetPieces().size(), size_t(1));
+		const lcModel* ImportedChild = Wrapper->GetPieces().front()->mPieceData->GetModel();
+		QVERIFY(ImportedChild);
+		QCOMPARE(ImportedChild == Target->GetModel("child.ldr"), Target == &Document);
+		QCOMPARE(Target->GetModels().size(), Target == &Document ? size_t(2) : size_t(3));
+	}
+
+	MimeData->removeFormat("application/vnd.leocad-clipboard-project");
+	QVERIFY(lcClipboardData::FromMimeData(MimeData.get()).ProjectId.isNull());
+
+	Project Plain;
+	const lcResult<QByteArray> Single = Plain.SerializeModel(Plain.GetMainModel(), false, 0, lcModelSaveMode::Document);
+	QVERIFY(Single);
+	QVERIFY(!Single.value().contains("0 FILE "));
+	QVERIFY(!Single.value().contains("0 NOFILE"));
+}
+
+void lcModelInstanceTests::MergeAfterFinalNoFile()
+{
+	QTemporaryDir Directory;
+	QVERIFY(Directory.isValid());
+	const QByteArray First = "0 FILE first.ldr\n0 First\n0 NOFILE";
+	const QByteArray Second = "0 Incoming preamble\n0 FILE second.ldr\n0 Second\n0 NOFILE";
+	QFile File(Directory.filePath("first.mpd"));
+	QVERIFY(File.open(QIODevice::WriteOnly));
+	QCOMPARE(File.write(First), qint64(First.size()));
+	File.close();
+	Project Document;
+	QVERIFY(Document.Load(File.fileName()));
+
+	File.setFileName(Directory.filePath("second.mpd"));
+	QVERIFY(File.open(QIODevice::WriteOnly));
+	QCOMPARE(File.write(Second), qint64(Second.size()));
+	File.close();
+	Project Source;
+	QVERIFY(Source.Load(File.fileName()));
+	QVERIFY(Document.Merge({ &Source }));
+	QByteArray Saved;
+	QTextStream Stream(&Saved, QIODevice::WriteOnly);
+	QVERIFY(Document.Save(Stream));
+	QCOMPARE(Saved, First + "\r\n" + Second);
+}
+
+void lcModelInstanceTests::SaveAfterSubmodelDeletionAndMerge()
+{
+	QTemporaryDir Directory;
+	QVERIFY(Directory.isValid());
+	QFile Host(Directory.filePath("host.mpd"));
+	QFile Incoming(Directory.filePath("incoming.mpd"));
+	QVERIFY(Host.open(QIODevice::WriteOnly));
+	QVERIFY(Incoming.open(QIODevice::WriteOnly));
+	Host.write("0 FILE main.ldr\n0 Main\n");
+
+	// Exercise allocator reuse between deleting the old models and loading replacements.
+	for (int Index = 0; Index < 32; Index++)
+	{
+		Host.write("0 FILE old" + QByteArray::number(Index) + ".ldr\n0 Old\n");
+		Incoming.write("0 FILE new" + QByteArray::number(Index) + ".ldr\n0 New\n");
+	}
+	Host.close();
+	Incoming.close();
+
+	Project Document;
+	const QScopedValueRollback<Project*> RestoreProject(gApplication->mProject, &Document);
+	const QScopedValueRollback<lcMainWindow*> RestoreWindow(gMainWindow);
+	QVERIFY(Document.Load(Host.fileName()));
+	QCOMPARE(Document.GetModels().size(), size_t(33));
+	lcMainWindow Window;
+	Window.CreateWidgets();
+	Window.SetCurrentModelTab(Document.GetMainModel(), false);
+	QTimer::singleShot(0, []()
+	{
+		QDialog* Dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+		QVERIFY(Dialog);
+		QListWidget* List = Dialog->findChild<QListWidget*>("ModelList");
+		if (!List)
+		{
+			Dialog->reject();
+			QFAIL("Missing submodel list");
+		}
+		while (List->count() > 1)
+			delete List->takeItem(1);
+		Dialog->accept();
+	});
+	Document.ShowModelListDialog();
+	QCOMPARE(Document.GetModels().size(), size_t(1));
+
+	Project Source;
+	QVERIFY(Source.Load(Incoming.fileName()));
+	QVERIFY(Document.Merge({ &Source }));
+	QVERIFY(Document.Save(Host.fileName()));
+	Project Reloaded;
+	QVERIFY(Reloaded.Load(Host.fileName()));
+	QCOMPARE(Reloaded.GetModels().size(), size_t(33));
+	QCOMPARE(Reloaded.GetMainModel()->GetFileName(), QString("main.ldr"));
+	for (int Index = 0; Index < 32; Index++)
+		QCOMPARE(Reloaded.GetModels()[Index + 1]->GetFileName(), QString("new%1.ldr").arg(Index));
+}
+
+void lcModelInstanceTests::CircularPasteLeavesProjectUnchanged()
+{
+	QTemporaryDir Directory;
+	QVERIFY(Directory.isValid());
+	QFile File(Directory.filePath("host.mpd"));
+	QVERIFY(File.open(QIODevice::WriteOnly));
+	const QByteArray Original("0 FILE host.ldr\n0 Host\n0 NOFILE\n0 FILE child.ldr\n0 Child\n0 NOFILE\n");
+	QCOMPARE(File.write(Original), qint64(Original.size()));
+	File.close();
+
+	Project Document;
+	const QScopedValueRollback<Project*> RestoreProject(gApplication->mProject, &Document);
+	const QScopedValueRollback<lcClipboardData> RestoreClipboard(gApplication->mClipboard, lcClipboardData());
+	QVERIFY(Document.Load(File.fileName()));
+	lcModel* Child = Document.GetModel("child.ldr");
+	QVERIFY(Child);
+	QVERIFY(!Document.IsModified());
+	gApplication->mClipboard.Data =
+		"0 FILE wrapper.ldr\n0 Wrapper\n"
+		"1 16 0 0 0 1 0 0 0 1 0 0 0 1 other.ldr\n"
+		"1 16 0 0 0 1 0 0 0 1 0 0 0 1 child.ldr\n"
+		"0 FILE other.ldr\n0 Other\n"
+		"0 !DATA unused.png\n0 !: YWJj\n";
+
+	const lcResult<void> Result = Child->Paste(false);
+	QVERIFY(!Result);
+	QVERIFY(Result.error().contains("circular"));
+	QVERIFY(!Document.IsModified());
+	QCOMPARE(Document.GetModels().size(), size_t(2));
+	QVERIFY(Document.GetEmbeddedData().empty());
+	QVERIFY(Child->GetPieces().empty());
+	QByteArray Saved;
+	QTextStream Stream(&Saved, QIODevice::WriteOnly);
+	QVERIFY(Document.Save(Stream));
+	QCOMPARE(Saved, Original);
+}
+
 void lcModelInstanceTests::ProjectFilesCategory()
 {
 	QTemporaryDir Directory;
@@ -4746,6 +4991,7 @@ void lcModelInstanceTests::DocumentSaveUsesFinalKeyedPose()
 	const QByteArray Fixture =
 		"0 FILE main.ldr\n"
 		"1 16 0 0 0 1 0 0 0 1 0 0 0 1 child.ldr\n"
+		"0 NOFILE\n"
 		"0 FILE child.ldr\n"
 		"0 !LEOCAD PIECE POSITION_KEY 1 10.25 0 0\n"
 		"0 !LEOCAD PIECE POSITION_KEY 3 20 30 40\n"
@@ -4764,7 +5010,8 @@ void lcModelInstanceTests::DocumentSaveUsesFinalKeyedPose()
 		"0 !LEOCAD CAMERA NAME Animated camera\n"
 		"0 !LEOCAD LIGHT POSITION_KEY 1 0 0 100\n"
 		"0 !LEOCAD LIGHT POSITION_KEY 3 100 0 100\n"
-		"0 !LEOCAD LIGHT TYPE POINT NAME Animated light\n";
+		"0 !LEOCAD LIGHT TYPE POINT NAME Animated light\n"
+		"0 NOFILE\n";
 	QCOMPARE(File.write(Fixture), qint64(Fixture.size()));
 	File.close();
 

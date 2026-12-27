@@ -354,19 +354,34 @@ void lcApplication::SetProject(Project* Project)
 	}
 }
 
-void lcApplication::SetClipboard(const QByteArray& Clipboard)
-{
-	mClipboard = Clipboard;
-	gMainWindow->UpdatePaste(!mClipboard.isEmpty());
-}
-
-void lcApplication::ExportClipboard(const QByteArray& Clipboard)
+QMimeData* lcClipboardData::ToMimeData() const
 {
 	QMimeData* MimeData = new QMimeData();
+	MimeData->setData(ClipboardFormat, Data);
 
-	MimeData->setData("application/vnd.leocad-clipboard", Clipboard);
-	QApplication::clipboard()->setMimeData(MimeData);
+	if (!ProjectId.isNull())
+		MimeData->setData(ClipboardProjectFormat, ProjectId.toRfc4122());
 
+	return MimeData;
+}
+
+lcClipboardData lcClipboardData::FromMimeData(const QMimeData* MimeData)
+{
+	if (!MimeData || !MimeData->hasFormat(ClipboardFormat))
+		return lcClipboardData();
+
+	return lcClipboardData{ MimeData->data(ClipboardFormat), QUuid::fromRfc4122(MimeData->data(ClipboardProjectFormat)) };
+}
+
+void lcApplication::SetClipboard(const lcClipboardData& Clipboard)
+{
+	mClipboard = Clipboard;
+	gMainWindow->UpdatePaste(!mClipboard.Data.isEmpty());
+}
+
+void lcApplication::ExportClipboard(const lcClipboardData& Clipboard)
+{
+	QApplication::clipboard()->setMimeData(Clipboard.ToMimeData());
 	SetClipboard(Clipboard);
 }
 

@@ -590,12 +590,6 @@ void lcModel::SaveLDraw(QTextStream& Stream, bool SelectedOnly, lcStep LastStep,
 
 	mProperties.SaveLDraw(Stream);
 
-	for (const QString& Directory : mAssetSourceDirectories)
-		Stream << QLatin1String("0 !LEOCAD MODEL ASSET_SOURCE ") << QString::fromLatin1(Directory.toUtf8().toBase64()) << LineEnding;
-
-	if (!mAssetSourceDirectories.empty() && !mPreferCurrentAssetDirectory)
-		Stream << QLatin1String("0 !LEOCAD MODEL ASSET_SOURCE_PRIORITY SOURCE") << LineEnding;
-
 	std::vector<lcGroup*> CurrentGroups;
 	lcStep Step = 1;
 	int CurrentLine = 0;
@@ -866,33 +860,7 @@ void lcModel::LoadLDraw(QIODevice& Device, Project* Project)
 			LineStream >> Token;
 
 			if (Token == QLatin1String("MODEL"))
-			{
-				LineStream >> Token;
-
-				if (Token == QLatin1String("ASSET_SOURCE"))
-				{
-					const QString Directory = QString::fromUtf8(QByteArray::fromBase64(LineStream.readAll().trimmed().toLatin1()));
-
-					if (QDir::isAbsolutePath(Directory))
-					{
-						const QString CleanDirectory = QDir::cleanPath(Directory);
-
-						if (std::find(mAssetSourceDirectories.begin(), mAssetSourceDirectories.end(), CleanDirectory) == mAssetSourceDirectories.end())
-							mAssetSourceDirectories.push_back(CleanDirectory);
-					}
-				}
-				else if (Token == QLatin1String("ASSET_SOURCE_PRIORITY"))
-				{
-					LineStream >> Token;
-					mPreferCurrentAssetDirectory = Token != QLatin1String("SOURCE");
-				}
-				else
-				{
-					QString PropertiesLine = Token + LineStream.readAll();
-					QTextStream PropertiesStream(&PropertiesLine, QIODevice::ReadOnly);
-					mProperties.ParseLDrawLine(PropertiesStream);
-				}
-			}
+				mProperties.ParseLDrawLine(LineStream);
 			else if (Token == QLatin1String("PIECE"))
 			{
 				if (!Piece)
@@ -1217,14 +1185,14 @@ lcResult<void> lcModel::Copy()
 		if (!File)
 			return lcUnexpected(File.error());
 
-		gApplication->ExportClipboard(File.value());
+		gApplication->ExportClipboard(lcClipboardData{ File.value(), mProject->GetClipboardIdentity() });
 	}
 	else
 	{
 		QByteArray File;
 		QTextStream Stream(&File, QIODevice::WriteOnly);
 		SaveLDraw(Stream, true, 0, lcModelSaveMode::Document);
-		gApplication->ExportClipboard(File);
+		gApplication->ExportClipboard(lcClipboardData{ File, QUuid() });
 	}
 
 	return lcResult<void>();
@@ -1232,10 +1200,10 @@ lcResult<void> lcModel::Copy()
 
 lcResult<void> lcModel::Paste(bool PasteToCurrentStep)
 {
-	if (gApplication->mClipboard.isEmpty())
+	if (gApplication->mClipboard.Data.isEmpty())
 		return lcResult<void>();
 
-	const lcResult<lcModel*> Imported = lcGetActiveProject()->ImportClipboard(gApplication->mClipboard);
+	const lcResult<lcModel*> Imported = lcGetActiveProject()->ImportClipboard(gApplication->mClipboard, *this);
 
 	if (!Imported)
 		return lcUnexpected(Imported.error());
@@ -1248,10 +1216,6 @@ lcResult<void> lcModel::Paste(bool PasteToCurrentStep)
 	const std::vector<std::unique_ptr<lcPiece>>& PastedPieces = Model->mPieces;
 	std::vector<lcObject*> SelectedObjects;
 	SelectedObjects.reserve(PastedPieces.size());
-
-	for (const std::unique_ptr<lcPiece>& Piece : PastedPieces)
-		if (Piece->mPieceData && Piece->mPieceData->IncludesModel(this))
-			return lcUnexpected(tr("Pasting these pieces would create a circular model reference."));
 
 	for (const std::unique_ptr<lcPiece>& Piece : PastedPieces)
 	{
@@ -6320,7 +6284,7 @@ void lcModel::UpdateInterface()
 
 	gMainWindow->UpdateTimeline(true, false);
 	gMainWindow->UpdateUndoRedo(!mUndoHistory.empty() ? mUndoHistory[0]->Description : nullptr, !mRedoHistory.empty() ? mRedoHistory[0]->Description : nullptr);
-	gMainWindow->UpdatePaste(!gApplication->mClipboard.isEmpty());
+	gMainWindow->UpdatePaste(!gApplication->mClipboard.Data.isEmpty());
 	gMainWindow->UpdateCategories();
 	gMainWindow->UpdateTitle();
 	gMainWindow->SetTool(gMainWindow->GetTool());

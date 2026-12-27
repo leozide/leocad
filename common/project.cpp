@@ -536,6 +536,7 @@ void Project::ShowModelListDialog()
 				Buffer.open(QIODevice::ReadOnly);
 
 				Model->LoadLDraw(Buffer, this);
+				Model->RestoreAssetSourceState(Source->GetAssetSourceState());
 				Model->SetFileName(Entry.Name);
 			}
 
@@ -566,7 +567,15 @@ void Project::ShowModelListDialog()
 		if (std::find(NewModels.begin(), NewModels.end(), Model) != NewModels.end())
 			Model.release();
 		else
+		{
+			// Drop all layout entries before another model can reuse this address.
+			mDocumentBlocks.erase(std::remove_if(mDocumentBlocks.begin(), mDocumentBlocks.end(), [&Model](const DocumentBlock& Block)
+			{
+				return Block.Model == Model.get();
+			}), mDocumentBlocks.end());
+
 			mModified = true;
+		}
 	}
 
 	mModels = std::move(NewModels);
@@ -784,8 +793,6 @@ void Project::LoadLDrawDocument(const QByteArray& FileData, const Project* Refer
 	struct ModelBlock
 	{
 		QString FileName;
-		qint64 Begin;
-		qint64 End;
 		size_t LayoutIndex;
 	};
 
@@ -804,14 +811,14 @@ void Project::LoadLDrawDocument(const QByteArray& FileData, const Project* Refer
 
 		if (Type == BlockType::Model)
 		{
-			ModelBlocks.push_back({ ModelName, BlockBegin, End, mDocumentBlocks.size() });
+			ModelBlocks.push_back({ ModelName, mDocumentBlocks.size() });
 			Block.ExplicitModel = true;
 			Block.OriginalName = ModelName;
 		}
 		else if (Type == BlockType::ImplicitModel && KeepImplicit && HasImplicitContent)
 		{
 			const QString Name = QFileInfo(mFileName).fileName();
-			ModelBlocks.push_back({ Name, BlockBegin, End, mDocumentBlocks.size() });
+			ModelBlocks.push_back({ Name, mDocumentBlocks.size() });
 			Block.OriginalName = Name;
 		}
 		else if (Type == BlockType::Data)
@@ -865,8 +872,16 @@ void Project::LoadLDrawDocument(const QByteArray& FileData, const Project* Refer
 		else if (LineType == QLatin1String("0") && Meta == QLatin1String("NOFILE"))
 		{
 			FinishBlock(Pos, true);
+			// Keep the terminator with its model when models are reordered or deleted.
+			if (Type == BlockType::Model || (Type == BlockType::ImplicitModel && HasImplicitContent))
+			{
+				mDocumentBlocks.back().Terminator = OriginalLine;
+				BlockBegin = Buffer.pos();
+			}
+			else
+				BlockBegin = Pos;
+
 			Type = BlockType::Ignore;
-			BlockBegin = Pos;
 		}
 		else if (Type == BlockType::Data)
 		{
@@ -895,7 +910,7 @@ void Project::LoadLDrawDocument(const QByteArray& FileData, const Project* Refer
 
 	// Preserve the existing ability to open an empty ordinary LDraw document.
 	if (ModelBlocks.empty() && mEmbeddedData.empty())
-		ModelBlocks.push_back({ QFileInfo(mFileName).fileName(), 0, 0, 0 });
+		ModelBlocks.push_back({ QFileInfo(mFileName).fileName(), 0 });
 
 	std::vector<std::pair<const ModelBlock*, lcModel*>> Models;
 
@@ -944,7 +959,7 @@ void Project::LoadLDrawDocument(const QByteArray& FileData, const Project* Refer
 	for (const std::pair<const ModelBlock*, lcModel*>& Entry : Models)
 	{
 		QBuffer ModelBuffer;
-		ModelBuffer.setData(FileData.mid(Entry.first->Begin, Entry.first->End - Entry.first->Begin));
+		ModelBuffer.setData(mDocumentBlocks[Entry.first->LayoutIndex].Raw);
 		ModelBuffer.open(QIODevice::ReadOnly);
 		Entry.second->LoadLDraw(ModelBuffer, this);
 		Entry.second->SetSaved();
@@ -966,23 +981,38 @@ QByteArray Project::SerializeModelText(const lcModel* Model, bool SelectedOnly, 
 	return Bytes;
 }
 
+QByteArray Project::TerminateModelBlock(QByteArray Text, const DocumentBlock* Original)
+{
+	const QByteArray LineEnding = Text.contains('\n') && !Text.contains("\r\n") ? "\n" : "\r\n";
+	if (!Text.endsWith('\n') && !Text.endsWith('\r'))
+		Text += LineEnding;
+
+	if (Original && !Original->Terminator.isEmpty())
+		Text += Original->Terminator;
+	else
+		Text += "0 NOFILE" + LineEnding;
+
+	return Text;
+}
+
 QByteArray Project::SerializeStoredModel(const lcModel* Model, const QString& Name, const DocumentBlock* Original, bool NeedsHeader, bool SelectedOnly, lcStep LastStep, lcModelSaveMode SaveMode)
 {
 	const QByteArray Current = SerializeModelText(Model, SelectedOnly, LastStep, SaveMode);
 	const bool Preserve = Original && SaveMode == lcModelSaveMode::Document && !SelectedOnly && !LastStep && Current == Original->Baseline;
+	if (Preserve && Original->ExplicitModel && Original->OriginalName == Name)
+		return TerminateModelBlock(Original->Raw, Original);
+
 	QByteArray LineEnding("\r\n");
 
 	if (Original && Original->Raw.contains('\n') && !Original->Raw.contains("\r\n"))
 		LineEnding = "\n";
 
-	if (Preserve && Original->ExplicitModel && Original->OriginalName == Name)
-		return Original->Raw;
-
 	QByteArray Text;
 	const bool Explicit = Original && Original->ExplicitModel;
 	const bool Renamed = Original && Original->OriginalName != Name;
+	const bool WriteHeader = NeedsHeader || Explicit || Renamed;
 
-	if (NeedsHeader || Explicit || Renamed)
+	if (WriteHeader)
 	{
 		const int HeaderEnd = Original ? Original->Raw.indexOf('\n') : -1;
 
@@ -1014,6 +1044,9 @@ QByteArray Project::SerializeStoredModel(const lcModel* Model, const QString& Na
 
 		Text += Body;
 	}
+
+	if (WriteHeader || (Original && !Original->Terminator.isEmpty()))
+		return TerminateModelBlock(std::move(Text), Original);
 
 	return Text;
 }
@@ -1351,9 +1384,12 @@ bool Project::Save(QTextStream& Stream) const
 	};
 
 	QByteArray Output;
-	const auto Append = [&Output](const QByteArray& Bytes, bool NewBlock)
+	const auto Append = [&Output](const QByteArray& Bytes)
 	{
-		if (NewBlock && !Output.isEmpty() && !Output.endsWith('\n') && !Output.endsWith('\r'))
+		if (Bytes.isEmpty())
+			return;
+
+		if (!Output.isEmpty() && !Output.endsWith('\n') && !Output.endsWith('\r'))
 			Output += "\r\n";
 
 		Output += Bytes;
@@ -1371,7 +1407,7 @@ bool Project::Save(QTextStream& Stream) const
 			if (Block.DuplicateModel)
 			{
 				if (WrittenModels.find(Block.Model) != WrittenModels.end() && Block.Model->GetFileName().compare(Block.OriginalName, Qt::CaseInsensitive) == 0)
-					Append(Block.Raw, true);
+					Append(TerminateModelBlock(Block.Raw, &Block));
 
 				continue;
 			}
@@ -1379,16 +1415,15 @@ bool Project::Save(QTextStream& Stream) const
 			const lcModel* Model = Reordered ? mModels[NextModel++].get() : Block.Model;
 			// Without geometry, an implicit model before !DATA is read as a preamble.
 			const bool NeedsHeader = mModels.size() > 1 || (!mEmbeddedData.empty() && Model->GetPieces().empty() && !Model->HasDirectGeometry());
-			Append(SerializeStoredModel(Model, Model->GetFileName(), OriginalFor(Model), NeedsHeader, false, 0, lcModelSaveMode::Document), true);
+			Append(SerializeStoredModel(Model, Model->GetFileName(), OriginalFor(Model), NeedsHeader, false, 0, lcModelSaveMode::Document));
 			WrittenModels.insert(Model);
 		}
-		else if (Block.Data)
-		{
-			Append(Block.Raw, true);
-			WrittenData.insert(Block.Data.get());
-		}
 		else
-			Append(Block.Raw, false);
+		{
+			Append(Block.Raw);
+			if (Block.Data)
+				WrittenData.insert(Block.Data.get());
+		}
 	}
 
 	for (const std::unique_ptr<lcModel>& Model : mModels)
@@ -1396,12 +1431,12 @@ bool Project::Save(QTextStream& Stream) const
 		if (WrittenModels.find(Model.get()) != WrittenModels.end())
 			continue;
 
-		Append(SerializeStoredModel(Model.get(), Model->GetFileName(), OriginalFor(Model.get()), MPD || !mDocumentBlocks.empty(), false, 0, lcModelSaveMode::Document), true);
+		Append(SerializeStoredModel(Model.get(), Model->GetFileName(), OriginalFor(Model.get()), MPD || !mDocumentBlocks.empty(), false, 0, lcModelSaveMode::Document));
 	}
 
 	for (const std::shared_ptr<const lcEmbeddedData>& Data : mEmbeddedData)
 		if (WrittenData.find(Data.get()) == WrittenData.end())
-			Append(Data->RawBlock, true);
+			Append(Data->RawBlock);
 
 	return WriteRaw(Stream, Output);
 }
@@ -2030,28 +2065,28 @@ lcResult<QByteArray> Project::SerializeModel(const lcModel* Root, bool SelectedO
 	for (const std::shared_ptr<const lcEmbeddedData>& Data : Assets)
 		Append(Data->RawBlock);
 
-	if (SelectedOnly)
-		Output.prepend("0 !LEOCAD CLIPBOARD PROJECT " + mClipboardIdentity.toString().toUtf8() + "\r\n");
-
 	return Output;
 }
 
-lcResult<lcModel*> Project::ImportClipboard(const QByteArray& FileData)
+lcResult<lcModel*> Project::ImportClipboard(const lcClipboardData& Clipboard, const lcModel& Destination)
 {
 	Project Source(mIsPreview);
 	Source.mModels.clear();
 	lcGetPiecesLibrary()->ReleaseProjectPieceData(&Source);
 	Source.SetDeferModelMeshRequests(true);
 	Source.mFileName = mFileName;
-	const QByteArray Marker("0 !LEOCAD CLIPBOARD PROJECT ");
-	const QByteArray FirstLine = FileData.left(FileData.indexOf('\n') == -1 ? FileData.size() : FileData.indexOf('\n')).trimmed();
-	const bool SameProject = FirstLine.startsWith(Marker) && QUuid(QString::fromUtf8(FirstLine.mid(Marker.size()))) == mClipboardIdentity;
-	Source.LoadLDrawDocument(FileData, this, SameProject);
+	const bool SameProject = Clipboard.ProjectId == mClipboardIdentity;
+	Source.LoadLDrawDocument(Clipboard.Data, this, SameProject);
 
 	if (Source.mModels.empty())
 		return lcUnexpected(tr("Clipboard contains no model."));
 
 	lcModel* Root = Source.GetMainModel();
+
+	// Check the resolved references while all imported dependencies are still temporary.
+	for (const std::unique_ptr<lcPiece>& Piece : Root->GetPieces())
+		if (Piece->mPieceData && Piece->mPieceData->IncludesModel(&Destination))
+			return lcUnexpected(lcModel::tr("Pasting these pieces would create a circular model reference."));
 
 	for (const std::unique_ptr<lcModel>& Model : Source.mModels)
 		Model->QueueMeshBuild();

@@ -232,11 +232,12 @@ Model or Project even when their direct mesh fails. The shared library remains
 separate; worker primitive/part includes must not accidentally resolve through
 a project's name index.
 
-Source directories are also distinct from the project's current save filename.
-Models preserve asset search directories when moving between projects or saving
-to a new folder, so embedded geometry can still find its source textures. Save As
-uses `QSaveFile`; source state and the old filename are restored if writing or
-commit fails. After a successful folder change, local external references are
+Models keep texture search directories and their priority in memory when
+duplicated, moved between projects, or saved to a new folder. These paths
+expire when the project closes. To keep textures available after reopening,
+embed them or place them in a location the saved project can resolve.
+Save As uses `QSaveFile` and restores source state and the old filename if
+writing or commit fails. After a successful folder change, local external references are
 remapped in place against the destination folder and direct model meshes are
 invalidated/requeued. Missing replacements become failed identities and retain
 their references. Saving in the same folder skips this remapping.

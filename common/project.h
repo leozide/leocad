@@ -158,8 +158,14 @@ public:
 	lcResult<void> ExportMainModel(const QString& FileName);
 	QImage GetMainModelImage(int Width, int Height);
 	lcResult<QByteArray> SerializeModel(const lcModel* Model, bool SelectedOnly, lcStep LastStep, lcModelSaveMode SaveMode) const;
+
+	const QUuid& GetClipboardIdentity() const
+	{
+		return mClipboardIdentity;
+	}
+
 	// Caller owns the returned model; imported dependencies remain in this project.
-	lcResult<lcModel*> ImportClipboard(const QByteArray& FileData);
+	lcResult<lcModel*> ImportClipboard(const lcClipboardData& Clipboard, const lcModel& Destination);
 	lcResult<void> ExportModel(const QString& FileName, lcModel* Model) const;
 	lcResult<void> Export3DStudio(const QString& FileName);
 	lcResult<void> ExportBrickLink();
@@ -177,6 +183,7 @@ private:
 		QString FileName;
 		QString Message;
 	};
+
 	void AddLoadWarning(const LoadWarning& Warning);
 
 	struct FileState
@@ -185,16 +192,20 @@ private:
 		bool Exists = false;
 		bool Readable = false;
 	};
+
 	struct DocumentBlock
 	{
 		lcModel* Model = nullptr;
 		std::shared_ptr<const lcEmbeddedData> Data;
 		QByteArray Raw;
+		QByteArray Terminator;
 		QByteArray Baseline;
 		QString OriginalName;
 		bool ExplicitModel = false;
 		bool DuplicateModel = false;
 	};
+
+	static QByteArray TerminateModelBlock(QByteArray Text, const DocumentBlock* Original);
 	static QByteArray SerializeModelText(const lcModel* Model, bool SelectedOnly, lcStep LastStep, lcModelSaveMode SaveMode);
 	static QByteArray SerializeStoredModel(const lcModel* Model, const QString& Name, const DocumentBlock* Original, bool NeedsHeader, bool SelectedOnly, lcStep LastStep, lcModelSaveMode SaveMode);
 	static bool WriteRaw(QTextStream& Stream, const QByteArray& Bytes);

@@ -1310,14 +1310,7 @@ void lcMainWindow::ModelTabChanged(int Index)
 
 void lcMainWindow::ClipboardChanged()
 {
-	const QString MimeType = QLatin1String("application/vnd.leocad-clipboard");
-	const QMimeData* MimeData = QApplication::clipboard()->mimeData();
-	QByteArray ClipboardData;
-
-	if (MimeData && MimeData->hasFormat(MimeType))
-		ClipboardData = MimeData->data(MimeType);
-
-	gApplication->SetClipboard(ClipboardData);
+	gApplication->SetClipboard(lcClipboardData::FromMimeData(QApplication::clipboard()->mimeData()));
 }
 
 void lcMainWindow::ActionTriggered()

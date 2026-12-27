@@ -32,4 +32,8 @@ private slots:
 	void InstructionsMergedCallouts();
 	void InstructionsMirroredCallouts_data();
 	void InstructionsMirroredCallouts();
+	void InstructionsRects();
+	void InstructionsRectNumbers_data();
+	void InstructionsRectNumbers();
+	void InstructionsRectNames();
 };

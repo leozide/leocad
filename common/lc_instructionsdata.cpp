@@ -35,8 +35,47 @@ void lcInstructionsStepData::SetCallout(const QString& Model, bool Callout)
 	if (Callout && Existing == Callouts.end())
 		Callouts.append(Model);
 	else if (!Callout && Existing != Callouts.end())
+	{
+		Rects.erase(lcInstructionsElementId{ lcInstructionsElementType::Callout, *Existing });
 		Callouts.erase(Existing);
+	}
 }
+
+void lcInstructionsStepData::SetRect(const lcInstructionsElementId& Element, const std::optional<lcInstructionsRect>& Rect)
+{
+	lcInstructionsElementId Id = Element;
+
+	for (const QString& Callout : Callouts)
+		if (Id.Type == lcInstructionsElementType::Callout && Callout.compare(Id.Model, Qt::CaseInsensitive) == 0)
+			Id.Model = Callout;
+
+	if (!Rect)
+	{
+		Rects.erase(Id);
+		return;
+	}
+
+	// It can be the callout of a hidden step, that is shown with this one.
+	if (Id.Type == lcInstructionsElementType::Callout)
+		SetCallout(Id.Model, true);
+
+	// Otherwise the data isn't the same after the file is opened again.
+	const auto Round = [](float Value)
+	{
+		return lcFormatValue(Value, 4).toFloat();
+	};
+
+	Rects[Id] = lcInstructionsRect{ Round(Rect->Left), Round(Rect->Top), Round(Rect->Width), Round(Rect->Height) };
+}
+
+// The words for the elements in files, the ones with the name of a callout have it at the end of the line.
+static const std::array<std::pair<const char*, lcInstructionsElementType>, 4> gInstructionsElementNames =
+{{
+	{ "STEP_IMAGE", lcInstructionsElementType::StepImage },
+	{ "STEP_NUMBER", lcInstructionsElementType::StepNumber },
+	{ "PARTS_LIST", lcInstructionsElementType::PartsList },
+	{ "CALLOUT", lcInstructionsElementType::Callout }
+}};
 
 QString lcInstructionsSettings::GetError() const
 {
@@ -118,18 +157,29 @@ QStringList lcInstructionsModelData::RenameCallouts(const std::vector<lcInstruct
 	{
 		lcInstructionsStepData Data = OldData;
 
-		Data.Callouts.clear();
+		for (const QString& Callout : OldData.Callouts)
+			Data.SetCallout(Callout, false);
 
 		for (const QString& Callout : OldData.Callouts)
 		{
+			QString Name = Callout;
 			const auto Rename = std::find_if(Renames.begin(), Renames.end(), [&Callout](const lcInstructionsRename& Candidate) { return Candidate.OldName.compare(Callout, Qt::CaseInsensitive) == 0; });
 
-			if (Rename == Renames.end())
-				Data.SetCallout(Callout, true);
-			else if (!Rename->NewName.isEmpty())
-				Data.SetCallout(Rename->NewName, true);
-			else if (!Removed.contains(Callout))
-				Removed.append(Callout);
+			if (Rename != Renames.end())
+				Name = Rename->NewName;
+
+			if (Name.isEmpty())
+			{
+				if (!Removed.contains(Callout))
+					Removed.append(Callout);
+
+				continue;
+			}
+
+			Data.SetCallout(Name, true);
+
+			if (const auto Rect = OldData.Rects.find(lcInstructionsElementId{ lcInstructionsElementType::Callout, Callout }); Rect != OldData.Rects.end())
+				Data.SetRect(lcInstructionsElementId{ lcInstructionsElementType::Callout, Name }, Rect->second);
 		}
 
 		SetStep(Step, Data);
@@ -275,6 +325,21 @@ void lcInstructionsModelData::SaveSteps(QTextStream& Stream, lcStep LastStep) co
 		for (const QString& Callout : Data.Callouts)
 			Stream << Prefix << QLatin1String("CALLOUT ") << Callout << QLatin1String("\r\n");
 
+		for (const auto& [Element, Rect] : Data.Rects)
+		{
+			for (const auto& [Name, Type] : gInstructionsElementNames)
+				if (Type == Element.Type)
+					Stream << Prefix << QLatin1String("RECT ") << QLatin1String(Name);
+
+			for (const float Value : { Rect.Left, Rect.Top, Rect.Width, Rect.Height })
+				Stream << ' ' << lcFormatValue(Value, 4);
+
+			if (Element.Type == lcInstructionsElementType::Callout)
+				Stream << ' ' << Element.Model;
+
+			Stream << QLatin1String("\r\n");
+		}
+
 		for (const QString& Line : Data.UnknownLines)
 			Stream << Prefix << Line << QLatin1String("\r\n");
 	}
@@ -388,6 +453,32 @@ void lcInstructionsModelData::ParseShowLine(QTextStream& Stream)
 	}
 }
 
+bool lcInstructionsModelData::ParseRect(lcInstructionsStepData& Data, QTextStream& Stream)
+{
+	QString Token;
+
+	Stream >> Token;
+
+	const auto Name = std::find_if(gInstructionsElementNames.begin(), gInstructionsElementNames.end(), [&Token](const std::pair<const char*, lcInstructionsElementType>& Candidate) { return Token == QLatin1String(Candidate.first); });
+
+	// Something that only a later version can move.
+	if (Name == gInstructionsElementNames.end())
+		return AddUnknownLine(Data.UnknownLines, QLatin1String("RECT ") + Token, Stream);
+
+	const std::optional<float> Left = lcReadNumber(Stream, -lcInstructionsMaxRect, lcInstructionsMaxRect);
+	const std::optional<float> Top = lcReadNumber(Stream, -lcInstructionsMaxRect, lcInstructionsMaxRect);
+	const std::optional<float> Width = lcReadNumber(Stream, 0.0f, lcInstructionsMaxRect);
+	const std::optional<float> Height = lcReadNumber(Stream, 0.0f, lcInstructionsMaxRect);
+	const QString Model = Stream.readLine().trimmed();
+	const lcInstructionsElementId Element{ Name->second, Name->second == lcInstructionsElementType::Callout ? Model : QString() };
+
+	// The callout comes first, so that a callout that was removed leaves nothing.
+	if (Left && Top && Width && Height && (Element.Type != lcInstructionsElementType::Callout || Data.HasCallout(Model)))
+		Data.SetRect(Element, lcInstructionsRect{ *Left, *Top, *Width, *Height });
+
+	return true;
+}
+
 bool lcInstructionsModelData::ParseStepLine(QTextStream& Stream)
 {
 	QString Token;
@@ -450,6 +541,11 @@ bool lcInstructionsModelData::ParseStepLine(QTextStream& Stream)
 			return false;
 
 		Data.SetCallout(Callout, true);
+	}
+	else if (Token == QLatin1String("RECT"))
+	{
+		if (!ParseRect(Data, Stream))
+			return false;
 	}
 	else if (!Token.isEmpty() && !AddUnknownLine(Data.UnknownLines, Token, Stream))
 		return false;

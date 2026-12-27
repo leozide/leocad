@@ -121,6 +121,11 @@ void lcModelMirror::UpdateCallouts(lcInstructionsModelData& Data, const QString&
 
 		lcInstructionsStepData StepData = Data.GetStep(SubModel.Step);
 
+		// The copy takes the place.
+		for (const auto& [Element, Rect] : std::map<lcInstructionsElementId, lcInstructionsRect>(StepData.Rects))
+			if (Element.Type == lcInstructionsElementType::Callout && Element.Model.compare(SubModel.Name, Qt::CaseInsensitive) == 0 && StepData.HasCallout(SubModel.Twin))
+				StepData.SetRect(lcInstructionsElementId{ lcInstructionsElementType::Callout, SubModel.Twin }, Rect);
+
 		StepData.SetCallout(SubModel.Name, false);
 		Data.SetStep(SubModel.Step, StepData);
 	}

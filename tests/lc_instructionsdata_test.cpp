@@ -768,3 +768,96 @@ void lcInstructionsDataTests::InstructionsMirroredCallouts()
 	MCP_VERIFY(Test.Call("undo"));
 	QCOMPARE(Test.GetLDraw(), Before);
 }
+
+void lcInstructionsDataTests::InstructionsRects()
+{
+	const QByteArray Prefix = gInstructionsPrefix + "STEP 1 ";
+	const QByteArray Steps = Prefix + "HIDDEN\r\n" + Prefix + "CALLOUT my wall.ldr\r\n" + Prefix + "RECT STEP_IMAGE 0 0.25 1 0.75\r\n" + Prefix + "RECT STEP_NUMBER -0.1 0 0.125 0.0625\r\n" + Prefix + "RECT PARTS_LIST 0.3 0 0.5 0.2\r\n" +
+		Prefix + "RECT CALLOUT 0.3333 1.2 0.5 0.2 my wall.ldr\r\n" + Prefix + "RECT ARROW 1 2 3 4 5\r\n";
+	lcMcpTestWindow Test;
+
+	QVERIFY(Test.Load("0 FILE main.ldr\r\n" + lcInstructionsSubModel(0, "my wall.ldr") + "0 STEP\r\n" + lcInstructionsPiece(1) + Steps + "0 FILE my wall.ldr\r\n" + lcInstructionsPiece(1)));
+
+	lcModel* const Model = Test.GetModel();
+	const QByteArray Text = lcGetInstructionsText(Model);
+	lcInstructionsModelData Data = Model->GetInstructionsData();
+	lcInstructionsStepData Step = Data.GetStep(1);
+
+	QVERIFY2(Text.endsWith(Steps), Text.constData());
+	QCOMPARE(Step.Rects.size(), size_t(4));
+	QCOMPARE(Step.UnknownLines, QStringList("RECT ARROW 1 2 3 4 5"));
+	QVERIFY((Step.Rects[lcInstructionsElementId{ lcInstructionsElementType::Callout, "my wall.ldr" }] == lcInstructionsRect{ 0.3333f, 1.2f, 0.5f, 0.2f }));
+
+	// What is saved is what was set, and the name of the callout is the one that it has.
+	Step.SetRect(lcInstructionsElementId{ lcInstructionsElementType::Callout, "My Wall.ldr" }, lcInstructionsRect{ 1.0f / 3.0f, 1.2f, 0.5f, 0.2f });
+	QVERIFY(Step == Data.GetStep(1));
+	Step.SetRect(lcInstructionsElementId{ lcInstructionsElementType::PartsList, QString() }, std::nullopt);
+	Step.SetRect(lcInstructionsElementId{ lcInstructionsElementType::StepImage, QString() }, lcInstructionsRect{ 0.5f, 0.0f, 0.5f, 0.5f });
+	Data.SetStep(1, Step);
+	Model->SetInstructionsDataAction(Data, "Data");
+
+	const QByteArray Changed = lcGetInstructionsText(Model);
+	QVERIFY(Changed.contains("RECT STEP_IMAGE 0.5 0 0.5 0.5\r\n") && !Changed.contains("PARTS_LIST"));
+
+	// The place goes with the callout.
+	Step.SetCallout("my wall.ldr", false);
+	QCOMPARE(Step.Rects.size(), size_t(2));
+
+	Model->UndoAction();
+	QCOMPARE(lcGetInstructionsText(Model), Text);
+	Model->RedoAction();
+	QCOMPARE(lcGetInstructionsText(Model), Changed);
+}
+
+void lcInstructionsDataTests::InstructionsRectNumbers_data()
+{
+	QTest::addColumn<QByteArray>("Line");
+	QTest::addColumn<QByteArray>("Saved"); // Empty if it's ignored.
+
+	QTest::newRow("digits") << QByteArray("RECT PARTS_LIST 0.12345 1e-1 .5 20") << QByteArray("RECT PARTS_LIST 0.1235 0.1 0.5 20");
+	QTest::newRow("missing") << QByteArray("RECT PARTS_LIST 0.1 0.1 0.5") << QByteArray();
+	QTest::newRow("no number") << QByteArray("RECT PARTS_LIST a 0.1 0.5 1") << QByteArray();
+	QTest::newRow("nan") << QByteArray("RECT PARTS_LIST nan 0.1 0.5 1") << QByteArray();
+	QTest::newRow("infinite") << QByteArray("RECT PARTS_LIST 0.1 inf 0.5 1") << QByteArray();
+	QTest::newRow("large") << QByteArray("RECT PARTS_LIST 0.1 0.1 20.1 1") << QByteArray();
+	QTest::newRow("negative size") << QByteArray("RECT PARTS_LIST 0.1 0.1 -0.1 1") << QByteArray();
+	QTest::newRow("no callout") << QByteArray("RECT CALLOUT 0.1 0.1 0.1 1 wall.ldr") << QByteArray();
+	QTest::newRow("no item") << QByteArray("RECT") << QByteArray("RECT");
+}
+
+void lcInstructionsDataTests::InstructionsRectNumbers()
+{
+	QFETCH(QByteArray, Line);
+	QFETCH(QByteArray, Saved);
+
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load("0 FILE main.ldr\r\n" + lcInstructionsPiece(1) + gInstructionsPrefix + "STEP 1 " + Line + "\r\n"));
+
+	const QByteArray Text = lcGetInstructionsText(Test.GetModel());
+
+	QCOMPARE(Text.count("INSTRUCTIONS"), Saved.isEmpty() ? 0 : 1);
+	QVERIFY2(Saved.isEmpty() || Text.endsWith("STEP 1 " + Saved + "\r\n"), Text.constData());
+}
+
+// The place of a callout stays with it when submodels get other names, also if they swap them.
+void lcInstructionsDataTests::InstructionsRectNames()
+{
+	const lcInstructionsElementId A{ lcInstructionsElementType::Callout, "a.ldr" }, B{ lcInstructionsElementType::Callout, "b.ldr" }, C{ lcInstructionsElementType::Callout, "c.ldr" };
+	const lcInstructionsElementId Number{ lcInstructionsElementType::StepNumber, QString() };
+	const lcInstructionsRect First{ 0.0f, 0.0f, 0.5f, 0.5f }, Second{ 0.5f, 0.0f, 0.5f, 0.5f };
+	lcInstructionsStepData Step;
+	lcInstructionsModelData Data;
+
+	Step.SetRect(A, First);
+	Step.SetRect(B, Second);
+	Step.SetRect(Number, First);
+	QCOMPARE(Step.Callouts, QStringList({ "a.ldr", "b.ldr" }));
+	Data.SetStep(1, Step);
+
+	QCOMPARE(Data.RenameCallouts({ lcInstructionsRename{ "a.ldr", "b.ldr" }, lcInstructionsRename{ "b.ldr", "a.ldr" } }), QStringList());
+	QCOMPARE(Data.GetStep(1).Callouts, QStringList({ "b.ldr", "a.ldr" }));
+	QVERIFY(Data.GetStep(1).Rects[B] == First && Data.GetStep(1).Rects[A] == Second && Data.GetStep(1).Rects.size() == 3);
+
+	QCOMPARE(Data.RenameCallouts({ lcInstructionsRename{ "a.ldr", QString() }, lcInstructionsRename{ "b.ldr", "c.ldr" } }), QStringList("a.ldr"));
+	QVERIFY(Data.GetStep(1).Rects[C] == First && Data.GetStep(1).Rects[Number] == First && Data.GetStep(1).Rects.size() == 2);
+}

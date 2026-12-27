@@ -14,12 +14,52 @@ constexpr float lcInstructionsMaxAngle = 360.0f;
 constexpr lcStep lcInstructionsMaxStep = 10000; // Later steps have no data.
 constexpr int lcInstructionsMaxUnknownLines = 1000; // Of a model.
 constexpr int lcInstructionsMaxCallouts = 20; // Of a step.
+constexpr float lcInstructionsMaxRect = 20.0f; // Of the size of the room for a step.
 
 // A submodel that has another name now, or none if it was deleted.
 struct lcInstructionsRename
 {
 	QString OldName;
 	QString NewName;
+};
+
+// Something on a page that belongs to a step and can be moved.
+enum class lcInstructionsElementType
+{
+	StepImage,
+	StepNumber,
+	PartsList,
+	Callout
+};
+
+struct lcInstructionsElementId
+{
+	lcInstructionsElementType Type;
+	QString Model; // Only for callouts.
+
+	bool operator==(const lcInstructionsElementId& Other) const
+	{
+		return Type == Other.Type && Model == Other.Model;
+	}
+
+	bool operator<(const lcInstructionsElementId& Other) const
+	{
+		return std::tie(Type, Model) < std::tie(Other.Type, Other.Model);
+	}
+};
+
+// A place, as parts of the size of the room for the step. So it stays about the same if the paper changes.
+struct lcInstructionsRect
+{
+	float Left = 0.0f;
+	float Top = 0.0f;
+	float Width = 1.0f;
+	float Height = 1.0f;
+
+	bool operator==(const lcInstructionsRect& Other) const
+	{
+		return Left == Other.Left && Top == Other.Top && Width == Other.Width && Height == Other.Height;
+	}
 };
 
 // How the building instructions show a step. Everything that isn't set comes from the defaults.
@@ -44,6 +84,7 @@ struct lcInstructionsStepData
 	bool PageBreak = false; // The step starts a new page.
 	bool Hidden = false; // The pieces appear with the next step that is shown.
 	QStringList Callouts; // Submodels that are built in a box next to the step, instead of on pages of their own.
+	std::map<lcInstructionsElementId, lcInstructionsRect> Rects; // What was moved by the user, the rest is placed automatically.
 	QStringList UnknownLines; // From later versions, what comes after the number of the step.
 
 	bool HasCallout(const QString& Model) const
@@ -53,9 +94,12 @@ struct lcInstructionsStepData
 
 	void SetCallout(const QString& Model, bool Callout);
 
+	// The place is rounded to what is saved. Without one, it's automatic again.
+	void SetRect(const lcInstructionsElementId& Element, const std::optional<lcInstructionsRect>& Rect);
+
 	bool operator==(const lcInstructionsStepData& Other) const
 	{
-		return View == Other.View && PageBreak == Other.PageBreak && Hidden == Other.Hidden && Callouts == Other.Callouts && UnknownLines == Other.UnknownLines;
+		return View == Other.View && PageBreak == Other.PageBreak && Hidden == Other.Hidden && Callouts == Other.Callouts && Rects == Other.Rects && UnknownLines == Other.UnknownLines;
 	}
 };
 
@@ -149,6 +193,7 @@ protected:
 	void ParsePageLine(QTextStream& Stream);
 	void ParseShowLine(QTextStream& Stream);
 	bool ParseStepLine(QTextStream& Stream);
+	bool ParseRect(lcInstructionsStepData& Data, QTextStream& Stream);
 	bool AddUnknownLine(QStringList& Lines, const QString& Token, QTextStream& Stream);
 
 	using lcStepMap = std::map<lcStep, lcInstructionsStepData>;

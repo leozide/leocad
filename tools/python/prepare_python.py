@@ -461,9 +461,9 @@ def prepare_target(target, lock, offline):
             "INCLUDEPATH += $$LC_PYTHON_INCLUDE\n"
             "LIBS += $$LC_PYTHON_LINK\n"
             "contains(CONFIG, python_package) {{\n"
-            "    unix:macx:QMAKE_RPATHDIR += @executable_path/../Frameworks\n"
-            "    unix:!macx:QMAKE_RPATHDIR += \\$ORIGIN/../lib "
-            "\\$ORIGIN/../lib/leocad/python\n"
+            "    unix:macx:!contains(QMAKE_RPATHDIR, @executable_path/../Frameworks):"
+            "QMAKE_RPATHDIR += @executable_path/../Frameworks\n"
+            "    unix:!macx:QMAKE_RPATHDIR += ../lib ../lib/leocad/python\n"
             "}} else {{\n"
             "    unix:QMAKE_RPATHDIR += $$LC_PYTHON_RUNTIME\n"
             "}}\n".format(target=target), encoding="utf-8")
@@ -623,12 +623,15 @@ def prepare_universal(lock, offline):
 
 
 def main():
+    global CACHE
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--target", choices=("windows-x86_64", "linux-x86_64", "macos-x86_64", "macos-arm64", "macos-universal"))
     parser.add_argument("--offline", action="store_true", help="use only digest-named files already in build/python-cache")
     parser.add_argument("--verify-only", action="store_true", help="verify prepared target without downloading or extracting")
     args = parser.parse_args()
     target = args.target or target_for_host()
+    if os.environ.get("APPVEYOR"):
+        CACHE /= target
     try:
         lock = json.loads(SOURCES.read_text(encoding="utf-8"))
         if args.verify_only:

@@ -119,7 +119,7 @@ class PreparePythonTest(unittest.TestCase):
         pri_path = prepare.OUTPUT / "linux-x86_64" / "python.pri"
         pri = pri_path.read_text(encoding="utf-8")
         self.assertIn("contains(CONFIG, python_package)", pri)
-        self.assertIn("unix:!macx:QMAKE_RPATHDIR += \\$ORIGIN/../lib", pri)
+        self.assertIn("unix:!macx:QMAKE_RPATHDIR += ../lib ../lib/leocad/python", pri)
         self.assertIn("unix:QMAKE_RPATHDIR += $$LC_PYTHON_RUNTIME", pri)
 
     def test_prepared_files_and_link_are_verified(self):

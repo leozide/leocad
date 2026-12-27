@@ -1,4 +1,4 @@
-"""Fixture tests for the development runtime layout staging helper."""
+"""Fixture tests for the shared desktop runtime layout."""
 
 import json
 from pathlib import Path
@@ -8,7 +8,7 @@ import unittest
 import zipfile
 from unittest import mock
 
-import stage_development_runtime as stage_runtime
+import stage_python as stage_runtime
 
 
 class StageRuntimeTest(unittest.TestCase):
@@ -78,11 +78,30 @@ class StageRuntimeTest(unittest.TestCase):
             any(name.endswith((".so", ".pyd")) for name in names)
         )
 
+    def test_standalone_examples_match_sources(self):
+        sources = stage_runtime.prepare_python.ROOT / "resources/python"
+        for target, relative in (
+            ("windows-x86_64", "examples/python"),
+            ("linux-x86_64", "usr/share/leocad/examples/python"),
+            ("macos-universal", "Resources/examples/python"),
+        ):
+            with self.subTest(target=target):
+                if target.startswith("windows"):
+                    with zipfile.ZipFile(self.runtime / "python313.zip", "w") as archive:
+                        archive.writestr("codeop.pyc", "bytecode")
+                destination = self.root / target
+                self.run_stage(target, destination)
+                for script in [sources / "leocad.pyi", *sources.glob("*.py")]:
+                    installed = destination / relative / script.name
+                    self.assertEqual(installed.read_bytes(), script.read_bytes())
+
     def test_windows_runtime_is_staged_beside_application(self):
         library = self.runtime / "python313.dll"
         library.write_text("dll", encoding="utf-8")
         (self.runtime / "python313._pth").touch()
         (self.runtime / "python.exe").touch()
+        (self.runtime / "python313.lib").touch()
+        (self.runtime / "_testcapi.pyd").touch()
         (self.runtime / "DLLs").mkdir()
         old_extension = self.runtime / "DLLs" / "obsolete.pyd"
         old_extension.write_text("obsolete", encoding="utf-8")
@@ -98,6 +117,8 @@ class StageRuntimeTest(unittest.TestCase):
         self.assert_minimal_zip(destination / "python313.zip")
         self.assertFalse((destination / "python313._pth").exists())
         self.assertFalse((destination / "python.exe").exists())
+        self.assertFalse((destination / "python313.lib").exists())
+        self.assertFalse((destination / "_testcapi.pyd").exists())
         self.assertTrue((destination / "licenses/python/python-license.txt").is_file())
 
         saved_file = destination / "DLLs" / "app.dll"

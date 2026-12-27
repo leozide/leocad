@@ -9,3 +9,8 @@
 # Denote all files that are truly binary and should not be modified.
 *.png binary
 *.jpg binary
+
+# Compare generated and installed Python resources byte-for-byte across hosts.
+resources/python/*.py text eol=lf
+resources/python/leocad.pyi text eol=lf
+docs/python-api.md text eol=lf

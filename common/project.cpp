@@ -2184,8 +2184,6 @@ lcResult<void> Project::ExportMainModel(const QString& FileName, const lcCamera*
 
 	Model->WaitForAssets();
 
-	lcScopedModelExportState ExportState(mModels);
-
 	lcResult<QByteArray> Result = SerializeModel(Model, false, 0, lcModelSaveMode::CompletedModel);
 
 	if (!Result)

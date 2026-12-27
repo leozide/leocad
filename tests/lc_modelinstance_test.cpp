@@ -3051,7 +3051,7 @@ void lcModelInstanceTests::LgeoLongColorTokens()
 
 	lcSetProfileString(LC_PROFILE_POVRAY_LGEO_PATH, QString());
 	QFile PlainOutput(Directory.filePath("plain.pov"));
-	QVERIFY(Scope.Current.ExportPOVRay(PlainOutput.fileName()));
+	QVERIFY(Scope.Current.ExportPOVRay(PlainOutput.fileName(), nullptr));
 	QVERIFY(PlainOutput.open(QIODevice::ReadOnly));
 	const QByteArray PlainScene = PlainOutput.readAll();
 	QVERIFY(PlainScene.contains("material { texture { lc_Red "));

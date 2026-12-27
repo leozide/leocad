@@ -398,6 +398,32 @@ void lcRenderDialog::RenderButtonClicked()
 			mRenderOutputFiles.append(Output);
 	}
 
+	if (RenderCount > 1 && mDialogMode != lcRenderDialogMode::RenderBlender)
+	{
+		QStringList ExistingFiles;
+
+		for (const QString& FileName : std::as_const(mRenderOutputFiles))
+		{
+			const QFileInfo File(FileName);
+
+			if (File.exists() || File.isSymLink())
+				ExistingFiles.append(QDir::toNativeSeparators(FileName));
+		}
+
+		if (!ExistingFiles.isEmpty())
+		{
+			QMessageBox Question(QMessageBox::Warning, windowTitle(), tr("Some camera images already exist. Replace them?"), QMessageBox::Yes | QMessageBox::No, this);
+			Question.setDetailedText(ExistingFiles.join(QLatin1Char('\n')));
+			Question.setDefaultButton(QMessageBox::No);
+
+			if (Question.exec() != QMessageBox::Yes)
+			{
+				FinishRender();
+				return;
+			}
+		}
+	}
+
 	mRenderCameraIndex = 0;
 	mSettingsButton->setEnabled(false);
 	ui->CameraComboBox->setEnabled(false);
@@ -698,7 +724,7 @@ void lcRenderDialog::RenderBlender(const lcCamera* Camera)
 		Environment.insert(QStringLiteral("LDRAW_DIRECTORY"), QFileInfo(lcGetProfileString(LC_PROFILE_PARTS_LIBRARY)).absolutePath());
 		mProcess->setProcessEnvironment(Environment);
 		mProcess->setWorkingDirectory(QDir(mDataPath).filePath(QLatin1String("blender")));
-		mProcess->setStandardErrorFile(GetStdErrFileName());
+		mProcess->setStandardErrorFile(GetStdErrFileName(), mRenderCameraIndex > 0 ? QIODevice::Append : QIODevice::Truncate);
 		mProcess->start(lcGetProfileString(LC_PROFILE_BLENDER_PATH), Arguments);
 
 		if (mProcess->waitForStarted())
@@ -1078,7 +1104,7 @@ void lcRenderDialog::ReadStdOut()
 
 QString lcRenderDialog::ReadStdErr(bool& HasError) const
 {
-	HasError = mDialogMode == lcRenderDialogMode::RenderBlender || mDialogMode == lcRenderDialogMode::RenderEyesight ? false : true;
+	HasError = mDialogMode == lcRenderDialogMode::RenderPOVRay;
 
 	QFile File;
 	QStringList ReturnLines;
@@ -1106,11 +1132,6 @@ QString lcRenderDialog::ReadStdErr(bool& HasError) const
 			if (Line.contains(QRegExp("^POV-Ray finished$", Qt::CaseSensitive)))
 				HasError = false;
 #endif
-		}
-		else if (mDialogMode == lcRenderDialogMode::RenderBlender)
-		{
-			if (!HasError && !Line.isEmpty())
-				HasError = true;
 		}
 	}
 
@@ -1519,12 +1540,12 @@ void lcRenderDialog::LogButtonClicked()
 	QString Text = File.readAll();
 	File.close();
 
-	if (mDialogMode == lcRenderDialogMode::RenderEyesight)
+	if (mDialogMode == lcRenderDialogMode::RenderEyesight || mDialogMode == lcRenderDialogMode::RenderBlender)
 	{
 		QFile StdErrFile(GetStdErrFileName());
 
 		if (StdErrFile.open(QFile::ReadOnly | QFile::Text))
-			Text += StdErrFile.readAll();
+			Text += QLatin1Char('\n') + QString::fromUtf8(StdErrFile.readAll());
 	}
 
 	QDialog Dialog(this);

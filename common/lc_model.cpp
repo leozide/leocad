@@ -6265,9 +6265,11 @@ void lcModel::SetMinifig(const lcMinifig& Minifig)
 
 void lcModel::SetPreviewPieceData(lcPieceData* PieceData, int ColorIndex)
 {
+	lcPieceDataRef Definition(PieceData);
 	DeleteModel();
 
-	lcPiece* Piece = new lcPiece(PieceData);
+	lcPiece* Piece = new lcPiece(nullptr);
+	Piece->SetPieceData(std::move(Definition), QString(), false, true);
 
 	Piece->Initialize(lcMatrix44Identity(), 1);
 	Piece->SetColorIndex(ColorIndex);

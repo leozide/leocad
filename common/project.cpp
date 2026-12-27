@@ -542,9 +542,12 @@ void Project::ShowModelListDialog()
 
 			Model->CreatePieceData(this);
 			Model->SetSaved();
-
-			mModified = true;
 		}
+
+		// Model order is part of the document. The first entry is the main model.
+		if (NewModels.size() >= mModels.size() || mModels[NewModels.size()].get() != Model)
+			mModified = true;
+
 		NewModels.emplace_back(Model);
 	}
 
@@ -1233,6 +1236,49 @@ lcResult<void> Project::Load(const QString& FileName)
 
 lcResult<void> Project::Save(const QString& FileName)
 {
+	const QFileInfo Destination(FileName);
+	const QString DestinationPath = Destination.canonicalFilePath();
+
+	if (!DestinationPath.isEmpty())
+	{
+		for (const Project* Dependency : GetDependencies())
+			if (Dependency != this && QFileInfo(Dependency->GetFileName()).canonicalFilePath() == DestinationPath)
+				return lcUnexpected(tr("Cannot overwrite '%1' because this project references it. Choose a different file name.").arg(FileName));
+	}
+
+	// An implicit model takes its name from the file on reload. Its name then
+	// takes precedence over library parts and external files during lookup.
+	bool Implicit = false;
+
+	if (mModels.size() == 1)
+	{
+		const lcModel* Model = mModels.front().get();
+		Implicit = (mDocumentBlocks.empty() && mEmbeddedData.empty()) ||
+			std::any_of(mDocumentBlocks.begin(), mDocumentBlocks.end(), [Model](const DocumentBlock& Block)
+			{
+				return Block.Model == Model && !Block.ExplicitModel && Block.OriginalName == Model->GetFileName();
+			});
+	}
+
+	const std::string Name = lcPiecesLibrary::NormalizePieceDataName(Destination.fileName().toLatin1().constData());
+
+	for (const std::unique_ptr<lcModel>& Model : mModels)
+	{
+		for (const std::unique_ptr<lcPiece>& Piece : Model->GetPieces())
+		{
+			// External references resolve relative to the destination even in an explicit MPD.
+			const bool External = !Piece->mPieceData->IsModel() && !Piece->mPieceData->IsLibraryPiece();
+
+			if (!Implicit && !External)
+				continue;
+
+			const QString Reference = External ? QDir::cleanPath(Piece->GetID()) : Piece->GetID();
+
+			if (lcPiecesLibrary::NormalizePieceDataName(Reference.toLatin1().constData()) == Name)
+				return lcUnexpected(tr("Saving as '%1' would make the model reference itself. Choose a different file name.").arg(FileName));
+		}
+	}
+
 	std::vector<std::pair<lcModel*, lcModelAssetSourceState>> PreviousAssetSources;
 	const QString SourceDirectory = mFileName.isEmpty() ? QString() : QFileInfo(mFileName).absolutePath();
 	const QString DestinationDirectory = QFileInfo(FileName).absolutePath();

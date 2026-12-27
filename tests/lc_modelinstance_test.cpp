@@ -19,6 +19,7 @@
 #include "lc_meshloader.h"
 #include "lc_file.h"
 #include "lc_piecedata.h"
+#include "lc_previewwidget.h"
 #include "lc_rendertarget.h"
 #include "lc_scene.h"
 #include "lc_selectdialog.h"
@@ -135,6 +136,7 @@ private slots:
 	void LibraryReloadOwnership();
 	void AssetBuildException();
 	void StudStyleReplacesPendingNotification();
+	void PreviewAssetChanges();
 	void AssetUpdateThrottle();
 	void ArchiveSubpartPrecedence();
 	void LgeoLongColorTokens();
@@ -217,6 +219,8 @@ private slots:
 	void MoveSelectionToModelPreservesPlacement_data();
 	void MoveSelectionToModelPreservesPlacement();
 	void CompletedExportEvaluatesExternalModels();
+	void SaveRejectsReferenceCollisions();
+	void ReorderSubmodels();
 	void SaveAfterSubmodelDeletionAndMerge();
 	void CircularPasteLeavesProjectUnchanged();
 	void ProjectFilesCategory();
@@ -3320,6 +3324,69 @@ void lcModelInstanceTests::StudStyleReplacesPendingNotification()
 	QCOMPARE(Loaded.count(), 1);
 }
 
+void lcModelInstanceTests::PreviewAssetChanges()
+{
+	class TestPreview : public lcPreviewDockWidget
+	{
+	public:
+		TestPreview() : lcPreviewDockWidget(nullptr) {}
+		using lcPreviewDockWidget::mLabel;
+		using lcPreviewDockWidget::mViewWidget;
+	};
+
+	QTemporaryDir Directory;
+	QVERIFY(QDir(Directory.path()).mkpath("parts"));
+	QVERIFY(QDir(Directory.path()).mkpath("p"));
+	QFile Part(Directory.filePath("parts/test.dat"));
+	QVERIFY(Part.open(QIODevice::WriteOnly));
+	Part.write("0 Test\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 stud.dat\n");
+	Part.close();
+	QFile Stud(Directory.filePath("p/stud.dat"));
+	QVERIFY(Stud.open(QIODevice::WriteOnly));
+	Stud.write("0 Stud\n3 16 0 0 0 1 0 0 0 1 0\n");
+	Stud.close();
+
+	QScopedValueRollback<lcPiecesLibrary*> Restore(gApplication->mLibrary);
+	lcPiecesLibrary Library(lcStudStyle::Plain, false);
+	gApplication->mLibrary = &Library;
+	QVERIFY(Library.Load(Directory.path(), false, false));
+	const lcPieceDataRef Piece = Library.AcquirePieceData("test.dat", nullptr, lcAcquirePieceDataFlag::None);
+	QVERIFY(Piece);
+
+	TestPreview Preview;
+	QVERIFY(!Preview.isVisible());
+	QVERIFY(Preview.SetCurrentPiece(Piece.Get(), 16));
+	// Publication requires the UI thread, even if the worker already finished.
+	QVERIFY(Piece->IsLoading());
+	QCOMPARE(Preview.mLabel->text(), QString("Loading..."));
+	QTRY_COMPARE(Preview.mLabel->text(), QString("Test"));
+	QVERIFY(!Preview.mViewWidget->isHidden());
+
+	// A selection change must also leave deferred model geometry asynchronous.
+	QFile ModelFile(Directory.filePath("model.ldr"));
+	QVERIFY(ModelFile.open(QIODevice::WriteOnly));
+	ModelFile.write("0 Model\n3 16 0 0 0 10 0 0 0 10 0\n");
+	ModelFile.close();
+	Project Source(true);
+	QVERIFY(Source.Load(ModelFile.fileName()));
+	lcPieceData* ModelData = Source.GetMainModel()->GetPieceData();
+	QVERIFY(Preview.SetCurrentPiece(ModelData, 16));
+	QVERIFY(ModelData->IsLoading());
+	QVERIFY(Preview.SetCurrentPiece(Piece.Get(), 16));
+	QTRY_COMPARE(ModelData->GetAssetState(), lcAssetState::Loaded);
+	QCOMPARE(Preview.mLabel->text(), QString("Test"));
+
+	Library.UpdateStudStyleAndColors(lcStudStyle::Plain, true);
+	QCOMPARE(Preview.mLabel->text(), QString("Loading..."));
+	QTRY_COMPARE(Preview.mLabel->text(), QString("Test"));
+
+	QVERIFY(Part.remove());
+	Library.UpdateStudStyleAndColors(lcStudStyle::Plain, false);
+	QCOMPARE(Preview.mLabel->text(), QString("Loading..."));
+	QTRY_COMPARE(Preview.mLabel->text(), QString("Preview unavailable"));
+	QVERIFY(Preview.mViewWidget->isHidden());
+}
+
 void lcModelInstanceTests::AssetUpdateThrottle()
 {
 	class TestWindow : public lcMainWindow
@@ -4000,6 +4067,117 @@ void lcModelInstanceTests::MergeAfterFinalNoFile()
 	QTextStream Stream(&Saved, QIODevice::WriteOnly);
 	QVERIFY(Document.Save(Stream));
 	QCOMPARE(Saved, First + "\r\n" + Second);
+}
+
+void lcModelInstanceTests::SaveRejectsReferenceCollisions()
+{
+	QTemporaryDir Directory;
+	QVERIFY(QDir(Directory.path()).mkpath("new"));
+	QVERIFY(QDir(Directory.path()).mkpath("parts"));
+	QVERIFY(QDir(Directory.path()).mkpath("p"));
+
+	const QByteArray Triangle = "0 Triangle\n3 16 0 0 0 10 0 0 0 10 0\n";
+	QFile Part(Directory.filePath("parts/3001.dat"));
+	QVERIFY(Part.open(QIODevice::WriteOnly));
+	Part.write(Triangle);
+	Part.close();
+	QFile Child(Directory.filePath("child.ldr"));
+	QVERIFY(Child.open(QIODevice::WriteOnly));
+	const QByteArray ChildData = "0 Child\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 leaf.ldr\n";
+	Child.write(ChildData);
+	Child.close();
+	QFile Leaf(Directory.filePath("leaf.ldr"));
+	QVERIFY(Leaf.open(QIODevice::WriteOnly));
+	Leaf.write(Triangle);
+	Leaf.close();
+	QFile Host(Directory.filePath("host.ldr"));
+	QVERIFY(Host.open(QIODevice::WriteOnly));
+	Host.write("0 Host\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 child.ldr\n");
+	Host.close();
+
+	QScopedValueRollback<lcPiecesLibrary*> Restore(gApplication->mLibrary);
+	lcPiecesLibrary Library(lcStudStyle::Plain, false);
+	gApplication->mLibrary = &Library;
+	QVERIFY(Library.Load(Directory.path(), false, false));
+	Project Document;
+	QVERIFY(Document.Load(Host.fileName()));
+	QCOMPARE(Document.GetMainModel()->GetPieces().size(), size_t(2));
+	QVERIFY(!Document.Save(Directory.filePath("new/3001.DAT")));
+	QVERIFY(!Document.Save(Directory.filePath("new/child.ldr")));
+	QVERIFY(!QFileInfo::exists(Directory.filePath("new/3001.DAT")));
+	QVERIFY(!QFileInfo::exists(Directory.filePath("new/child.ldr")));
+	QVERIFY(!Document.Save(Child.fileName()));
+	QVERIFY(!Document.Save(Leaf.fileName()));
+	QCOMPARE(Document.GetFileName(), Host.fileName());
+	QVERIFY(!Document.IsModified());
+	QVERIFY(Child.open(QIODevice::ReadOnly));
+	QCOMPARE(Child.readAll(), ChildData);
+	QVERIFY(Document.Save(Directory.filePath("copy.ldr")));
+	Project Reloaded;
+	QVERIFY(Reloaded.Load(Document.GetFileName()));
+	QCOMPARE(Reloaded.GetMainModel()->GetPieces().size(), size_t(2));
+
+	// An explicit FILE keeps its own name regardless of the destination.
+	QFile Explicit(Directory.filePath("explicit.mpd"));
+	QVERIFY(Explicit.open(QIODevice::WriteOnly));
+	Explicit.write("0 FILE main.ldr\n0 Main\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n");
+	Explicit.close();
+	Project Named;
+	QVERIFY(Named.Load(Explicit.fileName()));
+	QVERIFY(Named.Save(Directory.filePath("new/3001.dat")));
+	Project Reopened;
+	QVERIFY(Reopened.Load(Named.GetFileName()));
+	QCOMPARE(Reopened.GetMainModel()->GetPieces().size(), size_t(1));
+
+	// An external file in the destination folder would resolve to the MPD itself.
+	QFile External(Directory.filePath("external.mpd"));
+	QVERIFY(External.open(QIODevice::WriteOnly));
+	External.write("0 FILE main.ldr\n0 Main\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 child.ldr\n");
+	External.close();
+	Project Referencing;
+	QVERIFY(Referencing.Load(External.fileName()));
+	QVERIFY(!Referencing.Save(Directory.filePath("new/child.ldr")));
+	QVERIFY(!QFileInfo::exists(Directory.filePath("new/child.ldr")));
+}
+
+void lcModelInstanceTests::ReorderSubmodels()
+{
+	QTemporaryDir Directory;
+	QFile Host(Directory.filePath("host.mpd"));
+	QVERIFY(Host.open(QIODevice::WriteOnly));
+	Host.write("0 FILE first.ldr\n0 First\n0 FILE second.ldr\n0 Second\n");
+	Host.close();
+
+	Project Document;
+	const QScopedValueRollback<Project*> RestoreProject(gApplication->mProject, &Document);
+	const QScopedValueRollback<lcMainWindow*> RestoreWindow(gMainWindow);
+	QVERIFY(Document.Load(Host.fileName()));
+	lcMainWindow Window;
+	Window.CreateWidgets();
+	Window.SetCurrentModelTab(Document.GetMainModel(), false);
+	QVERIFY(!Document.IsModified());
+	QTimer::singleShot(0, []()
+	{
+		QDialog* Dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+		QVERIFY(Dialog);
+		QListWidget* List = Dialog->findChild<QListWidget*>("ModelList");
+		if (!List || List->count() != 2)
+		{
+			Dialog->reject();
+			QFAIL("Expected two submodels");
+		}
+
+		List->insertItem(0, List->takeItem(1));
+		Dialog->accept();
+	});
+	Document.ShowModelListDialog();
+	QCOMPARE(Document.GetMainModel()->GetFileName(), QString("second.ldr"));
+	QVERIFY(Document.IsModified());
+	QVERIFY(Document.Save(Host.fileName()));
+	QVERIFY(!Document.IsModified());
+	Project Reloaded;
+	QVERIFY(Reloaded.Load(Host.fileName()));
+	QCOMPARE(Reloaded.GetMainModel()->GetFileName(), QString("second.ldr"));
 }
 
 void lcModelInstanceTests::SaveAfterSubmodelDeletionAndMerge()

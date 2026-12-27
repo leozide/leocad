@@ -278,6 +278,7 @@ signals:
 	void PartLoadFailed(lcPieceData* PieceData, const QString& Error);
 	void GeneratedMeshSettled(lcPieceData* PieceData);
 	void ColorsLoaded();
+	void StudStyleChanged();
 
 protected:
 	friend class lcAssetLoader;

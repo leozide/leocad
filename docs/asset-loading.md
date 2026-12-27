@@ -236,8 +236,10 @@ Models keep texture search directories and their priority in memory when
 duplicated, moved between projects, or saved to a new folder. These paths
 expire when the project closes. To keep textures available after reopening,
 embed them or place them in a location the saved project can resolve.
-Save As uses `QSaveFile` and restores source state and the old filename if
-writing or commit fails. After a successful folder change, local external references are
+Save As rejects destinations that overwrite a referenced project, make an
+external reference point back to the saved file, or give an implicit model
+the name of a piece it references. It uses `QSaveFile` and restores source
+state and the old filename if writing or commit fails. After a successful folder change, local external references are
 remapped in place against the destination folder and direct model meshes are
 invalidated/requeued. Missing replacements become failed identities and retain
 their references. Saving in the same folder skips this remapping.
@@ -638,7 +640,7 @@ its recursive pieces and per-instance synths, or use the model-level API.
 | Ordinary LDraw/LDD opening and interactive views | Parse and queue, then return. Draw shared fallback cubes for unavailable geometry; recurse through available children. Update bounds and redraw as assets settle without automatically refitting the camera. |
 | Inventory import | Wait for required geometry before computing persistent placement; failure prevents using cube bounds as final layout. |
 | Insertion layout | Wait for required geometry before computing persistent placement; failed geometry uses fallback boxes. |
-| Preview | Wait for its recursive requirements and generated meshes; failure rejects the preview. See [lc_previewwidget.cpp](../common/lc_previewwidget.cpp). |
+| Preview | Queue recursive requirements without blocking selection. Fit and display the preview once all assets and generated meshes are ready. Recheck after stud settings change and show an unavailable preview on failure. See [lc_previewwidget.cpp](../common/lc_previewwidget.cpp). |
 | Thumbnail manager | Acquire required assets asynchronously. Missing library geometry/textures produce an error thumbnail. Pending generated meshes delay rendering; synth failure can use a loaded library mesh. See [lc_thumbnailmanager.cpp](../common/lc_thumbnailmanager.cpp). |
 | OBJ, COLLADA, 3DS, POV-Ray export | Wait for model requirements, then omit failed meshes and failed generated geometry. Empty output is allowed. Render/write failures still report errors. See [project.cpp](../common/project.cpp). |
 | Saved images, screenshots, HTML, instructions, printing | Wait for settlement, then render available geometry without loading cubes. HTML parts lists retain missing entries and quantities with blank thumbnails; instruction parts lists omit unavailable thumbnails. Actual rendering/writing failures still fail the operation. |
@@ -769,7 +771,7 @@ injection with real library/loader/model APIs. Useful acceptance scenarios are:
 | Area | What to verify |
 | --- | --- |
 | Cold opening and interaction | Quick cube frame, incremental textured replacement, stable selection/picking, ancestor bounds, and no automatic interactive camera changes. |
-| Scoped waits and priorities | Occupy the workers, then request an unrelated preview; its dependencies progress ahead of queued ordinary work. Shared requests build/decode once; aging permits background progress. |
+| Scoped waits and priorities | Occupy the workers, then request a blocking load. Its dependencies progress ahead of queued ordinary work. Shared requests build/decode once; aging permits background progress. |
 | Cache and dependency failures | Cold/warm/corrupt-cache equivalence; missing nested includes and missing/corrupt PNGs fail explicitly. Same-name project textures stay isolated. |
 | Upload and context state | Hidden preview or CLI image completes before a normal draw/event loop. Exercise upload retries and alternate contexts/surfaces/framebuffers. |
 | Ownership and replacement | Same-name active/candidate/preview models, failed opens, shared assets, last-reference release, external-file undo, and no stale success callbacks after deletion. |

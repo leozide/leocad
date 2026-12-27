@@ -2362,6 +2362,7 @@ void lcPiecesLibrary::UpdateStudStyleAndColors(lcStudStyle StudStyle, bool StudC
 		Piece->RefreshGeneratedMesh();
 
 	mAssetLoader->ResumeQueuedWork();
+	emit StudStyleChanged();
 }
 
 lcLibraryPrimitive* lcPiecesLibrary::FindPrimitive(const char* Name) const

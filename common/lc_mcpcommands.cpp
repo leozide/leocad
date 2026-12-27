@@ -346,7 +346,7 @@ lcMcpCommands::lcMcpCommands()
 	mCommands.push_back(lcMcpCommand{ "suggest_steps", "Suggest steps",
 		"Sort the pieces of one model into building steps from the bottom to the top, with connected and equal pieces together. Changes nothing unless apply is true. "
 		"A submodel is one piece here, so call it for each submodel that needs steps. It's a first draft: blocked are the pieces that are placed below or into others that are already there, floating the ones that nothing holds in their step. "
-		"Look at the steps with get_snapshot and move pieces with op set of edit_model.",
+		"Callouts, views and other settings of the instructions for the old steps are removed with them, the warnings say which. Look at the steps with get_snapshot and move pieces with op set of edit_model.",
 		lcMcpMakeSchema(QJsonObject{
 			{ "model", ModelProperty },
 			{ "max_per_step", QJsonObject{ { "type", "integer" }, { "minimum", 1 }, { "maximum", 100 }, { "description", "Largest number of pieces in a step. Default: 8." } } },

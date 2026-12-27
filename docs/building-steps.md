@@ -3,7 +3,7 @@
 ## Suggested steps
 
 *Piece > Suggest Steps...* sorts the pieces of the model into building steps. The window shows the steps, their parts and what could be difficult to build. Nothing is changed until you choose *Apply*, which
-replaces all steps of the model as one undo step. The positions of the pieces don't change. MCP clients use [`suggest_steps`](mcp.md#suggesting-steps).
+replaces all steps of the model as one undo step. The positions of the pieces don't change. What was set for the old steps in the [instructions](#instruction-data-in-files) is removed, and the window says what that is. MCP clients use [`suggest_steps`](mcp.md#suggesting-steps).
 
 **It's a first draft.** Look at the steps afterwards, and move pieces to other steps in the timeline. It works like this:
 
@@ -65,6 +65,9 @@ How the building instructions show a model is saved in lines that begin with `0 
   - `VIEW` is the direction of the camera (latitude, longitude and roll in degrees) and the zoom, where 1 fits the model. It's used until the next step that has a view, or with `ONLY` for this step.
   - `PAGE_BREAK` starts a new page with this step. `HIDDEN` leaves the step out, its pieces appear with the next one that is shown.
   - `CALLOUT` shows a submodel in a box next to the step, see [instructions.md](instructions.md#callouts). `RECT` is the place of an item that was moved, see [there](instructions.md#what-is-saved-in-the-model).
-- The numbers move along when steps are inserted or removed. If a step is removed, its view goes to the next step that needs it. Suggested steps replace the data of the old ones. All of this can be undone.
+- The numbers move along when steps are inserted or removed. If a step is removed, its view goes to the next step that needs it. All of this can be undone.
+- **Suggested steps remove what was set for the old ones**: views, page breaks, hidden steps, callouts and places of items, because the numbers belong to other pieces now. The *Suggest Steps* window and `suggest_steps` say how many of them
+  before anything is changed. The page setup stays, and so do lines of a later version: the ones for the whole model always, the ones for a step if there is still a step with this number. What they mean isn't known, so look at the result with
+  the version that wrote them.
 - Sizes from 20 to 2000 mm, up to 10 rows and columns, a zoom from 0.05 to 20, latitudes up to 90 and other angles up to 360 degrees. Numbers outside of these limits are ignored, and not saved again.
 - Lines that this version doesn't know are kept and saved again, up to 1,000 for each model. Unknown words in a `PAGE`, `SHOW` or `VIEW` line are not. Steps after 10,000 can't have data.

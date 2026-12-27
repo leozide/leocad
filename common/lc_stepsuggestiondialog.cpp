@@ -150,5 +150,26 @@ QString lcStepSuggestionDialog::GetReportText() const
 	if (RemovedRotations)
 		Lines.append(tr("%1 rotation steps of the old steps are removed from the file.").arg(RemovedRotations));
 
+	const lcInstructionsRemovedData Removed = mModel->GetRemovedInstructions(mSuggestion->GetSteps());
+
+	if (!Removed.IsEmpty())
+	{
+		QStringList Items;
+
+		const auto AddItem = [&Items](const QString& Text, int Count)
+		{
+			if (Count)
+				Items.append(Text.arg(Count));
+		};
+
+		AddItem(tr("callouts: %1"), Removed.Callouts);
+		AddItem(tr("moved items: %1"), Removed.Rects);
+		AddItem(tr("views: %1"), Removed.Views);
+		AddItem(tr("page breaks: %1"), Removed.PageBreaks);
+		AddItem(tr("hidden steps: %1"), Removed.HiddenSteps);
+		AddItem(tr("lines of a later version: %1"), Removed.UnknownLines);
+		Lines.append(tr("What was set for the old steps in the instructions is removed: %1.").arg(Items.join(tr(", "))));
+	}
+
 	return Lines.join(QLatin1Char('\n'));
 }

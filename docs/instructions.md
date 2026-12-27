@@ -90,8 +90,8 @@ The settings are lines that begin with `0 !LEOCAD INSTRUCTIONS`, see [building-s
 
 - Only steps up to 10,000 can have data. Lines for later steps are ignored, with a warning when the file is opened or imported. The tools for AI assistants report it as well.
 - If a model gets fewer steps, the data of the others is kept as long as the project is open, so that undo brings it back. It isn't saved, and if new steps are added at the end instead, they get it.
-- Lines with words that this version doesn't know are kept and saved again, up to 1000 for each model. So a file of a later version loses nothing if it's edited with this one. Words that it doesn't know inside of a
-  `PAGE`, `SHOW` or `VIEW` line are not kept. Versions up to 26.09 drop all of the lines.
+- Lines with words that this version doesn't know are kept and saved again, up to 1000 for each model. So a file of a later version keeps them if it's edited with this one. There are two exceptions: words that it doesn't
+  know inside of a `PAGE`, `SHOW` or `VIEW` line are not kept, and [suggested steps](building-steps.md#suggested-steps) remove the lines for steps that the model no longer has, and say so before. Versions up to 26.09 drop all of the lines.
 - A mirrored copy of a submodel has the same data, and its views are mirrored too.
 
 `STEP 4 CALLOUT window.ldr` shows this submodel as a callout in step 4. The name changes with the one of the submodel. If the submodel is deleted in the window, the line is removed too, with a message. Versions that don't know this line keep it.

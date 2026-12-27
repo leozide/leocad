@@ -25,6 +25,7 @@ private slots:
 	void SuggestStepsLarge();
 	void SuggestStepsApply();
 	void SuggestStepsDialog();
+	void SuggestStepsInstructions();
 	void McpSuggestSteps();
 	void McpSuggestStepsRotations();
 	void McpSuggestStepsPages();

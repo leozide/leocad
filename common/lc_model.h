@@ -437,6 +437,9 @@ public:
 	// The number of ROTSTEP lines that these steps would remove from the file, because several of their steps become one.
 	size_t GetRemovedStepRotations(const std::vector<lcStep>& Steps) const;
 
+	// The data for the building instructions that SetSuggestedStepsAction() would remove.
+	lcInstructionsRemovedData GetRemovedInstructions(const std::vector<lcStep>& Steps) const;
+
 	void RenamePieces(const std::vector<lcModelPieceRename>& Renames);
 
 	// Updates the names of submodels that are shown as callouts in the instructions, also for undo. Returns the names of the ones that were removed because the submodel was deleted.

@@ -734,6 +734,29 @@ size_t lcModel::GetRemovedStepRotations(const std::vector<lcStep>& Steps) const
 	return OldCount > NewCount ? OldCount - NewCount : 0;
 }
 
+lcInstructionsRemovedData lcModel::GetRemovedInstructions(const std::vector<lcStep>& Steps) const
+{
+	bool Modified = false;
+	lcStep LastStep = 1;
+
+	for (size_t PieceIndex = 0; PieceIndex < mPieces.size() && Steps.size() == mPieces.size(); PieceIndex++)
+	{
+		Modified |= mPieces[PieceIndex]->GetStepShow() != Steps[PieceIndex];
+		LastStep = lcMax(LastStep, Steps[PieceIndex]);
+	}
+
+	if (!Modified)
+		return lcInstructionsRemovedData();
+
+	for (const std::unique_ptr<lcCamera>& Camera : mCameras)
+		LastStep = lcMax(LastStep, Camera->GetLastStep());
+
+	for (const std::unique_ptr<lcLight>& Light : mLights)
+		LastStep = lcMax(LastStep, Light->GetLastStep());
+
+	return lcInstructionsModelData(mInstructionsData).ReplaceSteps(GetLastStep(), LastStep);
+}
+
 void lcModel::SaveLDraw(QTextStream& Stream, bool SelectedOnly, lcStep LastStep, lcModelSaveMode SaveMode) const
 {
 	const QLatin1String LineEnding("\r\n");
@@ -3800,6 +3823,7 @@ bool lcModel::SetSuggestedStepsAction(const std::vector<lcStep>& Steps)
 	BeginHistorySequence();
 	BeginEditHistory();
 
+	const lcStep OldLastStep = GetLastStep();
 	bool Modified = false;
 
 	mPieces.Modify([&Steps, &Modified](std::vector<std::unique_ptr<lcPiece>>& Pieces)
@@ -3825,8 +3849,7 @@ bool lcModel::SetSuggestedStepsAction(const std::vector<lcStep>& Steps)
 		return false;
 	}
 
-	// These belong to the steps that were replaced.
-	mInstructionsData.ClearSteps();
+	mInstructionsData.ReplaceSteps(OldLastStep, GetLastStep());
 
 	EndEditHistory();
 	EndHistorySequence(tr("Suggest Steps"));

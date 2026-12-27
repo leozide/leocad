@@ -103,6 +103,22 @@ struct lcInstructionsStepData
 	}
 };
 
+// How much of the data is removed when a model gets other steps.
+struct lcInstructionsRemovedData
+{
+	int Callouts = 0;
+	int Rects = 0;
+	int Views = 0;
+	int PageBreaks = 0;
+	int HiddenSteps = 0;
+	int UnknownLines = 0;
+
+	bool IsEmpty() const
+	{
+		return !Callouts && !Rects && !Views && !PageBreaks && !HiddenSteps && !UnknownLines;
+	}
+};
+
 // The pages, only used from the main model of a project.
 struct lcInstructionsSettings
 {
@@ -165,6 +181,9 @@ public:
 	lcInstructionsStepData::lcStepView GetView(lcStep Step) const;
 
 	void ClearSteps();
+
+	// Removes what belongs to the old steps when all of them are replaced. Lines of later versions stay with the number of their step if the new steps have it, because nobody here knows what they are for.
+	lcInstructionsRemovedData ReplaceSteps(lcStep OldLastStep, lcStep NewLastStep);
 
 	bool HasCallouts() const;
 

@@ -453,6 +453,72 @@ static void lcTriggerSuggestSteps(lcMainWindow* Window, const std::function<void
 	Window->mActions[LC_PIECE_SUGGEST_STEPS]->trigger();
 }
 
+// What was set for the old steps is removed and reported before and after that. Everything else stays, also lines of later versions if their step is still there.
+void lcStepSuggestionTests::SuggestStepsInstructions()
+{
+	const QByteArray ModelLines("0 !LEOCAD INSTRUCTIONS SHOW STEP_NUMBER 1 PARTS_LIST 0 BOM 1 HIGHLIGHT 1\r\n0 !LEOCAD INSTRUCTIONS FUTURE  a \"b\"\r\n");
+	const QByteArray KeptLine("0 !LEOCAD INSTRUCTIONS STEP 1 FUTURE 1  2 3\r\n");
+	const QByteArray StepLines("0 !LEOCAD INSTRUCTIONS STEP 1 PAGE_BREAK\r\n" + KeptLine + "0 !LEOCAD INSTRUCTIONS STEP 2 VIEW 30 135 0 ZOOM 1.2\r\n0 !LEOCAD INSTRUCTIONS STEP 2 CALLOUT sub.ldr\r\n"
+		"0 !LEOCAD INSTRUCTIONS STEP 2 RECT CALLOUT 0.1 0.5 0.5 0.4 sub.ldr\r\n0 !LEOCAD INSTRUCTIONS STEP 3 HIDDEN\r\n0 !LEOCAD INSTRUCTIONS STEP 3 RECT STEP_IMAGE 0.3 0 0.7 0.5\r\n0 !LEOCAD INSTRUCTIONS STEP 4 FUTURE 4\r\n");
+
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load("0 FILE main.ldr\r\n0 main\r\n" + ModelLines + lcMakeTable() + StepLines + "0 FILE sub.ldr\r\n0 sub\r\n"));
+
+	lcModel* const Model = Test.GetModel();
+	const QByteArray Before = lcGetSuggestModelText(Model);
+	QVERIFY2(Before.contains(ModelLines) && Before.endsWith(StepLines), Before.constData());
+
+	const auto CheckResult = [](const lcMcpToolResult& Result, bool Applied, bool Removed)
+	{
+		const QJsonObject Data = Result.Data.toObject();
+		const QString Warnings = Data["warnings"].toVariant().toStringList().join('|');
+
+		QVERIFY2(Result.Ok, qPrintable(Result.Text));
+		QVERIFY(Data["step_count"].toInt() < 4);
+		QCOMPARE(Data["applied"].toBool(), Applied);
+		QCOMPARE(Data["removed_callouts"].toInt(-1), Removed ? 1 : 0);
+		QCOMPARE(Data["removed_places"].toInt(-1), Removed ? 2 : 0);
+		QCOMPARE(Data["removed_views"].toInt(-1), Removed ? 1 : 0);
+		QCOMPARE(Data["removed_page_breaks"].toInt(-1), Removed ? 1 : 0);
+		QCOMPARE(Data["removed_hidden_steps"].toInt(-1), Removed ? 1 : 0);
+		QCOMPARE(Data["removed_lines"].toInt(-1), Removed ? 1 : 0);
+		QVERIFY2(Warnings.contains("callouts: 1, moved items: 2, views: 1, page breaks: 1, hidden steps: 1, lines of a later version: 1") == Removed, qPrintable(Warnings));
+		QCOMPARE(Warnings.contains("is removed if"), Removed && !Applied);
+		QCOMPARE(Warnings.contains("was removed"), Removed && Applied);
+	};
+
+	CheckResult(Test.Call("suggest_steps"), false, true);
+	QCOMPARE(lcGetSuggestModelText(Model), Before);
+
+	QStringList Reports;
+	int DialogCount = 0;
+
+	lcTriggerSuggestSteps(Test.Window.get(), [&Reports](QDialog* Dialog)
+	{
+		Reports.append(Dialog->findChild<QLabel*>("report")->text());
+	}, DialogCount);
+
+	QCOMPARE(DialogCount, 1);
+	QVERIFY2(Reports.join('|').contains("callouts: 1, moved items: 2, views: 1, page breaks: 1, hidden steps: 1, lines of a later version: 1"), qPrintable(Reports.join('|')));
+
+	CheckResult(Test.Call("suggest_steps", { { "apply", true } }), true, true);
+
+	const QByteArray After = lcGetSuggestModelText(Model);
+	QVERIFY2(After.contains(ModelLines) && After.endsWith(KeptLine), After.constData());
+	QCOMPARE(After.count("INSTRUCTIONS"), 3);
+
+	// These steps are there already, so nothing is removed.
+	CheckResult(Test.Call("suggest_steps", { { "apply", true } }), false, false);
+	CheckResult(Test.Call("suggest_steps"), false, false);
+
+	Model->UndoAction();
+	QVERIFY(!Model->CanUndo());
+	QCOMPARE(lcGetSuggestModelText(Model), Before);
+
+	Model->RedoAction();
+	QCOMPARE(lcGetSuggestModelText(Model), After);
+}
+
 void lcStepSuggestionTests::SuggestStepsDialog()
 {
 	lcMcpTestWindow Test;

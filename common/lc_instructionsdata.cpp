@@ -141,6 +141,37 @@ void lcInstructionsModelData::ClearSteps()
 	mSteps = std::make_shared<lcStepMap>();
 }
 
+lcInstructionsRemovedData lcInstructionsModelData::ReplaceSteps(lcStep OldLastStep, lcStep NewLastStep)
+{
+	lcInstructionsRemovedData Removed;
+	lcStepMap Steps;
+
+	for (const auto& [Step, Data] : *mSteps)
+	{
+		// The model lost these before, and they aren't saved.
+		if (Step > OldLastStep)
+			break;
+
+		Removed.Callouts += static_cast<int>(Data.Callouts.size());
+		Removed.Rects += static_cast<int>(Data.Rects.size());
+		Removed.Views += Data.View.has_value();
+		Removed.PageBreaks += Data.PageBreak;
+		Removed.HiddenSteps += Data.Hidden;
+
+		if (Data.UnknownLines.isEmpty())
+			continue;
+
+		if (Step <= NewLastStep)
+			Steps[Step].UnknownLines = Data.UnknownLines;
+		else
+			Removed.UnknownLines += static_cast<int>(Data.UnknownLines.size());
+	}
+
+	mSteps = std::make_shared<lcStepMap>(std::move(Steps));
+
+	return Removed;
+}
+
 bool lcInstructionsModelData::HasCallouts() const
 {
 	return std::any_of(mSteps->begin(), mSteps->end(), [](const std::pair<const lcStep, lcInstructionsStepData>& Step) { return !Step.second.Callouts.isEmpty(); });

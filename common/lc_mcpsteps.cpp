@@ -129,6 +129,29 @@ static double lcMcpCountFilledSteps(const lcStepReport& Report)
 	return static_cast<double>(std::count_if(Report.StepSizes.begin(), Report.StepSizes.end(), [](size_t Size) { return Size != 0; }));
 }
 
+static void lcMcpAddRemovedInstructions(const lcInstructionsRemovedData& Removed, bool Changed, QStringList& Warnings, QJsonObject& Data)
+{
+	QStringList Items;
+
+	const auto AddItem = [&Items, &Data](const char* Key, const char* Text, int Count)
+	{
+		Data.insert(QLatin1String(Key), Count);
+
+		if (Count)
+			Items.append(QString::fromLatin1("%1: %2").arg(QLatin1String(Text), QString::number(Count)));
+	};
+
+	AddItem("removed_callouts", "callouts", Removed.Callouts);
+	AddItem("removed_places", "moved items", Removed.Rects);
+	AddItem("removed_views", "views", Removed.Views);
+	AddItem("removed_page_breaks", "page breaks", Removed.PageBreaks);
+	AddItem("removed_hidden_steps", "hidden steps", Removed.HiddenSteps);
+	AddItem("removed_lines", "lines of a later version", Removed.UnknownLines);
+
+	if (!Items.isEmpty())
+		Warnings.append(QString::fromLatin1("what was set for the old steps in the instructions %1: %2").arg(QLatin1String(Changed ? "was removed, undo brings it back" : "is removed if these steps are applied"), Items.join(QLatin1String(", "))));
+}
+
 lcMcpToolResult lcMcpCommands::SuggestSteps(const QJsonObject& Arguments)
 {
 	const lcResult<lcModel*> ModelResult = GetModelArgument(Arguments);
@@ -171,6 +194,7 @@ lcMcpToolResult lcMcpCommands::SuggestSteps(const QJsonObject& Arguments)
 		return lcMcpToolResult::Error(QString::fromLatin1("There is no step %1, the suggestion has %2 steps.").arg(QString::number(FirstStep), QString::number(StepCount)));
 
 	const size_t RemovedRotations = Model->GetRemovedStepRotations(Steps);
+	const lcInstructionsRemovedData RemovedInstructions = Model->GetRemovedInstructions(Steps);
 	const bool Changed = Apply && Model->SetSuggestedStepsAction(Steps);
 
 	if (Changed)
@@ -241,6 +265,8 @@ lcMcpToolResult lcMcpCommands::SuggestSteps(const QJsonObject& Arguments)
 		{ "before", QJsonObject{ { "step_count", lcMcpCountFilledSteps(Previous) }, { "blocked_count", static_cast<double>(Previous.Blocked.size()) }, { "floating_count", static_cast<double>(Previous.Floating.size()) } } },
 		{ "submodels_without_steps", QJsonArray::fromStringList(SubmodelNames) }
 	};
+
+	lcMcpAddRemovedInstructions(RemovedInstructions, Changed, Warnings, Data);
 
 	if (FirstStep + StepIds.size() <= StepCount)
 	{

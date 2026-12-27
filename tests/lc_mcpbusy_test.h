@@ -1,0 +1,17 @@
+#pragma once
+
+#include "lc_mcpinstructions_test.h"
+
+// Integration tests for the MCP tools while the user is in the middle of something, run by the model instance test executable.
+class lcMcpBusyTests : public lcMcpInstructionsTests
+{
+	Q_OBJECT
+
+private slots:
+	void McpToolHints();
+	void McpBusyMessages();
+	void McpSnapshotWhileEditing_data();
+	void McpSnapshotWhileEditing();
+	void McpPropertyEditHistory();
+	void McpPropertyFieldHistory();
+};

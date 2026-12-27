@@ -202,6 +202,15 @@ bool lcModelHistoryEdit::StateChanged() const
 	return !mStartState.IsEmpty() || !mEndState.IsEmpty();
 }
 
+bool lcModelHistoryEdit::IsStartState(const lcModel* Model) const
+{
+	lcModelHistoryEditState State;
+	SaveState(State, Model);
+
+	return State.Groups == mStartState.Groups && State.Pieces == mStartState.Pieces && State.Cameras == mStartState.Cameras && State.Lights == mStartState.Lights &&
+		State.Instructions == mStartState.Instructions;
+}
+
 void lcModelHistoryEdit::RenamePieces(const std::vector<lcModelPieceRename>& Renames, const lcPieceData* ModelPieceData)
 {
 	Q_UNUSED(ModelPieceData);

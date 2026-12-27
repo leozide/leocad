@@ -1934,11 +1934,12 @@ void lcMcpCommandsTests::McpBusy()
 	const QJsonArray Ops{ lcMcpAddOp({ 0, 0, 0 }) };
 
 	// A property that is being edited has an open history sequence.
-	Model->BeginPropertyEdit(lcObjectPropertyId::ObjectPositionX, 0);
+	Model->BeginPropertyEdit(lcObjectPropertyId::PieceColor, 0);
 	QVERIFY(Model->IsEditing());
+	Model->SetObjectsProperty({ Model->GetPieces()[0].get() }, lcObjectPropertyId::PieceColor, 9);
 	MCP_ERROR(Test.Edit(Ops), "busy");
 	MCP_VERIFY(Test.Call("get_model"));
-	Model->EndPropertyEdit(lcObjectPropertyId::ObjectPositionX, true);
+	Model->EndPropertyEdit(lcObjectPropertyId::PieceColor, false);
 	QVERIFY(!Model->IsEditing());
 
 	// So has a piece that is being dragged with the mouse.

@@ -139,6 +139,9 @@ public:
 	void RenamePieces(const std::vector<lcModelPieceRename>& Renames, const lcPieceData* ModelPieceData) override;
 	void RenameCallouts(const std::vector<lcInstructionsRename>& Renames) override;
 
+	// Returns true if the model is the same as at the start. Only valid before SaveEndState().
+	bool IsStartState(const lcModel* Model) const;
+
 	bool CanMergeWith(const lcModelHistory* Other) const override;
 	void MergeWith(lcModelHistory* Other) override;
 

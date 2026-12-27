@@ -5089,6 +5089,23 @@ void lcModel::EndPropertyEdit(lcObjectPropertyId PropertyId, bool Accept)
 	RemoveFirstUndoIfUnchanged();
 }
 
+bool lcModel::IsPropertyEditUnchanged() const
+{
+	if (mActivePropertyEdit == lcObjectPropertyId::Count || mHistorySequence.size() != 1)
+		return false;
+
+	const lcModelHistoryEdit* const ModelHistoryEdit = dynamic_cast<const lcModelHistoryEdit*>(mHistorySequence.front().get());
+
+	return ModelHistoryEdit && ModelHistoryEdit->IsStartState(this);
+}
+
+void lcModel::DiscardUnchangedPropertyEdit()
+{
+	// Ending the edit would clear the list of changes to redo.
+	mActivePropertyEdit = lcObjectPropertyId::Count;
+	DiscardHistorySequence();
+}
+
 bool lcModel::AnyPiecesSelected() const
 {
 	for (const std::unique_ptr<lcPiece>& Piece : mPieces)

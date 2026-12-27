@@ -570,6 +570,79 @@ void lcMcpBusyTests::MinifigWithoutParts()
 		QVERIFY(!Wizard.mSettings[Type].empty());
 }
 
+// A field that only has the focus isn't in the way of the tools.
+void lcMcpBusyTests::McpPropertyFieldFocus()
+{
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load(gMcpBusyModel));
+
+	lcModel* const Model = Test.GetModel();
+	const QJsonArray Ids = Test.GetIds();
+	const auto GetX = [Model]() { return Model->GetPieces()[0]->mModelWorld.r[3].x; };
+	const auto Move = [&](float X) { return Test.Edit({ QJsonObject{ { "op", "move" }, { "pieces", QJsonArray{ Ids[0] } }, { "by", QJsonArray{ X - GetX(), 0, 0 } } } }); };
+	const char* const Busy = "the user is changing a number in the properties";
+	lcMcpBusyField Position(Test, "Position of the object");
+
+	QVERIFY(Position.Field);
+	MCP_VERIFY(Test.Call("select", { { "pieces", QJsonArray{ Ids[0] } } }));
+	const QString Before = Test.GetLDraw();
+
+	// Undo and redo work too, the field doesn't clear what can be redone.
+	Position.SetFocus(true);
+	QVERIFY(Model->IsEditing());
+	QCOMPARE(lcMcpBusyGetState(Test)["accepts_changes"], QJsonValue(true));
+	QVERIFY(Model->IsEditing());
+	MCP_VERIFY(Move(60));
+	QCOMPARE(GetX(), 60.0f);
+	Position.SetFocus(false);
+	Position.SetFocus(true);
+	MCP_VERIFY(Test.Call("undo"));
+	QCOMPARE(Test.GetLDraw(), Before);
+	Position.SetFocus(false);
+	Position.SetFocus(true);
+	MCP_VERIFY(Test.Call("redo"));
+	QCOMPARE(GetX(), 60.0f);
+	QCOMPARE(Position.Field->value(), 60.0);
+
+	// The field still has the focus. What is typed now is a new edit, and Escape goes back to the change of the tool.
+	Position.Type("37");
+	QCOMPARE(GetX(), 37.0f);
+	MCP_ERROR(Move(80), Busy);
+	MCP_ERROR(Test.Call("undo"), Busy);
+	MCP_ERROR(Test.Call("save_project"), Busy);
+	QCOMPARE(lcMcpBusyGetState(Test)["reason"], QJsonValue("editing"));
+	Position.PressKey(Qt::Key_Escape);
+	QCOMPARE(GetX(), 60.0f);
+	MCP_VERIFY(Move(80));
+
+	Position.SetFocus(true);
+	MCP_VERIFY(Move(90));
+	Position.Type("37");
+	Position.PressKey(Qt::Key_Return);
+	QCOMPARE(GetX(), 37.0f);
+	MCP_VERIFY(Test.Call("undo"));
+	QCOMPARE(GetX(), 90.0f);
+
+	// A tool would replace a text that isn't complete.
+	Position.SetFocus(true);
+	Position.Type("-");
+	QCOMPARE(GetX(), 90.0f);
+	MCP_ERROR(Move(80), Busy);
+	QCOMPARE(Position.Field->text(), QString("-"));
+	Position.PressKey(0, "5");
+	QCOMPARE(GetX(), -5.0f);
+	Position.SetFocus(false);
+	MCP_VERIFY(Move(80));
+
+	// The object of the field is deleted.
+	Position.SetFocus(true);
+	MCP_VERIFY(Test.Edit({ QJsonObject{ { "op", "remove" }, { "pieces", QJsonArray{ Ids[0] } } } }));
+	Position.SetFocus(false);
+	QVERIFY(!Model->IsEditing());
+	MCP_VERIFY(Test.Call("undo"));
+	QCOMPARE(GetX(), 80.0f);
+}
+
 void lcMcpBusyTests::McpDialogs_data()
 {
 	QTest::addColumn<int>("Command");

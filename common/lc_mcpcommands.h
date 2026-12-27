@@ -102,6 +102,9 @@ protected:
 	// The same for a modal dialog, which is the only thing that matters without a window.
 	static std::optional<lcMcpBusyState> GetDialogState();
 
+	// Ends the edits of properties that the user started without changing something yet. Must be called after the check, which only lets these pass.
+	static void EndUnchangedEdits();
+
 	// Adds the state of the user interface to the result of get_project.
 	static void AddState(QString& Text, QJsonObject& Data);
 

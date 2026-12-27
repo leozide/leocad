@@ -641,7 +641,16 @@ public:
 		return mActivePropertyEdit == PropertyId;
 	}
 
+	bool IsEditingProperty() const
+	{
+		return mActivePropertyEdit != lcObjectPropertyId::Count;
+	}
+
 	void EndPropertyEdit(lcObjectPropertyId PropertyId, bool Accept);
+
+	// Returns true if the user is in a field for a property but didn't change it yet. The next change of the field begins a new edit.
+	bool IsPropertyEditUnchanged() const;
+	void DiscardUnchangedPropertyEdit();
 
 	void SetCameraProjection(lcCamera* Camera, lcCameraProjection CameraProjection);
 

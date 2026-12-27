@@ -2,6 +2,7 @@
 #include "lc_mcpcommands.h"
 #include "lc_mcphelpers.h"
 #include "lc_application.h"
+#include "lc_doublespinbox.h"
 #include "lc_instructionsrenderer.h"
 #include "lc_mainwindow.h"
 #include "lc_model.h"
@@ -542,8 +543,12 @@ lcMcpToolResult lcMcpCommands::CallTool(const QString& Name, const QJsonObject& 
 	const lcMcpAccess Access = Command->GetCallAccess ? Command->GetCallAccess(Arguments) : Command->Access;
 
 	if (Access != lcMcpAccess::Read)
+	{
 		if (const std::optional<lcMcpBusyState> State = GetBusyState())
 			return lcMcpToolResult::Error(State->Message);
+
+		EndUnchangedEdits();
+	}
 
 	const QScopedValueRollback<QString> RunningTool(mRunningTool, Command->Name);
 
@@ -631,11 +636,33 @@ std::optional<lcMcpBusyState> lcMcpCommands::GetBusyState()
 	if (QApplication::activePopupWidget())
 		return lcMcpBusyState{ lcMcpBusyReason::Menu, QLatin1String("LeoCAD is busy because the user has a menu open. Try again in a moment."), QString() };
 
+	const lcMcpBusyState FieldState{ lcMcpBusyReason::Editing, QLatin1String("LeoCAD is busy because the user is changing a number in the properties. Ask the user to press Return or Escape or to leave the field, then try again."), QString() };
+
+	// Tools update the fields, which would replace a text that isn't complete.
+	const QList<lcDoubleSpinBox*> Fields = gMainWindow->findChildren<lcDoubleSpinBox*>();
+
+	if (std::any_of(Fields.begin(), Fields.end(), [](const lcDoubleSpinBox* Field) { return Field->HasIncompleteText(); }))
+		return FieldState;
+
 	for (const std::unique_ptr<lcModel>& Model : CurrentProject->GetModels())
-		if (Model->IsEditing())
-			return lcMcpBusyState{ lcMcpBusyReason::Editing, QString::fromLatin1("LeoCAD is busy because the user is changing a value in model '%1'. Try again in a moment.").arg(Model->GetFileName()), QString() };
+	{
+		if (!Model->IsEditing() || Model->IsPropertyEditUnchanged())
+			continue;
+
+		if (Model->IsEditingProperty())
+			return FieldState;
+
+		return lcMcpBusyState{ lcMcpBusyReason::Editing, QString::fromLatin1("LeoCAD is busy because the user is changing a value in model '%1'. Try again in a moment.").arg(Model->GetFileName()), QString() };
+	}
 
 	return std::nullopt;
+}
+
+void lcMcpCommands::EndUnchangedEdits()
+{
+	for (const std::unique_ptr<lcModel>& Model : lcGetActiveProject()->GetModels())
+		if (Model->IsEditing())
+			Model->DiscardUnchangedPropertyEdit();
 }
 
 bool lcMcpCommands::IsMouseBusy(Qt::MouseButtons Buttons, const QPoint& Position, int Timeout)

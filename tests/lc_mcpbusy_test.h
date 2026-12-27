@@ -17,6 +17,7 @@ private slots:
 	void MinifigWithoutParts();
 	void PropertyFieldAfterReturn();
 	void PropertyFieldWithoutFocus();
+	void McpPropertyFieldFocus();
 	void McpDialogs_data();
 	void McpDialogs();
 	void McpNestedDialogs();

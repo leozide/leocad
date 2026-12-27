@@ -18,6 +18,12 @@ public:
 		return mEditing;
 	}
 
+	// Returns true if the text isn't a number yet, the value is still the previous one.
+	bool HasIncompleteText() const
+	{
+		return mEditing && !hasAcceptableInput();
+	}
+
 	QString	textFromValue(double Value) const override;
 	bool eventFilter(QObject* Object, QEvent* Event) override;
 

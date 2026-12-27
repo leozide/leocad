@@ -2,13 +2,6 @@
 #include "lc_instructionsdata.h"
 #include "lc_qutils.h"
 
-constexpr float lcInstructionsMinPageSize = 20.0f;
-constexpr float lcInstructionsMaxPageSize = 2000.0f;
-constexpr int lcInstructionsMaxRows = 10;
-constexpr float lcInstructionsMinZoom = 0.05f;
-constexpr float lcInstructionsMaxZoom = 20.0f;
-constexpr float lcInstructionsMaxAngle = 360.0f;
-
 // Reads a number, and returns nothing if it's missing, broken or outside of the limits.
 static std::optional<float> lcReadNumber(QTextStream& Stream, float Min, float Max)
 {
@@ -34,6 +27,31 @@ static std::optional<int> lcReadCount(QTextStream& Stream)
 	return Ok && Value >= 1 && Value <= lcInstructionsMaxRows ? std::optional<int>(Value) : std::nullopt;
 }
 
+QString lcInstructionsSettings::GetError() const
+{
+	const auto IsSize = [](float Size)
+	{
+		return Size >= lcInstructionsMinPageSize && Size <= lcInstructionsMaxPageSize;
+	};
+
+	if (!IsSize(Width) || !IsSize(Height))
+		return QCoreApplication::translate("lcInstructions", "The width and height of a page must be from %1 to %2 mm.").arg(lcInstructionsMinPageSize).arg(lcInstructionsMaxPageSize);
+
+	if (Rows < 1 || Rows > lcInstructionsMaxRows || Columns < 1 || Columns > lcInstructionsMaxRows)
+		return QCoreApplication::translate("lcInstructions", "A page can have 1 to %1 rows and columns.").arg(lcInstructionsMaxRows);
+
+	if (!(MarginLeft >= 0.0f && MarginTop >= 0.0f && MarginRight >= 0.0f && MarginBottom >= 0.0f))
+		return QCoreApplication::translate("lcInstructions", "Margins can't be negative.");
+
+	const float CellWidth = (Width - MarginLeft - MarginRight) / Columns;
+	const float CellHeight = (Height - MarginTop - MarginBottom) / Rows;
+
+	if (!(CellWidth >= lcInstructionsMinCellSize && CellHeight >= lcInstructionsMinCellSize))
+		return QCoreApplication::translate("lcInstructions", "There must be at least %1 mm for each step between the margins.").arg(lcInstructionsMinCellSize);
+
+	return QString();
+}
+
 lcInstructionsStepData lcInstructionsModelData::GetStep(lcStep Step) const
 {
 	const auto Entry = mSteps->find(Step);
@@ -50,6 +68,22 @@ void lcInstructionsModelData::SetStep(lcStep Step, const lcInstructionsStepData&
 		EditSteps().erase(Step);
 	else
 		EditSteps()[Step] = Data;
+}
+
+lcInstructionsStepData::lcStepView lcInstructionsModelData::GetView(lcStep Step) const
+{
+	lcInstructionsStepData::lcStepView View;
+
+	for (const auto& [ViewStep, Data] : GetSteps())
+	{
+		if (ViewStep > Step)
+			break;
+
+		if (Data.View && (ViewStep == Step || !Data.View->ThisStepOnly))
+			View = *Data.View;
+	}
+
+	return View;
 }
 
 void lcInstructionsModelData::ClearSteps()
@@ -313,7 +347,7 @@ bool lcInstructionsModelData::ParseStepLine(QTextStream& Stream)
 
 	if (Token == QLatin1String("VIEW"))
 	{
-		const std::optional<float> Latitude = lcReadNumber(Stream, -90.0f, 90.0f);
+		const std::optional<float> Latitude = lcReadNumber(Stream, -lcInstructionsMaxLatitude, lcInstructionsMaxLatitude);
 		const std::optional<float> Longitude = lcReadNumber(Stream, -lcInstructionsMaxAngle, lcInstructionsMaxAngle);
 		const std::optional<float> Roll = lcReadNumber(Stream, -lcInstructionsMaxAngle, lcInstructionsMaxAngle);
 

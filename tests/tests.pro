@@ -26,6 +26,7 @@ HEADERS += \
 	lc_tests.h
 
 SOURCES += \
+	../common/lc_instructionslayout.cpp \
 	../common/lc_math.cpp \
 	../common/lc_mcphttp.cpp \
 	../common/lc_mcpprotocol.cpp \
@@ -34,6 +35,7 @@ SOURCES += \
 	../common/lc_mcpstdio.cpp \
 	../common/lc_objectproperty.cpp \
 	../common/lc_partkeywords.cpp \
+	lc_instructionslayout_test.cpp \
 	lc_math_test.cpp \
 	lc_mcp_test.cpp \
 	lc_mcpserver_test.cpp \

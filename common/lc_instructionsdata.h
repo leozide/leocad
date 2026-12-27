@@ -2,6 +2,15 @@
 
 #include "lc_math.h"
 
+constexpr float lcInstructionsMinPageSize = 20.0f; // Millimeters.
+constexpr float lcInstructionsMaxPageSize = 2000.0f;
+constexpr int lcInstructionsMaxRows = 10;
+constexpr float lcInstructionsMinZoom = 0.05f;
+constexpr float lcInstructionsMaxZoom = 20.0f;
+constexpr float lcInstructionsMinCellSize = 20.0f; // Of the room for a step.
+constexpr float lcInstructionsMaxLatitude = 90.0f;
+constexpr float lcInstructionsMaxAngle = 360.0f;
+
 constexpr lcStep lcInstructionsMaxStep = 10000; // Later steps have no data.
 constexpr int lcInstructionsMaxUnknownLines = 1000; // Of a model.
 
@@ -65,6 +74,9 @@ struct lcInstructionsSettings
 		return StepNumber == Other.StepNumber && PartsList == Other.PartsList && BillOfMaterials == Other.BillOfMaterials && Highlight == Other.Highlight;
 	}
 
+	// Returns why the pages can't have these settings, or nothing if they can.
+	QString GetError() const;
+
 	bool operator==(const lcInstructionsSettings& Other) const
 	{
 		return IsPageEqual(Other) && IsShowEqual(Other);
@@ -88,6 +100,10 @@ public:
 
 	lcInstructionsStepData GetStep(lcStep Step) const;
 	void SetStep(lcStep Step, const lcInstructionsStepData& Data); // Does nothing after the last step that can have data.
+
+	// Returns the view of a step, which can be the one of an earlier step.
+	lcInstructionsStepData::lcStepView GetView(lcStep Step) const;
+
 	void ClearSteps();
 
 	// These do the same as the functions of the model that insert and remove a step. A view that is used until the next one isn't lost with its step.

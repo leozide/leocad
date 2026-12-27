@@ -8,6 +8,11 @@ class lcTests : public QObject
 
 private slots:
 	void BoundingBoxVolumeIntersection();
+	void InstructionsCells_data();
+	void InstructionsCells();
+	void InstructionsParts();
+	void InstructionsCell_data();
+	void InstructionsCell();
 	void MathMatrixRoundTrips();
 	void MathTriangleIntersections();
 	void MathTriangleClipping();

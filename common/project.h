@@ -143,8 +143,6 @@ public:
 	void ShowModelListDialog();
 
 	lcResult<void> Load(const QString& FileName);
-	void AddLoadWarning(const QString& Warning);
-	std::vector<QString> GetLoadWarningDetails() const;
 	lcResult<void> Save(const QString& FileName);
 	bool Save(QTextStream& Stream) const;
 	lcResult<void> Merge(const std::vector<Project*>& Sources);
@@ -158,8 +156,14 @@ public:
 	lcResult<void> ExportMainModel(const QString& FileName, const lcCamera* RenderCamera);
 	QImage GetMainModelImage(int Width, int Height);
 	lcResult<QByteArray> SerializeModel(const lcModel* Model, bool SelectedOnly, lcStep LastStep, lcModelSaveMode SaveMode) const;
+
+	const QUuid& GetClipboardIdentity() const
+	{
+		return mClipboardIdentity;
+	}
+
 	// Caller owns the returned model; imported dependencies remain in this project.
-	lcResult<lcModel*> ImportClipboard(const QByteArray& FileData);
+	lcResult<lcModel*> ImportClipboard(const lcClipboardData& Clipboard, const lcModel& Destination);
 	lcResult<void> ExportModel(const QString& FileName, lcModel* Model) const;
 	lcResult<void> Export3DStudio(const QString& FileName);
 	lcResult<void> ExportBrickLink();
@@ -172,35 +176,32 @@ public:
 	void UpdatePieceData(lcPieceData* PieceData) const;
 
 private:
-	struct LoadWarning
-	{
-		QString FileName;
-		QString Message;
-	};
-	void AddLoadWarning(const LoadWarning& Warning);
-
 	struct FileState
 	{
 		QByteArray Hash;
 		bool Exists = false;
 		bool Readable = false;
 	};
+
 	struct DocumentBlock
 	{
 		lcModel* Model = nullptr;
 		std::shared_ptr<const lcEmbeddedData> Data;
 		QByteArray Raw;
+		QByteArray Terminator;
 		QByteArray Baseline;
 		QString OriginalName;
 		bool ExplicitModel = false;
-		bool DuplicateModel = false;
+		bool HeaderBeforeData = false;
 	};
+
+	static QByteArray TerminateModelBlock(QByteArray Text, const DocumentBlock* Original);
 	static QByteArray SerializeModelText(const lcModel* Model, bool SelectedOnly, lcStep LastStep, lcModelSaveMode SaveMode);
 	static QByteArray SerializeStoredModel(const lcModel* Model, const QString& Name, const DocumentBlock* Original, bool NeedsHeader, bool SelectedOnly, lcStep LastStep, lcModelSaveMode SaveMode);
 	static bool WriteRaw(QTextStream& Stream, const QByteArray& Bytes);
 	static bool SameEmbeddedData(const lcEmbeddedData& First, const lcEmbeddedData& Second);
 	static QString NormalizeEmbeddedDataName(const QString& FileName);
-	void LoadLDrawDocument(const QByteArray& FileData, const Project* ReferenceProject, bool ReuseExistingModels);
+	lcResult<void> LoadLDrawDocument(const QByteArray& FileData, const Project* ReferenceProject, bool ReuseExistingModels);
 	std::vector<QString> GetMergedAssetDirectories(const lcModel* Model) const;
 	lcResult<void> ValidateMergedTextureBindings(const Project& Source, const std::map<QString, std::shared_ptr<const lcEmbeddedData>>& MergedData, const lcModel* ClipboardRoot) const;
 	lcResult<void> MergeInternal(const std::vector<Project*>& Sources, const lcModel* ClipboardRoot);
@@ -230,7 +231,6 @@ protected:
 	QTimer mFileCheckTimer;
 
 	std::vector<DocumentBlock> mDocumentBlocks;
-	std::vector<LoadWarning> mLoadWarnings;
 	std::vector<std::shared_ptr<const lcEmbeddedData>> mEmbeddedData;
 	// First definition wins; retain duplicate blocks in mEmbeddedData for saving.
 	std::map<QString, std::shared_ptr<const lcEmbeddedData>> mEmbeddedDataIndex;

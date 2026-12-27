@@ -709,13 +709,9 @@ void lcLight::UpdatePosition(lcStep Step)
 	mPOVRayFadePower.Update(Step);
 
 	if (IsPointLight())
-	{
 		mWorldMatrix = lcMatrix44Translation(mPosition);
-	}
 	else
-	{
 		mWorldMatrix = lcMatrix44(mRotation, mPosition);
-	}
 }
 
 void lcLight::DrawInterface(lcContext* Context, const lcScene& Scene) const

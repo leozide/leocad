@@ -155,7 +155,7 @@ bool lcPiecesLibrary::RenameModelPieceData(lcPieceData* PieceData, const char* N
 	if (!mPieceManager->RenameModelPieceData(PieceData, NewName))
 		return false;
 
-	if (PieceData->mState != lcAssetState::Failed)
+	if (PieceData->GetAssetState() != lcAssetState::Failed)
 		ClearPieceDataLoadError(PieceData);
 
 	return true;
@@ -263,7 +263,7 @@ lcPieceDataRef lcPiecesLibrary::AcquirePieceData(const char* PieceName, Project*
 				return lcPieceDataRef(PieceData, this);
 			}
 		}
-		else if (PieceData->IsLibraryPiece() || PieceData->IsModel() || PieceData->mState != lcAssetState::Failed)
+		else if (PieceData->IsLibraryPiece() || PieceData->IsModel() || PieceData->GetAssetState() != lcAssetState::Failed)
 			return lcPieceDataRef();
 
 		// Keep placements bound to the same identity when recovering or reloading a file.
@@ -1596,14 +1596,14 @@ void lcPiecesLibrary::RequestPieceDataLoad(lcPieceData* PieceData, lcLoadPriorit
 
 	if (PieceData->IsProject() || (PieceData->IsModel() && !PieceData->GetModel()->HasDirectGeometry()))
 	{
-		PieceData->mState = lcAssetState::Loaded;
+		PieceData->SetAssetState(lcAssetState::Loaded);
 		ClearPieceDataLoadError(PieceData);
 		return;
 	}
 
-	if (PieceData->mState == lcAssetState::Unloaded)
+	if (PieceData->GetAssetState() == lcAssetState::Unloaded)
 	{
-		PieceData->mState = lcAssetState::Loading;
+		PieceData->SetAssetState(lcAssetState::Loading);
 		ClearPieceDataLoadError(PieceData);
 
 		const lcBoundingBox& Box = GetLoadingMesh()->mBoundingBox;
@@ -1625,7 +1625,7 @@ void lcPiecesLibrary::PieceDataLoadCancelled(lcPieceData* PieceData)
 {
 	Q_ASSERT(QThread::currentThread() == thread());
 
-	PieceData->mState = lcAssetState::Unloaded;
+	PieceData->SetAssetState(lcAssetState::Unloaded);
 	ClearPieceDataLoadError(PieceData);
 }
 
@@ -1656,12 +1656,12 @@ bool lcPiecesLibrary::WaitForPieceData(const lcPieceDataRef& PieceDataRef)
 {
 	Q_ASSERT(QThread::currentThread() == thread());
 
-	if (PieceDataRef->mState == lcAssetState::Unloaded)
+	if (PieceDataRef->GetAssetState() == lcAssetState::Unloaded)
 		RequestPieceDataLoad(PieceDataRef.Get(), lcLoadPriority::Blocking);
 
 	const bool RequestsSucceeded = mAssetLoader->WaitForPieces({ PieceDataRef.Get() });
 
-	return RequestsSucceeded && PieceDataRef->mState == lcAssetState::Loaded;
+	return RequestsSucceeded && PieceDataRef->GetAssetState() == lcAssetState::Loaded;
 }
 
 bool lcPiecesLibrary::WaitForPieceData(const std::vector<lcPieceDataRef>& PieceDataRefs)
@@ -1673,7 +1673,7 @@ bool lcPiecesLibrary::WaitForPieceData(const std::vector<lcPieceDataRef>& PieceD
 
 	for (const lcPieceDataRef& PieceDataRef : PieceDataRefs)
 	{
-		if (PieceDataRef->mState == lcAssetState::Unloaded)
+		if (PieceDataRef->GetAssetState() == lcAssetState::Unloaded)
 			RequestPieceDataLoad(PieceDataRef.Get(), lcLoadPriority::Blocking);
 
 		Pieces.push_back(PieceDataRef.Get());
@@ -1682,7 +1682,7 @@ bool lcPiecesLibrary::WaitForPieceData(const std::vector<lcPieceDataRef>& PieceD
 	const bool RequestsSucceeded = mAssetLoader->WaitForPieces(Pieces);
 
 	for (const lcPieceDataRef& PieceDataRef : PieceDataRefs)
-		if (PieceDataRef->mState != lcAssetState::Loaded)
+		if (PieceDataRef->GetAssetState() != lcAssetState::Loaded)
 			return false;
 
 	return RequestsSucceeded;
@@ -1750,7 +1750,7 @@ bool lcPiecesLibrary::PublishPieceDataMesh(lcPieceData* PieceData, std::unique_p
 			PieceData->SetMesh(Mesh.release());
 
 		PieceData->SetConnections(std::move(Connections));
-		PieceData->mState = lcAssetState::Loaded;
+		PieceData->SetAssetState(lcAssetState::Loaded);
 		ClearPieceDataLoadError(PieceData);
 	}
 	else
@@ -1804,7 +1804,7 @@ void lcPiecesLibrary::InvalidatePieceDataLoad(lcPieceData* PieceData)
 {
 	Q_ASSERT(QThread::currentThread() == thread());
 
-	PieceData->mState = lcAssetState::Unloaded;
+	PieceData->SetAssetState(lcAssetState::Unloaded);
 	ClearPieceDataLoadError(PieceData);
 
 	if (mAssetLoader)
@@ -2336,7 +2336,7 @@ void lcPiecesLibrary::UpdateStudStyleAndColors(lcStudStyle StudStyle, bool StudC
 
 	const auto ReloadPiece = [this](lcPieceData* PieceData)
 	{
-		if (PieceData->mState != lcAssetState::Loaded || !PieceData->GetMesh() || !(PieceData->GetMesh()->mFlags & lcMeshFlag::HasStyleStud))
+		if (PieceData->GetAssetState() != lcAssetState::Loaded || !PieceData->GetMesh() || !(PieceData->GetMesh()->mFlags & lcMeshFlag::HasStyleStud))
 			return;
 
 		if (PieceData->IsProject())
@@ -2367,6 +2367,7 @@ void lcPiecesLibrary::UpdateStudStyleAndColors(lcStudStyle StudStyle, bool StudC
 		Piece->RefreshGeneratedMesh();
 
 	mAssetLoader->ResumeQueuedWork();
+	emit StudStyleChanged();
 }
 
 lcLibraryPrimitive* lcPiecesLibrary::FindPrimitive(const char* Name) const

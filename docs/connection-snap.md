@@ -23,15 +23,21 @@ library files corresponding to the geometry. Definitions can be declared in a
 part, inherited through referenced subparts, or brought in through `SNAP_INCL`.
 Included definitions are transformed by their include frame and scale; an
 optional grid expands them into repeated connection points. `SNAP_CLEAR` can
-remove prior definitions by id or clear the current set. Nested includes in an
-included connection file are skipped, and malformed or invalid transforms are
-discarded.
+remove prior definitions by id or clear the current set. Nested `SNAP_INCL`
+directives are processed depth first using an explicit stack. The loader
+skips paths already active in the current chain and has no fixed depth limit.
+`SNAP_CLEAR` in an included file only affects that file's records.
+Includes read only shadow directives, so they do not copy connections
+inherited through the included part's geometry. Cycle checks use
+resolved archive paths, so `pin.dat` and `p/pin.dat` identify the same file
+when the primitive exists. Malformed or invalid transforms are discarded.
 
 Each part can have up to 131,072 connection records before terminal stud
 extraction. A separate 128 MiB budget estimates cumulative expansion costs
-across grids, includes, referenced geometry and the final list. Clearing
-records does not reset this budget. If the loader exceeds it, the part keeps
-its mesh and loads without connections.
+across grids, includes, referenced geometry and the final list. Each include
+costs 4 KiB plus the uncompressed file size even if it produces no records.
+Clearing records does not reset this budget. If the loader exceeds
+it, the part keeps its mesh and loads without connections.
 
 The loader supports cylinder, clip, fingers, and generic definitions. It
 converts the loaded frames and dimensions from LDraw coordinates to LeoCAD

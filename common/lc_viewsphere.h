@@ -17,7 +17,7 @@ class lcViewSphere
 public:
 	lcViewSphere(lcView* View);
 
-	void Draw();
+	void Draw(const lcMatrix44& WorldViewMatrix);
 	bool OnMouseMove();
 	bool OnLeftButtonUp();
 	bool OnLeftButtonDown();
@@ -28,7 +28,7 @@ public:
 
 protected:
 	void UpdateSettings();
-	lcMatrix44 GetViewMatrix() const;
+	static lcMatrix44 GetViewMatrix(lcMatrix44 WorldViewMatrix);
 	lcMatrix44 GetProjectionMatrix() const;
 	std::bitset<6> GetIntersectionFlags(lcVector3& Intersection) const;
 

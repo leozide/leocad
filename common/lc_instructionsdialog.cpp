@@ -15,6 +15,7 @@ lcInstructionsStepImageItem::lcInstructionsStepImageItem(QGraphicsItem* Parent, 
 
 void lcInstructionsStepImageItem::Update()
 {
+	const lcScopedGLContextState GLState;
 	lcView View(lcViewType::View, mModel);
 
 	View.SetOffscreenContext();
@@ -22,12 +23,7 @@ void lcInstructionsStepImageItem::Update()
 	View.SetBackgroundOptions({ lcBackgroundMode::CustomColor, lcRGBAFromQColor(mInstructions->GetColorProperty(lcInstructionsPropertyType::StepBackgroundColor, mModel, mStep)) });
 	View.SetSize(mWidth, mHeight);
 
-	std::vector<QImage> Images = View.GetStepImages(mStep, mStep);
-
-	if (!Images.empty())
-		setPixmap(QPixmap::fromImage(Images.front()));
-	else
-		setPixmap(QPixmap());
+	setPixmap(QPixmap::fromImage(View.GetStepImage(mStep)));
 }
 
 lcInstructionsStepNumberItem::lcInstructionsStepNumberItem(QGraphicsItem* Parent, lcInstructions* Instructions, lcModel* Model, lcStep Step)

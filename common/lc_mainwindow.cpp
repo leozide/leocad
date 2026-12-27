@@ -1099,18 +1099,10 @@ void lcMainWindow::UpdateAssets()
 	int Failed = 0;
 	QString FailureDetails;
 
-	for (const QString& Warning : Project->GetLoadWarningDetails())
-	{
-		if (!FailureDetails.isEmpty())
-			FailureDetails += QLatin1Char('\n');
-
-		FailureDetails += Warning;
-	}
-
 	for (const lcPieceDataRef& RequiredData : RequiredPieceData)
 	{
 		const lcPieceData* PieceData = RequiredData.Get();
-		if (PieceData->mState == lcAssetState::Failed)
+		if (PieceData->GetAssetState() == lcAssetState::Failed)
 		{
 			Failed++;
 
@@ -1124,7 +1116,7 @@ void lcMainWindow::UpdateAssets()
 
 			FailureDetails += QStringLiteral("'%1': %2").arg(QString::fromLatin1(PieceData->mFileName), Error);
 		}
-		else if (PieceData->mState != lcAssetState::Loaded)
+		else if (PieceData->GetAssetState() != lcAssetState::Loaded)
 			PendingParts++;
 	}
 
@@ -1316,14 +1308,7 @@ void lcMainWindow::ModelTabChanged(int Index)
 
 void lcMainWindow::ClipboardChanged()
 {
-	const QString MimeType = QLatin1String("application/vnd.leocad-clipboard");
-	const QMimeData* MimeData = QApplication::clipboard()->mimeData();
-	QByteArray ClipboardData;
-
-	if (MimeData && MimeData->hasFormat(MimeType))
-		ClipboardData = MimeData->data(MimeType);
-
-	gApplication->SetClipboard(ClipboardData);
+	gApplication->SetClipboard(lcClipboardData::FromMimeData(QApplication::clipboard()->mimeData()));
 }
 
 void lcMainWindow::ActionTriggered()
@@ -1490,7 +1475,7 @@ void lcMainWindow::Print(QPrinter* Printer)
 				const lcInstructionsPage& PageLayout = Instructions->mPages[Page - 1];
 				lcModel* Model = PageLayout.Steps[0].Model;
 				lcStep Step = PageLayout.Steps[0].Step;
-				QImage Image = Model->GetStepImage(false, StepWidth, StepHeight, Step);
+				QImage Image = Model->GetStepImage(StepWidth, StepHeight, Step);
 
 				if (Image.isNull())
 				{

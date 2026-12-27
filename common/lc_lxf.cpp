@@ -145,12 +145,7 @@ bool lcImportLXFMLFile(const QString& FileData, Project* Project, std::vector<lc
 						TransformValues[Index] = BoneElements[Index].toFloat(&Ok);
 
 						if (!Ok || !std::isfinite(TransformValues[Index]))
-						{
-							for (lcPiece* Piece : Pieces)
-								delete Piece;
-
 							return false;
-						}
 					}
 
 					WorldMatrix[0][0] = TransformValues[0];
@@ -175,7 +170,7 @@ bool lcImportLXFMLFile(const QString& FileData, Project* Project, std::vector<lc
 				}
 
 				if (!BoneFound)
-					continue;
+					return false;
 
 				QString LegoID = PartElement.attribute(QLatin1String("designID"));
 				int Material = PartElement.attribute(QLatin1String("materials")).split(',').first().toInt();
@@ -216,6 +211,9 @@ bool lcImportLXFMLFile(const QString& FileData, Project* Project, std::vector<lc
 				Pieces.push_back(Piece);
 				NumBrickPieces++;
 			}
+
+			if (!NumBrickPieces)
+				return false;
 
 			if (NumBrickPieces > 1)
 			{

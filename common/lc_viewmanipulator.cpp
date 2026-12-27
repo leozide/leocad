@@ -294,13 +294,13 @@ void lcViewManipulator::DestroyResources(lcContext* Context)
 	Context->DestroyIndexBuffer(mRotateMoveIndexBuffer);
 }
 
-void lcViewManipulator::DrawSelectMove(lcTrackButton TrackButton, lcTrackTool TrackTool, quint32 TrackToolSection)
+void lcViewManipulator::DrawSelectMove(lcTrackButton TrackButton, lcTrackTool TrackTool, quint32 TrackToolSection, const lcMatrix44& ViewMatrix, const lcMatrix44& ProjectionMatrix)
 {
 	lcContext* Context = mView->mContext;
 
 	Context->SetMaterial(lcMaterialType::UnlitColor);
-	Context->SetViewMatrix(mView->GetWorldViewMatrix());
-	Context->SetProjectionMatrix(mView->GetProjectionMatrix());
+	Context->SetViewMatrix(ViewMatrix);
+	Context->SetProjectionMatrix(ProjectionMatrix);
 
 	Context->EnableDepthTest(false);
 
@@ -316,7 +316,7 @@ void lcViewManipulator::DrawSelectMove(lcTrackButton TrackButton, lcTrackTool Tr
 	if (ActiveModel != mView->GetModel())
 		WorldMatrix = lcMul(WorldMatrix, mView->GetActiveSubmodelTransform());
 
-	const float OverlayScale = mView->GetOverlayScale();
+	const float OverlayScale = mView->GetOverlayScale(ViewMatrix, ProjectionMatrix);
 	WorldMatrix = lcMul(lcMatrix44Scale(lcVector3(OverlayScale, OverlayScale, OverlayScale)), WorldMatrix);
 
 	Context->SetWorldMatrix(WorldMatrix);
@@ -498,7 +498,7 @@ void lcViewManipulator::DrawSelectMove(lcTrackButton TrackButton, lcTrackTool Tr
 			MoveEndPosition = lcMul31(MoveEndPosition, mView->GetActiveSubmodelTransform());
 		}
 
-		DrawMoveDistance(TrackButton, TrackTool, MoveStartPosition, MoveEndPosition, MoveDistance);
+		DrawMoveDistance(TrackButton, TrackTool, MoveStartPosition, MoveEndPosition, MoveDistance, OverlayScale, ViewMatrix, ProjectionMatrix);
 	}
 
 	Context->EnableDepthTest(true);
@@ -690,17 +690,17 @@ std::optional<lcViewManipulator::lcMoveAxisInfo> lcViewManipulator::GetMoveAxisI
 	}
 }
 
-lcMatrix44 lcViewManipulator::GetRotationDiscWorldMatrix(const lcRotationDiscInfo& DiscInfo, const lcMatrix44& WorldMatrix) const
+lcMatrix44 lcViewManipulator::GetRotationDiscWorldMatrix(const lcRotationDiscInfo& DiscInfo, const lcMatrix44& WorldMatrix, const lcMatrix44& ViewMatrix)
 {
 	if (!DiscInfo.CameraFacing)
 		return lcMul(lcMatrix44FromAxisAngle(lcVector3(DiscInfo.Rotation[1], DiscInfo.Rotation[2], DiscInfo.Rotation[3]), DiscInfo.Rotation[0] * LC_DTOR), WorldMatrix);
 
-	lcMatrix44 CameraWorldMatrix = lcMatrix44AffineInverse(mView->GetWorldViewMatrix());
+	lcMatrix44 CameraWorldMatrix = lcMatrix44AffineInverse(ViewMatrix);
 	CameraWorldMatrix.SetTranslation(WorldMatrix.GetTranslation());
 	return CameraWorldMatrix;
 }
 
-float lcViewManipulator::GetRotationDiscStartAngle(const lcRotationDiscInfo& DiscInfo, const lcMatrix44& DiscWorldMatrix) const
+float lcViewManipulator::GetRotationDiscStartAngle(const lcRotationDiscInfo& DiscInfo, const lcMatrix44& DiscWorldMatrix, const lcMatrix44& ViewMatrix, const lcMatrix44& ProjectionMatrix) const
 {
 	if (DiscInfo.CameraFacing)
 		return mView->GetCameraRotationStartAngle() * LC_RTOD;
@@ -710,7 +710,8 @@ float lcViewManipulator::GetRotationDiscStartAngle(const lcRotationDiscInfo& Dis
 		lcVector3((float)mView->GetMouseDownX(), (float)mView->GetMouseDownY(), 0.0f),
 		lcVector3((float)mView->GetMouseDownX(), (float)mView->GetMouseDownY(), 1.0f)
 	};
-	mView->UnprojectPoints(MouseDownRay, 2);
+	const int Viewport[4] = { 0, 0, mView->GetWidth(), mView->GetHeight() };
+	lcUnprojectPoints(MouseDownRay, 2, ViewMatrix, ProjectionMatrix, Viewport);
 
 	const lcVector3 Center = DiscWorldMatrix.GetTranslation();
 	const lcVector3 Normal = lcNormalize(lcMul30(lcVector3(1.0f, 0.0f, 0.0f), DiscWorldMatrix));
@@ -724,10 +725,10 @@ float lcViewManipulator::GetRotationDiscStartAngle(const lcRotationDiscInfo& Dis
 	return -atan2f(LocalPoint[2], LocalPoint[1]) * LC_RTOD;
 }
 
-void lcViewManipulator::DrawTrackballHover(const lcMatrix44& WorldMatrix, float OverlayScale) const
+void lcViewManipulator::DrawTrackballHover(const lcMatrix44& WorldMatrix, float OverlayScale, const lcMatrix44& ViewMatrix) const
 {
 	lcContext* Context = mView->mContext;
-	lcMatrix44 Mat = lcMatrix44AffineInverse(mView->GetWorldViewMatrix());
+	lcMatrix44 Mat = lcMatrix44AffineInverse(ViewMatrix);
 	Mat.SetTranslation(WorldMatrix.GetTranslation());
 
 	constexpr int SegmentCount = 32;
@@ -749,7 +750,7 @@ void lcViewManipulator::DrawTrackballHover(const lcMatrix44& WorldMatrix, float 
 	Context->EnableColorBlend(false);
 }
 
-bool lcViewManipulator::DrawRotationDisc(lcTrackButton TrackButton, const lcVector3& MouseToolDistance, const std::optional<lcRotationDiscInfo>& RotationDisc, const lcMatrix44& WorldMatrix, float OverlayScale) const
+bool lcViewManipulator::DrawRotationDisc(lcTrackButton TrackButton, const lcVector3& MouseToolDistance, const std::optional<lcRotationDiscInfo>& RotationDisc, const lcMatrix44& WorldMatrix, float OverlayScale, const lcMatrix44& ViewMatrix, const lcMatrix44& ProjectionMatrix) const
 {
 	if (lcIsZero(MouseToolDistance) || TrackButton == lcTrackButton::None || !RotationDisc)
 		return false;
@@ -757,7 +758,7 @@ bool lcViewManipulator::DrawRotationDisc(lcTrackButton TrackButton, const lcVect
 	lcContext* Context = mView->mContext;
 	const lcRotationDiscInfo& DiscInfo = *RotationDisc;
 	const float Radius = DiscInfo.Radius;
-	const lcMatrix44 RotatedWorldMatrix = GetRotationDiscWorldMatrix(DiscInfo, WorldMatrix);
+	const lcMatrix44 RotatedWorldMatrix = GetRotationDiscWorldMatrix(DiscInfo, WorldMatrix, ViewMatrix);
 
 	Context->SetColor(DiscInfo.FillColor[0], DiscInfo.FillColor[1], DiscInfo.FillColor[2], 0.3f);
 	Context->SetWorldMatrix(RotatedWorldMatrix);
@@ -770,7 +771,7 @@ bool lcViewManipulator::DrawRotationDisc(lcTrackButton TrackButton, const lcVect
 	Context->SetVertexBufferPointer(Verts);
 	Context->SetVertexFormatPosition(3);
 
-	const float StartAngle = GetRotationDiscStartAngle(DiscInfo, RotatedWorldMatrix);
+	const float StartAngle = GetRotationDiscStartAngle(DiscInfo, RotatedWorldMatrix, ViewMatrix, ProjectionMatrix);
 	const float StartVectorAngle = DiscInfo.CameraFacing ? StartAngle : -StartAngle;
 	const float SignedRotationAngle = MouseToolDistance[DiscInfo.AxisIndex];
 	const int SegmentCount = std::max(1, (int)ceilf(fabsf(SignedRotationAngle) / (360.0f / 32.0f)));
@@ -822,13 +823,13 @@ bool lcViewManipulator::DrawRotationDisc(lcTrackButton TrackButton, const lcVect
 	return true;
 }
 
-void lcViewManipulator::DrawCameraRotationRing(lcTrackButton TrackButton, lcTrackTool TrackTool, const lcMatrix44& WorldMatrix, float OverlayScale) const
+void lcViewManipulator::DrawCameraRotationRing(lcTrackButton TrackButton, lcTrackTool TrackTool, const lcMatrix44& WorldMatrix, float OverlayScale, const lcMatrix44& ViewMatrix) const
 {
 	if (gMainWindow->GetTool() != lcTool::Rotate || (TrackButton != lcTrackButton::None && TrackTool != lcTrackTool::RotateCamera))
 		return;
 
 	lcContext* Context = mView->mContext;
-	lcMatrix44 Mat = lcMatrix44AffineInverse(mView->GetWorldViewMatrix());
+	lcMatrix44 Mat = lcMatrix44AffineInverse(ViewMatrix);
 	Mat.SetTranslation(WorldMatrix.GetTranslation());
 
 	const float HalfWidth = OverlayScale * 0.035f;
@@ -851,13 +852,13 @@ void lcViewManipulator::DrawCameraRotationRing(lcTrackButton TrackButton, lcTrac
 	Context->DrawPrimitives(GL_TRIANGLE_STRIP, 0, NumVerts);
 }
 
-void lcViewManipulator::DrawAxisRotationRings(lcTrackButton TrackButton, lcTrackTool TrackTool, bool HasAngle, const lcMatrix44& WorldMatrix, float OverlayScale) const
+void lcViewManipulator::DrawAxisRotationRings(lcTrackButton TrackButton, lcTrackTool TrackTool, bool HasAngle, const lcMatrix44& WorldMatrix, float OverlayScale, const lcMatrix44& ViewMatrix) const
 {
 	lcContext* Context = mView->mContext;
-	lcVector3 ViewDir = lcNormalize(mView->GetWorldCameraDirection());
+	const lcVector3 CameraDirection = lcNormalize(lcMul30(lcVector3(0, 0, -1), lcMatrix44AffineInverse(ViewMatrix)));
 	const lcMatrix33 WorldToLocalMatrix = lcMatrix33AffineInverse(lcMatrix33(WorldMatrix));
-	ViewDir = lcMul(ViewDir, WorldToLocalMatrix);
-	const lcVector3 FrontVector = lcNormalize(lcMul(lcNormalize(mView->GetWorldCameraDirection()), WorldToLocalMatrix));
+	const lcVector3 ViewDir = lcMul(CameraDirection, WorldToLocalMatrix);
+	const lcVector3 FrontVector = lcNormalize(ViewDir);
 
 	Context->SetWorldMatrix(WorldMatrix);
 
@@ -955,7 +956,7 @@ void lcViewManipulator::DrawAxisRotationRings(lcTrackButton TrackButton, lcTrack
 	}
 }
 
-void lcViewManipulator::DrawRotationText(lcTrackButton TrackButton, const lcVector3& MouseToolDistance, const std::optional<lcRotationDiscInfo>& RotationDisc, const lcMatrix44& WorldMatrix, float OverlayScale) const
+void lcViewManipulator::DrawRotationText(lcTrackButton TrackButton, const lcVector3& MouseToolDistance, const std::optional<lcRotationDiscInfo>& RotationDisc, const lcMatrix44& WorldMatrix, float OverlayScale, const lcMatrix44& ViewMatrix, const lcMatrix44& ProjectionMatrix) const
 {
 	if (TrackButton == lcTrackButton::None || !RotationDisc || !gTexFont.IsLoaded())
 		return;
@@ -966,14 +967,15 @@ void lcViewManipulator::DrawRotationText(lcTrackButton TrackButton, const lcVect
 	if (lcIsZero(Angle))
 		return;
 
-	const lcMatrix44 RotatedWorldMatrix = GetRotationDiscWorldMatrix(DiscInfo, WorldMatrix);
-	const float StartAngle = GetRotationDiscStartAngle(DiscInfo, RotatedWorldMatrix);
+	const lcMatrix44 RotatedWorldMatrix = GetRotationDiscWorldMatrix(DiscInfo, WorldMatrix, ViewMatrix);
+	const float StartAngle = GetRotationDiscStartAngle(DiscInfo, RotatedWorldMatrix, ViewMatrix, ProjectionMatrix);
 	const float StartVectorAngle = DiscInfo.CameraFacing ? StartAngle : -StartAngle;
 	const float MidAngle = StartVectorAngle + (DiscInfo.CameraFacing ? -0.5f : 0.5f) * Angle;
 	const float Radius = DiscInfo.Radius * OverlayScale * 0.5f;
 	const float MidAngleRadians = MidAngle * LC_DTOR;
 	const lcVector3 TextPosition = DiscInfo.CameraFacing ? lcVector3(cosf(MidAngleRadians) * Radius, sinf(MidAngleRadians) * Radius, 0.0f) : lcVector3(0.0f, cosf(MidAngleRadians) * Radius, sinf(MidAngleRadians) * Radius);
-	const lcVector3 ScreenPos = mView->ProjectPoint(lcMul31(TextPosition, RotatedWorldMatrix));
+	const int Viewport[4] = { 0, 0, mView->GetWidth(), mView->GetHeight() };
+	const lcVector3 ScreenPos = lcProjectPoint(lcMul31(TextPosition, RotatedWorldMatrix), ViewMatrix, ProjectionMatrix, Viewport);
 	const float UIScale = mView->GetUIScale();
 
 	Context->SetMaterial(lcMaterialType::TextSDF);
@@ -994,7 +996,7 @@ void lcViewManipulator::DrawRotationText(lcTrackButton TrackButton, const lcVect
 	Context->EnableColorBlend(false);
 }
 
-void lcViewManipulator::DrawMoveDistance(lcTrackButton TrackButton, lcTrackTool TrackTool, const lcVector3& StartPosition, const lcVector3& EndPosition, float MoveDistance) const
+void lcViewManipulator::DrawMoveDistance(lcTrackButton TrackButton, lcTrackTool TrackTool, const lcVector3& StartPosition, const lcVector3& EndPosition, float MoveDistance, float OverlayScale, const lcMatrix44& ViewMatrix, const lcMatrix44& ProjectionMatrix) const
 {
 	if (TrackButton == lcTrackButton::None)
 		return;
@@ -1013,7 +1015,7 @@ void lcViewManipulator::DrawMoveDistance(lcTrackButton TrackButton, lcTrackTool 
 	const lcVector3 LineEnd = EndPosition;
 	const lcVector3 TextPosition = (LineStart + LineEnd) * 0.5f;
 	const lcVector3 Direction = lcNormalize(Distance);
-	const lcVector3 CameraFront = lcNormalize(mView->GetWorldCameraDirection());
+	const lcVector3 CameraFront = lcNormalize(lcMul30(lcVector3(0, 0, -1), lcMatrix44AffineInverse(ViewMatrix)));
 	lcVector3 ScreenPerpendicular = lcCross(CameraFront, Direction);
 
 	if (lcIsZero(ScreenPerpendicular))
@@ -1022,9 +1024,9 @@ void lcViewManipulator::DrawMoveDistance(lcTrackButton TrackButton, lcTrackTool 
 	if (lcIsZero(ScreenPerpendicular))
 		ScreenPerpendicular = lcCross(lcVector3(1.0f, 0.0f, 0.0f), Direction);
 
-	ScreenPerpendicular = lcNormalize(ScreenPerpendicular) * (mView->GetOverlayScale() * 0.035f);
+	ScreenPerpendicular = lcNormalize(ScreenPerpendicular) * (OverlayScale * 0.035f);
 	const lcVector3 TickHalfLength = ScreenPerpendicular * 3.0f;
-	const lcVector3 TickHalfWidth = Direction * (mView->GetOverlayScale() * 0.035f);
+	const lcVector3 TickHalfWidth = Direction * (OverlayScale * 0.035f);
 	const lcVector3 TextNormal = TickHalfLength;
 	const lcVector3 LineVertices[18] =
 	{
@@ -1046,7 +1048,8 @@ void lcViewManipulator::DrawMoveDistance(lcTrackButton TrackButton, lcTrackTool 
 	if (!gTexFont.IsLoaded())
 		return;
 
-	const lcVector3 ScreenPos = mView->ProjectPoint(TextPosition);
+	const int Viewport[4] = { 0, 0, mView->GetWidth(), mView->GetHeight() };
+	const lcVector3 ScreenPos = lcProjectPoint(TextPosition, ViewMatrix, ProjectionMatrix, Viewport);
 	const float UIScale = mView->GetUIScale();
 
 	Context->SetMaterial(lcMaterialType::TextSDF);
@@ -1063,7 +1066,7 @@ void lcViewManipulator::DrawMoveDistance(lcTrackButton TrackButton, lcTrackTool 
 	gTexFont.GetStringDimensions(&Width, &Height, Buffer);
 	lcVector3 TextScreenPos(ScreenPos[0] / UIScale, ScreenPos[1] / UIScale, 0.0f);
 
-	const lcVector3 NormalScreenPos = mView->ProjectPoint(TextPosition + TextNormal);
+	const lcVector3 NormalScreenPos = lcProjectPoint(TextPosition + TextNormal, ViewMatrix, ProjectionMatrix, Viewport);
 	lcVector3 ScreenNormal(NormalScreenPos[0] - ScreenPos[0], NormalScreenPos[1] - ScreenPos[1], 0.0f);
 	const float ScreenNormalLength = lcLength(ScreenNormal);
 
@@ -1081,15 +1084,15 @@ void lcViewManipulator::DrawMoveDistance(lcTrackButton TrackButton, lcTrackTool 
 	Context->EnableColorBlend(false);
 }
 
-void lcViewManipulator::DrawRotate(lcTrackButton TrackButton, lcTrackTool TrackTool)
+void lcViewManipulator::DrawRotate(lcTrackButton TrackButton, lcTrackTool TrackTool, const lcMatrix44& ViewMatrix, const lcMatrix44& ProjectionMatrix)
 {
 	lcContext* Context = mView->mContext;
 
-	const float OverlayScale = mView->GetOverlayScale();
+	const float OverlayScale = mView->GetOverlayScale(ViewMatrix, ProjectionMatrix);
 
 	Context->SetMaterial(lcMaterialType::UnlitColor);
-	Context->SetViewMatrix(mView->GetWorldViewMatrix());
-	Context->SetProjectionMatrix(mView->GetProjectionMatrix());
+	Context->SetViewMatrix(ViewMatrix);
+	Context->SetProjectionMatrix(ProjectionMatrix);
 	Context->SetLineWidth(1.0f);
 
 	Context->EnableDepthTest(false);
@@ -1104,17 +1107,17 @@ void lcViewManipulator::DrawRotate(lcTrackButton TrackButton, lcTrackTool TrackT
 	}
 
 	if (TrackButton == lcTrackButton::None && TrackTool == lcTrackTool::RotateTrackBall)
-		DrawTrackballHover(WorldMatrix, OverlayScale);
+		DrawTrackballHover(WorldMatrix, OverlayScale, ViewMatrix);
 
 	const std::optional<lcRotationDiscInfo> RotationDisc = GetRotationDiscInfo(TrackTool);
 
-	const bool HasAngle = DrawRotationDisc(TrackButton, MouseToolDistance, RotationDisc, WorldMatrix, OverlayScale);
+	const bool HasAngle = DrawRotationDisc(TrackButton, MouseToolDistance, RotationDisc, WorldMatrix, OverlayScale, ViewMatrix, ProjectionMatrix);
 
-	DrawCameraRotationRing(TrackButton, TrackTool, WorldMatrix, OverlayScale);
+	DrawCameraRotationRing(TrackButton, TrackTool, WorldMatrix, OverlayScale, ViewMatrix);
 
-	DrawAxisRotationRings(TrackButton, TrackTool, HasAngle, WorldMatrix, OverlayScale);
+	DrawAxisRotationRings(TrackButton, TrackTool, HasAngle, WorldMatrix, OverlayScale, ViewMatrix);
 
-	DrawRotationText(TrackButton, MouseToolDistance, RotationDisc, WorldMatrix, OverlayScale);
+	DrawRotationText(TrackButton, MouseToolDistance, RotationDisc, WorldMatrix, OverlayScale, ViewMatrix, ProjectionMatrix);
 
 	Context->EnableDepthTest(true);
 }

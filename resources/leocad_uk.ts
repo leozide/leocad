@@ -268,265 +268,265 @@
         <translation type="unfinished">Edit.SelectPieceColor</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="385"/>
+        <location filename="../common/lc_commands.cpp" line="401"/>
         <source>Edit.TransformRelative</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.TransformRelative</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="393"/>
+        <location filename="../common/lc_commands.cpp" line="409"/>
         <source>Edit.TransformAbsolute</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.TransformAbsolute</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="401"/>
+        <location filename="../common/lc_commands.cpp" line="417"/>
         <source>Edit.TransformToggleRelative</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.TransformToggleRelative</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="409"/>
+        <location filename="../common/lc_commands.cpp" line="425"/>
         <source>Edit.TransformSeparately</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.TransformSeparately</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="417"/>
+        <location filename="../common/lc_commands.cpp" line="433"/>
         <source>Edit.TransformTogether</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.TransformTogether</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="425"/>
+        <location filename="../common/lc_commands.cpp" line="441"/>
         <source>Edit.TransformToggleSeparate</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.TransformToggleSeparate</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="433"/>
+        <location filename="../common/lc_commands.cpp" line="449"/>
         <source>Edit.Snap.Toggle</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.Snap.Toggle</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="441"/>
+        <location filename="../common/lc_commands.cpp" line="457"/>
         <source>Edit.SnapMove.XY0</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.SnapMove.XY0</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="449"/>
+        <location filename="../common/lc_commands.cpp" line="465"/>
         <source>Edit.SnapMove.XY1</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.SnapMove.XY1</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="457"/>
+        <location filename="../common/lc_commands.cpp" line="473"/>
         <source>Edit.SnapMove.XY2</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.SnapMove.XY2</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="465"/>
+        <location filename="../common/lc_commands.cpp" line="481"/>
         <source>Edit.SnapMove.XY3</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.SnapMove.XY3</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="473"/>
+        <location filename="../common/lc_commands.cpp" line="489"/>
         <source>Edit.SnapMove.XY4</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.SnapMove.XY4</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="481"/>
+        <location filename="../common/lc_commands.cpp" line="497"/>
         <source>Edit.SnapMove.XY5</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.SnapMove.XY5</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="489"/>
+        <location filename="../common/lc_commands.cpp" line="505"/>
         <source>Edit.SnapMove.XY6</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.SnapMove.XY6</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="497"/>
+        <location filename="../common/lc_commands.cpp" line="513"/>
         <source>Edit.SnapMove.XY7</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.SnapMove.XY7</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="505"/>
+        <location filename="../common/lc_commands.cpp" line="521"/>
         <source>Edit.SnapMove.XY8</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.SnapMove.XY8</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="513"/>
+        <location filename="../common/lc_commands.cpp" line="529"/>
         <source>Edit.SnapMove.XY9</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.SnapMove.XY9</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="521"/>
+        <location filename="../common/lc_commands.cpp" line="537"/>
         <source>Edit.SnapMove.Z0</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.SnapMove.Z0</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="529"/>
+        <location filename="../common/lc_commands.cpp" line="545"/>
         <source>Edit.SnapMove.Z1</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.SnapMove.Z1</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="537"/>
+        <location filename="../common/lc_commands.cpp" line="553"/>
         <source>Edit.SnapMove.Z2</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.SnapMove.Z2</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="545"/>
+        <location filename="../common/lc_commands.cpp" line="561"/>
         <source>Edit.SnapMove.Z3</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.SnapMove.Z3</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="553"/>
+        <location filename="../common/lc_commands.cpp" line="569"/>
         <source>Edit.SnapMove.Z4</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.SnapMove.Z4</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="561"/>
+        <location filename="../common/lc_commands.cpp" line="577"/>
         <source>Edit.SnapMove.Z5</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.SnapMove.Z5</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="569"/>
+        <location filename="../common/lc_commands.cpp" line="585"/>
         <source>Edit.SnapMove.Z6</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.SnapMove.Z6</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="577"/>
+        <location filename="../common/lc_commands.cpp" line="593"/>
         <source>Edit.SnapMove.Z7</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.SnapMove.Z7</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="585"/>
+        <location filename="../common/lc_commands.cpp" line="601"/>
         <source>Edit.SnapMove.Z8</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.SnapMove.Z8</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="593"/>
+        <location filename="../common/lc_commands.cpp" line="609"/>
         <source>Edit.SnapMove.Z9</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.SnapMove.Z9</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="601"/>
+        <location filename="../common/lc_commands.cpp" line="617"/>
         <source>Edit.SnapAngle.Toggle</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.SnapAngle.Toggle</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="609"/>
+        <location filename="../common/lc_commands.cpp" line="625"/>
         <source>Edit.SnapAngle.Angle0</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.SnapAngle.Angle0</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="617"/>
+        <location filename="../common/lc_commands.cpp" line="633"/>
         <source>Edit.SnapAngle.Angle1</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.SnapAngle.Angle1</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="625"/>
+        <location filename="../common/lc_commands.cpp" line="641"/>
         <source>Edit.SnapAngle.Angle2</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.SnapAngle.Angle2</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="633"/>
+        <location filename="../common/lc_commands.cpp" line="649"/>
         <source>Edit.SnapAngle.Angle3</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.SnapAngle.Angle3</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="641"/>
+        <location filename="../common/lc_commands.cpp" line="657"/>
         <source>Edit.SnapAngle.Angle4</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.SnapAngle.Angle4</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="649"/>
+        <location filename="../common/lc_commands.cpp" line="665"/>
         <source>Edit.SnapAngle.Angle5</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.SnapAngle.Angle5</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="657"/>
+        <location filename="../common/lc_commands.cpp" line="673"/>
         <source>Edit.SnapAngle.Angle6</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.SnapAngle.Angle6</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="665"/>
+        <location filename="../common/lc_commands.cpp" line="681"/>
         <source>Edit.SnapAngle.Angle7</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.SnapAngle.Angle7</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="673"/>
+        <location filename="../common/lc_commands.cpp" line="689"/>
         <source>Edit.SnapAngle.Angle8</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.SnapAngle.Angle8</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="681"/>
+        <location filename="../common/lc_commands.cpp" line="697"/>
         <source>Edit.SnapAngle.Angle9</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.SnapAngle.Angle9</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="689"/>
+        <location filename="../common/lc_commands.cpp" line="705"/>
         <source>Edit.Transform</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.Transform</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="697"/>
+        <location filename="../common/lc_commands.cpp" line="713"/>
         <source>Edit.TransformAbsoluteTranslation</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.TransformAbsoluteTranslation</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="705"/>
+        <location filename="../common/lc_commands.cpp" line="721"/>
         <source>Edit.TransformRelativeTranslation</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.TransformRelativeTranslation</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="713"/>
+        <location filename="../common/lc_commands.cpp" line="729"/>
         <source>Edit.TransformAbsoluteRotation</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.TransformAbsoluteRotation</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="721"/>
+        <location filename="../common/lc_commands.cpp" line="737"/>
         <source>Edit.TransformRelativeRotation</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.TransformRelativeRotation</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="729"/>
+        <location filename="../common/lc_commands.cpp" line="745"/>
         <source>Edit.Tool.Insert</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.Tool.Insert</translation>
@@ -550,1033 +550,1043 @@
         <translation type="unfinished">File.Render.OpenInBlender</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="737"/>
+        <location filename="../common/lc_commands.cpp" line="385"/>
+        <source>Edit.SelectAdjacent</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commands.cpp" line="393"/>
+        <source>Edit.SelectConnected</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commands.cpp" line="753"/>
         <source>Edit.Tool.PointLight</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.Tool.PointLight</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="745"/>
+        <location filename="../common/lc_commands.cpp" line="761"/>
         <source>Edit.Tool.SpotLight</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.Tool.SpotLight</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="753"/>
+        <location filename="../common/lc_commands.cpp" line="769"/>
         <source>Edit.Tool.DirectionalLight</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.Tool.DirectionalLight</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="761"/>
+        <location filename="../common/lc_commands.cpp" line="777"/>
         <source>Edit.Tool.AreaLight</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.Tool.AreaLight</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="769"/>
+        <location filename="../common/lc_commands.cpp" line="785"/>
         <source>Edit.Tool.Camera</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.Tool.Camera</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="777"/>
+        <location filename="../common/lc_commands.cpp" line="793"/>
         <source>Edit.Tool.Select</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.Tool.Select</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="785"/>
+        <location filename="../common/lc_commands.cpp" line="801"/>
         <source>Edit.Tool.Move</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.Tool.Move</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="793"/>
+        <location filename="../common/lc_commands.cpp" line="809"/>
         <source>Edit.Tool.Rotate</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.Tool.Rotate</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="801"/>
+        <location filename="../common/lc_commands.cpp" line="817"/>
         <source>Edit.Tool.Delete</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.Tool.Delete</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="809"/>
+        <location filename="../common/lc_commands.cpp" line="825"/>
         <source>Edit.Tool.Paint</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.Tool.Paint</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="817"/>
+        <location filename="../common/lc_commands.cpp" line="833"/>
         <source>Edit.Tool.ColorPicker</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.Tool.ColorPicker</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="825"/>
+        <location filename="../common/lc_commands.cpp" line="841"/>
         <source>Edit.Tool.Zoom</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.Tool.Zoom</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="833"/>
+        <location filename="../common/lc_commands.cpp" line="849"/>
         <source>Edit.Tool.Pan</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.Tool.Pan</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="841"/>
+        <location filename="../common/lc_commands.cpp" line="857"/>
         <source>Edit.Tool.RotateView</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.Tool.RotateView</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="849"/>
+        <location filename="../common/lc_commands.cpp" line="865"/>
         <source>Edit.Tool.Roll</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.Tool.Roll</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="857"/>
+        <location filename="../common/lc_commands.cpp" line="873"/>
         <source>Edit.Tool.ZoomRegion</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.Tool.ZoomRegion</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="865"/>
+        <location filename="../common/lc_commands.cpp" line="881"/>
         <source>Edit.Cancel</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.Cancel</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="873"/>
+        <location filename="../common/lc_commands.cpp" line="889"/>
         <source>View.Preferences</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.Preferences</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="881"/>
+        <location filename="../common/lc_commands.cpp" line="897"/>
         <source>View.ZoomIn</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.ZoomIn</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="889"/>
+        <location filename="../common/lc_commands.cpp" line="905"/>
         <source>View.ZoomOut</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.ZoomOut</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="897"/>
+        <location filename="../common/lc_commands.cpp" line="913"/>
         <source>View.ZoomExtents</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.ZoomExtents</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="905"/>
+        <location filename="../common/lc_commands.cpp" line="921"/>
         <source>View.LookAt</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.LookAt</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="913"/>
+        <location filename="../common/lc_commands.cpp" line="929"/>
         <source>View.MoveForward</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.MoveForward</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="921"/>
+        <location filename="../common/lc_commands.cpp" line="937"/>
         <source>View.MoveBackward</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.MoveBackward</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="929"/>
+        <location filename="../common/lc_commands.cpp" line="945"/>
         <source>View.MoveLeft</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.MoveLeft</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="937"/>
+        <location filename="../common/lc_commands.cpp" line="953"/>
         <source>View.MoveRight</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.MoveRight</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="945"/>
+        <location filename="../common/lc_commands.cpp" line="961"/>
         <source>View.MoveUp</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.MoveUp</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="953"/>
+        <location filename="../common/lc_commands.cpp" line="969"/>
         <source>View.MoveDown</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.MoveDown</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="961"/>
+        <location filename="../common/lc_commands.cpp" line="977"/>
         <source>View.Viewpoint.Front</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.Viewpoint.Front</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="969"/>
+        <location filename="../common/lc_commands.cpp" line="985"/>
         <source>View.Viewpoint.Back</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.Viewpoint.Back</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="977"/>
+        <location filename="../common/lc_commands.cpp" line="993"/>
         <source>View.Viewpoint.Top</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.Viewpoint.Top</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="985"/>
+        <location filename="../common/lc_commands.cpp" line="1001"/>
         <source>View.Viewpoint.Bottom</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.Viewpoint.Bottom</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="993"/>
+        <location filename="../common/lc_commands.cpp" line="1009"/>
         <source>View.Viewpoint.Left</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.Viewpoint.Left</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1001"/>
+        <location filename="../common/lc_commands.cpp" line="1017"/>
         <source>View.Viewpoint.Right</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.Viewpoint.Right</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1009"/>
+        <location filename="../common/lc_commands.cpp" line="1025"/>
         <source>View.Viewpoint.Home</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.Viewpoint.Home</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1017"/>
+        <location filename="../common/lc_commands.cpp" line="1033"/>
         <source>View.Cameras.None</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.Cameras.None</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1025"/>
+        <location filename="../common/lc_commands.cpp" line="1041"/>
         <source>View.Cameras.Camera01</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.Cameras.Camera01</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1033"/>
+        <location filename="../common/lc_commands.cpp" line="1049"/>
         <source>View.Cameras.Camera02</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.Cameras.Camera02</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1041"/>
+        <location filename="../common/lc_commands.cpp" line="1057"/>
         <source>View.Cameras.Camera03</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.Cameras.Camera03</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1049"/>
+        <location filename="../common/lc_commands.cpp" line="1065"/>
         <source>View.Cameras.Camera04</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.Cameras.Camera04</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1057"/>
+        <location filename="../common/lc_commands.cpp" line="1073"/>
         <source>View.Cameras.Camera05</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.Cameras.Camera05</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1065"/>
+        <location filename="../common/lc_commands.cpp" line="1081"/>
         <source>View.Cameras.Camera06</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.Cameras.Camera06</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1073"/>
+        <location filename="../common/lc_commands.cpp" line="1089"/>
         <source>View.Cameras.Camera07</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.Cameras.Camera07</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1081"/>
+        <location filename="../common/lc_commands.cpp" line="1097"/>
         <source>View.Cameras.Camera08</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.Cameras.Camera08</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1089"/>
+        <location filename="../common/lc_commands.cpp" line="1105"/>
         <source>View.Cameras.Camera09</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.Cameras.Camera09</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1097"/>
+        <location filename="../common/lc_commands.cpp" line="1113"/>
         <source>View.Cameras.Camera10</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.Cameras.Camera10</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1105"/>
+        <location filename="../common/lc_commands.cpp" line="1121"/>
         <source>View.Cameras.Camera11</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.Cameras.Camera11</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1113"/>
+        <location filename="../common/lc_commands.cpp" line="1129"/>
         <source>View.Cameras.Camera12</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.Cameras.Camera12</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1121"/>
+        <location filename="../common/lc_commands.cpp" line="1137"/>
         <source>View.Cameras.Camera13</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.Cameras.Camera13</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1129"/>
+        <location filename="../common/lc_commands.cpp" line="1145"/>
         <source>View.Cameras.Camera14</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.Cameras.Camera14</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1137"/>
+        <location filename="../common/lc_commands.cpp" line="1153"/>
         <source>View.Cameras.Camera15</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.Cameras.Camera15</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1145"/>
+        <location filename="../common/lc_commands.cpp" line="1161"/>
         <source>View.Cameras.Camera16</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.Cameras.Camera16</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1153"/>
+        <location filename="../common/lc_commands.cpp" line="1169"/>
         <source>View.Time.First</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.Time.First</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1161"/>
+        <location filename="../common/lc_commands.cpp" line="1177"/>
         <source>View.Time.Previous</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.Time.Previous</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1169"/>
+        <location filename="../common/lc_commands.cpp" line="1185"/>
         <source>View.Time.Next</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.Time.Next</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1177"/>
+        <location filename="../common/lc_commands.cpp" line="1193"/>
         <source>View.Time.Last</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.Time.Last</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1185"/>
+        <location filename="../common/lc_commands.cpp" line="1201"/>
         <source>View.Time.InsertBefore</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.Time.InsertBefore</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1193"/>
+        <location filename="../common/lc_commands.cpp" line="1209"/>
         <source>View.Time.InsertAfter</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.Time.InsertAfter</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1201"/>
+        <location filename="../common/lc_commands.cpp" line="1217"/>
         <source>View.Time.Delete</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.Time.Delete</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1209"/>
+        <location filename="../common/lc_commands.cpp" line="1225"/>
         <source>View.Time.AddKeys</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.Time.AddKeys</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1217"/>
+        <location filename="../common/lc_commands.cpp" line="1233"/>
         <source>View.SplitHorizontal</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.SplitHorizontal</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1225"/>
+        <location filename="../common/lc_commands.cpp" line="1241"/>
         <source>View.SplitVertical</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.SplitVertical</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1233"/>
+        <location filename="../common/lc_commands.cpp" line="1249"/>
         <source>View.RemoveView</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.RemoveView</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1241"/>
+        <location filename="../common/lc_commands.cpp" line="1257"/>
         <source>View.ResetViews</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.ResetViews</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1249"/>
+        <location filename="../common/lc_commands.cpp" line="1265"/>
         <source>View.Toolbars.Standard</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.Toolbars.Standard</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1257"/>
+        <location filename="../common/lc_commands.cpp" line="1273"/>
         <source>View.Toolbars.Tools</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.Toolbars.Tools</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1265"/>
+        <location filename="../common/lc_commands.cpp" line="1281"/>
         <source>View.Toolbars.Time</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.Toolbars.Time</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1273"/>
+        <location filename="../common/lc_commands.cpp" line="1289"/>
         <source>View.Toolbars.Parts</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.Toolbars.Parts</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1281"/>
+        <location filename="../common/lc_commands.cpp" line="1297"/>
         <source>View.Toolbars.Colors</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.Toolbars.Colors</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1289"/>
+        <location filename="../common/lc_commands.cpp" line="1305"/>
         <source>View.Toolbars.Properties</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.Toolbars.Properties</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1297"/>
+        <location filename="../common/lc_commands.cpp" line="1313"/>
         <source>View.Toolbars.Timeline</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.Toolbars.Timeline</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1305"/>
+        <location filename="../common/lc_commands.cpp" line="1321"/>
         <source>View.Toolbars.Preview</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.Toolbars.Preview</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1313"/>
+        <location filename="../common/lc_commands.cpp" line="1329"/>
         <source>View.FullScreen</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.FullScreen</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1321"/>
+        <location filename="../common/lc_commands.cpp" line="1337"/>
         <source>View.CloseCurrentTab</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.CloseCurrentTab</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1329"/>
+        <location filename="../common/lc_commands.cpp" line="1345"/>
         <source>View.Shade.Wireframe</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.Shade.Wireframe</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1337"/>
+        <location filename="../common/lc_commands.cpp" line="1353"/>
         <source>View.Shade.Flat</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.Shade.Flat</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1345"/>
+        <location filename="../common/lc_commands.cpp" line="1361"/>
         <source>View.Shade.DefaultLights</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.Shade.DefaultLights</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1353"/>
+        <location filename="../common/lc_commands.cpp" line="1369"/>
         <source>View.Projection.Perspective</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.Projection.Perspective</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1361"/>
+        <location filename="../common/lc_commands.cpp" line="1377"/>
         <source>View.Projection.Orthographic</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.Projection.Orthographic</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1369"/>
+        <location filename="../common/lc_commands.cpp" line="1385"/>
         <source>View.ToggleViewSphere</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.ToggleViewSphere</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1377"/>
+        <location filename="../common/lc_commands.cpp" line="1393"/>
         <source>View.ToggleAxisIcon</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.ToggleAxisIcon</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1385"/>
+        <location filename="../common/lc_commands.cpp" line="1401"/>
         <source>View.ToggleGrid</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.ToggleGrid</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1393"/>
+        <location filename="../common/lc_commands.cpp" line="1409"/>
         <source>View.FadePreviousSteps</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">View.FadePreviousSteps</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1401"/>
+        <location filename="../common/lc_commands.cpp" line="1417"/>
         <source>Piece.Insert</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Piece.Insert</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1409"/>
+        <location filename="../common/lc_commands.cpp" line="1425"/>
         <source>Piece.Delete</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Piece.Delete</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1417"/>
+        <location filename="../common/lc_commands.cpp" line="1433"/>
         <source>Piece.Duplicate</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Piece.Duplicate</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1425"/>
+        <location filename="../common/lc_commands.cpp" line="1441"/>
         <source>Piece.PaintSelected</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Piece.PaintSelected</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1433"/>
+        <location filename="../common/lc_commands.cpp" line="1449"/>
         <source>Piece.ResetPivotPoint</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Piece.ResetPivotPoint</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1441"/>
+        <location filename="../common/lc_commands.cpp" line="1457"/>
         <source>Piece.RemoveKeyFrames</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Piece.RemoveKeyFrames</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1449"/>
+        <location filename="../common/lc_commands.cpp" line="1465"/>
         <source>Piece.ControlPoint.Insert</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Piece.ControlPoint.Insert</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1457"/>
+        <location filename="../common/lc_commands.cpp" line="1473"/>
         <source>Piece.ControlPoint.Remove</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Piece.ControlPoint.Remove</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1465"/>
+        <location filename="../common/lc_commands.cpp" line="1481"/>
         <source>Piece.TrainTrack.FocusNext</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Piece.TrainTrack.FocusNext</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1473"/>
+        <location filename="../common/lc_commands.cpp" line="1489"/>
         <source>Piece.TrainTrack.FocusPrevious</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Piece.TrainTrack.FocusPrevious</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1481"/>
+        <location filename="../common/lc_commands.cpp" line="1497"/>
         <source>Piece.TrainTrack.Rotate</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Piece.TrainTrack.Rotate</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1489"/>
+        <location filename="../common/lc_commands.cpp" line="1505"/>
         <source>Piece.Move.PlusX</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Piece.Move.PlusX</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1497"/>
+        <location filename="../common/lc_commands.cpp" line="1513"/>
         <source>Piece.Move.MinusX</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Piece.Move.MinusX</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1505"/>
+        <location filename="../common/lc_commands.cpp" line="1521"/>
         <source>Piece.Move.PlusY</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Piece.Move.PlusY</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1513"/>
+        <location filename="../common/lc_commands.cpp" line="1529"/>
         <source>Piece.Move.MinusY</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Piece.Move.MinusY</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1521"/>
+        <location filename="../common/lc_commands.cpp" line="1537"/>
         <source>Piece.Move.PlusZ</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Piece.Move.PlusZ</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1529"/>
+        <location filename="../common/lc_commands.cpp" line="1545"/>
         <source>Piece.Move.MinusZ</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Piece.Move.MinusZ</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1537"/>
+        <location filename="../common/lc_commands.cpp" line="1553"/>
         <source>Piece.Rotate.PlusX</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Piece.Rotate.PlusX</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1545"/>
+        <location filename="../common/lc_commands.cpp" line="1561"/>
         <source>Piece.Rotate.MinusX</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Piece.Rotate.MinusX</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1553"/>
+        <location filename="../common/lc_commands.cpp" line="1569"/>
         <source>Piece.Rotate.PlusY</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Piece.Rotate.PlusY</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1561"/>
+        <location filename="../common/lc_commands.cpp" line="1577"/>
         <source>Piece.Rotate.MinusY</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Piece.Rotate.MinusY</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1569"/>
+        <location filename="../common/lc_commands.cpp" line="1585"/>
         <source>Piece.Rotate.PlusZ</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Piece.Rotate.PlusZ</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1577"/>
+        <location filename="../common/lc_commands.cpp" line="1593"/>
         <source>Piece.Rotate.MinusZ</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Piece.Rotate.MinusZ</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1585"/>
+        <location filename="../common/lc_commands.cpp" line="1601"/>
         <source>Piece.MinifigWizard</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Piece.MinifigWizard</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1593"/>
+        <location filename="../common/lc_commands.cpp" line="1609"/>
         <source>Piece.Array</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Piece.Array</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1601"/>
+        <location filename="../common/lc_commands.cpp" line="1617"/>
         <source>Piece.ViewSelectedModel</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Piece.ViewSelectedModel</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1609"/>
+        <location filename="../common/lc_commands.cpp" line="1625"/>
         <source>Piece.MoveSelectionToModel</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Piece.MoveSelectionToModel</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1617"/>
+        <location filename="../common/lc_commands.cpp" line="1633"/>
         <source>Piece.InlineSelectedModels</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Piece.InlineSelectedModels</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1625"/>
+        <location filename="../common/lc_commands.cpp" line="1641"/>
         <source>Piece.EditSelectedSubmodel</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Piece.EditSelectedSubmodel</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1633"/>
+        <location filename="../common/lc_commands.cpp" line="1649"/>
         <source>Piece.EditEndSubmodel</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Piece.EditEndSubmodel</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1641"/>
+        <location filename="../common/lc_commands.cpp" line="1657"/>
         <source>Piece.Group</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Piece.Group</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1649"/>
+        <location filename="../common/lc_commands.cpp" line="1665"/>
         <source>Piece.Ungroup</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Piece.Ungroup</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1657"/>
+        <location filename="../common/lc_commands.cpp" line="1673"/>
         <source>Piece.GroupAdd</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Piece.GroupAdd</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1665"/>
+        <location filename="../common/lc_commands.cpp" line="1681"/>
         <source>Piece.GroupRemove</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Piece.GroupRemove</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1673"/>
+        <location filename="../common/lc_commands.cpp" line="1689"/>
         <source>Piece.GroupEdit</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Piece.GroupEdit</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1681"/>
+        <location filename="../common/lc_commands.cpp" line="1697"/>
         <source>Piece.HideSelected</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Piece.HideSelected</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1689"/>
+        <location filename="../common/lc_commands.cpp" line="1705"/>
         <source>Piece.HideUnselected</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Piece.HideUnselected</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1697"/>
+        <location filename="../common/lc_commands.cpp" line="1713"/>
         <source>Piece.UnhideSelected</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Piece.UnhideSelected</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1705"/>
+        <location filename="../common/lc_commands.cpp" line="1721"/>
         <source>Piece.UnhideAll</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Piece.UnhideAll</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1713"/>
+        <location filename="../common/lc_commands.cpp" line="1729"/>
         <source>Piece.ShowEarlier</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Piece.ShowEarlier</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1721"/>
+        <location filename="../common/lc_commands.cpp" line="1737"/>
         <source>Piece.ShowLater</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Piece.ShowLater</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1729"/>
+        <location filename="../common/lc_commands.cpp" line="1745"/>
         <source>Model.New</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Model.New</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1737"/>
+        <location filename="../common/lc_commands.cpp" line="1753"/>
         <source>Model.Properties</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Model.Properties</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1745"/>
+        <location filename="../common/lc_commands.cpp" line="1761"/>
         <source>Model.List</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Model.List</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1753"/>
+        <location filename="../common/lc_commands.cpp" line="1769"/>
         <source>Model.Model01</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Model.Model01</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1761"/>
+        <location filename="../common/lc_commands.cpp" line="1777"/>
         <source>Model.Model02</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Model.Model02</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1769"/>
+        <location filename="../common/lc_commands.cpp" line="1785"/>
         <source>Model.Model03</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Model.Model03</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1777"/>
+        <location filename="../common/lc_commands.cpp" line="1793"/>
         <source>Model.Model04</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Model.Model04</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1785"/>
+        <location filename="../common/lc_commands.cpp" line="1801"/>
         <source>Model.Model05</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Model.Model05</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1793"/>
+        <location filename="../common/lc_commands.cpp" line="1809"/>
         <source>Model.Model06</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Model.Model06</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1801"/>
+        <location filename="../common/lc_commands.cpp" line="1817"/>
         <source>Model.Model07</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Model.Model07</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1809"/>
+        <location filename="../common/lc_commands.cpp" line="1825"/>
         <source>Model.Model08</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Model.Model08</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1817"/>
+        <location filename="../common/lc_commands.cpp" line="1833"/>
         <source>Model.Model09</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Model.Model09</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1825"/>
+        <location filename="../common/lc_commands.cpp" line="1841"/>
         <source>Model.Model10</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Model.Model10</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1833"/>
+        <location filename="../common/lc_commands.cpp" line="1849"/>
         <source>Model.Model11</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Model.Model11</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1841"/>
+        <location filename="../common/lc_commands.cpp" line="1857"/>
         <source>Model.Model12</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Model.Model12</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1849"/>
+        <location filename="../common/lc_commands.cpp" line="1865"/>
         <source>Model.Model13</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Model.Model13</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1857"/>
+        <location filename="../common/lc_commands.cpp" line="1873"/>
         <source>Model.Model14</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Model.Model14</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1865"/>
+        <location filename="../common/lc_commands.cpp" line="1881"/>
         <source>Model.Model15</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Model.Model15</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1873"/>
+        <location filename="../common/lc_commands.cpp" line="1889"/>
         <source>Model.Model16</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Model.Model16</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1881"/>
+        <location filename="../common/lc_commands.cpp" line="1897"/>
         <source>Model.Model17</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Model.Model17</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1889"/>
+        <location filename="../common/lc_commands.cpp" line="1905"/>
         <source>Model.Model18</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Model.Model18</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1897"/>
+        <location filename="../common/lc_commands.cpp" line="1913"/>
         <source>Model.Model19</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Model.Model19</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1905"/>
+        <location filename="../common/lc_commands.cpp" line="1921"/>
         <source>Model.Model20</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Model.Model20</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1913"/>
+        <location filename="../common/lc_commands.cpp" line="1929"/>
         <source>Model.Model21</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Model.Model21</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1921"/>
+        <location filename="../common/lc_commands.cpp" line="1937"/>
         <source>Model.Model22</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Model.Model22</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1929"/>
+        <location filename="../common/lc_commands.cpp" line="1945"/>
         <source>Model.Model23</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Model.Model23</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1937"/>
+        <location filename="../common/lc_commands.cpp" line="1953"/>
         <source>Model.Model24</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Model.Model24</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1945"/>
+        <location filename="../common/lc_commands.cpp" line="1961"/>
         <source>Model.Model25</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Model.Model25</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1953"/>
+        <location filename="../common/lc_commands.cpp" line="1969"/>
         <source>Model.Model26</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Model.Model26</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1961"/>
+        <location filename="../common/lc_commands.cpp" line="1977"/>
         <source>Model.Model27</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Model.Model27</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1969"/>
+        <location filename="../common/lc_commands.cpp" line="1985"/>
         <source>Model.Model28</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Model.Model28</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1977"/>
+        <location filename="../common/lc_commands.cpp" line="1993"/>
         <source>Model.Model29</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Model.Model29</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1985"/>
+        <location filename="../common/lc_commands.cpp" line="2001"/>
         <source>Model.Model30</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Model.Model30</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1993"/>
+        <location filename="../common/lc_commands.cpp" line="2009"/>
         <source>Model.Model31</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Model.Model31</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2001"/>
+        <location filename="../common/lc_commands.cpp" line="2017"/>
         <source>Model.Model32</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Model.Model32</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2009"/>
+        <location filename="../common/lc_commands.cpp" line="2025"/>
         <source>Model.Model33</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Model.Model33</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2017"/>
+        <location filename="../common/lc_commands.cpp" line="2033"/>
         <source>Model.Model34</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Model.Model34</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2025"/>
+        <location filename="../common/lc_commands.cpp" line="2041"/>
         <source>Model.Model35</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Model.Model35</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2033"/>
+        <location filename="../common/lc_commands.cpp" line="2049"/>
         <source>Model.Model36</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Model.Model36</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2041"/>
+        <location filename="../common/lc_commands.cpp" line="2057"/>
         <source>Model.Model37</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Model.Model37</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2049"/>
+        <location filename="../common/lc_commands.cpp" line="2065"/>
         <source>Model.Model38</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Model.Model38</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2057"/>
+        <location filename="../common/lc_commands.cpp" line="2073"/>
         <source>Model.Model39</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Model.Model39</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2065"/>
+        <location filename="../common/lc_commands.cpp" line="2081"/>
         <source>Model.Model40</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Model.Model40</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2073"/>
+        <location filename="../common/lc_commands.cpp" line="2089"/>
         <source>Help.WhatsThis</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Help.WhatsThis</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2081"/>
+        <location filename="../common/lc_commands.cpp" line="2097"/>
         <source>Help.HomePage</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Help.HomePage</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2089"/>
+        <location filename="../common/lc_commands.cpp" line="2105"/>
         <source>Help.BugReport</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Help.BugReport</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2097"/>
+        <location filename="../common/lc_commands.cpp" line="2113"/>
         <source>Help.Updates</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Help.Updates</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2105"/>
+        <location filename="../common/lc_commands.cpp" line="2121"/>
         <source>Help.About</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Help.About</translation>
@@ -1585,13 +1595,13 @@
 <context>
     <name>Camera Projection</name>
     <message>
-        <location filename="../common/camera.cpp" line="63"/>
+        <location filename="../common/camera.cpp" line="61"/>
         <source>Perspective</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Перспектива</translation>
     </message>
     <message>
-        <location filename="../common/camera.cpp" line="66"/>
+        <location filename="../common/camera.cpp" line="64"/>
         <source>Orthographic</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Орфографічний</translation>
@@ -1715,21 +1725,33 @@
     </message>
     <message>
         <location filename="../common/object.cpp" line="93"/>
-        <source>Change Spot Light Cone Angle</source>
-        <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Зміна кута конуса точкового світла</translation>
+        <source>Change Spotlight Cone Angle</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../common/object.cpp" line="96"/>
-        <source>Change Spot Light Penumbra Angle</source>
-        <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Змінити кут напівтіні прожектора</translation>
+        <source>Change Spotlight Penumbra Angle</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../common/object.cpp" line="99"/>
+        <source>Change Spotlight POV-Ray Tightness</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Change Spot Light Cone Angle</source>
+        <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
+        <translation type="obsolete">Зміна кута конуса точкового світла</translation>
+    </message>
+    <message>
+        <source>Change Spot Light Penumbra Angle</source>
+        <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
+        <translation type="obsolete">Змінити кут напівтіні прожектора</translation>
+    </message>
+    <message>
         <source>Change Spot Light POV-Ray Tightness</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Змініть герметичність прожектора POV-Ray</translation>
+        <translation type="obsolete">Змініть герметичність прожектора POV-Ray</translation>
     </message>
     <message>
         <location filename="../common/object.cpp" line="102"/>
@@ -1747,25 +1769,25 @@
 <context>
     <name>Light Shapes</name>
     <message>
-        <location filename="../common/light.cpp" line="76"/>
+        <location filename="../common/light.cpp" line="77"/>
         <source>Rectangle</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Прямокутник</translation>
     </message>
     <message>
-        <location filename="../common/light.cpp" line="79"/>
+        <location filename="../common/light.cpp" line="80"/>
         <source>Square</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Квадратний</translation>
     </message>
     <message>
-        <location filename="../common/light.cpp" line="82"/>
+        <location filename="../common/light.cpp" line="83"/>
         <source>Disk</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">диск</translation>
     </message>
     <message>
-        <location filename="../common/light.cpp" line="85"/>
+        <location filename="../common/light.cpp" line="86"/>
         <source>Ellipse</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Еліпс</translation>
@@ -1774,25 +1796,29 @@
 <context>
     <name>Light Types</name>
     <message>
-        <location filename="../common/light.cpp" line="43"/>
+        <location filename="../common/light.cpp" line="44"/>
         <source>Point Light</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Точкове світло</translation>
     </message>
     <message>
-        <location filename="../common/light.cpp" line="46"/>
         <source>Spot Light</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Точкове світло</translation>
+        <translation type="obsolete">Точкове світло</translation>
     </message>
     <message>
-        <location filename="../common/light.cpp" line="49"/>
+        <location filename="../common/light.cpp" line="47"/>
+        <source>Spotlight</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/light.cpp" line="50"/>
         <source>Directional Light</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Спрямоване світло</translation>
     </message>
     <message>
-        <location filename="../common/light.cpp" line="52"/>
+        <location filename="../common/light.cpp" line="53"/>
         <source>Area Light</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Зона освітлення</translation>
@@ -1816,7 +1842,7 @@
         <location filename="../common/lc_commands.cpp" line="25"/>
         <source>&amp;Merge...</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">&amp;Об'єднати...</translation>
+        <translation type="unfinished">&amp;Об&apos;єднати...</translation>
     </message>
     <message>
         <location filename="../common/lc_commands.cpp" line="33"/>
@@ -2085,1279 +2111,1297 @@
     </message>
     <message>
         <location filename="../common/lc_commands.cpp" line="386"/>
+        <source>Adjacent Selection</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commands.cpp" line="394"/>
+        <source>Connected Selection</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commands.cpp" line="402"/>
         <source>Relative Transforms</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Відносні перетворення</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="394"/>
+        <location filename="../common/lc_commands.cpp" line="410"/>
         <source>Absolute Transforms</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Абсолютні трансформації</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="402"/>
+        <location filename="../common/lc_commands.cpp" line="418"/>
         <source>Toggle Relative Transforms</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Перемикання відносних перетворень</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="410"/>
+        <location filename="../common/lc_commands.cpp" line="426"/>
         <source>Rotate Separately</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Повертати окремо</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="418"/>
+        <location filename="../common/lc_commands.cpp" line="434"/>
         <source>Rotate Together</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Обертати разом</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="426"/>
+        <location filename="../common/lc_commands.cpp" line="442"/>
         <source>Toggle Separate Transforms</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Перемикання окремих трансформацій</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="434"/>
+        <location filename="../common/lc_commands.cpp" line="450"/>
         <source>Move Snap Enabled</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Move Snap увімкнено</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="442"/>
-        <location filename="../common/lc_commands.cpp" line="522"/>
-        <location filename="../common/lc_commands.cpp" line="610"/>
-        <location filename="../common/lc_commands.cpp" line="1018"/>
+        <location filename="../common/lc_commands.cpp" line="458"/>
+        <location filename="../common/lc_commands.cpp" line="538"/>
+        <location filename="../common/lc_commands.cpp" line="626"/>
+        <location filename="../common/lc_commands.cpp" line="1034"/>
         <source>None</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Жодного</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="450"/>
-        <location filename="../common/lc_commands.cpp" line="530"/>
+        <location filename="../common/lc_commands.cpp" line="466"/>
+        <location filename="../common/lc_commands.cpp" line="546"/>
         <source>1/20 Stud</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">1/20 Стад</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="458"/>
-        <location filename="../common/lc_commands.cpp" line="538"/>
+        <location filename="../common/lc_commands.cpp" line="474"/>
+        <location filename="../common/lc_commands.cpp" line="554"/>
         <source>1/4 Stud</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">1/4 шпилька</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="466"/>
-        <location filename="../common/lc_commands.cpp" line="546"/>
+        <location filename="../common/lc_commands.cpp" line="482"/>
+        <location filename="../common/lc_commands.cpp" line="562"/>
         <source>1 Flat</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">1 Квартира</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="474"/>
-        <location filename="../common/lc_commands.cpp" line="554"/>
+        <location filename="../common/lc_commands.cpp" line="490"/>
+        <location filename="../common/lc_commands.cpp" line="570"/>
         <source>1/2 Stud</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">1/2 шпилька</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="482"/>
-        <location filename="../common/lc_commands.cpp" line="562"/>
+        <location filename="../common/lc_commands.cpp" line="498"/>
+        <location filename="../common/lc_commands.cpp" line="578"/>
         <source>1 Stud</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">1 Стад</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="490"/>
+        <location filename="../common/lc_commands.cpp" line="506"/>
         <source>2 Studs</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">2 шпильки</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="498"/>
+        <location filename="../common/lc_commands.cpp" line="514"/>
         <source>3 Studs</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">3 шпильки</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="506"/>
+        <location filename="../common/lc_commands.cpp" line="522"/>
         <source>4 Studs</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">4 шпильки</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="514"/>
+        <location filename="../common/lc_commands.cpp" line="530"/>
         <source>8 Studs</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">8 шпильки</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="570"/>
+        <location filename="../common/lc_commands.cpp" line="586"/>
         <source>1 Brick</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">1 Цегла</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="578"/>
+        <location filename="../common/lc_commands.cpp" line="594"/>
         <source>2 Bricks</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">2 Цеглини</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="586"/>
+        <location filename="../common/lc_commands.cpp" line="602"/>
         <source>4 Bricks</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">4 Цеглини</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="594"/>
+        <location filename="../common/lc_commands.cpp" line="610"/>
         <source>8 Bricks</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">8 Цеглин</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="602"/>
+        <location filename="../common/lc_commands.cpp" line="618"/>
         <source>Rotation Snap Enabled</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Прив’язку повороту ввімкнено</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="618"/>
+        <location filename="../common/lc_commands.cpp" line="634"/>
         <source>1 Degree</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">1 ступінь</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="626"/>
+        <location filename="../common/lc_commands.cpp" line="642"/>
         <source>5 Degrees</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">5 градусів</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="634"/>
+        <location filename="../common/lc_commands.cpp" line="650"/>
         <source>15 Degrees</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">15 градусів</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="642"/>
+        <location filename="../common/lc_commands.cpp" line="658"/>
         <source>22.5 Degrees</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">22,5 градусів</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="650"/>
+        <location filename="../common/lc_commands.cpp" line="666"/>
         <source>30 Degrees</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">30 градусів</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="658"/>
+        <location filename="../common/lc_commands.cpp" line="674"/>
         <source>45 Degrees</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">45 градусів</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="666"/>
+        <location filename="../common/lc_commands.cpp" line="682"/>
         <source>60 Degrees</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">60 градусів</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="674"/>
+        <location filename="../common/lc_commands.cpp" line="690"/>
         <source>90 Degrees</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">90 градусів</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="682"/>
+        <location filename="../common/lc_commands.cpp" line="698"/>
         <source>180 Degrees</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">180 градусів</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="690"/>
+        <location filename="../common/lc_commands.cpp" line="706"/>
         <source>Transform</source>
         <translation type="unfinished">Трансформувати</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="698"/>
+        <location filename="../common/lc_commands.cpp" line="714"/>
         <source>Absolute Translation</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Абсолютний переклад</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="706"/>
+        <location filename="../common/lc_commands.cpp" line="722"/>
         <source>Relative Translation</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Відносний переклад</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="714"/>
+        <location filename="../common/lc_commands.cpp" line="730"/>
         <source>Absolute Rotation</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Абсолютне обертання</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="722"/>
+        <location filename="../common/lc_commands.cpp" line="738"/>
         <source>Relative Rotation</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Відносне обертання</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="730"/>
+        <location filename="../common/lc_commands.cpp" line="746"/>
         <source>Insert</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Вставка</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="738"/>
+        <location filename="../common/lc_commands.cpp" line="754"/>
         <source>Point Light</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Точкове світло</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="746"/>
         <source>Spot Light</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Точкове світло</translation>
+        <translation type="obsolete">Точкове світло</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="754"/>
+        <location filename="../common/lc_commands.cpp" line="770"/>
         <source>Directional Light</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Спрямоване світло</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="762"/>
+        <location filename="../common/lc_commands.cpp" line="778"/>
         <source>Area Light</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Зона освітлення</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="770"/>
+        <location filename="../common/lc_commands.cpp" line="786"/>
         <source>Camera</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Камера</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="778"/>
+        <location filename="../common/lc_commands.cpp" line="794"/>
         <source>Select</source>
         <translation type="unfinished">Виділити</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="786"/>
+        <location filename="../common/lc_commands.cpp" line="802"/>
         <source>Move</source>
         <translation type="unfinished">Перемістити</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="794"/>
+        <location filename="../common/lc_commands.cpp" line="810"/>
         <source>Rotate</source>
         <translation type="unfinished">Покрутити</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="802"/>
+        <location filename="../common/lc_commands.cpp" line="818"/>
         <source>Delete</source>
         <translation type="unfinished">Видалити</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="810"/>
+        <location filename="../common/lc_commands.cpp" line="826"/>
         <source>Paint</source>
         <translation type="unfinished">Фарбувати</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="818"/>
+        <location filename="../common/lc_commands.cpp" line="834"/>
         <source>Color Picker</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Палітра кольорів</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="826"/>
+        <location filename="../common/lc_commands.cpp" line="842"/>
         <source>Zoom</source>
         <translation type="unfinished">Масштабувати</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="834"/>
+        <location filename="../common/lc_commands.cpp" line="850"/>
         <source>Pan</source>
         <translation type="unfinished">Подвинути</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="842"/>
+        <location filename="../common/lc_commands.cpp" line="858"/>
         <source>Rotate View</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Повернути перегляд</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="850"/>
+        <location filename="../common/lc_commands.cpp" line="866"/>
         <source>Roll</source>
         <translation type="unfinished">Нахилити</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="858"/>
+        <location filename="../common/lc_commands.cpp" line="874"/>
         <source>Zoom Region</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Збільшити область</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="866"/>
+        <location filename="../common/lc_commands.cpp" line="882"/>
         <source>Cancel Action</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Скасувати дію</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="874"/>
+        <location filename="../common/lc_commands.cpp" line="890"/>
         <source>P&amp;references...</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&amp;Налаштування...</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="882"/>
+        <location filename="../common/lc_commands.cpp" line="898"/>
         <source>Zoom In</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Збільшити</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="890"/>
+        <location filename="../common/lc_commands.cpp" line="906"/>
         <source>Zoom Out</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Зменшити</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="898"/>
+        <location filename="../common/lc_commands.cpp" line="914"/>
         <source>Zoom E&amp;xtents</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&amp;Розміри масштабування</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="906"/>
+        <location filename="../common/lc_commands.cpp" line="922"/>
         <source>Look At</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Подивіться</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="914"/>
+        <location filename="../common/lc_commands.cpp" line="930"/>
         <source>Move Forward</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Рухайтеся вперед</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="922"/>
+        <location filename="../common/lc_commands.cpp" line="938"/>
         <source>Move Backward</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Переміщення назад</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="930"/>
+        <location filename="../common/lc_commands.cpp" line="946"/>
         <source>Move Left</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Рух ліворуч</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="938"/>
+        <location filename="../common/lc_commands.cpp" line="954"/>
         <source>Move Right</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Рух праворуч</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="946"/>
+        <location filename="../common/lc_commands.cpp" line="962"/>
         <source>Move Up</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Рух вгору</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="954"/>
+        <location filename="../common/lc_commands.cpp" line="970"/>
         <source>Move Down</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Рух вниз</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="962"/>
+        <location filename="../common/lc_commands.cpp" line="978"/>
         <source>&amp;Front</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&amp;Фронт</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="970"/>
+        <location filename="../common/lc_commands.cpp" line="986"/>
         <source>&amp;Back</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&amp;Назад</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="978"/>
+        <location filename="../common/lc_commands.cpp" line="994"/>
         <source>&amp;Top</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&amp;Топ</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="986"/>
+        <location filename="../common/lc_commands.cpp" line="1002"/>
         <source>B&amp;ottom</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&amp;Дно</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="994"/>
+        <location filename="../common/lc_commands.cpp" line="1010"/>
         <source>&amp;Left</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&amp;Ліворуч</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1002"/>
+        <location filename="../common/lc_commands.cpp" line="1018"/>
         <source>&amp;Right</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&amp;правильно</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1010"/>
+        <location filename="../common/lc_commands.cpp" line="1026"/>
         <source>&amp;Home</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&amp;додому</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1026"/>
+        <location filename="../common/lc_commands.cpp" line="1042"/>
         <source>Camera 1</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Камера 1</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1034"/>
+        <location filename="../common/lc_commands.cpp" line="1050"/>
         <source>Camera 2</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Камера 2</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1042"/>
+        <location filename="../common/lc_commands.cpp" line="1058"/>
         <source>Camera 3</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Камера 3</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1050"/>
+        <location filename="../common/lc_commands.cpp" line="1066"/>
         <source>Camera 4</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Камера 4</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1058"/>
+        <location filename="../common/lc_commands.cpp" line="1074"/>
         <source>Camera 5</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Камера 5</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1066"/>
+        <location filename="../common/lc_commands.cpp" line="1082"/>
         <source>Camera 6</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Камера 6</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1074"/>
+        <location filename="../common/lc_commands.cpp" line="1090"/>
         <source>Camera 7</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Камера 7</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1082"/>
+        <location filename="../common/lc_commands.cpp" line="1098"/>
         <source>Camera 8</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Камера 8</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1090"/>
+        <location filename="../common/lc_commands.cpp" line="1106"/>
         <source>Camera 9</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Камера 9</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1098"/>
+        <location filename="../common/lc_commands.cpp" line="1114"/>
         <source>Camera 10</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Камера 10</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1106"/>
+        <location filename="../common/lc_commands.cpp" line="1122"/>
         <source>Camera 11</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Камера 11</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1114"/>
+        <location filename="../common/lc_commands.cpp" line="1130"/>
         <source>Camera 12</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Камера 12</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1122"/>
+        <location filename="../common/lc_commands.cpp" line="1138"/>
         <source>Camera 13</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Камера 13</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1130"/>
+        <location filename="../common/lc_commands.cpp" line="1146"/>
         <source>Camera 14</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Камера 14</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1138"/>
+        <location filename="../common/lc_commands.cpp" line="1154"/>
         <source>Camera 15</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Камера 15</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1146"/>
+        <location filename="../common/lc_commands.cpp" line="1162"/>
         <source>Camera 16</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Камера 16</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1154"/>
+        <location filename="../common/lc_commands.cpp" line="1170"/>
         <source>First</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">перше</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1162"/>
+        <location filename="../common/lc_commands.cpp" line="1178"/>
         <source>Previous</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Попередній</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1170"/>
+        <location filename="../common/lc_commands.cpp" line="1186"/>
         <source>Next</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Далі</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1178"/>
+        <location filename="../common/lc_commands.cpp" line="1194"/>
         <source>Last</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Останній</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1186"/>
+        <location filename="../common/lc_commands.cpp" line="1202"/>
         <source>Insert Before</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Вставити перед</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1194"/>
+        <location filename="../common/lc_commands.cpp" line="1210"/>
         <source>Insert After</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Вставити після</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1202"/>
-        <location filename="../common/lc_commands.cpp" line="2130"/>
+        <location filename="../common/lc_commands.cpp" line="1218"/>
+        <location filename="../common/lc_commands.cpp" line="2146"/>
         <source>Remove Step</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Видалити крок</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1210"/>
+        <location filename="../common/lc_commands.cpp" line="1226"/>
         <source>Add Keys</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Додати ключі</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1218"/>
+        <location filename="../common/lc_commands.cpp" line="1234"/>
         <source>Split &amp;Horizontal</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&amp;Розділ по горизонталі</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1226"/>
+        <location filename="../common/lc_commands.cpp" line="1242"/>
         <source>Split &amp;Vertical</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&amp;Спліт по вертикалі</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1234"/>
+        <location filename="../common/lc_commands.cpp" line="1250"/>
         <source>Re&amp;move View</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&amp;Видалити перегляд</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1242"/>
+        <location filename="../common/lc_commands.cpp" line="1258"/>
         <source>Rese&amp;t Views</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&amp;Скинути перегляди</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1250"/>
+        <location filename="../common/lc_commands.cpp" line="1266"/>
         <source>Standard</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Стандартний</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1258"/>
+        <location filename="../common/lc_commands.cpp" line="1274"/>
         <source>Tools</source>
         <translation type="unfinished">Інтструменти</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1266"/>
+        <location filename="../common/lc_commands.cpp" line="1282"/>
         <source>Time</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">час</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1274"/>
+        <location filename="../common/lc_commands.cpp" line="1290"/>
         <source>Pieces</source>
         <translation type="unfinished">Блоків</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1282"/>
+        <location filename="../common/lc_commands.cpp" line="1298"/>
         <source>Colors</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Кольори</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1290"/>
+        <location filename="../common/lc_commands.cpp" line="1306"/>
         <source>Properties</source>
         <translation type="unfinished">Властивості</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1298"/>
+        <location filename="../common/lc_commands.cpp" line="1314"/>
         <source>Timeline</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Хронологія</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1306"/>
+        <location filename="../common/lc_commands.cpp" line="1322"/>
         <source>Preview</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Попередній перегляд</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1314"/>
+        <location filename="../common/lc_commands.cpp" line="1330"/>
         <source>&amp;Full Screen</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&amp;Повний екран</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1322"/>
+        <location filename="../common/lc_commands.cpp" line="1338"/>
         <source>Close &amp;Tab</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&amp;Закрити вкладку</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1330"/>
+        <location filename="../common/lc_commands.cpp" line="1346"/>
         <source>&amp;Wireframe</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&amp;Каркас</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1338"/>
+        <location filename="../common/lc_commands.cpp" line="1354"/>
         <source>&amp;Flat Shading</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&amp;Плоске затінення</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1346"/>
+        <location filename="../common/lc_commands.cpp" line="1362"/>
         <source>&amp;Default Lights</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&amp;Світло за замовчуванням</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1354"/>
+        <location filename="../common/lc_commands.cpp" line="1370"/>
         <source>&amp;Perspective</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&amp;Перспектива</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1362"/>
+        <location filename="../common/lc_commands.cpp" line="1378"/>
         <source>&amp;Orthographic</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&amp;Орфографічний</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1370"/>
+        <location filename="../common/lc_commands.cpp" line="1386"/>
         <source>View Sphere</source>
         <translation type="unfinished">Сфера візуалізації</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1378"/>
+        <location filename="../common/lc_commands.cpp" line="1394"/>
         <source>Axis Icon</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Значок осі</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1386"/>
+        <location filename="../common/lc_commands.cpp" line="1402"/>
         <source>Base Grid</source>
         <translation type="unfinished">Базова сітка</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1394"/>
+        <location filename="../common/lc_commands.cpp" line="1410"/>
         <source>Fade Previous Steps</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Зникнення попередніх кроків</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1402"/>
+        <location filename="../common/lc_commands.cpp" line="1418"/>
         <source>&amp;Insert</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&amp;Вставка</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1410"/>
+        <location filename="../common/lc_commands.cpp" line="1426"/>
         <source>&amp;Delete</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&amp;Видалити</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1418"/>
+        <location filename="../common/lc_commands.cpp" line="1434"/>
         <source>&amp;Duplicate</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&amp;дублікат</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1426"/>
+        <location filename="../common/lc_commands.cpp" line="1442"/>
         <source>&amp;Paint Selected</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&amp;Вибрана фарба</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1434"/>
+        <location filename="../common/lc_commands.cpp" line="1450"/>
         <source>Reset &amp;Pivot Point</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&amp;Скинути опорну точку</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1442"/>
         <source>Remove &amp;Key Frames</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">&amp;Видалити ключові кадри</translation>
+        <translation type="obsolete">&amp;Видалити ключові кадри</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1450"/>
+        <location filename="../common/lc_commands.cpp" line="762"/>
+        <source>Spotlight</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commands.cpp" line="1458"/>
+        <source>Remove &amp;Keyframes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commands.cpp" line="1466"/>
         <source>Insert Control Point</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Вставте контрольну точку</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1458"/>
+        <location filename="../common/lc_commands.cpp" line="1474"/>
         <source>Remove Control Point</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Видалити контрольну точку</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1466"/>
+        <location filename="../common/lc_commands.cpp" line="1482"/>
         <source>Focus Next Connection</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Перейти до наступного підключення</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1474"/>
+        <location filename="../common/lc_commands.cpp" line="1490"/>
         <source>Focus Previous Connection</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Перейти до попереднього підключення</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1482"/>
+        <location filename="../common/lc_commands.cpp" line="1498"/>
         <source>Rotate Train Track</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Повернути колію поїзда</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1490"/>
+        <location filename="../common/lc_commands.cpp" line="1506"/>
         <source>Move +X</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Перемістіть +X</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1498"/>
+        <location filename="../common/lc_commands.cpp" line="1514"/>
         <source>Move -X</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Перемістіть -X</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1506"/>
+        <location filename="../common/lc_commands.cpp" line="1522"/>
         <source>Move +Y</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Перемістіть +Y</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1514"/>
+        <location filename="../common/lc_commands.cpp" line="1530"/>
         <source>Move -Y</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Переміщення -Y</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1522"/>
+        <location filename="../common/lc_commands.cpp" line="1538"/>
         <source>Move +Z</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Перемістіть +Z</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1530"/>
+        <location filename="../common/lc_commands.cpp" line="1546"/>
         <source>Move -Z</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Переміщення -Z</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1538"/>
+        <location filename="../common/lc_commands.cpp" line="1554"/>
         <source>Rotate +X</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Обернути +X</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1546"/>
+        <location filename="../common/lc_commands.cpp" line="1562"/>
         <source>Rotate -X</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Повернути -X</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1554"/>
+        <location filename="../common/lc_commands.cpp" line="1570"/>
         <source>Rotate +Y</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Обернути +Y</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1562"/>
+        <location filename="../common/lc_commands.cpp" line="1578"/>
         <source>Rotate -Y</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Обертати -Y</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1570"/>
+        <location filename="../common/lc_commands.cpp" line="1586"/>
         <source>Rotate +Z</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Повернути +Z</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1578"/>
+        <location filename="../common/lc_commands.cpp" line="1594"/>
         <source>Rotate -Z</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Поворот -Z</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1586"/>
+        <location filename="../common/lc_commands.cpp" line="1602"/>
         <source>Minifig &amp;Wizard...</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&amp;Майстер Minifig...</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1594"/>
+        <location filename="../common/lc_commands.cpp" line="1610"/>
         <source>A&amp;rray...</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&amp;Масив...</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1602"/>
+        <location filename="../common/lc_commands.cpp" line="1618"/>
         <source>Open Selected Model</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Відкрийте вибрану модель</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1610"/>
+        <location filename="../common/lc_commands.cpp" line="1626"/>
         <source>Move to New Model...</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Перейти до нової моделі...</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1618"/>
+        <location filename="../common/lc_commands.cpp" line="1634"/>
         <source>Inline Selected Models</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Вбудовані вибрані моделі</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1626"/>
+        <location filename="../common/lc_commands.cpp" line="1642"/>
         <source>Edit Selected Submodel</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Редагувати вибрану підмодель</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1634"/>
+        <location filename="../common/lc_commands.cpp" line="1650"/>
         <source>End Submodel Editing</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Завершити редагування підмоделі</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1642"/>
+        <location filename="../common/lc_commands.cpp" line="1658"/>
         <source>&amp;Group...</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&amp;Група...</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1650"/>
+        <location filename="../common/lc_commands.cpp" line="1666"/>
         <source>&amp;Ungroup</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&amp;Розгрупувати</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1658"/>
+        <location filename="../common/lc_commands.cpp" line="1674"/>
         <source>&amp;Add to Group</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&amp;Додати до групи</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1666"/>
+        <location filename="../common/lc_commands.cpp" line="1682"/>
         <source>Re&amp;move from Group</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&amp;Видалити з групи</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1674"/>
+        <location filename="../common/lc_commands.cpp" line="1690"/>
         <source>&amp;Edit Groups...</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&amp;Редагувати групи...</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1682"/>
+        <location filename="../common/lc_commands.cpp" line="1698"/>
         <source>&amp;Hide Selected</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&amp;Приховати вибране</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1690"/>
+        <location filename="../common/lc_commands.cpp" line="1706"/>
         <source>Hide &amp;Unselected</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&amp;Сховати невибране</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1698"/>
+        <location filename="../common/lc_commands.cpp" line="1714"/>
         <source>&amp;Unhide Selected</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&amp;Показати вибране</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1706"/>
+        <location filename="../common/lc_commands.cpp" line="1722"/>
         <source>U&amp;nhide All</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&amp;Показати все</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1714"/>
+        <location filename="../common/lc_commands.cpp" line="1730"/>
         <source>Show Earlier</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Показати Раніше</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1722"/>
+        <location filename="../common/lc_commands.cpp" line="1738"/>
         <source>Show Later</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Показати пізніше</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1730"/>
+        <location filename="../common/lc_commands.cpp" line="1746"/>
         <source>New Submodel...</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Нова підмодель...</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1738"/>
+        <location filename="../common/lc_commands.cpp" line="1754"/>
         <source>Prope&amp;rties...</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&amp;Властивості...</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1746"/>
+        <location filename="../common/lc_commands.cpp" line="1762"/>
         <source>Submodels...</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Підмоделі...</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1754"/>
+        <location filename="../common/lc_commands.cpp" line="1770"/>
         <source>Model 1</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Модель 1</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1762"/>
+        <location filename="../common/lc_commands.cpp" line="1778"/>
         <source>Model 2</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Модель 2</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1770"/>
+        <location filename="../common/lc_commands.cpp" line="1786"/>
         <source>Model 3</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Модель 3</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1778"/>
+        <location filename="../common/lc_commands.cpp" line="1794"/>
         <source>Model 4</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Модель 4</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1786"/>
+        <location filename="../common/lc_commands.cpp" line="1802"/>
         <source>Model 5</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Модель 5</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1794"/>
+        <location filename="../common/lc_commands.cpp" line="1810"/>
         <source>Model 6</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Модель 6</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1802"/>
+        <location filename="../common/lc_commands.cpp" line="1818"/>
         <source>Model 7</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Модель 7</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1810"/>
+        <location filename="../common/lc_commands.cpp" line="1826"/>
         <source>Model 8</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Модель 8</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1818"/>
+        <location filename="../common/lc_commands.cpp" line="1834"/>
         <source>Model 9</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Модель 9</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1826"/>
+        <location filename="../common/lc_commands.cpp" line="1842"/>
         <source>Model 10</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Модель 10</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1834"/>
+        <location filename="../common/lc_commands.cpp" line="1850"/>
         <source>Model 11</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Модель 11</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1842"/>
+        <location filename="../common/lc_commands.cpp" line="1858"/>
         <source>Model 12</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Модель 12</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1850"/>
+        <location filename="../common/lc_commands.cpp" line="1866"/>
         <source>Model 13</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Модель 13</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1858"/>
+        <location filename="../common/lc_commands.cpp" line="1874"/>
         <source>Model 14</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Модель 14</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1866"/>
+        <location filename="../common/lc_commands.cpp" line="1882"/>
         <source>Model 15</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Модель 15</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1874"/>
+        <location filename="../common/lc_commands.cpp" line="1890"/>
         <source>Model 16</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Модель 16</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1882"/>
+        <location filename="../common/lc_commands.cpp" line="1898"/>
         <source>Model 17</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Модель 17</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1890"/>
+        <location filename="../common/lc_commands.cpp" line="1906"/>
         <source>Model 18</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Модель 18</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1898"/>
+        <location filename="../common/lc_commands.cpp" line="1914"/>
         <source>Model 19</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Модель 19</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1906"/>
+        <location filename="../common/lc_commands.cpp" line="1922"/>
         <source>Model 20</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Модель 20</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1914"/>
+        <location filename="../common/lc_commands.cpp" line="1930"/>
         <source>Model 21</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Модель 21</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1922"/>
+        <location filename="../common/lc_commands.cpp" line="1938"/>
         <source>Model 22</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Модель 22</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1930"/>
+        <location filename="../common/lc_commands.cpp" line="1946"/>
         <source>Model 23</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Модель 23</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1938"/>
+        <location filename="../common/lc_commands.cpp" line="1954"/>
         <source>Model 24</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Модель 24</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1946"/>
+        <location filename="../common/lc_commands.cpp" line="1962"/>
         <source>Model 25</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Модель 25</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1954"/>
+        <location filename="../common/lc_commands.cpp" line="1970"/>
         <source>Model 26</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Модель 26</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1962"/>
+        <location filename="../common/lc_commands.cpp" line="1978"/>
         <source>Model 27</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Модель 27</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1970"/>
+        <location filename="../common/lc_commands.cpp" line="1986"/>
         <source>Model 28</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Модель 28</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1978"/>
+        <location filename="../common/lc_commands.cpp" line="1994"/>
         <source>Model 29</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Модель 29</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1986"/>
+        <location filename="../common/lc_commands.cpp" line="2002"/>
         <source>Model 30</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Модель 30</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1994"/>
+        <location filename="../common/lc_commands.cpp" line="2010"/>
         <source>Model 31</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Модель 31</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2002"/>
+        <location filename="../common/lc_commands.cpp" line="2018"/>
         <source>Model 32</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Модель 32</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2010"/>
+        <location filename="../common/lc_commands.cpp" line="2026"/>
         <source>Model 33</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Модель 33</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2018"/>
+        <location filename="../common/lc_commands.cpp" line="2034"/>
         <source>Model 34</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Модель 34</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2026"/>
+        <location filename="../common/lc_commands.cpp" line="2042"/>
         <source>Model 35</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Модель 35</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2034"/>
+        <location filename="../common/lc_commands.cpp" line="2050"/>
         <source>Model 36</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Модель 36</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2042"/>
+        <location filename="../common/lc_commands.cpp" line="2058"/>
         <source>Model 37</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Модель 37</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2050"/>
+        <location filename="../common/lc_commands.cpp" line="2066"/>
         <source>Model 38</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Модель 38</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2058"/>
+        <location filename="../common/lc_commands.cpp" line="2074"/>
         <source>Model 39</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Модель 39</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2066"/>
+        <location filename="../common/lc_commands.cpp" line="2082"/>
         <source>Model 40</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Модель 40</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2074"/>
+        <location filename="../common/lc_commands.cpp" line="2090"/>
         <source>What&apos;s This?</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Що це?</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2082"/>
+        <location filename="../common/lc_commands.cpp" line="2098"/>
         <source>LeoCAD &amp;Home Page</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&amp;LeoCAD Домашня сторінка</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2090"/>
+        <location filename="../common/lc_commands.cpp" line="2106"/>
         <source>Report a Bug</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Повідомити про помилку</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2098"/>
+        <location filename="../common/lc_commands.cpp" line="2114"/>
         <source>Check for &amp;Updates...</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&amp;Перевірити наявність оновлень...</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2106"/>
+        <location filename="../common/lc_commands.cpp" line="2122"/>
         <source>&amp;About...</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&amp;Про...</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2114"/>
+        <location filename="../common/lc_commands.cpp" line="2130"/>
         <source>Insert Step Before</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Вставити крок перед</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2122"/>
+        <location filename="../common/lc_commands.cpp" line="2138"/>
         <source>Insert Step After</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Вставити крок після</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2138"/>
+        <location filename="../common/lc_commands.cpp" line="2154"/>
         <source>Move Selection Here</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Перемістити виділення сюди</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2146"/>
+        <location filename="../common/lc_commands.cpp" line="2162"/>
         <source>Move Selection Before</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Перемістити виділення перед</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2154"/>
+        <location filename="../common/lc_commands.cpp" line="2170"/>
         <source>Move Selection After</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Перемістити виділення після</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2162"/>
+        <location filename="../common/lc_commands.cpp" line="2178"/>
         <source>Set Current Step</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Установити поточний крок</translation>
@@ -3375,90 +3419,90 @@
 <context>
     <name>Mouse</name>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2173"/>
+        <location filename="../common/lc_commands.cpp" line="2189"/>
         <source>NewPiece</source>
         <translation>НовийБлок</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2174"/>
+        <location filename="../common/lc_commands.cpp" line="2190"/>
         <source>NewPointLight</source>
         <translation>НовеТочковеСвітло</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2175"/>
+        <location filename="../common/lc_commands.cpp" line="2191"/>
         <source>NewSpotLight</source>
         <translation>НовеПрожекторнеСвітло</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2176"/>
+        <location filename="../common/lc_commands.cpp" line="2192"/>
         <source>NewDirectionalLight</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Нове спрямоване світло</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2177"/>
+        <location filename="../common/lc_commands.cpp" line="2193"/>
         <source>NewAreaLight</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Нове освітлення області</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2178"/>
+        <location filename="../common/lc_commands.cpp" line="2194"/>
         <source>NewCamera</source>
         <translation>НоваКамера</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2179"/>
+        <location filename="../common/lc_commands.cpp" line="2195"/>
         <source>Select</source>
         <translation>Виділити</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2180"/>
+        <location filename="../common/lc_commands.cpp" line="2196"/>
         <source>Move</source>
         <translation>Перемістити</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2181"/>
+        <location filename="../common/lc_commands.cpp" line="2197"/>
         <source>Rotate</source>
         <translation>Покрутити</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2182"/>
+        <location filename="../common/lc_commands.cpp" line="2198"/>
         <source>Delete</source>
         <translation>Видалити</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2183"/>
+        <location filename="../common/lc_commands.cpp" line="2199"/>
         <source>Paint</source>
         <translation>Фарбувати</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2184"/>
+        <location filename="../common/lc_commands.cpp" line="2200"/>
         <source>ColorPicker</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Палітра кольорів</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2185"/>
+        <location filename="../common/lc_commands.cpp" line="2201"/>
         <source>Zoom</source>
         <translation>Масштабувати</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2186"/>
+        <location filename="../common/lc_commands.cpp" line="2202"/>
         <source>Pan</source>
         <translation>Подвинути</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2187"/>
+        <location filename="../common/lc_commands.cpp" line="2203"/>
         <source>Orbit</source>
         <translation>Прокрутити</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2188"/>
+        <location filename="../common/lc_commands.cpp" line="2204"/>
         <source>Roll</source>
         <translation>Нахилити</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2189"/>
+        <location filename="../common/lc_commands.cpp" line="2205"/>
         <source>ZoomRegion</source>
         <translation>МасштабуватиРегіон</translation>
     </message>
@@ -3476,12 +3520,12 @@
         <translation>нова_модель.mpd</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="266"/>
+        <location filename="../common/project.cpp" line="262"/>
         <source>Submodel #</source>
         <translation>підмодель_#</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="290"/>
+        <location filename="../common/project.cpp" line="286"/>
         <source>Submodel Name:</source>
         <translation>Назва підмоделі:</translation>
     </message>
@@ -3490,7 +3534,7 @@
         <translation type="vanished">Порожня назва</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="297"/>
+        <location filename="../common/project.cpp" line="293"/>
         <source>The submodel name cannot be empty.</source>
         <translation>Назва підмоделі не може бути порожньою.</translation>
     </message>
@@ -3499,118 +3543,121 @@
         <translation type="vanished">Дублювати підмодель</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="317"/>
+        <location filename="../common/project.cpp" line="313"/>
         <source>A submodel named &apos;%1&apos; already exists. Please enter a unique name.</source>
         <oldsource>A submodel named &apos;%1&apos; already exists, please enter a unique name.</oldsource>
         <translation type="unfinished">Підмодель з назвою &apos;%1&apos; вже існує. Оберіть унікальну назву.</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="330"/>
         <source>A piece named &apos;%1&apos; already exists in this project. Please enter a unique name.</source>
         <oldsource>A piece named &apos;%1&apos; already exists in this project, please enter a unique name.</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Частина під назвою '%1' вже існує в цьому проекті, введіть унікальну назву.</translation>
+        <translation type="obsolete">Частина під назвою &apos;%1&apos; вже існує в цьому проекті, введіть унікальну назву.</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="348"/>
+        <location filename="../common/project.cpp" line="344"/>
         <source>New Submodel</source>
         <translation>Нова підмодель</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="414"/>
-        <location filename="../common/project.cpp" line="441"/>
-        <location filename="../common/project.cpp" line="498"/>
         <source>A piece named &apos;%1&apos; already exists in this project.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Твір під назвою '%1' вже існує в цьому проекті.</translation>
+        <translation type="obsolete">Твір під назвою &apos;%1&apos; вже існує в цьому проекті.</translation>
     </message>
     <message>
         <location filename="../common/project.cpp" line="474"/>
         <source>Model &apos;%1&apos; was deleted.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Модель '%1' видалено.</translation>
+        <translation type="unfinished">Модель &apos;%1&apos; видалено.</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="772"/>
+        <location filename="../common/project.cpp" line="822"/>
         <source>Embedded data has no filename.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Вбудовані дані не мають імені файлу.</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="826"/>
+        <location filename="../common/project.cpp" line="876"/>
         <source>Unexpected statement in embedded data &apos;%1&apos;.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Неочікувана заява у вбудованих даних '%1'.</translation>
+        <translation type="unfinished">Неочікувана заява у вбудованих даних &apos;%1&apos;.</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="861"/>
+        <location filename="../common/project.cpp" line="911"/>
         <source>Duplicate model &apos;%1&apos; was ignored; model names are case-insensitive.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Дубльована модель '%1' була проігнорована; назви моделей нечутливі до регістру.</translation>
+        <translation type="unfinished">Дубльована модель &apos;%1&apos; була проігнорована; назви моделей нечутливі до регістру.</translation>
     </message>
     <message>
         <source>Error</source>
         <translation type="vanished">Помилка</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="1072"/>
-        <location filename="../common/project.cpp" line="1081"/>
+        <location filename="../common/project.cpp" line="1116"/>
+        <location filename="../common/project.cpp" line="1121"/>
         <source>Error reading file &apos;%1&apos;:
 %2</source>
         <translation>Помилка читання файла &apos;%1&apos;:
 %2</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="1137"/>
+        <location filename="../common/project.cpp" line="1146"/>
         <source>Error loading file &apos;%1&apos;:
 File format is not recognized.</source>
         <translation>Помилка завантаження файла &apos;%1&apos;:
 Формат файла не розпізнано.</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="1222"/>
-        <location filename="../common/project.cpp" line="1234"/>
-        <location filename="../common/project.cpp" line="1245"/>
-        <location filename="../common/project.cpp" line="2098"/>
-        <location filename="../common/project.cpp" line="2114"/>
-        <location filename="../common/project.cpp" line="3083"/>
-        <location filename="../common/project.cpp" line="3109"/>
-        <location filename="../common/project.cpp" line="3147"/>
-        <location filename="../common/project.cpp" line="3169"/>
-        <location filename="../common/project.cpp" line="3205"/>
-        <location filename="../common/project.cpp" line="3239"/>
+        <location filename="../common/project.cpp" line="1229"/>
+        <location filename="../common/project.cpp" line="1241"/>
+        <location filename="../common/project.cpp" line="1252"/>
+        <location filename="../common/project.cpp" line="2141"/>
+        <location filename="../common/project.cpp" line="2168"/>
+        <location filename="../common/project.cpp" line="2723"/>
+        <location filename="../common/project.cpp" line="3002"/>
+        <location filename="../common/project.cpp" line="3008"/>
+        <location filename="../common/project.cpp" line="3032"/>
+        <location filename="../common/project.cpp" line="3051"/>
+        <location filename="../common/project.cpp" line="3163"/>
+        <location filename="../common/project.cpp" line="3197"/>
+        <location filename="../common/project.cpp" line="3235"/>
+        <location filename="../common/project.cpp" line="3257"/>
+        <location filename="../common/project.cpp" line="3293"/>
+        <location filename="../common/project.cpp" line="3327"/>
+        <location filename="../common/project.cpp" line="4122"/>
+        <location filename="../common/project.cpp" line="4135"/>
+        <location filename="../common/project.cpp" line="4223"/>
+        <location filename="../common/project.cpp" line="4226"/>
+        <location filename="../common/project.cpp" line="4229"/>
         <source>Error writing to file &apos;%1&apos;:
 %2</source>
         <translation>Помилка запису у файл &apos;%1&apos;:
 %2</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="1234"/>
+        <location filename="../common/project.cpp" line="1241"/>
         <source>Could not write all model data.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Не вдалося записати всі дані моделі.</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="1465"/>
+        <location filename="../common/project.cpp" line="1474"/>
         <source>Merging would change texture &apos;%1&apos; used by model &apos;%2&apos;. Rename the conflicting texture before merging.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Об’єднання змінить текстуру '%1', яка використовується моделлю '%2'. Перед об’єднанням перейменуйте конфліктну текстуру.</translation>
+        <translation type="unfinished">Об’єднання змінить текстуру &apos;%1&apos;, яка використовується моделлю &apos;%2&apos;. Перед об’єднанням перейменуйте конфліктну текстуру.</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="1503"/>
         <source>Both projects contain different embedded data named &apos;%1&apos;. Rename one before merging.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Обидва проекти містять різні вбудовані дані під назвою '%1'. Перейменуйте один перед об’єднанням.</translation>
+        <translation type="obsolete">Обидва проекти містять різні вбудовані дані під назвою &apos;%1&apos;. Перейменуйте один перед об’єднанням.</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="1571"/>
-        <location filename="../common/project.cpp" line="1583"/>
         <source>Both projects contain different pieces named &apos;%1&apos;. Rename one before merging.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Обидва проекти містять різні елементи під назвою '%1'. Перейменуйте один перед об’єднанням.</translation>
+        <translation type="obsolete">Обидва проекти містять різні елементи під назвою &apos;%1&apos;. Перейменуйте один перед об’єднанням.</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="1613"/>
+        <location filename="../common/project.cpp" line="1645"/>
         <source>Merged </source>
         <translation>Об&apos;єднано </translation>
     </message>
@@ -3619,145 +3666,231 @@ File format is not recognized.</source>
         <translation type="vanished">LeoCAD</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="2636"/>
-        <location filename="../common/project.cpp" line="2944"/>
+        <location filename="../common/project.cpp" line="2129"/>
+        <location filename="../common/project.cpp" line="2701"/>
+        <location filename="../common/project.cpp" line="3021"/>
         <source>Nothing to export.</source>
         <translation>Немає чого експортувати.</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="2200"/>
+        <location filename="../common/project.cpp" line="2254"/>
         <source>Export 3D Studio</source>
         <translation>Експортувати 3D Studio</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="414"/>
-        <location filename="../common/project.cpp" line="441"/>
+        <location filename="../common/project.cpp" line="410"/>
+        <location filename="../common/project.cpp" line="437"/>
         <location filename="../common/project.cpp" line="498"/>
         <source>Submodels</source>
         <translatorcomment>Draft reused from an existing translation of this source text; requires review in this context.</translatorcomment>
         <translation type="unfinished">Підмоделі</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="1072"/>
-        <location filename="../common/project.cpp" line="1081"/>
-        <location filename="../common/project.cpp" line="1137"/>
         <source>Load Model</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
-        <translation type="unfinished">Завантажити модель</translation>
+        <translation type="obsolete">Завантажити модель</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="1613"/>
+        <location filename="../common/project.cpp" line="326"/>
+        <source>A piece named &apos;%1&apos; already exists in this model. Please enter a unique name.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/project.cpp" line="410"/>
+        <location filename="../common/project.cpp" line="437"/>
+        <location filename="../common/project.cpp" line="498"/>
+        <source>A piece named &apos;%1&apos; already exists in this model.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/project.cpp" line="1512"/>
+        <source>Both models contain different embedded data named &apos;%1&apos;. Rename one before merging.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/project.cpp" line="1545"/>
+        <source>Cannot merge external piece &apos;%1&apos;: its project references the destination project &apos;%2&apos;.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/project.cpp" line="1551"/>
+        <source>Cannot merge external piece &apos;%1&apos;: the destination folder does not contain the same file as &apos;%2&apos;.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/project.cpp" line="1603"/>
+        <location filename="../common/project.cpp" line="1615"/>
+        <source>Both models contain different pieces named &apos;%1&apos;. Rename one before merging.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/project.cpp" line="1645"/>
         <source>Merged %1 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Об’єднано %1 </translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="1633"/>
+        <location filename="../common/project.cpp" line="1665"/>
         <source>Could not reserve submodel name &apos;%1&apos;.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Не вдалося зарезервувати назву підмоделі '%1'.</translation>
+        <translation type="unfinished">Не вдалося зарезервувати назву підмоделі &apos;%1&apos;.</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="1866"/>
+        <location filename="../common/project.cpp" line="1900"/>
         <source>Cannot export different submodels named &apos;%1&apos;.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Неможливо експортувати різні субмоделі з назвою '%1'.</translation>
+        <translation type="unfinished">Неможливо експортувати різні субмоделі з назвою &apos;%1&apos;.</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="1916"/>
+        <location filename="../common/project.cpp" line="1953"/>
         <source>Could not serialize all model data.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Не вдалося серіалізувати всі дані моделі.</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="1954"/>
+        <location filename="../common/project.cpp" line="1991"/>
         <source>Cannot export different embedded data named &apos;%1&apos;.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Неможливо експортувати різні вбудовані дані під назвою '%1'.</translation>
+        <translation type="unfinished">Неможливо експортувати різні вбудовані дані під назвою &apos;%1&apos;.</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="2015"/>
+        <location filename="../common/project.cpp" line="2052"/>
         <source>Clipboard contains no model.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Буфер обміну не містить моделі.</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="2200"/>
+        <location filename="../common/project.cpp" line="2254"/>
         <source>3DS Files (*.3ds);;All Files (*.*)</source>
         <translation>Файли 3DS (*.3ds);;Усі файли (*.*)</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="2208"/>
-        <location filename="../common/project.cpp" line="2658"/>
-        <location filename="../common/project.cpp" line="2955"/>
-        <location filename="../common/project.cpp" line="3291"/>
-        <location filename="../common/project.cpp" line="4025"/>
-        <location filename="../common/project.cpp" line="4038"/>
+        <location filename="../common/project.cpp" line="2262"/>
+        <location filename="../common/project.cpp" line="3379"/>
         <source>Could not open file &apos;%1&apos; for writing.</source>
         <translation>Не вдалося відкрити файл &apos;%1&apos; для запису.</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="2638"/>
+        <location filename="../common/project.cpp" line="2703"/>
         <source>Export BrickLink</source>
         <translation>Експортувати BrickLink</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="2638"/>
+        <location filename="../common/project.cpp" line="2703"/>
         <source>XML Files (*.xml);;All Files (*.*)</source>
         <translation>Файли XML (*.xml);;Усі файли (*.*)</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="2650"/>
+        <location filename="../common/project.cpp" line="2715"/>
         <source>Export COLLADA</source>
         <translation>Експортувати COLLADA</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="2650"/>
+        <location filename="../common/project.cpp" line="2715"/>
         <source>COLLADA Files (*.dae);;All Files (*.*)</source>
         <translation>Файли COLLADA (*.dae);;Усі файли (*.*)</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="2946"/>
+        <location filename="../common/project.cpp" line="3004"/>
+        <source>Error writing text to file &apos;%1&apos;.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/project.cpp" line="3023"/>
         <source>Export CSV</source>
         <translation>Експортувати CSV</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="2946"/>
+        <location filename="../common/project.cpp" line="3023"/>
         <source>CSV Files (*.csv);;All Files (*.*)</source>
         <translation>Файли CSV (*.csv);;Усі файли (*.*)</translation>
+    </message>
+    <message>
+        <location filename="../common/project.cpp" line="3178"/>
+        <source>Created by %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/project.cpp" line="3201"/>
+        <location filename="../common/project.cpp" line="3239"/>
+        <location filename="../common/project.cpp" line="3331"/>
+        <source>Instructions for %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/project.cpp" line="3206"/>
+        <location filename="../common/project.cpp" line="3242"/>
+        <location filename="../common/project.cpp" line="3262"/>
+        <location filename="../common/project.cpp" line="3354"/>
+        <source>Step %1</source>
+        <translation type="unfinished">Крок %1</translation>
+    </message>
+    <message>
+        <location filename="../common/project.cpp" line="3245"/>
+        <location filename="../common/project.cpp" line="3282"/>
+        <location filename="../common/project.cpp" line="3357"/>
+        <source>Pieces Used</source>
+        <translation type="unfinished">Використані блоки</translation>
+    </message>
+    <message>
+        <location filename="../common/project.cpp" line="3261"/>
+        <source>%1 - Step %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/project.cpp" line="3274"/>
+        <location filename="../common/project.cpp" line="3305"/>
+        <source>Previous</source>
+        <translation type="unfinished">Попередній</translation>
+    </message>
+    <message>
+        <location filename="../common/project.cpp" line="3277"/>
+        <location filename="../common/project.cpp" line="3308"/>
+        <source>Index</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/project.cpp" line="3280"/>
+        <source>Next</source>
+        <translation type="unfinished">Далі</translation>
+    </message>
+    <message>
+        <location filename="../common/project.cpp" line="3297"/>
+        <source>Pieces used by %1</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Error creating images.</source>
         <translation type="vanished">Помилка створення зображення.</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="3283"/>
+        <location filename="../common/project.cpp" line="3371"/>
         <source>Export POV-Ray</source>
         <translation>Експортувати POV-Ray</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="3283"/>
+        <location filename="../common/project.cpp" line="3371"/>
         <source>POV-Ray Files (*.pov);;All Files (*.*)</source>
         <translation>Файли POV-Ray (*.pov);;Усі файли (*.*)</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="3728"/>
-        <location filename="../common/project.cpp" line="3778"/>
+        <location filename="../common/project.cpp" line="3820"/>
+        <location filename="../common/project.cpp" line="3870"/>
         <source>Could not find LGEO files in folder &apos;%1&apos;.</source>
         <translation>Не вдалося знайти файли LGEO у теці &apos;%1&apos;.</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="4016"/>
+        <location filename="../common/project.cpp" line="4113"/>
         <source>Export Wavefront</source>
         <translation>Експортувати Wavefront</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="4016"/>
+        <location filename="../common/project.cpp" line="4113"/>
         <source>Wavefront Files (*.obj);;All Files (*.*)</source>
         <translation>Файли Wavefront (*.obj);;Усі файли (*.*)</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="1194"/>
+        <location filename="../common/project.cpp" line="1127"/>
         <source>Error loading file &apos;%1&apos;:
 The legacy LeoCAD format is no longer supported. Open this file in an older version of LeoCAD and save it in LDraw format (.ldr or .mpd).</source>
         <translation type="unfinished"></translation>
@@ -3766,7 +3899,7 @@ The legacy LeoCAD format is no longer supported. Open this file in an older vers
 <context>
     <name>QApplication</name>
     <message>
-        <location filename="../common/group.cpp" line="46"/>
+        <location filename="../common/group.cpp" line="32"/>
         <source>Group #</source>
         <translation>Група #</translation>
     </message>
@@ -3817,16 +3950,16 @@ The legacy LeoCAD format is no longer supported. Open this file in an older vers
         <translation type="obsolete">Помилка</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="3572"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="3587"/>
         <source>Existing file &apos;%1&apos; detected.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Виявлено існуючий файл '%1'.</translation>
+        <translation type="unfinished">Виявлено існуючий файл &apos;%1&apos;.</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="3573"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="3588"/>
         <source>&apos;%1&apos;&lt;br&gt;This file already exists.&lt;br&gt;Replace existing file?</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">'%1'&lt;br&gt;Цей файл уже існує.&lt;br&gt;Замінити існуючий файл?</translation>
+        <translation type="unfinished">&apos;%1&apos;&lt;br&gt;Цей файл уже існує.&lt;br&gt;Замінити існуючий файл?</translation>
     </message>
 </context>
 <context>
@@ -3935,1201 +4068,1201 @@ The legacy LeoCAD format is no longer supported. Open this file in an older vers
  повного вибору налаштувань надбудови.</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="83"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="148"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="78"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="143"/>
         <source>%1 can specify camera definitions within the LDraw data. Choose to load them or ignore them.</source>
         <oldsource>%1 can specify camera definitions within the ldraw data. Choose to load them or ignore them.</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">%1 може вказати визначення камери в межах даних ldraw. Виберіть завантажити їх або проігнорувати.</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="84"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="150"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="79"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="145"/>
         <source>%1 can specify point and sunlight definitions within the LDraw data. Choose to load them or ignore them.</source>
         <oldsource>%1 can specify point and sunlight definitions within the ldraw data. Choose to load them or ignore them.</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">%1 може вказувати визначення точки та сонячного світла в межах даних ldraw. Виберіть завантажити їх або проігнорувати.</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="76"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="138"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="71"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="133"/>
         <source>Add Environment</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Додати середовище</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="77"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="72"/>
         <source>Add Piece Gap</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Додати шматок</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="77"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="72"/>
         <source>Add a small space between each piece</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Додайте невеликий простір між кожною частиною</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="96"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="179"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="91"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="174"/>
         <source>Add any archive (zip) libraries in the LDraw file path to the library search list - impacts performance</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Додайте будь-які архівні бібліотеки (zip) у шляху до файлу LDraw до списку пошуку бібліотек - впливає на продуктивність</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="78"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="73"/>
         <source>Adds a Bevel modifier for rounding off sharp edges</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Додає модифікатор Bevel для округлення гострих країв</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="138"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="133"/>
         <source>Adds a ground plane and environment texture</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Додає площину землі та текстуру середовища</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="76"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="71"/>
         <source>Adds a ground plane and environment texture (affects &apos;Photo-realistic&apos; look only)</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Додає площину землі та текстуру середовища (впливає лише на «фотореалістичний» вигляд)</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="159"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="154"/>
         <source>Adds a keyframe that shows the piece at the moment in the timeline</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Додає ключовий кадр, який показує фрагмент у поточний момент на шкалі часу</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="107"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="102"/>
         <source>Amount of space between each piece (default 0.2mm)</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Відстань між кожною частиною (за замовчуванням 0,2 мм)</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="199"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="194"/>
         <source>Apply import scaling to mesh - Recommended for rendering, Apply import scaling to object - Recommended for piece editing</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Застосувати імпортне масштабування до сітки – рекомендовано для візуалізації, застосувати імпортне масштабування до об’єкта – рекомендовано для фрагментного редагування</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="153"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="148"/>
         <source>BFC</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">BFC</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="78"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="139"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="73"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="134"/>
         <source>Bevel Edges</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Скошені краї</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="183"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="178"/>
         <source>Bevel Segments</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Скошені сегменти</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="184"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="179"/>
         <source>Bevel Weight</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Вага скосу</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="104"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="185"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="99"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="180"/>
         <source>Bevel Width</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Ширина фаски</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="139"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="134"/>
         <source>Bevel edges. Can cause some pieces to render incorrectly.</source>
         <oldsource>Bevel edges. Can cause some pieces to render incorrectly</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Скошені краї. Може призвести до неправильного відтворення деяких фрагментів</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="183"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="178"/>
         <source>Bevel segments</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Скошені сегменти</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="184"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="179"/>
         <source>Bevel weight</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Вага скосу</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="61"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="56"/>
         <source>Blender Path</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Blender Шлях</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="62"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="57"/>
         <source>Blendfile Path</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Шлях Blendfile</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="154"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="149"/>
         <source>CLEAR Command</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Команда CLEAR</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="105"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="186"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="100"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="181"/>
         <source>Camera Border Percent</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Відсоток рамки камери</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="142"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="144"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="137"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="139"/>
         <source>Case-sensitive Filesystem</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Файлова система з урахуванням регістру</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="129"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="124"/>
         <source>Centered at Origin on Ground|Centered at Origin</source>
         <oldsource>Centered At Origin On Ground|Centered At Origin</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">З центром у місці походження на землі|З центром у місці походження</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="196"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="191"/>
         <source>Chosen Logo</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Вибраний логотип</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="113"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="197"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="108"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="192"/>
         <source>Color Scheme</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Колірна схема</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="113"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="197"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="108"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="192"/>
         <source>Color scheme options - Realistic (lgeo), Original (LDConfig), Alternate (LDCfgalt), Custom (User Defined)</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Параметри колірної схеми - Реалістичний (lgeo), Оригінальний (LDConfig), Альтернативний (LDCfgalt), Настроюваний (визначений користувачем)</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="160"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="155"/>
         <source>Create collection for individual steps</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Створення колекції для окремих кроків</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="85"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="80"/>
         <source>Creates a Blender Object for each and every stud (WARNING: can be slow to import and edit in Blender if there are lots of studs)</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Створює об’єкт Blender для кожного шпильки (УВАГА: імпорт і редагування в Blender може бути повільним, якщо є багато шпильок)</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="80"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="146"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="75"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="141"/>
         <source>Crop Image</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Обрізати зображення</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="80"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="146"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="75"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="141"/>
         <source>Crop the image border at opaque content. Requires transparent background set to True.</source>
         <oldsource>Crop the image border at opaque content. Requires transparent background set to True</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Обріжте межу зображення на непрозорому вмісті. Потрібен прозорий фон, встановлений на True</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="81"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="76"/>
         <source>Curved Walls</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Вигнуті стіни</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="64"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="59"/>
         <source>Custom LDConfig Path</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Спеціальний шлях LDConfig</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="106"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="101"/>
         <source>Default Color</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Колір за замовчуванням</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="147"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="142"/>
         <source>Display Logo</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Дисплей Логотип</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="95"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="171"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="90"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="166"/>
         <source>Display Render Window</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Показати вікно візуалізації</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="147"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="142"/>
         <source>Display the logo on the stud</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Покажіть логотип на шпильці</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="162"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="157"/>
         <source>Don&apos;t import studs</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Не імпортуйте шпильки</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="89"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="84"/>
         <source>Each object has a five-digit prefix, e.g., 00001_car. This keeps the list in its proper order.</source>
         <oldsource>Each object has a five digit prefix eg. 00001_car. This keeps the list in it&apos;s proper order</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Кожен об’єкт має п’ятизначний префікс, наприклад. 00001_автомобіль. Це зберігає список у належному порядку</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="63"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="58"/>
         <source>Environment Texture Path</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Шлях текстури середовища</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="144"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="139"/>
         <source>Filesystem case sensitivity defaults to false on Windows and macOS. Set to true if the LDraw path is case-sensitive on a case-insensitive filesystem.</source>
         <oldsource>Filesystem case sensitive defaults to false Windows and MacOS. Set true if LDraw path set to case-sensitive on case-insensitive filesystem.</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Файлова система з урахуванням регістру за замовчуванням використовує помилкові Windows і MacOS. Установіть значення true, якщо шлях LDraw чутливий до регістру у файловій системі без урахування регістру.</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="142"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="137"/>
         <source>Filesystem is case sensitive. Defaults to true on Linux.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Файлова система чутлива до регістру. За замовчуванням у Linux встановлено значення true.</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="82"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="77"/>
         <source>Flatten Hierarchy</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Згладити ієрархію</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="114"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="109"/>
         <source>Flex Pieces Source</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Джерело Flex Pieces</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="194"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="189"/>
         <source>Frame to add the first STEP meta command</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Рамка для додавання першої метакоманди STEP</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="187"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="182"/>
         <source>Frames per Step</source>
         <oldsource>Frames Per Step</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Кількість кадрів на крок</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="187"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="182"/>
         <source>Frames per step</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Кількість кадрів на крок</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="66"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="61"/>
         <source>Full directory path to LSynth primitives - specify if not using default bundled in add-on</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Повний шлях до каталогу до примітивів LSynth - укажіть, якщо не використовується стандартний пакет у надбудові</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="67"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="62"/>
         <source>Full directory path to stud logo primitives - if stud logo enabled, specify if unofficial pieces not used or not using default bundled in add-on</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Повний шлях до каталогу до примітивів логотипу шпильки – якщо логотип шпильки ввімкнено, укажіть, чи не використовуються неофіційні елементи чи не використовуються за замовчуванням у комплекті надбудови</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="65"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="60"/>
         <source>Full directory path to the LDraw pieces library (download from https://library.ldraw.org)</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Повний шлях до каталогу до бібліотеки частин LDraw (завантажити з https://library.ldraw.org)</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="63"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="58"/>
         <source>Full file path to .exr environment texture file - specify if not using default bundled in add-on</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Повний шлях файлу до файлу текстури середовища .exr – укажіть, якщо не використовується стандартний пакет у надбудові</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="61"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="56"/>
         <source>Full file path to Blender application executable</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Повний шлях до виконуваного файлу програми Blender</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="62"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="57"/>
         <source>Full file path to a supplement .blend file - specify to append additional settings</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Повний шлях до додаткового файлу .blend – укажіть, щоб додати додаткові налаштування</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="64"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="59"/>
         <source>Full file path to custom LDConfig file - specify if not %1 alternate LDConfig file</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Повний шлях до спеціального файлу LDConfig - укажіть, якщо ні, %1 альтернативний файл LDConfig</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="69"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="64"/>
         <source>Full file path to the Stud.io LDraw Custom Pieces</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Повний шлях до файлу Stud.io LDraw Custom Pieces</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="68"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="63"/>
         <source>Full file path to the Stud.io LDraw Pieces Library (download from https://www.bricklink.com/v3/studio/download.page)</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Повний шлях до бібліотеки елементів Stud.io LDraw (завантажити з https://www.bricklink.com/v3/studio/download.page)</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="155"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="150"/>
         <source>GROUP Command</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Команда GROUP</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="188"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="183"/>
         <source>Gap Scale</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Шкала розриву</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="107"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="102"/>
         <source>Gap Width</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Ширина зазору</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="154"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="149"/>
         <source>Hides all pieces in the timeline up to where this command is encountered</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Приховує всі фрагменти на шкалі часу до місця, де зустрічається ця команда</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="199"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="194"/>
         <source>How to Scale Pieces</source>
         <oldsource>How To Scale Pieces</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Як масштабувати шматки</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="87"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="82"/>
         <source>Identical pieces (of the same type and color) share the same mesh</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Ідентичні частини (одного типу та кольору) мають однакову сітку</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="109"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="193"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="104"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="188"/>
         <source>Image Height</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Висота зображення</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="110"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="105"/>
         <source>Image Scale</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Масштаб зображення</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="108"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="192"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="103"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="187"/>
         <source>Image Width</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Ширина зображення</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="83"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="148"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="78"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="143"/>
         <source>Import Cameras</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Імпорт камер</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="149"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="144"/>
         <source>Import Edges</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Імпорт країв</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="149"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="144"/>
         <source>Import LDraw edges as edges</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Імпортуйте ребра LDraw як ребра</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="84"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="150"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="79"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="145"/>
         <source>Import Lights</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Імпортні світильники</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="189"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="184"/>
         <source>Import Scale</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Масштаб імпорту</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="82"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="77"/>
         <source>In Scene Outline, all pieces are placed directly below the root - there&apos;s no tree of submodels</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">У Scene Outline усі фрагменти розміщуються безпосередньо під коренем — дерева підмоделей немає</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="85"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="80"/>
         <source>Instance Studs</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Екземпляр Шпильки</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="86"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="151"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="81"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="146"/>
         <source>Keep Aspect Ratio</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Зберігати співвідношення сторін</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="65"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="60"/>
         <source>LDraw Directory</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">LDraw Каталог</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="66"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="61"/>
         <source>LSynth Directory</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">LSynth Каталог</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="126"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="121"/>
         <source>LSynth|LDCad|LDCad and LSynth</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">LSynth|LDCad|LDCad та LSynth</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="87"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="82"/>
         <source>Link Like Pieces</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Link Like Pieces</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="115"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="110"/>
         <source>Logo Version</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Версія логотипу</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="116"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="111"/>
         <source>Look</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Подивіться</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="208"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="203"/>
         <source>Low Resolution Primitives|Standard Primitives|High Resolution Primitives</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Примітиви низької роздільної здатності|Стандартні примітиви|Примітиви високої роздільної здатності</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="86"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="151"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="81"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="146"/>
         <source>Maintain the aspect ratio when resizing the output image - this attribute is not passed to Blender</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Зберігайте співвідношення сторін під час зміни розміру вихідного зображення - цей атрибут не передається до Blender</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="152"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="147"/>
         <source>Make Gaps</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Зробіть прогалини</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="152"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="147"/>
         <source>Make small gaps between bricks. A small gap is more realistic.</source>
         <oldsource>Make small gaps between bricks. A small gap is more realistic</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Між цеглинами зробіть невеликі зазори. Невеликий зазор більш реалістичний</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="81"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="76"/>
         <source>Makes surfaces look slightly concave, for interesting reflections</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Поверхні виглядають злегка увігнутими, створюючи цікаві відблиски</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="190"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="185"/>
         <source>Maximum distance between elements to merge</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Максимальна відстань між елементами для злиття</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="190"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="185"/>
         <source>Merge Distance</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Відстань злиття</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="170"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="165"/>
         <source>Merge vertices that are within a certain distance.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Об’єднайте вершини, які знаходяться на певній відстані.</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="94"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="170"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="89"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="165"/>
         <source>No Duplicate Vertices</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Немає повторюваних вершин</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="162"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="157"/>
         <source>No Studs</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Без шпильок</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="156"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="158"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="151"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="153"/>
         <source>Not implemented</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Не реалізовано</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="89"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="84"/>
         <source>Number Objects</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Число об'єктів</translation>
+        <translation type="unfinished">Число об&apos;єктів</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="102"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="181"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="97"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="176"/>
         <source>Output all messages while working, else only show warnings and errors</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Виводити всі повідомлення під час роботи, інакше показувати лише попередження та помилки</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="90"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="163"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="85"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="158"/>
         <source>Overwrite Image</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Перезаписати зображення</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="91"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="86"/>
         <source>Overwrite existing material with the same name</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Перезаписати існуючий матеріал з такою ж назвою</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="92"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="87"/>
         <source>Overwrite existing mesh with the same name</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Перезаписати існуючу сітку з таким же ім'ям</translation>
+        <translation type="unfinished">Перезаписати існуючу сітку з таким же ім&apos;ям</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="156"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="151"/>
         <source>PAUSE Command</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Команда ПАУЗА</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="157"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="152"/>
         <source>PRINT/WRITE Command</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Команда PRINT/WRITE</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="88"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="83"/>
         <source>Parent Minifigs</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Батьківські мініфігурки</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="165"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="160"/>
         <source>Parent to Empty</source>
         <oldsource>Parent To Empty</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Батьківський елемент</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="165"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="160"/>
         <source>Parent the model to an empty</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Прив’яжіть модель до пустого</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="128"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="123"/>
         <source>Photorealistic|LEGO Instructions</source>
         <oldsource>Photo Realistic|Lego Instructions</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Photo Realistic|Lego Інструкції</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="116"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="111"/>
         <source>Photorealistic or schematic instruction look</source>
         <oldsource>Photo-realistic or Schematic &apos;Instruction&apos; look</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Фотореалістичний або схематичний вигляд «інструкції».</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="88"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="83"/>
         <source>Pieces of minifigs are automatically parented to each other in a hierarchy</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Фрагменти мініфігурок автоматично прив’язуються одна до одної в ієрархії</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="93"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="164"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="88"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="159"/>
         <source>Position Camera</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Позиція камери</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="117"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="112"/>
         <source>Position Object</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Об'єкт позиції</translation>
+        <translation type="unfinished">Об&apos;єкт позиції</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="93"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="164"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="88"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="159"/>
         <source>Position the camera to show the whole model</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Розташуйте камеру, щоб показати всю модель</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="166"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="161"/>
         <source>Prefer Stud.io Library</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Віддавайте перевагу бібліотеці Stud.io</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="167"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="162"/>
         <source>Prefer Unofficial Pieces</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Віддавайте перевагу неофіційним творам</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="157"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="152"/>
         <source>Prints PRINT/WRITE META commands to the system console.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Друкує команди PRINT/WRITE META на системну консоль.</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="155"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="150"/>
         <source>Process GROUP meta commands</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Обробляти мета-команди GROUP</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="153"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="148"/>
         <source>Process LDraw Back Face Culling meta commands</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Обробити метакоманди LDraw Back Face Culling</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="161"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="156"/>
         <source>Process TEXMAP and DATA meta commands</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Обробити мета-команди TEXMAP і DATA</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="168"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="163"/>
         <source>Profile</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Профіль</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="168"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="163"/>
         <source>Profile import performance</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Продуктивність імпорту профілю</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="206"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="201"/>
         <source>Raised flattened logo geometry (3)|Raised rounded logo geometry (4)|Subtle rounded logo geometry (5)</source>
         <oldsource>Raised flattened logo geometry(3)|Raised rounded logo geometry(4)|Subtle rounded logo geometry(5)</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Рельєфна сплощена геометрія логотипу(3)|Рельєфна округла геометрія логотипу(4)|Нізко округлена геометрія логотипу(5)</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="125"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="207"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="120"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="202"/>
         <source>Realistic Colors|Original LDraw Colors|Alternate LDraw Colors|Custom Colors</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Реалістичні кольори|Оригінальний LDraw Кольори|Альтернативні LDraw Кольори|Користувацькі кольори</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="169"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="164"/>
         <source>Recalculate Normals</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Перерахувати нормалі</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="131"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="126"/>
         <source>Recalculate Normals|Two Faces Back to Back</source>
         <oldsource>Recalculate Normals|Two Faces Back To Back</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Перерахувати нормалі|Два обличчя спиною до спини</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="169"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="164"/>
         <source>Recalculate normals. Not recommended if BFC processing is active.</source>
         <oldsource>Recalculate normals. Not recommended if BFC processing is active</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Перерахувати нормалі. Не рекомендується, якщо активна обробка BFC</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="94"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="89"/>
         <source>Remove duplicate vertices (recommended)</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Видалити повторювані вершини (рекомендовано)</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="180"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="175"/>
         <source>Render LDraw edges using freestyle</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Відтворіть краї LDraw за допомогою вільного стилю</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="111"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="191"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="106"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="186"/>
         <source>Render Percentage</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Відсоток візуалізації</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="48"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="43"/>
         <source>&lt;p&gt;&lt;b&gt;Blender LDraw Add-on Settings&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Configure Blender and its LDraw import and render add-ons. Choose the Blender executable first. Editing its path or changing an import module can configure the add-on immediately.&lt;/p&gt;&lt;p&gt;Choose an import module, then adjust its library paths and rendering options. TN and MM have separate settings. Use the scroll bar to reach all options; Show Paths and Hide Paths control the paths section.&lt;/p&gt;&lt;p&gt;Image dimensions and render percentage start with the values from the Render dialog. Crop Image calculates dimensions for the current model. Choose Apply to save the paths and settings and close this dialog. Reset restores the last applied values or system defaults.&lt;/p&gt;&lt;p&gt;Cancel closes without applying pending path and setting edits. Add-on installation, module configuration, and the update-check preference can take effect before Apply.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;Параметри додатків Blender LDraw&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Налаштуйте Blender і його додатки для імпорту та візуалізації LDraw. Спочатку виберіть виконуваний файл Blender. Відредагувавши його шлях або змінивши модуль імпорту, можна негайно налаштувати надбудову.&lt;/p&gt;&lt;p&gt;Виберіть модуль імпорту, а потім налаштуйте шлях до його бібліотеки та параметри візуалізації. TN і MM мають окремі налаштування. Використовуйте смугу прокрутки, щоб перейти до всіх параметрів; Параметри «Показати шляхи» та «Приховати шляхи» керують розділом шляхів.&lt;/p&gt;&lt;p&gt;Розміри зображення та відсоток відтворення починаються зі значень у діалоговому вікні «Відтворення». Crop Image обчислює розміри для поточної моделі. Виберіть «Застосувати», щоб зберегти шляхи та налаштування та закрити це діалогове вікно. Скидання відновлює останні застосовані значення або системні параметри за замовчуванням.&lt;/p&gt;&lt;p&gt;Скасувати закривається без застосування очікуваних змін шляху та налаштувань. Інсталяція надбудови, конфігурація модуля та налаштування перевірки оновлень можуть набути чинності перед застосуванням.&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="118"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="198"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="113"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="193"/>
         <source>Resolution</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">резолюція</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="118"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="198"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="113"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="193"/>
         <source>Resolution of piece primitives, i.e., how much geometry they have</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Роздільна здатність елементних примітивів, тобто скільки вони мають геометрії</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="119"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="114"/>
         <source>Resolve Normals</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Розв’язати нормалі</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="127"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="122"/>
         <source>Rounded (4)|Flattened (3)|Subtle Rounded (5)</source>
         <oldsource>Rounded(4)|Flattened(3)|Subtle Rounded(5)</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Заокруглений(4)|Сплощений(3)|Тегко закруглений(5)</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="158"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="153"/>
         <source>SAVE Command</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Команда SAVE</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="159"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="154"/>
         <source>STEP Command</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Команда STEP</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="160"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="155"/>
         <source>STEP Groups</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Групи STEP</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="209"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="204"/>
         <source>Scale Mesh|Scale Object</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Scale Mesh|Scale Object</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="188"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="183"/>
         <source>Scale individual pieces by this much to create the gap</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Змініть окремі шматки на стільки, щоб створити проміжок</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="97"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="172"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="92"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="167"/>
         <source>Search Additional Paths</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Пошук додаткових шляхів</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="166"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="161"/>
         <source>Search for pieces in Stud.io library first</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Спочатку шукайте частини в бібліотеці Stud.io</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="167"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="162"/>
         <source>Search for unofficial pieces first</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Спочатку шукайте неофіційні твори</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="173"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="168"/>
         <source>Set Step End Frame</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Встановити кінцеву рамку кроку</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="174"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="169"/>
         <source>Set Timeline Markers</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Встановити маркери шкали часу</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="173"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="168"/>
         <source>Set the end frame to the last step</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Встановіть кінцеву рамку на останній крок</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="174"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="169"/>
         <source>Set timeline markers for meta commands</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Встановіть маркери шкали часу для мета-команд</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="110"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="105"/>
         <source>Sets a scale for the model (1.0 = real life scale)</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Встановлює масштаб для моделі (1,0 = реальний масштаб)</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="106"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="101"/>
         <source>Sets the default piece color using LDraw color code</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Встановлює колір за замовчуванням за допомогою коду кольору LDraw</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="109"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="193"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="104"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="188"/>
         <source>Sets the rendered image height in pixels - from current step image, label shows config setting.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Встановлює висоту візуалізованого зображення в пікселях - від поточного зображення кроку, мітка показує налаштування конфігурації.</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="111"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="191"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="106"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="186"/>
         <source>Sets the rendered image percentage scale for its pixel resolution - updated from current step, label shows config setting.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Встановлює відсоткову шкалу візуалізованого зображення для його роздільної здатності в пікселях – оновлено з поточного кроку, мітка показує налаштування конфігурації.</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="108"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="192"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="103"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="187"/>
         <source>Sets the rendered image width in pixels - from current step image, label shows config setting.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Встановлює ширину візуалізованого зображення в пікселях - від поточного зображення кроку, мітка показує налаштування конфігурації.</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="175"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="170"/>
         <source>Shade Smooth</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Shade Smooth</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="101"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="96"/>
         <source>Shows the LEGO logo on each stud (at the expense of some extra geometry and import time)</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Показує логотип LEGO на кожній шпильці (за рахунок додаткової геометрії та часу імпорту)</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="98"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="93"/>
         <source>Smooth Shading</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Плавне затінення</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="200"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="195"/>
         <source>Smooth Type</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Гладкий тип</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="98"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="93"/>
         <source>Smooth faces and add an edge-split modifier (recommended)</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Згладьте грані та додайте модифікатор поділу країв (рекомендовано)</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="210"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="205"/>
         <source>Smooth piece faces with edge split modifier|Auto-smooth piece faces|Split during initial mesh processing</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Гладкі грані деталей із модифікатором розділення країв|Автоматичне згладжування граней деталей|Розділення під час початкової обробки сітки</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="119"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="114"/>
         <source>Some older LDraw pieces have faces with ambiguous normals. This specifies what to do with them.</source>
         <oldsource>Some older LDraw pieces have faces with ambiguous normals, this specifies what to do with them</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Деякі старі частини LDraw мають грані з неоднозначними нормалями, це визначає, що з ними робити</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="114"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="109"/>
         <source>Source used to create flexible pieces - string, hoses, etc. (LDCad, LSynth, or both)</source>
         <oldsource>Source used to create flexible pieces - string, hoses etc. (LDCad, LSynth or both</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Джерело, що використовується для створення гнучких частин - струни, шлангів тощо (LDCad, LSynth або обидва</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="95"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="171"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="90"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="166"/>
         <source>Specify whether to display the render window during Blender user interface image file render</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Укажіть, чи відображати вікно візуалізації під час візуалізації файлу зображення інтерфейсу користувача Blender</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="90"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="163"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="85"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="158"/>
         <source>Specify whether to overwrite an existing rendered image file</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Укажіть, чи перезаписувати наявний файл відтвореного зображення</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="176"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="171"/>
         <source>Specify whether to render a background</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Укажіть, чи відображати фон</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="99"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="94"/>
         <source>Specify whether to render a background (affects the photorealistic look only)</source>
         <oldsource>Specify whether to render a background (affects &apos;Photo-realistic look only)</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Укажіть, чи відображати фон (впливає лише на фотореалістичний вигляд)</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="97"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="172"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="92"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="167"/>
         <source>Specify whether to search additional LDraw paths</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Укажіть, чи шукати додаткові шляхи LDraw</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="79"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="140"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="74"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="135"/>
         <source>Specify whether to treat the .blend file as being loaded from a trusted source</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Укажіть, чи вважати файл .blend завантаженим із надійного джерела</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="100"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="95"/>
         <source>Specify whether to use pieces from the LDraw unofficial pieces library path</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Укажіть, чи використовувати частини з неофіційного шляху до бібліотеки частин LDraw</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="177"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="172"/>
         <source>Split shortcut pieces into their constituent pieces as if they were models</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Розділіть фрагменти швидкого доступу на складові фрагменти, ніби вони були моделями</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="130"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="125"/>
         <source>Standard Primitives|High Resolution Primitives|Low Resolution Primitives</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Стандартні примітиви|Примітиви високої роздільної здатності|Примітиви низької роздільної здатності</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="194"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="189"/>
         <source>Starting Step Frame</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Початковий крок кадру</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="67"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="62"/>
         <source>Stud Logo Directory</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Каталог логотипів студії</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="69"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="64"/>
         <source>Stud.io Custom Pieces Path</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Stud.io Custom Pieces Path</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="68"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="63"/>
         <source>Stud.io LDraw Path</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Stud.io LDraw Шлях</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="161"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="156"/>
         <source>TEXMAP and DATA Command</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">TEXMAP та команда DATA</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="117"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="112"/>
         <source>The object is centered at the origin, and on the ground plane</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Об’єкт центрується в центрі координат і на базовій площині</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="99"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="176"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="94"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="171"/>
         <source>Transparent Background</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">прозорий фон</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="177"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="172"/>
         <source>Treat Shortcuts as Models</source>
         <oldsource>Treat Shortcuts As Models</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Розглядайте ярлики як моделі</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="178"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="173"/>
         <source>Triangulate Faces</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Трикутні грані</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="178"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="173"/>
         <source>Triangulate all faces</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Трикутник усіх граней</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="79"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="140"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="74"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="135"/>
         <source>Trusted Blend File</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Надійний Blend File</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="96"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="179"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="91"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="174"/>
         <source>Use Archive Libraries</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Використовуйте архівні бібліотеки</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="91"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="86"/>
         <source>Use Existing Material</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Використовуйте наявний матеріал</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="92"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="87"/>
         <source>Use Existing Mesh</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Використовувати існуючу сітку</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="180"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="175"/>
         <source>Use Freestyle Edges</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Використовуйте краї Freestyle</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="101"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="96"/>
         <source>Use Logo Studs</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Використовуйте шпильки з логотипом</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="100"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="95"/>
         <source>Use Unofficial Pieces</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Використовуйте неофіційні твори</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="200"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="195"/>
         <source>Use either autosmooth or an edge split modifier to smooth piece faces</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Використовуйте або автоматичне згладжування, або модифікатор поділу країв, щоб згладити грані шматка</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="175"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="170"/>
         <source>Use flat or smooth shading for piece faces</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Використовуйте плоску або гладку штрихування для граней деталей</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="102"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="181"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="97"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="176"/>
         <source>Verbose Output</source>
         <oldsource>Verbose output</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Детальний висновок</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="189"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="184"/>
         <source>What scale to import at. Full scale is 1.0 and is so huge that it is unwieldy in the viewport.</source>
         <oldsource>What scale to import at. Full scale is 1.0 and is so huge that it is unwieldy in the viewport</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">У якому масштабі імпортувати. Повна шкала становить 1,0 і настільки величезна, що вона громіздка у вікні перегляду</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="186"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="181"/>
         <source>When positioning the camera, include a (percentage) border around the model in the render</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Розташовуючи камеру, додайте рамку (у відсотках) навколо моделі у візуалізації</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="105"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="100"/>
         <source>When positioning the camera, include a (percentage) border leeway around the model in the rendered image</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Розташовуючи камеру, додайте межу (у відсотках) навколо моделі на відтвореному зображенні</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="196"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="191"/>
         <source>Which logo to display. logo and logo2 aren&apos;t used and are only included for completeness.</source>
         <oldsource>Which logo to display. logo and logo2 aren&apos;t used and are only included for completeness</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Який логотип відображати. логотип і logo2 не використовуються і включені лише для повноти</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="115"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="110"/>
         <source>Which version of the logo to use (&apos;3&apos; (flat), &apos;4&apos; (rounded) or &apos;5&apos; (subtle rounded))</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Яку версію логотипу використовувати («3» (плоский), «4» (заокруглений) або «5» (злегка закруглений))</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="104"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="185"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="99"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="180"/>
         <source>Width of the beveled edges</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Ширина скошених країв</translation>
@@ -5140,21 +5273,21 @@ The legacy LeoCAD format is no longer supported. Open this file in an older vers
         <translation type="obsolete">Помилка</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qutils.cpp" line="103"/>
-        <location filename="../qt/lc_qutils.cpp" line="109"/>
-        <location filename="../qt/lc_qutils.cpp" line="127"/>
+        <location filename="../qt/lc_qutils.cpp" line="168"/>
+        <location filename="../qt/lc_qutils.cpp" line="174"/>
+        <location filename="../qt/lc_qutils.cpp" line="192"/>
         <source>Stop Blender Process</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">Зупинити процес Blender</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qutils.cpp" line="127"/>
+        <location filename="../qt/lc_qutils.cpp" line="192"/>
         <source>%1 failed: %2</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">%1 не вдалося: %2</translation>
     </message>
     <message>
-        <location filename="../common/lc_instructionsdialog.cpp" line="75"/>
+        <location filename="../common/lc_instructionsdialog.cpp" line="72"/>
         <source>Create Pieces List</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">Створити список деталей</translation>
@@ -5211,52 +5344,44 @@ The legacy LeoCAD format is no longer supported. Open this file in an older vers
         <translation type="unfinished">Імпортуйте всі елементи з офіційного набору</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="74"/>
         <source>Export the current model in 3D Studio 3DS format</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Експортуйте поточну модель у формат 3D Studio 3DS</translation>
+        <translation type="obsolete">Експортуйте поточну модель у формат 3D Studio 3DS</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="82"/>
         <source>Export the current model in COLLADA DAE format</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Експортуйте поточну модель у формат COLLADA DAE</translation>
+        <translation type="obsolete">Експортуйте поточну модель у формат COLLADA DAE</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="90"/>
         <source>Create an HTML page for the current model</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Створіть сторінку HTML для поточної моделі</translation>
+        <translation type="obsolete">Створіть сторінку HTML для поточної моделі</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="98"/>
         <source>Export a list of pieces used in BrickLink XML format</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Експортуйте список фрагментів у форматі BrickLink XML</translation>
+        <translation type="obsolete">Експортуйте список фрагментів у форматі BrickLink XML</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="106"/>
         <source>Export a list of pieces used in comma delimited file format</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Експортуйте список фрагментів, які використовуються у форматі файлу, розділеного комами</translation>
+        <translation type="obsolete">Експортуйте список фрагментів, які використовуються у форматі файлу, розділеного комами</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="114"/>
         <source>Export the current model in POV-Ray format</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Експортуйте поточну модель у форматі POV-Ray</translation>
+        <translation type="obsolete">Експортуйте поточну модель у форматі POV-Ray</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="122"/>
         <source>Export the current model in Wavefront OBJ format</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Експортуйте поточну модель у формат Wavefront OBJ</translation>
+        <translation type="obsolete">Експортуйте поточну модель у формат Wavefront OBJ</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="130"/>
         <source>Render the current model using POV-Ray</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Візуалізуйте поточну модель за допомогою POV-Ray</translation>
+        <translation type="obsolete">Візуалізуйте поточну модель за допомогою POV-Ray</translation>
     </message>
     <message>
         <location filename="../common/lc_commands.cpp" line="155"/>
@@ -5345,16 +5470,14 @@ The legacy LeoCAD format is no longer supported. Open this file in an older vers
         <translation type="unfinished">Вставити вміст буфера обміну в поточний крок</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="138"/>
         <source>Render the current model using Blender</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Візуалізуйте поточну модель за допомогою Blender</translation>
+        <translation type="obsolete">Візуалізуйте поточну модель за допомогою Blender</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="147"/>
         <source>Open the current model in Blender</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Відкрити поточну модель у Blender</translation>
+        <translation type="obsolete">Відкрити поточну модель у Blender</translation>
     </message>
     <message>
         <location filename="../common/lc_commands.cpp" line="259"/>
@@ -5436,36 +5559,46 @@ The legacy LeoCAD format is no longer supported. Open this file in an older vers
     </message>
     <message>
         <location filename="../common/lc_commands.cpp" line="387"/>
+        <source>Select the picked piece and pieces directly connected to it</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commands.cpp" line="395"/>
+        <source>Select the picked piece and all pieces connected to it</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commands.cpp" line="403"/>
         <source>Move and rotate objects relative to the one that has focus</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Переміщуйте та повертайте об’єкти відносно того, на якому знаходиться фокус</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="395"/>
+        <location filename="../common/lc_commands.cpp" line="411"/>
         <source>Move and rotate objects in absolute coordinates</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Переміщення та обертання об’єктів в абсолютних координатах</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="403"/>
+        <location filename="../common/lc_commands.cpp" line="419"/>
         <source>Toggle moving and rotating objects relative to the one that has focus</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Перемикайте рухомі та обертові об’єкти відносно того, що має фокус</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="411"/>
+        <location filename="../common/lc_commands.cpp" line="427"/>
         <source>Rotate selected pieces separately</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Повертайте вибрані частини окремо</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="419"/>
+        <location filename="../common/lc_commands.cpp" line="435"/>
         <source>Rotate selected pieces together</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Обертайте вибрані частини разом</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="427"/>
+        <location filename="../common/lc_commands.cpp" line="443"/>
         <source>Toggle rotating selected pieces separately</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Перемкнути обертання вибраних частин окремо</translation>
@@ -5476,238 +5609,237 @@ The legacy LeoCAD format is no longer supported. Open this file in an older vers
         <translation type="obsolete">Перемикати осі прив’язки</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="443"/>
+        <location filename="../common/lc_commands.cpp" line="459"/>
         <source>Do not snap movement along the XY plane</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Не фіксуйте рух по площині XY</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="451"/>
+        <location filename="../common/lc_commands.cpp" line="467"/>
         <source>Snap movement along the XY plane to 1/20 stud</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Прив’язка руху вздовж площини XY до шпильки 1/20</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="459"/>
+        <location filename="../common/lc_commands.cpp" line="475"/>
         <source>Snap movement along the XY plane to 1/4 stud</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Прив’язка руху вздовж площини XY до 1/4 шпильки</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="467"/>
+        <location filename="../common/lc_commands.cpp" line="483"/>
         <source>Snap movement along the XY plane to 1 flat</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Прив’язка руху вздовж площини XY до 1 плоскості</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="475"/>
+        <location filename="../common/lc_commands.cpp" line="491"/>
         <source>Snap movement along the XY plane to 1/2 stud</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Прив’язка руху вздовж площини XY до 1/2 шпильки</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="483"/>
+        <location filename="../common/lc_commands.cpp" line="499"/>
         <source>Snap movement along the XY plane to 1 stud</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Прив’язка руху по площині XY до 1 шпильки</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="491"/>
+        <location filename="../common/lc_commands.cpp" line="507"/>
         <source>Snap movement along the XY plane to 2 studs</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Прив'язати рух по площині XY до 2 шпильок</translation>
+        <translation type="unfinished">Прив&apos;язати рух по площині XY до 2 шпильок</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="499"/>
+        <location filename="../common/lc_commands.cpp" line="515"/>
         <source>Snap movement along the XY plane to 3 studs</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Прив’язка руху по площині XY до 3 шпильок</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="507"/>
+        <location filename="../common/lc_commands.cpp" line="523"/>
         <source>Snap movement along the XY plane to 4 studs</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Переміщення прив’язки по площині XY до 4 шпильок</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="515"/>
+        <location filename="../common/lc_commands.cpp" line="531"/>
         <source>Snap movement along the XY plane to 8 studs</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Переміщення прив’язки по площині XY до 8 шпильок</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="523"/>
+        <location filename="../common/lc_commands.cpp" line="539"/>
         <source>Do not snap movement along the Z axis</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Не фіксуйте рух по осі Z</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="531"/>
+        <location filename="../common/lc_commands.cpp" line="547"/>
         <source>Snap movement along the Z axis to 1/20 stud</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Прив’язка руху вздовж осі Z до шпильки 1/20</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="539"/>
+        <location filename="../common/lc_commands.cpp" line="555"/>
         <source>Snap movement along the Z axis to 1/4 stud</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Переміщення прив’язки вздовж осі Z до шпильки 1/4</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="547"/>
+        <location filename="../common/lc_commands.cpp" line="563"/>
         <source>Snap movement along the Z axis to 1 flat</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Прив’язка руху вздовж осі Z до 1 плоскості</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="555"/>
+        <location filename="../common/lc_commands.cpp" line="571"/>
         <source>Snap movement along the Z axis to 1/2 stud</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Прив’язка руху по осі Z до 1/2 шпильки</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="563"/>
+        <location filename="../common/lc_commands.cpp" line="579"/>
         <source>Snap movement along the Z axis to 1 stud</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Прив’язка руху по осі Z до 1 шпильки</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="571"/>
+        <location filename="../common/lc_commands.cpp" line="587"/>
         <source>Snap movement along the Z axis to 1 brick</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Прив'язка руху по осі Z до 1 цеглини</translation>
-    </message>
-    <message>
-        <location filename="../common/lc_commands.cpp" line="579"/>
-        <source>Snap movement along the Z axis to 2 bricks</source>
-        <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Прив'язка руху по осі Z до 2 цеглинок</translation>
-    </message>
-    <message>
-        <location filename="../common/lc_commands.cpp" line="587"/>
-        <source>Snap movement along the Z axis to 4 bricks</source>
-        <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Прив'язка руху по осі Z до 4 цеглинок</translation>
+        <translation type="unfinished">Прив&apos;язка руху по осі Z до 1 цеглини</translation>
     </message>
     <message>
         <location filename="../common/lc_commands.cpp" line="595"/>
-        <source>Snap movement along the Z axis to 8 bricks</source>
+        <source>Snap movement along the Z axis to 2 bricks</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Прив'язка руху по осі Z до 8 цеглинок</translation>
+        <translation type="unfinished">Прив&apos;язка руху по осі Z до 2 цеглинок</translation>
     </message>
     <message>
         <location filename="../common/lc_commands.cpp" line="603"/>
+        <source>Snap movement along the Z axis to 4 bricks</source>
+        <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
+        <translation type="unfinished">Прив&apos;язка руху по осі Z до 4 цеглинок</translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commands.cpp" line="611"/>
+        <source>Snap movement along the Z axis to 8 bricks</source>
+        <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
+        <translation type="unfinished">Прив&apos;язка руху по осі Z до 8 цеглинок</translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commands.cpp" line="619"/>
         <source>Snap rotations to fixed intervals</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Прив’язка поворотів до фіксованих інтервалів</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="611"/>
+        <location filename="../common/lc_commands.cpp" line="627"/>
         <source>Do not snap rotations</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Не фіксуйте обертання</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="619"/>
+        <location filename="../common/lc_commands.cpp" line="635"/>
         <source>Snap rotations to 1 degree</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Повороти на 1 градус</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="627"/>
+        <location filename="../common/lc_commands.cpp" line="643"/>
         <source>Snap rotations to 5 degrees</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Повороти на 5 градусів</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="635"/>
+        <location filename="../common/lc_commands.cpp" line="651"/>
         <source>Snap rotations to 15 degrees</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Повороти на 15 градусів</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="643"/>
+        <location filename="../common/lc_commands.cpp" line="659"/>
         <source>Snap rotations to 22.5 degrees</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Швидке обертання до 22,5 градусів</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="651"/>
+        <location filename="../common/lc_commands.cpp" line="667"/>
         <source>Snap rotations to 30 degrees</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Повороти на 30 градусів</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="659"/>
+        <location filename="../common/lc_commands.cpp" line="675"/>
         <source>Snap rotations to 45 degrees</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Повороти на 45 градусів</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="667"/>
+        <location filename="../common/lc_commands.cpp" line="683"/>
         <source>Snap rotations to 60 degrees</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Обертання на 60 градусів</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="675"/>
+        <location filename="../common/lc_commands.cpp" line="691"/>
         <source>Snap rotations to 90 degrees</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Обертання на 90 градусів</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="683"/>
+        <location filename="../common/lc_commands.cpp" line="699"/>
         <source>Snap rotations to 180 degrees</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Обертання на 180 градусів</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="691"/>
+        <location filename="../common/lc_commands.cpp" line="707"/>
         <source>Apply transform to selected objects</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Застосувати трансформацію до виділених об’єктів</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="699"/>
+        <location filename="../common/lc_commands.cpp" line="715"/>
         <source>Switch to absolute translation mode when applying transforms</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Перемикайтеся в режим абсолютного перекладу під час застосування трансформацій</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="707"/>
+        <location filename="../common/lc_commands.cpp" line="723"/>
         <source>Switch to relative translation mode when applying transforms</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Перемикайтеся в режим відносного перекладу під час застосування трансформацій</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="715"/>
+        <location filename="../common/lc_commands.cpp" line="731"/>
         <source>Switch to absolute rotation mode when applying transforms</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Перемикайтеся в режим абсолютного обертання під час застосування трансформацій</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="723"/>
+        <location filename="../common/lc_commands.cpp" line="739"/>
         <source>Switch to relative rotation mode when applying transforms</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Перемикання в режим відносного обертання під час застосування трансформацій</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="731"/>
+        <location filename="../common/lc_commands.cpp" line="747"/>
         <source>Add new pieces to the model</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Додайте нові деталі до моделі</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="739"/>
+        <location filename="../common/lc_commands.cpp" line="755"/>
         <source>Add new point light sources to the model</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Додайте до моделі нові точкові джерела світла</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="747"/>
         <source>Add new spot lights to the model</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Додайте до моделі нові прожектори</translation>
+        <translation type="obsolete">Додайте до моделі нові прожектори</translation>
     </message>
     <message>
         <source>Add new omnidirectional light sources to the model</source>
@@ -5715,103 +5847,103 @@ The legacy LeoCAD format is no longer supported. Open this file in an older vers
         <translation type="obsolete">Додайте до моделі нові всенаправлені джерела світла</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="763"/>
+        <location filename="../common/lc_commands.cpp" line="779"/>
         <source>Add new area light sources to the model</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Додайте до моделі нові джерела світла області</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="771"/>
+        <location filename="../common/lc_commands.cpp" line="787"/>
         <source>Create a new camera</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Створіть нову камеру</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="779"/>
+        <location filename="../common/lc_commands.cpp" line="795"/>
         <source>Select objects (hold the CTRL key down or drag the mouse to select multiple objects)</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Виберіть об’єкти (утримуйте клавішу CTRL або перетягніть мишу, щоб вибрати кілька об’єктів)</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="787"/>
+        <location filename="../common/lc_commands.cpp" line="803"/>
         <source>Move selected objects</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Перемістити виділені об’єкти</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="795"/>
+        <location filename="../common/lc_commands.cpp" line="811"/>
         <source>Rotate selected pieces</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Повертайте вибрані частини</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="803"/>
+        <location filename="../common/lc_commands.cpp" line="819"/>
         <source>Delete objects</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Видалення об'єктів</translation>
+        <translation type="unfinished">Видалення об&apos;єктів</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="811"/>
+        <location filename="../common/lc_commands.cpp" line="827"/>
         <source>Change piece color</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">Змінити колір деталі</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="819"/>
+        <location filename="../common/lc_commands.cpp" line="835"/>
         <source>Get piece color</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Отримайте колір шматка</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="827"/>
+        <location filename="../common/lc_commands.cpp" line="843"/>
         <source>Zoom in or out</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Збільшити або зменшити масштаб</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="835"/>
+        <location filename="../common/lc_commands.cpp" line="851"/>
         <source>Pan the current view</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Панорама поточного перегляду</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="843"/>
+        <location filename="../common/lc_commands.cpp" line="859"/>
         <source>Rotate the current view</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Обернути поточний вигляд</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="851"/>
+        <location filename="../common/lc_commands.cpp" line="867"/>
         <source>Roll the current view</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Прокрутити поточний перегляд</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="859"/>
+        <location filename="../common/lc_commands.cpp" line="875"/>
         <source>Zoom into a region of the screen</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Збільште масштаб екрана</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="867"/>
+        <location filename="../common/lc_commands.cpp" line="883"/>
         <source>Cancel current mouse action</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Скасувати поточну дію миші</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="875"/>
+        <location filename="../common/lc_commands.cpp" line="891"/>
         <source>Change program settings</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Змінити налаштування програми</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="883"/>
+        <location filename="../common/lc_commands.cpp" line="899"/>
         <source>Zoom in</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Збільшити</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="891"/>
+        <location filename="../common/lc_commands.cpp" line="907"/>
         <source>Zoom out</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Зменшити масштаб</translation>
@@ -5822,116 +5954,119 @@ The legacy LeoCAD format is no longer supported. Open this file in an older vers
         <translation type="obsolete">Розмістіть усі частини в поточному поданні (утримуйте клавішу CTRL, щоб збільшити всі подання)</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="435"/>
+        <location filename="../common/lc_commands.cpp" line="451"/>
         <source>Toggle movement snapping</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">Увімкнути або вимкнути прив’язку переміщення</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="755"/>
+        <location filename="../common/lc_commands.cpp" line="763"/>
+        <source>Add new spotlights to the model</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commands.cpp" line="771"/>
         <source>Add new directional light sources to the model</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">Додати до моделі нові спрямовані джерела світла</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="899"/>
+        <location filename="../common/lc_commands.cpp" line="915"/>
         <source>Fit all pieces in the current view</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">Показати всі деталі в поточному вигляді</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="907"/>
+        <location filename="../common/lc_commands.cpp" line="923"/>
         <source>Rotate view so selected pieces are at center</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Оберніть вигляд, щоб вибрані частини були в центрі</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="915"/>
+        <location filename="../common/lc_commands.cpp" line="931"/>
         <source>Move the current view forward</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Перемістити поточний перегляд вперед</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="923"/>
+        <location filename="../common/lc_commands.cpp" line="939"/>
         <source>Move the current view backward</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Перемістити поточний перегляд назад</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="931"/>
+        <location filename="../common/lc_commands.cpp" line="947"/>
         <source>Move the current view to the left</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Перемістити поточний вигляд ліворуч</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="939"/>
+        <location filename="../common/lc_commands.cpp" line="955"/>
         <source>Move the current view to the right</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Перемістити поточне подання вправо</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="947"/>
+        <location filename="../common/lc_commands.cpp" line="963"/>
         <source>Move the current view up</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Перемістити поточний перегляд вгору</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="955"/>
+        <location filename="../common/lc_commands.cpp" line="971"/>
         <source>Move the current view down</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Перемістити поточний перегляд вниз</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="963"/>
+        <location filename="../common/lc_commands.cpp" line="979"/>
         <source>View model from the front</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Вигляд моделі спереду</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="971"/>
+        <location filename="../common/lc_commands.cpp" line="987"/>
         <source>View model from the back</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Огляд моделі ззаду</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="979"/>
+        <location filename="../common/lc_commands.cpp" line="995"/>
         <source>View model from the top</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Переглянути модель зверху</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="987"/>
+        <location filename="../common/lc_commands.cpp" line="1003"/>
         <source>View model from the bottom</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Переглянути модель знизу</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="995"/>
+        <location filename="../common/lc_commands.cpp" line="1011"/>
         <source>View model from the left</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Переглянути модель зліва</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1003"/>
+        <location filename="../common/lc_commands.cpp" line="1019"/>
         <source>View model from the right</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Переглянути модель справа</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1011"/>
+        <location filename="../common/lc_commands.cpp" line="1027"/>
         <source>View model from the default position</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Перегляньте модель із положення за замовчуванням</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1019"/>
+        <location filename="../common/lc_commands.cpp" line="1035"/>
         <source>Do not use a camera</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Не використовуйте камеру</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1027"/>
-        <location filename="../common/lc_commands.cpp" line="1035"/>
         <location filename="../common/lc_commands.cpp" line="1043"/>
         <location filename="../common/lc_commands.cpp" line="1051"/>
         <location filename="../common/lc_commands.cpp" line="1059"/>
@@ -5946,303 +6081,309 @@ The legacy LeoCAD format is no longer supported. Open this file in an older vers
         <location filename="../common/lc_commands.cpp" line="1131"/>
         <location filename="../common/lc_commands.cpp" line="1139"/>
         <location filename="../common/lc_commands.cpp" line="1147"/>
+        <location filename="../common/lc_commands.cpp" line="1155"/>
+        <location filename="../common/lc_commands.cpp" line="1163"/>
         <source>Use this camera</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Використовуйте цю камеру</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1155"/>
+        <location filename="../common/lc_commands.cpp" line="1171"/>
         <source>Go to the first step of the model</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Перейдіть до першого кроку моделі</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1163"/>
+        <location filename="../common/lc_commands.cpp" line="1179"/>
         <source>Go to the previous step</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Перейти до попереднього кроку</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1171"/>
+        <location filename="../common/lc_commands.cpp" line="1187"/>
         <source>Go to the next step</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Перейдіть до наступного кроку</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1179"/>
+        <location filename="../common/lc_commands.cpp" line="1195"/>
         <source>Go to the last step of the model</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Перейдіть до останнього кроку моделі</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1187"/>
-        <location filename="../common/lc_commands.cpp" line="2115"/>
+        <location filename="../common/lc_commands.cpp" line="1203"/>
+        <location filename="../common/lc_commands.cpp" line="2131"/>
         <source>Insert a new step before the current step</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Вставити новий крок перед поточним кроком</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1195"/>
-        <location filename="../common/lc_commands.cpp" line="2123"/>
+        <location filename="../common/lc_commands.cpp" line="1211"/>
+        <location filename="../common/lc_commands.cpp" line="2139"/>
         <source>Insert a new step after the current step</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Вставте новий крок після поточного кроку</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1203"/>
-        <location filename="../common/lc_commands.cpp" line="2131"/>
+        <location filename="../common/lc_commands.cpp" line="1219"/>
+        <location filename="../common/lc_commands.cpp" line="2147"/>
         <source>Remove current step</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Видалити поточний крок</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1211"/>
+        <location filename="../common/lc_commands.cpp" line="1227"/>
         <source>Toggle adding new animation keys</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Увімкнути/вимкнути додавання нових клавіш анімації</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1219"/>
+        <location filename="../common/lc_commands.cpp" line="1235"/>
         <source>Split the current view horizontally</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Розділити поточний вигляд по горизонталі</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1227"/>
+        <location filename="../common/lc_commands.cpp" line="1243"/>
         <source>Split the current view vertically</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Розділити поточний вигляд по вертикалі</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1235"/>
+        <location filename="../common/lc_commands.cpp" line="1251"/>
         <source>Remove the current view</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Видалити поточний перегляд</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1243"/>
+        <location filename="../common/lc_commands.cpp" line="1259"/>
         <source>Reset all views</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Скинути всі перегляди</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1251"/>
+        <location filename="../common/lc_commands.cpp" line="1267"/>
         <source>Toggle the Standard Toolbar</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Перемкніть стандартну панель інструментів</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1259"/>
+        <location filename="../common/lc_commands.cpp" line="1275"/>
         <source>Toggle the Tools Toolbar</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Перемкніть панель інструментів «Інструменти».</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1267"/>
+        <location filename="../common/lc_commands.cpp" line="1283"/>
         <source>Toggle the Time Toolbar</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Перемкніть панель інструментів часу</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1275"/>
+        <location filename="../common/lc_commands.cpp" line="1291"/>
         <source>Toggle the Pieces Toolbar</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Перемкніть панель інструментів Pieces</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1283"/>
+        <location filename="../common/lc_commands.cpp" line="1299"/>
         <source>Toggle the Colors Toolbar</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Перемкніть панель інструментів «Кольори».</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1291"/>
+        <location filename="../common/lc_commands.cpp" line="1307"/>
         <source>Toggle the Properties Toolbar</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Перемкніть панель інструментів властивостей</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1299"/>
+        <location filename="../common/lc_commands.cpp" line="1315"/>
         <source>Toggle the Timeline Toolbar</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Перемкнути панель інструментів шкали часу</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1307"/>
+        <location filename="../common/lc_commands.cpp" line="1323"/>
         <source>Toggle the Preview Toolbar</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Увімкнути панель інструментів попереднього перегляду</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1315"/>
+        <location filename="../common/lc_commands.cpp" line="1331"/>
         <source>Toggle fullscreen mode</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Перемкнути повноекранний режим</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1323"/>
+        <location filename="../common/lc_commands.cpp" line="1339"/>
         <source>Close current tab</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Закрити поточну вкладку</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1331"/>
+        <location filename="../common/lc_commands.cpp" line="1347"/>
         <source>Display the scene as wireframe</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Відобразіть сцену як каркас</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1339"/>
+        <location filename="../common/lc_commands.cpp" line="1355"/>
         <source>Display the scene without any shading or lights</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Відображайте сцену без затемнення чи світла</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1347"/>
+        <location filename="../common/lc_commands.cpp" line="1363"/>
         <source>Display the scene with the default lights</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Відображення сцени зі світлом за замовчуванням</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1355"/>
+        <location filename="../common/lc_commands.cpp" line="1371"/>
         <source>Set the current camera to use a perspective projection</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Налаштуйте поточну камеру на використання перспективної проекції</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1363"/>
+        <location filename="../common/lc_commands.cpp" line="1379"/>
         <source>Set the current camera to use an orthographic projection</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Налаштуйте поточну камеру на використання ортографічної проекції</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1371"/>
+        <location filename="../common/lc_commands.cpp" line="1387"/>
         <source>Toggle the view sphere</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Перемикання сфери перегляду</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1379"/>
+        <location filename="../common/lc_commands.cpp" line="1395"/>
         <source>Toggle axis icon</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Значок перемикання осі</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1387"/>
+        <location filename="../common/lc_commands.cpp" line="1403"/>
         <source>Toggle grid</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Перемикати сітку</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1395"/>
+        <location filename="../common/lc_commands.cpp" line="1411"/>
         <source>Toggle fading previous model steps</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Перемкнути згасання попередніх кроків моделі</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1403"/>
+        <location filename="../common/lc_commands.cpp" line="1419"/>
         <source>Add a new piece to the model</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Додайте новий фрагмент до моделі</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1411"/>
+        <location filename="../common/lc_commands.cpp" line="1427"/>
         <source>Delete selected objects</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Видалити виділені об'єкти</translation>
+        <translation type="unfinished">Видалити виділені об&apos;єкти</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1419"/>
+        <location filename="../common/lc_commands.cpp" line="1435"/>
         <source>Create a copy of the selected pieces</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Створіть копію вибраних частин</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1427"/>
+        <location filename="../common/lc_commands.cpp" line="1443"/>
         <source>Change the color of the selected pieces</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Змініть колір вибраних частин</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1435"/>
+        <location filename="../common/lc_commands.cpp" line="1451"/>
         <source>Reset the pivot point of the selected pieces to their origin</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Скинути точку опори вибраних частин до їхнього початку</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1443"/>
-        <source>Remove all key frames from the selected pieces</source>
-        <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Видаліть усі ключові кадри з вибраних частин</translation>
+        <location filename="../common/lc_commands.cpp" line="1459"/>
+        <source>Remove all keyframes from the selected pieces</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1451"/>
+        <source>Remove all key frames from the selected pieces</source>
+        <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
+        <translation type="obsolete">Видаліть усі ключові кадри з вибраних частин</translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commands.cpp" line="1467"/>
         <source>Insert a new control point</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Вставте нову контрольну точку</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1459"/>
+        <location filename="../common/lc_commands.cpp" line="1475"/>
         <source>Remove the selected control point</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Видаліть вибрану контрольну точку</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1467"/>
+        <location filename="../common/lc_commands.cpp" line="1483"/>
         <source>Focus the next connection of the currently selected track</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Фокус наступного підключення поточної вибраної доріжки</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1475"/>
+        <location filename="../common/lc_commands.cpp" line="1491"/>
         <source>Focus the previous connection of the currently selected track</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Фокусувати попереднє підключення поточної вибраної доріжки</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1483"/>
+        <location filename="../common/lc_commands.cpp" line="1499"/>
         <source>Rotate the focused train track around its last connection</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Поверніть вибрану залізничну колію навколо її останнього сполучення</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1491"/>
-        <location filename="../common/lc_commands.cpp" line="1499"/>
+        <location filename="../common/lc_commands.cpp" line="1507"/>
+        <location filename="../common/lc_commands.cpp" line="1515"/>
         <source>Move selected objects along the X axis</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Перемістити виділені об’єкти вздовж осі X</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1507"/>
-        <location filename="../common/lc_commands.cpp" line="1515"/>
+        <location filename="../common/lc_commands.cpp" line="1523"/>
+        <location filename="../common/lc_commands.cpp" line="1531"/>
         <source>Move selected objects along the Y axis</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Перемістити виділені об’єкти вздовж осі Y</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1523"/>
-        <location filename="../common/lc_commands.cpp" line="1531"/>
+        <location filename="../common/lc_commands.cpp" line="1539"/>
+        <location filename="../common/lc_commands.cpp" line="1547"/>
         <source>Move selected objects along the Z axis</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Перемістити виділені об’єкти вздовж осі Z</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1539"/>
-        <location filename="../common/lc_commands.cpp" line="1547"/>
+        <location filename="../common/lc_commands.cpp" line="1555"/>
+        <location filename="../common/lc_commands.cpp" line="1563"/>
         <source>Rotate selected objects around the X axis</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">Повернути вибрані об’єкти навколо осі X</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1555"/>
-        <location filename="../common/lc_commands.cpp" line="1563"/>
+        <location filename="../common/lc_commands.cpp" line="1571"/>
+        <location filename="../common/lc_commands.cpp" line="1579"/>
         <source>Rotate selected objects around the Y axis</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">Повернути вибрані об’єкти навколо осі Y</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1571"/>
-        <location filename="../common/lc_commands.cpp" line="1579"/>
+        <location filename="../common/lc_commands.cpp" line="1587"/>
+        <location filename="../common/lc_commands.cpp" line="1595"/>
         <source>Rotate selected objects around the Z axis</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">Повернути вибрані об’єкти навколо осі Z</translation>
@@ -6263,134 +6404,132 @@ The legacy LeoCAD format is no longer supported. Open this file in an older vers
         <translation type="obsolete">Повертати виділені об’єкти вздовж осі Z</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1587"/>
+        <location filename="../common/lc_commands.cpp" line="1603"/>
         <source>Add a new minifig to the model</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Додайте нову мініфігурку до моделі</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1595"/>
+        <location filename="../common/lc_commands.cpp" line="1611"/>
         <source>Make copies of the selected pieces</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Зробіть копії вибраних частин</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1603"/>
+        <location filename="../common/lc_commands.cpp" line="1619"/>
         <source>Open the model referenced by the selected piece in a new tab</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Відкрийте модель, на яку посилається вибраний фрагмент, у новій вкладці</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1611"/>
+        <location filename="../common/lc_commands.cpp" line="1627"/>
         <source>Move the selected pieces to a new model and replace them with a reference to the model</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Перемістіть вибрані фрагменти в нову модель і замініть їх посиланням на модель</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1619"/>
+        <location filename="../common/lc_commands.cpp" line="1635"/>
         <source>Insert the contents of the selected model references into the current model</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Вставте вміст вибраних посилань на модель у поточну модель</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1627"/>
+        <location filename="../common/lc_commands.cpp" line="1643"/>
         <source>Edit the currently selected submodel in-place</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Відредагуйте вибрану субмодель на місці</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1635"/>
+        <location filename="../common/lc_commands.cpp" line="1651"/>
         <source>End in-place submodel editing</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Завершити редагування підмоделі на місці</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1643"/>
+        <location filename="../common/lc_commands.cpp" line="1659"/>
         <source>Group selected pieces together</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Згрупуйте вибрані частини разом</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1651"/>
+        <location filename="../common/lc_commands.cpp" line="1667"/>
         <source>Ungroup selected group</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Розгрупувати вибрану групу</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1659"/>
+        <location filename="../common/lc_commands.cpp" line="1675"/>
         <source>Add focused piece to selected group</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Додати виділену частину до вибраної групи</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1667"/>
+        <location filename="../common/lc_commands.cpp" line="1683"/>
         <source>Remove focused piece from group</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Видалити виділену частину з групи</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1675"/>
+        <location filename="../common/lc_commands.cpp" line="1691"/>
         <source>Edit groups</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Редагувати групи</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1683"/>
+        <location filename="../common/lc_commands.cpp" line="1699"/>
         <source>Hide selected objects</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Приховати виділені об'єкти</translation>
+        <translation type="unfinished">Приховати виділені об&apos;єкти</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1691"/>
+        <location filename="../common/lc_commands.cpp" line="1707"/>
         <source>Hide objects that are not selected</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Приховати невибрані об’єкти</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1699"/>
+        <location filename="../common/lc_commands.cpp" line="1715"/>
         <source>Show hidden objects that are selected</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Показати вибрані приховані об'єкти</translation>
+        <translation type="unfinished">Показати вибрані приховані об&apos;єкти</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1707"/>
+        <location filename="../common/lc_commands.cpp" line="1723"/>
         <source>Show all hidden objects</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Показати всі приховані об'єкти</translation>
+        <translation type="unfinished">Показати всі приховані об&apos;єкти</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1715"/>
+        <location filename="../common/lc_commands.cpp" line="1731"/>
         <source>Show selected pieces one step earlier</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Показати вибрані частини на крок раніше</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1723"/>
+        <location filename="../common/lc_commands.cpp" line="1739"/>
         <source>Show selected pieces one step later</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Показати вибрані частини на один крок пізніше</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1731"/>
+        <location filename="../common/lc_commands.cpp" line="1747"/>
         <source>Create a new submodel</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Створіть нову підмодель</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1739"/>
+        <location filename="../common/lc_commands.cpp" line="1755"/>
         <source>Display the properties of the current submodel</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Відображення властивостей поточної підмоделі</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1747"/>
+        <location filename="../common/lc_commands.cpp" line="1763"/>
         <source>Show a list of all submodels</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Показати список усіх підмоделей</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1755"/>
-        <location filename="../common/lc_commands.cpp" line="1763"/>
         <location filename="../common/lc_commands.cpp" line="1771"/>
         <location filename="../common/lc_commands.cpp" line="1779"/>
         <location filename="../common/lc_commands.cpp" line="1787"/>
@@ -6429,144 +6568,146 @@ The legacy LeoCAD format is no longer supported. Open this file in an older vers
         <location filename="../common/lc_commands.cpp" line="2051"/>
         <location filename="../common/lc_commands.cpp" line="2059"/>
         <location filename="../common/lc_commands.cpp" line="2067"/>
+        <location filename="../common/lc_commands.cpp" line="2075"/>
+        <location filename="../common/lc_commands.cpp" line="2083"/>
         <source>Switch to this submodel</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Перейдіть на цю підмодель</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2075"/>
+        <location filename="../common/lc_commands.cpp" line="2091"/>
         <source>Click a control to read its contextual help</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Натисніть елемент керування, щоб прочитати його контекстну довідку</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2083"/>
+        <location filename="../common/lc_commands.cpp" line="2099"/>
         <source>Open LeoCAD&apos;s home page on the internet using your default web browser</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Відкрийте домашню сторінку LeoCAD в Інтернеті за допомогою веб-переглядача за умовчанням</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2091"/>
+        <location filename="../common/lc_commands.cpp" line="2107"/>
         <source>Open LeoCAD&apos;s bug report form on your default web browser</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Відкрийте форму звіту про помилку LeoCAD у веб-переглядачі за умовчанням</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2099"/>
+        <location filename="../common/lc_commands.cpp" line="2115"/>
         <source>Check if a newer LeoCAD version or pieces library has been released</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Перевірте, чи була випущена новіша версія LeoCAD або бібліотека деталей</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2107"/>
+        <location filename="../common/lc_commands.cpp" line="2123"/>
         <source>Display program version number and system information</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Відображення номера версії програми та інформації про систему</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2139"/>
+        <location filename="../common/lc_commands.cpp" line="2155"/>
         <source>Move the selected pieces into this step</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Перемістіть вибрані частини на цей крок</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2147"/>
+        <location filename="../common/lc_commands.cpp" line="2163"/>
         <source>Move the selected pieces into a new step before this</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Перед цим перемістіть вибрані фрагменти на новий крок</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2155"/>
+        <location filename="../common/lc_commands.cpp" line="2171"/>
         <source>Move the selected pieces into a new step after this</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Після цього перемістіть вибрані фрагменти на новий крок</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2163"/>
+        <location filename="../common/lc_commands.cpp" line="2179"/>
         <source>View the model at this point in the timeline</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Перегляньте модель у цей момент на шкалі часу</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="138" />
+        <location filename="../common/lc_commands.cpp" line="138"/>
         <source>Render the main model using Blender</source>
-        <translation type="unfinished" />
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="147" />
+        <location filename="../common/lc_commands.cpp" line="147"/>
         <source>Open the main model in Blender</source>
-        <translation type="unfinished" />
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="74" />
+        <location filename="../common/lc_commands.cpp" line="74"/>
         <source>Export the main model in 3D Studio 3DS format</source>
-        <translation type="unfinished" />
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="82" />
+        <location filename="../common/lc_commands.cpp" line="82"/>
         <source>Export the main model in COLLADA DAE format</source>
-        <translation type="unfinished" />
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="90" />
+        <location filename="../common/lc_commands.cpp" line="90"/>
         <source>Export HTML building instructions for the chosen models</source>
-        <translation type="unfinished" />
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="98" />
+        <location filename="../common/lc_commands.cpp" line="98"/>
         <source>Export the main model parts list in BrickLink XML format</source>
-        <translation type="unfinished" />
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="106" />
+        <location filename="../common/lc_commands.cpp" line="106"/>
         <source>Export the main model parts list in CSV format</source>
-        <translation type="unfinished" />
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="114" />
+        <location filename="../common/lc_commands.cpp" line="114"/>
         <source>Export the main model in POV-Ray format</source>
-        <translation type="unfinished" />
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="122" />
+        <location filename="../common/lc_commands.cpp" line="122"/>
         <source>Export the main model in Wavefront OBJ format</source>
-        <translation type="unfinished" />
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="130" />
+        <location filename="../common/lc_commands.cpp" line="130"/>
         <source>Render the main model using POV-Ray</source>
-        <translation type="unfinished" />
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
     <name>ViewName</name>
     <message>
-        <location filename="../common/lc_viewsphere.cpp" line="71"/>
+        <location filename="../common/lc_viewsphere.cpp" line="70"/>
         <source>Left</source>
         <translation>Зліва</translation>
     </message>
     <message>
-        <location filename="../common/lc_viewsphere.cpp" line="71"/>
+        <location filename="../common/lc_viewsphere.cpp" line="70"/>
         <source>Right</source>
         <translation>Справа</translation>
     </message>
     <message>
-        <location filename="../common/lc_viewsphere.cpp" line="71"/>
+        <location filename="../common/lc_viewsphere.cpp" line="70"/>
         <source>Back</source>
         <translation>Ззаду</translation>
     </message>
     <message>
-        <location filename="../common/lc_viewsphere.cpp" line="72"/>
+        <location filename="../common/lc_viewsphere.cpp" line="71"/>
         <source>Front</source>
         <translation>Спереду</translation>
     </message>
     <message>
-        <location filename="../common/lc_viewsphere.cpp" line="72"/>
+        <location filename="../common/lc_viewsphere.cpp" line="71"/>
         <source>Top</source>
         <translation>Згори</translation>
     </message>
     <message>
-        <location filename="../common/lc_viewsphere.cpp" line="72"/>
+        <location filename="../common/lc_viewsphere.cpp" line="71"/>
         <source>Bottom</source>
         <translation>Знизу</translation>
     </message>
@@ -6574,22 +6715,34 @@ The legacy LeoCAD format is no longer supported. Open this file in an older vers
 <context>
     <name>WhatsThis</name>
     <message>
-        <location filename="../common/lc_commands.cpp" line="11"/>
         <source>&lt;p&gt;&lt;b&gt;New Project&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Start a new project with an empty model. If the current project has unsaved changes, LeoCAD asks whether to save them before replacing it.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">&lt;p&gt;&lt;b&gt;Новий проект&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Почніть новий проект із порожньою моделлю. Якщо в поточному проекті є незбережені зміни, LeoCAD запитає, чи зберігати їх перед заміною.&lt;/p&gt;</translation>
+        <translation type="obsolete">&lt;p&gt;&lt;b&gt;Новий проект&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Почніть новий проект із порожньою моделлю. Якщо в поточному проекті є незбережені зміни, LeoCAD запитає, чи зберігати їх перед заміною.&lt;/p&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;p&gt;&lt;b&gt;Open Project&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Choose an existing model or project file to work on. If the current project has unsaved changes, save or discard those changes before opening the chosen file.&lt;/p&gt;</source>
+        <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
+        <translation type="obsolete">&lt;p&gt;&lt;b&gt;Відкрити проект&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Виберіть існуючу модель або файл проекту для роботи. Якщо в поточному проекті є незбережені зміни, збережіть або скасуйте ці зміни перед відкриттям вибраного файлу.&lt;/p&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;p&gt;&lt;b&gt;Save Project&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Write the current project, including its submodels, to disk. The first save asks for a filename. Use Save As to save a separate copy under another name.&lt;/p&gt;</source>
+        <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
+        <translation type="obsolete">&lt;p&gt;&lt;b&gt;Зберегти проект&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Записати поточний проект, включаючи його підмоделі, на диск. Під час першого збереження запитується назва файлу. Використовуйте «Зберегти як», щоб зберегти окрему копію під іншим іменем.&lt;/p&gt;</translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commands.cpp" line="11"/>
+        <source>&lt;p&gt;&lt;b&gt;New Model&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Create a new, empty model. If the current model has unsaved changes, LeoCAD asks whether to save them before replacing it.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../common/lc_commands.cpp" line="19"/>
-        <source>&lt;p&gt;&lt;b&gt;Open Project&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Choose an existing model or project file to work on. If the current project has unsaved changes, save or discard those changes before opening the chosen file.&lt;/p&gt;</source>
-        <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">&lt;p&gt;&lt;b&gt;Відкрити проект&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Виберіть існуючу модель або файл проекту для роботи. Якщо в поточному проекті є незбережені зміни, збережіть або скасуйте ці зміни перед відкриттям вибраного файлу.&lt;/p&gt;</translation>
+        <source>&lt;p&gt;&lt;b&gt;Open Model&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Choose an existing model file to work on. If the current model has unsaved changes, save or discard those changes before opening the chosen file.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../common/lc_commands.cpp" line="35"/>
-        <source>&lt;p&gt;&lt;b&gt;Save Project&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Write the current project, including its submodels, to disk. The first save asks for a filename. Use Save As to save a separate copy under another name.&lt;/p&gt;</source>
-        <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">&lt;p&gt;&lt;b&gt;Зберегти проект&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Записати поточний проект, включаючи його підмоделі, на диск. Під час першого збереження запитується назва файлу. Використовуйте «Зберегти як», щоб зберегти окрему копію під іншим іменем.&lt;/p&gt;</translation>
+        <source>&lt;p&gt;&lt;b&gt;Save Model&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Save the model and its submodels to disk. The first save asks for a filename. Use Save As to save a separate copy under another name.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../common/lc_commands.cpp" line="220"/>
@@ -6604,133 +6757,143 @@ The legacy LeoCAD format is no longer supported. Open this file in an older vers
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;Повторити&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Повторно застосувати редагування, яке було скасовано за допомогою функції «Скасувати». Внесення нової правки після скасування замінює історію повторень новою послідовністю редагувань.&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="732"/>
+        <location filename="../common/lc_commands.cpp" line="388"/>
+        <source>&lt;p&gt;&lt;b&gt;Adjacent Selection&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Pick a piece to also select visible pieces connected directly to it.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commands.cpp" line="396"/>
+        <source>&lt;p&gt;&lt;b&gt;Connected Selection&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Pick a piece to also select every visible piece connected to it, directly or through other pieces.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commands.cpp" line="748"/>
         <source>&lt;p&gt;&lt;b&gt;Insert Piece Tool&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Choose a piece in the Pieces dock and a color in Colors, then use this tool in the model view to place the piece. Movement snapping controls placement increments. Use the preview to check placement before inserting the piece.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;Інструмент «Вставити деталь»&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Виберіть деталь у док-станції «Деталі» та колір у «Кольорах», а потім скористайтеся цим інструментом у вікні моделі, щоб розмістити деталь. Прив’язка руху керує кроками розміщення. Використовуйте попередній перегляд, щоб перевірити розташування перед вставленням деталі.&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="740"/>
+        <location filename="../common/lc_commands.cpp" line="756"/>
         <source>&lt;p&gt;&lt;b&gt;Point Light Tool&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Use the model view to place a light that emits in all directions from a point. Select the light afterward to edit its color, shadow settings, and renderer-specific power in Properties.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;Інструмент «Точкове світло»&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Використовуйте вид моделі, щоб розмістити світло, яке випромінює в усіх напрямках від точки. Потім виберіть світло, щоб змінити його колір, налаштування тіні та потужність рендерера у властивостях.&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="748"/>
+        <location filename="../common/lc_commands.cpp" line="764"/>
         <source>&lt;p&gt;&lt;b&gt;Spotlight Tool&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Use the model view to create a directed cone of light. In Properties, adjust its position and target, cone angle, penumbra, and renderer-specific power.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;Інструмент «Прожектор»&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Використовуйте вид моделі, щоб створити спрямований конус світла. У «Властивості» налаштуйте його положення та ціль, кут конуса, півтінь і потужність рендерера.&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="756"/>
+        <location filename="../common/lc_commands.cpp" line="772"/>
         <source>&lt;p&gt;&lt;b&gt;Directional Light Tool&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Create a light with parallel rays, such as sunlight. Its direction determines the illumination. Select it to adjust its transform, color, and renderer-specific settings in Properties.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;Інструмент «Спрямоване світло»&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Створіть світло з паралельними променями, як-от сонячне світло. Його напрямок визначає освітленість. Виберіть його, щоб налаштувати параметри трансформації, кольору та засобу відтворення у властивостях.&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="764"/>
+        <location filename="../common/lc_commands.cpp" line="780"/>
         <source>&lt;p&gt;&lt;b&gt;Area Light Tool&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Create a light that emits over an area. Select it to set the area shape and size in Properties, along with color and renderer-specific settings.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;Інструмент «Освітлення зони»&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Створіть світло, яке випромінює область. Виберіть його, щоб установити форму та розмір області у властивостях, а також налаштування кольору та засобу візуалізації.&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="772"/>
+        <location filename="../common/lc_commands.cpp" line="788"/>
         <source>&lt;p&gt;&lt;b&gt;Camera Tool&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Create a camera in the model view. Select the camera to edit its position, target, projection, and field of view in Properties. To look through the camera, choose it from View &amp;gt; Cameras.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;Інструмент «Камера»&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Створіть камеру в режимі перегляду моделі. Виберіть камеру, щоб відредагувати її положення, ціль, проекцію та поле зору у властивостях. Щоб переглянути камеру, виберіть її в меню «Вигляд» &gt; «Камери».&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="780"/>
+        <location filename="../common/lc_commands.cpp" line="796"/>
         <source>&lt;p&gt;&lt;b&gt;Select Tool&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Pick objects in the model view or drag a selection rectangle. Selection Mode controls whether matching piece types or colors are included. The focused object provides the reference for relative transforms.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;Інструмент «Вибір»&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Виберіть об’єкти в поданні моделі або перетягніть прямокутник виділення. Режим вибору контролює, чи включено відповідні типи деталей або кольори. Фокусований об’єкт забезпечує посилання для відносних перетворень.&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="788"/>
+        <location filename="../common/lc_commands.cpp" line="804"/>
         <source>&lt;p&gt;&lt;b&gt;Move Tool&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Select the objects to move, then drag in the model view. Use the manipulator to constrain movement to an axis or plane. Movement Snap sets the increments, and Transform Options selects the coordinate reference.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;Інструмент «Переміщення»&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Виберіть об’єкти, які потрібно перемістити, а потім перетягніть їх у вікні моделі. Використовуйте маніпулятор, щоб обмежити рух віссю або площиною. Movement Snap встановлює кроки, а Transform Options вибирає прив’язку координат.&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="796"/>
+        <location filename="../common/lc_commands.cpp" line="812"/>
         <source>&lt;p&gt;&lt;b&gt;Rotate Tool&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Select objects, then drag a rotation handle in the model view. Rotation Snap sets the angle increments. Transform Options chooses relative or model axes and whether pieces rotate together or separately.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;Інструмент обертання&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Виберіть об’єкти, а потім перетягніть ручку обертання у вікні моделі. Rotation Snap встановлює кроки кута. Параметри трансформації вибирають відносні осі чи осі моделі та обертають частини разом чи окремо.&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="804"/>
+        <location filename="../common/lc_commands.cpp" line="820"/>
         <source>&lt;p&gt;&lt;b&gt;Eraser Tool&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Use this tool to remove objects by clicking them in the model view. This is different from deleting the current selection as a single command. Undo restores an object removed by the tool.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;Інструмент «Гумка»&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Використовуйте цей інструмент для видалення об’єктів, клацаючи їх у вікні моделі. Це відрізняється від видалення поточного виділення як однієї команди. Скасувати відновлює об’єкт, видалений інструментом.&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="812"/>
+        <location filename="../common/lc_commands.cpp" line="828"/>
         <source>&lt;p&gt;&lt;b&gt;Paint Tool&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Choose the replacement color in the Colors dock, then click pieces in the model view to recolor them. To recolor the current selection together, use the color button above the swatches.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;Інструмент «Малювання»&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Виберіть колір заміни в док-станції «Кольори», а потім клацніть деталі в поданні моделі, щоб перефарбувати їх. Щоб змінити колір поточного виділення разом, скористайтеся кнопкою кольору над зразками.&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="820"/>
+        <location filename="../common/lc_commands.cpp" line="836"/>
         <source>&lt;p&gt;&lt;b&gt;Color Picker Tool&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Click a piece in the model view to make its color the current color. You can then use that color for insertion or painting; sampling it does not recolor the piece.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;Інструмент вибору кольору&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Клацніть деталь у поданні моделі, щоб зробити її колір поточним. Потім ви можете використовувати цей колір для вставки або малювання; вибірка не змінює колір деталі.&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="828"/>
+        <location filename="../common/lc_commands.cpp" line="844"/>
         <source>&lt;p&gt;&lt;b&gt;Zoom Tool&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Drag in the model view to move the viewpoint closer to or farther from the model. This changes the view rather than resizing pieces. Use Zoom Region to frame a particular area.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;Інструмент масштабування&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Перетягніть у поданні моделі, щоб перемістити точку огляду ближче або далі від моделі. Це змінює вигляд, а не розмір частин. Використовуйте Zoom Region, щоб обрамити певну область.&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="836"/>
+        <location filename="../common/lc_commands.cpp" line="852"/>
         <source>&lt;p&gt;&lt;b&gt;Pan Tool&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Drag to shift the view sideways or vertically without moving the model. Use this to reposition the model on screen while keeping the viewing direction.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">&lt;p&gt;&lt;b&gt;Інструмент "Панорамування"&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Перетягніть, щоб зсунути вигляд убік або вертикально, не переміщуючи модель. Використовуйте це, щоб змінити положення моделі на екрані, зберігаючи напрямок перегляду.&lt;/p&gt;</translation>
+        <translation type="unfinished">&lt;p&gt;&lt;b&gt;Інструмент &quot;Панорамування&quot;&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Перетягніть, щоб зсунути вигляд убік або вертикально, не переміщуючи модель. Використовуйте це, щоб змінити положення моделі на екрані, зберігаючи напрямок перегляду.&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="844"/>
+        <location filename="../common/lc_commands.cpp" line="860"/>
         <source>&lt;p&gt;&lt;b&gt;Orbit Tool&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Drag to orbit the view around its center and inspect the model from another direction. This rotates the viewpoint rather than the selected pieces; use Rotate for object edits.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;Інструмент «Обертання»&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Перетягніть, щоб обертати подання навколо його центру та оглядати модель з іншого боку. Це повертає точку огляду, а не вибрані частини; використовуйте Rotate для редагування об’єктів.&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="852"/>
+        <location filename="../common/lc_commands.cpp" line="868"/>
         <source>&lt;p&gt;&lt;b&gt;Roll Tool&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Drag to turn the view around its viewing axis, tilting what appears upright on screen. Model pieces keep their positions and orientations.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;Інструмент Roll&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Перетягніть, щоб повернути вигляд навколо його осі перегляду, нахиляючи те, що відображається на екрані вертикально. Частини моделі зберігають своє положення та орієнтацію.&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="860"/>
+        <location filename="../common/lc_commands.cpp" line="876"/>
         <source>&lt;p&gt;&lt;b&gt;Zoom Region Tool&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Drag a rectangle around the area you want to inspect. The view zooms to frame that region without changing model geometry.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;Інструмент масштабування регіону&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Перетягніть прямокутник навколо області, яку потрібно перевірити. Перегляд масштабується, щоб обрамити цю область без зміни геометрії моделі.&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1156"/>
+        <location filename="../common/lc_commands.cpp" line="1172"/>
         <source>&lt;p&gt;&lt;b&gt;First Step&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Display the model at its first building step. Step navigation changes which pieces are visible; it does not move pieces to a different step.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;Перший крок&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Покажіть модель на її першому етапі побудови. Поетапна навігація змінює, які деталі є видимими; він не переміщує частини на інший крок.&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1164"/>
+        <location filename="../common/lc_commands.cpp" line="1180"/>
         <source>&lt;p&gt;&lt;b&gt;Previous Step&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Display the model one building step earlier. Pieces introduced in later steps are hidden so you can inspect the earlier stage of construction.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;Попередній крок&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Покажіть модель на один крок побудови раніше. Деталі, додані на наступних етапах, приховані, щоб ви могли перевірити попередній етап будівництва.&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1172"/>
+        <location filename="../common/lc_commands.cpp" line="1188"/>
         <source>&lt;p&gt;&lt;b&gt;Next Step&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Display the next building step to reveal the next stage of the model. Use the Timeline to change which step introduces a piece.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;Наступний крок&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Відображення наступного етапу побудови, щоб показати наступний етап моделі. Використовуйте часову шкалу, щоб змінити крок, який вводить твір.&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1180"/>
+        <location filename="../common/lc_commands.cpp" line="1196"/>
         <source>&lt;p&gt;&lt;b&gt;Last Step&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Display the last building step of the current model. Use this to return to the completed model after inspecting earlier steps.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;Останній крок&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Відображення останнього етапу будівництва поточної моделі. Використовуйте це, щоб повернутися до завершеної моделі після перевірки попередніх кроків.&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1212"/>
+        <location filename="../common/lc_commands.cpp" line="1228"/>
         <source>&lt;p&gt;&lt;b&gt;Add Keys&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Enable this when an edit should create a new animation key at the current step. For example, moving a piece at a later step can give it a different position there. The diamond controls in Properties show and toggle keys for individual properties.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;Додати ключі&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Увімкніть це, якщо редагування має створити новий ключ анімації на поточному кроці. Наприклад, переміщення фігури на пізнішому кроці може призвести до іншої позиції. Ромбові елементи керування у властивостях показують і перемикають клавіші для окремих властивостей.&lt;/p&gt;</translation>
@@ -6790,17 +6953,17 @@ The legacy LeoCAD format is no longer supported. Open this file in an older vers
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;Інформація про систему&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Показує версії середовища виконання та збірки Qt, графічний драйвер і рендерер, версії OpenGL і шейдерів, розміри буферів і підтримувані графічні функції. Виділіть текст і скопіюйте його за допомогою стандартної комбінації клавіш, щоб включити його у звіт про проблему.&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_aboutdialog.cpp" line="17"/>
+        <location filename="../common/lc_aboutdialog.cpp" line="18"/>
         <source>LeoCAD Continuous Build %1</source>
         <translation>LeoCAD Continuous Build %1</translation>
     </message>
     <message>
-        <location filename="../common/lc_aboutdialog.cpp" line="19"/>
+        <location filename="../common/lc_aboutdialog.cpp" line="20"/>
         <source>LeoCAD Version %1</source>
         <translation>LeoCAD Версія %1</translation>
     </message>
     <message>
-        <location filename="../common/lc_aboutdialog.cpp" line="29"/>
+        <location filename="../common/lc_aboutdialog.cpp" line="42"/>
         <source>Qt Version %1 (compiled with %2)
 
 </source>
@@ -6809,7 +6972,7 @@ The legacy LeoCAD format is no longer supported. Open this file in an older vers
 </translation>
     </message>
     <message>
-        <location filename="../common/lc_aboutdialog.cpp" line="32"/>
+        <location filename="../common/lc_aboutdialog.cpp" line="45"/>
         <source>OpenGL Version %1 (GLSL %2)
 %3 - %4
 
@@ -6820,7 +6983,7 @@ The legacy LeoCAD format is no longer supported. Open this file in an older vers
 </translation>
     </message>
     <message>
-        <location filename="../common/lc_aboutdialog.cpp" line="38"/>
+        <location filename="../common/lc_aboutdialog.cpp" line="51"/>
         <source>Color Buffer: %1 bits
 Depth Buffer: %2 bits
 Stencil Buffer: %3 bits
@@ -6832,7 +6995,7 @@ Stencil Buffer: %3 bits
 Буфер трафаретів: %3 бітів</translation>
     </message>
     <message>
-        <location filename="../common/lc_aboutdialog.cpp" line="41"/>
+        <location filename="../common/lc_aboutdialog.cpp" line="54"/>
         <source>Buffers: %1
 Framebuffers: %2
 BlendFuncSeparate: %3
@@ -6879,22 +7042,22 @@ GL_EXT_texture_filter_anisotropic extension: %5
 </translation>
     </message>
     <message>
-        <location filename="../common/lc_aboutdialog.cpp" line="42"/>
-        <location filename="../common/lc_aboutdialog.cpp" line="43"/>
-        <location filename="../common/lc_aboutdialog.cpp" line="44"/>
+        <location filename="../common/lc_aboutdialog.cpp" line="55"/>
+        <location filename="../common/lc_aboutdialog.cpp" line="56"/>
+        <location filename="../common/lc_aboutdialog.cpp" line="57"/>
         <source>Supported</source>
         <translation>Supported</translation>
     </message>
     <message>
-        <location filename="../common/lc_aboutdialog.cpp" line="42"/>
-        <location filename="../common/lc_aboutdialog.cpp" line="43"/>
-        <location filename="../common/lc_aboutdialog.cpp" line="44"/>
-        <location filename="../common/lc_aboutdialog.cpp" line="45"/>
+        <location filename="../common/lc_aboutdialog.cpp" line="55"/>
+        <location filename="../common/lc_aboutdialog.cpp" line="56"/>
+        <location filename="../common/lc_aboutdialog.cpp" line="57"/>
+        <location filename="../common/lc_aboutdialog.cpp" line="58"/>
         <source>Not supported</source>
         <translation>Not supported</translation>
     </message>
     <message>
-        <location filename="../common/lc_aboutdialog.cpp" line="45"/>
+        <location filename="../common/lc_aboutdialog.cpp" line="58"/>
         <source>Supported (max %1)</source>
         <translation>Supported (max %1)</translation>
     </message>
@@ -6902,442 +7065,650 @@ GL_EXT_texture_filter_anisotropic extension: %5
 <context>
     <name>lcApplication</name>
     <message>
-        <location filename="../common/lc_application.cpp" line="424"/>
-        <location filename="../common/lc_application.cpp" line="449"/>
-        <location filename="../common/lc_application.cpp" line="472"/>
-        <location filename="../common/lc_application.cpp" line="495"/>
-        <location filename="../common/lc_application.cpp" line="505"/>
-        <location filename="../common/lc_application.cpp" line="528"/>
-        <location filename="../common/lc_application.cpp" line="553"/>
+        <location filename="../common/lc_commandline.cpp" line="486"/>
+        <location filename="../common/lc_commandline.cpp" line="511"/>
+        <location filename="../common/lc_commandline.cpp" line="534"/>
+        <location filename="../common/lc_commandline.cpp" line="557"/>
+        <location filename="../common/lc_commandline.cpp" line="567"/>
+        <location filename="../common/lc_commandline.cpp" line="590"/>
         <source>Not enough parameters for the &apos;%1&apos; option.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Недостатньо параметрів для опції '%1'.</translation>
+        <translation type="unfinished">Недостатньо параметрів для опції &apos;%1&apos;.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="446"/>
-        <location filename="../common/lc_application.cpp" line="469"/>
-        <location filename="../common/lc_application.cpp" line="492"/>
-        <location filename="../common/lc_application.cpp" line="525"/>
-        <location filename="../common/lc_application.cpp" line="550"/>
-        <location filename="../common/lc_application.cpp" line="603"/>
-        <location filename="../common/lc_application.cpp" line="720"/>
-        <location filename="../common/lc_application.cpp" line="731"/>
+        <location filename="../common/lc_commandline.cpp" line="245"/>
+        <location filename="../common/lc_commandline.cpp" line="256"/>
+        <location filename="../common/lc_commandline.cpp" line="287"/>
+        <location filename="../common/lc_commandline.cpp" line="508"/>
+        <location filename="../common/lc_commandline.cpp" line="531"/>
+        <location filename="../common/lc_commandline.cpp" line="554"/>
+        <location filename="../common/lc_commandline.cpp" line="587"/>
         <source>Invalid parameter value specified for the &apos;%1&apos; option: &apos;%2&apos;.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Недійсне значення параметра, указане для параметра '%1': '%2'.</translation>
+        <translation type="unfinished">Недійсне значення параметра, указане для параметра &apos;%1&apos;: &apos;%2&apos;.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="564"/>
         <source>The file &apos;%1&apos; is not readable.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Файл '%1' не читається.</translation>
+        <translation type="obsolete">Файл &apos;%1&apos; не читається.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="612"/>
+        <location filename="../common/lc_commandline.cpp" line="296"/>
         <source>Invalid parameter values specified for the &apos;%1&apos; option: limits are +/- 360.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Недійсні значення параметрів, указані для параметра '%1': обмеження становлять +/- 360.</translation>
+        <translation type="unfinished">Недійсні значення параметрів, указані для параметра &apos;%1&apos;: обмеження становлять +/- 360.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="654"/>
+        <location filename="../common/lc_commandline.cpp" line="338"/>
         <source>Invalid parameter values specified for the &apos;%1&apos; option: requirements are: 1 &lt;= &lt;near&gt; &lt; &lt;far&gt;.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Недійсні значення параметрів, указані для опції '%1': вимоги: 1 &lt;= &lt;near&gt; &lt; &lt;far&gt;.</translation>
+        <translation type="unfinished">Недійсні значення параметрів, указані для опції &apos;%1&apos;: вимоги: 1 &lt;= &lt;near&gt; &lt; &lt;far&gt;.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="852"/>
         <source>High contrast stud style is required for the &apos;%1&apos; option but is not enabled.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Для параметра '%1' необхідний висококонтрастний стиль шпильки, але він не ввімкнений.</translation>
+        <translation type="obsolete">Для параметра &apos;%1&apos; необхідний висококонтрастний стиль шпильки, але він не ввімкнений.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="841"/>
         <source>Automate edge color is required for the &apos;%1&apos; option but is not enabled.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Для параметра '%1' необхідний автоматичний колір краю, але він не ввімкнений.</translation>
+        <translation type="obsolete">Для параметра &apos;%1&apos; необхідний автоматичний колір краю, але він не ввімкнений.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="631"/>
+        <location filename="../common/lc_commandline.cpp" line="193"/>
+        <source>Specify only one --background or --background-gradient option.
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="209"/>
+        <location filename="../common/lc_commandline.cpp" line="214"/>
+        <source>Invalid background color &apos;%1&apos;; use RRGGBB, RRGGBBAA, or transparent.
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="315"/>
         <source>The camera position is too close to the camera target of the &apos;%1&apos; option.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Розташування камери занадто близько до об’єкта камери параметра '%1'.</translation>
+        <translation type="unfinished">Розташування камери занадто близько до об’єкта камери параметра &apos;%1&apos;.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="636"/>
+        <location filename="../common/lc_commandline.cpp" line="320"/>
         <source>Invalid up vector length specified for the &apos;%1&apos; option.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Недійсна довжина вектора вгору, указана для параметра '%1'.</translation>
+        <translation type="unfinished">Недійсна довжина вектора вгору, указана для параметра &apos;%1&apos;.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="641"/>
+        <location filename="../common/lc_commandline.cpp" line="325"/>
         <source>The up vector is parallel to the front vector specified for the &apos;%1&apos; option.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Верхній вектор паралельний передньому вектору, визначеному для опції '%1'.</translation>
+        <translation type="unfinished">Верхній вектор паралельний передньому вектору, визначеному для опції &apos;%1&apos;.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="770"/>
+        <location filename="../common/lc_commandline.cpp" line="609"/>
+        <source>Invalid color for the &apos;%1&apos; option: &apos;%2&apos;; use RRGGBB, RRGGBBAA, or transparent.
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="617"/>
         <source>LeoCAD Continuous Build %1
 </source>
         <translation type="unfinished">LeoCAD Continuous Build %1
 </translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="772"/>
+        <location filename="../common/lc_commandline.cpp" line="619"/>
         <source>LeoCAD Version %1
 </source>
         <translation type="unfinished">LeoCAD Версія %1
 </translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="774"/>
+        <location filename="../common/lc_commandline.cpp" line="621"/>
         <source>Compiled %1
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Складено %1</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="779"/>
+        <location filename="../common/lc_commandline.cpp" line="626"/>
         <source>Usage: leocad [options] [file]
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Використання: leocad [параметри] [файл]</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="780"/>
+        <location filename="../common/lc_commandline.cpp" line="627"/>
+        <source>  Square brackets mark optional arguments. Put the input file before options with omitted filenames.
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="628"/>
         <source>  [options] can be:
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">  [параметри] можуть бути:</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="781"/>
+        <location filename="../common/lc_commandline.cpp" line="629"/>
+        <source>  Colors use RRGGBB or RRGGBBAA (alpha last), with an optional # prefix, or transparent.
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="630"/>
         <source>  -l, --libpath &lt;path&gt;: Set the Pieces Library location to path.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">  -l, --libpath &lt;path&gt;: установити розташування бібліотеки фрагментів на path.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="782"/>
+        <location filename="../common/lc_commandline.cpp" line="631"/>
+        <source>  -i, --image [outfile.ext]: Save a picture in the format specified by ext and exit.
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="632"/>
+        <source>    Omitted image filename: use the input name and saved image extension. Explicit extensionless filename: PNG.
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="633"/>
+        <source>  --background &lt;transparent|RRGGBB|RRGGBBAA&gt;: Set the image background; alpha is last.
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="634"/>
+        <source>  --background-gradient &lt;top&gt; &lt;bottom&gt;: Set a vertical gradient using RRGGBB, RRGGBBAA, or transparent colors.
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="635"/>
+        <source>    Background options require --image and cannot be combined or repeated. Default: transparent when the format preserves alpha, otherwise white. Alpha requires a format that preserves it.
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="636"/>
+        <source>  -w, --width &lt;width&gt;: Set the picture width (1 to 32768).
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="637"/>
+        <source>  -h, --height &lt;height&gt;: Set the picture height (1 to 32768).
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="643"/>
+        <source>  --camera-angles &lt;latitude&gt; &lt;longitude&gt;: Set the camera angles in degrees around the model (-360 to 360).
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="647"/>
+        <source>  --fov &lt;degrees&gt;: Set the vertical field of view used to render images (1 to 180 degrees, inclusive).
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="655"/>
+        <source>  --highlight-color &lt;RRGGBB|RRGGBBAA|transparent&gt;: Rendering color for highlighted pieces; enables highlighting.
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="659"/>
+        <source>  -ss, --stud-style &lt;style&gt;: Set the stud style (0=Plain, 1=Thin Lines Logo, 2=Outline Logo, 3=Sharp Top Logo, 4=Rounded Top Logo, 5=Flattened Logo, 6=High Contrast, 7=High Contrast with Logo).
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="661"/>
+        <source>  -scc, --stud-cylinder-color &lt;RRGGBB|RRGGBBAA|transparent&gt;: High contrast stud cylinder color.
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="663"/>
+        <source>  -ec, --edge-color &lt;RRGGBB|RRGGBBAA|transparent&gt;: High contrast edge color.
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="665"/>
+        <source>  -bec, --black-edge-color &lt;RRGGBB|RRGGBBAA|transparent&gt;: High contrast edge color for black pieces.
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="667"/>
+        <source>  -dec, --dark-edge-color &lt;RRGGBB|RRGGBBAA|transparent&gt;: High contrast edge color for dark color pieces.
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="668"/>
+        <source>  -aec, --automate-edge-color: Enable automatically adjusted edge colors; overrides manual edge colors.
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="669"/>
+        <source>  -cc, --color-contrast &lt;contrast&gt;: Color contrast value between 0.0 and 1.0; requires automatic edge colors.
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="670"/>
+        <source>  -ldv, --light-dark-value &lt;value&gt;: Light/Dark value between 0.0 and 1.0; requires automatic edges or a high contrast stud style.
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="671"/>
+        <source>    Stud-cylinder and manual edge options require stud style 6 or 7. Automatic edges preserve stud-cylinder settings.
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="672"/>
+        <source>  -obj, --export-wavefront [outfile.obj]: Export the model to Wavefront OBJ format.
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="673"/>
+        <source>  -3ds, --export-3ds [outfile.3ds]: Export the model to 3D Studio 3DS format.
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="674"/>
+        <source>  -dae, --export-collada [outfile.dae]: Export the model to COLLADA DAE format.
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="675"/>
+        <source>  -csv, --export-csv [outfile.csv]: Export the list of pieces used in CSV format.
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="676"/>
+        <source>  -html, --export-html [folder]: Create an HTML page for the model.
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="689"/>
+        <source>Background options require --image.
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="701"/>
+        <source>Unsupported image output format for &apos;%1&apos;.
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="721"/>
+        <source>The image format for &apos;%1&apos; does not preserve alpha; specify an opaque background.
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="739"/>
+        <source>The &apos;%1&apos; option requires automatic edge colors (--automate-edge-color).
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="742"/>
+        <source>The &apos;%1&apos; option requires automatic edge colors or a high contrast stud style.
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="749"/>
+        <location filename="../common/lc_commandline.cpp" line="756"/>
+        <source>The &apos;%1&apos; option requires a high contrast stud style (--stud-style 6 or 7).
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="754"/>
+        <source>Automatic edge colors take precedence over the &apos;%1&apos; option.
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>  -i, --image &lt;outfile.ext&gt;: Save a picture in the format specified by ext and exit.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">  -i, --image &lt;outfile.ext&gt;: зберегти зображення у форматі, визначеному ext, і вийти.</translation>
+        <translation type="obsolete">  -i, --image &lt;outfile.ext&gt;: зберегти зображення у форматі, визначеному ext, і вийти.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="783"/>
         <source>  -w, --width &lt;width&gt;: Set the picture width.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">  -w, --width &lt;width&gt;: встановити ширину зображення.</translation>
+        <translation type="obsolete">  -w, --width &lt;width&gt;: встановити ширину зображення.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="784"/>
         <source>  -h, --height &lt;height&gt;: Set the picture height.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">  -h, --height &lt;height&gt;: встановити висоту зображення.</translation>
+        <translation type="obsolete">  -h, --height &lt;height&gt;: встановити висоту зображення.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="785"/>
+        <location filename="../common/lc_commandline.cpp" line="638"/>
         <source>  -f, --from &lt;step&gt;: Set the first step to save pictures.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">  -f, --from &lt;step&gt;: встановити перший крок для збереження зображень.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="786"/>
+        <location filename="../common/lc_commandline.cpp" line="639"/>
         <source>  -t, --to &lt;step&gt;: Set the last step to save pictures.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">  -t, --to &lt;step&gt;: встановити останній крок для збереження зображень.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="787"/>
+        <location filename="../common/lc_commandline.cpp" line="640"/>
         <source>  -s, --submodel &lt;submodel&gt;: Set the active submodel.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">  -s, --submodel &lt;submodel&gt;: встановити активну підмодель.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="790"/>
         <source>  --camera-angles &lt;latitude&gt; &lt;longitude&gt;: Set the camera angles in degrees around the model.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">  --camera-angles &lt;latitude&gt; &lt;longitude&gt;: установіть кути камери в градусах навколо моделі.</translation>
+        <translation type="obsolete">  --camera-angles &lt;latitude&gt; &lt;longitude&gt;: установіть кути камери в градусах навколо моделі.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="791"/>
+        <location filename="../common/lc_commandline.cpp" line="644"/>
         <source>  --camera-position &lt;x&gt; &lt;y&gt; &lt;z&gt; &lt;tx&gt; &lt;ty&gt; &lt;tz&gt; &lt;ux&gt; &lt;uy&gt; &lt;uz&gt;: Set the camera position, target and up vector.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">  --camera-position &lt;x&gt; &lt;y&gt; &lt;z&gt; &lt;tx&gt; &lt;ty&gt; &lt;tz&gt; &lt;ux&gt; &lt;uy&gt; &lt;uz&gt;: установіть положення камери, ціль і вгору вектор.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="792"/>
+        <location filename="../common/lc_commandline.cpp" line="645"/>
         <source>  --camera-position-ldraw &lt;x&gt; &lt;y&gt; &lt;z&gt; &lt;tx&gt; &lt;ty&gt; &lt;tz&gt; &lt;ux&gt; &lt;uy&gt; &lt;uz&gt;: Set the camera position, target and up vector using LDraw coordinates.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">  --camera-position-ldraw &lt;x&gt; &lt;y&gt; &lt;z&gt; &lt;tx&gt; &lt;ty&gt; &lt;tz&gt; &lt;ux&gt; &lt;uy&gt; &lt;uz&gt;: установіть положення камери, ціль і вектор вгору, використовуючи координати LDraw.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="793"/>
+        <location filename="../common/lc_commandline.cpp" line="646"/>
         <source>  --orthographic: Render images using an orthographic projection.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">  --orthographic: візуалізація зображень за допомогою ортографічної проекції.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="794"/>
         <source>  --fov &lt;degrees&gt;: Set the vertical field of view used to render images (&lt; 180).
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">  --fov &lt;degrees&gt;: Установіть вертикальне поле зору, яке використовується для відтворення зображень (&lt; 180).</translation>
+        <translation type="obsolete">  --fov &lt;degrees&gt;: Установіть вертикальне поле зору, яке використовується для відтворення зображень (&lt; 180).</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="795"/>
+        <location filename="../common/lc_commandline.cpp" line="648"/>
         <source>  --zplanes &lt;near&gt; &lt;far&gt;: Set the near and far clipping planes used to render images (1 &lt;= &lt;near&gt; &lt; &lt;far&gt;).
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">  --zplanes &lt;near&gt; &lt;far&gt;: установіть ближню та дальню площини відсікання, які використовуються для рендерингу зображень (1 &lt;= &lt;near&gt; &lt; &lt;far&gt;).</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="796"/>
+        <location filename="../common/lc_commandline.cpp" line="649"/>
+        <source>    Camera precedence: named camera, then viewpoint, then angles, then position.
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="650"/>
         <source>  --fade-steps: Render pieces from prior steps faded.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">  --fade-steps: Візуалізація фрагментів із попередніх кроків вицвіла.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="797"/>
+        <location filename="../common/lc_commandline.cpp" line="651"/>
         <source>  --no-fade-steps: Do not render pieces from prior steps faded.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">  --no-fade-steps: Не відтворюйте фрагменти з попередніх кроків блідими.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="799"/>
+        <location filename="../common/lc_commandline.cpp" line="652"/>
+        <source>  --fade-steps-color &lt;RRGGBB|RRGGBBAA|transparent&gt;: Rendering color for prior step pieces; enables fading.
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="653"/>
         <source>  --highlight: Highlight pieces in the steps they appear.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">  --highlight: виділіть частини в кроках, які вони з’являться.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="800"/>
+        <location filename="../common/lc_commandline.cpp" line="654"/>
         <source>  --no-highlight: Do not highlight pieces in the steps they appear.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">  --no-highlight: Не виділяйте фрагменти в кроках, які вони з’являються.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="803"/>
         <source>  --line-width &lt;width&gt;: Set the width of the edge lines.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">  --line-width &lt;width&gt;: Установіть ширину крайових ліній.</translation>
+        <translation type="obsolete">  --line-width &lt;width&gt;: Установіть ширину крайових ліній.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="806"/>
+        <location filename="../common/lc_commandline.cpp" line="660"/>
         <source>  -nscc, --disable-stud-cylinder-color: Disable high contrast stud cylinder color.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">  -nscc, --disable-stud-cylinder-color: Вимкнути висококонтрастний колір шпильки циліндра.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="807"/>
         <source>  -scc, --stud-cylinder-color &lt;#AARRGGBB&gt;: High contrast stud cylinder color.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">  -scc, --stud-cylinder-color &lt;#AARRGGBB&gt;: Висококонтрастний колір шпильки циліндра.</translation>
+        <translation type="obsolete">  -scc, --stud-cylinder-color &lt;#AARRGGBB&gt;: Висококонтрастний колір шпильки циліндра.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="808"/>
+        <location filename="../common/lc_commandline.cpp" line="662"/>
         <source>  -nec, --disable-edge-color: Disable high contrast edge color.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">  -nec, --disable-edge-color: Вимкнути висококонтрастний колір краю.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="809"/>
         <source>  -ec, --edge-color &lt;#AARRGGBB&gt;: High contrast edge color.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">  -ec, --edge-color &lt;#AARRGGBB&gt;: Висококонтрастний колір краю.</translation>
+        <translation type="obsolete">  -ec, --edge-color &lt;#AARRGGBB&gt;: Висококонтрастний колір краю.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="810"/>
+        <location filename="../common/lc_commandline.cpp" line="664"/>
         <source>  -nbec, --disable-black-edge-color: Disable high contrast edge color for black pieces.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">  -nbec, --disable-black-edge-color: Вимкнути висококонтрастний колір краю для чорних фігур.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="811"/>
         <source>  -bec, --black-edge-color &lt;#AARRGGBB&gt;: High contrast edge color for black pieces.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">  -bec, --black-edge-color &lt;#AARRGGBB&gt;: Висококонтрастний колір краю для чорних фігур.</translation>
+        <translation type="obsolete">  -bec, --black-edge-color &lt;#AARRGGBB&gt;: Висококонтрастний колір краю для чорних фігур.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="812"/>
+        <location filename="../common/lc_commandline.cpp" line="666"/>
         <source>  -ndec, --disable-dark-edge-color: Disable high contrast edge color for dark color pieces.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">  -ndec, --disable-dark-edge-color: Вимкнути висококонтрастний колір країв для деталей темного кольору.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="813"/>
         <source>  -dec, --dark-edge-color &lt;#AARRGGBB&gt;: High contrast edge color for dark color pieces.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">  -dec, --dark-edge-color &lt;#AARRGGBB&gt;: Висококонтрастний колір країв для деталей темного кольору.</translation>
+        <translation type="obsolete">  -dec, --dark-edge-color &lt;#AARRGGBB&gt;: Висококонтрастний колір країв для деталей темного кольору.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="814"/>
         <source>  -aec, --automate-edge-color: Enable automatically adjusted edge colors.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">  -aec, --automate-edge-color: Увімкнути автоматично налаштовані кольори країв.</translation>
+        <translation type="obsolete">  -aec, --automate-edge-color: Увімкнути автоматично налаштовані кольори країв.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="817"/>
         <source>  -obj, --export-wavefront &lt;outfile.obj&gt;: Export the model to Wavefront OBJ format.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">  -obj, --export-wavefront &lt;outfile.obj&gt;: експортувати модель у формат Wavefront OBJ.</translation>
+        <translation type="obsolete">  -obj, --export-wavefront &lt;outfile.obj&gt;: експортувати модель у формат Wavefront OBJ.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="818"/>
         <source>  -3ds, --export-3ds &lt;outfile.3ds&gt;: Export the model to 3D Studio 3DS format.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">  -3ds, --export-3ds &lt;outfile.3ds&gt;: експортувати модель у формат 3D Studio 3DS.</translation>
+        <translation type="obsolete">  -3ds, --export-3ds &lt;outfile.3ds&gt;: експортувати модель у формат 3D Studio 3DS.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="819"/>
         <source>  -dae, --export-collada &lt;outfile.dae&gt;: Export the model to COLLADA DAE format.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">  -dae, --export-collada &lt;outfile.dae&gt;: експортувати модель у формат COLLADA DAE.</translation>
+        <translation type="obsolete">  -dae, --export-collada &lt;outfile.dae&gt;: експортувати модель у формат COLLADA DAE.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="820"/>
         <source>  -csv, --export-csv &lt;outfile.csv&gt;: Export the list of pieces used in CSV format.
 </source>
         <oldsource>  -csv, --export-csv &lt;outfile.csv&gt;: Export the list of pieces used in csv format.
 </oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">  -csv, --export-csv &lt;outfile.csv&gt;: Експортувати список фрагментів, що використовуються у форматі csv.</translation>
+        <translation type="obsolete">  -csv, --export-csv &lt;outfile.csv&gt;: Експортувати список фрагментів, що використовуються у форматі csv.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="821"/>
         <source>  -html, --export-html &lt;folder&gt;: Create an HTML page for the model.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">  -html, --export-html &lt;folder&gt;: створити сторінку HTML для моделі.</translation>
+        <translation type="obsolete">  -html, --export-html &lt;folder&gt;: створити сторінку HTML для моделі.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="822"/>
+        <location filename="../common/lc_commandline.cpp" line="677"/>
         <source>  -v, --version: Output version information and exit.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">  -v, --version: Вивести інформацію про версію та завершити роботу.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="823"/>
+        <location filename="../common/lc_commandline.cpp" line="678"/>
         <source>  -?, --help: Display this help message and exit.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">  -?, --help: відобразити це довідкове повідомлення та вийти.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="829"/>
+        <location filename="../common/lc_commandline.cpp" line="170"/>
         <source>Unknown option: &apos;%1&apos;.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Невідомий варіант: '%1'.</translation>
+        <translation type="unfinished">Невідомий варіант: &apos;%1&apos;.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="836"/>
         <source>High contrast stud and edge color settings are ignored when -aec or --automate-edge-color is set.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Налаштування висококонтрастного штифта та кольору країв ігноруються, якщо встановлено -aec або --automate-edge-color.</translation>
+        <translation type="obsolete">Налаштування висококонтрастного штифта та кольору країв ігноруються, якщо встановлено -aec або --automate-edge-color.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="882"/>
+        <location filename="../common/lc_commandline.cpp" line="765"/>
         <source>--viewpoint is ignored when --camera is set.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">--viewpoint ігнорується, коли встановлено --camera.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="885"/>
+        <location filename="../common/lc_commandline.cpp" line="768"/>
         <source>--orthographic is ignored when --camera is set.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">--orthographic ігнорується, коли встановлено --camera.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="888"/>
+        <location filename="../common/lc_commandline.cpp" line="771"/>
         <source>--camera-angles is ignored when --camera is set.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">--camera-angles ігнорується, коли встановлено --camera.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="891"/>
+        <location filename="../common/lc_commandline.cpp" line="774"/>
         <source>--camera-position is ignored when --camera is set.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">--camera-position ігнорується, коли встановлено --camera.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="896"/>
+        <location filename="../common/lc_commandline.cpp" line="779"/>
         <source>--camera-angles is ignored when --viewpoint is set.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">--camera-angles ігнорується, коли встановлено --viewpoint.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="899"/>
+        <location filename="../common/lc_commandline.cpp" line="782"/>
         <source>--camera-position is ignored when --viewpoint is set.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">--camera-position ігнорується, коли встановлено --viewpoint.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="904"/>
+        <location filename="../common/lc_commandline.cpp" line="787"/>
         <source>--camera-position is ignored when --camera-angles is set.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">--camera-position ігнорується, коли встановлено --camera-angles.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="911"/>
+        <location filename="../common/lc_commandline.cpp" line="729"/>
         <source>No file name specified.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Ім'я файлу не вказано.</translation>
+        <translation type="unfinished">Ім&apos;я файлу не вказано.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="961"/>
-        <location filename="../common/lc_application.cpp" line="1341"/>
+        <location filename="../common/lc_application.cpp" line="443"/>
+        <location filename="../common/lc_application.cpp" line="717"/>
         <source>Initialize Renderer</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">Ініціалізувати модуль рендерингу</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="1000"/>
+        <location filename="../common/lc_application.cpp" line="482"/>
         <source>LeoCAD could not find a compatible Pieces Library so only a small number of pieces will be available.
 
 Please visit https://www.leocad.org for information on how to download and install a library.</source>
@@ -7346,7 +7717,7 @@ Please visit https://www.leocad.org for information on how to download and insta
 Відвідайте https://www.leocad.org для дізнатися як завантажити і встановити бібліотеки блоків.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="1002"/>
+        <location filename="../common/lc_application.cpp" line="484"/>
         <source>LeoCAD could not load Pieces Library.
 
 Please visit https://www.leocad.org for information on how to download and install a library.</source>
@@ -7355,7 +7726,7 @@ Please visit https://www.leocad.org for information on how to download and insta
 Відвідайте https://www.leocad.org для дізнатися як завантажити і встановити бібліотеки блоків.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="1447"/>
+        <location filename="../common/lc_application.cpp" line="823"/>
         <source>Preferences</source>
         <translatorcomment>Draft reused from an existing translation of this source text; requires review in this context.</translatorcomment>
         <translation type="unfinished">Налаштування</translation>
@@ -7365,102 +7736,99 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="vanished">LeoCAD</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="788"/>
+        <location filename="../common/lc_commandline.cpp" line="641"/>
         <source>  -c, --camera &lt;camera name&gt;: Set the active camera.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">  -c, --camera &lt;camera name&gt;: встановити активну камеру.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="789"/>
+        <location filename="../common/lc_commandline.cpp" line="642"/>
         <source>  --viewpoint &lt;viewpoint&gt;: Set the view to one of the preset viewpoints (front, back, left, right, top, bottom, home).
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">  --viewpoint &lt;viewpoint&gt;: Установіть одну із попередньо встановлених точок огляду (спереду, ззаду, ліворуч, праворуч, зверху, знизу, додому).</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="798"/>
         <source>  --fade-steps-color &lt;#AARRGGBB&gt;: Rendering color for prior step pieces.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">  --fade-steps-color &lt;#AARRGGBB&gt;: Передача кольору для попередніх кроків.</translation>
+        <translation type="obsolete">  --fade-steps-color &lt;#AARRGGBB&gt;: Передача кольору для попередніх кроків.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="801"/>
         <source>  --highlight-color &lt;#AARRGGBB&gt;: Rendering color for highlighted pieces.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">  --highlight-color &lt;#AARRGGBB&gt;: колір відтворення для виділених частин.</translation>
+        <translation type="obsolete">  --highlight-color &lt;#AARRGGBB&gt;: колір відтворення для виділених частин.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="802"/>
+        <location filename="../common/lc_commandline.cpp" line="656"/>
         <source>  --shading &lt;mode&gt;: Select shading mode for rendering (wireframe, flat, default, full).
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">  --shading &lt;mode&gt;: Виберіть режим затінення для візуалізації (каркасний, плоский, за замовчуванням, повний).</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="804"/>
+        <location filename="../common/lc_commandline.cpp" line="657"/>
+        <source>  --line-width &lt;width&gt;: Set the width of the edge lines (0 to 10).
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="658"/>
         <source>  --aa-samples &lt;samples&gt;: Anti-aliasing sample size (1, 2, 4, or 8).
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">  --aa-samples &lt;samples&gt;: Розмір вибірки згладжування (1, 2, 4 або 8).</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="805"/>
         <source>  -ss, --stud-style &lt;style&gt;: Set the stud style (0=No style, 1=LDraw single wire, 2=LDraw double wire, 3=LDraw raised floating, 4=LDraw raised rounded, 5=LDraw subtle rounded, 6=LEGO no logo, 7=LEGO single wire).
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">  -ss, --stud-style &lt;style&gt;: Встановити стиль шпильки (0=Без стилю, 1=LDraw один дріт, 2=LDraw подвійний дріт, 3=LDraw піднятий плаваючий, 4=LDraw піднятий заокруглений, 5=LDraw ледве закруглений, 6=LEGO без логотипу, 7=LEGO один дріт).</translation>
+        <translation type="obsolete">  -ss, --stud-style &lt;style&gt;: Встановити стиль шпильки (0=Без стилю, 1=LDraw один дріт, 2=LDraw подвійний дріт, 3=LDraw піднятий плаваючий, 4=LDraw піднятий заокруглений, 5=LDraw ледве закруглений, 6=LEGO без логотипу, 7=LEGO один дріт).</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="815"/>
         <source>  -cc, --color-contrast &lt;contrast&gt;: Color contrast value between 0.0 and 1.0.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">  -cc, --color-contrast &lt;contrast&gt;: значення контрасту кольору між 0,0 і 1,0.</translation>
+        <translation type="obsolete">  -cc, --color-contrast &lt;contrast&gt;: значення контрасту кольору між 0,0 і 1,0.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="816"/>
         <source>  -ldv, --light-dark-value &lt;value&gt;: Light/Dark color value between 0.0 and 1.0.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">  -ldv, --light-dark-value &lt;value&gt;: значення світлого/темного кольорів між 0,0 і 1,0.</translation>
+        <translation type="obsolete">  -ldv, --light-dark-value &lt;value&gt;: значення світлого/темного кольорів між 0,0 і 1,0.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="947"/>
+        <location filename="../common/lc_application.cpp" line="429"/>
         <source>Command line image export is not supported on iOS.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Експорт зображення командного рядка не підтримується в iOS.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="1005"/>
+        <location filename="../common/lc_application.cpp" line="487"/>
         <source>Load Pieces Library</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">Завантажити бібліотеку деталей</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="1061"/>
+        <location filename="../common/lc_application.cpp" line="549"/>
         <source>Error: model &apos;%1&apos; does not exist.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Помилка: модель '%1' не існує.</translation>
+        <translation type="unfinished">Помилка: модель &apos;%1&apos; не існує.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="1160"/>
-        <location filename="../common/lc_application.cpp" line="1197"/>
-        <location filename="../common/lc_application.cpp" line="1231"/>
-        <location filename="../common/lc_application.cpp" line="1265"/>
-        <location filename="../common/lc_application.cpp" line="1299"/>
-        <location filename="../common/lc_application.cpp" line="1319"/>
+        <location filename="../common/lc_application.cpp" line="641"/>
+        <location filename="../common/lc_application.cpp" line="657"/>
         <source>Saved &apos;%1&apos;.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Збережено '%1'.</translation>
+        <translation type="unfinished">Збережено &apos;%1&apos;.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="1447"/>
+        <location filename="../common/lc_application.cpp" line="823"/>
         <source>Some changes will only take effect the next time you start LeoCAD.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Деякі зміни набудуть чинності лише під час наступного запуску LeoCAD.</translation>
@@ -7781,20 +8149,30 @@ Please visit https://www.leocad.org for information on how to download and insta
         <source>Array is empty.</source>
         <translation>Масив порожній.</translation>
     </message>
+    <message>
+        <location filename="../common/lc_arraydialog.cpp" line="103"/>
+        <source>Please enter a valid value for &apos;%1&apos;.</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>lcAssetLoader</name>
     <message>
-        <location filename="../common/lc_assetloader.cpp" line="466"/>
+        <location filename="../common/lc_assetloader.cpp" line="535"/>
         <source>Missing texture &apos;%1&apos;.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Відсутня текстура '%1'.</translation>
+        <translation type="unfinished">Відсутня текстура &apos;%1&apos;.</translation>
     </message>
     <message>
-        <location filename="../common/lc_assetloader.cpp" line="609"/>
+        <location filename="../common/lc_assetloader.cpp" line="684"/>
+        <source>Retrying &apos;%1&apos; with TEXMAP fallback: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_assetloader.cpp" line="708"/>
         <source>Could not load piece &apos;%1&apos;.</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
-        <translation type="unfinished">Не вдалося завантажити деталь '%1'.</translation>
+        <translation type="unfinished">Не вдалося завантажити деталь &apos;%1&apos;.</translation>
     </message>
 </context>
 <context>
@@ -7898,14 +8276,14 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="unfinished">Вибрати колір країв деталі</translation>
     </message>
     <message>
-        <location filename="../common/lc_edgecolordialog.cpp" line="274"/>
+        <location filename="../common/lc_edgecolordialog.cpp" line="273"/>
         <source>Automate edge color appears to be enabled.&lt;br&gt;Black pieces edge color will not be accessible.&lt;br&gt;Do you want to continue?</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Здається, автоматичний колір країв увімкнено.&lt;br&gt;Колір краю чорних фігур буде недоступним.&lt;br&gt;Продовжити?</translation>
     </message>
     <message>
-        <location filename="../common/lc_edgecolordialog.cpp" line="273"/>
-        <location filename="../common/lc_edgecolordialog.cpp" line="278"/>
+        <location filename="../common/lc_edgecolordialog.cpp" line="272"/>
+        <location filename="../common/lc_edgecolordialog.cpp" line="277"/>
         <source>Select Black Edge Color</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Виберіть «Колір чорного краю».</translation>
@@ -8013,14 +8391,14 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="unfinished">Увімкніть нестандартний колір країв для фігур, які знаходяться нижче порогу світло/темно, за винятком чорних фігур із власним увімкненим перевизначенням. Автоматизовані кольори країв мають пріоритет.</translation>
     </message>
     <message>
-        <location filename="../common/lc_edgecolordialog.cpp" line="287"/>
+        <location filename="../common/lc_edgecolordialog.cpp" line="285"/>
         <source>Automate edge color appears to be enabled.&lt;br&gt;Dark pieces edge color will not be accessible.&lt;br&gt;Do you want to continue?</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Схоже, що автоматичний колір країв увімкнено.&lt;br&gt;Колір країв темних деталей буде недоступним.&lt;br&gt;Продовжити?</translation>
     </message>
     <message>
-        <location filename="../common/lc_edgecolordialog.cpp" line="286"/>
-        <location filename="../common/lc_edgecolordialog.cpp" line="291"/>
+        <location filename="../common/lc_edgecolordialog.cpp" line="284"/>
+        <location filename="../common/lc_edgecolordialog.cpp" line="289"/>
         <source>Select Dark Edge Color</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Виберіть Темний колір краю</translation>
@@ -8029,63 +8407,63 @@ Please visit https://www.leocad.org for information on how to download and insta
 <context>
     <name>lcBlenderPreferences</name>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="358"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="363"/>
         <source>Blender LDraw Add-on Settings</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Blender LDraw Параметри надбудови</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="377"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="378"/>
         <source>Blender Executable</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Blender Виконуваний файл</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="379"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="380"/>
         <source>&lt;p&gt;&lt;b&gt;Blender Executable&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Choose the Blender executable. Finishing an edit to this path starts Blender configuration and may install or update the LDraw add-on. Configuration must complete before add-on paths and settings become available.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;Виконуваний файл Blender&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Виберіть виконуваний файл Blender. Завершення редагування цього шляху запускає конфігурацію Blender і може встановити або оновити надбудову LDraw. Конфігурація має бути завершена, перш ніж шляхи та налаштування додаткових компонентів стануть доступними.&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="390"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="391"/>
         <source>Installed Blender version reported during configuration.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Встановлена версія Blender повідомлена під час налаштування.</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="391"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="392"/>
         <source>Blender Version</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Версія Blender</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="404"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="628"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="785"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="405"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="624"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="783"/>
         <source>Browse...</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Огляд...</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="407"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="408"/>
         <source>Locate the Blender executable.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Знайдіть виконуваний файл Blender.</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="410"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="411"/>
         <source>%1 Blender LDraw Add-on</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">%1 Blender LDraw Доповнення</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="412"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="413"/>
         <source>&lt;p&gt;&lt;b&gt;Blender LDraw Add-on&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Update downloads or reconfigures the LDraw add-on. Output opens the configuration log when available. The update-check preference takes effect as soon as you change it.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;Доповнення Blender LDraw&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Оновлення завантажує або переналаштовує доповнення LDraw. Вихід відкриває журнал конфігурації, якщо він доступний. Налаштування перевірки оновлення вступає в силу, щойно ви його зміните.&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="417"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="418"/>
         <source>Prompt to download new add-on version when available</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Запропонувати завантажити нову версію доповнення, коли вона доступна</translation>
@@ -8096,7 +8474,7 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="obsolete">%1 Blender LDraw надбудова для імпорту та обробки зображень</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="440"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="441"/>
         <source>Update</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">оновлення</translation>
@@ -8107,7 +8485,7 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="obsolete">Оновити доповнення %1 Blender LDraw</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="445"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="446"/>
         <source>Output...</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Вихід...</translation>
@@ -8118,13 +8496,13 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="obsolete">Відкрийте стандартний вихідний журнал</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="451"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="452"/>
         <source>Enabled Add-on Modules</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Увімкнені додаткові модулі</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="457"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="458"/>
         <source>LDraw Import TN</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">LDraw Імпорт TN</translation>
@@ -8135,7 +8513,7 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="obsolete">Увімкнути додатковий модуль імпорту (адаптовано з LDraw Import by Toby Nelson) у Blender</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="462"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="463"/>
         <source>LDraw Import MM</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">LDraw Імпорт MM</translation>
@@ -8146,7 +8524,7 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="obsolete">Увімкнути додатковий модуль імпорту (адаптовано з LDraw Імпорт Метью Моррісоном) у Blender</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="467"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="468"/>
         <source>%1 Image Render</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">%1 Відтворення зображень</translation>
@@ -8157,81 +8535,79 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="obsolete">Додатковий модуль візуалізації зображень у Blender</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="499"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="500"/>
         <location filename="../common/lc_blenderpreferences.cpp" line="1185"/>
         <location filename="../common/lc_blenderpreferences.cpp" line="1641"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="1718"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="1715"/>
         <source>Blender</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Blender</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="499"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="500"/>
         <location filename="../common/lc_blenderpreferences.cpp" line="1198"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="1727"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="1724"/>
         <source>Blender Add-on</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Blender Доповнення</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="513"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="511"/>
         <source>Blender not configured.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Blender не налаштовано.</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="525"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="522"/>
         <source>Add-on not configured - Update.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Надбудову не налаштовано – оновити.</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="527"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="524"/>
         <source>Add-on not configured.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Надбудову не налаштовано.</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="601"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="597"/>
         <source>LDraw Import TN Add-on Paths</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">LDraw Імпорт шляхів доповнення TN</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="604"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="761"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="600"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="759"/>
         <source>&lt;p&gt;&lt;b&gt;Add-on Paths&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Set the files and folders used by the selected importer. Use Browse to locate an entry. TN and MM use different optional paths. Configure Blender first to enable these controls.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;Шляхи додатків&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Установіть файли та папки, які використовуються вибраним імпортером. Використовуйте «Огляд», щоб знайти запис. TN і MM використовують різні додаткові шляхи. Спочатку налаштуйте Blender, щоб увімкнути ці елементи керування.&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="629"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="786"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="625"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="784"/>
         <source>Choose a file or folder for %1.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Виберіть файл або папку для %1.</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="652"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="809"/>
         <source>&lt;p&gt;&lt;b&gt;Import and Render Settings&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Adjust the selected importer&apos;s geometry, materials, camera, and image options. Hover over a control or press F1 for its description. Image width and height are in pixels; render percentage scales the output dimensions.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">&lt;p&gt;&lt;b&gt;Параметри імпорту та візуалізації&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Налаштуйте параметри геометрії, матеріалів, камери та зображення вибраного засобу імпорту. Наведіть курсор на елемент керування або натисніть F1, щоб переглянути його опис. Ширина та висота зображення в пікселях; render percentage масштабує вихідні розміри.&lt;/p&gt;</translation>
+        <translation type="obsolete">&lt;p&gt;&lt;b&gt;Параметри імпорту та візуалізації&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Налаштуйте параметри геометрії, матеріалів, камери та зображення вибраного засобу імпорту. Наведіть курсор на елемент керування або натисніть F1, щоб переглянути його опис. Ширина та висота зображення в пікселях; render percentage масштабує вихідні розміри.&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="655"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="651"/>
         <source>LDraw Import TN Add-on Settings</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">LDraw Імпорт налаштувань надбудови TN</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="758"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="756"/>
         <source>LDraw Import MM Add-on Paths</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">LDraw Імпорт шляхів додатків MM</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="812"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="810"/>
         <source>LDraw Import MM Add-on Settings</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">LDraw Імпорт налаштувань надбудови MM</translation>
@@ -8290,7 +8666,7 @@ Please visit https://www.leocad.org for information on how to download and insta
         <source>Error writing to file &apos;%1&apos;:
 %2.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Помилка запису у файл '%1':
+        <translation type="unfinished">Помилка запису у файл &apos;%1&apos;:
 %2.</translation>
     </message>
     <message>
@@ -8301,44 +8677,44 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="unfinished">Тест Blender не вдався.</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="2035"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="2073"/>
         <source>Save Blender Add-on Output</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">Зберегти вивід доповнення Blender</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="2046"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="2084"/>
         <source>Cancel Blender Add-on Installation</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">Скасувати встановлення доповнення Blender</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="2341"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="2379"/>
         <source>&lt;p&gt;&lt;b&gt;Reset Add-on Settings&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Choose Last Apply to restore the saved paths and settings, or System Default to load the built-in defaults. Choose OK to update the settings form, then Apply in the parent dialog to save them. Cancel keeps the current edits.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;Скидання налаштувань додаткових компонентів&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Виберіть «Останнє застосування», щоб відновити збережені шляхи та налаштування, або «Системне за умовчанням», щоб завантажити вбудовані параметри за замовчуванням. Виберіть «ОК», щоб оновити форму налаштувань, а потім «Застосувати» в батьківському діалоговому вікні, щоб зберегти їх. Скасувати зберігає поточні зміни.&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="2346"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="2384"/>
         <source>Restore paths and settings to the last applied values.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Відновити шляхи та налаштування до останніх застосованих значень.</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="2349"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="2387"/>
         <source>Replace paths and settings with the built-in defaults.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Замініть шляхи та налаштування на вбудовані значення за замовчуванням.</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="3129"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="3185"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="3137"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="3200"/>
         <source>Apply Render Settings</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">Застосувати налаштування рендерингу</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="3167"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="3182"/>
         <source>Set LDraw Color Scheme</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">Задати колірну схему LDraw</translation>
@@ -8377,14 +8753,14 @@ Please visit https://www.leocad.org for information on how to download and insta
         <source>Could not find add-on install file: &apos;%1&apos;.</source>
         <oldsource>Could not find add-on install file: &apos;%1&apos;</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Не вдалося знайти файл встановлення доповнення: '%1'</translation>
+        <translation type="unfinished">Не вдалося знайти файл встановлення доповнення: &apos;%1&apos;</translation>
     </message>
     <message>
         <location filename="../common/lc_blenderpreferences.cpp" line="1207"/>
         <location filename="../common/lc_blenderpreferences.cpp" line="1255"/>
         <location filename="../common/lc_blenderpreferences.cpp" line="1327"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="1708"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="1987"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="1705"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="2025"/>
         <source>Install Blender Add-on</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">Встановити доповнення Blender</translation>
@@ -8399,13 +8775,13 @@ Please visit https://www.leocad.org for information on how to download and insta
         <location filename="../common/lc_blenderpreferences.cpp" line="1234"/>
         <source>Blender Add-on Install Arguments: &apos;%1&apos; %2</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Blender Аргументи встановлення доповнення: '%1' %2</translation>
+        <translation type="unfinished">Blender Аргументи встановлення доповнення: &apos;%1&apos; %2</translation>
     </message>
     <message>
         <location filename="../common/lc_blenderpreferences.cpp" line="1255"/>
         <source>Cannot read add-on file &apos;%1&apos;&lt;br&gt;%2</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Неможливо прочитати файл доповнення '%1'&lt;br&gt;%2</translation>
+        <translation type="unfinished">Неможливо прочитати файл доповнення &apos;%1&apos;&lt;br&gt;%2</translation>
     </message>
     <message>
         <location filename="../common/lc_blenderpreferences.cpp" line="1324"/>
@@ -8418,11 +8794,10 @@ Please visit https://www.leocad.org for information on how to download and insta
         <source>Blender executable not found at &apos;%1&apos;.</source>
         <oldsource>Blender executable not found at &apos;%1&apos;</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Blender виконуваний файл не знайдено в '%1'</translation>
+        <translation type="unfinished">Blender виконуваний файл не знайдено в &apos;%1&apos;</translation>
     </message>
     <message>
         <location filename="../common/lc_blenderpreferences.cpp" line="1353"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="3814"/>
         <source>Extract Blender Add-on</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">Розпакувати доповнення Blender</translation>
@@ -8434,7 +8809,7 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="unfinished">Перевірити оновлення доповнення Blender</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="1709"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="1706"/>
         <source>Add-on install failed.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Помилка встановлення надбудови.</translation>
@@ -8446,58 +8821,64 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="unfinished">Витяг...</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="418"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="419"/>
         <source>Check for add-on updates; this preference is saved immediately.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Перевірити наявність оновлень надбудов; це налаштування зберігається негайно.</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="431"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="432"/>
         <source>Installed %1 Blender LDraw import and render add-on version.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Встановлено %1 додаткову версію для імпорту та візуалізації Blender LDraw.</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="434"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="435"/>
         <source>Blender LDraw Add-on Version</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Версія доповнення Blender LDraw</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="441"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="442"/>
         <source>Download or reconfigure the %1 Blender LDraw add-on.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Завантажте або переконфігуруйте надбудову %1 Blender LDraw.</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="446"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="447"/>
         <source>Open the standard output log.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Відкрийте стандартний вихідний журнал.</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="454"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="455"/>
         <source>&lt;p&gt;&lt;b&gt;Import and Render Modules&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Choose TN or MM to select the LDraw importer and its options. Changing the importer configures Blender immediately. The image render module is managed automatically; an import module is required to import or render a model.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;Модулі імпорту та візуалізації&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Виберіть TN або MM, щоб вибрати імпортер LDraw і його параметри. Зміна імпортера негайно налаштовує Blender. Модуль візуалізації зображень керується автоматично; для імпорту чи відтворення моделі потрібен модуль імпорту.&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="458"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="459"/>
         <source>Enable add-on import module (adapted from LDraw Import by Toby Nelson) in Blender.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Увімкніть додатковий модуль імпорту (адаптовано з LDraw Import від Тобі Нельсона) у Blender.</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="463"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="464"/>
         <source>Enable add-on import module (adapted from LDraw Import by Matthew Morrison) in Blender.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Увімкніть додатковий модуль імпорту (адаптовано з LDraw Import від Matthew Morrison) у Blender.</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="468"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="469"/>
         <source>Add-on image render module in Blender.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Додатковий модуль візуалізації зображень у Blender.</translation>
+    </message>
+    <message>
+        <location filename="../common/lc_blenderpreferences.cpp" line="648"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="807"/>
+        <source>&lt;p&gt;&lt;b&gt;Import and Render Settings&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Adjust the selected importer&apos;s geometry, materials, camera, and image options. Hover over a control or press F1 for its description. Image width and height are in pixels, from 1 to 32768; render percentage scales the output dimensions.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../common/lc_blenderpreferences.cpp" line="1139"/>
@@ -8516,7 +8897,7 @@ Please visit https://www.leocad.org for information on how to download and insta
         <source>Failed to extract &apos;%1&apos; to &apos;%2&apos;.</source>
         <oldsource>Failed to extract &apos;%1&apos; to &apos;%2&apos;</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Не вдалося видобути '%1' до '%2'</translation>
+        <translation type="unfinished">Не вдалося видобути &apos;%1&apos; до &apos;%2&apos;</translation>
     </message>
     <message>
         <source>Extract add-on</source>
@@ -8538,7 +8919,7 @@ Please visit https://www.leocad.org for information on how to download and insta
         <location filename="../common/lc_blenderpreferences.cpp" line="1428"/>
         <source>Cannot open add-on archive file: &apos;%1&apos;.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Не вдається відкрити файл архіву надбудови: '%1'.</translation>
+        <translation type="unfinished">Не вдається відкрити файл архіву надбудови: &apos;%1&apos;.</translation>
     </message>
     <message>
         <location filename="../common/lc_blenderpreferences.cpp" line="1428"/>
@@ -8563,19 +8944,19 @@ Please visit https://www.leocad.org for information on how to download and insta
         <location filename="../common/lc_blenderpreferences.cpp" line="1436"/>
         <source>Cannot extract add-on archive version file: &apos;%1&apos;.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Неможливо розпакувати файл архівної версії надбудови: '%1'.</translation>
+        <translation type="unfinished">Неможливо розпакувати файл архівної версії надбудови: &apos;%1&apos;.</translation>
     </message>
     <message>
         <location filename="../common/lc_blenderpreferences.cpp" line="1443"/>
         <source>Cannot read add-on archive version file: &apos;%1&apos;.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Не вдається прочитати файл версії архіву надбудови: '%1'.</translation>
+        <translation type="unfinished">Не вдається прочитати файл версії архіву надбудови: &apos;%1&apos;.</translation>
     </message>
     <message>
         <location filename="../common/lc_blenderpreferences.cpp" line="1452"/>
         <source>Cannot read add-on version file: &apos;%1&apos;&lt;br&gt;%2.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Не вдається прочитати файл версії доповнення: '%1'&lt;br&gt;%2.</translation>
+        <translation type="unfinished">Не вдається прочитати файл версії доповнення: &apos;%1&apos;&lt;br&gt;%2.</translation>
     </message>
     <message>
         <location filename="../common/lc_blenderpreferences.cpp" line="1497"/>
@@ -8595,7 +8976,7 @@ Please visit https://www.leocad.org for information on how to download and insta
         <source>Failed to properly remove Blender add-on: &apos;%1&apos;.</source>
         <oldsource>Failed to properly remove Blender add-on: &apos;%1&apos;</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Не вдалося належним чином видалити доповнення Blender: '%1'</translation>
+        <translation type="unfinished">Не вдалося належним чином видалити доповнення Blender: &apos;%1&apos;</translation>
     </message>
     <message>
         <location filename="../common/lc_blenderpreferences.cpp" line="1535"/>
@@ -8607,14 +8988,14 @@ Please visit https://www.leocad.org for information on how to download and insta
         <location filename="../common/lc_blenderpreferences.cpp" line="1551"/>
         <source>Failed to rename existing Blender add-on archive &apos;%1&apos;.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Не вдалося перейменувати наявний архів надбудови Blender '%1'.</translation>
+        <translation type="unfinished">Не вдалося перейменувати наявний архів надбудови Blender &apos;%1&apos;.</translation>
     </message>
     <message>
         <location filename="../common/lc_blenderpreferences.cpp" line="1597"/>
         <source>Failed to validate Blender add-on file name.&lt;br&gt;Downloaded: &apos;%1&apos;&lt;br&gt;Received: &apos;%2&apos;</source>
         <oldsource>Failed to validate Blender add-on file name&lt;br&gt;Downloaded:&apos;%1&apos;&lt;br&gt;Received:&apos;%2&apos;</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Не вдалося перевірити назву файлу доповнення Blender&lt;br&gt;Завантажено: '%1'&lt;br&gt;Отримано: '%2'</translation>
+        <translation type="unfinished">Не вдалося перевірити назву файлу доповнення Blender&lt;br&gt;Завантажено: &apos;%1&apos;&lt;br&gt;Отримано: &apos;%2&apos;</translation>
     </message>
     <message>
         <location filename="../common/lc_blenderpreferences.cpp" line="1600"/>
@@ -8628,37 +9009,37 @@ Please visit https://www.leocad.org for information on how to download and insta
         <source>Failed to receive SHA hash for Blender add-on &apos;%1.sha256&apos;.</source>
         <oldsource>Failed to receive SHA hash for Blender add-on &apos;%1.sha256&apos;</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Не вдалося отримати хеш SHA для надбудови Blender '%1.sha256'</translation>
+        <translation type="unfinished">Не вдалося отримати хеш SHA для надбудови Blender &apos;%1.sha256&apos;</translation>
     </message>
     <message>
         <location filename="../common/lc_blenderpreferences.cpp" line="1607"/>
         <source>Failed to read Blender add-on archive:&lt;br&gt;&apos;%1&apos;:&lt;br&gt;%2</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Не вдалося прочитати архів надбудови Blender: &lt;br&gt;'%1':&lt;br&gt;%2</translation>
+        <translation type="unfinished">Не вдалося прочитати архів надбудови Blender: &lt;br&gt;&apos;%1&apos;:&lt;br&gt;%2</translation>
     </message>
     <message>
         <location filename="../common/lc_blenderpreferences.cpp" line="1610"/>
         <source>Failed to write Blender add-on archive:&lt;br&gt;&apos;%1&apos;:&lt;br&gt;%2</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Не вдалося записати архів надбудови Blender:&lt;br&gt;'%1':&lt;br&gt;%2</translation>
+        <translation type="unfinished">Не вдалося записати архів надбудови Blender:&lt;br&gt;&apos;%1&apos;:&lt;br&gt;%2</translation>
     </message>
     <message>
         <location filename="../common/lc_blenderpreferences.cpp" line="1616"/>
         <source>Failed to remove invalid Blender add-on archive:&lt;br&gt;&apos;%1&apos;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Не вдалося видалити недійсний архів надбудови Blender: &lt;br&gt;'%1'</translation>
+        <translation type="unfinished">Не вдалося видалити недійсний архів надбудови Blender: &lt;br&gt;&apos;%1&apos;</translation>
     </message>
     <message>
         <location filename="../common/lc_blenderpreferences.cpp" line="1619"/>
         <source>Failed to restore Blender add-on archive:&lt;br&gt;&apos;%1&apos; from &apos;%2&apos;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Не вдалося відновити архів надбудови Blender: &lt;br&gt;'%1' з '%2'</translation>
+        <translation type="unfinished">Не вдалося відновити архів надбудови Blender: &lt;br&gt;&apos;%1&apos; з &apos;%2&apos;</translation>
     </message>
     <message>
         <location filename="../common/lc_blenderpreferences.cpp" line="1625"/>
         <source>Failed to download Blender add-on archive:&lt;br&gt;&apos;%1&apos;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Не вдалося завантажити архів надбудови Blender: &lt;br&gt;'%1'</translation>
+        <translation type="unfinished">Не вдалося завантажити архів надбудови Blender: &lt;br&gt;&apos;%1&apos;</translation>
     </message>
     <message>
         <location filename="../common/lc_blenderpreferences.cpp" line="1630"/>
@@ -8673,13 +9054,13 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="unfinished">Blender надбудова</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="1664"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="1663"/>
         <source>%1 not configured</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">%1 не налаштовано</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="1675"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="1672"/>
         <source>%1 setup...</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Налаштування %1...</translation>
@@ -8687,10 +9068,10 @@ Please visit https://www.leocad.org for information on how to download and insta
     <message>
         <source>Add-on install failed. See &apos;%1/stderr-blender-add-on-install&apos; for details.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="obsolete">Помилка встановлення надбудови. Докладніше див. '%1/stderr-blender-add-on-install'.</translation>
+        <translation type="obsolete">Помилка встановлення надбудови. Докладніше див. &apos;%1/stderr-blender-add-on-install&apos;.</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="1705"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="1702"/>
         <source>Error: Install failed.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Помилка: не вдалося встановити.</translation>
@@ -8701,7 +9082,7 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="obsolete">%1 Blender Встановлення доповнення</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="1710"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="1707"/>
         <source>LDraw add-on install encountered one or more errors. See Show Details...</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Під час інсталяції доповнення LDraw сталася одна або кілька помилок. Див. Показати деталі...</translation>
@@ -8712,67 +9093,67 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="obsolete">Blender версія %1</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="1833"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="1871"/>
         <source>Blender add-on standard output file not found: &apos;%1&apos;.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Blender Стандартний вихідний файл доповнення не знайдено: '%1'.</translation>
+        <translation type="unfinished">Blender Стандартний вихідний файл доповнення не знайдено: &apos;%1&apos;.</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="1833"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="1871"/>
         <source>View Blender Add-on Output</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">Переглянути вивід доповнення Blender</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="1928"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="1966"/>
         <source>v%1</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">v%1</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="1985"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="2023"/>
         <source>errors%1</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">помилки%1</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="1985"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="2023"/>
         <source> and warnings</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished"> і попередження</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="1985"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="2023"/>
         <source>warnings</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">попередження</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="1988"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="2026"/>
         <source>Add-on install standard output.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Стандартний вихід для інсталяції надбудови.</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="1989"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="2027"/>
         <source>LDraw add-on install encountered %1. See Show Details...</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">LDraw встановлення доповнення виявлено %1. Див. Показати деталі...</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="2008"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="2046"/>
         <source>Failed to open log file: &apos;%1&apos;:
 %2</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Не вдалося відкрити файл журналу: '%1':
+        <translation type="unfinished">Не вдалося відкрити файл журналу: &apos;%1&apos;:
 %2</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="2035"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="2073"/>
         <source>Error writing to %1 file &apos;%2&apos;:
 %3</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Помилка запису у файл %1 '%2':
+        <translation type="unfinished">Помилка запису у файл %1 &apos;%2&apos;:
 %3</translation>
     </message>
     <message>
@@ -8781,13 +9162,13 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="obsolete">Скасувати встановлення доповнення %1</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="2047"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="2085"/>
         <source>Are you sure you want to cancel the add-on installation?</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Ви впевнені, що бажаєте скасувати встановлення доповнення?</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="2340"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="2378"/>
         <source>Add-on Reset</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Скидання надбудови</translation>
@@ -8798,45 +9179,45 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="obsolete">Виберіть спосіб скидання налаштувань. Вибір: після останнього застосування або за умовчанням системи.</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="2345"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="2383"/>
         <source>Last Apply</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Останнє застосування</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="2348"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="2386"/>
         <source>System Default</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Системне за замовчуванням</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="2636"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="2654"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="2674"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="2692"/>
         <source>%1 - Setting (%2)</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">%1 - Налаштування (%2)</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="2673"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="2678"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="2711"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="2716"/>
         <source>Load Blender Add-on Settings</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">Завантажити налаштування доповнення Blender</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="2678"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="2716"/>
         <source>Blender config file was not found. Install log check failed:&lt;br&gt;%1:&lt;br&gt;%2</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Файл конфігурації Blender не знайдено. Помилка перевірки журналу встановлення:&lt;br&gt;%1:&lt;br&gt;%2</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="2948"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="2965"/>
         <source>Select Color</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Виберіть Колір</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="2963"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="2980"/>
         <source>Locate %1</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Знайдіть %1</translation>
@@ -8847,25 +9228,25 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="obsolete">LDraw Конфлікт налаштувань візуалізації</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="3130"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="3138"/>
         <source>Crop image configuration settings conflict were resolved.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Конфлікт налаштувань конфігурації кадрування зображення вирішено.</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="3131"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="3139"/>
         <source>Keep aspect ratio set to false.&lt;br&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Зберігати співвідношення сторін false.&lt;br&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="3131"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="3139"/>
         <source>Add environment (backdrop and base plane) set to false.&lt;br&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Додати середовище (задник і базову площину) встановлено значення false.&lt;br&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="3131"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="3139"/>
         <source>Transparent background set to true.&lt;br&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Для прозорого фону встановлено значення true.&lt;br&gt;</translation>
@@ -8876,16 +9257,16 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="obsolete">Індивідуальні кольори LDraw</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="3168"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="3183"/>
         <source>Color scheme &apos;custom&apos; cannot be enabled. Custom LDConfig file not found.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Неможливо ввімкнути кольорову схему "Власна". Спеціальний файл LDConfig не знайдено.</translation>
+        <translation type="unfinished">Неможливо ввімкнути кольорову схему &quot;Власна&quot;. Спеціальний файл LDConfig не знайдено.</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="3169"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="3184"/>
         <source>Color scheme &apos;custom&apos; selected but no LDConfig file was specified.&lt;br&gt;The default color scheme &apos;%1&apos; will be used.&lt;br&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Вибрано кольорову схему «користувацька», але файл LDConfig не вказано.&lt;br&gt;Буде використано колірну схему за замовчуванням '%1'.&lt;br&gt;</translation>
+        <translation type="unfinished">Вибрано кольорову схему «користувацька», але файл LDConfig не вказано.&lt;br&gt;Буде використано колірну схему за замовчуванням &apos;%1&apos;.&lt;br&gt;</translation>
     </message>
     <message>
         <source>Render Settings Modified</source>
@@ -8893,56 +9274,56 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="obsolete">Налаштування візуалізації змінено</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="3186"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="3201"/>
         <source>Do you want to accept the modified settings before quitting?</source>
         <oldsource>Do you want to accept the modified settings before quitting ?</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Ви бажаєте прийняти змінені налаштування перед виходом?</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="3555"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="3570"/>
         <source>Failed to open Blender parameter file: &apos;%1&apos;:&lt;br&gt;%2</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Не вдалося відкрити файл параметрів Blender: '%1':&lt;br&gt;%2</translation>
+        <translation type="unfinished">Не вдалося відкрити файл параметрів Blender: &apos;%1&apos;:&lt;br&gt;%2</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="3558"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="3573"/>
         <source>Export Blender Parameters</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">Експортувати параметри Blender</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="3571"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="3586"/>
         <source>Replace Existing File</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Замінити існуючий файл</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="3643"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="3658"/>
         <source>Do you want to download version </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Ви хочете завантажити версію </translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="3647"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="3662"/>
         <source>Do not show download new add-on version message again.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Більше не показувати повідомлення про завантаження нової версії доповнення.</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="3666"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="3681"/>
         <source>Add-on download failed.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Помилка завантаження доповнення.</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="3666"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="3681"/>
         <source>Download Blender Add-on</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">Завантажити доповнення Blender</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="3814"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="3834"/>
         <source>ZipFile entry format (HostOS %1) at index %2 is not supported. Extract terminated.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Формат запису ZipFile (HostOS %1) за індексом %2 не підтримується. Екстракт припинено.</translation>
@@ -8953,7 +9334,7 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="obsolete">Витягти надбудову</translation>
     </message>
     <message numerus="yes">
-        <location filename="../common/lc_blenderpreferences.cpp" line="3879"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="3910"/>
         <source>%1 of %n files extracted.</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">
@@ -8963,61 +9344,66 @@ Please visit https://www.leocad.org for information on how to download and insta
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../common/lc_blenderpreferences.cpp" line="3550"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="3565"/>
         <source>Finished writing Blender parameter entries. Processed %n lines in file &apos;%1&apos;.</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">
-            <numerusform>Запис параметрів Blender завершено. Оброблено %n рядок файлу '%1'.</numerusform>
-            <numerusform>Запис параметрів Blender завершено. Оброблено %n рядки файлу '%1'.</numerusform>
-            <numerusform>Запис параметрів Blender завершено. Оброблено %n рядків файлу '%1'.</numerusform>
+            <numerusform>Запис параметрів Blender завершено. Оброблено %n рядок файлу &apos;%1&apos;.</numerusform>
+            <numerusform>Запис параметрів Blender завершено. Оброблено %n рядки файлу &apos;%1&apos;.</numerusform>
+            <numerusform>Запис параметрів Blender завершено. Оброблено %n рядків файлу &apos;%1&apos;.</numerusform>
         </translation>
     </message>
 </context>
 <context>
     <name>lcBlenderPreferencesDialog</name>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="227"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="222"/>
         <source>Blender LDraw Add-on Settings</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Blender LDraw Параметри надбудови</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="240"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="235"/>
         <source>Apply</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Застосувати</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="241"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="236"/>
         <source>Save the add-on paths and settings and close this dialog.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Збережіть шляхи доповнення та налаштування та закрийте це діалогове вікно.</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="247"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="301"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="313"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="242"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="296"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="308"/>
         <source>Hide the add-on paths section.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Приховати розділ шляхів доповнення.</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="253"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="248"/>
         <source>Restore the last applied paths and settings or the system defaults.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Відновлення останніх застосованих шляхів і налаштувань або системних значень за замовчуванням.</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="300"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="295"/>
         <source>Show Paths</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Показати шляхи</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="301"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="296"/>
         <source>Show the add-on paths section.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Показати розділ шляхів надбудови.</translation>
+    </message>
+    <message>
+        <location filename="../common/lc_blenderpreferences.cpp" line="322"/>
+        <source>Please enter a valid value for &apos;%1&apos;.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Apply add-on paths and settings preferences</source>
@@ -9025,10 +9411,10 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="obsolete">Застосувати шляхи доповнення та параметри налаштувань</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="246"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="299"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="300"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="312"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="241"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="294"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="295"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="307"/>
         <source>Hide Paths</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Приховати шляхи</translation>
@@ -9039,7 +9425,7 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="obsolete">Приховати діалогове вікно налаштувань шляху надбудови</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="251"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="246"/>
         <source>Reset</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Скинути</translation>
@@ -9138,25 +9524,25 @@ Please visit https://www.leocad.org for information on how to download and insta
 <context>
     <name>lcColorDialogPopup</name>
     <message>
-        <location filename="../qt/lc_qutils.cpp" line="303"/>
+        <location filename="../qt/lc_qutils.cpp" line="368"/>
         <source>Choose Color</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Виберіть колір</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qutils.cpp" line="304"/>
+        <location filename="../qt/lc_qutils.cpp" line="369"/>
         <source>&lt;p&gt;&lt;b&gt;Choose Color&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Pick a color using the swatches or enter its component values. Choose OK to use the selected color, or Cancel to keep the original color. Editing the controls alone does not apply the color.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;Виберіть колір&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Виберіть колір за допомогою зразків або введіть значення його компонентів. Виберіть «ОК», щоб використовувати вибраний колір, або «Скасувати», щоб зберегти вихідний колір. Лише редагування елементів керування не застосовує колір.&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qutils.cpp" line="314"/>
+        <location filename="../qt/lc_qutils.cpp" line="379"/>
         <source>Custom Color</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Спеціальний колір</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qutils.cpp" line="315"/>
+        <location filename="../qt/lc_qutils.cpp" line="380"/>
         <source>Choose a color or enter its component values.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Виберіть колір або введіть його складові значення.</translation>
@@ -9165,43 +9551,43 @@ Please visit https://www.leocad.org for information on how to download and insta
 <context>
     <name>lcContext</name>
     <message>
-        <location filename="../common/lc_context.cpp" line="143"/>
+        <location filename="../common/lc_context.cpp" line="147"/>
         <source>OpenGL shader support is required.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Потрібна підтримка шейдерів OpenGL.</translation>
     </message>
     <message>
-        <location filename="../common/lc_context.cpp" line="214"/>
+        <location filename="../common/lc_context.cpp" line="215"/>
         <source>Could not create the OpenGL context.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Не вдалося створити контекст OpenGL.</translation>
     </message>
     <message>
-        <location filename="../common/lc_context.cpp" line="221"/>
+        <location filename="../common/lc_context.cpp" line="222"/>
         <source>Could not create the offscreen OpenGL surface.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Не вдалося створити зовнішню поверхню OpenGL.</translation>
     </message>
     <message>
-        <location filename="../common/lc_context.cpp" line="224"/>
+        <location filename="../common/lc_context.cpp" line="225"/>
         <source>Could not make the offscreen OpenGL context current.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Не вдалося зробити позакадровий контекст OpenGL поточним.</translation>
     </message>
     <message>
-        <location filename="../common/lc_context.cpp" line="309"/>
+        <location filename="../common/lc_context.cpp" line="310"/>
         <source>Could not read shader %1: %2</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Не вдалося прочитати шейдер %1: %2</translation>
     </message>
     <message>
-        <location filename="../common/lc_context.cpp" line="317"/>
+        <location filename="../common/lc_context.cpp" line="318"/>
         <source>Could not create shader %1.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Не вдалося створити шейдер %1.</translation>
     </message>
     <message>
-        <location filename="../common/lc_context.cpp" line="337"/>
+        <location filename="../common/lc_context.cpp" line="338"/>
         <source>Could not compile shader %1:
 %2</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
@@ -9209,13 +9595,13 @@ Please visit https://www.leocad.org for information on how to download and insta
 %2</translation>
     </message>
     <message>
-        <location filename="../common/lc_context.cpp" line="403"/>
+        <location filename="../common/lc_context.cpp" line="404"/>
         <source>Could not create the shader program for %1 and %2.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Не вдалося створити шейдерну програму для %1 та %2.</translation>
     </message>
     <message>
-        <location filename="../common/lc_context.cpp" line="449"/>
+        <location filename="../common/lc_context.cpp" line="450"/>
         <source>Could not link the shader program for %1 and %2:
 %3</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
@@ -9285,49 +9671,49 @@ Please visit https://www.leocad.org for information on how to download and insta
 <context>
     <name>lcFindReplaceWidget</name>
     <message>
-        <location filename="../common/lc_findreplacewidget.cpp" line="23"/>
+        <location filename="../common/lc_findreplacewidget.cpp" line="25"/>
         <source>Find:</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">знайти:</translation>
     </message>
     <message>
-        <location filename="../common/lc_findreplacewidget.cpp" line="26"/>
+        <location filename="../common/lc_findreplacewidget.cpp" line="28"/>
         <source>Search Color</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Колір пошуку</translation>
     </message>
     <message>
-        <location filename="../common/lc_findreplacewidget.cpp" line="30"/>
+        <location filename="../common/lc_findreplacewidget.cpp" line="32"/>
         <source>Search Piece</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">Пошук деталі</translation>
     </message>
     <message>
-        <location filename="../common/lc_findreplacewidget.cpp" line="54"/>
+        <location filename="../common/lc_findreplacewidget.cpp" line="56"/>
         <source>Replace:</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Замінити:</translation>
     </message>
     <message>
-        <location filename="../common/lc_findreplacewidget.cpp" line="57"/>
+        <location filename="../common/lc_findreplacewidget.cpp" line="59"/>
         <source>Replacement Color</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Колір заміни</translation>
     </message>
     <message>
-        <location filename="../common/lc_findreplacewidget.cpp" line="64"/>
+        <location filename="../common/lc_findreplacewidget.cpp" line="66"/>
         <source>Replacement Piece</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">Деталь для заміни</translation>
     </message>
     <message>
-        <location filename="../common/lc_findreplacewidget.cpp" line="90"/>
+        <location filename="../common/lc_findreplacewidget.cpp" line="92"/>
         <source>None</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Жодного</translation>
     </message>
     <message>
-        <location filename="../common/lc_findreplacewidget.cpp" line="96"/>
+        <location filename="../common/lc_findreplacewidget.cpp" line="98"/>
         <source>Close</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Закрити</translation>
@@ -9450,10 +9836,9 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation>Прозорий фон для зображень</translation>
     </message>
     <message>
-        <location filename="../common/lc_htmldialog.ui" line="100"/>
         <source>&lt;p&gt;&lt;b&gt;Models&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Export all models in the project, only the current model, or the current model with the submodels it references. When several models are exported, an overall index links to their instructions.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">&lt;p&gt;&lt;b&gt;Моделі&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Експортувати всі моделі в проекті, лише поточну модель або поточну модель із субмоделями, на які вона посилається. Коли експортується кілька моделей, загальний покажчик посилається на їхні інструкції.&lt;/p&gt;</translation>
+        <translation type="obsolete">&lt;p&gt;&lt;b&gt;Моделі&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Експортувати всі моделі в проекті, лише поточну модель або поточну модель із субмоделями, на які вона посилається. Коли експортується кілька моделей, загальний покажчик посилається на їхні інструкції.&lt;/p&gt;</translation>
     </message>
     <message>
         <location filename="../common/lc_htmldialog.ui" line="103"/>
@@ -9461,10 +9846,9 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation>Моделі</translation>
     </message>
     <message>
-        <location filename="../common/lc_htmldialog.ui" line="109"/>
         <source>Export instructions for every model in the project.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Експортуйте інструкції для кожної моделі в проекті.</translation>
+        <translation type="obsolete">Експортуйте інструкції для кожної моделі в проекті.</translation>
     </message>
     <message>
         <location filename="../common/lc_htmldialog.ui" line="112"/>
@@ -9494,10 +9878,24 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation>Лише поточна модель</translation>
     </message>
     <message>
-        <location filename="../common/lc_htmldialog.ui" line="142"/>
         <source>&lt;p&gt;&lt;b&gt;Steps&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Single Page places all steps for each model on one HTML page. One Step per Page creates separate pages with navigation links. In that mode, Index page adds a page linking to the steps.&lt;/p&gt;&lt;p&gt;Width and Height set the step image size in pixels. Use positive dimensions up to 2048 pixels.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">&lt;p&gt;&lt;b&gt;Кроки&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Одна сторінка розміщує всі кроки для кожної моделі на одній сторінці HTML. «Один крок на сторінку» створює окремі сторінки з навігаційними посиланнями. У цьому режимі сторінка індексу додає сторінку з посиланням на кроки.&lt;/p&gt;&lt;p&gt;Ширина та висота встановлюють розмір зображення кроку в пікселях. Використовуйте позитивні розміри до 2048 пікселів.&lt;/p&gt;</translation>
+        <translation type="obsolete">&lt;p&gt;&lt;b&gt;Кроки&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Одна сторінка розміщує всі кроки для кожної моделі на одній сторінці HTML. «Один крок на сторінку» створює окремі сторінки з навігаційними посиланнями. У цьому режимі сторінка індексу додає сторінку з посиланням на кроки.&lt;/p&gt;&lt;p&gt;Ширина та висота встановлюють розмір зображення кроку в пікселях. Використовуйте позитивні розміри до 2048 пікселів.&lt;/p&gt;</translation>
+    </message>
+    <message>
+        <location filename="../common/lc_htmldialog.ui" line="100"/>
+        <source>&lt;p&gt;&lt;b&gt;Models&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Export instructions for the model and all submodels, only the model or submodel being edited, or that entry with its referenced submodels. When several entries are exported, an overall index links to their instructions.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_htmldialog.ui" line="109"/>
+        <source>Export instructions for the model and all submodels.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_htmldialog.ui" line="142"/>
+        <source>&lt;p&gt;&lt;b&gt;Steps&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Single Page places all steps for each model on one HTML page. One Step per Page creates separate pages with navigation links. In that mode, Index page adds a page linking to the steps.&lt;/p&gt;&lt;p&gt;Width and Height set the step image size in pixels. Use dimensions from 1 to 32768 pixels.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../common/lc_htmldialog.ui" line="145"/>
@@ -9618,7 +10016,17 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="unfinished">Експорт HTML</translation>
     </message>
     <message>
-        <location filename="../common/lc_htmldialog.cpp" line="70"/>
+        <location filename="../common/lc_htmldialog.cpp" line="60"/>
+        <source>Please enter a width between 1 and 32768 pixels.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_htmldialog.cpp" line="67"/>
+        <source>Please enter a height between 1 and 32768 pixels.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_htmldialog.cpp" line="88"/>
         <source>Select Output Folder</source>
         <translation>Обрати вихідну теку</translation>
     </message>
@@ -9655,7 +10063,7 @@ Please visit https://www.leocad.org for information on how to download and insta
         <location filename="../common/lc_imagedialog.ui" line="56"/>
         <source>&lt;p&gt;&lt;b&gt;File Name&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Choose an output folder, file name, and image extension, such as .png, .jpg, or .bmp.&lt;/p&gt;&lt;p&gt;When saving several steps, the step number is added before the extension. For example, &apos;model.png&apos; becomes &apos;model01.png&apos;, &apos;model02.png&apos;, and so on.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">&lt;p&gt;&lt;b&gt;Назва файлу&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Виберіть вихідну папку, назву файлу та розширення зображення, як-от .png, .jpg або .bmp.&lt;/p&gt;&lt;p&gt;Під час збереження кількох кроків номер кроку додається перед розширенням. Наприклад, 'model.png' стає 'model01.png', 'model02.png' і так далі.&lt;/p&gt;</translation>
+        <translation type="unfinished">&lt;p&gt;&lt;b&gt;Назва файлу&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Виберіть вихідну папку, назву файлу та розширення зображення, як-от .png, .jpg або .bmp.&lt;/p&gt;&lt;p&gt;Під час збереження кількох кроків номер кроку додається перед розширенням. Наприклад, &apos;model.png&apos; стає &apos;model01.png&apos;, &apos;model02.png&apos; і так далі.&lt;/p&gt;</translation>
     </message>
     <message>
         <location filename="../common/lc_imagedialog.ui" line="53"/>
@@ -9800,37 +10208,37 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="unfinished">Вихідний файл не може бути порожнім.</translation>
     </message>
     <message>
-        <location filename="../common/lc_imagedialog.cpp" line="47"/>
+        <location filename="../common/lc_imagedialog.cpp" line="48"/>
         <source>Please enter a width between 1 and 32768.</source>
         <translation>Визначте ширину від 1 до 32768.</translation>
     </message>
     <message>
-        <location filename="../common/lc_imagedialog.cpp" line="55"/>
+        <location filename="../common/lc_imagedialog.cpp" line="56"/>
         <source>Please enter a height between 1 and 32768.</source>
         <translation>Визначте висоту від 1 до 32768.</translation>
     </message>
     <message>
-        <location filename="../common/lc_imagedialog.cpp" line="77"/>
+        <location filename="../common/lc_imagedialog.cpp" line="78"/>
         <source>First step must be between 1 and %1.</source>
         <translation>Початковий крок має бути між 1 та %1.</translation>
     </message>
     <message>
-        <location filename="../common/lc_imagedialog.cpp" line="85"/>
+        <location filename="../common/lc_imagedialog.cpp" line="86"/>
         <source>Last step must be between 1 and %1.</source>
         <translation>Кінцевий крок має бути між 1 та %1.</translation>
     </message>
     <message>
-        <location filename="../common/lc_imagedialog.cpp" line="91"/>
+        <location filename="../common/lc_imagedialog.cpp" line="92"/>
         <source>Last step must be greater than first step.</source>
         <translation>Кінцевий крок має бути більшим за початковий крок.</translation>
     </message>
     <message>
-        <location filename="../common/lc_imagedialog.cpp" line="107"/>
+        <location filename="../common/lc_imagedialog.cpp" line="108"/>
         <source>Save Image File</source>
         <translation>Зберегти файл зображення</translation>
     </message>
     <message>
-        <location filename="../common/lc_imagedialog.cpp" line="107"/>
+        <location filename="../common/lc_imagedialog.cpp" line="108"/>
         <source>Supported Image Files (*.bmp *.png *.jpg);;BMP Files (*.bmp);;PNG Files (*.png);;JPEG Files (*.jpg);;All Files (*.*)</source>
         <translation>Усі файли зображень (*.bmp *.png *.jpg);;BMP файли (*.bmp);;PNG файли (*.png);;JPEG файли (*.jpg);;Усі файли (*.*)</translation>
     </message>
@@ -9879,38 +10287,38 @@ Please visit https://www.leocad.org for information on how to download and insta
 <context>
     <name>lcInstructionsDialog</name>
     <message>
-        <location filename="../common/lc_instructionsdialog.cpp" line="545"/>
+        <location filename="../common/lc_instructionsdialog.cpp" line="542"/>
         <source>Instructions</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Інструкції</translation>
     </message>
     <message>
-        <location filename="../common/lc_instructionsdialog.cpp" line="560"/>
+        <location filename="../common/lc_instructionsdialog.cpp" line="557"/>
         <source>Page Settings</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Параметри сторінки</translation>
     </message>
     <message>
-        <location filename="../common/lc_instructionsdialog.cpp" line="565"/>
+        <location filename="../common/lc_instructionsdialog.cpp" line="562"/>
         <source>Print</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Роздрукувати</translation>
     </message>
     <message>
-        <location filename="../common/lc_instructionsdialog.cpp" line="567"/>
+        <location filename="../common/lc_instructionsdialog.cpp" line="564"/>
         <source>Vertical</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Вертикальний</translation>
     </message>
     <message>
-        <location filename="../common/lc_instructionsdialog.cpp" line="570"/>
+        <location filename="../common/lc_instructionsdialog.cpp" line="567"/>
         <source>Horizontal</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Горизонтальний</translation>
     </message>
     <message>
-        <location filename="../common/lc_instructionsdialog.cpp" line="584"/>
-        <location filename="../common/lc_instructionsdialog.cpp" line="713"/>
+        <location filename="../common/lc_instructionsdialog.cpp" line="581"/>
+        <location filename="../common/lc_instructionsdialog.cpp" line="710"/>
         <source>Page %1</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Сторінка %1</translation>
@@ -9919,13 +10327,13 @@ Please visit https://www.leocad.org for information on how to download and insta
 <context>
     <name>lcInstructionsPageListWidget</name>
     <message>
-        <location filename="../common/lc_instructionsdialog.cpp" line="192"/>
+        <location filename="../common/lc_instructionsdialog.cpp" line="189"/>
         <source>Pages</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">сторінки</translation>
     </message>
     <message>
-        <location filename="../common/lc_instructionsdialog.cpp" line="202"/>
+        <location filename="../common/lc_instructionsdialog.cpp" line="199"/>
         <source>Page Setup</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Параметри сторінки</translation>
@@ -9934,103 +10342,103 @@ Please visit https://www.leocad.org for information on how to download and insta
 <context>
     <name>lcInstructionsPropertiesWidget</name>
     <message>
-        <location filename="../common/lc_instructionsdialog.cpp" line="306"/>
+        <location filename="../common/lc_instructionsdialog.cpp" line="303"/>
         <source>Properties</source>
         <translation type="unfinished">Властивості</translation>
     </message>
     <message>
-        <location filename="../common/lc_instructionsdialog.cpp" line="312"/>
+        <location filename="../common/lc_instructionsdialog.cpp" line="309"/>
         <source>Default</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">За замовчуванням</translation>
     </message>
     <message>
-        <location filename="../common/lc_instructionsdialog.cpp" line="312"/>
+        <location filename="../common/lc_instructionsdialog.cpp" line="309"/>
         <source>Current Model</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Поточна модель</translation>
     </message>
     <message>
-        <location filename="../common/lc_instructionsdialog.cpp" line="312"/>
+        <location filename="../common/lc_instructionsdialog.cpp" line="309"/>
         <source>Current Step Only</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Лише поточний крок</translation>
     </message>
     <message>
-        <location filename="../common/lc_instructionsdialog.cpp" line="312"/>
+        <location filename="../common/lc_instructionsdialog.cpp" line="309"/>
         <source>Current Step Forward</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Поточний крок вперед</translation>
     </message>
     <message>
-        <location filename="../common/lc_instructionsdialog.cpp" line="314"/>
+        <location filename="../common/lc_instructionsdialog.cpp" line="311"/>
         <source>Scope:</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Сфера застосування:</translation>
     </message>
     <message>
-        <location filename="../common/lc_instructionsdialog.cpp" line="319"/>
+        <location filename="../common/lc_instructionsdialog.cpp" line="316"/>
         <source>Preset:</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Попереднє налаштування:</translation>
     </message>
     <message>
-        <location filename="../common/lc_instructionsdialog.cpp" line="369"/>
+        <location filename="../common/lc_instructionsdialog.cpp" line="366"/>
         <source>Select Step Number Color</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Виберіть колір номера кроку</translation>
     </message>
     <message>
-        <location filename="../common/lc_instructionsdialog.cpp" line="373"/>
+        <location filename="../common/lc_instructionsdialog.cpp" line="370"/>
         <source>Select Step Background Color</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Виберіть колір тла кроку</translation>
     </message>
     <message>
-        <location filename="../common/lc_instructionsdialog.cpp" line="377"/>
+        <location filename="../common/lc_instructionsdialog.cpp" line="374"/>
         <source>Select Pieces List Background Color</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">Вибрати колір тла списку деталей</translation>
     </message>
     <message>
-        <location filename="../common/lc_instructionsdialog.cpp" line="381"/>
+        <location filename="../common/lc_instructionsdialog.cpp" line="378"/>
         <source>Select Pieces List Border Color</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">Вибрати колір рамки списку деталей</translation>
     </message>
     <message>
-        <location filename="../common/lc_instructionsdialog.cpp" line="385"/>
+        <location filename="../common/lc_instructionsdialog.cpp" line="382"/>
         <source>Select Pieces List Text Color</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">Вибрати колір тексту списку деталей</translation>
     </message>
     <message>
-        <location filename="../common/lc_instructionsdialog.cpp" line="435"/>
-        <location filename="../common/lc_instructionsdialog.cpp" line="456"/>
+        <location filename="../common/lc_instructionsdialog.cpp" line="432"/>
+        <location filename="../common/lc_instructionsdialog.cpp" line="453"/>
         <source>Select Step Number Font</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Виберіть Шрифт номера кроку</translation>
     </message>
     <message>
-        <location filename="../common/lc_instructionsdialog.cpp" line="439"/>
+        <location filename="../common/lc_instructionsdialog.cpp" line="436"/>
         <source>Select Pieces List Font</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">Вибрати шрифт списку деталей</translation>
     </message>
     <message>
-        <location filename="../common/lc_instructionsdialog.cpp" line="495"/>
+        <location filename="../common/lc_instructionsdialog.cpp" line="492"/>
         <source>Step Properties</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Властивості кроку</translation>
     </message>
     <message>
-        <location filename="../common/lc_instructionsdialog.cpp" line="511"/>
+        <location filename="../common/lc_instructionsdialog.cpp" line="508"/>
         <source>Step Number Properties</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Властивості номера кроку</translation>
     </message>
     <message>
-        <location filename="../common/lc_instructionsdialog.cpp" line="526"/>
+        <location filename="../common/lc_instructionsdialog.cpp" line="523"/>
         <source>Pieces List Properties</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">Властивості списку деталей</translation>
@@ -10039,414 +10447,425 @@ Please visit https://www.leocad.org for information on how to download and insta
 <context>
     <name>lcMainWindow</name>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="124"/>
+        <location filename="../common/lc_mainwindow.cpp" line="125"/>
         <source>New Model</source>
         <translation>Нова модель</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="125"/>
-        <location filename="../common/lc_mainwindow.cpp" line="2669"/>
+        <location filename="../common/lc_mainwindow.cpp" line="126"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2737"/>
         <source>Open Model</source>
         <translation>Відкрити модель</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="126"/>
-        <location filename="../common/lc_mainwindow.cpp" line="2814"/>
-        <location filename="../common/lc_mainwindow.cpp" line="2848"/>
+        <location filename="../common/lc_mainwindow.cpp" line="127"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2891"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2901"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2909"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2926"/>
         <source>Save Model</source>
         <translation>Зберегти модель</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="380"/>
-        <location filename="../common/lc_mainwindow.cpp" line="596"/>
-        <location filename="../common/lc_mainwindow.cpp" line="603"/>
+        <location filename="../common/lc_mainwindow.cpp" line="381"/>
+        <location filename="../common/lc_mainwindow.cpp" line="599"/>
+        <location filename="../common/lc_mainwindow.cpp" line="601"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2116"/>
         <source>Transform</source>
         <translation>Трансформувати</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="387"/>
+        <location filename="../common/lc_mainwindow.cpp" line="388"/>
         <source>C&amp;ameras</source>
         <translation>&amp;Камери</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="395"/>
+        <location filename="../common/lc_mainwindow.cpp" line="396"/>
         <source>&amp;Viewpoints</source>
         <translation>&amp;Точки зору</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="404"/>
+        <location filename="../common/lc_mainwindow.cpp" line="405"/>
         <source>Projection</source>
         <translation>Проекція</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="410"/>
+        <location filename="../common/lc_mainwindow.cpp" line="411"/>
         <source>Sh&amp;ading</source>
         <translation>За&amp;тінення</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="415"/>
-        <location filename="../common/lc_mainwindow.cpp" line="673"/>
+        <location filename="../common/lc_mainwindow.cpp" line="416"/>
+        <location filename="../common/lc_mainwindow.cpp" line="677"/>
         <source>Tools</source>
         <translation>Інтструменти</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="436"/>
+        <location filename="../common/lc_mainwindow.cpp" line="437"/>
         <source>&amp;File</source>
         <translation>&amp;Файл</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="445"/>
+        <location filename="../common/lc_mainwindow.cpp" line="446"/>
         <source>&amp;Import</source>
         <translation>&amp;Імпорт</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="448"/>
+        <location filename="../common/lc_mainwindow.cpp" line="449"/>
         <source>&amp;Export</source>
         <translation>&amp;Експорт</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="458"/>
+        <location filename="../common/lc_mainwindow.cpp" line="459"/>
         <source>&amp;Render</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&amp;Рендер</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="474"/>
+        <location filename="../common/lc_mainwindow.cpp" line="475"/>
         <source>&amp;Edit</source>
         <translation>&amp;Редагувати</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="498"/>
+        <location filename="../common/lc_mainwindow.cpp" line="499"/>
         <source>&amp;View</source>
         <translation>&amp;Вигляд</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="507"/>
+        <location filename="../common/lc_mainwindow.cpp" line="508"/>
         <source>Ste&amp;p</source>
         <translation>Кр&amp;ок</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="522"/>
+        <location filename="../common/lc_mainwindow.cpp" line="523"/>
         <source>T&amp;oolbars</source>
         <translation>&amp;Панелі інструментів</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="535"/>
+        <location filename="../common/lc_mainwindow.cpp" line="536"/>
         <source>&amp;Piece</source>
         <translation>&amp;Блок</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="562"/>
+        <location filename="../common/lc_mainwindow.cpp" line="563"/>
         <source>Sub&amp;model</source>
         <translation>Під&amp;модель</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="570"/>
+        <location filename="../common/lc_mainwindow.cpp" line="571"/>
         <source>&amp;Help</source>
         <translation>&amp;Довідка</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="585"/>
-        <location filename="../common/lc_mainwindow.cpp" line="589"/>
+        <location filename="../common/lc_mainwindow.cpp" line="586"/>
+        <location filename="../common/lc_mainwindow.cpp" line="588"/>
         <source>Selection Mode</source>
         <translation>Режим виділення</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="590"/>
+        <location filename="../common/lc_mainwindow.cpp" line="593"/>
         <source>Change selection mode</source>
         <translation>Змінити режим виділення</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="591"/>
+        <location filename="../common/lc_mainwindow.cpp" line="594"/>
         <source>Choose which related pieces are included when selecting a piece.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Виберіть, які пов’язані частини будуть включені під час вибору частини.</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="604"/>
+        <location filename="../common/lc_mainwindow.cpp" line="595"/>
+        <source>&lt;p&gt;&lt;b&gt;Selection Mode&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Choose the rule applied when you pick a piece in the model view. Single selects that piece; the other modes include pieces by type, color, type and color, or physical connection. For example, color selection lets you pick matching red pieces without selecting each one separately.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_mainwindow.cpp" line="608"/>
         <source>Transform Options</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Параметри трансформації</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="605"/>
+        <location filename="../common/lc_mainwindow.cpp" line="609"/>
         <source>Choose coordinate axes and whether selected pieces rotate together.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Виберіть осі координат і чи обертаються вибрані частини разом.</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="610"/>
+        <location filename="../common/lc_mainwindow.cpp" line="614"/>
         <source>Snap XY</source>
         <translation>Прилипання XY</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="614"/>
+        <location filename="../common/lc_mainwindow.cpp" line="618"/>
         <source>Snap Z</source>
         <translation>Прилипання Z</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="618"/>
+        <location filename="../common/lc_mainwindow.cpp" line="622"/>
         <source>Snap Menu</source>
         <translation>Меню прилипання</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="624"/>
+        <location filename="../common/lc_mainwindow.cpp" line="628"/>
         <source>Movement Snap</source>
         <translation>Прилипання переміщення</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="625"/>
+        <location filename="../common/lc_mainwindow.cpp" line="629"/>
         <source>Snap translations to fixed intervals</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Прив’язка перекладів до фіксованих інтервалів</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="626"/>
+        <location filename="../common/lc_mainwindow.cpp" line="630"/>
         <source>Choose movement snapping intervals for XY and Z.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Виберіть інтервали прив’язки руху для XY і Z.</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="631"/>
+        <location filename="../common/lc_mainwindow.cpp" line="635"/>
         <source>Snap Angle Menu</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Меню Snap Angle</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="637"/>
+        <location filename="../common/lc_mainwindow.cpp" line="641"/>
         <source>Rotation Snap</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Обертання Snap</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="638"/>
+        <location filename="../common/lc_mainwindow.cpp" line="642"/>
         <source>Snap rotations to fixed intervals</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Прив’язка поворотів до фіксованих інтервалів</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="639"/>
+        <location filename="../common/lc_mainwindow.cpp" line="643"/>
         <source>Choose the rotation snapping interval.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Виберіть інтервал прив’язки обертання.</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="644"/>
+        <location filename="../common/lc_mainwindow.cpp" line="648"/>
         <source>Standard</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Стандартний</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="664"/>
+        <location filename="../common/lc_mainwindow.cpp" line="668"/>
         <source>Time</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">час</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="646"/>
         <source>&lt;p&gt;&lt;b&gt;Standard Toolbar&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Use file controls to create, open, and save projects, and Undo or Redo to navigate edit history. Before moving or rotating objects, choose the selection rule, coordinate reference, and snapping increments from the four drop-down controls. Help &gt; What&apos;s This? explains individual controls.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">&lt;p&gt;&lt;b&gt;Стандартна панель інструментів&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Використовуйте елементи керування файлами, щоб створювати, відкривати та зберігати проекти, а також «Скасувати» або «Повторити» для навігації по історії редагування. Перед переміщенням або обертанням об’єктів виберіть правило вибору, координатну прив’язку та кроки прив’язки з чотирьох розкривних елементів керування. Довідка &gt; Що це? пояснює окремі елементи керування.&lt;/p&gt;</translation>
+        <translation type="obsolete">&lt;p&gt;&lt;b&gt;Стандартна панель інструментів&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Використовуйте елементи керування файлами, щоб створювати, відкривати та зберігати проекти, а також «Скасувати» або «Повторити» для навігації по історії редагування. Перед переміщенням або обертанням об’єктів виберіть правило вибору, координатну прив’язку та кроки прив’язки з чотирьох розкривних елементів керування. Довідка &gt; Що це? пояснює окремі елементи керування.&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="592"/>
         <source>&lt;p&gt;&lt;b&gt;Selection Mode&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Choose the rule applied when you pick a piece in the model view. Single selects that piece; the other modes include matching piece types, matching colors, or both. For example, color selection lets you pick matching red pieces without selecting each one separately.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">&lt;p&gt;&lt;b&gt;Режим вибору&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Виберіть правило, яке буде застосовано, коли ви виберете деталь у вікні моделі. Одиночний вибирає цю частину; інші режими включають відповідні типи частин, відповідні кольори або обидва. Наприклад, вибір кольору дає змогу вибрати відповідні червоні фігури, не вибираючи кожну окремо.&lt;/p&gt;</translation>
+        <translation type="obsolete">&lt;p&gt;&lt;b&gt;Режим вибору&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Виберіть правило, яке буде застосовано, коли ви виберете деталь у вікні моделі. Одиночний вибирає цю частину; інші режими включають відповідні типи частин, відповідні кольори або обидва. Наприклад, вибір кольору дає змогу вибрати відповідні червоні фігури, не вибираючи кожну окремо.&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="606"/>
+        <location filename="../common/lc_mainwindow.cpp" line="610"/>
         <source>&lt;p&gt;&lt;b&gt;Transform Options&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Choose the axes and pivot used for interactive transforms. Relative Transforms uses the focused object&apos;s orientation, so movement along X follows that object&apos;s local X axis. Absolute Transforms uses the model axes. Rotate Together rotates the selection around a shared pivot; Rotate Separately rotates each piece around its own origin.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;Параметри трансформації&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Виберіть осі та опору для інтерактивних трансформацій. Відносне перетворення використовує орієнтацію фокусованого об’єкта, тому рух уздовж X слідує локальній осі X об’єкта. Absolute Transforms використовує осі моделі. Rotate Together обертає виділення навколо спільної опорної точки; Окремо обертати кожну частину навколо власного початку.&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="627"/>
+        <location filename="../common/lc_mainwindow.cpp" line="631"/>
         <source>&lt;p&gt;&lt;b&gt;Movement Snap&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Choose how far objects move in each snapped increment. XY controls movement across the base plane; Z controls vertical movement, so they can use different intervals. Turn snapping off for free placement, then enable it again when you need consistent spacing.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;Прив’язка руху&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Виберіть, на яку відстань рухаються об’єкти з кожним прив’язаним кроком. XY керує рухом через базову площину; Z контролює вертикальний рух, тому вони можуть використовувати різні інтервали. Вимкніть прив’язку для вільного розміщення, а потім увімкніть її знову, коли вам знадобиться послідовний інтервал.&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="640"/>
+        <location filename="../common/lc_mainwindow.cpp" line="644"/>
         <source>&lt;p&gt;&lt;b&gt;Rotation Snap&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Choose an angle increment for interactive rotation. For example, a 90-degree increment is useful for quarter turns, while smaller increments allow finer alignment. Turn snapping off for free rotation without fixed angle increments.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">&lt;p&gt;&lt;b&gt;Прив'язка обертання&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Виберіть крок кута для інтерактивного обертання. Наприклад, крок у 90 градусів корисний для чверті обертів, тоді як менші кроки дозволяють точніше вирівнювати. Вимкніть прив’язку для вільного обертання без фіксованого збільшення кута.&lt;/p&gt;</translation>
+        <translation type="unfinished">&lt;p&gt;&lt;b&gt;Прив&apos;язка обертання&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Виберіть крок кута для інтерактивного обертання. Наприклад, крок у 90 градусів корисний для чверті обертів, тоді як менші кроки дозволяють точніше вирівнювати. Вимкніть прив’язку для вільного обертання без фіксованого збільшення кута.&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="666"/>
+        <location filename="../common/lc_mainwindow.cpp" line="650"/>
+        <source>&lt;p&gt;&lt;b&gt;Standard Toolbar&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Use file controls to create, open, and save models, and Undo or Redo to navigate edit history. Before moving or rotating objects, choose the selection rule, coordinate reference, and snapping increments from the four drop-down controls. Help &gt; What&apos;s This? explains individual controls.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_mainwindow.cpp" line="670"/>
         <source>&lt;p&gt;&lt;b&gt;Time Toolbar&lt;/b&gt;&lt;/p&gt;&lt;p&gt;The arrow buttons move through building steps so you can inspect how the model is assembled. They do not change the step assigned to a piece; use the Timeline for that. Add Keys controls whether edits create animation keys at the current step, allowing properties such as position to vary between steps.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;Панель інструментів часу&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Кнопки зі стрілками переміщуються між етапами побудови, щоб ви могли перевірити, як зібрано модель. Вони не змінюють крок, призначений для частини; використовуйте для цього шкалу часу. Додати ключі визначає, чи створювати зміни ключі анімації на поточному кроці, дозволяючи таким властивостям, як позиція, змінюватися між кроками.&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="675"/>
+        <location filename="../common/lc_mainwindow.cpp" line="679"/>
         <source>&lt;p&gt;&lt;b&gt;Tools Toolbar&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Choose a tool, then use it in the model view. Insertion tools create pieces, lights, or cameras. Editing tools select, transform, remove, or recolor objects. Navigation tools change the viewpoint without changing model geometry. Mouse assignments can be customized in Preferences.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;Панель інструментів&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Виберіть інструмент, а потім використовуйте його у вікні моделі. Інструменти вставки створюють фігури, світильники або камери. Інструменти редагування вибирають, перетворюють, видаляють або змінюють колір об’єктів. Інструменти навігації змінюють точку огляду без зміни геометрії моделі. Призначення миші можна налаштувати в налаштуваннях.&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="716"/>
+        <location filename="../common/lc_mainwindow.cpp" line="720"/>
         <source>Pieces</source>
         <translation type="unfinished">Блоків</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="718"/>
+        <location filename="../common/lc_mainwindow.cpp" line="722"/>
         <source>&lt;p&gt;&lt;b&gt;Pieces&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Choose a category or palette and filter its pieces. Selecting a piece prepares it for insertion; drag it into the model view to place it. Double-click a piece to open its preview. Options controls filtering, thumbnails, and list display.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;Деталі&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Виберіть категорію або палітру та відфільтруйте його деталі. Вибір частини готує її до вставки; перетягніть його у вікно моделі, щоб розмістити. Двічі клацніть деталь, щоб відкрити його попередній перегляд. Параметри керують фільтруванням, мініатюрами та відображенням списку.&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="728"/>
+        <location filename="../common/lc_mainwindow.cpp" line="732"/>
         <source>Colors</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Кольори</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="730"/>
+        <location filename="../common/lc_mainwindow.cpp" line="734"/>
         <source>&lt;p&gt;&lt;b&gt;Colors&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Choose the current LDraw color from the swatches. This color is used when inserting or painting pieces. To recolor selected pieces, use the color button above the swatches. Hover over a swatch for its name and color code.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;Кольори&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Виберіть поточний колір LDraw зі зразків. Цей колір використовується під час вставки або фарбування частин. Щоб перефарбувати вибрані частини, скористайтеся кнопкою кольору над зразками. Наведіть курсор на зразок, щоб побачити його назву та код кольору.&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="750"/>
+        <location filename="../common/lc_mainwindow.cpp" line="754"/>
         <source>Apply the current color to selected pieces.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Застосувати поточний колір до вибраних частин.</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="751"/>
+        <location filename="../common/lc_mainwindow.cpp" line="755"/>
         <source>Change Selection Color</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Змінити колір виділення</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="752"/>
+        <location filename="../common/lc_mainwindow.cpp" line="756"/>
         <source>&lt;p&gt;&lt;b&gt;Change Selection Color&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Apply the current color to selected pieces. Choosing a swatch sets the current color; this button applies that color to the selection.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;Змінити колір виділення&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Застосувати поточний колір до вибраних частин. Вибір зразка встановлює поточний колір; ця кнопка застосовує цей колір до виділення.&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="758"/>
+        <location filename="../common/lc_mainwindow.cpp" line="762"/>
         <source>LDraw Colors</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Кольори LDraw</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="763"/>
+        <location filename="../common/lc_mainwindow.cpp" line="767"/>
         <source>Properties</source>
         <translation type="unfinished">Властивості</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="765"/>
+        <location filename="../common/lc_mainwindow.cpp" line="769"/>
         <source>&lt;p&gt;&lt;b&gt;Properties&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Edit properties of the focused object or selection. Available fields depend on whether you select pieces, a camera, or a light. Expand a section to see its fields. Keyframe controls mark properties at the current building step.&lt;/p&gt;&lt;p&gt;The transform fields at the bottom apply an X/Y/Z translation or rotation using the chosen transform mode. Press Enter to apply the values.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;Властивості&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Редагувати властивості виділеного об’єкта або виділення. Доступні поля залежать від того, чи ви вибрали елементи, камеру чи світло. Розгорніть розділ, щоб побачити його поля. Елементи керування ключовими кадрами позначають властивості на поточному кроці побудови.&lt;/p&gt;&lt;p&gt;Поля трансформації внизу застосовують переміщення або обертання X/Y/Z за допомогою вибраного режиму трансформації. Натисніть Enter, щоб застосувати значення.&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="786"/>
+        <location filename="../common/lc_mainwindow.cpp" line="790"/>
         <source>Choose absolute or relative translation or rotation.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Виберіть абсолютний або відносний переклад або поворот.</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="787"/>
+        <location filename="../common/lc_mainwindow.cpp" line="791"/>
         <source>&lt;p&gt;&lt;b&gt;Apply Transform&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Choose the translation or rotation mode, enter X/Y/Z values, and press Enter to apply them. Translation values use LDraw units; rotation values use degrees.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;Застосувати трансформацію&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Виберіть режим перекладу або обертання, введіть значення X/Y/Z і натисніть Enter, щоб застосувати їх. Значення перекладу використовують одиниці LDraw; значення обертання використовують градуси.&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="791"/>
+        <location filename="../common/lc_mainwindow.cpp" line="795"/>
         <source>Transform X</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Перетворення X</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="792"/>
+        <location filename="../common/lc_mainwindow.cpp" line="796"/>
         <source>Enter the X translation in LDraw units or rotation in degrees.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Введіть трансляцію X в одиницях LDraw або поворот у градусах.</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="795"/>
+        <location filename="../common/lc_mainwindow.cpp" line="799"/>
         <source>Transform Y</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Трансформувати Y</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="796"/>
+        <location filename="../common/lc_mainwindow.cpp" line="800"/>
         <source>Enter the Y translation in LDraw units or rotation in degrees.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Введіть трансляцію Y в одиницях LDraw або поворот у градусах.</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="799"/>
+        <location filename="../common/lc_mainwindow.cpp" line="803"/>
         <source>Transform Z</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Перетворення Z</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="800"/>
+        <location filename="../common/lc_mainwindow.cpp" line="804"/>
         <source>Enter the Z translation in LDraw units or rotation in degrees.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Введіть трансляцію Z в одиницях LDraw або поворот у градусах.</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="812"/>
+        <location filename="../common/lc_mainwindow.cpp" line="816"/>
         <source>Timeline</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Хронологія</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="814"/>
+        <location filename="../common/lc_mainwindow.cpp" line="818"/>
         <source>&lt;p&gt;&lt;b&gt;Timeline&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Select a step to make it current, or select piece rows to select those pieces in the model. Drag pieces between steps or reorder them within a step. Right-click for step insertion, removal, movement, and visibility commands.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;Часова шкала&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Виберіть крок, щоб зробити його поточним, або виберіть рядки частин, щоб вибрати ці частини в моделі. Перетягуйте частини між кроками або змінюйте їх порядок у межах кроку. Клацніть правою кнопкою миші для поетапного вставлення, видалення, переміщення та команд видимості.&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="860"/>
-        <location filename="../common/lc_mainwindow.cpp" line="861"/>
+        <location filename="../common/lc_mainwindow.cpp" line="864"/>
+        <location filename="../common/lc_mainwindow.cpp" line="865"/>
         <source>Preview</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Попередній перегляд</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="863"/>
+        <location filename="../common/lc_mainwindow.cpp" line="867"/>
         <source>&lt;p&gt;&lt;b&gt;Preview&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Inspect a piece without placing it in the model. Double-click a piece in the Pieces dock to preview it. Lock Preview keeps the current preview when the source selection changes; unlock it to allow updates.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;Попередній перегляд&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Перегляньте деталь, не поміщаючи її в модель. Двічі клацніть деталь у док-станції Pieces, щоб переглянути його. Lock Preview зберігає поточний попередній перегляд, коли змінюється вибір джерела; розблокуйте його, щоб дозволити оновлення.&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="1006"/>
+        <location filename="../common/lc_mainwindow.cpp" line="1010"/>
         <source>Asset loading failed</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Не вдалося завантажити ресурс</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="1107"/>
+        <location filename="../common/lc_mainwindow.cpp" line="1114"/>
         <source>Could not load piece.</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">Не вдалося завантажити деталь.</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="1129"/>
+        <location filename="../common/lc_mainwindow.cpp" line="1136"/>
         <source>Could not generate geometry.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Не вдалося створити геометрію.</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="1143"/>
+        <location filename="../common/lc_mainwindow.cpp" line="1150"/>
         <source>Regenerating synthesized piece geometry.</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">Повторне створення геометрії синтезованих деталей.</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="1145"/>
+        <location filename="../common/lc_mainwindow.cpp" line="1152"/>
         <source>Loading model pieces (%1 / %2).</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">Завантаження деталей моделі (%1 / %2).</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="1152"/>
+        <location filename="../common/lc_mainwindow.cpp" line="1159"/>
         <source>The model could not be fully loaded. Some pieces may be missing.
 
 %1</source>
@@ -10459,163 +10878,175 @@ Please visit https://www.leocad.org for information on how to download and insta
 %1</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="1268"/>
+        <location filename="../common/lc_mainwindow.cpp" line="1275"/>
         <source>Close Other Tabs</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Закрийте інші вкладки</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="1361"/>
+        <location filename="../common/lc_mainwindow.cpp" line="1368"/>
         <source>The file &apos;%1&apos; has been modified by another application. Do you want to reload it?</source>
         <oldsource>The file &apos;%1&apos; has been modified by another application, do you want to reload it?</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Файл '%1' було змінено іншою програмою. Перезавантажити його?</translation>
+        <translation type="unfinished">Файл &apos;%1&apos; було змінено іншою програмою. Перезавантажити його?</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="1367"/>
+        <location filename="../common/lc_mainwindow.cpp" line="1374"/>
         <source>File Changed</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Файл змінено</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="1549"/>
+        <location filename="../common/lc_mainwindow.cpp" line="1405"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2772"/>
+        <source>Load Model</source>
+        <translation type="unfinished">Завантажити модель</translation>
+    </message>
+    <message>
+        <location filename="../common/lc_mainwindow.cpp" line="1560"/>
         <source>Export HTML</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Експорт HTML</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="1557"/>
+        <location filename="../common/lc_mainwindow.cpp" line="1568"/>
         <source>POV-Ray Export</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">POV-Ray Експорт</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="1618"/>
+        <location filename="../common/lc_mainwindow.cpp" line="1629"/>
         <source>Save Image</source>
         <translatorcomment>Draft reused from an existing translation of this source text; requires review in this context.</translatorcomment>
         <translation type="unfinished">Зберегти зображення</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="1630"/>
+        <location filename="../common/lc_mainwindow.cpp" line="1641"/>
         <source>Nothing to select.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Нічого для вибору.</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="1630"/>
+        <location filename="../common/lc_mainwindow.cpp" line="1641"/>
         <source>Select Objects</source>
         <translatorcomment>Draft reused from an existing translation of this source text; requires review in this context.</translatorcomment>
-        <translation type="unfinished">Виділити об'єкти</translation>
+        <translation type="unfinished">Виділити об&apos;єкти</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="2345"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2116"/>
+        <source>Please enter a valid value for &apos;%1&apos;.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_mainwindow.cpp" line="2385"/>
         <source>%1 (ID: %2)</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">%1 (ID: %2)</translation>
     </message>
     <message numerus="yes">
-        <location filename="../common/lc_mainwindow.cpp" line="2351"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2391"/>
         <source>%n objects selected</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">
-            <numerusform>Вибрано %n об'єкт</numerusform>
-            <numerusform>Вибрано %n об'єкти</numerusform>
-            <numerusform>Вибрано %n об'єктів</numerusform>
+            <numerusform>Вибрано %n об&apos;єкт</numerusform>
+            <numerusform>Вибрано %n об&apos;єкти</numerusform>
+            <numerusform>Вибрано %n об&apos;єктів</numerusform>
         </translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="2355"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2395"/>
         <source> - %1 (ID: %2)</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished"> - %1 (ID: %2)</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="2359"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2399"/>
         <source> in group &apos;%1&apos;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished"> в групі '%1'</translation>
+        <translation type="unfinished"> в групі &apos;%1&apos;</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="2397"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2457"/>
         <source>Step %1</source>
         <translation type="unfinished">Крок %1</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="2456"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2516"/>
         <source>&amp;Undo %1</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&amp;Скасувати %1</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="2461"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2521"/>
         <source>&amp;Undo</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&amp;Скасувати</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="2467"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2527"/>
         <source>&amp;Redo %1</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&amp;Повторити %1</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="2472"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2532"/>
         <source>&amp;Redo</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&amp;Повторити</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="2716"/>
-        <location filename="../common/lc_mainwindow.cpp" line="2751"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2787"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2804"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2827"/>
         <source>Merge Model</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Модель злиття</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="2966"/>
+        <location filename="../common/lc_mainwindow.cpp" line="3044"/>
         <source>Export 3DS</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Експорт 3DS</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="2970"/>
+        <location filename="../common/lc_mainwindow.cpp" line="3048"/>
         <source>Export COLLADA</source>
         <translatorcomment>Draft reused from an existing translation of this source text; requires review in this context.</translatorcomment>
         <translation type="unfinished">Експортувати COLLADA</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="2978"/>
+        <location filename="../common/lc_mainwindow.cpp" line="3056"/>
         <source>Export BrickLink</source>
         <translatorcomment>Draft reused from an existing translation of this source text; requires review in this context.</translatorcomment>
         <translation type="unfinished">Експортувати BrickLink</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="2982"/>
+        <location filename="../common/lc_mainwindow.cpp" line="3060"/>
         <source>Export CSV</source>
         <translatorcomment>Draft reused from an existing translation of this source text; requires review in this context.</translatorcomment>
         <translation type="unfinished">Експортувати CSV</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="2990"/>
+        <location filename="../common/lc_mainwindow.cpp" line="3068"/>
         <source>Export Wavefront</source>
         <translatorcomment>Draft reused from an existing translation of this source text; requires review in this context.</translatorcomment>
         <translation type="unfinished">Експортувати Wavefront</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="3040"/>
+        <location filename="../common/lc_mainwindow.cpp" line="3118"/>
         <source>Cannot Cut Model</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Неможливо вирізати модель</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="3045"/>
+        <location filename="../common/lc_mainwindow.cpp" line="3123"/>
         <source>Cannot Copy Model</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Неможливо скопіювати модель</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="3050"/>
-        <location filename="../common/lc_mainwindow.cpp" line="3055"/>
+        <location filename="../common/lc_mainwindow.cpp" line="3128"/>
+        <location filename="../common/lc_mainwindow.cpp" line="3133"/>
         <source>Cannot Paste Model</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Не вдається вставити модель</translation>
@@ -10625,27 +11056,27 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="obsolete">LeoCAD</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="2761"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2837"/>
         <source>Import</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Імпорт</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="2761"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2837"/>
         <source>LEGO Digital Designer Files (*.lxf);;All Files (*.*)</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">LEGO Файли Digital Designer (*.lxf);;Усі файли (*.*)</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="2812"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2888"/>
         <source>Supported Files (*.mpd);;All Files (*.*)</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Підтримувані файли (*.mpd);;Усі файли (*.*)</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="2726"/>
-        <location filename="../common/lc_mainwindow.cpp" line="2776"/>
-        <location filename="../common/lc_mainwindow.cpp" line="2877"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2737"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2787"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2888"/>
         <source>Supported Files (*.ldr *.dat *.mpd);;All Files (*.*)</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Підтримувані файли (*.ldr *.dat *.mpd);;Усі файли (*.*)</translation>
@@ -10655,48 +11086,46 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="obsolete">Помилка</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="2433"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2493"/>
         <source>Rel</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">відн</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="2433"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2493"/>
         <source>Abs</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Абс</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="2434"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2494"/>
         <source> M: %1 %2 R: %3 %4 </source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished"> M: %1 %2 R: %3 %4 </translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="2747"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2823"/>
         <source>Cannot Merge Model</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Не вдається об’єднати модель</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="2824"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2901"/>
         <source>Saving files in LCD format is no longer supported. Please use the LDR or MPD formats instead.</source>
         <oldsource>Saving files in LCD format is no longer supported, please use the LDR or MPD formats instead.</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Збереження файлів у форматі LCD більше не підтримується, використовуйте натомість формати LDR або MPD.</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="2824"/>
-        <location filename="../common/lc_mainwindow.cpp" line="2832"/>
         <source>Save Project</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Зберегти проект</translation>
+        <translation type="obsolete">Зберегти проект</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="2848"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2926"/>
         <source>Save changes to &apos;%1&apos;?</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Зберегти зміни в '%1'?</translation>
+        <translation type="unfinished">Зберегти зміни в &apos;%1&apos;?</translation>
     </message>
     <message>
         <location filename="../common/lc_mainwindow.h" line="114"/>
@@ -10755,9 +11184,9 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="unfinished">8x {8S?}</translation>
     </message>
     <message>
+        <location filename="../common/lc_mainwindow.cpp" line="2030"/>
         <location filename="../common/lc_mainwindow.h" line="115"/>
         <location filename="../common/lc_mainwindow.h" line="121"/>
-        <location filename="../common/lc_mainwindow.h" line="126"/>
         <source>None</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Жодного</translation>
@@ -10783,23 +11212,33 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="unfinished">8x {8B?}</translation>
     </message>
     <message numerus="yes">
-        <location filename="../common/lc_mainwindow.cpp" line="2751"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2827"/>
         <source>Merged %n submodels.</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">
-            <numerusform>Об'єднано %n підмодель.</numerusform>
-            <numerusform>Об'єднано %n підмоделі.</numerusform>
-            <numerusform>Об'єднано %n підмоделей.</numerusform>
+            <numerusform>Об&apos;єднано %n підмодель.</numerusform>
+            <numerusform>Об&apos;єднано %n підмоделі.</numerusform>
+            <numerusform>Об&apos;єднано %n підмоделей.</numerusform>
         </translation>
     </message>
 </context>
 <context>
     <name>lcMeshLoader</name>
     <message>
-        <location filename="../common/lc_meshloader.cpp" line="1680"/>
+        <location filename="../common/lc_meshloader.cpp" line="1524"/>
+        <source>Texture &apos;%1&apos; is unavailable and has no fallback geometry.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_meshloader.cpp" line="1728"/>
+        <source>Circular include &apos;%1&apos;.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_meshloader.cpp" line="1836"/>
         <source>Could not load included file &apos;%1&apos;.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Не вдалося завантажити включений файл '%1'.</translation>
+        <translation type="unfinished">Не вдалося завантажити включений файл &apos;%1&apos;.</translation>
     </message>
 </context>
 <context>
@@ -11120,25 +11559,25 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="unfinished">Перезаписати шаблон</translation>
     </message>
     <message>
-        <location filename="../common/lc_minifigdialog.cpp" line="319"/>
+        <location filename="../common/lc_minifigdialog.cpp" line="320"/>
         <source>Are you sure you want to delete the template &apos;%1&apos;?</source>
         <translation type="unfinished">Ви впевнені що хочете видалити шаблон &apos;%1&apos;?</translation>
     </message>
     <message>
-        <location filename="../common/lc_minifigdialog.cpp" line="321"/>
+        <location filename="../common/lc_minifigdialog.cpp" line="322"/>
         <source>Delete Template</source>
         <translation type="unfinished">Видалити шаблон</translation>
     </message>
     <message>
-        <location filename="../common/lc_minifigdialog.cpp" line="334"/>
-        <location filename="../common/lc_minifigdialog.cpp" line="343"/>
+        <location filename="../common/lc_minifigdialog.cpp" line="335"/>
+        <location filename="../common/lc_minifigdialog.cpp" line="344"/>
         <source>Import Templates</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Імпорт шаблонів</translation>
     </message>
     <message>
-        <location filename="../common/lc_minifigdialog.cpp" line="334"/>
-        <location filename="../common/lc_minifigdialog.cpp" line="355"/>
+        <location filename="../common/lc_minifigdialog.cpp" line="335"/>
+        <location filename="../common/lc_minifigdialog.cpp" line="356"/>
         <source>Minifig Template Files (*.minifig);;All Files (*.*)</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Файли шаблонів Minifig (*.minifig);;Усі файли (*.*)</translation>
@@ -11148,21 +11587,21 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="obsolete">Помилка</translation>
     </message>
     <message>
-        <location filename="../common/lc_minifigdialog.cpp" line="343"/>
+        <location filename="../common/lc_minifigdialog.cpp" line="344"/>
         <source>Error reading file &apos;%1&apos;:
 %2</source>
         <translation type="unfinished">Помилка читання файла &apos;%1&apos;:
 %2</translation>
     </message>
     <message>
-        <location filename="../common/lc_minifigdialog.cpp" line="355"/>
-        <location filename="../common/lc_minifigdialog.cpp" line="364"/>
+        <location filename="../common/lc_minifigdialog.cpp" line="356"/>
+        <location filename="../common/lc_minifigdialog.cpp" line="365"/>
         <source>Export Templates</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Експортувати шаблони</translation>
     </message>
     <message>
-        <location filename="../common/lc_minifigdialog.cpp" line="364"/>
+        <location filename="../common/lc_minifigdialog.cpp" line="365"/>
         <source>Error writing to file &apos;%1&apos;:
 %2</source>
         <translation type="unfinished">Помилка запису у файл &apos;%1&apos;:
@@ -11171,8 +11610,8 @@ Please visit https://www.leocad.org for information on how to download and insta
     <message>
         <location filename="../common/lc_minifigdialog.cpp" line="147"/>
         <location filename="../common/lc_minifigdialog.cpp" line="247"/>
-        <location filename="../common/lc_minifigdialog.cpp" line="399"/>
-        <location filename="../common/lc_minifigdialog.cpp" line="430"/>
+        <location filename="../common/lc_minifigdialog.cpp" line="400"/>
+        <location filename="../common/lc_minifigdialog.cpp" line="431"/>
         <source>None</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Жодного</translation>
@@ -11181,8 +11620,8 @@ Please visit https://www.leocad.org for information on how to download and insta
 <context>
     <name>lcModel</name>
     <message>
-        <location filename="../common/lc_model.cpp" line="1318"/>
-        <location filename="../common/lc_model.cpp" line="2751"/>
+        <location filename="../common/lc_model.cpp" line="1069"/>
+        <location filename="../common/lc_model.cpp" line="2513"/>
         <source>Group #</source>
         <translation>Група #</translation>
     </message>
@@ -11191,8 +11630,10 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="vanished">LeoCAD</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="1741"/>
-        <location filename="../common/lc_model.cpp" line="1759"/>
+        <location filename="../common/lc_model.cpp" line="1499"/>
+        <location filename="../common/lc_model.cpp" line="1818"/>
+        <location filename="../common/lc_model.cpp" line="1827"/>
+        <location filename="../common/lc_model.cpp" line="1835"/>
         <source>Error creating images.</source>
         <translation>Помилка створення зображення.</translation>
     </message>
@@ -11201,17 +11642,17 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="vanished">Помилка</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="2093"/>
+        <location filename="../common/lc_model.cpp" line="1844"/>
         <source>Error writing to file &apos;%1&apos;:
 %2</source>
         <translation>Помилка запису у файл &apos;%1&apos;:
 %2</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="1545"/>
-        <location filename="../common/lc_model.cpp" line="2747"/>
-        <location filename="../common/lc_model.cpp" line="2784"/>
-        <location filename="../common/lc_model.cpp" line="6162"/>
+        <location filename="../common/lc_model.cpp" line="1300"/>
+        <location filename="../common/lc_model.cpp" line="2509"/>
+        <location filename="../common/lc_model.cpp" line="2546"/>
+        <location filename="../common/lc_model.cpp" line="6161"/>
         <source>No pieces selected.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Не вибрано жодної частини.</translation>
@@ -11221,7 +11662,7 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="obsolete">Нова модель</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="3905"/>
+        <location filename="../common/lc_model.cpp" line="3693"/>
         <source>No models selected.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Не вибрано жодної моделі.</translation>
@@ -11231,375 +11672,396 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="obsolete">Приховати</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="4068"/>
-        <location filename="../common/lc_model.cpp" line="4563"/>
-        <location filename="../common/lc_model.cpp" line="5592"/>
-        <location filename="../common/lc_model.cpp" line="6070"/>
+        <location filename="../common/lc_model.cpp" line="3857"/>
+        <location filename="../common/lc_model.cpp" line="4355"/>
+        <location filename="../common/lc_model.cpp" line="5541"/>
+        <location filename="../common/lc_model.cpp" line="6076"/>
         <source>Move</source>
         <translation type="unfinished">Перемістити</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="3371"/>
-        <location filename="../common/lc_model.cpp" line="4263"/>
-        <location filename="../common/lc_model.cpp" line="4569"/>
-        <location filename="../common/lc_model.cpp" line="5597"/>
+        <location filename="../common/lc_model.cpp" line="3142"/>
+        <location filename="../common/lc_model.cpp" line="4054"/>
+        <location filename="../common/lc_model.cpp" line="4361"/>
+        <location filename="../common/lc_model.cpp" line="5546"/>
         <source>Rotate</source>
         <translation type="unfinished">Покрутити</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="271"/>
+        <location filename="../common/lc_model.cpp" line="270"/>
         <source>Model &apos;%1&apos; was deleted.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Модель '%1' видалено.</translation>
+        <translation type="unfinished">Модель &apos;%1&apos; видалено.</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="539"/>
+        <location filename="../common/lc_model.cpp" line="538"/>
         <source>Could not load all required pieces.</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">Не вдалося завантажити всі потрібні деталі.</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="550"/>
+        <location filename="../common/lc_model.cpp" line="549"/>
         <source>Could not generate geometry for piece &apos;%1&apos;.</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
-        <translation type="unfinished">Не вдалося створити геометрію деталі '%1'.</translation>
+        <translation type="unfinished">Не вдалося створити геометрію деталі &apos;%1&apos;.</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="1031"/>
+        <location filename="../common/lc_model.cpp" line="1027"/>
         <source>Model &apos;%1&apos;: reference to &apos;%2&apos; was ignored because it would create a circular reference.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Модель '%1': посилання на '%2' було проігноровано, оскільки це створило б циклічне посилання.</translation>
+        <translation type="unfinished">Модель &apos;%1&apos;: посилання на &apos;%2&apos; було проігноровано, оскільки це створило б циклічне посилання.</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="1452"/>
+        <location filename="../common/lc_model.cpp" line="1203"/>
         <source>Cut</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Вирізати</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="1534"/>
+        <location filename="../common/lc_model.cpp" line="1254"/>
+        <source>Pasting these pieces would create a circular model reference.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_model.cpp" line="1289"/>
         <source>Paste</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Вставити</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="1545"/>
+        <location filename="../common/lc_model.cpp" line="1300"/>
         <source>Duplicate Pieces</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Дубльовані частини</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="1611"/>
+        <location filename="../common/lc_model.cpp" line="1366"/>
         <source>Duplicate</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">дублікат</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="1692"/>
+        <location filename="../common/lc_model.cpp" line="1499"/>
         <source>Create Step Image</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">Створити зображення кроку</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="1814"/>
-        <location filename="../common/lc_model.cpp" line="1968"/>
-        <location filename="../common/lc_model.cpp" line="1977"/>
-        <location filename="../common/lc_model.cpp" line="2030"/>
+        <location filename="../common/lc_model.cpp" line="1554"/>
+        <location filename="../common/lc_model.cpp" line="1733"/>
+        <location filename="../common/lc_model.cpp" line="1742"/>
+        <location filename="../common/lc_model.cpp" line="1795"/>
         <source>Could not allocate the pieces list image.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Не вдалося розмістити зображення списку частин.</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="1839"/>
+        <location filename="../common/lc_model.cpp" line="1578"/>
         <source>Could not create the pieces list framebuffer.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Не вдалося створити кадровий буфер списку частин.</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="1917"/>
+        <location filename="../common/lc_model.cpp" line="1682"/>
         <source>Could not read the pieces list image.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Не вдалося прочитати зображення списку частин.</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="2677"/>
+        <location filename="../common/lc_model.cpp" line="2439"/>
         <source>Insert Step</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Вставити крок</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="2697"/>
+        <location filename="../common/lc_model.cpp" line="2459"/>
         <source>Remove Step</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Видалити крок</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="2747"/>
+        <location filename="../common/lc_model.cpp" line="2509"/>
         <source>Group Selection</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Вибір групи</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="2775"/>
-        <location filename="../common/lc_model.cpp" line="2878"/>
+        <location filename="../common/lc_model.cpp" line="2537"/>
+        <location filename="../common/lc_model.cpp" line="2640"/>
         <source>Group</source>
         <translatorcomment>Draft reused from an existing translation of this source text; requires review in this context.</translatorcomment>
         <translation type="unfinished">Група</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="2784"/>
-        <location filename="../common/lc_model.cpp" line="2818"/>
+        <location filename="../common/lc_model.cpp" line="2546"/>
+        <location filename="../common/lc_model.cpp" line="2580"/>
         <source>Ungroup Selection</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Розгрупувати вибір</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="2818"/>
+        <location filename="../common/lc_model.cpp" line="2580"/>
         <source>No groups selected.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Групи не вибрано.</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="2841"/>
-        <location filename="../common/lc_model.cpp" line="2912"/>
+        <location filename="../common/lc_model.cpp" line="2603"/>
+        <location filename="../common/lc_model.cpp" line="2674"/>
         <source>Ungroup</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Розгрупувати</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="2965"/>
+        <location filename="../common/lc_model.cpp" line="2727"/>
         <source>Edit Groups</source>
         <translatorcomment>Draft reused from an existing translation of this source text; requires review in this context.</translatorcomment>
         <translation type="unfinished">Редагувати групи</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="3223"/>
-        <location filename="../common/lc_model.cpp" line="5672"/>
+        <location filename="../common/lc_model.cpp" line="2992"/>
+        <location filename="../common/lc_model.cpp" line="5647"/>
         <source>Add Piece</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Додати фрагмент</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="3278"/>
-        <location filename="../common/lc_model.cpp" line="3305"/>
-        <location filename="../common/lc_model.cpp" line="5059"/>
-        <location filename="../common/lc_model.cpp" line="5066"/>
-        <location filename="../common/lc_model.cpp" line="5085"/>
-        <location filename="../common/lc_model.cpp" line="5092"/>
-        <location filename="../common/lc_model.cpp" line="5099"/>
-        <location filename="../common/lc_model.cpp" line="5106"/>
-        <location filename="../common/lc_model.cpp" line="5113"/>
-        <location filename="../common/lc_model.cpp" line="5464"/>
+        <location filename="../common/lc_model.cpp" line="3047"/>
+        <location filename="../common/lc_model.cpp" line="3074"/>
+        <location filename="../common/lc_model.cpp" line="4858"/>
+        <location filename="../common/lc_model.cpp" line="4865"/>
+        <location filename="../common/lc_model.cpp" line="4884"/>
+        <location filename="../common/lc_model.cpp" line="4891"/>
+        <location filename="../common/lc_model.cpp" line="4898"/>
+        <location filename="../common/lc_model.cpp" line="5026"/>
+        <location filename="../common/lc_model.cpp" line="5033"/>
+        <location filename="../common/lc_model.cpp" line="5390"/>
         <source>Selection</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Вибір</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="3474"/>
-        <location filename="../common/lc_model.cpp" line="5927"/>
+        <location filename="../common/lc_model.cpp" line="3249"/>
+        <location filename="../common/lc_model.cpp" line="5934"/>
         <source>Delete</source>
         <translatorcomment>Draft reused from an existing translation of this source text; requires review in this context.</translatorcomment>
         <translation type="unfinished">Видалити</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="3491"/>
+        <location filename="../common/lc_model.cpp" line="3266"/>
         <source>Reset Pivot Point</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Скинути опорну точку</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="3512"/>
-        <source>Remove Key Frames</source>
-        <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Видалити ключові кадри</translation>
+        <location filename="../common/lc_model.cpp" line="3287"/>
+        <source>Remove Keyframes</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="3539"/>
+        <location filename="../common/lc_model.cpp" line="4123"/>
+        <source>Add Keyframe</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_model.cpp" line="4123"/>
+        <source>Remove Keyframe</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_model.cpp" line="5685"/>
+        <source>Add Spotlight</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove Key Frames</source>
+        <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
+        <translation type="obsolete">Видалити ключові кадри</translation>
+    </message>
+    <message>
+        <location filename="../common/lc_model.cpp" line="3314"/>
         <source>Add Control Point</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Додати контрольну точку</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="3564"/>
+        <location filename="../common/lc_model.cpp" line="3339"/>
         <source>Remove Control Point</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Видалити контрольну точку</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="3612"/>
+        <location filename="../common/lc_model.cpp" line="3387"/>
         <source>Show Earlier</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Показати Раніше</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="3662"/>
+        <location filename="../common/lc_model.cpp" line="3437"/>
         <source>Show Later</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Показати пізніше</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="3701"/>
+        <location filename="../common/lc_model.cpp" line="3476"/>
         <source>Show Pieces</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Show Pieces</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="3738"/>
+        <location filename="../common/lc_model.cpp" line="3513"/>
         <source>Change Step</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Змінити крок</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="3851"/>
+        <location filename="../common/lc_model.cpp" line="3639"/>
         <source>Move to Model</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Перейти до моделі</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="3905"/>
+        <location filename="../common/lc_model.cpp" line="3693"/>
         <source>Inline Selected Models</source>
         <translatorcomment>Draft reused from an existing translation of this source text; requires review in this context.</translatorcomment>
         <translation type="unfinished">Вбудовані вибрані моделі</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="3916"/>
+        <location filename="../common/lc_model.cpp" line="3704"/>
         <source>Inline Model</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">Розгорнути підмодель</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="4332"/>
         <source>Add Key Frame</source>
         <oldsource>Add KeyFrame</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Додайте KeyFrame</translation>
+        <translation type="obsolete">Додайте KeyFrame</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="4332"/>
         <source>Remove Key Frame</source>
         <oldsource>Remove KeyFrame</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Видалити KeyFrame</translation>
+        <translation type="obsolete">Видалити KeyFrame</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="4361"/>
-        <location filename="../common/lc_model.cpp" line="5948"/>
+        <location filename="../common/lc_model.cpp" line="4152"/>
+        <location filename="../common/lc_model.cpp" line="5955"/>
         <source>Paint</source>
         <translatorcomment>Draft reused from an existing translation of this source text; requires review in this context.</translatorcomment>
         <translation type="unfinished">Фарбувати</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="4409"/>
+        <location filename="../common/lc_model.cpp" line="4200"/>
         <source>Set Show Step</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Встановити Показати крок</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="4440"/>
+        <location filename="../common/lc_model.cpp" line="4231"/>
         <source>Set Hide Step</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Встановити крок приховування</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="4463"/>
+        <location filename="../common/lc_model.cpp" line="4254"/>
         <source>Change Projection</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Змінити проекцію</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="5242"/>
-        <location filename="../common/lc_model.cpp" line="5273"/>
+        <location filename="../common/lc_model.cpp" line="5166"/>
+        <location filename="../common/lc_model.cpp" line="5197"/>
         <source>Hide Pieces</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Сховати фрагменти</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="5304"/>
-        <location filename="../common/lc_model.cpp" line="5335"/>
+        <location filename="../common/lc_model.cpp" line="5228"/>
+        <location filename="../common/lc_model.cpp" line="5259"/>
         <source>Unhide Pieces</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Показати фрагменти</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="5609"/>
-        <location filename="../common/lc_model.cpp" line="6015"/>
-        <location filename="../common/lc_model.cpp" line="6131"/>
+        <location filename="../common/lc_model.cpp" line="5558"/>
+        <location filename="../common/lc_model.cpp" line="6021"/>
+        <location filename="../common/lc_model.cpp" line="6130"/>
         <source>Zoom</source>
         <translation type="unfinished">Масштабувати</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="5617"/>
+        <location filename="../common/lc_model.cpp" line="5568"/>
         <source>Pan</source>
         <translation type="unfinished">Подвинути</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="5625"/>
+        <location filename="../common/lc_model.cpp" line="5576"/>
         <source>Orbit</source>
         <translation type="unfinished">Прокрутити</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="5633"/>
+        <location filename="../common/lc_model.cpp" line="5584"/>
         <source>Roll</source>
         <translation type="unfinished">Нахилити</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="5696"/>
+        <location filename="../common/lc_model.cpp" line="5671"/>
         <source>Add Camera</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Додати камеру</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="5706"/>
+        <location filename="../common/lc_model.cpp" line="5681"/>
         <source>Add Point Light</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Додайте точкове світло</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="5710"/>
         <source>Add Spot Light</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Додайте точкове світло</translation>
+        <translation type="obsolete">Додайте точкове світло</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="5714"/>
+        <location filename="../common/lc_model.cpp" line="5689"/>
         <source>Add Directional Light</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Додайте спрямоване світло</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="5718"/>
+        <location filename="../common/lc_model.cpp" line="5693"/>
         <source>Add Area Light</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Додати зону освітлення</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="6109"/>
+        <location filename="../common/lc_model.cpp" line="6108"/>
         <source>Zoom Extents</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Розміри масштабування</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="6153"/>
+        <location filename="../common/lc_model.cpp" line="6152"/>
         <source>Change Model Properties</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Зміна властивостей моделі</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="6162"/>
-        <location filename="../common/lc_model.cpp" line="6173"/>
-        <location filename="../common/lc_model.cpp" line="6232"/>
+        <location filename="../common/lc_model.cpp" line="6161"/>
+        <location filename="../common/lc_model.cpp" line="6172"/>
+        <location filename="../common/lc_model.cpp" line="6231"/>
         <source>Piece Array</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Масив штук</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="6275"/>
+        <location filename="../common/lc_model.cpp" line="6274"/>
         <source>Add Minifig</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Додайте мініфігурку</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="6050"/>
+        <location filename="../common/lc_model.cpp" line="6056"/>
         <source>Look At</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Подивіться</translation>
@@ -11609,7 +12071,7 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="vanished">Немає чого обирати.</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="6173"/>
+        <location filename="../common/lc_model.cpp" line="6172"/>
         <source>Array only has 1 element or less. No pieces added.</source>
         <oldsource>Array only has 1 element or less, no pieces added.</oldsource>
         <translatorcomment>Уточнити</translatorcomment>
@@ -11620,7 +12082,7 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="vanished">Масив</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="6249"/>
+        <location filename="../common/lc_model.cpp" line="6248"/>
         <source>Minifig #</source>
         <translation>Мініфігура #</translation>
     </message>
@@ -11629,7 +12091,7 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="vanished">Мініфігура</translation>
     </message>
     <message numerus="yes">
-        <location filename="../common/lc_model.cpp" line="5458"/>
+        <location filename="../common/lc_model.cpp" line="5384"/>
         <source>Replace Pieces</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">
@@ -11642,10 +12104,9 @@ Please visit https://www.leocad.org for information on how to download and insta
 <context>
     <name>lcModelListDialog</name>
     <message>
-        <location filename="../common/lc_modellistdialog.ui" line="6"/>
         <source>&lt;p&gt;&lt;b&gt;Submodels&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Manage the models stored in this project. Create, rename, duplicate, delete, or reorder them, then choose OK to apply the changes. Cancel discards the list changes; files already exported remain on disk.&lt;/p&gt;&lt;p&gt;Drag list entries to change their order. Use Set Active to switch to the current list item when applying changes.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">&lt;p&gt;&lt;b&gt;Підмоделі&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Керуйте моделями, які зберігаються в цьому проекті. Створіть, перейменуйте, дублюйте, видаліть або змініть їх порядок, а потім натисніть OK, щоб застосувати зміни. Скасувати скасовує зміни списку; вже експортовані файли залишаються на диску.&lt;/p&gt;&lt;p&gt;Перетягніть записи списку, щоб змінити їх порядок. Використовуйте «Установити активним», щоб перейти до поточного елемента списку під час застосування змін.&lt;/p&gt;</translation>
+        <translation type="obsolete">&lt;p&gt;&lt;b&gt;Підмоделі&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Керуйте моделями, які зберігаються в цьому проекті. Створіть, перейменуйте, дублюйте, видаліть або змініть їх порядок, а потім натисніть OK, щоб застосувати зміни. Скасувати скасовує зміни списку; вже експортовані файли залишаються на диску.&lt;/p&gt;&lt;p&gt;Перетягніть записи списку, щоб змінити їх порядок. Використовуйте «Установити активним», щоб перейти до поточного елемента списку під час застосування змін.&lt;/p&gt;</translation>
     </message>
     <message>
         <location filename="../common/lc_modellistdialog.ui" line="17"/>
@@ -11660,16 +12121,14 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="unfinished">Виберіть моделі для керування або перетягніть їх, щоб змінити порядок.</translation>
     </message>
     <message>
-        <location filename="../common/lc_modellistdialog.ui" line="31"/>
         <source>&lt;p&gt;&lt;b&gt;Model List&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Select one or more entries for actions such as Rename, Duplicate, Export, or Delete. Drag entries to reorder them. Double-click an entry to apply the list changes and make that model active.&lt;/p&gt;&lt;p&gt;Names must be unique within the project; capitalization alone does not make a name unique.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">&lt;p&gt;&lt;b&gt;Список моделей&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Виберіть один або кілька записів для таких дій, як «Перейменувати», «Дублювати», «Експортувати» або «Видалити». Перетягніть записи, щоб змінити їх порядок. Двічі клацніть запис, щоб застосувати зміни списку та зробити цю модель активною.&lt;/p&gt;&lt;p&gt;Імена мають бути унікальними в межах проекту; лише використання великих літер не робить назву унікальною.&lt;/p&gt;</translation>
+        <translation type="obsolete">&lt;p&gt;&lt;b&gt;Список моделей&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Виберіть один або кілька записів для таких дій, як «Перейменувати», «Дублювати», «Експортувати» або «Видалити». Перетягніть записи, щоб змінити їх порядок. Двічі клацніть запис, щоб застосувати зміни списку та зробити цю модель активною.&lt;/p&gt;&lt;p&gt;Імена мають бути унікальними в межах проекту; лише використання великих літер не робить назву унікальною.&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_modellistdialog.ui" line="43"/>
         <source>Add a new empty submodel to the project.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Додайте нову порожню підмодель до проекту.</translation>
+        <translation type="obsolete">Додайте нову порожню підмодель до проекту.</translation>
     </message>
     <message>
         <location filename="../common/lc_modellistdialog.ui" line="46"/>
@@ -11677,16 +12136,39 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation>&amp;Нова...</translation>
     </message>
     <message>
-        <location filename="../common/lc_modellistdialog.ui" line="53"/>
         <source>Remove the selected models from the project.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Видаліть вибрані моделі з проекту.</translation>
+        <translation type="obsolete">Видаліть вибрані моделі з проекту.</translation>
+    </message>
+    <message>
+        <source>&lt;p&gt;&lt;b&gt;Delete Submodels&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Remove the selected entries after confirmation. At least one model must remain. The project is changed when you accept this dialog.&lt;/p&gt;</source>
+        <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
+        <translation type="obsolete">&lt;p&gt;&lt;b&gt;Видалити субмоделі&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Видалити вибрані записи після підтвердження. Повинна залишитися принаймні одна модель. Проект змінюється, коли ви приймаєте це діалогове вікно.&lt;/p&gt;</translation>
+    </message>
+    <message>
+        <location filename="../common/lc_modellistdialog.ui" line="6"/>
+        <source>&lt;p&gt;&lt;b&gt;Submodels&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Manage the model and its submodels. Create, rename, duplicate, delete, or reorder entries, then choose OK to apply the changes. Cancel discards the list changes; files already exported remain on disk.&lt;/p&gt;&lt;p&gt;Drag list entries to change their order. Use Set Active to switch to the current list item when applying changes.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_modellistdialog.ui" line="31"/>
+        <source>&lt;p&gt;&lt;b&gt;Model List&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Select one or more entries for actions such as Rename, Duplicate, Export, or Delete. Drag entries to reorder them. Double-click an entry to apply the list changes and make that entry active.&lt;/p&gt;&lt;p&gt;Model and submodel names must be unique; capitalization alone does not make a name unique.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_modellistdialog.ui" line="43"/>
+        <source>Add a new empty submodel.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_modellistdialog.ui" line="53"/>
+        <source>Remove the selected entries.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../common/lc_modellistdialog.ui" line="56"/>
-        <source>&lt;p&gt;&lt;b&gt;Delete Submodels&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Remove the selected entries after confirmation. At least one model must remain. The project is changed when you accept this dialog.&lt;/p&gt;</source>
-        <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">&lt;p&gt;&lt;b&gt;Видалити субмоделі&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Видалити вибрані записи після підтвердження. Повинна залишитися принаймні одна модель. Проект змінюється, коли ви приймаєте це діалогове вікно.&lt;/p&gt;</translation>
+        <source>&lt;p&gt;&lt;b&gt;Delete Submodels&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Remove the selected entries after confirmation. At least one entry must remain. Changes take effect when you accept this dialog.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../common/lc_modellistdialog.ui" line="59"/>
@@ -11741,9 +12223,13 @@ Please visit https://www.leocad.org for information on how to download and insta
     </message>
     <message>
         <location filename="../common/lc_modellistdialog.ui" line="102"/>
+        <source>&lt;p&gt;&lt;b&gt;Set Active&lt;/b&gt;&lt;/p&gt;&lt;p&gt;When checked, accepting this dialog makes the current list entry active for editing. When unchecked, the existing active entry is retained if it remains in the list.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>&lt;p&gt;&lt;b&gt;Set Active&lt;/b&gt;&lt;/p&gt;&lt;p&gt;When checked, accepting this dialog makes the current list item the active model for editing. When unchecked, the existing active model is retained if it remains in the project.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">&lt;p&gt;&lt;b&gt;Установити активним&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Якщо позначено, прийняття цього діалогового вікна робить поточний елемент списку активною моделлю для редагування. Якщо цей прапорець знято, наявна активна модель зберігається, якщо вона залишається в проекті.&lt;/p&gt;</translation>
+        <translation type="obsolete">&lt;p&gt;&lt;b&gt;Установити активним&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Якщо позначено, прийняття цього діалогового вікна робить поточний елемент списку активною моделлю для редагування. Якщо цей прапорець знято, наявна активна модель зберігається, якщо вона залишається в проекті.&lt;/p&gt;</translation>
     </message>
     <message>
         <source>Move &amp;Up</source>
@@ -12053,7 +12539,7 @@ Please visit https://www.leocad.org for information on how to download and insta
         <location filename="../common/lc_partpalettedialog.cpp" line="98"/>
         <source>Are you sure you want to delete the palette &apos;%1&apos;?</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Ви впевнені, що бажаєте видалити палітру '%1'?</translation>
+        <translation type="unfinished">Ви впевнені, що бажаєте видалити палітру &apos;%1&apos;?</translation>
     </message>
     <message>
         <location filename="../common/lc_partpalettedialog.cpp" line="99"/>
@@ -12071,10 +12557,10 @@ Please visit https://www.leocad.org for information on how to download and insta
 <context>
     <name>lcPartSelectionListModel</name>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="374"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="430"/>
         <source>Could not load piece &apos;%1&apos;.</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
-        <translation type="unfinished">Не вдалося завантажити деталь '%1'.</translation>
+        <translation type="unfinished">Не вдалося завантажити деталь &apos;%1&apos;.</translation>
     </message>
 </context>
 <context>
@@ -12116,25 +12602,25 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="vanished">Зафіксувати колір попереднього перегляду</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="619"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="675"/>
         <source>Add to Palette</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Додати до палітри</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="630"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="686"/>
         <source>None</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Жодного</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="634"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="690"/>
         <source>Remove from Palette</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Видалити з палітри</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="640"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="696"/>
         <source>Open Submodel</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Відкрийте підмодель</translation>
@@ -12158,15 +12644,15 @@ Please visit https://www.leocad.org for information on how to download and insta
 <context>
     <name>lcPartSelectionWidget</name>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="984"/>
-        <location filename="../common/lc_partselectionwidget.cpp" line="985"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1062"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1063"/>
         <source>Filter Categories</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Категорії фільтрів</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="991"/>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1364"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1069"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1473"/>
         <source>Match Case</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Match Case</translation>
@@ -12181,145 +12667,144 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="obsolete">Опції</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1286"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1365"/>
         <source>Edit Palettes...</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Редагувати палітри...</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1312"/>
         <source>Icons</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Ікони</translation>
+        <translation type="obsolete">Ікони</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1316"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1395"/>
         <source>No Icons</source>
         <translation type="unfinished">Без іконок</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1321"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1400"/>
         <source>Small Icons</source>
         <translation type="unfinished">Малі іконки</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1326"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1405"/>
         <source>Medium Icons</source>
         <translation type="unfinished">Середні іконки</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1331"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1410"/>
         <source>Large Icons</source>
         <translation type="unfinished">Великі іконки</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1336"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1415"/>
         <source>Extra Large Icons</source>
         <translation type="unfinished">Дуже великі іконки</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1351"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1460"/>
         <source>Lock Color</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Колір замка</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1358"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1467"/>
         <source>Filter</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">фільтр</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1360"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1469"/>
         <source>Regular Expression</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Регулярний вираз</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1370"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1479"/>
         <source>Piece ID</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">ID шматка</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1375"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1484"/>
         <source>Piece Description</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Опис твору</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1295"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1374"/>
         <source>Show Piece Names</source>
         <translation type="unfinished">Показувати назви блоків</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="986"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1064"/>
         <source>Filter category names to narrow the category list.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Фільтруйте назви категорій, щоб звузити список категорій.</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1002"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1080"/>
         <source>Piece Categories</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Категорії штук</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1003"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1081"/>
         <source>Choose a category or palette to display its pieces.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Виберіть категорію або палітру, щоб відобразити її частини.</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1020"/>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1021"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1098"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1099"/>
         <source>Filter Pieces</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Шматки фільтра</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1022"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1100"/>
         <source>Filter the displayed pieces using the matching options.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Відфільтруйте відображені деталі за допомогою відповідних параметрів.</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1027"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1105"/>
         <source>Configure piece filtering and list display.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Налаштувати фільтрацію деталей і відображення списку.</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1028"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1106"/>
         <source>Piece List Options</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Параметри списку штук</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1037"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1115"/>
         <source>Available Pieces</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Доступні штуки</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1038"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1116"/>
         <source>Select a piece from the filtered list.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Виберіть деталь із відфільтрованого списку.</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1300"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1379"/>
         <source>Show Decorated Pieces</source>
         <translation type="unfinished">Показувати декоровані блоки</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1304"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1383"/>
         <source>Show Piece Aliases</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Показати псевдоніми фрагментів</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1345"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1454"/>
         <source>List Mode</source>
         <translation type="unfinished">Режим списку</translation>
     </message>
@@ -12328,18 +12813,18 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="obsolete">Зафіксувати колір попереднього перегляду</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1417"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1521"/>
         <source>Favorites</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Вибране</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1550"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1654"/>
         <source>All Pieces</source>
         <translation>Усі блоки</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1556"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1660"/>
         <source>In Use</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">У використанні</translation>
@@ -12349,44 +12834,47 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="vanished">Використані блоки</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1562"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1666"/>
         <source>Submodels</source>
         <translation>Підмоделі</translation>
     </message>
     <message>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1672"/>
         <source>Files</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Insert a model file from the current project's folder.</source>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1674"/>
+        <source>Insert a model file from the current project&apos;s folder.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>&lt;p&gt;&lt;b&gt;Files&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Shows model files in the saved project's folder. Select or drag a file to insert an external reference. The current project is excluded. Save a new project to choose its folder.&lt;/p&gt;</source>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1675"/>
+        <source>&lt;p&gt;&lt;b&gt;Files&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Shows model files in the saved project&apos;s folder. Select or drag a file to insert an external reference. The current project is excluded. Save a new project to choose its folder.&lt;/p&gt;</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1428"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1436"/>
         <source>Choose the shading mode for all piece selection widgets.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1420"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1428"/>
         <source>Use View Shading</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1421"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1429"/>
         <source>Flat</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1422"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1430"/>
         <source>Default Lights</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Типове освітлення</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1383"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1391"/>
         <source>Thumbnails</source>
         <translation type="unfinished"></translation>
     </message>
@@ -12394,133 +12882,139 @@ Please visit https://www.leocad.org for information on how to download and insta
 <context>
     <name>lcPiecesLibrary</name>
     <message>
-        <location filename="../common/lc_library.cpp" line="169"/>
         <source>External project include cycle at &apos;%1&apos;.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Зовнішній проект включає цикл на '%1'.</translation>
+        <translation type="obsolete">Зовнішній проект включає цикл на &apos;%1&apos;.</translation>
     </message>
     <message>
-        <location filename="../common/lc_library.cpp" line="182"/>
         <source>Could not load external project &apos;%1&apos;.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Не вдалося завантажити зовнішній проект '%1'.</translation>
+        <translation type="obsolete">Не вдалося завантажити зовнішній проект &apos;%1&apos;.</translation>
     </message>
     <message>
-        <location filename="../common/lc_library.cpp" line="233"/>
+        <location filename="../common/lc_library.cpp" line="312"/>
         <source>Could not find piece &apos;%1&apos;.</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
-        <translation type="unfinished">Не вдалося знайти деталь '%1'.</translation>
+        <translation type="unfinished">Не вдалося знайти деталь &apos;%1&apos;.</translation>
     </message>
     <message>
-        <location filename="../common/lc_library.cpp" line="270"/>
         <source>Could not find external project &apos;%1&apos;.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Не вдалося знайти зовнішній проект '%1'.</translation>
+        <translation type="obsolete">Не вдалося знайти зовнішній проект &apos;%1&apos;.</translation>
     </message>
     <message>
-        <location filename="../common/lc_library.cpp" line="481"/>
+        <location filename="../common/lc_library.cpp" line="186"/>
+        <source>Circular reference between external model files at &apos;%1&apos;.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_library.cpp" line="349"/>
+        <source>Could not find external model file &apos;%1&apos;.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_library.cpp" line="562"/>
         <source>Could not decode embedded texture &apos;%1&apos;.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Не вдалося декодувати вбудовану текстуру '%1'.</translation>
+        <translation type="unfinished">Не вдалося декодувати вбудовану текстуру &apos;%1&apos;.</translation>
     </message>
     <message>
-        <location filename="../common/lc_library.cpp" line="496"/>
+        <location filename="../common/lc_library.cpp" line="577"/>
         <source>Invalid Base64 data for embedded file &apos;%1&apos;.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Недійсні дані Base64 для вбудованого файлу '%1'.</translation>
+        <translation type="unfinished">Недійсні дані Base64 для вбудованого файлу &apos;%1&apos;.</translation>
     </message>
     <message>
-        <location filename="../common/lc_library.cpp" line="502"/>
+        <location filename="../common/lc_library.cpp" line="583"/>
         <source>Could not read embedded file &apos;%1&apos;.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Не вдалося прочитати вбудований файл '%1'.</translation>
+        <translation type="unfinished">Не вдалося прочитати вбудований файл &apos;%1&apos;.</translation>
     </message>
     <message>
-        <location filename="../common/lc_library.cpp" line="513"/>
+        <location filename="../common/lc_library.cpp" line="594"/>
         <source>Could not open file &apos;%1&apos;.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Не вдалося відкрити файл '%1'.</translation>
+        <translation type="unfinished">Не вдалося відкрити файл &apos;%1&apos;.</translation>
     </message>
     <message>
-        <location filename="../common/lc_library.cpp" line="519"/>
+        <location filename="../common/lc_library.cpp" line="600"/>
         <source>Invalid archive file source.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Недійсне джерело файлу архіву.</translation>
     </message>
     <message>
-        <location filename="../common/lc_library.cpp" line="528"/>
+        <location filename="../common/lc_library.cpp" line="609"/>
         <source>Could not read archive entry %1.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Не вдалося прочитати запис архіву %1.</translation>
     </message>
     <message>
-        <location filename="../common/lc_library.cpp" line="531"/>
+        <location filename="../common/lc_library.cpp" line="612"/>
         <source>Could not read archive file &apos;%1&apos;.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Не вдалося прочитати файл архіву '%1'.</translation>
+        <translation type="unfinished">Не вдалося прочитати файл архіву &apos;%1&apos;.</translation>
     </message>
     <message>
-        <location filename="../common/lc_library.cpp" line="1020"/>
+        <location filename="../common/lc_library.cpp" line="1234"/>
         <source>Initializing</source>
         <translation>Ініціалізація</translation>
     </message>
     <message>
-        <location filename="../common/lc_library.cpp" line="1021"/>
+        <location filename="../common/lc_library.cpp" line="1235"/>
         <source>Loading Pieces Library</source>
         <translation>Завантаження бібліотеки блоків</translation>
     </message>
     <message>
-        <location filename="../common/lc_library.cpp" line="1551"/>
+        <location filename="../common/lc_library.cpp" line="1766"/>
         <source>Could not generate geometry for piece &apos;%1&apos;.</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
-        <translation type="unfinished">Не вдалося створити геометрію деталі '%1'.</translation>
+        <translation type="unfinished">Не вдалося створити геометрію деталі &apos;%1&apos;.</translation>
     </message>
     <message>
-        <location filename="../common/lc_library.cpp" line="1655"/>
-        <location filename="../common/lc_library.cpp" line="1752"/>
-        <location filename="../common/lc_library.cpp" line="2131"/>
-        <location filename="../common/lc_library.cpp" line="2189"/>
-        <location filename="../common/lc_library.cpp" line="2201"/>
+        <location filename="../common/lc_library.cpp" line="1870"/>
+        <location filename="../common/lc_library.cpp" line="1978"/>
+        <location filename="../common/lc_library.cpp" line="2007"/>
+        <location filename="../common/lc_library.cpp" line="2388"/>
         <source>Library loading was canceled.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Завантаження бібліотеки скасовано.</translation>
     </message>
     <message>
-        <location filename="../common/lc_library.cpp" line="1701"/>
+        <location filename="../common/lc_library.cpp" line="1931"/>
         <source>Could not load model geometry &apos;%1&apos;.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Не вдалося завантажити геометрію моделі '%1'.</translation>
+        <translation type="unfinished">Не вдалося завантажити геометрію моделі &apos;%1&apos;.</translation>
     </message>
     <message>
-        <location filename="../common/lc_library.cpp" line="1755"/>
+        <location filename="../common/lc_library.cpp" line="1981"/>
         <source>Could not load piece &apos;%1&apos;.</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
-        <translation type="unfinished">Не вдалося завантажити деталь '%1'.</translation>
+        <translation type="unfinished">Не вдалося завантажити деталь &apos;%1&apos;.</translation>
     </message>
     <message>
-        <location filename="../common/lc_library.cpp" line="1768"/>
+        <location filename="../common/lc_library.cpp" line="1995"/>
         <source>Could not prepare piece &apos;%1&apos; for rendering.</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
-        <translation type="unfinished">Не вдалося підготувати деталь '%1' до візуалізації.</translation>
+        <translation type="unfinished">Не вдалося підготувати деталь &apos;%1&apos; до візуалізації.</translation>
     </message>
     <message>
-        <location filename="../common/lc_library.cpp" line="1846"/>
-        <location filename="../common/lc_library.cpp" line="1884"/>
+        <location filename="../common/lc_library.cpp" line="2097"/>
+        <location filename="../common/lc_library.cpp" line="2141"/>
         <source>Could not open included file &apos;%1&apos;.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Не вдалося відкрити включений файл '%1'.</translation>
+        <translation type="unfinished">Не вдалося відкрити включений файл &apos;%1&apos;.</translation>
     </message>
     <message>
-        <location filename="../common/lc_library.cpp" line="2151"/>
+        <location filename="../common/lc_library.cpp" line="2401"/>
         <source>Primitive include cycle at &apos;%1&apos;.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Примітивний цикл включення в '%1'.</translation>
+        <translation type="unfinished">Примітивний цикл включення в &apos;%1&apos;.</translation>
     </message>
     <message>
-        <location filename="../common/lc_library.cpp" line="2226"/>
+        <location filename="../common/lc_library.cpp" line="2457"/>
         <source>Could not load included file &apos;%1&apos;.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Не вдалося завантажити включений файл '%1'.</translation>
+        <translation type="unfinished">Не вдалося завантажити включений файл &apos;%1&apos;.</translation>
     </message>
 </context>
 <context>
@@ -12796,6 +13290,11 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="unfinished">&amp;LGEO Бібліотека:</translation>
     </message>
     <message>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="409"/>
+        <source>Restore saved model tabs and view layouts when opening a model.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <location filename="../qt/lc_qpreferencesdialog.ui" line="412"/>
         <source>Restore tab layout</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
@@ -12946,7 +13445,7 @@ Please visit https://www.leocad.org for information on how to download and insta
         <location filename="../qt/lc_qpreferencesdialog.ui" line="173"/>
         <source>Default Author Name</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Ім'я автора за замовчуванням</translation>
+        <translation type="unfinished">Ім&apos;я автора за замовчуванням</translation>
     </message>
     <message>
         <location filename="../qt/lc_qpreferencesdialog.ui" line="183"/>
@@ -13062,10 +13561,9 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="unfinished">Виберіть папку бібліотеки LGEO.</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.ui" line="409"/>
         <source>Restore saved model tabs and view layouts when opening a project.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Відновлення збережених вкладок моделі та перегляд макетів під час відкриття проекту.</translation>
+        <translation type="obsolete">Відновлення збережених вкладок моделі та перегляд макетів під час відкриття проекту.</translation>
     </message>
     <message>
         <location filename="../qt/lc_qpreferencesdialog.ui" line="420"/>
@@ -13345,10 +13843,9 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="unfinished">Міжрядковий інтервал сітки</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.ui" line="1077"/>
         <source>Set base-grid line spacing in studs (minimum 1).</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Встановіть відстань між лініями базової сітки в шпильках (мінімум 1).</translation>
+        <translation type="obsolete">Встановіть відстань між лініями базової сітки в шпильках (мінімум 1).</translation>
     </message>
     <message>
         <location filename="../qt/lc_qpreferencesdialog.ui" line="1090"/>
@@ -13613,13 +14110,13 @@ Please visit https://www.leocad.org for information on how to download and insta
         <location filename="../qt/lc_qpreferencesdialog.ui" line="1966"/>
         <source>Selected Object Color</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Колір вибраного об'єкта</translation>
+        <translation type="unfinished">Колір вибраного об&apos;єкта</translation>
     </message>
     <message>
         <location filename="../qt/lc_qpreferencesdialog.ui" line="1979"/>
         <source>Focused Object Color</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Колір сфокусованого об'єкта</translation>
+        <translation type="unfinished">Колір сфокусованого об&apos;єкта</translation>
     </message>
     <message>
         <location filename="../qt/lc_qpreferencesdialog.ui" line="2671"/>
@@ -13741,6 +14238,11 @@ Unsupported video cards use face tint and colored edges.</source>
         <translation type="unfinished">Автоматизація кольору країв</translation>
     </message>
     <message>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1077"/>
+        <source>Set base-grid line spacing in studs (1 to 10000).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <location filename="../qt/lc_qpreferencesdialog.ui" line="1344"/>
         <source>Marquee Fill:</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
@@ -13828,7 +14330,7 @@ Unsupported video cards use face tint and colored edges.</source>
         <location filename="../qt/lc_qpreferencesdialog.ui" line="1853"/>
         <source>Objects</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Об'єкти</translation>
+        <translation type="unfinished">Об&apos;єкти</translation>
     </message>
     <message>
         <location filename="../qt/lc_qpreferencesdialog.ui" line="1859"/>
@@ -14325,56 +14827,55 @@ Unsupported video cards use face tint and colored edges.</source>
         <translation type="unfinished">Чутливість миші:</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="365"/>
         <source>Grid spacing must be greater than 0.</source>
-        <translation>Розмір клітинок сітки має бути більше 0.</translation>
+        <translation type="vanished">Розмір клітинок сітки має бути більше 0.</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="457"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="464"/>
         <source>Select Pieces Library Folder</source>
         <translation>Оберіть теку з бібліотекою блоків</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="465"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="472"/>
         <source>Select Pieces Library Archive</source>
         <translation>Оберіть архів з бібліотекою блоків</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="465"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="472"/>
         <source>Supported Archives (*.zip *.bin);;All Files (*.*)</source>
         <translation>Підтримувані архіви (*.zip *.bin);;Усі файли (*.*)</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="488"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="495"/>
         <source>Select Color Configuration File</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Виберіть Файл конфігурації кольору</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="488"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="495"/>
         <source>Settings Files (*.ldr);;All Files (*.*)</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Файли налаштувань (*.ldr);;Усі файли (*.*)</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="496"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="503"/>
         <source>Select Minifig Settings File</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Виберіть файл налаштувань Minifig</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="496"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="503"/>
         <source>Settings Files (*.ini);;All Files (*.*)</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Файли налаштувань (*.ini);;Усі файли (*.*)</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="505"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="512"/>
         <source>Executable Files (*.exe);;All Files (*.*)</source>
         <translation>Виконувані файли (*.exe);;Усі файли (*.*)</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="507"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="514"/>
         <source>All Files (*.*)</source>
         <translation>Усі файли (*.*)</translation>
     </message>
@@ -14383,221 +14884,221 @@ Unsupported video cards use face tint and colored edges.</source>
         <translation type="vanished">Показати розташування програми POV-Ray</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="518"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="525"/>
         <source>Open LGEO Folder</source>
         <translation>Показати розташування теки LGEO</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="528"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="535"/>
         <source>Reset Colors</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Скинути кольори</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="528"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="535"/>
         <source>Would you like to also reset the interface colors to match the color theme?</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Бажаєте також скинути кольори інтерфейсу відповідно до колірної теми?</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="542"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="549"/>
         <source>Select Background Color</source>
         <translation type="unfinished">Визначте колір фону</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="547"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="554"/>
         <source>Select Gradient Top Color</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Виберіть колір верхнього градієнта</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="552"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="559"/>
         <source>Select Gradient Bottom Color</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Виберіть колір нижнього градієнта</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="557"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="564"/>
         <source>Select Text Color</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Виберіть Колір тексту</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="562"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="569"/>
         <source>Select Text Halo Color</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Виберіть «Колір ореола тексту».</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="568"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="575"/>
         <source>Select Marquee Border Color</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Виберіть колір межі рамки</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="573"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="580"/>
         <source>Select Marquee Fill Color</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Виберіть колір заливки рамки</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="579"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="586"/>
         <source>Select Overlay Color</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Виберіть «Колір накладання».</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="584"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="591"/>
         <source>Select Active View Color</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Виберіть Колір Active View</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="589"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="596"/>
         <source>Select Inactive View Color</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Виберіть колір неактивного перегляду</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="594"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="601"/>
         <source>Select Fade Color</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Виберіть Fade Color</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="600"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="607"/>
         <source>Select Highlight Color</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Виберіть Колір виділення</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="606"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="613"/>
         <source>Select Grid Stud Color</source>
         <translation>Визначте колір контурів шипів сітки</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="612"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="619"/>
         <source>Select Grid Line Color</source>
         <translation>Визначте колір ліній сітки</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="617"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="624"/>
         <source>Select View Sphere Color</source>
         <translation>Визначте колір сфери візуалізації</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="622"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="629"/>
         <source>Select View Sphere Text Color</source>
         <translation>Визначте колір тексту сфери візуалізації</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="627"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="634"/>
         <source>Select View Sphere Highlight Color</source>
         <translation>Визначте колір підсвічування сфери візуалізації</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="632"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="639"/>
         <source>Select Object Selected Color</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Виберіть колір вибраного об’єкта</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="637"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="644"/>
         <source>Select Object Focused Color</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Виберіть «Колір фокусування на об’єкті».</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="642"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="649"/>
         <source>Select Camera Color</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Виберіть Колір камери</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="647"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="654"/>
         <source>Select Light Color</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Виберіть Світлий колір</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="652"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="659"/>
         <source>Select Control Point Color</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Виберіть Колір контрольної точки</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="658"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="665"/>
         <source>Select Control Point Focused Color</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Виберіть «Колір фокусування контрольної точки».</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="788"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="795"/>
         <source>Unassigned</source>
         <translation>Не встановлено</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="927"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="934"/>
         <source>Are you sure you want to delete the category &apos;%1&apos;?</source>
         <translation>Ви впевнені що хочете видалити категорію &apos;%1&apos;?</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="928"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="935"/>
         <source>Delete Category</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">Видалити категорію</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="940"/>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="948"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="947"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="955"/>
         <source>Import Categories</source>
         <translation>Імпортувати категорії</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="940"/>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="959"/>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1234"/>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1254"/>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1426"/>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1447"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="947"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="966"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1241"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1261"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1433"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1454"/>
         <source>Text Files (*.txt);;All Files (*.*)</source>
         <translation>Текстові файли (*.txt);;Усі файли (*.*)</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="948"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="955"/>
         <source>Error loading categories file.</source>
         <translation>Помилка завантаження файла категорій.</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="959"/>
         <location filename="../qt/lc_qpreferencesdialog.cpp" line="966"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="973"/>
         <source>Export Categories</source>
         <translation>Експортувати категорії</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="966"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="973"/>
         <source>Error saving categories file.</source>
         <translation>Помилка збереження файла категорій.</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="973"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="980"/>
         <source>Are you sure you want to load the default categories?</source>
         <translation>Ви впевнені що хочете встановити типові категорії?</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="973"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="980"/>
         <source>Reset Categories</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">Скинути категорії</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1179"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1186"/>
         <source>The shortcut &apos;%1&apos; is already assigned to &apos;%2&apos;. Do you want to replace it?</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Комбінація клавіш '%1' вже призначена для '%2'. Ви хочете його замінити?</translation>
+        <translation type="unfinished">Комбінація клавіш &apos;%1&apos; вже призначена для &apos;%2&apos;. Ви хочете його замінити?</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1458"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1465"/>
         <source>Reset Mouse Shortcuts</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">Скинути сполучення кнопок миші</translation>
@@ -14607,7 +15108,7 @@ Unsupported video cards use face tint and colored edges.</source>
         <translation type="vanished">Імпортувати комбінації клавіш</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1242"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1249"/>
         <source>Error loading keyboard shortcuts file.</source>
         <translation>Помилка завантаження файла комбінацій клавіш.</translation>
     </message>
@@ -14616,45 +15117,45 @@ Unsupported video cards use face tint and colored edges.</source>
         <translation type="vanished">Експортувати комбінації клавіш</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1261"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1268"/>
         <source>Error saving keyboard shortcuts file.</source>
         <translation>Помилка збереження файла комбінацій клавіш.</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1268"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1275"/>
         <source>Are you sure you want to load the default keyboard shortcuts?</source>
         <translation>Ви впевнені що хочете встановити типові комбінації клавіш клавіатури?</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1295"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1302"/>
         <source>Left Button</source>
         <translation>Клавіша вліво</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1299"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1306"/>
         <source>Middle Button</source>
         <translation>Середня клавіша миші</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1303"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1310"/>
         <source>Right Button</source>
         <translation>Кнопка вправо</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1181"/>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1370"/>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1379"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1188"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1377"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1386"/>
         <source>Override Shortcut</source>
         <translation>Перезаписати комбінації клавіш</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="250"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="254"/>
         <source>Default Lights is unavailable. Flat shading is used instead.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Світло за замовчуванням недоступне. Замість цього використовується плоске затінення.</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="263"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="267"/>
         <source>View sphere rendering is unavailable.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Візуалізація сфери перегляду недоступна.</translation>
@@ -14665,76 +15166,81 @@ Unsupported video cards use face tint and colored edges.</source>
         <translation type="obsolete">Візуалізація контуру недоступна. Буде використано відтінок обличчя та кольорові краї.</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="510"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="517"/>
         <source>Select POV-Ray Executable</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Виберіть POV-Ray Виконуваний файл</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1242"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1249"/>
         <source>Import Keyboard Shortcuts</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">Імпортувати сполучення клавіш</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1261"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1268"/>
         <source>Export Keyboard Shortcuts</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">Експортувати сполучення клавіш</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1268"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1275"/>
         <source>Reset Keyboard Shortcuts</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">Скинути сполучення клавіш</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1370"/>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1379"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1377"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1386"/>
         <source>This shortcut is already assigned to &apos;%1&apos;. Do you want to replace it?</source>
         <oldsource>This shortcut is already assigned to &apos;%1&apos;, do you want to replace it?</oldsource>
         <translation type="unfinished">Ця комбінаця клавіш вже використовується для &apos;%1&apos;. Ви хочете замінити її?</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1234"/>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1426"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1241"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1433"/>
         <source>Import Shortcuts</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Імпорт ярликів</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1434"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1441"/>
         <source>Error loading mouse shortcuts file.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Помилка завантаження файлу ярликів миші.</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1254"/>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1447"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1261"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1454"/>
         <source>Export Shortcuts</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Експорт ярликів</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1434"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="370"/>
+        <source>Grid spacing must be between 1 and %1 studs.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1441"/>
         <source>Import Mouse Shortcuts</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">Імпортувати сполучення кнопок миші</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1453"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1460"/>
         <source>Error saving mouse shortcuts file.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Помилка збереження файлу ярликів миші.</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1453"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1460"/>
         <source>Export Mouse Shortcuts</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">Експортувати сполучення кнопок миші</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1458"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1465"/>
         <source>Are you sure you want to load the default mouse shortcuts?</source>
         <translation>Ви впевнені що хочете встановити типові комбінації клавіш миші?</translation>
     </message>
@@ -14761,7 +15267,7 @@ Unsupported video cards use face tint and colored edges.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="284"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="287"/>
         <source>Outline rendering is unavailable, so Tint and Edges is used while your saved highlight style is kept.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -14861,10 +15367,14 @@ Unsupported video cards use face tint and colored edges.</source>
         <translation>Властивості</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpropertiesdialog.ui" line="27"/>
         <source>&lt;p&gt;&lt;b&gt;Model Summary&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Author, description, and comments are stored with this model when the project is saved. Measurements show its overall size.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">&lt;p&gt;&lt;b&gt;Підсумок моделі&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Автор, опис і коментарі зберігаються в цій моделі під час збереження проекту. Заміри показують його загальний розмір.&lt;/p&gt;</translation>
+        <translation type="obsolete">&lt;p&gt;&lt;b&gt;Підсумок моделі&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Автор, опис і коментарі зберігаються в цій моделі під час збереження проекту. Заміри показують його загальний розмір.&lt;/p&gt;</translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpropertiesdialog.ui" line="27"/>
+        <source>&lt;p&gt;&lt;b&gt;Model Summary&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Author, description, and comments are stored in the model file when you save it. Measurements show its overall size.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../qt/lc_qpropertiesdialog.ui" line="36"/>
@@ -14984,12 +15494,12 @@ Unsupported video cards use face tint and colored edges.</source>
         <translation>Використані блоки</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpropertiesdialog.cpp" line="241"/>
+        <location filename="../qt/lc_qpropertiesdialog.cpp" line="255"/>
         <source>%1 Properties</source>
         <translation>Властивості %1</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpropertiesdialog.cpp" line="248"/>
+        <location filename="../qt/lc_qpropertiesdialog.cpp" line="262"/>
         <source>%1 x %2 x %3 cm
 %4 x %5 x %6 inches
 %7 x %8 x %9 LDU</source>
@@ -14999,13 +15509,13 @@ Unsupported video cards use face tint and colored edges.</source>
 %7 x %8 x %9 LDU</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpropertiesdialog.cpp" line="267"/>
+        <location filename="../qt/lc_qpropertiesdialog.cpp" line="281"/>
         <source>Piece</source>
         <translation>Блок</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpropertiesdialog.cpp" line="278"/>
-        <location filename="../qt/lc_qpropertiesdialog.cpp" line="315"/>
+        <location filename="../qt/lc_qpropertiesdialog.cpp" line="292"/>
+        <location filename="../qt/lc_qpropertiesdialog.cpp" line="329"/>
         <source>Total</source>
         <translation>Усього</translation>
     </message>
@@ -15057,450 +15567,474 @@ Unsupported video cards use face tint and colored edges.</source>
         <translation type="unfinished">Розгорніть або згорніть властивості %1.</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="173"/>
         <source>Toggle Key Frame</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Перемкнути ключовий кадр</translation>
+        <translation type="obsolete">Перемкнути ключовий кадр</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="657"/>
-        <location filename="../common/lc_propertieswidget.cpp" line="790"/>
-        <location filename="../common/lc_propertieswidget.cpp" line="850"/>
-        <location filename="../common/lc_propertieswidget.cpp" line="855"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="173"/>
+        <source>Toggle Keyframe</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_propertieswidget.cpp" line="674"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="807"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="867"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="872"/>
         <source>Multiple Values</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Кілька значень</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="958"/>
-        <location filename="../common/lc_propertieswidget.cpp" line="1054"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="975"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1071"/>
         <source> Multiple Colors</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished"> Кілька кольорів</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1098"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1115"/>
         <source>Multiple Pieces</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Кілька штук</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1170"/>
-        <location filename="../common/lc_propertieswidget.cpp" line="1172"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1187"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1189"/>
         <source>Piece</source>
         <translatorcomment>Draft reused from an existing translation of this source text; requires review in this context.</translatorcomment>
         <translation type="unfinished">Блок</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1172"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1189"/>
         <source>Piece ID</source>
         <oldsource>Piece Id</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Ідентифікатор шматка</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1173"/>
-        <location filename="../common/lc_propertieswidget.cpp" line="1222"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1190"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1239"/>
         <source>Color</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Колір</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1173"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1190"/>
         <source>Piece color</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Колір шматка</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1177"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1194"/>
         <source>Show</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Показати</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1177"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1194"/>
         <source>Step when piece is added to the model</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Крок, коли деталь додається до моделі</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1178"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1195"/>
         <source>Hide</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Сховати</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1178"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1195"/>
         <source>Step when piece is hidden</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Крок, коли деталь прихована</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1182"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1199"/>
         <source>Camera</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Камера</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1184"/>
-        <location filename="../common/lc_propertieswidget.cpp" line="1217"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1201"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1234"/>
         <source>Name</source>
         <translatorcomment>Draft reused from an existing translation of this source text; requires review in this context.</translatorcomment>
         <translation type="unfinished">Назва</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1184"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1201"/>
         <source>Camera name</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Назва камери</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1185"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1202"/>
         <source>Projection</source>
         <translatorcomment>Draft reused from an existing translation of this source text; requires review in this context.</translatorcomment>
         <translation type="unfinished">Проекція</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1185"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1202"/>
         <source>Camera projection</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Камера проекції</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1189"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1206"/>
         <source>FOV</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">Поле зору</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1189"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1206"/>
         <source>Field of view in degrees</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Поле зору в градусах</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1190"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1207"/>
         <source>Near</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">Ближня площина</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1190"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1207"/>
         <source>Near clipping distance</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Близька відрізна відстань</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1191"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1208"/>
         <source>Far</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">Дальня площина</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1191"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1208"/>
         <source>Far clipping distance</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Далека відсікання</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1195"/>
-        <location filename="../common/lc_propertieswidget.cpp" line="1254"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1212"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1271"/>
         <source>Transform</source>
         <translatorcomment>Draft reused from an existing translation of this source text; requires review in this context.</translatorcomment>
         <translation type="unfinished">Трансформувати</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1197"/>
-        <location filename="../common/lc_propertieswidget.cpp" line="1256"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1214"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1273"/>
         <source>Position X</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Позиція X</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1197"/>
-        <location filename="../common/lc_propertieswidget.cpp" line="1198"/>
-        <location filename="../common/lc_propertieswidget.cpp" line="1199"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1214"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1215"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1216"/>
         <source>Camera position</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Положення камери</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1198"/>
-        <location filename="../common/lc_propertieswidget.cpp" line="1204"/>
-        <location filename="../common/lc_propertieswidget.cpp" line="1210"/>
-        <location filename="../common/lc_propertieswidget.cpp" line="1231"/>
-        <location filename="../common/lc_propertieswidget.cpp" line="1250"/>
-        <location filename="../common/lc_propertieswidget.cpp" line="1257"/>
-        <location filename="../common/lc_propertieswidget.cpp" line="1263"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1215"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1221"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1227"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1248"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1267"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1274"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1280"/>
         <source>Y</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Y</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1199"/>
-        <location filename="../common/lc_propertieswidget.cpp" line="1205"/>
-        <location filename="../common/lc_propertieswidget.cpp" line="1211"/>
-        <location filename="../common/lc_propertieswidget.cpp" line="1258"/>
-        <location filename="../common/lc_propertieswidget.cpp" line="1264"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1216"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1222"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1228"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1275"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1281"/>
         <source>Z</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Z</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1203"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1220"/>
         <source>Target X</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Ціль X</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1203"/>
-        <location filename="../common/lc_propertieswidget.cpp" line="1204"/>
-        <location filename="../common/lc_propertieswidget.cpp" line="1205"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1220"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1221"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1222"/>
         <source>Camera target position</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Цільове положення камери</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1209"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1226"/>
         <source>Up X</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Вгору X</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1209"/>
-        <location filename="../common/lc_propertieswidget.cpp" line="1210"/>
-        <location filename="../common/lc_propertieswidget.cpp" line="1211"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1226"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1227"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1228"/>
         <source>Camera up direction</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">Вектор «вгору» камери</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1215"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1232"/>
         <source>Light</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">світло</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1217"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1234"/>
         <source>Light name</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Світле ім'я</translation>
+        <translation type="unfinished">Світле ім&apos;я</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1218"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1235"/>
         <source>Type</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Тип</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1218"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1235"/>
         <source>Light type</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Легкий тип</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1222"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1239"/>
         <source>Light color</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Світлий колір</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1223"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1240"/>
         <source>Cast Shadow</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Cast Shadow</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1223"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1240"/>
         <source>Cast a shadow from this light</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Відкиньте тінь від цього світла</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1227"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1244"/>
         <source>Cone Angle</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Кут конуса</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1227"/>
-        <source>Angle in degrees of the spot light&apos;s beam</source>
-        <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Кут в градусах променя прожектора</translation>
+        <location filename="../common/lc_propertieswidget.cpp" line="1244"/>
+        <source>Angle in degrees of the spotlight&apos;s beam</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1228"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1245"/>
+        <source>Angle in degrees over which the intensity of the spotlight falls off to zero</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_propertieswidget.cpp" line="1265"/>
+        <source>Additional exponential spotlight edge softening</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_propertieswidget.cpp" line="1266"/>
+        <source>Number of point sources along the X axis (1 to 64).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_propertieswidget.cpp" line="1267"/>
+        <source>Number of point sources along the Y axis (1 to 64).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Angle in degrees of the spot light&apos;s beam</source>
+        <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
+        <translation type="obsolete">Кут в градусах променя прожектора</translation>
+    </message>
+    <message>
+        <location filename="../common/lc_propertieswidget.cpp" line="1245"/>
         <source>Penumbra Angle</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Кут півтіні</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1228"/>
         <source>Angle in degrees over which the intensity of the spot light falls off to zero</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Кут у градусах, при якому інтенсивність прожектора спадає до нуля</translation>
+        <translation type="obsolete">Кут у градусах, при якому інтенсивність прожектора спадає до нуля</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1229"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1246"/>
         <source>Area Shape</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Форма області</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1229"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1246"/>
         <source>The shape of the area light</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Форма ділянки світла</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1230"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1247"/>
         <source>Size X</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Розмір X</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1230"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1247"/>
         <source>The width of the area light</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Ширина ділянки світла</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1231"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1248"/>
         <source>The height of the area light</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Висота ділянки світла</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1235"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1252"/>
         <source>Blender Settings</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Blender Налаштування</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1237"/>
-        <location filename="../common/lc_propertieswidget.cpp" line="1245"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1254"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1262"/>
         <source>Power</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">потужність</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1237"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1254"/>
         <source>Power of the light in watts</source>
         <oldsource>Power of the light in Watts</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Потужність світла у Ватах</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1238"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1255"/>
         <source>Radius</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Радіус</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1238"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1255"/>
         <source>Shadow soft size</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Тінь м'який розмір</translation>
+        <translation type="unfinished">Тінь м&apos;який розмір</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1239"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1256"/>
         <source>Angle</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Кут</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1239"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1256"/>
         <source>Angular diameter of the light</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Кутовий діаметр світла</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1243"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1260"/>
         <source>POV-Ray Settings</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">POV-Ray Налаштування</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1245"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1262"/>
         <source>Power of the light (multiplicative factor)</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Потужність світла (множник)</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1246"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1263"/>
         <source>Fade Distance</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Відстань зникнення</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1246"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1263"/>
         <source>The distance at which the full light intensity arrives</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Відстань, на яку надходить повна інтенсивність світла</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1247"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1264"/>
         <source>Fade Power</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Fade Power</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1247"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1264"/>
         <source>Light falloff rate</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Швидкість легкого падіння</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1248"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1265"/>
         <source>Tightness</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Герметичність</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1248"/>
         <source>Additional exponential spot light edge softening</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Додаткове експоненціальне пом’якшення країв точкового світла</translation>
+        <translation type="obsolete">Додаткове експоненціальне пом’якшення країв точкового світла</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1249"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1266"/>
         <source>Grid X</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Сітка X</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1249"/>
         <source>Number of point sources along the X axis</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Кількість точкових джерел по осі X</translation>
+        <translation type="obsolete">Кількість точкових джерел по осі X</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1250"/>
         <source>Number of point sources along the Y axis</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Кількість точкових джерел вздовж осі Y</translation>
+        <translation type="obsolete">Кількість точкових джерел вздовж осі Y</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1256"/>
-        <location filename="../common/lc_propertieswidget.cpp" line="1257"/>
-        <location filename="../common/lc_propertieswidget.cpp" line="1258"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1273"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1274"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1275"/>
         <source>Position of the object</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Положення об'єкта</translation>
+        <translation type="unfinished">Положення об&apos;єкта</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1262"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1279"/>
         <source>Rotation X</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Обертання X</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1262"/>
-        <location filename="../common/lc_propertieswidget.cpp" line="1263"/>
-        <location filename="../common/lc_propertieswidget.cpp" line="1264"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1279"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1280"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1281"/>
         <source>Rotation of the object in degrees</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Поворот об'єкта в градусах</translation>
+        <translation type="unfinished">Поворот об&apos;єкта в градусах</translation>
     </message>
 </context>
 <context>
@@ -15724,7 +16258,7 @@ Unsupported video cards use face tint and colored edges.</source>
     </message>
     <message>
         <location filename="../qt/lc_renderdialog.cpp" line="101"/>
-        <location filename="../qt/lc_renderdialog.cpp" line="899"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="924"/>
         <source>Blender not configured. Use Settings to configure.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Blender не налаштовано. Використовуйте параметри для налаштування.</translation>
@@ -15762,16 +16296,14 @@ Unsupported video cards use face tint and colored edges.</source>
         <translation type="obsolete">Помилка візуалізації</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="81"/>
         <source>&lt;p&gt;&lt;b&gt;POV-Ray Image Render&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Render the current model step using POV-Ray. Choose an output image, then use Settings to set its dimensions and quality. Select Render to start.&lt;/p&gt;&lt;p&gt;The preview is scaled to fit the dialog. View Log shows diagnostic output when available.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">&lt;p&gt;&lt;b&gt;Візуалізація зображення POV-Ray&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Відтворіть поточний крок моделі за допомогою POV-Ray. Виберіть вихідне зображення, а потім скористайтеся налаштуваннями, щоб установити його розміри та якість. Виберіть Render, щоб почати.&lt;/p&gt;&lt;p&gt;Попередній перегляд масштабується відповідно до діалогового вікна. Переглянути журнал показує результати діагностики, якщо вони доступні.&lt;/p&gt;</translation>
+        <translation type="obsolete">&lt;p&gt;&lt;b&gt;Візуалізація зображення POV-Ray&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Відтворіть поточний крок моделі за допомогою POV-Ray. Виберіть вихідне зображення, а потім скористайтеся налаштуваннями, щоб установити його розміри та якість. Виберіть Render, щоб почати.&lt;/p&gt;&lt;p&gt;Попередній перегляд масштабується відповідно до діалогового вікна. Переглянути журнал показує результати діагностики, якщо вони доступні.&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="82"/>
         <source>Render the current model step with POV-Ray.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Відтворіть поточний крок моделі за допомогою POV-Ray.</translation>
+        <translation type="obsolete">Відтворіть поточний крок моделі за допомогою POV-Ray.</translation>
     </message>
     <message>
         <location filename="../qt/lc_renderdialog.cpp" line="83"/>
@@ -15786,10 +16318,9 @@ Unsupported video cards use face tint and colored edges.</source>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;Налаштування POV-Ray&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Виберіть ширину й висоту зображення в пікселях, а також якість візуалізації. Вища роздільна здатність і якість можуть збільшити час візуалізації.&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="89"/>
         <source>&lt;p&gt;&lt;b&gt;Blender Image Render&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Render the current model step with the Blender LDraw add-on. Configure Blender and its add-on through Settings, choose an output image, then select Render.&lt;/p&gt;&lt;p&gt;The preview is scaled to fit the dialog. View Log shows diagnostic output when available.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">&lt;p&gt;&lt;b&gt;Візуалізація зображень у Blender&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Візуалізуйте поточний крок моделі за допомогою додатка Blender LDraw. Налаштуйте Blender та його надбудову за допомогою параметрів, виберіть вихідне зображення, а потім виберіть «Відобразити».&lt;/p&gt;&lt;p&gt;Попередній перегляд масштабується відповідно до діалогового вікна. Переглянути журнал показує результати діагностики, якщо вони доступні.&lt;/p&gt;</translation>
+        <translation type="obsolete">&lt;p&gt;&lt;b&gt;Візуалізація зображень у Blender&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Візуалізуйте поточний крок моделі за допомогою додатка Blender LDraw. Налаштуйте Blender та його надбудову за допомогою параметрів, виберіть вихідне зображення, а потім виберіть «Відобразити».&lt;/p&gt;&lt;p&gt;Попередній перегляд масштабується відповідно до діалогового вікна. Переглянути журнал показує результати діагностики, якщо вони доступні.&lt;/p&gt;</translation>
     </message>
     <message>
         <location filename="../qt/lc_renderdialog.cpp" line="90"/>
@@ -15798,10 +16329,9 @@ Unsupported video cards use face tint and colored edges.</source>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;Параметри Blender&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Налаштуйте виконуваний файл Blender, модулі імпорту LDraw, шляхи бібліотеки та параметри візуалізації. Перед рендерингом або відкриттям моделі потрібно налаштувати Blender і модуль імпорту.&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="101"/>
         <source>Render the current model step with Blender.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Відтворіть поточний крок моделі за допомогою Blender.</translation>
+        <translation type="obsolete">Відтворіть поточний крок моделі за допомогою Blender.</translation>
     </message>
     <message>
         <location filename="../qt/lc_renderdialog.cpp" line="104"/>
@@ -15816,203 +16346,222 @@ Unsupported video cards use face tint and colored edges.</source>
         <translation type="unfinished">Налаштуйте Blender і його параметри імпорту LDraw.</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="111"/>
         <source>&lt;p&gt;&lt;b&gt;Open in Blender&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Export the current model step and open it in Blender for editing. Use Settings to configure Blender and its LDraw import add-on, then select Open in Blender.&lt;/p&gt;&lt;p&gt;This mode does not save a rendered image.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">&lt;p&gt;&lt;b&gt;Відкрити в Blender&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Експортуйте поточний крок моделі та відкрийте його в Blender для редагування. Скористайтеся налаштуваннями, щоб налаштувати Blender і його надбудову для імпорту LDraw, а потім виберіть «Відкрити в Blender».&lt;/p&gt;&lt;p&gt;Цей режим не зберігає відтворене зображення.&lt;/p&gt;</translation>
+        <translation type="obsolete">&lt;p&gt;&lt;b&gt;Відкрити в Blender&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Експортуйте поточний крок моделі та відкрийте його в Blender для редагування. Скористайтеся налаштуваннями, щоб налаштувати Blender і його надбудову для імпорту LDraw, а потім виберіть «Відкрити в Blender».&lt;/p&gt;&lt;p&gt;Цей режим не зберігає відтворене зображення.&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="112"/>
         <source>&lt;p&gt;&lt;b&gt;Open in Blender&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Import the current model step into Blender for editing. Configure Blender and its LDraw import add-on through Settings if this action is unavailable.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">&lt;p&gt;&lt;b&gt;Відкрити в Blender&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Імпортуйте поточний крок моделі в Blender для редагування. Якщо ця дія недоступна, налаштуйте Blender та його надбудову для імпорту LDraw у налаштуваннях.&lt;/p&gt;</translation>
+        <translation type="obsolete">&lt;p&gt;&lt;b&gt;Відкрити в Blender&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Імпортуйте поточний крок моделі в Blender для редагування. Якщо ця дія недоступна, налаштуйте Blender та його надбудову для імпорту LDraw у налаштуваннях.&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="115"/>
         <source>Import the current model step and open it in Blender.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Імпортуйте поточний крок моделі та відкрийте його в Blender.</translation>
+        <translation type="obsolete">Імпортуйте поточний крок моделі та відкрийте його в Blender.</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="375"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="371"/>
         <source>Saving Blender Model</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Збереження моделі Blender</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="467"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="466"/>
         <source>Cannot write Blender render script file &apos;%1&apos;:
 %2.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Неможливо записати файл сценарію візуалізації Blender '%1':
+        <translation type="unfinished">Неможливо записати файл сценарію візуалізації Blender &apos;%1&apos;:
 %2.</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="530"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="529"/>
         <source>errors%1</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">помилки%1</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="530"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="529"/>
         <source> and warnings</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished"> і попередження</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="530"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="529"/>
         <source>warnings</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">попередження</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="531"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="530"/>
         <source>Open in Blender Output</source>
         <oldsource>Open in Blender output</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Відкрити у вихідних даних Blender</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="532"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="531"/>
         <source>Open in Blender encountered %1. See Show Details...</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Відкрити в Blender виявлено %1. Див. Показати деталі...</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="561"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="560"/>
         <source>Error starting Blender render process.</source>
         <oldsource>Error starting Blender render process</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Помилка запуску процесу візуалізації Blender</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="621"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="620"/>
         <source>Failed to open log file: &apos;%1&apos;:
 %2</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Не вдалося відкрити файл журналу: '%1':
+        <translation type="unfinished">Не вдалося відкрити файл журналу: &apos;%1&apos;:
 %2</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="775"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="774"/>
         <source>An error occurred while rendering.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Під час візуалізації сталася помилка.</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="820"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="819"/>
         <source>Render failed.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Помилка візуалізації.</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="839"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="838"/>
         <source>POV-Ray Settings</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">POV-Ray Налаштування</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="840"/>
         <source>&lt;p&gt;&lt;b&gt;POV-Ray Settings&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Set the output image dimensions and rendering quality. Width and height are in pixels, with a minimum of 16. Larger images and higher quality can take longer to render.&lt;/p&gt;&lt;p&gt;Choose OK to save these settings for subsequent renders, or Cancel to keep the previous settings. This dialog does not start rendering.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">&lt;p&gt;&lt;b&gt;Налаштування POV-Ray&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Установіть розміри вихідного зображення та якість візуалізації. Ширина та висота вказуються в пікселях, принаймні 16. Відтворення більших зображень і вищої якості може тривати довше.&lt;/p&gt;&lt;p&gt;Виберіть «ОК», щоб зберегти ці налаштування для наступних відображень, або «Скасувати», щоб зберегти попередні налаштування. Це діалогове вікно не починає відтворюватися.&lt;/p&gt;</translation>
+        <translation type="obsolete">&lt;p&gt;&lt;b&gt;Налаштування POV-Ray&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Установіть розміри вихідного зображення та якість візуалізації. Ширина та висота вказуються в пікселях, принаймні 16. Відтворення більших зображень і вищої якості може тривати довше.&lt;/p&gt;&lt;p&gt;Виберіть «ОК», щоб зберегти ці налаштування для наступних відображень, або «Скасувати», щоб зберегти попередні налаштування. Це діалогове вікно не починає відтворюватися.&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="845"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="844"/>
         <source>Width:</source>
         <translation>Ширина:</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="849"/>
         <source>Set the rendered image width in pixels (minimum 16).</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Встановіть ширину візуалізованого зображення в пікселях (мінімум 16).</translation>
+        <translation type="obsolete">Встановіть ширину візуалізованого зображення в пікселях (мінімум 16).</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="852"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="851"/>
         <source>Height:</source>
         <translation>Висота:</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="856"/>
         <source>Set the rendered image height in pixels (minimum 16).</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Встановіть висоту візуалізованого зображення в пікселях (мінімум 16).</translation>
+        <translation type="obsolete">Встановіть висоту візуалізованого зображення в пікселях (мінімум 16).</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="859"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="839"/>
+        <source>&lt;p&gt;&lt;b&gt;POV-Ray Settings&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Set the output image dimensions and rendering quality. Width and height are in pixels, from 1 to 32768. Larger images and higher quality can take longer to render.&lt;/p&gt;&lt;p&gt;Choose OK to save these settings for subsequent renders, or Cancel to keep the previous settings. This dialog does not start rendering.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_renderdialog.cpp" line="848"/>
+        <source>Set the rendered image width in pixels (1 to 32768).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_renderdialog.cpp" line="855"/>
+        <source>Set the rendered image height in pixels (1 to 32768).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_renderdialog.cpp" line="858"/>
         <source>Quality:</source>
         <translation>Якість:</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="861"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="860"/>
         <source>High</source>
         <translation>Висока</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="861"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="860"/>
         <source>Medium</source>
         <translation>Середня</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="861"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="860"/>
         <source>Low</source>
         <translation>Низька</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="863"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="862"/>
         <source>Choose the rendering quality; higher quality can take longer.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Виберіть якість візуалізації; висока якість може зайняти більше часу.</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="864"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="863"/>
         <source>&lt;p&gt;&lt;b&gt;Rendering Quality&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Low uses POV-Ray&apos;s default quality without additional antialiasing options. Medium uses quality level 5 with antialiasing. High uses quality level 11 with additional antialiasing settings.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;Якість візуалізації&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Низька використовує стандартну якість POV-Ray без додаткових параметрів згладжування. Середній використовує рівень якості 5 із згладжуванням. Високий використовує рівень якості 11 із додатковими налаштуваннями згладжування.&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="913"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="891"/>
+        <source>Please enter a width between 1 and %1 pixels.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_renderdialog.cpp" line="898"/>
+        <source>Please enter a height between 1 and %1 pixels.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_renderdialog.cpp" line="938"/>
         <source>POV-Ray standard error file not found: &apos;%1&apos;.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">POV-Ray Стандартний файл помилки не знайдено: '%1'.</translation>
+        <translation type="unfinished">POV-Ray Стандартний файл помилки не знайдено: &apos;%1&apos;.</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="918"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="943"/>
         <source>Blender standard output file not found: &apos;%1&apos;.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Blender стандартний вихідний файл не знайдено: '%1'.</translation>
+        <translation type="unfinished">Blender стандартний вихідний файл не знайдено: &apos;%1&apos;.</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="923"/>
-        <location filename="../qt/lc_renderdialog.cpp" line="931"/>
-        <location filename="../qt/lc_renderdialog.cpp" line="940"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="948"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="956"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="965"/>
         <source>Render Log</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Журнал візуалізації</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="931"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="956"/>
         <source>Error opening log file &apos;%1&apos;:
 %2.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Помилка відкриття файлу журналу '%1':
+        <translation type="unfinished">Помилка відкриття файлу журналу &apos;%1&apos;:
 %2.</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="941"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="966"/>
         <source>&lt;p&gt;&lt;b&gt;Render Log&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Read the renderer output to investigate warnings or a failed render. Select text and copy it with the standard keyboard shortcut when reporting a problem. Close returns to the Render dialog.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;Журнал візуалізації&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Прочитайте вихідні дані рендерера, щоб дослідити попередження або невдалу рендеринг. Виділіть текст і скопіюйте його за допомогою стандартної комбінації клавіш під час повідомлення про проблему. Close повертає до діалогового вікна Render.&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="948"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="973"/>
         <source>Renderer Output</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Вихід рендерера</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="949"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="974"/>
         <source>Read and copy renderer output and diagnostic messages.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Читання та копіювання вихідних даних рендерера та діагностичних повідомлень.</translation>
@@ -16094,8 +16643,8 @@ Unsupported video cards use face tint and colored edges.</source>
         <translation>Ви впевнені що хочете скасувати поточне вимальовування?</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="355"/>
-        <location filename="../qt/lc_renderdialog.cpp" line="555"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="351"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="554"/>
         <source>Cancel</source>
         <translation>Скасувати</translation>
     </message>
@@ -16104,7 +16653,7 @@ Unsupported video cards use face tint and colored edges.</source>
         <translation type="vanished">Помилка</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="362"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="358"/>
         <source>Error starting POV-Ray.</source>
         <translation>Помилка запуску POV-Ray.</translation>
     </message>
@@ -16113,56 +16662,56 @@ Unsupported video cards use face tint and colored edges.</source>
         <translation type="vanished">Виявлено помилку під час вимальовування. Перевірте деталі або спробуйте заново.</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="798"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="797"/>
         <source>Error writing to file &apos;%1&apos;:
 %2</source>
         <translation>Помилка запису у файл &apos;%1&apos;:
 %2</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="827"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="826"/>
         <source>Select Output File</source>
         <translation>Обрати вихідну теку</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="827"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="826"/>
         <source>Supported Image Files (*.bmp *.png *.jpg);;BMP Files (*.bmp);;PNG Files (*.png);;JPEG Files (*.jpg);;All Files (*.*)</source>
         <translation>Усі файли зображень (*.bmp *.png *.jpg);;BMP файли (*.bmp);;PNG файли (*.png);;JPEG файли (*.jpg);;Усі файли (*.*)</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="89" />
+        <location filename="../qt/lc_renderdialog.cpp" line="89"/>
         <source>&lt;p&gt;&lt;b&gt;Blender Image Render&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Render the main model with the Blender LDraw add-on at its last building step. Configure Blender and its add-on through Settings, choose an output image, then select Render.&lt;/p&gt;&lt;p&gt;The preview is scaled to fit the dialog. View Log shows diagnostic output when available.&lt;/p&gt;</source>
-        <translation type="unfinished" />
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="101" />
+        <location filename="../qt/lc_renderdialog.cpp" line="101"/>
         <source>Render the main model with Blender.</source>
-        <translation type="unfinished" />
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="111" />
+        <location filename="../qt/lc_renderdialog.cpp" line="111"/>
         <source>&lt;p&gt;&lt;b&gt;Open in Blender&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Export the main model at its last building step and open it in Blender for editing. Use Settings to configure Blender and its LDraw import add-on, then select Open in Blender.&lt;/p&gt;&lt;p&gt;This mode does not save a rendered image.&lt;/p&gt;</source>
-        <translation type="unfinished" />
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="112" />
+        <location filename="../qt/lc_renderdialog.cpp" line="112"/>
         <source>&lt;p&gt;&lt;b&gt;Open in Blender&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Import the main model at its last building step into Blender for editing. Configure Blender and its LDraw import add-on through Settings if this action is unavailable.&lt;/p&gt;</source>
-        <translation type="unfinished" />
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="115" />
+        <location filename="../qt/lc_renderdialog.cpp" line="115"/>
         <source>Import the main model and open it in Blender.</source>
-        <translation type="unfinished" />
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="81" />
+        <location filename="../qt/lc_renderdialog.cpp" line="81"/>
         <source>&lt;p&gt;&lt;b&gt;POV-Ray Image Render&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Render the main model using POV-Ray at its last building step. Choose an output image, then use Settings to set its dimensions and quality. Select Render to start.&lt;/p&gt;&lt;p&gt;The preview is scaled to fit the dialog. View Log shows diagnostic output when available.&lt;/p&gt;</source>
-        <translation type="unfinished" />
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="82" />
+        <location filename="../qt/lc_renderdialog.cpp" line="82"/>
         <source>Render the main model with POV-Ray.</source>
-        <translation type="unfinished" />
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Camera:</source>
@@ -16255,7 +16804,7 @@ Unsupported video cards use face tint and colored edges.</source>
         <location filename="../common/lc_selectdialog.ui" line="46"/>
         <source>Check every object in the list.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Перевірте кожен об'єкт у списку.</translation>
+        <translation type="unfinished">Перевірте кожен об&apos;єкт у списку.</translation>
     </message>
     <message>
         <location filename="../common/lc_selectdialog.ui" line="49"/>
@@ -16376,7 +16925,7 @@ Unsupported video cards use face tint and colored edges.</source>
         <location filename="../common/lc_setsdatabasedialog.ui" line="98"/>
         <source>Set data provided by &lt;a href=&quot;https://www.rebrickable.com&quot;&gt;Rebrickable&lt;/a&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Набір даних надано &lt;a href="https://www.rebrickable.com"&gt;Rebrickable&lt;/a&gt;</translation>
+        <translation type="unfinished">Набір даних надано &lt;a href=&quot;https://www.rebrickable.com&quot;&gt;Rebrickable&lt;/a&gt;</translation>
     </message>
     <message>
         <source>Sets Database provided by &lt;a href=&quot;https://www.rebrickable.com&quot;&gt;Rebrickable&lt;/a&gt;</source>
@@ -16460,7 +17009,7 @@ Unsupported video cards use face tint and colored edges.</source>
         <location filename="../common/lc_texture.cpp" line="199"/>
         <source>Could not load texture &apos;%1&apos;.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Не вдалося завантажити текстуру '%1'.</translation>
+        <translation type="unfinished">Не вдалося завантажити текстуру &apos;%1&apos;.</translation>
     </message>
     <message>
         <location filename="../common/lc_texture.cpp" line="202"/>
@@ -16485,7 +17034,7 @@ Unsupported video cards use face tint and colored edges.</source>
         <location filename="../common/lc_texture.cpp" line="214"/>
         <source>Texture &apos;%1&apos; failed to load.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Не вдалося завантажити текстуру '%1'.</translation>
+        <translation type="unfinished">Не вдалося завантажити текстуру &apos;%1&apos;.</translation>
     </message>
 </context>
 <context>
@@ -16593,15 +17142,16 @@ Unsupported video cards use face tint and colored edges.</source>
         <translation type="obsolete">LeoCAD</translation>
     </message>
     <message>
-        <location filename="../common/lc_view.cpp" line="761"/>
-        <location filename="../common/lc_view.cpp" line="795"/>
-        <location filename="../common/lc_view.cpp" line="805"/>
+        <location filename="../common/lc_view.cpp" line="839"/>
+        <location filename="../common/lc_view.cpp" line="847"/>
+        <location filename="../common/lc_view.cpp" line="887"/>
+        <location filename="../common/lc_view.cpp" line="889"/>
         <source>Error creating images.</source>
         <translation type="unfinished">Помилка створення зображення.</translation>
     </message>
     <message>
-        <location filename="../common/lc_view.cpp" line="761"/>
-        <location filename="../common/lc_view.cpp" line="795"/>
+        <location filename="../common/lc_view.cpp" line="839"/>
+        <location filename="../common/lc_view.cpp" line="887"/>
         <source>Create Step Images</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">Створити зображення кроків</translation>
@@ -16611,7 +17161,7 @@ Unsupported video cards use face tint and colored edges.</source>
         <translation type="obsolete">Помилка</translation>
     </message>
     <message>
-        <location filename="../common/lc_view.cpp" line="822"/>
+        <location filename="../common/lc_view.cpp" line="878"/>
         <source>Error writing to file &apos;%1&apos;:
 %2</source>
         <translation type="unfinished">Помилка запису у файл &apos;%1&apos;:
@@ -16621,22 +17171,22 @@ Unsupported video cards use face tint and colored edges.</source>
 <context>
     <name>lcViewWidget</name>
     <message>
-        <location filename="../common/lc_viewwidget.cpp" line="43"/>
+        <location filename="../common/lc_viewwidget.cpp" line="44"/>
         <source>&lt;p&gt;&lt;b&gt;In-place Editing&lt;/b&gt;&lt;/p&gt;&lt;p&gt;The path shows the model being edited inside this view. The last name is the current editing target. Choose an earlier name to edit that ancestor, or the close button to return to the tab&apos;s model.&lt;/p&gt;</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../common/lc_viewwidget.cpp" line="58"/>
+        <location filename="../common/lc_viewwidget.cpp" line="59"/>
         <source>End Editing</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../common/lc_viewwidget.cpp" line="59"/>
+        <location filename="../common/lc_viewwidget.cpp" line="60"/>
         <source>Return to editing the tab&apos;s model.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../common/lc_viewwidget.cpp" line="147"/>
+        <location filename="../common/lc_viewwidget.cpp" line="151"/>
         <source>Editing model: %1</source>
         <translation type="unfinished"></translation>
     </message>

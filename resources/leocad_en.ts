@@ -12,7 +12,7 @@
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../common/lc_blenderpreferences.cpp" line="3581"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="3565"/>
         <source>Finished writing Blender parameter entries. Processed %n lines in file &apos;%1&apos;.</source>
         <translation>
             <numerusform>Finished writing Blender parameter entries. Processed %n line in file &apos;%1&apos;.</numerusform>
@@ -23,7 +23,7 @@
 <context>
     <name>lcMainWindow</name>
     <message numerus="yes">
-        <location filename="../common/lc_mainwindow.cpp" line="2384"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2391"/>
         <source>%n objects selected</source>
         <translation>
             <numerusform>%n object selected</numerusform>
@@ -31,7 +31,7 @@
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../common/lc_mainwindow.cpp" line="2804"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2827"/>
         <source>Merged %n submodels.</source>
         <translation>
             <numerusform>Merged %n submodel.</numerusform>
@@ -42,7 +42,7 @@
 <context>
     <name>lcModel</name>
     <message numerus="yes">
-        <location filename="../common/lc_model.cpp" line="5476"/>
+        <location filename="../common/lc_model.cpp" line="5384"/>
         <source>Replace Pieces</source>
         <translation>
             <numerusform>Replace Piece</numerusform>

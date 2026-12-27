@@ -9,8 +9,8 @@ class lcViewManipulator
 public:
 	lcViewManipulator(lcView* View);
 
-	void DrawSelectMove(lcTrackButton TrackButton, lcTrackTool TrackTool, quint32 TrackToolSection);
-	void DrawRotate(lcTrackButton TrackButton, lcTrackTool TrackTool);
+	void DrawSelectMove(lcTrackButton TrackButton, lcTrackTool TrackTool, quint32 TrackToolSection, const lcMatrix44& ViewMatrix, const lcMatrix44& ProjectionMatrix);
+	void DrawRotate(lcTrackButton TrackButton, lcTrackTool TrackTool, const lcMatrix44& ViewMatrix, const lcMatrix44& ProjectionMatrix);
 
 	std::pair<lcTrackTool, quint32> UpdateSelectMove(lcTrackButton TrackButton);
 	lcTrackTool UpdateRotate();
@@ -42,14 +42,14 @@ protected:
 	static lcTrackTool GetRotationAxis(const lcVector3& LocalIntersection, float Epsilon);
 	static std::optional<lcRotationDiscInfo> GetRotationDiscInfo(lcTrackTool TrackTool);
 	static std::optional<lcMoveAxisInfo> GetMoveAxisInfo(lcTrackTool TrackTool);
-	lcMatrix44 GetRotationDiscWorldMatrix(const lcRotationDiscInfo& DiscInfo, const lcMatrix44& WorldMatrix) const;
-	float GetRotationDiscStartAngle(const lcRotationDiscInfo& DiscInfo, const lcMatrix44& DiscWorldMatrix) const;
-	void DrawTrackballHover(const lcMatrix44& WorldMatrix, float OverlayScale) const;
-	bool DrawRotationDisc(lcTrackButton TrackButton, const lcVector3& MouseToolDistance, const std::optional<lcRotationDiscInfo>& RotationDisc, const lcMatrix44& WorldMatrix, float OverlayScale) const;
-	void DrawCameraRotationRing(lcTrackButton TrackButton, lcTrackTool TrackTool, const lcMatrix44& WorldMatrix, float OverlayScale) const;
-	void DrawAxisRotationRings(lcTrackButton TrackButton, lcTrackTool TrackTool, bool HasAngle, const lcMatrix44& WorldMatrix, float OverlayScale) const;
-	void DrawRotationText(lcTrackButton TrackButton, const lcVector3& MouseToolDistance, const std::optional<lcRotationDiscInfo>& RotationDisc, const lcMatrix44& WorldMatrix, float OverlayScale) const;
-	void DrawMoveDistance(lcTrackButton TrackButton, lcTrackTool TrackTool, const lcVector3& StartPosition, const lcVector3& EndPosition, float Distance) const;
+	static lcMatrix44 GetRotationDiscWorldMatrix(const lcRotationDiscInfo& DiscInfo, const lcMatrix44& WorldMatrix, const lcMatrix44& ViewMatrix);
+	float GetRotationDiscStartAngle(const lcRotationDiscInfo& DiscInfo, const lcMatrix44& DiscWorldMatrix, const lcMatrix44& ViewMatrix, const lcMatrix44& ProjectionMatrix) const;
+	void DrawTrackballHover(const lcMatrix44& WorldMatrix, float OverlayScale, const lcMatrix44& ViewMatrix) const;
+	bool DrawRotationDisc(lcTrackButton TrackButton, const lcVector3& MouseToolDistance, const std::optional<lcRotationDiscInfo>& RotationDisc, const lcMatrix44& WorldMatrix, float OverlayScale, const lcMatrix44& ViewMatrix, const lcMatrix44& ProjectionMatrix) const;
+	void DrawCameraRotationRing(lcTrackButton TrackButton, lcTrackTool TrackTool, const lcMatrix44& WorldMatrix, float OverlayScale, const lcMatrix44& ViewMatrix) const;
+	void DrawAxisRotationRings(lcTrackButton TrackButton, lcTrackTool TrackTool, bool HasAngle, const lcMatrix44& WorldMatrix, float OverlayScale, const lcMatrix44& ViewMatrix) const;
+	void DrawRotationText(lcTrackButton TrackButton, const lcVector3& MouseToolDistance, const std::optional<lcRotationDiscInfo>& RotationDisc, const lcMatrix44& WorldMatrix, float OverlayScale, const lcMatrix44& ViewMatrix, const lcMatrix44& ProjectionMatrix) const;
+	void DrawMoveDistance(lcTrackButton TrackButton, lcTrackTool TrackTool, const lcVector3& StartPosition, const lcVector3& EndPosition, float Distance, float OverlayScale, const lcMatrix44& ViewMatrix, const lcMatrix44& ProjectionMatrix) const;
 
 	lcView* mView = nullptr;
 

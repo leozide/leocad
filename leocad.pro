@@ -36,7 +36,7 @@ equals(QT_MAJOR_VERSION, 5):lessThan(QT_MINOR_VERSION, 12) {
 win32 {
 	DEFINES += NOMINMAX
 	RC_ICONS = resources/leocad.ico
-	VERSION = 26.9.0.0
+	VERSION = 26.12.0.0
 	QMAKE_TARGET_COMPANY = LeoCAD Software
 	QMAKE_TARGET_DESCRIPTION = LeoCAD
 	QMAKE_TARGET_COPYRIGHT = "Copyright (C) LeoCAD.org"
@@ -261,6 +261,7 @@ SOURCES += \
 	common/lc_previewwidget.cpp \
 	common/lc_profile.cpp \
 	common/lc_propertieswidget.cpp \
+	common/lc_rendertarget.cpp \
 	common/lc_scene.cpp \
 	common/lc_selectdialog.cpp \
 	common/lc_setsdatabasedialog.cpp \
@@ -352,6 +353,7 @@ HEADERS += \
 	common/lc_previewwidget.h \
 	common/lc_profile.h \
 	common/lc_propertieswidget.h \
+	common/lc_rendertarget.h \
 	common/lc_result.h \
 	common/lc_scene.h \
 	common/lc_selectdialog.h \

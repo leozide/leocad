@@ -426,7 +426,7 @@ QVariant lcPartSelectionListModel::data(const QModelIndex& Index, int Role) cons
 				if (!Error.isEmpty())
 					return QVariant(Error);
 
-				if (PieceData->mState == lcAssetState::Failed)
+				if (PieceData->GetAssetState() == lcAssetState::Failed)
 					return QVariant(tr("Could not load piece '%1'.").arg(QString::fromLatin1(PieceData->mFileName)));
 
 				return QVariant(QString("'%1' ('%2')").arg(QString::fromLatin1(PieceData->m_strDescription), QString::fromLatin1(PieceData->mFileName)));

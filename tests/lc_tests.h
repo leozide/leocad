@@ -19,6 +19,7 @@ private slots:
 	void PropertyKeysAffectEquality();
 	void LastKeyFrameTracksTimeEdits();
 	void PropertyEvaluationDoesNotChangeCurrentValue();
+	void PropertyFinalValueDoesNotChangeCurrentValue();
 	void HistoryStoresOnlyChangedObjects();
 	void HistoryCancelsPendingEdit();
 	void HistoryReplaysAndMergesEdits();

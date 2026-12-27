@@ -42,6 +42,8 @@ public:
 
 	~lcBlenderPreferences();
 
+	// The folder with the add-on and the files that its installation writes.
+	static QString GetBlenderFolder();
 	static void LoadSettings();
 	static void SaveSettings();
 	static bool ExportParameterFile();
@@ -435,7 +437,6 @@ private:
 	QTimer mUpdateTimer;
 
 	QStringList mStdOutList;
-	QString mDataDir;
 	QString mBlenderVersion;
 	QString mAddonVersion;
 	bool mConfigured;

@@ -92,17 +92,13 @@ lcRenderDialog::lcRenderDialog(QWidget* Parent, lcRenderDialogMode RenderDialogM
 		setWhatsThis(tr("<p><b>Blender Image Render</b></p><p>Render the main model with the Blender LDraw add-on at its last building step. Configure Blender and its add-on through Settings, choose an output image, then select Render.</p><p>The preview is scaled to fit the dialog. View Log shows diagnostic output when available.</p>"));
 		mSettingsButton->setWhatsThis(tr("<p><b>Blender Settings</b></p><p>Configure the Blender executable, LDraw import modules, library paths, and render settings. Blender and an import module must be configured before rendering or opening the model.</p>"));
 
-		bool BlenderConfigured = !lcGetProfileString(LC_PROFILE_BLENDER_IMPORT_MODULE).isEmpty();
-
-		QStringList const& DataPathList = QStandardPaths::standardLocations(QStandardPaths::AppLocalDataLocation);
-		if (!QDir(QString("%1/Blender/addons/%2").arg(DataPathList.first(), LC_BLENDER_ADDON_RENDER_FOLDER)).isReadable())
-		{
-			BlenderConfigured = false;
+		if (!QDir(QString("%1/addons/%2").arg(lcBlenderPreferences::GetBlenderFolder(), LC_BLENDER_ADDON_RENDER_FOLDER)).isReadable())
 			lcSetProfileString(LC_PROFILE_BLENDER_IMPORT_MODULE, QString());
-		}
+
+		// The button works without Blender too, to say what is missing.
+		const bool BlenderConfigured = GetBlenderProblem().isEmpty();
 
 		mRenderButton->setToolTip(BlenderConfigured ? tr("Render the main model with Blender.") : tr("Blender not configured. Use Settings to configure."));
-		mRenderButton->setEnabled(BlenderConfigured);
 
 		mSettingsButton->setToolTip(tr("Configure Blender, its add-on, and render settings."));
 
@@ -145,23 +141,105 @@ lcRenderDialog::~lcRenderDialog()
 	delete ui;
 }
 
+QString lcRenderDialog::GetTemporaryFileName(const QString& Name) const
+{
+	return mTemporaryDirectory.filePath(Name);
+}
+
 QString lcRenderDialog::GetStdOutFileName() const
 {
-	QString LogFile = mDialogMode == lcRenderDialogMode::RenderPOVRay ? QLatin1String("leocad-povray-render.out") : QLatin1String("leocad-blender-render.out");
-
-	return QDir(QDir::tempPath()).absoluteFilePath(LogFile);
+	return GetTemporaryFileName(mDialogMode == lcRenderDialogMode::RenderPOVRay ? QLatin1String("leocad-povray-render.out") : QLatin1String("leocad-blender-render.out"));
 }
 
 QString lcRenderDialog::GetStdErrFileName() const
 {
-	QString LogFile = mDialogMode == lcRenderDialogMode::RenderPOVRay ? QLatin1String("leocad-povray-render.err") : QLatin1String("leocad-blender-render.err");
-
-	return QDir(QDir::tempPath()).absoluteFilePath(LogFile);
+	return GetTemporaryFileName(mDialogMode == lcRenderDialogMode::RenderPOVRay ? QLatin1String("leocad-povray-render.err") : QLatin1String("leocad-blender-render.err"));
 }
 
 QString lcRenderDialog::GetPOVFileName() const
 {
-	return QDir(QDir::tempPath()).absoluteFilePath("leocad-render.pov");
+	return GetTemporaryFileName(QLatin1String("leocad-render.pov"));
+}
+
+QString lcRenderDialog::GetPOVRayPath() const
+{
+#if LC_ENABLE_SYSTEM_POVRAY
+	return lcGetProfileString(LC_PROFILE_POVRAY_PATH);
+#elif defined(Q_OS_WIN)
+	return QDir::cleanPath(QCoreApplication::applicationDirPath() + QLatin1String("/povconsole32-sse2.exe"));
+#else
+	return QDir::cleanPath(QCoreApplication::applicationDirPath() + QLatin1String("/povray"));
+#endif
+}
+
+static bool lcIsProgram(const QString& FileName)
+{
+	const QFileInfo FileInfo(FileName);
+
+	return (FileInfo.isFile() && FileInfo.isExecutable()) || (!FileName.isEmpty() && !QStandardPaths::findExecutable(FileName).isEmpty());
+}
+
+// Returns what is missing to start Blender, with what to do about it.
+QString lcRenderDialog::GetBlenderProblem() const
+{
+	const QString BlenderPath = lcGetProfileString(LC_PROFILE_BLENDER_PATH);
+	const QString AddonFolder = QString::fromLatin1("%1/addons/%2").arg(lcBlenderPreferences::GetBlenderFolder(), QLatin1String(LC_BLENDER_ADDON_RENDER_FOLDER));
+	QStringList Problems;
+
+	if (BlenderPath.isEmpty())
+		Problems.append(tr("No Blender program is chosen."));
+	else if (!lcIsProgram(BlenderPath))
+		Problems.append(tr("There is no Blender program at '%1'.").arg(QDir::toNativeSeparators(BlenderPath)));
+
+	if (!QDir(AddonFolder).isReadable())
+		Problems.append(tr("The LDraw add-on for Blender is not in '%1'.").arg(QDir::toNativeSeparators(AddonFolder)));
+	else if (lcGetProfileString(LC_PROFILE_BLENDER_IMPORT_MODULE).isEmpty())
+		Problems.append(tr("No import module of the LDraw add-on for Blender is chosen."));
+
+	if (Problems.isEmpty())
+		return QString();
+
+	return tr("Blender isn't set up.") + QLatin1String("\n\n") + Problems.join(QLatin1Char('\n')) + QLatin1String("\n\n") +
+		tr("Install Blender 2.82 or later from www.blender.org, then choose Settings... in this dialog and select the Blender program. LeoCAD downloads the LDraw add-on and installs it in Blender after that.");
+}
+
+// Returns false if the user wants to keep the file that would be replaced.
+bool lcRenderDialog::ConfirmOutputFile()
+{
+	if (mOutputFileName.isEmpty() || mOutputFileName == mReplaceFileName || !QFileInfo::exists(mOutputFileName))
+		return true;
+
+	if (QMessageBox::question(this, windowTitle(), tr("The file '%1' already exists.\nDo you want to replace it?").arg(mOutputFileName), QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes)
+		return false;
+
+	mReplaceFileName = mOutputFileName;
+
+	return true;
+}
+
+// The file is only replaced by a complete picture.
+bool lcRenderDialog::SaveOutputFile(const QByteArray& Data)
+{
+	// Another program may have written the file during the render.
+	if (!ConfirmOutputFile())
+		return false;
+
+	QSaveFile File(mOutputFileName);
+
+	// For folders where only the file itself can be changed.
+	File.setDirectWriteFallback(true);
+
+	if (File.open(QIODevice::WriteOnly) && File.write(Data) == Data.size() && File.commit())
+	{
+		// Ask again for the next picture.
+		mReplaceFileName.clear();
+
+		return true;
+	}
+
+	QMessageBox::warning(this, windowTitle(), tr("Error writing to file '%1':\n%2").arg(mOutputFileName, File.errorString()));
+
+	return false;
 }
 
 void lcRenderDialog::CloseProcess()
@@ -219,6 +297,40 @@ void lcRenderDialog::RenderButtonClicked()
 	{
 		PromptCancel();
 		return;
+	}
+
+	if (!mTemporaryDirectory.isValid())
+	{
+		QMessageBox::warning(this, windowTitle(), tr("Error creating a temporary folder:\n%1").arg(mTemporaryDirectory.errorString()));
+		return;
+	}
+
+	QString Problem;
+
+	if (mDialogMode != lcRenderDialogMode::RenderPOVRay)
+		Problem = GetBlenderProblem();
+	else if (!lcIsProgram(GetPOVRayPath()))
+	{
+		Problem = tr("POV-Ray wasn't found. LeoCAD looked for the program '%1'.").arg(QDir::toNativeSeparators(GetPOVRayPath())) + QLatin1String("\n\n");
+#if LC_ENABLE_SYSTEM_POVRAY
+		Problem += tr("Install POV-Ray 3.7, for example with the package manager of your system. If the program is in another place, choose it as POV-Ray Executable on the General page of the preferences (View > Preferences...).");
+#else
+		Problem += tr("It is a part of LeoCAD, so install LeoCAD again to restore it.");
+#endif
+	}
+
+	if (!Problem.isEmpty())
+	{
+		QMessageBox::warning(this, windowTitle(), Problem);
+		return;
+	}
+
+	if (mDialogMode != lcRenderDialogMode::OpenInBlender)
+	{
+		mOutputFileName = ui->OutputEdit->text();
+
+		if (!ConfirmOutputFile())
+			return;
 	}
 
 	mLogButton->setEnabled(false);
@@ -293,16 +405,11 @@ void lcRenderDialog::RenderPOVRay()
 		break;
 	}
 
-	QString POVRayPath;
+	const QString POVRayPath = GetPOVRayPath();
 
 #if LC_ENABLE_SYSTEM_POVRAY
-	POVRayPath = lcGetProfileString(LC_PROFILE_POVRAY_PATH);
 	Arguments.append("+FN");
 	Arguments.append("-D");
-#elif defined(Q_OS_WIN)
-	POVRayPath = QDir::cleanPath(QCoreApplication::applicationDirPath() + QLatin1String("/povconsole32-sse2.exe"));
-#elif defined(Q_OS_MACOS)
-	POVRayPath = QDir::cleanPath(QCoreApplication::applicationDirPath() + QLatin1String("/povray"));
 #endif // LC_ENABLE_SYSTEM_POVRAY
 
 	const QString POVRayDir = QFileInfo(POVRayPath).absolutePath();
@@ -377,9 +484,8 @@ void lcRenderDialog::RenderBlender()
 	mBlendProgValue = 0;
 	mBlendProgMax = 0;
 
-	const QStringList DataPathList = QStandardPaths::standardLocations(QStandardPaths::AppLocalDataLocation);
-	mDataPath = DataPathList.first();
-	const QString DefaultBlendFile = QString("%1/blender/config/%2").arg(mDataPath, LC_BLENDER_ADDON_BLEND_FILE);
+	const QString BlenderFolder = lcBlenderPreferences::GetBlenderFolder();
+	const QString DefaultBlendFile = QString("%1/config/%2").arg(BlenderFolder, LC_BLENDER_ADDON_BLEND_FILE);
 
 	lcModel* Model = lcGetActiveProject()->GetMainModel();
 	if (!Model)
@@ -411,6 +517,15 @@ void lcRenderDialog::RenderBlender()
 	}
 #endif
 
+	// Blender uses the extension of the file, but the folder and the name are ours.
+	QString Extension = QFileInfo(mOutputFileName).suffix().toLower();
+
+	if (!QImageWriter::supportedImageFormats().contains(Extension.toLatin1()))
+		Extension = QLatin1String("png");
+
+	mBlenderImageFileName = GetTemporaryFileName(QLatin1String("leocad-blender-render.") + Extension);
+	QFile::remove(mBlenderImageFileName);
+
 	QJsonObject Values;
 
 	Values[QLatin1String("resolution_width")] = mWidth;
@@ -418,7 +533,7 @@ void lcRenderDialog::RenderBlender()
 	// Rounded, so that Python gets a whole number for a scale like 0.55.
 	Values[QLatin1String("render_percentage")] = QString::number(mScale * 100).toDouble();
 	Values[QLatin1String("model_file")] = QDir::toNativeSeparators(ModelFileName);
-	Values[QLatin1String("image_file")] = QDir::toNativeSeparators(ui->OutputEdit->text());
+	Values[QLatin1String("image_file")] = QDir::toNativeSeparators(mDialogMode == lcRenderDialogMode::OpenInBlender ? ui->OutputEdit->text() : mBlenderImageFileName);
 	Values[QLatin1String("search_additional_paths")] = true;
 	Values[QLatin1String("cli_render")] = true;
 
@@ -452,7 +567,7 @@ void lcRenderDialog::RenderBlender()
 
 	mProcess->setEnvironment(SystemEnvironment);
 
-	mProcess->setWorkingDirectory(QDir::toNativeSeparators(QString("%1/blender").arg(mDataPath)));
+	mProcess->setWorkingDirectory(QDir::toNativeSeparators(BlenderFolder));
 
 	mProcess->setStandardErrorFile(GetStdErrFileName());
 
@@ -755,37 +870,57 @@ void lcRenderDialog::ShowResult()
 	}
 
 	bool Success = false;
-	QString FileName = ui->OutputEdit->text();
 
 	if (mDialogMode == lcRenderDialogMode::RenderPOVRay)
 	{
 		ui->preview->SetImage(mImage.scaled(mPreviewWidth, mPreviewHeight, Qt::KeepAspectRatio, Qt::SmoothTransformation));
 
-		if (!FileName.isEmpty())
+		if (!mOutputFileName.isEmpty())
 		{
-			QImageWriter Writer(FileName);
+			QBuffer Buffer;
+			Buffer.open(QIODevice::WriteOnly);
+
+			QImageWriter Writer(&Buffer, QFileInfo(mOutputFileName).suffix().toLower().toLatin1());
 
 			Success = Writer.write(mImage);
 
 			if (!Success)
-				QMessageBox::warning(this, windowTitle(), tr("Error writing to file '%1':\n%2").arg(FileName, Writer.errorString()));
+				QMessageBox::warning(this, windowTitle(), tr("Error writing to file '%1':\n%2").arg(mOutputFileName, Writer.errorString()));
+			else if (!SaveOutputFile(Buffer.data()))
+			{
+				WriteStdOut();
+				return;
+			}
 		}
 
 	}
 	else if (mDialogMode == lcRenderDialogMode::RenderBlender)
 	{
-		Success = QFileInfo::exists(FileName);
-		if (Success)
+		QFile File(mBlenderImageFileName);
+		QByteArray Data;
+
+		if (File.open(QIODevice::ReadOnly))
+			Data = File.readAll();
+
+		File.close();
+		mImage = QImageReader(mBlenderImageFileName).read();
+		Success = !mImage.isNull() && !mOutputFileName.isEmpty();
+
+		if (!mImage.isNull())
 		{
 			setMinimumSize(100, 100);
-			QImageReader Reader(FileName);
-			mImage = Reader.read();
 			mImage = mImage.convertToFormat(QImage::Format_ARGB32_Premultiplied);
 
 			mPreviewWidth  = mImage.width();
 			mPreviewHeight = mImage.height();
 
 			ui->preview->SetImage(mImage.scaled(mPreviewWidth, mPreviewHeight, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+		}
+
+		if (Success && !SaveOutputFile(Data))
+		{
+			WriteStdOut();
+			return;
 		}
 	}
 
@@ -800,7 +935,13 @@ void lcRenderDialog::OutputBrowseButtonClicked()
 	const QString Result = lcGetSaveFileName(this, tr("Select Output File"), ui->OutputEdit->text(), tr("Supported Image Files (*.bmp *.png *.jpg);;BMP Files (*.bmp);;PNG Files (*.png);;JPEG Files (*.jpg);;All Files (*.*)"), QLatin1String("png"));
 
 	if (!Result.isEmpty())
+	{
 		ui->OutputEdit->setText(QDir::toNativeSeparators(Result));
+
+		// The dialog has asked already.
+		if (QFileInfo::exists(Result))
+			mReplaceFileName = ui->OutputEdit->text();
+	}
 }
 
 void lcRenderDialog::SettingsButtonClicked()
@@ -897,7 +1038,7 @@ void lcRenderDialog::SettingsButtonClicked()
 		if (lcGetProfileString(LC_PROFILE_BLENDER_IMPORT_MODULE).isEmpty())
 			mRenderButton->setToolTip(tr("Blender not configured. Use Settings to configure."));
 		else
-			mRenderButton->setEnabled(true);
+			mRenderButton->setToolTip(mDialogMode == lcRenderDialogMode::OpenInBlender ? tr("Import the main model and open it in Blender.") : tr("Render the main model with Blender."));
 	}
 }
 

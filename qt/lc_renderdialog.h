@@ -89,12 +89,21 @@ protected:
 	void CloseProcess();
 	bool PromptCancel();
 	void ShowResult();
+	QString GetTemporaryFileName(const QString& Name) const;
+	QString GetPOVRayPath() const;
+	QString GetBlenderProblem() const;
+	bool ConfirmOutputFile();
+	bool SaveOutputFile(const QByteArray& Data);
 
 	QTimer mUpdateTimer;
 	QElapsedTimer mRenderTime;
 	QFile mOutputFile;
 	void* mOutputBuffer = nullptr;
 	QImage mImage;
+	QTemporaryDir mTemporaryDirectory;
+	QString mBlenderImageFileName; // Blender writes the picture here, so that an older one can't be mistaken for it.
+	QString mOutputFileName;       // The text field can change during the render.
+	QString mReplaceFileName;      // An existing file that the user has agreed to replace.
 	QStringList mStdErrList;
 	QStringList mStdOutList;
 	QPushButton* mRenderButton = nullptr;
@@ -111,7 +120,6 @@ protected:
 	int mBlendProgValue;
 	int mBlendProgMax;
 	double mScale;
-	QString mDataPath;
 
 	Ui::lcRenderDialog* ui;
 };

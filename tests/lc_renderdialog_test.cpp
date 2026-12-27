@@ -96,7 +96,7 @@ struct lcFakeRenderer
 			"for a; do case \"$a\" in +I*) f=${a#+I}; f=${f#\\\"}; cp \"${f%\\\"}\" \"$d/scene.pov\";; esac; done\n"
 			"[ -f \"$d/output\" ] && cat \"$d/output\"\n"
 			"[ -f \"$d/errors\" ] && cat \"$d/errors\" >&2\n"
-			"[ -f \"$d/picture\" ] && cp \"$d/picture\" \"$(cat \"$d/target\")\"\n"
+			"[ -f \"$d/picture\" ] && cp \"$d/picture\" \"$(tr '\\0' '\\n' < \"$d/arguments\" | sed -n 's/.*\"image_file\":\"\\([^\"]*\\)\".*/\\1/p')\"\n"
 			"touch \"$d/started\"\n"
 			"[ -f \"$d/wait\" ] && exec sleep 60\n"
 			"[ -f \"$d/fail\" ] && exit 3\n"
@@ -225,8 +225,7 @@ struct lcRenderDialogTest
 	{
 		const QDir Folder(GetDataFolder());
 
-		// The program was started in another folder than the one with the add-on.
-		return Folder.mkpath(QLatin1String("Blender/addons/" LC_BLENDER_ADDON_RENDER_FOLDER)) && Folder.mkpath(QLatin1String("blender")) && Fake.Write("config.ini", QByteArray());
+		return Folder.mkpath(QLatin1String("Blender/addons/" LC_BLENDER_ADDON_RENDER_FOLDER)) && Fake.Write("config.ini", QByteArray());
 	}
 
 	void Open(lcRenderDialogMode Mode)
@@ -247,6 +246,16 @@ struct lcRenderDialogTest
 				return Button;
 
 		return nullptr;
+	}
+
+	// Returns an empty string if the file isn't in a folder of its own for temporary files.
+	QString GetTemporaryFile(const QString& FileName, const QString& Name) const
+	{
+		const QFileInfo FileInfo(FileName);
+		const QFileInfo Folder(FileInfo.absolutePath());
+		const bool Private = !(Folder.permissions() & (QFile::ReadGroup | QFile::WriteGroup | QFile::ReadOther | QFile::WriteOther));
+
+		return FileInfo.fileName() == Name && Folder.absolutePath() == QDir(QDir::tempPath()).absolutePath() && Private ? FileName : QString();
 	}
 
 	// Presses Render and waits until the program ends.
@@ -304,15 +313,9 @@ struct lcBlenderTest : public lcRenderDialogTest
 		lcSetProfileString(LC_PROFILE_BLENDER_LDRAW_CONFIG_PATH, Fake.Directory.filePath("config.ini"));
 		lcSetProfileString(LC_PROFILE_PARTS_LIBRARY, Fake.Directory.filePath("library.bin"));
 		Open(Mode);
-		SetOutput(Data.filePath("picture.png"));
+		GetOutput()->setText(Data.filePath("picture.png"));
 
 		return Fake.Write("picture", lcGetPng(lcGetTestPicture()));
-	}
-
-	void SetOutput(const QString& FileName)
-	{
-		GetOutput()->setText(FileName);
-		Fake.Write("target", QFile::encodeName(FileName));
 	}
 };
 
@@ -344,7 +347,9 @@ void lcRenderDialogTests::RenderPovArguments()
 	QVERIFY(Started);
 	QVERIFY(Test.Render());
 
-	const QString Scene = QDir(QDir::tempPath()).absoluteFilePath("leocad-render.pov");
+	// The folder is only for this dialog, so the names can't be used by somebody else.
+	const QString Scene = Test.GetTemporaryFile(Test.Fake.GetArguments()[0].mid(2).remove('"'), "leocad-render.pov");
+	QVERIFY(!Scene.isEmpty());
 	QStringList Expected{ "+I\"" + Scene + "\"", "+W" + QString::number(lcGetProfileInt(LC_PROFILE_RENDER_WIDTH)), "+H" + QString::number(lcGetProfileInt(LC_PROFILE_RENDER_HEIGHT)), "-O-" };
 
 	Expected += QualityArguments;
@@ -451,7 +456,28 @@ void lcRenderDialogTests::RenderPovMissing()
 	lcSetProfileString(LC_PROFILE_POVRAY_PATH, Test.Data.filePath("nothing/povray"));
 
 	QVERIFY(Test.Render());
-	QCOMPARE(Test.Messages.Messages, QStringList("Error starting POV-Ray."));
+	QCOMPARE(Test.Messages.Messages.size(), 1);
+	QVERIFY(Test.Messages.Messages[0].contains(Test.Data.filePath("nothing/povray")));
+	QVERIFY(Test.Messages.Messages[0].contains("Install POV-Ray"));
+	QVERIFY(Test.Messages.Messages[0].contains("Preferences"));
+
+	// A file that isn't a program, and one that can't be started.
+	QVERIFY(Test.Fake.Write("text", "#!/nothing/sh\n"));
+	lcSetProfileString(LC_PROFILE_POVRAY_PATH, Test.Fake.Directory.filePath("text"));
+	QVERIFY(Test.Render());
+	QCOMPARE(Test.Messages.Messages.size(), 2);
+	QVERIFY(Test.Messages.Messages[1].contains(Test.Fake.Directory.filePath("text")));
+
+	QVERIFY(QFile::setPermissions(Test.Fake.Directory.filePath("text"), QFile::ReadOwner | QFile::ExeOwner));
+	QVERIFY(Test.Render());
+	QCOMPARE(Test.Messages.Messages.mid(2), QStringList("Error starting POV-Ray."));
+
+	// Without a folder it's searched like every program.
+	const lcEnvironmentScope Path("PATH", QFile::encodeName(Test.Fake.Directory.path()) + ':' + qgetenv("PATH"));
+	lcSetProfileString(LC_PROFILE_POVRAY_PATH, "renderer");
+	QVERIFY(Test.Render());
+	QCOMPARE(Test.Messages.Messages.size(), 3);
+	QVERIFY(lcIsPicture(Test.GetOutput()->text(), lcGetTestPicture()));
 #else
 	QSKIP("The renderers are only replaced on Linux.");
 #endif
@@ -510,8 +536,11 @@ void lcRenderDialogTests::RenderBlenderArguments()
 
 	const QString ModelFile = Test.Data.filePath("car_Blender.ldr");
 	const QStringList Arguments = Test.Fake.GetArguments();
+	const QString ImageFile = Test.GetTemporaryFile(lcGetBlenderValues(Arguments)["image_file"].toString(), "leocad-blender-render.png");
+	QVERIFY(!ImageFile.isEmpty());
+
 	QJsonObject Values{ { "resolution_width", lcGetProfileInt(LC_PROFILE_RENDER_WIDTH) }, { "resolution_height", lcGetProfileInt(LC_PROFILE_RENDER_HEIGHT) }, { "render_percentage", 100 },
-		{ "model_file", ModelFile }, { "image_file", Test.GetOutput()->text() }, { "search_additional_paths", true }, { "cli_render", true } };
+		{ "model_file", ModelFile }, { "image_file", ImageFile }, { "search_additional_paths", true }, { "cli_render", true } };
 
 	if (Module == "MM")
 		Values["use_ldraw_import_mm"] = true;
@@ -523,7 +552,7 @@ void lcRenderDialogTests::RenderBlenderArguments()
 	// Python needs a whole number.
 	QVERIFY(Arguments.last().contains("\"render_percentage\":100,"));
 	QVERIFY(Test.Fake.Read("environment").contains("LDRAW_DIRECTORY=" + QFile::encodeName(Test.Fake.Directory.path()) + "\n"));
-	QCOMPARE(QString::fromUtf8(Test.Fake.Read("folder")).trimmed(), QDir(Test.GetDataFolder()).filePath("blender"));
+	QCOMPARE(QString::fromUtf8(Test.Fake.Read("folder")).trimmed(), QDir(Test.GetDataFolder()).filePath("Blender"));
 
 	QFile Model(ModelFile);
 	QVERIFY(Model.open(QIODevice::ReadOnly));
@@ -568,11 +597,7 @@ void lcRenderDialogTests::RenderOpenInBlender()
 #if LC_TEST_RENDER_DIALOG
 	lcBlenderTest Test;
 
-	// A program that writes nothing, with the output of an earlier render.
-	QFile Log(QDir(QDir::tempPath()).absoluteFilePath("leocad-blender-render.out"));
-	QVERIFY(Log.open(QIODevice::WriteOnly) && Log.write("Error: old\n") > 0);
-	Log.close();
-
+	// A program that writes nothing.
 	QVERIFY(Test.Start(lcRenderDialogMode::OpenInBlender));
 	Test.GetButton("Open in Blender")->click();
 	QVERIFY(!Test.Dialog->isVisible());
@@ -690,14 +715,8 @@ void lcRenderDialogTests::RenderBlenderFolders()
 	lcSetProfileString(LC_PROFILE_PARTS_LIBRARY, Projects + "/library.bin");
 
 	// The text field has no line breaks.
-	QString Picture = Projects + '/' + Name + ".png";
-	Test.SetOutput(Picture);
-
-	if (Name.contains('\n'))
-	{
-		Picture = Folder.filePath("picture.png");
-		Test.SetOutput(Picture);
-	}
+	const QString Picture = Name.contains('\n') ? Folder.filePath("picture.png") : Projects + '/' + Name + ".png";
+	Test.GetOutput()->setText(Picture);
 
 	QVERIFY(Test.Render());
 
@@ -709,7 +728,7 @@ void lcRenderDialogTests::RenderBlenderFolders()
 	QVERIFY(!QFileInfo::exists("INJECTED"));
 	QVERIFY(Arguments.contains(gBlenderCode));
 	QCOMPARE(Values["model_file"].toString(), Projects + "/car_Blender.ldr");
-	QCOMPARE(Values["image_file"].toString(), Picture);
+	QVERIFY(!Test.GetTemporaryFile(Values["image_file"].toString(), "leocad-blender-render.png").isEmpty());
 	QVERIFY(Test.Fake.Read("environment").contains("LDRAW_DIRECTORY=" + QFile::encodeName(Projects) + "\n"));
 	QCOMPARE(Test.Messages.Messages, QStringList());
 	QVERIFY(lcIsPicture(Picture, lcGetTestPicture()));
@@ -852,4 +871,172 @@ void lcRenderDialogTests::RenderJson()
 	QVERIFY(std::all_of(Json.begin(), Json.end(), [](QChar Character) { return Character.unicode() >= 32 && Character.unicode() < 127; }));
 	QVERIFY(Json.contains("\"b\":100"));
 	QCOMPARE(QJsonDocument::fromJson(Json.toLatin1()).object(), Object);
+}
+
+void lcRenderDialogTests::RenderBlenderMissing_data()
+{
+	QTest::addColumn<int>("Mode");
+
+	QTest::newRow("render") << static_cast<int>(lcRenderDialogMode::RenderBlender);
+	QTest::newRow("open") << static_cast<int>(lcRenderDialogMode::OpenInBlender);
+}
+
+void lcRenderDialogTests::RenderBlenderMissing()
+{
+#if LC_TEST_RENDER_DIALOG
+	QFETCH(int, Mode);
+	lcRenderDialogTest Test;
+
+	QVERIFY(Test.Load());
+	Test.Open(static_cast<lcRenderDialogMode>(Mode));
+
+	QPushButton* Button = Test.GetButton(Mode == static_cast<int>(lcRenderDialogMode::OpenInBlender) ? "Open in Blender" : "Render");
+	QVERIFY(Button->isEnabled());
+
+	Button->click();
+	QCOMPARE(Test.Messages.Messages.size(), 1);
+	QVERIFY(Test.Messages.Messages[0].contains("No Blender program is chosen."));
+	QVERIFY(Test.Messages.Messages[0].contains(QDir(Test.GetDataFolder()).filePath("Blender/addons/" LC_BLENDER_ADDON_RENDER_FOLDER)));
+	QVERIFY(Test.Messages.Messages[0].contains("Settings..."));
+
+	QVERIFY(Test.InstallAddon());
+	lcSetProfileString(LC_PROFILE_BLENDER_PATH, Test.Data.filePath("nothing/blender"));
+	Button->click();
+	QCOMPARE(Test.Messages.Messages.size(), 2);
+	QVERIFY(Test.Messages.Messages[1].contains(Test.Data.filePath("nothing/blender")));
+	QVERIFY(Test.Messages.Messages[1].contains("import module"));
+	QVERIFY(!Test.Messages.Messages[1].contains("The LDraw add-on for Blender is not in"));
+#else
+	QSKIP("The renderers are only replaced on Linux.");
+#endif
+}
+
+// The add-on needs a file with settings, which the first render writes if the settings dialog hasn't.
+void lcRenderDialogTests::RenderBlenderSettings()
+{
+#if LC_TEST_RENDER_DIALOG
+	lcBlenderTest Test;
+
+	QVERIFY(Test.Start(lcRenderDialogMode::RenderBlender));
+	lcSetProfileString(LC_PROFILE_BLENDER_LDRAW_CONFIG_PATH, QString());
+	const lcProfileStringScope Version(LC_PROFILE_BLENDER_VERSION, "v4.2");
+
+	QVERIFY(QDir(Test.GetDataFolder()).mkpath("Blender/config"));
+	QFile BlendFile(QDir(Test.GetDataFolder()).filePath("Blender/config/" LC_BLENDER_ADDON_BLEND_FILE));
+	QVERIFY(BlendFile.open(QIODevice::WriteOnly));
+	BlendFile.close();
+
+	QVERIFY(Test.Render());
+	QCOMPARE(Test.Messages.Messages, QStringList());
+	QVERIFY(lcIsPicture(Test.GetOutput()->text(), lcGetTestPicture()));
+	QCOMPARE(Test.Fake.GetArguments().mid(0, 3), (QStringList{ "--background", BlendFile.fileName(), "--python-expr" }));
+
+	const QString FileName = QDir(Test.GetDataFolder()).filePath("Blender/addons/" LC_BLENDER_ADDON_RENDER_FOLDER "/config/LDrawRendererPreferences.ini");
+	QCOMPARE(lcGetProfileString(LC_PROFILE_BLENDER_LDRAW_CONFIG_PATH), FileName);
+	QCOMPARE(lcGetProfileString(LC_PROFILE_BLENDER_IMPORT_MODULE), QString("TN"));
+	QCOMPARE(lcGetProfileString(LC_PROFILE_BLENDER_VERSION), QString("v4.2"));
+
+	const QSettings Settings(FileName, QSettings::IniFormat);
+	QVERIFY(Settings.childGroups().contains("ImportLDraw"));
+	QVERIFY(Settings.childGroups().contains("ImportLDrawMM"));
+#else
+	QSKIP("The renderers are only replaced on Linux.");
+#endif
+}
+
+void lcRenderDialogTests::RenderExistingFile_data()
+{
+	QTest::addColumn<bool>("Blender");
+
+	QTest::newRow("POV-Ray") << false;
+	QTest::newRow("Blender") << true;
+}
+
+void lcRenderDialogTests::RenderExistingFile()
+{
+#if LC_TEST_RENDER_DIALOG
+	QFETCH(bool, Blender);
+	std::unique_ptr<lcPovTest> PovTest;
+	std::unique_ptr<lcBlenderTest> BlenderTest;
+	const QImage OldPicture = lcGetTestPicture(Qt::green);
+
+	if (Blender)
+	{
+		BlenderTest = std::make_unique<lcBlenderTest>();
+		QVERIFY(BlenderTest->Start(lcRenderDialogMode::RenderBlender));
+	}
+	else
+	{
+		PovTest = std::make_unique<lcPovTest>();
+		QVERIFY(PovTest->Start());
+	}
+
+	lcRenderDialogTest& Test = Blender ? static_cast<lcRenderDialogTest&>(*BlenderTest) : static_cast<lcRenderDialogTest&>(*PovTest);
+
+	const QString FileName = Test.GetOutput()->text();
+	QVERIFY(OldPicture.save(FileName));
+
+	// Nothing starts if the user wants to keep the file.
+	Test.Messages.Answer = QMessageBox::No;
+	QVERIFY(Test.Render());
+	QCOMPARE(Test.Messages.Messages.size(), 1);
+	QVERIFY(Test.Messages.Messages[0].contains(FileName));
+	QVERIFY(!Test.Fake.WasStarted());
+	QVERIFY(lcIsPicture(FileName, OldPicture));
+
+	// A render without a picture is an error and doesn't touch the file.
+	const char* PictureName = Blender ? "picture" : "output";
+	Test.Messages.Answer = QMessageBox::Yes;
+	QVERIFY(QFile::remove(Test.Fake.Directory.filePath(PictureName)));
+	QVERIFY(Test.Render());
+	QVERIFY(Test.Fake.WasStarted());
+	QCOMPARE(Test.Messages.Messages.last(), QString("Render failed."));
+	QVERIFY(lcIsPicture(FileName, OldPicture));
+
+	// Neither does one that isn't a picture.
+	QVERIFY(Test.Fake.Write(PictureName, "no picture"));
+	QVERIFY(Test.Render());
+	QCOMPARE(Test.Messages.Messages.last(), QString("Render failed."));
+	QVERIFY(lcIsPicture(FileName, OldPicture));
+
+	QVERIFY(Test.Fake.Write(PictureName, lcGetPng(lcGetTestPicture())));
+	Test.Messages.Messages.clear();
+	QVERIFY(Test.Render());
+	QVERIFY(lcIsPicture(FileName, lcGetTestPicture()));
+	QCOMPARE(Test.Messages.Messages, QStringList());
+
+	// The next one asks again.
+	QVERIFY(Test.Render());
+	QCOMPARE(Test.Messages.Messages.size(), 1);
+#else
+	QSKIP("The renderers are only replaced on Linux.");
+#endif
+}
+
+// The file is written by another program and the name is changed while the renderer runs.
+void lcRenderDialogTests::RenderFileOfOtherProgram()
+{
+#if LC_TEST_RENDER_DIALOG
+	lcPovTest Test;
+	const QImage OtherPicture = lcGetTestPicture(Qt::green);
+
+	QVERIFY(Test.Start());
+
+	const QString FileName = Test.GetOutput()->text();
+	const QString OtherFileName = Test.Data.filePath("other.png");
+	QVERIFY(OtherPicture.save(OtherFileName));
+
+	Test.Messages.Answer = QMessageBox::No;
+	Test.GetButton("Render")->click();
+	QVERIFY(OtherPicture.save(FileName));
+	Test.GetOutput()->setText(OtherFileName);
+	QVERIFY(QTest::qWaitFor([&Test]() { return Test.GetButton("Render") != nullptr; }, 10000));
+
+	QCOMPARE(Test.Messages.Messages.size(), 1);
+	QVERIFY(Test.Messages.Messages[0].contains(FileName));
+	QVERIFY(lcIsPicture(FileName, OtherPicture));
+	QVERIFY(lcIsPicture(OtherFileName, OtherPicture));
+#else
+	QSKIP("The renderers are only replaced on Linux.");
+#endif
 }

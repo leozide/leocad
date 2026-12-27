@@ -29,4 +29,10 @@ private slots:
 	void RenderWindowsCommandLine();
 	void RenderBatchFiles();
 	void RenderJson();
+	void RenderBlenderMissing_data();
+	void RenderBlenderMissing();
+	void RenderBlenderSettings();
+	void RenderExistingFile_data();
+	void RenderExistingFile();
+	void RenderFileOfOtherProgram();
 };

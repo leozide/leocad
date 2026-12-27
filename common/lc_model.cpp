@@ -1160,7 +1160,7 @@ void lcModel::LoadLDraw(QIODevice& Device, Project* Project)
 
 	mFileLastStep = mPieces.empty() ? 1 : mPieces.back()->GetStepShow();
 	mFileEmptySteps = CurrentStep - mFileLastStep;
-	mCurrentStep = CurrentStep;
+	mCurrentStep = lcMin(static_cast<lcStep>(CurrentStep), GetLastStep()); // Many programs also end the last step.
 	CalculateStep(mCurrentStep);
 
 	delete Piece;

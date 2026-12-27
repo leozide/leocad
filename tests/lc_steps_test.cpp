@@ -31,7 +31,27 @@ static QByteArray lcGetStepsLines(const lcModel* Model, lcStep LastStep = 0, boo
 	return Text.mid(Text.indexOf(Header) + Header.size());
 }
 
-// The color and step of each piece after saving and loading a model.
+// The step after the last one that these lines end.
+static int lcGetFileSteps(const QByteArray& Lines)
+{
+	int Step = 1;
+	bool AfterStep = true;
+
+	for (const QByteArray& Line : Lines.split('\n'))
+	{
+		const bool IsStep = Line.startsWith("0 STEP");
+
+		if (IsStep || (Line.startsWith("0 ROTSTEP") && !AfterStep))
+			Step++;
+
+		if (IsStep || Line.startsWith("0 ROTSTEP") || Line.startsWith("1 "))
+			AfterStep = IsStep;
+	}
+
+	return Step;
+}
+
+// The color and step of each piece after saving and loading a model, and the step at the end of the file.
 static QString lcGetSavedSteps(const lcModel* Model)
 {
 	QByteArray Text = lcGetStepsText(Model);
@@ -45,7 +65,7 @@ static QString lcGetSavedSteps(const lcModel* Model)
 	for (const std::unique_ptr<lcPiece>& Piece : Copy.GetPieces())
 		Steps.append(QString("%1:%2").arg(QString::number(Piece->GetColorCode()), QString::number(Piece->GetStepShow())));
 
-	return QString("%1 at %2").arg(Steps.join(' '), QString::number(Copy.GetCurrentStep()));
+	return QString("%1 at %2").arg(Steps.join(' '), QString::number(lcGetFileSteps(Text)));
 }
 
 static void lcSelectSteps(lcModel* Model, const std::vector<quint32>& Colors)
@@ -188,6 +208,44 @@ void lcStepsTests::StepsSaveReplacedModel()
 	QCOMPARE(lcGetStepsLines(Test.GetModel()), lcStepsLine(3) + lcStepsLine(4));
 }
 
+void lcStepsTests::StepsLoadCurrent_data()
+{
+	QTest::addColumn<QByteArray>("End");
+	QTest::addColumn<int>("LastStep");
+
+	QTest::newRow("none") << QByteArray() << 2;
+	QTest::newRow("last step") << QByteArray("0 STEP\r\n") << 2;
+	QTest::newRow("several") << QByteArray("0 STEP\r\n0 STEP\r\n") << 2;
+	QTest::newRow("rotation") << QByteArray("0 ROTSTEP 1 0 0 ABS\r\n") << 2;
+	QTest::newRow("camera key") << QByteArray("0 STEP\r\n0 !LEOCAD CAMERA POSITION_KEY 1 0 0 0 POSITION_KEY 3 0 0 10 TARGET_POSITION 9 9 9 UP_VECTOR 0 0 1\r\n0 !LEOCAD CAMERA NAME cam\r\n") << 3;
+}
+
+// A model is shown at its last step, also if the file has the end of it.
+void lcStepsTests::StepsLoadCurrent()
+{
+	QFETCH(QByteArray, End);
+	QFETCH(int, LastStep);
+
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load("0 FILE main.ldr\n0 main\n0 Author: \n" + lcStepsLine(1) + "0 STEP\r\n" + lcStepsLine(2) + End));
+
+	const lcMcpToolResult Result = Test.Call("get_project");
+	const QString Step = QString("at step %1 of %1").arg(LastStep);
+	MCP_VERIFY(Result);
+	QVERIFY2(Result.Text.contains(Step), qPrintable(Result.Text));
+	QCOMPARE(Result.Data.toObject()["current_step"].toInt(), LastStep);
+
+	QStringList Labels;
+
+	for (const QLabel* Label : Test.Window->statusBar()->findChildren<QLabel*>())
+		Labels.append(Label->text());
+
+	QVERIFY2(Labels.contains(QString("Step %1").arg(LastStep)), qPrintable(Labels.join('|')));
+
+	const QByteArray Lines = lcGetStepsLines(Test.GetModel());
+	QVERIFY2(Lines.startsWith(lcStepsLine(1) + "0 STEP\r\n" + lcStepsLine(2) + End.left(End.indexOf("0 !LEOCAD"))), Lines.constData());
+}
+
 void lcStepsTests::CameraSaveHidden_data()
 {
 	QTest::addColumn<bool>("Hidden");
@@ -285,7 +343,7 @@ void lcStepsTests::RotationSteps()
 	QVERIFY(Test.Load("0 FILE main.ldr\n0 main\n0 Author: \n" + Lines));
 
 	lcModel* Model = Test.GetModel();
-	QCOMPARE(QString("%1 at %2").arg(lcGetPieceSteps(Model), QString::number(Model->GetCurrentStep())), Steps);
+	QCOMPARE(QString("%1 at %2").arg(lcGetPieceSteps(Model), QString::number(lcGetFileSteps(Lines))), Steps);
 	QCOMPARE(lcGetStepsLines(Model), Lines);
 	QCOMPARE(lcGetSavedSteps(Model), Steps);
 }

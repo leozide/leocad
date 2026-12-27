@@ -240,6 +240,7 @@ SOURCES += \
 	common/lc_htmldialog.cpp \
 	common/lc_http.cpp \
 	common/lc_imagedialog.cpp \
+	common/lc_imagereader.cpp \
 	common/lc_instructions.cpp \
 	common/lc_instructionsdata.cpp \
 	common/lc_instructionsdialog.cpp \
@@ -368,6 +369,7 @@ HEADERS += \
 	common/lc_htmldialog.h \
 	common/lc_http.h \
 	common/lc_imagedialog.h \
+	common/lc_imagereader.h \
 	common/lc_instructions.h \
 	common/lc_instructionsdata.h \
 	common/lc_instructionsdialog.h \

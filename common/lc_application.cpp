@@ -211,6 +211,11 @@ lcApplication::lcApplication(int& Argc, char** Argv)
 	gApplication = this;
 	mDefaultStyle = style()->objectName();
 
+#if (QT_VERSION >= QT_VERSION_CHECK(6, 0, 0))
+	// In MiB. The largest picture that lc_imagereader.h accepts needs this with 16 bits per channel.
+	QImageReader::setAllocationLimit(256);
+#endif
+
 	lcProfileInit();
 
 	mPreferences.LoadDefaults();

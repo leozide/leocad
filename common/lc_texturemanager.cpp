@@ -1,6 +1,7 @@
 #include "lc_global.h"
 #include "lc_texturemanager.h"
 #include "lc_file.h"
+#include "lc_imagereader.h"
 #include "lc_string.h"
 #include "lc_texture.h"
 
@@ -88,35 +89,25 @@ lcTextureBuildResult lcTextureManager::DecodeTextureData(lcFile& File)
 {
 	lcTextureBuildResult Result;
 
-	bool Loaded = false;
+	lcResult<QImage> Image = lcUnexpected(QString());
 
 	if (lcMemFile* MemoryFile = dynamic_cast<lcMemFile*>(&File))
 	{
-		if (MemoryFile->mBuffer && MemoryFile->mPosition < MemoryFile->mFileSize)
-		{
-			const size_t Length = MemoryFile->mFileSize - MemoryFile->mPosition;
+		const size_t Length = MemoryFile->mBuffer && MemoryFile->mPosition < MemoryFile->mFileSize ? MemoryFile->mFileSize - MemoryFile->mPosition : 0;
 
-			if (Length <= static_cast<size_t>(std::numeric_limits<int>::max()))
-				Loaded = Result.DecodedImage.loadFromData(MemoryFile->mBuffer + MemoryFile->mPosition, static_cast<int>(Length));
-		}
+		// Too long files aren't read, so it doesn't matter how long they are.
+		if (Length)
+			Image = lcReadUntrustedImage(QByteArray::fromRawData(reinterpret_cast<const char*>(MemoryFile->mBuffer) + MemoryFile->mPosition, static_cast<int>(qMin<size_t>(Length, lcImageLimits::MaxFileSize + 1))));
 	}
 	else if (lcDiskFile* DiskFile = dynamic_cast<lcDiskFile*>(&File))
-	{
-		QFile& Device = DiskFile->GetFile();
-		const qint64 Position = Device.pos();
+		Image = lcReadUntrustedImage(DiskFile->GetFile());
 
-		if (Position >= 0)
-		{
-			Loaded = Result.DecodedImage.load(&Device, nullptr);
-			const bool Restored = Device.seek(Position);
-			Loaded = Loaded && Restored;
-		}
-	}
-
-	if (!Loaded || Result.DecodedImage.isNull())
+	if (Image)
+		Result.DecodedImage = std::move(Image.value());
+	else
 	{
-		Result.DecodedImage = QImage();
 		Result.Error = lcTextureLoadError::DecodeFailed;
+		Result.ErrorDetails = Image.error();
 	}
 
 	return Result;

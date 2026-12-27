@@ -14,6 +14,7 @@
 #include "lc_application.h"
 #include "lc_profile.h"
 #include "lc_file.h"
+#include "lc_imagereader.h"
 #include "lc_studioimport.h"
 #include "lc_zipfile.h"
 #include "lc_modellistdialog.h"
@@ -1243,6 +1244,26 @@ lcResult<void> Project::LoadLDrawDocument(const QByteArray& FileData, const Proj
 	bool HasImplicitContent = false;
 	bool HasImplicitGeometry = false;
 	std::shared_ptr<lcEmbeddedData> Data;
+	qint64 PixelCount = 0;
+
+	// The files themselves are small, but the pictures in them can need more memory than there is. The ones that are too large alone are refused when they're used.
+	const auto CheckPictureSize = [&PixelCount](lcEmbeddedData& Picture)
+	{
+		if (!Picture.Error.isEmpty() || !Picture.HasValidEncoding())
+			return;
+
+		const lcResult<QSize> Size = lcReadUntrustedImageSize(QByteArray::fromBase64(Picture.EncodedData));
+
+		if (!Size)
+			return;
+
+		const qint64 Pixels = static_cast<qint64>(Size.value().width()) * Size.value().height();
+
+		if (PixelCount + Pixels > lcImageLimits::MaxProjectPixels)
+			Picture.Error = tr("The pictures in the file have more than %1 megapixels together.").arg(lcImageLimits::MaxProjectPixels / (1024 * 1024));
+		else
+			PixelCount += Pixels;
+	};
 
 	const auto FinishBlock = [&](qint64 End, bool KeepImplicit)
 	{
@@ -1264,6 +1285,7 @@ lcResult<void> Project::LoadLDrawDocument(const QByteArray& FileData, const Proj
 		else if (Type == BlockType::Data)
 		{
 			Data->RawBlock = Block.Raw;
+			CheckPictureSize(*Data);
 
 			if (Data->FileName.isEmpty())
 				Data->Error = tr("Embedded data has no filename.");

@@ -1,0 +1,20 @@
+#pragma once
+
+#include "lc_povray_test.h"
+
+// Integration tests for pictures in models and for decorated parts, run by the model instance test executable.
+class lcDecorateTests : public lcPovRayTests
+{
+	Q_OBJECT
+
+private slots:
+	void LibraryTexturesDecode();
+	void ImageReaderFiles_data();
+	void ImageReaderFiles();
+	void ImageReaderDamagedFiles_data();
+	void ImageReaderDamagedFiles();
+	void ImageReaderDevices();
+	void EmbeddedPictureLimits();
+	void EmbeddedPicturesMany();
+	void EmbeddedPictureErrors();
+};

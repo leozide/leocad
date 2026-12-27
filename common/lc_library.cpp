@@ -651,8 +651,15 @@ lcTextureBuildResult lcPiecesLibrary::BuildTextureData(const lcFileSource& Sourc
 
 	lcTextureBuildResult Result = mTextureManager->BuildTextureData(*File.value());
 
-	if (Result.DecodedImage.isNull() && Source.EmbeddedData)
-		Result.ErrorDetails = tr("Could not decode embedded texture '%1'.").arg(Source.EmbeddedData->FileName);
+	if (Result.DecodedImage.isNull())
+	{
+		const QString Message = Source.EmbeddedData ? tr("Could not decode embedded texture '%1'.").arg(Source.EmbeddedData->FileName) : tr("Could not load texture '%1'.").arg(QFileInfo(Source.FilePath).fileName());
+
+		if (Source.EmbeddedData || !Source.FilePath.isEmpty())
+			Result.ErrorDetails = (Message + QLatin1Char(' ') + Result.ErrorDetails).trimmed();
+		else
+			Result.ErrorDetails.clear();
+	}
 
 	return Result;
 }

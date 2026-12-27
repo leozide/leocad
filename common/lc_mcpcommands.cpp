@@ -333,7 +333,7 @@ lcMcpCommands::lcMcpCommands()
 
 	mCommands.push_back(lcMcpCommand{ "get_instructions", "Get building instructions",
 		"List the pages of the building instructions of the project, with the steps on each of them: model, step, view and new parts. The pages are made from the steps of the models. "
-		"A submodel has pages of its own before the step that uses it first. The last pages list all parts.",
+		"A submodel has pages of its own before the step that uses it first, or is a callout: a box next to the step, with the steps of the submodel. The last pages list all parts.",
 		lcMcpMakeSchema(QJsonObject{
 			{ "first_page", Describe(PageProperty, "First page to list. Default: 1.") },
 			{ "limit", QJsonObject{ { "type", "integer" }, { "minimum", 1 }, { "maximum", LC_MCP_INSTRUCTIONS_MAX_LIMIT }, { "description", QString::fromLatin1("Maximum number of pages to list. Default: %1.").arg(LC_MCP_INSTRUCTIONS_DEFAULT_LIMIT) } } }
@@ -349,13 +349,14 @@ lcMcpCommands::lcMcpCommands()
 		false, false, &lcMcpCommands::GetInstructionsPage });
 
 	mCommands.push_back(lcMcpCommand{ "edit_instructions", "Edit building instructions",
-		"Change the page setup of the building instructions, or how they show a step: its view, a page break before it, or its pieces together with the ones of the next step. "
+		"Change the page setup of the building instructions, or how they show a step: its view, a page break before it, its pieces together with the ones of the next step, or its submodels as callouts. "
 		"The pieces themselves are changed with edit_model. All ops of a call must be for the same model and are one undo step of it, nothing is changed if one of them fails.",
 		lcMcpMakeSchema(QJsonObject{
 			{ "ops", QJsonObject{ { "type", "array" }, { "maxItems", LC_MCP_MAX_EDIT_OPS }, { "items", lcMcpMakeSchema(QJsonObject{
-				{ "op", QJsonObject{ { "type", "string" }, { "enum", QJsonArray{ "page_setup", "step", "clear" } }, { "description", "page_setup changes the pages of the project, step how a step is shown, clear removes everything that was set for the steps of a model." } } },
+				{ "op", QJsonObject{ { "type", "string" }, { "enum", QJsonArray{ "page_setup", "step", "callout", "clear" } }, { "description", "page_setup changes the pages of the project, step how a step is shown, callout if a submodel is built in a box next to the steps that use it instead of on pages of its own, "
+					"clear removes everything that was set for the steps of a model." } } },
 				{ "model", ModelProperty },
-				{ "step", QJsonObject{ { "type", "integer" }, { "minimum", 1 }, { "maximum", MaxStep }, { "description", "For step." } } },
+				{ "step", QJsonObject{ { "type", "integer" }, { "minimum", 1 }, { "maximum", MaxStep }, { "description", "For step. For callout: default is all steps that use the submodel." } } },
 				{ "view", Describe(lcMcpMakeSchema(QJsonObject{
 					{ "latitude", QJsonObject{ { "type", "number" }, { "minimum", -lcInstructionsMaxLatitude }, { "maximum", lcInstructionsMaxLatitude }, { "description", "Degrees above the ground, negative to look from below. Default: 30." } } },
 					{ "longitude", Describe(AngleProperty, "Degrees around the model, 0 looks from the front. Default: 45.") },
@@ -366,6 +367,8 @@ lcMcpCommands::lcMcpCommands()
 				{ "reset_view", Describe(BooleanProperty, "For step: remove its own view.") },
 				{ "page_break", Describe(BooleanProperty, "For step: start a new page.") },
 				{ "hidden", Describe(BooleanProperty, "For step: leave it out, its pieces are added in the next step that is shown.") },
+				{ "submodel", QJsonObject{ { "type", "string" }, { "description", "For callout: name of the submodel. The model is the one that uses it." } } },
+				{ "callout", Describe(BooleanProperty, "For callout: false gives the submodel pages of its own again. Default: true.") },
 				{ "paper", QJsonObject{ { "type", "string" }, { "enum", QJsonArray{ "a4", "a5", "letter" } }, { "description", "For page_setup." } } },
 				{ "landscape", Describe(BooleanProperty, "For page_setup.") },
 				{ "size", QJsonObject{ { "type", "array" }, { "maxItems", 2 }, { "items", QJsonObject{ { "type", "number" }, { "minimum", lcInstructionsMinPageSize }, { "maximum", lcInstructionsMaxPageSize } } }, { "description", "For page_setup: width and height in millimeters, instead of paper." } } },
@@ -433,7 +436,8 @@ QString lcMcpCommands::GetInstructions()
 		"\n"
 		"Building instructions: use submodels for the parts of a model that are built on their own. If a model has no steps, call suggest_steps for it and for its submodels, with apply once the result looks right, "
 		"then look at some steps with get_snapshot and correct them with op set of edit_model. "
-		"get_instructions lists the pages. Look at some of them with get_instructions_page before export_instructions, and turn the view with edit_instructions if the new pieces of a step can't be seen.\n"
+		"get_instructions lists the pages. Look at some of them with get_instructions_page before export_instructions, and turn the view with edit_instructions if the new pieces of a step can't be seen. "
+		"Show small submodels with up to 6 steps as callouts, next to the step that uses them, with op callout of edit_instructions.\n"
 		"\n"
 		"The user can work on the project at the same time. If a tool reports that LeoCAD is busy, wait a moment and try again. Never discard unsaved changes or overwrite a file unless the user agreed to it.\n"
 		"\n"

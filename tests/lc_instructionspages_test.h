@@ -41,4 +41,5 @@ private slots:
 	void PagesCalloutsStayInMargins_data();
 	void PagesCalloutsStayInMargins();
 	void PagesCalloutPicture();
+	void PagesWindowCallouts();
 };

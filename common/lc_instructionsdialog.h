@@ -84,6 +84,7 @@ protected slots:
 	void UseMainWindowView();
 	void ResetView();
 	void ShowHiddenSteps();
+	void CalloutClicked();
 	void CurrentPageChanged(int Page);
 	void StepClicked(int StepIndex);
 	void PageTurned(const QPoint& Distance, bool Finished);
@@ -98,8 +99,10 @@ protected:
 	void CreateToolBar();
 	void CreatePageControls(QVBoxLayout* Layout);
 	void CreateStepControls(QVBoxLayout* Layout);
+	size_t FindStepPage(const lcModel* Model, lcStep Step) const;
 	void UpdateInstructions(const lcModel* Model, lcStep Step);
 	void UpdateControls();
+	void UpdateCalloutControls(const lcInstructionsStep* Step);
 	void UpdateActions();
 	const lcInstructionsStep* GetCurrentStep() const;
 	void ChangeData(lcModel* Model, const lcInstructionsModelData& Data, const QString& Description);
@@ -161,4 +164,9 @@ protected:
 	QCheckBox* mPageBreakCheck = nullptr;
 	QCheckBox* mHiddenCheck = nullptr;
 	QPushButton* mShowHiddenButton = nullptr;
+	QGroupBox* mCalloutGroup = nullptr;
+	QVBoxLayout* mCalloutLayout = nullptr;
+	std::vector<QCheckBox*> mCalloutChecks; // One for each submodel of the step.
+	QCheckBox* mAllUsesCheck = nullptr;
+	QLabel* mIssueLabel = nullptr;
 };

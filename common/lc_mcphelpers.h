@@ -27,6 +27,7 @@ constexpr int LC_MCP_INSTRUCTIONS_MAX_LIMIT = 200;
 constexpr int LC_MCP_INSTRUCTIONS_DEFAULT_WIDTH = 800;
 constexpr int LC_MCP_INSTRUCTIONS_MIN_WIDTH = 200;
 constexpr int LC_MCP_INSTRUCTIONS_MAX_WIDTH = 2048;
+constexpr size_t LC_MCP_INSTRUCTIONS_MAX_ISSUES = 20;
 constexpr size_t LC_MCP_INSTRUCTIONS_MAX_STEP_PIECES = 20; // More of them in one step are probably a mistake.
 constexpr int LC_MCP_MAX_ISSUES = 100;
 constexpr int LC_MCP_MAX_ISSUE_PIECES = 20;

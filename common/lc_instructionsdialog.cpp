@@ -76,11 +76,14 @@ int lcInstructionsPageView::FindStep(const QPointF& Position) const
 	const QRectF PageRect = GetPageRect();
 	const QPointF Point = (Position - PageRect.topLeft()) * (mPageSize.width() / PageRect.width());
 
+	int FoundStep = -1;
+
+	// The steps of a callout are inside of the step that they belong to, and come after it.
 	for (size_t StepIndex = 0; StepIndex < mSteps.size(); StepIndex++)
 		if (mSteps[StepIndex].contains(Point))
-			return static_cast<int>(StepIndex);
+			FoundStep = static_cast<int>(StepIndex);
 
-	return -1;
+	return FoundStep;
 }
 
 void lcInstructionsPageView::paintEvent(QPaintEvent* Event)
@@ -438,6 +441,23 @@ void lcInstructionsDialog::CreateStepControls(QVBoxLayout* Layout)
 	Form->addRow(mShowHiddenButton);
 
 	Layout->addWidget(mStepGroup);
+
+	mCalloutGroup = new QGroupBox(tr("Callouts"), this);
+	mCalloutLayout = new QVBoxLayout(mCalloutGroup);
+
+	mAllUsesCheck = new QCheckBox(tr("In all steps of this model"), this);
+	mAllUsesCheck->setObjectName("AllUses");
+	mAllUsesCheck->setChecked(true);
+	mAllUsesCheck->setToolTip(tr("Changes the callouts of a submodel in all steps that use it, not only in this one."));
+	mCalloutLayout->addWidget(mAllUsesCheck);
+
+	mIssueLabel = new QLabel(this);
+	mIssueLabel->setObjectName("Issues");
+	mIssueLabel->setWordWrap(true);
+	mIssueLabel->setTextFormat(Qt::PlainText);
+
+	Layout->addWidget(mCalloutGroup);
+	Layout->addWidget(mIssueLabel);
 }
 
 const lcInstructionsStep* lcInstructionsDialog::GetCurrentStep() const
@@ -450,24 +470,53 @@ const lcInstructionsStep* lcInstructionsDialog::GetCurrentStep() const
 	return &Pages[mCurrentPage].Steps[mCurrentStep];
 }
 
+// Returns the page with a step. A submodel can be a callout on several pages, so this is the one that is the nearest to the current page.
+size_t lcInstructionsDialog::FindStepPage(const lcModel* Model, lcStep Step) const
+{
+	const std::vector<lcInstructionsPage>& Pages = mInstructions.GetPages();
+	std::optional<size_t> NearestPage;
+	const auto GetDistance = [this](size_t PageIndex)
+	{
+		return PageIndex > mCurrentPage ? PageIndex - mCurrentPage : mCurrentPage - PageIndex;
+	};
+
+	for (size_t PageIndex = 0; PageIndex < Pages.size(); PageIndex++)
+	{
+		const std::vector<lcInstructionsStep>& Steps = Pages[PageIndex].Steps;
+		const bool HasStep = std::any_of(Steps.begin(), Steps.end(), [Model, Step](const lcInstructionsStep& PageStep) { return PageStep.Model == Model && PageStep.Step == Step; });
+
+		if (HasStep && (!NearestPage || GetDistance(PageIndex) < GetDistance(*NearestPage)))
+			NearestPage = PageIndex;
+	}
+
+	return NearestPage ? *NearestPage : mInstructions.FindPage(Model, Step);
+}
+
 // Makes the pages again, and stays at the page with this step.
 void lcInstructionsDialog::UpdateInstructions(const lcModel* Model, lcStep Step)
 {
-	const size_t OldPage = mCurrentPage;
-
 	mInstructions.Update();
 
 	const std::vector<lcInstructionsPage>& Pages = mInstructions.GetPages();
 
-	mCurrentPage = Model ? mInstructions.FindPage(Model, Step) : qMin(OldPage, Pages.empty() ? 0 : Pages.size() - 1);
+	mCurrentPage = Model ? FindStepPage(Model, Step) : qMin(mCurrentPage, Pages.empty() ? 0 : Pages.size() - 1);
 	mCurrentStep = 0;
 
 	if (Model && mCurrentPage < Pages.size())
 	{
 		const std::vector<lcInstructionsStep>& Steps = Pages[mCurrentPage].Steps;
 
-		while (mCurrentStep + 1 < Steps.size() && Steps[mCurrentStep].Step < Step)
-			mCurrentStep++;
+		// The last one of the model if the step isn't there any more.
+		for (size_t StepIndex = 0; StepIndex < Steps.size(); StepIndex++)
+		{
+			if (Steps[StepIndex].Model != Model)
+				continue;
+
+			mCurrentStep = StepIndex;
+
+			if (Steps[StepIndex].Step >= Step)
+				break;
+		}
 	}
 
 	{
@@ -623,6 +672,7 @@ void lcInstructionsDialog::UpdateControls()
 	const lcInstructionsStep* const Step = GetCurrentStep();
 
 	mStepGroup->setEnabled(Step != nullptr);
+	UpdateCalloutControls(Step);
 
 	if (!Step)
 	{
@@ -649,6 +699,56 @@ void lcInstructionsDialog::UpdateControls()
 	mHiddenCheck->setChecked(StepData.Hidden);
 	mShowHiddenButton->setVisible(HiddenCount > 0);
 	mShowHiddenButton->setText(tr("Show %n Hidden Step(s)", "", HiddenCount));
+}
+
+void lcInstructionsDialog::UpdateCalloutControls(const lcInstructionsStep* Step)
+{
+	const size_t Count = Step && !Step->Parent ? Step->SubModels.size() : 0;
+	QStringList Issues;
+
+	while (mCalloutChecks.size() > Count)
+	{
+		// It can be the one that was just clicked.
+		mCalloutChecks.back()->hide();
+		mCalloutChecks.back()->deleteLater();
+		mCalloutChecks.pop_back();
+	}
+
+	while (mCalloutChecks.size() < Count)
+	{
+		QCheckBox* const Check = new QCheckBox(this);
+
+		Check->setToolTip(tr("Shows the steps of this submodel in a box next to the step, instead of on pages of its own."));
+		connect(Check, &QCheckBox::clicked, this, &lcInstructionsDialog::CalloutClicked);
+		mCalloutLayout->insertWidget(static_cast<int>(mCalloutChecks.size()), Check);
+		mCalloutChecks.push_back(Check);
+	}
+
+	if (Step)
+	{
+		const std::map<lcStep, lcInstructionsStepData>& Steps = Step->Model->GetInstructionsData().GetSteps();
+
+		for (size_t Index = 0; Index < Count; Index++)
+		{
+			const lcInstructionsSubModel& SubModel = Step->SubModels[Index];
+			const QString Name = SubModel.Model->GetFileName();
+			bool Callout = false;
+
+			for (auto StepIt = Steps.lower_bound(Step->FirstStep); StepIt != Steps.end() && StepIt->first <= Step->Step; ++StepIt)
+				Callout |= StepIt->second.HasCallout(Name);
+
+			mCalloutChecks[Index]->setText(QString("%1%2 %3").arg(QString::number(SubModel.Count), QChar(0x00d7), Name).replace(QLatin1Char('&'), QLatin1String("&&")));
+			mCalloutChecks[Index]->setChecked(Callout);
+		}
+
+		for (const lcInstructionsIssue& Issue : mInstructions.GetIssues())
+			if (Issue.Model == Step->Model && Issue.Step >= Step->FirstStep && Issue.Step <= Step->Step)
+				Issues.append(Issue.Text);
+	}
+
+	mCalloutGroup->setVisible(Count > 0);
+	mIssueLabel->setText(Issues.join(QLatin1Char('\n')));
+	mIssueLabel->setVisible(!Issues.isEmpty());
 }
 
 void lcInstructionsDialog::UpdateActions()
@@ -921,6 +1021,45 @@ void lcInstructionsDialog::ShowHiddenSteps()
 
 	ChangeData(Model, Data, tr("Instructions Step"));
 	UpdateInstructions(Model, FirstStep);
+}
+
+void lcInstructionsDialog::CalloutClicked()
+{
+	const auto Check = std::find(mCalloutChecks.begin(), mCalloutChecks.end(), sender());
+
+	if (!GetCurrentStep() || Check == mCalloutChecks.end())
+		return;
+
+	const size_t Index = Check - mCalloutChecks.begin();
+	const bool Callout = (*Check)->isChecked();
+
+	FinishZoom();
+
+	const lcInstructionsStep* const Step = GetCurrentStep();
+
+	if (!Step || Index >= Step->SubModels.size())
+		return;
+
+	lcModel* const Model = Step->Model;
+	const lcStep StepNumber = Step->Step;
+	const lcModel* const SubModel = Step->SubModels[Index].Model;
+	lcInstructionsModelData Data = Model->GetInstructionsData();
+
+	for (const lcStep SubModelStep : lcInstructions::GetSubModelSteps(Model, SubModel))
+	{
+		if (!mAllUsesCheck->isChecked() && (SubModelStep < Step->FirstStep || SubModelStep > StepNumber))
+			continue;
+
+		lcInstructionsStepData StepData = Data.GetStep(SubModelStep);
+
+		if (StepData.Callouts.size() < lcInstructionsMaxCallouts || !Callout)
+			StepData.SetCallout(SubModel->GetFileName(), Callout);
+
+		Data.SetStep(SubModelStep, StepData);
+	}
+
+	ChangeData(Model, Data, tr("Instructions Callout"));
+	UpdateInstructions(Model, StepNumber);
 }
 
 void lcInstructionsDialog::PageTurned(const QPoint& Distance, bool Finished)

@@ -12,6 +12,8 @@
   step of a model, where everything is new.
 - The parts of a step are drawn at the same scale on all pages, except for parts that are too large, and for steps with so many parts that they need to be smaller. If there is no room for the parts at half of the
   size, they get pages of their own before the step.
+- A small submodel can be a **callout** instead: a box next to the step that uses it, with all steps of the submodel and `4× window` as the title if four of them are needed. It has no pages of its own then, and its parts are
+  only in the box, not in the parts list of the step.
 - The last pages list all parts with their colors, numbers of pieces and part numbers.
 - A model starts on a new page. If there are several steps on a page, they fill it across or down.
 - Steps without anything new are left out, and so are hidden pieces.
@@ -25,6 +27,8 @@ The pages are on the left. Click a page to see it. On a page with several steps,
 - **Drag the model to turn it, use the mouse wheel to zoom.** The next steps of this model have the same view, until a step with a view of its own. Check *View for this step only* if they should not. The
   controls on the right have the same as numbers, *Use View of Main Window* takes the direction from there, and *Use View of Earlier Steps* removes the view of the step.
 - *Start a new page* puts a page break before the step. *Show with the next step* leaves the step out, and its pieces come with the next one. To get it back, select that next step and click *Show Hidden Step*.
+- *Callouts* has the submodels that the step uses. Check one to show it as a callout, in all steps of this model that use it, or only in this step if *In all steps of this model* isn't checked. If this isn't possible, the text
+  below says why, and the submodel has pages of its own.
 - The settings of the pages are for the whole project: the size of the paper, margins, steps on a page, and what is drawn.
 - *Export PDF...* and *Export Images...* ask for the pages and the resolution. Pictures get a number each, such as `house-001.png`. An export can be canceled, and then there is no new file, and an old one is not changed.
 - All changes are saved in the model file and can be undone, here with *Undo*, and in the main window for each model.
@@ -32,6 +36,19 @@ The pages are on the left. Click a page to see it. On a page with several steps,
 The window has to be closed before you can go on with the model, and the tools for [AI assistants](mcp.md) are refused until then.
 
 Pages of projects with very many pieces take a while. If a small picture on the left needs more than a second, the others only have their numbers.
+
+## Callouts
+
+The box is below the model or on its right, whichever leaves more room for the model. Its steps are in rows. If the model gets at least 40 % larger by it, the pictures in the box get smaller, down to about half of the normal
+size and never below 21 mm. 40 % of the width and height next to the box are always left for the model. If a step with callouts doesn't fit next to other steps, it gets a page of its own.
+
+A submodel has pages of its own as before, and the window and the tools say why, if
+
+- it has more than 6 steps,
+- there isn't enough room on the page for the box, or for all boxes of the step. The last one is left out first.
+
+There are no callouts in callouts: a submodel of a callout has pages of its own before the step. The number in the title is the number of submodels to build at that point: for a callout with two windows in a door that is built
+three times, it's six. If a later step has the callout again, the box is drawn again.
 
 ## Printing
 
@@ -65,8 +82,12 @@ The settings are lines that begin with `0 !LEOCAD INSTRUCTIONS`, see [building-s
   `PAGE`, `SHOW` or `VIEW` line are not kept. Versions up to 26.09 drop all of the lines.
 - A mirrored copy of a submodel has the same data, and its views are mirrored too.
 
+`STEP 4 CALLOUT window.ldr` shows this submodel as a callout in step 4. The name changes with the one of the submodel. If the submodel is deleted in the window, the line is removed too, with a message. Versions that don't know this line keep it.
+A line for a submodel that the step doesn't use is kept and has no effect, the window and the tools say so.
+
 ## Limits
 
 - Pages from 20 to 2000 mm, up to 10 by 10 steps on each.
 - 72 to 600 dpi. Pictures of a step have up to 64 million pixels, for larger ones the resolution is lower. PNG files have up to 128 million pixels.
-- There are no callouts, arrows, cover pages or styles yet, and texts and pictures can't be moved. New pieces that are behind others aren't seen: turn the step.
+- Up to 6 steps in a callout. There are no arrows from a callout to its place in the model.
+- There are no arrows, cover pages or styles yet, and texts and pictures can't be moved. New pieces that are behind others aren't seen: turn the step.

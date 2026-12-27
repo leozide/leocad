@@ -199,6 +199,77 @@ void lcMcpInstructionsTests::McpInstructionsIgnoredLines()
 	QVERIFY(GetWarnings(Imported).front().contains("roof.ldr"));
 }
 
+void lcMcpInstructionsTests::McpInstructionsCallouts()
+{
+	lcMcpTestWindow Test;
+	const QByteArray Line = "1 16 0 -96 0 1 0 0 0 1 0 0 0 1 wall.ldr\n";
+	QVERIFY(Test.Load(QByteArray(gMcpInstructionsModel).replace("0 FILE wall.ldr\n", "0 STEP\n" + Line + "0 FILE wall.ldr\n")));
+
+	const QString Before = Test.GetLDraw();
+	const auto GetSteps = [&Test](int Page)
+	{
+		return Test.Call("get_instructions").Data.toObject()["pages"].toArray()[Page - 1].toObject()["steps"].toArray();
+	};
+	const auto MakeOp = [](QJsonObject Op = QJsonObject())
+	{
+		Op.insert("op", "callout");
+		Op.insert("submodel", "Wall.ldr");
+
+		return Op;
+	};
+
+	// All uses by default.
+	const lcMcpToolResult Result = lcMcpEditInstructions(Test, { MakeOp() });
+	QVERIFY2(Result.Ok, qPrintable(Result.Text));
+	QCOMPARE(Result.Data.toObject()["page_count"].toInt(), 5);
+	QCOMPARE(Result.Data.toObject()["pages"].toArray(), QJsonArray({ 2, 4 }));
+	QVERIFY(Result.Data.toObject()["warnings"].toArray().isEmpty());
+
+	const QString Changed = Test.GetLDraw();
+	QVERIFY2(Changed.contains("INSTRUCTIONS STEP 2 CALLOUT wall.ldr") && Changed.contains("INSTRUCTIONS STEP 4 CALLOUT wall.ldr"), qPrintable(Changed));
+
+	const QJsonArray Steps = GetSteps(2);
+	QCOMPARE(Steps.size(), 1);
+	QCOMPARE(Steps[0].toObject()["parts"].toArray(), QJsonArray());
+
+	const QJsonObject Callout = Steps[0].toObject()["callouts"].toArray()[0].toObject();
+	QCOMPARE(Callout["submodel"].toString(), QString("wall.ldr"));
+	QCOMPARE(Callout["multiplier"].toInt(), 2);
+	QCOMPARE(Callout["steps"].toArray().size(), 2);
+	QCOMPARE(Callout["steps"].toArray()[1].toObject()["model"].toString(), QString("wall.ldr"));
+	QCOMPARE(Callout["steps"].toArray()[1].toObject()["parts"].toArray().size(), 1);
+	QCOMPARE(GetSteps(4)[0].toObject()["callouts"].toArray()[0].toObject()["multiplier"].toInt(), 1);
+	QVERIFY(Test.Call("get_instructions").Text.contains("callout wall.ldr, build it 2 times"));
+
+	MCP_VERIFY(Test.Call("undo"));
+	QCOMPARE(Test.GetLDraw(), Before);
+	MCP_VERIFY(Test.Call("redo"));
+
+	// One use has pages of its own again.
+	MCP_VERIFY(lcMcpEditInstructions(Test, { MakeOp({ { "step", 2 }, { "callout", false } }) }));
+	QCOMPARE(GetSteps(2)[0].toObject()["model"].toString(), QString("wall.ldr"));
+	QVERIFY(!Test.GetLDraw().contains("STEP 2 CALLOUT") && Test.GetLDraw().contains("STEP 4 CALLOUT"));
+
+	// A callout that a step doesn't use any more is reported, and can be removed.
+	QJsonArray Ids;
+	Ids.append(Test.GetIds()[4]);
+	MCP_VERIFY(Test.Edit({ QJsonObject{ { "op", "set" }, { "pieces", Ids }, { "step", 1 } }, QJsonObject{ { "op", "add" }, { "part", "3001.dat" }, { "color", 1 }, { "position", QJsonArray{ 0, -120, 0 } }, { "step", 4 } } }));
+	QVERIFY(Test.Call("get_instructions").Data.toObject()["warnings"].toArray()[0].toString().contains("main.ldr step 4: There is no callout for wall.ldr"));
+	MCP_VERIFY(lcMcpEditInstructions(Test, { MakeOp({ { "callout", false } }) }));
+	QVERIFY(Test.Call("get_instructions").Data.toObject()["warnings"].toArray().isEmpty() && !Test.GetLDraw().contains("CALLOUT"));
+
+	// The reason why a callout isn't shown.
+	QByteArray Tower;
+
+	for (int Step = 0; Step < 7; Step++)
+		Tower += "1 4 0 " + QByteArray::number(Step * -24) + " 0 1 0 0 0 1 0 0 0 1 3001.dat\n0 STEP\n";
+
+	MCP_VERIFY(Test.Call("put_model", { { "name", "wall.ldr" }, { "ldraw", QString::fromLatin1(Tower) }, { "replace", true } }));
+
+	const lcMcpToolResult Long = lcMcpEditInstructions(Test, { MakeOp({ { "step", 2 } }) });
+	QVERIFY2(Long.Ok && Long.Data.toObject()["warnings"].toArray()[0].toString().contains("callouts can only have 6"), qPrintable(Long.Text));
+}
+
 void lcMcpInstructionsTests::McpEditInstructionsErrors_data()
 {
 	QTest::addColumn<QJsonArray>("Ops");
@@ -207,7 +278,13 @@ void lcMcpInstructionsTests::McpEditInstructionsErrors_data()
 	const QJsonObject View{ { "longitude", 10 } };
 
 	QTest::newRow("no ops") << QJsonArray() << "no ops";
-	QTest::newRow("unknown op") << QJsonArray{ QJsonObject{ { "op", "callout" } } } << "op";
+	QTest::newRow("unknown op") << QJsonArray{ QJsonObject{ { "op", "arrow" } } } << "op";
+	QTest::newRow("callout without submodel") << QJsonArray{ QJsonObject{ { "op", "callout" } } } << "submodel is required";
+	QTest::newRow("callout of an unknown model") << QJsonArray{ QJsonObject{ { "op", "callout" }, { "submodel", "roof.ldr" } } } << "no model 'roof.ldr'";
+	QTest::newRow("callout of an unused model") << QJsonArray{ QJsonObject{ { "op", "callout" }, { "submodel", "main.ldr" } } } << "main.ldr doesn't use 'main.ldr'";
+	QTest::newRow("callout of another step") << QJsonArray{ QJsonObject{ { "op", "callout" }, { "submodel", "wall.ldr" }, { "step", 1 } } } << "step 1 of main.ldr doesn't use";
+	QTest::newRow("callout in the submodel") << QJsonArray{ QJsonObject{ { "op", "callout" }, { "model", "wall.ldr" }, { "submodel", "wall.ldr" } } } << "wall.ldr doesn't use";
+	QTest::newRow("submodel of a step") << QJsonArray{ lcMcpStepOp(1, { { "submodel", "wall.ldr" } }) } << "submodel can't be used";
 	QTest::newRow("no step") << QJsonArray{ QJsonObject{ { "op", "step" }, { "hidden", true } } } << "step is required";
 	QTest::newRow("step 0") << QJsonArray{ lcMcpStepOp(0) } << "step";
 	QTest::newRow("no such step") << QJsonArray{ lcMcpStepOp(4, { { "hidden", true } }) } << "the last step is 3";

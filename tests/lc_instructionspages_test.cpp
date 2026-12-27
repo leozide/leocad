@@ -1478,3 +1478,87 @@ void lcInstructionsPagesTests::PagesCalloutPicture()
 	const QPoint Middle(Box.center().x(), Box.top());
 	QVERIFY(lcGetPagesInk(Image, QRect(Middle - QPoint(20, 2), QSize(40, 5))).width() == 40);
 }
+
+void lcInstructionsPagesTests::PagesWindowCallouts()
+{
+	LC_TEST_NEEDS_PICTURES();
+
+	const QByteArray Lines = "0 FILE main.ldr\n" + lcPagesLine(16, 0, "wall.ldr") + lcPagesLine(16, 3, "wall.ldr") + lcPagesLine(16, 6, "a&b.ldr") + "0 STEP\n" + lcPagesLine(4, 7, "3001.dat") + "0 STEP\n" + lcPagesLine(16, 8, "wall.ldr");
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load(Lines + gPagesWall + "0 FILE a&b.ldr\n" + lcPagesLine(1, 0, "3003.dat") + lcPagesLine(1, 1, "wall.ldr")));
+
+	const lcModel* const Main = gApplication->mProject->GetMainModel();
+	lcInstructionsDialog Dialog(Test.Window.get(), gApplication->mProject);
+	QListWidget* const List = Dialog.findChild<QListWidget*>();
+	QCheckBox* const AllUses = Dialog.findChild<QCheckBox*>("AllUses");
+	QLabel* const Issues = Dialog.findChild<QLabel*>("Issues");
+	lcInstructionsPageView* const View = Dialog.findChild<lcInstructionsPageView*>();
+	const auto GetCheck = [&Dialog](const QString& Text)
+	{
+		for (QCheckBox* Check : Dialog.findChildren<QCheckBox*>())
+			if (!Check->isHidden() && Check->text().contains(Text))
+				return Check;
+
+		return static_cast<QCheckBox*>(nullptr);
+	};
+	const auto GetCallouts = [Main]()
+	{
+		return QStringList({ lcGetPagesStep(1, Main).Callouts.join(' '), lcGetPagesStep(3, Main).Callouts.join(' ') }).join('|');
+	};
+
+	QVERIFY(List && AllUses && Issues && View);
+	QCOMPARE(List->count(), 7);
+
+	// The pages of the submodels have none for themselves.
+	QVERIFY(!GetCheck("wall.ldr") && AllUses->parentWidget()->isHidden());
+
+	List->setCurrentRow(3);
+	QVERIFY(GetCheck(QString("2") + QChar(0x00d7) + " wall.ldr") && GetCheck("a&&b.ldr"));
+	QVERIFY(!GetCheck("wall.ldr")->isChecked() && AllUses->isChecked());
+
+	// One undo step for all uses, and the window stays at the step.
+	GetCheck("wall.ldr")->click();
+	QCOMPARE(GetCallouts(), QString("wall.ldr|wall.ldr"));
+	QVERIFY(GetCheck("wall.ldr")->isChecked() && Issues->isHidden());
+	QCOMPARE(List->count(), 7);
+
+	const int CalloutPage = List->currentRow();
+
+	AllUses->click();
+	GetCheck("wall.ldr")->click();
+	QCOMPARE(GetCallouts(), QString("|wall.ldr"));
+
+	const auto Undo = [&Dialog]()
+	{
+		for (QAction* Action : Dialog.findChildren<QAction*>())
+			if (Action->shortcut() == QKeySequence(QKeySequence::Undo))
+				Action->trigger();
+	};
+
+	Undo();
+	QCOMPARE(GetCallouts(), QString("wall.ldr|wall.ldr"));
+	QCOMPARE(List->currentRow(), CalloutPage);
+
+	// The steps in the callout can be selected and have a view, and the window stays at the page where this was done.
+	const lcModel* const Wall = gApplication->mProject->GetModel("wall.ldr");
+	QDoubleSpinBox* const Longitude = Dialog.findChild<QDoubleSpinBox*>("Longitude");
+
+	QMetaObject::invokeMethod(&Dialog, "CurrentPageChanged", Q_ARG(int, CalloutPage));
+	QMetaObject::invokeMethod(View, "StepClicked", Q_ARG(int, 2));
+	QVERIFY(AllUses->parentWidget()->isHidden());
+	Longitude->setValue(100.0);
+	QCOMPARE(lcGetPagesStep(2, Wall).View->Longitude, 100.0f);
+	QCOMPARE(List->currentRow(), CalloutPage);
+	QCOMPARE(Longitude->value(), 100.0);
+
+	List->setCurrentRow(List->count() - 2);
+	QMetaObject::invokeMethod(View, "StepClicked", Q_ARG(int, 2));
+	Longitude->setValue(50.0);
+	QCOMPARE(List->currentRow(), List->count() - 2);
+
+	Undo();
+	Undo();
+	Undo();
+	QCOMPARE(GetCallouts(), QString("|"));
+	QVERIFY(!Main->IsModified() && !Wall->IsModified());
+}

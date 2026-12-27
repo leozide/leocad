@@ -15,7 +15,7 @@ under a virtual display. Windows, macOS and Qt 5.9 have never been built.
 | Renderer for large models | done, reviewed, fixed |
 | Phase 3, package A: building aids | done, reviewed, fixed |
 | Phase 3, package B: exchange and parts | done as far as it needs no data of Rebrickable (commits 1 to 11 of the design), reviewed, fixed |
-| Phase 3, package C: instruction maker | stage 1 (steps) done and reviewed; stage 2 (pages, window, PDF and pictures, MCP tools) done, not reviewed yet; next are callouts and movable items |
+| Phase 3, package C: instruction maker | stage 1 (steps) done and reviewed; stage 2 (pages, window, PDF and pictures, MCP tools) done, reviewed, fixed; stage 3: callouts done, next are movable items |
 | Phase 3, package D: render and part designer | the old render dialogs and the scene for POV-Ray are repaired, not reviewed yet; the rest waits for a decision |
 
 Last full test run (building instructions, 463b4076): unit 258 passed; integration 1136 offscreen (98 skipped) and 1225 native (9 skipped); process test 22 of 22; tool scripts 22 of 22; Qt 5 and Qt 6 alike. The 9 need the full parts library,
@@ -46,7 +46,7 @@ the sample files or the PDF programs, and those for BrickLink, joints, keywords,
 - Rendering was never tried with a real POV-Ray or Blender, nor on Windows and macOS. In the scene for POV-Ray, lights of the model are 25 times too far away, and the default lights make hard shadows.
 - A model can name a file on the computer that is put into its scene for POV-Ray (`HEADER_INCLUDE_FILE`, `FOOTER_INCLUDE_FILE`).
 - The Blender add-on is compared with a checksum from the same address it is downloaded from.
-- Instructions: no callouts, arrows or cover page, nothing on a page can be moved, and new pieces behind others can't be seen. The orange outline is hard to see on brown and orange parts.
+- Instructions: no arrows or cover page, nothing on a page can be moved, and new pieces behind others can't be seen. The orange outline is hard to see on brown and orange parts.
 - Suggested steps: tall thin parts stand early, and nothing checks if new pieces can be seen. The window shows no picture of a step before it's applied.
 - Removing step 1 can leave two key frames at step 1 for a piece, camera or light. It was like that before, and a test pins it.
 - The instruction text of `get_snapshot` in large projects: far sections are simplified; `detail: "exact"`
@@ -291,3 +291,24 @@ Tests on de27b4a1: unit 258; integration 1217 offscreen (104 skipped) and 1319 n
 test is still watched, and the question about its changed file opens on top of the file dialog.
 
 **Not tried**: Windows and macOS, the download of the add-on, and all of it with the real programs.
+
+### 13. Package C: callouts — 2026-12-27
+
+**Findings of the review of stage 2**, each with a test that failed before:
+
+- `%1` in the name that the user chose for exported pictures was replaced. ("Keep placeholders in the names of exported pictures")
+- `put_model` and `import_models` ignored instruction lines above the limits and didn't say so. ("Report instruction lines that are ignored in imported models")
+- **An export went on after SIGTERM.** It stops at the next page now and leaves no files, and the copy for the recovery is saved: ended after 0.2 to 2.2 s with a PDF and with pictures of 500 pages. A hidden folder that is left if LeoCAD is
+  killed at once is removed by the next export after a day. ("Stop an export of the instructions when LeoCAD is asked to end")
+- The window could be used in the first half second of an export. ("Block the instructions window from the start of an export")
+- `2× door` didn't count that the house with the doors is built three times. It's `6× door` now. ("Count submodels in submodels that are built several times")
+
+Before the callouts, the pages were changed to be made in one pass ("Make the pages of the instructions in one pass"), because a step has to be on its page before it's known if its callouts fit. The pages of samples 05, 11, 12 and 15 have the
+same pixels as before.
+
+**Callouts.** A submodel with up to 6 steps can be a box next to the step that uses it, set in the window or with `edit_instructions`. The rules are in [instructions.md](instructions.md#callouts).
+
+- The box is where it leaves the model largest. At first it was only tried with the normal size of its pictures, and step 7 of *Upper Section* in sample 05 got a model of half the size it has now.
+- What doesn't fit has pages of its own as before, with a reason in the window and in the answers of the tools.
+- Renamed and mirrored submodels stay callouts. If one is deleted, a message says which callouts are removed.
+- Sample 05 has 72 pages instead of 91 with four of its submodels as callouts.

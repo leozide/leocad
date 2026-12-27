@@ -146,7 +146,7 @@ of a `library.bin` to `args`, or set the `LEOCAD_LIB` environment variable.
 | `insert_step` | Insert a building step. | model |
 | `remove_step` | Remove a building step, but not its pieces. | model |
 | `suggest_steps` | Sort the pieces of a model into building steps, and with `apply` put them there. | model |
-| `edit_instructions` | Change the page setup, or the view, page break and visibility of steps. | model |
+| `edit_instructions` | Change the page setup, the view, page break and visibility of steps, or which submodels are callouts. | model |
 | `undo` | Undo the last change to a model. | model |
 | `redo` | Repeat a change that was undone. | model |
 
@@ -249,9 +249,12 @@ The pages of the building instructions are made from the steps of the models, so
 - `get_instructions` lists up to `limit` pages, 50 by default, beginning with `first_page`; `next_page` is there if there are more. Each step has its `model`, its number in the model as `step`, the `number` on the page, its `view` and
   the new `parts`. `own` is `true` if the view was set for this step, and not for an earlier one. `first_step` is there if the pieces of hidden steps before it are included, and `multiplier` if the submodel is needed more than once.
 - `get_instructions_page` returns the same picture that is exported, 800 pixels wide by default and up to 2048.
-- `edit_instructions` has the ops `page_setup` for the pages of the project, `step` for a step of a model, and `clear` to remove all that was set for the steps of a model. What is left out in an op stays as it is. A view with
+- `edit_instructions` has the ops `page_setup` for the pages of the project, `step` for a step of a model, `callout` for a submodel, and `clear` to remove all that was set for the steps of a model. What is left out in an op stays as it is. A view with
   `latitude`, `longitude`, `roll` and `zoom` is used until the next step with a view of its own, or only for one step with `this_step_only`. **All ops of a call must be for the same model**, and are one undo step of it. `page_setup` belongs
   to the main model.
+- The op `callout` with a `submodel` shows its steps in a box next to the step of the model that uses it, and not on pages of its own. It's for all steps that use the submodel, or only for `step`. `"callout": false` takes it back.
+  `get_instructions` has the steps of the box in `callouts` of the step, with `multiplier`, how many have to be built. A callout has up to 6 steps and must fit on the page. If it doesn't, the submodel keeps its pages, and `warnings`
+  of both tools say why.
 - `export_instructions` writes a PDF file with 300 dpi or PNG files with 150 dpi, unless `dpi` says something else from 72 to 600. The path `house.png` becomes `house-001.png` and so on. `first_page` and `last_page` export a part.
   The same rules as for `export` are used for the path and for existing files. If anything goes wrong there is no file, and an old one is as it was.
 - **Limits**: LeoCAD can't do anything else during an export, so it stops after 5 minutes with an error. Export fewer pages at a time then.

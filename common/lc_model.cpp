@@ -774,7 +774,7 @@ void lcModel::SaveLDraw(QTextStream& Stream, bool SelectedOnly, lcStep LastStep,
 	Stream.flush();
 }
 
-void lcModel::LoadLDraw(QIODevice& Device, Project* Project)
+lcResult<void> lcModel::LoadLDraw(QIODevice& Device, Project* Project)
 {
 	lcPiece* Piece = nullptr;
 	lcCamera* Camera = nullptr;
@@ -792,9 +792,14 @@ void lcModel::LoadLDraw(QIODevice& Device, Project* Project)
 	mPreferCurrentAssetDirectory = true;
 	bool ReadingHeader = true;
 	bool FirstLine = true;
+	bool ExplicitModel = false;
+	bool NameConflictsWithPart = false;
+	int LineNumber = 0;
+	QString Error;
 
 	while (!Device.atEnd())
 	{
+		LineNumber++;
 		const qint64 Pos = Device.pos();
 		QString OriginalLine = Device.readLine();
 		QString Line = OriginalLine.trimmed();
@@ -809,6 +814,7 @@ void lcModel::LoadLDraw(QIODevice& Device, Project* Project)
 
 			if (Token == QLatin1String("FILE"))
 			{
+				ExplicitModel = true;
 				QString Name = LineStream.readAll().trimmed();
 
 				if (mProperties.mFileName != Name)
@@ -949,7 +955,7 @@ void lcModel::LoadLDraw(QIODevice& Device, Project* Project)
 			int ColorCode;
 			LineStream >> ColorCode;
 
-			float IncludeMatrix[12];
+			float IncludeMatrix[12] = {};
 			for (int TokenIdx = 0; TokenIdx < 12; TokenIdx++)
 				LineStream >> IncludeMatrix[TokenIdx];
 
@@ -958,8 +964,12 @@ void lcModel::LoadLDraw(QIODevice& Device, Project* Project)
 
 			QString PartId = LineStream.readAll().trimmed();
 
-			if (PartId.isEmpty())
-				continue;
+			if (LineStream.status() != QTextStream::Ok || PartId.isEmpty() ||
+				!std::all_of(std::begin(IncludeMatrix), std::end(IncludeMatrix), [](float Value) { return std::isfinite(Value); }))
+			{
+				Error = tr("Model '%1', line %2: invalid piece reference.").arg(GetFileName()).arg(LineNumber);
+				break;
+			}
 
 			QByteArray CleanId = PartId.toLatin1().toUpper().replace('\\', '/');
 
@@ -978,6 +988,25 @@ void lcModel::LoadLDraw(QIODevice& Device, Project* Project)
 
 				lcPieceDataRef PieceData = Library->AcquirePieceData(PartId.toLatin1().constData(), Project, lcAcquirePieceDataFlag::CreateMissing | lcAcquirePieceDataFlag::SearchProjectFolder);
 
+				// An implicit filename is not an MPD definition. Let a same-named
+				// library part resolve before treating the placement as a cycle.
+				if (!ExplicitModel && PieceData->IsModel() && PieceData->GetModel() == this)
+				{
+					lcPieceDataRef Part = Library->AcquirePieceData(PartId.toLatin1().constData(), nullptr, lcAcquirePieceDataFlag::None);
+
+					if (Part && Part->IsLibraryPiece())
+					{
+						PieceData = std::move(Part);
+						NameConflictsWithPart = true;
+					}
+				}
+
+				if (PieceData->IsModel() && PieceData->GetModel()->IncludesModel(this))
+				{
+					Error = tr("Model '%1', line %2: reference to '%3' would create a circular reference.").arg(GetFileName()).arg(LineNumber).arg(PartId);
+					break;
+				}
+
 				const float* Matrix = IncludeTransform.GetFloats();
 				const lcMatrix44 Transform(lcVector4(Matrix[0], Matrix[2], -Matrix[1], 0.0f), lcVector4(Matrix[8], Matrix[10], -Matrix[9], 0.0f),
 									       lcVector4(-Matrix[4], -Matrix[6], Matrix[5], 0.0f), lcVector4(Matrix[12], Matrix[14], -Matrix[13], 1.0f));
@@ -989,14 +1018,6 @@ void lcModel::LoadLDraw(QIODevice& Device, Project* Project)
 				Piece->VerifyControlPoints(ControlPoints);
 				Piece->SetControlPoints(ControlPoints);
 				ControlPoints.clear();
-
-				if (Piece->mPieceData->IsModel() && Piece->mPieceData->GetModel()->IncludesModel(this))
-				{
-					Project->AddLoadWarning(tr("Model '%1': reference to '%2' was ignored because it would create a circular reference.").arg(GetFileName(), PartId));
-					delete Piece;
-					Piece = nullptr;
-					continue;
-				}
 
 				AddPiece(Piece);
 				Piece = nullptr;
@@ -1014,11 +1035,35 @@ void lcModel::LoadLDraw(QIODevice& Device, Project* Project)
 		FirstLine = false;
 	}
 
-	SetCurrentStep(CurrentStep, false);
-
 	delete Piece;
 	delete Camera;
 	delete Light;
+
+	if (!Error.isEmpty())
+		return lcUnexpected(Error);
+
+	if (NameConflictsWithPart)
+	{
+		// Reserve a separate internal name so undo and paste resolve the part too.
+		// Keep the authored Name header and the project's disk filename unchanged.
+		for (int Suffix = 1; ; Suffix++)
+		{
+			const QString Name = QStringLiteral("Model %1.ldr").arg(Suffix);
+			const QByteArray Id = Name.toLatin1();
+
+			if (Library->FindPieceData(Id.constData(), Project) || Library->FindPrimitive(Id.toUpper().constData()))
+				continue;
+
+			if (!Library->RenameModelPieceData(mPieceData.Get(), Id.constData()))
+				return lcUnexpected(tr("Could not assign a unique name to model '%1'.").arg(GetFileName()));
+
+			mProperties.mFileName = Name;
+			break;
+		}
+	}
+
+	SetCurrentStep(CurrentStep, false);
+	return lcResult<void>();
 }
 
 bool lcModel::LoadLDD(const QString& FileData)
@@ -1027,7 +1072,12 @@ bool lcModel::LoadLDD(const QString& FileData)
 	std::vector<std::vector<lcPiece*>> Groups;
 
 	if (!lcImportLXFMLFile(FileData, mProject, Pieces, Groups))
+	{
+		for (lcPiece* Piece : Pieces)
+			delete Piece;
+
 		return false;
+	}
 
 	for (lcPiece* Piece : Pieces)
 		AddPiece(Piece);

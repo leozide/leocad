@@ -1093,14 +1093,6 @@ void lcMainWindow::UpdateAssets()
 	int Failed = 0;
 	QString FailureDetails;
 
-	for (const QString& Warning : Project->GetLoadWarningDetails())
-	{
-		if (!FailureDetails.isEmpty())
-			FailureDetails += QLatin1Char('\n');
-
-		FailureDetails += Warning;
-	}
-
 	for (const lcPieceDataRef& RequiredData : RequiredPieceData)
 	{
 		const lcPieceData* PieceData = RequiredData.Get();

@@ -96,6 +96,10 @@ class lcModelInstanceTests : public QObject
 private slots:
 	void cleanup()
 	{
+		// A watched project left active can trigger a reload dialog in the next test.
+		QVERIFY(!gApplication->mProject);
+		QVERIFY(!gMainWindow);
+
 		// Release deferred asset references before the next fixture replaces the library.
 		QCoreApplication::sendPostedEvents(nullptr, QEvent::User + 1);
 	}
@@ -153,6 +157,7 @@ private slots:
 	void MeshCacheValidation();
 	void MeshCacheBackgroundWrite();
 	void MeshSectionCountOverflow();
+	void HeaderBeforeEmbeddedData();
 	void EmbeddedDataAfterLastPieceDeletion();
 	void AssetSourcePathsStayInMemory();
 	void ModelTerminatorsAndClipboardIdentity();
@@ -207,6 +212,8 @@ private slots:
 	void TranslucentThumbnails();
 	void TextureDecalAlpha();
 	void TextureMipmaps();
+	void ImplicitModelLibraryCollision();
+	void RejectDroppedPlacements();
 	void ProjectLoadErrors();
 	void ProjectLegacyFormats_data();
 	void ProjectLegacyFormats();
@@ -1240,7 +1247,7 @@ void lcModelInstanceTests::ConnectionPlacementRefreshesPublishedConnections()
 		"1 16 160 0 0 1 0 0 0 1 0 0 0 1 covered.dat\n"
 		"1 16 -55 0 0 1 0 0 0 1 0 0 0 1 late.dat\n");
 	QVERIFY(Buffer.open(QIODevice::ReadOnly));
-	Model->LoadLDraw(Buffer, &ProjectScope.Current);
+	QVERIFY(Model->LoadLDraw(Buffer, &ProjectScope.Current));
 	QCOMPARE(Model->GetPieces().size(), size_t(5));
 	lcPiece* Bar = Model->GetPieces()[0].get();
 	lcPiece* MovingClip = Model->GetPieces()[1].get();
@@ -1486,7 +1493,7 @@ void lcModelInstanceTests::AxleConnectionPlacementThroughBore()
 		"1 16 65 -60 0 1 0 0 0 1 0 0 0 1 3705.dat\n"
 		"1 16 18 -76 -80 1 0 0 0 1 0 0 0 1 blocker.dat\n");
 	QVERIFY(Buffer.open(QIODevice::ReadOnly));
-	Model->LoadLDraw(Buffer, &ProjectScope.Current);
+	QVERIFY(Model->LoadLDraw(Buffer, &ProjectScope.Current));
 	QCOMPARE(Model->GetPieces().size(), size_t(3));
 	QVERIFY(Model->EnsureAssetsReady());
 	lcPiece* Shaft = Model->GetPieces()[1].get();
@@ -1658,7 +1665,7 @@ void lcModelInstanceTests::TechnicPinConnectionPlacementThroughBore()
 	Buffer.setData("1 16 0 -60 0 1 0 0 0 1 0 0 0 1 3702.dat\n"
 		"1 16 105 -50 0 1 0 0 0 1 0 0 0 1 6562.dat\n");
 	QVERIFY(Buffer.open(QIODevice::ReadOnly));
-	Model->LoadLDraw(Buffer, &ProjectScope.Current);
+	QVERIFY(Model->LoadLDraw(Buffer, &ProjectScope.Current));
 	QCOMPARE(Model->GetPieces().size(), size_t(2));
 	QVERIFY(Model->EnsureAssetsReady());
 	lcPiece* Pin = Model->GetPieces()[1].get();
@@ -1805,7 +1812,7 @@ void lcModelInstanceTests::TerminalStudPlacement()
 		"1 16 120 0 0 0 -1 0 1 0 0 0 0 1 98549.dat\n"
 		"1 16 0 -114 0 1 0 0 0 1 0 0 0 1 clip.dat\n");
 	QVERIFY(Buffer.open(QIODevice::ReadOnly));
-	Model->LoadLDraw(Buffer, &ProjectScope.Current);
+	QVERIFY(Model->LoadLDraw(Buffer, &ProjectScope.Current));
 	QCOMPARE(Model->GetPieces().size(), size_t(4));
 	const lcResult<void> Ready = Model->EnsureAssetsReady();
 	QVERIFY2(Ready, Ready ? "" : qPrintable(Ready.error()));
@@ -1956,7 +1963,7 @@ void lcModelInstanceTests::StudDragAcceptance()
 
 	QBuffer Buffer(&ModelData);
 	QVERIFY(Buffer.open(QIODevice::ReadOnly));
-	Model->LoadLDraw(Buffer, &Scope.Current);
+	QVERIFY(Model->LoadLDraw(Buffer, &Scope.Current));
 	QCOMPARE(Model->GetPieces().size(), MixedOrientation || LowerFace ? size_t(3) : size_t(2));
 	lcPiece* Moving = Model->GetPieces()[1].get();
 	QVERIFY(!Moving->mPieceData->GetConnections().empty());
@@ -2122,7 +2129,7 @@ void lcModelInstanceTests::StudDragOccupiedContact()
 		"1 16 30 -24 -10 1 0 0 0 1 0 0 0 1 3005.dat\n"
 		"1 16 100 -24 -10 1 0 0 0 1 0 0 0 1 3004.dat\n");
 	QVERIFY(Buffer.open(QIODevice::ReadOnly));
-	Model->LoadLDraw(Buffer, &Project);
+	QVERIFY(Model->LoadLDraw(Buffer, &Project));
 	QCOMPARE(Model->GetPieces().size(), size_t(3));
 	Model->GetPieces()[2]->SetSelected(true);
 
@@ -2153,7 +2160,7 @@ void lcModelInstanceTests::StudDragIncludesSelectedPieceOutsideStep()
 	Buffer.setData("1 16 0 0 0 1 0 0 0 1 0 0 0 1 3005.dat\n"
 		"1 16 100 -24 0 1 0 0 0 1 0 0 0 1 3005.dat\n");
 	QVERIFY(Buffer.open(QIODevice::ReadOnly));
-	Model->LoadLDraw(Buffer, &Project);
+	QVERIFY(Model->LoadLDraw(Buffer, &Project));
 	QCOMPARE(Model->GetPieces().size(), size_t(2));
 
 	lcPiece* Moving = Model->GetPieces()[1].get();
@@ -2186,7 +2193,7 @@ void lcModelInstanceTests::BlindBoreRequiresVisibleOpening()
 	QBuffer Buffer;
 	Buffer.setData("1 16 0 0 0 1 0 0 0 1 0 0 0 1 3005.dat\n");
 	QVERIFY(Buffer.open(QIODevice::ReadOnly));
-	Model->LoadLDraw(Buffer, &Scope.Current);
+	QVERIFY(Model->LoadLDraw(Buffer, &Scope.Current));
 	QCOMPARE(Model->GetPieces().size(), size_t(1));
 	lcPiece* Target = Model->GetPieces().front().get();
 
@@ -2228,7 +2235,7 @@ void lcModelInstanceTests::ConnectionInsertionTracksEditorVisibility()
 	Buffer.setData("1 16 0 0 0 1 0 0 0 1 0 0 0 1 3005.dat\n"
 		"1 16 0 -24 0 1 0 0 0 1 0 0 0 1 3005.dat\n");
 	QVERIFY(Buffer.open(QIODevice::ReadOnly));
-	Model->LoadLDraw(Buffer, &Scope.Current);
+	QVERIFY(Model->LoadLDraw(Buffer, &Scope.Current));
 	QCOMPARE(Model->GetPieces().size(), size_t(2));
 
 	lcPiece* Target = Model->GetPieces()[0].get();
@@ -2276,7 +2283,7 @@ void lcModelInstanceTests::ConnectionInsertionRefreshesAfterMergedMoves()
 	QBuffer Buffer;
 	Buffer.setData("1 16 0 0 0 1 0 0 0 1 0 0 0 1 3005.dat\n");
 	QVERIFY(Buffer.open(QIODevice::ReadOnly));
-	Model->LoadLDraw(Buffer, &Scope.Current);
+	QVERIFY(Model->LoadLDraw(Buffer, &Scope.Current));
 	QCOMPARE(Model->GetPieces().size(), size_t(1));
 
 	lcMainWindow Window;
@@ -2314,7 +2321,7 @@ void lcModelInstanceTests::StudDragShallowViewRetention()
 	Buffer.setData("1 16 0 -24 0 1 0 0 0 1 0 0 0 1 3005.dat\n"
 		"1 16 100 -48 0 1 0 0 0 1 0 0 0 1 3005.dat\n");
 	QVERIFY(Buffer.open(QIODevice::ReadOnly));
-	Model->LoadLDraw(Buffer, &Project);
+	QVERIFY(Model->LoadLDraw(Buffer, &Project));
 	QCOMPARE(Model->GetPieces().size(), size_t(2));
 	Model->GetPieces()[1]->SetSelected(true);
 
@@ -2362,7 +2369,7 @@ void lcModelInstanceTests::StudDragTurnsForMoreContacts()
 	Buffer.setData("1 7 190 -24 60 0.5 0 -0.866026 0 1 0 0.866025 0 0.5 3001.dat\n"
 		"1 4 296.3398 -48 49.0192 1 0 0 0 1 0 0 0 1 3001.dat\n");
 	QVERIFY(Buffer.open(QIODevice::ReadOnly));
-	Model->LoadLDraw(Buffer, &Scope.Current);
+	QVERIFY(Model->LoadLDraw(Buffer, &Scope.Current));
 	QCOMPARE(Model->GetPieces().size(), size_t(2));
 	QVERIFY(Model->EnsureAssetsReady());
 	const lcPiece* Target = Model->GetPieces()[0].get();
@@ -2508,7 +2515,7 @@ void lcModelInstanceTests::StudDragTurnRetainsInAngledView()
 	Buffer.setData("1 7 0 0 0 1 0 0 0 1 0 0 0 1 4186.dat\n"
 		"1 4 100 -100 -100 0.866025 0 -0.5 0 1 0 0.5 0 0.866025 3001.dat\n");
 	QVERIFY(Buffer.open(QIODevice::ReadOnly));
-	Model->LoadLDraw(Buffer, &Scope.Current);
+	QVERIFY(Model->LoadLDraw(Buffer, &Scope.Current));
 	QCOMPARE(Model->GetPieces().size(), size_t(2));
 	QVERIFY(Model->EnsureAssetsReady());
 	const lcPiece* Baseplate = Model->GetPieces()[0].get();
@@ -2589,7 +2596,7 @@ void lcModelInstanceTests::StudDragBaseplateBenchmark()
 	QBuffer Buffer;
 	Buffer.setData("1 16 0 0 0 1 0 0 0 1 0 0 0 1 4186.dat\n");
 	QVERIFY(Buffer.open(QIODevice::ReadOnly));
-	Model->LoadLDraw(Buffer, &Project);
+	QVERIFY(Model->LoadLDraw(Buffer, &Project));
 	QCOMPARE(Model->GetPieces().size(), size_t(1));
 	lcPiece* Baseplate = Model->GetPieces()[0].get();
 	const std::vector<lcConnection>& Connections = Baseplate->mPieceData->GetConnections();
@@ -2631,7 +2638,7 @@ void lcModelInstanceTests::StudDragBaseplateViewBenchmark()
 	Buffer.setData("1 16 0 0 0 1 0 0 0 1 0 0 0 1 4186.dat\n"
 		"1 16 -560 -24 0 1 0 0 0 1 0 0 0 1 3005.dat\n");
 	QVERIFY(Buffer.open(QIODevice::ReadOnly));
-	Model->LoadLDraw(Buffer, &Scope.Current);
+	QVERIFY(Model->LoadLDraw(Buffer, &Scope.Current));
 	QCOMPARE(Model->GetPieces().size(), size_t(2));
 	QCOMPARE(Model->GetPieces()[0]->mPieceData->GetConnections().size(), size_t(2304));
 	QVERIFY(Model->EnsureAssetsReady());
@@ -3890,6 +3897,33 @@ void lcModelInstanceTests::MeshSectionCountOverflow()
 	QVERIFY(!Mesh);
 }
 
+void lcModelInstanceTests::HeaderBeforeEmbeddedData()
+{
+	QTemporaryDir Directory;
+	const QByteArray Header = "0 Title\n0 Author: X\n";
+	const QByteArray Data = "0 !DATA image.png\n0 !: YQ==\n";
+	const QByteArray Explicit = "0 FILE main.ldr\n0 Main\n0 NOFILE\n";
+
+	for (const QByteArray& Suffix : { QByteArray(), Explicit })
+	{
+		QFile File(Directory.filePath("header.ldr"));
+		QVERIFY(File.open(QIODevice::WriteOnly));
+		File.write(Header + Data + Suffix);
+		File.close();
+
+		Project Document;
+		QVERIFY(Document.Load(File.fileName()));
+		QCOMPARE(Document.GetModels().size(), size_t(1));
+		QCOMPARE(Document.GetMainModel()->GetFileName(), Suffix.isEmpty() ? QString("header.ldr") : QString("main.ldr"));
+		if (Suffix.isEmpty())
+			QCOMPARE(Document.GetMainModel()->GetProperties().mAuthor, QString("X"));
+		QCOMPARE(Document.GetEmbeddedData().size(), size_t(1));
+		QVERIFY(Document.Save(File.fileName()));
+		QVERIFY(File.open(QIODevice::ReadOnly));
+		QCOMPARE(File.readAll(), Header + Data + Suffix);
+	}
+}
+
 void lcModelInstanceTests::EmbeddedDataAfterLastPieceDeletion()
 {
 	QTemporaryDir Directory;
@@ -4798,6 +4832,107 @@ void lcModelInstanceTests::WavefrontSaveFailures()
 	QFile MaterialFile(MaterialPath);
 	QVERIFY(MaterialFile.open(QIODevice::ReadOnly));
 	QVERIFY(MaterialFile.readAll().contains("newmtl"));
+}
+
+void lcModelInstanceTests::ImplicitModelLibraryCollision()
+{
+	QTemporaryDir Directory;
+	QVERIFY(QDir(Directory.path()).mkpath("parts"));
+	QVERIFY(QDir(Directory.path()).mkpath("p"));
+
+	for (const QString& Name : { QStringLiteral("3001.dat"), QStringLiteral("3002.dat") })
+	{
+		QFile Part(Directory.filePath("parts/" + Name));
+		QVERIFY(Part.open(QIODevice::WriteOnly));
+		Part.write("0 Brick\n3 16 0 0 0 1 0 0 0 1 0\n");
+	}
+
+	QScopedValueRollback<lcPiecesLibrary*> Restore(gApplication->mLibrary);
+	lcPiecesLibrary Library(lcStudStyle::Plain, false);
+	gApplication->mLibrary = &Library;
+	QVERIFY(Library.Load(Directory.path(), false, false));
+
+	QFile File(Directory.filePath("3001.dat"));
+	QVERIFY(File.open(QIODevice::WriteOnly));
+	File.write("0 Top\n0 Name: 3001.dat\n0 !LEOCAD GROUP BEGIN Bricks\n"
+	           "1 16 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n0 !LEOCAD GROUP END\n"
+	           "1 16 0 0 0 1 0 0 0 1 0 0 0 1 3002.dat\n");
+	File.close();
+
+	Project Document;
+	QVERIFY(Document.Load(File.fileName()));
+	lcModel* Model = Document.GetMainModel();
+	QCOMPARE(Model->GetPieces().size(), size_t(2));
+	QVERIFY(Model->GetPieces()[0]->mPieceData->IsLibraryPiece());
+	QCOMPARE(Library.FindPieceData("3001.dat", &Document), Model->GetPieces()[0]->mPieceData.Get());
+	Model->GetPieces()[1]->SetColorCode(4);
+	QVERIFY(Document.Save(File.fileName()));
+	QVERIFY(File.open(QIODevice::ReadOnly));
+	const QByteArray Saved = File.readAll();
+	QVERIFY(!Saved.contains("0 FILE "));
+	QVERIFY(Saved.contains("0 Name: 3001.dat"));
+	File.close();
+
+	Project Reopened;
+	QVERIFY(Reopened.Load(File.fileName()));
+	QCOMPARE(Reopened.GetMainModel()->GetPieces().size(), size_t(2));
+	QVERIFY(Reopened.GetMainModel()->GetPieces()[0]->mPieceData->IsLibraryPiece());
+	QCOMPARE(Reopened.GetMainModel()->GetPieces()[1]->GetColorCode(), quint32(4));
+
+	// An explicit FILE really does define this name and cannot include itself.
+	QVERIFY(File.open(QIODevice::WriteOnly));
+	File.write("0 FILE 3001.dat\n0 Top\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n");
+	File.close();
+	Project Explicit;
+	QVERIFY(!Explicit.Load(File.fileName()));
+}
+
+void lcModelInstanceTests::RejectDroppedPlacements()
+{
+	QTemporaryDir Directory;
+	QFile File(Directory.filePath("test.mpd"));
+	const QByteArray Reference = "1 16 0 0 0 1 0 0 0 1 0 0 0 1 ";
+	const std::vector<QByteArray> Cases =
+	{
+		"0 FILE a.ldr\n" + Reference + "b.ldr\n0 FILE b.ldr\n" + Reference + "a.ldr\n",
+		"0 FILE a.ldr\n0 A\n0 FILE A.ldr\n" + Reference + "brick.dat\n",
+		"0 Main\n" + Reference + "\n",
+		"0 Main\n1 16 0 0 0 broken.dat\n",
+		"0 Main\n" + Reference + "brick.dat\n0 FILE other.ldr\n0 Other\n",
+		"0 FILE main.ldr\n0 Main\n0 NOFILE\n" + Reference + "brick.dat\n",
+		"0 FILE main.ldr\n0 Main\n0 !DATA image.png\n0 !: YWJj\n" + Reference + "brick.dat\n"
+	};
+
+	for (const QByteArray& Data : Cases)
+	{
+		QVERIFY(File.open(QIODevice::WriteOnly));
+		File.write(Data);
+		File.close();
+		Project Document;
+		const lcResult<void> Result = Document.Load(File.fileName());
+		QVERIFY2(!Result, Data.constData());
+		QVERIFY(Result.error().contains(File.fileName()));
+	}
+
+	Project Target;
+	const lcResult<lcModel*> Imported = Target.ImportClipboard(lcClipboardData{ Cases.front(), QUuid() }, *Target.GetMainModel());
+	QVERIFY(!Imported);
+	QVERIFY(!Target.IsModified());
+
+	// An unavailable part is still a valid placement.
+	QVERIFY(File.open(QIODevice::WriteOnly));
+	File.write("0 Main\n" + Reference + "unknown-part.dat\n");
+	File.close();
+	Project Missing;
+	QVERIFY(Missing.Load(File.fileName()));
+	QCOMPARE(Missing.GetMainModel()->GetPieces().size(), size_t(1));
+	QCOMPARE(Missing.GetMainModel()->GetPieces().front()->GetID(), QString("unknown-part.dat"));
+
+	const QString BrokenLDD = QStringLiteral("<LXFML><Bricks><Brick><Part designID='3001'><Bone transformation='1,0,0,0,1,0,0,0,1,0,0,0'/></Part>"
+	                                         "<Part designID='3002'><Bone transformation='1,0,0'/></Part></Brick></Bricks></LXFML>");
+	Project LDD;
+	QVERIFY(!LDD.GetMainModel()->LoadLDD(BrokenLDD));
+	QVERIFY(LDD.GetMainModel()->GetPieces().empty());
 }
 
 void lcModelInstanceTests::ProjectLoadErrors()
@@ -6046,7 +6181,7 @@ void lcModelInstanceTests::TrainTrackConnections()
 	Buffer.setData("1 16 0 0 0 1 0 0 0 1 0 0 0 1 track-first.dat\n"
 		"1 16 0 0 0 1 0 0 0 1 0 0 0 1 track-second.dat\n");
 	QVERIFY(Buffer.open(QIODevice::ReadOnly));
-	Model->LoadLDraw(Buffer, &Document);
+	QVERIFY(Model->LoadLDraw(Buffer, &Document));
 	QCOMPARE(Model->GetPieces().size(), size_t(2));
 	lcPiece* First = Model->GetPieces()[0].get();
 	lcPiece* Second = Model->GetPieces()[1].get();
@@ -6095,7 +6230,7 @@ void lcModelInstanceTests::TrainTrackFocusBeforeDraw()
 	Buffer.setData("1 16 0 0 0 1 0 0 0 1 0 0 0 1 focus-track.dat\n"
 		"1 16 320 0 0 1 0 0 0 1 0 0 0 1 focus-track.dat\n");
 	QVERIFY(Buffer.open(QIODevice::ReadOnly));
-	Model->LoadLDraw(Buffer, &Scope.Current);
+	QVERIFY(Model->LoadLDraw(Buffer, &Scope.Current));
 	QCOMPARE(Model->GetPieces().size(), size_t(2));
 	lcPiece* Piece = Model->GetPieces()[0].get();
 	lcMesh* Mesh = new lcMesh;
@@ -6158,7 +6293,7 @@ void lcModelInstanceTests::TrainTrackConnectionVisibility()
 	Buffer.setData("1 16 0 0 0 1 0 0 0 1 0 0 0 1 track-visibility.dat\n"
 		"1 16 320 0 0 1 0 0 0 1 0 0 0 1 track-visibility.dat\n");
 	QVERIFY(Buffer.open(QIODevice::ReadOnly));
-	Model->LoadLDraw(Buffer, &Document);
+	QVERIFY(Model->LoadLDraw(Buffer, &Document));
 	QCOMPARE(Model->GetPieces().size(), size_t(2));
 	lcPiece* First = Model->GetPieces()[0].get();
 	lcPiece* Second = Model->GetPieces()[1].get();
@@ -6225,7 +6360,7 @@ void lcModelInstanceTests::TrainTrackInsertionSection()
 	QBuffer Buffer;
 	Buffer.setData("1 16 0 0 0 1 0 0 0 1 0 0 0 1 track-insertion.dat\n");
 	QVERIFY(Buffer.open(QIODevice::ReadOnly));
-	Model->LoadLDraw(Buffer, &Scope.Current);
+	QVERIFY(Model->LoadLDraw(Buffer, &Scope.Current));
 	QCOMPARE(Model->GetPieces().size(), size_t(1));
 	lcPiece* First = Model->GetPieces()[0].get();
 	First->mPieceData->SetTrainTrackInfo(new lcTrainTrackInfo({
@@ -6270,7 +6405,7 @@ void lcModelInstanceTests::TrainTrackDragSnap()
 		"1 16 10000 0 0 1 0 0 0 1 0 0 0 1 snap-other.dat\n"
 		"1 16 10000 0 0 1 0 0 0 1 0 0 0 1 snap-blocker.dat\n");
 	QVERIFY(Buffer.open(QIODevice::ReadOnly));
-	Model->LoadLDraw(Buffer, &Document);
+	QVERIFY(Model->LoadLDraw(Buffer, &Document));
 	QCOMPARE(Model->GetPieces().size(), size_t(4));
 	lcPiece* Target = Model->GetPieces()[0].get();
 	lcPiece* Moving = Model->GetPieces()[1].get();
@@ -6379,7 +6514,7 @@ void lcModelInstanceTests::TrainTrackScreenSnap()
 	Buffer.setData("1 16 0 0 0 1 0 0 0 1 0 0 0 1 pixel-target.dat\n"
 		"1 16 10000 0 0 1 0 0 0 1 0 0 0 1 pixel-moving.dat\n");
 	QVERIFY(Buffer.open(QIODevice::ReadOnly));
-	Model->LoadLDraw(Buffer, &Document);
+	QVERIFY(Model->LoadLDraw(Buffer, &Document));
 	QCOMPARE(Model->GetPieces().size(), size_t(2));
 	lcPiece* Target = Model->GetPieces()[0].get();
 	lcPiece* Moving = Model->GetPieces()[1].get();
@@ -6435,7 +6570,7 @@ void lcModelInstanceTests::TrainTrackSnapDepth()
 	Buffer.setData("1 16 0 0 0 1 0 0 0 1 0 0 0 1 depth-target.dat\n"
 		"1 16 10000 0 0 1 0 0 0 1 0 0 0 1 depth-moving.dat\n");
 	QVERIFY(Buffer.open(QIODevice::ReadOnly));
-	Model->LoadLDraw(Buffer, &Document);
+	QVERIFY(Model->LoadLDraw(Buffer, &Document));
 	QCOMPARE(Model->GetPieces().size(), size_t(2));
 	lcPiece* Target = Model->GetPieces()[0].get();
 	lcPiece* Moving = Model->GetPieces()[1].get();
@@ -6496,7 +6631,7 @@ void lcModelInstanceTests::TrainTrackDragPlacementSubmodelRotation()
 	QBuffer Buffer;
 	Buffer.setData("1 16 300 400 0 1 0 0 0 1 0 0 0 1 rotated-submodel-track.dat\n");
 	QVERIFY(Buffer.open(QIODevice::ReadOnly));
-	Model->LoadLDraw(Buffer, &Scope.Current);
+	QVERIFY(Model->LoadLDraw(Buffer, &Scope.Current));
 	QCOMPARE(Model->GetPieces().size(), size_t(1));
 	lcPiece* Moving = Model->GetPieces()[0].get();
 	Moving->mPieceData->SetTrainTrackInfo(new lcTrainTrackInfo({
@@ -6550,7 +6685,7 @@ void lcModelInstanceTests::FreeMovePlacementModes()
 	QBuffer Buffer;
 	Buffer.setData("1 16 0 0 0 1 0 0 0 1 0 0 0 1 placement-mode.dat\n");
 	QVERIFY(Buffer.open(QIODevice::ReadOnly));
-	Model->LoadLDraw(Buffer, &Scope.Current);
+	QVERIFY(Model->LoadLDraw(Buffer, &Scope.Current));
 	QCOMPARE(Model->GetPieces().size(), size_t(1));
 	lcPiece* Moving = Model->GetPieces()[0].get();
 
@@ -6612,7 +6747,7 @@ void lcModelInstanceTests::TrainTrackDragMovement()
 	Buffer.setData("1 16 0 0 0 1 0 0 0 1 0 0 0 1 drag-moving.dat\n"
 		"1 16 -320 0 0 1 0 0 0 1 0 0 0 1 drag-neighbour.dat\n");
 	QVERIFY(Buffer.open(QIODevice::ReadOnly));
-	Model->LoadLDraw(Buffer, &Scope.Current);
+	QVERIFY(Model->LoadLDraw(Buffer, &Scope.Current));
 	QCOMPARE(Model->GetPieces().size(), size_t(2));
 	lcPiece* Moving = Model->GetPieces()[0].get();
 	lcPiece* Neighbour = Model->GetPieces()[1].get();
@@ -6698,7 +6833,7 @@ void lcModelInstanceTests::TrainTrackDragView()
 	Buffer.setData("1 16 3.25 -48 0 1 0 0 0 1 0 0 0 1 drag-view.dat\n"
 		"1 16 -1000 -48 0 1 0 0 0 1 0 0 0 1 drag-view.dat\n");
 	QVERIFY(Buffer.open(QIODevice::ReadOnly));
-	Model->LoadLDraw(Buffer, &Scope.Current);
+	QVERIFY(Model->LoadLDraw(Buffer, &Scope.Current));
 	QCOMPARE(Model->GetPieces().size(), size_t(2));
 	lcPiece* Target = Model->GetPieces()[0].get();
 	lcPiece* Moving = Model->GetPieces()[1].get();
@@ -6824,7 +6959,7 @@ void lcModelInstanceTests::TrainTrackSideViewDrag()
 	QBuffer Buffer;
 	Buffer.setData("1 16 0 0 0 1 0 0 0 1 0 0 0 1 side-track.dat\n");
 	QVERIFY(Buffer.open(QIODevice::ReadOnly));
-	Model->LoadLDraw(Buffer, &Scope.Current);
+	QVERIFY(Model->LoadLDraw(Buffer, &Scope.Current));
 	QCOMPARE(Model->GetPieces().size(), size_t(1));
 	lcPiece* Moving = Model->GetPieces()[0].get();
 	lcMesh* Mesh = new lcMesh;
@@ -6957,7 +7092,7 @@ void lcModelInstanceTests::TrainTrackDragSleepers()
 	Buffer.setData("1 16 0 0 0 1 0 0 0 1 0 0 0 1 sleeper-track.dat\n"
 		"1 3 -1000 0 0 1 0 0 0 1 0 0 0 1 sleeper-track.dat\n");
 	QVERIFY(Buffer.open(QIODevice::ReadOnly));
-	Model->LoadLDraw(Buffer, &Scope.Current);
+	QVERIFY(Model->LoadLDraw(Buffer, &Scope.Current));
 	QCOMPARE(Model->GetPieces().size(), size_t(2));
 	lcPiece* Target = Model->GetPieces()[0].get();
 	lcPiece* Moving = Model->GetPieces()[1].get();
@@ -7442,14 +7577,15 @@ void lcModelInstanceTests::RepeatedInstances()
 	QCOMPARE(File.write(Fixture), qint64(Fixture.size()));
 	File.close();
 
-	lcApplication* Application = gApplication;
-	Application->mProject = new Project();
-	Project* Project = Application->mProject;
-	QVERIFY(Project->Load(File.fileName()));
+	// Tear down the window and file watcher before the temporary directory disappears.
+	Project Document;
+	const QScopedValueRollback<Project*> RestoreProject(gApplication->mProject, &Document);
+	const QScopedValueRollback<lcMainWindow*> RestoreWindow(gMainWindow);
+	QVERIFY(Document.Load(File.fileName()));
 
 	lcLoadDefaultColors(lcStudStyle::Plain);
 
-	for (const std::unique_ptr<lcModel>& Model : Project->GetModels())
+	for (const std::unique_ptr<lcModel>& Model : Document.GetModels())
 	{
 		Model->GetPieceData()->SetAssetState(lcAssetState::Loaded);
 
@@ -7465,16 +7601,17 @@ void lcModelInstanceTests::RepeatedInstances()
 		}
 	}
 
-	lcModel* Main = Project->GetModels()[0].get();
-	lcModel* A = Project->GetModels()[1].get();
-	lcModel* B = Project->GetModels()[2].get();
+	lcModel* Main = Document.GetModels()[0].get();
+	lcModel* A = Document.GetModels()[1].get();
+	lcModel* B = Document.GetModels()[2].get();
 	lcPiece* FirstA = Main->GetPieces()[0].get();
 	lcPiece* SecondA = Main->GetPieces()[1].get();
 	lcPiece* FirstB = A->GetPieces()[0].get();
 	lcPiece* Leaf = B->GetPieces()[0].get();
 	B->GetLights()[0]->SetSelected(true);
 
-	lcMainWindow* Window = new lcMainWindow();
+	lcMainWindow MainWindow;
+	lcMainWindow* Window = &MainWindow;
 	Window->CreateWidgets();
 	Window->SetCurrentModelTab(Main, false);
 
@@ -7604,7 +7741,7 @@ void lcModelInstanceTests::RepeatedInstances()
 
 		std::vector<ModelState> Before;
 
-		for (const std::unique_ptr<lcModel>& Model : Project->GetModels())
+		for (const std::unique_ptr<lcModel>& Model : Document.GetModels())
 		{
 			ModelState State{ Model.get(), Model->GetCurrentStep(), {}, {}, {} };
 

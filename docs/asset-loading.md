@@ -219,6 +219,15 @@ texture search directories are snapshotted before dispatch.
 
 ### Project-local identities and source paths
 
+A plain file can reference a library part with the same name as the file.
+In that case the model gets a separate internal name so opening, editing and
+undo resolve the placement consistently. The disk filename and authored
+`Name` header stay unchanged. Explicit MPD definitions retain precedence.
+
+Reject circular submodel references, duplicate definitions, malformed type-1
+placements and placements outside model blocks during parsing. Missing part
+files still retain their placements and report failed asset readiness.
+
 `Project::mPieceIndex` maps normalized local filenames to borrowed `lcPieceData`
 pointers. "Project-local names" means lookup visibility, not object ownership:
 the piece manager tracks local identities separately in `mProjectPieces`, and reference

@@ -184,7 +184,7 @@ Commits e45d8720 to a3eb2cf1 (Wanted List) and "Find the sets that contain a par
   one, Medium Tan, was added (22878962). Most of the others are parts that Studio divides in another way, or older
   numbers in older files.
 - **Review fixes** (8885181a to 970c46e5): `.io` files of a few KB can't use up the memory anymore, also in the window; all limits and the worst case (5.3 GB) are in [exchange.md](exchange.md).
-  Models keep different names (Cyrillic, upper and lower case) and empty ones stay, names with folders are changed. `find_sets` leaves out 33 values that are no set numbers and has pages. Two printed legs with one number are one
+  Models keep different names (Cyrillic, upper and lower case) and empty ones stay, names with folders are changed. `find_sets` leaves out values that are no set numbers (17 since 9c19d932, 33 before) and has pages. Two printed legs with one number are one
   part. 9 numbers of the BrickLink table are corrected: 324 of 343 parts are the same as in Studio (315 before, each spelling of a part counted). A tab for each model of `add_model` needed 15 MB, now the last 10 stay open.
   Found, not changed: names of models are compared in Latin-1 in the whole program, and which of the numbers `6192`, `2536`, `3957a`, `4093a` and `700a` BrickLink uses isn't clear from the samples.
 
@@ -223,6 +223,14 @@ Bugs first, each with tests that failed before:
   submodels, 0.1 s for the largest one with 4,651 pieces.
 - **Review fixes** (after the table was made, it has the new numbers of 15): 20,000 bricks in one place needed 6.5 GB and 150 s. The time is checked everywhere now, the lists have limits, and the new timings with bad shapes are in
   [building-steps.md](building-steps.md). A rotation stays with its step, and suggested steps report how many are removed. Parts with data for their studs only, such as the wing 43722, are held by the pieces below them.
+
+- **Review fixes: rotation steps, set numbers, last step, HTML index.**
+  - **Rotation steps** (d9dbd5b2): the `ROTSTEP` line follows the pieces of its step when they get another step number. Before, it ended the step of other pieces or was lost. The window, `edit_model`, `insert_step` and
+    `remove_step` say how many are removed. The rule is in [building-steps.md](building-steps.md#steps-in-files). A test does 3,000 random changes of 100 files. Files without this line are saved as before: c95512d0
+    compares 6,000 of them with the code of the earlier versions.
+  - **Set numbers** (9c19d932): names in capital letters (`BL19003`) and old sets with one or two digits are listed. 5602 of the 5619 values of the library are, 5586 before.
+  - **Last step** (75ca4925): files that end with `0 STEP` opened "at step 2 of 1". They open at the last step with pieces now.
+  - **HTML export**: the links in the index had another order each time, now it's the one of the project.
 
 **Data for the instructions** (the last two commits of this step): a view, a page break or "hidden" for each step, and the page setup, are saved as `0 !LEOCAD INSTRUCTIONS` lines, see
 [building-steps.md](building-steps.md#instruction-data-in-files). They move along when steps are inserted or removed, and all of it can be undone. A file without such data is saved as before. **Nothing sets or

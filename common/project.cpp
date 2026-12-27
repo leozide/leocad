@@ -3585,20 +3585,17 @@ lcResult<void> Project::ExportCSV(const QString& FileName)
 
 lcResult<void> Project::ExportHTML(const lcHTMLExportOptions& Options)
 {
-	std::set<lcModel*> Models;
+	std::set<lcModel*> IncludedModels = { mActiveModel };
 
-	if (Options.CurrentOnly)
-		Models.insert(mActiveModel);
-	else if (Options.SubModels)
-	{
-		Models.insert(mActiveModel);
-		mActiveModel->GetSubModels(Models);
-	}
-	else
-	{
-		for (const std::unique_ptr<lcModel>& Model : mModels)
-			Models.insert(Model.get());
-	}
+	if (Options.SubModels && !Options.CurrentOnly)
+		mActiveModel->GetSubModels(IncludedModels);
+
+	// The set is in the order of the addresses, which is another one each time.
+	std::vector<lcModel*> Models;
+
+	for (const std::unique_ptr<lcModel>& Model : mModels)
+		if ((!Options.CurrentOnly && !Options.SubModels) || IncludedModels.find(Model.get()) != IncludedModels.end())
+			Models.push_back(Model.get());
 
 	for (const lcModel* Model : Models)
 		Model->WaitForAssets();
@@ -3647,17 +3644,14 @@ lcResult<void> Project::ExportHTML(const lcHTMLExportOptions& Options)
 	std::map<const lcModel*, QString> ModelBaseNames;
 	int ModelOrdinal = 0;
 
-	for (const std::unique_ptr<lcModel>& Model : mModels)
+	for (const lcModel* Model : Models)
 	{
-		if (Models.find(Model.get()) == Models.end())
-			continue;
-
 		QString BaseName = ProjectBaseName;
 
 		if (Models.size() > 1)
 			BaseName += QString("-%1-%2").arg(++ModelOrdinal).arg(MakeSafeFileName(Model->GetProperties().mFileName));
 
-		ModelBaseNames.emplace(Model.get(), std::move(BaseName));
+		ModelBaseNames.emplace(Model, std::move(BaseName));
 	}
 
 	auto AddPartsListImage = [&Dir](QTextStream& Stream, lcModel* Model, lcStep Step, const QString& BaseName) -> lcResult<void>

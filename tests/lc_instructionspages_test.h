@@ -20,6 +20,8 @@ private slots:
 	void PagesExportPdf();
 	void PagesExportImages();
 	void PagesExportCanceled();
+	void HtmlExportOrder_data();
+	void HtmlExportOrder();
 	void PagesFileNames();
 	void PagesExportSignal();
 	void PagesOldExportFolders();

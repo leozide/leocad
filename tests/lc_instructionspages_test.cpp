@@ -537,6 +537,67 @@ void lcInstructionsPagesTests::PagesExportImages()
 }
 
 // There is no part of a file after an export was stopped, and what was there before is still there.
+void lcInstructionsPagesTests::HtmlExportOrder_data()
+{
+	QTest::addColumn<bool>("SubModels");
+	QTest::addColumn<bool>("SinglePage");
+	QTest::addColumn<QStringList>("Names");
+
+	QTest::newRow("all") << false << true << QStringList{ "other.ldr", "third.ldr", "second.ldr", "first.ldr", "main.ldr" };
+	QTest::newRow("submodels") << true << true << QStringList{ "third.ldr", "second.ldr", "first.ldr", "main.ldr" };
+	QTest::newRow("pages") << false << false << QStringList{ "other.ldr", "third.ldr", "second.ldr", "first.ldr", "main.ldr" };
+}
+
+// The index has the models in the order of the project, wherever they are in the memory.
+void lcInstructionsPagesTests::HtmlExportOrder()
+{
+	LC_TEST_NEEDS_PICTURES();
+
+	QFETCH(bool, SubModels);
+	QFETCH(bool, SinglePage);
+	QFETCH(QStringList, Names);
+
+	const QByteArray Position(" 0 0 0 1 0 0 0 1 0 0 0 1 ");
+	QByteArray Lines = "0 FILE main.ldr\n";
+
+	for (const char* Name : { "third.ldr", "first.ldr", "second.ldr" })
+		Lines += "1 16" + Position + Name + "\n";
+
+	for (const char* Name : { "first.ldr", "second.ldr", "third.ldr", "other.ldr" })
+		Lines += QByteArray("0 FILE ") + Name + "\n1 4" + Position + "3001.dat\n";
+
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load(Lines));
+
+	// Usually models that are loaded later have higher addresses, so the opposite order isn't the one of the addresses.
+	std::vector<std::unique_ptr<lcModel>>& Models = const_cast<std::vector<std::unique_ptr<lcModel>>&>(gApplication->mProject->GetModels());
+	std::reverse(Models.begin(), Models.end());
+
+	QTemporaryDir Folder;
+	lcHTMLExportOptions Options(gApplication->mProject);
+
+	Options.PathName = Folder.path();
+	Options.TransparentImages = false;
+	Options.SubModels = SubModels;
+	Options.CurrentOnly = false;
+	Options.SinglePage = SinglePage;
+	Options.IndexPage = false;
+	Options.StepImagesWidth = Options.StepImagesHeight = 32;
+	Options.PartsListStep = Options.PartsListEnd = false;
+
+	const lcResult<void> Result = gApplication->mProject->ExportHTML(Options);
+	QVERIFY2(Result, qPrintable(Result ? QString() : Result.error()));
+
+	const QString Index = QString::fromUtf8(lcReadPagesFile(Folder.filePath("model-index.html")));
+	QRegularExpressionMatchIterator Matches = QRegularExpression(">([a-z]+\\.ldr)<").globalMatch(Index);
+	QStringList IndexNames;
+
+	while (Matches.hasNext())
+		IndexNames.append(Matches.next().captured(1));
+
+	QCOMPARE(IndexNames, Names);
+}
+
 void lcInstructionsPagesTests::PagesExportCanceled()
 {
 	LC_TEST_NEEDS_PICTURES();

@@ -91,7 +91,7 @@ void lcInstructionsDataTests::InstructionsLines_data()
 	const QString Margins("12.7 12.7 12.7 12.7");
 
 	QTest::newRow("empty") << QByteArray("") << "";
-	QTest::newRow("unknown") << QByteArray("CALLOUT 1 2 3") << "";
+	QTest::newRow("unknown") << QByteArray("STYLE  1 2 3 ") << "STYLE  1 2 3";
 	QTest::newRow("defaults") << QByteArray("PAGE SIZE 210 297 MARGINS 12.7 12.7 12.7 12.7 ROWS 1 COLUMNS 1 DIRECTION HORIZONTAL") << "";
 	QTest::newRow("part of a page") << QByteArray("PAGE ROWS 2 NEW_WORD COLUMNS 10") << Page.arg("210 297", Margins, "2", "10");
 	QTest::newRow("too many rows") << QByteArray("PAGE ROWS 1000000 COLUMNS 2") << Page.arg("210 297", Margins, "1", "2");
@@ -112,7 +112,8 @@ void lcInstructionsDataTests::InstructionsLines_data()
 	QTest::newRow("huge step") << QByteArray("STEP 4294967295 HIDDEN") << "";
 	QTest::newRow("larger than a step") << QByteArray("STEP 99999999999 HIDDEN") << "";
 	QTest::newRow("no step") << QByteArray("STEP") << "";
-	QTest::newRow("unknown step word") << QByteArray("STEP 2 CALLOUT wall.ldr") << "";
+	QTest::newRow("unknown step word") << QByteArray("STEP 2 CALLOUT my wall.ldr") << "STEP 2 CALLOUT my wall.ldr";
+	QTest::newRow("unknown word of a step without a number") << QByteArray("STEP x CALLOUT wall.ldr") << "";
 }
 
 void lcInstructionsDataTests::InstructionsLines()
@@ -418,4 +419,41 @@ void lcInstructionsDataTests::InstructionsMirroredModel()
 
 	// Another axis can be used for the copy if the piece is turned.
 	QCOMPARE(Lines, Expected);
+}
+
+// Lines that a later version adds are written back, and the ones for a step stay with it.
+void lcInstructionsDataTests::InstructionsOfLaterVersions()
+{
+	const QByteArray Style = gInstructionsPrefix + "STYLE FONT Arial 12\r\n" + gInstructionsPrefix + "PAGE_ITEM 3 TEXT  Hello  World\r\n";
+	const QByteArray Steps = gInstructionsPrefix + "STEP 2 PAGE_BREAK\r\n" + gInstructionsPrefix + "STEP 2 CALLOUT wall.ldr\r\n" + gInstructionsPrefix + "STEP 2 ARROW 1 2 3\r\n";
+	lcMcpTestWindow Test;
+
+	QVERIFY(Test.Load("0 FILE main.ldr\r\n0 main\r\n0 Name: main.ldr\r\n0 Author: \r\n" + Style + lcInstructionsPiece(1) + "0 STEP\r\n" + lcInstructionsPiece(2) + Steps +
+		"0 FILE wall.ldr\r\n" + lcInstructionsPiece(1) + gInstructionsPrefix + "NEW wall\r\n"));
+
+	lcModel* const Model = Test.GetModel();
+	const QByteArray Text = lcGetInstructionsText(Model);
+
+	QVERIFY2(Text.contains(Style) && Text.endsWith(Steps), Text.constData());
+	QCOMPARE(lcGetInstructionsLines(lcGetInstructionsText(gApplication->mProject->GetModel("wall.ldr"))), QString("NEW wall"));
+
+	Model->InsertStepAction(1);
+	QCOMPARE(lcGetInstructionsText(Model).count("INSTRUCTIONS STEP 3 "), 3);
+
+	Model->UndoAction();
+	QCOMPARE(lcGetInstructionsText(Model), Text);
+}
+
+// There is a limit for them too.
+void lcInstructionsDataTests::InstructionsManyUnknownLines()
+{
+	QByteArray Lines;
+
+	for (int Line = 0; Line < 5000; Line++)
+		Lines += gInstructionsPrefix + "STYLE " + QByteArray::number(Line) + "\r\n" + gInstructionsPrefix + "STEP 1 CALLOUT " + QByteArray::number(Line) + "\r\n";
+
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load("0 FILE main.ldr\r\n" + lcInstructionsPiece(1) + Lines));
+	QCOMPARE(lcGetInstructionsText(Test.GetModel()).count("INSTRUCTIONS"), 1000);
+	QCOMPARE(gApplication->mProject->GetLoadWarningDetails().size(), size_t(1));
 }

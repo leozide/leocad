@@ -18,6 +18,8 @@ private slots:
 	void InstructionsReplacedModel();
 	void InstructionsManySteps();
 	void InstructionsAfterLastStep();
+	void InstructionsOfLaterVersions();
+	void InstructionsManyUnknownLines();
 	void InstructionsMirroredModel_data();
 	void InstructionsMirroredModel();
 };

@@ -153,6 +153,9 @@ void lcInstructionsModelData::SaveSettings(QTextStream& Stream) const
 		Stream << QLatin1String("0 !LEOCAD INSTRUCTIONS SHOW STEP_NUMBER ") << (mSettings.StepNumber ? 1 : 0) << QLatin1String(" PARTS_LIST ") << (mSettings.PartsList ? 1 : 0);
 		Stream << QLatin1String(" BOM ") << (mSettings.BillOfMaterials ? 1 : 0) << QLatin1String(" HIGHLIGHT ") << (mSettings.Highlight ? 1 : 0) << QLatin1String("\r\n");
 	}
+
+	for (const QString& Line : mUnknownLines)
+		Stream << QLatin1String("0 !LEOCAD INSTRUCTIONS ") << Line << QLatin1String("\r\n");
 }
 
 void lcInstructionsModelData::SaveSteps(QTextStream& Stream, lcStep LastStep) const
@@ -175,6 +178,9 @@ void lcInstructionsModelData::SaveSteps(QTextStream& Stream, lcStep LastStep) co
 
 		if (Data.Hidden)
 			Stream << Prefix << QLatin1String("HIDDEN\r\n");
+
+		for (const QString& Line : Data.UnknownLines)
+			Stream << Prefix << Line << QLatin1String("\r\n");
 	}
 }
 
@@ -190,6 +196,20 @@ bool lcInstructionsModelData::ParseLDrawLine(QTextStream& Stream)
 		ParseShowLine(Stream);
 	else if (Token == QLatin1String("STEP"))
 		return ParseStepLine(Stream);
+	else if (!Token.isEmpty())
+		return AddUnknownLine(mUnknownLines, Token, Stream);
+
+	return true;
+}
+
+// Keeps a line that starts with this word.
+bool lcInstructionsModelData::AddUnknownLine(QStringList& Lines, const QString& Token, QTextStream& Stream)
+{
+	if (mUnknownLineCount >= lcInstructionsMaxUnknownLines)
+		return false;
+
+	mUnknownLineCount++;
+	Lines.append((Token + Stream.readLine()).trimmed());
 
 	return true;
 }
@@ -322,6 +342,8 @@ bool lcInstructionsModelData::ParseStepLine(QTextStream& Stream)
 		Data.PageBreak = true;
 	else if (Token == QLatin1String("HIDDEN"))
 		Data.Hidden = true;
+	else if (!Token.isEmpty() && !AddUnknownLine(Data.UnknownLines, Token, Stream))
+		return false;
 
 	SetStep(Step, Data);
 

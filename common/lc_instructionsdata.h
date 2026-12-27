@@ -3,6 +3,7 @@
 #include "lc_math.h"
 
 constexpr lcStep lcInstructionsMaxStep = 10000; // Later steps have no data.
+constexpr int lcInstructionsMaxUnknownLines = 1000; // Of a model.
 
 // How the building instructions show a step. Everything that isn't set comes from the defaults.
 struct lcInstructionsStepData
@@ -25,10 +26,11 @@ struct lcInstructionsStepData
 	std::optional<lcStepView> View;
 	bool PageBreak = false; // The step starts a new page.
 	bool Hidden = false; // The pieces appear with the next step that is shown.
+	QStringList UnknownLines; // From later versions, what comes after the number of the step.
 
 	bool operator==(const lcInstructionsStepData& Other) const
 	{
-		return View == Other.View && PageBreak == Other.PageBreak && Hidden == Other.Hidden;
+		return View == Other.View && PageBreak == Other.PageBreak && Hidden == Other.Hidden && UnknownLines == Other.UnknownLines;
 	}
 };
 
@@ -98,18 +100,19 @@ public:
 	void SaveSettings(QTextStream& Stream) const;
 	void SaveSteps(QTextStream& Stream, lcStep LastStep) const;
 
-	// Reads what comes after INSTRUCTIONS. Ignores words that it doesn't know and numbers that make no sense. Returns false if there is too much of it.
+	// Reads what comes after INSTRUCTIONS. Ignores numbers that make no sense, and keeps lines that it doesn't know to save them again. Returns false if there is too much of it.
 	bool ParseLDrawLine(QTextStream& Stream);
 
 	bool operator==(const lcInstructionsModelData& Other) const
 	{
-		return mSettings == Other.mSettings && (mSteps == Other.mSteps || *mSteps == *Other.mSteps);
+		return mSettings == Other.mSettings && mUnknownLines == Other.mUnknownLines && (mSteps == Other.mSteps || *mSteps == *Other.mSteps);
 	}
 
 protected:
 	void ParsePageLine(QTextStream& Stream);
 	void ParseShowLine(QTextStream& Stream);
 	bool ParseStepLine(QTextStream& Stream);
+	bool AddUnknownLine(QStringList& Lines, const QString& Token, QTextStream& Stream);
 
 	using lcStepMap = std::map<lcStep, lcInstructionsStepData>;
 
@@ -124,4 +127,6 @@ protected:
 
 	// Every edit of a model has a copy for undo, so they share the steps as long as these are the same.
 	std::shared_ptr<lcStepMap> mSteps = std::make_shared<lcStepMap>(); // Only the ones that have something.
+	QStringList mUnknownLines; // From later versions, the ones that aren't for a step.
+	int mUnknownLineCount = 0; // With the ones for steps.
 };

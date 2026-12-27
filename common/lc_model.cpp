@@ -981,7 +981,7 @@ void lcModel::LoadLDraw(QIODevice& Device, Project* Project)
 			else if (Token == QLatin1String("INSTRUCTIONS"))
 			{
 				if (!mInstructionsData.ParseLDrawLine(LineStream) && Project)
-					Project->AddLoadWarning(tr("Model '%1': building instructions for steps after %2 were ignored.").arg(GetFileName(), QString::number(lcInstructionsMaxStep)));
+					Project->AddLoadWarning(tr("Model '%1': building instructions for steps after %2, or in more than %3 lines that this version doesn't know, were ignored.").arg(GetFileName(), QString::number(lcInstructionsMaxStep), QString::number(lcInstructionsMaxUnknownLines)));
 			}
 			else if (Token == QLatin1String("PIECE"))
 			{

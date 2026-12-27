@@ -1,9 +1,9 @@
 #pragma once
 
-#include "lc_renderdialog_test.h"
+#include "lc_povray_test.h"
 
 // Integration tests for the building steps of a model and what is saved for them, run by the model instance test executable.
-class lcStepsTests : public lcRenderDialogTests
+class lcStepsTests : public lcPovRayTests
 {
 	Q_OBJECT
 

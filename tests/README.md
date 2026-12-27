@@ -126,6 +126,10 @@ parts library in `LEOCAD_TEST_LIBRARY`, and writes what it found to the log.
 installed: the tests write a shell script that is started instead and remembers its arguments. They only run on Linux, and don't
 show how a real renderer reads the arguments.
 
+`lc_povray_test.cpp` tests the scene that LeoCAD writes for POV-Ray by reading its text, so it doesn't say how the picture looks. To
+see what a change of the code does to other scenes, run `PovSceneReference` before and after it, with a folder of models in
+`LEOCAD_TEST_POV_MODELS` and one for the scenes in `LEOCAD_TEST_POV_SCENES`.
+
 `lc_pieceorder_test.cpp` is also part of the model instance integration test. It pins
 the order of the pieces in a model, in the timeline and in saved files after every
 operation that adds, moves or removes pieces, with undo and redo, and compares 6,000

@@ -93,8 +93,8 @@ public:
 	void FinalizeSections();
 
 	template<typename IndexType>
-	void ExportPOVRay(lcFile& File, const char* MeshName, const char** ColorTable);
-	void ExportPOVRay(lcFile& File, const char* MeshName, const char** ColorTable);
+	void ExportPOVRay(lcFile& File, const char* MeshName, const char** ColorTable, bool UseLGEO);
+	void ExportPOVRay(lcFile& File, const char* MeshName, const char** ColorTable, bool UseLGEO);
 
 	template<typename IndexType>
 	void ExportWavefrontIndices(QIODevice& File, int DefaultColorIndex, int VertexOffset);

@@ -613,23 +613,11 @@ lcStartupMode lcApplication::Initialize(const QList<QPair<QString, bool>>& Libra
 			if (Options.mImageName.isEmpty())
 				Options.mImageName = mProject->GetImageFileName(true);
 
+			if (!Options.mImageStart)
+				Options.mImageStart = Options.mImageEnd ? Options.mImageEnd : ActiveModel->GetCurrentStep();
+
 			if (Options.mImageEnd < Options.mImageStart)
 				Options.mImageEnd = Options.mImageStart;
-			else if (Options.mImageStart > Options.mImageEnd)
-				Options.mImageStart = Options.mImageEnd;
-
-			if ((Options.mImageStart == 0) && (Options.mImageEnd == 0))
-				Options.mImageStart = Options.mImageEnd = ActiveModel->GetCurrentStep();
-			else if ((Options.mImageStart == 0) && (Options.mImageEnd != 0))
-				Options.mImageStart = Options.mImageEnd;
-			else if ((Options.mImageStart != 0) && (Options.mImageEnd == 0))
-				Options.mImageEnd = Options.mImageStart;
-
-			if (Options.mImageStart > 255)
-				Options.mImageStart = 255;
-
-			if (Options.mImageEnd > 255)
-				Options.mImageEnd = 255;
 
 			const QString Frame = lcCommandLineOptions::GetImageFrameName(Options.mImageName, Options.mImageStart != Options.mImageEnd);
 

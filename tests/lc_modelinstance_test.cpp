@@ -39,6 +39,11 @@
 class lcModelInstanceTestScene : public lcScene
 {
 public:
+	size_t GetTranslucentMeshCount() const
+	{
+		return mTranslucentMeshes.size();
+	}
+
 	const std::vector<lcRenderMesh>& GetMeshes() const
 	{
 		return mRenderMeshes;
@@ -224,6 +229,7 @@ private slots:
 	void DocumentSaveUsesFinalKeyedPose();
 	void StepImagesAndZoomRestoreModelSteps();
 	void StepSceneSampling();
+	void FadedFixedColorMesh();
 	void OutputZoomSampling();
 	void MoveSelectionToModelPreservesPlacement_data();
 	void MoveSelectionToModelPreservesPlacement();
@@ -2832,7 +2838,9 @@ void lcModelInstanceTests::LgeoLongColorTokens()
 	Colors.close();
 	QFile ModelFile(Directory.filePath("model.ldr"));
 	QVERIFY(ModelFile.open(QIODevice::WriteOnly));
-	ModelFile.write("0 LGEO test\n0 !LEOCAD POV_RAY USE_LGEO\n");
+	ModelFile.write("0 LGEO test\n0 !LEOCAD POV_RAY USE_LGEO\n"
+					"3 4 0 0 0 10 0 0 0 10 0\n"
+					"3 47 0 0 0 0 10 0 0 0 10\n");
 	ModelFile.close();
 
 	struct ScopedProject
@@ -2858,7 +2866,21 @@ void lcModelInstanceTests::LgeoLongColorTokens()
 	QVERIFY(Scope.Current.ExportPOVRay(Directory.filePath("model.pov")));
 	QFile Output(Directory.filePath("model.pov"));
 	QVERIFY(Output.open(QIODevice::ReadOnly));
-	QVERIFY(Output.readAll().contains("safe_color"));
+	const QByteArray Scene = Output.readAll();
+	QVERIFY(Scene.contains("safe_color"));
+	QVERIFY(Scene.contains("#declare lc_Red = OpaqueColor("));
+	QVERIFY(Scene.contains("#macro TranslucentColor("));
+	QVERIFY(Scene.contains("#declare lc_Trans_Clear = TranslucentColor("));
+	QVERIFY(Scene.contains("material { lc_Red }"));
+	QVERIFY(Scene.contains("material { lc_Trans_Clear }"));
+
+	lcSetProfileString(LC_PROFILE_POVRAY_LGEO_PATH, QString());
+	QFile PlainOutput(Directory.filePath("plain.pov"));
+	QVERIFY(Scope.Current.ExportPOVRay(PlainOutput.fileName()));
+	QVERIFY(PlainOutput.open(QIODevice::ReadOnly));
+	const QByteArray PlainScene = PlainOutput.readAll();
+	QVERIFY(PlainScene.contains("material { texture { lc_Red "));
+	QVERIFY(PlainScene.contains("material { lc_Trans_Clear }"));
 }
 
 void lcModelInstanceTests::SaveDialogSuffix()
@@ -5715,6 +5737,24 @@ void lcModelInstanceTests::StepImagesAndZoomRestoreModelSteps()
 	QVERIFY(!Child->SaveStepImages(FailedFrame, false, 0, 64, 2, 2, {}));
 	QVERIFY(!QFile::exists(FailedFrame));
 	CheckSteps();
+}
+
+void lcModelInstanceTests::FadedFixedColorMesh()
+{
+	lcLoadDefaultColors(lcStudStyle::Plain);
+	lcMesh Mesh;
+	Mesh.CreateBox();
+	Mesh.mFlags = lcMeshFlag::HasSolid | lcMeshFlag::HasLines;
+	Mesh.mLods[LC_MESH_LOD_HIGH].Sections[0].ColorIndex = lcGetColorIndex(4);
+
+	lcModelInstanceTestScene Scene;
+	const quint32 PreviousColor = lcGetPreferences().mFadeStepsColor;
+	lcGetPreferences().mFadeStepsColor = LC_RGBA(128, 128, 128, 128);
+	Scene.Begin(lcCameraParameters());
+	lcGetPreferences().mFadeStepsColor = PreviousColor;
+	Scene.AddMesh(&Mesh, lcMatrix44Identity(), gDefaultColor, lcRenderMeshState::Faded);
+	Scene.End();
+	QCOMPARE(Scene.GetTranslucentMeshCount(), size_t(1));
 }
 
 void lcModelInstanceTests::StepSceneSampling()

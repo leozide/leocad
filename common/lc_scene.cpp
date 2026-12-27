@@ -80,7 +80,7 @@ void lcScene::AddMesh(lcMesh* Mesh, const lcMatrix44& WorldMatrix, int ColorInde
 	if ((Flags & (lcMeshFlag::HasSolid | lcMeshFlag::HasLines)) || ((Flags & lcMeshFlag::HasDefault) && !Translucent))
 		mOpaqueMeshes.emplace_back(static_cast<int>(mRenderMeshes.size()) - 1);
 
-	if ((Flags & lcMeshFlag::HasTranslucent) || ((Flags & lcMeshFlag::HasDefault) && Translucent))
+	if (ForceTranslucent || (Flags & lcMeshFlag::HasTranslucent) || ((Flags & lcMeshFlag::HasDefault) && Translucent))
 	{
 		const lcMeshLod& Lod = Mesh->mLods[RenderMesh.LodIndex];
 

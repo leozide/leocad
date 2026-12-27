@@ -3464,7 +3464,8 @@ lcResult<void> Project::ExportPOVRay(const QString& FileName)
 
 	lcPiecesLibrary* Library = lcGetPiecesLibrary();
 	std::map<const lcPieceData*, std::pair<char[LC_PIECE_NAME_LEN + 1], int>> PieceTable;
-	size_t NumColors = gColorList.size();
+	const int TopModelColorIndex = lcGetColorIndex(7);
+	const size_t NumColors = gColorList.size();
 	std::vector<std::string> LgeoColorTable(NumColors);
 	std::vector<std::array<char, LC_MAX_COLOR_NAME + 3>> ColorTable(NumColors);
 
@@ -3498,8 +3499,7 @@ lcResult<void> Project::ExportPOVRay(const QString& FileName)
 	const QString TopModelName = QLatin1String("LC_") + MakeExportNameFragment(QString(mModels[0]->GetFileName()));
 	const QString LGEOPath = lcGetProfileString(LC_PROFILE_POVRAY_LGEO_PATH);
 	const bool UseLGEO = POVRayOptions.UseLGEO && !LGEOPath.isEmpty();
-	const int TopModelColorCode = 7;
-	QStringList ColorMacros, MaterialColors;
+	QStringList ColorMacros;
 
 	lcVector3 Min(FLT_MAX, FLT_MAX, FLT_MAX);
 	lcVector3 Max(-FLT_MAX, -FLT_MAX, -FLT_MAX);
@@ -3632,7 +3632,7 @@ lcResult<void> Project::ExportPOVRay(const QString& FileName)
 			"#ifndef (LgeoLibrary) #declare LgeoLibrary = %s; #end\n"
 			"#ifndef (ModelReflection) #declare ModelReflection = %i; #end\n"
 			"#ifndef (ModelShadow) #declare ModelShadow = %i; #end\n\n",
-			(POVRayOptions.UseLGEO ? "true" : "false"), (POVRayOptions.NoReflection ? 0 : 1), (POVRayOptions.NoShadow ? 0 : 1));
+			(UseLGEO ? "true" : "false"), (POVRayOptions.NoReflection ? 0 : 1), (POVRayOptions.NoShadow ? 0 : 1));
 	POVFile.WriteLine(Line);
 
 	snprintf(Line, sizeof(Line),
@@ -3679,10 +3679,27 @@ lcResult<void> Project::ExportPOVRay(const QString& FileName)
 			static_cast<int>(lcLightType::Point), static_cast<int>(lcLightType::Spot), static_cast<int>(lcLightType::Directional), static_cast<int>(lcLightType::Area));
 	POVFile.WriteLine(Line);
 
+	std::set<int> UsedColors{ TopModelColorIndex };
+	std::set<const lcMesh*> VisitedMeshes;
 	for (const lcModelPartsEntry& ModelPart : ModelParts)
 	{
-		int ColorIdx = ModelPart.ColorIndex;
+		UsedColors.insert(ModelPart.ColorIndex);
+		const lcMesh* Mesh = ModelPart.Mesh ? ModelPart.Mesh : ModelPart.PieceData->GetMesh();
 
+		if (!Mesh || !VisitedMeshes.insert(Mesh).second)
+			continue;
+
+		const lcMeshLod& Lod = Mesh->mLods[LC_MESH_LOD_HIGH];
+		for (int SectionIdx = 0; SectionIdx < Lod.NumSections; SectionIdx++)
+		{
+			const lcMeshSection& Section = Lod.Sections[SectionIdx];
+			if (Section.ColorIndex != gDefaultColor && (Section.PrimitiveType == LC_MESH_TRIANGLES || Section.PrimitiveType == LC_MESH_TEXTURED_TRIANGLES))
+				UsedColors.insert(Section.ColorIndex);
+		}
+	}
+
+	for (int ColorIdx : UsedColors)
+	{
 		if (lcIsColorTranslucent(ColorIdx))
 		{
 			if (!ColorMacros.contains("TranslucentColor"))
@@ -3948,54 +3965,43 @@ lcResult<void> Project::ExportPOVRay(const QString& FileName)
 		}
 	}
 
-	auto AddColorDefinition=[UseLGEO, &ColorTable, &LgeoColorTable, &MaterialColors, &Line, &POVFile](int ColorIndex)
+	for (int ColorIndex : UsedColors)
 	{
-		if (!ColorTable[ColorIndex][0])
+		lcColor* Color = &gColorList[ColorIndex];
+
+		if (LgeoColorTable[ColorIndex].empty())
 		{
-			lcColor* Color = &gColorList[ColorIndex];
+			snprintf(ColorTable[ColorIndex].data(), ColorTable[ColorIndex].size(), "lc_%s", Color->SafeName);
 
-			if (LgeoColorTable[ColorIndex].empty())
+			if (lcIsColorTranslucent(ColorIndex))
 			{
-				snprintf(ColorTable[ColorIndex].data(), ColorTable[ColorIndex].size(), "lc_%s", Color->SafeName);
-
-				if (lcIsColorTranslucent(ColorIndex))
-				{
-					if (!UseLGEO && !MaterialColors.contains(ColorTable[ColorIndex].data()))
-						MaterialColors.append(ColorTable[ColorIndex].data());
-
-					snprintf(Line, sizeof(Line), "#ifndef (lc_%s)\n#declare lc_%s = TranslucentColor(%g, %g, %g, TransFilter)\n#end\n\n",
-							Color->SafeName, Color->SafeName, Color->Value[0], Color->Value[1], Color->Value[2]);
-				}
-				else
-				{
-					const char* MacroName;
-
-					if (lcIsColorChrome(ColorIndex))
-						MacroName = "Chrome";
-					else if (lcIsColorRubber(ColorIndex))
-						MacroName = "Rubber";
-					else
-						MacroName = "Opaque";
-
-					snprintf(Line, sizeof(Line), "#ifndef (lc_%s)\n#declare lc_%s = %sColor(%g, %g, %g)\n#end\n\n", Color->SafeName, Color->SafeName, MacroName, Color->Value[0], Color->Value[1], Color->Value[2]);
-				}
+				snprintf(Line, sizeof(Line), "#ifndef (lc_%s)\n#declare lc_%s = TranslucentColor(%g, %g, %g, TransFilter)\n#end\n\n",
+						Color->SafeName, Color->SafeName, Color->Value[0], Color->Value[1], Color->Value[2]);
 			}
 			else
 			{
-				snprintf(ColorTable[ColorIndex].data(), ColorTable[ColorIndex].size(), "LDXColor%i", Color->Code);
+				const char* MacroName;
 
-				snprintf(Line, sizeof(Line), "#ifndef (LDXColor%i) // %s\n#declare LDXColor%i = material { texture { %s } }\n#end\n\n",
-						Color->Code, Color->Name, Color->Code, LgeoColorTable[ColorIndex].c_str());
+				if (lcIsColorChrome(ColorIndex))
+					MacroName = "Chrome";
+				else if (lcIsColorRubber(ColorIndex))
+					MacroName = "Rubber";
+				else
+					MacroName = "Opaque";
+
+				snprintf(Line, sizeof(Line), "#ifndef (lc_%s)\n#declare lc_%s = %sColor(%g, %g, %g)\n#end\n\n", Color->SafeName, Color->SafeName, MacroName, Color->Value[0], Color->Value[1], Color->Value[2]);
 			}
-
-			POVFile.WriteLine(Line);
 		}
-	};
+		else
+		{
+			snprintf(ColorTable[ColorIndex].data(), ColorTable[ColorIndex].size(), "LDXColor%i", Color->Code);
 
-	for (const lcModelPartsEntry& ModelPart : ModelParts)
-		AddColorDefinition(ModelPart.ColorIndex);
+			snprintf(Line, sizeof(Line), "#ifndef (LDXColor%i) // %s\n#declare LDXColor%i = material { texture { %s } }\n#end\n\n",
+					Color->Code, Color->Name, Color->Code, LgeoColorTable[ColorIndex].c_str());
+		}
 
-	AddColorDefinition(lcGetColorIndex(TopModelColorCode));
+		POVFile.WriteLine(Line);
+	}
 
 	std::set<std::string> IncludedLgeoNames;
 
@@ -4074,7 +4080,7 @@ lcResult<void> Project::ExportPOVRay(const QString& FileName)
 		if (!Added)
 			continue;
 
-		Mesh->ExportPOVRay(POVFile, MeshName.c_str(), &ColorTablePointer[0]);
+		Mesh->ExportPOVRay(POVFile, MeshName.c_str(), ColorTablePointer.data(), UseLGEO);
 
 		snprintf(Line, sizeof(Line), "#declare lc_%s_clear = lc_%s\n\n", MeshName.c_str(), MeshName.c_str());
 		POVFile.WriteLine(Line);
@@ -4092,7 +4098,7 @@ lcResult<void> Project::ExportPOVRay(const QString& FileName)
 		const char* Suffix = lcIsColorTranslucent(ColorIdx) ? "_clear" : "";
 		const float* f = ModelPart.WorldMatrix.GetFloats();
 		char Modifier[32];
-		if (UseLGEO || MaterialColors.contains(ColorTable[ColorIdx].data()))
+		if (UseLGEO || lcIsColorTranslucent(ColorIdx))
 			snprintf(Modifier, sizeof(Modifier), "material");
 		else
 			snprintf(Modifier, sizeof(Modifier), "texture");
@@ -4144,7 +4150,7 @@ lcResult<void> Project::ExportPOVRay(const QString& FileName)
 		POVFile.WriteLine(Line);
 
 		snprintf(Line, sizeof(Line), "object {\n  %s\n  %s { %s }\n}\n\n",
-				TopModelName.toLatin1().constData(), (UseLGEO ? "material" : "texture"), ColorTable[lcGetColorIndex(TopModelColorCode)].data());
+				TopModelName.toLatin1().constData(), (UseLGEO ? "material" : "texture"), ColorTable[TopModelColorIndex].data());
 		POVFile.WriteLine(Line);
 	}
 

@@ -34,6 +34,8 @@ enum class lcMcpAccess
 
 enum class lcMcpBusyReason
 {
+	Dialog,
+	Progress, // LeoCAD itself is working on something and shows how far it is.
 	NoProject,
 	NoWindow,
 	Mouse,
@@ -46,6 +48,7 @@ struct lcMcpBusyState
 {
 	lcMcpBusyReason Reason;
 	QString Message;
+	QString Dialog; // The title of the window that the user has to close, or the text of a message without one.
 };
 
 struct lcMcpCommand
@@ -64,9 +67,10 @@ struct lcMcpCommand
 	}
 };
 
-// Tools that work on the active project. Must be used from the GUI thread; handlers never show dialogs.
-// All tools fail while a modal dialog is open, no matter which transport the call came from. The ones that don't only
-// read also require a main window, and fail while the user is in the middle of a change.
+// Tools that work on the active project. Must be used from the GUI thread; handlers never show dialogs and never process events.
+// The event loop of a dialog or a menu also delivers calls, so the tools that only read can run in the middle of another function that waits for the user.
+// They have to leave everything as it was. The other tools require a main window, and fail while a modal dialog is open or while the user is in the middle
+// of a change.
 class lcMcpCommands : public lcMcpToolProvider
 {
 public:
@@ -93,6 +97,12 @@ protected:
 
 	// Returns the reason why the project can't be changed at the moment, or nothing.
 	static std::optional<lcMcpBusyState> GetBusyState();
+
+	// The same for a modal dialog, which is the only thing that matters without a window.
+	static std::optional<lcMcpBusyState> GetDialogState();
+
+	// Adds the state of the user interface to the result of get_project.
+	static void AddState(QString& Text, QJsonObject& Data);
 
 	// Returns true if a mouse button is held down and it's not only the leftover of a release that was sent to another program.
 	static bool IsMouseBusy(Qt::MouseButtons Buttons, const QPoint& Position, int Timeout);
@@ -137,6 +147,7 @@ protected:
 	lcMcpToolResult Redo(const QJsonObject& Arguments);
 
 	std::vector<lcMcpCommand> mCommands;
+	QString mRunningTool; // Empty if there is none.
 	qint64 mMaxInstructionsTime = 300000; // The same for an export of the pages.
 	qint64 mMaxCheckTime = 300000; // In milliseconds, LeoCAD can't do anything else during a check.
 };

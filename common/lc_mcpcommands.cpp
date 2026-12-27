@@ -473,7 +473,8 @@ QString lcMcpCommands::GetInstructions()
 		"get_instructions lists the pages. Look at some of them with get_instructions_page before export_instructions, and turn the view with edit_instructions if the new pieces of a step can't be seen. "
 		"Show small submodels with up to 6 steps as callouts, next to the step that uses them, with op callout of edit_instructions.\n"
 		"\n"
-		"The user can work on the project at the same time. If a tool reports that LeoCAD is busy, wait a moment and try again. Never discard unsaved changes or overwrite a file unless the user agreed to it.\n"
+		"The user can work on the project at the same time. If a tool reports that LeoCAD is busy, wait a moment and try again. If it names a window that is open in LeoCAD, tell the user to finish or close that window, "
+		"tools that only read work until then. get_project has the state of the window. Never discard unsaved changes or overwrite a file unless the user agreed to it.\n"
 		"\n"
 		"Example, two red 2 x 4 bricks on top of each other: edit_model with ops "
 		"[{\"op\": \"add\", \"part\": \"3001.dat\", \"color\": 4, \"position\": [0, -24, 0]}, {\"op\": \"add\", \"part\": \"3001.dat\", \"color\": 4, \"position\": [0, -48, 0]}], then get_snapshot. "
@@ -526,14 +527,9 @@ lcMcpToolResult lcMcpCommands::CallTool(const QString& Name, const QJsonObject& 
 	if (!Command)
 		return lcMcpToolResult::Error(QLatin1String("Unknown tool: ") + Name);
 
-	// The event loop of a dialog also delivers messages, but the dialog can be working on the project.
-	if (const QWidget* const Dialog = QApplication::activeModalWidget())
-	{
-		if (const QWidget* const Window = Dialog->window(); Window->inherits("lcInstructionsDialog"))
-			return lcMcpToolResult::Error(QLatin1String("LeoCAD is waiting for a dialog, the Instructions window is open. Ask the user to close it and try again."));
-
-		return lcMcpToolResult::Error(QLatin1String("LeoCAD is waiting for a dialog. Ask the user to close the dialog and try again."));
-	}
+	// Tools don't process events, so this can only happen if one of them does something wrong. Two of them at once would be worse.
+	if (!mRunningTool.isEmpty())
+		return lcMcpToolResult::Error(QString::fromLatin1("LeoCAD is busy with %1. Try again when it's done.").arg(mRunningTool));
 
 	const QString Error = lcMcpValidateSchema(Arguments, Command->InputSchema);
 
@@ -543,6 +539,8 @@ lcMcpToolResult lcMcpCommands::CallTool(const QString& Name, const QJsonObject& 
 	if (!Command->IsReadOnly())
 		if (const std::optional<lcMcpBusyState> State = GetBusyState())
 			return lcMcpToolResult::Error(State->Message);
+
+	const QScopedValueRollback<QString> RunningTool(mRunningTool, Command->Name);
 
 	try
 	{
@@ -567,25 +565,70 @@ static bool lcMcpIsMouseGrabbed()
 	return std::any_of(Widgets.begin(), Widgets.end(), [](const QWidget* Widget) { return Widget->findChild<QDrag*>() != nullptr; });
 }
 
+std::optional<lcMcpBusyState> lcMcpCommands::GetDialogState()
+{
+	// Some systems have dialogs of their own, which can be a window without a widget.
+	const QWidget* const Dialog = QApplication::activeModalWidget();
+	const QWindow* const Window = QGuiApplication::modalWindow();
+
+	if (!Dialog && !Window)
+		return std::nullopt;
+
+	const auto GetText = [](const QString& Text)
+	{
+		constexpr int MaxLength = 200;
+		const QString Plain = (Qt::mightBeRichText(Text) ? QTextDocumentFragment::fromHtml(Text).toPlainText() : Text).simplified();
+
+		return Plain.size() > MaxLength ? Plain.left(MaxLength) + QLatin1String("...") : Plain;
+	};
+
+	QString Title = Dialog ? Dialog->windowTitle() : Window->title();
+	Title = GetText(Title.remove(QLatin1String("[*]")));
+
+	if (const QProgressDialog* const Progress = qobject_cast<const QProgressDialog*>(Dialog))
+	{
+		if (Title.isEmpty())
+			Title = GetText(Progress->labelText());
+
+		return lcMcpBusyState{ lcMcpBusyReason::Progress, QString::fromLatin1("LeoCAD is busy with '%1'. Try again when it's done. Tools that only read work meanwhile.").arg(Title), Title };
+	}
+
+	const QMessageBox* const MessageBox = qobject_cast<const QMessageBox*>(Dialog);
+
+	if (MessageBox || Title.isEmpty())
+	{
+		// Some systems don't show the title of a message.
+		const QString Question = MessageBox ? GetText(MessageBox->text()) : QString();
+		const QString Message = QString::fromLatin1("This tool can't be used while LeoCAD waits for an answer of the user to %1. Ask the user to answer it, then try again. Tools that only read work meanwhile.");
+
+		return lcMcpBusyState{ lcMcpBusyReason::Dialog, Message.arg(Question.isEmpty() ? QString::fromLatin1("a dialog") : QString::fromLatin1("'%1'").arg(Title.isEmpty() ? Question : Title + QLatin1String(": ") + Question)), Title.isEmpty() ? Question : Title };
+	}
+
+	return lcMcpBusyState{ lcMcpBusyReason::Dialog, QString::fromLatin1("This tool can't be used while the window '%1' is open in LeoCAD. Ask the user to finish or close it, then try again. Tools that only read work meanwhile.").arg(Title), Title };
+}
+
 std::optional<lcMcpBusyState> lcMcpCommands::GetBusyState()
 {
+	if (const std::optional<lcMcpBusyState> State = GetDialogState())
+		return State;
+
 	const Project* CurrentProject = lcGetActiveProject();
 
 	if (!CurrentProject)
-		return lcMcpBusyState{ lcMcpBusyReason::NoProject, QLatin1String("No project is open.") };
+		return lcMcpBusyState{ lcMcpBusyReason::NoProject, QLatin1String("No project is open."), QString() };
 
 	if (!gMainWindow || !gMainWindow->GetActiveView())
-		return lcMcpBusyState{ lcMcpBusyReason::NoWindow, QLatin1String("This tool needs the LeoCAD window, which is not open.") };
+		return lcMcpBusyState{ lcMcpBusyReason::NoWindow, QLatin1String("This tool needs the LeoCAD window, which is not open."), QString() };
 
 	if (lcView::IsAnyViewTracking() || lcMcpIsMouseGrabbed() || IsMouseBusy(QGuiApplication::mouseButtons(), QCursor::pos(), LC_MCP_MOUSE_TIMEOUT))
-		return lcMcpBusyState{ lcMcpBusyReason::Mouse, QLatin1String("LeoCAD is busy because the user is using the mouse in it. Try again in a moment.") };
+		return lcMcpBusyState{ lcMcpBusyReason::Mouse, QLatin1String("LeoCAD is busy because the user is using the mouse in it. Try again in a moment."), QString() };
 
 	if (QApplication::activePopupWidget())
-		return lcMcpBusyState{ lcMcpBusyReason::Menu, QLatin1String("LeoCAD is busy because the user has a menu open. Try again in a moment.") };
+		return lcMcpBusyState{ lcMcpBusyReason::Menu, QLatin1String("LeoCAD is busy because the user has a menu open. Try again in a moment."), QString() };
 
 	for (const std::unique_ptr<lcModel>& Model : CurrentProject->GetModels())
 		if (Model->IsEditing())
-			return lcMcpBusyState{ lcMcpBusyReason::Editing, QString::fromLatin1("LeoCAD is busy because the user is changing a value in model '%1'. Try again in a moment.").arg(Model->GetFileName()) };
+			return lcMcpBusyState{ lcMcpBusyReason::Editing, QString::fromLatin1("LeoCAD is busy because the user is changing a value in model '%1'. Try again in a moment.").arg(Model->GetFileName()), QString() };
 
 	return std::nullopt;
 }

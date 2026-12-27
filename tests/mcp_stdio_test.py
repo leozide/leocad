@@ -440,7 +440,7 @@ class StdioTest(unittest.TestCase):
         server = self.start_server(option=None)
         end = time.monotonic() + TIMEOUT
 
-        while "waiting for a dialog" not in post(self.port, call(1, "get_project"))["result"]["content"][0]["text"]:
+        while "waits for an answer" not in post(self.port, call(1, "get_project"))["result"]["content"][0]["text"]:
             self.assertLess(time.monotonic(), end)
             time.sleep(0.02)
 

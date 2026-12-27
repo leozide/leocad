@@ -399,8 +399,8 @@ void lcMcpInstructionsTests::McpInstructionsWindowIsOpen()
 
 		Dialog.setWindowModality(Qt::ApplicationModal);
 		Dialog.show();
-		MCP_ERROR(Test.Call("get_instructions"), "Instructions window");
-		MCP_ERROR(Test.Call("edit_model", { { "ops", QJsonArray() } }), "Instructions window");
+		MCP_VERIFY(Test.Call("get_instructions"));
+		MCP_ERROR(Test.Call("insert_step"), "the window 'Instructions' is open");
 	}
 
 	MCP_VERIFY(Test.Call("get_instructions"));

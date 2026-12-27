@@ -15,4 +15,11 @@ private slots:
 	void McpPropertyEditHistory();
 	void McpPropertyFieldHistory();
 	void MinifigWithoutParts();
+	void McpDialogs_data();
+	void McpDialogs();
+	void McpNestedDialogs();
+	void McpDialogMessages();
+	void McpMenuState();
+	void McpProjectState();
+	void McpToolInTool();
 };

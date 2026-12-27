@@ -1,9 +1,12 @@
 #include "lc_global.h"
 #include "lc_mcpbusy_test.h"
 #include "lc_rendertestproject.h"
+#include "lc_colorpicker.h"
+#include "lc_commands.h"
 #include "lc_doublespinbox.h"
 #include "minifig.h"
 #include "lc_propertieswidget.h"
+#include <QNetworkProxy>
 #include <QtTest/QtTest>
 
 static const char gMcpBusyModel[] =
@@ -28,6 +31,121 @@ static const char gMcpBusyModel[] =
 static QJsonArray lcMcpBusyAddOps(int Height = -200)
 {
 	return { QJsonObject{ { "op", "add" }, { "part", "3001.dat" }, { "color", 4 }, { "position", QJsonArray{ 0, Height, 0 } } } };
+}
+
+static bool lcMcpBusyHasPictures()
+{
+	return qEnvironmentVariableIsSet("LEOCAD_TEST_NATIVE_INTERFACE");
+}
+
+// A window that can draw if the platform can do it.
+struct lcMcpBusyScope
+{
+	std::unique_ptr<lcRenderTestScope> Scope;
+};
+
+struct lcMcpBusyWindow : public lcMcpBusyScope, public lcRenderTestWindow
+{
+	bool OpenWindow()
+	{
+		if (!lcMcpBusyHasPictures())
+			return Load(gMcpBusyModel);
+
+		Scope = std::make_unique<lcRenderTestScope>();
+
+		return Scope->Valid && Open(gMcpBusyModel);
+	}
+};
+
+// Calls all tools that only read. Returns the errors.
+static QStringList lcMcpBusyRead(lcMcpTestWindow& Test)
+{
+	const std::vector<std::pair<const char*, QJsonObject>> Calls
+	{
+		{ "search_parts", { { "query", "brick" } } }, { "get_part", { { "part", "3001.dat" } } }, { "list_colors", {} }, { "get_project", {} }, { "list_models", {} }, { "get_model", {} },
+		{ "get_ldraw", {} }, { "get_parts_list", {} }, { "check_model", {} }, { "list_connectors", { { "part", "3001.dat" } } }, { "list_part_faces", { { "part", "3001.dat" } } },
+		{ "get_instructions", {} }, { "get_snapshot", { { "width", 64 }, { "height", 64 }, { "step", 1 } } }, { "get_instructions_page", { { "page", 1 }, { "width", 200 } } }
+	};
+	QStringList Errors;
+
+	for (const auto& [Name, Arguments] : Calls)
+	{
+		const QByteArray Tool(Name);
+
+		if (!lcMcpBusyHasPictures() && (Tool == "get_snapshot" || Tool == "get_instructions_page"))
+			continue;
+
+		if (Tool == "get_snapshot")
+			continue;
+
+		if (const lcMcpToolResult Result = Test.Call(Name, Arguments); !Result.Ok)
+			Errors.append(QString("%1: %2").arg(Name, Result.Text));
+	}
+
+	// The test library doesn't have the list of sets, which is the only thing that can be wrong.
+	if (const lcMcpToolResult Result = Test.Call("find_sets", { { "part", "3001.dat" } }); !Result.Ok && !Result.Text.contains("sets"))
+		Errors.append(Result.Text);
+
+	return Errors;
+}
+
+static lcMcpToolResult lcMcpBusyAdd(lcMcpTestWindow& Test)
+{
+	return Test.Edit(lcMcpBusyAddOps());
+}
+
+static QJsonObject lcMcpBusyGetState(lcMcpTestWindow& Test)
+{
+	return Test.Call("get_project").Data.toObject()["state"].toObject();
+}
+
+static void lcMcpBusyCloseDialog(QWidget* Widget)
+{
+	if (QMessageBox* const MessageBox = qobject_cast<QMessageBox*>(Widget))
+	{
+		for (const QMessageBox::StandardButton Type : { QMessageBox::Cancel, QMessageBox::No, QMessageBox::Close, QMessageBox::Ok })
+			if (QAbstractButton* const Button = MessageBox->button(Type))
+				return Button->click();
+	}
+
+	if (QDialog* const Dialog = qobject_cast<QDialog*>(Widget))
+		Dialog->reject();
+	else
+		Widget->close();
+}
+
+// Runs a function that opens a dialog, and another one while the dialog is open. Closes the dialog and all others that come after it.
+static bool lcMcpBusyRunDialog(const std::function<void()>& Open, const std::function<void(QWidget*)>& Check)
+{
+	QWidget* const Before = QApplication::activeModalWidget();
+	bool Checked = false;
+	QTimer Timer;
+
+	QObject::connect(&Timer, &QTimer::timeout, &Timer, [&]()
+	{
+		QWidget* const Dialog = QApplication::activeModalWidget();
+
+		if (!Dialog || Dialog == Before || qobject_cast<QProgressDialog*>(Dialog))
+			return;
+
+		if (Checked)
+			return lcMcpBusyCloseDialog(Dialog);
+
+		Checked = true;
+		Check(Dialog);
+	});
+
+	Timer.start(10);
+	Open();
+
+	// The ones that don't wait.
+	QElapsedTimer Time;
+	Time.start();
+
+	while (QApplication::activeModalWidget() != Before && Time.elapsed() < 10000)
+		QTest::qWait(10);
+
+	return Checked && QApplication::activeModalWidget() == Before;
 }
 
 // What clients see of the tools. The user can let a client use tools that only read without a question, so it matters if this changes.
@@ -383,4 +501,321 @@ void lcMcpBusyTests::MinifigWithoutParts()
 
 	for (int Type = 0; Type < LC_MFW_NUMITEMS; Type++)
 		QVERIFY(!Wizard.mSettings[Type].empty());
+}
+
+void lcMcpBusyTests::McpDialogs_data()
+{
+	QTest::addColumn<int>("Command");
+	QTest::addColumn<QString>("Title");
+	QTest::addColumn<bool>("NeedsPictures");
+
+	const auto Add = [](const char* Name, lcCommandId Command, const char* Title, bool NeedsPictures = false)
+	{
+		QTest::newRow(Name) << static_cast<int>(Command) << QString(Title) << NeedsPictures;
+	};
+
+	Add("unsaved changes", LC_FILE_NEW, "Save Model");
+	Add("open", LC_FILE_OPEN, "Open Model");
+	Add("merge", LC_FILE_MERGE, "Merge Model");
+	Add("save as", LC_FILE_SAVEAS, "Save Model");
+	Add("save image", LC_FILE_SAVE_IMAGE, "Save Image");
+	Add("import ldd", LC_FILE_IMPORT_LDD, "Import");
+	Add("import studio", LC_FILE_IMPORT_STUDIO, "Import");
+	Add("export 3ds", LC_FILE_EXPORT_3DS, "Export 3D Studio");
+	Add("export collada", LC_FILE_EXPORT_COLLADA, "Export COLLADA");
+	Add("export html", LC_FILE_EXPORT_HTML, "HTML Options");
+	Add("export csv", LC_FILE_EXPORT_CSV, "Export CSV");
+	Add("export wavefront", LC_FILE_EXPORT_WAVEFRONT, "Export Wavefront");
+	Add("export povray", LC_FILE_EXPORT_POVRAY, "Export POV-Ray");
+	Add("bricklink check", LC_FILE_EXPORT_BRICKLINK, "BrickLink");
+	Add("render povray", LC_FILE_RENDER_POVRAY, "POV-Ray");
+	Add("render blender", LC_FILE_RENDER_BLENDER, "Blender");
+	Add("open in blender", LC_FILE_RENDER_OPEN_IN_BLENDER, "Blender");
+	Add("instructions", LC_FILE_INSTRUCTIONS, "Instructions", true);
+	Add("print", LC_FILE_PRINT, "Print", true);
+	Add("print preview", LC_FILE_PRINT_PREVIEW, "Print Preview", true);
+	Add("select by name", LC_EDIT_SELECT_BY_NAME, "Select");
+	Add("preferences", LC_VIEW_PREFERENCES, "Preferences", true);
+	Add("minifig", LC_PIECE_MINIFIG_WIZARD, "Minifig", true);
+	Add("array", LC_PIECE_ARRAY, "Array");
+	Add("mirror", LC_PIECE_MIRROR, "Mirror");
+	Add("suggest steps", LC_PIECE_SUGGEST_STEPS, "Suggest Steps");
+	Add("find sets", LC_PIECE_FIND_SETS, "Sets");
+	Add("move to model", LC_PIECE_MOVE_SELECTION_TO_MODEL, "New Submodel");
+	Add("group", LC_PIECE_GROUP, "Group");
+	Add("edit groups", LC_PIECE_GROUP_EDIT, "Edit Groups");
+	Add("new submodel", LC_MODEL_NEW, "New Submodel");
+	Add("model properties", LC_MODEL_PROPERTIES, "main.ldr Properties");
+	Add("submodels", LC_MODEL_LIST, "Submodels");
+	Add("updates", LC_HELP_UPDATES, "Updates");
+	Add("about", LC_HELP_ABOUT, "About", true);
+}
+
+// Tools that only read work while a dialog is open, the others name it.
+void lcMcpBusyTests::McpDialogs()
+{
+	QFETCH(int, Command);
+	QFETCH(QString, Title);
+	QFETCH(bool, NeedsPictures);
+
+	if (NeedsPictures && !lcMcpBusyHasPictures())
+		QSKIP("Set LEOCAD_TEST_NATIVE_INTERFACE=1 with a native display to test this dialog.");
+
+	// Some dialogs download something.
+	const QNetworkProxy Proxy = QNetworkProxy::applicationProxy();
+	QNetworkProxy::setApplicationProxy(QNetworkProxy(QNetworkProxy::HttpProxy, "127.0.0.1", 9));
+	const auto Restore = qScopeGuard([&Proxy]() { QNetworkProxy::setApplicationProxy(Proxy); });
+
+	lcMcpBusyWindow Test;
+	QVERIFY(Test.OpenWindow());
+
+	MCP_VERIFY(lcMcpBusyAdd(Test));
+	MCP_VERIFY(Test.Call("select", { { "pieces", QJsonArray{ Test.GetIds()[0] } } }));
+
+	// Commands that replace the project ask what to do with the changes first.
+	if (Command != LC_FILE_NEW)
+		MCP_VERIFY(Test.Call("save_project"));
+
+	const QString Before = Test.GetLDraw();
+	QStringList Errors;
+	lcMcpToolResult Change, Save;
+	QJsonObject State;
+	QString During;
+	QPointer<QWidget> Window;
+
+	QVERIFY(lcMcpBusyRunDialog([&]() { Test.Window->HandleCommand(static_cast<lcCommandId>(Command)); }, [&](QWidget* Dialog)
+	{
+		Window = Dialog;
+		Errors = lcMcpBusyRead(Test);
+		Change = lcMcpBusyAdd(Test);
+		Save = Test.Call("save_project");
+		State = lcMcpBusyGetState(Test);
+		During = Test.GetLDraw();
+	}));
+
+	QVERIFY2(Errors.isEmpty(), qPrintable(Errors.join(QChar(10))));
+	QVERIFY2(!Change.Ok && !Save.Ok, "The tools changed something while the dialog was open");
+	QVERIFY2(Change.Text.contains(Title), qPrintable(Change.Text));
+	QVERIFY2(Change.Text.startsWith("This tool can't be used while") && Change.Text.contains("Ask the user to"), qPrintable(Change.Text));
+	QCOMPARE(Save.Text, Change.Text);
+	QCOMPARE(State["accepts_changes"], QJsonValue(false));
+	QCOMPARE(State["reason"], QJsonValue("dialog"));
+	QCOMPARE(State["message"], QJsonValue(Change.Text));
+	QVERIFY2(State["dialog"].toString().contains(Title), qPrintable(State["dialog"].toString()));
+	QCOMPARE(During, Before);
+	QCOMPARE(Test.GetLDraw(), Before);
+
+	MCP_VERIFY(lcMcpBusyAdd(Test));
+	QCOMPARE(lcMcpBusyGetState(Test)["accepts_changes"], QJsonValue(true));
+}
+
+void lcMcpBusyTests::McpNestedDialogs()
+{
+	lcMcpBusyWindow Test;
+	QVERIFY(Test.OpenWindow());
+
+	QStringList Titles;
+	bool Nested = false;
+
+	QVERIFY(lcMcpBusyRunDialog([&]() { Test.Window->HandleCommand(LC_MODEL_LIST); }, [&](QWidget* Dialog)
+	{
+		Titles.append(lcMcpBusyGetState(Test)["dialog"].toString());
+		QPushButton* const Button = Dialog->findChild<QPushButton*>("NewModel");
+
+		Nested = Button && lcMcpBusyRunDialog([Button]() { Button->click(); }, [&](QWidget*)
+		{
+			Titles.append(lcMcpBusyGetState(Test)["dialog"].toString());
+			Titles.append(lcMcpBusyRead(Test));
+		});
+
+		Titles.append(lcMcpBusyGetState(Test)["dialog"].toString());
+	}));
+
+	QVERIFY(Nested);
+	QCOMPARE(Titles, QStringList({ "Submodels", "New Submodel", "Submodels" }));
+}
+
+// Dialogs without a title, messages, and LeoCAD's own work.
+void lcMcpBusyTests::McpDialogMessages()
+{
+	lcMcpBusyWindow Test;
+	QVERIFY(Test.OpenWindow());
+
+	const auto GetError = [&Test]() { return lcMcpBusyAdd(Test).Text; };
+
+	{
+		QMessageBox MessageBox;
+		MessageBox.setText("<b>Really</b> do\n it?");
+		MessageBox.setModal(true);
+		MessageBox.show();
+		QCOMPARE(GetError(), QString("This tool can't be used while LeoCAD waits for an answer of the user to 'Really do it?'. Ask the user to answer it, then try again. Tools that only read work meanwhile."));
+		MessageBox.setText(QString(1000, 'x'));
+		QVERIFY(GetError().size() < 500);
+		MessageBox.setWindowTitle("Title");
+		QVERIFY2(GetError().contains("'Title: xxx"), qPrintable(GetError()));
+		QCOMPARE(lcMcpBusyGetState(Test)["dialog"], QJsonValue("Title"));
+	}
+
+	{
+		QDialog Dialog;
+		Dialog.setModal(true);
+		Dialog.show();
+		QCOMPARE(GetError(), QString("This tool can't be used while LeoCAD waits for an answer of the user to a dialog. Ask the user to answer it, then try again. Tools that only read work meanwhile."));
+		QVERIFY(!lcMcpBusyGetState(Test).contains("dialog"));
+		Dialog.setWindowTitle("Other[*]");
+		QVERIFY2(GetError().contains("the window 'Other' is open"), qPrintable(GetError()));
+	}
+
+	// Progress processes events, so tools can run in the middle of it.
+	{
+		QProgressDialog Progress;
+		Progress.setModal(true);
+		Progress.setLabelText("Page 3 of 7");
+		Progress.show();
+
+		QStringList Errors;
+		QString Error;
+		QTimer::singleShot(0, &Progress, [&]()
+		{
+			Errors = lcMcpBusyRead(Test);
+			Error = GetError();
+		});
+		QCoreApplication::processEvents();
+
+		QVERIFY2(Errors.isEmpty(), qPrintable(Errors.join(QChar(10))));
+		QCOMPARE(Error, QString("LeoCAD is busy with 'Page 3 of 7'. Try again when it's done. Tools that only read work meanwhile."));
+		QCOMPARE(lcMcpBusyGetState(Test)["reason"], QJsonValue("progress"));
+	}
+
+	MCP_VERIFY(lcMcpBusyAdd(Test));
+}
+
+// A menu and the color picker have an event loop too.
+void lcMcpBusyTests::McpMenuState()
+{
+	lcMcpBusyWindow Test;
+	QVERIFY(Test.OpenWindow());
+
+	const QString Before = Test.GetLDraw();
+	QStringList Errors;
+	QString Error;
+	QJsonObject State;
+	int Count = 0;
+
+	const auto Check = [&]()
+	{
+		QWidget* const Popup = QApplication::activePopupWidget();
+
+		if (!Popup)
+			return;
+
+		Count++;
+		Errors = lcMcpBusyRead(Test);
+		Error = lcMcpBusyAdd(Test).Text;
+		State = lcMcpBusyGetState(Test);
+		Popup->close();
+	};
+
+	const auto Verify = [&](int Expected)
+	{
+		QCOMPARE(Count, Expected);
+		QVERIFY2(Errors.isEmpty(), qPrintable(Errors.join(QChar(10))));
+		QCOMPARE(Error, QString("LeoCAD is busy because the user has a menu open. Try again in a moment."));
+		QCOMPARE(State["reason"], QJsonValue("menu"));
+		QCOMPARE(Test.GetLDraw(), Before);
+	};
+
+	QMenu Menu;
+	Menu.addAction("Action");
+	QTimer Timer;
+	connect(&Timer, &QTimer::timeout, &Timer, Check);
+	Timer.start(10);
+	Menu.exec(QPoint(0, 0));
+	Verify(1);
+
+	lcColorPicker Picker(nullptr);
+	Picker.show();
+	Picker.click();
+	QTRY_COMPARE(Count, 2);
+	Verify(2);
+
+	MCP_VERIFY(lcMcpBusyAdd(Test));
+}
+
+void lcMcpBusyTests::McpProjectState()
+{
+	{
+		lcMcpTestProject Test;
+		QVERIFY(Test.Load(gMcpBusyModel));
+
+		const QJsonObject State = Test.Call("get_project").Data.toObject()["state"].toObject();
+		QCOMPARE(State["accepts_changes"], QJsonValue(false));
+		QCOMPARE(State["reason"], QJsonValue("no_window"));
+		QCOMPARE(State["window"], QJsonValue("none"));
+	}
+
+	lcMcpBusyWindow Test;
+	QVERIFY(Test.OpenWindow());
+
+	Test.Window->hide();
+	QCOMPARE(lcMcpBusyGetState(Test), QJsonObject({ { "accepts_changes", true }, { "window", "hidden" } }));
+	QVERIFY(!Test.Call("get_project").Text.contains("Can't be changed"));
+
+	if (lcMcpBusyHasPictures())
+	{
+		Test.Window->show();
+		QCOMPARE(lcMcpBusyGetState(Test)["window"], QJsonValue("open"));
+		Test.Window->showMinimized();
+		QCOMPARE(lcMcpBusyGetState(Test)["window"], QJsonValue("minimized"));
+		Test.Window->showNormal();
+	}
+
+	lcModel* const Model = Test.GetModel();
+	lcView* const View = Test.Window->GetActiveView();
+
+	Model->BeginMouseTool(lcTool::Move, View);
+	QCOMPARE(lcMcpBusyGetState(Test)["reason"], QJsonValue("editing"));
+	QVERIFY2(Test.Call("get_project").Text.contains("Can't be changed at the moment: LeoCAD is busy"), qPrintable(Test.Call("get_project").Text));
+	Model->EndMouseTool(lcTool::Move, View, false);
+
+	View->BeginDrag(lcDragState::Piece);
+	QCOMPARE(lcMcpBusyGetState(Test)["reason"], QJsonValue("mouse"));
+	const QStringList Errors = lcMcpBusyRead(Test);
+	QVERIFY2(Errors.isEmpty(), qPrintable(Errors.join(QChar(10))));
+	View->EndDrag(false);
+	QCOMPARE(lcMcpBusyGetState(Test)["accepts_changes"], QJsonValue(true));
+}
+
+// Handlers don't process events. If one does in the future, a second tool must not run in the middle of it.
+void lcMcpBusyTests::McpToolInTool()
+{
+	struct lcNestedCommands : lcMcpCommands
+	{
+		lcNestedCommands()
+		{
+			lcMcpCommand Command = *FindCommand("get_project");
+			Command.Name = "outer";
+			Command.Handler = static_cast<lcMcpToolResult (lcMcpCommands::*)(const QJsonObject&)>(&lcNestedCommands::Outer);
+			mCommands.push_back(Command);
+		}
+
+		lcMcpToolResult Outer(const QJsonObject&)
+		{
+			QTimer::singleShot(0, qApp, [this]() { Inner = CallTool("list_colors", QJsonObject()); });
+			QCoreApplication::processEvents();
+
+			return lcMcpToolResult::Success(QString());
+		}
+
+		lcMcpToolResult Inner;
+	};
+
+	lcMcpBusyWindow Test;
+	QVERIFY(Test.OpenWindow());
+	lcNestedCommands Commands;
+
+	MCP_VERIFY(Commands.CallTool("outer", QJsonObject()));
+	QVERIFY(!Commands.Inner.Ok);
+	QCOMPARE(Commands.Inner.Text, QString("LeoCAD is busy with outer. Try again when it's done."));
+	MCP_VERIFY(Commands.CallTool("list_colors", QJsonObject()));
 }

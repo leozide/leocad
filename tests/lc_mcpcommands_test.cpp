@@ -627,28 +627,26 @@ void lcMcpCommandsTests::McpNoProject()
 
 void lcMcpCommandsTests::McpModalDialog()
 {
-	lcMcpTestProject Test;
+	lcMcpTestWindow Test;
 	QVERIFY(Test.Load(gMcpTestModel));
 
 	QDialog Dialog;
 	Dialog.setModal(true);
+	Dialog.setWindowTitle("Test");
 	Dialog.show();
 	QCOMPARE(QApplication::activeModalWidget(), static_cast<QWidget*>(&Dialog));
 
-	for (const char* Name : { "get_project", "search_parts" })
-	{
-		const lcMcpToolResult Result = Test.Call(Name, { { "query", "3001" } });
-		QVERIFY(!Result.Ok);
-		QVERIFY2(Result.Text.contains("waiting for a dialog"), qPrintable(Result.Text));
-	}
+	MCP_VERIFY(Test.Call("get_project"));
+	MCP_VERIFY(Test.Call("search_parts", { { "query", "3001" } }));
+	MCP_ERROR(Test.Call("insert_step"), "while the window 'Test' is open");
 
 	Dialog.close();
-	QVERIFY(Test.Call("get_project").Ok);
+	MCP_VERIFY(Test.Call("insert_step"));
 
 	// Other windows don't matter.
 	Dialog.setModal(false);
 	Dialog.show();
-	QVERIFY(Test.Call("get_project").Ok);
+	MCP_VERIFY(Test.Call("insert_step"));
 }
 
 static const QJsonArray gMcpIdentity{ 1, 0, 0, 0, 1, 0, 0, 0, 1 };

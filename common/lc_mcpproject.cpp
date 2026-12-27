@@ -6,6 +6,56 @@
 #include "lc_model.h"
 #include "project.h"
 
+void lcMcpCommands::AddState(QString& Text, QJsonObject& Data)
+{
+	const auto GetReason = [](lcMcpBusyReason Reason)
+	{
+		switch (Reason)
+		{
+		case lcMcpBusyReason::Dialog:
+			return QLatin1String("dialog");
+
+		case lcMcpBusyReason::Progress:
+			return QLatin1String("progress");
+
+		case lcMcpBusyReason::NoProject:
+			return QLatin1String("no_project");
+
+		case lcMcpBusyReason::NoWindow:
+			return QLatin1String("no_window");
+
+		case lcMcpBusyReason::Mouse:
+			return QLatin1String("mouse");
+
+		case lcMcpBusyReason::Menu:
+			return QLatin1String("menu");
+
+		case lcMcpBusyReason::Editing:
+			break;
+		}
+
+		return QLatin1String("editing");
+	};
+
+	// The same check as the one of the other tools, so that both always agree.
+	const std::optional<lcMcpBusyState> BusyState = GetBusyState();
+	const QLatin1String Window(!gMainWindow ? "none" : gMainWindow->isMinimized() ? "minimized" : gMainWindow->isVisible() ? "open" : "hidden");
+	QJsonObject State{ { "accepts_changes", !BusyState }, { "window", Window } };
+
+	if (BusyState)
+	{
+		State.insert(QLatin1String("reason"), GetReason(BusyState->Reason));
+		State.insert(QLatin1String("message"), BusyState->Message);
+
+		if (!BusyState->Dialog.isEmpty())
+			State.insert(QLatin1String("dialog"), BusyState->Dialog);
+
+		Text += QLatin1String("Can't be changed at the moment: ") + BusyState->Message + QLatin1Char('\n');
+	}
+
+	Data.insert(QLatin1String("state"), State);
+}
+
 lcMcpToolResult lcMcpCommands::GetProject(const QJsonObject& Arguments)
 {
 	Q_UNUSED(Arguments);
@@ -27,6 +77,9 @@ lcMcpToolResult lcMcpCommands::GetProject(const QJsonObject& Arguments)
 	Text += QLatin1String("Unsaved changes: ") + (Modified ? QLatin1String("yes") : QLatin1String("no")) + QLatin1Char('\n');
 	Text += QLatin1String("Active model: ") + ActiveName + QString::fromLatin1(", at step %1 of %2\n").arg(QString::number(CurrentStep), QString::number(ActiveModel.value()->GetStepCount()));
 
+	QJsonObject Data;
+	AddState(Text, Data);
+
 	const QStringList RecoveryFiles = lcApplication::GetMcpRecoveryFiles();
 
 	if (!RecoveryFiles.isEmpty())
@@ -36,15 +89,15 @@ lcMcpToolResult lcMcpCommands::GetProject(const QJsonObject& Arguments)
 
 	const QJsonArray Models = lcMcpAddModels(CurrentProject, Text);
 
-	return lcMcpToolResult::Success(Text, QJsonObject{
-		{ "recovery_files", QJsonArray::fromStringList(RecoveryFiles) },
-		{ "title", CurrentProject->GetTitle() },
-		{ "file", FileName.isEmpty() ? QJsonValue() : QJsonValue(FileName) },
-		{ "modified", Modified },
-		{ "active_model", ActiveName },
-		{ "current_step", static_cast<double>(CurrentStep) },
-		{ "models", Models }
-	});
+	Data.insert(QLatin1String("recovery_files"), QJsonArray::fromStringList(RecoveryFiles));
+	Data.insert(QLatin1String("title"), CurrentProject->GetTitle());
+	Data.insert(QLatin1String("file"), FileName.isEmpty() ? QJsonValue() : QJsonValue(FileName));
+	Data.insert(QLatin1String("modified"), Modified);
+	Data.insert(QLatin1String("active_model"), ActiveName);
+	Data.insert(QLatin1String("current_step"), static_cast<double>(CurrentStep));
+	Data.insert(QLatin1String("models"), Models);
+
+	return lcMcpToolResult::Success(Text, Data);
 }
 
 lcMcpToolResult lcMcpCommands::NewProject(const QJsonObject& Arguments)

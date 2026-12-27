@@ -432,7 +432,7 @@ They show these pieces in a default color.
 - The next time you start LeoCAD without `--mcp` and `--mcp-stdio` it asks what to do
   with the copy, also if the server is on in the preferences. **Open** opens it as a
   project that was never saved, **Discard** deletes all copies and **Cancel** asks again
-  the next time. Tools fail until you answer.
+  the next time. Until you answer, only the tools that read work.
 - With `--mcp` or `--mcp-stdio` there is no question, because there could be nobody to
   answer it. The path is written to standard error and is part of the answer of
   `get_project`, so that the assistant can tell you about it and open it for you.
@@ -463,8 +463,27 @@ They show these pieces in a default color.
 - If there is not enough memory for a tool it fails with a message, and LeoCAD goes on. The system can still end LeoCAD if it promises more
   memory than it has, as Linux does by default.
 - Tools run one at a time, no matter how many clients are connected.
-- While a dialog is open all tools fail with a message that says so. The tools that
-  change something also fail while you drag something or have a menu open.
+- Tools that change something can have to wait for you, see the next section.
+
+## While you use LeoCAD
+
+The assistant can always look at the project, but it can't change it at every moment:
+
+| In LeoCAD | Tools that only read | Tools that change something or write files |
+|---|---|---|
+| Nothing special, or a window without a question such as *Find* | work | work |
+| A dialog, a question or a message is open | work | fail, and name the window that you have to finish or close |
+| LeoCAD shows its progress, for example during an export of the building instructions | work | fail until it's done |
+| You drag something or hold a mouse button | work | fail until you release it |
+| A menu is open | work | fail until it's closed |
+| You are changing a number in the properties | work | fail until you leave the field |
+
+- The tools never close a dialog and never answer a question for you. If the assistant says that a window is
+  in its way, finish or close that window.
+- `get_project` has a `state` for clients: `accepts_changes`, and if it's false the `reason` (`dialog`, `progress`,
+  `mouse`, `menu`, `editing`, `no_window` or `no_project`), the name of the `dialog` and a `message`. `window` is `open`, `minimized`,
+  `hidden` or `none`.
+- Tools run one at a time. While one runs the window doesn't react, and the calls of other clients wait for it.
 
 ## Security
 

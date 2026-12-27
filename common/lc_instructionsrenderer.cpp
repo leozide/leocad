@@ -242,6 +242,9 @@ void lcInstructionsRenderer::DrawText(QPainter& Painter, const lcInstructionsIte
 
 lcResult<void> lcInstructionsRenderer::DrawPage(QPainter& Painter, size_t PageIndex, double Dpi)
 {
+	if (PageIndex >= mInstructions.GetPages().size())
+		return lcUnexpected(tr("There are only pages from 1 to %1.").arg(mInstructions.GetPages().size()));
+
 	const lcInstructionsPage& Page = mInstructions.GetPages()[PageIndex];
 
 	Painter.setRenderHints(QPainter::Antialiasing | QPainter::TextAntialiasing | QPainter::SmoothPixmapTransform);

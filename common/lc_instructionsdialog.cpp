@@ -175,9 +175,12 @@ lcInstructionsProgress::lcInstructionsProgress(QWidget* Parent, const QString& T
 {
 	mDialog->setWindowTitle(Title);
 	mDialog->setWindowModality(Qt::ApplicationModal);
-	mDialog->setMinimumDuration(500);
+	mDialog->setMinimumDuration(0);
 	mDialog->setAutoClose(false);
 	mDialog->setAutoReset(false);
+
+	// The pages must not change while they are drawn, so nothing else gets input from now on.
+	mDialog->show();
 }
 
 bool lcInstructionsProgress::operator()(int Page, int Count)

@@ -763,6 +763,73 @@ void lcInstructionsPagesTests::PagesOldExportFolders()
 #endif
 }
 
+void lcInstructionsPagesTests::PagesMissingPage()
+{
+	lcMcpTestProject Test;
+	QVERIFY(Test.Load(lcGetPagesTower(1)));
+
+	const lcInstructions Instructions(Test.Current.get());
+
+	QVERIFY(!lcInstructionsRenderer(Instructions).RenderPage(2, 100));
+	QVERIFY(!lcInstructionsRenderer(Instructions).RenderPage(static_cast<size_t>(-1), 100));
+}
+
+// Nothing can change the pages while they are exported, from the first page on.
+void lcInstructionsPagesTests::PagesWindowDuringExport()
+{
+	LC_TEST_NEEDS_PICTURES();
+
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load(lcGetPagesTower(3)));
+
+	const lcModel* const Model = gApplication->mProject->GetMainModel();
+	lcInstructionsDialog Dialog(Test.Window.get(), gApplication->mProject);
+	QCheckBox* const Break = Dialog.findChild<QCheckBox*>("PageBreak");
+	QListWidget* const List = Dialog.findChild<QListWidget*>();
+	int Clicks = 0;
+
+	QVERIFY(Break && List);
+	Dialog.show();
+	QVERIFY(QTest::qWaitForWindowExposed(&Dialog));
+	List->setCurrentRow(1);
+	Dialog.findChild<QScrollArea*>()->ensureWidgetVisible(Break);
+	connect(Break, &QCheckBox::clicked, this, [&Clicks]() { Clicks++; });
+
+	const auto SendInput = [&]()
+	{
+		QWindow* const Window = Dialog.windowHandle();
+		const QPoint Position = Break->mapTo(&Dialog, QPoint(8, Break->height() / 2));
+
+		QTest::mouseClick(Window, Qt::LeftButton, Qt::NoModifier, Position);
+		QTest::keyClick(Window, Qt::Key_Z, Qt::ControlModifier);
+	};
+
+	// The input does something without an export.
+	SendInput();
+	QCOMPARE(Clicks, 1);
+	QCOMPARE(Model->GetInstructionsData().GetStep(2).PageBreak, Break->isChecked());
+
+	const lcInstructionsModelData Data = Model->GetInstructionsData();
+
+	{
+		lcInstructionsProgress Progress(&Dialog, "Export");
+
+		for (int Page = 0; Page < 3; Page++)
+		{
+			SendInput();
+			QVERIFY(Progress(Page, 3));
+			QCOMPARE(Clicks, 1);
+			QVERIFY(Model->GetInstructionsData() == Data);
+		}
+
+		QVERIFY(QApplication::activeModalWidget());
+	}
+
+	QVERIFY(!QApplication::activeModalWidget());
+	SendInput();
+	QCOMPARE(Clicks, 2);
+}
+
 // The names of files and models can have the placeholders of texts.
 void lcInstructionsPagesTests::PagesFileNames()
 {

@@ -23,6 +23,8 @@ private slots:
 	void HtmlExportOrder_data();
 	void HtmlExportOrder();
 	void PagesFileNames();
+	void PagesMissingPage();
+	void PagesWindowDuringExport();
 	void PagesExportSignal();
 	void PagesOldExportFolders();
 	void PagesPdfTools();

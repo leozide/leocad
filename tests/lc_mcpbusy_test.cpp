@@ -1,5 +1,6 @@
 #include "lc_global.h"
 #include "lc_mcpbusy_test.h"
+#include "lc_mcptestthreads.h"
 #include "lc_rendertestproject.h"
 #include "lc_colorpicker.h"
 #include "lc_commands.h"
@@ -1296,6 +1297,10 @@ struct lcMcpStress
 
 		Reads++;
 
+		// There can only be one of these.
+		if (LongTool && !Result.Ok && Result.Text.startsWith("LeoCAD is busy with ") && (Arguments.isEmpty() && (!qstrcmp(Name, "check_model") || !qstrcmp(Name, "suggest_steps"))))
+			return;
+
 		// These are errors for an empty model, and not about the state of the window.
 		if (!Result.Ok && (Result.Text.contains("busy") || Result.Text.contains("can't be used")))
 			Fail(QString("%1: %2").arg(Name, Result.Text));
@@ -1362,12 +1367,18 @@ struct lcMcpStress
 		const QJsonObject State = lcMcpBusyGetState(Test);
 		const bool AcceptsChanges = State["accepts_changes"].toBool();
 		const lcMcpToolResult Result = Test.Call(Name, Arguments);
-		const bool Refused = !Result.Ok && Result.Text == State["message"].toString();
+		const bool RunningTool = State["reason"] == QJsonValue("tool");
+
+		// The message of a tool that is running has the time.
+		const bool Refused = !Result.Ok && (RunningTool ? Result.Text.startsWith("LeoCAD is busy with ") : Result.Text == State["message"].toString());
+
+		if (RunningTool != (LongTool && !LongTool->Finished))
+			Fail(QString("The state is %1").arg(QString::fromUtf8(QJsonDocument(State).toJson(QJsonDocument::Compact))));
 
 		if (Refused == AcceptsChanges)
 			Fail(QString("The state is %1, but %2 returned '%3'").arg(QString::fromUtf8(QJsonDocument(State).toJson(QJsonDocument::Compact)), Name, Result.Text));
 
-		if (Expected && *Expected != AcceptsChanges)
+		if (Expected && !RunningTool && *Expected != AcceptsChanges)
 			Fail(QString("%1 returned '%2'").arg(Name, Result.Text));
 
 		Refusals += Refused;
@@ -1527,6 +1538,70 @@ struct lcMcpStress
 		Do([=](lcMcpBusyWindow& Window) { Use(Window, [](lcMcpBusyField& Field) { Field.SetFocus(false); }); });
 	}
 
+	// Starts a tool that goes on while everything else happens, or ends it.
+	void UseLongTool()
+	{
+		if (!LongTool)
+		{
+			LongTool = std::make_unique<lcLongTool>(&Protocol);
+			LongTool->Apply = Get(2);
+			LongTool->Arguments = { { "model", Get(3) ? "main.ldr" : "sub.ldr" } };
+
+			// The steps must not be applied in the middle of another action, because the order would be unknown.
+			if (LongTool->Apply)
+			{
+				LongTool->Arguments["apply"] = true;
+				LongTool->Arguments["max_per_step"] = 1 + Get(4);
+				LongTool->Threads = std::make_unique<lcMcpTestThreads>();
+			}
+
+			QObject::connect(&LongTool->Call, &lcMcpCall::Finished, &LongTool->Call, [Tool = LongTool.get()](const QByteArray& Reply)
+			{
+				Tool->Result = QJsonDocument::fromJson(Reply).object()["result"].toObject();
+				Tool->Finished = true;
+			});
+
+			const QJsonObject Params{ { "name", LongTool->Apply || Get(2) ? "suggest_steps" : "check_model" }, { "arguments", LongTool->Arguments } };
+			LongTool->Call.Start(QJsonDocument(QJsonObject{ { "jsonrpc", "2.0" }, { "id", 1 }, { "method", "tools/call" }, { "params", Params } }).toJson());
+			LongToolCount++;
+
+			return;
+		}
+
+		if (Get(3))
+			return;
+
+		if (LongTool->Apply && Get(2))
+		{
+			LongTool->Threads->Release();
+
+			if (!QTest::qWaitFor([this]() { return LongTool->Finished; }, 20000))
+				Fail("A tool didn't end");
+		}
+
+		EndLongTool();
+	}
+
+	// Cancels the tool if it's still running.
+	void EndLongTool()
+	{
+		const std::unique_ptr<lcLongTool> Tool = std::move(LongTool);
+		const QString Text = Tool->Result["content"].toArray().at(0).toObject()["text"].toString();
+
+		if (!Tool->Finished || Tool->Result["isError"].toBool())
+		{
+			if (Tool->Finished && !Text.startsWith("The model was changed in LeoCAD") && !Text.contains("has no pieces") && !Text.contains("has key frames"))
+				Fail(Text);
+
+			LongToolStops++;
+		}
+		else if (Tool->Result["structuredContent"].toObject()["applied"].toBool())
+		{
+			Accept([Arguments = Tool->Arguments](lcMcpBusyWindow& Window) { Window.Call("suggest_steps", Arguments); });
+			Changes++;
+		}
+	}
+
 	void UseCommand()
 	{
 		static const lcCommandId Commands[]
@@ -1542,7 +1617,7 @@ struct lcMcpStress
 	{
 		for (Step = 0; Step < Steps && Error.isEmpty(); Step++)
 		{
-			switch (Get(12))
+			switch (Get(14))
 			{
 			case 0: case 1: case 2: case 3:
 				Call(true);
@@ -1564,6 +1639,10 @@ struct lcMcpStress
 				UseField();
 				break;
 
+			case 10: case 11:
+				UseLongTool();
+				break;
+
 			default:
 				UseCommand();
 				break;
@@ -1579,8 +1658,29 @@ struct lcMcpStress
 			for (const std::unique_ptr<lcModel>& Model : gApplication->mProject->GetModels())
 				if (Model->IsEditing())
 					Fail("An edit didn't end");
+
+			if (LongTool && LongTool->Finished)
+				EndLongTool();
 		}
+
+		if (LongTool)
+			EndLongTool();
 	}
+
+	struct lcLongTool
+	{
+		explicit lcLongTool(lcMcpProtocol* Protocol)
+			: Call(Protocol, "client")
+		{
+		}
+
+		std::unique_ptr<lcMcpTestThreads> Threads;
+		lcMcpCall Call;
+		QJsonObject Arguments;
+		QJsonObject Result;
+		bool Apply = false;
+		bool Finished = false;
+	};
 
 	lcMcpBusyWindow& Test;
 	std::mt19937 Random;
@@ -1593,6 +1693,10 @@ struct lcMcpStress
 	int Changes = 0;
 	int Refusals = 0;
 	int DialogCount = 0;
+	int LongToolCount = 0;
+	int LongToolStops = 0;
+	lcMcpProtocol Protocol{ &Test.Test.Commands, "1.0", QString() };
+	std::unique_ptr<lcLongTool> LongTool;
 };
 
 static QString lcMcpBusyGetFile(lcMcpTestWindow& Test)
@@ -1669,7 +1773,7 @@ void lcMcpBusyTests::McpStress()
 
 		Stress.Run(Steps);
 		QVERIFY2(Stress.Error.isEmpty(), qPrintable(Stress.Error));
-		qInfo("%d steps, %d dialogs, %d calls that read, %d that changed something, %d refused", Steps, Stress.DialogCount, Stress.Reads, Stress.Changes, Stress.Refusals);
+		qInfo("%d steps, %d dialogs, %d calls that read, %d that changed something, %d refused, %d long tools, %d of them stopped", Steps, Stress.DialogCount, Stress.Reads, Stress.Changes, Stress.Refusals, Stress.LongToolCount, Stress.LongToolStops);
 
 		Accepted = std::move(Stress.Accepted);
 		States = Stress.States;

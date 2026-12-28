@@ -16,7 +16,6 @@ private slots:
 	void McpInstructionsMoveItems();
 	void McpEditInstructionsErrors_data();
 	void McpEditInstructionsErrors();
-	void McpInstructionsWindowIsOpen();
 	void McpInstructionsErrors();
 	void McpGetInstructionsPage();
 	void McpExportInstructions();

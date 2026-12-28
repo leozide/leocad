@@ -184,7 +184,9 @@ static lcProfileEntry gProfileEntries[LC_NUM_PROFILE_KEYS] =
 
 	lcProfileEntry("MCP", "Enabled", 0),                                                       // LC_PROFILE_MCP_ENABLED
 	lcProfileEntry("MCP", "Port", LC_MCP_DEFAULT_PORT),                                        // LC_PROFILE_MCP_PORT
-	lcProfileEntry("MCP", "Token", "")                                                         // LC_PROFILE_MCP_TOKEN
+	lcProfileEntry("MCP", "Token", ""),                                                        // LC_PROFILE_MCP_TOKEN
+
+	lcProfileEntry("Instructions", "FollowChanges", true)                                      // LC_PROFILE_INSTRUCTIONS_FOLLOW_CHANGES
 };
 
 void lcProfileInit()

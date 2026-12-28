@@ -3,6 +3,7 @@
 #include "lc_mcphelpers.h"
 #include "lc_application.h"
 #include "lc_exportfolder.h"
+#include "lc_instructionsdialog.h"
 #include "lc_mainwindow.h"
 #include "lc_model.h"
 #include "project.h"
@@ -45,6 +46,11 @@ void lcMcpCommands::AddState(QString& Text, QJsonObject& Data)
 	const std::optional<lcMcpBusyState> BusyState = GetBusyState();
 	const QLatin1String Window(!gMainWindow ? "none" : gMainWindow->isMinimized() ? "minimized" : gMainWindow->isVisible() ? "open" : "hidden");
 	QJsonObject State{ { "accepts_changes", !BusyState }, { "window", Window } };
+
+	const lcInstructionsDialog* const InstructionsWindow = gMainWindow ? gMainWindow->GetInstructionsWindow() : nullptr;
+
+	if (InstructionsWindow)
+		State.insert(QLatin1String("instructions_window"), QLatin1String(InstructionsWindow->IsExporting() ? "exporting" : InstructionsWindow->isMinimized() ? "minimized" : "open"));
 
 	if (BusyState)
 	{

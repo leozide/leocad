@@ -411,24 +411,6 @@ void lcMcpInstructionsTests::McpEditInstructionsErrors()
 	QVERIFY(!gApplication->mProject->IsModified());
 }
 
-// The window is modal and has pointers to the models, so nothing can change them.
-void lcMcpInstructionsTests::McpInstructionsWindowIsOpen()
-{
-	lcMcpTestWindow Test;
-	QVERIFY(Test.Load("0 FILE main.ldr\n"));
-
-	{
-		lcInstructionsDialog Dialog(Test.Window.get(), gApplication->mProject);
-
-		Dialog.setWindowModality(Qt::ApplicationModal);
-		Dialog.show();
-		MCP_VERIFY(Test.Call("get_instructions"));
-		MCP_ERROR(Test.Call("insert_step"), "the window 'Instructions' is open");
-	}
-
-	MCP_VERIFY(Test.Call("get_instructions"));
-}
-
 void lcMcpInstructionsTests::McpInstructionsErrors()
 {
 	lcMcpTestWindow Test;

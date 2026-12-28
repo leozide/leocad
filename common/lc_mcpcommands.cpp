@@ -476,7 +476,8 @@ QString lcMcpCommands::GetInstructions()
 		"Building instructions: use submodels for the parts of a model that are built on their own. If a model has no steps, call suggest_steps for it and for its submodels, with apply once the result looks right, "
 		"then look at some steps with get_snapshot and correct them with op set of edit_model. "
 		"get_instructions lists the pages. Look at some of them with get_instructions_page before export_instructions, and turn the view with edit_instructions if the new pieces of a step can't be seen. "
-		"Show small submodels with up to 6 steps as callouts, next to the step that uses them, with op callout of edit_instructions.\n"
+		"Show small submodels with up to 6 steps as callouts, next to the step that uses them, with op callout of edit_instructions. "
+		"The user can watch in the instructions window, which can stay open and goes to the pages that you change. Tools that change something only have to wait while pages are exported from it or printed.\n"
 		"\n"
 		"The user can work on the project at the same time. If a tool reports that LeoCAD is busy, wait a moment and try again. If it names a window that is open in LeoCAD, tell the user to finish or close that window, "
 		"tools that only read work until then. get_project has the state of the window. Never discard unsaved changes or overwrite a file unless the user agreed to it.\n"
@@ -700,6 +701,8 @@ std::optional<lcMcpBusyState> lcMcpCommands::GetBusyState()
 
 void lcMcpCommands::EndUnchangedEdits()
 {
+	gMainWindow->FinishInstructionsChanges();
+
 	for (const std::unique_ptr<lcModel>& Model : lcGetActiveProject()->GetModels())
 		if (Model->IsEditing())
 			Model->DiscardUnchangedPropertyEdit();

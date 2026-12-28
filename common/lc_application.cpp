@@ -928,6 +928,9 @@ lcResult<void> lcApplication::StartMcpStdio()
 
 void lcApplication::McpStdioClosed()
 {
+	if (gMainWindow)
+		gMainWindow->FinishInstructionsChanges();
+
 	const bool Modified = mProject && mProject->IsModified();
 
 	if (!Modified && !QApplication::activeModalWidget())
@@ -951,6 +954,9 @@ void lcApplication::McpStdioClosed()
 
 void lcApplication::McpQuitRequested()
 {
+	if (gMainWindow)
+		gMainWindow->FinishInstructionsChanges();
+
 	const bool Modified = mProject && mProject->IsModified();
 
 	// The process is going to be killed if it doesn't exit soon, so don't ask the user.

@@ -9,6 +9,7 @@
 
 class lcPartSelectionWidget;
 class lcPreviewDockWidget;
+class lcInstructionsDialog;
 class lcProblemChecker;
 class lcProblemsWidget;
 struct lcProblemSet;
@@ -175,6 +176,12 @@ public:
 	{
 		return mPartSelectionWidget;
 	}
+
+	// Returns the window of the building instructions, or nullptr if it isn't open.
+	lcInstructionsDialog* GetInstructionsWindow() const;
+
+	// Makes the changes that this window still waits with.
+	void FinishInstructionsChanges();
 
 	lcPreviewDockWidget* GetPreviewWidget() const
 	{
@@ -401,6 +408,7 @@ protected:
 
 	QTabWidget* mModelTabWidget = nullptr;
 	std::vector<QPointer<lcModelTabWidget>> mToolTabs;
+	QPointer<lcInstructionsDialog> mInstructionsWindow;
 	QToolBar* mStandardToolBar = nullptr;
 	QToolBar* mToolsToolBar = nullptr;
 	QToolBar* mTimeToolBar = nullptr;

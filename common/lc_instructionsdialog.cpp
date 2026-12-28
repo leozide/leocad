@@ -1,15 +1,23 @@
 #include "lc_global.h"
 #include "lc_instructionsdialog.h"
+#include "lc_application.h"
 #include "lc_exportfolder.h"
 #include "lc_mainwindow.h"
 #include "lc_mcpruntime.h"
 #include "lc_model.h"
 #include "lc_view.h"
+#include "lc_profile.h"
 #include "camera.h"
+#include "piece.h"
 #include "project.h"
 
 constexpr int lcInstructionsThumbnailSize = 120;
 constexpr int lcInstructionsMaxThumbnailTime = 1000; // Milliseconds.
+constexpr int lcInstructionsMinRefreshTime = 100; // Milliseconds between a change and the new pages.
+constexpr int lcInstructionsMaxRefreshTime = 3000; // For models that take long to draw.
+constexpr int lcInstructionsThumbnailDelay = 500; // Milliseconds after a change.
+constexpr int lcInstructionsUseTime = 5000; // Milliseconds after the last input, until it goes to other pages by itself.
+constexpr int lcInstructionsMessageTime = 8000;
 constexpr double lcInstructionsMillimetersPerInch = 25.4;
 constexpr double lcInstructionsItemBorder = 6.0; // Pixels around the edges of an item that change its size.
 constexpr double lcInstructionsSnapDistance = 6.0; // Pixels.
@@ -54,8 +62,8 @@ void lcInstructionsPageView::SetPage(const QImage& Image, const std::vector<QRec
 
 void lcInstructionsPageView::SetItems(const std::vector<QRectF>& Items, const std::vector<QRectF>& Frames, const QRectF& MoveArea, int CurrentItem)
 {
-	// The page is also drawn again while the model is turned.
-	if (mMoveItems)
+	// The items can move while one of them is dragged, but not go away. The page is also drawn again while the model is turned.
+	if (mMoveItems && CurrentItem < 0)
 		StopDragging();
 
 	mItems = Items;
@@ -317,6 +325,8 @@ void lcInstructionsPageView::paintEvent(QPaintEvent* Event)
 
 void lcInstructionsPageView::mousePressEvent(QMouseEvent* Event)
 {
+	emit Used();
+
 	if (mMoveItems)
 	{
 		const int Item = mImage.isNull() || Event->button() != Qt::LeftButton ? -1 : FindItem(GetPagePoint(Event->pos()));
@@ -376,6 +386,12 @@ void lcInstructionsPageView::mouseReleaseEvent(QMouseEvent* Event)
 	if (!mDragging || Event->button() != Qt::LeftButton)
 		return;
 
+	emit Used();
+
+	// The step could be gone.
+	if (!mDragging)
+		return;
+
 	mDragging = false;
 
 	if (mMoveItems)
@@ -396,6 +412,8 @@ void lcInstructionsPageView::mouseReleaseEvent(QMouseEvent* Event)
 
 void lcInstructionsPageView::wheelEvent(QWheelEvent* Event)
 {
+	emit Used();
+
 	if (!mSteps.empty() && !mDragging && !mMoveItems && Event->angleDelta().y())
 		emit Zoomed(Event->angleDelta().y());
 
@@ -462,14 +480,21 @@ lcInstructionsDialog::lcInstructionsDialog(QWidget* Parent, Project* Project)
 	ControlsArea->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
 	ControlsArea->setMinimumWidth(Controls->sizeHint().width() + 24);
 
-	QSplitter* const Splitter = new QSplitter(this);
-	Splitter->addWidget(mPageList);
-	Splitter->addWidget(mPageView);
-	Splitter->addWidget(ControlsArea);
-	Splitter->setStretchFactor(1, 1);
-	Splitter->setSizes({ lcInstructionsThumbnailSize + 90, 700, ControlsArea->minimumWidth() });
-	Splitter->setChildrenCollapsible(false);
-	setCentralWidget(Splitter);
+	mSplitter = new QSplitter(this);
+	mSplitter->addWidget(mPageList);
+	mSplitter->addWidget(mPageView);
+	mSplitter->addWidget(ControlsArea);
+	mSplitter->setStretchFactor(1, 1);
+	mSplitter->setSizes({ lcInstructionsThumbnailSize + 90, 700, ControlsArea->minimumWidth() });
+	mSplitter->setChildrenCollapsible(false);
+	setCentralWidget(mSplitter);
+
+	// Shows the hint again after a message.
+	connect(statusBar(), &QStatusBar::messageChanged, this, [this](const QString& Message)
+	{
+		if (Message.isEmpty() && !mHint.isEmpty())
+			statusBar()->showMessage(mHint);
+	});
 
 	CreateToolBar();
 	SetMoveItems(false);
@@ -480,6 +505,7 @@ lcInstructionsDialog::lcInstructionsDialog(QWidget* Parent, Project* Project)
 	mPageTimer.setInterval(0);
 	mZoomTimer.setSingleShot(true);
 	mZoomTimer.setInterval(600);
+	mRefreshTimer.setSingleShot(true);
 
 	connect(&mThumbnailTimer, &QTimer::timeout, this, &lcInstructionsDialog::UpdateNextThumbnail);
 	connect(&mPageTimer, &QTimer::timeout, this, &lcInstructionsDialog::UpdatePageImage);
@@ -491,10 +517,33 @@ lcInstructionsDialog::lcInstructionsDialog(QWidget* Parent, Project* Project)
 	connect(mPageView, &lcInstructionsPageView::ItemClicked, this, &lcInstructionsDialog::ItemClicked);
 	connect(mPageView, &lcInstructionsPageView::ItemMoved, this, &lcInstructionsDialog::ItemMoved);
 	connect(mPageView, &lcInstructionsPageView::Resized, &mPageTimer, qOverload<>(&QTimer::start));
+	connect(mPageView, &lcInstructionsPageView::Used, this, &lcInstructionsDialog::ShowChanges);
+	connect(&mRefreshTimer, &QTimer::timeout, this, &lcInstructionsDialog::UpdatePageImage);
+
+	// Only the thumbnails that can be seen are drawn.
+	connect(mPageList->verticalScrollBar(), &QScrollBar::rangeChanged, this, &lcInstructionsDialog::StartThumbnails);
+	connect(mPageList->verticalScrollBar(), &QScrollBar::valueChanged, this, &lcInstructionsDialog::StartThumbnails);
+
+	const lcProjectNotifier* const Notifier = gApplication->GetProjectNotifier();
+
+	connect(Notifier, &lcProjectNotifier::ModelChanged, this, &lcInstructionsDialog::ModelChanged);
+	connect(Notifier, &lcProjectNotifier::ModelsChanged, this, &lcInstructionsDialog::ModelsChanged);
+	connect(Notifier, &lcProjectNotifier::ProjectClosing, this, &lcInstructionsDialog::ProjectClosing);
+	connect(Notifier, &lcProjectNotifier::ProjectOpened, this, &lcInstructionsDialog::ProjectOpened);
+	connect(Notifier, &lcProjectNotifier::AppearanceChanged, this, &lcInstructionsDialog::AppearanceChanged);
 
 	resize(1180, 820);
+
+	QSettings Settings;
+	Settings.beginGroup("InstructionsWindow");
+	restoreGeometry(Settings.value("Geometry").toByteArray());
+	mSplitter->restoreState(Settings.value("Splitter").toByteArray());
+	Settings.endGroup();
+
 	UpdateInstructions(nullptr, 1);
+	UpdateModelStates();
 	mPageList->setFocus();
+	qApp->installEventFilter(this);
 }
 
 lcInstructionsDialog::~lcInstructionsDialog()
@@ -503,8 +552,319 @@ lcInstructionsDialog::~lcInstructionsDialog()
 
 void lcInstructionsDialog::closeEvent(QCloseEvent* Event)
 {
+	// It's deleted when it's closed, so the export has to end first.
+	if (mProgress)
+	{
+		mCloseAfterExport = true;
+		mProgress->Cancel();
+		Event->ignore();
+		return;
+	}
+
 	FinishZoom();
+
+	QSettings Settings;
+	Settings.beginGroup("InstructionsWindow");
+	Settings.setValue("Geometry", saveGeometry());
+	Settings.setValue("Splitter", mSplitter->saveState());
+	Settings.endGroup();
+
 	QMainWindow::closeEvent(Event);
+}
+
+void lcInstructionsDialog::changeEvent(QEvent* Event)
+{
+	QMainWindow::changeEvent(Event);
+
+	// Nothing is drawn while it's minimized.
+	if (Event->type() == QEvent::WindowStateChange && !isMinimized() && mOutdated)
+		StartRefresh();
+}
+
+bool lcInstructionsDialog::event(QEvent* Event)
+{
+	// What the user does next in the main window comes after it, also for undo.
+	if (Event->type() == QEvent::WindowDeactivate)
+		FinishChanges();
+
+	return QMainWindow::event(Event);
+}
+
+bool lcInstructionsDialog::eventFilter(QObject* Object, QEvent* Event)
+{
+	switch (Event->type())
+	{
+	case QEvent::MouseMove:
+	case QEvent::MouseButtonPress:
+	case QEvent::MouseButtonRelease:
+	case QEvent::Wheel:
+	case QEvent::KeyPress:
+	case QEvent::ShortcutOverride:
+		if (Event->type() != QEvent::MouseMove || static_cast<const QMouseEvent*>(Event)->buttons())
+			if (const QWidget* const Widget = qobject_cast<const QWidget*>(Object); Widget && Widget->window() == this)
+				mLastUse.start();
+		break;
+
+	default:
+		break;
+	}
+
+	return QMainWindow::eventFilter(Object, Event);
+}
+
+// Returns true if the text of a field was changed, but isn't used yet.
+static bool lcHasNewText(const QDoubleSpinBox* Spin)
+{
+	return Spin->text() != Spin->prefix() + Spin->textFromValue(Spin->value()) + Spin->suffix();
+}
+
+static bool lcHasNewText(const QSpinBox* Spin)
+{
+	return Spin->text() != Spin->prefix() + Spin->locale().toString(Spin->value()) + Spin->suffix();
+}
+
+bool lcInstructionsDialog::IsInUse() const
+{
+	const QList<QDoubleSpinBox*> DoubleSpins = findChildren<QDoubleSpinBox*>();
+	const QList<QSpinBox*> Spins = findChildren<QSpinBox*>();
+
+	const auto HasNewText = [](const auto* Spin) { return lcHasNewText(Spin); };
+
+	return (mLastUse.isValid() && !mLastUse.hasExpired(lcInstructionsUseTime)) || mStartView || mPageView->IsDragging() || std::any_of(DoubleSpins.begin(), DoubleSpins.end(), HasNewText) || std::any_of(Spins.begin(), Spins.end(), HasNewText);
+}
+
+// Removes the text from fields that wasn't used yet, when the step or the project that it was meant for is gone. Returns false if there was none.
+bool lcInstructionsDialog::RemoveTexts(bool PageControls)
+{
+	const QScopedValueRollback<bool> Updating(mUpdating, true);
+	bool Removed = false;
+	const auto Reset = [&Removed](auto* Spin)
+	{
+		Removed |= lcHasNewText(Spin);
+		Spin->setValue(Spin->value());
+	};
+
+	for (QDoubleSpinBox* const Spin : { mLatitudeSpin, mLongitudeSpin, mRollSpin, mZoomSpin })
+		Reset(Spin);
+
+	if (!PageControls)
+		return Removed;
+
+	for (QDoubleSpinBox* const Spin : { mWidthSpin, mHeightSpin, mMarginSpins[0], mMarginSpins[1], mMarginSpins[2], mMarginSpins[3] })
+		Reset(Spin);
+
+	for (QSpinBox* const Spin : { mRowsSpin, mColumnsSpin })
+		Reset(Spin);
+
+	return Removed;
+}
+
+void lcInstructionsDialog::ShowMessage(const QString& Message)
+{
+	statusBar()->showMessage(Message, lcInstructionsMessageTime);
+}
+
+lcInstructionsModelState::lcInstructionsModelState(const lcModel* Model)
+	: Steps(Model->GetInstructionsData().GetSteps())
+{
+	for (const std::unique_ptr<lcPiece>& Piece : Model->GetPieces())
+	{
+		if (Piece->IsHidden())
+			continue;
+
+		const lcStep Step = Piece->GetStepShow();
+		const lcMatrix44 Matrix = Piece->GetWorldMatrix(Step);
+		std::array<quint32, 20> Words{};
+
+		static_assert(sizeof(Matrix) == 16 * sizeof(quint32));
+		memcpy(Words.data(), &Matrix, sizeof(Matrix));
+		Words[16] = static_cast<quint32>(Piece->GetColorIndex());
+		Words[17] = Piece->GetStepHide();
+
+		const quint64 PieceData = reinterpret_cast<quintptr>(Piece->mPieceData.Get());
+		memcpy(&Words[18], &PieceData, sizeof(PieceData));
+
+		quint64 Hash = 14695981039346656037ull;
+
+		for (const quint32 Word : Words)
+			Hash = (Hash ^ Word) * 1099511628211ull;
+
+		// The order of the pieces in a step doesn't matter.
+		Pieces[Step] += Hash;
+	}
+}
+
+std::optional<lcStep> lcInstructionsModelState::GetFirstChange(const lcInstructionsModelState& Other) const
+{
+	std::optional<lcStep> FirstChange;
+	const auto Compare = [&FirstChange](const auto& Map, const auto& OtherMap)
+	{
+		for (const auto& [Step, Value] : Map)
+		{
+			if (FirstChange && Step >= *FirstChange)
+				break;
+
+			const auto OtherValue = OtherMap.find(Step);
+
+			if (OtherValue == OtherMap.end() || !(OtherValue->second == Value))
+				FirstChange = Step;
+		}
+	};
+
+	Compare(Pieces, Other.Pieces);
+	Compare(Other.Pieces, Pieces);
+	Compare(Steps, Other.Steps);
+	Compare(Other.Steps, Steps);
+
+	return FirstChange;
+}
+
+// Returns the first step with a change of each model that was changed since the last time.
+std::vector<std::pair<const lcModel*, lcStep>> lcInstructionsDialog::UpdateModelStates()
+{
+	std::vector<std::pair<const lcModel*, lcStep>> Changes;
+	const bool First = mModelStates.empty();
+
+	if (!mProject)
+		return Changes;
+
+	for (const std::unique_ptr<lcModel>& Model : mProject->GetModels())
+	{
+		const auto Existing = mModelStates.find(Model.get());
+
+		if (Existing != mModelStates.end() && !mModelsChanged && mChangedModels.find(Model.get()) == mChangedModels.end())
+			continue;
+
+		lcInstructionsModelState State(Model.get());
+
+		if (Existing == mModelStates.end())
+		{
+			if (!First)
+				Changes.emplace_back(Model.get(), 1);
+
+			mModelStates.emplace(Model.get(), std::move(State));
+			continue;
+		}
+
+		if (const std::optional<lcStep> Step = State.GetFirstChange(Existing->second))
+			Changes.emplace_back(Model.get(), *Step);
+
+		Existing->second = std::move(State);
+	}
+
+	mChangedModels.clear();
+	mModelsChanged = false;
+
+	return Changes;
+}
+
+void lcInstructionsDialog::SetOutdated(bool PicturesOutdated)
+{
+	mOutdated = true;
+	mPicturesOutdated |= PicturesOutdated;
+
+	// It isn't started again by the next change, so that the user sees something while there are many of them.
+	if (!mRefreshTimer.isActive())
+		StartRefresh();
+}
+
+// Leaves most of the time to the one who changes the models, if there are many changes. The first one after a while is shown at once.
+void lcInstructionsDialog::StartRefresh()
+{
+	const int Pause = mLastRefresh.isValid() ? qMin(mRefreshTime * 3, lcInstructionsMaxRefreshTime) - static_cast<int>(qMin<qint64>(mLastRefresh.elapsed(), lcInstructionsMaxRefreshTime)) : 0;
+
+	mRefreshTimer.start(qMax(Pause, lcInstructionsMinRefreshTime));
+}
+
+void lcInstructionsDialog::ModelChanged(const lcModel* Model, lcModelChange Change)
+{
+	if (mChangingModel || !mProject || Model->GetProject() != mProject)
+		return;
+
+	mChangedModels.insert(Model);
+	SetOutdated(Change == lcModelChange::Pieces);
+	UpdateActions();
+}
+
+void lcInstructionsDialog::ModelsChanged(const Project* CurrentProject)
+{
+	if (!mProject || CurrentProject != mProject)
+		return;
+
+	std::set<const lcModel*> Models;
+
+	for (const std::unique_ptr<lcModel>& Model : mProject->GetModels())
+		Models.insert(Model.get());
+
+	const auto IsGone = [&Models](const lcModel* Model) { return Models.find(Model) == Models.end(); };
+
+	if (const lcInstructionsStep* const Step = GetCurrentStep(); Step && mStartView)
+		mUnfinishedView = Step->View;
+
+	if (mPlace.Model && IsGone(mPlace.Model))
+		mPlace.Model = nullptr;
+
+	mInstructions.Clear();
+	mRenderer.ClearPartImages();
+	mChanges.erase(std::remove_if(mChanges.begin(), mChanges.end(), [&IsGone](const lcInstructionsChange& Change) { return IsGone(Change.Model); }), mChanges.end());
+
+	for (auto State = mModelStates.begin(); State != mModelStates.end();)
+		State = IsGone(State->first) ? mModelStates.erase(State) : std::next(State);
+
+	mChangedModels.clear();
+	mModelsChanged = true;
+	SetOutdated(true);
+	UpdateActions();
+}
+
+void lcInstructionsDialog::ProjectClosing()
+{
+	if (mProgress)
+		mProgress->Cancel();
+
+	for (QTimer* const Timer : { &mRefreshTimer, &mPageTimer, &mThumbnailTimer, &mZoomTimer })
+		Timer->stop();
+
+	mProject = nullptr;
+	mInstructions.SetProject(nullptr);
+	mRenderer.ClearPartImages();
+	mThumbnails.clear();
+	mChanges.clear();
+	mChangedModels.clear();
+	mModelStates.clear();
+	mStartView.reset();
+	mUnfinishedView.reset();
+	mRequestedPage.reset();
+	mCurrentItem.reset();
+	mPlace = lcInstructionsPlace();
+	mCurrentPage = 0;
+	mCurrentStep = 0;
+	mSlow = false;
+	mOutdated = false;
+
+	{
+		const QSignalBlocker Blocker(mPageList);
+		mPageList->clear();
+	}
+
+	mPageView->StopDragging();
+	mPageView->SetMessage(QString());
+	RemoveTexts(true);
+	UpdateControls();
+	UpdateActions();
+}
+
+void lcInstructionsDialog::ProjectOpened(Project* NewProject)
+{
+	mProject = NewProject;
+	mInstructions.SetProject(NewProject);
+	SetOutdated(true);
+	mRefreshTimer.start(0);
+}
+
+void lcInstructionsDialog::AppearanceChanged()
+{
+	SetOutdated(true);
 }
 
 void lcInstructionsDialog::CreateToolBar()
@@ -533,6 +893,13 @@ void lcInstructionsDialog::CreateToolBar()
 	mMoveItemsAction->setCheckable(true);
 	mMoveItemsAction->setToolTip(tr("Changes the places and sizes of the things on a page with the mouse, instead of the view of the model."));
 	connect(mMoveItemsAction, &QAction::toggled, this, &lcInstructionsDialog::SetMoveItems);
+
+	mFollowAction = ToolBar->addAction(tr("Follow Changes"));
+	mFollowAction->setObjectName("FollowChanges");
+	mFollowAction->setCheckable(true);
+	mFollowAction->setChecked(lcGetProfileInt(LC_PROFILE_INSTRUCTIONS_FOLLOW_CHANGES));
+	mFollowAction->setToolTip(tr("Goes to the page that is changed by an AI assistant or in the main window, unless you are using this window."));
+	connect(mFollowAction, &QAction::toggled, this, [](bool Checked) { lcSetProfileInt(LC_PROFILE_INSTRUCTIONS_FOLLOW_CHANGES, Checked); });
 }
 
 void lcInstructionsDialog::CreatePageControls(QVBoxLayout* Layout)
@@ -754,8 +1121,89 @@ size_t lcInstructionsDialog::FindStepPage(const lcModel* Model, lcStep Step) con
 void lcInstructionsDialog::UpdateInstructions(const lcModel* Model, lcStep Step)
 {
 	mInstructions.Update();
+	SelectStep(Model, Step);
 
 	const std::vector<lcInstructionsPage>& Pages = mInstructions.GetPages();
+
+	{
+		const QSignalBlocker Blocker(mPageList);
+
+		while (mPageList->count() > static_cast<int>(Pages.size()))
+			delete mPageList->takeItem(mPageList->count() - 1);
+
+		while (mPageList->count() < static_cast<int>(Pages.size()))
+			mPageList->addItem(QString::number(mPageList->count() + 1));
+	}
+
+	// The items already have the size that they have with a thumbnail, or the list would scroll to the wrong place.
+	const double PixelRatio = devicePixelRatioF();
+	const QSize ThumbnailSize = (mInstructions.GetPageSize().scaled(lcInstructionsThumbnailSize, lcInstructionsThumbnailSize, Qt::KeepAspectRatio) * PixelRatio).toSize().expandedTo(QSize(1, 1));
+	QPixmap EmptyThumbnail(ThumbnailSize);
+
+	EmptyThumbnail.setDevicePixelRatio(PixelRatio);
+	EmptyThumbnail.fill(Qt::white);
+
+	const QIcon EmptyIcon(EmptyThumbnail);
+	const bool PageSizeChanged = ThumbnailSize != mThumbnailSize;
+	mThumbnailSize = ThumbnailSize;
+
+	// Thumbnails of pages that are the same as before are used again.
+	std::map<QByteArray, QImage> Thumbnails;
+
+	for (size_t PageIndex = 0; PageIndex < Pages.size(); PageIndex++)
+	{
+		const QByteArray Key = mInstructions.GetPageKey(PageIndex);
+		const auto Thumbnail = mThumbnails.find(Key);
+		QListWidgetItem* const Item = mPageList->item(static_cast<int>(PageIndex));
+
+		if (Thumbnail != mThumbnails.end())
+		{
+			Item->setIcon(QPixmap::fromImage(Thumbnail->second));
+			Item->setData(Qt::UserRole, true);
+			Thumbnails.emplace(*Thumbnail);
+		}
+		else
+		{
+			Item->setData(Qt::UserRole, false);
+
+			// The old one stays until there is a new one, unless there won't be one.
+			if (mSlow)
+				Item->setIcon(QIcon());
+			else if (Item->icon().isNull() || PageSizeChanged)
+				Item->setIcon(EmptyIcon);
+		}
+	}
+
+	mThumbnails = std::move(Thumbnails);
+	ShowCurrentPage();
+	StartThumbnails();
+	mPageTimer.start();
+	UpdateControls();
+	UpdateActions();
+}
+
+void lcInstructionsDialog::StartThumbnails()
+{
+	if (!mSlow)
+		mThumbnailTimer.start();
+}
+
+// Shows the page and the step that are the current ones in the list and in the view.
+void lcInstructionsDialog::ShowCurrentPage()
+{
+	const QSignalBlocker Blocker(mPageList);
+
+	mPageList->setCurrentRow(mInstructions.GetPages().empty() ? -1 : static_cast<int>(mCurrentPage));
+	mPageTimer.start();
+}
+
+// Makes a step the current one, or the one that is next to it. Without a model the page stays the same.
+void lcInstructionsDialog::SelectStep(const lcModel* Model, lcStep Step)
+{
+	const std::vector<lcInstructionsPage>& Pages = mInstructions.GetPages();
+
+	if (Model && !mInstructions.HasSteps(Model))
+		Model = nullptr;
 
 	mCurrentPage = Model ? FindStepPage(Model, Step) : qMin(mCurrentPage, Pages.empty() ? 0 : Pages.size() - 1);
 	mCurrentStep = 0;
@@ -777,45 +1225,193 @@ void lcInstructionsDialog::UpdateInstructions(const lcModel* Model, lcStep Step)
 		}
 	}
 
+	UpdatePlace();
+}
+
+void lcInstructionsDialog::UpdatePlace()
+{
+	const lcInstructionsStep* const Step = GetCurrentStep();
+
+	mPlace = lcInstructionsPlace();
+
+	if (!Step)
+		return;
+
+	mPlace.Model = Step->Model;
+	mPlace.ModelName = Step->Model->GetFileName();
+	mPlace.Step = Step->Step;
+
+	for (const std::unique_ptr<lcPiece>& Piece : Step->Model->GetPieces())
+		if (Piece->GetStepShow() == Step->Step)
+			mPlace.Pieces.push_back(static_cast<uint32_t>(Piece->GetId()));
+}
+
+// Returns the step that has most of the pieces of the current one now. Returns nothing if all of them are gone.
+std::optional<lcStep> lcInstructionsDialog::FindPlace(const lcModel* Model) const
+{
+	std::map<lcStep, size_t> Counts;
+	std::optional<lcStep> Found;
+
+	if (mPlace.Pieces.empty())
+		return mPlace.Step;
+
+	for (const uint32_t Id : mPlace.Pieces)
+		if (const lcPiece* const Piece = Model->GetPieceList().Find(Id))
+			Counts[Piece->GetStepShow()]++;
+
+	for (const auto& [Step, Count] : Counts)
+		if (!Found || Count > Counts[*Found] || (Count == Counts[*Found] && Step == mPlace.Step))
+			Found = Step;
+
+	return Found;
+}
+
+// Shows the models as they are now. Returns false if the current step is gone, then the next one is the current one.
+bool lcInstructionsDialog::Refresh(bool Follow)
+{
+	mRefreshTimer.stop();
+
+	if (!mOutdated || !mProject || mProgress)
+		return true;
+
+	QElapsedTimer Timer;
+	Timer.start();
+
+	if (const lcInstructionsStep* const Step = GetCurrentStep(); Step && mStartView)
+		mUnfinishedView = Step->View;
+
+	if (mPicturesOutdated)
 	{
-		const QSignalBlocker Blocker(mPageList);
-
-		while (mPageList->count() > static_cast<int>(Pages.size()))
-			delete mPageList->takeItem(mPageList->count() - 1);
-
-		while (mPageList->count() < static_cast<int>(Pages.size()))
-			mPageList->addItem(QString::number(mPageList->count() + 1));
-
-		mPageList->setCurrentRow(Pages.empty() ? -1 : static_cast<int>(mCurrentPage));
+		mRenderer.ClearPartImages();
+		mThumbnails.clear();
 	}
 
-	// Thumbnails of pages that are the same as before are used again.
-	std::map<QByteArray, QImage> Thumbnails;
+	mOutdated = false;
+	mPicturesOutdated = false;
 
-	for (size_t PageIndex = 0; PageIndex < Pages.size(); PageIndex++)
+	const lcModel* const Model = mPlace.Model || mPlace.ModelName.isEmpty() ? mPlace.Model : mProject->GetModel(mPlace.ModelName);
+	const std::optional<lcStep> Place = Model ? FindPlace(Model) : std::nullopt;
+	const bool HadStep = !mPlace.ModelName.isEmpty();
+
+	UpdateInstructions(Model, Place ? *Place : mPlace.Step);
+
+	const lcInstructionsStep* const Step = GetCurrentStep();
+	const bool Kept = !HadStep || (Place && Step && Step->Model == Model && Step->Step == *Place);
+
+	if (!Kept)
 	{
-		const QByteArray Key = mInstructions.GetPageKey(PageIndex);
-		const auto Thumbnail = mThumbnails.find(Key);
-		QListWidgetItem* const Item = mPageList->item(static_cast<int>(PageIndex));
+		if (RemoveTexts(false) || mStartView)
+			ShowMessage(tr("The step was removed meanwhile, so nothing was changed."));
 
-		if (Thumbnail != mThumbnails.end())
-		{
-			Item->setIcon(QPixmap::fromImage(Thumbnail->second));
-			Item->setData(Qt::UserRole, true);
-			Thumbnails.emplace(*Thumbnail);
-		}
-		else
-			Item->setData(Qt::UserRole, false);
+		mStartView.reset();
+		mZoomTimer.stop();
+		mCurrentItem.reset();
+		mPageView->StopDragging();
 	}
+	else if (mUnfinishedView && mStartView && Step)
+		mInstructions.SetStepView(mCurrentPage, mCurrentStep, *mUnfinishedView);
 
-	mThumbnails = std::move(Thumbnails);
+	mUnfinishedView.reset();
 
-	if (!mSlow)
-		mThumbnailTimer.start();
+	const std::vector<std::pair<const lcModel*, lcStep>> Changes = UpdateModelStates();
+	const bool PageRequested = mRequestedPage.has_value();
 
-	mPageTimer.start();
+	if (mRequestedPage)
+	{
+		const size_t PageCount = mInstructions.GetPages().size();
+		const size_t Page = qMin(static_cast<size_t>(*mRequestedPage), PageCount ? PageCount - 1 : 0);
+
+		mRequestedPage.reset();
+		FinishZoom();
+		mCurrentPage = Page;
+		mCurrentStep = 0;
+		mCurrentItem.reset();
+		UpdatePlace();
+		ShowCurrentPage();
+	}
+	else if (Follow && mFollowAction->isChecked() && !IsInUse())
+		FollowChanges(Changes);
+
 	UpdateControls();
-	UpdateActions();
+	mPageTimer.stop();
+	UpdatePageImage();
+
+	// The thumbnails wait until the last change of several ones.
+	if (mThumbnailTimer.isActive())
+		mThumbnailTimer.start(lcInstructionsThumbnailDelay);
+
+	mRefreshTime = static_cast<int>(Timer.elapsed());
+	mLastRefresh.start();
+
+	return Kept && !PageRequested;
+}
+
+// Goes to the first page with a step that was changed. Changes of models that aren't used have no page.
+void lcInstructionsDialog::FollowChanges(const std::vector<std::pair<const lcModel*, lcStep>>& Changes)
+{
+	const std::pair<const lcModel*, lcStep>* FirstChange = nullptr;
+	size_t FirstPage = 0;
+
+	for (const std::pair<const lcModel*, lcStep>& Change : Changes)
+	{
+		if (!mInstructions.HasSteps(Change.first))
+			continue;
+
+		const size_t Page = FindStepPage(Change.first, Change.second);
+
+		if (FirstChange && Page >= FirstPage)
+			continue;
+
+		FirstChange = &Change;
+		FirstPage = Page;
+	}
+
+	if (!FirstChange || FirstPage == mCurrentPage)
+		return;
+
+	mCurrentItem.reset();
+	SelectStep(FirstChange->first, FirstChange->second);
+	ShowCurrentPage();
+}
+
+// Has to be called before something is done with the current step, because it could have moved or be gone. Returns false in the second case.
+bool lcInstructionsDialog::ShowChanges()
+{
+	return mOutdated ? Refresh(false) : true;
+}
+
+// The same for a control that belongs to the step, which keeps its new value until it's used. Without the step, the value isn't used and the user is told.
+bool lcInstructionsDialog::PrepareChange(const QObject* Control)
+{
+	{
+		const QScopedValueRollback<const QObject*> KeptControl(mKeptControl, Control);
+
+		if (ShowChanges())
+		{
+			FinishZoom();
+			return GetCurrentStep() != nullptr;
+		}
+	}
+
+	UpdateControls();
+	ShowMessage(tr("The step was removed meanwhile, so nothing was changed."));
+
+	return false;
+}
+
+// The same for the setup of the pages, which doesn't need a step.
+void lcInstructionsDialog::PreparePageChange(const QObject* Control)
+{
+	const QScopedValueRollback<const QObject*> KeptControl(mKeptControl, Control);
+
+	ShowChanges();
+	FinishZoom();
+}
+
+void lcInstructionsDialog::FinishChanges()
+{
+	if (mZoomTimer.isActive())
+		FinishZoom();
 }
 
 void lcInstructionsDialog::UpdateNextThumbnail()
@@ -829,11 +1425,17 @@ void lcInstructionsDialog::UpdateNextThumbnail()
 
 	mThumbnailTimer.setInterval(0);
 
-	for (int Row = 0; Row < mPageList->count(); Row++)
+	// Starts again after the pages are updated.
+	if (mOutdated || mProgress)
+		return;
+
+	// The other ones are drawn when the user scrolls to them.
+	for (int Index = qMax(mPageList->indexAt(QPoint(5, 5)).row(), 0); Index < mPageList->count(); Index++)
 	{
-		// Starts with the ones that are visible.
-		const int Index = (Row + qMax(mPageList->indexAt(QPoint(5, 5)).row(), 0)) % mPageList->count();
 		QListWidgetItem* const Item = mPageList->item(Index);
+
+		if (mPageList->visualItemRect(Item).top() > mPageList->viewport()->height())
+			return;
 
 		if (Item->data(Qt::UserRole).toBool())
 			continue;
@@ -860,7 +1462,16 @@ void lcInstructionsDialog::UpdateNextThumbnail()
 		Item->setData(Qt::UserRole, true);
 
 		if (!mSlow)
+		{
 			mThumbnailTimer.start();
+			return;
+		}
+
+		for (int Row = 0; Row < mPageList->count(); Row++)
+			if (QListWidgetItem* const Other = mPageList->item(Row); !Other->data(Qt::UserRole).toBool())
+				Other->setIcon(QIcon());
+
+		mPageList->scrollToItem(mPageList->currentItem());
 
 		return;
 	}
@@ -868,6 +1479,15 @@ void lcInstructionsDialog::UpdateNextThumbnail()
 
 void lcInstructionsDialog::UpdatePageImage()
 {
+	if (mOutdated)
+	{
+		// It's done when the window can be seen again.
+		if (!isMinimized())
+			Refresh();
+
+		return;
+	}
+
 	const std::vector<lcInstructionsPage>& Pages = mInstructions.GetPages();
 
 	if (mCurrentPage >= Pages.size())
@@ -951,7 +1571,8 @@ void lcInstructionsDialog::UpdateControls()
 	};
 	const auto SetNumber = [this](auto* Spin, auto Value)
 	{
-		if (Spin != mKeptControl)
+		// The user is typing in it.
+		if (Spin != mKeptControl && !lcHasNewText(Spin))
 			Spin->setValue(Value);
 	};
 	const auto SetChecked = [this](QCheckBox* Check, bool Checked)
@@ -1052,6 +1673,7 @@ void lcInstructionsDialog::UpdateCalloutControls(const lcInstructionsStep* Step)
 			for (auto StepIt = Steps.lower_bound(Step->FirstStep); StepIt != Steps.end() && StepIt->first <= Step->Step; ++StepIt)
 				Callout |= StepIt->second.HasCallout(Name);
 
+			mCalloutChecks[Index]->setProperty("SubModel", Name);
 			mCalloutChecks[Index]->setText(QString("%1%2 %3").arg(QString::number(SubModel.Count), QChar(0x00d7), Name).replace(QLatin1Char('&'), QLatin1String("&&")));
 			mCalloutChecks[Index]->setChecked(Callout);
 		}
@@ -1075,8 +1697,20 @@ void lcInstructionsDialog::UpdateActions()
 	const lcInstructionsChange* const UndoChange = GetUndoChange();
 	const lcInstructionsChange* const RedoChange = GetRedoChange();
 
-	mUndoAction->setEnabled(UndoChange && UndoChange->Model->GetCurrentHistoryRevision() == UndoChange->Revision);
-	mRedoAction->setEnabled(RedoChange && RedoChange->Model->GetNextRedoRevision() == RedoChange->Revision);
+	const auto SetAction = [](QAction* Action, const lcInstructionsChange* Change, bool Enabled, const QString& Text, const QString& OtherText)
+	{
+		Action->setEnabled(Enabled);
+		Action->setToolTip(!Change ? Action->text() : (Enabled ? Text.arg(Change->Model->GetFileName(), Change->Description) : OtherText.arg(Change->Model->GetFileName())));
+	};
+
+	// Never takes back a change that was made somewhere else.
+	SetAction(mUndoAction, UndoChange, UndoChange && UndoChange->Model->GetCurrentHistoryRevision() == UndoChange->Revision, tr("Undo in %1: %2"), tr("%1 was changed somewhere else since then. Use Undo in the main window."));
+	SetAction(mRedoAction, RedoChange, RedoChange && RedoChange->Model->GetNextRedoRevision() == RedoChange->Revision, tr("Redo in %1: %2"), tr("%1 was changed somewhere else since then. Use Redo in the main window."));
+
+	// The pages are only gone for a moment.
+	if (mOutdated)
+		return;
+
 	mPdfAction->setEnabled(HasPages);
 	mImagesAction->setEnabled(HasPages);
 	mPrintAction->setEnabled(HasPages);
@@ -1118,6 +1752,14 @@ void lcInstructionsDialog::CurrentPageChanged(int Page)
 	if (Page < 0)
 		return;
 
+	// The list can't get other pages now, it's still using the current one.
+	if (mOutdated)
+	{
+		mRequestedPage = Page;
+		mRefreshTimer.start(0);
+		return;
+	}
+
 	if (mStartView)
 	{
 		FinishZoom();
@@ -1130,6 +1772,7 @@ void lcInstructionsDialog::CurrentPageChanged(int Page)
 	mCurrentPage = Page;
 	mCurrentStep = 0;
 	mCurrentItem.reset();
+	UpdatePlace();
 	mPageTimer.start();
 	UpdateControls();
 }
@@ -1142,8 +1785,18 @@ void lcInstructionsDialog::StepClicked(int StepIndex)
 	FinishZoom();
 
 	mCurrentStep = StepIndex;
+	UpdatePlace();
 	mPageTimer.start();
 	UpdateControls();
+}
+
+// The window doesn't follow its own changes.
+void lcInstructionsDialog::UpdateModelSteps(const lcModel* Model)
+{
+	const auto State = mModelStates.find(Model);
+
+	if (State != mModelStates.end())
+		State->second.Steps = Model->GetInstructionsData().GetSteps();
 }
 
 void lcInstructionsDialog::ChangeData(lcModel* Model, const lcInstructionsModelData& Data, const QString& Description)
@@ -1151,7 +1804,12 @@ void lcInstructionsDialog::ChangeData(lcModel* Model, const lcInstructionsModelD
 	if (Data == Model->GetInstructionsData())
 		return;
 
-	Model->SetInstructionsDataAction(Data, Description);
+	{
+		const QScopedValueRollback<bool> ChangingModel(mChangingModel, true);
+		Model->SetInstructionsDataAction(Data, Description);
+	}
+
+	UpdateModelSteps(Model);
 	mChanges.erase(std::remove_if(mChanges.begin(), mChanges.end(), [](const lcInstructionsChange& Change) { return !Change.Model->HasUndoRevision(Change.Revision); }), mChanges.end());
 	mChanges.push_back(lcInstructionsChange{ Model, Model->GetCurrentHistoryRevision(), Description });
 }
@@ -1184,7 +1842,7 @@ void lcInstructionsDialog::ChangeView(const lcInstructionsStepData::lcStepView& 
 
 void lcInstructionsDialog::PageSizeChanged()
 {
-	FinishZoomFor(sender());
+	PreparePageChange(sender());
 
 	const int PaperIndex = mSizeCombo->currentIndex();
 
@@ -1207,7 +1865,7 @@ void lcInstructionsDialog::PageSizeChanged()
 		mHeightSpin->setValue(Width);
 	}
 
-	PageSettingsChanged();
+	ApplyPageSettings();
 }
 
 void lcInstructionsDialog::PageSettingsChanged()
@@ -1215,9 +1873,17 @@ void lcInstructionsDialog::PageSettingsChanged()
 	if (mUpdating)
 		return;
 
-	FinishZoomFor(sender());
+	PreparePageChange(sender());
+	ApplyPageSettings();
+}
 
-	lcModel* const Model = mProject->GetMainModel();
+void lcInstructionsDialog::ApplyPageSettings()
+{
+	lcModel* const Model = mProject ? mProject->GetMainModel() : nullptr;
+
+	if (!Model)
+		return;
+
 	lcInstructionsModelData Data = Model->GetInstructionsData();
 	const lcInstructionsSettings Old = Data.mSettings;
 	const double Scale = mInches ? lcInstructionsMillimetersPerInch : 1.0;
@@ -1256,7 +1922,7 @@ void lcInstructionsDialog::PageSettingsChanged()
 
 	if (!Error.isEmpty())
 	{
-		statusBar()->showMessage(Error, 10000);
+		ShowMessage(Error);
 		QApplication::beep();
 		UpdateControls();
 		return;
@@ -1278,15 +1944,10 @@ void lcInstructionsDialog::PageSettingsChanged()
 
 void lcInstructionsDialog::StepSettingsChanged()
 {
-	if (mUpdating)
+	if (mUpdating || !PrepareChange(sender()))
 		return;
-
-	FinishZoomFor(sender());
 
 	const lcInstructionsStep* const Step = GetCurrentStep();
-
-	if (!Step)
-		return;
 
 	lcInstructionsStepData::lcStepView View = Step->View;
 	bool ViewChanged = false;
@@ -1323,13 +1984,12 @@ void lcInstructionsDialog::StepSettingsChanged()
 
 void lcInstructionsDialog::UseMainWindowView()
 {
-	const lcInstructionsStep* const Step = GetCurrentStep();
 	const lcView* const ActiveView = gMainWindow ? gMainWindow->GetActiveView() : nullptr;
 
-	if (!Step || !ActiveView)
+	if (!ActiveView || !PrepareChange(nullptr))
 		return;
 
-	FinishZoom();
+	const lcInstructionsStep* const Step = GetCurrentStep();
 
 	const lcVector3 Front = lcNormalize(ActiveView->GetWorldCameraDirection() * -1.0f);
 	lcInstructionsStepData::lcStepView View = Step->View;
@@ -1346,7 +2006,8 @@ void lcInstructionsDialog::UseMainWindowView()
 
 void lcInstructionsDialog::ResetView()
 {
-	FinishZoom();
+	if (!PrepareChange(nullptr))
+		return;
 
 	ChangeStep([](lcInstructionsStepData& Data)
 	{
@@ -1356,13 +2017,10 @@ void lcInstructionsDialog::ResetView()
 
 void lcInstructionsDialog::ShowHiddenSteps()
 {
-	const lcInstructionsStep* const Step = GetCurrentStep();
-
-	if (!Step)
+	if (!PrepareChange(nullptr))
 		return;
 
-	FinishZoom();
-
+	const lcInstructionsStep* const Step = GetCurrentStep();
 	lcModel* const Model = Step->Model;
 	const lcStep FirstStep = Step->FirstStep;
 	lcInstructionsModelData Data = Model->GetInstructionsData();
@@ -1387,7 +2045,8 @@ void lcInstructionsDialog::SetMoveItems(bool MoveItems)
 	FinishZoom();
 	mCurrentItem.reset();
 	mPageView->SetMoveItems(MoveItems);
-	statusBar()->showMessage(MoveItems ? tr("Drag an item to move it, or its edges to change its size. Hold Shift to place it freely, press Escape while dragging to cancel.") : tr("Drag the model to turn it, use the mouse wheel to change its size."));
+	mHint = MoveItems ? tr("Drag an item to move it, or its edges to change its size. Hold Shift to place it freely, press Escape while dragging to cancel.") : tr("Drag the model to turn it, use the mouse wheel to change its size.");
+	statusBar()->showMessage(mHint);
 	UpdateItems();
 	UpdateControls();
 }
@@ -1401,6 +2060,7 @@ void lcInstructionsDialog::ItemClicked(int ItemIndex)
 
 	mCurrentItem = Pages[mCurrentPage].Elements[ItemIndex].Id;
 	mCurrentStep = Pages[mCurrentPage].Elements[ItemIndex].StepIndex;
+	UpdatePlace();
 	UpdateControls();
 }
 
@@ -1424,6 +2084,9 @@ void lcInstructionsDialog::ItemMoved(int ItemIndex, const QRectF& Rect)
 
 void lcInstructionsDialog::ResetItem()
 {
+	if (!PrepareChange(nullptr))
+		return;
+
 	if (!GetCurrentItem())
 		return;
 
@@ -1437,6 +2100,9 @@ void lcInstructionsDialog::ResetItem()
 
 void lcInstructionsDialog::ResetAllItems()
 {
+	if (!PrepareChange(nullptr))
+		return;
+
 	ChangeStep([](lcInstructionsStepData& Data)
 	{
 		Data.Rects.clear();
@@ -1447,22 +2113,28 @@ void lcInstructionsDialog::CalloutClicked()
 {
 	const auto Check = std::find(mCalloutChecks.begin(), mCalloutChecks.end(), sender());
 
-	if (!GetCurrentStep() || Check == mCalloutChecks.end())
+	if (Check == mCalloutChecks.end())
 		return;
 
-	const size_t Index = Check - mCalloutChecks.begin();
+	const QString Name = (*Check)->property("SubModel").toString();
 	const bool Callout = (*Check)->isChecked();
 
-	FinishZoom();
+	if (!PrepareChange(nullptr))
+		return;
 
 	const lcInstructionsStep* const Step = GetCurrentStep();
+	const auto StepSubModel = std::find_if(Step->SubModels.begin(), Step->SubModels.end(), [&Name](const lcInstructionsSubModel& Candidate) { return Candidate.Model->GetFileName() == Name; });
 
-	if (!Step || Index >= Step->SubModels.size())
+	if (StepSubModel == Step->SubModels.end())
+	{
+		UpdateControls();
+		ShowMessage(tr("The step doesn't use this submodel any more, so nothing was changed."));
 		return;
+	}
 
 	lcModel* const Model = Step->Model;
 	const lcStep StepNumber = Step->Step;
-	const lcModel* const SubModel = Step->SubModels[Index].Model;
+	const lcModel* const SubModel = StepSubModel->Model;
 	lcInstructionsModelData Data = Model->GetInstructionsData();
 
 	for (const lcStep SubModelStep : lcInstructions::GetSubModelSteps(Model, SubModel))
@@ -1535,9 +2207,15 @@ void lcInstructionsDialog::PageZoomed(int Delta)
 // All turns of the wheel that follow each other are one change.
 void lcInstructionsDialog::FinishZoom()
 {
-	const lcInstructionsStep* const Step = GetCurrentStep();
-
 	mZoomTimer.stop();
+
+	if (!mStartView)
+		return;
+
+	// The view is dropped if its step is gone.
+	ShowChanges();
+
+	const lcInstructionsStep* const Step = GetCurrentStep();
 
 	if (!mStartView || !Step)
 		return;
@@ -1548,16 +2226,9 @@ void lcInstructionsDialog::FinishZoom()
 	ChangeView(View, tr("Instructions View"));
 }
 
-// The same when a control is used, which keeps its new value.
-void lcInstructionsDialog::FinishZoomFor(const QObject* Control)
-{
-	const QScopedValueRollback<const QObject*> KeptControl(mKeptControl, Control);
-
-	FinishZoom();
-}
-
 void lcInstructionsDialog::Undo()
 {
+	ShowChanges();
 	FinishZoom();
 
 	const lcInstructionsChange* const Change = GetUndoChange();
@@ -1567,19 +2238,27 @@ void lcInstructionsDialog::Undo()
 
 	lcModel* const Model = Change->Model;
 	const quint64 Revision = Change->Revision;
+	const QString Description = Change->Description;
 	const lcInstructionsStep* const Step = GetCurrentStep();
 	const lcStep StepNumber = Step && Step->Model == Model ? Step->Step : 1;
 	const lcModel* const StepModel = Step ? Step->Model : nullptr;
 
-	// Something else can be selected since then.
-	while (Model->GetCurrentHistoryRevision() == Revision)
-		Model->UndoAction();
+	{
+		const QScopedValueRollback<bool> ChangingModel(mChangingModel, true);
 
+		// Something else can be selected since then.
+		while (Model->GetCurrentHistoryRevision() == Revision)
+			Model->UndoAction();
+	}
+
+	UpdateModelSteps(Model);
+	ShowMessage(tr("Undone in %1: %2").arg(Model->GetFileName(), Description));
 	UpdateInstructions(StepModel, StepModel == Model ? StepNumber : Step ? Step->Step : 1);
 }
 
 void lcInstructionsDialog::Redo()
 {
+	ShowChanges();
 	FinishZoom();
 
 	const lcInstructionsChange* const Change = GetRedoChange();
@@ -1589,13 +2268,20 @@ void lcInstructionsDialog::Redo()
 
 	lcModel* const Model = Change->Model;
 	const quint64 Revision = Change->Revision;
+	const QString Description = Change->Description;
 	const lcInstructionsStep* const Step = GetCurrentStep();
 	const lcModel* const StepModel = Step ? Step->Model : nullptr;
 	const lcStep StepNumber = Step ? Step->Step : 1;
 
-	while (Model->GetCurrentHistoryRevision() != Revision && Model->CanRedo())
-		Model->RedoAction();
+	{
+		const QScopedValueRollback<bool> ChangingModel(mChangingModel, true);
 
+		while (Model->GetCurrentHistoryRevision() != Revision && Model->CanRedo())
+			Model->RedoAction();
+	}
+
+	UpdateModelSteps(Model);
+	ShowMessage(tr("Repeated in %1: %2").arg(Model->GetFileName(), Description));
 	UpdateInstructions(StepModel, StepNumber);
 }
 
@@ -1658,22 +2344,44 @@ QString lcInstructionsDialog::GetExportFileName(const QString& Suffix) const
 // Shows the progress of a function that draws the pages. Returns false if the user canceled it.
 bool lcInstructionsDialog::RunExport(const QString& Title, const std::function<void(const std::function<bool(int, int)>&)>& Export)
 {
-	lcInstructionsProgress Progress(this, Title);
 	bool Canceled = false;
 
-	Export([&Progress, &Canceled](int Page, int Count)
-	{
-		Canceled = !Progress(Page, Count);
+	// All pages have to be from the same state of the models. Nobody can change them until the end, because the progress blocks the windows and the tools.
+	ShowChanges();
 
-		return !Canceled;
-	});
+	{
+		lcInstructionsProgress Progress(this, Title);
+		const QScopedValueRollback<lcInstructionsProgress*> CurrentProgress(mProgress, &Progress);
+
+		Export([this, &Progress, &Canceled](int Page, int Count)
+		{
+			Canceled = !Progress(Page, Count) || mOutdated || !mProject;
+
+			return !Canceled;
+		});
+	}
+
+	if (mOutdated)
+	{
+		StartRefresh();
+		ShowMessage(tr("The model was changed meanwhile, so nothing was exported."));
+	}
+
+	StartThumbnails();
+
+	if (mCloseAfterExport)
+		QTimer::singleShot(0, this, &QWidget::close);
 
 	return !Canceled;
 }
 
 void lcInstructionsDialog::ExportPdf()
 {
+	ShowChanges();
 	FinishZoom();
+
+	if (mInstructions.GetPages().empty())
+		return;
 
 	lcInstructionsExportOptions Options;
 
@@ -1708,7 +2416,11 @@ void lcInstructionsDialog::ExportPdf()
 
 void lcInstructionsDialog::ExportImages()
 {
+	ShowChanges();
 	FinishZoom();
+
+	if (mInstructions.GetPages().empty())
+		return;
 
 	lcInstructionsExportOptions Options;
 
@@ -1760,7 +2472,11 @@ void lcInstructionsDialog::ExportImages()
 void lcInstructionsDialog::ShowPrintDialog()
 {
 #ifndef QT_NO_PRINTER
+	ShowChanges();
 	FinishZoom();
+
+	if (mInstructions.GetPages().empty())
+		return;
 
 	QPrinter Printer(QPrinter::HighResolution);
 

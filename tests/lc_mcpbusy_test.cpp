@@ -678,7 +678,6 @@ static void lcMcpBusyAddDialogs(bool OnlyIndependent)
 	Add("render povray", LC_FILE_RENDER_POVRAY, "POV-Ray", false, true);
 	Add("render blender", LC_FILE_RENDER_BLENDER, "Blender", false, true);
 	Add("open in blender", LC_FILE_RENDER_OPEN_IN_BLENDER, "Blender", false, true);
-	Add("instructions", LC_FILE_INSTRUCTIONS, "Instructions", true);
 	Add("print", LC_FILE_PRINT, "Print", true);
 	Add("print preview", LC_FILE_PRINT_PREVIEW, "Print Preview", true);
 	Add("select by name", LC_EDIT_SELECT_BY_NAME, "Select");
@@ -1282,7 +1281,7 @@ struct lcMcpStress
 		{
 			{ LC_HELP_UPDATES, true, false }, { LC_FILE_RENDER_POVRAY, true, false }, { LC_FILE_RENDER_BLENDER, true, false }, { LC_FILE_SAVEAS, false, false }, { LC_FILE_EXPORT_HTML, false, false },
 			{ LC_MODEL_PROPERTIES, false, false }, { LC_MODEL_LIST, false, false }, { LC_MODEL_NEW, false, false }, { LC_EDIT_SELECT_BY_NAME, false, false },
-			{ LC_VIEW_PREFERENCES, true, true }, { LC_HELP_ABOUT, true, true }, { LC_FILE_INSTRUCTIONS, false, true }, { LC_PIECE_MINIFIG_WIZARD, false, true }
+			{ LC_VIEW_PREFERENCES, true, true }, { LC_HELP_ABOUT, true, true }, { LC_PIECE_MINIFIG_WIZARD, false, true }
 		};
 
 		const lcDialog& Dialog = Dialogs[Get(static_cast<int>(std::size(Dialogs)))];

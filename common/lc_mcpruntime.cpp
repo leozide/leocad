@@ -32,6 +32,25 @@ QByteArray lcMcpMakeProof(const QByteArray& Secret, quint16 Port, const QByteArr
 	return QMessageAuthenticationCode::hash("leocad-mcp:" + QByteArray::number(Port) + ':' + Challenge, Secret, QCryptographicHash::Sha256).toHex();
 }
 
+std::vector<const lcMcpProjectUse*> lcMcpProjectUse::mCurrent;
+
+lcMcpProjectUse::lcMcpProjectUse(const QString& Title)
+	: mTitle(Title)
+{
+	mTimer.start();
+	mCurrent.push_back(this);
+}
+
+lcMcpProjectUse::~lcMcpProjectUse()
+{
+	mCurrent.erase(std::remove(mCurrent.begin(), mCurrent.end(), this), mCurrent.end());
+}
+
+const lcMcpProjectUse* lcMcpProjectUse::GetCurrent()
+{
+	return !mCurrent.empty() ? mCurrent.front() : nullptr;
+}
+
 #ifdef Q_OS_WIN
 
 qint64 lcMcpGetProcessStartTime(qint64 ProcessId)

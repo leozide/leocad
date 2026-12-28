@@ -13,6 +13,9 @@ void lcMcpCommands::AddState(QString& Text, QJsonObject& Data)
 	{
 		switch (Reason)
 		{
+		case lcMcpBusyReason::Exporting:
+			return QLatin1String("exporting");
+
 		case lcMcpBusyReason::Dialog:
 			return QLatin1String("dialog");
 

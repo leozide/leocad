@@ -5,6 +5,7 @@
 #include "lc_doublespinbox.h"
 #include "lc_instructionsrenderer.h"
 #include "lc_mainwindow.h"
+#include "lc_mcpruntime.h"
 #include "lc_model.h"
 #include "lc_modelproxy.h"
 #include "lc_piecedata.h"
@@ -647,6 +648,14 @@ std::optional<lcMcpBusyState> lcMcpCommands::GetDialogState()
 
 std::optional<lcMcpBusyState> lcMcpCommands::GetBusyState()
 {
+	if (const lcMcpProjectUse* const ProjectUse = lcMcpProjectUse::GetCurrent())
+	{
+		const QString Task = ProjectUse->GetStatus().isEmpty() ? ProjectUse->GetTitle() : ProjectUse->GetTitle() + QLatin1String(": ") + ProjectUse->GetStatus();
+		const QString Message = QString::fromLatin1("LeoCAD has been exporting or printing the building instructions for %1 seconds ('%2'). The project can't be changed meanwhile. Try again when it's done. Tools that only read work meanwhile.");
+
+		return lcMcpBusyState{ lcMcpBusyReason::Exporting, Message.arg(QString::number(ProjectUse->GetSeconds()), Task), ProjectUse->GetTitle() };
+	}
+
 	if (const std::optional<lcMcpBusyState> State = GetDialogState(); State && !AreDialogsIndependent())
 		return State;
 

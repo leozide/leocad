@@ -3,6 +3,8 @@
 #include "lc_instructions.h"
 #include "lc_instructionsrenderer.h"
 
+class lcMcpProjectUse;
+
 // Shows a page, and turns the model of a step while it's dragged. Or moves the items of the page instead.
 class lcInstructionsPageView : public QWidget
 {
@@ -80,6 +82,7 @@ public:
 
 protected:
 	std::shared_ptr<QProgressDialog> mDialog;
+	std::shared_ptr<lcMcpProjectUse> mProjectUse;
 };
 
 // A change that was made in the window.

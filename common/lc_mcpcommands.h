@@ -34,6 +34,7 @@ enum class lcMcpAccess
 
 enum class lcMcpBusyReason
 {
+	Exporting, // The models are used for files or for the printer.
 	Dialog,
 	Progress, // LeoCAD itself is working on something and shows how far it is.
 	NoProject,

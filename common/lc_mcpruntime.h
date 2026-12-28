@@ -1,9 +1,12 @@
 #pragma once
 
 #include "lc_result.h"
+#include <QElapsedTimer>
 #include <QObject>
+#include <QString>
 #include <memory>
 #include <optional>
+#include <vector>
 
 class QSocketNotifier;
 
@@ -41,6 +44,49 @@ std::optional<lcMcpRuntimeInfo> lcMcpReadRuntimeFile(quint16 Port);
 
 // Returns true after a request to end the process, also before the event loop has reported it. Something that takes long can stop then.
 bool lcMcpIsQuitRequested();
+
+// The tools don't change the project while there is one of these. For code that uses the models and processes events in between.
+class lcMcpProjectUse
+{
+public:
+	explicit lcMcpProjectUse(const QString& Title);
+	~lcMcpProjectUse();
+
+	lcMcpProjectUse(const lcMcpProjectUse&) = delete;
+	lcMcpProjectUse& operator=(const lcMcpProjectUse&) = delete;
+
+	// Returns the first one, or nullptr if there is none.
+	static const lcMcpProjectUse* GetCurrent();
+
+	const QString& GetTitle() const
+	{
+		return mTitle;
+	}
+
+	// What it's doing at the moment, such as the page.
+	void SetStatus(const QString& Status)
+	{
+		mStatus = Status;
+	}
+
+	const QString& GetStatus() const
+	{
+		return mStatus;
+	}
+
+	// How long the project is used until now.
+	int GetSeconds() const
+	{
+		return static_cast<int>(mTimer.elapsed() / 1000);
+	}
+
+protected:
+	static std::vector<const lcMcpProjectUse*> mCurrent;
+
+	QString mTitle;
+	QString mStatus;
+	QElapsedTimer mTimer;
+};
 
 // Reports requests of the system or of an MCP client to end the process, from the event loop where everything is allowed.
 // There can only be one object at a time.

@@ -477,7 +477,8 @@ The assistant can always look at the project, but it can't change it at every mo
 | Nothing special, or a window without a question such as *Find* | work | work |
 | *Preferences*, *Find Sets*, *About*, *Check for Updates*, the check before a BrickLink export or a window of *File > Render* is open | work | work |
 | Another dialog, a question or a message is open | work | fail, and name the window that you have to finish or close |
-| LeoCAD shows its progress, for example during an export of the building instructions | work | fail until it's done |
+| The building instructions are exported or printed | work | fail until it's done, and say for how long it's running |
+| LeoCAD shows its progress for something else | work | fail until it's done |
 | You drag something or hold a mouse button | work | fail until you release it |
 | A menu is open | work | fail until it's closed |
 | You typed a number in the properties and are still in the field | work | fail until you press Return or Escape, or leave the field |
@@ -495,7 +496,7 @@ The assistant can always look at the project, but it can't change it at every mo
 - `suggest_steps` only reads if it doesn't have `apply`.
 - The tools never close a dialog and never answer a question for you. If the assistant says that a window is
   in its way, finish or close that window.
-- `get_project` has a `state` for clients: `accepts_changes`, and if it's false the `reason` (`dialog`, `progress`,
+- `get_project` has a `state` for clients: `accepts_changes`, and if it's false the `reason` (`exporting`, `dialog`, `progress`,
   `mouse`, `menu`, `editing`, `no_window` or `no_project`), and a `message`. `dialog` is the name of the dialog that is open, also of one that doesn't stop the tools. `window` is `open`, `minimized`,
   `hidden` or `none`.
 

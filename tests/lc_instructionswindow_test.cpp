@@ -3,6 +3,7 @@
 #include "lc_rendertestproject.h"
 #include "lc_instructions.h"
 #include "lc_instructionsdialog.h"
+#include "lc_mcpruntime.h"
 #include "piece.h"
 
 static QByteArray lcWindowLine(int Color, int Height, const char* Part)
@@ -343,4 +344,52 @@ void lcInstructionsWindowTests::InstructionsWindowClickAfterZoom()
 	QVERIFY(lcGetWindowStep("main.ldr", 2).View->Zoom > 1.0f);
 	QCOMPARE(Window.List->currentRow(), 4);
 	QCOMPARE(Window.GetStep(), QString("Step 3 of main.ldr"));
+}
+
+// The pages are drawn from the models, and events are processed after each page.
+void lcInstructionsWindowTests::InstructionsWindowExportRefusesTools()
+{
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load(gWindowModel));
+
+	const QString Before = Test.GetLDraw();
+	const auto GetState = [&Test]() { return Test.Call("get_project").Data.toObject()["state"].toObject(); };
+	const std::vector<std::pair<const char*, QJsonObject>> Changes =
+	{
+		{ "insert_step", {} },
+		{ "new_project", { { "discard_changes", true } } },
+		{ "open_project", { { "path", Test.FilePath("model.mpd") }, { "discard_changes", true } } },
+		{ "edit_instructions", { { "ops", QJsonArray{ QJsonObject{ { "op", "page_setup" }, { "rows", 2 } } } } } },
+		{ "suggest_steps", { { "apply", true } } },
+		{ "save_project", {} },
+		{ "export_instructions", { { "path", Test.FilePath("pages.pdf") }, { "format", "pdf" } } }
+	};
+
+	QVERIFY(!lcMcpProjectUse::GetCurrent());
+
+	{
+		lcInstructionsProgress Progress(Test.Window.get(), "Export PDF");
+		const std::function<bool(int, int)> Copy = Progress;
+
+		QVERIFY(Copy(2, 7));
+
+		for (const auto& [Name, Arguments] : Changes)
+		{
+			MCP_ERROR(Test.Call(Name, Arguments), "LeoCAD has been exporting or printing the building instructions for 0 seconds ('Export PDF: Page 3 of 7')");
+			MCP_ERROR(Test.Call(Name, Arguments), "Tools that only read work meanwhile.");
+		}
+
+		QTRY_VERIFY_WITH_TIMEOUT(Test.Call("insert_step").Text.contains("for 1 seconds"), 5000);
+		QCOMPARE(GetState()["reason"], QJsonValue("exporting"));
+		QCOMPARE(GetState()["accepts_changes"], QJsonValue(false));
+
+		for (const char* Name : { "get_project", "get_instructions", "get_model", "get_ldraw", "suggest_steps" })
+			MCP_VERIFY(Test.Call(Name));
+	}
+
+	QVERIFY(!lcMcpProjectUse::GetCurrent());
+	QCOMPARE(Test.GetLDraw(), Before);
+	QVERIFY(!QFile::exists(Test.FilePath("pages.pdf")));
+	QCOMPARE(GetState()["accepts_changes"], QJsonValue(true));
+	MCP_VERIFY(Test.Call("insert_step"));
 }

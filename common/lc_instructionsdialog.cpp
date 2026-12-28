@@ -408,7 +408,7 @@ void lcInstructionsPageView::resizeEvent(QResizeEvent* Event)
 }
 
 lcInstructionsProgress::lcInstructionsProgress(QWidget* Parent, const QString& Title)
-	: mDialog(std::make_shared<QProgressDialog>(Parent))
+	: mDialog(std::make_shared<QProgressDialog>(Parent)), mProjectUse(std::make_shared<lcMcpProjectUse>(Title))
 {
 	mDialog->setWindowTitle(Title);
 	mDialog->setWindowModality(Qt::ApplicationModal);
@@ -425,6 +425,7 @@ bool lcInstructionsProgress::operator()(int Page, int Count)
 	mDialog->setMaximum(Count);
 	mDialog->setLabelText(lcInstructionsDialog::tr("Page %1 of %2").arg(Page + 1).arg(Count));
 	mDialog->setValue(Page);
+	mProjectUse->SetStatus(mDialog->labelText());
 	QApplication::processEvents();
 
 	return !mDialog->wasCanceled() && !lcMcpIsQuitRequested();

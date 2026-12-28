@@ -475,7 +475,8 @@ The assistant can always look at the project, but it can't change it at every mo
 | In LeoCAD | Tools that only read | Tools that change something or write files |
 |---|---|---|
 | Nothing special, or a window without a question such as *Find* | work | work |
-| A dialog, a question or a message is open | work | fail, and name the window that you have to finish or close |
+| *Preferences*, *Find Sets*, *About*, *Check for Updates*, the check before a BrickLink export or a window of *File > Render* is open | work | work |
+| Another dialog, a question or a message is open | work | fail, and name the window that you have to finish or close |
 | LeoCAD shows its progress, for example during an export of the building instructions | work | fail until it's done |
 | You drag something or hold a mouse button | work | fail until you release it |
 | A menu is open | work | fail until it's closed |
@@ -486,11 +487,16 @@ The assistant can always look at the project, but it can't change it at every mo
   is reloaded without you. The project counts as changed from then on, `get_project` has `file_changed`, and `save_project`
   doesn't replace the file unless the client sets `overwrite`. The question goes away if the project is
   saved or another one is opened.
+- The dialogs that don't stop the tools still block the main window for you. If you want to undo something that the assistant
+  does meanwhile, close the dialog first.
+  - A picture that is being rendered shows the model as it was when you pressed *Render*.
+  - If the model changed while the check for BrickLink was open, *Export Anyway* and *Select Pieces* first show the new list,
+    and do nothing until you press them again.
 - `suggest_steps` only reads if it doesn't have `apply`.
 - The tools never close a dialog and never answer a question for you. If the assistant says that a window is
   in its way, finish or close that window.
 - `get_project` has a `state` for clients: `accepts_changes`, and if it's false the `reason` (`dialog`, `progress`,
-  `mouse`, `menu`, `editing`, `no_window` or `no_project`), the name of the `dialog` and a `message`. `window` is `open`, `minimized`,
+  `mouse`, `menu`, `editing`, `no_window` or `no_project`), and a `message`. `dialog` is the name of the dialog that is open, also of one that doesn't stop the tools. `window` is `open`, `minimized`,
   `hidden` or `none`.
 
 Some things stay forbidden on purpose, because they protect your work:

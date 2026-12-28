@@ -16,7 +16,7 @@ under a virtual display. Windows, macOS and Qt 5.9 have never been built.
 | Phase 3, package A: building aids | done, reviewed, fixed |
 | Phase 3, package B: exchange and parts | done as far as it needs no data of Rebrickable (commits 1 to 11 of the design), reviewed, fixed |
 | Phase 3, package C: instruction maker | stage 1 (steps) done and reviewed; stage 2 (pages, window, PDF and pictures, MCP tools) done, reviewed, fixed; stage 3 (callouts, movable items) done, reviewed, fixed |
-| MCP while dialogs are open | in work: tools that only read work at any time, changing tools name the window that is in the way (stage 1 of 4); not reviewed yet |
+| MCP while dialogs are open | tools that only read work at any time; changing tools work in six kinds of dialogs and name the window that is in the way otherwise (stages 1 and 3 of 4 done, not reviewed yet); an instructions window that isn't modal and long exports are open |
 | Phase 3, package D: render and part designer | the old render dialogs and the scene for POV-Ray are repaired, reviewed, fixed; decorating parts: done, not reviewed yet; a renderer in LeoCAD waits for a decision |
 
 Last full test run (review fixes, 8a27f3e5): unit 278 passed; integration 1455 offscreen (142 skipped) and 1595 native (2 skipped); process test 22 of 22; tool scripts 22 of 22; Qt 5 and Qt 6 alike. The native run had the full
@@ -420,3 +420,27 @@ Bugs, each with a test that failed before:
 
 - The minifig wizard crashed without a parts library.
 - After Return in a field of the properties, what was typed next in the same field was an edit without an undo step of its own.
+
+**Stage 3: changing tools in dialogs that don't depend on the project.** *About*, *Check for Updates*, *Find Sets*, *Preferences*, the three windows of *Render* and the check for BrickLink stay modal for the user, but the tools can change the project
+behind them, or open another one. Dialogs that one of these opens count too, for example the choice of a color in the preferences.
+
+- **The check for BrickLink** kept a list of pieces. It checks the model again before *Export Anyway* and *Select Pieces* do something, and shows the new list if it is another one.
+- **Find Sets** can be opened by the menu of a view, which a tool can delete with the project. The dialog doesn't make the menu wait anymore.
+- **Render** uses the scene that was written at the start. A test changes the project while a script takes the place of POV-Ray.
+- The user can undo what a tool did only after closing the dialog. `get_project` says so.
+
+**Stress test.** `McpStress` mixes random actions of the user (dialogs, menus, dragging in the view, typing in a field, commands) with random calls, and compares the state after each accepted action with a second window where only these are repeated.
+24,000 steps without pictures and 3,000 with them, with 1,601 dialogs: no crash, no difference, and everything could be undone and redone. All errors that it found were in the test itself.
+
+Tests on 20574e18: unit 279; integration 1481 offscreen (147 skipped) and 1626 native (2 skipped); process test 22 of 22; tool scripts 22 of 22; Qt 5 and Qt 6 alike.
+
+**Tried in the window**: fields, menus, a scroll bar held for 15 s, the file written by another program, and new projects behind *Preferences*.
+
+Found, not changed:
+
+- Turning the wheel over the panel with the properties changes the number under the mouse, and the tools have to wait until the user leaves the field. This is not new.
+- Text that isn't finished in fields for steps and names is replaced if a tool changes the model.
+- *Instructions* still stops changing tools (stage 2), and a long export or check stops the window (stage 4).
+- The process test starts LeoCAD with its default settings, so it asks the server of LeoCAD for updates.
+
+**Not tried**: Windows and macOS. There, dialogs of the system for files and colors have an event loop of their own. If such a dialog isn't known to Qt as a modal window, changing tools aren't stopped by it.

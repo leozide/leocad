@@ -133,7 +133,7 @@ the library renamed this file to `s/43722as01.dat` and added `s/43722bs01.dat`.
 |---|---|---|
 | 1 | reading tools at any time, errors that name the window, `state` in `get_project`, fields, mouse, questions that aren't modal, proxy | done, step 16 of [progress-mcp.md](progress-mcp.md) |
 | 2 | an instructions window that isn't modal and follows changes of the models | open |
-| 3 | changing tools while About, Updates, Find Sets, Preferences, Render or the BrickLink check are open | in work |
+| 3 | changing tools while About, Updates, Find Sets, Preferences, Render or the BrickLink check are open | done, step 16 of [progress-mcp.md](progress-mcp.md) |
 | 4 | exports of the instructions, large checks and imports that don't stop the window and other clients | open |
 
 ### Next steps, in order

@@ -35,8 +35,7 @@ close requests share the same save prompt. Cancel leaves the interpreter usable.
 Linux x86_64 and macOS x86_64/arm64, and pybind11 3.0.1. The pybind11 source
 distribution is pinned from PyPI and supplies both headers and its BSD
 license. The Linux asset is the GNU x86_64 build; its target baseline is
-glibc 2.17. LeoCAD's current Ubuntu 16.04 AppVeyor image has glibc 2.23, so
-the pinned CPython asset is compatible with that CI floor. The macOS
+glibc 2.17. AppVeyor builds the AppImage on Ubuntu 20.04. The macOS
 standalone assets are thin per-architecture builds. The CI configuration
 builds a universal LeoCAD app from Qt 6.6, but the minimum macOS deployment
 target is not explicitly set in the current checkout. Confirm the linked
@@ -256,6 +255,12 @@ as staging. It checks the staged files against the verified inputs and
 inspects native dependencies. The Linux and macOS packaging scripts run
 this audit automatically.
 
+### Local package tests
+
+Run the package tests on the corresponding desktop. To check the editor
+stub against the bindings, run `generate_api.py --check` as described in
+[Regenerate the Python API](python-file-model.md#regenerate-the-python-api).
+
 - **Windows x64** — Run staging with `--nsis-inventory python-files.nsh`
   from an MSVC developer prompt before compiling the NSIS installer.
   On an elevated, disposable Windows desktop with no LeoCAD installation,
@@ -272,7 +277,7 @@ this audit automatically.
 - **Linux x86-64** — Run `bash tools/setup/appimage.sh`, then
   `LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a bash tests/test-package-linux.sh LeoCAD-Linux-*.AppImage`
   with one matching image. The test relocates the extracted AppDir and
-  requires jq and permission to create user and network namespaces.
+  requires Xvfb, xauth, Mesa, jq and permission to create user and network namespaces.
 
 The wrappers compare the installed examples and stub with [docs/python](python/).
 They run [python_package.py](../tests/python_package.py) through `-script`
@@ -281,10 +286,10 @@ with clean and conflicting Python settings. The JSON report records
 report. A missing standard library ZIP must cause exit status 1 before
 Python can write a report.
 
-AppVeyor checks the generated stub against the macOS bindings and runs
-each platform's package test. The publish job requires all three packages
-from the same successful build and checks that the commit still heads
-`leozide/leocad` master. Pull requests skip publication.
+AppVeyor builds and audits the packages without running the test suites.
+The publish job requires all three packages from the same successful build
+and checks that the commit still heads `leozide/leocad` master. Pull
+requests skip publication.
 
 Build workers have host Python. For a clean-machine check, copy the package,
 `tests/` and `docs/python/` with their relative paths intact to an offline

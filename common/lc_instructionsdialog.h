@@ -127,6 +127,7 @@ protected:
 	void CreateStepControls(QVBoxLayout* Layout);
 	size_t FindStepPage(const lcModel* Model, lcStep Step) const;
 	void UpdateInstructions(const lcModel* Model, lcStep Step);
+	void FinishZoomFor(const QObject* Control);
 	void UpdateControls();
 	void UpdateCalloutControls(const lcInstructionsStep* Step);
 	void UpdateItems();
@@ -151,6 +152,7 @@ protected:
 	size_t mCurrentPage = 0;
 	size_t mCurrentStep = 0; // On the page.
 	bool mUpdating = false;
+	const QObject* mKeptControl = nullptr; // Has a new value that isn't used yet.
 	std::optional<lcInstructionsStepData::lcStepView> mStartView; // While the view is turned or zoomed.
 
 	std::map<QByteArray, QImage> mThumbnails;

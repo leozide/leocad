@@ -304,3 +304,43 @@ void lcInstructionsWindowTests::ProjectChangeSignalsOfModels()
 	MCP_VERIFY(Test.Call("new_project", { { "discard_changes", true } }));
 	QCOMPARE(Recorder.Take(), QString("closing, opened"));
 }
+
+// The turns of the wheel are finished a moment later, or by whatever the user does next.
+void lcInstructionsWindowTests::InstructionsWindowClickAfterZoom()
+{
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load(gWindowModel));
+
+	lcInstructionsDialog Dialog(Test.Window.get(), gApplication->mProject);
+	const lcWindowTest Window(&Dialog);
+	QComboBox* const PageSize = Window.Find<QComboBox>("PageSize");
+	const auto Zoom = [&Window]() { return QMetaObject::invokeMethod(Window.View, "Zoomed", Q_ARG(int, 120)); };
+
+	Window.List->setCurrentRow(1);
+	QVERIFY(Zoom());
+	Window.Find<QCheckBox>("PageBreak")->click();
+	QVERIFY(lcGetWindowStep("wall.ldr", 2).View->Zoom > 1.0f);
+	QVERIFY(lcGetWindowStep("wall.ldr", 2).PageBreak);
+
+	QVERIFY(Zoom());
+	Window.Find<QDoubleSpinBox>("Latitude")->setValue(12.0);
+	QCOMPARE(lcGetWindowStep("wall.ldr", 2).View->Latitude, 12.0f);
+
+	QVERIFY(Zoom());
+	Window.Find<QSpinBox>("Rows")->setValue(2);
+	QCOMPARE(lcGetWindowModel("main.ldr")->GetInstructionsData().mSettings.Rows, 2);
+	Window.Find<QSpinBox>("Rows")->setValue(1);
+
+	QVERIFY(Zoom());
+	PageSize->setCurrentIndex(1);
+	QVERIFY(QMetaObject::invokeMethod(PageSize, "activated", Q_ARG(int, 1)));
+	QCOMPARE(lcGetWindowModel("main.ldr")->GetInstructionsData().mSettings.Width, 148.0f);
+
+	// The list shows the page that was clicked.
+	Window.List->setCurrentRow(3);
+	QVERIFY(Zoom());
+	Window.List->setCurrentRow(4);
+	QVERIFY(lcGetWindowStep("main.ldr", 2).View->Zoom > 1.0f);
+	QCOMPARE(Window.List->currentRow(), 4);
+	QCOMPARE(Window.GetStep(), QString("Step 3 of main.ldr"));
+}

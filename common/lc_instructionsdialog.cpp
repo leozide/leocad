@@ -941,21 +941,37 @@ void lcInstructionsDialog::UpdateControls()
 		PaperIndex++;
 	}
 
-	mSizeCombo->setCurrentIndex(PaperIndex);
-	mOrientationCombo->setCurrentIndex(Landscape ? 1 : 0);
-	mWidthSpin->setValue(Settings.Width * Scale);
-	mHeightSpin->setValue(Settings.Height * Scale);
-	mMarginSpins[0]->setValue(Settings.MarginLeft * Scale);
-	mMarginSpins[1]->setValue(Settings.MarginTop * Scale);
-	mMarginSpins[2]->setValue(Settings.MarginRight * Scale);
-	mMarginSpins[3]->setValue(Settings.MarginBottom * Scale);
-	mRowsSpin->setValue(Settings.Rows);
-	mColumnsSpin->setValue(Settings.Columns);
-	mDirectionCombo->setCurrentIndex(Settings.Vertical ? 1 : 0);
-	mStepNumberCheck->setChecked(Settings.StepNumber);
-	mPartsListCheck->setChecked(Settings.PartsList);
-	mBillOfMaterialsCheck->setChecked(Settings.BillOfMaterials);
-	mHighlightCheck->setChecked(Settings.Highlight);
+	const auto SetIndex = [this](QComboBox* Combo, int Index)
+	{
+		if (Combo != mKeptControl)
+			Combo->setCurrentIndex(Index);
+	};
+	const auto SetNumber = [this](auto* Spin, auto Value)
+	{
+		if (Spin != mKeptControl)
+			Spin->setValue(Value);
+	};
+	const auto SetChecked = [this](QCheckBox* Check, bool Checked)
+	{
+		if (Check != mKeptControl)
+			Check->setChecked(Checked);
+	};
+
+	SetIndex(mSizeCombo, PaperIndex);
+	SetIndex(mOrientationCombo, Landscape ? 1 : 0);
+	SetNumber(mWidthSpin, Settings.Width * Scale);
+	SetNumber(mHeightSpin, Settings.Height * Scale);
+	SetNumber(mMarginSpins[0], Settings.MarginLeft * Scale);
+	SetNumber(mMarginSpins[1], Settings.MarginTop * Scale);
+	SetNumber(mMarginSpins[2], Settings.MarginRight * Scale);
+	SetNumber(mMarginSpins[3], Settings.MarginBottom * Scale);
+	SetNumber(mRowsSpin, Settings.Rows);
+	SetNumber(mColumnsSpin, Settings.Columns);
+	SetIndex(mDirectionCombo, Settings.Vertical ? 1 : 0);
+	SetChecked(mStepNumberCheck, Settings.StepNumber);
+	SetChecked(mPartsListCheck, Settings.PartsList);
+	SetChecked(mBillOfMaterialsCheck, Settings.BillOfMaterials);
+	SetChecked(mHighlightCheck, Settings.Highlight);
 
 	const lcInstructionsStep* const Step = GetCurrentStep();
 
@@ -985,14 +1001,14 @@ void lcInstructionsDialog::UpdateControls()
 		HiddenCount += StepIt->second.Hidden ? 1 : 0;
 
 	mStepGroup->setTitle(tr("Step %1 of %2").arg(QString::number(Step->Step), Step->Model->GetFileName()));
-	mLatitudeSpin->setValue(Step->View.Latitude);
-	mLongitudeSpin->setValue(Step->View.Longitude);
-	mRollSpin->setValue(Step->View.Roll);
-	mZoomSpin->setValue(Step->View.Zoom * 100.0);
-	mThisStepOnlyCheck->setChecked(StepData.View && StepData.View->ThisStepOnly);
+	SetNumber(mLatitudeSpin, Step->View.Latitude);
+	SetNumber(mLongitudeSpin, Step->View.Longitude);
+	SetNumber(mRollSpin, Step->View.Roll);
+	SetNumber(mZoomSpin, Step->View.Zoom * 100.0);
+	SetChecked(mThisStepOnlyCheck, StepData.View && StepData.View->ThisStepOnly);
 	mResetViewButton->setEnabled(StepData.View.has_value());
-	mPageBreakCheck->setChecked(StepData.PageBreak);
-	mHiddenCheck->setChecked(StepData.Hidden);
+	SetChecked(mPageBreakCheck, StepData.PageBreak);
+	SetChecked(mHiddenCheck, StepData.Hidden);
 	mShowHiddenButton->setVisible(HiddenCount > 0);
 	mShowHiddenButton->setText(tr("Show %n Hidden Step(s)", "", HiddenCount));
 }
@@ -1068,7 +1084,14 @@ void lcInstructionsDialog::CurrentPageChanged(int Page)
 	if (Page < 0)
 		return;
 
-	FinishZoom();
+	if (mStartView)
+	{
+		FinishZoom();
+
+		// It went back to the page that was changed.
+		const QSignalBlocker Blocker(mPageList);
+		mPageList->setCurrentRow(Page);
+	}
 
 	mCurrentPage = Page;
 	mCurrentStep = 0;
@@ -1127,6 +1150,8 @@ void lcInstructionsDialog::ChangeView(const lcInstructionsStepData::lcStepView& 
 
 void lcInstructionsDialog::PageSizeChanged()
 {
+	FinishZoomFor(sender());
+
 	const int PaperIndex = mSizeCombo->currentIndex();
 
 	if (PaperIndex < static_cast<int>(gInstructionsPapers.size()))
@@ -1156,7 +1181,7 @@ void lcInstructionsDialog::PageSettingsChanged()
 	if (mUpdating)
 		return;
 
-	FinishZoom();
+	FinishZoomFor(sender());
 
 	lcModel* const Model = mProject->GetMainModel();
 	lcInstructionsModelData Data = Model->GetInstructionsData();
@@ -1219,12 +1244,15 @@ void lcInstructionsDialog::PageSettingsChanged()
 
 void lcInstructionsDialog::StepSettingsChanged()
 {
-	const lcInstructionsStep* const Step = GetCurrentStep();
-
-	if (mUpdating || !Step)
+	if (mUpdating)
 		return;
 
-	FinishZoom();
+	FinishZoomFor(sender());
+
+	const lcInstructionsStep* const Step = GetCurrentStep();
+
+	if (!Step)
+		return;
 
 	lcInstructionsStepData::lcStepView View = Step->View;
 	bool ViewChanged = false;
@@ -1484,6 +1512,14 @@ void lcInstructionsDialog::FinishZoom()
 
 	mStartView.reset();
 	ChangeView(View, tr("Instructions View"));
+}
+
+// The same when a control is used, which keeps its new value.
+void lcInstructionsDialog::FinishZoomFor(const QObject* Control)
+{
+	const QScopedValueRollback<const QObject*> KeptControl(mKeptControl, Control);
+
+	FinishZoom();
 }
 
 void lcInstructionsDialog::Undo()

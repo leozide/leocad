@@ -12,4 +12,5 @@ private slots:
 	void InstructionsWindowUndoPosition();
 	void ProjectChangeSignals();
 	void ProjectChangeSignalsOfModels();
+	void InstructionsWindowClickAfterZoom();
 };

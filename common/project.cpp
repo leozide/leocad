@@ -425,9 +425,9 @@ lcResult<std::unique_ptr<lcModel>> Project::CreateModel(const QString& Name, con
 			return lcUnexpected(Loaded.error());
 
 		Model->RestoreAssetSourceState(DuplicateSource->GetAssetSourceState());
-		Model->SetFileName(Name);
 	}
 
+	Model->SetFileName(Name);
 	Model->CreatePieceData(this);
 	Model->SetSaved();
 	mModified = true;
@@ -1442,7 +1442,7 @@ lcResult<void> Project::Save(const QString& FileName)
 	if (mModels.size() == 1)
 	{
 		const lcModel* Model = mModels.front().get();
-		Implicit = (mDocumentBlocks.empty() && mEmbeddedData.empty()) ||
+		Implicit = (mDocumentBlocks.empty() && mEmbeddedData.empty() && !Model->HasExplicitFileName()) ||
 			std::any_of(mDocumentBlocks.begin(), mDocumentBlocks.end(), [Model](const DocumentBlock& Block)
 			{
 				return Block.Model == Model && !Block.ExplicitModel && Block.OriginalName == Model->GetFileName();
@@ -1663,7 +1663,9 @@ bool Project::Save(QTextStream& Stream) const
 		if (WrittenModels.find(Model.get()) != WrittenModels.end())
 			continue;
 
-		Append(SerializeStoredModel(Model.get(), Model->GetFileName(), OriginalFor(Model.get()), MPD || !mDocumentBlocks.empty(), false, 0, lcModelSaveMode::Document));
+		// Without a FILE header, reloading replaces an assigned model name with the disk filename.
+		const bool NeedsHeader = MPD || !mDocumentBlocks.empty() || Model->HasExplicitFileName();
+		Append(SerializeStoredModel(Model.get(), Model->GetFileName(), OriginalFor(Model.get()), NeedsHeader, false, 0, lcModelSaveMode::Document));
 	}
 
 	for (const std::shared_ptr<const lcEmbeddedData>& Data : mEmbeddedData)

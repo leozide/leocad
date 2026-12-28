@@ -268,6 +268,12 @@ public:
 		if (mProperties.mModelName == mProperties.mFileName)
 			mProperties.mModelName = FileName;
 		mProperties.mFileName = FileName;
+		mHasExplicitFileName = true;
+	}
+
+	bool HasExplicitFileName() const
+	{
+		return mHasExplicitFileName;
 	}
 
 	const QString& GetFileName() const
@@ -577,6 +583,7 @@ private:
 	lcPieceDataRef mPieceData;
 
 	bool mIsPreview;
+	bool mHasExplicitFileName = false;
 	lcStep mCurrentStep;
 	lcVector3 mMouseToolDistance;
 	lcVector3 mMouseToolMoveStartPosition;

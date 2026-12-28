@@ -322,7 +322,32 @@ def check_model_name_cycles():
             assert reopened.models["Child.ldr"].pieces[0].part_id == "3001.dat"
 
 
+def check_single_model_names():
+    folder = Path(document.path).parent
+    with File() as file:
+        file.main_model.pieces.add("3001.dat")
+        assert file.save_as(folder / "implicit.ldr")
+        assert not Path(file.path).read_bytes().startswith(b"0 FILE ")
+        with File(file.path) as reopened:
+            assert reopened.main_model.name == "implicit.ldr"
+
+        file.main_model.name = "Chosen"
+        assert file.save_as(folder / "explicit.ldr")
+        assert not file.modified
+        with File(file.path) as reopened:
+            assert reopened.main_model.name == "Chosen.ldr"
+            assert reopened.main_model.pieces[0].part_id == "3001.dat"
+
+    with File() as file:
+        file.models.add("Promoted")
+        file.models.remove(file.main_model)
+        assert file.save_as(folder / "single.mpd")
+        with File(file.path) as reopened:
+            assert reopened.main_model.name == "Promoted.ldr"
+
+
 def check_background_models():
+    check_single_model_names()
     check_model_name_cycles()
     with File() as file:
         models = file.models

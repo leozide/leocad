@@ -400,35 +400,11 @@ lcResult<QString> Project::ValidateModelName(QString Name, const QString& Curren
 	return Name;
 }
 
-lcResult<void> Project::ValidateModelReferences(const std::map<const lcPieceData*, const lcModel*>& Changes)
+lcResult<void> Project::ValidateModelReferences(const std::map<std::string, const lcModel*>& Changes) const
 {
-	// Resolve all proposed replacements together before changing any placements.
-	std::unordered_set<const lcModel*> Visiting, Checked;
-	const std::function<bool(const lcModel*)> HasCycle = [&](const lcModel* Model)
-	{
-		if (!Model || Checked.count(Model))
-			return false;
-
-		if (!Visiting.insert(Model).second)
-			return true;
-
-		for (const std::unique_ptr<lcPiece>& Piece : Model->GetPieces())
-		{
-			const lcPieceData* Data = Piece->mPieceData.Get();
-			const auto It = Changes.find(Data);
-
-			if (Data && HasCycle(It != Changes.end() ? It->second : Data->GetModel()))
-				return true;
-		}
-
-		Visiting.erase(Model);
-		Checked.insert(Model);
-		return false;
-	};
-
-	for (const auto& [Data, Model] : Changes)
-		if (HasCycle(Model))
-			return lcUnexpected(tr("The change to '%1' would create a circular reference.").arg(QString::fromLatin1(Data->mFileName)));
+	for (const auto& [Name, Model] : Changes)
+		if (Model && Model->ReferencesModel(Model, Changes))
+			return lcUnexpected(tr("The change to '%1' would create a circular reference.").arg(QString::fromLatin1(Name.c_str())));
 
 	return lcResult<void>();
 }
@@ -475,15 +451,11 @@ lcResult<lcModel*> Project::AddModel(const QString& Name, const lcModel* Duplica
 
 	if (DuplicateSource)
 	{
-		const lcPieceData* Existing = FindPieceData(lcPiecesLibrary::NormalizePieceDataName(Validated.value().toLatin1().constData()));
+		const std::string Key = lcPiecesLibrary::NormalizePieceDataName(Validated.value().toLatin1().constData());
+		const lcResult<void> Result = ValidateModelReferences({ { Key, DuplicateSource } });
 
-		if (Existing)
-		{
-			const lcResult<void> Result = ValidateModelReferences({ { Existing, DuplicateSource } });
-
-			if (!Result)
-				return lcUnexpected(Result.error());
-		}
+		if (!Result)
+			return lcUnexpected(Result.error());
 	}
 
 	lcResult<std::unique_ptr<lcModel>> Created = CreateModel(Validated.value(), DuplicateSource);
@@ -596,6 +568,12 @@ lcResult<void> Project::RenameModel(lcModel& Model, const QString& Name)
 	if (Validated.value() == Model.GetFileName())
 		return lcResult<void>();
 
+	const std::string Key = lcPiecesLibrary::NormalizePieceDataName(Validated.value().toLatin1().constData());
+	const lcResult<void> References = ValidateModelReferences({ { Key, &Model } });
+
+	if (!References)
+		return References;
+
 	const lcResult<void> Result = RenameModels({ { Model.GetPieceData(), Model.GetFileName(), Validated.value() } }, {});
 
 	if (Result && this == lcGetActiveProject() && gMainWindow)
@@ -687,17 +665,19 @@ void Project::ShowModelListDialog()
 			Renames.push_back({ PieceData, Entry.ExistingModel->GetFileName(), Entry.Name });
 	}
 
-	std::map<const lcPieceData*, const lcModel*> Changes;
+	std::map<std::string, const lcModel*> Changes;
 
 	for (const lcPieceData* Data : Removed)
-		Changes.emplace(Data, nullptr);
+		Changes.emplace(lcPiecesLibrary::NormalizePieceDataName(Data->mFileName), nullptr);
 
 	for (const lcModelListDialogEntry& Entry : Results)
 	{
-		const lcPieceData* Data = FindPieceData(lcPiecesLibrary::NormalizePieceDataName(Entry.Name.toLatin1().constData()));
+		const std::string Name = lcPiecesLibrary::NormalizePieceDataName(Entry.Name.toLatin1().constData());
+		const lcPieceData* Data = FindPieceData(Name);
 
-		if (Data && (!Data->IsModel() || Changes.count(Data)))
-			Changes[Data] = Entry.ExistingModel ? Entry.ExistingModel : Entry.DuplicateSource;
+		// References to retained models follow their identities through name swaps.
+		if (!Data || !Data->IsModel() || Changes.count(Name))
+			Changes[Name] = Entry.ExistingModel ? Entry.ExistingModel : Entry.DuplicateSource;
 	}
 
 	const lcResult<void> References = ValidateModelReferences(Changes);

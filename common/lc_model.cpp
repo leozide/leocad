@@ -327,31 +327,49 @@ const lcModel* lcModel::FindHistorySubmodel(const lcPieceHistoryState& State) co
 
 bool lcModel::IncludesModel(const lcModel* Model) const
 {
-	std::unordered_set<const lcModel*> Visited;
-	const std::function<bool(const lcModel*)> Visit = [Model, &Visited, &Visit](const lcModel* Current)
-	{
-		if (Current == Model)
-			return true;
+	return this == Model || ReferencesModel(Model, {});
+}
 
-		if (!Current || !Visited.insert(Current).second)
+bool lcModel::ReferencesModel(const lcModel* Model, const std::map<std::string, const lcModel*>& Replacements) const
+{
+	std::unordered_set<const lcModel*> Visited;
+	const std::function<bool(const lcModel*)> Visit = [&](const lcModel* Current)
+	{
+		if (!Visited.insert(Current).second)
 			return false;
 
+		// An MPD definition takes precedence over a same-named library part on reload.
+		// Resolve the serialized ID even when the live placement still uses the part.
+		const auto CheckReference = [&](const QString& Id, const lcPieceData* Data)
+		{
+			const lcModel* Child = Data ? Data->GetModel() : nullptr;
+
+			if (!Replacements.empty() || !Child)
+			{
+				const std::string Name = lcPiecesLibrary::NormalizePieceDataName(Id.toLatin1().constData());
+				const auto It = Replacements.find(Name);
+
+				if (It != Replacements.end())
+					Child = It->second;
+				else if (!Child && Current->mProject)
+				{
+					const lcPieceData* Local = Current->mProject->FindPieceData(Name);
+					Child = Local ? Local->GetModel() : nullptr;
+				}
+			}
+
+			return Child && (Child == Model || Visit(Child));
+		};
+
 		for (const std::unique_ptr<lcPiece>& Piece : Current->mPieces)
-		{
-			const lcPieceData* PieceData = Piece->mPieceData.Get();
-
-			if (PieceData && PieceData->IsModel() && Visit(PieceData->GetModel()))
+			if (CheckReference(Piece->GetID(), Piece->mPieceData.Get()))
 				return true;
-		}
 
-		// Another model can commit while this edit is open. Rollback must still be able
-		// to restore every original submodel reference without creating a cycle.
+		// Rollback must still be able to restore every original submodel reference.
 		if (Current->IsBatchEditActive())
-		{
 			for (const lcPieceHistoryState& State : Current->mEdit->History->GetStartPieces())
-				if (Visit(Current->FindHistorySubmodel(State)))
+				if (CheckReference(State.PieceId, nullptr))
 					return true;
-		}
 
 		return false;
 	};

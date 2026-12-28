@@ -285,7 +285,45 @@ def check_model_collection():
     check_stale(instance)
 
 
+def check_model_name_cycles():
+    path = Path(document.path).with_name("model-name-cycles.mpd")
+    with File() as file:
+        parent = file.main_model
+        child = file.models.add("Child")
+        brick = child.pieces.add("3001.dat")
+        placement = parent.pieces.add(child)
+        assert file.save_as(path)
+
+        # A local definition takes precedence over the part when loading an MPD.
+        for model in (child, parent):
+            with check.assertRaisesRegex(ValueError, "circular reference"):
+                model.name = "3001.DAT"
+            with check.assertRaisesRegex(ValueError, "circular reference"):
+                file.models.duplicate(model, "3001.dat")
+        assert not file.modified and file.models[:] == (parent, child)
+        assert placement.part_id == child.name == "Child.ldr" and brick.part_id == "3001.dat"
+
+        # A rename survives rollback, which would restore the reference.
+        with check.assertRaisesRegex(ValueError, "circular reference"):
+            with child.edit("Remove brick"):
+                child.pieces.remove(brick)
+                parent.name = "3001.dat"
+        assert child.pieces[0].part_id == "3001.dat" and not file.modified
+
+        # Sharing the part name is legal until a new edge would close the cycle.
+        other = file.models.add("3001.dat")
+        with check.assertRaises(ValueError):
+            other.pieces.add(parent)
+        assert not other.pieces
+        other.name = "3003.dat"
+        assert file.save()
+        with File(path) as reopened:
+            assert reopened.models["3003.dat"].name == "3003.dat"
+            assert reopened.models["Child.ldr"].pieces[0].part_id == "3001.dat"
+
+
 def check_background_models():
+    check_model_name_cycles()
     with File() as file:
         models = file.models
         main_model = file.main_model

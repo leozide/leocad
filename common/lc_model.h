@@ -216,6 +216,7 @@ public:
 
 	bool GetPieceWorldMatrix(lcPiece* Piece, lcMatrix44& ParentWorldMatrix) const;
 	bool IncludesModel(const lcModel* Model) const;
+	bool ReferencesModel(const lcModel* Model, const std::map<std::string, const lcModel*>& Replacements) const;
 	void CreatePieceData(Project* Project);
 	bool RebindPieceData(lcPieceData* Previous, lcPieceData* Replacement);
 	void UpdatePieceData(std::vector<lcModel*>& UpdatedModels);

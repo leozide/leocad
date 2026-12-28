@@ -198,7 +198,7 @@ private:
 	void PrepareModelRemoval(const lcModel* Model);
 	void UpdateModelList(lcModel* ActiveModel);
 	lcResult<QString> ValidateModelName(QString Name, const QString& CurrentName, const QStringList& ExistingModels) const;
-	static lcResult<void> ValidateModelReferences(const std::map<const lcPieceData*, const lcModel*>& Changes);
+	lcResult<void> ValidateModelReferences(const std::map<std::string, const lcModel*>& Changes) const;
 	lcResult<void> RenameModels(const std::vector<lcModelPieceRename>& Renames, const std::set<lcPieceData*>& Removed);
 	void ReleaseContents();
 	void ClearModels();

@@ -393,3 +393,46 @@ void lcInstructionsWindowTests::InstructionsWindowExportRefusesTools()
 	QCOMPARE(GetState()["accepts_changes"], QJsonValue(true));
 	MCP_VERIFY(Test.Call("insert_step"));
 }
+
+// Moves the mouse with the left button pressed. QTest::mouseMove only moves the cursor with Qt 5, and the system doesn't know of the button.
+static void lcDragMouse(QWidget* Widget, const QPoint& Position)
+{
+	QMouseEvent Event(QEvent::MouseMove, Position, Widget->mapToGlobal(Position), Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
+
+	QCoreApplication::sendEvent(Widget, &Event);
+}
+
+// The page is drawn again after each move of the mouse, which must not end the drag.
+void lcInstructionsWindowTests::InstructionsWindowTurnWithMouse()
+{
+	LC_TEST_NEEDS_PICTURES();
+
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load(gWindowModel));
+
+	lcInstructionsDialog Dialog(Test.Window.get(), gApplication->mProject);
+	const lcWindowTest Window(&Dialog);
+
+	Dialog.show();
+	QVERIFY(QTest::qWaitForWindowExposed(&Dialog));
+	Window.List->setCurrentRow(3);
+	QTest::qWait(100);
+
+	const QPoint Center = Window.View->rect().center();
+
+	QTest::mousePress(Window.View, Qt::LeftButton, Qt::NoModifier, Center);
+
+	for (int Move = 1; Move <= 4; Move++)
+	{
+		lcDragMouse(Window.View, Center + QPoint(Move * 20, 0));
+		QTest::qWait(100);
+		QCOMPARE(Window.Find<QDoubleSpinBox>("Longitude")->value(), 45.0 - Move * 10.0);
+	}
+
+	QVERIFY(!lcGetWindowStep("main.ldr", 2).View);
+	QTest::mouseRelease(Window.View, Qt::LeftButton, Qt::NoModifier, Center + QPoint(80, 0));
+	QVERIFY(lcGetWindowStep("main.ldr", 2).View);
+	QCOMPARE(lcGetWindowStep("main.ldr", 2).View->Longitude, 5.0f);
+	QVERIFY(Window.Trigger("Undo"));
+	QVERIFY(!lcGetWindowStep("main.ldr", 2).View);
+}

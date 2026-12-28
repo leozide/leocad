@@ -54,7 +54,9 @@ void lcInstructionsPageView::SetPage(const QImage& Image, const std::vector<QRec
 
 void lcInstructionsPageView::SetItems(const std::vector<QRectF>& Items, const std::vector<QRectF>& Frames, const QRectF& MoveArea, int CurrentItem)
 {
-	StopDragging();
+	// The page is also drawn again while the model is turned.
+	if (mMoveItems)
+		StopDragging();
 
 	mItems = Items;
 	mFrames = Frames;

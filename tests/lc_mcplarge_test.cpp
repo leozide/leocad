@@ -237,7 +237,6 @@ void lcMcpLargeTests::McpImportErrors_data()
 	QTest::newRow("name of a path") << QByteArray(Good + "0 FILE ../other.ldr\n") << "Invalid model name '../other.ldr'";
 	QTest::newRow("no name") << QByteArray(Good + "0 FILE\n") << "Invalid model name ''";
 	QTest::newRow("other file") << QByteArray(Good + "0 FILE bad.ldr\n1 4" + Matrix + "/etc/other.ldr\n") << "Model 'bad.ldr': Line 1 of the LDraw text: '/etc/other.ldr' is not the name of a part";
-	QTest::newRow("texture") << QByteArray(Good + "0 FILE bad.ldr\n0 !TEXMAP START PLANAR 0 0 0 1 0 0 0 1 0 a.png\n") << "Model 'bad.ldr': Line 1 of the LDraw text: textures are not accepted";
 	QTest::newRow("broken line") << QByteArray(Good + "0 FILE bad.ldr\n0 Title\n1 4 0 0 3001.dat\n") << "Model 'bad.ldr': Line 2 of the LDraw text";
 	QTest::newRow("in itself") << QByteArray(Good + "0 FILE bad.ldr\n1 4" + Matrix + "BAD.ldr\n") << "can't contain itself";
 	QTest::newRow("circle") << QByteArray(Good + "0 FILE one.ldr\n1 4" + Matrix + "two.ldr\n0 FILE two.ldr\n1 4" + Matrix + "one.ldr\n") << "can't contain itself";
@@ -260,6 +259,31 @@ void lcMcpLargeTests::McpImportErrors()
 	QCOMPARE(gApplication->mProject->GetModels().size(), size_t(1));
 	QCOMPARE(Test.GetLDraw(), Before);
 	QVERIFY(!gApplication->mProject->IsModified());
+}
+
+// The models are imported as programs without textures would draw them.
+void lcMcpLargeTests::McpImportTextures()
+{
+	const QByteArray Quad = " 16 0 0 0 1 0 0 1 1 0 0 1 0\n";
+	const QByteArray Start = "0 !TEXMAP START PLANAR 0 0 0 1 0 0 0 0 1 ";
+	const QByteArray Contents = "0 FILE print.dat\n0 Print\n3 1 0 0 0 1 0 0 1 1 0\n" + Start + "sign.png\n0 !: 4" + Quad + "3 2 0 0 0 1 0 0 1 1 0\n0 !TEXMAP FALLBACK\n3 3 0 0 0 1 0 0 1 1 0\n0 !TEXMAP END\n"
+		"0 !TEXMAP NEXT PLANAR 0 0 0 1 0 0 0 0 1 ../other.png\n3 4 0 0 0 1 0 0 1 1 0\n0 !TEXMAP WRONG\n" + Start + "own.png\n0 !: 4" + Quad + "0 !TEXMAP END\n"
+		"0 FILE good.ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 print.dat\n0 !DATA sign.png\n0 !: AAAA\n";
+
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load("0 FILE main.ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n0 !DATA own.png\n0 !: AAAA\n"));
+	QVERIFY(lcMcpWriteFile(Test.FilePath("import.mpd"), Contents));
+
+	const lcMcpToolResult Result = Test.Call("import_models", { { "path", Test.FilePath("import.mpd") } });
+	MCP_VERIFY(Result);
+	QCOMPARE(Result.Data.toObject()["added"].toArray(), (QJsonArray{ "print.dat", "good.ldr" }));
+
+	const QString Warnings = QString::fromUtf8(QJsonDocument(Result.Data.toObject()["warnings"].toArray()).toJson());
+	QVERIFY2(Warnings.contains("embedded data was not imported: sign.png"), qPrintable(Warnings));
+	QVERIFY2(Warnings.contains("the pictures aren't in the project: sign.png, ../other.png."), qPrintable(Warnings));
+
+	const QStringList Lines = Test.GetLDraw({ { "model", "print.dat" } }).split('\n').filter(QRegularExpression("^(3|4|0 !:|0 !TEXMAP)"));
+	QCOMPARE(Lines, (QStringList{ "3 1 0 0 0 1 0 0 1 1 0", "3 2 0 0 0 1 0 0 1 1 0", "3 3 0 0 0 1 0 0 1 1 0", "3 4 0 0 0 1 0 0 1 1 0", QString::fromLatin1(Start) + "own.png", QString::fromLatin1("0 !: 4" + Quad).trimmed(), "0 !TEXMAP END" }));
 }
 
 void lcMcpLargeTests::McpImportPaths()

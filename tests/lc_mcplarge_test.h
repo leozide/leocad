@@ -15,6 +15,7 @@ private slots:
 	void McpImportReplace();
 	void McpImportErrors_data();
 	void McpImportErrors();
+	void McpImportTextures();
 	void McpImportPaths();
 	void McpImportOrder();
 	void McpNestedModels();

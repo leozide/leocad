@@ -135,6 +135,15 @@ static QString lcMcpCheckTextureCommand(const QString& Line, const QStringList& 
 	return QString();
 }
 
+// The part of the library that reads geometry also skips other characters before the command.
+static QString lcMcpGetCommand(const QString& Line)
+{
+	const auto IsPrintable = [](QChar Character) { return Character.unicode() > 32 && Character.unicode() < 127; };
+	const QString Text = Line.trimmed().mid(1);
+
+	return Text.mid(static_cast<int>(std::find_if(Text.begin(), Text.end(), IsPrintable) - Text.begin()));
+}
+
 // Returns an error if a line of type 0 could load other files or has numbers that are not usable.
 static QString lcMcpCheckMetaCommand(const QString& Line, const QStringList& Tokens)
 {
@@ -157,10 +166,7 @@ static QString lcMcpCheckMetaCommand(const QString& Line, const QStringList& Tok
 		return QString();
 	}
 
-	// The part of the library that reads geometry also skips other characters before the command.
-	const auto IsPrintable = [](QChar Character) { return Character.unicode() > 32 && Character.unicode() < 127; };
-	const QString Text = Line.trimmed().mid(1);
-	const QString Command = Text.mid(static_cast<int>(std::find_if(Text.begin(), Text.end(), IsPrintable) - Text.begin()));
+	const QString Command = lcMcpGetCommand(Line);
 
 	if (Command.startsWith(QLatin1String("!TEXMAP")))
 		return lcMcpCheckTextureCommand(Line, Tokens);
@@ -178,9 +184,51 @@ static QString lcMcpCheckMetaCommand(const QString& Line, const QStringList& Tok
 	return Tokens[2] == QLatin1String("1") ? lcMcpCheckReference(Tokens.value(16)) : QString();
 }
 
+// Leaves out the textures with pictures that aren't in the project. What is left is what programs without textures draw.
+class lcMcpTextureFilter
+{
+public:
+	explicit lcMcpTextureFilter(QStringList& Pictures)
+		: mPictures(Pictures)
+	{
+	}
+
+	// Returns true for lines that have to be left out.
+	bool SkipLine(const QString& Line, const QStringList& Tokens)
+	{
+		const QString Command = lcMcpGetCommand(Line);
+
+		if (!Command.startsWith(QLatin1String("!TEXMAP")))
+			return mInTexture && Command.startsWith(QLatin1String("!:"));
+
+		const QString Action = Tokens.value(2);
+
+		if (mInTexture)
+		{
+			mInTexture = Action != QLatin1String("END");
+			return true;
+		}
+
+		if (lcMcpCheckTextureCommand(Line, Tokens).isEmpty())
+			return false;
+
+		// The next line is drawn without the texture then.
+		mInTexture = Action == QLatin1String("START");
+
+		if ((mInTexture || Action == QLatin1String("NEXT")) && !mPictures.contains(Tokens.last()))
+			mPictures.append(Tokens.last());
+
+		return true;
+	}
+
+protected:
+	QStringList& mPictures;
+	bool mInTexture = false;
+};
+
 // Checks the text of a single model and converts it to the format that lcModel::LoadLDraw() expects.
 // Lines that could use other files are only accepted if they are already in the model that is replaced.
-static lcResult<QByteArray> lcMcpPrepareLDraw(const QString& Text, const lcModel* Existing)
+static lcResult<QByteArray> lcMcpPrepareLDraw(const QString& Text, const lcModel* Existing, lcMcpTextureFilter* TextureFilter)
 {
 	QByteArray LDraw;
 	std::unordered_set<std::string> ExistingLines;
@@ -228,6 +276,9 @@ static lcResult<QByteArray> lcMcpPrepareLDraw(const QString& Text, const lcModel
 				return MakeError(QLatin1String("embedded data is not supported."));
 
 			if (Tokens[1] == QLatin1String("NOFILE"))
+				continue;
+
+			if (TextureFilter && TextureFilter->SkipLine(Line, Tokens))
 				continue;
 
 			const QString MetaError = lcMcpCheckMetaCommand(Line, Tokens);
@@ -387,7 +438,7 @@ lcMcpToolResult lcMcpCommands::PutModel(const QJsonObject& Arguments)
 	if (ExistingModel && !Arguments.value(QLatin1String("replace")).toBool())
 		return lcMcpToolResult::Error(QString::fromLatin1("A model named '%1' already exists. Set replace to true to replace its contents.").arg(Name));
 
-	const lcResult<QByteArray> Prepared = lcMcpPrepareLDraw(Arguments.value(QLatin1String("ldraw")).toString(), ExistingModel);
+	const lcResult<QByteArray> Prepared = lcMcpPrepareLDraw(Arguments.value(QLatin1String("ldraw")).toString(), ExistingModel, nullptr);
 
 	if (!Prepared)
 		return lcMcpToolResult::Error(Prepared.error());
@@ -529,6 +580,7 @@ lcMcpToolResult lcMcpCommands::ImportModels(const QJsonObject& Arguments)
 	QStringList Warnings;
 	QStringList Conflicts;
 	QStringList Duplicates;
+	QStringList SkippedPictures;
 	std::vector<std::pair<QString, QByteArray>> Models;
 	std::set<std::string> Names;
 
@@ -555,7 +607,8 @@ lcMcpToolResult lcMcpCommands::ImportModels(const QJsonObject& Arguments)
 		if (ExistingModel)
 			Conflicts.append(ExistingModel->GetFileName());
 
-		lcResult<QByteArray> Prepared = lcMcpPrepareLDraw(LDraw, ExistingModel);
+		lcMcpTextureFilter TextureFilter(SkippedPictures);
+		lcResult<QByteArray> Prepared = lcMcpPrepareLDraw(LDraw, ExistingModel, &TextureFilter);
 
 		if (!Prepared)
 			return QString::fromLatin1("Model '%1': %2").arg(ModelName, Prepared.error());
@@ -647,6 +700,9 @@ lcMcpToolResult lcMcpCommands::ImportModels(const QJsonObject& Arguments)
 
 	if (!Duplicates.isEmpty())
 		Warnings.append(QLatin1String("only the first model with each of these names was imported: ") + lcMcpJoinModels(Duplicates));
+
+	if (!SkippedPictures.isEmpty())
+		Warnings.append(QLatin1String("the lines with these pictures were not imported, because the pictures aren't in the project: ") + lcMcpJoinModels(SkippedPictures) + QLatin1String(". The parts are there without them. Use open_project to get the pictures of the file."));
 
 	QJsonObject Data{
 		{ "added", QJsonArray::fromStringList(Added) },

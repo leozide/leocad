@@ -10,7 +10,7 @@ Select one or more pieces and choose *Piece > Decorate Part...*.
 - **Face**: the flat faces of the part, the largest one first, with their width and height in LDraw units. A stud is 20 units wide. The names are the ones of the viewpoints: *Left* is the side that *View > Viewpoints > Left* shows.
 - **Picture**: a PNG or JPEG file. Transparent areas of a PNG file show the color of the piece.
 - **Fit**, **Position**, **Scale** and **Rotation** move the picture on the face. What is outside of the face is cut off.
-- **Description**: the name of the new part in the parts list.
+- **Description**: the name of the new part in the parts list, up to 200 characters. It can't start with `!` or with a word that is a command in LDraw files, such as `FILE`, `STEP` or `BFC`.
 
 The preview shows the result, drag it to turn the part. *OK* replaces the pieces as one undo step. The new part stays in the project after undo.
 
@@ -65,6 +65,7 @@ The part is an embedded file with the lines of the original part, which is a com
 - `0 !LEOCAD PART BASE` names the part that was decorated. LeoCAD uses its connections, so the new part can be attached like the original one. Other programs and older versions of LeoCAD skip the line as a comment.
   It only works with a part of the library, anything else is ignored and stays in the file.
 - `!TEXMAP` and `!DATA` are commands of the LDraw standard. Programs that don't know them draw the lines after `FALLBACK`, so the part has no print there.
+- LeoCAD reads the text of a new part back before it's added. If the part, its base part or its picture isn't the same then, nothing is changed.
 - The author and the license of the original part stay in the file, because its shape is still their work.
 
 LDView reads both commands by its documentation, but that was not tried. It isn't known what LPub3D and BrickLink Studio show. Studio has its own format for decorated parts.

@@ -677,6 +677,98 @@ void lcDecorateTests::DecoratorErrors()
 	QVERIFY(GetError("3005.dat", "front").contains("transparent"));
 }
 
+void lcDecorateTests::DecoratorTitles_data()
+{
+	QTest::addColumn<QString>("Title");
+	QTest::addColumn<QString>("Error");
+
+	for (const char* Title : { "Tile 2 x 2 with Stop Sign", "// Sign", "Filed Sign", "Clear Tile with Fish", "Print of a Cat", "Sign !DATA x.png", "Sign 0 FILE a.ldr", "1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat", "~Sign", "=Sign" })
+		QTest::newRow(Title) << QString(Title) << QString();
+
+	QTest::newRow("other letters") << QString::fromUtf8("Fliese \xc3\xa4\xe4\xb8\xad") << QString();
+	QTest::newRow("spaces") << "   " << "empty";
+	QTest::newRow("long") << QString(201, 'a') << "200 characters";
+	QTest::newRow("control character") << QString("Sign") + QChar(1) << "control characters";
+	QTest::newRow("line separator") << QString("Sign") + QChar(0x85) + "0 STEP" << QString();
+
+	for (const char* Title : { "FILE evil.ldr", "File evil.ldr", "NOFILE", " NOFILE ", "STEP", "ROTSTEP 0 90 0", "CLEAR", "PAUSE", "SAVE", "WRITE a", "PRINT a", "BFC CERTIFY CW", "Name: other.dat", "Author: nobody", "!DATA x.png", "!LEOCAD PART BASE 3001.dat",
+	                           "!TEXMAP START PLANAR 0 0 0 1 0 0 0 0 1 ../secret/x.png", "!: 4 16 0 0 0 1 0 0 1 1 0 0 1 0", "! a", "\t!DATA x.png", "~Moved to 3001" })
+		QTest::newRow(Title) << QString(Title) << "can't start with";
+}
+
+// The title is the first line of the part, and must not be a command there.
+void lcDecorateTests::DecoratorTitles()
+{
+	QFETCH(QString, Title);
+	QFETCH(QString, Error);
+
+	lcMcpTestWindow Window;
+	QVERIFY(Window.Load("1 4 0 0 0 1 0 0 0 1 0 0 0 1 3068b.dat\n"));
+
+	lcDecoration Decoration;
+	Decoration.Image = lcMakeQuarters(16, 16);
+	Decoration.Title = Title;
+
+	const lcResult<lcDecoratedPart> Part = lcDecorate("3068b.dat", "top", Decoration);
+
+	if (!Error.isNull())
+	{
+		QVERIFY(!Part);
+		QVERIFY2(Part.error().contains(Error), qPrintable(Part.error()));
+		return;
+	}
+
+	QVERIFY2(Part, qPrintable(Part ? QString() : Part.error()));
+	QCOMPARE(Part.value().Title, Title.simplified());
+
+	const lcResult<lcModel*> Model = gApplication->mProject->AddDecoratedPart(Part.value(), false);
+	QVERIFY2(Model, qPrintable(Model ? QString() : Model.error()));
+	MCP_VERIFY(Window.Edit({ QJsonObject{ { "op", "set" }, { "pieces", Window.GetIds() }, { "part", Part.value().Name } } }));
+
+	const QString FileName = Window.FilePath("saved.mpd");
+	QVERIFY(gApplication->mProject->Save(FileName));
+
+	Project Reopened;
+	QVERIFY(Reopened.Load(FileName));
+	QCOMPARE(Reopened.GetModels().size(), size_t(2));
+	QCOMPARE(Reopened.GetModels()[1]->GetProperties().mDescription, Part.value().Title);
+	QCOMPARE(QString(Reopened.GetModels()[1]->GetBasePart()->mFileName), QString("3068b.dat"));
+	QCOMPARE(Reopened.GetEmbeddedData().size(), size_t(1));
+}
+
+// A part is only added if it comes back from its text like it was meant, no matter how the text was made.
+void lcDecorateTests::DecoratorReadBack()
+{
+	lcMcpTestWindow Window;
+	QVERIFY(Window.Load("1 4 0 0 0 1 0 0 0 1 0 0 0 1 3068b.dat\n"));
+
+	lcDecoration Decoration;
+	Decoration.Image = lcMakeQuarters(16, 16);
+	Decoration.Title = "Sign";
+
+	const lcResult<lcDecoratedPart> Part = lcDecorate("3068b.dat", "top", Decoration);
+	QVERIFY(Part);
+
+	const auto Check = [&Part](const std::function<void(lcDecoratedPart&)>& Change)
+	{
+		lcDecoratedPart Changed = Part.value();
+
+		Change(Changed);
+
+		return !gApplication->mProject->AddDecoratedPart(Changed, false) && gApplication->mProject->GetModels().size() == 1 && gApplication->mProject->GetEmbeddedData().empty() && !gApplication->mProject->IsModified();
+	};
+
+	for (const char* Line : { "FILE evil.ldr", "NOFILE", "!DATA x.png", "!LEOCAD PART BASE 3001.dat", "!TEXMAP START PLANAR 0 0 0 1 0 0 0 0 1 ../secret/x.png", "Name: other.dat", "Other" })
+		QVERIFY2(Check([Line](lcDecoratedPart& Changed) { Changed.LDraw.replace("0 Sign\r\n", QByteArray("0 ") + Line + "\r\n"); }), Line);
+
+	QVERIFY(Check([](lcDecoratedPart& Changed) { Changed.Name = "a\r\n0 FILE b.dat"; }));
+	QVERIFY(Check([](lcDecoratedPart& Changed) { Changed.PictureName = "a.png\r\n0 FILE b.dat"; }));
+	QVERIFY(Check([](lcDecoratedPart& Changed) { Changed.PictureName = "other.png"; }));
+	QVERIFY(Check([](lcDecoratedPart& Changed) { Changed.Base = "3001.dat"; }));
+	QVERIFY(Check([](lcDecoratedPart& Changed) { Changed.LDraw += "1 16 0 0 0 1 0 0 0 1 0 0 0 1 3005.dat\r\n"; }));
+	QVERIFY(gApplication->mProject->AddDecoratedPart(Part.value(), false));
+}
+
 void lcDecorateTests::DecoratorParts_data()
 {
 	QTest::addColumn<QByteArray>("Part");
@@ -1043,6 +1135,13 @@ void lcDecorateTests::McpDecoratePartErrors_data()
 	QTest::newRow("name of a model") << QJsonObject{ { "name", "a.ldr" } } << "must end in .dat";
 	QTest::newRow("other model") << QJsonObject{ { "name", "drawn.dat" }, { "replace", true } } << "isn't a decorated part";
 	QTest::newRow("name with lines") << QJsonObject{ { "name", "a\nb.dat" } } << "Invalid model name";
+	QTest::newRow("name of a primitive") << QJsonObject{ { "name", "stud.dat" } } << "parts library";
+	QTest::newRow("long name") << QJsonObject{ { "name", QString(300, 'a') + ".dat" } } << "name";
+	QTest::newRow("empty title") << QJsonObject{ { "title", "" } } << "empty";
+	QTest::newRow("title of spaces") << QJsonObject{ { "title", "  " } } << "empty";
+	QTest::newRow("title that is a file") << QJsonObject{ { "title", "FILE evil.ldr" } } << "'FILE'";
+	QTest::newRow("title that is a picture") << QJsonObject{ { "title", "!DATA x.png" } } << "'!'";
+	QTest::newRow("title that is a base part") << QJsonObject{ { "title", "!LEOCAD PART BASE 3001.dat" } } << "'!'";
 	QTest::newRow("title with lines") << QJsonObject{ { "title", "a\n0 !DATA b" } } << "control characters";
 }
 
@@ -1080,6 +1179,29 @@ void lcDecorateTests::McpDecoratePartErrors()
 	MCP_ERROR(Window.Call("decorate_part", Arguments), Error);
 	QCOMPARE(gApplication->mProject->GetModels().size(), size_t(2));
 	QVERIFY(!gApplication->mProject->IsModified());
+}
+
+// A part with another text than the one that is made from the arguments isn't reported as the same one.
+void lcDecorateTests::McpDecoratePartTexts()
+{
+	lcMcpTestWindow Window;
+	QVERIFY(Window.Load("0 FILE main.ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3068b.dat\n"));
+
+	QJsonObject Arguments{ { "part", "3068b.dat" }, { "face", "top" }, { "name", "sign.dat" }, { "image_base64", QString::fromLatin1(lcSavePicture(lcMakeQuarters(16, 16), "PNG").toBase64()) } };
+	MCP_VERIFY(Window.Call("decorate_part", Arguments));
+	MCP_VERIFY(Window.Call("decorate_part", Arguments));
+
+	const QString LDraw = Window.GetLDraw({ { "model", "sign.dat" } });
+	QString Changed = LDraw;
+	Changed.replace("PART BASE 3068b.dat", "PART BASE 3005.dat");
+	QVERIFY(Changed != LDraw);
+	MCP_VERIFY(Window.Call("put_model", { { "name", "sign.dat" }, { "ldraw", Changed }, { "replace", true } }));
+	MCP_ERROR(Window.Call("decorate_part", Arguments), "already has a model");
+	QCOMPARE(Window.GetLDraw({ { "model", "sign.dat" } }), Changed);
+
+	Arguments["replace"] = true;
+	MCP_VERIFY(Window.Call("decorate_part", Arguments));
+	QCOMPARE(Window.GetLDraw({ { "model", "sign.dat" } }), LDraw);
 }
 
 // A client can only use pictures that are in the project, so its text can't make LeoCAD open a file.

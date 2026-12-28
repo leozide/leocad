@@ -731,8 +731,86 @@ void Project::RemoveEmbeddedData(const QString& FileName)
 	mDocumentBlocks.erase(std::remove_if(mDocumentBlocks.begin(), mDocumentBlocks.end(), [&Data](const DocumentBlock& Block) { return Block.Data && Block.Data == Data; }), mDocumentBlocks.end());
 }
 
+std::shared_ptr<const lcEmbeddedData> Project::MakeEmbeddedData(const QString& FileName, const QByteArray& Bytes)
+{
+	std::shared_ptr<lcEmbeddedData> Data = std::make_shared<lcEmbeddedData>();
+
+	Data->FileName = FileName;
+	Data->EncodedData = Bytes.toBase64();
+	Data->RawBlock = "0 !DATA " + FileName.toUtf8() + "\r\n";
+
+	for (int Position = 0; Position < Data->EncodedData.size(); Position += 80)
+		Data->RawBlock += "0 !: " + Data->EncodedData.mid(Position, 80) + "\r\n";
+
+	return Data;
+}
+
+bool Project::IsSameDrawnPart(const lcModel* First, const lcModel* Second)
+{
+	const auto GetLines = [](const lcModel* Model)
+	{
+		QStringList Lines;
+
+		for (const QString& Line : Model->GetFileLines())
+			Lines += Line.trimmed();
+
+		return Lines;
+	};
+
+	return First->GetBasePart() == Second->GetBasePart() && First->GetPieces().empty() && Second->GetPieces().empty() &&
+		First->GetProperties().mDescription == Second->GetProperties().mDescription && GetLines(First) == GetLines(Second);
+}
+
+// Reads the part like it will be read from the saved file, and only returns it if nothing in it is read as something else.
+lcResult<std::unique_ptr<Project>> Project::ReadDecoratedPart(const lcDecoratedPart& Part, const lcEmbeddedData& Picture)
+{
+	std::unique_ptr<Project> Result = std::make_unique<Project>(true);
+
+	Result->mModels.clear();
+	lcGetPiecesLibrary()->ReleaseProjectPieceData(Result.get());
+	Result->mBlockFiles = true;
+
+	const QByteArray Text = "0 FILE " + Part.Name.toUtf8() + "\r\n" + Part.LDraw;
+	const lcResult<void> LoadResult = Result->LoadLDrawDocument(Text + Picture.RawBlock, nullptr, false);
+	const lcModel* const Model = LoadResult && Result->mModels.size() == 1 ? Result->mModels.front().get() : nullptr;
+	const lcPieceData* const BasePart = Model ? Model->GetBasePart() : nullptr;
+	const std::vector<std::string> References = lcMeshLoader::GetTextureReferences(Text);
+	QStringList Lines, ExpectedLines;
+
+	if (Model)
+		for (const QString& Line : Model->GetFileLines())
+			Lines += Line.trimmed();
+
+	// The title, the name, the author and the original part are properties of the model.
+	const QList<QByteArray> TextLines = Part.LDraw.split('\n');
+
+	for (int LineIndex = 1; LineIndex < TextLines.size(); LineIndex++)
+	{
+		const QByteArray Line = TextLines[LineIndex].trimmed();
+
+		if (!Line.isEmpty() && !Line.startsWith("0 Name:") && !Line.startsWith("0 Author:") && !Line.startsWith("0 !LEOCAD PART BASE "))
+			ExpectedLines += QString::fromUtf8(Line);
+	}
+
+	const bool SameModel = Model && Model->GetFileName() == Part.Name && Model->GetProperties().mDescription == Part.Title && Model->GetPieces().empty() && Lines == ExpectedLines;
+	const bool SameBase = BasePart && QLatin1String(BasePart->mFileName) == Part.Base;
+	const bool SamePicture = Result->mEmbeddedData.size() == 1 && Result->mEmbeddedData.front()->Error.isEmpty() && Result->mEmbeddedData.front()->FileName == Part.PictureName &&
+		QByteArray::fromBase64(Result->mEmbeddedData.front()->EncodedData) == Part.Picture && References.size() == 1 && !QString::compare(QString::fromStdString(References.front()) + QLatin1String(".png"), Part.PictureName, Qt::CaseInsensitive);
+
+	if (!SameModel || !SameBase || !SamePicture)
+		return lcUnexpected(tr("The part '%1' can't be saved, because its text would be read as something else.").arg(Part.Name));
+
+	return Result;
+}
+
 lcResult<lcModel*> Project::AddDecoratedPart(const lcDecoratedPart& Part, bool Replace)
 {
+	const std::shared_ptr<const lcEmbeddedData> Data = MakeEmbeddedData(Part.PictureName, Part.Picture);
+	const lcResult<std::unique_ptr<Project>> NewPart = ReadDecoratedPart(Part, *Data);
+
+	if (!NewPart)
+		return lcUnexpected(NewPart.error());
+
 	const lcPieceData* const ExistingPieceData = FindPieceData(lcPiecesLibrary::NormalizePieceDataName(Part.Name.toLatin1().constData()));
 	lcModel* const Existing = ExistingPieceData && ExistingPieceData->IsModel() ? ExistingPieceData->GetModel() : nullptr;
 	std::set<QString> PreviousPictures;
@@ -741,8 +819,8 @@ lcResult<lcModel*> Project::AddDecoratedPart(const lcDecoratedPart& Part, bool R
 	{
 		PreviousPictures = GetUsedPictures(Existing);
 
-		// The name of the picture depends on everything that the part was made from.
-		if (Existing->GetBasePart() && PreviousPictures.count(NormalizeEmbeddedDataName(Part.PictureName)))
+		// The name of the picture depends on everything that the part was made from, but the text can be changed since then.
+		if (PreviousPictures.count(NormalizeEmbeddedDataName(Part.PictureName)) && IsSameDrawnPart(Existing, NewPart.value()->mModels.front().get()))
 			return Existing;
 
 		if (!Replace)
@@ -751,15 +829,6 @@ lcResult<lcModel*> Project::AddDecoratedPart(const lcDecoratedPart& Part, bool R
 		if (!Existing->GetBasePart())
 			return lcUnexpected(tr("'%1' can't be replaced, because it isn't a decorated part.").arg(Existing->GetFileName()));
 	}
-
-	std::shared_ptr<lcEmbeddedData> Data = std::make_shared<lcEmbeddedData>();
-
-	Data->FileName = Part.PictureName;
-	Data->EncodedData = Part.Picture.toBase64();
-	Data->RawBlock = "0 !DATA " + Part.PictureName.toUtf8() + "\r\n";
-
-	for (int Position = 0; Position < Data->EncodedData.size(); Position += 80)
-		Data->RawBlock += "0 !: " + Data->EncodedData.mid(Position, 80) + "\r\n";
 
 	const bool AddPicture = !FindEmbeddedData(Part.PictureName);
 

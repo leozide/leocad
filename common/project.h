@@ -261,6 +261,9 @@ private:
 	static bool SameEmbeddedData(const lcEmbeddedData& First, const lcEmbeddedData& Second);
 	std::set<QString> GetUsedPictures(const lcModel* Model) const;
 	void RemoveEmbeddedData(const QString& FileName);
+	static std::shared_ptr<const lcEmbeddedData> MakeEmbeddedData(const QString& FileName, const QByteArray& Bytes);
+	static lcResult<std::unique_ptr<Project>> ReadDecoratedPart(const lcDecoratedPart& Part, const lcEmbeddedData& Picture);
+	static bool IsSameDrawnPart(const lcModel* First, const lcModel* Second);
 	static QString NormalizeEmbeddedDataName(const QString& FileName);
 	lcResult<void> LoadLDrawDocument(const QByteArray& FileData, const Project* ReferenceProject, bool ReuseExistingModels);
 	lcResult<void> CheckNewModels(const std::vector<std::unique_ptr<lcModel>>& Models) const;

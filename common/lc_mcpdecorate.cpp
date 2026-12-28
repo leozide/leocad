@@ -151,6 +151,11 @@ lcMcpToolResult lcMcpCommands::DecoratePart(const QJsonObject& Arguments)
 	if (lcMcpHasControlCharacters(Decoration.Title))
 		return lcMcpToolResult::Error(QLatin1String("title can't contain control characters."));
 
+	// Without a title the part gets a default one, but not if there is something wrong with the title.
+	if (Arguments.contains(QLatin1String("title")))
+		if (const lcResult<void> Result = lcPartDecorator::CheckTitle(Decoration.Title); !Result)
+			return lcMcpToolResult::Error(QLatin1String("Invalid title: ") + Result.error());
+
 	int ColorIndex = -1;
 
 	if (!Color.isUndefined())

@@ -37,6 +37,7 @@ enum class lcDecorationFit
 // Limits for the parts of a project, so that it can be saved, sent and opened again.
 constexpr size_t LC_DECORATOR_MAX_PICTURES = 64;
 constexpr qint64 LC_DECORATOR_MAX_PICTURES_SIZE = 32 * 1024 * 1024;
+constexpr int LC_DECORATOR_MAX_TITLE_LENGTH = 200;
 
 struct lcDecoration
 {
@@ -98,6 +99,10 @@ public:
 	// Returns the size in pixels of the picture for a face.
 	static QSize GetPictureSize(const lcPartFace& Face);
 	static lcResult<QImage> ComposePicture(const lcPartFace& Face, const lcDecoration& Decoration);
+
+	// The title is a line of its own in the file, so it can't be anything that is read as a command.
+	static lcResult<void> CheckTitle(const QString& Title);
+	static lcResult<void> CheckName(const QString& Name);
 
 	lcResult<lcDecoratedPart> Create(const QString& FaceId, const lcDecoration& Decoration) const;
 

@@ -24,6 +24,9 @@ private slots:
 	void DecoratorHiddenFaces();
 	void DecoratorPictures();
 	void DecoratorErrors();
+	void DecoratorTitles_data();
+	void DecoratorTitles();
+	void DecoratorReadBack();
 	void DecoratorParts_data();
 	void DecoratorParts();
 	void DecoratorReplaceParts();
@@ -34,6 +37,7 @@ private slots:
 	void McpDecoratePart();
 	void McpDecoratePartErrors_data();
 	void McpDecoratePartErrors();
+	void McpDecoratePartTexts();
 	void McpPutModelTextures();
 	void McpDecoratedPartSnapshots_data();
 	void McpDecoratedPartSnapshots();

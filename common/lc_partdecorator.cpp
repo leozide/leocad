@@ -1,5 +1,6 @@
 #include "lc_global.h"
 #include "lc_partdecorator.h"
+#include "lc_application.h"
 #include "lc_file.h"
 #include "lc_library.h"
 #include "lc_piecedata.h"
@@ -898,6 +899,57 @@ void lcPartDecorator::WriteLines(QTextStream& Stream, const std::set<size_t>& Fa
 	}
 }
 
+static bool lcIsInvalidCharacter(QChar Character)
+{
+	const QChar::Category Category = Character.category();
+
+	return Category == QChar::Other_Control || Category == QChar::Separator_Line || Category == QChar::Separator_Paragraph;
+}
+
+lcResult<void> lcPartDecorator::CheckTitle(const QString& Title)
+{
+	const QString Text = Title.simplified();
+
+	if (Text.isEmpty())
+		return lcUnexpected(tr("The description of the part is empty."));
+
+	if (Text.size() > LC_DECORATOR_MAX_TITLE_LENGTH)
+		return lcUnexpected(tr("The description of the part can't have more than %1 characters.").arg(LC_DECORATOR_MAX_TITLE_LENGTH));
+
+	if (std::any_of(Text.begin(), Text.end(), lcIsInvalidCharacter))
+		return lcUnexpected(tr("The description of the part can't have control characters."));
+
+	if (Text.startsWith(QLatin1Char('!')) || Text.startsWith(QLatin1String("~Moved to"), Qt::CaseInsensitive))
+		return lcUnexpected(tr("The description of the part can't start with '%1', because that is a command in LDraw files.").arg(Text.startsWith(QLatin1Char('!')) ? QStringLiteral("!") : QStringLiteral("~Moved to")));
+
+	const QString Word = Text.section(QLatin1Char(' '), 0, 0);
+
+	// Some programs read these in any case, and the file would have other models or steps then.
+	static const QStringList Commands = { QStringLiteral("FILE"), QStringLiteral("NOFILE"), QStringLiteral("STEP"), QStringLiteral("ROTSTEP"), QStringLiteral("BFC"), QStringLiteral("NAME:"), QStringLiteral("AUTHOR:") };
+	// The other ones are also words that a description can start with.
+	static const QStringList UpperCaseCommands = { QStringLiteral("CLEAR"), QStringLiteral("PAUSE"), QStringLiteral("SAVE"), QStringLiteral("WRITE"), QStringLiteral("PRINT"), QStringLiteral("GHOST"), QStringLiteral("GROUP"), QStringLiteral("BACKGROUND"),
+		QStringLiteral("BUFEXCHG"), QStringLiteral("COLOR"), QStringLiteral("COLOUR"), QStringLiteral("MLCAD"), QStringLiteral("LPUB"), QStringLiteral("LSYNTH"), QStringLiteral("SYNTH"), QStringLiteral("PLIST"), QStringLiteral("LEOCAD") };
+
+	if (Commands.contains(Word, Qt::CaseInsensitive) || UpperCaseCommands.contains(Word))
+		return lcUnexpected(tr("The description of the part can't start with the word '%1', because that is a command in LDraw files.").arg(Word));
+
+	return lcResult<void>();
+}
+
+lcResult<void> lcPartDecorator::CheckName(const QString& Name)
+{
+	const auto IsInvalid = [](QChar Character) { return Character.unicode() > 255 || lcIsInvalidCharacter(Character); };
+
+	if (Name.trimmed() != Name || Name.length() >= LC_PIECE_NAME_LEN || !Name.endsWith(QLatin1String(".dat"), Qt::CaseInsensitive) || !lcPiecesLibrary::IsPlainFileName(Name) || std::any_of(Name.begin(), Name.end(), IsInvalid))
+		return lcUnexpected(tr("'%1' can't be the name of a part.").arg(Name));
+
+	// Files that use a primitive have its lines, and not a part.
+	if (lcGetPiecesLibrary()->FindPrimitive(Name.toLatin1().toUpper().constData()))
+		return lcUnexpected(tr("'%1' is the name of a file in the parts library.").arg(Name));
+
+	return lcResult<void>();
+}
+
 lcResult<lcDecoratedPart> lcPartDecorator::Create(const QString& FaceId, const lcDecoration& Decoration) const
 {
 	const auto Face = std::find_if(mFaces.Faces.begin(), mFaces.Faces.end(), [&FaceId](const lcPartFace& Current) { return Current.Id == FaceId; });
@@ -914,6 +966,25 @@ lcResult<lcDecoratedPart> lcPartDecorator::Create(const QString& FaceId, const l
 
 		return lcUnexpected(tr("Part '%1' has no face '%2', only: %3. Curved faces and faces with studs can't be decorated.").arg(mBase, FaceId, Ids.join(QLatin1String(", "))));
 	}
+
+	QString Title = Decoration.Title.simplified();
+
+	if (!Decoration.Title.isEmpty())
+	{
+		if (const lcResult<void> Result = CheckTitle(Title); !Result)
+			return lcUnexpected(Result.error());
+	}
+	else
+	{
+		Title = tr("%1 with Decoration").arg(mDescription).simplified();
+
+		if (!CheckTitle(Title))
+			Title = tr("Part %1 with Decoration").arg(mBase);
+	}
+
+	if (!Decoration.Name.isEmpty())
+		if (const lcResult<void> Result = CheckName(Decoration.Name); !Result)
+			return lcUnexpected(Result.error());
 
 	const lcResult<QImage> Picture = ComposePicture(*Face, Decoration);
 
@@ -932,10 +1003,7 @@ lcResult<lcDecoratedPart> lcPartDecorator::Create(const QString& FaceId, const l
 
 	Part.Base = mBase;
 	Part.Face = *Face;
-	Part.Title = Decoration.Title.simplified();
-
-	if (Part.Title.isEmpty())
-		Part.Title = tr("%1 with Decoration").arg(mDescription);
+	Part.Title = Title;
 
 	// The same picture on the same face is the same part.
 	QCryptographicHash Hash(QCryptographicHash::Sha256);

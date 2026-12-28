@@ -14,6 +14,7 @@ private slots:
 	void SnapshotShapeCache();
 	void CheckProblemsOfParts();
 	void CheckCanceled();
+	void CheckCanceledEarly();
 	void CheckerDelay();
 	void CheckerFindsParts();
 	void CheckerDropsOldResults();

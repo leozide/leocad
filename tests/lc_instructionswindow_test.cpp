@@ -6,6 +6,7 @@
 #include "lc_mcpruntime.h"
 #include "lc_profile.h"
 #include "piece.h"
+#include <random>
 
 static QByteArray lcWindowLine(int Color, int Height, const char* Part)
 {
@@ -1059,4 +1060,395 @@ void lcInstructionsWindowTests::InstructionsWindowScrollsToPage()
 
 	// Only the ones that can be seen are drawn.
 	QVERIFY(!Window.List->item(25)->data(Qt::UserRole).toBool());
+}
+
+// Writes down what is done to the models by the tools and by the window, so that it can be done again without the window.
+class lcWindowRecorder : public QObject
+{
+public:
+	explicit lcWindowRecorder(lcMcpTestWindow& Test)
+		: mTest(Test)
+	{
+		connect(gApplication->GetProjectNotifier(), &lcProjectNotifier::ModelChanged, this, &lcWindowRecorder::WindowChange);
+	}
+
+	// The arguments are made again for the replay, because the pieces have other ids then.
+	bool Call(const char* Name, const std::function<QJsonObject()>& GetArguments)
+	{
+		// This is a change of its own.
+		mTest.Window->FinishInstructionsChanges();
+
+		const QJsonObject Arguments = GetArguments();
+
+		mInTool = true;
+		const lcMcpToolResult Result = mTest.Call(Name, Arguments);
+		mInTool = false;
+		mLastResult = Result.Text;
+		UpdateRedo();
+
+		if (Result.Ok)
+			mActions.push_back([this, Name, GetArguments]() { return mTest.Call(Name, GetArguments()).Ok; });
+
+		return Result.Ok;
+	}
+
+	bool Replay()
+	{
+		mInTool = true;
+
+		return std::all_of(mActions.begin(), mActions.end(), [](const std::function<bool()>& Action) { return Action(); });
+	}
+
+	size_t GetWindowChanges() const
+	{
+		return mWindowChanges;
+	}
+
+	size_t GetActionCount() const
+	{
+		return mActions.size();
+	}
+
+	QString mLastResult;
+
+protected:
+	void UpdateRedo()
+	{
+		mRedo.clear();
+
+		for (const std::unique_ptr<lcModel>& Model : gApplication->mProject->GetModels())
+			mRedo[Model.get()] = { Model->GetCurrentHistoryRevision(), Model->GetNextRedoRevision() };
+	}
+
+	void WindowChange(const lcModel* Model)
+	{
+		if (mInTool)
+			return;
+
+		const QString Name = Model->GetFileName();
+		const auto [Revision, RedoRevision] = mRedo[Model];
+		const auto GetModel = [Name]() { return gApplication->mProject->GetModel(Name); };
+
+		if (Revision && Model->HasRedoRevision(Revision))
+			mActions.push_back([GetModel]() { GetModel()->UndoAction(); return true; });
+		else if (RedoRevision && Model->GetCurrentHistoryRevision() == RedoRevision)
+			mActions.push_back([GetModel]() { GetModel()->RedoAction(); return true; });
+		else
+			mActions.push_back([GetModel, Data = Model->GetInstructionsData()]() { GetModel()->SetInstructionsDataAction(Data, "Window"); return true; });
+
+		mWindowChanges++;
+		UpdateRedo();
+	}
+
+	lcMcpTestWindow& mTest;
+	bool mInTool = false;
+	std::map<const lcModel*, std::pair<quint64, quint64>> mRedo;
+	std::vector<std::function<bool()>> mActions;
+	size_t mWindowChanges = 0;
+};
+
+// Uses the window and the tools in a random order. LEOCAD_TEST_WINDOW_STEPS has the number of steps, and LEOCAD_TEST_WINDOW_SEED the first number for the order.
+void lcInstructionsWindowTests::InstructionsWindowStress()
+{
+	const bool Pictures = qEnvironmentVariableIsSet("LEOCAD_TEST_NATIVE_INTERFACE");
+	std::unique_ptr<lcRenderTestScope> Scope = Pictures ? std::make_unique<lcRenderTestScope>() : nullptr;
+	QVERIFY(!Scope || Scope->Valid);
+
+	const int StepCount = qEnvironmentVariableIsSet("LEOCAD_TEST_WINDOW_STEPS") ? qEnvironmentVariableIntValue("LEOCAD_TEST_WINDOW_STEPS") : 300;
+	const uint32_t Seed = qEnvironmentVariableIsSet("LEOCAD_TEST_WINDOW_SEED") ? qEnvironmentVariableIntValue("LEOCAD_TEST_WINDOW_SEED") : 1;
+	std::mt19937 Generator(Seed);
+	const auto Random = [&Generator](int Count) { return static_cast<int>(Generator() % static_cast<uint32_t>(Count)); };
+
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load(gWindowModel));
+
+	const QString Original = Test.FilePath("original.mpd");
+	QVERIFY(QFile::copy(Test.FilePath("model.mpd"), Original));
+
+	std::unique_ptr<lcWindowRecorder> Recorder = std::make_unique<lcWindowRecorder>(Test);
+	std::map<QString, int> Accepted, Refused;
+	QPointer<lcInstructionsDialog> Dialog = lcOpenInstructionsWindow(Test);
+	int Exports = 0, Checks = 0;
+
+	const auto GetIds = [&Test](const QString& Model, const std::vector<int>& Indices)
+	{
+		const QJsonArray Pieces = Test.GetPieces({ { "model", Model } });
+		QJsonArray Ids;
+
+		for (const int Index : Indices)
+			if (!Pieces.isEmpty())
+				Ids.append(Pieces[Index % Pieces.size()].toObject()["id"]);
+
+		return Ids;
+	};
+	const auto CallTool = [&](const char* Name, const std::function<QJsonObject()>& GetArguments)
+	{
+		(Recorder->Call(Name, GetArguments) ? Accepted : Refused)[Name]++;
+	};
+	const auto CallWith = [&](const char* Name, const QJsonObject& Arguments)
+	{
+		CallTool(Name, [Arguments]() { return Arguments; });
+	};
+	// Cancels an export after some pages, or lets it finish.
+	const auto Export = [&](bool Cancel)
+	{
+		QTimer Timer;
+		Timer.setInterval(1);
+		connect(&Timer, &QTimer::timeout, this, [&]()
+		{
+			QWidget* const Modal = QApplication::activeModalWidget();
+
+			if (QFileDialog* const FileDialog = qobject_cast<QFileDialog*>(Modal))
+			{
+				FileDialog->setOption(QFileDialog::DontConfirmOverwrite);
+				FileDialog->selectFile(Test.FilePath("export.pdf"));
+				QMetaObject::invokeMethod(FileDialog, "accept", Qt::QueuedConnection);
+			}
+			else if (QProgressDialog* const Progress = qobject_cast<QProgressDialog*>(Modal))
+			{
+				if (Test.Call("insert_step").Ok)
+					QFAIL("A tool changed the model during an export");
+
+				if (Cancel)
+					Progress->cancel();
+			}
+			else if (QDialog* const Other = qobject_cast<QDialog*>(Modal))
+				Other->accept();
+		});
+
+		Timer.start();
+		QMetaObject::invokeMethod(Dialog.data(), "ExportPdf");
+		Exports++;
+	};
+
+	const bool NativeDialogs = QCoreApplication::testAttribute(Qt::AA_DontUseNativeDialogs);
+	QCoreApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
+	const auto Restore = qScopeGuard([NativeDialogs]() { QCoreApplication::setAttribute(Qt::AA_DontUseNativeDialogs, NativeDialogs); });
+
+	for (int StepIndex = 0; StepIndex < StepCount; StepIndex++)
+	{
+		const QString Model = Random(2) ? "main.ldr" : "wall.ldr";
+		const int Step = Random(6) + 1;
+
+		if (!Dialog)
+			Dialog = lcOpenInstructionsWindow(Test);
+
+		const lcWindowTest Window(Dialog);
+		const auto Click = [&Window](const char* Name)
+		{
+			if (QCheckBox* const Check = Window.Find<QCheckBox>(Name); Check->isEnabled())
+				Check->click();
+		};
+
+		switch (Random(27))
+		{
+		case 0:
+		case 1:
+		case 2:
+			CallTool("edit_model", [Model, Op = lcWindowAddOp(Random(30), Step)]() { return QJsonObject{ { "model", Model }, { "ops", lcWindowOps(Op) } }; });
+			break;
+
+		case 3:
+			CallTool("edit_model", [&GetIds, Model, Index = Random(100)]() { return QJsonObject{ { "model", Model }, { "ops", lcWindowOps({ { "op", "remove" }, { "pieces", GetIds(Model, { Index }) } }) } }; });
+			break;
+
+		case 4:
+			CallTool("edit_model", [&GetIds, Model, Step, Index = Random(100)]() { return QJsonObject{ { "model", Model }, { "ops", lcWindowOps({ { "op", "set" }, { "pieces", GetIds(Model, { Index }) }, { "step", Step }, { "color", Step } }) } }; });
+			break;
+
+		case 5:
+			CallWith("insert_step", { { "model", Model }, { "step", Step } });
+			break;
+
+		case 6:
+			CallWith("remove_step", { { "model", Model }, { "step", Step } });
+			break;
+
+		case 7:
+			CallWith("edit_instructions", { { "ops", lcWindowOps(lcWindowViewOp(qPrintable(Model), Step, Random(80))) } });
+			break;
+
+		case 8:
+			CallWith("edit_instructions", { { "ops", lcWindowOps({ { "op", "callout" }, { "model", "main.ldr" }, { "submodel", "wall.ldr" }, { "callout", Random(2) == 1 } }) } });
+			break;
+
+		case 9:
+			CallWith("suggest_steps", { { "model", Model }, { "apply", true } });
+			break;
+
+		case 10:
+			CallWith("put_model", { { "name", "wall.ldr" }, { "replace", true }, { "ldraw", QString(lcWindowLine(Random(15), 0, "3003.dat") + "0 STEP\n" + lcWindowLine(1, 1, "3003.dat")) } });
+			break;
+
+		case 11:
+			CallWith("set_active_model", { { "model", Model } });
+			break;
+
+		case 12:
+			CallWith(Random(3) ? "undo" : "redo", { { "model", Model } });
+			break;
+
+		case 13:
+			if (Random(4) == 0)
+				CallWith("new_project", { { "discard_changes", true } });
+			else
+				CallWith("open_project", { { "path", Original }, { "discard_changes", true } });
+			break;
+
+		case 14:
+		case 15:
+			if (Window.List->count())
+				Window.List->setCurrentRow(Random(Window.List->count()));
+			break;
+
+		case 16:
+			Window.Zoom();
+			break;
+
+		case 17:
+			// With the mouse if there is a page, also with a change in the middle.
+			if (!Window.View->GetImage().isNull())
+			{
+				const QPoint Center = Window.View->rect().center();
+
+				QTest::mousePress(Window.View, Qt::LeftButton, Qt::NoModifier, Center);
+				lcDragMouse(Window.View, Center + QPoint(30, 5));
+
+				if (Random(2))
+					CallTool("edit_model", [Model, Op = lcWindowAddOp(Random(30), Step)]() { return QJsonObject{ { "model", Model }, { "ops", lcWindowOps(Op) } }; });
+
+				if (Random(2))
+					QTest::qWait(Random(200));
+
+				lcDragMouse(Window.View, Center + QPoint(50 + Random(20), 20));
+				QTest::mouseRelease(Window.View, Qt::LeftButton, Qt::NoModifier, Center + QPoint(50 + Random(20), 20));
+			}
+			break;
+
+		case 18:
+			Click(Random(2) ? "PageBreak" : "Hidden");
+			break;
+
+		case 19:
+			for (QCheckBox* Check : Dialog->findChildren<QCheckBox*>())
+			{
+				if (!Check->property("SubModel").isNull() && Check->isVisibleTo(Dialog) && Check->isEnabled())
+				{
+					Check->click();
+					break;
+				}
+			}
+			break;
+
+		case 20:
+			if (Window.Find<QDoubleSpinBox>("Latitude")->isEnabled())
+			{
+				Window.Type("Latitude", qPrintable(QString::number(Random(80))));
+
+				if (Random(2))
+					CallWith("insert_step", { { "model", Model }, { "step", Step } });
+
+				QTest::keyClick(Window.Find<QDoubleSpinBox>("Latitude"), Qt::Key_Return);
+			}
+			break;
+
+		case 21:
+			Window.Find<QSpinBox>("Rows")->setValue(Random(2) + 1);
+			break;
+
+		case 22:
+			Window.Trigger("Undo");
+			break;
+
+		case 23:
+			Window.Trigger("Redo");
+			break;
+
+		case 24:
+			if (Random(2))
+			{
+				Dialog->close();
+				QTRY_VERIFY(!Dialog);
+			}
+			else
+				Window.FindAction("Move Items")->trigger();
+			break;
+
+		case 25:
+			Window.FindAction("Follow Changes")->trigger();
+			break;
+
+		case 26:
+			if (Pictures && Window.List->count() && Random(3) == 0)
+				Export(Random(2));
+			break;
+		}
+
+		if (Random(3) == 0)
+			QTest::qWait(Random(20));
+
+		if (Random(10) || !Dialog)
+			continue;
+
+		// After a quiet moment the window shows the same as a new one.
+		Test.Window->FinishInstructionsChanges();
+
+		const lcInstructions Instructions(gApplication->mProject);
+		const QByteArray Message = QString("Seed %1, step %2: %3 pages").arg(Seed).arg(StepIndex).arg(Instructions.GetPages().size()).toUtf8();
+
+		const auto IsStepShown = [&]()
+		{
+			if (Window.List->count() != static_cast<int>(Instructions.GetPages().size()))
+				return false;
+
+			const QString Label = Window.GetStep();
+
+			if (!Window.List->count())
+				return Label == "No step";
+
+			const std::vector<lcInstructionsStep>& Steps = Instructions.GetPages()[Window.List->currentRow()].Steps;
+
+			return Steps.empty() ? Label == "No step" : std::any_of(Steps.begin(), Steps.end(), [&Label](const lcInstructionsStep& PageStep)
+			{
+				return Label == QString("Step %1 of %2").arg(PageStep.Step).arg(PageStep.Model->GetFileName());
+			});
+		};
+
+		QTRY_VERIFY2_WITH_TIMEOUT(IsStepShown(), Message, 10000);
+
+		if (Pictures)
+			QTRY_VERIFY2_WITH_TIMEOUT(lcIsPageCurrent(Window), Message, 10000);
+
+		Checks++;
+	}
+
+	if (Dialog)
+		Dialog->close();
+
+	QTRY_VERIFY(!Dialog);
+
+	const auto Save = [&Test](const char* Name)
+	{
+		const QString FileName = Test.FilePath(Name);
+		QFile File(FileName);
+
+		return Test.Call("save_project", { { "path", FileName }, { "overwrite", true } }).Ok && File.open(QIODevice::ReadOnly) ? File.readAll() : QByteArray();
+	};
+
+	const QByteArray Saved = Save("window.mpd");
+	QVERIFY(!Saved.isEmpty());
+	MCP_VERIFY(Test.Call("open_project", { { "path", Original }, { "discard_changes", true } }));
+	QVERIFY(Recorder->Replay());
+	const QByteArray Replayed = Save("window.mpd");
+	QCOMPARE(QString(Replayed), QString(Saved));
+
+	QStringList Counts;
+
+	for (const auto& [Name, Count] : Accepted)
+		Counts.append(QString("%1 %2 (%3 refused)").arg(Name).arg(Count).arg(Refused[Name]));
+
+	qInfo("%d steps, %d checks, %d changes in the window, %d exports, %s", StepCount, Checks, static_cast<int>(Recorder->GetWindowChanges()), Exports, qPrintable(Counts.join(", ")));
+
+	QVERIFY(Recorder->GetWindowChanges() > 0);
+	QVERIFY(Checks > 0);
 }

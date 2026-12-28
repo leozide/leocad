@@ -413,7 +413,7 @@ the numbers of LDraw files, not the ones in the Properties panel of LeoCAD.
 Colors are LDraw codes (`4`), names (`"Red"`) or RGB values (`"#FF8000"`). RGB values
 are direct colors. This version of LeoCAD saves them in the usual LDraw form,
 `0x2FF8000`, also in files that you change without a client. **Releases of LeoCAD up to
-26.09, which don't have the MCP server, can't read this form in the lines of pieces.**
+26.12, which don't have the MCP server, can't read this form in the lines of pieces.**
 They show these pieces in a default color.
 
 ## Unsaved changes

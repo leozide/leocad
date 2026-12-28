@@ -33,7 +33,7 @@ The steps of a model are saved as LDraw lines, so that other programs can read t
 
 - `0 STEP` ends a step. Many programs also write it after the last piece. LeoCAD keeps empty steps at the end of a file, but if the model gets fewer steps it only keeps one of them.
 - `0 ROTSTEP ...` ends a step, too. Other programs write it instead of `0 STEP` if the step is shown from another side. Directly after a `0 STEP`, or before the first piece, it only has the
-  rotation and doesn't end another step. **LeoCAD doesn't use the rotation**, but keeps the line. Versions up to 26.09 don't read it as the end of a step, so files with this line have more steps now.
+  rotation and doesn't end another step. **LeoCAD doesn't use the rotation**, but keeps the line. Versions up to 26.12 don't read it as the end of a step, so files with this line have more steps now.
 
 When the steps change, a rotation follows the pieces of the step that it ended in the file:
 
@@ -48,7 +48,7 @@ If a rotation is removed, the status bar of the window says so. So do the *Sugge
 ## Instruction data in files
 
 How the building instructions show a model is saved in lines that begin with `0 !LEOCAD INSTRUCTIONS`. Other programs ignore them, and a model without such data is saved as before. The *Instructions* window,
-*File > Print...* and the tools for AI assistants use these lines, and the window and the tools change them, see [instructions.md](instructions.md). Versions up to 26.09 drop the lines when they save a file.
+*File > Print...* and the tools for AI assistants use these lines, and the window and the tools change them, see [instructions.md](instructions.md). Versions up to 26.12 drop the lines when they save a file.
 
 ```
 0 !LEOCAD INSTRUCTIONS PAGE SIZE 210 297 MARGINS 12.7 12.7 12.7 12.7 ROWS 1 COLUMNS 1 DIRECTION HORIZONTAL

@@ -65,7 +65,7 @@ you hold Shift. Press Escape while dragging to cancel. *Reset Item* makes the pl
 
 ## Printing
 
-*File > Print...*, the print preview and *Print...* in the instructions window print the same pages as in the PDF file. **This is different from versions up to 26.09**, which printed something else than the
+*File > Print...*, the print preview and *Print...* in the instructions window print the same pages as in the PDF file. **This is different from versions up to 26.12**, which printed something else than the
 instructions window showed:
 
 - All steps, submodels, parts lists and the list of all parts are printed. Before, only the first step of each page was printed, without its parts.
@@ -95,7 +95,7 @@ The settings are lines that begin with `0 !LEOCAD INSTRUCTIONS`, see [building-s
 - The same goes for lines that make no sense, for example a place with a width of 99, a name that is too long, or a place for a callout that the step doesn't have.
 - If a model gets fewer steps, the data of the others is kept as long as the project is open, so that undo brings it back. It isn't saved, and if new steps are added at the end instead, they get it.
 - Lines with words that this version doesn't know are kept and saved again, up to 1000 for each model. So a file of a later version keeps them if it's edited with this one. There are two exceptions: words that it doesn't
-  know inside of a `PAGE`, `SHOW` or `VIEW` line are not kept, and [suggested steps](building-steps.md#suggested-steps) remove the lines for steps that the model no longer has, and say so before. Versions up to 26.09 drop all of the lines.
+  know inside of a `PAGE`, `SHOW` or `VIEW` line are not kept, and [suggested steps](building-steps.md#suggested-steps) remove the lines for steps that the model no longer has, and say so before. Versions up to 26.12 drop all of the lines.
 - A mirrored copy of a submodel has the same data, and its views are mirrored too.
 
 `STEP 4 CALLOUT window.ldr` shows this submodel as a callout in step 4. The name changes with the one of the submodel. If the submodel is deleted in the window, the line is removed too, with a message. Versions that don't know this line keep it.

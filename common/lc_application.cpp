@@ -341,6 +341,8 @@ void lcApplication::SetProject(Project* Project)
 {
 	SaveTabLayout();
 
+	emit mProjectNotifier.ProjectClosing();
+
 	if (gMainWindow)
 	{
 		gMainWindow->CloseFileChangedQuestion();
@@ -368,6 +370,8 @@ void lcApplication::SetProject(Project* Project)
 		if (gMainWindow)
 			gMainWindow->RestoreTabLayout(TabLayout);
 	}
+
+	emit mProjectNotifier.ProjectOpened(mProject);
 }
 
 void lcApplication::SetClipboard(const QByteArray& Clipboard)
@@ -1307,6 +1311,8 @@ void lcApplication::ShowPreferencesDialog()
 		lcGetPiecesLibrary()->UpdateStudStyleAndColors(Options.StudStyle, Options.Preferences.mStudCylinderColorEnabled);
 	else if (ColorConfigChanged || EdgeColorSettingsChanged)
 		lcGetPiecesLibrary()->LoadColors();
+
+	emit mProjectNotifier.AppearanceChanged();
 
 	gMainWindow->SetShadingMode(Options.Preferences.mShadingMode);
 	lcView::UpdateAllViews();

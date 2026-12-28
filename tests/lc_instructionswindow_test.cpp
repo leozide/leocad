@@ -3,6 +3,7 @@
 #include "lc_rendertestproject.h"
 #include "lc_instructions.h"
 #include "lc_instructionsdialog.h"
+#include "piece.h"
 
 static QByteArray lcWindowLine(int Color, int Height, const char* Part)
 {
@@ -169,4 +170,137 @@ void lcInstructionsWindowTests::InstructionsWindowUndoPosition()
 	QVERIFY(Window.Trigger("Redo"));
 	QCOMPARE(Window.List->currentRow(), 2);
 	QCOMPARE(Window.GetStep(), QString("Step 2 of main.ldr"));
+}
+
+// Writes down the signals for a project that others get.
+class lcSignalRecorder : public QObject
+{
+public:
+	lcSignalRecorder()
+	{
+		lcProjectNotifier* const Notifier = gApplication->GetProjectNotifier();
+
+		connect(Notifier, &lcProjectNotifier::ModelChanged, this, [this](const lcModel* Model, lcModelChange Change)
+		{
+			mSignals.append(QLatin1String(Change == lcModelChange::Pieces ? "pieces " : "properties ") + Model->GetFileName());
+		});
+		connect(Notifier, &lcProjectNotifier::ModelsChanged, this, [this](const Project* CurrentProject)
+		{
+			mSignals.append(QString("models %1").arg(CurrentProject == gApplication->mProject ? static_cast<int>(CurrentProject->GetModels().size()) : -1));
+		});
+		connect(Notifier, &lcProjectNotifier::ProjectClosing, this, [this]() { mSignals.append("closing"); });
+		connect(Notifier, &lcProjectNotifier::ProjectOpened, this, [this](const Project* NewProject)
+		{
+			mSignals.append(NewProject == gApplication->mProject ? "opened" : "wrong project");
+		});
+	}
+
+	QString Take()
+	{
+		const QString Signals = mSignals.join(", ");
+		mSignals.clear();
+
+		return Signals;
+	}
+
+protected:
+	QStringList mSignals;
+};
+
+static QJsonArray lcWindowOps(const QJsonObject& Op)
+{
+	return QJsonArray{ Op };
+}
+
+static QJsonObject lcWindowAddOp(int Height, int Step)
+{
+	return QJsonObject{ { "op", "add" }, { "part", "3001.dat" }, { "color", 4 }, { "position", QJsonArray{ 0, Height * -24, 0 } }, { "step", Step } };
+}
+
+static QJsonObject lcWindowViewOp(const char* Model, int Step, double Latitude)
+{
+	return QJsonObject{ { "op", "step" }, { "model", Model }, { "step", Step }, { "view", QJsonObject{ { "latitude", Latitude } } } };
+}
+
+// Each change of a model is one signal, when it's done.
+void lcInstructionsWindowTests::ProjectChangeSignals()
+{
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load(gWindowModel));
+
+	lcSignalRecorder Recorder;
+	lcModel* const Main = Test.GetModel();
+
+	MCP_VERIFY(Test.Edit(lcWindowOps(lcWindowAddOp(5, 4))));
+	QCOMPARE(Recorder.Take(), QString("pieces main.ldr"));
+	MCP_VERIFY(Test.Call("edit_instructions", { { "ops", lcWindowOps(lcWindowViewOp("wall.ldr", 1, 10.0)) } }));
+	QCOMPARE(Recorder.Take(), QString("properties wall.ldr"));
+	MCP_VERIFY(Test.Call("undo", { { "model", "wall.ldr" } }));
+	QCOMPARE(Recorder.Take(), QString("properties wall.ldr"));
+	MCP_VERIFY(Test.Call("undo"));
+	QCOMPARE(Recorder.Take(), QString("pieces main.ldr"));
+	MCP_VERIFY(Test.Call("redo"));
+	QCOMPARE(Recorder.Take(), QString("pieces main.ldr"));
+	MCP_VERIFY(Test.Call("insert_step", { { "step", 2 } }));
+	QCOMPARE(Recorder.Take(), QString("pieces main.ldr"));
+
+	// The model already has the new state.
+	size_t Count = 0;
+	bool CanUndo = false;
+
+	connect(gApplication->GetProjectNotifier(), &lcProjectNotifier::ModelChanged, &Recorder, [&](const lcModel* Model)
+	{
+		Count = Model->GetPieces().size();
+		CanUndo = Model->CanUndo();
+	});
+	Main->UndoAction();
+	Main->UndoAction();
+	QCOMPARE(Count, size_t(3));
+	QVERIFY(!CanUndo);
+	Recorder.Take();
+
+	// What isn't on the pages.
+	MCP_VERIFY(Test.Call("select", { { "pieces", QJsonArray{ Test.GetIds()[1] } } }));
+	MCP_VERIFY(Test.Call("set_step", { { "step", 1 } }));
+	MCP_VERIFY(Test.Call("get_instructions"));
+	QCOMPARE(Recorder.Take(), QString());
+
+	// Only once for all of the moves of the mouse.
+	lcView* const View = Test.Window->GetActiveView();
+
+	Main->SetCurrentStep(4);
+	Main->BeginMouseTool(lcTool::Move, View);
+	Main->UpdateMoveTool(lcVector3(20.0f, 0.0f, 0.0f), false, false, false);
+	Main->UpdateMoveTool(lcVector3(40.0f, 0.0f, 0.0f), false, false, false);
+	QCOMPARE(Recorder.Take(), QString());
+	Main->EndMouseTool(lcTool::Move, View, true);
+	QCOMPARE(Recorder.Take(), QString("pieces main.ldr"));
+
+	Main->HideSelectedPieces();
+	QCOMPARE(Recorder.Take(), QString("pieces main.ldr"));
+}
+
+void lcInstructionsWindowTests::ProjectChangeSignalsOfModels()
+{
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load(gWindowModel));
+
+	lcSignalRecorder Recorder;
+
+	MCP_VERIFY(Test.Call("add_model", { { "name", "new.ldr" } }));
+	QCOMPARE(Recorder.Take(), QString("models 3"));
+	MCP_VERIFY(Test.Call("put_model", { { "name", "wall.ldr" }, { "replace", true }, { "ldraw", QString(lcWindowLine(1, 0, "3003.dat")) } }));
+	QCOMPARE(Recorder.Take(), QString("models 3"));
+	MCP_VERIFY(Test.Call("put_model", { { "name", "other.ldr" }, { "ldraw", QString(lcWindowLine(1, 0, "3003.dat")) } }));
+	QCOMPARE(Recorder.Take(), QString("models 4"));
+	MCP_VERIFY(Test.Call("set_active_model", { { "model", "main.ldr" } }));
+	QCOMPARE(Recorder.Take(), QString());
+
+	std::unique_ptr<Project> Source = std::make_unique<Project>();
+	QVERIFY(gApplication->mProject->Merge({ Source.get() }));
+	Source.reset();
+	QCOMPARE(Recorder.Take(), QString("models 5"));
+
+	MCP_VERIFY(Test.Call("new_project", { { "discard_changes", true } }));
+	QCOMPARE(Recorder.Take(), QString("closing, opened"));
 }

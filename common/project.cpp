@@ -445,6 +445,12 @@ lcModel* Project::CreateNewModel(bool ShowModel)
 	return AddModel(Name, ShowModel);
 }
 
+void Project::NotifyModelsChanged() const
+{
+	if (!mIsPreview)
+		emit gApplication->GetProjectNotifier()->ModelsChanged(this);
+}
+
 lcModel* Project::CreateModel(const QString& Name)
 {
 	mModified = true;
@@ -452,6 +458,7 @@ lcModel* Project::CreateModel(const QString& Name)
 	Model->CreatePieceData(this);
 	Model->SetSaved();
 	mModels.emplace_back(Model);
+	NotifyModelsChanged();
 
 	return Model;
 }
@@ -878,6 +885,7 @@ lcResult<std::vector<lcModel*>> Project::SetModelsLDraw(std::vector<std::pair<QS
 		Model->QueueMeshBuild();
 
 	mModified = true;
+	NotifyModelsChanged();
 
 	return Results;
 }
@@ -1039,6 +1047,7 @@ void Project::ShowModelListDialog()
 
 		if (!lcGetPiecesLibrary()->RenameModelPieceData(Model->GetPieceData(), Entry.Name.toLatin1().constData()))
 		{
+			NotifyModelsChanged(); // Some of them can already have their new names.
 			QMessageBox::information(gMainWindow, tr("Submodels"), tr("A piece named '%1' already exists in this model.").arg(Entry.Name));
 			return;
 		}
@@ -1119,6 +1128,7 @@ void Project::ShowModelListDialog()
 		RemovedCallouts += Model->RenameCallouts(RemovedModels);
 
 	mModels = std::move(NewModels);
+	NotifyModelsChanged();
 
 	gMainWindow->UpdateTitle();
 
@@ -2347,7 +2357,10 @@ lcResult<void> Project::MergeInternal(const std::vector<Project*>& Sources, cons
 	}
 
 	if (!Sources.empty())
+	{
 		mModified = true;
+		NotifyModelsChanged();
+	}
 
 	return lcResult<void>();
 }
@@ -2789,6 +2802,7 @@ lcResult<lcModel*> Project::ImportClipboard(const QByteArray& FileData)
 	const auto Entry = std::find_if(mModels.begin(), mModels.end(), [Root](const std::unique_ptr<lcModel>& Model) { return Model.get() == Root; });
 	std::unique_ptr<lcModel> Wrapper = std::move(*Entry);
 	mModels.erase(Entry);
+	NotifyModelsChanged();
 
 	return Wrapper.release();
 }

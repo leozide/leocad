@@ -381,6 +381,7 @@ HEADERS += \
 	common/lc_instructionsdialog.h \
 	common/lc_instructionsrenderer.h \
 	common/lc_instructionslayout.h \
+	common/lc_projectnotifier.h \
 	common/lc_keyframewidget.h \
 	common/lc_ladderwidget.h \
 	common/lc_library.h \

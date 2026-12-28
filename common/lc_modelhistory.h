@@ -139,6 +139,12 @@ public:
 	void RenamePieces(const std::vector<lcModelPieceRename>& Renames, const lcPieceData* ModelPieceData) override;
 	void RenameCallouts(const std::vector<lcInstructionsRename>& Renames) override;
 
+	// Returns true if it changes something about the pieces. Only valid after SaveEndState().
+	bool HasPieces() const
+	{
+		return !mStartState.Pieces.IsEmpty() || !mEndState.Pieces.IsEmpty();
+	}
+
 	// Returns true if the model is the same as at the start. Only valid before SaveEndState().
 	bool IsStartState(const lcModel* Model) const;
 

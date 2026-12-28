@@ -2313,6 +2313,33 @@ void lcModel::SetModelProperties(const lcModelProperties& ModelProperties)
 		mHistorySequence.emplace_back(std::move(ModelHistoryProperties));
 }
 
+// Returns what others need to know about a change, or nothing if it's only the selection.
+std::optional<lcModelChange> lcModel::GetHistoryChange(const std::vector<std::unique_ptr<lcModelHistory>>& HistorySequence)
+{
+	std::optional<lcModelChange> Change;
+
+	for (const std::unique_ptr<lcModelHistory>& ModelHistory : HistorySequence)
+	{
+		if (dynamic_cast<const lcModelHistorySelect*>(ModelHistory.get()))
+			continue;
+
+		const lcModelHistoryEdit* const ModelHistoryEdit = dynamic_cast<const lcModelHistoryEdit*>(ModelHistory.get());
+
+		if (ModelHistoryEdit && ModelHistoryEdit->HasPieces())
+			return lcModelChange::Pieces;
+
+		Change = lcModelChange::Properties;
+	}
+
+	return Change;
+}
+
+void lcModel::NotifyChange(const std::optional<lcModelChange>& Change) const
+{
+	if (Change)
+		emit gApplication->GetProjectNotifier()->ModelChanged(this, *Change);
+}
+
 void lcModel::RunHistorySequence(const std::vector<std::unique_ptr<lcModelHistory>>& HistorySequence, bool Apply)
 {
 	bool SelectionChanged = false;
@@ -2384,6 +2411,7 @@ void lcModel::EndHistorySequence(const QString& Description)
 		return;
 	}
 
+	const std::optional<lcModelChange> Change = GetHistoryChange(mHistorySequence);
 	bool EditChanged = false;
 
 	for (const std::unique_ptr<lcModelHistory>& ModelHistory : mHistorySequence)
@@ -2441,6 +2469,8 @@ void lcModel::EndHistorySequence(const QString& Description)
 	UpdateAllViews();
 	if (EditChanged)
 		RefreshPreview();
+
+	NotifyChange(Change);
 }
 
 void lcModel::DiscardHistorySequence()
@@ -2450,9 +2480,12 @@ void lcModel::DiscardHistorySequence()
 
 void lcModel::RevertHistorySequence()
 {
+	const std::optional<lcModelChange> Change = GetHistoryChange(mHistorySequence);
+
 	RunHistorySequence(mHistorySequence, false);
 
 	mHistorySequence.clear();
+	NotifyChange(Change);
 }
 
 bool lcModel::IsModified() const
@@ -6131,6 +6164,8 @@ QStringList lcModel::UndoAction()
 	gMainWindow->UpdateModified(mProject ? mProject->IsModified() : IsModified());
 	gMainWindow->UpdateUndoRedo(!mUndoHistory.empty() ? mUndoHistory.front()->Description : nullptr, !mRedoHistory.empty() ? mRedoHistory.front()->Description : nullptr);
 
+	NotifyChange(GetHistoryChange(mRedoHistory.front()->HistorySequence));
+
 	return mUnrestoredSubmodels;
 }
 
@@ -6149,6 +6184,8 @@ QStringList lcModel::RedoAction()
 
 	gMainWindow->UpdateModified(mProject ? mProject->IsModified() : IsModified());
 	gMainWindow->UpdateUndoRedo(!mUndoHistory.empty() ? mUndoHistory.front()->Description : nullptr, !mRedoHistory.empty() ? mRedoHistory.front()->Description : nullptr);
+
+	NotifyChange(GetHistoryChange(mUndoHistory.front()->HistorySequence));
 
 	return mUnrestoredSubmodels;
 }

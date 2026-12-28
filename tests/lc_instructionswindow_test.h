@@ -10,4 +10,6 @@ class lcInstructionsWindowTests : public lcMcpBusyTests
 private slots:
 	void InstructionsWindowUndoOrder();
 	void InstructionsWindowUndoPosition();
+	void ProjectChangeSignals();
+	void ProjectChangeSignalsOfModels();
 };

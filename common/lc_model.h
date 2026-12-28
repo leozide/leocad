@@ -63,6 +63,7 @@ class lcModelHistory;
 class lcModelHistorySelect;
 class lcModelHistoryEdit;
 class lcModelHistoryProperties;
+enum class lcModelChange;
 enum class lcModelHistoryEditMerge;
 
 #define LC_SEL_NO_PIECES                0x0001 // No pieces in model
@@ -705,6 +706,8 @@ protected:
 	void ShowRemovedStepRotations() const;
 	void SetModelProperties(const lcModelProperties& ModelProperties);
 
+	void NotifyChange(const std::optional<lcModelChange>& Change) const;
+	static std::optional<lcModelChange> GetHistoryChange(const std::vector<std::unique_ptr<lcModelHistory>>& HistorySequence);
 	void RunHistorySequence(const std::vector<std::unique_ptr<lcModelHistory>>& HistorySequence, bool Apply);
 	void BeginHistorySequence();
 	void EndHistorySequence(const QString& Description);

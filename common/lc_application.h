@@ -1,6 +1,7 @@
 #pragma once
 
 #include "lc_math.h"
+#include "lc_projectnotifier.h"
 #include "lc_result.h"
 
 class Project;
@@ -189,6 +190,11 @@ public:
 		return mMcpProtocol.get();
 	}
 
+	lcProjectNotifier* GetProjectNotifier()
+	{
+		return &mProjectNotifier;
+	}
+
 	Project* mProject = nullptr;
 	lcPiecesLibrary* mLibrary = nullptr;
 	lcPreferences mPreferences;
@@ -211,6 +217,7 @@ protected:
 	void SaveMcpRecoveryFile(bool Exiting);
 	void OpenMcpRecoveryFile(const QString& FileName);
 
+	lcProjectNotifier mProjectNotifier;
 	QPointer<QMessageBox> mMcpRecoveryQuestion;
 	QString mDefaultStyle;
 	bool mCustomStyleApplied = false;

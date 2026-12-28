@@ -1,6 +1,7 @@
 #include "lc_global.h"
 #include "lc_mcplongtools_test.h"
 #include "camera.h"
+#include "lc_mcptask.h"
 #include "lc_mcptestproject.h"
 #include "lc_mcptestthreads.h"
 #include "lc_piecedata.h"
@@ -340,6 +341,38 @@ static QString lcGetLongSteps(lcMcpLongWindow& Test)
 	Steps.append(Model->CanUndo() ? Model->GetUndoDescription() : QString("nothing"));
 
 	return Steps.join(' ');
+}
+
+// Qt converts large pictures on the threads of the global pool and waits for them. On a computer with one core there is only one.
+void lcMcpLongToolsTests::McpLongToolThreads()
+{
+	lcMcpLongWindow Test;
+	QVERIFY(Test.Load(gMcpLongModel));
+
+	QThreadPool* const Pool = QThreadPool::globalInstance();
+	const int PreviousCount = Pool->maxThreadCount();
+	QVERIFY(Pool->waitForDone(10000));
+	Pool->setMaxThreadCount(1);
+
+	QSemaphore Started, Release;
+	lcMcpModelWork Work;
+	Work.Read = [&Started, &Release](const std::shared_ptr<const std::atomic<bool>>&) { return [&Started, &Release]() { Started.release(); Release.acquire(); }; };
+	Work.GetResult = []() { return lcMcpToolResult::Success(QString()); };
+	Work.RunGuarded = [](const std::function<lcMcpToolResult()>& Function) { return Function(); };
+
+	lcMcpModelTask Task(Test.GetModel(), "test", Work);
+	bool Finished = false;
+	connect(&Task, &lcMcpTask::Finished, &Task, [&Finished]() { Finished = true; });
+	Task.Start();
+
+	const bool Running = Test.Wait([&Started]() { return Started.available() > 0; });
+	const int ActiveCount = Pool->activeThreadCount();
+
+	Release.release();
+	QVERIFY(Test.Wait([&Finished]() { return Finished; }));
+	Pool->setMaxThreadCount(PreviousCount);
+	QVERIFY(Running);
+	QCOMPARE(ActiveCount, 0);
 }
 
 void lcMcpLongToolsTests::McpLongSuggestSteps()

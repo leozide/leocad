@@ -15,6 +15,7 @@ private slots:
 	void McpLongCheckModelTwice();
 	void McpLongToolInWindow();
 	void McpLongToolLoading();
+	void McpLongToolThreads();
 	void McpLongSuggestSteps();
 	void McpLongSuggestStepsCancel();
 	void McpLongSuggestStepsChanges_data();

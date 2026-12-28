@@ -33,6 +33,9 @@ public:
 	void Start();
 	lcMcpToolResult Run() override;
 
+	// The window waits for the global pool when it converts large pictures, so a tool must not keep the threads of that one.
+	static QThreadPool* GetThreadPool();
+
 protected:
 	void Cancel() override;
 

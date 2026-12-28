@@ -40,6 +40,13 @@ lcMcpModelTask::~lcMcpModelTask()
 	Cancel();
 }
 
+QThreadPool* lcMcpModelTask::GetThreadPool()
+{
+	static QThreadPool* const Pool = new QThreadPool(QCoreApplication::instance());
+
+	return Pool;
+}
+
 void lcMcpModelTask::Start()
 {
 	mReadTimer.start(0);
@@ -96,7 +103,7 @@ void lcMcpModelTask::ReadModel()
 		return;
 	}
 
-	mWatcher.setFuture(QtConcurrent::run([Function = std::move(Function)]()
+	mWatcher.setFuture(QtConcurrent::run(GetThreadPool(), [Function = std::move(Function)]()
 	{
 		try
 		{

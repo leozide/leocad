@@ -4,25 +4,26 @@
 #include <QSemaphore>
 #include <QThreadPool>
 #include <QtConcurrent>
+#include "lc_mcptask.h"
 
-// Keeps all threads of the pool busy, so that a tool that needs one takes as long as the test wants.
+// Keeps all threads of the tools busy, so that a tool that needs one takes as long as the test wants.
 class lcMcpTestThreads
 {
 public:
 	lcMcpTestThreads()
 	{
 		// The thread that waits for work to end would also count, so don't use more than one.
-		mPreviousCount = QThreadPool::globalInstance()->maxThreadCount();
-		QThreadPool::globalInstance()->waitForDone();
-		QThreadPool::globalInstance()->setMaxThreadCount(1);
+		mPreviousCount = lcMcpModelTask::GetThreadPool()->maxThreadCount();
+		lcMcpModelTask::GetThreadPool()->waitForDone();
+		lcMcpModelTask::GetThreadPool()->setMaxThreadCount(1);
 
-		mFuture = QtConcurrent::run([this]() { mRelease.acquire(); });
+		mFuture = QtConcurrent::run(lcMcpModelTask::GetThreadPool(), [this]() { mRelease.acquire(); });
 	}
 
 	~lcMcpTestThreads()
 	{
 		Release();
-		QThreadPool::globalInstance()->setMaxThreadCount(mPreviousCount);
+		lcMcpModelTask::GetThreadPool()->setMaxThreadCount(mPreviousCount);
 	}
 
 	void Release()

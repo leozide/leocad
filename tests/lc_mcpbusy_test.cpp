@@ -268,7 +268,7 @@ void lcMcpBusyTests::McpSnapshotWhileEditing()
 		lcView* const View = Test.View;
 		lcCamera* const Camera = Model->GetCameras().front().get();
 
-		Model->SetCurrentStep(2);
+		Model->SetCurrentStep(2, true);
 		View->SetCamera(Camera, false);
 		Test.Select({ static_cast<size_t>(Piece) }, static_cast<size_t>(Piece));
 
@@ -677,7 +677,7 @@ static void lcMcpBusyAddDialogs(bool OnlyIndependent)
 	Add("bricklink check", LC_FILE_EXPORT_BRICKLINK, "BrickLink", false, true);
 	Add("render povray", LC_FILE_RENDER_POVRAY, "POV-Ray", false, true);
 	Add("render blender", LC_FILE_RENDER_BLENDER, "Blender", false, true);
-	Add("open in blender", LC_FILE_RENDER_OPEN_IN_BLENDER, "Blender", false, true);
+	Add("render eyesight", LC_FILE_RENDER_EYESIGHT, "eyesight", false, true);
 	Add("instructions", LC_FILE_INSTRUCTIONS, "Instructions", true);
 	Add("print", LC_FILE_PRINT, "Print", true);
 	Add("print preview", LC_FILE_PRINT_PREVIEW, "Print Preview", true);
@@ -1458,16 +1458,9 @@ static QString lcMcpBusyGetFile(lcMcpTestWindow& Test)
 {
 	// Pieces with key frames are saved where they are in the current step.
 	for (const std::unique_ptr<lcModel>& Model : gApplication->mProject->GetModels())
-		Model->SetCurrentStep(1);
+		Model->SetCurrentStep(1, Model.get() == gApplication->mProject->GetActiveModel());
 
-	const QString File = Test.GetLDraw({ { "model", "main.ldr" } }) + Test.GetLDraw({ { "model", "sub.ldr" } });
-
-	// Submodels are shown with all of their steps.
-	for (const std::unique_ptr<lcModel>& Model : gApplication->mProject->GetModels())
-		if (!Model->IsActive())
-			Model->CalculateStep(LC_STEP_MAX);
-
-	return File;
+	return Test.GetLDraw({ { "model", "main.ldr" } }) + Test.GetLDraw({ { "model", "sub.ldr" } });
 }
 
 // The first change adds the lines for the author and the name, which undo leaves there.

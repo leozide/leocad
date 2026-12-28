@@ -62,7 +62,7 @@ lcMcpToolResult lcMcpCommands::SetStep(const QJsonObject& Arguments)
 	if (!Error.isEmpty())
 		return lcMcpToolResult::Error(Error);
 
-	Model->SetCurrentStep(Step);
+	Model->SetCurrentStep(Step, true);
 	lcMcpModelChanged(Model);
 
 	return lcMcpMakeStepResult(QLatin1String("Changed the current step."), Model);

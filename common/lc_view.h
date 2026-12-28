@@ -1,5 +1,6 @@
 #pragma once
 
+#include "camera.h"
 #include "lc_assettypes.h"
 #include "lc_background.h"
 #include "lc_context.h"
@@ -9,8 +10,8 @@
 #include "lc_renderoptions.h"
 #include "lc_result.h"
 
-enum class lcCameraProjection;
 enum class lcModelHistoryEditMerge;
+class lcRenderTarget;
 
 enum class lcDragState
 {
@@ -235,7 +236,7 @@ public:
 	static void CreateResources(lcContext* Context);
 	static void DestroyResources(lcContext* Context);
 
-	void MakeCurrent();
+	void MakeCurrent() const;
 	bool PrepareOutlineFramebuffers();
 	void Redraw();
 
@@ -247,14 +248,13 @@ public:
 
 	lcModel* GetActiveModel() const;
 	std::vector<lcModel*> GetModelEditingPath() const;
-	void RestoreModelEditingContext();
+	void UpdateActiveSubmodelTransform();
 	void SetSubmodelActive(size_t Depth);
 	void SetTopSubmodelActive();
 	void ShowPieces(const std::vector<lcPiece*>& Pieces);
 	void SetSelectedSubmodelActive();
 
 	void OnDraw();
-	bool HasMissingAssets() const;
 	void OnLeftButtonDown();
 	void OnLeftButtonUp();
 	void OnLeftButtonDoubleClick();
@@ -293,6 +293,9 @@ public:
 	void SetCameraIndex(size_t CameraIndex);
 	void CopyCameraPosition(lcCamera* Camera) const;
 	lcMatrix44 GetWorldViewMatrix() const;
+	lcCameraParameters GetCameraParameters() const;
+	// In-place editing samples the nested camera at its model's selected step.
+	lcCameraParameters GetCameraParametersAtStep(lcStep Step) const;
 	lcVector3 GetWorldCameraDirection() const;
 
 	void SetCameraProjection(lcCameraProjection CameraProjection);
@@ -310,6 +313,7 @@ public:
 
 	float GetUIScale() const;
 	float GetOverlayScale() const;
+	float GetOverlayScale(const lcMatrix44& ViewMatrix, const lcMatrix44& ProjectionMatrix) const;
 	lcVector3 GetMoveDirection(const lcVector3& Direction, bool Relative) const;
 	void UpdatePiecePreview();
 	void RefreshConnectionPlacement();
@@ -326,14 +330,12 @@ public:
 	void UnprojectPoints(lcVector3* Points, int NumPoints) const;
 	lcMatrix44 GetProjectionMatrix() const;
 
-	bool BeginRenderToImage(int Width, int Height);
-	void EndRenderToImage();
-	QImage GetRenderImage() const;
-	void BindRenderFramebuffer();
-	void UnbindRenderFramebuffer();
-	QImage GetRenderFramebufferImage() const;
-	std::vector<QImage> GetStepImages(lcStep Start, lcStep End);
-	lcResult<void> SaveStepImages(const QString& BaseName, bool AddStepSuffix, lcStep Start, lcStep End, std::function<void(const QString&)> ProgressCallback);
+	QImage RenderToImage(lcRenderTarget& Target, bool* MissingAssets) const;
+	QImage RenderToImageAtStep(lcRenderTarget& Target, lcStep Step) const;
+	static QImage RenderModelToImageAtStep(lcContext* Context, const lcModel& Model, const lcCamera& Camera, lcRenderTarget& Target, lcStep Step, const lcBackgroundOptions& Background,
+		const lcRenderOptions& Options, bool* Simplified);
+	QImage GetStepImage(lcStep Step) const;
+	lcResult<void> SaveStepImages(const QString& BaseName, bool AddStepSuffix, lcStep Start, lcStep End, std::function<void(const QString&)> ProgressCallback) const;
 
 	lcContext* mContext = nullptr;
 
@@ -347,15 +349,13 @@ protected:
 	// Adds the time of a frame to the file in the LEOCAD_FRAME_LOG environment variable, for tools/mcp/bench.py.
 	void LogFrame(const QElapsedTimer& Timer, qint64 SceneTime) const;
 
-	void DrawBackground(int CurrentTileRow, int TotalTileRows, int CurrentTileHeight) const;
+	static void DrawBackground(lcContext* Context, const lcBackgroundOptions& Background, const QRect& Tile, int ImageHeight);
 	void DrawViewport() const;
-	void DrawAxes() const;
+	void DrawAxes(lcMatrix44 WorldViewMatrix) const;
 
 	void DrawSelectZoomRegionOverlay();
 	void DrawRotateViewOverlay();
 	void DrawGrid();
-
-	lcMatrix44 GetTileProjectionMatrix(int CurrentRow, int CurrentColumn, int CurrentTileWidth, int CurrentTileHeight) const;
 
 	lcCursor GetCursor() const;
 	void SetCursor(lcCursor Cursor);
@@ -409,8 +409,6 @@ protected:
 	int mPanX = 0;
 	int mPanY = 0;
 
-	QImage mRenderImage;
-	std::unique_ptr<QOpenGLFramebufferObject> mRenderFramebuffer;
 	std::unique_ptr<QOpenGLFramebufferObject> mOutlineFullFramebuffer;
 	std::unique_ptr<QOpenGLFramebufferObject> mOutlineVisibleFramebuffer;
 	QSize mOutlineAttemptSize;
@@ -438,5 +436,12 @@ protected:
 	static std::vector<lcView*> mViews;
 
 private:
+	lcMatrix44 CalculateWorldViewMatrix(const lcMatrix44& CameraWorldView) const;
+	lcShadingMode BuildScene(lcScene& Scene, const lcCameraParameters& CameraParameters, const QSize& Size, lcStep Step, bool RenderImage) const;
+	static lcShadingMode BeginScene(lcScene& Scene, const lcCameraParameters& CameraParameters, const QSize& Size, const lcRenderOptions& Options, lcViewType ViewType, bool HasWidget, bool RenderImage);
+	static QImage DrawSceneToImage(lcContext* Context, const lcScene& Scene, lcRenderTarget& Target, const lcBackgroundOptions& Background);
+	QImage RenderToImage(lcRenderTarget& Target, const lcCameraParameters& CameraParameters, lcStep Step, bool* MissingAssets) const;
+	bool PrepareStepImageTarget(lcRenderTarget& Target) const;
+
 	lcObjectRayTest GetReadyPieceHit(const lcPieceDataRef& PieceData, lcPiece* MovingPiece, bool IgnoreSelected) const;
 };

@@ -48,11 +48,10 @@ void lcViewSphere::UpdateSettings()
 	mEnabled = mEnabled && lcContext::SupportsMaterial(lcMaterialType::UnlitViewSphere);
 }
 
-lcMatrix44 lcViewSphere::GetViewMatrix() const
+lcMatrix44 lcViewSphere::GetViewMatrix(lcMatrix44 WorldViewMatrix)
 {
-	lcMatrix44 ViewMatrix = mView->GetWorldViewMatrix();
-	ViewMatrix.SetTranslation(lcVector3(0, 0, 0));
-	return ViewMatrix;
+	WorldViewMatrix.SetTranslation(lcVector3(0, 0, 0));
+	return WorldViewMatrix;
 }
 
 lcMatrix44 lcViewSphere::GetProjectionMatrix() const
@@ -217,7 +216,7 @@ void lcViewSphere::DestroyResources(lcContext* Context)
 	Context->DestroyIndexBuffer(mIndexBuffer);
 }
 
-void lcViewSphere::Draw()
+void lcViewSphere::Draw(const lcMatrix44& WorldViewMatrix)
 {
 	UpdateSettings();
 
@@ -245,7 +244,7 @@ void lcViewSphere::Draw()
 
 	float Scale = 1.005f + 2.0f / (float)ViewportSize;
 	Context->SetWorldMatrix(lcMatrix44Scale(lcVector3(Scale, Scale, Scale)));
-	Context->SetViewMatrix(GetViewMatrix());
+	Context->SetViewMatrix(GetViewMatrix(WorldViewMatrix));
 	Context->SetProjectionMatrix(GetProjectionMatrix());
 
 	Context->DrawIndexedPrimitives(GL_TRIANGLES, mSphereIndexCount, GL_UNSIGNED_SHORT, 0);
@@ -254,8 +253,6 @@ void lcViewSphere::Draw()
 	Context->BindTexture2D(mTexture);
 
 	Context->SetWorldMatrix(lcMatrix44Identity());
-	Context->SetViewMatrix(GetViewMatrix());
-	Context->SetProjectionMatrix(GetProjectionMatrix());
 
 	lcVector4 HighlightPosition(0.0f, 0.0f, 0.0f, 0.0f);
 
@@ -383,7 +380,7 @@ std::bitset<6> lcViewSphere::GetIntersectionFlags(lcVector3& Intersection) const
 	lcVector3 StartEnd[2] = { lcVector3(x, y, 0), lcVector3(x, y, 1) };
 	const int Viewport[4] = { 0, 0, ViewportSize, ViewportSize };
 
-	lcUnprojectPoints(StartEnd, 2, GetViewMatrix(), GetProjectionMatrix(), Viewport);
+	lcUnprojectPoints(StartEnd, 2, GetViewMatrix(mView->GetWorldViewMatrix()), GetProjectionMatrix(), Viewport);
 
 	float Distance;
 	if (lcSphereRayMinIntersectDistance(lcVector3(0.0f, 0.0f, 0.0f), mRadius, StartEnd[0], StartEnd[1], &Distance))

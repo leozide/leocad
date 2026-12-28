@@ -134,7 +134,7 @@ void lcMcpLargeTests::McpInlineParts()
 	QVERIFY(Before.contains("3 4 -10 0 10 -10 16 10 -10 16 -10\n"));
 	MCP_VERIFY(Test.Call("save_project", { { "path", Test.FilePath("drawn.mpd") } }));
 	MCP_VERIFY(Test.Call("open_project", { { "path", Test.FilePath("drawn.mpd") } }));
-	QCOMPARE(Test.GetLDraw({ { "model", "drawn.dat" } }), "0 FILE drawn.dat\n" + Before);
+	QCOMPARE(Test.GetLDraw({ { "model", "drawn.dat" } }), "0 FILE drawn.dat\n" + Before + "0 NOFILE\n");
 	QCOMPARE(Test.Call("get_model", { { "summary", true } }).Data.toObject()["total_parts"].toInt(), 6);
 }
 
@@ -432,7 +432,7 @@ void lcMcpLargeTests::NestedModelsWindow()
 			gApplication->mClipboard = Clipboard;
 		}
 
-		QByteArray Clipboard = gApplication->mClipboard;
+		lcClipboardData Clipboard = gApplication->mClipboard;
 	};
 
 	const lcClipboardScope Scope;
@@ -489,7 +489,7 @@ void lcMcpLargeTests::NestedModelsWindow()
 	Params.ReplaceColorIndex = lcGetColorIndex(LC_COLOR_NOCOLOR);
 	QVERIFY(GetMessage([&]() { Model->FindReplacePiece(Params, lcFindReplaceAction::ReplaceAll); }).contains(gLevelsMessage));
 
-	gApplication->mClipboard = "1 4 0 0 0 1 0 0 0 1 0 0 0 1 b0.ldr\n";
+	gApplication->mClipboard.Data = "1 4 0 0 0 1 0 0 0 1 0 0 0 1 b0.ldr\n";
 	const lcResult<void> PasteResult = Model->Paste(false);
 	QVERIFY(!PasteResult);
 	QVERIFY(PasteResult.error().contains(gLevelsMessage));

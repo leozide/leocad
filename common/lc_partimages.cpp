@@ -5,6 +5,7 @@
 #include "lc_model.h"
 #include "lc_piecedata.h"
 #include "lc_renderoptions.h"
+#include "lc_rendertarget.h"
 #include "lc_scene.h"
 #include "lc_view.h"
 
@@ -16,7 +17,7 @@ std::vector<lcPartImage> lcGetPartImages(const lcPartsList& PartsList, bool Keep
 	{
 		const lcPieceData* PieceData = PartIt.first;
 
-		if (!KeepMissingParts && !PieceData->IsModel() && !PieceData->IsProject() && (PieceData->mState != lcAssetState::Loaded || !PieceData->GetMesh()))
+		if (!KeepMissingParts && !PieceData->IsModel() && !PieceData->IsProject() && (PieceData->GetAssetState() != lcAssetState::Loaded || !PieceData->GetMesh()))
 			continue;
 
 		for (const auto& ColorIt : PartIt.second)
@@ -42,21 +43,55 @@ std::vector<lcPartImage> lcGetPartImages(const lcPartsList& PartsList, bool Keep
 	return Images;
 }
 
+static lcMatrix44 lcGetPartImageViewMatrix()
+{
+	return lcMatrix44LookAt(lcVector3(-100.0f, -100.0f, 75.0f), lcVector3(0.0f, 0.0f, 0.0f), lcVector3(0.0f, 0.0f, 1.0f));
+}
+
+// Draws a scene in all tiles of the target. The function returns the projection of a tile, which starts at the bottom left.
+static bool lcDrawPartImage(lcContext* Context, const lcScene& Scene, lcRenderTarget& Target, const std::function<lcMatrix44(const QRect&)>& GetProjectionMatrix)
+{
+	for (int Row = 0; Row < Target.GetTileRowCount(); Row++)
+	{
+		for (int Column = 0; Column < Target.GetTileColumnCount(); Column++)
+		{
+			if (!Target.Bind())
+				return false;
+
+			const QRect Tile = Target.GetTile(Column, Row);
+
+			Context->SetViewport(0, 0, Tile.width(), Tile.height());
+			Context->ClearColorAndDepth(lcVector4(0.0f, 0.0f, 0.0f, 0.0f));
+			Context->SetProjectionMatrix(GetProjectionMatrix(Tile));
+			Scene.Draw(Context, {});
+
+			if (!Target.ReadTile(Tile))
+				return false;
+		}
+	}
+
+	return true;
+}
+
 lcResult<void> lcRenderPartImages(std::vector<lcPartImage>& Images, int ImageSize)
 {
 	lcView View(lcViewType::PartsList, nullptr);
 	View.SetOffscreenContext();
 	View.MakeCurrent();
 	lcContext* Context = View.mContext;
-	View.SetSize(ImageSize, ImageSize);
+	lcRenderTarget Target;
 
-	if (!View.BeginRenderToImage(ImageSize, ImageSize))
+	if (!Target.Initialize(ImageSize, ImageSize))
 		return lcUnexpected(lcModel::tr("Could not create the pieces list framebuffer."));
 
-	float OrthoSize = 200.0f;
+	lcCameraParameters CameraParameters;
+	CameraParameters.ViewMatrix = lcGetPartImageViewMatrix();
+	CameraParameters.Projection = lcCameraProjection::Orthographic;
+	CameraParameters.OrthoHeight = 400.0f;
+	CameraParameters.NearPlane = -5000.0f;
+	CameraParameters.FarPlane = 5000.0f;
 
-	lcMatrix44 ProjectionMatrix = lcMatrix44Ortho(-OrthoSize, OrthoSize, -OrthoSize, OrthoSize, -5000.0f, 5000.0f);
-	const lcMatrix44 ViewMatrix = lcMatrix44LookAt(lcVector3(-100.0f, -100.0f, 75.0f), lcVector3(0.0f, 0.0f, 0.0f), lcVector3(0.0f, 0.0f, 1.0f));
+	lcMatrix44 ProjectionMatrix = CameraParameters.GetProjectionMatrix(ImageSize, ImageSize);
 	const int Viewport[4] = { 0, 0, ImageSize, ImageSize };
 
 	float ExtraPixels = 0.0f;
@@ -71,7 +106,7 @@ lcResult<void> lcRenderPartImages(std::vector<lcPartImage>& Images, int ImageSiz
 
 		for (lcVector3& Point : Points)
 		{
-			Point = lcProjectPoint(Point, ViewMatrix, ProjectionMatrix, Viewport);
+			Point = lcProjectPoint(Point, CameraParameters.ViewMatrix, ProjectionMatrix, Viewport);
 
 			ExtraPixels = qMax(ExtraPixels, -Point.x);
 			ExtraPixels = qMax(ExtraPixels, Point.x - ImageSize);
@@ -82,21 +117,17 @@ lcResult<void> lcRenderPartImages(std::vector<lcPartImage>& Images, int ImageSiz
 
 	if (ExtraPixels)
 	{
-		OrthoSize += ExtraPixels * (2.0f * OrthoSize / ImageSize);
-		ProjectionMatrix = lcMatrix44Ortho(-OrthoSize, OrthoSize, -OrthoSize, OrthoSize, -5000.0f, 5000.0f);
+		CameraParameters.OrthoHeight += ExtraPixels * (CameraParameters.OrthoHeight / ImageSize) * 2.0f;
+		ProjectionMatrix = CameraParameters.GetProjectionMatrix(ImageSize, ImageSize);
 	}
 
-	Context->SetViewport(0, 0, ImageSize, ImageSize);
-	Context->SetDefaultState();
-	Context->SetProjectionMatrix(ProjectionMatrix);
-
+	const bool Tiled = Target.GetTileRowCount() > 1 || Target.GetTileColumnCount() > 1;
 	bool RenderFailed = false;
+
+	Context->SetDefaultState();
 
 	for (lcPartImage& Image : Images)
 	{
-		View.BindRenderFramebuffer();
-		Context->ClearColorAndDepth(lcVector4(0.0f, 0.0f, 0.0f, 0.0f));
-
 		lcScene Scene;
 
 		const lcPreferences& Preferences = lcGetPreferences();
@@ -107,16 +138,17 @@ lcResult<void> lcRenderPartImages(std::vector<lcPartImage>& Images, int ImageSiz
 		Scene.SetShadingMode(ShadingMode);
 		Scene.SetRequireCompleteAssets(true);
 		Scene.SetAllowLOD(false);
-		Scene.Begin(ViewMatrix);
+		Scene.Begin(CameraParameters);
 
 		Image.PieceData->AddRenderMeshes(&Scene, lcMatrix44Identity(), Image.ColorIndex, lcRenderMeshState::Default, true);
 
 		Scene.End();
 
-		Scene.Draw(Context, {});
-
-		View.UnbindRenderFramebuffer();
-		Image.Image = View.GetRenderFramebufferImage().convertToFormat(QImage::Format_ARGB32);
+		if (lcDrawPartImage(Context, Scene, Target, [&](const QRect& Tile)
+			{
+				return Tiled ? CameraParameters.GetTileProjectionMatrix(ImageSize, ImageSize, Tile.x(), Tile.y(), Tile.width(), Tile.height()) : ProjectionMatrix;
+			}))
+			Image.Image = Target.GetImage().convertToFormat(QImage::Format_ARGB32);
 
 		if (Image.Image.isNull())
 		{
@@ -125,7 +157,6 @@ lcResult<void> lcRenderPartImages(std::vector<lcPartImage>& Images, int ImageSiz
 		}
 	}
 
-	View.EndRenderToImage();
 	Context->ClearResources();
 
 	if (RenderFailed)
@@ -228,11 +259,6 @@ QSize lcArrangePartImages(std::vector<lcPartImage>& Images, int MaxWidth, int Te
 	return QSize(ImageWidth, CurrentHeight);
 }
 
-static lcMatrix44 lcGetPartImageViewMatrix()
-{
-	return lcMatrix44LookAt(lcVector3(-100.0f, -100.0f, 75.0f), lcVector3(0.0f, 0.0f, 0.0f), lcVector3(0.0f, 0.0f, 1.0f));
-}
-
 // Returns the bounds of a part as it's seen in the picture, with room for its lines.
 static lcBoundingBox lcGetPartImageBounds(const lcPieceData* PieceData)
 {
@@ -241,7 +267,7 @@ static lcBoundingBox lcGetPartImageBounds(const lcPieceData* PieceData)
 	if (PieceData->IsModel())
 	{
 		// The box around all pieces is a lot larger than what is seen of them.
-		const std::vector<lcVector3> Points = PieceData->GetModel()->GetStepBoundingBoxPoints(LC_STEP_MAX);
+		const std::vector<lcVector3> Points = PieceData->GetModel()->GetPiecesBoundingBoxPointsAtStep(LC_STEP_MAX, lcGeometryBoundsMode::AvailableOnly);
 
 		if (!Points.empty())
 		{
@@ -282,41 +308,47 @@ lcResult<QImage> lcRenderPartImage(const lcPieceData* PieceData, int ColorIndex,
 	const lcBoundingBox Bounds = lcGetPartImageBounds(PieceData);
 	lcView View(lcViewType::PartsList, nullptr);
 
-	View.SetRenderOptions(Options);
 	View.SetOffscreenContext();
 	View.MakeCurrent();
 
-	if (!View.BeginRenderToImage(Size.width(), Size.height()))
+	lcRenderTarget Target;
+
+	if (!Target.Initialize(Size.width(), Size.height(), Options.Multisample))
 		return lcUnexpected(lcModel::tr("Could not create the pieces list framebuffer."));
 
 	lcContext* const Context = View.mContext;
+	lcCameraParameters CameraParameters;
 	lcScene Scene;
 
-	Context->SetViewport(0, 0, Size.width(), Size.height());
+	CameraParameters.ViewMatrix = lcGetPartImageViewMatrix();
+
 	Context->SetDefaultState();
-	Context->SetProjectionMatrix(lcMatrix44Ortho(Bounds.Min.x, Bounds.Max.x, Bounds.Min.y, Bounds.Max.y, -Bounds.Max.z - 10.0f, -Bounds.Min.z + 10.0f));
-	Context->ClearColorAndDepth(lcVector4(0.0f, 0.0f, 0.0f, 0.0f));
 
 	Scene.SetRenderOptions(Options);
 	Scene.SetRequireCompleteAssets(true);
 	Scene.SetAllowLOD(false);
-	Scene.Begin(lcGetPartImageViewMatrix());
+	Scene.Begin(CameraParameters);
 
 	PieceData->AddRenderMeshes(&Scene, lcMatrix44Identity(), ColorIndex, lcRenderMeshState::Default, true);
 
 	Scene.End();
 
 	Context->SetLineWidth(Options.LineWidth.value_or(1.0f));
-	Scene.Draw(Context, {});
-	View.UnbindRenderFramebuffer();
 
-	const QImage Image = View.GetRenderFramebufferImage().convertToFormat(QImage::Format_ARGB32_Premultiplied);
+	// The part isn't in the middle, so the view can't have these bounds itself.
+	const bool Drawn = lcDrawPartImage(Context, Scene, Target, [&Bounds, &Size](const QRect& Tile)
+	{
+		const lcVector3 PixelSize((Bounds.Max.x - Bounds.Min.x) / Size.width(), (Bounds.Max.y - Bounds.Min.y) / Size.height(), 0.0f);
 
-	View.EndRenderToImage();
+		return lcMatrix44Ortho(Bounds.Min.x + Tile.x() * PixelSize.x, Tile.x() + Tile.width() == Size.width() ? Bounds.Max.x : Bounds.Min.x + (Tile.x() + Tile.width()) * PixelSize.x,
+		                       Bounds.Min.y + Tile.y() * PixelSize.y, Tile.y() + Tile.height() == Size.height() ? Bounds.Max.y : Bounds.Min.y + (Tile.y() + Tile.height()) * PixelSize.y,
+		                       -Bounds.Max.z - 10.0f, -Bounds.Min.z + 10.0f);
+	});
+
 	Context->ClearResources();
 
-	if (Image.isNull())
+	if (!Drawn)
 		return lcUnexpected(lcModel::tr("Could not read the pieces list image."));
 
-	return Image;
+	return Target.GetImage();
 }

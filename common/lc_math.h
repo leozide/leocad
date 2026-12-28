@@ -1951,6 +1951,11 @@ struct lcBoundingBox
 	lcVector3 Max;
 };
 
+inline bool lcBoundingBoxIsValid(const lcVector3& Min, const lcVector3& Max)
+{
+	return Min.IsFinite() && Max.IsFinite() && Min.x <= Max.x && Min.y <= Max.y && Min.z <= Max.z;
+}
+
 inline void lcGetBoxCorners(const lcVector3& Min, const lcVector3& Max, lcVector3 (&Points)[8])
 {
 	Points[0] = lcVector3(Max.x, Max.y, Min.z);

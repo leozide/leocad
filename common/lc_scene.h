@@ -1,5 +1,6 @@
 #pragma once
 
+#include "camera.h"
 #include "lc_mesh.h"
 #include "lc_renderoptions.h"
 
@@ -87,7 +88,12 @@ public:
 
 	const lcMatrix44& GetViewMatrix() const
 	{
-		return mViewMatrix;
+		return mCameraParameters.ViewMatrix;
+	}
+
+	const lcCameraParameters& GetCameraParameters() const
+	{
+		return mCameraParameters;
 	}
 
 	void SetDrawInterface(bool DrawInterface)
@@ -156,6 +162,11 @@ public:
 		mRenderOptions = RenderOptions;
 	}
 
+	const lcRenderOptions& GetRenderOptions() const
+	{
+		return mRenderOptions;
+	}
+
 	void SetLODDistance(float Distance)
 	{
 		mMeshLODDistance = Distance;
@@ -193,7 +204,7 @@ public:
 		return !mActiveSubmodelInstance ? WorldMatrix : lcMul(WorldMatrix, mActiveSubmodelTransform);
 	}
 
-	void Begin(const lcMatrix44& ViewMatrix);
+	void Begin(const lcCameraParameters& CameraParameters);
 	void End();
 	void AddMesh(lcMesh* Mesh, const lcMatrix44& WorldMatrix, int ColorIndex, lcRenderMeshState State);
 
@@ -239,7 +250,7 @@ protected:
 	bool HasState(const std::function<bool(lcRenderMeshState)>& Function) const;
 	void DrawDebugNormals(lcContext* Context, const lcMesh* Mesh) const;
 
-	lcMatrix44 mViewMatrix;
+	lcCameraParameters mCameraParameters;
 	lcMatrix44 mActiveSubmodelTransform;
 	lcPiece* mActiveSubmodelInstance = nullptr;
 	std::vector<lcPiece*> mModelEditingPath;

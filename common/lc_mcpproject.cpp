@@ -274,7 +274,7 @@ lcMcpToolResult lcMcpCommands::Export(const QJsonObject& Arguments)
 	else if (Format == QLatin1String("pov"))
 	{
 		// The names are only known when the model is loaded.
-		ExportResult = CurrentProject->ExportPOVRay(ExportPath, [&Files, &Warnings, Overwrite](const QStringList& ImageFiles) -> lcResult<void>
+		ExportResult = CurrentProject->ExportPOVRay(ExportPath, nullptr, [&Files, &Warnings, Overwrite](const QStringList& ImageFiles) -> lcResult<void>
 		{
 			Warnings = lcExportFolder::RestoreFiles(QFileInfo(ImageFiles.front()).dir()).GetMessages();
 			Files += ImageFiles;

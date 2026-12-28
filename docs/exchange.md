@@ -42,7 +42,7 @@ MCP clients can use `open_project` and `import_models`, see [mcp.md](mcp.md#bric
 
 ## Opening the model in Blender
 
-*File > Render > Open in Blender* exports the model to a temporary folder that Blender reads it from. LeoCAD removes the folder when Blender ends. If you close LeoCAD first, the folder stays, because Blender may still need it. The same
+*Open in Blender* in the window of *File > Render > Blender* exports the model to a temporary folder that Blender reads it from. LeoCAD removes the folder when Blender ends. If you close LeoCAD first, the folder stays, because Blender may still need it. The same
 goes for a Blender that ended in its first minute, because it can be a program that only starts the real one: then the folder is removed when you close LeoCAD, but not before the minute is over. A folder that stayed is in the
 folder for temporary files of your system, has a name like `LeoCAD-` with some letters, and can be deleted when Blender is closed.
 

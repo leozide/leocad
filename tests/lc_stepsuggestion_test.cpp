@@ -397,7 +397,7 @@ void lcStepSuggestionTests::SuggestStepsApply()
 	for (const std::unique_ptr<lcPiece>& Piece : Model->GetPieces())
 		Positions[Piece->GetId()] = Piece->mModelWorld;
 
-	Model->SetCurrentStep(2);
+	Model->SetCurrentStep(2, true);
 	QVERIFY(!Model->SetSuggestedStepsAction({ 1, 2 }));
 	QVERIFY(!Model->SetSuggestedStepsAction({ 1, 2, 3, 4 }));
 	QVERIFY(!Model->CanUndo());

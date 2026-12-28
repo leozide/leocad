@@ -266,10 +266,10 @@ void lcMainWindow::CreateActions()
 	FileRenderBlenderIcon.addFile(":/resources/file_render_blender_16.png");
 	mActions[LC_FILE_RENDER_BLENDER]->setIcon(FileRenderBlenderIcon);
 
-	QIcon FileOpenInBlenderIcon;
-	FileOpenInBlenderIcon.addFile(":/resources/file_render_open_in_blender.png");
-	FileOpenInBlenderIcon.addFile(":/resources/file_render_open_in_blender_16.png");
-	mActions[LC_FILE_RENDER_OPEN_IN_BLENDER]->setIcon(FileOpenInBlenderIcon);
+	QIcon FileRenderEyesightIcon;
+	FileRenderEyesightIcon.addFile(":/resources/file_render_eyesight.png");
+	FileRenderEyesightIcon.addFile(":/resources/file_render_eyesight_16.png");
+	mActions[LC_FILE_RENDER_EYESIGHT]->setIcon(FileRenderEyesightIcon);
 
 	mActions[LC_EDIT_ACTION_CAMERA]->setIcon(QIcon(":/resources/action_camera.png"));
 	mActions[LC_EDIT_ACTION_ROTATE_VIEW]->setIcon(QIcon(":/resources/action_rotate_view.png"));
@@ -477,7 +477,7 @@ void lcMainWindow::CreateMenus()
 	QMenu* RenderMenu = FileMenu->addMenu(tr("&Render"));
 	RenderMenu->addAction(mActions[LC_FILE_RENDER_POVRAY]);
 	RenderMenu->addAction(mActions[LC_FILE_RENDER_BLENDER]);
-	RenderMenu->addAction(mActions[LC_FILE_RENDER_OPEN_IN_BLENDER]);
+	RenderMenu->addAction(mActions[LC_FILE_RENDER_EYESIGHT]);
 #endif // !LC_DISABLE_RENDER_DIALOG
 	FileMenu->addAction(mActions[LC_FILE_INSTRUCTIONS]);
 	FileMenu->addAction(mActions[LC_FILE_PRINT]);
@@ -1199,7 +1199,7 @@ void lcMainWindow::UpdateAssets()
 	for (const lcPieceDataRef& RequiredData : RequiredPieceData)
 	{
 		const lcPieceData* PieceData = RequiredData.Get();
-		if (PieceData->mState == lcAssetState::Failed)
+		if (PieceData->GetAssetState() == lcAssetState::Failed)
 		{
 			Failed++;
 
@@ -1213,7 +1213,7 @@ void lcMainWindow::UpdateAssets()
 
 			FailureDetails += QStringLiteral("'%1': %2").arg(QString::fromLatin1(PieceData->mFileName), Error);
 		}
-		else if (PieceData->mState != lcAssetState::Loaded)
+		else if (PieceData->GetAssetState() != lcAssetState::Loaded)
 			PendingParts++;
 	}
 
@@ -1408,14 +1408,7 @@ void lcMainWindow::ModelTabChanged(int Index)
 
 void lcMainWindow::ClipboardChanged()
 {
-	const QString MimeType = QLatin1String("application/vnd.leocad-clipboard");
-	const QMimeData* MimeData = QApplication::clipboard()->mimeData();
-	QByteArray ClipboardData;
-
-	if (MimeData && MimeData->hasFormat(MimeType))
-		ClipboardData = MimeData->data(MimeType);
-
-	gApplication->SetClipboard(ClipboardData);
+	gApplication->SetClipboard(lcClipboardData::FromMimeData(QApplication::clipboard()->mimeData()));
 }
 
 void lcMainWindow::ActionTriggered()
@@ -1635,7 +1628,7 @@ void lcMainWindow::ShowExportBrickLinkDialog()
 
 void lcMainWindow::ShowExportPOVRayDialog()
 {
-	lcResult<void> ExportResult = lcGetActiveProject()->ExportPOVRay(QString(), [this](const QStringList& ImageFiles) -> lcResult<void>
+	lcResult<void> ExportResult = lcGetActiveProject()->ExportPOVRay(QString(), nullptr, [this](const QStringList& ImageFiles) -> lcResult<void>
 	{
 		constexpr int MaxNames = 20;
 		QStringList Existing;
@@ -3437,8 +3430,8 @@ void lcMainWindow::HandleCommand(lcCommandId CommandId)
 		ShowRenderDialog(lcRenderDialogMode::RenderBlender);
 		break;
 
-	case LC_FILE_RENDER_OPEN_IN_BLENDER:
-		ShowRenderDialog(lcRenderDialogMode::OpenInBlender);
+	case LC_FILE_RENDER_EYESIGHT:
+		ShowRenderDialog(lcRenderDialogMode::RenderEyesight);
 		break;
 
 	case LC_FILE_INSTRUCTIONS:

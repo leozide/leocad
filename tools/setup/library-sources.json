@@ -1,8 +1,8 @@
 {
   "ldraw": {
-    "release": "2026-08",
-    "sha256": "7cddc89e0437555c317a0e663df73b0e73da2297939eebf8a199308ddad5ed76",
-    "url": "https://github.com/leozide/leocad/releases/download/v26.09/Library-26.08.zip"
+    "release": "2026-11",
+    "sha256": "ecb634dbd6df4b8eecdd0309850a4aa9b1b646ac7cc984da80f8213606f9d49d",
+    "url": "https://github.com/leozide/leocad/releases/download/v26.09/Library-26.11.zip"
   },
   "shadow": {
     "commit": "5f8318c6ee3b81fe247e090216474bed14dd19f5",

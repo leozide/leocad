@@ -1840,7 +1840,7 @@ bool lcMeshLoader::ReadMeshData(lcFile& File, const lcMatrix44& CurrentTransform
 						IncludeLoaded = !mFlags.testFlag(lcMeshLoaderFlag::RequireAllIncludes);
 				}
 
-				mMeshData.mHasStyleStud |= Primitive->mStudStyle | Primitive->mMeshData.mHasStyleStud;
+				mMeshData.mHasStyleStud |= Primitive->mStudStyle | PrimitiveData->mHasStyleStud;
 			}
 			else
 			{

@@ -137,6 +137,19 @@ enum class lcStartupMode
 	Error
 };
 
+struct lcClipboardData
+{
+	QByteArray Data;
+	QUuid ProjectId;
+
+	QMimeData* ToMimeData() const;
+	static lcClipboardData FromMimeData(const QMimeData* MimeData);
+
+private:
+	inline static const QString ClipboardFormat = QStringLiteral("application/vnd.leocad-clipboard");
+	inline static const QString ClipboardProjectFormat = QStringLiteral("application/vnd.leocad-clipboard-project");
+};
+
 class lcApplication : public QApplication
 {
 	Q_OBJECT
@@ -159,8 +172,8 @@ public:
 
 	bool LoadPartsLibrary(const QList<QPair<QString, bool>>& LibraryPaths, bool OnlyUsePaths, lcStudStyle StudStyle, bool StudCylinderColorEnabled);
 
-	void SetClipboard(const QByteArray& Clipboard);
-	void ExportClipboard(const QByteArray& Clipboard);
+	void SetClipboard(const lcClipboardData& Clipboard);
+	void ExportClipboard(const lcClipboardData& Clipboard);
 
 	bool IsMcpServerRunning() const;
 	QString GetMcpServerUrl() const; // Empty if the server isn't running.
@@ -198,7 +211,7 @@ public:
 	Project* mProject = nullptr;
 	lcPiecesLibrary* mLibrary = nullptr;
 	lcPreferences mPreferences;
-	QByteArray mClipboard;
+	lcClipboardData mClipboard;
 
 signals:
 	void RendererInitialized();

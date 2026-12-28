@@ -1,9 +1,9 @@
 0 LDraw.org Configuration File
 0 Name: LDConfig.ldr
 0 Author: LDraw.org
-0 !LDRAW_ORG Configuration UPDATE 2026-05-29
+0 !LDRAW_ORG Configuration UPDATE 2026-12-14
 
-0 // Last update: Changed Opal_Trans_Green to Opal_Trans_Bright_Green
+0 // Last update: Alphabetized some AVATAR statements
 
 0 // * LDraw and BrickLink mostly share naming conventions for their colours.
 0 // * Where possible LEGO colour numbers were used.
@@ -684,10 +684,20 @@
 0 !AVATAR CATEGORY "Magnet" DESCRIPTION "Magnet" PART 1 0 0  0 1 0  0 0 1 "735.dat"
 0 !AVATAR CATEGORY "Minifig" DESCRIPTION "Minifig" PART 1 0 0  0 1 0  0 0 1 "973.dat"
 0 !AVATAR CATEGORY "Minifig Accessory" DESCRIPTION "Minifig Accessory" PART 1 0 0  0 1 0  0 0 1 "3962a.dat"
+0 !AVATAR CATEGORY "Minifig Arm" DESCRIPTION "Minifig Arm" PART 1 0 0  0 1 0  0 0 1 "3819.dat"
+0 !AVATAR CATEGORY "Minifig Assembly" DESCRIPTION "Minifig Assembly" PART 1 0 0  0 1 0  0 0 1 "979.dat"
+0 !AVATAR CATEGORY "Minifig Body" DESCRIPTION "Minifig Body" PART 1 0 0  0 1 0  0 0 1 "118267.dat"
 0 !AVATAR CATEGORY "Minifig Footwear" DESCRIPTION "Minifig Footwear" PART 1 0 0  0 1 0  0 0 1 "10190.dat"
+0 !AVATAR CATEGORY "Minifig Hand" DESCRIPTION "Minifig Hand" PART 1 0 0  0 1 0  0 0 1 "3820.dat"
+0 !AVATAR CATEGORY "Minifig Head" DESCRIPTION "Minifig Head" PART 1 0 0  0 1 0  0 0 1 "3626c.dat"
 0 !AVATAR CATEGORY "Minifig Headwear" DESCRIPTION "Minifig Headwear" PART 1 0 0  0 1 0  0 0 1 "30138.dat"
+0 !AVATAR CATEGORY "Minifig Hips" DESCRIPTION "Minifig Hips" PART 1 0 0  0 1 0  0 0 1 "3815b.dat"
 0 !AVATAR CATEGORY "Minifig Hipwear" DESCRIPTION "Minifig Hipwear" PART 1 0 0  0 1 0  0 0 1 "24782.dat"
+0 !AVATAR CATEGORY "Minifig Lower" DESCRIPTION "Minifig Lower" PART 1 0 0  0 1 0  0 0 1 "73200b-f1.dat"
+0 !AVATAR CATEGORY "Minifig Leg" DESCRIPTION "Minifig Leg" PART 1 0 0  0 1 0  0 0 1 "3816c.dat"
 0 !AVATAR CATEGORY "Minifig Neckwear" DESCRIPTION "Minifig Neckwear" PART 1 0 0  0 1 0  0 0 1 "2587.dat"
+0 !AVATAR CATEGORY "Minifig Torso" DESCRIPTION "Minifig Torso" PART 1 0 0  0 1 0  0 0 1 "973.dat"
+0 !AVATAR CATEGORY "Minifig Upper" DESCRIPTION "Minifig Upper" PART 1 0 0  0 1 0  0 0 1 "76382.dat"
 0 !AVATAR CATEGORY "Modulex" DESCRIPTION "Modulex" PART 1 0 0  0 1 0  0 0 1 "u7006.dat"
 0 !AVATAR CATEGORY "Monorail" DESCRIPTION "Monorail" PART 1 0 0  0 1 0  0 0 1 "2684c01.dat"
 0 !AVATAR CATEGORY "Mursten" DESCRIPTION "Mursten" PART 1 0 0  0 1 0  0 0 1 "u8003c.dat"

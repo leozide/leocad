@@ -473,7 +473,7 @@ lcInstructionsStepFit lcInstructions::GetStepFit(const lcInstructionsStep& Step,
 
 	const lcMatrix44 ViewMatrix = lcMatrix44LookAt(Fit.Front, lcVector3(0.0f, 0.0f, 0.0f), Fit.Up);
 
-	Fit.Extents = lcGetInstructionsExtents(Step.Model->GetStepBoundingBoxPoints(Step.Step), ViewMatrix);
+	Fit.Extents = lcGetInstructionsExtents(Step.Model->GetPiecesBoundingBoxPointsAtStep(Step.Step, lcGeometryBoundsMode::AvailableOnly), ViewMatrix);
 
 	if (!Fit.Extents.IsValid())
 		return Fit;
@@ -826,7 +826,7 @@ void lcInstructions::CheckOverlaps()
 				continue;
 
 			const lcInstructionsStep& Step = Page.Steps[Element.StepIndex];
-			const QSizeF Size = GetStepFit(Step, Step.Model->GetStepBoundingBoxPoints(LC_STEP_MAX)).Size;
+			const QSizeF Size = GetStepFit(Step, Step.Model->GetPiecesBoundingBoxPointsAtStep(LC_STEP_MAX, lcGeometryBoundsMode::AvailableOnly)).Size;
 
 			Element.UsedRect = QRectF(Element.Rect.center() - QPointF(Size.width() / 2.0, Size.height() / 2.0), Size);
 		}

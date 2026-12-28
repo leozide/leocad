@@ -60,6 +60,47 @@
       </layout>
      </item>
      <item>
+      <layout class="QHBoxLayout" name="cameraLayout">
+       <item>
+        <widget class="QLabel" name="CameraLabel">
+         <property name="text">
+          <string>Camera:</string>
+         </property>
+         <property name="buddy">
+          <cstring>CameraComboBox</cstring>
+         </property>
+         <property name="toolTip">
+          <string>Choose the view to render.</string>
+         </property>
+         <property name="whatsThis">
+          <string>&lt;p&gt;&lt;b&gt;Camera&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Current View uses the active view's camera. Choose a camera from the main model to render that view. All Cameras renders the main model once per camera and numbers the output files in camera order.&lt;/p&gt;</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QComboBox" name="CameraComboBox">
+         <property name="sizePolicy">
+          <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+           <horstretch>0</horstretch>
+           <verstretch>0</verstretch>
+          </sizepolicy>
+         </property>
+         <property name="toolTip">
+          <string>Choose the view to render.</string>
+         </property>
+         <property name="whatsThis">
+          <string>&lt;p&gt;&lt;b&gt;Camera&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Current View uses the active view's camera. Choose a camera from the main model to render that view. All Cameras renders the main model once per camera and numbers the output files in camera order.&lt;/p&gt;</string>
+         </property>
+         <item>
+          <property name="text">
+           <string>Current View</string>
+          </property>
+         </item>
+        </widget>
+       </item>
+      </layout>
+     </item>
+     <item>
       <widget class="lcRenderPreviewWidget" name="preview" native="true">
        <property name="toolTip">
         <string>Preview of the rendered image.</string>
@@ -110,6 +151,7 @@
  <tabstops>
   <tabstop>OutputEdit</tabstop>
   <tabstop>OutputBrowseButton</tabstop>
+  <tabstop>CameraComboBox</tabstop>
  </tabstops>
  <resources/>
  <connections/>

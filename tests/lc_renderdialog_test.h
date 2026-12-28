@@ -2,7 +2,7 @@
 
 #include "lc_exchange_test.h"
 
-// Integration tests for the dialogs that start POV-Ray and Blender, run by the model instance test executable.
+// Integration tests for the dialogs that start POV-Ray, Blender and eyesight-ng, run by the model instance test executable.
 class lcRenderDialogTests : public lcExchangeTests
 {
 	Q_OBJECT
@@ -38,4 +38,9 @@ private slots:
 	void RenderExistingFile_data();
 	void RenderExistingFile();
 	void RenderFileOfOtherProgram();
+	void RenderEyesight_data();
+	void RenderEyesight();
+	void RenderEyesightFailure();
+	void RenderAllCameras_data();
+	void RenderAllCameras();
 };

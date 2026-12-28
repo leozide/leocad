@@ -1,6 +1,7 @@
 #pragma once
 
 #include "lc_assettypes.h"
+#include "lc_rendertarget.h"
 
 struct lcPartThumbnail
 {
@@ -53,6 +54,7 @@ protected:
 	std::map<lcPartThumbnailId, lcPartThumbnail> mThumbnails;
 	int mNextThumbnailId = 1;
 
+	lcRenderTarget mRenderTarget;
 	std::unique_ptr<lcView> mView;
 	std::unique_ptr<lcModel> mModel;
 	std::map<lcPartThumbnailId, std::unique_ptr<lcModel>> mPendingGeneratedModels;

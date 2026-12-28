@@ -145,6 +145,7 @@ bool lcPOVRayExporter::CanInclude(const QString& FileName, bool UseLGEO)
 lcResult<void> lcPOVRayExporter::Export()
 {
 	CalculateLimits();
+	FindUsedColors();
 
 	WriteHeader();
 	WriteInclude(mScene.Options.HeaderIncludeFile, "", "\n\n");
@@ -164,10 +165,8 @@ lcResult<void> lcPOVRayExporter::Export()
 			return Result;
 	}
 
-	for (const lcModelPartsEntry& ModelPart : mScene.ModelParts)
-		WriteColor(ModelPart.ColorIndex);
-
-	WriteColor(lcGetColorIndex(LC_POVRAY_TOP_MODEL_COLOR));
+	for (int ColorIndex : mUsedColors)
+		WriteColor(ColorIndex);
 
 	WriteLgeoIncludes();
 	WriteMeshes();
@@ -281,6 +280,10 @@ void lcPOVRayExporter::WriteSettings()
 		}
 	}
 
+	const lcVector3& Position = mScene.Camera.mPosition;
+	const lcVector3& Target = mScene.Camera.mTargetPosition;
+	const lcVector3& Up = mScene.Camera.mUpVector;
+
 	// The scene has 25 LDU for each unit.
 	const lcVector3 Min = lcVector3(mMin[1], mMin[0], mMin[2]) / 25.0f;
 	const lcVector3 Max = lcVector3(mMax[1], mMax[0], mMax[2]) / 25.0f;
@@ -304,7 +307,7 @@ void lcPOVRayExporter::WriteSettings()
 			"#ifndef (CameraLocation) #declare CameraLocation = <%g, %g, %g>; #end\n"
 			"#ifndef (CameraTarget) #declare CameraTarget = <%g, %g, %g>; #end\n"
 			"#ifndef (CameraAngle) #declare CameraAngle = %g; #end\n",
-			mScene.CameraUp[1], mScene.CameraUp[0], mScene.CameraUp[2], mScene.CameraPosition[1] / 25.0f, mScene.CameraPosition[0] / 25.0f, mScene.CameraPosition[2] / 25.0f, mScene.CameraTarget[1] / 25.0f, mScene.CameraTarget[0] / 25.0f, mScene.CameraTarget[2] / 25.0f, mScene.CameraAngle);
+			Up[1], Up[0], Up[2], Position[1] / 25.0f, Position[0] / 25.0f, Position[2] / 25.0f, Target[1] / 25.0f, Target[0] / 25.0f, Target[2] / 25.0f, mScene.Camera.m_fovy);
 	mFile.WriteLine(Line);
 	snprintf(Line, sizeof(Line),
 			"#ifndef (BackgroundColor) #declare BackgroundColor = <%1g, %1g, %1g>; #end\n"
@@ -345,7 +348,7 @@ void lcPOVRayExporter::WriteSettings()
 			"#ifndef (LgeoLibrary) #declare LgeoLibrary = %s; #end\n"
 			"#ifndef (ModelReflection) #declare ModelReflection = %i; #end\n"
 			"#ifndef (ModelShadow) #declare ModelShadow = %i; #end\n\n",
-			(mScene.Options.UseLGEO ? "true" : "false"), (mScene.Options.NoReflection ? 0 : 1), (mScene.Options.NoShadow ? 0 : 1));
+			(mUseLGEO ? "true" : "false"), (mScene.Options.NoReflection ? 0 : 1), (mScene.Options.NoShadow ? 0 : 1));
 	mFile.WriteLine(Line);
 }
 
@@ -398,16 +401,38 @@ void lcPOVRayExporter::WriteLightMacro()
 	mFile.WriteLine(Line);
 }
 
+void lcPOVRayExporter::FindUsedColors()
+{
+	std::set<const lcMesh*> VisitedMeshes;
+
+	mUsedColors.insert(lcGetColorIndex(LC_POVRAY_TOP_MODEL_COLOR));
+
+	for (const lcModelPartsEntry& ModelPart : mScene.ModelParts)
+	{
+		mUsedColors.insert(ModelPart.ColorIndex);
+		const lcMesh* Mesh = ModelPart.Mesh ? ModelPart.Mesh : ModelPart.PieceData->GetMesh();
+
+		if (!Mesh || !VisitedMeshes.insert(Mesh).second)
+			continue;
+
+		const lcMeshLod& Lod = Mesh->mLods[LC_MESH_LOD_HIGH];
+		for (int SectionIdx = 0; SectionIdx < Lod.NumSections; SectionIdx++)
+		{
+			const lcMeshSection& Section = Lod.Sections[SectionIdx];
+			if (Section.ColorIndex != gDefaultColor && (Section.PrimitiveType == LC_MESH_TRIANGLES || Section.PrimitiveType == LC_MESH_TEXTURED_TRIANGLES))
+				mUsedColors.insert(Section.ColorIndex);
+		}
+	}
+}
+
 void lcPOVRayExporter::WriteColorMacros()
 {
 	char Line[2048];
 
 	QStringList ColorMacros;
 
-	for (const lcModelPartsEntry& ModelPart : mScene.ModelParts)
+	for (int ColorIdx : mUsedColors)
 	{
-		int ColorIdx = ModelPart.ColorIndex;
-
 		if (lcIsColorTranslucent(ColorIdx))
 		{
 			if (!ColorMacros.contains("TranslucentColor"))
@@ -498,15 +523,32 @@ void lcPOVRayExporter::WriteCamera()
 {
 	char Line[2048];
 
-	const QString CameraName = lcMakePovIdentifier(mScene.CameraName, QLatin1String("Camera"));
+	const QString CameraName = lcMakePovIdentifier(mScene.Camera.GetName(), QLatin1String("Camera"));
 
 	snprintf(Line, sizeof(Line), "#if (Background)\n  background {\n    color rgb BackgroundColor\n  }\n#end\n\n");
 	mFile.WriteLine(Line);
 
-	// CameraAngle is the vertical one, but POV-Ray wants the horizontal one.
-	snprintf(Line, sizeof(Line), "#ifndef (Skip%s)\n  camera {\n    perspective\n    right x * image_width / image_height\n    sky CameraSky\n    location CameraLocation\n    look_at CameraTarget\n    angle degrees(2 * atan2(tan(radians(CameraAngle) / 2) * image_width / image_height, 1))\n  }\n#end\n\n",
-			CameraName.toLatin1().constData());
+	snprintf(Line, sizeof(Line), "#ifndef (Skip%s)\n  camera {\n", CameraName.toLatin1().constData());
 	mFile.WriteLine(Line);
+
+	const bool Orthographic = mScene.Camera.GetProjection() == lcCameraProjection::Orthographic;
+
+	if (Orthographic)
+	{
+		const float Height = mScene.Camera.GetOrthoHeight() / 25.0f;
+		snprintf(Line, sizeof(Line), "    orthographic\n    right x * %g * image_width / image_height\n    up y * %g\n", Height, Height);
+		mFile.WriteLine(Line);
+	}
+	else
+		mFile.WriteLine("    perspective\n    right x * image_width / image_height\n");
+
+	mFile.WriteLine("    sky CameraSky\n    location CameraLocation\n    look_at CameraTarget\n");
+
+	// CameraAngle is the vertical one, but POV-Ray wants the horizontal one.
+	if (!Orthographic)
+		mFile.WriteLine("    angle degrees(2 * atan(tan(radians(CameraAngle) / 2) * image_width / image_height))\n");
+
+	mFile.WriteLine("  }\n#end\n\n");
 }
 
 void lcPOVRayExporter::WriteLights()
@@ -693,47 +735,40 @@ lcResult<void> lcPOVRayExporter::LoadLgeoTables()
 void lcPOVRayExporter::WriteColor(int ColorIndex)
 {
 	char Line[2048];
+	lcColor* Color = &gColorList[ColorIndex];
 
-	if (!mColorTable[ColorIndex][0])
+	if (mLgeoColorTable[ColorIndex].empty())
 	{
-		lcColor* Color = &gColorList[ColorIndex];
+		snprintf(mColorTable[ColorIndex].data(), mColorTable[ColorIndex].size(), "lc_%s", Color->SafeName);
 
-		if (mLgeoColorTable[ColorIndex].empty())
+		if (lcIsColorTranslucent(ColorIndex))
 		{
-			snprintf(mColorTable[ColorIndex].data(), mColorTable[ColorIndex].size(), "lc_%s", Color->SafeName);
-
-			if (lcIsColorTranslucent(ColorIndex))
-			{
-				if (!mUseLGEO && !mMaterialColors.contains(mColorTable[ColorIndex].data()))
-					mMaterialColors.append(mColorTable[ColorIndex].data());
-
-				snprintf(Line, sizeof(Line), "#ifndef (lc_%s)\n#declare lc_%s = TranslucentColor(%g, %g, %g, TransFilter)\n#end\n\n",
-						Color->SafeName, Color->SafeName, Color->Value[0], Color->Value[1], Color->Value[2]);
-			}
-			else
-			{
-				const char* MacroName;
-
-				if (lcIsColorChrome(ColorIndex))
-					MacroName = "Chrome";
-				else if (lcIsColorRubber(ColorIndex))
-					MacroName = "Rubber";
-				else
-					MacroName = "Opaque";
-
-				snprintf(Line, sizeof(Line), "#ifndef (lc_%s)\n#declare lc_%s = %sColor(%g, %g, %g)\n#end\n\n", Color->SafeName, Color->SafeName, MacroName, Color->Value[0], Color->Value[1], Color->Value[2]);
-			}
+			snprintf(Line, sizeof(Line), "#ifndef (lc_%s)\n#declare lc_%s = TranslucentColor(%g, %g, %g, TransFilter)\n#end\n\n",
+					Color->SafeName, Color->SafeName, Color->Value[0], Color->Value[1], Color->Value[2]);
 		}
 		else
 		{
-			snprintf(mColorTable[ColorIndex].data(), mColorTable[ColorIndex].size(), "LDXColor%i", Color->Code);
+			const char* MacroName;
 
-			snprintf(Line, sizeof(Line), "#ifndef (LDXColor%i) // %s\n#declare LDXColor%i = material { texture { %s } }\n#end\n\n",
-					Color->Code, Color->Name, Color->Code, mLgeoColorTable[ColorIndex].c_str());
+			if (lcIsColorChrome(ColorIndex))
+				MacroName = "Chrome";
+			else if (lcIsColorRubber(ColorIndex))
+				MacroName = "Rubber";
+			else
+				MacroName = "Opaque";
+
+			snprintf(Line, sizeof(Line), "#ifndef (lc_%s)\n#declare lc_%s = %sColor(%g, %g, %g)\n#end\n\n", Color->SafeName, Color->SafeName, MacroName, Color->Value[0], Color->Value[1], Color->Value[2]);
 		}
-
-		mFile.WriteLine(Line);
 	}
+	else
+	{
+		snprintf(mColorTable[ColorIndex].data(), mColorTable[ColorIndex].size(), "LDXColor%i", Color->Code);
+
+		snprintf(Line, sizeof(Line), "#ifndef (LDXColor%i) // %s\n#declare LDXColor%i = material { texture { %s } }\n#end\n\n",
+				Color->Code, Color->Name, Color->Code, mLgeoColorTable[ColorIndex].c_str());
+	}
+
+	mFile.WriteLine(Line);
 }
 
 void lcPOVRayExporter::WriteLgeoIncludes()
@@ -827,7 +862,7 @@ void lcPOVRayExporter::WriteMeshes()
 		if (!Added)
 			continue;
 
-		Mesh->ExportPOVRay(mFile, MeshName.c_str(), &ColorTablePointer[0], ImageNames);
+		Mesh->ExportPOVRay(mFile, MeshName.c_str(), ColorTablePointer.data(), ImageNames, mUseLGEO);
 
 		snprintf(Line, sizeof(Line), "#declare lc_%s_clear = lc_%s\n\n", MeshName.c_str(), MeshName.c_str());
 		mFile.WriteLine(Line);
@@ -850,7 +885,7 @@ void lcPOVRayExporter::WriteModel()
 		const char* Suffix = lcIsColorTranslucent(ColorIdx) ? "_clear" : "";
 		const float* f = ModelPart.WorldMatrix.GetFloats();
 		char Modifier[32];
-		if (mUseLGEO || mMaterialColors.contains(mColorTable[ColorIdx].data()))
+		if (mUseLGEO || lcIsColorTranslucent(ColorIdx))
 			snprintf(Modifier, sizeof(Modifier), "material");
 		else
 			snprintf(Modifier, sizeof(Modifier), "texture");

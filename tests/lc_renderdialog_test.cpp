@@ -1,6 +1,7 @@
 #include "lc_global.h"
 #include "lc_renderdialog_test.h"
 #include "lc_blenderpreferences.h"
+#include "lc_eyesightsettingsdialog.h"
 #include "lc_mcptestproject.h"
 #include "lc_profile.h"
 #include "lc_qutils.h"
@@ -96,7 +97,7 @@ struct lcFakeRenderer
 			"for a; do case \"$a\" in +I*) f=${a#+I}; f=${f#\\\"}; cp \"${f%\\\"}\" \"$d/scene.pov\";; esac; done\n"
 			"[ -f \"$d/output\" ] && cat \"$d/output\"\n"
 			"[ -f \"$d/errors\" ] && cat \"$d/errors\" >&2\n"
-			"[ -f \"$d/picture\" ] && cp \"$d/picture\" \"$(tr '\\0' '\\n' < \"$d/arguments\" | sed -n 's/.*\"image_file\":\"\\([^\"]*\\)\".*/\\1/p')\"\n"
+			"[ -f \"$d/picture\" ] && cp \"$d/picture\" \"$(tr '\\0' '\\n' < \"$d/arguments\" | sed -n -e 's/.*, image_file=\"\\([^\"]*\\)\".*/\\1/p' -e '/^--output$/{n;p}')\"\n"
 			"touch \"$d/started\"\n"
 			"[ -f \"$d/wait\" ] && exec sleep 60\n"
 			"[ -f \"$d/fail\" ] && exit 3\n"
@@ -143,12 +144,31 @@ struct lcFakeRenderer
 	QString Program;
 };
 
-// Blender runs this text as code, so it must be the same for all projects. The values are in the last argument.
-static const char gBlenderCode[] = "import bpy, json, sys; bpy.ops.render_scene.lpub3d_render_ldraw('EXEC_DEFAULT', **json.loads(sys.argv[-1]))";
-
+// Blender runs its last argument as code. Returns the values in it, or nothing if it has anything else than a single call with literals.
 static QJsonObject lcGetBlenderValues(const QStringList& Arguments)
 {
-	return QJsonDocument::fromJson(Arguments.isEmpty() ? QByteArray() : Arguments.last().toUtf8()).object();
+	const QString Start = QLatin1String("import bpy; bpy.ops.render_scene.lpub3d_render_ldraw('EXEC_DEFAULT'");
+	const QRegularExpression Value(QLatin1String(R"(\G, (\w+)=("(?:[^"\\\x00-\x1f]|\\["\\/bfnrt]|\\u[0-9a-f]{4})*"|True|False|[0-9.]+))"));
+	const QString Code = Arguments.isEmpty() ? QString() : Arguments.last();
+	int Position = Start.size();
+	QJsonObject Values;
+
+	if (Arguments.value(Arguments.size() - 2) != QLatin1String("--python-expr") || !Code.startsWith(Start))
+		return QJsonObject();
+
+	for (QRegularExpressionMatch Match = Value.match(Code, Position); Match.hasMatch(); Match = Value.match(Code, Position))
+	{
+		const QString Literal = Match.captured(2);
+
+		if (Literal == QLatin1String("True") || Literal == QLatin1String("False"))
+			Values[Match.captured(1)] = Literal == QLatin1String("True");
+		else
+			Values[Match.captured(1)] = QJsonDocument::fromJson('[' + Literal.toUtf8() + ']').array().at(0);
+
+		Position = Match.capturedEnd();
+	}
+
+	return Code.mid(Position) == QLatin1String(")") ? Values : QJsonObject();
 }
 
 // Names that a shell, a batch file or Python would change or run.
@@ -211,6 +231,8 @@ static bool lcIsPicture(const QString& FileName, const QImage& Expected)
 // A project in a main window, a dialog and a fake renderer, with folders of their own for the settings.
 struct lcRenderDialogTest
 {
+	virtual ~lcRenderDialogTest() = default;
+
 	bool Load(const QByteArray& LDraw = "0 FILE car.ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3005.dat\n")
 	{
 		return Data.isValid() && Fake.Create("renderer") && Window.Load(LDraw);
@@ -291,7 +313,6 @@ struct lcRenderDialogTest
 	lcProfileStringScope BlenderPath{ LC_PROFILE_BLENDER_PATH, QString() };
 	lcProfileStringScope BlenderConfig{ LC_PROFILE_BLENDER_LDRAW_CONFIG_PATH, QString() };
 	lcProfileStringScope BlenderModule{ LC_PROFILE_BLENDER_IMPORT_MODULE, QString() };
-	lcProfileStringScope PartsLibrary{ LC_PROFILE_PARTS_LIBRARY, QString() };
 	lcProfileStringScope ProjectsPath{ LC_PROFILE_PROJECTS_PATH, Data.path() };
 };
 
@@ -320,13 +341,63 @@ struct lcBlenderTest : public lcRenderDialogTest
 		lcSetProfileString(LC_PROFILE_BLENDER_PATH, Fake.Program);
 		lcSetProfileString(LC_PROFILE_BLENDER_IMPORT_MODULE, Module);
 		lcSetProfileString(LC_PROFILE_BLENDER_LDRAW_CONFIG_PATH, Fake.Directory.filePath("config.ini"));
-		lcSetProfileString(LC_PROFILE_PARTS_LIBRARY, Fake.Directory.filePath("library.bin"));
 		Open(Mode);
 		GetOutput()->setText(Data.filePath("picture.png"));
 
 		return Fake.Write("picture", lcGetPng(lcGetTestPicture()));
 	}
 };
+
+struct lcEyesightTest : public lcRenderDialogTest
+{
+	bool Start(const QByteArray& LDraw = "0 FILE car.ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3005.dat\n")
+	{
+		if (!Load(LDraw))
+			return false;
+
+		lcSetProfileString(LC_PROFILE_EYESIGHT_PATH, Fake.Program);
+		lcSetProfileString(LC_PROFILE_EYESIGHT_LDRAW_PATH, Data.path());
+		Open(lcRenderDialogMode::RenderEyesight);
+		GetOutput()->setText(Data.filePath("picture.png"));
+
+		return Fake.Write("picture", lcGetPng(lcGetTestPicture()));
+	}
+
+	lcProfileStringScope EyesightPath{ LC_PROFILE_EYESIGHT_PATH, QString() };
+	lcProfileStringScope EyesightLibrary{ LC_PROFILE_EYESIGHT_LDRAW_PATH, QString() };
+};
+
+static std::unique_ptr<lcRenderDialogTest> lcStartRenderDialog(lcRenderDialogMode Mode, const QByteArray& LDraw = "0 FILE car.ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3005.dat\n")
+{
+	std::unique_ptr<lcRenderDialogTest> Test;
+	bool Started = false;
+
+	if (Mode == lcRenderDialogMode::RenderPOVRay)
+	{
+		std::unique_ptr<lcPovTest> PovTest = std::make_unique<lcPovTest>();
+		Started = PovTest->Start(LDraw);
+		Test = std::move(PovTest);
+	}
+	else if (Mode == lcRenderDialogMode::RenderBlender)
+	{
+		std::unique_ptr<lcBlenderTest> BlenderTest = std::make_unique<lcBlenderTest>();
+		Started = BlenderTest->Start(Mode, LDraw);
+		Test = std::move(BlenderTest);
+	}
+	else
+	{
+		std::unique_ptr<lcEyesightTest> EyesightTest = std::make_unique<lcEyesightTest>();
+		Started = EyesightTest->Start(LDraw);
+		Test = std::move(EyesightTest);
+	}
+
+	return Started ? std::move(Test) : nullptr;
+}
+
+static QByteArray lcGetCameraLine(const QString& Name)
+{
+	return "0 !LEOCAD CAMERA FOV 30 ZNEAR 25 ZFAR 50000 POSITION 0 -100 -500 TARGET_POSITION 0 0 0 UP_VECTOR 0 -1 0 NAME " + Name.toUtf8() + "\n";
+}
 
 #endif // LC_TEST_RENDER_DIALOG
 
@@ -426,7 +497,7 @@ void lcRenderDialogTests::RenderPovFailure_data()
 
 	QTest::newRow("exit code") << QByteArray("picture") << QByteArray("POV-Ray finished\n") << true << 1;
 	QTest::newRow("not finished") << QByteArray("picture") << QByteArray("Parse Error\n") << false << 1;
-	QTest::newRow("no picture") << QByteArray() << QByteArray("POV-Ray finished\n") << false << 2;
+	QTest::newRow("no picture") << QByteArray() << QByteArray("POV-Ray finished\n") << false << 1;
 }
 
 void lcRenderDialogTests::RenderPovFailure()
@@ -479,7 +550,8 @@ void lcRenderDialogTests::RenderPovMissing()
 
 	QVERIFY(QFile::setPermissions(Test.Fake.Directory.filePath("text"), QFile::ReadOwner | QFile::ExeOwner));
 	QVERIFY(Test.Render());
-	QCOMPARE(Test.Messages.Messages.mid(2), QStringList("Error starting POV-Ray."));
+	QCOMPARE(Test.Messages.Messages.size(), 3);
+	QVERIFY(Test.Messages.Messages[2].startsWith("Could not start '" + Test.Fake.Directory.filePath("text") + "'"));
 
 	// Without a folder it's searched like every program.
 	const lcEnvironmentScope Path("PATH", QFile::encodeName(Test.Fake.Directory.path()) + ':' + qgetenv("PATH"));
@@ -586,18 +658,15 @@ void lcRenderDialogTests::RenderBlenderArguments()
 	QVERIFY(!ImageFile.isEmpty());
 
 	QJsonObject Values{ { "resolution_width", lcGetProfileInt(LC_PROFILE_RENDER_WIDTH) }, { "resolution_height", lcGetProfileInt(LC_PROFILE_RENDER_HEIGHT) }, { "render_percentage", 100 },
-		{ "model_file", ModelFile }, { "image_file", ImageFile }, { "search_additional_paths", true }, { "cli_render", true } };
+		{ "model_file", ModelFile }, { "image_file", ImageFile }, { "preferences_file", QFileInfo(ModelFile).dir().filePath("blender-render.ini") }, { "search_additional_paths", true }, { "cli_render", true },
+		{ "use_ldraw_import_mm", Module == "MM" } };
 
-	if (Module == "MM")
-		Values["use_ldraw_import_mm"] = true;
-
-	QCOMPARE(Arguments.mid(0, 4), (QStringList{ "--background", "--python-expr", gBlenderCode, "--" }));
+	QCOMPARE(Arguments.mid(0, 4), (QStringList{ "--background", "--python-exit-code", "1", "--python-expr" }));
 	QCOMPARE(Arguments.size(), 5);
 	QCOMPARE(lcGetBlenderValues(Arguments), Values);
 
 	// Python needs a whole number.
-	QVERIFY(Arguments.last().contains("\"render_percentage\":100,"));
-	QVERIFY(Test.Fake.Read("environment").contains("LDRAW_DIRECTORY=" + QFile::encodeName(Test.Fake.Directory.path()) + "\n"));
+	QVERIFY(Arguments.last().contains("render_percentage=100,"));
 	QCOMPARE(QString::fromUtf8(Test.Fake.Read("folder")).trimmed(), QDir(Test.GetDataFolder()).filePath("Blender"));
 
 	QFile Model(ModelFile);
@@ -616,13 +685,13 @@ void lcRenderDialogTests::RenderBlenderFailure()
 {
 #if LC_TEST_RENDER_DIALOG
 	{
-		// Anything in the error output is an error, even if there is a picture.
 		lcBlenderTest Test;
 
 		QVERIFY(Test.Start(lcRenderDialogMode::RenderBlender));
-		QVERIFY(Test.Fake.Write("errors", "Traceback\n"));
+		QVERIFY(Test.Fake.Write("errors", "Traceback\n") && Test.Fake.Write("fail", QByteArray()));
 		QVERIFY(Test.Render());
 		QCOMPARE(Test.Messages.Messages, QStringList("An error occurred while rendering."));
+		QVERIFY(!QFileInfo::exists(Test.GetOutput()->text()));
 	}
 
 	{
@@ -644,22 +713,19 @@ void lcRenderDialogTests::RenderOpenInBlender()
 	lcBlenderTest Test;
 
 	// A program that writes nothing.
-	QVERIFY(Test.Start(lcRenderDialogMode::OpenInBlender));
+	QVERIFY(Test.Start(lcRenderDialogMode::RenderBlender));
 	Test.GetButton("Open in Blender")->click();
 	QVERIFY(!Test.Dialog->isVisible());
 	QVERIFY(QTest::qWaitFor([&Test]() { return Test.Fake.WasStarted(); }, 10000));
 
 	const QStringList Arguments = Test.Fake.GetArguments();
-	QCOMPARE(Arguments.size(), 9);
-	QCOMPARE(Arguments.mid(0, 8), (QStringList{ "--window-geometry", "200", "100", "1440", "900", "--python-expr", gBlenderCode, "--" }));
+	QCOMPARE(Arguments.size(), 7);
+	QCOMPARE(Arguments.mid(0, 6), (QStringList{ "--window-geometry", "200", "100", "1440", "900", "--python-expr" }));
 	const QJsonObject Values = lcGetBlenderValues(Arguments);
 	const QString ModelFile = Test.GetTemporaryFile(Values["model_file"].toString(), "car_Blender.ldr");
 	QVERIFY(!ModelFile.isEmpty());
 	QCOMPARE(Values["import_only"].toBool(), true);
 	QCOMPARE(Values["cli_render"].toBool(), true);
-#if QT_VERSION >= QT_VERSION_CHECK(5, 10, 0)
-	QVERIFY(Test.Fake.Read("environment").contains("LDRAW_DIRECTORY=" + QFile::encodeName(Test.Fake.Directory.path()) + "\n"));
-#endif
 	QCOMPARE(Test.Messages.Messages, QStringList());
 
 	// Blender can still be reading the model when the dialog is gone.
@@ -763,7 +829,7 @@ void lcRenderDialogTests::RenderOpenInBlenderMessages()
 #if LC_TEST_RENDER_DIALOG
 	lcBlenderTest Test;
 
-	QVERIFY(Test.Start(lcRenderDialogMode::OpenInBlender));
+	QVERIFY(Test.Start(lcRenderDialogMode::RenderBlender));
 	QVERIFY(Test.Fake.Write("output", "Warning: no lights\n"));
 	Test.GetButton("Open in Blender")->click();
 	Test.RemoveOpenedModel();
@@ -775,34 +841,34 @@ void lcRenderDialogTests::RenderOpenInBlenderMessages()
 
 void lcRenderDialogTests::RenderBlenderModelNames_data()
 {
-	QTest::addColumn<int>("Mode");
+	QTest::addColumn<bool>("Open");
 	QTest::addColumn<QString>("Name");
 
 #if LC_TEST_RENDER_DIALOG
 	const QStringList Names = lcGetHostileNames();
 
 	for (int NameIndex = 0; NameIndex < Names.size(); NameIndex++)
-		QTest::newRow(qPrintable(QString("render %1").arg(NameIndex))) << static_cast<int>(lcRenderDialogMode::RenderBlender) << Names[NameIndex].trimmed();
+		QTest::newRow(qPrintable(QString("render %1").arg(NameIndex))) << false << Names[NameIndex].trimmed();
 
 	// These wait some seconds for the output of Blender.
 	for (int NameIndex : { 0, 2, 6 })
-		QTest::newRow(qPrintable(QString("open %1").arg(NameIndex))) << static_cast<int>(lcRenderDialogMode::OpenInBlender) << Names[NameIndex].trimmed();
+		QTest::newRow(qPrintable(QString("open %1").arg(NameIndex))) << true << Names[NameIndex].trimmed();
 #endif
 }
 
 void lcRenderDialogTests::RenderBlenderModelNames()
 {
 #if LC_TEST_RENDER_DIALOG
-	QFETCH(int, Mode);
+	QFETCH(bool, Open);
 	QFETCH(QString, Name);
 	lcBlenderTest Test;
-	const lcRenderDialogMode DialogMode = static_cast<lcRenderDialogMode>(Mode);
 
-	QVERIFY(Test.Start(DialogMode, "0 FILE " + Name.toUtf8() + ".ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3005.dat\n"));
+	QVERIFY(Test.Start(lcRenderDialogMode::RenderBlender, "0 FILE " + Name.toUtf8() + ".ldr\n" + lcGetCameraLine(Name) + "1 4 0 0 0 1 0 0 0 1 0 0 0 1 3005.dat\n"));
+	Test.Dialog->findChild<QComboBox*>("CameraComboBox")->setCurrentIndex(1);
 
 	QVERIFY(Test.Fake.Write("output", "Blender 4.2\n"));
 
-	if (DialogMode == lcRenderDialogMode::OpenInBlender)
+	if (Open)
 	{
 		Test.GetButton("Open in Blender")->click();
 		QVERIFY(QTest::qWaitFor([&Test]() { return Test.Fake.WasStarted(); }, 10000));
@@ -815,11 +881,10 @@ void lcRenderDialogTests::RenderBlenderModelNames()
 
 	QCOMPARE(lcFindFiles(Test.Data.path(), "INJECTED"), QStringList());
 	QVERIFY(!QFileInfo::exists("INJECTED"));
-	QVERIFY(Arguments.contains(gBlenderCode));
 	QVERIFY(!Test.GetTemporaryFile(ModelFile, Name + "_Blender.ldr").isEmpty());
 	QVERIFY(QFileInfo::exists(ModelFile));
 
-	if (DialogMode == lcRenderDialogMode::OpenInBlender)
+	if (Open)
 		Test.RemoveOpenedModel();
 #else
 	QSKIP("The renderers are only replaced on Linux.");
@@ -855,7 +920,6 @@ void lcRenderDialogTests::RenderBlenderFolders()
 	QVERIFY(QFile::copy(Test.Fake.Program, Program));
 	lcSetProfileString(LC_PROFILE_PROJECTS_PATH, Projects);
 	lcSetProfileString(LC_PROFILE_BLENDER_PATH, Program);
-	lcSetProfileString(LC_PROFILE_PARTS_LIBRARY, Projects + "/library.bin");
 
 	// The text field has no line breaks.
 	const QString Picture = Name.contains('\n') ? Folder.filePath("picture.png") : Projects + '/' + Name + ".png";
@@ -869,10 +933,8 @@ void lcRenderDialogTests::RenderBlenderFolders()
 	QCOMPARE(lcFindFiles(Test.Data.path(), "INJECTED"), QStringList());
 	QCOMPARE(lcFindFiles(Test.Fake.Directory.path(), "INJECTED"), QStringList());
 	QVERIFY(!QFileInfo::exists("INJECTED"));
-	QVERIFY(Arguments.contains(gBlenderCode));
 	QVERIFY(!Test.GetTemporaryFile(Values["model_file"].toString(), "car_Blender.ldr").isEmpty());
 	QVERIFY(!Test.GetTemporaryFile(Values["image_file"].toString(), "leocad-blender-render.png").isEmpty());
-	QVERIFY(Test.Fake.Read("environment").contains("LDRAW_DIRECTORY=" + QFile::encodeName(Projects) + "\n"));
 	QCOMPARE(Test.Messages.Messages, QStringList());
 	QVERIFY(lcIsPicture(Picture, lcGetTestPicture()));
 #else
@@ -1038,22 +1100,22 @@ void lcRenderDialogTests::RenderJson()
 
 void lcRenderDialogTests::RenderBlenderMissing_data()
 {
-	QTest::addColumn<int>("Mode");
+	QTest::addColumn<QString>("ButtonText");
 
-	QTest::newRow("render") << static_cast<int>(lcRenderDialogMode::RenderBlender);
-	QTest::newRow("open") << static_cast<int>(lcRenderDialogMode::OpenInBlender);
+	QTest::newRow("render") << "Render";
+	QTest::newRow("open") << "Open in Blender";
 }
 
 void lcRenderDialogTests::RenderBlenderMissing()
 {
 #if LC_TEST_RENDER_DIALOG
-	QFETCH(int, Mode);
+	QFETCH(QString, ButtonText);
 	lcRenderDialogTest Test;
 
 	QVERIFY(Test.Load());
-	Test.Open(static_cast<lcRenderDialogMode>(Mode));
+	Test.Open(lcRenderDialogMode::RenderBlender);
 
-	QPushButton* Button = Test.GetButton(Mode == static_cast<int>(lcRenderDialogMode::OpenInBlender) ? "Open in Blender" : "Render");
+	QPushButton* Button = Test.GetButton(ButtonText);
 	QVERIFY(Button->isEnabled());
 
 	Button->click();
@@ -1092,7 +1154,7 @@ void lcRenderDialogTests::RenderBlenderSettings()
 	QVERIFY(Test.Render());
 	QCOMPARE(Test.Messages.Messages, QStringList());
 	QVERIFY(lcIsPicture(Test.GetOutput()->text(), lcGetTestPicture()));
-	QCOMPARE(Test.Fake.GetArguments().mid(0, 3), (QStringList{ "--background", BlendFile.fileName(), "--python-expr" }));
+	QCOMPARE(Test.Fake.GetArguments().mid(0, 3), (QStringList{ "--background", BlendFile.fileName(), "--python-exit-code" }));
 
 	const QString FileName = QDir(Test.GetDataFolder()).filePath("Blender/addons/" LC_BLENDER_ADDON_RENDER_FOLDER "/config/LDrawRendererPreferences.ini");
 	QCOMPARE(lcGetProfileString(LC_PROFILE_BLENDER_LDRAW_CONFIG_PATH), FileName);
@@ -1109,32 +1171,23 @@ void lcRenderDialogTests::RenderBlenderSettings()
 
 void lcRenderDialogTests::RenderExistingFile_data()
 {
-	QTest::addColumn<bool>("Blender");
+	QTest::addColumn<int>("Mode");
 
-	QTest::newRow("POV-Ray") << false;
-	QTest::newRow("Blender") << true;
+	QTest::newRow("POV-Ray") << static_cast<int>(lcRenderDialogMode::RenderPOVRay);
+	QTest::newRow("Blender") << static_cast<int>(lcRenderDialogMode::RenderBlender);
+	QTest::newRow("eyesight-ng") << static_cast<int>(lcRenderDialogMode::RenderEyesight);
 }
 
 void lcRenderDialogTests::RenderExistingFile()
 {
 #if LC_TEST_RENDER_DIALOG
-	QFETCH(bool, Blender);
-	std::unique_ptr<lcPovTest> PovTest;
-	std::unique_ptr<lcBlenderTest> BlenderTest;
+	QFETCH(int, Mode);
 	const QImage OldPicture = lcGetTestPicture(Qt::green);
+	const std::unique_ptr<lcRenderDialogTest> StartedTest = lcStartRenderDialog(static_cast<lcRenderDialogMode>(Mode));
 
-	if (Blender)
-	{
-		BlenderTest = std::make_unique<lcBlenderTest>();
-		QVERIFY(BlenderTest->Start(lcRenderDialogMode::RenderBlender));
-	}
-	else
-	{
-		PovTest = std::make_unique<lcPovTest>();
-		QVERIFY(PovTest->Start());
-	}
+	QVERIFY(StartedTest);
 
-	lcRenderDialogTest& Test = Blender ? static_cast<lcRenderDialogTest&>(*BlenderTest) : static_cast<lcRenderDialogTest&>(*PovTest);
+	lcRenderDialogTest& Test = *StartedTest;
 
 	const QString FileName = Test.GetOutput()->text();
 	QVERIFY(OldPicture.save(FileName));
@@ -1148,7 +1201,7 @@ void lcRenderDialogTests::RenderExistingFile()
 	QVERIFY(lcIsPicture(FileName, OldPicture));
 
 	// A render without a picture is an error and doesn't touch the file.
-	const char* PictureName = Blender ? "picture" : "output";
+	const char* PictureName = Mode == static_cast<int>(lcRenderDialogMode::RenderPOVRay) ? "output" : "picture";
 	Test.Messages.Answer = QMessageBox::Yes;
 	QVERIFY(QFile::remove(Test.Fake.Directory.filePath(PictureName)));
 	QVERIFY(Test.Render());
@@ -1199,6 +1252,129 @@ void lcRenderDialogTests::RenderFileOfOtherProgram()
 	QVERIFY(Test.Messages.Messages[0].contains(FileName));
 	QVERIFY(lcIsPicture(FileName, OtherPicture));
 	QVERIFY(lcIsPicture(OtherFileName, OtherPicture));
+#else
+	QSKIP("The renderers are only replaced on Linux.");
+#endif
+}
+
+void lcRenderDialogTests::RenderEyesight_data()
+{
+	QTest::addColumn<QString>("Name");
+
+#if LC_TEST_RENDER_DIALOG
+	const QStringList Names = lcGetHostileNames();
+
+	QTest::newRow("name") << "car";
+
+	for (int NameIndex = 0; NameIndex < Names.size(); NameIndex++)
+		QTest::newRow(qPrintable(QString("hostile %1").arg(NameIndex))) << Names[NameIndex].trimmed();
+#endif
+}
+
+// Nothing from the file is in the command line, also not the names of the model and the camera.
+void lcRenderDialogTests::RenderEyesight()
+{
+#if LC_TEST_RENDER_DIALOG
+	QFETCH(QString, Name);
+	lcEyesightTest Test;
+
+	QVERIFY(Test.Start("0 FILE " + Name.toUtf8() + ".ldr\n" + lcGetCameraLine(Name) + "1 4 0 0 0 1 0 0 0 1 0 0 0 1 3005.dat\n"));
+
+	QComboBox* Cameras = Test.Dialog->findChild<QComboBox*>("CameraComboBox");
+	QCOMPARE(Cameras->count(), 2);
+	QCOMPARE(Cameras->itemText(1), Name);
+	Cameras->setCurrentIndex(1);
+	Test.GetOutput()->setText(Test.Data.filePath(Name + ".png"));
+	QVERIFY(Test.Render());
+
+	const QStringList Arguments = Test.Fake.GetArguments();
+	const auto GetValue = [&Arguments](const char* Option) { return Arguments.value(Arguments.indexOf(Option) + 1); };
+
+	QVERIFY(!Test.GetTemporaryFile(GetValue("--ldrawfile"), "leocad-eyesight-render.ldr").isEmpty());
+	QVERIFY(!Test.GetTemporaryFile(GetValue("--output"), "leocad-eyesight-render.png").isEmpty());
+	QVERIFY(!Test.GetTemporaryFile(GetValue("--preview-file"), "leocad-eyesight-render.preview").isEmpty());
+	QCOMPARE(GetValue("--ldraw-dir"), Test.Data.path());
+	QVERIFY(QRegularExpression("^LeoCAD-[0-9a-f]{32}$").match(GetValue("--camera")).hasMatch());
+
+	if (Name != "car")
+		QVERIFY(Arguments.filter(Name).isEmpty());
+
+	QCOMPARE(lcFindFiles(Test.Data.path(), "INJECTED"), QStringList());
+	QCOMPARE(lcFindFiles(Test.Fake.Directory.path(), "INJECTED"), QStringList());
+	QVERIFY(!QFileInfo::exists("INJECTED"));
+	QCOMPARE(Test.Messages.Messages, QStringList());
+	QVERIFY(lcIsPicture(Test.GetOutput()->text(), lcGetTestPicture()));
+	QVERIFY(!QFileInfo::exists(GetValue("--ldrawfile")));
+#else
+	QSKIP("The renderers are only replaced on Linux.");
+#endif
+}
+
+void lcRenderDialogTests::RenderEyesightFailure()
+{
+#if LC_TEST_RENDER_DIALOG
+	lcEyesightTest Test;
+
+	QVERIFY(Test.Start());
+	QVERIFY(Test.Fake.Write("fail", QByteArray()));
+	QVERIFY(Test.Render());
+	QCOMPARE(Test.Messages.Messages, QStringList("An error occurred while rendering."));
+	QVERIFY(!QFileInfo::exists(Test.GetOutput()->text()));
+
+	// The program disappears.
+	QVERIFY(QFile::remove(Test.Fake.Program));
+	QVERIFY(Test.Render());
+	QCOMPARE(Test.Messages.Messages.size(), 2);
+	QVERIFY(Test.Messages.Messages[1].contains("executable not found"));
+#else
+	QSKIP("The renderers are only replaced on Linux.");
+#endif
+}
+
+void lcRenderDialogTests::RenderAllCameras_data()
+{
+	QTest::addColumn<int>("Mode");
+
+	QTest::newRow("POV-Ray") << static_cast<int>(lcRenderDialogMode::RenderPOVRay);
+	QTest::newRow("Blender") << static_cast<int>(lcRenderDialogMode::RenderBlender);
+	QTest::newRow("eyesight-ng") << static_cast<int>(lcRenderDialogMode::RenderEyesight);
+}
+
+void lcRenderDialogTests::RenderAllCameras()
+{
+#if LC_TEST_RENDER_DIALOG
+	QFETCH(int, Mode);
+	const std::unique_ptr<lcRenderDialogTest> Test = lcStartRenderDialog(static_cast<lcRenderDialogMode>(Mode), "0 FILE car.ldr\n" + lcGetCameraLine("one") + lcGetCameraLine("two") + "1 4 0 0 0 1 0 0 0 1 0 0 0 1 3005.dat\n");
+	const QImage OldPicture = lcGetTestPicture(Qt::green);
+
+	QVERIFY(Test);
+
+	QComboBox* Cameras = Test->Dialog->findChild<QComboBox*>("CameraComboBox");
+	QCOMPARE(Cameras->count(), 4);
+	Cameras->setCurrentIndex(3);
+
+	const QString First = Test->Data.filePath("picture-01.png");
+	const QString Second = Test->Data.filePath("picture-02.png");
+	QVERIFY(OldPicture.save(Second));
+
+	// It asks before the first one.
+	Test->Messages.Answer = QMessageBox::No;
+	QVERIFY(Test->Render());
+	QCOMPARE(Test->Messages.Messages.size(), 1);
+	QVERIFY(Test->Messages.Messages[0].contains(Second));
+	QVERIFY(!Test->Fake.WasStarted());
+	QVERIFY(lcIsPicture(Second, OldPicture) && !QFileInfo::exists(First));
+
+	Test->Messages.Answer = QMessageBox::Yes;
+	QVERIFY(Test->Render());
+	QCOMPARE(Test->Messages.Messages.size(), 2);
+	QVERIFY(lcIsPicture(First, lcGetTestPicture()));
+	QVERIFY(lcIsPicture(Second, lcGetTestPicture()));
+	QVERIFY(!QFileInfo::exists(Test->GetOutput()->text()));
+
+	QVERIFY(Test->Render());
+	QCOMPARE(Test->Messages.Messages.size(), 3);
+	QVERIFY(Test->Messages.Messages[2].contains("Some camera images already exist"));
 #else
 	QSKIP("The renderers are only replaced on Linux.");
 #endif

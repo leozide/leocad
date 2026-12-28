@@ -620,8 +620,8 @@ void lcProblemsTests::ProblemsList()
 
 		// They are in the middle of the view, large enough to see them, and not cut off.
 		lcVector3 Min(FLT_MAX, FLT_MAX, FLT_MAX), Max(-FLT_MAX, -FLT_MAX, -FLT_MAX);
-		Pieces[1]->CompareBoundingBox(Min, Max);
-		Pieces[2]->CompareBoundingBox(Min, Max);
+		Pieces[1]->CompareBoundingBox(Pieces[1]->GetWorldMatrix(), Min, Max);
+		Pieces[2]->CompareBoundingBox(Pieces[2]->GetWorldMatrix(), Min, Max);
 		lcVector3 Corners[8];
 		lcGetBoxCorners(Min, Max, Corners);
 		float Left = FLT_MAX, Right = -FLT_MAX;
@@ -635,7 +635,7 @@ void lcProblemsTests::ProblemsList()
 		QVERIFY(Right - Left > 100.0f);
 
 		// Parts in a submodel select it. It's in the second step, so it has to be shown first.
-		Model->SetCurrentStep(1);
+		Model->SetCurrentStep(1, true);
 		QCOMPARE(Tree->topLevelItem(3)->text(2), QString("2"));
 		QCOMPARE(Tree->topLevelItem(3)->text(3), QString("tower.ldr"));
 		Tree->setCurrentItem(Tree->topLevelItem(3));

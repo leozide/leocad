@@ -40,3 +40,4 @@ appdir
 LeoCAD-Windows*.exe
 *.snap
 __pycache__/
+*.pyc

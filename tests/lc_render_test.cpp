@@ -68,17 +68,17 @@ void lcRenderTests::RenderScenes_data()
 	AddRow("selected", [](lcRenderTestWindow& Test, lcPreferences&) { Test.Select({ 1, 2, 4 }, 1); });
 	AddRow("selected outline", [](lcRenderTestWindow& Test, lcPreferences& Preferences) { Preferences.mHighlightRenderMode = lcHighlightRenderMode::Outline; Test.Select({ 1, 2, 4 }, 1); });
 	AddRow("selected submodel", [](lcRenderTestWindow& Test, lcPreferences&) { Test.Select({ 4, 5 }, 5); });
-	AddRow("step 1", [](lcRenderTestWindow& Test, lcPreferences&) { Test.GetModel()->SetCurrentStep(1); });
-	AddRow("step 2", [](lcRenderTestWindow& Test, lcPreferences&) { Test.GetModel()->SetCurrentStep(2); });
-	AddRow("highlight", [](lcRenderTestWindow& Test, lcPreferences& Preferences) { Preferences.mHighlightNewParts = true; Test.GetModel()->SetCurrentStep(2); });
+	AddRow("step 1", [](lcRenderTestWindow& Test, lcPreferences&) { Test.GetModel()->SetCurrentStep(1, true); });
+	AddRow("step 2", [](lcRenderTestWindow& Test, lcPreferences&) { Test.GetModel()->SetCurrentStep(2, true); });
+	AddRow("highlight", [](lcRenderTestWindow& Test, lcPreferences& Preferences) { Preferences.mHighlightNewParts = true; Test.GetModel()->SetCurrentStep(2, true); });
 	AddRow("highlight outline", [](lcRenderTestWindow& Test, lcPreferences& Preferences)
 	{
 		Preferences.mHighlightNewParts = true;
 		Preferences.mHighlightRenderMode = lcHighlightRenderMode::Outline;
-		Test.GetModel()->SetCurrentStep(2);
+		Test.GetModel()->SetCurrentStep(2, true);
 	});
-	AddRow("fade", [](lcRenderTestWindow& Test, lcPreferences& Preferences) { Preferences.mFadeSteps = true; Preferences.mFadeStepsColor = LC_RGBA(128, 128, 128, 255); Test.GetModel()->SetCurrentStep(3); });
-	AddRow("fade translucent", [](lcRenderTestWindow& Test, lcPreferences& Preferences) { Preferences.mFadeSteps = true; Preferences.mFadeStepsColor = LC_RGBA(128, 128, 128, 128); Test.GetModel()->SetCurrentStep(3); });
+	AddRow("fade", [](lcRenderTestWindow& Test, lcPreferences& Preferences) { Preferences.mFadeSteps = true; Preferences.mFadeStepsColor = LC_RGBA(128, 128, 128, 255); Test.GetModel()->SetCurrentStep(3, true); });
+	AddRow("fade translucent", [](lcRenderTestWindow& Test, lcPreferences& Preferences) { Preferences.mFadeSteps = true; Preferences.mFadeStepsColor = LC_RGBA(128, 128, 128, 128); Test.GetModel()->SetCurrentStep(3, true); });
 	AddRow("hidden", [](lcRenderTestWindow& Test, lcPreferences&) { Test.Select({ 4, 0 }, 0); Test.GetModel()->HideSelectedPieces(); });
 	AddRow("edit submodel", [](lcRenderTestWindow& Test, lcPreferences&)
 	{
@@ -401,7 +401,7 @@ void lcRenderTests::RenderLargeModelStates()
 				Test.SetCamera(lcVector3(1500.0f, -1600.0f, 3000.0f), lcVector3(110.0f, 110.0f, 264.0f));
 
 				if (State == 3)
-					Test.GetModel()->SetCurrentStep(2);
+					Test.GetModel()->SetCurrentStep(2, true);
 
 				// The first piece is the block.
 				if (State == 1)
@@ -622,16 +622,16 @@ void lcRenderTests::LargeModelAssetState()
 
 	lcPieceData* PieceData = Model->GetPieces()[0]->mPieceData.Get();
 	lcModelProxy& Proxy = Model->GetProxy();
-	const lcAssetState State = PieceData->mState;
+	const lcAssetState State = PieceData->GetAssetState();
 
 	Proxy.Update();
 	QVERIFY(!Proxy.IsIncomplete());
 
-	PieceData->SetState(lcAssetState::Failed);
+	PieceData->SetAssetState(lcAssetState::Failed);
 	Proxy.Update();
 	const bool WasIncomplete = Proxy.IsIncomplete();
 
-	PieceData->SetState(State);
+	PieceData->SetAssetState(State);
 	Proxy.Update();
 	QVERIFY(WasIncomplete);
 	QVERIFY(!Proxy.IsIncomplete());
@@ -690,11 +690,11 @@ void lcRenderTests::LargeModelBounds()
 	std::vector<float> Previous = GetBounds(false);
 	QVERIFY(IsSame(GetBounds(true), Previous));
 
-	const auto Move = [](lcModel* Model, const lcVector3& Position)
+	const auto Move = [](lcModel* Model, lcPiece* Piece, const lcVector3& Position)
 	{
 		lcPieceEdit Edit;
 		Edit.Type = lcPieceEditType::Move;
-		Edit.Pieces = { Model->GetPieces().back().get() };
+		Edit.Pieces = { Piece };
 		Edit.Position = Position;
 		Model->EditPieces({ Edit }, "Move", nullptr);
 	};
@@ -704,12 +704,12 @@ void lcRenderTests::LargeModelBounds()
 
 	const std::vector<std::pair<const char*, std::function<void()>>> Changes =
 	{
-		{ "move in the inner submodel", [&]() { Move(Roof, lcVector3(400.0f, 30.0f, 200.0f)); } },
+		{ "move in the inner submodel", [&]() { Move(Roof, Roof->GetPieces().back().get(), lcVector3(400.0f, 30.0f, 200.0f)); } },
 		{ "undo", [&]() { Roof->UndoAction(); } },
 		{ "redo", [&]() { Roof->RedoAction(); } },
 		{ "hide", [&]() { Roof->GetPieces().back()->SetHidden(true); } },
-		{ "move in the outer submodel", [&]() { Move(House, lcVector3(-500.0f, 0.0f, 0.0f)); } },
-		{ "move a submodel", [&]() { Window.GetModel()->GetPieces()[4]->SetPosition(lcVector3(0.0f, 900.0f, 0.0f), 1, false); Window.GetModel()->CalculateStep(LC_STEP_MAX); } }
+		{ "move in the outer submodel", [&]() { Move(House, House->GetPieces().back().get(), lcVector3(-500.0f, 0.0f, 0.0f)); } },
+		{ "move a submodel", [&]() { Move(Window.GetModel(), Window.GetModel()->GetPieces()[4].get(), lcVector3(0.0f, 900.0f, 0.0f)); } }
 	};
 
 	for (const auto& [Name, Change] : Changes)

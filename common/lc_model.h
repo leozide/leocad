@@ -64,6 +64,7 @@ class lcModelHistorySelect;
 class lcModelHistoryEdit;
 class lcModelHistoryProperties;
 enum class lcModelChange;
+class lcRenderTarget;
 enum class lcModelHistoryEditMerge;
 
 #define LC_SEL_NO_PIECES                0x0001 // No pieces in model
@@ -256,11 +257,6 @@ public:
 	void RestoreAssetSourceState(const lcModelAssetSourceState& State);
 	std::vector<QString> GetAssetSearchDirectories() const;
 
-	bool IsActive() const
-	{
-		return mActive;
-	}
-
 	bool IsModified() const;
 	void SetSaved();
 
@@ -271,7 +267,7 @@ public:
 	void UpdatePieceData(std::vector<lcModel*>& UpdatedModels);
 	void QueueMeshBuild();
 	void UpdateAllViews() const;
-	void RefreshPreview() const;
+	void UpdateReferencedModels() const;
 	std::vector<lcPieceDataRef> GetRequiredPieceData() const;
 	std::vector<lcPiece*> GetRequiredSynthPieces() const;
 	void WaitForAssets() const;
@@ -398,19 +394,7 @@ public:
 	{
 		return mCurrentStep;
 	}
-	lcStep GetEvaluatedStep() const
-	{
-		return mEvaluatedStep;
-	}
-
-	void SetActive(bool Active);
-	void CalculateStep(lcStep Step);
-	void SetCurrentStep(lcStep Step);
-	void SetTemporaryStep(lcStep Step)
-	{
-		mCurrentStep = Step;
-		CalculateStep(Step);
-	}
+	void SetCurrentStep(lcStep Step, bool UpdateUI);
 
 	void ShowFirstStep();
 	void ShowLastStep();
@@ -506,7 +490,7 @@ public:
 	void ShowEditGroupsDialog();
 
 	void SaveLDraw(QTextStream& Stream, bool SelectedOnly, lcStep LastStep, lcModelSaveMode SaveMode) const;
-	void LoadLDraw(QIODevice& Device, Project* Project);
+	lcResult<void> LoadLDraw(QIODevice& Device, Project* Project);
 	bool LoadLDD(const QString& FileData);
 	bool LoadInventory(const std::vector<lcSetInventoryItem>& SetInventory);
 	void Merge(std::unique_ptr<lcModel> Other);
@@ -537,14 +521,14 @@ public:
 		return mPreviewInsertPieceInfo;
 	}
 
-	void GetScene(lcScene* Scene, const lcCamera* ViewCamera, const lcRenderOptions& Options) const;
+	void GetScene(lcScene* Scene, const lcCamera* ViewCamera, lcStep Step, bool AllowHighlight, bool AllowFade, bool UseEditorVisibility) const;
 	void AddSubModelRenderMeshes(lcScene* Scene, const lcMatrix44& WorldMatrix, int DefaultColorIndex, lcRenderMeshState RenderMeshState, bool ParentActive) const;
-	QImage GetStepImage(bool Zoom, int Width, int Height, lcStep Step);
+	QImage GetStepImage(int Width, int Height, lcStep Step) const;
 	// Waits for the required assets and never shows messages. The camera must be a simple camera, it's only changed to show all pieces if Zoom is set.
-	lcResult<QImage> RenderStepImage(bool Zoom, int Width, int Height, lcStep Step, lcCamera* Camera, const lcBackgroundOptions& Background, const lcRenderOptions& Options, bool* Simplified);
+	lcResult<QImage> RenderStepImage(bool Zoom, int Width, int Height, lcStep Step, lcCamera* Camera, const lcBackgroundOptions& Background, const lcRenderOptions& Options, bool* Simplified) const;
 	// Empty inventory succeeds with a null image; rendering failures return an error.
 	lcResult<QImage> GetPartsListImage(int MaxWidth, lcStep Step, quint32 BackgroundColor, QFont Font, QColor TextColor, bool KeepMissingParts) const;
-	lcResult<void> SaveStepImages(const QString& BaseName, bool AddStepSuffix, bool Zoom, int Width, int Height, lcStep Start, lcStep End, const lcBackgroundOptions& Background);
+	lcResult<void> SaveStepImages(const QString& BaseName, bool AddStepSuffix, int Width, int Height, lcStep Start, lcStep End, const lcBackgroundOptions& Background) const;
 
 	void RayTest(lcObjectRayTest& ObjectRayTest) const;
 	void BoxTest(lcObjectBoxTest& ObjectBoxTest) const;
@@ -571,10 +555,8 @@ public:
 	bool GetSelectionCenter(lcVector3& Center) const;
 	lcBoundingBox GetAllPiecesBoundingBox() const;
 	bool GetVisiblePiecesBoundingBox(lcVector3& Min, lcVector3& Max) const;
-	std::vector<lcVector3> GetPiecesBoundingBoxPoints(lcGeometryBoundsMode Mode, bool ShowSelectedPieces = true) const;
-
-	// Returns points around the pieces that are visible in a step, without the ones that are only shown because they are selected.
-	std::vector<lcVector3> GetStepBoundingBoxPoints(lcStep Step);
+	std::vector<lcVector3> GetPiecesBoundingBoxPoints(lcGeometryBoundsMode Mode) const;
+	std::vector<lcVector3> GetPiecesBoundingBoxPointsAtStep(lcStep Step, lcGeometryBoundsMode Mode) const;
 	void GetPartsList(int DefaultColorIndex, bool ScanSubModels, bool AddSubModels, lcPartsList& PartsList) const;
 	void GetPartsListForStep(lcStep Step, int DefaultColorIndex, lcPartsList& PartsList, bool Cumulative) const;
 	void GetModelParts(const lcMatrix44& WorldMatrix, int DefaultColorIndex, std::vector<lcModelPartsEntry>& ModelParts) const;
@@ -695,15 +677,16 @@ public:
 	void ShowMinifigDialog();
 	void UpdateInterface();
 
-protected:
-	void CompareBoundingBox(const lcPiece* Piece, lcVector3& Min, lcVector3& Max) const;
+private:
+	void CompareBoundingBox(const lcPiece* Piece, const lcMatrix44& PieceWorldMatrix, lcVector3& Min, lcVector3& Max) const;
 	void AddApproximateBoundingBoxPoints(const lcMatrix44& WorldMatrix, std::vector<lcVector3>& Points) const;
 
+	lcContext* PrepareStepImage(const lcView* ActiveView, int Width, int Height, lcCamera& Camera, lcRenderTarget& Target) const;
+	QImage RenderStepImage(lcContext* Context, const lcCamera& Camera, lcRenderTarget& Target, lcStep Step, const lcBackgroundOptions& Background, const lcRenderOptions& Options, bool* Simplified) const;
 	// Shows a message if a piece can't be added because there would be too many levels of submodels.
 	bool CanAddSubmodel(const lcPieceData* PieceData) const;
 
 	void ApplyMoveTool(const lcVector3& Distance, const lcVector3& PieceDistance, bool AllowRelative, bool AlternateButtonDrag);
-	lcResult<QImage> RenderStepImageWithReadyAssets(bool Zoom, int Width, int Height, lcStep Step, lcCamera* OutputCamera, const lcBackgroundOptions& Background, const lcRenderOptions& Options, bool* Simplified);
 
 	// Puts a copy behind each piece and copies their groups. Returns the copies in the order of the pieces.
 	std::vector<lcPiece*> CopyPieces(const std::vector<lcPiece*>& SourcePieces);
@@ -712,6 +695,8 @@ protected:
 	std::vector<lcStepLinePiece> GetStepLinePieces(const std::vector<lcStep>* Steps) const;
 	lcStepLineWriter MakeStepLineWriter(const std::vector<lcStepLinePiece>& Pieces, lcStep LastStep, std::function<void(const QString& Line)> WriteFunction) const;
 	size_t CountStepRotations(const std::vector<lcStepLinePiece>& Pieces) const;
+	std::vector<lcVector3> GetPiecesBoundingBoxPoints(lcStep Step, lcGeometryBoundsMode Mode, bool UseEditorState) const;
+	void UpdateCurrentStep();
 	void DeleteModel();
 	lcPieceDataRef AcquireInsertPieceData(lcPieceData* PieceData) const;
 
@@ -763,8 +748,8 @@ protected:
 	void InsertMovedPieces(lcPieceEditState& State);
 	void ShowMirrorResult(const lcMirrorResult& Result);
 	std::vector<lcPiece*> MirrorPieces(const std::vector<lcPiece*>& SourcePieces, const lcVector3& Normal, const lcVector3& Point, bool Copy, lcMirrorResult& Result);
-	bool GetZoomExtentsPoints(const lcMatrix44& WorldMatrix, lcGeometryBoundsMode Mode, std::vector<lcVector3>& Points, lcVector3& Center) const;
-	void ZoomToPoints(lcCamera* Camera, float Aspect, const std::vector<lcVector3>& Points, const lcVector3& Center, bool AdjustFarPlane, const QString& Description);
+	bool GetZoomExtentsPoints(const lcMatrix44& WorldMatrix, lcGeometryBoundsMode Mode, std::vector<lcVector3>& Points) const;
+	void ZoomToPoints(lcCamera* Camera, float Aspect, const std::vector<lcVector3>& Points, bool AdjustFarPlane, const QString& Description);
 	void InsertStep(lcStep Step);
 	void RemoveStep(lcStep Step);
 	void ChangeStepsAction(void (lcModel::*Change)(lcStep), lcStep Step, const QString& Description);
@@ -782,10 +767,7 @@ protected:
 	lcPieceDataRef mPieceData;
 
 	bool mIsPreview;
-	bool mActive;
 	lcStep mCurrentStep;
-	// The step currently reflected by the cached piece, camera, and light transforms.
-	lcStep mEvaluatedStep = 1;
 	lcVector3 mMouseToolDistance;
 	lcVector3 mMouseToolMoveStartPosition;
 	lcVector3 mMouseToolMoveEndPosition;

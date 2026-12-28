@@ -178,9 +178,7 @@ struct lcPlacementTestWindow : lcPlacementTestParts, lcMcpTestWindow
 		if (!Buffer.open(QIODevice::ReadOnly))
 			return false;
 
-		Model->LoadLDraw(Buffer, gApplication->mProject);
-
-		return static_cast<bool>(Model->EnsureAssetsReady());
+		return Model->LoadLDraw(Buffer, gApplication->mProject) && static_cast<bool>(Model->EnsureAssetsReady());
 	}
 
 	lcPieceDataRef GetPart(const QByteArray& Name) const

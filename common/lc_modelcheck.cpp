@@ -313,7 +313,7 @@ bool lcModelCheckSnapshot::AddPiece(const lcPiece* Piece, const lcMatrix44& Tran
 	if (++mTimeCounter % 1024 == 0 && mTimer.elapsed() > mMaxTime)
 		return false;
 
-	const lcMatrix44 World = lcMul(Piece->GetWorldMatrix(LC_STEP_MAX), Transform);
+	const lcMatrix44 World = lcMul(Piece->GetWorldMatrixAtStep(LC_STEP_MAX), Transform);
 
 	if (mRegion && !IsInRegion(lcTransformBox(Piece->GetBoundingBox(), World), *mRegion))
 		return true;
@@ -378,7 +378,7 @@ const lcModelCheckSnapshot::lcPartShape* lcModelCheckSnapshot::GetShape(const lc
 
 	// The box of a part that uses other parts can change without a new mesh.
 	const lcMesh* const Mesh = PieceData->GetMesh();
-	const bool UseCache = mShapeCache && Mesh && PieceData->mState == lcAssetState::Loaded && !PieceData->IsModel();
+	const bool UseCache = mShapeCache && Mesh && PieceData->GetAssetState() == lcAssetState::Loaded && !PieceData->IsModel();
 
 	if (UseCache)
 	{
@@ -403,7 +403,7 @@ std::shared_ptr<const lcModelCheckSnapshot::lcPartShape> lcModelCheckSnapshot::C
 	std::shared_ptr<lcPartShape> Shape = std::make_shared<lcPartShape>();
 
 	// The shape of flexible parts is different for each piece.
-	if (PieceData->mState != lcAssetState::Loaded || !PieceData->GetMesh() || PieceData->GetSynthInfo())
+	if (PieceData->GetAssetState() != lcAssetState::Loaded || !PieceData->GetMesh() || PieceData->GetSynthInfo())
 		return Shape;
 
 	AddStuds(*Shape, PieceData);

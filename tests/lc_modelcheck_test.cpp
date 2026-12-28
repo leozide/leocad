@@ -151,9 +151,9 @@ void lcModelCheckTests::ConnectedPiecesRandom()
 
 		if (Piece->mPieceData->IsModel())
 			for (const std::unique_ptr<lcPiece>& Child : Piece->mPieceData->GetModel()->GetPieces())
-				PieceShapes.emplace_back(&Child->mPieceData->GetConnections(), lcMul(Child->GetWorldMatrix(1), Piece->GetWorldMatrix(1)));
+				PieceShapes.emplace_back(&Child->mPieceData->GetConnections(), lcMul(Child->GetWorldMatrixAtStep(1), Piece->GetWorldMatrixAtStep(1)));
 		else
-			PieceShapes.emplace_back(&Piece->mPieceData->GetConnections(), Piece->GetWorldMatrix(1));
+			PieceShapes.emplace_back(&Piece->mPieceData->GetConnections(), Piece->GetWorldMatrixAtStep(1));
 
 		Shapes.push_back(std::move(PieceShapes));
 	}
@@ -206,14 +206,14 @@ void lcModelCheckTests::ConnectedPiecesVisibility()
 	QVERIFY(Model->EnsureAssetsReady());
 	QCOMPARE(Model->GetPieces().size(), size_t(6));
 
-	Model->SetCurrentStep(3);
+	Model->SetCurrentStep(3, true);
 	QCOMPARE(lcCheckSelect(Model, 0, lcSelectionMode::Connected), (std::vector<size_t>{ 0, 1, 2, 3, 4 }));
 	QCOMPARE(lcCheckSelect(Model, 1, lcSelectionMode::Adjacent), (std::vector<size_t>{ 0, 1, 2 }));
 
 	// A submodel without parts isn't connected to anything.
 	QCOMPARE(lcCheckSelect(Model, 5, lcSelectionMode::Connected), (std::vector<size_t>{ 5 }));
 
-	Model->SetCurrentStep(2);
+	Model->SetCurrentStep(2, true);
 	QCOMPARE(lcCheckSelect(Model, 0, lcSelectionMode::Connected), (std::vector<size_t>{ 0, 1, 2, 3 }));
 
 	Model->GetPieces()[2]->SetHidden(true);

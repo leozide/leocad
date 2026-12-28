@@ -23,11 +23,7 @@ struct lcPOVRayScene
 	const std::vector<lcPOVRayImage>& Images;
 	const std::vector<std::unique_ptr<lcLight>>& Lights;
 	lcMatrix44 LightToWorld;
-	QString CameraName;
-	lcVector3 CameraPosition;
-	lcVector3 CameraTarget;
-	lcVector3 CameraUp;
-	float CameraAngle;
+	const lcCamera& Camera;
 	lcVector3 BackgroundColor;
 	QString LGEOPath;
 };
@@ -54,6 +50,7 @@ private:
 	void WriteInclude(const QString& FileName, const char* Before, const char* After);
 	void WriteSettings();
 	void WriteLightMacro();
+	void FindUsedColors();
 	void WriteColorMacros();
 	void WriteCamera();
 	void WriteLights();
@@ -76,6 +73,6 @@ private:
 	std::map<const lcPieceData*, std::pair<char[LC_PIECE_NAME_LEN + 1], int>> mPieceTable;
 	std::vector<std::array<char, LC_MAX_COLOR_NAME + 3>> mColorTable;
 	std::vector<std::string> mLgeoColorTable;
-	QStringList mMaterialColors;
+	std::set<int> mUsedColors;
 	std::map<const lcMesh*, std::string> mMeshNames;
 };

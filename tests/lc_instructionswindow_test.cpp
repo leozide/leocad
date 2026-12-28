@@ -269,7 +269,7 @@ void lcInstructionsWindowTests::ProjectChangeSignals()
 	// Only once for all of the moves of the mouse.
 	lcView* const View = Test.Window->GetActiveView();
 
-	Main->SetCurrentStep(4);
+	Main->SetCurrentStep(4, true);
 	Main->BeginMouseTool(lcTool::Move, View);
 	Main->UpdateMoveTool(lcVector3(20.0f, 0.0f, 0.0f), false, false, false);
 	Main->UpdateMoveTool(lcVector3(40.0f, 0.0f, 0.0f), false, false, false);

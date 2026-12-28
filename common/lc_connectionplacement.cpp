@@ -4,6 +4,7 @@
 #include "lc_modelcheck.h"
 #include "lc_piecedata.h"
 #include "piece.h"
+#include "project.h"
 
 constexpr size_t lcConnectionPlacementMaxCandidates = 20000;
 constexpr size_t lcConnectionPlacementMaxOverlapSeats = 10; // Seats with all pieces that they overlap.
@@ -159,17 +160,42 @@ lcMatrix33 lcConnectionSeating::GetStudAxisRotation(const lcMatrix33& StartRotat
 	return lcMatrix33Identity();
 }
 
+const lcModel* lcConnectionSeating::GetConnectionModel(const lcPieceData* PieceData)
+{
+	return PieceData->IsProject() ? PieceData->GetProject()->GetMainModel() : PieceData->GetModel();
+}
+
+void lcConnectionSeating::VisitConnectionParts(const lcPieceData* PieceData, const lcMatrix44& Transform, const std::function<void(const lcPieceData*, const lcMatrix44&)>& Visit)
+{
+	const lcModel* const Model = GetConnectionModel(PieceData);
+
+	// Models only have connections of their own if they are decorated parts.
+	if (!Model || !PieceData->GetConnections().empty())
+		Visit(PieceData, Transform);
+
+	if (Model)
+		for (const std::unique_ptr<lcPiece>& Piece : Model->GetPieces())
+			if (Piece->IsVisibleInSubModel())
+				VisitConnectionParts(Piece->mPieceData.Get(), lcMul(Piece->GetWorldMatrixAtStep(LC_STEP_MAX), Transform), Visit);
+}
+
 void lcConnectionSeating::AddConnectionEndpoints(std::vector<ConnectionEndpoint>& Endpoints, const lcPiece* Piece,
 	const lcPieceData* PieceData, const lcMatrix44& Transform)
 {
-	const lcConnections& Connections = PieceData->GetConnections();
-	for (size_t Index = 0; Index < Connections.size(); Index++)
+	// Keep the top-level piece for picking, but distinguish repeated parts inside it for occupancy and retention.
+	size_t Instance = 0;
+	VisitConnectionParts(PieceData, Transform, [&](const lcPieceData* Part, const lcMatrix44& World)
 	{
-		const ConnectionPoint Point(Connections[Index], Transform);
-		const lcVector3& Position = Point.Position;
-		if (std::isfinite(Position.x) && std::isfinite(Position.y) && std::isfinite(Position.z))
-			Endpoints.push_back({ Piece, Point, std::nullopt, PieceData, Index });
-	}
+		const lcConnections& Connections = Part->GetConnections();
+		for (size_t Index = 0; Index < Connections.size(); Index++)
+		{
+			const ConnectionPoint Point(Connections[Index], World);
+			const lcVector3& Position = Point.Position;
+			if (std::isfinite(Position.x) && std::isfinite(Position.y) && std::isfinite(Position.z))
+				Endpoints.push_back({ Piece, Point, std::nullopt, Part, Index, Instance });
+		}
+		Instance++;
+	});
 }
 
 std::vector<lcConnectionSeating::ConnectionEndpoint>::const_iterator lcConnectionSeating::FindEndpointByX(const std::vector<ConnectionEndpoint>& Endpoints, float X)
@@ -227,7 +253,7 @@ const lcConnectionSeating::ConnectionOccupancy& lcConnectionSeating::GetOccupanc
 			if (Sorted && Other->Connection.Position.x > X + Range)
 				break;
 
-			const std::optional<SnapCorrection> Correction = Point.Piece != Other->Piece
+			const std::optional<SnapCorrection> Correction = (Point.Piece != Other->Piece || Point.Instance != Other->Instance)
 				? GetSnapCorrection(Point.Connection, Other->Connection, true, 0.0f, std::nullopt, std::nullopt) : std::nullopt;
 			if (!Correction)
 				continue;

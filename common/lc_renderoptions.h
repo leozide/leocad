@@ -17,6 +17,5 @@ struct lcRenderOptions
 	// Lets images of large models use simplified geometry like the window does. Other ones have all details.
 	bool Simplify = false;
 
-	bool ShowSelectedPieces = true; // Even if they are hidden or not there yet.
 	bool HighlightMask = false; // Draws only what can be seen of the new pieces, in blue, and everything else in black.
 };

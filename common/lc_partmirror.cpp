@@ -326,7 +326,7 @@ const lcPartMirrorCache::Shape& lcPartMirrorCache::GetShape(lcPieceData* PieceDa
 	// Parts that no model uses can be unloaded at any time.
 	const lcPieceDataRef PieceDataRef(PieceData);
 
-	if (!lcGetPiecesLibrary()->WaitForPieceData(PieceDataRef) || PieceData->mState != lcAssetState::Loaded || !PieceData->GetMesh())
+	if (!lcGetPiecesLibrary()->WaitForPieceData(PieceDataRef) || PieceData->GetAssetState() != lcAssetState::Loaded || !PieceData->GetMesh())
 	{
 		mMissingParts.push_back(PieceData);
 

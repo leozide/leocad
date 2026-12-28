@@ -280,7 +280,7 @@ const lcModelMirror::PoseIndex& lcModelMirror::GetPoseIndex(const lcModel* Model
 	for (const std::unique_ptr<lcPiece>& Piece : Model->GetPieces())
 	{
 		const lcBoundingBox& BoundingBox = Piece->mPieceData->GetBoundingBox();
-		const lcMatrix44 World = Piece->GetWorldMatrix(LC_STEP_MAX);
+		const lcMatrix44 World = Piece->GetWorldMatrixAtStep(LC_STEP_MAX);
 		const lcVector3 PieceCenter = lcMul31((BoundingBox.Min + BoundingBox.Max) * 0.5f, World);
 
 		// The mirror image of a part never has an old number.
@@ -481,8 +481,7 @@ const lcPartMirror& lcModelMirror::CreateMirroredModel(const lcModel* Source, co
 	UpdateCallouts(InstructionsData, Model->GetFileName(), Model->GetPieces());
 	Model->SetInstructionsData(InstructionsData);
 
-	Model->SetTemporaryStep(Source->GetCurrentStep());
-	Model->SetActive(false);
+	Model->SetCurrentStep(Source->GetCurrentStep(), false);
 
 	std::vector<lcModel*> UpdatedModels;
 	Model->UpdatePieceData(UpdatedModels);

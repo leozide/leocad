@@ -297,7 +297,7 @@ void lcInstructionsDataTests::InstructionsRandomChanges()
 		QBuffer Buffer(&Text);
 		Buffer.open(QIODevice::ReadOnly);
 		lcModel Copy("main.ldr", gApplication->mProject, false);
-		Copy.LoadLDraw(Buffer, gApplication->mProject);
+		QVERIFY(Copy.LoadLDraw(Buffer, gApplication->mProject));
 
 		// Without the steps that the model doesn't have any more.
 		lcInstructionsModelData Saved = Model->GetInstructionsData();

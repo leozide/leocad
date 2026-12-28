@@ -655,7 +655,7 @@ bool lcModelProxy::HaveMeshesChanged() const
 	{
 		const lcMesh* const Mesh = Used.PieceData->GetDisplayMesh();
 
-		return Used.PieceData->mState != Used.State || (Mesh ? Mesh->GetId() : 0) != Used.MeshId || lcPiece::GetSubmodel(Used.PieceData) != Used.Model;
+		return Used.PieceData->GetAssetState() != Used.State || (Mesh ? Mesh->GetId() : 0) != Used.MeshId || lcPiece::GetSubmodel(Used.PieceData) != Used.Model;
 	});
 }
 
@@ -762,7 +762,7 @@ void lcModelProxy::UpdatePieces()
 		if (UsedPieces.insert(PieceData).second)
 		{
 			const lcMesh* const Mesh = PieceData->GetDisplayMesh();
-			mUsedPieceData.push_back(UsedPieceData{ PieceData, Model, Mesh ? Mesh->GetId() : 0, PieceData->mState });
+			mUsedPieceData.push_back(UsedPieceData{ PieceData, Model, Mesh ? Mesh->GetId() : 0, PieceData->GetAssetState() });
 		}
 
 		if (PieceData->GetSynthInfo())
@@ -771,10 +771,10 @@ void lcModelProxy::UpdatePieces()
 		if (!Piece->IsVisibleInSubModel())
 			continue;
 
-		if (PieceData->mState != lcAssetState::Loaded || (PieceData->GetSynthInfo() && !Piece->HasGeneratedMesh()))
+		if (PieceData->GetAssetState() != lcAssetState::Loaded || (PieceData->GetSynthInfo() && !Piece->HasGeneratedMesh()))
 			mIncomplete = true;
 
-		const lcMatrix44 WorldMatrix = Piece->GetWorldMatrix(LC_STEP_MAX);
+		const lcMatrix44 WorldMatrix = Piece->GetWorldMatrixAtStep(LC_STEP_MAX);
 		const lcMesh* const Mesh = Piece->GetRenderMesh();
 
 		if (Mesh)
@@ -874,7 +874,7 @@ void lcModelProxy::UpdateShapes()
 		if (!Mesh || IsTranslucent(Piece.get(), Mesh))
 			return true;
 
-		const lcMatrix44 WorldMatrix = Piece->GetWorldMatrix(LC_STEP_MAX);
+		const lcMatrix44 WorldMatrix = Piece->GetWorldMatrixAtStep(LC_STEP_MAX);
 		const lcMeshShape& Shape = Mesh->GetShape();
 
 		return Shape.IsBox && lcIsAxisAligned(WorldMatrix) && IsInGrid(lcMul31(Shape.Box.Min, WorldMatrix)) && IsInGrid(lcMul31(Shape.Box.Max, WorldMatrix));
@@ -913,7 +913,7 @@ const std::vector<const lcPiece*>& lcModelProxy::GetVisiblePieces()
 			continue;
 		}
 
-		const lcMatrix44 WorldMatrix = Piece->GetWorldMatrix(LC_STEP_MAX);
+		const lcMatrix44 WorldMatrix = Piece->GetWorldMatrixAtStep(LC_STEP_MAX);
 		const lcMeshShape& Shape = Mesh->GetShape();
 		const int ColorIndex = Shape.ColorIndex == gDefaultColor ? Piece->GetColorIndex() : Shape.ColorIndex;
 		const bool Opaque = Shape.IsClosed && Shape.IsBox && ColorIndex != gDefaultColor && !lcIsColorTranslucent(ColorIndex) && lcIsAxisAligned(WorldMatrix);
@@ -1062,7 +1062,7 @@ void lcModelProxy::BuildGeometry(Geometry& Target, int Level) const
 			continue;
 
 		const lcMeshShape& Shape = Mesh->GetShape();
-		const lcMatrix44 WorldMatrix = Piece->GetWorldMatrix(LC_STEP_MAX);
+		const lcMatrix44 WorldMatrix = Piece->GetWorldMatrixAtStep(LC_STEP_MAX);
 		const int PieceColorIndex = Piece->GetColorIndex() == gDefaultColor ? Target.ColorIndex : Piece->GetColorIndex();
 
 		if (Shape.IsBox)

@@ -192,7 +192,7 @@ std::set<QString> lcMcpGetMissingPieces(const lcModel* Model)
 	std::set<QString> Missing;
 
 	for (const std::unique_ptr<lcPiece>& Piece : Model->GetPieces())
-		if (Piece->mPieceData->mState == lcAssetState::Failed && !lcMcpGetPieceDataModel(Piece->mPieceData.Get()))
+		if (Piece->mPieceData->GetAssetState() == lcAssetState::Failed && !lcMcpGetPieceDataModel(Piece->mPieceData.Get()))
 			Missing.insert(Piece->GetID());
 
 	return Missing;
@@ -219,9 +219,6 @@ void lcMcpAddWarnings(const QStringList& Warnings, QString& Text, QJsonObject& D
 
 void lcMcpModelChanged(lcModel* Model)
 {
-	if (!Model->IsActive())
-		Model->SetActive(false);
-
 	const lcModel* ActiveModel = gMainWindow->GetActiveModel();
 
 	if (ActiveModel && ActiveModel != Model)

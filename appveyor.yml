@@ -1,7 +1,6 @@
 version: '{branch}.{build}'
-skip_tags: true
 image:
-- Ubuntu1604
+- Ubuntu2004
 - macOS
 - Visual Studio 2022
 configuration: Release
@@ -65,13 +64,13 @@ for:
   -
     matrix:
       only:
-        - image: Ubuntu1604
+        - image: Ubuntu2004
         
     install:
-      - sudo apt-get -y install libqt5opengl5-dev libxcb-xinerama0
+      - sudo apt-get update
+      - sudo apt-get -y install qtbase5-dev qttools5-dev-tools libqt5opengl5-dev libxcb-xinerama0
       
     before_build:
-      - export PATH=$HOME/Qt/5.15/gcc_64/bin:$PATH
       - export TRAVIS_TAG=$APPVEYOR_REPO_TAG_NAME
       - export TRAVIS_REPO_SLUG=$APPVEYOR_REPO_NAME
       - export TRAVIS_COMMIT=$APPVEYOR_REPO_COMMIT
@@ -123,6 +122,7 @@ for:
      
     build_script:
       - qmake PREFIX=/usr QMAKE_APPLE_DEVICE_ARCHS="x86_64 arm64"
+      - "sed -i '' 's/-framework AGL//g' Makefile"
       - make
     
     after_build:

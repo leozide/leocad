@@ -416,7 +416,7 @@ void lcMcpCommandsTests::McpModelSteps()
 		"0 STEP\n"
 		"1 2 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n"));
 
-	const lcStep EvaluatedStep = Test.Current->GetMainModel()->GetEvaluatedStep();
+	const lcStep CurrentStep = Test.Current->GetMainModel()->GetCurrentStep();
 	const auto GetPieces = [&Test](int Step)
 	{
 		return Test.Call("get_model", { { "step", Step } }).Data.toObject()["pieces"].toArray();
@@ -434,7 +434,7 @@ void lcMcpCommandsTests::McpModelSteps()
 	QCOMPARE(Second[1].toObject()["color"].toInt(), 2);
 
 	QCOMPARE(Test.Call("get_model").Data.toObject()["total"].toInt(), 3);
-	QCOMPARE(Test.Current->GetMainModel()->GetEvaluatedStep(), EvaluatedStep);
+	QCOMPARE(Test.Current->GetMainModel()->GetCurrentStep(), CurrentStep);
 }
 
 void lcMcpCommandsTests::McpModelSummary()
@@ -498,7 +498,7 @@ void lcMcpCommandsTests::McpGetLDraw()
 
 	const lcMcpToolResult Main = Test.Call("get_ldraw");
 	QVERIFY(Main.Ok);
-	QCOMPARE(Main.Text, QString(gMcpTestModel));
+	QCOMPARE(Main.Text, QString(gMcpTestModel).replace("0 FILE sub.ldr", "0 NOFILE\n0 FILE sub.ldr") + "0 NOFILE\n");
 
 	const lcMcpToolResult Submodel = Test.Call("get_ldraw", { { "model", "sub.ldr" } });
 	QVERIFY(Submodel.Ok);
@@ -1129,12 +1129,13 @@ void lcMcpCommandsTests::McpEditInactiveModel()
 	lcModel* Sub = gApplication->mProject->GetModel("sub.ldr");
 	const QJsonObject SubArgument{ { "model", "sub.ldr" } };
 	QCoreApplication::processEvents();
+	const lcStep SubStep = Sub->GetCurrentStep();
 	const lcVector3 PreviousMax = Sub->GetPieceData()->GetBoundingBox().Max;
 
 	MCP_VERIFY(Test.Call("edit_model", { { "model", "sub.ldr" }, { "ops", QJsonArray{ lcMcpAddOp({ 0, -100, 0 }, 16, "3024.dat") } } }));
 	QCOMPARE(Test.GetModel(), Main);
 	QCOMPARE(Sub->GetPieces().size(), size_t(3));
-	QCOMPARE(Sub->GetEvaluatedStep(), LC_STEP_MAX);
+	QCOMPARE(Sub->GetCurrentStep(), SubStep);
 	QVERIFY(!Test.Window->mActions[LC_EDIT_UNDO]->isEnabled());
 
 	// The parent uses the new size of the submodel.
@@ -1143,7 +1144,7 @@ void lcMcpCommandsTests::McpEditInactiveModel()
 	MCP_ERROR(Test.Call("undo"), "nothing to undo in main.ldr");
 	MCP_VERIFY(Test.Call("undo", SubArgument));
 	QCOMPARE(Sub->GetPieces().size(), size_t(2));
-	QCOMPARE(Sub->GetEvaluatedStep(), LC_STEP_MAX);
+	QCOMPARE(Sub->GetCurrentStep(), SubStep);
 	QVERIFY(!Test.Window->mActions[LC_EDIT_REDO]->isEnabled());
 	MCP_VERIFY(Test.Call("redo", SubArgument));
 	QCOMPARE(Sub->GetPieces().size(), size_t(3));
@@ -1195,7 +1196,7 @@ void lcMcpCommandsTests::McpEditStepOrder()
 
 	lcMcpTestWindow Test;
 	QVERIFY(Test.Load(LDraw));
-	Test.GetModel()->SetCurrentStep(StepCount);
+	Test.GetModel()->SetCurrentStep(StepCount, true);
 
 	// The order that results from moving one piece after the other behind the last one of its new step.
 	std::vector<std::pair<double, int>> Expected;
@@ -1308,8 +1309,6 @@ void lcMcpCommandsTests::McpPutModel()
 	QVERIFY(Wall);
 	QCOMPARE(Wall->GetProperties().mDescription, QString("Wall"));
 	QCOMPARE(Wall->GetProperties().mAuthor, QString("Someone"));
-	QCOMPARE(Wall->GetEvaluatedStep(), LC_STEP_MAX);
-	QVERIFY(!Wall->IsActive());
 	QCOMPARE(gColorList[Wall->GetPieces()[0]->GetColorIndex()].Code, LC_COLOR_DIRECT | 0xff8000U);
 
 	const QJsonObject WallArgument{ { "model", "wall.ldr" } };
@@ -1366,7 +1365,6 @@ void lcMcpCommandsTests::McpPutModel()
 	MCP_VERIFY(Put("main.ldr", "1 4 0 0 0 1 0 0 0 1 0 0 0 1 3024.dat\n0 STEP\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3024.dat\n", true));
 	QCOMPARE(Test.GetPieces().size(), 2);
 	QCOMPARE(Test.GetModel()->GetCurrentStep(), lcStep(2));
-	QVERIFY(Test.GetModel()->IsActive());
 	QVERIFY(!Test.Window->mActions[LC_EDIT_UNDO]->isEnabled());
 	QCoreApplication::processEvents();
 	MCP_VERIFY(Test.Edit({ lcMcpAddOp({ 0, 0, 0 }) }));
@@ -1854,7 +1852,7 @@ void lcMcpCommandsTests::McpTimelineLimit()
 
 	for (const lcStep Step : { lcStep(2000000000), LC_STEP_MAX - 1, LC_STEP_MAX, lcStep(1) })
 	{
-		Test.GetModel()->SetCurrentStep(Step);
+		Test.GetModel()->SetCurrentStep(Step, true);
 		Timeline->Update(false, false);
 		QCOMPARE(Test.GetModel()->GetCurrentStep(), Step);
 		QCOMPARE(Timeline->topLevelItemCount(), 10000);
@@ -1867,7 +1865,7 @@ void lcMcpCommandsTests::McpTimelineLimit()
 
 	// Other models show the same as before.
 	MCP_VERIFY(Test.Call("set_active_model", { { "model", "small.ldr" } }));
-	Test.GetModel()->SetCurrentStep(2);
+	Test.GetModel()->SetCurrentStep(2, true);
 	Timeline->Update(true, true);
 	QCOMPARE(Timeline->topLevelItemCount(), 3);
 	QCOMPARE(Timeline->topLevelItem(0)->childCount(), 1);
@@ -2083,7 +2081,6 @@ void lcMcpCommandsTests::McpExport()
 
 	QCOMPARE(Test.GetLDraw(), Before);
 	QCOMPARE(Test.GetModel()->GetCurrentStep(), lcStep(3));
-	QCOMPARE(Test.GetModel()->GetEvaluatedStep(), lcStep(3));
 	QVERIFY(!gApplication->mProject->IsModified());
 }
 
@@ -2227,7 +2224,8 @@ void lcMcpCommandsTests::McpSnapshot()
 	};
 
 	lcModel* Model = Test.GetModel();
-	Model->SetCurrentStep(1);
+	Model->SetCurrentStep(1, true);
+	const lcStep SubStep = gApplication->mProject->GetModel("sub.ldr")->GetCurrentStep();
 	const lcVector3 Position = Test.Window->GetActiveView()->GetCamera()->mPosition;
 	const lcVector3 Target = Test.Window->GetActiveView()->GetCamera()->mTargetPosition;
 	const lcMcpModelState Before(Test);
@@ -2275,7 +2273,7 @@ void lcMcpCommandsTests::McpSnapshot()
 	MCP_VERIFY(Test.Call("put_model", { { "name", "keys.ldr" }, { "ldraw", "0 !LEOCAD PIECE POSITION_KEY 1 11 0 0\n0 !LEOCAD PIECE POSITION_KEY 2 222 0 0\n1 4 11 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n0 STEP\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n" } }));
 	MCP_VERIFY(Test.Call("set_active_model", { { "model", "keys.ldr" } }));
 	lcModel* KeysModel = Test.GetModel();
-	KeysModel->SetCurrentStep(1);
+	KeysModel->SetCurrentStep(1, true);
 	KeysModel->SetSelectionAndFocusAction({ KeysModel->GetPieces()[0].get() }, nullptr, LC_PIECE_SECTION_POSITION, lcSelectionMode::Single);
 	const QStringList Properties = GetProperties();
 	QCOMPARE(Properties.filter(QRegularExpression("^11([.,]0+)?$")).size(), 1);
@@ -2287,8 +2285,7 @@ void lcMcpCommandsTests::McpSnapshot()
 	MCP_VERIFY(Test.Call("set_active_model", { { "model", "main.ldr" } }));
 
 	QCOMPARE(Model->GetCurrentStep(), lcStep(1));
-	QCOMPARE(Model->GetEvaluatedStep(), lcStep(1));
-	QCOMPARE(gApplication->mProject->GetModel("sub.ldr")->GetEvaluatedStep(), LC_STEP_MAX);
+	QCOMPARE(gApplication->mProject->GetModel("sub.ldr")->GetCurrentStep(), SubStep);
 	QVERIFY(!(Position != Test.Window->GetActiveView()->GetCamera()->mPosition));
 	QVERIFY(!(Target != Test.Window->GetActiveView()->GetCamera()->mTargetPosition));
 }

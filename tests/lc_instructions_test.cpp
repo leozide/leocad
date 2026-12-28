@@ -246,7 +246,7 @@ void lcInstructionsTests::InstructionsRenderOptions()
 
 	lcRenderTestWindow Test;
 	QVERIFY(Test.Open("0 FILE main.ldr\n" + lcInstructionsLine(4, 0, "3001.dat") + "0 STEP\n" + lcInstructionsLine(1, 1, "3001.dat") + "0 STEP\n"));
-	Test.GetModel()->SetCurrentStep(2);
+	Test.GetModel()->SetCurrentStep(2, true);
 
 	const QImage Plain = Test.GetExportImage();
 	QCOMPARE(Test.GetExportImage(), Plain);

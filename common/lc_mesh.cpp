@@ -310,7 +310,7 @@ void lcMesh::ExportPOVRayImage(lcFile& File, const lcMeshSection* Section, const
 }
 
 template<typename IndexType>
-void lcMesh::ExportPOVRay(lcFile& File, const char* MeshName, const char** ColorTable, const std::map<const lcTexture*, QByteArray>& ImageNames)
+void lcMesh::ExportPOVRay(lcFile& File, const char* MeshName, const char** ColorTable, const std::map<const lcTexture*, QByteArray>& ImageNames, bool UseLGEO)
 {
 	char Line[1024];
 
@@ -396,7 +396,10 @@ void lcMesh::ExportPOVRay(lcFile& File, const char* MeshName, const char** Color
 
 		if (Section->ColorIndex != gDefaultColor)
 		{
-			snprintf(Line, sizeof(Line), "  material { texture { %s normal { bumps 0.1 scale 2 } } }", ColorTable[Section->ColorIndex]);
+			if (UseLGEO || lcIsColorTranslucent(Section->ColorIndex))
+				snprintf(Line, sizeof(Line), "  material { %s }", ColorTable[Section->ColorIndex]);
+			else
+				snprintf(Line, sizeof(Line), "  material { texture { %s normal { bumps 0.1 scale 2 } } }", ColorTable[Section->ColorIndex]);
 			File.WriteLine(Line);
 		}
 
@@ -410,12 +413,12 @@ void lcMesh::ExportPOVRay(lcFile& File, const char* MeshName, const char** Color
 	File.WriteLine("}\n\n");
 }
 
-void lcMesh::ExportPOVRay(lcFile& File, const char* MeshName, const char** ColorTable, const std::map<const lcTexture*, QByteArray>& ImageNames)
+void lcMesh::ExportPOVRay(lcFile& File, const char* MeshName, const char** ColorTable, const std::map<const lcTexture*, QByteArray>& ImageNames, bool UseLGEO)
 {
 	if (mIndexType == GL_UNSIGNED_SHORT)
-		ExportPOVRay<GLushort>(File, MeshName, ColorTable, ImageNames);
+		ExportPOVRay<GLushort>(File, MeshName, ColorTable, ImageNames, UseLGEO);
 	else
-		ExportPOVRay<GLuint>(File, MeshName, ColorTable, ImageNames);
+		ExportPOVRay<GLuint>(File, MeshName, ColorTable, ImageNames, UseLGEO);
 }
 
 template<typename IndexType>

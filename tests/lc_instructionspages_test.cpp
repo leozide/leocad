@@ -363,7 +363,7 @@ void lcInstructionsPagesTests::PagesDontChange()
 
 	CheckPages("selection", GetPages([](lcMcpTestWindow& Test)
 	{
-		Test.GetModel()->SetCurrentStep(2);
+		Test.GetModel()->SetCurrentStep(2, true);
 		Test.GetModel()->SetSelectionAndFocusAction({ Test.GetModel()->GetPieces().front().get(), Test.GetModel()->GetPieces().back().get() }, nullptr, 0, lcSelectionMode::Single);
 	}));
 

@@ -141,11 +141,11 @@ void lcStepSuggestion::AddNodes(const lcModel* Model)
 	{
 		lcNode Node;
 
-		Node.Box = lcTransformBox(Piece->GetBoundingBox(), Piece->GetWorldMatrix(LC_STEP_MAX));
+		Node.Box = lcTransformBox(Piece->GetBoundingBox(), Piece->GetWorldMatrixAtStep(LC_STEP_MAX));
 
 		// Parts that couldn't be loaded can have an empty box.
 		if (!(Node.Box.Min.x <= Node.Box.Max.x && Node.Box.Min.y <= Node.Box.Max.y && Node.Box.Min.z <= Node.Box.Max.z))
-			Node.Box.Min = Node.Box.Max = Piece->GetWorldMatrix(LC_STEP_MAX).GetTranslation();
+			Node.Box.Min = Node.Box.Max = Piece->GetWorldMatrixAtStep(LC_STEP_MAX).GetTranslation();
 
 		Node.Kind = Kinds.emplace(std::make_pair(Piece->mPieceData.Get(), Piece->GetColorCode()), static_cast<uint32_t>(mNodes.size())).first->second;
 		Node.Group = 0;

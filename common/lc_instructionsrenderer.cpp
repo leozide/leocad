@@ -44,7 +44,6 @@ static lcRenderOptions lcGetInstructionsRenderOptions(double PixelsPerPoint)
 	Options.FadeSteps = false;
 	Options.LineWidth = static_cast<float>(qMax(lcInstructionsLineWidth * PixelsPerPoint, 1.0));
 	Options.Multisample = false;
-	Options.ShowSelectedPieces = false;
 	Options.Simplify = true;
 
 	return Options;
@@ -155,7 +154,7 @@ lcResult<void> lcInstructionsRenderer::DrawStepImage(QPainter& Painter, const lc
 	if (mFitModel != Step.Model)
 	{
 		mFitModel = Step.Model;
-		mFitPoints = Step.Model->GetStepBoundingBoxPoints(LC_STEP_MAX);
+		mFitPoints = Step.Model->GetPiecesBoundingBoxPointsAtStep(LC_STEP_MAX, lcGeometryBoundsMode::AvailableOnly);
 	}
 
 	const lcInstructionsStepFit Fit = lcInstructions::GetStepFit(Step, mFitPoints);

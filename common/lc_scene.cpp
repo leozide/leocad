@@ -23,11 +23,11 @@ lcScene::lcScene()
 	mMeshLODDistance = 250.0f;
 }
 
-void lcScene::Begin(const lcMatrix44& ViewMatrix)
+void lcScene::Begin(const lcCameraParameters& CameraParameters)
 {
 	mMissingAssets = false;
 	mHighlightRenderMode = lcHighlightRenderMode::Tint;
-	mViewMatrix = ViewMatrix;
+	mCameraParameters = CameraParameters;
 	mActiveSubmodelInstance = nullptr;
 	mModelEditingPath.clear();
 	mModelInstancePath.clear();
@@ -53,7 +53,7 @@ void lcScene::Begin(const lcMatrix44& ViewMatrix)
 
 void lcScene::SetProjection(const lcMatrix44& ProjectionMatrix, int Height, bool Simplify)
 {
-	lcGetFrustumPlanes(mViewMatrix, ProjectionMatrix, mFrustumPlanes);
+	lcGetFrustumPlanes(GetViewMatrix(), ProjectionMatrix, mFrustumPlanes);
 
 	mHasProjection = true;
 	mSimplify = Simplify;
@@ -146,11 +146,11 @@ float lcScene::GetPixelsPerUnit(const lcBoundingBox& BoundingBox, const lcMatrix
 		return Scale;
 
 	const lcVector3 HalfSize = (BoundingBox.Max - BoundingBox.Min) * 0.5f;
-	const lcVector3 Center = lcMul31(lcMul31((BoundingBox.Min + BoundingBox.Max) * 0.5f, WorldMatrix), mViewMatrix);
+	const lcVector3 Center = lcMul31(lcMul31((BoundingBox.Min + BoundingBox.Max) * 0.5f, WorldMatrix), GetViewMatrix());
 	float Distance = -Center.z;
 
 	for (int Axis = 0; Axis < 3; Axis++)
-		Distance -= fabsf(lcMul30(WorldMatrix[Axis], mViewMatrix).z) * HalfSize[Axis];
+		Distance -= fabsf(lcMul30(WorldMatrix[Axis], GetViewMatrix()).z) * HalfSize[Axis];
 
 	return Scale / qMax(Distance, mNearDistance);
 }
@@ -229,7 +229,7 @@ void lcScene::End()
 
 			lcTranslucentMeshInstance& Instance = mTranslucentMeshes.emplace_back();
 			Instance.Section = nullptr;
-			Instance.Distance = fabsf(lcMul31(lcMul31(Center, RenderProxy.WorldMatrix), mViewMatrix).z);
+			Instance.Distance = fabsf(lcMul31(lcMul31(Center, RenderProxy.WorldMatrix), GetViewMatrix()).z);
 			Instance.RenderMeshIndex = static_cast<int>(ProxyIndex);
 		}
 	}
@@ -263,7 +263,7 @@ void lcScene::AddMesh(lcMesh* Mesh, const lcMatrix44& WorldMatrix, int ColorInde
 	RenderMesh.State = State;
 	RenderMesh.DrawLines = PixelsPerUnit >= LC_SCENE_LINES_PIXELS_PER_UNIT || State == lcRenderMeshState::Highlighted;
 	mSimplified |= !RenderMesh.DrawLines && mRenderOptions.DrawEdgeLines.value_or(lcGetPreferences().mDrawEdgeLines);
-	const float Distance = RenderMesh.DrawLines ? fabsf(lcMul31(WorldMatrix[3], mViewMatrix).z) - mMeshLODDistance : FLT_MAX;
+	const float Distance = RenderMesh.DrawLines ? fabsf(lcMul31(WorldMatrix[3], GetViewMatrix()).z) - mMeshLODDistance : FLT_MAX;
 	RenderMesh.LodIndex = mAllowLOD ? RenderMesh.Mesh->GetLodIndex(Distance) : LC_MESH_LOD_HIGH;
 
 	const bool ForceTranslucent = (mTranslucentFade && State == lcRenderMeshState::Faded);
@@ -274,7 +274,7 @@ void lcScene::AddMesh(lcMesh* Mesh, const lcMatrix44& WorldMatrix, int ColorInde
 	if ((Flags & (lcMeshFlag::HasSolid | lcMeshFlag::HasLines)) || ((Flags & lcMeshFlag::HasDefault) && !Translucent))
 		mOpaqueMeshes.emplace_back(static_cast<int>(mRenderMeshes.size()) - 1);
 
-	if ((Flags & lcMeshFlag::HasTranslucent) || ((Flags & lcMeshFlag::HasDefault) && Translucent))
+	if (ForceTranslucent || (Flags & lcMeshFlag::HasTranslucent) || ((Flags & lcMeshFlag::HasDefault) && Translucent))
 	{
 		const lcMeshLod& Lod = Mesh->mLods[RenderMesh.LodIndex];
 
@@ -294,7 +294,7 @@ void lcScene::AddMesh(lcMesh* Mesh, const lcMatrix44& WorldMatrix, int ColorInde
 				continue;
 
 			const lcVector3 Center = (Section->BoundingBox.Min + Section->BoundingBox.Max) / 2;
-			const float InstanceDistance = fabsf(lcMul31(lcMul31(Center, WorldMatrix), mViewMatrix).z);
+			const float InstanceDistance = fabsf(lcMul31(lcMul31(Center, WorldMatrix), GetViewMatrix()).z);
 
 			lcTranslucentMeshInstance& Instance = mTranslucentMeshes.emplace_back();
 			Instance.Section = Section;
@@ -719,7 +719,7 @@ void lcScene::Draw(lcContext* Context, const std::function<void()>& PreTransluce
 	lcGetPiecesLibrary()->UpdateBuffers(Context);
 	lcModelProxy::ReleaseUnusedBuffers(Context);
 
-	Context->SetViewMatrix(mViewMatrix);
+	Context->SetViewMatrix(GetViewMatrix());
 
 	const lcPreferences& Preferences = lcGetPreferences();
 	const bool HasLineWidth = mRenderOptions.LineWidth.value_or(Preferences.mLineWidth) > 0.0f;
@@ -875,7 +875,7 @@ void lcScene::DrawOutlineOccluders(lcContext* Context) const
 
 void lcScene::DrawOutlineGeometry(lcContext* Context, lcOutlineGeometry Geometry) const
 {
-	Context->SetViewMatrix(mViewMatrix);
+	Context->SetViewMatrix(GetViewMatrix());
 	Context->SetMaterial(lcMaterialType::UnlitColor);
 	Context->ClearTexture2D();
 

@@ -61,7 +61,7 @@ void lcMirrorTests::DuplicateKeepsOrderStepsAndProperties()
 
 	const std::vector<std::unique_ptr<lcPiece>>& Pieces = Model->GetPieces();
 	Pieces[2]->SetHidden(false);
-	Model->SetCurrentStep(2);
+	Model->SetCurrentStep(2, true);
 	Model->SetSelectionAndFocusAction(lcGetMirrorObjects(Model, { 1, 2, 3 }), nullptr, 0, lcSelectionMode::Single);
 	Pieces[2]->SetHidden(true);
 	Model->DuplicateSelectedPieces();
@@ -668,7 +668,7 @@ void lcMirrorTests::MirrorInPlaceAndUndo()
 	const QString Before = Test.GetLDraw();
 	std::vector<std::pair<lcVector3, quint32>> OldVertices, NewVertices;
 
-	Model->SetCurrentStep(2);
+	Model->SetCurrentStep(2, true);
 	QVERIFY(lcGetModelVertices(Model, lcMatrix44Identity(), 16, OldVertices));
 	QVERIFY(Test.Mirror(Test.GetPiecePointers(), lcVector3(2.0f, 0.0f, 0.0f), lcVector3(30.0f, 7.0f, 5.0f), false).empty());
 	QCOMPARE(lcGetMirrorPieces(Model), QString("100.dat 1 1, 201.dat 2 1, 101.dat 3 1, 200.dat 4 2, 201.dat 5 2"));
@@ -738,7 +738,7 @@ void lcMirrorTests::MirrorAnyDirection()
 	std::mt19937 Random(2);
 	std::uniform_real_distribution<float> Distribution(-1.0f, 1.0f);
 
-	Model->SetCurrentStep(2);
+	Model->SetCurrentStep(2, true);
 
 	for (int Iteration = 0; Iteration < 50; Iteration++)
 	{

@@ -61,7 +61,11 @@ static QString lcGetSavedSteps(const lcModel* Model)
 	Buffer.open(QIODevice::ReadOnly);
 
 	lcModel Copy("copy.ldr", gApplication->mProject, false);
-	Copy.LoadLDraw(Buffer, gApplication->mProject);
+	const lcResult<void> Loaded = Copy.LoadLDraw(Buffer, gApplication->mProject);
+
+	if (!Loaded)
+		return Loaded.error();
+
 	QStringList Steps;
 
 	for (const std::unique_ptr<lcPiece>& Piece : Copy.GetPieces())
@@ -368,7 +372,7 @@ void lcStepsTests::CameraSaveHidden()
 	QBuffer Buffer(&Text);
 	QVERIFY(Buffer.open(QIODevice::ReadOnly));
 	lcModel Copy("copy.ldr", gApplication->mProject, false);
-	Copy.LoadLDraw(Buffer, gApplication->mProject);
+	QVERIFY(Copy.LoadLDraw(Buffer, gApplication->mProject));
 	QCOMPARE(Copy.GetCameras().size(), size_t(2));
 	QCOMPARE(Copy.GetCameras()[0]->GetName(), QString("My camera"));
 	QCOMPARE(Copy.GetCameras()[0]->IsHidden(), Hidden);
@@ -1059,7 +1063,7 @@ static void lcCheckStepChange(const std::function<void(lcModel*)>& Change, const
 	QVERIFY(Test.Load(lcGetKeysModel()));
 
 	lcModel* const Model = Test.GetModel();
-	Model->SetCurrentStep(3);
+	Model->SetCurrentStep(3, true);
 	QCOMPARE(lcGetKeySteps(Model), Before);
 
 	const QByteArray Text = lcGetStepsText(Model);

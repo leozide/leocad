@@ -95,7 +95,7 @@ struct lcPieceOrderProject
 
 	lcPiecesLibrary* PreviousLibrary = gApplication->mLibrary;
 	Project* PreviousProject = gApplication->mProject;
-	QByteArray PreviousClipboard = gApplication->mClipboard;
+	lcClipboardData PreviousClipboard = gApplication->mClipboard;
 	std::vector<lcLibraryCategory> PreviousCategories = gCategories;
 	std::unique_ptr<lcPiecesLibrary> Library = std::make_unique<lcPiecesLibrary>(lcStudStyle::Plain, false);
 	QTemporaryDir Directory;
@@ -200,7 +200,7 @@ void lcPieceOrderTests::PieceOrderLoad()
 	QVERIFY(Buffer.open(QIODevice::ReadOnly));
 
 	lcModel Copy("copy.ldr", gApplication->mProject, false);
-	Copy.LoadLDraw(Buffer, gApplication->mProject);
+	QVERIFY(Copy.LoadLDraw(Buffer, gApplication->mProject));
 	QCOMPARE(lcGetPieceOrder(&Copy), lcGetPieceOrder(Model));
 	QCOMPARE(lcGetSavedOrder(&Copy), lcGetSavedOrder(Model));
 }
@@ -345,7 +345,7 @@ void lcPieceOrderTests::PieceOrderEdits()
 	QCOMPARE(lcGetTimelineOrder(Test.Timeline), Order);
 
 	// New pieces of the user go to the end of the current step.
-	Model->SetCurrentStep(2);
+	Model->SetCurrentStep(2, true);
 	Test.Window->mColorIndex = lcGetColorIndex(11);
 	QVERIFY(Model->AddPiece(PieceData.Get(), LC_PIECE_SECTION_INVALID));
 	QCOMPARE(lcGetPieceOrder(Model), QString("5:1 10:1 2:2 7:2 1:2 8:2 6:2 11:2 4:3 9:9"));
@@ -362,8 +362,8 @@ void lcPieceOrderTests::PieceOrderPaste()
 
 		lcModel* Model = Test.GetModel();
 		Test.Timeline->Update(true, true);
-		Model->SetCurrentStep(3);
-		gApplication->mClipboard = lcPieceLine(7) + lcPieceLine(8) + "0 STEP\n0 STEP\n" + lcPieceLine(9) + "0 STEP\n0 STEP\n0 STEP\n" + lcPieceLine(10);
+		Model->SetCurrentStep(3, true);
+		gApplication->mClipboard.Data = lcPieceLine(7) + lcPieceLine(8) + "0 STEP\n0 STEP\n" + lcPieceLine(9) + "0 STEP\n0 STEP\n0 STEP\n" + lcPieceLine(10);
 
 		const lcResult<void> Result = Model->Paste(PasteToCurrentStep);
 		QVERIFY(Result.has_value());
@@ -393,7 +393,7 @@ void lcPieceOrderTests::PieceOrderMerge()
 	QVERIFY(Buffer.open(QIODevice::ReadOnly));
 
 	std::unique_ptr<lcModel> Other = std::make_unique<lcModel>("other.ldr", gApplication->mProject, false);
-	Other->LoadLDraw(Buffer, gApplication->mProject);
+	QVERIFY(Other->LoadLDraw(Buffer, gApplication->mProject));
 	const std::vector<uint32_t> OtherIds = lcGetPieceIds(Other.get());
 
 	lcModel* Model = Test.GetModel();
@@ -474,7 +474,7 @@ void lcPieceOrderTests::PieceOrderHideStep()
 	QVERIFY(Buffer.open(QIODevice::ReadOnly));
 
 	lcModel Copy("copy.ldr", gApplication->mProject, false);
-	Copy.LoadLDraw(Buffer, gApplication->mProject);
+	QVERIFY(Copy.LoadLDraw(Buffer, gApplication->mProject));
 	QCOMPARE(lcGetPieceOrder(&Copy), Order);
 
 	Model->UndoAction();
@@ -494,7 +494,7 @@ void lcPieceOrderTests::PieceOrderTimelineLimit()
 	QVERIFY(Test.Load(LDraw + lcPieceLine(3) + "0 STEP\n" + lcPieceLine(4)));
 
 	lcModel* Model = Test.GetModel();
-	Model->SetCurrentStep(1);
+	Model->SetCurrentStep(1, true);
 	Test.Timeline->Update(true, true);
 
 	// The last item of the timeline has the pieces of several steps, new ones go behind them but get the first of these steps.
@@ -570,7 +570,7 @@ void lcPieceOrderTests::PieceListFind()
 		[&]() { Test.Select({ 3, 4 }); },
 		[&]() { Model->MoveSelectionToModel(gApplication->mProject->GetModels()[1].get()); },
 		[&]() { Model->InlineSelectedModels(); },
-		[&]() { gApplication->mClipboard = lcPieceLine(8) + lcPieceLine(9); QVERIFY(Model->Paste(false).has_value()); },
+		[&]() { gApplication->mClipboard.Data = lcPieceLine(8) + lcPieceLine(9); QVERIFY(Model->Paste(false).has_value()); },
 		[&]() { Model->EraserToolClicked(Model->GetPieces().front().get()); },
 		[&]() { Model->InsertStepAction(2); },
 		[&]() { Model->UndoAction(); },
@@ -933,15 +933,15 @@ void lcPieceOrderTests::PieceOrderRandomChanges()
 			const bool PasteToCurrentStep = Random(2) == 0;
 			lcStep PieceStep = 1;
 
-			Model->SetCurrentStep(Step);
-			gApplication->mClipboard = "0 Description\n"; // The first line is never a step.
+			Model->SetCurrentStep(Step, true);
+			gApplication->mClipboard.Data = "0 Description\n"; // The first line is never a step.
 
 			for (size_t PieceCount = Random(8) + 1; PieceCount; PieceCount--)
 			{
 				for (; Random(2); PieceStep++)
-					gApplication->mClipboard += "0 STEP\n";
+					gApplication->mClipboard.Data += "0 STEP\n";
 
-				gApplication->mClipboard += lcPieceLine(4, NextTag);
+				gApplication->mClipboard.Data += lcPieceLine(4, NextTag);
 				Reference.Insert({ 0, NextTag++, PasteToCurrentStep ? Step : PieceStep, false });
 			}
 

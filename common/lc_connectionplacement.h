@@ -38,10 +38,11 @@ public:
 		const lcPiece* Piece;
 		const lcPieceData* PieceData;
 		size_t Index;
+		size_t Instance;
 
 		bool operator==(const ConnectionEndpointId& Other) const
 		{
-			return Piece == Other.Piece && PieceData == Other.PieceData && Index == Other.Index;
+			return Piece == Other.Piece && PieceData == Other.PieceData && Index == Other.Index && Instance == Other.Instance;
 		}
 	};
 
@@ -52,10 +53,11 @@ public:
 		std::optional<ConnectionOccupancy> Occupied;
 		const lcPieceData* PieceData = nullptr;
 		size_t Index = 0;
+		size_t Instance = 0;
 
 		ConnectionEndpointId GetId() const
 		{
-			return ConnectionEndpointId{ Piece, PieceData, Index };
+			return ConnectionEndpointId{ Piece, PieceData, Index, Instance };
 		}
 	};
 
@@ -83,6 +85,10 @@ public:
 	static std::optional<SnapCorrection> GetSnapCorrection(const ConnectionPoint& Moving, const ConnectionPoint& Target, bool AlreadySeated, float MaxDistance,
 		std::optional<float> PickedBarPosition, const std::optional<BoreEndPreference>& PreferredBoreEnd);
 
+	// Returns the model of a submodel or of another project, or null for a part.
+	static const lcModel* GetConnectionModel(const lcPieceData* PieceData);
+	// Calls a function with a part, or with all visible parts of a submodel and their transforms.
+	static void VisitConnectionParts(const lcPieceData* PieceData, const lcMatrix44& Transform, const std::function<void(const lcPieceData*, const lcMatrix44&)>& Visit);
 	static void AddConnectionEndpoints(std::vector<ConnectionEndpoint>& Endpoints, const lcPiece* Piece, const lcPieceData* PieceData, const lcMatrix44& Transform);
 	static std::vector<ConnectionEndpoint>::const_iterator FindEndpointByX(const std::vector<ConnectionEndpoint>& Endpoints, float X);
 	static std::pair<float, float> GetSeatedSpan(const ConnectionPoint& Host, const ConnectionPoint& Mate);

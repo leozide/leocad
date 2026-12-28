@@ -223,7 +223,7 @@ static void lcMcpAddModelSummary(const lcModel* Model, const std::vector<std::pa
 			continue;
 		}
 
-		if (PieceData->mState == lcAssetState::Failed)
+		if (PieceData->GetAssetState() == lcAssetState::Failed)
 			MissingParts.insert(Piece->GetID());
 
 		lcVector3 Corners[8];
@@ -384,7 +384,7 @@ lcMcpToolResult lcMcpCommands::GetModel(const QJsonObject& Arguments)
 		if (!Step)
 			Pieces.emplace_back(Piece.get(), Piece->mModelWorld);
 		else if (Piece->GetStepShow() <= Step && Piece->GetStepHide() > Step)
-			Pieces.emplace_back(Piece.get(), Piece->GetWorldMatrix(Step));
+			Pieces.emplace_back(Piece.get(), Piece->GetWorldMatrixAtStep(Step));
 	}
 
 	QString Text = QLatin1String("Model: ") + Model->GetFileName() + QLatin1Char('\n');
@@ -560,7 +560,7 @@ lcMcpToolResult lcMcpCommands::GetSnapshot(const QJsonObject& Arguments)
 
 	for (const std::unique_ptr<lcPiece>& Piece : Model->GetPieces())
 	{
-		if (!Piece->IsVisibleInEditor(Step))
+		if (!Piece->IsVisible(Step))
 			continue;
 
 		const lcModel* PieceModel = lcMcpGetPieceDataModel(Piece->mPieceData.Get());

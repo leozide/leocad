@@ -11,10 +11,12 @@ enum class lcRenderDialogMode
 {
 	RenderPOVRay,
 	RenderBlender,
-	OpenInBlender
+	RenderEyesight
 };
 
 #if !LC_DISABLE_RENDER_DIALOG
+
+#include "lc_eyesightsettingsdialog.h"
 
 namespace Ui {
 class lcRenderDialog;
@@ -99,35 +101,41 @@ protected slots:
 	void SettingsButtonClicked();
 	void LogButtonClicked();
 	void ReadStdOut();
-	void WriteStdOut();
 
 protected:
-	QString GetStdOutFileName() const;
-	QString GetStdErrFileName() const;
 	QString GetPOVFileName() const;
-	QString ReadStdErr(bool& Error) const;
-	void RenderPOVRay();
-	void RenderBlender();
+	QString GetEyesightModelFileName() const;
+	QString GetEyesightImageFileName() const;
+	QString GetEyesightPreviewFileName() const;
+	QString ReadStdErr() const;
+	void PopulateCameras();
+	void StartRenderCamera();
+	void StartRenderer(const QString& Program, const QStringList& Arguments, const QString& Directory, const QProcessEnvironment& Environment);
+	void FinishRender();
+	void RenderPOVRay(const lcCamera* Camera);
+	void RenderBlender(const lcCamera* Camera);
+	void RenderEyesight(const lcCamera& Camera);
+	void UpdatePOVRayPreview(bool ProcessFinished);
+	void UpdateEyesightPreview();
+	void UpdateBlenderButtons();
+	void UpdateEyesightRenderButton();
+	void ResetEyesightRun();
 	void CloseProcess();
 	bool PromptCancel();
-	void ShowResult();
-	QString GetTemporaryFileName(const QString& Name) const;
+	bool ShowResult();
 	QString GetBlenderProblem() const;
-	bool ConfirmOutputFile();
-	bool SaveOutputFile(const QByteArray& Data);
+	bool CheckRenderer();
+	bool ConfirmOutputFiles(const QStringList& FileNames);
+	bool SaveOutputFile(const QString& FileName, const QImage& Image);
+	void ShowBlenderMessages(const QString& LogFileName);
 
 	QTimer mUpdateTimer;
-	QElapsedTimer mRenderTime;
 	QFile mOutputFile;
 	void* mOutputBuffer = nullptr;
 	QImage mImage;
-	QTemporaryDir mTemporaryDirectory;
-	QString mBlenderImageFileName; // Blender writes the picture here, so that an older one can't be mistaken for it.
-	QString mOutputFileName;       // The text field can change during the render.
-	QString mReplaceFileName;      // An existing file that the user has agreed to replace.
-	QStringList mStdErrList;
-	QStringList mStdOutList;
+	QString mStdOut;
 	QPushButton* mRenderButton = nullptr;
+	QPushButton* mOpenInBlenderButton = nullptr;
 	QPushButton* mSettingsButton = nullptr;
 	QPushButton* mLogButton = nullptr;
 	lcRenderProcess* mProcess = nullptr;
@@ -138,11 +146,21 @@ protected:
 	int mPreviewWidth;
 	int mPreviewHeight;
 	lcRenderDialogMode mDialogMode;
-	int mBlendProgValue;
-	int mBlendProgMax;
+	lcEyesightSettings mEyesightSettings;
 	double mScale;
+	std::vector<std::unique_ptr<lcCamera>> mRenderCameras;
+	QStringList mRenderOutputFiles;
+	QStringList mReplaceFileNames; // Existing files that the user has agreed to replace.
+	int mRenderCameraIndex = 0;
+	QTemporaryDir mRenderDirectory;
+	bool mBlenderOverwriteImages = true;
 
 	Ui::lcRenderDialog* ui;
+
+private:
+	bool PrepareBlenderRenderPreferences(const QString& ConfigFile, const QString& PreferencesFile, const QString& ImportModule);
+	bool WriteNewBlenderImage(const QString& FileName, const QImage& Image);
+	void WarnBlenderOutputExists(const QString& FileName);
 };
 
 #else

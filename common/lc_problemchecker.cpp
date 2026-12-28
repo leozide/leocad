@@ -61,7 +61,7 @@ bool lcProblemChecker::IsLoading(const lcModel* Model)
 
 	return std::any_of(RequiredPieceData.begin(), RequiredPieceData.end(), [](const lcPieceDataRef& PieceData)
 	{
-		return PieceData->mState == lcAssetState::Loading;
+		return PieceData->GetAssetState() == lcAssetState::Loading;
 	});
 }
 

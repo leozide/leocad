@@ -217,19 +217,26 @@ public:
 	std::vector<lcPieceDataRef> GetRequiredPieceData() const;
 	std::vector<lcPiece*> GetRequiredSynthPieces() const;
 	lcResult<void> EnsureAssetsReady() const;
-	lcResult<void> ExportMainModel(const QString& FileName);
+	lcResult<void> ExportMainModel(const QString& FileName, const lcCamera* RenderCamera);
 	QImage GetMainModelImage(int Width, int Height);
 	lcResult<QByteArray> SerializeModel(const lcModel* Model, bool SelectedOnly, lcStep LastStep, lcModelSaveMode SaveMode, bool IncludeExternalModels) const;
+
+	const QUuid& GetClipboardIdentity() const
+	{
+		return mClipboardIdentity;
+	}
+
 	// Caller owns the returned model; imported dependencies remain in this project.
-	lcResult<lcModel*> ImportClipboard(const QByteArray& FileData);
+	lcResult<lcModel*> ImportClipboard(const lcClipboardData& Clipboard, const lcModel& Destination);
 	lcResult<void> ExportModel(const QString& FileName, lcModel* Model) const;
 	lcResult<void> Export3DStudio(const QString& FileName);
 	lcResult<void> ExportBrickLink(const QString& FileName);
 	lcResult<void> ExportCOLLADA(const QString& FileName);
 	lcResult<void> ExportCSV(const QString& FileName);
 	lcResult<void> ExportHTML(const lcHTMLExportOptions& Options);
-	// Writes the pictures of the textures next to the scene. CheckImageFiles gets their names before anything is written, and can return an error. All files are replaced at the end, or none of them.
-	lcResult<void> ExportPOVRay(const QString& FileName, const std::function<lcResult<void>(const QStringList&)>& CheckImageFiles = nullptr);
+	// Uses the camera of the active view if RenderCamera is null. Writes the pictures of the textures next to the scene. CheckImageFiles gets their names before
+	// anything is written, and can return an error. All files are replaced at the end, or none of them.
+	lcResult<void> ExportPOVRay(const QString& FileName, const lcCamera* RenderCamera, const std::function<lcResult<void>(const QStringList&)>& CheckImageFiles = nullptr);
 	lcResult<void> ExportWavefront(const QString& FileName);
 	static QString MakeExportNameFragment(const QString& Name);
 	static QString MakeUniqueExportIdentifier(const QString& BaseName, std::set<QString>& UsedNames, const QString& ReservedSuffix);
@@ -250,16 +257,20 @@ private:
 		bool Exists = false;
 		bool Readable = false;
 	};
+
 	struct DocumentBlock
 	{
 		lcModel* Model = nullptr;
 		std::shared_ptr<const lcEmbeddedData> Data;
 		QByteArray Raw;
+		QByteArray Terminator;
 		QByteArray Baseline;
 		QString OriginalName;
 		bool ExplicitModel = false;
-		bool DuplicateModel = false;
+		bool HeaderBeforeData = false;
 	};
+
+	static QByteArray TerminateModelBlock(QByteArray Text, const DocumentBlock* Original);
 	static QByteArray SerializeModelText(const lcModel* Model, bool SelectedOnly, lcStep LastStep, lcModelSaveMode SaveMode);
 	static QByteArray SerializeStoredModel(const lcModel* Model, const QString& Name, const DocumentBlock* Original, bool NeedsHeader, bool SelectedOnly, lcStep LastStep, lcModelSaveMode SaveMode);
 	static bool WriteRaw(QTextStream& Stream, const QByteArray& Bytes);

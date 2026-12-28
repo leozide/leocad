@@ -300,6 +300,8 @@ private:
 	std::set<std::string> GetHistoryPieceNames() const;
 	bool CanDeleteDecoratedPart(const lcModel* Model, const std::set<std::string>& HistoryPieceNames) const;
 	void RemoveUnusedPictures();
+	static std::vector<std::string> GetModelTextures(const lcModel* Model);
+	void AddTextureWarnings();
 	void DeleteDecoratedPart(const lcModel* Model);
 	bool RemoveOldDecoratedParts(qint64 MaxCount, qint64 MaxSize, const lcModel* KeepModel, QStringList* RemovedParts);
 	std::pair<qint64, qint64> GetEmbeddedDataSize() const;

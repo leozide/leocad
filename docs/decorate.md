@@ -48,6 +48,24 @@ the change of the pieces is.
 
 To remove a decorated part, use `decorate_part` with `remove`. There is no way to do it in the window.
 
+## Pictures in other files
+
+A model can also use a picture that isn't in its file (`!TEXMAP ... sign.png`). LeoCAD looks for it in this order:
+
+1. the pictures in the file of the model
+2. the folders `textures` and `parts/textures` next to that file
+3. the folder `textures` of the parts library
+4. the folder of the file
+5. the other folders of the parts library
+
+Only the name of a picture is used for the folders of the project. Names with a folder, such as `../photos/me.png` or `signs/stop.png`, are not read from there, because a file that somebody else made could show any picture of the computer to an MCP client.
+A warning names them when the file is opened. *Who has such a model* has to move the pictures to the folder `textures` next to the file and to remove the folders from the names. Links in these folders are followed, because only the user can make them.
+
+If a project is saved to another folder, its pictures are still shown until it's closed. After that they are only found if they are copied to the new folder too. The old folder isn't written to the file, and lines of earlier versions that
+name one (`0 !LEOCAD MODEL ASSET_SOURCE`) are ignored, so a file of somebody else can't name a folder of this computer.
+
+Before, a file with the same name in the folder `textures` was shown instead of the picture in the model.
+
 ## In parts lists
 
 Decorated parts are listed as custom parts, with the part that they were made from, for example *Tile 2 x 2 with Stop Sign (custom print of 3068b.dat)*. The check for BrickLink says that they can't be ordered, and names the plain part.

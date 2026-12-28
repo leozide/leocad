@@ -179,6 +179,8 @@ public:
 
 	// Returns true if a name can't be the path of a file in another folder, on any system.
 	static bool IsPlainFileName(const QString& Name);
+	// Returns true for the texture of a model that isn't looked for on the disk because its name isn't a plain file name.
+	bool IsTextureNameRefused(const QString& TextureName, const lcEmbeddedDataLookup& EmbeddedData) const;
 
 	// Returns a borrowed project identity, falling back to the library. No I/O or creation.
 	lcPieceData* FindPieceData(const char* PieceName, Project* Project);
@@ -415,7 +417,9 @@ protected:
 	void UpdateStudStyleSource();
 
 	// Resolves embedded, project and library texture sources on the UI thread.
-	static QString FindProjectTextureFile(const QString& ProjectPath, const QString& TextureName);
+	static QString FindProjectTextureFile(const QString& ProjectPath, const QString& Folder, const QString& TextureName);
+	static std::shared_ptr<const lcEmbeddedData> FindEmbeddedTexture(const QString& TextureName, const lcEmbeddedDataLookup& EmbeddedData);
+	lcFileSource FindLibraryTexture(const QString& TextureName) const;
 	lcFileSource ResolveTextureSource(const char* TextureName, const std::vector<QString>& SearchDirectories, const lcEmbeddedDataLookup& EmbeddedData, QString& ProjectPath);
 
 	// Defers repacking until work settles, then marks buffers dirty and refreshes views.

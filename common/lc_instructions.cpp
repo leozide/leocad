@@ -160,7 +160,7 @@ QByteArray lcInstructions::GetPageKey(size_t PageIndex) const
 	return QCryptographicHash::hash(Key, QCryptographicHash::Sha1);
 }
 
-void lcInstructions::Update()
+void lcInstructions::Clear()
 {
 	mPages.clear();
 	mAddedModels.clear();
@@ -169,6 +169,12 @@ void lcInstructions::Update()
 	mCalloutSteps.clear();
 	mIssues.clear();
 	mEmptyStepCount = 0;
+	mLastModel = nullptr;
+}
+
+void lcInstructions::Update()
+{
+	Clear();
 
 	lcModel* const Model = mProject->GetMainModel();
 

@@ -82,6 +82,14 @@ protected:
 	std::shared_ptr<QProgressDialog> mDialog;
 };
 
+// A change that was made in the window.
+struct lcInstructionsChange
+{
+	lcModel* Model;
+	quint64 Revision; // Of the model after the change.
+	QString Description;
+};
+
 // The building instructions of a project. Changes are saved in the models, and can be undone here and in the main window.
 class lcInstructionsDialog : public QMainWindow
 {
@@ -133,21 +141,24 @@ protected:
 	void UpdateItems();
 	const lcInstructionsElement* GetCurrentItem() const;
 	void UpdateActions();
+	void RemoveLostChanges();
+	const lcInstructionsChange* GetUndoChange() const;
+	const lcInstructionsChange* GetRedoChange() const;
 	const lcInstructionsStep* GetCurrentStep() const;
 	void ChangeData(lcModel* Model, const lcInstructionsModelData& Data, const QString& Description);
 	void ChangeStep(const std::function<void(lcInstructionsStepData&)>& Change, const QString& Description);
 	void ChangeView(const lcInstructionsStepData::lcStepView& View, const QString& Description);
 	bool GetExportOptions(const QString& Title, lcInstructionsExportOptions& Options);
 	QString GetExportFileName(const QString& Suffix) const;
+	bool RunExport(const QString& Title, const std::function<void(const std::function<bool(int, int)>&)>& Export);
 	void ShowResult(const lcResult<void>& Result, const QString& Title);
 
 	Project* mProject;
 	lcInstructions mInstructions;
 	lcInstructionsRenderer mRenderer;
 
-	// The models in the order in which their data was changed, since each of them has an undo history of its own.
-	std::vector<lcModel*> mUndoModels;
-	std::vector<lcModel*> mRedoModels;
+	// In the order in which they were made, since each model has an undo history of its own. This history knows which ones are undone.
+	std::vector<lcInstructionsChange> mChanges;
 
 	size_t mCurrentPage = 0;
 	size_t mCurrentStep = 0; // On the page.

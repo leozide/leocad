@@ -498,6 +498,13 @@ public:
 	void UpdateTrainTrackConnections(lcPiece* TrackPiece, bool IgnoreSelected) const;
 	quint64 GetCurrentHistoryRevision() const;
 	quint64 GetCurrentHistoryHeadRevision() const;
+
+	// Returns the revision of the change that redo brings back next, without the ones that only select something. Returns 0 if there is none.
+	quint64 GetNextRedoRevision() const;
+
+	// Return true if a change is still in the history, as one that was made or as one that was undone.
+	bool HasUndoRevision(quint64 Revision) const;
+	bool HasRedoRevision(quint64 Revision) const;
 	void UpdateSelectedPiecesTrainTrackConnections();
 	void SetPreviewInsertPieceInfo(std::vector<lcPlacementPieceInfo>&& PreviewInsertPieceInfo);
 

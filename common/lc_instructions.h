@@ -146,6 +146,9 @@ public:
 
 	void Update();
 
+	// Forgets the pages, for when the models that they point to are deleted.
+	void Clear();
+
 	const std::vector<lcInstructionsPage>& GetPages() const
 	{
 		return mPages;

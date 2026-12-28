@@ -2513,13 +2513,39 @@ void lcModel::RemoveFirstUndoIfUnchanged()
 	gMainWindow->UpdateUndoRedo(!mUndoHistory.empty() ? mUndoHistory.front()->Description : nullptr, !mRedoHistory.empty() ? mRedoHistory.front()->Description : nullptr);
 }
 
-quint64 lcModel::GetCurrentHistoryRevision() const
+// Returns the revision of the first change that does more than to select something.
+static quint64 lcGetFirstRevision(const std::vector<std::unique_ptr<lcModelHistoryEntry>>& History)
 {
-	for (const std::unique_ptr<lcModelHistoryEntry>& UndoEntry : mUndoHistory)
-		if (UndoEntry->HistorySequence.size() != 1 || !dynamic_cast<lcModelHistorySelect*>(UndoEntry->HistorySequence.front().get()))
-			return UndoEntry->Revision;
+	for (const std::unique_ptr<lcModelHistoryEntry>& Entry : History)
+		if (Entry->HistorySequence.size() != 1 || !dynamic_cast<lcModelHistorySelect*>(Entry->HistorySequence.front().get()))
+			return Entry->Revision;
 
 	return 0;
+}
+
+static bool lcHasRevision(const std::vector<std::unique_ptr<lcModelHistoryEntry>>& History, quint64 Revision)
+{
+	return std::any_of(History.begin(), History.end(), [Revision](const std::unique_ptr<lcModelHistoryEntry>& Entry) { return Entry->Revision == Revision; });
+}
+
+quint64 lcModel::GetCurrentHistoryRevision() const
+{
+	return lcGetFirstRevision(mUndoHistory);
+}
+
+quint64 lcModel::GetNextRedoRevision() const
+{
+	return lcGetFirstRevision(mRedoHistory);
+}
+
+bool lcModel::HasUndoRevision(quint64 Revision) const
+{
+	return lcHasRevision(mUndoHistory, Revision);
+}
+
+bool lcModel::HasRedoRevision(quint64 Revision) const
+{
+	return lcHasRevision(mRedoHistory, Revision);
 }
 
 quint64 lcModel::GetCurrentHistoryHeadRevision() const

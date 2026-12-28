@@ -1067,11 +1067,42 @@ void lcInstructionsDialog::UpdateActions()
 {
 	const bool HasPages = !mInstructions.GetPages().empty();
 
-	mUndoAction->setEnabled(!mUndoModels.empty());
-	mRedoAction->setEnabled(!mRedoModels.empty());
+	RemoveLostChanges();
+
+	const lcInstructionsChange* const UndoChange = GetUndoChange();
+	const lcInstructionsChange* const RedoChange = GetRedoChange();
+
+	mUndoAction->setEnabled(UndoChange && UndoChange->Model->GetCurrentHistoryRevision() == UndoChange->Revision);
+	mRedoAction->setEnabled(RedoChange && RedoChange->Model->GetNextRedoRevision() == RedoChange->Revision);
 	mPdfAction->setEnabled(HasPages);
 	mImagesAction->setEnabled(HasPages);
 	mPrintAction->setEnabled(HasPages);
+}
+
+// The history of a model doesn't have a change any more if there was another one after it was undone.
+void lcInstructionsDialog::RemoveLostChanges()
+{
+	mChanges.erase(std::remove_if(mChanges.begin(), mChanges.end(), [](const lcInstructionsChange& Change)
+	{
+		return !Change.Model->HasUndoRevision(Change.Revision) && !Change.Model->HasRedoRevision(Change.Revision);
+	}), mChanges.end());
+}
+
+// Returns the last change that isn't undone.
+const lcInstructionsChange* lcInstructionsDialog::GetUndoChange() const
+{
+	const auto Change = std::find_if(mChanges.rbegin(), mChanges.rend(), [](const lcInstructionsChange& Candidate) { return Candidate.Model->HasUndoRevision(Candidate.Revision); });
+
+	return Change != mChanges.rend() ? &*Change : nullptr;
+}
+
+// Returns the first one that is undone after that.
+const lcInstructionsChange* lcInstructionsDialog::GetRedoChange() const
+{
+	const lcInstructionsChange* const UndoChange = GetUndoChange();
+	const size_t Index = UndoChange ? UndoChange - mChanges.data() + 1 : 0;
+
+	return Index < mChanges.size() ? &mChanges[Index] : nullptr;
 }
 
 void lcInstructionsDialog::SetCurrentPage(int Page)
@@ -1118,8 +1149,8 @@ void lcInstructionsDialog::ChangeData(lcModel* Model, const lcInstructionsModelD
 		return;
 
 	Model->SetInstructionsDataAction(Data, Description);
-	mUndoModels.push_back(Model);
-	mRedoModels.clear();
+	mChanges.erase(std::remove_if(mChanges.begin(), mChanges.end(), [](const lcInstructionsChange& Change) { return !Change.Model->HasUndoRevision(Change.Revision); }), mChanges.end());
+	mChanges.push_back(lcInstructionsChange{ Model, Model->GetCurrentHistoryRevision(), Description });
 }
 
 void lcInstructionsDialog::ChangeStep(const std::function<void(lcInstructionsStepData&)>& Change, const QString& Description)
@@ -1526,17 +1557,21 @@ void lcInstructionsDialog::Undo()
 {
 	FinishZoom();
 
-	if (mUndoModels.empty())
+	const lcInstructionsChange* const Change = GetUndoChange();
+
+	if (!Change || Change->Model->GetCurrentHistoryRevision() != Change->Revision)
 		return;
 
-	lcModel* const Model = mUndoModels.back();
+	lcModel* const Model = Change->Model;
+	const quint64 Revision = Change->Revision;
 	const lcInstructionsStep* const Step = GetCurrentStep();
 	const lcStep StepNumber = Step && Step->Model == Model ? Step->Step : 1;
 	const lcModel* const StepModel = Step ? Step->Model : nullptr;
 
-	mUndoModels.pop_back();
-	mRedoModels.push_back(Model);
-	Model->UndoAction();
+	// Something else can be selected since then.
+	while (Model->GetCurrentHistoryRevision() == Revision)
+		Model->UndoAction();
+
 	UpdateInstructions(StepModel, StepModel == Model ? StepNumber : Step ? Step->Step : 1);
 }
 
@@ -1544,17 +1579,20 @@ void lcInstructionsDialog::Redo()
 {
 	FinishZoom();
 
-	if (mRedoModels.empty())
+	const lcInstructionsChange* const Change = GetRedoChange();
+
+	if (!Change || Change->Model->GetNextRedoRevision() != Change->Revision)
 		return;
 
-	lcModel* const Model = mRedoModels.back();
+	lcModel* const Model = Change->Model;
+	const quint64 Revision = Change->Revision;
 	const lcInstructionsStep* const Step = GetCurrentStep();
 	const lcModel* const StepModel = Step ? Step->Model : nullptr;
 	const lcStep StepNumber = Step ? Step->Step : 1;
 
-	mRedoModels.pop_back();
-	mUndoModels.push_back(Model);
-	Model->RedoAction();
+	while (Model->GetCurrentHistoryRevision() != Revision && Model->CanRedo())
+		Model->RedoAction();
+
 	UpdateInstructions(StepModel, StepNumber);
 }
 
@@ -1614,6 +1652,22 @@ QString lcInstructionsDialog::GetExportFileName(const QString& Suffix) const
 	return Info.dir().filePath(Info.completeBaseName() + Suffix);
 }
 
+// Shows the progress of a function that draws the pages. Returns false if the user canceled it.
+bool lcInstructionsDialog::RunExport(const QString& Title, const std::function<void(const std::function<bool(int, int)>&)>& Export)
+{
+	lcInstructionsProgress Progress(this, Title);
+	bool Canceled = false;
+
+	Export([&Progress, &Canceled](int Page, int Count)
+	{
+		Canceled = !Progress(Page, Count);
+
+		return !Canceled;
+	});
+
+	return !Canceled;
+}
+
 void lcInstructionsDialog::ExportPdf()
 {
 	FinishZoom();
@@ -1637,23 +1691,15 @@ void lcInstructionsDialog::ExportPdf()
 		Options.Overwrite = !QFile::exists(FileName);
 	}
 
-	bool Canceled = false;
 	lcResult<void> Result;
 
+	const bool Finished = RunExport(tr("Export PDF"), [&](const std::function<bool(int, int)>& Progress)
 	{
-		lcInstructionsProgress Progress(this, tr("Export PDF"));
-
-		Options.Progress = [&Progress, &Canceled](int Page, int Count)
-		{
-			Canceled = !Progress(Page, Count);
-
-			return !Canceled;
-		};
-
+		Options.Progress = Progress;
 		Result = mRenderer.ExportPdf(FileName, Options);
-	}
+	});
 
-	if (!Canceled)
+	if (Finished)
 		ShowResult(Result, tr("Export PDF"));
 }
 
@@ -1694,24 +1740,17 @@ void lcInstructionsDialog::ExportImages()
 		Options.Overwrite = true;
 	}
 
-	bool Canceled = false;
 	QString Error;
 
+	const bool Finished = RunExport(tr("Export Images"), [&](const std::function<bool(int, int)>& Progress)
 	{
-		lcInstructionsProgress Progress(this, tr("Export Images"));
-
-		Options.Progress = [&Progress, &Canceled](int Page, int Count)
-		{
-			Canceled = !Progress(Page, Count);
-
-			return !Canceled;
-		};
+		Options.Progress = Progress;
 
 		if (const lcResult<QStringList> Result = mRenderer.ExportPng(FileName, Options); !Result)
 			Error = Result.error();
-	}
+	});
 
-	if (!Canceled && !Error.isEmpty())
+	if (Finished && !Error.isEmpty())
 		QMessageBox::warning(this, tr("Export Images"), Error);
 }
 
@@ -1734,11 +1773,10 @@ void lcInstructionsDialog::ShowPrintDialog()
 
 	lcResult<void> Result;
 
+	RunExport(tr("Print"), [&](const std::function<bool(int, int)>& Progress)
 	{
-		lcInstructionsProgress Progress(this, tr("Print"));
-
 		Result = mRenderer.Print(&Printer, lcInstructionsPrintDpi, Progress, false);
-	}
+	});
 
 	ShowResult(Result, tr("Print"));
 #endif

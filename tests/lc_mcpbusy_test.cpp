@@ -648,6 +648,50 @@ void lcMcpBusyTests::McpPropertyFieldFocus()
 	QCOMPARE(GetX(), 80.0f);
 }
 
+// The panel scrolls if the wheel is turned over it, it must not change what is under the mouse.
+void lcMcpBusyTests::PropertyFieldWheel()
+{
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load(gMcpBusyModel));
+
+	lcModel* const Model = Test.GetModel();
+	const auto Turn = [](QWidget* Widget)
+	{
+		const QPoint Center = Widget->rect().center();
+#if (QT_VERSION >= QT_VERSION_CHECK(5, 12, 0))
+		QWheelEvent Event(Center, Widget->mapToGlobal(Center), QPoint(), QPoint(0, 120), Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+#else
+		QWheelEvent Event(Center, Widget->mapToGlobal(Center), QPoint(), QPoint(0, 120), 120, Qt::Vertical, Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, Qt::MouseEventNotSynthesized, false);
+#endif
+		Event.ignore();
+		QApplication::sendEvent(Widget, &Event);
+	};
+
+	const lcPropertiesWidget* const Properties = Test.Window->findChild<lcPropertiesWidget*>();
+	QVERIFY(Properties);
+
+	Model->SetSelectionAndFocusAction({}, Model->GetCameras()[0].get(), LC_CAMERA_SECTION_POSITION, lcSelectionMode::Single);
+	const QString Before = Test.GetLDraw();
+	const QString Description = Model->GetUndoDescription();
+	int Count = 0;
+
+	for (QWidget* const Widget : Properties->findChildren<QWidget*>())
+	{
+		if (!qobject_cast<QAbstractSpinBox*>(Widget) && !qobject_cast<QComboBox*>(Widget))
+			continue;
+
+		Count++;
+		Turn(Widget);
+		QVERIFY(Widget->focusPolicy() != Qt::WheelFocus);
+		QCOMPARE(Test.GetLDraw(), Before);
+	}
+
+	QVERIFY(Count > 10);
+	QCOMPARE(Model->GetUndoDescription(), Description);
+	QVERIFY(!Model->IsEditing());
+	MCP_VERIFY(lcMcpBusyAdd(Test));
+}
+
 static void lcMcpBusyAddDialogs(bool OnlyIndependent)
 {
 	QTest::addColumn<int>("Command");

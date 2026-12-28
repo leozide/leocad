@@ -26,6 +26,11 @@ lcPropertiesWidget::lcPropertiesWidget(QWidget* Parent)
 
 		const QString Name = tr("%1: %2").arg(mCategoryWidgets[static_cast<int>(Property.Category)].Button->text(), Property.Label->text());
 		Property.Label->setBuddy(Property.Editor);
+		Property.Editor->installEventFilter(this);
+
+		if (Property.Editor->focusPolicy() == Qt::WheelFocus)
+			Property.Editor->setFocusPolicy(Qt::StrongFocus);
+
 		Property.Editor->setAccessibleName(Name);
 		Property.Editor->setWhatsThis(Property.Editor->toolTip());
 		Property.Label->setWhatsThis(Property.Editor->whatsThis());
@@ -38,6 +43,18 @@ lcPropertiesWidget::lcPropertiesWidget(QWidget* Parent)
 	}
 
 	SetLayoutMode(LayoutMode::Empty);
+}
+
+bool lcPropertiesWidget::eventFilter(QObject* Object, QEvent* Event)
+{
+	// Whoever turns the wheel over a field that isn't in use wants to scroll.
+	if (Event->type() == QEvent::Wheel && !static_cast<QWidget*>(Object)->hasFocus())
+	{
+		Event->ignore();
+		return true;
+	}
+
+	return QWidget::eventFilter(Object, Event);
 }
 
 lcObjectPropertyId lcPropertiesWidget::GetEditorWidgetPropertyId(QWidget* Widget) const

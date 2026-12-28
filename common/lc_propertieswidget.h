@@ -15,6 +15,8 @@ public:
 
 	void Update(const std::vector<lcObject*>& Selection, lcObject* Focus);
 
+	bool eventFilter(QObject* Object, QEvent* Event) override;
+
 protected slots:
 	void CategoryStateChanged(bool Expanded);
 	void KeyFrameChanged();

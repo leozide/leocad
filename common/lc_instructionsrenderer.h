@@ -14,7 +14,7 @@ struct lcInstructionsExportOptions
 	int FirstPage = 1;
 	int LastPage = 0; // 0 for all.
 	int Dpi = 300;
-	qint64 MaxTime = 0; // Milliseconds, 0 for no limit.
+	qint64 MaxTime = 0; // Milliseconds for drawing the pages, 0 for no limit.
 	bool Overwrite = false;
 	std::function<bool(int Page, int Count)> Progress; // Called before each page, returns false to cancel. Can be empty.
 };
@@ -73,7 +73,7 @@ protected:
 	lcResult<void> DrawStepImage(QPainter& Painter, const lcInstructionsStep& Step, double Dpi);
 	static void DrawText(QPainter& Painter, const lcInstructionsItem& Item);
 	lcResult<void> GetPageRange(const lcInstructionsExportOptions& Options, int& FirstPage, int& LastPage) const;
-	lcResult<void> UpdateProgress(const lcInstructionsExportOptions& Options, const QElapsedTimer& Timer, int Done, int Count) const;
+	lcResult<void> UpdateProgress(const lcInstructionsExportOptions& Options, qint64 UsedTime, int Done, int Count) const;
 
 	const lcInstructions& mInstructions;
 	std::map<lcPartImageKey, QImage> mPartImages;
@@ -144,7 +144,7 @@ protected:
 	const QString mFileName;
 	const lcInstructionsExportOptions mOptions;
 	QStringList mFileNames;
-	QElapsedTimer mTimer;
+	qint64 mUsedTime = 0; // Milliseconds, without the time between two pages.
 	int mFirstPage = 1;
 	int mLastPage = 0;
 	int mDoneCount = 0;

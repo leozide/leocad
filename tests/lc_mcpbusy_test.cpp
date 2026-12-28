@@ -1561,7 +1561,16 @@ struct lcMcpStress
 				Tool->Finished = true;
 			});
 
-			const QJsonObject Params{ { "name", LongTool->Apply || Get(2) ? "suggest_steps" : "check_model" }, { "arguments", LongTool->Arguments } };
+			const char* Name = LongTool->Apply || Get(2) ? "suggest_steps" : "check_model";
+
+			if (!LongTool->Apply && lcMcpBusyHasPictures() && Get(2))
+			{
+				Name = "export_instructions";
+				LongTool->Arguments = { { "format", Get(2) ? "pdf" : "png" }, { "path", Folder.filePath(QString("%1.").arg(LongToolCount)) }, { "dpi", 72 } };
+				LongTool->Arguments["path"] = LongTool->Arguments["path"].toString() + LongTool->Arguments["format"].toString();
+			}
+
+			const QJsonObject Params{ { "name", Name }, { "arguments", LongTool->Arguments } };
 			LongTool->Call.Start(QJsonDocument(QJsonObject{ { "jsonrpc", "2.0" }, { "id", 1 }, { "method", "tools/call" }, { "params", Params } }).toJson());
 			LongToolCount++;
 
@@ -1585,15 +1594,22 @@ struct lcMcpStress
 	// Cancels the tool if it's still running.
 	void EndLongTool()
 	{
-		const std::unique_ptr<lcLongTool> Tool = std::move(LongTool);
+		std::unique_ptr<lcLongTool> Tool = std::move(LongTool);
 		const QString Text = Tool->Result["content"].toArray().at(0).toObject()["text"].toString();
 
 		if (!Tool->Finished || Tool->Result["isError"].toBool())
 		{
-			if (Tool->Finished && !Text.startsWith("The model was changed in LeoCAD") && !Text.contains("has no pieces") && !Text.contains("has key frames"))
+			if (Tool->Finished && !Text.startsWith("The model was changed in LeoCAD") && !Text.startsWith("The project was changed in LeoCAD") && !Text.contains("has no pieces") && !Text.contains("has key frames"))
 				Fail(Text);
 
 			LongToolStops++;
+
+			// Exports that were stopped leave nothing, not even a hidden folder.
+			const QString Path = Tool->Arguments["path"].toString();
+			Tool.reset();
+
+			if (!Path.isEmpty() && !QDir(Folder.path()).entryList({ QFileInfo(Path).completeBaseName() + "[-.]*", ".*" }, QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot).isEmpty())
+				Fail("There are files of an export that was stopped");
 		}
 		else if (Tool->Result["structuredContent"].toObject()["applied"].toBool())
 		{
@@ -1697,6 +1713,7 @@ struct lcMcpStress
 	int LongToolStops = 0;
 	lcMcpProtocol Protocol{ &Test.Test.Commands, "1.0", QString() };
 	std::unique_ptr<lcLongTool> LongTool;
+	QTemporaryDir Folder;
 };
 
 static QString lcMcpBusyGetFile(lcMcpTestWindow& Test)

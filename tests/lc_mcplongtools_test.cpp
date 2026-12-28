@@ -1,10 +1,17 @@
 #include "lc_global.h"
 #include "lc_mcplongtools_test.h"
 #include "camera.h"
+#include "lc_commands.h"
+#include "lc_instructions.h"
+#include "lc_instructionsdialog.h"
+#include "lc_instructionsrenderer.h"
+#include "lc_mcpruntime.h"
 #include "lc_mcptask.h"
 #include "lc_mcptestproject.h"
 #include "lc_mcptestthreads.h"
 #include "lc_piecedata.h"
+#include "lc_rendertestproject.h"
+#include "lc_view.h"
 #include "piece.h"
 
 static const char gMcpLongModel[] =
@@ -649,4 +656,297 @@ void lcMcpLongToolsTests::McpLongLoadCancel()
 
 	QVERIFY2(StopCount > 2 && StopCount < 100, qPrintable(QString::number(StopCount)));
 	QCOMPARE(gApplication->mProject->GetModel("sub.ldr")->GetPieces().size(), size_t(600));
+}
+
+// A step with one brick for each page.
+static QByteArray lcMakeLongPages(int Count)
+{
+	QByteArray Text = "0 FILE main.ldr\n0 !LEOCAD INSTRUCTIONS PAGE SIZE 210 297 MARGINS 10 10 10 10 ROWS 1 COLUMNS 1 DIRECTION HORIZONTAL\n";
+
+	for (int Step = 0; Step < Count; Step++)
+		Text += "1 " + QByteArray::number(Step % 15) + ' ' + QByteArray::number(Step % 3 * 80) + ' ' + QByteArray::number(Step / 3 * -24) + " 0 1 0 0 0 1 0 0 0 1 3001.dat\n0 STEP\n";
+
+	return Text + "0 FILE other.ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n";
+}
+
+static std::map<QString, QByteArray> lcReadLongFolder(const QString& Path)
+{
+	std::map<QString, QByteArray> Files;
+
+	for (const QFileInfo& Info : QDir(Path).entryInfoList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot))
+	{
+		QFile File(Info.filePath());
+		Files[Info.fileName()] = Info.isFile() && File.open(QIODevice::ReadOnly) ? File.readAll() : QByteArray();
+	}
+
+	return Files;
+}
+
+void lcMcpLongToolsTests::McpLongExport_data()
+{
+	QTest::addColumn<QString>("Format");
+
+	QTest::newRow("pdf") << "pdf";
+	QTest::newRow("png") << "png";
+}
+
+// The files are the same as the ones that are made at once, whatever is drawn in between.
+void lcMcpLongToolsTests::McpLongExport()
+{
+	LC_TEST_NEEDS_PICTURES();
+
+	QFETCH(QString, Format);
+
+	lcMcpLongWindow Test;
+	QVERIFY(Test.Load(lcMakeLongPages(12)));
+
+	QTemporaryDir Expected, Actual;
+	const auto GetArguments = [&Format](const QTemporaryDir& Folder) { return QJsonObject{ { "format", Format }, { "path", Folder.filePath("house." + Format) }, { "dpi", 72 } }; };
+	const lcMcpToolResult Result = Test.Call("export_instructions", GetArguments(Expected));
+	MCP_VERIFY(Result);
+	const int PageCount = Result.Data.toObject()["pages"].toInt();
+	QVERIFY(PageCount >= 12);
+
+	// This window draws the pages too.
+	Test.Window->HandleCommand(LC_FILE_INSTRUCTIONS);
+	lcInstructionsDialog* const Dialog = Test.Window->GetInstructionsWindow();
+	QVERIFY(Dialog);
+
+	const auto Export = Test.Start("export_instructions", GetArguments(Actual));
+	std::set<int> Done;
+	QString Error;
+	int Count = 0;
+
+	QVERIFY(Test.Wait([&]()
+	{
+		if (Export->Finished)
+			return true;
+
+		const QJsonObject Tool = Test.GetState()["tool"].toObject();
+
+		if (Tool["name"] == QJsonValue("export_instructions") && Tool["total"].toInt() == PageCount)
+			Done.insert(Tool["done"].toInt());
+
+		// These use the same context and other steps of the same model.
+		const lcMcpToolResult Snapshot = Test.Call("get_snapshot", { { "width", 100 + Count % 7 }, { "height", 80 }, { "step", 1 + Count % 12 }, { "model", "main.ldr" } });
+		const lcMcpToolResult Page = Test.Call("get_instructions_page", { { "page", 1 + Count % PageCount }, { "width", 200 } });
+		const lcMcpToolResult Other = Test.Call("check_model");
+
+		if (!Snapshot.Ok || !Page.Ok || !Other.Text.startsWith("LeoCAD is busy with export_instructions"))
+			Error = Snapshot.Text + Page.Text + Other.Text;
+
+		// The user looks at another step, another model, and the parts.
+		if (Count % 3 == 0)
+			Test.GetModel()->SetCurrentStep(1 + Count % 12);
+		else if (Count % 3 == 1)
+			gApplication->mProject->SetActiveModel(Count % 2, true);
+		else
+		{
+			Test.Window->grab();
+			Dialog->grab();
+		}
+
+		Count++;
+
+		return !Error.isEmpty();
+	}, 60000));
+
+	QVERIFY2(Error.isEmpty(), qPrintable(Error));
+	QVERIFY2(!Export->GetResult()["isError"].toBool(), qPrintable(Export->GetText()));
+	QVERIFY2(Done.size() > 5, qPrintable(QString::number(Done.size())));
+	QCOMPARE(Export->GetResult()["structuredContent"].toObject()["pages"].toInt(), PageCount);
+
+	std::map<QString, QByteArray> ExpectedFiles = lcReadLongFolder(Expected.path()), ActualFiles = lcReadLongFolder(Actual.path());
+	QCOMPARE(ActualFiles.size(), Format == "pdf" ? size_t(1) : static_cast<size_t>(PageCount));
+
+	for (auto& [Name, Data] : ExpectedFiles)
+	{
+		// These have the time and a random number.
+		for (QByteArray* const File : { &Data, &ActualFiles[Name] })
+			for (const char* const Pattern : { "D:[0-9]{14}[-+Z0-9']*", "[0-9-]{10}T[0-9:]{8}[-+Z0-9:]*", "/ID \\[[^\\]]*\\]", "uuid:[-0-9a-f]*" })
+				*File = QString::fromLatin1(File->constData(), File->size()).remove(QRegularExpression(Pattern)).toLatin1();
+
+		QCOMPARE(ActualFiles[Name].size(), Data.size());
+
+		const auto Difference = std::mismatch(Data.begin(), Data.end(), ActualFiles[Name].begin());
+		const int Position = static_cast<int>(Difference.first - Data.begin());
+		QVERIFY2(Difference.first == Data.end(), qPrintable(QString("%1 at %2: '%3' and not '%4'").arg(Name, QString::number(Position), QString::fromLatin1(ActualFiles[Name].mid(qMax(Position - 60, 0), 120).toPercentEncoding()), QString::fromLatin1(Data.mid(qMax(Position - 60, 0), 120).toPercentEncoding()))));
+	}
+}
+
+void lcMcpLongToolsTests::McpLongExportCancel_data()
+{
+	McpLongExport_data();
+}
+
+// Whatever was in the folder is still there, and nothing else.
+void lcMcpLongToolsTests::McpLongExportCancel()
+{
+	LC_TEST_NEEDS_PICTURES();
+
+	QFETCH(QString, Format);
+
+	lcMcpLongWindow Test;
+	QVERIFY(Test.Load(lcMakeLongPages(4)));
+
+	QTemporaryDir Folder;
+	const QJsonObject Arguments{ { "format", Format }, { "path", Folder.filePath("house." + Format) }, { "dpi", 72 }, { "overwrite", true } };
+
+	for (const QString& Name : { QString("house.pdf"), QString("house-002.png") })
+	{
+		QFile File(Folder.filePath(Name));
+		QVERIFY(File.open(QIODevice::WriteOnly) && File.write("old") == 3);
+	}
+
+	const std::map<QString, QByteArray> Before = lcReadLongFolder(Folder.path());
+
+	for (int Page = 0; Page < 4; Page++)
+	{
+		auto Export = Test.Start("export_instructions", Arguments);
+		QVERIFY(Test.Wait([&]() { return Test.GetState()["tool"].toObject()["done"].toInt() == Page; }));
+		QVERIFY(!Export->Finished);
+		Export.reset();
+		QVERIFY(lcReadLongFolder(Folder.path()) == Before);
+		QVERIFY(!Test.GetState().contains("tool"));
+	}
+
+	MCP_VERIFY(Test.Add());
+}
+
+void lcMcpLongToolsTests::McpLongExportChanges_data()
+{
+	QTest::addColumn<bool>("Stops");
+
+	QTest::newRow("piece") << true;
+	QTest::newRow("other model") << true;
+	QTest::newRow("instructions") << true;
+	QTest::newRow("closed") << true;
+	QTest::newRow("selection") << false;
+	QTest::newRow("drag") << true;
+	QTest::newRow("canceled drag") << true; // It also counts as a change.
+	QTest::newRow("window exports") << false;
+}
+
+// What the user can do in the window while the pages are drawn.
+void lcMcpLongToolsTests::McpLongExportChanges()
+{
+	LC_TEST_NEEDS_PICTURES();
+
+	QFETCH(bool, Stops);
+
+	lcMcpLongWindow Test;
+	QVERIFY(Test.Load(lcMakeLongPages(6)));
+
+	const QByteArray Tag = QTest::currentDataTag();
+	lcModel* const Model = Test.GetModel();
+	lcView* const View = Test.Window->GetActiveView();
+	QTemporaryDir Folder;
+	const auto Export = Test.Start("export_instructions", { { "format", "png" }, { "path", Folder.filePath("house.png") }, { "dpi", 72 } });
+	const auto GetDone = [&Test]() { return Test.GetState()["tool"].toObject()["done"].toInt(); };
+
+	QVERIFY(Test.Wait([&]() { return GetDone() == 2; }));
+
+	if (Tag == "closed")
+		gApplication->SetProject(new Project());
+	else if (Tag == "window exports")
+	{
+		const lcMcpProjectUse Use("Export");
+		QTest::qWait(300);
+		QCOMPARE(GetDone(), 2);
+	}
+	else if (Tag == "instructions")
+	{
+		lcInstructionsModelData Data = Model->GetInstructionsData();
+		Data.mSettings.Rows = 2;
+		Model->SetInstructionsDataAction(Data, "Rows");
+	}
+	else
+	{
+		lcModel* const ChangedModel = Tag == "other model" ? gApplication->mProject->GetModel("other.ldr") : Model;
+		ChangedModel->SetSelectionAndFocusAction({ ChangedModel->GetPieces()[0].get() }, nullptr, 0, lcSelectionMode::Single);
+
+		if (Tag == "piece" || Tag == "other model")
+			ChangedModel->DeleteSelectedObjects();
+		else if (Tag.endsWith("drag"))
+		{
+			// No page is drawn with a piece that is being moved.
+			Model->BeginMouseTool(lcTool::Move, View);
+			Model->UpdateMoveTool(lcVector3(200.0f, 0.0f, 0.0f), false, false, false);
+			const int Done = GetDone();
+			QTest::qWait(300);
+			QVERIFY(!Export->Finished);
+			QCOMPARE(GetDone(), Done);
+			Model->EndMouseTool(lcTool::Move, View, Tag == "drag");
+		}
+	}
+
+	QVERIFY(Test.Wait([&]() { return Export->Finished; }));
+	QVERIFY2(Export->GetResult()["isError"].toBool() == Stops, qPrintable(Export->GetText()));
+	QCOMPARE(lcReadLongFolder(Folder.path()).size(), size_t(Stops ? 0 : 7));
+
+	if (Stops)
+		QVERIFY2(Export->GetText().startsWith("The project was changed in LeoCAD before export_instructions was done"), qPrintable(Export->GetText()));
+}
+
+// A message takes several turns of the event loop, for the connection, the request and the reply. They don't wait for a page each.
+void lcMcpLongToolsTests::McpLongExportAnswers()
+{
+	LC_TEST_NEEDS_PICTURES();
+
+	constexpr int TurnCount = 8;
+
+	lcMcpLongWindow Test;
+	QVERIFY(Test.Load(lcMakeLongPages(40)));
+
+	QTemporaryDir Folder;
+	const auto Export = Test.Start("export_instructions", { { "format", "png" }, { "path", Folder.filePath("house.png") }, { "dpi", 72 } });
+	const auto GetDone = [&Test]() { return Test.GetState()["tool"].toObject()["done"].toInt(); };
+
+	QVERIFY(Test.Wait([&]() { return GetDone() == 2; }));
+
+	QEventLoop Loop;
+	int Turn = 0;
+	const std::function<void()> Continue = [&]()
+	{
+		if (++Turn == TurnCount)
+			Loop.quit();
+		else
+			QTimer::singleShot(0, &Loop, Continue);
+	};
+
+	Continue();
+	Loop.exec();
+
+	QVERIFY(!Export->Finished);
+	QVERIFY2(GetDone() <= 4, qPrintable(QString::number(GetDone())));
+}
+
+// The limit is for the work, a user who drags something for minutes doesn't end the export.
+void lcMcpLongToolsTests::McpLongExportTime()
+{
+	LC_TEST_NEEDS_PICTURES();
+
+	lcMcpLongWindow Test;
+	QVERIFY(Test.Load(lcMakeLongPages(3)));
+
+	QTemporaryDir Folder;
+	const lcInstructions Instructions(gApplication->mProject);
+	lcInstructionsRenderer Renderer(Instructions);
+	lcInstructionsExportOptions Options;
+	Options.Dpi = 72;
+	Options.LastPage = 3;
+	Options.MaxTime = 3000;
+	lcInstructionsExport Export(Renderer, lcInstructionsExport::lcFormat::Png, Folder.filePath("house.png"), Options);
+
+	QVERIFY(Export.Start());
+	QVERIFY(Export.Continue());
+	QTest::qWait(3100);
+
+	while (!Export.IsFinished())
+	{
+		const lcResult<void> Result = Export.Continue();
+		QVERIFY2(Result, Result ? "" : qPrintable(Result.error()));
+	}
+
+	QCOMPARE(QDir(Folder.path()).entryList(QDir::Files), QStringList({ "house-001.png", "house-002.png", "house-003.png" }));
 }

@@ -292,7 +292,7 @@ The pages of the building instructions are made from the steps of the models, so
   lists where all items of the page are, `get_instructions` only the moved ones. Nothing makes room for an item, so look at the page afterwards; `warnings` say what overlaps. `reset_items` makes one or all of them automatic again.
 - `export_instructions` writes a PDF file with 300 dpi or PNG files with 150 dpi, unless `dpi` says something else from 72 to 600. The path `house.png` becomes `house-001.png` and so on. `first_page` and `last_page` export a part.
   The same rules as for `export` are used for the path and for existing files. If anything goes wrong there is no file, and an old one is as it was.
-- **Limits**: LeoCAD can't do anything else during an export, so it stops after 5 minutes with an error. Export fewer pages at a time then.
+- **Limits**: an export stops after 5 minutes with an error, not counting the time when no page is drawn. Export fewer pages at a time then. LeoCAD can be used meanwhile, see [While a tool is running](#while-a-tool-is-running).
 - The Instructions window can stay open, it shows what the tools change and goes to the page, see [instructions.md](instructions.md#working-with-an-ai-assistant). `state` of `get_project` has `instructions_window` while it's open:
   `open`, `minimized` or `exporting`. Only during an export from this window, or while the pages are printed, the tools that change something or write files have to wait. This is also true for `export_instructions`.
 
@@ -491,7 +491,7 @@ The assistant can always look at the project, but it can't change it at every mo
 | LeoCAD shows its progress for something else | work | fail until it's done |
 | You drag something or hold a mouse button | work | fail until you release it |
 | A menu is open | work | fail until it's closed |
-| `check_model` or `suggest_steps` of a client is running | work, but not a second one of these | fail until it's done |
+| `check_model`, `suggest_steps` or `export_instructions` of a client is running | work, but not a second one of these | fail until it's done |
 | You typed a number or a text in the properties and are still in the field | work | fail until you press Return or Escape, or leave the field |
 
 - If another program changes the file of the project, LeoCAD asks if you want to reload it. This can also be the
@@ -532,14 +532,20 @@ Most tools need a few milliseconds. While one of them runs the window doesn't re
   another one after its reply.
 - If the model or one of its submodels changes meanwhile, the tool ends with an error that says so, because its result would be wrong. Views, cameras, the selection and other models don't matter.
 - `suggest_steps` with `apply` changes the model at the end, in one go and as one undo step. If you are in the middle of something then, see the table above, it fails and changes nothing.
-- The model is read in one go at the start, and LeoCAD doesn't answer during that time.
+- The model is read in one go at the start, and LeoCAD doesn't answer during that time: about half a second for `check_model` with 10 million parts, and 2 seconds for `suggest_steps` with 200,000 parts in one model. Applying the steps of that one takes 3 to 4 seconds.
+
+`export_instructions` draws one page after the other, and everything else can happen between two pages. The same rules apply, with these differences:
+
+- `done` and `total` of the `state` are pages, and the status bar shows them too. The window and other clients wait for the page that is being drawn, usually about a tenth of a second, but longer if there are thousands of parts on it.
+- Any change of the project ends it, also in other models, in the settings of the pages and in the colors. While you drag something or type in the properties no page is drawn.
+- The files appear when all pages are done. There are none if it ends early, and files that should have been replaced are still there.
 
 `open_project`, `import_models` and `put_model` change what the window shows, so the window doesn't react until they are done. Clients can still find out what is going on:
 
 - While the models are read, LeoCAD looks at its connections about 20 times a second, beginning after half a second. `ping`, `initialize` and `tools/list` work, and `get_project` returns only its `state`. All other tools
   fail at once with a message that names the running tool.
 - If the client cancels the request or is gone, nothing is changed, and the project from before stays open.
-- When all models were read, the project is replaced in one go. Nothing is answered during that time and it can't be canceled anymore, for example about 3 of 8 seconds for a file with a million pieces.
+- When all models were read, the project is replaced in one go. Nothing is answered during that time and it can't be canceled anymore, for example about 3 of 8 seconds for a file with a million pieces in 100 models, and 8 of 12 seconds for half a million in a single model.
 
 A tool doesn't outlive its client. It stops without a result if the client
 

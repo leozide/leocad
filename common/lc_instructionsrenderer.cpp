@@ -328,13 +328,13 @@ lcResult<void> lcInstructionsRenderer::GetPageRange(const lcInstructionsExportOp
 	return lcResult<void>();
 }
 
-lcResult<void> lcInstructionsRenderer::UpdateProgress(const lcInstructionsExportOptions& Options, const QElapsedTimer& Timer, int Done, int Count) const
+lcResult<void> lcInstructionsRenderer::UpdateProgress(const lcInstructionsExportOptions& Options, qint64 UsedTime, int Done, int Count) const
 {
 	// The program can only end after this returns.
 	if ((Options.Progress && !Options.Progress(Done, Count)) || lcMcpIsQuitRequested())
 		return lcUnexpected(tr("The export was canceled, there is no file."));
 
-	if (Options.MaxTime && Timer.elapsed() > Options.MaxTime)
+	if (Options.MaxTime && UsedTime > Options.MaxTime)
 		return lcUnexpected(tr("Stopped after %1 seconds and %2 of %3 pages, there is no file. Export fewer pages at a time or use a lower resolution.").arg(Options.MaxTime / 1000).arg(Done).arg(Count));
 
 	return lcResult<void>();
@@ -398,11 +398,7 @@ lcResult<void> lcInstructionsExport::Start()
 	if (const lcResult<void> Range = mRenderer.GetPageRange(mOptions, mFirstPage, mLastPage); !Range)
 		return Range;
 
-	const lcResult<void> Result = mFormat == lcFormat::Pdf ? StartPdf() : StartPng();
-
-	mTimer.start();
-
-	return Result;
+	return mFormat == lcFormat::Pdf ? StartPdf() : StartPng();
 }
 
 lcResult<void> lcInstructionsExport::Continue()
@@ -410,12 +406,16 @@ lcResult<void> lcInstructionsExport::Continue()
 	if (mDoneCount == GetPageCount())
 		return Finish();
 
-	if (const lcResult<void> Result = mRenderer.UpdateProgress(mOptions, mTimer, mDoneCount, GetPageCount()); !Result)
+	if (const lcResult<void> Result = mRenderer.UpdateProgress(mOptions, mUsedTime, mDoneCount, GetPageCount()); !Result)
 		return Result;
+
+	QElapsedTimer Timer;
+	Timer.start();
 
 	if (const lcResult<void> Result = mFormat == lcFormat::Pdf ? DrawPdfPage() : DrawPngPage(); !Result)
 		return Result;
 
+	mUsedTime += Timer.elapsed();
 	mDoneCount++;
 
 	return lcResult<void>();

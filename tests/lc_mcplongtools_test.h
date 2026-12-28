@@ -24,4 +24,12 @@ private slots:
 	void McpLongLoad();
 	void McpLongLoadCancel_data();
 	void McpLongLoadCancel();
+	void McpLongExport_data();
+	void McpLongExport();
+	void McpLongExportCancel_data();
+	void McpLongExportCancel();
+	void McpLongExportChanges_data();
+	void McpLongExportChanges();
+	void McpLongExportAnswers();
+	void McpLongExportTime();
 };

@@ -437,7 +437,7 @@ lcMcpCommands::lcMcpCommands()
 			{ "dpi", QJsonObject{ { "type", "integer" }, { "minimum", lcInstructionsMinDpi }, { "maximum", lcInstructionsMaxDpi }, { "description", "Resolution of the pictures, texts in a PDF file are always sharp. Default: 300 for pdf, 150 for png." } } },
 			{ "overwrite", Describe(BooleanProperty, "Replace files that already exist. Only use this if the user agrees to it. Default: false.") }
 		}, QJsonArray{ "path", "format" }),
-		lcMcpAccess::WriteFiles, true, &lcMcpCommands::ExportInstructions });
+		lcMcpAccess::WriteFiles, true, nullptr, nullptr, &lcMcpCommands::ExportInstructions });
 
 	mCommands.push_back(lcMcpCommand{ "undo", "Undo",
 		"Undo the last change to a model, no matter if it was made by a tool or by the user. Each model has its own history, which includes changes of the selection.",
@@ -729,6 +729,13 @@ void lcMcpCommands::UpdateStatus()
 		if (Task)
 			Task->Stop(QLatin1String("The user canceled this in the window of LeoCAD. Ask before you try it again."));
 	});
+}
+
+bool lcMcpCommands::IsProjectInUse()
+{
+	const std::optional<lcMcpBusyState> State = GetBusyState();
+
+	return State && (State->Reason == lcMcpBusyReason::Exporting || State->Reason == lcMcpBusyReason::Mouse || State->Reason == lcMcpBusyReason::Editing);
 }
 
 // Returns true if a widget needs all mouse events, for example while the user drags something out of it.

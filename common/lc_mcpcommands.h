@@ -137,6 +137,9 @@ protected:
 	// A tool that blocks the window for long calls this function in between, and stops if it returns false. Other messages are answered then.
 	std::function<bool()> GetPollFunction();
 
+	// Returns true while the user is changing something that isn't in the history yet, such as dragging a piece, or exports the instructions too.
+	static bool IsProjectInUse();
+
 	// Shows the tool in the window and lets the user stop it.
 	void UpdateStatus();
 
@@ -187,7 +190,7 @@ protected:
 	lcMcpToolResult GetInstructionsPages(const QJsonObject& Arguments);
 	lcMcpToolResult GetInstructionsPage(const QJsonObject& Arguments);
 	lcMcpToolResult EditInstructions(const QJsonObject& Arguments);
-	lcMcpToolResult ExportInstructions(const QJsonObject& Arguments);
+	lcMcpStartedTool ExportInstructions(const QJsonObject& Arguments);
 	lcMcpToolResult Undo(const QJsonObject& Arguments);
 	lcMcpToolResult Redo(const QJsonObject& Arguments);
 

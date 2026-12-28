@@ -1,6 +1,7 @@
 #include "lc_global.h"
 #include "lc_mcpcommands.h"
 #include "lc_mcphelpers.h"
+#include "lc_mcptask.h"
 #include "lc_application.h"
 #include "lc_colors.h"
 #include "lc_exportfolder.h"
@@ -737,62 +738,128 @@ lcMcpToolResult lcMcpCommands::EditInstructions(const QJsonObject& Arguments)
 	return lcMcpToolResult::Success(Text, Result);
 }
 
-lcMcpToolResult lcMcpCommands::ExportInstructions(const QJsonObject& Arguments)
+// Draws one page each time the event loop runs. The window and the tools that read can work in between, because the pictures of a page set everything that they
+// need from OpenGL, restore the step of the model, and the renderer isn't shared. The models and the pages must stay the same, so any change ends the tool.
+class lcMcpExportTask : public lcMcpTask
 {
-	const QString Format = Arguments.value(QLatin1String("format")).toString();
-	const bool Pdf = Format == QLatin1String("pdf");
-	const QString Path = QDir::cleanPath(Arguments.value(QLatin1String("path")).toString());
-	const lcInstructions Instructions(lcGetActiveProject());
-	const int PageCount = static_cast<int>(Instructions.GetPages().size());
-	lcInstructionsExportOptions Options;
+public:
+	using lcGuard = std::function<lcMcpToolResult(const std::function<lcMcpToolResult()>& Function)>;
 
-	// The names of the pictures have a number, the file without one can exist.
-	QString PathError = lcMcpCheckOutputPath(Path, { Format }, Arguments.value(QLatin1String("overwrite")).toBool() || !Pdf);
-
-	if (!PathError.isEmpty())
-		return lcMcpToolResult::Error(PathError);
-
-	if (!PageCount)
-		return lcMcpToolResult::Error(lcMcpGetNoPagesError());
-
-	const double FirstPage = Arguments.value(QLatin1String("first_page")).toDouble(1);
-	const double LastPage = Arguments.value(QLatin1String("last_page")).toDouble(PageCount);
-
-	if (FirstPage > PageCount || LastPage > PageCount || FirstPage > LastPage)
-		return lcMcpToolResult::Error(QString::fromLatin1("There are no pages from %1 to %2, the last page is %3.").arg(QString::number(FirstPage), QString::number(LastPage), QString::number(PageCount)));
-
-	Options.FirstPage = static_cast<int>(FirstPage);
-	Options.LastPage = static_cast<int>(LastPage);
-	Options.Dpi = Arguments.value(QLatin1String("dpi")).toInt(Pdf ? 300 : 150);
-	Options.MaxTime = mMaxInstructionsTime;
-	Options.Overwrite = Arguments.value(QLatin1String("overwrite")).toBool();
-
-	const QString ExportPath = lcMcpResolveLinks(Path);
-	QStringList Files{ ExportPath }, Warnings;
-	lcInstructionsRenderer Renderer(Instructions);
-
-	if (Pdf)
+	lcMcpExportTask(std::unique_ptr<const lcInstructions> Instructions, lcInstructionsExport::lcFormat Format, const QString& FileName, const lcInstructionsExportOptions& Options)
+		: mInstructions(std::move(Instructions)), mRenderer(*mInstructions), mExport(std::make_unique<lcInstructionsExport>(mRenderer, Format, FileName, Options))
 	{
-		if (const lcResult<void> Result = Renderer.ExportPdf(ExportPath, Options); !Result)
-			return lcMcpToolResult::Error(Result.error());
+		const lcProjectNotifier* const Notifier = gApplication->GetProjectNotifier();
+
+		mTimer.setSingleShot(true);
+		connect(&mTimer, &QTimer::timeout, this, &lcMcpExportTask::Continue);
+		connect(Notifier, &lcProjectNotifier::ModelChanged, this, &lcMcpExportTask::ProjectChanged);
+		connect(Notifier, &lcProjectNotifier::ModelsChanged, this, &lcMcpExportTask::ProjectChanged);
+		connect(Notifier, &lcProjectNotifier::AppearanceChanged, this, &lcMcpExportTask::ProjectChanged);
+		connect(Notifier, &lcProjectNotifier::ProjectClosing, this, [this]() { StopChanged(); });
 	}
-	else
+
+	// Each function uses the project, the first one runs all of the others.
+	void Start(const lcGuard& Guard, const std::function<bool()>& IsProjectInUse, const std::function<lcMcpToolResult(const QStringList& Files)>& GetResult)
 	{
-		Files = lcInstructionsRenderer::GetPngFileNames(ExportPath, Options.FirstPage, Options.LastPage);
-		Warnings = lcExportFolder::RestoreFiles(QFileInfo(ExportPath).dir()).GetMessages();
+		mGuard = Guard;
+		mIsProjectInUse = IsProjectInUse;
+		mGetResult = GetResult;
+		mTimer.start(0);
+	}
 
-		for (const QString& File : Files)
+	lcMcpToolResult Run() override
+	{
+		mTimer.stop();
+
+		return mGuard([this]()
 		{
-			PathError = lcMcpCheckOutputPath(File, { Format }, Options.Overwrite);
+			const lcResult<void> Result = mExport->Run();
+			const QStringList Files = mExport->GetFileNames();
 
-			if (!PathError.isEmpty())
-				return lcMcpToolResult::Error((QStringList(PathError) + Warnings).join(QLatin1Char('\n')));
+			mExport.reset();
+
+			return Result ? mGetResult(Files) : lcMcpToolResult::Error(Result.error());
+		});
+	}
+
+	std::optional<lcProgress> GetProgress() const override
+	{
+		return mExport ? std::optional<lcProgress>({ mExport->GetDoneCount(), mExport->GetPageCount() }) : std::nullopt;
+	}
+
+protected:
+	void Cancel() override
+	{
+		// Also deletes what was written.
+		mTimer.stop();
+		mExport.reset();
+	}
+
+	void Continue()
+	{
+		// Answering a message takes several turns of the event loop. They all fit in this pause, so a client waits for one page and not for one page each turn.
+		constexpr int PauseTime = 10;
+		constexpr int WaitTime = 50;
+
+		if (mChanged)
+		{
+			StopChanged();
+			return;
 		}
 
-		if (const lcResult<QStringList> Result = Renderer.ExportPng(ExportPath, Options); !Result)
-			return lcMcpToolResult::Error((QStringList(Result.error()) + Warnings).join(QLatin1Char('\n')));
+		if (mIsProjectInUse())
+		{
+			mTimer.start(WaitTime);
+			return;
+		}
+
+		const lcMcpToolResult Result = mGuard([this]()
+		{
+			const lcResult<void> Step = mStarted ? mExport->Continue() : mExport->Start();
+
+			mStarted = true;
+
+			if (!Step)
+				return lcMcpToolResult::Error(Step.error());
+
+			return mExport->IsFinished() ? mGetResult(mExport->GetFileNames()) : lcMcpToolResult::Success(QString());
+		});
+
+		if (Result.Ok && !mExport->IsFinished())
+		{
+			mTimer.start(PauseTime);
+			return;
+		}
+
+		Cancel();
+		Finish(Result);
 	}
 
+	// The signals are sent in the middle of a change.
+	void ProjectChanged()
+	{
+		mChanged = true;
+		mTimer.start(0);
+	}
+
+	void StopChanged()
+	{
+		Stop(QLatin1String("The project was changed in LeoCAD before export_instructions was done, so the pages wouldn't fit together. There is no file, try again."));
+	}
+
+	std::unique_ptr<const lcInstructions> mInstructions;
+	lcInstructionsRenderer mRenderer;
+	std::unique_ptr<lcInstructionsExport> mExport; // Null after it ended.
+	lcGuard mGuard;
+	std::function<bool()> mIsProjectInUse;
+	std::function<lcMcpToolResult(const QStringList& Files)> mGetResult;
+	QTimer mTimer;
+	bool mStarted = false;
+	bool mChanged = false;
+};
+
+static lcMcpToolResult lcMcpMakeExportResult(const QStringList& Files, const QStringList& Warnings, const lcInstructionsExportOptions& Options)
+{
 	double Bytes = 0.0;
 
 	for (const QString& File : Files)
@@ -808,4 +875,72 @@ lcMcpToolResult lcMcpCommands::ExportInstructions(const QJsonObject& Arguments)
 		lcMcpAddWarnings(Warnings, Text, Data);
 
 	return lcMcpToolResult::Success(Text, Data);
+}
+
+lcMcpStartedTool lcMcpCommands::ExportInstructions(const QJsonObject& Arguments)
+{
+	const QString Format = Arguments.value(QLatin1String("format")).toString();
+	const bool Pdf = Format == QLatin1String("pdf");
+	const QString Path = QDir::cleanPath(Arguments.value(QLatin1String("path")).toString());
+	std::unique_ptr<const lcInstructions> Instructions = std::make_unique<const lcInstructions>(lcGetActiveProject());
+	const int PageCount = static_cast<int>(Instructions->GetPages().size());
+	lcInstructionsExportOptions Options;
+	const auto MakeError = [](const QString& Error)
+	{
+		return lcMcpStartedTool{ lcMcpToolResult::Error(Error), nullptr };
+	};
+
+	// The names of the pictures have a number, the file without one can exist.
+	QString PathError = lcMcpCheckOutputPath(Path, { Format }, Arguments.value(QLatin1String("overwrite")).toBool() || !Pdf);
+
+	if (!PathError.isEmpty())
+		return MakeError(PathError);
+
+	if (!PageCount)
+		return MakeError(lcMcpGetNoPagesError());
+
+	const double FirstPage = Arguments.value(QLatin1String("first_page")).toDouble(1);
+	const double LastPage = Arguments.value(QLatin1String("last_page")).toDouble(PageCount);
+
+	if (FirstPage > PageCount || LastPage > PageCount || FirstPage > LastPage)
+		return MakeError(QString::fromLatin1("There are no pages from %1 to %2, the last page is %3.").arg(QString::number(FirstPage), QString::number(LastPage), QString::number(PageCount)));
+
+	Options.FirstPage = static_cast<int>(FirstPage);
+	Options.LastPage = static_cast<int>(LastPage);
+	Options.Dpi = Arguments.value(QLatin1String("dpi")).toInt(Pdf ? 300 : 150);
+	Options.MaxTime = mMaxInstructionsTime;
+	Options.Overwrite = Arguments.value(QLatin1String("overwrite")).toBool();
+
+	const QString ExportPath = lcMcpResolveLinks(Path);
+	QStringList Warnings;
+
+	if (!Pdf)
+	{
+		Warnings = lcExportFolder::RestoreFiles(QFileInfo(ExportPath).dir()).GetMessages();
+
+		for (const QString& File : lcInstructionsRenderer::GetPngFileNames(ExportPath, Options.FirstPage, Options.LastPage))
+		{
+			PathError = lcMcpCheckOutputPath(File, { Format }, Options.Overwrite);
+
+			if (!PathError.isEmpty())
+				return MakeError((QStringList(PathError) + Warnings).join(QLatin1Char('\n')));
+		}
+	}
+
+	std::unique_ptr<lcMcpExportTask> Task = std::make_unique<lcMcpExportTask>(std::move(Instructions), Pdf ? lcInstructionsExport::lcFormat::Pdf : lcInstructionsExport::lcFormat::Png, ExportPath, Options);
+
+	const auto Guard = [this, Warnings](const std::function<lcMcpToolResult()>& Function)
+	{
+		lcMcpToolResult Result = RunGuarded(QLatin1String("export_instructions"), lcMcpAccess::WriteFiles, Function);
+
+		// The files that were brought back are there in any case.
+		if (!Result.Ok)
+			Result.Text = (QStringList(Result.Text) + Warnings).join(QLatin1Char('\n'));
+
+		return Result;
+	};
+
+	Task->Start(Guard, &lcMcpCommands::IsProjectInUse, [Warnings, Options](const QStringList& Files) { return lcMcpMakeExportResult(Files, Warnings, Options); });
+
+	return lcMcpStartedTool{ lcMcpToolResult(), std::move(Task) };
 }

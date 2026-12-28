@@ -33,9 +33,20 @@ The pages are on the left. Click a page to see it. On a page with several steps,
 - *Export PDF...* and *Export Images...* ask for the pages and the resolution. Pictures get a number each, such as `house-001.png`. An export can be canceled, and then there is no new file, and an old one is not changed.
 - All changes are saved in the model file and can be undone, here with *Undo*, and in the main window for each model.
 
-The window has to be closed before you can go on with the model, and the tools for [AI assistants](mcp.md) are refused until then.
+The window can stay open while you go on with the model. It shows changes a moment later, and stays at the step that you see, also if other steps are added before it. If the step is removed, it shows the one that is next to it.
+If you open another project, the window shows the pages of that one.
 
-Pages of projects with very many pieces take a while. If a small picture on the left needs more than a second, the others only have their numbers.
+- A number that you are typing, or a view that you are turning, belongs to the step where you started, even if the step has another number by then. If the step is removed meanwhile, nothing is changed, and the line at the bottom
+  says so.
+- *Undo* in this window only undoes changes that were made in it, the last one first. If the same model was changed somewhere else after that, *Undo* is disabled, and *Undo* in the main window has all changes in their order.
+- The models can't be changed during an export or while the pages are printed. Closing the window cancels the export.
+
+### Working with an AI assistant
+
+The tools for [AI assistants](mcp.md) work while the window is open, so you can watch the changes. With *Follow Changes* in the toolbar the window goes to the first page that was changed, also for changes in the main window. It
+doesn't while you are using it: during a drag, while a number that you typed isn't used yet, and until 5 seconds after the last click, key or turn of the wheel. Changes of the page setup don't belong to a page.
+
+Pages of projects with very many pieces take a while. If a small picture on the left needs more than a second, the others only have their numbers. During many changes in a row, the window shows them up to three seconds later.
 
 ## Callouts
 

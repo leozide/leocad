@@ -116,6 +116,14 @@ QSizeF lcInstructions::GetPageSize() const
 	return QSizeF(mSettings.Width, mSettings.Height) * lcInstructionsPointsPerMillimeter;
 }
 
+bool lcInstructions::HasSteps(const lcModel* Model) const
+{
+	return std::any_of(mPages.begin(), mPages.end(), [Model](const lcInstructionsPage& Page)
+	{
+		return std::any_of(Page.Steps.begin(), Page.Steps.end(), [Model](const lcInstructionsStep& Step) { return Step.Model == Model; });
+	});
+}
+
 size_t lcInstructions::FindPage(const lcModel* Model, lcStep Step) const
 {
 	size_t ModelPage = 0;
@@ -176,7 +184,7 @@ void lcInstructions::Update()
 {
 	Clear();
 
-	lcModel* const Model = mProject->GetMainModel();
+	lcModel* const Model = mProject ? mProject->GetMainModel() : nullptr;
 
 	if (!Model)
 		return;

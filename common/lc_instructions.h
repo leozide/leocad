@@ -149,6 +149,13 @@ public:
 	// Forgets the pages, for when the models that they point to are deleted.
 	void Clear();
 
+	// There are no pages until the next update. The project can be nullptr.
+	void SetProject(Project* Project)
+	{
+		mProject = Project;
+		Clear();
+	}
+
 	const std::vector<lcInstructionsPage>& GetPages() const
 	{
 		return mPages;
@@ -175,6 +182,9 @@ public:
 	{
 		return mArea;
 	}
+
+	// Returns true if a model has pages, or is a callout.
+	bool HasSteps(const lcModel* Model) const;
 
 	// Returns the page with a step, or with the next one that isn't left out.
 	size_t FindPage(const lcModel* Model, lcStep Step) const;

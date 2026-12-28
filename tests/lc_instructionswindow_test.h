@@ -15,4 +15,17 @@ private slots:
 	void InstructionsWindowClickAfterZoom();
 	void InstructionsWindowExportRefusesTools();
 	void InstructionsWindowTurnWithMouse();
+	void InstructionsWindowKeepsTools();
+	void InstructionsWindowKeepsStep();
+	void InstructionsWindowPendingText();
+	void InstructionsWindowPendingView();
+	void InstructionsWindowPendingClicks();
+	void InstructionsWindowInterleavedUndo();
+	void InstructionsWindowNewProject();
+	void InstructionsWindowModels();
+	void InstructionsWindowFollowsChanges();
+	void InstructionsWindowClosing();
+	void InstructionsWindowExportState();
+	void InstructionsWindowPictures();
+	void InstructionsWindowScrollsToPage();
 };

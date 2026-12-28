@@ -288,7 +288,8 @@ The pages of the building instructions are made from the steps of the models, so
 - `export_instructions` writes a PDF file with 300 dpi or PNG files with 150 dpi, unless `dpi` says something else from 72 to 600. The path `house.png` becomes `house-001.png` and so on. `first_page` and `last_page` export a part.
   The same rules as for `export` are used for the path and for existing files. If anything goes wrong there is no file, and an old one is as it was.
 - **Limits**: LeoCAD can't do anything else during an export, so it stops after 5 minutes with an error. Export fewer pages at a time then.
-- The Instructions window has to be closed: all tools fail while it's open, because the user could be changing the same pages.
+- The Instructions window can stay open, it shows what the tools change and goes to the page, see [instructions.md](instructions.md#working-with-an-ai-assistant). `state` of `get_project` has `instructions_window` while it's open:
+  `open`, `minimized` or `exporting`. Only during an export from this window, or while the pages are printed, the tools that change something or write files have to wait. This is also true for `export_instructions`.
 
 ### Checking a model
 
@@ -478,7 +479,7 @@ The assistant can always look at the project, but it can't change it at every mo
 
 | In LeoCAD | Tools that only read | Tools that change something or write files |
 |---|---|---|
-| Nothing special, or a window without a question such as *Find* | work | work |
+| Nothing special, or a window without a question such as *Find* or *Instructions* | work | work |
 | *Preferences*, *Find Sets*, *About*, *Check for Updates*, the check before a BrickLink export or a window of *File > Render* (POV-Ray, Blender, eyesight-ng and their settings) is open | work | work |
 | Another dialog, a question or a message is open | work | fail, and name the window that you have to finish or close |
 | The building instructions are exported or printed | work | fail until it's done, and say for how long it's running |

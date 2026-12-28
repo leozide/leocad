@@ -4,6 +4,7 @@
 #include "lc_instructions.h"
 #include "lc_instructionsdialog.h"
 #include "lc_mcpruntime.h"
+#include "lc_profile.h"
 #include "piece.h"
 
 static QByteArray lcWindowLine(int Color, int Height, const char* Part)
@@ -68,6 +69,32 @@ struct lcWindowTest
 				return Group->title();
 
 		return QString();
+	}
+
+	// What the window does a moment after a change.
+	void Refresh() const
+	{
+		QVERIFY(QMetaObject::invokeMethod(Dialog, "Refresh"));
+	}
+
+	bool Zoom() const
+	{
+		return QMetaObject::invokeMethod(View, "Zoomed", Q_ARG(int, 120));
+	}
+
+	// Types a text without using it.
+	void Type(const char* Name, const char* Text) const
+	{
+		QDoubleSpinBox* const Spin = Find<QDoubleSpinBox>(Name);
+
+		Spin->selectAll();
+		QTest::keyClicks(Spin, Text);
+	}
+
+	// The user didn't use the window for a while.
+	void EndUse() const
+	{
+		QTest::qWait(5100);
 	}
 
 	lcInstructionsDialog* Dialog;
@@ -435,4 +462,601 @@ void lcInstructionsWindowTests::InstructionsWindowTurnWithMouse()
 	QCOMPARE(lcGetWindowStep("main.ldr", 2).View->Longitude, 5.0f);
 	QVERIFY(Window.Trigger("Undo"));
 	QVERIFY(!lcGetWindowStep("main.ldr", 2).View);
+}
+
+static lcInstructionsDialog* lcOpenInstructionsWindow(const lcMcpTestWindow& Test)
+{
+	if (!Test.Window->GetInstructionsWindow())
+		lcSetProfileInt(LC_PROFILE_INSTRUCTIONS_FOLLOW_CHANGES, true);
+
+	Test.Window->HandleCommand(LC_FILE_INSTRUCTIONS);
+
+	return Test.Window->GetInstructionsWindow();
+}
+
+// All tools work while the window is open, and it can only be open once.
+void lcInstructionsWindowTests::InstructionsWindowKeepsTools()
+{
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load(gWindowModel));
+
+	const auto GetState = [&Test]() { return Test.Call("get_project").Data.toObject()["state"].toObject(); };
+	QVERIFY(!GetState().contains("instructions_window"));
+
+	QPointer<lcInstructionsDialog> Dialog = lcOpenInstructionsWindow(Test);
+	QVERIFY(Dialog && Dialog->isVisible() && !Dialog->isModal());
+	QCOMPARE(lcOpenInstructionsWindow(Test), Dialog.data());
+	QCOMPARE(GetState()["instructions_window"], QJsonValue("open"));
+	QCOMPARE(GetState()["accepts_changes"], QJsonValue(true));
+
+	const lcWindowTest Window(Dialog);
+
+	MCP_VERIFY(Test.Edit(lcWindowOps(lcWindowAddOp(5, 4))));
+	QTRY_COMPARE(Window.List->count(), 7);
+	MCP_VERIFY(Test.Call("suggest_steps", { { "apply", true } }));
+	MCP_VERIFY(Test.Call("save_project"));
+	MCP_VERIFY(Test.Call("undo"));
+	MCP_VERIFY(Test.Call("undo"));
+	QTRY_COMPARE(Window.List->count(), 6);
+
+	Dialog->close();
+	QTRY_VERIFY(!Dialog);
+	QVERIFY(!Test.Window->GetInstructionsWindow());
+	MCP_VERIFY(Test.Edit(lcWindowOps(lcWindowAddOp(5, 4))));
+}
+
+// The step that is shown is found again by its pieces.
+void lcInstructionsWindowTests::InstructionsWindowKeepsStep()
+{
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load(gWindowModel));
+
+	const QJsonArray Ids = Test.GetIds();
+	const lcWindowTest Window(lcOpenInstructionsWindow(Test));
+	Window.FindAction("Follow Changes")->setChecked(false);
+
+	Window.List->setCurrentRow(3);
+	QCOMPARE(Window.GetStep(), QString("Step 2 of main.ldr"));
+
+	// Steps before it move it.
+	MCP_VERIFY(Test.Call("insert_step", { { "step", 1 } }));
+	MCP_VERIFY(Test.Edit(lcWindowOps(lcWindowAddOp(8, 1))));
+	Window.Refresh();
+	QCOMPARE(Window.GetStep(), QString("Step 3 of main.ldr"));
+	QCOMPARE(Window.List->currentRow(), 4);
+
+	MCP_VERIFY(Test.Call("undo"));
+	MCP_VERIFY(Test.Call("undo"));
+	Window.Refresh();
+	QCOMPARE(Window.GetStep(), QString("Step 2 of main.ldr"));
+
+	// Without its pieces the next step is shown, or the last one.
+	MCP_VERIFY(Test.Edit(lcWindowOps({ { "op", "remove" }, { "pieces", QJsonArray{ Ids[1] } } })));
+	Window.Refresh();
+	QCOMPARE(Window.List->count(), 5);
+	QCOMPARE(Window.GetStep(), QString("Step 3 of main.ldr"));
+	MCP_VERIFY(Test.Edit(lcWindowOps({ { "op", "remove" }, { "pieces", QJsonArray{ Ids[2] } } })));
+	Window.Refresh();
+	QCOMPARE(Window.GetStep(), QString("Step 1 of main.ldr"));
+
+	// There are no pages without pieces.
+	MCP_VERIFY(Test.Edit(lcWindowOps({ { "op", "remove" }, { "pieces", QJsonArray{ Ids[0] } } })));
+	Window.Refresh();
+	QCOMPARE(Window.List->count(), 0);
+	QCOMPARE(Window.GetStep(), QString("No step"));
+	QVERIFY(!Window.Trigger("Export PDF..."));
+	MCP_VERIFY(Test.Call("undo"));
+	Window.Refresh();
+	QCOMPARE(Window.List->count(), 4);
+	QCOMPARE(Window.GetStep(), QString("Step 1 of wall.ldr"));
+}
+
+// A number that the user is typing is for the step that it was typed for, no matter where this step is now.
+void lcInstructionsWindowTests::InstructionsWindowPendingText()
+{
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load(gWindowModel));
+
+	const QJsonArray Ids = Test.GetIds();
+	const lcWindowTest Window(lcOpenInstructionsWindow(Test));
+	QDoubleSpinBox* const Latitude = Window.Find<QDoubleSpinBox>("Latitude");
+	const auto GetLatitude = [](lcStep Step) { return lcGetWindowModel("main.ldr")->GetInstructionsData().GetView(Step).Latitude; };
+
+	Window.List->setCurrentRow(4);
+	Window.Type("Latitude", "12");
+	QVERIFY2(Latitude->text().startsWith("12"), qPrintable(Latitude->text()));
+
+	MCP_VERIFY(Test.Call("insert_step", { { "step", 1 } }));
+	MCP_VERIFY(Test.Edit(lcWindowOps(lcWindowAddOp(8, 1))));
+	Window.Refresh();
+	QVERIFY(Latitude->text().startsWith("12"));
+	QCOMPARE(GetLatitude(4), 30.0f);
+	QTest::keyClick(Latitude, Qt::Key_Return);
+	QCOMPARE(Window.GetStep(), QString("Step 4 of main.ldr"));
+	QCOMPARE(GetLatitude(4), 12.0f);
+	QCOMPARE(GetLatitude(3), 30.0f);
+
+	// The same without a refresh in between.
+	Window.Type("Latitude", "24");
+	MCP_VERIFY(Test.Call("insert_step", { { "step", 1 } }));
+	QTest::keyClick(Latitude, Qt::Key_Return);
+	QCOMPARE(GetLatitude(5), 24.0f);
+	QCOMPARE(GetLatitude(4), 30.0f);
+
+	// It's dropped if the step is gone, also in the last moment.
+	for (const bool Refresh : { true, false })
+	{
+		const QString Before = Test.GetLDraw();
+		Window.Type("Latitude", "48");
+		MCP_VERIFY(Test.Edit(lcWindowOps({ { "op", "remove" }, { "pieces", QJsonArray{ Ids[2] } } })));
+		const QString After = Test.GetLDraw();
+
+		if (Refresh)
+			Window.Refresh();
+
+		QTest::keyClick(Latitude, Qt::Key_Return);
+		QCOMPARE(Test.GetLDraw(), After);
+		QCOMPARE(Latitude->value(), 30.0);
+		QVERIFY2(Window.Dialog->statusBar()->currentMessage().contains("nothing was changed"), qPrintable(Window.Dialog->statusBar()->currentMessage()));
+		MCP_VERIFY(Test.Call("undo"));
+		QCOMPARE(Test.GetLDraw(), Before);
+		Window.Refresh();
+		Window.List->setCurrentRow(Window.List->count() - 2);
+	}
+}
+
+// The view changes with the mouse until the button is released, or until a moment after the last turn of the wheel.
+void lcInstructionsWindowTests::InstructionsWindowPendingView()
+{
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load(gWindowModel));
+
+	const QJsonArray Ids = Test.GetIds();
+	const lcWindowTest Window(lcOpenInstructionsWindow(Test));
+	const auto Turn = [&Window](int X, bool Finished) { return QMetaObject::invokeMethod(Window.View, "Turned", Q_ARG(QPoint, QPoint(X, 0)), Q_ARG(bool, Finished)); };
+	const auto GetView = [](lcStep Step) { return lcGetWindowModel("main.ldr")->GetInstructionsData().GetView(Step); };
+
+	// The wheel was first, so it's a change of its own before the one of the tool.
+	Window.List->setCurrentRow(3);
+	QVERIFY(Window.Zoom());
+	QCOMPARE(GetView(2).Zoom, 1.0f);
+	MCP_VERIFY(Test.Edit(lcWindowOps(lcWindowAddOp(5, 4))));
+	QCOMPARE(GetView(2).Zoom, 1.1f);
+	QCOMPARE(lcGetWindowModel("main.ldr")->GetUndoDescription(), QString("Add Pieces"));
+	MCP_VERIFY(Test.Call("undo"));
+	QCOMPARE(lcGetWindowModel("main.ldr")->GetUndoDescription(), QString("Instructions View"));
+
+	// The tools can be used in the middle of a drag, which goes on.
+	Window.Refresh();
+	QVERIFY(Turn(-20, false));
+	MCP_VERIFY(Test.Call("insert_step", { { "step", 1 } }));
+	MCP_VERIFY(Test.Edit(lcWindowOps(lcWindowAddOp(8, 1))));
+	Window.Refresh();
+	QCOMPARE(Window.GetStep(), QString("Step 3 of main.ldr"));
+	QCOMPARE(Window.Find<QDoubleSpinBox>("Longitude")->value(), 55.0);
+	QVERIFY(Turn(-40, true));
+	QCOMPARE(GetView(3).Longitude, 65.0f);
+	QCOMPARE(GetView(2).Longitude, 45.0f);
+
+	// It ends if the step is gone.
+	QVERIFY(Turn(-20, false));
+	MCP_VERIFY(Test.Edit(lcWindowOps({ { "op", "remove" }, { "pieces", QJsonArray{ Ids[1] } } })));
+	const QString After = Test.GetLDraw();
+	Window.Refresh();
+	QVERIFY(!Window.View->IsDragging());
+	QTest::qWait(700);
+	QCOMPARE(Test.GetLDraw(), After);
+}
+
+// Clicks that come before the window shows a change of a tool.
+void lcInstructionsWindowTests::InstructionsWindowPendingClicks()
+{
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load(gWindowModel));
+
+	const QJsonArray Ids = Test.GetIds();
+	const lcWindowTest Window(lcOpenInstructionsWindow(Test));
+	const auto GetStep = [](lcStep Step) { return lcGetWindowStep("main.ldr", Step); };
+
+	Window.List->setCurrentRow(3);
+	MCP_VERIFY(Test.Call("insert_step", { { "step", 1 } }));
+	Window.Find<QCheckBox>("PageBreak")->click();
+	QVERIFY(GetStep(3).PageBreak);
+	QVERIFY(!GetStep(2).PageBreak);
+
+	MCP_VERIFY(Test.Edit(lcWindowOps({ { "op", "remove" }, { "pieces", QJsonArray{ Ids[1] } } })));
+	const QString After = Test.GetLDraw();
+	Window.Find<QCheckBox>("Hidden")->click();
+	QCOMPARE(Test.GetLDraw(), After);
+	QVERIFY(!Window.Find<QCheckBox>("Hidden")->isChecked());
+
+	// The setup of the pages doesn't belong to a step.
+	MCP_VERIFY(Test.Edit(lcWindowOps({ { "op", "remove" }, { "pieces", QJsonArray{ Ids[2] } } })));
+	Window.Find<QSpinBox>("Rows")->setValue(2);
+	QCOMPARE(lcGetWindowModel("main.ldr")->GetInstructionsData().mSettings.Rows, 2);
+
+	// A page that is clicked in the list.
+	MCP_VERIFY(Test.Call("undo"));
+	MCP_VERIFY(Test.Call("undo"));
+	Window.Refresh();
+	Window.List->setCurrentRow(3);
+	MCP_VERIFY(Test.Call("undo"));
+	Window.List->setCurrentRow(1);
+	QTRY_COMPARE(Window.GetStep(), QString("Step 2 of wall.ldr"));
+	QCOMPARE(Window.List->currentRow(), 1);
+}
+
+// The window only undoes what was done in it, and nothing that depends on it was done after that.
+void lcInstructionsWindowTests::InstructionsWindowInterleavedUndo()
+{
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load(gWindowModel));
+
+	const lcWindowTest Window(lcOpenInstructionsWindow(Test));
+	QAction* const Undo = Window.FindAction("Undo");
+	QAction* const Redo = Window.FindAction("Redo");
+	QCheckBox* const Break = Window.Find<QCheckBox>("PageBreak");
+	const auto GetStep = [](lcStep Step) { return lcGetWindowStep("main.ldr", Step); };
+
+	MCP_VERIFY(Test.Edit(lcWindowOps(lcWindowAddOp(5, 4))));
+	Window.Refresh();
+	QVERIFY(!Undo->isEnabled());
+
+	Window.List->setCurrentRow(3);
+	Break->click();
+	QVERIFY(Undo->isEnabled());
+	QVERIFY2(Undo->toolTip().contains("main.ldr"), qPrintable(Undo->toolTip()));
+
+	// Not even in the moment before the window shows it.
+	MCP_VERIFY(Test.Edit(lcWindowOps(lcWindowAddOp(6, 5))));
+	QVERIFY(!Undo->isEnabled());
+	QVERIFY2(Undo->toolTip().contains("somewhere else"), qPrintable(Undo->toolTip()));
+	QVERIFY(QMetaObject::invokeMethod(Window.Dialog, "Undo"));
+	QCOMPARE(Test.GetModel()->GetPieces().size(), size_t(5));
+	QVERIFY(GetStep(2).PageBreak);
+
+	// Changes of other models and of the selection don't matter.
+	MCP_VERIFY(Test.Call("undo"));
+	QVERIFY(Undo->isEnabled());
+	MCP_VERIFY(Test.Call("edit_instructions", { { "ops", lcWindowOps(lcWindowViewOp("wall.ldr", 1, 10.0)) } }));
+	MCP_VERIFY(Test.Call("select", { { "pieces", QJsonArray{ Test.GetIds()[0] } } }));
+	QVERIFY(Window.Trigger("Undo"));
+	QVERIFY(!GetStep(2).PageBreak);
+	QCOMPARE(Test.GetModel()->GetPieces().size(), size_t(4));
+	QCOMPARE(lcGetWindowStep("wall.ldr", 1).View->Latitude, 10.0f);
+	QVERIFY2(Window.Dialog->statusBar()->currentMessage().startsWith("Undone in main.ldr"), qPrintable(Window.Dialog->statusBar()->currentMessage()));
+
+	QVERIFY(Window.Trigger("Redo"));
+	QVERIFY(GetStep(2).PageBreak);
+
+	// Undone and repeated by a tool, it's still a change of the window.
+	MCP_VERIFY(Test.Call("undo"));
+	QVERIFY(!Undo->isEnabled());
+	QVERIFY(Redo->isEnabled());
+	MCP_VERIFY(Test.Call("redo"));
+	QVERIFY(Undo->isEnabled());
+	QVERIFY(!Redo->isEnabled());
+
+	// It's gone after a new change.
+	MCP_VERIFY(Test.Call("undo"));
+	MCP_VERIFY(Test.Edit(lcWindowOps(lcWindowAddOp(6, 5))));
+	QVERIFY(!Undo->isEnabled());
+	QVERIFY(!Redo->isEnabled());
+}
+
+// The window shows the new project. It has pointers to the models, so nothing of the old one can stay.
+void lcInstructionsWindowTests::InstructionsWindowNewProject()
+{
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load(gWindowModel));
+
+	const QString FileName = Test.FilePath("model.mpd");
+	QPointer<lcInstructionsDialog> Dialog = lcOpenInstructionsWindow(Test);
+	const lcWindowTest Window(Dialog);
+
+	Window.List->setCurrentRow(3);
+	Window.Find<QCheckBox>("PageBreak")->click();
+	Window.Type("Latitude", "12");
+	QVERIFY(Window.Zoom());
+
+	MCP_VERIFY(Test.Call("new_project", { { "discard_changes", true } }));
+	QVERIFY(Dialog);
+	QCOMPARE(Window.List->count(), 0);
+	QVERIFY(!Window.FindAction("Undo")->isEnabled());
+	Window.View->repaint();
+	QTest::qWait(700);
+	QCOMPARE(Window.GetStep(), QString("No step"));
+	QVERIFY(!gApplication->mProject->IsModified());
+
+	MCP_VERIFY(Test.Edit(lcWindowOps(lcWindowAddOp(1, 1))));
+	QTRY_COMPARE(Window.List->count(), 2);
+	Window.Find<QCheckBox>("PageBreak")->click();
+	MCP_VERIFY(Test.Call("open_project", { { "path", FileName }, { "discard_changes", true } }));
+	QTRY_COMPARE(Window.List->count(), 6);
+	QCOMPARE(Window.GetStep(), QString("Step 1 of wall.ldr"));
+	QVERIFY(!Window.FindAction("Undo")->isEnabled());
+
+	// Two in a row, and a project that can't be opened.
+	MCP_VERIFY(Test.Call("new_project"));
+	MCP_VERIFY(Test.Call("open_project", { { "path", FileName } }));
+	QVERIFY(!Test.Call("open_project", { { "path", Test.FilePath("missing.mpd") } }).Ok);
+	QTRY_COMPARE(Window.List->count(), 6);
+
+	// The same from the menu.
+	Test.Window->NewProject();
+	QTRY_COMPARE(Window.List->count(), 0);
+	QVERIFY(Test.Window->OpenProject(FileName));
+	QTRY_COMPARE(Window.List->count(), 6);
+}
+
+void lcInstructionsWindowTests::InstructionsWindowModels()
+{
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load(gWindowModel));
+
+	const lcWindowTest Window(lcOpenInstructionsWindow(Test));
+	Window.FindAction("Follow Changes")->setChecked(false);
+
+	// The model that is shown is replaced.
+	Window.List->setCurrentRow(1);
+	Window.Find<QCheckBox>("PageBreak")->click();
+	QVERIFY(Window.Zoom());
+	MCP_VERIFY(Test.Call("put_model", { { "name", "wall.ldr" }, { "replace", true }, { "ldraw", QString(lcWindowLine(1, 0, "3003.dat")) } }));
+	Window.View->repaint();
+	Window.Refresh();
+	QCOMPARE(Window.List->count(), 5);
+	QCOMPARE(Window.GetStep(), QString("Step 1 of wall.ldr"));
+
+	// A new model isn't on the pages until it's used.
+	MCP_VERIFY(Test.Call("add_model", { { "name", "roof.ldr" } }));
+	MCP_VERIFY(Test.Call("edit_model", { { "model", "roof.ldr" }, { "ops", lcWindowOps(lcWindowAddOp(0, 1)) } }));
+	Window.Refresh();
+	QCOMPARE(Window.List->count(), 5);
+	MCP_VERIFY(Test.Call("edit_model", { { "model", "main.ldr" }, { "ops", lcWindowOps({ { "op", "add" }, { "part", "roof.ldr" }, { "color", 16 }, { "position", QJsonArray{ 0, -300, 0 } }, { "step", 4 } }) } }));
+	Window.Refresh();
+	QCOMPARE(Window.List->count(), 7);
+	QCOMPARE(Window.GetStep(), QString("Step 1 of wall.ldr"));
+
+	// A model that the page of the last moment still used.
+	MCP_VERIFY(Test.Call("undo", { { "model", "main.ldr" } }));
+	Window.List->setCurrentRow(2);
+	QTRY_COMPARE(Window.List->count(), 5);
+	QCOMPARE(Window.GetStep(), QString("Step 2 of main.ldr"));
+}
+
+void lcInstructionsWindowTests::InstructionsWindowFollowsChanges()
+{
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load(gWindowModel));
+
+	const lcWindowTest Window(lcOpenInstructionsWindow(Test));
+	QAction* const Follow = Window.FindAction("Follow Changes");
+	const auto ChangeView = [&Test](const char* Model, int Step, double Latitude) { return Test.Call("edit_instructions", { { "ops", lcWindowOps(lcWindowViewOp(Model, Step, Latitude)) } }); };
+
+	QVERIFY(Follow->isChecked());
+	QCOMPARE(Window.GetStep(), QString("Step 1 of wall.ldr"));
+
+	MCP_VERIFY(ChangeView("main.ldr", 2, 10.0));
+	QTRY_COMPARE(Window.GetStep(), QString("Step 2 of main.ldr"));
+	QCOMPARE(Window.List->currentRow(), 3);
+	MCP_VERIFY(Test.Edit(lcWindowOps({ { "op", "move" }, { "pieces", QJsonArray{ Test.GetIds()[2] } }, { "by", QJsonArray{ 20, 0, 0 } } })));
+	QTRY_COMPARE(Window.GetStep(), QString("Step 3 of main.ldr"));
+	MCP_VERIFY(Test.Call("undo", { { "model", "main.ldr" } }));
+	MCP_VERIFY(ChangeView("wall.ldr", 2, 10.0));
+	Window.Refresh();
+	QCOMPARE(Window.GetStep(), QString("Step 2 of wall.ldr"));
+
+	// The setup of all pages has no page of its own.
+	MCP_VERIFY(Test.Call("edit_instructions", { { "ops", lcWindowOps({ { "op", "page_setup" }, { "step_numbers", false } }) } }));
+	Window.Refresh();
+	QCOMPARE(Window.GetStep(), QString("Step 2 of wall.ldr"));
+
+	MCP_VERIFY(Test.Call("suggest_steps", { { "model", "main.ldr" }, { "apply", true } }));
+	Window.Refresh();
+	QVERIFY2(Window.GetStep().endsWith("of main.ldr"), qPrintable(Window.GetStep()));
+	MCP_VERIFY(Test.Call("undo", { { "model", "main.ldr" } }));
+	Window.Refresh();
+
+	// Not away from what the user is doing, and not later either.
+	Window.List->setCurrentRow(0);
+	QTest::keyClick(Window.List, Qt::Key_Down);
+	QCOMPARE(Window.List->currentRow(), 1);
+	QVERIFY(Window.Dialog->IsInUse());
+	MCP_VERIFY(ChangeView("main.ldr", 3, 20.0));
+	Window.Refresh();
+	QCOMPARE(Window.List->currentRow(), 1);
+	Window.EndUse();
+	QCOMPARE(Window.List->currentRow(), 1);
+	QVERIFY(!Window.Dialog->IsInUse());
+
+	// A text that isn't used yet, for as long as it's there.
+	Window.Type("Latitude", "12");
+	Window.EndUse();
+	QVERIFY(Window.Dialog->IsInUse());
+	MCP_VERIFY(ChangeView("main.ldr", 3, 21.0));
+	Window.Refresh();
+	QCOMPARE(Window.List->currentRow(), 1);
+	QTest::keyClick(Window.Find<QDoubleSpinBox>("Latitude"), Qt::Key_Return);
+	Window.EndUse();
+	MCP_VERIFY(ChangeView("main.ldr", 3, 22.0));
+	Window.Refresh();
+	QCOMPARE(Window.GetStep(), QString("Step 3 of main.ldr"));
+
+	// The choice is kept.
+	Follow->setChecked(false);
+	MCP_VERIFY(ChangeView("main.ldr", 1, 20.0));
+	Window.Refresh();
+	QCOMPARE(Window.GetStep(), QString("Step 3 of main.ldr"));
+	QVERIFY(!lcInstructionsDialog(Test.Window.get(), gApplication->mProject).findChild<QAction*>("FollowChanges")->isChecked());
+	Follow->setChecked(true);
+	Window.Refresh();
+	QCOMPARE(Window.GetStep(), QString("Step 3 of main.ldr"));
+}
+
+void lcInstructionsWindowTests::InstructionsWindowClosing()
+{
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load(gWindowModel));
+
+	QPointer<lcInstructionsDialog> Dialog = lcOpenInstructionsWindow(Test);
+	Dialog->setGeometry(40, 50, 760, 640);
+	QCoreApplication::processEvents();
+	const QSize Size = Dialog->size();
+
+	// What was turned last is kept.
+	lcWindowTest(Dialog).List->setCurrentRow(3);
+	QVERIFY(lcWindowTest(Dialog).Zoom());
+	Dialog->close();
+	QTRY_VERIFY(!Dialog);
+	QCOMPARE(lcGetWindowStep("main.ldr", 2).View->Zoom, 1.1f);
+
+	Dialog = lcOpenInstructionsWindow(Test);
+	QCOMPARE(Dialog->size(), Size);
+	MCP_VERIFY(Test.Call("save_project"));
+
+	// It closes with the main window.
+	Test.Window->close();
+	QTRY_VERIFY(!Dialog);
+
+	// Or is deleted with it, while there are changes that it doesn't show yet.
+	Dialog = lcOpenInstructionsWindow(Test);
+	MCP_VERIFY(Test.Edit(lcWindowOps(lcWindowAddOp(5, 4))));
+	QVERIFY(lcWindowTest(Dialog).Zoom());
+	QSettings().remove("InstructionsWindow");
+}
+
+// A close during an export ends the export first, and leaves no file.
+void lcInstructionsWindowTests::InstructionsWindowExportState()
+{
+	LC_TEST_NEEDS_PICTURES();
+
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load(gWindowModel));
+
+	QPointer<lcInstructionsDialog> Dialog = lcOpenInstructionsWindow(Test);
+	const QString FileName = Test.FilePath("pages.pdf");
+	const QString Before = Test.GetLDraw();
+	QString State, Error;
+	bool Answered = false;
+	bool Open = false;
+
+	// The dialogs for the options and for the file, then the progress.
+	QTimer Timer;
+	Timer.setInterval(5);
+	connect(&Timer, &QTimer::timeout, this, [&]()
+	{
+		QWidget* const Modal = QApplication::activeModalWidget();
+
+		if (QFileDialog* const FileDialog = qobject_cast<QFileDialog*>(Modal); FileDialog && !Answered)
+		{
+			Answered = true;
+			FileDialog->selectFile(FileName);
+			QMetaObject::invokeMethod(FileDialog, "accept", Qt::QueuedConnection);
+		}
+		else if (qobject_cast<QProgressDialog*>(Modal) && State.isEmpty())
+		{
+			State = Test.Call("get_project").Data.toObject()["state"].toObject()["instructions_window"].toString();
+			Error = Test.Edit(lcWindowOps(lcWindowAddOp(5, 4))).Text;
+			Dialog->close();
+			Open = Dialog && Dialog->isVisible();
+		}
+		else if (QDialog* const OptionsDialog = qobject_cast<QDialog*>(Modal); OptionsDialog && !Answered && !qobject_cast<QFileDialog*>(Modal))
+			OptionsDialog->accept();
+	});
+
+	const bool NativeDialogs = QCoreApplication::testAttribute(Qt::AA_DontUseNativeDialogs);
+	QCoreApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
+	Timer.start();
+	QVERIFY(QMetaObject::invokeMethod(Dialog.data(), "ExportPdf"));
+	Timer.stop();
+	QCoreApplication::setAttribute(Qt::AA_DontUseNativeDialogs, NativeDialogs);
+
+	QCOMPARE(State, QString("exporting"));
+	QVERIFY(Open);
+	QVERIFY2(Error.contains("Export PDF"), qPrintable(Error));
+	QTRY_VERIFY(!Dialog);
+	QCOMPARE(QDir(Test.FilePath("")).entryList(QDir::Files), QStringList("model.mpd"));
+	QCOMPARE(Test.GetLDraw(), Before);
+	MCP_VERIFY(Test.Edit(lcWindowOps(lcWindowAddOp(5, 4))));
+}
+
+// Returns true if the window shows what a new one would show.
+static bool lcIsPageCurrent(const lcWindowTest& Window)
+{
+	const lcInstructions Instructions(gApplication->mProject);
+	const QImage& Image = Window.View->GetImage();
+
+	if (static_cast<int>(Instructions.GetPages().size()) != Window.List->count())
+		return false;
+
+	if (Instructions.GetPages().empty())
+		return Image.isNull();
+
+	const lcResult<QImage> Page = lcInstructionsRenderer(Instructions).RenderPage(Window.List->currentRow(), Image.width());
+
+	return Page && lcCountDifferentPixels(Page.value().convertToFormat(QImage::Format_RGB32), Image.convertToFormat(QImage::Format_RGB32)) <= Image.width() * Image.height() / 1000;
+}
+
+void lcInstructionsWindowTests::InstructionsWindowPictures()
+{
+	LC_TEST_NEEDS_PICTURES();
+
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load(gWindowModel));
+
+	const lcWindowTest Window(lcOpenInstructionsWindow(Test));
+	QVERIFY(QTest::qWaitForWindowExposed(Window.Dialog));
+	Window.FindAction("Follow Changes")->setChecked(false);
+	Window.List->setCurrentRow(4);
+	Window.Refresh();
+	QTRY_VERIFY(!Window.View->GetImage().isNull());
+	QTRY_VERIFY(lcIsPageCurrent(Window));
+
+	const QImage Before = Window.View->GetImage();
+	const QIcon Icon = Window.List->item(4)->icon();
+
+	// A change of an earlier step can be seen on this page.
+	MCP_VERIFY(Test.Edit(lcWindowOps(lcWindowAddOp(9, 1))));
+	QTRY_VERIFY(Window.View->GetImage() != Before);
+	QVERIFY(lcIsPageCurrent(Window));
+	QTRY_VERIFY(Window.List->item(4)->icon().cacheKey() != Icon.cacheKey());
+
+	MCP_VERIFY(Test.Call("undo"));
+	QTRY_VERIFY(lcIsPageCurrent(Window));
+
+	MCP_VERIFY(Test.Call("new_project", { { "discard_changes", true } }));
+	QTRY_VERIFY(Window.View->GetImage().isNull());
+	QVERIFY(lcIsPageCurrent(Window));
+}
+
+// The list has the page that the window follows to, also after the thumbnails are drawn.
+void lcInstructionsWindowTests::InstructionsWindowScrollsToPage()
+{
+	LC_TEST_NEEDS_PICTURES();
+
+	QByteArray Model = "0 FILE main.ldr\n";
+
+	for (int Step = 0; Step < 60; Step++)
+		Model += lcWindowLine(4, Step, "3003.dat") + "0 STEP\n";
+
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load(Model));
+
+	const lcWindowTest Window(lcOpenInstructionsWindow(Test));
+	QVERIFY(QTest::qWaitForWindowExposed(Window.Dialog));
+
+	for (const int Step : { 40, 10, 55 })
+	{
+		MCP_VERIFY(Test.Call("edit_instructions", { { "ops", lcWindowOps(lcWindowViewOp("main.ldr", Step, Step)) } }));
+		QTRY_COMPARE(Window.List->currentRow(), Step - 1);
+		QTRY_VERIFY(Window.List->currentItem()->data(Qt::UserRole).toBool());
+		QTest::qWait(300);
+
+		const QRect Item = Window.List->visualItemRect(Window.List->currentItem());
+
+		QVERIFY2(Window.List->viewport()->rect().contains(Item.center()), qPrintable(QString("%1: %2").arg(Step).arg(Item.top())));
+	}
+
+	// Only the ones that can be seen are drawn.
+	QVERIFY(!Window.List->item(25)->data(Qt::UserRole).toBool());
 }

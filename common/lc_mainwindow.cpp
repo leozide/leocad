@@ -1269,7 +1269,10 @@ void lcMainWindow::UpdateAssets()
 
 void lcMainWindow::closeEvent(QCloseEvent* Event)
 {
-	if (SaveProjectIfModified())
+	// The question has to know all changes.
+	FinishInstructionsChanges();
+
+	if (SaveProjectIfModified() && (!mInstructionsWindow || mInstructionsWindow->close()))
 	{
 		Event->accept();
 
@@ -1668,12 +1671,32 @@ void lcMainWindow::ShowRenderDialog(lcRenderDialogMode RenderDialogMode)
 #endif // !LC_DISABLE_RENDER_DIALOG
 }
 
+lcInstructionsDialog* lcMainWindow::GetInstructionsWindow() const
+{
+	return mInstructionsWindow;
+}
+
+void lcMainWindow::FinishInstructionsChanges()
+{
+	if (mInstructionsWindow)
+		mInstructionsWindow->FinishChanges();
+}
+
 void lcMainWindow::ShowInstructionsDialog()
 {
-	lcInstructionsDialog* Dialog = new lcInstructionsDialog(this, lcGetActiveProject());
-	Dialog->setWindowModality(Qt::ApplicationModal);
-	Dialog->setAttribute(Qt::WA_DeleteOnClose);
-	Dialog->show();
+	if (!mInstructionsWindow)
+	{
+		mInstructionsWindow = new lcInstructionsDialog(this, lcGetActiveProject());
+		mInstructionsWindow->setAttribute(Qt::WA_DeleteOnClose);
+	}
+
+	if (mInstructionsWindow->isMinimized())
+		mInstructionsWindow->showNormal();
+	else
+		mInstructionsWindow->show();
+
+	mInstructionsWindow->raise();
+	mInstructionsWindow->activateWindow();
 }
 
 void lcMainWindow::ShowPrintDialog()

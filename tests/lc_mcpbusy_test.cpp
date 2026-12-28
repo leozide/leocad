@@ -1597,6 +1597,54 @@ void lcMcpBusyTests::McpNestedDialogs()
 }
 
 // Dialogs without a title, messages, and LeoCAD's own work.
+void lcMcpBusyTests::McpRenderSettings_data()
+{
+	QTest::addColumn<int>("Command");
+	QTest::addColumn<QString>("Title");
+
+	QTest::newRow("POV-Ray") << static_cast<int>(LC_FILE_RENDER_POVRAY) << "POV-Ray Settings";
+	QTest::newRow("eyesight-ng") << static_cast<int>(LC_FILE_RENDER_EYESIGHT) << "eyesight-ng Settings";
+}
+
+// The settings that a window of File > Render opens don't stop the tools either.
+void lcMcpBusyTests::McpRenderSettings()
+{
+#if !LC_DISABLE_RENDER_DIALOG
+	QFETCH(int, Command);
+	QFETCH(QString, Title);
+	lcMcpBusyWindow Test;
+	QVERIFY(Test.OpenWindow());
+
+	QString Dialogs;
+	QStringList Errors;
+	lcMcpToolResult Change;
+	bool Nested = false;
+
+	QVERIFY(lcMcpBusyRunDialog([&]() { Test.Window->HandleCommand(static_cast<lcCommandId>(Command)); }, [&](QWidget* Dialog)
+	{
+		for (QPushButton* Button : Dialog->findChildren<QPushButton*>())
+		{
+			if (Button->text() != QLatin1String("Settings..."))
+				continue;
+
+			Nested = lcMcpBusyRunDialog([Button]() { Button->click(); }, [&](QWidget*)
+			{
+				Dialogs = lcMcpBusyGetState(Test)["dialog"].toString();
+				Errors = lcMcpBusyRead(Test);
+				Change = lcMcpBusyAdd(Test);
+			});
+		}
+	}));
+
+	QVERIFY(Nested);
+	QCOMPARE(Dialogs, Title);
+	QCOMPARE(Errors, QStringList());
+	MCP_VERIFY(Change);
+#else
+	QSKIP("LeoCAD was built without the windows for rendering.");
+#endif
+}
+
 void lcMcpBusyTests::McpDialogMessages()
 {
 	lcMcpBusyWindow Test;

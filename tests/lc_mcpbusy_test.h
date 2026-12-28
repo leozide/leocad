@@ -29,6 +29,8 @@ private slots:
 	void McpStress_data();
 	void McpStress();
 	void McpNestedDialogs();
+	void McpRenderSettings_data();
+	void McpRenderSettings();
 	void McpDialogMessages();
 	void McpMenuState();
 	void McpProjectState();

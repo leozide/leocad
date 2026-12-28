@@ -31,10 +31,12 @@ class PackageAuditTest(unittest.TestCase):
         path = self.root / "usr/bin/leocad"
         info = "(RUNPATH) [$ORIGIN/../lib]\n(NEEDED) [libpython.so]"
         library = self.root / "usr/lib/libpython.so"
-        for resolved in (library, "/usr/lib/libpython.so", "not found"):
+        # ldd can expand $ORIGIN without collapsing the parent directory.
+        origin_path = path.parent / "../lib/libpython.so"
+        for resolved in (library, origin_path, "/usr/lib/libpython.so", "not found"):
             linked = f"libpython.so => {resolved} (0x123)"
             with patch.object(audit, "output", side_effect=[info, linked]):
-                if resolved == library:
+                if resolved in (library, origin_path):
                     self.assertEqual(list(audit.linux_dependencies(self.root, path)), [library])
                 else:
                     with self.assertRaises(ValueError):

@@ -125,7 +125,7 @@ def linux_dependencies(root, path):
         needed.remove(name)
         dep = Path(resolved)
         if inside(root, dep):
-            yield dep
+            yield dep.resolve()
         else:
             require(SYSTEM_SO.fullmatch(name) and
                     str(dep.resolve()).startswith(("/lib/", "/lib64/", "/usr/lib/",

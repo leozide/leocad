@@ -371,11 +371,21 @@ void lcLoadDefaultColors(lcStudStyle StudStyle)
 		lcLoadColorFile(ConfigFile, StudStyle);
 }
 
-int lcGetColorIndex(quint32 ColorCode)
+int lcFindColorIndex(quint32 ColorCode)
 {
 	for (size_t ColorIdx = 0; ColorIdx < gColorList.size(); ColorIdx++)
 		if (gColorList[ColorIdx].Code == ColorCode)
 			return (int)ColorIdx;
+
+	return -1;
+}
+
+int lcGetColorIndex(quint32 ColorCode)
+{
+	const int ColorIndex = lcFindColorIndex(ColorCode);
+
+	if (ColorIndex != -1)
+		return ColorIndex;
 
 	lcColor Color;
 

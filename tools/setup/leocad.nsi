@@ -80,6 +80,29 @@ SetCompressor /SOLID lzma
 !insertmacro MUI_LANGUAGE "English"
 
 
+; Keep the previous package's file list in HKLM, scoped to the install directory.
+; Never use a user-editable file as an elevated deletion list.
+!define PYTHON_KEY "Software\LeoCAD Software\LeoCAD\PythonFiles\$INSTDIR"
+!macro RemovePythonFiles
+  StrCpy $0 0
+  ${Do}
+    EnumRegValue $1 HKLM "${PYTHON_KEY}" $0
+    ${If} $1 == ""
+      ${ExitDo}
+    ${EndIf}
+    Delete "$INSTDIR\$1"
+    IntOp $0 $0 + 1
+  ${Loop}
+  ${If} $0 != 0
+    DeleteRegKey HKLM "${PYTHON_KEY}"
+    RMDir "$INSTDIR\examples\python"
+    RMDir "$INSTDIR\examples"
+    RMDir "$INSTDIR\licenses\python"
+    RMDir "$INSTDIR\licenses"
+  ${EndIf}
+  ClearErrors
+!macroend
+
 ;Installer Sections
 
 Section "Application Files" SecLeoCAD
@@ -87,7 +110,11 @@ Section "Application Files" SecLeoCAD
   SectionIn RO
   SetOutPath "$INSTDIR"
 
-  File /r /x library.bin /x shadow.bin "appdir\*.*"
+  !insertmacro RemovePythonFiles
+  !if /FileExists "appdir\python313.dll"
+    !include "python-files.nsh"
+  !endif
+  File /r /x library.bin /x shadow.bin /x .leocad-python-stage.json "appdir\*.*"
 
   IfFileExists "$INSTDIR\vc_redist.x64.exe" VcRedist64Exists PastVcRedist64Check
   VcRedist64Exists:
@@ -163,6 +190,7 @@ Section "Uninstall"
   Delete "$SMPROGRAMS\LeoCAD.lnk"
   Delete "$INSTDIR\Uninstall.exe"
 
+  !insertmacro RemovePythonFiles
   Delete "$INSTDIR\LeoCAD.exe"
   Delete "$INSTDIR\LeoCAD.hlp"
   Delete "$INSTDIR\LeoCAD.cnt"

@@ -206,7 +206,7 @@ public:
 	void RayTest(lcObjectRayTest& ObjectRayTest) const override;
 	void BoxTest(lcObjectBoxTest& ObjectBoxTest) const override;
 	void DrawInterface(lcContext* Context, const lcScene& Scene) const override;
-	QVariant GetPropertyValue(lcObjectPropertyId PropertyId) const override;
+	QVariant GetPropertyValue(lcObjectPropertyId PropertyId, std::optional<lcStep> Step) const override;
 	bool SetPropertyValue(lcObjectPropertyId PropertyId, lcStep Step, bool AddKey, QVariant Value) override;
 	bool HasKeyFrame(lcObjectPropertyId PropertyId, lcStep Time) const override;
 	lcStep GetLastStep() const override;
@@ -240,9 +240,15 @@ public:
 	void GetAngles(float& Latitude, float& Longitude, float& Distance) const;
 	void SetAngles(float Latitude, float Longitude, float Distance);
 
-	float m_fovy = 30.0f;
-	float m_zNear = 25.0f;
+	static constexpr float MinFOV = 0.1f;
+	static constexpr float MaxFOV = 179.9f;
+	static constexpr float MinClipDistance = 0.1f;
+	static constexpr float DefaultFOV = 30.0f;
+	static constexpr float DefaultNearPlane = 25.0f;
 	static constexpr float DefaultFarPlane = 50000.0f;
+
+	float m_fovy = DefaultFOV;
+	float m_zNear = DefaultNearPlane;
 	float m_zFar = DefaultFarPlane;
 
 	lcMatrix44 mWorldView;
@@ -258,19 +264,25 @@ protected:
 private:
 	lcCameraParameters MakeParameters(const lcMatrix44& WorldView, float OrthoHeight) const;
 	float CalculateOrthoHeight(const lcVector3& Position, const lcVector3& TargetPosition) const;
-	static lcMatrix44 CalculateWorldView(const lcVector3& Position, const lcVector3& TargetPosition, const lcVector3& UpVector);
+	float GetEffectiveFOV() const;
+	lcVector3 GetViewDirection() const;
 };
 
 struct lcCameraParameters
 {
-	lcMatrix44 GetProjectionMatrix(int Width, int Height) const;
+	lcMatrix44 GetProjectionMatrix(float AspectRatio) const;
+	lcMatrix44 GetProjectionMatrix(int Width, int Height) const
+	{
+		return GetProjectionMatrix(static_cast<float>(Width) / Height);
+	}
+
 	// The tile origin is in full-image pixels measured from the bottom left.
 	lcMatrix44 GetTileProjectionMatrix(int ImageWidth, int ImageHeight, int TileX, int TileY, int TileWidth, int TileHeight) const;
 
 	lcMatrix44 ViewMatrix = lcMatrix44Identity();
 	lcCameraProjection Projection = lcCameraProjection::Perspective;
-	float Fovy = 30.0f;
+	float Fovy = lcCamera::DefaultFOV;
 	float OrthoHeight = 0.0f;
-	float NearPlane = 25.0f;
+	float NearPlane = lcCamera::DefaultNearPlane;
 	float FarPlane = lcCamera::DefaultFarPlane;
 };

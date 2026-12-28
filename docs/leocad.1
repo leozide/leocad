@@ -32,6 +32,15 @@ Loads the project file \fIinfile\fR
 Set the parts library location.
 
 .TP
+\fB\-script \fIfile.py\fR, \fB\-\-script \fIfile.py\fR
+.br
+Run a trusted UTF-8 script in the Python Console after loading the project.
+Without an input project, start with a new document.
+Use \fB\-\-\fR after all options to pass remaining arguments to the script.
+LeoCAD stays open unless the script requests closure with leocad.exit().
+Requires a Python-enabled build and cannot be combined with export options.
+
+.TP
 \fB\-i \fR[\fIoutfile.ext\fR], \fB\-\-image \fR[\fIoutfile.ext\fR]
 .br
 Save a picture and exit. The format is selected by the output filename

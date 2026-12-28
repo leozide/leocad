@@ -61,7 +61,7 @@ void lcAssetLoader::RequestPieceLoad(lcPieceData* PieceData, lcLoadPriority Load
 
 	DispatchJobs();
 
-	mLibrary->NotifyAssetStatusChanged();
+	emit mLibrary->AssetStatusChanged(PieceData);
 }
 
 void lcAssetLoader::PromotePiecePriority(const std::shared_ptr<PieceRequest>& RequestedPiece, lcLoadPriority LoadPriority)
@@ -108,8 +108,6 @@ void lcAssetLoader::RequestSynthMesh(lcPiece* Piece, lcPieceData* PieceData, std
 	mSynthRequests.emplace(Piece, RequestedSynth);
 
 	DispatchJobs();
-
-	mLibrary->NotifyAssetStatusChanged();
 }
 
 void lcAssetLoader::RequestTextureLoad(lcTexture* Texture, lcFileSource Source, lcLoadPriority LoadPriority)
@@ -783,22 +781,18 @@ void lcAssetLoader::DispatchNotifications()
 		RequestedPiece->PieceData.Reset();
 	}
 
-	std::unordered_set<lcPieceData*> SettledSynths;
-
 	for (int Delivered = 0; !mSynthNotifications.empty() && (Delivered == 0 || Timer.elapsed() < PublicationBudgetMs); Delivered++)
 	{
 		SynthNotification Notification = std::move(mSynthNotifications.front());
 
 		mSynthNotifications.pop_front();
 
-		lcPieceData* PieceData = Notification.PieceData.Get();
-
-		if (!Notification.RequestedSynth->Cancelled.load(std::memory_order_relaxed) && Notification.PieceData.HasOtherReferences() && SettledSynths.insert(PieceData).second)
+		if (!Notification.RequestedSynth->Cancelled.load(std::memory_order_relaxed) && Notification.PieceData.HasOtherReferences())
 		{
 			QPointer<lcAssetLoader> LoaderGuard(this);
 			QPointer<lcPiecesLibrary> LibraryGuard(mLibrary);
 
-			emit mLibrary->GeneratedMeshSettled(PieceData);
+			emit mLibrary->GeneratedMeshSettled(Notification.RequestedSynth->Piece);
 
 			if (!LoaderGuard || !LibraryGuard)
 			{
@@ -811,9 +805,6 @@ void lcAssetLoader::DispatchNotifications()
 
 	if (!mPieceNotifications.empty() || !mSynthNotifications.empty())
 		QCoreApplication::postEvent(this, new QEvent(lcAssetLoaderCompletionEvent));
-
-	if (!SettledSynths.empty())
-		mLibrary->NotifyAssetStatusChanged();
 }
 
 bool lcAssetLoader::event(QEvent* Event)
@@ -1038,7 +1029,7 @@ void lcAssetLoader::InvalidatePieceLoad(lcPieceData* PieceData)
 	if (It != mPieceRequests.end())
 		DiscardPieceRequest(It->second);
 
-	mLibrary->NotifyAssetStatusChanged();
+	emit mLibrary->AssetStatusChanged(PieceData);
 }
 
 bool lcAssetLoader::RemovePreparedJob(RequestBase* Request)

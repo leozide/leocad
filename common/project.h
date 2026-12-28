@@ -5,6 +5,7 @@
 #include "lc_result.h"
 
 enum class lcModelSaveMode;
+struct lcModelPieceRename;
 
 #define LC_HTML_SINGLEPAGE    0x01
 #define LC_HTML_INDEX         0x02
@@ -115,6 +116,7 @@ public:
 		mDeferModelMeshRequests = Defer;
 	}
 
+	bool HasActiveBatchEdit() const;
 	bool IsModified() const;
 	void MarkAsModified();
 	QString GetTitle() const;
@@ -139,7 +141,10 @@ public:
 	void SetActiveModel(const QString& FileName, bool UpdateInterface);
 
 	lcModel* CreateNewModel(bool ShowModel);
-	QString GetNewModelName(QWidget* ParentWidget, const QString& DialogTitle, const QString& CurrentName, const QStringList& ExistingModels) const;
+	lcResult<lcModel*> AddModel(const QString& Name, const lcModel* DuplicateSource);
+	lcResult<void> RemoveModel(lcModel& Model);
+	lcResult<void> RenameModel(lcModel& Model, const QString& Name);
+	QString GetNewModelName(QWidget* ParentWidget, const QString& DialogTitle, const QString& SuggestedName, const QString& CurrentName, const QStringList& ExistingModels) const;
 	void ShowModelListDialog();
 
 	lcResult<void> Load(const QString& FileName);
@@ -175,7 +180,33 @@ public:
 
 	void UpdatePieceData(lcPieceData* PieceData) const;
 
+	lcResult<void> Close();
+	bool IsClosed() const { return mClosed; }
+	// Modal dialogs can switch projects or replace the contents of this one.
+	quint64 GetFileRevision() const { return mFileRevision; }
+	bool IsActiveRevision(quint64 Revision) const { return this == lcGetActiveProject() && mFileRevision == Revision; }
+	bool IsWatchingFile() const { return !mFileWatcher.files().isEmpty() || !mFileWatcher.directories().isEmpty(); }
+
+	const QByteArray& GetTabLayout() const { return mTabLayout; }
+	void SetTabLayout(const QByteArray& Layout) { mTabLayout = Layout; }
+
+	// Detach views before replacing contents with a loaded, non-preview project.
+	void ReplaceContents(Project& Candidate);
+
 private:
+	lcResult<std::unique_ptr<lcModel>> CreateModel(const QString& Name, const lcModel* DuplicateSource);
+	void PrepareModelRemoval(const lcModel* Model);
+	void UpdateModelList(lcModel* ActiveModel);
+	lcResult<QString> ValidateModelName(QString Name, const QString& CurrentName, const QStringList& ExistingModels) const;
+	lcResult<void> ValidateModelReferences(const std::map<std::string, const lcModel*>& Changes) const;
+	lcResult<void> RenameModels(const std::vector<lcModelPieceRename>& Renames, const std::set<lcPieceData*>& Removed);
+	void ReleaseContents();
+	void ClearModels();
+
+	bool mClosed = false;
+	quint64 mFileRevision = 0;
+	QByteArray mTabLayout;
+
 	struct FileState
 	{
 		QByteArray Hash;
@@ -206,7 +237,7 @@ private:
 	lcResult<void> ValidateMergedTextureBindings(const Project& Source, const std::map<QString, std::shared_ptr<const lcEmbeddedData>>& MergedData, const lcModel* ClipboardRoot) const;
 	lcResult<void> MergeInternal(const std::vector<Project*>& Sources, const lcModel* ClipboardRoot);
 	static FileState ReadFileState(const QString& FileName);
-	bool CheckForFileChanges(const QString& Path);
+	void CheckForFileChanges();
 	static QString MakeExportNameFragment(const QString& Name);
 	static QString MakeUniqueExportIdentifier(const QString& BaseName, std::set<QString>& UsedNames, const QString& ReservedSuffix);
 
@@ -226,6 +257,7 @@ protected:
 	QByteArray mFileHash;
 	bool mFileExists = false;
 	bool mFileReadable = false;
+	bool mCheckingFileChanges = false;
 	int mFileReadAttempts = 0;
 	QFileSystemWatcher mFileWatcher;
 	QTimer mFileCheckTimer;

@@ -36,6 +36,11 @@ lcLight::lcLight(const lcVector3& Position, lcLightType LightType)
 	lcLight::UpdatePosition(1);
 }
 
+QLatin1String lcLight::GetLightTypeToken() const
+{
+	return gLightTypes.at(static_cast<size_t>(mLightType));
+}
+
 QString lcLight::GetLightTypeString(lcLightType LightType)
 {
 	switch (LightType)
@@ -143,7 +148,7 @@ void lcLight::SaveLDraw(QTextStream& Stream) const
 		break;
 	}
 
-	Stream << QLatin1String("0 !LEOCAD LIGHT TYPE ") << gLightTypes[static_cast<int>(mLightType)] << QLatin1String(" NAME ") << mName << LineEnding;
+	Stream << QLatin1String("0 !LEOCAD LIGHT TYPE ") << GetLightTypeToken() << QLatin1String(" NAME ") << mName << LineEnding;
 }
 
 void lcLight::CreateName(const std::vector<std::unique_ptr<lcLight>>& Lights)
@@ -596,16 +601,12 @@ bool lcLight::SetAreaShape(lcLightAreaShape AreaShape)
 
 bool lcLight::SetAreaPOVRayGridX(int AreaGrid, lcStep Step, bool AddKey)
 {
-	mPOVRayAreaGridX.ChangeKey(AreaGrid, Step, AddKey);
-
-	return true;
+	return mPOVRayAreaGridX.ChangeKey(AreaGrid, Step, AddKey);
 }
 
 bool lcLight::SetAreaPOVRayGridY(int AreaGrid, lcStep Step, bool AddKey)
 {
-	mPOVRayAreaGridY.ChangeKey(AreaGrid, Step, AddKey);
-
-	return true;
+	return mPOVRayAreaGridY.ChangeKey(AreaGrid, Step, AddKey);
 }
 
 bool lcLight::SetBlenderRadius(float Radius, lcStep Step, bool AddKey)
@@ -1116,7 +1117,7 @@ void lcLight::DrawCone(lcContext* Context, float TargetDistance) const
 	Context->DrawIndexedPrimitives(GL_LINES, DrawPenumbra ? (ConeEdges * 2 + 4) * 2 : (ConeEdges + 4) * 2, GL_UNSIGNED_SHORT, 0);
 }
 
-QVariant lcLight::GetPropertyValue(lcObjectPropertyId PropertyId) const
+QVariant lcLight::GetPropertyValue(lcObjectPropertyId PropertyId, std::optional<lcStep> Step) const
 {
 	switch (PropertyId)
 	{
@@ -1147,52 +1148,52 @@ QVariant lcLight::GetPropertyValue(lcObjectPropertyId PropertyId) const
 		return static_cast<int>(GetLightType());
 
 	case lcObjectPropertyId::LightColor:
-		return QVariant::fromValue<lcVector3>(GetColor());
+		return QVariant::fromValue<lcVector3>(mColor.GetValue(Step));
 
 	case lcObjectPropertyId::LightBlenderPower:
-		return GetBlenderPower();
+		return mBlenderPower.GetValue(Step);
 
 	case lcObjectPropertyId::LightPOVRayPower:
-		return GetPOVRayPower();
+		return mPOVRayPower.GetValue(Step);
 
 	case lcObjectPropertyId::LightCastShadow:
 		return GetCastShadow();
 
 	case lcObjectPropertyId::LightPOVRayFadeDistance:
-		return GetPOVRayFadeDistance();
+		return mPOVRayFadeDistance.GetValue(Step);
 
 	case lcObjectPropertyId::LightPOVRayFadePower:
-		return GetPOVRayFadePower();
+		return mPOVRayFadePower.GetValue(Step);
 
 	case lcObjectPropertyId::LightBlenderRadius:
-		return GetBlenderRadius();
+		return mBlenderRadius.GetValue(Step);
 
 	case lcObjectPropertyId::LightBlenderAngle:
-		return GetBlenderAngle();
+		return mBlenderAngle.GetValue(Step) * LC_RTOD;
 
 	case lcObjectPropertyId::LightAreaSizeX:
-		return GetAreaSizeX();
+		return mAreaSizeX.GetValue(Step);
 
 	case lcObjectPropertyId::LightAreaSizeY:
-		return GetAreaSizeY();
+		return mAreaSizeY.GetValue(Step);
 
 	case lcObjectPropertyId::LightSpotConeAngle:
-		return GetSpotConeAngle();
+		return mSpotConeAngle.GetValue(Step);
 
 	case lcObjectPropertyId::LightSpotPenumbraAngle:
-		return GetSpotPenumbraAngle();
+		return mSpotPenumbraAngle.GetValue(Step);
 
 	case lcObjectPropertyId::LightPOVRaySpotTightness:
-		return GetSpotPOVRayTightness();
+		return mPOVRaySpotTightness.GetValue(Step);
 
 	case lcObjectPropertyId::LightAreaShape:
 		return static_cast<int>(GetAreaShape());
 
 	case lcObjectPropertyId::LightPOVRayAreaGridX:
-		return GetAreaPOVRayGridX();
+		return mPOVRayAreaGridX.GetValue(Step);
 
 	case lcObjectPropertyId::LightPOVRayAreaGridY:
-		return GetAreaPOVRayGridY();
+		return mPOVRayAreaGridY.GetValue(Step);
 
 	case lcObjectPropertyId::ObjectPositionX:
 	case lcObjectPropertyId::ObjectPositionY:

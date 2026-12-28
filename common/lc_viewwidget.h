@@ -60,6 +60,4 @@ protected:
 	QSize mPreferredSize;
 	int mWheelAccumulator = 0;
 	float mRollGestureAngle = 0.0f;
-	bool mRollGestureActive = false;
-	bool mPanGestureActive = false;
 };

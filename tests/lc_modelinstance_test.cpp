@@ -36,6 +36,27 @@
 #include "project.h"
 #include <QtTest/QtTest>
 
+class lcScopedTestProject
+{
+public:
+	explicit lcScopedTestProject(std::shared_ptr<Project> Project)
+		: mPrevious(gApplication->GetProject())
+	{
+		gApplication->SetProject(std::move(Project));
+	}
+
+	~lcScopedTestProject()
+	{
+		gApplication->SetProject(std::move(mPrevious));
+	}
+
+	lcScopedTestProject(const lcScopedTestProject&) = delete;
+	lcScopedTestProject& operator=(const lcScopedTestProject&) = delete;
+
+private:
+	std::shared_ptr<Project> mPrevious;
+};
+
 class lcModelInstanceTestScene : public lcScene
 {
 public:
@@ -102,13 +123,18 @@ private slots:
 	void cleanup()
 	{
 		// A watched project left active can trigger a reload dialog in the next test.
-		QVERIFY(!gApplication->mProject);
+		QVERIFY(!gApplication->GetProject());
 		QVERIFY(!gMainWindow);
 
 		// Release deferred asset references before the next fixture replaces the library.
 		QCoreApplication::sendPostedEvents(nullptr, QEvent::User + 1);
 	}
 
+	void ProjectOperations_data();
+	void ProjectOperations();
+	void ProjectPrompts();
+	void ProjectWatcherSwitch();
+	void ProjectSynthNotifications();
 	void TransformSampling();
 	void CameraParameterSampling();
 	void ConnectionCompatibility();
@@ -216,6 +242,8 @@ private slots:
 	void CommandLineColors();
 	void CommandLineColorValidation_data();
 	void CommandLineColorValidation();
+	void EditGroupThumbnailRollback();
+	void PartsInUseRefresh();
 	void ThumbnailShading();
 	void TranslucentThumbnails_data();
 	void TranslucentThumbnails();
@@ -230,9 +258,17 @@ private slots:
 	void CompletedGeometrySamplesSharedModels();
 	void EmptyCompletedGeometryBounds();
 	void InlineSelectedModelsSamplesCompletedChild();
+	void PropertyEditHistory();
+	void SubmodelHistoryCycles();
+	void AddKeysAnimatedProperties();
+	void ObjectTransformEdits();
+	void SelectionHistory();
+	void EditActionUpdates();
+	void AddKeysApplicationSync();
 	void DocumentSaveUsesFinalKeyedPose();
 	void StepImagesAndZoomRestoreModelSteps();
 	void StepSceneSampling();
+	void DegenerateCameraMatrices();
 	void FadedFixedColorMesh();
 	void OutputZoomSampling();
 	void MoveSelectionToModelPreservesPlacement_data();
@@ -1186,20 +1222,18 @@ static std::vector<lcPieceDataRef> LoadStudFixtures()
 
 struct lcModelInstanceTestStudProject
 {
-	Project* Previous = gApplication->mProject;
 	lcMainWindow* PreviousWindow = gMainWindow;
 	lcMouseShortcuts PreviousShortcuts = gMouseShortcuts;
-	Project Current;
+	lcScopedTestProject RestoreProject{ gApplication->CreateProject() };
+	Project& Current = *lcGetActiveProject();
 
 	lcModelInstanceTestStudProject()
 	{
-		gApplication->mProject = &Current;
 		gMouseShortcuts.Reset();
 	}
 
 	~lcModelInstanceTestStudProject()
 	{
-		gApplication->mProject = Previous;
 		gMainWindow = PreviousWindow;
 		gMouseShortcuts = PreviousShortcuts;
 	}
@@ -3019,14 +3053,12 @@ void lcModelInstanceTests::LgeoLongColorTokens()
 
 	struct ScopedProject
 	{
-		Project* Previous = gApplication->mProject;
 		lcMainWindow* PreviousWindow = gMainWindow;
 		QString PreviousLgeoPath = lcGetProfileString(LC_PROFILE_POVRAY_LGEO_PATH);
-		Project Current;
-		ScopedProject() { gApplication->mProject = &Current; }
+		lcScopedTestProject RestoreProject{ gApplication->CreateProject() };
+		Project& Current = *lcGetActiveProject();
 		~ScopedProject()
 		{
-			gApplication->mProject = Previous;
 			gMainWindow = PreviousWindow;
 			lcSetProfileString(LC_PROFILE_POVRAY_LGEO_PATH, PreviousLgeoPath);
 		}
@@ -3067,8 +3099,8 @@ void lcModelInstanceTests::RenderCameraExport()
 	                "0 FILE child.ldr\n0 Child\n3 4 0 0 0 10 0 0 0 10 0\n");
 	ModelFile.close();
 
-	Project Document;
-	const QScopedValueRollback<Project*> RestoreProject(gApplication->mProject, &Document);
+	const lcScopedTestProject RestoreProject(gApplication->CreateProject());
+	Project& Document = *lcGetActiveProject();
 	const QScopedValueRollback<lcMainWindow*> RestoreWindow(gMainWindow);
 	lcLoadDefaultColors(lcStudStyle::Plain);
 	QVERIFY(Document.Load(ModelFile.fileName()));
@@ -3662,15 +3694,14 @@ void lcModelInstanceTests::AssetUpdateThrottle()
 	public:
 		using lcMainWindow::CreateStatusBar;
 		using lcMainWindow::mAssetUpdateScheduled;
+		using lcMainWindow::mStatusRequiredAssets;
 	};
 	struct ScopedProject
 	{
-		Project* Previous = gApplication->mProject;
 		lcMainWindow* PreviousWindow = gMainWindow;
-		ScopedProject() { gApplication->mProject = nullptr; }
+		lcScopedTestProject RestoreProject{ nullptr };
 		~ScopedProject()
 		{
-			gApplication->mProject = Previous;
 			gMainWindow = PreviousWindow;
 		}
 	} Scope;
@@ -3687,6 +3718,7 @@ void lcModelInstanceTests::AssetUpdateThrottle()
 	QVERIFY(Library->Load(Directory.path(), false, false));
 	lcPieceDataRef Piece = Library->AcquirePieceData("throttle.dat", nullptr, lcAcquirePieceDataFlag::None);
 	QVERIFY(Piece);
+	Window.mStatusRequiredAssets.insert(Piece.Get());
 	Library->RequestPieceDataLoad(Piece.Get(), lcLoadPriority::Normal);
 	QVERIFY(Window.mAssetUpdateScheduled);
 	QSignalSpy Loaded(Library, &lcPiecesLibrary::PartLoaded);
@@ -4346,8 +4378,8 @@ void lcModelInstanceTests::PasteUndoRestoresCleanProject()
 	File.write("0 FILE host.ldr\n0 Host\n0 NOFILE\n0 FILE child.ldr\n0 Child\n0 NOFILE\n");
 	File.close();
 
-	Project Document;
-	const QScopedValueRollback<Project*> RestoreProject(gApplication->mProject, &Document);
+	const lcScopedTestProject RestoreProject(gApplication->CreateProject());
+	Project& Document = *lcGetActiveProject();
 	const QScopedValueRollback<lcMainWindow*> RestoreWindow(gMainWindow);
 	const QScopedValueRollback<lcClipboardData> RestoreClipboard(gApplication->mClipboard, lcClipboardData());
 	QVERIFY(Document.Load(File.fileName()));
@@ -4502,8 +4534,8 @@ void lcModelInstanceTests::ReorderSubmodels()
 	Host.write("0 FILE first.ldr\n0 First\n0 FILE second.ldr\n0 Second\n");
 	Host.close();
 
-	Project Document;
-	const QScopedValueRollback<Project*> RestoreProject(gApplication->mProject, &Document);
+	const lcScopedTestProject RestoreProject(gApplication->CreateProject());
+	Project& Document = *lcGetActiveProject();
 	const QScopedValueRollback<lcMainWindow*> RestoreWindow(gMainWindow);
 	QVERIFY(Document.Load(Host.fileName()));
 	lcMainWindow Window;
@@ -4553,8 +4585,8 @@ void lcModelInstanceTests::SaveAfterSubmodelDeletionAndMerge()
 	Host.close();
 	Incoming.close();
 
-	Project Document;
-	const QScopedValueRollback<Project*> RestoreProject(gApplication->mProject, &Document);
+	const lcScopedTestProject RestoreProject(gApplication->CreateProject());
+	Project& Document = *lcGetActiveProject();
 	const QScopedValueRollback<lcMainWindow*> RestoreWindow(gMainWindow);
 	QVERIFY(Document.Load(Host.fileName()));
 	QCOMPARE(Document.GetModels().size(), size_t(33));
@@ -4600,8 +4632,8 @@ void lcModelInstanceTests::CircularPasteLeavesProjectUnchanged()
 	QCOMPARE(File.write(Original), qint64(Original.size()));
 	File.close();
 
-	Project Document;
-	const QScopedValueRollback<Project*> RestoreProject(gApplication->mProject, &Document);
+	const lcScopedTestProject RestoreProject(gApplication->CreateProject());
+	Project& Document = *lcGetActiveProject();
 	const QScopedValueRollback<lcClipboardData> RestoreClipboard(gApplication->mClipboard, lcClipboardData());
 	QVERIFY(Document.Load(File.fileName()));
 	lcModel* Child = Document.GetModel("child.ldr");
@@ -4651,13 +4683,11 @@ void lcModelInstanceTests::ProjectFilesCategory()
 
 	struct ScopedProject
 	{
-		Project* Previous = gApplication->mProject;
 		lcMainWindow* PreviousWindow = gMainWindow;
-		Project Current;
-		ScopedProject() { gApplication->mProject = &Current; }
+		lcScopedTestProject RestoreProject{ gApplication->CreateProject() };
+		Project& Current = *lcGetActiveProject();
 		~ScopedProject()
 		{
-			gApplication->mProject = Previous;
 			gMainWindow = PreviousWindow;
 		}
 	} Scope;
@@ -4706,7 +4736,7 @@ void lcModelInstanceTests::ProjectFilesCategory()
 	// References selected from Files keep their relative disk identity on save/reload.
 	std::unique_ptr<lcPiece> Piece = std::make_unique<lcPiece>(lcPieceDataRef(List->GetPieceData(0)));
 	Piece->Initialize(lcMatrix44Identity(), 1);
-	Scope.Current.GetMainModel()->AddPiece(std::move(Piece), 0);
+	Scope.Current.GetMainModel()->AddPiece(std::move(Piece));
 	QCOMPARE(Scope.Current.GetMainModel()->GetPieces()[0]->GetID(), QString("child.ldr"));
 	QVERIFY(Scope.Current.Save(Directory.filePath("host.mpd")));
 	QFile SavedFile(Directory.filePath("host.mpd"));
@@ -4756,13 +4786,11 @@ void lcModelInstanceTests::ProjectFilesRecoveryAndCycles()
 
 	struct ScopedProject
 	{
-		Project* Previous = gApplication->mProject;
 		lcMainWindow* PreviousWindow = gMainWindow;
-		Project Current;
-		ScopedProject() { gApplication->mProject = &Current; }
+		lcScopedTestProject RestoreProject{ gApplication->CreateProject() };
+		Project& Current = *lcGetActiveProject();
 		~ScopedProject()
 		{
-			gApplication->mProject = Previous;
 			gMainWindow = PreviousWindow;
 		}
 	} Scope;
@@ -4841,13 +4869,11 @@ void lcModelInstanceTests::ProjectFilePopupOwnership()
 
 	struct ScopedProject
 	{
-		Project* Previous = gApplication->mProject;
 		lcMainWindow* PreviousWindow = gMainWindow;
-		Project Current;
-		ScopedProject() { gApplication->mProject = &Current; }
+		lcScopedTestProject RestoreProject{ gApplication->CreateProject() };
+		Project& Current = *lcGetActiveProject();
 		~ScopedProject()
 		{
-			gApplication->mProject = Previous;
 			gMainWindow = PreviousWindow;
 		}
 	} Scope;
@@ -4899,13 +4925,11 @@ void lcModelInstanceTests::ProjectFileInsertionValidation()
 
 	struct ScopedProject
 	{
-		Project* Previous = gApplication->mProject;
 		lcMainWindow* PreviousWindow = gMainWindow;
-		Project Current;
-		ScopedProject() { gApplication->mProject = &Current; }
+		lcScopedTestProject RestoreProject{ gApplication->CreateProject() };
+		Project& Current = *lcGetActiveProject();
 		~ScopedProject()
 		{
-			gApplication->mProject = Previous;
 			gMainWindow = PreviousWindow;
 		}
 	} Scope;
@@ -4931,17 +4955,17 @@ void lcModelInstanceTests::ProjectFileInsertionValidation()
 	QVERIFY(!Model->InsertPieceToolClicked());
 	QCOMPARE(Model->GetPieces().size(), size_t(1));
 	QVERIFY(Model->GetPreviewInsertPieceInfo().empty());
-	QVERIFY(!Model->AddPiece(Data.Get(), LC_PIECE_SECTION_INVALID));
+	QVERIFY(!Model->AddPieceAction(Data.Get(), LC_PIECE_SECTION_INVALID));
 	QCOMPARE(Model->GetPieces().size(), size_t(1));
 
 	// Keyboard insertion also reloads valid edits, and rejects a deleted file.
 	QVERIFY(WriteFile("child.ldr", "0 Changed child\n3 16 0 0 0 30 0 0 0 30 0\n"));
-	QVERIFY(Model->AddPiece(Data.Get(), LC_PIECE_SECTION_INVALID));
+	QVERIFY(Model->AddPieceAction(Data.Get(), LC_PIECE_SECTION_INVALID));
 	QCOMPARE(Model->GetPieces().size(), size_t(2));
 	Model->SetPreviewInsertPieceInfo({ { Data.Get(), lcMatrix44Identity(), gDefaultColor } });
 	QVERIFY(QFile::remove(Directory.filePath("child.ldr")));
 	QVERIFY(!Model->InsertPieceToolClicked());
-	QVERIFY(!Model->AddPiece(Data.Get(), LC_PIECE_SECTION_INVALID));
+	QVERIFY(!Model->AddPieceAction(Data.Get(), LC_PIECE_SECTION_INVALID));
 	QCOMPARE(Model->GetPieces().size(), size_t(2));
 }
 
@@ -4957,13 +4981,11 @@ void lcModelInstanceTests::FindReplaceViewIsolation()
 
 	struct ScopedProject
 	{
-		Project* Previous = gApplication->mProject;
 		lcMainWindow* PreviousWindow = gMainWindow;
-		Project Current;
-		ScopedProject() { gApplication->mProject = &Current; }
+		lcScopedTestProject RestoreProject{ gApplication->CreateProject() };
+		Project& Current = *lcGetActiveProject();
 		~ScopedProject()
 		{
-			gApplication->mProject = Previous;
 			gMainWindow = PreviousWindow;
 		}
 	} Scope;
@@ -5543,8 +5565,8 @@ void lcModelInstanceTests::InlineSelectedModelsSamplesCompletedChild()
 	QCOMPARE(File.write(Fixture), qint64(Fixture.size()));
 	File.close();
 
-	Project Document;
-	const QScopedValueRollback<Project*> RestoreProject(gApplication->mProject, &Document);
+	const lcScopedTestProject RestoreProject(gApplication->CreateProject());
+	Project& Document = *lcGetActiveProject();
 	const QScopedValueRollback<lcMainWindow*> RestoreWindow(gMainWindow);
 
 	lcLoadDefaultColors(lcStudStyle::Plain);
@@ -5611,6 +5633,521 @@ void lcModelInstanceTests::InlineSelectedModelsSamplesCompletedChild()
 	CheckInlined();
 }
 
+void lcModelInstanceTests::SubmodelHistoryCycles()
+{
+	lcLoadDefaultColors(lcStudStyle::Plain);
+	QTemporaryFile File(QDir::temp().filePath("leocad-history-XXXXXX.mpd"));
+	QVERIFY(File.open());
+	const QByteArray Fixture =
+		"0 FILE A.ldr\n"
+		"1 16 0 0 0 1 0 0 0 1 0 0 0 1 B.ldr\n"
+		"0 FILE B.ldr\n"
+		"1 16 0 0 0 1 0 0 0 1 0 0 0 1 C.ldr\n"
+		"0 FILE C.ldr\n"
+		"1 16 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n";
+	QCOMPARE(File.write(Fixture), qint64(Fixture.size()));
+	File.close();
+
+	Project Document;
+	QVERIFY(Document.Load(File.fileName()));
+	lcModel* A = Document.GetMainModel();
+	lcModel* B = Document.GetModels()[1].get();
+	lcModel* C = Document.GetModels()[2].get();
+	lcPiece* First = A->GetPieces().front().get();
+	lcPiece* Last = C->GetPieces().front().get();
+	const QVariant Brick = QVariant::fromValue<void*>(Last->mPieceData.Get());
+	const QVariant Parent = QVariant::fromValue<void*>(A->GetPieceData());
+
+	QVERIFY(A->BeginEdit(lcEditMode::Batch, std::nullopt));
+	QVERIFY(A->SetObjectsProperty({ First }, lcObjectPropertyId::PieceId, Brick, lcModelHistoryEditMerge::None));
+	QVERIFY(A->SetSelectionAndFocusAction({}, First, LC_PIECE_SECTION_POSITION, lcSelectionMode::Single));
+	A->EndEdit("Replace and select");
+	QVERIFY(C->SetObjectsProperty({ Last }, lcObjectPropertyId::PieceId, Parent, lcModelHistoryEditMerge::None));
+
+	// Restoring A -> B now would close A -> B -> C -> A. Leave the selection untouched too.
+	const quint64 Revision = A->GetCurrentHistoryHeadRevision();
+	A->UndoAction();
+	QCOMPARE(A->GetCurrentHistoryHeadRevision(), Revision);
+	QCOMPARE(A->GetPieces().size(), size_t(1));
+	QCOMPARE(A->GetPieces().front().get(), First);
+	QVERIFY(First->IsFocused());
+	QCOMPARE(First->GetID(), QString("3001.dat"));
+	QVERIFY(A->IsModified());
+
+	C->UndoAction();
+	A->UndoAction();
+	QCOMPARE(First->mPieceData.Get(), B->GetPieceData());
+	QVERIFY(!First->IsSelected());
+	QVERIFY(!Document.IsModified());
+
+	// Redo in the wrong order must fail without consuming C's redo entry.
+	C->RedoAction();
+	QCOMPARE(C->GetPieces().size(), size_t(1));
+	QCOMPARE(C->GetPieces().front().get(), Last);
+	QCOMPARE(Last->GetID(), QString("3001.dat"));
+	QVERIFY(!Document.IsModified());
+
+	A->RedoAction();
+	C->RedoAction();
+	QCOMPARE(First->GetID(), QString("3001.dat"));
+	QVERIFY(First->IsFocused());
+	QCOMPARE(Last->mPieceData.Get(), A->GetPieceData());
+	QVERIFY(A->IsModified() && C->IsModified());
+}
+
+void lcModelInstanceTests::PropertyEditHistory()
+{
+	lcLoadDefaultColors(lcStudStyle::Plain);
+	Project Document;
+	lcModel* Model = Document.GetMainModel();
+	QBuffer Buffer;
+	Buffer.setData("1 16 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n"
+		"1 16 80 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n");
+	QVERIFY(Buffer.open(QIODevice::ReadOnly));
+	QVERIFY(Model->LoadLDraw(Buffer, &Document));
+	QCOMPARE(Model->GetPieces().size(), size_t(2));
+
+	lcPiece* First = Model->GetPieces()[0].get();
+	lcPiece* Second = Model->GetPieces()[1].get();
+	const std::vector<lcObject*> Batch{ First, Second };
+	const lcObjectPropertyId Color = lcObjectPropertyId::PieceColor;
+
+	const bool OriginalAddKeys = gApplication->GetAddKeys();
+	gApplication->SetAddKeys(false);
+	QVERIFY(Model->BeginEdit(lcEditMode::Batch, true));
+	QVERIFY(Model->GetAddKeysForEdit());
+	QVERIFY(!gApplication->GetAddKeys());
+	Model->CancelEdit();
+	QVERIFY(!Model->GetAddKeysForEdit());
+
+	gApplication->SetAddKeys(true);
+	QVERIFY(Model->BeginEdit(lcEditMode::Batch, false));
+	QVERIFY(!Model->GetAddKeysForEdit());
+	QVERIFY(gApplication->GetAddKeys());
+	Model->CancelEdit();
+	QVERIFY(Model->GetAddKeysForEdit());
+
+	gApplication->SetAddKeys(false);
+	QVERIFY(Model->BeginEdit(lcEditMode::Batch, std::nullopt));
+	QVERIFY(!Model->GetAddKeysForEdit());
+	gApplication->SetAddKeys(true);
+	QVERIFY(Model->GetAddKeysForEdit());
+	Model->CancelEdit();
+	gApplication->SetAddKeys(OriginalAddKeys);
+
+	// A batch is one action. A non-mergeable write separates adjacent UI edits.
+	QVERIFY(Model->SetObjectsProperty(Batch, Color, lcGetColorIndex(1), lcModelHistoryEditMerge::PropertiesEdit));
+	QVERIFY(Model->SetObjectsProperty(Batch, Color, lcGetColorIndex(2), lcModelHistoryEditMerge::PropertiesEdit));
+	QVERIFY(Model->SetObjectsProperty(Batch, Color, lcGetColorIndex(4), lcModelHistoryEditMerge::None));
+	QVERIFY(Model->SetObjectsProperty(Batch, Color, lcGetColorIndex(14), lcModelHistoryEditMerge::PropertiesEdit));
+	Model->UndoAction();
+	QCOMPARE(First->GetColorCode(), 4u);
+	QCOMPARE(Second->GetColorCode(), 4u);
+	Model->UndoAction();
+	QCOMPARE(First->GetColorCode(), 2u);
+	QCOMPARE(Second->GetColorCode(), 2u);
+	QVERIFY(Model->SetObjectsProperty(Batch, Color, lcGetColorIndex(2), lcModelHistoryEditMerge::None));
+	Model->RedoAction();
+	QCOMPARE(First->GetColorCode(), 4u);
+	QCOMPARE(Second->GetColorCode(), 4u);
+	Model->UndoAction();
+	Model->UndoAction();
+	QCOMPARE(First->GetColorCode(), 16u);
+	QCOMPARE(Second->GetColorCode(), 16u);
+	QVERIFY(!Model->IsModified());
+
+	// A property editor opening mid-group must not replace or finish the group's snapshot.
+	QVERIFY(Model->BeginEdit(lcEditMode::Batch, std::nullopt));
+	QVERIFY(Model->SetObjectsProperty(Batch, Color, lcGetColorIndex(1), lcModelHistoryEditMerge::None));
+	Model->BeginPropertyEdit(Color, static_cast<uint32_t>(First->GetId()));
+	Model->EndPropertyEdit(Color, true);
+	QVERIFY(Model->IsBatchEditActive());
+	Model->CancelEdit();
+	QCOMPARE(First->GetColorCode(), 16u);
+	QCOMPARE(Second->GetColorCode(), 16u);
+	QVERIFY(!Model->IsModified());
+	Model->RedoAction();
+	QCOMPARE(First->GetColorCode(), 2u);
+	Model->UndoAction();
+
+	// Both policies join an explicit group. A no-op must leave it open.
+	QVERIFY(Model->BeginEdit(lcEditMode::Batch, std::nullopt));
+	QVERIFY(Model->SetObjectsProperty(Batch, Color, lcGetColorIndex(1), lcModelHistoryEditMerge::None));
+	QVERIFY(Model->SetObjectsProperty(Batch, Color, lcGetColorIndex(1), lcModelHistoryEditMerge::PropertiesEdit));
+	QVERIFY(Model->SetObjectsProperty({ First }, Color, lcGetColorIndex(2), lcModelHistoryEditMerge::PropertiesEdit));
+	Model->EndEdit("Batch");
+	QCOMPARE(First->GetColorCode(), 2u);
+	QCOMPARE(Second->GetColorCode(), 1u);
+	Model->UndoAction();
+	QCOMPARE(First->GetColorCode(), 16u);
+	QCOMPARE(Second->GetColorCode(), 16u);
+	QVERIFY(!Model->IsModified());
+
+	// Opposite property edits merge away without leaving a revision behind.
+	const quint64 BeforeMerge = Model->GetCurrentHistoryHeadRevision();
+	QVERIFY(Model->SetObjectsProperty(Batch, Color, lcGetColorIndex(1), lcModelHistoryEditMerge::PropertiesEdit));
+	QVERIFY(Model->SetObjectsProperty(Batch, Color, lcGetColorIndex(16), lcModelHistoryEditMerge::PropertiesEdit));
+	QCOMPARE(Model->GetCurrentHistoryHeadRevision(), BeforeMerge);
+	QVERIFY(!Model->IsModified());
+}
+
+void lcModelInstanceTests::AddKeysAnimatedProperties()
+{
+	const bool OriginalAddKeys = gApplication->GetAddKeys();
+	Project Document;
+	lcModel* Model = Document.GetMainModel();
+	QBuffer Buffer;
+	Buffer.setData("1 16 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n"
+	               "0 !LEOCAD CAMERA NAME Test camera\n"
+	               "0 !LEOCAD LIGHT TYPE POINT NAME Test light\n");
+	QVERIFY(Buffer.open(QIODevice::ReadOnly));
+	QVERIFY(Model->LoadLDraw(Buffer, &Document));
+	QCOMPARE(Model->GetCameras().size(), size_t(1));
+	QCOMPARE(Model->GetLights().size(), size_t(1));
+	lcLight* Light = Model->GetLights().front().get();
+	const lcObjectPropertyId ColorProperty = lcObjectPropertyId::LightColor;
+	const lcStep EditStep = 2;
+	const lcVector3 OriginalColor = Light->GetColorAtStep(EditStep);
+	const lcVector3 KeyedColor(0.25f, 0.5f, 0.75f);
+	const lcVector3 UnkeyedColor(0.75f, 0.5f, 0.25f);
+	Model->SetCurrentStep(EditStep, false);
+
+	// The override adds a missing key even when the global setting is off.
+	gApplication->SetAddKeys(false);
+	QVERIFY(Model->BeginEdit(lcEditMode::Batch, true));
+	QVERIFY(Model->SetObjectsProperty({ Light }, ColorProperty, QVariant::fromValue(KeyedColor), lcModelHistoryEditMerge::None));
+	QVERIFY(Light->HasKeyFrame(ColorProperty, EditStep));
+	Model->EndEdit("Key light color");
+	Model->UndoAction();
+	QVERIFY(!Light->HasKeyFrame(ColorProperty, EditStep));
+	QCOMPARE(Light->GetColorAtStep(EditStep), OriginalColor);
+	Model->RedoAction();
+	QVERIFY(Light->HasKeyFrame(ColorProperty, EditStep));
+	QCOMPARE(Light->GetColorAtStep(EditStep), KeyedColor);
+	Model->UndoAction();
+
+	// An explicit off override writes the value without adding a key.
+	gApplication->SetAddKeys(true);
+	QVERIFY(Model->BeginEdit(lcEditMode::Batch, false));
+	QVERIFY(Model->SetObjectsProperty({ Light }, ColorProperty, QVariant::fromValue(UnkeyedColor), lcModelHistoryEditMerge::None));
+	QVERIFY(!Light->HasKeyFrame(ColorProperty, EditStep));
+	Model->EndEdit("Set light color without key");
+	QCOMPARE(Light->GetColorAtStep(EditStep), UnkeyedColor);
+	Model->UndoAction();
+	QCOMPARE(Light->GetColorAtStep(EditStep), OriginalColor);
+
+	// Inherited groups observe global changes made while the group is open.
+	gApplication->SetAddKeys(false);
+	QVERIFY(Model->BeginEdit(lcEditMode::Batch, std::nullopt));
+	QVERIFY(Model->SetObjectsProperty({ Light }, ColorProperty, QVariant::fromValue(UnkeyedColor), lcModelHistoryEditMerge::None));
+	QVERIFY(!Light->HasKeyFrame(ColorProperty, EditStep));
+	gApplication->SetAddKeys(true);
+	QVERIFY(Model->SetObjectsProperty({ Light }, ColorProperty, QVariant::fromValue(KeyedColor), lcModelHistoryEditMerge::None));
+	QVERIFY(Light->HasKeyFrame(ColorProperty, EditStep));
+	Model->EndEdit("Inherit changing global setting");
+	Model->UndoAction();
+	QVERIFY(!Light->HasKeyFrame(ColorProperty, EditStep));
+	QCOMPARE(Light->GetColorAtStep(EditStep), OriginalColor);
+	Model->RedoAction();
+	QVERIFY(Light->HasKeyFrame(ColorProperty, EditStep));
+	QCOMPARE(Light->GetColorAtStep(EditStep), KeyedColor);
+	Model->UndoAction();
+
+	// A same-value write inserts a missing key for an animated property.
+	const lcStep LaterStep = 3;
+	Model->SetCurrentStep(LaterStep, false);
+	QVERIFY(!Light->HasKeyFrame(ColorProperty, LaterStep));
+	QVERIFY(Model->SetObjectsProperty({ Light }, ColorProperty, QVariant::fromValue(OriginalColor), lcModelHistoryEditMerge::None));
+	QVERIFY(Light->HasKeyFrame(ColorProperty, LaterStep));
+	Model->UndoAction();
+	QVERIFY(!Light->HasKeyFrame(ColorProperty, LaterStep));
+	Model->RedoAction();
+	QVERIFY(Light->HasKeyFrame(ColorProperty, LaterStep));
+	Model->UndoAction();
+
+	// Unkeyed same-value writes remain no-ops with Add Keys enabled.
+	gApplication->SetAddKeys(true);
+	Model->SetCurrentStep(EditStep, false);
+	Model->SetSaved();
+	lcPiece* Piece = Model->GetPieces().front().get();
+	lcCamera* Camera = Model->GetCameras().front().get();
+
+	const auto CheckUnkeyed = [Model, EditStep](lcObject* Object, lcObjectPropertyId Property)
+	{
+		QVERIFY(!lcObject::SupportsKeyFrames(Property));
+		const QVariant Value = Object->GetPropertyValue(Property, EditStep);
+		QVERIFY(Value.isValid());
+		QVERIFY(Model->SetObjectsProperty({ Object }, Property, Value, lcModelHistoryEditMerge::None));
+	};
+
+	CheckUnkeyed(Piece, lcObjectPropertyId::PieceColor);
+	CheckUnkeyed(Camera, lcObjectPropertyId::CameraName);
+	CheckUnkeyed(Camera, lcObjectPropertyId::CameraProjection);
+	CheckUnkeyed(Camera, lcObjectPropertyId::CameraFOV);
+	CheckUnkeyed(Camera, lcObjectPropertyId::CameraNear);
+	CheckUnkeyed(Camera, lcObjectPropertyId::CameraFar);
+	CheckUnkeyed(Light, lcObjectPropertyId::LightName);
+	CheckUnkeyed(Light, lcObjectPropertyId::LightType);
+	CheckUnkeyed(Light, lcObjectPropertyId::LightCastShadow);
+	CheckUnkeyed(Light, lcObjectPropertyId::LightAreaShape);
+	QVERIFY(!Model->IsModified());
+
+	// A cancelled group restores the keyed state and clears its override.
+	gApplication->SetAddKeys(false);
+	QVERIFY(Model->BeginEdit(lcEditMode::Batch, true));
+	QVERIFY(Model->SetObjectsProperty({ Light }, ColorProperty, QVariant::fromValue(KeyedColor), lcModelHistoryEditMerge::None));
+	Model->CancelEdit();
+	QVERIFY(!Light->HasKeyFrame(ColorProperty, EditStep));
+	QVERIFY(!Model->GetAddKeysForEdit());
+	gApplication->SetAddKeys(OriginalAddKeys);
+}
+
+void lcModelInstanceTests::ObjectTransformEdits()
+{
+	Project Document;
+	lcModel* Model = Document.GetMainModel();
+	QBuffer Buffer;
+	Buffer.setData("0 !LEOCAD CAMERA POSITION 0 -100 0\n"
+	               "0 !LEOCAD CAMERA TARGET_POSITION 0 0 0\n"
+	               "0 !LEOCAD CAMERA UP_VECTOR 0 0 1\n"
+	               "0 !LEOCAD CAMERA NAME Test camera\n"
+	               "0 !LEOCAD LIGHT BLENDER_POWER_KEY 1 10\n"
+	               "0 !LEOCAD LIGHT BLENDER_POWER_KEY 2 20\n"
+	               "0 !LEOCAD LIGHT TYPE POINT NAME Test light\n");
+	QVERIFY(Buffer.open(QIODevice::ReadOnly));
+	QVERIFY(Model->LoadLDraw(Buffer, &Document));
+	Model->SetCurrentStep(2, false);
+
+	// A different cached step must not suppress a write at the model's current step.
+	lcLight* Light = Model->GetLights().front().get();
+	const lcObjectPropertyId Power = lcObjectPropertyId::LightBlenderPower;
+	Light->UpdatePosition(1);
+	QCOMPARE(Light->GetPropertyValue(Power, 2).toFloat(), 20.0f);
+	QCOMPARE(Light->GetPropertyValue(Power, std::nullopt).toFloat(), 10.0f);
+	QVERIFY(Model->SetObjectsProperty({ Light }, Power, 10.0f, lcModelHistoryEditMerge::None));
+	QCOMPARE(Light->GetPropertyValue(Power, 2).toFloat(), 10.0f);
+	Model->UndoAction();
+	QCOMPARE(Light->GetPropertyValue(Power, 2).toFloat(), 20.0f);
+
+	// Rotate around the eye by changing target and up in a single edit.
+	lcCamera* Camera = Model->GetCameras().front().get();
+	const lcCameraHistoryState Before = Camera->GetHistoryState();
+	const lcVector3 Target(0, -100, 100);
+	const lcVector3 Up(0, -1, 0);
+	QVERIFY(Model->SetObjectTransform(*Camera, nullptr, &Target, &Up));
+	QCOMPARE(Camera->GetPositionAtStep(2), lcVector3(0, -100, 0));
+	QCOMPARE(Camera->GetTargetPositionAtStep(2), Target);
+	QCOMPARE(Camera->GetUpVectorAtStep(2), Up);
+	QVERIFY(!Camera->HasKeyFrame(lcObjectPropertyId::CameraPositionX, 2));
+	Model->UndoAction();
+	QVERIFY(Camera->GetHistoryState() == Before);
+	Model->RedoAction();
+	QCOMPARE(Camera->GetTargetPositionAtStep(2), Target);
+	QCOMPARE(Camera->GetUpVectorAtStep(2), Up);
+}
+
+void lcModelInstanceTests::SelectionHistory()
+{
+	lcLoadDefaultColors(lcStudStyle::Plain);
+	Project Document;
+	lcModel* Model = Document.GetMainModel();
+	QBuffer Buffer;
+	Buffer.setData("0 !LEOCAD GROUP BEGIN Pair\n"
+	               "1 16 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n"
+	               "1 16 80 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n"
+	               "0 !LEOCAD GROUP END\n"
+	               "0 !LEOCAD CAMERA NAME Test camera\n"
+	               "0 !LEOCAD LIGHT TYPE POINT NAME Test light\n");
+	QVERIFY(Buffer.open(QIODevice::ReadOnly));
+	QVERIFY(Model->LoadLDraw(Buffer, &Document));
+	lcPiece* Piece = Model->GetPieces().front().get();
+	lcPiece* Sibling = Model->GetPieces()[1].get();
+	QVERIFY(Piece->GetTopGroup() && Piece->GetTopGroup() == Sibling->GetTopGroup());
+	lcCamera* Camera = Model->GetCameras().front().get();
+	lcLight* Light = Model->GetLights().front().get();
+	Model->SetSaved();
+
+	QVERIFY(Model->SetSelectionAndFocusAction({}, Piece, LC_PIECE_SECTION_POSITION, lcSelectionMode::Single));
+	QVERIFY(Piece->IsFocused() && Sibling->IsSelected());
+	QVERIFY(Model->SetSelectionAndFocusAction({ Sibling }, Piece, LC_OBJECT_SECTION_INVALID, lcSelectionMode::Single));
+	QVERIFY(Piece->IsFocused() && Sibling->IsSelected());
+	QVERIFY(Model->RemoveFromSelectionAction({ Sibling }));
+	QVERIFY(!Piece->IsSelected() && !Sibling->IsSelected() && !Model->GetFocusObject());
+	Model->UndoAction();
+	QVERIFY(Piece->IsFocused() && Sibling->IsSelected());
+	Model->RedoAction();
+	QVERIFY(!Piece->IsSelected() && !Sibling->IsSelected() && !Document.IsModified());
+
+	Model->SetSelectionAndFocusAction({ Piece, Camera }, Camera, LC_CAMERA_SECTION_TARGET, lcSelectionMode::Single);
+	QVERIFY(Piece->IsSelected() && Camera->IsSelected() && Camera->IsFocused());
+	QVERIFY(!Light->IsSelected() && !Document.IsModified());
+	QCOMPARE(Camera->GetFocusSection(), quint32(LC_CAMERA_SECTION_TARGET));
+
+	Model->UndoAction();
+	QVERIFY(!Piece->IsSelected() && !Camera->IsSelected() && Model->GetFocusObject() == nullptr);
+	QVERIFY(!Document.IsModified());
+	Model->RedoAction();
+	QCOMPARE(Model->GetFocusObject(), static_cast<lcObject*>(Camera));
+	QCOMPARE(Camera->GetFocusSection(), quint32(LC_CAMERA_SECTION_TARGET));
+
+	Model->AddToSelectionAction({ Light });
+	QVERIFY(Light->IsSelected() && Model->GetFocusObject() == Camera);
+	Model->UndoAction();
+	QVERIFY(!Light->IsSelected() && Model->GetFocusObject() == Camera);
+	Model->RedoAction();
+	QVERIFY(Light->IsSelected() && Model->GetFocusObject() == Camera);
+
+	Model->RemoveFromSelectionAction({ Camera });
+	QVERIFY(!Camera->IsSelected() && Model->GetFocusObject() == nullptr);
+	Model->UndoAction();
+	QVERIFY(Camera->IsSelected() && Model->GetFocusObject() == Camera);
+	QCOMPARE(Camera->GetFocusSection(), quint32(LC_CAMERA_SECTION_TARGET));
+
+	// The UI can explicitly move focus between sections of the same camera.
+	Model->SetSelectionAndFocusAction({ Camera, Light }, Camera, LC_CAMERA_SECTION_POSITION, lcSelectionMode::Single);
+	QCOMPARE(Camera->GetFocusSection(), quint32(LC_CAMERA_SECTION_POSITION));
+	Model->UndoAction();
+	QCOMPARE(Camera->GetFocusSection(), quint32(LC_CAMERA_SECTION_TARGET));
+
+	// Replacing the selection can preserve the current focus section.
+	QVERIFY(Model->SetSelectionAndFocusAction({ Camera, Light }, Camera, LC_OBJECT_SECTION_INVALID, lcSelectionMode::Single));
+	QCOMPARE(Camera->GetFocusSection(), quint32(LC_CAMERA_SECTION_TARGET));
+	QVERIFY(!Piece->IsSelected() && Light->IsSelected());
+
+	const quint64 BeforeSelection = Model->GetCurrentHistoryHeadRevision();
+	QVERIFY(Model->BeginEdit(lcEditMode::Batch, std::nullopt));
+	QVERIFY(Model->AddToSelectionAction({ Piece }));
+	QVERIFY(Model->FocusOrDeselectObjectAction(Light, 0, lcSelectionMode::Single));
+	Model->EndEdit("Selection only");
+	QVERIFY(!Document.IsModified());
+	QVERIFY(Piece->IsSelected() && Light->IsFocused());
+	Model->UndoAction();
+	QCOMPARE(Model->GetCurrentHistoryHeadRevision(), BeforeSelection);
+	QVERIFY(!Piece->IsSelected() && Camera->IsFocused(LC_CAMERA_SECTION_TARGET));
+
+	// A net no-op must not consume the pending redo.
+	QVERIFY(Model->BeginEdit(lcEditMode::Batch, std::nullopt));
+	QVERIFY(Model->AddToSelectionAction({ Piece }));
+	QVERIFY(Model->RemoveFromSelectionAction({ Piece }));
+	Model->EndEdit("Unchanged");
+	QCOMPARE(Model->GetCurrentHistoryHeadRevision(), BeforeSelection);
+	Model->RedoAction();
+	QVERIFY(Piece->IsSelected() && Light->IsFocused() && !Document.IsModified());
+	Model->UndoAction();
+
+	Model->BeginPropertyEdit(lcObjectPropertyId::PieceColor, static_cast<uint32_t>(Piece->GetId()));
+	QVERIFY(Model->SetObjectsProperty({ Piece }, lcObjectPropertyId::PieceColor, lcGetColorIndex(4), lcModelHistoryEditMerge::PropertiesEdit));
+	QVERIFY(!Model->ClearSelectionAction());
+	QVERIFY(!Model->AddToSelectionAction({ Piece }));
+	QVERIFY(!Model->FocusOrDeselectObjectAction(Light, 0, lcSelectionMode::Single));
+	QVERIFY(!Piece->IsSelected() && Camera->IsFocused(LC_CAMERA_SECTION_TARGET));
+	Model->EndPropertyEdit(lcObjectPropertyId::PieceColor, false);
+	QCOMPARE(Piece->GetColorCode(), 16u);
+	QCOMPARE(Model->GetCurrentHistoryHeadRevision(), BeforeSelection);
+
+	const quint32 OriginalColor = Piece->GetColorCode();
+	QVERIFY(Model->BeginEdit(lcEditMode::Batch, std::nullopt));
+	QVERIFY(Model->FocusOrDeselectObjectAction(Piece, 0, lcSelectionMode::Single));
+	QVERIFY(Model->SetObjectsProperty({ Piece }, lcObjectPropertyId::PieceColor, lcGetColorIndex(1), lcModelHistoryEditMerge::None));
+	Model->CancelEdit();
+	QVERIFY(!Piece->IsSelected() && Camera->IsFocused(LC_CAMERA_SECTION_TARGET));
+	QCOMPARE(Piece->GetColorCode(), OriginalColor);
+	QVERIFY(!Document.IsModified());
+
+	QVERIFY(Model->BeginEdit(lcEditMode::Batch, std::nullopt));
+	QVERIFY(Model->FocusOrDeselectObjectAction(Piece, 0, lcSelectionMode::Single));
+	QVERIFY(Model->SetObjectsProperty({ Piece }, lcObjectPropertyId::PieceColor, lcGetColorIndex(1), lcModelHistoryEditMerge::None));
+	Model->EndEdit("Mixed selection and property");
+	QVERIFY(Piece->IsFocused() && Camera->IsSelected());
+	QCOMPARE(Piece->GetColorCode(), 1u);
+	QVERIFY(Document.IsModified());
+
+	Model->UndoAction();
+	QVERIFY(!Piece->IsSelected() && Camera->IsFocused(LC_CAMERA_SECTION_TARGET));
+	QCOMPARE(Piece->GetColorCode(), OriginalColor);
+	QVERIFY(!Document.IsModified());
+	Model->RedoAction();
+	QVERIFY(Piece->IsFocused() && Camera->IsSelected());
+	QCOMPARE(Piece->GetColorCode(), 1u);
+
+	// Restore selection after restoring objects, including a recreated focus target.
+	const quint64 BeforeInsert = Model->GetCurrentHistoryHeadRevision();
+	Model->InsertLightToolClicked(lcVector3(10, 20, 30), lcLightType::Point);
+	QCOMPARE(Model->GetLights().size(), size_t(2));
+	QVERIFY(Model->GetLights().back()->IsFocused() && !Camera->IsSelected());
+	Model->UndoAction();
+	QCOMPARE(Model->GetCurrentHistoryHeadRevision(), BeforeInsert);
+	QCOMPARE(Model->GetLights().size(), size_t(1));
+	QVERIFY(Piece->IsFocused() && Camera->IsSelected());
+	Model->RedoAction();
+	QVERIFY(Model->GetLights().back()->IsFocused() && !Piece->IsSelected());
+	Model->EraserToolClicked(Model->GetLights().back().get());
+	QVERIFY(!Model->GetFocusObject());
+	Model->UndoAction();
+	QVERIFY(Model->GetLights().back()->IsFocused());
+
+	Model->SetSelectionAndFocusAction({}, nullptr, 0, lcSelectionMode::Single);
+	QVERIFY(Model->GetFocusObject() == nullptr && !Piece->IsSelected() && !Camera->IsSelected() && !Light->IsSelected());
+}
+
+void lcModelInstanceTests::EditActionUpdates()
+{
+	lcScopedTestProject RestoreProject(gApplication->CreateProject());
+	Project* Document = lcGetActiveProject();
+	lcModel* Model = Document->GetMainModel();
+	QBuffer Buffer;
+	Buffer.setData("1 16 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n"
+	               "1 16 80 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n");
+	QVERIFY(Buffer.open(QIODevice::ReadOnly));
+	QVERIFY(Model->LoadLDraw(Buffer, Document));
+
+	lcMainWindow Window;
+	Window.CreateWidgets();
+	Window.SetCurrentModelTab(Model, false);
+	lcPiece* First = Model->GetPieces().front().get();
+	QVERIFY(Model->SetSelectionAndFocusAction({}, First, LC_PIECE_SECTION_POSITION, lcSelectionMode::Single));
+	QVERIFY(!Window.mActions[LC_PIECE_UNHIDE_ALL]->isEnabled());
+
+	// Hiding another piece changes the available commands without changing focus.
+	Model->HideUnselectedPieces();
+	QVERIFY(First->IsFocused());
+	QVERIFY(Window.mActions[LC_PIECE_UNHIDE_ALL]->isEnabled());
+	Model->UnhideAllPieces();
+	QVERIFY(!Window.mActions[LC_PIECE_UNHIDE_ALL]->isEnabled());
+	Model->UndoAction();
+	QVERIFY(Window.mActions[LC_PIECE_UNHIDE_ALL]->isEnabled());
+	Model->RedoAction();
+	QVERIFY(!Window.mActions[LC_PIECE_UNHIDE_ALL]->isEnabled());
+
+	QVERIFY(!Window.mActions[LC_VIEW_TIME_LAST]->isEnabled());
+	QVERIFY(Model->BeginEdit(lcEditMode::Batch, std::nullopt));
+	QVERIFY(Model->SetPieceStep(*Model->GetPieces().back(), lcObjectPropertyId::PieceStepShow, 2));
+	QVERIFY(!Window.mActions[LC_VIEW_TIME_LAST]->isEnabled());
+	Model->EndEdit("Move to step 2");
+	QVERIFY(Window.mActions[LC_VIEW_TIME_LAST]->isEnabled());
+	Model->UndoAction();
+	QVERIFY(!Window.mActions[LC_VIEW_TIME_LAST]->isEnabled());
+}
+
+void lcModelInstanceTests::AddKeysApplicationSync()
+{
+	const bool OriginalAddKeys = gApplication->GetAddKeys();
+	gApplication->SetAddKeys(false);
+
+	lcMainWindow Window;
+	Window.CreateWidgets();
+	QVERIFY(Window.mActions[LC_VIEW_TIME_ADD_KEYS]);
+	QVERIFY(!Window.mActions[LC_VIEW_TIME_ADD_KEYS]->isChecked());
+
+	gApplication->SetAddKeys(true);
+	QVERIFY(Window.mActions[LC_VIEW_TIME_ADD_KEYS]->isChecked());
+	Window.HandleCommand(LC_VIEW_TIME_ADD_KEYS);
+	QVERIFY(!gApplication->GetAddKeys());
+	QVERIFY(!Window.mActions[LC_VIEW_TIME_ADD_KEYS]->isChecked());
+
+	gApplication->SetAddKeys(OriginalAddKeys);
+}
+
 void lcModelInstanceTests::DocumentSaveUsesFinalKeyedPose()
 {
 	QTemporaryDir Directory;
@@ -5648,8 +6185,8 @@ void lcModelInstanceTests::DocumentSaveUsesFinalKeyedPose()
 	QCOMPARE(File.write(Fixture), qint64(Fixture.size()));
 	File.close();
 
-	Project Document;
-	const QScopedValueRollback<Project*> RestoreProject(gApplication->mProject, &Document);
+	const lcScopedTestProject RestoreProject(gApplication->CreateProject());
+	Project& Document = *lcGetActiveProject();
 	const QScopedValueRollback<lcMainWindow*> RestoreWindow(gMainWindow);
 
 	QVERIFY(Document.Load(File.fileName()));
@@ -5682,7 +6219,7 @@ void lcModelInstanceTests::DocumentSaveUsesFinalKeyedPose()
 	}
 
 	Window.SetCurrentModelTab(Child, false);
-	Child->SetObjectsProperty({ Keyed }, lcObjectPropertyId::PieceColor, lcGetColorIndex(4));
+	QVERIFY(Child->SetObjectsProperty({ Keyed }, lcObjectPropertyId::PieceColor, lcGetColorIndex(4), lcModelHistoryEditMerge::PropertiesEdit));
 	QVERIFY(Child->IsModified());
 
 	QByteArray FirstSave;
@@ -5785,8 +6322,8 @@ void lcModelInstanceTests::StepImagesAndZoomRestoreModelSteps()
 	QCOMPARE(File.write(Fixture), qint64(Fixture.size()));
 	File.close();
 
-	Project Document;
-	const QScopedValueRollback<Project*> RestoreProject(gApplication->mProject, &Document);
+	const lcScopedTestProject RestoreProject(gApplication->CreateProject());
+	Project& Document = *lcGetActiveProject();
 	const QScopedValueRollback<lcMainWindow*> RestoreWindow(gMainWindow);
 	lcLoadDefaultColors(lcStudStyle::Plain);
 	QVERIFY(Document.Load(File.fileName()));
@@ -5968,6 +6505,51 @@ void lcModelInstanceTests::StepImagesAndZoomRestoreModelSteps()
 	CheckSteps();
 }
 
+void lcModelInstanceTests::DegenerateCameraMatrices()
+{
+	const auto Finite = [](const lcMatrix44& Matrix)
+	{
+		for (int Index = 0; Index < 16; Index++)
+			if (!std::isfinite(Matrix.GetFloats()[Index]))
+				return false;
+
+		return true;
+	};
+
+	lcCamera Camera(false);
+	const lcVector3 Eye(40, -100, 30);
+	Camera.SetPosition(Eye, 1, true);
+	Camera.SetTargetPosition(lcVector3(40, -100, 0), 1, true);
+	Camera.SetTargetPosition(Eye, 2, true);
+	Camera.SetUpVector(lcVector3(0, 0, 1), 1, true);
+	Camera.SetUpVector(lcVector3(0, 0, 0), 2, true);
+
+	for (lcCameraProjection Projection : { lcCameraProjection::Perspective, lcCameraProjection::Orthographic })
+	{
+		Camera.SetProjection(Projection);
+
+		for (lcStep Step : { 1u, 2u })
+		{
+			// Parallel up at step 1, coincident eye and target at step 2.
+			Camera.SetFOV(Step == 1 ? 180.0f : 0.0f);
+			Camera.SetNearPlane(10000.0f);
+			Camera.SetFarPlane(Step == 1 ? 10000.0f : 10.0f);
+			const lcCameraHistoryState Original = Camera.GetHistoryState();
+			Camera.UpdatePosition(Step);
+			const lcCameraParameters Parameters = Camera.GetParametersAtStep(Step);
+			QCOMPARE(Camera.GetWorldView(), Parameters.ViewMatrix);
+			QVERIFY(Finite(Parameters.ViewMatrix));
+			QVERIFY(Parameters.OrthoHeight > 0.0f);
+			QVERIFY(Parameters.NearPlane > 0.0f && Parameters.FarPlane > Parameters.NearPlane);
+			QVERIFY(Parameters.Fovy >= lcCamera::MinFOV && Parameters.Fovy <= lcCamera::MaxFOV);
+			const lcMatrix44 Full = Parameters.GetProjectionMatrix(800, 600);
+			QVERIFY(Finite(Full) && !(Full == lcMatrix44Identity()));
+			QVERIFY(Finite(Parameters.GetTileProjectionMatrix(800, 600, 0, 0, 400, 300)));
+			QVERIFY(Camera.GetHistoryState() == Original);
+		}
+	}
+}
+
 void lcModelInstanceTests::FadedFixedColorMesh()
 {
 	lcLoadDefaultColors(lcStudStyle::Plain);
@@ -6005,12 +6587,12 @@ void lcModelInstanceTests::StepSceneSampling()
 	First->mModelWorld.SetTranslation(lcVector3(500, 0, 0));
 	const lcPiece* FirstPiece = First.get();
 	const lcMatrix44 TransientWorld = First->GetWorldMatrix();
-	Model.AddPiece(std::move(First), 0);
+	Model.AddPiece(std::move(First));
 
 	std::unique_ptr<lcPiece> Second = std::make_unique<lcPiece>(PieceData);
 	Second->Initialize(lcMatrix44Translation(lcVector3(200, 0, 0)), 2);
 	Second->SetSelected(true);
-	Model.AddPiece(std::move(Second), 1);
+	Model.AddPiece(std::move(Second));
 
 	lcModelInstanceTestScene Scene;
 	const auto BuildScene = [&](lcStep Step, bool UseEditorVisibility)
@@ -6060,20 +6642,20 @@ void lcModelInstanceTests::OutputZoomSampling()
 	Visible->mModelWorld.SetTranslation(lcVector3(810, 0, 0));
 	const lcPiece* VisiblePiece = Visible.get();
 	const lcMatrix44 CachedWorld = Visible->GetWorldMatrix();
-	Model.AddPiece(std::move(Visible), 0);
+	Model.AddPiece(std::move(Visible));
 
 	std::unique_ptr<lcPiece> Hidden = std::make_unique<lcPiece>(PieceData);
 	Hidden->Initialize(lcMatrix44Translation(lcVector3(-900, 0, 0)), 1);
 	Hidden->SetHidden(true);
 	Hidden->SetSelected(true);
 	lcPiece* HiddenPiece = Hidden.get();
-	Model.AddPiece(std::move(Hidden), 1);
+	Model.AddPiece(std::move(Hidden));
 
 	std::unique_ptr<lcPiece> Future = std::make_unique<lcPiece>(PieceData);
 	Future->Initialize(lcMatrix44Translation(lcVector3(10000, 0, 0)), 3);
 	Future->SetSelected(true);
 	lcPiece* FuturePiece = Future.get();
-	Model.AddPiece(std::move(Future), 2);
+	Model.AddPiece(std::move(Future));
 
 	lcCamera NamedCamera(false);
 	NamedCamera.SetPosition(lcVector3(0, -200, 100), 2, true);
@@ -6115,7 +6697,7 @@ void lcModelInstanceTests::OutputZoomSampling()
 	FallbackData->SetBoundingBox(lcVector3(-10, -10, -24), lcVector3(10, 10, 4));
 	std::unique_ptr<lcPiece> Fallback = std::make_unique<lcPiece>(FallbackData);
 	Fallback->Initialize(lcMatrix44Translation(lcVector3(600, 0, 0)), 2);
-	Model.AddPiece(std::move(Fallback), 2);
+	Model.AddPiece(std::move(Fallback));
 
 	const std::vector<lcVector3> AvailableBounds = Model.GetPiecesBoundingBoxPointsAtStep(2, lcGeometryBoundsMode::AvailableOnly);
 	const std::vector<lcVector3> FallbackBounds = Model.GetPiecesBoundingBoxPointsAtStep(2, lcGeometryBoundsMode::IncludeFallback);
@@ -6161,13 +6743,11 @@ void lcModelInstanceTests::MoveSelectionToModelPreservesPlacement()
 
 	struct ScopedProject
 	{
-		Project* Previous = gApplication->mProject;
 		lcMainWindow* PreviousWindow = gMainWindow;
-		Project Current;
-		ScopedProject() { gApplication->mProject = &Current; }
+		lcScopedTestProject RestoreProject{ gApplication->CreateProject() };
+		Project& Current = *lcGetActiveProject();
 		~ScopedProject()
 		{
-			gApplication->mProject = Previous;
 			gMainWindow = PreviousWindow;
 		}
 	} Scope;
@@ -6478,18 +7058,16 @@ void lcModelInstanceTests::TrainTrackFocusBeforeDraw()
 
 	struct ScopedProject
 	{
-		Project* Previous = gApplication->mProject;
 		lcMainWindow* PreviousWindow = gMainWindow;
 		lcMouseShortcuts PreviousShortcuts = gMouseShortcuts;
-		Project Current;
+		lcScopedTestProject RestoreProject{ gApplication->CreateProject() };
+		Project& Current = *lcGetActiveProject();
 		ScopedProject()
 		{
-			gApplication->mProject = &Current;
 			gMouseShortcuts.Reset();
 		}
 		~ScopedProject()
 		{
-			gApplication->mProject = Previous;
 			gMainWindow = PreviousWindow;
 			gMouseShortcuts = PreviousShortcuts;
 		}
@@ -6549,7 +7127,7 @@ void lcModelInstanceTests::TrainTrackFocusBeforeDraw()
 	// Keyboard insertion on a focused track also needs current occupancy without a preceding draw.
 	Model->GetPieces()[1]->SetHidden(false);
 	Piece->SetTrainTrackConnections({});
-	lcPiece* Inserted = Model->AddPiece(Piece->mPieceData.Get(), LC_PIECE_SECTION_TRAIN_TRACK_CONNECTION_FIRST);
+	lcPiece* Inserted = Model->AddPieceAction(Piece->mPieceData.Get(), LC_PIECE_SECTION_TRAIN_TRACK_CONNECTION_FIRST);
 	QVERIFY(Inserted);
 	QVERIFY(lcLength(Inserted->mModelWorld.GetTranslation() - lcVector3(-320, 0, 0)) < 0.001f);
 }
@@ -6614,13 +7192,11 @@ void lcModelInstanceTests::TrainTrackInsertionSection()
 	QFETCH(bool, ExplicitSection);
 	struct ScopedProject
 	{
-		Project* Previous = gApplication->mProject;
 		lcMainWindow* PreviousWindow = gMainWindow;
-		Project Current;
-		ScopedProject() { gApplication->mProject = &Current; }
+		lcScopedTestProject RestoreProject{ gApplication->CreateProject() };
+		Project& Current = *lcGetActiveProject();
 		~ScopedProject()
 		{
-			gApplication->mProject = Previous;
 			gMainWindow = PreviousWindow;
 		}
 	} Scope;
@@ -6642,7 +7218,7 @@ void lcModelInstanceTests::TrainTrackInsertionSection()
 	Window.SetCurrentModelTab(Model, false);
 	Model->SetSelectionAndFocusAction({}, First, LC_PIECE_SECTION_TRAIN_TRACK_CONNECTION_FIRST, lcSelectionMode::Single);
 	Model->UpdateTrainTrackConnections(First, false);
-	lcPiece* Inserted = Model->AddPiece(First->mPieceData.Get(), ExplicitSection ? LC_PIECE_SECTION_TRAIN_TRACK_CONNECTION_FIRST + 1 : LC_PIECE_SECTION_INVALID);
+	lcPiece* Inserted = Model->AddPieceAction(First->mPieceData.Get(), ExplicitSection ? LC_PIECE_SECTION_TRAIN_TRACK_CONNECTION_FIRST + 1 : LC_PIECE_SECTION_INVALID);
 	QVERIFY(Inserted);
 	QCOMPARE(Model->GetPieces().size(), size_t(2));
 	const lcVector3 Expected(ExplicitSection ? -320.0f : 320.0f, 0, 0);
@@ -6885,13 +7461,11 @@ void lcModelInstanceTests::TrainTrackDragPlacementSubmodelRotation()
 {
 	struct ScopedProject
 	{
-		Project* Previous = gApplication->mProject;
 		lcMainWindow* PreviousWindow = gMainWindow;
-		Project Current;
-		ScopedProject() { gApplication->mProject = &Current; }
+		lcScopedTestProject RestoreProject{ gApplication->CreateProject() };
+		Project& Current = *lcGetActiveProject();
 		~ScopedProject()
 		{
-			gApplication->mProject = Previous;
 			gMainWindow = PreviousWindow;
 		}
 	} Scope;
@@ -6939,13 +7513,11 @@ void lcModelInstanceTests::FreeMovePlacementModes()
 {
 	struct ScopedProject
 	{
-		Project* Previous = gApplication->mProject;
 		lcMainWindow* PreviousWindow = gMainWindow;
-		Project Current;
-		ScopedProject() { gApplication->mProject = &Current; }
+		lcScopedTestProject RestoreProject{ gApplication->CreateProject() };
+		Project& Current = *lcGetActiveProject();
 		~ScopedProject()
 		{
-			gApplication->mProject = Previous;
 			gMainWindow = PreviousWindow;
 		}
 	} Scope;
@@ -6968,7 +7540,7 @@ void lcModelInstanceTests::FreeMovePlacementModes()
 	const lcMatrix33 StartRotation = lcMatrix33RotationZ(LC_PI / 8.0f);
 	const lcMatrix44 StartTransform(StartRotation, lcVector3(13, -7, 3));
 	Moving->Initialize(StartTransform, 1);
-	Model->BeginMouseTool(lcTool::Move, Window.GetActiveView());
+	QVERIFY(Model->BeginMouseTool(lcTool::Move, Window.GetActiveView()));
 
 	const lcMatrix44 RequestedTransform(lcMatrix33RotationZ(LC_PI / 2.0f), lcVector3(49, 30, 25));
 	const lcPlacementResult GridPlacement = lcPlacementResult::FromPrimaryPiece(
@@ -7001,13 +7573,11 @@ void lcModelInstanceTests::TrainTrackDragMovement()
 {
 	struct ScopedProject
 	{
-		Project* Previous = gApplication->mProject;
 		lcMainWindow* PreviousWindow = gMainWindow;
-		Project Current;
-		ScopedProject() { gApplication->mProject = &Current; }
+		lcScopedTestProject RestoreProject{ gApplication->CreateProject() };
+		Project& Current = *lcGetActiveProject();
 		~ScopedProject()
 		{
-			gApplication->mProject = Previous;
 			gMainWindow = PreviousWindow;
 		}
 	} Scope;
@@ -7032,7 +7602,7 @@ void lcModelInstanceTests::TrainTrackDragMovement()
 	Model->SetSelectionAndFocusAction({ Neighbour }, Moving, LC_PIECE_SECTION_POSITION, lcSelectionMode::Single);
 	const lcMatrix44 Start = Moving->mModelWorld;
 	const lcVector3 Offset = Neighbour->mModelWorld.GetTranslation() - Start.GetTranslation();
-	Model->BeginMouseTool(lcTool::Move, Window.GetActiveView());
+	QVERIFY(Model->BeginMouseTool(lcTool::Move, Window.GetActiveView()));
 
 	// Same-orientation snapping must retain fractional coordinates instead of rounding to the move grid.
 	const lcMatrix44 Snapped = lcMatrix44Translation(lcVector3(313.25f, 27.5f, 0));
@@ -7081,18 +7651,16 @@ void lcModelInstanceTests::TrainTrackDragView()
 	QFETCH(bool, ConnectionFocused);
 	struct ScopedProject
 	{
-		Project* Previous = gApplication->mProject;
 		lcMainWindow* PreviousWindow = gMainWindow;
 		lcMouseShortcuts PreviousShortcuts = gMouseShortcuts;
-		Project Current;
+		lcScopedTestProject RestoreProject{ gApplication->CreateProject() };
+		Project& Current = *lcGetActiveProject();
 		ScopedProject()
 		{
-			gApplication->mProject = &Current;
 			gMouseShortcuts.Reset();
 		}
 		~ScopedProject()
 		{
-			gApplication->mProject = Previous;
 			gMainWindow = PreviousWindow;
 			gMouseShortcuts = PreviousShortcuts;
 		}
@@ -7208,18 +7776,16 @@ void lcModelInstanceTests::TrainTrackSideViewDrag()
 	QFETCH(float, CameraDistance);
 	struct ScopedProject
 	{
-		Project* Previous = gApplication->mProject;
 		lcMainWindow* PreviousWindow = gMainWindow;
 		lcMouseShortcuts PreviousShortcuts = gMouseShortcuts;
-		Project Current;
+		lcScopedTestProject RestoreProject{ gApplication->CreateProject() };
+		Project& Current = *lcGetActiveProject();
 		ScopedProject()
 		{
-			gApplication->mProject = &Current;
 			gMouseShortcuts.Reset();
 		}
 		~ScopedProject()
 		{
-			gApplication->mProject = Previous;
 			gMainWindow = PreviousWindow;
 			gMouseShortcuts = PreviousShortcuts;
 		}
@@ -7312,7 +7878,11 @@ void lcModelInstanceTests::TrainTrackSideViewDrag()
 	QVERIFY(!View->ShouldDrawInsertPreview());
 	lcPiece* Restored = Model->GetPieces()[0].get();
 	QCOMPARE(Restored->mPieceData, TrackData);
-	Model->SelectAllPiecesAction();
+	QVERIFY(Restored->IsFocused(LC_PIECE_SECTION_POSITION));
+
+	// Recreate the initial unfocused selection so a track handle cannot intercept the drag.
+	Model->SetSelectionAndFocusAction({ Restored }, nullptr, LC_PIECE_SECTION_POSITION, lcSelectionMode::Single);
+	QVERIFY(Restored->IsSelected() && !Restored->IsFocused());
 	const lcMatrix44 Before = Restored->mModelWorld;
 
 	// Start another drag without any intervening mouse movement.
@@ -7346,13 +7916,11 @@ void lcModelInstanceTests::TrainTrackDragSleepers()
 	QFETCH(QString, Outcome);
 	struct ScopedProject
 	{
-		Project* Previous = gApplication->mProject;
 		lcMainWindow* PreviousWindow = gMainWindow;
-		Project Current;
-		ScopedProject() { gApplication->mProject = &Current; }
+		lcScopedTestProject RestoreProject{ gApplication->CreateProject() };
+		Project& Current = *lcGetActiveProject();
 		~ScopedProject()
 		{
-			gApplication->mProject = Previous;
 			gMainWindow = PreviousWindow;
 		}
 	} Scope;
@@ -7391,7 +7959,7 @@ void lcModelInstanceTests::TrainTrackDragSleepers()
 	{
 		Model->SetSelectionAndFocusAction({}, Target, LC_PIECE_SECTION_TRAIN_TRACK_CONNECTION_FIRST, lcSelectionMode::Single);
 		Model->UpdateTrainTrackConnections(Target, false);
-		QVERIFY(Model->AddPiece(Target->mPieceData.Get(), LC_PIECE_SECTION_TRAIN_TRACK_CONNECTION_FIRST));
+		QVERIFY(Model->AddPieceAction(Target->mPieceData.Get(), LC_PIECE_SECTION_TRAIN_TRACK_CONNECTION_FIRST));
 		QCOMPARE(Model->GetPieces().size(), size_t(4));
 		QCOMPARE(Model->GetPieces()[2]->mPieceData, SleeperData);
 		QVERIFY(lcTrainTrackInfo::GetPieceConnectionIndex(Model->GetPieces()[3].get(), 0, Model->GetPieces()[2].get()) != -1);
@@ -7404,7 +7972,7 @@ void lcModelInstanceTests::TrainTrackDragSleepers()
 
 	Model->SetSelectionAndFocusAction({}, Moving, LC_PIECE_SECTION_POSITION, lcSelectionMode::Single);
 	const lcMatrix44 Start = Moving->mModelWorld;
-	Model->BeginMouseTool(lcTool::Move, Window.GetActiveView());
+	QVERIFY(Model->BeginMouseTool(lcTool::Move, Window.GetActiveView()));
 	const lcTrainTrackSnapContext SnapContext
 	{
 		lcMul(lcMatrix44Translation(lcVector3(0, 0, -2000)), lcMatrix44Ortho(-1000, 1000, -1000, 1000, 1, 4000)),
@@ -7650,17 +8218,12 @@ void lcModelInstanceTests::KeyboardRotationAxes()
 
 	struct ScopedProject
 	{
-		Project* Previous = gApplication->mProject;
 		lcMainWindow* PreviousWindow = gMainWindow;
 		bool PreviousFixed = lcGetPreferences().mFixedAxes;
-		Project Current;
-		ScopedProject()
-		{
-			gApplication->mProject = &Current;
-		}
+		lcScopedTestProject RestoreProject{ gApplication->CreateProject() };
+		Project& Current = *lcGetActiveProject();
 		~ScopedProject()
 		{
-			gApplication->mProject = Previous;
 			gMainWindow = PreviousWindow;
 			lcGetPreferences().mFixedAxes = PreviousFixed;
 		}
@@ -7737,18 +8300,16 @@ void lcModelInstanceTests::RotateToolMouseShortcuts()
 
 	struct ScopedProject
 	{
-		Project* Previous = gApplication->mProject;
 		lcMainWindow* PreviousWindow = gMainWindow;
 		lcMouseShortcuts PreviousShortcuts = gMouseShortcuts;
-		Project Current;
+		lcScopedTestProject RestoreProject{ gApplication->CreateProject() };
+		Project& Current = *lcGetActiveProject();
 		ScopedProject()
 		{
-			gApplication->mProject = &Current;
 			gMouseShortcuts.Reset();
 		}
 		~ScopedProject()
 		{
-			gApplication->mProject = Previous;
 			gMainWindow = PreviousWindow;
 			gMouseShortcuts = PreviousShortcuts;
 		}
@@ -7847,8 +8408,8 @@ void lcModelInstanceTests::RepeatedInstances()
 	File.close();
 
 	// Tear down the window and file watcher before the temporary directory disappears.
-	Project Document;
-	const QScopedValueRollback<Project*> RestoreProject(gApplication->mProject, &Document);
+	const lcScopedTestProject RestoreProject(gApplication->CreateProject());
+	Project& Document = *lcGetActiveProject();
 	const QScopedValueRollback<lcMainWindow*> RestoreWindow(gMainWindow);
 	QVERIFY(Document.Load(File.fileName()));
 
@@ -7973,13 +8534,13 @@ void lcModelInstanceTests::RepeatedInstances()
 		ZoomView.SetCameraIndex(0);
 		lcCamera* Camera = ZoomView.GetCamera();
 		const lcCameraHistoryState Before = Camera->GetHistoryState();
-		const bool AddKeys = Window->GetAddKeys();
-		Window->SetAddKeys(false);
+		const bool AddKeys = gApplication->GetAddKeys();
+		gApplication->SetAddKeys(false);
 		Main->SetSaved();
 		const QString UndoText = Window->mActions[LC_EDIT_UNDO]->text();
 		const bool UndoEnabled = Window->mActions[LC_EDIT_UNDO]->isEnabled();
 
-		Main->BeginMouseTool(lcTool::Zoom, &ZoomView);
+		QVERIFY(Main->BeginMouseTool(lcTool::Zoom, &ZoomView));
 		Main->UpdateZoomTool(Camera, 10.0f);
 		Main->EndMouseTool(lcTool::Zoom, &ZoomView, true);
 		QVERIFY(Main->IsModified());
@@ -7990,7 +8551,7 @@ void lcModelInstanceTests::RepeatedInstances()
 		Main->RedoAction();
 		QVERIFY(Main->IsModified());
 
-		Main->BeginMouseTool(lcTool::Zoom, &ZoomView);
+		QVERIFY(Main->BeginMouseTool(lcTool::Zoom, &ZoomView));
 		Main->UpdateZoomTool(Camera, -10.0f);
 		Main->EndMouseTool(lcTool::Zoom, &ZoomView, true);
 		QVERIFY(Camera->GetHistoryState() == Before);
@@ -7998,12 +8559,12 @@ void lcModelInstanceTests::RepeatedInstances()
 		QCOMPARE(Window->mActions[LC_EDIT_UNDO]->text(), UndoText);
 		QCOMPARE(Window->mActions[LC_EDIT_UNDO]->isEnabled(), UndoEnabled);
 
-		Main->BeginMouseTool(lcTool::Zoom, &ZoomView);
+		QVERIFY(Main->BeginMouseTool(lcTool::Zoom, &ZoomView));
 		Main->UpdateZoomTool(Camera, 5.0f);
 		Main->EndMouseTool(lcTool::Zoom, &ZoomView, false);
 		QVERIFY(Camera->GetHistoryState() == Before);
 		QVERIFY(!Main->IsModified());
-		Window->SetAddKeys(AddKeys);
+		gApplication->SetAddKeys(AddKeys);
 	}
 
 	const auto Render = [&](const std::vector<lcPiece*>& EditingPath)
@@ -8224,7 +8785,7 @@ void lcModelInstanceTests::RepeatedInstances()
 	B->SetSelectionAndFocusAction({ Leaf }, Leaf, LC_PIECE_SECTION_POSITION, lcSelectionMode::Single);
 
 	// Edits at the same step also appear immediately in every rendered instance.
-	if (!Window->GetAddKeys())
+	if (!gApplication->GetAddKeys())
 		Window->HandleCommand(LC_VIEW_TIME_ADD_KEYS);
 
 	Leaf->SetSelected(true);
@@ -8289,20 +8850,20 @@ void lcModelInstanceTests::RepeatedInstances()
 		Mesh->mBoundingBox.Min.x += 400.0f;
 		Mesh->mBoundingBox.Max.x += 400.0f;
 		Leaf->mPieceData->SetMesh(Mesh);
-		Library->NotifyAssetStatusChanged();
+		emit Library->AssetStatusChanged(Leaf->mPieceData.Get());
 		QTRY_COMPARE(A->GetPieceData()->GetBoundingBox().Max.x, 940.0f);
 		CheckInstanceAt(1630, true, 400.0f);
 
 		Mesh = new lcMesh;
 		Mesh->CreateBox();
 		Leaf->mPieceData->SetMesh(Mesh);
-		Library->NotifyAssetStatusChanged();
+		emit Library->AssetStatusChanged(Leaf->mPieceData.Get());
 		QTRY_COMPARE(A->GetPieceData()->GetBoundingBox().Max.x, 600.0f);
 		CheckInstanceAt(1230, true);
 	}
 
 	const int SharedColor = lcGetColorIndex(6);
-	B->SetObjectsProperty({ Leaf }, lcObjectPropertyId::PieceColor, SharedColor);
+	QVERIFY(B->SetObjectsProperty({ Leaf }, lcObjectPropertyId::PieceColor, SharedColor, lcModelHistoryEditMerge::PropertiesEdit));
 	Render({ FirstA, FirstB });
 	QCOMPARE(std::count_if(Scene.GetMeshes().begin(), Scene.GetMeshes().end(), [SharedColor](const lcRenderMesh& Mesh)
 	{
@@ -8387,7 +8948,9 @@ void lcModelInstanceTests::RepeatedInstances()
 	QVERIFY(std::find(Scene.GetInterfaceObjects().begin(), Scene.GetInterfaceObjects().end(), A->GetLights()[0].get()) != Scene.GetInterfaceObjects().end());
 	A->UndoAction();
 	QVERIFY(A->GetLights().empty());
+	QVERIFY(A->GetCameras()[0]->IsFocused());
 	A->RedoAction();
+	QVERIFY(!A->GetCameras()[0]->IsSelected());
 	Render({ SecondA });
 	QVERIFY(A->GetLights()[0]->IsFocused());
 	QVERIFY(std::find(Scene.GetInterfaceObjects().begin(), Scene.GetInterfaceObjects().end(), A->GetLights()[0].get()) != Scene.GetInterfaceObjects().end());
@@ -8653,7 +9216,7 @@ void lcModelInstanceTests::CameraContexts(lcMainWindow* Window, lcView* View, lc
 			break;
 
 		case lcModelHistoryEditMerge::DragZoom:
-			A->BeginMouseTool(lcTool::Zoom, View);
+			QVERIFY(A->BeginMouseTool(lcTool::Zoom, View));
 			A->UpdateZoomTool(ACamera, 5.0f);
 			A->UpdateZoomTool(ACamera, 10.0f);
 			A->EndMouseTool(lcTool::Zoom, View, true);
@@ -8737,7 +9300,7 @@ void lcModelInstanceTests::CameraContexts(lcMainWindow* Window, lcView* View, lc
 	const lcCameraHistoryState BeforeRoll = ACamera->GetHistoryState();
 	lcCamera ExpectedRoll(false);
 	ExpectedRoll.SetHistoryState(BeforeRoll);
-	ExpectedRoll.Roll(15.0f * LC_DTOR, A->GetCurrentStep(), Window->GetAddKeys());
+	ExpectedRoll.Roll(15.0f * LC_DTOR, A->GetCurrentStep(), gApplication->GetAddKeys());
 
 	SendGesture(Qt::BeginNativeGesture, 0);
 	SendGesture(Qt::RotateNativeGesture, 10);
@@ -8756,7 +9319,7 @@ void lcModelInstanceTests::CameraContexts(lcMainWindow* Window, lcView* View, lc
 	SendGesture(Qt::BeginNativeGesture, 0);
 	SendGesture(Qt::RotateNativeGesture, -5);
 	SendGesture(Qt::EndNativeGesture, 0);
-	ExpectedRoll.Roll(-5.0f * LC_DTOR, A->GetCurrentStep(), Window->GetAddKeys());
+	ExpectedRoll.Roll(-5.0f * LC_DTOR, A->GetCurrentStep(), gApplication->GetAddKeys());
 	QVERIFY(SameMatrix(ACamera->mWorldView, ExpectedRoll.mWorldView));
 	A->UndoAction();
 	QVERIFY(ACamera->GetHistoryState() == AfterRoll);
@@ -8797,6 +9360,23 @@ void lcModelInstanceTests::CameraContexts(lcMainWindow* Window, lcView* View, lc
 	const lcCameraHistoryState BeforePan = ACamera->GetHistoryState();
 	const QPoint PanDelta(15, 10);
 	const QPoint ScaledPanDelta = PanDelta * View->GetWidget()->GetDeviceScale();
+
+	// A rejected gesture must not change the camera or finish the property editor's edit.
+	const quint64 BeforeGestures = A->GetCurrentHistoryHeadRevision();
+	A->BeginPropertyEdit(lcObjectPropertyId::CameraPositionX, static_cast<uint32_t>(ACamera->GetId()));
+	View->StartRollGesture();
+	View->UpdateRollGesture(30.0f);
+	View->EndRollGesture(false);
+	SendPanWheel(Qt::ScrollBegin, QPoint());
+	SendPanWheel(Qt::ScrollUpdate, PanDelta);
+	SendPanWheel(Qt::ScrollEnd, QPoint());
+	View->StartOrbitTracking();
+	QVERIFY(!View->IsTracking());
+	QVERIFY(!A->BeginEdit(lcEditMode::Batch, std::nullopt));
+	A->EndPropertyEdit(lcObjectPropertyId::CameraPositionX, true);
+	QVERIFY(ACamera->GetHistoryState() == BeforePan);
+	QCOMPARE(A->GetCurrentHistoryHeadRevision(), BeforeGestures);
+
 	View->StartPanGesture();
 	View->UpdatePanGesture(ScaledPanDelta.x(), -ScaledPanDelta.y());
 	View->EndPanGesture(true);
@@ -8890,7 +9470,7 @@ void lcModelInstanceTests::CameraContexts(lcMainWindow* Window, lcView* View, lc
 				const lcVector3 Pivot = lcMul31(Center, ModelToCamera);
 				const lcVector3 Position = Pivot + lcVector3(200, -300, 400);
 				Camera->SetViewpoint(Position, Pivot, lcVector3(0, 0, 1));
-				B->BeginMouseTool(lcTool::RotateView, View);
+				QVERIFY(B->BeginMouseTool(lcTool::RotateView, View));
 				B->UpdateOrbitTool(Camera, ModelToCamera, 0.3f, -0.2f);
 				QVERIFY(lcLength(Camera->mTargetPosition - Pivot) < 0.001f);
 				QVERIFY(lcLength(Camera->mPosition - Position) > 1.0f);
@@ -9061,6 +9641,140 @@ void lcModelInstanceTests::CameraContexts(lcMainWindow* Window, lcView* View, lc
 }
 
 
+void lcModelInstanceTests::EditGroupThumbnailRollback()
+{
+	if (!qEnvironmentVariableIsSet("LEOCAD_TEST_NATIVE_INTERFACE"))
+		QSKIP("Set LEOCAD_TEST_NATIVE_INTERFACE=1 with a native display to test thumbnail rendering.");
+
+	QVERIFY(lcContext::InitializeRenderer(true));
+	lcLoadDefaultColors(lcStudStyle::Plain);
+	QTemporaryDir Directory;
+	QFile File(Directory.filePath("thumbnail.mpd"));
+	QVERIFY(File.open(QIODevice::WriteOnly));
+	File.write("0 FILE main.ldr\n0 Root\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 parent.ldr\n"
+		"0 FILE parent.ldr\n0 Parent\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 child.ldr\n"
+		"0 FILE child.ldr\n0 Child\n0 !LEOCAD CAMERA NAME Before\n"
+		"4 16 -20 0 -20 20 0 -20 20 0 20 -20 0 20\n"
+		"4 16 -20 0 -20 20 0 -20 20 -40 -20 -20 -40 -20\n");
+	File.close();
+
+	lcScopedTestProject RestoreProject(nullptr);
+	lcMainWindow Window;
+	Window.CreateWidgets();
+	const std::shared_ptr<Project> Owner = gApplication->CreateProject();
+	QVERIFY(Owner->Load(File.fileName()));
+	gApplication->SetProject(Owner);
+	lcModel* Root = Owner->GetMainModel();
+	lcModel* Parent = Owner->GetModel("parent.ldr");
+	lcModel* Child = Owner->GetModel("child.ldr");
+	QVERIFY(Parent && Child);
+	QCOMPARE(Child->GetCameras().size(), size_t(1));
+	QCOMPARE(Parent->GetPieces().size(), size_t(1));
+	Root->WaitForAssets();
+
+	lcThumbnailManager* Thumbnails = lcGetPiecesLibrary()->GetThumbnailManager();
+	const auto [Id, Original] = Thumbnails->RequestThumbnail(Root->GetPieceData(), gDefaultColor, 64, 1.0f);
+	QVERIFY(!Original.isNull());
+	const auto CachedImage = [&]()
+	{
+		const auto [CachedId, Pixmap] = Thumbnails->RequestThumbnail(Root->GetPieceData(), gDefaultColor, 64, 1.0f);
+		Thumbnails->ReleaseThumbnail(CachedId);
+		return Pixmap.toImage();
+	};
+
+	// Committing the child redraws the root with the parent's provisional color.
+	QVERIFY(Parent->BeginEdit(lcEditMode::Batch, std::nullopt));
+	QVERIFY(Parent->SetObjectsProperty({ Parent->GetPieces().front().get() }, lcObjectPropertyId::PieceColor,
+	                                  lcGetColorIndex(1), lcModelHistoryEditMerge::None));
+	QVERIFY(Child->BeginEdit(lcEditMode::Batch, std::nullopt));
+	lcCamera* Camera = Child->GetCameras().front().get();
+	QVERIFY(Child->SetObjectsProperty({ Camera }, lcObjectPropertyId::CameraName, QStringLiteral("After"), lcModelHistoryEditMerge::None));
+	Child->EndEdit("Rename");
+	const QImage Provisional = CachedImage();
+	Parent->CancelEdit();
+	const QImage Restored = CachedImage();
+	Thumbnails->ReleaseThumbnail(Id);
+	Thumbnails->Clear(); // Release the renderer's preview model before the next library load.
+	QVERIFY(Provisional != Original.toImage());
+	QCOMPARE(Restored, Original.toImage());
+	QCOMPARE(Camera->GetName(), QStringLiteral("After"));
+	QVERIFY(!Parent->IsModified());
+}
+
+void lcModelInstanceTests::PartsInUseRefresh()
+{
+	if (!qEnvironmentVariableIsSet("LEOCAD_TEST_NATIVE_INTERFACE"))
+		QSKIP("Set LEOCAD_TEST_NATIVE_INTERFACE=1 with a native display to test thumbnail rendering.");
+
+	QVERIFY(lcContext::InitializeRenderer(true));
+	lcScopedTestProject RestoreProject(gApplication->CreateProject());
+	Project* Document = lcGetActiveProject();
+	lcModel* Model = Document->GetMainModel();
+	QBuffer Buffer;
+	Buffer.setData("1 16 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n"
+	               "1 16 80 0 0 1 0 0 0 1 0 0 0 1 3002.dat\n");
+	QVERIFY(Buffer.open(QIODevice::ReadOnly));
+	QVERIFY(Model->LoadLDraw(Buffer, Document));
+	Model->WaitForAssets();
+
+	lcMainWindow Window;
+	Window.CreateWidgets();
+	Window.SetCurrentModelTab(Model, false);
+	lcPartSelectionListView* View = Window.GetPartSelectionWidget()->findChild<lcPartSelectionListView*>();
+	QVERIFY(View);
+	View->SetCategory(lcPartCategoryType::PartsInUse, 0);
+	lcPartSelectionListModel* List = View->GetListModel();
+	QCOMPARE(List->rowCount(), 2);
+	List->SetIconSize(53, 1.0f);
+
+	// Keep the asset alive to query its thumbnail after removing the last instance.
+	const lcPieceDataRef Removed(List->GetPieceData(0));
+	lcPieceData* Kept = List->GetPieceData(1);
+	View->setCurrentIndex(List->index(1, 0));
+	List->RequestThumbnail(0);
+	List->RequestThumbnail(1);
+
+	lcThumbnailManager* Thumbnails = lcGetPiecesLibrary()->GetThumbnailManager();
+	const auto ThumbnailId = [&](lcPieceData* Data)
+	{
+		const auto [Id, Pixmap] = Thumbnails->RequestThumbnail(Data, List->GetColorIndex(), 53, 1.0f);
+		Thumbnails->ReleaseThumbnail(Id);
+		return Id;
+	};
+
+	const lcPartThumbnailId First = ThumbnailId(Removed.Get());
+	const lcPartThumbnailId Second = ThumbnailId(Kept);
+	QSignalSpy Resets(List, &QAbstractItemModel::modelReset);
+	View->UpdateInUseCategory();
+	QCOMPARE(Resets.size(), 0);
+	QCOMPARE(View->GetCurrentPart(), Kept);
+
+	const std::vector<std::unique_ptr<lcPiece>>& Pieces = Model->GetPieces();
+	Model->EraserToolClicked(Pieces[0]->mPieceData.Get() == Removed.Get() ? Pieces[0].get() : Pieces[1].get());
+	QCOMPARE(Resets.size(), 1);
+	QCOMPARE(List->rowCount(), 1);
+	QCOMPARE(List->GetPieceData(0), Kept);
+	QCOMPARE(ThumbnailId(Kept), Second);
+	QVERIFY(ThumbnailId(Removed.Get()) != First);
+
+	Model->UndoAction();
+	QCOMPARE(Resets.size(), 2);
+	QCOMPARE(List->rowCount(), 2);
+	QCOMPARE(List->GetPieceData(0), Removed.Get());
+	QCOMPARE(ThumbnailId(Kept), Second);
+
+	// A batch publishes visibility changes only on commit.
+	QVERIFY(Model->BeginEdit(lcEditMode::Batch, std::nullopt));
+	QVERIFY(Model->SetPieceStep(*Pieces.front(), lcObjectPropertyId::PieceStepHide, 2));
+	QCOMPARE(List->rowCount(), 2);
+	Model->EndEdit("Set hide step");
+	QCOMPARE(List->rowCount(), 1);
+	Model->UndoAction();
+	QCOMPARE(List->rowCount(), 2);
+	Model->RedoAction();
+	QCOMPARE(List->rowCount(), 1);
+}
+
 void lcModelInstanceTests::ThumbnailShading()
 {
 	if (!qEnvironmentVariableIsSet("LEOCAD_TEST_NATIVE_INTERFACE"))
@@ -9073,12 +9787,12 @@ void lcModelInstanceTests::ThumbnailShading()
 	{
 		lcPreferences Preferences = lcGetPreferences();
 		lcMainWindow* Window = gMainWindow;
-		Project* ActiveProject = gApplication->mProject;
+		std::shared_ptr<Project> ActiveProject = gApplication->GetProject();
 		~ScopedSettings()
 		{
 			lcGetPreferences() = Preferences;
 			gMainWindow = Window;
-			gApplication->mProject = ActiveProject;
+			gApplication->SetProject(ActiveProject);
 		}
 	} Settings;
 	gMainWindow = nullptr;
@@ -9095,9 +9809,9 @@ void lcModelInstanceTests::ThumbnailShading()
 		"4 4 -20 -40 -20 -20 -40 20 20 -40 20 20 -40 -20\n"
 		"2 24 -20 0 -20 20 0 -20\n");
 	File.close();
-	Project Project;
-	QVERIFY(Project.Load(File.fileName()));
-	lcModel* Model = Project.GetMainModel();
+	std::shared_ptr<Project> Owner = gApplication->CreateProject();
+	QVERIFY(Owner->Load(File.fileName()));
+	lcModel* Model = Owner->GetMainModel();
 	Model->WaitForAssets();
 
 	lcThumbnailManager Thumbnails(lcGetPiecesLibrary());
@@ -9171,7 +9885,7 @@ void lcModelInstanceTests::ThumbnailShading()
 	Thumbnails.ReleaseThumbnail(CachedId);
 
 	// Both selectors drop stale pixmaps without losing selection or drawing offscreen items.
-	gApplication->mProject = &Project;
+	gApplication->SetProject(Owner);
 	lcMainWindow Window;
 	lcPartSelectionWidget Docked(false, nullptr);
 	lcPartSelectionWidget Popup(true, nullptr);
@@ -10199,6 +10913,658 @@ void lcModelInstanceTests::InterfaceTransforms()
 
 	Scene.End();
 	QVERIFY(Framebuffer.release());
+}
+
+void lcModelInstanceTests::ProjectOperations_data()
+{
+	QTest::addColumn<bool>("Gui");
+	QTest::newRow("without-window") << false;
+	QTest::newRow("with-window") << true;
+}
+
+void lcModelInstanceTests::ProjectOperations()
+{
+	QFETCH(bool, Gui);
+	QTemporaryDir Directory;
+	QVERIFY(Directory.isValid());
+
+	struct RestoreDirectory
+	{
+		QString Path = QDir::currentPath();
+		~RestoreDirectory() { QDir::setCurrent(Path); }
+	} Restore;
+
+	const QDir Root(QDir(Directory.path()).canonicalPath());
+	QVERIFY(Root.mkdir("first"));
+	QVERIFY(Root.mkdir("second"));
+	QVERIFY(Root.mkdir("decoy"));
+	const QString Name = QStringLiteral("\u6a21\u578b.mpd");
+	const QString Copy = QStringLiteral("copy.mpd");
+	const QByteArray Contents = "0 FILE Main.ldr\n0 Main\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 local.ldr\n0 FILE Sub.ldr\n0 Child\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 local.ldr\n";
+	const auto Write = [](const QString& Path, const QByteArray& Data)
+	{
+		QFile File(Path);
+		return File.open(QIODevice::WriteOnly) && File.write(Data) == Data.size();
+	};
+	const auto Read = [](const QString& Path)
+	{
+		QFile File(Path);
+		return File.open(QIODevice::ReadOnly) ? File.readAll() : QByteArray();
+	};
+	const auto Success = [](const lcResult<bool>& Result)
+	{
+		if (!Result)
+			qWarning() << Result.error();
+
+		return Result && Result.value();
+	};
+
+	const QDir First(Root.filePath("first"));
+	const QDir Second(Root.filePath("second"));
+	const QDir Decoy(Root.filePath("decoy"));
+	QVERIFY(Write(First.filePath(Name), Contents));
+	QVERIFY(Write(Second.filePath(Name), Contents));
+	QVERIFY(Write(First.filePath("local.ldr"), "0 First asset\n"));
+	QVERIFY(Write(Second.filePath("local.ldr"), "0 Second asset\n"));
+	QVERIFY(Write(Decoy.filePath(Name), "original decoy"));
+	QVERIFY(Write(Decoy.filePath(Copy), "copy decoy"));
+	QVERIFY(Write(Second.filePath("invalid.ldr"), "0 !DATA data.bin\n0 !: YQ==\n"));
+
+	lcLoadDefaultColors(lcStudStyle::Plain);
+	lcScopedTestProject RestoreProject(nullptr);
+	class TestWindow : public lcMainWindow
+	{
+	public:
+		using lcMainWindow::mAssetUpdateScheduled;
+	};
+	std::unique_ptr<TestWindow> Window;
+
+	if (Gui)
+	{
+		Window = std::make_unique<TestWindow>();
+		Window->CreateWidgets();
+	}
+
+	const lcResult<std::shared_ptr<Project>> FirstLoad = gApplication->LoadProject(First.filePath(Name));
+	QVERIFY(FirstLoad);
+	const std::shared_ptr<Project> A = FirstLoad.value();
+	QVERIFY(Success(gApplication->ActivateProject(A)));
+	lcModel* Main = A->GetMainModel();
+	lcPiece* Piece = Main->GetPieces().front().get();
+
+	if (Gui)
+		QTRY_VERIFY(!Window->mAssetUpdateScheduled);
+
+	// A cancelled write leaves the model and the active window untouched.
+	QVERIFY(Main->BeginEdit(lcEditMode::Batch, std::nullopt));
+	QVERIFY(Main->SetObjectsProperty({ Piece }, lcObjectPropertyId::PieceColor, lcGetColorIndex(1), lcModelHistoryEditMerge::None));
+	Main->CancelEdit();
+	QCOMPARE(Piece->GetColorCode(), 4u);
+	QVERIFY(!A->IsModified());
+
+	if (Gui)
+		QVERIFY(!Window->mAssetUpdateScheduled);
+
+	QVERIFY(Main->BeginEdit(lcEditMode::Batch, std::nullopt));
+	QVERIFY(!Main->BeginEdit(lcEditMode::Batch, std::nullopt));
+	QVERIFY(A->HasActiveBatchEdit());
+	QVERIFY(!gApplication->SaveProject(A));
+	QVERIFY(!gApplication->ReloadProject(A));
+	QVERIFY(!gApplication->ReplaceProject(A, First.filePath(Name)));
+	QVERIFY(Main->SetObjectsProperty({ Piece }, lcObjectPropertyId::PieceColor, lcGetColorIndex(14), lcModelHistoryEditMerge::None));
+
+	if (Gui)
+		QVERIFY(!Window->mAssetUpdateScheduled);
+
+	Main->EndEdit("Recolor");
+	QVERIFY(!A->HasActiveBatchEdit());
+	QCOMPARE(Piece->GetColorCode(), 14u);
+
+	if (Gui)
+	{
+		QVERIFY(Window->mAssetUpdateScheduled);
+		QTRY_VERIFY(!Window->mAssetUpdateScheduled);
+	}
+
+	Main->UndoAction();
+	QCOMPARE(Piece->GetColorCode(), 4u);
+
+	// UI writes still merge. An open property editor owns its history until it
+	// commits or cancels, and a script must not discard that pending edit.
+	Main->BeginPropertyEdit(lcObjectPropertyId::PieceColor, static_cast<uint32_t>(Piece->GetId()));
+	QVERIFY(Main->SetObjectsProperty({ Piece }, lcObjectPropertyId::PieceColor, lcGetColorIndex(1), lcModelHistoryEditMerge::PropertiesEdit));
+	QVERIFY(!Main->BeginEdit(lcEditMode::Batch, std::nullopt));
+	QVERIFY(!Main->SetObjectsProperty({ Piece }, lcObjectPropertyId::PieceColor, lcGetColorIndex(2), lcModelHistoryEditMerge::None));
+	QCOMPARE(Piece->GetColorCode(), 1u);
+	Main->EndPropertyEdit(lcObjectPropertyId::PieceColor, false);
+	QCOMPARE(Piece->GetColorCode(), 4u);
+	QVERIFY(!A->IsModified());
+
+	QVERIFY(Main->SetObjectsProperty({ Piece }, lcObjectPropertyId::PieceColor, lcGetColorIndex(1), lcModelHistoryEditMerge::PropertiesEdit));
+	QVERIFY(Main->SetObjectsProperty({ Piece }, lcObjectPropertyId::PieceColor, lcGetColorIndex(2), lcModelHistoryEditMerge::PropertiesEdit));
+	Main->UndoAction();
+	QCOMPARE(Piece->GetColorCode(), 4u);
+	QVERIFY(!A->IsModified());
+	Main->RedoAction();
+	QCOMPARE(Piece->GetColorCode(), 2u);
+	QVERIFY(A->IsModified());
+	const quint64 History = Main->GetCurrentHistoryRevision();
+	const QByteArray Layout = Gui ? Window->GetTabLayout() : QByteArray();
+	const QString Title = Gui ? Window->windowFilePath() : QString();
+	const std::array<QString, 4> Recent = Gui ? Window->GetRecentFiles() : std::array<QString, 4>();
+	QVERIFY(A->IsWatchingFile());
+	QVERIFY(!A->Close());
+	QVERIFY(Success(gApplication->ActivateProject(A)));
+
+	int Dialogs = 0;
+	QTimer Guard;
+	connect(&Guard, &QTimer::timeout, [&]()
+	{
+		if (QDialog* Dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget()))
+		{
+			Dialogs++;
+			Dialog->reject();
+		}
+	});
+	Guard.start(10);
+
+	if (Gui)
+		QTRY_VERIFY(!Window->mAssetUpdateScheduled);
+
+	QVERIFY(!gApplication->LoadProject(QString()));
+	QVERIFY(!gApplication->LoadProject(QStringLiteral("bad\0name")));
+	QVERIFY(!gApplication->LoadProject(Second.filePath("invalid.ldr")));
+	const std::shared_ptr<Project> Empty = gApplication->CreateProject();
+	QVERIFY(!gApplication->SaveProject(Empty));
+	QVERIFY(Empty->Close());
+	QVERIFY(QDir::setCurrent(Second.path()));
+	const lcResult<std::shared_ptr<Project>> Loaded = gApplication->LoadProject(Name);
+	QVERIFY(Loaded);
+	const std::shared_ptr<Project> B = Loaded.value();
+	const std::shared_ptr<Project> Alias = B;
+	QVERIFY(!B->IsWatchingFile());
+	QCOMPARE(B->GetFileName(), Second.filePath(Name));
+	QVERIFY(QDir::setCurrent(Decoy.path()));
+	lcModel* Original = B->GetMainModel();
+	lcPieceData* Local = Original->GetPieces().front()->mPieceData.Get();
+	QVERIFY(Local != Piece->mPieceData.Get());
+	QVERIFY(Local->IsProject() && Piece->mPieceData->IsProject());
+	QCOMPARE(Local->GetProject()->GetFileName(), Second.filePath("local.ldr"));
+	QCOMPARE(Piece->mPieceData->GetProject()->GetFileName(), First.filePath("local.ldr"));
+	B->SetActiveModel(1, true);
+	QCOMPARE(B->GetActiveModel(), B->GetModels()[1].get());
+	QVERIFY(Original->SetObjectsProperty({ Original->GetPieces().front().get() }, lcObjectPropertyId::PieceColor, lcGetColorIndex(1), lcModelHistoryEditMerge::PropertiesEdit));
+	QVERIFY(B->IsModified());
+	Original->UndoAction();
+	QVERIFY(!B->IsModified());
+	Original->RedoAction();
+	QVERIFY(B->IsModified());
+	Original->SetDescription("edited after relative open");
+	QVERIFY(!gApplication->ReplaceProject(B, Second.filePath(Name)));
+	QVERIFY(!gApplication->SaveProjectAs(B, Second.filePath("absent/failed.ldr")));
+	QVERIFY(!gApplication->SaveProjectAs(B, "bad.LCD"));
+	QVERIFY(B->IsModified());
+	QCOMPARE(B->GetFileName(), Second.filePath(Name));
+	QVERIFY(Success(gApplication->SaveProject(B)));
+	QVERIFY(Read(Second.filePath(Name)).contains("edited after relative open"));
+	QCOMPARE(Read(Decoy.filePath(Name)), QByteArray("original decoy"));
+	QVERIFY(!gApplication->ReplaceProject(B, Second.filePath("invalid.ldr")));
+	QCOMPARE(Alias->GetMainModel(), Original);
+	QCOMPARE(Alias->GetActiveModel(), B->GetModels()[1].get());
+	QVERIFY(QDir::setCurrent(Second.path()));
+	QVERIFY(Success(gApplication->ReplaceProject(Alias, Name)));
+	QVERIFY(QDir::setCurrent(Decoy.path()));
+	QVERIFY(B->GetMainModel() != Original);
+	QCOMPARE(B->GetActiveModel(), B->GetMainModel());
+	lcModel* Replaced = B->GetMainModel();
+	Replaced->SetDescription("edited after relative replacement");
+	QVERIFY(Success(gApplication->SaveProject(B)));
+	QVERIFY(Read(Second.filePath(Name)).contains("edited after relative replacement"));
+	QCOMPARE(Read(Decoy.filePath(Name)), QByteArray("original decoy"));
+	QVERIFY(QDir::setCurrent(First.path()));
+	QVERIFY(Success(gApplication->SaveProjectAs(Alias, Copy)));
+	QVERIFY(QDir::setCurrent(Decoy.path()));
+	QCOMPARE(B->GetFileName(), First.filePath(Copy));
+	QCOMPARE(B->GetMainModel(), Replaced);
+	Local = Replaced->GetPieces().front()->mPieceData.Get();
+	QVERIFY(Local->IsProject());
+	QCOMPARE(Local->GetProject()->GetFileName(), First.filePath("local.ldr"));
+	QVERIFY(Local != Piece->mPieceData.Get());
+	Replaced->SetDescription("edited after relative save as");
+	QVERIFY(Success(gApplication->SaveProject(B)));
+	QVERIFY(Read(First.filePath(Copy)).contains("edited after relative save as"));
+	QCOMPARE(Read(Decoy.filePath(Copy)), QByteArray("copy decoy"));
+	QVERIFY(!B->IsWatchingFile());
+	B->MarkAsModified();
+	QVERIFY(B->Close());
+	QVERIFY(Alias->IsClosed() && !Alias->GetMainModel() && !Alias->GetActiveModel());
+	QVERIFY(Alias->GetModels().empty() && !Alias->IsWatchingFile());
+	QVERIFY(Alias->Close());
+	QVERIFY(!gApplication->SaveProject(Alias));
+	QVERIFY(!gApplication->SaveProjectAs(B, Copy));
+	QVERIFY(!gApplication->ReplaceProject(Alias, Name));
+	QVERIFY(!gApplication->ActivateProject(B));
+	if (Gui)
+		QVERIFY(!Window->mAssetUpdateScheduled);
+
+	QCOMPARE(Dialogs, 0);
+	QCOMPARE(lcGetActiveProject(), A.get());
+	QCOMPARE(A->GetActiveModel(), Main);
+	QCOMPARE(Main->GetCurrentHistoryRevision(), History);
+	QVERIFY(A->IsModified() && A->IsWatchingFile());
+	QCOMPARE(Read(First.filePath(Name)), Contents);
+
+	if (Gui)
+	{
+		QCOMPARE(Window->GetTabLayout(), Layout);
+		QCOMPARE(Window->windowFilePath(), Title);
+		QVERIFY(Window->isWindowModified());
+		QVERIFY(Window->GetRecentFiles() == Recent);
+		QCOMPARE(Recent.front(), First.filePath(Name));
+	}
+	else
+	{
+		QVERIFY(!gApplication->ActivateProject(gApplication->CreateProject()));
+		QVERIFY(!gApplication->ReplaceProject(A, Second.filePath(Name)));
+	}
+
+	Guard.stop();
+
+	if (Gui)
+	{
+		// Editing a different model affects the project, but the editor still undoes Main.
+		const QString UndoText = Window->mActions[LC_EDIT_UNDO]->text();
+		lcModel* Child = A->GetModels()[1].get();
+		Child->InsertStepAction(1);
+		QVERIFY(Child->IsModified());
+		QCOMPARE(Window->mActions[LC_EDIT_UNDO]->text(), UndoText);
+		Child->UndoAction();
+		QCOMPARE(Window->mActions[LC_EDIT_UNDO]->text(), UndoText);
+		QVERIFY(!Window->mActions[LC_EDIT_REDO]->isEnabled());
+
+		// Leave the outgoing project owned only by the application.
+		{
+			const lcResult<std::shared_ptr<Project>> Temporary = gApplication->LoadProject(Second.filePath(Name));
+			QVERIFY(Temporary);
+			gApplication->SetProject(Temporary.value());
+			Window->SetInsertPieceData(Temporary.value()->GetModels()[1]->GetPieceData());
+			QVERIFY(Window->GetInsertPieceData());
+		}
+		gApplication->SetProject(A);
+		QVERIFY(!Window->GetInsertPieceData());
+	}
+}
+
+void lcModelInstanceTests::ProjectWatcherSwitch()
+{
+	struct RestoreDialogs
+	{
+		bool NonNative = QApplication::testAttribute(Qt::AA_DontUseNativeDialogs);
+		~RestoreDialogs() { QApplication::setAttribute(Qt::AA_DontUseNativeDialogs, NonNative); }
+	} Restore;
+
+	QApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
+	QTemporaryDir Directory;
+	const QString First = Directory.filePath("first.ldr");
+	const QString Second = Directory.filePath("second.ldr");
+	const auto Write = [](const QString& Path, const QByteArray& Data)
+	{
+		QFile File(Path);
+		return File.open(QIODevice::WriteOnly) && File.write(Data) == Data.size();
+	};
+	QVERIFY(Write(First, "0 First\n"));
+	QVERIFY(Write(Second, "0 Second\n"));
+
+	lcLoadDefaultColors(lcStudStyle::Plain);
+	lcScopedTestProject RestoreProject(nullptr);
+	lcMainWindow Window;
+	Window.CreateWidgets();
+	const lcResult<std::shared_ptr<Project>> A = gApplication->LoadProject(First);
+	const lcResult<std::shared_ptr<Project>> B = gApplication->LoadProject(Second);
+	QVERIFY(A && B);
+	gApplication->SetProject(A.value());
+	QVERIFY(Write(First, "0 Changed A\n"));
+	QVERIFY(Write(Second, "0 Changed B\n"));
+
+	QPointer<QMessageBox> FirstPrompt;
+	QTimer Responder;
+	int Questions = 0;
+	connect(&Responder, &QTimer::timeout, [&]()
+	{
+		QMessageBox* Box = qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
+
+		if (!Box)
+			return;
+
+		if (Box == FirstPrompt)
+		{
+			if (Questions == 2)
+				Box->button(QMessageBox::No)->click();
+
+			return;
+		}
+
+		Questions++;
+
+		if (Questions == 1)
+		{
+			FirstPrompt = Box;
+			gApplication->SetProject(B.value());
+			QTimer::singleShot(2000, Box, &QDialog::reject);
+			return;
+		}
+
+		Box->button(QMessageBox::No)->click();
+	});
+	Responder.start(10);
+
+	QTRY_VERIFY(B.value()->IsModified());
+	QCOMPARE(Questions, 2);
+	QVERIFY(!B.value()->HasFileChangedOnDisk());
+	QVERIFY(A.value()->HasFileChangedOnDisk());
+	gApplication->SetProject(A.value());
+	QTRY_VERIFY(A.value()->IsModified());
+	QCOMPARE(Questions, 3);
+	QVERIFY(!A.value()->HasFileChangedOnDisk());
+}
+
+void lcModelInstanceTests::ProjectSynthNotifications()
+{
+	class TestWindow : public lcMainWindow
+	{
+	public:
+		using lcMainWindow::mAssetUpdateScheduled;
+	};
+
+	QTemporaryDir Directory;
+	QVERIFY(QDir(Directory.path()).mkpath("parts"));
+	QVERIFY(QDir(Directory.path()).mkpath("p"));
+	QFile Part(Directory.filePath("parts/73590a.dat"));
+	QVERIFY(Part.open(QIODevice::WriteOnly));
+	Part.write("0 Flexible hose\n3 16 0 0 0 1 0 0 0 1 0\n");
+	Part.close();
+	QFile File(Directory.filePath("model.ldr"));
+	QVERIFY(File.open(QIODevice::WriteOnly));
+	File.write("0 Model\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 73590a.dat\n");
+	File.close();
+
+	lcScopedTestProject RestoreProject(nullptr);
+	lcPiecesLibrary* Library = lcGetPiecesLibrary();
+	QVERIFY(Library->Load(Directory.path(), false, false));
+	TestWindow Window;
+	Window.CreateWidgets();
+	const lcResult<std::shared_ptr<Project>> A = gApplication->LoadProject(File.fileName());
+	const lcResult<std::shared_ptr<Project>> B = gApplication->LoadProject(File.fileName());
+	QVERIFY(A && B);
+	gApplication->SetProject(A.value());
+	const std::vector<lcPiece*> Active = A.value()->GetRequiredSynthPieces();
+	const std::vector<lcPiece*> Background = B.value()->GetRequiredSynthPieces();
+	QCOMPARE(Active.size(), size_t(1));
+	QCOMPARE(Background.size(), size_t(1));
+	QCOMPARE(Active.front()->mPieceData.Get(), Background.front()->mPieceData.Get());
+	A.value()->GetMainModel()->WaitForAssets();
+	B.value()->GetMainModel()->WaitForAssets();
+	QCoreApplication::sendPostedEvents(nullptr, QEvent::User + 1);
+	QTRY_VERIFY(!Window.mAssetUpdateScheduled);
+
+	std::vector<const lcPiece*> Settled;
+	connect(Library, &lcPiecesLibrary::GeneratedMeshSettled, &Window, [&](const lcPiece* Piece) { Settled.push_back(Piece); });
+	for (lcPiece* Piece : { Background.front(), Active.front() })
+	{
+		Piece->SetControlPoints(Piece->GetControlPoints());
+		QVERIFY(Piece->IsGeneratedMeshPending());
+		Library->WaitForSynthMeshes({ Piece });
+		QVERIFY(!Piece->IsGeneratedMeshPending());
+		QVERIFY(!Window.mAssetUpdateScheduled);
+		QCoreApplication::sendPostedEvents(nullptr, QEvent::User + 1);
+		QCOMPARE(Settled.size(), size_t(1));
+		QCOMPARE(Settled.front(), Piece);
+		QCOMPARE(Window.mAssetUpdateScheduled, Piece == Active.front());
+		Settled.clear();
+	}
+}
+
+void lcModelInstanceTests::ProjectPrompts()
+{
+	QTemporaryDir Directory;
+	QVERIFY(Directory.isValid());
+
+	struct RestoreSettings
+	{
+		QString Path = QDir::currentPath();
+		bool NonNative = QApplication::testAttribute(Qt::AA_DontUseNativeDialogs);
+		~RestoreSettings()
+		{
+			QDir::setCurrent(Path);
+			QApplication::setAttribute(Qt::AA_DontUseNativeDialogs, NonNative);
+		}
+	} Restore;
+
+	QApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
+	const QDir Root(QDir(Directory.path()).canonicalPath());
+	QVERIFY(Root.mkdir("other"));
+	QVERIFY(QDir::setCurrent(Root.path()));
+	const QString First = Root.filePath("first.ldr");
+	const QString Second = Root.filePath("second.ldr");
+	const QString Unexpected = Root.filePath("unexpected.ldr");
+	const auto Write = [](const QString& Path, const QByteArray& Data)
+	{
+		QFile File(Path);
+		return File.open(QIODevice::WriteOnly) && File.write(Data) == Data.size();
+	};
+	const auto Read = [](const QString& Path)
+	{
+		QFile File(Path);
+		return File.open(QIODevice::ReadOnly) ? File.readAll() : QByteArray();
+	};
+	const auto Success = [](const lcResult<bool>& Result) { return Result && Result.value(); };
+	const auto Cancelled = [](const lcResult<bool>& Result) { return Result && !Result.value(); };
+	QVERIFY(Write(First, "0 First\n"));
+	QVERIFY(Write(Second, "0 Second\n"));
+	QVERIFY(Write(Root.filePath("other/second.ldr"), "0 Decoy\n"));
+
+	lcLoadDefaultColors(lcStudStyle::Plain);
+	lcScopedTestProject RestoreProject(nullptr);
+	lcMainWindow Window;
+	Window.CreateWidgets();
+	const lcResult<std::shared_ptr<Project>> FirstLoad = gApplication->LoadProject(First);
+	const lcResult<std::shared_ptr<Project>> SecondLoad = gApplication->LoadProject(Second);
+	QVERIFY(FirstLoad && SecondLoad);
+	const std::shared_ptr<Project> A = FirstLoad.value();
+	const std::shared_ptr<Project> B = SecondLoad.value();
+	QVERIFY(Success(gApplication->ActivateProject(A)));
+	A->GetMainModel()->SetDescription("Unsaved");
+	A->MarkAsModified();
+	const QByteArray Layout = Window.GetTabLayout();
+	const std::array<QString, 4> Recent = Window.GetRecentFiles();
+	lcModel* Original = A->GetMainModel();
+
+	int Questions = 0;
+	int FileDialogs = 0;
+	QMessageBox::StandardButton Answer = QMessageBox::Cancel;
+	std::function<void()> DuringQuestion;
+	std::function<void(QFileDialog*)> DuringSave;
+	QTimer Responder;
+	connect(&Responder, &QTimer::timeout, [&]()
+	{
+		QWidget* Modal = QApplication::activeModalWidget();
+
+		if (QMessageBox* Box = qobject_cast<QMessageBox*>(Modal))
+		{
+			Questions++;
+
+			if (DuringQuestion)
+				DuringQuestion();
+
+			if (QAbstractButton* Button = Box->button(Answer))
+				Button->click();
+			else
+				Box->reject();
+		}
+		else if (QFileDialog* Dialog = qobject_cast<QFileDialog*>(Modal))
+		{
+			FileDialogs++;
+
+			if (DuringSave)
+				DuringSave(Dialog);
+			else
+				Dialog->reject();
+		}
+	});
+	Responder.start(10);
+
+	QVERIFY(Success(gApplication->ActivateProject(A)));
+	QCOMPARE(Questions, 0);
+	QVERIFY(Cancelled(gApplication->ActivateProject(B)));
+	QCOMPARE(Questions, 1);
+	QVERIFY(Cancelled(gApplication->ReplaceProject(A, Second)));
+	QCOMPARE(Questions, 2);
+	QCOMPARE(lcGetActiveProject(), A.get());
+	QCOMPARE(A->GetMainModel(), Original);
+	QVERIFY(Window.GetRecentFiles() == Recent);
+	QCOMPARE(Window.GetTabLayout(), Layout);
+	QVERIFY(A->IsModified() && A->IsWatchingFile() && !B->IsWatchingFile());
+
+	// A nested switch must not redirect the user's approval to the new project.
+	Answer = QMessageBox::Yes;
+	DuringQuestion = [&]() { gApplication->SetProject(B); };
+	QVERIFY(!gApplication->ReplaceProject(gApplication->GetProject(), Second));
+	QCOMPARE(lcGetActiveProject(), B.get());
+	QCOMPARE(Read(First), QByteArray("0 First\n"));
+	QCOMPARE(Read(Second), QByteArray("0 Second\n"));
+	QVERIFY(A->IsModified() && !A->IsWatchingFile() && B->IsWatchingFile());
+	gApplication->SetProject(A);
+	const std::shared_ptr<Project> Closing = gApplication->CreateProject();
+	Answer = QMessageBox::No;
+	DuringQuestion = [&]() { QVERIFY(Closing->Close()); };
+	QVERIFY(!gApplication->ActivateProject(Closing));
+	QCOMPARE(lcGetActiveProject(), A.get());
+
+	// A nested save changes the file revision while preserving the project pointer.
+	DuringQuestion = [&]() { QVERIFY(Success(gApplication->SaveProject(A))); };
+	QVERIFY(!gApplication->ActivateProject(B));
+	QCOMPARE(lcGetActiveProject(), A.get());
+	QVERIFY(!A->IsModified());
+	A->GetMainModel()->SetDescription("Saved before switch");
+	A->MarkAsModified();
+	DuringQuestion = nullptr;
+	QVERIFY(Success(gApplication->ActivateProject(B)));
+	QVERIFY(A->IsModified() && !A->IsWatchingFile() && B->IsWatchingFile());
+	QVERIFY(Success(gApplication->ActivateProject(A)));
+	QCOMPARE(A->GetMainModel(), Original);
+	QCOMPARE(Window.GetCurrentTabModel(), Original);
+	Answer = QMessageBox::Yes;
+	Questions = 0;
+	QVERIFY(Success(gApplication->ActivateProject(B)));
+	QCOMPARE(Questions, 1);
+	QVERIFY(!A->IsModified() && !A->IsWatchingFile() && B->IsWatchingFile());
+	QVERIFY(Read(First).contains("Saved before switch"));
+
+	// Changing the working directory in a prompt cannot redirect a relative open.
+	QVERIFY(Success(gApplication->ActivateProject(A)));
+	A->MarkAsModified();
+	Answer = QMessageBox::No;
+	DuringQuestion = [&]() { QVERIFY(QDir::setCurrent(Root.filePath("other"))); };
+	QVERIFY(Success(gApplication->ReplaceProject(A, "second.ldr")));
+	DuringQuestion = nullptr;
+	QCOMPARE(A->GetFileName(), Second);
+	QCOMPARE(Window.GetRecentFiles().front(), Second);
+	QCOMPARE(A->GetMainModel()->GetProperties().mDescription, QString("Second"));
+	A->GetMainModel()->SetDescription("After prompt");
+	QVERIFY(Success(gApplication->SaveProject(A)));
+	QVERIFY(Read(Second).contains("After prompt"));
+	QCOMPARE(Read(Root.filePath("other/second.ldr")), QByteArray("0 Decoy\n"));
+
+	// B's watcher was detached during the write. Reactivation must recheck disk state.
+	Questions = 0;
+	Answer = QMessageBox::Yes;
+	QVERIFY(Success(gApplication->ActivateProject(B)));
+	QTRY_COMPARE(Questions, 1);
+	QCOMPARE(B->GetMainModel()->GetProperties().mDescription, QString("After prompt"));
+	QVERIFY(!A->IsWatchingFile() && B->IsWatchingFile());
+
+	// Failed save during activation is an error, not a cancelled switch.
+	QVERIFY(QFile::remove(Second));
+	QVERIFY(Root.mkdir("second.ldr"));
+	B->MarkAsModified();
+	const lcResult<bool> FailedSave = gApplication->ActivateProject(A);
+	QVERIFY(!FailedSave && !FailedSave.error().isEmpty());
+	QCOMPARE(lcGetActiveProject(), B.get());
+	QVERIFY(B->IsModified());
+
+	const std::shared_ptr<Project> Untitled = gApplication->CreateProject();
+	gApplication->SetProject(Untitled);
+	Untitled->MarkAsModified();
+	Questions = 0;
+	QVERIFY(Cancelled(gApplication->ActivateProject(A)));
+	QCOMPARE(Questions, 1);
+	QCOMPARE(FileDialogs, 1);
+	QCOMPARE(lcGetActiveProject(), Untitled.get());
+	QVERIFY(Untitled->IsModified() && Untitled->GetFileName().isEmpty());
+
+	DuringSave = [&](QFileDialog* Dialog)
+	{
+		gApplication->SetProject(A);
+		Dialog->selectFile(Unexpected);
+		QMetaObject::invokeMethod(Dialog, "done", Q_ARG(int, int(QDialog::Accepted)));
+	};
+	QVERIFY(!gApplication->SaveProject(gApplication->GetProject()));
+	QCOMPARE(FileDialogs, 2);
+	QCOMPARE(lcGetActiveProject(), A.get());
+	QVERIFY(!QFileInfo::exists(Unexpected));
+	QVERIFY(Untitled->IsModified() && Untitled->GetFileName().isEmpty());
+
+	// Reloading a conflict must never save over the external edit first.
+	const lcResult<std::shared_ptr<Project>> Conflict = gApplication->LoadProject(First);
+	QVERIFY(Conflict);
+	gApplication->SetProject(Conflict.value());
+	Conflict.value()->GetMainModel()->SetDescription("Local edit");
+	Conflict.value()->MarkAsModified();
+	const QByteArray External("0 External edit\n");
+	Questions = 0;
+	Answer = QMessageBox::Discard;
+	QVERIFY(Write(First, External));
+	QTRY_COMPARE(Questions, 1);
+	QCOMPARE(Read(First), External);
+	QCOMPARE(Conflict.value()->GetMainModel()->GetProperties().mDescription, QString("External edit"));
+	QVERIFY(!Conflict.value()->IsModified());
+
+	lcModel* Local = Conflict.value()->GetMainModel();
+	Local->SetDescription("Keep me");
+	Conflict.value()->MarkAsModified();
+	Answer = QMessageBox::No;
+	QVERIFY(Window.ProjectFileChanged(Conflict.value()));
+	QCOMPARE(Conflict.value()->GetMainModel(), Local);
+	QVERIFY(Conflict.value()->IsModified());
+	QCOMPARE(Read(First), External);
+
+	Answer = QMessageBox::Save;
+	DuringSave = nullptr;
+	QVERIFY(!Window.ProjectFileChanged(Conflict.value()));
+	QCOMPARE(Conflict.value()->GetFileName(), First);
+	QVERIFY(Conflict.value()->IsModified());
+
+	QString Destination = First;
+	DuringSave = [&](QFileDialog* Dialog)
+	{
+		Dialog->setOption(QFileDialog::DontConfirmOverwrite);
+		// selectFile clears the old selection but leaves a focused filename field alone.
+		Dialog->setFocus();
+		Dialog->selectFile(Destination);
+		const QString Selected = Dialog->selectedFiles().value(0);
+		QMetaObject::invokeMethod(Dialog, "accept");
+		QCOMPARE(Selected, Destination);
+	};
+	QVERIFY(!Window.ProjectFileChanged(Conflict.value()));
+	QVERIFY(Conflict.value()->IsModified());
+	QCOMPARE(Read(First), External);
+
+	Destination = Root.filePath("copy.ldr");
+	QVERIFY(Window.ProjectFileChanged(Conflict.value()));
+	QCOMPARE(Conflict.value()->GetFileName(), Destination);
+	QVERIFY(!Conflict.value()->IsModified());
+	QVERIFY(Read(Destination).contains("Keep me"));
+	QCOMPARE(Read(First), External);
 }
 
 void lcModelInstanceTests::TransformSampling()

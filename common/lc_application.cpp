@@ -14,6 +14,9 @@
 #include "lc_previewwidget.h"
 #include "lc_colors.h"
 #include "lc_qutils.h"
+#ifdef LC_ENABLE_PYTHON
+#include "python/lc_pythonruntime.h"
+#endif
 
 #ifdef Q_OS_WIN
 #if (QT_VERSION < QT_VERSION_CHECK(6, 0, 0))
@@ -201,6 +204,9 @@ lcApplication::lcApplication(int& Argc, char** Argv)
 	gApplication = this;
 	mDefaultStyle = style()->objectName();
 
+	qRegisterMetaType<Project*>("Project*");
+	connect(this, &lcApplication::ProjectReleased, &mProjectCleanup, [](Project* Released) { delete Released; }, Qt::QueuedConnection);
+
 	lcProfileInit();
 
 	mPreferences.LoadDefaults();
@@ -209,6 +215,14 @@ lcApplication::lcApplication(int& Argc, char** Argv)
 lcApplication::~lcApplication()
 {
 	gApplication = nullptr;
+}
+
+void lcApplication::SetAddKeys(bool AddKeys)
+{
+	mAddKeys = AddKeys;
+
+	if (gMainWindow)
+		gMainWindow->UpdateAddKeys(AddKeys);
 }
 
 void lcApplication::ResetInterfaceColors(lcPreferences& Preferences, lcColorTheme ColorTheme)
@@ -297,13 +311,13 @@ void lcApplication::UpdateStyle()
 
 void lcApplication::SaveTabLayout() const
 {
-	if (!gMainWindow || !mProject || mProject->GetFileName().isEmpty())
+	if (!gMainWindow || !mProject)
 		return;
 
-	QSettings Settings;
-	QByteArray TabLayout = gMainWindow->GetTabLayout();
+	mProject->SetTabLayout(gMainWindow->GetTabLayout());
 
-	Settings.setValue(GetTabLayoutKey(), TabLayout);
+	if (!mProject->GetFileName().isEmpty())
+		QSettings().setValue(GetTabLayoutKey(), mProject->GetTabLayout());
 }
 
 QString lcApplication::GetTabLayoutKey() const
@@ -322,36 +336,308 @@ QString lcApplication::GetTabLayoutKey() const
 	return QString();
 }
 
-void lcApplication::SetProject(Project* Project)
+void lcApplication::DetachProject()
 {
+	if (!gMainWindow || !mProject)
+		return;
+
 	SaveTabLayout();
+	gMainWindow->RemoveAllModelTabs();
 
-	if (gMainWindow)
-	{
-		gMainWindow->RemoveAllModelTabs();
+	if (gMainWindow->GetPreviewWidget())
+		gMainWindow->GetPreviewWidget()->ClearPreview();
+}
 
-		if (gMainWindow->GetPreviewWidget())
-			gMainWindow->GetPreviewWidget()->ClearPreview();
-	}
+void lcApplication::AttachProject()
+{
+	if (!mProject)
+		return;
 
-	delete mProject;
-	mProject = Project;
 	mProject->UpdateFileWatcher();
 
-	if (gMainWindow)
-		gMainWindow->ScheduleAssetUpdate();
-
-	Project->SetActiveModel(0, true);
-	lcGetPiecesLibrary()->RemoveTemporaryPieceData();
-
-	if (mProject && !mProject->GetFileName().isEmpty() && mPreferences.mRestoreTabLayout)
+	if (gMainWindow && !mProject->GetTabLayout().isEmpty())
+		gMainWindow->RestoreTabLayout(mProject->GetTabLayout());
+	else
 	{
-		QSettings Settings;
-		QByteArray TabLayout = Settings.value(GetTabLayoutKey()).toByteArray();
+		lcModel* ActiveModel = mProject->GetActiveModel();
+		mProject->SetActiveModel(ActiveModel ? ActiveModel : mProject->GetMainModel(), true);
+
+		if (gMainWindow && !mProject->GetFileName().isEmpty() && mPreferences.mRestoreTabLayout)
+			gMainWindow->RestoreTabLayout(QSettings().value(GetTabLayoutKey()).toByteArray());
+	}
+
+	if (gMainWindow)
+	{
+		gMainWindow->UpdateTitle();
+		gMainWindow->UpdateModels();
+		lcView::UpdateAllViews();
+	}
+}
+
+std::shared_ptr<Project> lcApplication::CreateProject()
+{
+	Q_ASSERT(QThread::currentThread() == thread());
+
+	// Python can drop its last File reference on another thread. Only
+	// destruction is deferred. Weak project handles expire immediately.
+	return std::shared_ptr<Project>(new Project(), [this](Project* Released)
+	{
+		if (QThread::currentThread() == thread())
+			delete Released;
+		else
+			emit ProjectReleased(Released);
+	});
+}
+
+void lcApplication::SetProject(std::shared_ptr<Project> NewProject)
+{
+	Q_ASSERT(QThread::currentThread() == thread());
+
+	if (NewProject == mProject || (NewProject && NewProject->IsClosed()))
+		return;
+
+	DetachProject();
+	std::shared_ptr<Project> Previous = std::move(mProject);
+	mProject = std::move(NewProject);
+
+	if (Previous)
+		Previous->UpdateFileWatcher();
+
+	Previous.reset();
+	lcGetPiecesLibrary()->RemoveTemporaryPieceData();
+	AttachProject();
+}
+
+lcResult<QString> lcApplication::ResolveProjectPath(const QString& FileName)
+{
+	if (FileName.isEmpty() || FileName.contains(QChar::Null))
+		return lcUnexpected(tr("Invalid project file name."));
+
+	return QFileInfo(FileName).absoluteFilePath();
+}
+
+lcResult<std::shared_ptr<Project>> lcApplication::LoadProject(const QString& FileName)
+{
+	Q_ASSERT(QThread::currentThread() == thread());
+	const lcResult<QString> Path = ResolveProjectPath(FileName);
+
+	if (!Path)
+		return lcUnexpected(Path.error());
+
+	return LoadProjectFromAbsolutePath(Path.value());
+}
+
+lcResult<std::shared_ptr<Project>> lcApplication::LoadProjectFromAbsolutePath(const QString& Path)
+{
+	std::shared_ptr<Project> Candidate = CreateProject();
+	const lcResult<void> Result = Candidate->Load(Path);
+
+	if (!Result)
+		return lcUnexpected(Result.error());
+
+	return Candidate;
+}
+
+lcResult<void> lcApplication::LoadAndSetProject(const QString& FileName)
+{
+	const lcResult<std::shared_ptr<Project>> Loaded = LoadProject(FileName);
+
+	if (!Loaded)
+		return lcUnexpected(Loaded.error());
+
+	SetProject(Loaded.value());
+
+	if (gMainWindow)
+		gMainWindow->AddRecentFile(Loaded.value()->GetFileName());
+
+	return lcResult<void>();
+}
+
+lcResult<bool> lcApplication::ConfirmSave(std::shared_ptr<Project> Target)
+{
+	Q_ASSERT(QThread::currentThread() == thread());
+
+	if (!Target || Target != mProject || Target->IsClosed())
+		return lcUnexpected(tr("The project is no longer active."));
+
+	if (Target->HasActiveBatchEdit())
+		return lcUnexpected(tr("The project has an active edit group."));
+
+	if (!Target->IsModified())
+		return true;
+
+	if (!gMainWindow)
+		return lcUnexpected(tr("Save the modified project before continuing."));
+
+	const quint64 Revision = Target->GetFileRevision();
+	const QMessageBox::StandardButton Answer = gMainWindow->AskSaveChanges(*Target);
+
+	if (!Target->IsActiveRevision(Revision))
+		return lcUnexpected(tr("The project changed while the dialog was open."));
+
+	if (Answer == QMessageBox::Yes)
+		return SaveProject(Target);
+
+	return Answer == QMessageBox::No;
+}
+
+lcResult<bool> lcApplication::ActivateProject(std::shared_ptr<Project> Target)
+{
+	Q_ASSERT(QThread::currentThread() == thread());
+
+	if (!Target || Target->IsClosed() || Target->IsPreview())
+		return lcUnexpected(tr("The project is unavailable."));
+
+	if (Target == mProject)
+		return true;
+
+	if (mProject)
+	{
+		const quint64 Revision = Target->GetFileRevision();
+		const lcResult<bool> Result = ConfirmSave(mProject);
+
+		if (!Result || !Result.value())
+			return Result;
+
+		if (Target->IsClosed() || Target->GetFileRevision() != Revision)
+			return lcUnexpected(tr("The project changed while the dialog was open."));
+	}
+
+	SetProject(Target);
+
+	if (gMainWindow && !Target->GetFileName().isEmpty())
+		gMainWindow->AddRecentFile(Target->GetFileName());
+
+	return true;
+}
+
+lcResult<bool> lcApplication::ReplaceProject(std::shared_ptr<Project> Target, const QString& FileName)
+{
+	Q_ASSERT(QThread::currentThread() == thread());
+
+	if (!Target || Target->IsClosed() || Target->IsPreview())
+		return lcUnexpected(tr("The project is unavailable."));
+
+	const lcResult<QString> Path = ResolveProjectPath(FileName);
+
+	if (!Path)
+		return lcUnexpected(Path.error());
+
+	if (Target == mProject)
+	{
+		const lcResult<bool> Result = ConfirmSave(Target);
+
+		if (!Result || !Result.value())
+			return Result;
+	}
+	else if (Target->IsModified())
+		return lcUnexpected(tr("Save or close the modified background project before replacing it."));
+
+	// Read after any save, since the user may have saved to this same path.
+	return ReplaceProjectFromAbsolutePath(Target, Path.value());
+}
+
+// The watcher has already confirmed discarding local edits. Saving here
+// would overwrite the external changes we are about to read.
+lcResult<bool> lcApplication::ReloadProject(std::shared_ptr<Project> Target)
+{
+	Q_ASSERT(QThread::currentThread() == thread());
+
+	if (!Target || Target != mProject || Target->GetFileName().isEmpty())
+		return lcUnexpected(tr("The project is unavailable."));
+
+	return ReplaceProjectFromAbsolutePath(Target, Target->GetFileName());
+}
+
+lcResult<bool> lcApplication::ReplaceProjectFromAbsolutePath(const std::shared_ptr<Project>& Target, const QString& Path)
+{
+	if (Target->HasActiveBatchEdit())
+		return lcUnexpected(tr("The project has an active edit group."));
+
+	const lcResult<std::shared_ptr<Project>> Candidate = LoadProjectFromAbsolutePath(Path);
+
+	if (!Candidate)
+		return lcUnexpected(Candidate.error());
+
+	const bool Displayed = Target == mProject;
+
+	if (Displayed)
+		DetachProject();
+
+	Target->ReplaceContents(*Candidate.value());
+
+	if (Displayed)
+	{
+		lcGetPiecesLibrary()->RemoveTemporaryPieceData();
+		AttachProject();
 
 		if (gMainWindow)
-			gMainWindow->RestoreTabLayout(TabLayout);
+			gMainWindow->AddRecentFile(Target->GetFileName());
 	}
+
+	return true;
+}
+
+lcResult<bool> lcApplication::SaveProject(std::shared_ptr<Project> Target)
+{
+	Q_ASSERT(QThread::currentThread() == thread());
+
+	if (!Target || Target->IsClosed() || Target->IsPreview())
+		return lcUnexpected(tr("The project is unavailable."));
+
+	if (!Target->GetFileName().isEmpty())
+		return SaveProjectAs(Target, Target->GetFileName());
+
+	return PromptSaveProjectAs(Target);
+}
+
+lcResult<bool> lcApplication::PromptSaveProjectAs(std::shared_ptr<Project> Target)
+{
+	Q_ASSERT(QThread::currentThread() == thread());
+
+	if (!Target || Target->IsClosed() || Target != mProject || !gMainWindow)
+		return lcUnexpected(tr("A file name is required. Use save_as(path) to save this project."));
+
+	if (Target->HasActiveBatchEdit())
+		return lcUnexpected(tr("The project has an active edit group."));
+
+	const quint64 Revision = Target->GetFileRevision();
+	const QString FileName = gMainWindow->GetProjectSaveFileName(*Target);
+
+	if (!Target->IsActiveRevision(Revision))
+		return lcUnexpected(tr("The project changed while the dialog was open."));
+
+	if (FileName.isEmpty())
+		return false;
+
+	lcSetProfileString(LC_PROFILE_PROJECTS_PATH, QFileInfo(FileName).absolutePath());
+	return SaveProjectAs(Target, FileName);
+}
+
+lcResult<bool> lcApplication::SaveProjectAs(const std::shared_ptr<Project>& Target, const QString& FileName)
+{
+	Q_ASSERT(QThread::currentThread() == thread());
+
+	if (!Target || Target->IsClosed() || Target->IsPreview())
+		return lcUnexpected(tr("The project is unavailable."));
+
+	const lcResult<QString> Path = ResolveProjectPath(FileName);
+
+	if (!Path)
+		return lcUnexpected(Path.error());
+
+	if (QFileInfo(Path.value()).suffix().compare(QLatin1String("lcd"), Qt::CaseInsensitive) == 0)
+		return lcUnexpected(lcMainWindow::tr("Saving files in LCD format is no longer supported. Please use the LDR or MPD formats instead."));
+
+	const lcResult<void> Result = Target->Save(Path.value());
+
+	if (!Result)
+		return lcUnexpected(Result.error());
+
+	if (Target == mProject && gMainWindow)
+		gMainWindow->ProjectSaved();
+
+	return true;
 }
 
 QMimeData* lcClipboardData::ToMimeData() const
@@ -510,10 +796,9 @@ lcStartupMode lcApplication::Initialize(const QList<QPair<QString, bool>>& Libra
 	if (!SaveAndExit)
 		gMainWindow->CreateWidgets();
 
-	Project* NewProject = new Project();
-	SetProject(NewProject);
+	SetProject(CreateProject());
 
-	if (!SaveAndExit && Options.mProjectName.isEmpty() && lcGetProfileInt(LC_PROFILE_AUTOLOAD_MOSTRECENT))
+	if (!SaveAndExit && Options.mProjectName.isEmpty() && Options.mScriptName.isEmpty() && lcGetProfileInt(LC_PROFILE_AUTOLOAD_MOSTRECENT))
 		Options.mProjectName = lcGetProfileString(LC_PROFILE_RECENT_FILE1);
 
 	bool ProjectLoaded = false;
@@ -521,22 +806,21 @@ lcStartupMode lcApplication::Initialize(const QList<QPair<QString, bool>>& Libra
 	if (!Options.mProjectName.isEmpty())
 	{
 		if (gMainWindow)
-			gMainWindow->OpenProject(Options.mProjectName);
+		{
+			if (!gMainWindow->OpenProject(Options.mProjectName) && !Options.mScriptName.isEmpty())
+				return lcStartupMode::Error;
+		}
 		else
 		{
-			Project* LoadedProject = new Project();
-
-			const lcResult<void> LoadResult = LoadedProject->Load(Options.mProjectName);
+			const lcResult<std::shared_ptr<Project>> LoadResult = LoadProject(Options.mProjectName);
 
 			if (LoadResult)
 			{
-				SetProject(LoadedProject);
+				SetProject(LoadResult.value());
 				ProjectLoaded = true;
 			}
 			else
 			{
-				delete LoadedProject;
-
 				StdErr << LoadResult.error() << '\n';
 
 				return lcStartupMode::Error;
@@ -697,7 +981,7 @@ lcStartupMode lcApplication::Initialize(const QList<QPair<QString, bool>>& Libra
 
 		if (Options.mSaveHTML)
 		{
-			lcHTMLExportOptions HTMLOptions(mProject);
+			lcHTMLExportOptions HTMLOptions(mProject.get());
 
 			if (!Options.mSaveHTMLName.isEmpty())
 				HTMLOptions.PathName = Options.mSaveHTMLName;
@@ -726,6 +1010,16 @@ lcStartupMode lcApplication::Initialize(const QList<QPair<QString, bool>>& Libra
 
 		gMainWindow->show();
 
+#ifdef LC_ENABLE_PYTHON
+		if (!Options.mScriptName.isEmpty())
+		{
+			gMainWindow->RunPythonScript(Options.mScriptName, Options.mScriptArguments);
+
+			if (!GetPythonRuntime()->IsInitialized())
+				return lcStartupMode::Error;
+		}
+#endif
+
 #ifdef Q_OS_WIN
 #if (QT_VERSION < QT_VERSION_CHECK(6, 0, 0))
 		QWindowsWindowFunctions::setHasBorderInFullScreen(gMainWindow->windowHandle(), true);
@@ -741,17 +1035,88 @@ lcStartupMode lcApplication::Initialize(const QList<QPair<QString, bool>>& Libra
 
 void lcApplication::Shutdown()
 {
+	if (mShuttingDown)
+		return;
+
+#ifdef LC_ENABLE_PYTHON
+	if (mPythonRuntime && mPythonRuntime->IsExecuting())
+		return;
+#endif
+
+	mShuttingDown = true;
+
+#ifdef LC_ENABLE_PYTHON
+	if (mPythonRuntime)
+	{
+		mPythonRuntime->Shutdown();
+		mPythonRuntime.reset();
+	}
+#endif
+
 	delete gMainWindow;
 	gMainWindow = nullptr;
 
-	delete mProject;
-	mProject = nullptr;
+	mProject.reset();
+	QCoreApplication::sendPostedEvents(&mProjectCleanup, QEvent::MetaCall);
 
 	delete mLibrary;
 	mLibrary = nullptr;
 
 	lcContext::ShutdownRenderer();
 }
+
+lcPythonRuntime* lcApplication::GetPythonRuntime()
+{
+	if (QThread::currentThread() != thread() || mShuttingDown)
+		return nullptr;
+
+#ifdef LC_ENABLE_PYTHON
+	if (!mPythonRuntime)
+	{
+		QStringList RuntimeRoots;
+		const QString ApplicationDirectory = QCoreApplication::applicationDirPath();
+
+#ifdef Q_OS_WIN
+		RuntimeRoots.append(ApplicationDirectory);
+#elif defined(Q_OS_MACOS)
+		RuntimeRoots.append(QDir(ApplicationDirectory).absoluteFilePath(QStringLiteral("../Resources/python")));
+#else
+		const QString LinuxLibraryDirectory = QDir(ApplicationDirectory).absoluteFilePath(QStringLiteral("../lib"));
+		RuntimeRoots.append(QDir(LinuxLibraryDirectory).filePath(QStringLiteral("leocad/python")));
+		RuntimeRoots.append(LinuxLibraryDirectory);
+#endif
+
+#ifdef LC_PYTHON_BUILD_RUNTIME_PATH
+		RuntimeRoots.append(QString::fromUtf8(LC_PYTHON_BUILD_RUNTIME_PATH));
+#endif
+
+		mPythonRuntime = std::make_unique<lcPythonRuntime>(RuntimeRoots);
+		connect(mPythonRuntime.get(), &lcPythonRuntime::PythonCloseRequested, this, &lcApplication::RequestMainWindowClose);
+	}
+
+	return mPythonRuntime.get();
+#else
+	return nullptr;
+#endif
+}
+
+#ifdef LC_ENABLE_PYTHON
+void lcApplication::RequestMainWindowClose()
+{
+	if (mShuttingDown || mMainWindowClosePending || !gMainWindow)
+		return;
+
+	mMainWindowClosePending = true;
+
+	QTimer::singleShot(0, this, [this]()
+	{
+		if (!mShuttingDown && gMainWindow)
+			gMainWindow->close();
+
+		mMainWindowClosePending = false;
+	});
+}
+#endif
 
 void lcApplication::ShowPreferencesDialog()
 {

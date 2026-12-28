@@ -1,5 +1,6 @@
 #include "lc_global.h"
 #include "lc_piecemanager.h"
+#include "lc_model.h"
 #include "lc_piecedata.h"
 #include "lc_string.h"
 #include "project.h"
@@ -250,6 +251,48 @@ void lcPieceManager::UnregisterPieceData(lcPieceData* PieceData)
 		if (PieceIt != mPieces.end())
 			mPieces.erase(PieceIt);
 	}
+}
+
+const lcModelPieceRename* lcPieceManager::RenameModelPieceDataBatch(Project* Owner, const std::vector<lcModelPieceRename>& Renames, const std::set<lcPieceData*>& Removed)
+{
+	QMutexLocker Lock(&mMutex);
+	std::set<lcPieceData*> Vacated = Removed;
+	std::map<std::string, const lcModelPieceRename*> Destinations;
+
+	// Check all identities and destinations before releasing any names, including swaps.
+	for (const lcModelPieceRename& Rename : Renames)
+	{
+		const auto Local = mProjectPieces.find(Rename.PieceData);
+		const QByteArray Name = Rename.NewName.toLatin1();
+
+		if (Local == mProjectPieces.end() || Local->second != Owner || !Rename.PieceData->IsModel() ||
+		    Name.isEmpty() || Name.size() >= LC_PIECE_NAME_LEN || Name.contains('\0'))
+			return &Rename;
+
+		if (!Vacated.insert(Rename.PieceData).second || !Destinations.emplace(NormalizePieceDataName(Name.constData()), &Rename).second)
+			return &Rename;
+	}
+
+	for (const auto& [Name, Rename] : Destinations)
+	{
+		lcPieceData* Existing = Owner->FindPieceData(Name);
+
+		if (Existing && !Vacated.count(Existing))
+			return Rename;
+	}
+
+	for (const lcModelPieceRename& Rename : Renames)
+		Owner->UnregisterPieceData(Rename.PieceData);
+
+	for (const auto& [Key, Rename] : Destinations)
+	{
+		Owner->RegisterPieceData(Key, Rename->PieceData);
+		const QByteArray Name = Rename->NewName.toLatin1();
+		lcstrcpy(Rename->PieceData->mFileName, Name.constData());
+		lcstrcpy(Rename->PieceData->m_strDescription, Name.constData());
+	}
+
+	return nullptr;
 }
 
 bool lcPieceManager::RenameModelPieceData(lcPieceData* PieceData, const char* NewName)

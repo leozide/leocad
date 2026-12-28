@@ -7,6 +7,9 @@
 #include "lc_commands.h"
 #include "lc_model.h"
 
+#ifdef LC_ENABLE_PYTHON
+class lcPythonDockWidget;
+#endif
 class lcPartSelectionWidget;
 class lcPreviewDockWidget;
 class PiecePreview;
@@ -86,10 +89,7 @@ public:
 		return mTransformType;
 	}
 
-	bool GetAddKeys() const
-	{
-		return mAddKeys;
-	}
+	void UpdateAddKeys(bool AddKeys);
 
 	float GetMoveXYSnap() const
 	{
@@ -196,6 +196,7 @@ public:
 	QByteArray GetTabLayout();
 	void RestoreTabLayout(const QByteArray& TabLayout);
 	void RemoveAllModelTabs();
+	void RemoveModelTab(const lcModel* Model);
 	void CloseCurrentModelTab();
 	void SetCurrentModelTab(lcModel* Model, bool AdjustFarPlane);
 	void AddView(lcView* View);
@@ -218,6 +219,9 @@ public:
 	void ToggleGrid();
 	void ToggleFadePreviousSteps();
 
+#ifdef LC_ENABLE_PYTHON
+	void RunPythonScript(const QString& Path, const QStringList& Arguments);
+#endif
 	void NewProject();
 	bool OpenProject(const QString& FileName);
 	void OpenRecentProject(int RecentFileIndex);
@@ -226,6 +230,11 @@ public:
 	void ImportInventory();
 	bool SaveProject(const QString& FileName);
 	bool SaveProjectIfModified();
+	QString GetProjectSaveFileName(const Project& Target);
+	QMessageBox::StandardButton AskSaveChanges(const Project& Target);
+	void ProjectSaved();
+	void AddRecentFile(const QString& FileName);
+	const std::array<QString, 4>& GetRecentFiles() const { return mRecentFiles; }
 	bool SetModelFromFocus();
 	void SetModelFromSelection();
 	void HandleCommand(lcCommandId CommandId);
@@ -243,7 +252,6 @@ public:
 	void UpdateTimeline(bool Clear, bool UpdateItems);
 	void UpdatePaste(bool Enabled);
 	void UpdateCurrentStep();
-	void SetAddKeys(bool AddKeys);
 	void UpdateLockSnap();
 	void UpdateSnap();
 	void UpdateColor();
@@ -264,8 +272,9 @@ public:
 	int mColorIndex;
 	QAction* mActions[LC_NUM_COMMANDS] = {};
 
+	bool ProjectFileChanged(const std::shared_ptr<Project>& Target);
+
 public slots:
-	void ProjectFileChanged(const QString& Path);
 	void PreviewPiece(lcPieceData* PieceData, int ColorCode, bool ShowPreview);
 	void TogglePreviewWidget(bool Visible);
 	void SetInsertPieceData(lcPieceData* PieceData);
@@ -313,11 +322,11 @@ protected:
 	void ShowPrintDialog();
 	void ShowImageDialog();
 	void ShowSelectDialog();
-	void ShowResultError(const lcResult<void>& Result, const QString& Title);
 	void CreatePreviewWidget();
 
-	bool OpenProjectFile(const QString& FileName);
-	void AddRecentFile(const QString& FileName);
+	template <typename T>
+	bool CheckResult(const lcResult<T>& Result, const QString& Title);
+
 	void RemoveRecentFile(size_t FileIndex);
 
 	lcModelTabWidget* GetTabWidgetForModel(const lcModel* Model) const
@@ -336,7 +345,6 @@ protected:
 	QTimer mGamepadTimer;
 	QDateTime mLastGamepadUpdate;
 
-	bool mAddKeys = false;
 	lcTool mTool;
 	lcTransformType mTransformType;
 	bool mMoveSnapEnabled = true;
@@ -361,6 +369,9 @@ protected:
 	QDockWidget* mColorsToolBar = nullptr;
 	QDockWidget* mPropertiesToolBar = nullptr;
 	QDockWidget* mTimelineToolBar = nullptr;
+#ifdef LC_ENABLE_PYTHON
+	lcPythonDockWidget* mPythonToolBar = nullptr;
+#endif
 
 	lcPartSelectionWidget* mPartSelectionWidget = nullptr;
 	lcColorList* mColorList = nullptr;
@@ -380,6 +391,7 @@ protected:
 	QLabel* mStatusLoadFailureLabel = nullptr;
 	const Project* mStatusProject = nullptr;
 	std::unordered_set<const lcPieceData*> mStatusRequiredAssets;
+	std::unordered_set<const lcPiece*> mStatusRequiredSynths;
 	bool mAssetUpdateScheduled = false;
 
 	QMenu* mTransformMenu = nullptr;

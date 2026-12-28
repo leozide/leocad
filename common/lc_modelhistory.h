@@ -38,17 +38,19 @@ public:
 
 struct lcModelHistorySelectState
 {
-	std::vector<bool> PieceSelection;
+	// Changing a show step can reorder pieces inside a mixed selection and property edit.
+	std::unordered_set<uint32_t> SelectedPieceIds;
+	size_t PieceCount = 0;
 	std::vector<bool> CameraSelection;
 	std::vector<bool> LightSelection;
-	size_t FocusIndex = SIZE_MAX;
+	size_t FocusId = SIZE_MAX;
 	uint32_t FocusSection = ~0U;
 	lcObjectType FocusObjectType = static_cast<lcObjectType>(~0);
 
 	bool operator!=(const lcModelHistorySelectState& Other) const
 	{
-		return PieceSelection != Other.PieceSelection || CameraSelection != Other.CameraSelection || LightSelection != Other.LightSelection ||
-			FocusIndex != Other.FocusIndex || FocusSection != Other.FocusSection || FocusObjectType != Other.FocusObjectType;
+		return PieceCount != Other.PieceCount || SelectedPieceIds != Other.SelectedPieceIds || CameraSelection != Other.CameraSelection || LightSelection != Other.LightSelection ||
+			FocusId != Other.FocusId || FocusSection != Other.FocusSection || FocusObjectType != Other.FocusObjectType;
 	}
 };
 
@@ -125,6 +127,24 @@ public:
 	lcModelHistoryEdit(lcModelHistoryEditMergeKey MergeKey);
 	virtual ~lcModelHistoryEdit();
 
+	void SaveEndSelection(const lcModel* Model);
+	bool AffectsPartsInUse() const;
+
+	std::unique_ptr<lcModelHistorySelect> TakeSelection()
+	{
+		return std::move(mSelection);
+	}
+
+	const std::vector<lcPieceHistoryState>& GetStartPieces() const
+	{
+		return mStartState.Pieces.GetStates();
+	}
+
+	const std::vector<lcPieceHistoryState>& GetEndPieces() const
+	{
+		return mEndState.Pieces.GetStates();
+	}
+
 	void SaveStartState(const lcModel* Model) override;
 	void SaveEndState(const lcModel* Model) override;
 	void LoadStartState(lcModel* Model) const override;
@@ -139,6 +159,7 @@ protected:
 	static void SaveState(lcModelHistoryEditState& State, const lcModel* Model);
 	static void LoadState(const lcModelHistoryEditState& State, lcModel* Model);
 
+	std::unique_ptr<lcModelHistorySelect> mSelection;
 	lcModelHistoryEditState mStartState;
 	lcModelHistoryEditState mEndState;
 	lcModelHistoryEditMergeKey mMergeKey;

@@ -81,20 +81,80 @@ Project::Project(bool IsPreview)
 		mFileCheckTimer.setInterval(150);
 		QObject::connect(&mFileWatcher, &QFileSystemWatcher::fileChanged, &mFileWatcher, [this]() { mFileCheckTimer.start(); });
 		QObject::connect(&mFileWatcher, &QFileSystemWatcher::directoryChanged, &mFileWatcher, [this]() { mFileCheckTimer.start(); });
-		QObject::connect(&mFileCheckTimer, &QTimer::timeout, &mFileWatcher, [this]()
-		{
-			const QString Path = mFileName;
-
-			if (CheckForFileChanges(Path) && gMainWindow)
-				gMainWindow->ProjectFileChanged(Path);
-		});
+		QObject::connect(&mFileCheckTimer, &QTimer::timeout, &mFileWatcher, [this]() { CheckForFileChanges(); });
 	}
 }
 
 Project::~Project()
 {
-	mModels.clear();
+	if (!mClosed)
+		ReleaseContents();
+}
+
+void Project::ReleaseContents()
+{
+	mFileCheckTimer.stop();
+	mInstructions.reset();
+	ClearModels();
 	lcGetPiecesLibrary()->ReleaseProjectPieceData(this);
+}
+
+lcResult<void> Project::Close()
+{
+	Q_ASSERT(QThread::currentThread() == qApp->thread());
+
+	if (HasActiveBatchEdit())
+		return lcUnexpected(tr("The project has an active edit group."));
+
+	if (this == lcGetActiveProject())
+		return lcUnexpected(tr("Activate another project before closing this one."));
+
+	if (mClosed)
+		return lcResult<void>();
+
+	mClosed = true;
+	mFileRevision++;
+	ReleaseContents();
+	mDocumentBlocks.clear();
+	mEmbeddedData.clear();
+	mEmbeddedDataIndex.clear();
+	mTabLayout.clear();
+	return lcResult<void>();
+}
+
+// The candidate has finished loading and the window has detached its views.
+// Keep this project's layout and Qt connections, replacing only file contents.
+void Project::ReplaceContents(Project& Candidate)
+{
+	Q_ASSERT(!mClosed && !mIsPreview && !Candidate.mIsPreview && this != &Candidate);
+
+	ReleaseContents();
+	mFileRevision++;
+
+	mClipboardIdentity = Candidate.mClipboardIdentity;
+	mModified = Candidate.mModified;
+	mFileName = std::move(Candidate.mFileName);
+	mFileHash = std::move(Candidate.mFileHash);
+	mFileExists = Candidate.mFileExists;
+	mFileReadable = Candidate.mFileReadable;
+	mFileReadAttempts = 0;
+	mDocumentBlocks = std::move(Candidate.mDocumentBlocks);
+	mEmbeddedData = std::move(Candidate.mEmbeddedData);
+	mEmbeddedDataIndex = std::move(Candidate.mEmbeddedDataIndex);
+	mModels = std::move(Candidate.mModels);
+	mActiveModel = Candidate.mActiveModel;
+	Candidate.mActiveModel = nullptr;
+
+	for (const std::unique_ptr<lcModel>& Model : mModels)
+		Model->SetProject(this, false);
+
+	lcGetPiecesLibrary()->TransferProjectPieceData(&Candidate, this);
+}
+
+void Project::ClearModels()
+{
+	mActiveModel = nullptr;
+	mModels.clear();
 }
 
 lcPieceData* Project::FindPieceData(const std::string& Name) const
@@ -167,6 +227,14 @@ lcModel* Project::GetModel(const QString& FileName) const
 	return nullptr;
 }
 
+bool Project::HasActiveBatchEdit() const
+{
+	return std::any_of(mModels.begin(), mModels.end(), [](const std::unique_ptr<lcModel>& Model)
+	{
+		return Model->IsBatchEditActive();
+	});
+}
+
 bool Project::IsModified() const
 {
 	if (mModified)
@@ -214,12 +282,12 @@ QString Project::GetImageFileName(bool AllowCurrentFolder) const
 
 void Project::SetActiveModel(lcModel* ActiveModel, bool UpdateInterface)
 {
-	if (!ActiveModel)
+	if (mClosed || !ActiveModel || ActiveModel->GetProject() != this)
 		return;
 
 	mActiveModel = ActiveModel;
 
-	if (!mIsPreview && gMainWindow && UpdateInterface)
+	if (!mIsPreview && this == lcGetActiveProject() && gMainWindow && UpdateInterface)
 	{
 		gMainWindow->SetCurrentModelTab(mActiveModel, true);
 
@@ -253,9 +321,9 @@ void Project::SetActiveModel(const QString& FileName, bool UpdateInterface)
 	}
 }
 
-QString Project::GetNewModelName(QWidget* ParentWidget, const QString& DialogTitle, const QString& CurrentName, const QStringList& ExistingModels) const
+QString Project::GetNewModelName(QWidget* ParentWidget, const QString& DialogTitle, const QString& SuggestedName, const QString& CurrentName, const QStringList& ExistingModels) const
 {
-	QString Name = CurrentName;
+	QString Name = SuggestedName.isEmpty() ? CurrentName : SuggestedName;
 
 	if (Name.isEmpty())
 	{
@@ -288,50 +356,162 @@ QString Project::GetNewModelName(QWidget* ParentWidget, const QString& DialogTit
 		if (!Ok)
 			return QString();
 
-		if (Name.isEmpty())
-		{
-			QMessageBox::information(ParentWidget, DialogTitle, tr("The submodel name cannot be empty."));
-			continue;
-		}
+		const lcResult<QString> Result = ValidateModelName(Name, CurrentName, ExistingModels);
 
-		bool ExtensionValid = false;
+		if (Result)
+			return Result.value();
 
-		if (Name.length() < 5)
-			ExtensionValid = false;
-		else
-		{
-			QString Extension = Name.right(4);
-			if (Extension.compare(".dat", Qt::CaseInsensitive) == 0 || Extension.compare(".ldr", Qt::CaseInsensitive) == 0 || Extension.compare(".mpd", Qt::CaseInsensitive) == 0)
-				ExtensionValid = true;
-		}
-
-		if (!ExtensionValid)
-			Name += ".ldr";
-
-		if (ExistingModels.contains(Name, Qt::CaseInsensitive) && Name != CurrentName)
-		{
-			QMessageBox::information(ParentWidget, DialogTitle, tr("A submodel named '%1' already exists. Please enter a unique name.").arg(Name));
-			continue;
-		}
-
-		if (!CurrentName.isEmpty())
-		{
-			const std::string PieceName = lcPiecesLibrary::NormalizePieceDataName(Name.toLatin1().constData());
-			lcPieceData* ExistingPiece = FindPieceData(PieceName);
-			lcModel* CurrentModel = GetModel(CurrentName);
-
-			if (ExistingPiece && (!CurrentModel || ExistingPiece != CurrentModel->GetPieceData()) &&
-				(!ExistingPiece->IsModel() || ExistingModels.contains(Name, Qt::CaseInsensitive)))
-			{
-				QMessageBox::information(ParentWidget, DialogTitle, tr("A piece named '%1' already exists in this model. Please enter a unique name.").arg(Name));
-				continue;
-			}
-		}
-
-		break;
+		QMessageBox::information(ParentWidget, DialogTitle, Result.error());
 	}
+}
+
+lcResult<QString> Project::ValidateModelName(QString Name, const QString& CurrentName, const QStringList& ExistingModels) const
+{
+	if (Name.isEmpty())
+		return lcUnexpected(tr("The submodel name cannot be empty."));
+
+	const QString Extension = Name.right(4).toLower();
+
+	if (Name.length() < 5 || (Extension != ".dat" && Extension != ".ldr" && Extension != ".mpd"))
+		Name += ".ldr";
+
+	if (ExistingModels.contains(Name, Qt::CaseInsensitive) && Name != CurrentName)
+		return lcUnexpected(tr("A submodel named '%1' already exists. Please enter a unique name.").arg(Name));
+
+	if (Name == CurrentName)
+		return Name;
+
+	if (Name.size() >= LC_PIECE_NAME_LEN)
+		return lcUnexpected(tr("The submodel name is too long."));
+
+	const lcPieceData* Existing = FindPieceData(lcPiecesLibrary::NormalizePieceDataName(Name.toLatin1().constData()));
+
+	if (Existing && Existing->IsModel())
+	{
+		// The dialog can reuse the name of a model being removed or renamed.
+		const lcModel* Model = Existing->GetModel();
+
+		if (Model != GetModel(CurrentName) && ExistingModels.contains(Model->GetFileName(), Qt::CaseInsensitive))
+			return lcUnexpected(tr("A submodel named '%1' already exists. Please enter a unique name.").arg(Name));
+	}
+	else if (Existing && (Existing->IsProject() || !CurrentName.isEmpty()))
+		return lcUnexpected(tr("A piece named '%1' already exists in this model. Please enter a unique name.").arg(Name));
 
 	return Name;
+}
+
+lcResult<void> Project::ValidateModelReferences(const std::map<std::string, const lcModel*>& Changes) const
+{
+	for (const auto& [Name, Model] : Changes)
+		if (Model && Model->ReferencesModel(Model, Changes))
+			return lcUnexpected(tr("The change to '%1' would create a circular reference.").arg(QString::fromLatin1(Name.c_str())));
+
+	return lcResult<void>();
+}
+
+lcResult<std::unique_ptr<lcModel>> Project::CreateModel(const QString& Name, const lcModel* DuplicateSource)
+{
+	std::unique_ptr<lcModel> Model = std::make_unique<lcModel>(DuplicateSource ? DuplicateSource->GetFileName() : Name, this, false);
+
+	if (DuplicateSource)
+	{
+		QBuffer Buffer;
+		Buffer.setData(SerializeModelText(DuplicateSource, false, 0, lcModelSaveMode::Document));
+		Buffer.open(QIODevice::ReadOnly);
+
+		const lcResult<void> Loaded = Model->LoadLDraw(Buffer, this);
+
+		if (!Loaded)
+			return lcUnexpected(Loaded.error());
+
+		Model->RestoreAssetSourceState(DuplicateSource->GetAssetSourceState());
+	}
+
+	Model->SetFileName(Name);
+	Model->CreatePieceData(this);
+	Model->SetSaved();
+	mModified = true;
+	return Model;
+}
+
+lcResult<lcModel*> Project::AddModel(const QString& Name, const lcModel* DuplicateSource)
+{
+	if (DuplicateSource && DuplicateSource->GetProject() != this)
+		return lcUnexpected(tr("The model does not belong to this project."));
+
+	QStringList Names;
+
+	for (const std::unique_ptr<lcModel>& Model : mModels)
+		Names.append(Model->GetFileName());
+
+	const lcResult<QString> Validated = ValidateModelName(Name, QString(), Names);
+
+	if (!Validated)
+		return lcUnexpected(Validated.error());
+
+	if (DuplicateSource)
+	{
+		const std::string Key = lcPiecesLibrary::NormalizePieceDataName(Validated.value().toLatin1().constData());
+		const lcResult<void> Result = ValidateModelReferences({ { Key, DuplicateSource } });
+
+		if (!Result)
+			return lcUnexpected(Result.error());
+	}
+
+	lcResult<std::unique_ptr<lcModel>> Created = CreateModel(Validated.value(), DuplicateSource);
+
+	if (!Created)
+		return lcUnexpected(Created.error());
+
+	mModels.emplace_back(std::move(Created.value()));
+
+	if (gMainWindow && this == lcGetActiveProject())
+	{
+		gMainWindow->UpdateTitle();
+		gMainWindow->UpdateModels();
+	}
+
+	return mModels.back().get();
+}
+
+void Project::PrepareModelRemoval(const lcModel* Model)
+{
+	// Trim editing paths while the model and its cameras are still valid.
+	lcView::RemoveEditingPathsFor(nullptr, Model);
+
+	// Switching tabs redraws all open views, including inactive ones.
+	if (gMainWindow && this == lcGetActiveProject())
+		gMainWindow->RemoveModelTab(Model);
+
+	// A later model can reuse this address but must not inherit its saved MPD blocks.
+	mDocumentBlocks.erase(std::remove_if(mDocumentBlocks.begin(), mDocumentBlocks.end(), [Model](const DocumentBlock& Block)
+	{
+		return Block.Model == Model;
+	}), mDocumentBlocks.end());
+}
+
+lcResult<void> Project::RemoveModel(lcModel& Model)
+{
+	const auto It = std::find_if(mModels.begin(), mModels.end(), [&Model](const std::unique_ptr<lcModel>& Entry)
+	{
+		return Entry.get() == &Model;
+	});
+
+	if (It == mModels.end())
+		return lcUnexpected(tr("The model does not belong to this project."));
+
+	if (mModels.size() == 1)
+		return lcUnexpected(tr("The model cannot be empty."));
+
+	PrepareModelRemoval(&Model);
+
+	if (mActiveModel == &Model)
+		mActiveModel = nullptr;
+
+	mModels.erase(It);
+	mModified = true;
+	UpdateModelList(mActiveModel ? mActiveModel : GetMainModel());
+	return lcResult<void>();
 }
 
 lcModel* Project::CreateNewModel(bool ShowModel)
@@ -341,16 +521,13 @@ lcModel* Project::CreateNewModel(bool ShowModel)
 	for (const std::unique_ptr<lcModel> &Model : mModels)
 		ModelNames.append(Model->GetProperties().mFileName);
 
-	QString Name = GetNewModelName(gMainWindow, tr("New Submodel"), QString(), ModelNames);
+	QString Name = GetNewModelName(gMainWindow, tr("New Submodel"), QString(), QString(), ModelNames);
 
 	if (Name.isEmpty())
 		return nullptr;
 
-	mModified = true;
-	lcModel* Model = new lcModel(Name, this, false);
-	Model->CreatePieceData(this);
-	Model->SetSaved();
-	mModels.emplace_back(Model);
+	mModels.emplace_back(std::move(CreateModel(Name, nullptr).value()));
+	lcModel* Model = mModels.back().get();
 
 	if (ShowModel)
 	{
@@ -370,6 +547,68 @@ lcModel* Project::CreateNewModel(bool ShowModel)
 	return Model;
 }
 
+lcResult<void> Project::RenameModel(lcModel& Model, const QString& Name)
+{
+	if (Model.GetProject() != this || !Model.GetPieceData())
+		return lcUnexpected(tr("The model does not belong to this project."));
+
+	if (Name == Model.GetFileName())
+		return lcResult<void>();
+
+	QStringList Names;
+
+	for (const std::unique_ptr<lcModel>& Other : mModels)
+		Names.append(Other->GetFileName());
+
+	const lcResult<QString> Validated = ValidateModelName(Name, Model.GetFileName(), Names);
+
+	if (!Validated)
+		return lcUnexpected(Validated.error());
+
+	if (Validated.value() == Model.GetFileName())
+		return lcResult<void>();
+
+	const std::string Key = lcPiecesLibrary::NormalizePieceDataName(Validated.value().toLatin1().constData());
+	const lcResult<void> References = ValidateModelReferences({ { Key, &Model } });
+
+	if (!References)
+		return References;
+
+	const lcResult<void> Result = RenameModels({ { Model.GetPieceData(), Model.GetFileName(), Validated.value() } }, {});
+
+	if (Result && this == lcGetActiveProject() && gMainWindow)
+	{
+		gMainWindow->UpdateTitle();
+		gMainWindow->UpdateModels();
+		gMainWindow->GetPreviewWidget()->RefreshDescription();
+		gMainWindow->UpdateTimeline(true, false);
+		gMainWindow->UpdateSelectedObjects(false);
+	}
+
+	return Result;
+}
+
+lcResult<void> Project::RenameModels(const std::vector<lcModelPieceRename>& Renames, const std::set<lcPieceData*>& Removed)
+{
+	if (Renames.empty())
+		return lcResult<void>();
+
+	if (const lcModelPieceRename* Failed = lcGetPiecesLibrary()->RenameModelPieceDataBatch(this, Renames, Removed))
+		return lcUnexpected(tr("Cannot rename the model to '%1'.").arg(Failed->NewName));
+
+	for (const lcModelPieceRename& Rename : Renames)
+		Rename.PieceData->GetModel()->SetFileName(Rename.NewName);
+
+	mModified = true;
+
+	// Apply original-to-final names together so a later rename cannot rewrite
+	// an earlier rename's history snapshots a second time.
+	for (const std::unique_ptr<lcModel>& Model : mModels)
+		Model->RenamePieces(Renames);
+
+	return lcResult<void>();
+}
+
 void Project::ShowModelListDialog()
 {
 	lcModelListDialog Dialog(gMainWindow, mModels);
@@ -382,6 +621,11 @@ void Project::ShowModelListDialog()
 	std::vector<std::pair<lcPieceData*, lcPieceData*>> Replacements;
 	std::vector<lcModel*> ChangedModels;
 	std::vector<lcModelPieceRename> Renames;
+	std::set<lcPieceData*> Removed;
+
+	for (const std::unique_ptr<lcModel>& Model : mModels)
+		Removed.insert(Model->GetPieceData());
+
 	std::set<std::string> FinalNames;
 	int ModelIndex = Dialog.GetActiveModelIndex();
 
@@ -411,54 +655,56 @@ void Project::ShowModelListDialog()
 			return;
 		}
 
-		if (!Entry.ExistingModel || Entry.ExistingModel->GetFileName() == Entry.Name)
+		if (!Entry.ExistingModel)
 			continue;
 
-		lcPieceData* Occupant = FindPieceData(Name);
+		lcPieceData* PieceData = Entry.ExistingModel->GetPieceData();
+		Removed.erase(PieceData);
 
-		if (!Occupant || Occupant == Entry.ExistingModel->GetPieceData())
-			continue;
-
-		const bool Vacated = std::any_of(mModels.begin(), mModels.end(), [&Results, Occupant, &Name](const std::unique_ptr<lcModel>& OldModel)
-		{
-			if (OldModel->GetPieceData() != Occupant)
-				return false;
-
-			const std::vector<lcModelListDialogEntry>::const_iterator Result = std::find_if(Results.begin(), Results.end(), [OldModel = OldModel.get()](const lcModelListDialogEntry& CheckEntry)
-			{
-				return CheckEntry.ExistingModel == OldModel;
-			});
-
-			return Result == Results.end() || lcPiecesLibrary::NormalizePieceDataName(Result->Name.toLatin1().constData()) != Name;
-		});
-
-		if (!Vacated)
-		{
-			QMessageBox::information(gMainWindow, tr("Submodels"), tr("A piece named '%1' already exists in this model.").arg(Entry.Name));
-			return;
-		}
+		if (Entry.ExistingModel->GetFileName() != Entry.Name)
+			Renames.push_back({ PieceData, Entry.ExistingModel->GetFileName(), Entry.Name });
 	}
 
-	// Free names being renamed or deleted before applying the new names.
+	std::map<std::string, const lcModel*> Changes;
+
+	for (const lcPieceData* Data : Removed)
+		Changes.emplace(lcPiecesLibrary::NormalizePieceDataName(Data->mFileName), nullptr);
+
+	for (const lcModelListDialogEntry& Entry : Results)
+	{
+		const std::string Name = lcPiecesLibrary::NormalizePieceDataName(Entry.Name.toLatin1().constData());
+		const lcPieceData* Data = FindPieceData(Name);
+
+		// References to retained models follow their identities through name swaps.
+		if (!Data || !Data->IsModel() || Changes.count(Name))
+			Changes[Name] = Entry.ExistingModel ? Entry.ExistingModel : Entry.DuplicateSource;
+	}
+
+	const lcResult<void> References = ValidateModelReferences(Changes);
+
+	if (!References)
+	{
+		QMessageBox::information(gMainWindow, tr("Submodels"), References.error());
+		return;
+	}
+
+	// Reserve all destinations before detaching deleted models or changing views.
+	const lcResult<void> RenameResult = RenameModels(Renames, Removed);
+
+	if (!RenameResult)
+	{
+		QMessageBox::information(gMainWindow, tr("Submodels"), RenameResult.error());
+		return;
+	}
+
 	for (const std::unique_ptr<lcModel>& OldModel : mModels)
 	{
 		const lcModel* Model = OldModel.get();
-		const std::vector<lcModelListDialogEntry>::const_iterator Kept = std::find_if(Results.begin(), Results.end(), [Model](const lcModelListDialogEntry& Entry)
-		{
-			return Entry.ExistingModel == Model;
-		});
 
-		if (Kept != Results.end())
-		{
-			if (Kept->Name != Model->GetFileName())
-				UnregisterPieceData(Model->GetPieceData());
-
+		if (!Removed.count(Model->GetPieceData()))
 			continue;
-		}
 
-		// Views in inactive tabs can still be editing through this model. Trim
-		// those paths while its piece data and camera context are still valid.
-		lcView::RemoveEditingPathsFor(nullptr, Model);
+		PrepareModelRemoval(Model);
 
 		const std::string OldName = lcPiecesLibrary::NormalizePieceDataName(Model->GetFileName().toLatin1().constData());
 
@@ -483,80 +729,32 @@ void Project::ShowModelListDialog()
 		}
 	}
 
-	// Rename surviving models before loading any duplicates from them.
 	for (const lcModelListDialogEntry& Entry : Results)
 	{
-		lcModel* Model = Entry.ExistingModel;
-
-		if (!Model || Model->GetFileName() == Entry.Name)
-			continue;
-
-		const QString OldName = Model->GetFileName();
-
-		if (!lcGetPiecesLibrary()->RenameModelPieceData(Model->GetPieceData(), Entry.Name.toLatin1().constData()))
+		if (Entry.ExistingModel)
 		{
-			QMessageBox::information(gMainWindow, tr("Submodels"), tr("A piece named '%1' already exists in this model.").arg(Entry.Name));
-			return;
+			// Model order is part of the document. The first entry is the main model.
+			if (NewModels.size() >= mModels.size() || mModels[NewModels.size()].get() != Entry.ExistingModel)
+				mModified = true;
+
+			NewModels.emplace_back(Entry.ExistingModel);
 		}
-
-		Model->SetFileName(Entry.Name);
-		Renames.push_back({ Model->GetPieceData(), OldName, Entry.Name });
-
-		mModified = true;
-	}
-
-	// Apply original-to-final names together so a later rename cannot rewrite
-	// an earlier rename's history snapshots a second time.
-	for (const std::unique_ptr<lcModel>& Model : mModels)
-		Model->RenamePieces(Renames);
-
-	for (const lcModelListDialogEntry& Entry : Results)
-	{
-		lcModel* Model = Entry.ExistingModel;
-
-		if (!Model)
+		else
 		{
-			const lcModel* Source = Entry.DuplicateSource;
+			lcResult<std::unique_ptr<lcModel>> Created = CreateModel(Entry.Name, Entry.DuplicateSource);
 
-			if (!Source)
+			if (!Created)
 			{
-				Model = new lcModel(Entry.Name, this, false);
-			}
-			else
-			{
-				Model = new lcModel(Source->GetProperties().mFileName, this, false);
+				QMessageBox::warning(gMainWindow, tr("Submodels"), Created.error());
 
-				QByteArray File;
+				if (ModelIndex > static_cast<int>(NewModels.size()))
+					ModelIndex--;
 
-				QTextStream SaveStream(&File);
-				Source->SaveLDraw(SaveStream, false, 0, lcModelSaveMode::Document);
-				SaveStream.flush();
-
-				QBuffer Buffer(&File);
-				Buffer.open(QIODevice::ReadOnly);
-
-				const lcResult<void> Loaded = Model->LoadLDraw(Buffer, this);
-
-				if (!Loaded)
-				{
-					delete Model;
-					QMessageBox::warning(gMainWindow, tr("Submodels"), Loaded.error());
-					continue;
-				}
-
-				Model->RestoreAssetSourceState(Source->GetAssetSourceState());
-				Model->SetFileName(Entry.Name);
+				continue;
 			}
 
-			Model->CreatePieceData(this);
-			Model->SetSaved();
+			NewModels.emplace_back(std::move(Created.value()));
 		}
-
-		// Model order is part of the document. The first entry is the main model.
-		if (NewModels.size() >= mModels.size() || mModels[NewModels.size()].get() != Model)
-			mModified = true;
-
-		NewModels.emplace_back(Model);
 	}
 
 	for (const std::pair<lcPieceData*, lcPieceData*>& Replacement : Replacements)
@@ -578,35 +776,36 @@ void Project::ShowModelListDialog()
 		if (std::find(NewModels.begin(), NewModels.end(), Model) != NewModels.end())
 			Model.release();
 		else
-		{
-			// Drop all layout entries before another model can reuse this address.
-			mDocumentBlocks.erase(std::remove_if(mDocumentBlocks.begin(), mDocumentBlocks.end(), [&Model](const DocumentBlock& Block)
-			{
-				return Block.Model == Model.get();
-			}), mDocumentBlocks.end());
-
 			mModified = true;
-		}
 	}
 
+	mActiveModel = nullptr;
 	mModels = std::move(NewModels);
 
-	// Removing or replacing a model can change the bounds of its existing placements.
-	std::vector<lcModel*> UpdatedModels;
-	UpdatedModels.reserve(mModels.size());
-	for (const std::unique_ptr<lcModel>& Model : mModels)
-		Model->UpdatePieceData(UpdatedModels);
-
-	gMainWindow->UpdateTitle();
-
-	SetActiveModel(ModelIndex, true);
-	gMainWindow->UpdateModels();
+	UpdateModelList(ModelIndex < static_cast<int>(mModels.size()) ? mModels[ModelIndex].get() : GetMainModel());
 
 	if (!Renames.empty())
 		gMainWindow->GetPreviewWidget()->RefreshDescription();
 
 	for (lcModel* Model : ChangedModels)
 		Model->UpdateReferencedModels();
+}
+
+void Project::UpdateModelList(lcModel* ActiveModel)
+{
+	// Removing or replacing a model can change the bounds of its existing placements.
+	std::vector<lcModel*> UpdatedModels;
+	UpdatedModels.reserve(mModels.size());
+	for (const std::unique_ptr<lcModel>& Model : mModels)
+		Model->UpdatePieceData(UpdatedModels);
+
+	SetActiveModel(ActiveModel, true);
+
+	if (gMainWindow && this == lcGetActiveProject())
+	{
+		gMainWindow->UpdateTitle();
+		gMainWindow->UpdateModels();
+	}
 }
 
 std::vector<const Project*> Project::GetDependencies() const
@@ -671,38 +870,50 @@ bool Project::HasFileChangedOnDisk() const
 	return State.Hash != mFileHash || State.Exists != mFileExists || State.Readable != mFileReadable;
 }
 
-bool Project::CheckForFileChanges(const QString& Path)
+void Project::CheckForFileChanges()
 {
-	if (mIsPreview || this != lcGetActiveProject() || Path.isEmpty() || Path != mFileName)
-		return false;
+	if (!gMainWindow || this != lcGetActiveProject() || mFileName.isEmpty())
+		return;
+
+	if (mCheckingFileChanges)
+	{
+		mFileCheckTimer.start();
+		return;
+	}
 
 	UpdateFileWatcher();
-	const FileState State = ReadFileState(Path);
+	const FileState State = ReadFileState(mFileName);
 
 	if (State.Exists && !State.Readable && ++mFileReadAttempts < 3)
 	{
 		mFileCheckTimer.start();
-		return false;
+		return;
 	}
 
 	mFileReadAttempts = 0;
 
 	if (State.Hash == mFileHash && State.Exists == mFileExists && State.Readable == mFileReadable)
-		return false;
+		return;
 
-	// Remember the observed contents so duplicate events do not prompt again.
+	// A modal dialog can switch projects, reload this one or trigger another check.
+	const std::shared_ptr<Project> Target = gApplication->GetProject();
+	const QScopedValueRollback<bool> Checking(mCheckingFileChanges, true);
+	const quint64 Revision = mFileRevision;
+
+	if (!gMainWindow->ProjectFileChanged(Target) || !IsActiveRevision(Revision))
+		return;
+
 	mFileHash = State.Hash;
 	mFileExists = State.Exists;
 	mFileReadable = State.Readable;
-	return true;
 }
 
 void Project::UpdateFileWatcher()
 {
 	QStringList Files;
 	QStringList Directories;
-	const bool Active = !mIsPreview && this == lcGetActiveProject() && !mFileName.isEmpty();
-	const bool WasWatching = !mFileWatcher.files().isEmpty() || !mFileWatcher.directories().isEmpty();
+	const bool Active = !mClosed && !mIsPreview && this == lcGetActiveProject() && !mFileName.isEmpty();
+	const bool WasWatching = IsWatchingFile();
 
 	if (Active)
 	{
@@ -989,7 +1200,6 @@ lcResult<void> Project::LoadLDrawDocument(const QByteArray& FileData, const Proj
 	return lcResult<void>();
 }
 
-
 QByteArray Project::SerializeModelText(const lcModel* Model, bool SelectedOnly, lcStep LastStep, lcModelSaveMode SaveMode)
 {
 	QByteArray Bytes;
@@ -1109,6 +1319,9 @@ bool Project::SameEmbeddedData(const lcEmbeddedData& First, const lcEmbeddedData
 
 lcResult<void> Project::Load(const QString& FileName)
 {
+	if (mClosed)
+		return lcUnexpected(tr("The project is closed."));
+
 	QFile File(FileName);
 
 	if (!File.open(QIODevice::ReadOnly))
@@ -1125,7 +1338,8 @@ lcResult<void> Project::Load(const QString& FileName)
 	if (Extension == QLatin1String("lcd") || Extension == QLatin1String("leocad") || FileData.startsWith("LeoCAD "))
 		return lcUnexpected(tr("Error loading file '%1':\nThe legacy LeoCAD format is no longer supported. Open this file in an older version of LeoCAD and save it in LDraw format (.ldr or .mpd).").arg(FileName));
 
-	mModels.clear();
+	mFileRevision++;
+	ClearModels();
 	mDocumentBlocks.clear();
 	mEmbeddedData.clear();
 	mEmbeddedDataIndex.clear();
@@ -1145,6 +1359,8 @@ lcResult<void> Project::Load(const QString& FileName)
 
 	if (mModels.empty())
 		return lcUnexpected(tr("Error loading file '%1':\nFile format is not recognized.").arg(FileName));
+
+	mActiveModel = GetMainModel();
 
 	if (mModels.size() == 1)
 	{
@@ -1201,6 +1417,14 @@ lcResult<void> Project::Load(const QString& FileName)
 
 lcResult<void> Project::Save(const QString& FileName)
 {
+	if (HasActiveBatchEdit())
+		return lcUnexpected(tr("The project has an active edit group."));
+
+	if (mClosed)
+		return lcUnexpected(tr("The project is closed."));
+
+	const bool Displayed = this == lcGetActiveProject();
+
 	const QFileInfo Destination(FileName);
 	const QString DestinationPath = Destination.canonicalFilePath();
 
@@ -1218,7 +1442,7 @@ lcResult<void> Project::Save(const QString& FileName)
 	if (mModels.size() == 1)
 	{
 		const lcModel* Model = mModels.front().get();
-		Implicit = (mDocumentBlocks.empty() && mEmbeddedData.empty()) ||
+		Implicit = (mDocumentBlocks.empty() && mEmbeddedData.empty() && !Model->HasExplicitFileName()) ||
 			std::any_of(mDocumentBlocks.begin(), mDocumentBlocks.end(), [Model](const DocumentBlock& Block)
 			{
 				return Block.Model == Model && !Block.ExplicitModel && Block.OriginalName == Model->GetFileName();
@@ -1306,6 +1530,7 @@ lcResult<void> Project::Save(const QString& FileName)
 		mFileReadAttempts = 0;
 	}
 
+	mFileRevision++;
 	SetFileName(FileName);
 
 	if (DirectoryChanged)
@@ -1348,11 +1573,15 @@ lcResult<void> Project::Save(const QString& FileName)
 				ChangedPieces.push_back(Model->GetPieceData());
 			}
 
-			Library->GetThumbnailManager()->RefreshPieces(ChangedPieces);
-			lcView::UpdateProjectViews(this);
+			if (Displayed && gMainWindow)
+			{
+				gMainWindow->ScheduleAssetUpdate();
+				Library->GetThumbnailManager()->RefreshPieces(ChangedPieces);
+				lcView::UpdateProjectViews(this);
 
-			if (!mIsPreview && gMainWindow && gMainWindow->GetPreviewWidget())
-				gMainWindow->GetPreviewWidget()->RefreshAfterAssetChange(ChangedPieces);
+				if (gMainWindow->GetPreviewWidget())
+					gMainWindow->GetPreviewWidget()->RefreshAfterAssetChange(ChangedPieces);
+			}
 		}
 
 	}
@@ -1434,7 +1663,9 @@ bool Project::Save(QTextStream& Stream) const
 		if (WrittenModels.find(Model.get()) != WrittenModels.end())
 			continue;
 
-		Append(SerializeStoredModel(Model.get(), Model->GetFileName(), OriginalFor(Model.get()), MPD || !mDocumentBlocks.empty(), false, 0, lcModelSaveMode::Document));
+		// Without a FILE header, reloading replaces an assigned model name with the disk filename.
+		const bool NeedsHeader = MPD || !mDocumentBlocks.empty() || Model->HasExplicitFileName();
+		Append(SerializeStoredModel(Model.get(), Model->GetFileName(), OriginalFor(Model.get()), NeedsHeader, false, 0, lcModelSaveMode::Document));
 	}
 
 	for (const std::shared_ptr<const lcEmbeddedData>& Data : mEmbeddedData)
@@ -1752,7 +1983,7 @@ lcResult<void> Project::MergeInternal(const std::vector<Project*>& Sources, cons
 				Model->SetFileName(Planned.FinalName);
 			}
 
-			Model->SetProject(this);
+			Model->SetProject(this, true);
 			ImportedModels.push_back(Model.get());
 			mModels.emplace_back(std::move(Model));
 		}
@@ -1762,7 +1993,7 @@ lcResult<void> Project::MergeInternal(const std::vector<Project*>& Sources, cons
 			Model->RenamePieces(Renames);
 
 		Library->TransferProjectPieceData(Source, this);
-		Source->mModels.clear();
+		Source->ClearModels();
 
 		for (const std::shared_ptr<const lcEmbeddedData>& Data : Source->mEmbeddedData)
 			if (!ReusedData.count(Data.get()))
@@ -1775,7 +2006,6 @@ lcResult<void> Project::MergeInternal(const std::vector<Project*>& Sources, cons
 		Source->mEmbeddedData.clear();
 		Source->mEmbeddedDataIndex.clear();
 		Source->mDocumentBlocks.clear();
-
 	}
 
 	if (!Sources.empty())
@@ -1812,11 +2042,13 @@ bool Project::ImportLDD(const QString& FileName)
 
 	NewModel->SetSaved();
 
-	mModels.clear();
+	mFileRevision++;
+	ClearModels();
 	mDocumentBlocks.clear();
 	mEmbeddedData.clear();
 	mEmbeddedDataIndex.clear();
 	mModels.emplace_back(std::move(NewModel));
+	mActiveModel = GetMainModel();
 
 	lcModel* Model = mModels.front().get();
 	Model->CreatePieceData(this);
@@ -1845,11 +2077,13 @@ bool Project::ImportInventory(const std::vector<lcSetInventoryItem>& SetInventor
 	NewModel->SetSaved();
 	NewModel->SetDescription(Description);
 
-	mModels.clear();
+	mFileRevision++;
+	ClearModels();
 	mDocumentBlocks.clear();
 	mEmbeddedData.clear();
 	mEmbeddedDataIndex.clear();
 	mModels.emplace_back(std::move(NewModel));
+	mActiveModel = GetMainModel();
 
 	lcModel* Model = mModels.front().get();
 	Model->CreatePieceData(this);
@@ -2087,7 +2321,7 @@ lcResult<QByteArray> Project::SerializeModel(const lcModel* Root, bool SelectedO
 lcResult<lcModel*> Project::ImportClipboard(const lcClipboardData& Clipboard, const lcModel& Destination)
 {
 	Project Source(mIsPreview);
-	Source.mModels.clear();
+	Source.ClearModels();
 	lcGetPiecesLibrary()->ReleaseProjectPieceData(&Source);
 	Source.SetDeferModelMeshRequests(true);
 	Source.mFileName = mFileName;

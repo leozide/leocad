@@ -447,7 +447,7 @@ void lcView::ShowTrainTrackPopup()
 
 	if (PieceData)
 	{
-		Piece = ActiveModel->AddPiece(PieceData, mTrackToolSection);
+		Piece = ActiveModel->AddPieceAction(PieceData, mTrackToolSection);
 
 		if (Piece)
 			ActiveModel->UpdateTrainTrackConnections(Piece, false);
@@ -2556,15 +2556,17 @@ void lcView::StartOrbitTracking()
 
 void lcView::StartPanGesture()
 {
-	lcModel* ActiveModel = GetActiveModel();
+	if (mGestureTool != lcTool::Count || !GetActiveModel()->BeginMouseTool(lcTool::Pan, this))
+		return;
 
+	mGestureTool = lcTool::Pan;
 	StartPan(mWidth / 2, mHeight / 2);
-	ActiveModel->BeginMouseTool(lcTool::Pan, this);
 }
 
 void lcView::UpdatePanGesture(int dx, int dy)
 {
-	UpdatePan(mPanX + dx, mPanY + dy);
+	if (mGestureTool == lcTool::Pan)
+		UpdatePan(mPanX + dx, mPanY + dy);
 }
 
 void lcView::StartPan(int x, int y)
@@ -2618,23 +2620,31 @@ void lcView::UpdatePan(int x, int y)
 
 void lcView::EndPanGesture(bool Accept)
 {
-	lcModel* ActiveModel = GetActiveModel();
+	if (mGestureTool != lcTool::Pan)
+		return;
 
-	ActiveModel->EndMouseTool(lcTool::Pan, this, Accept);
+	mGestureTool = lcTool::Count;
+	GetActiveModel()->EndMouseTool(lcTool::Pan, this, Accept);
 }
 
 void lcView::StartRollGesture()
 {
-	GetActiveModel()->BeginMouseTool(lcTool::Roll, this);
+	if (mGestureTool == lcTool::Count && GetActiveModel()->BeginMouseTool(lcTool::Roll, this))
+		mGestureTool = lcTool::Roll;
 }
 
 void lcView::UpdateRollGesture(float Angle)
 {
-	GetActiveModel()->UpdateRollTool(mCamera, Angle * LC_DTOR);
+	if (IsRollGestureActive())
+		GetActiveModel()->UpdateRollTool(mCamera, Angle * LC_DTOR);
 }
 
 void lcView::EndRollGesture(bool Accept)
 {
+	if (!IsRollGestureActive())
+		return;
+
+	mGestureTool = lcTool::Count;
 	GetActiveModel()->EndMouseTool(lcTool::Roll, this, Accept);
 }
 
@@ -2651,7 +2661,6 @@ lcVector3 lcView::GetTrackballPoint(int x, int y) const
 void lcView::StartTracking(lcTrackButton TrackButton)
 {
 	mPlacementSolver.Reset();
-	mTrackButton = TrackButton;
 	mTrackUpdated = false;
 	mMouseDownX = mMouseX;
 	mMouseDownY = mMouseY;
@@ -2674,10 +2683,14 @@ void lcView::StartTracking(lcTrackButton TrackButton)
 
 		case lcTool::Move:
 		case lcTool::Rotate:
+			if (ActiveModel->IsBatchEditActive())
+				return;
+
 			if (mTrackTool == lcTrackTool::MoveXYZ && mMouseDownPiece && mMouseDownPiece->mPieceData->GetTrainTrackInfo() && !mMouseDownPiece->IsFocused(LC_PIECE_SECTION_POSITION))
 				ActiveModel->FocusOrDeselectObjectAction(mMouseDownPiece, LC_PIECE_SECTION_POSITION, lcSelectionMode::Single);
 
-			ActiveModel->BeginMouseTool(Tool, this);
+			if (!ActiveModel->BeginMouseTool(Tool, this))
+				return;
 
 			if (mTrackTool == lcTrackTool::MoveXYZ && mMouseDownPiece && TrackButton == lcTrackButton::Left &&
 				!gMainWindow->GetSeparateTransform() && !mMouseDownPiece->mPieceData->GetTrainTrackInfo())
@@ -2729,7 +2742,7 @@ void lcView::StartTracking(lcTrackButton TrackButton)
 					mMouseDownPiece->mPieceData,
 					gMainWindow->mColorIndex,
 					false,
-					mTrackButton == lcTrackButton::Left && !gMainWindow->GetSeparateTransform(),
+					TrackButton == lcTrackButton::Left && !gMainWindow->GetSeparateTransform(),
 					gMainWindow->GetRelativeTransform()
 				};
 
@@ -2781,15 +2794,15 @@ void lcView::StartTracking(lcTrackButton TrackButton)
 		case lcTool::ColorPicker:
 			break;
 
-	    case lcTool::Pan:
-		    StartPan(mMouseX, mMouseY);
-			ActiveModel->BeginMouseTool(Tool, this);
-		    break;
-
-	    case lcTool::Zoom:
+		case lcTool::Pan:
+		case lcTool::Zoom:
 		case lcTool::RotateView:
 		case lcTool::Roll:
-			ActiveModel->BeginMouseTool(Tool, this);
+			if (!ActiveModel->BeginMouseTool(Tool, this))
+				return;
+
+			if (Tool == lcTool::Pan)
+				StartPan(mMouseX, mMouseY);
 			break;
 
 		case lcTool::ZoomRegion:
@@ -2799,6 +2812,7 @@ void lcView::StartTracking(lcTrackButton TrackButton)
 			break;
 	}
 
+	mTrackButton = TrackButton;
 	UpdateCursor();
 }
 

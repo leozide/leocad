@@ -41,7 +41,7 @@ signals:
 protected slots:
 	void PartLoaded(lcPieceData* PieceData);
 	void PartLoadFailed(lcPieceData* PieceData);
-	void GeneratedMeshSettled(lcPieceData* PieceData);
+	void GeneratedMeshSettled();
 
 protected:
 	void RefreshRequiredPieces(lcPartThumbnail& Thumbnail);

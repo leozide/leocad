@@ -15,6 +15,7 @@ public:
 #endif
 
 enum class lcZipFileType;
+struct lcModelPieceRename;
 
 // Creates and indexes piece identities and manages their references and lifetime.
 // The library handles source resolution, loading and cancellation.
@@ -59,6 +60,9 @@ public:
 
 	// Renames the identity and its index key, rejecting collisions in the same scope.
 	bool RenameModelPieceData(lcPieceData* PieceData, const char* NewName);
+
+	// Returns the rejected input entry without changing the registry, or nullptr on success.
+	const lcModelPieceRename* RenameModelPieceDataBatch(Project* Owner, const std::vector<lcModelPieceRename>& Renames, const std::set<lcPieceData*>& Removed);
 
 	// Keeps an identity alive for another owner. Never starts loading.
 	void AddPieceDataReference(lcPieceData* PieceData);

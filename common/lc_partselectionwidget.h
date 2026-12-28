@@ -153,7 +153,7 @@ public:
 	void SetModelsCategory();
 	void SetFilesCategory();
 	void SetPaletteCategory(int SetIndex);
-	void SetCurrentModelCategory();
+	void SetCurrentModelCategory(bool ReuseEntries);
 	void SetCustomParts(const std::vector<std::pair<lcPieceData*, std::string>>& Parts, int ColorIndex);
 	void SetFilter(const QString& FilterString);
 	void RequestThumbnail(int PartIndex);

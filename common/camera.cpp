@@ -268,25 +268,16 @@ void lcCamera::CompareBoundingBox(lcVector3& Min, lcVector3& Max)
 
 void lcCamera::MoveSelected(lcStep Step, bool AddKey, const lcVector3& Distance)
 {
-	if (IsSimple())
-		AddKey = false;
-
 	const quint32 FocusSection = GetFocusSection();
 
 	if (FocusSection == LC_CAMERA_SECTION_POSITION || FocusSection == LC_CAMERA_SECTION_INVALID)
-	{
-		mPosition.ChangeKey(mPosition + Distance, Step, AddKey);
-	}
+		SetPosition(mPosition + Distance, Step, AddKey);
 
 	if (FocusSection == LC_CAMERA_SECTION_TARGET || FocusSection == LC_CAMERA_SECTION_INVALID)
-	{
-		mTargetPosition.ChangeKey(mTargetPosition + Distance, Step, AddKey);
-	}
+		SetTargetPosition(mTargetPosition + Distance, Step, AddKey);
 
 	if (FocusSection == LC_CAMERA_SECTION_UPVECTOR)
-	{
-		mUpVector.ChangeKey(lcNormalize(mUpVector + Distance), Step, AddKey);
-	}
+		SetUpVector(lcNormalize(mUpVector + Distance), Step, AddKey);
 }
 
 void lcCamera::MoveRelative(const lcVector3& Distance, lcStep Step, bool AddKey)
@@ -337,8 +328,24 @@ void lcCamera::Rotate(lcStep Step, bool AddKey, const lcMatrix33& RotationMatrix
 lcCameraParameters lcCamera::MakeParameters(const lcMatrix44& WorldView, float OrthoHeight) const
 {
 	const lcCameraProjection Projection = GetProjection();
-	const float FarPlane = Projection == lcCameraProjection::Orthographic ? m_zFar * 4 : m_zFar;
-	return lcCameraParameters{ WorldView, Projection, m_fovy, OrthoHeight, m_zNear, FarPlane };
+	// Keep the saved distances intact even if they round to the same value.
+	float NearPlane = std::max(MinClipDistance, m_zNear);
+	float FarPlane = m_zFar;
+
+	if (!(FarPlane > NearPlane))
+		FarPlane = std::max(DefaultFarPlane, 2.0f * NearPlane);
+
+	// The perspective matrix uses twice the product of the clipping distances.
+	if (!std::isfinite(2.0f * FarPlane * NearPlane) || FarPlane > FLT_MAX / 4.0f)
+	{
+		NearPlane = DefaultNearPlane;
+		FarPlane = DefaultFarPlane;
+	}
+
+	if (Projection == lcCameraProjection::Orthographic)
+		FarPlane *= 4.0f;
+
+	return lcCameraParameters{ WorldView, Projection, GetEffectiveFOV(), OrthoHeight, NearPlane, FarPlane };
 }
 
 lcCameraParameters lcCamera::GetParameters() const
@@ -354,23 +361,26 @@ lcCameraParameters lcCamera::GetParametersAtStep(lcStep Step) const
 	const lcVector3 Position = GetPositionAtStep(Step);
 	const lcVector3 Target = GetTargetPositionAtStep(Step);
 	const lcVector3 Up = GetUpVectorAtStep(Step);
-	return MakeParameters(CalculateWorldView(Position, Target, Up), CalculateOrthoHeight(Position, Target));
+	return MakeParameters(lcMatrix44LookAt(Position, Target, Up), CalculateOrthoHeight(Position, Target));
 }
 
 float lcCamera::CalculateOrthoHeight(const lcVector3& Position, const lcVector3& TargetPosition) const
 {
 	// Approximate the height at the target as distance times vertical FOV in radians.
 	const float Distance = (Position - TargetPosition).Length();
-	return (m_fovy * Distance) * (LC_PI / 180.0f);
+	const float Height = (GetEffectiveFOV() * Distance) * (LC_PI / 180.0f);
+
+	return Height > 0.0f && std::isfinite(Height) ? Height : 1.0f;
 }
 
-lcMatrix44 lcCamera::CalculateWorldView(const lcVector3& Position, const lcVector3& TargetPosition, const lcVector3& UpVector)
+float lcCamera::GetEffectiveFOV() const
 {
-	const lcVector3 FrontVector(Position - TargetPosition);
-	const lcVector3 SideVector = lcCross(FrontVector, UpVector);
-	const lcVector3 ViewUpVector = lcNormalize(lcCross(SideVector, FrontVector));
+	return std::clamp(std::isfinite(m_fovy) ? m_fovy : DefaultFOV, MinFOV, MaxFOV);
+}
 
-	return lcMatrix44LookAt(Position, TargetPosition, ViewUpVector);
+lcVector3 lcCamera::GetViewDirection() const
+{
+	return lcVector3(-mWorldView[0][2], -mWorldView[1][2], -mWorldView[2][2]);
 }
 
 void lcCamera::UpdatePosition(lcStep Step)
@@ -379,7 +389,7 @@ void lcCamera::UpdatePosition(lcStep Step)
 	mTargetPosition.Update(Step);
 	mUpVector.Update(Step);
 
-	mWorldView = CalculateWorldView(mPosition, mTargetPosition, mUpVector);
+	mWorldView = lcMatrix44LookAt(mPosition, mTargetPosition, mUpVector);
 }
 
 void lcCamera::CopyPosition(const lcCamera* Camera)
@@ -558,8 +568,10 @@ void lcCamera::DrawInterface(lcContext* Context, const lcScene& Scene) const
 	}
 }
 
-QVariant lcCamera::GetPropertyValue(lcObjectPropertyId PropertyId) const
+QVariant lcCamera::GetPropertyValue(lcObjectPropertyId PropertyId, std::optional<lcStep> Step) const
 {
+	Q_UNUSED(Step);
+
 	switch (PropertyId)
 	{
 	case lcObjectPropertyId::PieceId:
@@ -575,8 +587,14 @@ QVariant lcCamera::GetPropertyValue(lcObjectPropertyId PropertyId) const
 		return static_cast<int>(GetProjection());
 
 	case lcObjectPropertyId::CameraFOV:
+		return m_fovy;
+
 	case lcObjectPropertyId::CameraNear:
+		return m_zNear;
+
 	case lcObjectPropertyId::CameraFar:
+		return m_zFar;
+
 	case lcObjectPropertyId::CameraPositionX:
 	case lcObjectPropertyId::CameraPositionY:
 	case lcObjectPropertyId::CameraPositionZ:
@@ -1049,17 +1067,15 @@ void lcCamera::ZoomExtents(float AspectRatio, const std::vector<lcVector3>& Poin
 		if (Width > Height * AspectRatio)
 			Height = Width / AspectRatio;
 
-		const float f = Height / (m_fovy * (LC_PI / 180.0f));
-
-		const lcVector3 FrontVector(mTargetPosition - mPosition);
+		const float f = Height / (GetEffectiveFOV() * (LC_PI / 180.0f));
 
 		TargetPosition = Center + WorldOffset;
-		Position = TargetPosition - lcNormalize(FrontVector) * f;
+		Position = TargetPosition - GetViewDirection() * f;
 	}
 	else
 	{
 		const lcVector3 CenterPosition(mPosition + Center - mTargetPosition);
-		const lcMatrix44 ProjectionMatrix = lcMatrix44Perspective(m_fovy, AspectRatio, m_zNear, m_zFar);
+		const lcMatrix44 ProjectionMatrix = GetParameters().GetProjectionMatrix(AspectRatio);
 
 		std::tie(Position, std::ignore) = lcZoomExtents(CenterPosition, mWorldView, ProjectionMatrix, Points.data(), Points.size());
 		TargetPosition = Center;
@@ -1101,15 +1117,14 @@ void lcCamera::ZoomRegion(float AspectRatio, const lcVector3& Position, const lc
 		if (Width > Height * AspectRatio)
 			Height = Width / AspectRatio;
 
-		const float f = Height / (m_fovy * (LC_PI / 180.0f));
+		const float f = Height / (GetEffectiveFOV() * (LC_PI / 180.0f));
 
-		const lcVector3 FrontVector(mTargetPosition - mPosition);
-		NewPosition = TargetPosition - lcNormalize(FrontVector) * f;
+		NewPosition = TargetPosition - GetViewDirection() * f;
 	}
 	else
 	{
 		const lcMatrix44 WorldView = lcMatrix44LookAt(Position, TargetPosition, mUpVector);
-		const lcMatrix44 ProjectionMatrix = lcMatrix44Perspective(m_fovy, AspectRatio, m_zNear, m_zFar);
+		const lcMatrix44 ProjectionMatrix = GetParameters().GetProjectionMatrix(AspectRatio);
 
 		std::tie(NewPosition, std::ignore) = lcZoomExtents(Position, WorldView, ProjectionMatrix, Corners, 2);
 	}
@@ -1125,9 +1140,7 @@ void lcCamera::ZoomRegion(float AspectRatio, const lcVector3& Position, const lc
 
 void lcCamera::Zoom(float Distance, lcStep Step, bool AddKey)
 {
-	lcVector3 FrontVector(mPosition - mTargetPosition);
-	FrontVector.Normalize();
-	FrontVector *= -5.0f * Distance;
+	const lcVector3 FrontVector = GetViewDirection() * (5.0f * Distance);
 
 	// Don't zoom ortho in if it would cross the ortho focal plane.
 	if (GetProjection() == lcCameraProjection::Orthographic)
@@ -1345,10 +1358,8 @@ void lcCamera::GetAngles(float& Latitude, float& Longitude, float& Distance) con
 	Distance = lcLength(mPosition);
 }
 
-lcMatrix44 lcCameraParameters::GetProjectionMatrix(int Width, int Height) const
+lcMatrix44 lcCameraParameters::GetProjectionMatrix(float AspectRatio) const
 {
-	const float AspectRatio = static_cast<float>(Width) / Height;
-
 	if (Projection == lcCameraProjection::Orthographic)
 	{
 		const float HalfHeight = OrthoHeight / 2.0f;

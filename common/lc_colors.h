@@ -42,6 +42,7 @@ extern int gDefaultColor;
 
 void lcLoadDefaultColors(lcStudStyle StudStyle);
 bool lcLoadColorFile(lcFile& File, lcStudStyle StudStyle);
+int lcFindColorIndex(quint32 ColorCode);
 int lcGetColorIndex(quint32 ColorCode);
 
 inline quint32 lcGetColorCode(int ColorIndex)

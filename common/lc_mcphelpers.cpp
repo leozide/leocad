@@ -232,6 +232,7 @@ void lcMcpModelChanged(lcModel* Model)
 
 QJsonArray lcMcpAddModels(const Project* CurrentProject, QString& Text)
 {
+	const std::vector<lcModel*> UnusedParts = CurrentProject->GetUnusedDecoratedParts();
 	QJsonArray Models;
 
 	for (const std::unique_ptr<lcModel>& Model : CurrentProject->GetModels())
@@ -248,6 +249,11 @@ QJsonArray lcMcpAddModels(const Project* CurrentProject, QString& Text)
 
 		if (Model->IsInlinePart())
 			Text += QLatin1String(" | drawn part");
+
+		const bool Unused = std::find(UnusedParts.begin(), UnusedParts.end(), Model.get()) != UnusedParts.end();
+
+		if (Unused)
+			Text += QLatin1String(" | no piece uses it, not saved");
 
 		if (Main)
 			Text += QLatin1String(" | main");
@@ -268,6 +274,9 @@ QJsonArray lcMcpAddModels(const Project* CurrentProject, QString& Text)
 
 		if (Model->IsInlinePart())
 			Entry.insert(QLatin1String("inline_part"), true);
+
+		if (Unused)
+			Entry.insert(QLatin1String("not_saved"), true);
 
 		Models.append(Entry);
 	}

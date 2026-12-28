@@ -3965,6 +3965,14 @@ void lcModel::RenamePieces(const std::vector<lcModelPieceRename>& Renames)
 	RenameCallouts(CalloutRenames);
 }
 
+void lcModel::AddHistoryPieceNames(std::set<std::string>& Names) const
+{
+	for (const std::vector<std::unique_ptr<lcModelHistoryEntry>>* const History : { &mUndoHistory, &mRedoHistory })
+		for (const std::unique_ptr<lcModelHistoryEntry>& HistoryEntry : *History)
+			for (const std::unique_ptr<lcModelHistory>& ModelHistory : HistoryEntry->HistorySequence)
+				ModelHistory->AddPieceNames(Names);
+}
+
 QStringList lcModel::RenameCallouts(const std::vector<lcInstructionsRename>& Renames)
 {
 	for (const std::unique_ptr<lcModelHistory>& ModelHistory : mHistorySequence)

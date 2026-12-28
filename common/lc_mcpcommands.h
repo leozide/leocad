@@ -147,6 +147,7 @@ protected:
 	lcMcpToolResult ImportModels(const QJsonObject& Arguments);
 	lcMcpToolResult ListPartFaces(const QJsonObject& Arguments);
 	lcMcpToolResult DecoratePart(const QJsonObject& Arguments);
+	lcMcpToolResult RemoveDecoratedPart(const QJsonObject& Arguments);
 	lcMcpToolResult EditModel(const QJsonObject& Arguments);
 	lcMcpToolResult Attach(const QJsonObject& Arguments);
 	lcMcpToolResult Select(const QJsonObject& Arguments);

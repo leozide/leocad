@@ -179,7 +179,12 @@ public:
 	// The same for any number of models with different names, which can use each other in any order. Adds a message for the lines that were ignored.
 	lcResult<std::vector<lcModel*>> SetModelsLDraw(std::vector<std::pair<QString, QByteArray>> Models, QStringList& Warnings);
 	// Adds a part and its picture, or replaces another decorated part. The same part isn't added again.
-	lcResult<lcModel*> AddDecoratedPart(const lcDecoratedPart& Part, bool Replace);
+	// Adds the names of older parts to RemovedParts that were removed because nothing used them and there are too many.
+	lcResult<lcModel*> AddDecoratedPart(const lcDecoratedPart& Part, bool Replace, QStringList* RemovedParts = nullptr);
+	// Takes a decorated part that nothing uses out of the project.
+	lcResult<void> RemoveDecoratedPart(lcModel* Model);
+	// Returns the decorated parts of this session that no piece uses, the oldest one first. They stay in the project for undo and to be placed, but aren't saved.
+	std::vector<lcModel*> GetUnusedDecoratedParts() const;
 
 	// Returns the piece data for a model that isn't in the project yet, without looking for a file with that name.
 	lcPieceDataRef CreateModelPlaceholder(const QString& Name);
@@ -263,7 +268,15 @@ private:
 	void RemoveEmbeddedData(const QString& FileName);
 	static std::shared_ptr<const lcEmbeddedData> MakeEmbeddedData(const QString& FileName, const QByteArray& Bytes);
 	static lcResult<std::unique_ptr<Project>> ReadDecoratedPart(const lcDecoratedPart& Part, const lcEmbeddedData& Picture);
-	static bool IsSameDrawnPart(const lcModel* First, const lcModel* Second);
+	static QStringList GetDrawnPartLines(const lcModel* Model);
+	std::vector<const lcModel*> GetSavedModels() const;
+	std::set<QString> GetUnsavedPictures(const std::vector<const lcModel*>& SavedModels) const;
+	std::set<std::string> GetHistoryPieceNames() const;
+	bool CanDeleteDecoratedPart(const lcModel* Model, const std::set<std::string>& HistoryPieceNames) const;
+	void RemoveUnusedPictures();
+	void DeleteDecoratedPart(const lcModel* Model);
+	bool RemoveOldDecoratedParts(qint64 MaxCount, qint64 MaxSize, const lcModel* KeepModel, QStringList* RemovedParts);
+	std::pair<qint64, qint64> GetEmbeddedDataSize() const;
 	static QString NormalizeEmbeddedDataName(const QString& FileName);
 	lcResult<void> LoadLDrawDocument(const QByteArray& FileData, const Project* ReferenceProject, bool ReuseExistingModels);
 	lcResult<void> CheckNewModels(const std::vector<std::unique_ptr<lcModel>>& Models) const;
@@ -303,6 +316,8 @@ protected:
 	std::vector<std::shared_ptr<const lcEmbeddedData>> mEmbeddedData;
 	// First definition wins; retain duplicate blocks in mEmbeddedData for saving.
 	lcEmbeddedDataIndex mEmbeddedDataIndex;
+	// The names of pictures that were made for decorated parts, which are not saved if nothing uses them.
+	std::set<QString> mDecorationPictures;
 	std::vector<std::unique_ptr<lcModel>> mModels;
 	// Maps normalized local filenames to lcPieceData objects visible in this project.
 	// This map does not own them; lcPiecesLibrary tracks and deletes them.

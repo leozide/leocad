@@ -369,6 +369,28 @@ public:
 	// Returns the part of the library that was decorated to make this one, or nullptr. The file can have anything there, so it's only a hint.
 	const lcPieceData* GetBasePart() const;
 
+	// Parts that were made with a picture in LeoCAD can be replaced with another one, even if their text was changed since then.
+	bool IsDecoratedPart() const
+	{
+		return mDecoratedPart || GetBasePart();
+	}
+
+	void SetDecoratedPart()
+	{
+		mDecoratedPart = true;
+	}
+
+	// What the part had when it was made in this session, see Project::GetUnusedDecoratedParts(). Empty for all other models.
+	const QStringList& GetDecoratedPartLines() const
+	{
+		return mDecoratedPartLines;
+	}
+
+	void SetDecoratedPartLines(const QStringList& Lines)
+	{
+		mDecoratedPartLines = Lines;
+	}
+
 	lcStep GetLastStep() const; // The last one that has something.
 	lcStep GetStepCount() const; // With the current step, which can be an empty one at the end.
 
@@ -442,6 +464,8 @@ public:
 	lcInstructionsRemovedData GetRemovedInstructions(const std::vector<lcStep>& Steps) const;
 
 	void RenamePieces(const std::vector<lcModelPieceRename>& Renames);
+	// Adds the normalized names of the parts that undo and redo can bring back.
+	void AddHistoryPieceNames(std::set<std::string>& Names) const;
 
 	// Updates the names of submodels that are shown as callouts in the instructions, also for undo. Returns the names of the ones that were removed because the submodel was deleted.
 	QStringList RenameCallouts(const std::vector<lcInstructionsRename>& Renames);
@@ -747,6 +771,8 @@ protected:
 
 	lcPOVRayOptions mPOVRayOptions;
 	QString mBasePart;
+	bool mDecoratedPart = false;
+	QStringList mDecoratedPartLines;
 	lcModelProperties mProperties;
 	Project* mProject;
 	// Search roots retained when a model moves between project directories.

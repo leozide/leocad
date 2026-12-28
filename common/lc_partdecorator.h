@@ -35,7 +35,7 @@ enum class lcDecorationFit
 };
 
 // Limits for the parts of a project, so that it can be saved, sent and opened again.
-constexpr size_t LC_DECORATOR_MAX_PICTURES = 64;
+constexpr qint64 LC_DECORATOR_MAX_PICTURES = 64;
 constexpr qint64 LC_DECORATOR_MAX_PICTURES_SIZE = 32 * 1024 * 1024;
 constexpr int LC_DECORATOR_MAX_TITLE_LENGTH = 200;
 

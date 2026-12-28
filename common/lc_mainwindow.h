@@ -158,6 +158,11 @@ public:
 	}
 
 	lcModel* GetActiveModel() const;
+
+	bool HasTabForModel(const lcModel* Model) const
+	{
+		return GetTabWidgetForModel(Model) != nullptr;
+	}
 	lcModelTabWidget* GetTabForView(lcView* View) const;
 
 	lcModel* GetCurrentTabModel() const

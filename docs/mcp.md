@@ -244,7 +244,10 @@ a `total` of 0 only means that there are no notes. Up to `limit` sets are listed
 4. Look at it with `get_snapshot`.
 
 Without a `name` the part gets one that depends on the picture and the other settings, so the same call returns the same part, and `created` is `false`. With `name` and `replace` the part changes in all places where it's used, and its old
-picture is removed from the project if nothing else uses it. Only decorated parts can be replaced like this.
+picture is removed from the project if nothing else uses it. Only decorated parts can be replaced like this, also ones that were changed with `put_model`.
+
+`decorate_part` with `part` and `remove: true` removes a decorated part and its picture, if no piece uses it. This can't be undone. New parts that no piece uses are not in the file that `save_project` writes. The result and `list_models` say which
+ones with `not_saved`, and `removed_parts` has old ones that made room for a new part. See [decorate.md](decorate.md#parts-that-are-not-used).
 
 `get_ldraw` returns the text of a decorated part without its picture. `put_model` accepts this text, also with changes: a line that uses a picture (`!TEXMAP`) is allowed if a picture with this name is in the project already.
 Pictures only get into the project with `decorate_part`, which reads and saves them again, or with `open_project`.

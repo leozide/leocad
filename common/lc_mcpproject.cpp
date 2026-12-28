@@ -209,7 +209,20 @@ lcMcpToolResult lcMcpCommands::SaveProject(const QJsonObject& Arguments)
 	if (!SameFile && lcApplication::GetMcpRecoveryFiles().contains(ProjectFileName))
 		QFile::remove(ProjectFileName);
 
-	return lcMcpToolResult::Success(QString::fromLatin1("Saved the project to %1\n").arg(FileName), QJsonObject{ { "file", FileName } });
+	QString Text = QString::fromLatin1("Saved the project to %1\n").arg(FileName);
+	QJsonObject Data{ { "file", FileName } };
+	QStringList UnusedParts;
+
+	for (const lcModel* Model : lcGetActiveProject()->GetUnusedDecoratedParts())
+		UnusedParts.append(Model->GetFileName());
+
+	if (!UnusedParts.isEmpty())
+	{
+		Text += QLatin1String("These decorated parts are not in the file, because no piece uses them: ") + UnusedParts.join(QLatin1String(", ")) + QLatin1Char('\n');
+		Data.insert(QLatin1String("not_saved"), QJsonArray::fromStringList(UnusedParts));
+	}
+
+	return lcMcpToolResult::Success(Text, Data);
 }
 
 lcMcpToolResult lcMcpCommands::Export(const QJsonObject& Arguments)

@@ -712,20 +712,236 @@ lcResult<lcModel*> Project::SetModelLDraw(const QString& Name, const QByteArray&
 
 std::set<QString> Project::GetUsedPictures(const lcModel* Model) const
 {
+	QByteArray Text;
+
+	// Most models have many lines but no textures.
+	for (const QString& Line : Model->GetFileLines())
+		if (Line.contains(QLatin1String("!TEXMAP")))
+			Text += Line.trimmed().toUtf8() + "\n1\n";
+
 	std::set<QString> Names;
 
-	for (const std::string& Reference : lcMeshLoader::GetTextureReferences(SerializeModelText(Model, false, 0, lcModelSaveMode::Document)))
-		for (const QString& Name : { QString::fromStdString(Reference), QString::fromStdString(Reference) + QLatin1String(".PNG") })
-			if (FindEmbeddedData(Name))
-				Names.insert(NormalizeEmbeddedDataName(Name));
+	for (const std::string& Reference : lcMeshLoader::GetTextureReferences(Text))
+	{
+		const QString Name = QString::fromStdString(Reference);
+
+		for (const QString& FileName : { Name, Name + QLatin1String(".png"), QLatin1String("textures/") + Name + QLatin1String(".png") })
+			if (FindEmbeddedData(FileName))
+				Names.insert(NormalizeEmbeddedDataName(FileName));
+	}
 
 	return Names;
+}
+
+QStringList Project::GetDrawnPartLines(const lcModel* Model)
+{
+	const lcPieceData* const BasePart = Model->GetBasePart();
+	QStringList Lines{ BasePart ? QString::fromLatin1(BasePart->mFileName) : QString(), Model->GetProperties().mDescription, QString::number(Model->GetPieces().size()) };
+
+	for (const QString& Line : Model->GetFileLines())
+		Lines += Line.trimmed();
+
+	return Lines;
+}
+
+std::vector<lcModel*> Project::GetUnusedDecoratedParts() const
+{
+	std::vector<lcModel*> Unused;
+
+	// Parts that somebody else changed are models like all other ones.
+	for (const std::unique_ptr<lcModel>& Model : mModels)
+		if (Model != mModels.front() && !Model->GetDecoratedPartLines().isEmpty() && Model->GetDecoratedPartLines() == GetDrawnPartLines(Model.get()))
+			Unused.push_back(Model.get());
+
+	if (Unused.empty())
+		return Unused;
+
+	std::unordered_set<const lcModel*> Used;
+
+	for (const std::unique_ptr<lcModel>& Model : mModels)
+	{
+		for (const std::unique_ptr<lcPiece>& Piece : Model->GetPieces())
+			if (Piece->mPieceData && Piece->mPieceData->IsModel())
+				Used.insert(Piece->mPieceData->GetModel());
+
+		// Lines inside of a texture aren't pieces.
+		for (const QString& Line : Model->GetFileLines())
+		{
+			if (!Line.contains(QLatin1String("!:")))
+				continue;
+
+			const QString Name = Line.trimmed().section(QRegularExpression(QLatin1String("\\s+")), 16);
+			const lcPieceData* const PieceData = Name.isEmpty() ? nullptr : FindPieceData(lcPiecesLibrary::NormalizePieceDataName(Name.toLatin1().constData()));
+
+			if (PieceData && PieceData->IsModel())
+				Used.insert(PieceData->GetModel());
+		}
+	}
+
+	Unused.erase(std::remove_if(Unused.begin(), Unused.end(), [&Used](const lcModel* Model) { return Used.find(Model) != Used.end(); }), Unused.end());
+
+	return Unused;
+}
+
+std::vector<const lcModel*> Project::GetSavedModels() const
+{
+	const std::vector<lcModel*> Unused = GetUnusedDecoratedParts();
+	std::vector<const lcModel*> Models;
+
+	for (const std::unique_ptr<lcModel>& Model : mModels)
+		if (std::find(Unused.begin(), Unused.end(), Model.get()) == Unused.end())
+			Models.push_back(Model.get());
+
+	return Models;
+}
+
+std::set<QString> Project::GetUnsavedPictures(const std::vector<const lcModel*>& SavedModels) const
+{
+	std::set<QString> Pictures = mDecorationPictures;
+
+	for (const lcModel* Model : SavedModels)
+	{
+		if (Pictures.empty())
+			break;
+
+		for (const QString& Name : GetUsedPictures(Model))
+			Pictures.erase(Name);
+	}
+
+	return Pictures;
+}
+
+std::set<std::string> Project::GetHistoryPieceNames() const
+{
+	std::set<std::string> Names;
+
+	for (const std::unique_ptr<lcModel>& Model : mModels)
+		Model->AddHistoryPieceNames(Names);
+
+	return Names;
+}
+
+// Undo, views and other places can still need a part that has no pieces. The model has one reference itself.
+bool Project::CanDeleteDecoratedPart(const lcModel* Model, const std::set<std::string>& HistoryPieceNames) const
+{
+	return Model != mActiveModel && Model->GetPieceData()->GetRefCount() == 1 && (!gMainWindow || !gMainWindow->HasTabForModel(Model)) &&
+		HistoryPieceNames.find(lcPiecesLibrary::NormalizePieceDataName(Model->GetFileName().toLatin1().constData())) == HistoryPieceNames.end();
+}
+
+// Pictures of decorated parts that are replaced or removed.
+void Project::RemoveUnusedPictures()
+{
+	std::vector<const lcModel*> Models;
+
+	for (const std::unique_ptr<lcModel>& Model : mModels)
+		Models.push_back(Model.get());
+
+	for (const QString& Name : GetUnsavedPictures(Models))
+		RemoveEmbeddedData(Name);
+}
+
+void Project::DeleteDecoratedPart(const lcModel* Model)
+{
+	mDocumentBlocks.erase(std::remove_if(mDocumentBlocks.begin(), mDocumentBlocks.end(), [Model](const DocumentBlock& Block) { return Block.Model == Model; }), mDocumentBlocks.end());
+	mModels.erase(std::remove_if(mModels.begin(), mModels.end(), [Model](const std::unique_ptr<lcModel>& Entry) { return Entry.get() == Model; }), mModels.end());
+	NotifyModelsChanged();
+}
+
+// Returns the number of pictures in the project, with the ones that aren't saved, and the size of their text.
+std::pair<qint64, qint64> Project::GetEmbeddedDataSize() const
+{
+	qint64 Size = 0;
+
+	for (const std::shared_ptr<const lcEmbeddedData>& Picture : mEmbeddedData)
+		Size += Picture->EncodedData.size();
+
+	return { static_cast<qint64>(mEmbeddedData.size()), Size };
+}
+
+// Returns false if there are still more pictures, because something other than a piece uses them.
+bool Project::RemoveOldDecoratedParts(qint64 MaxCount, qint64 MaxSize, const lcModel* KeepModel, QStringList* RemovedParts)
+{
+	const auto IsBelowLimit = [this, MaxCount, MaxSize]()
+	{
+		const auto [Count, Size] = GetEmbeddedDataSize();
+
+		return Count <= MaxCount && Size <= MaxSize;
+	};
+
+	if (IsBelowLimit())
+		return true;
+
+	RemoveUnusedPictures();
+
+	const std::set<std::string> HistoryPieceNames = GetHistoryPieceNames();
+
+	for (const lcModel* Model : GetUnusedDecoratedParts())
+	{
+		if (IsBelowLimit())
+			break;
+
+		if (Model == KeepModel || !CanDeleteDecoratedPart(Model, HistoryPieceNames))
+			continue;
+
+		if (RemovedParts)
+			RemovedParts->append(Model->GetFileName());
+
+		DeleteDecoratedPart(Model);
+		RemoveUnusedPictures();
+	}
+
+	return IsBelowLimit();
+}
+
+lcResult<void> Project::RemoveDecoratedPart(lcModel* Model)
+{
+	const QString Name = Model->GetFileName();
+
+	if (!Model->IsDecoratedPart() || !Model->GetPieces().empty())
+		return lcUnexpected(tr("'%1' can't be removed, because it isn't a decorated part.").arg(Name));
+
+	if (Model == GetMainModel())
+		return lcUnexpected(tr("'%1' can't be removed, because it's the main model.").arg(Name));
+
+	const QStringList PreviousLines = Model->GetDecoratedPartLines();
+
+	Model->SetDecoratedPartLines(GetDrawnPartLines(Model));
+
+	const std::vector<lcModel*> Unused = GetUnusedDecoratedParts();
+
+	if (std::find(Unused.begin(), Unused.end(), Model) == Unused.end())
+	{
+		QStringList Users;
+
+		Model->SetDecoratedPartLines(PreviousLines);
+
+		for (const std::unique_ptr<lcModel>& User : mModels)
+			if (std::any_of(User->GetPieces().begin(), User->GetPieces().end(), [Model](const std::unique_ptr<lcPiece>& Piece) { return Piece->mPieceData == Model->GetPieceData(); }))
+				Users += User->GetFileName();
+
+		return lcUnexpected(tr("'%1' can't be removed, because pieces in these models use it: %2").arg(Name, Users.join(QLatin1String(", "))));
+	}
+
+	const std::set<QString> Pictures = GetUsedPictures(Model);
+
+	mDecorationPictures.insert(Pictures.begin(), Pictures.end());
+
+	if (CanDeleteDecoratedPart(Model, GetHistoryPieceNames()))
+	{
+		DeleteDecoratedPart(Model);
+		RemoveUnusedPictures();
+	}
+
+	mModified = true;
+
+	return lcResult<void>();
 }
 
 void Project::RemoveEmbeddedData(const QString& FileName)
 {
 	const std::shared_ptr<const lcEmbeddedData> Data = FindEmbeddedData(FileName);
 
+	mDecorationPictures.erase(NormalizeEmbeddedDataName(FileName));
 	mEmbeddedDataIndex.Edit().erase(NormalizeEmbeddedDataName(FileName));
 	mEmbeddedData.erase(std::remove(mEmbeddedData.begin(), mEmbeddedData.end(), Data), mEmbeddedData.end());
 	mDocumentBlocks.erase(std::remove_if(mDocumentBlocks.begin(), mDocumentBlocks.end(), [&Data](const DocumentBlock& Block) { return Block.Data && Block.Data == Data; }), mDocumentBlocks.end());
@@ -743,22 +959,6 @@ std::shared_ptr<const lcEmbeddedData> Project::MakeEmbeddedData(const QString& F
 		Data->RawBlock += "0 !: " + Data->EncodedData.mid(Position, 80) + "\r\n";
 
 	return Data;
-}
-
-bool Project::IsSameDrawnPart(const lcModel* First, const lcModel* Second)
-{
-	const auto GetLines = [](const lcModel* Model)
-	{
-		QStringList Lines;
-
-		for (const QString& Line : Model->GetFileLines())
-			Lines += Line.trimmed();
-
-		return Lines;
-	};
-
-	return First->GetBasePart() == Second->GetBasePart() && First->GetPieces().empty() && Second->GetPieces().empty() &&
-		First->GetProperties().mDescription == Second->GetProperties().mDescription && GetLines(First) == GetLines(Second);
 }
 
 // Reads the part like it will be read from the saved file, and only returns it if nothing in it is read as something else.
@@ -803,7 +1003,7 @@ lcResult<std::unique_ptr<Project>> Project::ReadDecoratedPart(const lcDecoratedP
 	return Result;
 }
 
-lcResult<lcModel*> Project::AddDecoratedPart(const lcDecoratedPart& Part, bool Replace)
+lcResult<lcModel*> Project::AddDecoratedPart(const lcDecoratedPart& Part, bool Replace, QStringList* RemovedParts)
 {
 	const std::shared_ptr<const lcEmbeddedData> Data = MakeEmbeddedData(Part.PictureName, Part.Picture);
 	const lcResult<std::unique_ptr<Project>> NewPart = ReadDecoratedPart(Part, *Data);
@@ -820,13 +1020,13 @@ lcResult<lcModel*> Project::AddDecoratedPart(const lcDecoratedPart& Part, bool R
 		PreviousPictures = GetUsedPictures(Existing);
 
 		// The name of the picture depends on everything that the part was made from, but the text can be changed since then.
-		if (PreviousPictures.count(NormalizeEmbeddedDataName(Part.PictureName)) && IsSameDrawnPart(Existing, NewPart.value()->mModels.front().get()))
+		if (PreviousPictures.count(NormalizeEmbeddedDataName(Part.PictureName)) && GetDrawnPartLines(Existing) == GetDrawnPartLines(NewPart.value()->mModels.front().get()))
 			return Existing;
 
 		if (!Replace)
 			return lcUnexpected(tr("The project already has a model with the name '%1'.").arg(Existing->GetFileName()));
 
-		if (!Existing->GetBasePart())
+		if (!Existing->IsDecoratedPart())
 			return lcUnexpected(tr("'%1' can't be replaced, because it isn't a decorated part.").arg(Existing->GetFileName()));
 	}
 
@@ -834,25 +1034,45 @@ lcResult<lcModel*> Project::AddDecoratedPart(const lcDecoratedPart& Part, bool R
 
 	if (AddPicture)
 	{
-		qint64 Size = Data->EncodedData.size();
-		qint64 Pixels = 0;
+		const std::set<QString> UnsavedPictures = GetUnsavedPictures(GetSavedModels());
+		const auto GetPixels = [](const QByteArray& Picture)
+		{
+			const lcResult<QSize> Size = lcReadUntrustedImageSize(Picture);
 
-		if (const lcResult<QSize> PictureSize = lcReadUntrustedImageSize(Part.Picture))
-			Pixels = static_cast<qint64>(PictureSize.value().width()) * PictureSize.value().height();
+			return Size ? static_cast<qint64>(Size.value().width()) * Size.value().height() : 0;
+		};
+
+		qint64 Count = 1;
+		qint64 Size = Data->EncodedData.size();
+		qint64 Pixels = GetPixels(Part.Picture);
 
 		for (const std::shared_ptr<const lcEmbeddedData>& Picture : mEmbeddedData)
 		{
-			Size += Picture->EncodedData.size();
+			if (UnsavedPictures.count(NormalizeEmbeddedDataName(Picture->FileName)))
+				continue;
 
-			if (const lcResult<QSize> PictureSize = lcReadUntrustedImageSize(QByteArray::fromBase64(Picture->EncodedData)))
-				Pixels += static_cast<qint64>(PictureSize.value().width()) * PictureSize.value().height();
+			Count++;
+			Size += Picture->EncodedData.size();
+			Pixels += GetPixels(QByteArray::fromBase64(Picture->EncodedData));
 		}
 
-		if (mEmbeddedData.size() >= LC_DECORATOR_MAX_PICTURES || Size > LC_DECORATOR_MAX_PICTURES_SIZE || Pixels > lcImageLimits::MaxProjectPixels)
-			return lcUnexpected(tr("The project can't have more than %1 pictures, with %2 MiB and %3 megapixels together.").arg(QString::number(LC_DECORATOR_MAX_PICTURES), QString::number(LC_DECORATOR_MAX_PICTURES_SIZE / (1024 * 1024)), QString::number(lcImageLimits::MaxProjectPixels / (1024 * 1024))));
+		if (Count > LC_DECORATOR_MAX_PICTURES || Size > LC_DECORATOR_MAX_PICTURES_SIZE || Pixels > lcImageLimits::MaxProjectPixels)
+			return lcUnexpected(tr("The project can't have more than %1 pictures, with %2 MiB and %3 megapixels together. Pictures of parts that no piece uses are not counted.")
+				.arg(QString::number(LC_DECORATOR_MAX_PICTURES), QString::number(LC_DECORATOR_MAX_PICTURES_SIZE / (1024 * 1024)), QString::number(lcImageLimits::MaxProjectPixels / (1024 * 1024))));
+
+		// Parts that aren't used can be placed later, but they must not add up without end. Undo can still need some of them.
+		if (!RemoveOldDecoratedParts(LC_DECORATOR_MAX_PICTURES - 1, LC_DECORATOR_MAX_PICTURES_SIZE - Data->EncodedData.size(), Existing, RemovedParts))
+		{
+			constexpr int UndoFactor = 4;
+			const auto [SessionCount, SessionSize] = GetEmbeddedDataSize();
+
+			if (SessionCount >= UndoFactor * LC_DECORATOR_MAX_PICTURES || SessionSize + Data->EncodedData.size() > UndoFactor * static_cast<qint64>(LC_DECORATOR_MAX_PICTURES_SIZE))
+				return lcUnexpected(tr("There are too many pictures of parts that no piece uses, which undo or a view still needs. Save the project and open it again to remove them."));
+		}
 
 		mEmbeddedData.push_back(Data);
 		mEmbeddedDataIndex.Edit().emplace(NormalizeEmbeddedDataName(Data->FileName), Data);
+		mDecorationPictures.insert(NormalizeEmbeddedDataName(Data->FileName));
 	}
 
 	QStringList Warnings;
@@ -879,7 +1099,15 @@ lcResult<lcModel*> Project::AddDecoratedPart(const lcDecoratedPart& Part, bool R
 	for (const QString& Name : PreviousPictures)
 		RemoveEmbeddedData(Name);
 
-	return Models.value().front();
+	lcModel* const Model = Models.value().front();
+
+	Model->SetDecoratedPart();
+
+	// A part that came with the file is still saved if nothing uses it.
+	if (!Existing || !Existing->GetDecoratedPartLines().isEmpty())
+		Model->SetDecoratedPartLines(GetDrawnPartLines(Model));
+
+	return Model;
 }
 
 lcResult<std::vector<lcModel*>> Project::SetModelsLDraw(std::vector<std::pair<QString, QByteArray>> Models, QStringList& Warnings)
@@ -929,6 +1157,21 @@ lcResult<std::vector<lcModel*>> Project::SetModelsLDraw(std::vector<std::pair<QS
 
 	if (!CheckResult)
 		return lcUnexpected(CheckResult.error());
+
+	// The pictures of decorated parts that get another text aren't needed anymore.
+	for (const lcModel* Existing : Results)
+	{
+		if (!Existing || !Existing->IsDecoratedPart())
+			continue;
+
+		const std::set<QString> Pictures = GetUsedPictures(Existing);
+
+		mDecorationPictures.insert(Pictures.begin(), Pictures.end());
+	}
+
+	for (lcModel* Existing : Results)
+		if (Existing && Existing->GetBasePart())
+			Existing->SetDecoratedPart();
 
 	// Models can contain themselves until all of them are replaced, so don't do anything else in between.
 	for (size_t Index = 0; Index < NewModels.size(); Index++)
@@ -1858,6 +2101,7 @@ lcResult<void> Project::ReadLDrawFile(const QString& FileName)
 	mLoadWarnings.clear();
 	mEmbeddedData.clear();
 	mEmbeddedDataIndex.Edit().clear();
+	mDecorationPictures.clear();
 
 	lcGetPiecesLibrary()->ReleaseProjectPieceData(this);
 	SetFileName(FileName);
@@ -2057,14 +2301,18 @@ lcResult<void> Project::Save(const QString& FileName)
 
 bool Project::Save(QTextStream& Stream) const
 {
-	const bool MPD = mModels.size() > 1 || !mEmbeddedData.empty();
+	const std::vector<const lcModel*> Models = GetSavedModels();
+	const std::set<QString> UnsavedPictures = GetUnsavedPictures(Models);
+	const auto IsSaved = [&UnsavedPictures](const std::shared_ptr<const lcEmbeddedData>& Data) { return UnsavedPictures.find(NormalizeEmbeddedDataName(Data->FileName)) == UnsavedPictures.end(); };
+	const bool HasData = std::any_of(mEmbeddedData.begin(), mEmbeddedData.end(), IsSaved);
+	const bool MPD = Models.size() > 1 || HasData;
 	std::set<const lcModel*> WrittenModels;
 	std::set<const lcEmbeddedData*> WrittenData;
 	std::vector<const lcModel*> OriginalOrder;
 
-	const auto IsPresent = [this](const lcModel* Model)
+	const auto IsPresent = [&Models](const lcModel* Model)
 	{
-		return std::any_of(mModels.begin(), mModels.end(), [Model](const std::unique_ptr<lcModel>& Entry) { return Entry.get() == Model; });
+		return std::find(Models.begin(), Models.end(), Model) != Models.end();
 	};
 
 	for (const DocumentBlock& Block : mDocumentBlocks)
@@ -2074,7 +2322,7 @@ bool Project::Save(QTextStream& Stream) const
 	bool Reordered = false;
 
 	for (size_t Index = 0; Index < OriginalOrder.size(); Index++)
-		Reordered |= OriginalOrder[Index] != mModels[Index].get();
+		Reordered |= OriginalOrder[Index] != Models[Index];
 
 	const auto OriginalFor = [this](const lcModel* Model) -> const DocumentBlock*
 	{
@@ -2111,31 +2359,33 @@ bool Project::Save(QTextStream& Stream) const
 				continue;
 			}
 
-			const lcModel* Model = Reordered ? mModels[NextModel++].get() : Block.Model;
+			const lcModel* Model = Reordered ? Models[NextModel++] : Block.Model;
 			// Without geometry, an implicit model before !DATA is read as a preamble.
-			const bool NeedsHeader = mModels.size() > 1 || (!mEmbeddedData.empty() && Model->GetPieces().empty() && !Model->HasDirectGeometry());
+			const bool NeedsHeader = Models.size() > 1 || (HasData && Model->GetPieces().empty() && !Model->HasDirectGeometry());
 			Append(SerializeStoredModel(Model, Model->GetFileName(), OriginalFor(Model), NeedsHeader, false, 0, lcModelSaveMode::Document), true);
 			WrittenModels.insert(Model);
 		}
 		else if (Block.Data)
 		{
-			Append(Block.Raw, true);
+			if (IsSaved(Block.Data))
+				Append(Block.Raw, true);
+
 			WrittenData.insert(Block.Data.get());
 		}
 		else
 			Append(Block.Raw, false);
 	}
 
-	for (const std::unique_ptr<lcModel>& Model : mModels)
+	for (const lcModel* Model : Models)
 	{
-		if (WrittenModels.find(Model.get()) != WrittenModels.end())
+		if (WrittenModels.find(Model) != WrittenModels.end())
 			continue;
 
-		Append(SerializeStoredModel(Model.get(), Model->GetFileName(), OriginalFor(Model.get()), MPD || !mDocumentBlocks.empty(), false, 0, lcModelSaveMode::Document), true);
+		Append(SerializeStoredModel(Model, Model->GetFileName(), OriginalFor(Model), MPD || !mDocumentBlocks.empty(), false, 0, lcModelSaveMode::Document), true);
 	}
 
 	for (const std::shared_ptr<const lcEmbeddedData>& Data : mEmbeddedData)
-		if (WrittenData.find(Data.get()) == WrittenData.end())
+		if (WrittenData.find(Data.get()) == WrittenData.end() && IsSaved(Data))
 			Append(Data->RawBlock, true);
 
 	return WriteRaw(Stream, Output);
@@ -2458,6 +2708,8 @@ lcResult<void> Project::MergeInternal(const std::vector<Project*>& Sources, cons
 		for (const LoadWarning& Warning : Source->mLoadWarnings)
 			AddLoadWarning(Warning);
 
+		mDecorationPictures.insert(Source->mDecorationPictures.begin(), Source->mDecorationPictures.end());
+
 		Source->mEmbeddedData.clear();
 		Source->mEmbeddedDataIndex.Edit().clear();
 		Source->mDocumentBlocks.clear();
@@ -2499,6 +2751,7 @@ bool Project::ImportLDD(const QString& FileName)
 	mDocumentBlocks.clear();
 	mEmbeddedData.clear();
 	mEmbeddedDataIndex.Edit().clear();
+	mDecorationPictures.clear();
 	mModels.emplace_back(std::move(NewModel));
 
 	for (const std::unique_ptr<lcModel>& Model : mModels)
@@ -2541,6 +2794,7 @@ lcResult<void> Project::ReadStudioFile(const QString& FileName)
 	mLoadWarnings.clear();
 	mEmbeddedData.clear();
 	mEmbeddedDataIndex.Edit().clear();
+	mDecorationPictures.clear();
 	mActiveModel = nullptr;
 
 	lcGetPiecesLibrary()->ReleaseProjectPieceData(this);
@@ -2585,6 +2839,7 @@ bool Project::ImportInventory(const std::vector<lcSetInventoryItem>& SetInventor
 	mDocumentBlocks.clear();
 	mEmbeddedData.clear();
 	mEmbeddedDataIndex.Edit().clear();
+	mDecorationPictures.clear();
 	mModels.emplace_back(std::move(NewModel));
 
 	for (const std::unique_ptr<lcModel>& Model : mModels)
@@ -2729,7 +2984,7 @@ lcResult<QByteArray> Project::SerializeModel(const lcModel* Root, bool SelectedO
 		return lcUnexpected(Collected.error());
 
 	// A complete model export can retain the original document layout too.
-	bool WholeProject = SaveMode == lcModelSaveMode::Document && !SelectedOnly && !LastStep && Root == GetMainModel() && Models.size() == mModels.size();
+	bool WholeProject = SaveMode == lcModelSaveMode::Document && !SelectedOnly && !LastStep && Root == GetMainModel() && Models.size() == GetSavedModels().size();
 
 	for (const ExportEntry& Entry : Models)
 		WholeProject &= Entry.Model->GetProject() == this && NormalizeEmbeddedDataName(Entry.Name) == NormalizeEmbeddedDataName(Entry.Model->GetFileName());

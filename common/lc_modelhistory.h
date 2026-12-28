@@ -23,6 +23,12 @@ public:
 		Q_UNUSED(ModelPieceData);
 	}
 
+	// Adds the normalized names of the parts that undo and redo can bring back.
+	virtual void AddPieceNames(std::set<std::string>& Names) const
+	{
+		Q_UNUSED(Names);
+	}
+
 	virtual void RenameCallouts(const std::vector<lcInstructionsRename>& Renames)
 	{
 		Q_UNUSED(Renames);
@@ -137,6 +143,7 @@ public:
 	void LoadEndState(lcModel* Model) const override;
 	bool StateChanged() const override;
 	void RenamePieces(const std::vector<lcModelPieceRename>& Renames, const lcPieceData* ModelPieceData) override;
+	void AddPieceNames(std::set<std::string>& Names) const override;
 	void RenameCallouts(const std::vector<lcInstructionsRename>& Renames) override;
 
 	// Returns true if it changes something about the pieces. Only valid after SaveEndState().

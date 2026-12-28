@@ -891,6 +891,12 @@ void lcDecorateTests::DecoratorParts()
 
 	const QString FileName = Window.FilePath("saved.mpd");
 	const QString SecondName = Window.FilePath("second.mpd");
+	QJsonArray Ops;
+
+	for (const QString& Name : Names)
+		Ops += QJsonObject{ { "op", "add" }, { "part", Name }, { "color", 4 }, { "position", QJsonArray{ 0, 0, 0 } } };
+
+	MCP_VERIFY(Window.Edit(Ops));
 	QVERIFY(gApplication->mProject->Save(FileName));
 
 	Project Reopened;
@@ -953,6 +959,66 @@ void lcDecorateTests::DecoratorReplaceParts()
 	QVERIFY(!Refused);
 	QVERIFY(Refused.error().contains("isn't a decorated part"));
 	QVERIFY(!CurrentProject->FindEmbeddedData(Other.value().PictureName));
+}
+
+static QStringList lcGetSavedFiles(const QString& FileName)
+{
+	QFile File(FileName);
+	QStringList Files;
+
+	if (!gApplication->mProject->Save(FileName) || !File.open(QIODevice::ReadOnly))
+		return QStringList("not saved");
+
+	for (const QByteArray& Line : File.readAll().split('\n'))
+		if (Line.startsWith("0 FILE ") || Line.startsWith("0 !DATA "))
+			Files += QString::fromLatin1(Line.trimmed().mid(2));
+
+	return Files;
+}
+
+// Parts that aren't placed stay in the project for undo, but they aren't saved. The ones that were in the file are.
+void lcDecorateTests::DecoratorUnusedParts()
+{
+	lcMcpTestWindow Window;
+	QVERIFY(Window.Load("0 FILE main.ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3068b.dat\n0 FILE sub.ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3005.dat\n0 !DATA own.png\n0 !: AAAA\n"));
+
+	const QStringList Before{ "FILE main.ldr", "FILE sub.ldr", "!DATA own.png" };
+	const QString FileName = Window.FilePath("saved.mpd");
+	lcDecoration Decoration;
+
+	Decoration.Name = "sign.dat";
+	Decoration.Image = lcMakeQuarters(64, 64);
+
+	const lcResult<lcDecoratedPart> Part = lcDecorate("3068b.dat", "top", Decoration);
+	QVERIFY(Part);
+	QVERIFY(gApplication->mProject->AddDecoratedPart(Part.value(), false));
+	QCOMPARE(gApplication->mProject->GetModels().size(), size_t(3));
+	QCOMPARE(lcGetSavedFiles(FileName), Before);
+
+	lcModel* const Model = Window.GetModel();
+	const QString DataName = "!DATA " + Part.value().PictureName;
+	const QStringList After{ "FILE main.ldr", "FILE sub.ldr", "!DATA own.png", "FILE sign.dat", DataName };
+
+	QVERIFY(Model->DecoratePieces({ Model->GetPieces()[0].get() }, Part.value()));
+	QCOMPARE(lcGetSavedFiles(FileName), After);
+	Model->UndoAction();
+	QCOMPARE(lcGetSavedFiles(FileName), Before);
+	Model->RedoAction();
+	QCOMPARE(lcGetSavedFiles(FileName), After);
+
+	// A part that uses the picture in its own way also needs it.
+	Model->UndoAction();
+	MCP_VERIFY(Window.Call("put_model", { { "name", "other.dat" }, { "ldraw", "0 Other\n0 !TEXMAP NEXT PLANAR 0 0 0 1 0 0 0 0 1 " + Part.value().PictureName + "\n4 16 0 0 0 1 0 0 1 1 0 0 1 0\n" } }));
+	QCOMPARE(lcGetSavedFiles(FileName), (QStringList{ "FILE main.ldr", "FILE sub.ldr", "!DATA own.png", "FILE other.dat", DataName }));
+	Model->RedoAction();
+	QVERIFY(lcGetSavedFiles(FileName).contains("FILE sign.dat"));
+
+	// The part belongs to the file from now on.
+	MCP_VERIFY(Window.Call("open_project", { { "path", FileName }, { "discard_changes", true } }));
+	const QStringList Opened = lcGetSavedFiles(FileName);
+	QVERIFY(Opened.contains("FILE sign.dat") && Opened.contains(DataName));
+	MCP_VERIFY(Window.Edit({ QJsonObject{ { "op", "remove" }, { "pieces", QJsonArray{ Window.GetIds()[0] } } } }));
+	QCOMPARE(lcGetSavedFiles(FileName), Opened);
 }
 
 void lcDecorateTests::BasePartLines_data()
@@ -1270,6 +1336,153 @@ void lcDecorateTests::McpDecoratePartTexts()
 	Arguments["replace"] = true;
 	MCP_VERIFY(Window.Call("decorate_part", Arguments));
 	QCOMPARE(Window.GetLDraw({ { "model", "sign.dat" } }), LDraw);
+}
+
+static QJsonObject lcGetDecorateArguments(double Rotation, const QString& Name = QString())
+{
+	const QString Picture = QString::fromLatin1(lcSavePicture(lcMakeQuarters(16, 16), "PNG").toBase64());
+	QJsonObject Arguments{ { "part", "3068b.dat" }, { "face", "top" }, { "image_base64", Picture }, { "rotation", Rotation } };
+
+	if (!Name.isEmpty())
+		Arguments["name"] = Name;
+
+	return Arguments;
+}
+
+// Parts can't be removed while they're loading, which goes on between the calls of a client.
+static bool lcWaitForParts()
+{
+	const auto IsUnused = [](const lcModel* Model) { return Model->GetPieceData()->GetRefCount() == 1; };
+
+	return QTest::qWaitFor([&IsUnused]()
+	{
+		const std::vector<lcModel*> Models = gApplication->mProject->GetUnusedDecoratedParts();
+
+		return std::all_of(Models.begin(), Models.end(), IsUnused);
+	});
+}
+
+// A part that got another text is still one that can be decorated again, and its picture isn't kept in the file.
+void lcDecorateTests::McpDecoratePartUnused()
+{
+	lcMcpTestWindow Window;
+	QVERIFY(Window.Load("0 FILE main.ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3068b.dat\n"));
+
+	const QString FileName = Window.FilePath("saved.mpd");
+
+	MCP_VERIFY(Window.Call("decorate_part", lcGetDecorateArguments(0, "sign.dat")));
+	QVERIFY(Window.Call("list_models").Data.toObject()["models"].toArray()[1].toObject()["not_saved"].toBool());
+
+	lcMcpToolResult Result = Window.Call("save_project", { { "path", FileName } });
+	MCP_VERIFY(Result);
+	QCOMPARE(Result.Data.toObject()["not_saved"].toArray(), QJsonArray{ "sign.dat" });
+
+	MCP_VERIFY(Window.Edit({ QJsonObject{ { "op", "add" }, { "part", "sign.dat" }, { "color", 4 }, { "position", QJsonArray{ 0, 0, 0 } } } }));
+	QVERIFY(!Window.Call("list_models").Data.toObject()["models"].toArray()[1].toObject().contains("not_saved"));
+	QCOMPARE(lcGetSavedFiles(FileName).size(), 3);
+
+	MCP_VERIFY(Window.Call("put_model", { { "name", "sign.dat" }, { "ldraw", "0 Plain\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 3068b.dat\n" }, { "replace", true } }));
+	QCOMPARE(lcGetSavedFiles(FileName), (QStringList{ "FILE main.ldr", "FILE sign.dat" }));
+
+	QJsonObject Again = lcGetDecorateArguments(90, "sign.dat");
+	MCP_ERROR(Window.Call("decorate_part", Again), "already has a model");
+	Again["replace"] = true;
+	MCP_VERIFY(Window.Call("decorate_part", Again));
+	QCOMPARE(lcGetSavedFiles(FileName).size(), 3);
+	QVERIFY(Window.GetLDraw({ { "model", "sign.dat" } }).contains("0 !LEOCAD PART BASE 3068b.dat\n"));
+}
+
+// Trying many pictures doesn't use up the ones that a project can have.
+void lcDecorateTests::McpDecoratePartLimit()
+{
+	lcMcpTestWindow Window;
+	QVERIFY(Window.Load("0 FILE main.ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3068b.dat\n"));
+
+	QStringList Names, Removed;
+
+	for (int PictureIndex = 0; PictureIndex < 80; PictureIndex++)
+	{
+		const lcMcpToolResult Result = Window.Call("decorate_part", lcGetDecorateArguments(PictureIndex));
+		MCP_VERIFY(Result);
+		QVERIFY(lcWaitForParts());
+		QVERIFY(Result.Data.toObject()["created"].toBool());
+		Names += Result.Data.toObject()["part"].toString();
+
+		for (const QJsonValue Name : Result.Data.toObject()["removed_parts"].toArray())
+			Removed += Name.toString();
+	}
+
+	QCOMPARE(Removed, Names.mid(0, 16));
+	QCOMPARE(gApplication->mProject->GetModels().size(), size_t(65));
+	QCOMPARE(gApplication->mProject->GetEmbeddedData().size(), size_t(64));
+
+	// The ones that were removed can be made again.
+	MCP_VERIFY(Window.Call("decorate_part", lcGetDecorateArguments(0)));
+
+	QJsonArray Ops;
+
+	for (const std::unique_ptr<lcModel>& Model : gApplication->mProject->GetModels())
+		if (Model->GetFileName() != "main.ldr")
+			Ops += QJsonObject{ { "op", "add" }, { "part", Model->GetFileName() }, { "color", 4 }, { "position", QJsonArray{ 0, 0, 0 } } };
+
+	QCOMPARE(Ops.size(), 64);
+	MCP_VERIFY(Window.Edit(Ops));
+	MCP_ERROR(Window.Call("decorate_part", lcGetDecorateArguments(200)), "more than 64 pictures");
+	QCOMPARE(gApplication->mProject->GetModels().size(), size_t(65));
+
+	Window.GetModel()->UndoAction();
+	MCP_VERIFY(Window.Call("decorate_part", lcGetDecorateArguments(200)));
+	Window.GetModel()->RedoAction();
+	QCOMPARE(Window.GetPieces().size(), 65);
+
+	for (const std::unique_ptr<lcPiece>& Piece : Window.GetModel()->GetPieces())
+		QVERIFY(Piece->mPieceData->IsLibraryPiece() || Piece->mPieceData->IsModel());
+}
+
+void lcDecorateTests::McpRemoveDecoratedPart()
+{
+	lcMcpTestWindow Window;
+	QVERIFY(Window.Load("0 FILE main.ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3068b.dat\n0 FILE drawn.dat\n0 Drawn\n4 16 0 0 0 1 0 0 1 1 0 0 1 0\n"));
+
+	const QString FileName = Window.FilePath("saved.mpd");
+	const QJsonObject Remove{ { "part", "sign.dat" }, { "remove", true } };
+
+	MCP_ERROR(Window.Call("decorate_part", { { "part", "3068b.dat" } }), "face");
+	MCP_ERROR(Window.Call("decorate_part", Remove), "no model named");
+	MCP_ERROR(Window.Call("decorate_part", { { "part", "drawn.dat" }, { "remove", true } }), "isn't a decorated part");
+	MCP_ERROR(Window.Call("decorate_part", { { "part", "main.ldr" }, { "remove", true } }), "isn't a decorated part");
+	MCP_ERROR(Window.Call("decorate_part", { { "part", "sign.dat" }, { "remove", true }, { "face", "top" } }), "face can't be used");
+
+	MCP_VERIFY(Window.Call("decorate_part", lcGetDecorateArguments(0, "sign.dat")));
+	QVERIFY(lcWaitForParts());
+
+	QObject Receiver;
+	size_t NotifiedModels = 0;
+	connect(gApplication->GetProjectNotifier(), &lcProjectNotifier::ModelsChanged, &Receiver, [&NotifiedModels](const Project* CurrentProject) { NotifiedModels = CurrentProject->GetModels().size(); });
+
+	lcMcpToolResult Result = Window.Call("decorate_part", Remove);
+	MCP_VERIFY(Result);
+	QCOMPARE(NotifiedModels, size_t(2));
+	QCOMPARE(Result.Data.toObject()["removed"].toBool(), true);
+	QCOMPARE(gApplication->mProject->GetModels().size(), size_t(2));
+	QVERIFY(gApplication->mProject->GetEmbeddedData().empty());
+	MCP_ERROR(Window.Edit({ QJsonObject{ { "op", "add" }, { "part", "sign.dat" }, { "color", 4 }, { "position", QJsonArray{ 0, 0, 0 } } } }), "sign.dat");
+
+	// The name can be used again.
+	MCP_VERIFY(Window.Call("decorate_part", lcGetDecorateArguments(0, "sign.dat")));
+	MCP_VERIFY(Window.Edit({ QJsonObject{ { "op", "add" }, { "part", "sign.dat" }, { "color", 4 }, { "position", QJsonArray{ 0, 0, 0 } } } }));
+	MCP_ERROR(Window.Call("decorate_part", Remove), "pieces in these models use it: main.ldr");
+	QCOMPARE(lcGetSavedFiles(FileName).size(), 4);
+
+	// Also for a part that was in the file. Undo still has it.
+	MCP_VERIFY(Window.Call("open_project", { { "path", FileName }, { "discard_changes", true } }));
+	MCP_VERIFY(Window.Edit({ QJsonObject{ { "op", "remove" }, { "pieces", QJsonArray{ Window.GetIds()[1] } } } }));
+	QCOMPARE(lcGetSavedFiles(FileName).size(), 4);
+	Result = Window.Call("decorate_part", Remove);
+	MCP_VERIFY(Result);
+	QCOMPARE(lcGetSavedFiles(FileName), (QStringList{ "FILE main.ldr", "FILE drawn.dat" }));
+	Window.GetModel()->UndoAction();
+	QCOMPARE(lcGetSavedFiles(FileName).size(), 4);
 }
 
 // A client can only use pictures that are in the project, so its text can't make LeoCAD open a file.

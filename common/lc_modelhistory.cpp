@@ -236,6 +236,13 @@ void lcModelHistoryEdit::RenamePieces(const std::vector<lcModelPieceRename>& Ren
 	RenamePieceIds(mEndState);
 }
 
+void lcModelHistoryEdit::AddPieceNames(std::set<std::string>& Names) const
+{
+	for (const lcModelHistoryEditState* State : { &mStartState, &mEndState })
+		for (const lcPieceHistoryState& Piece : State->Pieces.GetStates())
+			Names.insert(lcPiecesLibrary::NormalizePieceDataName(Piece.PieceId.toLatin1().constData()));
+}
+
 void lcModelHistoryEdit::RenameCallouts(const std::vector<lcInstructionsRename>& Renames)
 {
 	for (lcModelHistoryEditState* const State : { &mStartState, &mEndState })

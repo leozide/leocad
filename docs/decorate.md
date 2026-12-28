@@ -12,7 +12,7 @@ Select one or more pieces and choose *Piece > Decorate Part...*.
 - **Fit**, **Position**, **Scale** and **Rotation** move the picture on the face. What is outside of the face is cut off.
 - **Description**: the name of the new part in the parts list, up to 200 characters. It can't start with `!` or with a word that is a command in LDraw files, such as `FILE`, `STEP` or `BFC`.
 
-The preview shows the result, drag it to turn the part. *OK* replaces the pieces as one undo step. The new part stays in the project after undo.
+The preview shows the result, drag it to turn the part. *OK* replaces the pieces as one undo step. The new part stays in the project after undo, see [below](#parts-that-are-not-used).
 
 ## Which faces can be decorated
 
@@ -30,13 +30,23 @@ A part can only have one picture. For a picture on two sides, or on several piec
 
 - PNG and JPEG files of up to 8 MiB, 8192 pixels on a side and 32 megapixels. Damaged files are refused.
 - The picture is saved again with 8 pixels for each LDraw unit, and at most 1024 on a side: 512 x 512 for the top of a 2 x 2 tile. Comments, places and other data of the original file are not saved. Photos of a phone can be on their side, because the note that says which side is up isn't used: turn them with *Rotation*.
-- A project can have 64 pictures with 32 MiB together.
+- A project can have 64 pictures with 32 MiB together. The ones of parts that no piece uses are not counted.
 
 The first limits are also used for pictures in files that are opened. One file can have 4096 pictures with 256 megapixels together. Pictures that are refused stay in the file, and the part is drawn without them. A warning names them
 when the file is opened, also in the result of `open_project`.
 
 The largest files that these limits allow were opened and drawn with less than 3 GB of memory for all of LeoCAD: 8 pictures of 32 megapixels with 16 bits for a color needed 2.9 GB, and 4096 parts with a picture of 256 x 256 pixels each 2.4 GB. A file
 with 10,000 parts and tiny pictures needs 0.5 GB. If there isn't enough memory for a file, the project that was open before stays open.
+
+## Parts that are not used
+
+A decorated part that was made since the project was opened is only saved if a piece uses it, in any model of the project. Until then it stays in the project, so that it can be placed and undo and redo have it. If there are more than 64 parts like this,
+or 32 MiB of pictures, the oldest ones are removed, but not while undo or a view needs them.
+
+These are always saved, also if nothing uses them: decorated parts that were in the file when it was opened, and parts that were changed with `put_model`, because they are like any other model of the project then. Making a part isn't an undo step, only
+the change of the pieces is.
+
+To remove a decorated part, use `decorate_part` with `remove`. There is no way to do it in the window.
 
 ## In parts lists
 

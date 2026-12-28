@@ -5,6 +5,7 @@
 #include "lc_colors.h"
 #include "lc_imagereader.h"
 #include "lc_library.h"
+#include "lc_mainwindow.h"
 #include "lc_model.h"
 #include "lc_partdecorator.h"
 #include "lc_piecedata.h"
@@ -111,8 +112,48 @@ static lcResult<QImage> lcMcpReadPicture(const QJsonObject& Arguments)
 	return lcReadUntrustedImage(File);
 }
 
+lcMcpToolResult lcMcpCommands::RemoveDecoratedPart(const QJsonObject& Arguments)
+{
+	for (const QString& Name : Arguments.keys())
+		if (Name != QLatin1String("part") && Name != QLatin1String("remove"))
+			return lcMcpToolResult::Error(QString::fromLatin1("%1 can't be used with remove.").arg(Name));
+
+	const lcResult<lcModel*> Model = GetModelArgument(QJsonObject{ { "model", Arguments.value(QLatin1String("part")).toString().trimmed() } });
+
+	if (!Model)
+		return lcMcpToolResult::Error(Model.error());
+
+	const QString Name = Model.value()->GetFileName();
+	const lcResult<std::vector<lcModel*>> Result = lcMcpApplyModelChange([&Model]() -> lcResult<std::vector<lcModel*>>
+	{
+		if (const lcResult<void> RemoveResult = lcGetActiveProject()->RemoveDecoratedPart(Model.value()); !RemoveResult)
+			return lcUnexpected(RemoveResult.error());
+
+		gMainWindow->UpdateModels();
+
+		return std::vector<lcModel*>();
+	});
+
+	if (!Result)
+		return lcMcpToolResult::Error(Result.error());
+
+	const bool Kept = lcGetActiveProject()->GetModel(Name) != nullptr;
+	QString Text = QString::fromLatin1("Removed the part %1 and its picture from the project.\n").arg(Name);
+
+	if (Kept)
+		Text = QString::fromLatin1("The part %1 and its picture won't be saved. They are still in the open project, because undo or a view can need them.\n").arg(Name);
+
+	return lcMcpToolResult::Success(Text, QJsonObject{ { "part", Name }, { "removed", !Kept } });
+}
+
 lcMcpToolResult lcMcpCommands::DecoratePart(const QJsonObject& Arguments)
 {
+	if (Arguments.value(QLatin1String("remove")).toBool())
+		return RemoveDecoratedPart(Arguments);
+
+	if (!Arguments.contains(QLatin1String("face")))
+		return lcMcpToolResult::Error(QLatin1String("face is missing, use list_part_faces to find the faces of the part."));
+
 	const lcResult<lcPartDecorator> Decorator = lcMcpOpenDecorator(Arguments);
 
 	if (!Decorator)
@@ -180,13 +221,17 @@ lcMcpToolResult lcMcpCommands::DecoratePart(const QJsonObject& Arguments)
 	if (!Part)
 		return lcMcpToolResult::Error(Part.error());
 
-	const size_t ModelCount = lcGetActiveProject()->GetModels().size();
-	const lcResult<std::vector<lcModel*>> Models = lcMcpApplyModelChange([&Part, &Arguments]() -> lcResult<std::vector<lcModel*>>
+	const bool Created = !GetModelArgument(QJsonObject{ { "model", Part.value().Name } });
+	QStringList RemovedParts;
+	const lcResult<std::vector<lcModel*>> Models = lcMcpApplyModelChange([&Part, &Arguments, &RemovedParts]() -> lcResult<std::vector<lcModel*>>
 	{
-		const lcResult<lcModel*> Model = lcGetActiveProject()->AddDecoratedPart(Part.value(), Arguments.value(QLatin1String("replace")).toBool());
+		const lcResult<lcModel*> Model = lcGetActiveProject()->AddDecoratedPart(Part.value(), Arguments.value(QLatin1String("replace")).toBool(), &RemovedParts);
 
 		if (!Model)
 			return lcUnexpected(Model.error());
+
+		if (!RemovedParts.isEmpty())
+			gMainWindow->UpdateModels();
 
 		return std::vector<lcModel*>{ Model.value() };
 	});
@@ -195,15 +240,22 @@ lcMcpToolResult lcMcpCommands::DecoratePart(const QJsonObject& Arguments)
 		return lcMcpToolResult::Error(Models.error());
 
 	const QString Name = Models.value().front()->GetFileName();
-	const bool Created = lcGetActiveProject()->GetModels().size() != ModelCount;
 	QJsonObject Op{ { "op", "add" }, { "part", Name } };
 
 	if (ColorIndex != -1)
 		Op.insert(QLatin1String("color"), lcMcpColorToJson(gColorList[ColorIndex].Code));
 
-	const QJsonObject Data{ { "part", Name }, { "base_part", Part.value().Base }, { "description", Part.value().Title }, { "created", Created }, { "face", lcMcpFaceToJson(Part.value().Face) }, { "op", Op } };
+	QJsonObject Data{ { "part", Name }, { "base_part", Part.value().Base }, { "description", Part.value().Title }, { "created", Created }, { "face", lcMcpFaceToJson(Part.value().Face) }, { "op", Op } };
 	const QString OpText = QString::fromUtf8(QJsonDocument(Op).toJson(QJsonDocument::Compact));
 
-	return lcMcpToolResult::Success(QString::fromLatin1("The part %1 is %2 with the picture on the face %3. It isn't in a model yet: place it with edit_model, for example with the op %4 and a position, or use op set to change the part of pieces. Look at it with get_snapshot.\n")
-		.arg(Name, Part.value().Base, Part.value().Face.Id, OpText), Data);
+	QString Text = QString::fromLatin1("The part %1 is %2 with the picture on the face %3. It isn't in a model yet: place it with edit_model, for example with the op %4 and a position, or use op set to change the part of pieces. Look at it with get_snapshot.\n")
+		.arg(Name, Part.value().Base, Part.value().Face.Id, OpText);
+
+	if (!RemovedParts.isEmpty())
+	{
+		Text += QLatin1String("These older decorated parts were removed from the project, because no piece uses them and there were too many: ") + RemovedParts.join(QLatin1String(", ")) + QLatin1Char('\n');
+		Data.insert(QLatin1String("removed_parts"), QJsonArray::fromStringList(RemovedParts));
+	}
+
+	return lcMcpToolResult::Success(Text, Data);
 }

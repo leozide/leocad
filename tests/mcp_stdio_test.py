@@ -382,7 +382,7 @@ class StdioTest(unittest.TestCase):
         host = self.start("--mcp-stdio")
         text = host.ask(call(1, "get_project"))["result"]["content"][0]["text"]
         self.assertIn(copies[0], text)
-        self.assertIn(copies[0].encode(), host.errors)
+        host.wait_error(copies[0].encode())
         self.assertFalse(host.ask(call(2, "open_project", {"path": copies[0]}))["result"]["isError"])
         self.assertEqual(len(host.ask(call(3, "get_model"))["result"]["structuredContent"]["pieces"]), 2)
         self.assertFalse(host.ask(call(4, "save_project", {"path": os.path.join(self.directory.name, "saved.mpd")}))["result"]["isError"])
@@ -425,7 +425,7 @@ class StdioTest(unittest.TestCase):
             self.assertIn(copy, result["content"][0]["text"])
             time.sleep(0.1)
 
-        self.assertIn(copy.encode(), server.errors)
+        server.wait_error(copy.encode())
         server.process.send_signal(signal.SIGTERM)
         self.assertEqual(server.wait(), 0)
         self.assertEqual(len(self.recovery_files()), 1)
@@ -607,7 +607,7 @@ class StdioTest(unittest.TestCase):
 
         proxy = self.start("--mcp-stdio")
         self.assertFalse(proxy.ask(add_brick(1))["result"]["isError"])
-        self.assertIn(b"Forwarding to the instance", proxy.errors)
+        proxy.wait_error(b"Forwarding to the instance")
         self.assertEqual(self.piece_count(self.wait_token()), 1)
         self.assertEqual(proxy.finish(), 0)
 

@@ -1055,6 +1055,528 @@ void lcMcpBusyTests::McpBrickLinkChanged()
 	QVERIFY2(Texts[1].endsWith("All parts can be ordered at BrickLink."), qPrintable(Texts[1]));
 }
 
+// Closes the messages of commands that can't do anything, such as copying without a selection.
+struct lcMcpBusyMessages
+{
+	lcMcpBusyMessages(const std::function<void()>& Check = nullptr)
+	{
+		QObject::connect(&Timer, &QTimer::timeout, &Timer, [this, Check]()
+		{
+			QMessageBox* const MessageBox = qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
+
+			if (!Enabled || !MessageBox)
+				return;
+
+			if (Check)
+				Check();
+
+			lcMcpBusyCloseDialog(MessageBox);
+		});
+
+		Timer.start(10);
+	}
+
+	QTimer Timer;
+	bool Enabled = true;
+};
+
+// Random actions of the user and calls of a client, in all orders. Remembers what was accepted, so that it can be repeated without everything else.
+struct lcMcpStress
+{
+	using lcAction = std::function<void(lcMcpBusyWindow&)>;
+
+	lcMcpStress(lcMcpBusyWindow& Window, unsigned int Seed)
+		: Test(Window), Random(Seed), Messages([this]() { Call(false); })
+	{
+	}
+
+	int Get(int Count)
+	{
+		return static_cast<int>(Random() % static_cast<unsigned int>(Count));
+	}
+
+	void Fail(const QString& Text)
+	{
+		if (Error.isEmpty())
+			Error = QString("Step %1: %2").arg(Step).arg(Text);
+	}
+
+	// Something that the user does, which always happens.
+	void Do(const lcAction& Action)
+	{
+		Action(Test);
+		Accept(Action);
+	}
+
+	void Accept(const lcAction& Action)
+	{
+		Accepted.push_back(Action);
+		States.push_back(GetState(Test));
+	}
+
+	// Everything that the next action can depend on.
+	static QString GetState(lcMcpBusyWindow& Window)
+	{
+		QString State;
+
+		// The size of a new view changes later, and the dialogs do this too.
+		QCoreApplication::processEvents();
+
+		const lcView* const View = Window.Window->GetActiveView();
+		const lcVector3 Position = View->GetCamera()->mPosition, Target = View->GetCamera()->mTargetPosition;
+
+		for (const std::unique_ptr<lcModel>& Model : gApplication->mProject->GetModels())
+		{
+			State += QString("%1 step %2 editing %3 undo '%4' redo '%5' selected").arg(Model->GetFileName()).arg(Model->GetCurrentStep()).arg(Model->IsEditing() && !Model->IsPropertyEditUnchanged()).arg(Model->GetUndoDescription(), Model->GetRedoDescription());
+
+			for (const std::unique_ptr<lcPiece>& Piece : Model->GetPieces())
+				State += QString(" %1%2").arg(Piece->IsSelected()).arg(Piece->IsFocused());
+
+			State += QChar(10) + Window.GetLDraw({ { "model", Model->GetFileName() } });
+		}
+
+		return State + QString("active %1 tool %2 camera %3 %4 %5, %6 %7 %8\n").arg(Window.GetModel()->GetFileName()).arg(static_cast<int>(Window.Window->GetTool())).arg(Position.x).arg(Position.y).arg(Position.z).arg(Target.x).arg(Target.y).arg(Target.z);
+	}
+
+	void Command(lcCommandId Id)
+	{
+		Do([Id](lcMcpBusyWindow& Window) { Window.Window->HandleCommand(Id); });
+	}
+
+	void Read()
+	{
+		static const std::vector<std::pair<const char*, QJsonObject>> Calls
+		{
+			{ "get_project", {} }, { "get_model", {} }, { "get_ldraw", {} }, { "get_parts_list", {} }, { "check_model", {} }, { "list_models", {} }, { "suggest_steps", {} }, { "get_instructions", {} },
+			{ "get_snapshot", { { "width", 64 }, { "height", 64 }, { "step", 1 } } }
+		};
+		const auto& [Name, Arguments] = Calls[Get(static_cast<int>(Calls.size()) - (lcMcpBusyHasPictures() ? 0 : 1))];
+		const lcMcpToolResult Result = Test.Call(Name, Arguments);
+
+		Reads++;
+
+		// These are errors for an empty model, and not about the state of the window.
+		if (!Result.Ok && (Result.Text.contains("busy") || Result.Text.contains("can't be used")))
+			Fail(QString("%1: %2").arg(Name, Result.Text));
+	}
+
+	// Calls a tool that changes something. The state that get_project returns says if it works.
+	void Change(std::optional<bool> Expected = std::nullopt)
+	{
+		// The same pieces have other ids in another window.
+		const auto GetIds = [Index = Get(1000)](lcMcpBusyWindow& Window)
+		{
+			const QJsonArray Ids = Window.GetIds();
+
+			return Ids.isEmpty() ? QJsonArray{ 0 } : QJsonArray{ Ids.at(Index % static_cast<int>(Ids.size())) };
+		};
+		const auto MakeOps = [](const QJsonObject& Op) { return QJsonObject{ { "ops", QJsonArray{ Op } } }; };
+		const QJsonArray Vector{ 20 * (Get(9) - 4), 24 * (Get(5) - 2), 20 * (Get(9) - 4) };
+		const char* Name = "edit_model";
+		QJsonObject Arguments;
+
+		switch (Get(14))
+		{
+		case 0: case 1: case 2:
+			Arguments = MakeOps({ { "op", "add" }, { "part", Get(2) ? "3001.dat" : "3024.dat" }, { "color", Get(16) }, { "position", Vector } });
+			break;
+
+		case 3: case 4: case 5:
+			Arguments = MakeOps({ { "op", "move" }, { "pieces", GetIds(Test) }, { "by", Vector } });
+			break;
+
+		case 6:
+			Arguments = MakeOps({ { "op", "remove" }, { "pieces", GetIds(Test) } });
+			break;
+
+		case 7: case 8:
+			Name = "undo";
+			break;
+
+		case 9:
+			Name = "redo";
+			break;
+
+		case 10:
+			Name = "select";
+			Arguments = { { "pieces", GetIds(Test) } };
+			break;
+
+		case 11:
+			Name = "set_active_model";
+			Arguments = { { "model", Get(2) ? "main.ldr" : "sub.ldr" } };
+			break;
+
+		case 12:
+			Name = "insert_step";
+			Arguments = { { "step", 1 + Get(3) } };
+			break;
+
+		default:
+			Name = "set_step";
+			Arguments = { { "step", 1 + Get(3) } };
+			break;
+		}
+
+		const QJsonObject State = lcMcpBusyGetState(Test);
+		const bool AcceptsChanges = State["accepts_changes"].toBool();
+		const lcMcpToolResult Result = Test.Call(Name, Arguments);
+		const bool Refused = !Result.Ok && Result.Text == State["message"].toString();
+
+		if (Refused == AcceptsChanges)
+			Fail(QString("The state is %1, but %2 returned '%3'").arg(QString::fromUtf8(QJsonDocument(State).toJson(QJsonDocument::Compact)), Name, Result.Text));
+
+		if (Expected && *Expected != AcceptsChanges)
+			Fail(QString("%1 returned '%2'").arg(Name, Result.Text));
+
+		Refusals += Refused;
+		Changes += Result.Ok;
+
+		// Errors in the arguments don't change anything either.
+		if (!Result.Ok)
+			return;
+
+		Accept([=](lcMcpBusyWindow& Window)
+		{
+			QJsonObject Current = Arguments;
+
+			if (Current.contains("pieces"))
+				Current["pieces"] = GetIds(Window);
+
+			if (QJsonArray Ops = Current.value("ops").toArray(); !Ops.isEmpty())
+			{
+				QJsonObject Op = Ops[0].toObject();
+
+				if (Op.contains("pieces"))
+					Op["pieces"] = GetIds(Window);
+
+				Ops[0] = Op;
+				Current["ops"] = Ops;
+			}
+
+			Window.Call(Name, Current);
+		});
+	}
+
+	void Call(std::optional<bool> Expected = std::nullopt)
+	{
+		for (int Count = 1 + Get(3); Count > 0; Count--)
+		{
+			if (Get(3))
+				Change(Expected);
+			else
+				Read();
+		}
+	}
+
+	void OpenDialog()
+	{
+		struct lcDialog
+		{
+			lcCommandId Command;
+			bool Independent;
+			bool NeedsPictures;
+		};
+
+		static const lcDialog Dialogs[]
+		{
+			{ LC_HELP_UPDATES, true, false }, { LC_FILE_RENDER_POVRAY, true, false }, { LC_FILE_RENDER_BLENDER, true, false }, { LC_FILE_SAVEAS, false, false }, { LC_FILE_EXPORT_HTML, false, false },
+			{ LC_MODEL_PROPERTIES, false, false }, { LC_MODEL_LIST, false, false }, { LC_MODEL_NEW, false, false }, { LC_EDIT_SELECT_BY_NAME, false, false },
+			{ LC_VIEW_PREFERENCES, true, true }, { LC_HELP_ABOUT, true, true }, { LC_FILE_INSTRUCTIONS, false, true }, { LC_PIECE_MINIFIG_WIZARD, false, true }
+		};
+
+		const lcDialog& Dialog = Dialogs[Get(static_cast<int>(std::size(Dialogs)))];
+
+		if (Dialog.NeedsPictures && (!lcMcpBusyHasPictures() || Get(4)))
+			return;
+
+		const QScopedValueRollback<bool> Disabled(Messages.Enabled, false);
+
+		if (!lcMcpBusyRunDialog([&]() { Test.Window->HandleCommand(Dialog.Command); }, [&](QWidget*) { Call(Dialog.Independent); }))
+			Fail(QString("The dialog of command %1 wasn't opened or closed").arg(static_cast<int>(Dialog.Command)));
+
+		DialogCount++;
+	}
+
+	void OpenMenu()
+	{
+		QMenu Menu;
+		Menu.addAction("Action");
+		QTimer::singleShot(0, &Menu, [&]()
+		{
+			Call(false);
+			Menu.close();
+		});
+		Menu.exec(QPoint(0, 0));
+	}
+
+	// Presses a button in the view, moves the mouse and releases it.
+	void UseMouse()
+	{
+		static const lcTool Tools[]{ lcTool::Select, lcTool::Select, lcTool::Move, lcTool::Rotate, lcTool::RotateView, lcTool::Pan, lcTool::Zoom, lcTool::Eraser, lcTool::Paint };
+		const lcTool Tool = Tools[Get(static_cast<int>(std::size(Tools)))];
+		const auto GetView = [](lcMcpBusyWindow& Window) { return Window.Window->GetActiveView(); };
+		const auto GetPosition = [this]() { return QPoint(100 + Get(200), 100 + Get(200)); };
+
+		Do([=, Position = GetPosition()](lcMcpBusyWindow& Window)
+		{
+			Window.Window->SetTool(Tool);
+			lcView* const View = GetView(Window);
+			View->SetSize(400, 400);
+			View->SetMousePosition(Position.x(), Position.y());
+			View->OnMouseMove();
+			View->OnLeftButtonDown();
+		});
+
+		Call();
+
+		for (int Count = Get(4); Count > 0; Count--)
+		{
+			Do([=, Position = GetPosition()](lcMcpBusyWindow& Window)
+			{
+				GetView(Window)->SetMousePosition(Position.x(), Position.y());
+				GetView(Window)->OnMouseMove();
+			});
+
+			Call();
+		}
+
+		const bool Cancel = !Get(4);
+
+		Do([=](lcMcpBusyWindow& Window)
+		{
+			if (Cancel)
+				GetView(Window)->CancelTrackingOrClearSelectionAction();
+			else
+				GetView(Window)->OnLeftButtonUp();
+
+			Window.Window->SetTool(lcTool::Select);
+		});
+	}
+
+	// Types in a field of the properties. The names and the order are the same in all windows.
+	void UseField()
+	{
+		const auto Use = [](lcMcpBusyWindow& Window, const std::function<void(lcMcpBusyField&)>& Action)
+		{
+			lcMcpBusyField Field(Window, "Position of the object");
+
+			if (Field.Field)
+				Action(Field);
+		};
+
+		if (const lcDoubleSpinBox* const Field = lcMcpBusyField(Test, "Position of the object").Field; !Field || !Field->isEnabled() || !Field->isVisibleTo(Test.Window.get()))
+			return;
+
+		Do([=](lcMcpBusyWindow& Window) { Use(Window, [](lcMcpBusyField& Field) { Field.SetFocus(true); }); });
+		Call(true);
+
+		if (Get(3))
+		{
+			const QString Text = Get(4) ? QString::number(Get(200) - 100) : QString("-");
+
+			Do([=](lcMcpBusyWindow& Window) { Use(Window, [&Text](lcMcpBusyField& Field) { if (Field.Field->isEnabled()) Field.Type(Text); }); });
+			Call();
+
+			if (const int End = Get(3); End < 2)
+				Do([=](lcMcpBusyWindow& Window) { Use(Window, [End](lcMcpBusyField& Field) { Field.PressKey(End ? Qt::Key_Return : Qt::Key_Escape); }); });
+		}
+
+		Call();
+		Do([=](lcMcpBusyWindow& Window) { Use(Window, [](lcMcpBusyField& Field) { Field.SetFocus(false); }); });
+	}
+
+	void UseCommand()
+	{
+		static const lcCommandId Commands[]
+		{
+			LC_EDIT_UNDO, LC_EDIT_UNDO, LC_EDIT_UNDO, LC_EDIT_REDO, LC_EDIT_REDO, LC_EDIT_SELECT_ALL, LC_EDIT_SELECT_NONE, LC_PIECE_DELETE, LC_PIECE_DUPLICATE, LC_PIECE_MOVE_PLUSX, LC_PIECE_MOVE_MINUSY,
+			LC_PIECE_ROTATE_PLUSZ, LC_VIEW_TIME_NEXT, LC_VIEW_TIME_PREVIOUS, LC_VIEW_TIME_LAST, LC_VIEW_TIME_INSERT_BEFORE, LC_PIECE_SHOW_LATER, LC_PIECE_HIDE_SELECTED, LC_PIECE_UNHIDE_ALL, LC_EDIT_SELECT_INVERT
+		};
+
+		Command(Commands[Get(static_cast<int>(std::size(Commands)))]);
+	}
+
+	void Run(int Steps)
+	{
+		for (Step = 0; Step < Steps && Error.isEmpty(); Step++)
+		{
+			switch (Get(12))
+			{
+			case 0: case 1: case 2: case 3:
+				Call(true);
+				break;
+
+			case 4:
+				OpenDialog();
+				break;
+
+			case 5:
+				OpenMenu();
+				break;
+
+			case 6: case 7:
+				UseMouse();
+				break;
+
+			case 8: case 9:
+				UseField();
+				break;
+
+			default:
+				UseCommand();
+				break;
+			}
+
+			// Copies would fill the model.
+			if (Test.GetModel()->GetPieces().size() > 60)
+			{
+				Command(LC_EDIT_SELECT_ALL);
+				Command(LC_PIECE_DELETE);
+			}
+
+			for (const std::unique_ptr<lcModel>& Model : gApplication->mProject->GetModels())
+				if (Model->IsEditing())
+					Fail("An edit didn't end");
+		}
+	}
+
+	lcMcpBusyWindow& Test;
+	std::mt19937 Random;
+	lcMcpBusyMessages Messages;
+	std::vector<lcAction> Accepted;
+	QStringList States;
+	QString Error;
+	int Step = 0;
+	int Reads = 0;
+	int Changes = 0;
+	int Refusals = 0;
+	int DialogCount = 0;
+};
+
+static QString lcMcpBusyGetFile(lcMcpTestWindow& Test)
+{
+	// Pieces with key frames are saved where they are in the current step.
+	for (const std::unique_ptr<lcModel>& Model : gApplication->mProject->GetModels())
+		Model->SetCurrentStep(1);
+
+	const QString File = Test.GetLDraw({ { "model", "main.ldr" } }) + Test.GetLDraw({ { "model", "sub.ldr" } });
+
+	// Submodels are shown with all of their steps.
+	for (const std::unique_ptr<lcModel>& Model : gApplication->mProject->GetModels())
+		if (!Model->IsActive())
+			Model->CalculateStep(LC_STEP_MAX);
+
+	return File;
+}
+
+// The first change adds the lines for the author and the name, which undo leaves there.
+static bool lcMcpBusyStart(lcMcpTestWindow& Test)
+{
+	for (const std::unique_ptr<lcModel>& Model : gApplication->mProject->GetModels())
+	{
+		if (!Test.Call("edit_model", { { "model", Model->GetFileName() }, { "ops", lcMcpBusyAddOps() } }).Ok)
+			return false;
+
+		Model->UndoAction();
+	}
+
+	return true;
+}
+
+// Returns the first lines that are different.
+static QString lcMcpBusyCompare(const QString& Actual, const QString& Expected)
+{
+	const QStringList ActualLines = Actual.split(QChar(10)), ExpectedLines = Expected.split(QChar(10));
+
+	for (int Line = 0; Line < qMax(ActualLines.size(), ExpectedLines.size()); Line++)
+		if (ActualLines.value(Line) != ExpectedLines.value(Line))
+			return QString("Line %1 of %2 and %3 is '%4' and not '%5'").arg(Line).arg(ActualLines.size()).arg(ExpectedLines.size()).arg(ActualLines.value(Line), ExpectedLines.value(Line));
+
+	return QString();
+}
+
+void lcMcpBusyTests::McpStress_data()
+{
+	QTest::addColumn<int>("Seed");
+
+	for (int Seed = 1; Seed <= 8; Seed++)
+		QTest::newRow(QByteArray::number(Seed).constData()) << Seed;
+}
+
+// Set LEOCAD_TEST_STRESS_STEPS for a longer run. If a step fails, the state after each accepted action tells where the difference began.
+void lcMcpBusyTests::McpStress()
+{
+	QFETCH(int, Seed);
+
+	const int Steps = qEnvironmentVariableIsSet("LEOCAD_TEST_STRESS_STEPS") ? qEnvironmentVariableIntValue("LEOCAD_TEST_STRESS_STEPS") : lcMcpBusyHasPictures() ? 50 : 250;
+	const QNetworkProxy Proxy = QNetworkProxy::applicationProxy();
+	QNetworkProxy::setApplicationProxy(QNetworkProxy(QNetworkProxy::HttpProxy, "127.0.0.1", 9));
+	const auto Restore = qScopeGuard([&Proxy]() { QNetworkProxy::setApplicationProxy(Proxy); });
+
+	std::vector<lcMcpStress::lcAction> Accepted;
+	QStringList States;
+	QString Start, Expected;
+
+	{
+		lcMcpBusyWindow Test;
+		QVERIFY(Test.OpenWindow());
+
+		QVERIFY(lcMcpBusyStart(Test));
+		Start = lcMcpBusyGetFile(Test);
+		lcMcpStress Stress(Test, static_cast<unsigned int>(Seed));
+
+		Stress.Run(Steps);
+		QVERIFY2(Stress.Error.isEmpty(), qPrintable(Stress.Error));
+		qInfo("%d steps, %d dialogs, %d calls that read, %d that changed something, %d refused", Steps, Stress.DialogCount, Stress.Reads, Stress.Changes, Stress.Refusals);
+
+		Accepted = std::move(Stress.Accepted);
+		States = Stress.States;
+		Expected = lcMcpBusyGetFile(Test);
+
+		// Everything can be undone and redone.
+		for (const std::unique_ptr<lcModel>& Model : gApplication->mProject->GetModels())
+		{
+			int Count = 0;
+
+			while (!Model->GetUndoDescription().isEmpty())
+			{
+				Model->UndoAction();
+				Count++;
+			}
+
+			while (Count--)
+				Model->RedoAction();
+		}
+
+		QCOMPARE(lcMcpBusyCompare(lcMcpBusyGetFile(Test), Expected), QString());
+
+		for (const std::unique_ptr<lcModel>& Model : gApplication->mProject->GetModels())
+			while (!Model->GetUndoDescription().isEmpty())
+				Model->UndoAction();
+
+		QCOMPARE(lcMcpBusyCompare(lcMcpBusyGetFile(Test), Start), QString());
+	}
+
+	// Without the dialogs, the menus, and the calls that only read or were refused.
+	lcMcpBusyWindow Test;
+	QVERIFY(Test.OpenWindow());
+	QVERIFY(lcMcpBusyStart(Test));
+	QCOMPARE(lcMcpBusyCompare(lcMcpBusyGetFile(Test), Start), QString());
+
+	const lcMcpBusyMessages Messages;
+
+	for (size_t Action = 0; Action < Accepted.size(); Action++)
+	{
+		Accepted[Action](Test);
+
+		const QString Difference = lcMcpBusyCompare(lcMcpStress::GetState(Test), States[static_cast<int>(Action)]);
+		QVERIFY2(Difference.isEmpty(), qPrintable(QString("Action %1 of %2: %3").arg(Action).arg(Accepted.size()).arg(Difference)));
+	}
+
+	QCOMPARE(lcMcpBusyCompare(lcMcpBusyGetFile(Test), Expected), QString());
+}
+
 void lcMcpBusyTests::McpNestedDialogs()
 {
 	lcMcpBusyWindow Test;

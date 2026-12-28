@@ -525,6 +525,42 @@ void lcRenderDialogTests::RenderCancel()
 #endif
 }
 
+// The program renders the scene that was written when it started, whatever MCP clients do with the project meanwhile.
+void lcRenderDialogTests::RenderWhileModelChanges()
+{
+#if LC_TEST_RENDER_DIALOG
+	lcPovTest Test;
+
+	QVERIFY(Test.Start());
+	QVERIFY(Test.Fake.Write("wait", QByteArray()));
+
+	Test.GetButton("Render")->click();
+	QVERIFY(QTest::qWaitFor([&Test]() { return Test.Fake.WasStarted(); }, 10000));
+
+	const QStringList Arguments = Test.Fake.GetArguments();
+	const QString SceneName = Arguments.filter(QRegularExpression("^\\+I")).value(0).mid(2).remove('"');
+	const QByteArray Scene = Test.Fake.Read("scene.pov");
+	const auto ReadScene = [&SceneName]() { QFile File(SceneName); return File.open(QIODevice::ReadOnly) ? File.readAll() : QByteArray(); };
+
+	QVERIFY(Scene.contains("3005"));
+	QVERIFY(Test.Window.Call("new_project", { { "discard_changes", true } }).Ok);
+	QVERIFY(Test.Window.Edit({ QJsonObject{ { "op", "add" }, { "part", "3001.dat" }, { "color", 4 }, { "position", QJsonArray{ 0, 0, 0 } } } }).Ok);
+	QTest::qWait(50);
+	QCOMPARE(ReadScene(), Scene);
+
+	Test.GetButton("Cancel")->click();
+	QVERIFY(Test.GetButton("Render"));
+
+	// The next one has the new model.
+	QVERIFY(QFile::remove(Test.Fake.Directory.filePath("wait")));
+	QVERIFY(Test.Render());
+	QVERIFY(Test.Fake.Read("scene.pov").contains("3001"));
+	QVERIFY(!Test.Fake.Read("scene.pov").contains("3005"));
+#else
+	QSKIP("The renderers are only replaced on Linux.");
+#endif
+}
+
 void lcRenderDialogTests::RenderBlenderArguments_data()
 {
 	QTest::addColumn<QString>("Module");

@@ -5,31 +5,89 @@
 #include "lc_piecedata.h"
 #include "lc_qutils.h"
 
-lcBrickLinkDialog::lcBrickLinkDialog(QWidget* Parent, const lcBrickLinkReport& Report)
-	: QDialog(Parent), mReport(Report), ui(new Ui::lcBrickLinkDialog)
+lcBrickLinkDialog::lcBrickLinkDialog(QWidget* Parent, const lcBrickLinkReport& Report, const std::function<lcBrickLinkReport()>& GetReport)
+	: QDialog(Parent), mReport(Report), mGetReport(GetReport), ui(new Ui::lcBrickLinkDialog)
 {
 	ui->setupUi(this);
 	lcSetupDialogHelp(this, ui->buttonBox);
 
-	QPushButton* const ExportButton = ui->buttonBox->addButton(tr("&Export Anyway"), QDialogButtonBox::AcceptRole);
-	QPushButton* const SelectButton = ui->buttonBox->addButton(tr("&Select Pieces"), QDialogButtonBox::ActionRole);
+	mExportButton = ui->buttonBox->addButton(tr("&Export Anyway"), QDialogButtonBox::AcceptRole);
+	mSelectButton = ui->buttonBox->addButton(tr("&Select Pieces"), QDialogButtonBox::ActionRole);
 
-	ExportButton->setEnabled(!Report.Items.empty());
-	SelectButton->setToolTip(tr("Close this window without exporting the list, and select the pieces of the selected rows, or of all rows. Submodels are selected if the pieces are inside of them."));
+	mSelectButton->setToolTip(tr("Close this window without exporting the list, and select the pieces of the selected rows, or of all rows. Submodels are selected if the pieces are inside of them."));
 
-	connect(SelectButton, &QPushButton::clicked, this, [this]() { done(SelectPieces); });
+	connect(mSelectButton, &QPushButton::clicked, this, [this]() { done(SelectPieces); });
 
-	AddIssues();
+	ui->issues->header()->setStretchLastSection(false);
+	ui->issues->header()->setSectionResizeMode(0, QHeaderView::Stretch);
+	ui->issues->header()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
+	ui->issues->header()->setSectionResizeMode(2, QHeaderView::ResizeToContents);
 
-	SelectButton->setEnabled(!GetSelectedPieces().empty());
-	ui->summary->setText(Report.Items.empty() ? tr("None of the parts can be ordered at BrickLink.") : tr("Some of the parts can't be ordered at BrickLink as they are."));
-	ui->unconfirmed->setText(tr("%n items in the list have the LDraw number, because LeoCAD doesn't know if BrickLink uses another one. For ordinary parts both are nearly always the same.", nullptr, Report.Unconfirmed));
-	ui->unconfirmed->setVisible(Report.Unconfirmed != 0);
+	ShowReport();
 }
 
 lcBrickLinkDialog::~lcBrickLinkDialog()
 {
 	delete ui;
+}
+
+void lcBrickLinkDialog::done(int Result)
+{
+	if (Result != QDialog::Rejected && mGetReport)
+	{
+		const lcBrickLinkReport Report = mGetReport();
+
+		if (GetContents(Report) != mContents)
+		{
+			mReport = Report;
+			ShowReport();
+			ui->summary->setText(tr("The model has changed while this window was open. This is the new result, so please choose again.") + QLatin1Char(' ') + ui->summary->text());
+			return;
+		}
+	}
+
+	QDialog::done(Result);
+}
+
+QStringList lcBrickLinkDialog::GetContents(const lcBrickLinkReport& Report)
+{
+	const auto GetIds = [](const std::vector<lcObjectId>& Ids)
+	{
+		QStringList Texts;
+
+		for (const lcObjectId Id : Ids)
+			Texts.append(QString::number(static_cast<uint32_t>(Id)));
+
+		return Texts.join(QLatin1Char(','));
+	};
+
+	QStringList Contents{ QString::number(Report.Items.empty()), QString::number(Report.Unconfirmed) };
+
+	for (const lcBrickLinkIssue& Issue : Report.Issues)
+		Contents << QString::number(static_cast<int>(Issue.Type)) << QString::fromLatin1(Issue.PieceData->mFileName) << QString::number(Issue.ColorIndex) << QString::number(Issue.Count) << GetIds(Issue.Pieces) << GetIds(Issue.Submodels);
+
+	return Contents;
+}
+
+void lcBrickLinkDialog::ShowReport()
+{
+	mContents = GetContents(mReport);
+	ui->issues->clear();
+
+	AddIssues();
+
+	mExportButton->setEnabled(!mReport.Items.empty());
+	mSelectButton->setEnabled(!GetSelectedPieces().empty());
+
+	if (mReport.Items.empty())
+		ui->summary->setText(tr("None of the parts can be ordered at BrickLink."));
+	else if (mReport.HasWarnings())
+		ui->summary->setText(tr("Some of the parts can't be ordered at BrickLink as they are."));
+	else
+		ui->summary->setText(tr("All parts can be ordered at BrickLink."));
+
+	ui->unconfirmed->setText(tr("%n items in the list have the LDraw number, because LeoCAD doesn't know if BrickLink uses another one. For ordinary parts both are nearly always the same.", nullptr, mReport.Unconfirmed));
+	ui->unconfirmed->setVisible(mReport.Unconfirmed != 0);
 }
 
 void lcBrickLinkDialog::AddIssues()
@@ -95,11 +153,6 @@ void lcBrickLinkDialog::AddIssues()
 
 		Previous = &Issue;
 	}
-
-	ui->issues->header()->setStretchLastSection(false);
-	ui->issues->header()->setSectionResizeMode(0, QHeaderView::Stretch);
-	ui->issues->header()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
-	ui->issues->header()->setSectionResizeMode(2, QHeaderView::ResizeToContents);
 }
 
 std::vector<lcObjectId> lcBrickLinkDialog::GetSelectedPieces() const

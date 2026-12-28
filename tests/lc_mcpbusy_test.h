@@ -25,6 +25,7 @@ private slots:
 	void McpIndependentDialogs();
 	void McpFindSetsFromMenu();
 	void McpAcceptPreferences();
+	void McpBrickLinkChanged();
 	void McpNestedDialogs();
 	void McpDialogMessages();
 	void McpMenuState();

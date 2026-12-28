@@ -16,6 +16,7 @@ private slots:
 	void RenderPovFailure();
 	void RenderPovMissing();
 	void RenderCancel();
+	void RenderWhileModelChanges();
 	void RenderBlenderArguments_data();
 	void RenderBlenderArguments();
 	void RenderBlenderFailure();

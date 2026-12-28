@@ -674,10 +674,10 @@ static void lcMcpBusyAddDialogs(bool OnlyIndependent)
 	Add("export csv", LC_FILE_EXPORT_CSV, "Export CSV");
 	Add("export wavefront", LC_FILE_EXPORT_WAVEFRONT, "Export Wavefront");
 	Add("export povray", LC_FILE_EXPORT_POVRAY, "Export POV-Ray");
-	Add("bricklink check", LC_FILE_EXPORT_BRICKLINK, "BrickLink");
-	Add("render povray", LC_FILE_RENDER_POVRAY, "POV-Ray");
-	Add("render blender", LC_FILE_RENDER_BLENDER, "Blender");
-	Add("open in blender", LC_FILE_RENDER_OPEN_IN_BLENDER, "Blender");
+	Add("bricklink check", LC_FILE_EXPORT_BRICKLINK, "BrickLink", false, true);
+	Add("render povray", LC_FILE_RENDER_POVRAY, "POV-Ray", false, true);
+	Add("render blender", LC_FILE_RENDER_BLENDER, "Blender", false, true);
+	Add("open in blender", LC_FILE_RENDER_OPEN_IN_BLENDER, "Blender", false, true);
 	Add("instructions", LC_FILE_INSTRUCTIONS, "Instructions", true);
 	Add("print", LC_FILE_PRINT, "Print", true);
 	Add("print preview", LC_FILE_PRINT_PREVIEW, "Print Preview", true);
@@ -948,6 +948,111 @@ void lcMcpBusyTests::McpAcceptPreferences()
 		MCP_VERIFY(lcMcpBusyAdd(Test));
 		MCP_VERIFY(Test.Call("get_snapshot", { { "width", 64 }, { "height", 64 } }));
 	}
+}
+
+static const char gMcpBrickLinkModel[] =
+	"0 FILE main.ldr\n"
+	"1 4 0 -24 0 1 0 0 0 1 0 0 0 1 3001.dat\n"
+	"1 4 0 -48 0 1 0 0 0 1 0 0 0 1 missing1.dat\n"
+	"1 4 0 -72 0 1 0 0 0 1 0 0 0 1 missing2.dat\n";
+
+// The dialog never uses a list of pieces that isn't the one of the model any more.
+void lcMcpBusyTests::McpBrickLinkChanged()
+{
+	lcMcpBusyWindow Test;
+	QVERIFY(Test.OpenWindow(gMcpBrickLinkModel));
+
+	const QJsonArray Ids = Test.GetIds();
+	QStringList Texts;
+	bool Open = false;
+
+	const auto FindButton = [](QWidget* Dialog, const QString& Text) -> QPushButton*
+	{
+		for (QPushButton* const Button : Dialog->findChildren<QPushButton*>())
+			if (Button->text() == Text)
+				return Button;
+
+		return nullptr;
+	};
+
+	const auto GetProblems = [&Texts](QWidget* Dialog)
+	{
+		const QTreeWidget* const Tree = Dialog->findChild<QTreeWidget*>("issues");
+		QStringList Problems;
+
+		for (int Index = 0; Index < Tree->topLevelItemCount(); Index++)
+			for (int Child = 0; Child < Tree->topLevelItem(Index)->childCount(); Child++)
+				Problems.append(Tree->topLevelItem(Index)->child(Child)->text(0));
+
+		Texts.append(Problems.join(QChar(',')));
+	};
+
+	const auto Run = [&](const std::function<void(QWidget*)>& Check)
+	{
+		Texts.clear();
+		Open = false;
+		return lcMcpBusyRunDialog([&]() { Test.Window->HandleCommand(LC_FILE_EXPORT_BRICKLINK); }, Check);
+	};
+
+	const auto GetSelected = [&Test]()
+	{
+		QStringList Selected;
+
+		for (const std::unique_ptr<lcPiece>& Piece : Test.GetModel()->GetPieces())
+			if (Piece->IsSelected())
+				Selected.append(QString::fromLatin1(Piece->mPieceData->mFileName));
+
+		return Selected;
+	};
+
+	// A piece of the list is gone.
+	QVERIFY(Run([&](QWidget* Dialog)
+	{
+		GetProblems(Dialog);
+		MCP_VERIFY(Test.Edit({ QJsonObject{ { "op", "remove" }, { "pieces", QJsonArray{ Ids[1] } } } }));
+		FindButton(Dialog, "&Select Pieces")->click();
+		Open = Dialog->isVisible();
+		GetProblems(Dialog);
+		Texts.append(Dialog->findChild<QLabel*>("summary")->text());
+		FindButton(Dialog, "&Select Pieces")->click();
+	}));
+
+	QVERIFY(Open);
+	QCOMPARE(Texts.size(), 3);
+	QVERIFY2(Texts[0].contains("missing1.dat") && Texts[0].contains("missing2.dat"), qPrintable(Texts[0]));
+	QVERIFY2(!Texts[1].contains("missing1.dat") && Texts[1].contains("missing2.dat"), qPrintable(Texts[1]));
+	QVERIFY2(Texts[2].startsWith("The model has changed while this window was open."), qPrintable(Texts[2]));
+	QCOMPARE(GetSelected(), QStringList("missing2.dat"));
+
+	// Other changes don't matter.
+	QVERIFY(Run([&](QWidget* Dialog)
+	{
+		MCP_VERIFY(lcMcpBusyAdd(Test));
+		FindButton(Dialog, "&Select Pieces")->click();
+		Open = Dialog->isVisible();
+	}));
+
+	QVERIFY(!Open);
+	QCOMPARE(GetSelected(), QStringList("missing2.dat"));
+
+	// The whole project is another one, and nothing is wrong with it.
+	QVERIFY(Run([&](QWidget* Dialog)
+	{
+		MCP_VERIFY(Test.Call("new_project", { { "discard_changes", true } }));
+		MCP_VERIFY(lcMcpBusyAdd(Test));
+		FindButton(Dialog, "&Export Anyway")->click();
+		Open = Dialog->isVisible();
+		GetProblems(Dialog);
+		Texts.append(Dialog->findChild<QLabel*>("summary")->text());
+		QVERIFY(!FindButton(Dialog, "&Select Pieces")->isEnabled());
+		QVERIFY(FindButton(Dialog, "&Export Anyway")->isEnabled());
+		static_cast<QDialog*>(Dialog)->reject();
+	}));
+
+	QVERIFY(Open);
+	QCOMPARE(Texts.size(), 2);
+	QCOMPARE(Texts[0], QString());
+	QVERIFY2(Texts[1].endsWith("All parts can be ordered at BrickLink."), qPrintable(Texts[1]));
 }
 
 void lcMcpBusyTests::McpNestedDialogs()

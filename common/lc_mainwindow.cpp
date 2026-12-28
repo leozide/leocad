@@ -1599,17 +1599,20 @@ void lcMainWindow::ShowHTMLDialog()
 
 void lcMainWindow::ShowExportBrickLinkDialog()
 {
-	Project* const Project = lcGetActiveProject();
-	lcModel* const Model = Project->GetMainModel();
-	const lcBrickLinkReport Report = lcCheckBrickLink(Model);
+	const auto GetReport = []() { return lcCheckBrickLink(lcGetActiveProject()->GetMainModel()); };
+	const lcBrickLinkReport Report = GetReport();
 
 	if (Report.HasWarnings())
 	{
-		lcBrickLinkDialog Dialog(this, Report);
+		lcBrickLinkDialog Dialog(this, Report, GetReport);
+		lcMcpSetIndependentDialog(&Dialog);
 		const int Result = Dialog.exec();
 
 		if (Result == lcBrickLinkDialog::SelectPieces)
 		{
+			// MCP clients can open another project while the dialog is open.
+			Project* const Project = lcGetActiveProject();
+			lcModel* const Model = Project->GetMainModel();
 			std::vector<lcPiece*> Pieces;
 
 			for (const lcObjectId Id : Dialog.GetSelectedPieces())
@@ -1627,7 +1630,7 @@ void lcMainWindow::ShowExportBrickLinkDialog()
 			return;
 	}
 
-	ShowResultError(Project->ExportBrickLink(QString()), tr("Export BrickLink"));
+	ShowResultError(lcGetActiveProject()->ExportBrickLink(QString()), tr("Export BrickLink"));
 }
 
 void lcMainWindow::ShowExportPOVRayDialog()
@@ -1667,6 +1670,7 @@ void lcMainWindow::ShowRenderDialog(lcRenderDialogMode RenderDialogMode)
 {
 #if !LC_DISABLE_RENDER_DIALOG
 	lcRenderDialog Dialog(this, RenderDialogMode);
+	lcMcpSetIndependentDialog(&Dialog);
 	Dialog.exec();
 #endif // !LC_DISABLE_RENDER_DIALOG
 }

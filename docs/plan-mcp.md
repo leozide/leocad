@@ -31,7 +31,7 @@ passed offscreen (9 skipped, native only) and 628 native; process test 22 of 22 
 the full library. Fable re-ran unit and process tests before the commit.
 
 Open from phase 1: a real MCP client has never talked to it (step 3, waits for the user); a plain mouse
-press held still outside the 3D view frees the busy guard after 10 s; translations (`.ts`) not updated, on
+press held still over a window of another program frees the busy guard after 10 s; translations (`.ts`) not updated, on
 purpose; Windows, macOS and Qt 5.9 never built.
 
 **Phase 2 is done and committed** (2026-12-26; 31 commits after the plan commit, HEAD 5bdcc083): benchmark,
@@ -126,6 +126,15 @@ Later, if somebody asks for it: pictures of parts from Studio files, stickers as
 
 `shadow.bin` has no data for the lower side of the wings 43722a/b and 43723a/b, so they are "not checked": it has `s/43722s01.dat`, but
 the library renamed this file to `s/43722as01.dat` and added `s/43722bs01.dat`.
+
+**Fewer refusals of the MCP tools** (user, 2026-12-27: "implement everything, which stops mcp like modal"). The design is in `build/designE/mcp-blockers.md`:
+
+| Stage | Content | State |
+|---|---|---|
+| 1 | reading tools at any time, errors that name the window, `state` in `get_project`, fields, mouse, questions that aren't modal, proxy | done, step 16 of [progress-mcp.md](progress-mcp.md) |
+| 2 | an instructions window that isn't modal and follows changes of the models | open |
+| 3 | changing tools while About, Updates, Find Sets, Preferences, Render or the BrickLink check are open | in work |
+| 4 | exports of the instructions, large checks and imports that don't stop the window and other clients | open |
 
 ### Next steps, in order
 

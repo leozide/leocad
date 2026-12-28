@@ -16,6 +16,7 @@ under a virtual display. Windows, macOS and Qt 5.9 have never been built.
 | Phase 3, package A: building aids | done, reviewed, fixed |
 | Phase 3, package B: exchange and parts | done as far as it needs no data of Rebrickable (commits 1 to 11 of the design), reviewed, fixed |
 | Phase 3, package C: instruction maker | stage 1 (steps) done and reviewed; stage 2 (pages, window, PDF and pictures, MCP tools) done, reviewed, fixed; stage 3 (callouts, movable items) done, reviewed, fixed |
+| MCP while dialogs are open | in work: tools that only read work at any time, changing tools name the window that is in the way (stage 1 of 4); not reviewed yet |
 | Phase 3, package D: render and part designer | the old render dialogs and the scene for POV-Ray are repaired, reviewed, fixed; decorating parts: done, not reviewed yet; a renderer in LeoCAD waits for a decision |
 
 Last full test run (review fixes, 8a27f3e5): unit 278 passed; integration 1455 offscreen (142 skipped) and 1595 native (2 skipped); process test 22 of 22; tool scripts 22 of 22; Qt 5 and Qt 6 alike. The native run had the full
@@ -400,3 +401,22 @@ Findings of a review of the steps, the instructions and the exports. The tests f
 - The process tests waited too short for a message on standard error, which failed now and then. It never failed in 30 runs here, but always with a delay that was added on purpose.
 - On Windows, names like `a.exe:b.bat` are refused, and only an existing `.exe` file is started as administrator. *Not tried*, there is no Windows here.
 - The numbers of sets in the parts library were checked again: 21,352 mentions of 5,592 numbers, and 20 mentions of 10 names with letters, such as `BAM2019` or `comcon023-1`. No number of a minifigure or a book is among them, so nothing had to change.
+
+### 16. MCP: fewer refusals — 2026-12-28
+
+The user asked to remove everything that stops the tools, such as modal dialogs. The design has four stages, see [plan-mcp.md](plan-mcp.md). For users: [mcp.md](mcp.md#while-you-use-leocad).
+
+**Stage 1: reading at any time, and errors that help.**
+
+- **All tools that only read work while a dialog, a menu, a drag or an edit is open**, `get_snapshot` and `get_instructions_page` too. For this, 36 dialogs were opened in a test, with all 16 reading calls in each of them. Only one tool runs at a time.
+- **Tools that change something say what is in the way**: the title of the dialog, or the text of a question, and what the user has to do. `get_project` has a `state` with the same information.
+- **A field in the properties that only has the focus doesn't stop the tools.** Before, one click into *X* stopped them until the user clicked somewhere else. A number that was typed and isn't finished still does.
+- **A scroll bar or a list that is held for more than 10 s** was taken for a mouse button that was released somewhere else. Over a window of LeoCAD the limit is 60 s now. Drags in a view had no limit before and have none now.
+- **"File Changed" and the question about recovered work are not modal anymore.** The project is marked as changed at once, *No* is the default, and the question closes itself after saving or opening another file. `save_project`
+  doesn't replace the changed file without `overwrite`. The recovery question had stopped all tools after a crash until somebody answered it.
+- **A proxy that was started while LeoCAD was busy** answered with the same error forever. It tries again now.
+
+Bugs, each with a test that failed before:
+
+- The minifig wizard crashed without a parts library.
+- After Return in a field of the properties, what was typed next in the same field was an edit without an undo step of its own.

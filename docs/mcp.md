@@ -492,7 +492,16 @@ The assistant can always look at the project, but it can't change it at every mo
 - `get_project` has a `state` for clients: `accepts_changes`, and if it's false the `reason` (`dialog`, `progress`,
   `mouse`, `menu`, `editing`, `no_window` or `no_project`), the name of the `dialog` and a `message`. `window` is `open`, `minimized`,
   `hidden` or `none`.
-- Tools run one at a time. While one runs the window doesn't react, and the calls of other clients wait for it.
+
+Some things stay forbidden on purpose, because they protect your work:
+
+- Changes during a drag, while a menu is open or while a number is typed: you would lose what you are doing, or get something else than you see.
+- Changes while a dialog is open whose result belongs to the model, such as *Array*, *Properties*, *Submodels* or the choice of a file. The dialog would work with pieces that are gone.
+- `new_project` and `open_project` if there are unsaved changes, unless the client says that you agreed to lose them.
+- `save_project` over a file that another program changed, unless the client says so.
+- Closing a dialog or answering a question. Only you can do that.
+
+Tools run one at a time. While one runs the window doesn't react, and the calls of other clients wait for it.
 
 ## Security
 

@@ -15,6 +15,9 @@ public:
 
 	void Update(const std::vector<lcObject*>& Selection, lcObject* Focus);
 
+	// Returns true if the user typed something in a text field that isn't used yet. An update would replace it.
+	bool HasUnfinishedText() const;
+
 	bool eventFilter(QObject* Object, QEvent* Event) override;
 
 protected slots:

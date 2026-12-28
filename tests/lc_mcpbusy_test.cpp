@@ -648,6 +648,104 @@ void lcMcpBusyTests::McpPropertyFieldFocus()
 	QCOMPARE(GetX(), 80.0f);
 }
 
+void lcMcpBusyTests::McpPropertyTextField_data()
+{
+	QTest::addColumn<QString>("ToolTip");
+	QTest::addColumn<QString>("Before");
+	QTest::addColumn<QString>("Typed");
+
+	QTest::newRow("step") << "Step when piece is added to the model" << "1" << "2";
+	QTest::newRow("name") << "Camera name" << "Front" << "Left";
+}
+
+// A tool would replace what the user is typing, because it updates the properties.
+void lcMcpBusyTests::McpPropertyTextField()
+{
+	QFETCH(QString, ToolTip);
+	QFETCH(QString, Before);
+	QFETCH(QString, Typed);
+
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load(gMcpBusyModel));
+
+	lcModel* const Model = Test.GetModel();
+
+	if (ToolTip.startsWith("Camera"))
+		Model->SetSelectionAndFocusAction({}, Model->GetCameras()[0].get(), LC_CAMERA_SECTION_POSITION, lcSelectionMode::Single);
+	else
+		MCP_VERIFY(Test.Call("select", { { "pieces", QJsonArray{ Test.GetIds()[0] } } }));
+
+	QLineEdit* Field = nullptr;
+
+	for (QLineEdit* const Widget : Test.Window->findChildren<QLineEdit*>())
+		if (Widget->toolTip() == ToolTip)
+			Field = Widget;
+
+	const auto SetFocus = [&Field](bool Focus, Qt::FocusReason Reason = Qt::OtherFocusReason)
+	{
+		QFocusEvent Event(Focus ? QEvent::FocusIn : QEvent::FocusOut, Reason);
+		QApplication::sendEvent(Field, &Event);
+	};
+
+	// The field isn't visible, so it only gets events that are sent directly.
+	const auto PressKey = [&Field](int Key, const QString& Text = QString())
+	{
+		QKeyEvent Event(QEvent::KeyPress, Key, Qt::NoModifier, Text);
+		QApplication::sendEvent(Field, &Event);
+	};
+
+	const auto Type = [&Field, &PressKey](const QString& Text)
+	{
+		Field->selectAll();
+
+		for (const QChar Character : Text)
+			PressKey(0, Character);
+	};
+
+	QVERIFY(Field);
+	QCOMPARE(Field->text(), Before);
+	SetFocus(true);
+	MCP_VERIFY(lcMcpBusyAdd(Test));
+
+	Type(Typed);
+	const size_t PieceCount = Model->GetPieces().size();
+	MCP_ERROR(lcMcpBusyAdd(Test), "the user is typing in the properties");
+	QCOMPARE(Field->text(), Typed);
+	QCOMPARE(Model->GetPieces().size(), PieceCount);
+	QCOMPARE(lcMcpBusyGetState(Test)["reason"], QJsonValue("editing"));
+
+	// The menu of the field doesn't end it.
+	QMenu Menu(Field);
+	Menu.addAction("Copy");
+	Menu.popup(QPoint());
+	SetFocus(false, Qt::PopupFocusReason);
+	Menu.close();
+	SetFocus(true, Qt::PopupFocusReason);
+	MCP_ERROR(lcMcpBusyAdd(Test), "the user is typing in the properties");
+
+	PressKey(Qt::Key_Return);
+	MCP_VERIFY(lcMcpBusyAdd(Test));
+	QCOMPARE(Field->text(), Typed);
+
+	// The same text again isn't a change of the model.
+	Type(Typed);
+	PressKey(Qt::Key_Return);
+	MCP_VERIFY(lcMcpBusyAdd(Test));
+
+	Type(Before);
+	SetFocus(false);
+	MCP_VERIFY(lcMcpBusyAdd(Test));
+	QCOMPARE(Field->text(), Before);
+
+	// A text that can't be used doesn't stop the tools after the user left the field.
+	SetFocus(true);
+	Field->selectAll();
+	PressKey(Qt::Key_Delete);
+	MCP_ERROR(lcMcpBusyAdd(Test), "the user is typing in the properties");
+	SetFocus(false);
+	MCP_VERIFY(lcMcpBusyAdd(Test));
+}
+
 // The panel scrolls if the wheel is turned over it, it must not change what is under the mouse.
 void lcMcpBusyTests::PropertyFieldWheel()
 {

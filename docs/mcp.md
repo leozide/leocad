@@ -491,7 +491,7 @@ The assistant can always look at the project, but it can't change it at every mo
 | LeoCAD shows its progress for something else | work | fail until it's done |
 | You drag something or hold a mouse button | work | fail until you release it |
 | A menu is open | work | fail until it's closed |
-| You typed a number in the properties and are still in the field | work | fail until you press Return or Escape, or leave the field |
+| You typed a number or a text in the properties and are still in the field | work | fail until you press Return or Escape, or leave the field |
 
 - If another program changes the file of the project, LeoCAD asks if you want to reload it. This can also be the
   assistant, if it writes the file instead of using the tools. The question doesn't stop you or the tools, and nothing
@@ -512,7 +512,7 @@ The assistant can always look at the project, but it can't change it at every mo
 
 Some things stay forbidden on purpose, because they protect your work:
 
-- Changes during a drag, while a menu is open or while a number is typed: you would lose what you are doing, or get something else than you see.
+- Changes during a drag, while a menu is open or while something is typed in the properties: you would lose what you are doing, or get something else than you see.
 - Changes while a dialog is open whose result belongs to the model, such as *Array*, *Properties*, *Submodels* or the choice of a file. The dialog would work with pieces that are gone.
 - `new_project` and `open_project` if there are unsaved changes, unless the client says that you agreed to lose them.
 - `save_project` over a file that another program changed, unless the client says so.

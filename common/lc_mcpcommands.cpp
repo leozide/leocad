@@ -9,6 +9,7 @@
 #include "lc_model.h"
 #include "lc_modelproxy.h"
 #include "lc_piecedata.h"
+#include "lc_propertieswidget.h"
 #include "lc_view.h"
 #include "project.h"
 
@@ -684,6 +685,9 @@ std::optional<lcMcpBusyState> lcMcpCommands::GetBusyState()
 
 	if (std::any_of(Fields.begin(), Fields.end(), [](const lcDoubleSpinBox* Field) { return Field->HasIncompleteText(); }))
 		return FieldState;
+
+	if (const lcPropertiesWidget* const Properties = gMainWindow->findChild<lcPropertiesWidget*>(); Properties && Properties->HasUnfinishedText())
+		return lcMcpBusyState{ lcMcpBusyReason::Editing, QLatin1String("LeoCAD is busy because the user is typing in the properties. Ask the user to press Return or to leave the field, then try again."), QString() };
 
 	for (const std::unique_ptr<lcModel>& Model : CurrentProject->GetModels())
 	{

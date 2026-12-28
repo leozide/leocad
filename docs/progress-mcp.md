@@ -16,10 +16,10 @@ under a virtual display. Windows, macOS and Qt 5.9 have never been built.
 | Phase 3, package A: building aids | done, reviewed, fixed |
 | Phase 3, package B: exchange and parts | done as far as it needs no data of Rebrickable (commits 1 to 11 of the design), reviewed, fixed |
 | Phase 3, package C: instruction maker | stage 1 (steps) done and reviewed; stage 2 (pages, window, PDF and pictures, MCP tools) done, reviewed, fixed; stage 3 (callouts, movable items) done, reviewed, fixed |
-| MCP while dialogs are open | tools that only read work at any time; changing tools work in six kinds of dialogs and name the window that is in the way otherwise (stages 1 and 3 of 4 done, not reviewed yet); an instructions window that isn't modal and long exports are open |
+| MCP while dialogs are open | tools that only read work at any time; changing tools work in six kinds of dialogs and name the window that is in the way otherwise; the instructions window can stay open and follows the changes (stages 1 to 3 of 4 done, not reviewed yet); long exports are open |
 | Phase 3, package D: render and part designer | the old render dialogs and the scene for POV-Ray are repaired, reviewed, fixed; decorating parts: done, not reviewed yet; a renderer in LeoCAD waits for a decision |
 
-Last full test run (review fixes, 8a27f3e5): unit 278 passed; integration 1455 offscreen (142 skipped) and 1595 native (2 skipped); process test 22 of 22; tool scripts 22 of 22; Qt 5 and Qt 6 alike. The native run had the full
+Last full test run (instructions window that stays open, step 17): unit 279 passed; integration 1545 offscreen (151 skipped) and 1694 native (2 skipped); process test 22 of 22; tool scripts 22 of 22; Qt 5 and Qt 6 alike. The native run had the full
 parts library and the sample files; the 2 need the PDF programs and folders for POV-Ray scenes.
 
 ### Waiting for the user
@@ -46,9 +46,10 @@ Instructions (stage 4 of package C):
 |---|---|---|
 | Warning for hidden new pieces | Marks steps where a new piece is behind others and can't be seen, so that the view can be turned; a step further, turn the view by itself | Do it: the main weakness of the pages, and suggested steps produce such cases |
 | Arrows | An arrow from the box of a callout to the place of the submodel | Do it: with several outlined places on a page nothing says which one the box means |
-| Window that doesn't block | The instructions window no longer blocks the main window and the MCP tools | Do it if Claude should edit instructions while the user watches; the riskiest of the five, because two windows then share one model |
 | Cover page and text | A first page with a picture of the finished model, and free text on pages | Optional |
 | Styles | Fonts, colours, backgrounds, colour of the outline | Mostly not; only a colour for the outline, which is hard to see on brown and orange parts |
+
+The instructions window doesn't block the main window and the tools anymore, this was the fifth one: see step 17.
 
 Weak points of the pages that are in no stage yet: simple pages leave much room empty (several steps on a
 page would use it), and a callout that is used in two steps is drawn twice.
@@ -284,7 +285,7 @@ Bugs, each with a test that failed before:
 
 - **Printing is different now**: all steps of a page and the parts lists are printed, with 300 dpi instead of the resolution of the screen, on the paper size of the instructions. Before, only the first step of each page was
   printed, without parts. The HTML export and the export of images are as before.
-- **The window is new**: pages on the left, the page in the middle, settings on the right. The font and color settings of the old one are gone, they were never saved. It stays modal, so the MCP tools say that it has to be closed.
+- **The window is new**: pages on the left, the page in the middle, settings on the right. The font and color settings of the old one are gone, they were never saved. It was modal, so the MCP tools said that it had to be closed, until step 17.
 - The old pages cut off large models at the top and bottom. Now the camera fits the model in each step, and new pieces have an orange outline.
 - Found by using it: canceling the print preview crashed, Qt can't show a preview without pages. Test and fix are in the same commit, the code wasn't released.
 - Pieces of very large models were black on the pages, the edge lines covered them. The lines are thinner now, and left out if they are still too wide. The test failed before.
@@ -440,7 +441,47 @@ Found, not changed:
 
 - Turning the wheel over the panel with the properties changes the number under the mouse, and the tools have to wait until the user leaves the field. This is not new.
 - Text that isn't finished in fields for steps and names is replaced if a tool changes the model.
-- *Instructions* still stops changing tools (stage 2), and a long export or check stops the window (stage 4).
+- A long export or check stops the window (stage 4).
 - The process test starts LeoCAD with its default settings, so it asks the server of LeoCAD for updates.
 
 **Not tried**: Windows and macOS. There, dialogs of the system for files and colors have an event loop of their own. If such a dialog isn't known to Qt as a modal window, changing tools aren't stopped by it.
+
+### 17. MCP: the instructions window stays open — 2026-12-28
+
+Stage 2 of the design. For users: [instructions.md](instructions.md#the-window).
+
+**What it does now**
+
+- **All tools work while the window is open.** It shows changes of the tools and of the main window a moment later, and *Follow Changes* goes to the page that was changed, but not until 5 seconds after the user did something in the
+  window.
+- **The step is found again by its pieces** if steps are added or removed before it. A number that the user is typing and a view that is being turned stay with this step. If the step is gone, they are dropped with a message.
+- **Undo in the window** only takes back its own changes, and only if nothing else was changed in the same model after that. The button says what it undoes, or why it can't.
+- **Another project** is shown in the same window. Without the new code, and with a window that isn't modal, the test for this crashed, because the pages point to the models of the old project.
+- **During an export or while printing** the tools that change something have to wait. The error names the page and for how long it is running. Closing the window cancels the export first and leaves no file.
+
+**How**: `lcProjectNotifier` has signals for changes of models, projects and preferences. The models don't know who uses them. ("Tell other windows about changes of the models")
+
+Bugs of the old window, each with a test that failed before:
+
+- **Turning the model with the mouse ended when the page was drawn again**, so it only turned until the first pause, and the view wasn't saved. ("Turn the model with the mouse until the button is released")
+- A click or a number that came within 0.6 s after a turn of the mouse wheel was lost. ("Keep a click that follows a turn of the mouse wheel in the instructions window")
+
+Time from the call of `edit_model` until the page is drawn, with OpenGL in software while two other test runs used the computer, so all of them are upper limits:
+
+| Model | Pages | Early step | Middle | Last |
+|---|---|---|---|---|
+| sample 05 | 91 | 0.3 s | 0.4 s | 0.6 s |
+| sample 12 | 112 | 0.5 s | 0.8 s | 0.6 s |
+| 5,000 bricks in 500 steps | 502 | 0.2 s | 0.5 s | 4 to 6 s |
+
+The layout of 502 pages needs 0.02 to 0.04 s of it. The last step has all 5,000 bricks, there it took 3.8 to 5.9 s in several runs, with up to 1.4 s for the picture of the page alone; what the rest is wasn't examined. While nothing
+changes, LeoCAD uses 0.1 to 0.3 % of one core, the same as without the window.
+
+**Random test**: `InstructionsWindowStress` mixes the window, the mouse, exports and the tools. After a quiet moment the page has to be the same as in a new window, and at the end the saved file has to be the same as after the same changes
+without the window. It ran for 6,000 steps without pictures and 6,000 with them, for each of Qt 5 and Qt 6, and for 2,500 with AddressSanitizer. It found the drag that ended.
+
+Tests on 10b2ff5b, before it was rebased onto 1a2c02ca: unit 279; integration 1545 offscreen (151 skipped) and 1694 native (2 skipped); process test 22 of 22; tool scripts 22 of 22; Qt 5 and Qt 6 alike. After that, only the unit tests, the tests of the
+window and the tools, the process test and the scripts ran again, with Qt 6.
+
+**Not tried**: Windows and macOS. There, nobody has seen yet if the window stays above the main window, and if Cmd-Z and Cmd-W go to the right window on macOS. Tools that change something are still refused while a mouse button is held,
+also in this window.

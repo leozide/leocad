@@ -15,11 +15,11 @@ under a virtual display. Windows, macOS and Qt 5.9 have never been built.
 | Renderer for large models | done, reviewed, fixed |
 | Phase 3, package A: building aids | done, reviewed, fixed |
 | Phase 3, package B: exchange and parts | done as far as it needs no data of Rebrickable (commits 1 to 11 of the design), reviewed, fixed |
-| Phase 3, package C: instruction maker | stage 1 (steps) done and reviewed; stage 2 (pages, window, PDF and pictures, MCP tools) done, reviewed, fixed; stage 3 (callouts, movable items) done, not reviewed yet |
-| Phase 3, package D: render and part designer | the old render dialogs and the scene for POV-Ray are repaired, not reviewed yet; decorating parts: done, not reviewed yet; a renderer in LeoCAD waits for a decision |
+| Phase 3, package C: instruction maker | stage 1 (steps) done and reviewed; stage 2 (pages, window, PDF and pictures, MCP tools) done, reviewed, fixed; stage 3 (callouts, movable items) done, reviewed, fixed |
+| Phase 3, package D: render and part designer | the old render dialogs and the scene for POV-Ray are repaired, reviewed, fixed; decorating parts: done, not reviewed yet; a renderer in LeoCAD waits for a decision |
 
-Last full test run (movable items in the instructions, 4317b3d5): unit 278 passed; integration 1340 offscreen (113 skipped) and 1442 native (11 skipped); process test 22 of 22; tool scripts 22 of 22; Qt 5 and Qt 6 alike. The 11 need the full
-parts library, the sample files, the PDF programs or folders for POV-Ray scenes, and all but the one for POV-Ray passed with these in both Qt versions.
+Last full test run (review fixes, 8a27f3e5): unit 278 passed; integration 1455 offscreen (142 skipped) and 1595 native (2 skipped); process test 22 of 22; tool scripts 22 of 22; Qt 5 and Qt 6 alike. The native run had the full
+parts library and the sample files; the 2 need the PDF programs and folders for POV-Ray scenes.
 
 ### Waiting for the user
 
@@ -382,3 +382,21 @@ after they are opened and saved again. ("Make decorated parts")
 Tests on a6ec33fa with the window: unit 278; integration 1408 offscreen (121 skipped) and 1527 native (2 skipped); process test 22 of 22; tool scripts 22 of 22; Qt 5 and Qt 6 alike.
 
 **Not tried**: other programs that open these files, Windows and macOS. Pictures with an orientation in their EXIF data are read without it.
+
+### 15. Review fixes — 2026-12-27
+
+Findings of a review of the steps, the instructions and the exports. The tests failed before, unless it says something else.
+
+- **Adding a piece after opening a file that ends with `0 STEP`** put it into the last step. It gets a step of its own again, as in the LeoCAD that this is based on. Only the number of steps that the tools report is different: it includes the
+  empty step at the end, so there is no "step 2 of 1" anymore. ("Begin with the empty step after the last one of a file again")
+- **Suggested steps removed callouts, places and views without a word.** Everything that belongs to a step of the old numbering is still removed, but the window and the tool say what before it's done. The page setup and lines of later versions
+  that belong to the model stay, and so do such lines of a step if there is still one with that number.
+- **POV-Ray scenes**: *File > Export* asks before it replaces pictures, a scene that can't be written leaves the old pictures alone, and the scenes `a b` and `a_b` don't share pictures anymore. A very long model name doesn't damage the scene.
+- Instruction lines that make no sense give a warning when a file is opened or imported.
+- Moved items stay 5 mm away from the edges of the paper and above the number of the page.
+- If LeoCAD was killed while it replaced pictures, the next export to the same folder brings the old ones back, or says where they are.
+- The temporary folder of *Open in Blender* is removed when Blender ends, or when LeoCAD exits after that.
+- A picture that couldn't be moved back after a failed export was deleted with the temporary folder. It stays there now, and the next export takes care of it.
+- The process tests waited too short for a message on standard error, which failed now and then. It never failed in 30 runs here, but always with a delay that was added on purpose.
+- On Windows, names like `a.exe:b.bat` are refused, and only an existing `.exe` file is started as administrator. *Not tried*, there is no Windows here.
+- The numbers of sets in the parts library were checked again: 21,352 mentions of 5,592 numbers, and 20 mentions of 10 names with letters, such as `BAM2019` or `comcon023-1`. No number of a minifigure or a book is among them, so nothing had to change.

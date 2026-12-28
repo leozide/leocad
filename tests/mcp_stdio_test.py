@@ -58,6 +58,7 @@ def make_environment(directory):
     env.pop("LEOCAD_MCP_TOKEN", None)
     env.pop("LEOCAD_LIB", None)
     env.setdefault("QT_QPA_PLATFORM", "offscreen")
+    env["LEOCAD_NO_UPDATE_CHECK"] = "1"
 
     for name in ("CONFIG", "CACHE", "DATA"):
         env["XDG_%s_HOME" % name] = os.path.join(directory, name.lower())
@@ -202,6 +203,34 @@ def start_time(process_id):
         return int(file.read().rsplit(b")", 1)[1].split()[19])
 
 
+def remote_addresses(process_id):
+    """Returns the addresses of other computers that a process has a socket for, only on Linux."""
+    sockets = set()
+    addresses = set()
+
+    for name in os.listdir("/proc/%d/fd" % process_id):
+        try:
+            sockets.add(os.readlink("/proc/%d/fd/%s" % (process_id, name)))
+        except OSError:
+            pass
+
+    for protocol in ("tcp", "tcp6", "udp", "udp6"):
+        with open("/proc/%d/net/%s" % (process_id, protocol), encoding="ascii") as file:
+            for fields in (line.split() for line in list(file)[1:]):
+                address = bytes.fromhex(fields[2].split(":")[0])
+
+                if "socket:[%s]" % fields[9] not in sockets or not any(address):
+                    continue
+
+                # The address is in words of the computer. 127.0.0.0/8, also in the form for IPv6, and ::1 are this one.
+                address = b"".join(address[index:index + 4][::-1] if sys.byteorder == "little" else address[index:index + 4] for index in range(0, len(address), 4))
+
+                if address[-4] != 127 and address != bytes(15) + b"\x01":
+                    addresses.add("%s %s" % (protocol, address.hex()))
+
+    return addresses
+
+
 def header(data, name):
     return next((line.split(b":", 1)[1].strip() for line in data.split(b"\r\n") if line.lower().startswith(name.lower() + b":")), None)
 
@@ -299,6 +328,20 @@ class StdioTest(unittest.TestCase):
 
         with open(path, encoding="utf-8") as file:
             self.assertIn("3001.dat", file.read())
+
+    @unittest.skipUnless(os.path.exists("/proc/self/net/tcp"), "needs /proc")
+    def test_no_network(self):
+        """The tests must not contact the server of LeoCAD, which has the version number of the latest release."""
+        for option in ("--mcp", "--mcp-stdio"):
+            process = self.start_server(option=option)
+            end = time.monotonic() + 2
+
+            while time.monotonic() < end:
+                self.assertEqual(remote_addresses(process.process.pid), set())
+                time.sleep(0.005)
+
+            process.process.send_signal(signal.SIGTERM)
+            self.assertEqual(process.wait(), 0)
 
     def test_framing(self):
         host = self.start("--mcp-stdio")

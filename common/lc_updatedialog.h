@@ -7,6 +7,9 @@ namespace Ui {
 class lcUpdateDialog;
 }
 
+// Returns false if LeoCAD must not contact its server by itself, because of the preferences or the environment variable LEOCAD_NO_UPDATE_CHECK.
+bool lcIsInitialUpdateCheckEnabled();
+
 void lcDoInitialUpdateCheck();
 
 class lcUpdateDialog : public QDialog

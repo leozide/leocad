@@ -131,6 +131,10 @@ class InstanceTest(unittest.TestCase):
         self.assertEqual(environment["LEOCAD_MCP_TOKEN"], instance.token)
         self.assertNotEqual(self.start()[0].token, instance.token)
 
+    def test_no_update_check(self):
+        """The scripts must not contact other computers."""
+        self.assertEqual(self.start()[2]["LEOCAD_NO_UPDATE_CHECK"], "1")
+
     def test_debugger(self):
         self.assertNotIn("--exec", self.start()[1])
         self.assertIn("--exec", self.start(debugger=True)[1])

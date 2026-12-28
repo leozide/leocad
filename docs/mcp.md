@@ -90,6 +90,10 @@ They can't be combined with the options that export files or images. With
 to standard error, also the ones that are normally shown in a dialog when LeoCAD
 starts.
 
+If the environment variable `LEOCAD_NO_UPDATE_CHECK` is set, LeoCAD doesn't look for a new version when it starts, whatever the
+preferences say. The tests and the scripts in `tools/mcp` use it, so that they never contact another computer. With `--mcp-stdio` LeoCAD never
+looks for one.
+
 ### Working on LeoCAD itself
 
 The `.mcp.json` file in this repository lets Claude Code start

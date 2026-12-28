@@ -1379,3 +1379,44 @@ void lcRenderDialogTests::RenderAllCameras()
 	QSKIP("The renderers are only replaced on Linux.");
 #endif
 }
+
+// MCP clients can change the project while the window is open.
+void lcRenderDialogTests::RenderCamerasModelChanges()
+{
+#if LC_TEST_RENDER_DIALOG
+	lcPovTest Test;
+	const QJsonArray Ops{ QJsonObject{ { "op", "add" }, { "part", "3001.dat" }, { "color", 4 }, { "position", QJsonArray{ 0, 0, 0 } } } };
+
+	QVERIFY(Test.Start("0 FILE car.ldr\n" + lcGetCameraLine("one") + lcGetCameraLine("two") + "1 4 0 0 0 1 0 0 0 1 0 0 0 1 3005.dat\n"));
+
+	QComboBox* Cameras = Test.Dialog->findChild<QComboBox*>("CameraComboBox");
+	QCOMPARE(Cameras->count(), 4);
+	Cameras->setCurrentIndex(3);
+
+	// The pictures of all cameras must show the same model.
+	Test.GetButton("Render")->click();
+	QVERIFY(Test.Window.Edit(Ops).Ok);
+	QVERIFY(QTest::qWaitFor([&Test]() { return Test.GetButton("Render") != nullptr; }, 10000));
+	QCOMPARE(Test.Messages.Messages.size(), 1);
+	QVERIFY(Test.Messages.Messages[0].contains("changed"));
+	QVERIFY(lcIsPicture(Test.Data.filePath("picture-01.png"), lcGetTestPicture()));
+	QVERIFY(!QFileInfo::exists(Test.Data.filePath("picture-02.png")));
+
+	// The camera that was chosen is gone.
+	Cameras->setCurrentIndex(2);
+	QVERIFY(QFile::remove(Test.Fake.Directory.filePath("started")));
+	QVERIFY(Test.Window.Call("new_project", { { "discard_changes", true } }).Ok);
+	QVERIFY(Test.Window.Edit(Ops).Ok);
+	QVERIFY(Test.Render());
+	QCOMPARE(Test.Messages.Messages.size(), 2);
+	QVERIFY(Test.Messages.Messages[1].contains("cameras"));
+	QVERIFY(!Test.Fake.WasStarted());
+	QCOMPARE(Cameras->count(), 1);
+
+	QVERIFY(Test.Render());
+	QCOMPARE(Test.Messages.Messages.size(), 2);
+	QVERIFY(lcIsPicture(Test.GetOutput()->text(), lcGetTestPicture()));
+#else
+	QSKIP("The renderers are only replaced on Linux.");
+#endif
+}

@@ -478,7 +478,7 @@ The assistant can always look at the project, but it can't change it at every mo
 | In LeoCAD | Tools that only read | Tools that change something or write files |
 |---|---|---|
 | Nothing special, or a window without a question such as *Find* | work | work |
-| *Preferences*, *Find Sets*, *About*, *Check for Updates*, the check before a BrickLink export or a window of *File > Render* is open | work | work |
+| *Preferences*, *Find Sets*, *About*, *Check for Updates*, the check before a BrickLink export or a window of *File > Render* (POV-Ray, Blender, eyesight-ng and their settings) is open | work | work |
 | Another dialog, a question or a message is open | work | fail, and name the window that you have to finish or close |
 | The building instructions are exported or printed | work | fail until it's done, and say for how long it's running |
 | LeoCAD shows its progress for something else | work | fail until it's done |
@@ -494,6 +494,7 @@ The assistant can always look at the project, but it can't change it at every mo
 - The dialogs that don't stop the tools still block the main window for you. If you want to undo something that the assistant
   does meanwhile, close the dialog first.
   - A picture that is being rendered shows the model as it was when you pressed *Render*.
+    If you render all cameras and the assistant changes something meanwhile, the cameras that are left are not rendered, and a message says so.
   - If the model changed while the check for BrickLink was open, *Export Anyway* and *Select Pieces* first show the new list,
     and do nothing until you press them again.
 - `suggest_steps` only reads if it doesn't have `apply`.

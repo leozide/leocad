@@ -108,7 +108,9 @@ protected:
 	QString GetEyesightImageFileName() const;
 	QString GetEyesightPreviewFileName() const;
 	QString ReadStdErr() const;
+	QStringList GetCameraNames() const;
 	void PopulateCameras();
+	static std::vector<std::pair<const lcModel*, quint64>> GetProjectState();
 	void StartRenderCamera();
 	void StartRenderer(const QString& Program, const QStringList& Arguments, const QString& Directory, const QProcessEnvironment& Environment);
 	void FinishRender();
@@ -152,6 +154,7 @@ protected:
 	QStringList mRenderOutputFiles;
 	QStringList mReplaceFileNames; // Existing files that the user has agreed to replace.
 	int mRenderCameraIndex = 0;
+	std::vector<std::pair<const lcModel*, quint64>> mRenderProjectState; // The models at the start of the render, and their revisions.
 	QTemporaryDir mRenderDirectory;
 	bool mBlenderOverwriteImages = true;
 

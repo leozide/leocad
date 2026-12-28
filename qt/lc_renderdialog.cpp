@@ -431,6 +431,25 @@ void lcRenderDialog::RenderButtonClicked()
 	if (!Model || !ActiveView)
 		return;
 
+	QStringList CameraNames;
+
+	for (int ItemIndex = 1; ItemIndex < ui->CameraComboBox->count(); ItemIndex++)
+		CameraNames.append(ui->CameraComboBox->itemText(ItemIndex));
+
+	// The project can change while the window is open.
+	if (CameraNames != GetCameraNames())
+	{
+		const bool CameraSelected = ui->CameraComboBox->currentIndex() > 0;
+
+		PopulateCameras();
+
+		if (CameraSelected)
+		{
+			QMessageBox::warning(this, windowTitle(), tr("The cameras of the model have changed. Choose the camera again."));
+			return;
+		}
+	}
+
 	const int Selected = ui->CameraComboBox->currentIndex();
 	const std::vector<std::unique_ptr<lcCamera>>& Cameras = Model->GetCameras();
 	const int CameraCount = static_cast<int>(Cameras.size());
@@ -493,6 +512,7 @@ void lcRenderDialog::RenderButtonClicked()
 	}
 
 	mRenderCameraIndex = 0;
+	mRenderProjectState = GetProjectState();
 
 	if (mOpenInBlenderButton)
 		mOpenInBlenderButton->setEnabled(false);
@@ -921,6 +941,33 @@ void lcRenderDialog::ResetEyesightRun()
 	QFile::remove(GetEyesightImageFileName());
 }
 
+QStringList lcRenderDialog::GetCameraNames() const
+{
+	const lcModel* Model = lcGetActiveProject()->GetMainModel();
+	QStringList Names;
+
+	if (!Model)
+		return Names;
+
+	for (const std::unique_ptr<lcCamera>& Camera : Model->GetCameras())
+		Names.append(Camera->GetName());
+
+	if (Names.size() > 1)
+		Names.append(tr("All Cameras (%1)").arg(Names.size()));
+
+	return Names;
+}
+
+std::vector<std::pair<const lcModel*, quint64>> lcRenderDialog::GetProjectState()
+{
+	std::vector<std::pair<const lcModel*, quint64>> State;
+
+	for (const std::unique_ptr<lcModel>& Model : lcGetActiveProject()->GetModels())
+		State.emplace_back(Model.get(), Model->GetCurrentHistoryRevision());
+
+	return State;
+}
+
 void lcRenderDialog::PopulateCameras()
 {
 	while (ui->CameraComboBox->count() > 1)
@@ -928,19 +975,7 @@ void lcRenderDialog::PopulateCameras()
 
 	ui->CameraComboBox->setCurrentIndex(0);
 
-	const lcModel* Model = lcGetActiveProject()->GetMainModel();
-
-	if (Model)
-	{
-		const std::vector<std::unique_ptr<lcCamera>>& Cameras = Model->GetCameras();
-
-		for (const std::unique_ptr<lcCamera>& Camera : Cameras)
-			ui->CameraComboBox->addItem(Camera->GetName());
-
-		if (Cameras.size() > 1)
-			ui->CameraComboBox->addItem(tr("All Cameras (%1)").arg(Cameras.size()));
-	}
-
+	ui->CameraComboBox->addItems(GetCameraNames());
 	ui->CameraComboBox->setEnabled(ui->CameraComboBox->count() > 1);
 }
 
@@ -1084,7 +1119,16 @@ void lcRenderDialog::Update()
 		mUpdateTimer.stop();
 		const bool Success = ShowResult();
 
-		if (Success && static_cast<size_t>(mRenderCameraIndex + 1) < mRenderCameras.size())
+		bool RenderNext = Success && static_cast<size_t>(mRenderCameraIndex + 1) < mRenderCameras.size();
+
+		// The pictures of all cameras must show the same model.
+		if (RenderNext && mRenderProjectState != GetProjectState())
+		{
+			RenderNext = false;
+			QMessageBox::warning(this, windowTitle(), tr("The project was changed during the render, so the other cameras weren't rendered."));
+		}
+
+		if (RenderNext)
 		{
 			CloseProcess();
 			mRenderCameraIndex++;

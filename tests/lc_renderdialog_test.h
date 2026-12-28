@@ -43,4 +43,5 @@ private slots:
 	void RenderEyesightFailure();
 	void RenderAllCameras_data();
 	void RenderAllCameras();
+	void RenderCamerasModelChanges();
 };

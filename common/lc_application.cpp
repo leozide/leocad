@@ -204,6 +204,9 @@ lcApplication::lcApplication(int& Argc, char** Argv)
 	gApplication = this;
 	mDefaultStyle = style()->objectName();
 
+	qRegisterMetaType<Project*>("Project*");
+	connect(this, &lcApplication::ProjectReleased, &mProjectCleanup, [](Project* Released) { delete Released; }, Qt::QueuedConnection);
+
 	lcProfileInit();
 
 	mPreferences.LoadDefaults();
@@ -382,7 +385,7 @@ std::shared_ptr<Project> lcApplication::CreateProject()
 		if (QThread::currentThread() == thread())
 			delete Released;
 		else
-			QMetaObject::invokeMethod(&mProjectCleanup, [Released]() { delete Released; }, Qt::QueuedConnection);
+			emit ProjectReleased(Released);
 	});
 }
 

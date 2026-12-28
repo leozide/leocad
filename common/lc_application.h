@@ -213,6 +213,8 @@ protected:
 #endif
 
 private:
+	Q_SIGNAL void ProjectReleased(Project* Released);
+
 	lcResult<std::shared_ptr<Project>> LoadProjectFromAbsolutePath(const QString& Path);
 	lcResult<bool> ReplaceProjectFromAbsolutePath(const std::shared_ptr<Project>& Target, const QString& Path);
 	static lcResult<QString> ResolveProjectPath(const QString& FileName);

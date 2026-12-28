@@ -11548,11 +11548,9 @@ void lcModelInstanceTests::ProjectPrompts()
 	DuringSave = [&](QFileDialog* Dialog)
 	{
 		Dialog->setOption(QFileDialog::DontConfirmOverwrite);
-		// Editing the name also clears the dialog's previous file selection.
-		QLineEdit* FileName = Dialog->findChild<QLineEdit*>("fileNameEdit");
-		FileName->setFocus();
-		FileName->selectAll();
-		QTest::keyClicks(FileName, QFileInfo(Destination).fileName());
+		// selectFile clears the old selection but leaves a focused filename field alone.
+		Dialog->setFocus();
+		Dialog->selectFile(Destination);
 		const QString Selected = Dialog->selectedFiles().value(0);
 		QMetaObject::invokeMethod(Dialog, "accept");
 		QCOMPARE(Selected, Destination);

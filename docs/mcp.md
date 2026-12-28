@@ -536,7 +536,7 @@ Most tools need a few milliseconds. While one of them runs the window doesn't re
 
 `export_instructions` draws one page after the other, and everything else can happen between two pages. The same rules apply, with these differences:
 
-- `done` and `total` of the `state` are pages, and the status bar shows them too. The window and other clients wait for the page that is being drawn, usually about a tenth of a second, but longer if there are thousands of parts on it.
+- `done` and `total` of the `state` are pages, and the status bar shows them too. The window and other clients wait for the page that is being drawn, usually a tenth of a second to half a second, but longer if there are thousands of parts on it.
 - Any change of the project ends it, also in other models, in the settings of the pages and in the colors. While you drag something or type in the properties no page is drawn.
 - The files appear when all pages are done. There are none if it ends early, and files that should have been replaced are still there.
 

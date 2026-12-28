@@ -276,6 +276,7 @@ private:
 protected:
 	void NotifyModelsChanged() const;
 	lcResult<void> ReadStudioFile(const QString& FileName);
+	lcResult<void> ReadLDrawFile(const QString& FileName);
 	static bool CanShareMergePieceData(const lcPieceData* Existing, const lcPieceData* Incoming);
 	QString GetExportFileName(const QString& FileName, const QString& DefaultExtension, const QString& DialogTitle, const QString& DialogFilter) const;
 

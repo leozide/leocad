@@ -312,6 +312,74 @@ void lcDecorateTests::EmbeddedPicturesMany()
 	QVERIFY2(Timer.elapsed() < 60000, qPrintable(QString::number(Timer.elapsed())));
 }
 
+// Pictures that are refused are in the result of the tool, and in the message of the window.
+void lcDecorateTests::EmbeddedPictureWarnings()
+{
+	const QByteArray Large = lcSavePicture(QImage(8000, 4000, QImage::Format_Mono), "PNG");
+	const QByteArray Small = lcSavePicture(lcMakePicture(2, 2), "PNG");
+	QByteArray LargeFile = "0 FILE main.ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3005.dat\n" + lcMakeData("text.txt", "text") + lcMakeData("damaged.png", "text"), ManyFile = LargeFile;
+
+	for (int PictureIndex = 0; PictureIndex < 9; PictureIndex++)
+		LargeFile += lcMakeData("p" + QByteArray::number(PictureIndex) + ".png", Large);
+
+	for (int PictureIndex = 0; PictureIndex < lcImageLimits::MaxProjectPictures + 20; PictureIndex++)
+		ManyFile += lcMakeData("p" + QByteArray::number(PictureIndex) + ".png", Small);
+
+	lcMcpTestWindow Window;
+	QVERIFY(Window.Load("0 FILE main.ldr\n"));
+
+	const auto GetWarnings = [&Window](const QByteArray& LDraw)
+	{
+		QFile File(Window.FilePath("pictures.mpd"));
+
+		if (!File.open(QIODevice::WriteOnly) || File.write(LDraw) != LDraw.size())
+			return QString();
+
+		File.close();
+
+		return QString::fromUtf8(QJsonDocument(Window.Call("open_project", { { "path", File.fileName() } }).Data.toObject()["warnings"].toArray()).toJson());
+	};
+
+	const QString LargeWarnings = GetWarnings(LargeFile);
+	QVERIFY2(LargeWarnings.contains("p8.png") && LargeWarnings.contains("256 megapixels") && !LargeWarnings.contains("p7.png"), qPrintable(LargeWarnings));
+	QVERIFY2(LargeWarnings.contains("damaged.png") && !LargeWarnings.contains("text.txt"), qPrintable(LargeWarnings));
+
+	const QString ManyWarnings = GetWarnings(ManyFile);
+	QVERIFY2(ManyWarnings.contains("(20)") && ManyWarnings.contains(QString("more than %1 pictures").arg(lcImageLimits::MaxProjectPictures)), qPrintable(ManyWarnings));
+	QCOMPARE(gApplication->mProject->GetEmbeddedData().size(), static_cast<size_t>(lcImageLimits::MaxProjectPictures) + 22);
+}
+
+// Every part has the pictures of its project while it's loaded. They were copied for each of them, which needed more than 5 GB for this file.
+void lcDecorateTests::EmbeddedPicturesShared()
+{
+	const QByteArray Picture = lcSavePicture(lcMakePicture(2, 2), "PNG");
+	QByteArray LDraw = "0 FILE main.ldr\n", Parts;
+
+	for (int PartIndex = 0; PartIndex < 10000; PartIndex++)
+	{
+		const QByteArray Name = QByteArray::number(PartIndex);
+
+		LDraw += "1 4 0 0 0 1 0 0 0 1 0 0 0 1 p" + Name + ".dat\n";
+		Parts += "0 FILE p" + Name + ".dat\n0 Part\n4 16 0 0 0 1 0 0 1 1 0 0 1 0\n" + lcMakeData("t" + Name + ".png", Picture);
+	}
+
+	QElapsedTimer Timer;
+	Timer.start();
+
+	lcMcpTestWindow Window;
+	QVERIFY(Window.Load(LDraw + Parts));
+	gApplication->mProject->GetModels()[0]->WaitForAssets();
+	QCOMPARE(gApplication->mProject->GetEmbeddedData().size(), size_t(10000));
+
+#ifdef Q_OS_LINUX
+	QFile Status("/proc/self/status");
+	QVERIFY(Status.open(QIODevice::ReadOnly));
+	const QRegularExpressionMatch Match = QRegularExpression("VmHWM:\\s*(\\d+) kB").match(QString::fromLatin1(Status.readAll()));
+	QVERIFY2(Match.hasMatch() && Match.captured(1).toLongLong() < 3 * 1024 * 1024, qPrintable(Match.captured(1)));
+#endif
+	QVERIFY2(Timer.elapsed() < 60000, qPrintable(QString::number(Timer.elapsed())));
+}
+
 // The part is drawn without the picture, and the message says why.
 void lcDecorateTests::EmbeddedPictureErrors()
 {

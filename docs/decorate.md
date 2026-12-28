@@ -32,7 +32,11 @@ A part can only have one picture. For a picture on two sides, or on several piec
 - The picture is saved again with 8 pixels for each LDraw unit, and at most 1024 on a side: 512 x 512 for the top of a 2 x 2 tile. Comments, places and other data of the original file are not saved. Photos of a phone can be on their side, because the note that says which side is up isn't used: turn them with *Rotation*.
 - A project can have 64 pictures with 32 MiB together.
 
-The first limits are also used for pictures in files that are opened, and all pictures of a file together can have 256 megapixels. Pictures that are refused stay in the file, and the part is drawn without them.
+The first limits are also used for pictures in files that are opened. One file can have 4096 pictures with 256 megapixels together. Pictures that are refused stay in the file, and the part is drawn without them. A warning names them
+when the file is opened, also in the result of `open_project`.
+
+The largest files that these limits allow were opened and drawn with less than 3 GB of memory for all of LeoCAD: 8 pictures of 32 megapixels with 16 bits for a color needed 2.9 GB, and 4096 parts with a picture of 256 x 256 pixels each 2.4 GB. A file
+with 10,000 parts and tiny pictures needs 0.5 GB. If there isn't enough memory for a file, the project that was open before stays open.
 
 ## In parts lists
 

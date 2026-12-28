@@ -17,6 +17,8 @@ private slots:
 	void EmbeddedPictureLimits();
 	void EmbeddedPicturesMany();
 	void EmbeddedPictureErrors();
+	void EmbeddedPictureWarnings();
+	void EmbeddedPicturesShared();
 	void PartsListInlineParts();
 	void DecoratorFaces_data();
 	void DecoratorFaces();

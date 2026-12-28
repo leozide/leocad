@@ -1432,24 +1432,36 @@ lcResult<void> Project::LoadLDrawDocument(const QByteArray& FileData, const Proj
 	bool HasImplicitGeometry = false;
 	std::shared_ptr<lcEmbeddedData> Data;
 	qint64 PixelCount = 0;
+	int PictureCount = 0;
+	std::map<QString, QStringList> RefusedPictures;
 
 	// The files themselves are small, but the pictures in them can need more memory than there is. The ones that are too large alone are refused when they're used.
-	const auto CheckPictureSize = [&PixelCount](lcEmbeddedData& Picture)
+	const auto CheckPicture = [&PixelCount, &PictureCount](lcEmbeddedData& Picture) -> QString
 	{
-		if (!Picture.Error.isEmpty() || !Picture.HasValidEncoding())
-			return;
+		if (!Picture.Error.isEmpty())
+			return Picture.Error;
+
+		if (!Picture.HasValidEncoding())
+			return tr("The data of the picture is damaged.");
 
 		const lcResult<QSize> Size = lcReadUntrustedImageSize(QByteArray::fromBase64(Picture.EncodedData));
 
 		if (!Size)
-			return;
+			return Size.error();
 
 		const qint64 Pixels = static_cast<qint64>(Size.value().width()) * Size.value().height();
 
-		if (PixelCount + Pixels > lcImageLimits::MaxProjectPixels)
+		if (PictureCount >= lcImageLimits::MaxProjectPictures)
+			Picture.Error = tr("The file has more than %1 pictures.").arg(lcImageLimits::MaxProjectPictures);
+		else if (PixelCount + Pixels > lcImageLimits::MaxProjectPixels)
 			Picture.Error = tr("The pictures in the file have more than %1 megapixels together.").arg(lcImageLimits::MaxProjectPixels / (1024 * 1024));
 		else
+		{
+			PictureCount++;
 			PixelCount += Pixels;
+		}
+
+		return Picture.Error;
 	};
 
 	const auto FinishBlock = [&](qint64 End, bool KeepImplicit)
@@ -1472,7 +1484,12 @@ lcResult<void> Project::LoadLDrawDocument(const QByteArray& FileData, const Proj
 		else if (Type == BlockType::Data)
 		{
 			Data->RawBlock = Block.Raw;
-			CheckPictureSize(*Data);
+
+			const QString PictureError = CheckPicture(*Data);
+
+			// Other files can also be embedded, and nothing is wrong with them.
+			if (!PictureError.isEmpty() && QStringList{ QStringLiteral("png"), QStringLiteral("jpg"), QStringLiteral("jpeg") }.contains(QFileInfo(Data->FileName).suffix(), Qt::CaseInsensitive))
+				RefusedPictures[PictureError] += Data->FileName;
 
 			if (Data->FileName.isEmpty())
 				Data->Error = tr("Embedded data has no filename.");
@@ -1548,6 +1565,14 @@ lcResult<void> Project::LoadLDrawDocument(const QByteArray& FileData, const Proj
 	}
 
 	FinishBlock(Buffer.pos(), true);
+
+	for (const auto& [PictureError, Names] : RefusedPictures)
+	{
+		constexpr int MaxNames = 10;
+		const QString NameList = QStringList(Names.mid(0, MaxNames)).join(QLatin1String(", "));
+
+		AddLoadWarning(tr("These pictures of the file can't be shown (%1): %2. %3").arg(QString::number(Names.size()), Names.size() > MaxNames ? tr("%1 and other ones").arg(NameList) : NameList, PictureError));
+	}
 
 	// Preserve the existing ability to open an empty ordinary LDraw document.
 	if (ModelBlocks.empty() && mEmbeddedData.empty())
@@ -1799,6 +1824,19 @@ lcResult<void> Project::Load(const QString& FileName)
 	if (!QFileInfo(FileName).suffix().compare(QLatin1String("io"), Qt::CaseInsensitive))
 		return ImportStudio(FileName);
 
+	try
+	{
+		return ReadLDrawFile(FileName);
+	}
+	catch (const std::bad_alloc&)
+	{
+		// The caller doesn't use this project then, and still has the previous one.
+		return lcUnexpected(tr("Error loading file '%1':\n%2").arg(FileName, tr("There is not enough memory for this file.")));
+	}
+}
+
+lcResult<void> Project::ReadLDrawFile(const QString& FileName)
+{
 	QFile File(FileName);
 
 	if (!File.open(QIODevice::ReadOnly))

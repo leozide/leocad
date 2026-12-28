@@ -1067,6 +1067,25 @@ void lcMainWindow::CreateStatusBar()
 	mStatusTimeLabel = new QLabel();
 	StatusBar->addPermanentWidget(mStatusTimeLabel);
 
+	mStatusMcpToolLabel = new QLabel();
+	mStatusMcpToolLabel->setToolTip(tr("What an MCP client is doing with the project"));
+	StatusBar->addPermanentWidget(mStatusMcpToolLabel);
+	mStatusMcpToolLabel->hide();
+
+	mStatusMcpCancelButton = new QToolButton();
+	mStatusMcpCancelButton->setObjectName("mcpCancel");
+	mStatusMcpCancelButton->setText(tr("Cancel"));
+	mStatusMcpCancelButton->setToolTip(tr("Stop what the MCP client is doing"));
+	mStatusMcpCancelButton->setToolButtonStyle(Qt::ToolButtonTextOnly);
+	StatusBar->addPermanentWidget(mStatusMcpCancelButton);
+	connect(mStatusMcpCancelButton, &QToolButton::clicked, this, [this]()
+	{
+		// The function hides the button and replaces itself.
+		if (const std::function<void()> Cancel = mCancelMcpTool)
+			Cancel();
+	});
+	mStatusMcpCancelButton->hide();
+
 	mStatusMcpLabel = new QLabel();
 	StatusBar->addPermanentWidget(mStatusMcpLabel);
 	UpdateMcpStatus();
@@ -1099,6 +1118,17 @@ void lcMainWindow::UpdateMcpStatus()
 	}
 
 	mStatusMcpLabel->setVisible(!Url.isEmpty());
+}
+
+void lcMainWindow::SetMcpTool(const QString& Text, const std::function<void()>& Cancel)
+{
+	if (!mStatusMcpToolLabel)
+		return;
+
+	mCancelMcpTool = Text.isEmpty() ? nullptr : Cancel;
+	mStatusMcpToolLabel->setText(Text);
+	mStatusMcpToolLabel->setVisible(!Text.isEmpty());
+	mStatusMcpCancelButton->setVisible(!Text.isEmpty());
 }
 
 void lcMainWindow::ScheduleAssetUpdate()

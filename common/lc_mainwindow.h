@@ -296,6 +296,9 @@ public:
 	void UpdateCategories();
 	void UpdateTitle();
 	void UpdateMcpStatus();
+
+	// Shows what an MCP client is doing with a button that calls a function to stop it, or nothing if the text is empty.
+	void SetMcpTool(const QString& Text, const std::function<void()>& Cancel);
 	void UpdateModified(bool Modified);
 	void UpdateShortcuts();
 
@@ -435,6 +438,9 @@ protected:
 	QLabel* mStatusSnapLabel = nullptr;
 	QLabel* mStatusTimeLabel = nullptr;
 	QLabel* mStatusMcpLabel = nullptr;
+	QLabel* mStatusMcpToolLabel = nullptr;
+	QToolButton* mStatusMcpCancelButton = nullptr;
+	std::function<void()> mCancelMcpTool;
 	lcSpinnerWidget* mStatusLoadSpinner = nullptr;
 	QLabel* mStatusLoadFailureLabel = nullptr;
 	const Project* mStatusProject = nullptr;

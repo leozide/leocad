@@ -111,6 +111,12 @@ public:
 	// Can run on any thread. Returns null if the check was canceled.
 	static std::shared_ptr<lcProblemSet> FindProblems(std::shared_ptr<const lcModelCheckSnapshot> Snapshot, std::shared_ptr<const std::atomic<bool>> Cancel);
 
+	// Changes whenever anything is different in the model or its submodels.
+	static quint64 GetRevision(const lcModel* Model);
+
+	// Returns true if parts of the model are still loading.
+	static bool IsLoading(const lcModel* Model);
+
 signals:
 	// The results or the state are different.
 	void ProblemsChanged();
@@ -120,9 +126,6 @@ protected:
 	void CheckFinished();
 	void CancelCheck();
 	void SetState(lcState State);
-
-	static quint64 GetRevision(const lcModel* Model);
-	static bool IsLoading(const lcModel* Model);
 
 	const std::function<const lcModel*()> mGetModel;
 	lcState mState = lcState::Disabled;

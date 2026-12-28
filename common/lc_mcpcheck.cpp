@@ -3,6 +3,7 @@
 #include "lc_library.h"
 #include "lc_mcpcommands.h"
 #include "lc_mcphelpers.h"
+#include "lc_mcptask.h"
 #include "lc_modelcheck.h"
 
 constexpr int LC_MCP_CHECK_MAX_PART_NAMES = 50;
@@ -54,12 +55,12 @@ static QJsonArray lcMcpAddCheckParts(const lcModel* Model, const lcModelCheck& C
 	return Array;
 }
 
-lcMcpToolResult lcMcpCommands::CheckModel(const QJsonObject& Arguments)
+lcMcpStartedTool lcMcpCommands::CheckModel(const QJsonObject& Arguments)
 {
 	const lcResult<lcModel*> ModelResult = GetModelArgument(Arguments);
 
 	if (!ModelResult)
-		return lcMcpToolResult::Error(ModelResult.error());
+		return lcMcpStartedTool{ lcMcpToolResult::Error(ModelResult.error()), nullptr };
 
 	const lcModel* Model = ModelResult.value();
 	const size_t Limit = static_cast<size_t>(Arguments.value(QLatin1String("limit")).toInt(LC_MCP_CHECK_DEFAULT_LIMIT));
@@ -68,12 +69,27 @@ lcMcpToolResult lcMcpCommands::CheckModel(const QJsonObject& Arguments)
 	const double PartCount = lcModelCheckSnapshot::CountParts(Model);
 
 	if (PartCount > lcModelCheck::MaxParts)
-		return lcMcpToolResult::Error(QString::fromLatin1("%1 has %2 parts with the ones in its submodels, and check_model can only look at %3 at a time because it needs memory for each of them. Check the submodels one by one with the model argument.").arg(Model->GetFileName(), QString::number(PartCount, 'f', 0), QString::number(lcModelCheck::MaxParts, 'f', 0)));
+		return lcMcpStartedTool{ lcMcpToolResult::Error(QString::fromLatin1("%1 has %2 parts with the ones in its submodels, and check_model can only look at %3 at a time because it needs memory for each of them. Check the submodels one by one with the model argument.").arg(Model->GetFileName(), QString::number(PartCount, 'f', 0), QString::number(lcModelCheck::MaxParts, 'f', 0))), nullptr };
 
-	Model->WaitForAssets();
+	const std::shared_ptr<std::unique_ptr<const lcModelCheck>> Check = std::make_shared<std::unique_ptr<const lcModelCheck>>();
+	const qint64 MaxTime = mMaxCheckTime;
+	lcMcpModelWork Work;
 
-	const std::shared_ptr<const lcModelCheckSnapshot> Snapshot = std::make_shared<lcModelCheckSnapshot>(Model, nullptr, mMaxCheckTime);
-	const lcModelCheck Check(Snapshot, lcModelCheckOptions{ Limit, Ground, mMaxCheckTime, nullptr, false });
+	Work.Read = [Model, Limit, Ground, MaxTime, Check](const std::shared_ptr<const std::atomic<bool>>& Cancel) -> std::function<void()>
+	{
+		const std::shared_ptr<const lcModelCheckSnapshot> Snapshot = std::make_shared<lcModelCheckSnapshot>(Model, nullptr, MaxTime);
+		const lcModelCheckOptions Options{ Limit, Ground, MaxTime, Cancel, false };
+
+		return [Snapshot, Options, Check]() { *Check = std::make_unique<lcModelCheck>(Snapshot, Options); };
+	};
+
+	Work.GetResult = [Model, MaxTime, Check]() { return MakeCheckResult(Model, **Check, MaxTime); };
+
+	return lcMcpStartedTool{ lcMcpToolResult(), StartModelTask(QLatin1String("check_model"), lcMcpAccess::Read, Model, std::move(Work)) };
+}
+
+lcMcpToolResult lcMcpCommands::MakeCheckResult(const lcModel* Model, const lcModelCheck& Check, qint64 MaxTime)
+{
 	const size_t Loose = Check.GetHoldCount(lcModelCheck::lcHold::Loose);
 	const size_t UncheckedStuds = Check.GetHoldCount(lcModelCheck::lcHold::UncheckedStud);
 	const size_t UncheckedTouches = Check.GetHoldCount(lcModelCheck::lcHold::UncheckedTouch);
@@ -85,7 +101,7 @@ lcMcpToolResult lcMcpCommands::CheckModel(const QJsonObject& Arguments)
 	QJsonObject CrowdedPart;
 
 	if (Check.IsStopped())
-		IncompleteWarnings.append(QString::fromLatin1("the check is not complete, it was stopped after %1 seconds. There can be more overlapping pairs, and it isn't known which parts are loose. Check the submodels one by one with the model argument.").arg(mMaxCheckTime / 1000));
+		IncompleteWarnings.append(QString::fromLatin1("the check is not complete, it was stopped after %1 seconds. There can be more overlapping pairs, and it isn't known which parts are loose. Check the submodels one by one with the model argument.").arg(MaxTime / 1000));
 
 	if (Check.GetCrowdedCount())
 	{

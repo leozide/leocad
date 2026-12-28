@@ -81,7 +81,7 @@ public:
 		return mEmbeddedData;
 	}
 
-	const std::map<QString, std::shared_ptr<const lcEmbeddedData>>& GetEmbeddedDataLookup() const
+	const lcEmbeddedDataIndex& GetEmbeddedDataIndex() const
 	{
 		return mEmbeddedDataIndex;
 	}
@@ -268,7 +268,7 @@ private:
 	lcResult<void> LoadLDrawDocument(const QByteArray& FileData, const Project* ReferenceProject, bool ReuseExistingModels);
 	lcResult<void> CheckNewModels(const std::vector<std::unique_ptr<lcModel>>& Models) const;
 	std::vector<QString> GetMergedAssetDirectories(const lcModel* Model) const;
-	lcResult<void> ValidateMergedTextureBindings(const Project& Source, const std::map<QString, std::shared_ptr<const lcEmbeddedData>>& MergedData, const lcModel* ClipboardRoot) const;
+	lcResult<void> ValidateMergedTextureBindings(const Project& Source, const lcEmbeddedDataLookup& MergedData, const lcModel* ClipboardRoot) const;
 	lcResult<void> MergeInternal(const std::vector<Project*>& Sources, const lcModel* ClipboardRoot);
 	static FileState ReadFileState(const QString& FileName);
 	bool CheckForFileChanges(const QString& Path);
@@ -301,7 +301,7 @@ protected:
 	std::shared_ptr<const lcStudioImportReport> mStudioImportReport;
 	std::vector<std::shared_ptr<const lcEmbeddedData>> mEmbeddedData;
 	// First definition wins; retain duplicate blocks in mEmbeddedData for saving.
-	std::map<QString, std::shared_ptr<const lcEmbeddedData>> mEmbeddedDataIndex;
+	lcEmbeddedDataIndex mEmbeddedDataIndex;
 	std::vector<std::unique_ptr<lcModel>> mModels;
 	// Maps normalized local filenames to lcPieceData objects visible in this project.
 	// This map does not own them; lcPiecesLibrary tracks and deletes them.

@@ -459,13 +459,10 @@ lcTextureRef lcPiecesLibrary::AcquireTexture(const char* TextureName, Project* C
 			ProjectPath = QFileInfo(FileName).absolutePath();
 	}
 
-	std::map<QString, std::shared_ptr<const lcEmbeddedData>> EmbeddedData;
-
-	if (CurrentProject)
-		EmbeddedData = CurrentProject->GetEmbeddedDataLookup();
-
+	const lcEmbeddedDataIndex EmbeddedData = CurrentProject ? CurrentProject->GetEmbeddedDataIndex() : lcEmbeddedDataIndex();
 	lcFileSource Source;
-	return AcquireTexture(TextureName, std::vector<QString>{ ProjectPath }, EmbeddedData, Source);
+
+	return AcquireTexture(TextureName, std::vector<QString>{ ProjectPath }, EmbeddedData.Get(), Source);
 }
 
 QString lcPiecesLibrary::FindProjectTextureFile(const QString& ProjectPath, const QString& TextureName)
@@ -521,7 +518,7 @@ QString lcPiecesLibrary::FindProjectTextureFile(const QString& ProjectPath, cons
 	return QString();
 }
 
-lcFileSource lcPiecesLibrary::ResolveTextureSource(const char* TextureName, const std::vector<QString>& SearchDirectories, const std::map<QString, std::shared_ptr<const lcEmbeddedData>>& EmbeddedData, QString& ProjectPath)
+lcFileSource lcPiecesLibrary::ResolveTextureSource(const char* TextureName, const std::vector<QString>& SearchDirectories, const lcEmbeddedDataLookup& EmbeddedData, QString& ProjectPath)
 {
 	Q_ASSERT(QThread::currentThread() == thread());
 
@@ -615,7 +612,7 @@ lcFileSource lcPiecesLibrary::ResolveTextureSource(const char* TextureName, cons
 	return Source;
 }
 
-lcTextureRef lcPiecesLibrary::AcquireTexture(const char* TextureName, const std::vector<QString>& SearchDirectories, const std::map<QString, std::shared_ptr<const lcEmbeddedData>>& EmbeddedData, lcFileSource& Source)
+lcTextureRef lcPiecesLibrary::AcquireTexture(const char* TextureName, const std::vector<QString>& SearchDirectories, const lcEmbeddedDataLookup& EmbeddedData, lcFileSource& Source)
 {
 	QString ProjectPath;
 	Source = ResolveTextureSource(TextureName, SearchDirectories, EmbeddedData, ProjectPath);
@@ -1959,7 +1956,7 @@ lcPieceSourceSnapshot lcPiecesLibrary::SnapshotPieceDataSource(const lcPieceData
 		Source.TextureSearchDirectories = Model->GetAssetSearchDirectories();
 
 		if (Model->GetProject())
-			Source.EmbeddedData = Model->GetProject()->GetEmbeddedDataLookup();
+			Source.EmbeddedData = Model->GetProject()->GetEmbeddedDataIndex();
 
 		if (const lcPieceData* BasePart = Model->GetBasePart())
 		{

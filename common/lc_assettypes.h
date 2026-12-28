@@ -117,6 +117,31 @@ enum class lcLoadPriority
 	Blocking  // Assets required by a synchronous operation.
 };
 
+using lcEmbeddedDataLookup = std::map<QString, std::shared_ptr<const lcEmbeddedData>>;
+
+// The embedded files of a project by name. Copies share the entries until one of them is changed, because every part that is loaded has one.
+class lcEmbeddedDataIndex
+{
+public:
+	const lcEmbeddedDataLookup& Get() const
+	{
+		return mShared->Entries;
+	}
+
+	lcEmbeddedDataLookup& Edit()
+	{
+		return mShared->Entries;
+	}
+
+private:
+	struct lcEntries : public QSharedData
+	{
+		lcEmbeddedDataLookup Entries;
+	};
+
+	QSharedDataPointer<lcEntries> mShared{ new lcEntries };
+};
+
 // A resolved disk path, archive entry, or embedded file. Copying it does not
 // snapshot file contents; workers open their own file from the copied source.
 struct lcFileSource
@@ -155,7 +180,7 @@ struct lcPieceSourceSnapshot
 	QString LibraryDirectory;
 	QString CachePath;
 	std::vector<QString> TextureSearchDirectories;
-	std::map<QString, std::shared_ptr<const lcEmbeddedData>> EmbeddedData;
+	lcEmbeddedDataIndex EmbeddedData;
 	QStringList InlineMeshLines;
 	std::set<std::string> UnavailableTextures;
 	bool InlineModel = false;

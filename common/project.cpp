@@ -726,7 +726,7 @@ void Project::RemoveEmbeddedData(const QString& FileName)
 {
 	const std::shared_ptr<const lcEmbeddedData> Data = FindEmbeddedData(FileName);
 
-	mEmbeddedDataIndex.erase(NormalizeEmbeddedDataName(FileName));
+	mEmbeddedDataIndex.Edit().erase(NormalizeEmbeddedDataName(FileName));
 	mEmbeddedData.erase(std::remove(mEmbeddedData.begin(), mEmbeddedData.end(), Data), mEmbeddedData.end());
 	mDocumentBlocks.erase(std::remove_if(mDocumentBlocks.begin(), mDocumentBlocks.end(), [&Data](const DocumentBlock& Block) { return Block.Data && Block.Data == Data; }), mDocumentBlocks.end());
 }
@@ -852,7 +852,7 @@ lcResult<lcModel*> Project::AddDecoratedPart(const lcDecoratedPart& Part, bool R
 			return lcUnexpected(tr("The project can't have more than %1 pictures, with %2 MiB and %3 megapixels together.").arg(QString::number(LC_DECORATOR_MAX_PICTURES), QString::number(LC_DECORATOR_MAX_PICTURES_SIZE / (1024 * 1024)), QString::number(lcImageLimits::MaxProjectPixels / (1024 * 1024))));
 
 		mEmbeddedData.push_back(Data);
-		mEmbeddedDataIndex.emplace(NormalizeEmbeddedDataName(Data->FileName), Data);
+		mEmbeddedDataIndex.Edit().emplace(NormalizeEmbeddedDataName(Data->FileName), Data);
 	}
 
 	QStringList Warnings;
@@ -1404,9 +1404,10 @@ std::shared_ptr<const lcEmbeddedData> Project::FindEmbeddedData(const QString& F
 	if (FileName.isEmpty())
 		return std::shared_ptr<const lcEmbeddedData>();
 
-	const auto Entry = mEmbeddedDataIndex.find(NormalizeEmbeddedDataName(FileName));
+	const lcEmbeddedDataLookup& Entries = mEmbeddedDataIndex.Get();
+	const auto Entry = Entries.find(NormalizeEmbeddedDataName(FileName));
 
-	if (Entry == mEmbeddedDataIndex.end())
+	if (Entry == Entries.end())
 		return std::shared_ptr<const lcEmbeddedData>();
 
 	return Entry->second;
@@ -1476,7 +1477,7 @@ lcResult<void> Project::LoadLDrawDocument(const QByteArray& FileData, const Proj
 			if (Data->FileName.isEmpty())
 				Data->Error = tr("Embedded data has no filename.");
 			else
-				mEmbeddedDataIndex.emplace(NormalizeEmbeddedDataName(Data->FileName), Data);
+				mEmbeddedDataIndex.Edit().emplace(NormalizeEmbeddedDataName(Data->FileName), Data);
 
 			Block.Data = Data;
 			mEmbeddedData.push_back(Data);
@@ -1818,7 +1819,7 @@ lcResult<void> Project::Load(const QString& FileName)
 	mDocumentBlocks.clear();
 	mLoadWarnings.clear();
 	mEmbeddedData.clear();
-	mEmbeddedDataIndex.clear();
+	mEmbeddedDataIndex.Edit().clear();
 
 	lcGetPiecesLibrary()->ReleaseProjectPieceData(this);
 	SetFileName(FileName);
@@ -2129,7 +2130,7 @@ std::vector<QString> Project::GetMergedAssetDirectories(const lcModel* Model) co
 	return State.Directories;
 }
 
-lcResult<void> Project::ValidateMergedTextureBindings(const Project& Source, const std::map<QString, std::shared_ptr<const lcEmbeddedData>>& MergedData, const lcModel* ClipboardRoot) const
+lcResult<void> Project::ValidateMergedTextureBindings(const Project& Source, const lcEmbeddedDataLookup& MergedData, const lcModel* ClipboardRoot) const
 {
 	lcPiecesLibrary* Library = lcGetPiecesLibrary();
 
@@ -2152,7 +2153,7 @@ lcResult<void> Project::ValidateMergedTextureBindings(const Project& Source, con
 		for (const std::string& Name : References)
 		{
 			lcFileSource BeforeSource;
-			lcTextureRef Before = Library->AcquireTexture(Name.c_str(), BeforeDirectories, Source.mEmbeddedDataIndex, BeforeSource);
+			lcTextureRef Before = Library->AcquireTexture(Name.c_str(), BeforeDirectories, Source.mEmbeddedDataIndex.Get(), BeforeSource);
 
 			if (!Before)
 				continue;
@@ -2195,12 +2196,12 @@ lcResult<void> Project::MergeInternal(const std::vector<Project*>& Sources, cons
 	};
 
 	std::vector<ModelPlan> PlannedModels;
-	std::map<QString, std::shared_ptr<const lcEmbeddedData>> MergedData = mEmbeddedDataIndex;
+	lcEmbeddedDataLookup MergedData = mEmbeddedDataIndex.Get();
 
 	// Validate every incoming asset before reserving names or moving models.
 	for (const Project* Source : Sources)
 	{
-		for (const auto& [Name, Data] : Source->mEmbeddedDataIndex)
+		for (const auto& [Name, Data] : Source->mEmbeddedDataIndex.Get())
 		{
 			const auto Existing = MergedData.find(Name);
 
@@ -2364,7 +2365,7 @@ lcResult<void> Project::MergeInternal(const std::vector<Project*>& Sources, cons
 		AppliedRenames.push_back(&Planned);
 	}
 
-	mEmbeddedDataIndex = std::move(MergedData);
+	mEmbeddedDataIndex.Edit() = std::move(MergedData);
 
 	size_t PlanIndex = 0;
 
@@ -2420,7 +2421,7 @@ lcResult<void> Project::MergeInternal(const std::vector<Project*>& Sources, cons
 			AddLoadWarning(Warning);
 
 		Source->mEmbeddedData.clear();
-		Source->mEmbeddedDataIndex.clear();
+		Source->mEmbeddedDataIndex.Edit().clear();
 		Source->mDocumentBlocks.clear();
 
 	}
@@ -2459,7 +2460,7 @@ bool Project::ImportLDD(const QString& FileName)
 	mModels.clear();
 	mDocumentBlocks.clear();
 	mEmbeddedData.clear();
-	mEmbeddedDataIndex.clear();
+	mEmbeddedDataIndex.Edit().clear();
 	mModels.emplace_back(std::move(NewModel));
 
 	for (const std::unique_ptr<lcModel>& Model : mModels)
@@ -2501,7 +2502,7 @@ lcResult<void> Project::ReadStudioFile(const QString& FileName)
 	mDocumentBlocks.clear();
 	mLoadWarnings.clear();
 	mEmbeddedData.clear();
-	mEmbeddedDataIndex.clear();
+	mEmbeddedDataIndex.Edit().clear();
 	mActiveModel = nullptr;
 
 	lcGetPiecesLibrary()->ReleaseProjectPieceData(this);
@@ -2545,7 +2546,7 @@ bool Project::ImportInventory(const std::vector<lcSetInventoryItem>& SetInventor
 	mModels.clear();
 	mDocumentBlocks.clear();
 	mEmbeddedData.clear();
-	mEmbeddedDataIndex.clear();
+	mEmbeddedDataIndex.Edit().clear();
 	mModels.emplace_back(std::move(NewModel));
 
 	for (const std::unique_ptr<lcModel>& Model : mModels)
@@ -2638,7 +2639,7 @@ lcResult<QByteArray> Project::SerializeModel(const lcModel* Root, bool SelectedO
 	std::vector<ExportEntry> Models;
 	std::map<QString, const lcModel*> Names;
 	std::vector<std::shared_ptr<const lcEmbeddedData>> Assets;
-	std::map<QString, std::shared_ptr<const lcEmbeddedData>> AssetLookup;
+	lcEmbeddedDataLookup AssetLookup;
 
 	std::function<lcResult<void>(const lcModel*, const QString&, bool)> Collect = [&](const lcModel* Model, const QString& Name, bool FilterSelection) -> lcResult<void>
 	{
@@ -2854,9 +2855,11 @@ lcResult<lcModel*> Project::ImportClipboard(const QByteArray& FileData)
 			return Required.find(NormalizeEmbeddedDataName(Data->FileName)) == Required.end();
 		}), Source.mEmbeddedData.end());
 
-		for (auto Entry = Source.mEmbeddedDataIndex.begin(); Entry != Source.mEmbeddedDataIndex.end();)
+		lcEmbeddedDataLookup& Entries = Source.mEmbeddedDataIndex.Edit();
+
+		for (auto Entry = Entries.begin(); Entry != Entries.end();)
 			if (Required.find(Entry->first) == Required.end())
-				Entry = Source.mEmbeddedDataIndex.erase(Entry);
+				Entry = Entries.erase(Entry);
 			else
 				++Entry;
 	}

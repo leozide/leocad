@@ -217,7 +217,7 @@ public:
 
 	// Resolves or creates a texture and returns one scoped reference without decoding or uploading.
 	lcTextureRef AcquireTexture(const char* TextureName, Project* CurrentProject, bool SearchProjectFolder);
-	lcTextureRef AcquireTexture(const char* TextureName, const std::vector<QString>& SearchDirectories, const std::map<QString, std::shared_ptr<const lcEmbeddedData>>& EmbeddedData, lcFileSource& Source);
+	lcTextureRef AcquireTexture(const char* TextureName, const std::vector<QString>& SearchDirectories, const lcEmbeddedDataLookup& EmbeddedData, lcFileSource& Source);
 
 	// Starts or promotes asynchronous loading; the caller retains the texture. Never waits.
 	void RequestTextureLoad(lcTexture* Texture, lcLoadPriority LoadPriority);
@@ -401,7 +401,7 @@ protected:
 
 	// Resolves embedded, project and library texture sources on the UI thread.
 	static QString FindProjectTextureFile(const QString& ProjectPath, const QString& TextureName);
-	lcFileSource ResolveTextureSource(const char* TextureName, const std::vector<QString>& SearchDirectories, const std::map<QString, std::shared_ptr<const lcEmbeddedData>>& EmbeddedData, QString& ProjectPath);
+	lcFileSource ResolveTextureSource(const char* TextureName, const std::vector<QString>& SearchDirectories, const lcEmbeddedDataLookup& EmbeddedData, QString& ProjectPath);
 
 	// Defers repacking until work settles, then marks buffers dirty and refreshes views.
 	void ScheduleBufferRepack();

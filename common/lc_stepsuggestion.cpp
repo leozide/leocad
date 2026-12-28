@@ -21,8 +21,8 @@ constexpr size_t lcStepMaxTouching = 200;       // Neighbours that a piece witho
 constexpr size_t lcStepMaxBelow = 500;          // Pieces below another one that are remembered.
 constexpr size_t lcStepMaxGroupPairs = 2000000; // Groups that are above each other, usually there are only a few.
 
-lcStepSuggestion::lcStepSuggestion(const lcStepSuggestionOptions& Options)
-	: mOptions(Options)
+lcStepSuggestion::lcStepSuggestion(const lcModel* Model, const lcStepSuggestionOptions& Options)
+	: mOptions(Options), mModelName(Model->GetFileName())
 {
 	mTimer.start();
 }
@@ -65,7 +65,30 @@ lcResult<void> lcStepSuggestion::CheckModel(const lcModel* Model)
 	return lcResult<void>();
 }
 
+QString lcStepSuggestion::GetMemoryError(const QString& ModelName)
+{
+	return QCoreApplication::translate("lcStepSuggestion", "There is not enough memory to suggest steps for the model '%1'.").arg(ModelName);
+}
+
+QString lcStepSuggestion::GetTimeError() const
+{
+	return QCoreApplication::translate("lcStepSuggestion", "The steps of the model '%1' took more than %2 seconds. Move parts of it to submodels, which have steps of their own.").arg(mModelName, QString::number(mOptions.MaxTime / 1000));
+}
+
 lcResult<std::unique_ptr<lcStepSuggestion>> lcStepSuggestion::Create(const lcModel* Model, const lcStepSuggestionOptions& Options)
+{
+	lcResult<std::unique_ptr<lcStepSuggestion>> Suggestion = Read(Model, Options);
+
+	if (!Suggestion)
+		return Suggestion;
+
+	if (const lcResult<void> Result = Suggestion.value()->Compute(); !Result)
+		return lcUnexpected(Result.error());
+
+	return Suggestion;
+}
+
+lcResult<std::unique_ptr<lcStepSuggestion>> lcStepSuggestion::Read(const lcModel* Model, const lcStepSuggestionOptions& Options)
 {
 	const lcResult<void> ModelResult = CheckModel(Model);
 
@@ -78,21 +101,43 @@ lcResult<std::unique_ptr<lcStepSuggestion>> lcStepSuggestion::Create(const lcMod
 
 	try
 	{
-		Suggestion.reset(new lcStepSuggestion(Options));
-		Suggestion->Run(Model);
+		Suggestion.reset(new lcStepSuggestion(Model, Options));
+		Suggestion->ReadModel(Model);
 	}
 	catch (const lcTimeout&)
 	{
-		return lcUnexpected(QCoreApplication::translate("lcStepSuggestion", "The steps of the model '%1' took more than %2 seconds. Move parts of it to submodels, which have steps of their own.").arg(Model->GetFileName(), QString::number(Options.MaxTime / 1000)));
+		return lcUnexpected(Suggestion->GetTimeError());
 	}
 	catch (const std::bad_alloc&)
 	{
 		Suggestion.reset();
 
-		return lcUnexpected(QCoreApplication::translate("lcStepSuggestion", "There is not enough memory to suggest steps for the model '%1'.").arg(Model->GetFileName()));
+		return lcUnexpected(GetMemoryError(Model->GetFileName()));
 	}
 
 	return Suggestion;
+}
+
+lcResult<void> lcStepSuggestion::Compute()
+{
+	try
+	{
+		Run();
+	}
+	catch (const lcTimeout&)
+	{
+		return lcUnexpected(GetTimeError());
+	}
+	catch (const std::bad_alloc&)
+	{
+		mSnapshot.reset();
+		mGrid.reset();
+		mNeighbours = std::vector<lcNodeList>();
+
+		return lcUnexpected(GetMemoryError(mModelName));
+	}
+
+	return lcResult<void>();
 }
 
 void lcStepSuggestion::CheckTime() const
@@ -102,42 +147,16 @@ void lcStepSuggestion::CheckTime() const
 		throw lcTimeout();
 }
 
-void lcStepSuggestion::Run(const lcModel* Model)
+void lcStepSuggestion::ReadModel(const lcModel* Model)
 {
-	AddNodes(Model);
-	AddConnections(Model);
-
-	for (const lcNodeList& Group : SortGroups(FindGroups()))
-		AddGroupSteps(Group);
-
-	JoinSteps();
-
-	mSteps.resize(mNodes.size());
-
-	for (size_t StepIndex = 0; StepIndex < mStepNodes.size(); StepIndex++)
-		for (uint32_t Node : mStepNodes[StepIndex])
-			mSteps[Node] = static_cast<lcStep>(StepIndex + 1);
-
-	mReport = CreateReport(mSteps);
-
-	std::vector<lcStep> PreviousSteps;
-
-	for (const std::unique_ptr<lcPiece>& Piece : Model->GetPieces())
-		PreviousSteps.push_back(Piece->GetStepShow());
-
-	mPreviousReport = CreateReport(PreviousSteps);
-}
-
-void lcStepSuggestion::AddNodes(const lcModel* Model)
-{
+	const std::vector<std::unique_ptr<lcPiece>>& Pieces = Model->GetPieces();
 	std::map<std::pair<const lcPieceData*, quint32>, uint32_t> Kinds;
-	std::vector<lcBoundingBox> Boxes;
 
-	mNodes.reserve(Model->GetPieces().size());
-	Boxes.reserve(Model->GetPieces().size());
-	mModelBox = { lcVector3(FLT_MAX, FLT_MAX, FLT_MAX), lcVector3(-FLT_MAX, -FLT_MAX, -FLT_MAX) };
+	mNodes.reserve(Pieces.size());
+	mPieceIds.reserve(Pieces.size());
+	mPreviousSteps.reserve(Pieces.size());
 
-	for (const std::unique_ptr<lcPiece>& Piece : Model->GetPieces())
+	for (const std::unique_ptr<lcPiece>& Piece : Pieces)
 	{
 		lcNode Node;
 
@@ -151,16 +170,51 @@ void lcStepSuggestion::AddNodes(const lcModel* Model)
 		Node.Group = 0;
 		Node.IsSubmodel = Piece->mPieceData->IsModel() && !Piece->mPieceData->GetModel()->IsInlinePart();
 
+		mNodes.push_back(std::move(Node));
+		mPieceIds.push_back(static_cast<uint32_t>(Piece->GetId()));
+		mPreviousSteps.push_back(Piece->GetStepShow());
+	}
+
+	mSnapshot = std::make_unique<lcModelCheckSnapshot>(Model, nullptr, mOptions.MaxTime - mTimer.elapsed());
+
+	if (mSnapshot->IsStopped())
+		throw lcTimeout();
+}
+
+void lcStepSuggestion::Run()
+{
+	std::vector<lcBoundingBox> Boxes;
+
+	Boxes.reserve(mNodes.size());
+	mModelBox = { lcVector3(FLT_MAX, FLT_MAX, FLT_MAX), lcVector3(-FLT_MAX, -FLT_MAX, -FLT_MAX) };
+
+	for (const lcNode& Node : mNodes)
+	{
 		mModelBox.Min = lcMin(mModelBox.Min, Node.Box.Min);
 		mModelBox.Max = lcMax(mModelBox.Max, Node.Box.Max);
 		Boxes.push_back(Node.Box);
-		mNodes.push_back(std::move(Node));
 	}
 
 	mGrid = std::make_unique<lcBoxGrid>(std::move(Boxes));
+
+	AddConnections();
+
+	for (const lcNodeList& Group : SortGroups(FindGroups()))
+		AddGroupSteps(Group);
+
+	JoinSteps();
+
+	mSteps.resize(mNodes.size());
+
+	for (size_t StepIndex = 0; StepIndex < mStepNodes.size(); StepIndex++)
+		for (uint32_t Node : mStepNodes[StepIndex])
+			mSteps[Node] = static_cast<lcStep>(StepIndex + 1);
+
+	mReport = CreateReport(mSteps);
+	mPreviousReport = CreateReport(mPreviousSteps);
 }
 
-void lcStepSuggestion::AddConnections(const lcModel* Model)
+void lcStepSuggestion::AddConnections()
 {
 	mNeighbours.resize(mNodes.size());
 
@@ -168,26 +222,23 @@ void lcStepSuggestion::AddConnections(const lcModel* Model)
 
 	std::unordered_map<uint32_t, uint32_t> NodesById;
 
-	for (size_t Index = 0; Index < mNodes.size(); Index++)
-		NodesById.emplace(static_cast<uint32_t>(Model->GetPieces()[Index]->GetId()), static_cast<uint32_t>(Index));
+	for (size_t Index = 0; Index < mPieceIds.size(); Index++)
+		NodesById.emplace(mPieceIds[Index], static_cast<uint32_t>(Index));
 
 	{
-		const lcModelCheckSnapshot Snapshot(Model, nullptr, mOptions.MaxTime - mTimer.elapsed());
-
-		if (Snapshot.IsStopped())
-			throw lcTimeout();
+		const std::unique_ptr<const lcModelCheckSnapshot> Snapshot = std::move(mSnapshot);
 
 		// The parts of a submodel belong to the piece in this model. They have the order of the pieces.
 		std::vector<lcConnectionGraph::lcShape> Shapes;
 
-		for (size_t PartIndex = 0; PartIndex < Snapshot.GetParts().size(); PartIndex++)
+		for (size_t PartIndex = 0; PartIndex < Snapshot->GetParts().size(); PartIndex++)
 		{
-			const lcModelCheckSnapshot::lcPart& Part = Snapshot.GetParts()[PartIndex];
+			const lcModelCheckSnapshot::lcPart& Part = Snapshot->GetParts()[PartIndex];
 
 			if (Part.Shape->Connections.empty())
 				continue;
 
-			const uint32_t Node = NodesById.at(static_cast<uint32_t>(Snapshot.GetPath(static_cast<uint32_t>(PartIndex)).front()));
+			const uint32_t Node = NodesById.at(static_cast<uint32_t>(Snapshot->GetPath(static_cast<uint32_t>(PartIndex)).front()));
 
 			OnlyStuds[Node] = OnlyStuds[Node] && std::all_of(Part.Shape->Connections.begin(), Part.Shape->Connections.end(), [](const lcConnection& Connection)
 			{

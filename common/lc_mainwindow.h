@@ -296,6 +296,12 @@ public:
 
 public slots:
 	void ProjectFileChanged(const QString& Path);
+
+	// Must be called when the question about the changed file doesn't make sense anymore.
+	void CloseFileChangedQuestion();
+
+	// For questions that LeoCAD asks by itself. They don't block the window or MCP clients, and wait until the user is done with a dialog or a menu.
+	QMessageBox* ShowQuestion(const QString& Title, const QString& Text, QMessageBox::StandardButtons Buttons, QMessageBox::StandardButton DefaultButton, const std::function<void(QMessageBox::StandardButton)>& Answered);
 	void PreviewPiece(lcPieceData* PieceData, int ColorCode, bool ShowPreview);
 	void TogglePreviewWidget(bool Visible);
 	void SetInsertPieceData(lcPieceData* PieceData);
@@ -352,6 +358,7 @@ protected:
 	void CreatePreviewWidget();
 
 	bool OpenProjectFile(const QString& FileName);
+	void ReloadProjectFile(const QString& FileName);
 	void AddRecentFile(const QString& FileName);
 	void RemoveRecentFile(size_t FileIndex);
 
@@ -418,6 +425,7 @@ protected:
 	lcSpinnerWidget* mStatusLoadSpinner = nullptr;
 	QLabel* mStatusLoadFailureLabel = nullptr;
 	const Project* mStatusProject = nullptr;
+	QPointer<QMessageBox> mFileChangedQuestion;
 	lcProblemChecker* mProblemChecker = nullptr;
 	std::unordered_set<const lcPieceData*> mStatusRequiredAssets;
 	bool mAssetUpdateScheduled = false;

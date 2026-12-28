@@ -145,6 +145,18 @@ public:
 	void UpdateFileWatcher();
 	bool HasFileChangedOnDisk() const;
 
+	// Returns true if another program changed the file, and the user didn't decide yet what to do about it.
+	bool IsFileChangePending() const
+	{
+		return mFileChangePending;
+	}
+
+	// The user keeps the project as it is in the window.
+	void IgnoreFileChange()
+	{
+		mFileChangePending = false;
+	}
+
 	// Includes this project and every transitively referenced external project, once.
 	std::vector<const Project*> GetDependencies() const;
 	bool ReferencesFile(const QString& FileName) const;
@@ -276,6 +288,7 @@ protected:
 	bool mFileExists = false;
 	bool mFileReadable = false;
 	int mFileReadAttempts = 0;
+	bool mFileChangePending = false;
 	QFileSystemWatcher mFileWatcher;
 	QTimer mFileCheckTimer;
 

@@ -440,10 +440,15 @@ class StdioTest(unittest.TestCase):
         server = self.start_server(option=None)
         end = time.monotonic() + TIMEOUT
 
-        while "waits for an answer" not in post(self.port, call(1, "get_project"))["result"]["content"][0]["text"]:
+        # The question is a window that doesn't stop the tools.
+        while post(self.port, call(1, "set_step", {"step": 1}))["result"]["isError"]:
             self.assertLess(time.monotonic(), end)
             time.sleep(0.02)
 
+        time.sleep(1)
+        result = post(self.port, call(1, "get_project"))["result"]
+        self.assertTrue(result["structuredContent"]["state"]["accepts_changes"], result)
+        self.assertEqual(result["structuredContent"]["recovery_files"], [copy])
         server.process.send_signal(signal.SIGTERM)
         self.assertEqual(server.wait(), 0)
         self.assertEqual(len(self.recovery_files()), 1)

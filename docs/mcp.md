@@ -434,7 +434,8 @@ They show these pieces in a default color.
 - The next time you start LeoCAD without `--mcp` and `--mcp-stdio` it asks what to do
   with the copy, also if the server is on in the preferences. **Open** opens it as a
   project that was never saved, **Discard** deletes all copies and **Cancel** asks again
-  the next time. Until you answer, only the tools that read work.
+  the next time. The question doesn't stop you or the tools. If the project has unsaved changes when you
+  click **Open**, LeoCAD asks what to do with them.
 - With `--mcp` or `--mcp-stdio` there is no question, because there could be nobody to
   answer it. The path is written to standard error and is part of the answer of
   `get_project`, so that the assistant can tell you about it and open it for you.
@@ -480,6 +481,11 @@ The assistant can always look at the project, but it can't change it at every mo
 | A menu is open | work | fail until it's closed |
 | You typed a number in the properties and are still in the field | work | fail until you press Return or Escape, or leave the field |
 
+- If another program changes the file of the project, LeoCAD asks if you want to reload it. This can also be the
+  assistant, if it writes the file instead of using the tools. The question doesn't stop you or the tools, and nothing
+  is reloaded without you. The project counts as changed from then on, `get_project` has `file_changed`, and `save_project`
+  doesn't replace the file unless the client sets `overwrite`. The question goes away if the project is
+  saved or another one is opened.
 - `suggest_steps` only reads if it doesn't have `apply`.
 - The tools never close a dialog and never answer a question for you. If the assistant says that a window is
   in its way, finish or close that window.

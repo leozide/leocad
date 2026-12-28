@@ -343,6 +343,7 @@ void lcApplication::SetProject(Project* Project)
 
 	if (gMainWindow)
 	{
+		gMainWindow->CloseFileChangedQuestion();
 		gMainWindow->RemoveAllModelTabs();
 
 		if (gMainWindow->GetPreviewWidget())
@@ -792,7 +793,7 @@ lcStartupMode lcApplication::Initialize(const QList<QPair<QString, bool>>& Libra
 
 	if (Options.mMcp || Options.mMcpStdio)
 	{
-		// There could be nobody who can answer a question, and all tools would fail until then.
+		// There could be nobody who can answer a question.
 		const QStringList RecoveryFiles = GetMcpRecoveryFiles();
 
 		if (!RecoveryFiles.isEmpty())
@@ -1001,7 +1002,7 @@ void lcApplication::OfferMcpRecovery()
 {
 	const QStringList FileNames = GetMcpRecoveryFiles();
 
-	if (FileNames.isEmpty())
+	if (FileNames.isEmpty() || mMcpRecoveryQuestion)
 		return;
 
 	QString Text = tr("LeoCAD was closed while a project that was used by an MCP client had unsaved changes. A copy was saved on %1.\n\nDo you want to open it?").arg(QLocale().toString(QFileInfo(FileNames.first()).lastModified(), QLocale::ShortFormat));
@@ -1009,20 +1010,17 @@ void lcApplication::OfferMcpRecovery()
 	if (FileNames.size() > 1)
 		Text += QLatin1String("\n\n") + tr("There are also older copies (%1). Discard deletes all of them.").arg(FileNames.size() - 1);
 
-	switch (QMessageBox::question(gMainWindow, tr("Recover Project"), Text, QMessageBox::Open | QMessageBox::Discard | QMessageBox::Cancel, QMessageBox::Open))
+	// Clients can work with another project until the user answers.
+	mMcpRecoveryQuestion = gMainWindow->ShowQuestion(tr("Recover Project"), Text, QMessageBox::Open | QMessageBox::Discard | QMessageBox::Cancel, QMessageBox::Open, [this, FileNames](QMessageBox::StandardButton Button)
 	{
-	case QMessageBox::Open:
-		OpenMcpRecoveryFile(FileNames.first());
-		break;
+		mMcpRecoveryQuestion.clear();
 
-	case QMessageBox::Discard:
-		for (const QString& FileName : FileNames)
-			QFile::remove(FileName);
-		break;
-
-	default:
-		break;
-	}
+		if (Button == QMessageBox::Open)
+			OpenMcpRecoveryFile(FileNames.first());
+		else if (Button == QMessageBox::Discard)
+			for (const QString& FileName : FileNames)
+				QFile::remove(FileName);
+	});
 }
 
 void lcApplication::OpenMcpRecoveryFile(const QString& FileName)

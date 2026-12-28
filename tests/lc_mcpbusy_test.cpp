@@ -48,12 +48,16 @@ struct lcMcpBusyWindow : public lcMcpBusyScope, public lcRenderTestWindow
 {
 	bool OpenWindow()
 	{
-		if (!lcMcpBusyHasPictures())
-			return Load(gMcpBusyModel);
+		if (lcMcpBusyHasPictures())
+			Scope = std::make_unique<lcRenderTestScope>();
 
-		Scope = std::make_unique<lcRenderTestScope>();
+		if (Scope ? !Scope->Valid || !Open(gMcpBusyModel) : !Load(gMcpBusyModel))
+			return false;
 
-		return Scope->Valid && Open(gMcpBusyModel);
+		// It was loaded before it became the project of the application.
+		gApplication->mProject->UpdateFileWatcher();
+
+		return true;
 	}
 };
 
@@ -962,4 +966,186 @@ void lcMcpBusyTests::McpToolInTool()
 	QVERIFY(!Commands.Inner.Ok);
 	QCOMPARE(Commands.Inner.Text, QString("LeoCAD is busy with outer. Try again when it's done."));
 	MCP_VERIFY(Commands.CallTool("list_colors", QJsonObject()));
+}
+
+static QList<QMessageBox*> lcMcpBusyGetQuestions()
+{
+	QList<QMessageBox*> Questions;
+
+	for (QMessageBox* const MessageBox : gMainWindow->findChildren<QMessageBox*>())
+		if (MessageBox->isVisible())
+			Questions.append(MessageBox);
+
+	return Questions;
+}
+
+// Writes the file of the project like another program does.
+static bool lcMcpBusyWriteFile(const QString& FileName, const QByteArray& Data)
+{
+	QFile File(FileName);
+
+	return File.open(QIODevice::WriteOnly) && File.write(Data) == Data.size() && File.flush();
+}
+
+static const char gMcpBusyOtherModel[] = "0 FILE main.ldr\n1 4 0 -24 0 1 0 0 0 1 0 0 0 1 3001.dat\n";
+
+static bool lcMcpBusyIsFileChanged(lcMcpTestWindow& Test)
+{
+	return Test.Call("get_project").Data.toObject()["file_changed"].toBool();
+}
+
+// Clients work while the user is asked about a file that was changed by another program, which can be the client itself.
+void lcMcpBusyTests::McpFileChanged()
+{
+	lcMcpBusyWindow Test;
+	QVERIFY(Test.OpenWindow());
+
+	const QString FileName = gApplication->mProject->GetFileName();
+	QVERIFY(!lcMcpBusyIsFileChanged(Test));
+
+	// Not for LeoCAD's own files.
+	MCP_VERIFY(lcMcpBusyAdd(Test));
+	MCP_VERIFY(Test.Call("save_project"));
+	QTest::qWait(500);
+	QVERIFY(!lcMcpBusyIsFileChanged(Test));
+	QVERIFY(lcMcpBusyGetQuestions().isEmpty());
+	QVERIFY(!gApplication->mProject->IsModified());
+
+	QVERIFY(lcMcpBusyWriteFile(FileName, gMcpBusyOtherModel));
+	QTRY_VERIFY(lcMcpBusyIsFileChanged(Test));
+	QTRY_COMPARE(lcMcpBusyGetQuestions().size(), 1);
+	QVERIFY(!QApplication::activeModalWidget());
+
+	// Nothing can close the project without another question.
+	QVERIFY(gApplication->mProject->IsModified());
+	MCP_ERROR(Test.Call("new_project"), "unsaved changes");
+
+	const QStringList Errors = lcMcpBusyRead(Test);
+	QVERIFY2(Errors.isEmpty(), qPrintable(Errors.join(QChar(10))));
+	QCOMPARE(lcMcpBusyGetState(Test)["accepts_changes"], QJsonValue(true));
+	MCP_VERIFY(lcMcpBusyAdd(Test));
+	MCP_ERROR(Test.Call("save_project"), "Another program changed");
+	QCOMPARE(Test.GetPieces().size(), 6);
+
+	// Another change doesn't need another question.
+	QVERIFY(lcMcpBusyWriteFile(FileName, QByteArray(gMcpBusyOtherModel) + "0 STEP\n"));
+	QTest::qWait(500);
+	QCOMPARE(lcMcpBusyGetQuestions().size(), 1);
+	QCOMPARE(lcMcpBusyGetQuestions().first()->defaultButton(), qobject_cast<QPushButton*>(lcMcpBusyGetQuestions().first()->button(QMessageBox::No)));
+
+	lcMcpBusyGetQuestions().first()->button(QMessageBox::No)->click();
+	QVERIFY(lcMcpBusyGetQuestions().isEmpty());
+	QVERIFY(!lcMcpBusyIsFileChanged(Test));
+	QVERIFY(gApplication->mProject->IsModified());
+	QCOMPARE(Test.GetPieces().size(), 6);
+	MCP_VERIFY(Test.Call("save_project"));
+	QTest::qWait(500);
+	QVERIFY(lcMcpBusyGetQuestions().isEmpty());
+	QVERIFY(!gApplication->mProject->IsModified());
+}
+
+void lcMcpBusyTests::McpFileChangedAnswers()
+{
+	lcMcpBusyWindow Test;
+	QVERIFY(Test.OpenWindow());
+
+	const QString FileName = gApplication->mProject->GetFileName();
+	int Count = 0;
+	const auto Ask = [&]()
+	{
+		// A different content each time.
+		if (!lcMcpBusyWriteFile(FileName, gMcpBusyOtherModel + QByteArray("0 // ") + QByteArray::number(++Count) + "\n"))
+			return false;
+
+		return QTest::qWaitFor([]() { return !lcMcpBusyGetQuestions().isEmpty(); });
+	};
+
+	// The user loads the file.
+	QVERIFY(Ask());
+	MCP_VERIFY(lcMcpBusyAdd(Test));
+	lcMcpBusyGetQuestions().first()->button(QMessageBox::Yes)->click();
+	QCOMPARE(Test.GetPieces().size(), 1);
+	QVERIFY(!gApplication->mProject->IsModified());
+	QVERIFY(!lcMcpBusyIsFileChanged(Test));
+	QVERIFY(lcMcpBusyGetQuestions().isEmpty());
+
+	// A client does it.
+	QVERIFY(Ask());
+	MCP_ERROR(Test.Call("open_project", { { "path", FileName } }), "unsaved changes");
+	QCOMPARE(lcMcpBusyGetQuestions().size(), 1);
+	MCP_VERIFY(Test.Call("open_project", { { "path", FileName }, { "discard_changes", true } }));
+	QVERIFY(lcMcpBusyGetQuestions().isEmpty());
+	QVERIFY(!lcMcpBusyIsFileChanged(Test));
+
+	// The file is replaced.
+	QVERIFY(Ask());
+	MCP_VERIFY(lcMcpBusyAdd(Test));
+	MCP_VERIFY(Test.Call("save_project", { { "overwrite", true } }));
+	QVERIFY(lcMcpBusyGetQuestions().isEmpty());
+	QVERIFY(!lcMcpBusyIsFileChanged(Test));
+
+	// The project gets another file.
+	QVERIFY(Ask());
+	MCP_VERIFY(Test.Call("save_project", { { "path", Test.FilePath("other.mpd") } }));
+	QVERIFY(lcMcpBusyGetQuestions().isEmpty());
+	QVERIFY(!lcMcpBusyIsFileChanged(Test));
+	QVERIFY(!gApplication->mProject->IsModified());
+}
+
+// The question waits until the user is done with a dialog, it could cover it.
+void lcMcpBusyTests::McpFileChangedInDialog()
+{
+	lcMcpBusyWindow Test;
+	QVERIFY(Test.OpenWindow());
+
+	QDialog Dialog;
+	Dialog.setModal(true);
+	Dialog.setWindowTitle("Dialog");
+	Dialog.show();
+
+	QVERIFY(lcMcpBusyWriteFile(gApplication->mProject->GetFileName(), gMcpBusyOtherModel));
+	QTRY_VERIFY(lcMcpBusyIsFileChanged(Test));
+	QTest::qWait(500);
+	QVERIFY(lcMcpBusyGetQuestions().isEmpty());
+	QCOMPARE(QApplication::activeModalWidget(), static_cast<QWidget*>(&Dialog));
+	MCP_ERROR(lcMcpBusyAdd(Test), "the window 'Dialog' is open");
+
+	Dialog.close();
+	QTRY_COMPARE(lcMcpBusyGetQuestions().size(), 1);
+	MCP_VERIFY(lcMcpBusyAdd(Test));
+}
+
+// A client can change the project until the user answers the question at the start, so opening the copy asks what to do with that.
+void lcMcpBusyTests::McpRecoveryQuestion()
+{
+	const QDir Directory(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation));
+
+	if (!lcApplication::GetMcpRecoveryFiles().isEmpty())
+		QSKIP("There are files of another program.");
+
+	lcMcpBusyWindow Test;
+	QVERIFY(Test.OpenWindow());
+	QVERIFY(Directory.mkpath("."));
+
+	const QString FileName = Directory.filePath("mcp-recovery-20260101-000000-1.mpd");
+	const auto Remove = qScopeGuard([&]() { QFile::remove(FileName); });
+	QVERIFY(lcMcpBusyWriteFile(FileName, gMcpBusyOtherModel));
+
+	gApplication->OfferMcpRecovery();
+	gApplication->OfferMcpRecovery();
+	QTRY_COMPARE(lcMcpBusyGetQuestions().size(), 1);
+	QVERIFY(!QApplication::activeModalWidget());
+
+	const QStringList Errors = lcMcpBusyRead(Test);
+	QVERIFY2(Errors.isEmpty(), qPrintable(Errors.join(QChar(10))));
+	MCP_VERIFY(lcMcpBusyAdd(Test));
+
+	QString Error;
+
+	QVERIFY(lcMcpBusyRunDialog([]() { lcMcpBusyGetQuestions().first()->button(QMessageBox::Open)->click(); }, [&](QWidget*) { Error = lcMcpBusyAdd(Test).Text; }));
+	QVERIFY2(Error.contains("Save changes to"), qPrintable(Error));
+
+	// The answer was to cancel, so nothing happened.
+	QCOMPARE(Test.GetPieces().size(), 5);
+	QCOMPARE(lcApplication::GetMcpRecoveryFiles(), QStringList(FileName));
 }

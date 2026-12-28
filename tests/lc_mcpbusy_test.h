@@ -25,4 +25,8 @@ private slots:
 	void McpMenuState();
 	void McpProjectState();
 	void McpToolInTool();
+	void McpFileChanged();
+	void McpFileChangedAnswers();
+	void McpFileChangedInDialog();
+	void McpRecoveryQuestion();
 };

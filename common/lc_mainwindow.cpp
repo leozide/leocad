@@ -1454,54 +1454,94 @@ void lcMainWindow::ColorButtonClicked()
 		ActiveModel->PaintSelectedPieces();
 }
 
-void lcMainWindow::ProjectFileChanged(const QString& Path)
+QMessageBox* lcMainWindow::ShowQuestion(const QString& Title, const QString& Text, QMessageBox::StandardButtons Buttons, QMessageBox::StandardButton DefaultButton, const std::function<void(QMessageBox::StandardButton)>& Answered)
 {
-	static bool Ignore;
-	Project* CurrentProject = lcGetActiveProject();
+	QMessageBox* const MessageBox = new QMessageBox(QMessageBox::Question, Title, Text, Buttons, this);
 
-	if (Ignore || !CurrentProject || Path.isEmpty() || QFileInfo(Path) != QFileInfo(CurrentProject->GetFileName()))
-		return;
+	MessageBox->setDefaultButton(DefaultButton);
+	MessageBox->setWindowModality(Qt::NonModal);
+	MessageBox->setAttribute(Qt::WA_DeleteOnClose);
+	MessageBox->setAttribute(Qt::WA_ShowWithoutActivating); // What the user is typing must not answer it.
 
-	QString Text = tr("The file '%1' has been modified by another application. Do you want to reload it?").arg(QDir::toNativeSeparators(Path));
-
-	const QString CurrentFileName = CurrentProject->GetFileName();
-
-	Ignore = true;
-
-	if (QMessageBox::question(this, tr("File Changed"), Text, QMessageBox::Yes | QMessageBox::No) != QMessageBox::Yes)
+	connect(MessageBox, &QDialog::finished, this, [MessageBox, Answered]()
 	{
-		Ignore = false;
+		Answered(MessageBox->standardButton(MessageBox->clickedButton()));
+	});
 
-		if (CurrentProject == lcGetActiveProject() && CurrentFileName == CurrentProject->GetFileName())
+	QTimer* const Timer = new QTimer(MessageBox);
+	constexpr int CheckInterval = 200;
+
+	connect(Timer, &QTimer::timeout, MessageBox, [MessageBox, Timer]()
+	{
+		if (QApplication::activeModalWidget() || QApplication::activePopupWidget() || QGuiApplication::mouseButtons() != Qt::NoButton)
 		{
-			CurrentProject->MarkAsModified();
-			UpdateTitle();
+			Timer->start(CheckInterval);
+			return;
 		}
 
-		return;
-	}
+		MessageBox->show();
+	});
 
-	if (CurrentProject != lcGetActiveProject() || CurrentFileName != CurrentProject->GetFileName())
+	Timer->setSingleShot(true);
+	Timer->start(0);
+
+	return MessageBox;
+}
+
+void lcMainWindow::ProjectFileChanged(const QString& Path)
+{
+	Project* const CurrentProject = lcGetActiveProject();
+
+	if (!CurrentProject || Path.isEmpty() || QFileInfo(Path) != QFileInfo(CurrentProject->GetFileName()))
+		return;
+
+	// The project isn't in a file anymore, so it can't be closed without a question.
+	CurrentProject->MarkAsModified();
+	UpdateTitle();
+
+	if (mFileChangedQuestion)
+		return;
+
+	const QString Text = tr("The file '%1' has been modified by another application. Do you want to reload it?").arg(QDir::toNativeSeparators(Path)) + QLatin1String("\n\n") +
+		tr("Changes that were made in LeoCAD and not saved are lost if you reload it.");
+
+	mFileChangedQuestion = ShowQuestion(tr("File Changed"), Text, QMessageBox::Yes | QMessageBox::No, QMessageBox::No, [this, Path](QMessageBox::StandardButton Button)
 	{
-		Ignore = false;
-		return;
-	}
+		mFileChangedQuestion.clear();
 
+		if (Button == QMessageBox::Yes)
+			ReloadProjectFile(Path);
+		else
+			lcGetActiveProject()->IgnoreFileChange();
+	});
+}
+
+void lcMainWindow::CloseFileChangedQuestion()
+{
+	if (!mFileChangedQuestion)
+		return;
+
+	mFileChangedQuestion->disconnect(this);
+	mFileChangedQuestion->hide();
+	mFileChangedQuestion->deleteLater();
+	mFileChangedQuestion.clear();
+}
+
+void lcMainWindow::ReloadProjectFile(const QString& FileName)
+{
 	std::unique_ptr<Project> NewProject = std::make_unique<Project>();
+	const lcResult<void> LoadResult = NewProject->Load(FileName);
 
-	const lcResult<void> LoadResult = NewProject->Load(Path);
-
-	if (LoadResult)
+	if (!LoadResult)
 	{
-		QByteArray TabLayout = GetTabLayout();
-		gApplication->SetProject(NewProject.release());
-		RestoreTabLayout(TabLayout);
-		lcView::UpdateAllViews();
-	}
-	else
 		QMessageBox::warning(this, tr("Load Model"), LoadResult.error());
+		return;
+	}
 
-	Ignore = false;
+	QByteArray TabLayout = GetTabLayout();
+	gApplication->SetProject(NewProject.release());
+	RestoreTabLayout(TabLayout);
+	lcView::UpdateAllViews();
 }
 
 void lcMainWindow::Print(QPrinter* Printer)
@@ -3219,6 +3259,7 @@ lcResult<void> lcMainWindow::SaveProjectFile(const QString& FileName)
 	if (!SaveResult)
 		return SaveResult;
 
+	CloseFileChangedQuestion();
 	AddRecentFile(FileName);
 	mPartSelectionWidget->UpdateProjectCategories();
 	UpdateTitle();

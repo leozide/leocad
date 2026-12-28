@@ -1196,7 +1196,7 @@ bool Project::HasFileChangedOnDisk() const
 {
 	const FileState State = ReadFileState(mFileName);
 
-	return State.Hash != mFileHash || State.Exists != mFileExists || State.Readable != mFileReadable;
+	return mFileChangePending || State.Hash != mFileHash || State.Exists != mFileExists || State.Readable != mFileReadable;
 }
 
 bool Project::CheckForFileChanges(const QString& Path)
@@ -1222,6 +1222,7 @@ bool Project::CheckForFileChanges(const QString& Path)
 	mFileHash = State.Hash;
 	mFileExists = State.Exists;
 	mFileReadable = State.Readable;
+	mFileChangePending = true;
 	return true;
 }
 
@@ -1747,6 +1748,7 @@ lcResult<void> Project::Load(const QString& FileName)
 	mFileExists = true;
 	mFileReadable = true;
 	mFileReadAttempts = 0;
+	mFileChangePending = false;
 
 	const lcResult<void> LoadResult = LoadLDrawDocument(FileData, nullptr, false);
 
@@ -1870,6 +1872,7 @@ lcResult<void> Project::Save(const QString& FileName)
 		mFileExists = State.Exists;
 		mFileReadable = State.Readable;
 		mFileReadAttempts = 0;
+		mFileChangePending = false;
 	}
 
 	SetFileName(FileName);

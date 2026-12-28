@@ -78,6 +78,9 @@ lcMcpToolResult lcMcpCommands::GetProject(const QJsonObject& Arguments)
 	Text += QLatin1String("Unsaved changes: ") + (Modified ? QLatin1String("yes") : QLatin1String("no")) + QLatin1Char('\n');
 	Text += QLatin1String("Active model: ") + ActiveName + QString::fromLatin1(", at step %1 of %2\n").arg(QString::number(CurrentStep), QString::number(ActiveModel.value()->GetStepCount()));
 
+	if (CurrentProject->IsFileChangePending())
+		Text += QLatin1String("Another program changed the file since it was opened. The user is asked if it should be opened again, which discards the changes in LeoCAD.\n");
+
 	QJsonObject Data;
 	AddState(Text, Data);
 
@@ -94,6 +97,7 @@ lcMcpToolResult lcMcpCommands::GetProject(const QJsonObject& Arguments)
 	Data.insert(QLatin1String("title"), CurrentProject->GetTitle());
 	Data.insert(QLatin1String("file"), FileName.isEmpty() ? QJsonValue() : QJsonValue(FileName));
 	Data.insert(QLatin1String("modified"), Modified);
+	Data.insert(QLatin1String("file_changed"), CurrentProject->IsFileChangePending());
 	Data.insert(QLatin1String("active_model"), ActiveName);
 	Data.insert(QLatin1String("current_step"), static_cast<double>(CurrentStep));
 	Data.insert(QLatin1String("models"), Models);

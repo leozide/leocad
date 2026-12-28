@@ -211,6 +211,7 @@ protected:
 	void SaveMcpRecoveryFile(bool Exiting);
 	void OpenMcpRecoveryFile(const QString& FileName);
 
+	QPointer<QMessageBox> mMcpRecoveryQuestion;
 	QString mDefaultStyle;
 	bool mCustomStyleApplied = false;
 

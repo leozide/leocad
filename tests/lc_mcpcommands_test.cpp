@@ -2559,17 +2559,21 @@ void lcMcpCommandsTests::McpRecovery()
 
 		QObject::connect(&Timer, &QTimer::timeout, &Timer, [&Text, Button]()
 		{
-			QMessageBox* MessageBox = qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
+			for (QMessageBox* const MessageBox : gMainWindow->findChildren<QMessageBox*>())
+			{
+				if (!MessageBox->isVisible())
+					continue;
 
-			if (!MessageBox)
-				return;
-
-			Text = MessageBox->text();
-			MessageBox->button(Button)->click();
+				Text = MessageBox->text();
+				MessageBox->button(Button)->click();
+			}
 		});
 
 		Timer.start(10);
 		gApplication->OfferMcpRecovery();
+
+		for (int Wait = 0; Text.isEmpty() && Wait < 30; Wait++)
+			QTest::qWait(10);
 
 		return Text;
 	};

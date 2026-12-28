@@ -23,6 +23,7 @@ lcPieceData* lcMcpFindPieceData(const QString& Name, Project* CurrentProject);
 
 class lcMcpCommands;
 class lcModelCheck;
+class lcStepSuggestion;
 struct lcMcpModelWork;
 struct lcMirrorResult;
 
@@ -178,7 +179,8 @@ protected:
 	lcMcpToolResult SetStep(const QJsonObject& Arguments);
 	lcMcpToolResult InsertStep(const QJsonObject& Arguments);
 	lcMcpToolResult RemoveStep(const QJsonObject& Arguments);
-	lcMcpToolResult SuggestSteps(const QJsonObject& Arguments);
+	lcMcpStartedTool SuggestSteps(const QJsonObject& Arguments);
+	static lcMcpToolResult MakeSuggestionResult(lcModel* Model, const lcStepSuggestion& Suggestion, const QJsonObject& Arguments);
 	lcMcpToolResult GetInstructionsPages(const QJsonObject& Arguments);
 	lcMcpToolResult GetInstructionsPage(const QJsonObject& Arguments);
 	lcMcpToolResult EditInstructions(const QJsonObject& Arguments);

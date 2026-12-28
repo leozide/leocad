@@ -11,6 +11,7 @@ struct lcStepSuggestionOptions
 	size_t MaxPieces = 8; // Of a step.
 	bool UseConnections = true; // Otherwise the pieces are only sorted by their height.
 	qint64 MaxTime = 60000; // Milliseconds.
+	std::shared_ptr<const std::atomic<bool>> Cancel; // Another thread can stop it with this, can be null. It's the same as if the time was over.
 };
 
 // What can be difficult to build with the steps of a model. The numbers are the places of the pieces in the model.

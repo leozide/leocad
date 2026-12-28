@@ -363,10 +363,10 @@ lcMcpCommands::lcMcpCommands()
 			{ "first_step", Describe(StepProperty, "First step to list the pieces of. Default: 1.") },
 			{ "limit", QJsonObject{ { "type", "integer" }, { "minimum", 0 }, { "maximum", LC_MCP_STEPS_MAX_LIMIT }, { "description", QString::fromLatin1("Maximum number of steps to list. Default: %1.").arg(LC_MCP_STEPS_DEFAULT_LIMIT) } } }
 		}),
-		lcMcpAccess::Change, false, &lcMcpCommands::SuggestSteps, [](const QJsonObject& Arguments)
+		lcMcpAccess::Change, false, nullptr, [](const QJsonObject& Arguments)
 		{
 			return Arguments.value(QLatin1String("apply")).toBool() ? lcMcpAccess::Change : lcMcpAccess::Read;
-		} });
+		}, &lcMcpCommands::SuggestSteps });
 
 	const QJsonObject AngleProperty{ { "type", "number" }, { "minimum", -lcInstructionsMaxAngle }, { "maximum", lcInstructionsMaxAngle } };
 	const QJsonObject PageProperty{ { "type", "integer" }, { "minimum", 1 }, { "maximum", 1000000 } };

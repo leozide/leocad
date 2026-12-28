@@ -491,7 +491,7 @@ The assistant can always look at the project, but it can't change it at every mo
 | LeoCAD shows its progress for something else | work | fail until it's done |
 | You drag something or hold a mouse button | work | fail until you release it |
 | A menu is open | work | fail until it's closed |
-| `check_model` of a client is running | work, but not a second one of these | fail until it's done |
+| `check_model` or `suggest_steps` of a client is running | work, but not a second one of these | fail until it's done |
 | You typed a number or a text in the properties and are still in the field | work | fail until you press Return or Escape, or leave the field |
 
 - If another program changes the file of the project, LeoCAD asks if you want to reload it. This can also be the
@@ -523,7 +523,7 @@ Some things stay forbidden on purpose, because they protect your work:
 
 Most tools need a few milliseconds. While one of them runs the window doesn't react, and the calls of other clients wait for it.
 
-`check_model` can take minutes for a large model, so it works in the background:
+`check_model` and `suggest_steps` can take minutes for a large model, so they work in the background:
 
 - You can go on in the window. The status bar shows the tool after a second, with a button to cancel it.
 - All clients still get answers, also to `ping` and `tools/list`, and all tools that only read work. `state` of `get_project` has the reason `tool`, and
@@ -531,6 +531,7 @@ Most tools need a few milliseconds. While one of them runs the window doesn't re
 - Tools that change something, and a second tool that takes long, wait for half a second and then fail with a message that names the running tool. Send calls that need the result of
   another one after its reply.
 - If the model or one of its submodels changes meanwhile, the tool ends with an error that says so, because its result would be wrong. Views, cameras, the selection and other models don't matter.
+- `suggest_steps` with `apply` changes the model at the end, in one go and as one undo step. If you are in the middle of something then, see the table above, it fails and changes nothing.
 - The model is read in one go at the start, and LeoCAD doesn't answer during that time.
 
 A tool doesn't outlive its client. It stops without a result if the client

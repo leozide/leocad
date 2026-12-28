@@ -143,7 +143,7 @@ lcResult<void> lcStepSuggestion::Compute()
 void lcStepSuggestion::CheckTime() const
 {
 	// Reading the time takes longer than most of the work between two calls.
-	if (++mTimeCounter % 1024 == 0 && mTimer.elapsed() > mOptions.MaxTime)
+	if (++mTimeCounter % 1024 == 0 && (mTimer.elapsed() > mOptions.MaxTime || (mOptions.Cancel && *mOptions.Cancel)))
 		throw lcTimeout();
 }
 

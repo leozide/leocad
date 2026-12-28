@@ -361,3 +361,125 @@ void lcMcpLongToolsTests::McpLongToolLoading()
 	QVERIFY(Test.Wait([&]() { return Check->Finished; }));
 	QVERIFY2(!Check->GetResult()["isError"].toBool(), qPrintable(Check->GetText()));
 }
+
+// The steps of the pieces of the first model, and what it can undo.
+static QString lcGetLongSteps(lcMcpLongWindow& Test)
+{
+	const lcModel* const Model = gApplication->mProject->GetModels()[0].get();
+	QStringList Steps;
+
+	for (const QJsonValue Piece : Test.GetPieces({ { "model", "main.ldr" } }))
+		Steps.append(QString("%1:%2").arg(QString::number(Piece.toObject()["id"].toInt()), QString::number(Piece.toObject()["step"].toInt())));
+
+	Steps.sort();
+	Steps.append(Model->CanUndo() ? Model->GetUndoDescription() : QString("nothing"));
+
+	return Steps.join(' ');
+}
+
+void lcMcpLongToolsTests::McpLongSuggestSteps()
+{
+	lcMcpLongWindow Test;
+	QVERIFY(Test.Load(gMcpLongModel));
+
+	const QJsonObject Arguments{ { "apply", true }, { "max_per_step", 1 } };
+	const QString Before = lcGetLongSteps(Test);
+	const lcMcpToolResult Expected = Test.Call("suggest_steps", Arguments);
+	QVERIFY(Expected.Ok);
+	const QString After = lcGetLongSteps(Test);
+	QVERIFY(Before != After);
+	MCP_VERIFY(Test.Call("undo"));
+	QCOMPARE(lcGetLongSteps(Test), Before);
+
+	lcMcpLongThreads Threads;
+	const auto Suggest = Test.Start("suggest_steps", Arguments);
+	QTest::qWait(50);
+	QVERIFY(!Suggest->Finished);
+	QCOMPARE(Test.GetState()["tool"].toObject()["name"], QJsonValue("suggest_steps"));
+	QCOMPARE(lcGetLongSteps(Test), Before);
+	QTest::qWait(500);
+	MCP_ERROR(Test.Add(), "LeoCAD is busy with suggest_steps");
+
+	// Another model can be changed in the window, and this one can be looked at.
+	gApplication->mProject->SetActiveModel(1, true);
+
+	Threads.Release();
+	QVERIFY(Test.Wait([&]() { return Suggest->Finished; }));
+	QCOMPARE(Suggest->GetText(), Expected.Text);
+	QCOMPARE(Suggest->GetResult()["structuredContent"].toObject(), Expected.Data.toObject());
+	QCOMPARE(lcGetLongSteps(Test), After);
+	MCP_VERIFY(Test.Call("undo", { { "model", "main.ldr" } }));
+	QCOMPARE(lcGetLongSteps(Test), Before);
+}
+
+void lcMcpLongToolsTests::McpLongSuggestStepsCancel()
+{
+	lcMcpLongWindow Test;
+	QVERIFY(Test.Load(gMcpLongModel));
+
+	const QString Before = lcGetLongSteps(Test);
+
+	{
+		const lcMcpLongThreads Threads;
+		auto Suggest = Test.Start("suggest_steps", { { "apply", true } });
+		QTest::qWait(50);
+		QVERIFY(Test.GetState().contains("tool"));
+		Suggest.reset();
+		QVERIFY(!Test.GetState().contains("tool"));
+	}
+
+	QTest::qWait(50);
+	QCOMPARE(lcGetLongSteps(Test), Before);
+}
+
+void lcMcpLongToolsTests::McpLongSuggestStepsChanges_data()
+{
+	QTest::addColumn<bool>("Apply");
+	QTest::addColumn<QString>("Error");
+
+	QTest::newRow("piece") << true << "The model was changed in LeoCAD";
+	QTest::newRow("step") << true << "The model was changed in LeoCAD";
+	QTest::newRow("step, only reads") << false << "The model was changed in LeoCAD";
+	QTest::newRow("selection") << true << QString();
+	QTest::newRow("dialog") << true << "The suggested steps weren't applied, nothing was changed.";
+	QTest::newRow("dialog, only reads") << false << QString();
+}
+
+void lcMcpLongToolsTests::McpLongSuggestStepsChanges()
+{
+	QFETCH(bool, Apply);
+	QFETCH(QString, Error);
+
+	lcMcpLongWindow Test;
+	QVERIFY(Test.Load(gMcpLongModel));
+
+	const QByteArray Tag = QTest::currentDataTag();
+	lcModel* const Model = Test.GetModel();
+	QDialog Dialog;
+	lcMcpLongThreads Threads;
+	const auto Suggest = Test.Start("suggest_steps", { { "apply", Apply } });
+	QTest::qWait(20);
+
+	if (Tag.startsWith("dialog"))
+	{
+		Dialog.setModal(true);
+		Dialog.show();
+	}
+	else
+	{
+		Model->SetSelectionAndFocusAction({ Model->GetPieces()[0].get() }, nullptr, 0, lcSelectionMode::Single);
+
+		if (Tag == "piece")
+			Model->DeleteSelectedObjects();
+		else if (Tag != "selection")
+			Model->InsertStepAction(1);
+	}
+
+	QTest::qWait(20);
+	const QString Before = lcGetLongSteps(Test);
+	Threads.Release();
+	QVERIFY(Test.Wait([&]() { return Suggest->Finished; }));
+	QVERIFY2(Suggest->GetText().contains(Error), qPrintable(Suggest->GetText()));
+	QCOMPARE(Suggest->GetResult()["isError"].toBool(), !Error.isEmpty());
+	QCOMPARE(lcGetLongSteps(Test) != Before, Apply && Error.isEmpty());
+}

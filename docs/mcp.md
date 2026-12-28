@@ -170,7 +170,8 @@ follows its pieces if they get another step, see [building-steps.md](building-st
   disk of the computer, which can have up to 2 GB, and leaves the other models of the project as they
   are. It changes nothing if a line is wrong, if a model would contain itself, or if a model already
   exists and `replace` isn't set. The models can be in any order, and can use models that are in the project but not in
-  the file. Embedded data (`0 !DATA`) and lines with pictures that aren't in the project aren't imported, use `open_project` for these files.
+  the file. Embedded data (`0 !DATA`) and lines with pictures that aren't in the project are left out,
+  a warning names the pictures. The parts are imported without their print, use `open_project` to keep it.
   Lines before the first `0 FILE` don't belong to a model and aren't imported either, a warning says how many there are.
 - A model with drawn geometry (lines of type 2 to 5, or primitives such as `stud.dat`) is a part that is
   stored in the project. It counts as one part in summaries, and has `inline_part` in `list_models`.
@@ -535,8 +536,8 @@ It can't use these ways to reach other files:
 - `get_ldraw` doesn't return the contents of other files that the project uses, or embedded pictures.
 - A link is refused if it leads to a file of another type than the ones that the tool
   accepts. Links to folders and to other models work.
-- `put_model` and `import_models` don't accept lines that load textures, unless they were
-  already in the model that is replaced, or their picture is embedded in the project.
+- `put_model` doesn't accept lines that load textures, unless they were already in the model that is
+  replaced, or their picture is embedded in the project. `import_models` leaves these lines out.
 - `decorate_part` only reads files that end in `.png`, `.jpg` or `.jpeg` and are a picture of this type. The picture
   gets into the project, so a client can get a copy of it with `save_project` or see it with `get_snapshot`.
 

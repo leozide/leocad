@@ -9,6 +9,7 @@
 #include "lc_model.h"
 #include "lc_partdecorator.h"
 #include "lc_piecedata.h"
+#include "piece.h"
 #include "project.h"
 
 static lcResult<lcPartDecorator> lcMcpOpenDecorator(const QJsonObject& Arguments)
@@ -248,8 +249,29 @@ lcMcpToolResult lcMcpCommands::DecoratePart(const QJsonObject& Arguments)
 	QJsonObject Data{ { "part", Name }, { "base_part", Part.value().Base }, { "description", Part.value().Title }, { "created", Created }, { "face", lcMcpFaceToJson(Part.value().Face) }, { "op", Op } };
 	const QString OpText = QString::fromUtf8(QJsonDocument(Op).toJson(QJsonDocument::Compact));
 
-	QString Text = QString::fromLatin1("The part %1 is %2 with the picture on the face %3. It isn't in a model yet: place it with edit_model, for example with the op %4 and a position, or use op set to change the part of pieces. Look at it with get_snapshot.\n")
-		.arg(Name, Part.value().Base, Part.value().Face.Id, OpText);
+	QStringList Users;
+	size_t PieceCount = 0;
+
+	for (const std::unique_ptr<lcModel>& Model : lcGetActiveProject()->GetModels())
+	{
+		const auto IsUser = [&Models](const std::unique_ptr<lcPiece>& Piece) { return Piece->mPieceData == Models.value().front()->GetPieceData(); };
+		const size_t Count = std::count_if(Model->GetPieces().begin(), Model->GetPieces().end(), IsUser);
+
+		if (Count)
+			Users.append(Model->GetFileName());
+
+		PieceCount += Count;
+	}
+
+	QString Text = QString::fromLatin1("The part %1 is %2 with the picture on the face %3. ").arg(Name, Part.value().Base, Part.value().Face.Id);
+
+	if (PieceCount)
+		Text += QString::fromLatin1("Pieces that already use it: %1, in %2. Place more with edit_model, for example with the op %3 and a position. ").arg(QString::number(PieceCount), Users.join(QLatin1String(", ")), OpText);
+	else
+		Text += QString::fromLatin1("It isn't in a model yet: place it with edit_model, for example with the op %1 and a position, or use op set to change the part of pieces. ").arg(OpText);
+
+	Text += QLatin1String("Look at it with get_snapshot.\n");
+	Data.insert(QLatin1String("used_by"), static_cast<double>(PieceCount));
 
 	if (!RemovedParts.isEmpty())
 	{

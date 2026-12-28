@@ -1336,6 +1336,20 @@ void lcDecorateTests::McpDecoratePartTexts()
 	Arguments["replace"] = true;
 	MCP_VERIFY(Window.Call("decorate_part", Arguments));
 	QCOMPARE(Window.GetLDraw({ { "model", "sign.dat" } }), LDraw);
+
+	// The text says if the part is in use.
+	lcMcpToolResult Result = Window.Call("decorate_part", Arguments);
+	QVERIFY(Result.Text.contains("isn't in a model yet"));
+	QCOMPARE(Result.Data.toObject()["used_by"].toInt(), 0);
+
+	QJsonObject Op{ { "op", "add" }, { "part", "sign.dat" }, { "color", 4 }, { "position", QJsonArray{ 0, 0, 0 } } };
+	MCP_VERIFY(Window.Edit({ Op, Op }));
+	Arguments["rotation"] = 90;
+	Result = Window.Call("decorate_part", Arguments);
+	MCP_VERIFY(Result);
+	QVERIFY(!Result.Text.contains("isn't in a model yet"));
+	QVERIFY2(Result.Text.contains("Pieces that already use it: 2, in main.ldr."), qPrintable(Result.Text));
+	QCOMPARE(Result.Data.toObject()["used_by"].toInt(), 2);
 }
 
 static QJsonObject lcGetDecorateArguments(double Rotation, const QString& Name = QString())

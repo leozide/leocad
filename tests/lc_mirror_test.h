@@ -35,6 +35,7 @@ private slots:
 	void MirrorRemembersParts();
 	void McpMirrorOp();
 	void McpMirrorErrors();
+	void McpMirrorDecoratedParts();
 	void MirrorWaitsForParts();
 	void MirrorCommand();
 	void MirrorCommandShowsProblems();

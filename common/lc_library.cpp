@@ -465,57 +465,112 @@ lcTextureRef lcPiecesLibrary::AcquireTexture(const char* TextureName, Project* C
 	return AcquireTexture(TextureName, std::vector<QString>{ ProjectPath }, EmbeddedData.Get(), Source);
 }
 
-QString lcPiecesLibrary::FindProjectTextureFile(const QString& ProjectPath, const QString& TextureName)
+// The names come from models, which must not get pictures of other folders into view. Links in these folders are followed, only the user can make them.
+QString lcPiecesLibrary::FindProjectTextureFile(const QString& ProjectPath, const QString& Folder, const QString& TextureName)
 {
+	if (!IsPlainFileName(TextureName))
+		return QString();
+
 	QDir Directory(ProjectPath);
-#if QT_VERSION >= QT_VERSION_CHECK(5, 15, 0)
-	const auto SkipEmptyParts = Qt::SkipEmptyParts;
-#else
-	const auto SkipEmptyParts = QString::SplitBehavior::SkipEmptyParts;
-#endif
-	const QStringList PathComponents = (TextureName + QLatin1String(".png")).split(QLatin1Char('/'), SkipEmptyParts);
 
-	for (int ComponentIdx = 0; ComponentIdx < PathComponents.size(); ComponentIdx++)
+	const auto Find = [&Directory](const QString& Name, bool IsDirectory) -> QFileInfo
 	{
-		const QString& Component = PathComponents[ComponentIdx];
-		const bool LastComponent = ComponentIdx == PathComponents.size() - 1;
+		const auto IsMatch = [IsDirectory](const QFileInfo& Entry) { return IsDirectory ? Entry.isDir() : Entry.isFile(); };
+		const QFileInfo Entry(Directory, Name);
 
-		if (Component == QLatin1String(".") || Component == QLatin1String(".."))
+		if (IsMatch(Entry))
+			return Entry;
+
+		for (const QFileInfo& Candidate : Directory.entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System))
+			if (Candidate.fileName().compare(Name, Qt::CaseInsensitive) == 0 && IsMatch(Candidate))
+				return Candidate;
+
+		return QFileInfo();
+	};
+
+	if (!Folder.isEmpty())
+	{
+		for (const QString& Component : Folder.split(QLatin1Char('/')))
 		{
-			if (LastComponent || !Directory.cd(Component))
+			const QFileInfo Entry = Find(Component, true);
+
+			if (!Entry.isDir())
 				return QString();
 
-			continue;
+			Directory.setPath(Entry.absoluteFilePath());
 		}
-
-		QFileInfo Entry(Directory, Component);
-
-		if (LastComponent ? !Entry.isFile() : !Entry.isDir())
-		{
-			const QFileInfoList Candidates = Directory.entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System);
-			Entry = QFileInfo();
-
-			for (const QFileInfo& Candidate : Candidates)
-			{
-				if (Candidate.fileName().compare(Component, Qt::CaseInsensitive) == 0 &&
-					(LastComponent ? Candidate.isFile() : Candidate.isDir()))
-				{
-					Entry = Candidate;
-					break;
-				}
-			}
-		}
-
-		if (LastComponent)
-			return Entry.isFile() ? Entry.absoluteFilePath() : QString();
-
-		if (!Entry.isDir())
-			return QString();
-
-		Directory.setPath(Entry.absoluteFilePath());
 	}
 
-	return QString();
+	const QFileInfo Entry = Find(TextureName + QLatin1String(".png"), false);
+
+	return Entry.isFile() ? Entry.absoluteFilePath() : QString();
+}
+
+std::shared_ptr<const lcEmbeddedData> lcPiecesLibrary::FindEmbeddedTexture(const QString& TextureName, const lcEmbeddedDataLookup& EmbeddedData)
+{
+	for (const QString& Candidate : { QLatin1String("textures/") + TextureName, TextureName })
+	{
+		QString EmbeddedName = Candidate + QLatin1String(".png");
+		EmbeddedName.replace(QLatin1Char('\\'), QLatin1Char('/'));
+		const auto Embedded = EmbeddedData.find(QDir::cleanPath(EmbeddedName).toUpper());
+
+		if (Embedded != EmbeddedData.end())
+			return Embedded->second;
+	}
+
+	return nullptr;
+}
+
+lcFileSource lcPiecesLibrary::FindLibraryTexture(const QString& TextureName) const
+{
+	const bool ArchiveLibrary = static_cast<bool>(mZipFiles[static_cast<int>(lcZipFileType::Official)]);
+	const QString Folders[] = { QStringLiteral("p/"), QStringLiteral("parts/"), QStringLiteral("models/"), QStringLiteral("unofficial/p/"), QStringLiteral("unofficial/parts/") };
+	lcFileSource Source;
+
+	for (const QString& Folder : Folders)
+	{
+		if (ArchiveLibrary)
+		{
+			const bool Unofficial = Folder.startsWith(QLatin1String("unofficial/"));
+			const int Type = static_cast<int>(Unofficial ? lcZipFileType::Unofficial : lcZipFileType::Official);
+			QString EntryName;
+
+			if (Unofficial)
+				EntryName = Folder.mid(11) + TextureName + QLatin1String(".png");
+			else
+				EntryName = QLatin1String("ldraw/") + Folder + TextureName + QLatin1String(".png");
+
+			const std::map<QString, int>& Entries = mTextureArchiveEntries[Type];
+			const auto Entry = Entries.find(QDir::cleanPath(EntryName).toUpper());
+
+			if (Entry != Entries.end())
+			{
+				Source.ArchiveType = Type;
+				Source.ArchiveIndex = Entry->second;
+				break;
+			}
+		}
+		else
+		{
+			const QString EntryName = QDir::cleanPath(Folder + TextureName + QLatin1String(".png")).toUpper();
+			const auto Entry = mTextureDiskEntries.find(EntryName);
+
+			if (Entry != mTextureDiskEntries.end())
+			{
+				Source.FilePath = Entry->second;
+				break;
+			}
+		}
+	}
+
+	return Source;
+}
+
+bool lcPiecesLibrary::IsTextureNameRefused(const QString& TextureName, const lcEmbeddedDataLookup& EmbeddedData) const
+{
+	const auto IsFound = [](const lcFileSource& Source) { return !Source.FilePath.isEmpty() || Source.ArchiveIndex != -1; };
+
+	return !IsPlainFileName(TextureName) && !FindEmbeddedTexture(TextureName, EmbeddedData) && !IsFound(FindLibraryTexture(QLatin1String("textures/") + TextureName)) && !IsFound(FindLibraryTexture(TextureName));
 }
 
 lcFileSource lcPiecesLibrary::ResolveTextureSource(const char* TextureName, const std::vector<QString>& SearchDirectories, const lcEmbeddedDataLookup& EmbeddedData, QString& ProjectPath)
@@ -527,81 +582,44 @@ lcFileSource lcPiecesLibrary::ResolveTextureSource(const char* TextureName, cons
 	if (!TextureName[0] || strlen(TextureName) >= LC_TEXTURE_NAME_LEN)
 		return lcFileSource();
 
-	const bool ArchiveLibrary = static_cast<bool>(mZipFiles[static_cast<int>(lcZipFileType::Official)]);
 	lcFileSource Source;
 	const QString Name = QString::fromLatin1(TextureName);
-	const QString Candidates[] = { QLatin1String("textures/") + Name, Name };
-	const QString Folders[] = { QStringLiteral("p/"), QStringLiteral("parts/"), QStringLiteral("models/"), QStringLiteral("unofficial/p/"), QStringLiteral("unofficial/parts/") };
 
-	// Complete the prefixed search before considering any unprefixed location.
-	for (const QString& Candidate : Candidates)
+	// The file has its own pictures so that it looks the same everywhere.
+	Source.EmbeddedData = FindEmbeddedTexture(Name, EmbeddedData);
+
+	if (Source.EmbeddedData)
+		return Source;
+
+	const auto FindInProject = [&](const QString& Folder)
 	{
-		QString EmbeddedName = Candidate + QLatin1String(".png");
-		EmbeddedName.replace(QLatin1Char('\\'), QLatin1Char('/'));
-		const auto Embedded = EmbeddedData.find(QDir::cleanPath(EmbeddedName).toUpper());
-
-		if (Embedded != EmbeddedData.end())
-		{
-			Source.EmbeddedData = Embedded->second;
-			break;
-		}
-
 		for (const QString& Directory : SearchDirectories)
 		{
 			if (Directory.isEmpty())
 				continue;
 
-			Source.FilePath = FindProjectTextureFile(Directory, Candidate);
+			Source.FilePath = FindProjectTextureFile(Directory, Folder, Name);
 
 			if (!Source.FilePath.isEmpty())
 			{
 				ProjectPath = Directory;
-				break;
+				return true;
 			}
 		}
 
-		if (!Source.FilePath.isEmpty())
-			break;
+		return false;
+	};
 
-		for (const QString& Folder : Folders)
-		{
-			if (ArchiveLibrary)
-			{
-				const bool Unofficial = Folder.startsWith(QLatin1String("unofficial/"));
-				const int Type = static_cast<int>(Unofficial ? lcZipFileType::Unofficial : lcZipFileType::Official);
-				QString EntryName;
+	const auto FindInLibrary = [&](const QString& Candidate)
+	{
+		Source = FindLibraryTexture(Candidate);
 
-				if (Unofficial)
-					EntryName = Folder.mid(11) + Candidate + QLatin1String(".png");
-				else
-					EntryName = QLatin1String("ldraw/") + Folder + Candidate + QLatin1String(".png");
+		return !Source.FilePath.isEmpty() || Source.ArchiveIndex != -1;
+	};
 
-				const std::map<QString, int>& Entries = mTextureArchiveEntries[Type];
-				const auto Entry = Entries.find(QDir::cleanPath(EntryName).toUpper());
-
-				if (Entry != Entries.end())
-				{
-					Source.ArchiveType = Type;
-					Source.ArchiveIndex = Entry->second;
-					break;
-				}
-			}
-			else
-			{
-				const QString EntryName = QDir::cleanPath(Folder + Candidate + QLatin1String(".png")).toUpper();
-				const auto Entry = mTextureDiskEntries.find(EntryName);
-
-				if (Entry != mTextureDiskEntries.end())
-				{
-					Source.FilePath = Entry->second;
-					break;
-				}
-			}
-		}
-
-		if (!Source.FilePath.isEmpty() || Source.ArchiveIndex != -1)
-			break;
-	}
+	// Complete the search in the folders for textures before considering any other location.
+	if (!FindInProject(QStringLiteral("textures")) && !FindInProject(QStringLiteral("parts/textures")) && !FindInLibrary(QLatin1String("textures/") + Name) && !FindInProject(QString()))
+		FindInLibrary(Name);
 
 	if (!Source.FilePath.isEmpty())
 	{

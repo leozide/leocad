@@ -710,7 +710,7 @@ lcResult<lcModel*> Project::SetModelLDraw(const QString& Name, const QByteArray&
 	return Models.value().front();
 }
 
-std::set<QString> Project::GetUsedPictures(const lcModel* Model) const
+std::vector<std::string> Project::GetModelTextures(const lcModel* Model)
 {
 	QByteArray Text;
 
@@ -719,9 +719,41 @@ std::set<QString> Project::GetUsedPictures(const lcModel* Model) const
 		if (Line.contains(QLatin1String("!TEXMAP")))
 			Text += Line.trimmed().toUtf8() + "\n1\n";
 
+	return lcMeshLoader::GetTextureReferences(Text);
+}
+
+void Project::AddTextureWarnings()
+{
+	constexpr int MaxNames = 10;
+	QStringList Names;
+
+	for (const std::unique_ptr<lcModel>& Model : mModels)
+	{
+		for (const std::string& Reference : GetModelTextures(Model.get()))
+		{
+			const QString Name = QString::fromStdString(Reference);
+
+			if (!Names.contains(Name) && lcGetPiecesLibrary()->IsTextureNameRefused(Name, mEmbeddedDataIndex.Get()))
+				Names += Name;
+
+			if (Names.size() > MaxNames)
+				break;
+		}
+	}
+
+	if (!Names.isEmpty())
+	{
+		const QString NameList = QStringList(Names.mid(0, MaxNames)).join(QLatin1String(", "));
+
+		AddLoadWarning(tr("Pictures in other folders are not shown, put them in the folder of the file or in its folder 'textures': %1").arg(Names.size() > MaxNames ? tr("%1 and other ones").arg(NameList) : NameList));
+	}
+}
+
+std::set<QString> Project::GetUsedPictures(const lcModel* Model) const
+{
 	std::set<QString> Names;
 
-	for (const std::string& Reference : lcMeshLoader::GetTextureReferences(Text))
+	for (const std::string& Reference : GetModelTextures(Model))
 	{
 		const QString Name = QString::fromStdString(Reference);
 
@@ -1919,6 +1951,8 @@ lcResult<void> Project::LoadLDrawDocument(const QByteArray& FileData, const Proj
 	for (const std::pair<const ModelBlock*, lcModel*>& Entry : Models)
 		if (ModelLevels.GetLevels(Entry.second) > MaxModelLevels)
 			return MakeLevelsError();
+
+	AddTextureWarnings();
 
 	for (DocumentBlock& Block : mDocumentBlocks)
 	{

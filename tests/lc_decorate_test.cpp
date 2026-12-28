@@ -407,6 +407,75 @@ void lcDecorateTests::EmbeddedPictureErrors()
 	QVERIFY(GetWarnings(lcSetPngSize(lcSavePicture(lcMakePicture(4, 4), "PNG"), 16000, 16000)).contains("16000 x 16000 pixels"));
 }
 
+// Models only get pictures from the folder of the project and its folders for textures, and their own pictures come first.
+void lcDecorateTests::TextureFolders()
+{
+	QTemporaryDir Folder;
+	const QDir Directory(Folder.path());
+	QVERIFY(Directory.mkpath("project/textures") && Directory.mkpath("project/parts/textures") && Directory.mkpath("project/sub") && Directory.mkpath("secret"));
+
+	const auto Save = [&Directory](const QString& Name, QRgb Color)
+	{
+		QImage Image(4, 4, QImage::Format_ARGB32);
+		Image.fill(Color);
+
+		return Image.save(Directory.filePath(Name), "PNG");
+	};
+
+	QVERIFY(Save("secret/top.png", qRgb(1, 0, 0)) && Save("project/sub/below.png", qRgb(2, 0, 0)) && Save("project/own.png", qRgb(3, 0, 0)));
+	QVERIFY(Save("project/textures/print.png", qRgb(4, 0, 0)) && Save("project/parts/textures/part.png", qRgb(5, 0, 0)));
+	QVERIFY(Save("project/textures/both.png", qRgb(6, 0, 0)) && Save("project/textures/embedded.png", qRgb(7, 0, 0)));
+	QVERIFY(Save("project/both.png", qRgb(8, 0, 0)));
+
+	QImage Embedded(4, 4, QImage::Format_ARGB32);
+	Embedded.fill(qRgb(9, 0, 0));
+
+	lcMcpTestWindow Window;
+	QVERIFY(Window.Load("0 FILE main.ldr\n"));
+
+	const std::vector<QString> Folders{ Directory.filePath("project") };
+	lcEmbeddedDataLookup Data;
+	const std::shared_ptr<lcEmbeddedData> Picture = std::make_shared<lcEmbeddedData>();
+	Picture->FileName = "embedded.png";
+	Picture->EncodedData = lcSavePicture(Embedded, "PNG").toBase64();
+	Data.emplace("EMBEDDED.PNG", Picture);
+
+	const auto GetSource = [&](const QString& Name)
+	{
+		lcFileSource Source;
+		const lcTextureRef Texture = lcGetPiecesLibrary()->AcquireTexture(Name.toLatin1().constData(), Folders, Data, Source);
+
+		return Source.EmbeddedData ? QString("embedded") : Source.FilePath.isEmpty() ? QString() : Directory.relativeFilePath(Source.FilePath);
+	};
+
+	QCOMPARE(GetSource("OWN"), QString("project/own.png"));
+	QCOMPARE(GetSource("PRINT"), QString("project/textures/print.png"));
+	QCOMPARE(GetSource("PART"), QString("project/parts/textures/part.png"));
+	QCOMPARE(GetSource("BOTH"), QString("project/textures/both.png"));
+	QCOMPARE(GetSource("EMBEDDED"), QString("embedded"));
+
+	for (const QString& Name : { QString("../secret/top"), QString("..\\secret\\top"), QString("../../secret/top"), QString("SUB/BELOW"), QString("./OWN"), Directory.filePath("secret/top"), QString("textures/../own"), QString("C:/top") })
+		QCOMPARE(GetSource(Name), QString());
+
+#ifndef Q_OS_WIN
+	// Only the user can make a link.
+	QVERIFY(QFile::link(Directory.filePath("secret/top.png"), Directory.filePath("project/link.png")));
+	QCOMPARE(GetSource("LINK"), QString("secret/top.png"));
+#endif
+
+	// The warning tells what is missing.
+	QFile File(Directory.filePath("project/model.ldr"));
+	const QByteArray Texture = "0 !TEXMAP NEXT PLANAR 0 0 0 1 0 0 0 0 1 ", Quad = "\n4 16 0 0 0 1 0 0 1 1 0 0 1 0\n";
+	const QByteArray LDraw = "0 FILE main.dat\n0 Main\n" + Texture + "..\\secret\\top.png" + Quad + Texture + "own.png" + Quad;
+	QVERIFY(File.open(QIODevice::WriteOnly) && File.write(LDraw) == LDraw.size());
+	File.close();
+
+	const lcMcpToolResult Result = Window.Call("open_project", { { "path", File.fileName() } });
+	MCP_VERIFY(Result);
+	const QString Warning = QString::fromUtf8(QJsonDocument(Result.Data.toObject()["warnings"].toArray()).toJson());
+	QVERIFY2(Warning.contains("../SECRET/TOP") && !Warning.contains("OWN"), qPrintable(Warning));
+}
+
 // The faces of parts of a complete library that people would print on, and nothing for curved ones.
 void lcDecorateTests::DecoratorLibraryParts()
 {

@@ -24,6 +24,45 @@ lcMcpToolResult lcMcpToolResult::Error(const QString& Text)
 	return Result;
 }
 
+void lcMcpTask::Stop(const QString& Error)
+{
+	if (mFinished)
+		return;
+
+	Cancel();
+	Finish(lcMcpToolResult::Error(Error));
+}
+
+void lcMcpTask::Finish(const lcMcpToolResult& Result)
+{
+	if (mFinished)
+		return;
+
+	mFinished = true;
+	emit Finished(Result);
+}
+
+lcMcpStartedTool lcMcpToolProvider::StartTool(const QString& Name, const QJsonObject& Arguments)
+{
+	return lcMcpStartedTool{ CallTool(Name, Arguments), nullptr };
+}
+
+bool lcMcpToolProvider::MustWait(const QString& Name, const QJsonObject& Arguments) const
+{
+	Q_UNUSED(Name);
+	Q_UNUSED(Arguments);
+
+	return false;
+}
+
+lcMcpToolResult lcMcpToolProvider::CallToolWhilePolling(const QString& Name, const QJsonObject& Arguments)
+{
+	Q_UNUSED(Name);
+	Q_UNUSED(Arguments);
+
+	return lcMcpToolResult::Error(QLatin1String("LeoCAD is busy, try again later."));
+}
+
 static QString lcMcpFormatNumber(double Number)
 {
 	return QString::number(Number, 'g', 15);
@@ -182,9 +221,36 @@ QString lcMcpValidateSchema(const QJsonValue& Value, const QJsonObject& Schema, 
 	return QString();
 }
 
+lcMcpCall::lcMcpCall(lcMcpProtocol* Protocol, const QByteArray& Client)
+	: mProtocol(Protocol), mClient(Client)
+{
+}
+
+lcMcpCall::~lcMcpCall()
+{
+	mProtocol->RemoveCall(this);
+}
+
+void lcMcpCall::Start(const QByteArray& Json)
+{
+	mProtocol->StartCall(this, Json);
+}
+
 lcMcpProtocol::lcMcpProtocol(lcMcpToolProvider* ToolProvider, const QString& ServerVersion, const QString& Instructions)
 	: mToolProvider(ToolProvider), mServerVersion(ServerVersion), mInstructions(Instructions)
 {
+	constexpr int WaitInterval = 50;
+
+	mWaitTimer.setSingleShot(true);
+	mWaitTimer.setInterval(WaitInterval);
+
+	connect(&mWaitTimer, &QTimer::timeout, this, &lcMcpProtocol::StartWaitingCall);
+	mToolProvider->SetPollFunction([this]() { return Poll(); });
+}
+
+lcMcpProtocol::~lcMcpProtocol()
+{
+	mToolProvider->SetPollFunction(nullptr);
 }
 
 bool lcMcpProtocol::IsSupportedProtocolVersion(const QString& ProtocolVersion)
@@ -235,12 +301,25 @@ QByteArray lcMcpProtocol::MakeErrorReply(const QByteArray& Json, lcJsonRpcError 
 	return QJsonDocument(MakeError(Id, Code, Message)).toJson(QJsonDocument::Compact);
 }
 
+QByteArray lcMcpProtocol::ToBytes(const QJsonObject& Response)
+{
+	return QJsonDocument(Response).toJson(QJsonDocument::Compact);
+}
+
+QByteArray lcMcpProtocol::MakeParseError(const QJsonParseError& ParseError)
+{
+	return ToBytes(MakeError(QJsonValue::Null, lcJsonRpcError::ParseError, QLatin1String("Parse error: ") + ParseError.errorString()));
+}
+
 QByteArray lcMcpProtocol::HandleBytes(const QByteArray& Json)
 {
 	Q_ASSERT(!mBusy);
 
+	QJsonParseError ParseError;
+	const QJsonDocument Document = QJsonDocument::fromJson(Json, &ParseError);
+
 	mBusy = true;
-	const QByteArray Reply = HandleJson(Json);
+	const QByteArray Reply = ParseError.error == QJsonParseError::NoError ? HandleDocument(Document) : MakeParseError(ParseError);
 	mBusy = false;
 
 	emit Idle();
@@ -248,19 +327,203 @@ QByteArray lcMcpProtocol::HandleBytes(const QByteArray& Json)
 	return Reply;
 }
 
-QByteArray lcMcpProtocol::HandleJson(const QByteArray& Json)
+void lcMcpProtocol::RunCall(lcMcpCall* Call, const std::function<std::optional<QByteArray>()>& Function)
 {
-	const auto ToBytes = [](const QJsonObject& Response)
-	{
-		return QJsonDocument(Response).toJson(QJsonDocument::Compact);
-	};
+	Q_ASSERT(!mBusy);
 
+	const QPointer<lcMcpCall> CallPointer(Call);
+
+	mBusy = true;
+	mCurrentCall = Call;
+	mCurrentCanceled = false;
+	std::optional<QByteArray> Reply = Function();
+	mCurrentCall.clear();
+	mBusy = false;
+
+	// The client can be gone if the tool processed events or polled.
+	if (CallPointer)
+	{
+		// Clients don't expect a reply to something that they canceled.
+		if (Reply && mCurrentCanceled)
+			Reply = QByteArray();
+
+		if (Reply)
+		{
+			EndCall(Call);
+			emit Call->Finished(Reply.value());
+		}
+		else if (Call->mState == lcMcpCall::lcState::Running)
+			emit Call->Running();
+	}
+
+	emit Idle();
+}
+
+void lcMcpProtocol::StartCall(lcMcpCall* Call, const QByteArray& Json)
+{
+	QJsonParseError ParseError;
+	const QJsonDocument Document = QJsonDocument::fromJson(Json, &ParseError);
+
+	mCalls.push_back(Call);
+
+	RunCall(Call, [this, Call, &ParseError, &Document]() -> std::optional<QByteArray>
+	{
+		if (ParseError.error != QJsonParseError::NoError)
+			return MakeParseError(ParseError);
+
+		const QJsonObject Message = Document.object();
+
+		if (GetToolCall(Message, Call->mToolName, Call->mArguments))
+		{
+			Call->mId = Message.value(QLatin1String("id"));
+
+			return StartCallTool(Call);
+		}
+
+		if (Message.value(QLatin1String("method")).toString() == QLatin1String("notifications/cancelled"))
+			CancelCalls(Call->mClient, Message.value(QLatin1String("params")).toObject().value(QLatin1String("requestId")));
+
+		return HandleDocument(Document);
+	});
+}
+
+std::optional<QByteArray> lcMcpProtocol::StartCallTool(lcMcpCall* Call)
+{
+	if (mToolProvider->MustWait(Call->mToolName, Call->mArguments))
+	{
+		Call->mState = lcMcpCall::lcState::Waiting;
+		mWaitTimer.start();
+
+		return std::nullopt;
+	}
+
+	const QJsonValue Id = Call->mId;
+	const QPointer<lcMcpCall> CallPointer(Call);
+	lcMcpStartedTool Tool = mToolProvider->StartTool(Call->mToolName, Call->mArguments);
+
+	// Nobody waits for the task if the call is gone.
+	if (!Tool.Task || !CallPointer)
+		return ToBytes(MakeToolResult(Id, Tool.Result));
+
+	Call->mState = lcMcpCall::lcState::Running;
+	Call->mTask = std::move(Tool.Task);
+
+	connect(Call->mTask.get(), &lcMcpTask::Finished, Call, [this, Call](const lcMcpToolResult& Result)
+	{
+		const QByteArray Reply = ToBytes(MakeToolResult(Call->mId, Result));
+
+		// It's the sender of the signal.
+		Call->mTask.release()->deleteLater();
+		EndCall(Call);
+		emit Call->Finished(Reply);
+	});
+
+	return std::nullopt;
+}
+
+void lcMcpProtocol::StartWaitingCall()
+{
+	const auto CallIt = std::find_if(mCalls.begin(), mCalls.end(), [](const lcMcpCall* Call) { return Call->mState == lcMcpCall::lcState::Waiting; });
+
+	if (CallIt == mCalls.end())
+		return;
+
+	// This also returns to the event loop between two calls.
+	mWaitTimer.start();
+
+	lcMcpCall* const Call = *CallIt;
+
+	if (!mBusy && !mToolProvider->MustWait(Call->mToolName, Call->mArguments))
+		RunCall(Call, [this, Call]() { return StartCallTool(Call); });
+}
+
+void lcMcpProtocol::RemoveCall(lcMcpCall* Call)
+{
+	mCalls.erase(std::remove(mCalls.begin(), mCalls.end(), Call), mCalls.end());
+}
+
+void lcMcpProtocol::EndCall(lcMcpCall* Call)
+{
+	Call->mState = lcMcpCall::lcState::Finished;
+	RemoveCall(Call);
+}
+
+void lcMcpProtocol::CancelCalls(const QByteArray& Client, const std::optional<QJsonValue>& Id)
+{
+	if (Client.isEmpty())
+		return;
+
+	// The receivers of the signal can delete their calls.
+	std::vector<QPointer<lcMcpCall>> Calls;
+
+	for (lcMcpCall* Call : mCalls)
+		if (Call->mClient == Client && (!Id || (Call->mId == *Id && !Call->mToolName.isEmpty())))
+			Calls.emplace_back(Call);
+
+	for (const QPointer<lcMcpCall>& Call : Calls)
+	{
+		if (!Call)
+			continue;
+
+		// The tool finds out about it when it polls.
+		if (Call == mCurrentCall)
+		{
+			mCurrentCanceled = !Call->mToolName.isEmpty();
+			continue;
+		}
+
+		Call->mTask.reset();
+		EndCall(Call);
+		emit Call->Finished(QByteArray());
+	}
+}
+
+void lcMcpProtocol::CancelCalls(const QByteArray& Client)
+{
+	CancelCalls(Client, std::nullopt);
+}
+
+bool lcMcpProtocol::Poll()
+{
+	// Nobody can cancel the tools of a batch or of HandleBytes().
+	const bool HasCall = mCurrentCall;
+
+	if (!mPolling)
+	{
+		mPolling = true;
+		emit Polled();
+		mPolling = false;
+	}
+
+	return !mCurrentCanceled && (!HasCall || mCurrentCall);
+}
+
+QByteArray lcMcpProtocol::HandlePolledBytes(const QByteArray& Json, const QByteArray& Client)
+{
 	QJsonParseError ParseError;
 	const QJsonDocument Document = QJsonDocument::fromJson(Json, &ParseError);
 
 	if (ParseError.error != QJsonParseError::NoError)
-		return ToBytes(MakeError(QJsonValue::Null, lcJsonRpcError::ParseError, QLatin1String("Parse error: ") + ParseError.errorString()));
+		return MakeParseError(ParseError);
 
+	if (!Document.isObject())
+		return MakeErrorReply(Json, lcJsonRpcError::ServerError, QLatin1String("LeoCAD is busy and can't handle a batch, try again later or send the messages one by one."));
+
+	const QJsonObject Message = Document.object();
+	QString Name;
+	QJsonObject Arguments;
+
+	if (GetToolCall(Message, Name, Arguments))
+		return ToBytes(MakeToolResult(Message.value(QLatin1String("id")), mToolProvider->CallToolWhilePolling(Name, Arguments)));
+
+	if (Message.value(QLatin1String("method")).toString() == QLatin1String("notifications/cancelled"))
+		CancelCalls(Client, Message.value(QLatin1String("params")).toObject().value(QLatin1String("requestId")));
+
+	return HandleDocument(Document);
+}
+
+QByteArray lcMcpProtocol::HandleDocument(const QJsonDocument& Document)
+{
 	if (Document.isObject())
 	{
 		const std::optional<QJsonObject> Response = HandleMessage(Document.object());
@@ -367,8 +630,30 @@ QJsonObject lcMcpProtocol::CallTool(const QJsonValue& Id, const QJsonObject& Par
 	if (!mToolProvider->HasTool(Name.toString()))
 		return MakeError(Id, lcJsonRpcError::InvalidParams, QLatin1String("Unknown tool: ") + Name.toString());
 
-	const lcMcpToolResult ToolResult = mToolProvider->CallTool(Name.toString(), Arguments.toObject());
+	return MakeToolResult(Id, mToolProvider->CallTool(Name.toString(), Arguments.toObject()));
+}
 
+bool lcMcpProtocol::GetToolCall(const QJsonObject& Message, QString& Name, QJsonObject& Arguments) const
+{
+	// HandleMessage() returns the errors of all others.
+	const QJsonValue Id = Message.value(QLatin1String("id"));
+	const QJsonObject Params = Message.value(QLatin1String("params")).toObject();
+	const QJsonValue ArgumentsValue = Params.value(QLatin1String("arguments"));
+
+	if (Message.value(QLatin1String("jsonrpc")).toString() != QLatin1String("2.0") || Message.value(QLatin1String("method")).toString() != QLatin1String("tools/call"))
+		return false;
+
+	if ((!Id.isString() && !Id.isDouble()) || (!ArgumentsValue.isUndefined() && !ArgumentsValue.isObject()) || !mToolProvider->HasTool(Params.value(QLatin1String("name")).toString()))
+		return false;
+
+	Name = Params.value(QLatin1String("name")).toString();
+	Arguments = ArgumentsValue.toObject();
+
+	return true;
+}
+
+QJsonObject lcMcpProtocol::MakeToolResult(const QJsonValue& Id, const lcMcpToolResult& ToolResult)
+{
 	QJsonArray Content;
 
 	Content.append(QJsonObject{ { "type", "text" }, { "text", ToolResult.Text } });

@@ -22,6 +22,9 @@ lcResult<int> lcMcpParseColor(const QJsonValue& Value);
 lcPieceData* lcMcpFindPieceData(const QString& Name, Project* CurrentProject);
 
 class lcMcpCommands;
+class lcModelCheck;
+class lcStepSuggestion;
+struct lcMcpModelWork;
 struct lcMirrorResult;
 
 // What a tool uses, which decides when it has to wait for the user.
@@ -41,7 +44,8 @@ enum class lcMcpBusyReason
 	NoWindow,
 	Mouse,
 	Menu,
-	Editing
+	Editing,
+	Tool // Another tool that takes longer.
 };
 
 // Why the tools can't change the project at the moment.
@@ -60,8 +64,9 @@ struct lcMcpCommand
 	QJsonObject InputSchema;
 	lcMcpAccess Access;
 	bool Destructive; // Can discard existing work, only meaningful if the command doesn't only read.
-	lcMcpToolResult (lcMcpCommands::*Handler)(const QJsonObject& Arguments);
+	lcMcpToolResult (lcMcpCommands::*Handler)(const QJsonObject& Arguments); // Null for a tool that can take long.
 	lcMcpAccess (*GetCallAccess)(const QJsonObject& Arguments) = nullptr; // For a tool that uses less with some arguments.
+	lcMcpStartedTool (lcMcpCommands::*Starter)(const QJsonObject& Arguments) = nullptr; // Used instead of the handler.
 
 	bool IsReadOnly() const
 	{
@@ -75,7 +80,7 @@ void lcMcpSetIndependentDialog(QDialog* Dialog);
 
 // Tools that work on the active project. Must be used from the GUI thread; handlers never show dialogs and never process events.
 // The event loop of a dialog or a menu also delivers calls, so the tools that only read can run in the middle of another function that waits for the user.
-// They have to leave everything as it was. The other tools require a main window, and fail while the user is in the middle of a change or while a modal dialog
+// They have to leave everything as it was. The same is true while a tool runs as a task, there can only be one of these. The other tools require a main window, and fail while the user is in the middle of a change or while a modal dialog
 // is open that isn't independent of the project.
 class lcMcpCommands : public lcMcpToolProvider
 {
@@ -88,6 +93,9 @@ public:
 	QJsonArray ListTools() const override;
 	bool HasTool(const QString& Name) const override;
 	lcMcpToolResult CallTool(const QString& Name, const QJsonObject& Arguments) override;
+	lcMcpStartedTool StartTool(const QString& Name, const QJsonObject& Arguments) override;
+	bool MustWait(const QString& Name, const QJsonObject& Arguments) const override;
+	lcMcpToolResult CallToolWhilePolling(const QString& Name, const QJsonObject& Arguments) override;
 
 	const lcMcpCommand* FindCommand(const QString& Name) const;
 
@@ -114,7 +122,29 @@ protected:
 	static void EndUnchangedEdits();
 
 	// Adds the state of the user interface to the result of get_project.
-	static void AddState(QString& Text, QJsonObject& Data);
+	void AddState(QString& Text, QJsonObject& Data) const;
+
+	// Returns what the call uses with its arguments.
+	static lcMcpAccess GetAccess(const lcMcpCommand& Command, const QJsonObject& Arguments);
+
+	// Returns the state while a tool runs that takes longer. The timer is the one that was started with it.
+	static lcMcpBusyState GetToolState(const QString& Name, const QElapsedTimer& Timer);
+	QJsonObject GetToolData(const QString& Name, const QElapsedTimer& Timer) const;
+
+	// Runs a part of a tool that uses the project, and returns an error if there isn't enough memory for it.
+	lcMcpToolResult RunGuarded(const QString& Name, lcMcpAccess Access, const std::function<lcMcpToolResult()>& Function);
+
+	// A tool that blocks the window for long calls this function in between, and stops if it returns false. Other messages are answered then.
+	std::function<bool()> GetPollFunction();
+
+	// Returns true while the user is changing something that isn't in the history yet, such as dragging a piece, or exports the instructions too.
+	static bool IsProjectInUse();
+
+	// Shows the tool in the window and lets the user stop it.
+	void UpdateStatus();
+
+	// Makes the task of a tool that works on another thread.
+	std::unique_ptr<lcMcpTask> StartModelTask(const QString& Name, lcMcpAccess Access, const lcModel* Model, lcMcpModelWork Work);
 
 	// Returns true if a mouse button is held down and it's not only the leftover of a release that was sent to another program.
 	static bool IsMouseBusy(Qt::MouseButtons Buttons, const QPoint& Position, int Timeout);
@@ -133,7 +163,8 @@ protected:
 	lcMcpToolResult GetModel(const QJsonObject& Arguments);
 	lcMcpToolResult GetLDraw(const QJsonObject& Arguments);
 	lcMcpToolResult GetPartsList(const QJsonObject& Arguments);
-	lcMcpToolResult CheckModel(const QJsonObject& Arguments);
+	lcMcpStartedTool CheckModel(const QJsonObject& Arguments);
+	static lcMcpToolResult MakeCheckResult(const lcModel* Model, const lcModelCheck& Check, qint64 MaxTime);
 	lcMcpToolResult ListConnectors(const QJsonObject& Arguments);
 	lcMcpToolResult GetSnapshot(const QJsonObject& Arguments);
 
@@ -154,16 +185,25 @@ protected:
 	lcMcpToolResult SetStep(const QJsonObject& Arguments);
 	lcMcpToolResult InsertStep(const QJsonObject& Arguments);
 	lcMcpToolResult RemoveStep(const QJsonObject& Arguments);
-	lcMcpToolResult SuggestSteps(const QJsonObject& Arguments);
+	lcMcpStartedTool SuggestSteps(const QJsonObject& Arguments);
+	static lcMcpToolResult MakeSuggestionResult(lcModel* Model, const lcStepSuggestion& Suggestion, const QJsonObject& Arguments);
 	lcMcpToolResult GetInstructionsPages(const QJsonObject& Arguments);
 	lcMcpToolResult GetInstructionsPage(const QJsonObject& Arguments);
 	lcMcpToolResult EditInstructions(const QJsonObject& Arguments);
-	lcMcpToolResult ExportInstructions(const QJsonObject& Arguments);
+	lcMcpStartedTool ExportInstructions(const QJsonObject& Arguments);
 	lcMcpToolResult Undo(const QJsonObject& Arguments);
 	lcMcpToolResult Redo(const QJsonObject& Arguments);
 
 	std::vector<lcMcpCommand> mCommands;
 	QString mRunningTool; // Empty if there is none.
+	QElapsedTimer mRunningTimer;
+	QElapsedTimer mPollTimer;
+	qint64 mPollDelay = 500; // Milliseconds until a tool that blocks the window looks at the connections, and between two looks.
+	qint64 mPollInterval = 50;
+	QPointer<lcMcpTask> mTask; // Belongs to the caller of the tool, null if there is none.
+	QString mTaskName;
+	QElapsedTimer mTaskTimer;
+	QTimer mStatusTimer;
 	qint64 mMaxInstructionsTime = 300000; // The same for an export of the pages.
-	qint64 mMaxCheckTime = 300000; // In milliseconds, LeoCAD can't do anything else during a check.
+	qint64 mMaxCheckTime = 300000; // In milliseconds.
 };

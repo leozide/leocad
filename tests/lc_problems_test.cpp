@@ -228,6 +228,18 @@ void lcProblemsTests::CheckCanceled()
 	QVERIFY(lcModelCheck(Stopped, lcGetProblemOptions()).IsStopped());
 }
 
+// LeoCAD waits for the thread of a check when it ends, so the check looks at the flag before it compares the parts too. That takes a second for a million of them.
+void lcProblemsTests::CheckCanceledEarly()
+{
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load("0 FILE main.ldr\n" + lcProblemLine("3001.dat", 0, -24, 0)));
+	Test.GetModel()->WaitForAssets();
+
+	lcModelCheckOptions Options = lcGetProblemOptions();
+	Options.Cancel = std::make_shared<std::atomic<bool>>(true);
+	QVERIFY(lcModelCheck(std::make_shared<lcModelCheckSnapshot>(Test.GetModel(), nullptr, 60000), Options).IsStopped());
+}
+
 static const lcModel* lcGetProblemTestModel()
 {
 	return gApplication->mProject ? gApplication->mProject->GetActiveModel() : nullptr;

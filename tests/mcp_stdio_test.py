@@ -29,6 +29,7 @@ import urllib.request
 LEOCAD = ""
 LIBRARY = ""
 TIMEOUT = 30
+LATENCY = 3  # Seconds that LeoCAD can need for an answer while it's working, also on a slow computer.
 
 
 def free_port():
@@ -58,6 +59,7 @@ def make_environment(directory):
     env.pop("LEOCAD_MCP_TOKEN", None)
     env.pop("LEOCAD_LIB", None)
     env.setdefault("QT_QPA_PLATFORM", "offscreen")
+    env["LEOCAD_NO_UPDATE_CHECK"] = "1"
 
     for name in ("CONFIG", "CACHE", "DATA"):
         env["XDG_%s_HOME" % name] = os.path.join(directory, name.lower())
@@ -202,6 +204,34 @@ def start_time(process_id):
         return int(file.read().rsplit(b")", 1)[1].split()[19])
 
 
+def remote_addresses(process_id):
+    """Returns the addresses of other computers that a process has a socket for, only on Linux."""
+    sockets = set()
+    addresses = set()
+
+    for name in os.listdir("/proc/%d/fd" % process_id):
+        try:
+            sockets.add(os.readlink("/proc/%d/fd/%s" % (process_id, name)))
+        except OSError:
+            pass
+
+    for protocol in ("tcp", "tcp6", "udp", "udp6"):
+        with open("/proc/%d/net/%s" % (process_id, protocol), encoding="ascii") as file:
+            for fields in (line.split() for line in list(file)[1:]):
+                address = bytes.fromhex(fields[2].split(":")[0])
+
+                if "socket:[%s]" % fields[9] not in sockets or not any(address):
+                    continue
+
+                # The address is in words of the computer. 127.0.0.0/8, also in the form for IPv6, and ::1 are this one.
+                address = b"".join(address[index:index + 4][::-1] if sys.byteorder == "little" else address[index:index + 4] for index in range(0, len(address), 4))
+
+                if address[-4] != 127 and address != bytes(15) + b"\x01":
+                    addresses.add("%s %s" % (protocol, address.hex()))
+
+    return addresses
+
+
 def header(data, name):
     return next((line.split(b":", 1)[1].strip() for line in data.split(b"\r\n") if line.lower().startswith(name.lower() + b":")), None)
 
@@ -299,6 +329,20 @@ class StdioTest(unittest.TestCase):
 
         with open(path, encoding="utf-8") as file:
             self.assertIn("3001.dat", file.read())
+
+    @unittest.skipUnless(os.path.exists("/proc/self/net/tcp"), "needs /proc")
+    def test_no_network(self):
+        """The tests must not contact the server of LeoCAD, which has the version number of the latest release."""
+        for option in ("--mcp", "--mcp-stdio"):
+            process = self.start_server(option=option)
+            end = time.monotonic() + 2
+
+            while time.monotonic() < end:
+                self.assertEqual(remote_addresses(process.process.pid), set())
+                time.sleep(0.005)
+
+            process.process.send_signal(signal.SIGTERM)
+            self.assertEqual(process.wait(), 0)
 
     def test_framing(self):
         host = self.start("--mcp-stdio")
@@ -801,6 +845,155 @@ class StdioTest(unittest.TestCase):
         self.assertFalse(host.ask(call(1, "get_project"))["result"]["isError"])
         self.assertEqual(host.finish(), 0)
         self.assertIn(b"not an instance of LeoCAD", host.errors)
+
+    def write_long_model(self):
+        """Writes a model that check_model needs several seconds for, 1.2 million bricks that only need a few lines."""
+        def line(x, y, z, name):
+            return "1 4 %d %d %d 1 0 0 0 1 0 0 0 1 %s\n" % (x, y, z, name)
+
+        path = os.path.join(self.directory.name, "long.mpd")
+
+        with open(path, "w", encoding="utf-8") as file:
+            file.write("0 FILE main.ldr\n" + "".join(line(0, level * -24, 0, "level.ldr") for level in range(120)))
+            file.write("0 FILE level.ldr\n" + "".join(line(row * 800, 0, column * 400, "field.ldr") for row in range(10) for column in range(10)))
+            file.write("0 FILE field.ldr\n" + "".join(line(row * 80, 0, column * 40, "3001.dat") for row in range(10) for column in range(10)))
+
+        return path
+
+    def get_state(self, token=None):
+        """Returns the state of LeoCAD, which has to answer soon at any time."""
+        start = time.monotonic()
+        state = post(self.port, call("state", "get_project"), token)["result"]["structuredContent"]["state"]
+        self.assertLess(time.monotonic() - start, LATENCY)
+        return state
+
+    def wait_state(self, running, token=None):
+        end = time.monotonic() + TIMEOUT
+
+        while ("tool" in self.get_state(token)) != running:
+            self.assertLess(time.monotonic(), end)
+            time.sleep(0.02)
+
+    def start_post(self, message, session=None):
+        """Sends a request and returns the connection without waiting for the reply."""
+        body = json.dumps(message).encode()
+        connection = socket.create_connection(("127.0.0.1", self.port), timeout=TIMEOUT)
+        self.addCleanup(connection.close)
+        connection.sendall(b"POST /mcp HTTP/1.1\r\nHost: 127.0.0.1:%d\r\nContent-Type: application/json\r\nContent-Length: %d\r\n%s\r\n" % (self.port, len(body), b"Mcp-Session-Id: %s\r\n" % session if session else b"") + body)
+        return connection
+
+    def test_long_tool(self):
+        """Other clients get answers while a tool is running, and they can't change anything."""
+        self.start_server()
+        self.assertFalse(post(self.port, call(1, "open_project", {"path": self.write_long_model()}))["result"]["isError"])
+        check = self.start_post(call(1, "check_model"))
+        proxy = self.start("--mcp-stdio")
+        proxy.ask(INITIALIZE)
+        self.wait_state(True)
+        start = time.monotonic()
+        self.assertEqual(post(self.port, request(1, "ping"))["result"], {})
+        self.assertEqual(proxy.ask(request(2, "ping"))["result"], {})
+        self.assertIn("tools", proxy.ask(request(3, "tools/list"))["result"])
+        self.assertEqual(proxy.ask(call(4, "get_project"))["result"]["structuredContent"]["state"]["tool"]["name"], "check_model")
+        self.assertLess(time.monotonic() - start, LATENCY)
+
+        for message in (add_brick(5), call(6, "check_model"), call(7, "suggest_steps", {"apply": True})):
+            result = proxy.ask(message)["result"]
+            self.assertTrue(result["isError"])
+            self.assertIn("LeoCAD is busy with check_model", result["content"][0]["text"])
+
+        self.assertIn("tool", self.get_state())
+        self.assertEqual(proxy.finish(), 0)
+        reply = read_request(check)
+        self.assertIn(b"200 OK", reply)
+        self.assertEqual(json.loads(reply.split(b"\r\n\r\n", 1)[1])["result"]["structuredContent"]["parts"], 1200000)
+        self.wait_state(False)
+        self.assertFalse(post(self.port, add_brick(8))["result"]["isError"])
+
+    def test_long_tool_cancel(self):
+        """A tool ends with its client."""
+        server = self.start_server()
+        self.assertFalse(post(self.port, call(1, "open_project", {"path": self.write_long_model()}))["result"]["isError"])
+        before = post(self.port, call(1, "get_model", {"summary": True}))["result"]
+        apply = {"model": "level.ldr", "apply": True}
+
+        # The connection is closed.
+        for message in (call(1, "check_model"), call(1, "check_model", {"model": "main.ldr"})):
+            connection = self.start_post(message)
+            self.wait_state(True)
+            connection.close()
+            start = time.monotonic()
+            self.wait_state(False)
+            self.assertLess(time.monotonic() - start, LATENCY)
+
+        # A notification in the same session, and the end of the session.
+        for method in ("notification", "delete"):
+            initialize = self.start_post(INITIALIZE)
+            session = header(read_request(initialize), b"Mcp-Session-Id")
+            self.start_post(call(5, "check_model"), session)
+            self.wait_state(True)
+
+            if method == "delete":
+                connection = socket.create_connection(("127.0.0.1", self.port), timeout=TIMEOUT)
+                self.addCleanup(connection.close)
+                connection.sendall(b"DELETE /mcp HTTP/1.1\r\nHost: 127.0.0.1:%d\r\nMcp-Session-Id: %s\r\n\r\n" % (self.port, session))
+            else:
+                self.start_post({"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {"requestId": 5}}, session)
+
+            self.wait_state(False)
+
+        # A client of another LeoCAD that forwards its messages: a notification, and the end of standard input.
+        proxy = self.start("--mcp-stdio")
+        proxy.ask(INITIALIZE)
+        proxy.send(call(2, "check_model"))
+        self.wait_state(True)
+        proxy.send({"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {"requestId": 2}})
+        self.wait_state(False)
+        self.assertEqual(proxy.ask(request(3, "ping"))["result"], {})
+        proxy.send(call(4, "check_model"))
+        self.wait_state(True)
+        start = time.monotonic()
+        self.assertEqual(proxy.finish(), 0)
+        self.assertLess(time.monotonic() - start, 1 + LATENCY)
+        self.wait_state(False)
+        self.assertEqual(len(proxy.output.splitlines()), 2)
+
+        # Nothing was changed, and LeoCAD can be used like before.
+        self.assertEqual(post(self.port, call(1, "get_model", {"summary": True}))["result"], before)
+        self.assertFalse(post(self.port, call(1, "suggest_steps", apply))["result"]["isError"])
+        self.start_post(call(1, "check_model"))
+        self.wait_state(True)
+        start = time.monotonic()
+        server.process.send_signal(signal.SIGTERM)
+        self.assertEqual(server.wait(), 0)
+        self.assertLess(time.monotonic() - start, LATENCY)
+
+    def test_long_tool_host(self):
+        """The same for the client that started LeoCAD."""
+        path = self.write_long_model()
+
+        for end in ("notification", "input", "signal"):
+            host = self.start("--mcp-stdio")
+            host.ask(INITIALIZE)
+            token = self.wait_token()
+            self.assertFalse(host.ask(call(2, "open_project", {"path": path}))["result"]["isError"])
+            host.send(call(3, "check_model"), request(4, "ping"))
+            self.assertEqual(host.receive()["id"], 4)
+            self.wait_state(True, token)
+            self.assertIn("LeoCAD is busy with check_model", host.ask(call(5, "suggest_steps"))["result"]["content"][0]["text"])
+            start = time.monotonic()
+
+            if end == "notification":
+                host.send({"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {"requestId": 3}})
+                self.wait_state(False, token)
+                self.assertFalse(host.ask(add_brick(6))["result"]["isError"])
+                self.assertFalse(host.ask(call(7, "undo"))["result"]["isError"])
+            elif end == "signal":
+                host.process.send_signal(signal.SIGTERM)
+
+            self.assertEqual(host.finish() if end != "signal" else host.wait(), 0)
+            self.assertLess(time.monotonic() - start, 1 + LATENCY)
+            self.assertNotIn(b'"id":3', host.output)
 
 
 if __name__ == "__main__":

@@ -356,9 +356,9 @@ lcResult<std::vector<lcModel*>> lcMcpApplyModelChange(const std::function<lcResu
 }
 
 // Creates models or replaces their contents, and adds a warning for lines that were ignored. Nothing changes if there is an error.
-static lcResult<std::vector<lcModel*>> lcMcpApplyModels(std::vector<std::pair<QString, QByteArray>> Models, QStringList& Warnings)
+static lcResult<std::vector<lcModel*>> lcMcpApplyModels(std::vector<std::pair<QString, QByteArray>> Models, QStringList& Warnings, const std::function<bool()>& Progress)
 {
-	return lcMcpApplyModelChange([&Models, &Warnings]() { return lcGetActiveProject()->SetModelsLDraw(std::move(Models), Warnings); });
+	return lcMcpApplyModelChange([&Models, &Warnings, &Progress]() { return lcGetActiveProject()->SetModelsLDraw(std::move(Models), Warnings, Progress); });
 }
 
 // Adds the names that are not known to a result, and returns a warning for each type.
@@ -444,7 +444,7 @@ lcMcpToolResult lcMcpCommands::PutModel(const QJsonObject& Arguments)
 		return lcMcpToolResult::Error(Prepared.error());
 
 	QStringList Warnings;
-	const lcResult<std::vector<lcModel*>> ModelResult = lcMcpApplyModels({ { Name, Prepared.value() } }, Warnings);
+	const lcResult<std::vector<lcModel*>> ModelResult = lcMcpApplyModels({ { Name, Prepared.value() } }, Warnings, GetPollFunction());
 
 	if (!ModelResult)
 		return lcMcpToolResult::Error(ModelResult.error());
@@ -585,10 +585,14 @@ lcMcpToolResult lcMcpCommands::ImportModels(const QJsonObject& Arguments)
 	std::set<std::string> Names;
 
 	std::optional<lcStudioImportReport> StudioReport;
+	const std::function<bool()> Progress = GetPollFunction();
 
 	// Checks a model before the first change, and returns an error if it can't be used.
 	const auto AddModel = [&](const QString& ModelName, const QString& LDraw)
 	{
+		if (!Progress())
+			return QString::fromLatin1("The import was canceled. Nothing was imported.");
+
 		const QString NameError = lcMcpCheckModelName(ModelName);
 
 		if (!NameError.isEmpty())
@@ -677,7 +681,7 @@ lcMcpToolResult lcMcpCommands::ImportModels(const QJsonObject& Arguments)
 			Added.append(Model.first);
 	}
 
-	const lcResult<std::vector<lcModel*>> ModelsResult = lcMcpApplyModels(std::move(Models), Warnings);
+	const lcResult<std::vector<lcModel*>> ModelsResult = lcMcpApplyModels(std::move(Models), Warnings, Progress);
 
 	if (!ModelsResult)
 		return lcMcpToolResult::Error(ModelsResult.error() + QLatin1String(" Nothing was imported."));

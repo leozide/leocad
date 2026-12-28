@@ -327,13 +327,13 @@ lcResult<void> lcInstructionsRenderer::GetPageRange(const lcInstructionsExportOp
 	return lcResult<void>();
 }
 
-lcResult<void> lcInstructionsRenderer::UpdateProgress(const lcInstructionsExportOptions& Options, const QElapsedTimer& Timer, int Done, int Count) const
+lcResult<void> lcInstructionsRenderer::UpdateProgress(const lcInstructionsExportOptions& Options, qint64 UsedTime, int Done, int Count) const
 {
 	// The program can only end after this returns.
 	if ((Options.Progress && !Options.Progress(Done, Count)) || lcMcpIsQuitRequested())
 		return lcUnexpected(tr("The export was canceled, there is no file."));
 
-	if (Options.MaxTime && Timer.elapsed() > Options.MaxTime)
+	if (Options.MaxTime && UsedTime > Options.MaxTime)
 		return lcUnexpected(tr("Stopped after %1 seconds and %2 of %3 pages, there is no file. Export fewer pages at a time or use a lower resolution.").arg(Options.MaxTime / 1000).arg(Done).arg(Count));
 
 	return lcResult<void>();
@@ -341,80 +341,7 @@ lcResult<void> lcInstructionsRenderer::UpdateProgress(const lcInstructionsExport
 
 lcResult<void> lcInstructionsRenderer::ExportPdf(const QString& FileName, const lcInstructionsExportOptions& Options)
 {
-#ifndef QT_NO_PDF
-	int FirstPage, LastPage;
-	const lcResult<void> Range = GetPageRange(Options, FirstPage, LastPage);
-
-	if (!Range)
-		return Range;
-
-	if (!Options.Overwrite && QFile::exists(FileName))
-		return lcUnexpected(tr("The file '%1' already exists.").arg(FileName));
-
-	// Replaces the file only if everything was written.
-	QSaveFile File(FileName);
-
-	if (!File.open(QIODevice::WriteOnly))
-		return lcUnexpected(tr("Error writing file '%1': %2").arg(FileName, File.errorString()));
-
-	QElapsedTimer Timer;
-	Timer.start();
-
-	{
-		constexpr int Resolution = 1200;
-		const lcInstructionsSettings& Settings = mInstructions.GetSettings();
-		QPdfWriter Writer(&File);
-
-		Writer.setResolution(Resolution);
-		Writer.setPageLayout(QPageLayout(QPageSize(QSizeF(Settings.Width, Settings.Height), QPageSize::Millimeter, QString(), QPageSize::ExactMatch), QPageLayout::Portrait, QMarginsF(0.0, 0.0, 0.0, 0.0)));
-		Writer.setTitle(QFileInfo(FileName).completeBaseName());
-		Writer.setCreator(QLatin1String("LeoCAD"));
-
-		QPainter Painter;
-
-		if (!Painter.begin(&Writer))
-			return lcUnexpected(tr("Error writing file '%1': %2").arg(FileName, File.errorString()));
-
-#if QT_VERSION >= QT_VERSION_CHECK(5, 13, 0)
-		Painter.setRenderHint(QPainter::LosslessImageRendering);
-#endif
-		Painter.scale(Resolution / 72.0, Resolution / 72.0);
-
-		for (int Page = FirstPage; Page <= LastPage; Page++)
-		{
-			lcResult<void> Result = UpdateProgress(Options, Timer, Page - FirstPage, LastPage - FirstPage + 1);
-
-			if (Result && Page != FirstPage && !Writer.newPage())
-				Result = lcUnexpected(tr("Error writing file '%1': %2").arg(FileName, File.errorString()));
-
-			if (Result)
-				Result = DrawPage(Painter, Page - 1, Options.Dpi);
-
-			if (!Result)
-			{
-				Painter.end();
-				File.cancelWriting();
-				return Result;
-			}
-		}
-
-		if (!Painter.end())
-		{
-			File.cancelWriting();
-			return lcUnexpected(tr("Error writing file '%1': %2").arg(FileName, File.errorString()));
-		}
-	}
-
-	if (!File.commit())
-		return lcUnexpected(tr("Error writing file '%1': %2").arg(FileName, File.errorString()));
-
-	return lcResult<void>();
-#else
-	Q_UNUSED(FileName);
-	Q_UNUSED(Options);
-
-	return lcUnexpected(tr("This version of LeoCAD can't write PDF files."));
-#endif
+	return lcInstructionsExport(*this, lcInstructionsExport::lcFormat::Pdf, FileName, Options).Run();
 }
 
 QStringList lcInstructionsRenderer::GetPngFileNames(const QString& FileName, int FirstPage, int LastPage)
@@ -431,61 +358,196 @@ QStringList lcInstructionsRenderer::GetPngFileNames(const QString& FileName, int
 
 lcResult<QStringList> lcInstructionsRenderer::ExportPng(const QString& FileName, const lcInstructionsExportOptions& Options)
 {
-	int FirstPage, LastPage;
+	lcInstructionsExport Export(*this, lcInstructionsExport::lcFormat::Png, FileName, Options);
 
-	if (const lcResult<void> Range = GetPageRange(Options, FirstPage, LastPage); !Range)
-		return lcUnexpected(Range.error());
+	if (const lcResult<void> Result = Export.Run(); !Result)
+		return lcUnexpected(Result.error());
 
-	const QStringList FileNames = GetPngFileNames(FileName, FirstPage, LastPage);
+	return Export.GetFileNames();
+}
 
-	for (const QString& PageFileName : FileNames)
-	{
-		if (QFileInfo(PageFileName).isDir())
-			return lcUnexpected(tr("'%1' is a folder.").arg(PageFileName));
+lcInstructionsExport::lcInstructionsExport(lcInstructionsRenderer& Renderer, lcFormat Format, const QString& FileName, const lcInstructionsExportOptions& Options)
+	: mRenderer(Renderer), mFormat(Format), mFileName(FileName), mOptions(Options)
+{
+}
 
-		if (!Options.Overwrite && QFile::exists(PageFileName))
-			return lcUnexpected(tr("The file '%1' already exists.").arg(PageFileName));
-	}
+lcInstructionsExport::~lcInstructionsExport()
+{
+#ifndef QT_NO_PDF
+	if (mPainter)
+		mPainter->end();
 
-	const QSizeF PageSize = mInstructions.GetPageSize() * (Options.Dpi / 72.0);
+	mPainter.reset();
+	mWriter.reset();
+#endif
+}
 
-	if (PageSize.width() * PageSize.height() > lcInstructionsMaxPagePixels)
-		return lcUnexpected(tr("The pages are too large for pictures with this resolution."));
+lcResult<void> lcInstructionsExport::Run()
+{
+	lcResult<void> Result = Start();
 
-	// The pictures are made in a folder next to them.
-	lcExportFolder Folder(QFileInfo(FileName).dir());
+	while (Result && !mFinished)
+		Result = Continue();
 
-	if (!Folder.IsValid())
-		return lcUnexpected(tr("Error writing file '%1'.").arg(FileNames.front()));
+	return Result;
+}
+
+lcResult<void> lcInstructionsExport::Start()
+{
+	if (const lcResult<void> Range = mRenderer.GetPageRange(mOptions, mFirstPage, mLastPage); !Range)
+		return Range;
+
+	return mFormat == lcFormat::Pdf ? StartPdf() : StartPng();
+}
+
+lcResult<void> lcInstructionsExport::Continue()
+{
+	if (mDoneCount == GetPageCount())
+		return Finish();
+
+	if (const lcResult<void> Result = mRenderer.UpdateProgress(mOptions, mUsedTime, mDoneCount, GetPageCount()); !Result)
+		return Result;
 
 	QElapsedTimer Timer;
 	Timer.start();
 
-	for (int Page = FirstPage; Page <= LastPage; Page++)
+	if (const lcResult<void> Result = mFormat == lcFormat::Pdf ? DrawPdfPage() : DrawPngPage(); !Result)
+		return Result;
+
+	mUsedTime += Timer.elapsed();
+	mDoneCount++;
+
+	return lcResult<void>();
+}
+
+lcResult<void> lcInstructionsExport::StartPdf()
+{
+#ifndef QT_NO_PDF
+	constexpr int Resolution = 1200;
+	const lcInstructionsSettings& Settings = mRenderer.mInstructions.GetSettings();
+
+	mFileNames = QStringList(mFileName);
+
+	if (!mOptions.Overwrite && QFile::exists(mFileName))
+		return lcUnexpected(lcInstructionsRenderer::tr("The file '%1' already exists.").arg(mFileName));
+
+	mFile = std::make_unique<QSaveFile>(mFileName);
+
+	if (!mFile->open(QIODevice::WriteOnly))
+		return GetWriteError();
+
+	mWriter = std::make_unique<QPdfWriter>(mFile.get());
+	mWriter->setResolution(Resolution);
+	mWriter->setPageLayout(QPageLayout(QPageSize(QSizeF(Settings.Width, Settings.Height), QPageSize::Millimeter, QString(), QPageSize::ExactMatch), QPageLayout::Portrait, QMarginsF(0.0, 0.0, 0.0, 0.0)));
+	mWriter->setTitle(QFileInfo(mFileName).completeBaseName());
+	mWriter->setCreator(QLatin1String("LeoCAD"));
+	mPainter = std::make_unique<QPainter>();
+
+	if (!mPainter->begin(mWriter.get()))
+		return GetWriteError();
+
+#if QT_VERSION >= QT_VERSION_CHECK(5, 13, 0)
+	mPainter->setRenderHint(QPainter::LosslessImageRendering);
+#endif
+	mPainter->scale(Resolution / 72.0, Resolution / 72.0);
+
+	return lcResult<void>();
+#else
+	return lcUnexpected(lcInstructionsRenderer::tr("This version of LeoCAD can't write PDF files."));
+#endif
+}
+
+lcResult<void> lcInstructionsExport::StartPng()
+{
+	mFileNames = lcInstructionsRenderer::GetPngFileNames(mFileName, mFirstPage, mLastPage);
+
+	for (const QString& PageFileName : mFileNames)
 	{
-		const int Index = Page - FirstPage;
+		if (QFileInfo(PageFileName).isDir())
+			return lcUnexpected(lcInstructionsRenderer::tr("'%1' is a folder.").arg(PageFileName));
 
-		if (const lcResult<void> Result = UpdateProgress(Options, Timer, Index, static_cast<int>(FileNames.size())); !Result)
-			return lcUnexpected(Result.error());
-
-		lcResult<QImage> Rendered = RenderPage(Page - 1, qMax(qRound(PageSize.width()), 1));
-
-		if (!Rendered)
-			return lcUnexpected(Rendered.error());
-
-		QImage Image = std::move(Rendered).value();
-
-		Image.setDotsPerMeterX(qRound(Options.Dpi / 0.0254));
-		Image.setDotsPerMeterY(qRound(Options.Dpi / 0.0254));
-
-		if (!Image.save(Folder.GetFilePath(Index), "PNG"))
-			return lcUnexpected(tr("Error writing file '%1'.").arg(FileNames[Index]));
+		if (!mOptions.Overwrite && QFile::exists(PageFileName))
+			return lcUnexpected(lcInstructionsRenderer::tr("The file '%1' already exists.").arg(PageFileName));
 	}
 
-	if (const lcResult<void> Placed = Folder.PlaceFiles(FileNames); !Placed)
-		return lcUnexpected(Placed.error());
+	const QSizeF PageSize = mRenderer.mInstructions.GetPageSize() * (mOptions.Dpi / 72.0);
 
-	return FileNames;
+	if (PageSize.width() * PageSize.height() > lcInstructionsMaxPagePixels)
+		return lcUnexpected(lcInstructionsRenderer::tr("The pages are too large for pictures with this resolution."));
+
+	mFolder = std::make_unique<lcExportFolder>(QFileInfo(mFileName).dir());
+
+	if (!mFolder->IsValid())
+		return GetWriteError();
+
+	return lcResult<void>();
+}
+
+lcResult<void> lcInstructionsExport::DrawPdfPage()
+{
+#ifndef QT_NO_PDF
+	if (mDoneCount && !mWriter->newPage())
+		return GetWriteError();
+
+	return mRenderer.DrawPage(*mPainter, mFirstPage + mDoneCount - 1, mOptions.Dpi);
+#else
+	return lcResult<void>();
+#endif
+}
+
+lcResult<void> lcInstructionsExport::DrawPngPage()
+{
+	const QSizeF PageSize = mRenderer.mInstructions.GetPageSize() * (mOptions.Dpi / 72.0);
+	lcResult<QImage> Rendered = mRenderer.RenderPage(mFirstPage + mDoneCount - 1, qMax(qRound(PageSize.width()), 1));
+
+	if (!Rendered)
+		return lcUnexpected(Rendered.error());
+
+	QImage Image = std::move(Rendered).value();
+
+	Image.setDotsPerMeterX(qRound(mOptions.Dpi / 0.0254));
+	Image.setDotsPerMeterY(qRound(mOptions.Dpi / 0.0254));
+
+	if (!Image.save(mFolder->GetFilePath(mDoneCount), "PNG"))
+		return GetWriteError();
+
+	return lcResult<void>();
+}
+
+lcResult<void> lcInstructionsExport::Finish()
+{
+	if (mFormat == lcFormat::Png)
+	{
+		if (const lcResult<void> Placed = mFolder->PlaceFiles(mFileNames); !Placed)
+			return Placed;
+	}
+#ifndef QT_NO_PDF
+	else
+	{
+		if (!mPainter->end())
+			return GetWriteError();
+
+		mPainter.reset();
+		mWriter.reset();
+
+		if (!mFile->commit())
+			return GetWriteError();
+	}
+#endif
+
+	mFinished = true;
+
+	return lcResult<void>();
+}
+
+lcResult<void> lcInstructionsExport::GetWriteError() const
+{
+#ifndef QT_NO_PDF
+	if (mFile)
+		return lcUnexpected(lcInstructionsRenderer::tr("Error writing file '%1': %2").arg(mFileName, mFile->errorString()));
+#endif
+
+	return lcUnexpected(lcInstructionsRenderer::tr("Error writing file '%1'.").arg(mFileNames[qMin(mDoneCount, static_cast<int>(mFileNames.size()) - 1)]));
 }
 
 #ifndef QT_NO_PRINTER

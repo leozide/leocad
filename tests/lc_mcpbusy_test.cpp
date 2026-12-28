@@ -1,5 +1,6 @@
 #include "lc_global.h"
 #include "lc_mcpbusy_test.h"
+#include "lc_mcptestthreads.h"
 #include "lc_rendertestproject.h"
 #include "lc_colorpicker.h"
 #include "lc_commands.h"
@@ -648,6 +649,148 @@ void lcMcpBusyTests::McpPropertyFieldFocus()
 	QCOMPARE(GetX(), 80.0f);
 }
 
+void lcMcpBusyTests::McpPropertyTextField_data()
+{
+	QTest::addColumn<QString>("ToolTip");
+	QTest::addColumn<QString>("Before");
+	QTest::addColumn<QString>("Typed");
+
+	QTest::newRow("step") << "Step when piece is added to the model" << "1" << "2";
+	QTest::newRow("name") << "Camera name" << "Front" << "Left";
+}
+
+// A tool would replace what the user is typing, because it updates the properties.
+void lcMcpBusyTests::McpPropertyTextField()
+{
+	QFETCH(QString, ToolTip);
+	QFETCH(QString, Before);
+	QFETCH(QString, Typed);
+
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load(gMcpBusyModel));
+
+	lcModel* const Model = Test.GetModel();
+
+	if (ToolTip.startsWith("Camera"))
+		Model->SetSelectionAndFocusAction({}, Model->GetCameras()[0].get(), LC_CAMERA_SECTION_POSITION, lcSelectionMode::Single);
+	else
+		MCP_VERIFY(Test.Call("select", { { "pieces", QJsonArray{ Test.GetIds()[0] } } }));
+
+	QLineEdit* Field = nullptr;
+
+	for (QLineEdit* const Widget : Test.Window->findChildren<QLineEdit*>())
+		if (Widget->toolTip() == ToolTip)
+			Field = Widget;
+
+	const auto SetFocus = [&Field](bool Focus, Qt::FocusReason Reason = Qt::OtherFocusReason)
+	{
+		QFocusEvent Event(Focus ? QEvent::FocusIn : QEvent::FocusOut, Reason);
+		QApplication::sendEvent(Field, &Event);
+	};
+
+	// The field isn't visible, so it only gets events that are sent directly.
+	const auto PressKey = [&Field](int Key, const QString& Text = QString())
+	{
+		QKeyEvent Event(QEvent::KeyPress, Key, Qt::NoModifier, Text);
+		QApplication::sendEvent(Field, &Event);
+	};
+
+	const auto Type = [&Field, &PressKey](const QString& Text)
+	{
+		Field->selectAll();
+
+		for (const QChar Character : Text)
+			PressKey(0, Character);
+	};
+
+	QVERIFY(Field);
+	QCOMPARE(Field->text(), Before);
+	SetFocus(true);
+	MCP_VERIFY(lcMcpBusyAdd(Test));
+
+	Type(Typed);
+	const size_t PieceCount = Model->GetPieces().size();
+	MCP_ERROR(lcMcpBusyAdd(Test), "the user is typing in the properties");
+	QCOMPARE(Field->text(), Typed);
+	QCOMPARE(Model->GetPieces().size(), PieceCount);
+	QCOMPARE(lcMcpBusyGetState(Test)["reason"], QJsonValue("editing"));
+
+	// The menu of the field doesn't end it.
+	QMenu Menu(Field);
+	Menu.addAction("Copy");
+	Menu.popup(QPoint());
+	SetFocus(false, Qt::PopupFocusReason);
+	Menu.close();
+	SetFocus(true, Qt::PopupFocusReason);
+	MCP_ERROR(lcMcpBusyAdd(Test), "the user is typing in the properties");
+
+	PressKey(Qt::Key_Return);
+	MCP_VERIFY(lcMcpBusyAdd(Test));
+	QCOMPARE(Field->text(), Typed);
+
+	// The same text again isn't a change of the model.
+	Type(Typed);
+	PressKey(Qt::Key_Return);
+	MCP_VERIFY(lcMcpBusyAdd(Test));
+
+	Type(Before);
+	SetFocus(false);
+	MCP_VERIFY(lcMcpBusyAdd(Test));
+	QCOMPARE(Field->text(), Before);
+
+	// A text that can't be used doesn't stop the tools after the user left the field.
+	SetFocus(true);
+	Field->selectAll();
+	PressKey(Qt::Key_Delete);
+	MCP_ERROR(lcMcpBusyAdd(Test), "the user is typing in the properties");
+	SetFocus(false);
+	MCP_VERIFY(lcMcpBusyAdd(Test));
+}
+
+// The panel scrolls if the wheel is turned over it, it must not change what is under the mouse.
+void lcMcpBusyTests::PropertyFieldWheel()
+{
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load(gMcpBusyModel));
+
+	lcModel* const Model = Test.GetModel();
+	const auto Turn = [](QWidget* Widget)
+	{
+		const QPoint Center = Widget->rect().center();
+#if (QT_VERSION >= QT_VERSION_CHECK(5, 12, 0))
+		QWheelEvent Event(Center, Widget->mapToGlobal(Center), QPoint(), QPoint(0, 120), Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+#else
+		QWheelEvent Event(Center, Widget->mapToGlobal(Center), QPoint(), QPoint(0, 120), 120, Qt::Vertical, Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, Qt::MouseEventNotSynthesized, false);
+#endif
+		Event.ignore();
+		QApplication::sendEvent(Widget, &Event);
+	};
+
+	const lcPropertiesWidget* const Properties = Test.Window->findChild<lcPropertiesWidget*>();
+	QVERIFY(Properties);
+
+	Model->SetSelectionAndFocusAction({}, Model->GetCameras()[0].get(), LC_CAMERA_SECTION_POSITION, lcSelectionMode::Single);
+	const QString Before = Test.GetLDraw();
+	const QString Description = Model->GetUndoDescription();
+	int Count = 0;
+
+	for (QWidget* const Widget : Properties->findChildren<QWidget*>())
+	{
+		if (!qobject_cast<QAbstractSpinBox*>(Widget) && !qobject_cast<QComboBox*>(Widget))
+			continue;
+
+		Count++;
+		Turn(Widget);
+		QVERIFY(Widget->focusPolicy() != Qt::WheelFocus);
+		QCOMPARE(Test.GetLDraw(), Before);
+	}
+
+	QVERIFY(Count > 10);
+	QCOMPARE(Model->GetUndoDescription(), Description);
+	QVERIFY(!Model->IsEditing());
+	MCP_VERIFY(lcMcpBusyAdd(Test));
+}
+
 static void lcMcpBusyAddDialogs(bool OnlyIndependent)
 {
 	QTest::addColumn<int>("Command");
@@ -1154,6 +1297,10 @@ struct lcMcpStress
 
 		Reads++;
 
+		// There can only be one of these.
+		if (LongTool && !Result.Ok && Result.Text.startsWith("LeoCAD is busy with ") && (Arguments.isEmpty() && (!qstrcmp(Name, "check_model") || !qstrcmp(Name, "suggest_steps"))))
+			return;
+
 		// These are errors for an empty model, and not about the state of the window.
 		if (!Result.Ok && (Result.Text.contains("busy") || Result.Text.contains("can't be used")))
 			Fail(QString("%1: %2").arg(Name, Result.Text));
@@ -1220,12 +1367,18 @@ struct lcMcpStress
 		const QJsonObject State = lcMcpBusyGetState(Test);
 		const bool AcceptsChanges = State["accepts_changes"].toBool();
 		const lcMcpToolResult Result = Test.Call(Name, Arguments);
-		const bool Refused = !Result.Ok && Result.Text == State["message"].toString();
+		const bool RunningTool = State["reason"] == QJsonValue("tool");
+
+		// The message of a tool that is running has the time.
+		const bool Refused = !Result.Ok && (RunningTool ? Result.Text.startsWith("LeoCAD is busy with ") : Result.Text == State["message"].toString());
+
+		if (RunningTool != (LongTool && !LongTool->Finished))
+			Fail(QString("The state is %1").arg(QString::fromUtf8(QJsonDocument(State).toJson(QJsonDocument::Compact))));
 
 		if (Refused == AcceptsChanges)
 			Fail(QString("The state is %1, but %2 returned '%3'").arg(QString::fromUtf8(QJsonDocument(State).toJson(QJsonDocument::Compact)), Name, Result.Text));
 
-		if (Expected && *Expected != AcceptsChanges)
+		if (Expected && !RunningTool && *Expected != AcceptsChanges)
 			Fail(QString("%1 returned '%2'").arg(Name, Result.Text));
 
 		Refusals += Refused;
@@ -1385,6 +1538,86 @@ struct lcMcpStress
 		Do([=](lcMcpBusyWindow& Window) { Use(Window, [](lcMcpBusyField& Field) { Field.SetFocus(false); }); });
 	}
 
+	// Starts a tool that goes on while everything else happens, or ends it.
+	void UseLongTool()
+	{
+		if (!LongTool)
+		{
+			LongTool = std::make_unique<lcLongTool>(&Protocol);
+			LongTool->Apply = Get(2);
+			LongTool->Arguments = { { "model", Get(3) ? "main.ldr" : "sub.ldr" } };
+
+			// The steps must not be applied in the middle of another action, because the order would be unknown.
+			if (LongTool->Apply)
+			{
+				LongTool->Arguments["apply"] = true;
+				LongTool->Arguments["max_per_step"] = 1 + Get(4);
+				LongTool->Threads = std::make_unique<lcMcpTestThreads>();
+			}
+
+			QObject::connect(&LongTool->Call, &lcMcpCall::Finished, &LongTool->Call, [Tool = LongTool.get()](const QByteArray& Reply)
+			{
+				Tool->Result = QJsonDocument::fromJson(Reply).object()["result"].toObject();
+				Tool->Finished = true;
+			});
+
+			const char* Name = LongTool->Apply || Get(2) ? "suggest_steps" : "check_model";
+
+			if (!LongTool->Apply && lcMcpBusyHasPictures() && Get(2))
+			{
+				Name = "export_instructions";
+				LongTool->Arguments = { { "format", Get(2) ? "pdf" : "png" }, { "path", Folder.filePath(QString("%1.").arg(LongToolCount)) }, { "dpi", 72 } };
+				LongTool->Arguments["path"] = LongTool->Arguments["path"].toString() + LongTool->Arguments["format"].toString();
+			}
+
+			const QJsonObject Params{ { "name", Name }, { "arguments", LongTool->Arguments } };
+			LongTool->Call.Start(QJsonDocument(QJsonObject{ { "jsonrpc", "2.0" }, { "id", 1 }, { "method", "tools/call" }, { "params", Params } }).toJson());
+			LongToolCount++;
+
+			return;
+		}
+
+		if (Get(3))
+			return;
+
+		if (LongTool->Apply && Get(2))
+		{
+			LongTool->Threads->Release();
+
+			if (!QTest::qWaitFor([this]() { return LongTool->Finished; }, 20000))
+				Fail("A tool didn't end");
+		}
+
+		EndLongTool();
+	}
+
+	// Cancels the tool if it's still running.
+	void EndLongTool()
+	{
+		std::unique_ptr<lcLongTool> Tool = std::move(LongTool);
+		const QString Text = Tool->Result["content"].toArray().at(0).toObject()["text"].toString();
+
+		if (!Tool->Finished || Tool->Result["isError"].toBool())
+		{
+			if (Tool->Finished && !Text.startsWith("The model was changed in LeoCAD") && !Text.startsWith("The project was changed in LeoCAD") && !Text.contains("has no pieces") && !Text.contains("has key frames"))
+				Fail(Text);
+
+			LongToolStops++;
+
+			// Exports that were stopped leave nothing, not even a hidden folder.
+			const QString Path = Tool->Arguments["path"].toString();
+			Tool.reset();
+
+			if (!Path.isEmpty() && !QDir(Folder.path()).entryList({ QFileInfo(Path).completeBaseName() + "[-.]*", ".*" }, QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot).isEmpty())
+				Fail("There are files of an export that was stopped");
+		}
+		else if (Tool->Result["structuredContent"].toObject()["applied"].toBool())
+		{
+			Accept([Arguments = Tool->Arguments](lcMcpBusyWindow& Window) { Window.Call("suggest_steps", Arguments); });
+			Changes++;
+		}
+	}
+
 	void UseCommand()
 	{
 		static const lcCommandId Commands[]
@@ -1400,7 +1633,7 @@ struct lcMcpStress
 	{
 		for (Step = 0; Step < Steps && Error.isEmpty(); Step++)
 		{
-			switch (Get(12))
+			switch (Get(14))
 			{
 			case 0: case 1: case 2: case 3:
 				Call(true);
@@ -1422,6 +1655,10 @@ struct lcMcpStress
 				UseField();
 				break;
 
+			case 10: case 11:
+				UseLongTool();
+				break;
+
 			default:
 				UseCommand();
 				break;
@@ -1437,8 +1674,29 @@ struct lcMcpStress
 			for (const std::unique_ptr<lcModel>& Model : gApplication->mProject->GetModels())
 				if (Model->IsEditing())
 					Fail("An edit didn't end");
+
+			if (LongTool && LongTool->Finished)
+				EndLongTool();
 		}
+
+		if (LongTool)
+			EndLongTool();
 	}
+
+	struct lcLongTool
+	{
+		explicit lcLongTool(lcMcpProtocol* Protocol)
+			: Call(Protocol, "client")
+		{
+		}
+
+		std::unique_ptr<lcMcpTestThreads> Threads;
+		lcMcpCall Call;
+		QJsonObject Arguments;
+		QJsonObject Result;
+		bool Apply = false;
+		bool Finished = false;
+	};
 
 	lcMcpBusyWindow& Test;
 	std::mt19937 Random;
@@ -1451,6 +1709,11 @@ struct lcMcpStress
 	int Changes = 0;
 	int Refusals = 0;
 	int DialogCount = 0;
+	int LongToolCount = 0;
+	int LongToolStops = 0;
+	lcMcpProtocol Protocol{ &Test.Test.Commands, "1.0", QString() };
+	std::unique_ptr<lcLongTool> LongTool;
+	QTemporaryDir Folder;
 };
 
 static QString lcMcpBusyGetFile(lcMcpTestWindow& Test)
@@ -1520,7 +1783,7 @@ void lcMcpBusyTests::McpStress()
 
 		Stress.Run(Steps);
 		QVERIFY2(Stress.Error.isEmpty(), qPrintable(Stress.Error));
-		qInfo("%d steps, %d dialogs, %d calls that read, %d that changed something, %d refused", Steps, Stress.DialogCount, Stress.Reads, Stress.Changes, Stress.Refusals);
+		qInfo("%d steps, %d dialogs, %d calls that read, %d that changed something, %d refused, %d long tools, %d of them stopped", Steps, Stress.DialogCount, Stress.Reads, Stress.Changes, Stress.Refusals, Stress.LongToolCount, Stress.LongToolStops);
 
 		Accepted = std::move(Stress.Accepted);
 		States = Stress.States;

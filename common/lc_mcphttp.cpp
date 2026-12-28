@@ -238,6 +238,8 @@ lcMcpHttpParserState lcMcpHttpResponseParser::Append(const QByteArray& Data)
 		// Informational responses are followed by the real one.
 		if (mResponse.Status >= 200)
 			mState = lcMcpHttpParserState::Body;
+		else if (mResponse.Status == 102)
+			mProcessing = true;
 	}
 
 	if (mBuffer.size() > LC_MCP_HTTP_MAX_RESPONSE_SIZE)

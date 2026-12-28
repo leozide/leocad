@@ -18,6 +18,9 @@ private slots:
 	void PropertyFieldAfterReturn();
 	void PropertyFieldWithoutFocus();
 	void McpPropertyFieldFocus();
+	void McpPropertyTextField_data();
+	void McpPropertyTextField();
+	void PropertyFieldWheel();
 	void McpDialogs_data();
 	void McpDialogs();
 	void McpReplaceProjectInDialog_data();

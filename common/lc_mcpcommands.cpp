@@ -1,6 +1,7 @@
 #include "lc_global.h"
 #include "lc_mcpcommands.h"
 #include "lc_mcphelpers.h"
+#include "lc_mcptask.h"
 #include "lc_application.h"
 #include "lc_doublespinbox.h"
 #include "lc_instructionsrenderer.h"
@@ -9,6 +10,7 @@
 #include "lc_model.h"
 #include "lc_modelproxy.h"
 #include "lc_piecedata.h"
+#include "lc_propertieswidget.h"
 #include "lc_view.h"
 #include "project.h"
 
@@ -16,6 +18,8 @@ constexpr int LC_MCP_SEARCH_MAX_LIMIT = 200;
 constexpr int LC_MCP_PIECES_MAX_LIMIT = 5000;
 constexpr int LC_MCP_MAX_EDIT_OPS = 100;
 constexpr int LC_MCP_MAX_EDIT_PIECES = 10000;
+constexpr int LC_MCP_TASK_WAIT_TIME = 500; // Milliseconds that other tools wait for one that takes longer, before they return an error.
+constexpr int LC_MCP_TASK_STATUS_TIME = 1000; // Until a tool is shown in the window.
 constexpr int LC_MCP_SNAPSHOT_MIN_SIZE = 16;
 constexpr int LC_MCP_SNAPSHOT_MAX_SIZE = 2048;
 
@@ -31,6 +35,8 @@ static QJsonObject lcMcpMakeSchema(const QJsonObject& Properties, const QJsonArr
 
 lcMcpCommands::lcMcpCommands()
 {
+	QObject::connect(&mStatusTimer, &QTimer::timeout, &mStatusTimer, [this]() { UpdateStatus(); });
+
 	const auto Describe = [](QJsonObject Property, const QString& Description)
 	{
 		Property.insert(QLatin1String("description"), Description);
@@ -121,7 +127,7 @@ lcMcpCommands::lcMcpCommands()
 			{ "limit", QJsonObject{ { "type", "integer" }, { "minimum", 0 }, { "maximum", LC_MCP_CHECK_MAX_LIMIT }, { "description", QString::fromLatin1("Maximum number of results of each type to return, the counts include all of them. Default: %1.").arg(LC_MCP_CHECK_DEFAULT_LIMIT) } } },
 			{ "ground", QJsonObject{ { "type", "number" }, { "minimum", -LC_MCP_MAX_POSITION }, { "maximum", LC_MCP_MAX_POSITION }, { "description", "Level that the model stands on as a y position, everything that reaches down to it is held. Default: the lowest point of the model, use another one if parts of it are deeper than the ground." } } }
 		}),
-		lcMcpAccess::Read, false, &lcMcpCommands::CheckModel });
+		lcMcpAccess::Read, false, nullptr, nullptr, &lcMcpCommands::CheckModel });
 
 	mCommands.push_back(lcMcpCommand{ "list_connectors", "List connectors",
 		"List the places where a piece can be connected to others: index, type, position, axis, and the pieces that are connected there. For attach, and to find the axis of a hinge to turn it with edit_model. "
@@ -357,10 +363,10 @@ lcMcpCommands::lcMcpCommands()
 			{ "first_step", Describe(StepProperty, "First step to list the pieces of. Default: 1.") },
 			{ "limit", QJsonObject{ { "type", "integer" }, { "minimum", 0 }, { "maximum", LC_MCP_STEPS_MAX_LIMIT }, { "description", QString::fromLatin1("Maximum number of steps to list. Default: %1.").arg(LC_MCP_STEPS_DEFAULT_LIMIT) } } }
 		}),
-		lcMcpAccess::Change, false, &lcMcpCommands::SuggestSteps, [](const QJsonObject& Arguments)
+		lcMcpAccess::Change, false, nullptr, [](const QJsonObject& Arguments)
 		{
 			return Arguments.value(QLatin1String("apply")).toBool() ? lcMcpAccess::Change : lcMcpAccess::Read;
-		} });
+		}, &lcMcpCommands::SuggestSteps });
 
 	const QJsonObject AngleProperty{ { "type", "number" }, { "minimum", -lcInstructionsMaxAngle }, { "maximum", lcInstructionsMaxAngle } };
 	const QJsonObject PageProperty{ { "type", "integer" }, { "minimum", 1 }, { "maximum", 1000000 } };
@@ -431,7 +437,7 @@ lcMcpCommands::lcMcpCommands()
 			{ "dpi", QJsonObject{ { "type", "integer" }, { "minimum", lcInstructionsMinDpi }, { "maximum", lcInstructionsMaxDpi }, { "description", "Resolution of the pictures, texts in a PDF file are always sharp. Default: 300 for pdf, 150 for png." } } },
 			{ "overwrite", Describe(BooleanProperty, "Replace files that already exist. Only use this if the user agrees to it. Default: false.") }
 		}, QJsonArray{ "path", "format" }),
-		lcMcpAccess::WriteFiles, true, &lcMcpCommands::ExportInstructions });
+		lcMcpAccess::WriteFiles, true, nullptr, nullptr, &lcMcpCommands::ExportInstructions });
 
 	mCommands.push_back(lcMcpCommand{ "undo", "Undo",
 		"Undo the last change to a model, no matter if it was made by a tool or by the user. Each model has its own history, which includes changes of the selection.",
@@ -480,7 +486,7 @@ QString lcMcpCommands::GetInstructions()
 		"The user can watch in the instructions window, which can stay open and goes to the pages that you change. Tools that change something only have to wait while pages are exported from it or printed.\n"
 		"\n"
 		"The user can work on the project at the same time. If a tool reports that LeoCAD is busy, wait a moment and try again. If it names a window that is open in LeoCAD, tell the user to finish or close that window, "
-		"tools that only read work until then. get_project has the state of the window. Never discard unsaved changes or overwrite a file unless the user agreed to it.\n"
+		"tools that only read work until then. get_project has the state of the window. If it names a tool, another call is still running: wait for its reply, or cancel the request if it isn't needed anymore. Never discard unsaved changes or overwrite a file unless the user agreed to it.\n"
 		"\n"
 		"Example, two red 2 x 4 bricks on top of each other: edit_model with ops "
 		"[{\"op\": \"add\", \"part\": \"3001.dat\", \"color\": 4, \"position\": [0, -24, 0]}, {\"op\": \"add\", \"part\": \"3001.dat\", \"color\": 4, \"position\": [0, -48, 0]}], then get_snapshot. "
@@ -526,43 +532,210 @@ bool lcMcpCommands::HasTool(const QString& Name) const
 
 lcMcpToolResult lcMcpCommands::CallTool(const QString& Name, const QJsonObject& Arguments)
 {
+	const lcMcpStartedTool Tool = StartTool(Name, Arguments);
+
+	return Tool.Task ? Tool.Task->Run() : Tool.Result;
+}
+
+lcMcpAccess lcMcpCommands::GetAccess(const lcMcpCommand& Command, const QJsonObject& Arguments)
+{
+	return Command.GetCallAccess ? Command.GetCallAccess(Arguments) : Command.Access;
+}
+
+lcMcpStartedTool lcMcpCommands::StartTool(const QString& Name, const QJsonObject& Arguments)
+{
 	Q_ASSERT(QThread::currentThread() == QCoreApplication::instance()->thread());
+
+	const auto MakeError = [](const QString& Error)
+	{
+		return lcMcpStartedTool{ lcMcpToolResult::Error(Error), nullptr };
+	};
 
 	const lcMcpCommand* Command = FindCommand(Name);
 
 	if (!Command)
-		return lcMcpToolResult::Error(QLatin1String("Unknown tool: ") + Name);
+		return MakeError(QLatin1String("Unknown tool: ") + Name);
 
 	// Tools don't process events, so this can only happen if one of them does something wrong. Two of them at once would be worse.
 	if (!mRunningTool.isEmpty())
-		return lcMcpToolResult::Error(QString::fromLatin1("LeoCAD is busy with %1. Try again when it's done.").arg(mRunningTool));
+		return MakeError(QString::fromLatin1("LeoCAD is busy with %1. Try again when it's done.").arg(mRunningTool));
 
 	const QString Error = lcMcpValidateSchema(Arguments, Command->InputSchema);
 
 	if (!Error.isEmpty())
-		return lcMcpToolResult::Error(QLatin1String("Invalid arguments: ") + Error);
+		return MakeError(QLatin1String("Invalid arguments: ") + Error);
 
-	const lcMcpAccess Access = Command->GetCallAccess ? Command->GetCallAccess(Arguments) : Command->Access;
+	const lcMcpAccess Access = GetAccess(*Command, Arguments);
+
+	if (mTask && (Access != lcMcpAccess::Read || Command->Starter))
+		return MakeError(GetToolState(mTaskName, mTaskTimer).Message);
 
 	if (Access != lcMcpAccess::Read)
 	{
 		if (const std::optional<lcMcpBusyState> State = GetBusyState())
-			return lcMcpToolResult::Error(State->Message);
+			return MakeError(State->Message);
 
 		EndUnchangedEdits();
 	}
 
-	const QScopedValueRollback<QString> RunningTool(mRunningTool, Command->Name);
+	lcMcpStartedTool Tool;
+
+	Tool.Result = RunGuarded(Command->Name, Access, [this, Command, &Arguments, &Tool]()
+	{
+		if (!Command->Starter)
+			return (this->*Command->Handler)(Arguments);
+
+		Tool = (this->*Command->Starter)(Arguments);
+
+		return Tool.Result;
+	});
+
+	if (Tool.Task)
+	{
+		mTask = Tool.Task.get();
+		mTaskName = Command->Name;
+		mTaskTimer.start();
+		mStatusTimer.start(LC_MCP_TASK_STATUS_TIME);
+
+		// This is the first receiver, so another tool can be used as soon as the client has the reply.
+		QObject::connect(mTask, &lcMcpTask::Finished, &mStatusTimer, [this]()
+		{
+			mTask.clear();
+			UpdateStatus();
+		});
+
+		QObject::connect(mTask, &QObject::destroyed, &mStatusTimer, [this]() { UpdateStatus(); });
+	}
+
+	return Tool;
+}
+
+lcMcpToolResult lcMcpCommands::RunGuarded(const QString& Name, lcMcpAccess Access, const std::function<lcMcpToolResult()>& Function)
+{
+	const QScopedValueRollback<QString> RunningTool(mRunningTool, Name);
+
+	mRunningTimer.start();
 
 	try
 	{
-		return (this->*Command->Handler)(Arguments);
+		return Function();
 	}
 	catch (const std::bad_alloc&)
 	{
 		// Everything that the tool used is free again, so there is enough memory for the answer.
 		return lcMcpToolResult::Error(QString::fromLatin1("There is not enough memory for this.%1").arg(Access != lcMcpAccess::Read ? QLatin1String(" The project can be changed in part, look at it before you go on.") : QLatin1String()));
 	}
+}
+
+std::function<bool()> lcMcpCommands::GetPollFunction()
+{
+	mPollTimer.start();
+
+	return [this]()
+	{
+		// Calls that are sent in the first moment wait, like they do for a task that was just started.
+		if (mRunningTimer.elapsed() < mPollDelay || mPollTimer.elapsed() < mPollInterval)
+			return true;
+
+		const bool Continue = !lcMcpIsQuitRequested() && (!mPollFunction || mPollFunction());
+
+		mPollTimer.start();
+
+		return Continue;
+	};
+}
+
+std::unique_ptr<lcMcpTask> lcMcpCommands::StartModelTask(const QString& Name, lcMcpAccess Access, const lcModel* Model, lcMcpModelWork Work)
+{
+	Work.RunGuarded = [this, Name, Access](const std::function<lcMcpToolResult()>& Function) { return RunGuarded(Name, Access, Function); };
+
+	std::unique_ptr<lcMcpModelTask> Task = std::make_unique<lcMcpModelTask>(Model, Name, std::move(Work));
+
+	Task->Start();
+
+	return Task;
+}
+
+bool lcMcpCommands::MustWait(const QString& Name, const QJsonObject& Arguments) const
+{
+	if (!mRunningTool.isEmpty())
+		return true;
+
+	if (!mTask || mTaskTimer.hasExpired(LC_MCP_TASK_WAIT_TIME))
+		return false;
+
+	const lcMcpCommand* const Command = FindCommand(Name);
+
+	return Command && (Command->Starter || GetAccess(*Command, Arguments) != lcMcpAccess::Read);
+}
+
+lcMcpBusyState lcMcpCommands::GetToolState(const QString& Name, const QElapsedTimer& Timer)
+{
+	const QString Message = QString::fromLatin1("LeoCAD is busy with %1, which has been running for %2 seconds. Try again when it's done, or cancel it. get_project says if it's still running.").arg(Name, QString::number(Timer.elapsed() / 1000));
+
+	return lcMcpBusyState{ lcMcpBusyReason::Tool, Message, QString() };
+}
+
+QJsonObject lcMcpCommands::GetToolData(const QString& Name, const QElapsedTimer& Timer) const
+{
+	QJsonObject Data{ { "name", Name }, { "seconds", Timer.elapsed() / 1000.0 } };
+
+	if (const std::optional<lcMcpTask::lcProgress> Progress = mTask ? mTask->GetProgress() : std::nullopt)
+	{
+		Data.insert(QLatin1String("done"), Progress->Done);
+		Data.insert(QLatin1String("total"), Progress->Total);
+	}
+
+	return Data;
+}
+
+lcMcpToolResult lcMcpCommands::CallToolWhilePolling(const QString& Name, const QJsonObject& Arguments)
+{
+	Q_UNUSED(Arguments);
+
+	const lcMcpBusyState State = GetToolState(mRunningTool, mRunningTimer);
+
+	if (Name != QLatin1String("get_project"))
+		return lcMcpToolResult::Error(State.Message);
+
+	// The project is being changed, so nothing about it is certain.
+	return lcMcpToolResult::Success(State.Message + QLatin1String(" The project can't be described before that.\n"),
+		QJsonObject{ { "state", QJsonObject{ { "accepts_changes", false }, { "reason", "tool" }, { "message", State.Message }, { "tool", GetToolData(mRunningTool, mRunningTimer) } } } });
+}
+
+void lcMcpCommands::UpdateStatus()
+{
+	if (!mTask)
+		mStatusTimer.stop();
+
+	if (!gMainWindow)
+		return;
+
+	QString Text;
+
+	if (mTask)
+	{
+		const std::optional<lcMcpTask::lcProgress> Progress = mTask->GetProgress();
+		const QString Seconds = QString::number(mTaskTimer.elapsed() / 1000);
+
+		if (Progress)
+			Text = QCoreApplication::translate("lcMcpCommands", "MCP: %1, %2 of %3, %4 s").arg(mTaskName, QString::number(Progress->Done), QString::number(Progress->Total), Seconds);
+		else
+			Text = QCoreApplication::translate("lcMcpCommands", "MCP: %1, %2 s").arg(mTaskName, Seconds);
+	}
+
+	gMainWindow->SetMcpTool(Text, [Task = mTask]()
+	{
+		if (Task)
+			Task->Stop(QLatin1String("The user canceled this in the window of LeoCAD. Ask before you try it again."));
+	});
+}
+
+bool lcMcpCommands::IsProjectInUse()
+{
+	const std::optional<lcMcpBusyState> State = GetBusyState();
+
+	return State && (State->Reason == lcMcpBusyReason::Exporting || State->Reason == lcMcpBusyReason::Mouse || State->Reason == lcMcpBusyReason::Editing);
 }
 
 // Returns true if a widget needs all mouse events, for example while the user drags something out of it.
@@ -684,6 +857,9 @@ std::optional<lcMcpBusyState> lcMcpCommands::GetBusyState()
 
 	if (std::any_of(Fields.begin(), Fields.end(), [](const lcDoubleSpinBox* Field) { return Field->HasIncompleteText(); }))
 		return FieldState;
+
+	if (const lcPropertiesWidget* const Properties = gMainWindow->findChild<lcPropertiesWidget*>(); Properties && Properties->HasUnfinishedText())
+		return lcMcpBusyState{ lcMcpBusyReason::Editing, QLatin1String("LeoCAD is busy because the user is typing in the properties. Ask the user to press Return or to leave the field, then try again."), QString() };
 
 	for (const std::unique_ptr<lcModel>& Model : CurrentProject->GetModels())
 	{

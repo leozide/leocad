@@ -265,7 +265,8 @@ public:
 	bool SaveProject(const QString& FileName);
 	bool SaveProjectIfModified();
 	// Replace or save the current project without showing dialogs, and without checking for unsaved changes.
-	lcResult<void> LoadProjectFile(const QString& FileName);
+	// The function is the one of Project::SetLoadProgress(). The current project stays if it stops this.
+	lcResult<void> LoadProjectFile(const QString& FileName, const std::function<bool()>& Progress);
 	lcResult<void> SaveProjectFile(const QString& FileName);
 	bool SetModelFromFocus();
 	void SetModelFromSelection();
@@ -296,6 +297,9 @@ public:
 	void UpdateCategories();
 	void UpdateTitle();
 	void UpdateMcpStatus();
+
+	// Shows what an MCP client is doing with a button that calls a function to stop it, or nothing if the text is empty.
+	void SetMcpTool(const QString& Text, const std::function<void()>& Cancel);
 	void UpdateModified(bool Modified);
 	void UpdateShortcuts();
 
@@ -435,6 +439,9 @@ protected:
 	QLabel* mStatusSnapLabel = nullptr;
 	QLabel* mStatusTimeLabel = nullptr;
 	QLabel* mStatusMcpLabel = nullptr;
+	QLabel* mStatusMcpToolLabel = nullptr;
+	QToolButton* mStatusMcpCancelButton = nullptr;
+	std::function<void()> mCancelMcpTool;
 	lcSpinnerWidget* mStatusLoadSpinner = nullptr;
 	QLabel* mStatusLoadFailureLabel = nullptr;
 	const Project* mStatusProject = nullptr;

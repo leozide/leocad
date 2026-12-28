@@ -80,7 +80,7 @@ nmake /NOLOGO check "TESTARGS=-o test-results.xml,junitxml -o -,txt"
 
 `mcp_stdio_test.py` starts a LeoCAD executable with `--mcp-stdio` and `--mcp`,
 and checks what it reads and writes: message framing, the exit when standard
-input is closed, unsaved changes, signals and recovery files, forwarding to a running
+input is closed, that LeoCAD doesn't contact other computers, unsaved changes, signals and recovery files, forwarding to a running
 instance, the token file, programs that took the port of LeoCAD, servers that aren't LeoCAD or don't answer, and that
 standard output only has MCP messages. One test takes about 30 seconds because it
 waits for an instance that doesn't answer. It isn't part of `make check` because it
@@ -94,7 +94,7 @@ tests/mcp_stdio_test.py build/release/leocad --library library.bin -v StdioTest.
 
 The tests of the MCP tools are in `lc_mcpcommands_test.cpp` and `lc_mcplarge_test.cpp`, which are part of the
 model instance integration test. One of them fails if a tool is missing from
-`docs/mcp.md`. `lc_mcpbusy_test.cpp` tests the tools while the user is in the middle of something.
+`docs/mcp.md`. `lc_mcpbusy_test.cpp` tests the tools while the user is in the middle of something, and `lc_mcplongtools_test.cpp` the ones that go on in the background.
 
 `mcp_tools_test.py` tests the scripts in `tools/mcp` without LeoCAD. The tests
 of `voxels2mpd.py` are skipped if numpy isn't installed.

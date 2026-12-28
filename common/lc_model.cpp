@@ -932,6 +932,10 @@ lcResult<void> lcModel::LoadLDraw(QIODevice& Device, Project* Project)
 	while (!Device.atEnd())
 	{
 		LineNumber++;
+
+		if (LineNumber % 256 == 0 && !Project->ContinueLoad())
+			break;
+
 		const qint64 Pos = Device.pos();
 		QString OriginalLine = Device.readLine();
 		QString Line = OriginalLine.trimmed();

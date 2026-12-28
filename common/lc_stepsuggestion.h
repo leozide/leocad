@@ -4,12 +4,14 @@
 #include "lc_result.h"
 
 class lcBoxGrid;
+class lcModelCheckSnapshot;
 
 struct lcStepSuggestionOptions
 {
 	size_t MaxPieces = 8; // Of a step.
 	bool UseConnections = true; // Otherwise the pieces are only sorted by their height.
 	qint64 MaxTime = 60000; // Milliseconds.
+	std::shared_ptr<const std::atomic<bool>> Cancel; // Another thread can stop it with this, can be null. It's the same as if the time was over.
 };
 
 // What can be difficult to build with the steps of a model. The numbers are the places of the pieces in the model.
@@ -31,6 +33,12 @@ public:
 
 	// Waits for the parts to load. Fails if the model is too large, if there wasn't enough time, or if the steps can't be changed.
 	static lcResult<std::unique_ptr<lcStepSuggestion>> Create(const lcModel* Model, const lcStepSuggestionOptions& Options);
+
+	// The two halves of it. The first one waits for the parts and copies what is needed from the model.
+	static lcResult<std::unique_ptr<lcStepSuggestion>> Read(const lcModel* Model, const lcStepSuggestionOptions& Options);
+
+	// Only uses the copy, so it can be called on any thread, once. There is no suggestion if it fails.
+	lcResult<void> Compute();
 
 	lcStepSuggestion(const lcStepSuggestion&) = delete;
 	lcStepSuggestion& operator=(const lcStepSuggestion&) = delete;
@@ -80,13 +88,13 @@ protected:
 	{
 	};
 
-	explicit lcStepSuggestion(const lcStepSuggestionOptions& Options);
+	lcStepSuggestion(const lcModel* Model, const lcStepSuggestionOptions& Options);
 
 	static lcResult<void> CheckModel(const lcModel* Model);
 	void CheckTime() const;
-	void Run(const lcModel* Model);
-	void AddNodes(const lcModel* Model);
-	void AddConnections(const lcModel* Model);
+	void ReadModel(const lcModel* Model);
+	void Run();
+	void AddConnections();
 	std::vector<lcNodeList> FindGroups();
 	std::vector<lcNodeList> SortGroups(std::vector<lcNodeList> Groups);
 	std::vector<lcNodeList> SortGroupsByHeight(std::vector<lcNodeList> Groups) const;
@@ -100,6 +108,9 @@ protected:
 
 	static bool IsBelow(const lcBoundingBox& Lower, const lcBoundingBox& Upper);
 
+	static QString GetMemoryError(const QString& ModelName);
+	QString GetTimeError() const;
+
 	// Calls a function for each piece that is completely above or below another one. The function returns false to stop.
 	template<typename Function>
 	void ForEachAbove(uint32_t Node, Function Callback) const;
@@ -107,9 +118,13 @@ protected:
 	void ForEachBelow(uint32_t Node, Function Callback) const;
 
 	const lcStepSuggestionOptions mOptions;
+	const QString mModelName;
 	QElapsedTimer mTimer;
 	mutable uint32_t mTimeCounter = 0;
 	std::vector<lcNode> mNodes;
+	std::vector<uint32_t> mPieceIds; // Of the nodes.
+	std::vector<lcStep> mPreviousSteps;
+	std::unique_ptr<const lcModelCheckSnapshot> mSnapshot; // Null after the connections were made.
 	std::vector<lcNodeList> mNeighbours;
 	std::unique_ptr<lcBoxGrid> mGrid;
 	lcBoundingBox mModelBox;

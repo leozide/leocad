@@ -177,7 +177,8 @@ public:
 	// The text can come from another program, so it can't make the project use other files: references only find library parts and the models of the project.
 	lcResult<lcModel*> SetModelLDraw(const QString& Name, const QByteArray& LDraw);
 	// The same for any number of models with different names, which can use each other in any order. Adds a message for the lines that were ignored.
-	lcResult<std::vector<lcModel*>> SetModelsLDraw(std::vector<std::pair<QString, QByteArray>> Models, QStringList& Warnings);
+	// The function is like the one of SetLoadProgress(), nothing changes if it stops this.
+	lcResult<std::vector<lcModel*>> SetModelsLDraw(std::vector<std::pair<QString, QByteArray>> Models, QStringList& Warnings, const std::function<bool()>& Progress);
 	// Adds a part and its picture, or replaces another decorated part. The same part isn't added again.
 	// Adds the names of older parts to RemovedParts that were removed because nothing used them and there are too many.
 	lcResult<lcModel*> AddDecoratedPart(const lcDecoratedPart& Part, bool Replace, QStringList* RemovedParts = nullptr);
@@ -197,6 +198,20 @@ public:
 	void ShowModelListDialog();
 
 	lcResult<void> Load(const QString& FileName);
+
+	// The function is called every now and then by Load(), and returns false to stop. The project can't be used after that. The function can be empty.
+	void SetLoadProgress(const std::function<bool()>& LoadProgress)
+	{
+		mLoadProgress = LoadProgress;
+		mLoadStopped = false;
+	}
+
+	bool ContinueLoad()
+	{
+		mLoadStopped = mLoadStopped || (mLoadProgress && !mLoadProgress());
+
+		return !mLoadStopped;
+	}
 	void AddLoadWarning(const QString& Warning);
 
 	// Returns what is different from the file if the project was imported from BrickLink Studio, or null.
@@ -289,6 +304,7 @@ private:
 	bool RemoveOldDecoratedParts(qint64 MaxCount, qint64 MaxSize, const lcModel* KeepModel, QStringList* RemovedParts);
 	std::pair<qint64, qint64> GetEmbeddedDataSize() const;
 	static QString NormalizeEmbeddedDataName(const QString& FileName);
+	static QString GetLoadStoppedError();
 	lcResult<void> LoadLDrawDocument(const QByteArray& FileData, const Project* ReferenceProject, bool ReuseExistingModels);
 	lcResult<void> CheckNewModels(const std::vector<std::unique_ptr<lcModel>>& Models) const;
 	std::vector<QString> GetMergedAssetDirectories(const lcModel* Model) const;
@@ -338,6 +354,8 @@ protected:
 	// Normalized names that were only used by SetModelLDraw() and CreateModelPlaceholder(), files with these names are not loaded.
 	std::set<std::string> mBlockedFiles;
 	bool mBlockFiles = false;
+	std::function<bool()> mLoadProgress;
+	bool mLoadStopped = false;
 	lcModel* mActiveModel;
 
 	Q_DECLARE_TR_FUNCTIONS(Project);

@@ -635,6 +635,12 @@ void lcModelCheck::CheckTime()
 		throw lcTimeout();
 }
 
+void lcModelCheck::CheckCancel() const
+{
+	if (mOptions.Cancel && *mOptions.Cancel)
+		throw lcTimeout();
+}
+
 void lcModelCheck::AddProblem(uint32_t Part, lcPartProblem Problem)
 {
 	if (mOptions.KeepPartProblems)
@@ -655,14 +661,19 @@ void lcModelCheck::Check()
 	{
 		const lcPart& Part = mParts[Index];
 
+		CheckTime();
 		Boxes.push_back(GetGridBox(Part.Shape->Body, Part.World));
 
 		if (!Part.Shape->Connections.empty())
 			Shapes.push_back({ &Part.Shape->Connections, &Part.World, static_cast<uint32_t>(Index) });
 	}
 
+	// These take the most time for a large model until the first connection.
+	CheckCancel();
 	const lcConnectionGraph Graph(std::move(Shapes));
+	CheckCancel();
 	const lcBoxGrid Grid(std::move(Boxes));
+	CheckCancel();
 	lcSets HeldSets(mParts.size());
 
 	Graph.ForEachConnection(lcModelCheckMaxPartOverlaps, [this, &HeldSets](uint32_t First, uint32_t Second) { CheckTime(); return HeldSets.Find(First) != HeldSets.Find(Second); },

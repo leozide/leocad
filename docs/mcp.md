@@ -90,6 +90,10 @@ They can't be combined with the options that export files or images. With
 to standard error, also the ones that are normally shown in a dialog when LeoCAD
 starts.
 
+If the environment variable `LEOCAD_NO_UPDATE_CHECK` is set, LeoCAD doesn't look for a new version when it starts, whatever the
+preferences say. The tests and the scripts in `tools/mcp` use it, so that they never contact another computer. With `--mcp-stdio` LeoCAD never
+looks for one.
+
 ### Working on LeoCAD itself
 
 The `.mcp.json` file in this repository lets Claude Code start
@@ -288,7 +292,7 @@ The pages of the building instructions are made from the steps of the models, so
   lists where all items of the page are, `get_instructions` only the moved ones. Nothing makes room for an item, so look at the page afterwards; `warnings` say what overlaps. `reset_items` makes one or all of them automatic again.
 - `export_instructions` writes a PDF file with 300 dpi or PNG files with 150 dpi, unless `dpi` says something else from 72 to 600. The path `house.png` becomes `house-001.png` and so on. `first_page` and `last_page` export a part.
   The same rules as for `export` are used for the path and for existing files. If anything goes wrong there is no file, and an old one is as it was.
-- **Limits**: LeoCAD can't do anything else during an export, so it stops after 5 minutes with an error. Export fewer pages at a time then.
+- **Limits**: an export stops after 5 minutes with an error, not counting the time when no page is drawn. Export fewer pages at a time then. LeoCAD can be used meanwhile, see [While a tool is running](#while-a-tool-is-running).
 - The Instructions window can stay open, it shows what the tools change and goes to the page, see [instructions.md](instructions.md#working-with-an-ai-assistant). `state` of `get_project` has `instructions_window` while it's open:
   `open`, `minimized` or `exporting`. Only during an export from this window, or while the pages are printed, the tools that change something or write files have to wait. This is also true for `export_instructions`.
 
@@ -314,7 +318,7 @@ each type with their id, the submodels that lead to them and their position in t
   that are blocked by a wall, and models that are too weak or can't be put together in any order. Flexible parts and parts that are
   missing from the library are left out.
 - **Limits**: a model can have up to 15 million parts, because the check needs about 300 MB of memory for each million. It fails with the
-  number of parts if there are more, check the submodels one by one then. LeoCAD can't do anything else during a check, so it stops after 5 minutes: `complete`
+  number of parts if there are more, check the submodels one by one then. LeoCAD can be used during a check, see [While a tool is running](#while-a-tool-is-running), but it needs a lot of memory, so it stops after 5 minutes: `complete`
   is `false` then, there can be more overlaps than the ones that were counted, and nothing is known about loose parts. 10 million parts took 42 seconds.
 - If a part overlaps 100 others, the rest of its pairs is left out, because the work for thousands of parts in one place would have no end. `complete`
   is also `false` then, and `crowded_part` is one of these parts. The parts in other places are checked as always.
@@ -471,7 +475,7 @@ They show these pieces in a default color.
   if there would be more, and so does opening such a file or adding such a submodel in the window.
 - If there is not enough memory for a tool it fails with a message, and LeoCAD goes on. The system can still end LeoCAD if it promises more
   memory than it has, as Linux does by default.
-- Tools run one at a time, no matter how many clients are connected.
+- Tools that change something run one at a time, no matter how many clients are connected, see [While a tool is running](#while-a-tool-is-running).
 - Tools that change something can have to wait for you, see the next section.
 
 ## While you use LeoCAD
@@ -487,7 +491,8 @@ The assistant can always look at the project, but it can't change it at every mo
 | LeoCAD shows its progress for something else | work | fail until it's done |
 | You drag something or hold a mouse button | work | fail until you release it |
 | A menu is open | work | fail until it's closed |
-| You typed a number in the properties and are still in the field | work | fail until you press Return or Escape, or leave the field |
+| `check_model`, `suggest_steps` or `export_instructions` of a client is running | work, but not a second one of these | fail until it's done |
+| You typed a number or a text in the properties and are still in the field | work | fail until you press Return or Escape, or leave the field |
 
 - If another program changes the file of the project, LeoCAD asks if you want to reload it. This can also be the
   assistant, if it writes the file instead of using the tools. The question doesn't stop you or the tools, and nothing
@@ -504,18 +509,52 @@ The assistant can always look at the project, but it can't change it at every mo
 - The tools never close a dialog and never answer a question for you. If the assistant says that a window is
   in its way, finish or close that window.
 - `get_project` has a `state` for clients: `accepts_changes`, and if it's false the `reason` (`exporting`, `dialog`, `progress`,
-  `mouse`, `menu`, `editing`, `no_window` or `no_project`), and a `message`. `dialog` is the name of the dialog that is open, also of one that doesn't stop the tools. `window` is `open`, `minimized`,
+  `mouse`, `menu`, `editing`, `tool`, `no_window` or `no_project`), and a `message`. `dialog` is the name of the dialog that is open, also of one that doesn't stop the tools. `window` is `open`, `minimized`,
   `hidden` or `none`.
 
 Some things stay forbidden on purpose, because they protect your work:
 
-- Changes during a drag, while a menu is open or while a number is typed: you would lose what you are doing, or get something else than you see.
+- Changes during a drag, while a menu is open or while something is typed in the properties: you would lose what you are doing, or get something else than you see.
 - Changes while a dialog is open whose result belongs to the model, such as *Array*, *Properties*, *Submodels* or the choice of a file. The dialog would work with pieces that are gone.
 - `new_project` and `open_project` if there are unsaved changes, unless the client says that you agreed to lose them.
 - `save_project` over a file that another program changed, unless the client says so.
 - Closing a dialog or answering a question. Only you can do that.
 
-Tools run one at a time. While one runs the window doesn't react, and the calls of other clients wait for it.
+### While a tool is running
+
+Most tools need a few milliseconds. While one of them runs the window doesn't react, and the calls of other clients wait for it.
+
+`check_model` and `suggest_steps` can take minutes for a large model, so they work in the background:
+
+- You can go on in the window. The status bar shows the tool after a second, with a button to cancel it.
+- All clients still get answers, also to `ping` and `tools/list`, and all tools that only read work. `state` of `get_project` has the reason `tool`, and
+  `tool` with the `name`, the `seconds` that it's running and, if they are known, how much is `done` of the `total`.
+- Tools that change something, and a second tool that takes long, wait for half a second and then fail with a message that names the running tool. Send calls that need the result of
+  another one after its reply.
+- If the model or one of its submodels changes meanwhile, the tool ends with an error that says so, because its result would be wrong. Views, cameras, the selection and other models don't matter.
+- `suggest_steps` with `apply` changes the model at the end, in one go and as one undo step. If you are in the middle of something then, see the table above, it fails and changes nothing.
+- The model is read in one go at the start, and LeoCAD doesn't answer during that time: about half a second for `check_model` with 10 million parts, and 2 seconds for `suggest_steps` with 200,000 parts in one model. Applying the steps of that one takes 3 to 4 seconds.
+
+`export_instructions` draws one page after the other, and everything else can happen between two pages. The same rules apply, with these differences:
+
+- `done` and `total` of the `state` are pages, and the status bar shows them too. The window and other clients wait for the page that is being drawn, usually about a tenth of a second, but longer if there are thousands of parts on it.
+- Any change of the project ends it, also in other models, in the settings of the pages and in the colors. While you drag something or type in the properties no page is drawn.
+- The files appear when all pages are done. There are none if it ends early, and files that should have been replaced are still there.
+
+`open_project`, `import_models` and `put_model` change what the window shows, so the window doesn't react until they are done. Clients can still find out what is going on:
+
+- While the models are read, LeoCAD looks at its connections about 20 times a second, beginning after half a second. `ping`, `initialize` and `tools/list` work, and `get_project` returns only its `state`. All other tools
+  fail at once with a message that names the running tool.
+- If the client cancels the request or is gone, nothing is changed, and the project from before stays open.
+- When all models were read, the project is replaced in one go. Nothing is answered during that time and it can't be canceled anymore, for example about 3 of 8 seconds for a file with a million pieces in 100 models, and 8 of 12 seconds for half a million in a single model.
+
+A tool doesn't outlive its client. It stops without a result if the client
+
+- sends `notifications/cancelled` with the id of the request, on standard input or in the same HTTP session;
+- closes the HTTP connection of the request, or deletes its session;
+- closes the standard input of LeoCAD or ends, after a second for the replies that are almost done.
+
+Closing LeoCAD stops it too. Calls in a JSON-RPC batch are the exception, they run one after the other and nothing else is answered until all of them are done.
 
 ## Security
 

@@ -272,6 +272,7 @@ SOURCES += \
 	common/lc_mcpserver.cpp \
 	common/lc_mcpstdio.cpp \
 	common/lc_mcpsteps.cpp \
+	common/lc_mcptask.cpp \
 	common/lc_mesh.cpp \
 	common/lc_meshloader.cpp \
 	common/lc_minifigdialog.cpp \
@@ -397,6 +398,7 @@ HEADERS += \
 	common/lc_mcpruntime.h \
 	common/lc_mcpserver.h \
 	common/lc_mcpstdio.h \
+	common/lc_mcptask.h \
 	common/lc_mesh.h \
 	common/lc_meshloader.h \
 	common/lc_minifigdialog.h \

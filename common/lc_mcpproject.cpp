@@ -8,7 +8,7 @@
 #include "lc_model.h"
 #include "project.h"
 
-void lcMcpCommands::AddState(QString& Text, QJsonObject& Data)
+void lcMcpCommands::AddState(QString& Text, QJsonObject& Data) const
 {
 	const auto GetReason = [](lcMcpBusyReason Reason)
 	{
@@ -35,6 +35,9 @@ void lcMcpCommands::AddState(QString& Text, QJsonObject& Data)
 		case lcMcpBusyReason::Menu:
 			return QLatin1String("menu");
 
+		case lcMcpBusyReason::Tool:
+			return QLatin1String("tool");
+
 		case lcMcpBusyReason::Editing:
 			break;
 		}
@@ -43,7 +46,7 @@ void lcMcpCommands::AddState(QString& Text, QJsonObject& Data)
 	};
 
 	// The same check as the one of the other tools, so that both always agree.
-	const std::optional<lcMcpBusyState> BusyState = GetBusyState();
+	const std::optional<lcMcpBusyState> BusyState = mTask ? GetToolState(mTaskName, mTaskTimer) : GetBusyState();
 	const QLatin1String Window(!gMainWindow ? "none" : gMainWindow->isMinimized() ? "minimized" : gMainWindow->isVisible() ? "open" : "hidden");
 	QJsonObject State{ { "accepts_changes", !BusyState }, { "window", Window } };
 
@@ -59,6 +62,9 @@ void lcMcpCommands::AddState(QString& Text, QJsonObject& Data)
 
 		if (!BusyState->Dialog.isEmpty())
 			State.insert(QLatin1String("dialog"), BusyState->Dialog);
+
+		if (mTask)
+			State.insert(QLatin1String("tool"), GetToolData(mTaskName, mTaskTimer));
 
 		Text += QLatin1String("Can't be changed at the moment: ") + BusyState->Message + QLatin1Char('\n');
 	}
@@ -153,7 +159,7 @@ lcMcpToolResult lcMcpCommands::OpenProject(const QJsonObject& Arguments)
 	if (lcGetActiveProject()->IsModified() && !Arguments.value(QLatin1String("discard_changes")).toBool())
 		return lcMcpToolResult::Error(QLatin1String("The open project has unsaved changes. Save it with save_project, or set discard_changes to true if the user agrees to lose them."));
 
-	const lcResult<void> LoadResult = gMainWindow->LoadProjectFile(Path.value());
+	const lcResult<void> LoadResult = gMainWindow->LoadProjectFile(Path.value(), GetPollFunction());
 
 	if (!LoadResult)
 		return lcMcpToolResult::Error(LoadResult.error());

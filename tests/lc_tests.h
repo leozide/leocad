@@ -76,6 +76,17 @@ private slots:
 	void McpProxyReplyIds();
 	void McpProxyProbe();
 	void McpProxyRetry();
+	void McpTaskReplies();
+	void McpTaskWaiting();
+	void McpTaskCancel();
+	void McpTaskServer();
+	void McpTaskServerDisconnect();
+	void McpTaskServerPolling();
+	void McpTaskStdio();
+	void McpTaskStdioClosed();
+	void McpTaskStdioPolling();
+	void McpTaskProxy();
+	void McpTaskProxyClosed();
 	void McpRuntimeFile();
 	void McpSignals();
 	void PropertyKeysAffectEquality();

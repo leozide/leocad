@@ -152,7 +152,7 @@ class Instance(Client):
         self.min_free = min_free
         self.pid = None
         # Not on the command line, which all users can see.
-        environment = {**os.environ, "QT_QPA_PLATFORM": "xcb", "LIBGL_ALWAYS_SOFTWARE": "true", "LEOCAD_MCP_TOKEN": self.token, **(variables or {})}
+        environment = {**os.environ, "QT_QPA_PLATFORM": "xcb", "LIBGL_ALWAYS_SOFTWARE": "true", "LEOCAD_MCP_TOKEN": self.token, "LEOCAD_NO_UPDATE_CHECK": "1", **(variables or {})}
 
         for variable in ("LEOCAD_LIB", "WAYLAND_DISPLAY"):
             environment.pop(variable, None)

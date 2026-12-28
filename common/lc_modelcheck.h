@@ -336,6 +336,7 @@ protected:
 	};
 
 	void CheckTime();
+	void CheckCancel() const;
 	void Check();
 	void AddProblem(uint32_t Part, lcPartProblem Problem);
 

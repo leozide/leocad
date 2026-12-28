@@ -30,6 +30,9 @@ static HANDLE gMcpOutput = INVALID_HANDLE_VALUE;
 static int gMcpOutput = -1;
 #endif
 
+// No session of an HTTP client can have this name.
+static const char gMcpStdioClient[] = "stdio";
+
 static void lcMcpLog(const QString& Message)
 {
 	QTextStream(stderr, QIODevice::WriteOnly) << QLatin1String("MCP: ") << Message << QLatin1Char('\n');
@@ -426,6 +429,11 @@ lcMcpLocalHandler::lcMcpLocalHandler(lcMcpProtocol* Protocol)
 	: mProtocol(Protocol)
 {
 	connect(mProtocol, &lcMcpProtocol::Idle, this, &lcMcpMessageHandler::Ready);
+	connect(mProtocol, &lcMcpProtocol::Polled, this, &lcMcpMessageHandler::Polled);
+}
+
+lcMcpLocalHandler::~lcMcpLocalHandler()
+{
 }
 
 bool lcMcpLocalHandler::IsReady() const
@@ -435,7 +443,43 @@ bool lcMcpLocalHandler::IsReady() const
 
 void lcMcpLocalHandler::HandleMessage(const QByteArray& Message)
 {
-	emit Replied(mProtocol->HandleBytes(Message));
+	mCall = std::make_unique<lcMcpCall>(mProtocol, gMcpStdioClient);
+
+	connect(mCall.get(), &lcMcpCall::Running, this, [this]()
+	{
+		mRunningCalls.push_back(std::move(mCall));
+		emit Running();
+	});
+
+	connect(mCall.get(), &lcMcpCall::Finished, this, [this, Call = mCall.get()](const QByteArray& Reply)
+	{
+		// It's the sender of the signal.
+		if (mCall.get() == Call)
+		{
+			mCall.release()->deleteLater();
+			emit Replied(Reply);
+			return;
+		}
+
+		const auto CallIt = std::find_if(mRunningCalls.begin(), mRunningCalls.end(), [Call](const std::unique_ptr<lcMcpCall>& Running) { return Running.get() == Call; });
+
+		CallIt->release()->deleteLater();
+		mRunningCalls.erase(CallIt);
+		emit RepliedLater(Reply);
+	});
+
+	mCall->Start(Message);
+}
+
+QByteArray lcMcpLocalHandler::HandlePolledMessage(const QByteArray& Message)
+{
+	return mProtocol->HandlePolledBytes(Message, gMcpStdioClient);
+}
+
+void lcMcpLocalHandler::Cancel()
+{
+	mCall.reset();
+	mRunningCalls.clear();
 }
 
 lcMcpHttpClient::lcMcpHttpClient(quint16 Port, QObject* Parent)
@@ -479,7 +523,11 @@ void lcMcpHttpClient::Send(const QByteArray& Method, const QByteArray& Body, con
 
 void lcMcpHttpClient::ReadInput()
 {
+	const bool WasProcessing = mParser.IsProcessing();
 	const lcMcpHttpParserState State = mParser.Append(mSocket.readAll());
+
+	if (mVerified && mParser.IsProcessing() && !WasProcessing)
+		emit Processing();
 
 	if (State == lcMcpHttpParserState::Complete)
 	{
@@ -599,6 +647,8 @@ std::vector<std::pair<QByteArray, QByteArray>> lcMcpProxyHandler::MakeHeaders() 
 	if (!mProtocolVersion.isEmpty())
 		Headers.emplace_back("MCP-Protocol-Version", mProtocolVersion);
 
+	Headers.emplace_back(LC_MCP_PROGRESS_HEADER, "1");
+
 	return Headers;
 }
 
@@ -689,13 +739,40 @@ void lcMcpProxyHandler::ForwardMessage(const QByteArray& Message)
 	// There is no timeout because tools can take a long time, clients have their own.
 	lcMcpHttpClient* Client = new lcMcpHttpClient(mPort, this);
 
+	mClients.insert(Client);
+
+	connect(Client, &lcMcpHttpClient::Processing, this, [this, Client]()
+	{
+		if (mRunningClients.insert(Client).second)
+			emit Running();
+	});
+
 	connect(Client, &lcMcpHttpClient::Finished, this, [this, Client, Message]()
 	{
 		Client->deleteLater();
+		mClients.erase(Client);
 		HandleReply(*Client, Message);
 	});
 
 	Client->Send("POST", Message, MakeHeaders());
+}
+
+void lcMcpProxyHandler::Cancel()
+{
+	// The connections are only closed by the destructor, and this isn't called by one of their signals.
+	for (lcMcpHttpClient* Client : mClients)
+		delete Client;
+
+	mClients.clear();
+	mRunningClients.clear();
+}
+
+void lcMcpProxyHandler::SendReply(const lcMcpHttpClient& Client, const QByteArray& Reply)
+{
+	if (mRunningClients.erase(&Client))
+		emit RepliedLater(Reply);
+	else
+		emit Replied(Reply);
 }
 
 void lcMcpProxyHandler::HandleReply(const lcMcpHttpClient& Client, const QByteArray& Message)
@@ -727,7 +804,7 @@ void lcMcpProxyHandler::HandleReply(const lcMcpHttpClient& Client, const QByteAr
 		Error = QString::fromLatin1("LeoCAD at %1 rejected the message: HTTP status %2.").arg(mUrl, QString::number(Response.Status));
 	else if (Response.Status != 200)
 	{
-		emit Replied(QByteArray());
+		SendReply(Client, QByteArray());
 		return;
 	}
 	else
@@ -742,7 +819,7 @@ void lcMcpProxyHandler::HandleReply(const lcMcpHttpClient& Client, const QByteAr
 
 			SetSession(Response);
 
-			emit Replied(Reply);
+			SendReply(Client, Reply);
 			return;
 		}
 
@@ -750,13 +827,20 @@ void lcMcpProxyHandler::HandleReply(const lcMcpHttpClient& Client, const QByteAr
 	}
 
 	lcMcpLog(Error);
-	emit Replied(lcMcpProtocol::MakeErrorReply(Message, lcJsonRpcError::ServerError, Error));
+	SendReply(Client, lcMcpProtocol::MakeErrorReply(Message, lcJsonRpcError::ServerError, Error));
 }
 
 lcMcpRetryHandler::lcMcpRetryHandler(lcMcpProxyHandler* ProxyHandler, const QString& Error, int ProbeTimeout, int ProbeInterval)
 	: mProxyHandler(ProxyHandler), mError(Error), mProbeTimeout(ProbeTimeout), mProbeInterval(ProbeInterval)
 {
 	connect(mProxyHandler, &lcMcpMessageHandler::Replied, this, &lcMcpMessageHandler::Replied);
+	connect(mProxyHandler, &lcMcpMessageHandler::Running, this, &lcMcpMessageHandler::Running);
+	connect(mProxyHandler, &lcMcpMessageHandler::RepliedLater, this, &lcMcpMessageHandler::RepliedLater);
+}
+
+void lcMcpRetryHandler::Cancel()
+{
+	mProxyHandler->Cancel();
 }
 
 void lcMcpRetryHandler::HandleMessage(const QByteArray& Message)
@@ -782,11 +866,20 @@ void lcMcpRetryHandler::HandleMessage(const QByteArray& Message)
 		emit Replied(lcMcpProtocol::MakeErrorReply(Message, lcJsonRpcError::ServerError, mError));
 }
 
-lcMcpStdio::lcMcpStdio(lcMcpMessageHandler* Handler)
-	: mHandler(Handler), mQueue(std::make_shared<lcMcpLineQueue>())
+lcMcpStdio::lcMcpStdio(lcMcpMessageHandler* Handler, int CloseTimeout)
+	: mHandler(Handler), mQueue(std::make_shared<lcMcpLineQueue>()), mCloseTimeout(CloseTimeout)
 {
 	connect(mHandler, &lcMcpMessageHandler::Replied, this, &lcMcpStdio::SendReply);
 	connect(mHandler, &lcMcpMessageHandler::Ready, this, &lcMcpStdio::ScheduleLine);
+	connect(mHandler, &lcMcpMessageHandler::RepliedLater, this, &lcMcpStdio::SendLaterReply);
+	connect(mHandler, &lcMcpMessageHandler::Polled, this, &lcMcpStdio::Poll);
+
+	connect(mHandler, &lcMcpMessageHandler::Running, this, [this]()
+	{
+		mRunningCount++;
+		mHandlingLine = false;
+		ScheduleLine();
+	});
 }
 
 lcMcpStdio::~lcMcpStdio()
@@ -858,36 +951,96 @@ void lcMcpStdio::HandleLine()
 			return;
 		}
 
-		const QString Error = QString::fromLatin1("Invalid request: messages can't be longer than %1 bytes").arg(LC_MCP_MAX_LINE_SIZE);
-
-		lcMcpLog(Error);
-		SendReply(QJsonDocument(lcMcpProtocol::MakeError(QJsonValue::Null, lcJsonRpcError::InvalidRequest, Error)).toJson(QJsonDocument::Compact));
+		SendReply(MakeTooLongReply());
 	}
 	else if (mQueue->IsFinished())
 	{
-		mClosed = true;
-		emit Closed();
+		if (!mRunningCount || IsCloseTimeoutExpired())
+			Close();
 	}
+}
+
+bool lcMcpStdio::IsCloseTimeoutExpired()
+{
+	if (!mCloseTimer.isValid())
+	{
+		mCloseTimer.start();
+		QTimer::singleShot(mCloseTimeout + 1, this, &lcMcpStdio::HandleLine);
+	}
+
+	return mCloseTimer.hasExpired(mCloseTimeout);
+}
+
+void lcMcpStdio::Close()
+{
+	if (mClosed)
+		return;
+
+	// Nobody reads the replies.
+	mClosed = true;
+	mHandler->Cancel();
+	emit Closed();
+}
+
+void lcMcpStdio::Poll()
+{
+	while (const std::optional<lcMcpLine> Line = mClosed ? std::nullopt : mQueue->Pop())
+	{
+		const QByteArray Reply = Line->TooLong ? MakeTooLongReply() : mHandler->HandlePolledMessage(Line->Text);
+
+		if (!Reply.isEmpty())
+			Write(Reply + '\n');
+	}
+
+	// The tool that polls can also belong to another client.
+	if (mQueue->IsFinished() && mHandlingLine && IsCloseTimeoutExpired())
+	{
+		mHandler->Cancel();
+		mRunningCount = 0;
+		mHandlingLine = false;
+		ScheduleLine();
+	}
+}
+
+QByteArray lcMcpStdio::MakeTooLongReply()
+{
+	const QString Error = QString::fromLatin1("Invalid request: messages can't be longer than %1 bytes").arg(LC_MCP_MAX_LINE_SIZE);
+
+	lcMcpLog(Error);
+
+	return QJsonDocument(lcMcpProtocol::MakeError(QJsonValue::Null, lcJsonRpcError::InvalidRequest, Error)).toJson(QJsonDocument::Compact);
 }
 
 void lcMcpStdio::SendReply(const QByteArray& Reply)
 {
+	mWritingReply = true;
+
 	if (Reply.isEmpty())
 		WriteFinished(true);
 	else
 		Write(Reply + '\n');
 }
 
+void lcMcpStdio::SendLaterReply(const QByteArray& Reply)
+{
+	mRunningCount--;
+
+	if (Reply.isEmpty())
+		ScheduleLine();
+	else
+		Write(Reply + '\n');
+}
+
 void lcMcpStdio::WriteFinished(bool Success)
 {
-	mHandlingLine = false;
+	// It can also be a reply that nobody waited for.
+	if (mWritingReply)
+		mHandlingLine = false;
+
+	mWritingReply = false;
 
 	if (Success)
 		ScheduleLine();
-	else if (!mClosed)
-	{
-		// Nobody is reading the replies.
-		mClosed = true;
-		emit Closed();
-	}
+	else
+		Close();
 }

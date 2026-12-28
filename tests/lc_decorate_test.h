@@ -14,6 +14,7 @@ private slots:
 	void ImageReaderDamagedFiles_data();
 	void ImageReaderDamagedFiles();
 	void ImageReaderDevices();
+	void ImageReaderOrientation();
 	void EmbeddedPictureLimits();
 	void EmbeddedPicturesMany();
 	void EmbeddedPictureErrors();
@@ -28,6 +29,7 @@ private slots:
 	void DecoratorHiddenFaces();
 	void DecoratorPictures();
 	void DecoratorErrors();
+	void DecoratorPhotos();
 	void DecoratorTitles_data();
 	void DecoratorTitles();
 	void DecoratorReadBack();

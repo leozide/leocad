@@ -19,5 +19,11 @@ lcResult<QSize> lcReadUntrustedImageSize(const QByteArray& Data);
 // Decodes a PNG or JPEG picture.
 lcResult<QImage> lcReadUntrustedImage(const QByteArray& Data);
 
+// The same for a picture that the user or a client takes in, like it's shown by other programs. Cameras only write down how the picture has to be turned.
+lcResult<QImage> lcReadPicture(const QByteArray& Data);
+
+// Only opens regular files that aren't too large, because the program would wait for the other side of a pipe.
+lcResult<QImage> lcReadPictureFile(const QString& FileName);
+
 // Decodes the rest of a file, and leaves it at its position.
 lcResult<QImage> lcReadUntrustedImage(QIODevice& Device);

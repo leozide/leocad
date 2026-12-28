@@ -93,7 +93,7 @@ static lcResult<QImage> lcMcpReadPicture(const QJsonObject& Arguments)
 		if (Bytes.size() > LC_MCP_MAX_PICTURE_SIZE)
 			return lcUnexpected(QString::fromLatin1("image_base64 has more than %1 MiB, use image_path for larger files.").arg(LC_MCP_MAX_PICTURE_SIZE / (1024 * 1024)));
 
-		return lcReadUntrustedImage(Bytes);
+		return lcReadPicture(Bytes);
 	}
 
 	const QString Path = QDir::cleanPath(PathValue.toString());
@@ -102,15 +102,12 @@ static lcResult<QImage> lcMcpReadPicture(const QJsonObject& Arguments)
 	if (!PathError.isEmpty())
 		return lcUnexpected(PathError);
 
-	QFile File(lcMcpResolveLinks(Path));
+	const QString FileName = lcMcpResolveLinks(Path);
 
-	if (!QFileInfo(File).isFile())
+	if (!QFileInfo(FileName).isFile())
 		return lcUnexpected(QString::fromLatin1("The file '%1' does not exist.").arg(Path));
 
-	if (!File.open(QIODevice::ReadOnly))
-		return lcUnexpected(QString::fromLatin1("The file '%1' can't be read.").arg(Path));
-
-	return lcReadUntrustedImage(File);
+	return lcReadPictureFile(FileName);
 }
 
 lcMcpToolResult lcMcpCommands::RemoveDecoratedPart(const QJsonObject& Arguments)

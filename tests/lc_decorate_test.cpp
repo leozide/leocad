@@ -20,6 +20,10 @@
 
 #include <random>
 
+#ifdef Q_OS_UNIX
+#include <sys/stat.h>
+#endif
+
 static QByteArray lcSavePicture(const QImage& Image, const char* Format)
 {
 	QByteArray Data;
@@ -243,6 +247,55 @@ void lcDecorateTests::ImageReaderDevices()
 	QVERIFY(Zero.open(QIODevice::ReadOnly));
 	QVERIFY(!lcReadUntrustedImage(Zero));
 #endif
+}
+
+static QByteArray lcMakeOrientedJpeg(const QImage& Image, char Orientation)
+{
+	const QByteArray Exif = QByteArray("Exif\0\0MM\0\x2a\0\0\0\x08\0\x01\x01\x12\0\x03\0\0\0\x01\0", 25) + Orientation + QByteArray(6, 0);
+	QByteArray Data = lcSavePicture(Image, "JPG");
+
+	return Data.insert(2, QByteArray("\xff\xe1\0", 3) + static_cast<char>(Exif.size() + 2) + Exif);
+}
+
+// Photos are turned like in other programs when they're taken in. Pictures in files stay as they are.
+void lcDecorateTests::ImageReaderOrientation()
+{
+	QImage Image(32, 16, QImage::Format_RGB32);
+	Image.fill(Qt::white);
+
+	for (int y = 0; y < 16; y++)
+		for (int x = 0; x < 16; x++)
+			Image.setPixel(x, y, qRgb(0, 0, 0));
+
+	for (int Orientation : { 1, 3, 6, 8 })
+	{
+		const QByteArray Data = lcMakeOrientedJpeg(Image, static_cast<char>(Orientation));
+		const lcResult<QImage> Original = lcReadUntrustedImage(Data);
+		const lcResult<QImage> Picture = lcReadPicture(Data);
+
+		QVERIFY(Original && Picture);
+		QCOMPARE(Original.value().size(), QSize(32, 16));
+		QVERIFY(qGray(Original.value().pixel(2, 8)) < 50);
+		QCOMPARE(Picture.value().size(), Orientation > 4 ? QSize(16, 32) : QSize(32, 16));
+
+		const QPoint Dark = Orientation == 1 ? QPoint(2, 8) : Orientation == 3 ? QPoint(29, 8) : Orientation == 6 ? QPoint(8, 2) : QPoint(8, 29);
+		QVERIFY2(qGray(Picture.value().pixel(Dark)) < 50, qPrintable(QString::number(Orientation)));
+	}
+
+	// Damaged data must not be a problem either.
+	std::mt19937 Random(1);
+	const QByteArray Data = lcMakeOrientedJpeg(Image, 6);
+
+	for (int Round = 0; Round < 3000; Round++)
+	{
+		QByteArray Damaged = Data;
+
+		for (int Change = 0; Change < 3; Change++)
+			Damaged[static_cast<int>(Random() % 60)] = static_cast<char>(Random());
+
+		const lcResult<QImage> Result = lcReadPicture(Damaged);
+		QVERIFY(!Result || !Result.value().isNull());
+	}
 }
 
 static QString lcGetPictureError(const Project& Project, const QString& Name)
@@ -812,6 +865,36 @@ void lcDecorateTests::DecoratorErrors()
 
 	Decoration.Image.fill(Qt::transparent);
 	QVERIFY(GetError("3005.dat", "front").contains("transparent"));
+}
+
+// Pictures with many details get fewer pixels, others keep the ones that they always had.
+void lcDecorateTests::DecoratorPhotos()
+{
+	lcMcpTestWindow Window;
+	QVERIFY(Window.Load("1 4 0 0 0 1 0 0 0 1 0 0 0 1 4162.dat\n"));
+
+	std::mt19937 Random(1);
+	QImage Noise(1500, 1500, QImage::Format_RGB32);
+
+	for (int y = 0; y < Noise.height(); y++)
+		for (int x = 0; x < Noise.width(); x++)
+			Noise.setPixel(x, y, 0xff000000 | static_cast<QRgb>(Random()));
+
+	lcDecoration Decoration;
+	Decoration.Fit = lcDecorationFit::Stretch;
+	Decoration.Image = Noise;
+
+	const lcResult<lcDecoratedPart> Photo = lcDecorate("4162.dat", "top", Decoration);
+	QVERIFY(Photo);
+	const lcResult<QSize> PhotoSize = lcReadUntrustedImageSize(Photo.value().Picture);
+	QVERIFY(PhotoSize);
+	QCOMPARE(PhotoSize.value().width(), 512);
+	QVERIFY2(Photo.value().Picture.size() < 1024 * 1024, qPrintable(QString::number(Photo.value().Picture.size())));
+
+	Decoration.Image = lcMakeQuarters(1500, 1500);
+	const lcResult<lcDecoratedPart> Sign = lcDecorate("4162.dat", "top", Decoration);
+	QVERIFY(Sign);
+	QCOMPARE(lcReadUntrustedImageSize(Sign.value().Picture).value().width(), 1024);
 }
 
 void lcDecorateTests::DecoratorTitles_data()
@@ -1695,6 +1778,12 @@ void lcDecorateTests::DecorateDialog()
 
 		QVERIFY(!Dialog.LoadPicture(Window.FilePath("missing.png")));
 		QVERIFY(!Dialog.LoadPicture(Window.FilePath("damaged.png")));
+
+#ifdef Q_OS_UNIX
+		// Nothing would ever write into this pipe.
+		QVERIFY(!mkfifo(QFile::encodeName(Window.FilePath("pipe.png")).constData(), 0600));
+		QVERIFY(!Dialog.LoadPicture(Window.FilePath("pipe.png")));
+#endif
 		QVERIFY(!Ok->isEnabled());
 		QVERIFY(Dialog.LoadPicture(FileName));
 		QVERIFY(Ok->isEnabled());

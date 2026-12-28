@@ -29,7 +29,9 @@ A part can only have one picture. For a picture on two sides, or on several piec
 ## Pictures
 
 - PNG and JPEG files of up to 8 MiB, 8192 pixels on a side and 32 megapixels. Damaged files are refused.
-- The picture is saved again with 8 pixels for each LDraw unit, and at most 1024 on a side: 512 x 512 for the top of a 2 x 2 tile. Comments, places and other data of the original file are not saved. Photos of a phone can be on their side, because the note that says which side is up isn't used: turn them with *Rotation*.
+- The picture is saved again with 8 pixels for each LDraw unit, and at most 1024 on a side: 512 x 512 for the top of a 2 x 2 tile. Comments, places and other data of the original file are not saved. Photos of a phone are turned
+  the right way up.
+- Pictures in LDraw files are always PNG, which is much larger than JPEG for a photo. If the picture has more than 384 KiB, it's made again with at most 512 pixels on a side. Drawings and signs stay below that.
 - A project can have 64 pictures with 32 MiB together. The ones of parts that no piece uses are not counted.
 
 The first limits are also used for pictures in files that are opened. One file can have 4096 pictures with 256 megapixels together. Pictures that are refused stay in the file, and the part is drawn without them. A warning names them

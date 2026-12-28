@@ -697,13 +697,12 @@ void lcPartDecorator::FindFaces()
 	}
 }
 
-QSize lcPartDecorator::GetPictureSize(const lcPartFace& Face)
+QSize lcPartDecorator::GetPictureSize(const lcPartFace& Face, int MaxSize)
 {
 	constexpr float PixelsPerUnit = 8.0f;
-	constexpr int MaxSize = 1024;
 
 	// Textures have powers of two.
-	const auto GetSize = [](float Length)
+	const auto GetSize = [MaxSize](float Length)
 	{
 		int Size = 16;
 
@@ -755,7 +754,7 @@ static void lcFillTransparentPixels(QImage& Image)
 	}
 }
 
-lcResult<QImage> lcPartDecorator::ComposePicture(const lcPartFace& Face, const lcDecoration& Decoration)
+lcResult<QImage> lcPartDecorator::ComposePicture(const lcPartFace& Face, const lcDecoration& Decoration, int MaxSize)
 {
 	if (Decoration.Image.isNull())
 		return lcUnexpected(tr("There is no picture."));
@@ -792,7 +791,7 @@ lcResult<QImage> lcPartDecorator::ComposePicture(const lcPartFace& Face, const l
 	ScaleX *= Decoration.Scale;
 	ScaleY *= Decoration.Scale;
 
-	const QSize Size = GetPictureSize(Face);
+	const QSize Size = GetPictureSize(Face, MaxSize);
 	const double PixelsX = Size.width() / static_cast<double>(Face.Width);
 	const double PixelsY = Size.height() / static_cast<double>(Face.Height);
 	const double Pixels = qMax(PixelsX, PixelsY);
@@ -986,20 +985,30 @@ lcResult<lcDecoratedPart> lcPartDecorator::Create(const QString& FaceId, const l
 		if (const lcResult<void> Result = CheckName(Decoration.Name); !Result)
 			return lcUnexpected(Result.error());
 
-	const lcResult<QImage> Picture = ComposePicture(*Face, Decoration);
-
-	if (!Picture)
-		return lcUnexpected(Picture.error());
-
-	if (!lcIsVisible(Picture.value()))
-		return lcUnexpected(tr("Nothing of the picture is on the face, or all of it is transparent."));
-
 	lcDecoratedPart Part;
-	QBuffer Buffer(&Part.Picture);
 
-	// A new file never has the comments or the place of the original one.
-	if (!Buffer.open(QIODevice::WriteOnly) || !QImageWriter(&Buffer, "png").write(Picture.value()))
-		return lcUnexpected(tr("The picture can't be saved."));
+	// Textures of LDraw files are always PNG, which is much larger than the original file for a photo.
+	for (int MaxSize : { MaxPictureSize, MaxPhotoSize })
+	{
+		const lcResult<QImage> Picture = ComposePicture(*Face, Decoration, MaxSize);
+
+		if (!Picture)
+			return lcUnexpected(Picture.error());
+
+		if (!lcIsVisible(Picture.value()))
+			return lcUnexpected(tr("Nothing of the picture is on the face, or all of it is transparent."));
+
+		QBuffer Buffer;
+
+		// A new file never has the comments or the place of the original one.
+		if (!Buffer.open(QIODevice::WriteOnly) || !QImageWriter(&Buffer, "png").write(Picture.value()))
+			return lcUnexpected(tr("The picture can't be saved."));
+
+		Part.Picture = Buffer.data();
+
+		if (Part.Picture.size() <= MaxPictureFileSize)
+			break;
+	}
 
 	Part.Base = mBase;
 	Part.Face = *Face;

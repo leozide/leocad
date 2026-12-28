@@ -2266,7 +2266,7 @@ void lcModel::CommitHistory(std::unique_ptr<lcModelHistory> History, const QStri
 	const lcModelHistoryEdit* Edit = dynamic_cast<const lcModelHistoryEdit*>(History.get());
 	const bool UpdatePartsInUse = Edit && Edit->AffectsPartsInUse();
 
-	if (!mUndoHistory.empty() && mUndoHistory.front()->Revision != mSavedHistoryRevision && History->CanMergeWith(mUndoHistory.front()->History.get()))
+	if (mRedoHistory.empty() && !mUndoHistory.empty() && mUndoHistory.front()->Revision != mSavedHistoryRevision && History->CanMergeWith(mUndoHistory.front()->History.get()))
 	{
 		lcModelHistoryEntry& Last = *mUndoHistory.front();
 		Last.History->MergeWith(History.get());

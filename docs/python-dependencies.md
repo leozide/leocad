@@ -6,14 +6,17 @@ preparation and staging scripts use the host Python 3.7+ standard library
 (including zlib). Older hosts such as Ubuntu 16.04 need a newer build-host
 Python for staging. This requirement is separate from the bundled interpreter.
 
-Steps 01–08 provide dependency preparation, development staging, the
-application-owned execution boundary and [file operations and undoable
+Desktop packages include the embedded interpreter and support
+[file operations and undoable
 scene edits](python-file-model.md). The built-in `leocad` module also provides
 `__version__`, `API_VERSION`, `Error`, `DocumentError`, `InvalidHandleError` and `exit()`.
 Open **View → Toolbars → Python Console**. Right-click the transcript or input
 to choose **Run Python Script...**, **Clear Console Output**, or
-**Reset Console Variables**. Installer integration remains planned. Scripts
-run with the privileges of the application.
+**Reset Console Variables**. Scripts run with the privileges of the application.
+
+To run a trusted script at startup, use `leocad -script file.py -- arg1 arg2`.
+Arguments after `--` follow the script name in `sys.argv`. LeoCAD stays open
+when the script finishes. Call `leocad.exit()` to request a normal close.
 
 Only the application thread may create the runtime or execute code. The
 process allows one interpreter lifetime. Use the named `Execute` overload
@@ -138,7 +141,7 @@ Build and run the standalone embedding smoke test from the repository root:
 mkdir -p build/python-embedding
 qmake tests/python_embedding.pro -o build/python-embedding/Makefile CONFIG+=release
 make -C build/python-embedding
-python3 tools/python/stage_development_runtime.py --target linux-x86_64 --destination build/python-stage
+python3 tools/python/stage_python.py --target linux-x86_64 --destination build/python-stage
 build/python-embedding/leocad_python_embedding_test build/python-stage/usr/lib
 ```
 
@@ -180,7 +183,7 @@ It uses a separate application name for its settings. On Windows, use the
 corresponding release executable path.
 
 To stage a runtime in the platform release layout for local development, use
-`tools/python/stage_development_runtime.py`; its destination is an app
+`tools/python/stage_python.py`; its destination is an app
 directory on Windows, an AppDir on Linux, and the bundle `Contents` directory
 on macOS.
 
@@ -192,7 +195,7 @@ input layout for compiling and linking; staging creates the smaller
 application runtime layout.
 
 ```sh
-python3 tools/python/stage_development_runtime.py --target linux-x86_64 \
+python3 tools/python/stage_python.py --target linux-x86_64 \
   --destination build/python-stage/AppDir
 ```
 
@@ -205,7 +208,7 @@ obsolete files. On Windows staging omits the standalone launchers and
 development fallback accepts an unpacked standard library. Package builds
 require the staged ZIP.
 
-Run both offline fixture suites with
+Run the offline fixture suites with
 `python3 -m unittest discover -s tools/python`. They cover cache validation,
 interrupted extraction, chained symbolic links, architecture checks and
 platform staging filters and repeat runs.
@@ -233,6 +236,60 @@ macOS deployment targets are 11.0 for arm64 and 10.15 for x86_64. The local
 Qt application build targets macOS 13.0. Confirm the AppVeyor kit's deployment
 target on native CI before claiming an application minimum.
 
-Windows and Linux archives were prepared and verified locally. Their native
-builds and execution remain untested. These changes do not stage production
-installers or enable Python in release CI. Packaging remains task 10.
+## Desktop packages
+
+Each release build enables `CONFIG+=python CONFIG+=python_package`. Development
+and release builds share `stage_python.py`. Point your editor's type checker
+at the directory containing `leocad.pyi` and the example scripts. The stub
+describes the built-in module and stays outside the standard library ZIP.
+
+| Package root | Examples and stub | Python licenses |
+| --- | --- | --- |
+| Windows install directory | `examples/python` | `licenses/python` |
+| macOS `LeoCAD.app/Contents` | `Resources/examples/python` | `Resources/licenses/python` |
+| Linux AppDir or mounted AppImage | `usr/share/leocad/examples/python` | `usr/share/licenses/leocad/python` |
+
+Follow the matching job in [appveyor.yml](../appveyor.yml) from the checkout
+root for the build prerequisites and commands. After Qt deployment, run
+`tools/python/audit_package.py` with the same `--target` and `--destination`
+as staging. It checks the staged files against the verified inputs and
+inspects native dependencies. The Linux and macOS packaging scripts run
+this audit automatically.
+
+- **Windows x64** — Run staging with `--nsis-inventory python-files.nsh`
+  from an MSVC developer prompt before compiling the NSIS installer.
+  On an elevated, disposable Windows desktop with no LeoCAD installation,
+  run `powershell -NoProfile -File tests/test-package-windows.ps1 PATH_TO_INSTALLER.exe`.
+  This installs twice, checks obsolete file removal and preservation of a
+  user example, then uninstalls.
+- **macOS** — With a freshly built universal bundle and POV-Ray in place,
+  run `bash tools/setup/package-macos.sh build/release/LeoCAD.app LeoCAD.dmg`.
+  Set `LEOCAD_SIGNING_IDENTITY` for identity signing. The default is ad hoc.
+  Nested code is signed before the app. Run
+  `bash tests/test-package-macos.sh LeoCAD.dmg` to verify the signature and
+  test the read-only image natively. The audit checks both slices. Append
+  `--both` to the test command to execute both on Apple Silicon with Rosetta.
+- **Linux x86-64** — Run `bash tools/setup/appimage.sh`, then
+  `LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a bash tests/test-package-linux.sh LeoCAD-Linux-*.AppImage`
+  with one matching image. The test relocates the extracted AppDir and
+  requires jq and permission to create user and network namespaces.
+
+The wrappers compare the installed examples and stub with [docs/python](python/).
+They run [python_package.py](../tests/python_package.py) through `-script`
+with clean and conflicting Python settings. The JSON report records
+`python_smoke` and any error. A missing native module must produce a failed
+report. A missing standard library ZIP must cause exit status 1 before
+Python can write a report.
+
+AppVeyor checks the generated stub against the macOS bindings and runs
+each platform's package test. The publish job requires all three packages
+from the same successful build and checks that the commit still heads
+`leozide/leocad` master. Pull requests skip publication.
+
+Build workers have host Python. For a clean-machine check, copy the package,
+`tests/` and `docs/python/` with their relative paths intact to an offline
+desktop without a separately installed Python. Run the matching wrapper.
+Linux and macOS also block network access during the test process. Disconnect
+Windows before testing. To verify interactive console input separately,
+open the Python Console, enter `import sys` followed by `sys.path`, and
+check that only packaged paths appear. Close LeoCAD normally.

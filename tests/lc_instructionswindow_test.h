@@ -1,0 +1,13 @@
+#pragma once
+
+#include "lc_mcpbusy_test.h"
+
+// Integration tests for the window of the building instructions while other parts of LeoCAD change the models, run by the model instance test executable.
+class lcInstructionsWindowTests : public lcMcpBusyTests
+{
+	Q_OBJECT
+
+private slots:
+	void InstructionsWindowUndoOrder();
+	void InstructionsWindowUndoPosition();
+};

@@ -28,8 +28,9 @@ struct lcMcpHttpSettings
 };
 
 // Serves the Streamable HTTP transport of MCP at /mcp, for local clients only.
-// Everything runs in the thread of the server, requests from different connections are handled one at a time.
-// It can be deleted while a tool is running, but not inside a signal of one of its sockets.
+// Everything runs in the thread of the server, requests from different connections are handled one at a time. Others can be answered while a tool runs as a
+// task, or when it polls. A tool stops if its client closes the connection, or closes its session with DELETE.
+// The server can be deleted while a tool is running, but not inside a signal of one of its sockets.
 class lcMcpHttpServer : public QObject
 {
 	Q_DECLARE_TR_FUNCTIONS(lcMcpHttpServer)
@@ -65,7 +66,15 @@ protected:
 	};
 
 	void AcceptConnections();
-	lcResponse HandleRequest(const lcMcpHttpRequest& Request);
+
+	// Answers the messages that arrived while a tool blocks the event loop.
+	void Poll();
+
+	// Returns the response to a request, or nothing if its body is a message for the protocol.
+	std::optional<lcResponse> HandleRequest(const lcMcpHttpRequest& Request);
+
+	// Returns the response with the reply of the protocol.
+	lcResponse MakeResponse(bool Initialize, const QByteArray& Reply);
 
 	QByteArray CreateSession();
 	bool UpdateSession(const QByteArray& SessionId);

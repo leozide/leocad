@@ -23,6 +23,7 @@ HEADERS += \
 	../common/lc_mcpprotocol.h \
 	../common/lc_mcpruntime.h \
 	../common/lc_mcpstdio.h \
+	lc_mcpteststdio.h \
 	lc_tests.h
 
 SOURCES += \
@@ -40,6 +41,7 @@ SOURCES += \
 	lc_mcp_test.cpp \
 	lc_mcpserver_test.cpp \
 	lc_mcpstdio_test.cpp \
+	lc_mcptasks_test.cpp \
 	lc_objecthistory_test.cpp \
 	lc_objectproperty_test.cpp \
 	lc_partkeywords_test.cpp \

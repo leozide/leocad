@@ -11,8 +11,10 @@
 #include <deque>
 #include <memory>
 #include <optional>
+#include <set>
 #include <vector>
 
+class lcMcpCall;
 class lcMcpProtocol;
 
 // The stdio transport of MCP: each line of standard input is a message, and each line of standard output is a reply.
@@ -161,12 +163,32 @@ public:
 		return true;
 	}
 
-	// Must emit Replied() once, with an empty reply if there is nothing to send. It can be emitted later.
+	// Must emit Replied() once, with an empty reply if there is nothing to send. It can be emitted later. Or Running(), and then RepliedLater() once.
 	virtual void HandleMessage(const QByteArray& Message) = 0;
+
+	// Returns the reply to a message that arrives while a tool blocks the event loop, see Polled().
+	virtual QByteArray HandlePolledMessage(const QByteArray& Message)
+	{
+		Q_UNUSED(Message);
+
+		return QByteArray();
+	}
+
+	// Stops everything that is running, without a reply.
+	virtual void Cancel()
+	{
+	}
 
 signals:
 	void Replied(const QByteArray& Reply);
 	void Ready();
+
+	// The last message started something that takes longer. The next one can be handled now, and its reply can be the first one.
+	void Running();
+	void RepliedLater(const QByteArray& Reply);
+
+	// A tool blocks the event loop, HandlePolledMessage() can be used now.
+	void Polled();
 };
 
 // Handles messages in this process.
@@ -177,12 +199,17 @@ class lcMcpLocalHandler : public lcMcpMessageHandler
 public:
 	// The protocol is borrowed and must outlive the handler.
 	explicit lcMcpLocalHandler(lcMcpProtocol* Protocol);
+	~lcMcpLocalHandler();
 
 	bool IsReady() const override;
 	void HandleMessage(const QByteArray& Message) override;
+	QByteArray HandlePolledMessage(const QByteArray& Message) override;
+	void Cancel() override;
 
 protected:
 	lcMcpProtocol* mProtocol;
+	std::unique_ptr<lcMcpCall> mCall; // The last message, null if it has a reply or is running.
+	std::vector<std::unique_ptr<lcMcpCall>> mRunningCalls;
 };
 
 enum class lcMcpHttpClientError
@@ -231,6 +258,8 @@ public:
 	}
 
 signals:
+	// The server started something that takes longer, see LC_MCP_PROGRESS_HEADER.
+	void Processing();
 	void Finished();
 
 protected:
@@ -276,6 +305,9 @@ public:
 
 	void HandleMessage(const QByteArray& Message) override;
 
+	// Closes the connections, which stops the tools.
+	void Cancel() override;
+
 	// Checks if the server is LeoCAD. Writes to the log each time the interval expires, because LeoCAD doesn't answer while it's busy.
 	lcMcpProbeResult Probe(int Timeout, int LogInterval);
 
@@ -286,6 +318,7 @@ protected:
 	std::vector<std::pair<QByteArray, QByteArray>> MakeHeaders() const;
 	void ForwardMessage(const QByteArray& Message);
 	void HandleReply(const lcMcpHttpClient& Client, const QByteArray& Message);
+	void SendReply(const lcMcpHttpClient& Client, const QByteArray& Reply);
 	void SetSession(const lcMcpHttpResponse& Response);
 	static bool WaitForClient(const lcMcpHttpClient& Client, int Timeout);
 
@@ -293,6 +326,8 @@ protected:
 	QString mUrl;
 	QByteArray mSessionId;
 	QByteArray mProtocolVersion;
+	std::set<lcMcpHttpClient*> mClients;
+	std::set<const lcMcpHttpClient*> mRunningClients; // The ones that the next messages don't wait for.
 };
 
 // Used if the server is busy when this process starts. Rejects messages until it answers, and forwards them from then on.
@@ -305,6 +340,7 @@ public:
 	lcMcpRetryHandler(lcMcpProxyHandler* ProxyHandler, const QString& Error, int ProbeTimeout = 2000, int ProbeInterval = 5000);
 
 	void HandleMessage(const QByteArray& Message) override;
+	void Cancel() override;
 
 	bool IsConnected() const
 	{
@@ -320,14 +356,15 @@ protected:
 	bool mConnected = false;
 };
 
-// Handles the messages from standard input in the order they arrive. The next message waits until the reply to the previous one was written.
+// Handles the messages from standard input in the order they arrive. The next message waits until the reply to the previous one was written, or until the handler
+// says that it's running. Everything that is still running some time after the client closed its end of the pipe is stopped.
 class lcMcpStdio : public QObject
 {
 	Q_OBJECT
 
 public:
 	// The handler is borrowed and must outlive this object.
-	explicit lcMcpStdio(lcMcpMessageHandler* Handler);
+	explicit lcMcpStdio(lcMcpMessageHandler* Handler, int CloseTimeout = 1000);
 	~lcMcpStdio();
 
 	// Requires a call to lcMcpCaptureStdOut() first.
@@ -342,7 +379,12 @@ protected:
 
 	void ScheduleLine();
 	void HandleLine();
+	void Poll();
+	bool IsCloseTimeoutExpired();
+	static QByteArray MakeTooLongReply();
 	void SendReply(const QByteArray& Reply);
+	void SendLaterReply(const QByteArray& Reply);
+	void Close();
 	void WriteFinished(bool Success);
 
 	lcMcpMessageHandler* mHandler;
@@ -350,5 +392,9 @@ protected:
 	std::unique_ptr<lcMcpInputThread> mInputThread;
 	std::unique_ptr<lcMcpOutputThread> mOutputThread;
 	bool mHandlingLine = false;
+	bool mWritingReply = false; // To the last line.
 	bool mClosed = false;
+	int mRunningCount = 0;
+	int mCloseTimeout; // In milliseconds, so that a script can send its messages and then wait for the replies of tools that are fast.
+	QElapsedTimer mCloseTimer; // Invalid if the client is still there, or if nothing is running.
 };

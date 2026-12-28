@@ -9,6 +9,15 @@
 constexpr int LC_MCP_READ_BUFFER_SIZE = 256 * 1024;
 constexpr int LC_MCP_MAX_REJECTED_CONNECTIONS = 16; // Connections over the limit that are still receiving the error.
 
+static bool lcMcpIsInitializeRequest(const QByteArray& Body)
+{
+	// Avoid parsing large messages twice.
+	if (!Body.contains("\"initialize\""))
+		return false;
+
+	return QJsonDocument::fromJson(Body).object().value(QLatin1String("method")).toString() == QLatin1String("initialize");
+}
+
 class lcMcpHttpConnection : public QObject
 {
 public:
@@ -16,12 +25,19 @@ public:
 	~lcMcpHttpConnection();
 
 	void ScheduleRequest();
+	void Poll();
 	void Reject();
 	void Abort();
 
 	bool IsRejected() const
 	{
 		return mRejected;
+	}
+
+	// The event loop deletes it, which can take long if a tool is running.
+	bool IsClosed() const
+	{
+		return mSocket->state() == QAbstractSocket::UnconnectedState;
 	}
 
 protected:
@@ -36,6 +52,8 @@ protected:
 
 	void ReadInput();
 	void HandleRequest();
+	void SendResponse(const lcMcpHttpServer::lcResponse& Response);
+	void SendProgress();
 	void SendError(int Status);
 	void Disconnect();
 	void StartTimeout(lcTimeout Timeout);
@@ -47,7 +65,11 @@ protected:
 	lcTimeout mTimeout = lcTimeout::Start;
 	lcMcpHttpParser mParser;
 	qint64 mStalledBytes = 0;
+	std::unique_ptr<lcMcpCall> mCall; // Null if there is no message without a response.
 	bool mRequestAccepted = false;
+	bool mKeepAlive = false; // After the request that is being handled.
+	bool mChallenge = false; // The request that is being handled is one.
+	bool mProgress = false; // The client wants to know that the request takes longer.
 	bool mClosing = false;
 	bool mRejected = false;
 };
@@ -63,7 +85,15 @@ lcMcpHttpConnection::lcMcpHttpConnection(lcMcpHttpServer* Server, QTcpSocket* So
 
 	connect(mSocket, &QTcpSocket::readyRead, this, [this]() { ReadInput(); });
 	connect(mSocket, &QTcpSocket::bytesWritten, this, [this]() { ScheduleRequest(); });
-	connect(mSocket, &QTcpSocket::disconnected, this, [this]() { mClosing = true; deleteLater(); });
+
+	connect(mSocket, &QTcpSocket::disconnected, this, [this]()
+	{
+		// Nobody waits for the tool anymore.
+		mClosing = true;
+		mCall.reset();
+		deleteLater();
+	});
+
 	connect(&mTimer, &QTimer::timeout, this, [this]() { TimeoutExpired(); });
 
 	StartTimeout(lcTimeout::Start);
@@ -75,6 +105,7 @@ lcMcpHttpConnection::~lcMcpHttpConnection()
 
 	// Closing the socket emits signals that must not reach a partially destroyed connection.
 	mSocket->disconnect(this);
+	mCall.reset();
 }
 
 void lcMcpHttpConnection::Reject()
@@ -86,6 +117,7 @@ void lcMcpHttpConnection::Reject()
 void lcMcpHttpConnection::Abort()
 {
 	mClosing = true;
+	mCall.reset();
 	mSocket->abort();
 	deleteLater();
 }
@@ -138,10 +170,30 @@ void lcMcpHttpConnection::ScheduleRequest()
 	QTimer::singleShot(0, this, [this]() { HandleRequest(); });
 }
 
+void lcMcpHttpConnection::Poll()
+{
+	// These only look at what is there, and send the signals of the socket.
+	if (!mClosing)
+		mSocket->waitForReadyRead(0);
+
+	if (!mClosing)
+	{
+		// The tool that polls belongs to this connection.
+		if (mCall)
+			SendProgress();
+
+		HandleRequest();
+	}
+
+	mSocket->flush();
+}
+
 void lcMcpHttpConnection::HandleRequest()
 {
+	const bool Polling = mServer->mProtocol->IsPolling();
+
 	// Tools can process events. In that case the server schedules the waiting requests when the tool is done.
-	if (mClosing || mServer->mProtocol->IsBusy() || mParser.GetState() != lcMcpHttpParserState::Complete || !mRequestAccepted)
+	if (mClosing || mCall || (mServer->mProtocol->IsBusy() && !Polling) || mParser.GetState() != lcMcpHttpParserState::Complete || !mRequestAccepted)
 		return;
 
 	// Don't let responses pile up if the client doesn't read them, bytesWritten() will continue from here.
@@ -152,14 +204,51 @@ void lcMcpHttpConnection::HandleRequest()
 	mRequestAccepted = false;
 
 	const lcMcpHttpRequest Request = mParser.TakeRequest();
-	const QPointer<lcMcpHttpConnection> Connection(this);
-	const lcMcpHttpServer::lcResponse Response = mServer->HandleRequest(Request);
 
-	// The client can disconnect or the server can stop if the tool processes events.
-	if (!Connection || mClosing)
+	mKeepAlive = Request.KeepAlive;
+	mChallenge = lcMcpIsChallenge(Request);
+	mProgress = Request.GetHeader(LC_MCP_PROGRESS_HEADER).has_value();
+
+	if (const std::optional<lcMcpHttpServer::lcResponse> Response = mServer->HandleRequest(Request))
+	{
+		SendResponse(*Response);
 		return;
+	}
 
-	const bool KeepAlive = Request.KeepAlive && Response.Status < 400;
+	const QByteArray SessionId = Request.GetHeader("mcp-session-id").value_or(QByteArray());
+	const bool Initialize = lcMcpIsInitializeRequest(Request.Body);
+
+	if (Polling)
+	{
+		SendResponse(mServer->MakeResponse(Initialize, mServer->mProtocol->HandlePolledBytes(Request.Body, SessionId)));
+		return;
+	}
+
+	mCall = std::make_unique<lcMcpCall>(mServer->mProtocol, SessionId);
+
+	connect(mCall.get(), &lcMcpCall::Running, this, [this]() { SendProgress(); });
+	connect(mCall.get(), &lcMcpCall::Finished, this, [this, Initialize](const QByteArray& Reply)
+	{
+		// It's the sender of the signal.
+		mCall.release()->deleteLater();
+		SendResponse(mServer->MakeResponse(Initialize, Reply));
+	});
+
+	// The client can disconnect or the server can stop if the tool processes events, so nothing can be used after this.
+	mCall->Start(Request.Body);
+}
+
+void lcMcpHttpConnection::SendProgress()
+{
+	if (mProgress)
+		mSocket->write("HTTP/1.1 102 Processing\r\n\r\n");
+
+	mProgress = false;
+}
+
+void lcMcpHttpConnection::SendResponse(const lcMcpHttpServer::lcResponse& Response)
+{
+	const bool KeepAlive = mKeepAlive && Response.Status < 400;
 
 	mSocket->write(lcMcpMakeHttpResponse(Response.Status, Response.Body, KeepAlive, Response.Headers));
 
@@ -170,7 +259,7 @@ void lcMcpHttpConnection::HandleRequest()
 	}
 
 	// Anyone can send a challenge, so it doesn't keep the connection open.
-	StartTimeout(lcMcpIsChallenge(Request) ? lcTimeout::Start : lcTimeout::Idle);
+	StartTimeout(mChallenge ? lcTimeout::Start : lcTimeout::Idle);
 
 	// Continue with what was received in the meantime.
 	ReadInput();
@@ -262,6 +351,7 @@ lcMcpHttpServer::lcMcpHttpServer(lcMcpProtocol* Protocol, const lcMcpHttpSetting
 		for (lcMcpHttpConnection* Connection : mConnections)
 			Connection->ScheduleRequest();
 	});
+	connect(mProtocol, &lcMcpProtocol::Polled, this, [this]() { Poll(); });
 }
 
 lcMcpHttpServer::~lcMcpHttpServer()
@@ -306,8 +396,9 @@ void lcMcpHttpServer::AcceptConnections()
 {
 	while (QTcpSocket* Socket = mServer->nextPendingConnection())
 	{
-		const auto RejectedCount = std::count_if(mConnections.begin(), mConnections.end(), [](const lcMcpHttpConnection* Connection) { return Connection->IsRejected(); });
-		const bool Reject = static_cast<int>(mConnections.size() - RejectedCount) >= mSettings.MaxConnections;
+		const auto RejectedCount = std::count_if(mConnections.begin(), mConnections.end(), [](const lcMcpHttpConnection* Connection) { return Connection->IsRejected() && !Connection->IsClosed(); });
+		const auto AcceptedCount = std::count_if(mConnections.begin(), mConnections.end(), [](const lcMcpHttpConnection* Connection) { return !Connection->IsRejected() && !Connection->IsClosed(); });
+		const bool Reject = static_cast<int>(AcceptedCount) >= mSettings.MaxConnections;
 
 		// Rejected connections also need some time to receive the response, but not without a limit.
 		if (Reject && RejectedCount >= LC_MCP_MAX_REJECTED_CONNECTIONS)
@@ -324,60 +415,61 @@ void lcMcpHttpServer::AcceptConnections()
 	}
 }
 
-static bool lcMcpIsInitializeRequest(const QByteArray& Body)
+void lcMcpHttpServer::Poll()
 {
-	// Avoid parsing large messages twice.
-	if (!Body.contains("\"initialize\""))
-		return false;
+	mServer->waitForNewConnection(0);
 
-	return QJsonDocument::fromJson(Body).object().value(QLatin1String("method")).toString() == QLatin1String("initialize");
+	// Connections are only deleted by the event loop.
+	for (lcMcpHttpConnection* Connection : std::vector<lcMcpHttpConnection*>(mConnections.begin(), mConnections.end()))
+		Connection->Poll();
 }
 
-lcMcpHttpServer::lcResponse lcMcpHttpServer::HandleRequest(const lcMcpHttpRequest& Request)
+std::optional<lcMcpHttpServer::lcResponse> lcMcpHttpServer::HandleRequest(const lcMcpHttpRequest& Request)
 {
 	const std::optional<QByteArray> SessionId = Request.GetHeader("mcp-session-id");
 
 	RemoveExpiredSessions();
 
 	if (lcMcpIsChallenge(Request))
-		return { 204, QByteArray(), { { LC_MCP_PROOF_HEADER, lcMcpMakeProof(mSettings.Secret, GetPort(), Request.GetHeader(LC_MCP_CHALLENGE_HEADER).value_or(QByteArray())) } } };
+		return lcResponse{ 204, QByteArray(), { { LC_MCP_PROOF_HEADER, lcMcpMakeProof(mSettings.Secret, GetPort(), Request.GetHeader(LC_MCP_CHALLENGE_HEADER).value_or(QByteArray())) } } };
 
 	if (Request.Method == "DELETE")
 	{
 		if (!SessionId)
-			return { 400, QByteArray(), {} };
+			return lcResponse{ 400, QByteArray(), {} };
 
-		return { mSessions.erase(*SessionId) ? 204 : 404, QByteArray(), {} };
+		if (!mSessions.erase(*SessionId))
+			return lcResponse{ 404, QByteArray(), {} };
+
+		mProtocol->CancelCalls(*SessionId);
+
+		return lcResponse{ 204, QByteArray(), {} };
 	}
 
-	const bool Initialize = lcMcpIsInitializeRequest(Request.Body);
+	if (lcMcpIsInitializeRequest(Request.Body))
+		return std::nullopt;
 
-	if (!Initialize)
-	{
-		// Sessions are optional because simple clients don't keep track of them.
-		if (SessionId && !UpdateSession(*SessionId))
-			return { 404, QByteArray(), {} };
+	// Sessions are optional because simple clients don't keep track of them.
+	if (SessionId && !UpdateSession(*SessionId))
+		return lcResponse{ 404, QByteArray(), {} };
 
-		const std::optional<QByteArray> ProtocolVersion = Request.GetHeader("mcp-protocol-version");
+	const std::optional<QByteArray> ProtocolVersion = Request.GetHeader("mcp-protocol-version");
 
-		if (ProtocolVersion && !lcMcpProtocol::IsSupportedProtocolVersion(QString::fromLatin1(*ProtocolVersion)))
-			return { 400, QByteArray(), {} };
-	}
+	if (ProtocolVersion && !lcMcpProtocol::IsSupportedProtocolVersion(QString::fromLatin1(*ProtocolVersion)))
+		return lcResponse{ 400, QByteArray(), {} };
 
-	const QPointer<lcMcpHttpServer> Server(this);
+	return std::nullopt;
+}
 
-	const QByteArray Body = mProtocol->HandleBytes(Request.Body);
-
-	if (!Server)
-		return { 503, QByteArray(), {} };
-
-	if (Body.isEmpty())
+lcMcpHttpServer::lcResponse lcMcpHttpServer::MakeResponse(bool Initialize, const QByteArray& Reply)
+{
+	if (Reply.isEmpty())
 		return { 202, QByteArray(), {} };
 
-	if (Initialize && QJsonDocument::fromJson(Body).object().contains(QLatin1String("result")))
-		return { 200, Body, { { "Mcp-Session-Id", CreateSession() } } };
+	if (Initialize && QJsonDocument::fromJson(Reply).object().contains(QLatin1String("result")))
+		return { 200, Reply, { { "Mcp-Session-Id", CreateSession() } } };
 
-	return { 200, Body, {} };
+	return { 200, Reply, {} };
 }
 
 QByteArray lcMcpHttpServer::CreateSession()

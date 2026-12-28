@@ -100,6 +100,12 @@ public:
 	// Must be called when the server closes the connection, which can be the end of the body.
 	lcMcpHttpParserState Finish();
 
+	// Returns true if the server sent the status 102 before the response.
+	bool IsProcessing() const
+	{
+		return mProcessing;
+	}
+
 	// The body is empty until the state is Complete.
 	const lcMcpHttpResponse& GetResponse() const
 	{
@@ -112,12 +118,16 @@ protected:
 	lcMcpHttpParserState mState = lcMcpHttpParserState::Headers;
 	QByteArray mBuffer;
 	int mBodySize = -1; // Up to the end of the connection if it's negative.
+	bool mProcessing = false;
 	lcMcpHttpResponse mResponse;
 };
 
 // Headers of the request that asks the server to prove that it's the instance of LeoCAD that wrote the runtime file, and of its answer.
 constexpr char LC_MCP_CHALLENGE_HEADER[] = "leocad-challenge";
 constexpr char LC_MCP_PROOF_HEADER[] = "leocad-proof";
+
+// Header of the requests that want the status 102 if the reply takes longer, so that the client can send others in the meantime. Its value isn't used.
+constexpr char LC_MCP_PROGRESS_HEADER[] = "leocad-progress";
 
 // Returns true for that request. It's accepted without a token, because the client must not send one before it knows the server.
 bool lcMcpIsChallenge(const lcMcpHttpRequest& Request);

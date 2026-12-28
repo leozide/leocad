@@ -7121,8 +7121,7 @@ void lcModel::ShowPartSetsDialog()
 		return;
 	}
 
-	lcPartSetsDialog Dialog(gMainWindow, Piece->mPieceData.Get());
-	Dialog.exec();
+	lcPartSetsDialog::Open(gMainWindow, Piece->mPieceData.Get());
 }
 
 void lcModel::ShowMirrorResult(const lcMirrorResult& Result)

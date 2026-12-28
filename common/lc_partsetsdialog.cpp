@@ -3,6 +3,7 @@
 #include "ui_lc_partsetsdialog.h"
 #include "lc_application.h"
 #include "lc_library.h"
+#include "lc_mcpcommands.h"
 #include "lc_piecedata.h"
 #include "lc_qutils.h"
 
@@ -37,6 +38,16 @@ lcPartSetsDialog::lcPartSetsDialog(QWidget* Parent, const lcPieceData* PieceData
 lcPartSetsDialog::~lcPartSetsDialog()
 {
 	delete ui;
+}
+
+void lcPartSetsDialog::Open(QWidget* Parent, const lcPieceData* PieceData)
+{
+	lcPartSetsDialog* const Dialog = new lcPartSetsDialog(Parent, PieceData);
+
+	Dialog->setAttribute(Qt::WA_DeleteOnClose);
+	Dialog->setWindowModality(Qt::ApplicationModal);
+	lcMcpSetIndependentDialog(Dialog);
+	Dialog->show();
 }
 
 void lcPartSetsDialog::Copy() const

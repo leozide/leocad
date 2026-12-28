@@ -53,6 +53,11 @@ void lcMcpCommands::AddState(QString& Text, QJsonObject& Data)
 
 		Text += QLatin1String("Can't be changed at the moment: ") + BusyState->Message + QLatin1Char('\n');
 	}
+	else if (const std::optional<lcMcpBusyState> DialogState = GetDialogState())
+	{
+		State.insert(QLatin1String("dialog"), DialogState->Dialog);
+		Text += QString::fromLatin1("The window '%1' is open in LeoCAD. The project can be changed, but the user can't use the main window, also not to undo something, before it's closed.\n").arg(DialogState->Dialog);
+	}
 
 	Data.insert(QLatin1String("state"), State);
 }

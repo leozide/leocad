@@ -3,6 +3,7 @@
 #include "lc_studioimport.h"
 #include "lc_bricklinkdialog.h"
 #include <QPrintPreviewDialog>
+#include "lc_mcpcommands.h"
 #include "lc_partselectionwidget.h"
 #include "lc_problemchecker.h"
 #include "lc_problemswidget.h"
@@ -1573,12 +1574,14 @@ void lcMainWindow::PrintInstructions(QPrinter* Printer, int MaxDpi, bool Preview
 void lcMainWindow::ShowUpdatesDialog()
 {
 	lcUpdateDialog Dialog(this, false);
+	lcMcpSetIndependentDialog(&Dialog);
 	Dialog.exec();
 }
 
 void lcMainWindow::ShowAboutDialog()
 {
 	lcAboutDialog Dialog(this);
+	lcMcpSetIndependentDialog(&Dialog);
 	Dialog.exec();
 }
 

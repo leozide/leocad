@@ -1641,10 +1641,7 @@ void lcPartSelectionWidget::OpenSubmodel()
 void lcPartSelectionWidget::ShowPartSetsDialog()
 {
 	if (const lcPieceData* const PieceData = mPartsWidget->GetContextInfo())
-	{
-		lcPartSetsDialog Dialog(this, PieceData);
-		Dialog.exec();
-	}
+		lcPartSetsDialog::Open(this, PieceData);
 }
 
 void lcPartSelectionWidget::UpdateInUseCategory()

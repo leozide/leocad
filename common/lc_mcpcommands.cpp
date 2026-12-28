@@ -574,6 +574,35 @@ static bool lcMcpIsMouseGrabbed()
 	return std::any_of(Widgets.begin(), Widgets.end(), [](const QWidget* Widget) { return Widget->findChild<QDrag*>() != nullptr; });
 }
 
+static constexpr char gMcpIndependentDialog[] = "lcMcpIndependentDialog";
+
+void lcMcpSetIndependentDialog(QDialog* Dialog)
+{
+	Dialog->setProperty(gMcpIndependentDialog, true);
+}
+
+bool lcMcpCommands::AreDialogsIndependent()
+{
+	// A dialog of the system without a widget can belong to anything.
+	if (!QApplication::activeModalWidget())
+		return false;
+
+	const auto IsIndependent = [](const QWidget* Dialog)
+	{
+		const QWidget* Outermost = Dialog;
+
+		for (const QWidget* Parent = Dialog->parentWidget(); Parent; Parent = Parent->parentWidget())
+			if (Parent->isWindow() && Parent->isModal())
+				Outermost = Parent;
+
+		return Outermost->property(gMcpIndependentDialog).toBool();
+	};
+
+	const QWidgetList Widgets = QApplication::topLevelWidgets();
+
+	return std::all_of(Widgets.begin(), Widgets.end(), [&IsIndependent](const QWidget* Widget) { return !Widget->isVisible() || !Widget->isModal() || IsIndependent(Widget); });
+}
+
 std::optional<lcMcpBusyState> lcMcpCommands::GetDialogState()
 {
 	// Some systems have dialogs of their own, which can be a window without a widget.
@@ -618,7 +647,7 @@ std::optional<lcMcpBusyState> lcMcpCommands::GetDialogState()
 
 std::optional<lcMcpBusyState> lcMcpCommands::GetBusyState()
 {
-	if (const std::optional<lcMcpBusyState> State = GetDialogState())
+	if (const std::optional<lcMcpBusyState> State = GetDialogState(); State && !AreDialogsIndependent())
 		return State;
 
 	const Project* CurrentProject = lcGetActiveProject();

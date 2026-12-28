@@ -1221,6 +1221,8 @@ void lcApplication::ShowPreferencesDialog()
 	Options.MouseShortcutsDefault = false;
 
 	lcPreferencesDialog Dialog(gMainWindow, &Options);
+	lcMcpSetIndependentDialog(&Dialog);
+
 	if (Dialog.exec() != QDialog::Accepted)
 		return;
 

@@ -68,10 +68,14 @@ struct lcMcpCommand
 	}
 };
 
+// Lets the tools change the project while a modal dialog is open, also while it shows another one. The dialog must not keep pointers into the project while its
+// event loop runs, and has to look at the project again before it uses the result.
+void lcMcpSetIndependentDialog(QDialog* Dialog);
+
 // Tools that work on the active project. Must be used from the GUI thread; handlers never show dialogs and never process events.
 // The event loop of a dialog or a menu also delivers calls, so the tools that only read can run in the middle of another function that waits for the user.
-// They have to leave everything as it was. The other tools require a main window, and fail while a modal dialog is open or while the user is in the middle
-// of a change.
+// They have to leave everything as it was. The other tools require a main window, and fail while the user is in the middle of a change or while a modal dialog
+// is open that isn't independent of the project.
 class lcMcpCommands : public lcMcpToolProvider
 {
 public:
@@ -99,8 +103,11 @@ protected:
 	// Returns the reason why the project can't be changed at the moment, or nothing.
 	static std::optional<lcMcpBusyState> GetBusyState();
 
-	// The same for a modal dialog, which is the only thing that matters without a window.
+	// The same for a modal dialog, which is the only thing that matters without a window. Also returns the ones that the tools can ignore.
 	static std::optional<lcMcpBusyState> GetDialogState();
+
+	// Returns true if all modal dialogs that are open are independent of the project, or were opened by one that is.
+	static bool AreDialogsIndependent();
 
 	// Ends the edits of properties that the user started without changing something yet. Must be called after the check, which only lets these pass.
 	static void EndUnchangedEdits();

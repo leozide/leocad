@@ -5,6 +5,7 @@
 #include "lc_commands.h"
 #include "lc_doublespinbox.h"
 #include "minifig.h"
+#include "lc_piecedata.h"
 #include "lc_propertieswidget.h"
 #include <QNetworkProxy>
 #include <QtTest/QtTest>
@@ -46,12 +47,12 @@ struct lcMcpBusyScope
 
 struct lcMcpBusyWindow : public lcMcpBusyScope, public lcRenderTestWindow
 {
-	bool OpenWindow()
+	bool OpenWindow(const char* LDraw = gMcpBusyModel)
 	{
 		if (lcMcpBusyHasPictures())
 			Scope = std::make_unique<lcRenderTestScope>();
 
-		if (Scope ? !Scope->Valid || !Open(gMcpBusyModel) : !Load(gMcpBusyModel))
+		if (Scope ? !Scope->Valid || !Open(LDraw) : !Load(LDraw))
 			return false;
 
 		// It was loaded before it became the project of the application.
@@ -647,15 +648,17 @@ void lcMcpBusyTests::McpPropertyFieldFocus()
 	QCOMPARE(GetX(), 80.0f);
 }
 
-void lcMcpBusyTests::McpDialogs_data()
+static void lcMcpBusyAddDialogs(bool OnlyIndependent)
 {
 	QTest::addColumn<int>("Command");
 	QTest::addColumn<QString>("Title");
 	QTest::addColumn<bool>("NeedsPictures");
+	QTest::addColumn<bool>("Independent");
 
-	const auto Add = [](const char* Name, lcCommandId Command, const char* Title, bool NeedsPictures = false)
+	const auto Add = [OnlyIndependent](const char* Name, lcCommandId Command, const char* Title, bool NeedsPictures = false, bool Independent = false)
 	{
-		QTest::newRow(Name) << static_cast<int>(Command) << QString(Title) << NeedsPictures;
+		if (Independent || !OnlyIndependent)
+			QTest::newRow(Name) << static_cast<int>(Command) << QString(Title) << NeedsPictures << Independent;
 	};
 
 	Add("unsaved changes", LC_FILE_NEW, "Save Model");
@@ -679,28 +682,35 @@ void lcMcpBusyTests::McpDialogs_data()
 	Add("print", LC_FILE_PRINT, "Print", true);
 	Add("print preview", LC_FILE_PRINT_PREVIEW, "Print Preview", true);
 	Add("select by name", LC_EDIT_SELECT_BY_NAME, "Select");
-	Add("preferences", LC_VIEW_PREFERENCES, "Preferences", true);
+	Add("preferences", LC_VIEW_PREFERENCES, "Preferences", true, true);
 	Add("minifig", LC_PIECE_MINIFIG_WIZARD, "Minifig", true);
 	Add("array", LC_PIECE_ARRAY, "Array");
+	Add("decorate", LC_PIECE_DECORATE, "Decorate Part", true);
 	Add("mirror", LC_PIECE_MIRROR, "Mirror");
 	Add("suggest steps", LC_PIECE_SUGGEST_STEPS, "Suggest Steps");
-	Add("find sets", LC_PIECE_FIND_SETS, "Sets");
+	Add("find sets", LC_PIECE_FIND_SETS, "Sets", false, true);
 	Add("move to model", LC_PIECE_MOVE_SELECTION_TO_MODEL, "New Submodel");
 	Add("group", LC_PIECE_GROUP, "Group");
 	Add("edit groups", LC_PIECE_GROUP_EDIT, "Edit Groups");
 	Add("new submodel", LC_MODEL_NEW, "New Submodel");
 	Add("model properties", LC_MODEL_PROPERTIES, "main.ldr Properties");
 	Add("submodels", LC_MODEL_LIST, "Submodels");
-	Add("updates", LC_HELP_UPDATES, "Updates");
-	Add("about", LC_HELP_ABOUT, "About", true);
+	Add("updates", LC_HELP_UPDATES, "Updates", false, true);
+	Add("about", LC_HELP_ABOUT, "About", true, true);
 }
 
-// Tools that only read work while a dialog is open, the others name it.
+void lcMcpBusyTests::McpDialogs_data()
+{
+	lcMcpBusyAddDialogs(false);
+}
+
+// Tools that only read work while a dialog is open. The others work too if it is independent of the project, or name it.
 void lcMcpBusyTests::McpDialogs()
 {
 	QFETCH(int, Command);
 	QFETCH(QString, Title);
 	QFETCH(bool, NeedsPictures);
+	QFETCH(bool, Independent);
 
 	if (NeedsPictures && !lcMcpBusyHasPictures())
 		QSKIP("Set LEOCAD_TEST_NATIVE_INTERFACE=1 with a native display to test this dialog.");
@@ -733,12 +743,29 @@ void lcMcpBusyTests::McpDialogs()
 		Errors = lcMcpBusyRead(Test);
 		Change = lcMcpBusyAdd(Test);
 		Save = Test.Call("save_project");
-		Suggest = Test.Call("suggest_steps", { { "apply", true } });
+		Suggest = Test.Call("suggest_steps", { { "model", "sub.ldr" }, { "apply", true } });
 		State = lcMcpBusyGetState(Test);
 		During = Test.GetLDraw();
 	}));
 
 	QVERIFY2(Errors.isEmpty(), qPrintable(Errors.join(QChar(10))));
+	QVERIFY2(State["dialog"].toString().contains(Title), qPrintable(State["dialog"].toString()));
+
+	if (Independent)
+	{
+		MCP_VERIFY(Change);
+		MCP_VERIFY(Save);
+		MCP_VERIFY(Suggest);
+		QCOMPARE(State["accepts_changes"], QJsonValue(true));
+		QVERIFY(!State.contains("reason"));
+		QVERIFY(During != Before);
+		QCOMPARE(Test.GetLDraw(), During);
+		QVERIFY(!Test.Call("get_project").Text.contains("the user can't use the main window"));
+
+		MCP_VERIFY(lcMcpBusyAdd(Test));
+		return;
+	}
+
 	QVERIFY2(!Change.Ok && !Save.Ok, "The tools changed something while the dialog was open");
 	QVERIFY2(Change.Text.contains(Title), qPrintable(Change.Text));
 	QVERIFY2(Change.Text.startsWith("This tool can't be used while") && Change.Text.contains("Ask the user to"), qPrintable(Change.Text));
@@ -747,12 +774,180 @@ void lcMcpBusyTests::McpDialogs()
 	QCOMPARE(State["accepts_changes"], QJsonValue(false));
 	QCOMPARE(State["reason"], QJsonValue("dialog"));
 	QCOMPARE(State["message"], QJsonValue(Change.Text));
-	QVERIFY2(State["dialog"].toString().contains(Title), qPrintable(State["dialog"].toString()));
 	QCOMPARE(During, Before);
 	QCOMPARE(Test.GetLDraw(), Before);
 
 	MCP_VERIFY(lcMcpBusyAdd(Test));
 	QCOMPARE(lcMcpBusyGetState(Test)["accepts_changes"], QJsonValue(true));
+}
+
+void lcMcpBusyTests::McpReplaceProjectInDialog_data()
+{
+	lcMcpBusyAddDialogs(true);
+}
+
+// The project, its models and the views can all be replaced while an independent dialog is open.
+void lcMcpBusyTests::McpReplaceProjectInDialog()
+{
+	QFETCH(int, Command);
+	QFETCH(bool, NeedsPictures);
+
+	if (NeedsPictures && !lcMcpBusyHasPictures())
+		QSKIP("Set LEOCAD_TEST_NATIVE_INTERFACE=1 with a native display to test this dialog.");
+
+	const QNetworkProxy Proxy = QNetworkProxy::applicationProxy();
+	QNetworkProxy::setApplicationProxy(QNetworkProxy(QNetworkProxy::HttpProxy, "127.0.0.1", 9));
+	const auto Restore = qScopeGuard([&Proxy]() { QNetworkProxy::setApplicationProxy(Proxy); });
+
+	lcMcpBusyWindow Test;
+	QVERIFY(Test.OpenWindow());
+	MCP_VERIFY(Test.Call("select", { { "pieces", QJsonArray{ Test.GetIds()[0] } } }));
+
+	QStringList Errors;
+	QString During;
+
+	const auto Call = [&](const char* Name, const QJsonObject& Arguments)
+	{
+		if (const lcMcpToolResult Result = Test.Call(Name, Arguments); !Result.Ok)
+			Errors.append(QString("%1: %2").arg(Name, Result.Text));
+
+		// Whatever was deleted later, and the pictures.
+		QTest::qWait(20);
+	};
+
+	QVERIFY(lcMcpBusyRunDialog([&]() { Test.Window->HandleCommand(static_cast<lcCommandId>(Command)); }, [&](QWidget*)
+	{
+		Call("put_model", { { "name", "sub.ldr" }, { "replace", true }, { "ldraw", "1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat" } });
+		Call("new_project", { { "discard_changes", true } });
+		Call("edit_model", { { "ops", lcMcpBusyAddOps() } });
+		Call("undo", {});
+		Call("redo", {});
+		Call("add_model", { { "name", "other.ldr" } });
+		During = Test.GetLDraw();
+	}));
+
+	QVERIFY2(Errors.isEmpty(), qPrintable(Errors.join(QChar(10))));
+	QCOMPARE(Test.GetLDraw(), During);
+	MCP_VERIFY(lcMcpBusyAdd(Test));
+}
+
+// Dialogs of an independent dialog don't count, others do.
+void lcMcpBusyTests::McpIndependentDialogs()
+{
+	lcMcpBusyWindow Test;
+	QVERIFY(Test.OpenWindow());
+
+	QDialog Outer(Test.Window.get());
+	Outer.setWindowTitle("Outer");
+	Outer.setModal(true);
+	Outer.show();
+	QVERIFY(!lcMcpBusyAdd(Test).Ok);
+	lcMcpSetIndependentDialog(&Outer);
+	MCP_VERIFY(lcMcpBusyAdd(Test));
+
+	{
+		QWidget* const Child = new QWidget(&Outer);
+		QMessageBox Inner(Child);
+		Inner.setText("Inner");
+		Inner.setModal(true);
+		Inner.show();
+		MCP_VERIFY(lcMcpBusyAdd(Test));
+		QCOMPARE(lcMcpBusyGetState(Test)["dialog"], QJsonValue("Inner"));
+	}
+
+	{
+		QMessageBox Other;
+		Other.setText("Other");
+		Other.setModal(true);
+		Other.show();
+		MCP_ERROR(lcMcpBusyAdd(Test), "Other");
+	}
+
+	{
+		// An independent dialog doesn't help if the one that opened it isn't.
+		QDialog Dependent;
+		Dependent.setWindowTitle("Dependent");
+		Dependent.setModal(true);
+		Dependent.show();
+
+		QDialog Inner(&Dependent);
+		Inner.setWindowTitle("Inner");
+		Inner.setModal(true);
+		lcMcpSetIndependentDialog(&Inner);
+		Inner.show();
+		QVERIFY(!lcMcpBusyAdd(Test).Ok);
+	}
+
+	MCP_VERIFY(lcMcpBusyAdd(Test));
+}
+
+// The menu of a view opens the dialog, and a tool deletes the view.
+void lcMcpBusyTests::McpFindSetsFromMenu()
+{
+	LC_TEST_NEEDS_PICTURES();
+
+	lcMcpBusyWindow Test;
+	QVERIFY(Test.OpenWindow());
+	MCP_VERIFY(Test.Call("select", { { "pieces", QJsonArray{ Test.GetIds()[0] } } }));
+
+	QPointer<lcViewWidget> Widget = Test.Window->GetActiveView()->GetWidget();
+	bool Triggered = false;
+	QTimer Timer;
+
+	connect(&Timer, &QTimer::timeout, &Timer, [&]()
+	{
+		if (QMenu* const Menu = qobject_cast<QMenu*>(QApplication::activePopupWidget()); Menu && !Triggered)
+		{
+			Triggered = true;
+			QTest::mouseClick(Menu, Qt::LeftButton, Qt::NoModifier, Menu->actionGeometry(Test.Window->mActions[LC_PIECE_FIND_SETS]).center());
+		}
+	});
+	Timer.start(10);
+
+	lcMcpToolResult Result;
+
+	QVERIFY(lcMcpBusyRunDialog([&]() { QTest::mouseClick(Widget.data(), Qt::RightButton); }, [&](QWidget*)
+	{
+		Result = Test.Call("new_project", { { "discard_changes", true } });
+		QTest::qWait(50);
+	}));
+
+	QVERIFY(Triggered);
+	MCP_VERIFY(Result);
+	QVERIFY(!Widget);
+	MCP_VERIFY(lcMcpBusyAdd(Test));
+}
+
+// The settings are applied to the window and the views of the new project.
+void lcMcpBusyTests::McpAcceptPreferences()
+{
+	LC_TEST_NEEDS_PICTURES();
+
+	lcMcpBusyWindow Test;
+	QVERIFY(Test.OpenWindow());
+
+	const bool Before = lcGetPreferences().mDrawAxes;
+	bool Checked = false;
+	lcMcpToolResult Result;
+
+	for (int Pass = 0; Pass < 2; Pass++)
+	{
+		QVERIFY(lcMcpBusyRunDialog([&]() { Test.Window->HandleCommand(LC_VIEW_PREFERENCES); }, [&](QWidget* Dialog)
+		{
+			QCheckBox* const AxisIcon = Dialog->findChild<QCheckBox*>("AxisIconCheckBox");
+			AxisIcon->setChecked(!AxisIcon->isChecked());
+			Result = Test.Call("new_project", { { "discard_changes", true } });
+			QTest::qWait(20);
+			Checked = true;
+			static_cast<QDialog*>(Dialog)->accept();
+		}));
+
+		QVERIFY(Checked);
+		MCP_VERIFY(Result);
+		QCOMPARE(lcGetPreferences().mDrawAxes, Pass ? Before : !Before);
+		MCP_VERIFY(lcMcpBusyAdd(Test));
+		MCP_VERIFY(Test.Call("get_snapshot", { { "width", 64 }, { "height", 64 } }));
+	}
 }
 
 void lcMcpBusyTests::McpNestedDialogs()

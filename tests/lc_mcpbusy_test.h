@@ -20,6 +20,11 @@ private slots:
 	void McpPropertyFieldFocus();
 	void McpDialogs_data();
 	void McpDialogs();
+	void McpReplaceProjectInDialog_data();
+	void McpReplaceProjectInDialog();
+	void McpIndependentDialogs();
+	void McpFindSetsFromMenu();
+	void McpAcceptPreferences();
 	void McpNestedDialogs();
 	void McpDialogMessages();
 	void McpMenuState();

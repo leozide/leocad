@@ -1732,3 +1732,48 @@ void lcDecorateTests::PartsListInlineParts()
 	Custom.sort();
 	QCOMPARE(Custom, (QStringList{ "both.dat 4 x1", "drawn.ldr 4 x1", "mixed.ldr 4 x1", "print.dat 1 x1", "print.dat 2 x1", "print.dat 4 x1" }));
 }
+
+// The names in a file can have any characters. They must not become other columns, formulas or HTML.
+void lcDecorateTests::PartsListNames()
+{
+	const QByteArray Matrix = " 0 0 0 1 0 0 0 1 0 0 0 1 ";
+	const QByteArray Quad = "4 16 0 0 0 1 0 0 1 1 0 0 1 0\n";
+	QByteArray LDraw = "0 FILE main.ldr\n1 4" + Matrix + "a,b.dat\n1 4" + Matrix + "=c.dat\n1 4" + Matrix + "say \"d\".dat\n1 4" + Matrix + "e.dat\n1 4" + Matrix + "f.dat\n1 4" + Matrix + "g.dat\n";
+
+	for (const char* Part : { "a,b.dat\n0 Comma, and more\n", "=c.dat\n0 Formula\n", "say \"d\".dat\n0 Say \"d\"\n", "e.dat\n0 =HYPERLINK(\"http://localhost\")\n", "f.dat\n0 @SUM(1)\n", "g.dat\n0 <img src=\"x.png\"><b>Bold</b>\n" })
+		LDraw += QByteArray("0 FILE ") + Part + Quad;
+
+	lcMcpTestWindow Window;
+	QVERIFY(Window.Load(LDraw));
+
+	const QString CsvName = Window.FilePath("parts.csv");
+	QVERIFY(gApplication->mProject->ExportCSV(CsvName));
+
+	QFile CsvFile(CsvName);
+	QVERIFY(CsvFile.open(QIODevice::ReadOnly | QIODevice::Text));
+
+	QStringList Lines = QString::fromUtf8(CsvFile.readAll()).split('\n');
+	Lines.sort();
+
+	QCOMPARE(Lines, (QStringList{ "", "\"'=HYPERLINK(\"\"http://localhost\"\") (custom part)\",\"Red\",1,e.dat,4", "\"'@SUM(1) (custom part)\",\"Red\",1,f.dat,4",
+		"\"<img src=\"\"x.png\"\"><b>Bold</b> (custom part)\",\"Red\",1,g.dat,4", "\"Comma and more (custom part)\",\"Red\",1,\"a,b.dat\",4", "\"Formula (custom part)\",\"Red\",1,\"'=c.dat\",4",
+		"\"Say \"\"d\"\" (custom part)\",\"Red\",1,\"say \"\"d\"\".dat\",4", "Part Name,Color,Quantity,Part ID,Color Code" }));
+
+	lcPropertiesDialogOptions Options;
+	Options.Properties = gApplication->mProject->GetMainModel()->GetProperties();
+	Options.BoundingBox = lcBoundingBox{ lcVector3(0.0f, 0.0f, 0.0f), lcVector3(1.0f, 1.0f, 1.0f) };
+	gApplication->mProject->GetMainModel()->GetPartsList(gDefaultColor, true, false, Options.PartsList);
+
+	lcPropertiesDialog Dialog(nullptr, &Options);
+	const QTableWidget* const Table = Dialog.findChild<QTableWidget*>("PartsTable");
+	QStringList Texts, ToolTips;
+
+	for (int Row = 0; Row < Table->rowCount(); Row++)
+	{
+		Texts += Table->item(Row, 0)->text();
+		ToolTips += Qt::mightBeRichText(Table->item(Row, 0)->toolTip()) ? QTextDocumentFragment::fromHtml(Table->item(Row, 0)->toolTip()).toPlainText() : Table->item(Row, 0)->toolTip();
+	}
+
+	QVERIFY(Texts.contains("<img src=\"x.png\"><b>Bold</b> (custom part)"));
+	QCOMPARE(ToolTips, Texts);
+}

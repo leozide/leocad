@@ -1,5 +1,6 @@
 #include "lc_global.h"
 #include "lc_partselectionwidget.h"
+#include "lc_qutils.h"
 #include "lc_partsetsdialog.h"
 #include "lc_partpalettedialog.h"
 #include "lc_profile.h"
@@ -425,12 +426,12 @@ QVariant lcPartSelectionListModel::data(const QModelIndex& Index, int Role) cons
 				const QString Error = lcGetPiecesLibrary()->GetPieceDataLoadError(PieceData);
 
 				if (!Error.isEmpty())
-					return QVariant(Error);
+					return QVariant(lcGetPlainToolTip(Error));
 
 				if (PieceData->GetAssetState() == lcAssetState::Failed)
-					return QVariant(tr("Could not load piece '%1'.").arg(QString::fromLatin1(PieceData->mFileName)));
+					return QVariant(lcGetPlainToolTip(tr("Could not load piece '%1'.").arg(QString::fromLatin1(PieceData->mFileName))));
 
-				return QVariant(QString("'%1' ('%2')").arg(QString::fromLatin1(PieceData->m_strDescription), QString::fromLatin1(PieceData->mFileName)));
+				return QVariant(lcGetPlainToolTip(QString("'%1' ('%2')").arg(QString::fromLatin1(PieceData->m_strDescription), QString::fromLatin1(PieceData->mFileName))));
 			}
 			break;
 

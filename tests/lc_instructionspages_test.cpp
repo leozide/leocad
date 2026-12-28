@@ -600,6 +600,51 @@ void lcInstructionsPagesTests::HtmlExportOrder()
 	QCOMPARE(IndexNames, Names);
 }
 
+// Names and descriptions are text in all pages.
+void lcInstructionsPagesTests::HtmlExportNames()
+{
+	LC_TEST_NEEDS_PICTURES();
+
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load("0 FILE main.ldr\n0 <script>alert(1)</script>\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 <script>&\"x.ldr\n0 STEP\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 print.dat\n"
+		"0 FILE <script>&\"x.ldr\n0 <script>alert(2)</script>\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n0 STEP\n1 4 0 -24 0 1 0 0 0 1 0 0 0 1 3001.dat\n"
+		"0 FILE print.dat\n0 <script>alert(3)</script>\n4 16 0 0 0 1 0 0 1 1 0 0 1 0\n"));
+
+#ifndef Q_OS_WIN
+	QVERIFY(gApplication->mProject->Save(Test.FilePath("<script>&\"y.mpd")));
+#endif
+
+	for (bool SinglePage : { true, false })
+	{
+		QTemporaryDir Folder;
+		lcHTMLExportOptions Options(gApplication->mProject);
+
+		Options.PathName = Folder.path();
+		Options.TransparentImages = false;
+		Options.SubModels = false;
+		Options.CurrentOnly = false;
+		Options.SinglePage = SinglePage;
+		Options.IndexPage = true;
+		Options.StepImagesWidth = Options.StepImagesHeight = 32;
+		Options.PartsListStep = Options.PartsListEnd = true;
+		QVERIFY(gApplication->mProject->ExportHTML(Options));
+
+		const QStringList Pages = QDir(Folder.path()).entryList({ "*.html" });
+		QVERIFY(!Pages.isEmpty());
+		int EscapedCount = 0;
+
+		for (const QString& Page : Pages)
+		{
+			const QString Html = QString::fromUtf8(lcReadPagesFile(Folder.filePath(Page)));
+
+			QVERIFY2(!Html.contains("<script", Qt::CaseInsensitive), qPrintable(Page + ": " + Html));
+			EscapedCount += Html.count("&lt;script&gt;&amp;&quot;x.ldr");
+		}
+
+		QVERIFY(EscapedCount > 0);
+	}
+}
+
 void lcInstructionsPagesTests::PagesExportCanceled()
 {
 	LC_TEST_NEEDS_PICTURES();

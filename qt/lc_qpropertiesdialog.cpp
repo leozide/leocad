@@ -42,7 +42,7 @@ void lcPartsTableWidget::FreezePartColumn()
 	setTextElideMode(Qt::ElideRight);
 	for (int Row = 0; Row < rowCount(); Row++)
 		if (QTableWidgetItem* Item = item(Row, 0))
-			Item->setToolTip(Item->text());
+			Item->setToolTip(lcGetPlainToolTip(Item->text()));
 
 	// Both views share the data and selection, so sorting and row highlights stay in sync.
 	mFrozenColumn = new lcFrozenPartsView(this);

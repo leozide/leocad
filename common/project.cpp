@@ -4107,6 +4107,15 @@ lcResult<void> Project::ExportCOLLADA(const QString& FileName)
 	return lcResult<void>();
 }
 
+// Spreadsheets run text that starts with these characters as a formula, and the names in a project can come from anyone. The apostrophe marks it as text.
+static QString lcGetCsvText(QString Text)
+{
+	if (!Text.isEmpty() && QString::fromLatin1("=+-@\t\r").contains(Text[0]))
+		Text.prepend(QLatin1Char('\''));
+
+	return Text.replace(QLatin1Char('"'), QLatin1String("\"\""));
+}
+
 lcResult<void> Project::ExportCSV(const QString& FileName)
 {
 	lcPartsList PartsList;
@@ -4135,9 +4144,16 @@ lcResult<void> Project::ExportCSV(const QString& FileName)
 		for (const auto& ColorIt : PartIt.second)
 		{
 			QString Description = PieceData->GetPartsListDescription();
-			Description.remove(QLatin1Char(',')).replace(QLatin1Char('"'), QLatin1String("\"\""));
+			Description.remove(QLatin1Char(','));
 
-			CSVFile.write(QString::fromLatin1("\"%1\",\"%2\",%3,%4,%5\n").arg(Description, QString::fromLatin1(gColorList[ColorIt.first].Name), QString::number(ColorIt.second), QString::fromLatin1(PieceData->mFileName), QString::number(gColorList[ColorIt.first].Code)).toUtf8());
+			// Names of parts in the library never need quotes, and were always written without them.
+			const QString PartName = QString::fromLatin1(PieceData->mFileName);
+			QString PartId = lcGetCsvText(PartName);
+
+			if (PartId != PartName || PartName.contains(QRegularExpression(QLatin1String("[,;\\s]"))))
+				PartId = QLatin1Char('"') + PartId + QLatin1Char('"');
+
+			CSVFile.write(QString::fromLatin1("\"%1\",\"%2\",%3,%4,%5\n").arg(lcGetCsvText(Description), lcGetCsvText(QString::fromLatin1(gColorList[ColorIt.first].Name)), QString::number(ColorIt.second), PartId, QString::number(gColorList[ColorIt.first].Code)).toUtf8());
 		}
 	}
 

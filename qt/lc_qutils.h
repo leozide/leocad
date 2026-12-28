@@ -28,6 +28,9 @@ QString lcGetAsciiJson(const QJsonObject& Object);
 // Returns the parameters of a command line that a Windows program splits into the same arguments. QProcess does this by itself.
 QString lcGetWindowsCommandLine(const QStringList& Arguments);
 
+// Tooltips show text as HTML if it looks like that, but names in a project can have any characters.
+QString lcGetPlainToolTip(const QString& Text);
+
 // Windows starts these files with a shell that reads the arguments in another way, so they must not get any that come from a project.
 // It's also true for the other files that can be in a file, because their names don't tell how Windows starts them.
 bool lcIsBatchFile(const QString& FileName);

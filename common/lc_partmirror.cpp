@@ -112,6 +112,20 @@ lcPartMirror lcPartMirrorCache::FindMirror(lcPieceData* PieceData)
 	if (PartShape.Points.empty())
 		return Mirror;
 
+	// The picture is never the same in a mirror, and the project has no part with the one for the other side.
+	if (lcPieceData* const BasePart = const_cast<lcPieceData*>(PieceData->GetBasePart()))
+	{
+		if (Match >= lcPartMirrorSymmetricMatch || (Match >= lcPartMirrorNearMatch && !GetCachedMirror(BasePart).Twin))
+		{
+			Mirror.Type = lcPartMirrorType::PrintDiffers;
+			KeepPrintPlaces(PartShape, PartShape, Mirror.Symmetries);
+		}
+		else
+			Mirror.Symmetries = FindSymmetries(PartShape, PartShape, true, Match);
+
+		return Mirror;
+	}
+
 	if (Match >= lcPartMirrorSymmetricMatch)
 	{
 		Mirror.Type = KeepPrintSymmetries(PartShape, PartShape, Mirror.Symmetries) ? lcPartMirrorType::Symmetric : lcPartMirrorType::PrintDiffers;
@@ -348,7 +362,7 @@ const lcPartMirrorCache::Shape& lcPartMirrorCache::GetShape(lcPieceData* PieceDa
 		const bool Textured = Section.PrimitiveType != LC_MESH_TRIANGLES;
 		std::vector<bool>& Used = Textured ? UsedTexturedVertices : UsedVertices;
 		const char* const Indices = static_cast<const char*>(Mesh->mIndexData) + Section.DrawOffset;
-		const bool IsPrint = PieceData->IsDecorated() && Section.ColorIndex != gDefaultColor;
+		const bool IsPrint = (PieceData->IsDecorated() && Section.ColorIndex != gDefaultColor) || (Textured && PieceData->GetBasePart());
 
 		PartShape.HasTextures |= IsPrint && Textured;
 

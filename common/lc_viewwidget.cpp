@@ -147,7 +147,7 @@ void lcViewWidget::UpdateModelEditingPath()
 	{
 		mModelEditingNames = Names;
 		const QString Path = Names.join(QStringLiteral(" \u203a "));
-		mModelEditingLabel->setToolTip(Path);
+		mModelEditingLabel->setToolTip(lcGetPlainToolTip(Path));
 		mModelEditingLabel->setAccessibleName(tr("Editing model: %1").arg(Path));
 		mModelEditingBar->setVisible(Names.size() > 1);
 	}

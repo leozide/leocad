@@ -1,5 +1,6 @@
 #include "lc_global.h"
 #include "lc_mirror_test.h"
+#include "lc_context.h"
 #include "lc_mcptestproject.h"
 #include "lc_mesh.h"
 #include "lc_partmirror.h"
@@ -1018,6 +1019,43 @@ void lcMirrorTests::McpMirrorOp()
 	MCP_VERIFY(Test.Edit({ QJsonObject{ { "op", "mirror" }, { "pieces", QJsonArray{ Ids[0] } }, { "axis", QJsonArray{ 0, 0, 1 } } },
 		QJsonObject{ { "op", "move" }, { "pieces", QJsonArray{ Ids[0] } }, { "by", QJsonArray{ 0, -8, 0 } } } }));
 	QVERIFY2(Test.GetLDraw().contains("1 1 40 -8 0 1 0 0 0 1 0 0 0 1 100.dat"), qPrintable(Test.GetLDraw()));
+}
+
+// Parts that were made with a picture in the project are like the printed parts of the library.
+void lcMirrorTests::McpMirrorDecoratedParts()
+{
+	const std::map<QByteArray, QByteArray> Files = lcMakeMirrorLibrary();
+	const QByteArray Texture = "0 !TEXMAP START PLANAR -10 0 10 10 0 10 -10 0 -10 sign.png\n0 !: 4 16 -10 0 -10 10 0 -10 10 0 10 -10 0 10\n0 !TEXMAP FALLBACK\n4 16 -10 0 -10 10 0 -10 10 0 10 -10 0 10\n0 !TEXMAP END\n";
+	QByteArray LDraw = "0 FILE main.ldr\n1 1 40 0 0 1 0 0 0 1 0 0 0 1 box.dat\n1 2 140 0 0 1 0 0 0 1 0 0 0 1 wing.dat\n0 FILE box.dat\n" + Files.at("parts/100.dat") + "0 !LEOCAD PART BASE 100.dat\n" + Texture;
+	LDraw += "0 FILE wing.dat\n" + Files.at("parts/200.dat") + "0 !LEOCAD PART BASE 200.dat\n" + Texture;
+
+	QImage Image(16, 16, QImage::Format_ARGB32);
+	Image.fill(Qt::red);
+	QByteArray Picture;
+	QBuffer Buffer(&Picture);
+	QVERIFY(Buffer.open(QIODevice::WriteOnly) && Image.save(&Buffer, "PNG"));
+	LDraw += "0 !DATA sign.png\n0 !: " + Picture.toBase64() + '\n';
+
+	QVERIFY(!qEnvironmentVariableIsSet("LEOCAD_TEST_NATIVE_INTERFACE") || lcContext::InitializeRenderer(true));
+
+	lcMirrorTestWindow Test;
+	QVERIFY(Test.LoadParts(LDraw));
+	QVERIFY(Test.GetPiecePointers()[0]->mPieceData->GetBasePart() && Test.GetPiecePointers()[1]->mPieceData->GetBasePart());
+
+	const lcMcpToolResult Result = Test.Edit({ QJsonObject{ { "op", "mirror" }, { "pieces", Test.GetIds() }, { "axis", QJsonArray{ 1, 0, 0 } }, { "center", QJsonArray{ 0, 0, 0 } }, { "copy", true } } });
+	QVERIFY2(Result.Ok, qPrintable(Result.Text));
+
+	const QJsonObject Mirrored = Result.Data.toObject()["mirrored"].toObject();
+	const QJsonArray NewIds = Result.Data.toObject()["ids"].toArray();
+
+	QCOMPARE(NewIds.size(), 2);
+	QVERIFY2(Mirrored["swapped"].toArray().isEmpty(), qPrintable(Result.Text));
+	QCOMPARE(Mirrored["print_not_mirrored"].toArray(), QJsonArray{ (QJsonObject{ { "id", NewIds[0] }, { "part", "box.dat" } }) });
+	QCOMPARE(Mirrored["not_mirrored"].toArray(), QJsonArray{ (QJsonObject{ { "id", NewIds[1] }, { "part", "wing.dat" } }) });
+
+	// Still the right way up, at the mirrored places.
+	for (const std::unique_ptr<lcPiece>& Piece : gApplication->mProject->GetMainModel()->GetPieces())
+		QCOMPARE(Piece->mModelWorld[2].z, 1.0f);
 }
 
 void lcMirrorTests::McpMirrorErrors()

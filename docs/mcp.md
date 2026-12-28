@@ -394,6 +394,7 @@ that can be built. Its object `mirrored` says what happened:
   that is its mirror image, that one is used. `new_models` has the names of the new ones. **They stay in the project after `undo`.**
 - `nearly`: small details of the part are at the wrong side, such as the text on a motor.
 - `print_not_mirrored`: the shape is right, but the print isn't, or not exactly. If there is a part with the sticker or the print for the other side, it's used.
+  Decorated parts of the project are here too, because their picture is never mirrored. If the plain part has a version for the other side, the piece keeps its part and stays upright.
 - `not_mirrored`: there is no part that looks like the mirror image. The piece is at the right place, in the orientation that comes closest. Replace or remove it.
 - `skipped_flexible` and `skipped_animated`: hoses and other flexible parts, and pieces with key frames, don't change and are not copied.
 

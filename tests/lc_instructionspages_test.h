@@ -22,6 +22,7 @@ private slots:
 	void PagesExportCanceled();
 	void HtmlExportOrder_data();
 	void HtmlExportOrder();
+	void HtmlExportNames();
 	void PagesFileNames();
 	void PagesMultipliers();
 	void PagesMissingPage();

@@ -195,6 +195,11 @@ QString lcGetWindowsCommandLine(const QStringList& Arguments)
 	return Quoted.join(QLatin1Char(' '));
 }
 
+QString lcGetPlainToolTip(const QString& Text)
+{
+	return Qt::mightBeRichText(Text) ? QLatin1String("<span>") + Text.toHtmlEscaped() + QLatin1String("</span>") : Text;
+}
+
 bool lcIsBatchFile(const QString& FileName)
 {
 	QString Name = FileName;

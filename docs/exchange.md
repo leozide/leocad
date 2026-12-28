@@ -104,6 +104,13 @@ LeoCAD doesn't know if a part was ever made in its color.
 
 MCP clients can use `export` with the format `bricklink`, and `get_parts_list` with `check`, see [mcp.md](mcp.md#ordering-the-parts).
 
+## Parts lists as CSV and HTML files
+
+*File > Export > CSV* writes a table for spreadsheets. Names of parts and models can come from a file that somebody else made, and a spreadsheet runs a cell that begins with `=`, `+`, `-` or `@` as a formula. Such a cell, and one that begins with a tab, gets an
+apostrophe in front: `'=SUM(1)`. All other cells are the same as before. Names of files with commas, spaces or quotes are in quotes now, they were several columns.
+
+In HTML files all names are shown as text, also if they look like HTML.
+
 ## Finding sets with a part
 
 *Piece > Find Sets with This Part...* shows the numbers of LEGO sets that contain the selected part. The command is also in the context menus of the 3D view and of the parts list.

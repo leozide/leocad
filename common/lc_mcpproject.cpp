@@ -159,7 +159,7 @@ lcMcpToolResult lcMcpCommands::OpenProject(const QJsonObject& Arguments)
 	if (lcGetActiveProject()->IsModified() && !Arguments.value(QLatin1String("discard_changes")).toBool())
 		return lcMcpToolResult::Error(QLatin1String("The open project has unsaved changes. Save it with save_project, or set discard_changes to true if the user agrees to lose them."));
 
-	const lcResult<void> LoadResult = gMainWindow->LoadProjectFile(Path.value());
+	const lcResult<void> LoadResult = gMainWindow->LoadProjectFile(Path.value(), GetPollFunction());
 
 	if (!LoadResult)
 		return lcMcpToolResult::Error(LoadResult.error());

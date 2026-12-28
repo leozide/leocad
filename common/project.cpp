@@ -702,7 +702,7 @@ lcResult<void> Project::CheckNewModels(const std::vector<std::unique_ptr<lcModel
 lcResult<lcModel*> Project::SetModelLDraw(const QString& Name, const QByteArray& LDraw)
 {
 	QStringList Warnings;
-	const lcResult<std::vector<lcModel*>> Models = SetModelsLDraw({ { Name, LDraw } }, Warnings);
+	const lcResult<std::vector<lcModel*>> Models = SetModelsLDraw({ { Name, LDraw } }, Warnings, nullptr);
 
 	if (!Models)
 		return lcUnexpected(Models.error());
@@ -1076,7 +1076,7 @@ lcResult<lcModel*> Project::AddDecoratedPart(const lcDecoratedPart& Part, bool R
 	}
 
 	QStringList Warnings;
-	const lcResult<std::vector<lcModel*>> Models = SetModelsLDraw({ { Part.Name, Part.LDraw } }, Warnings);
+	const lcResult<std::vector<lcModel*>> Models = SetModelsLDraw({ { Part.Name, Part.LDraw } }, Warnings, nullptr);
 
 	if (!Models)
 	{
@@ -1110,8 +1110,11 @@ lcResult<lcModel*> Project::AddDecoratedPart(const lcDecoratedPart& Part, bool R
 	return Model;
 }
 
-lcResult<std::vector<lcModel*>> Project::SetModelsLDraw(std::vector<std::pair<QString, QByteArray>> Models, QStringList& Warnings)
+lcResult<std::vector<lcModel*>> Project::SetModelsLDraw(std::vector<std::pair<QString, QByteArray>> Models, QStringList& Warnings, const std::function<bool()>& Progress)
 {
+	const QScopedValueRollback<std::function<bool()>> LoadProgress(mLoadProgress, Progress);
+	const QScopedValueRollback<bool> LoadStopped(mLoadStopped, false);
+
 	// The caller reports the messages for these models, the other ones belong to the file of the project.
 	std::vector<LoadWarning> ProjectWarnings = std::move(mLoadWarnings);
 
@@ -1134,6 +1137,13 @@ lcResult<std::vector<lcModel*>> Project::SetModelsLDraw(std::vector<std::pair<QS
 		{
 			const QScopedValueRollback<bool> BlockFiles(mBlockFiles, true);
 			Model->LoadLDraw(Buffer, this);
+		}
+
+		if (!ContinueLoad())
+		{
+			mLoadWarnings = std::move(ProjectWarnings);
+
+			return lcUnexpected(GetLoadStoppedError());
 		}
 
 		Buffer.close();
@@ -1656,6 +1666,11 @@ std::shared_ptr<const lcEmbeddedData> Project::FindEmbeddedData(const QString& F
 	return Entry->second;
 }
 
+QString Project::GetLoadStoppedError()
+{
+	return tr("Loading was canceled.");
+}
+
 lcResult<void> Project::LoadLDrawDocument(const QByteArray& FileData, const Project* ReferenceProject, bool ReuseExistingModels)
 {
 	enum class BlockType { ImplicitModel, Model, Data, Ignore };
@@ -1879,6 +1894,9 @@ lcResult<void> Project::LoadLDrawDocument(const QByteArray& FileData, const Proj
 		Entry.second->LoadLDraw(ModelBuffer, this);
 		Entry.second->SetSaved();
 
+		if (!ContinueLoad())
+			return lcUnexpected(GetLoadStoppedError());
+
 		// Each reference is compared with everything below it, so don't wait until all models are loaded if the ones that it uses came first.
 		int Levels = 1;
 
@@ -1903,8 +1921,15 @@ lcResult<void> Project::LoadLDrawDocument(const QByteArray& FileData, const Proj
 			return MakeLevelsError();
 
 	for (DocumentBlock& Block : mDocumentBlocks)
-		if (Block.Model)
-			Block.Baseline = SerializeModelText(Block.Model, false, 0, lcModelSaveMode::Document);
+	{
+		if (!Block.Model)
+			continue;
+
+		if (!ContinueLoad())
+			return lcUnexpected(GetLoadStoppedError());
+
+		Block.Baseline = SerializeModelText(Block.Model, false, 0, lcModelSaveMode::Document);
+	}
 
 	return lcResult<void>();
 }
@@ -2801,7 +2826,7 @@ lcResult<void> Project::ReadStudioFile(const QString& FileName)
 	SetFileName(QString());
 
 	QStringList Warnings;
-	const lcResult<std::vector<lcModel*>> Models = SetModelsLDraw(std::move(Document.value().Models), Warnings);
+	const lcResult<std::vector<lcModel*>> Models = SetModelsLDraw(std::move(Document.value().Models), Warnings, mLoadProgress);
 
 	if (!Models)
 		return lcUnexpected(tr("Error loading file '%1':\n%2").arg(FileName, Models.error()));

@@ -534,6 +534,13 @@ Most tools need a few milliseconds. While one of them runs the window doesn't re
 - `suggest_steps` with `apply` changes the model at the end, in one go and as one undo step. If you are in the middle of something then, see the table above, it fails and changes nothing.
 - The model is read in one go at the start, and LeoCAD doesn't answer during that time.
 
+`open_project`, `import_models` and `put_model` change what the window shows, so the window doesn't react until they are done. Clients can still find out what is going on:
+
+- While the models are read, LeoCAD looks at its connections about 20 times a second, beginning after half a second. `ping`, `initialize` and `tools/list` work, and `get_project` returns only its `state`. All other tools
+  fail at once with a message that names the running tool.
+- If the client cancels the request or is gone, nothing is changed, and the project from before stays open.
+- When all models were read, the project is replaced in one go. Nothing is answered during that time and it can't be canceled anymore, for example about 3 of 8 seconds for a file with a million pieces.
+
 A tool doesn't outlive its client. It stops without a result if the client
 
 - sends `notifications/cancelled` with the id of the request, on standard input or in the same HTTP session;

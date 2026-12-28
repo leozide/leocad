@@ -2,6 +2,7 @@
 #include "lc_mcplongtools_test.h"
 #include "camera.h"
 #include "lc_mcptestproject.h"
+#include "lc_mcptestthreads.h"
 #include "lc_piecedata.h"
 #include "piece.h"
 
@@ -25,42 +26,6 @@ static const char gMcpLongModel[] =
 	"1 16 0 -8 0 1 0 0 0 1 0 0 0 1 3024.dat\n"
 	"1 16 0 -8 0 1 0 0 0 1 0 0 0 1 3024.dat\n";
 
-// Keeps all threads of the pool busy, so that a tool that needs one takes as long as the test wants.
-class lcMcpLongThreads
-{
-public:
-	lcMcpLongThreads()
-	{
-		// The thread that waits for work to end would also count, so don't use more than one.
-		mPreviousCount = QThreadPool::globalInstance()->maxThreadCount();
-		QThreadPool::globalInstance()->waitForDone();
-		QThreadPool::globalInstance()->setMaxThreadCount(1);
-
-		mFuture = QtConcurrent::run([this]() { mRelease.acquire(); });
-	}
-
-	~lcMcpLongThreads()
-	{
-		Release();
-		QThreadPool::globalInstance()->setMaxThreadCount(mPreviousCount);
-	}
-
-	void Release()
-	{
-		if (!mReleased)
-			mRelease.release();
-
-		mReleased = true;
-		mFuture.waitForFinished();
-	}
-
-protected:
-	QSemaphore mRelease;
-	QFuture<void> mFuture;
-	int mPreviousCount;
-	bool mReleased = false;
-};
-
 // Calls tools like the transports do it.
 struct lcMcpLongWindow : public lcMcpTestWindow
 {
@@ -78,7 +43,7 @@ struct lcMcpLongWindow : public lcMcpTestWindow
 
 		QString GetText() const
 		{
-			return GetResult()["content"].toArray()[0].toObject()["text"].toString();
+			return GetResult()["content"].toArray().at(0).toObject()["text"].toString();
 		}
 
 		std::unique_ptr<lcMcpCall> Call;
@@ -145,7 +110,7 @@ void lcMcpLongToolsTests::McpLongCheckModel()
 	QCOMPARE(Expected.Data.toObject()["overlap_count"].toInt(), 1);
 	QVERIFY(Expected.Data.toObject()["loose_count"].toInt() > 0);
 
-	lcMcpLongThreads Threads;
+	lcMcpTestThreads Threads;
 	const auto Check = Test.Start("check_model");
 	QVERIFY(!Test.Protocol.IsBusy());
 	QTest::qWait(50);
@@ -193,7 +158,7 @@ void lcMcpLongToolsTests::McpLongCheckModelCancel()
 	QVERIFY(Test.Load(gMcpLongModel));
 
 	{
-		const lcMcpLongThreads Threads;
+		const lcMcpTestThreads Threads;
 
 		for (const bool Notification : { false, true })
 		{
@@ -252,7 +217,7 @@ void lcMcpLongToolsTests::McpLongCheckModelChanges()
 		Model->DeleteSelectedObjects();
 	};
 
-	lcMcpLongThreads Threads;
+	lcMcpTestThreads Threads;
 	const auto Check = Test.Start("check_model", { { "model", Tag == "removed" ? "gone.ldr" : "main.ldr" } });
 	QTest::qWait(20);
 
@@ -319,7 +284,7 @@ void lcMcpLongToolsTests::McpLongToolInWindow()
 	lcMcpLongWindow Test;
 	QVERIFY(Test.Load(gMcpLongModel));
 
-	const lcMcpLongThreads Threads;
+	const lcMcpTestThreads Threads;
 	QToolButton* const Button = Test.Window->findChild<QToolButton*>("mcpCancel");
 	QVERIFY(Button);
 	QVERIFY(Button->isHidden());
@@ -391,7 +356,7 @@ void lcMcpLongToolsTests::McpLongSuggestSteps()
 	MCP_VERIFY(Test.Call("undo"));
 	QCOMPARE(lcGetLongSteps(Test), Before);
 
-	lcMcpLongThreads Threads;
+	lcMcpTestThreads Threads;
 	const auto Suggest = Test.Start("suggest_steps", Arguments);
 	QTest::qWait(50);
 	QVERIFY(!Suggest->Finished);
@@ -420,7 +385,7 @@ void lcMcpLongToolsTests::McpLongSuggestStepsCancel()
 	const QString Before = lcGetLongSteps(Test);
 
 	{
-		const lcMcpLongThreads Threads;
+		const lcMcpTestThreads Threads;
 		auto Suggest = Test.Start("suggest_steps", { { "apply", true } });
 		QTest::qWait(50);
 		QVERIFY(Test.GetState().contains("tool"));
@@ -456,7 +421,7 @@ void lcMcpLongToolsTests::McpLongSuggestStepsChanges()
 	const QByteArray Tag = QTest::currentDataTag();
 	lcModel* const Model = Test.GetModel();
 	QDialog Dialog;
-	lcMcpLongThreads Threads;
+	lcMcpTestThreads Threads;
 	const auto Suggest = Test.Start("suggest_steps", { { "apply", Apply } });
 	QTest::qWait(20);
 
@@ -482,4 +447,173 @@ void lcMcpLongToolsTests::McpLongSuggestStepsChanges()
 	QVERIFY2(Suggest->GetText().contains(Error), qPrintable(Suggest->GetText()));
 	QCOMPARE(Suggest->GetResult()["isError"].toBool(), !Error.isEmpty());
 	QCOMPARE(lcGetLongSteps(Test) != Before, Apply && Error.isEmpty());
+}
+
+// Loads files with a protocol that looks at its connections all the time.
+struct lcMcpLongLoad : public lcMcpLongWindow
+{
+	struct lcCommands : public lcMcpCommands
+	{
+		lcCommands()
+		{
+			mPollDelay = 0;
+			mPollInterval = 0;
+		}
+	};
+
+	bool Prepare(const QByteArray& Tool)
+	{
+		QFile File(FilePath("large.mpd"));
+		const auto MakeModel = [](const char* ModelName, int Color)
+		{
+			return QByteArray("0 FILE ") + ModelName + "\n" + QByteArray("1 " + QByteArray::number(Color) + " 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n").repeated(600);
+		};
+		const QByteArray Text = MakeModel("sub.ldr", 1) + MakeModel("new.ldr", 2) + MakeModel("last.ldr", 3);
+
+		if (!Load(gMcpLongModel) || !File.open(QIODevice::WriteOnly) || File.write(Text) != Text.size())
+			return false;
+
+		Name = Tool;
+		Arguments = Tool == "put_model" ? QJsonObject{ { "name", "sub.ldr" }, { "ldraw", QString::fromLatin1(MakeModel("sub.ldr", 1)) } } : QJsonObject{ { "path", File.fileName() } };
+
+		Arguments[Tool == "open_project" ? "discard_changes" : "replace"] = true;
+
+		return true;
+	}
+
+	QByteArray Handle(const QByteArray& Method, const QJsonObject& Params)
+	{
+		return LoadProtocol.HandlePolledBytes(QJsonDocument(QJsonObject{ { "jsonrpc", "2.0" }, { "id", "polled" }, { "method", QString::fromLatin1(Method) }, { "params", Params } }).toJson(), "other");
+	}
+
+	// Returns nothing if there was no reply.
+	std::optional<QJsonObject> Run()
+	{
+		std::optional<QJsonObject> Result;
+		Current = std::make_unique<lcMcpCall>(&LoadProtocol, "client");
+
+		QObject::connect(Current.get(), &lcMcpCall::Finished, Current.get(), [&Result](const QByteArray& Reply)
+		{
+			if (!Reply.isEmpty())
+				Result = QJsonDocument::fromJson(Reply).object()["result"].toObject();
+		});
+
+		Current->Start(QJsonDocument(QJsonObject{ { "jsonrpc", "2.0" }, { "id", 1 }, { "method", "tools/call" }, { "params", QJsonObject{ { "name", QString::fromLatin1(Name) }, { "arguments", Arguments } } } }).toJson());
+		Current.reset();
+
+		return Result;
+	}
+
+	lcCommands Commands;
+	lcMcpProtocol LoadProtocol{ &Commands, "1.0", QString() };
+	std::unique_ptr<lcMcpCall> Current;
+	QByteArray Name;
+	QJsonObject Arguments;
+};
+
+void lcMcpLongToolsTests::McpLongLoad_data()
+{
+	QTest::addColumn<QByteArray>("Tool");
+
+	for (const char* const Tool : { "open_project", "import_models", "put_model" })
+		QTest::newRow(Tool) << QByteArray(Tool);
+}
+
+// The window can't be used while a file is loaded, but clients can find out that LeoCAD is busy.
+void lcMcpLongToolsTests::McpLongLoad()
+{
+	QFETCH(QByteArray, Tool);
+
+	lcMcpLongLoad Test;
+	QVERIFY(Test.Prepare(Tool));
+
+	int Count = 0;
+	QStringList Errors;
+	const auto Check = [&Errors](const QByteArray& Reply, const QByteArray& Text)
+	{
+		if (!Reply.contains(Text))
+			Errors.append(QString::fromUtf8(Reply));
+	};
+
+	connect(&Test.LoadProtocol, &lcMcpProtocol::Polled, this, [&]()
+	{
+		Count++;
+		Check(Test.Handle("ping", QJsonObject()), "\"result\":{}");
+		Check(Test.Handle("tools/list", QJsonObject()), "check_model");
+		Check(Test.Handle("tools/call", { { "name", "get_project" }, { "arguments", QJsonObject() } }), "\"tool\":{\"name\":\"" + Tool + "\"");
+
+		for (const char* const Other : { "get_model", "edit_model", "check_model", "open_project" })
+			Check(Test.Handle("tools/call", { { "name", Other }, { "arguments", QJsonObject() } }), "LeoCAD is busy with " + Tool);
+	});
+
+	const std::optional<QJsonObject> Result = Test.Run();
+	QVERIFY(Result);
+	QVERIFY2(!(*Result)["isError"].toBool(), qPrintable(QJsonDocument(*Result).toJson()));
+	QVERIFY2(Errors.isEmpty(), qPrintable(Errors.join('\n')));
+	QVERIFY2(Count >= 2, qPrintable(QString::number(Count)));
+	QCOMPARE(gApplication->mProject->GetModel("sub.ldr")->GetPieces().size(), size_t(600));
+	QCOMPARE(gApplication->mProject->GetModels().size(), size_t(Tool == "open_project" ? 3 : Tool == "import_models" ? 6 : 4));
+}
+
+void lcMcpLongToolsTests::McpLongLoadCancel_data()
+{
+	McpLongLoad_data();
+}
+
+// Stops at each of the places where this is possible.
+void lcMcpLongToolsTests::McpLongLoadCancel()
+{
+	QFETCH(QByteArray, Tool);
+
+	lcMcpLongLoad Test;
+	QVERIFY(Test.Prepare(Tool));
+	MCP_VERIFY(Test.Add());
+
+	Project* const CurrentProject = gApplication->mProject;
+	const auto GetState = [&]()
+	{
+		QString State = Test.Call("get_project").Text + Test.Call("list_models").Text;
+
+		for (const std::unique_ptr<lcModel>& Model : CurrentProject->GetModels())
+			State += Test.GetLDraw({ { "model", Model->GetFileName() } }) + (Model->CanUndo() ? Model->GetUndoDescription() : QString("nothing"));
+
+		return State;
+	};
+	const QString Before = GetState();
+	int Count = 0;
+	int StopCount = 0;
+
+	connect(&Test.LoadProtocol, &lcMcpProtocol::Polled, this, [&]()
+	{
+		if (++Count != StopCount)
+			return;
+
+		// By a notification or by a connection that was closed.
+		if (StopCount % 2)
+			Test.LoadProtocol.HandlePolledBytes("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/cancelled\",\"params\":{\"requestId\":1}}", "client");
+		else
+			Test.Current.reset();
+	});
+
+	for (StopCount = 1; StopCount < 100; StopCount++)
+	{
+		Count = 0;
+
+		const std::optional<QJsonObject> Result = Test.Run();
+
+		if (Count < StopCount)
+		{
+			QVERIFY(Result);
+			QVERIFY(!(*Result)["isError"].toBool());
+			break;
+		}
+
+		QVERIFY(!Result);
+		QCOMPARE(Count, StopCount);
+		QCOMPARE(gApplication->mProject, CurrentProject);
+		QCOMPARE(GetState(), Before);
+	}
+
+	QVERIFY2(StopCount > 2 && StopCount < 100, qPrintable(QString::number(StopCount)));
+	QCOMPARE(gApplication->mProject->GetModel("sub.ldr")->GetPieces().size(), size_t(600));
 }

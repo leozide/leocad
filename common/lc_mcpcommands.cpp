@@ -627,6 +627,24 @@ lcMcpToolResult lcMcpCommands::RunGuarded(const QString& Name, lcMcpAccess Acces
 	}
 }
 
+std::function<bool()> lcMcpCommands::GetPollFunction()
+{
+	mPollTimer.start();
+
+	return [this]()
+	{
+		// Calls that are sent in the first moment wait, like they do for a task that was just started.
+		if (mRunningTimer.elapsed() < mPollDelay || mPollTimer.elapsed() < mPollInterval)
+			return true;
+
+		const bool Continue = !lcMcpIsQuitRequested() && (!mPollFunction || mPollFunction());
+
+		mPollTimer.start();
+
+		return Continue;
+	};
+}
+
 std::unique_ptr<lcMcpTask> lcMcpCommands::StartModelTask(const QString& Name, lcMcpAccess Access, const lcModel* Model, lcMcpModelWork Work)
 {
 	Work.RunGuarded = [this, Name, Access](const std::function<lcMcpToolResult()>& Function) { return RunGuarded(Name, Access, Function); };

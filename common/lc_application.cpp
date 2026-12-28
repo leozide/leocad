@@ -534,7 +534,7 @@ lcStartupMode lcApplication::Initialize(const QList<QPair<QString, bool>>& Libra
 	{
 		if (gMainWindow && mMcpStdioEnabled)
 		{
-			const lcResult<void> LoadResult = gMainWindow->LoadProjectFile(Options.mProjectName);
+			const lcResult<void> LoadResult = gMainWindow->LoadProjectFile(Options.mProjectName, nullptr);
 
 			if (!LoadResult)
 			{

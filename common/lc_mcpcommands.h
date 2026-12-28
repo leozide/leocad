@@ -134,6 +134,9 @@ protected:
 	// Runs a part of a tool that uses the project, and returns an error if there isn't enough memory for it.
 	lcMcpToolResult RunGuarded(const QString& Name, lcMcpAccess Access, const std::function<lcMcpToolResult()>& Function);
 
+	// A tool that blocks the window for long calls this function in between, and stops if it returns false. Other messages are answered then.
+	std::function<bool()> GetPollFunction();
+
 	// Shows the tool in the window and lets the user stop it.
 	void UpdateStatus();
 
@@ -191,6 +194,9 @@ protected:
 	std::vector<lcMcpCommand> mCommands;
 	QString mRunningTool; // Empty if there is none.
 	QElapsedTimer mRunningTimer;
+	QElapsedTimer mPollTimer;
+	qint64 mPollDelay = 500; // Milliseconds until a tool that blocks the window looks at the connections, and between two looks.
+	qint64 mPollInterval = 50;
 	QPointer<lcMcpTask> mTask; // Belongs to the caller of the tool, null if there is none.
 	QString mTaskName;
 	QElapsedTimer mTaskTimer;

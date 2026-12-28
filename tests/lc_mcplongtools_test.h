@@ -19,4 +19,8 @@ private slots:
 	void McpLongSuggestStepsCancel();
 	void McpLongSuggestStepsChanges_data();
 	void McpLongSuggestStepsChanges();
+	void McpLongLoad_data();
+	void McpLongLoad();
+	void McpLongLoadCancel_data();
+	void McpLongLoadCancel();
 };

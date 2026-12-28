@@ -917,9 +917,13 @@ void lcModel::LoadLDraw(QIODevice& Device, Project* Project)
 	bool ReadingHeader = true;
 	bool FirstLine = true;
 	bool AfterStep = true;
+	int LineCount = 0;
 
 	while (!Device.atEnd())
 	{
+		if (++LineCount % 256 == 0 && !Project->ContinueLoad())
+			break;
+
 		const qint64 Pos = Device.pos();
 		QString OriginalLine = Device.readLine();
 		QString Line = OriginalLine.trimmed();

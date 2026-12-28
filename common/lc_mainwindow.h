@@ -265,7 +265,8 @@ public:
 	bool SaveProject(const QString& FileName);
 	bool SaveProjectIfModified();
 	// Replace or save the current project without showing dialogs, and without checking for unsaved changes.
-	lcResult<void> LoadProjectFile(const QString& FileName);
+	// The function is the one of Project::SetLoadProgress(). The current project stays if it stops this.
+	lcResult<void> LoadProjectFile(const QString& FileName, const std::function<bool()>& Progress);
 	lcResult<void> SaveProjectFile(const QString& FileName);
 	bool SetModelFromFocus();
 	void SetModelFromSelection();

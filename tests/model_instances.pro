@@ -20,7 +20,7 @@ HEADERS = $$MODEL_INSTANCE_HEADERS $$PWD/lc_connectionplacement_test.h $$PWD/lc_
 	lc_instructionspages_test.h \
 	lc_instructionswindow_test.h \
 	lc_mcpinstructions_test.h \
-	lc_mcplongtools_test.h $$PWD/lc_mcpbusy_test.h $$PWD/lc_instructionsdata_test.h $$PWD/lc_mcpcommands_test.h $$PWD/lc_mcplarge_test.h $$PWD/lc_mcptestproject.h $$PWD/lc_mirror_test.h $$PWD/lc_modelcheck_test.h $$PWD/lc_pieceorder_test.h $$PWD/lc_povray_test.h $$PWD/lc_problems_test.h $$PWD/lc_render_test.h $$PWD/lc_rendertestproject.h $$PWD/lc_renderdialog_test.h $$PWD/lc_steps_test.h $$PWD/lc_stepsuggestion_test.h $$PWD/lc_testlibrary.h $$PWD/lc_testmemorylimit.h
+	lc_mcplongtools_test.h $$PWD/lc_mcpbusy_test.h $$PWD/lc_instructionsdata_test.h $$PWD/lc_mcpcommands_test.h $$PWD/lc_mcplarge_test.h $$PWD/lc_mcptestproject.h $$PWD/lc_mcptestthreads.h $$PWD/lc_mirror_test.h $$PWD/lc_modelcheck_test.h $$PWD/lc_pieceorder_test.h $$PWD/lc_povray_test.h $$PWD/lc_problems_test.h $$PWD/lc_render_test.h $$PWD/lc_rendertestproject.h $$PWD/lc_renderdialog_test.h $$PWD/lc_steps_test.h $$PWD/lc_stepsuggestion_test.h $$PWD/lc_testlibrary.h $$PWD/lc_testmemorylimit.h
 FORMS = $$MODEL_INSTANCE_FORMS
 RESOURCES = $$MODEL_INSTANCE_RESOURCES
 INCLUDEPATH = $$MODEL_INSTANCE_INCLUDES

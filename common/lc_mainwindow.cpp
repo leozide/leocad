@@ -3093,7 +3093,7 @@ void lcMainWindow::OpenRecentProject(int RecentFileIndex)
 
 bool lcMainWindow::OpenProjectFile(const QString& FileName)
 {
-	const lcResult<void> LoadResult = LoadProjectFile(FileName);
+	const lcResult<void> LoadResult = LoadProjectFile(FileName, nullptr);
 
 	if (LoadResult)
 	{
@@ -3105,15 +3105,19 @@ bool lcMainWindow::OpenProjectFile(const QString& FileName)
 	return false;
 }
 
-lcResult<void> lcMainWindow::LoadProjectFile(const QString& FileName)
+lcResult<void> lcMainWindow::LoadProjectFile(const QString& FileName, const std::function<bool()>& Progress)
 {
 	std::unique_ptr<Project> NewProject = std::make_unique<Project>();
+
+	NewProject->SetLoadProgress(Progress);
 
 	lcResult<void> LoadResult = NewProject->Load(FileName);
 
 	if (LoadResult)
 	{
 		Project* LoadedProject = NewProject.release();
+
+		LoadedProject->SetLoadProgress(nullptr);
 
 		gApplication->SetProject(LoadedProject);
 		AddRecentFile(FileName);

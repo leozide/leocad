@@ -75,6 +75,7 @@ private slots:
 	void McpProxyErrors();
 	void McpProxyReplyIds();
 	void McpProxyProbe();
+	void McpProxyRetry();
 	void McpRuntimeFile();
 	void McpSignals();
 	void PropertyKeysAffectEquality();

@@ -2,6 +2,7 @@
 
 #include "lc_mcphttp.h"
 #include "lc_result.h"
+#include <QElapsedTimer>
 #include <QMutex>
 #include <QTcpSocket>
 #include <QThread>
@@ -184,23 +185,6 @@ protected:
 	lcMcpProtocol* mProtocol;
 };
 
-// Rejects all messages with the same error.
-class lcMcpErrorHandler : public lcMcpMessageHandler
-{
-	Q_OBJECT
-
-public:
-	explicit lcMcpErrorHandler(const QString& Error)
-		: mError(Error)
-	{
-	}
-
-	void HandleMessage(const QByteArray& Message) override;
-
-protected:
-	QString mError;
-};
-
 enum class lcMcpHttpClientError
 {
 	None,
@@ -309,6 +293,31 @@ protected:
 	QString mUrl;
 	QByteArray mSessionId;
 	QByteArray mProtocolVersion;
+};
+
+// Used if the server is busy when this process starts. Rejects messages until it answers, and forwards them from then on.
+class lcMcpRetryHandler : public lcMcpMessageHandler
+{
+	Q_OBJECT
+
+public:
+	// The handler is borrowed and must outlive this object. The error is the message of its first probe.
+	lcMcpRetryHandler(lcMcpProxyHandler* ProxyHandler, const QString& Error, int ProbeTimeout = 2000, int ProbeInterval = 5000);
+
+	void HandleMessage(const QByteArray& Message) override;
+
+	bool IsConnected() const
+	{
+		return mConnected;
+	}
+
+protected:
+	lcMcpProxyHandler* mProxyHandler;
+	QString mError;
+	int mProbeTimeout;
+	int mProbeInterval; // In milliseconds. The messages between two probes are rejected at once.
+	QElapsedTimer mLastProbe;
+	bool mConnected = false;
 };
 
 // Handles the messages from standard input in the order they arrive. The next message waits until the reply to the previous one was written.

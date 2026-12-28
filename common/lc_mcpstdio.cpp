@@ -438,11 +438,6 @@ void lcMcpLocalHandler::HandleMessage(const QByteArray& Message)
 	emit Replied(mProtocol->HandleBytes(Message));
 }
 
-void lcMcpErrorHandler::HandleMessage(const QByteArray& Message)
-{
-	emit Replied(lcMcpProtocol::MakeErrorReply(Message, lcJsonRpcError::ServerError, mError));
-}
-
 lcMcpHttpClient::lcMcpHttpClient(quint16 Port, QObject* Parent)
 	: QObject(Parent), mPort(Port)
 {
@@ -756,6 +751,35 @@ void lcMcpProxyHandler::HandleReply(const lcMcpHttpClient& Client, const QByteAr
 
 	lcMcpLog(Error);
 	emit Replied(lcMcpProtocol::MakeErrorReply(Message, lcJsonRpcError::ServerError, Error));
+}
+
+lcMcpRetryHandler::lcMcpRetryHandler(lcMcpProxyHandler* ProxyHandler, const QString& Error, int ProbeTimeout, int ProbeInterval)
+	: mProxyHandler(ProxyHandler), mError(Error), mProbeTimeout(ProbeTimeout), mProbeInterval(ProbeInterval)
+{
+	connect(mProxyHandler, &lcMcpMessageHandler::Replied, this, &lcMcpMessageHandler::Replied);
+}
+
+void lcMcpRetryHandler::HandleMessage(const QByteArray& Message)
+{
+	if (!mConnected && (!mLastProbe.isValid() || mLastProbe.hasExpired(mProbeInterval)))
+	{
+		const lcMcpProbeResult Result = mProxyHandler->Probe(mProbeTimeout, mProbeTimeout);
+
+		mLastProbe.start();
+
+		// The proxy checks the server again for each message, and has a better error if there is none.
+		mConnected = Result.Status == lcMcpProbeStatus::Found || Result.Status == lcMcpProbeStatus::Nobody;
+
+		if (!mConnected)
+			mError = Result.Message;
+		else if (Result.Status == lcMcpProbeStatus::Found)
+			lcMcpLog(QLatin1String("LeoCAD answers now, forwarding to it."));
+	}
+
+	if (mConnected)
+		mProxyHandler->HandleMessage(Message);
+	else
+		emit Replied(lcMcpProtocol::MakeErrorReply(Message, lcJsonRpcError::ServerError, mError));
 }
 
 lcMcpStdio::lcMcpStdio(lcMcpMessageHandler* Handler)

@@ -1116,8 +1116,8 @@ std::optional<int> lcApplication::RunMcpProxy(const lcCommandLineOptions& Option
 	if (!Found && ProbeResult.Status != lcMcpProbeStatus::Busy)
 		return std::nullopt;
 
-	lcMcpErrorHandler ErrorHandler(ProbeResult.Message);
-	lcMcpMessageHandler* Handler = Found ? static_cast<lcMcpMessageHandler*>(&ProxyHandler) : &ErrorHandler;
+	lcMcpRetryHandler RetryHandler(&ProxyHandler, ProbeResult.Message);
+	lcMcpMessageHandler* Handler = Found ? static_cast<lcMcpMessageHandler*>(&ProxyHandler) : &RetryHandler;
 
 	if (Found)
 		StdErr << QString::fromLatin1("MCP: Forwarding to the instance of LeoCAD at port %1.\n").arg(Port);
@@ -1147,7 +1147,7 @@ std::optional<int> lcApplication::RunMcpProxy(const lcCommandLineOptions& Option
 
 	ProxyHandler.EndSession(EndSessionTimeout);
 
-	return Found ? ExitCode : 1;
+	return Found || RetryHandler.IsConnected() ? ExitCode : 1;
 }
 
 bool lcApplication::IsMcpServerRunning() const

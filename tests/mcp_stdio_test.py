@@ -710,6 +710,22 @@ class StdioTest(unittest.TestCase):
         reply = proxy.ask(INITIALIZE)
         self.assertEqual(reply["error"]["code"], -32000)
         self.assertIn("process %d" % server.process.pid, reply["error"]["message"])
+
+        # The proxy tries again, but not for each message.
+        server.process.send_signal(signal.SIGCONT)
+        end = time.monotonic() + TIMEOUT
+
+        while "error" in proxy.ask(INITIALIZE):
+            self.assertLess(time.monotonic(), end)
+            time.sleep(0.5)
+
+        self.assertFalse(proxy.ask(add_brick(2, -48))["result"]["isError"])
+        self.assertEqual(self.piece_count(), 2)
+        self.assertEqual(proxy.finish(), 0)
+
+        server.process.send_signal(signal.SIGSTOP)
+        proxy = self.start("--mcp-stdio")
+        proxy.wait_error(b"doesn't answer")
         self.assertEqual(proxy.finish(), 1)
         server.process.send_signal(signal.SIGCONT)
 

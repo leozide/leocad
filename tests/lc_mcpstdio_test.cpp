@@ -564,15 +564,6 @@ void lcTests::McpProxyErrors()
 	QCOMPARE(static_cast<int>(Test.Requests.size()), 1);
 	QVERIFY(!Test.Requests[0].contains("token"));
 	QVERIFY(!Test.Requests[0].contains("tools/call"));
-
-	lcMcpErrorHandler ErrorHandler("Not now");
-	lcMcpTestStdio Stdio(&ErrorHandler);
-	Stdio.Send(MakeCall(8));
-	Stdio.Send(R"({"jsonrpc":"2.0","method":"notifications/initialized"})");
-	Stdio.Close();
-	QVERIFY(lcMcpStdioWaitFor([&Stdio]() { return Stdio.ClosedCount > 0; }));
-	QCOMPARE(Stdio.GetIds(), QList<int>{ 8 });
-	QCOMPARE(QJsonDocument::fromJson(Stdio.Output[0]).object()["error"].toObject()["message"].toString(), QString("Not now"));
 }
 
 void lcTests::McpProxyReplyIds()
@@ -621,6 +612,66 @@ void lcTests::McpProxyReplyIds()
 			QVERIFY2(Reply.Message[0] == '[' || Stdio.GetIds() == QList<int>{ 7 }, Stdio.Output[0].constData());
 		}
 	}
+}
+
+// LeoCAD can be busy when the proxy starts.
+void lcTests::McpProxyRetry()
+{
+	constexpr int ProbeInterval = 300;
+	const lcMcpTestRuntimeDirectory RuntimeDirectory;
+	lcMcpTestRawServer Test;
+	QVERIFY(Test.Listening);
+	Test.Close = false;
+	QVERIFY(static_cast<bool>(lcMcpWriteRuntimeFile(Test.Server.serverPort(), QByteArray(), "secret")));
+
+	lcMcpProxyHandler ProxyHandler(Test.Server.serverPort());
+	lcMcpRetryHandler Handler(&ProxyHandler, "Not now", 50, ProbeInterval);
+	QByteArray Reply;
+	int ReplyCount = 0;
+
+	QObject::connect(&Handler, &lcMcpMessageHandler::Replied, &Handler, [&](const QByteArray& Data)
+	{
+		Reply = Data;
+		ReplyCount++;
+	});
+
+	const auto Send = [&](int Id)
+	{
+		const int Count = ReplyCount;
+		Handler.HandleMessage(R"({"jsonrpc":"2.0","method":"ping","id":)" + QByteArray::number(Id) + "}");
+
+		return lcMcpStdioWaitFor([&]() { return ReplyCount > Count; }) ? QJsonDocument::fromJson(Reply).object() : QJsonObject();
+	};
+
+	// Still busy. Messages without an id have no reply.
+	QJsonObject Object = Send(1);
+	QCOMPARE(Object["id"].toInt(), 1);
+	QCOMPARE(Object["error"].toObject()["code"].toInt(), -32000);
+	QVERIFY(Object["error"].toObject()["message"].toString().contains("doesn't answer"));
+	QCOMPARE(static_cast<int>(Test.Requests.size()), 1);
+	Handler.HandleMessage(R"({"jsonrpc":"2.0","method":"notifications/initialized"})");
+	QCOMPARE(ReplyCount, 2);
+	QVERIFY(Reply.isEmpty());
+
+	// It answers now, but it's not asked for each message.
+	Test.Secret = "secret";
+	Test.Close = true;
+	Test.Response = lcMcpTestRawServer::MakeResponse("200 OK", R"({"jsonrpc":"2.0","id":3,"result":{}})");
+	QVERIFY(Send(2).contains("error"));
+	QVERIFY(!Handler.IsConnected());
+	QCOMPARE(static_cast<int>(Test.Requests.size()), 1);
+
+	QTest::qWait(ProbeInterval + 50);
+	Object = Send(3);
+	QVERIFY2(Object["result"].isObject(), Reply.constData());
+	QVERIFY(Handler.IsConnected());
+	QCOMPARE(static_cast<int>(Test.Requests.size()), 2);
+	QVERIFY(Test.Requests[1].contains("\"ping\""));
+
+	// Nobody else gets a message.
+	Test.Secret.clear();
+	QVERIFY(Send(4).contains("error"));
+	QVERIFY(!Test.Requests[2].contains("\"ping\""));
 }
 
 void lcTests::McpProxyProbe()

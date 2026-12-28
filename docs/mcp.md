@@ -579,7 +579,7 @@ them in a log.
   use another port. This also happens if LeoCAD can't write the file with its token, see
   [Security](#security).
 - **"LeoCAD ... is running at port ... but it doesn't answer".** It's busy, or stopped. Look at
-  its window, and restart the MCP server in the client when it works again.
+  its window. The next calls work when it answers again. If the client gave up, restart the MCP server in it.
 - **"Could not reach LeoCAD ... it was probably closed".** The window that the client
   was using is gone. Start LeoCAD with its MCP server again on the same port, or
   restart the MCP server in the client to open a new window.

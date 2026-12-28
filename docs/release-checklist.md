@@ -33,6 +33,7 @@
    - `qt/Info.plist`
    - `snapcraft.yaml`
    - `leocad.spec`
+   - `PKGBUILD`
    - `tools/setup/org.leocad.LeoCAD.appdata.xml`
    - In `tools/setup/org.leocad.LeoCAD.appdata.xml`, add the new release entry; do not replace the existing release history.
 

@@ -148,8 +148,6 @@ public:
 	void ShowModelListDialog();
 
 	lcResult<void> Load(const QString& FileName);
-	void AddLoadWarning(const QString& Warning);
-	std::vector<QString> GetLoadWarningDetails() const;
 	lcResult<void> Save(const QString& FileName);
 	bool Save(QTextStream& Stream) const;
 	lcResult<void> Merge(const std::vector<Project*>& Sources);
@@ -160,18 +158,24 @@ public:
 	std::vector<lcPieceDataRef> GetRequiredPieceData() const;
 	std::vector<lcPiece*> GetRequiredSynthPieces() const;
 	lcResult<void> EnsureAssetsReady() const;
-	lcResult<void> ExportMainModel(const QString& FileName);
+	lcResult<void> ExportMainModel(const QString& FileName, const lcCamera* RenderCamera);
 	QImage GetMainModelImage(int Width, int Height);
 	lcResult<QByteArray> SerializeModel(const lcModel* Model, bool SelectedOnly, lcStep LastStep, lcModelSaveMode SaveMode) const;
+
+	const QUuid& GetClipboardIdentity() const
+	{
+		return mClipboardIdentity;
+	}
+
 	// Caller owns the returned model; imported dependencies remain in this project.
-	lcResult<lcModel*> ImportClipboard(const QByteArray& FileData);
+	lcResult<lcModel*> ImportClipboard(const lcClipboardData& Clipboard, const lcModel& Destination);
 	lcResult<void> ExportModel(const QString& FileName, lcModel* Model) const;
 	lcResult<void> Export3DStudio(const QString& FileName);
 	lcResult<void> ExportBrickLink();
 	lcResult<void> ExportCOLLADA(const QString& FileName);
 	lcResult<void> ExportCSV(const QString& FileName);
 	lcResult<void> ExportHTML(const lcHTMLExportOptions& Options);
-	lcResult<void> ExportPOVRay(const QString& FileName);
+	lcResult<void> ExportPOVRay(const QString& FileName, const lcCamera* RenderCamera);
 	lcResult<void> ExportWavefront(const QString& FileName);
 
 	void UpdatePieceData(lcPieceData* PieceData) const;
@@ -190,7 +194,7 @@ public:
 	void ReplaceContents(Project& Candidate);
 
 private:
-	std::unique_ptr<lcModel> CreateModel(const QString& Name, const lcModel* DuplicateSource);
+	lcResult<std::unique_ptr<lcModel>> CreateModel(const QString& Name, const lcModel* DuplicateSource);
 	void PrepareModelRemoval(const lcModel* Model);
 	void UpdateModelList(lcModel* ActiveModel);
 	lcResult<QString> ValidateModelName(QString Name, const QString& CurrentName, const QStringList& ExistingModels) const;
@@ -203,29 +207,26 @@ private:
 	quint64 mFileRevision = 0;
 	QByteArray mTabLayout;
 
-	struct LoadWarning
-	{
-		QString FileName;
-		QString Message;
-	};
-	void AddLoadWarning(const LoadWarning& Warning);
-
 	struct FileState
 	{
 		QByteArray Hash;
 		bool Exists = false;
 		bool Readable = false;
 	};
+
 	struct DocumentBlock
 	{
 		lcModel* Model = nullptr;
 		std::shared_ptr<const lcEmbeddedData> Data;
 		QByteArray Raw;
+		QByteArray Terminator;
 		QByteArray Baseline;
 		QString OriginalName;
 		bool ExplicitModel = false;
-		bool DuplicateModel = false;
+		bool HeaderBeforeData = false;
 	};
+
+	static QByteArray TerminateModelBlock(QByteArray Text, const DocumentBlock* Original);
 	static QByteArray SerializeModelText(const lcModel* Model, bool SelectedOnly, lcStep LastStep, lcModelSaveMode SaveMode);
 	static QByteArray SerializeStoredModel(const lcModel* Model, const QString& Name, const DocumentBlock* Original, bool NeedsHeader, bool SelectedOnly, lcStep LastStep, lcModelSaveMode SaveMode);
 	static bool WriteRaw(QTextStream& Stream, const QByteArray& Bytes);
@@ -262,7 +263,6 @@ protected:
 	QTimer mFileCheckTimer;
 
 	std::vector<DocumentBlock> mDocumentBlocks;
-	std::vector<LoadWarning> mLoadWarnings;
 	std::vector<std::shared_ptr<const lcEmbeddedData>> mEmbeddedData;
 	// First definition wins; retain duplicate blocks in mEmbeddedData for saving.
 	std::map<QString, std::shared_ptr<const lcEmbeddedData>> mEmbeddedDataIndex;

@@ -1,6 +1,7 @@
 #include "lc_global.h"
 #include "lc_blenderpreferences.h"
 #include "lc_application.h"
+#include "lc_library.h"
 #include "lc_mainwindow.h"
 #include "lc_model.h"
 #include "lc_colors.h"
@@ -977,9 +978,10 @@ void lcBlenderPreferences::ConfigureBlenderAddon(bool TestBlender, bool AddonUpd
 			if (Action == PR_INSTALL)
 			{
 				connect(mProcess, &QProcess::readyReadStandardOutput, this, [this]() { ReadStdOut(); });
-				const QString& LdrawLibPath = QFileInfo(lcGetProfileString(LC_PROFILE_PARTS_LIBRARY)).absolutePath();
+				const QString LdrawLibPath = lcGetPiecesLibrary()->GetLibraryDirectory();
 				QStringList SystemEnvironment = QProcess::systemEnvironment();
-				SystemEnvironment.prepend("LDRAW_DIRECTORY=" + LdrawLibPath);
+				if (!LdrawLibPath.isEmpty())
+					SystemEnvironment.prepend("LDRAW_DIRECTORY=" + LdrawLibPath);
 				SystemEnvironment.prepend("ADDONS_TO_LOAD=" + AddonPathsAndModuleNames);
 				mProcess->setEnvironment(SystemEnvironment);
 			}
@@ -1292,11 +1294,12 @@ void lcBlenderPreferences::ConfigureBlenderAddon(bool TestBlender, bool AddonUpd
 		ScriptFile.setFileName(QString("%1/%2").arg(QDir::tempPath()).arg(ScriptName));
 		if (ScriptFile.open(QIODevice::WriteOnly | QIODevice::Text))
 		{
-			const QString& LdrawLibPath = QFileInfo(lcGetProfileString(LC_PROFILE_PARTS_LIBRARY)).absolutePath();
+			const QString LdrawLibPath = lcGetPiecesLibrary()->GetLibraryDirectory();
 			QTextStream Stream(&ScriptFile);
 
 			Stream << QLatin1String("@ECHO OFF& SETLOCAL") << Qt::endl;
-			Stream << QLatin1String("SET LDRAW_DIRECTORY=") << LdrawLibPath << Qt::endl;
+			if (!LdrawLibPath.isEmpty())
+				Stream << QLatin1String("SET LDRAW_DIRECTORY=") << LdrawLibPath << Qt::endl;
 			Stream << QLatin1String("SET ADDONS_TO_LOAD=") << AddonPathsAndModuleNames << Qt::endl;
 			Stream << QString("\"%1\"").arg(BlenderExe);
 			for (const QString& Argument : Arguments)
@@ -2554,23 +2557,11 @@ void lcBlenderPreferences::LoadSettings()
 	if (!QDir(QString("%1/Blender/addons/%2").arg(gAddonPreferences->mDataDir, LC_BLENDER_ADDON_RENDER_FOLDER)).isReadable())
 		lcSetProfileString(LC_PROFILE_BLENDER_IMPORT_MODULE, QString());
 
-	bool UseArchiveLibrary = false;
-	auto LDrawPartsLibrary = [&] (QString const& LDrawPath)
-	{
-		QString LDrawDir = LDrawPath;
-
-		const QFileInfo FileInfo(LDrawDir);
-		if (FileInfo.isFile())
-			LDrawDir = FileInfo.absolutePath();
-
-		const QString Suffix = FileInfo.suffix().toLower();
-		const QFileInfo PartInfo(QString("%1/p/1-4cyli.dat").arg(LDrawDir));
-		const QFileInfo LDConfigInfo(QString("%1/LDConfig.ldr").arg(LDrawDir));
-
-		UseArchiveLibrary = (Suffix == "zip" || Suffix == "bin") && !(PartInfo.exists() && LDConfigInfo.exists());
-
-		return QDir::toNativeSeparators(LDrawDir);
-	};
+	const lcPiecesLibrary* Library = lcGetPiecesLibrary();
+	const QString LDrawDir = Library->GetLibraryDirectory();
+	const QString Suffix = QFileInfo(Library->GetLibraryPath()).suffix().toLower();
+	const bool UseArchiveLibrary = (Suffix == "zip" || Suffix == "bin") &&
+		!(QFileInfo::exists(Library->GetLibraryFilePath("p/1-4cyli.dat")) && QFileInfo::exists(Library->GetLibraryFilePath("LDConfig.ldr")));
 
 	if (!NumPaths())
 	{
@@ -2581,7 +2572,7 @@ void lcBlenderPreferences::LoadSettings()
 		/* 1  PATH_BLENDFILE    */        << (QFileInfo::exists(DefaultBlendFile) ? DefaultBlendFile : QString())
 		/* 2  PATH_ENVIRONMENT  */        << QString()
 		/* 3  PATH_LDCONFIG     */        << lcGetProfileString(LC_PROFILE_COLOR_CONFIG)
-		/* 4  PATH_LDRAW        */        << LDrawPartsLibrary(lcGetProfileString(LC_PROFILE_PARTS_LIBRARY))
+		/* 4  PATH_LDRAW        */        << LDrawDir
 		/* 5  PATH_LSYNTH       */        << QString()
 		/* 6  PATH_STUD_LOGO    */        << QString()
 		/* 7  PATH_STUDIO_LDRAW */        << QString()

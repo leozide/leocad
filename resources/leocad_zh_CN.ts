@@ -228,222 +228,222 @@
         <translation>编辑.选择相同零件和颜色</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="385"/>
+        <location filename="../common/lc_commands.cpp" line="401"/>
         <source>Edit.TransformRelative</source>
         <translation>编辑.相对变换</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="393"/>
+        <location filename="../common/lc_commands.cpp" line="409"/>
         <source>Edit.TransformAbsolute</source>
         <translation>编辑.绝对变换</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="401"/>
+        <location filename="../common/lc_commands.cpp" line="417"/>
         <source>Edit.TransformToggleRelative</source>
         <translation>编辑.切换相对变换</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="409"/>
+        <location filename="../common/lc_commands.cpp" line="425"/>
         <source>Edit.TransformSeparately</source>
         <translation>编辑.分别变换</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="417"/>
+        <location filename="../common/lc_commands.cpp" line="433"/>
         <source>Edit.TransformTogether</source>
         <translation>编辑.整体变换</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="425"/>
+        <location filename="../common/lc_commands.cpp" line="441"/>
         <source>Edit.TransformToggleSeparate</source>
         <translation>编辑.切换分别变换</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="433"/>
+        <location filename="../common/lc_commands.cpp" line="449"/>
         <source>Edit.Snap.Toggle</source>
         <translation>编辑.吸附.切换</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="441"/>
+        <location filename="../common/lc_commands.cpp" line="457"/>
         <source>Edit.SnapMove.XY0</source>
         <translation>编辑.吸附移动.XY0</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="449"/>
+        <location filename="../common/lc_commands.cpp" line="465"/>
         <source>Edit.SnapMove.XY1</source>
         <translation>编辑.吸附移动.XY1/20</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="457"/>
+        <location filename="../common/lc_commands.cpp" line="473"/>
         <source>Edit.SnapMove.XY2</source>
         <translation>编辑.吸附移动.XY2</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="465"/>
+        <location filename="../common/lc_commands.cpp" line="481"/>
         <source>Edit.SnapMove.XY3</source>
         <translation>编辑.吸附移动.XY3</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="473"/>
+        <location filename="../common/lc_commands.cpp" line="489"/>
         <source>Edit.SnapMove.XY4</source>
         <translation>编辑.吸附移动.XY4</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="481"/>
+        <location filename="../common/lc_commands.cpp" line="497"/>
         <source>Edit.SnapMove.XY5</source>
         <translation>编辑.吸附移动.XY5</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="489"/>
+        <location filename="../common/lc_commands.cpp" line="505"/>
         <source>Edit.SnapMove.XY6</source>
         <translation>编辑.吸附移动.XY6</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="497"/>
+        <location filename="../common/lc_commands.cpp" line="513"/>
         <source>Edit.SnapMove.XY7</source>
         <translation>编辑.吸附移动.XY7</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="505"/>
+        <location filename="../common/lc_commands.cpp" line="521"/>
         <source>Edit.SnapMove.XY8</source>
         <translation>编辑.吸附移动.XY8</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="513"/>
+        <location filename="../common/lc_commands.cpp" line="529"/>
         <source>Edit.SnapMove.XY9</source>
         <translation>编辑.吸附移动.XY9</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="521"/>
+        <location filename="../common/lc_commands.cpp" line="537"/>
         <source>Edit.SnapMove.Z0</source>
         <translation>编辑.吸附移动.Z0</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="529"/>
+        <location filename="../common/lc_commands.cpp" line="545"/>
         <source>Edit.SnapMove.Z1</source>
         <translation>编辑.吸附移动.Z1</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="537"/>
+        <location filename="../common/lc_commands.cpp" line="553"/>
         <source>Edit.SnapMove.Z2</source>
         <translation>编辑.吸附移动.Z2</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="545"/>
+        <location filename="../common/lc_commands.cpp" line="561"/>
         <source>Edit.SnapMove.Z3</source>
         <translation>编辑.吸附移动.Z3</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="553"/>
+        <location filename="../common/lc_commands.cpp" line="569"/>
         <source>Edit.SnapMove.Z4</source>
         <translation>编辑.吸附移动.Z4</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="561"/>
+        <location filename="../common/lc_commands.cpp" line="577"/>
         <source>Edit.SnapMove.Z5</source>
         <translation>编辑.吸附移动.Z5</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="569"/>
+        <location filename="../common/lc_commands.cpp" line="585"/>
         <source>Edit.SnapMove.Z6</source>
         <translation>编辑.吸附移动.Z6</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="577"/>
+        <location filename="../common/lc_commands.cpp" line="593"/>
         <source>Edit.SnapMove.Z7</source>
         <translation>编辑.吸附移动.Z7</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="585"/>
+        <location filename="../common/lc_commands.cpp" line="601"/>
         <source>Edit.SnapMove.Z8</source>
         <translation>编辑.吸附移动.Z8</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="593"/>
+        <location filename="../common/lc_commands.cpp" line="609"/>
         <source>Edit.SnapMove.Z9</source>
         <translation>编辑.吸附移动.Z9</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="601"/>
+        <location filename="../common/lc_commands.cpp" line="617"/>
         <source>Edit.SnapAngle.Toggle</source>
         <translation>编辑.角度吸附.切换</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="609"/>
+        <location filename="../common/lc_commands.cpp" line="625"/>
         <source>Edit.SnapAngle.Angle0</source>
         <translation>编辑.角度吸附.Angle0</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="617"/>
+        <location filename="../common/lc_commands.cpp" line="633"/>
         <source>Edit.SnapAngle.Angle1</source>
         <translation>编辑.角度吸附.Angle1</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="625"/>
+        <location filename="../common/lc_commands.cpp" line="641"/>
         <source>Edit.SnapAngle.Angle2</source>
         <translation>编辑.角度吸附.Angle2</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="633"/>
+        <location filename="../common/lc_commands.cpp" line="649"/>
         <source>Edit.SnapAngle.Angle3</source>
         <translation>编辑.角度吸附.Angle3</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="641"/>
+        <location filename="../common/lc_commands.cpp" line="657"/>
         <source>Edit.SnapAngle.Angle4</source>
         <translation>编辑.角度吸附.Angle4</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="649"/>
+        <location filename="../common/lc_commands.cpp" line="665"/>
         <source>Edit.SnapAngle.Angle5</source>
         <translation>编辑.角度吸附.Angle5</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="657"/>
+        <location filename="../common/lc_commands.cpp" line="673"/>
         <source>Edit.SnapAngle.Angle6</source>
         <translation>编辑.角度吸附.Angle6</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="665"/>
+        <location filename="../common/lc_commands.cpp" line="681"/>
         <source>Edit.SnapAngle.Angle7</source>
         <translation>编辑.角度吸附.Angle7</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="673"/>
+        <location filename="../common/lc_commands.cpp" line="689"/>
         <source>Edit.SnapAngle.Angle8</source>
         <translation>编辑.角度吸附.Angle8</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="681"/>
+        <location filename="../common/lc_commands.cpp" line="697"/>
         <source>Edit.SnapAngle.Angle9</source>
         <translation>编辑.角度吸附.Angle9</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="689"/>
+        <location filename="../common/lc_commands.cpp" line="705"/>
         <source>Edit.Transform</source>
         <translation>编辑.变换</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="697"/>
+        <location filename="../common/lc_commands.cpp" line="713"/>
         <source>Edit.TransformAbsoluteTranslation</source>
         <translation>编辑.绝对平移变换</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="705"/>
+        <location filename="../common/lc_commands.cpp" line="721"/>
         <source>Edit.TransformRelativeTranslation</source>
         <translation>编辑.相对平移变换</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="713"/>
+        <location filename="../common/lc_commands.cpp" line="729"/>
         <source>Edit.TransformAbsoluteRotation</source>
         <translation>编辑.绝对旋转变换</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="721"/>
+        <location filename="../common/lc_commands.cpp" line="737"/>
         <source>Edit.TransformRelativeRotation</source>
         <translation>编辑.相对旋转变换</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="729"/>
+        <location filename="../common/lc_commands.cpp" line="745"/>
         <source>Edit.Tool.Insert</source>
         <translation>编辑.工具.插入</translation>
     </message>
@@ -474,884 +474,898 @@
         <translation type="unfinished">File.Render.OpenInBlender</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="737"/>
+        <location filename="../common/lc_commands.cpp" line="385"/>
+        <source>Edit.SelectAdjacent</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commands.cpp" line="393"/>
+        <source>Edit.SelectConnected</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commands.cpp" line="753"/>
         <source>Edit.Tool.PointLight</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.Tool.PointLight</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="745"/>
+        <location filename="../common/lc_commands.cpp" line="761"/>
         <source>Edit.Tool.SpotLight</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.Tool.SpotLight</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="753"/>
+        <location filename="../common/lc_commands.cpp" line="769"/>
         <source>Edit.Tool.DirectionalLight</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.Tool.DirectionalLight</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="761"/>
+        <location filename="../common/lc_commands.cpp" line="777"/>
         <source>Edit.Tool.AreaLight</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Edit.Tool.AreaLight</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="769"/>
+        <location filename="../common/lc_commands.cpp" line="785"/>
         <source>Edit.Tool.Camera</source>
         <translation>编辑.工具.相机</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="777"/>
+        <location filename="../common/lc_commands.cpp" line="793"/>
         <source>Edit.Tool.Select</source>
         <translation>编辑.工具.选择</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="785"/>
+        <location filename="../common/lc_commands.cpp" line="801"/>
         <source>Edit.Tool.Move</source>
         <translation>编辑.工具.移动</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="793"/>
+        <location filename="../common/lc_commands.cpp" line="809"/>
         <source>Edit.Tool.Rotate</source>
         <translation>编辑.工具.旋转</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="801"/>
+        <location filename="../common/lc_commands.cpp" line="817"/>
         <source>Edit.Tool.Delete</source>
         <translation>编辑.工具.删除</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="809"/>
+        <location filename="../common/lc_commands.cpp" line="825"/>
         <source>Edit.Tool.Paint</source>
         <translation>编辑.工具.上色</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="817"/>
+        <location filename="../common/lc_commands.cpp" line="833"/>
         <source>Edit.Tool.ColorPicker</source>
         <translation>编辑.工具.取色</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="825"/>
+        <location filename="../common/lc_commands.cpp" line="841"/>
         <source>Edit.Tool.Zoom</source>
         <translation>编辑.工具.缩放</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="833"/>
+        <location filename="../common/lc_commands.cpp" line="849"/>
         <source>Edit.Tool.Pan</source>
         <translation>编辑.工具.平移</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="841"/>
+        <location filename="../common/lc_commands.cpp" line="857"/>
         <source>Edit.Tool.RotateView</source>
         <translation>编辑.工具.旋转视图</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="849"/>
+        <location filename="../common/lc_commands.cpp" line="865"/>
         <source>Edit.Tool.Roll</source>
         <translation>编辑.工具.侧滚</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="857"/>
+        <location filename="../common/lc_commands.cpp" line="873"/>
         <source>Edit.Tool.ZoomRegion</source>
         <translation>编辑.工具.区域缩放</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="865"/>
+        <location filename="../common/lc_commands.cpp" line="881"/>
         <source>Edit.Cancel</source>
         <translation>编辑.取消</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="873"/>
+        <location filename="../common/lc_commands.cpp" line="889"/>
         <source>View.Preferences</source>
         <translation>视图.选项</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="881"/>
+        <location filename="../common/lc_commands.cpp" line="897"/>
         <source>View.ZoomIn</source>
         <translation>视图.放大</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="889"/>
+        <location filename="../common/lc_commands.cpp" line="905"/>
         <source>View.ZoomOut</source>
         <translation>视图.缩小</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="897"/>
+        <location filename="../common/lc_commands.cpp" line="913"/>
         <source>View.ZoomExtents</source>
         <translation>视图.缩放至全屏</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="905"/>
+        <location filename="../common/lc_commands.cpp" line="921"/>
         <source>View.LookAt</source>
         <translation>视图.居中选定物体</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="913"/>
+        <location filename="../common/lc_commands.cpp" line="929"/>
         <source>View.MoveForward</source>
         <translation>视图.向前移动</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="921"/>
+        <location filename="../common/lc_commands.cpp" line="937"/>
         <source>View.MoveBackward</source>
         <translation>视图.向后移动</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="929"/>
+        <location filename="../common/lc_commands.cpp" line="945"/>
         <source>View.MoveLeft</source>
         <translation>视图.向左移动</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="937"/>
+        <location filename="../common/lc_commands.cpp" line="953"/>
         <source>View.MoveRight</source>
         <translation>视图.向右移动</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="945"/>
+        <location filename="../common/lc_commands.cpp" line="961"/>
         <source>View.MoveUp</source>
         <translation>视图.向上移动</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="953"/>
+        <location filename="../common/lc_commands.cpp" line="969"/>
         <source>View.MoveDown</source>
         <translation>视图.向下移动</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="961"/>
+        <location filename="../common/lc_commands.cpp" line="977"/>
         <source>View.Viewpoint.Front</source>
         <translation>视图.视点.前</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="969"/>
+        <location filename="../common/lc_commands.cpp" line="985"/>
         <source>View.Viewpoint.Back</source>
         <translation>视图.视点.后</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="977"/>
+        <location filename="../common/lc_commands.cpp" line="993"/>
         <source>View.Viewpoint.Top</source>
         <translation>视图.视点.上</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="985"/>
+        <location filename="../common/lc_commands.cpp" line="1001"/>
         <source>View.Viewpoint.Bottom</source>
         <translation>视图.视点.下</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="993"/>
+        <location filename="../common/lc_commands.cpp" line="1009"/>
         <source>View.Viewpoint.Left</source>
         <translation>视图.视点.左</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1001"/>
+        <location filename="../common/lc_commands.cpp" line="1017"/>
         <source>View.Viewpoint.Right</source>
         <translation>视图.视点.右</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1009"/>
+        <location filename="../common/lc_commands.cpp" line="1025"/>
         <source>View.Viewpoint.Home</source>
         <translation>视图.视点.默认</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1017"/>
+        <location filename="../common/lc_commands.cpp" line="1033"/>
         <source>View.Cameras.None</source>
         <translation>视图.相机.无</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1025"/>
+        <location filename="../common/lc_commands.cpp" line="1041"/>
         <source>View.Cameras.Camera01</source>
         <translation>视图.相机.Camera01</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1033"/>
+        <location filename="../common/lc_commands.cpp" line="1049"/>
         <source>View.Cameras.Camera02</source>
         <translation>视图.相机.Camera02</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1041"/>
+        <location filename="../common/lc_commands.cpp" line="1057"/>
         <source>View.Cameras.Camera03</source>
         <translation>视图.相机.Camera03</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1049"/>
+        <location filename="../common/lc_commands.cpp" line="1065"/>
         <source>View.Cameras.Camera04</source>
         <translation>视图.相机.Camera04</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1057"/>
+        <location filename="../common/lc_commands.cpp" line="1073"/>
         <source>View.Cameras.Camera05</source>
         <translation>视图.相机.Camera05</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1065"/>
+        <location filename="../common/lc_commands.cpp" line="1081"/>
         <source>View.Cameras.Camera06</source>
         <translation>视图.相机.Camera06</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1073"/>
+        <location filename="../common/lc_commands.cpp" line="1089"/>
         <source>View.Cameras.Camera07</source>
         <translation>视图.相机.Camera07</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1081"/>
+        <location filename="../common/lc_commands.cpp" line="1097"/>
         <source>View.Cameras.Camera08</source>
         <translation>视图.相机.Camera08</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1089"/>
+        <location filename="../common/lc_commands.cpp" line="1105"/>
         <source>View.Cameras.Camera09</source>
         <translation>视图.相机.Camera09</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1097"/>
+        <location filename="../common/lc_commands.cpp" line="1113"/>
         <source>View.Cameras.Camera10</source>
         <translation>视图.相机.Camera10</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1105"/>
+        <location filename="../common/lc_commands.cpp" line="1121"/>
         <source>View.Cameras.Camera11</source>
         <translation>视图.相机.Camera11</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1113"/>
+        <location filename="../common/lc_commands.cpp" line="1129"/>
         <source>View.Cameras.Camera12</source>
         <translation>视图.相机.Camera12</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1121"/>
+        <location filename="../common/lc_commands.cpp" line="1137"/>
         <source>View.Cameras.Camera13</source>
         <translation>视图.相机.Camera13</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1129"/>
+        <location filename="../common/lc_commands.cpp" line="1145"/>
         <source>View.Cameras.Camera14</source>
         <translation>视图.相机.Camera14</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1137"/>
+        <location filename="../common/lc_commands.cpp" line="1153"/>
         <source>View.Cameras.Camera15</source>
         <translation>视图.相机.Camera15</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1145"/>
+        <location filename="../common/lc_commands.cpp" line="1161"/>
         <source>View.Cameras.Camera16</source>
         <translation>视图.相机.Camera16</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1153"/>
+        <location filename="../common/lc_commands.cpp" line="1169"/>
         <source>View.Time.First</source>
         <translation>视图.时间线.第一个</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1161"/>
+        <location filename="../common/lc_commands.cpp" line="1177"/>
         <source>View.Time.Previous</source>
         <translation>视图.时间线.上一个</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1169"/>
+        <location filename="../common/lc_commands.cpp" line="1185"/>
         <source>View.Time.Next</source>
         <translation>视图.时间线.下一个</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1177"/>
+        <location filename="../common/lc_commands.cpp" line="1193"/>
         <source>View.Time.Last</source>
         <translation>视图.时间线.最后一个</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1185"/>
+        <location filename="../common/lc_commands.cpp" line="1201"/>
         <source>View.Time.InsertBefore</source>
         <translation>视图.时间线.在前面插入</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1193"/>
+        <location filename="../common/lc_commands.cpp" line="1209"/>
         <source>View.Time.InsertAfter</source>
         <translation>视图.时间线.在后面插入</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1201"/>
+        <location filename="../common/lc_commands.cpp" line="1217"/>
         <source>View.Time.Delete</source>
         <translation>视图.时间线.删除</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1209"/>
+        <location filename="../common/lc_commands.cpp" line="1225"/>
         <source>View.Time.AddKeys</source>
         <translation>视图.时间线.添加关键帧</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1217"/>
+        <location filename="../common/lc_commands.cpp" line="1233"/>
         <source>View.SplitHorizontal</source>
         <translation>视图.水平分割</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1225"/>
+        <location filename="../common/lc_commands.cpp" line="1241"/>
         <source>View.SplitVertical</source>
         <translation>视图.垂直分割</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1233"/>
+        <location filename="../common/lc_commands.cpp" line="1249"/>
         <source>View.RemoveView</source>
         <translation>视图.移除视图</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1241"/>
+        <location filename="../common/lc_commands.cpp" line="1257"/>
         <source>View.ResetViews</source>
         <translation>视图.重置视图</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1249"/>
+        <location filename="../common/lc_commands.cpp" line="1265"/>
         <source>View.Toolbars.Standard</source>
         <translation>视图.工具栏.标准</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1257"/>
+        <location filename="../common/lc_commands.cpp" line="1273"/>
         <source>View.Toolbars.Tools</source>
         <translation>视图.工具栏.工具</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1265"/>
+        <location filename="../common/lc_commands.cpp" line="1281"/>
         <source>View.Toolbars.Time</source>
         <translation>视图.工具栏.时间</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1273"/>
+        <location filename="../common/lc_commands.cpp" line="1289"/>
         <source>View.Toolbars.Parts</source>
         <translation>视图.工具栏.零件</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1281"/>
+        <location filename="../common/lc_commands.cpp" line="1297"/>
         <source>View.Toolbars.Colors</source>
         <translation>视图.工具栏.颜色</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1289"/>
+        <location filename="../common/lc_commands.cpp" line="1305"/>
         <source>View.Toolbars.Properties</source>
         <translation>视图.工具栏.属性</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1297"/>
+        <location filename="../common/lc_commands.cpp" line="1313"/>
         <source>View.Toolbars.Timeline</source>
         <translation>视图.工具栏.时间线</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1305"/>
+        <location filename="../common/lc_commands.cpp" line="1321"/>
         <source>View.Toolbars.Preview</source>
         <translation>视图.工具栏.预览</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1313"/>
+        <location filename="../common/lc_commands.cpp" line="1329"/>
         <source>View.FullScreen</source>
         <translation>视图.全屏</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1321"/>
+        <location filename="../common/lc_commands.cpp" line="1337"/>
         <source>View.CloseCurrentTab</source>
         <translation>视图.关闭当前标签页</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1329"/>
+        <location filename="../common/lc_commands.cpp" line="1345"/>
         <source>View.Shade.Wireframe</source>
         <translation>视图.着色.线框</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1337"/>
+        <location filename="../common/lc_commands.cpp" line="1353"/>
         <source>View.Shade.Flat</source>
         <translation>视图.着色.平坦</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1345"/>
+        <location filename="../common/lc_commands.cpp" line="1361"/>
         <source>View.Shade.DefaultLights</source>
         <translation>视图.着色.默认光照</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1353"/>
+        <location filename="../common/lc_commands.cpp" line="1369"/>
         <source>View.Projection.Perspective</source>
         <translation>视图.投影.透视</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1361"/>
+        <location filename="../common/lc_commands.cpp" line="1377"/>
         <source>View.Projection.Orthographic</source>
         <translation>视图.投影.正交</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1369"/>
+        <location filename="../common/lc_commands.cpp" line="1385"/>
         <source>View.ToggleViewSphere</source>
         <translation>视图.切换视图球</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1377"/>
+        <location filename="../common/lc_commands.cpp" line="1393"/>
         <source>View.ToggleAxisIcon</source>
         <translation>视图.切换坐标轴图标</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1385"/>
+        <location filename="../common/lc_commands.cpp" line="1401"/>
         <source>View.ToggleGrid</source>
         <translation>视图.切换网格</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1393"/>
+        <location filename="../common/lc_commands.cpp" line="1409"/>
         <source>View.FadePreviousSteps</source>
         <translation>视图.淡化前序步骤</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1401"/>
+        <location filename="../common/lc_commands.cpp" line="1417"/>
         <source>Piece.Insert</source>
         <translation>零件.插入</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1409"/>
+        <location filename="../common/lc_commands.cpp" line="1425"/>
         <source>Piece.Delete</source>
         <translation>零件.删除</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1417"/>
+        <location filename="../common/lc_commands.cpp" line="1433"/>
         <source>Piece.Duplicate</source>
         <translation>零件.复制</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1425"/>
+        <location filename="../common/lc_commands.cpp" line="1441"/>
         <source>Piece.PaintSelected</source>
         <translation>零件.上色选定零件</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1433"/>
+        <location filename="../common/lc_commands.cpp" line="1449"/>
         <source>Piece.ResetPivotPoint</source>
         <translation>零件.重置枢轴点</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1441"/>
+        <location filename="../common/lc_commands.cpp" line="1457"/>
         <source>Piece.RemoveKeyFrames</source>
         <translation>零件.移除关键帧</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1449"/>
+        <location filename="../common/lc_commands.cpp" line="1465"/>
         <source>Piece.ControlPoint.Insert</source>
         <translation>零件.控制点.插入</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1457"/>
+        <location filename="../common/lc_commands.cpp" line="1473"/>
         <source>Piece.ControlPoint.Remove</source>
         <translation>零件.控制点.移除</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1465"/>
+        <location filename="../common/lc_commands.cpp" line="1481"/>
         <source>Piece.TrainTrack.FocusNext</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Piece.TrainTrack.FocusNext</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1473"/>
+        <location filename="../common/lc_commands.cpp" line="1489"/>
         <source>Piece.TrainTrack.FocusPrevious</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Piece.TrainTrack.FocusPrevious</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1481"/>
+        <location filename="../common/lc_commands.cpp" line="1497"/>
         <source>Piece.TrainTrack.Rotate</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Piece.TrainTrack.Rotate</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1489"/>
+        <location filename="../common/lc_commands.cpp" line="1505"/>
         <source>Piece.Move.PlusX</source>
         <translation>零件.移动.+X</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1497"/>
+        <location filename="../common/lc_commands.cpp" line="1513"/>
         <source>Piece.Move.MinusX</source>
         <translation>零件.移动.-X</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1505"/>
+        <location filename="../common/lc_commands.cpp" line="1521"/>
         <source>Piece.Move.PlusY</source>
         <translation>零件.移动.+Y</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1513"/>
+        <location filename="../common/lc_commands.cpp" line="1529"/>
         <source>Piece.Move.MinusY</source>
         <translation>零件.移动.-Y</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1521"/>
+        <location filename="../common/lc_commands.cpp" line="1537"/>
         <source>Piece.Move.PlusZ</source>
         <translation>零件.移动.+Z</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1529"/>
+        <location filename="../common/lc_commands.cpp" line="1545"/>
         <source>Piece.Move.MinusZ</source>
         <translation>零件.移动.-Z</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1537"/>
+        <location filename="../common/lc_commands.cpp" line="1553"/>
         <source>Piece.Rotate.PlusX</source>
         <translation>零件.旋转.+X</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1545"/>
+        <location filename="../common/lc_commands.cpp" line="1561"/>
         <source>Piece.Rotate.MinusX</source>
         <translation>零件.旋转.-X</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1553"/>
+        <location filename="../common/lc_commands.cpp" line="1569"/>
         <source>Piece.Rotate.PlusY</source>
         <translation>零件.旋转.+Y</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1561"/>
+        <location filename="../common/lc_commands.cpp" line="1577"/>
         <source>Piece.Rotate.MinusY</source>
         <translation>零件.旋转.-Y</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1569"/>
+        <location filename="../common/lc_commands.cpp" line="1585"/>
         <source>Piece.Rotate.PlusZ</source>
         <translation>零件.旋转.+Z</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1577"/>
+        <location filename="../common/lc_commands.cpp" line="1593"/>
         <source>Piece.Rotate.MinusZ</source>
         <translation>零件.旋转.-Z</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1585"/>
+        <location filename="../common/lc_commands.cpp" line="1601"/>
         <source>Piece.MinifigWizard</source>
         <translation>零件.人仔向导</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1593"/>
+        <location filename="../common/lc_commands.cpp" line="1609"/>
         <source>Piece.Array</source>
         <translation>零件.阵列</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1601"/>
+        <location filename="../common/lc_commands.cpp" line="1617"/>
         <source>Piece.ViewSelectedModel</source>
         <translation>零件.查看选定子模型</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1609"/>
+        <location filename="../common/lc_commands.cpp" line="1625"/>
         <source>Piece.MoveSelectionToModel</source>
         <translation>零件.将选定零件移至子模型</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1617"/>
+        <location filename="../common/lc_commands.cpp" line="1633"/>
         <source>Piece.InlineSelectedModels</source>
         <translation>零件.展开选定子模型</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1625"/>
+        <location filename="../common/lc_commands.cpp" line="1641"/>
         <source>Piece.EditSelectedSubmodel</source>
         <translation>零件.编辑选定子模型</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1633"/>
+        <location filename="../common/lc_commands.cpp" line="1649"/>
         <source>Piece.EditEndSubmodel</source>
         <translation>零件.结束子模型编辑</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1641"/>
+        <location filename="../common/lc_commands.cpp" line="1657"/>
         <source>Piece.Group</source>
         <translation>零件.编组</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1649"/>
+        <location filename="../common/lc_commands.cpp" line="1665"/>
         <source>Piece.Ungroup</source>
         <translation>零件.解组</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1657"/>
+        <location filename="../common/lc_commands.cpp" line="1673"/>
         <source>Piece.GroupAdd</source>
         <translation>零件.添加到组</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1665"/>
+        <location filename="../common/lc_commands.cpp" line="1681"/>
         <source>Piece.GroupRemove</source>
         <translation>零件.从组中移除</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1673"/>
+        <location filename="../common/lc_commands.cpp" line="1689"/>
         <source>Piece.GroupEdit</source>
         <translation>零件.编辑组</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1681"/>
+        <location filename="../common/lc_commands.cpp" line="1697"/>
         <source>Piece.HideSelected</source>
         <translation>零件.隐藏选定</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1689"/>
+        <location filename="../common/lc_commands.cpp" line="1705"/>
         <source>Piece.HideUnselected</source>
         <translation>零件.隐藏未选定</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1697"/>
+        <location filename="../common/lc_commands.cpp" line="1713"/>
         <source>Piece.UnhideSelected</source>
         <translation>零件.显示选定</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1705"/>
+        <location filename="../common/lc_commands.cpp" line="1721"/>
         <source>Piece.UnhideAll</source>
         <translation>零件.全部显示</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1713"/>
+        <location filename="../common/lc_commands.cpp" line="1729"/>
         <source>Piece.ShowEarlier</source>
         <translation>零件.更早步骤显示</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1721"/>
+        <location filename="../common/lc_commands.cpp" line="1737"/>
         <source>Piece.ShowLater</source>
         <translation>零件.更晚步骤显示</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1729"/>
+        <location filename="../common/lc_commands.cpp" line="1745"/>
         <source>Model.New</source>
         <translation>模型.新建子模型</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1737"/>
+        <location filename="../common/lc_commands.cpp" line="1753"/>
         <source>Model.Properties</source>
         <translation>模型.属性</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1745"/>
+        <location filename="../common/lc_commands.cpp" line="1761"/>
         <source>Model.List</source>
         <translation>模型.列表</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1753"/>
+        <location filename="../common/lc_commands.cpp" line="1769"/>
         <source>Model.Model01</source>
         <translation>模型.Model01</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1761"/>
+        <location filename="../common/lc_commands.cpp" line="1777"/>
         <source>Model.Model02</source>
         <translation>模型.Model02</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1769"/>
+        <location filename="../common/lc_commands.cpp" line="1785"/>
         <source>Model.Model03</source>
         <translation>模型.Model03</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1777"/>
+        <location filename="../common/lc_commands.cpp" line="1793"/>
         <source>Model.Model04</source>
         <translation>模型.Model04</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1785"/>
+        <location filename="../common/lc_commands.cpp" line="1801"/>
         <source>Model.Model05</source>
         <translation>模型.Model05</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1793"/>
+        <location filename="../common/lc_commands.cpp" line="1809"/>
         <source>Model.Model06</source>
         <translation>模型.Model06</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1801"/>
+        <location filename="../common/lc_commands.cpp" line="1817"/>
         <source>Model.Model07</source>
         <translation>模型.Model07</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1809"/>
+        <location filename="../common/lc_commands.cpp" line="1825"/>
         <source>Model.Model08</source>
         <translation>模型.Model08</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1817"/>
+        <location filename="../common/lc_commands.cpp" line="1833"/>
         <source>Model.Model09</source>
         <translation>模型.Model09</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1825"/>
+        <location filename="../common/lc_commands.cpp" line="1841"/>
         <source>Model.Model10</source>
         <translation>模型.Model10</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1833"/>
+        <location filename="../common/lc_commands.cpp" line="1849"/>
         <source>Model.Model11</source>
         <translation>模型.Model11</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1841"/>
+        <location filename="../common/lc_commands.cpp" line="1857"/>
         <source>Model.Model12</source>
         <translation>模型.Model12</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1849"/>
+        <location filename="../common/lc_commands.cpp" line="1865"/>
         <source>Model.Model13</source>
         <translation>模型.Model13</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1857"/>
+        <location filename="../common/lc_commands.cpp" line="1873"/>
         <source>Model.Model14</source>
         <translation>模型.Model14</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1865"/>
+        <location filename="../common/lc_commands.cpp" line="1881"/>
         <source>Model.Model15</source>
         <translation>模型.Model15</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1873"/>
+        <location filename="../common/lc_commands.cpp" line="1889"/>
         <source>Model.Model16</source>
         <translation>模型.Model16</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1881"/>
+        <location filename="../common/lc_commands.cpp" line="1897"/>
         <source>Model.Model17</source>
         <translation>模型.Model17</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1889"/>
+        <location filename="../common/lc_commands.cpp" line="1905"/>
         <source>Model.Model18</source>
         <translation>模型.Model18</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1897"/>
+        <location filename="../common/lc_commands.cpp" line="1913"/>
         <source>Model.Model19</source>
         <translation>模型.Model19</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1905"/>
+        <location filename="../common/lc_commands.cpp" line="1921"/>
         <source>Model.Model20</source>
         <translation>模型.Model20</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1913"/>
+        <location filename="../common/lc_commands.cpp" line="1929"/>
         <source>Model.Model21</source>
         <translation>模型.Model21</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1921"/>
+        <location filename="../common/lc_commands.cpp" line="1937"/>
         <source>Model.Model22</source>
         <translation>模型.Model22</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1929"/>
+        <location filename="../common/lc_commands.cpp" line="1945"/>
         <source>Model.Model23</source>
         <translation>模型.Model23</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1937"/>
+        <location filename="../common/lc_commands.cpp" line="1953"/>
         <source>Model.Model24</source>
         <translation>模型.Model24</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1945"/>
+        <location filename="../common/lc_commands.cpp" line="1961"/>
         <source>Model.Model25</source>
         <translation>模型.Model25</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1953"/>
+        <location filename="../common/lc_commands.cpp" line="1969"/>
         <source>Model.Model26</source>
         <translation>模型.Model26</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1961"/>
+        <location filename="../common/lc_commands.cpp" line="1977"/>
         <source>Model.Model27</source>
         <translation>模型.Model27</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1969"/>
+        <location filename="../common/lc_commands.cpp" line="1985"/>
         <source>Model.Model28</source>
         <translation>模型.Model28</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1977"/>
+        <location filename="../common/lc_commands.cpp" line="1993"/>
         <source>Model.Model29</source>
         <translation>模型.Model29</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1985"/>
+        <location filename="../common/lc_commands.cpp" line="2001"/>
         <source>Model.Model30</source>
         <translation>模型.Model30</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1993"/>
+        <location filename="../common/lc_commands.cpp" line="2009"/>
         <source>Model.Model31</source>
         <translation>模型.Model31</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2001"/>
+        <location filename="../common/lc_commands.cpp" line="2017"/>
         <source>Model.Model32</source>
         <translation>模型.Model32</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2009"/>
+        <location filename="../common/lc_commands.cpp" line="2025"/>
         <source>Model.Model33</source>
         <translation>模型.Model33</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2017"/>
+        <location filename="../common/lc_commands.cpp" line="2033"/>
         <source>Model.Model34</source>
         <translation>模型.Model34</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2025"/>
+        <location filename="../common/lc_commands.cpp" line="2041"/>
         <source>Model.Model35</source>
         <translation>模型.Model35</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2033"/>
+        <location filename="../common/lc_commands.cpp" line="2049"/>
         <source>Model.Model36</source>
         <translation>模型.Model36</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2041"/>
+        <location filename="../common/lc_commands.cpp" line="2057"/>
         <source>Model.Model37</source>
         <translation>模型.Model37</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2049"/>
+        <location filename="../common/lc_commands.cpp" line="2065"/>
         <source>Model.Model38</source>
         <translation>模型.Model38</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2057"/>
+        <location filename="../common/lc_commands.cpp" line="2073"/>
         <source>Model.Model39</source>
         <translation>模型.Model39</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2065"/>
+        <location filename="../common/lc_commands.cpp" line="2081"/>
         <source>Model.Model40</source>
         <translation>模型.Model40</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2073"/>
+        <location filename="../common/lc_commands.cpp" line="2089"/>
         <source>Help.WhatsThis</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Help.WhatsThis</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2081"/>
+        <location filename="../common/lc_commands.cpp" line="2097"/>
         <source>Help.HomePage</source>
         <translation>帮助.主页</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2089"/>
+        <location filename="../common/lc_commands.cpp" line="2105"/>
         <source>Help.BugReport</source>
         <translation>帮助.报告错误</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2097"/>
+        <location filename="../common/lc_commands.cpp" line="2113"/>
         <source>Help.Updates</source>
         <translation>帮助.检查更新</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2105"/>
+        <location filename="../common/lc_commands.cpp" line="2121"/>
         <source>Help.About</source>
         <translation>帮助.关于</translation>
+    </message>
+    <message>
+        <source>File.Render.Eyesight</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
     <name>Camera Projection</name>
     <message>
-        <location filename="../common/camera.cpp" line="63"/>
+        <location filename="../common/camera.cpp" line="61"/>
         <source>Perspective</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">看法</translation>
     </message>
     <message>
-        <location filename="../common/camera.cpp" line="66"/>
+        <location filename="../common/camera.cpp" line="64"/>
         <source>Orthographic</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">正字法</translation>
@@ -1475,21 +1489,33 @@
     </message>
     <message>
         <location filename="../common/object.cpp" line="93"/>
-        <source>Change Spot Light Cone Angle</source>
-        <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">更改聚光灯锥角</translation>
+        <source>Change Spotlight Cone Angle</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../common/object.cpp" line="96"/>
-        <source>Change Spot Light Penumbra Angle</source>
-        <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">更改聚光灯半影角度</translation>
+        <source>Change Spotlight Penumbra Angle</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../common/object.cpp" line="99"/>
+        <source>Change Spotlight POV-Ray Tightness</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Change Spot Light Cone Angle</source>
+        <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
+        <translation type="obsolete">更改聚光灯锥角</translation>
+    </message>
+    <message>
+        <source>Change Spot Light Penumbra Angle</source>
+        <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
+        <translation type="obsolete">更改聚光灯半影角度</translation>
+    </message>
+    <message>
         <source>Change Spot Light POV-Ray Tightness</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">改变聚光灯POV-Ray密封性</translation>
+        <translation type="obsolete">改变聚光灯POV-Ray密封性</translation>
     </message>
     <message>
         <location filename="../common/object.cpp" line="102"/>
@@ -1507,25 +1533,25 @@
 <context>
     <name>Light Shapes</name>
     <message>
-        <location filename="../common/light.cpp" line="76"/>
+        <location filename="../common/light.cpp" line="77"/>
         <source>Rectangle</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">长方形</translation>
     </message>
     <message>
-        <location filename="../common/light.cpp" line="79"/>
+        <location filename="../common/light.cpp" line="80"/>
         <source>Square</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">正方形</translation>
     </message>
     <message>
-        <location filename="../common/light.cpp" line="82"/>
+        <location filename="../common/light.cpp" line="83"/>
         <source>Disk</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">磁盘</translation>
     </message>
     <message>
-        <location filename="../common/light.cpp" line="85"/>
+        <location filename="../common/light.cpp" line="86"/>
         <source>Ellipse</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">椭圆</translation>
@@ -1534,25 +1560,29 @@
 <context>
     <name>Light Types</name>
     <message>
-        <location filename="../common/light.cpp" line="43"/>
+        <location filename="../common/light.cpp" line="44"/>
         <source>Point Light</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">点光源</translation>
     </message>
     <message>
-        <location filename="../common/light.cpp" line="46"/>
         <source>Spot Light</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
+        <translation type="obsolete">聚光灯</translation>
+    </message>
+    <message>
+        <location filename="../common/light.cpp" line="47"/>
+        <source>Spotlight</source>
         <translation type="unfinished">聚光灯</translation>
     </message>
     <message>
-        <location filename="../common/light.cpp" line="49"/>
+        <location filename="../common/light.cpp" line="50"/>
         <source>Directional Light</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">定向光</translation>
     </message>
     <message>
-        <location filename="../common/light.cpp" line="52"/>
+        <location filename="../common/light.cpp" line="53"/>
         <source>Area Light</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">区域光</translation>
@@ -1660,71 +1690,75 @@
         <translation>选择相同零件和颜色</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="386"/>
+        <location filename="../common/lc_commands.cpp" line="402"/>
         <source>Relative Transforms</source>
         <translation>相对变换</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="434"/>
+        <location filename="../common/lc_commands.cpp" line="450"/>
         <source>Move Snap Enabled</source>
         <translation>移动吸附已启用</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="738"/>
+        <location filename="../common/lc_commands.cpp" line="754"/>
         <source>Point Light</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">点光源</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="746"/>
         <source>Spot Light</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">聚光灯</translation>
+        <translation type="obsolete">聚光灯</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="754"/>
+        <location filename="../common/lc_commands.cpp" line="770"/>
         <source>Directional Light</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">定向光</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="762"/>
+        <location filename="../common/lc_commands.cpp" line="778"/>
         <source>Area Light</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">区域光</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1186"/>
+        <location filename="../common/lc_commands.cpp" line="1202"/>
         <source>Insert Before</source>
         <translation>在前面插入</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1194"/>
+        <location filename="../common/lc_commands.cpp" line="1210"/>
         <source>Insert After</source>
         <translation>在后面插入</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1602"/>
+        <location filename="../common/lc_commands.cpp" line="1458"/>
+        <source>Remove &amp;Keyframes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commands.cpp" line="1618"/>
         <source>Open Selected Model</source>
         <translation>打开选定模型</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1626"/>
+        <location filename="../common/lc_commands.cpp" line="1642"/>
         <source>Edit Selected Submodel</source>
         <translation>编辑选定子模型</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1634"/>
+        <location filename="../common/lc_commands.cpp" line="1650"/>
         <source>End Submodel Editing</source>
         <translation>结束子模型编辑</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1730"/>
+        <location filename="../common/lc_commands.cpp" line="1746"/>
         <source>New Submodel...</source>
         <translation>新建子模型...</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1738"/>
+        <location filename="../common/lc_commands.cpp" line="1754"/>
         <source>Prope&amp;rties...</source>
         <translation>属性...</translation>
     </message>
@@ -1867,185 +1901,195 @@
         <translation>按名称选择...</translation>
     </message>
     <message>
+        <location filename="../common/lc_commands.cpp" line="386"/>
+        <source>Adjacent Selection</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <location filename="../common/lc_commands.cpp" line="394"/>
+        <source>Connected Selection</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commands.cpp" line="410"/>
         <source>Absolute Transforms</source>
         <translation>绝对变换</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="402"/>
+        <location filename="../common/lc_commands.cpp" line="418"/>
         <source>Toggle Relative Transforms</source>
         <translation>切换相对变换</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="410"/>
+        <location filename="../common/lc_commands.cpp" line="426"/>
         <source>Rotate Separately</source>
         <translation>分别旋转</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="418"/>
+        <location filename="../common/lc_commands.cpp" line="434"/>
         <source>Rotate Together</source>
         <translation>整体旋转</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="426"/>
+        <location filename="../common/lc_commands.cpp" line="442"/>
         <source>Toggle Separate Transforms</source>
         <translation>切换分别变换</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="442"/>
-        <location filename="../common/lc_commands.cpp" line="522"/>
-        <location filename="../common/lc_commands.cpp" line="610"/>
-        <location filename="../common/lc_commands.cpp" line="1018"/>
+        <location filename="../common/lc_commands.cpp" line="458"/>
+        <location filename="../common/lc_commands.cpp" line="538"/>
+        <location filename="../common/lc_commands.cpp" line="626"/>
+        <location filename="../common/lc_commands.cpp" line="1034"/>
         <source>None</source>
         <translation>无</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="450"/>
-        <location filename="../common/lc_commands.cpp" line="530"/>
+        <location filename="../common/lc_commands.cpp" line="466"/>
+        <location filename="../common/lc_commands.cpp" line="546"/>
         <source>1/20 Stud</source>
         <translation>1/20 凸点</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="458"/>
-        <location filename="../common/lc_commands.cpp" line="538"/>
+        <location filename="../common/lc_commands.cpp" line="474"/>
+        <location filename="../common/lc_commands.cpp" line="554"/>
         <source>1/4 Stud</source>
         <translation>1/4 凸点</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="466"/>
-        <location filename="../common/lc_commands.cpp" line="546"/>
+        <location filename="../common/lc_commands.cpp" line="482"/>
+        <location filename="../common/lc_commands.cpp" line="562"/>
         <source>1 Flat</source>
         <translation>1 板高</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="474"/>
-        <location filename="../common/lc_commands.cpp" line="554"/>
+        <location filename="../common/lc_commands.cpp" line="490"/>
+        <location filename="../common/lc_commands.cpp" line="570"/>
         <source>1/2 Stud</source>
         <translation>1/2 凸点</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="482"/>
-        <location filename="../common/lc_commands.cpp" line="562"/>
+        <location filename="../common/lc_commands.cpp" line="498"/>
+        <location filename="../common/lc_commands.cpp" line="578"/>
         <source>1 Stud</source>
         <translation>1 凸点</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="490"/>
+        <location filename="../common/lc_commands.cpp" line="506"/>
         <source>2 Studs</source>
         <translation>2 凸点</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="498"/>
+        <location filename="../common/lc_commands.cpp" line="514"/>
         <source>3 Studs</source>
         <translation>3 凸点</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="506"/>
+        <location filename="../common/lc_commands.cpp" line="522"/>
         <source>4 Studs</source>
         <translation>4 凸点</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="514"/>
+        <location filename="../common/lc_commands.cpp" line="530"/>
         <source>8 Studs</source>
         <translation>8 凸点</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="570"/>
+        <location filename="../common/lc_commands.cpp" line="586"/>
         <source>1 Brick</source>
         <translation>1 砖高</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="578"/>
+        <location filename="../common/lc_commands.cpp" line="594"/>
         <source>2 Bricks</source>
         <translation>2 砖高</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="586"/>
+        <location filename="../common/lc_commands.cpp" line="602"/>
         <source>4 Bricks</source>
         <translation>4 砖高</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="594"/>
+        <location filename="../common/lc_commands.cpp" line="610"/>
         <source>8 Bricks</source>
         <translation>8 砖高</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="602"/>
+        <location filename="../common/lc_commands.cpp" line="618"/>
         <source>Rotation Snap Enabled</source>
         <translation>角度吸附已启用</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="618"/>
+        <location filename="../common/lc_commands.cpp" line="634"/>
         <source>1 Degree</source>
         <translation>1 度</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="626"/>
+        <location filename="../common/lc_commands.cpp" line="642"/>
         <source>5 Degrees</source>
         <translation>5 度</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="634"/>
+        <location filename="../common/lc_commands.cpp" line="650"/>
         <source>15 Degrees</source>
         <translation>15 度</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="642"/>
+        <location filename="../common/lc_commands.cpp" line="658"/>
         <source>22.5 Degrees</source>
         <translation>22.5 度</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="650"/>
+        <location filename="../common/lc_commands.cpp" line="666"/>
         <source>30 Degrees</source>
         <translation>30 度</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="658"/>
+        <location filename="../common/lc_commands.cpp" line="674"/>
         <source>45 Degrees</source>
         <translation>45 度</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="666"/>
+        <location filename="../common/lc_commands.cpp" line="682"/>
         <source>60 Degrees</source>
         <translation>60 度</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="674"/>
+        <location filename="../common/lc_commands.cpp" line="690"/>
         <source>90 Degrees</source>
         <translation>90 度</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="682"/>
+        <location filename="../common/lc_commands.cpp" line="698"/>
         <source>180 Degrees</source>
         <translation>180 度</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="690"/>
+        <location filename="../common/lc_commands.cpp" line="706"/>
         <source>Transform</source>
         <translation>变换</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="698"/>
+        <location filename="../common/lc_commands.cpp" line="714"/>
         <source>Absolute Translation</source>
         <translation>绝对平移</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="706"/>
+        <location filename="../common/lc_commands.cpp" line="722"/>
         <source>Relative Translation</source>
         <translation>相对平移</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="714"/>
+        <location filename="../common/lc_commands.cpp" line="730"/>
         <source>Absolute Rotation</source>
         <translation>绝对旋转</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="722"/>
+        <location filename="../common/lc_commands.cpp" line="738"/>
         <source>Relative Rotation</source>
         <translation>相对旋转</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="730"/>
+        <location filename="../common/lc_commands.cpp" line="746"/>
         <source>Insert</source>
         <translation>插入</translation>
     </message>
@@ -2054,241 +2098,242 @@
         <translation type="vanished">点光源</translation>
     </message>
     <message>
+        <location filename="../common/lc_commands.cpp" line="762"/>
         <source>Spotlight</source>
-        <translation type="vanished">聚光灯</translation>
+        <translation>聚光灯</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="770"/>
+        <location filename="../common/lc_commands.cpp" line="786"/>
         <source>Camera</source>
         <translation>相机</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="778"/>
+        <location filename="../common/lc_commands.cpp" line="794"/>
         <source>Select</source>
         <translation>选择</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="786"/>
+        <location filename="../common/lc_commands.cpp" line="802"/>
         <source>Move</source>
         <translation>移动</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="794"/>
+        <location filename="../common/lc_commands.cpp" line="810"/>
         <source>Rotate</source>
         <translation>旋转</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="802"/>
+        <location filename="../common/lc_commands.cpp" line="818"/>
         <source>Delete</source>
         <translation>删除</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="810"/>
+        <location filename="../common/lc_commands.cpp" line="826"/>
         <source>Paint</source>
         <translation>上色</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="818"/>
+        <location filename="../common/lc_commands.cpp" line="834"/>
         <source>Color Picker</source>
         <translation>取色器</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="826"/>
+        <location filename="../common/lc_commands.cpp" line="842"/>
         <source>Zoom</source>
         <translation>缩放</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="834"/>
+        <location filename="../common/lc_commands.cpp" line="850"/>
         <source>Pan</source>
         <translation>平移视图</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="842"/>
+        <location filename="../common/lc_commands.cpp" line="858"/>
         <source>Rotate View</source>
         <translation>旋转视图</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="850"/>
+        <location filename="../common/lc_commands.cpp" line="866"/>
         <source>Roll</source>
         <translation>侧滚视图</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="858"/>
+        <location filename="../common/lc_commands.cpp" line="874"/>
         <source>Zoom Region</source>
         <translation>区域缩放</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="866"/>
+        <location filename="../common/lc_commands.cpp" line="882"/>
         <source>Cancel Action</source>
         <translation>取消操作</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="874"/>
+        <location filename="../common/lc_commands.cpp" line="890"/>
         <source>P&amp;references...</source>
         <translation>选项...</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="882"/>
+        <location filename="../common/lc_commands.cpp" line="898"/>
         <source>Zoom In</source>
         <translation>放大</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="890"/>
+        <location filename="../common/lc_commands.cpp" line="906"/>
         <source>Zoom Out</source>
         <translation>缩小</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="898"/>
+        <location filename="../common/lc_commands.cpp" line="914"/>
         <source>Zoom E&amp;xtents</source>
         <translation>缩放至全屏</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="906"/>
+        <location filename="../common/lc_commands.cpp" line="922"/>
         <source>Look At</source>
         <translation>居中选定物体</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="914"/>
+        <location filename="../common/lc_commands.cpp" line="930"/>
         <source>Move Forward</source>
         <translation>向前移动</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="922"/>
+        <location filename="../common/lc_commands.cpp" line="938"/>
         <source>Move Backward</source>
         <translation>向后移动</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="930"/>
+        <location filename="../common/lc_commands.cpp" line="946"/>
         <source>Move Left</source>
         <translation>向左移动</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="938"/>
+        <location filename="../common/lc_commands.cpp" line="954"/>
         <source>Move Right</source>
         <translation>向右移动</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="946"/>
+        <location filename="../common/lc_commands.cpp" line="962"/>
         <source>Move Up</source>
         <translation>向上移动</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="954"/>
+        <location filename="../common/lc_commands.cpp" line="970"/>
         <source>Move Down</source>
         <translation>向下移动</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="962"/>
+        <location filename="../common/lc_commands.cpp" line="978"/>
         <source>&amp;Front</source>
         <translation>前</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="970"/>
+        <location filename="../common/lc_commands.cpp" line="986"/>
         <source>&amp;Back</source>
         <translation>后</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="978"/>
+        <location filename="../common/lc_commands.cpp" line="994"/>
         <source>&amp;Top</source>
         <translation>上</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="986"/>
+        <location filename="../common/lc_commands.cpp" line="1002"/>
         <source>B&amp;ottom</source>
         <translation>下</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="994"/>
+        <location filename="../common/lc_commands.cpp" line="1010"/>
         <source>&amp;Left</source>
         <translation>左</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1002"/>
+        <location filename="../common/lc_commands.cpp" line="1018"/>
         <source>&amp;Right</source>
         <translation>右</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1010"/>
+        <location filename="../common/lc_commands.cpp" line="1026"/>
         <source>&amp;Home</source>
         <translation>默认</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1026"/>
+        <location filename="../common/lc_commands.cpp" line="1042"/>
         <source>Camera 1</source>
         <translation>相机 1</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1034"/>
+        <location filename="../common/lc_commands.cpp" line="1050"/>
         <source>Camera 2</source>
         <translation>相机 2</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1042"/>
+        <location filename="../common/lc_commands.cpp" line="1058"/>
         <source>Camera 3</source>
         <translation>相机 3</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1050"/>
+        <location filename="../common/lc_commands.cpp" line="1066"/>
         <source>Camera 4</source>
         <translation>相机 4</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1058"/>
+        <location filename="../common/lc_commands.cpp" line="1074"/>
         <source>Camera 5</source>
         <translation>相机 5</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1066"/>
+        <location filename="../common/lc_commands.cpp" line="1082"/>
         <source>Camera 6</source>
         <translation>相机 6</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1074"/>
+        <location filename="../common/lc_commands.cpp" line="1090"/>
         <source>Camera 7</source>
         <translation>相机 7</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1082"/>
+        <location filename="../common/lc_commands.cpp" line="1098"/>
         <source>Camera 8</source>
         <translation>相机 8</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1090"/>
+        <location filename="../common/lc_commands.cpp" line="1106"/>
         <source>Camera 9</source>
         <translation>相机 9</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1098"/>
+        <location filename="../common/lc_commands.cpp" line="1114"/>
         <source>Camera 10</source>
         <translation>相机 10</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1106"/>
+        <location filename="../common/lc_commands.cpp" line="1122"/>
         <source>Camera 11</source>
         <translation>相机 11</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1114"/>
+        <location filename="../common/lc_commands.cpp" line="1130"/>
         <source>Camera 12</source>
         <translation>相机 12</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1122"/>
+        <location filename="../common/lc_commands.cpp" line="1138"/>
         <source>Camera 13</source>
         <translation>相机 13</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1130"/>
+        <location filename="../common/lc_commands.cpp" line="1146"/>
         <source>Camera 14</source>
         <translation>相机 14</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1138"/>
+        <location filename="../common/lc_commands.cpp" line="1154"/>
         <source>Camera 15</source>
         <translation>相机 15</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1146"/>
+        <location filename="../common/lc_commands.cpp" line="1162"/>
         <source>Camera 16</source>
         <translation>相机 16</translation>
     </message>
@@ -2297,592 +2342,591 @@
         <translation type="vanished">重置</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1154"/>
+        <location filename="../common/lc_commands.cpp" line="1170"/>
         <source>First</source>
         <translation>第一个</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1162"/>
+        <location filename="../common/lc_commands.cpp" line="1178"/>
         <source>Previous</source>
         <translation>上一个</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1170"/>
+        <location filename="../common/lc_commands.cpp" line="1186"/>
         <source>Next</source>
         <translation>下一个</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1178"/>
+        <location filename="../common/lc_commands.cpp" line="1194"/>
         <source>Last</source>
         <translation>最后一个</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1202"/>
-        <location filename="../common/lc_commands.cpp" line="2130"/>
+        <location filename="../common/lc_commands.cpp" line="1218"/>
+        <location filename="../common/lc_commands.cpp" line="2146"/>
         <source>Remove Step</source>
         <translation>移除步骤</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1210"/>
+        <location filename="../common/lc_commands.cpp" line="1226"/>
         <source>Add Keys</source>
         <translation>添加关键帧</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1218"/>
+        <location filename="../common/lc_commands.cpp" line="1234"/>
         <source>Split &amp;Horizontal</source>
         <translation>水平分割</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1226"/>
+        <location filename="../common/lc_commands.cpp" line="1242"/>
         <source>Split &amp;Vertical</source>
         <translation>垂直分割</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1234"/>
+        <location filename="../common/lc_commands.cpp" line="1250"/>
         <source>Re&amp;move View</source>
         <translation>移除视图</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1242"/>
+        <location filename="../common/lc_commands.cpp" line="1258"/>
         <source>Rese&amp;t Views</source>
         <translation>重置视图</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1250"/>
+        <location filename="../common/lc_commands.cpp" line="1266"/>
         <source>Standard</source>
         <translation>标准</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1258"/>
+        <location filename="../common/lc_commands.cpp" line="1274"/>
         <source>Tools</source>
         <translation>工具</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1266"/>
+        <location filename="../common/lc_commands.cpp" line="1282"/>
         <source>Time</source>
         <translation>时间</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1274"/>
+        <location filename="../common/lc_commands.cpp" line="1290"/>
         <source>Pieces</source>
         <translation>零件</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1282"/>
+        <location filename="../common/lc_commands.cpp" line="1298"/>
         <source>Colors</source>
         <translation>颜色</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1290"/>
+        <location filename="../common/lc_commands.cpp" line="1306"/>
         <source>Properties</source>
         <translation>属性</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1298"/>
+        <location filename="../common/lc_commands.cpp" line="1314"/>
         <source>Timeline</source>
         <translation>时间线</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1306"/>
+        <location filename="../common/lc_commands.cpp" line="1322"/>
         <source>Preview</source>
         <translation>预览</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1314"/>
+        <location filename="../common/lc_commands.cpp" line="1330"/>
         <source>&amp;Full Screen</source>
         <translation>全屏</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1322"/>
+        <location filename="../common/lc_commands.cpp" line="1338"/>
         <source>Close &amp;Tab</source>
         <translation>关闭标签页</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1330"/>
+        <location filename="../common/lc_commands.cpp" line="1346"/>
         <source>&amp;Wireframe</source>
         <translation>线框</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1338"/>
+        <location filename="../common/lc_commands.cpp" line="1354"/>
         <source>&amp;Flat Shading</source>
         <translation>平坦着色</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1346"/>
+        <location filename="../common/lc_commands.cpp" line="1362"/>
         <source>&amp;Default Lights</source>
         <translation>默认光照</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1354"/>
+        <location filename="../common/lc_commands.cpp" line="1370"/>
         <source>&amp;Perspective</source>
         <translation>透视</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1362"/>
+        <location filename="../common/lc_commands.cpp" line="1378"/>
         <source>&amp;Orthographic</source>
         <translation>正交</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1370"/>
+        <location filename="../common/lc_commands.cpp" line="1386"/>
         <source>View Sphere</source>
         <translation>视图球</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1378"/>
+        <location filename="../common/lc_commands.cpp" line="1394"/>
         <source>Axis Icon</source>
         <translation>坐标轴图标</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1386"/>
+        <location filename="../common/lc_commands.cpp" line="1402"/>
         <source>Base Grid</source>
         <translation>基础网格</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1394"/>
+        <location filename="../common/lc_commands.cpp" line="1410"/>
         <source>Fade Previous Steps</source>
         <translation>淡化前序步骤</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1402"/>
+        <location filename="../common/lc_commands.cpp" line="1418"/>
         <source>&amp;Insert</source>
         <translation>插入</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1410"/>
+        <location filename="../common/lc_commands.cpp" line="1426"/>
         <source>&amp;Delete</source>
         <translation>删除</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1418"/>
+        <location filename="../common/lc_commands.cpp" line="1434"/>
         <source>&amp;Duplicate</source>
         <translation>复制</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1426"/>
+        <location filename="../common/lc_commands.cpp" line="1442"/>
         <source>&amp;Paint Selected</source>
         <translation>上色选定零件</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1434"/>
+        <location filename="../common/lc_commands.cpp" line="1450"/>
         <source>Reset &amp;Pivot Point</source>
         <translation>重置枢轴点</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1442"/>
         <source>Remove &amp;Key Frames</source>
-        <translation>移除关键帧</translation>
+        <translation type="vanished">移除关键帧</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1450"/>
+        <location filename="../common/lc_commands.cpp" line="1466"/>
         <source>Insert Control Point</source>
         <translation>插入控制点</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1458"/>
+        <location filename="../common/lc_commands.cpp" line="1474"/>
         <source>Remove Control Point</source>
         <translation>移除控制点</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1466"/>
+        <location filename="../common/lc_commands.cpp" line="1482"/>
         <source>Focus Next Connection</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">聚焦下一个连接</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1474"/>
+        <location filename="../common/lc_commands.cpp" line="1490"/>
         <source>Focus Previous Connection</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">聚焦上一个连接</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1482"/>
+        <location filename="../common/lc_commands.cpp" line="1498"/>
         <source>Rotate Train Track</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">旋转火车轨道</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1490"/>
+        <location filename="../common/lc_commands.cpp" line="1506"/>
         <source>Move +X</source>
         <translation>移动 +X</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1498"/>
+        <location filename="../common/lc_commands.cpp" line="1514"/>
         <source>Move -X</source>
         <translation>移动 -X</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1506"/>
+        <location filename="../common/lc_commands.cpp" line="1522"/>
         <source>Move +Y</source>
         <translation>移动 +Y</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1514"/>
+        <location filename="../common/lc_commands.cpp" line="1530"/>
         <source>Move -Y</source>
         <translation>移动 -Y</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1522"/>
+        <location filename="../common/lc_commands.cpp" line="1538"/>
         <source>Move +Z</source>
         <translation>移动 +Z</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1530"/>
+        <location filename="../common/lc_commands.cpp" line="1546"/>
         <source>Move -Z</source>
         <translation>移动 -Z</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1538"/>
+        <location filename="../common/lc_commands.cpp" line="1554"/>
         <source>Rotate +X</source>
         <translation>旋转 +X</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1546"/>
+        <location filename="../common/lc_commands.cpp" line="1562"/>
         <source>Rotate -X</source>
         <translation>旋转 -X</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1554"/>
+        <location filename="../common/lc_commands.cpp" line="1570"/>
         <source>Rotate +Y</source>
         <translation>旋转 +Y</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1562"/>
+        <location filename="../common/lc_commands.cpp" line="1578"/>
         <source>Rotate -Y</source>
         <translation>旋转 -Y</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1570"/>
+        <location filename="../common/lc_commands.cpp" line="1586"/>
         <source>Rotate +Z</source>
         <translation>旋转 +Z</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1578"/>
+        <location filename="../common/lc_commands.cpp" line="1594"/>
         <source>Rotate -Z</source>
         <translation>旋转 -Z</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1586"/>
+        <location filename="../common/lc_commands.cpp" line="1602"/>
         <source>Minifig &amp;Wizard...</source>
         <translation>人仔向导...</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1594"/>
+        <location filename="../common/lc_commands.cpp" line="1610"/>
         <source>A&amp;rray...</source>
         <translation>阵列...</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1610"/>
+        <location filename="../common/lc_commands.cpp" line="1626"/>
         <source>Move to New Model...</source>
         <translation>移至新子模型...</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1618"/>
+        <location filename="../common/lc_commands.cpp" line="1634"/>
         <source>Inline Selected Models</source>
         <translation>展开选定子模型</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1642"/>
+        <location filename="../common/lc_commands.cpp" line="1658"/>
         <source>&amp;Group...</source>
         <translation>成组...</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1650"/>
+        <location filename="../common/lc_commands.cpp" line="1666"/>
         <source>&amp;Ungroup</source>
         <translation>解组</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1658"/>
+        <location filename="../common/lc_commands.cpp" line="1674"/>
         <source>&amp;Add to Group</source>
         <translation>添加到组</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1666"/>
+        <location filename="../common/lc_commands.cpp" line="1682"/>
         <source>Re&amp;move from Group</source>
         <translation>从组中移除</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1674"/>
+        <location filename="../common/lc_commands.cpp" line="1690"/>
         <source>&amp;Edit Groups...</source>
         <translation>编辑组...</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1682"/>
+        <location filename="../common/lc_commands.cpp" line="1698"/>
         <source>&amp;Hide Selected</source>
         <translation>隐藏选定</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1690"/>
+        <location filename="../common/lc_commands.cpp" line="1706"/>
         <source>Hide &amp;Unselected</source>
         <translation>隐藏未选定</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1698"/>
+        <location filename="../common/lc_commands.cpp" line="1714"/>
         <source>&amp;Unhide Selected</source>
         <translation>显示选定</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1706"/>
+        <location filename="../common/lc_commands.cpp" line="1722"/>
         <source>U&amp;nhide All</source>
         <translation>全部显示</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1714"/>
+        <location filename="../common/lc_commands.cpp" line="1730"/>
         <source>Show Earlier</source>
         <translation>更早步骤显示</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1722"/>
+        <location filename="../common/lc_commands.cpp" line="1738"/>
         <source>Show Later</source>
         <translation>更晚步骤显示</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1746"/>
+        <location filename="../common/lc_commands.cpp" line="1762"/>
         <source>Submodels...</source>
         <translation>子模型...</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1754"/>
+        <location filename="../common/lc_commands.cpp" line="1770"/>
         <source>Model 1</source>
         <translation>模型 1</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1762"/>
+        <location filename="../common/lc_commands.cpp" line="1778"/>
         <source>Model 2</source>
         <translation>模型 2</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1770"/>
+        <location filename="../common/lc_commands.cpp" line="1786"/>
         <source>Model 3</source>
         <translation>模型 3</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1778"/>
+        <location filename="../common/lc_commands.cpp" line="1794"/>
         <source>Model 4</source>
         <translation>模型 4</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1786"/>
+        <location filename="../common/lc_commands.cpp" line="1802"/>
         <source>Model 5</source>
         <translation>模型 5</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1794"/>
+        <location filename="../common/lc_commands.cpp" line="1810"/>
         <source>Model 6</source>
         <translation>模型 6</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1802"/>
+        <location filename="../common/lc_commands.cpp" line="1818"/>
         <source>Model 7</source>
         <translation>模型 7</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1810"/>
+        <location filename="../common/lc_commands.cpp" line="1826"/>
         <source>Model 8</source>
         <translation>模型 8</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1818"/>
+        <location filename="../common/lc_commands.cpp" line="1834"/>
         <source>Model 9</source>
         <translation>模型 9</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1826"/>
+        <location filename="../common/lc_commands.cpp" line="1842"/>
         <source>Model 10</source>
         <translation>模型 10</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1834"/>
+        <location filename="../common/lc_commands.cpp" line="1850"/>
         <source>Model 11</source>
         <translation>模型 11</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1842"/>
+        <location filename="../common/lc_commands.cpp" line="1858"/>
         <source>Model 12</source>
         <translation>模型 12</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1850"/>
+        <location filename="../common/lc_commands.cpp" line="1866"/>
         <source>Model 13</source>
         <translation>模型 13</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1858"/>
+        <location filename="../common/lc_commands.cpp" line="1874"/>
         <source>Model 14</source>
         <translation>模型 14</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1866"/>
+        <location filename="../common/lc_commands.cpp" line="1882"/>
         <source>Model 15</source>
         <translation>模型 15</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1874"/>
+        <location filename="../common/lc_commands.cpp" line="1890"/>
         <source>Model 16</source>
         <translation>模型 16</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1882"/>
+        <location filename="../common/lc_commands.cpp" line="1898"/>
         <source>Model 17</source>
         <translation>模型 17</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1890"/>
+        <location filename="../common/lc_commands.cpp" line="1906"/>
         <source>Model 18</source>
         <translation>模型 18</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1898"/>
+        <location filename="../common/lc_commands.cpp" line="1914"/>
         <source>Model 19</source>
         <translation>模型 19</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1906"/>
+        <location filename="../common/lc_commands.cpp" line="1922"/>
         <source>Model 20</source>
         <translation>模型 20</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1914"/>
+        <location filename="../common/lc_commands.cpp" line="1930"/>
         <source>Model 21</source>
         <translation>模型 21</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1922"/>
+        <location filename="../common/lc_commands.cpp" line="1938"/>
         <source>Model 22</source>
         <translation>模型 22</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1930"/>
+        <location filename="../common/lc_commands.cpp" line="1946"/>
         <source>Model 23</source>
         <translation>模型 23</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1938"/>
+        <location filename="../common/lc_commands.cpp" line="1954"/>
         <source>Model 24</source>
         <translation>模型 24</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1946"/>
+        <location filename="../common/lc_commands.cpp" line="1962"/>
         <source>Model 25</source>
         <translation>模型 25</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1954"/>
+        <location filename="../common/lc_commands.cpp" line="1970"/>
         <source>Model 26</source>
         <translation>模型 26</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1962"/>
+        <location filename="../common/lc_commands.cpp" line="1978"/>
         <source>Model 27</source>
         <translation>模型 27</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1970"/>
+        <location filename="../common/lc_commands.cpp" line="1986"/>
         <source>Model 28</source>
         <translation>模型 28</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1978"/>
+        <location filename="../common/lc_commands.cpp" line="1994"/>
         <source>Model 29</source>
         <translation>模型 29</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1986"/>
+        <location filename="../common/lc_commands.cpp" line="2002"/>
         <source>Model 30</source>
         <translation>模型 30</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1994"/>
+        <location filename="../common/lc_commands.cpp" line="2010"/>
         <source>Model 31</source>
         <translation>模型 31</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2002"/>
+        <location filename="../common/lc_commands.cpp" line="2018"/>
         <source>Model 32</source>
         <translation>模型 32</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2010"/>
+        <location filename="../common/lc_commands.cpp" line="2026"/>
         <source>Model 33</source>
         <translation>模型 33</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2018"/>
+        <location filename="../common/lc_commands.cpp" line="2034"/>
         <source>Model 34</source>
         <translation>模型 34</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2026"/>
+        <location filename="../common/lc_commands.cpp" line="2042"/>
         <source>Model 35</source>
         <translation>模型 35</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2034"/>
+        <location filename="../common/lc_commands.cpp" line="2050"/>
         <source>Model 36</source>
         <translation>模型 36</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2042"/>
+        <location filename="../common/lc_commands.cpp" line="2058"/>
         <source>Model 37</source>
         <translation>模型 37</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2050"/>
+        <location filename="../common/lc_commands.cpp" line="2066"/>
         <source>Model 38</source>
         <translation>模型 38</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2058"/>
+        <location filename="../common/lc_commands.cpp" line="2074"/>
         <source>Model 39</source>
         <translation>模型 39</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2066"/>
+        <location filename="../common/lc_commands.cpp" line="2082"/>
         <source>Model 40</source>
         <translation>模型 40</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2074"/>
+        <location filename="../common/lc_commands.cpp" line="2090"/>
         <source>What&apos;s This?</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">这是什么？</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2090"/>
+        <location filename="../common/lc_commands.cpp" line="2106"/>
         <source>Report a Bug</source>
         <translation>报告错误</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2114"/>
+        <location filename="../common/lc_commands.cpp" line="2130"/>
         <source>Insert Step Before</source>
         <translation>在前面插入步骤</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2122"/>
+        <location filename="../common/lc_commands.cpp" line="2138"/>
         <source>Insert Step After</source>
         <translation>在后面插入步骤</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2138"/>
+        <location filename="../common/lc_commands.cpp" line="2154"/>
         <source>Move Selection Here</source>
         <translation>将选定移至此处步骤</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2146"/>
+        <location filename="../common/lc_commands.cpp" line="2162"/>
         <source>Move Selection Before</source>
         <translation>将选定移至前面新步骤</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2154"/>
+        <location filename="../common/lc_commands.cpp" line="2170"/>
         <source>Move Selection After</source>
         <translation>将选定移至后面新步骤</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2162"/>
+        <location filename="../common/lc_commands.cpp" line="2178"/>
         <source>Set Current Step</source>
         <translation>设为当前步骤</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2082"/>
+        <location filename="../common/lc_commands.cpp" line="2098"/>
         <source>LeoCAD &amp;Home Page</source>
         <translation>LeoCAD 主页</translation>
     </message>
@@ -2917,14 +2961,18 @@
         <translation>查找</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2098"/>
+        <location filename="../common/lc_commands.cpp" line="2114"/>
         <source>Check for &amp;Updates...</source>
         <translation>检查更新...</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2106"/>
+        <location filename="../common/lc_commands.cpp" line="2122"/>
         <source>&amp;About...</source>
         <translation>关于...</translation>
+    </message>
+    <message>
+        <source>&amp;Eyesight-ng Render...</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -2939,89 +2987,89 @@
 <context>
     <name>Mouse</name>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2173"/>
+        <location filename="../common/lc_commands.cpp" line="2189"/>
         <source>NewPiece</source>
         <translation>新建零件</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2174"/>
+        <location filename="../common/lc_commands.cpp" line="2190"/>
         <source>NewPointLight</source>
         <translation>新建点光源</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2175"/>
+        <location filename="../common/lc_commands.cpp" line="2191"/>
         <source>NewSpotLight</source>
         <translation>新建聚光灯</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2176"/>
+        <location filename="../common/lc_commands.cpp" line="2192"/>
         <source>NewDirectionalLight</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">新定向光</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2177"/>
+        <location filename="../common/lc_commands.cpp" line="2193"/>
         <source>NewAreaLight</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">新区光</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2178"/>
+        <location filename="../common/lc_commands.cpp" line="2194"/>
         <source>NewCamera</source>
         <translation>新建相机</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2179"/>
+        <location filename="../common/lc_commands.cpp" line="2195"/>
         <source>Select</source>
         <translation>选择</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2180"/>
+        <location filename="../common/lc_commands.cpp" line="2196"/>
         <source>Move</source>
         <translation>移动</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2181"/>
+        <location filename="../common/lc_commands.cpp" line="2197"/>
         <source>Rotate</source>
         <translation>旋转</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2182"/>
+        <location filename="../common/lc_commands.cpp" line="2198"/>
         <source>Delete</source>
         <translation>删除</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2183"/>
+        <location filename="../common/lc_commands.cpp" line="2199"/>
         <source>Paint</source>
         <translation>上色</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2184"/>
+        <location filename="../common/lc_commands.cpp" line="2200"/>
         <source>ColorPicker</source>
         <translation>取色器</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2185"/>
+        <location filename="../common/lc_commands.cpp" line="2201"/>
         <source>Zoom</source>
         <translation>缩放</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2186"/>
+        <location filename="../common/lc_commands.cpp" line="2202"/>
         <source>Pan</source>
         <translation>平移视图</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2187"/>
+        <location filename="../common/lc_commands.cpp" line="2203"/>
         <source>Orbit</source>
         <translation>轨道旋转</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2188"/>
+        <location filename="../common/lc_commands.cpp" line="2204"/>
         <source>Roll</source>
         <translation>侧滚</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2189"/>
+        <location filename="../common/lc_commands.cpp" line="2205"/>
         <source>ZoomRegion</source>
         <translation>区域缩放</translation>
     </message>
@@ -3045,7 +3093,7 @@
         <translation type="vanished">加载文件 &apos;%1&apos; 时出错:文件格式无法识别。</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="1613"/>
+        <location filename="../common/project.cpp" line="1645"/>
         <source>Merged </source>
         <translation>合并的 </translation>
     </message>
@@ -3054,236 +3102,320 @@
         <translation type="vanished">LeoCAD</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="2636"/>
-        <location filename="../common/project.cpp" line="2944"/>
+        <location filename="../common/project.cpp" line="2129"/>
+        <location filename="../common/project.cpp" line="2701"/>
+        <location filename="../common/project.cpp" line="3021"/>
         <source>Nothing to export.</source>
         <translation>没有可导出的内容。</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="2200"/>
+        <location filename="../common/project.cpp" line="2254"/>
         <source>Export 3D Studio</source>
         <translation>导出 3D Studio</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="330"/>
         <source>A piece named &apos;%1&apos; already exists in this project. Please enter a unique name.</source>
         <oldsource>A piece named &apos;%1&apos; already exists in this project, please enter a unique name.</oldsource>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
-        <translation type="unfinished">此项目中已存在名为 '%1' 的零件，请输入不同的名称。</translation>
+        <translation type="obsolete">此项目中已存在名为 &apos;%1&apos; 的零件，请输入不同的名称。</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="414"/>
-        <location filename="../common/project.cpp" line="441"/>
-        <location filename="../common/project.cpp" line="498"/>
         <source>A piece named &apos;%1&apos; already exists in this project.</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
-        <translation type="unfinished">此项目中已存在名为 '%1' 的零件。</translation>
+        <translation type="obsolete">此项目中已存在名为 &apos;%1&apos; 的零件。</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="414"/>
-        <location filename="../common/project.cpp" line="441"/>
+        <location filename="../common/project.cpp" line="410"/>
+        <location filename="../common/project.cpp" line="437"/>
         <location filename="../common/project.cpp" line="498"/>
         <source>Submodels</source>
         <translatorcomment>Draft reused from an existing translation of this source text; requires review in this context.</translatorcomment>
         <translation type="unfinished">子模型</translation>
     </message>
     <message>
+        <location filename="../common/project.cpp" line="410"/>
+        <location filename="../common/project.cpp" line="437"/>
+        <location filename="../common/project.cpp" line="498"/>
+        <source>A piece named &apos;%1&apos; already exists in this model.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <location filename="../common/project.cpp" line="474"/>
         <source>Model &apos;%1&apos; was deleted.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">型号 '%1' 已删除。</translation>
+        <translation type="unfinished">型号 &apos;%1&apos; 已删除。</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="772"/>
+        <location filename="../common/project.cpp" line="822"/>
         <source>Embedded data has no filename.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">嵌入数据没有文件名。</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="826"/>
+        <location filename="../common/project.cpp" line="876"/>
         <source>Unexpected statement in embedded data &apos;%1&apos;.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">嵌入数据 '%1' 中存在意外语句。</translation>
+        <translation type="unfinished">嵌入数据 &apos;%1&apos; 中存在意外语句。</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="861"/>
+        <location filename="../common/project.cpp" line="911"/>
         <source>Duplicate model &apos;%1&apos; was ignored; model names are case-insensitive.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">重复模型 '%1' 被忽略；型号名称不区分大小写。</translation>
+        <translation type="unfinished">重复模型 &apos;%1&apos; 被忽略；型号名称不区分大小写。</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="1072"/>
-        <location filename="../common/project.cpp" line="1081"/>
+        <location filename="../common/project.cpp" line="1116"/>
+        <location filename="../common/project.cpp" line="1121"/>
         <source>Error reading file &apos;%1&apos;:
 %2</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">读取文件 '%1' 时出错：
+        <translation type="unfinished">读取文件 &apos;%1&apos; 时出错：
 %2</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="1072"/>
-        <location filename="../common/project.cpp" line="1081"/>
-        <location filename="../common/project.cpp" line="1137"/>
         <source>Load Model</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
-        <translation type="unfinished">加载模型</translation>
+        <translation type="obsolete">加载模型</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="1137"/>
+        <location filename="../common/project.cpp" line="1146"/>
         <source>Error loading file &apos;%1&apos;:
 File format is not recognized.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">加载文件 '%1' 时出错：
+        <translation type="unfinished">加载文件 &apos;%1&apos; 时出错：
  文件格式无法识别。</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="1234"/>
+        <location filename="../common/project.cpp" line="1241"/>
         <source>Could not write all model data.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">无法写入所有模型数据。</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="1465"/>
+        <location filename="../common/project.cpp" line="1474"/>
         <source>Merging would change texture &apos;%1&apos; used by model &apos;%2&apos;. Rename the conflicting texture before merging.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">合并将更改模型 '%2' 使用的纹理 '%1'。在合并之前重命名冲突的纹理。</translation>
+        <translation type="unfinished">合并将更改模型 &apos;%2&apos; 使用的纹理 &apos;%1&apos;。在合并之前重命名冲突的纹理。</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="1503"/>
         <source>Both projects contain different embedded data named &apos;%1&apos;. Rename one before merging.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">这两个项目都包含名为 '%1' 的不同嵌入数据。合并前重命名。</translation>
+        <translation type="obsolete">这两个项目都包含名为 &apos;%1&apos; 的不同嵌入数据。合并前重命名。</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="1571"/>
-        <location filename="../common/project.cpp" line="1583"/>
         <source>Both projects contain different pieces named &apos;%1&apos;. Rename one before merging.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">这两个项目都包含名为 '%1' 的不同部分。合并前重命名。</translation>
+        <translation type="obsolete">这两个项目都包含名为 &apos;%1&apos; 的不同部分。合并前重命名。</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="1613"/>
+        <location filename="../common/project.cpp" line="1512"/>
+        <source>Both models contain different embedded data named &apos;%1&apos;. Rename one before merging.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/project.cpp" line="1545"/>
+        <source>Cannot merge external piece &apos;%1&apos;: its project references the destination project &apos;%2&apos;.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/project.cpp" line="1551"/>
+        <source>Cannot merge external piece &apos;%1&apos;: the destination folder does not contain the same file as &apos;%2&apos;.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/project.cpp" line="1603"/>
+        <location filename="../common/project.cpp" line="1615"/>
+        <source>Both models contain different pieces named &apos;%1&apos;. Rename one before merging.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/project.cpp" line="1645"/>
         <source>Merged %1 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">合并%1 </translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="1633"/>
+        <location filename="../common/project.cpp" line="1665"/>
         <source>Could not reserve submodel name &apos;%1&apos;.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">无法保留子型号名称 '%1'。</translation>
+        <translation type="unfinished">无法保留子型号名称 &apos;%1&apos;。</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="1866"/>
+        <location filename="../common/project.cpp" line="1900"/>
         <source>Cannot export different submodels named &apos;%1&apos;.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">无法导出名为 '%1' 的不同子模型。</translation>
+        <translation type="unfinished">无法导出名为 &apos;%1&apos; 的不同子模型。</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="1916"/>
+        <location filename="../common/project.cpp" line="1953"/>
         <source>Could not serialize all model data.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">无法序列化所有模型数据。</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="1954"/>
+        <location filename="../common/project.cpp" line="1991"/>
         <source>Cannot export different embedded data named &apos;%1&apos;.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">无法导出名为 '%1' 的不同嵌入数据。</translation>
+        <translation type="unfinished">无法导出名为 &apos;%1&apos; 的不同嵌入数据。</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="2015"/>
+        <location filename="../common/project.cpp" line="2052"/>
         <source>Clipboard contains no model.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">剪贴板不包含模型。</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="2200"/>
+        <location filename="../common/project.cpp" line="2254"/>
         <source>3DS Files (*.3ds);;All Files (*.*)</source>
         <translation>3DS 文件 (*.3ds);;所有文件 (*.*)</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="2208"/>
-        <location filename="../common/project.cpp" line="2658"/>
-        <location filename="../common/project.cpp" line="2955"/>
-        <location filename="../common/project.cpp" line="3291"/>
-        <location filename="../common/project.cpp" line="4025"/>
-        <location filename="../common/project.cpp" line="4038"/>
+        <location filename="../common/project.cpp" line="2262"/>
+        <location filename="../common/project.cpp" line="3379"/>
         <source>Could not open file &apos;%1&apos; for writing.</source>
         <translation>无法打开文件 &apos;%1&apos; 进行写入。</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="2638"/>
+        <location filename="../common/project.cpp" line="2703"/>
         <source>Export BrickLink</source>
         <translation>导出 BrickLink</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="2638"/>
+        <location filename="../common/project.cpp" line="2703"/>
         <source>XML Files (*.xml);;All Files (*.*)</source>
         <translation>XML 文件 (*.xml);;所有文件 (*.*)</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="2650"/>
+        <location filename="../common/project.cpp" line="2715"/>
         <source>Export COLLADA</source>
         <translation>导出 COLLADA</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="2650"/>
+        <location filename="../common/project.cpp" line="2715"/>
         <source>COLLADA Files (*.dae);;All Files (*.*)</source>
         <translation>COLLADA 文件 (*.dae);;所有文件 (*.*)</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="2946"/>
+        <location filename="../common/project.cpp" line="3004"/>
+        <source>Error writing text to file &apos;%1&apos;.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/project.cpp" line="3023"/>
         <source>Export CSV</source>
         <translation>导出 CSV</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="2946"/>
+        <location filename="../common/project.cpp" line="3023"/>
         <source>CSV Files (*.csv);;All Files (*.*)</source>
         <translation>CSV 文件 (*.csv);;所有文件 (*.*)</translation>
+    </message>
+    <message>
+        <location filename="../common/project.cpp" line="3178"/>
+        <source>Created by %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/project.cpp" line="3201"/>
+        <location filename="../common/project.cpp" line="3239"/>
+        <location filename="../common/project.cpp" line="3331"/>
+        <source>Instructions for %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/project.cpp" line="3206"/>
+        <location filename="../common/project.cpp" line="3242"/>
+        <location filename="../common/project.cpp" line="3262"/>
+        <location filename="../common/project.cpp" line="3354"/>
+        <source>Step %1</source>
+        <translation type="unfinished">步骤 %1</translation>
+    </message>
+    <message>
+        <location filename="../common/project.cpp" line="3245"/>
+        <location filename="../common/project.cpp" line="3282"/>
+        <location filename="../common/project.cpp" line="3357"/>
+        <source>Pieces Used</source>
+        <translation type="unfinished">所用零件</translation>
+    </message>
+    <message>
+        <location filename="../common/project.cpp" line="3261"/>
+        <source>%1 - Step %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/project.cpp" line="3274"/>
+        <location filename="../common/project.cpp" line="3305"/>
+        <source>Previous</source>
+        <translation type="unfinished">上一个</translation>
+    </message>
+    <message>
+        <location filename="../common/project.cpp" line="3277"/>
+        <location filename="../common/project.cpp" line="3308"/>
+        <source>Index</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/project.cpp" line="3280"/>
+        <source>Next</source>
+        <translation type="unfinished">下一个</translation>
+    </message>
+    <message>
+        <location filename="../common/project.cpp" line="3297"/>
+        <source>Pieces used by %1</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Error creating images.</source>
         <translation type="vanished">创建图片错误.</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="3283"/>
+        <location filename="../common/project.cpp" line="3371"/>
         <source>Export POV-Ray</source>
         <translation>导出 POV-Ray</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="3283"/>
+        <location filename="../common/project.cpp" line="3371"/>
         <source>POV-Ray Files (*.pov);;All Files (*.*)</source>
         <translation>POV-Ray 文件 (*.pov);;所有文件 (*.*)</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="3728"/>
-        <location filename="../common/project.cpp" line="3778"/>
+        <location filename="../common/project.cpp" line="3820"/>
+        <location filename="../common/project.cpp" line="3870"/>
         <source>Could not find LGEO files in folder &apos;%1&apos;.</source>
         <translation>在文件夹 &apos;%1&apos; 中找不到 LGEO 文件。</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="4016"/>
+        <location filename="../common/project.cpp" line="4113"/>
         <source>Export Wavefront</source>
         <translation>导出 Wavefront</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="4016"/>
+        <location filename="../common/project.cpp" line="4113"/>
         <source>Wavefront Files (*.obj);;All Files (*.*)</source>
         <translation>Wavefront 文件 (*.obj);;所有文件 (*.*)</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="1222"/>
-        <location filename="../common/project.cpp" line="1234"/>
-        <location filename="../common/project.cpp" line="1245"/>
-        <location filename="../common/project.cpp" line="2098"/>
-        <location filename="../common/project.cpp" line="2114"/>
-        <location filename="../common/project.cpp" line="3083"/>
-        <location filename="../common/project.cpp" line="3109"/>
-        <location filename="../common/project.cpp" line="3147"/>
-        <location filename="../common/project.cpp" line="3169"/>
-        <location filename="../common/project.cpp" line="3205"/>
-        <location filename="../common/project.cpp" line="3239"/>
+        <location filename="../common/project.cpp" line="1229"/>
+        <location filename="../common/project.cpp" line="1241"/>
+        <location filename="../common/project.cpp" line="1252"/>
+        <location filename="../common/project.cpp" line="2141"/>
+        <location filename="../common/project.cpp" line="2168"/>
+        <location filename="../common/project.cpp" line="2723"/>
+        <location filename="../common/project.cpp" line="3002"/>
+        <location filename="../common/project.cpp" line="3008"/>
+        <location filename="../common/project.cpp" line="3032"/>
+        <location filename="../common/project.cpp" line="3051"/>
+        <location filename="../common/project.cpp" line="3163"/>
+        <location filename="../common/project.cpp" line="3197"/>
+        <location filename="../common/project.cpp" line="3235"/>
+        <location filename="../common/project.cpp" line="3257"/>
+        <location filename="../common/project.cpp" line="3293"/>
+        <location filename="../common/project.cpp" line="3327"/>
+        <location filename="../common/project.cpp" line="4122"/>
+        <location filename="../common/project.cpp" line="4135"/>
+        <location filename="../common/project.cpp" line="4223"/>
+        <location filename="../common/project.cpp" line="4226"/>
+        <location filename="../common/project.cpp" line="4229"/>
         <source>Error writing to file &apos;%1&apos;:
 %2</source>
         <translation>写入文件 &apos;%1&apos; 时出错:
@@ -3300,17 +3432,17 @@ File format is not recognized.</source>
         <translation>新建模型.mpd</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="266"/>
+        <location filename="../common/project.cpp" line="262"/>
         <source>Submodel #</source>
         <translation>子模型 #</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="290"/>
+        <location filename="../common/project.cpp" line="286"/>
         <source>Submodel Name:</source>
         <translation>子模型名称:</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="297"/>
+        <location filename="../common/project.cpp" line="293"/>
         <source>The submodel name cannot be empty.</source>
         <translation>子模型名称不能为空。</translation>
     </message>
@@ -3319,18 +3451,23 @@ File format is not recognized.</source>
         <translation type="vanished">子模型已存在</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="317"/>
+        <location filename="../common/project.cpp" line="313"/>
         <source>A submodel named &apos;%1&apos; already exists. Please enter a unique name.</source>
         <oldsource>A submodel named &apos;%1&apos; already exists, please enter a unique name.</oldsource>
         <translation type="unfinished">名为 &apos;%1&apos; 的子模型已存在，请输入唯一名称。</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="348"/>
+        <location filename="../common/project.cpp" line="326"/>
+        <source>A piece named &apos;%1&apos; already exists in this model. Please enter a unique name.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/project.cpp" line="344"/>
         <source>New Submodel</source>
         <translation>新建子模型</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="1194"/>
+        <location filename="../common/project.cpp" line="1127"/>
         <source>Error loading file &apos;%1&apos;:
 The legacy LeoCAD format is no longer supported. Open this file in an older version of LeoCAD and save it in LDraw format (.ldr or .mpd).</source>
         <translation type="unfinished"></translation>
@@ -3350,7 +3487,7 @@ The legacy LeoCAD format is no longer supported. Open this file in an older vers
 <context>
     <name>QApplication</name>
     <message>
-        <location filename="../common/group.cpp" line="46"/>
+        <location filename="../common/group.cpp" line="32"/>
         <source>Group #</source>
         <translation>组 #</translation>
     </message>
@@ -3395,16 +3532,16 @@ The legacy LeoCAD format is no longer supported. Open this file in an older vers
         <translation type="obsolete">错误</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="3572"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="3587"/>
         <source>Existing file &apos;%1&apos; detected.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">检测到现有文件 '%1'。</translation>
+        <translation type="unfinished">检测到现有文件 &apos;%1&apos;。</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="3573"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="3588"/>
         <source>&apos;%1&apos;&lt;br&gt;This file already exists.&lt;br&gt;Replace existing file?</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">'%1'&lt;br&gt;此文件已存在。&lt;br&gt;替换现有文件？</translation>
+        <translation type="unfinished">&apos;%1&apos;&lt;br&gt;此文件已存在。&lt;br&gt;替换现有文件？</translation>
     </message>
 </context>
 <context>
@@ -3513,1201 +3650,1201 @@ The legacy LeoCAD format is no longer supported. Open this file in an older vers
  附加设置的完整选择。</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="83"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="148"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="78"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="143"/>
         <source>%1 can specify camera definitions within the LDraw data. Choose to load them or ignore them.</source>
         <oldsource>%1 can specify camera definitions within the ldraw data. Choose to load them or ignore them.</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">%1 可以在 ldraw 数据中指定相机定义。选择加载它们或忽略它们。</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="84"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="150"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="79"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="145"/>
         <source>%1 can specify point and sunlight definitions within the LDraw data. Choose to load them or ignore them.</source>
         <oldsource>%1 can specify point and sunlight definitions within the ldraw data. Choose to load them or ignore them.</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">%1 可以在 ldraw 数据中指定点和阳光定义。选择加载它们或忽略它们。</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="76"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="138"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="71"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="133"/>
         <source>Add Environment</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">添加环境</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="77"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="72"/>
         <source>Add Piece Gap</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">添加零件间隙</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="77"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="72"/>
         <source>Add a small space between each piece</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">在零件之间添加少量间隙</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="96"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="179"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="91"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="174"/>
         <source>Add any archive (zip) libraries in the LDraw file path to the library search list - impacts performance</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">将 LDraw 文件路径中的任何存档 (zip) 库添加到库搜索列表 - 影响性能</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="78"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="73"/>
         <source>Adds a Bevel modifier for rounding off sharp edges</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">添加斜角修改器以圆化锐边</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="138"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="133"/>
         <source>Adds a ground plane and environment texture</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">添加地平面和环境纹理</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="76"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="71"/>
         <source>Adds a ground plane and environment texture (affects &apos;Photo-realistic&apos; look only)</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">添加地平面和环境纹理（仅影响“照片真实感”外观）</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="159"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="154"/>
         <source>Adds a keyframe that shows the piece at the moment in the timeline</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">添加关键帧，使零件在时间轴中的指定时刻出现</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="107"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="102"/>
         <source>Amount of space between each piece (default 0.2mm)</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">零件之间的间隙大小（默认 0.2mm）</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="199"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="194"/>
         <source>Apply import scaling to mesh - Recommended for rendering, Apply import scaling to object - Recommended for piece editing</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">将导入缩放应用于网格 - 建议用于渲染，将导入缩放应用于对象 - 建议用于片段编辑</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="153"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="148"/>
         <source>BFC</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">BFC</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="78"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="139"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="73"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="134"/>
         <source>Bevel Edges</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">斜边</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="183"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="178"/>
         <source>Bevel Segments</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">斜角段</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="184"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="179"/>
         <source>Bevel Weight</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">斜角重量</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="104"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="185"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="99"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="180"/>
         <source>Bevel Width</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">斜角宽度</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="139"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="134"/>
         <source>Bevel edges. Can cause some pieces to render incorrectly.</source>
         <oldsource>Bevel edges. Can cause some pieces to render incorrectly</oldsource>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">对边缘进行倒角。可能导致某些零件渲染不正确</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="183"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="178"/>
         <source>Bevel segments</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">斜角段</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="184"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="179"/>
         <source>Bevel weight</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">坡口重量</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="61"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="56"/>
         <source>Blender Path</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Blender 路径</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="62"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="57"/>
         <source>Blendfile Path</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">混合文件路径</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="154"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="149"/>
         <source>CLEAR Command</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">清除命令</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="105"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="186"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="100"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="181"/>
         <source>Camera Border Percent</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">相机边框百分比</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="142"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="144"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="137"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="139"/>
         <source>Case-sensitive Filesystem</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">区分大小写的文件系统</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="129"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="124"/>
         <source>Centered at Origin on Ground|Centered at Origin</source>
         <oldsource>Centered At Origin On Ground|Centered At Origin</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">以地面原点为中心|以原点为中心</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="196"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="191"/>
         <source>Chosen Logo</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">选择标志</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="113"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="197"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="108"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="192"/>
         <source>Color Scheme</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">配色方案</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="113"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="197"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="108"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="192"/>
         <source>Color scheme options - Realistic (lgeo), Original (LDConfig), Alternate (LDCfgalt), Custom (User Defined)</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">配色方案选项 - 真实 (lgeo)、原始 (LDConfig)、替代 (LDCfgalt)、自定义（用户定义）</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="160"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="155"/>
         <source>Create collection for individual steps</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">为各个步骤创建集合</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="85"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="80"/>
         <source>Creates a Blender Object for each and every stud (WARNING: can be slow to import and edit in Blender if there are lots of studs)</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">为每个螺柱创建一个 Blender 对象（警告：如果有很多螺柱，在 Blender 中导入和编辑可能会很慢）</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="80"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="146"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="75"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="141"/>
         <source>Crop Image</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">裁剪图像</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="80"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="146"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="75"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="141"/>
         <source>Crop the image border at opaque content. Requires transparent background set to True.</source>
         <oldsource>Crop the image border at opaque content. Requires transparent background set to True</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">在不透明内容处裁剪图像边框。需要将透明背景设置为 True</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="81"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="76"/>
         <source>Curved Walls</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">弧形墙</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="64"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="59"/>
         <source>Custom LDConfig Path</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">自定义 LDConfig 路径</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="106"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="101"/>
         <source>Default Color</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">默认颜色</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="147"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="142"/>
         <source>Display Logo</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">显示标志</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="95"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="171"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="90"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="166"/>
         <source>Display Render Window</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">显示渲染窗口</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="147"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="142"/>
         <source>Display the logo on the stud</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">在螺柱上显示徽标</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="162"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="157"/>
         <source>Don&apos;t import studs</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">不导入螺柱</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="89"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="84"/>
         <source>Each object has a five-digit prefix, e.g., 00001_car. This keeps the list in its proper order.</source>
         <oldsource>Each object has a five digit prefix eg. 00001_car. This keeps the list in it&apos;s proper order</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">每个对象都有一个五位数字的前缀，例如。 00001_汽车。这使列表保持正确的顺序</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="63"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="58"/>
         <source>Environment Texture Path</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">环境纹理路径</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="144"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="139"/>
         <source>Filesystem case sensitivity defaults to false on Windows and macOS. Set to true if the LDraw path is case-sensitive on a case-insensitive filesystem.</source>
         <oldsource>Filesystem case sensitive defaults to false Windows and MacOS. Set true if LDraw path set to case-sensitive on case-insensitive filesystem.</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">文件系统区分大小写，Windows 和 MacOS 默认为 false。如果 LDraw 路径在不区分大小写的文件系统上设置为区分大小写，则设置为 true。</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="142"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="137"/>
         <source>Filesystem is case sensitive. Defaults to true on Linux.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">文件系统区分大小写。在 Linux 上默认为 true。</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="82"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="77"/>
         <source>Flatten Hierarchy</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">扁平化层次结构</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="114"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="109"/>
         <source>Flex Pieces Source</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">柔性零件来源</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="194"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="189"/>
         <source>Frame to add the first STEP meta command</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">添加第一个 STEP 元命令的框架</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="187"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="182"/>
         <source>Frames per Step</source>
         <oldsource>Frames Per Step</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">每步帧数</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="187"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="182"/>
         <source>Frames per step</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">每步帧数</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="66"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="61"/>
         <source>Full directory path to LSynth primitives - specify if not using default bundled in add-on</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">LSynth 原语的完整目录路径 - 指定是否不使用附加组件中捆绑的默认值</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="67"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="62"/>
         <source>Full directory path to stud logo primitives - if stud logo enabled, specify if unofficial pieces not used or not using default bundled in add-on</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">螺柱徽标基元的完整目录路径 - 如果启用螺柱徽标，请指定是否未使用非官方部分或不使用附加组件中捆绑的默认值</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="65"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="60"/>
         <source>Full directory path to the LDraw pieces library (download from https://library.ldraw.org)</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">LDraw 件库的完整目录路径（从 https://library.ldraw.org) 下载</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="63"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="58"/>
         <source>Full file path to .exr environment texture file - specify if not using default bundled in add-on</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">.exr 环境纹理文件的完整文件路径 - 指定是否不使用附加组件中捆绑的默认值</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="61"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="56"/>
         <source>Full file path to Blender application executable</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Blender 应用程序可执行文件的完整文件路径</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="62"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="57"/>
         <source>Full file path to a supplement .blend file - specify to append additional settings</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">补充 .blend 文件的完整文件路径 - 指定附加其他设置</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="64"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="59"/>
         <source>Full file path to custom LDConfig file - specify if not %1 alternate LDConfig file</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">自定义 LDConfig 文件的完整文件路径 - 指定是否为 %1 备用 LDConfig 文件</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="69"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="64"/>
         <source>Full file path to the Stud.io LDraw Custom Pieces</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">Stud.io LDraw 自定义零件的完整文件路径</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="68"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="63"/>
         <source>Full file path to the Stud.io LDraw Pieces Library (download from https://www.bricklink.com/v3/studio/download.page)</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Stud.io LDraw 作品库的完整文件路径（从 https://www.bricklink.com/v3/studio/download.page) 下载</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="155"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="150"/>
         <source>GROUP Command</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">组命令</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="188"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="183"/>
         <source>Gap Scale</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">间隙量表</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="107"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="102"/>
         <source>Gap Width</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">间隙宽度</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="154"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="149"/>
         <source>Hides all pieces in the timeline up to where this command is encountered</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">隐藏时间线中直到遇到此命令的所有片段</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="199"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="194"/>
         <source>How to Scale Pieces</source>
         <oldsource>How To Scale Pieces</oldsource>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">零件缩放方式</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="87"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="82"/>
         <source>Identical pieces (of the same type and color) share the same mesh</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">相同类型和颜色的零件共享同一网格</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="109"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="193"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="104"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="188"/>
         <source>Image Height</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">图像高度</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="110"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="105"/>
         <source>Image Scale</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">图像比例</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="108"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="192"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="103"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="187"/>
         <source>Image Width</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">图像宽度</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="83"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="148"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="78"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="143"/>
         <source>Import Cameras</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">导入相机</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="149"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="144"/>
         <source>Import Edges</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">导入边线</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="149"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="144"/>
         <source>Import LDraw edges as edges</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">将 LDraw 边导入为边</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="84"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="150"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="79"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="145"/>
         <source>Import Lights</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">进口灯</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="189"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="184"/>
         <source>Import Scale</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">进口规模</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="82"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="77"/>
         <source>In Scene Outline, all pieces are placed directly below the root - there&apos;s no tree of submodels</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">在场景轮廓中，所有片段都直接放置在根下方 - 没有子模型树</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="85"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="80"/>
         <source>Instance Studs</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">实例螺柱</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="86"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="151"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="81"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="146"/>
         <source>Keep Aspect Ratio</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">保持纵横比</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="65"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="60"/>
         <source>LDraw Directory</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">LDraw 目录</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="66"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="61"/>
         <source>LSynth Directory</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">LSynth 目录</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="126"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="121"/>
         <source>LSynth|LDCad|LDCad and LSynth</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">LSynth|LDCad|LDCad 和 LSynth</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="87"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="82"/>
         <source>Link Like Pieces</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">链接相同零件</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="115"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="110"/>
         <source>Logo Version</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">标志版本</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="116"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="111"/>
         <source>Look</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">看</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="208"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="203"/>
         <source>Low Resolution Primitives|Standard Primitives|High Resolution Primitives</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">低分辨率基元|标准基元|高分辨率基元</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="86"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="151"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="81"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="146"/>
         <source>Maintain the aspect ratio when resizing the output image - this attribute is not passed to Blender</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">调整输出图像大小时保持宽高比 - 此属性不会传递给 Blender</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="152"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="147"/>
         <source>Make Gaps</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">留出间隙</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="152"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="147"/>
         <source>Make small gaps between bricks. A small gap is more realistic.</source>
         <oldsource>Make small gaps between bricks. A small gap is more realistic</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">在砖块之间留出小间隙。小差距更真实</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="81"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="76"/>
         <source>Makes surfaces look slightly concave, for interesting reflections</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">使表面看起来略凹，以获得有趣的反射</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="190"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="185"/>
         <source>Maximum distance between elements to merge</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">要合并的元素之间的最大距离</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="190"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="185"/>
         <source>Merge Distance</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">合并距离</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="170"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="165"/>
         <source>Merge vertices that are within a certain distance.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">合并一定距离内的顶点。</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="94"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="170"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="89"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="165"/>
         <source>No Duplicate Vertices</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">没有重复的顶点</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="162"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="157"/>
         <source>No Studs</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">无螺柱</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="156"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="158"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="151"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="153"/>
         <source>Not implemented</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">未实施</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="89"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="84"/>
         <source>Number Objects</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">数字对象</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="102"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="181"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="97"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="176"/>
         <source>Output all messages while working, else only show warnings and errors</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">工作时输出所有消息，否则仅显示警告和错误</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="90"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="163"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="85"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="158"/>
         <source>Overwrite Image</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">覆盖图像</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="91"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="86"/>
         <source>Overwrite existing material with the same name</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">覆盖同名的现有材料</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="92"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="87"/>
         <source>Overwrite existing mesh with the same name</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">覆盖同名的现有网格</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="156"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="151"/>
         <source>PAUSE Command</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">暂停命令</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="157"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="152"/>
         <source>PRINT/WRITE Command</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">打印/写入命令</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="88"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="83"/>
         <source>Parent Minifigs</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">父母小人仔</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="165"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="160"/>
         <source>Parent to Empty</source>
         <oldsource>Parent To Empty</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">父级为空</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="165"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="160"/>
         <source>Parent the model to an empty</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">将模型父级设置为空</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="128"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="123"/>
         <source>Photorealistic|LEGO Instructions</source>
         <oldsource>Photo Realistic|Lego Instructions</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">照片逼真|Lego 说明</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="116"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="111"/>
         <source>Photorealistic or schematic instruction look</source>
         <oldsource>Photo-realistic or Schematic &apos;Instruction&apos; look</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">照片般真实或示意性的“指令”外观</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="88"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="83"/>
         <source>Pieces of minifigs are automatically parented to each other in a hierarchy</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">小人仔在层次结构中自动成为彼此的父级</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="93"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="164"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="88"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="159"/>
         <source>Position Camera</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">定位相机</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="117"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="112"/>
         <source>Position Object</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">位置对象</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="93"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="164"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="88"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="159"/>
         <source>Position the camera to show the whole model</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">放置相机以显示整个模型</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="166"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="161"/>
         <source>Prefer Stud.io Library</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">更喜欢 Stud.io 库</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="167"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="162"/>
         <source>Prefer Unofficial Pieces</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">优先使用非官方零件</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="157"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="152"/>
         <source>Prints PRINT/WRITE META commands to the system console.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">将 PRINT/WRITE META 命令打印到系统控制台。</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="155"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="150"/>
         <source>Process GROUP meta commands</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">处理 GROUP 元命令</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="153"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="148"/>
         <source>Process LDraw Back Face Culling meta commands</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">处理 LDraw 背面剔除元命令</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="161"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="156"/>
         <source>Process TEXMAP and DATA meta commands</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">处理 TEXMAP 和 DATA 元命令</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="168"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="163"/>
         <source>Profile</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">轮廓</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="168"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="163"/>
         <source>Profile import performance</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">配置文件导入性能</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="206"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="201"/>
         <source>Raised flattened logo geometry (3)|Raised rounded logo geometry (4)|Subtle rounded logo geometry (5)</source>
         <oldsource>Raised flattened logo geometry(3)|Raised rounded logo geometry(4)|Subtle rounded logo geometry(5)</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">凸起的扁平徽标几何形状(3)|凸起的圆形徽标几何形状(4)|微妙的圆形徽标几何形状(5)</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="125"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="207"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="120"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="202"/>
         <source>Realistic Colors|Original LDraw Colors|Alternate LDraw Colors|Custom Colors</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">真实颜色|原始颜色LDraw颜色|替代颜色LDraw颜色|自定义颜色</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="169"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="164"/>
         <source>Recalculate Normals</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">重新计算法线</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="131"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="126"/>
         <source>Recalculate Normals|Two Faces Back to Back</source>
         <oldsource>Recalculate Normals|Two Faces Back To Back</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">重新计算法线|两个面背靠背</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="169"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="164"/>
         <source>Recalculate normals. Not recommended if BFC processing is active.</source>
         <oldsource>Recalculate normals. Not recommended if BFC processing is active</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">重新计算法线。如果 BFC 处理处于活动状态，则不推荐</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="94"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="89"/>
         <source>Remove duplicate vertices (recommended)</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">删除重复的顶点（推荐）</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="180"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="175"/>
         <source>Render LDraw edges using freestyle</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">使用自由式渲染 LDraw 边缘</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="111"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="191"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="106"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="186"/>
         <source>Render Percentage</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">渲染百分比</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="48"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="43"/>
         <source>&lt;p&gt;&lt;b&gt;Blender LDraw Add-on Settings&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Configure Blender and its LDraw import and render add-ons. Choose the Blender executable first. Editing its path or changing an import module can configure the add-on immediately.&lt;/p&gt;&lt;p&gt;Choose an import module, then adjust its library paths and rendering options. TN and MM have separate settings. Use the scroll bar to reach all options; Show Paths and Hide Paths control the paths section.&lt;/p&gt;&lt;p&gt;Image dimensions and render percentage start with the values from the Render dialog. Crop Image calculates dimensions for the current model. Choose Apply to save the paths and settings and close this dialog. Reset restores the last applied values or system defaults.&lt;/p&gt;&lt;p&gt;Cancel closes without applying pending path and setting edits. Add-on installation, module configuration, and the update-check preference can take effect before Apply.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;Blender LDraw 插件设置&lt;/b&gt;&lt;/p&gt;&lt;p&gt;配置 Blender 及其 LDraw 导入和渲染插件。首先选择 Blender 可执行文件。编辑其路径或更改导入模块可以立即配置插件。&lt;/p&gt;&lt;p&gt;选择导入模块，然后调整其库路径和渲染选项。 TN和MM有单独的设置。使用滚动条到达所有选项；显示路径和隐藏路径控制路径部分。&lt;/p&gt;&lt;p&gt;图像尺寸和渲染百分比从“渲染”对话框中的值开始。裁剪图像计算当前模型的尺寸。选择“应用”以保存路径和设置并关闭此对话框。重置将恢复上次应用的值或系统默认值。&lt;/p&gt;&lt;p&gt;取消将关闭，而不应用挂起的路径和设置编辑。插件安装、模块配置和更新检查首选项可以在应用之前生效。&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="118"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="198"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="113"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="193"/>
         <source>Resolution</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">解决</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="118"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="198"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="113"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="193"/>
         <source>Resolution of piece primitives, i.e., how much geometry they have</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">零件基元的分辨率，即其几何细节的数量</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="119"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="114"/>
         <source>Resolve Normals</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">解析法线</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="127"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="122"/>
         <source>Rounded (4)|Flattened (3)|Subtle Rounded (5)</source>
         <oldsource>Rounded(4)|Flattened(3)|Subtle Rounded(5)</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">圆角(4)|扁平化(3)|微妙圆角(5)</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="158"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="153"/>
         <source>SAVE Command</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">保存命令</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="159"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="154"/>
         <source>STEP Command</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">步骤命令</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="160"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="155"/>
         <source>STEP Groups</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">步骤组</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="209"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="204"/>
         <source>Scale Mesh|Scale Object</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">缩放网格|缩放对象</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="188"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="183"/>
         <source>Scale individual pieces by this much to create the gap</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">按此比例缩放各个零件以产生间隙</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="97"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="172"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="92"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="167"/>
         <source>Search Additional Paths</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">搜索其他路径</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="166"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="161"/>
         <source>Search for pieces in Stud.io library first</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">优先在 Stud.io 零件库中查找零件</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="167"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="162"/>
         <source>Search for unofficial pieces first</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">优先查找非官方零件</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="173"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="168"/>
         <source>Set Step End Frame</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">设置步骤结束帧</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="174"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="169"/>
         <source>Set Timeline Markers</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">设置时间线标记</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="173"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="168"/>
         <source>Set the end frame to the last step</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">将结束帧设置为最后一步</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="174"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="169"/>
         <source>Set timeline markers for meta commands</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">为元命令设置时间线标记</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="110"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="105"/>
         <source>Sets a scale for the model (1.0 = real life scale)</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">设置模型的比例（1.0 = 现实生活比例）</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="106"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="101"/>
         <source>Sets the default piece color using LDraw color code</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">使用 LDraw 颜色代码设置默认零件颜色</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="109"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="193"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="104"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="188"/>
         <source>Sets the rendered image height in pixels - from current step image, label shows config setting.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">设置渲染图像的高度（以像素为单位） - 从当前步骤图像开始，标签显示配置设置。</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="111"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="191"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="106"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="186"/>
         <source>Sets the rendered image percentage scale for its pixel resolution - updated from current step, label shows config setting.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">设置其像素分辨率的渲染图像百分比比例 - 从当前步骤更新，标签显示配置设置。</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="108"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="192"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="103"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="187"/>
         <source>Sets the rendered image width in pixels - from current step image, label shows config setting.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">设置渲染图像宽度（以像素为单位） - 从当前步骤图像开始，标签显示配置设置。</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="175"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="170"/>
         <source>Shade Smooth</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">阴影光滑</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="101"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="96"/>
         <source>Shows the LEGO logo on each stud (at the expense of some extra geometry and import time)</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">在每个螺柱上显示 LEGO 徽标（以一些额外的几何形状和导入时间为代价）</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="98"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="93"/>
         <source>Smooth Shading</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">平滑阴影</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="200"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="195"/>
         <source>Smooth Type</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">光滑型</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="98"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="93"/>
         <source>Smooth faces and add an edge-split modifier (recommended)</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">平滑面并添加边缘分割修改器（推荐）</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="210"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="205"/>
         <source>Smooth piece faces with edge split modifier|Auto-smooth piece faces|Split during initial mesh processing</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">使用边缘分割修改器平滑零件面|自动平滑零件面|在初始网格处理期间分割</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="119"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="114"/>
         <source>Some older LDraw pieces have faces with ambiguous normals. This specifies what to do with them.</source>
         <oldsource>Some older LDraw pieces have faces with ambiguous normals, this specifies what to do with them</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">一些旧的 LDraw 部件的法线不明确，这指定了如何处理它们</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="114"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="109"/>
         <source>Source used to create flexible pieces - string, hoses, etc. (LDCad, LSynth, or both)</source>
         <oldsource>Source used to create flexible pieces - string, hoses etc. (LDCad, LSynth or both</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">用于创建柔性部件的源 - 绳子、软管等（LDCad、LSynth 或两者</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="95"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="171"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="90"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="166"/>
         <source>Specify whether to display the render window during Blender user interface image file render</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">指定在Blender用户界面图像文件渲染期间是否显示渲染窗口</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="90"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="163"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="85"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="158"/>
         <source>Specify whether to overwrite an existing rendered image file</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">指定是否覆盖现有的渲染图像文件</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="176"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="171"/>
         <source>Specify whether to render a background</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">指定是否渲染背景</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="99"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="94"/>
         <source>Specify whether to render a background (affects the photorealistic look only)</source>
         <oldsource>Specify whether to render a background (affects &apos;Photo-realistic look only)</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">指定是否渲染背景（仅影响“照片真实感外观”）</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="97"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="172"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="92"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="167"/>
         <source>Specify whether to search additional LDraw paths</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">指定是否搜索附加 LDraw 路径</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="79"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="140"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="74"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="135"/>
         <source>Specify whether to treat the .blend file as being loaded from a trusted source</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">指定是否将 .blend 文件视为从可信源加载</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="100"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="95"/>
         <source>Specify whether to use pieces from the LDraw unofficial pieces library path</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">指定是否使用 LDraw 非官方件库路径中的件</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="177"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="172"/>
         <source>Split shortcut pieces into their constituent pieces as if they were models</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">将快捷方式片段拆分为其组成片段，就像它们是模型一样</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="130"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="125"/>
         <source>Standard Primitives|High Resolution Primitives|Low Resolution Primitives</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">标准基元|高分辨率基元|低分辨率基元</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="194"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="189"/>
         <source>Starting Step Frame</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">起始步框</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="67"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="62"/>
         <source>Stud Logo Directory</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">螺柱标志目录</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="69"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="64"/>
         <source>Stud.io Custom Pieces Path</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">Stud.io 自定义零件路径</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="68"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="63"/>
         <source>Stud.io LDraw Path</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Stud.io LDraw 路径</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="161"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="156"/>
         <source>TEXMAP and DATA Command</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">TEXMAP 和 DATA 命令</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="117"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="112"/>
         <source>The object is centered at the origin, and on the ground plane</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">对象以原点为中心，位于地平面上</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="99"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="176"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="94"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="171"/>
         <source>Transparent Background</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">透明背景</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="177"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="172"/>
         <source>Treat Shortcuts as Models</source>
         <oldsource>Treat Shortcuts As Models</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">将快捷方式视为模型</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="178"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="173"/>
         <source>Triangulate Faces</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">三角面</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="178"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="173"/>
         <source>Triangulate all faces</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">对所有面进行三角测量</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="79"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="140"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="74"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="135"/>
         <source>Trusted Blend File</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">可信混合文件</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="96"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="179"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="91"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="174"/>
         <source>Use Archive Libraries</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">使用存档库</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="91"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="86"/>
         <source>Use Existing Material</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">使用现有材料</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="92"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="87"/>
         <source>Use Existing Mesh</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">使用现有网格</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="180"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="175"/>
         <source>Use Freestyle Edges</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">使用自由式边缘</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="101"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="96"/>
         <source>Use Logo Studs</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">使用徽标饰钉</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="100"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="95"/>
         <source>Use Unofficial Pieces</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">使用非官方零件</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="200"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="195"/>
         <source>Use either autosmooth or an edge split modifier to smooth piece faces</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">使用自动平滑或边缘分割修改器平滑零件表面</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="175"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="170"/>
         <source>Use flat or smooth shading for piece faces</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">对零件表面使用平面或平滑着色</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="102"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="181"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="97"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="176"/>
         <source>Verbose Output</source>
         <oldsource>Verbose output</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">详细输出</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="189"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="184"/>
         <source>What scale to import at. Full scale is 1.0 and is so huge that it is unwieldy in the viewport.</source>
         <oldsource>What scale to import at. Full scale is 1.0 and is so huge that it is unwieldy in the viewport</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">以什么规模进口。全比例为 1.0，太大以至于在视口中难以操作</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="186"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="181"/>
         <source>When positioning the camera, include a (percentage) border around the model in the render</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">定位相机时，在渲染中的模型周围包含（百分比）边框</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="105"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="100"/>
         <source>When positioning the camera, include a (percentage) border leeway around the model in the rendered image</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">定位相机时，在渲染图像中的模型周围包含（百分比）边界余量</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="196"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="191"/>
         <source>Which logo to display. logo and logo2 aren&apos;t used and are only included for completeness.</source>
         <oldsource>Which logo to display. logo and logo2 aren&apos;t used and are only included for completeness</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">显示哪个标志。未使用 logo 和 logo2，仅出于完整性考虑而将其包含在内</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="115"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="110"/>
         <source>Which version of the logo to use (&apos;3&apos; (flat), &apos;4&apos; (rounded) or &apos;5&apos; (subtle rounded))</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">使用哪个版本的徽标（“3”（扁平）、“4”（圆形）或“5”（微妙圆形））</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="104"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="185"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="99"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="180"/>
         <source>Width of the beveled edges</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">斜边宽度</translation>
@@ -4718,21 +4855,21 @@ The legacy LeoCAD format is no longer supported. Open this file in an older vers
         <translation type="obsolete">错误</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qutils.cpp" line="103"/>
-        <location filename="../qt/lc_qutils.cpp" line="109"/>
-        <location filename="../qt/lc_qutils.cpp" line="127"/>
+        <location filename="../qt/lc_qutils.cpp" line="168"/>
+        <location filename="../qt/lc_qutils.cpp" line="174"/>
+        <location filename="../qt/lc_qutils.cpp" line="192"/>
         <source>Stop Blender Process</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">停止 Blender 进程</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qutils.cpp" line="127"/>
+        <location filename="../qt/lc_qutils.cpp" line="192"/>
         <source>%1 failed: %2</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">%1 失败：%2</translation>
     </message>
     <message>
-        <location filename="../common/lc_instructionsdialog.cpp" line="75"/>
+        <location filename="../common/lc_instructionsdialog.cpp" line="72"/>
         <source>Create Pieces List</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">创建零件列表</translation>
@@ -4746,14 +4883,12 @@ The legacy LeoCAD format is no longer supported. Open this file in an older vers
         <translation>保存当前视图的图片</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="98"/>
         <source>Export a list of pieces used in BrickLink XML format</source>
-        <translation>以 BrickLink XML 格式导出使用的零件列表</translation>
+        <translation type="vanished">以 BrickLink XML 格式导出使用的零件列表</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="106"/>
         <source>Export a list of pieces used in comma delimited file format</source>
-        <translation>以逗号分隔格式导出使用的零件列表</translation>
+        <translation type="vanished">以逗号分隔格式导出使用的零件列表</translation>
     </message>
     <message>
         <source>Print a list of parts used</source>
@@ -4810,122 +4945,122 @@ The legacy LeoCAD format is no longer supported. Open this file in an older vers
         <translation type="vanished">切换吸附轴</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="603"/>
+        <location filename="../common/lc_commands.cpp" line="619"/>
         <source>Snap rotations to fixed intervals</source>
         <translation>将旋转吸附到固定间隔</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="443"/>
+        <location filename="../common/lc_commands.cpp" line="459"/>
         <source>Do not snap movement along the XY plane</source>
         <translation>不吸附 XY 平面上的移动</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="451"/>
+        <location filename="../common/lc_commands.cpp" line="467"/>
         <source>Snap movement along the XY plane to 1/20 stud</source>
         <translation>将 XY 平面上的移动吸附到 1/20 凸点</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="459"/>
+        <location filename="../common/lc_commands.cpp" line="475"/>
         <source>Snap movement along the XY plane to 1/4 stud</source>
         <translation>将 XY 平面上的移动吸附到 1/4 凸点</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="467"/>
+        <location filename="../common/lc_commands.cpp" line="483"/>
         <source>Snap movement along the XY plane to 1 flat</source>
         <translation>将 XY 平面上的移动吸附到 1 板高</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="475"/>
+        <location filename="../common/lc_commands.cpp" line="491"/>
         <source>Snap movement along the XY plane to 1/2 stud</source>
         <translation>将 XY 平面上的移动吸附到 1/2 凸点</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="483"/>
+        <location filename="../common/lc_commands.cpp" line="499"/>
         <source>Snap movement along the XY plane to 1 stud</source>
         <translation>将 XY 平面上的移动吸附到 1 凸点</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="491"/>
+        <location filename="../common/lc_commands.cpp" line="507"/>
         <source>Snap movement along the XY plane to 2 studs</source>
         <translation>将 XY 平面上的移动吸附到 2 凸点</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="499"/>
+        <location filename="../common/lc_commands.cpp" line="515"/>
         <source>Snap movement along the XY plane to 3 studs</source>
         <translation>将 XY 平面上的移动吸附到 3 凸点</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="507"/>
+        <location filename="../common/lc_commands.cpp" line="523"/>
         <source>Snap movement along the XY plane to 4 studs</source>
         <translation>将 XY 平面上的移动吸附到 4 凸点</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="515"/>
+        <location filename="../common/lc_commands.cpp" line="531"/>
         <source>Snap movement along the XY plane to 8 studs</source>
         <translation>将 XY 平面上的移动吸附到 8 凸点</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="523"/>
+        <location filename="../common/lc_commands.cpp" line="539"/>
         <source>Do not snap movement along the Z axis</source>
         <translation>不吸附 Z 轴上的移动</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="531"/>
+        <location filename="../common/lc_commands.cpp" line="547"/>
         <source>Snap movement along the Z axis to 1/20 stud</source>
         <translation>将 Z 轴上的移动吸附到 1/20 凸点</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="539"/>
+        <location filename="../common/lc_commands.cpp" line="555"/>
         <source>Snap movement along the Z axis to 1/4 stud</source>
         <translation>将 Z 轴上的移动吸附到 1/4 凸点</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="547"/>
+        <location filename="../common/lc_commands.cpp" line="563"/>
         <source>Snap movement along the Z axis to 1 flat</source>
         <translation>将 Z 轴上的移动吸附到 1 板高</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="555"/>
+        <location filename="../common/lc_commands.cpp" line="571"/>
         <source>Snap movement along the Z axis to 1/2 stud</source>
         <translation>将 Z 轴上的移动吸附到 1/2 凸点</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="563"/>
+        <location filename="../common/lc_commands.cpp" line="579"/>
         <source>Snap movement along the Z axis to 1 stud</source>
         <translation>将 Z 轴上的移动吸附到 1 凸点</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="571"/>
+        <location filename="../common/lc_commands.cpp" line="587"/>
         <source>Snap movement along the Z axis to 1 brick</source>
         <translation>将 Z 轴上的移动吸附到 1 砖高</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="579"/>
+        <location filename="../common/lc_commands.cpp" line="595"/>
         <source>Snap movement along the Z axis to 2 bricks</source>
         <translation>将 Z 轴上的移动吸附到 2 砖高</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="587"/>
+        <location filename="../common/lc_commands.cpp" line="603"/>
         <source>Snap movement along the Z axis to 4 bricks</source>
         <translation>将 Z 轴上的移动吸附到 4 砖高</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="595"/>
+        <location filename="../common/lc_commands.cpp" line="611"/>
         <source>Snap movement along the Z axis to 8 bricks</source>
         <translation>将 Z 轴上的移动吸附到 8 砖高</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="611"/>
+        <location filename="../common/lc_commands.cpp" line="627"/>
         <source>Do not snap rotations</source>
         <translation>不吸附旋转</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="619"/>
+        <location filename="../common/lc_commands.cpp" line="635"/>
         <source>Snap rotations to 1 degree</source>
         <translation>将旋转吸附到 1 度</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="627"/>
+        <location filename="../common/lc_commands.cpp" line="643"/>
         <source>Snap rotations to 5 degrees</source>
         <translation>将旋转吸附到 5 度</translation>
     </message>
@@ -4965,34 +5100,28 @@ The legacy LeoCAD format is no longer supported. Open this file in an older vers
         <translation>导入官方套装中的所有零件</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="74"/>
         <source>Export the current model in 3D Studio 3DS format</source>
-        <translation>以 3D Studio 3DS 格式导出当前模型</translation>
+        <translation type="vanished">以 3D Studio 3DS 格式导出当前模型</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="82"/>
         <source>Export the current model in COLLADA DAE format</source>
-        <translation>以 COLLADA DAE 格式导出当前模型</translation>
+        <translation type="vanished">以 COLLADA DAE 格式导出当前模型</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="90"/>
         <source>Create an HTML page for the current model</source>
-        <translation>为当前模型创建 HTML 页面</translation>
+        <translation type="vanished">为当前模型创建 HTML 页面</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="114"/>
         <source>Export the current model in POV-Ray format</source>
-        <translation>以 POV-Ray 格式导出当前模型</translation>
+        <translation type="vanished">以 POV-Ray 格式导出当前模型</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="122"/>
         <source>Export the current model in Wavefront OBJ format</source>
-        <translation>以 Wavefront OBJ 格式导出当前模型</translation>
+        <translation type="vanished">以 Wavefront OBJ 格式导出当前模型</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="130"/>
         <source>Render the current model using POV-Ray</source>
-        <translation>使用 POV-Ray 渲染当前模型</translation>
+        <translation type="vanished">使用 POV-Ray 渲染当前模型</translation>
     </message>
     <message>
         <location filename="../common/lc_commands.cpp" line="163"/>
@@ -5050,107 +5179,117 @@ The legacy LeoCAD format is no longer supported. Open this file in an older vers
     </message>
     <message>
         <location filename="../common/lc_commands.cpp" line="387"/>
+        <source>Select the picked piece and pieces directly connected to it</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commands.cpp" line="395"/>
+        <source>Select the picked piece and all pieces connected to it</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commands.cpp" line="403"/>
         <source>Move and rotate objects relative to the one that has focus</source>
         <translation>相对于当前焦点物体移动和旋转</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="395"/>
+        <location filename="../common/lc_commands.cpp" line="411"/>
         <source>Move and rotate objects in absolute coordinates</source>
         <translation>在绝对坐标中移动和旋转物体</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="403"/>
+        <location filename="../common/lc_commands.cpp" line="419"/>
         <source>Toggle moving and rotating objects relative to the one that has focus</source>
         <translation>切换相对焦点物体的移动和旋转</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="411"/>
+        <location filename="../common/lc_commands.cpp" line="427"/>
         <source>Rotate selected pieces separately</source>
         <translation>分别旋转选定的零件</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="419"/>
+        <location filename="../common/lc_commands.cpp" line="435"/>
         <source>Rotate selected pieces together</source>
         <translation>整体旋转选定的零件</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="427"/>
+        <location filename="../common/lc_commands.cpp" line="443"/>
         <source>Toggle rotating selected pieces separately</source>
         <translation>切换分别旋转选定零件</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="435"/>
+        <location filename="../common/lc_commands.cpp" line="451"/>
         <source>Toggle movement snapping</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">切换移动捕捉</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="635"/>
+        <location filename="../common/lc_commands.cpp" line="651"/>
         <source>Snap rotations to 15 degrees</source>
         <translation>将旋转吸附到 15 度</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="643"/>
+        <location filename="../common/lc_commands.cpp" line="659"/>
         <source>Snap rotations to 22.5 degrees</source>
         <translation>将旋转吸附到 22.5 度</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="651"/>
+        <location filename="../common/lc_commands.cpp" line="667"/>
         <source>Snap rotations to 30 degrees</source>
         <translation>将旋转吸附到 30 度</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="659"/>
+        <location filename="../common/lc_commands.cpp" line="675"/>
         <source>Snap rotations to 45 degrees</source>
         <translation>将旋转吸附到 45 度</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="667"/>
+        <location filename="../common/lc_commands.cpp" line="683"/>
         <source>Snap rotations to 60 degrees</source>
         <translation>将旋转吸附到 60 度</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="675"/>
+        <location filename="../common/lc_commands.cpp" line="691"/>
         <source>Snap rotations to 90 degrees</source>
         <translation>将旋转吸附到 90 度</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="683"/>
+        <location filename="../common/lc_commands.cpp" line="699"/>
         <source>Snap rotations to 180 degrees</source>
         <translation>将旋转吸附到 180 度</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="691"/>
+        <location filename="../common/lc_commands.cpp" line="707"/>
         <source>Apply transform to selected objects</source>
         <translation>将变换应用到选定物体</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="699"/>
+        <location filename="../common/lc_commands.cpp" line="715"/>
         <source>Switch to absolute translation mode when applying transforms</source>
         <translation>应用变换时切换到绝对平移模式</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="707"/>
+        <location filename="../common/lc_commands.cpp" line="723"/>
         <source>Switch to relative translation mode when applying transforms</source>
         <translation>应用变换时切换到相对平移模式</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="715"/>
+        <location filename="../common/lc_commands.cpp" line="731"/>
         <source>Switch to absolute rotation mode when applying transforms</source>
         <translation>应用变换时切换到绝对旋转模式</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="723"/>
+        <location filename="../common/lc_commands.cpp" line="739"/>
         <source>Switch to relative rotation mode when applying transforms</source>
         <translation>应用变换时切换到相对旋转模式</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="731"/>
+        <location filename="../common/lc_commands.cpp" line="747"/>
         <source>Add new pieces to the model</source>
         <translation>向模型添加新零件</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="755"/>
+        <location filename="../common/lc_commands.cpp" line="771"/>
         <source>Add new directional light sources to the model</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">向模型添加新的定向光源</translation>
@@ -5160,86 +5299,87 @@ The legacy LeoCAD format is no longer supported. Open this file in an older vers
         <translation type="vanished">向模型添加新的点光源</translation>
     </message>
     <message>
+        <location filename="../common/lc_commands.cpp" line="763"/>
         <source>Add new spotlights to the model</source>
-        <translation type="vanished">向模型添加新的聚光灯</translation>
+        <translation>向模型添加新的聚光灯</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="771"/>
+        <location filename="../common/lc_commands.cpp" line="787"/>
         <source>Create a new camera</source>
         <translation>创建新相机</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="779"/>
+        <location filename="../common/lc_commands.cpp" line="795"/>
         <source>Select objects (hold the CTRL key down or drag the mouse to select multiple objects)</source>
         <translation>选择物体（按住 CTRL 键或拖动鼠标可多选）</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="787"/>
+        <location filename="../common/lc_commands.cpp" line="803"/>
         <source>Move selected objects</source>
         <translation>移动选定的物体</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="795"/>
+        <location filename="../common/lc_commands.cpp" line="811"/>
         <source>Rotate selected pieces</source>
         <translation>旋转选定的零件</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="803"/>
+        <location filename="../common/lc_commands.cpp" line="819"/>
         <source>Delete objects</source>
         <translation>删除物体</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="811"/>
+        <location filename="../common/lc_commands.cpp" line="827"/>
         <source>Change piece color</source>
         <translation>更改零件颜色</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="819"/>
+        <location filename="../common/lc_commands.cpp" line="835"/>
         <source>Get piece color</source>
         <translation>吸取零件颜色</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="827"/>
+        <location filename="../common/lc_commands.cpp" line="843"/>
         <source>Zoom in or out</source>
         <translation>放大或缩小</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="835"/>
+        <location filename="../common/lc_commands.cpp" line="851"/>
         <source>Pan the current view</source>
         <translation>平移当前视图</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="843"/>
+        <location filename="../common/lc_commands.cpp" line="859"/>
         <source>Rotate the current view</source>
         <translation>旋转当前视图</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="851"/>
+        <location filename="../common/lc_commands.cpp" line="867"/>
         <source>Roll the current view</source>
         <translation>侧滚当前视图</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="859"/>
+        <location filename="../common/lc_commands.cpp" line="875"/>
         <source>Zoom into a region of the screen</source>
         <translation>放大屏幕上的一个区域</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="867"/>
+        <location filename="../common/lc_commands.cpp" line="883"/>
         <source>Cancel current mouse action</source>
         <translation>取消当前鼠标操作</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="875"/>
+        <location filename="../common/lc_commands.cpp" line="891"/>
         <source>Change program settings</source>
         <translation>更改程序设置</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="883"/>
+        <location filename="../common/lc_commands.cpp" line="899"/>
         <source>Zoom in</source>
         <translation>放大</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="891"/>
+        <location filename="../common/lc_commands.cpp" line="907"/>
         <source>Zoom out</source>
         <translation>缩小</translation>
     </message>
@@ -5248,83 +5388,81 @@ The legacy LeoCAD format is no longer supported. Open this file in an older vers
         <translation type="vanished">使所有零件适应当前视图（按住 CTRL 键可缩放所有视图）</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="907"/>
+        <location filename="../common/lc_commands.cpp" line="923"/>
         <source>Rotate view so selected pieces are at center</source>
         <translation>旋转视图使选定零件居中</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="915"/>
+        <location filename="../common/lc_commands.cpp" line="931"/>
         <source>Move the current view forward</source>
         <translation>向前移动当前视图</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="923"/>
+        <location filename="../common/lc_commands.cpp" line="939"/>
         <source>Move the current view backward</source>
         <translation>向后移动当前视图</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="931"/>
+        <location filename="../common/lc_commands.cpp" line="947"/>
         <source>Move the current view to the left</source>
         <translation>向左移动当前视图</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="939"/>
+        <location filename="../common/lc_commands.cpp" line="955"/>
         <source>Move the current view to the right</source>
         <translation>向右移动当前视图</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="947"/>
+        <location filename="../common/lc_commands.cpp" line="963"/>
         <source>Move the current view up</source>
         <translation>向上移动当前视图</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="955"/>
+        <location filename="../common/lc_commands.cpp" line="971"/>
         <source>Move the current view down</source>
         <translation>向下移动当前视图</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="963"/>
+        <location filename="../common/lc_commands.cpp" line="979"/>
         <source>View model from the front</source>
         <translation>从正面查看模型</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="971"/>
+        <location filename="../common/lc_commands.cpp" line="987"/>
         <source>View model from the back</source>
         <translation>从背面查看模型</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="979"/>
+        <location filename="../common/lc_commands.cpp" line="995"/>
         <source>View model from the top</source>
         <translation>从顶部查看模型</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="987"/>
+        <location filename="../common/lc_commands.cpp" line="1003"/>
         <source>View model from the bottom</source>
         <translation>从底部查看模型</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="995"/>
+        <location filename="../common/lc_commands.cpp" line="1011"/>
         <source>View model from the left</source>
         <translation>从左方查看模型</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1003"/>
+        <location filename="../common/lc_commands.cpp" line="1019"/>
         <source>View model from the right</source>
         <translation>从右方查看模型</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1011"/>
+        <location filename="../common/lc_commands.cpp" line="1027"/>
         <source>View model from the default position</source>
         <translation>从默认位置查看模型</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1019"/>
+        <location filename="../common/lc_commands.cpp" line="1035"/>
         <source>Do not use a camera</source>
         <translation>不使用相机</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1027"/>
-        <location filename="../common/lc_commands.cpp" line="1035"/>
         <location filename="../common/lc_commands.cpp" line="1043"/>
         <location filename="../common/lc_commands.cpp" line="1051"/>
         <location filename="../common/lc_commands.cpp" line="1059"/>
@@ -5339,6 +5477,8 @@ The legacy LeoCAD format is no longer supported. Open this file in an older vers
         <location filename="../common/lc_commands.cpp" line="1131"/>
         <location filename="../common/lc_commands.cpp" line="1139"/>
         <location filename="../common/lc_commands.cpp" line="1147"/>
+        <location filename="../common/lc_commands.cpp" line="1155"/>
+        <location filename="../common/lc_commands.cpp" line="1163"/>
         <source>Use this camera</source>
         <translation>使用此相机</translation>
     </message>
@@ -5347,22 +5487,22 @@ The legacy LeoCAD format is no longer supported. Open this file in an older vers
         <translation type="vanished">重置视图到它们默认位置</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1155"/>
+        <location filename="../common/lc_commands.cpp" line="1171"/>
         <source>Go to the first step of the model</source>
         <translation>转到模型的第一个步骤</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1163"/>
+        <location filename="../common/lc_commands.cpp" line="1179"/>
         <source>Go to the previous step</source>
         <translation>转到上一个步骤</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1171"/>
+        <location filename="../common/lc_commands.cpp" line="1187"/>
         <source>Go to the next step</source>
         <translation>转到下一个步骤</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1179"/>
+        <location filename="../common/lc_commands.cpp" line="1195"/>
         <source>Go to the last step of the model</source>
         <translation>转到模型的最后一个步骤</translation>
     </message>
@@ -5371,70 +5511,73 @@ The legacy LeoCAD format is no longer supported. Open this file in an older vers
         <translation type="vanished">插入新步骤</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1203"/>
-        <location filename="../common/lc_commands.cpp" line="2131"/>
+        <location filename="../common/lc_commands.cpp" line="1219"/>
+        <location filename="../common/lc_commands.cpp" line="2147"/>
         <source>Remove current step</source>
         <translation>移除当前步骤</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1323"/>
+        <location filename="../common/lc_commands.cpp" line="1339"/>
         <source>Close current tab</source>
         <translation>关闭当前标签页</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1539"/>
-        <location filename="../common/lc_commands.cpp" line="1547"/>
+        <location filename="../common/lc_commands.cpp" line="1459"/>
+        <source>Remove all keyframes from the selected pieces</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commands.cpp" line="1555"/>
+        <location filename="../common/lc_commands.cpp" line="1563"/>
         <source>Rotate selected objects around the X axis</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">绕 X 轴旋转所选对象</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1555"/>
-        <location filename="../common/lc_commands.cpp" line="1563"/>
+        <location filename="../common/lc_commands.cpp" line="1571"/>
+        <location filename="../common/lc_commands.cpp" line="1579"/>
         <source>Rotate selected objects around the Y axis</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">绕 Y 轴旋转所选对象</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1571"/>
-        <location filename="../common/lc_commands.cpp" line="1579"/>
+        <location filename="../common/lc_commands.cpp" line="1587"/>
+        <location filename="../common/lc_commands.cpp" line="1595"/>
         <source>Rotate selected objects around the Z axis</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">绕 Z 轴旋转所选对象</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1603"/>
+        <location filename="../common/lc_commands.cpp" line="1619"/>
         <source>Open the model referenced by the selected piece in a new tab</source>
         <translation>在新标签页中打开选定零件引用的模型</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1627"/>
+        <location filename="../common/lc_commands.cpp" line="1643"/>
         <source>Edit the currently selected submodel in-place</source>
         <translation>就地编辑当前选定的子模型</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1635"/>
+        <location filename="../common/lc_commands.cpp" line="1651"/>
         <source>End in-place submodel editing</source>
         <translation>结束就地子模型编辑</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1731"/>
+        <location filename="../common/lc_commands.cpp" line="1747"/>
         <source>Create a new submodel</source>
         <translation>创建新子模型</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1739"/>
+        <location filename="../common/lc_commands.cpp" line="1755"/>
         <source>Display the properties of the current submodel</source>
         <translation>显示当前子模型的属性</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1747"/>
+        <location filename="../common/lc_commands.cpp" line="1763"/>
         <source>Show a list of all submodels</source>
         <translation>显示所有子模型的列表</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1755"/>
-        <location filename="../common/lc_commands.cpp" line="1763"/>
         <location filename="../common/lc_commands.cpp" line="1771"/>
         <location filename="../common/lc_commands.cpp" line="1779"/>
         <location filename="../common/lc_commands.cpp" line="1787"/>
@@ -5473,50 +5616,50 @@ The legacy LeoCAD format is no longer supported. Open this file in an older vers
         <location filename="../common/lc_commands.cpp" line="2051"/>
         <location filename="../common/lc_commands.cpp" line="2059"/>
         <location filename="../common/lc_commands.cpp" line="2067"/>
+        <location filename="../common/lc_commands.cpp" line="2075"/>
+        <location filename="../common/lc_commands.cpp" line="2083"/>
         <source>Switch to this submodel</source>
         <translation>切换到此子模型</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2091"/>
+        <location filename="../common/lc_commands.cpp" line="2107"/>
         <source>Open LeoCAD&apos;s bug report form on your default web browser</source>
         <translation>在默认浏览器中打开 LeoCAD 的错误报告表单</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2139"/>
+        <location filename="../common/lc_commands.cpp" line="2155"/>
         <source>Move the selected pieces into this step</source>
         <translation>将选定零件移动到此步骤</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2147"/>
+        <location filename="../common/lc_commands.cpp" line="2163"/>
         <source>Move the selected pieces into a new step before this</source>
         <translation>将选定零件移动到此步骤之前的新步骤</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2155"/>
+        <location filename="../common/lc_commands.cpp" line="2171"/>
         <source>Move the selected pieces into a new step after this</source>
         <translation>将选定零件移动到此步骤之后的新步骤</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2163"/>
+        <location filename="../common/lc_commands.cpp" line="2179"/>
         <source>View the model at this point in the timeline</source>
         <translation>在时间线的这一点查看模型</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1211"/>
+        <location filename="../common/lc_commands.cpp" line="1227"/>
         <source>Toggle adding new animation keys</source>
         <translation>切换添加新的动画关键帧</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="138"/>
         <source>Render the current model using Blender</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">使用 Blender 渲染当前模型</translation>
+        <translation type="obsolete">使用 Blender 渲染当前模型</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="147"/>
         <source>Open the current model in Blender</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">打开Blender中的当前模型</translation>
+        <translation type="obsolete">打开Blender中的当前模型</translation>
     </message>
     <message>
         <location filename="../common/lc_commands.cpp" line="155"/>
@@ -5569,16 +5712,15 @@ The legacy LeoCAD format is no longer supported. Open this file in an older vers
         <translation>替换所有符合搜索条件的零件</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="739"/>
+        <location filename="../common/lc_commands.cpp" line="755"/>
         <source>Add new point light sources to the model</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">向模型添加新的点光源</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="747"/>
         <source>Add new spot lights to the model</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">向模型添加新的聚光灯</translation>
+        <translation type="obsolete">向模型添加新的聚光灯</translation>
     </message>
     <message>
         <source>Add new omnidirectional light sources to the model</source>
@@ -5586,212 +5728,211 @@ The legacy LeoCAD format is no longer supported. Open this file in an older vers
         <translation type="obsolete">向模型添加新的全向光源</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="763"/>
+        <location filename="../common/lc_commands.cpp" line="779"/>
         <source>Add new area light sources to the model</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">向模型添加新的区域光源</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="899"/>
+        <location filename="../common/lc_commands.cpp" line="915"/>
         <source>Fit all pieces in the current view</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">调整当前视图以显示所有零件</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1187"/>
-        <location filename="../common/lc_commands.cpp" line="2115"/>
+        <location filename="../common/lc_commands.cpp" line="1203"/>
+        <location filename="../common/lc_commands.cpp" line="2131"/>
         <source>Insert a new step before the current step</source>
         <translation>在当前步骤之前插入新步骤</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1195"/>
-        <location filename="../common/lc_commands.cpp" line="2123"/>
+        <location filename="../common/lc_commands.cpp" line="1211"/>
+        <location filename="../common/lc_commands.cpp" line="2139"/>
         <source>Insert a new step after the current step</source>
         <translation>在当前步骤之后插入新步骤</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1219"/>
+        <location filename="../common/lc_commands.cpp" line="1235"/>
         <source>Split the current view horizontally</source>
         <translation>水平分割当前视图</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1227"/>
+        <location filename="../common/lc_commands.cpp" line="1243"/>
         <source>Split the current view vertically</source>
         <translation>垂直分割当前视图</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1235"/>
+        <location filename="../common/lc_commands.cpp" line="1251"/>
         <source>Remove the current view</source>
         <translation>移除当前视图</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1243"/>
+        <location filename="../common/lc_commands.cpp" line="1259"/>
         <source>Reset all views</source>
         <translation>重置所有视图</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1251"/>
+        <location filename="../common/lc_commands.cpp" line="1267"/>
         <source>Toggle the Standard Toolbar</source>
         <translation>切换标准工具栏</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1259"/>
+        <location filename="../common/lc_commands.cpp" line="1275"/>
         <source>Toggle the Tools Toolbar</source>
         <translation>切换工具工具栏</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1267"/>
+        <location filename="../common/lc_commands.cpp" line="1283"/>
         <source>Toggle the Time Toolbar</source>
         <translation>切换时间工具栏</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1275"/>
+        <location filename="../common/lc_commands.cpp" line="1291"/>
         <source>Toggle the Pieces Toolbar</source>
         <translation>切换零件工具栏</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1283"/>
+        <location filename="../common/lc_commands.cpp" line="1299"/>
         <source>Toggle the Colors Toolbar</source>
         <translation>切换颜色工具栏</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1291"/>
+        <location filename="../common/lc_commands.cpp" line="1307"/>
         <source>Toggle the Properties Toolbar</source>
         <translation>切换属性工具栏</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1299"/>
+        <location filename="../common/lc_commands.cpp" line="1315"/>
         <source>Toggle the Timeline Toolbar</source>
         <translation>切换时间线工具栏</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1307"/>
+        <location filename="../common/lc_commands.cpp" line="1323"/>
         <source>Toggle the Preview Toolbar</source>
         <translation>切换预览工具栏</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1315"/>
+        <location filename="../common/lc_commands.cpp" line="1331"/>
         <source>Toggle fullscreen mode</source>
         <translation>切换全屏模式</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1331"/>
+        <location filename="../common/lc_commands.cpp" line="1347"/>
         <source>Display the scene as wireframe</source>
         <translation>以线框模式显示场景</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1339"/>
+        <location filename="../common/lc_commands.cpp" line="1355"/>
         <source>Display the scene without any shading or lights</source>
         <translation>不进行着色或光照直接显示场景</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1347"/>
+        <location filename="../common/lc_commands.cpp" line="1363"/>
         <source>Display the scene with the default lights</source>
         <translation>使用默认光照显示场景</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1355"/>
+        <location filename="../common/lc_commands.cpp" line="1371"/>
         <source>Set the current camera to use a perspective projection</source>
         <translation>设置当前相机使用透视投影</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1363"/>
+        <location filename="../common/lc_commands.cpp" line="1379"/>
         <source>Set the current camera to use an orthographic projection</source>
         <translation>设置当前相机使用正交投影</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1371"/>
+        <location filename="../common/lc_commands.cpp" line="1387"/>
         <source>Toggle the view sphere</source>
         <translation>切换视图球</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1379"/>
+        <location filename="../common/lc_commands.cpp" line="1395"/>
         <source>Toggle axis icon</source>
         <translation>切换坐标轴图标</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1387"/>
+        <location filename="../common/lc_commands.cpp" line="1403"/>
         <source>Toggle grid</source>
         <translation>切换网格</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1395"/>
+        <location filename="../common/lc_commands.cpp" line="1411"/>
         <source>Toggle fading previous model steps</source>
         <translation>切换淡化模型的前序步骤</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1403"/>
+        <location filename="../common/lc_commands.cpp" line="1419"/>
         <source>Add a new piece to the model</source>
         <translation>向模型添加新零件</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1411"/>
+        <location filename="../common/lc_commands.cpp" line="1427"/>
         <source>Delete selected objects</source>
         <translation>删除选定的物体</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1419"/>
+        <location filename="../common/lc_commands.cpp" line="1435"/>
         <source>Create a copy of the selected pieces</source>
         <translation>创建选定零件的副本</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1427"/>
+        <location filename="../common/lc_commands.cpp" line="1443"/>
         <source>Change the color of the selected pieces</source>
         <translation>更改选定零件的颜色</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1435"/>
+        <location filename="../common/lc_commands.cpp" line="1451"/>
         <source>Reset the pivot point of the selected pieces to their origin</source>
         <translation>将选定零件的枢轴点重置到其原点</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1443"/>
         <source>Remove all key frames from the selected pieces</source>
-        <translation>移除选定零件的所有关键帧</translation>
+        <translation type="vanished">移除选定零件的所有关键帧</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1451"/>
+        <location filename="../common/lc_commands.cpp" line="1467"/>
         <source>Insert a new control point</source>
         <translation>插入新控制点</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1459"/>
+        <location filename="../common/lc_commands.cpp" line="1475"/>
         <source>Remove the selected control point</source>
         <translation>移除选定的控制点</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1467"/>
+        <location filename="../common/lc_commands.cpp" line="1483"/>
         <source>Focus the next connection of the currently selected track</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">聚焦当前所选轨道的下一个连接</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1475"/>
+        <location filename="../common/lc_commands.cpp" line="1491"/>
         <source>Focus the previous connection of the currently selected track</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">聚焦当前所选曲目的上一个连接</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1483"/>
+        <location filename="../common/lc_commands.cpp" line="1499"/>
         <source>Rotate the focused train track around its last connection</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">围绕其最后一个连接点旋转聚焦的火车轨道</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1491"/>
-        <location filename="../common/lc_commands.cpp" line="1499"/>
+        <location filename="../common/lc_commands.cpp" line="1507"/>
+        <location filename="../common/lc_commands.cpp" line="1515"/>
         <source>Move selected objects along the X axis</source>
         <translation>沿 X 轴移动选定物体</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1507"/>
-        <location filename="../common/lc_commands.cpp" line="1515"/>
+        <location filename="../common/lc_commands.cpp" line="1523"/>
+        <location filename="../common/lc_commands.cpp" line="1531"/>
         <source>Move selected objects along the Y axis</source>
         <translation>沿 Y 轴移动选定物体</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1523"/>
-        <location filename="../common/lc_commands.cpp" line="1531"/>
+        <location filename="../common/lc_commands.cpp" line="1539"/>
+        <location filename="../common/lc_commands.cpp" line="1547"/>
         <source>Move selected objects along the Z axis</source>
         <translation>沿 Z 轴移动选定物体</translation>
     </message>
@@ -5808,181 +5949,185 @@ The legacy LeoCAD format is no longer supported. Open this file in an older vers
         <translation type="vanished">沿 Z 轴旋转选定物体</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1587"/>
+        <location filename="../common/lc_commands.cpp" line="1603"/>
         <source>Add a new minifig to the model</source>
         <translation>向模型添加新人仔</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1595"/>
+        <location filename="../common/lc_commands.cpp" line="1611"/>
         <source>Make copies of the selected pieces</source>
         <translation>制作选定零件的副本</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1611"/>
+        <location filename="../common/lc_commands.cpp" line="1627"/>
         <source>Move the selected pieces to a new model and replace them with a reference to the model</source>
         <translation>将选定零件移至新模型，并用该模型的引用替换它们</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1619"/>
+        <location filename="../common/lc_commands.cpp" line="1635"/>
         <source>Insert the contents of the selected model references into the current model</source>
         <translation>将选定模型引用的内容插入到当前模型中</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1643"/>
+        <location filename="../common/lc_commands.cpp" line="1659"/>
         <source>Group selected pieces together</source>
         <translation>将选定零件编组</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1651"/>
+        <location filename="../common/lc_commands.cpp" line="1667"/>
         <source>Ungroup selected group</source>
         <translation>解组选定组</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1659"/>
+        <location filename="../common/lc_commands.cpp" line="1675"/>
         <source>Add focused piece to selected group</source>
         <translation>将焦点零件添加到选定组</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1667"/>
+        <location filename="../common/lc_commands.cpp" line="1683"/>
         <source>Remove focused piece from group</source>
         <translation>从组中移除焦点零件</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1675"/>
+        <location filename="../common/lc_commands.cpp" line="1691"/>
         <source>Edit groups</source>
         <translation>编辑组</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1683"/>
+        <location filename="../common/lc_commands.cpp" line="1699"/>
         <source>Hide selected objects</source>
         <translation>隐藏选定物体</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1691"/>
+        <location filename="../common/lc_commands.cpp" line="1707"/>
         <source>Hide objects that are not selected</source>
         <translation>隐藏未选定物体</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1699"/>
+        <location filename="../common/lc_commands.cpp" line="1715"/>
         <source>Show hidden objects that are selected</source>
         <translation>显示选定但被隐藏的物体</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1707"/>
+        <location filename="../common/lc_commands.cpp" line="1723"/>
         <source>Show all hidden objects</source>
         <translation>显示所有隐藏物体</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1715"/>
+        <location filename="../common/lc_commands.cpp" line="1731"/>
         <source>Show selected pieces one step earlier</source>
         <translation>将选定零件提前一个步骤显示</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1723"/>
+        <location filename="../common/lc_commands.cpp" line="1739"/>
         <source>Show selected pieces one step later</source>
         <translation>将选定零件推迟一个步骤显示</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2075"/>
+        <location filename="../common/lc_commands.cpp" line="2091"/>
         <source>Click a control to read its contextual help</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">单击控件以阅读其上下文帮助</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2083"/>
+        <location filename="../common/lc_commands.cpp" line="2099"/>
         <source>Open LeoCAD&apos;s home page on the internet using your default web browser</source>
         <translation>使用默认浏览器打开 LeoCAD 的主页</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2099"/>
+        <location filename="../common/lc_commands.cpp" line="2115"/>
         <source>Check if a newer LeoCAD version or pieces library has been released</source>
         <translation>检查是否有更新的 LeoCAD 版本或零件库发布</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="2107"/>
+        <location filename="../common/lc_commands.cpp" line="2123"/>
         <source>Display program version number and system information</source>
         <translation>显示程序版本号和系统信息</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="138" />
+        <location filename="../common/lc_commands.cpp" line="138"/>
         <source>Render the main model using Blender</source>
-        <translation type="unfinished" />
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="147" />
+        <location filename="../common/lc_commands.cpp" line="147"/>
         <source>Open the main model in Blender</source>
-        <translation type="unfinished" />
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="74" />
+        <location filename="../common/lc_commands.cpp" line="74"/>
         <source>Export the main model in 3D Studio 3DS format</source>
-        <translation type="unfinished" />
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="82" />
+        <location filename="../common/lc_commands.cpp" line="82"/>
         <source>Export the main model in COLLADA DAE format</source>
-        <translation type="unfinished" />
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="90" />
+        <location filename="../common/lc_commands.cpp" line="90"/>
         <source>Export HTML building instructions for the chosen models</source>
-        <translation type="unfinished" />
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="98" />
+        <location filename="../common/lc_commands.cpp" line="98"/>
         <source>Export the main model parts list in BrickLink XML format</source>
-        <translation type="unfinished" />
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="106" />
+        <location filename="../common/lc_commands.cpp" line="106"/>
         <source>Export the main model parts list in CSV format</source>
-        <translation type="unfinished" />
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="114" />
+        <location filename="../common/lc_commands.cpp" line="114"/>
         <source>Export the main model in POV-Ray format</source>
-        <translation type="unfinished" />
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="122" />
+        <location filename="../common/lc_commands.cpp" line="122"/>
         <source>Export the main model in Wavefront OBJ format</source>
-        <translation type="unfinished" />
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="130" />
+        <location filename="../common/lc_commands.cpp" line="130"/>
         <source>Render the main model using POV-Ray</source>
-        <translation type="unfinished" />
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Render the main model using eyesight-ng</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
     <name>ViewName</name>
     <message>
-        <location filename="../common/lc_viewsphere.cpp" line="71"/>
+        <location filename="../common/lc_viewsphere.cpp" line="70"/>
         <source>Left</source>
         <translation>左</translation>
     </message>
     <message>
-        <location filename="../common/lc_viewsphere.cpp" line="71"/>
+        <location filename="../common/lc_viewsphere.cpp" line="70"/>
         <source>Right</source>
         <translation>右</translation>
     </message>
     <message>
-        <location filename="../common/lc_viewsphere.cpp" line="71"/>
+        <location filename="../common/lc_viewsphere.cpp" line="70"/>
         <source>Back</source>
         <translation>后</translation>
     </message>
     <message>
-        <location filename="../common/lc_viewsphere.cpp" line="72"/>
+        <location filename="../common/lc_viewsphere.cpp" line="71"/>
         <source>Front</source>
         <translation>前</translation>
     </message>
     <message>
-        <location filename="../common/lc_viewsphere.cpp" line="72"/>
+        <location filename="../common/lc_viewsphere.cpp" line="71"/>
         <source>Top</source>
         <translation>上</translation>
     </message>
     <message>
-        <location filename="../common/lc_viewsphere.cpp" line="72"/>
+        <location filename="../common/lc_viewsphere.cpp" line="71"/>
         <source>Bottom</source>
         <translation>下</translation>
     </message>
@@ -5990,22 +6135,34 @@ The legacy LeoCAD format is no longer supported. Open this file in an older vers
 <context>
     <name>WhatsThis</name>
     <message>
-        <location filename="../common/lc_commands.cpp" line="11"/>
         <source>&lt;p&gt;&lt;b&gt;New Project&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Start a new project with an empty model. If the current project has unsaved changes, LeoCAD asks whether to save them before replacing it.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">&lt;p&gt;&lt;b&gt;新项目&lt;/b&gt;&lt;/p&gt;&lt;p&gt;使用空模型启动新项目。如果当前项目有未保存的更改，LeoCAD 在替换之前会询问是否保存它们。&lt;/p&gt;</translation>
+        <translation type="obsolete">&lt;p&gt;&lt;b&gt;新项目&lt;/b&gt;&lt;/p&gt;&lt;p&gt;使用空模型启动新项目。如果当前项目有未保存的更改，LeoCAD 在替换之前会询问是否保存它们。&lt;/p&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;p&gt;&lt;b&gt;Open Project&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Choose an existing model or project file to work on. If the current project has unsaved changes, save or discard those changes before opening the chosen file.&lt;/p&gt;</source>
+        <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
+        <translation type="obsolete">&lt;p&gt;&lt;b&gt;打开项目&lt;/b&gt;&lt;/p&gt;&lt;p&gt;选择要处理的现有模型或项目文件。如果当前项目有未保存的更改，请在打开所选文件之前保存或放弃这些更改。&lt;/p&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;p&gt;&lt;b&gt;Save Project&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Write the current project, including its submodels, to disk. The first save asks for a filename. Use Save As to save a separate copy under another name.&lt;/p&gt;</source>
+        <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
+        <translation type="obsolete">&lt;p&gt;&lt;b&gt;保存项目&lt;/b&gt;&lt;/p&gt;&lt;p&gt;将当前项目（包括其子模型）写入磁盘。第一次保存要求输入文件名。使用“另存为”以其他名称保存单独的副本。&lt;/p&gt;</translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commands.cpp" line="11"/>
+        <source>&lt;p&gt;&lt;b&gt;New Model&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Create a new, empty model. If the current model has unsaved changes, LeoCAD asks whether to save them before replacing it.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../common/lc_commands.cpp" line="19"/>
-        <source>&lt;p&gt;&lt;b&gt;Open Project&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Choose an existing model or project file to work on. If the current project has unsaved changes, save or discard those changes before opening the chosen file.&lt;/p&gt;</source>
-        <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">&lt;p&gt;&lt;b&gt;打开项目&lt;/b&gt;&lt;/p&gt;&lt;p&gt;选择要处理的现有模型或项目文件。如果当前项目有未保存的更改，请在打开所选文件之前保存或放弃这些更改。&lt;/p&gt;</translation>
+        <source>&lt;p&gt;&lt;b&gt;Open Model&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Choose an existing model file to work on. If the current model has unsaved changes, save or discard those changes before opening the chosen file.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../common/lc_commands.cpp" line="35"/>
-        <source>&lt;p&gt;&lt;b&gt;Save Project&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Write the current project, including its submodels, to disk. The first save asks for a filename. Use Save As to save a separate copy under another name.&lt;/p&gt;</source>
-        <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">&lt;p&gt;&lt;b&gt;保存项目&lt;/b&gt;&lt;/p&gt;&lt;p&gt;将当前项目（包括其子模型）写入磁盘。第一次保存要求输入文件名。使用“另存为”以其他名称保存单独的副本。&lt;/p&gt;</translation>
+        <source>&lt;p&gt;&lt;b&gt;Save Model&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Save the model and its submodels to disk. The first save asks for a filename. Use Save As to save a separate copy under another name.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../common/lc_commands.cpp" line="220"/>
@@ -6020,133 +6177,143 @@ The legacy LeoCAD format is no longer supported. Open this file in an older vers
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;重做&lt;/b&gt;&lt;/p&gt;&lt;p&gt;重新应用通过撤消撤销的编辑。撤消后进行新编辑会用新的编辑序列替换重做历史记录。&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="732"/>
+        <location filename="../common/lc_commands.cpp" line="388"/>
+        <source>&lt;p&gt;&lt;b&gt;Adjacent Selection&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Pick a piece to also select visible pieces connected directly to it.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commands.cpp" line="396"/>
+        <source>&lt;p&gt;&lt;b&gt;Connected Selection&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Pick a piece to also select every visible piece connected to it, directly or through other pieces.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commands.cpp" line="748"/>
         <source>&lt;p&gt;&lt;b&gt;Insert Piece Tool&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Choose a piece in the Pieces dock and a color in Colors, then use this tool in the model view to place the piece. Movement snapping controls placement increments. Use the preview to check placement before inserting the piece.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;插入零件工具&lt;/b&gt;&lt;/p&gt;&lt;p&gt;在“零件”停靠面板中选择零件，并在“颜色”中选择颜色，然后在模型视图中使用此工具放置零件。移动捕捉决定放置时的步进间距。插入零件前可通过预览检查位置。&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="740"/>
+        <location filename="../common/lc_commands.cpp" line="756"/>
         <source>&lt;p&gt;&lt;b&gt;Point Light Tool&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Use the model view to place a light that emits in all directions from a point. Select the light afterward to edit its color, shadow settings, and renderer-specific power in Properties.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;点光源工具&lt;/b&gt;&lt;/p&gt;&lt;p&gt;使用模型视图放置从一个点向各个方向发射的光源。然后选择灯光以在“属性”中编辑其颜色、阴影设置和渲染器特定的功率。&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="748"/>
+        <location filename="../common/lc_commands.cpp" line="764"/>
         <source>&lt;p&gt;&lt;b&gt;Spotlight Tool&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Use the model view to create a directed cone of light. In Properties, adjust its position and target, cone angle, penumbra, and renderer-specific power.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;聚光灯工具&lt;/b&gt;&lt;/p&gt;&lt;p&gt;使用模型视图创建定向光锥。在“属性”中，调整其位置和目标、锥角、半影和渲染器特定的功率。&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="756"/>
+        <location filename="../common/lc_commands.cpp" line="772"/>
         <source>&lt;p&gt;&lt;b&gt;Directional Light Tool&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Create a light with parallel rays, such as sunlight. Its direction determines the illumination. Select it to adjust its transform, color, and renderer-specific settings in Properties.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;定向光源工具&lt;/b&gt;&lt;/p&gt;&lt;p&gt;创建具有平行光线的光源，例如阳光。它的方向决定了照明。选择它可以在“属性”中调整其变换、颜色和渲染器特定的设置。&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="764"/>
+        <location filename="../common/lc_commands.cpp" line="780"/>
         <source>&lt;p&gt;&lt;b&gt;Area Light Tool&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Create a light that emits over an area. Select it to set the area shape and size in Properties, along with color and renderer-specific settings.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;区域光工具&lt;/b&gt;&lt;/p&gt;&lt;p&gt;创建在某个区域上发射的光。选择它可以在“属性”中设置区域形状和大小，以及颜色和渲染器特定的设置。&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="772"/>
+        <location filename="../common/lc_commands.cpp" line="788"/>
         <source>&lt;p&gt;&lt;b&gt;Camera Tool&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Create a camera in the model view. Select the camera to edit its position, target, projection, and field of view in Properties. To look through the camera, choose it from View &amp;gt; Cameras.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;相机工具&lt;/b&gt;&lt;/p&gt;&lt;p&gt;在模型视图中创建相机。选择摄像机以在“属性”中编辑其位置、目标、投影和视野。要查看相机，请从“视图”&gt;“相机”中选择它。&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="780"/>
+        <location filename="../common/lc_commands.cpp" line="796"/>
         <source>&lt;p&gt;&lt;b&gt;Select Tool&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Pick objects in the model view or drag a selection rectangle. Selection Mode controls whether matching piece types or colors are included. The focused object provides the reference for relative transforms.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;选择工具&lt;/b&gt;&lt;/p&gt;&lt;p&gt;在模型视图中拾取对象或拖动选择矩形。选择模式控制是否包含匹配的件类型或颜色。聚焦对象提供相对变换的参考。&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="788"/>
+        <location filename="../common/lc_commands.cpp" line="804"/>
         <source>&lt;p&gt;&lt;b&gt;Move Tool&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Select the objects to move, then drag in the model view. Use the manipulator to constrain movement to an axis or plane. Movement Snap sets the increments, and Transform Options selects the coordinate reference.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;移动工具&lt;/b&gt;&lt;/p&gt;&lt;p&gt;选择要移动的对象，然后在模型视图中拖动。使用操纵器将运动限制在轴或平面上。移动捕捉设置增量，变换选项选择坐标参考。&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="796"/>
+        <location filename="../common/lc_commands.cpp" line="812"/>
         <source>&lt;p&gt;&lt;b&gt;Rotate Tool&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Select objects, then drag a rotation handle in the model view. Rotation Snap sets the angle increments. Transform Options chooses relative or model axes and whether pieces rotate together or separately.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;旋转工具&lt;/b&gt;&lt;/p&gt;&lt;p&gt;选择对象，然后在模型视图中拖动旋转手柄。旋转捕捉设置角度增量。变换选项选择相对轴或模型轴以及零件是一起旋转还是单独旋转。&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="804"/>
+        <location filename="../common/lc_commands.cpp" line="820"/>
         <source>&lt;p&gt;&lt;b&gt;Eraser Tool&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Use this tool to remove objects by clicking them in the model view. This is different from deleting the current selection as a single command. Undo restores an object removed by the tool.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;橡皮擦工具&lt;/b&gt;&lt;/p&gt;&lt;p&gt;使用此工具可通过在模型视图中单击对象来删除对象。这与作为单个命令删除当前选择不同。撤消可恢复被工具删除的对象。&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="812"/>
+        <location filename="../common/lc_commands.cpp" line="828"/>
         <source>&lt;p&gt;&lt;b&gt;Paint Tool&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Choose the replacement color in the Colors dock, then click pieces in the model view to recolor them. To recolor the current selection together, use the color button above the swatches.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;绘画工具&lt;/b&gt;&lt;/p&gt;&lt;p&gt;在颜色停靠栏中选择替换颜色，然后单击模型视图中的零件以重新着色。要将当前选择一起重新着色，请使用样本上方的颜色按钮。&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="820"/>
+        <location filename="../common/lc_commands.cpp" line="836"/>
         <source>&lt;p&gt;&lt;b&gt;Color Picker Tool&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Click a piece in the model view to make its color the current color. You can then use that color for insertion or painting; sampling it does not recolor the piece.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;取色工具&lt;/b&gt;&lt;/p&gt;&lt;p&gt;单击模型视图中的零件，将其颜色设为当前颜色。随后可使用该颜色插入零件或涂色；取色操作不会改变原零件的颜色。&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="828"/>
+        <location filename="../common/lc_commands.cpp" line="844"/>
         <source>&lt;p&gt;&lt;b&gt;Zoom Tool&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Drag in the model view to move the viewpoint closer to or farther from the model. This changes the view rather than resizing pieces. Use Zoom Region to frame a particular area.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;缩放工具&lt;/b&gt;&lt;/p&gt;&lt;p&gt;在模型视图中拖动可将视点移近或远离模型。这会改变视图而不是调整零件的大小。使用缩放区域来框定特定区域。&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="836"/>
+        <location filename="../common/lc_commands.cpp" line="852"/>
         <source>&lt;p&gt;&lt;b&gt;Pan Tool&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Drag to shift the view sideways or vertically without moving the model. Use this to reposition the model on screen while keeping the viewing direction.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;平移工具&lt;/b&gt;&lt;/p&gt;&lt;p&gt;拖动可横向或纵向移动视图，而无需移动模型。使用它可以在屏幕上重新定位模型，同时保持观察方向。&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="844"/>
+        <location filename="../common/lc_commands.cpp" line="860"/>
         <source>&lt;p&gt;&lt;b&gt;Orbit Tool&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Drag to orbit the view around its center and inspect the model from another direction. This rotates the viewpoint rather than the selected pieces; use Rotate for object edits.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;轨道工具&lt;/b&gt;&lt;/p&gt;&lt;p&gt;拖动以使视图绕其中心旋转，并从另一个方向检查模型。这会旋转视点而不是所选的零件；使用旋转进行对象编辑。&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="852"/>
+        <location filename="../common/lc_commands.cpp" line="868"/>
         <source>&lt;p&gt;&lt;b&gt;Roll Tool&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Drag to turn the view around its viewing axis, tilting what appears upright on screen. Model pieces keep their positions and orientations.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;滚动工具&lt;/b&gt;&lt;/p&gt;&lt;p&gt;拖动可围绕其查看轴旋转视图，倾斜屏幕上垂直显示的内容。模型零件保持其位置和方向。&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="860"/>
+        <location filename="../common/lc_commands.cpp" line="876"/>
         <source>&lt;p&gt;&lt;b&gt;Zoom Region Tool&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Drag a rectangle around the area you want to inspect. The view zooms to frame that region without changing model geometry.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;缩放区域工具&lt;/b&gt;&lt;/p&gt;&lt;p&gt;在要检查的区域周围拖动一个矩形。视图会缩放以框定该区域，而不更改模型几何形状。&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1156"/>
+        <location filename="../common/lc_commands.cpp" line="1172"/>
         <source>&lt;p&gt;&lt;b&gt;First Step&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Display the model at its first building step. Step navigation changes which pieces are visible; it does not move pieces to a different step.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;第一步&lt;/b&gt;&lt;/p&gt;&lt;p&gt;在第一个构建步骤中显示模型。步骤导航会改变哪些零件可见；它不会将零件移动到不同的步骤。&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1164"/>
+        <location filename="../common/lc_commands.cpp" line="1180"/>
         <source>&lt;p&gt;&lt;b&gt;Previous Step&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Display the model one building step earlier. Pieces introduced in later steps are hidden so you can inspect the earlier stage of construction.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;上一步&lt;/b&gt;&lt;/p&gt;&lt;p&gt;显示前一个构建步骤的模型。后面步骤中引入的零件被隐藏，以便您可以检查构建的早期阶段。&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1172"/>
+        <location filename="../common/lc_commands.cpp" line="1188"/>
         <source>&lt;p&gt;&lt;b&gt;Next Step&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Display the next building step to reveal the next stage of the model. Use the Timeline to change which step introduces a piece.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;下一步&lt;/b&gt;&lt;/p&gt;&lt;p&gt;显示下一个构建步骤以揭示模型的下一阶段。使用时间轴更改引入零件的步骤。&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1180"/>
+        <location filename="../common/lc_commands.cpp" line="1196"/>
         <source>&lt;p&gt;&lt;b&gt;Last Step&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Display the last building step of the current model. Use this to return to the completed model after inspecting earlier steps.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;最后一步&lt;/b&gt;&lt;/p&gt;&lt;p&gt;显示当前模型的最后构建步骤。在检查前面的步骤后，使用它返回到已完成的模型。&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_commands.cpp" line="1212"/>
+        <location filename="../common/lc_commands.cpp" line="1228"/>
         <source>&lt;p&gt;&lt;b&gt;Add Keys&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Enable this when an edit should create a new animation key at the current step. For example, moving a piece at a later step can give it a different position there. The diamond controls in Properties show and toggle keys for individual properties.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;添加关键帧&lt;/b&gt;&lt;/p&gt;&lt;p&gt;若希望编辑操作在当前步骤创建新的动画关键帧，请启用此功能。例如，在后续步骤中移动零件，可以使其在该步骤具有不同的位置。“属性”中的菱形控件用于显示和切换各个属性的关键帧。&lt;/p&gt;</translation>
@@ -6206,12 +6373,12 @@ The legacy LeoCAD format is no longer supported. Open this file in an older vers
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;系统信息&lt;/b&gt;&lt;/p&gt;&lt;p&gt;显示 Qt 运行时和构建版本、图形驱动程序和渲染器、OpenGL 和着色器版本、缓冲区大小以及支持的图形功能。选择文本并使用标准键盘快捷键将其复制以将其包含在问题报告中。&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_aboutdialog.cpp" line="19"/>
+        <location filename="../common/lc_aboutdialog.cpp" line="20"/>
         <source>LeoCAD Version %1</source>
         <translation>LeoCAD 版本 %1</translation>
     </message>
     <message>
-        <location filename="../common/lc_aboutdialog.cpp" line="32"/>
+        <location filename="../common/lc_aboutdialog.cpp" line="45"/>
         <source>OpenGL Version %1 (GLSL %2)
 %3 - %4
 
@@ -6242,19 +6409,19 @@ Stencil Buffer: %5 bits
         <translation type="vanished">双缓冲</translation>
     </message>
     <message>
-        <location filename="../common/lc_aboutdialog.cpp" line="17"/>
+        <location filename="../common/lc_aboutdialog.cpp" line="18"/>
         <source>LeoCAD Continuous Build %1</source>
         <translation>LeoCAD 持续构建版 %1</translation>
     </message>
     <message>
-        <location filename="../common/lc_aboutdialog.cpp" line="29"/>
+        <location filename="../common/lc_aboutdialog.cpp" line="42"/>
         <source>Qt Version %1 (compiled with %2)
 
 </source>
         <translation>Qt 版本 %1 (compiled with %2)</translation>
     </message>
     <message>
-        <location filename="../common/lc_aboutdialog.cpp" line="38"/>
+        <location filename="../common/lc_aboutdialog.cpp" line="51"/>
         <source>Color Buffer: %1 bits
 Depth Buffer: %2 bits
 Stencil Buffer: %3 bits
@@ -6267,7 +6434,7 @@ Stencil Buffer: %3 bits
 </translation>
     </message>
     <message>
-        <location filename="../common/lc_aboutdialog.cpp" line="41"/>
+        <location filename="../common/lc_aboutdialog.cpp" line="54"/>
         <source>Buffers: %1
 Framebuffers: %2
 BlendFuncSeparate: %3
@@ -6294,22 +6461,22 @@ Anisotropic: %5
 </translation>
     </message>
     <message>
-        <location filename="../common/lc_aboutdialog.cpp" line="42"/>
-        <location filename="../common/lc_aboutdialog.cpp" line="43"/>
-        <location filename="../common/lc_aboutdialog.cpp" line="44"/>
+        <location filename="../common/lc_aboutdialog.cpp" line="55"/>
+        <location filename="../common/lc_aboutdialog.cpp" line="56"/>
+        <location filename="../common/lc_aboutdialog.cpp" line="57"/>
         <source>Supported</source>
         <translation>支持</translation>
     </message>
     <message>
-        <location filename="../common/lc_aboutdialog.cpp" line="42"/>
-        <location filename="../common/lc_aboutdialog.cpp" line="43"/>
-        <location filename="../common/lc_aboutdialog.cpp" line="44"/>
-        <location filename="../common/lc_aboutdialog.cpp" line="45"/>
+        <location filename="../common/lc_aboutdialog.cpp" line="55"/>
+        <location filename="../common/lc_aboutdialog.cpp" line="56"/>
+        <location filename="../common/lc_aboutdialog.cpp" line="57"/>
+        <location filename="../common/lc_aboutdialog.cpp" line="58"/>
         <source>Not supported</source>
         <translation>不支持</translation>
     </message>
     <message>
-        <location filename="../common/lc_aboutdialog.cpp" line="45"/>
+        <location filename="../common/lc_aboutdialog.cpp" line="58"/>
         <source>Supported (max %1)</source>
         <translation>支持 (最大 %1)</translation>
     </message>
@@ -6317,512 +6484,721 @@ Anisotropic: %5
 <context>
     <name>lcApplication</name>
     <message>
-        <location filename="../common/lc_application.cpp" line="424"/>
-        <location filename="../common/lc_application.cpp" line="449"/>
-        <location filename="../common/lc_application.cpp" line="472"/>
-        <location filename="../common/lc_application.cpp" line="495"/>
-        <location filename="../common/lc_application.cpp" line="505"/>
-        <location filename="../common/lc_application.cpp" line="528"/>
-        <location filename="../common/lc_application.cpp" line="553"/>
+        <location filename="../common/lc_commandline.cpp" line="486"/>
+        <location filename="../common/lc_commandline.cpp" line="511"/>
+        <location filename="../common/lc_commandline.cpp" line="534"/>
+        <location filename="../common/lc_commandline.cpp" line="557"/>
+        <location filename="../common/lc_commandline.cpp" line="567"/>
+        <location filename="../common/lc_commandline.cpp" line="590"/>
         <source>Not enough parameters for the &apos;%1&apos; option.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">'%1' 选项参数不足。</translation>
+        <translation type="unfinished">&apos;%1&apos; 选项参数不足。</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="446"/>
-        <location filename="../common/lc_application.cpp" line="469"/>
-        <location filename="../common/lc_application.cpp" line="492"/>
-        <location filename="../common/lc_application.cpp" line="525"/>
-        <location filename="../common/lc_application.cpp" line="550"/>
-        <location filename="../common/lc_application.cpp" line="603"/>
-        <location filename="../common/lc_application.cpp" line="720"/>
-        <location filename="../common/lc_application.cpp" line="731"/>
+        <location filename="../common/lc_commandline.cpp" line="245"/>
+        <location filename="../common/lc_commandline.cpp" line="256"/>
+        <location filename="../common/lc_commandline.cpp" line="287"/>
+        <location filename="../common/lc_commandline.cpp" line="508"/>
+        <location filename="../common/lc_commandline.cpp" line="531"/>
+        <location filename="../common/lc_commandline.cpp" line="554"/>
+        <location filename="../common/lc_commandline.cpp" line="587"/>
         <source>Invalid parameter value specified for the &apos;%1&apos; option: &apos;%2&apos;.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">为 '%1' 选项指定的参数值无效：'%2'.</translation>
+        <translation type="unfinished">为 &apos;%1&apos; 选项指定的参数值无效：&apos;%2&apos;.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="564"/>
         <source>The file &apos;%1&apos; is not readable.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">文件 '%1' 不可读。</translation>
+        <translation type="obsolete">文件 &apos;%1&apos; 不可读。</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="612"/>
+        <location filename="../common/lc_commandline.cpp" line="193"/>
+        <source>Specify only one --background or --background-gradient option.
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="209"/>
+        <location filename="../common/lc_commandline.cpp" line="214"/>
+        <source>Invalid background color &apos;%1&apos;; use RRGGBB, RRGGBBAA, or transparent.
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="296"/>
         <source>Invalid parameter values specified for the &apos;%1&apos; option: limits are +/- 360.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">为 '%1' 选项指定的参数值无效：限制为 +/- 360.</translation>
+        <translation type="unfinished">为 &apos;%1&apos; 选项指定的参数值无效：限制为 +/- 360.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="631"/>
+        <location filename="../common/lc_commandline.cpp" line="315"/>
         <source>The camera position is too close to the camera target of the &apos;%1&apos; option.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">相机位置距离 '%1' 选项的相机目标太近。</translation>
+        <translation type="unfinished">相机位置距离 &apos;%1&apos; 选项的相机目标太近。</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="636"/>
+        <location filename="../common/lc_commandline.cpp" line="320"/>
         <source>Invalid up vector length specified for the &apos;%1&apos; option.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">为 '%1' 选项指定的向上向量长度无效。</translation>
+        <translation type="unfinished">为 &apos;%1&apos; 选项指定的向上向量长度无效。</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="641"/>
+        <location filename="../common/lc_commandline.cpp" line="325"/>
         <source>The up vector is parallel to the front vector specified for the &apos;%1&apos; option.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">向上向量与为 '%1' 选项指定的前向向量平行。</translation>
+        <translation type="unfinished">向上向量与为 &apos;%1&apos; 选项指定的前向向量平行。</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="654"/>
+        <location filename="../common/lc_commandline.cpp" line="338"/>
         <source>Invalid parameter values specified for the &apos;%1&apos; option: requirements are: 1 &lt;= &lt;near&gt; &lt; &lt;far&gt;.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">为 '%1' 选项指定的参数值无效：要求为：1 &lt;= &lt;near&gt; &lt; &lt;far&gt;.</translation>
+        <translation type="unfinished">为 &apos;%1&apos; 选项指定的参数值无效：要求为：1 &lt;= &lt;near&gt; &lt; &lt;far&gt;.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="770"/>
+        <location filename="../common/lc_commandline.cpp" line="609"/>
+        <source>Invalid color for the &apos;%1&apos; option: &apos;%2&apos;; use RRGGBB, RRGGBBAA, or transparent.
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="617"/>
         <source>LeoCAD Continuous Build %1
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">LeoCAD 连续构建 %1</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="772"/>
+        <location filename="../common/lc_commandline.cpp" line="619"/>
         <source>LeoCAD Version %1
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">LeoCAD 版本 %1</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="774"/>
+        <location filename="../common/lc_commandline.cpp" line="621"/>
         <source>Compiled %1
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">已编译 %1</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="779"/>
+        <location filename="../common/lc_commandline.cpp" line="626"/>
         <source>Usage: leocad [options] [file]
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">用法：leocad [选项] [文件]</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="780"/>
+        <location filename="../common/lc_commandline.cpp" line="627"/>
+        <source>  Square brackets mark optional arguments. Put the input file before options with omitted filenames.
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="628"/>
         <source>  [options] can be:
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">  [选项]可以是：</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="781"/>
+        <location filename="../common/lc_commandline.cpp" line="629"/>
+        <source>  Colors use RRGGBB or RRGGBBAA (alpha last), with an optional # prefix, or transparent.
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="630"/>
         <source>  -l, --libpath &lt;path&gt;: Set the Pieces Library location to path.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">  -l, --libpath &lt;path&gt;：将片段库位置设置为路径.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="782"/>
+        <location filename="../common/lc_commandline.cpp" line="631"/>
+        <source>  -i, --image [outfile.ext]: Save a picture in the format specified by ext and exit.
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="632"/>
+        <source>    Omitted image filename: use the input name and saved image extension. Explicit extensionless filename: PNG.
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="633"/>
+        <source>  --background &lt;transparent|RRGGBB|RRGGBBAA&gt;: Set the image background; alpha is last.
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="634"/>
+        <source>  --background-gradient &lt;top&gt; &lt;bottom&gt;: Set a vertical gradient using RRGGBB, RRGGBBAA, or transparent colors.
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="635"/>
+        <source>    Background options require --image and cannot be combined or repeated. Default: transparent when the format preserves alpha, otherwise white. Alpha requires a format that preserves it.
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="636"/>
+        <source>  -w, --width &lt;width&gt;: Set the picture width (1 to 32768).
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="637"/>
+        <source>  -h, --height &lt;height&gt;: Set the picture height (1 to 32768).
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="643"/>
+        <source>  --camera-angles &lt;latitude&gt; &lt;longitude&gt;: Set the camera angles in degrees around the model (-360 to 360).
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="647"/>
+        <source>  --fov &lt;degrees&gt;: Set the vertical field of view used to render images (1 to 180 degrees, inclusive).
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="652"/>
+        <source>  --fade-steps-color &lt;RRGGBB|RRGGBBAA|transparent&gt;: Rendering color for prior step pieces; enables fading.
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="655"/>
+        <source>  --highlight-color &lt;RRGGBB|RRGGBBAA|transparent&gt;: Rendering color for highlighted pieces; enables highlighting.
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="657"/>
+        <source>  --line-width &lt;width&gt;: Set the width of the edge lines (0 to 10).
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="659"/>
+        <source>  -ss, --stud-style &lt;style&gt;: Set the stud style (0=Plain, 1=Thin Lines Logo, 2=Outline Logo, 3=Sharp Top Logo, 4=Rounded Top Logo, 5=Flattened Logo, 6=High Contrast, 7=High Contrast with Logo).
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="661"/>
+        <source>  -scc, --stud-cylinder-color &lt;RRGGBB|RRGGBBAA|transparent&gt;: High contrast stud cylinder color.
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="663"/>
+        <source>  -ec, --edge-color &lt;RRGGBB|RRGGBBAA|transparent&gt;: High contrast edge color.
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="665"/>
+        <source>  -bec, --black-edge-color &lt;RRGGBB|RRGGBBAA|transparent&gt;: High contrast edge color for black pieces.
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="667"/>
+        <source>  -dec, --dark-edge-color &lt;RRGGBB|RRGGBBAA|transparent&gt;: High contrast edge color for dark color pieces.
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="668"/>
+        <source>  -aec, --automate-edge-color: Enable automatically adjusted edge colors; overrides manual edge colors.
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="669"/>
+        <source>  -cc, --color-contrast &lt;contrast&gt;: Color contrast value between 0.0 and 1.0; requires automatic edge colors.
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="670"/>
+        <source>  -ldv, --light-dark-value &lt;value&gt;: Light/Dark value between 0.0 and 1.0; requires automatic edges or a high contrast stud style.
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="671"/>
+        <source>    Stud-cylinder and manual edge options require stud style 6 or 7. Automatic edges preserve stud-cylinder settings.
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="672"/>
+        <source>  -obj, --export-wavefront [outfile.obj]: Export the model to Wavefront OBJ format.
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="673"/>
+        <source>  -3ds, --export-3ds [outfile.3ds]: Export the model to 3D Studio 3DS format.
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="674"/>
+        <source>  -dae, --export-collada [outfile.dae]: Export the model to COLLADA DAE format.
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="675"/>
+        <source>  -csv, --export-csv [outfile.csv]: Export the list of pieces used in CSV format.
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="676"/>
+        <source>  -html, --export-html [folder]: Create an HTML page for the model.
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="689"/>
+        <source>Background options require --image.
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="701"/>
+        <source>Unsupported image output format for &apos;%1&apos;.
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="721"/>
+        <source>The image format for &apos;%1&apos; does not preserve alpha; specify an opaque background.
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="739"/>
+        <source>The &apos;%1&apos; option requires automatic edge colors (--automate-edge-color).
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="742"/>
+        <source>The &apos;%1&apos; option requires automatic edge colors or a high contrast stud style.
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="749"/>
+        <location filename="../common/lc_commandline.cpp" line="756"/>
+        <source>The &apos;%1&apos; option requires a high contrast stud style (--stud-style 6 or 7).
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="754"/>
+        <source>Automatic edge colors take precedence over the &apos;%1&apos; option.
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>  -i, --image &lt;outfile.ext&gt;: Save a picture in the format specified by ext and exit.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">  -i, --image &lt;outfile.ext&gt;：以ext指定的格式保存一张图片并退出。</translation>
+        <translation type="obsolete">  -i, --image &lt;outfile.ext&gt;：以ext指定的格式保存一张图片并退出。</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="783"/>
         <source>  -w, --width &lt;width&gt;: Set the picture width.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">  -w, --width &lt;width&gt;: 设置图片宽度.</translation>
+        <translation type="obsolete">  -w, --width &lt;width&gt;: 设置图片宽度.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="784"/>
         <source>  -h, --height &lt;height&gt;: Set the picture height.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">  -h, --height &lt;height&gt;: 设置图片高度.</translation>
+        <translation type="obsolete">  -h, --height &lt;height&gt;: 设置图片高度.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="785"/>
+        <location filename="../common/lc_commandline.cpp" line="638"/>
         <source>  -f, --from &lt;step&gt;: Set the first step to save pictures.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">  -f,--from &lt;step&gt;：设置第一步保存图片</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="786"/>
+        <location filename="../common/lc_commandline.cpp" line="639"/>
         <source>  -t, --to &lt;step&gt;: Set the last step to save pictures.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">  -t,--to &lt;step&gt;：设置最后一步保存图片</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="787"/>
+        <location filename="../common/lc_commandline.cpp" line="640"/>
         <source>  -s, --submodel &lt;submodel&gt;: Set the active submodel.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">  -s, --submodel &lt;submodel&gt;: 设置活动子模型.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="788"/>
+        <location filename="../common/lc_commandline.cpp" line="641"/>
         <source>  -c, --camera &lt;camera name&gt;: Set the active camera.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">  -c, --camera &lt;camera name&gt;: 设置活动相机.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="789"/>
+        <location filename="../common/lc_commandline.cpp" line="642"/>
         <source>  --viewpoint &lt;viewpoint&gt;: Set the view to one of the preset viewpoints (front, back, left, right, top, bottom, home).
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">  --viewpoint &lt;viewpoint&gt;：将视图设置为预设视点之一（前、后、左、右、上、下、主）。</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="790"/>
         <source>  --camera-angles &lt;latitude&gt; &lt;longitude&gt;: Set the camera angles in degrees around the model.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">  --camera-angles &lt;latitude&gt; &lt;longitude&gt;：设置模型周围的相机角度（以度为单位）。</translation>
+        <translation type="obsolete">  --camera-angles &lt;latitude&gt; &lt;longitude&gt;：设置模型周围的相机角度（以度为单位）。</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="791"/>
+        <location filename="../common/lc_commandline.cpp" line="644"/>
         <source>  --camera-position &lt;x&gt; &lt;y&gt; &lt;z&gt; &lt;tx&gt; &lt;ty&gt; &lt;tz&gt; &lt;ux&gt; &lt;uy&gt; &lt;uz&gt;: Set the camera position, target and up vector.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">  --camera-position &lt;x&gt; &lt;y&gt; &lt;z&gt; &lt;tx&gt; &lt;ty&gt; &lt;tz&gt; &lt;ux&gt; &lt;uy&gt; &lt;uz&gt;：设置相机位置、目标和上矢量。</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="792"/>
+        <location filename="../common/lc_commandline.cpp" line="645"/>
         <source>  --camera-position-ldraw &lt;x&gt; &lt;y&gt; &lt;z&gt; &lt;tx&gt; &lt;ty&gt; &lt;tz&gt; &lt;ux&gt; &lt;uy&gt; &lt;uz&gt;: Set the camera position, target and up vector using LDraw coordinates.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">  --camera-position-ldraw &lt;x&gt; &lt;y&gt; &lt;z&gt; &lt;tx&gt; &lt;ty&gt; &lt;tz&gt; &lt;ux&gt; &lt;uy&gt; &lt;uz&gt;：使用 LDraw 设置相机位置、目标和上矢量坐标.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="793"/>
+        <location filename="../common/lc_commandline.cpp" line="646"/>
         <source>  --orthographic: Render images using an orthographic projection.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">  --orthographic：使用正交投影渲染图像。</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="794"/>
         <source>  --fov &lt;degrees&gt;: Set the vertical field of view used to render images (&lt; 180).
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">  --fov &lt;degrees&gt;：设置用于渲染图像的垂直视野 (&lt; 180).</translation>
+        <translation type="obsolete">  --fov &lt;degrees&gt;：设置用于渲染图像的垂直视野 (&lt; 180).</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="795"/>
+        <location filename="../common/lc_commandline.cpp" line="648"/>
         <source>  --zplanes &lt;near&gt; &lt;far&gt;: Set the near and far clipping planes used to render images (1 &lt;= &lt;near&gt; &lt; &lt;far&gt;).
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">  --zplanes &lt;near&gt; &lt;far&gt;：设置用于渲染图像的近剪裁平面和远剪裁平面（1 &lt;= &lt;near&gt; &lt; &lt;far&gt;）.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="796"/>
+        <location filename="../common/lc_commandline.cpp" line="649"/>
+        <source>    Camera precedence: named camera, then viewpoint, then angles, then position.
+</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commandline.cpp" line="650"/>
         <source>  --fade-steps: Render pieces from prior steps faded.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">  --fade-steps：先前步骤中的渲染片段褪色。</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="797"/>
+        <location filename="../common/lc_commandline.cpp" line="651"/>
         <source>  --no-fade-steps: Do not render pieces from prior steps faded.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">  --no-fade-steps：不要将先前步骤中的片段渲染为褪色。</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="798"/>
         <source>  --fade-steps-color &lt;#AARRGGBB&gt;: Rendering color for prior step pieces.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">  --fade-steps-color &lt;#AARRGGBB&gt;：先前步骤片段的渲染颜色.</translation>
+        <translation type="obsolete">  --fade-steps-color &lt;#AARRGGBB&gt;：先前步骤片段的渲染颜色.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="799"/>
+        <location filename="../common/lc_commandline.cpp" line="653"/>
         <source>  --highlight: Highlight pieces in the steps they appear.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">  --highlight：突出显示出现步骤中的片段。</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="800"/>
+        <location filename="../common/lc_commandline.cpp" line="654"/>
         <source>  --no-highlight: Do not highlight pieces in the steps they appear.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">  --no-highlight：不要在出现的步骤中突出显示棋子。</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="801"/>
         <source>  --highlight-color &lt;#AARRGGBB&gt;: Rendering color for highlighted pieces.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">  --highlight-color &lt;#AARRGGBB&gt;：突出显示部分的渲染颜色.</translation>
+        <translation type="obsolete">  --highlight-color &lt;#AARRGGBB&gt;：突出显示部分的渲染颜色.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="802"/>
+        <location filename="../common/lc_commandline.cpp" line="656"/>
         <source>  --shading &lt;mode&gt;: Select shading mode for rendering (wireframe, flat, default, full).
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">  --shading &lt;mode&gt;：选择渲染的着色模式（线框、平面、默认、完整）。</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="803"/>
         <source>  --line-width &lt;width&gt;: Set the width of the edge lines.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">  --line-width &lt;width&gt;：设置边缘线的宽度。</translation>
+        <translation type="obsolete">  --line-width &lt;width&gt;：设置边缘线的宽度。</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="804"/>
+        <location filename="../common/lc_commandline.cpp" line="658"/>
         <source>  --aa-samples &lt;samples&gt;: Anti-aliasing sample size (1, 2, 4, or 8).
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">  --aa-samples &lt;samples&gt;：抗锯齿样本大小（1、2、4 或 8）.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="805"/>
         <source>  -ss, --stud-style &lt;style&gt;: Set the stud style (0=No style, 1=LDraw single wire, 2=LDraw double wire, 3=LDraw raised floating, 4=LDraw raised rounded, 5=LDraw subtle rounded, 6=LEGO no logo, 7=LEGO single wire).
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">  -ss, --stud-style &lt;style&gt;：设置螺柱样式（0=无样式，1=LDraw单线，2=LDraw双线，3=LDraw凸起浮动，4=LDraw凸起圆形，5=LDraw微妙圆形，6=LEGO无标志，7=LEGO单线).</translation>
+        <translation type="obsolete">  -ss, --stud-style &lt;style&gt;：设置螺柱样式（0=无样式，1=LDraw单线，2=LDraw双线，3=LDraw凸起浮动，4=LDraw凸起圆形，5=LDraw微妙圆形，6=LEGO无标志，7=LEGO单线).</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="806"/>
+        <location filename="../common/lc_commandline.cpp" line="660"/>
         <source>  -nscc, --disable-stud-cylinder-color: Disable high contrast stud cylinder color.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">  -nscc，--disable-stud-cylinder-color：禁用高对比度螺柱圆柱颜色。</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="807"/>
         <source>  -scc, --stud-cylinder-color &lt;#AARRGGBB&gt;: High contrast stud cylinder color.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">  -scc，--stud-cylinder-color &lt;#AARRGGBB&gt;：高对比度螺柱圆柱颜色.</translation>
+        <translation type="obsolete">  -scc，--stud-cylinder-color &lt;#AARRGGBB&gt;：高对比度螺柱圆柱颜色.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="808"/>
+        <location filename="../common/lc_commandline.cpp" line="662"/>
         <source>  -nec, --disable-edge-color: Disable high contrast edge color.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">  -nec，--disable-edge-color：禁用高对比度边缘颜色。</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="809"/>
         <source>  -ec, --edge-color &lt;#AARRGGBB&gt;: High contrast edge color.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">  -ec, --edge-color &lt;#AARRGGBB&gt;: 高对比度边缘颜色.</translation>
+        <translation type="obsolete">  -ec, --edge-color &lt;#AARRGGBB&gt;: 高对比度边缘颜色.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="810"/>
+        <location filename="../common/lc_commandline.cpp" line="664"/>
         <source>  -nbec, --disable-black-edge-color: Disable high contrast edge color for black pieces.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">  -nbec，--disable-black-edge-color：禁用黑色块的高对比度边缘颜色。</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="811"/>
         <source>  -bec, --black-edge-color &lt;#AARRGGBB&gt;: High contrast edge color for black pieces.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">  -bec，--black-edge-color &lt;#AARRGGBB&gt;：黑色块的高对比度边缘颜色.</translation>
+        <translation type="obsolete">  -bec，--black-edge-color &lt;#AARRGGBB&gt;：黑色块的高对比度边缘颜色.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="812"/>
+        <location filename="../common/lc_commandline.cpp" line="666"/>
         <source>  -ndec, --disable-dark-edge-color: Disable high contrast edge color for dark color pieces.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">  -ndec，--disable-dark-edge-color：禁用深色片段的高对比度边缘颜色。</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="813"/>
         <source>  -dec, --dark-edge-color &lt;#AARRGGBB&gt;: High contrast edge color for dark color pieces.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">  -dec, --dark-edge-color &lt;#AARRGGBB&gt;：深色片段的高对比度边缘颜色.</translation>
+        <translation type="obsolete">  -dec, --dark-edge-color &lt;#AARRGGBB&gt;：深色片段的高对比度边缘颜色.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="814"/>
         <source>  -aec, --automate-edge-color: Enable automatically adjusted edge colors.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">  -aec, --automate-edge-color: 启用自动调整边缘颜色.</translation>
+        <translation type="obsolete">  -aec, --automate-edge-color: 启用自动调整边缘颜色.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="815"/>
         <source>  -cc, --color-contrast &lt;contrast&gt;: Color contrast value between 0.0 and 1.0.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">  -cc, --color-contrast &lt;contrast&gt;: 0.0 和 1.0 之间的颜色对比度值.</translation>
+        <translation type="obsolete">  -cc, --color-contrast &lt;contrast&gt;: 0.0 和 1.0 之间的颜色对比度值.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="816"/>
         <source>  -ldv, --light-dark-value &lt;value&gt;: Light/Dark color value between 0.0 and 1.0.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">  -ldv, --light-dark-value &lt;value&gt;：0.0 到 1.0 之间的浅色/深色值.</translation>
+        <translation type="obsolete">  -ldv, --light-dark-value &lt;value&gt;：0.0 到 1.0 之间的浅色/深色值.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="817"/>
         <source>  -obj, --export-wavefront &lt;outfile.obj&gt;: Export the model to Wavefront OBJ format.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">  -obj, --export-wavefront &lt;outfile.obj&gt;：将模型导出为 Wavefront OBJ 格式.</translation>
+        <translation type="obsolete">  -obj, --export-wavefront &lt;outfile.obj&gt;：将模型导出为 Wavefront OBJ 格式.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="818"/>
         <source>  -3ds, --export-3ds &lt;outfile.3ds&gt;: Export the model to 3D Studio 3DS format.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">  -3ds, --export-3ds &lt;outfile.3ds&gt;：将模型导出为 3D Studio 3DS 格式。</translation>
+        <translation type="obsolete">  -3ds, --export-3ds &lt;outfile.3ds&gt;：将模型导出为 3D Studio 3DS 格式。</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="819"/>
         <source>  -dae, --export-collada &lt;outfile.dae&gt;: Export the model to COLLADA DAE format.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">  -dae, --export-collada &lt;outfile.dae&gt;：将模型导出为 COLLADA DAE 格式.</translation>
+        <translation type="obsolete">  -dae, --export-collada &lt;outfile.dae&gt;：将模型导出为 COLLADA DAE 格式.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="820"/>
         <source>  -csv, --export-csv &lt;outfile.csv&gt;: Export the list of pieces used in CSV format.
 </source>
         <oldsource>  -csv, --export-csv &lt;outfile.csv&gt;: Export the list of pieces used in csv format.
 </oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">  -csv, --export-csv &lt;outfile.csv&gt;: 导出csv格式使用的片段列表.</translation>
+        <translation type="obsolete">  -csv, --export-csv &lt;outfile.csv&gt;: 导出csv格式使用的片段列表.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="821"/>
         <source>  -html, --export-html &lt;folder&gt;: Create an HTML page for the model.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">  -html, --export-html &lt;folder&gt;：为模型创建 HTML 页面.</translation>
+        <translation type="obsolete">  -html, --export-html &lt;folder&gt;：为模型创建 HTML 页面.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="822"/>
+        <location filename="../common/lc_commandline.cpp" line="677"/>
         <source>  -v, --version: Output version information and exit.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">  -v,--version：输出版本信息并退出.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="823"/>
+        <location filename="../common/lc_commandline.cpp" line="678"/>
         <source>  -?, --help: Display this help message and exit.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">  -?, --help: 显示此帮助消息并退出.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="829"/>
+        <location filename="../common/lc_commandline.cpp" line="170"/>
         <source>Unknown option: &apos;%1&apos;.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">未知选项：'%1'.</translation>
+        <translation type="unfinished">未知选项：&apos;%1&apos;.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="836"/>
         <source>High contrast stud and edge color settings are ignored when -aec or --automate-edge-color is set.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">当设置 -aec 或 --automate-edge-color 时，高对比度螺柱和边缘颜色设置将被忽略。</translation>
+        <translation type="obsolete">当设置 -aec 或 --automate-edge-color 时，高对比度螺柱和边缘颜色设置将被忽略。</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="841"/>
         <source>Automate edge color is required for the &apos;%1&apos; option but is not enabled.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">'%1' 选项需要自动边缘颜色，但未启用。</translation>
+        <translation type="obsolete">&apos;%1&apos; 选项需要自动边缘颜色，但未启用。</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="852"/>
         <source>High contrast stud style is required for the &apos;%1&apos; option but is not enabled.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">'%1' 选项需要高对比度螺柱样式，但未启用。</translation>
+        <translation type="obsolete">&apos;%1&apos; 选项需要高对比度螺柱样式，但未启用。</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="882"/>
+        <location filename="../common/lc_commandline.cpp" line="765"/>
         <source>--viewpoint is ignored when --camera is set.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">当 --camera 设置时，--viewpoint 被忽略。</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="885"/>
+        <location filename="../common/lc_commandline.cpp" line="768"/>
         <source>--orthographic is ignored when --camera is set.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">当 --camera 设置时，--orthographic 被忽略。</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="888"/>
+        <location filename="../common/lc_commandline.cpp" line="771"/>
         <source>--camera-angles is ignored when --camera is set.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">当 --camera 设置时，--camera-angles 被忽略。</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="891"/>
+        <location filename="../common/lc_commandline.cpp" line="774"/>
         <source>--camera-position is ignored when --camera is set.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">当 --camera 设置时，--camera-position 被忽略。</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="896"/>
+        <location filename="../common/lc_commandline.cpp" line="779"/>
         <source>--camera-angles is ignored when --viewpoint is set.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">当 --viewpoint 设置时，--camera-angles 被忽略。</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="899"/>
+        <location filename="../common/lc_commandline.cpp" line="782"/>
         <source>--camera-position is ignored when --viewpoint is set.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">当 --viewpoint 设置时，--camera-position 被忽略。</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="904"/>
+        <location filename="../common/lc_commandline.cpp" line="787"/>
         <source>--camera-position is ignored when --camera-angles is set.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">当 --camera-angles 设置时，--camera-position 被忽略。</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="911"/>
+        <location filename="../common/lc_commandline.cpp" line="729"/>
         <source>No file name specified.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">未指定文件名.</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="947"/>
+        <location filename="../common/lc_application.cpp" line="429"/>
         <source>Command line image export is not supported on iOS.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">iOS 不支持命令行图像导出。</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="961"/>
-        <location filename="../common/lc_application.cpp" line="1341"/>
+        <location filename="../common/lc_application.cpp" line="443"/>
+        <location filename="../common/lc_application.cpp" line="717"/>
         <source>Initialize Renderer</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">初始化渲染器</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="1447"/>
+        <location filename="../common/lc_application.cpp" line="823"/>
         <source>Preferences</source>
         <translatorcomment>Draft reused from an existing translation of this source text; requires review in this context.</translatorcomment>
         <translation type="unfinished">选项</translation>
@@ -6832,7 +7208,7 @@ Anisotropic: %5
         <translation type="vanished">LeoCAD</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="1000"/>
+        <location filename="../common/lc_application.cpp" line="482"/>
         <source>LeoCAD could not find a compatible Pieces Library so only a small number of pieces will be available.
 
 Please visit https://www.leocad.org for information on how to download and install a library.</source>
@@ -6842,7 +7218,7 @@ Please visit https://www.leocad.org for information on how to download and insta
 请访问 https://www.leocad.org 了解有关如何下载和安装库的信息。</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="1002"/>
+        <location filename="../common/lc_application.cpp" line="484"/>
         <source>LeoCAD could not load Pieces Library.
 
 Please visit https://www.leocad.org for information on how to download and install a library.</source>
@@ -6852,29 +7228,25 @@ Please visit https://www.leocad.org for information on how to download and insta
 请访问 https://www.leocad.org 了解有关如何下载和安装库的信息。</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="1005"/>
+        <location filename="../common/lc_application.cpp" line="487"/>
         <source>Load Pieces Library</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">加载零件库</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="1061"/>
+        <location filename="../common/lc_application.cpp" line="549"/>
         <source>Error: model &apos;%1&apos; does not exist.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">错误：型号 '%1' 不存在。</translation>
+        <translation type="unfinished">错误：型号 &apos;%1&apos; 不存在。</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="1160"/>
-        <location filename="../common/lc_application.cpp" line="1197"/>
-        <location filename="../common/lc_application.cpp" line="1231"/>
-        <location filename="../common/lc_application.cpp" line="1265"/>
-        <location filename="../common/lc_application.cpp" line="1299"/>
-        <location filename="../common/lc_application.cpp" line="1319"/>
+        <location filename="../common/lc_application.cpp" line="641"/>
+        <location filename="../common/lc_application.cpp" line="657"/>
         <source>Saved &apos;%1&apos;.
 </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">已保存 '%1'.</translation>
+        <translation type="unfinished">已保存 &apos;%1&apos;.</translation>
     </message>
     <message>
         <source>LeoCAD could not find a compatible Parts Library so only a small number of parts will be available. Please visit https://www.leocad.org for information on how to download and install a library.</source>
@@ -7161,7 +7533,7 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="vanished">已保存 &apos;%1&apos;。</translation>
     </message>
     <message>
-        <location filename="../common/lc_application.cpp" line="1447"/>
+        <location filename="../common/lc_application.cpp" line="823"/>
         <source>Some changes will only take effect the next time you start LeoCAD.</source>
         <translation>部分更改将在下次启动 LeoCAD 时生效。</translation>
     </message>
@@ -7522,20 +7894,30 @@ Please visit https://www.leocad.org for information on how to download and insta
         <source>Array is empty.</source>
         <translation>阵列为空。</translation>
     </message>
+    <message>
+        <location filename="../common/lc_arraydialog.cpp" line="103"/>
+        <source>Please enter a valid value for &apos;%1&apos;.</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>lcAssetLoader</name>
     <message>
-        <location filename="../common/lc_assetloader.cpp" line="466"/>
+        <location filename="../common/lc_assetloader.cpp" line="535"/>
         <source>Missing texture &apos;%1&apos;.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">缺少纹理 '%1'。</translation>
+        <translation type="unfinished">缺少纹理 &apos;%1&apos;。</translation>
     </message>
     <message>
-        <location filename="../common/lc_assetloader.cpp" line="609"/>
+        <location filename="../common/lc_assetloader.cpp" line="684"/>
+        <source>Retrying &apos;%1&apos; with TEXMAP fallback: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_assetloader.cpp" line="708"/>
         <source>Could not load piece &apos;%1&apos;.</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
-        <translation type="unfinished">无法加载零件 '%1'。</translation>
+        <translation type="unfinished">无法加载零件 &apos;%1&apos;。</translation>
     </message>
 </context>
 <context>
@@ -7623,13 +8005,13 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation>选择零件边缘颜色</translation>
     </message>
     <message>
-        <location filename="../common/lc_edgecolordialog.cpp" line="274"/>
+        <location filename="../common/lc_edgecolordialog.cpp" line="273"/>
         <source>Automate edge color appears to be enabled.&lt;br&gt;Black pieces edge color will not be accessible.&lt;br&gt;Do you want to continue?</source>
         <translation>自动边缘色似乎已启用。&lt;br&gt;黑色零件边缘颜色将不可用。&lt;br&gt;是否继续？</translation>
     </message>
     <message>
-        <location filename="../common/lc_edgecolordialog.cpp" line="273"/>
-        <location filename="../common/lc_edgecolordialog.cpp" line="278"/>
+        <location filename="../common/lc_edgecolordialog.cpp" line="272"/>
+        <location filename="../common/lc_edgecolordialog.cpp" line="277"/>
         <source>Select Black Edge Color</source>
         <translation>选择黑色边缘颜色</translation>
     </message>
@@ -7736,13 +8118,13 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="unfinished">为低于明/暗阈值的零件启用自定义边缘颜色，但具有自己启用的覆盖的黑色零件除外。自动边缘颜色优先。</translation>
     </message>
     <message>
-        <location filename="../common/lc_edgecolordialog.cpp" line="287"/>
+        <location filename="../common/lc_edgecolordialog.cpp" line="285"/>
         <source>Automate edge color appears to be enabled.&lt;br&gt;Dark pieces edge color will not be accessible.&lt;br&gt;Do you want to continue?</source>
         <translation>自动边缘色似乎已启用。&lt;br&gt;深色零件边缘颜色将不可用。&lt;br&gt;是否继续？</translation>
     </message>
     <message>
-        <location filename="../common/lc_edgecolordialog.cpp" line="286"/>
-        <location filename="../common/lc_edgecolordialog.cpp" line="291"/>
+        <location filename="../common/lc_edgecolordialog.cpp" line="284"/>
+        <location filename="../common/lc_edgecolordialog.cpp" line="289"/>
         <source>Select Dark Edge Color</source>
         <translation>选择深色边缘颜色</translation>
     </message>
@@ -7750,63 +8132,63 @@ Please visit https://www.leocad.org for information on how to download and insta
 <context>
     <name>lcBlenderPreferences</name>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="358"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="363"/>
         <source>Blender LDraw Add-on Settings</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Blender LDraw 附加设置</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="377"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="378"/>
         <source>Blender Executable</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Blender 可执行文件</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="379"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="380"/>
         <source>&lt;p&gt;&lt;b&gt;Blender Executable&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Choose the Blender executable. Finishing an edit to this path starts Blender configuration and may install or update the LDraw add-on. Configuration must complete before add-on paths and settings become available.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;Blender 可执行文件&lt;/b&gt;&lt;/p&gt;&lt;p&gt;选择 Blender 可执行文件。完成对此路径的编辑将启动 Blender 配置，并可能安装或更新 LDraw 附加组件。必须在附加路径和设置可用之前完成配置。&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="390"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="391"/>
         <source>Installed Blender version reported during configuration.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">配置期间报告的已安装 Blender 版本。</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="391"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="392"/>
         <source>Blender Version</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">搅拌机版本</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="404"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="628"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="785"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="405"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="624"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="783"/>
         <source>Browse...</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">浏览...</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="407"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="408"/>
         <source>Locate the Blender executable.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">找到 Blender 可执行文件。</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="410"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="411"/>
         <source>%1 Blender LDraw Add-on</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">%1 Blender LDraw 附加组件</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="412"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="413"/>
         <source>&lt;p&gt;&lt;b&gt;Blender LDraw Add-on&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Update downloads or reconfigures the LDraw add-on. Output opens the configuration log when available. The update-check preference takes effect as soon as you change it.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;Blender LDraw 插件&lt;/b&gt;&lt;/p&gt;&lt;p&gt;更新下载或重新配置 LDraw 插件。输出在可用时打开配置日志。更新检查首选项在您更改后立即生效。&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="417"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="418"/>
         <source>Prompt to download new add-on version when available</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">提示下载新的附加版本（如有）</translation>
@@ -7817,7 +8199,7 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="obsolete">%1 Blender LDraw 导入和图像渲染器插件</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="440"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="441"/>
         <source>Update</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">更新</translation>
@@ -7828,7 +8210,7 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="obsolete">更新 %1 Blender LDraw 附加组件</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="445"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="446"/>
         <source>Output...</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">输出...</translation>
@@ -7839,13 +8221,13 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="obsolete">打开标准输出日志</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="451"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="452"/>
         <source>Enabled Add-on Modules</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">启用附加模块</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="457"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="458"/>
         <source>LDraw Import TN</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">LDraw 进口TN</translation>
@@ -7856,7 +8238,7 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="obsolete">在 Blender 中启用附加导入模块（改编自 LDraw 由 Toby Nelson 导入）</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="462"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="463"/>
         <source>LDraw Import MM</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">LDraw 导入MM</translation>
@@ -7867,7 +8249,7 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="obsolete">在Blender中启用附加导入模块（改编自Matthew Morrison的LDraw导入）</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="467"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="468"/>
         <source>%1 Image Render</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">%1 图像渲染</translation>
@@ -7878,81 +8260,79 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="obsolete">Blender 中的附加图像渲染模块</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="499"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="500"/>
         <location filename="../common/lc_blenderpreferences.cpp" line="1185"/>
         <location filename="../common/lc_blenderpreferences.cpp" line="1641"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="1718"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="1715"/>
         <source>Blender</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Blender</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="499"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="500"/>
         <location filename="../common/lc_blenderpreferences.cpp" line="1198"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="1727"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="1724"/>
         <source>Blender Add-on</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Blender 附加组件</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="513"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="511"/>
         <source>Blender not configured.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Blender 未配置。</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="525"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="522"/>
         <source>Add-on not configured - Update.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">未配置附加组件 - 更新。</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="527"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="524"/>
         <source>Add-on not configured.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">未配置附加组件。</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="601"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="597"/>
         <source>LDraw Import TN Add-on Paths</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">LDraw 导入 TN 附加路径</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="604"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="761"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="600"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="759"/>
         <source>&lt;p&gt;&lt;b&gt;Add-on Paths&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Set the files and folders used by the selected importer. Use Browse to locate an entry. TN and MM use different optional paths. Configure Blender first to enable these controls.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;附加路径&lt;/b&gt;&lt;/p&gt;&lt;p&gt;设置所选导入器使用的文件和文件夹。使用浏览来查找条目。 TN和MM使用不同的可选路径。首先配置 Blender 以启用这些控件。&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="629"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="786"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="625"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="784"/>
         <source>Choose a file or folder for %1.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">选择 %1 的文件或文件夹。</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="652"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="809"/>
         <source>&lt;p&gt;&lt;b&gt;Import and Render Settings&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Adjust the selected importer&apos;s geometry, materials, camera, and image options. Hover over a control or press F1 for its description. Image width and height are in pixels; render percentage scales the output dimensions.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">&lt;p&gt;&lt;b&gt;导入和渲染设置&lt;/b&gt;&lt;/p&gt;&lt;p&gt;调整所选导入器的几何体、材质、相机和图像选项。将鼠标悬停在控件上或按 F1 查看其说明。图像宽度和高度以像素为单位；渲染百分比缩放输出尺寸。&lt;/p&gt;</translation>
+        <translation type="obsolete">&lt;p&gt;&lt;b&gt;导入和渲染设置&lt;/b&gt;&lt;/p&gt;&lt;p&gt;调整所选导入器的几何体、材质、相机和图像选项。将鼠标悬停在控件上或按 F1 查看其说明。图像宽度和高度以像素为单位；渲染百分比缩放输出尺寸。&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="655"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="651"/>
         <source>LDraw Import TN Add-on Settings</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">LDraw 导入 TN 附加设置</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="758"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="756"/>
         <source>LDraw Import MM Add-on Paths</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">LDraw 导入 MM 附加路径</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="812"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="810"/>
         <source>LDraw Import MM Add-on Settings</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">LDraw 导入 MM 附加设置</translation>
@@ -8011,7 +8391,7 @@ Please visit https://www.leocad.org for information on how to download and insta
         <source>Error writing to file &apos;%1&apos;:
 %2.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">写入文件 '%1':
+        <translation type="unfinished">写入文件 &apos;%1&apos;:
 %2 时出错。</translation>
     </message>
     <message>
@@ -8022,44 +8402,44 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="unfinished">Blender 测试失败。</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="2035"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="2073"/>
         <source>Save Blender Add-on Output</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">保存 Blender 插件输出</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="2046"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="2084"/>
         <source>Cancel Blender Add-on Installation</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">取消安装 Blender 插件</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="2341"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="2379"/>
         <source>&lt;p&gt;&lt;b&gt;Reset Add-on Settings&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Choose Last Apply to restore the saved paths and settings, or System Default to load the built-in defaults. Choose OK to update the settings form, then Apply in the parent dialog to save them. Cancel keeps the current edits.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;重置附加设置&lt;/b&gt;&lt;/p&gt;&lt;p&gt;选择“上次应用”以恢复保存的路径和设置，或选择“系统默认值”以加载内置默认值。选择“确定”更新设置表单，然后在父对话框中“应用”以保存它们。取消保留当前编辑。&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="2346"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="2384"/>
         <source>Restore paths and settings to the last applied values.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">将路径和设置恢复为上次应用的值。</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="2349"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="2387"/>
         <source>Replace paths and settings with the built-in defaults.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">将路径和设置替换为内置默认值。</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="3129"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="3185"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="3137"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="3200"/>
         <source>Apply Render Settings</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">应用渲染设置</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="3167"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="3182"/>
         <source>Set LDraw Color Scheme</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">设置 LDraw 配色方案</translation>
@@ -8098,14 +8478,14 @@ Please visit https://www.leocad.org for information on how to download and insta
         <source>Could not find add-on install file: &apos;%1&apos;.</source>
         <oldsource>Could not find add-on install file: &apos;%1&apos;</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">找不到附加安装文件：'%1'</translation>
+        <translation type="unfinished">找不到附加安装文件：&apos;%1&apos;</translation>
     </message>
     <message>
         <location filename="../common/lc_blenderpreferences.cpp" line="1207"/>
         <location filename="../common/lc_blenderpreferences.cpp" line="1255"/>
         <location filename="../common/lc_blenderpreferences.cpp" line="1327"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="1708"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="1987"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="1705"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="2025"/>
         <source>Install Blender Add-on</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">安装 Blender 插件</translation>
@@ -8120,13 +8500,13 @@ Please visit https://www.leocad.org for information on how to download and insta
         <location filename="../common/lc_blenderpreferences.cpp" line="1234"/>
         <source>Blender Add-on Install Arguments: &apos;%1&apos; %2</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Blender 附加安装参数： '%1' %2</translation>
+        <translation type="unfinished">Blender 附加安装参数： &apos;%1&apos; %2</translation>
     </message>
     <message>
         <location filename="../common/lc_blenderpreferences.cpp" line="1255"/>
         <source>Cannot read add-on file &apos;%1&apos;&lt;br&gt;%2</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">无法读取附加文件 '%1'&lt;br&gt;%2</translation>
+        <translation type="unfinished">无法读取附加文件 &apos;%1&apos;&lt;br&gt;%2</translation>
     </message>
     <message>
         <location filename="../common/lc_blenderpreferences.cpp" line="1324"/>
@@ -8139,11 +8519,10 @@ Please visit https://www.leocad.org for information on how to download and insta
         <source>Blender executable not found at &apos;%1&apos;.</source>
         <oldsource>Blender executable not found at &apos;%1&apos;</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">在 '%1' 处找不到 Blender 可执行文件</translation>
+        <translation type="unfinished">在 &apos;%1&apos; 处找不到 Blender 可执行文件</translation>
     </message>
     <message>
         <location filename="../common/lc_blenderpreferences.cpp" line="1353"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="3814"/>
         <source>Extract Blender Add-on</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">解压 Blender 插件</translation>
@@ -8155,7 +8534,7 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="unfinished">检查 Blender 插件更新</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="1709"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="1706"/>
         <source>Add-on install failed.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">附加组件安装失败。</translation>
@@ -8167,58 +8546,64 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="unfinished">正在提取...</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="418"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="419"/>
         <source>Check for add-on updates; this preference is saved immediately.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">检查附加更新；该首选项会立即保存。</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="431"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="432"/>
         <source>Installed %1 Blender LDraw import and render add-on version.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">已安装 %1 Blender LDraw 导入和渲染附加版本。</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="434"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="435"/>
         <source>Blender LDraw Add-on Version</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Blender LDraw 附加版本</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="441"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="442"/>
         <source>Download or reconfigure the %1 Blender LDraw add-on.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">下载或重新配置 %1 Blender LDraw 插件。</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="446"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="447"/>
         <source>Open the standard output log.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">打开标准输出日志。</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="454"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="455"/>
         <source>&lt;p&gt;&lt;b&gt;Import and Render Modules&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Choose TN or MM to select the LDraw importer and its options. Changing the importer configures Blender immediately. The image render module is managed automatically; an import module is required to import or render a model.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;导入和渲染模块&lt;/b&gt;&lt;/p&gt;&lt;p&gt;选择 TN 或 MM 以选择 LDraw 导入器及其选项。更改导入器会立即配置 Blender。图像渲染模块自动管理；需要导入模块来导入或渲染模型。&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="458"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="459"/>
         <source>Enable add-on import module (adapted from LDraw Import by Toby Nelson) in Blender.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">在 Blender 中启用附加导入模块（改编自 Toby Nelson 的 LDraw Import）。</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="463"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="464"/>
         <source>Enable add-on import module (adapted from LDraw Import by Matthew Morrison) in Blender.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">在 Blender 中启用附加导入模块（改编自 Matthew Morrison 的 LDraw Import）。</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="468"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="469"/>
         <source>Add-on image render module in Blender.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Blender 中的附加图像渲染模块。</translation>
+    </message>
+    <message>
+        <location filename="../common/lc_blenderpreferences.cpp" line="648"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="807"/>
+        <source>&lt;p&gt;&lt;b&gt;Import and Render Settings&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Adjust the selected importer&apos;s geometry, materials, camera, and image options. Hover over a control or press F1 for its description. Image width and height are in pixels, from 1 to 32768; render percentage scales the output dimensions.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../common/lc_blenderpreferences.cpp" line="1139"/>
@@ -8237,7 +8622,7 @@ Please visit https://www.leocad.org for information on how to download and insta
         <source>Failed to extract &apos;%1&apos; to &apos;%2&apos;.</source>
         <oldsource>Failed to extract &apos;%1&apos; to &apos;%2&apos;</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">无法将 '%1' 提取到 '%2'</translation>
+        <translation type="unfinished">无法将 &apos;%1&apos; 提取到 &apos;%2&apos;</translation>
     </message>
     <message>
         <source>Extract add-on</source>
@@ -8259,7 +8644,7 @@ Please visit https://www.leocad.org for information on how to download and insta
         <location filename="../common/lc_blenderpreferences.cpp" line="1428"/>
         <source>Cannot open add-on archive file: &apos;%1&apos;.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">无法打开附加存档文件：'%1'。</translation>
+        <translation type="unfinished">无法打开附加存档文件：&apos;%1&apos;。</translation>
     </message>
     <message>
         <location filename="../common/lc_blenderpreferences.cpp" line="1428"/>
@@ -8284,19 +8669,19 @@ Please visit https://www.leocad.org for information on how to download and insta
         <location filename="../common/lc_blenderpreferences.cpp" line="1436"/>
         <source>Cannot extract add-on archive version file: &apos;%1&apos;.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">无法提取附加存档版本文件：'%1'。</translation>
+        <translation type="unfinished">无法提取附加存档版本文件：&apos;%1&apos;。</translation>
     </message>
     <message>
         <location filename="../common/lc_blenderpreferences.cpp" line="1443"/>
         <source>Cannot read add-on archive version file: &apos;%1&apos;.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">无法读取附加存档版本文件：'%1'。</translation>
+        <translation type="unfinished">无法读取附加存档版本文件：&apos;%1&apos;。</translation>
     </message>
     <message>
         <location filename="../common/lc_blenderpreferences.cpp" line="1452"/>
         <source>Cannot read add-on version file: &apos;%1&apos;&lt;br&gt;%2.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">无法读取附加版本文件：'%1'&lt;br&gt;%2。</translation>
+        <translation type="unfinished">无法读取附加版本文件：&apos;%1&apos;&lt;br&gt;%2。</translation>
     </message>
     <message>
         <location filename="../common/lc_blenderpreferences.cpp" line="1497"/>
@@ -8316,7 +8701,7 @@ Please visit https://www.leocad.org for information on how to download and insta
         <source>Failed to properly remove Blender add-on: &apos;%1&apos;.</source>
         <oldsource>Failed to properly remove Blender add-on: &apos;%1&apos;</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">无法正确删除 Blender 附加组件：'%1'</translation>
+        <translation type="unfinished">无法正确删除 Blender 附加组件：&apos;%1&apos;</translation>
     </message>
     <message>
         <location filename="../common/lc_blenderpreferences.cpp" line="1535"/>
@@ -8328,14 +8713,14 @@ Please visit https://www.leocad.org for information on how to download and insta
         <location filename="../common/lc_blenderpreferences.cpp" line="1551"/>
         <source>Failed to rename existing Blender add-on archive &apos;%1&apos;.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">无法重命名现有 Blender 附加存档 '%1'。</translation>
+        <translation type="unfinished">无法重命名现有 Blender 附加存档 &apos;%1&apos;。</translation>
     </message>
     <message>
         <location filename="../common/lc_blenderpreferences.cpp" line="1597"/>
         <source>Failed to validate Blender add-on file name.&lt;br&gt;Downloaded: &apos;%1&apos;&lt;br&gt;Received: &apos;%2&apos;</source>
         <oldsource>Failed to validate Blender add-on file name&lt;br&gt;Downloaded:&apos;%1&apos;&lt;br&gt;Received:&apos;%2&apos;</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">无法验证 Blender 附加文件名&lt;br&gt;已下载：'%1'&lt;br&gt;已接收：'%2'</translation>
+        <translation type="unfinished">无法验证 Blender 附加文件名&lt;br&gt;已下载：&apos;%1&apos;&lt;br&gt;已接收：&apos;%2&apos;</translation>
     </message>
     <message>
         <location filename="../common/lc_blenderpreferences.cpp" line="1600"/>
@@ -8349,37 +8734,37 @@ Please visit https://www.leocad.org for information on how to download and insta
         <source>Failed to receive SHA hash for Blender add-on &apos;%1.sha256&apos;.</source>
         <oldsource>Failed to receive SHA hash for Blender add-on &apos;%1.sha256&apos;</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">无法接收 Blender 附加组件 '%1.sha256' 的 SHA 哈希值</translation>
+        <translation type="unfinished">无法接收 Blender 附加组件 &apos;%1.sha256&apos; 的 SHA 哈希值</translation>
     </message>
     <message>
         <location filename="../common/lc_blenderpreferences.cpp" line="1607"/>
         <source>Failed to read Blender add-on archive:&lt;br&gt;&apos;%1&apos;:&lt;br&gt;%2</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">无法读取 Blender 附加存档：&lt;br&gt;'%1'：&lt;br&gt;%2</translation>
+        <translation type="unfinished">无法读取 Blender 附加存档：&lt;br&gt;&apos;%1&apos;：&lt;br&gt;%2</translation>
     </message>
     <message>
         <location filename="../common/lc_blenderpreferences.cpp" line="1610"/>
         <source>Failed to write Blender add-on archive:&lt;br&gt;&apos;%1&apos;:&lt;br&gt;%2</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">无法写入 Blender 附加存档：&lt;br&gt;'%1'：&lt;br&gt;%2</translation>
+        <translation type="unfinished">无法写入 Blender 附加存档：&lt;br&gt;&apos;%1&apos;：&lt;br&gt;%2</translation>
     </message>
     <message>
         <location filename="../common/lc_blenderpreferences.cpp" line="1616"/>
         <source>Failed to remove invalid Blender add-on archive:&lt;br&gt;&apos;%1&apos;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">无法删除无效的 Blender 附加存档：&lt;br&gt;'%1'</translation>
+        <translation type="unfinished">无法删除无效的 Blender 附加存档：&lt;br&gt;&apos;%1&apos;</translation>
     </message>
     <message>
         <location filename="../common/lc_blenderpreferences.cpp" line="1619"/>
         <source>Failed to restore Blender add-on archive:&lt;br&gt;&apos;%1&apos; from &apos;%2&apos;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">无法从 '%2' 恢复 Blender 附加存档：&lt;br&gt;'%1'</translation>
+        <translation type="unfinished">无法从 &apos;%2&apos; 恢复 Blender 附加存档：&lt;br&gt;&apos;%1&apos;</translation>
     </message>
     <message>
         <location filename="../common/lc_blenderpreferences.cpp" line="1625"/>
         <source>Failed to download Blender add-on archive:&lt;br&gt;&apos;%1&apos;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">无法下载 Blender 附加存档：&lt;br&gt;'%1'</translation>
+        <translation type="unfinished">无法下载 Blender 附加存档：&lt;br&gt;&apos;%1&apos;</translation>
     </message>
     <message>
         <location filename="../common/lc_blenderpreferences.cpp" line="1630"/>
@@ -8394,13 +8779,13 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="unfinished">Blender 附加组件</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="1664"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="1663"/>
         <source>%1 not configured</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">%1 未配置</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="1675"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="1672"/>
         <source>%1 setup...</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">%1 设置...</translation>
@@ -8408,10 +8793,10 @@ Please visit https://www.leocad.org for information on how to download and insta
     <message>
         <source>Add-on install failed. See &apos;%1/stderr-blender-add-on-install&apos; for details.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="obsolete">附加组件安装失败。有关详细信息，请参阅'%1/stderr-blender-add-on-install'。</translation>
+        <translation type="obsolete">附加组件安装失败。有关详细信息，请参阅&apos;%1/stderr-blender-add-on-install&apos;。</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="1705"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="1702"/>
         <source>Error: Install failed.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">错误：安装失败。</translation>
@@ -8422,7 +8807,7 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="obsolete">%1 Blender 附加安装</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="1710"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="1707"/>
         <source>LDraw add-on install encountered one or more errors. See Show Details...</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">LDraw 附加安装遇到一个或多个错误。查看显示详细信息...</translation>
@@ -8433,67 +8818,67 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="obsolete">Blender 版本 %1</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="1833"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="1871"/>
         <source>Blender add-on standard output file not found: &apos;%1&apos;.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">未找到 Blender 附加标准输出文件：'%1'。</translation>
+        <translation type="unfinished">未找到 Blender 附加标准输出文件：&apos;%1&apos;。</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="1833"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="1871"/>
         <source>View Blender Add-on Output</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">查看 Blender 插件输出</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="1928"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="1966"/>
         <source>v%1</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">v%1</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="1985"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="2023"/>
         <source>errors%1</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">错误%1</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="1985"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="2023"/>
         <source> and warnings</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished"> 和警告</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="1985"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="2023"/>
         <source>warnings</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">警告</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="1988"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="2026"/>
         <source>Add-on install standard output.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">附加安装标准输出。</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="1989"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="2027"/>
         <source>LDraw add-on install encountered %1. See Show Details...</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">LDraw 附加安装遇到 %1。查看显示详细信息...</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="2008"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="2046"/>
         <source>Failed to open log file: &apos;%1&apos;:
 %2</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">无法打开日志文件：'%1':
+        <translation type="unfinished">无法打开日志文件：&apos;%1&apos;:
 %2</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="2035"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="2073"/>
         <source>Error writing to %1 file &apos;%2&apos;:
 %3</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">写入 %1 文件 '%2':
+        <translation type="unfinished">写入 %1 文件 &apos;%2&apos;:
 %3 时出错</translation>
     </message>
     <message>
@@ -8502,13 +8887,13 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="obsolete">取消 %1 附加安装</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="2047"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="2085"/>
         <source>Are you sure you want to cancel the add-on installation?</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">您确定要取消附加组件安装吗？</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="2340"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="2378"/>
         <source>Add-on Reset</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">附加重置</translation>
@@ -8519,45 +8904,45 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="obsolete">选择如何重置设置。选择是自上次应用以来或系统默认值。</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="2345"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="2383"/>
         <source>Last Apply</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">最后申请</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="2348"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="2386"/>
         <source>System Default</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">系统默认值</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="2636"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="2654"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="2674"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="2692"/>
         <source>%1 - Setting (%2)</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">%1 - 设置 (%2)</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="2673"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="2678"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="2711"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="2716"/>
         <source>Load Blender Add-on Settings</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">加载 Blender 插件设置</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="2678"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="2716"/>
         <source>Blender config file was not found. Install log check failed:&lt;br&gt;%1:&lt;br&gt;%2</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">未找到 Blender 配置文件。安装日志检查失败：&lt;br&gt;%1:&lt;br&gt;%2</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="2948"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="2965"/>
         <source>Select Color</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">选择颜色</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="2963"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="2980"/>
         <source>Locate %1</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">找到%1</translation>
@@ -8568,25 +8953,25 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="obsolete">LDraw 渲染设置冲突</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="3130"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="3138"/>
         <source>Crop image configuration settings conflict were resolved.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">裁剪图像配置设置冲突已解决。</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="3131"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="3139"/>
         <source>Keep aspect ratio set to false.&lt;br&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">将宽高比设置为 false.&lt;br&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="3131"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="3139"/>
         <source>Add environment (backdrop and base plane) set to false.&lt;br&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">添加环境（背景和基础平面）设置为 false.&lt;br&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="3131"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="3139"/>
         <source>Transparent background set to true.&lt;br&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">透明背景设置为 true.&lt;br&gt;</translation>
@@ -8597,16 +8982,16 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="obsolete">自定义 LDraw 颜色</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="3168"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="3183"/>
         <source>Color scheme &apos;custom&apos; cannot be enabled. Custom LDConfig file not found.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">无法启用配色方案“自定义”。未找到自定义 LDConfig 文件。</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="3169"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="3184"/>
         <source>Color scheme &apos;custom&apos; selected but no LDConfig file was specified.&lt;br&gt;The default color scheme &apos;%1&apos; will be used.&lt;br&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">选择了配色方案“自定义”，但未指定 LDConfig 文件。&lt;br&gt; 将使用默认配色方案 '%1'。&lt;br&gt;</translation>
+        <translation type="unfinished">选择了配色方案“自定义”，但未指定 LDConfig 文件。&lt;br&gt; 将使用默认配色方案 &apos;%1&apos;。&lt;br&gt;</translation>
     </message>
     <message>
         <source>Render Settings Modified</source>
@@ -8614,56 +8999,56 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="obsolete">修改渲染设置</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="3186"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="3201"/>
         <source>Do you want to accept the modified settings before quitting?</source>
         <oldsource>Do you want to accept the modified settings before quitting ?</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">您想在退出前接受修改后的设置吗？</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="3555"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="3570"/>
         <source>Failed to open Blender parameter file: &apos;%1&apos;:&lt;br&gt;%2</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">无法打开 Blender 参数文件：'%1':&lt;br&gt;%2</translation>
+        <translation type="unfinished">无法打开 Blender 参数文件：&apos;%1&apos;:&lt;br&gt;%2</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="3558"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="3573"/>
         <source>Export Blender Parameters</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">导出 Blender 参数</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="3571"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="3586"/>
         <source>Replace Existing File</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">替换现有文件</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="3643"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="3658"/>
         <source>Do you want to download version </source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">您要下载版本吗 </translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="3647"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="3662"/>
         <source>Do not show download new add-on version message again.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">不再显示下载新附加版本消息。</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="3666"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="3681"/>
         <source>Add-on download failed.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">附加组件下载失败。</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="3666"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="3681"/>
         <source>Download Blender Add-on</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">下载 Blender 插件</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="3814"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="3834"/>
         <source>ZipFile entry format (HostOS %1) at index %2 is not supported. Extract terminated.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">不支持索引 %2 处的 ZipFile 条目格式 (HostOS %1)。提取终止。</translation>
@@ -8674,7 +9059,7 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="obsolete">提取插件</translation>
     </message>
     <message numerus="yes">
-        <location filename="../common/lc_blenderpreferences.cpp" line="3879"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="3910"/>
         <source>%1 of %n files extracted.</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">
@@ -8682,59 +9067,64 @@ Please visit https://www.leocad.org for information on how to download and insta
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../common/lc_blenderpreferences.cpp" line="3550"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="3565"/>
         <source>Finished writing Blender parameter entries. Processed %n lines in file &apos;%1&apos;.</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">
-            <numerusform>Blender 参数写入完成。已处理文件 '%1' 中的 %n 行。</numerusform>
+            <numerusform>Blender 参数写入完成。已处理文件 &apos;%1&apos; 中的 %n 行。</numerusform>
         </translation>
     </message>
 </context>
 <context>
     <name>lcBlenderPreferencesDialog</name>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="227"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="222"/>
         <source>Blender LDraw Add-on Settings</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Blender LDraw 附加设置</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="240"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="235"/>
         <source>Apply</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">申请</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="241"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="236"/>
         <source>Save the add-on paths and settings and close this dialog.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">保存附加路径和设置并关闭此对话框。</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="247"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="301"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="313"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="242"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="296"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="308"/>
         <source>Hide the add-on paths section.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">隐藏附加路径部分。</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="253"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="248"/>
         <source>Restore the last applied paths and settings or the system defaults.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">恢复上次应用的路径和设置或系统默认值。</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="300"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="295"/>
         <source>Show Paths</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">显示路径</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="301"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="296"/>
         <source>Show the add-on paths section.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">显示附加路径部分。</translation>
+    </message>
+    <message>
+        <location filename="../common/lc_blenderpreferences.cpp" line="322"/>
+        <source>Please enter a valid value for &apos;%1&apos;.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Apply add-on paths and settings preferences</source>
@@ -8742,10 +9132,10 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="obsolete">应用附加路径和设置首选项</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="246"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="299"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="300"/>
-        <location filename="../common/lc_blenderpreferences.cpp" line="312"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="241"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="294"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="295"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="307"/>
         <source>Hide Paths</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">隐藏路径</translation>
@@ -8756,7 +9146,7 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="obsolete">隐藏附加路径首选项对话框</translation>
     </message>
     <message>
-        <location filename="../common/lc_blenderpreferences.cpp" line="251"/>
+        <location filename="../common/lc_blenderpreferences.cpp" line="246"/>
         <source>Reset</source>
         <translatorcomment>Draft reused from an existing translation of this source text; requires review in this context.</translatorcomment>
         <translation type="unfinished">重置</translation>
@@ -8855,25 +9245,25 @@ Please visit https://www.leocad.org for information on how to download and insta
 <context>
     <name>lcColorDialogPopup</name>
     <message>
-        <location filename="../qt/lc_qutils.cpp" line="303"/>
+        <location filename="../qt/lc_qutils.cpp" line="368"/>
         <source>Choose Color</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">选择颜色</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qutils.cpp" line="304"/>
+        <location filename="../qt/lc_qutils.cpp" line="369"/>
         <source>&lt;p&gt;&lt;b&gt;Choose Color&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Pick a color using the swatches or enter its component values. Choose OK to use the selected color, or Cancel to keep the original color. Editing the controls alone does not apply the color.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;选择颜色&lt;/b&gt;&lt;/p&gt;&lt;p&gt;使用样本选择颜色或输入其分量值。选择“确定”以使用所选颜色，或选择“取消”以保留原始颜色。单独编辑控件不会应用颜色。&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qutils.cpp" line="314"/>
+        <location filename="../qt/lc_qutils.cpp" line="379"/>
         <source>Custom Color</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">定制颜色</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qutils.cpp" line="315"/>
+        <location filename="../qt/lc_qutils.cpp" line="380"/>
         <source>Choose a color or enter its component values.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">选择一种颜色或输入其成分值。</translation>
@@ -8882,43 +9272,43 @@ Please visit https://www.leocad.org for information on how to download and insta
 <context>
     <name>lcContext</name>
     <message>
-        <location filename="../common/lc_context.cpp" line="143"/>
+        <location filename="../common/lc_context.cpp" line="147"/>
         <source>OpenGL shader support is required.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">需要 OpenGL 着色器支持。</translation>
     </message>
     <message>
-        <location filename="../common/lc_context.cpp" line="214"/>
+        <location filename="../common/lc_context.cpp" line="215"/>
         <source>Could not create the OpenGL context.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">无法创建 OpenGL 上下文。</translation>
     </message>
     <message>
-        <location filename="../common/lc_context.cpp" line="221"/>
+        <location filename="../common/lc_context.cpp" line="222"/>
         <source>Could not create the offscreen OpenGL surface.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">无法创建离屏 OpenGL 表面。</translation>
     </message>
     <message>
-        <location filename="../common/lc_context.cpp" line="224"/>
+        <location filename="../common/lc_context.cpp" line="225"/>
         <source>Could not make the offscreen OpenGL context current.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">无法使屏幕外 OpenGL 上下文成为当前上下文。</translation>
     </message>
     <message>
-        <location filename="../common/lc_context.cpp" line="309"/>
+        <location filename="../common/lc_context.cpp" line="310"/>
         <source>Could not read shader %1: %2</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">无法读取着色器 %1：%2</translation>
     </message>
     <message>
-        <location filename="../common/lc_context.cpp" line="317"/>
+        <location filename="../common/lc_context.cpp" line="318"/>
         <source>Could not create shader %1.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">无法创建着色器 %1。</translation>
     </message>
     <message>
-        <location filename="../common/lc_context.cpp" line="337"/>
+        <location filename="../common/lc_context.cpp" line="338"/>
         <source>Could not compile shader %1:
 %2</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
@@ -8926,13 +9316,13 @@ Please visit https://www.leocad.org for information on how to download and insta
 %2</translation>
     </message>
     <message>
-        <location filename="../common/lc_context.cpp" line="403"/>
+        <location filename="../common/lc_context.cpp" line="404"/>
         <source>Could not create the shader program for %1 and %2.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">无法为 %1 和 %2 创建着色器程序。</translation>
     </message>
     <message>
-        <location filename="../common/lc_context.cpp" line="449"/>
+        <location filename="../common/lc_context.cpp" line="450"/>
         <source>Could not link the shader program for %1 and %2:
 %3</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
@@ -9000,47 +9390,47 @@ Please visit https://www.leocad.org for information on how to download and insta
 <context>
     <name>lcFindReplaceWidget</name>
     <message>
-        <location filename="../common/lc_findreplacewidget.cpp" line="23"/>
+        <location filename="../common/lc_findreplacewidget.cpp" line="25"/>
         <source>Find:</source>
         <translation>查找:</translation>
     </message>
     <message>
-        <location filename="../common/lc_findreplacewidget.cpp" line="26"/>
+        <location filename="../common/lc_findreplacewidget.cpp" line="28"/>
         <source>Search Color</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">搜索颜色</translation>
     </message>
     <message>
-        <location filename="../common/lc_findreplacewidget.cpp" line="30"/>
+        <location filename="../common/lc_findreplacewidget.cpp" line="32"/>
         <source>Search Piece</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">查找零件</translation>
     </message>
     <message>
-        <location filename="../common/lc_findreplacewidget.cpp" line="54"/>
+        <location filename="../common/lc_findreplacewidget.cpp" line="56"/>
         <source>Replace:</source>
         <translation>替换:</translation>
     </message>
     <message>
-        <location filename="../common/lc_findreplacewidget.cpp" line="57"/>
+        <location filename="../common/lc_findreplacewidget.cpp" line="59"/>
         <source>Replacement Color</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">替换颜色</translation>
     </message>
     <message>
-        <location filename="../common/lc_findreplacewidget.cpp" line="64"/>
+        <location filename="../common/lc_findreplacewidget.cpp" line="66"/>
         <source>Replacement Piece</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">替换零件</translation>
     </message>
     <message>
-        <location filename="../common/lc_findreplacewidget.cpp" line="90"/>
+        <location filename="../common/lc_findreplacewidget.cpp" line="92"/>
         <source>None</source>
         <translatorcomment>Draft reused from an existing translation of this source text; requires review in this context.</translatorcomment>
         <translation type="unfinished">无</translation>
     </message>
     <message>
-        <location filename="../common/lc_findreplacewidget.cpp" line="96"/>
+        <location filename="../common/lc_findreplacewidget.cpp" line="98"/>
         <source>Close</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">关闭</translation>
@@ -9117,6 +9507,21 @@ Please visit https://www.leocad.org for information on how to download and insta
         <location filename="../common/lc_htmldialog.ui" line="90"/>
         <source>Transparent image background</source>
         <translation>透明图像背景</translation>
+    </message>
+    <message>
+        <location filename="../common/lc_htmldialog.ui" line="100"/>
+        <source>&lt;p&gt;&lt;b&gt;Models&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Export instructions for the model and all submodels, only the model or submodel being edited, or that entry with its referenced submodels. When several entries are exported, an overall index links to their instructions.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_htmldialog.ui" line="109"/>
+        <source>Export instructions for the model and all submodels.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_htmldialog.ui" line="142"/>
+        <source>&lt;p&gt;&lt;b&gt;Steps&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Single Page places all steps for each model on one HTML page. One Step per Page creates separate pages with navigation links. In that mode, Index page adds a page linking to the steps.&lt;/p&gt;&lt;p&gt;Width and Height set the step image size in pixels. Use dimensions from 1 to 32768 pixels.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../common/lc_htmldialog.ui" line="171"/>
@@ -9198,10 +9603,9 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;透明图像背景&lt;/b&gt;&lt;/p&gt;&lt;p&gt;选中后，PNG 步骤图像具有透明背景，因此页面背景可以显示出来。未选中时，它们包括配置的纯色或渐变背景，不透明。&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_htmldialog.ui" line="100"/>
         <source>&lt;p&gt;&lt;b&gt;Models&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Export all models in the project, only the current model, or the current model with the submodels it references. When several models are exported, an overall index links to their instructions.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">&lt;p&gt;&lt;b&gt;模型&lt;/b&gt;&lt;/p&gt;&lt;p&gt;导出项目中的所有模型、仅导出当前模型或当前模型及其引用的子模型。当导出多个模型时，总体索引会链接到它们的说明。&lt;/p&gt;</translation>
+        <translation type="obsolete">&lt;p&gt;&lt;b&gt;模型&lt;/b&gt;&lt;/p&gt;&lt;p&gt;导出项目中的所有模型、仅导出当前模型或当前模型及其引用的子模型。当导出多个模型时，总体索引会链接到它们的说明。&lt;/p&gt;</translation>
     </message>
     <message>
         <location filename="../common/lc_htmldialog.ui" line="103"/>
@@ -9209,10 +9613,9 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation>模型</translation>
     </message>
     <message>
-        <location filename="../common/lc_htmldialog.ui" line="109"/>
         <source>Export instructions for every model in the project.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">导出项目中每个模型的说明。</translation>
+        <translation type="obsolete">导出项目中每个模型的说明。</translation>
     </message>
     <message>
         <location filename="../common/lc_htmldialog.ui" line="112"/>
@@ -9242,10 +9645,9 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation>仅当前模型</translation>
     </message>
     <message>
-        <location filename="../common/lc_htmldialog.ui" line="142"/>
         <source>&lt;p&gt;&lt;b&gt;Steps&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Single Page places all steps for each model on one HTML page. One Step per Page creates separate pages with navigation links. In that mode, Index page adds a page linking to the steps.&lt;/p&gt;&lt;p&gt;Width and Height set the step image size in pixels. Use positive dimensions up to 2048 pixels.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">&lt;p&gt;&lt;b&gt;步骤&lt;/b&gt;&lt;/p&gt;&lt;p&gt;单页将每个模型的所有步骤放在一个 HTML 页面上。每页一步创建带有导航链接的单独页面。在该模式下，索引页面添加链接到步骤的页面。&lt;/p&gt;&lt;p&gt;宽度和高度设置步骤图像大小（以像素为单位）。使用最大 2048 像素的正尺寸。&lt;/p&gt;</translation>
+        <translation type="obsolete">&lt;p&gt;&lt;b&gt;步骤&lt;/b&gt;&lt;/p&gt;&lt;p&gt;单页将每个模型的所有步骤放在一个 HTML 页面上。每页一步创建带有导航链接的单独页面。在该模式下，索引页面添加链接到步骤的页面。&lt;/p&gt;&lt;p&gt;宽度和高度设置步骤图像大小（以像素为单位）。使用最大 2048 像素的正尺寸。&lt;/p&gt;</translation>
     </message>
     <message>
         <location filename="../common/lc_htmldialog.ui" line="145"/>
@@ -9331,7 +9733,17 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="unfinished">导出 HTML</translation>
     </message>
     <message>
-        <location filename="../common/lc_htmldialog.cpp" line="70"/>
+        <location filename="../common/lc_htmldialog.cpp" line="60"/>
+        <source>Please enter a width between 1 and 32768 pixels.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_htmldialog.cpp" line="67"/>
+        <source>Please enter a height between 1 and 32768 pixels.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_htmldialog.cpp" line="88"/>
         <source>Select Output Folder</source>
         <translation>选择输出文件夹</translation>
     </message>
@@ -9513,37 +9925,37 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="vanished">错误</translation>
     </message>
     <message>
-        <location filename="../common/lc_imagedialog.cpp" line="77"/>
+        <location filename="../common/lc_imagedialog.cpp" line="78"/>
         <source>First step must be between 1 and %1.</source>
         <translation>起始步骤必须在 1 和 %1 之间。</translation>
     </message>
     <message>
-        <location filename="../common/lc_imagedialog.cpp" line="85"/>
+        <location filename="../common/lc_imagedialog.cpp" line="86"/>
         <source>Last step must be between 1 and %1.</source>
         <translation>结束步骤必须在 1 和 %1 之间。</translation>
     </message>
     <message>
-        <location filename="../common/lc_imagedialog.cpp" line="107"/>
+        <location filename="../common/lc_imagedialog.cpp" line="108"/>
         <source>Supported Image Files (*.bmp *.png *.jpg);;BMP Files (*.bmp);;PNG Files (*.png);;JPEG Files (*.jpg);;All Files (*.*)</source>
         <translation>支持的图像文件 (*.bmp *.png *.jpg);;BMP 文件 (*.bmp);;PNG 文件 (*.png);;JPEG 文件 (*.jpg);;所有文件 (*.*)</translation>
     </message>
     <message>
-        <location filename="../common/lc_imagedialog.cpp" line="91"/>
+        <location filename="../common/lc_imagedialog.cpp" line="92"/>
         <source>Last step must be greater than first step.</source>
         <translation>结束步骤必须大于起始步骤。</translation>
     </message>
     <message>
-        <location filename="../common/lc_imagedialog.cpp" line="47"/>
+        <location filename="../common/lc_imagedialog.cpp" line="48"/>
         <source>Please enter a width between 1 and 32768.</source>
         <translation>请输入 1 到 32768 之间的宽度。</translation>
     </message>
     <message>
-        <location filename="../common/lc_imagedialog.cpp" line="55"/>
+        <location filename="../common/lc_imagedialog.cpp" line="56"/>
         <source>Please enter a height between 1 and 32768.</source>
         <translation>请输入 1 到 32768 之间的高度。</translation>
     </message>
     <message>
-        <location filename="../common/lc_imagedialog.cpp" line="107"/>
+        <location filename="../common/lc_imagedialog.cpp" line="108"/>
         <source>Save Image File</source>
         <translation>保存图像文件</translation>
     </message>
@@ -9587,33 +9999,33 @@ Please visit https://www.leocad.org for information on how to download and insta
 <context>
     <name>lcInstructionsDialog</name>
     <message>
-        <location filename="../common/lc_instructionsdialog.cpp" line="545"/>
+        <location filename="../common/lc_instructionsdialog.cpp" line="542"/>
         <source>Instructions</source>
         <translation>说明书</translation>
     </message>
     <message>
-        <location filename="../common/lc_instructionsdialog.cpp" line="560"/>
+        <location filename="../common/lc_instructionsdialog.cpp" line="557"/>
         <source>Page Settings</source>
         <translation>页面设置</translation>
     </message>
     <message>
-        <location filename="../common/lc_instructionsdialog.cpp" line="565"/>
+        <location filename="../common/lc_instructionsdialog.cpp" line="562"/>
         <source>Print</source>
         <translation>打印</translation>
     </message>
     <message>
-        <location filename="../common/lc_instructionsdialog.cpp" line="567"/>
+        <location filename="../common/lc_instructionsdialog.cpp" line="564"/>
         <source>Vertical</source>
         <translation>纵向</translation>
     </message>
     <message>
-        <location filename="../common/lc_instructionsdialog.cpp" line="570"/>
+        <location filename="../common/lc_instructionsdialog.cpp" line="567"/>
         <source>Horizontal</source>
         <translation>横向</translation>
     </message>
     <message>
-        <location filename="../common/lc_instructionsdialog.cpp" line="584"/>
-        <location filename="../common/lc_instructionsdialog.cpp" line="713"/>
+        <location filename="../common/lc_instructionsdialog.cpp" line="581"/>
+        <location filename="../common/lc_instructionsdialog.cpp" line="710"/>
         <source>Page %1</source>
         <translation>第 %1 页</translation>
     </message>
@@ -9621,12 +10033,12 @@ Please visit https://www.leocad.org for information on how to download and insta
 <context>
     <name>lcInstructionsPageListWidget</name>
     <message>
-        <location filename="../common/lc_instructionsdialog.cpp" line="192"/>
+        <location filename="../common/lc_instructionsdialog.cpp" line="189"/>
         <source>Pages</source>
         <translation>页面</translation>
     </message>
     <message>
-        <location filename="../common/lc_instructionsdialog.cpp" line="202"/>
+        <location filename="../common/lc_instructionsdialog.cpp" line="199"/>
         <source>Page Setup</source>
         <translation>页面设置</translation>
     </message>
@@ -9634,88 +10046,88 @@ Please visit https://www.leocad.org for information on how to download and insta
 <context>
     <name>lcInstructionsPropertiesWidget</name>
     <message>
-        <location filename="../common/lc_instructionsdialog.cpp" line="306"/>
+        <location filename="../common/lc_instructionsdialog.cpp" line="303"/>
         <source>Properties</source>
         <translation>属性</translation>
     </message>
     <message>
-        <location filename="../common/lc_instructionsdialog.cpp" line="312"/>
+        <location filename="../common/lc_instructionsdialog.cpp" line="309"/>
         <source>Default</source>
         <translation>默认</translation>
     </message>
     <message>
-        <location filename="../common/lc_instructionsdialog.cpp" line="312"/>
+        <location filename="../common/lc_instructionsdialog.cpp" line="309"/>
         <source>Current Model</source>
         <translation>当前模型</translation>
     </message>
     <message>
-        <location filename="../common/lc_instructionsdialog.cpp" line="312"/>
+        <location filename="../common/lc_instructionsdialog.cpp" line="309"/>
         <source>Current Step Only</source>
         <translation>仅当前步骤</translation>
     </message>
     <message>
-        <location filename="../common/lc_instructionsdialog.cpp" line="312"/>
+        <location filename="../common/lc_instructionsdialog.cpp" line="309"/>
         <source>Current Step Forward</source>
         <translation>当前步骤及之后</translation>
     </message>
     <message>
-        <location filename="../common/lc_instructionsdialog.cpp" line="314"/>
+        <location filename="../common/lc_instructionsdialog.cpp" line="311"/>
         <source>Scope:</source>
         <translation>范围:</translation>
     </message>
     <message>
-        <location filename="../common/lc_instructionsdialog.cpp" line="319"/>
+        <location filename="../common/lc_instructionsdialog.cpp" line="316"/>
         <source>Preset:</source>
         <translation>预设:</translation>
     </message>
     <message>
-        <location filename="../common/lc_instructionsdialog.cpp" line="369"/>
+        <location filename="../common/lc_instructionsdialog.cpp" line="366"/>
         <source>Select Step Number Color</source>
         <translation>选择步骤编号颜色</translation>
     </message>
     <message>
-        <location filename="../common/lc_instructionsdialog.cpp" line="373"/>
+        <location filename="../common/lc_instructionsdialog.cpp" line="370"/>
         <source>Select Step Background Color</source>
         <translation>选择步骤背景颜色</translation>
     </message>
     <message>
-        <location filename="../common/lc_instructionsdialog.cpp" line="377"/>
+        <location filename="../common/lc_instructionsdialog.cpp" line="374"/>
         <source>Select Pieces List Background Color</source>
         <translation>选择零件列表背景颜色</translation>
     </message>
     <message>
-        <location filename="../common/lc_instructionsdialog.cpp" line="381"/>
+        <location filename="../common/lc_instructionsdialog.cpp" line="378"/>
         <source>Select Pieces List Border Color</source>
         <translation>选择零件列表边框颜色</translation>
     </message>
     <message>
-        <location filename="../common/lc_instructionsdialog.cpp" line="385"/>
+        <location filename="../common/lc_instructionsdialog.cpp" line="382"/>
         <source>Select Pieces List Text Color</source>
         <translation>选择零件列表文本颜色</translation>
     </message>
     <message>
-        <location filename="../common/lc_instructionsdialog.cpp" line="435"/>
-        <location filename="../common/lc_instructionsdialog.cpp" line="456"/>
+        <location filename="../common/lc_instructionsdialog.cpp" line="432"/>
+        <location filename="../common/lc_instructionsdialog.cpp" line="453"/>
         <source>Select Step Number Font</source>
         <translation>选择步骤编号字体</translation>
     </message>
     <message>
-        <location filename="../common/lc_instructionsdialog.cpp" line="439"/>
+        <location filename="../common/lc_instructionsdialog.cpp" line="436"/>
         <source>Select Pieces List Font</source>
         <translation>选择零件列表字体</translation>
     </message>
     <message>
-        <location filename="../common/lc_instructionsdialog.cpp" line="495"/>
+        <location filename="../common/lc_instructionsdialog.cpp" line="492"/>
         <source>Step Properties</source>
         <translation>步骤属性</translation>
     </message>
     <message>
-        <location filename="../common/lc_instructionsdialog.cpp" line="511"/>
+        <location filename="../common/lc_instructionsdialog.cpp" line="508"/>
         <source>Step Number Properties</source>
         <translation>步骤编号属性</translation>
     </message>
     <message>
-        <location filename="../common/lc_instructionsdialog.cpp" line="526"/>
+        <location filename="../common/lc_instructionsdialog.cpp" line="523"/>
         <source>Pieces List Properties</source>
         <translation>零件列表属性</translation>
     </message>
@@ -9723,404 +10135,415 @@ Please visit https://www.leocad.org for information on how to download and insta
 <context>
     <name>lcMainWindow</name>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="380"/>
-        <location filename="../common/lc_mainwindow.cpp" line="596"/>
-        <location filename="../common/lc_mainwindow.cpp" line="603"/>
+        <location filename="../common/lc_mainwindow.cpp" line="381"/>
+        <location filename="../common/lc_mainwindow.cpp" line="599"/>
+        <location filename="../common/lc_mainwindow.cpp" line="601"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2116"/>
         <source>Transform</source>
         <translation>变换</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="387"/>
+        <location filename="../common/lc_mainwindow.cpp" line="388"/>
         <source>C&amp;ameras</source>
         <translation>相机</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="436"/>
+        <location filename="../common/lc_mainwindow.cpp" line="437"/>
         <source>&amp;File</source>
         <translation>文件</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="448"/>
+        <location filename="../common/lc_mainwindow.cpp" line="449"/>
         <source>&amp;Export</source>
         <translation>导出</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="474"/>
+        <location filename="../common/lc_mainwindow.cpp" line="475"/>
         <source>&amp;Edit</source>
         <translation>编辑</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="498"/>
+        <location filename="../common/lc_mainwindow.cpp" line="499"/>
         <source>&amp;View</source>
         <translation>视图</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="395"/>
+        <location filename="../common/lc_mainwindow.cpp" line="396"/>
         <source>&amp;Viewpoints</source>
         <translation>视点</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="404"/>
+        <location filename="../common/lc_mainwindow.cpp" line="405"/>
         <source>Projection</source>
         <translation>投影</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="507"/>
+        <location filename="../common/lc_mainwindow.cpp" line="508"/>
         <source>Ste&amp;p</source>
         <translation>步骤</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="522"/>
+        <location filename="../common/lc_mainwindow.cpp" line="523"/>
         <source>T&amp;oolbars</source>
         <translation>工具栏</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="535"/>
+        <location filename="../common/lc_mainwindow.cpp" line="536"/>
         <source>&amp;Piece</source>
         <translation>零件</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="570"/>
+        <location filename="../common/lc_mainwindow.cpp" line="571"/>
         <source>&amp;Help</source>
         <translation>帮助</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="592"/>
         <source>&lt;p&gt;&lt;b&gt;Selection Mode&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Choose the rule applied when you pick a piece in the model view. Single selects that piece; the other modes include matching piece types, matching colors, or both. For example, color selection lets you pick matching red pieces without selecting each one separately.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">&lt;p&gt;&lt;b&gt;选择模式&lt;/b&gt;&lt;/p&gt;&lt;p&gt;选择在模型视图中选取一个零件时应用的规则。单个模式选择该零件；其他模式包括匹配零件类型、匹配颜色或两者兼而有之。例如，颜色选择可让您挑选匹配的红色部分，而无需单独选择每一个。&lt;/p&gt;</translation>
+        <translation type="obsolete">&lt;p&gt;&lt;b&gt;选择模式&lt;/b&gt;&lt;/p&gt;&lt;p&gt;选择在模型视图中选取一个零件时应用的规则。单个模式选择该零件；其他模式包括匹配零件类型、匹配颜色或两者兼而有之。例如，颜色选择可让您挑选匹配的红色部分，而无需单独选择每一个。&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="604"/>
+        <location filename="../common/lc_mainwindow.cpp" line="608"/>
         <source>Transform Options</source>
         <translation>变换选项</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="606"/>
+        <location filename="../common/lc_mainwindow.cpp" line="610"/>
         <source>&lt;p&gt;&lt;b&gt;Transform Options&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Choose the axes and pivot used for interactive transforms. Relative Transforms uses the focused object&apos;s orientation, so movement along X follows that object&apos;s local X axis. Absolute Transforms uses the model axes. Rotate Together rotates the selection around a shared pivot; Rotate Separately rotates each piece around its own origin.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;变换选项&lt;/b&gt;&lt;/p&gt;&lt;p&gt;选择用于交互式变换的轴和枢轴。相对变换使用聚焦对象的方向，因此沿 X 方向的移动遵循该对象的局部 X 轴。绝对变换使用模型轴。一起旋转围绕共享轴旋转选择；单独旋转将每个零件围绕其自己的原点旋转。&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="610"/>
+        <location filename="../common/lc_mainwindow.cpp" line="614"/>
         <source>Snap XY</source>
         <translation>XY 平面吸附</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="614"/>
+        <location filename="../common/lc_mainwindow.cpp" line="618"/>
         <source>Snap Z</source>
         <translation>Z 轴吸附</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="618"/>
+        <location filename="../common/lc_mainwindow.cpp" line="622"/>
         <source>Snap Menu</source>
         <translation>吸附菜单</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="624"/>
+        <location filename="../common/lc_mainwindow.cpp" line="628"/>
         <source>Movement Snap</source>
         <translation>移动吸附</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="625"/>
+        <location filename="../common/lc_mainwindow.cpp" line="629"/>
         <source>Snap translations to fixed intervals</source>
         <translation>将平移吸附到固定间隔</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="627"/>
+        <location filename="../common/lc_mainwindow.cpp" line="631"/>
         <source>&lt;p&gt;&lt;b&gt;Movement Snap&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Choose how far objects move in each snapped increment. XY controls movement across the base plane; Z controls vertical movement, so they can use different intervals. Turn snapping off for free placement, then enable it again when you need consistent spacing.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;移动捕捉&lt;/b&gt;&lt;/p&gt;&lt;p&gt;选择对象在每个捕捉增量中移动的距离。 XY 控制在基准平面上的移动； Z控制垂直运动，因此它们可以使用不同的间隔。关闭吸附功能以实现自由放置，然后在需要一致间距时再次启用它。&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="631"/>
+        <location filename="../common/lc_mainwindow.cpp" line="635"/>
         <source>Snap Angle Menu</source>
         <translation>角度吸附菜单</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="637"/>
+        <location filename="../common/lc_mainwindow.cpp" line="641"/>
         <source>Rotation Snap</source>
         <translation>旋转吸附</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="638"/>
+        <location filename="../common/lc_mainwindow.cpp" line="642"/>
         <source>Snap rotations to fixed intervals</source>
         <translation>将旋转吸附到固定间隔</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="640"/>
+        <location filename="../common/lc_mainwindow.cpp" line="644"/>
         <source>&lt;p&gt;&lt;b&gt;Rotation Snap&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Choose an angle increment for interactive rotation. For example, a 90-degree increment is useful for quarter turns, while smaller increments allow finer alignment. Turn snapping off for free rotation without fixed angle increments.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;旋转捕捉&lt;/b&gt;&lt;/p&gt;&lt;p&gt;选择交互式旋转的角度增量。例如，90 度增量对于四分之一圈很有用，而较小的增量则允许更精细的对齐。关闭捕捉功能即可自由旋转，无需固定角度增量。&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="644"/>
+        <location filename="../common/lc_mainwindow.cpp" line="648"/>
         <source>Standard</source>
         <translation>标准</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="415"/>
-        <location filename="../common/lc_mainwindow.cpp" line="673"/>
+        <location filename="../common/lc_mainwindow.cpp" line="416"/>
+        <location filename="../common/lc_mainwindow.cpp" line="677"/>
         <source>Tools</source>
         <translation>工具</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="124"/>
+        <location filename="../common/lc_mainwindow.cpp" line="125"/>
         <source>New Model</source>
         <translation>新建模型</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="125"/>
-        <location filename="../common/lc_mainwindow.cpp" line="2669"/>
+        <location filename="../common/lc_mainwindow.cpp" line="126"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2737"/>
         <source>Open Model</source>
         <translation>打开模型</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="126"/>
-        <location filename="../common/lc_mainwindow.cpp" line="2814"/>
-        <location filename="../common/lc_mainwindow.cpp" line="2848"/>
+        <location filename="../common/lc_mainwindow.cpp" line="127"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2891"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2901"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2909"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2926"/>
         <source>Save Model</source>
         <translation>保存模型</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="410"/>
+        <location filename="../common/lc_mainwindow.cpp" line="411"/>
         <source>Sh&amp;ading</source>
         <translation>着色</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="445"/>
+        <location filename="../common/lc_mainwindow.cpp" line="446"/>
         <source>&amp;Import</source>
         <translation>导入</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="458"/>
+        <location filename="../common/lc_mainwindow.cpp" line="459"/>
         <source>&amp;Render</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">使成为 (&amp;R)</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="562"/>
+        <location filename="../common/lc_mainwindow.cpp" line="563"/>
         <source>Sub&amp;model</source>
         <translation>子模型</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="585"/>
-        <location filename="../common/lc_mainwindow.cpp" line="589"/>
+        <location filename="../common/lc_mainwindow.cpp" line="586"/>
+        <location filename="../common/lc_mainwindow.cpp" line="588"/>
         <source>Selection Mode</source>
         <translation>选择模式</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="590"/>
+        <location filename="../common/lc_mainwindow.cpp" line="593"/>
         <source>Change selection mode</source>
         <translation>更改选择模式</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="591"/>
+        <location filename="../common/lc_mainwindow.cpp" line="594"/>
         <source>Choose which related pieces are included when selecting a piece.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">选择零件时选择包含哪些相关零件。</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="605"/>
+        <location filename="../common/lc_mainwindow.cpp" line="595"/>
+        <source>&lt;p&gt;&lt;b&gt;Selection Mode&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Choose the rule applied when you pick a piece in the model view. Single selects that piece; the other modes include pieces by type, color, type and color, or physical connection. For example, color selection lets you pick matching red pieces without selecting each one separately.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_mainwindow.cpp" line="609"/>
         <source>Choose coordinate axes and whether selected pieces rotate together.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">选择坐标轴以及所选零件是否一起旋转。</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="626"/>
+        <location filename="../common/lc_mainwindow.cpp" line="630"/>
         <source>Choose movement snapping intervals for XY and Z.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">选择 XY 和 Z 的移动捕捉间隔。</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="639"/>
+        <location filename="../common/lc_mainwindow.cpp" line="643"/>
         <source>Choose the rotation snapping interval.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">选择旋转捕捉间隔。</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="664"/>
+        <location filename="../common/lc_mainwindow.cpp" line="650"/>
+        <source>&lt;p&gt;&lt;b&gt;Standard Toolbar&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Use file controls to create, open, and save models, and Undo or Redo to navigate edit history. Before moving or rotating objects, choose the selection rule, coordinate reference, and snapping increments from the four drop-down controls. Help &gt; What&apos;s This? explains individual controls.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_mainwindow.cpp" line="668"/>
         <source>Time</source>
         <translation>时间</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="646"/>
         <source>&lt;p&gt;&lt;b&gt;Standard Toolbar&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Use file controls to create, open, and save projects, and Undo or Redo to navigate edit history. Before moving or rotating objects, choose the selection rule, coordinate reference, and snapping increments from the four drop-down controls. Help &gt; What&apos;s This? explains individual controls.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">&lt;p&gt;&lt;b&gt;标准工具栏&lt;/b&gt;&lt;/p&gt;&lt;p&gt;使用文件控件创建、打开和保存项目，并使用撤消或重做来导航编辑历史记录。在移动或旋转对象之前，请从四个下拉控件中选择选择规则、坐标参考和捕捉增量。帮助 &gt; 这是什么？解释各个控件。&lt;/p&gt;</translation>
+        <translation type="obsolete">&lt;p&gt;&lt;b&gt;标准工具栏&lt;/b&gt;&lt;/p&gt;&lt;p&gt;使用文件控件创建、打开和保存项目，并使用撤消或重做来导航编辑历史记录。在移动或旋转对象之前，请从四个下拉控件中选择选择规则、坐标参考和捕捉增量。帮助 &gt; 这是什么？解释各个控件。&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="666"/>
+        <location filename="../common/lc_mainwindow.cpp" line="670"/>
         <source>&lt;p&gt;&lt;b&gt;Time Toolbar&lt;/b&gt;&lt;/p&gt;&lt;p&gt;The arrow buttons move through building steps so you can inspect how the model is assembled. They do not change the step assigned to a piece; use the Timeline for that. Add Keys controls whether edits create animation keys at the current step, allowing properties such as position to vary between steps.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;时间工具栏&lt;/b&gt;&lt;/p&gt;&lt;p&gt;使用箭头按钮切换搭建步骤，查看模型的组装过程。这不会改变零件所属的步骤；如需更改，请使用“时间轴”。“添加关键帧”控制编辑操作是否在当前步骤创建动画关键帧，使位置等属性可随步骤变化。&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="675"/>
+        <location filename="../common/lc_mainwindow.cpp" line="679"/>
         <source>&lt;p&gt;&lt;b&gt;Tools Toolbar&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Choose a tool, then use it in the model view. Insertion tools create pieces, lights, or cameras. Editing tools select, transform, remove, or recolor objects. Navigation tools change the viewpoint without changing model geometry. Mouse assignments can be customized in Preferences.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;工具工具栏&lt;/b&gt;&lt;/p&gt;&lt;p&gt;选择一个工具，然后在模型视图中使用它。插入工具可以创建零件、灯光或相机。编辑工具选择、变换、删除对象或重新着色对象。导航工具可以在不改变模型几何形状的情况下改变视点。可以在“首选项”中自定义鼠标分配。&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="716"/>
+        <location filename="../common/lc_mainwindow.cpp" line="720"/>
         <source>Pieces</source>
         <translation>零件</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="718"/>
+        <location filename="../common/lc_mainwindow.cpp" line="722"/>
         <source>&lt;p&gt;&lt;b&gt;Pieces&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Choose a category or palette and filter its pieces. Selecting a piece prepares it for insertion; drag it into the model view to place it. Double-click a piece to open its preview. Options controls filtering, thumbnails, and list display.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;零件&lt;/b&gt;&lt;/p&gt;&lt;p&gt;选择一个类别或调色板并过滤其零件。选择一个零件，准备插入；将其拖到模型视图中进行放置。双击一个零件以打开其预览。选项控制过滤、缩略图和列表显示。&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="728"/>
+        <location filename="../common/lc_mainwindow.cpp" line="732"/>
         <source>Colors</source>
         <translation>颜色</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="730"/>
+        <location filename="../common/lc_mainwindow.cpp" line="734"/>
         <source>&lt;p&gt;&lt;b&gt;Colors&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Choose the current LDraw color from the swatches. This color is used when inserting or painting pieces. To recolor selected pieces, use the color button above the swatches. Hover over a swatch for its name and color code.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;颜色&lt;/b&gt;&lt;/p&gt;&lt;p&gt;从样本中选择当前的 LDraw 颜色。这种颜色在插入或绘画零件时使用。要对选定的零件重新着色，请使用样本上方的颜色按钮。将鼠标悬停在样本上即可查看其名称和颜色代码。&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="750"/>
+        <location filename="../common/lc_mainwindow.cpp" line="754"/>
         <source>Apply the current color to selected pieces.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">将当前颜色应用到选定的零件。</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="751"/>
+        <location filename="../common/lc_mainwindow.cpp" line="755"/>
         <source>Change Selection Color</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">更改选择颜色</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="752"/>
+        <location filename="../common/lc_mainwindow.cpp" line="756"/>
         <source>&lt;p&gt;&lt;b&gt;Change Selection Color&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Apply the current color to selected pieces. Choosing a swatch sets the current color; this button applies that color to the selection.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;更改选择颜色&lt;/b&gt;&lt;/p&gt;&lt;p&gt;将当前颜色应用于选定的零件。选择样本会设置当前颜色；此按钮将该颜色应用于所选内容。&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="758"/>
+        <location filename="../common/lc_mainwindow.cpp" line="762"/>
         <source>LDraw Colors</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">L绘制颜色</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="763"/>
+        <location filename="../common/lc_mainwindow.cpp" line="767"/>
         <source>Properties</source>
         <translation>属性</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="765"/>
+        <location filename="../common/lc_mainwindow.cpp" line="769"/>
         <source>&lt;p&gt;&lt;b&gt;Properties&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Edit properties of the focused object or selection. Available fields depend on whether you select pieces, a camera, or a light. Expand a section to see its fields. Keyframe controls mark properties at the current building step.&lt;/p&gt;&lt;p&gt;The transform fields at the bottom apply an X/Y/Z translation or rotation using the chosen transform mode. Press Enter to apply the values.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;属性&lt;/b&gt;&lt;/p&gt;&lt;p&gt;编辑焦点对象或选择的属性。可用字段取决于您选择的是零件、相机还是灯光。展开某个部分以查看其字段。关键帧控件标记当前构建步骤的属性。&lt;/p&gt;&lt;p&gt;底部的变换字段使用所选变换模式应用 X/Y/Z 平移或旋转。按 Enter 键应用这些值。&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="786"/>
+        <location filename="../common/lc_mainwindow.cpp" line="790"/>
         <source>Choose absolute or relative translation or rotation.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">选择绝对或相对平移或旋转。</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="787"/>
+        <location filename="../common/lc_mainwindow.cpp" line="791"/>
         <source>&lt;p&gt;&lt;b&gt;Apply Transform&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Choose the translation or rotation mode, enter X/Y/Z values, and press Enter to apply them. Translation values use LDraw units; rotation values use degrees.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;应用变换&lt;/b&gt;&lt;/p&gt;&lt;p&gt;选择平移或旋转模式，输入 X/Y/Z 值，然后按 Enter 键应用它们。平移值使用 LDraw 单位；旋转值使用度数。&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="791"/>
+        <location filename="../common/lc_mainwindow.cpp" line="795"/>
         <source>Transform X</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">变换X</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="792"/>
+        <location filename="../common/lc_mainwindow.cpp" line="796"/>
         <source>Enter the X translation in LDraw units or rotation in degrees.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">输入以 LDraw 为单位的 X 平移或以度为单位的旋转。</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="795"/>
+        <location filename="../common/lc_mainwindow.cpp" line="799"/>
         <source>Transform Y</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">变换 Y</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="796"/>
+        <location filename="../common/lc_mainwindow.cpp" line="800"/>
         <source>Enter the Y translation in LDraw units or rotation in degrees.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">输入 LDraw 单位的 Y 平移或以度为单位的旋转。</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="799"/>
+        <location filename="../common/lc_mainwindow.cpp" line="803"/>
         <source>Transform Z</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">变换 Z</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="800"/>
+        <location filename="../common/lc_mainwindow.cpp" line="804"/>
         <source>Enter the Z translation in LDraw units or rotation in degrees.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">输入以 LDraw 单位表示的 Z 平移或以度数表示的旋转。</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="812"/>
+        <location filename="../common/lc_mainwindow.cpp" line="816"/>
         <source>Timeline</source>
         <translation>时间线</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="814"/>
+        <location filename="../common/lc_mainwindow.cpp" line="818"/>
         <source>&lt;p&gt;&lt;b&gt;Timeline&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Select a step to make it current, or select piece rows to select those pieces in the model. Drag pieces between steps or reorder them within a step. Right-click for step insertion, removal, movement, and visibility commands.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;时间轴&lt;/b&gt;&lt;/p&gt;&lt;p&gt;选择一个步骤以使其成为当前步骤，或选择零件行以选择模型中的这些零件。在步骤之间拖动零件或在步骤内对它们重新排序。右键单击可执行步骤插入、删除、移动和可见性命令。&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="860"/>
-        <location filename="../common/lc_mainwindow.cpp" line="861"/>
+        <location filename="../common/lc_mainwindow.cpp" line="864"/>
+        <location filename="../common/lc_mainwindow.cpp" line="865"/>
         <source>Preview</source>
         <translation>预览</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="863"/>
+        <location filename="../common/lc_mainwindow.cpp" line="867"/>
         <source>&lt;p&gt;&lt;b&gt;Preview&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Inspect a piece without placing it in the model. Double-click a piece in the Pieces dock to preview it. Lock Preview keeps the current preview when the source selection changes; unlock it to allow updates.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;预览&lt;/b&gt;&lt;/p&gt;&lt;p&gt;检查零件而不将其放入模型中。双击零件停靠区中的零件进行预览。当源选择发生变化时，锁定预览保持当前预览；解锁它以允许更新。&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="1006"/>
+        <location filename="../common/lc_mainwindow.cpp" line="1010"/>
         <source>Asset loading failed</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">资源加载失败</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="1107"/>
+        <location filename="../common/lc_mainwindow.cpp" line="1114"/>
         <source>Could not load piece.</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">无法加载零件。</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="1129"/>
+        <location filename="../common/lc_mainwindow.cpp" line="1136"/>
         <source>Could not generate geometry.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">无法生成几何图形。</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="1143"/>
+        <location filename="../common/lc_mainwindow.cpp" line="1150"/>
         <source>Regenerating synthesized piece geometry.</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">正在重新生成合成零件几何体。</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="1145"/>
+        <location filename="../common/lc_mainwindow.cpp" line="1152"/>
         <source>Loading model pieces (%1 / %2).</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">正在加载模型零件（%1 / %2）。</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="1152"/>
+        <location filename="../common/lc_mainwindow.cpp" line="1159"/>
         <source>The model could not be fully loaded. Some pieces may be missing.
 
 %1</source>
@@ -10133,123 +10556,134 @@ Please visit https://www.leocad.org for information on how to download and insta
 %1</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="1268"/>
+        <location filename="../common/lc_mainwindow.cpp" line="1275"/>
         <source>Close Other Tabs</source>
         <translation>关闭其他标签页</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="1361"/>
+        <location filename="../common/lc_mainwindow.cpp" line="1368"/>
         <source>The file &apos;%1&apos; has been modified by another application. Do you want to reload it?</source>
         <oldsource>The file &apos;%1&apos; has been modified by another application, do you want to reload it?</oldsource>
         <translation type="unfinished">文件 &apos;%1&apos; 已被其他应用程序修改，是否重新加载？</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="1367"/>
+        <location filename="../common/lc_mainwindow.cpp" line="1374"/>
         <source>File Changed</source>
         <translation>文件已更改</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="1549"/>
+        <location filename="../common/lc_mainwindow.cpp" line="1405"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2772"/>
+        <source>Load Model</source>
+        <translation type="unfinished">加载模型</translation>
+    </message>
+    <message>
+        <location filename="../common/lc_mainwindow.cpp" line="1560"/>
         <source>Export HTML</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">导出 HTML</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="1557"/>
+        <location filename="../common/lc_mainwindow.cpp" line="1568"/>
         <source>POV-Ray Export</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">POV-Ray 导出</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="1618"/>
+        <location filename="../common/lc_mainwindow.cpp" line="1629"/>
         <source>Save Image</source>
         <translatorcomment>Draft reused from an existing translation of this source text; requires review in this context.</translatorcomment>
         <translation type="unfinished">保存图像</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="1630"/>
+        <location filename="../common/lc_mainwindow.cpp" line="1641"/>
         <source>Nothing to select.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">没什么可选择的。</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="1630"/>
+        <location filename="../common/lc_mainwindow.cpp" line="1641"/>
         <source>Select Objects</source>
         <translatorcomment>Draft reused from an existing translation of this source text; requires review in this context.</translatorcomment>
         <translation type="unfinished">选择物体</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="2345"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2116"/>
+        <source>Please enter a valid value for &apos;%1&apos;.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_mainwindow.cpp" line="2385"/>
         <source>%1 (ID: %2)</source>
         <translation>%1 (ID: %2)</translation>
     </message>
     <message numerus="yes">
-        <location filename="../common/lc_mainwindow.cpp" line="2351"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2391"/>
         <source>%n objects selected</source>
         <translation>
             <numerusform>已选择 %n 个物体</numerusform>
         </translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="2355"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2395"/>
         <source> - %1 (ID: %2)</source>
         <translation> - %1 (ID: %2)</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="2359"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2399"/>
         <source> in group &apos;%1&apos;</source>
         <translation> 在组 &apos;%1&apos; 中</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="2397"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2457"/>
         <source>Step %1</source>
         <translation>步骤 %1</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="2966"/>
+        <location filename="../common/lc_mainwindow.cpp" line="3044"/>
         <source>Export 3DS</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">导出 3DS</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="2970"/>
+        <location filename="../common/lc_mainwindow.cpp" line="3048"/>
         <source>Export COLLADA</source>
         <translatorcomment>Draft reused from an existing translation of this source text; requires review in this context.</translatorcomment>
         <translation type="unfinished">导出 COLLADA</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="2978"/>
+        <location filename="../common/lc_mainwindow.cpp" line="3056"/>
         <source>Export BrickLink</source>
         <translatorcomment>Draft reused from an existing translation of this source text; requires review in this context.</translatorcomment>
         <translation type="unfinished">导出 BrickLink</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="2982"/>
+        <location filename="../common/lc_mainwindow.cpp" line="3060"/>
         <source>Export CSV</source>
         <translatorcomment>Draft reused from an existing translation of this source text; requires review in this context.</translatorcomment>
         <translation type="unfinished">导出 CSV</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="2990"/>
+        <location filename="../common/lc_mainwindow.cpp" line="3068"/>
         <source>Export Wavefront</source>
         <translatorcomment>Draft reused from an existing translation of this source text; requires review in this context.</translatorcomment>
         <translation type="unfinished">导出 Wavefront</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="3040"/>
+        <location filename="../common/lc_mainwindow.cpp" line="3118"/>
         <source>Cannot Cut Model</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">无法切割模型</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="3045"/>
+        <location filename="../common/lc_mainwindow.cpp" line="3123"/>
         <source>Cannot Copy Model</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">无法复制模型</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="3050"/>
-        <location filename="../common/lc_mainwindow.cpp" line="3055"/>
+        <location filename="../common/lc_mainwindow.cpp" line="3128"/>
+        <location filename="../common/lc_mainwindow.cpp" line="3133"/>
         <source>Cannot Paste Model</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">无法粘贴模型</translation>
@@ -10259,28 +10693,29 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="vanished"> M: %1 %2 R: %3 </translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="2456"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2516"/>
         <source>&amp;Undo %1</source>
         <translation>撤销 %1</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="2461"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2521"/>
         <source>&amp;Undo</source>
         <translation>撤销</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="2467"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2527"/>
         <source>&amp;Redo %1</source>
         <translation>重做 %1</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="2472"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2532"/>
         <source>&amp;Redo</source>
         <translation>重做</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="2716"/>
-        <location filename="../common/lc_mainwindow.cpp" line="2751"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2787"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2804"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2827"/>
         <source>Merge Model</source>
         <translation>合并模型</translation>
     </message>
@@ -10293,12 +10728,12 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="vanished">已合并 %1 个子模型。</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="2761"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2837"/>
         <source>Import</source>
         <translation>导入</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="2761"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2837"/>
         <source>LEGO Digital Designer Files (*.lxf);;All Files (*.*)</source>
         <translation>LEGO Digital Designer 文件 (*.lxf);;所有文件 (*.*)</translation>
     </message>
@@ -10311,14 +10746,14 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="vanished">加载错误 &apos;%1&apos;.</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="2812"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2888"/>
         <source>Supported Files (*.mpd);;All Files (*.*)</source>
         <translation>支持的文件 (*.mpd);;所有文件 (*.*)</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="2726"/>
-        <location filename="../common/lc_mainwindow.cpp" line="2776"/>
-        <location filename="../common/lc_mainwindow.cpp" line="2877"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2737"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2787"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2888"/>
         <source>Supported Files (*.ldr *.dat *.mpd);;All Files (*.*)</source>
         <translation>支持的文件 (*.ldr *.dat *.mpd);;所有文件 (*.*)</translation>
     </message>
@@ -10327,41 +10762,39 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="vanished">错误</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="2433"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2493"/>
         <source>Rel</source>
         <translation>相对</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="2433"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2493"/>
         <source>Abs</source>
         <translation>绝对</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="2434"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2494"/>
         <source> M: %1 %2 R: %3 %4 </source>
         <translation> 移动: %1 %2 旋转: %3 %4 </translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="2747"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2823"/>
         <source>Cannot Merge Model</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">无法合并模型</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="2824"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2901"/>
         <source>Saving files in LCD format is no longer supported. Please use the LDR or MPD formats instead.</source>
         <oldsource>Saving files in LCD format is no longer supported, please use the LDR or MPD formats instead.</oldsource>
         <translation type="unfinished">不再支持保存为 LCD 格式，请改用 LDR 或 MPD 格式。</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="2824"/>
-        <location filename="../common/lc_mainwindow.cpp" line="2832"/>
         <source>Save Project</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">保存项目</translation>
+        <translation type="obsolete">保存项目</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="2848"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2926"/>
         <source>Save changes to &apos;%1&apos;?</source>
         <translation>保存对 &apos;%1&apos; 的更改？</translation>
     </message>
@@ -10422,9 +10855,9 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation>8S</translation>
     </message>
     <message>
+        <location filename="../common/lc_mainwindow.cpp" line="2030"/>
         <location filename="../common/lc_mainwindow.h" line="115"/>
         <location filename="../common/lc_mainwindow.h" line="121"/>
-        <location filename="../common/lc_mainwindow.h" line="126"/>
         <source>None</source>
         <translation>无</translation>
     </message>
@@ -10449,7 +10882,7 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation>8B</translation>
     </message>
     <message numerus="yes">
-        <location filename="../common/lc_mainwindow.cpp" line="2751"/>
+        <location filename="../common/lc_mainwindow.cpp" line="2827"/>
         <source>Merged %n submodels.</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">
@@ -10505,10 +10938,20 @@ Please visit https://www.leocad.org for information on how to download and insta
 <context>
     <name>lcMeshLoader</name>
     <message>
-        <location filename="../common/lc_meshloader.cpp" line="1680"/>
+        <location filename="../common/lc_meshloader.cpp" line="1524"/>
+        <source>Texture &apos;%1&apos; is unavailable and has no fallback geometry.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_meshloader.cpp" line="1728"/>
+        <source>Circular include &apos;%1&apos;.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_meshloader.cpp" line="1836"/>
         <source>Could not load included file &apos;%1&apos;.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">无法加载包含的文件 '%1'。</translation>
+        <translation type="unfinished">无法加载包含的文件 &apos;%1&apos;。</translation>
     </message>
 </context>
 <context>
@@ -10829,24 +11272,24 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation>覆盖模板</translation>
     </message>
     <message>
-        <location filename="../common/lc_minifigdialog.cpp" line="319"/>
+        <location filename="../common/lc_minifigdialog.cpp" line="320"/>
         <source>Are you sure you want to delete the template &apos;%1&apos;?</source>
         <translation>确定要删除模板 &apos;%1&apos; 吗？</translation>
     </message>
     <message>
-        <location filename="../common/lc_minifigdialog.cpp" line="321"/>
+        <location filename="../common/lc_minifigdialog.cpp" line="322"/>
         <source>Delete Template</source>
         <translation>删除模板</translation>
     </message>
     <message>
-        <location filename="../common/lc_minifigdialog.cpp" line="334"/>
-        <location filename="../common/lc_minifigdialog.cpp" line="343"/>
+        <location filename="../common/lc_minifigdialog.cpp" line="335"/>
+        <location filename="../common/lc_minifigdialog.cpp" line="344"/>
         <source>Import Templates</source>
         <translation>导入模板</translation>
     </message>
     <message>
-        <location filename="../common/lc_minifigdialog.cpp" line="334"/>
-        <location filename="../common/lc_minifigdialog.cpp" line="355"/>
+        <location filename="../common/lc_minifigdialog.cpp" line="335"/>
+        <location filename="../common/lc_minifigdialog.cpp" line="356"/>
         <source>Minifig Template Files (*.minifig);;All Files (*.*)</source>
         <translation>人仔模板文件 (*.minifig);;所有文件 (*.*)</translation>
     </message>
@@ -10855,19 +11298,19 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="vanished">错误</translation>
     </message>
     <message>
-        <location filename="../common/lc_minifigdialog.cpp" line="343"/>
+        <location filename="../common/lc_minifigdialog.cpp" line="344"/>
         <source>Error reading file &apos;%1&apos;:
 %2</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">读取文件 '%1' 时出错：
+        <translation type="unfinished">读取文件 &apos;%1&apos; 时出错：
 %2</translation>
     </message>
     <message>
-        <location filename="../common/lc_minifigdialog.cpp" line="364"/>
+        <location filename="../common/lc_minifigdialog.cpp" line="365"/>
         <source>Error writing to file &apos;%1&apos;:
 %2</source>
         <translatorcomment>Draft reused from an existing translation of this source text; requires review in this context.</translatorcomment>
-        <translation type="unfinished">写入文件 '%1' 时出错:
+        <translation type="unfinished">写入文件 &apos;%1&apos; 时出错:
 %2</translation>
     </message>
     <message>
@@ -10875,8 +11318,8 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="vanished">读取文件 &apos;%1&apos; 时出错:%2</translation>
     </message>
     <message>
-        <location filename="../common/lc_minifigdialog.cpp" line="355"/>
-        <location filename="../common/lc_minifigdialog.cpp" line="364"/>
+        <location filename="../common/lc_minifigdialog.cpp" line="356"/>
+        <location filename="../common/lc_minifigdialog.cpp" line="365"/>
         <source>Export Templates</source>
         <translation>导出模板</translation>
     </message>
@@ -10888,8 +11331,8 @@ Please visit https://www.leocad.org for information on how to download and insta
     <message>
         <location filename="../common/lc_minifigdialog.cpp" line="147"/>
         <location filename="../common/lc_minifigdialog.cpp" line="247"/>
-        <location filename="../common/lc_minifigdialog.cpp" line="399"/>
-        <location filename="../common/lc_minifigdialog.cpp" line="430"/>
+        <location filename="../common/lc_minifigdialog.cpp" line="400"/>
+        <location filename="../common/lc_minifigdialog.cpp" line="431"/>
         <source>None</source>
         <translatorcomment>Draft reused from an existing translation of this source text; requires review in this context.</translatorcomment>
         <translation type="unfinished">无</translation>
@@ -10906,8 +11349,10 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="vanished">LeoCAD</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="1741"/>
-        <location filename="../common/lc_model.cpp" line="1759"/>
+        <location filename="../common/lc_model.cpp" line="1499"/>
+        <location filename="../common/lc_model.cpp" line="1818"/>
+        <location filename="../common/lc_model.cpp" line="1827"/>
+        <location filename="../common/lc_model.cpp" line="1835"/>
         <source>Error creating images.</source>
         <translation>创建图像时出错。</translation>
     </message>
@@ -10920,16 +11365,16 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="vanished">正在移除步骤</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="1545"/>
-        <location filename="../common/lc_model.cpp" line="2747"/>
-        <location filename="../common/lc_model.cpp" line="2784"/>
-        <location filename="../common/lc_model.cpp" line="6162"/>
+        <location filename="../common/lc_model.cpp" line="1300"/>
+        <location filename="../common/lc_model.cpp" line="2509"/>
+        <location filename="../common/lc_model.cpp" line="2546"/>
+        <location filename="../common/lc_model.cpp" line="6161"/>
         <source>No pieces selected.</source>
         <translation>未选择任何零件。</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="1318"/>
-        <location filename="../common/lc_model.cpp" line="2751"/>
+        <location filename="../common/lc_model.cpp" line="1069"/>
+        <location filename="../common/lc_model.cpp" line="2513"/>
         <source>Group #</source>
         <translation>组 #</translation>
     </message>
@@ -10970,369 +11415,390 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="vanished">新建相机</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="4068"/>
-        <location filename="../common/lc_model.cpp" line="4563"/>
-        <location filename="../common/lc_model.cpp" line="5592"/>
-        <location filename="../common/lc_model.cpp" line="6070"/>
+        <location filename="../common/lc_model.cpp" line="3857"/>
+        <location filename="../common/lc_model.cpp" line="4355"/>
+        <location filename="../common/lc_model.cpp" line="5541"/>
+        <location filename="../common/lc_model.cpp" line="6076"/>
         <source>Move</source>
         <translation>移动</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="3371"/>
-        <location filename="../common/lc_model.cpp" line="4263"/>
-        <location filename="../common/lc_model.cpp" line="4569"/>
-        <location filename="../common/lc_model.cpp" line="5597"/>
+        <location filename="../common/lc_model.cpp" line="3142"/>
+        <location filename="../common/lc_model.cpp" line="4054"/>
+        <location filename="../common/lc_model.cpp" line="4361"/>
+        <location filename="../common/lc_model.cpp" line="5546"/>
         <source>Rotate</source>
         <translation>旋转</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="271"/>
+        <location filename="../common/lc_model.cpp" line="270"/>
         <source>Model &apos;%1&apos; was deleted.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">型号 '%1' 已删除。</translation>
+        <translation type="unfinished">型号 &apos;%1&apos; 已删除。</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="539"/>
+        <location filename="../common/lc_model.cpp" line="538"/>
         <source>Could not load all required pieces.</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">无法加载所有必需的零件。</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="550"/>
+        <location filename="../common/lc_model.cpp" line="549"/>
         <source>Could not generate geometry for piece &apos;%1&apos;.</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
-        <translation type="unfinished">无法为零件 '%1' 生成几何体。</translation>
+        <translation type="unfinished">无法为零件 &apos;%1&apos; 生成几何体。</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="1031"/>
+        <location filename="../common/lc_model.cpp" line="1027"/>
         <source>Model &apos;%1&apos;: reference to &apos;%2&apos; was ignored because it would create a circular reference.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">模型 '%1'：对 '%2' 的引用被忽略，因为它会创建循环引用。</translation>
+        <translation type="unfinished">模型 &apos;%1&apos;：对 &apos;%2&apos; 的引用被忽略，因为它会创建循环引用。</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="1452"/>
+        <location filename="../common/lc_model.cpp" line="1203"/>
         <source>Cut</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">切</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="1534"/>
+        <location filename="../common/lc_model.cpp" line="1254"/>
+        <source>Pasting these pieces would create a circular model reference.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_model.cpp" line="1289"/>
         <source>Paste</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">粘贴</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="1545"/>
+        <location filename="../common/lc_model.cpp" line="1300"/>
         <source>Duplicate Pieces</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">重复的作品</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="1611"/>
+        <location filename="../common/lc_model.cpp" line="1366"/>
         <source>Duplicate</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">复制</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="1692"/>
+        <location filename="../common/lc_model.cpp" line="1499"/>
         <source>Create Step Image</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">创建步骤图像</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="1814"/>
-        <location filename="../common/lc_model.cpp" line="1968"/>
-        <location filename="../common/lc_model.cpp" line="1977"/>
-        <location filename="../common/lc_model.cpp" line="2030"/>
+        <location filename="../common/lc_model.cpp" line="1554"/>
+        <location filename="../common/lc_model.cpp" line="1733"/>
+        <location filename="../common/lc_model.cpp" line="1742"/>
+        <location filename="../common/lc_model.cpp" line="1795"/>
         <source>Could not allocate the pieces list image.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">无法分配片段列表图像。</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="1839"/>
+        <location filename="../common/lc_model.cpp" line="1578"/>
         <source>Could not create the pieces list framebuffer.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">无法创建片段列表帧缓冲区。</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="1917"/>
+        <location filename="../common/lc_model.cpp" line="1682"/>
         <source>Could not read the pieces list image.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">无法读取作品列表图像。</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="2677"/>
+        <location filename="../common/lc_model.cpp" line="2439"/>
         <source>Insert Step</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">插入步骤</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="2697"/>
+        <location filename="../common/lc_model.cpp" line="2459"/>
         <source>Remove Step</source>
         <translatorcomment>Draft reused from an existing translation of this source text; requires review in this context.</translatorcomment>
         <translation type="unfinished">移除步骤</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="2747"/>
+        <location filename="../common/lc_model.cpp" line="2509"/>
         <source>Group Selection</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">团体选择</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="2775"/>
-        <location filename="../common/lc_model.cpp" line="2878"/>
+        <location filename="../common/lc_model.cpp" line="2537"/>
+        <location filename="../common/lc_model.cpp" line="2640"/>
         <source>Group</source>
         <translatorcomment>Draft reused from an existing translation of this source text; requires review in this context.</translatorcomment>
         <translation type="unfinished">组</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="2784"/>
-        <location filename="../common/lc_model.cpp" line="2818"/>
+        <location filename="../common/lc_model.cpp" line="2546"/>
+        <location filename="../common/lc_model.cpp" line="2580"/>
         <source>Ungroup Selection</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">取消组合选择</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="2818"/>
+        <location filename="../common/lc_model.cpp" line="2580"/>
         <source>No groups selected.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">未选择组。</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="2841"/>
-        <location filename="../common/lc_model.cpp" line="2912"/>
+        <location filename="../common/lc_model.cpp" line="2603"/>
+        <location filename="../common/lc_model.cpp" line="2674"/>
         <source>Ungroup</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">取消分组</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="2965"/>
+        <location filename="../common/lc_model.cpp" line="2727"/>
         <source>Edit Groups</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">编辑组</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="3223"/>
-        <location filename="../common/lc_model.cpp" line="5672"/>
+        <location filename="../common/lc_model.cpp" line="2992"/>
+        <location filename="../common/lc_model.cpp" line="5647"/>
         <source>Add Piece</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">添加零件</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="3278"/>
-        <location filename="../common/lc_model.cpp" line="3305"/>
-        <location filename="../common/lc_model.cpp" line="5059"/>
-        <location filename="../common/lc_model.cpp" line="5066"/>
-        <location filename="../common/lc_model.cpp" line="5085"/>
-        <location filename="../common/lc_model.cpp" line="5092"/>
-        <location filename="../common/lc_model.cpp" line="5099"/>
-        <location filename="../common/lc_model.cpp" line="5106"/>
-        <location filename="../common/lc_model.cpp" line="5113"/>
-        <location filename="../common/lc_model.cpp" line="5464"/>
+        <location filename="../common/lc_model.cpp" line="3047"/>
+        <location filename="../common/lc_model.cpp" line="3074"/>
+        <location filename="../common/lc_model.cpp" line="4858"/>
+        <location filename="../common/lc_model.cpp" line="4865"/>
+        <location filename="../common/lc_model.cpp" line="4884"/>
+        <location filename="../common/lc_model.cpp" line="4891"/>
+        <location filename="../common/lc_model.cpp" line="4898"/>
+        <location filename="../common/lc_model.cpp" line="5026"/>
+        <location filename="../common/lc_model.cpp" line="5033"/>
+        <location filename="../common/lc_model.cpp" line="5390"/>
         <source>Selection</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">选择</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="3474"/>
-        <location filename="../common/lc_model.cpp" line="5927"/>
+        <location filename="../common/lc_model.cpp" line="3249"/>
+        <location filename="../common/lc_model.cpp" line="5934"/>
         <source>Delete</source>
         <translatorcomment>Draft reused from an existing translation of this source text; requires review in this context.</translatorcomment>
         <translation type="unfinished">删除</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="3491"/>
+        <location filename="../common/lc_model.cpp" line="3266"/>
         <source>Reset Pivot Point</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">重置枢轴点</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="3512"/>
-        <source>Remove Key Frames</source>
-        <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">删除关键帧</translation>
+        <location filename="../common/lc_model.cpp" line="3287"/>
+        <source>Remove Keyframes</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="3539"/>
+        <location filename="../common/lc_model.cpp" line="4123"/>
+        <source>Add Keyframe</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_model.cpp" line="4123"/>
+        <source>Remove Keyframe</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_model.cpp" line="5685"/>
+        <source>Add Spotlight</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove Key Frames</source>
+        <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
+        <translation type="obsolete">删除关键帧</translation>
+    </message>
+    <message>
+        <location filename="../common/lc_model.cpp" line="3314"/>
         <source>Add Control Point</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">添加控制点</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="3564"/>
+        <location filename="../common/lc_model.cpp" line="3339"/>
         <source>Remove Control Point</source>
         <translatorcomment>Draft reused from an existing translation of this source text; requires review in this context.</translatorcomment>
         <translation type="unfinished">移除控制点</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="3612"/>
+        <location filename="../common/lc_model.cpp" line="3387"/>
         <source>Show Earlier</source>
         <translatorcomment>Draft reused from an existing translation of this source text; requires review in this context.</translatorcomment>
         <translation type="unfinished">更早步骤显示</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="3662"/>
+        <location filename="../common/lc_model.cpp" line="3437"/>
         <source>Show Later</source>
         <translatorcomment>Draft reused from an existing translation of this source text; requires review in this context.</translatorcomment>
         <translation type="unfinished">更晚步骤显示</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="3701"/>
+        <location filename="../common/lc_model.cpp" line="3476"/>
         <source>Show Pieces</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">展示作品</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="3738"/>
+        <location filename="../common/lc_model.cpp" line="3513"/>
         <source>Change Step</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">改变步骤</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="3851"/>
+        <location filename="../common/lc_model.cpp" line="3639"/>
         <source>Move to Model</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">移至模型</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="3905"/>
+        <location filename="../common/lc_model.cpp" line="3693"/>
         <source>Inline Selected Models</source>
         <translatorcomment>Draft reused from an existing translation of this source text; requires review in this context.</translatorcomment>
         <translation type="unfinished">展开选定子模型</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="3916"/>
+        <location filename="../common/lc_model.cpp" line="3704"/>
         <source>Inline Model</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">展开子模型</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="4332"/>
         <source>Add Key Frame</source>
         <oldsource>Add KeyFrame</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">添加关键帧</translation>
+        <translation type="obsolete">添加关键帧</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="4332"/>
         <source>Remove Key Frame</source>
         <oldsource>Remove KeyFrame</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">删除关键帧</translation>
+        <translation type="obsolete">删除关键帧</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="4361"/>
-        <location filename="../common/lc_model.cpp" line="5948"/>
+        <location filename="../common/lc_model.cpp" line="4152"/>
+        <location filename="../common/lc_model.cpp" line="5955"/>
         <source>Paint</source>
         <translatorcomment>Draft reused from an existing translation of this source text; requires review in this context.</translatorcomment>
         <translation type="unfinished">上色</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="4409"/>
+        <location filename="../common/lc_model.cpp" line="4200"/>
         <source>Set Show Step</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">设置显示步骤</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="4440"/>
+        <location filename="../common/lc_model.cpp" line="4231"/>
         <source>Set Hide Step</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">设置隐藏步骤</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="4463"/>
+        <location filename="../common/lc_model.cpp" line="4254"/>
         <source>Change Projection</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">改变预测</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="5242"/>
-        <location filename="../common/lc_model.cpp" line="5273"/>
+        <location filename="../common/lc_model.cpp" line="5166"/>
+        <location filename="../common/lc_model.cpp" line="5197"/>
         <source>Hide Pieces</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">隐藏棋子</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="5304"/>
-        <location filename="../common/lc_model.cpp" line="5335"/>
+        <location filename="../common/lc_model.cpp" line="5228"/>
+        <location filename="../common/lc_model.cpp" line="5259"/>
         <source>Unhide Pieces</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">取消隐藏碎片</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="5609"/>
-        <location filename="../common/lc_model.cpp" line="6015"/>
-        <location filename="../common/lc_model.cpp" line="6131"/>
+        <location filename="../common/lc_model.cpp" line="5558"/>
+        <location filename="../common/lc_model.cpp" line="6021"/>
+        <location filename="../common/lc_model.cpp" line="6130"/>
         <source>Zoom</source>
         <translation>缩放</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="5617"/>
+        <location filename="../common/lc_model.cpp" line="5568"/>
         <source>Pan</source>
         <translation>平移视图</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="5625"/>
+        <location filename="../common/lc_model.cpp" line="5576"/>
         <source>Orbit</source>
         <translation>轨道旋转</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="5633"/>
+        <location filename="../common/lc_model.cpp" line="5584"/>
         <source>Roll</source>
         <translation>侧滚</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="5696"/>
+        <location filename="../common/lc_model.cpp" line="5671"/>
         <source>Add Camera</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">添加相机</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="5706"/>
+        <location filename="../common/lc_model.cpp" line="5681"/>
         <source>Add Point Light</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">添加点光源</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="5710"/>
         <source>Add Spot Light</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">添加聚光灯</translation>
+        <translation type="obsolete">添加聚光灯</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="5714"/>
+        <location filename="../common/lc_model.cpp" line="5689"/>
         <source>Add Directional Light</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">添加定向光</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="5718"/>
+        <location filename="../common/lc_model.cpp" line="5693"/>
         <source>Add Area Light</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">添加区域光</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="6109"/>
+        <location filename="../common/lc_model.cpp" line="6108"/>
         <source>Zoom Extents</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">缩放范围</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="6153"/>
+        <location filename="../common/lc_model.cpp" line="6152"/>
         <source>Change Model Properties</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">更改模型属性</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="6162"/>
-        <location filename="../common/lc_model.cpp" line="6173"/>
-        <location filename="../common/lc_model.cpp" line="6232"/>
+        <location filename="../common/lc_model.cpp" line="6161"/>
+        <location filename="../common/lc_model.cpp" line="6172"/>
+        <location filename="../common/lc_model.cpp" line="6231"/>
         <source>Piece Array</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">片阵列</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="6275"/>
+        <location filename="../common/lc_model.cpp" line="6274"/>
         <source>Add Minifig</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">添加小人仔</translation>
@@ -11362,7 +11828,7 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="vanished">错误</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="2093"/>
+        <location filename="../common/lc_model.cpp" line="1844"/>
         <source>Error writing to file &apos;%1&apos;:
 %2</source>
         <translation>写入文件 &apos;%1&apos; 时出错:
@@ -11389,7 +11855,7 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="vanished">新建模型</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="3905"/>
+        <location filename="../common/lc_model.cpp" line="3693"/>
         <source>No models selected.</source>
         <translation>未选择任何模型。</translation>
     </message>
@@ -11438,7 +11904,7 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="vanished">正在替换零件</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="6050"/>
+        <location filename="../common/lc_model.cpp" line="6056"/>
         <source>Look At</source>
         <translation>居中选定物体</translation>
     </message>
@@ -11451,7 +11917,7 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="vanished">没有可选择的物体。</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="6173"/>
+        <location filename="../common/lc_model.cpp" line="6172"/>
         <source>Array only has 1 element or less. No pieces added.</source>
         <oldsource>Array only has 1 element or less, no pieces added.</oldsource>
         <translation type="unfinished">阵列只有 1 个或更少元素，未添加任何零件。</translation>
@@ -11461,7 +11927,7 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="vanished">阵列</translation>
     </message>
     <message>
-        <location filename="../common/lc_model.cpp" line="6249"/>
+        <location filename="../common/lc_model.cpp" line="6248"/>
         <source>Minifig #</source>
         <translation>人仔 #</translation>
     </message>
@@ -11470,7 +11936,7 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="vanished">人仔</translation>
     </message>
     <message numerus="yes">
-        <location filename="../common/lc_model.cpp" line="5458"/>
+        <location filename="../common/lc_model.cpp" line="5384"/>
         <source>Replace Pieces</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">
@@ -11481,10 +11947,9 @@ Please visit https://www.leocad.org for information on how to download and insta
 <context>
     <name>lcModelListDialog</name>
     <message>
-        <location filename="../common/lc_modellistdialog.ui" line="6"/>
         <source>&lt;p&gt;&lt;b&gt;Submodels&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Manage the models stored in this project. Create, rename, duplicate, delete, or reorder them, then choose OK to apply the changes. Cancel discards the list changes; files already exported remain on disk.&lt;/p&gt;&lt;p&gt;Drag list entries to change their order. Use Set Active to switch to the current list item when applying changes.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">&lt;p&gt;&lt;b&gt;子模型&lt;/b&gt;&lt;/p&gt;&lt;p&gt;管理存储在该项目中的模型。创建、重命名、复制、删除或重新排序它们，然后选择“确定”应用更改。取消放弃列表更改；已导出的文件保留在磁盘上。&lt;/p&gt;&lt;p&gt;拖动列表条目以更改其顺序。应用更改时，使用“设置活动”切换到当前列表项。&lt;/p&gt;</translation>
+        <translation type="obsolete">&lt;p&gt;&lt;b&gt;子模型&lt;/b&gt;&lt;/p&gt;&lt;p&gt;管理存储在该项目中的模型。创建、重命名、复制、删除或重新排序它们，然后选择“确定”应用更改。取消放弃列表更改；已导出的文件保留在磁盘上。&lt;/p&gt;&lt;p&gt;拖动列表条目以更改其顺序。应用更改时，使用“设置活动”切换到当前列表项。&lt;/p&gt;</translation>
     </message>
     <message>
         <location filename="../common/lc_modellistdialog.ui" line="17"/>
@@ -11499,16 +11964,14 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="unfinished">选择要管理的模型，或拖动它们以更改其顺序。</translation>
     </message>
     <message>
-        <location filename="../common/lc_modellistdialog.ui" line="31"/>
         <source>&lt;p&gt;&lt;b&gt;Model List&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Select one or more entries for actions such as Rename, Duplicate, Export, or Delete. Drag entries to reorder them. Double-click an entry to apply the list changes and make that model active.&lt;/p&gt;&lt;p&gt;Names must be unique within the project; capitalization alone does not make a name unique.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">&lt;p&gt;&lt;b&gt;模型列表&lt;/b&gt;&lt;/p&gt;&lt;p&gt;选择一个或多个条目以执行重命名、复制、导出或删除等操作。拖动条目以重新排序。双击条目以应用列表更改并使该模型处于活动状态。&lt;/p&gt;&lt;p&gt;名称在项目中必须是唯一的；仅大写并不能使名称独一无二。&lt;/p&gt;</translation>
+        <translation type="obsolete">&lt;p&gt;&lt;b&gt;模型列表&lt;/b&gt;&lt;/p&gt;&lt;p&gt;选择一个或多个条目以执行重命名、复制、导出或删除等操作。拖动条目以重新排序。双击条目以应用列表更改并使该模型处于活动状态。&lt;/p&gt;&lt;p&gt;名称在项目中必须是唯一的；仅大写并不能使名称独一无二。&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../common/lc_modellistdialog.ui" line="43"/>
         <source>Add a new empty submodel to the project.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">将新的空子模型添加到项目中。</translation>
+        <translation type="obsolete">将新的空子模型添加到项目中。</translation>
     </message>
     <message>
         <location filename="../common/lc_modellistdialog.ui" line="46"/>
@@ -11516,16 +11979,39 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation>新建...</translation>
     </message>
     <message>
-        <location filename="../common/lc_modellistdialog.ui" line="53"/>
         <source>Remove the selected models from the project.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">从项目中删除选定的模型。</translation>
+        <translation type="obsolete">从项目中删除选定的模型。</translation>
+    </message>
+    <message>
+        <source>&lt;p&gt;&lt;b&gt;Delete Submodels&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Remove the selected entries after confirmation. At least one model must remain. The project is changed when you accept this dialog.&lt;/p&gt;</source>
+        <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
+        <translation type="obsolete">&lt;p&gt;&lt;b&gt;删除子模型&lt;/b&gt;&lt;/p&gt;&lt;p&gt;确认后删除所选条目。必须至少保留一种模型。当您接受此对话框时，项目将发生更改。&lt;/p&gt;</translation>
+    </message>
+    <message>
+        <location filename="../common/lc_modellistdialog.ui" line="6"/>
+        <source>&lt;p&gt;&lt;b&gt;Submodels&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Manage the model and its submodels. Create, rename, duplicate, delete, or reorder entries, then choose OK to apply the changes. Cancel discards the list changes; files already exported remain on disk.&lt;/p&gt;&lt;p&gt;Drag list entries to change their order. Use Set Active to switch to the current list item when applying changes.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_modellistdialog.ui" line="31"/>
+        <source>&lt;p&gt;&lt;b&gt;Model List&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Select one or more entries for actions such as Rename, Duplicate, Export, or Delete. Drag entries to reorder them. Double-click an entry to apply the list changes and make that entry active.&lt;/p&gt;&lt;p&gt;Model and submodel names must be unique; capitalization alone does not make a name unique.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_modellistdialog.ui" line="43"/>
+        <source>Add a new empty submodel.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_modellistdialog.ui" line="53"/>
+        <source>Remove the selected entries.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../common/lc_modellistdialog.ui" line="56"/>
-        <source>&lt;p&gt;&lt;b&gt;Delete Submodels&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Remove the selected entries after confirmation. At least one model must remain. The project is changed when you accept this dialog.&lt;/p&gt;</source>
-        <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">&lt;p&gt;&lt;b&gt;删除子模型&lt;/b&gt;&lt;/p&gt;&lt;p&gt;确认后删除所选条目。必须至少保留一种模型。当您接受此对话框时，项目将发生更改。&lt;/p&gt;</translation>
+        <source>&lt;p&gt;&lt;b&gt;Delete Submodels&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Remove the selected entries after confirmation. At least one entry must remain. Changes take effect when you accept this dialog.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../common/lc_modellistdialog.ui" line="59"/>
@@ -11579,9 +12065,13 @@ Please visit https://www.leocad.org for information on how to download and insta
     </message>
     <message>
         <location filename="../common/lc_modellistdialog.ui" line="102"/>
+        <source>&lt;p&gt;&lt;b&gt;Set Active&lt;/b&gt;&lt;/p&gt;&lt;p&gt;When checked, accepting this dialog makes the current list entry active for editing. When unchecked, the existing active entry is retained if it remains in the list.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>&lt;p&gt;&lt;b&gt;Set Active&lt;/b&gt;&lt;/p&gt;&lt;p&gt;When checked, accepting this dialog makes the current list item the active model for editing. When unchecked, the existing active model is retained if it remains in the project.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">&lt;p&gt;&lt;b&gt;设置活动&lt;/b&gt;&lt;/p&gt;&lt;p&gt;选中后，接受此对话框将使当前列表项成为可编辑的活动模型。取消选中时，如果现有活动模型保留在项目中，则将保留该模型。&lt;/p&gt;</translation>
+        <translation type="obsolete">&lt;p&gt;&lt;b&gt;设置活动&lt;/b&gt;&lt;/p&gt;&lt;p&gt;选中后，接受此对话框将使当前列表项成为可编辑的活动模型。取消选中时，如果现有活动模型保留在项目中，则将保留该模型。&lt;/p&gt;</translation>
     </message>
     <message>
         <source>Move &amp;Up</source>
@@ -11884,31 +12374,31 @@ Please visit https://www.leocad.org for information on how to download and insta
 <context>
     <name>lcPartSelectionListModel</name>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="374"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="430"/>
         <source>Could not load piece &apos;%1&apos;.</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
-        <translation type="unfinished">无法加载零件 '%1'。</translation>
+        <translation type="unfinished">无法加载零件 &apos;%1&apos;。</translation>
     </message>
 </context>
 <context>
     <name>lcPartSelectionListView</name>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="619"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="675"/>
         <source>Add to Palette</source>
         <translation>添加到库</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="630"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="686"/>
         <source>None</source>
         <translation>无</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="634"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="690"/>
         <source>Remove from Palette</source>
         <translation>从库中移除</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="640"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="696"/>
         <source>Open Submodel</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">开放子模型</translation>
@@ -11932,14 +12422,14 @@ Please visit https://www.leocad.org for information on how to download and insta
 <context>
     <name>lcPartSelectionWidget</name>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="984"/>
-        <location filename="../common/lc_partselectionwidget.cpp" line="985"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1062"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1063"/>
         <source>Filter Categories</source>
         <translation>筛选类别</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="991"/>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1364"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1069"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1473"/>
         <source>Match Case</source>
         <translation>区分大小写</translation>
     </message>
@@ -11952,143 +12442,142 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="vanished">选项</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1286"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1365"/>
         <source>Edit Palettes...</source>
         <translation>编辑零件库...</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1312"/>
         <source>Icons</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">图标</translation>
+        <translation type="obsolete">图标</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1316"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1395"/>
         <source>No Icons</source>
         <translation>无图标</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1321"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1400"/>
         <source>Small Icons</source>
         <translation>小图标</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1326"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1405"/>
         <source>Medium Icons</source>
         <translation>中图标</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1331"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1410"/>
         <source>Large Icons</source>
         <translation>大图标</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1336"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1415"/>
         <source>Extra Large Icons</source>
         <translation>超大图标</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1351"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1460"/>
         <source>Lock Color</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">锁色</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1358"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1467"/>
         <source>Filter</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">筛选</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1360"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1469"/>
         <source>Regular Expression</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">正则表达式</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1370"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1479"/>
         <source>Piece ID</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">零件编号</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1375"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1484"/>
         <source>Piece Description</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">零件描述</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1295"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1374"/>
         <source>Show Piece Names</source>
         <translation>显示零件名称</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="986"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1064"/>
         <source>Filter category names to narrow the category list.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">过滤类别名称以缩小类别列表。</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1002"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1080"/>
         <source>Piece Categories</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">零件类别</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1003"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1081"/>
         <source>Choose a category or palette to display its pieces.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">选择一个类别或调色板来显示其零件。</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1020"/>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1021"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1098"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1099"/>
         <source>Filter Pieces</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">过滤片</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1022"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1100"/>
         <source>Filter the displayed pieces using the matching options.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">使用匹配选项过滤显示的零件。</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1027"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1105"/>
         <source>Configure piece filtering and list display.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">配置零件过滤和列表显示。</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1028"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1106"/>
         <source>Piece List Options</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">零件清单选项</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1037"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1115"/>
         <source>Available Pieces</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">可用零件</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1038"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1116"/>
         <source>Select a piece from the filtered list.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">从过滤列表中选择一个零件。</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1300"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1379"/>
         <source>Show Decorated Pieces</source>
         <translation>显示带图案零件</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1304"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1383"/>
         <source>Show Piece Aliases</source>
         <translation>显示零件别名</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1345"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1454"/>
         <source>List Mode</source>
         <translation>列表模式</translation>
     </message>
@@ -12097,59 +12586,62 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="vanished">锁定预览颜色</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1417"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1521"/>
         <source>Favorites</source>
         <translation>收藏夹</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1550"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1654"/>
         <source>All Pieces</source>
         <translation>所有零件</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1556"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1660"/>
         <source>In Use</source>
         <translation>使用中</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1562"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1666"/>
         <source>Submodels</source>
         <translation>子模型</translation>
     </message>
     <message>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1672"/>
         <source>Files</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Insert a model file from the current project's folder.</source>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1674"/>
+        <source>Insert a model file from the current project&apos;s folder.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>&lt;p&gt;&lt;b&gt;Files&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Shows model files in the saved project's folder. Select or drag a file to insert an external reference. The current project is excluded. Save a new project to choose its folder.&lt;/p&gt;</source>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1675"/>
+        <source>&lt;p&gt;&lt;b&gt;Files&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Shows model files in the saved project&apos;s folder. Select or drag a file to insert an external reference. The current project is excluded. Save a new project to choose its folder.&lt;/p&gt;</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1428"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1436"/>
         <source>Choose the shading mode for all piece selection widgets.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1420"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1428"/>
         <source>Use View Shading</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1421"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1429"/>
         <source>Flat</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1422"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1430"/>
         <source>Default Lights</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">默认光照</translation>
     </message>
     <message>
-        <location filename="../common/lc_partselectionwidget.cpp" line="1383"/>
+        <location filename="../common/lc_partselectionwidget.cpp" line="1391"/>
         <source>Thumbnails</source>
         <translation type="unfinished"></translation>
     </message>
@@ -12157,133 +12649,139 @@ Please visit https://www.leocad.org for information on how to download and insta
 <context>
     <name>lcPiecesLibrary</name>
     <message>
-        <location filename="../common/lc_library.cpp" line="169"/>
         <source>External project include cycle at &apos;%1&apos;.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">外部项目包括位于 '%1' 的周期。</translation>
+        <translation type="obsolete">外部项目包括位于 &apos;%1&apos; 的周期。</translation>
     </message>
     <message>
-        <location filename="../common/lc_library.cpp" line="182"/>
         <source>Could not load external project &apos;%1&apos;.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">无法加载外部项目 '%1'。</translation>
+        <translation type="obsolete">无法加载外部项目 &apos;%1&apos;。</translation>
     </message>
     <message>
-        <location filename="../common/lc_library.cpp" line="233"/>
+        <location filename="../common/lc_library.cpp" line="312"/>
         <source>Could not find piece &apos;%1&apos;.</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
-        <translation type="unfinished">找不到零件 '%1'。</translation>
+        <translation type="unfinished">找不到零件 &apos;%1&apos;。</translation>
     </message>
     <message>
-        <location filename="../common/lc_library.cpp" line="270"/>
         <source>Could not find external project &apos;%1&apos;.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">找不到外部项目'%1'。</translation>
+        <translation type="obsolete">找不到外部项目&apos;%1&apos;。</translation>
     </message>
     <message>
-        <location filename="../common/lc_library.cpp" line="481"/>
+        <location filename="../common/lc_library.cpp" line="186"/>
+        <source>Circular reference between external model files at &apos;%1&apos;.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_library.cpp" line="349"/>
+        <source>Could not find external model file &apos;%1&apos;.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_library.cpp" line="562"/>
         <source>Could not decode embedded texture &apos;%1&apos;.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">无法解码嵌入纹理 '%1'。</translation>
+        <translation type="unfinished">无法解码嵌入纹理 &apos;%1&apos;。</translation>
     </message>
     <message>
-        <location filename="../common/lc_library.cpp" line="496"/>
+        <location filename="../common/lc_library.cpp" line="577"/>
         <source>Invalid Base64 data for embedded file &apos;%1&apos;.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">嵌入文件 '%1' 的 Base64 数据无效。</translation>
+        <translation type="unfinished">嵌入文件 &apos;%1&apos; 的 Base64 数据无效。</translation>
     </message>
     <message>
-        <location filename="../common/lc_library.cpp" line="502"/>
+        <location filename="../common/lc_library.cpp" line="583"/>
         <source>Could not read embedded file &apos;%1&apos;.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">无法读取嵌入文件 '%1'。</translation>
+        <translation type="unfinished">无法读取嵌入文件 &apos;%1&apos;。</translation>
     </message>
     <message>
-        <location filename="../common/lc_library.cpp" line="513"/>
+        <location filename="../common/lc_library.cpp" line="594"/>
         <source>Could not open file &apos;%1&apos;.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">无法打开文件 '%1'。</translation>
+        <translation type="unfinished">无法打开文件 &apos;%1&apos;。</translation>
     </message>
     <message>
-        <location filename="../common/lc_library.cpp" line="519"/>
+        <location filename="../common/lc_library.cpp" line="600"/>
         <source>Invalid archive file source.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">存档文件源无效。</translation>
     </message>
     <message>
-        <location filename="../common/lc_library.cpp" line="528"/>
+        <location filename="../common/lc_library.cpp" line="609"/>
         <source>Could not read archive entry %1.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">无法读取存档条目 %1。</translation>
     </message>
     <message>
-        <location filename="../common/lc_library.cpp" line="531"/>
+        <location filename="../common/lc_library.cpp" line="612"/>
         <source>Could not read archive file &apos;%1&apos;.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">无法读取存档文件 '%1'。</translation>
+        <translation type="unfinished">无法读取存档文件 &apos;%1&apos;。</translation>
     </message>
     <message>
-        <location filename="../common/lc_library.cpp" line="1020"/>
+        <location filename="../common/lc_library.cpp" line="1234"/>
         <source>Initializing</source>
         <translation>正在初始化</translation>
     </message>
     <message>
-        <location filename="../common/lc_library.cpp" line="1021"/>
+        <location filename="../common/lc_library.cpp" line="1235"/>
         <source>Loading Pieces Library</source>
         <translation>正在加载零件库</translation>
     </message>
     <message>
-        <location filename="../common/lc_library.cpp" line="1551"/>
+        <location filename="../common/lc_library.cpp" line="1766"/>
         <source>Could not generate geometry for piece &apos;%1&apos;.</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
-        <translation type="unfinished">无法为零件 '%1' 生成几何体。</translation>
+        <translation type="unfinished">无法为零件 &apos;%1&apos; 生成几何体。</translation>
     </message>
     <message>
-        <location filename="../common/lc_library.cpp" line="1655"/>
-        <location filename="../common/lc_library.cpp" line="1752"/>
-        <location filename="../common/lc_library.cpp" line="2131"/>
-        <location filename="../common/lc_library.cpp" line="2189"/>
-        <location filename="../common/lc_library.cpp" line="2201"/>
+        <location filename="../common/lc_library.cpp" line="1870"/>
+        <location filename="../common/lc_library.cpp" line="1978"/>
+        <location filename="../common/lc_library.cpp" line="2007"/>
+        <location filename="../common/lc_library.cpp" line="2388"/>
         <source>Library loading was canceled.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">库加载被取消。</translation>
     </message>
     <message>
-        <location filename="../common/lc_library.cpp" line="1701"/>
+        <location filename="../common/lc_library.cpp" line="1931"/>
         <source>Could not load model geometry &apos;%1&apos;.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">无法加载模型几何图形'%1'。</translation>
+        <translation type="unfinished">无法加载模型几何图形&apos;%1&apos;。</translation>
     </message>
     <message>
-        <location filename="../common/lc_library.cpp" line="1755"/>
+        <location filename="../common/lc_library.cpp" line="1981"/>
         <source>Could not load piece &apos;%1&apos;.</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
-        <translation type="unfinished">无法加载零件 '%1'。</translation>
+        <translation type="unfinished">无法加载零件 &apos;%1&apos;。</translation>
     </message>
     <message>
-        <location filename="../common/lc_library.cpp" line="1768"/>
+        <location filename="../common/lc_library.cpp" line="1995"/>
         <source>Could not prepare piece &apos;%1&apos; for rendering.</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
-        <translation type="unfinished">无法为零件 '%1' 准备渲染。</translation>
+        <translation type="unfinished">无法为零件 &apos;%1&apos; 准备渲染。</translation>
     </message>
     <message>
-        <location filename="../common/lc_library.cpp" line="1846"/>
-        <location filename="../common/lc_library.cpp" line="1884"/>
+        <location filename="../common/lc_library.cpp" line="2097"/>
+        <location filename="../common/lc_library.cpp" line="2141"/>
         <source>Could not open included file &apos;%1&apos;.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">无法打开包含的文件 '%1'。</translation>
+        <translation type="unfinished">无法打开包含的文件 &apos;%1&apos;。</translation>
     </message>
     <message>
-        <location filename="../common/lc_library.cpp" line="2151"/>
+        <location filename="../common/lc_library.cpp" line="2401"/>
         <source>Primitive include cycle at &apos;%1&apos;.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">原语包含位于 '%1' 的循环。</translation>
+        <translation type="unfinished">原语包含位于 &apos;%1&apos; 的循环。</translation>
     </message>
     <message>
-        <location filename="../common/lc_library.cpp" line="2226"/>
+        <location filename="../common/lc_library.cpp" line="2457"/>
         <source>Could not load included file &apos;%1&apos;.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">无法加载包含的文件 '%1'。</translation>
+        <translation type="unfinished">无法加载包含的文件 &apos;%1&apos;。</translation>
     </message>
 </context>
 <context>
@@ -12569,6 +13067,11 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation>LGEO 库:</translation>
     </message>
     <message>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="409"/>
+        <source>Restore saved model tabs and view layouts when opening a model.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <location filename="../qt/lc_qpreferencesdialog.ui" line="412"/>
         <source>Restore tab layout</source>
         <translation>恢复标签页布局</translation>
@@ -12822,10 +13325,9 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="unfinished">选择 LGEO 库文件夹。</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.ui" line="409"/>
         <source>Restore saved model tabs and view layouts when opening a project.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">打开项目时恢复保存的模型选项卡和视图布局。</translation>
+        <translation type="obsolete">打开项目时恢复保存的模型选项卡和视图布局。</translation>
     </message>
     <message>
         <location filename="../qt/lc_qpreferencesdialog.ui" line="420"/>
@@ -13101,10 +13603,9 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="unfinished">网格线间距</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.ui" line="1077"/>
         <source>Set base-grid line spacing in studs (minimum 1).</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">设置螺柱中的基础网格线间距（最小 1）。</translation>
+        <translation type="obsolete">设置螺柱中的基础网格线间距（最小 1）。</translation>
     </message>
     <message>
         <location filename="../qt/lc_qpreferencesdialog.ui" line="1090"/>
@@ -13505,6 +14006,11 @@ Unsupported video cards use face tint and colored edges.</source>
         <location filename="../qt/lc_qpreferencesdialog.ui" line="834"/>
         <source>Automate Edge Color</source>
         <translation>自动边缘色</translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1077"/>
+        <source>Set base-grid line spacing in studs (1 to 10000).</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../qt/lc_qpreferencesdialog.ui" line="1344"/>
@@ -14054,52 +14560,51 @@ Unsupported video cards use face tint and colored edges.</source>
         <translation>移除</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="365"/>
         <source>Grid spacing must be greater than 0.</source>
-        <translation>网格间距必须大于 0。</translation>
+        <translation type="vanished">网格间距必须大于 0。</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="457"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="464"/>
         <source>Select Pieces Library Folder</source>
         <translation>选择零件库文件夹</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="465"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="472"/>
         <source>Supported Archives (*.zip *.bin);;All Files (*.*)</source>
         <translation>支持的压缩包 (*.zip *.bin);;所有文件 (*.*)</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="465"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="472"/>
         <source>Select Pieces Library Archive</source>
         <translation>选择零件库压缩包</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="488"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="495"/>
         <source>Select Color Configuration File</source>
         <translation>选择颜色配置文件</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="488"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="495"/>
         <source>Settings Files (*.ldr);;All Files (*.*)</source>
         <translation>设置文件 (*.ldr);;所有文件 (*.*)</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="496"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="503"/>
         <source>Select Minifig Settings File</source>
         <translation>选择人仔设置文件</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="496"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="503"/>
         <source>Settings Files (*.ini);;All Files (*.*)</source>
         <translation>设置文件 (*.ini);;所有文件 (*.*)</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="505"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="512"/>
         <source>Executable Files (*.exe);;All Files (*.*)</source>
         <translation>可执行文件 (*.exe);;所有文件 (*.*)</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="507"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="514"/>
         <source>All Files (*.*)</source>
         <translation>所有文件 (*.*)</translation>
     </message>
@@ -14108,32 +14613,32 @@ Unsupported video cards use face tint and colored edges.</source>
         <translation type="vanished">打开 POV-Ray</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="518"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="525"/>
         <source>Open LGEO Folder</source>
         <translation>打开 LGEO 文件夹</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="528"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="535"/>
         <source>Reset Colors</source>
         <translation>重置颜色</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="528"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="535"/>
         <source>Would you like to also reset the interface colors to match the color theme?</source>
         <translation>是否同时重置界面颜色以匹配颜色主题？</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="542"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="549"/>
         <source>Select Background Color</source>
         <translation>选择背景颜色</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="547"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="554"/>
         <source>Select Gradient Top Color</source>
         <translation>选择渐变顶部颜色</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="552"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="559"/>
         <source>Select Gradient Bottom Color</source>
         <translation>选择渐变底部颜色</translation>
     </message>
@@ -14142,172 +14647,172 @@ Unsupported video cards use face tint and colored edges.</source>
         <translation type="vanished">选择坐标轴颜色</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="557"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="564"/>
         <source>Select Text Color</source>
         <translation>选择文本颜色</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="562"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="569"/>
         <source>Select Text Halo Color</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">选择文本光晕颜色</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="568"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="575"/>
         <source>Select Marquee Border Color</source>
         <translation>选择选框边框颜色</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="573"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="580"/>
         <source>Select Marquee Fill Color</source>
         <translation>选择选框填充颜色</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="579"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="586"/>
         <source>Select Overlay Color</source>
         <translation>选择叠加色</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="584"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="591"/>
         <source>Select Active View Color</source>
         <translation>选择活动视图颜色</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="589"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="596"/>
         <source>Select Inactive View Color</source>
         <translation>选择非活动视图颜色</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="594"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="601"/>
         <source>Select Fade Color</source>
         <translation>选择淡化颜色</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="600"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="607"/>
         <source>Select Highlight Color</source>
         <translation>选择高亮颜色</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="606"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="613"/>
         <source>Select Grid Stud Color</source>
         <translation>选择网格凸点颜色</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="612"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="619"/>
         <source>Select Grid Line Color</source>
         <translation>选择网格线颜色</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="617"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="624"/>
         <source>Select View Sphere Color</source>
         <translation>选择视图球颜色</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="622"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="629"/>
         <source>Select View Sphere Text Color</source>
         <translation>选择视图球文本颜色</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="627"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="634"/>
         <source>Select View Sphere Highlight Color</source>
         <translation>选择视图球高亮颜色</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="632"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="639"/>
         <source>Select Object Selected Color</source>
         <translation>选择选定物体颜色</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="637"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="644"/>
         <source>Select Object Focused Color</source>
         <translation>选择焦点物体颜色</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="642"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="649"/>
         <source>Select Camera Color</source>
         <translation>选择相机颜色</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="647"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="654"/>
         <source>Select Light Color</source>
         <translation>选择光源颜色</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="652"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="659"/>
         <source>Select Control Point Color</source>
         <translation>选择控制点颜色</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="658"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="665"/>
         <source>Select Control Point Focused Color</source>
         <translation>选择焦点控制点颜色</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="788"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="795"/>
         <source>Unassigned</source>
         <translation>未分配</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="927"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="934"/>
         <source>Are you sure you want to delete the category &apos;%1&apos;?</source>
         <translation>确定要删除类别 &apos;%1&apos; 吗？</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="928"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="935"/>
         <source>Delete Category</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">删除类别</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="940"/>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="948"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="947"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="955"/>
         <source>Import Categories</source>
         <translation>导入类别</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="940"/>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="959"/>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1234"/>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1254"/>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1426"/>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1447"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="947"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="966"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1241"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1261"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1433"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1454"/>
         <source>Text Files (*.txt);;All Files (*.*)</source>
         <translation>文本文件 (*.txt);;所有文件 (*.*)</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="948"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="955"/>
         <source>Error loading categories file.</source>
         <translation>加载类别文件时出错。</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="959"/>
         <location filename="../qt/lc_qpreferencesdialog.cpp" line="966"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="973"/>
         <source>Export Categories</source>
         <translation>导出类别</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="966"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="973"/>
         <source>Error saving categories file.</source>
         <translation>保存类别文件时出错。</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="973"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="980"/>
         <source>Are you sure you want to load the default categories?</source>
         <translation>确定要加载默认类别吗？</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="973"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="980"/>
         <source>Reset Categories</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">重置类别</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1179"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1186"/>
         <source>The shortcut &apos;%1&apos; is already assigned to &apos;%2&apos;. Do you want to replace it?</source>
         <translation>快捷键 &apos;%1&apos; 已分配给 &apos;%2&apos;。是否替换？</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1458"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1465"/>
         <source>Reset Mouse Shortcuts</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">重置鼠标快捷方式</translation>
@@ -14317,7 +14822,7 @@ Unsupported video cards use face tint and colored edges.</source>
         <translation type="vanished">导入快捷键</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1242"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1249"/>
         <source>Error loading keyboard shortcuts file.</source>
         <translation>加载键盘快捷键文件时出错。</translation>
     </message>
@@ -14326,45 +14831,45 @@ Unsupported video cards use face tint and colored edges.</source>
         <translation type="vanished">导出快捷键</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1261"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1268"/>
         <source>Error saving keyboard shortcuts file.</source>
         <translation>保存键盘快捷键文件时出错。</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1268"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1275"/>
         <source>Are you sure you want to load the default keyboard shortcuts?</source>
         <translation>确定要加载默认键盘快捷键吗？</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1295"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1302"/>
         <source>Left Button</source>
         <translation>左键</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1299"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1306"/>
         <source>Middle Button</source>
         <translation>中键</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1303"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1310"/>
         <source>Right Button</source>
         <translation>右键</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1181"/>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1370"/>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1379"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1188"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1377"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1386"/>
         <source>Override Shortcut</source>
         <translation>覆盖快捷键</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="250"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="254"/>
         <source>Default Lights is unavailable. Flat shading is used instead.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">默认灯光不可用。而是使用平面阴影。</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="263"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="267"/>
         <source>View sphere rendering is unavailable.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">视图球体渲染不可用。</translation>
@@ -14375,71 +14880,76 @@ Unsupported video cards use face tint and colored edges.</source>
         <translation type="obsolete">轮廓渲染不可用。将使用面部色彩和彩色边缘。</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="510"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="517"/>
         <source>Select POV-Ray Executable</source>
         <translation>选择 POV-Ray 可执行文件</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1242"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1249"/>
         <source>Import Keyboard Shortcuts</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">导入键盘快捷键</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1261"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1268"/>
         <source>Export Keyboard Shortcuts</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">导出键盘快捷键</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1268"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1275"/>
         <source>Reset Keyboard Shortcuts</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">重置键盘快捷键</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1370"/>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1379"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1377"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1386"/>
         <source>This shortcut is already assigned to &apos;%1&apos;. Do you want to replace it?</source>
         <oldsource>This shortcut is already assigned to &apos;%1&apos;, do you want to replace it?</oldsource>
         <translation type="unfinished">此快捷键已分配给 &apos;%1&apos;，是否替换？</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1234"/>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1426"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1241"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1433"/>
         <source>Import Shortcuts</source>
         <translation>导入快捷键</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1434"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1441"/>
         <source>Error loading mouse shortcuts file.</source>
         <translation>加载鼠标快捷键文件时出错。</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1254"/>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1447"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1261"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1454"/>
         <source>Export Shortcuts</source>
         <translation>导出快捷键</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1434"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="370"/>
+        <source>Grid spacing must be between 1 and %1 studs.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1441"/>
         <source>Import Mouse Shortcuts</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">导入鼠标快捷方式</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1453"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1460"/>
         <source>Error saving mouse shortcuts file.</source>
         <translation>保存鼠标快捷键文件时出错。</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1453"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1460"/>
         <source>Export Mouse Shortcuts</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">导出鼠标快捷方式</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1458"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="1465"/>
         <source>Are you sure you want to load the default mouse shortcuts?</source>
         <translation>确定要加载默认鼠标快捷键吗？</translation>
     </message>
@@ -14466,7 +14976,7 @@ Unsupported video cards use face tint and colored edges.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="284"/>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="287"/>
         <source>Outline rendering is unavailable, so Tint and Edges is used while your saved highlight style is kept.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -14558,10 +15068,14 @@ Unsupported video cards use face tint and colored edges.</source>
         <translation>属性</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpropertiesdialog.ui" line="27"/>
         <source>&lt;p&gt;&lt;b&gt;Model Summary&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Author, description, and comments are stored with this model when the project is saved. Measurements show its overall size.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">&lt;p&gt;&lt;b&gt;模型摘要&lt;/b&gt;&lt;/p&gt;&lt;p&gt;保存项目时，作者、描述和注释将与该模型一起存储。测量显示其整体尺寸。&lt;/p&gt;</translation>
+        <translation type="obsolete">&lt;p&gt;&lt;b&gt;模型摘要&lt;/b&gt;&lt;/p&gt;&lt;p&gt;保存项目时，作者、描述和注释将与该模型一起存储。测量显示其整体尺寸。&lt;/p&gt;</translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpropertiesdialog.ui" line="27"/>
+        <source>&lt;p&gt;&lt;b&gt;Model Summary&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Author, description, and comments are stored in the model file when you save it. Measurements show its overall size.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../qt/lc_qpropertiesdialog.ui" line="36"/>
@@ -14668,12 +15182,12 @@ Unsupported video cards use face tint and colored edges.</source>
         <translation>所用零件</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpropertiesdialog.cpp" line="241"/>
+        <location filename="../qt/lc_qpropertiesdialog.cpp" line="255"/>
         <source>%1 Properties</source>
         <translation>%1 属性</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpropertiesdialog.cpp" line="248"/>
+        <location filename="../qt/lc_qpropertiesdialog.cpp" line="262"/>
         <source>%1 x %2 x %3 cm
 %4 x %5 x %6 inches
 %7 x %8 x %9 LDU</source>
@@ -14682,13 +15196,13 @@ Unsupported video cards use face tint and colored edges.</source>
 %7 x %8 x %9 LDU</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpropertiesdialog.cpp" line="267"/>
+        <location filename="../qt/lc_qpropertiesdialog.cpp" line="281"/>
         <source>Piece</source>
         <translation>零件</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpropertiesdialog.cpp" line="278"/>
-        <location filename="../qt/lc_qpropertiesdialog.cpp" line="315"/>
+        <location filename="../qt/lc_qpropertiesdialog.cpp" line="292"/>
+        <location filename="../qt/lc_qpropertiesdialog.cpp" line="329"/>
         <source>Total</source>
         <translation>总计</translation>
     </message>
@@ -14740,447 +15254,471 @@ Unsupported video cards use face tint and colored edges.</source>
         <translation type="unfinished">展开或折叠 %1 属性。</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="173"/>
         <source>Toggle Key Frame</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">切换关键帧</translation>
+        <translation type="obsolete">切换关键帧</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="657"/>
-        <location filename="../common/lc_propertieswidget.cpp" line="790"/>
-        <location filename="../common/lc_propertieswidget.cpp" line="850"/>
-        <location filename="../common/lc_propertieswidget.cpp" line="855"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="173"/>
+        <source>Toggle Keyframe</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_propertieswidget.cpp" line="674"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="807"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="867"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="872"/>
         <source>Multiple Values</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">多重价值</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="958"/>
-        <location filename="../common/lc_propertieswidget.cpp" line="1054"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="975"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1071"/>
         <source> Multiple Colors</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished"> 多种颜色</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1098"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1115"/>
         <source>Multiple Pieces</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">多件</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1170"/>
-        <location filename="../common/lc_propertieswidget.cpp" line="1172"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1187"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1189"/>
         <source>Piece</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">零件</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1172"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1189"/>
         <source>Piece ID</source>
         <oldsource>Piece Id</oldsource>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">零件编号</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1173"/>
-        <location filename="../common/lc_propertieswidget.cpp" line="1222"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1190"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1239"/>
         <source>Color</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">颜色</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1173"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1190"/>
         <source>Piece color</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">件颜色</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1177"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1194"/>
         <source>Show</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">展示</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1177"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1194"/>
         <source>Step when piece is added to the model</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">将零件添加到模型时的步骤</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1178"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1195"/>
         <source>Hide</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">隐藏</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1178"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1195"/>
         <source>Step when piece is hidden</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">隐藏棋子时的步骤</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1182"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1199"/>
         <source>Camera</source>
         <translatorcomment>Draft reused from an existing translation of this source text; requires review in this context.</translatorcomment>
         <translation type="unfinished">相机</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1184"/>
-        <location filename="../common/lc_propertieswidget.cpp" line="1217"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1201"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1234"/>
         <source>Name</source>
         <translatorcomment>Draft reused from an existing translation of this source text; requires review in this context.</translatorcomment>
         <translation type="unfinished">名称</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1184"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1201"/>
         <source>Camera name</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">相机名称</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1185"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1202"/>
         <source>Projection</source>
         <translatorcomment>Draft reused from an existing translation of this source text; requires review in this context.</translatorcomment>
         <translation type="unfinished">投影</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1185"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1202"/>
         <source>Camera projection</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">相机投影</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1189"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1206"/>
         <source>FOV</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">视场角</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1189"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1206"/>
         <source>Field of view in degrees</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">视野（以度为单位）</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1190"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1207"/>
         <source>Near</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">近裁剪面</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1190"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1207"/>
         <source>Near clipping distance</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">近剪裁距离</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1191"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1208"/>
         <source>Far</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">远裁剪面</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1191"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1208"/>
         <source>Far clipping distance</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">远剪裁距离</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1195"/>
-        <location filename="../common/lc_propertieswidget.cpp" line="1254"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1212"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1271"/>
         <source>Transform</source>
         <translatorcomment>Draft reused from an existing translation of this source text; requires review in this context.</translatorcomment>
         <translation type="unfinished">变换</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1197"/>
-        <location filename="../common/lc_propertieswidget.cpp" line="1256"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1214"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1273"/>
         <source>Position X</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">位置 X</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1197"/>
-        <location filename="../common/lc_propertieswidget.cpp" line="1198"/>
-        <location filename="../common/lc_propertieswidget.cpp" line="1199"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1214"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1215"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1216"/>
         <source>Camera position</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">相机位置</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1198"/>
-        <location filename="../common/lc_propertieswidget.cpp" line="1204"/>
-        <location filename="../common/lc_propertieswidget.cpp" line="1210"/>
-        <location filename="../common/lc_propertieswidget.cpp" line="1231"/>
-        <location filename="../common/lc_propertieswidget.cpp" line="1250"/>
-        <location filename="../common/lc_propertieswidget.cpp" line="1257"/>
-        <location filename="../common/lc_propertieswidget.cpp" line="1263"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1215"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1221"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1227"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1248"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1267"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1274"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1280"/>
         <source>Y</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Y</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1199"/>
-        <location filename="../common/lc_propertieswidget.cpp" line="1205"/>
-        <location filename="../common/lc_propertieswidget.cpp" line="1211"/>
-        <location filename="../common/lc_propertieswidget.cpp" line="1258"/>
-        <location filename="../common/lc_propertieswidget.cpp" line="1264"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1216"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1222"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1228"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1275"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1281"/>
         <source>Z</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
         <translation type="unfinished">Z</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1203"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1220"/>
         <source>Target X</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">目标X</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1203"/>
-        <location filename="../common/lc_propertieswidget.cpp" line="1204"/>
-        <location filename="../common/lc_propertieswidget.cpp" line="1205"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1220"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1221"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1222"/>
         <source>Camera target position</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">相机目标位置</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1209"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1226"/>
         <source>Up X</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">向上 X</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1209"/>
-        <location filename="../common/lc_propertieswidget.cpp" line="1210"/>
-        <location filename="../common/lc_propertieswidget.cpp" line="1211"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1226"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1227"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1228"/>
         <source>Camera up direction</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">相机上方向向量</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1215"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1232"/>
         <source>Light</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">光</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1217"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1234"/>
         <source>Light name</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">灯名</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1218"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1235"/>
         <source>Type</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">类型</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1218"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1235"/>
         <source>Light type</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">光型</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1222"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1239"/>
         <source>Light color</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">浅色</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1223"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1240"/>
         <source>Cast Shadow</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">投射阴影</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1223"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1240"/>
         <source>Cast a shadow from this light</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">从这盏灯投射出阴影</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1227"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1244"/>
         <source>Cone Angle</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">锥角</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1227"/>
-        <source>Angle in degrees of the spot light&apos;s beam</source>
-        <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">聚光灯光束的角度（以度为单位）</translation>
+        <location filename="../common/lc_propertieswidget.cpp" line="1244"/>
+        <source>Angle in degrees of the spotlight&apos;s beam</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1228"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1245"/>
+        <source>Angle in degrees over which the intensity of the spotlight falls off to zero</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_propertieswidget.cpp" line="1265"/>
+        <source>Additional exponential spotlight edge softening</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_propertieswidget.cpp" line="1266"/>
+        <source>Number of point sources along the X axis (1 to 64).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_propertieswidget.cpp" line="1267"/>
+        <source>Number of point sources along the Y axis (1 to 64).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Angle in degrees of the spot light&apos;s beam</source>
+        <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
+        <translation type="obsolete">聚光灯光束的角度（以度为单位）</translation>
+    </message>
+    <message>
+        <location filename="../common/lc_propertieswidget.cpp" line="1245"/>
         <source>Penumbra Angle</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">半影角</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1228"/>
         <source>Angle in degrees over which the intensity of the spot light falls off to zero</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">聚光灯强度降至零的角度（以度为单位）</translation>
+        <translation type="obsolete">聚光灯强度降至零的角度（以度为单位）</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1229"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1246"/>
         <source>Area Shape</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">区域形状</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1229"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1246"/>
         <source>The shape of the area light</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">区域光的形状</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1230"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1247"/>
         <source>Size X</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">尺码 X</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1230"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1247"/>
         <source>The width of the area light</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">区域光的宽度</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1231"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1248"/>
         <source>The height of the area light</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">区域光的高度</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1235"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1252"/>
         <source>Blender Settings</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Blender 设置</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1237"/>
-        <location filename="../common/lc_propertieswidget.cpp" line="1245"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1254"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1262"/>
         <source>Power</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">力量</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1237"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1254"/>
         <source>Power of the light in watts</source>
         <oldsource>Power of the light in Watts</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">光的功率（瓦​​）</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1238"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1255"/>
         <source>Radius</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">半径</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1238"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1255"/>
         <source>Shadow soft size</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">阴影软尺寸</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1239"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1256"/>
         <source>Angle</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">角度</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1239"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1256"/>
         <source>Angular diameter of the light</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">光的角直径</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1243"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1260"/>
         <source>POV-Ray Settings</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">POV-Ray 设置</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1245"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1262"/>
         <source>Power of the light (multiplicative factor)</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">光功率（乘数）</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1246"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1263"/>
         <source>Fade Distance</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">淡入淡出距离</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1246"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1263"/>
         <source>The distance at which the full light intensity arrives</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">全光强度到达的距离</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1247"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1264"/>
         <source>Fade Power</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">淡入淡出功率</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1247"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1264"/>
         <source>Light falloff rate</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">光衰减率</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1248"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1265"/>
         <source>Tightness</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">松紧度</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1248"/>
         <source>Additional exponential spot light edge softening</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">额外的指数聚光边缘柔化</translation>
+        <translation type="obsolete">额外的指数聚光边缘柔化</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1249"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1266"/>
         <source>Grid X</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">网格X</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1249"/>
         <source>Number of point sources along the X axis</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">沿 X 轴的点源数量</translation>
+        <translation type="obsolete">沿 X 轴的点源数量</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1250"/>
         <source>Number of point sources along the Y axis</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">沿 Y 轴的点源数量</translation>
+        <translation type="obsolete">沿 Y 轴的点源数量</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1256"/>
-        <location filename="../common/lc_propertieswidget.cpp" line="1257"/>
-        <location filename="../common/lc_propertieswidget.cpp" line="1258"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1273"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1274"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1275"/>
         <source>Position of the object</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">物体的位置</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1262"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1279"/>
         <source>Rotation X</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">旋转X</translation>
     </message>
     <message>
-        <location filename="../common/lc_propertieswidget.cpp" line="1262"/>
-        <location filename="../common/lc_propertieswidget.cpp" line="1263"/>
-        <location filename="../common/lc_propertieswidget.cpp" line="1264"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1279"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1280"/>
+        <location filename="../common/lc_propertieswidget.cpp" line="1281"/>
         <source>Rotation of the object in degrees</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">物体的旋转（以度为单位）</translation>
@@ -15362,6 +15900,417 @@ Unsupported video cards use face tint and colored edges.</source>
     </message>
 </context>
 <context>
+    <name>lcEyesightSettingsDialog</name>
+    <message>
+        <source>eyesight-ng Settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Image</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set the rendered image width in pixels (1 to 32768).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Width:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set the rendered image height in pixels (1 to 32768).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Height:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Preview (64 samples)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Standard (256 samples)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fine (1024 samples)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Custom</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose how many samples per pixel are rendered; more samples reduce noise but take longer.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&lt;p&gt;&lt;b&gt;Quality&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Preview renders quickly with some noise, Standard suits most images and Fine takes longest for the cleanest result. Custom uses the number of samples you enter.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Quality:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set the number of samples per pixel for the Custom quality.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Samples:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Environment</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Color</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Transparent</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose what fills the image behind the model.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&lt;p&gt;&lt;b&gt;Background&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Environment shows the sky, the lightbox or the HDR image behind the model. Color shows a plain color instead, and Transparent leaves the background empty; save the image as PNG to keep the transparency. The shadows on the floor stay, and the environment still lights the model in every case.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose the background color.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Background Color</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Background:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Scene</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Outdoor</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Lightbox</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Night</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Night Courtyard</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Night Street</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Space</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Plain</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Custom HDR Image</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose the light and background eyesight-ng adds around the model.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&lt;p&gt;&lt;b&gt;Environment&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Outdoor lights the model with a sunny sky, Lightbox with the soft light of a room with large soft boxes, the night scenes with distant lights, lamps or streetlights under a dark sky; they add a floor that catches shadows. Space shows a starry sky with a small bright sun and lets the model float without a floor. Plain adds no sky, floor or light rig, only two default lights. Custom HDR Image lights the model with an HDR image of your choice, such as a night sky, and adds the floor.&lt;/p&gt;&lt;p&gt;Lights placed in the model are added to the environment and replace its default light rig.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Environment:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>HDR Image:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set the HDR image that lights the model and fills the background when the environment is Custom HDR Image.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select HDR Image</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>HDR Images (*.hdr *.exr);;All Files (*.*)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Scale the light of the environment; lower it for a night scene lit by the lights in the model.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&lt;p&gt;&lt;b&gt;Brightness&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Scales the light and background of the environment, 100 % keeps it as it is. Lower it, for example to 5 %, for a dark scene that the lights placed in the model light up. It does not change the lights in the model.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Brightness:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Scale the lights placed in the model.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&lt;p&gt;&lt;b&gt;Model Lights&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Scales the strength of all lights placed in the model, 100 % keeps them as they are. It does not change the light of the environment, which Brightness sets.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Model Lights:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show the beams of the lights placed in the model in a light haze.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&lt;p&gt;&lt;b&gt;Light Beams&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Fills the scene with a haze that only the lights placed in the model light up, so their beams become visible; the haze itself is not shown. 3 % is a light haze, higher values give stronger beams. Off by default.&lt;/p&gt;&lt;p&gt;It also switches eyesight-ng to its physical light model, in which the lights shine through transparent parts and light the ground. Rendering takes longer.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Light Beams:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Turn the environment and its sun around the model.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&lt;p&gt;&lt;b&gt;Sun Direction&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Turns the environment around the vertical axis, which moves the sun and the shadows around the model. 0° keeps the default, where the outdoor sun comes from the front left.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sun Direction:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tilt the environment to raise or lower the sun.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&lt;p&gt;&lt;b&gt;Sun Tilt&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Tilts the environment around the horizontal axis, which raises or lowers the sun. The horizon of the background tilts with it, so keep small values when the background is visible.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sun Tilt:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ground Shadow</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show the shadow of the model on an invisible floor.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&lt;p&gt;&lt;b&gt;Ground Shadow&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Places an invisible floor under the model that only shows the shadows falling on it. Turn it off for a model that floats in front of the background. Plain has no floor.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Same as Stud Style</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No Logo</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Thin Lines Logo</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Outline Logo</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sharp Top Logo</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rounded Top Logo</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Flattened Logo</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose the logo on the studs.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&lt;p&gt;&lt;b&gt;Stud Logo&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Choose the logo eyesight-ng puts on the studs. Same as Stud Style follows the stud style of the LeoCAD preferences. The logo shapes come from the LDraw library.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stud Logo:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Renderer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Executable:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set the path of the eyesight-ng executable.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select eyesight-ng Executable</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Executable Files (*.exe);;All Files (*.*)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>eyesight-ng is a free renderer that runs as a separate program. &lt;a href=&quot;%1&quot;&gt;Download eyesight-ng&lt;/a&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>LDraw Library:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set the LDraw library eyesight-ng reads parts from, a folder or a zip file such as complete.zip. Leave empty to use the parts library of LeoCAD.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select LDraw Library Folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose the device eyesight-ng renders on.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Device:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Browse</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select Background Color</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Please enter a width between 1 and %1 pixels.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Please enter a height between 1 and %1 pixels.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Please choose an HDR image for the Custom HDR Image environment.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&lt;p&gt;&lt;b&gt;eyesight-ng Settings&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Set the image, the scene around the model and the renderer. Presets save the image and scene settings under a name, so you can switch between looks such as a sunny outdoor scene and a night scene.&lt;/p&gt;&lt;p&gt;Choose OK to apply these settings while the render dialog is open. Use Save to keep image and scene settings as a preset. Each new render dialog starts with Default and remembers your executable, LDraw library, and device.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&lt;p&gt;&lt;b&gt;Presets&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Load a saved set of image and scene settings, or save the current one under a name. The executable, the LDraw library and the device are not part of a preset.&lt;/p&gt;&lt;p&gt;Default restores the initial image and scene settings. An asterisk means the settings differ from the selected preset. Saving or deleting a preset takes effect even if you cancel this dialog.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Presets</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose a preset to load its settings.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Preset</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save the current image and scene settings as a named preset.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Delete the selected preset.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Default</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save Preset</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Preset Name:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Preset name cannot be empty.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cannot overwrite the default preset.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Are you sure you want to overwrite the preset &apos;%1&apos;?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Overwrite Preset</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Are you sure you want to delete the preset &apos;%1&apos;?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Delete Preset</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>lcRenderDialog</name>
     <message>
         <location filename="../qt/lc_renderdialog.ui" line="14"/>
@@ -15429,7 +16378,7 @@ Unsupported video cards use face tint and colored edges.</source>
     </message>
     <message>
         <location filename="../qt/lc_renderdialog.cpp" line="101"/>
-        <location filename="../qt/lc_renderdialog.cpp" line="899"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="924"/>
         <source>Blender not configured. Use Settings to configure.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Blender 未配置。使用“设置”进行配置。</translation>
@@ -15467,16 +16416,14 @@ Unsupported video cards use face tint and colored edges.</source>
         <translation type="obsolete">渲染错误</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="81"/>
         <source>&lt;p&gt;&lt;b&gt;POV-Ray Image Render&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Render the current model step using POV-Ray. Choose an output image, then use Settings to set its dimensions and quality. Select Render to start.&lt;/p&gt;&lt;p&gt;The preview is scaled to fit the dialog. View Log shows diagnostic output when available.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">&lt;p&gt;&lt;b&gt;POV-Ray 图像渲染&lt;/b&gt;&lt;/p&gt;&lt;p&gt;使用 POV-Ray 渲染当前模型步骤。选择输出图像，然后使用“设置”来设置其尺寸和质量。选择“渲染”开始。&lt;/p&gt;&lt;p&gt;预览将缩放以适合对话框。查看日志显示可用的诊断输出。&lt;/p&gt;</translation>
+        <translation type="obsolete">&lt;p&gt;&lt;b&gt;POV-Ray 图像渲染&lt;/b&gt;&lt;/p&gt;&lt;p&gt;使用 POV-Ray 渲染当前模型步骤。选择输出图像，然后使用“设置”来设置其尺寸和质量。选择“渲染”开始。&lt;/p&gt;&lt;p&gt;预览将缩放以适合对话框。查看日志显示可用的诊断输出。&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="82"/>
         <source>Render the current model step with POV-Ray.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">使用 POV-Ray 渲染当前模型步骤。</translation>
+        <translation type="obsolete">使用 POV-Ray 渲染当前模型步骤。</translation>
     </message>
     <message>
         <location filename="../qt/lc_renderdialog.cpp" line="83"/>
@@ -15491,10 +16438,9 @@ Unsupported video cards use face tint and colored edges.</source>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;POV-Ray 设置&lt;/b&gt;&lt;/p&gt;&lt;p&gt;选择图像宽度和高度（以像素为单位）以及渲染质量。更高的分辨率和质量会增加渲染时间。&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="89"/>
         <source>&lt;p&gt;&lt;b&gt;Blender Image Render&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Render the current model step with the Blender LDraw add-on. Configure Blender and its add-on through Settings, choose an output image, then select Render.&lt;/p&gt;&lt;p&gt;The preview is scaled to fit the dialog. View Log shows diagnostic output when available.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">&lt;p&gt;&lt;b&gt;Blender 图像渲染&lt;/b&gt;&lt;/p&gt;&lt;p&gt;使用 Blender LDraw 插件渲染当前模型步骤。通过“设置”配置 Blender 及其附加组件，选择输出图像，然后选择“渲染”。&lt;/p&gt;&lt;p&gt;预览会缩放以适合对话框。查看日志显示可用的诊断输出。&lt;/p&gt;</translation>
+        <translation type="obsolete">&lt;p&gt;&lt;b&gt;Blender 图像渲染&lt;/b&gt;&lt;/p&gt;&lt;p&gt;使用 Blender LDraw 插件渲染当前模型步骤。通过“设置”配置 Blender 及其附加组件，选择输出图像，然后选择“渲染”。&lt;/p&gt;&lt;p&gt;预览会缩放以适合对话框。查看日志显示可用的诊断输出。&lt;/p&gt;</translation>
     </message>
     <message>
         <location filename="../qt/lc_renderdialog.cpp" line="90"/>
@@ -15503,10 +16449,9 @@ Unsupported video cards use face tint and colored edges.</source>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;Blender 设置&lt;/b&gt;&lt;/p&gt;&lt;p&gt;配置 Blender 可执行文件、LDraw 导入模块、库路径和渲染设置。在渲染或打开模型之前，必须配置 Blender 和导入模块。&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="101"/>
         <source>Render the current model step with Blender.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">使用 Blender 渲染当前模型步骤。</translation>
+        <translation type="obsolete">使用 Blender 渲染当前模型步骤。</translation>
     </message>
     <message>
         <location filename="../qt/lc_renderdialog.cpp" line="104"/>
@@ -15521,204 +16466,223 @@ Unsupported video cards use face tint and colored edges.</source>
         <translation type="unfinished">配置 Blender 及其 LDraw 导入设置。</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="111"/>
         <source>&lt;p&gt;&lt;b&gt;Open in Blender&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Export the current model step and open it in Blender for editing. Use Settings to configure Blender and its LDraw import add-on, then select Open in Blender.&lt;/p&gt;&lt;p&gt;This mode does not save a rendered image.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">&lt;p&gt;&lt;b&gt;在 Blender 中打开&lt;/b&gt;&lt;/p&gt;&lt;p&gt;导出当前模型步骤并在 Blender 中打开以进行编辑。使用“设置”来配置 Blender 及其 LDraw 导入插件，然后选择“在 Blender 中打开”。&lt;/p&gt;&lt;p&gt;此模式不会保存渲染图像。&lt;/p&gt;</translation>
+        <translation type="obsolete">&lt;p&gt;&lt;b&gt;在 Blender 中打开&lt;/b&gt;&lt;/p&gt;&lt;p&gt;导出当前模型步骤并在 Blender 中打开以进行编辑。使用“设置”来配置 Blender 及其 LDraw 导入插件，然后选择“在 Blender 中打开”。&lt;/p&gt;&lt;p&gt;此模式不会保存渲染图像。&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="112"/>
         <source>&lt;p&gt;&lt;b&gt;Open in Blender&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Import the current model step into Blender for editing. Configure Blender and its LDraw import add-on through Settings if this action is unavailable.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">&lt;p&gt;&lt;b&gt;在 Blender 中打开&lt;/b&gt;&lt;/p&gt;&lt;p&gt;将当前模型步骤导入 Blender 中进行编辑。如果此操作不可用，请通过“设置”配置 Blender 及其 LDraw 导入插件。&lt;/p&gt;</translation>
+        <translation type="obsolete">&lt;p&gt;&lt;b&gt;在 Blender 中打开&lt;/b&gt;&lt;/p&gt;&lt;p&gt;将当前模型步骤导入 Blender 中进行编辑。如果此操作不可用，请通过“设置”配置 Blender 及其 LDraw 导入插件。&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="115"/>
         <source>Import the current model step and open it in Blender.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">导入当前模型步骤并在 Blender 中打开它。</translation>
+        <translation type="obsolete">导入当前模型步骤并在 Blender 中打开它。</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="375"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="371"/>
         <source>Saving Blender Model</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">保存 Blender 模型</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="467"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="466"/>
         <source>Cannot write Blender render script file &apos;%1&apos;:
 %2.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">无法写入 Blender 渲染脚本文件 '%1':
+        <translation type="unfinished">无法写入 Blender 渲染脚本文件 &apos;%1&apos;:
 %2。</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="530"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="529"/>
         <source>errors%1</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">错误%1</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="530"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="529"/>
         <source> and warnings</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished"> 和警告</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="530"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="529"/>
         <source>warnings</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">警告</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="531"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="530"/>
         <source>Open in Blender Output</source>
         <oldsource>Open in Blender output</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">在 Blender 输出中打开</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="532"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="531"/>
         <source>Open in Blender encountered %1. See Show Details...</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">在Blender中打开遇到%1。查看显示详细信息...</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="561"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="560"/>
         <source>Error starting Blender render process.</source>
         <oldsource>Error starting Blender render process</oldsource>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">启动 Blender 渲染进程时出错</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="621"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="620"/>
         <source>Failed to open log file: &apos;%1&apos;:
 %2</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">无法打开日志文件：'%1':
+        <translation type="unfinished">无法打开日志文件：&apos;%1&apos;:
 %2</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="775"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="774"/>
         <source>An error occurred while rendering.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">渲染时发生错误。</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="820"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="819"/>
         <source>Render failed.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">渲染失败。</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="839"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="838"/>
         <source>POV-Ray Settings</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">POV-Ray 设置</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="840"/>
-        <source>&lt;p&gt;&lt;b&gt;POV-Ray Settings&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Set the output image dimensions and rendering quality. Width and height are in pixels, with a minimum of 16. Larger images and higher quality can take longer to render.&lt;/p&gt;&lt;p&gt;Choose OK to save these settings for subsequent renders, or Cancel to keep the previous settings. This dialog does not start rendering.&lt;/p&gt;</source>
-        <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">&lt;p&gt;&lt;b&gt;POV-Ray 设置&lt;/b&gt;&lt;/p&gt;&lt;p&gt;设置输出图像尺寸和渲染质量。宽度和高度以像素为单位，最小为 16。较大的图像和较高的质量可能需要更长的渲染时间。&lt;/p&gt;&lt;p&gt;选择“确定”保存这些设置以供后续渲染，或选择“取消”保留以前的设置。该对话框不会开始渲染。&lt;/p&gt;</translation>
+        <location filename="../qt/lc_renderdialog.cpp" line="839"/>
+        <source>&lt;p&gt;&lt;b&gt;POV-Ray Settings&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Set the output image dimensions and rendering quality. Width and height are in pixels, from 1 to 32768. Larger images and higher quality can take longer to render.&lt;/p&gt;&lt;p&gt;Choose OK to save these settings for subsequent renders, or Cancel to keep the previous settings. This dialog does not start rendering.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="845"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="848"/>
+        <source>Set the rendered image width in pixels (1 to 32768).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_renderdialog.cpp" line="855"/>
+        <source>Set the rendered image height in pixels (1 to 32768).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&lt;p&gt;&lt;b&gt;POV-Ray Settings&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Set the output image dimensions and rendering quality. Width and height are in pixels, with a minimum of 16. Larger images and higher quality can take longer to render.&lt;/p&gt;&lt;p&gt;Choose OK to save these settings for subsequent renders, or Cancel to keep the previous settings. This dialog does not start rendering.&lt;/p&gt;</source>
+        <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
+        <translation type="obsolete">&lt;p&gt;&lt;b&gt;POV-Ray 设置&lt;/b&gt;&lt;/p&gt;&lt;p&gt;设置输出图像尺寸和渲染质量。宽度和高度以像素为单位，最小为 16。较大的图像和较高的质量可能需要更长的渲染时间。&lt;/p&gt;&lt;p&gt;选择“确定”保存这些设置以供后续渲染，或选择“取消”保留以前的设置。该对话框不会开始渲染。&lt;/p&gt;</translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_renderdialog.cpp" line="844"/>
         <source>Width:</source>
         <translation>宽度:</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="849"/>
         <source>Set the rendered image width in pixels (minimum 16).</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">设置渲染图像宽度（以像素为单位）（最小 16）。</translation>
+        <translation type="obsolete">设置渲染图像宽度（以像素为单位）（最小 16）。</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="852"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="851"/>
         <source>Height:</source>
         <translation>高度:</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="856"/>
         <source>Set the rendered image height in pixels (minimum 16).</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">设置渲染图像的高度（以像素为单位）（最小 16）。</translation>
+        <translation type="obsolete">设置渲染图像的高度（以像素为单位）（最小 16）。</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="861"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="860"/>
         <source>High</source>
         <translation>高</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="861"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="860"/>
         <source>Medium</source>
         <translation>中</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="861"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="860"/>
         <source>Low</source>
         <translation>低</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="863"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="862"/>
         <source>Choose the rendering quality; higher quality can take longer.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">选择渲染质量；更高的质量可能需要更长的时间。</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="864"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="863"/>
         <source>&lt;p&gt;&lt;b&gt;Rendering Quality&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Low uses POV-Ray&apos;s default quality without additional antialiasing options. Medium uses quality level 5 with antialiasing. High uses quality level 11 with additional antialiasing settings.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;渲染质量&lt;/b&gt;&lt;/p&gt;&lt;p&gt;低使用 POV-Ray 的默认质量，无需额外的抗锯齿选项。中使用质量级别 5 和抗锯齿功能。高使用质量级别 11 以及附加的抗锯齿设置。&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="913"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="891"/>
+        <source>Please enter a width between 1 and %1 pixels.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_renderdialog.cpp" line="898"/>
+        <source>Please enter a height between 1 and %1 pixels.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_renderdialog.cpp" line="938"/>
         <source>POV-Ray standard error file not found: &apos;%1&apos;.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">未找到 POV-Ray 标准错误文件：'%1'。</translation>
+        <translation type="unfinished">未找到 POV-Ray 标准错误文件：&apos;%1&apos;。</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="918"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="943"/>
         <source>Blender standard output file not found: &apos;%1&apos;.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">未找到 Blender 标准输出文件：'%1'。</translation>
+        <translation type="unfinished">未找到 Blender 标准输出文件：&apos;%1&apos;。</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="923"/>
-        <location filename="../qt/lc_renderdialog.cpp" line="931"/>
-        <location filename="../qt/lc_renderdialog.cpp" line="940"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="948"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="956"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="965"/>
         <source>Render Log</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">渲染日志</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="931"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="956"/>
         <source>Error opening log file &apos;%1&apos;:
 %2.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">打开日志文件 '%1':
+        <translation type="unfinished">打开日志文件 &apos;%1&apos;:
 %2 时出错。</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="941"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="966"/>
         <source>&lt;p&gt;&lt;b&gt;Render Log&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Read the renderer output to investigate warnings or a failed render. Select text and copy it with the standard keyboard shortcut when reporting a problem. Close returns to the Render dialog.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">&lt;p&gt;&lt;b&gt;渲染日志&lt;/b&gt;&lt;/p&gt;&lt;p&gt;读取渲染器输出以调查警告或渲染失败。选择文本并在报告问题时使用标准键盘快捷键进行复制。关闭返回“渲染”对话框。&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="948"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="973"/>
         <source>Renderer Output</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">渲染器输出</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="949"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="974"/>
         <source>Read and copy renderer output and diagnostic messages.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">读取并复制渲染器输出和诊断消息。</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="859"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="858"/>
         <source>Quality:</source>
         <translation>质量:</translation>
     </message>
@@ -15799,8 +16763,8 @@ Unsupported video cards use face tint and colored edges.</source>
         <translation>确定要取消当前渲染吗？</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="355"/>
-        <location filename="../qt/lc_renderdialog.cpp" line="555"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="351"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="554"/>
         <source>Cancel</source>
         <translation>取消</translation>
     </message>
@@ -15809,7 +16773,7 @@ Unsupported video cards use face tint and colored edges.</source>
         <translation type="vanished">错误</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="362"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="358"/>
         <source>Error starting POV-Ray.</source>
         <translation>启动 POV-Ray 时出错。</translation>
     </message>
@@ -15818,7 +16782,7 @@ Unsupported video cards use face tint and colored edges.</source>
         <translation type="vanished">渲染时发生错误。请检查详情或重试。</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="798"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="797"/>
         <source>Error writing to file &apos;%1&apos;:
 %2</source>
         <translation>写入文件 &apos;%1&apos; 时出错:
@@ -15831,49 +16795,144 @@ Unsupported video cards use face tint and colored edges.</source>
 %3</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="827"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="826"/>
         <source>Select Output File</source>
         <translation>选择输出文件</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="827"/>
+        <location filename="../qt/lc_renderdialog.cpp" line="826"/>
         <source>Supported Image Files (*.bmp *.png *.jpg);;BMP Files (*.bmp);;PNG Files (*.png);;JPEG Files (*.jpg);;All Files (*.*)</source>
         <translation>支持的图像文件 (*.bmp *.png *.jpg);;BMP 文件 (*.bmp);;PNG 文件 (*.png);;JPEG 文件 (*.jpg);;所有文件 (*.*)</translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="89" />
-        <source>&lt;p&gt;&lt;b&gt;Blender Image Render&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Render the main model with the Blender LDraw add-on at its last building step. Configure Blender and its add-on through Settings, choose an output image, then select Render.&lt;/p&gt;&lt;p&gt;The preview is scaled to fit the dialog. View Log shows diagnostic output when available.&lt;/p&gt;</source>
-        <translation type="unfinished" />
+        <location filename="../qt/lc_renderdialog.cpp" line="89"/>
+        <source>&lt;p&gt;&lt;b&gt;Blender Image Render&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Render the main model with the Blender LDraw add-on at its last building step. Configure Blender and its add-on through Settings. Choose an output image and select Render, or select Open in Blender to edit the model without rendering an image.&lt;/p&gt;&lt;p&gt;The preview is scaled to fit the dialog. View Log shows diagnostic output when available.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="101" />
+        <location filename="../qt/lc_renderdialog.cpp" line="101"/>
         <source>Render the main model with Blender.</source>
-        <translation type="unfinished" />
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="111" />
+        <location filename="../qt/lc_renderdialog.cpp" line="111"/>
         <source>&lt;p&gt;&lt;b&gt;Open in Blender&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Export the main model at its last building step and open it in Blender for editing. Use Settings to configure Blender and its LDraw import add-on, then select Open in Blender.&lt;/p&gt;&lt;p&gt;This mode does not save a rendered image.&lt;/p&gt;</source>
-        <translation type="unfinished" />
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="112" />
+        <location filename="../qt/lc_renderdialog.cpp" line="112"/>
         <source>&lt;p&gt;&lt;b&gt;Open in Blender&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Import the main model at its last building step into Blender for editing. Configure Blender and its LDraw import add-on through Settings if this action is unavailable.&lt;/p&gt;</source>
-        <translation type="unfinished" />
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="115" />
+        <location filename="../qt/lc_renderdialog.cpp" line="115"/>
         <source>Import the main model and open it in Blender.</source>
-        <translation type="unfinished" />
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="81" />
+        <location filename="../qt/lc_renderdialog.cpp" line="81"/>
         <source>&lt;p&gt;&lt;b&gt;POV-Ray Image Render&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Render the main model using POV-Ray at its last building step. Choose an output image, then use Settings to set its dimensions and quality. Select Render to start.&lt;/p&gt;&lt;p&gt;The preview is scaled to fit the dialog. View Log shows diagnostic output when available.&lt;/p&gt;</source>
-        <translation type="unfinished" />
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../qt/lc_renderdialog.cpp" line="82" />
+        <location filename="../qt/lc_renderdialog.cpp" line="82"/>
         <source>Render the main model with POV-Ray.</source>
-        <translation type="unfinished" />
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Camera:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose the view to render.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&lt;p&gt;&lt;b&gt;Camera&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Current View uses the active view&apos;s camera. Choose a camera from the main model to render that view. All Cameras renders the main model once per camera and numbers the output files in camera order.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not create temporary files for rendering.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Camera %1/%2 (%3): %p%</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not create a temporary Blender model in &apos;%1&apos;.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not copy the Blender render preferences.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not set the camera in the Blender render preferences.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Current View</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>All Cameras (%1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The output file &apos;%1&apos; already exists. Enable Overwrite Image in the Blender settings to replace it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>eyesight-ng Image Render</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&lt;p&gt;&lt;b&gt;eyesight-ng Image Render&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Render the main model at its last building step with eyesight-ng, a path tracer based on Cycles. The image is rendered from the current view or a camera of the model, with the lights of the model. eyesight-ng is a separate program: configure its executable through Settings, choose an output image, then select Render.&lt;/p&gt;&lt;p&gt;The preview shows the image while it is being rendered. View Log shows diagnostic output when available.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set the image, the scene around the model and the eyesight-ng renderer.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&lt;p&gt;&lt;b&gt;eyesight-ng Settings&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Set the image size, quality and background, the environment and sun around the model, the stud logo, and the eyesight-ng executable, LDraw library and device. Scene templates save the image and scene settings under a name.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Render the main model with eyesight-ng.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>eyesight-ng not configured. Use Settings to configure.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Some camera images already exist. Replace them?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not start &apos;%1&apos;:
+%2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not start Blender.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&lt;p&gt;eyesight-ng executable not found: &apos;%1&apos;.&lt;/p&gt;&lt;p&gt;eyesight-ng is a separate program; &lt;a href=&quot;%2&quot;&gt;download it&lt;/a&gt; and choose its executable in Settings.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>eyesight-ng needs an LDraw library, but LeoCAD uses its built-in parts library.
+Use Settings to choose an LDraw library folder or zip file.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Environment image not found: &apos;%1&apos;.
+Use Settings to choose an HDR image.</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -16043,7 +17102,7 @@ Unsupported video cards use face tint and colored edges.</source>
         <location filename="../common/lc_setsdatabasedialog.ui" line="98"/>
         <source>Set data provided by &lt;a href=&quot;https://www.rebrickable.com&quot;&gt;Rebrickable&lt;/a&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">设置 &lt;a href="https://www.rebrickable.com"&gt;Rebrickable&lt;/a&gt; 提供的数据</translation>
+        <translation type="unfinished">设置 &lt;a href=&quot;https://www.rebrickable.com&quot;&gt;Rebrickable&lt;/a&gt; 提供的数据</translation>
     </message>
     <message>
         <source>Sets Database provided by &lt;a href=&quot;https://www.rebrickable.com&quot;&gt;Rebrickable&lt;/a&gt;</source>
@@ -16127,7 +17186,7 @@ Unsupported video cards use face tint and colored edges.</source>
         <location filename="../common/lc_texture.cpp" line="199"/>
         <source>Could not load texture &apos;%1&apos;.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">无法加载纹理 '%1'。</translation>
+        <translation type="unfinished">无法加载纹理 &apos;%1&apos;。</translation>
     </message>
     <message>
         <location filename="../common/lc_texture.cpp" line="202"/>
@@ -16152,7 +17211,7 @@ Unsupported video cards use face tint and colored edges.</source>
         <location filename="../common/lc_texture.cpp" line="214"/>
         <source>Texture &apos;%1&apos; failed to load.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">纹理 '%1' 加载失败。</translation>
+        <translation type="unfinished">纹理 &apos;%1&apos; 加载失败。</translation>
     </message>
 </context>
 <context>
@@ -16241,7 +17300,7 @@ Unsupported video cards use face tint and colored edges.</source>
         <location filename="../common/lc_updatedialog.cpp" line="124"/>
         <source>&lt;p&gt;Visit &lt;a href=&quot;https://github.com/leozide/leocad/releases&quot;&gt;https://github.com/leozide/leocad/releases&lt;/a&gt; to download.&lt;/p&gt;</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">&lt;p&gt;访问&lt;a href="https://github.com/leozide/leocad/releases"&gt;https://github.com/leozide/leocad/releases&lt;/a&gt;下载.&lt;/p&gt;</translation>
+        <translation type="unfinished">&lt;p&gt;访问&lt;a href=&quot;https://github.com/leozide/leocad/releases&quot;&gt;https://github.com/leozide/leocad/releases&lt;/a&gt;下载.&lt;/p&gt;</translation>
     </message>
     <message>
         <location filename="../common/lc_updatedialog.cpp" line="130"/>
@@ -16269,15 +17328,16 @@ Unsupported video cards use face tint and colored edges.</source>
         <translation type="vanished">LeoCAD</translation>
     </message>
     <message>
-        <location filename="../common/lc_view.cpp" line="761"/>
-        <location filename="../common/lc_view.cpp" line="795"/>
-        <location filename="../common/lc_view.cpp" line="805"/>
+        <location filename="../common/lc_view.cpp" line="839"/>
+        <location filename="../common/lc_view.cpp" line="847"/>
+        <location filename="../common/lc_view.cpp" line="887"/>
+        <location filename="../common/lc_view.cpp" line="889"/>
         <source>Error creating images.</source>
         <translation>创建图像时出错。</translation>
     </message>
     <message>
-        <location filename="../common/lc_view.cpp" line="761"/>
-        <location filename="../common/lc_view.cpp" line="795"/>
+        <location filename="../common/lc_view.cpp" line="839"/>
+        <location filename="../common/lc_view.cpp" line="887"/>
         <source>Create Step Images</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">创建步骤图像</translation>
@@ -16287,7 +17347,7 @@ Unsupported video cards use face tint and colored edges.</source>
         <translation type="vanished">错误</translation>
     </message>
     <message>
-        <location filename="../common/lc_view.cpp" line="822"/>
+        <location filename="../common/lc_view.cpp" line="878"/>
         <source>Error writing to file &apos;%1&apos;:
 %2</source>
         <translation>写入文件 &apos;%1&apos; 时出错:
@@ -16297,22 +17357,22 @@ Unsupported video cards use face tint and colored edges.</source>
 <context>
     <name>lcViewWidget</name>
     <message>
-        <location filename="../common/lc_viewwidget.cpp" line="43"/>
+        <location filename="../common/lc_viewwidget.cpp" line="44"/>
         <source>&lt;p&gt;&lt;b&gt;In-place Editing&lt;/b&gt;&lt;/p&gt;&lt;p&gt;The path shows the model being edited inside this view. The last name is the current editing target. Choose an earlier name to edit that ancestor, or the close button to return to the tab&apos;s model.&lt;/p&gt;</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../common/lc_viewwidget.cpp" line="58"/>
+        <location filename="../common/lc_viewwidget.cpp" line="59"/>
         <source>End Editing</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../common/lc_viewwidget.cpp" line="59"/>
+        <location filename="../common/lc_viewwidget.cpp" line="60"/>
         <source>Return to editing the tab&apos;s model.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../common/lc_viewwidget.cpp" line="147"/>
+        <location filename="../common/lc_viewwidget.cpp" line="151"/>
         <source>Editing model: %1</source>
         <translation type="unfinished"></translation>
     </message>

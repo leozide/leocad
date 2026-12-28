@@ -1,0 +1,629 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>lcEyesightSettingsDialog</class>
+ <widget class="QDialog" name="lcEyesightSettingsDialog">
+  <property name="windowTitle">
+   <string>eyesight-ng Settings</string>
+  </property>
+  <property name="whatsThis">
+   <string>&lt;p&gt;&lt;b&gt;eyesight-ng Settings&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Set the image, the scene around the model and the renderer. Presets save the image and scene settings under a name, so you can switch between looks such as a sunny outdoor scene and a night scene.&lt;/p&gt;&lt;p&gt;Choose OK to apply these settings while the render dialog is open. Use Save to keep image and scene settings as a preset. Each new render dialog starts with Default and remembers your executable, LDraw library, and device.&lt;/p&gt;</string>
+  </property>
+  <layout class="QVBoxLayout" name="MainLayout">
+   <item>
+    <widget class="QGroupBox" name="PresetGroup">
+     <property name="whatsThis">
+      <string>&lt;p&gt;&lt;b&gt;Presets&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Load a saved set of image and scene settings, or save the current one under a name. The executable, the LDraw library and the device are not part of a preset.&lt;/p&gt;&lt;p&gt;Default restores the initial image and scene settings. An asterisk means the settings differ from the selected preset. Saving or deleting a preset takes effect even if you cancel this dialog.&lt;/p&gt;</string>
+     </property>
+     <property name="title">
+      <string>Presets</string>
+     </property>
+     <layout class="QHBoxLayout" name="PresetLayout">
+      <item>
+       <widget class="QComboBox" name="PresetComboBox">
+        <property name="sizePolicy">
+         <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+          <horstretch>0</horstretch>
+          <verstretch>0</verstretch>
+         </sizepolicy>
+        </property>
+        <property name="toolTip">
+         <string>Choose a preset to load its settings.</string>
+        </property>
+        <property name="accessibleName">
+         <string>Preset</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QPushButton" name="PresetSaveButton">
+        <property name="toolTip">
+         <string>Save the current image and scene settings as a named preset.</string>
+        </property>
+        <property name="text">
+         <string>Save...</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QPushButton" name="PresetDeleteButton">
+        <property name="toolTip">
+         <string>Delete the selected preset.</string>
+        </property>
+        <property name="text">
+         <string>Delete</string>
+        </property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QGroupBox" name="ImageGroup">
+     <property name="title">
+      <string>Image</string>
+     </property>
+     <layout class="QFormLayout" name="ImageLayout">
+      <item row="0" column="0">
+       <widget class="QLabel" name="WidthLabel">
+        <property name="text">
+         <string>Width:</string>
+        </property>
+        <property name="buddy">
+         <cstring>WidthEdit</cstring>
+        </property>
+       </widget>
+      </item>
+      <item row="0" column="1">
+       <widget class="QLineEdit" name="WidthEdit">
+        <property name="toolTip">
+         <string>Set the rendered image width in pixels (1 to 32768).</string>
+        </property>
+       </widget>
+      </item>
+      <item row="1" column="0">
+       <widget class="QLabel" name="HeightLabel">
+        <property name="text">
+         <string>Height:</string>
+        </property>
+        <property name="buddy">
+         <cstring>HeightEdit</cstring>
+        </property>
+       </widget>
+      </item>
+      <item row="1" column="1">
+       <widget class="QLineEdit" name="HeightEdit">
+        <property name="toolTip">
+         <string>Set the rendered image height in pixels (1 to 32768).</string>
+        </property>
+       </widget>
+      </item>
+      <item row="2" column="0">
+       <widget class="QLabel" name="QualityLabel">
+        <property name="text">
+         <string>Quality:</string>
+        </property>
+        <property name="buddy">
+         <cstring>QualityComboBox</cstring>
+        </property>
+       </widget>
+      </item>
+      <item row="2" column="1">
+       <widget class="QComboBox" name="QualityComboBox">
+        <property name="toolTip">
+         <string>Choose how many samples per pixel are rendered; more samples reduce noise but take longer.</string>
+        </property>
+        <property name="whatsThis">
+         <string>&lt;p&gt;&lt;b&gt;Quality&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Preview renders quickly with some noise, Standard suits most images and Fine takes longest for the cleanest result. Custom uses the number of samples you enter.&lt;/p&gt;</string>
+        </property>
+       </widget>
+      </item>
+      <item row="3" column="0">
+       <widget class="QLabel" name="SamplesLabel">
+        <property name="text">
+         <string>Samples:</string>
+        </property>
+        <property name="buddy">
+         <cstring>SamplesSpinBox</cstring>
+        </property>
+       </widget>
+      </item>
+      <item row="3" column="1">
+       <widget class="QSpinBox" name="SamplesSpinBox">
+        <property name="toolTip">
+         <string>Set the number of samples per pixel for the Custom quality.</string>
+        </property>
+        <property name="minimum">
+         <number>1</number>
+        </property>
+        <property name="maximum">
+         <number>65536</number>
+        </property>
+       </widget>
+      </item>
+      <item row="4" column="0">
+       <widget class="QLabel" name="BackgroundLabel">
+        <property name="text">
+         <string>Background:</string>
+        </property>
+        <property name="buddy">
+         <cstring>BackgroundComboBox</cstring>
+        </property>
+       </widget>
+      </item>
+      <item row="4" column="1">
+       <widget class="QWidget" name="BackgroundRow" native="true">
+        <layout class="QHBoxLayout" name="BackgroundLayout" stretch="1,0">
+         <property name="leftMargin">
+          <number>0</number>
+         </property>
+         <property name="topMargin">
+          <number>0</number>
+         </property>
+         <property name="rightMargin">
+          <number>0</number>
+         </property>
+         <property name="bottomMargin">
+          <number>0</number>
+         </property>
+         <item>
+          <widget class="QComboBox" name="BackgroundComboBox">
+           <property name="toolTip">
+            <string>Choose what fills the image behind the model.</string>
+           </property>
+           <property name="whatsThis">
+            <string>&lt;p&gt;&lt;b&gt;Background&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Environment shows the sky, the lightbox or the HDR image behind the model. Color shows a plain color instead, and Transparent leaves the background empty; save the image as PNG to keep the transparency. The shadows on the floor stay, and the environment still lights the model in every case.&lt;/p&gt;</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QToolButton" name="BackgroundColorButton">
+           <property name="toolTip">
+            <string>Choose the background color.</string>
+           </property>
+           <property name="accessibleName">
+            <string>Background Color</string>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QGroupBox" name="SceneGroup">
+     <property name="title">
+      <string>Scene</string>
+     </property>
+     <layout class="QFormLayout" name="SceneLayout">
+      <item row="0" column="0">
+       <widget class="QLabel" name="EnvironmentLabel">
+        <property name="text">
+         <string>Environment:</string>
+        </property>
+        <property name="buddy">
+         <cstring>EnvironmentComboBox</cstring>
+        </property>
+       </widget>
+      </item>
+      <item row="0" column="1">
+       <widget class="QComboBox" name="EnvironmentComboBox">
+        <property name="toolTip">
+         <string>Choose the light and background eyesight-ng adds around the model.</string>
+        </property>
+        <property name="whatsThis">
+         <string>&lt;p&gt;&lt;b&gt;Environment&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Outdoor lights the model with a sunny sky, Lightbox with the soft light of a room with large soft boxes, the night scenes with distant lights, lamps or streetlights under a dark sky; they add a floor that catches shadows. Space shows a starry sky with a small bright sun and lets the model float without a floor. Plain adds no sky, floor or light rig, only two default lights. Custom HDR Image lights the model with an HDR image of your choice, such as a night sky, and adds the floor.&lt;/p&gt;&lt;p&gt;Lights placed in the model are added to the environment and replace its default light rig.&lt;/p&gt;</string>
+        </property>
+       </widget>
+      </item>
+      <item row="1" column="0">
+       <widget class="QLabel" name="EnvironmentMapLabel">
+        <property name="text">
+         <string>HDR Image:</string>
+        </property>
+        <property name="buddy">
+         <cstring>EnvironmentMapEdit</cstring>
+        </property>
+       </widget>
+      </item>
+      <item row="1" column="1">
+       <widget class="QWidget" name="EnvironmentMapRow" native="true">
+        <layout class="QHBoxLayout" name="EnvironmentMapLayout" stretch="1,0">
+         <property name="leftMargin">
+          <number>0</number>
+         </property>
+         <property name="topMargin">
+          <number>0</number>
+         </property>
+         <property name="rightMargin">
+          <number>0</number>
+         </property>
+         <property name="bottomMargin">
+          <number>0</number>
+         </property>
+         <item>
+          <widget class="QLineEdit" name="EnvironmentMapEdit">
+           <property name="minimumSize">
+            <size>
+             <width>320</width>
+             <height>0</height>
+            </size>
+           </property>
+           <property name="toolTip">
+            <string>Set the HDR image that lights the model and fills the background when the environment is Custom HDR Image.</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QToolButton" name="EnvironmentMapBrowseButton">
+           <property name="toolTip">
+            <string>Set the HDR image that lights the model and fills the background when the environment is Custom HDR Image.</string>
+           </property>
+           <property name="accessibleName">
+            <string>Browse</string>
+           </property>
+           <property name="text">
+            <string notr="true">...</string>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </widget>
+      </item>
+      <item row="2" column="0">
+       <widget class="QLabel" name="BrightnessLabel">
+        <property name="text">
+         <string>Brightness:</string>
+        </property>
+        <property name="buddy">
+         <cstring>BrightnessSpinBox</cstring>
+        </property>
+       </widget>
+      </item>
+      <item row="2" column="1">
+       <widget class="QSpinBox" name="BrightnessSpinBox">
+        <property name="toolTip">
+         <string>Scale the light of the environment; lower it for a night scene lit by the lights in the model.</string>
+        </property>
+        <property name="whatsThis">
+         <string>&lt;p&gt;&lt;b&gt;Brightness&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Scales the light and background of the environment, 100 % keeps it as it is. Lower it, for example to 5 %, for a dark scene that the lights placed in the model light up. It does not change the lights in the model.&lt;/p&gt;</string>
+        </property>
+        <property name="minimum">
+         <number>0</number>
+        </property>
+        <property name="maximum">
+         <number>1000</number>
+        </property>
+        <property name="singleStep">
+         <number>10</number>
+        </property>
+       </widget>
+      </item>
+      <item row="3" column="0">
+       <widget class="QLabel" name="LightStrengthLabel">
+        <property name="text">
+         <string>Model Lights:</string>
+        </property>
+        <property name="buddy">
+         <cstring>LightStrengthSpinBox</cstring>
+        </property>
+       </widget>
+      </item>
+      <item row="3" column="1">
+       <widget class="QSpinBox" name="LightStrengthSpinBox">
+        <property name="toolTip">
+         <string>Scale the lights placed in the model.</string>
+        </property>
+        <property name="whatsThis">
+         <string>&lt;p&gt;&lt;b&gt;Model Lights&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Scales the strength of all lights placed in the model, 100 % keeps them as they are. It does not change the light of the environment, which Brightness sets.&lt;/p&gt;</string>
+        </property>
+        <property name="minimum">
+         <number>0</number>
+        </property>
+        <property name="maximum">
+         <number>1000</number>
+        </property>
+        <property name="singleStep">
+         <number>10</number>
+        </property>
+       </widget>
+      </item>
+      <item row="4" column="0">
+       <widget class="QLabel" name="HazeLabel">
+        <property name="text">
+         <string>Light Beams:</string>
+        </property>
+        <property name="buddy">
+         <cstring>HazeSpinBox</cstring>
+        </property>
+       </widget>
+      </item>
+      <item row="4" column="1">
+       <widget class="QSpinBox" name="HazeSpinBox">
+        <property name="toolTip">
+         <string>Show the beams of the lights placed in the model in a light haze.</string>
+        </property>
+        <property name="whatsThis">
+         <string>&lt;p&gt;&lt;b&gt;Light Beams&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Fills the scene with a haze that only the lights placed in the model light up, so their beams become visible; the haze itself is not shown. 3 % is a light haze, higher values give stronger beams. Off by default.&lt;/p&gt;&lt;p&gt;It also switches eyesight-ng to its physical light model, in which the lights shine through transparent parts and light the ground. Rendering takes longer.&lt;/p&gt;</string>
+        </property>
+        <property name="specialValueText">
+         <string>Off</string>
+        </property>
+        <property name="minimum">
+         <number>0</number>
+        </property>
+        <property name="maximum">
+         <number>50</number>
+        </property>
+       </widget>
+      </item>
+      <item row="5" column="0">
+       <widget class="QLabel" name="SunDirectionLabel">
+        <property name="text">
+         <string>Sun Direction:</string>
+        </property>
+        <property name="buddy">
+         <cstring>SunDirectionSpinBox</cstring>
+        </property>
+       </widget>
+      </item>
+      <item row="5" column="1">
+       <widget class="QSpinBox" name="SunDirectionSpinBox">
+        <property name="toolTip">
+         <string>Turn the environment and its sun around the model.</string>
+        </property>
+        <property name="whatsThis">
+         <string>&lt;p&gt;&lt;b&gt;Sun Direction&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Turns the environment around the vertical axis, which moves the sun and the shadows around the model. 0° keeps the default, where the outdoor sun comes from the front left.&lt;/p&gt;</string>
+        </property>
+        <property name="wrapping">
+         <bool>true</bool>
+        </property>
+        <property name="minimum">
+         <number>-180</number>
+        </property>
+        <property name="maximum">
+         <number>180</number>
+        </property>
+        <property name="singleStep">
+         <number>15</number>
+        </property>
+       </widget>
+      </item>
+      <item row="6" column="0">
+       <widget class="QLabel" name="SunTiltLabel">
+        <property name="text">
+         <string>Sun Tilt:</string>
+        </property>
+        <property name="buddy">
+         <cstring>SunTiltSpinBox</cstring>
+        </property>
+       </widget>
+      </item>
+      <item row="6" column="1">
+       <widget class="QSpinBox" name="SunTiltSpinBox">
+        <property name="toolTip">
+         <string>Tilt the environment to raise or lower the sun.</string>
+        </property>
+        <property name="whatsThis">
+         <string>&lt;p&gt;&lt;b&gt;Sun Tilt&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Tilts the environment around the horizontal axis, which raises or lowers the sun. The horizon of the background tilts with it, so keep small values when the background is visible.&lt;/p&gt;</string>
+        </property>
+        <property name="minimum">
+         <number>-90</number>
+        </property>
+        <property name="maximum">
+         <number>90</number>
+        </property>
+        <property name="singleStep">
+         <number>5</number>
+        </property>
+       </widget>
+      </item>
+      <item row="7" column="1">
+       <widget class="QCheckBox" name="GroundShadowCheckBox">
+        <property name="toolTip">
+         <string>Show the shadow of the model on an invisible floor.</string>
+        </property>
+        <property name="whatsThis">
+         <string>&lt;p&gt;&lt;b&gt;Ground Shadow&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Places an invisible floor under the model that only shows the shadows falling on it. Turn it off for a model that floats in front of the background. Plain has no floor.&lt;/p&gt;</string>
+        </property>
+        <property name="text">
+         <string>Ground Shadow</string>
+        </property>
+       </widget>
+      </item>
+      <item row="8" column="0">
+       <widget class="QLabel" name="StudLogoLabel">
+        <property name="text">
+         <string>Stud Logo:</string>
+        </property>
+        <property name="buddy">
+         <cstring>StudLogoComboBox</cstring>
+        </property>
+       </widget>
+      </item>
+      <item row="8" column="1">
+       <widget class="QComboBox" name="StudLogoComboBox">
+        <property name="toolTip">
+         <string>Choose the logo on the studs.</string>
+        </property>
+        <property name="whatsThis">
+         <string>&lt;p&gt;&lt;b&gt;Stud Logo&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Choose the logo eyesight-ng puts on the studs. Same as Stud Style follows the stud style of the LeoCAD preferences. The logo shapes come from the LDraw library.&lt;/p&gt;</string>
+        </property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QGroupBox" name="RendererGroup">
+     <property name="title">
+      <string>Renderer</string>
+     </property>
+     <layout class="QFormLayout" name="RendererLayout">
+      <item row="0" column="0">
+       <widget class="QLabel" name="ExecutableLabel">
+        <property name="text">
+         <string>Executable:</string>
+        </property>
+        <property name="buddy">
+         <cstring>ExecutableEdit</cstring>
+        </property>
+       </widget>
+      </item>
+      <item row="0" column="1">
+       <widget class="QWidget" name="ExecutableRow" native="true">
+        <layout class="QHBoxLayout" name="ExecutableLayout" stretch="1,0">
+         <property name="leftMargin">
+          <number>0</number>
+         </property>
+         <property name="topMargin">
+          <number>0</number>
+         </property>
+         <property name="rightMargin">
+          <number>0</number>
+         </property>
+         <property name="bottomMargin">
+          <number>0</number>
+         </property>
+         <item>
+          <widget class="QLineEdit" name="ExecutableEdit">
+           <property name="minimumSize">
+            <size>
+             <width>320</width>
+             <height>0</height>
+            </size>
+           </property>
+           <property name="toolTip">
+            <string>Set the path of the eyesight-ng executable.</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QToolButton" name="ExecutableBrowseButton">
+           <property name="toolTip">
+            <string>Set the path of the eyesight-ng executable.</string>
+           </property>
+           <property name="accessibleName">
+            <string>Browse</string>
+           </property>
+           <property name="text">
+            <string notr="true">...</string>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </widget>
+      </item>
+      <item row="1" column="0">
+       <widget class="QLabel" name="LDrawLabel">
+        <property name="text">
+         <string>LDraw Library:</string>
+        </property>
+        <property name="buddy">
+         <cstring>LDrawEdit</cstring>
+        </property>
+       </widget>
+      </item>
+      <item row="1" column="1">
+       <widget class="QWidget" name="LDrawRow" native="true">
+        <layout class="QHBoxLayout" name="LDrawLayout" stretch="1,0">
+         <property name="leftMargin">
+          <number>0</number>
+         </property>
+         <property name="topMargin">
+          <number>0</number>
+         </property>
+         <property name="rightMargin">
+          <number>0</number>
+         </property>
+         <property name="bottomMargin">
+          <number>0</number>
+         </property>
+         <item>
+          <widget class="QLineEdit" name="LDrawEdit">
+           <property name="minimumSize">
+            <size>
+             <width>320</width>
+             <height>0</height>
+            </size>
+           </property>
+           <property name="toolTip">
+            <string>Set the LDraw library eyesight-ng reads parts from, a folder or a zip file such as complete.zip. Leave empty to use the parts library of LeoCAD.</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QToolButton" name="LDrawBrowseButton">
+           <property name="toolTip">
+            <string>Set the LDraw library eyesight-ng reads parts from, a folder or a zip file such as complete.zip. Leave empty to use the parts library of LeoCAD.</string>
+           </property>
+           <property name="accessibleName">
+            <string>Browse</string>
+           </property>
+           <property name="text">
+            <string notr="true">...</string>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </widget>
+      </item>
+      <item row="2" column="0">
+       <widget class="QLabel" name="DeviceLabel">
+        <property name="text">
+         <string>Device:</string>
+        </property>
+        <property name="buddy">
+         <cstring>DeviceComboBox</cstring>
+        </property>
+       </widget>
+      </item>
+      <item row="2" column="1">
+       <widget class="QComboBox" name="DeviceComboBox">
+        <property name="toolTip">
+         <string>Choose the device eyesight-ng renders on.</string>
+        </property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QDialogButtonBox" name="ButtonBox">
+     <property name="standardButtons">
+      <set>QDialogButtonBox::StandardButton::Cancel|QDialogButtonBox::StandardButton::Help|QDialogButtonBox::StandardButton::Ok</set>
+     </property>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <tabstops>
+  <tabstop>PresetComboBox</tabstop>
+  <tabstop>PresetSaveButton</tabstop>
+  <tabstop>PresetDeleteButton</tabstop>
+  <tabstop>WidthEdit</tabstop>
+  <tabstop>HeightEdit</tabstop>
+  <tabstop>QualityComboBox</tabstop>
+  <tabstop>SamplesSpinBox</tabstop>
+  <tabstop>BackgroundComboBox</tabstop>
+  <tabstop>BackgroundColorButton</tabstop>
+  <tabstop>EnvironmentComboBox</tabstop>
+  <tabstop>EnvironmentMapEdit</tabstop>
+  <tabstop>EnvironmentMapBrowseButton</tabstop>
+  <tabstop>BrightnessSpinBox</tabstop>
+  <tabstop>LightStrengthSpinBox</tabstop>
+  <tabstop>HazeSpinBox</tabstop>
+  <tabstop>SunDirectionSpinBox</tabstop>
+  <tabstop>SunTiltSpinBox</tabstop>
+  <tabstop>GroundShadowCheckBox</tabstop>
+  <tabstop>StudLogoComboBox</tabstop>
+  <tabstop>ExecutableEdit</tabstop>
+  <tabstop>ExecutableBrowseButton</tabstop>
+  <tabstop>LDrawEdit</tabstop>
+  <tabstop>LDrawBrowseButton</tabstop>
+  <tabstop>DeviceComboBox</tabstop>
+ </tabstops>
+ <resources/>
+ <connections/>
+</ui>

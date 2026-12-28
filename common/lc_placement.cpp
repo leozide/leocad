@@ -6,6 +6,7 @@
 #include "lc_piecedata.h"
 #include "piece.h"
 #include "object.h"
+#include "project.h"
 
 constexpr float lcPlacementScreenLimit = 12.0f;
 constexpr float lcPlacementSwitchMargin = 3.0f;
@@ -450,17 +451,41 @@ bool lcPlacementSolver::RetainConnectionPlacement(const lcPieceData* InsertData)
 	return false;
 }
 
+static const lcModel* lcConnectionModel(const lcPieceData* PieceData)
+{
+	return PieceData->IsProject() ? PieceData->GetProject()->GetMainModel() : PieceData->GetModel();
+}
+
+template<typename Visitor>
+static void lcVisitConnectionParts(const lcPieceData* PieceData, const lcMatrix44& Transform, const Visitor& Visit)
+{
+	if (const lcModel* Model = lcConnectionModel(PieceData))
+	{
+		for (const std::unique_ptr<lcPiece>& Piece : Model->GetPieces())
+			if (Piece->IsVisibleInSubModel())
+				lcVisitConnectionParts(Piece->mPieceData.Get(), lcMul(Piece->GetWorldMatrixAtStep(LC_STEP_MAX), Transform), Visit);
+	}
+	else
+		Visit(PieceData, Transform);
+}
+
 void lcPlacementSolver::AddConnectionEndpoints(std::vector<lcPlacementSolver::ConnectionEndpoint>& Endpoints, const lcPiece* Piece,
 	const lcPieceData* PieceData, const lcMatrix44& Transform)
 {
-	const lcConnections& Connections = PieceData->GetConnections();
-	for (size_t Index = 0; Index < Connections.size(); Index++)
+	// Keep the top-level piece for picking, but distinguish repeated parts inside it for occupancy and retention.
+	size_t Instance = 0;
+	lcVisitConnectionParts(PieceData, Transform, [&](const lcPieceData* Part, const lcMatrix44& World)
 	{
-		const lcPlacementSolver::ConnectionPoint Point(Connections[Index], Transform);
-		const lcVector3& Position = Point.Position;
-		if (std::isfinite(Position.x) && std::isfinite(Position.y) && std::isfinite(Position.z))
-			Endpoints.push_back({ Piece, Point, std::nullopt, PieceData, Index });
-	}
+		const lcConnections& Connections = Part->GetConnections();
+		for (size_t Index = 0; Index < Connections.size(); Index++)
+		{
+			const ConnectionPoint Point(Connections[Index], World);
+			const lcVector3& Position = Point.Position;
+			if (std::isfinite(Position.x) && std::isfinite(Position.y) && std::isfinite(Position.z))
+				Endpoints.push_back({ Piece, Point, std::nullopt, Part, Index, Instance });
+		}
+		Instance++;
+	});
 }
 
 std::vector<lcPlacementSolver::ConnectionEndpoint> lcPlacementSolver::GetMovingConnectionEndpoints(const lcModel& Model,
@@ -531,7 +556,7 @@ const lcPlacementSolver::ConnectionOccupancy& lcPlacementSolver::GetOccupancy(lc
 			if (Sorted && Other->Connection.Position.x > X + Range)
 				break;
 
-			const std::optional<SnapCorrection> Correction = Point.Piece != Other->Piece
+			const std::optional<SnapCorrection> Correction = (Point.Piece != Other->Piece || Point.Instance != Other->Instance)
 				? GetSnapCorrection(Point.Connection, Other->Connection, true, std::nullopt, std::nullopt) : std::nullopt;
 			if (!Correction)
 				continue;
@@ -606,27 +631,38 @@ bool lcPlacementSolver::HasConnectionPlacementContext(const lcModel& Model, cons
 }
 
 std::unordered_map<const lcPieceData*, quint64> lcPlacementSolver::GetConnectionSourceRevisions(const lcModel& Model,
-	const lcPieceData* InsertData)
+	const lcPieceData* InsertData, bool& HasSubmodels)
 {
 	std::unordered_map<const lcPieceData*, quint64> Revisions;
+	HasSubmodels = false;
+	const auto Collect = [&](const auto& Self, const lcPieceData* Data) -> void
+	{
+		const lcModel* Child = lcConnectionModel(Data);
+		if (!Revisions.try_emplace(Data, Child ? Child->GetCurrentHistoryHeadRevision() : Data->GetConnectionRevision()).second || !Child)
+			return;
+
+		HasSubmodels = true;
+		for (const std::unique_ptr<lcPiece>& Piece : Child->GetPieces())
+			if (Piece->IsVisibleInSubModel())
+				Self(Self, Piece->mPieceData.Get());
+	};
+
 	if (InsertData)
-		Revisions.try_emplace(InsertData, InsertData->GetConnectionRevision());
+		Collect(Collect, InsertData);
 
 	for (const std::unique_ptr<lcPiece>& Piece : Model.GetPieces())
 		if (Piece->IsVisibleInEditor(Model.GetCurrentStep()))
-		{
-			const lcPieceData* PieceData = Piece->mPieceData.Get();
-			Revisions.try_emplace(PieceData, PieceData->GetConnectionRevision());
-		}
+			Collect(Collect, Piece->mPieceData.Get());
 
 	return Revisions;
 }
 
 bool lcPlacementSolver::IsConnectionPlacementCurrent(const lcModel& Model, const lcPieceData* InsertData) const
 {
+	bool HasSubmodels;
 	return HasConnectionPlacementContext(Model, InsertData) &&
-		(mEndpoints.ConnectionsRevision == lcPieceData::GetConnectionsRevision() ||
-		 mEndpoints.SourceRevisions == GetConnectionSourceRevisions(Model, InsertData));
+		((!mEndpoints.HasSubmodels && mEndpoints.ConnectionsRevision == lcPieceData::GetConnectionsRevision()) ||
+		 mEndpoints.SourceRevisions == GetConnectionSourceRevisions(Model, InsertData, HasSubmodels));
 }
 
 void lcPlacementSolver::RefreshConnectionPlacement(const lcModel& Model, const lcPieceData* InsertData)
@@ -634,10 +670,10 @@ void lcPlacementSolver::RefreshConnectionPlacement(const lcModel& Model, const l
 	const quint64 ConnectionsRevision = lcPieceData::GetConnectionsRevision();
 	const bool SameContext = HasConnectionPlacementContext(Model, InsertData);
 
-	if (SameContext && mEndpoints.ConnectionsRevision == ConnectionsRevision)
+	if (SameContext && !mEndpoints.HasSubmodels && mEndpoints.ConnectionsRevision == ConnectionsRevision)
 		return;
 
-	std::unordered_map<const lcPieceData*, quint64> SourceRevisions = GetConnectionSourceRevisions(Model, InsertData);
+	std::unordered_map<const lcPieceData*, quint64> SourceRevisions = GetConnectionSourceRevisions(Model, InsertData, mEndpoints.HasSubmodels);
 
 	if (SameContext && mEndpoints.SourceRevisions == SourceRevisions)
 	{
@@ -831,10 +867,10 @@ std::optional<lcPlacementSolver::StudMatingFace> lcPlacementSolver::FindStudMati
 }
 
 lcMatrix44 lcPlacementSolver::GetStudMatingTransform(const lcPlacementSolver::StudMatingFace& Face, const lcMatrix44& SurfaceTransform,
-	const lcMatrix33& SnapRotation, const lcVector3& GrabOffset, float PlacementOffset, const lcConnections& MovingConnections)
+	const lcMatrix33& SnapRotation, const lcVector3& GrabOffset, float PlacementOffset, const lcPieceData* MovingData)
 {
 	const lcStudType MovingType = Face.IsTop ? lcStudType::Female : lcStudType::Male;
-	const float MatingOffset = GetStudMatingOffset(MovingConnections, MovingType, SnapRotation, lcVector3(SurfaceTransform[2]), PlacementOffset);
+	const float MatingOffset = GetStudMatingOffset(MovingData, MovingType, SnapRotation, lcVector3(SurfaceTransform[2]), PlacementOffset);
 	const lcVector3 LocalGrabOffset = lcMul30(GrabOffset, lcMatrix44AffineInverse(SurfaceTransform));
 
 	// Project anchors at mating depth even when the ray hits the top of a raised stud.
@@ -842,27 +878,30 @@ lcMatrix44 lcPlacementSolver::GetStudMatingTransform(const lcPlacementSolver::St
 	return lcMatrix44(SnapRotation, lcMul31(Position, SurfaceTransform));
 }
 
-float lcPlacementSolver::GetStudMatingOffset(const lcConnections& Connections, lcStudType Type, const lcMatrix33& Rotation,
+float lcPlacementSolver::GetStudMatingOffset(const lcPieceData* MovingData, lcStudType Type, const lcMatrix33& Rotation,
 	const lcVector3& SurfaceAxis, float PlacementOffset)
 {
 	float MatingOffset = PlacementOffset;
 	float BestOffsetDifference = std::numeric_limits<float>::infinity();
 
-	for (const lcConnection& Connection : Connections)
+	lcVisitConnectionParts(MovingData, lcMatrix44Identity(), [&](const lcPieceData* Part, const lcMatrix44& Transform)
 	{
-		const lcPlacementSolver::ConnectionPoint Point(Connection, lcMatrix44Identity());
-		if (Point.Type != Type || !AreStudDirectionsAligned(lcMul(Point.Direction, Rotation), SurfaceAxis))
-			continue;
-
-		const float Offset = -lcDot(lcMul(Point.Position, Rotation), SurfaceAxis);
-		const float Difference = fabsf(Offset - PlacementOffset);
-
-		if (Difference < BestOffsetDifference)
+		for (const lcConnection& Connection : Part->GetConnections())
 		{
-			BestOffsetDifference = Difference;
-			MatingOffset = Offset;
+			const lcPlacementSolver::ConnectionPoint Point(Connection, Transform);
+			if (Point.Type != Type || !AreStudDirectionsAligned(lcMul(Point.Direction, Rotation), SurfaceAxis))
+				continue;
+
+			const float Offset = -lcDot(lcMul(Point.Position, Rotation), SurfaceAxis);
+			const float Difference = fabsf(Offset - PlacementOffset);
+
+			if (Difference < BestOffsetDifference)
+			{
+				BestOffsetDifference = Difference;
+				MatingOffset = Offset;
+			}
 		}
-	}
+	});
 
 	return MatingOffset;
 }
@@ -889,7 +928,7 @@ std::optional<lcPlacementResult> lcPlacementSolver::TryStudPlacementOnFace(const
 			mRetained.reset();
 
 		const lcVector3 RotatedGrabOffset = MovingPiece ? lcMul(GrabOffset, Rotation) : lcVector3(0, 0, 0);
-		const lcMatrix44 ProposedTransform = GetStudMatingTransform(MatingFace, SurfaceTransform, SnapRotation, RotatedGrabOffset, PlacementOffset, PieceData->GetConnections());
+		const lcMatrix44 ProposedTransform = GetStudMatingTransform(MatingFace, SurfaceTransform, SnapRotation, RotatedGrabOffset, PlacementOffset, PieceData);
 		std::optional<lcPlacementStudTurnContext> Turn;
 		if (MovingPiece)
 			Turn = lcPlacementStudTurnContext{ ProposedTransform.GetTranslation() - RotatedGrabOffset, FacePoint, FaceDirection, TargetType };
@@ -1077,10 +1116,10 @@ std::optional<lcPlacementResult> lcPlacementSolver::GetPlacementWithoutHit(const
 		return lcPlacementResult::FromPrimaryPiece(lcPlacementPieceInfo{ PieceData, mRetained->SnappedTransform, ColorIndex }, lcPlacementResultMode::Connection);
 
 	const std::vector<lcConnection>& Connections = PieceData->GetConnections();
-	if (!MovingPiece && std::any_of(Connections.begin(), Connections.end(), [](const lcConnection& Connection)
+	if (!MovingPiece && (lcConnectionModel(PieceData) || std::any_of(Connections.begin(), Connections.end(), [](const lcConnection& Connection)
 	{
 		return Connection.CanSnapToRay();
-	}))
+	})))
 	{
 		const lcMatrix44 Proposed(StartRotation, ObjectRayTest.Start);
 		std::optional<lcPlacementResult> Snap = TryConnectionPlacement(Proposed, nullptr, false, std::nullopt, ObjectRayTest);
@@ -1171,7 +1210,7 @@ std::vector<float> lcPlacementSolver::GetStudTurnAngles(const std::vector<lcPlac
 
 	for (const lcPlacementSolver::ConnectionEndpoint& Moving : MovingEndpoints)
 	{
-		if (Moving.Piece != MovingAnchor.Piece || Moving.Connection.Type != MovingAnchor.Connection.Type)
+		if (Moving.Connection.Type != MovingAnchor.Connection.Type)
 			continue;
 
 		const lcVector3 MovingOffset = lcMul30(Moving.Connection.Position - MovingAnchor.Connection.Position, MovingToProposed);
@@ -1186,7 +1225,7 @@ std::vector<float> lcPlacementSolver::GetStudTurnAngles(const std::vector<lcPlac
 		const float Range = Distance + lcPlacementOccupiedTolerance;
 		for (auto Target = FindEndpointByX(StationaryEndpoints, X - Range); Target != StationaryEndpoints.cend() && Target->Connection.Position.x <= X + Range; ++Target)
 		{
-			if (Target->Piece != TargetAnchor.Piece || Target->Connection.Type != TargetAnchor.Connection.Type)
+			if (Target->Connection.Type != TargetAnchor.Connection.Type)
 				continue;
 
 			const lcVector3 TargetOffset = Target->Connection.Position - TargetAnchor.Connection.Position;

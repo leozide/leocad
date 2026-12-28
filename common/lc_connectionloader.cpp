@@ -13,7 +13,6 @@ lcConnections lcConnectionLoader::Load(lcFile& File, const QString& FilePath, co
 {
 	mRemainingBytes = lcConnectionBudget;
 	mExceededBudget = false;
-	mConnectionIncludes.clear();
 	File.Seek(0, SEEK_SET);
 	
 	lcConnectionRecords ConnectionRecords = ReadGeometry(File, NormalizeReference(FilePath), UnavailableTextures);
@@ -444,62 +443,65 @@ void lcConnectionLoader::Append(lcConnectionRecords& Result, const lcConnectionR
 	}
 }
 
-void lcConnectionLoader::Include(const lcConnectionProperties& Values, const lcMatrix44& Frame, const lcConnectionGrid& Grid, lcConnectionRecords& Result)
+std::unique_ptr<lcConnectionLoader::lcConnectionInclude> lcConnectionLoader::OpenInclude(const lcConnectionProperties& Values,
+	const lcMatrix44& Frame, const lcConnectionGrid& Grid)
 {
-	if (mLibrary.ShouldCancelLoading())
-		return;
-
 	const QString Ref = NormalizeReference(QString::fromLatin1(GetProperty(Values, "ref")));
 	
 	if (Ref.isEmpty() || Ref == QLatin1String("."))
-		return;
+		return nullptr;
 
 	const lcConnectionTokens ScaleWords = SplitWords(GetProperty(Values, "scale", "1 1 1"));
 	float Scale[3];
 	
 	if (ScaleWords.size() != 3 || !ReadNumbers(ScaleWords, 0, 3, Scale))
-		return;
+		return nullptr;
 
-	auto [Entry, Inserted] = mConnectionIncludes.try_emplace(Ref);
-	
-	if (Inserted)
+	// Charge a line of parsing work per include, even when no records survive.
+	if (!Charge(lcConnectionLineSize))
+		return nullptr;
+
+	QString Path;
+	bool TryParts = false;
+	std::unique_ptr<lcConnectionInclude> Include = std::make_unique<lcConnectionInclude>();
+
+	if (Ref.startsWith(QLatin1String("P/")) || Ref.startsWith(QLatin1String("PARTS/")))
+		Path = Ref;
+	else if (Ref.startsWith(QLatin1String("S/")))
+		Path = QStringLiteral("PARTS/") + Ref;
+	else
 	{
-		lcMemFile ConnectionFile;
-		
-		if (Ref.startsWith(QLatin1String("P/")) || Ref.startsWith(QLatin1String("PARTS/")))
-		{
-			if (!mLibrary.ReadConnectionFile(Ref, ConnectionFile))
-				return;
-		}
-		else if (Ref.startsWith(QLatin1String("S/")))
-		{
-			if (!mLibrary.ReadConnectionFile(QStringLiteral("parts/") + Ref, ConnectionFile))
-				return;
-		}
-		else if (!mLibrary.ReadConnectionFile(QStringLiteral("p/") + Ref, ConnectionFile) &&
-			!mLibrary.ReadConnectionFile(QStringLiteral("parts/") + Ref, ConnectionFile))
-			return;
-
-		// Included directives are evaluated in isolation. CLEAR in an included
-		// file only affects that file's records, and nested INCL is skipped.
-		ReadConnectionDirectives(ConnectionFile, Entry->second, false);
+		Path = QStringLiteral("P/") + Ref;
+		TryParts = true;
 	}
 
-	lcMatrix44 Transform = Frame;
-	
+	if (!mLibrary.ReadConnectionFile(Path, Include->File))
+	{
+		// Only bare references fall back from primitives to parts.
+		if (!TryParts)
+			return nullptr;
+
+		Path = QStringLiteral("PARTS/") + Ref;
+		if (!mLibrary.ReadConnectionFile(Path, Include->File))
+			return nullptr;
+	}
+
+	if (!Charge(Include->File.GetLength()))
+		return nullptr;
+
+	Include->Path = Path;
+	Include->Frame = Frame;
+	Include->Grid = Grid;
+	Include->Id = GetProperty(Values, "id");
+	Include->Slide = GetProperty(Values, "slide");
+
+	// PlaceGrid applies the translation once per cell.
+	Include->Transform = Frame;
 	for (int Axis = 0; Axis < 3; Axis++)
-		Transform[Axis] = Transform[Axis] * Scale[Axis];
+		Include->Transform[Axis] = Frame[Axis] * Scale[Axis];
 
-	// Grid positions share the same orientation, scale and mirror eligibility.
-	Transform.SetTranslation(lcVector3(0.0f, 0.0f, 0.0f));
-
-	const QByteArray Id = GetProperty(Values, "id");
-	const QByteArray Slide = GetProperty(Values, "slide");
-	lcConnectionRecords Transformed;
-	
-	Append(Transformed, Entry->second, Transform, Id, Slide, lcConnectionTransformKind::Include);
-
-	PlaceGrid(Grid, Frame, Transformed.data(), Transformed.size(), Result);
+	Include->Transform.SetTranslation(lcVector3(0.0f, 0.0f, 0.0f));
+	return Include;
 }
 
 void lcConnectionLoader::PlaceGrid(const lcConnectionGrid& Grid, const lcMatrix44& Frame,
@@ -575,10 +577,10 @@ void lcConnectionLoader::PlaceGrid(const lcConnectionGrid& Grid, const lcMatrix4
 			}
 }
 
-void lcConnectionLoader::ReadConnectionDirective(const QByteArray& Line, lcConnectionRecords& Result, bool AllowIncludes)
+std::unique_ptr<lcConnectionLoader::lcConnectionInclude> lcConnectionLoader::ReadConnectionDirective(const QByteArray& Line, lcConnectionRecords& Result)
 {
 	if (!Line.startsWith("0 ") || Line.left(14).toUpper() != "0 !LDCAD SNAP_")
-		return;
+		return nullptr;
 
 	int End = Line.indexOf(' ', 9);
 	if (End < 0)
@@ -588,7 +590,7 @@ void lcConnectionLoader::ReadConnectionDirective(const QByteArray& Line, lcConne
 	lcConnectionProperties Values;
 	
 	if (!ReadProperties(Line, End, Values))
-		return;
+		return nullptr;
 
 	const QByteArray Id = GetProperty(Values, "id");
 	
@@ -601,26 +603,23 @@ void lcConnectionLoader::ReadConnectionDirective(const QByteArray& Line, lcConne
 			{
 				return std::find(Item.Ids.begin(), Item.Ids.end(), Id) != Item.Ids.end();
 			}), Result.end());
-		return;
+		return nullptr;
 	}
 
 	const bool IsInclude = Kind == "SNAP_INCL";
 	lcConnectionRecord Item;
 
-	if ((IsInclude && !AllowIncludes) || (!IsInclude && !ReadShape(Kind, Values, Item)))
-		return;
+	if (!IsInclude && !ReadShape(Kind, Values, Item))
+		return nullptr;
 
 	lcMatrix44 Frame;
 	lcConnectionGrid Grid;
 	
 	if (!ReadFrame(Values, Frame) || !ReadGrid(GetProperty(Values, "grid"), Grid))
-		return;
+		return nullptr;
 
 	if (IsInclude)
-	{
-		Include(Values, Frame, Grid, Result);
-		return;
-	}
+		return OpenInclude(Values, Frame, Grid);
 
 	Item.Data.Group = GetProperty(Values, "group").toStdString();
 	
@@ -649,14 +648,43 @@ void lcConnectionLoader::ReadConnectionDirective(const QByteArray& Line, lcConne
 	
 	if (TransformRecord(Item, Orientation, lcConnectionTransformKind::Declaration))
 		PlaceGrid(Grid, Frame, &Item, 1, Result);
+
+	return nullptr;
 }
 
-void lcConnectionLoader::ReadConnectionDirectives(lcFile& File, lcConnectionRecords& Result, bool AllowIncludes)
+void lcConnectionLoader::ReadConnectionLine(const QByteArray& Line, const QString& Path, lcConnectionRecords& Result)
 {
-	char Buffer[lcConnectionLineSize]; // The longest line measured in the bundled libraries was about 400 bytes.
-	
-	while (!mExceededBudget && !mLibrary.ShouldCancelLoading() && File.ReadLine(Buffer, sizeof(Buffer)))
-		ReadConnectionDirective(QByteArray(Buffer).simplified(), Result, AllowIncludes);
+	std::unique_ptr<lcConnectionInclude> Include = ReadConnectionDirective(Line, Result);
+	if (!Include || Include->Path == Path)
+		return;
+
+	std::set<QString> Active{ Path, Include->Path };
+	std::vector<std::unique_ptr<lcConnectionInclude>> Stack;
+	Stack.push_back(std::move(Include));
+	char Buffer[lcConnectionLineSize];
+
+	while (!mExceededBudget && !mLibrary.ShouldCancelLoading() && !Stack.empty())
+	{
+		lcConnectionInclude& Current = *Stack.back();
+
+		if (Current.File.ReadLine(Buffer, sizeof(Buffer)))
+		{
+			std::unique_ptr<lcConnectionInclude> Child = ReadConnectionDirective(QByteArray(Buffer).simplified(), Current.Connections);
+			if (Child && Active.insert(Child->Path).second)
+				Stack.push_back(std::move(Child));
+
+			continue;
+		}
+
+		// Keep CLEAR local until the include is complete, then resume its parent.
+		lcConnectionRecords& Parent = Stack.size() == 1 ? Result : Stack[Stack.size() - 2]->Connections;
+		lcConnectionRecords Transformed;
+		Append(Transformed, Current.Connections, Current.Transform, Current.Id, Current.Slide, lcConnectionTransformKind::Include);
+		PlaceGrid(Current.Grid, Current.Frame, Transformed.data(), Transformed.size(), Parent);
+
+		Active.erase(Current.Path);
+		Stack.pop_back();
+	}
 }
 
 std::vector<lcConnectionLoader::lcGeometryLine> lcConnectionLoader::ReadGeometryLines(lcFile& File, lcGeometryTexture InheritedTexture,
@@ -752,7 +780,11 @@ lcConnectionLoader::lcConnectionRecords lcConnectionLoader::ReadGeometry(lcFile&
 		{
 			lcMemFile ConnectionFile;
 			if (mLibrary.ReadConnectionFile(Current.Path, ConnectionFile))
-				ReadConnectionDirectives(ConnectionFile, Current.Connections, true);
+			{
+				char Buffer[lcConnectionLineSize];
+				while (!mExceededBudget && !mLibrary.ShouldCancelLoading() && ConnectionFile.ReadLine(Buffer, sizeof(Buffer)))
+					ReadConnectionLine(QByteArray(Buffer).simplified(), Current.Path, Current.Connections);
+			}
 
 			if (Stack.size() == 1)
 				return std::move(Current.Connections);
@@ -772,7 +804,7 @@ lcConnectionLoader::lcConnectionRecords lcConnectionLoader::ReadGeometry(lcFile&
 
 		if (!Line.startsWith("1 "))
 		{
-			ReadConnectionDirective(Line, Current.Connections, true);
+			ReadConnectionLine(Line, Current.Path, Current.Connections);
 			continue;
 		}
 

@@ -160,6 +160,10 @@ static lcProfileEntry gProfileEntries[LC_NUM_PROFILE_KEYS] =
 	lcProfileEntry("Blender", "AddonVersion", ""),                                             // LC_PROFILE_BLENDER_ADDON_VERSION
 	lcProfileEntry("Blender", "AddonVersionCheck", 1),                                         // LC_PROFILE_BLENDER_ADDON_VERSION_CHECK
 	lcProfileEntry("Blender", "ImportModule", ""),                                             // LC_PROFILE_BLENDER_IMPORT_MODULE
+	lcProfileEntry("Eyesight", "Path", ""),                                                    // LC_PROFILE_EYESIGHT_PATH
+	lcProfileEntry("Eyesight", "LDrawPath", ""),                                               // LC_PROFILE_EYESIGHT_LDRAW_PATH
+	lcProfileEntry("Eyesight", "Device", "CPU"),                                               // LC_PROFILE_EYESIGHT_DEVICE
+	lcProfileEntry("Eyesight", "ScenePresets", ""),                                            // LC_PROFILE_EYESIGHT_SCENE_PRESETS
 
 	lcProfileEntry("Settings", "PreviewViewSphereEnabled", 0),                                    // LC_PROFILE_PREVIEW_VIEW_SPHERE_ENABLED
 	lcProfileEntry("Settings", "PreviewViewSphereSize", 75),                                      // LC_PROFILE_PREVIEW_VIEW_SPHERE_SIZE

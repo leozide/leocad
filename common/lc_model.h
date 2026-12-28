@@ -343,7 +343,7 @@ public:
 	void ShowEditGroupsDialog();
 
 	void SaveLDraw(QTextStream& Stream, bool SelectedOnly, lcStep LastStep, lcModelSaveMode SaveMode) const;
-	bool LoadLDraw(QIODevice& Device, Project* Project);
+	lcResult<void> LoadLDraw(QIODevice& Device, Project* Project);
 	bool LoadLDD(const QString& FileData);
 	bool LoadInventory(const std::vector<lcSetInventoryItem>& SetInventory);
 	void Merge(std::unique_ptr<lcModel> Other);

@@ -57,7 +57,7 @@ equals(QT_MAJOR_VERSION, 5):lessThan(QT_MINOR_VERSION, 12) {
 win32 {
 	DEFINES += NOMINMAX
 	RC_ICONS = resources/leocad.ico
-	VERSION = 26.9.0.0
+	VERSION = 26.12.0.0
 	QMAKE_TARGET_COMPANY = LeoCAD Software
 	QMAKE_TARGET_DESCRIPTION = LeoCAD
 	QMAKE_TARGET_COPYRIGHT = "Copyright (C) LeoCAD.org"
@@ -308,6 +308,7 @@ SOURCES += \
 	common/piece.cpp \
 	common/project.cpp \
 	common/texfont.cpp \
+	qt/lc_eyesightsettingsdialog.cpp \
 	qt/lc_qpreferencesdialog.cpp \
 	qt/lc_qpropertiesdialog.cpp \
 	qt/lc_qutils.cpp \
@@ -401,6 +402,7 @@ HEADERS += \
 	common/piece.h \
 	common/project.h \
 	common/texfont.h \
+	qt/lc_eyesightsettingsdialog.h \
 	qt/lc_qpreferencesdialog.h \
 	qt/lc_qpropertiesdialog.h \
 	qt/lc_qutils.h \
@@ -420,8 +422,9 @@ FORMS += \
 	common/lc_selectdialog.ui \
 	common/lc_setsdatabasedialog.ui \
 	common/lc_updatedialog.ui \
-	qt/lc_qpropertiesdialog.ui \
+	qt/lc_eyesightsettingsdialog.ui \
 	qt/lc_qpreferencesdialog.ui \
+	qt/lc_qpropertiesdialog.ui \
 	qt/lc_renderdialog.ui
 OTHER_FILES +=
 RESOURCES += leocad.qrc resources/stylesheet/stylesheet.qrc

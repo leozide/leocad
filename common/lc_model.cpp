@@ -631,12 +631,6 @@ void lcModel::SaveLDraw(QTextStream& Stream, bool SelectedOnly, lcStep LastStep,
 
 	mProperties.SaveLDraw(Stream);
 
-	for (const QString& Directory : mAssetSourceDirectories)
-		Stream << QLatin1String("0 !LEOCAD MODEL ASSET_SOURCE ") << QString::fromLatin1(Directory.toUtf8().toBase64()) << LineEnding;
-
-	if (!mAssetSourceDirectories.empty() && !mPreferCurrentAssetDirectory)
-		Stream << QLatin1String("0 !LEOCAD MODEL ASSET_SOURCE_PRIORITY SOURCE") << LineEnding;
-
 	std::vector<lcGroup*> CurrentGroups;
 	lcStep Step = 1;
 	int CurrentLine = 0;
@@ -821,7 +815,7 @@ void lcModel::SaveLDraw(QTextStream& Stream, bool SelectedOnly, lcStep LastStep,
 	Stream.flush();
 }
 
-bool lcModel::LoadLDraw(QIODevice& Device, Project* Project)
+lcResult<void> lcModel::LoadLDraw(QIODevice& Device, Project* Project)
 {
 	std::unique_ptr<lcPiece> Piece;
 	std::unique_ptr<lcCamera> Camera;
@@ -839,9 +833,14 @@ bool lcModel::LoadLDraw(QIODevice& Device, Project* Project)
 	mPreferCurrentAssetDirectory = true;
 	bool ReadingHeader = true;
 	bool FirstLine = true;
+	bool ExplicitModel = false;
+	bool NameConflictsWithPart = false;
+	int LineNumber = 0;
+	QString Error;
 
 	while (!Device.atEnd())
 	{
+		LineNumber++;
 		const qint64 Pos = Device.pos();
 		QString OriginalLine = Device.readLine();
 		QString Line = OriginalLine.trimmed();
@@ -856,6 +855,7 @@ bool lcModel::LoadLDraw(QIODevice& Device, Project* Project)
 
 			if (Token == QLatin1String("FILE"))
 			{
+				ExplicitModel = true;
 				QString Name = LineStream.readAll().trimmed();
 
 				if (mProperties.mFileName != Name)
@@ -906,33 +906,7 @@ bool lcModel::LoadLDraw(QIODevice& Device, Project* Project)
 			LineStream >> Token;
 
 			if (Token == QLatin1String("MODEL"))
-			{
-				LineStream >> Token;
-
-				if (Token == QLatin1String("ASSET_SOURCE"))
-				{
-					const QString Directory = QString::fromUtf8(QByteArray::fromBase64(LineStream.readAll().trimmed().toLatin1()));
-
-					if (QDir::isAbsolutePath(Directory))
-					{
-						const QString CleanDirectory = QDir::cleanPath(Directory);
-
-						if (std::find(mAssetSourceDirectories.begin(), mAssetSourceDirectories.end(), CleanDirectory) == mAssetSourceDirectories.end())
-							mAssetSourceDirectories.push_back(CleanDirectory);
-					}
-				}
-				else if (Token == QLatin1String("ASSET_SOURCE_PRIORITY"))
-				{
-					LineStream >> Token;
-					mPreferCurrentAssetDirectory = Token != QLatin1String("SOURCE");
-				}
-				else
-				{
-					QString PropertiesLine = Token + LineStream.readAll();
-					QTextStream PropertiesStream(&PropertiesLine, QIODevice::ReadOnly);
-					mProperties.ParseLDrawLine(PropertiesStream);
-				}
-			}
+				mProperties.ParseLDrawLine(LineStream);
 			else if (Token == QLatin1String("PIECE"))
 			{
 				if (!Piece)
@@ -1013,7 +987,7 @@ bool lcModel::LoadLDraw(QIODevice& Device, Project* Project)
 			int ColorCode;
 			LineStream >> ColorCode;
 
-			float IncludeMatrix[12];
+			float IncludeMatrix[12] = {};
 			for (int TokenIdx = 0; TokenIdx < 12; TokenIdx++)
 				LineStream >> IncludeMatrix[TokenIdx];
 
@@ -1022,8 +996,12 @@ bool lcModel::LoadLDraw(QIODevice& Device, Project* Project)
 
 			QString PartId = LineStream.readAll().trimmed();
 
-			if (PartId.isEmpty())
-				continue;
+			if (LineStream.status() != QTextStream::Ok || PartId.isEmpty() ||
+				!std::all_of(std::begin(IncludeMatrix), std::end(IncludeMatrix), [](float Value) { return std::isfinite(Value); }))
+			{
+				Error = tr("Model '%1', line %2: invalid piece reference.").arg(GetFileName()).arg(LineNumber);
+				break;
+			}
 
 			QByteArray CleanId = PartId.toLatin1().toUpper().replace('\\', '/');
 
@@ -1042,6 +1020,25 @@ bool lcModel::LoadLDraw(QIODevice& Device, Project* Project)
 
 				lcPieceDataRef PieceData = Library->AcquirePieceData(PartId.toLatin1().constData(), Project, lcAcquirePieceDataFlag::CreateMissing | lcAcquirePieceDataFlag::SearchProjectFolder);
 
+				// An implicit filename is not an MPD definition. Let a same-named
+				// library part resolve before treating the placement as a cycle.
+				if (!ExplicitModel && PieceData->IsModel() && PieceData->GetModel() == this)
+				{
+					lcPieceDataRef Part = Library->AcquirePieceData(PartId.toLatin1().constData(), nullptr, lcAcquirePieceDataFlag::None);
+
+					if (Part && Part->IsLibraryPiece())
+					{
+						PieceData = std::move(Part);
+						NameConflictsWithPart = true;
+					}
+				}
+
+				if (PieceData->IsModel() && PieceData->GetModel()->IncludesModel(this))
+				{
+					Error = tr("Model '%1', line %2: reference to '%3' would create a circular reference.").arg(GetFileName()).arg(LineNumber).arg(PartId);
+					break;
+				}
+
 				const float* Matrix = IncludeTransform.GetFloats();
 				const lcMatrix44 Transform(lcVector4(Matrix[0], Matrix[2], -Matrix[1], 0.0f), lcVector4(Matrix[8], Matrix[10], -Matrix[9], 0.0f),
 									       lcVector4(-Matrix[4], -Matrix[6], Matrix[5], 0.0f), lcVector4(Matrix[12], Matrix[14], -Matrix[13], 1.0f));
@@ -1053,9 +1050,6 @@ bool lcModel::LoadLDraw(QIODevice& Device, Project* Project)
 				Piece->VerifyControlPoints(ControlPoints);
 				Piece->SetControlPoints(ControlPoints);
 				ControlPoints.clear();
-
-				if (Piece->mPieceData->IsModel() && Piece->mPieceData->GetModel()->IncludesModel(this))
-					return false;
 
 				AddPiece(std::move(Piece));
 			}
@@ -1072,8 +1066,31 @@ bool lcModel::LoadLDraw(QIODevice& Device, Project* Project)
 		FirstLine = false;
 	}
 
+	if (!Error.isEmpty())
+		return lcUnexpected(Error);
+
+	if (NameConflictsWithPart)
+	{
+		// Reserve a separate internal name so undo and paste resolve the part too.
+		// Keep the authored Name header and the project's disk filename unchanged.
+		for (int Suffix = 1; ; Suffix++)
+		{
+			const QString Name = QStringLiteral("Model %1.ldr").arg(Suffix);
+			const QByteArray Id = Name.toLatin1();
+
+			if (Library->FindPieceData(Id.constData(), Project) || Library->FindPrimitive(Id.toUpper().constData()))
+				continue;
+
+			if (!Library->RenameModelPieceData(mPieceData.Get(), Id.constData()))
+				return lcUnexpected(tr("Could not assign a unique name to model '%1'.").arg(GetFileName()));
+
+			mProperties.mFileName = Name;
+			break;
+		}
+	}
+
 	SetCurrentStep(CurrentStep, false);
-	return true;
+	return lcResult<void>();
 }
 
 bool lcModel::LoadLDD(const QString& FileData)
@@ -1082,7 +1099,12 @@ bool lcModel::LoadLDD(const QString& FileData)
 	std::vector<std::vector<lcPiece*>> Groups;
 
 	if (!lcImportLXFMLFile(FileData, mProject, Pieces, Groups))
+	{
+		for (lcPiece* Piece : Pieces)
+			delete Piece;
+
 		return false;
+	}
 
 	for (lcPiece* Piece : Pieces)
 		AddPiece(std::unique_ptr<lcPiece>(Piece));
@@ -1228,14 +1250,14 @@ lcResult<void> lcModel::Copy()
 		if (!File)
 			return lcUnexpected(File.error());
 
-		gApplication->ExportClipboard(File.value());
+		gApplication->ExportClipboard(lcClipboardData{ File.value(), mProject->GetClipboardIdentity() });
 	}
 	else
 	{
 		QByteArray File;
 		QTextStream Stream(&File, QIODevice::WriteOnly);
 		SaveLDraw(Stream, true, 0, lcModelSaveMode::Document);
-		gApplication->ExportClipboard(File);
+		gApplication->ExportClipboard(lcClipboardData{ File, QUuid() });
 	}
 
 	return lcResult<void>();
@@ -1243,10 +1265,10 @@ lcResult<void> lcModel::Copy()
 
 lcResult<void> lcModel::Paste(bool PasteToCurrentStep)
 {
-	if (gApplication->mClipboard.isEmpty())
+	if (gApplication->mClipboard.Data.isEmpty())
 		return lcResult<void>();
 
-	const lcResult<lcModel*> Imported = lcGetActiveProject()->ImportClipboard(gApplication->mClipboard);
+	const lcResult<lcModel*> Imported = lcGetActiveProject()->ImportClipboard(gApplication->mClipboard, *this);
 
 	if (!Imported)
 		return lcUnexpected(Imported.error());
@@ -1259,10 +1281,6 @@ lcResult<void> lcModel::Paste(bool PasteToCurrentStep)
 	const std::vector<std::unique_ptr<lcPiece>>& PastedPieces = Model->mPieces;
 	std::vector<lcObject*> SelectedObjects;
 	SelectedObjects.reserve(PastedPieces.size());
-
-	for (const std::unique_ptr<lcPiece>& Piece : PastedPieces)
-		if (Piece->mPieceData && Piece->mPieceData->IncludesModel(this))
-			return lcUnexpected(tr("Pasting these pieces would create a circular model reference."));
 
 	for (const std::unique_ptr<lcPiece>& Piece : PastedPieces)
 	{
@@ -4954,10 +4972,12 @@ std::vector<lcObject*> lcModel::FindConnectedPieces(const lcPiece* Seed, bool Al
 void lcModel::AddPieceConnections(const lcPiece* Piece, lcStep Step, const lcMatrix44& Transform, std::vector<std::pair<const lcConnections*, lcMatrix44>>& Shapes)
 {
 	const lcMatrix44 World = lcMul(Piece->GetWorldMatrixAtStep(Step), Transform);
+	const lcPieceData* PieceData = Piece->mPieceData.Get();
+	const lcModel* Model = PieceData->IsProject() ? PieceData->GetProject()->GetMainModel() : PieceData->GetModel();
 
-	if (!Piece->mPieceData->IsModel())
+	if (!Model)
 	{
-		const lcConnections& Connections = Piece->mPieceData->GetConnections();
+		const lcConnections& Connections = PieceData->GetConnections();
 
 		if (!Connections.empty())
 			Shapes.emplace_back(&Connections, World);
@@ -4966,7 +4986,7 @@ void lcModel::AddPieceConnections(const lcPiece* Piece, lcStep Step, const lcMat
 	}
 
 	// The parent view shows inactive submodel instances at their final step.
-	for (const std::unique_ptr<lcPiece>& SubModelPiece : Piece->mPieceData->GetModel()->GetPieces())
+	for (const std::unique_ptr<lcPiece>& SubModelPiece : Model->GetPieces())
 		if (SubModelPiece->IsVisibleInSubModel())
 			AddPieceConnections(SubModelPiece.get(), LC_STEP_MAX, World, Shapes);
 }
@@ -6087,9 +6107,11 @@ void lcModel::SetMinifig(const lcMinifig& Minifig)
 
 void lcModel::SetPreviewPieceData(lcPieceData* PieceData, int ColorIndex)
 {
+	lcPieceDataRef Definition(PieceData);
 	DeleteModel();
 
-	std::unique_ptr<lcPiece> Piece = std::make_unique<lcPiece>(PieceData);
+	std::unique_ptr<lcPiece> Piece = std::make_unique<lcPiece>(nullptr);
+	Piece->SetPieceData(std::move(Definition), QString(), false, true);
 
 	Piece->Initialize(lcMatrix44Identity(), 1);
 	Piece->SetColorIndex(ColorIndex);
@@ -6106,7 +6128,7 @@ void lcModel::UpdateInterface()
 
 	gMainWindow->UpdateTimeline(true, false);
 	gMainWindow->UpdateUndoRedo(!mUndoHistory.empty() ? mUndoHistory[0]->Description : nullptr, !mRedoHistory.empty() ? mRedoHistory[0]->Description : nullptr);
-	gMainWindow->UpdatePaste(!gApplication->mClipboard.isEmpty());
+	gMainWindow->UpdatePaste(!gApplication->mClipboard.Data.isEmpty());
 	gMainWindow->UpdateCategories();
 	gMainWindow->UpdateTitle();
 	gMainWindow->SetTool(gMainWindow->GetTool());

@@ -1,4 +1,4 @@
-.TH LEOCAD 1 "October 30, 2026"
+.TH LEOCAD 1 "December 26, 2026"
 .\" NAME should be all caps, SECTION should be 1-8, maybe w/ subsection
 .\" other params are allowed: see man(7), man(1)
 .SH NAME
@@ -267,7 +267,10 @@ Output version information and exit.
 Display a brief usage synopsis and exit.
 
 .SH ENVIRONMENT
-``LEOCAD_LIB'' may be set to the path of the parts library.
+.B LEOCAD_LIB
+may be set to the path of the parts library. It takes precedence over the
+library location saved in preferences. An explicit \fB\-l\fR or
+\fB\-\-libpath\fR option takes precedence over both.
 
 .SH EXAMPLES
  $ leocad car.ldr \-i car.png \-w 640 \-h 480

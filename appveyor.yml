@@ -72,9 +72,9 @@ for:
       only:
         - job_name: Linux
     install:
-      - sudo apt-get -y install libqt5opengl5-dev libxcb-xinerama0 patchelf xvfb xauth jq libgl1-mesa-dri
+      - sudo apt-get update
+      - sudo apt-get -y install qtbase5-dev qttools5-dev-tools libqt5opengl5-dev libxcb-xinerama0 patchelf xvfb xauth jq libgl1-mesa-dri
     build_script:
-      - export PATH=$HOME/Qt/5.15/gcc_64/bin:$PATH
       - bash tools/setup/appimage.sh
       - LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a bash tests/test-package-linux.sh LeoCAD-Linux-*.AppImage
     artifacts:
@@ -92,11 +92,13 @@ for:
     build_script:
       - mkdir -p build/api
       - qmake leocad.pro -o build/api/Makefile CONFIG+=python CONFIG+=python_bindings_test CONFIG+=release
+      - "sed -i '' 's/-framework AGL//g' build/api/Makefile"
       - make -C build/api -j4
       - export LEOCAD_BINDINGS_TEST=build/api/build/release/leocad_python_bindings_test
       - python3 tools/python/generate_api.py --bindings "$LEOCAD_BINDINGS_TEST" --check
       - python3 -m unittest discover -s tools/python
       - qmake PREFIX=/usr CONFIG+=python CONFIG+=python_package QMAKE_APPLE_DEVICE_ARCHS="x86_64 arm64"
+      - "sed -i '' 's/-framework AGL//g' Makefile"
       - make -j4
       - bash tools/setup/package-macos.sh build/release/LeoCAD.app LeoCAD-macOS-$(git rev-parse --short HEAD).dmg
       - bash tests/test-package-macos.sh LeoCAD-macOS-*.dmg

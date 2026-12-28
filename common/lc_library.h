@@ -120,6 +120,20 @@ public:
 		return mLibraryDir.absoluteFilePath(FileName);
 	}
 
+	// External tools need a filesystem directory or the original archive path. The built-in library has neither.
+	QString GetLibraryDirectory() const
+	{
+		if (mSources.empty() || mLibraryDir.path().startsWith(QLatin1Char(':')))
+			return QString();
+
+		return mLibraryDir.absolutePath();
+	}
+
+	QString GetLibraryPath() const
+	{
+		return mArchiveFileName.isEmpty() ? GetLibraryDirectory() : mLibraryDir.absoluteFilePath(mArchiveFileName);
+	}
+
 	// Returns the official archive count for update checks, or zero for custom/directory libraries.
 	int GetOfficialPieceCount() const
 	{
@@ -279,6 +293,7 @@ signals:
 	void PartLoadFailed(lcPieceData* PieceData, const QString& Error);
 	void GeneratedMeshSettled(const lcPiece* Piece);
 	void ColorsLoaded();
+	void StudStyleChanged();
 
 protected:
 	friend class lcAssetLoader;
@@ -395,6 +410,7 @@ protected:
 
 	// Library directory, archive readers and primitive sources; workers drain before replacement or teardown.
 	QDir mLibraryDir;
+	QString mArchiveFileName;
 	std::unique_ptr<lcZipFile> mZipFiles[static_cast<int>(lcZipFileType::Count)];
 	std::unique_ptr<lcZipFile> mConnectionZipFile;
 	std::map<QString, quint32> mConnectionArchiveEntries;

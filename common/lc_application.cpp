@@ -637,19 +637,34 @@ lcResult<bool> lcApplication::SaveProjectAs(const std::shared_ptr<Project>& Targ
 	return true;
 }
 
-void lcApplication::SetClipboard(const QByteArray& Clipboard)
-{
-	mClipboard = Clipboard;
-	gMainWindow->UpdatePaste(!mClipboard.isEmpty());
-}
-
-void lcApplication::ExportClipboard(const QByteArray& Clipboard)
+QMimeData* lcClipboardData::ToMimeData() const
 {
 	QMimeData* MimeData = new QMimeData();
+	MimeData->setData(ClipboardFormat, Data);
 
-	MimeData->setData("application/vnd.leocad-clipboard", Clipboard);
-	QApplication::clipboard()->setMimeData(MimeData);
+	if (!ProjectId.isNull())
+		MimeData->setData(ClipboardProjectFormat, ProjectId.toRfc4122());
 
+	return MimeData;
+}
+
+lcClipboardData lcClipboardData::FromMimeData(const QMimeData* MimeData)
+{
+	if (!MimeData || !MimeData->hasFormat(ClipboardFormat))
+		return lcClipboardData();
+
+	return lcClipboardData{ MimeData->data(ClipboardFormat), QUuid::fromRfc4122(MimeData->data(ClipboardProjectFormat)) };
+}
+
+void lcApplication::SetClipboard(const lcClipboardData& Clipboard)
+{
+	mClipboard = Clipboard;
+	gMainWindow->UpdatePaste(!mClipboard.Data.isEmpty());
+}
+
+void lcApplication::ExportClipboard(const lcClipboardData& Clipboard)
+{
+	QApplication::clipboard()->setMimeData(Clipboard.ToMimeData());
 	SetClipboard(Clipboard);
 }
 
@@ -879,23 +894,11 @@ lcStartupMode lcApplication::Initialize(const QList<QPair<QString, bool>>& Libra
 			if (Options.mImageName.isEmpty())
 				Options.mImageName = mProject->GetImageFileName(true);
 
+			if (!Options.mImageStart)
+				Options.mImageStart = Options.mImageEnd ? Options.mImageEnd : ActiveModel->GetCurrentStep();
+
 			if (Options.mImageEnd < Options.mImageStart)
 				Options.mImageEnd = Options.mImageStart;
-			else if (Options.mImageStart > Options.mImageEnd)
-				Options.mImageStart = Options.mImageEnd;
-
-			if ((Options.mImageStart == 0) && (Options.mImageEnd == 0))
-				Options.mImageStart = Options.mImageEnd = ActiveModel->GetCurrentStep();
-			else if ((Options.mImageStart == 0) && (Options.mImageEnd != 0))
-				Options.mImageStart = Options.mImageEnd;
-			else if ((Options.mImageStart != 0) && (Options.mImageEnd == 0))
-				Options.mImageEnd = Options.mImageStart;
-
-			if (Options.mImageStart > 255)
-				Options.mImageStart = 255;
-
-			if (Options.mImageEnd > 255)
-				Options.mImageEnd = 255;
 
 			const QString Frame = lcCommandLineOptions::GetImageFrameName(Options.mImageName, Options.mImageStart != Options.mImageEnd);
 

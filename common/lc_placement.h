@@ -154,10 +154,11 @@ private:
 		const lcPiece* Piece;
 		const lcPieceData* PieceData;
 		size_t Index;
+		size_t Instance;
 
 		bool operator==(const ConnectionEndpointId& Other) const
 		{
-			return Piece == Other.Piece && PieceData == Other.PieceData && Index == Other.Index;
+			return Piece == Other.Piece && PieceData == Other.PieceData && Index == Other.Index && Instance == Other.Instance;
 		}
 	};
 
@@ -168,10 +169,11 @@ private:
 		std::optional<ConnectionOccupancy> Occupied;
 		const lcPieceData* PieceData = nullptr;
 		size_t Index = 0;
+		size_t Instance = 0;
 
 		ConnectionEndpointId GetId() const
 		{
-			return ConnectionEndpointId{ Piece, PieceData, Index };
+			return ConnectionEndpointId{ Piece, PieceData, Index, Instance };
 		}
 	};
 
@@ -181,6 +183,7 @@ private:
 		lcStep Step = 0;
 		quint64 HistoryRevision = 0;
 		quint64 ConnectionsRevision = 0;
+		bool HasSubmodels = false;
 		float StationaryReach = 0.0f;
 		const lcPieceData* InsertData = nullptr;
 		std::unordered_map<const lcPieceData*, quint64> SourceRevisions;
@@ -290,7 +293,7 @@ private:
 	};
 
 	bool HasConnectionPlacementContext(const lcModel& Model, const lcPieceData* InsertData) const;
-	static std::unordered_map<const lcPieceData*, quint64> GetConnectionSourceRevisions(const lcModel& Model, const lcPieceData* InsertData);
+	static std::unordered_map<const lcPieceData*, quint64> GetConnectionSourceRevisions(const lcModel& Model, const lcPieceData* InsertData, bool& HasSubmodels);
 	static std::vector<ConnectionEndpoint> GetMovingConnectionEndpoints(const lcModel& Model, const lcPieceData* InsertData, const lcMatrix44& InsertTransform);
 	static void AddConnectionEndpoints(std::vector<ConnectionEndpoint>& Endpoints, const lcPiece* Piece, const lcPieceData* PieceData, const lcMatrix44& Transform);
 	static bool IsClipMateVisible(const ConnectionEndpoint& Target, const lcVector3& Seat, const lcPlacementConnectionSnapRay& Ray);
@@ -316,8 +319,8 @@ private:
 	static std::optional<StudMatingFace> FindStudMatingFace(const lcConnections& SurfaceConnections, const lcVector3& HitPosition,
 		const lcVector3& RayDirection, float HitDistance, const lcBoundingBox& SurfaceBounds, bool& HasVerticalStuds);
 	static lcMatrix44 GetStudMatingTransform(const StudMatingFace& Face, const lcMatrix44& SurfaceTransform,
-		const lcMatrix33& SnapRotation, const lcVector3& GrabOffset, float PlacementOffset, const lcConnections& MovingConnections);
-	static float GetStudMatingOffset(const lcConnections& Connections, lcStudType Type, const lcMatrix33& Rotation,
+		const lcMatrix33& SnapRotation, const lcVector3& GrabOffset, float PlacementOffset, const lcPieceData* MovingData);
+	static float GetStudMatingOffset(const lcPieceData* MovingData, lcStudType Type, const lcMatrix33& Rotation,
 		const lcVector3& SurfaceAxis, float PlacementOffset);
 	bool CanSeat(std::vector<ConnectionEndpoint>& MovingEndpoints,
 		const lcMatrix44& MovingToSnapped, size_t* ContactCount);

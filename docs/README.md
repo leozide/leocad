@@ -25,6 +25,11 @@ rendering.
   the icon to open the archive, copy LeoCAD.app to your Applications folder
   and then launch it from there.
 
+  The macOS release is not signed with an Apple Developer ID or notarized by
+  Apple, so macOS may prevent it from opening. If macOS blocks LeoCAD, open
+  System Settings -> Privacy & Security, then under Security, click Open
+  Anyway for LeoCAD.
+
 ## LeoCAD for Linux
 
 There are multiple ways to install LeoCAD on Linux.

@@ -54,6 +54,12 @@ lcPreviewDockWidget::lcPreviewDockWidget(QMainWindow* Parent)
 			RefreshPendingAssets();
 	});
 
+	connect(Library, &lcPiecesLibrary::StudStyleChanged, this, [this]()
+	{
+		if (!mPreview->GetModel()->GetPieces().empty())
+			RefreshPendingAssets();
+	});
+
 	mToolBar = addToolBar(tr("Toolbar"));
 	mToolBar->setObjectName("Toolbar");
 	mToolBar->setStatusTip(tr("Preview Toolbar"));
@@ -72,9 +78,15 @@ bool lcPreviewDockWidget::SetCurrentPiece(lcPieceData* PieceData, int ColorCode)
 	if (mLockAction->isChecked())
 		return true;
 
+	for (const std::unique_ptr<lcPiece>& Piece : mPreview->GetModel()->GetPieces())
+		if (Piece->mPieceData == PieceData && Piece->GetColorCode() == static_cast<quint32>(ColorCode))
+		{
+			RefreshPendingAssets();
+			return true;
+		}
+
 	mAssetRefreshPending = false;
 	mRefitAfterAssetLoad = true;
-	mLabel->setText(tr("Loading..."));
 
 	if (mPreview->SetCurrentPiece(PieceData, ColorCode))
 	{
@@ -98,8 +110,8 @@ void lcPreviewDockWidget::UpdatePreview()
 
 void lcPreviewDockWidget::RefreshDescription()
 {
-	mPreview->RefreshDescription();
-	mLabel->setText(mPreview->GetDescription());
+	if (!mPreview->GetModel()->GetPieces().empty())
+		RefreshPendingAssets();
 }
 
 void lcPreviewDockWidget::RefreshModel(const lcModel* Model)
@@ -113,22 +125,6 @@ void lcPreviewDockWidget::RefreshModel(const lcModel* Model)
 		return;
 
 	mRefreshingModel = true;
-
-	if (!mAssetRefreshPending)
-		mRefitAfterAssetLoad = false;
-
-	lcPiecesLibrary* Library = lcGetPiecesLibrary();
-
-	for (const lcPieceDataRef& RequiredData : RequiredPieceData)
-	{
-		if (RequiredData->GetAssetState() != lcAssetState::Unloaded)
-			continue;
-
-		Library->RequestPieceDataLoad(RequiredData.Get(), lcLoadPriority::Normal);
-	}
-
-	std::vector<lcModel*> UpdatedModels;
-	mPreview->GetModel()->UpdatePieceData(UpdatedModels);
 
 	RefreshPendingAssets();
 
@@ -169,6 +165,10 @@ void lcPreviewDockWidget::RefreshPendingAssets()
 	const std::vector<lcPieceDataRef> RequiredPieceData = mPreview->GetModel()->GetRequiredPieceData();
 
 	for (const lcPieceDataRef& RequiredData : RequiredPieceData)
+		if (RequiredData->GetAssetState() == lcAssetState::Unloaded)
+			lcGetPiecesLibrary()->RequestPieceDataLoad(RequiredData.Get(), lcLoadPriority::Normal);
+
+	for (const lcPieceDataRef& RequiredData : RequiredPieceData)
 	{
 		if (RequiredData->GetAssetState() == lcAssetState::Failed || RequiredData->GetAssetState() == lcAssetState::Unloaded)
 		{
@@ -206,11 +206,14 @@ void lcPreviewDockWidget::RefreshPendingAssets()
 		}
 	}
 
-	if (mAssetRefreshPending && mRefitAfterAssetLoad)
-		mPreview->ZoomExtents(lcGeometryBoundsMode::IncludeFallback, false);
+	std::vector<lcModel*> UpdatedModels;
+	mPreview->GetModel()->UpdatePieceData(UpdatedModels);
+
+	if (mRefitAfterAssetLoad)
+		mPreview->ZoomExtents(lcGeometryBoundsMode::IncludeFallback, true);
 
 	mAssetRefreshPending = false;
-	mRefitAfterAssetLoad = true;
+	mRefitAfterAssetLoad = false;
 	mViewWidget->show();
 	mPreview->RefreshDescription();
 	mPreview->Redraw();
@@ -291,49 +294,10 @@ bool lcPreview::SetCurrentPiece(lcPieceData* PieceData, int ColorCode)
 		return false;
 	}
 
-	for (const std::unique_ptr<lcPiece>& ModelPiece : mModel->GetPieces())
-	{
-		if (PieceData == ModelPiece->mPieceData)
-		{
-			int ModelColorCode = ModelPiece->GetColorCode();
-
-			if (ModelColorCode == ColorCode)
-			{
-			RefreshDescription();
-				return true;
-			}
-		}
-	}
-
-	lcPiecesLibrary* Library = lcGetPiecesLibrary();
-	const lcPieceDataRef PieceDataRef(PieceData);
-
-	bool Ready = Library->WaitForPieceData(PieceDataRef);
-
-	if (Ready && PieceData->IsModel())
-		Ready = static_cast<bool>(PieceData->GetModel()->EnsureAssetsReady());
-	else if (Ready && PieceData->IsProject())
-		Ready = static_cast<bool>(PieceData->GetProject()->EnsureAssetsReady());
-
-	if (!Ready)
-	{
-		ClearPreview();
-
-		return false;
-	}
-
 	mIsModel = PieceData->IsModel();
 	mDescription = PieceData->m_strDescription;
 
-	mModel->SelectAllPiecesAction();
-	mModel->DeleteSelectedObjects();
 	mModel->SetPreviewPieceData(PieceData, lcGetColorIndex(ColorCode));
-
-	std::vector<lcModel*> UpdatedModels;
-
-	mModel->UpdatePieceData(UpdatedModels);
-
-	ZoomExtents(lcGeometryBoundsMode::IncludeFallback, true);
 
 	return true;
 }

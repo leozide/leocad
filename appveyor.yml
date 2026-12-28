@@ -103,8 +103,10 @@ for:
         secure: 1b68GmbnYxE3HFlAGgmNv1KDB9XKL8eVInl/Q5/AjJ0FbrmAsMf/DJ44qOsB7rsV
     build_script:
       - sh: |
-          set -euo pipefail
+          # Keep early exits and shell options local to the publish script.
+          bash -euo pipefail <<'PUBLISH'
           if [[ -n "${APPVEYOR_PULL_REQUEST_NUMBER:-}" || "$APPVEYOR_REPO_BRANCH" != master || "$APPVEYOR_REPO_NAME" != leozide/leocad ]]; then
+            echo "Skipping publication outside the upstream master branch."
             exit 0
           fi
 
@@ -139,3 +141,4 @@ for:
           export UPLOADTOOL_ISPRERELEASE=1
           curl -fsSL https://github.com/probonopd/uploadtool/raw/master/upload.sh -o upload.sh
           bash upload.sh LeoCAD-Windows-*.exe LeoCAD-macOS-*.dmg LeoCAD-Linux-*.AppImage
+          PUBLISH

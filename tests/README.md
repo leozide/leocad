@@ -140,6 +140,9 @@ that LeoCAD suggests. `lc_instructionsdata_test.cpp` tests the lines for the bui
 and `lc_instructions_test.cpp` and `lc_instructionspages_test.cpp` their pages, files and window, `lc_instructionswindow_test.cpp` the window while the models change, and `lc_mcpinstructions_test.cpp` the MCP tools for them. `PagesPdfTools` checks a PDF file
 with `pdfinfo` and `pdftotext` if they are installed and `LEOCAD_TEST_PDF_TOOLS` is set. The tests with pictures of parts lists and pages also use the folder in `LEOCAD_TEST_RENDER_REFERENCE`, see below.
 
+`InstructionsWindowStress` uses the instructions window and the MCP tools in a random order. After a quiet moment the window has to show the same as a new one, and at the end the file has to be the same as after the same changes
+without the window. It takes 300 steps, `LEOCAD_TEST_WINDOW_STEPS` sets another number and `LEOCAD_TEST_WINDOW_SEED` another order.
+
 ## Model instance integration test
 
 `model_instances.pro` builds a separate Qt Test executable using the application

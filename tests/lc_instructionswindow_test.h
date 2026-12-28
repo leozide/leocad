@@ -28,4 +28,5 @@ private slots:
 	void InstructionsWindowExportState();
 	void InstructionsWindowPictures();
 	void InstructionsWindowScrollsToPage();
+	void InstructionsWindowStress();
 };

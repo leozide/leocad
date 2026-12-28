@@ -101,7 +101,7 @@ See [building-steps.md](building-steps.md) for users and step 10 of [progress-mc
 1. The order of the design: first steps, then pages (layout, PDF and PNG, MCP tools for pages), then callouts.
 2. LeoCAD's own `0 !LEOCAD INSTRUCTIONS` lines with step numbers. A model without such data is saved byte for byte as before.
 3. `0 ROTSTEP` ends a step. Its angles are kept in the file, but not used, because their meaning couldn't be checked.
-4. The instructions window stays modal.
+4. The instructions window stays modal. (Changed on 2026-12-28, see below.)
 5. No import of the page layout from Studio.
 
 **Package C, stage 2: done**, b5346296 and later: pages that fit the model, submodel titles, parts lists, one renderer for the window, printing, PDF and PNG, the new window with undo, and four MCP tools. See
@@ -110,9 +110,8 @@ See [building-steps.md](building-steps.md) for users and step 10 of [progress-mc
 **Package C, stage 3: done**, 12adc651 and later: the findings of the review of stage 2, callouts, and items that can be moved, in the window and over MCP. See the last entry of package C in [progress-mcp.md](progress-mcp.md).
 What is different from the design: MCP has the ops `callout`, `move_item` and `reset_items` instead of the list `callouts` in the op `step`, so that a submodel can be set for all steps with one op.
 
-Next: review of stage 3. Stage 4 (arrows, cover page, styles, a window that is not modal) only if somebody asks for it. Larger things that were found and not done:
+Next: review of stage 3. Stage 4 (arrows, cover page, styles) only if somebody asks for it. Larger things that were found and not done:
 
-- The window blocks the main window and all MCP tools. Without that, the pages would have to follow changes of the models.
 - The HTML export still has its own code for steps and pictures.
 - `lcModel` still draws parts lists for the HTML export in another way than the new pages.
 
@@ -132,7 +131,7 @@ the library renamed this file to `s/43722as01.dat` and added `s/43722bs01.dat`.
 | Stage | Content | State |
 |---|---|---|
 | 1 | reading tools at any time, errors that name the window, `state` in `get_project`, fields, mouse, questions that aren't modal, proxy | done, step 16 of [progress-mcp.md](progress-mcp.md) |
-| 2 | an instructions window that isn't modal and follows changes of the models | open |
+| 2 | an instructions window that isn't modal and follows changes of the models | done, step 17 |
 | 3 | changing tools while About, Updates, Find Sets, Preferences, Render or the BrickLink check are open | done, step 16 of [progress-mcp.md](progress-mcp.md) |
 | 4 | exports of the instructions, large checks and imports that don't stop the window and other clients | open |
 

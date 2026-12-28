@@ -41,7 +41,7 @@ class StageRuntimeTest(unittest.TestCase):
             stage_runtime.prepare_python, "SOURCES", self.root / "lock.json"
         ):
             with mock.patch.object(stage_runtime.prepare_python, "verify_output"):
-                stage_runtime.stage(target, destination)
+                return stage_runtime.stage(target, destination)
 
     def make_stdlib(self):
         stdlib = self.runtime / "python3.13"
@@ -125,10 +125,21 @@ class StageRuntimeTest(unittest.TestCase):
         saved_file.write_text("app", encoding="utf-8")
         library.write_text("updated", encoding="utf-8")
         old_extension.unlink()
-        self.run_stage("windows-x86_64", destination)
+        files = self.run_stage("windows-x86_64", destination)
+        inventory = self.root / "python-files.nsh"
+        stage_runtime.write_nsis_inventory(inventory, files)
+        lines = inventory.read_text(encoding="ascii").splitlines()
+        self.assertEqual(len(lines), len(files))
+        self.assertIn(r'WriteRegStr HKLM "${PYTHON_KEY}" "examples\python\leocad.pyi" ""', lines)
+        self.assertFalse(any("app.dll" in line or "obsolete.pyd" in line for line in lines))
         self.assertEqual((destination / library.name).read_text(encoding="utf-8"), "updated")
         self.assertFalse((destination / "DLLs" / old_extension.name).exists())
         self.assertEqual(saved_file.read_text(encoding="utf-8"), "app")
+
+    def test_nsis_inventory_rejects_unsafe_names(self):
+        for name in ("*.dll", "../other.dll", "$INSTDIR.dll", 'bad".dll'):
+            with self.assertRaises(ValueError):
+                stage_runtime.write_nsis_inventory(self.root / "python-files.nsh", {Path(name)})
 
     def test_linux_runtime_is_staged_under_usr_lib(self):
         (self.runtime / "libpython3.13.so").write_text("so", encoding="utf-8")

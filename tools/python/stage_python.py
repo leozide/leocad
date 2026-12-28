@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 from pathlib import PurePosixPath
+import re
 import shutil
 import stat
 import tempfile
@@ -217,6 +218,19 @@ def install_layout(layout, destination):
     for relative in sorted(files):
         (layout / relative).replace(destination / relative)
     write_staged_files(manifest, temporary_manifest, files)
+    return files
+
+
+def write_nsis_inventory(output, files):
+    """Record only the Python payload, never other files in the Qt appdir."""
+    lines = []
+    for path in sorted(files):
+        if not all(re.fullmatch(r"[A-Za-z0-9_.-]+", part) and part != ".."
+                   for part in path.parts):
+            raise ValueError(f"Unsupported installer path: {path}")
+        name = path.as_posix().replace("/", "\\")
+        lines.append(f'WriteRegStr HKLM "${{PYTHON_KEY}}" "{name}" ""\n')
+    output.write_text("".join(lines), encoding="ascii")
 
 
 def stage(target, destination):
@@ -227,8 +241,9 @@ def stage(target, destination):
     with tempfile.TemporaryDirectory(prefix=".leocad-python-", dir=str(destination)) as temporary:
         layout = Path(temporary) / "layout"
         build_layout(target, source, layout)
-        install_layout(layout, destination)
+        files = install_layout(layout, destination)
     print("Staged {} Python runtime at {}".format(target, destination))
+    return files
 
 
 def main():
@@ -239,9 +254,15 @@ def main():
     )
     parser.add_argument("--destination", required=True, type=Path,
                         help="App directory, AppDir, or macOS Contents directory")
+    parser.add_argument("--nsis-inventory", type=Path,
+                        help="Write the Windows installer include outside the app directory")
     args = parser.parse_args()
+    if args.nsis_inventory and args.target != "windows-x86_64":
+        parser.error("--nsis-inventory requires --target windows-x86_64")
     try:
-        stage(args.target, args.destination)
+        files = stage(args.target, args.destination)
+        if args.nsis_inventory:
+            write_nsis_inventory(args.nsis_inventory, files)
     except (OSError, ValueError, KeyError, prepare_python.PrepareError) as error:
         parser.exit(1, "Could not stage Python runtime: {}\n".format(error))
 

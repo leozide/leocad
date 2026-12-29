@@ -180,13 +180,16 @@ lcResult<void> lcInstructionsRenderer::DrawStepImage(QPainter& Painter, const lc
 	const lcVector3 UpDirection = lcNormalize(lcCross(Fit.Front, Side));
 	const lcVector3 Target = Side * ((Extents.MinX + Extents.MaxX) / 2.0f) + UpDirection * ((Extents.MinY + Extents.MaxY) / 2.0f) + Fit.Front * ((Extents.MinZ + Extents.MaxZ) / 2.0f);
 
+	// The height of the picture is the distance times the angle, which must be small enough for the camera.
+	const float ViewHeight = static_cast<float>(ImageSize.height() / (Fit.Scale * PixelsPerPoint));
+	const float Distance = qMax(Depth, ViewHeight);
 	lcCamera Camera(true);
 
 	Camera.SetProjection(lcCameraProjection::Orthographic);
-	Camera.SetViewpoint(Target + Fit.Front * Depth, Target, UpDirection);
-	Camera.SetNearPlane(Depth * 0.25f);
-	Camera.SetFarPlane(Depth * 0.5f); // Four times as far for this projection.
-	Camera.SetFOV(static_cast<float>(ImageSize.height() / (Fit.Scale * PixelsPerPoint) / Depth * LC_RTOD));
+	Camera.SetViewpoint(Target + Fit.Front * Distance, Target, UpDirection);
+	Camera.SetNearPlane(Distance * 0.25f);
+	Camera.SetFarPlane(Distance * 0.5f); // Four times as far for this projection.
+	Camera.SetFOV(ViewHeight / Distance * LC_RTOD);
 
 	lcBackgroundOptions Background;
 	Background.Mode = lcBackgroundMode::CustomColor;

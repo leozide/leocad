@@ -486,6 +486,7 @@ They show these pieces in a default color.
 - If there is not enough memory for a tool it fails with a message, and LeoCAD goes on. The system can still end LeoCAD if it promises more
   memory than it has, as Linux does by default. The driver of the graphics card needs memory too, and can end LeoCAD if there isn't enough. This was seen with
   software OpenGL (llvmpipe) and a limit on the memory, in a picture after a file that was too large. The project that was open stays as it was, the file isn't kept in part.
+  With Qt 6 the window can also stop to react when no memory is left, because Qt waits for threads that it couldn't start. LeoCAD doesn't answer clients then, and has to be killed (SIGKILL): SIGTERM isn't enough.
 - Tools that change something run one at a time, no matter how many clients are connected, see [While a tool is running](#while-a-tool-is-running).
 - Tools that change something can have to wait for you, see the next section.
 

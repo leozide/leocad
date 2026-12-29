@@ -640,3 +640,52 @@ Tests on be863973, Qt 5 and Qt 6 alike: unit 291; integration 1644 offscreen (17
 MCP and with the button, a Studio file with suggested steps, and the window for the instructions.
 
 **Not tried**: Windows and macOS, and upstream's own tests without our changes for this version.
+
+### 21. Review 14 and its fixes — 2026-12-29
+
+A review of the state after both merges of upstream (0a0b6649). It compared LeoCAD before and after the merges with the same files and calls, and tried harmful files, large files, pictures, exports and undo.
+**It found no defect that the merges introduced.** What it found was there before, or comes from a stricter rule of upstream that our own code didn't follow yet.
+
+| Found | Fixed in |
+|---|---|
+| A file of 2 KB can have a million bricks, or 2^40, by using each submodel twice. Opening it took minutes and up to all of the memory, and went on after the client was gone. | "Limit the submodels that a small file can make" |
+| Files with many colors (40,000 took 28 s) or many drawn parts (40,000 took 20 s) opened in quadratic time. | "Open files with many colors faster", "Load many parts at once without looking at all requests each time" |
+| Upstream refuses files that would lose pieces, but `import_models`, `put_model`, `mpd_import.py` and the import of Studio files still left the pieces out. LeoCAD could also save files that it refuses. | "Refuse the same files in all tools and never save one of them" |
+| `textures/x.png` wasn't found anymore, links to pictures outside of the project were followed, and nothing said that a picture is missing. | "Find pictures in folders of the project, but don't follow links out of it" |
+| Pictures were left out of POV-Ray scenes without a word. | "Name the pictures that are missing in POV-Ray scenes" |
+| CSV files had no commas in the names of parts. | "Keep commas in the descriptions of CSV files" |
+| The active model after `open_project` depended on the tabs of the user. | "Show the main model after open_project" |
+| `get_project` said "unsaved changes" without an edit if another program had changed the file. | "Say why a project without edits counts as changed" |
+
+**What is different for users**
+
+- A model can have 500,000 submodels, counted with all copies, and exports with each part accept 15 million parts. Parks with 400,000 pieces in sections aren't affected.
+- Studio files and imports with two models of exactly the same name, or with a part outside of a model, are an error now. They were opened without these pieces before.
+- A description that begins with `FILE`, `NOFILE` or `!DATA` is saved as `0 // FILE ...`, and spaces around the name of a model are removed.
+- Pictures in folders below the project are found again. Links that lead out of it aren't followed anymore.
+
+Also fixed: the test `ProjectWatcherSwitch` failed in about 1 of 75 runs since b5d2b247, because it didn't wait for the answer to a question.
+
+**Stays as upstream does it**: duplicate names, submodels that contain themselves, lines that aren't complete, and colors such as `#FF00FF`, `0x2ZZ` or `1e3` are errors when a file is opened. They were warnings before the merge. The error has the line now.
+A model that a mirrored copy made stays after undo, the result of the tool says so.
+
+**Checked, nothing found**
+
+- *An instance that didn't end after SIGTERM*: this is Qt 6, not LeoCAD. It paints windows with several threads and waits for them, also if they couldn't be started because there is no memory left ("Thread creation error" on standard error).
+  The window doesn't react after that, not to a signal either. It happens each time with 2.6 GB of address space (`ulimit -v`), `QSemaphore::acquire()` in `QRasterPaintEngine::drawLines()`. The process has to be killed then, see the limits in [mcp.md](mcp.md#limits).
+  With enough memory, 2,400 of 2,400 instances ended (200 for Qt 5 and Qt 6 each: idle, while it starts, with a client connected, with the instructions window open, after `check_model` with 10,000 parts, after an `open_project` that failed).
+  It took 0.3 s, but up to 8 s while the disk was busy with other builds: LeoCAD saves its settings about 12 times at the end, and Qt waits for the disk each time. LeoCAD can't start with the offscreen platform, so this was only tried with X11.
+- *The end of the process in the graphics driver* (llvmpipe) after "not enough memory": the project that was open is the same after the error, and no part of the new one is kept. The new tests also pass with AddressSanitizer.
+- The 15 Studio files that we try, and a model of `voxels2mpd.py`, can be saved, opened again and imported with the same number of parts.
+
+| Measured (Qt 6, software OpenGL) | Before | After |
+|---|---|---|
+| 20 models, each uses the next one twice | 150 s, 2.6 GB | refused at once |
+| 16 models, the same way | 17 s | 8 s, nearly all of it drawing |
+| 20,000 / 40,000 / 80,000 colors | 4.7 / 28 / 166 s | 1.4 / 2.0 / 3.1 s |
+| 10,000 / 20,000 / 40,000 drawn parts | 1.1 / 4.6 / 19.8 s | 0.6 / 1.1 / 2.9 s |
+| 400,000 pieces in sections, open | 2.3 s | 2.2 s |
+
+Tests on e0799983, Qt 5 and Qt 6 alike: unit 293; integration 1757 offscreen (185 skipped) and 1940 native (2 skipped); process test 26 of 26; tool scripts 25 of 25.
+
+**Not tried**: Windows and macOS. The names of devices, drives and streams are refused by their form, which was only tested on Linux.

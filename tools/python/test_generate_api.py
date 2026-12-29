@@ -163,6 +163,7 @@ class GenerateApiTest(unittest.TestCase):
             "def cameras(self) -> CameraCollection:",
             "def lights(self) -> LightCollection:",
             "def pieces(self) -> PieceCollection:",
+            "def add_pieces(self, pieces: Iterable[dict[str, object]]) -> tuple[Piece, ...]:",
             "def get_parts_list(self) -> list[tuple[str, int, int]]:",
             "def __getitem__(self, index: int) -> Piece:",
             "def __getitem__(self, index: slice) -> tuple[Light, ...]:",

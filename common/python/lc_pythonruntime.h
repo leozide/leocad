@@ -36,6 +36,8 @@ public:
 	                        const QStringList& Arguments, const OutputCallback& Stdout, const OutputCallback& Stderr);
 	ExecutionResult Execute(const QString& Source, const QString& Filename, quint64 NamespaceId,
 	                        const OutputCallback& Stdout, const OutputCallback& Stderr);
+	ExecutionResult Execute(const QString& Source, const QString& Filename, quint64 NamespaceId,
+	                        const QStringList& Arguments, const OutputCallback& Stdout, const OutputCallback& Stderr);
 	ExecutionResult ExecuteInteractive(const QString& Source, quint64 NamespaceId,
 	                                   const OutputCallback& Stdout, const OutputCallback& Stderr);
 	void Shutdown();

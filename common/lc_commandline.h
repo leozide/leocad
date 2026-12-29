@@ -16,6 +16,7 @@ public:
 
 	bool mParseOK = true;
 	bool mExit = false;
+	bool mMcp = false;
 	bool mSaveImage = false;
 	bool mSetImageBackground = false;
 	lcBackgroundOptions mImageBackground;

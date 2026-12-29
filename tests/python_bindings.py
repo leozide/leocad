@@ -260,6 +260,44 @@ def check_part_image(gui):
     assert get_current_file() == untitled and not untitled.modified and not original.pieces
 
 
+def check_add_pieces():
+    with File() as file:
+        model = file.main_model
+        check_worker(lambda: model.add_pieces([]))
+        assert model.add_pieces([]) == () and not file.modified
+        first = dict(part_id="3001.dat", color=4, step_show=2)
+        with check.assertRaisesRegex(ValueError, r"pieces\[1\].*not-a-real-part.dat.*Expected a known part"):
+            model.add_pieces([first, dict(part_id="not-a-real-part.dat")])
+        with check.assertRaisesRegex(TypeError, r"pieces\[0\].*dictionary"):
+            model.add_pieces([None])
+        assert not model.pieces and not file.modified
+        added = model.add_pieces([first, dict(part_id="3020.dat", position=(1, 2, 3))])
+        assert added == (model.pieces[1], model.pieces[0])
+        assert added[0].color == 4 and added[1].position == (1, 2, 3)
+        child = file.models.add("Child")
+        instance, = model.add_pieces([dict(part_id=child)])
+        assert instance.submodel == child
+        before = model.pieces[:]
+        with check.assertRaisesRegex(ValueError, r"pieces\[1\].*Child.ldr.*step_show"):
+            model.add_pieces([first, dict(part_id=child, step_show=2, step_hide=1)])
+        with check.assertRaisesRegex(TypeError, r"pieces\[1\].*3001.dat.*incompatible function arguments"):
+            model.add_pieces([first, dict(part_id="3001.dat", unknown=True)])
+
+        def interrupted():
+            yield first
+            raise RuntimeError("interrupted")
+
+        with check.assertRaisesRegex(RuntimeError, r"pieces\[1\]: interrupted"):
+            model.add_pieces(interrupted())
+        assert model.pieces[:] == before and added[0].color == 4
+        with model.edit("Outer edit"):
+            with check.assertRaises(DocumentError):
+                model.add_pieces([first])
+        assert model.pieces[:] == before
+    with check.assertRaises(InvalidHandleError):
+        model.add_pieces([])
+
+
 def check_parts_list():
     with File() as file:
         model = file.main_model
@@ -349,6 +387,7 @@ def check_model_geometry(gui):
 
 
 def check_colors_and_images(gui):
+    check_add_pieces()
     check_parts_list()
     check_model_geometry(gui)
     check_part_image(gui)
@@ -375,11 +414,12 @@ def check_colors_and_images(gui):
         model.current_step = 1
         path = Path(directory) / "模型%1-.png"
         check_worker(leocad.get_colors, lambda: model.save_image(path))
-        for kwargs in (dict(width=True), dict(height=1.5), dict(first_step=False),
+        for kwargs in (dict(width=True), dict(height=1.5), dict(step=True), dict(first_step=False),
                        dict(last_step="2"), dict(transparent=1), dict(camera="Front")):
             with check.assertRaises(TypeError):
                 model.save_image(path, **kwargs)
         for kwargs in (dict(width=0), dict(height=32769), dict(width=2**80),
+                       dict(step=0), dict(step=3), dict(step=1, first_step=1), dict(step=1, last_step=2),
                        dict(first_step=0), dict(last_step=3), dict(first_step=2, last_step=1)):
             with check.assertRaises(ValueError):
                 model.save_image(path, **kwargs)
@@ -407,6 +447,9 @@ def check_colors_and_images(gui):
             assert model.save_image(path, first_step=1, last_step=2, **size)
             assert path.with_stem("模型%1-01").read_bytes() == data
             assert path.with_stem("模型%1-02").read_bytes() != data
+            assert model.save_image(path, step=2, **size)
+            assert path.read_bytes() == path.with_stem("模型%1-02").read_bytes()
+            assert model.current_step == 1
             assert model.save_image(str(path), last_step=2, transparent=False, **size)
             assert path.read_bytes()[25] == 2  # PNG RGB
             fixed = model.cameras.add(**pose)

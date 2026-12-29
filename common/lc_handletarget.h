@@ -13,7 +13,12 @@ protected:
 
 public:
 #ifdef LC_ENABLE_PYTHON
-	struct Lifetime {};
+	struct Lifetime
+	{
+		// Undo may reuse an object ID. A newly issued lifetime always has a new key.
+		inline static std::atomic<quint64> NextId{ 0 };
+		const quint64 Id = ++NextId;
+	};
 
 	std::weak_ptr<Lifetime> GetHandleLifetime()
 	{

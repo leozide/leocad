@@ -585,6 +585,14 @@ class Model:
         DocumentError.
         """
 
+    def add_pieces(self, pieces: Iterable[dict[str, object]]) -> tuple[Piece, ...]:
+        """Append placements in one edit and return the new pieces in input order.
+        Each dictionary supplies PieceCollection.add arguments. Use LDraw color
+        codes, positions in LDraw units with Z up and XYZ rotations in degrees. A
+        failed batch adds nothing. Placement errors include the zero-based index
+        and part ID when available.
+        """
+
     def get_parts_list(self) -> list[tuple[str, int, int]]:
         """Return a list of (part_id, color, quantity) tuples sorted by part ID and
         LDraw color code. Counts cover the completed model regardless of the
@@ -598,22 +606,24 @@ class Model:
         *,
         width: int | None = None,
         height: int | None = None,
+        step: int | None = None,
         first_step: int | None = None,
         last_step: int | None = None,
         transparent: bool = True,
         camera: Camera | None = None,
     ) -> bool:
-        """Save this model without changing the active view. Pass a Camera from this
-        model to evaluate its position, target and up vector at each step. With
+        """Save this model at the specified step or the current step by default
+        without changing the active view. Pass a Camera from this model to
+        evaluate its position, target and up vector at each step. With
         camera=None, use the active view camera or an automatically framed home
         view when no view is active. Dimensions default to the image preferences
         and must be 1 to 32768 pixels. Set transparent=False for the configured
-        background. Omit both steps for the current step or supply either for a
-        single step. Explicit steps must be between 1 and the last model step.
-        Ranges include both endpoints. Multiple images have numbered filenames
-        (build01.png, build02.png). The extension selects the format, with PNG for
-        no extension. Return True or raise DocumentError on render or write
-        failure.
+        background. Use step for one image or first_step and last_step for an
+        inclusive range. A single endpoint also selects one step. Do not combine
+        step with either endpoint. Explicit steps must be between 1 and the last
+        model step. Multiple images have numbered filenames (build01.png,
+        build02.png). The extension selects the format, with PNG for no extension.
+        Return True or raise DocumentError on render or write failure.
         """
 
     @property

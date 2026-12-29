@@ -723,6 +723,7 @@ lcStartupMode lcApplication::Initialize(const QList<QPair<QString, bool>>& Libra
 		return lcStartupMode::Success;
 
 	const bool SaveAndExit = Options.HasExportRequest();
+	const bool ShowWindow = !SaveAndExit && !Options.mMcp;
 
 #ifdef Q_OS_IOS
 	if (Options.mSaveImage)
@@ -740,7 +741,7 @@ lcStartupMode lcApplication::Initialize(const QList<QPair<QString, bool>>& Libra
 	{
 		StdErr << RendererResult.error() << '\n';
 
-		if (!SaveAndExit)
+		if (ShowWindow)
 			QMessageBox::critical(nullptr, tr("Initialize Renderer"), RendererResult.error());
 
 		return lcStartupMode::Error;
@@ -751,7 +752,7 @@ lcStartupMode lcApplication::Initialize(const QList<QPair<QString, bool>>& Libra
 
 	bool OutputFailed = false;
 
-	if (!SaveAndExit)
+	if (ShowWindow)
 	{
 		UpdateStyle();
 
@@ -793,7 +794,10 @@ lcStartupMode lcApplication::Initialize(const QList<QPair<QString, bool>>& Libra
 		}
 	}
 
-	if (!SaveAndExit)
+	if (Options.mMcp)
+		return lcStartupMode::Mcp;
+
+	if (ShowWindow)
 		gMainWindow->CreateWidgets();
 
 	SetProject(CreateProject());

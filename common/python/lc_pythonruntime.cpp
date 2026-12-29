@@ -611,6 +611,12 @@ lcPythonRuntime::ExecutionResult lcPythonRuntime::Execute(const QString& Source,
 	return ExecuteInternal(Source, Filename, NamespaceId, QStringList(), Stdout, Stderr, false);
 }
 
+lcPythonRuntime::ExecutionResult lcPythonRuntime::Execute(const QString& Source, const QString& Filename, quint64 NamespaceId,
+                                                        const QStringList& Arguments, const OutputCallback& Stdout, const OutputCallback& Stderr)
+{
+	return ExecuteInternal(Source, Filename, NamespaceId, Arguments, Stdout, Stderr, false);
+}
+
 lcPythonRuntime::ExecutionResult lcPythonRuntime::ExecuteInteractive(const QString& Source, quint64 NamespaceId,
 	                                                               const OutputCallback& Stdout, const OutputCallback& Stderr)
 {

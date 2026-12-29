@@ -121,6 +121,7 @@ void lcPythonRegisterLight(pybind11::module_& Module)
 		}, Doc);
 	};
 
+	lcPythonLight::RegisterHandle(LightClass);
 	LightClass.def("__eq__", &lcPythonLight::operator==, pybind11::is_operator(), lcPythonEqualityDoc)
 		.def_property("selected", &lcPythonLight::IsSelected, &lcPythonLight::SetSelected,
 			"Whether this light is selected in its owning model.")

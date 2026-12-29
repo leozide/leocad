@@ -159,6 +159,66 @@ static int lcPythonImageDimension(pybind11::handle Value, LC_PROFILE_KEY Prefere
 	return Dimension;
 }
 
+static lcPythonPieceCollection::Snapshot lcPythonModelAddPieces(const lcPythonModel& Self, pybind11::handle Pieces)
+{
+	lcPythonRuntime::CheckApi();
+	const pybind11::object Add = pybind11::cast(lcPythonPieceCollection{ Self }).attr("add");
+	const std::shared_ptr<lcPythonEdit> Edit = std::make_shared<lcPythonEdit>(lcPythonEdit{ Self, lcModel::tr("Add Pieces"), std::nullopt, nullptr });
+	lcPythonPieceCollection::Snapshot Result;
+	pybind11::list Added;
+	pybind11::object PartId;
+
+	lcPythonRuntime::EnterEdit(Edit);
+
+	try
+	{
+		for (pybind11::handle Placement : pybind11::iter(Pieces))
+		{
+			if (!PyDict_Check(Placement.ptr()))
+				throw pybind11::type_error("pieces[" + std::to_string(Added.size()) + "]: Expected a dictionary of PieceCollection.add arguments.");
+
+			const pybind11::dict Arguments = pybind11::reinterpret_borrow<pybind11::dict>(Placement);
+			const pybind11::handle Id = PyDict_GetItemString(Placement.ptr(), "part_id");
+
+			if (Id && pybind11::isinstance<lcPythonModel>(Id))
+				PartId = Id.attr("name");
+			else if (Id && PyUnicode_Check(Id.ptr()))
+				PartId = pybind11::reinterpret_borrow<pybind11::object>(Id);
+
+			Added.append(Add(**Arguments));
+			PartId = pybind11::object();
+		}
+
+		Result = lcPythonPieceCollection::Snapshot(Added);
+	}
+	catch (const pybind11::error_already_set& Error)
+	{
+		lcPythonRuntime::ExitEdit(Edit, false);
+		pybind11::str Context = pybind11::str("pieces[{}]").format(Added.size());
+
+		if (PartId)
+			Context = pybind11::str("{} (part_id={!r})").format(Context, PartId);
+
+		// Retain the exception type and traceback, including exceptions from iterators.
+		const pybind11::tuple Args = Error.value().attr("args");
+
+		if (Args.size() == 1 && PyUnicode_Check(Args[0].ptr()))
+			Error.value().attr("args") = pybind11::make_tuple(pybind11::str("{}: {}").format(Context, Args[0]));
+		else
+			Error.value().attr("add_note")(Context);
+
+		throw;
+	}
+	catch (...)
+	{
+		lcPythonRuntime::ExitEdit(Edit, false);
+		throw;
+	}
+
+	lcPythonRuntime::ExitEdit(Edit, true);
+	return Result;
+}
+
 static std::vector<std::tuple<std::string, quint32, int>> lcPythonModelGetPartsList(const lcPythonModel& Self)
 {
 	lcPartsList PartsList;
@@ -208,7 +268,7 @@ QSize lcPythonImageSize(pybind11::handle Width, pybind11::handle Height)
 }
 
 static bool lcPythonModelSaveImage(const lcPythonModel& Self, pybind11::handle Path, pybind11::handle Width, pybind11::handle Height,
-                                   pybind11::handle FirstStep, pybind11::handle LastStep, pybind11::handle Transparent,
+                                   pybind11::handle Step, pybind11::handle FirstStep, pybind11::handle LastStep, pybind11::handle Transparent,
                                    const std::optional<lcPythonCamera>& Camera)
 {
 	const QString FileName = lcPythonFilePath(Path);
@@ -221,6 +281,14 @@ static bool lcPythonModelSaveImage(const lcPythonModel& Self, pybind11::handle P
 
 	lcStep Start = Model.GetCurrentStep();
 	lcStep End = Start;
+
+	if (!Step.is_none())
+	{
+		if (!FirstStep.is_none() || !LastStep.is_none())
+			throw pybind11::value_error("step cannot be combined with first_step or last_step.");
+
+		FirstStep = Step;
+	}
 
 	if (!FirstStep.is_none() || !LastStep.is_none())
 	{
@@ -421,6 +489,7 @@ void lcPythonRegisterModel(pybind11::module_& Module)
 	pybind11::class_<lcPythonModel>(Module, "Model", pybind11::is_final(),
 		"A non-owning model handle from a file. Keep its File alive. Reloading or removing the model invalidates the handle.")
 		.def("__eq__", &lcPythonModel::operator==, pybind11::is_operator(), lcPythonEqualityDoc)
+		.def_property_readonly("_identity", [](const lcPythonModel& Self) { return Self.Get().GetHandleLifetime().lock()->Id; })
 		.def("edit", lcPythonModelEdit,
 			pybind11::arg("label"), pybind11::kw_only(), pybind11::arg("add_keys") = pybind11::none(),
 			"Group writes to this model into one undo entry. Use with model.edit(label) and a nonempty single-line label. "
@@ -428,19 +497,25 @@ void lcPythonRegisterModel(pybind11::module_& Module)
 			"for this group's writes. "
 			"An escaping exception rolls back this group. Other models can be edited independently. "
 			"Reentering the same model, saving, reloading or closing its file, switching files and leocad.exit() raise DocumentError.")
+		.def("add_pieces", lcPythonModelAddPieces, pybind11::arg("pieces"),
+			"Append placements in one edit and return the new pieces in input order. Each dictionary supplies PieceCollection.add arguments. "
+			"Use LDraw color codes, positions in LDraw units with Z up and XYZ rotations in degrees. A failed batch adds nothing. "
+			"Placement errors include the zero-based index and part ID when available.")
 		.def("get_parts_list", lcPythonModelGetPartsList,
 			"Return a list of (part_id, color, quantity) tuples sorted by part ID and LDraw color code. "
 			"Counts cover the completed model regardless of the current step. "
 			"Submodel instances contribute their parts with inherited colors resolved. Hidden parts and parts with a hide step are excluded.")
 		.def("save_image", lcPythonModelSaveImage, pybind11::arg("path"), pybind11::kw_only(),
 			pybind11::arg("width") = pybind11::none(), pybind11::arg("height") = pybind11::none(),
-			pybind11::arg("first_step") = pybind11::none(), pybind11::arg("last_step") = pybind11::none(), pybind11::arg("transparent") = true,
-			pybind11::arg("camera") = pybind11::none(),
-			"Save this model without changing the active view. Pass a Camera from this model to evaluate its position, target and up vector at each step. "
+			pybind11::arg("step") = pybind11::none(), pybind11::arg("first_step") = pybind11::none(), pybind11::arg("last_step") = pybind11::none(),
+			pybind11::arg("transparent") = true, pybind11::arg("camera") = pybind11::none(),
+			"Save this model at the specified step or the current step by default without changing the active view. "
+			"Pass a Camera from this model to evaluate its position, target and up vector at each step. "
 			"With camera=None, use the active view camera or an automatically framed home view when no view is active. "
 			"Dimensions default to the image preferences and must be 1 to 32768 pixels. Set transparent=False for the configured background. "
-			"Omit both steps for the current step or supply either for a single step. Explicit steps must be between 1 and the last model step. "
-			"Ranges include both endpoints. Multiple images have numbered filenames (build01.png, build02.png). "
+			"Use step for one image or first_step and last_step for an inclusive range. A single endpoint also selects one step. "
+			"Do not combine step with either endpoint. Explicit steps must be between 1 and the last model step. "
+			"Multiple images have numbered filenames (build01.png, build02.png). "
 			"The extension selects the format, with PNG for no extension. Return True or raise DocumentError on render or write failure.")
 		.def_property("name", lcPythonModelGetName, lcPythonModelSetName,
 			"Rename the model and its references using the Submodels dialog rules. A missing extension defaults to .ldr. Renames cannot be undone and survive edit group rollback.")

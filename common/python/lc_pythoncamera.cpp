@@ -128,6 +128,7 @@ void lcPythonRegisterCamera(pybind11::module_& Module)
 	// Keep the members in lcViewpoint order.
 	const pybind11::object Viewpoint = lcPythonRegisterEnum(CameraClass, "Viewpoint", "FRONT BACK TOP BOTTOM LEFT RIGHT HOME", "Standard camera viewpoints.");
 
+	lcPythonCamera::RegisterHandle(CameraClass);
 	CameraClass.def("__eq__", &lcPythonCamera::operator==, pybind11::is_operator(), lcPythonEqualityDoc)
 		.def("set_viewpoint", [Viewpoint, Members = pybind11::tuple(Viewpoint)](const lcPythonCamera& Self, const pybind11::str& Value)
 		{

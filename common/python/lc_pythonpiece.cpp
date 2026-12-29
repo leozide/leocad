@@ -177,6 +177,7 @@ void lcPythonRegisterPiece(pybind11::module_& Module)
 	pybind11::class_<lcPythonPiece> PieceClass(Module, "Piece", pybind11::is_final(),
 		"A non-owning piece placement in a model. Removal, transfer or loss of the owning model invalidates it.");
 
+	lcPythonPiece::RegisterHandle(PieceClass);
 	PieceClass.def("__eq__", &lcPythonPiece::operator==, pybind11::is_operator(), lcPythonEqualityDoc)
 		.def_property("selected", &lcPythonPiece::IsSelected, &lcPythonPiece::SetSelected,
 			"Whether this piece is selected in its owning model.")

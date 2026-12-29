@@ -6,6 +6,7 @@ import os
 from contextlib import redirect_stdout
 from enum import StrEnum
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from threading import Thread
 from unittest import TestCase
 
@@ -92,6 +93,90 @@ def check_untitled():
     original.current_step = 1
 
     check_worker(get_current_file, lambda: untitled.models, lambda: original.name)
+
+
+def check_colors_and_images(gui):
+    colors = leocad.get_colors()
+    assert isinstance(colors, tuple) and all(isinstance(c, leocad.ColorInfo) for c in colors)
+    palette = {c.code: c for c in colors}
+    assert len(palette) == len(colors) and 16 in palette
+    assert palette[4].name == "Red" and palette[4].rgba[3] == 1
+    assert all(isinstance(c.rgba, tuple) and len(c.rgba) == 4 and
+               all(0 <= channel <= 1 for channel in c.rgba) for c in colors)
+    assert any(0 < c.rgba[3] < 1 for c in colors)
+    for attr in ("name", "code", "rgba"):
+        with check.assertRaises(AttributeError):
+            setattr(colors[0], attr, None)
+
+    with TemporaryDirectory() as directory, File() as file:
+        model = file.main_model
+        brick = model.pieces.add("3001.dat", color=palette[4].code, step_show=2)
+        assert brick.color == 4
+        model.current_step = 1
+        path = Path(directory) / "模型%1-.png"
+        check_worker(leocad.get_colors, lambda: model.save_image(path))
+        for kwargs in (dict(width=True), dict(height=1.5), dict(first_step=False),
+                       dict(last_step="2"), dict(transparent=1), dict(camera="Front")):
+            with check.assertRaises(TypeError):
+                model.save_image(path, **kwargs)
+        for kwargs in (dict(width=0), dict(height=32769), dict(width=2**80),
+                       dict(first_step=0), dict(last_step=3), dict(first_step=2, last_step=1)):
+            with check.assertRaises(ValueError):
+                model.save_image(path, **kwargs)
+        with model.edit("Export"):
+            with check.assertRaises(DocumentError):
+                model.save_image(path)
+        pose = dict(position=(0, -300, 80), target=(0, 0, 0))
+        camera = model.cameras.add(position=(300, 0, 80), target=pose["target"])
+        with check.assertRaises(ValueError):
+            original.save_image(path, camera=camera)
+        removed_camera = model.cameras.add(**pose)
+        model.cameras.remove(removed_camera)
+        with check.assertRaises(InvalidHandleError):
+            model.save_image(path, camera=removed_camera)
+        assert not path.exists()
+        if gui:
+            size = dict(width=96, height=64)
+            extensionless = path.with_suffix("")
+            assert model.save_image(extensionless, first_step=2)
+            assert extensionless.read_bytes().startswith(b"\x89PNG")
+            assert model.save_image(path, **size)
+            data = path.read_bytes()
+            assert data.startswith(b"\x89PNG") and data[16:24] == bytes((0, 0, 0, 96, 0, 0, 0, 64))
+            assert data[25] == 6  # PNG RGBA
+            assert model.save_image(path, first_step=1, last_step=2, **size)
+            assert path.with_stem("模型%1-01").read_bytes() == data
+            assert path.with_stem("模型%1-02").read_bytes() != data
+            assert model.save_image(str(path), last_step=2, transparent=False, **size)
+            assert path.read_bytes()[25] == 2  # PNG RGB
+            fixed = model.cameras.add(**pose)
+            with model.edit("Initial camera pose", add_keys=True):
+                camera.position = pose["position"]
+            model.current_step = 3
+            with model.edit("Move camera", add_keys=True):
+                camera.position = (300, 0, 80)
+            model.current_step = 1
+            assert model.save_image(path, first_step=2, camera=None, **size)
+            default_image = path.read_bytes()
+            assert model.save_image(path, first_step=2, last_step=3, camera=camera, **size)
+            for step in (2, 3):
+                assert model.save_image(path, first_step=step, camera=fixed, **size)
+                frame = path.with_stem(f"模型%1-{step:02}").read_bytes()
+                if step == 2:
+                    assert frame == path.read_bytes()
+                else:
+                    assert frame != path.read_bytes()
+            assert camera.position == fixed.position == pose["position"]
+            with check.assertRaises(DocumentError):
+                model.save_image(path / "missing.png", camera=camera, **size)
+            assert model.save_image(path, first_step=2, **size)
+            assert path.read_bytes() == default_image
+        else:
+            with check.assertRaises(DocumentError):
+                model.save_image(path, width=96, height=64)
+        assert model.current_step == 1 and get_current_file() == untitled
+    with check.assertRaises(InvalidHandleError):
+        model.save_image(path)
 
 
 def check_worker(*getters):

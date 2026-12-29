@@ -379,7 +379,7 @@ public:
 	QImage GetStepImage(int Width, int Height, lcStep Step) const;
 	// Empty inventory succeeds with a null image; rendering failures return an error.
 	lcResult<QImage> GetPartsListImage(int MaxWidth, lcStep Step, quint32 BackgroundColor, QFont Font, QColor TextColor, bool KeepMissingParts) const;
-	lcResult<void> SaveStepImages(const QString& BaseName, bool AddStepSuffix, int Width, int Height, lcStep Start, lcStep End, const lcBackgroundOptions& Background) const;
+	lcResult<void> SaveStepImages(const QString& BaseName, bool AddStepSuffix, int Width, int Height, lcStep Start, lcStep End, const lcBackgroundOptions& Background, const lcCamera* Camera) const;
 
 	void RayTest(lcObjectRayTest& ObjectRayTest) const;
 	void BoxTest(lcObjectBoxTest& ObjectBoxTest) const;
@@ -524,7 +524,7 @@ private:
 	void UpdateHistoryActions() const;
 	void UpdateHistoryInterface(bool UpdatePartsInUse) const;
 	void UpdateTransformInterface() const;
-	lcContext* PrepareStepImage(const lcView* ActiveView, int Width, int Height, lcCamera& Camera, lcRenderTarget& Target) const;
+	lcContext* PrepareStepImage(int Width, int Height, lcCamera* DefaultCamera, lcRenderTarget& Target) const;
 	QImage RenderStepImage(lcContext* Context, const lcCamera& Camera, lcRenderTarget& Target, lcStep Step, const lcBackgroundOptions& Background) const;
 	void MoveSelectedObjects(const lcVector3& PieceDistance, const lcVector3& ObjectDistance, lcModelTransformFlags Flags, lcModelHistoryEditMerge ModelHistoryEditMerge);
 	void ApplyMoveTool(const lcVector3& Distance, const lcVector3& PieceDistance, bool AllowRelative, bool AlternateButtonDrag);

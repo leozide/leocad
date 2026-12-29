@@ -753,6 +753,23 @@ static bool lcPythonTestBindings(lcApplication& Application, const QString& Libr
 	if (!Run(QStringLiteral("check_untitled()")))
 		return false;
 
+	if (Gui)
+	{
+		const lcView* View = gMainWindow->GetActiveView();
+
+		if (!View)
+			return false;
+
+		const lcCamera* Camera = View->GetCamera();
+		const lcMatrix44 ViewMatrix = View->GetWorldViewMatrix();
+
+		if (!Run("check_colors_and_images(True)") || gMainWindow->GetActiveView() != View ||
+		    View->GetCamera() != Camera || !(View->GetWorldViewMatrix() == ViewMatrix))
+			return false;
+	}
+	else if (!Run("check_colors_and_images(False)"))
+		return false;
+
 	int Questions = 0;
 	int FileDialogs = 0;
 	QMessageBox::StandardButton Answer = QMessageBox::Cancel;

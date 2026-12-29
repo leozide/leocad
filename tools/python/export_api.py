@@ -43,6 +43,9 @@ def signature(owner, name, text):
         text = text.replace("label: object", "label: str")
         text = text.replace("add_keys: object = None", "add_keys: bool | None = None")
         text = text.replace("-> _Edit", "-> AbstractContextManager[None]")
+    elif name == "save_image":
+        text = re.sub(r"(width|height|first_step|last_step): object", r"\1: int | None", text)
+        text = text.replace("transparent: object", "transparent: bool")
     elif name == "set_add_keys":
         text = text.replace("enabled: object", "enabled: bool")
     elif name == "set_selection":

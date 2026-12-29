@@ -6455,18 +6455,18 @@ void lcModelInstanceTests::StepImagesAndZoomRestoreModelSteps()
 		QVERIFY(FirstStep != SecondStep);
 
 		const QString ActiveViewPattern = Directory.filePath("active-view-%1.png");
-		QVERIFY(ConstChild.SaveStepImages(ActiveViewPattern, true, 64, 64, 1, 2, {}));
+		QVERIFY(ConstChild.SaveStepImages(ActiveViewPattern, true, 64, 64, 1, 2, {}, nullptr));
 		QCOMPARE(QImage(Directory.filePath("active-view-01.png")).convertToFormat(FirstStep.format()), FirstStep);
 		QCOMPARE(QImage(Directory.filePath("active-view-02.png")).convertToFormat(SecondStep.format()), SecondStep);
 
 		{
 			const QScopedValueRollback<lcMainWindow*> WithoutWindow(gMainWindow, nullptr);
 			const QString Pattern = Directory.filePath("fitted-%1.png");
-			QVERIFY(Child->SaveStepImages(Pattern, true, 64, 64, 1, 2, {}));
+			QVERIFY(Child->SaveStepImages(Pattern, true, 64, 64, 1, 2, {}, nullptr));
 			const QImage LastFittedStep(Directory.filePath("fitted-02.png"));
 			QCOMPARE(LastFittedStep.size(), QSize(64, 64));
 			QVERIFY(qAlpha(LastFittedStep.pixel(32, 32)) > 0);
-			QVERIFY(!Child->SaveStepImages(Pattern, true, 0, 64, 1, 2, {}));
+			QVERIFY(!Child->SaveStepImages(Pattern, true, 0, 64, 1, 2, {}, nullptr));
 		}
 
 		CheckTransientState();
@@ -6490,17 +6490,17 @@ void lcModelInstanceTests::StepImagesAndZoomRestoreModelSteps()
 		CheckSteps();
 
 		const QString Frame = Directory.filePath("step-%1.png");
-		QVERIFY(Child->SaveStepImages(Frame, true, 64, 64, 1, 2, {}));
+		QVERIFY(Child->SaveStepImages(Frame, true, 64, 64, 1, 2, {}, nullptr));
 		QCOMPARE(QImage(Directory.filePath("step-01.png")).size(), QSize(64, 64));
 		QCOMPARE(QImage(Directory.filePath("step-02.png")).size(), QSize(64, 64));
 		const QString FinalFrame = Directory.filePath("model-final-%1.png");
-		QVERIFY(Child->SaveStepImages(FinalFrame, true, 64, 64, LC_STEP_MAX, LC_STEP_MAX, {}));
+		QVERIFY(Child->SaveStepImages(FinalFrame, true, 64, 64, LC_STEP_MAX, LC_STEP_MAX, {}, nullptr));
 		QCOMPARE(QImage(Directory.filePath("model-final-4294967295.png")).size(), QSize(64, 64));
 		CheckSteps();
 	}
 
 	const QString FailedFrame = Directory.filePath("failed.png");
-	QVERIFY(!Child->SaveStepImages(FailedFrame, false, 0, 64, 2, 2, {}));
+	QVERIFY(!Child->SaveStepImages(FailedFrame, false, 0, 64, 2, 2, {}, nullptr));
 	QVERIFY(!QFile::exists(FailedFrame));
 	CheckSteps();
 }
@@ -10679,7 +10679,7 @@ void lcModelInstanceTests::GradientBackground()
 		lcBackgroundOptions{ lcBackgroundMode::Transparent }, lcBackgroundOptions{ lcBackgroundMode::Opaque } })
 	{
 		const QString Path = Directory.filePath(QString("model-%1.png").arg(int(OutputBackground.Mode)));
-		QVERIFY(Model.SaveStepImages(Path, false, 32, 32, 1, 1, OutputBackground));
+		QVERIFY(Model.SaveStepImages(Path, false, 32, 32, 1, 1, OutputBackground, nullptr));
 		const QImage Image(Path);
 		QVERIFY(!Image.isNull());
 		const QColor Color = Image.pixelColor(0, 16);

@@ -62,6 +62,12 @@ def set_add_keys(enabled: bool) -> None:
     """
 
 
+def get_colors() -> tuple[ColorInfo, ...]:
+    """Return a tuple of color snapshots in palette order. Use each color's code to
+    set Piece.color.
+    """
+
+
 def get_current_file() -> File | None:
     """Return an owning handle to the displayed file, or None if there is no current
     file.
@@ -102,6 +108,29 @@ def exit() -> Never:
     """Stop Python execution with SystemExit and request a normal window close. The
     user can cancel closing.
     """
+
+
+@final
+class ColorInfo:
+    """A read-only snapshot of one palette color."""
+
+    def __new__(cls, _native: Never, /) -> Self: ...
+
+    @property
+    def code(self) -> int:
+        """LDraw color code accepted by Piece.color. Code 16 inherits the parent
+        color.
+        """
+
+    @property
+    def name(self) -> str:
+        """Display name from the loaded palette."""
+
+    @property
+    def rgba(self) -> _Vector4:
+        """Red, green, blue and alpha channels from 0 to 1. For code 16 this is the
+        palette preview.
+        """
 
 
 @final
@@ -260,6 +289,30 @@ class Model:
         can be edited independently. Reentering the same model, saving, reloading
         or closing its file, switching files and leocad.exit() raise
         DocumentError.
+        """
+
+    def save_image(
+        self,
+        path: str | PathLike[str],
+        *,
+        width: int | None = None,
+        height: int | None = None,
+        first_step: int | None = None,
+        last_step: int | None = None,
+        transparent: bool = True,
+        camera: Camera | None = None,
+    ) -> bool:
+        """Save this model without changing the active view. Pass a Camera from this
+        model to evaluate its position, target and up vector at each step. With
+        camera=None, use the active view camera or an automatically framed home
+        view when no view is active. Dimensions default to the image preferences
+        and must be 1 to 32768 pixels. Set transparent=False for the configured
+        background. Omit both steps for the current step or supply either for a
+        single step. Explicit steps must be between 1 and the last model step.
+        Ranges include both endpoints. Multiple images have numbered filenames
+        (build01.png, build02.png). The extension selects the format, with PNG for
+        no extension. Return True or raise DocumentError on render or write
+        failure.
         """
 
     @property

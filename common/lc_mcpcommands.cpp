@@ -359,7 +359,7 @@ lcMcpCommands::lcMcpCommands()
 			{ "model", ModelProperty },
 			{ "max_per_step", QJsonObject{ { "type", "integer" }, { "minimum", 1 }, { "maximum", 100 }, { "description", "Largest number of pieces in a step. Default: 8." } } },
 			{ "use_connections", QJsonObject{ { "type", "boolean" }, { "description", "Only add pieces that are connected to others that are already there, and build groups that aren't connected one after the other. If false, pieces are only sorted by height. Default: true." } } },
-			{ "apply", QJsonObject{ { "type", "boolean" }, { "description", "Put the pieces into these steps, as one undo step. Replaces all steps of the model. Default: false." } } },
+			{ "apply", QJsonObject{ { "type", "boolean" }, { "description", "Put the pieces into these steps, as one undo step. Replaces all steps of the model. If you cancel the call too late the steps are changed nevertheless, then use undo. Default: false." } } },
 			{ "first_step", Describe(StepProperty, "First step to list the pieces of. Default: 1.") },
 			{ "limit", QJsonObject{ { "type", "integer" }, { "minimum", 0 }, { "maximum", LC_MCP_STEPS_MAX_LIMIT }, { "description", QString::fromLatin1("Maximum number of steps to list. Default: %1.").arg(LC_MCP_STEPS_DEFAULT_LIMIT) } } }
 		}),
@@ -486,7 +486,7 @@ QString lcMcpCommands::GetInstructions()
 		"The user can watch in the instructions window, which can stay open and goes to the pages that you change. Tools that change something only have to wait while pages are exported from it or printed.\n"
 		"\n"
 		"The user can work on the project at the same time. If a tool reports that LeoCAD is busy, wait a moment and try again. If it names a window that is open in LeoCAD, tell the user to finish or close that window, "
-		"tools that only read work until then. get_project has the state of the window. If it names a tool, another call is still running: wait for its reply, or cancel the request if it isn't needed anymore. Never discard unsaved changes or overwrite a file unless the user agreed to it.\n"
+		"tools that only read work until then. get_project has the state of the window. If it names a tool, another call is still running and yours was not put in a queue: send it again after the reply of the other one, or cancel that one if it isn't needed anymore. Never discard unsaved changes or overwrite a file unless the user agreed to it.\n"
 		"\n"
 		"Example, two red 2 x 4 bricks on top of each other: edit_model with ops "
 		"[{\"op\": \"add\", \"part\": \"3001.dat\", \"color\": 4, \"position\": [0, -24, 0]}, {\"op\": \"add\", \"part\": \"3001.dat\", \"color\": 4, \"position\": [0, -48, 0]}], then get_snapshot. "

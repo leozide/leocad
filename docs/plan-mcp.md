@@ -135,6 +135,9 @@ the library renamed this file to `s/43722as01.dat` and added `s/43722bs01.dat`.
 | 3 | changing tools while About, Updates, Find Sets, Preferences, Render or the BrickLink check are open | done, step 16 of [progress-mcp.md](progress-mcp.md) |
 | 4 | exports of the instructions, large checks and imports that don't stop the window and other clients | done, step 18; reading a file still blocks the window, but not `ping` and `get_project` |
 
+All four stages were tried in the running program by a reviewer ("review 13"). Its findings are fixed, a crash after *Save As...* in the question about a changed file among them, see step 22 of [progress-mcp.md](progress-mcp.md).
+A rule for new questions that don't block: use `lcMainWindow::ShowQuestion()`, and don't open a dialog from a signal of a window that is being closed.
+
 **Upstream master is merged**, 26.12 and what followed until 8ec31cbe (user: "bring those commits in as well, so that we are ready to create a PR"), see steps 19 and 20 of [progress-mcp.md](progress-mcp.md). What is new for the decisions above: LeoCAD can also start
 eyesight-ng, another renderer for LDraw files, which makes a renderer of our own less useful, and can be built with Python for the user. **No tool runs Python**, that stays so. Before a pull request, the additions to the file format have to be approved by upstream, and the fork's own notes have to go. Nobody has contacted upstream.
 

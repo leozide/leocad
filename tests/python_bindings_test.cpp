@@ -4,6 +4,7 @@
 #include "lc_library.h"
 #include "lc_model.h"
 #include "lc_modelhistory.h"
+#include "lc_piecedata.h"
 #include "lc_view.h"
 #include "lc_modellistdialog.h"
 #include "camera.h"
@@ -751,6 +752,45 @@ static bool lcPythonTestBindings(lcApplication& Application, const QString& Libr
 	}
 
 	if (!Run(QStringLiteral("check_untitled()")))
+		return false;
+
+	{
+		// Pin the identity so an accidental load during search cannot be hidden by unloading.
+		const lcPieceDataRef Brick = lcGetPiecesLibrary()->AcquirePieceData("3001.dat", nullptr, lcAcquirePieceDataFlags());
+
+		// Missing references with no project owner share the library index.
+		const lcPieceDataRef Missing = lcGetPiecesLibrary()->AcquirePieceData("missing-python-fixture.dat", nullptr, lcAcquirePieceDataFlag::CreateMissing);
+
+		if (!Brick || !Missing || Missing->IsLibraryPiece() || !Run("check_part_search()"))
+			return false;
+
+		if (!Gui && (Brick->GetAssetState() != lcAssetState::Unloaded || Brick->GetMesh()))
+			return false;
+
+		if (!Run("check_part_info()") || !Brick->GetMesh())
+			return false;
+
+		if (!Gui)
+		{
+			// The bundled archive supplies cylinders. Exercise the remaining variants in memory.
+			lcConnections Shapes(3);
+			Shapes[0].Shape = lcClipConnection();
+			Shapes[1].Shape = lcFingersConnection{ { 2.0f, 4.0f }, 3.0f };
+			lcGenericConnection Box;
+			Box.BoundsShape = lcGenericConnection::Bounds::Box;
+			Box.Dimensions = lcVector3(1, 2, 3);
+			Shapes[2].Shape = Box;
+			Shapes[2].Group = "test";
+			Shapes[2].Frame.SetTranslation(lcVector3(4, 5, 6));
+			Shapes[2].Scale = lcVector3(2, 1, 1);
+			Brick->SetConnections(std::move(Shapes));
+
+			if (!Run("fixture_part = leocad.get_part('3001.dat')"))
+				return false;
+		}
+	}
+
+	if (!Gui && !Run("check_connection_shapes(fixture_part); del fixture_part"))
 		return false;
 
 	if (Gui)

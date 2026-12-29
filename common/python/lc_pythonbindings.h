@@ -83,6 +83,7 @@ pybind11::object lcPythonRegisterEnum(const pybind11::object& Owner, const char*
 void lcPythonRegisterApplication(pybind11::module_& Module);
 void lcPythonRegisterCamera(pybind11::module_& Module);
 void lcPythonRegisterFile(pybind11::module_& Module);
+void lcPythonRegisterLibrary(pybind11::module_& Module);
 void lcPythonRegisterLight(pybind11::module_& Module);
 void lcPythonRegisterModel(pybind11::module_& Module);
 void lcPythonRegisterPiece(pybind11::module_& Module);

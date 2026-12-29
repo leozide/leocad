@@ -104,10 +104,227 @@ def set_current_file(document: File) -> bool:
     """
 
 
+def search_parts(
+    query: str,
+    *,
+    limit: int = 50,
+    offset: int = 0,
+) -> tuple[PartSummary, ...]:
+    """Search the parts library without loading geometry. All whitespace-separated
+    terms must match the ID or description, ignoring case. An empty query browses
+    all parts. Return exact IDs first, then library ID order. Skip offset matches
+    and return up to limit results. Both must be nonnegative.
+    """
+
+
+def get_part(part_id: str) -> PartInfo:
+    """Load one library part by filename, ignoring case and slash direction. Project-
+    local models are excluded. Raise KeyError for an unknown ID or DocumentError
+    if geometry cannot be loaded.
+    """
+
+
 def exit() -> Never:
     """Stop Python execution with SystemExit and request a normal window close. The
     user can cancel closing.
     """
+
+
+@final
+class PartInfo:
+    """A snapshot of one library part in its local coordinate system."""
+
+    def __new__(cls, _native: Never, /) -> Self: ...
+
+    @property
+    def part_id(self) -> str:
+        """Library filename including its extension."""
+
+    @property
+    def description(self) -> str:
+        """Part description from the library index."""
+
+    @property
+    def bounds(self) -> Bounds:
+        """Bounds of the loaded geometry relative to the part origin."""
+
+    @property
+    def connections(self) -> tuple[Connection, ...]:
+        """Declared connectors in library order, or an empty tuple."""
+
+
+@final
+class Connection:
+    """A connector in part-local coordinates. Its axis is local +Z."""
+
+    def __new__(cls, _native: Never, /) -> Self: ...
+
+    @property
+    def frame(self) -> _Matrix4:
+        """Connector-to-part transform using row vectors. The last row contains the
+        origin.
+        """
+
+    @property
+    def scale(self) -> _Vector3:
+        """Apply these local axis scales before the frame transform."""
+
+    @property
+    def group(self) -> str:
+        """Connection group, or an empty string."""
+
+    @property
+    def shape(self) -> CylinderConnection | ClipConnection | FingersConnection | GenericConnection:
+        """Shape-specific connector parameters."""
+
+
+@final
+class GenericConnection:
+    """A connector defined by a bounding shape and matching rule."""
+
+    def __new__(cls, _native: Never, /) -> Self: ...
+
+    @property
+    def bounds_shape(self) -> str:
+        """Shape of the connector bounds."""
+
+    @property
+    def dimensions(self) -> _Vector3:
+        """Local box half-extents or shape parameters in declaration order."""
+
+    @property
+    def gender(self) -> str:
+        """Male or female."""
+
+    @property
+    def match_rule(self) -> str:
+        """Matching rule from the connection declaration."""
+
+    @property
+    def placement_mode(self) -> str:
+        """Placement mode from the connection declaration."""
+
+
+@final
+class FingersConnection:
+    """An alternating sequence of hinge fingers."""
+
+    def __new__(cls, _native: Never, /) -> Self: ...
+
+    @property
+    def widths(self) -> tuple[float, ...]:
+        """Finger widths in declaration order."""
+
+    @property
+    def radius(self) -> float:
+        """Finger radius."""
+
+    @property
+    def first_gender(self) -> str:
+        """Gender of the first finger."""
+
+    @property
+    def centered(self) -> bool:
+        """Whether the frame is centered along the axis."""
+
+
+@final
+class ClipConnection:
+    """A clip connector."""
+
+    def __new__(cls, _native: Never, /) -> Self: ...
+
+    @property
+    def radius(self) -> float:
+        """Clip radius."""
+
+    @property
+    def length(self) -> float:
+        """Clip length."""
+
+    @property
+    def centered(self) -> bool:
+        """Whether the frame is centered along the axis."""
+
+    @property
+    def sliding(self) -> bool:
+        """Whether axial sliding is allowed."""
+
+
+@final
+class CylinderConnection:
+    """A cylindrical connector with ordered sections."""
+
+    def __new__(cls, _native: Never, /) -> Self: ...
+
+    @property
+    def sections(self) -> tuple[CylinderSection, ...]:
+        """Sections in declaration order."""
+
+    @property
+    def gender(self) -> str:
+        """Male or female."""
+
+    @property
+    def caps(self) -> str:
+        """Capped ends, one of none, a, b or both."""
+
+    @property
+    def centered(self) -> bool:
+        """Whether the frame is centered along the axis."""
+
+    @property
+    def sliding(self) -> bool:
+        """Whether axial sliding is allowed."""
+
+
+@final
+class CylinderSection:
+    """One section along a cylinder's axis."""
+
+    def __new__(cls, _native: Never, /) -> Self: ...
+
+    @property
+    def profile(self) -> str:
+        """Cross section profile or reference to an adjacent section."""
+
+    @property
+    def radius(self) -> float:
+        """Section radius."""
+
+    @property
+    def length(self) -> float:
+        """Section length."""
+
+
+@final
+class Bounds:
+    """Axis-aligned geometry bounds in LeoCAD coordinates and LDraw units."""
+
+    def __new__(cls, _native: Never, /) -> Self: ...
+
+    @property
+    def min(self) -> _Vector3:
+        """Minimum x, y and z."""
+
+    @property
+    def max(self) -> _Vector3:
+        """Maximum x, y and z."""
+
+
+@final
+class PartSummary:
+    """Library metadata without geometry."""
+
+    def __new__(cls, _native: Never, /) -> Self: ...
+
+    @property
+    def part_id(self) -> str:
+        """Library filename including its extension."""
+
+    @property
+    def description(self) -> str:
+        """Part description from the library index."""
 
 
 @final

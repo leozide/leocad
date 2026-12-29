@@ -95,6 +95,89 @@ def check_untitled():
     check_worker(get_current_file, lambda: untitled.models, lambda: original.name)
 
 
+def check_part_search():
+    search = leocad.search_parts
+    check_worker(lambda: search("brick"), lambda: leocad.get_part("3001.dat"))
+    hits = search("  BrIcK   3001  ")
+    assert isinstance(hits, tuple) and hits
+    assert all(isinstance(hit, leocad.PartSummary) for hit in hits)
+    assert all("brick" in hit.description.lower() and "3001" in hit.part_id for hit in hits)
+    exact = search("3001.DAT", limit=1)[0]
+    assert exact.part_id == "3001.dat" and "Brick" in exact.description
+    assert {key for key in dir(exact) if not key.startswith("_")} == {"part_id", "description"}
+    with check.assertRaises(AttributeError):
+        exact.description = "other"
+    ids = [part.part_id for part in search("", limit=8)]
+    assert len(ids) == 8 and ids == sorted(ids, key=str.upper)
+    assert [part.part_id for part in search("", offset=3, limit=5)] == ids[3:]
+    assert search("brick", limit=0) == search("unknown-part-xyz.dat") == ()
+    assert not search("missing-python-fixture.dat")
+    assert not search("missing-python-fixture")
+    with check.assertRaises(KeyError):
+        leocad.get_part("missing-python-fixture.dat")
+    for value in (-1, 2**100):
+        with check.assertRaises(ValueError):
+            search("", limit=value)
+        with check.assertRaises(ValueError):
+            search("", offset=value)
+    for value in (False, 2.5, "3"):
+        with check.assertRaises(TypeError):
+            search("", limit=value)
+    with check.assertRaises(TypeError):
+        search(123)
+    with check.assertRaises(ValueError):
+        search("3001.dat\0")
+
+
+def check_part_info():
+    with check.assertRaises(TypeError):
+        leocad.get_part(b"3001.dat")
+    with check.assertRaises(ValueError):
+        leocad.get_part("")
+    with check.assertRaises(KeyError):
+        leocad.get_part("unknown-part-xyz.dat")
+    with File() as file:
+        local = file.models.add("LocalOnly.ldr")
+        assert not leocad.search_parts(local.name)
+        with check.assertRaises(KeyError):
+            leocad.get_part(local.name)
+
+    part = leocad.get_part("3001.DAT")
+    assert isinstance(part, leocad.PartInfo)
+    fields = {key for key in dir(part) if not key.startswith("_")}
+    assert fields == {"part_id", "description", "bounds", "connections"}
+    for field in fields:
+        with check.assertRaises(AttributeError):
+            setattr(part, field, None)
+    hit = leocad.search_parts(part.part_id)[0]
+    assert (part.part_id, part.description) == (hit.part_id, hit.description)
+    assert part.bounds.min == (-40, -20, -24), part.bounds.min
+    assert part.bounds.max == (40, 20, 4), part.bounds.max
+    connections = part.connections
+    assert isinstance(connections, tuple) and connections
+    del part
+    for connector in connections:
+        assert isinstance(connector, leocad.Connection)
+        assert len(connector.frame) == 4 and all(len(row) == 4 for row in connector.frame)
+        assert connector.frame[3][3] == 1 and len(connector.scale) == 3
+        assert isinstance(connector.group, str)
+    cylinder = next(c.shape for c in connections if isinstance(c.shape, leocad.CylinderConnection))
+    assert cylinder.gender in ("male", "female") and cylinder.sections
+    assert cylinder.sections[0].radius > 0 and cylinder.sections[0].length > 0
+    assert get_current_file() == untitled and not untitled.modified
+
+
+def check_connection_shapes(part):
+    clip, fingers, generic = part.connections
+    assert isinstance(clip.shape, leocad.ClipConnection) and clip.shape.radius == 4
+    assert isinstance(fingers.shape, leocad.FingersConnection)
+    assert fingers.shape.widths == (2, 4) and fingers.shape.first_gender == "male"
+    assert isinstance(generic.shape, leocad.GenericConnection)
+    assert generic.shape.bounds_shape == "box" and generic.shape.dimensions == (1, 2, 3)
+    assert generic.group == "test" and generic.frame[3] == (4, 5, 6, 1)
+    assert generic.scale == (2, 1, 1)
+
+
 def check_colors_and_images(gui):
     colors = leocad.get_colors()
     assert isinstance(colors, tuple) and all(isinstance(c, leocad.ColorInfo) for c in colors)

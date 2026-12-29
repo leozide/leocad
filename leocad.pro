@@ -32,6 +32,7 @@ contains(CONFIG, python) {
 		common/python/lc_pythoncamera.cpp \
 		common/python/lc_pythondockwidget.cpp \
 		common/python/lc_pythonfile.cpp \
+		common/python/lc_pythonlibrary.cpp \
 		common/python/lc_pythonlight.cpp \
 		common/python/lc_pythonmodel.cpp \
 		common/python/lc_pythonpiece.cpp \

@@ -486,6 +486,13 @@ lcResult<void> lcApplication::LoadAndSetProject(const QString& FileName, const s
 	if (!Loaded)
 		return lcUnexpected(Loaded.error());
 
+	// The project isn't replaced for somebody who is gone.
+	if (Progress && !Progress())
+	{
+		mLibrary->RemoveTemporaryPieceData();
+		return lcUnexpected(Project::GetLoadStoppedError());
+	}
+
 	SetProject(Loaded.value());
 
 	if (gMainWindow)

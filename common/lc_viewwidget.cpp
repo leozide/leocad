@@ -264,7 +264,12 @@ bool lcViewWidget::eventFilter(QObject* Object, QEvent* Event)
 
 void lcViewWidget::resizeEvent(QResizeEvent* Event)
 {
+	// Qt paints a widget at once when it gets its size. The picture would be replaced by the one of the paint event that always follows, and large models take time.
+	mResizing = true;
 	QOpenGLWidget::resizeEvent(Event);
+	mResizing = false;
+
+	update();
 	UpdateOverlayGeometry();
 }
 
@@ -291,7 +296,8 @@ void lcViewWidget::resizeGL(int Width, int Height)
 
 void lcViewWidget::paintGL()
 {
-	mView->OnDraw();
+	if (!mResizing)
+		mView->OnDraw();
 }
 
 bool lcViewWidget::event(QEvent* Event)

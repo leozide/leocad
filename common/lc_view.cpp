@@ -1025,6 +1025,9 @@ QImage lcView::RenderToImage(lcRenderTarget& Target, const lcCameraParameters& C
 	if (MissingAssets)
 		*MissingAssets = Scene.HasMissingAssets();
 
+	if (mViewType == lcViewType::View && Scene.HasLeftOutPieces())
+		return QImage();
+
 	return DrawSceneToImage(mContext, Scene, Target, mBackground);
 }
 
@@ -1041,6 +1044,10 @@ QImage lcView::RenderModelToImageAtStep(lcContext* Context, const lcModel& Model
 
 	if (Simplified)
 		*Simplified = Scene.IsSimplified();
+
+	// There are too many pieces for an image with all of them.
+	if (!Options.Simplify && Scene.HasLeftOutPieces())
+		return QImage();
 
 	return DrawSceneToImage(Context, Scene, Target, Background);
 }
@@ -1122,7 +1129,8 @@ void lcView::LogFrame(const QElapsedTimer& Timer, qint64 SceneTime) const
 		{ QLatin1String("height"), mHeight },
 		{ QLatin1String("scene_ms"), SceneTime / 1000000.0 },
 		{ QLatin1String("ms"), Timer.nsecsElapsed() / 1000000.0 },
-		{ QLatin1String("draw_calls"), mContext->GetDrawCallCount() }
+		{ QLatin1String("draw_calls"), mContext->GetDrawCallCount() },
+		{ QLatin1String("limit_level"), mScene->GetLimitLevel() }
 	};
 
 	LogFile.write(QJsonDocument(Frame).toJson(QJsonDocument::Compact) + '\n');
@@ -1333,8 +1341,9 @@ lcShadingMode lcView::BeginScene(lcScene& Scene, const lcCameraParameters& Camer
 	Scene.SetRequireGeneratedMeshes(RenderImage && ViewType != lcViewType::PartsList);
 	Scene.SetLODDistance(Preferences.mMeshLODDistance);
 	Scene.SetRenderOptions(Options);
+	Scene.SetLimit(RenderImage && ViewType == lcViewType::View && !Options.Simplify ? lcSceneLimit::Exact : lcSceneLimit::Simplify);
 	Scene.Begin(CameraParameters);
-	Scene.SetProjection(CameraParameters.GetProjectionMatrix(Size.width(), Size.height()), Size.height(), Preferences.mAllowLOD && (HasWidget || Options.Simplify));
+	Scene.SetProjection(CameraParameters.GetProjectionMatrix(Size.width(), Size.height()), Size, Preferences.mAllowLOD && (HasWidget || Options.Simplify));
 
 	return ShadingMode;
 }

@@ -537,6 +537,125 @@ void lcRenderTests::RenderLargeModelImages()
 	QCOMPARE(lcModelProxy::GetBuffersSize(), size_t(0));
 }
 
+// Each model uses the next one so many times, all of them in two places that are the same for each number of them.
+static QByteArray lcGetRepeatedModel(int Count, int Levels, const QByteArray& Contents)
+{
+	QByteArray LDraw;
+
+	for (int Level = 0; Level < Levels; Level++)
+	{
+		LDraw += "0 FILE m" + QByteArray::number(Level) + ".ldr\n";
+
+		for (int Index = 0; Index < Count; Index++)
+			LDraw += "1 16 " + QByteArray::number(Index % 2 * 40) + ' ' + QByteArray::number(Index % 2 * -24) + " 0 1 0 0 0 1 0 0 0 1 m" + QByteArray::number(Level + 1) + ".ldr\n";
+	}
+
+	return LDraw + "0 FILE m" + QByteArray::number(Levels) + ".ldr\n" + Contents;
+}
+
+void lcRenderTests::RenderRepeatedModels_data()
+{
+	QTest::addColumn<int>("Count");
+	QTest::addColumn<int>("SmallCount"); // The picture is the same with less copies.
+	QTest::addColumn<int>("Levels");
+	QTest::addColumn<QByteArray>("Contents");
+
+	const QByteArray Brick("1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n");
+	QByteArray Plates;
+
+	for (int Index = 0; Index < 2000; Index++)
+		Plates += "1 " + QByteArray::number(Index % 14 + 1) + ' ' + QByteArray::number(Index % 10 * 20) + ' ' + QByteArray::number(Index / 100 * -8) + ' ' + QByteArray::number(Index / 10 % 10 * 20) + " 1 0 0 0 1 0 0 0 1 3024.dat\n";
+
+	QTest::newRow("3 levels") << 79 << 2 << 3 << Brick;
+	QTest::newRow("4 levels") << 22 << 2 << 4 << Brick;
+	QTest::newRow("translucent") << 700 << 40 << 2 << QByteArray("1 47 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n");
+	QTest::newRow("many parts") << 60 << 2 << 3 << Plates;
+}
+
+// Small files can have hundreds of thousands of submodels in the same place, and only a few of them can be seen.
+void lcRenderTests::RenderRepeatedModels()
+{
+	QFETCH(int, Count);
+	QFETCH(int, SmallCount);
+	QFETCH(int, Levels);
+	QFETCH(QByteArray, Contents);
+
+	LC_TEST_NEEDS_PICTURES();
+
+	const QJsonObject Snapshot{ { "width", 200 }, { "height", 150 }, { "viewpoint", "home" }, { "edges", true } };
+	QJsonObject ExactSnapshot = Snapshot;
+	QImage ExpectedView, ExpectedExport;
+	std::vector<lcMcpImage> ExpectedImages;
+
+	ExactSnapshot.insert("detail", "exact");
+
+	// Near pieces have all of their details in projects of any size.
+	{
+		lcRenderTestWindow Test;
+		QVERIFY(Test.Open(lcGetRepeatedModel(SmallCount, Levels, Contents)));
+		ExpectedView = Test.GetViewImage();
+		ExpectedExport = Test.GetExportImage();
+		ExpectedImages = Test.Call("get_snapshot", Snapshot).Images;
+		QCOMPARE(ExpectedImages.size(), size_t(1));
+	}
+
+	lcRenderTestWindow Test;
+	QVERIFY(Test.Open(lcGetRepeatedModel(Count, Levels, Contents)));
+	Test.View->MakeCurrent();
+	Test.View->mContext->ResetDrawCallCount();
+
+	const QImage View = Test.GetViewImage();
+	QVERIFY2(Test.View->mContext->GetDrawCallCount() < 100000, qPrintable(QString::number(Test.View->mContext->GetDrawCallCount())));
+	QVERIFY(lcCountDifferentPixels(View, ExpectedView) <= gMeshOrderPixels);
+	QVERIFY(lcCountDifferentPixels(Test.GetExportImage(), ExpectedExport) <= gMeshOrderPixels);
+
+	for (const QJsonObject& Arguments : { Snapshot, ExactSnapshot })
+	{
+		const lcMcpToolResult Result = Test.Call("get_snapshot", Arguments);
+		QVERIFY2(Result.Ok && Result.Images.size() == 1, qPrintable(Result.Text));
+
+		// Large projects always have less details in small pictures.
+		if (Arguments == Snapshot && Result.Text.contains("simplified"))
+			continue;
+
+		QVERIFY(!Result.Text.contains("simplified"));
+		QVERIFY(lcCountDifferentPixels(QImage::fromData(Result.Images[0].Bytes), QImage::fromData(ExpectedImages[0].Bytes)) <= gMeshOrderPixels);
+	}
+}
+
+// If nothing is exactly in the same place, pieces that are close to each other are left out, but not in pictures with all details.
+void lcRenderTests::RenderRepeatedModelsLimit()
+{
+	LC_TEST_NEEDS_PICTURES();
+
+	QByteArray LDraw("0 FILE main.ldr\n");
+
+	for (int Index = 0; Index < 700; Index++)
+		LDraw += "1 16 " + QByteArray::number(Index % 28) + " 0 " + QByteArray::number(Index / 28) + " 1 0 0 0 1 0 0 0 1 row.ldr\n";
+
+	LDraw += "0 FILE row.ldr\n";
+
+	for (int Index = 0; Index < 700; Index++)
+		LDraw += "1 16 " + QByteArray::number(Index % 28 / 28.0) + ' ' + QByteArray::number(Index / 28) + ' ' + QByteArray::number(Index / 28 / 28.0) + " 1 0 0 0 1 0 0 0 1 pile.ldr\n";
+
+	LDraw += "0 FILE pile.ldr\n";
+
+	for (int Index = 0; Index < 5; Index++)
+		LDraw += "1 4 0 " + QByteArray::number(Index * -24) + " 0 1 0 0 0 1 0 0 0 1 3001.dat\n";
+
+	lcRenderTestWindow Test;
+	QVERIFY(Test.Open(LDraw));
+	Test.View->MakeCurrent();
+	Test.View->mContext->ResetDrawCallCount();
+	QVERIFY(!Test.GetViewImage().isNull());
+	QVERIFY2(Test.View->mContext->GetDrawCallCount() < 700000, qPrintable(QString::number(Test.View->mContext->GetDrawCallCount())));
+
+	const lcMcpToolResult Result = Test.Call("get_snapshot", { { "width", 200 }, { "height", 150 } });
+	QVERIFY2(Result.Ok && Result.Images.size() == 1, qPrintable(Result.Text));
+	QVERIFY2(Result.Text.contains("simplified"), qPrintable(Result.Text));
+	MCP_ERROR(Test.Call("get_snapshot", { { "width", 200 }, { "height", 150 }, { "detail", "exact" } }), "too many parts for a picture with all details");
+}
+
 void lcRenderTests::McpSnapshotDetail()
 {
 	if (!qEnvironmentVariableIsSet("LEOCAD_TEST_NATIVE_INTERFACE"))

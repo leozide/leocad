@@ -587,8 +587,12 @@ lcMcpToolResult lcMcpCommands::GetSnapshot(const QJsonObject& Arguments)
 	bool Simplified = false;
 
 	Options.Simplify = !Exact;
+	Options.LimitCost = true;
 
 	const lcResult<QImage> Image = Model->RenderStepImage(Zoom, Width, Height, Step, &Camera, Background, Options, &Simplified);
+
+	if (!Image && Exact && Simplified)
+		return lcMcpToolResult::Error(QLatin1String("The model has too many parts for a picture with all details. Leave out detail, or use another model of the project."));
 
 	if (!Image)
 		return lcMcpToolResult::Error(QLatin1String("Could not render the model: ") + Image.error());
@@ -608,7 +612,7 @@ lcMcpToolResult lcMcpCommands::GetSnapshot(const QJsonObject& Arguments)
 		Text += QString::fromLatin1(", without edge lines because the image is small for %1 parts").arg(QString::number(PartCount, 'f', 0));
 
 	if (Simplified)
-		Text += QLatin1String(", simplified because the model is large: parts that are only a few pixels large have no studs and lines, and can have the average color of several parts. Use detail \"exact\" for a picture with all details");
+		Text += QLatin1String(", simplified because the model is large: parts that are only a few pixels large have no studs and lines, and can have the average color of several parts. If a few hundred thousand of them are close together, some are left out. Use detail \"exact\" for a picture with all details");
 
 	lcMcpToolResult Result = lcMcpToolResult::Success(Text + QLatin1Char('\n'));
 

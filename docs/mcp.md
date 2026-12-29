@@ -481,6 +481,8 @@ They show these pieces in a default color.
   if there would be more, and so does opening such a file or adding such a submodel in the window.
 - A model can have 500,000 submodels, and a submodel counts again for each copy of the models that use it: 20 models that each use the next one twice
   have a million. The same tools and the window refuse more. The parts in them don't count, a park with millions of parts in its sections is fine.
+- If a model has so many parts in the same place that a picture would take minutes, some that can hardly be told apart are left out, see
+  [large-models.md](large-models.md#many-pieces-in-the-same-place). `get_snapshot` with `detail` set to `exact` fails then.
 - `get_parts_list`, and `export` as CSV, HTML, BrickLink, POV-Ray, Wavefront, COLLADA or 3DS, look at each part one by one and accept
   15 million parts, including the ones in submodels, like `check_model`.
 - If there is not enough memory for a tool it fails with a message, and LeoCAD goes on. The system can still end LeoCAD if it promises more

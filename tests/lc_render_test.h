@@ -23,6 +23,9 @@ private slots:
 	void RenderLargeModelTranslucent();
 	void RenderLargeModelShortIndices();
 	void RenderLargeModelImages();
+	void RenderRepeatedModels_data();
+	void RenderRepeatedModels();
+	void RenderRepeatedModelsLimit();
 	void McpSnapshotDetail();
 	void RenderLargeModelBuffers();
 	void LargeModelAssetState();

@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+"""Process tests for the MCP server and the window of LeoCAD, with an X server of their own and software OpenGL.
+
+Only uses the standard library, and what tools/mcp needs: xvfb-run and the X11 and XTest libraries.
+
+    tests/mcp_window_test.py build/release/leocad --library library.bin [test ...]
+"""
+
+import argparse
+import http.client
+import json
+import os
+import shutil
+import sys
+import tempfile
+import time
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools", "mcp"))
+
+from leocad_client import Instance
+from window_input import FrameLog
+
+LEOCAD = ""
+LIBRARY = ""
+
+
+def nested_models(count, levels, near):
+    """Each model uses the next one so many times, all of them in two places or, with near, all of them next to each other."""
+    text = ""
+
+    for level in range(levels):
+        text += "0 FILE m%d.ldr\n" % level
+
+        for index in range(count):
+            number = index * count ** (levels - 1 - level)
+            place = (number % 101, number // 101 % 37, number // 3737 % 50) if near else (index * 40 % 80, -(index % 2) * 24, 0)
+            text += "1 16 %d %d %d 1 0 0 0 1 0 0 0 1 m%d.ldr\n" % (*place, level + 1)
+
+        text += "0 NOFILE\n"
+
+    return text + "0 FILE m%d.ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n0 NOFILE\n" % levels
+
+
+class WindowTest(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory(prefix="leocad-window-")
+        self.addCleanup(directory.cleanup)
+        self.directory = directory.name
+
+    def start(self):
+        path = os.path.join(self.directory, "frames.log")
+        app = Instance(LEOCAD, LIBRARY, self.directory, limit=300, variables={"LEOCAD_FRAME_LOG": path, "XDG_CURRENT_DESKTOP": ""})
+        self.addCleanup(app.stop)
+        self.frames = FrameLog(path)
+
+        return app
+
+    def write_file(self, name, text):
+        path = os.path.join(self.directory, name)
+
+        with open(path, "w", encoding="ascii") as file:
+            file.write(text)
+
+        return path
+
+    def test_submodels_in_one_place(self):
+        """Files with a few KB can have half a million submodels, also with all of their bricks in the same place."""
+        app = self.start()
+
+        for count, levels, near in ((79, 3, False), (22, 4, False), (79, 3, True)):
+            with self.subTest(count=count, near=near):
+                path = self.write_file("nested.mpd", nested_models(count, levels, near))
+                app.settle(time.monotonic() + 60)
+                self.frames.read()
+                start = time.monotonic()
+                app.call("open_project", {"path": path, "discard_changes": True})
+
+                # The answer doesn't wait for the window.
+                self.assertEqual([frame for frame in self.frames.read() if frame["view"] == "view"], [])
+                self.assertLess(time.monotonic() - start, 10)
+                app.ping()
+                self.assertLess(time.monotonic() - start, 30)
+
+                start = time.monotonic()
+                result, duration = app.call("get_snapshot", {"width": 320, "height": 240})
+                self.assertEqual(result["content"][-1]["type"], "image")
+                self.assertLess(time.monotonic() - start, 30)
+                self.assertLess(app.memory()["peak_mb"], 1500)
+
+    def test_client_gone(self):
+        """A client that doesn't wait for the answer doesn't keep LeoCAD busy."""
+        app = self.start()
+        path = self.write_file("nested.mpd", nested_models(79, 3, True))
+        connection = http.client.HTTPConnection("127.0.0.1", app.port, timeout=10)
+        message = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "open_project", "arguments": {"path": path}}}
+        connection.request("POST", "/mcp", json.dumps(message), {"Content-Type": "application/json", "Authorization": "Bearer " + app.token})
+        time.sleep(0.05)
+        connection.close()
+        self.assertLess(app.ping(), 30)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("leocad")
+    parser.add_argument("--library", required=True)
+    options, remaining = parser.parse_known_args()
+    LEOCAD = os.path.abspath(options.leocad)
+    LIBRARY = os.path.abspath(options.library)
+
+    if not shutil.which("xvfb-run"):
+        sys.exit("xvfb-run is needed")
+
+    unittest.main(argv=[sys.argv[0], *remaining])

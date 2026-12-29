@@ -1658,19 +1658,27 @@ void lcModel::GetScene(lcScene* Scene, const lcCamera* ViewCamera, lcStep Step, 
 	lcModelProxy::BeginFrame();
 	Scene->SetLargeModel(IsLarge());
 
-	for (const std::unique_ptr<lcPiece>& Piece : mPieces)
+	Scene->BeginLimited();
+
+	do
 	{
-		if (UseEditorVisibility ? Piece->IsVisibleInEditor(Step) : Piece->IsVisible(Step))
+		FocusPiece = nullptr;
+
+		for (const std::unique_ptr<lcPiece>& Piece : mPieces)
 		{
-			if (Piece->IsFocused())
-				FocusPiece = Piece.get();
+			if (UseEditorVisibility ? Piece->IsVisibleInEditor(Step) : Piece->IsVisible(Step))
+			{
+				if (Piece->IsFocused())
+					FocusPiece = Piece.get();
 
-			const lcStep StepShow = Piece->GetStepShow();
-			const bool New = StepShow <= Step && StepShow >= qMin(Step, Scene->GetRenderOptions().HighlightFirstStep);
+				const lcStep StepShow = Piece->GetStepShow();
+				const bool New = StepShow <= Step && StepShow >= qMin(Step, Scene->GetRenderOptions().HighlightFirstStep);
 
-			Piece->AddMainModelRenderMeshes(Scene, Step, AllowHighlight && New, AllowFade && StepShow < Step && !New);
+				Piece->AddMainModelRenderMeshes(Scene, Step, AllowHighlight && New, AllowFade && StepShow < Step && !New);
+			}
 		}
 	}
+	while (!Scene->EndLimited());
 
 	if (Scene->GetDrawInterface())
 	{

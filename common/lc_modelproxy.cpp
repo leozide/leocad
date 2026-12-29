@@ -829,12 +829,15 @@ bool lcModelProxy::HasGeometry(int ColorIndex) const
 	return !mUsesDefaultColor || !lcIsColorTranslucent(ColorIndex);
 }
 
-int lcModelProxy::GetLevel(float PixelsPerUnit)
+int lcModelProxy::GetLevel(float PixelsPerUnit, float MaxCellPixels)
 {
 	const float CellPixels = gCellSize * PixelsPerUnit;
 
 	if (CellPixels > gMaxCellPixels)
 	{
+		if (CellPixels <= MaxCellPixels)
+			return 0;
+
 		if (CellPixels > gMaxExactCellPixels)
 			return -1;
 

@@ -58,6 +58,7 @@ protected:
 	QPointer<QWidget> mFindReplaceWidget;
 	QStringList mModelEditingNames;
 	QSize mPreferredSize;
+	bool mResizing = false;
 	int mWheelAccumulator = 0;
 	float mRollGestureAngle = 0.0f;
 };

@@ -17,5 +17,8 @@ struct lcRenderOptions
 	// Lets images of large models use simplified geometry like the window does. Other ones have all details.
 	bool Simplify = false;
 
+	// Images with all details that would take minutes aren't made.
+	bool LimitCost = false;
+
 	bool HighlightMask = false; // Draws only what can be seen of the new pieces, in blue, and everything else in black.
 };

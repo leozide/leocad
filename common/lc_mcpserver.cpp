@@ -281,6 +281,9 @@ void lcMcpHttpConnection::SendResponse(const lcMcpHttpServer::lcResponse& Respon
 
 	mSocket->write(lcMcpMakeHttpResponse(Response.Status, Response.Body, KeepAlive, Response.Headers));
 
+	// The window is drawn before the event loop looks at the socket again, which takes a while with a large model.
+	mSocket->flush();
+
 	if (!KeepAlive)
 	{
 		Disconnect();

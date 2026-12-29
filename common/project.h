@@ -111,6 +111,8 @@ public:
 	// Each copy of a submodel takes time and memory, but not its pieces. The number can double with each level, so a few lines are enough for any number of them.
 	static constexpr qint64 MaxPlacedSubmodels = 500000;
 
+	static QString GetLoadStoppedError();
+
 	// Returns an error if one of these can't be added as a piece of a model, because there would be too many levels.
 	lcResult<void> CheckSubmodelLevels(const lcModel* Model, const std::vector<const lcPieceData*>& PieceData) const;
 
@@ -360,7 +362,6 @@ private:
 	bool RemoveOldDecoratedParts(qint64 MaxCount, qint64 MaxSize, const lcModel* KeepModel, QStringList* RemovedParts);
 	std::pair<qint64, qint64> GetEmbeddedDataSize() const;
 	static QString NormalizeEmbeddedDataName(const QString& FileName);
-	static QString GetLoadStoppedError();
 	lcResult<void> LoadLDrawDocument(const QByteArray& FileData, const Project* ReferenceProject, bool ReuseExistingModels);
 	lcResult<void> CheckNewModels(const std::vector<std::unique_ptr<lcModel>>& Models) const;
 	std::vector<QString> GetMergedAssetDirectories(const lcModel* Model) const;

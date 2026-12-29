@@ -99,6 +99,14 @@ model instance integration test. One of them fails if a tool is missing from
 `mcp_tools_test.py` tests the scripts in `tools/mcp` without LeoCAD. The tests
 of `voxels2mpd.py` are skipped if numpy isn't installed.
 
+## Window tests
+
+`mcp_window_test.py` starts LeoCAD with an X server of its own and software OpenGL, and uses its window and its MCP server. It needs `xvfb-run`, the X11 and XTest libraries and a parts library:
+
+```sh
+python3 tests/mcp_window_test.py build/release/leocad --library library.bin
+```
+
 ## Order of the pieces
 
 `lc_mirror_test.cpp` has the tests for copies and mirror images of pieces, and `lc_testlibrary.cpp` creates

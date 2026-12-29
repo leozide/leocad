@@ -36,6 +36,24 @@ submodel that isn't edited in the view
 The geometry is made when it's needed first, on all processors, and is in its own buffers on the graphics card. If they need more than 512 MB, the ones that weren't used
 in the last 30 frames are released, the oldest first. A frame of the preview or a thumbnail counts too.
 
+## Many pieces in the same place
+
+A file with a few KB can have 500,000 submodels, or a billion pieces in them, because each model can use the next one many times. If they are all in the same
+place, nothing is outside of the view or small, and each one covers a large part of the picture. A window needed up to a minute for it then, and 4 GB of memory,
+which was the work that software OpenGL (llvmpipe) puts in a queue.
+
+`lcScene` counts what the pieces of submodels cost while they are added: one for each mesh, and more for large ones and ones with many vertices. There is a limit of 200,000, or 1 more
+for every 16 pixels, which is about 10 s with software OpenGL. No normal model that was tried needs as much. If a model does, all of its submodels are added again (`lcScene::EndLimited`)
+
+1. without copies of a submodel or mesh with the same color in exactly the same place, except that translucent ones are drawn up to 16 times. This looks the same, only where pieces with
+   different colors are in the same place it can be another one of them that is seen.
+2. if it's still too much, without copies that are closer than 1, 4, and at last 16 pixels, and with simplified geometry also for submodels that are close.
+3. if this isn't enough either, only until the limit is reached. The rest is missing in the picture.
+
+The pieces of the model or submodel that is edited are always drawn, their number is the one of the lines in the file.
+Images that have all details, such as exports and instructions, only use the first step. An image that would still need more than 20 million fails, and so does one of
+`get_snapshot` with `detail` set to `exact` above 1.5 million, which takes about a minute.
+
 ## When a picture can be different
 
 Steps 2 and 3 change what can be seen a little: no studs or lines from far away, and mixed colors where several pieces are in one pixel. They
@@ -101,4 +119,4 @@ no instanced draw calls. This wasn't tried with OpenGL ES.
 ## Measuring
 
 If the environment variable `LEOCAD_FRAME_LOG` has the name of a file, LeoCAD adds a line with the time and the number of draw calls of each frame to it.
-`tools/mcp/bench.py` uses this, and turns the camera with the mouse in an X server of its own.
+`limit_level` isn't 0 if copies or details were left out. `tools/mcp/bench.py` uses this, and turns the camera with the mouse in an X server of its own.

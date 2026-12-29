@@ -161,7 +161,8 @@ public:
 	bool HasGeometry(int ColorIndex) const;
 
 	// Returns the level with cells that aren't larger than the pixels, or -1 if the simplified geometry isn't detailed enough.
-	int GetLevel(float PixelsPerUnit);
+	// Larger cells than normal ones are only used if MaxCellPixels isn't 0.
+	int GetLevel(float PixelsPerUnit, float MaxCellPixels);
 
 	struct Request
 	{

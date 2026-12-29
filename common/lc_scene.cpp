@@ -5,6 +5,7 @@
 #include "lc_piecedata.h"
 #include "lc_texture.h"
 #include "lc_library.h"
+#include "lc_model.h"
 #include "lc_modelproxy.h"
 #include "lc_problemchecker.h"
 #include "piece.h"
@@ -15,6 +16,28 @@
 // Edge lines would hide the colors of the pieces if studs are closer than about 8 pixels.
 constexpr float LC_SCENE_LINES_PIXELS_PER_UNIT = 0.4f;
 constexpr float LC_SCENE_PROBLEM_WEIGHT = 0.25f; // Of the color of a piece with a problem.
+
+// A small file can have submodels with millions of pieces, also all of them in the same place, where none of them hides the others from the renderer. The costs are
+// measured with software OpenGL, where a small piece needs about 30 us, the same as one that covers 5,000 pixels.
+constexpr double LC_SCENE_MAX_COST = 200000.0;
+constexpr double LC_SCENE_MAX_COST_PIXELS = 16.0;        // Larger images can have one more for each of these pixels.
+constexpr double LC_SCENE_MAX_SNAPSHOT_COST = 1500000.0; // For snapshots with all details, about a minute.
+constexpr double LC_SCENE_MAX_EXACT_COST = 20000000.0;   // For other images with all details. The lists need more than 2 GB then.
+constexpr double LC_SCENE_COST_PIXELS = 5000.0;
+constexpr double LC_SCENE_COST_VERTICES = 700.0;
+constexpr int LC_SCENE_FREE_VERTICES = 1000;           // Most parts have less.
+constexpr double LC_SCENE_PROXY_COST = 0.1;
+constexpr double LC_SCENE_COPY_COST = 0.1;               // To find out that something is a copy.
+constexpr int LC_SCENE_FINISH_MESHES = 2048;           // Software OpenGL keeps up to 2 GB of what it didn't draw yet.
+constexpr int LC_SCENE_MAX_TRANSLUCENT_COPIES = 16;      // More of them behind each other look the same.
+
+struct lcSceneLimitLevel
+{
+	float InstancePixels; // The same submodels and meshes aren't drawn again if they are closer to each other than this.
+	float ProxyPixels;    // Largest cells of the simplified geometry, 0 for the normal size.
+};
+
+static constexpr lcSceneLimitLevel gLimitLevels[] = { { 0.0f, 0.0f }, { 0.0f, 0.0f }, { 1.0f, 6.0f }, { 4.0f, 24.0f }, { 16.0f, 1000000.0f } };
 
 lcScene::lcScene()
 {
@@ -49,16 +72,25 @@ void lcScene::Begin(const lcCameraParameters& CameraParameters)
 	mLargeModel = false;
 	mSimplify = false;
 	mSimplified = false;
+
+	mLimitLevel = 0;
+	mSubmodelDepth = 0;
+	mCost = 0.0;
+	mMaxCost = 0.0;
+	mCostExceeded = false;
+	mLeftOut = false;
+	mInstances.clear();
 }
 
-void lcScene::SetProjection(const lcMatrix44& ProjectionMatrix, int Height, bool Simplify)
+void lcScene::SetProjection(const lcMatrix44& ProjectionMatrix, const QSize& Size, bool Simplify)
 {
 	lcGetFrustumPlanes(GetViewMatrix(), ProjectionMatrix, mFrustumPlanes);
 
 	mHasProjection = true;
 	mSimplify = Simplify;
 	mOrthographic = ProjectionMatrix[2][3] == 0.0f;
-	mPixelScale = ProjectionMatrix[1][1] * Height / 2.0f;
+	mPixelScale = ProjectionMatrix[1][1] * Size.height() / 2.0f;
+	mImagePixels = static_cast<double>(Size.width()) * Size.height();
 	mNearDistance = mOrthographic ? 0.0f : ProjectionMatrix[3][2] / (ProjectionMatrix[2][2] - 1.0f);
 }
 
@@ -87,6 +119,159 @@ void lcScene::PopSubmodelInstance()
 
 	if (!mProblemNodes.empty())
 		mProblemNodes.pop_back();
+}
+
+void lcScene::BeginLimited()
+{
+	mLimitState.RenderMeshes = mRenderMeshes.size();
+	mLimitState.RenderProxies = mRenderProxies.size();
+	mLimitState.OpaqueMeshes = mOpaqueMeshes.size();
+	mLimitState.TranslucentMeshes = mTranslucentMeshes.size();
+	mLimitState.InterfaceObjects = mInterfaceObjects.size();
+	mLimitState.HasFadedParts = mHasFadedParts;
+	mLimitState.Simplified = mSimplified;
+	mLimitLevel = 0;
+	mCost = 0.0;
+	mMaxCost = LC_SCENE_MAX_COST + mImagePixels / LC_SCENE_MAX_COST_PIXELS;
+	mCostExceeded = false;
+}
+
+bool lcScene::EndLimited()
+{
+	const int LastLevel = mLimit == lcSceneLimit::Exact ? 1 : static_cast<int>(std::size(gLimitLevels)) - 1;
+
+	mInstances.clear();
+
+	if (!mCostExceeded || mLimitLevel == LastLevel)
+	{
+		mLeftOut = mCostExceeded;
+		mSimplified |= mLeftOut || mLimitLevel > 1;
+
+		return true;
+	}
+
+	mRenderMeshes.erase(mRenderMeshes.begin() + mLimitState.RenderMeshes, mRenderMeshes.end());
+	mRenderProxies.erase(mRenderProxies.begin() + mLimitState.RenderProxies, mRenderProxies.end());
+	mOpaqueMeshes.erase(mOpaqueMeshes.begin() + mLimitState.OpaqueMeshes, mOpaqueMeshes.end());
+	mTranslucentMeshes.erase(mTranslucentMeshes.begin() + mLimitState.TranslucentMeshes, mTranslucentMeshes.end());
+	mInterfaceObjects.erase(mInterfaceObjects.begin() + mLimitState.InterfaceObjects, mInterfaceObjects.end());
+	mHasFadedParts = mLimitState.HasFadedParts;
+	mSimplified = mLimitState.Simplified;
+	mLimitLevel++;
+	mCost = 0.0;
+	mCostExceeded = false;
+
+	if (mLimit == lcSceneLimit::Exact)
+		mMaxCost = mRenderOptions.LimitCost ? LC_SCENE_MAX_SNAPSHOT_COST : LC_SCENE_MAX_EXACT_COST;
+
+	return false;
+}
+
+// Returns false if there is too much to draw. What was added before is still there, and is kept if there is no other level.
+bool lcScene::AddCost(double Cost)
+{
+	mCost += Cost;
+
+	if (mCost > mMaxCost)
+		mCostExceeded = true;
+
+	return !mCostExceeded;
+}
+
+double lcScene::GetPixelCost(const lcBoundingBox& BoundingBox, float PixelsPerUnit) const
+{
+	const lcVector3 Size = BoundingBox.Max - BoundingBox.Min;
+	const double Pixels = (static_cast<double>(Size.x) * Size.y + static_cast<double>(Size.y) * Size.z + static_cast<double>(Size.z) * Size.x) / 2.0 * PixelsPerUnit * PixelsPerUnit;
+
+	return qMin(Pixels, mImagePixels) / LC_SCENE_COST_PIXELS;
+}
+
+size_t lcScene::lcInstanceKeyHash::operator()(const lcInstanceKey& Key) const
+{
+	quint64 Hash = Q_UINT64_C(14695981039346656037);
+
+	for (const quint32 Value : Key.Values)
+	{
+		Hash = (Hash ^ Value) * Q_UINT64_C(1099511628211);
+		Hash ^= Hash >> 32;
+	}
+
+	return static_cast<size_t>(Hash);
+}
+
+// Returns false if there is something in the same place already that looks the same.
+bool lcScene::AddInstance(const void* Object, const lcMatrix44& WorldMatrix, int ColorIndex, lcRenderMeshState State, float PixelsPerUnit, int MaxCount)
+{
+	const quint64 Problems = mProblemNodes.empty() ? 0 : reinterpret_cast<quintptr>(mProblemNodes.back());
+	const quint64 ObjectAddress = reinterpret_cast<quintptr>(Object);
+	const float InstancePixels = gLimitLevels[mLimitLevel].InstancePixels;
+	lcInstanceKey Key;
+	int StepLevel = 0;
+	size_t Index = 0;
+
+	// Distances in the model are rounded to powers of two, so that everything that is about as far away from the camera has the same ones.
+	if (InstancePixels > 0.0f)
+		StepLevel = qBound(-20, static_cast<int>(ceilf(log2f(InstancePixels / PixelsPerUnit))), 40);
+
+	const float Step = ldexpf(1.0f, StepLevel);
+
+	for (int Row = 0; Row < 4; Row++)
+	{
+		for (int Column = 0; Column < 3; Column++)
+		{
+			float Value = WorldMatrix[Row][Column];
+
+			if (InstancePixels > 0.0f)
+				Value = roundf(Row == 3 ? Value / Step : Value * 16.0f);
+
+			Value += 0.0f; // There is a negative zero.
+			memcpy(&Key.Values[Index++], &Value, sizeof(Value));
+		}
+	}
+
+	Key.Values[Index++] = static_cast<quint32>(ObjectAddress);
+	Key.Values[Index++] = static_cast<quint32>(ObjectAddress >> 32);
+	Key.Values[Index++] = static_cast<quint32>(Problems);
+	Key.Values[Index++] = static_cast<quint32>(Problems >> 32);
+	Key.Values[Index++] = static_cast<quint32>(ColorIndex);
+	Key.Values[Index++] = static_cast<quint32>(StepLevel) << 8 | static_cast<quint32>(State);
+
+	return ++mInstances[Key] <= MaxCount;
+}
+
+bool lcScene::BeginSubmodel(const lcModel* Model, const lcMatrix44& WorldMatrix, int ColorIndex, lcRenderMeshState State, bool ParentActive)
+{
+	// Nothing is left out of what is edited in the view.
+	if (!mHasProjection || (!mSubmodelDepth && (ParentActive || (State != lcRenderMeshState::Preview && IsModelInstanceOnEditingPath()))))
+		return true;
+
+	if (mCostExceeded)
+		return false;
+
+	if (mLimitLevel)
+	{
+		lcModelProxy& Proxy = Model->GetProxy();
+
+		Proxy.Update();
+
+		const lcBoundingBox& BoundingBox = Proxy.GetBoundingBox();
+
+		if (BoundingBox.Min.x > BoundingBox.Max.x || !AddCost(LC_SCENE_COPY_COST))
+			return false;
+
+		if (!AddInstance(Model, WorldMatrix, ColorIndex, State, GetPixelsPerUnit(BoundingBox, WorldMatrix), gLimitLevels[mLimitLevel].InstancePixels > 0.0f ? 1 : LC_SCENE_MAX_TRANSLUCENT_COPIES))
+			return false;
+	}
+
+	mSubmodelDepth++;
+
+	return true;
+}
+
+void lcScene::EndSubmodel()
+{
+	if (mSubmodelDepth)
+		mSubmodelDepth--;
 }
 
 void lcScene::SetProblems(const lcProblemSet* Problems)
@@ -163,13 +348,17 @@ bool lcScene::AddProxy(lcModelProxy& Proxy, const lcMatrix44& WorldMatrix, int C
 	if (!Proxy.HasGeometry(ColorIndex) || (Proxy.IsIncomplete() && (mRequireCompleteAssets || mRequireGeneratedMeshes)))
 		return false;
 
-	const int Level = Proxy.GetLevel(GetPixelsPerUnit(Proxy.GetPiecesBoundingBox(), WorldMatrix));
+	const float PixelsPerUnit = GetPixelsPerUnit(Proxy.GetPiecesBoundingBox(), WorldMatrix);
+	const int Level = Proxy.GetLevel(PixelsPerUnit, gLimitLevels[mLimitLevel].ProxyPixels);
 
 	if (Level < 0)
 		return false;
 
 	if (IsVisible(Proxy.GetPiecesBoundingBox(), WorldMatrix))
 	{
+		if (!AddCost(LC_SCENE_PROXY_COST + GetPixelCost(Proxy.GetPiecesBoundingBox(), PixelsPerUnit)))
+			return true;
+
 		mRenderProxies.push_back(lcRenderProxy{ WorldMatrix, &Proxy, Level, ColorIndex, State, nullptr });
 		mHasFadedParts |= State == lcRenderMeshState::Faded;
 		mSimplified = true;
@@ -246,6 +435,9 @@ void lcScene::AddMesh(lcMesh* Mesh, const lcMatrix44& WorldMatrix, int ColorInde
 {
 	float PixelsPerUnit = FLT_MAX;
 
+	if (mCostExceeded && mSubmodelDepth)
+		return;
+
 	if (mLargeModel)
 	{
 		if (!IsVisible(Mesh->mBoundingBox, WorldMatrix))
@@ -253,6 +445,23 @@ void lcScene::AddMesh(lcMesh* Mesh, const lcMatrix44& WorldMatrix, int ColorInde
 
 		if (mSimplify)
 			PixelsPerUnit = GetPixelsPerUnit(Mesh->mBoundingBox, WorldMatrix);
+	}
+
+	if (mSubmodelDepth)
+	{
+		const float CostPixelsPerUnit = PixelsPerUnit != FLT_MAX ? PixelsPerUnit : GetPixelsPerUnit(Mesh->mBoundingBox, WorldMatrix);
+
+		if (mLimitLevel)
+		{
+			const bool Translucent = lcIsColorTranslucent(ColorIndex) || (Mesh->mFlags & lcMeshFlag::HasTranslucent) || (mTranslucentFade && State == lcRenderMeshState::Faded);
+			const int MaxCount = Translucent && gLimitLevels[mLimitLevel].InstancePixels == 0.0f ? LC_SCENE_MAX_TRANSLUCENT_COPIES : 1;
+
+			if (!AddCost(LC_SCENE_COPY_COST) || !AddInstance(Mesh, WorldMatrix, ColorIndex, State, CostPixelsPerUnit, MaxCount))
+				return;
+		}
+
+		if (!AddCost(1.0 + qMax(0, Mesh->mNumVertices + Mesh->mNumTexturedVertices - LC_SCENE_FREE_VERTICES) / LC_SCENE_COST_VERTICES + GetPixelCost(Mesh->mBoundingBox, CostPixelsPerUnit)))
+			return;
 	}
 
 	lcRenderMesh& RenderMesh = mRenderMeshes.emplace_back();
@@ -352,8 +561,13 @@ void lcScene::DrawOpaqueMeshes(lcContext* Context, bool DrawLit, int PrimitiveTy
 	const lcVector4 FocusedColor = lcVector4FromColor(Preferences.mObjectFocusedColor);
 	const lcVector4 SelectedColor = lcVector4FromColor(Preferences.mObjectSelectedColor);
 
+	int MeshCount = 0;
+
 	for (const int MeshIndex : mOpaqueMeshes)
 	{
+		if (mLimitLevel && ++MeshCount % LC_SCENE_FINISH_MESHES == 0)
+			Context->glFinish();
+
 		const lcRenderMesh& RenderMesh = mRenderMeshes[MeshIndex];
 		const lcMesh* Mesh = RenderMesh.Mesh;
 		const int LodIndex = RenderMesh.LodIndex;

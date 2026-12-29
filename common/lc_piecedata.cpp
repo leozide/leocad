@@ -517,7 +517,13 @@ void lcPieceData::AddRenderMeshes(lcScene* Scene, const lcMatrix44& WorldMatrix,
 		Scene->AddMesh(mMesh, WorldMatrix, ColorIndex, RenderMeshState);
 
 	if (IsModel())
-		mModel->AddSubModelRenderMeshes(Scene, WorldMatrix, ColorIndex, RenderMeshState, ParentActive);
+	{
+		if (Scene->BeginSubmodel(mModel, WorldMatrix, ColorIndex, RenderMeshState, ParentActive))
+		{
+			mModel->AddSubModelRenderMeshes(Scene, WorldMatrix, ColorIndex, RenderMeshState, ParentActive);
+			Scene->EndSubmodel();
+		}
+	}
 	else if (IsProject())
 	{
 		const lcModel* const Model = mProject->GetMainModel();

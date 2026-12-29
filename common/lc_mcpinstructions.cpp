@@ -798,7 +798,9 @@ protected:
 	void Continue()
 	{
 		// Answering a message takes several turns of the event loop. They all fit in this pause, so a client waits for one page and not for one page each turn.
+		// If the pause was much longer then something else needed the time, such as drawing the window, and there is another one.
 		constexpr int PauseTime = 10;
+		constexpr int MaxPauses = 10;
 		constexpr int WaitTime = 50;
 
 		if (mChanged)
@@ -810,6 +812,14 @@ protected:
 		if (mIsProjectInUse())
 		{
 			mTimer.start(WaitTime);
+			return;
+		}
+
+		if (mStarted && mPauseTimer.elapsed() > PauseTime * 2 && mPauseCount < MaxPauses)
+		{
+			mPauseCount++;
+			mPauseTimer.start();
+			mTimer.start(PauseTime);
 			return;
 		}
 
@@ -827,6 +837,8 @@ protected:
 
 		if (Result.Ok && !mExport->IsFinished())
 		{
+			mPauseCount = 0;
+			mPauseTimer.start();
 			mTimer.start(PauseTime);
 			return;
 		}
@@ -854,6 +866,8 @@ protected:
 	std::function<bool()> mIsProjectInUse;
 	std::function<lcMcpToolResult(const QStringList& Files)> mGetResult;
 	QTimer mTimer;
+	QElapsedTimer mPauseTimer;
+	int mPauseCount = 0;
 	bool mStarted = false;
 	bool mChanged = false;
 };

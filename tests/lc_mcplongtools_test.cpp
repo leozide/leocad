@@ -888,10 +888,20 @@ void lcMcpLongToolsTests::McpLongExportChanges()
 		QVERIFY2(Export->GetText().startsWith("The project was changed in LeoCAD before export_instructions was done"), qPrintable(Export->GetText()));
 }
 
+void lcMcpLongToolsTests::McpLongExportAnswers_data()
+{
+	QTest::addColumn<int>("Delay");
+
+	QTest::newRow("fast") << 0;
+	QTest::newRow("slow") << 30; // The window needs this long to draw itself.
+}
+
 // A message takes several turns of the event loop, for the connection, the request and the reply. They don't wait for a page each.
 void lcMcpLongToolsTests::McpLongExportAnswers()
 {
 	LC_TEST_NEEDS_PICTURES();
+
+	QFETCH(int, Delay);
 
 	constexpr int TurnCount = 8;
 
@@ -908,6 +918,8 @@ void lcMcpLongToolsTests::McpLongExportAnswers()
 	int Turn = 0;
 	const std::function<void()> Continue = [&]()
 	{
+		QThread::msleep(Delay);
+
 		if (++Turn == TurnCount)
 			Loop.quit();
 		else

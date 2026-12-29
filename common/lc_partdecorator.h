@@ -97,8 +97,12 @@ public:
 	}
 
 	// Returns the size in pixels of the picture for a face.
-	static QSize GetPictureSize(const lcPartFace& Face);
-	static lcResult<QImage> ComposePicture(const lcPartFace& Face, const lcDecoration& Decoration);
+	static constexpr int MaxPictureSize = 1024;
+	static constexpr int MaxPhotoSize = 512; // For pictures with many details, which make the file of the project much larger.
+	static constexpr int MaxPictureFileSize = 384 * 1024;
+
+	static QSize GetPictureSize(const lcPartFace& Face, int MaxSize = MaxPictureSize);
+	static lcResult<QImage> ComposePicture(const lcPartFace& Face, const lcDecoration& Decoration, int MaxSize = MaxPictureSize);
 
 	// The title is a line of its own in the file, so it can't be anything that is read as a command.
 	static lcResult<void> CheckTitle(const QString& Title);

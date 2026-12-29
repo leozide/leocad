@@ -133,9 +133,9 @@ the library renamed this file to `s/43722as01.dat` and added `s/43722bs01.dat`.
 | 1 | reading tools at any time, errors that name the window, `state` in `get_project`, fields, mouse, questions that aren't modal, proxy | done, step 16 of [progress-mcp.md](progress-mcp.md) |
 | 2 | an instructions window that isn't modal and follows changes of the models | done, step 17 |
 | 3 | changing tools while About, Updates, Find Sets, Preferences, Render or the BrickLink check are open | done, step 16 of [progress-mcp.md](progress-mcp.md) |
-| 4 | exports of the instructions, large checks and imports that don't stop the window and other clients | open |
+| 4 | exports of the instructions, large checks and imports that don't stop the window and other clients | done, step 18; reading a file still blocks the window, but not `ping` and `get_project` |
 
-**Upstream master (26.12) is merged** (user: "bring those commits in as well, so that we are ready to create a PR"), see step 18 of [progress-mcp.md](progress-mcp.md). What is new for the decisions above: LeoCAD can also start
+**Upstream master (26.12) is merged** (user: "bring those commits in as well, so that we are ready to create a PR"), see step 19 of [progress-mcp.md](progress-mcp.md). What is new for the decisions above: LeoCAD can also start
 eyesight-ng, another renderer for LDraw files, which makes a renderer of our own less useful. Before a pull request, the additions to the file format have to be approved by upstream, and the fork's own notes have to go. Nobody has contacted upstream.
 
 ### Next steps, in order

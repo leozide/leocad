@@ -181,12 +181,7 @@ void lcDecorateDialog::UpdatePreview()
 
 lcResult<void> lcDecorateDialog::LoadPicture(const QString& FileName)
 {
-	QFile File(FileName);
-
-	if (!File.open(QIODevice::ReadOnly))
-		return lcUnexpected(tr("Could not open file '%1'.").arg(FileName));
-
-	lcResult<QImage> Image = lcReadUntrustedImage(File);
+	lcResult<QImage> Image = lcReadPictureFile(FileName);
 
 	if (!Image)
 		return lcUnexpected(tr("Could not read the picture '%1': %2").arg(QFileInfo(FileName).fileName(), Image.error()));

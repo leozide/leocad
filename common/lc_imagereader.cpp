@@ -79,7 +79,7 @@ lcResult<QSize> lcReadUntrustedImageSize(const QByteArray& Data)
 	return lcStartReading(Data, Buffer, Reader);
 }
 
-lcResult<QImage> lcReadUntrustedImage(const QByteArray& Data)
+static lcResult<QImage> lcReadImage(const QByteArray& Data, bool ApplyOrientation)
 {
 	QBuffer Buffer;
 	QImageReader Reader;
@@ -88,15 +88,42 @@ lcResult<QImage> lcReadUntrustedImage(const QByteArray& Data)
 	if (!Size)
 		return lcUnexpected(Size.error());
 
+	Reader.setAutoTransform(ApplyOrientation);
+
 	QImage Image;
 
 	const bool Complete = Reader.format() != "jpeg" || lcHasEndOfImage(Data);
 
 	// The size of the result is checked as well, so that nothing depends on the decoder using the header that was read before.
-	if (!Complete || !Reader.read(&Image) || Image.size() != Size.value())
+	if (!Complete || !Reader.read(&Image) || (Image.size() != Size.value() && !(ApplyOrientation && Image.size() == Size.value().transposed())))
 		return lcUnexpected(lcImageTr("The picture can't be read, the file is damaged."));
 
 	return Image;
+}
+
+lcResult<QImage> lcReadUntrustedImage(const QByteArray& Data)
+{
+	return lcReadImage(Data, false);
+}
+
+lcResult<QImage> lcReadPicture(const QByteArray& Data)
+{
+	return lcReadImage(Data, true);
+}
+
+lcResult<QImage> lcReadPictureFile(const QString& FileName)
+{
+	const QFileInfo Info(FileName);
+
+	if (!Info.isFile())
+		return lcUnexpected(Info.exists() ? lcImageTr("The picture is not a file.") : lcImageTr("The file does not exist."));
+
+	QFile File(FileName);
+
+	if (!File.open(QIODevice::ReadOnly))
+		return lcUnexpected(lcImageTr("The file can't be opened."));
+
+	return lcReadPicture(File.read(lcImageLimits::MaxFileSize + 1));
 }
 
 lcResult<QImage> lcReadUntrustedImage(QIODevice& Device)

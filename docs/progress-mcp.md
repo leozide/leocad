@@ -16,11 +16,11 @@ under a virtual display. Windows, macOS and Qt 5.9 have never been built.
 | Phase 3, package A: building aids | done, reviewed, fixed |
 | Phase 3, package B: exchange and parts | done as far as it needs no data of Rebrickable (commits 1 to 11 of the design), reviewed, fixed |
 | Phase 3, package C: instruction maker | stage 1 (steps) done and reviewed; stage 2 (pages, window, PDF and pictures, MCP tools) done, reviewed, fixed; stage 3 (callouts, movable items) done, reviewed, fixed |
-| MCP while dialogs are open | tools that only read work at any time; changing tools work in six kinds of dialogs and name the window that is in the way otherwise; the instructions window can stay open and follows the changes (stages 1 to 3 of 4 done, not reviewed yet); long exports are open |
+| MCP while dialogs are open | tools that only read work at any time; changing tools work in six kinds of dialogs and name the window that is in the way otherwise; the instructions window can stay open and follows the changes (stages 1 to 3 of the design); large checks, suggested steps and exports of the instructions run while LeoCAD can be used (stage 4). All stages done, not reviewed yet |
 | Phase 3, package D: render and part designer | the old render dialogs and the scene for POV-Ray are repaired, reviewed, fixed; decorating parts: done, not reviewed yet; a renderer in LeoCAD waits for a decision. Upstream added eyesight-ng as a third program for rendering |
-| Upstream | everything up to the release 26.12 is merged (step 18); a pull request has open points, see there |
+| Upstream | everything up to the release 26.12 is merged (step 19); a pull request has open points, see there |
 
-Last full test run (instructions window that stays open, step 17): unit 279 passed; integration 1545 offscreen (151 skipped) and 1694 native (2 skipped); process test 22 of 22; tool scripts 22 of 22; Qt 5 and Qt 6 alike. The native run had the full
+Last full test run (long tools, step 18): unit 290 passed; integration 1577 offscreen (166 skipped) and 1741 native (2 skipped); process test 26 of 26; tool scripts 23 of 23; Qt 5 and Qt 6 alike. The native run had the full
 parts library and the sample files; the 2 need the PDF programs and folders for POV-Ray scenes.
 
 ### Waiting for the user
@@ -74,6 +74,9 @@ Render and parts (later list of package D):
 - The connection library has no data for the undersides of wings 43722 and 43723 (a subpart was renamed in
   the parts library); to be reported upstream.
 - Translations are not updated for the new texts.
+- Reading a large file still blocks the window. Clients get answers to `ping` and `get_project` until all models are read, but not while the project is replaced after that: 8 s for 500,000 parts in one model.
+- `suggest_steps` reads the model in one go, 2 s for 200,000 parts, and applying the steps takes 3 to 4 s. Nothing is answered during that time.
+- Calls in a JSON-RPC batch still run one after the other and block everything until all are done.
 - Rendering was never tried with a real POV-Ray or Blender, nor on Windows and macOS. In the scene for POV-Ray, lights of the model are 25 times too far away, and the default lights make hard shadows.
 - The Blender add-on is compared with a checksum from the same address it is downloaded from.
 - Decorated parts: one picture for each part, flat faces only, and no stickers as parts of their own. Pictures on parts in Studio files are still not read.
@@ -438,7 +441,7 @@ Tests on 20574e18: unit 279; integration 1481 offscreen (147 skipped) and 1626 n
 
 **Tried in the window**: fields, menus, a scroll bar held for 15 s, the file written by another program, and new projects behind *Preferences*.
 
-Found, not changed:
+Found here, and fixed in step 18:
 
 - Turning the wheel over the panel with the properties changes the number under the mouse, and the tools have to wait until the user leaves the field. This is not new.
 - Text that isn't finished in fields for steps and names is replaced if a tool changes the model.
@@ -487,7 +490,58 @@ window and the tools, the process test and the scripts ran again, with Qt 6.
 **Not tried**: Windows and macOS. There, nobody has seen yet if the window stays above the main window, and if Cmd-Z and Cmd-W go to the right window on macOS. Tools that change something are still refused while a mouse button is held,
 also in this window.
 
-### 18. Merged upstream master (26.12) — 2026-12-29
+### 18. MCP: long tools — 2026-12-28
+
+Stage 4 of the design: a tool that takes long doesn't stop the window and the other clients anymore. For users: [mcp.md](mcp.md#while-a-tool-is-running).
+
+- **`check_model` and `suggest_steps`** copy what they need from the model and work in another thread. If the user changes the model or one of its submodels meanwhile, the tool ends with an error that says so. `suggest_steps` applies the steps
+  in one go as one undo step, or not at all.
+- **`export_instructions`** draws one page after the other and lets everything else run in between. The pictures of a page set all that they need from OpenGL themselves, so snapshots, pages and the window can be drawn in between. The files
+  are byte for byte the same as before, apart from the dates and ids in a PDF. Any change of the project ends it without a file, and it waits while something is dragged.
+- **`open_project` and `import_models`** look at their connections while they read, and stop if the client is gone. The project from before stays open then. The window waits for them as before.
+- **Meanwhile** all tools that only read work, from every client. Changing tools and a second long tool wait for half a second and then name the tool that is running. `get_project` has it in `state`, with the seconds and the progress.
+- **Cancel**: a tool ends with its client. `notifications/cancelled`, a closed connection, a deleted session, the end of standard input, quitting LeoCAD, and a *Cancel* button in the status bar stop it, and nothing is left half done.
+- **Left out**, as the design says: progress notifications, asking for the result of a tool later, and a thread of its own for the server.
+
+Measured with Qt 6 while other tests were using the whole computer. The first number is the longest time that `get_project` needed for an answer while the tool was running, the second one the time from closing the connection until LeoCAD was free:
+
+| Tool | Whole time | Longest answer | Cancel |
+|---|---|---|---|
+| `check_model`, 1.2 million parts | 2.9 s | 0.09 s | 0.01 s |
+| `check_model`, 9.6 million parts | 17.9 s | 0.6 s, reading the model | 0.04 s |
+| `suggest_steps`, 200,000 parts in one model | 7.9 s | 2.0 s, reading the model; 3.5 s for applying | 0.08 s |
+| `open_project`, 1 million parts in 100 models | 8.2 s | 1.1 s while reading, 2.7 s for replacing the project | 0.11 s |
+| `open_project`, 500,000 parts in one model | 12.3 s | 0.8 s while reading, 8.4 s for replacing the project | 0.13 s |
+| `import_models`, 1 million parts | 23.2 s | 0.6 s | 0.86 s |
+| `export_instructions`, 500 pages with up to 500 bricks | 101 to 238 s, depending on the other work of the computer | usually below 0.5 s, one page; the slowest ones 1.5 s | 0.1 s |
+
+Drawing page by page costs next to nothing: 287 s of processor time for the PDF, 283 s in one go. The limit of 5 minutes counts only the time for drawing now. LeoCAD exits 0.3 s after SIGTERM during an export, 2.7 s once, without a file.
+
+Small things from the list of step 16:
+
+- The wheel over the properties scrolls them, and only changes a field that has the focus.
+- Text that isn't finished in the fields for steps and names stops changing tools, like numbers do.
+- The tests and the tool scripts start LeoCAD with `LEOCAD_NO_UPDATE_CHECK=1`, so they don't contact any server. A process test looks at the connections of LeoCAD while it starts.
+
+Bugs, each with a test that failed before:
+
+- Connections that the client had closed counted for the limit of connections while a tool was running.
+- The first version of these tools used the thread pool of Qt. Qt 5 also needs that one to convert large pictures, so on a computer with one core the window would have waited for the tool. They have their own threads now. *View > Highlight Problems* (the check in
+  the window) still uses the pool of Qt.
+- During an export an answer took several pages if the window needed time to draw itself, 2 s in the example above.
+- LeoCAD waited up to 4 s for a check when it was closed on a busy computer, because the check didn't look if it was canceled while it prepared the parts. It's 0.3 s now.
+
+**Stress test**: `McpStress` starts long tools and cancels them between the actions of the user now. 16,000 steps without pictures and 6,400 with them on Qt 6, and 12,000 without them on Qt 5, with more than 1,400 long tools, over 900 of them stopped: no crash, no difference and no file that was left. It found the problem with the thread pool on Qt 5; the other errors were in the test itself.
+
+**Threads**: the tests of `check_model` and `suggest_steps` and the stress test ran with ThreadSanitizer (Qt 6, only LeoCAD is built with it, and a small library tells it where Qt hands a task to a thread and back). No report is left about data
+of LeoCAD that a check or the suggestion of steps uses. The other ones are about how Qt hands over its own objects, and about the loader of parts, which hasn't changed.
+
+Tests on de6a7add, before it was rebased onto 6beb3a92: unit 290; integration 1577 offscreen (166 skipped) and 1741 native (2 skipped); process test 26 of 26; tool scripts 23 of 23; Qt 5 and Qt 6 alike. After that, only the unit tests, the tests
+of the tools, the steps and the instructions, the process test and the scripts ran again, with Qt 6.
+
+**Not tried**: Windows and macOS, and a real MCP client that cancels.
+
+### 19. Merged upstream master (26.12) — 2026-12-29
 
 47 commits of leozide/leocad, 991a5cc8..5e13ac2f, as a merge commit (2abe5d0e). New from upstream: *File > Render > Eyesight-ng Render*, *Open in Blender* as a button in the window of Blender, step images that don't change the model,
 errors instead of lost data when a file is opened or saved, moving pieces inside a submodel, undo branch points.

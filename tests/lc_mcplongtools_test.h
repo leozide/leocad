@@ -30,6 +30,7 @@ private slots:
 	void McpLongExportCancel();
 	void McpLongExportChanges_data();
 	void McpLongExportChanges();
+	void McpLongExportAnswers_data();
 	void McpLongExportAnswers();
 	void McpLongExportTime();
 };

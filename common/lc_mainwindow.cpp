@@ -1773,6 +1773,11 @@ void lcMainWindow::ShowExportPOVRayDialog()
 
 	if (!ExportResult && !ExportResult.error().isEmpty())
 		QMessageBox::warning(this, tr("POV-Ray Export" ), ExportResult.error());
+
+	const QStringList MissingPictures = ExportResult ? lcGetActiveProject()->GetMissingPictures(true) : QStringList();
+
+	if (!MissingPictures.isEmpty())
+		QMessageBox::warning(this, tr("POV-Ray Export"), tr("These pictures were not found or can't be read, the parts are in the file without them: %1").arg(Project::GetNameList(MissingPictures)));
 }
 
 void lcMainWindow::ShowRenderDialog(lcRenderDialogMode RenderDialogMode)

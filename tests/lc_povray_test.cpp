@@ -515,6 +515,39 @@ void lcPovRayTests::PovScenePrintsMcp()
 	QVERIFY(QFileInfo(Path).size() > 0);
 }
 
+// The names can have characters that end them earlier than the file says.
+void lcPovRayTests::PovScenePicturesMissing()
+{
+	const QByteArray Models = lcGetPrintedModel("no picture");
+	const auto GetWarnings = [](const QByteArray& Name, const QByteArray& Contents)
+	{
+		lcMcpTestWindow Window;
+
+		if (!Window.Load("0 FILE main.ldr\n" + QByteArray(Contents).replace("picture.png", Name) + gBoxPart))
+			return QString("not loaded");
+
+		const lcMcpToolResult Result = Window.Call("export", { { "format", "pov" }, { "path", Window.FilePath("car.pov") } });
+		QStringList Warnings(Result.Ok ? "" : Result.Text);
+
+		for (const QJsonValue Warning : Result.Data.toObject()["warnings"].toArray())
+			Warnings += Warning.toString();
+
+		return Warnings.join('\n').trimmed();
+	};
+
+	const QString Message = "these pictures were not found or can't be read, the parts are in the file without them: ";
+	QByteArray Data;
+	QBuffer Buffer(&Data);
+
+	QVERIFY(Buffer.open(QIODevice::WriteOnly) && lcGetPrint().save(&Buffer, "PNG"));
+
+	const QByteArray Printed = lcGetPrintedModel(Data);
+	QCOMPARE(GetWarnings("picture.png", Printed), QString());
+	QCOMPARE(GetWarnings("a\" } #fopen F \"x\" write #write(F,\"1\") #fclose F //.png", Printed), Message + "A\"");
+	QCOMPARE(GetWarnings("a\tb.png", Printed), Message + "A");
+	QCOMPARE(GetWarnings("picture.png", Models), Message + "PICTURE");
+}
+
 static QByteArray lcGetPrintData()
 {
 	QByteArray Data;

@@ -309,6 +309,11 @@ lcMcpToolResult lcMcpCommands::Export(const QJsonObject& Arguments)
 	if (!ExportResult)
 		return lcMcpToolResult::Error((QStringList(ExportResult.error().isEmpty() ? QLatin1String("The export failed.") : ExportResult.error()) + Warnings).join(QLatin1Char('\n')));
 
+	const QStringList MissingPictures = Format == QLatin1String("pov") ? CurrentProject->GetMissingPictures(true) : QStringList();
+
+	if (!MissingPictures.isEmpty())
+		Warnings.append(QLatin1String("these pictures were not found or can't be read, the parts are in the file without them: ") + Project::GetNameList(MissingPictures));
+
 	const QString ModelName = CurrentProject->GetMainModel()->GetFileName();
 
 	QString Text = QString::fromLatin1("Exported %1 to %2\n").arg(ModelName, Files.join(QLatin1String(" and ")));

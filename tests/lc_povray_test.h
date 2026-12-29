@@ -20,6 +20,7 @@ private slots:
 	void PovScenePrints();
 	void PovScenePrintsUnreadable();
 	void PovScenePrintsMcp();
+	void PovScenePicturesMissing();
 	void PovScenePrintsFailed();
 	void PovScenePrintsNames();
 	void PovScenePrintsWindow();

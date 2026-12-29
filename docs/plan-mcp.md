@@ -116,7 +116,7 @@ Next: review of stage 3. Stage 4 (arrows, cover page, styles) only if somebody a
 - `lcModel` still draws parts lists for the HTML export in another way than the new pages.
 
 **Package D: repair and part designer done**, the renderer waits for the user. The old render dialogs and the scene for POV-Ray are repaired (step 12 of [progress-mcp.md](progress-mcp.md)), and pictures can be put on parts in the window and over MCP,
-see [decorate.md](decorate.md) for users and step 14 of [progress-mcp.md](progress-mcp.md). Not reviewed yet. The user has to decide:
+see [decorate.md](decorate.md) for users and step 14 of [progress-mcp.md](progress-mcp.md). Reviewed and fixed. The user has to decide:
 
 1. If LeoCAD gets a ray tracer of its own, as the design suggests, or only uses POV-Ray and Blender. The MCP tool `render` depends on this.
 2. If POV-Ray and Blender may be installed here, to try the scenes and the dialogs with the real programs.

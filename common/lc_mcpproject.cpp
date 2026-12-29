@@ -164,6 +164,14 @@ lcMcpToolResult lcMcpCommands::OpenProject(const QJsonObject& Arguments)
 	if (!LoadResult)
 		return lcMcpToolResult::Error(LoadResult.error());
 
+	// The tabs that the user had in this file are opened again, but the active model must not depend on them.
+	const auto ShowModel = []() { lcGetActiveProject()->SetActiveModel(lcGetActiveProject()->GetMainModel(), true); };
+
+	if (gMainWindow)
+		gMainWindow->ShowToolModel(ShowModel);
+	else
+		ShowModel();
+
 	const Project* CurrentProject = lcGetActiveProject();
 	std::set<QString> MissingPieces;
 	QStringList Missing;

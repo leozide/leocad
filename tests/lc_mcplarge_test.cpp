@@ -701,6 +701,29 @@ void lcMcpLargeTests::SavedNames()
 	QCOMPARE(Saved.GetModels().size(), size_t(3));
 }
 
+// The window opens the tabs that the user had in the file, but clients can't know them.
+void lcMcpLargeTests::McpOpenActiveModel()
+{
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load("0 FILE main.ldr\n"));
+
+	const QString Path = Test.FilePath("sub.mpd");
+	QVERIFY(lcMcpWriteFile(Path, "0 FILE main.ldr\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 sub.ldr\n0 FILE sub.ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n"));
+
+	for (int Index = 0; Index < 2; Index++)
+	{
+		const lcMcpToolResult Result = Test.Call("open_project", { { "path", Path } });
+		MCP_VERIFY(Result);
+		QCOMPARE(Result.Data.toObject()["active_model"].toString(), QString("main.ldr"));
+		QVERIFY(Result.Text.contains("Active model: main.ldr"));
+		QCOMPARE(Test.Window->GetActiveModel(), lcGetActiveProject()->GetMainModel());
+		QCOMPARE(lcGetActiveProject()->GetActiveModel(), lcGetActiveProject()->GetMainModel());
+
+		MCP_VERIFY(Test.Call("set_active_model", { { "model", "sub.ldr" } }));
+		MCP_VERIFY(Test.Call("new_project"));
+	}
+}
+
 // Removes the colors that a test added.
 class lcTestColors
 {

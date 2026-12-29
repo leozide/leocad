@@ -72,9 +72,28 @@ public:
 			lcPythonCheckSelection(Model.FocusOrDeselectObjectAction(Focused ? &Object : nullptr, 0, lcSelectionMode::Single));
 	}
 
+	std::shared_ptr<Project> GetOwner() const
+	{
+		return mModel.GetWithOwner().second;
+	}
+
 	lcStep GetStep() const
 	{
 		return mModel.Get().GetCurrentStep();
+	}
+
+	static void RegisterHandle(pybind11::class_<lcPythonObjectHandle>& Class)
+	{
+		Class.def_property_readonly("_identity", [](const lcPythonObjectHandle& Self)
+		{
+			Self.Get();
+			return Self.mLifetime.lock()->Id;
+		});
+		Class.def_property_readonly("_model", [](const lcPythonObjectHandle& Self)
+		{
+			Self.Get();
+			return Self.mModel;
+		});
 	}
 
 	bool operator==(const lcPythonObjectHandle& Other) const

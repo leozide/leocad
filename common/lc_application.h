@@ -134,6 +134,7 @@ public:
 enum class lcStartupMode
 {
 	ShowWindow,
+	Mcp,
 	Success,
 	Error
 };

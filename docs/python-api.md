@@ -12,7 +12,7 @@ Each changed property creates a separate undo entry unless grouped with Model.ed
 
 Keep a File alive while using its children. Accessing an expired handle raises InvalidHandleError.
 
-[Functions](#functions) · [PartInfo](#partinfo) · [Connection](#connection) · [GenericConnection](#genericconnection) · [FingersConnection](#fingersconnection) · [ClipConnection](#clipconnection) · [CylinderConnection](#cylinderconnection) · [CylinderSection](#cylindersection) · [Bounds](#bounds) · [PartSummary](#partsummary) · [ColorInfo](#colorinfo) · [File](#file) · [ModelCollection](#modelcollection) · [Model](#model) · [Selection](#selection) · [LightCollection](#lightcollection) · [Light](#light) · [CameraCollection](#cameracollection) · [Camera](#camera) · [PieceCollection](#piececollection) · [Piece](#piece) · [Constants](#constants) · [Exceptions](#exceptions)
+[Functions](#functions) · [PartInfo](#partinfo) · [Connection](#connection) · [ConnectionMating](#connectionmating) · [GenericConnection](#genericconnection) · [FingersConnection](#fingersconnection) · [ClipConnection](#clipconnection) · [CylinderConnection](#cylinderconnection) · [CylinderSection](#cylindersection) · [Bounds](#bounds) · [PartSummary](#partsummary) · [ColorInfo](#colorinfo) · [File](#file) · [ModelCollection](#modelcollection) · [Model](#model) · [Selection](#selection) · [LightCollection](#lightcollection) · [Light](#light) · [CameraCollection](#cameracollection) · [Camera](#camera) · [PieceCollection](#piececollection) · [Piece](#piece) · [Constants](#constants) · [Exceptions](#exceptions)
 
 See the [file guide](python-file-model.md) for examples and editor setup.
 
@@ -93,10 +93,10 @@ Display a live file and restore its views. Return True on success, including whe
 ### `search_parts`
 
 ```python
-leocad.search_parts(query: str, *, limit: int = 50, offset: int = 0) -> tuple[PartSummary, ...]
+leocad.search_parts(query: str, *, limit: int = 50, offset: int = 0, description_only: bool = False, exclude_patterned: bool = False, exclude_stickers: bool = False, exclude_aliases: bool = False) -> tuple[PartSummary, ...]
 ```
 
-Search the parts library without loading geometry. All whitespace-separated terms must match the ID or description, ignoring case. An empty query browses all parts. Return exact IDs first, then library ID order. Skip offset matches and return up to limit results. Both must be nonnegative.
+Search without loading geometry. All whitespace-separated terms must match the ID or description, ignoring case. Set description_only=True to ignore IDs. An empty query browses all parts. Use exclude_patterned for printed parts, exclude_stickers for descriptions containing the word sticker or stickers, and exclude_aliases for aliases. Filters apply before pagination. Return exact IDs first, then library ID order. Skip offset matches and return up to limit results. Both must be nonnegative.
 
 ### `get_part`
 
@@ -144,6 +144,14 @@ Read-only · `tuple[Connection, ...]`
 
 Declared connectors in library order, or an empty tuple.
 
+### `PartInfo.save_image`
+
+```python
+save_image(self, path: str | PathLike[str], *, orientation: tuple[float, float, float] = (0, 0, 0), color: int = 16, width: int | None = None, height: int | None = None, transparent: bool = True) -> bool
+```
+
+Render this library ID in a private home view fitted to the part. Orientation uses XYZ degrees like Piece.rotation. Color is an LDraw code. Dimensions default to the image preferences and must be 1 to 32768 pixels. Set transparent=False for the configured background. The extension selects the format, with PNG for no extension. Return True or raise DocumentError on render or write failure. An ID missing from the current library raises KeyError.
+
 ## Connection
 
 A connector in part-local coordinates. Its axis is local +Z.
@@ -173,6 +181,70 @@ Connection group, or an empty string.
 Read-only · `CylinderConnection | ClipConnection | FingersConnection | GenericConnection`
 
 Shape-specific connector parameters.
+
+### `Connection.is_compatible_with`
+
+```python
+is_compatible_with(self, other: Connection) -> bool
+```
+
+Return True if these connectors have at least one possible mating.
+
+### `Connection.get_matings`
+
+```python
+get_matings(self, other: Connection) -> tuple[ConnectionMating, ...]
+```
+
+Return all possible matings in native order, or an empty tuple for incompatible connectors.
+
+## ConnectionMating
+
+One way two connectors can mate. The first connector is self and the second is other. Distances use LDraw units.
+
+Obtain this handle from its owner. Direct construction is unavailable.
+
+### `ConnectionMating.first_offset`
+
+Read-only · `float`
+
+Offset along the first connector's local +Z axis.
+
+### `ConnectionMating.second_offset`
+
+Read-only · `float`
+
+Offset along the second connector's local +Z axis.
+
+### `ConnectionMating.direction`
+
+Read-only · `float`
+
+Axis direction after mating, +1 for aligned or -1 for opposed.
+
+### `ConnectionMating.travel`
+
+Read-only · `float`
+
+Maximum axial displacement in either direction from the mating position.
+
+### `ConnectionMating.travel_on_first`
+
+Read-only · `bool`
+
+When travel is nonzero, True if it applies to the first connector and False for the second.
+
+### `ConnectionMating.axle_in_round_hole`
+
+Read-only · `bool`
+
+True when this mating pairs an axle with a round hole. Snapping favors an equally close pin fit.
+
+### `ConnectionMating.clip_bar_half_span`
+
+Read-only · `float`
+
+Half the length of the bar segment that accepts the clip. Snapping uses this to check the picked position. Zero for other matings.
 
 ## GenericConnection
 
@@ -596,13 +668,29 @@ edit(self, label: str, *, add_keys: bool | None = None) -> AbstractContextManage
 
 Group writes to this model into one undo entry. Use with model.edit(label) and a nonempty single-line label. add_keys accepts only True, False, or None; None or omission inherits the global Add Keys setting for this group's writes. An escaping exception rolls back this group. Other models can be edited independently. Reentering the same model, saving, reloading or closing its file, switching files and leocad.exit() raise DocumentError.
 
+### `Model.add_pieces`
+
+```python
+add_pieces(self, pieces: Iterable[dict[str, object]]) -> tuple[Piece, ...]
+```
+
+Append placements in one edit and return the new pieces in input order. Each dictionary supplies PieceCollection.add arguments. Use LDraw color codes, positions in LDraw units with Z up and XYZ rotations in degrees. A failed batch adds nothing. Placement errors include the zero-based index and part ID when available.
+
+### `Model.get_parts_list`
+
+```python
+get_parts_list(self) -> list[tuple[str, int, int]]
+```
+
+Return a list of (part_id, color, quantity) tuples sorted by part ID and LDraw color code. Counts cover the completed model regardless of the current step. Submodel instances contribute their parts with inherited colors resolved. Hidden parts and parts with a hide step are excluded.
+
 ### `Model.save_image`
 
 ```python
-save_image(self, path: str | PathLike[str], *, width: int | None = None, height: int | None = None, first_step: int | None = None, last_step: int | None = None, transparent: bool = True, camera: Camera | None = None) -> bool
+save_image(self, path: str | PathLike[str], *, width: int | None = None, height: int | None = None, step: int | None = None, first_step: int | None = None, last_step: int | None = None, transparent: bool = True, camera: Camera | None = None) -> bool
 ```
 
-Save this model without changing the active view. Pass a Camera from this model to evaluate its position, target and up vector at each step. With camera=None, use the active view camera or an automatically framed home view when no view is active. Dimensions default to the image preferences and must be 1 to 32768 pixels. Set transparent=False for the configured background. Omit both steps for the current step or supply either for a single step. Explicit steps must be between 1 and the last model step. Ranges include both endpoints. Multiple images have numbered filenames (build01.png, build02.png). The extension selects the format, with PNG for no extension. Return True or raise DocumentError on render or write failure.
+Save this model at the specified step or the current step by default without changing the active view. Pass a Camera from this model to evaluate its position, target and up vector at each step. With camera=None, use the active view camera or an automatically framed home view when no view is active. Dimensions default to the image preferences and must be 1 to 32768 pixels. Set transparent=False for the configured background. Use step for one image or first_step and last_step for an inclusive range. A single endpoint also selects one step. Do not combine step with either endpoint. Explicit steps must be between 1 and the last model step. Multiple images have numbered filenames (build01.png, build02.png). The extension selects the format, with PNG for no extension. Return True or raise DocumentError on render or write failure.
 
 ### `Model.name`
 
@@ -615,6 +703,18 @@ Rename the model and its references using the Submodels dialog rules. A missing 
 Read/write · `int`
 
 Navigate without undo or modification. Steps start at 1 and extend to 100000 or the last model step, whichever is greater.
+
+### `Model.bounds`
+
+Read-only · `Bounds | None`
+
+Axis-aligned bounds of visible geometry at the current step in model coordinates, including submodel instances. None if empty.
+
+### `Model.last_step`
+
+Read-only · `int`
+
+Last construction step, including piece, camera and light keyframes. An empty model has one step.
 
 ### `Model.selection`
 
@@ -1033,6 +1133,18 @@ String enum · Camera projection mode.
 - `Camera.Projection.PERSPECTIVE` = `"perspective"`
 - `Camera.Projection.ORTHOGRAPHIC` = `"orthographic"`
 
+### `Camera.Viewpoint`
+
+String enum · Standard camera viewpoints.
+
+- `Camera.Viewpoint.FRONT` = `"front"`
+- `Camera.Viewpoint.BACK` = `"back"`
+- `Camera.Viewpoint.TOP` = `"top"`
+- `Camera.Viewpoint.BOTTOM` = `"bottom"`
+- `Camera.Viewpoint.LEFT` = `"left"`
+- `Camera.Viewpoint.RIGHT` = `"right"`
+- `Camera.Viewpoint.HOME` = `"home"`
+
 ### `Camera.__eq__`
 
 ```python
@@ -1040,6 +1152,34 @@ __eq__(self, other: object, /) -> bool
 ```
 
 Compare native identities, even after invalidation. Handles are unhashable.
+
+### `Camera.set_viewpoint`
+
+```python
+set_viewpoint(self, viewpoint: Camera.Viewpoint) -> None
+```
+
+Look at the origin from a standard Camera.Viewpoint. Call frame() to fit the visible geometry.
+
+```python
+set_viewpoint(self, position: tuple[float, float, float]) -> None
+```
+
+Look at the origin from a nonzero model-local position with an automatically chosen up direction.
+
+```python
+set_viewpoint(self, position: tuple[float, float, float], target: tuple[float, float, float], up: tuple[float, float, float]) -> None
+```
+
+Look from position toward target in model coordinates. The up vector is made perpendicular to the viewing direction.
+
+### `Camera.frame`
+
+```python
+frame(self, *, width: int | None = None, height: int | None = None) -> None
+```
+
+Fit visible geometry at the current step without changing the viewing direction. Width and height use the same defaults as Model.save_image(). Does nothing for an empty model.
 
 ### `Camera.selected`
 
@@ -1194,6 +1334,12 @@ Whether this piece is selected in its owning model.
 Read/write · `bool`
 
 Whether this piece has focus. New focus selects its position. Existing focus keeps its section.
+
+### `Piece.submodel`
+
+Read-only · `Model | None`
+
+The model referenced by this instance, or None for a library part or unresolved reference.
 
 ### `Piece.part_id`
 

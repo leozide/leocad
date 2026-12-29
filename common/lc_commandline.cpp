@@ -167,6 +167,8 @@ void lcCommandLineOptions::ParseOption(const QString& Option, QStringList& Argum
 			mLibraryPaths += QPair<QString, bool>(LibPath, false);
 	}
 #ifdef LC_ENABLE_PYTHON
+	else if (Option == QLatin1String("--mcp"))
+		mMcp = true;
 	else if (Option == QLatin1String("-script") || Option == QLatin1String("--script"))
 	{
 		QString ScriptName;
@@ -684,6 +686,7 @@ void lcCommandLineOptions::AppendHelp()
 	mStdOut += tr("  Colors use RRGGBB or RRGGBBAA (alpha last), with an optional # prefix, or transparent.\n");
 	mStdOut += tr("  -l, --libpath <path>: Set the Pieces Library location to path.\n");
 #ifdef LC_ENABLE_PYTHON
+	mStdOut += tr("  --mcp: Run the experimental headless MCP server over standard input and output.\n");
 	mStdOut += tr("  -script, --script <file.py> [-- args...]: Run a trusted Python script in the Python Console after opening the project.\n");
 #endif
 	mStdOut += tr("  -i, --image [outfile.ext]: Save a picture in the format specified by ext and exit.\n");
@@ -787,6 +790,12 @@ void lcCommandLineOptions::ValidateOptions()
 	}
 
 #ifdef LC_ENABLE_PYTHON
+	if (mMcp && (!mScriptName.isEmpty() || !mProjectName.isEmpty() || HasExportRequest()))
+	{
+		mStdErr += tr("Cannot combine --mcp with a project, script or export.\n");
+		mParseOK = false;
+	}
+
 	if (!mScriptName.isEmpty() && HasExportRequest())
 	{
 		mStdErr += tr("Cannot combine a Python script with export options.\n");

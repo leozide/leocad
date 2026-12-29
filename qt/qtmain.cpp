@@ -5,6 +5,9 @@
 #include "lc_updatedialog.h"
 #include "lc_profile.h"
 #include "lc_piecedata.h"
+#ifdef LC_ENABLE_PYTHON
+#include "lc_mcp.h"
+#endif
 #include <QApplication>
 #include <locale.h>
 
@@ -123,6 +126,13 @@ static std::optional<int> lcInitializeMcpStdio(int argc, char* argv[])
 
 int main(int argc, char *argv[])
 {
+#ifdef LC_ENABLE_PYTHON
+	QFile McpOutput;
+
+	if (!lcPrepareMcpOutput(argc, argv, McpOutput))
+		return 1;
+#endif
+
 	QCoreApplication::setOrganizationDomain(QLatin1String("leocad.org"));
 	QCoreApplication::setOrganizationName(QLatin1String("LeoCAD Software"));
 	QCoreApplication::setApplicationName(QLatin1String("LeoCAD"));
@@ -209,6 +219,11 @@ int main(int argc, char *argv[])
 	}
 
 	int ExecReturn = 0;
+
+#ifdef LC_ENABLE_PYTHON
+	if (StartupMode == lcStartupMode::Mcp)
+		ExecReturn = lcRunMcp(Application, McpOutput);
+#endif
 
 	if (StartupMode == lcStartupMode::ShowWindow)
 	{

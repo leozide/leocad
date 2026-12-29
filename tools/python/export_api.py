@@ -1,4 +1,4 @@
-"""Binding-test resource. Export the built-in API without reading live properties."""
+"""Export the built-in API without reading live properties."""
 
 from enum import StrEnum
 import json
@@ -43,13 +43,21 @@ def signature(owner, name, text):
         text = text.replace("label: object", "label: str")
         text = text.replace("add_keys: object = None", "add_keys: bool | None = None")
         text = text.replace("-> _Edit", "-> AbstractContextManager[None]")
+    elif name == "add_pieces":
+        text = text.replace("pieces: object", "pieces: Iterable[dict[str, object]]")
     elif name == "search_parts":
         text = text.replace("limit: object", "limit: int").replace("offset: object", "offset: int")
     elif name == "get_part":
         text = text.replace("part_id: object", "part_id: str")
-    elif name == "save_image":
-        text = re.sub(r"(width|height|first_step|last_step): object", r"\1: int | None", text)
+    elif name == "set_viewpoint":
+        text = text.replace("viewpoint: str", "viewpoint: Camera.Viewpoint")
+        text = re.sub(r"(position|target|up): object", r"\1: tuple[float, float, float]", text)
+    elif name in {"save_image", "frame"}:
+        text = re.sub(r"(width|height|step|first_step|last_step): object", r"\1: int | None", text)
         text = text.replace("transparent: object", "transparent: bool")
+        if owner is leocad.PartInfo:
+            text = text.replace("orientation: object", "orientation: tuple[float, float, float]")
+            text = text.replace("color: object", "color: int")
     elif name == "set_add_keys":
         text = text.replace("enabled: object", "enabled: bool")
     elif name == "set_selection":
@@ -109,6 +117,10 @@ def describe(owner):
                 annotation = "Light.AreaShape"
             elif owner is leocad.Camera and name == "projection":
                 annotation = "Camera.Projection"
+            elif owner is leocad.Piece and name == "submodel":
+                annotation = "Model | None"
+            elif owner is leocad.Model and name == "bounds":
+                annotation = "Bounds | None"
             elif owner is leocad.Model and name == "selection":
                 annotation = "Selection"
             elif owner is leocad.Model and name == "focus":
@@ -126,7 +138,7 @@ def describe(owner):
             yield name, dict(kind="constant", type=type(member).__name__, doc=doc)
 
 
-members = dict(describe(leocad))
-# The module help ends with one descriptive line for each constant.
-overview = leocad.__doc__.rsplit("\n\n", 1)[0]
-print(json.dumps(dict(doc=overview, members=members)))
+if __name__ == "__main__":
+    # The module help ends with one descriptive line for each constant.
+    overview = leocad.__doc__.rsplit("\n\n", 1)[0]
+    print(json.dumps(dict(doc=overview, members=dict(describe(leocad)))))

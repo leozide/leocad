@@ -109,11 +109,18 @@ def search_parts(
     *,
     limit: int = 50,
     offset: int = 0,
+    description_only: bool = False,
+    exclude_patterned: bool = False,
+    exclude_stickers: bool = False,
+    exclude_aliases: bool = False,
 ) -> tuple[PartSummary, ...]:
-    """Search the parts library without loading geometry. All whitespace-separated
-    terms must match the ID or description, ignoring case. An empty query browses
-    all parts. Return exact IDs first, then library ID order. Skip offset matches
-    and return up to limit results. Both must be nonnegative.
+    """Search without loading geometry. All whitespace-separated terms must match the
+    ID or description, ignoring case. Set description_only=True to ignore IDs. An
+    empty query browses all parts. Use exclude_patterned for printed parts,
+    exclude_stickers for descriptions containing the word sticker or stickers, and
+    exclude_aliases for aliases. Filters apply before pagination. Return exact IDs
+    first, then library ID order. Skip offset matches and return up to limit
+    results. Both must be nonnegative.
     """
 
 
@@ -152,6 +159,25 @@ class PartInfo:
     def connections(self) -> tuple[Connection, ...]:
         """Declared connectors in library order, or an empty tuple."""
 
+    def save_image(
+        self,
+        path: str | PathLike[str],
+        *,
+        orientation: _Vector3 = (0, 0, 0),
+        color: int = 16,
+        width: int | None = None,
+        height: int | None = None,
+        transparent: bool = True,
+    ) -> bool:
+        """Render this library ID in a private home view fitted to the part.
+        Orientation uses XYZ degrees like Piece.rotation. Color is an LDraw code.
+        Dimensions default to the image preferences and must be 1 to 32768 pixels.
+        Set transparent=False for the configured background. The extension selects
+        the format, with PNG for no extension. Return True or raise DocumentError
+        on render or write failure. An ID missing from the current library raises
+        KeyError.
+        """
+
 
 @final
 class Connection:
@@ -176,6 +202,57 @@ class Connection:
     @property
     def shape(self) -> CylinderConnection | ClipConnection | FingersConnection | GenericConnection:
         """Shape-specific connector parameters."""
+
+    def is_compatible_with(self, other: Connection) -> bool:
+        """Return True if these connectors have at least one possible mating."""
+
+    def get_matings(self, other: Connection) -> tuple[ConnectionMating, ...]:
+        """Return all possible matings in native order, or an empty tuple for
+        incompatible connectors.
+        """
+
+
+@final
+class ConnectionMating:
+    """One way two connectors can mate. The first connector is self and the second is
+    other. Distances use LDraw units.
+    """
+
+    def __new__(cls, _native: Never, /) -> Self: ...
+
+    @property
+    def first_offset(self) -> float:
+        """Offset along the first connector's local +Z axis."""
+
+    @property
+    def second_offset(self) -> float:
+        """Offset along the second connector's local +Z axis."""
+
+    @property
+    def direction(self) -> float:
+        """Axis direction after mating, +1 for aligned or -1 for opposed."""
+
+    @property
+    def travel(self) -> float:
+        """Maximum axial displacement in either direction from the mating position."""
+
+    @property
+    def travel_on_first(self) -> bool:
+        """When travel is nonzero, True if it applies to the first connector and
+        False for the second.
+        """
+
+    @property
+    def axle_in_round_hole(self) -> bool:
+        """True when this mating pairs an axle with a round hole. Snapping favors an
+        equally close pin fit.
+        """
+
+    @property
+    def clip_bar_half_span(self) -> float:
+        """Half the length of the bar segment that accepts the clip. Snapping uses
+        this to check the picked position. Zero for other matings.
+        """
 
 
 @final
@@ -508,28 +585,45 @@ class Model:
         DocumentError.
         """
 
+    def add_pieces(self, pieces: Iterable[dict[str, object]]) -> tuple[Piece, ...]:
+        """Append placements in one edit and return the new pieces in input order.
+        Each dictionary supplies PieceCollection.add arguments. Use LDraw color
+        codes, positions in LDraw units with Z up and XYZ rotations in degrees. A
+        failed batch adds nothing. Placement errors include the zero-based index
+        and part ID when available.
+        """
+
+    def get_parts_list(self) -> list[tuple[str, int, int]]:
+        """Return a list of (part_id, color, quantity) tuples sorted by part ID and
+        LDraw color code. Counts cover the completed model regardless of the
+        current step. Submodel instances contribute their parts with inherited
+        colors resolved. Hidden parts and parts with a hide step are excluded.
+        """
+
     def save_image(
         self,
         path: str | PathLike[str],
         *,
         width: int | None = None,
         height: int | None = None,
+        step: int | None = None,
         first_step: int | None = None,
         last_step: int | None = None,
         transparent: bool = True,
         camera: Camera | None = None,
     ) -> bool:
-        """Save this model without changing the active view. Pass a Camera from this
-        model to evaluate its position, target and up vector at each step. With
+        """Save this model at the specified step or the current step by default
+        without changing the active view. Pass a Camera from this model to
+        evaluate its position, target and up vector at each step. With
         camera=None, use the active view camera or an automatically framed home
         view when no view is active. Dimensions default to the image preferences
         and must be 1 to 32768 pixels. Set transparent=False for the configured
-        background. Omit both steps for the current step or supply either for a
-        single step. Explicit steps must be between 1 and the last model step.
-        Ranges include both endpoints. Multiple images have numbered filenames
-        (build01.png, build02.png). The extension selects the format, with PNG for
-        no extension. Return True or raise DocumentError on render or write
-        failure.
+        background. Use step for one image or first_step and last_step for an
+        inclusive range. A single endpoint also selects one step. Do not combine
+        step with either endpoint. Explicit steps must be between 1 and the last
+        model step. Multiple images have numbered filenames (build01.png,
+        build02.png). The extension selects the format, with PNG for no extension.
+        Return True or raise DocumentError on render or write failure.
         """
 
     @property
@@ -556,6 +650,18 @@ class Model:
     def current_step(self, value: int) -> None:
         """Navigate without undo or modification. Steps start at 1 and extend to
         100000 or the last model step, whichever is greater.
+        """
+
+    @property
+    def bounds(self) -> Bounds | None:
+        """Axis-aligned bounds of visible geometry at the current step in model
+        coordinates, including submodel instances. None if empty.
+        """
+
+    @property
+    def last_step(self) -> int:
+        """Last construction step, including piece, camera and light keyframes. An
+        empty model has one step.
         """
 
     @property
@@ -986,9 +1092,43 @@ class Camera:
         PERSPECTIVE = "perspective"
         ORTHOGRAPHIC = "orthographic"
 
+    class Viewpoint(StrEnum):
+        """Standard camera viewpoints."""
+        FRONT = "front"
+        BACK = "back"
+        TOP = "top"
+        BOTTOM = "bottom"
+        LEFT = "left"
+        RIGHT = "right"
+        HOME = "home"
+
     def __eq__(self, other: object, /) -> bool:
         """Compare native identities, even after invalidation. Handles are
         unhashable.
+        """
+
+    @overload
+    def set_viewpoint(self, viewpoint: Camera.Viewpoint) -> None:
+        """Look at the origin from a standard Camera.Viewpoint. Call frame() to fit
+        the visible geometry.
+        """
+
+    @overload
+    def set_viewpoint(self, position: _Vector3) -> None:
+        """Look at the origin from a nonzero model-local position with an
+        automatically chosen up direction.
+        """
+
+    @overload
+    def set_viewpoint(self, position: _Vector3, target: _Vector3, up: _Vector3) -> None:
+        """Look from position toward target in model coordinates. The up vector is
+        made perpendicular to the viewing direction.
+        """
+
+    def frame(self, *, width: int | None = None, height: int | None = None) -> None:
+        """Fit visible geometry at the current step without changing the viewing
+        direction. Width and height use the same defaults as Model.save_image().
+        Does nothing for an empty model.
         """
 
     @property
@@ -1163,6 +1303,12 @@ class Piece:
     def focused(self, value: bool) -> None:
         """Whether this piece has focus. New focus selects its position. Existing
         focus keeps its section.
+        """
+
+    @property
+    def submodel(self) -> Model | None:
+        """The model referenced by this instance, or None for a library part or
+        unresolved reference.
         """
 
     @property

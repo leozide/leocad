@@ -163,6 +163,8 @@ class GenerateApiTest(unittest.TestCase):
             "def cameras(self) -> CameraCollection:",
             "def lights(self) -> LightCollection:",
             "def pieces(self) -> PieceCollection:",
+            "def add_pieces(self, pieces: Iterable[dict[str, object]]) -> tuple[Piece, ...]:",
+            "def get_parts_list(self) -> list[tuple[str, int, int]]:",
             "def __getitem__(self, index: int) -> Piece:",
             "def __getitem__(self, index: slice) -> tuple[Light, ...]:",
             "def __iter__(self) -> Iterator[Camera]:",
@@ -186,7 +188,7 @@ class GenerateApiTest(unittest.TestCase):
             "def projection(self, value: Camera.Projection) -> None:",
         ):
             self.assertIn(text, stub)
-        self.assertEqual(stub.count("@overload"), 11)
+        self.assertEqual(stub.count("@overload"), 14)
         exit_method = next(m for m in entries["File"].body
                            if isinstance(m, ast.FunctionDef) and m.name == "__exit__")
         self.assertEqual(len(exit_method.args.posonlyargs), 4)

@@ -8,6 +8,9 @@
 class Project;
 class lcModel;
 
+int lcPythonReadColorIndex(pybind11::handle Value);
+QSize lcPythonImageSize(pybind11::handle Width, pybind11::handle Height);
+std::vector<lcVector3> lcPythonVisiblePoints(const lcModel& Model);
 lcStep lcPythonStep(const lcModel& Model, pybind11::handle Value);
 QString lcPythonEditText(pybind11::handle Value);
 void lcPythonCheckFileEdit(const std::shared_ptr<Project>& Target);

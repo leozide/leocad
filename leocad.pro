@@ -27,6 +27,13 @@ CONFIG += precompile_header incremental force_debug_info
 
 contains(CONFIG, python) {
 	include(common/python/python.pri)
+	python_mcp.files = common/python/mcp.py
+	python_mcp.base = common/python
+	python_api.files = tools/python/export_api.py
+	python_api.base = tools/python
+	RESOURCES += python_api python_mcp
+	SOURCES += qt/lc_mcp.cpp
+	HEADERS += qt/lc_mcp.h
 	SOURCES += \
 		common/python/lc_pythonapplication.cpp \
 		common/python/lc_pythoncamera.cpp \
@@ -528,13 +535,11 @@ contains(CONFIG, python_close_test)|contains(CONFIG, python_bindings_test) {
 	contains(CONFIG, python_bindings_test) {
 		TARGET = leocad_python_bindings_test
 		SOURCES += tests/python_bindings_test.cpp
-		python_api.files = tools/python/export_api.py
-		python_api.base = tools/python
 		python_tests.files = tests/python_bindings.py tests/python_scene.mpd
 		python_tests.base = tests
 		python_examples.files = docs/python/compare_models.py docs/python/create_scene.py docs/python/inventory.py docs/python/list_models.py docs/python/recolor.py docs/python/select_lights.py
 		python_examples.base = docs/python
-		RESOURCES += python_api python_tests python_examples
+		RESOURCES += python_tests python_examples
 	} else {
 		TARGET = leocad_python_close_test
 		SOURCES += tests/python_close_test.cpp

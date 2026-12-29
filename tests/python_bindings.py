@@ -47,6 +47,7 @@ def check_help():
 check_help()
 check = TestCase()
 for owner, name, values in (
+    (Camera, "Viewpoint", ("front", "back", "top", "bottom", "left", "right", "home")),
     (Camera, "Projection", ("perspective", "orthographic")),
     (Light, "Type", ("point", "spot", "directional", "area")),
     (Light, "AreaShape", ("rectangle", "square", "disk", "ellipse")),
@@ -89,10 +90,12 @@ def check_untitled():
         assert fresh.main_model.name == "Assembly.MPD" and fresh.modified
     original.name = original.name
     original.current_step = 3
-    assert original.current_step == 3 and not untitled.modified
+    assert original.current_step == 3 and original.last_step == 1 and not untitled.modified
+    with check.assertRaises(AttributeError):
+        original.last_step = 4
     original.current_step = 1
 
-    check_worker(get_current_file, lambda: untitled.models, lambda: original.name)
+    check_worker(get_current_file, lambda: untitled.models, lambda: original.name, lambda: original.last_step)
 
 
 def check_part_search():
@@ -105,6 +108,26 @@ def check_part_search():
     exact = search("3001.DAT", limit=1)[0]
     assert exact.part_id == "3001.dat" and "Brick" in exact.description
     assert {key for key in dir(exact) if not key.startswith("_")} == {"part_id", "description"}
+    assert not search("3001.dat", description_only=True)
+    assert any(hit.part_id == "3001.dat" for hit in search("BRICK 2 x 4", description_only=True, limit=500))
+    filters = {"exclude_patterned": "3001p01.dat", "exclude_stickers": "003238a.dat",
+               "exclude_aliases": "10201.dat"}
+    for option, part_id in filters.items():
+        assert search(part_id, limit=1)[0].part_id == part_id
+        assert all(hit.part_id != part_id for hit in search(part_id, **{option: True}))
+        others = {key: True for key in filters if key != option}
+        assert search(part_id, **others)[0].part_id == part_id
+    for option in (*filters, "description_only"):
+        with check.assertRaises(TypeError):
+            search("brick", **{option: 1})
+    assert search("3001d01.dat", exclude_patterned=True)
+    assert not search("3001d01.dat", exclude_stickers=True)
+    options = {key: True for key in filters}
+    assert search("3001.dat", **options)[0].part_id == "3001.dat"
+    page = search("brick", limit=6, **options)
+    assert len(page) == 6
+    assert [hit.part_id for hit in page[2:]] == [
+        hit.part_id for hit in search("brick", offset=2, limit=4, **options)]
     with check.assertRaises(AttributeError):
         exact.description = "other"
     ids = [part.part_id for part in search("", limit=8)]
@@ -144,7 +167,7 @@ def check_part_info():
 
     part = leocad.get_part("3001.DAT")
     assert isinstance(part, leocad.PartInfo)
-    fields = {key for key in dir(part) if not key.startswith("_")}
+    fields = {key for key in dir(part) if not key.startswith("_") and not callable(getattr(part, key))}
     assert fields == {"part_id", "description", "bounds", "connections"}
     for field in fields:
         with check.assertRaises(AttributeError):
@@ -168,7 +191,7 @@ def check_part_info():
 
 
 def check_connection_shapes(part):
-    clip, fingers, generic = part.connections
+    clip, fingers, generic, bar, axle, hole = part.connections
     assert isinstance(clip.shape, leocad.ClipConnection) and clip.shape.radius == 4
     assert isinstance(fingers.shape, leocad.FingersConnection)
     assert fingers.shape.widths == (2, 4) and fingers.shape.first_gender == "male"
@@ -177,8 +200,197 @@ def check_connection_shapes(part):
     assert generic.group == "test" and generic.frame[3] == (4, 5, 6, 1)
     assert generic.scale == (2, 1, 1)
 
+    assert clip.is_compatible_with(other=bar) is True
+    assert clip.is_compatible_with(generic) is False
+    assert clip.get_matings(generic) == ()
+    matings = clip.get_matings(other=bar)
+    assert isinstance(matings, tuple) and [m.direction for m in matings] == [1, -1]
+    for mating in matings:
+        assert isinstance(mating, leocad.ConnectionMating)
+        assert (mating.first_offset, mating.second_offset) == (4, 10)
+        assert mating.travel == 6 and mating.travel_on_first is False
+        assert mating.axle_in_round_hole is False and mating.clip_bar_half_span == 10
+    reverse = bar.get_matings(clip)[0]
+    assert (reverse.first_offset, reverse.second_offset) == (10, 4)
+    assert reverse.travel_on_first is True
+    fit = axle.get_matings(hole)[0]
+    assert fit.axle_in_round_hole is True and fit.clip_bar_half_span == 0
+    assert fit.travel == 30 and fit.travel_on_first is True
+    for field in ("first_offset", "second_offset", "direction", "travel", "travel_on_first",
+                  "axle_in_round_hole", "clip_bar_half_span"):
+        with check.assertRaises(AttributeError):
+            setattr(fit, field, None)
+    for method in (clip.is_compatible_with, clip.get_matings):
+        with check.assertRaises(TypeError):
+            method(None)
+    check_worker(lambda: clip.is_compatible_with(bar), lambda: clip.get_matings(bar))
+
+
+def check_part_image(gui):
+    part = leocad.get_part("3001.dat")
+    with TemporaryDirectory() as directory:
+        path = Path(directory) / "綠.png"
+        size = dict(width=128, height=80)
+        check_worker(lambda: part.save_image(path))
+        for args in (dict(color=True), dict(width=True), dict(orientation="front"), dict(transparent=1)):
+            with check.assertRaises(TypeError):
+                part.save_image(path, **args)
+        for args in (dict(width=0), dict(height=32769), dict(color=-1),
+                     dict(orientation=(1, 2)), dict(orientation=(0, float("nan"), 0))):
+            with check.assertRaises(ValueError):
+                part.save_image(path, **args)
+        assert not path.exists()
+        if gui:
+            assert part.save_image(path, color=4, **size)
+            red = path.read_bytes()
+            assert red.startswith(b"\x89PNG") and red[16:24] == bytes((0, 0, 0, 128, 0, 0, 0, 80))
+            assert red[25] == 6
+            assert part.save_image(path, color=1, **size)
+            blue = path.read_bytes()
+            assert blue != red
+            assert part.save_image(path, color=1, orientation=(90, 0, 0), **size)
+            assert path.read_bytes() != blue
+            assert part.save_image(str(path), transparent=False, **size)
+            assert path.read_bytes()[25] == 2
+            with check.assertRaises(DocumentError):
+                part.save_image(path / "missing.png", **size)
+        else:
+            with check.assertRaises(DocumentError):
+                part.save_image(path, **size)
+    assert get_current_file() == untitled and not untitled.modified and not original.pieces
+
+
+def check_add_pieces():
+    with File() as file:
+        model = file.main_model
+        check_worker(lambda: model.add_pieces([]))
+        assert model.add_pieces([]) == () and not file.modified
+        first = dict(part_id="3001.dat", color=4, step_show=2)
+        with check.assertRaisesRegex(ValueError, r"pieces\[1\].*not-a-real-part.dat.*Expected a known part"):
+            model.add_pieces([first, dict(part_id="not-a-real-part.dat")])
+        with check.assertRaisesRegex(TypeError, r"pieces\[0\].*dictionary"):
+            model.add_pieces([None])
+        assert not model.pieces and not file.modified
+        added = model.add_pieces([first, dict(part_id="3020.dat", position=(1, 2, 3))])
+        assert added == (model.pieces[1], model.pieces[0])
+        assert added[0].color == 4 and added[1].position == (1, 2, 3)
+        child = file.models.add("Child")
+        instance, = model.add_pieces([dict(part_id=child)])
+        assert instance.submodel == child
+        before = model.pieces[:]
+        with check.assertRaisesRegex(ValueError, r"pieces\[1\].*Child.ldr.*step_show"):
+            model.add_pieces([first, dict(part_id=child, step_show=2, step_hide=1)])
+        with check.assertRaisesRegex(TypeError, r"pieces\[1\].*3001.dat.*incompatible function arguments"):
+            model.add_pieces([first, dict(part_id="3001.dat", unknown=True)])
+
+        def interrupted():
+            yield first
+            raise RuntimeError("interrupted")
+
+        with check.assertRaisesRegex(RuntimeError, r"pieces\[1\]: interrupted"):
+            model.add_pieces(interrupted())
+        assert model.pieces[:] == before and added[0].color == 4
+        with model.edit("Outer edit"):
+            with check.assertRaises(DocumentError):
+                model.add_pieces([first])
+        assert model.pieces[:] == before
+    with check.assertRaises(InvalidHandleError):
+        model.add_pieces([])
+
+
+def check_parts_list():
+    with File() as file:
+        model = file.main_model
+        assert model.get_parts_list() == []
+        child = file.models.add("Child")
+        child.pieces.add("3001.dat")
+        child.pieces.add("3001.dat", color=14)
+        model.pieces.add(child, color=4)
+        model.pieces.add(child, color=1, step_show=2)
+        model.pieces.add("3001.dat", color=4)
+        model.pieces.add("3002.dat", step_show=1).step_hide = 2
+        model.current_step = 1
+        counts = model.get_parts_list()
+        assert counts == [("3001.dat", 1, 1), ("3001.dat", 4, 2), ("3001.dat", 14, 2)], counts
+        assert child.get_parts_list() == [("3001.dat", 14, 1), ("3001.dat", 16, 1)]
+        check_worker(model.get_parts_list)
+        model.current_step = 2
+        assert model.get_parts_list() == counts
+    with check.assertRaises(InvalidHandleError):
+        model.get_parts_list()
+
+
+def check_model_geometry(gui):
+    with File() as file, TemporaryDirectory() as directory:
+        model = file.main_model
+        camera = model.cameras.add(position=(0, -100, 0), target=(0, 0, 0))
+        assert model.bounds is None
+        camera.frame()
+        assert camera.position == (0, -100, 0)
+        with check.assertRaises(ValueError):
+            camera.frame(width=0)
+        with check.assertRaises(TypeError):
+            camera.set_viewpoint("top")
+        with check.assertRaises(ValueError):
+            camera.set_viewpoint((0, 0, 0))
+        with check.assertRaises(ValueError):
+            camera.set_viewpoint((1, 0, 0), (0, 0, 0), (1, 0, 0))
+        camera.set_viewpoint((0, 0, 20))
+        assert camera.target == (0, 0, 0) and camera.up == (0, 1, 0)
+        camera.set_viewpoint((1, -10, 0), (1, 0, 0), (0, 1, 1))
+        assert camera.target == (1, 0, 0) and camera.up == (0, 0, 1)
+        with model.edit("Initial viewpoint", add_keys=True):
+            camera.set_viewpoint(Camera.Viewpoint.TOP)
+        assert camera.position == (0, 0, 1250) and camera.up == (0, 1, 0)
+
+        child = file.models.add("Child")
+        brick = child.pieces.add("3001.dat", position=(10, 0, 0))
+        instance = model.pieces.add(child, position=(100, 20, 30), rotation=(0, 0, 90), step_show=2)
+        assert brick.submodel is None and instance.submodel == child
+        with check.assertRaises(AttributeError):
+            instance.submodel = None
+        with check.assertRaises(AttributeError):
+            model.bounds = None
+        check_worker(lambda: model.bounds, lambda: instance.submodel, camera.frame,
+                     lambda: camera.set_viewpoint(Camera.Viewpoint.FRONT))
+        model.current_step = 1
+        assert model.bounds is None
+        model.current_step = 2
+        bounds = model.bounds
+        for actual, expected in zip(bounds.min + bounds.max, (80, -10, 6, 120, 70, 34)):
+            check.assertAlmostEqual(actual, expected, places=4)
+
+        with model.edit("Frame from the front", add_keys=True):
+            camera.set_viewpoint(Camera.Viewpoint.FRONT)
+            camera.frame(width=200, height=100)
+        model.current_step = 1
+        assert camera.position == (0, 0, 1250) and camera.target == (0, 0, 0)
+        model.current_step = 2
+        assert camera.target == (100, 30, 20) and camera.up == (0, 0, 1)
+        for projection in Camera.Projection:
+            camera.projection = projection
+            camera.frame(width=200, height=100)
+            assert camera.target == (100, 30, 20), camera.target
+            assert camera.position[0::2] == (100, 20) and camera.up == (0, 0, 1)
+            wide = camera.position
+            camera.frame(width=50, height=200)
+            assert camera.position[1] < wide[1]
+            if gui:
+                path = Path(directory) / "framed.png"
+                assert model.save_image(path, camera=camera, width=50, height=200)
+                image = path.read_bytes()
+                assert model.save_image(path, camera=camera, width=50, height=200, first_step=1)
+                assert path.read_bytes() != image
+        instance.step_hide = 3
+        model.current_step = 3
+        assert model.bounds is None
+
 
 def check_colors_and_images(gui):
+    check_add_pieces()
+    check_parts_list()
+    check_model_geometry(gui)
+    check_part_image(gui)
     colors = leocad.get_colors()
     assert isinstance(colors, tuple) and all(isinstance(c, leocad.ColorInfo) for c in colors)
     palette = {c.code: c for c in colors}
@@ -194,15 +406,20 @@ def check_colors_and_images(gui):
     with TemporaryDirectory() as directory, File() as file:
         model = file.main_model
         brick = model.pieces.add("3001.dat", color=palette[4].code, step_show=2)
-        assert brick.color == 4
+        assert brick.color == 4 and model.last_step == 2
+        brick.step_hide = 5
+        assert model.last_step == 5
+        brick.step_hide = None
+        assert model.last_step == 2
         model.current_step = 1
         path = Path(directory) / "模型%1-.png"
         check_worker(leocad.get_colors, lambda: model.save_image(path))
-        for kwargs in (dict(width=True), dict(height=1.5), dict(first_step=False),
+        for kwargs in (dict(width=True), dict(height=1.5), dict(step=True), dict(first_step=False),
                        dict(last_step="2"), dict(transparent=1), dict(camera="Front")):
             with check.assertRaises(TypeError):
                 model.save_image(path, **kwargs)
         for kwargs in (dict(width=0), dict(height=32769), dict(width=2**80),
+                       dict(step=0), dict(step=3), dict(step=1, first_step=1), dict(step=1, last_step=2),
                        dict(first_step=0), dict(last_step=3), dict(first_step=2, last_step=1)):
             with check.assertRaises(ValueError):
                 model.save_image(path, **kwargs)
@@ -230,6 +447,9 @@ def check_colors_and_images(gui):
             assert model.save_image(path, first_step=1, last_step=2, **size)
             assert path.with_stem("模型%1-01").read_bytes() == data
             assert path.with_stem("模型%1-02").read_bytes() != data
+            assert model.save_image(path, step=2, **size)
+            assert path.read_bytes() == path.with_stem("模型%1-02").read_bytes()
+            assert model.current_step == 1
             assert model.save_image(str(path), last_step=2, transparent=False, **size)
             assert path.read_bytes()[25] == 2  # PNG RGB
             fixed = model.cameras.add(**pose)
@@ -240,6 +460,7 @@ def check_colors_and_images(gui):
                 camera.position = (300, 0, 80)
             model.current_step = 1
             assert model.save_image(path, first_step=2, camera=None, **size)
+            assert model.last_step == 3
             default_image = path.read_bytes()
             assert model.save_image(path, first_step=2, last_step=3, camera=camera, **size)
             for step in (2, 3):
@@ -437,7 +658,7 @@ def check_model_collection():
             other.models.remove(pier)
     assert models[:] == (root, pier, copy)
     models.remove(pier)
-    assert pier not in models and instance.part_id == "Pier.ldr"
+    assert pier not in models and instance.part_id == "Pier.ldr" and instance.submodel is None
     with check.assertRaises(ValueError):
         models.duplicate(root, "Pier")
     assert models[:] == (root, copy) and root.pieces[:] == (instance,)
@@ -448,6 +669,7 @@ def check_model_collection():
     assert replacement.pieces[0].color == 14
     replacement.name = "Replacement"
     assert instance.part_id == replacement.name and replacement != pier
+    assert instance.submodel == replacement
     models.remove(root)
     assert displayed.main_model == displayed.active_model == copy
     check_stale(instance)

@@ -13,6 +13,16 @@ static std::string lcPythonPieceGetPartId(const lcPythonPiece& Self)
 	return Self.Get().GetID().toStdString();
 }
 
+static std::optional<lcPythonModel> lcPythonPieceGetSubmodel(const lcPythonPiece& Self)
+{
+	lcModel* Submodel = Self.Get().mPieceData->GetModel();
+
+	if (!Submodel)
+		return std::nullopt;
+
+	return lcPythonModel(Self.GetOwner(), *Submodel);
+}
+
 static lcPieceDataRef lcPythonResolvePiece(lcModel& Model, const QString& Id, bool AllowSubmodel)
 {
 	const QByteArray Name = Id.toLatin1();
@@ -93,7 +103,7 @@ static quint32 lcPythonPieceGetColor(const lcPythonPiece& Self)
 	return Self.Get().GetColorCode();
 }
 
-static int lcPythonReadColorIndex(pybind11::handle Value)
+int lcPythonReadColorIndex(pybind11::handle Value)
 {
 	lcPythonRuntime::CheckApi();
 
@@ -167,11 +177,14 @@ void lcPythonRegisterPiece(pybind11::module_& Module)
 	pybind11::class_<lcPythonPiece> PieceClass(Module, "Piece", pybind11::is_final(),
 		"A non-owning piece placement in a model. Removal, transfer or loss of the owning model invalidates it.");
 
+	lcPythonPiece::RegisterHandle(PieceClass);
 	PieceClass.def("__eq__", &lcPythonPiece::operator==, pybind11::is_operator(), lcPythonEqualityDoc)
 		.def_property("selected", &lcPythonPiece::IsSelected, &lcPythonPiece::SetSelected,
 			"Whether this piece is selected in its owning model.")
 		.def_property("focused", &lcPythonPiece::IsFocused, &lcPythonPiece::SetFocused,
 			"Whether this piece has focus. New focus selects its position. Existing focus keeps its section.")
+		.def_property_readonly("submodel", lcPythonPieceGetSubmodel,
+			"The model referenced by this instance, or None for a library part or unresolved reference.")
 		.def_property("part_id", lcPythonPieceGetPartId, lcPythonPieceSetPartId,
 			"LDraw part identifier or submodel filename from this file. Replacement preserves the placement handle.")
 		.def_property("color", lcPythonPieceGetColor, lcPythonPieceSetColor,

@@ -2551,7 +2551,7 @@ void lcMcpCommandsTests::McpRecovery()
 		return File.open(QIODevice::WriteOnly) && File.write(Data) == Data.size() ? File.fileName() : QString();
 	};
 
-	// Clicks a button of the next message and returns its text.
+	// Clicks a button of the next message and returns its text, after the answer was used. This is when the message is gone.
 	const auto Offer = [](QMessageBox::StandardButton Button)
 	{
 		QTimer Timer;
@@ -2574,6 +2574,9 @@ void lcMcpCommandsTests::McpRecovery()
 
 		for (int Wait = 0; Text.isEmpty() && Wait < 30; Wait++)
 			QTest::qWait(10);
+
+		if (!QTest::qWaitFor([]() { return gMainWindow->findChildren<QMessageBox*>().isEmpty(); }))
+			return QString();
 
 		return Text;
 	};

@@ -11500,7 +11500,7 @@ void lcModelInstanceTests::ProjectPrompts()
 	Answer = QMessageBox::Yes;
 	QVERIFY(Success(gApplication->ActivateProject(B)));
 	QTRY_COMPARE(Questions, 1);
-	QCOMPARE(B->GetMainModel()->GetProperties().mDescription, QString("After prompt"));
+	QTRY_COMPARE(B->GetMainModel()->GetProperties().mDescription, QString("After prompt"));
 	QVERIFY(!A->IsWatchingFile() && B->IsWatchingFile());
 
 	// Failed save during activation is an error, not a cancelled switch.
@@ -11545,8 +11545,8 @@ void lcModelInstanceTests::ProjectPrompts()
 	Answer = QMessageBox::Discard;
 	QVERIFY(Write(First, External));
 	QTRY_COMPARE(Questions, 1);
+	QTRY_COMPARE(Conflict.value()->GetMainModel()->GetProperties().mDescription, QString("External edit"));
 	QCOMPARE(Read(First), External);
-	QCOMPARE(Conflict.value()->GetMainModel()->GetProperties().mDescription, QString("External edit"));
 	QVERIFY(!Conflict.value()->IsModified());
 
 	lcModel* Local = Conflict.value()->GetMainModel();

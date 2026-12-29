@@ -562,10 +562,25 @@ the projects of the user. The options of pictures, simplified models, tinted pro
 **eyesight-ng** gets its files and settings as separate arguments without a shell, with fixed file names in a temporary folder. Tests start all three renderers with hostile names of models, cameras and files; nothing had to be changed for that.
 Upstream replaced an existing picture without a question if only one camera is rendered. Ours asks.
 
-Tests on b3710e92, Qt 5 and Qt 6 alike: unit 291; integration 1628 offscreen (168 skipped) and 1794 native (2 skipped); process test 26 of 26; tool scripts 23 of 23. All tests that pass in upstream's own master (unit 19, integration 513 native,
+Tests on e94fac36, Qt 5 and Qt 6 alike: unit 291; integration 1630 offscreen (169 skipped) and 1797 native (2 skipped); process test 26 of 26; tool scripts 23 of 23. All tests that pass in upstream's own master (unit 19, integration 513 native,
 Qt 6) pass here too. Before the merge, on aec943bc: unit 279; integration 1533 offscreen (148 skipped) and 1679 native (2 skipped); process test 22 of 22; tool scripts 22 of 22.
 
 **Tried in the window** with the full library: bricks, steps, saving and opening over MCP, pictures, the three windows for rendering, the settings of eyesight-ng, and the instructions.
+
+#### Upstream bugs found
+
+For reports to upstream. All of them are fixed in this fork.
+
+| Bug | Where in upstream | How to reproduce | Fixed here in |
+|---|---|---|---|
+| **Commands in the name of a model are run by a shell.** The name went into a shell script and into Python code. | `lcRenderDialog::RenderBlender()` and `OpenInBlender`, `qt/lc_renderdialog.cpp`, up to 26.09. 26.12 starts Blender without a shell. | Set up Blender, open an MPD file that starts with `0 FILE a$(touch hacked).ldr`, *File > Render > Blender* | 39665cea |
+| **The test of Blender still uses a shell script with a fixed name** in the temporary folder, `blender_test.sh`, which another user of the computer can prepare. The path of Blender is in the script, a `$(...)` in it is run. | `lcBlenderPreferences::ConfigureBlenderAddon()`, `common/lc_blenderpreferences.cpp`, also in 8ec31cbe | Create `$TMPDIR/blender_test.sh` as another user, or as a link to a file, then choose the Blender program in the settings of the renderer | 39665cea |
+| **A render with one camera replaces an existing picture without a question.** Only *All Cameras* asks. | `lcRenderDialog::RenderButtonClicked()` (`RenderCount > 1`), `ShowResult()`, `qt/lc_renderdialog.cpp`, 26.12, POV-Ray and eyesight-ng, and Blender if its setting to overwrite is on | Type the name of an existing picture into *Output* and press *Render* | 2abe5d0e |
+| **Open in Blender replaces a file of the user.** The model is written to `<projects folder>/<model>_Blender.ldr` and stays there. | `lcRenderDialog::RenderBlender(nullptr)`, `qt/lc_renderdialog.cpp`, 26.12 | Save a file `car_Blender.ldr` in the projects folder, open `car.ldr`, *File > Render > Blender > Open in Blender* | 2abe5d0e |
+| **The pictures of *All Cameras* can show different models**, if the model is changed while the first one is rendered. The window is modal, so upstream only has this if something else changes the model, such as a script. | `lcRenderDialog::StartRenderCamera()`, `qt/lc_renderdialog.cpp`, 26.12 | See the test `RenderCamerasModelChanges` | e0508f5f |
+| **A model can show pictures of any folder.** | `lcPiecesLibrary::FindProjectTextureFile()`, `common/lc_library.cpp`, 26.12 | `0 !TEXMAP START PLANAR ... ../other/photo.png` in a model | 6beb3a92 |
+
+`lc_meshloader.cpp:865` gives a warning with `-Wshadow` (`FinalSections`). This is upstream's code and harmless, so it stays.
 
 Open before a pull request:
 

@@ -57,6 +57,7 @@ private slots:
 	void McpServerDisconnects();
 	void McpServerTimeoutsAndLimits();
 	void McpServerSilentClients();
+	void McpServerWithoutToken();
 	void McpServerUntrustedClients();
 	void McpServerUntrustedWhileBusy();
 	void McpServerChallenge();

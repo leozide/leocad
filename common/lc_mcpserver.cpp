@@ -35,15 +35,21 @@ public:
 		return mRejected;
 	}
 
-	// The client sent a request with the token, or one that doesn't need it because there is none. Everything else can come from any program.
+	// The client sent a request with the token. Everything else can come from any program, also if there is no token, then only one that waits for an answer is trusted.
 	bool IsTrusted() const
 	{
-		return mTrusted;
+		return mTrusted && (HasToken() || mCall || (mRequestAccepted && HasRequest()) || mSocket->bytesToWrite() > 0);
 	}
 
 	bool HasRequest() const
 	{
 		return mParser.GetState() == lcMcpHttpParserState::Complete;
+	}
+
+	// Returns true if the client is in the middle of a request, which can only be a trusted one.
+	bool IsSending() const
+	{
+		return mTrusted && !mParser.IsIdle();
 	}
 
 	// Increases each time the connection starts to wait for the client.
@@ -68,6 +74,7 @@ protected:
 		Disconnect
 	};
 
+	bool HasToken() const;
 	void ReadInput();
 	void HandleRequest();
 	void SendResponse(const lcMcpHttpServer::lcResponse& Response);
@@ -126,6 +133,11 @@ lcMcpHttpConnection::~lcMcpHttpConnection()
 	// Closing the socket emits signals that must not reach a partially destroyed connection.
 	mSocket->disconnect(this);
 	mCall.reset();
+}
+
+bool lcMcpHttpConnection::HasToken() const
+{
+	return !mServer->mSettings.Token.isEmpty();
 }
 
 void lcMcpHttpConnection::Reject()
@@ -290,8 +302,8 @@ void lcMcpHttpConnection::SendResponse(const lcMcpHttpServer::lcResponse& Respon
 		return;
 	}
 
-	// Anyone can send a challenge, so it doesn't keep the connection open.
-	StartTimeout(mChallenge ? lcTimeout::Start : lcTimeout::Idle);
+	// Anyone can send a challenge, and all other requests if there is no token, so they don't keep the connection open.
+	StartTimeout(mChallenge || !HasToken() ? lcTimeout::Start : lcTimeout::Idle);
 
 	// Continue with what was received in the meantime.
 	ReadInput();
@@ -359,8 +371,12 @@ void lcMcpHttpConnection::TimeoutExpired()
 		if (mClosing || mTimer.isActive())
 			break;
 
-		if (HasRequest())
+		if (HasRequest() || (mSocket->bytesToWrite() > 0 && mSocket->bytesToWrite() != mStalledBytes))
+		{
+			// The client can also need this time to read the last response.
+			mStalledBytes = mSocket->bytesToWrite();
 			StartTimeout(mTimeout);
+		}
 		else if (mParser.IsIdle())
 			Abort();
 		else
@@ -485,8 +501,10 @@ bool lcMcpHttpServer::CloseUntrustedConnection()
 		if (Connection->IsTrusted())
 			continue;
 
-		// A challenge that wasn't answered yet comes after the ones that don't do anything.
-		if (!Oldest || std::make_pair(Connection->HasRequest(), Connection->GetOrder()) < std::make_pair(Oldest->HasRequest(), Oldest->GetOrder()))
+		// A challenge that wasn't answered yet, or a part of a request without a token, comes after the ones that don't do anything.
+		const auto GetPriority = [](const lcMcpHttpConnection* Other) { return std::make_pair(Other->HasRequest() || Other->IsSending(), Other->GetOrder()); };
+
+		if (!Oldest || GetPriority(Connection) < GetPriority(Oldest))
 			Oldest = Connection;
 	}
 

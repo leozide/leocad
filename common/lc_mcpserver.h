@@ -19,7 +19,7 @@ struct lcMcpHttpSettings
 	QByteArray Secret; // Used to answer the challenges of other processes, see lcMcpMakeProof().
 
 	int MaxConnections = 16;
-	int StartTimeout = 5 * 1000; // Time that a client has to show the token, until the end of the headers of a request, in milliseconds.
+	int StartTimeout = 5 * 1000; // Time that a client has to show the token, until the end of the headers of a request, in milliseconds. Also the time between requests without a token.
 	int RequestTimeout = 30 * 1000; // Time to receive a complete request of a client that is trusted.
 	int IdleTimeout = 5 * 60 * 1000; // Time to keep a connection open between requests.
 	int DrainTimeout = 2 * 1000; // Time to discard the rest of a rejected request, so that the client can read the response.

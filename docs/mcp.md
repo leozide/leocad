@@ -637,7 +637,8 @@ don't need it. What LeoCAD does to keep others out:
   room for a new one, the connection that waits for the longest time without the token is
   closed. Connections of clients that sent the token are never closed for others, whether they
   wait for a tool or not. If all 16 belong to such clients, a new one gets status 503.
-  This doesn't help without a token, because then every program is a client. A program on this
+  Without a token every program is a client. Then a connection is closed after 5 seconds without a request, and one that isn't waiting for a tool can be closed
+  for a new one. Clients connect again for their next request. A program on this
   computer that opens connections all the time can still slow LeoCAD down, or be faster than a
   client that needs a while to send its request after it connected.
 

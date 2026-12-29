@@ -821,6 +821,7 @@ void lcTests::McpServerDisconnects()
 void lcTests::McpServerTimeoutsAndLimits()
 {
 	lcMcpHttpSettings Settings;
+	Settings.Token = "token";
 	Settings.MaxConnections = 2;
 	Settings.StartTimeout = 300;
 	Settings.RequestTimeout = 300;
@@ -830,13 +831,15 @@ void lcTests::McpServerTimeoutsAndLimits()
 	lcMcpTestHttpServer Test(Settings);
 	QVERIFY(Test.Started);
 
+	const QByteArray Authorization("Authorization: Bearer token\r\n");
+
 	// Sending more data doesn't extend the time for a request.
 	lcMcpTestClient Slow(Test.GetPort());
 	QVERIFY(Slow.WaitConnected());
 	QElapsedTimer Timer;
 	Timer.start();
 
-	for (const char Byte : MakePost(gCallTool, Test.GetPort()))
+	for (const char Byte : MakePost(gCallTool, Test.GetPort(), Authorization))
 	{
 		Slow.Socket.write(&Byte, 1);
 		QTest::qWait(20);
@@ -851,12 +854,12 @@ void lcTests::McpServerTimeoutsAndLimits()
 
 	// Connections without requests stay open for longer.
 	lcMcpTestClient Idle(Test.GetPort());
-	QCOMPARE(Idle.Send(MakePost(gListTools, Test.GetPort())).Status, 200);
+	QCOMPARE(Idle.Send(MakePost(gListTools, Test.GetPort(), Authorization)).Status, 200);
 	QTest::qWait(500);
-	QCOMPARE(Idle.Send(MakePost(gListTools, Test.GetPort())).Status, 200);
+	QCOMPARE(Idle.Send(MakePost(gListTools, Test.GetPort(), Authorization)).Status, 200);
 
 	lcMcpTestClient Second(Test.GetPort());
-	QCOMPARE(Second.Send(MakePost(gListTools, Test.GetPort())).Status, 200);
+	QCOMPARE(Second.Send(MakePost(gListTools, Test.GetPort(), Authorization)).Status, 200);
 
 	lcMcpTestClient Third(Test.GetPort());
 	QCOMPARE(Third.Read().Status, 503);
@@ -864,12 +867,13 @@ void lcTests::McpServerTimeoutsAndLimits()
 
 	QVERIFY(Idle.WaitClosed());
 	QVERIFY(Second.WaitClosed());
-	QCOMPARE(Test.Post(gListTools).Status, 200);
+	QCOMPARE(Test.Post(gListTools, Authorization).Status, 200);
 }
 
 void lcTests::McpServerSilentClients()
 {
 	lcMcpHttpSettings Settings;
+	Settings.Token = "token";
 	Settings.MaxConnections = 2;
 	Settings.StartTimeout = 300;
 	Settings.IdleTimeout = 60000;
@@ -877,15 +881,81 @@ void lcTests::McpServerSilentClients()
 	lcMcpTestHttpServer Test(Settings);
 	QVERIFY(Test.Started);
 
+	const QByteArray Authorization("Authorization: Bearer token\r\n");
+
 	// A client that was served can wait for longer than one that never sent anything.
 	lcMcpTestClient Served(Test.GetPort());
-	QCOMPARE(Served.Send(MakePost(gListTools, Test.GetPort())).Status, 200);
+	QCOMPARE(Served.Send(MakePost(gListTools, Test.GetPort(), Authorization)).Status, 200);
 	lcMcpTestClient Silent(Test.GetPort());
 	QVERIFY(Silent.WaitConnected());
 	QVERIFY(Silent.WaitClosed(2000));
 	QCOMPARE(Silent.Socket.readAll(), QByteArray());
+	QCOMPARE(Test.Post(gListTools, Authorization).Status, 200);
+	QCOMPARE(Served.Send(MakePost(gListTools, Test.GetPort(), Authorization)).Status, 200);
+}
+
+// Without a token every program is a client, so a connection isn't kept for one that does nothing.
+void lcTests::McpServerWithoutToken()
+{
+	lcMcpHttpSettings Settings;
+	Settings.MaxConnections = 4;
+	Settings.StartTimeout = 1000;
+	Settings.IdleTimeout = 60000;
+
+	lcMcpTestHttpServer Test(Settings);
+	QVERIFY(Test.Started);
+
+	const QByteArray Post = MakePost(gListTools, Test.GetPort());
+	std::vector<std::unique_ptr<lcMcpTestClient>> Clients;
+
+	const auto AddClient = [&]()
+	{
+		Clients.push_back(std::make_unique<lcMcpTestClient>(Test.GetPort()));
+		QCOMPARE(Clients.back()->Send(Post).Status, 200);
+	};
+
+	// One client sends a large request, and all other ones keep their connections open.
+	lcMcpTestClient Slow(Test.GetPort());
+	QVERIFY(Slow.WaitConnected());
+	Slow.Socket.write(Post.left(Post.size() - 5));
+
+	for (int ClientIndex = 0; ClientIndex < 3; ClientIndex++)
+		AddClient();
+
+	// The first one has waited for less time than the second one now.
+	QCOMPARE(Clients[0]->Send(Post).Status, 200);
+
+	QElapsedTimer Timer;
+	Timer.start();
 	QCOMPARE(Test.Post(gListTools).Status, 200);
-	QCOMPARE(Served.Send(MakePost(gListTools, Test.GetPort())).Status, 200);
+	QVERIFY2(Timer.elapsed() < Settings.StartTimeout, qPrintable(QString::number(Timer.elapsed())));
+	QVERIFY(Clients[1]->WaitClosed());
+	QCOMPARE(Clients[0]->Send(Post).Status, 200);
+	Slow.Socket.write(Post.right(5));
+	QCOMPARE(Slow.Read().Status, 200);
+
+	// A client that waits for a tool isn't closed for others.
+	lcMcpTestClient Running(Test.GetPort());
+	int Statuses = 0;
+
+	Test.Provider.Callback = [&]()
+	{
+		for (int ClientIndex = 0; ClientIndex < 10; ClientIndex++)
+		{
+			Clients.push_back(std::make_unique<lcMcpTestClient>(Test.GetPort()));
+			Statuses += Clients.back()->WaitConnected();
+		}
+	};
+
+	Running.Socket.write(MakePost(gCallTool, Test.GetPort()));
+	QCOMPARE(Running.Read().Status, 200);
+	QCOMPARE(Statuses, 10);
+
+	// The connections that nobody uses are closed soon.
+	lcMcpTestClient Idle(Test.GetPort());
+	QCOMPARE(Idle.Send(Post).Status, 200);
+	QVERIFY(Idle.WaitClosed(3000));
+	QCOMPARE(Test.Post(gListTools).Status, 200);
 }
 
 // Any program on this computer can open connections, but it can't keep the clients out that have the token.
@@ -1058,22 +1128,25 @@ void lcTests::McpServerChallenge()
 void lcTests::McpServerFullWithRequest()
 {
 	lcMcpHttpSettings Settings;
+	Settings.Token = "token";
 	Settings.MaxConnections = 1;
 
 	lcMcpTestHttpServer Test(Settings);
 	QVERIFY(Test.Started);
 
+	const QByteArray Authorization("Authorization: Bearer token\r\n");
+
 	lcMcpTestClient First(Test.GetPort());
-	QCOMPARE(First.Send(MakePost(gListTools, Test.GetPort())).Status, 200);
+	QCOMPARE(First.Send(MakePost(gListTools, Test.GetPort(), Authorization)).Status, 200);
 
 	// The client must receive the response although its request is still being sent.
 	for (int ClientIndex = 0; ClientIndex < 20; ClientIndex++)
 	{
 		lcMcpTestClient Client(Test.GetPort());
-		QCOMPARE(Client.Send(MakePost(gListTools + QByteArray(3000000, ' '), Test.GetPort())).Status, 503);
+		QCOMPARE(Client.Send(MakePost(gListTools + QByteArray(3000000, ' '), Test.GetPort(), Authorization)).Status, 503);
 	}
 
-	QCOMPARE(First.Send(MakePost(gListTools, Test.GetPort())).Status, 200);
+	QCOMPARE(First.Send(MakePost(gListTools, Test.GetPort(), Authorization)).Status, 200);
 }
 
 void lcTests::McpServerStalledClient()

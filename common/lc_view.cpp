@@ -1025,7 +1025,7 @@ QImage lcView::RenderToImage(lcRenderTarget& Target, const lcCameraParameters& C
 	if (MissingAssets)
 		*MissingAssets = Scene.HasMissingAssets();
 
-	if (mViewType == lcViewType::View && Scene.HasLeftOutPieces())
+	if (mViewType == lcViewType::View && Scene.GetLimiter().HasLeftOutPieces())
 		return QImage();
 
 	return DrawSceneToImage(mContext, Scene, Target, mBackground);
@@ -1046,7 +1046,7 @@ QImage lcView::RenderModelToImageAtStep(lcContext* Context, const lcModel& Model
 		*Simplified = Scene.IsSimplified();
 
 	// There are too many pieces for an image with all of them.
-	if (!Options.Simplify && Scene.HasLeftOutPieces())
+	if (!Options.Simplify && Scene.GetLimiter().HasLeftOutPieces())
 		return QImage();
 
 	return DrawSceneToImage(Context, Scene, Target, Background);
@@ -1130,7 +1130,7 @@ void lcView::LogFrame(const QElapsedTimer& Timer, qint64 SceneTime) const
 		{ QLatin1String("scene_ms"), SceneTime / 1000000.0 },
 		{ QLatin1String("ms"), Timer.nsecsElapsed() / 1000000.0 },
 		{ QLatin1String("draw_calls"), mContext->GetDrawCallCount() },
-		{ QLatin1String("limit_level"), mScene->GetLimitLevel() }
+		{ QLatin1String("limit_level"), mScene->GetLimiter().GetLevel() }
 	};
 
 	LogFile.write(QJsonDocument(Frame).toJson(QJsonDocument::Compact) + '\n');

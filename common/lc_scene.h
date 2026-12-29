@@ -3,6 +3,7 @@
 #include "camera.h"
 #include "lc_mesh.h"
 #include "lc_renderoptions.h"
+#include "lc_scenelimiter.h"
 
 enum class lcHighlightRenderMode;
 struct lcModelProxyLevel;
@@ -40,13 +41,6 @@ struct lcRenderProxy
 	int ColorIndex;
 	lcRenderMeshState State;
 	const lcModelProxyLevel* Geometry;
-};
-
-// What to do if the submodels of a model have more pieces than can be drawn in a few seconds.
-enum class lcSceneLimit
-{
-	Simplify, // Leaves out copies, then details, and at last pieces.
-	Exact     // Only leaves out copies in exactly the same place, which can't be seen.
 };
 
 struct lcTranslucentMeshInstance
@@ -211,21 +205,9 @@ public:
 	void BeginLimited();
 	bool EndLimited();
 
-	// Returns 0 if everything was added. This is the case for nearly all models.
-	int GetLimitLevel() const
+	const lcSceneLimiter& GetLimiter() const
 	{
-		return mLimitLevel;
-	}
-
-	// About the number of small pieces that could be drawn in the same time.
-	double GetCost() const
-	{
-		return mCost;
-	}
-
-	bool HasLeftOutPieces() const
-	{
-		return mLeftOut;
+		return mLimiter;
 	}
 
 	// Returns true if pieces that are inside of other ones don't need to be added.
@@ -287,22 +269,6 @@ protected:
 	bool HasState(const std::function<bool(lcRenderMeshState)>& Function) const;
 	void DrawDebugNormals(lcContext* Context, const lcMesh* Mesh) const;
 
-	// A mesh or a submodel in a place, or everything that is so close to it that it can't be told apart at this level.
-	struct lcInstanceKey
-	{
-		std::array<quint32, 18> Values;
-
-		bool operator==(const lcInstanceKey& Other) const
-		{
-			return Values == Other.Values;
-		}
-	};
-
-	struct lcInstanceKeyHash
-	{
-		size_t operator()(const lcInstanceKey& Key) const;
-	};
-
 	// The sizes of the lists before the first piece was added.
 	struct lcLimitState
 	{
@@ -315,9 +281,12 @@ protected:
 		bool Simplified = false;
 	};
 
-	bool AddCost(double Cost);
-	bool AddInstance(const void* Object, const lcMatrix44& WorldMatrix, int ColorIndex, lcRenderMeshState State, float PixelsPerUnit, int MaxCount);
-	double GetPixelCost(const lcBoundingBox& BoundingBox, float PixelsPerUnit) const;
+	double GetPixels(const lcBoundingBox& BoundingBox, float PixelsPerUnit) const;
+
+	const lcProblemNode* GetProblemNode() const
+	{
+		return mProblemNodes.empty() ? nullptr : mProblemNodes.back();
+	}
 
 	lcCameraParameters mCameraParameters;
 	lcMatrix44 mActiveSubmodelTransform;
@@ -348,13 +317,8 @@ protected:
 
 	lcSceneLimit mLimit = lcSceneLimit::Simplify;
 	lcLimitState mLimitState;
-	int mLimitLevel = 0;
+	lcSceneLimiter mLimiter;
 	int mSubmodelDepth = 0; // Without the submodels that are edited in the view.
-	double mCost = 0.0;
-	double mMaxCost = 0.0;
-	bool mCostExceeded = false;
-	bool mLeftOut = false;
-	std::unordered_map<lcInstanceKey, int, lcInstanceKeyHash> mInstances;
 
 	lcVector4 mFadeColor;
 	lcVector4 mHighlightColor;

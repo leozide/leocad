@@ -326,6 +326,7 @@ SOURCES += \
 	common/lc_propertieswidget.cpp \
 	common/lc_rendertarget.cpp \
 	common/lc_scene.cpp \
+	common/lc_scenelimiter.cpp \
 	common/lc_selectdialog.cpp \
 	common/lc_setsdatabasedialog.cpp \
 	common/lc_shortcuts.cpp \
@@ -456,6 +457,7 @@ HEADERS += \
 	common/lc_rendertarget.h \
 	common/lc_result.h \
 	common/lc_scene.h \
+	common/lc_scenelimiter.h \
 	common/lc_selectdialog.h \
 	common/lc_setsdatabasedialog.h \
 	common/lc_shortcuts.h \

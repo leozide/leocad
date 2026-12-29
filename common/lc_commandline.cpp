@@ -209,6 +209,11 @@ void lcCommandLineOptions::ParseOption(const QString& Option, QStringList& Argum
 	{
 		mStdErr += tr("Unknown option: '%1'.\n").arg(Option);
 		mParseOK = false;
+
+#ifndef LC_ENABLE_PYTHON
+		if (Option == QLatin1String("--mcp"))
+			mStdErr += tr("--mcp needs a Python-enabled build of LeoCAD. For the MCP server in the window use --mcp-http or --mcp-stdio.\n");
+#endif
 	}
 }
 
@@ -876,6 +881,13 @@ void lcCommandLineOptions::ValidateMcpOptions()
 	}
 
 #ifdef LC_ENABLE_PYTHON
+	// These are two different servers, and the one of --mcp has no window.
+	if (mMcp && (mMcpHttp || mMcpStdio))
+	{
+		mStdErr += tr("--mcp cannot be combined with %1, which is for the MCP server in the window.\n").arg(QLatin1String(mMcpHttp ? "--mcp-http" : "--mcp-stdio"));
+		mParseOK = false;
+	}
+
 	// The client can't answer the dialogs of a script.
 	if (mMcpStdio && !mScriptName.isEmpty())
 	{
@@ -892,6 +904,6 @@ void lcCommandLineOptions::ValidateMcpOptions()
 		mParseOK = false;
 	}
 
-	if (mSetMcpPort && !mMcpHttp && !mMcpStdio && !lcGetProfileInt(LC_PROFILE_MCP_ENABLED))
+	if (mSetMcpPort && !mMcpHttp && !mMcpStdio && (mMcp || !lcGetProfileInt(LC_PROFILE_MCP_ENABLED)))
 		mStdErr += tr("The '%1' option requires --mcp-http, --mcp-stdio or the MCP preference.\n").arg(QLatin1String("--mcp-port"));
 }

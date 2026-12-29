@@ -540,6 +540,26 @@ class StdioTest(unittest.TestCase):
             self.assertEqual(process.output, b"")
             self.assertIn(b"--mcp-stdio cannot be combined", process.errors)
 
+    def test_headless_option(self):
+        """--mcp is the server without a window, which needs Python. It never starts the one in the window."""
+        help_text = subprocess.run([LEOCAD, "--help"], env=make_environment(self.directory.name), stdout=subprocess.PIPE, timeout=TIMEOUT, check=True).stdout
+
+        if b"  --mcp: " in help_text:
+            combinations = {"--mcp-http": b"--mcp cannot be combined with --mcp-http", "--mcp-stdio": b"--mcp cannot be combined with --mcp-stdio"}
+        else:
+            message = b"--mcp needs a Python-enabled build of LeoCAD. For the MCP server in the window use --mcp-http or --mcp-stdio."
+            combinations = {None: message, "--mcp-http": message, "--mcp-stdio": message}
+
+        for option, message in combinations.items():
+            process = self.start("--mcp", *([option] if option else []))
+            self.assertEqual(process.finish(), 1)
+            self.assertEqual(process.output, b"")
+            self.assertIn(message, process.errors)
+
+            # The server in the window writes its address or an error, and the port to a file.
+            self.assertNotIn(b"MCP: ", process.errors)
+            self.assertFalse(os.path.exists(self.runtime_file()))
+
     def test_missing_files(self):
         """Problems at startup are neither shown in a dialog nor written to standard output."""
         host = self.start("--mcp-stdio", "-l", os.path.join(self.directory.name, "missing.bin"), os.path.join(self.directory.name, "missing.ldr"))

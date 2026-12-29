@@ -92,6 +92,9 @@ tests/mcp_stdio_test.py build/release/leocad
 tests/mcp_stdio_test.py build/release/leocad --library library.bin -v StdioTest.test_proxy
 ```
 
+It also tests that `--mcp`, the server without a window for builds with Python, never starts this one. That server has its own test, `python_mcp.py`,
+see [python-mcp.md](../docs/python-mcp.md).
+
 The tests of the MCP tools are in `lc_mcpcommands_test.cpp` and `lc_mcplarge_test.cpp`, which are part of the
 model instance integration test. One of them fails if a tool is missing from
 `docs/mcp.md`. `lc_mcpbusy_test.cpp` tests the tools while the user is in the middle of something, and `lc_mcplongtools_test.cpp` the ones that go on in the background.

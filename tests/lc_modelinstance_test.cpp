@@ -10413,7 +10413,6 @@ void lcModelInstanceTests::CommandLineMcp_data()
 	const QString Conflict = "--mcp-http cannot be combined with image or export options.";
 	QTest::newRow("default") << QStringList() << true << false << false << 3845 << QString();
 	QTest::newRow("enabled") << QStringList{ "--mcp-http" } << true << true << false << 3845 << QString();
-	QTest::newRow("old-name") << QStringList{ "--mcp" } << false << false << false << 3845 << QString("'--mcp'");
 	QTest::newRow("port") << QStringList{ "--mcp-http", "--mcp-port", "4000" } << true << true << false << 4000 << QString();
 	QTest::newRow("lowest-port") << QStringList{ "--mcp-port", "1024", "--mcp-http" } << true << true << false << 1024 << QString();
 	QTest::newRow("highest-port") << QStringList{ "--mcp-http", "--mcp-port", "65535" } << true << true << false << 65535 << QString();
@@ -10426,6 +10425,16 @@ void lcModelInstanceTests::CommandLineMcp_data()
 	QTest::newRow("bad-port") << QStringList{ "--mcp-http", "--mcp-port", "80a" } << false << true << false << 3845 << InvalidValue;
 	QTest::newRow("image") << QStringList{ "--mcp-http", "-i", "out.png" } << false << true << false << 3845 << Conflict;
 	QTest::newRow("export") << QStringList{ "--export-csv", "out.csv", "--mcp-http" } << false << true << false << 3845 << Conflict;
+#ifdef LC_ENABLE_PYTHON
+	const QString Headless = "--mcp cannot be combined with ";
+	QTest::newRow("headless-http") << QStringList{ "--mcp", "--mcp-http" } << false << true << false << 3845 << Headless + "--mcp-http";
+	QTest::newRow("headless-stdio") << QStringList{ "--mcp-stdio", "--mcp" } << false << false << true << 3845 << Headless + "--mcp-stdio";
+#else
+	const QString Headless = "--mcp needs a Python-enabled build of LeoCAD. For the MCP server in the window use --mcp-http or --mcp-stdio.";
+	QTest::newRow("headless") << QStringList{ "--mcp" } << false << false << false << 3845 << Headless;
+	QTest::newRow("headless-http") << QStringList{ "--mcp", "--mcp-http" } << false << true << false << 3845 << Headless;
+	QTest::newRow("headless-stdio") << QStringList{ "--mcp-stdio", "--mcp" } << false << false << true << 3845 << Headless;
+#endif
 	QTest::newRow("both") << QStringList{ "--mcp-http", "--mcp-stdio" } << true << true << true << 3845 << QString();
 	QTest::newRow("stdio-image") << QStringList{ "--mcp-stdio", "-i", "out.png" } << false << false << true << 3845 << QString("--mcp-stdio cannot be combined with image or export options.");
 	QTest::newRow("stdio-version") << QStringList{ "--mcp-stdio", "--version" } << false << false << true << 3845 << QString("--mcp-stdio cannot be combined with --version or --help.");

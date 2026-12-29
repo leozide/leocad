@@ -90,6 +90,10 @@ They can't be combined with the options that export files or images. With
 to standard error, also the ones that are normally shown in a dialog when LeoCAD
 starts.
 
+`--mcp` is something else: it starts [another MCP server](python-mcp.md), which has no window and its own tools, and is only in builds of LeoCAD
+with Python. It can't be used together with `--mcp-http` or `--mcp-stdio`, and the preference and `--mcp-port` do nothing with it. Other builds
+refuse `--mcp` with a message.
+
 If the environment variable `LEOCAD_NO_UPDATE_CHECK` is set, LeoCAD doesn't look for a new version when it starts, whatever the
 preferences say. The tests and the scripts in `tools/mcp` use it, so that they never contact another computer. With `--mcp-stdio` LeoCAD never
 looks for one.

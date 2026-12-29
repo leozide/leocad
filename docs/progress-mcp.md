@@ -16,11 +16,11 @@ under a virtual display. Windows, macOS and Qt 5.9 have never been built.
 | Phase 3, package A: building aids | done, reviewed, fixed |
 | Phase 3, package B: exchange and parts | done as far as it needs no data of Rebrickable (commits 1 to 11 of the design), reviewed, fixed |
 | Phase 3, package C: instruction maker | stage 1 (steps) done and reviewed; stage 2 (pages, window, PDF and pictures, MCP tools) done, reviewed, fixed; stage 3 (callouts, movable items) done, reviewed, fixed |
-| MCP while dialogs are open | tools that only read work at any time; changing tools work in six kinds of dialogs and name the window that is in the way otherwise; the instructions window can stay open and follows the changes (stages 1 to 3 of the design); large checks, suggested steps and exports of the instructions run while LeoCAD can be used (stage 4). All stages done, not reviewed yet |
+| MCP while dialogs are open | tools that only read work at any time; changing tools work in six kinds of dialogs and name the window that is in the way otherwise; the instructions window can stay open and follows the changes (stages 1 to 3 of the design); large checks, suggested steps and exports of the instructions run while LeoCAD can be used (stage 4). All stages done, reviewed, fixed |
 | Phase 3, package D: render and part designer | the old render dialogs and the scene for POV-Ray are repaired, reviewed, fixed; decorating parts: done, reviewed, fixed; a renderer in LeoCAD waits for a decision. Upstream added eyesight-ng as a third program for rendering |
 | Upstream | everything up to 8ec31cbe of 2026-12-28 is merged (steps 19 and 20); a pull request has open points, see step 19 |
 
-Last full test run (second merge of upstream, step 20): unit 291 passed; integration 1644 offscreen (171 skipped) and 1813 native (2 skipped); process test 26 of 26; tool scripts 23 of 23; Qt 5 and Qt 6 alike. The native run had the full
+Last full test run (fixes of review 13, step 22): unit 293 passed; integration 1757 offscreen (185 skipped) and 1940 native (2 skipped); process test 26 of 26; tool scripts 25 of 25; Qt 5 and Qt 6 alike. The native run had the full
 parts library and the sample files; the 2 need the PDF programs and folders for POV-Ray scenes.
 
 ### Waiting for the user
@@ -689,3 +689,42 @@ A model that a mirrored copy made stays after undo, the result of the tool says 
 Tests on e0799983, Qt 5 and Qt 6 alike: unit 293; integration 1757 offscreen (185 skipped) and 1940 native (2 skipped); process test 26 of 26; tool scripts 25 of 25.
 
 **Not tried**: Windows and macOS. The names of devices, drives and streams are refused by their form, which was only tested on Linux.
+
+### 22. Review 13 and its fixes — 2026-12-29
+
+A review of the server while dialogs are open and while tools take long, on 0a0b6649, with the running program: calls from several clients during long tools, tools canceled at many points, requests that are broken or closed, all questions
+and file dialogs, the instructions window and exports, undo and redo, standard input, and the stress test.
+
+**What held**: reading tools get answers during all long tools, a canceled tool leaves nothing half done, an export gives the same file while clients read, one call is one undo step or changes nothing, `edit_model` is all or nothing, and requests
+without the token are refused. The stress runs found nothing.
+
+**Found and fixed**, the first three with tests that failed before:
+
+- **LeoCAD crashed after *Save As...* in the question about a changed file** (b5d2b247). The file dialog opened while the message box was still handling the click on its button. Native file dialogs (tried with the one of GTK) have an event
+  loop that Qt doesn't count, so Qt deleted the closed box in it, and used it after the file dialog. This happened with each *Save As...*, also while nothing else was going on, but it only crashed if something else had taken the memory.
+  With AddressSanitizer filling freed memory it crashed every time. The two questions that don't block, about a changed file and the project of the last session, use the same function, and their answers come after the box is gone now.
+  (The commit message also names results of a check. That's wrong: these are ordinary warnings that block, and don't have the problem.) The instructions window, the problems, the part sets and the *Cancel* button of the status bar were
+  checked by reading and don't have it.
+- **40 connections that didn't send anything kept all clients out for 30 seconds** (3f1156e8). A connection has 5 seconds to send headers with the token now, and the oldest one without it is closed if there is no room. With 40 idle connections
+  `ping` needs less than 0.01 s. What remains is in [mcp.md](mcp.md#security).
+- **After undo of `suggest_steps` with `apply` the model still had the number of steps from before** (a051ff39), because the current step stayed at the last one of them. The same for inserted steps and for pieces in a new step. An edit remembers
+  the current step now.
+- **The text about calls while a tool is running was wrong** (204411ba): only calls in the first half second of the running tool wait. The behaviour stays, the text and the instructions for clients are right now. They also say from when on
+  `suggest_steps` can't be canceled, and that `notifications/cancelled` needs the session id. This corrects step 18.
+
+What the answers do while a tool is running: *Save As...* doesn't end an export, only the name of the file changes. *Reload* ends the tool with an error. `suggest_steps` with `apply` changes nothing if it is done while the file dialog is open.
+The test `McpQuestionAnswers` has the combinations: the question about a changed file with and without unsaved changes and the one about the last session, each button, Escape and closing the window, while nothing else happens, during an export, during `suggest_steps`, with the project replaced before and after the answer, and twice.
+
+**The time for the last page of a large model** (step 17, 4 to 6 s with 5,000 bricks) consists of these parts: the main window is drawn before `edit_model` replies (0.4 to 0.9 s), then the page (0.5 s, up to 1.4 s on a busy computer), and if the page was drawn
+less than 3 s ago, the window waits up to 3 times as long as that took, at most 3 s, on purpose: this leaves the computer to the one who makes the changes. A single change took 1.0 s until the page was there, and 1.7 to 2.4 s
+while the computer was busy; a second one 1.2 s later took 3.8 s. More than that wasn't seen again, so the pause is the likely reason for the 4 to 6 s. The small pictures at the left need another 0.4 s each. Nothing was changed.
+
+The reviewer's scripts for the questions ran 20 times each with Qt 5 and with Qt 6, and 10 times each with Qt 6 and AddressSanitizer, without a fault.
+
+Tests on 204411ba (before a rebase that only changed documentation), Qt 5 and Qt 6 alike: unit 293 passed; integration 1757 offscreen (185 skipped) and 1940 native (2 skipped); process test 26 of 26; tool scripts 25 of 25.
+
+Three older tests looked at the result of a question right after the click, which was too early now and then after b5d2b247. e0799983 and 7a660d1a let them wait. With a delay of 50 ms before each answer, all tests pass.
+
+**Found and not changed**: while a native file dialog is open, SIGTERM doesn't end LeoCAD until the dialog is closed (GTK, waited 12 s). It was like this before.
+
+**Not tried**: Windows and macOS, whose native file dialogs also have their own event loop.

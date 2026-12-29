@@ -48,13 +48,15 @@ def scan(path, default_name):
     """Reads the file line by line and returns the models in it, and warnings."""
     sections, warnings = [], []
     names = {}
+    early_geometry = False
     early_lines = 0  # Before the first marker, or outside of all models if the first one isn't FILE.
     current = Section(default_name, 0)
     implicit = current
+    outside = False
     position = 0
 
     with open(path, "rb") as file:
-        for line in file:
+        for number, line in enumerate(file, 1):
             begin = position
             position += len(line)
             tokens = line.split(None, 2)
@@ -66,6 +68,7 @@ def scan(path, default_name):
 
             if current is implicit and implicit and not (kind == b"0" and tokens[1:2] and tokens[1] in (b"FILE", b"NOFILE", b"!DATA")):
                 early_lines += 1
+                early_geometry = early_geometry or kind in (b"1", b"2", b"3", b"4", b"5")
 
             if kind == b"0":
                 command = tokens[1] if len(tokens) > 1 else b""
@@ -74,7 +77,19 @@ def scan(path, default_name):
                     if current:
                         current.end = begin
 
+                    # LeoCAD doesn't open such files either.
+                    if command == b"FILE" and early_geometry and not outside:
+                        raise ToolError("line %d: geometry before the first FILE statement" % number)
+
+                    # A model without a name can also end before the first one with a name.
+                    if current is implicit and implicit and early_geometry:
+                        names[implicit.name.lower()] = implicit
+                        sections.append(implicit)
+                        early_lines = 0
+                        implicit = None
+
                     current = None
+                    outside = command != b"FILE"
                     implicit = None if command == b"FILE" else implicit
 
                     if command == b"!DATA":
@@ -83,12 +98,13 @@ def scan(path, default_name):
                         current = Section(decode(tokens[2]).strip() if len(tokens) > 2 else "", position)
 
                         if current.name.lower() in names:
-                            warnings.append("only the first model with this name is used: " + current.name)
-                        else:
-                            names[current.name.lower()] = current
-                            sections.append(current)
+                            raise ToolError("line %d: duplicate model '%s', names are case-insensitive" % (number, current.name))
+
+                        names[current.name.lower()] = current
+                        sections.append(current)
             elif current is None:
-                continue
+                if kind == b"1":
+                    raise ToolError("line %d: piece reference outside a model" % number)
             elif kind == b"1":
                 fields = line.split(None, 14)
 

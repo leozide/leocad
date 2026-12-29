@@ -41,7 +41,7 @@ class ImportTest(unittest.TestCase):
         return sections, warnings, [data[section.begin:section.end].decode("latin-1") for section in sections]
 
     def test_sections(self):
-        text = "0 FILE a.ldr\r\n1 4" + MATRIX + "my wall.ldr\r\n1 4" + MATRIX + "My Wall.ldr\r\n0 !GLOWBRICKS {\"x\":1}\r\n0 NOFILE\r\n1 4" + MATRIX + "ignored.dat\r\n0 FILE my wall.ldr\n3 4 0 0 0 1 0 0 0 0 1\n0 !DATA a.png\n0 !: AAAA\n"
+        text = "0 FILE a.ldr\r\n1 4" + MATRIX + "my wall.ldr\r\n1 4" + MATRIX + "My Wall.ldr\r\n0 !GLOWBRICKS {\"x\":1}\r\n0 NOFILE\r\n0 ignored\r\n0 FILE my wall.ldr\n3 4 0 0 0 1 0 0 0 0 1\n0 !DATA a.png\n0 !: AAAA\n"
         sections, warnings, texts = self.scan(text)
         self.assertEqual([section.name for section in sections], ["a.ldr", "my wall.ldr"])
         self.assertEqual(sections[0].references, {"my wall.ldr": 2})
@@ -53,11 +53,37 @@ class ImportTest(unittest.TestCase):
 
     def test_lines_before_models(self):
         """They don't belong to a model."""
-        sections, warnings, _ = self.scan("0 Title\n\n1 4" + MATRIX + "3001.dat\n0 FILE a.ldr\n0 Other\n")
+        sections, warnings, _ = self.scan("0 Title\n\n0 Author\n0 FILE a.ldr\n0 Other\n")
         self.assertEqual([section.name for section in sections], ["a.ldr"])
         self.assertEqual(warnings, ["2 lines before the first model were left out"])
         self.assertEqual(self.scan("\n0 FILE a.ldr\n0 Other\n")[1], [])
         self.assertEqual(self.scan("0 Title\n1 4" + MATRIX + "3001.dat\n0 NOFILE\n")[1], [])
+
+    def test_unnamed_model(self):
+        """It's called like the file, in LeoCAD too."""
+        piece = "1 4" + MATRIX + "3001.dat\n"
+        sections, warnings, texts = self.scan("0 Title\n" + piece + "0 NOFILE\n0 FILE a.ldr\n" + piece)
+        self.assertEqual([section.name for section in sections], ["default.ldr", "a.ldr"])
+        self.assertEqual(warnings, [])
+        self.assertEqual(texts, ["0 Title\n" + piece, piece])
+
+    def test_errors(self):
+        """LeoCAD doesn't open these files, and pieces must not get lost without an error."""
+        piece = "1 4" + MATRIX + "3001.dat\n"
+        model = "0 FILE a.ldr\n" + piece
+
+        for text, error in (
+            (model + "0 FILE A.ldr\n" + piece, "line 3: duplicate model 'A.ldr'"),
+            (model + "0 NOFILE\n0 Comment\n" + piece, "line 5: piece reference outside a model"),
+            (model + "0 !DATA a.png\n0 !: AAAA\n" + piece, "line 5: piece reference outside a model"),
+            (piece + model, "line 2: geometry before the first FILE statement"),
+            ("3 16 0 0 0 1 0 0 0 0 1\n" + model, "line 2: geometry before the first FILE statement"),
+            (piece + "0 NOFILE\n0 FILE Default.ldr\n" + piece, "line 3: duplicate model 'Default.ldr'"),
+        ):
+            with self.subTest(text), self.assertRaises(ToolError) as context:
+                self.scan(text)
+
+            self.assertIn(error, str(context.exception))
 
     def test_one_model(self):
         sections, _, texts = self.scan("0 Title\n1 4" + MATRIX + "3001.dat")

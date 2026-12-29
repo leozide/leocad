@@ -856,7 +856,7 @@ void lcExchangeTests::StudioDocument()
 	// Submodels are in the same file. The files that only Studio uses are listed.
 	const lcResult<lcStudioDocument> Several = lcReadStudioFiles({
 		{ "model.ldr", "0 Comment\r\n0 FILE main model.ldr\r\n" + lcExchangeLine(4, "Sub Model.ldr") + "0 NOFILE\r\nignored\r\n0 FILE Sub Model.ldr\r\n" + Text +
-			"0 FILE Sub Model.ldr\r\n0 FILE \r\n0 !DATA picture.png\r\n0 !: iVBORw0K\r\n" },
+			"0 FILE \r\n0 !DATA picture.png\r\n0 !: iVBORw0K\r\n" },
 		{ "thumbnail.png", "1" }, { "model.ins", "2" }, { "Folder/", "" }, { "CustomParts/parts/unused.dat", "0 Unused" } });
 
 	QVERIFY2(Several, Several ? "" : qPrintable(Several.error()));
@@ -864,7 +864,7 @@ void lcExchangeTests::StudioDocument()
 	const lcStudioImportReport& Report = Several.value().Report;
 	QCOMPARE(lcGetStudioModels(Several.value()), QStringList({ "main model.ldr", "Sub Model.ldr" }));
 	QCOMPARE(Several.value().Models[1].second, Expected);
-	QCOMPARE(Report.SkippedBlocks, QStringList({ "picture.png", "Sub Model.ldr" }));
+	QCOMPARE(Report.SkippedBlocks, QStringList({ "picture.png" }));
 	QCOMPARE(Report.SkippedEntries, QStringList({ "CustomParts/parts/unused.dat", "model.ins", "thumbnail.png" }));
 	QCOMPARE(Report.SkippedEntryCount, 3);
 	QCOMPARE(Report.LostEntries, QStringList({ "CustomParts/parts/unused.dat", "model.ins" })); // Not the picture, which all files have.
@@ -1077,13 +1077,36 @@ void lcExchangeTests::StudioNamesCase()
 	QVERIFY(Test.Load(""));
 
 	const lcResult<lcStudioDocument> Document = lcReadStudioFiles({ { "model.ldr", "0 FILE top.io\n" + lcExchangeLine(4, "Sub") + lcExchangeLine(4, "sub") + lcExchangeLine(4, "SUB") +
-		"0 FILE Sub\n" + lcExchangeLine(4, "3001.dat") + "0 FILE sub\n" + lcExchangeLine(1, "3001.dat") + "0 FILE sub\n" + lcExchangeLine(2, "3001.dat") } });
+		"0 FILE Sub\n" + lcExchangeLine(4, "3001.dat") + "0 FILE sub\n" + lcExchangeLine(1, "3001.dat") } });
 
 	QVERIFY(Document);
 	QCOMPARE(lcGetStudioModels(Document.value()), QStringList({ "top.ldr", "Sub.ldr", "sub-2.ldr" }));
 	QCOMPARE(Document.value().Models[0].second, QByteArray(lcExchangeLine(4, "Sub.ldr") + lcExchangeLine(4, "sub-2.ldr") + lcExchangeLine(4, "Sub.ldr")).replace("\n", "\r\n"));
 	QCOMPARE(Document.value().Report.RenamedModels, QStringList({ "sub = sub-2.ldr" }));
-	QCOMPARE(Document.value().Report.SkippedBlocks, QStringList({ "sub" }));
+	QVERIFY(Document.value().Report.SkippedBlocks.isEmpty());
+}
+
+// Nothing is left out without an error, like in LDraw files.
+void lcExchangeTests::StudioLostPieces()
+{
+	lcExchangeTestProject Test;
+	QVERIFY(Test.Load(""));
+
+	const QByteArray Piece = lcExchangeLine(4, "3001.dat"), Model = "0 FILE top\n" + Piece;
+	const std::pair<QByteArray, QString> Files[] =
+	{
+		{ Model + "0 FILE sub\n0 FILE sub\n" + Piece, "Line 4: Duplicate model 'sub'. Model names are case-insensitive." },
+		{ Model + "0 NOFILE\n0 Comment\n" + Piece, "Line 5: piece reference outside a model." },
+		{ Model + "0 !DATA a.png\n" + Piece, "Line 4: piece reference outside a model." }
+	};
+
+	for (const auto& [Text, Error] : Files)
+	{
+		const lcResult<lcStudioDocument> Document = lcReadStudioFiles({ { "model.ldr", Text } });
+
+		QVERIFY2(!Document, qPrintable(Error));
+		QCOMPARE(Document.error(), Error);
+	}
 }
 
 // LeoCAD finds models by their names in Latin-1, so names in other alphabets must stay different there.
@@ -1463,7 +1486,7 @@ void lcExchangeTests::StudioLimitLines_data()
 	QTest::newRow("cameras") << QByteArray("0 !LEOCAD  CAMERA FOV 45 NAME c\n") << LC_STUDIO_MAX_OBJECTS << "more than 10000 cameras, lights and groups";
 	QTest::newRow("lights") << QByteArray("0 !LEOCAD LIGHT TYPE POINT NAME l\n") << LC_STUDIO_MAX_OBJECTS << "more than 10000 cameras, lights and groups";
 	QTest::newRow("groups") << QByteArray("0 !LEOCAD GROUP BEGIN g\n") << LC_STUDIO_MAX_OBJECTS << "more than 10000 cameras, lights and groups";
-	QTest::newRow("models") << QByteArray("0 FILE a\n3 16\n") << LC_STUDIO_MAX_MODELS << "more than 10000 models";
+	QTest::newRow("models") << QByteArray("0 FILE %1\n3 16\n") << LC_STUDIO_MAX_MODELS << "more than 10000 models";
 }
 
 // Files with one more than the limit are refused, and don't take much time.
@@ -1478,7 +1501,12 @@ void lcExchangeTests::StudioLimitLines()
 
 	const auto Read = [&Text](int LineCount)
 	{
-		return lcReadStudioArchive(lcCreateTestArchiveFiles({ lcTestArchiveFile{ "model.ldr", Text.repeated(LineCount), true } }));
+		QByteArray Lines;
+
+		for (int Line = 0; Line < LineCount; Line++)
+			Lines += QByteArray(Text).replace("%1", QByteArray::number(Line));
+
+		return lcReadStudioArchive(lcCreateTestArchiveFiles({ lcTestArchiveFile{ "model.ldr", Lines, true } }));
 	};
 
 	QVERIFY(Read(Count));

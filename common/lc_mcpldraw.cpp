@@ -233,6 +233,7 @@ static lcResult<QByteArray> lcMcpPrepareLDraw(const QString& Text, const lcModel
 	QByteArray LDraw;
 	std::unordered_set<std::string> ExistingLines;
 	int LineNumber = 0;
+	bool Finished = false;
 
 	LDraw.reserve(Text.size() + Text.size() / 16);
 
@@ -276,7 +277,10 @@ static lcResult<QByteArray> lcMcpPrepareLDraw(const QString& Text, const lcModel
 				return MakeError(QLatin1String("embedded data is not supported."));
 
 			if (Tokens[1] == QLatin1String("NOFILE"))
+			{
+				Finished = true;
 				continue;
+			}
 
 			if (TextureFilter && TextureFilter->SkipLine(Line, Tokens))
 				continue;
@@ -291,6 +295,10 @@ static lcResult<QByteArray> lcMcpPrepareLDraw(const QString& Text, const lcModel
 
 		if (Tokens.front() == QLatin1String("1"))
 		{
+			// Files with this can't be loaded.
+			if (Finished)
+				return MakeError(QLatin1String("piece reference outside a model."));
+
 			if (Tokens.size() < 15)
 				return MakeError(QLatin1String("a piece must be written as '1 color x y z a b c d e f g h i part'."));
 
@@ -497,13 +505,16 @@ static int lcMcpCountLines(const char* Text, int Size)
 	return Count;
 }
 
-// Finds the models in a file, like Project::LoadLDrawDocument().
-static std::vector<lcMcpDocumentModel> lcMcpSplitDocument(const QByteArray& Document, const QString& FileName, QStringList& Warnings)
+// Finds the models in a file, and returns an error for the same files as Project::LoadLDrawDocument().
+static lcResult<std::vector<lcMcpDocumentModel>> lcMcpSplitDocument(const QByteArray& Document, const QString& FileName, QStringList& Warnings)
 {
 	std::vector<lcMcpDocumentModel> Models;
 	QStringList EmbeddedData;
+	std::set<std::string> Names;
 	bool InModel = false;
+	bool HasGeometry = false;
 	int FirstBlockEnd = -1;
+	int LineNumber = 0;
 
 	for (int Begin = 0; Begin < Document.size();)
 	{
@@ -512,8 +523,18 @@ static std::vector<lcMcpDocumentModel> lcMcpSplitDocument(const QByteArray& Docu
 
 		int First = Begin;
 
+		LineNumber++;
+
 		while (First < End && isspace(static_cast<unsigned char>(Document[First])))
 			First++;
+
+		if (First < End && Document[First] >= '1' && Document[First] <= '5' && (First + 1 == End || isspace(static_cast<unsigned char>(Document[First + 1]))))
+		{
+			if (Document[First] == '1' && !InModel && FirstBlockEnd != -1)
+				return lcUnexpected(Project::tr("Line %1: piece reference outside a model.").arg(LineNumber));
+
+			HasGeometry = true;
+		}
 
 		if (First < End && Document[First] == '0')
 		{
@@ -527,10 +548,25 @@ static std::vector<lcMcpDocumentModel> lcMcpSplitDocument(const QByteArray& Docu
 				if (InModel)
 					Models.back().End = Begin;
 
+				if (IsFile && HasGeometry && FirstBlockEnd == -1)
+					return lcUnexpected(Project::tr("Line %1: geometry before the first FILE statement.").arg(LineNumber));
+
 				if (FirstBlockEnd == -1)
+				{
 					FirstBlockEnd = Begin;
 
+					// A model without a name can also end before the first one with a name.
+					if (HasGeometry)
+					{
+						Models.push_back({ FileName, 0, FirstBlockEnd });
+						Names.insert(lcPiecesLibrary::NormalizePieceDataName(FileName.toLatin1().constData()));
+					}
+				}
+
 				const QString Name = Line.section(QRegularExpression(QLatin1String("\\s+")), 2).trimmed();
+
+				if (IsFile && !Names.insert(lcPiecesLibrary::NormalizePieceDataName(Name.toLatin1().constData())).second)
+					return lcUnexpected(Project::tr("Line %1: Duplicate model '%2'. Model names are case-insensitive.").arg(QString::number(LineNumber), Name));
 
 				if (IsFile)
 					Models.push_back({ Name, End, static_cast<int>(Document.size()) });
@@ -546,14 +582,14 @@ static std::vector<lcMcpDocumentModel> lcMcpSplitDocument(const QByteArray& Docu
 	}
 
 	// A file with a single model doesn't need a name for it, but otherwise nothing says which model these lines are in.
-	if (!Models.empty())
+	if (!Models.empty() && Models.front().Begin)
 	{
 		const int LineCount = lcMcpCountLines(Document.constData(), FirstBlockEnd);
 
 		if (LineCount)
 			Warnings.append(QString::fromLatin1("%1 lines before the first model were not imported.").arg(LineCount));
 	}
-	else
+	else if (Models.empty())
 		Models.push_back({ FileName, 0, FirstBlockEnd == -1 ? static_cast<int>(Document.size()) : FirstBlockEnd });
 
 	if (!EmbeddedData.isEmpty())
@@ -579,10 +615,8 @@ lcMcpToolResult lcMcpCommands::ImportModels(const QJsonObject& Arguments)
 
 	QStringList Warnings;
 	QStringList Conflicts;
-	QStringList Duplicates;
 	QStringList SkippedPictures;
 	std::vector<std::pair<QString, QByteArray>> Models;
-	std::set<std::string> Names;
 
 	std::optional<lcStudioImportReport> StudioReport;
 	const std::function<bool()> Progress = GetPollFunction();
@@ -597,14 +631,6 @@ lcMcpToolResult lcMcpCommands::ImportModels(const QJsonObject& Arguments)
 
 		if (!NameError.isEmpty())
 			return NameError;
-
-		const std::string Name = lcPiecesLibrary::NormalizePieceDataName(ModelName.toLatin1().constData());
-
-		if (!Names.insert(Name).second)
-		{
-			Duplicates.append(ModelName);
-			return QString();
-		}
 
 		const lcModel* ExistingModel = lcMcpFindExistingModel(ModelName);
 
@@ -634,7 +660,12 @@ lcMcpToolResult lcMcpCommands::ImportModels(const QJsonObject& Arguments)
 		if (File.error() != QFileDevice::NoError)
 			return lcMcpToolResult::Error(QString::fromLatin1("Error reading the file '%1': %2").arg(Path.value(), File.errorString()));
 
-		for (const lcMcpDocumentModel& Model : lcMcpSplitDocument(Document, QFileInfo(Path.value()).fileName(), Warnings))
+		const lcResult<std::vector<lcMcpDocumentModel>> DocumentModels = lcMcpSplitDocument(Document, QFileInfo(Path.value()).fileName(), Warnings);
+
+		if (!DocumentModels)
+			return lcMcpToolResult::Error(QString::fromLatin1("%1 Nothing was imported.").arg(DocumentModels.error()));
+
+		for (const lcMcpDocumentModel& Model : DocumentModels.value())
 		{
 			const QString Error = AddModel(Model.Name, QString::fromUtf8(Document.constData() + Model.Begin, Model.End - Model.Begin));
 
@@ -701,9 +732,6 @@ lcMcpToolResult lcMcpCommands::ImportModels(const QJsonObject& Arguments)
 
 	if (!Replaced.isEmpty())
 		Text += QLatin1String("Replaced: ") + lcMcpJoinModels(Replaced) + QLatin1Char('\n');
-
-	if (!Duplicates.isEmpty())
-		Warnings.append(QLatin1String("only the first model with each of these names was imported: ") + lcMcpJoinModels(Duplicates));
 
 	if (!SkippedPictures.isEmpty())
 		Warnings.append(QLatin1String("the lines with these pictures were not imported, because the pictures aren't in the project: ") + lcMcpJoinModels(SkippedPictures) + QLatin1String(". The parts are there without them. Use open_project to get the pictures of the file."));

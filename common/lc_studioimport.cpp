@@ -7,6 +7,7 @@
 #include "lc_library.h"
 #include "lc_piecedata.h"
 #include "lc_zipfile.h"
+#include "project.h"
 
 // Some versions of Studio encrypt all of their files with the same password, which is published at https://wiki.ldraw.org/wiki/IO
 // and https://wiki.ldraw.org/wiki/Category:BrickLink_Studio.
@@ -334,6 +335,8 @@ lcResult<std::vector<lcStudioReader::Block>> lcStudioReader::SplitModels(const Q
 	bool HasName = false;
 	bool HasGeometry = false;
 	int ModelBegin = 0;
+	int LineNumber = 0;
+	std::set<QString> Names;
 
 	const auto FinishModel = [&](int End)
 	{
@@ -347,11 +350,17 @@ lcResult<std::vector<lcStudioReader::Block>> lcStudioReader::SplitModels(const Q
 		const int End = LineEnd == -1 ? static_cast<int>(Text.size()) : LineEnd + 1;
 		int First = Begin;
 
+		LineNumber++;
+
 		while (First < End && isspace(static_cast<unsigned char>(Text[First])))
 			First++;
 
 		if (First < End && Text[First] >= '1' && Text[First] <= '5')
 			HasGeometry = true;
+
+		// Project::LoadLDrawDocument() has the same errors for LDraw files, instead of leaving out pieces.
+		if (ReportData && !InModel && First + 1 < End && Text[First] == '1' && isspace(static_cast<unsigned char>(Text[First + 1])))
+			return lcUnexpected(Project::tr("Line %1: piece reference outside a model.").arg(LineNumber));
 
 		if (First < End && Text[First] == '0')
 		{
@@ -368,6 +377,8 @@ lcResult<std::vector<lcStudioReader::Block>> lcStudioReader::SplitModels(const Q
 				// Comments before the first model don't belong to it.
 				if (IsFile && !HasName && !HasGeometry)
 					Blocks.clear();
+				else if (IsFile && !HasName)
+					Names.insert(FirstName);
 
 				HasName |= IsFile;
 
@@ -375,7 +386,15 @@ lcResult<std::vector<lcStudioReader::Block>> lcStudioReader::SplitModels(const Q
 					return lcUnexpected(tr("The file has more than %1 models.").arg(LC_STUDIO_MAX_MODELS));
 
 				if (IsFile)
-					Blocks.push_back(Block{ QString::fromUtf8(Line.mid(NameBegin)).trimmed(), QByteArray() });
+				{
+					const QString Name = QString::fromUtf8(Line.mid(NameBegin)).trimmed();
+
+					// Names that are only different in upper and lower case are allowed, and changed later.
+					if (ReportData && !Name.isEmpty() && !Names.insert(Name).second)
+						return lcUnexpected(Project::tr("Line %1: Duplicate model '%2'. Model names are case-insensitive.").arg(QString::number(LineNumber), Name));
+
+					Blocks.push_back(Block{ Name, QByteArray() });
+				}
 
 				if (IsData && ReportData)
 					AddName(mReport.SkippedBlocks, QString::fromUtf8(Line.mid(NameBegin, LC_PIECE_NAME_LEN * 4)).trimmed());
@@ -894,7 +913,7 @@ lcResult<lcStudioDocument> lcStudioReader::Read(const QString& ModelName, bool R
 		if (!HasModelExtension(Name))
 			Name += QLatin1String(".ldr");
 
-		if (Model.Name.isEmpty() || mModelNames.count(Model.Name))
+		if (Model.Name.isEmpty())
 		{
 			AddName(mReport.SkippedBlocks, Model.Name);
 			continue;
@@ -1014,7 +1033,7 @@ QStringList lcStudioImportReport::GetWarnings() const
 		Warnings.append(QCoreApplication::translate("lcStudioReader", "Lines with textures from other files that were left out: %1").arg(SkippedTextureLines));
 
 	if (!SkippedBlocks.isEmpty())
-		Warnings.append(QCoreApplication::translate("lcStudioReader", "Embedded data, and models without a name or with the same name as another one, that were left out: %1").arg(Join(SkippedBlocks)));
+		Warnings.append(QCoreApplication::translate("lcStudioReader", "Embedded data, and models without a name, that were left out: %1").arg(Join(SkippedBlocks)));
 
 	if (!LostEntries.isEmpty())
 		Warnings.append(QCoreApplication::translate("lcStudioReader", "These parts of the file, such as instructions of BrickLink Studio, were left out: %1").arg(Join(LostEntries)));

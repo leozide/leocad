@@ -51,7 +51,10 @@ void lcModelProperties::SaveLDraw(QTextStream& Stream) const
 {
 	const QLatin1String LineEnding("\r\n");
 
-	Stream << QLatin1String("0 ") << mDescription << LineEnding;
+	// The description would begin or end a model with these words, and the file couldn't be loaded.
+	static const QRegularExpression Command(QLatin1String("^\\s*(FILE|NOFILE|!DATA)(\\s|$)"));
+
+	Stream << (Command.match(mDescription).hasMatch() ? QLatin1String("0 // ") : QLatin1String("0 ")) << mDescription << LineEnding;
 	Stream << QLatin1String("0 Name: ") << mModelName << LineEnding;
 	Stream << QLatin1String("0 Author: ") << mAuthor << LineEnding;
 
@@ -1190,7 +1193,9 @@ lcResult<void> lcModel::LoadLDraw(QIODevice& Device, Project* Project)
 			if (LineStream.status() != QTextStream::Ok || PartId.isEmpty() ||
 				!std::all_of(std::begin(IncludeMatrix), std::end(IncludeMatrix), [](float Value) { return std::isfinite(Value); }))
 			{
-				Error = tr("Model '%1', line %2: invalid piece reference.").arg(GetFileName()).arg(LineNumber);
+				const QString Reason = LineStream.status() == QTextStream::Ok && PartId.isEmpty() ? tr("the name of the part is missing") : tr("the color, position and matrix must be 13 numbers");
+
+				Error = tr("Model '%1', line %2: invalid piece reference, %3.").arg(GetFileName(), QString::number(LineNumber), Reason);
 				break;
 			}
 

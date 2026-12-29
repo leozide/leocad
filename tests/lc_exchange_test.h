@@ -39,6 +39,7 @@ private slots:
 	void StudioEmptyModels();
 	void StudioCommands();
 	void StudioNamesCase();
+	void StudioLostPieces();
 	void StudioNamesUnicode();
 	void StudioNamesSame();
 	void StudioNamesFiles();

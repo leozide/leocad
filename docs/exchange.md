@@ -26,8 +26,8 @@ Older versions of Studio encrypt their files, all with the same password, which 
 LeoCAD only reads the traditional encryption of ZIP files, which all of them have.
 
 Some models get another name, and the message lists them: LeoCAD doesn't tell upper and lower case apart, and finds models by the characters of Western European languages only. So the second one of `Sub` and `sub`
-becomes `sub-2.ldr`, and the second one of two names with the same number of Cyrillic letters gets a number, too. All parts still use the right model. Names that are used twice are different: only the first model of that name is
-imported.
+becomes `sub-2.ldr`, and the second one of two names with the same number of Cyrillic letters gets a number, too. All parts still use the right model. A file with two models of exactly the same name isn't
+opened, because nobody can say which one its parts mean. The same goes for a part that isn't in a model. The error names the line in the model of the file.
 
 **Limits.** A file can have up to 256 MB and 10,000 entries. The models and parts in it can have up to 256 MB each and 512 MB together, both as they are in the file and as LeoCAD uses them. They can have 10,000 models in each entry,
 5,000 custom parts, 1,000,000 parts (the ones of a submodel count once), 10,000 different parts that LeoCAD doesn't know, 5,000,000 lines, and 10,000 cameras, lights and groups. A larger file is an error and the open project stays

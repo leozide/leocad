@@ -1392,6 +1392,8 @@ void lcMcpCommandsTests::McpPutModelErrors_data()
 	QTest::newRow("library part") << "3001.dat" << "" << "part in the library";
 	QTest::newRow("several models") << "a.ldr" << "0 FILE a.ldr\n0 A\n0 FILE b.ldr\n" << "Line 3";
 	QTest::newRow("embedded data") << "a.ldr" << "0 !DATA a.png\n" << "embedded data";
+	QTest::newRow("piece after the model") << "a.ldr" << "0 FILE a.ldr\n0 A\n0 NOFILE\n0 Comment\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n" << "Line 5 of the LDraw text: piece reference outside a model.";
+	QTest::newRow("in itself") << "a.ldr" << "1 4 0 0 0 1 0 0 0 1 0 0 0 1 A.ldr\n" << "Model 'a.ldr' can't contain itself";
 	QTest::newRow("line type") << "a.ldr" << "0 A\nbrick\n" << "Line 2";
 	QTest::newRow("missing part name") << "a.ldr" << "1 4 0 0 0 1 0 0 0 1 0 0 0 1\n" << "Line 1";
 	QTest::newRow("color name") << "a.ldr" << "1 red 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n" << "'red' is not a color code";

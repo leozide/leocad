@@ -176,7 +176,13 @@ follows its pieces if they get another step, see [building-steps.md](building-st
   exists and `replace` isn't set. The models can be in any order, and can use models that are in the project but not in
   the file. Embedded data (`0 !DATA`) and lines with pictures that aren't in the project are left out,
   a warning names the pictures. The parts are imported without their print, use `open_project` to keep it.
-  Lines before the first `0 FILE` don't belong to a model and aren't imported either, a warning says how many there are.
+  Lines before the first `0 FILE` that aren't pieces don't belong to a model and aren't imported either, a warning says how many there are.
+- `open_project`, `import_models` and `put_model` refuse a file with an error that names the line and the reason, and leave the project as it is, if
+  - two models have the same name. Upper and lower case are the same.
+  - a model contains itself, also through other ones.
+  - the line of a piece doesn't have a color, 12 numbers and a name, or one of them isn't a finite number. Colors are decimal, or direct colors such as `0x2FF8000`; `#FF8000` isn't valid.
+  - a piece isn't in a model: after `0 NOFILE`, or before the first `0 FILE` of a file that has one (`open_project` reads the lines there as a model without a name if they come first).
+- After `open_project` the main model of the file is the active one, and the text of the result says so. Files that you open yourself still show the models that you had open in them.
 - A model with drawn geometry (lines of type 2 to 5, or primitives such as `stud.dat`) is a part that is
   stored in the project. It counts as one part in summaries, and has `inline_part` in `list_models`.
 - `get_snapshot` leaves out the lines on the edges of the parts if it fits all pieces in the image and the image has less than 25

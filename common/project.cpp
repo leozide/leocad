@@ -393,6 +393,10 @@ QString Project::GetNewModelName(QWidget* ParentWidget, const QString& DialogTit
 
 lcResult<QString> Project::ValidateModelName(QString Name, const QString& CurrentName, const QStringList& ExistingModels) const
 {
+	// Files don't have the spaces around a name, so it could be the same as another one after loading them.
+	if (Name != CurrentName)
+		Name = Name.trimmed();
+
 	if (Name.isEmpty())
 		return lcUnexpected(tr("The submodel name cannot be empty."));
 
@@ -1976,12 +1980,14 @@ lcResult<void> Project::LoadLDrawDocument(const QByteArray& FileData, const Proj
 	{
 		QString FileName;
 		size_t LayoutIndex;
+		int LineNumber;
 	};
 
 	std::vector<ModelBlock> ModelBlocks;
 	BlockType Type = BlockType::ImplicitModel;
 	qint64 BlockBegin = 0;
 	QString ModelName;
+	int ModelLineNumber = 1;
 	bool HasImplicitContent = false;
 	bool HasImplicitGeometry = false;
 	int LineNumber = 0;
@@ -2026,14 +2032,14 @@ lcResult<void> Project::LoadLDrawDocument(const QByteArray& FileData, const Proj
 
 		if (Type == BlockType::Model)
 		{
-			ModelBlocks.push_back({ ModelName, mDocumentBlocks.size() });
+			ModelBlocks.push_back({ ModelName, mDocumentBlocks.size(), ModelLineNumber });
 			Block.ExplicitModel = true;
 			Block.OriginalName = ModelName;
 		}
 		else if (Type == BlockType::ImplicitModel && KeepImplicit && HasImplicitContent)
 		{
 			const QString Name = QFileInfo(mFileName).fileName();
-			ModelBlocks.push_back({ Name, mDocumentBlocks.size() });
+			ModelBlocks.push_back({ Name, mDocumentBlocks.size(), ModelLineNumber });
 			Block.OriginalName = Name;
 		}
 		else if (Type == BlockType::Data)
@@ -2087,6 +2093,7 @@ lcResult<void> Project::LoadLDrawDocument(const QByteArray& FileData, const Proj
 			Type = BlockType::Model;
 			BlockBegin = Pos;
 			ModelName = LineStream.readAll().trimmed();
+			ModelLineNumber = LineNumber;
 		}
 		else if (LineType == QLatin1String("0") && Meta == QLatin1String("!DATA"))
 		{
@@ -2147,7 +2154,7 @@ lcResult<void> Project::LoadLDrawDocument(const QByteArray& FileData, const Proj
 	// Before !DATA, a header without geometry is a preamble only if a FILE follows.
 	if (ModelBlocks.empty() && (mEmbeddedData.empty() || HasImplicitContent))
 	{
-		ModelBlocks.push_back({ QFileInfo(mFileName).fileName(), 0 });
+		ModelBlocks.push_back({ QFileInfo(mFileName).fileName(), 0, ModelLineNumber });
 		mDocumentBlocks.front().HeaderBeforeData = !mEmbeddedData.empty();
 	}
 
@@ -2157,7 +2164,7 @@ lcResult<void> Project::LoadLDrawDocument(const QByteArray& FileData, const Proj
 		const std::string Name = lcPiecesLibrary::NormalizePieceDataName(Block.FileName.toLatin1().constData());
 
 		if (FindPieceData(Name))
-			return lcUnexpected(tr("Duplicate model '%1'. Model names are case-insensitive.").arg(Block.FileName));
+			return lcUnexpected(tr("Line %1: Duplicate model '%2'. Model names are case-insensitive.").arg(QString::number(Block.LineNumber), Block.FileName));
 
 		if (ReuseExistingModels && ReferenceProject && !Models.empty())
 		{

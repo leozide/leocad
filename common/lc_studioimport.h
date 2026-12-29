@@ -25,7 +25,7 @@ struct lcStudioImportReport
 	QStringList LostEntries;          // The skipped ones that aren't only a copy of the model, such as instructions.
 	int SkippedTextures = 0;          // Pictures on parts in the format of Studio.
 	int SkippedTextureLines = 0;      // LDraw textures, which are in other files.
-	QStringList SkippedBlocks;        // Embedded data and models with a name that was already used.
+	QStringList SkippedBlocks;        // Embedded data and models without a name.
 	QStringList CustomParts;          // Parts from the file that are now in the project.
 	QStringList ReplacedCustomParts;  // The parts library has its own version of these, which is used instead.
 	QStringList MatchedParts;         // Parts of the library with the same BrickLink number, with both names.

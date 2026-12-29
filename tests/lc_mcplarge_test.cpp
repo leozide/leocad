@@ -149,9 +149,8 @@ void lcMcpLargeTests::McpImportModels()
 		"0 ignored\r\n"
 		"0 FILE house.ldr\r\n0 House\r\n"
 		"1 16 0 0 0 1 0 0 0 1 0 0 0 1 Wall 1.ldr\r\n1 16 0 0 20 1 0 0 0 1 0 0 0 1 wall 1.ldr\r\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 drawn.dat\r\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 nothing.dat\r\n"
-		"0 NOFILE\r\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 not a part\r\n"
+		"0 NOFILE\r\n0 not in a model\r\n"
 		"0 FILE Wall 1.ldr\r\n0 Wall\r\n0 !OTHER text\r\n1 0x2FF8000 0 -24 0 1 0 0 0 1 0 0 0 1 3001.dat\r\n0 STEP\r\n1 4 0 -48 0 1 0 0 0 1 0 0 0 1 3001.dat\r\n"
-		"0 FILE WALL 1.LDR\r\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\r\n"
 		"0 !DATA picture.png\r\n0 !: AAAA\r\n"
 		"0 FILE drawn.dat\r\n" + QByteArray(gMcpInlinePart);
 	QVERIFY(lcMcpWriteFile(Test.FilePath("house.mpd"), File));
@@ -166,10 +165,9 @@ void lcMcpLargeTests::McpImportModels()
 	QCOMPARE(Data["pieces"].toInt(), 6);
 	QCOMPARE(Data["missing_parts"].toArray(), QJsonArray{ "nothing.dat" });
 	QCOMPARE(Data["unknown_models"].toArray(), QJsonArray());
-	QCOMPARE(Data["warnings"].toArray().size(), 4);
+	QCOMPARE(Data["warnings"].toArray().size(), 3);
 	QVERIFY(Result.Text.contains("1 lines before the first model were not imported."));
 	QVERIFY(Result.Text.contains("picture.png"));
-	QVERIFY(Result.Text.contains("only the first model with each of these names was imported: WALL 1.LDR"));
 
 	QCOMPARE(lcGetActiveProject(), CurrentProject);
 	QCOMPARE(CurrentProject->GetModels().size(), size_t(4));
@@ -182,6 +180,13 @@ void lcMcpLargeTests::McpImportModels()
 	QCOMPARE(Test.Call("get_model", { { "summary", true } }).Data.toObject()["total_parts"].toInt(), 7);
 	QVERIFY(Test.GetLDraw({ { "model", "wall 1.ldr" } }).contains("0 !OTHER text\n1 0x2FF8000 0 -24 0 "));
 
+	// A model without a name can be in front of the other ones.
+	QVERIFY(lcMcpWriteFile(Test.FilePath("Unnamed.mpd"), "0 Title\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3024.dat\n0 NOFILE\n0 FILE named.ldr\n"));
+	const lcMcpToolResult Unnamed = Test.Call("import_models", { { "path", Test.FilePath("Unnamed.mpd") } });
+	MCP_VERIFY(Unnamed);
+	QCOMPARE(Unnamed.Data.toObject()["added"].toArray(), (QJsonArray{ "Unnamed.mpd", "named.ldr" }));
+	QCOMPARE(Unnamed.Data.toObject()["pieces"].toInt(), 1);
+
 	// A file without names is one model.
 	QVERIFY(lcMcpWriteFile(Test.FilePath("Plain.ldr"), "0 Title\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3024.dat\n"));
 	MCP_VERIFY(Test.Call("import_models", { { "path", Test.FilePath("Plain.ldr") } }));
@@ -191,7 +196,7 @@ void lcMcpLargeTests::McpImportModels()
 	const QString Saved = Test.GetLDraw();
 	MCP_VERIFY(Test.Call("open_project", { { "path", Test.FilePath("saved.mpd") } }));
 	QCOMPARE(Test.GetLDraw(), Saved);
-	QCOMPARE(lcGetActiveProject()->GetModels().size(), size_t(5));
+	QCOMPARE(lcGetActiveProject()->GetModels().size(), size_t(7));
 }
 
 void lcMcpLargeTests::McpImportReplace()
@@ -240,6 +245,13 @@ void lcMcpLargeTests::McpImportErrors_data()
 	QTest::newRow("no name") << QByteArray(Good + "0 FILE\n") << "Invalid model name ''";
 	QTest::newRow("other file") << QByteArray(Good + "0 FILE bad.ldr\n1 4" + Matrix + "/etc/other.ldr\n") << "Model 'bad.ldr': Line 1 of the LDraw text: '/etc/other.ldr' is not the name of a part";
 	QTest::newRow("broken line") << QByteArray(Good + "0 FILE bad.ldr\n0 Title\n1 4 0 0 3001.dat\n") << "Model 'bad.ldr': Line 2 of the LDraw text";
+	QTest::newRow("same name") << QByteArray(Good + "0 FILE GOOD.ldr\n1 4" + Matrix + "3001.dat\n") << "Line 3: Duplicate model 'GOOD.ldr'. Model names are case-insensitive.";
+	QTest::newRow("piece after the model") << QByteArray(Good + "0 NOFILE\n\n1 4" + Matrix + "3001.dat\n") << "Line 5: piece reference outside a model.";
+	QTest::newRow("piece after a picture") << QByteArray(Good + "0 !DATA a.png\n0 !: AAAA\n1 4" + Matrix + "3001.dat\n") << "Line 5: piece reference outside a model.";
+	QTest::newRow("piece before the first model") << QByteArray("0 Title\n1 4" + Matrix + "3001.dat\n" + Good) << "Line 3: geometry before the first FILE statement.";
+	QTest::newRow("triangle before the first model") << QByteArray("3 16 0 0 0 1 0 0 0 0 1\n" + Good) << "Line 2: geometry before the first FILE statement.";
+	QTest::newRow("number") << QByteArray(Good + "0 FILE bad.ldr\n1 4 nan 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n") << "Model 'bad.ldr': Line 1 of the LDraw text: 'nan' is not a number.";
+	QTest::newRow("color") << QByteArray(Good + "0 FILE bad.ldr\n1 #FF00FF" + Matrix + "3001.dat\n") << "Model 'bad.ldr': Line 1 of the LDraw text: '#FF00FF' is not a color code";
 	QTest::newRow("in itself") << QByteArray(Good + "0 FILE bad.ldr\n1 4" + Matrix + "BAD.ldr\n") << "can't contain itself";
 	QTest::newRow("circle") << QByteArray(Good + "0 FILE one.ldr\n1 4" + Matrix + "two.ldr\n0 FILE two.ldr\n1 4" + Matrix + "one.ldr\n") << "can't contain itself";
 	QTest::newRow("circle with the project") << QByteArray(Good + "0 FILE used.ldr\n1 4" + Matrix + "main.ldr\n") << "can't contain itself";
@@ -613,6 +625,80 @@ void lcMcpLargeTests::McpRepeatedModelsCancel()
 	QVERIFY(!Result);
 	QVERIFY2(Result.error().contains("canceled"), qPrintable(Result.error()));
 	QCOMPARE(gApplication->GetProject(), Loaded);
+}
+
+void lcMcpLargeTests::McpOpenErrors_data()
+{
+	QTest::addColumn<QByteArray>("Contents");
+	QTest::addColumn<QString>("Error");
+
+	const QByteArray Matrix = " 0 0 0 1 0 0 0 1 0 0 0 1 ", Brick = "1 4" + Matrix + "3001.dat\n", Model = "0 FILE a.ldr\n" + Brick;
+	const QString Numbers = "line 3: invalid piece reference, the color, position and matrix must be 13 numbers.";
+
+	QTest::newRow("same name") << QByteArray(Model + "0 FILE A.LDR\n" + Brick) << "Line 3: Duplicate model 'A.LDR'. Model names are case-insensitive.";
+	QTest::newRow("after the model") << QByteArray(Model + "0 NOFILE\n" + Brick) << "Line 4: piece reference outside a model.";
+	QTest::newRow("before the first model") << QByteArray(Brick + Model) << "Line 2: geometry before the first FILE statement.";
+	QTest::newRow("in itself") << QByteArray(Model + "1 4" + Matrix + "a.ldr\n") << "Model 'a.ldr', line 3: reference to 'a.ldr' would create a circular reference.";
+	QTest::newRow("color") << QByteArray(Model + "1 #FF00FF" + Matrix + "3001.dat\n") << "Model 'a.ldr', " + Numbers;
+	QTest::newRow("hexadecimal color") << QByteArray(Model + "1 0x2ZZ" + Matrix + "3001.dat\n") << Numbers;
+	QTest::newRow("color with an exponent") << QByteArray(Model + "1 1e3" + Matrix + "3001.dat\n") << Numbers;
+	QTest::newRow("not a number") << QByteArray(Model + "1 4 nan 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n") << Numbers;
+	QTest::newRow("short") << QByteArray(Model + "1 4 0 0 0 1 0\n") << Numbers;
+	QTest::newRow("no name") << QByteArray(Model + "1 4" + Matrix + '\n') << "Model 'a.ldr', line 3: invalid piece reference, the name of the part is missing.";
+}
+
+// A client has to know which line of the file to change.
+void lcMcpLargeTests::McpOpenErrors()
+{
+	QFETCH(QByteArray, Contents);
+	QFETCH(QString, Error);
+
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load("0 FILE main.ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n"));
+	QVERIFY(lcMcpWriteFile(Test.FilePath("bad.mpd"), Contents));
+
+	const Project* const Current = lcGetActiveProject();
+	MCP_ERROR(Test.Call("open_project", { { "path", Test.FilePath("bad.mpd") } }), Error);
+	QCOMPARE(lcGetActiveProject(), Current);
+	QCOMPARE(Test.GetPieces().size(), 1);
+}
+
+// Everything that can be entered can also be saved and opened again.
+void lcMcpLargeTests::SavedNames()
+{
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load("0 FILE main.ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n0 FILE sub.ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n"));
+
+	Project* const Current = lcGetActiveProject();
+	const QString FileName = Test.FilePath("saved.mpd");
+
+	for (const char* Description : { "FILE sub.ldr", "NOFILE", "!DATA a.png", "  FILE  x", "FILES", "FILE" })
+	{
+		Current->GetModel("sub.ldr")->SetDescription(Description);
+		QVERIFY(Current->Save(FileName));
+
+		Project Saved;
+		const lcResult<void> Result = Saved.Load(FileName);
+		QVERIFY2(Result, Result ? "" : qPrintable(Result.error()));
+		QCOMPARE(Saved.GetModels().size(), size_t(2));
+		QCOMPARE(Saved.GetModels()[1]->GetPieces().size(), size_t(1));
+		QVERIFY2(Saved.GetModels()[1]->GetProperties().mDescription.contains(QString(Description).trimmed()), qPrintable(Saved.GetModels()[1]->GetProperties().mDescription));
+	}
+
+	// The spaces around a name are not in the file.
+	QVERIFY(!Current->AddModel(" sub.ldr", nullptr));
+	QVERIFY(!Current->AddModel("sub.ldr ", nullptr));
+	QVERIFY(!Current->AddModel("  ", nullptr));
+
+	const lcResult<lcModel*> Added = Current->AddModel(" other ", nullptr);
+	QVERIFY(Added);
+	QCOMPARE(Added.value()->GetFileName(), QString("other.ldr"));
+	QVERIFY(!Current->RenameModel(*Added.value(), " main.ldr "));
+	QVERIFY(Current->Save(FileName));
+
+	Project Saved;
+	QVERIFY(Saved.Load(FileName));
+	QCOMPARE(Saved.GetModels().size(), size_t(3));
 }
 
 // Removes the colors that a test added.

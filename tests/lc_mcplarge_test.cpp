@@ -697,6 +697,29 @@ void lcMcpLargeTests::McpManyColors()
 	QCOMPARE(Pieces.size(), size_t(ColorCount));
 	QCOMPARE(Pieces[1]->GetColorCode(), quint32(LC_COLOR_LDRAW_DIRECT | 397));
 }
+
+// The geometry of all parts is requested at once, also of the ones that no piece uses.
+void lcMcpLargeTests::McpManyDrawnParts()
+{
+	constexpr int PartCount = 40000;
+	QByteArray LDraw = "0 FILE main.ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 part7.dat\n";
+
+	for (int Index = 0; Index < PartCount; Index++)
+		LDraw += "0 FILE part" + QByteArray::number(Index) + ".dat\n4 16 -10 0 -10 10 0 -10 10 0 10 -10 0 " + QByteArray::number(10 + Index % 50) + '\n';
+
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load("0 FILE main.ldr\n"));
+	QVERIFY(lcMcpWriteFile(Test.FilePath("parts.mpd"), LDraw));
+
+	QElapsedTimer Timer;
+
+	Timer.start();
+	MCP_VERIFY(Test.Call("open_project", { { "path", Test.FilePath("parts.mpd") } }));
+	QTRY_VERIFY_WITH_TIMEOUT(lcGetActiveProject()->GetModels().back()->GetPieceData()->GetAssetState() == lcAssetState::Loaded, 60000);
+	QVERIFY2(Timer.elapsed() < 10000, qPrintable(QString::number(Timer.elapsed())));
+	QCOMPARE(lcGetActiveProject()->GetModels().size(), size_t(PartCount + 1));
+}
+
 static const char* const gLevelsMessage = "there would be more than 250 levels of submodels";
 
 // Two chains with 250 and 100 levels, and a model that can be anywhere in them.

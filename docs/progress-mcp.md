@@ -18,13 +18,14 @@ under a virtual display. Windows, macOS and Qt 5.9 have never been built.
 | Phase 3, package C: instruction maker | stage 1 (steps) done and reviewed; stage 2 (pages, window, PDF and pictures, MCP tools) done, reviewed, fixed; stage 3 (callouts, movable items) done, reviewed, fixed |
 | MCP while dialogs are open | tools that only read work at any time; changing tools work in six kinds of dialogs and name the window that is in the way otherwise; the instructions window can stay open and follows the changes (stages 1 to 3 of the design); large checks, suggested steps and exports of the instructions run while LeoCAD can be used (stage 4). All stages done, reviewed, fixed |
 | Phase 3, package D: render and part designer | the old render dialogs and the scene for POV-Ray are repaired, reviewed, fixed; decorating parts: done, reviewed, fixed; a renderer in LeoCAD waits for a decision. Upstream added eyesight-ng as a third program for rendering |
-| Upstream | everything up to 72b5bc56 of 2026-12-29 is merged (steps 19, 20 and 23); a pull request has open points, see step 19 |
+| Upstream | everything up to 51d79654 of 2026-12-29 is merged (steps 19, 20, 23 and 26). Upstream has an MCP server of its own now, see [below](#upstreams-mcp-server-and-ours); a pull request has open points, see step 19 |
 
-Last full test run (fixes of review 16, step 25): unit 294 passed; integration 1811 offscreen (197 skipped) and 2006 native (2 skipped); process test 26 of 26; tool scripts 25 of 25; window tests 8 of 8; Qt 5 and Qt 6 alike. The native run had the full
+Last full test run (fourth merge of upstream, step 26): unit 294 passed; integration 1814 offscreen (197 skipped) and 2009 native (2 skipped); process test 27 of 27; tool scripts 25 of 25; window tests 8 of 8; Qt 5 and Qt 6 alike. The native run had the full
 parts library and the sample files; the 2 need the PDF programs and folders for POV-Ray scenes.
 
 ### Waiting for the user
 
+- Decide what becomes of the two MCP servers before a pull request, see [Upstream's MCP server and ours](#upstreams-mcp-server-and-ours).
 - Choose which of the features under "Left out on purpose" are to be built.
 - Decide about a renderer in LeoCAD and a `render` tool for MCP, the rest of package D.
 - Open a project with a decorated part in LDView, LPub3D and Studio. By its documentation LDView shows the picture, for the other two nothing is known. None of them is installed here.
@@ -74,6 +75,7 @@ Render and parts (later list of package D):
 - The connection library has no data for the undersides of wings 43722 and 43723 (a subpart was renamed in
   the parts library); to be reported upstream.
 - Translations are not updated for the new texts.
+- Python scripts and upstream's MCP server can add more submodels than LeoCAD opens again, see step 26.
 - Reading a large file still blocks the window. Clients get answers to `ping` and `get_project` until all models are read, but not while the project is replaced after that: 8 s for 500,000 parts in one model.
 - `suggest_steps` reads the model in one go, 2 s for 200,000 parts, and applying the steps takes 3 to 4 s. Nothing is answered during that time.
 - Calls in a JSON-RPC batch still run one after the other and block everything until all are done.
@@ -88,6 +90,69 @@ Render and parts (later list of package D):
 - A model whose submodels have hundreds of thousands of pieces close together doesn't show all of them. The limit was only measured with software OpenGL.
 - The instruction text of `get_snapshot` in large projects: far sections are simplified; `detail: "exact"`
   gives the complete picture.
+
+## Upstream's MCP server and ours
+
+Since 51d79654 upstream has an MCP server of its own, which it calls an experimental trial. Both are in this fork, and the user will decide later what becomes of them. This section compares them and doesn't recommend one.
+
+**Everything about upstream's server is by reading, it was not built here**, because pybind11 is missing: `common/python/mcp.py`, `qt/lc_mcp.cpp`, `docs/python-mcp.md` and `tests/python_mcp.py`. Where it says *tried*, a test program without Python made the same
+calls into LeoCAD as the bindings, without a window. What is said about ours is from [mcp.md](mcp.md) and the tests.
+
+| | Upstream's | Ours |
+|---|---|---|
+| Start | `leocad --mcp`, alone: not with a project, a script or an export | `--mcp-http`, `--mcp-stdio` or the preference, also with a project |
+| Build | only with `CONFIG+=python`: Python 3.13 and pybind11, which are off by default | every build, no new dependency |
+| Code | about 630 lines of Python and 155 of C++, on top of the bindings | 27 C++ files in `common` |
+| Document | one in the background, no window. The user sees nothing until the file is saved | the project that is open in the window. The user sees each change, can go on by hand, and shares undo with the client |
+| Display | needs OpenGL, so maybe a virtual display | the same, and opens a window. Forwarding to another LeoCAD needs no display |
+| Transport | standard input and output | standard input and output, and HTTP on 127.0.0.1. Several clients can use one window |
+| Protocol | always answers 2025-11-25, no matter what the client asked for | 2025-06-18, 2025-03-26 or 2024-11-05, the one that the client asked for if possible |
+| Tools | 35, made from the signatures and texts of the Python bindings when it starts, so they are never different from the reference | 35, written by hand, with instructions for the client, hints which ones change something, and structured results |
+| Objects | references such as `Piece:3f...`, valid until the object is gone | ids of pieces, names of models |
+| Results | JSON as text, one picture | text and structured JSON, pictures |
+| Several changes | up to 1,000 pieces in `add_pieces`, or the same properties for 1,000 objects. All or nothing | up to 100 different operations in `edit_model`, each for up to 10,000 pieces, whole models as LDraw text or from a file. All or nothing |
+| Undo | recorded, but there is no tool for it | `undo` and `redo` |
+| Axes | those of LeoCAD: **z up**, rotations as x, y, z in degrees or matrices, translation in the last row | those of LDraw files: **y down**, a brick on the ground has y = -24, rotations as matrices |
+| Colors | LDraw codes of the palette | LDraw codes, names, and RGB values |
+| Long calls | one after the other, no answer to `ping` meanwhile, can't be canceled | large checks, exports and suggested steps run while other tools are answered, and can be canceled |
+
+**Only upstream's has**: reading and writing each property of pieces, cameras, lights and models, for one object, a list or a page of a collection; adding, changing and removing cameras and lights; framing a camera, and pictures through it; a picture of a
+single part, turned and in a color; the step that hides a piece; selecting cameras and lights; renaming, duplicating and removing models; filters for printed parts, stickers and aliases in the search.
+**Only its bindings have**, not its tools: which connectors fit together and where (`Connection.get_matings`). `get_part` returns the connectors.
+
+**Only ours has**: building instructions (steps, pages, callouts, PDF and pictures), `suggest_steps`, inserting and removing steps; `check_model` for overlapping and loose parts; `attach` and `list_connectors`; mirroring, groups; decorating parts; BrickLink Studio files, Wanted Lists
+and `find_sets`; export to other formats; LDraw text in and out; `import_models`, summaries and simplified pictures for models with millions of parts; the view of the user, questions and dialogs, copies of unsaved work.
+
+### Limits and safety
+
+| | Upstream's | Ours |
+|---|---|---|
+| Size of a request | 1 MiB | 4 MiB |
+| Pictures | up to 2048x2048 | up to 2048x2048 |
+| Lists | 200 parts, 1,000 objects | have limits for each tool |
+| Submodels | no limit in the bindings, see below | 250 levels, 500,000 submodels |
+| Who can connect | only the program that started it, so it needs no token | with HTTP every program of the computer if there is no token, `--mcp-stdio` always has one |
+| Files that a client can name | a single `.ldr` or `.mpd` name in the folder where LeoCAD was started | each path that the user can use, of the types that a tool accepts |
+
+**The workspace of upstream's server is a check of names, not a sandbox.** It's the folder where LeoCAD was started. No option sets it, and nothing checks that it's meant for this, so a client that is configured without a folder can give it the home folder.
+`File_open`, `File_save` and `File_save_as` refuse folders, absolute paths, links and other extensions. `File_save_as` never replaces a file. These are the only arguments with a path, `path` was taken out of the tools for pictures, which use a temporary folder in the workspace. What is still possible:
+
+- **Overwrite each `.ldr` and `.mpd` file in this folder**: `File_open`, then a change, then `File_save`. There is no question and no copy. It can also make any number of new files.
+- **Read models outside of it.** LeoCAD loads the files that a model refers to, also with `../`. The documentation says so, and that only trusted models should be opened. But a client can make such a model itself: it adds a model with the name `../other/car.ldr`, which LeoCAD accepts, places it, removes it, saves the file and opens it again.
+  *Tried*: LeoCAD then loads that file. No tool returns its text, but the client can see its shape in pictures and get its size. It has to know the name, and only `.ldr`, `.mpd` and `.dat` files can be read this way.
+  Our tools refuse names with folders for this reason.
+- **Keep it busy or use up the memory**: 40 models that each use the one before twice are 2^40 parts. *Tried*: the list of parts takes 0.1 s for 2^22 and twice as long for each level more. Nothing can stop it but ending the process.
+- *Not possible, as far as the code shows*: running code (a request is only read as JSON, tools and properties come from a fixed list, and Python doesn't look for modules in the workspace), files with other extensions, writing outside of the folder, and the network.
+
+With ours a client can read and write files anywhere, within the types of the tools, which upstream's doesn't allow. It's meant for clients that the user trusts, see [mcp.md](mcp.md#security).
+
+### What a merge of the two could look like
+
+1. **Leave both as they are.** Costs little now. There are two names, two sets of tools with different axes for the same things, and two places for each new feature and each fix. In a pull request the maintainer gets a second server next to his own.
+2. **One server, with the tools of both.** Our transports, sessions, cancellation and window stay, and upstream's generated tools are added in builds with Python: `lcMcpToolProvider` is our interface for tools. Clients then see up to 70 tools, with two kinds of axes and two ways to name a piece, unless one side is changed.
+   References have to survive changes by the user, one rule for files is needed, and Python would run in the window while a user works. A medium amount of work, and it can only be tested with a Python build.
+3. **Upstream's server as the only one.** What only ours has becomes Python bindings, one small pull request after the other, and the tools are generated from them. Most of that code doesn't depend on MCP: checking, mirroring, connections, instructions, Studio files, large models. This fits the design of the maintainer best.
+   The most work: bindings, texts and tests for each feature. The live window, HTTP, several clients and canceling have to be added to his server or are lost, and so is MCP in builds without Python.
 
 ## Steps
 
@@ -826,3 +891,39 @@ Each commit had the whole test run before it was pushed. Tests on 13507bfc, Qt 5
 `QuestionHandlerRunsEvents` failed once in the native run of 7d9c59d3 with Qt 6, because a click right after a question opened had no effect. It has nothing to do with these changes, and passed 8 times alone and in a second full run.
 
 **Not tried**: a graphics card, Windows and macOS, as in step 24. The constants were only measured with software OpenGL.
+
+### 26. Fourth merge of upstream master; `--mcp` renamed to `--mcp-http` — 2026-12-29
+
+4 more commits, 72b5bc56..51d79654, as a merge commit (cba678a1). New from upstream, only in builds with Python: which connectors fit together, pictures of single parts, filters for the search, adding many pieces at once, lists of parts, sizes of models, viewpoints and framing for
+cameras, and **an MCP server of its own** without a window, started with `--mcp`. It's compared with ours [above](#upstreams-mcp-server-and-ours).
+
+**Decided by the user**: upstream keeps `--mcp`, ours is renamed. Both servers stay for now.
+
+**What is different for users**
+
+- `leocad --mcp` is **`leocad --mcp-http`** now (f9e75814, before the merge). `--mcp-stdio`, `--mcp-port`, the preference and `.mcp.json` are the same. There is no alias.
+- `--mcp` in our builds, without Python, ends with status 1, before there is a window or a port (46030341): "Unknown option: '--mcp'. --mcp needs a Python-enabled build of LeoCAD. For the MCP server in the window use --mcp-http or --mcp-stdio."
+- With Python, `--mcp` starts upstream's server. Together with `--mcp-http` or `--mcp-stdio` it's refused. The preference *Enable MCP server* doesn't start anything then, nor is there a question about copies of unsaved work, because that code comes after upstream's server has taken over.
+
+**Renamed**: the option, and `lcCommandLineOptions::mMcp`, which is `mMcpHttp`. Nothing else has the same name: upstream has `qt/lc_mcp.h` and `.cpp`, `lcMcpReader`, `lcPrepareMcpOutput()`, `lcRunMcp()`, `lcStartupMode::Mcp`, `docs/python-mcp.md` and `tests/python_mcp.py`, no settings.
+
+**Conflicts**: one, in `lcApplication::Initialize()`. The message box about the renderer needs a window (upstream) and not `--mcp-stdio` (ours).
+
+**Checked**
+
+- The files that depend on `CONFIG+=python` but not on pybind11 compile with the option, with `qt/lc_mcp.cpp`, and so does a file with the calls of the new bindings, with Qt 5 and Qt 6 and without a warning. Nothing had to be changed.
+- These calls also ran without a window, with both versions: adding pieces in one edit, taking it back, properties, cameras, selection, pictures of a model and a part, lists of parts, models, saving over the file that upstream reserves first, and opening. Our changes to the list of
+  pieces, step images and notifications don't need the window there.
+- The command line was compiled with the option too, and 12 combinations of options were tried with it. The refused ones are refused.
+- **Nothing of ours gets to the interpreter**: no file that is opened, no project and no argument of our tools. `--mcp` can only be given on the command line, and what upstream's clients send is data for a fixed function.
+
+**Different from upstream's documentation because of our changes**
+
+- `Model.bounds` and `Camera.frame` use approximate sizes of submodels if a model has 50,000 parts or more, so they can be a bit too large.
+- `save_image` fails with a message if a picture has too many pieces for one with all details.
+- Our limits for submodels (250 levels, 500,000 with all copies) aren't checked when a script or upstream's server adds pieces. It can save a file that LeoCAD refuses to open again. *Tried* with 2^22 copies. This was already so for scripts since step 20. Not changed.
+
+New tests: `--mcp` without Python and together with the options of ours (`CommandLineMcp`, `test_headless_option`), also that the process ends with an error, writes nothing to standard output and starts no server.
+Tests on 46030341, Qt 5 and Qt 6 alike: unit 294; integration 1814 offscreen (197 skipped) and 2009 native (2 skipped); process test 27 of 27; tool scripts 25 of 25; window tests 8 of 8. The rename alone, on f9e75814: 294, 1812, 2007, 26, 25 and 8.
+
+**Not tried**: a build with Python, upstream's server itself and its tests (`tests/python_mcp.py`, `tests/python_bindings.py`), Windows and macOS.

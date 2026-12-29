@@ -142,7 +142,7 @@ the library renamed this file to `s/43722as01.dat` and added `s/43722bs01.dat`.
 All four stages were tried in the running program by a reviewer ("review 13"). Its findings are fixed, a crash after *Save As...* in the question about a changed file among them, see step 22 of [progress-mcp.md](progress-mcp.md).
 A rule for new questions that don't block: use `lcMainWindow::ShowQuestion()`, and don't open a dialog from a signal of a window that is being closed.
 
-**Upstream master is merged**, 26.12 and what followed until 72b5bc56 (user: "bring those commits in as well, so that we are ready to create a PR"), see steps 19, 20 and 23 of [progress-mcp.md](progress-mcp.md). What is new for the decisions above: LeoCAD can also start
+**Upstream master is merged**, 26.12 and what followed until 51d79654 (user: "bring those commits in as well, so that we are ready to create a PR"), see steps 19, 20, 23 and 26 of [progress-mcp.md](progress-mcp.md). What is new for the decisions above: LeoCAD can also start
 eyesight-ng, another renderer for LDraw files, which makes a renderer of our own less useful, and can be built with Python for the user. **No tool runs Python**, that stays so. Before a pull request, the additions to the file format have to be approved by upstream, and the fork's own notes have to go. Nobody has contacted upstream.
 
 **Review 14 is done**, the first one after both merges of upstream. It found nothing that the merges broke, and its findings are fixed, see *Review 14 and its fixes* in [progress-mcp.md](progress-mcp.md): limits for submodels, the same refusals in
@@ -153,6 +153,9 @@ a command, the same rules for broken lines, and connections to a server without 
 
 **Review 16 is done**, of the limit for what a picture costs, and its findings are fixed, see *Review 16 and its fixes* in [progress-mcp.md](progress-mcp.md): only copies that can't be told apart are left out, the window and `get_snapshot` say how many pieces are missing, the limit is also for the model that is edited,
 clicks are fast in such models, and exports say why there is no image.
+
+**Upstream has an MCP server of its own** since 51d79654, without a window and only in builds with Python. Decided by the user: it keeps the option `--mcp`, and both servers stay for now. What becomes of them has to be decided before a pull request,
+the comparison is in *Upstream's MCP server and ours* in [progress-mcp.md](progress-mcp.md#upstreams-mcp-server-and-ours).
 
 ### Next steps, in order
 

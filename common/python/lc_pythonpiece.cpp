@@ -93,7 +93,7 @@ static quint32 lcPythonPieceGetColor(const lcPythonPiece& Self)
 	return Self.Get().GetColorCode();
 }
 
-static int lcPythonReadColorIndex(pybind11::handle Value)
+int lcPythonReadColorIndex(pybind11::handle Value)
 {
 	lcPythonRuntime::CheckApi();
 

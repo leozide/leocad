@@ -1,8 +1,10 @@
 #include "lc_global.h"
 #include "lc_pythontransform.h"
+#include "camera.h"
 #include "lc_application.h"
 #include "lc_library.h"
 #include "lc_piecedata.h"
+#include "piece.h"
 
 struct lcPythonPartSummary
 {
@@ -59,7 +61,9 @@ static size_t lcPythonPageArgument(pybind11::handle Value)
 	}
 }
 
-static pybind11::typing::Tuple<lcPythonPartSummary, pybind11::ellipsis> lcPythonSearchParts(const pybind11::str& Query, pybind11::handle Limit, pybind11::handle Offset)
+static pybind11::typing::Tuple<lcPythonPartSummary, pybind11::ellipsis> lcPythonSearchParts(
+	const pybind11::str& Query, pybind11::handle Limit, pybind11::handle Offset, bool DescriptionOnly,
+	bool ExcludePatterned, bool ExcludeStickers, bool ExcludeAliases)
 {
 	lcPiecesLibrary& Library = lcPythonPartsLibrary();
 	const size_t Count = lcPythonPageArgument(Limit);
@@ -72,40 +76,49 @@ static pybind11::typing::Tuple<lcPythonPartSummary, pybind11::ellipsis> lcPython
 	Text.replace(QLatin1Char('\\'), QLatin1Char('/'));
 	const QStringList Tokens = Text.split(QLatin1Char(' '));
 	const QByteArray Name = Text.toLatin1();
-	const lcPieceData* Exact = Name.size() < LC_PIECE_NAME_LEN ? Library.FindPieceData(Name.constData(), nullptr) : nullptr;
+	const lcPieceData* Exact = !DescriptionOnly && Name.size() < LC_PIECE_NAME_LEN ? Library.FindPieceData(Name.constData(), nullptr) : nullptr;
 	std::vector<lcPythonPartSummary> Matches;
 
-	// GetParts is already ordered by normalized library ID. Promote just the exact match.
-	if (Exact && Exact->IsLibraryPiece() && Count)
+	const auto Match = [&](const lcPieceData* Part)
 	{
-		if (Skip)
-			Skip--;
-		else
-			Matches.emplace_back(*Exact);
-	}
+		if (!Part->IsLibraryPiece() || (ExcludeAliases && Part->IsAlias()))
+			return;
 
-	if (Matches.size() == Count)
-		return lcPythonSnapshotTuple(Matches);
-
-	for (const lcPieceData* Part : Library.GetParts())
-	{
-		if (Part == Exact || !Part->IsLibraryPiece())
-			continue;
-
-		const QString Id = QString::fromLatin1(Part->mFileName);
 		const QString Description = QString::fromLatin1(Part->m_strDescription);
+		const QString Id = DescriptionOnly ? QString() : QString::fromLatin1(Part->mFileName);
 
-		if (!std::all_of(Tokens.begin(), Tokens.end(), [&](const QString& Token)
+		if (Part != Exact && !std::all_of(Tokens.begin(), Tokens.end(), [&](const QString& Token)
 		{
-			return Id.contains(Token, Qt::CaseInsensitive) || Description.contains(Token, Qt::CaseInsensitive);
+			return Description.contains(Token, Qt::CaseInsensitive) || (!DescriptionOnly && Id.contains(Token, Qt::CaseInsensitive));
 		}))
-			continue;
+			return;
+
+		// LeoCAD's decorated flag covers both printed patterns and applied stickers.
+		if (ExcludePatterned || ExcludeStickers)
+		{
+			static const QRegularExpression Sticker(QStringLiteral(R"(\bstickers?\b)"), QRegularExpression::CaseInsensitiveOption);
+			const bool IsSticker = Sticker.match(Description).hasMatch();
+
+			if ((ExcludeStickers && IsSticker) || (ExcludePatterned && Part->IsDecorated() && !IsSticker))
+				return;
+		}
 
 		if (Skip)
 			Skip--;
 		else
-		{
 			Matches.emplace_back(*Part);
+	};
+
+	// Apply the same exclusions to the promoted ID and the remaining library entries.
+	if (Exact && Count)
+		Match(Exact);
+
+	if (Matches.size() < Count)
+	{
+		for (const lcPieceData* Part : Library.GetParts())
+		{
+			if (Part != Exact)
+				Match(Part);
 
 			if (Matches.size() == Count)
 				break;
@@ -115,10 +128,9 @@ static pybind11::typing::Tuple<lcPythonPartSummary, pybind11::ellipsis> lcPython
 	return lcPythonSnapshotTuple(Matches);
 }
 
-static lcPythonPartInfo lcPythonGetPart(pybind11::handle PartId)
+static lcPieceDataRef lcPythonLoadPart(const QString& Id)
 {
 	lcPiecesLibrary& Library = lcPythonPartsLibrary();
-	const QString Id = lcPythonEditText(PartId);
 	const QByteArray Name = Id.toLatin1();
 
 	if (Name.size() >= LC_PIECE_NAME_LEN || QString::fromLatin1(Name) != Id)
@@ -137,7 +149,37 @@ static lcPythonPartInfo lcPythonGetPart(pybind11::handle PartId)
 	if (!lcBoundingBoxIsValid(Bounds.Min, Bounds.Max))
 		throw lcPythonDocumentError("Invalid geometry bounds for " + Id.toStdString());
 
-	return lcPythonPartInfo{ lcPythonPartSummary(*Part.Get()), Bounds, Part->GetConnections() };
+	return Part;
+}
+
+static lcPythonPartInfo lcPythonGetPart(pybind11::handle PartId)
+{
+	const lcPieceDataRef Part = lcPythonLoadPart(lcPythonEditText(PartId));
+	return lcPythonPartInfo{ lcPythonPartSummary(*Part.Get()), Part->GetBoundingBox(), Part->GetConnections() };
+}
+
+static bool lcPythonPartSaveImage(const lcPythonPartInfo& Self, pybind11::handle Path, pybind11::handle Orientation,
+                                  pybind11::handle Color, pybind11::handle Width, pybind11::handle Height, bool Transparent)
+{
+	const QString FileName = lcPythonFilePath(Path);
+	const QSize Size = lcPythonImageSize(Width, Height);
+	const lcMatrix33 Rotation = lcPythonRotation(lcPythonReadVector<lcVector3>(Orientation, 3), lcMatrix44Identity());
+	const int ColorIndex = lcPythonReadColorIndex(Color);
+	const lcPieceDataRef Data = lcPythonLoadPart(QString::fromStdString(Self.Summary.PartId));
+
+	lcModel Preview(QString(), nullptr, true);
+	Preview.SetPreviewPieceData(Data.Get(), ColorIndex);
+	Preview.GetPieces().front()->Initialize(lcMatrix44(Rotation, lcVector3(0, 0, 0)), 1);
+	lcPythonDocumentResult(Preview.EnsureAssetsReady());
+
+	lcCamera Camera(true);
+	Camera.SetViewpoint(lcViewpoint::Home);
+	Camera.ZoomExtents(static_cast<float>(Size.width()) / Size.height(),
+		Preview.GetPiecesBoundingBoxPointsAtStep(1, lcGeometryBoundsMode::AvailableOnly), 1, false, true);
+
+	const lcBackgroundOptions Background{ Transparent ? lcBackgroundMode::Transparent : lcBackgroundMode::Opaque };
+	lcPythonDocumentResult(Preview.SaveStepImages(FileName, false, Size.width(), Size.height(), 1, 1, Background, &Camera));
+	return true;
 }
 
 static const char* lcPythonGender(lcConnectionGender Gender)
@@ -231,11 +273,22 @@ void lcPythonRegisterLibrary(pybind11::module_& Module)
 		.def_property_readonly("part_id", [](const lcPythonPartInfo& Part) { return Part.Summary.PartId; }, "Library filename including its extension.")
 		.def_property_readonly("description", [](const lcPythonPartInfo& Part) { return Part.Summary.Description; }, "Part description from the library index.")
 		.def_readonly("bounds", &lcPythonPartInfo::Bounds, "Bounds of the loaded geometry relative to the part origin.")
-		.def_property_readonly("connections", [](const lcPythonPartInfo& Part) { return lcPythonSnapshotTuple(Part.Connections); }, "Declared connectors in library order, or an empty tuple.");
+		.def_property_readonly("connections", [](const lcPythonPartInfo& Part) { return lcPythonSnapshotTuple(Part.Connections); }, "Declared connectors in library order, or an empty tuple.")
+		.def("save_image", lcPythonPartSaveImage, pybind11::arg("path"), pybind11::kw_only(),
+			pybind11::arg("orientation") = pybind11::make_tuple(0, 0, 0), pybind11::arg("color") = 16,
+			pybind11::arg("width") = pybind11::none(), pybind11::arg("height") = pybind11::none(), pybind11::arg("transparent").noconvert() = true,
+			"Render this library ID in a private home view fitted to the part. Orientation uses XYZ degrees like Piece.rotation. "
+			"Color is an LDraw code. Dimensions default to the image preferences and must be 1 to 32768 pixels. "
+			"Set transparent=False for the configured background. The extension selects the format, with PNG for no extension. "
+			"Return True or raise DocumentError on render or write failure. An ID missing from the current library raises KeyError.");
 
 	Module.def("search_parts", lcPythonSearchParts, pybind11::arg("query"), pybind11::kw_only(), pybind11::arg("limit") = 50, pybind11::arg("offset") = 0,
-		"Search the parts library without loading geometry. All whitespace-separated terms must match the ID or description, ignoring case. "
-		"An empty query browses all parts. Return exact IDs first, then library ID order. Skip offset matches and return up to limit results. Both must be nonnegative.");
+		pybind11::arg("description_only").noconvert() = false, pybind11::arg("exclude_patterned").noconvert() = false,
+		pybind11::arg("exclude_stickers").noconvert() = false, pybind11::arg("exclude_aliases").noconvert() = false,
+		"Search without loading geometry. All whitespace-separated terms must match the ID or description, ignoring case. "
+		"Set description_only=True to ignore IDs. An empty query browses all parts. "
+		"Use exclude_patterned for printed parts, exclude_stickers for descriptions containing the word sticker or stickers, and exclude_aliases for aliases. "
+		"Filters apply before pagination. Return exact IDs first, then library ID order. Skip offset matches and return up to limit results. Both must be nonnegative.");
 	Module.def("get_part", lcPythonGetPart, pybind11::arg("part_id"),
 		"Load one library part by filename, ignoring case and slash direction. Project-local models are excluded. "
 		"Raise KeyError for an unknown ID or DocumentError if geometry cannot be loaded.");

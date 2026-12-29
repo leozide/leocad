@@ -157,6 +157,11 @@ static int lcPythonImageDimension(pybind11::handle Value, LC_PROFILE_KEY Prefere
 	return Dimension;
 }
 
+QSize lcPythonImageSize(pybind11::handle Width, pybind11::handle Height)
+{
+	return QSize(lcPythonImageDimension(Width, LC_PROFILE_IMAGE_WIDTH), lcPythonImageDimension(Height, LC_PROFILE_IMAGE_HEIGHT));
+}
+
 static bool lcPythonModelSaveImage(const lcPythonModel& Self, pybind11::handle Path, pybind11::handle Width, pybind11::handle Height,
                                    pybind11::handle FirstStep, pybind11::handle LastStep, pybind11::handle Transparent,
                                    const std::optional<lcPythonCamera>& Camera)
@@ -167,8 +172,7 @@ static bool lcPythonModelSaveImage(const lcPythonModel& Self, pybind11::handle P
 	auto [Model, Owner] = Self.GetWithOwner();
 	lcPythonCheckFileEdit(Owner);
 
-	const int ImageWidth = lcPythonImageDimension(Width, LC_PROFILE_IMAGE_WIDTH);
-	const int ImageHeight = lcPythonImageDimension(Height, LC_PROFILE_IMAGE_HEIGHT);
+	const QSize Size = lcPythonImageSize(Width, Height);
 
 	lcStep Start = Model.GetCurrentStep();
 	lcStep End = Start;
@@ -199,7 +203,7 @@ static bool lcPythonModelSaveImage(const lcPythonModel& Self, pybind11::handle P
 
 	const lcBackgroundOptions Background{ Transparent.ptr() == Py_True ? lcBackgroundMode::Transparent : lcBackgroundMode::Opaque };
 	const QString Frame = lcCommandLineOptions::GetImageFrameName(FileName, Start != End);
-	lcPythonDocumentResult(Model.SaveStepImages(Frame, Start != End, ImageWidth, ImageHeight, Start, End, Background, RenderCamera));
+	lcPythonDocumentResult(Model.SaveStepImages(Frame, Start != End, Size.width(), Size.height(), Start, End, Background, RenderCamera));
 	return true;
 }
 
@@ -393,6 +397,8 @@ void lcPythonRegisterModel(pybind11::module_& Module)
 			"Rename the model and its references using the Submodels dialog rules. A missing extension defaults to .ldr. Renames cannot be undone and survive edit group rollback.")
 		.def_property("current_step", lcPythonModelGetCurrentStep, lcPythonModelSetCurrentStep,
 			"Navigate without undo or modification. Steps start at 1 and extend to 100000 or the last model step, whichever is greater.")
+		.def_property_readonly("last_step", [](const lcPythonModel& Self) { return Self.Get().GetLastStep(); },
+			"Last construction step, including piece, camera and light keyframes. An empty model has one step.")
 		.def_property("selection", [](const lcPythonModel& Self) { Self.Get(); return lcPythonSelection{ Self }; }, lcPythonModelReplaceSelection,
 			"Mutable set-like view of selected piece, camera and light handles. Iteration follows native selection order. "
 			"Assign an iterable to replace selection. Grouped pieces are selected together. Focus stays on its object if it remains selected.")

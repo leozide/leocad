@@ -50,6 +50,9 @@ def signature(owner, name, text):
     elif name == "save_image":
         text = re.sub(r"(width|height|first_step|last_step): object", r"\1: int | None", text)
         text = text.replace("transparent: object", "transparent: bool")
+        if owner is leocad.PartInfo:
+            text = text.replace("orientation: object", "orientation: tuple[float, float, float]")
+            text = text.replace("color: object", "color: int")
     elif name == "set_add_keys":
         text = text.replace("enabled: object", "enabled: bool")
     elif name == "set_selection":

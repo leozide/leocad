@@ -89,10 +89,12 @@ def check_untitled():
         assert fresh.main_model.name == "Assembly.MPD" and fresh.modified
     original.name = original.name
     original.current_step = 3
-    assert original.current_step == 3 and not untitled.modified
+    assert original.current_step == 3 and original.last_step == 1 and not untitled.modified
+    with check.assertRaises(AttributeError):
+        original.last_step = 4
     original.current_step = 1
 
-    check_worker(get_current_file, lambda: untitled.models, lambda: original.name)
+    check_worker(get_current_file, lambda: untitled.models, lambda: original.name, lambda: original.last_step)
 
 
 def check_part_search():
@@ -105,6 +107,26 @@ def check_part_search():
     exact = search("3001.DAT", limit=1)[0]
     assert exact.part_id == "3001.dat" and "Brick" in exact.description
     assert {key for key in dir(exact) if not key.startswith("_")} == {"part_id", "description"}
+    assert not search("3001.dat", description_only=True)
+    assert any(hit.part_id == "3001.dat" for hit in search("BRICK 2 x 4", description_only=True, limit=500))
+    filters = {"exclude_patterned": "3001p01.dat", "exclude_stickers": "003238a.dat",
+               "exclude_aliases": "10201.dat"}
+    for option, part_id in filters.items():
+        assert search(part_id, limit=1)[0].part_id == part_id
+        assert all(hit.part_id != part_id for hit in search(part_id, **{option: True}))
+        others = {key: True for key in filters if key != option}
+        assert search(part_id, **others)[0].part_id == part_id
+    for option in (*filters, "description_only"):
+        with check.assertRaises(TypeError):
+            search("brick", **{option: 1})
+    assert search("3001d01.dat", exclude_patterned=True)
+    assert not search("3001d01.dat", exclude_stickers=True)
+    options = {key: True for key in filters}
+    assert search("3001.dat", **options)[0].part_id == "3001.dat"
+    page = search("brick", limit=6, **options)
+    assert len(page) == 6
+    assert [hit.part_id for hit in page[2:]] == [
+        hit.part_id for hit in search("brick", offset=2, limit=4, **options)]
     with check.assertRaises(AttributeError):
         exact.description = "other"
     ids = [part.part_id for part in search("", limit=8)]
@@ -144,7 +166,7 @@ def check_part_info():
 
     part = leocad.get_part("3001.DAT")
     assert isinstance(part, leocad.PartInfo)
-    fields = {key for key in dir(part) if not key.startswith("_")}
+    fields = {key for key in dir(part) if not key.startswith("_") and not callable(getattr(part, key))}
     assert fields == {"part_id", "description", "bounds", "connections"}
     for field in fields:
         with check.assertRaises(AttributeError):
@@ -203,7 +225,42 @@ def check_connection_shapes(part):
     check_worker(lambda: clip.is_compatible_with(bar), lambda: clip.get_matings(bar))
 
 
+def check_part_image(gui):
+    part = leocad.get_part("3001.dat")
+    with TemporaryDirectory() as directory:
+        path = Path(directory) / "綠.png"
+        size = dict(width=128, height=80)
+        check_worker(lambda: part.save_image(path))
+        for args in (dict(color=True), dict(width=True), dict(orientation="front"), dict(transparent=1)):
+            with check.assertRaises(TypeError):
+                part.save_image(path, **args)
+        for args in (dict(width=0), dict(height=32769), dict(color=-1),
+                     dict(orientation=(1, 2)), dict(orientation=(0, float("nan"), 0))):
+            with check.assertRaises(ValueError):
+                part.save_image(path, **args)
+        assert not path.exists()
+        if gui:
+            assert part.save_image(path, color=4, **size)
+            red = path.read_bytes()
+            assert red.startswith(b"\x89PNG") and red[16:24] == bytes((0, 0, 0, 128, 0, 0, 0, 80))
+            assert red[25] == 6
+            assert part.save_image(path, color=1, **size)
+            blue = path.read_bytes()
+            assert blue != red
+            assert part.save_image(path, color=1, orientation=(90, 0, 0), **size)
+            assert path.read_bytes() != blue
+            assert part.save_image(str(path), transparent=False, **size)
+            assert path.read_bytes()[25] == 2
+            with check.assertRaises(DocumentError):
+                part.save_image(path / "missing.png", **size)
+        else:
+            with check.assertRaises(DocumentError):
+                part.save_image(path, **size)
+    assert get_current_file() == untitled and not untitled.modified and not original.pieces
+
+
 def check_colors_and_images(gui):
+    check_part_image(gui)
     colors = leocad.get_colors()
     assert isinstance(colors, tuple) and all(isinstance(c, leocad.ColorInfo) for c in colors)
     palette = {c.code: c for c in colors}
@@ -219,7 +276,11 @@ def check_colors_and_images(gui):
     with TemporaryDirectory() as directory, File() as file:
         model = file.main_model
         brick = model.pieces.add("3001.dat", color=palette[4].code, step_show=2)
-        assert brick.color == 4
+        assert brick.color == 4 and model.last_step == 2
+        brick.step_hide = 5
+        assert model.last_step == 5
+        brick.step_hide = None
+        assert model.last_step == 2
         model.current_step = 1
         path = Path(directory) / "模型%1-.png"
         check_worker(leocad.get_colors, lambda: model.save_image(path))
@@ -265,6 +326,7 @@ def check_colors_and_images(gui):
                 camera.position = (300, 0, 80)
             model.current_step = 1
             assert model.save_image(path, first_step=2, camera=None, **size)
+            assert model.last_step == 3
             default_image = path.read_bytes()
             assert model.save_image(path, first_step=2, last_step=3, camera=camera, **size)
             for step in (2, 3):

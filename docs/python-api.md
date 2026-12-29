@@ -93,10 +93,10 @@ Display a live file and restore its views. Return True on success, including whe
 ### `search_parts`
 
 ```python
-leocad.search_parts(query: str, *, limit: int = 50, offset: int = 0) -> tuple[PartSummary, ...]
+leocad.search_parts(query: str, *, limit: int = 50, offset: int = 0, description_only: bool = False, exclude_patterned: bool = False, exclude_stickers: bool = False, exclude_aliases: bool = False) -> tuple[PartSummary, ...]
 ```
 
-Search the parts library without loading geometry. All whitespace-separated terms must match the ID or description, ignoring case. An empty query browses all parts. Return exact IDs first, then library ID order. Skip offset matches and return up to limit results. Both must be nonnegative.
+Search without loading geometry. All whitespace-separated terms must match the ID or description, ignoring case. Set description_only=True to ignore IDs. An empty query browses all parts. Use exclude_patterned for printed parts, exclude_stickers for descriptions containing the word sticker or stickers, and exclude_aliases for aliases. Filters apply before pagination. Return exact IDs first, then library ID order. Skip offset matches and return up to limit results. Both must be nonnegative.
 
 ### `get_part`
 
@@ -143,6 +143,14 @@ Bounds of the loaded geometry relative to the part origin.
 Read-only · `tuple[Connection, ...]`
 
 Declared connectors in library order, or an empty tuple.
+
+### `PartInfo.save_image`
+
+```python
+save_image(self, path: str | PathLike[str], *, orientation: tuple[float, float, float] = (0, 0, 0), color: int = 16, width: int | None = None, height: int | None = None, transparent: bool = True) -> bool
+```
+
+Render this library ID in a private home view fitted to the part. Orientation uses XYZ degrees like Piece.rotation. Color is an LDraw code. Dimensions default to the image preferences and must be 1 to 32768 pixels. Set transparent=False for the configured background. The extension selects the format, with PNG for no extension. Return True or raise DocumentError on render or write failure. An ID missing from the current library raises KeyError.
 
 ## Connection
 
@@ -679,6 +687,12 @@ Rename the model and its references using the Submodels dialog rules. A missing 
 Read/write · `int`
 
 Navigate without undo or modification. Steps start at 1 and extend to 100000 or the last model step, whichever is greater.
+
+### `Model.last_step`
+
+Read-only · `int`
+
+Last construction step, including piece, camera and light keyframes. An empty model has one step.
 
 ### `Model.selection`
 

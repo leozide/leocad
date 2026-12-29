@@ -42,21 +42,38 @@ A file with a few KB can have 500,000 submodels, or a billion pieces in them, be
 place, nothing is outside of the view or small, and each one covers a large part of the picture. A window needed up to a minute for it then, and 4 GB of memory,
 which was the work that software OpenGL (llvmpipe) puts in a queue.
 
-`lcScene` counts what the pieces of submodels cost while they are added: one for each mesh, and more for large ones and ones with many vertices. There is a limit of 200,000, or 1 more
-for every 16 pixels, which is about 10 s with software OpenGL. No normal model that was tried needs as much. If a model does, all of its submodels are added again (`lcScene::EndLimited`)
+`lcSceneLimiter` counts what the pieces cost while they are added to `lcScene`: one for each mesh, and more for large ones and ones with many vertices. Only what is in the picture counts. There is a limit of
+200,000, or 1 more for every 16 pixels, which is about 6 to 10 s with software OpenGL. No normal model that was tried needs as much. If a model does, everything is added again (`lcScene::EndLimited`) with the next level:
 
-1. without copies of a submodel or mesh with the same color in exactly the same place, except that translucent ones are drawn up to 16 times. This looks the same, only where pieces with
-   different colors are in the same place it can be another one of them that is seen.
-2. if it's still too much, without copies that are closer than 1, 4, and at last 16 pixels, and with simplified geometry also for submodels that are close.
-3. if this isn't enough either, only until the limit is reached. The rest is missing in the picture.
+| Level | What is different | Can it be seen? |
+|---|---|---|
+| 0 | nothing | |
+| 1 | copies of a submodel or part with the same color and state in exactly the same place are drawn once, translucent ones up to 16 times | no, only where pieces with different colors are in the same place another one of them can be in front |
+| 2 | also copies that are at most half a pixel away from each other, and simplified geometry with cells of up to 6 pixels, also for submodels that are close. Parts with more than 1,000 vertices use their low level of detail | hardly |
+| 3 | cells of up to 24 pixels | yes |
+| 4 | cells of any size | yes |
+| 5 | only as much as the limit allows, the largest in the picture first | pieces are missing |
 
-The pieces of the model or submodel that is edited are always drawn, their number is the one of the lines in the file.
-Images that have all details, such as exports and instructions, only use the first step. An image that would still need more than 20 million fails, and so does one of
-`get_snapshot` with `detail` set to `exact` above 1.5 million, which takes about a minute.
+- **Copies are near each other** if all eight corners of their boxes are within half a pixel, and they have the same part or submodel, color and state (selected, highlighted, faded). A piece that is turned is therefore never a copy if this can be seen, no matter how long
+  it is. The center and the three half sides of the box are rounded to a grid that is fine enough for this, so it needs one lookup for each piece and submodel. A submodel in another one can be off by half a pixel more for each level that they are nested. If two copies are on different sides of a line of the
+  grid both are drawn.
+- **Level 5** goes through everything twice. First it counts the cost for each size, with two sizes for each time that something is twice as large, and three groups in each: the first one of a kind in a square of 128 pixels, the first one in a square of 16 pixels, and the rest. Then
+  it draws from the largest to the smallest until the limit is reached. So nothing large is missing while something smaller is there, holes are spread, and a small move of the camera changes little. It looks at 2 million submodels and pieces at most.
+- **The model that is edited** has the same levels, but selected pieces, and the ones that are being inserted, are always drawn. In a view its pieces only count for what is large or has many vertices, not for their number, because there is a line in the file for each of them. So 100,000 small bricks look like
+  before. A click finds a piece that isn't drawn, and then it's selected and drawn.
+- **What the user sees**: the status bar says "Simplified picture: N pieces are not shown" while the active view is at level 5 and something is missing. `get_snapshot` says what is different in its picture, see [mcp.md](mcp.md).
+- **Images with all details**, such as exports and `get_snapshot` with `detail` set to `exact`, only use level 1. An image that would still need more than 20 million fails, or 1.5 million for `get_snapshot`, which takes about a minute. The error says that there are too many pieces.
+- **Instructions** use the levels like a view, but pages never miss pieces: a picture at level 5 with something missing is made again with all details and the limit of `get_snapshot`, or the page fails with the reason. Small pictures of submodels in lists (thumbnails) can miss some.
+
+After each 5,000 draw calls LeoCAD waits until they are drawn (`lcContext::CountDrawCall`), because llvmpipe keeps everything until then, which was up to 2.9 GB for one picture.
+
+A click tests each part and submodel only once with the same line (`lcPieceRayTest`), so copies in the same place don't cost more.
+
+The constants are in `lc_scenelimiter.cpp`. They were only measured with software OpenGL, where one unit is about 30 microseconds. A graphics card is faster, so the limit is on the safe side.
 
 ## When a picture can be different
 
-Steps 2 and 3 change what can be seen a little: no studs or lines from far away, and mixed colors where several pieces are in one pixel. They
+Steps 2 and 3 of the first section change what can be seen a little: no studs or lines from far away, and mixed colors where several pieces are in one pixel. They
 are only used for the views of the window and `get_snapshot`, unless it is called with `detail` set to `exact`, and not
 
 - in projects with less than 50,000 pieces,
@@ -119,4 +136,4 @@ no instanced draw calls. This wasn't tried with OpenGL ES.
 ## Measuring
 
 If the environment variable `LEOCAD_FRAME_LOG` has the name of a file, LeoCAD adds a line with the time and the number of draw calls of each frame to it.
-`limit_level` isn't 0 if copies or details were left out. `tools/mcp/bench.py` uses this, and turns the camera with the mouse in an X server of its own.
+`limit_level` is the level of the table above. `tools/mcp/bench.py` uses this, and turns the camera with the mouse in an X server of its own.

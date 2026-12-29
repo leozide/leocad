@@ -190,7 +190,9 @@ follows its pieces if they get another step, see [building-steps.md](building-st
   edge lines is used for all other pictures. Set `edges` to `true` or `false` to choose it yourself, this doesn't change the preferences or the window.
 - `get_snapshot` draws models with 50,000 parts or more like the window does: submodels that are so far away that their parts only have a few pixels are
   [simplified](large-models.md#when-a-picture-can-be-different), without studs and lines and with average colors. The text of the result says so if anything in the picture was simplified. Set `detail` to
-  `exact` for a picture with all details, which can take minutes for a model with millions of parts.
+  `exact` for a picture with all details, which can take a minute for a large model.
+- If a picture would take minutes because there is too much to draw, it's [reduced](large-models.md#many-pieces-in-the-same-place), and the text says what is different in this one: that copies in the same place were drawn once, which looks the same, that parts have less details,
+  or how many pieces are missing and about how many seconds a picture with all of them takes. The structured result is only there if something was reduced, with `simplified`, `limit_level`, `copies_drawn_once`, `left_out_pieces` and, if pieces are missing and it's possible, `exact_seconds`.
 - Comments of other programs, such as `0 !GLOWBRICKS`, stay where they are in the model and can have any length.
 - [`tools/mcp/mpd_import.py`](../tools/mcp/README.md) sends a file of any size to LeoCAD, one model after the other.
 
@@ -488,8 +490,8 @@ They show these pieces in a default color.
   if there would be more, and so does opening such a file or adding such a submodel in the window.
 - A model can have 500,000 submodels, and a submodel counts again for each copy of the models that use it: 20 models that each use the next one twice
   have a million. The same tools and the window refuse more. The parts in them don't count, a park with millions of parts in its sections is fine.
-- If a model has so many parts in the same place that a picture would take minutes, some that can hardly be told apart are left out, see
-  [large-models.md](large-models.md#many-pieces-in-the-same-place). `get_snapshot` with `detail` set to `exact` fails then.
+- If a picture would take minutes, copies in the same place are drawn once, then details are left out, and at last the smallest pieces, see
+  [large-models.md](large-models.md#many-pieces-in-the-same-place). `get_snapshot` tells what is different. With `detail` set to `exact`, and for exported images and pages of the instructions, no pieces are left out; if there are too many for this, the tool fails and says so.
 - `get_parts_list`, and `export` as CSV, HTML, BrickLink, POV-Ray, Wavefront, COLLADA or 3DS, look at each part one by one and accept
   15 million parts, including the ones in submodels, like `check_model`.
 - If there is not enough memory for a tool it fails with a message, and LeoCAD goes on. The system can still end LeoCAD if it promises more

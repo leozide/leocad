@@ -20,7 +20,7 @@ under a virtual display. Windows, macOS and Qt 5.9 have never been built.
 | Phase 3, package D: render and part designer | the old render dialogs and the scene for POV-Ray are repaired, reviewed, fixed; decorating parts: done, reviewed, fixed; a renderer in LeoCAD waits for a decision. Upstream added eyesight-ng as a third program for rendering |
 | Upstream | everything up to 72b5bc56 of 2026-12-29 is merged (steps 19, 20 and 23); a pull request has open points, see step 19 |
 
-Last full test run (fixes of review 15, step 24): unit 294 passed; integration 1808 offscreen (190 skipped) and 1996 native (2 skipped); process test 26 of 26; tool scripts 25 of 25; window tests 6 of 6; Qt 5 and Qt 6 alike. The native run had the full
+Last full test run (fixes of review 16, step 25): unit 294 passed; integration 1811 offscreen (197 skipped) and 2006 native (2 skipped); process test 26 of 26; tool scripts 25 of 25; window tests 8 of 8; Qt 5 and Qt 6 alike. The native run had the full
 parts library and the sample files; the 2 need the PDF programs and folders for POV-Ray scenes.
 
 ### Waiting for the user
@@ -790,3 +790,39 @@ Each commit had the whole test run before it was pushed. Tests on 54b0c6e5, Qt 5
 In the complete run one of the window tests failed with Qt 5, because it didn't look for a dialog as small as that one. The test was corrected, and the window tests ran again with both versions; the C++ code is the same.
 
 **Not tried**: a graphics card. The costs were measured with software OpenGL, a card needs less for each pixel, so the limit is on the safe side, but what its driver does with memory isn't known. Windows and macOS, whose file dialogs have their own event loop too, and on Windows Ctrl+C.
+
+### 25. Review 16 and its fixes — 2026-12-29
+
+A review of 19540196, the limit for what a picture costs. It found no way around the limit, but pictures that were wrong because of it. `lcSceneLimiter` was moved out of `lcScene` before anything was changed (8ec54df6).
+
+**Found and fixed**, each with a test that failed before unless it says otherwise:
+
+- **Pieces far away from each other were left out as copies** (9d0b443c), because the rotation was rounded to 1/16. A wheel of 360 spokes next to a nest of submodels was drawn with 120 of them, and a grid with a hub got gaps. Copies are now only left out if all corners of their boxes are
+  within half a pixel. If that isn't enough, the largest pieces in the picture are drawn first. See the table in [large-models.md](large-models.md#many-pieces-in-the-same-place).
+- More is drawn because of this if submodels overlap a little, and llvmpipe kept up to 2.9 GB for it. LeoCAD now waits after each 5,000 draw calls, which needs 0.4 GB and about a tenth more time (in the same commit; the window test for this file failed before).
+- **Nobody was told that pieces are missing** (7b80ef5a). The status bar has their number now, and `get_snapshot` says what is different in this picture, and not what could be. This is new, so there was nothing to fail before.
+- **20,000 parts with many studs in one place directly in the edited model blocked the window for 23 s** (ddfbcb8e) with a file of 740 KB, and a snapshot took up to two minutes. The limit only counted submodels. The pieces of the edited model count as well now, except that their number alone doesn't matter in a view.
+- **A click tested the faces of every copy** (7d9c59d3), which took seconds with 493,039 bricks and minutes with 234,256 baseplates.
+- **Images failed with "Error creating images."** (13507bfc) if there are too many pieces for one with all details. The message has the reason now. **Pages of the instructions could miss pieces without a word**, which nobody had noticed, because these pictures are simplified like a view. They are complete or fail now.
+
+| Qt 6, software OpenGL | before | after |
+|---|---|---|
+| Spokes of the wheel with a nest in a snapshot, 360 are in the file | 120 | 360 |
+| 20,000 `3811.dat` in one place, one frame | 23 s | 0.02 to 0.09 s |
+| the same, snapshot of 1280x1024 | 128 to 153 s | 0.1 s |
+| the same with 20,000 colors, one frame | more than 20 s | 2 to 3 s, at the last levels |
+| 3 levels of 79 bricks (493,039), snapshot | 0.1 s | 0.1 s |
+| the same, slowest answer during clicks | 3.3 to 5.0 s | 1.2 s, for the preview of the submodel |
+| 4 levels of 22 `3811.dat` (234,256), slowest answer during clicks | minutes | 0.15 s |
+| 3 levels of 79 next to each other, one frame and snapshot of 320x240 | 0.4 s and 0.4 s, with holes | 2.4 s and 5.3 s, 5,972 pieces missing, which is said |
+| park with 9,998,736 parts, open and first snapshot, memory | 48 s and 5.4 s, 6.9 GB | 48 s and 4.6 s, 7.0 GB |
+
+The pictures of the 15 sample files, a park with 400,000 parts, the one with 9,998,736, a flat model with 20,000 pieces and one with many copies below the limit are the same as before, pixel by pixel. The text of `get_snapshot` is different, because it doesn't say anymore that something may be left out.
+
+**What can still take long**: a frame or a snapshot at the limit, 3 to 7 s with software OpenGL; `detail: "exact"` below its limit, up to a minute; a page of the instructions that has to be made again with all details, the same; an exported image, up to 10 minutes at its limit.
+Selecting a submodel draws it in the preview as well, which has a limit of its own.
+
+Each commit had the whole test run before it was pushed. Tests on 13507bfc, Qt 5 and Qt 6 alike: unit 294; integration 1811 offscreen (197 skipped) and 2006 native (2 skipped); process test 26 of 26; tool scripts 25 of 25; window tests 8 of 8.
+`QuestionHandlerRunsEvents` failed once in the native run of 7d9c59d3 with Qt 6, because a click right after a question opened had no effect. It has nothing to do with these changes, and passed 8 times alone and in a second full run.
+
+**Not tried**: a graphics card, Windows and macOS, as in step 24. The constants were only measured with software OpenGL.

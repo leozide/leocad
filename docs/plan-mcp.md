@@ -147,6 +147,9 @@ all tools, links and folders of pictures, and files with many colors or drawn pa
 **Review 15 is done**, a re-check after the third merge, and its findings are fixed, see *Review 15 and its fixes* in [progress-mcp.md](progress-mcp.md): small files with very many submodels in one place, signals while a dialog of the system is open, descriptions that begin like
 a command, the same rules for broken lines, and connections to a server without a token. The mark `//` before such a description is one of the additions to the file format that upstream has to approve.
 
+**Review 16 is done**, of the limit for what a picture costs, and its findings are fixed, see *Review 16 and its fixes* in [progress-mcp.md](progress-mcp.md): only copies that can't be told apart are left out, the window and `get_snapshot` say how many pieces are missing, the limit is also for the model that is edited,
+clicks are fast in such models, and exports say why there is no image.
+
 ### Next steps, in order
 
 1. **Finish the fix pass (Opus).** Its own list is in

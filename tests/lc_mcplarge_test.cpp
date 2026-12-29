@@ -582,6 +582,7 @@ void lcMcpLargeTests::RepeatedModelsWindow()
 	const lcResult<void> Undone = Main->Undo();
 	QVERIFY(!Undone);
 	QVERIFY2(Undone.error().contains(gRepeatedMessage), qPrintable(Undone.error()));
+	QVERIFY2(Undone.error().contains("restore copies of 'r0.ldr', which has 16382 submodels now."), qPrintable(Undone.error()));
 	QVERIFY(Main->GetPieces().empty());
 
 	MCP_VERIFY(Test.Call("save_project", { { "path", Test.FilePath("saved.mpd") } }));

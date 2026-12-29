@@ -123,6 +123,9 @@ public:
 	// Returns an error if a model of the project would have too many submodels after changing the pieces of this one.
 	lcResult<void> CheckSubmodelCount(const lcModel* Model, const std::vector<const lcPieceData*>& Added, const std::vector<const lcPieceData*>& Removed) const;
 
+	// Returns the model in the list that adds the most submodels with all of its copies, and how many it has. The list needs at least one model.
+	static std::pair<const lcModel*, qint64> GetLargestSubmodel(const std::vector<const lcPieceData*>& PieceData);
+
 	static lcResult<void> CheckPartCount(const lcModel* Model);
 
 	bool IsPreview() const

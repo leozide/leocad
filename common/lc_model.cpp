@@ -6273,10 +6273,16 @@ lcResult<void> lcModel::ApplyHistoryAction(HistoryAction Action)
 
 		if (!Checked.empty())
 		{
-			const lcResult<void> SubmodelCount = mProject->CheckSubmodelCount(this, GetSubmodels(Pieces), GetSubmodels(Undo ? Edit->GetEndPieces() : Edit->GetStartPieces()));
+			const std::vector<const lcPieceData*> Submodels = GetSubmodels(Pieces);
+			const lcResult<void> SubmodelCount = mProject->CheckSubmodelCount(this, Submodels, GetSubmodels(Undo ? Edit->GetEndPieces() : Edit->GetStartPieces()));
 
+			// This model isn't the one that has changed since then.
 			if (!SubmodelCount)
-				return SubmodelCount;
+			{
+				const auto [Largest, Count] = Project::GetLargestSubmodel(Submodels);
+
+				return lcUnexpected(tr("%1 This would restore copies of '%2', which has %3 submodels now. Remove some of them first.").arg(SubmodelCount.error(), Largest->GetFileName(), QString::number(Count)));
+			}
 		}
 	}
 

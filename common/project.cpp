@@ -851,6 +851,29 @@ lcResult<void> Project::CheckSubmodelCount(const lcModel* Model, const std::vect
 	return lcResult<void>();
 }
 
+std::pair<const lcModel*, qint64> Project::GetLargestSubmodel(const std::vector<const lcPieceData*>& PieceData)
+{
+	lcModelLevels ModelLevels;
+	std::unordered_map<const lcModel*, qint64> Counts;
+	const lcModel* Largest = nullptr;
+
+	for (const lcPieceData* Submodel : PieceData)
+	{
+		if (!Submodel || !Submodel->IsModel())
+			continue;
+
+		const lcModel* const Model = Submodel->GetModel();
+		qint64& Count = Counts[Model];
+
+		Count = lcModelLevels::AddSubmodelCount(Count, ModelLevels.GetSubmodelCount(Model) + 1);
+
+		if (!Largest || Count > Counts[Largest])
+			Largest = Model;
+	}
+
+	return { Largest, Largest ? ModelLevels.GetSubmodelCount(Largest) : 0 };
+}
+
 // Returns an error if new models, which are not in the project yet, contain themselves or add too many levels or submodels.
 lcResult<void> Project::CheckNewModels(const std::vector<std::unique_ptr<lcModel>>& Models) const
 {

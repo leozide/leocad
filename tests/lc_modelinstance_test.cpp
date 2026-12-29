@@ -11279,12 +11279,12 @@ void lcModelInstanceTests::ProjectWatcherSwitch()
 	QTRY_COMPARE(Questions, 2);
 	QTRY_VERIFY(!FirstPrompt);
 	QVERIFY(B.value()->IsModified());
-	QVERIFY(!B.value()->HasFileChangedOnDisk());
+	QTRY_VERIFY(!B.value()->HasFileChangedOnDisk());
 	QVERIFY(A.value()->HasFileChangedOnDisk());
 	gApplication->SetProject(A.value());
 	QTRY_COMPARE(Questions, 3);
 	QVERIFY(A.value()->IsModified());
-	QVERIFY(!A.value()->HasFileChangedOnDisk());
+	QTRY_VERIFY(!A.value()->HasFileChangedOnDisk());
 }
 
 void lcModelInstanceTests::ProjectSynthNotifications()

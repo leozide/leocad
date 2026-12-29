@@ -135,8 +135,8 @@ the library renamed this file to `s/43722as01.dat` and added `s/43722bs01.dat`.
 | 3 | changing tools while About, Updates, Find Sets, Preferences, Render or the BrickLink check are open | done, step 16 of [progress-mcp.md](progress-mcp.md) |
 | 4 | exports of the instructions, large checks and imports that don't stop the window and other clients | done, step 18; reading a file still blocks the window, but not `ping` and `get_project` |
 
-**Upstream master (26.12) is merged** (user: "bring those commits in as well, so that we are ready to create a PR"), see step 19 of [progress-mcp.md](progress-mcp.md). What is new for the decisions above: LeoCAD can also start
-eyesight-ng, another renderer for LDraw files, which makes a renderer of our own less useful. Before a pull request, the additions to the file format have to be approved by upstream, and the fork's own notes have to go. Nobody has contacted upstream.
+**Upstream master is merged**, 26.12 and what followed until 8ec31cbe (user: "bring those commits in as well, so that we are ready to create a PR"), see steps 19 and 20 of [progress-mcp.md](progress-mcp.md). What is new for the decisions above: LeoCAD can also start
+eyesight-ng, another renderer for LDraw files, which makes a renderer of our own less useful, and can be built with Python for the user. **No tool runs Python**, that stays so. Before a pull request, the additions to the file format have to be approved by upstream, and the fork's own notes have to go. Nobody has contacted upstream.
 
 ### Next steps, in order
 
@@ -309,7 +309,7 @@ codes or names (`lcGetColorIndex`, `gColorList` in `common/lc_colors.h`).
 | `export {format: obj|dae|csv|pov|ldr, path, overwrite?}` | `Project::ExportWavefront/COLLADA/CSV/POVRay/ExportModel` |
 
 `edit_model` runs inside one history sequence so that one call is one undo step, and reverts the sequence if
-any op fails (the existing `RevertHistorySequence`). Its answer lists the new piece ids and warnings (unknown
+any op fails (`lcModel::CancelEdit`). Its answer lists the new piece ids and warnings (unknown
 part replaced by a placeholder, piece outside a sane range). The server `instructions` text explains the
 units, the axes, the routine (search parts, edit, look at the snapshot, correct) and gives one small example.
 
@@ -586,7 +586,7 @@ finished, reviewed and fixed before phase 2 starts; phase 2 runs through the sam
   unknown colour); it reads `0x80RRGGBB` / its decimal form. Step 3 makes the model-line loader accept
   `0x2RRGGBB` as a direct colour as well (the mesh loader already does, `common/lc_meshloader.cpp:1652`), and
   the MCP colour helper accepts `"#rrggbb"`. The generator and the Frankfurt driver then write standard LDraw.
-- **History API:** `BeginHistorySequence`/`EndHistorySequence`/`RevertHistorySequence` are protected and
+- **History API** (replaced by upstream's `BeginEdit`/`EndEdit`/`CancelEdit` in the meantime): `BeginHistorySequence`/`EndHistorySequence`/`RevertHistorySequence` are protected and
   `SetObjectsProperty` opens its own sequence. `edit_model` therefore gets one new public batch method on
   `lcModel` that applies a list of piece edits inside a single sequence; it does not chain the existing setters.
 - **Main window:** undo, redo, step and property edits dereference `gMainWindow`, so editing tools need one

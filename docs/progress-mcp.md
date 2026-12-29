@@ -18,7 +18,7 @@ under a virtual display. Windows, macOS and Qt 5.9 have never been built.
 | Phase 3, package C: instruction maker | stage 1 (steps) done and reviewed; stage 2 (pages, window, PDF and pictures, MCP tools) done, reviewed, fixed; stage 3 (callouts, movable items) done, reviewed, fixed |
 | MCP while dialogs are open | tools that only read work at any time; changing tools work in six kinds of dialogs and name the window that is in the way otherwise; the instructions window can stay open and follows the changes (stages 1 to 3 of the design); large checks, suggested steps and exports of the instructions run while LeoCAD can be used (stage 4). All stages done, not reviewed yet |
 | Phase 3, package D: render and part designer | the old render dialogs and the scene for POV-Ray are repaired, reviewed, fixed; decorating parts: done, not reviewed yet; a renderer in LeoCAD waits for a decision. Upstream added eyesight-ng as a third program for rendering |
-| Upstream | everything up to the release 26.12 is merged (step 19); a pull request has open points, see there |
+| Upstream | everything up to 8ec31cbe of 2026-12-28 is merged (steps 19 and 20); a pull request has open points, see step 19 |
 
 Last full test run (long tools, step 18): unit 290 passed; integration 1577 offscreen (166 skipped) and 1741 native (2 skipped); process test 26 of 26; tool scripts 23 of 23; Qt 5 and Qt 6 alike. The native run had the full
 parts library and the sample files; the 2 need the PDF programs and folders for POV-Ray scenes.
@@ -588,3 +588,37 @@ Open before a pull request:
 - They also ask for small commits, no default arguments for new parameters, few `auto`. Our code doesn't always follow that.
 - `docs/plan-mcp.md`, this file, `.mcp.json` and the benchmark results in `tools/mcp` are notes of the fork.
 - *Not tried*: a real eyesight-ng, POV-Ray and Blender. Scripts take their places in the tests.
+
+### 20. Merged upstream master again (Python, edit history) — 2026-12-29
+
+48 more commits, 5e13ac2f..8ec31cbe, as a second merge commit (c5815614). New from upstream: a Python console and scripts (only if LeoCAD is built with it), one history for all edits, checks against models that contain each other, projects
+that are owned by the application, and more choices if the file of a project was changed by another program.
+
+**Python**
+
+- It's **off by default**: only `qmake CONFIG+=python` builds it, which needs a prepared Python 3.13 and pybind11 (`tools/python/prepare_python.py` downloads them). Our builds have none of it, and need nothing new.
+- It's a panel (*View > Toolbars > Python Console*) for the user, not a dialog. Scripts are run by typing into it, with *Run Python Script* in its menu, or with `--script file.py` on the command line. They can do everything that the user can do.
+- **Nothing else runs code**, checked in the source: no tool of MCP, no argument of one, no file that is opened and nothing in a project gets to the interpreter. It doesn't read the settings of Python on the computer, and doesn't look for
+  modules in the folder of the project. There is no tool for it, on purpose.
+- `--script` is refused together with `--mcp-stdio`, because the client can't answer the dialogs of a script.
+- *Not tried*: a build with Python, because its parts aren't on this computer. The files that don't need pybind11 were compiled with the option. The files in `common/python` are upstream's without a change.
+
+**Where upstream's code replaced ours**: the history (`BeginEdit`, `EndEdit`, `CancelEdit` instead of our history sequences), loading and saving a project (`lcApplication::LoadAndSetProject`, `SaveProjectAs`), renaming and removing models, the
+check for models that contain each other. **Kept from ours**: the fast list of pieces, the limit of 250 levels, loading with a progress that can be stopped, Studio files, notifications about changes, and questions that don't block.
+
+**What is different**
+
+- **Undo and redo fail, and change nothing, if a submodel can't come back** because the project was changed in between: the model would contain itself or have more than 250 levels. Before, these pieces were left out with a warning. The steps before
+  that one can only be undone after the other model was changed. The tools return the error, *Undo* and *Redo* in LeoCAD show it.
+- If the file was changed by another program and there are unsaved changes, the question has the choices *Reload*, *Keep Editing* and *Save As*. Upstream asks with a dialog that blocks the window, which would stop the tools. Ours doesn't block.
+- A selection and an edit are one step now if they belong together. One call of a tool is still one undo step.
+
+**Found by the tests after the merge**: pages of models that are much wider than deep were cut off, because upstream limits the angle of cameras now. Fixed in 25a2ea82. `PlacementInsertGrid` expects slightly
+other numbers now (3 of 2,400 places), because upstream rounds the matrix of a camera differently.
+
+Tests on be863973, Qt 5 and Qt 6 alike: unit 291; integration 1644 offscreen (171 skipped) and 1813 native (2 skipped); process test 26 of 26; tool scripts 23 of 23. With c5815614 only `PagesShowAllOfTheModel` failed.
+
+**Tried in the window** with the full library: adding bricks and a submodel, a call that fails, undo and redo, a file that another program changed while there were unsaved edits (more edits over MCP, then *Reload*), a redo that is refused, over
+MCP and with the button, a Studio file with suggested steps, and the window for the instructions.
+
+**Not tried**: Windows and macOS, and upstream's own tests without our changes for this version.

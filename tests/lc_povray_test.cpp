@@ -230,6 +230,10 @@ void lcPovRayTests::PovSceneIncludes_data()
 	QTest::newRow("parent folder") << ".." << false << false;
 	QTest::newRow("quotes") << "a\" #declare b = \"c.inc" << false << false;
 	QTest::newRow("system file") << "/etc/passwd" << false << false;
+#ifdef Q_OS_LINUX
+	QTest::newRow("device of Windows") << "nul.inc" << false << false;
+	QTest::newRow("numbered device of Windows") << "Com1.inc" << false << false;
+#endif
 }
 
 void lcPovRayTests::PovSceneIncludes()
@@ -249,6 +253,7 @@ void lcPovRayTests::PovSceneIncludes()
 	QVERIFY(lcWriteFile(Folder.filePath("lgeo/lg_elements.lst")) && lcWriteFile(Folder.filePath("lgeo/lg_colors.lst")));
 #ifdef Q_OS_LINUX
 	QVERIFY(lcWriteFile(Folder.filePath("include/a\" #declare b = \"c.inc")));
+	QVERIFY(lcWriteFile(Folder.filePath("include/nul.inc")) && lcWriteFile(Folder.filePath("include/Com1.inc")));
 #endif
 	lcSetProfileString(LC_PROFILE_POVRAY_PATH, Folder.filePath("povray"));
 	lcSetProfileString(LC_PROFILE_POVRAY_LGEO_PATH, Folder.filePath("lgeo"));

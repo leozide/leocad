@@ -206,6 +206,9 @@ public:
 	bool ParseLDrawHeader(QString Line, bool FirstLine);
 	void ParseLDrawLine(QTextStream& Stream);
 
+	// The description as it's saved after the 0 of the first line: always a single line, and with a comment mark if it would be read as a command.
+	QString GetDescriptionLine() const;
+
 	QString mFileName;
 	QString mDescription;
 	QString mModelName;

@@ -664,6 +664,150 @@ void lcMcpLargeTests::McpOpenErrors()
 }
 
 // Everything that can be entered can also be saved and opened again.
+void lcMcpLargeTests::SavedDescriptions_data()
+{
+	QTest::addColumn<QString>("Description");
+	QTest::addColumn<QString>("Expected"); // What is in the file.
+
+	QTest::newRow("words") << QString("Small house, 2 floors") << QString("Small house, 2 floors");
+	QTest::newRow("empty") << QString() << QString();
+
+	// These would be something else at the beginning of a model.
+	QTest::newRow("FILE") << QString("FILE") << QString("// FILE");
+	QTest::newRow("FILE with a name") << QString("FILE sub.ldr") << QString("// FILE sub.ldr");
+	QTest::newRow("NOFILE") << QString("NOFILE") << QString("// NOFILE");
+	QTest::newRow("!DATA") << QString("!DATA a.png") << QString("// !DATA a.png");
+	QTest::newRow("Name:") << QString("Name: x.ldr") << QString("// Name: x.ldr");
+	QTest::newRow("Author:") << QString("Author: me") << QString("// Author: me");
+	QTest::newRow("!LEOCAD model") << QString("!LEOCAD MODEL NAME evil") << QString("// !LEOCAD MODEL NAME evil");
+	QTest::newRow("!LEOCAD author") << QString("!LEOCAD MODEL AUTHOR evil") << QString("// !LEOCAD MODEL AUTHOR evil");
+	QTest::newRow("!LEOCAD group") << QString("!LEOCAD GROUP BEGIN x") << QString("// !LEOCAD GROUP BEGIN x");
+	QTest::newRow("spaces before FILE") << QString("  FILE  x") << QString("//   FILE  x");
+	QTest::newRow("tab before FILE") << QString("\tFILE x") << QString("// \tFILE x");
+	QTest::newRow("other space before FILE") << QString(QChar(0xa0)) + "FILE x" << "// " + QString(QChar(0xa0)) + "FILE x";
+
+	// These only are at other places, or not in this spelling.
+	for (const char* Description : { "STEP", "ROTSTEP 0 0 0 ABS", "!LDRAW_ORG Unofficial_Part", "BFC CERTIFY CCW", "// FILE already", "FILES", "file lower.ldr", "Name:x", "Name x", "!LEOCADX", "1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat", "0 FILE x.ldr" })
+		QTest::newRow(Description) << QString(Description) << QString(Description);
+
+	QTest::newRow("spaces at the ends") << QString("  a  b  ") << QString("  a  b");
+	QTest::newRow("tabs") << QString("a\tb") << QString("a\tb");
+	QTest::newRow("lines") << QString("a\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\r\n0 FILE x.ldr\r0 NOFILE") << QString("a 1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat  0 FILE x.ldr 0 NOFILE");
+	QTest::newRow("line before FILE") << QString("\nFILE x.ldr") << QString("//  FILE x.ldr");
+	QTest::newRow("other characters") << QString::fromUtf8("H\xc3\xa4user \xe5\xae\xb6") << QString::fromUtf8("H\xc3\xa4user \xe5\xae\xb6");
+	QTest::newRow("very long") << QString(100000, 'a') << QString(100000, 'a');
+}
+
+// Descriptions can have any text, no matter if they are from the window, a copy of a model or a list of sets.
+void lcMcpLargeTests::SavedDescriptions()
+{
+	QFETCH(QString, Description);
+	QFETCH(QString, Expected);
+
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load("0 FILE main.ldr\n0 Main\n0 Name: main.ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 sub.ldr\n0 FILE sub.ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n"));
+
+	Project* const Current = lcGetActiveProject();
+	QString FileName = Test.FilePath("saved0.mpd");
+	const QString Author = Current->GetModels()[1]->GetProperties().mAuthor;
+
+	Current->GetModel("sub.ldr")->SetDescription(Description);
+	QVERIFY(Current->Save(FileName));
+
+	const auto Check = [&Expected, &Author](const Project& Saved)
+	{
+		QCOMPARE(Saved.GetModels().size(), size_t(2));
+
+		const lcModel* const Model = Saved.GetModels()[1].get();
+		QCOMPARE(Model->GetProperties().mDescription, Expected);
+		QCOMPARE(Model->GetFileName(), QString("sub.ldr"));
+		QCOMPARE(Model->GetProperties().mModelName, QString("sub.ldr"));
+		QCOMPARE(Model->GetProperties().mAuthor, Author);
+		QCOMPARE(Model->GetPieces().size(), size_t(1));
+	};
+
+	// The description doesn't change again when the file is saved again.
+	for (int Pass = 1; Pass < 3; Pass++)
+	{
+		Project Saved;
+		const lcResult<void> Result = Saved.Load(FileName);
+		QVERIFY2(Result, Result ? "" : qPrintable(Result.error()));
+		Check(Saved);
+
+		if (QTest::currentTestFailed())
+			return;
+
+		FileName = Test.FilePath(qPrintable(QString("saved%1.mpd").arg(Pass)));
+		Saved.GetModels()[1]->SetDescription(Saved.GetModels()[1]->GetProperties().mDescription);
+		QVERIFY(Saved.Save(FileName));
+	}
+
+	// The text of a model can be sent back, and copies of the project have the same.
+	const QString LDraw = Test.GetLDraw({ { "model", "sub.ldr" } });
+	MCP_VERIFY(Test.Call("put_model", { { "name", "sub.ldr" }, { "ldraw", LDraw }, { "replace", true } }));
+	Check(*Current);
+
+	if (QTest::currentTestFailed())
+		return;
+
+	MCP_VERIFY(Test.Call("export", { { "format", "ldr" }, { "path", Test.FilePath("export.mpd") } }));
+
+	Project Exported;
+	QVERIFY(Exported.Load(Test.FilePath("export.mpd")));
+	Check(Exported);
+
+	if (QTest::currentTestFailed())
+		return;
+
+	// A file with a single model doesn't have a line with its name before it.
+	QFile File(Test.FilePath("source.ldr"));
+	QVERIFY(File.open(QIODevice::WriteOnly) && File.write("0 Title\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n") > 0);
+	File.close();
+
+	Project Source;
+	QVERIFY(Source.Load(File.fileName()));
+	Source.GetModels()[0]->SetDescription(Description);
+	QVERIFY(Source.Save(Test.FilePath("single.ldr")));
+
+	Project Single;
+	QVERIFY(Single.Load(Test.FilePath("single.ldr")));
+	QCOMPARE(Single.GetModels().size(), size_t(1));
+	QCOMPARE(Single.GetModels()[0]->GetProperties().mDescription, Expected);
+	QCOMPARE(Single.GetModels()[0]->GetPieces().size(), size_t(1));
+}
+
+// In the text of a model these are commands and not a description, and clients have to know what became of them.
+void lcMcpLargeTests::McpDescriptionCommands()
+{
+	lcMcpTestWindow Test;
+	const QString Piece = "\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n";
+
+	QVERIFY(Test.Load("0 FILE main.ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n"));
+
+	lcMcpToolResult Result = Test.Call("put_model", { { "name", "a.ldr" }, { "ldraw", "0 FILE a.ldr\n0 FILE b.ldr" + Piece } });
+	QVERIFY(!Result.Ok);
+
+	for (const char* Line : { "0 FILE", "  0   FILE  " })
+		MCP_ERROR(Test.Call("put_model", { { "name", "a.ldr" }, { "ldraw", Line + Piece } }), "Line 1 of the LDraw text: the name of the model is missing after FILE");
+
+	Result = Test.Call("put_model", { { "name", "a.ldr" }, { "ldraw", "0 FILE other.ldr" + Piece } });
+	QVERIFY2(Result.Ok && Result.Text.contains("line 1 has the name 'other.ldr', but the model is called 'a.ldr'"), qPrintable(Result.Text));
+
+	Result = Test.Call("put_model", { { "name", "b.ldr" }, { "ldraw", "0 FILE B.ldr\n0 Title" + Piece } });
+	QVERIFY2(Result.Ok && !Result.Text.contains("line 1"), qPrintable(Result.Text));
+
+	Result = Test.Call("put_model", { { "name", "c.ldr" }, { "ldraw", "0 !LEOCAD MODEL NAME evil" + Piece } });
+	QVERIFY2(Result.Ok && Result.Text.contains("line 1 was ignored, '!LEOCAD MODEL NAME'"), qPrintable(Result.Text));
+
+	Result = Test.Call("put_model", { { "name", "d.ldr" }, { "ldraw", "0 Name: x.ldr" + Piece } });
+	QVERIFY2(Result.Ok, qPrintable(Result.Text));
+	QCOMPARE(lcGetActiveProject()->GetModel("d.ldr")->GetProperties().mModelName, QString("x.ldr"));
+
+	Result = Test.Call("put_model", { { "name", "e.ldr" }, { "ldraw", "0 // FILE x.ldr" + Piece } });
+	QVERIFY2(Result.Ok && !Result.Text.contains("line 1"), qPrintable(Result.Text));
+	QCOMPARE(lcGetActiveProject()->GetModel("e.ldr")->GetProperties().mDescription, QString("// FILE x.ldr"));
+}
+
 void lcMcpLargeTests::SavedNames()
 {
 	lcMcpTestWindow Test;
@@ -671,19 +815,6 @@ void lcMcpLargeTests::SavedNames()
 
 	Project* const Current = lcGetActiveProject();
 	const QString FileName = Test.FilePath("saved.mpd");
-
-	for (const char* Description : { "FILE sub.ldr", "NOFILE", "!DATA a.png", "  FILE  x", "FILES", "FILE" })
-	{
-		Current->GetModel("sub.ldr")->SetDescription(Description);
-		QVERIFY(Current->Save(FileName));
-
-		Project Saved;
-		const lcResult<void> Result = Saved.Load(FileName);
-		QVERIFY2(Result, Result ? "" : qPrintable(Result.error()));
-		QCOMPARE(Saved.GetModels().size(), size_t(2));
-		QCOMPARE(Saved.GetModels()[1]->GetPieces().size(), size_t(1));
-		QVERIFY2(Saved.GetModels()[1]->GetProperties().mDescription.contains(QString(Description).trimmed()), qPrintable(Saved.GetModels()[1]->GetProperties().mDescription));
-	}
 
 	// The spaces around a name are not in the file.
 	QVERIFY(!Current->AddModel(" sub.ldr", nullptr));

@@ -228,11 +228,12 @@ protected:
 
 // Checks the text of a single model and converts it to the format that lcModel::LoadLDraw() expects.
 // Lines that could use other files are only accepted if they are already in the model that is replaced.
-static lcResult<QByteArray> lcMcpPrepareLDraw(const QString& Text, const lcModel* Existing, lcMcpTextureFilter* TextureFilter)
+static lcResult<QByteArray> lcMcpPrepareLDraw(const QString& Text, const QString& Name, const lcModel* Existing, lcMcpTextureFilter* TextureFilter, QStringList& Warnings)
 {
 	QByteArray LDraw;
 	std::unordered_set<std::string> ExistingLines;
 	int LineNumber = 0;
+	bool HasName = false;
 	bool Finished = false;
 
 	LDraw.reserve(Text.size() + Text.size() / 16);
@@ -267,10 +268,20 @@ static lcResult<QByteArray> lcMcpPrepareLDraw(const QString& Text, const lcModel
 		{
 			if (Tokens[1] == QLatin1String("FILE"))
 			{
-				if (LDraw.isEmpty())
-					continue;
+				if (HasName || !LDraw.isEmpty())
+					return MakeError(QLatin1String("only the lines of a single model are accepted, use one call for each submodel."));
 
-				return MakeError(QLatin1String("only the lines of a single model are accepted, use one call for each submodel."));
+				const QString FileName = Line.trimmed().section(QRegularExpression(QLatin1String("\\s+")), 2).trimmed();
+
+				if (FileName.isEmpty())
+					return MakeError(QLatin1String("the name of the model is missing after FILE. Write '0 // FILE' for a description with this word."));
+
+				// The text can also be a copy of another model.
+				if (FileName.compare(Name, Qt::CaseInsensitive))
+					Warnings.append(QString::fromLatin1("line %1 has the name '%2', but the model is called '%3'. Write '0 // FILE' for a description with this word.").arg(QString::number(LineNumber), FileName, Name));
+
+				HasName = true;
+				continue;
 			}
 
 			if (Tokens[1] == QLatin1String("!DATA"))
@@ -281,6 +292,10 @@ static lcResult<QByteArray> lcMcpPrepareLDraw(const QString& Text, const lcModel
 				Finished = true;
 				continue;
 			}
+
+			// The other ones are from old versions and have no use anymore.
+			if (Tokens[1] == QLatin1String("!LEOCAD") && Tokens.value(2) == QLatin1String("MODEL") && !QStringList{ QStringLiteral("AUTHOR"), QStringLiteral("DESCRIPTION"), QStringLiteral("COMMENT") }.contains(Tokens.value(3)))
+				Warnings.append(QString::fromLatin1("line %1 was ignored, '%2' isn't a command that this version has.").arg(QString::number(LineNumber), QStringList(Tokens.mid(1, 3)).join(QLatin1Char(' '))));
 
 			if (TextureFilter && TextureFilter->SkipLine(Line, Tokens))
 				continue;
@@ -311,11 +326,11 @@ static lcResult<QByteArray> lcMcpPrepareLDraw(const QString& Text, const lcModel
 				return MakeError(QString::fromLatin1("'%1' is not a color code, write a direct color as 0x2RRGGBB.").arg(Tokens[1]));
 
 			// The loader uses the rest of the line as it is.
-			const QString Name = Line.trimmed().section(QRegularExpression(QLatin1String("\\s+")), 14).trimmed();
-			QString Error = lcMcpCheckReference(Name);
+			const QString PartName = Line.trimmed().section(QRegularExpression(QLatin1String("\\s+")), 14).trimmed();
+			QString Error = lcMcpCheckReference(PartName);
 
 			if (Error.isEmpty())
-				Error = lcMcpCheckPlacement(Tokens.mid(2, 12), lcMcpIsPrimitive(Name));
+				Error = lcMcpCheckPlacement(Tokens.mid(2, 12), lcMcpIsPrimitive(PartName));
 
 			if (!Error.isEmpty())
 				return MakeError(Error);
@@ -446,12 +461,12 @@ lcMcpToolResult lcMcpCommands::PutModel(const QJsonObject& Arguments)
 	if (ExistingModel && !Arguments.value(QLatin1String("replace")).toBool())
 		return lcMcpToolResult::Error(QString::fromLatin1("A model named '%1' already exists. Set replace to true to replace its contents.").arg(Name));
 
-	const lcResult<QByteArray> Prepared = lcMcpPrepareLDraw(Arguments.value(QLatin1String("ldraw")).toString(), ExistingModel, nullptr);
+	QStringList Warnings;
+	const lcResult<QByteArray> Prepared = lcMcpPrepareLDraw(Arguments.value(QLatin1String("ldraw")).toString(), Name, ExistingModel, nullptr, Warnings);
 
 	if (!Prepared)
 		return lcMcpToolResult::Error(Prepared.error());
 
-	QStringList Warnings;
 	const lcResult<std::vector<lcModel*>> ModelResult = lcMcpApplyModels({ { Name, Prepared.value() } }, Warnings, GetPollFunction());
 
 	if (!ModelResult)
@@ -637,8 +652,9 @@ lcMcpToolResult lcMcpCommands::ImportModels(const QJsonObject& Arguments)
 		if (ExistingModel)
 			Conflicts.append(ExistingModel->GetFileName());
 
+		QStringList ModelWarnings; // Files of old versions can have thousands of models with the same ones.
 		lcMcpTextureFilter TextureFilter(SkippedPictures);
-		lcResult<QByteArray> Prepared = lcMcpPrepareLDraw(LDraw, ExistingModel, &TextureFilter);
+		lcResult<QByteArray> Prepared = lcMcpPrepareLDraw(LDraw, ModelName, ExistingModel, &TextureFilter, ModelWarnings);
 
 		if (!Prepared)
 			return QString::fromLatin1("Model '%1': %2").arg(ModelName, Prepared.error());

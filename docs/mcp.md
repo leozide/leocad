@@ -472,6 +472,9 @@ They show these pieces in a default color.
 
 - A message can have 4 MiB. Send larger models one submodel at a time with
   `put_model`, or let the client write a file and use `import_models` or `open_project`.
+- A description can have any text. If it begins with a word that LeoCAD reads as something else in the first line of a model (`FILE`, `NOFILE`, `!DATA`, `!LEOCAD`, `Name:` or `Author:`)
+  it's saved as `0 // FILE ...`, and has the `//` when the file is opened again. Line breaks become spaces. In the text of `put_model` these lines are commands: use `0 // FILE ...` there too.
+  The result has a warning if the name after `FILE` isn't the one of the model, or for a `!LEOCAD MODEL` command that doesn't exist anymore.
 - `edit_model` accepts 100 operations per call, `get_model` returns up to 5000
   pieces per call, and pictures can have up to 2048 x 2048 pixels. Files of `export_instructions` can have more.
 - A model can have any number of steps. Tools that show, read or insert a step accept

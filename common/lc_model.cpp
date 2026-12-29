@@ -51,10 +51,7 @@ void lcModelProperties::SaveLDraw(QTextStream& Stream) const
 {
 	const QLatin1String LineEnding("\r\n");
 
-	// The description would begin or end a model with these words, and the file couldn't be loaded.
-	static const QRegularExpression Command(QLatin1String("^\\s*(FILE|NOFILE|!DATA)(\\s|$)"));
-
-	Stream << (Command.match(mDescription).hasMatch() ? QLatin1String("0 // ") : QLatin1String("0 ")) << mDescription << LineEnding;
+	Stream << QLatin1String("0 ") << GetDescriptionLine() << LineEnding;
 	Stream << QLatin1String("0 Name: ") << mModelName << LineEnding;
 	Stream << QLatin1String("0 Author: ") << mAuthor << LineEnding;
 
@@ -66,6 +63,21 @@ void lcModelProperties::SaveLDraw(QTextStream& Stream) const
 	}
 
 //	lcVector3 mAmbientColor;
+}
+
+QString lcModelProperties::GetDescriptionLine() const
+{
+	QString Line = mDescription;
+	Line.replace(QLatin1Char('\r'), QLatin1Char(' ')).replace(QLatin1Char('\n'), QLatin1Char(' '));
+
+	QTextStream LineStream(&Line, QIODevice::ReadOnly);
+	QString Token;
+	LineStream >> Token;
+
+	// These are read as something else at the beginning of a file or model, and the first three even begin or end a model.
+	static const QStringList Commands = { QStringLiteral("FILE"), QStringLiteral("NOFILE"), QStringLiteral("!DATA"), QStringLiteral("!LEOCAD"), QStringLiteral("Name:"), QStringLiteral("Author:") };
+
+	return Commands.contains(Token) ? QLatin1String("// ") + Line : Line;
 }
 
 bool lcModelProperties::ParseLDrawHeader(QString Line, bool FirstLine)

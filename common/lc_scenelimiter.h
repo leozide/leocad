@@ -23,6 +23,7 @@ struct lcSceneInstance
 	int ColorIndex;
 	lcRenderMeshState State;
 	bool Translucent;
+	bool Edited;       // A piece of the model in the view, or of the submodel that is edited there, and not one of another submodel.
 	float WorldPixels; // Pixels for each unit of the world, where the box is closest to the camera.
 };
 
@@ -42,6 +43,24 @@ public:
 	int GetLevel() const
 	{
 		return mLevel;
+	}
+
+	// Only what is added after Begin() and until BeginNextLevel() returns false has a limit.
+	bool IsActive() const
+	{
+		return mActive;
+	}
+
+	// Returns true for the pieces that the user is working with. They are always added.
+	static bool IsSelected(lcRenderMeshState State);
+
+	// Returns true if a part with so many vertices takes more time than most other ones.
+	static bool IsExpensive(int VertexCount);
+
+	// Returns true if parts with many faces must have less of them.
+	bool UsesLowDetails() const
+	{
+		return mActive && mLevel > 1;
 	}
 
 	// Returns true if there is no other way than to leave something out.
@@ -134,6 +153,9 @@ private:
 	double mMaxCost = 0.0;
 	double mMaxExactCost = 0.0;
 	double mImagePixels = 0.0;
+	bool mActive = false;
+	bool mFreeEditedPieces = false;
+	double mSelectedCost = 0.0;
 	bool mExceeded = false;
 	bool mSkippedCopies = false;
 	std::unordered_map<lcInstanceKey, int, lcInstanceKeyHash> mInstances;

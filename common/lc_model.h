@@ -745,6 +745,8 @@ private:
 	void UpdateHistoryInterface(bool UpdatePartsInUse) const;
 	void UpdateTransformInterface() const;
 	lcContext* PrepareStepImage(int Width, int Height, lcCamera* DefaultCamera, lcRenderTarget& Target) const;
+	// Returns true if all pieces are the same at this step as in a model that uses this one.
+	bool LooksLikeSubmodel(lcStep Step) const;
 	QImage RenderStepImage(lcContext* Context, const lcCamera& Camera, lcRenderTarget& Target, lcStep Step, const lcBackgroundOptions& Background, const lcRenderOptions& Options, lcRenderInfo* Info) const;
 	bool CanCopySelectedPieces(int CopyCount) const;
 	// Shows a message if a piece can't be added because there would be too many levels of submodels.

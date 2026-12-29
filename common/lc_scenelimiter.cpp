@@ -49,6 +49,8 @@ double lcSceneLimiter::mTestMaxExactCost = 0.0;
 void lcSceneLimiter::Reset()
 {
 	mLimit = lcSceneLimit::Simplify;
+	mActive = false;
+	mSelectedCost = 0.0;
 	mLevel = 0;
 	mCost = 0.0;
 	mMaxCost = 0.0;
@@ -66,6 +68,11 @@ void lcSceneLimiter::Begin(lcSceneLimit Limit, const lcRenderOptions& RenderOpti
 	Reset();
 
 	mLimit = Limit;
+	mActive = true;
+
+	// The user expects to see all pieces of the model that is edited, and there is a line in the file for each of them. So their number doesn't matter in a view, only how much there
+	// is to draw for each of them.
+	mFreeEditedPieces = Limit == lcSceneLimit::Simplify && !RenderOptions.LimitCost;
 	mImagePixels = ImagePixels;
 	mMaxCost = LC_SCENE_MAX_COST + ImagePixels / LC_SCENE_MAX_COST_PIXELS;
 	mMaxExactCost = RenderOptions.LimitCost ? LC_SCENE_MAX_SNAPSHOT_COST : LC_SCENE_MAX_EXACT_COST;
@@ -97,18 +104,24 @@ bool lcSceneLimiter::BeginNextLevel()
 	else
 	{
 		if (!mExceeded || mLevel == LC_SCENE_LAST_LEVEL)
+		{
+			mActive = false;
+
 			return false;
+		}
 
 		if (mLimit != lcSceneLimit::Simplify && mLevel == 1)
 		{
 			// The image isn't drawn, so it doesn't matter how many there are.
 			mLeftOutCount = 1;
+			mActive = false;
 
 			return false;
 		}
 
 		mLevel++;
 		mRanking = mLevel == LC_SCENE_LAST_LEVEL;
+		mSelectedCost = 0.0;
 		mRankCosts.fill(0.0);
 	}
 
@@ -127,10 +140,16 @@ bool lcSceneLimiter::BeginNextLevel()
 // Everything with a lower rank is added, and of this one as much as possible.
 void lcSceneLimiter::FindLastRank()
 {
-	mLastRankCost = mMaxCost;
+	// Selected pieces are always added, but the other ones don't disappear because of them.
+	mLastRankCost = qMax(mMaxCost - mSelectedCost, mMaxCost / 2.0);
 
 	for (mLastRank = 0; mLastRank < static_cast<int>(mRankCosts.size()) - 1 && mRankCosts[mLastRank] <= mLastRankCost; mLastRank++)
 		mLastRankCost -= mRankCosts[mLastRank];
+}
+
+bool lcSceneLimiter::IsExpensive(int VertexCount)
+{
+	return VertexCount > LC_SCENE_FREE_VERTICES;
 }
 
 double lcSceneLimiter::GetSeconds() const
@@ -169,6 +188,11 @@ double lcSceneLimiter::GetPixels(const lcSceneInstance& Instance) const
 	return qMin(Pixels, mImagePixels);
 }
 
+bool lcSceneLimiter::IsSelected(lcRenderMeshState State)
+{
+	return State == lcRenderMeshState::Selected || State == lcRenderMeshState::Focused || State == lcRenderMeshState::Preview;
+}
+
 bool lcSceneLimiter::AddSubmodel(const lcSceneInstance& Instance)
 {
 	return AddInstance(Instance, LC_SCENE_MAX_TRANSLUCENT_COPIES);
@@ -176,10 +200,26 @@ bool lcSceneLimiter::AddSubmodel(const lcSceneInstance& Instance)
 
 bool lcSceneLimiter::AddMesh(const lcSceneInstance& Instance, int VertexCount)
 {
+	const double PieceCost = Instance.Edited && mFreeEditedPieces ? 0.0 : 1.0;
+	const double Cost = PieceCost + qMax(0, VertexCount - LC_SCENE_FREE_VERTICES) / LC_SCENE_COST_VERTICES + GetPixels(Instance) / LC_SCENE_COST_PIXELS;
+
+	// The user is working with these.
+	if (Instance.Edited && IsSelected(Instance.State))
+	{
+		mCost += Cost;
+
+		if (mRanking)
+			mSelectedCost += Cost;
+		else if (mLevel != LC_SCENE_LAST_LEVEL && mCost > mMaxCost)
+			mExceeded = true;
+
+		return true;
+	}
+
 	if (mLevel && !AddInstance(Instance, Instance.Translucent ? LC_SCENE_MAX_TRANSLUCENT_COPIES : 1))
 		return false;
 
-	return AddItem(Instance, 1.0 + qMax(0, VertexCount - LC_SCENE_FREE_VERTICES) / LC_SCENE_COST_VERTICES + GetPixels(Instance) / LC_SCENE_COST_PIXELS, 1);
+	return AddItem(Instance, Cost, 1);
 }
 
 bool lcSceneLimiter::AddProxy(const lcSceneInstance& Instance, qint64 PieceCount)
@@ -225,8 +265,7 @@ bool lcSceneLimiter::AddItem(const lcSceneInstance& Instance, double Cost, qint6
 // The largest ones in the picture come first. If they have about the same size, the ones that are close to another one of the same kind come last.
 quint8 lcSceneLimiter::GetRank(const lcSceneInstance& Instance)
 {
-	// What the user is working with must be seen.
-	if (Instance.State == lcRenderMeshState::Selected || Instance.State == lcRenderMeshState::Focused || Instance.State == lcRenderMeshState::Preview)
+	if (IsSelected(Instance.State))
 		return 0;
 
 	const double Pixels = qMax(GetPixels(Instance), 1.0);
@@ -265,7 +304,7 @@ bool lcSceneLimiter::AddInstance(const lcSceneInstance& Instance, int MaxCount)
 			return false;
 		}
 	}
-	else if (!AddCost(LC_SCENE_COPY_COST))
+	else if (!(Instance.Edited && mFreeEditedPieces) && !AddCost(LC_SCENE_COPY_COST))
 		return false;
 
 	if (++mInstances[GetKey(Instance, gLimitLevels[mLevel].CopyPixels)] <= MaxCount)

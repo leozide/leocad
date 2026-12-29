@@ -753,3 +753,24 @@ int lcMesh::GetLodIndex(float Distance) const
 	else
 		return LC_MESH_LOD_HIGH;
 }
+
+int lcMesh::GetVertexCount(int LodIndex) const
+{
+	const int VertexCount = mNumVertices + mNumTexturedVertices;
+
+	if (LodIndex == LC_MESH_LOD_HIGH)
+		return VertexCount;
+
+	// The levels share their vertices, so this uses the number of indices.
+	const auto GetDrawCount = [](const lcMeshLod& Lod)
+	{
+		return std::accumulate(Lod.Sections, Lod.Sections + Lod.NumSections, qint64(0), [](qint64 Count, const lcMeshSection& Section)
+		{
+			return Count + Section.DrawCount;
+		});
+	};
+
+	const qint64 HighCount = GetDrawCount(mLods[LC_MESH_LOD_HIGH]);
+
+	return HighCount ? static_cast<int>(qMin(VertexCount * GetDrawCount(mLods[LodIndex]) / HighCount, qint64(VertexCount))) : VertexCount;
+}

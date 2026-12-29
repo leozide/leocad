@@ -91,6 +91,23 @@ class WindowTest(unittest.TestCase):
                 self.assertLess(time.monotonic() - start, 30)
                 self.assertLess(app.memory()["peak_mb"], 1500)
 
+    def test_pieces_in_one_place(self):
+        """The same with 20,000 pieces with many studs directly in the model that is edited, less than 1 MB."""
+        app = self.start()
+
+        for colors in (False, True):
+            with self.subTest(colors=colors):
+                lines = ["1 %s 0 0 0 1 0 0 0 1 0 0 0 1 3811.dat\n" % ("0x2%06X" % index if colors else "4") for index in range(20000)]
+                path = self.write_file("flat.ldr", "".join(lines))
+                app.settle(time.monotonic() + 60)
+                app.call("open_project", {"path": path, "discard_changes": True})
+                self.assertLess(app.ping(), 15)
+
+                for size in ((320, 240), (1280, 1024)):
+                    result, duration = app.call("get_snapshot", {"width": size[0], "height": size[1]})
+                    self.assertLess(duration, 15)
+                    self.assertEqual(result["structuredContent"]["left_out_pieces"], 0)
+
     def test_client_gone(self):
         """A client that doesn't wait for the answer doesn't keep LeoCAD busy."""
         app = self.start()

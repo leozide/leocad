@@ -115,6 +115,9 @@ public:
 
 	int GetLodIndex(float Distance) const;
 
+	// Returns about how many vertices are needed to draw this level of detail.
+	int GetVertexCount(int LodIndex) const;
+
 	// Unlike the address, this is never used again for another mesh.
 	quint64 GetId() const
 	{

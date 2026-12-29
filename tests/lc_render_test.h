@@ -29,6 +29,9 @@ private slots:
 	void RenderLimitedWheel_data();
 	void RenderLimitedWheel();
 	void LeftOutNotice();
+	void EditedCopies();
+	void EditedPiecesLimit();
+	void LargeFlatSnapshot();
 	void LimitedCopies();
 	void LimitedOrder();
 	void McpSnapshotDetail();

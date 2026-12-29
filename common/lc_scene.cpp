@@ -105,7 +105,8 @@ void lcScene::BeginLimited()
 	mLimitState.InterfaceObjects = mInterfaceObjects.size();
 	mLimitState.HasFadedParts = mHasFadedParts;
 	mLimitState.Simplified = mSimplified;
-	mLimiter.Begin(mLimit, mRenderOptions, mImagePixels);
+	if (mHasProjection)
+		mLimiter.Begin(mLimit, mRenderOptions, mImagePixels);
 }
 
 lcRenderInfo lcScene::GetRenderInfo() const
@@ -144,7 +145,7 @@ bool lcScene::EndLimited()
 bool lcScene::BeginSubmodel(const lcModel* Model, const lcMatrix44& WorldMatrix, int ColorIndex, lcRenderMeshState State, bool ParentActive)
 {
 	// Nothing is left out of what is edited in the view.
-	if (!mHasProjection || (!mSubmodelDepth && (ParentActive || (State != lcRenderMeshState::Preview && IsModelInstanceOnEditingPath()))))
+	if (!mLimiter.IsActive() || (!mSubmodelDepth && (ParentActive || (State != lcRenderMeshState::Preview && IsModelInstanceOnEditingPath()))))
 		return true;
 
 	if (mLimiter.IsExceeded() && !mLimiter.IsLastLevel())
@@ -179,7 +180,7 @@ bool lcScene::BeginSubmodel(const lcModel* Model, const lcMatrix44& WorldMatrix,
 
 lcSceneInstance lcScene::GetInstance(const void* Object, const lcBoundingBox& BoundingBox, const lcMatrix44& WorldMatrix, int ColorIndex, lcRenderMeshState State, bool Translucent) const
 {
-	return lcSceneInstance{ Object, GetProblemNode(), BoundingBox, WorldMatrix, ColorIndex, State, Translucent, mPixelScale / GetDistance(BoundingBox, WorldMatrix) };
+	return lcSceneInstance{ Object, GetProblemNode(), BoundingBox, WorldMatrix, ColorIndex, State, Translucent, !mSubmodelDepth, mPixelScale / GetDistance(BoundingBox, WorldMatrix) };
 }
 
 void lcScene::EndSubmodel()
@@ -356,11 +357,12 @@ void lcScene::End()
 void lcScene::AddMesh(lcMesh* Mesh, const lcMatrix44& WorldMatrix, int ColorIndex, lcRenderMeshState State)
 {
 	float PixelsPerUnit = FLT_MAX;
+	const bool AlwaysAdd = !mLimiter.IsActive() || (!mSubmodelDepth && lcSceneLimiter::IsSelected(State));
 
-	if (mLimiter.IsExceeded() && mSubmodelDepth && !mLimiter.IsLastLevel())
+	if (mLimiter.IsExceeded() && !AlwaysAdd && !mLimiter.IsLastLevel())
 		return;
 
-	const bool Visible = (!mLargeModel && !mSubmodelDepth) || IsVisible(Mesh->mBoundingBox, WorldMatrix);
+	const bool Visible = (!mLargeModel && !mLimiter.IsActive()) || IsVisible(Mesh->mBoundingBox, WorldMatrix);
 
 	if (mLargeModel || mLimiter.GetLevel())
 	{
@@ -371,9 +373,16 @@ void lcScene::AddMesh(lcMesh* Mesh, const lcMatrix44& WorldMatrix, int ColorInde
 			PixelsPerUnit = GetPixelsPerUnit(Mesh->mBoundingBox, WorldMatrix);
 	}
 
-	if (mSubmodelDepth && Visible)
+	const bool DrawLines = PixelsPerUnit >= LC_SCENE_LINES_PIXELS_PER_UNIT || State == lcRenderMeshState::Highlighted;
+	const float Distance = DrawLines ? fabsf(lcMul31(WorldMatrix[3], GetViewMatrix()).z) - mMeshLODDistance : FLT_MAX;
+	int LodIndex = mAllowLOD ? Mesh->GetLodIndex(Distance) : LC_MESH_LOD_HIGH;
+
+	if (mLimiter.UsesLowDetails() && lcSceneLimiter::IsExpensive(Mesh->GetVertexCount(LodIndex)))
+		LodIndex = Mesh->GetLodIndex(FLT_MAX);
+
+	if (mLimiter.IsActive() && Visible)
 	{
-		if (mLimiter.IsExceeded())
+		if (mLimiter.IsExceeded() && !AlwaysAdd)
 		{
 			mLimiter.AddLeftOutPieces(1);
 
@@ -382,7 +391,7 @@ void lcScene::AddMesh(lcMesh* Mesh, const lcMatrix44& WorldMatrix, int ColorInde
 
 		const bool Translucent = lcIsColorTranslucent(ColorIndex) || (Mesh->mFlags & lcMeshFlag::HasTranslucent) || (mTranslucentFade && State == lcRenderMeshState::Faded);
 
-		if (!mLimiter.AddMesh(GetInstance(Mesh, Mesh->mBoundingBox, WorldMatrix, ColorIndex, State, Translucent), Mesh->mNumVertices + Mesh->mNumTexturedVertices))
+		if (!mLimiter.AddMesh(GetInstance(Mesh, Mesh->mBoundingBox, WorldMatrix, ColorIndex, State, Translucent), Mesh->GetVertexCount(LodIndex)))
 			return;
 	}
 
@@ -392,10 +401,9 @@ void lcScene::AddMesh(lcMesh* Mesh, const lcMatrix44& WorldMatrix, int ColorInde
 	RenderMesh.Mesh = Mesh;
 	RenderMesh.ColorIndex = ColorIndex;
 	RenderMesh.State = State;
-	RenderMesh.DrawLines = PixelsPerUnit >= LC_SCENE_LINES_PIXELS_PER_UNIT || State == lcRenderMeshState::Highlighted;
+	RenderMesh.DrawLines = DrawLines;
 	mSimplified |= !RenderMesh.DrawLines && mRenderOptions.DrawEdgeLines.value_or(lcGetPreferences().mDrawEdgeLines);
-	const float Distance = RenderMesh.DrawLines ? fabsf(lcMul31(WorldMatrix[3], GetViewMatrix()).z) - mMeshLODDistance : FLT_MAX;
-	RenderMesh.LodIndex = mAllowLOD ? RenderMesh.Mesh->GetLodIndex(Distance) : LC_MESH_LOD_HIGH;
+	RenderMesh.LodIndex = LodIndex;
 
 	const bool ForceTranslucent = (mTranslucentFade && State == lcRenderMeshState::Faded);
 	const bool Translucent = lcIsColorTranslucent(ColorIndex) || ForceTranslucent;

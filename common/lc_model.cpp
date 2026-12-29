@@ -1706,6 +1706,18 @@ void lcModel::GetScene(lcScene* Scene, const lcCamera* ViewCamera, lcStep Step, 
 	{
 		FocusPiece = nullptr;
 
+		// The pieces of this model can also be simplified if nobody edits them.
+		if (!Scene->GetDrawInterface() && Scene->GetLimiter().UsesLowDetails() && !AllowHighlight && !AllowFade && LooksLikeSubmodel(Step))
+		{
+			if (Scene->BeginSubmodel(this, lcMatrix44Identity(), gDefaultColor, lcRenderMeshState::Default, false))
+			{
+				AddSubModelRenderMeshes(Scene, lcMatrix44Identity(), gDefaultColor, lcRenderMeshState::Default, false);
+				Scene->EndSubmodel();
+			}
+
+			continue;
+		}
+
 		for (const std::unique_ptr<lcPiece>& Piece : mPieces)
 		{
 			if (UseEditorVisibility ? Piece->IsVisibleInEditor(Step) : Piece->IsVisible(Step))
@@ -1718,6 +1730,12 @@ void lcModel::GetScene(lcScene* Scene, const lcCamera* ViewCamera, lcStep Step, 
 
 				Piece->AddMainModelRenderMeshes(Scene, Step, AllowHighlight && New, AllowFade && StepShow < Step && !New);
 			}
+		}
+
+		if (!Scene->GetActiveSubmodelInstance() && Scene->GetDrawInsertPreview())
+		{
+			for (const lcPreviewInsertPieceInfo& PreviewPieceInfoTransform : mPreviewInsertPieceInfo)
+				PreviewPieceInfoTransform.PieceData->AddRenderMeshes(Scene, PreviewPieceInfoTransform.Transform, PreviewPieceInfoTransform.ColorIndex, lcRenderMeshState::Preview, false);
 		}
 	}
 	while (!Scene->EndLimited());
@@ -1739,12 +1757,14 @@ void lcModel::GetScene(lcScene* Scene, const lcCamera* ViewCamera, lcStep Step, 
 			if (Light->IsVisible())
 				Scene->AddInterfaceObject(Light.get());
 	}
+}
 
-	if (!Scene->GetActiveSubmodelInstance() && Scene->GetDrawInsertPreview())
+bool lcModel::LooksLikeSubmodel(lcStep Step) const
+{
+	return Step >= GetLastStep() && std::all_of(mPieces.begin(), mPieces.end(), [Step](const std::unique_ptr<lcPiece>& Piece)
 	{
-		for (const lcPreviewInsertPieceInfo& PreviewPieceInfoTransform : mPreviewInsertPieceInfo)
-			PreviewPieceInfoTransform.PieceData->AddRenderMeshes(Scene, PreviewPieceInfoTransform.Transform, PreviewPieceInfoTransform.ColorIndex, lcRenderMeshState::Preview, false);
-	}
+		return Piece->IsVisible(Step) == Piece->IsVisibleInSubModel();
+	});
 }
 
 lcModelProxy& lcModel::GetProxy() const

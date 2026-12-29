@@ -868,6 +868,153 @@ void lcRenderTests::LeftOutNotice()
 	QVERIFY(!Result.Data.toObject()["simplified"].toBool());
 }
 
+// Copies of a piece in the model that is edited are drawn once too, but selected pieces are always drawn.
+void lcRenderTests::EditedCopies()
+{
+	LC_TEST_NEEDS_PICTURES();
+
+	const auto GetModel = [](int Count)
+	{
+		QByteArray LDraw("0 FILE main.ldr\n");
+
+		for (int Index = 0; Index < Count; Index++)
+			LDraw += "1 4 " + QByteArray::number(Index % 3 * 90) + " 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n";
+
+		return LDraw;
+	};
+
+	QImage Expected, ExpectedExport;
+
+	{
+		lcRenderTestWindow Test;
+		QVERIFY(Test.Open(GetModel(3)));
+		Expected = Test.GetViewImage();
+		ExpectedExport = Test.GetExportImage();
+	}
+
+	lcRenderTestWindow Test;
+	QVERIFY(Test.Open(GetModel(3000)));
+	lcSceneLimiter::SetMaxCosts(200.0, 0.0);
+
+	const auto GetDrawCallCount = [&Test]()
+	{
+		Test.View->MakeCurrent();
+		Test.View->mContext->ResetDrawCallCount();
+
+		return Test.GetViewImage().isNull() ? -1 : Test.View->mContext->GetDrawCallCount();
+	};
+
+	const int Count = GetDrawCallCount();
+	QVERIFY2(Count > 0 && Count < 100, qPrintable(QString::number(Count)));
+	QVERIFY(lcCountDifferentPixels(Test.GetViewImage(), Expected) <= gMeshOrderPixels);
+	QVERIFY(lcCountDifferentPixels(Test.GetExportImage(), ExpectedExport) <= gMeshOrderPixels);
+	QVERIFY(Test.Window->findChild<QLabel*>("leftOutPieces")->isHidden());
+
+	std::vector<size_t> Indices(1000);
+	std::iota(Indices.begin(), Indices.end(), 0);
+	Test.Select(Indices, 0);
+	QVERIFY(GetDrawCallCount() > 1000);
+}
+
+// If there are too many different pieces in the model that is edited, some are left out until they are selected. This doesn't depend on their number, but on how much there is to draw.
+void lcRenderTests::EditedPiecesLimit()
+{
+	LC_TEST_NEEDS_PICTURES();
+
+	QByteArray LDraw("0 FILE main.ldr\n");
+
+	for (int Index = 0; Index < 400; Index++)
+		LDraw += "1 " + QByteArray::number(Index % 2 + 1) + ' ' + QByteArray::number(Index % 20 * 40) + " 0 " + QByteArray::number(Index / 20 * 40) + " 1 0 0 0 1 0 0 0 1 3005.dat\n";
+
+	lcRenderTestWindow Test;
+	QVERIFY(Test.Open(LDraw));
+	Test.SetCamera(lcVector3(1500.0f, -1600.0f, 1500.0f), lcVector3(400.0f, 400.0f, 0.0f));
+
+	const QLabel* Label = Test.Window->findChild<QLabel*>("leftOutPieces");
+	const QImage Expected = Test.GetViewImage();
+
+	// Small pieces don't need much.
+	lcSceneLimiter::SetMaxCosts(100.0, 0.0);
+	QCOMPARE(Test.GetViewImage(), Expected);
+
+	lcSceneLimiter::SetMaxCosts(1.0, 0.0);
+	QVERIFY(Test.GetViewImage() != Expected);
+	QCoreApplication::processEvents();
+	QVERIFY(!Label->isHidden());
+
+	const qint64 LeftOutCount = Test.View->GetLeftOutPieceCount();
+	QVERIFY2(LeftOutCount > 50 && LeftOutCount < 400, qPrintable(QString::number(LeftOutCount)));
+
+	// A click finds each of them, and then it's drawn.
+	const auto CountSelectedPixels = [](const QImage& Image)
+	{
+		int Count = 0;
+
+		for (int y = 0; y < Image.height(); y++)
+			for (int x = 0; x < Image.width(); x++)
+			{
+				const QColor Color = Image.pixelColor(x, y);
+
+				if (Color.red() > Color.green() + 50 && Color.blue() > Color.green() + 50)
+					Count++;
+			}
+
+		return Count;
+	};
+
+	lcGetPreferences().mObjectFocusedColor = LC_RGBA(255, 0, 255, 255);
+	QCOMPARE(CountSelectedPixels(Test.GetViewImage()), 0);
+	int FoundCount = 0;
+
+	for (int Index = 0; Index < 400; Index += 21)
+	{
+		const lcPiece* Piece = Test.GetModel()->GetPieces()[Index].get();
+		const lcVector3 Center = lcMul31(lcVector3(0.0f, 0.0f, -10.0f), Piece->mModelWorld);
+		const lcVector3 Point = Test.View->ProjectPoint(Center);
+
+		Test.View->SetMousePosition(qRound(Point.x), qRound(Point.y));
+
+		const lcObjectSection Section = Test.View->FindObjectUnderPointer(false, false);
+
+		if (Section.Object != Piece)
+			continue;
+
+		FoundCount++;
+		Test.Select({ static_cast<size_t>(Index) }, Index);
+		QVERIFY(CountSelectedPixels(Test.GetViewImage()) > 0);
+	}
+
+	QVERIFY2(FoundCount == 20, qPrintable(QString::number(FoundCount)));
+}
+
+// A picture of a model that has too many pieces without submodels is simplified like a submodel, and nothing is missing.
+void lcRenderTests::LargeFlatSnapshot()
+{
+	LC_TEST_NEEDS_PICTURES();
+
+	QByteArray LDraw("0 FILE main.ldr\n");
+
+	for (int Index = 0; Index < 3600; Index++)
+		LDraw += "1 " + QByteArray::number(Index / 600 + 1) + ' ' + QByteArray::number(Index % 60 * 20) + " 0 " + QByteArray::number(Index / 60 * 20) + " 1 0 0 0 1 0 0 0 1 3070b.dat\n";
+
+	lcRenderTestWindow Test;
+	QVERIFY(Test.Open(LDraw));
+
+	const QJsonObject Snapshot{ { "width", 400 }, { "height", 400 }, { "viewpoint", "top" }, { "edges", false } };
+	const lcMcpToolResult Expected = Test.Call("get_snapshot", Snapshot);
+	QVERIFY2(Expected.Ok && !Expected.Data.isObject(), qPrintable(Expected.Text));
+
+	lcSceneLimiter::SetMaxCosts(1000.0, 0.0);
+
+	const lcMcpToolResult Result = Test.Call("get_snapshot", Snapshot);
+	QVERIFY2(Result.Ok && Result.Text.contains("simplified because there is too much to draw") && !Result.Text.contains("missing"), qPrintable(Result.Text));
+	QCOMPARE(Result.Data.toObject()["left_out_pieces"].toInt(), 0);
+
+	// The faces are the same.
+	const int Count = lcCountDifferentPixels(QImage::fromData(Result.Images[0].Bytes), QImage::fromData(Expected.Images[0].Bytes));
+	QVERIFY2(Count < 400 * 400 / 20, qPrintable(QString::number(Count)));
+}
+
 // Everything that isn't added has a copy that was added, and none of the corners of their boxes are further apart in the picture than half a pixel.
 void lcRenderTests::LimitedCopies()
 {
@@ -905,7 +1052,7 @@ void lcRenderTests::LimitedCopies()
 		while (Limiter.GetLevel() < 2)
 		{
 			while (!Limiter.IsExceeded())
-				Limiter.AddMesh(lcSceneInstance{ nullptr, nullptr, BoundingBox, ViewMatrix, 4, lcRenderMeshState::Default, false, 1.0f }, 1000000);
+				Limiter.AddMesh(lcSceneInstance{ nullptr, nullptr, BoundingBox, ViewMatrix, 4, lcRenderMeshState::Default, false, false, 1.0f }, 1000000);
 
 			if (!Limiter.BeginNextLevel())
 				return -1;
@@ -916,7 +1063,7 @@ void lcRenderTests::LimitedCopies()
 			const float Angle = (Index % 3) * 0.005f + Distribution(Random) * 0.0002f;
 			lcMatrix44 WorldMatrix = lcMul(lcMatrix44RotationZ(Angle), lcMatrix44Translation(lcVector3(Distribution(Random), Distribution(Random), Distribution(Random)) * 0.2f));
 			const float Distance = Orthographic ? 1.0f : 1000.0f;
-			const lcSceneInstance Instance{ &BoundingBox, nullptr, BoundingBox, WorldMatrix, 4, lcRenderMeshState::Default, false, ProjectionMatrix[1][1] * 400.0f / Distance };
+			const lcSceneInstance Instance{ &BoundingBox, nullptr, BoundingBox, WorldMatrix, 4, lcRenderMeshState::Default, false, false, ProjectionMatrix[1][1] * 400.0f / Distance };
 			const std::array<lcVector3, 8> Corners = GetCorners(WorldMatrix);
 
 			if (Limiter.AddMesh(Instance, 0))
@@ -972,7 +1119,7 @@ void lcRenderTests::LimitedOrder()
 				const float Size = Index % 2 ? 2.0f + Distribution(Random) : 60.0f + Distribution(Random) * 5.0f;
 				lcMatrix44 WorldMatrix = lcMul(lcMatrix44Scale(lcVector3(Size, Size, Size)), lcMatrix44Translation(lcVector3(Distribution(Random), Distribution(Random), Distribution(Random)) * 900.0f));
 
-				Added.push_back(Limiter.AddMesh(lcSceneInstance{ &BoundingBox, nullptr, BoundingBox, WorldMatrix, 4, lcRenderMeshState::Default, false, Zoom }, 0));
+				Added.push_back(Limiter.AddMesh(lcSceneInstance{ &BoundingBox, nullptr, BoundingBox, WorldMatrix, 4, lcRenderMeshState::Default, false, false, Zoom }, 0));
 			}
 		}
 		while (Limiter.BeginNextLevel());

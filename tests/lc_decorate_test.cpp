@@ -1938,8 +1938,8 @@ void lcDecorateTests::PartsListInlineParts()
 	QStringList Lines = QString::fromUtf8(CsvFile.readAll()).split('\n');
 	Lines.sort();
 
-	QCOMPARE(Lines, (QStringList{ "", "\"Both (custom part)\",\"Red\",1,both.dat,4", "\"Brick 1 x 1\",\"Blue\",1,3005.dat,1", "\"Brick 1 x 1\",\"Red\",2,3005.dat,4", "\"Tile with \"\"Sign\"\" (custom part)\",\"Blue\",1,print.dat,1",
-		"\"Tile with \"\"Sign\"\" (custom part)\",\"Green\",1,print.dat,2", "\"Tile with \"\"Sign\"\" (custom part)\",\"Red\",1,print.dat,4", "\"drawn.ldr (custom part)\",\"Red\",1,drawn.ldr,4", "Part Name,Color,Quantity,Part ID,Color Code" }));
+	QCOMPARE(Lines, (QStringList{ "", "\"Both (custom part)\",\"Red\",1,both.dat,4", "\"Brick 1 x 1\",\"Blue\",1,3005.dat,1", "\"Brick 1 x 1\",\"Red\",2,3005.dat,4", "\"Tile, with \"\"Sign\"\" (custom part)\",\"Blue\",1,print.dat,1",
+		"\"Tile, with \"\"Sign\"\" (custom part)\",\"Green\",1,print.dat,2", "\"Tile, with \"\"Sign\"\" (custom part)\",\"Red\",1,print.dat,4", "\"drawn.ldr (custom part)\",\"Red\",1,drawn.ldr,4", "Part Name,Color,Quantity,Part ID,Color Code" }));
 
 	// The table in the properties of the model has the same names, and a row for the total.
 	lcPropertiesDialogOptions Options;
@@ -1992,7 +1992,7 @@ void lcDecorateTests::PartsListNames()
 	Lines.sort();
 
 	QCOMPARE(Lines, (QStringList{ "", "\"'=HYPERLINK(\"\"http://localhost\"\") (custom part)\",\"Red\",1,e.dat,4", "\"'@SUM(1) (custom part)\",\"Red\",1,f.dat,4",
-		"\"<img src=\"\"x.png\"\"><b>Bold</b> (custom part)\",\"Red\",1,g.dat,4", "\"Comma and more (custom part)\",\"Red\",1,\"a,b.dat\",4", "\"Formula (custom part)\",\"Red\",1,\"'=c.dat\",4",
+		"\"<img src=\"\"x.png\"\"><b>Bold</b> (custom part)\",\"Red\",1,g.dat,4", "\"Comma, and more (custom part)\",\"Red\",1,\"a,b.dat\",4", "\"Formula (custom part)\",\"Red\",1,\"'=c.dat\",4",
 		"\"Say \"\"d\"\" (custom part)\",\"Red\",1,\"say \"\"d\"\".dat\",4", "Part Name,Color,Quantity,Part ID,Color Code" }));
 
 	lcPropertiesDialogOptions Options;

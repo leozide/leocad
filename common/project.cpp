@@ -4615,9 +4615,6 @@ lcResult<void> Project::ExportCSV(const QString& FileName)
 
 		for (const auto& ColorIt : PartIt.second)
 		{
-			QString Description = PieceData->GetPartsListDescription();
-			Description.remove(QLatin1Char(','));
-
 			// Names of parts in the library never need quotes, and were always written without them.
 			const QString PartName = QString::fromLatin1(PieceData->mFileName);
 			QString PartId = lcGetCsvText(PartName);
@@ -4625,7 +4622,7 @@ lcResult<void> Project::ExportCSV(const QString& FileName)
 			if (PartId != PartName || PartName.contains(QRegularExpression(QLatin1String("[,;\\s]"))))
 				PartId = QLatin1Char('"') + PartId + QLatin1Char('"');
 
-			CSVFile.write(QString::fromLatin1("\"%1\",\"%2\",%3,%4,%5\n").arg(lcGetCsvText(Description), lcGetCsvText(QString::fromLatin1(gColorList[ColorIt.first].Name)), QString::number(ColorIt.second), PartId, QString::number(gColorList[ColorIt.first].Code)).toUtf8());
+			CSVFile.write(QString::fromLatin1("\"%1\",\"%2\",%3,%4,%5\n").arg(lcGetCsvText(PieceData->GetPartsListDescription()), lcGetCsvText(QString::fromLatin1(gColorList[ColorIt.first].Name)), QString::number(ColorIt.second), PartId, QString::number(gColorList[ColorIt.first].Code)).toUtf8());
 		}
 	}
 

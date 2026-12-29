@@ -140,6 +140,7 @@ void Project::ReplaceContents(Project& Candidate)
 
 	mClipboardIdentity = Candidate.mClipboardIdentity;
 	mModified = Candidate.mModified;
+	mFileOutdated = Candidate.mFileOutdated;
 	mFileName = std::move(Candidate.mFileName);
 	mFileHash = std::move(Candidate.mFileHash);
 	mFileExists = Candidate.mFileExists;
@@ -262,6 +263,11 @@ bool Project::HasActiveBatchEdit() const
 }
 
 bool Project::IsModified() const
+{
+	return mFileOutdated || HasEdits();
+}
+
+bool Project::HasEdits() const
 {
 	if (mModified)
 		return true;
@@ -2576,6 +2582,7 @@ lcResult<void> Project::ReadLDrawFile(const QString& FileName)
 	}
 
 	mModified = false;
+	mFileOutdated = false;
 
 	return lcResult<void>();
 }
@@ -2759,6 +2766,7 @@ lcResult<void> Project::Save(const QString& FileName)
 		Model->SetSaved();
 
 	mModified = false;
+	mFileOutdated = false;
 
 	return lcResult<void>();
 }
@@ -3247,6 +3255,7 @@ bool Project::ImportLDD(const QString& FileName)
 	}
 
 	mModified = false;
+	mFileOutdated = false;
 
 	return true;
 }
@@ -3338,6 +3347,7 @@ bool Project::ImportInventory(const std::vector<lcSetInventoryItem>& SetInventor
 	}
 
 	mModified = false;
+	mFileOutdated = false;
 
 	return true;
 }

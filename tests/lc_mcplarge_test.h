@@ -31,6 +31,7 @@ private slots:
 	void McpOpenErrors();
 	void SavedNames();
 	void McpOpenActiveModel();
+	void McpFileChangedReason();
 	void ColorIndices();
 	void McpManyColors();
 	void McpManyDrawnParts();

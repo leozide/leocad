@@ -155,6 +155,15 @@ public:
 	void UpdateFileWatcher();
 	bool HasFileChangedOnDisk() const;
 
+	// Returns false if the project only counts as modified because another program changed its file.
+	bool HasEdits() const;
+
+	// The project isn't in its file anymore, so it can't be closed without a question.
+	void MarkFileAsChanged()
+	{
+		mFileOutdated = true;
+	}
+
 	// Returns true if another program changed the file, and the user didn't decide yet what to do about it.
 	bool IsFileChangePending() const
 	{
@@ -381,6 +390,7 @@ protected:
 	bool mFileReadable = false;
 	int mFileReadAttempts = 0;
 	bool mFileChangePending = false;
+	bool mFileOutdated = false; // Until the project is saved.
 	QFileSystemWatcher mFileWatcher;
 	QTimer mFileCheckTimer;
 

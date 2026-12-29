@@ -724,6 +724,34 @@ void lcMcpLargeTests::McpOpenActiveModel()
 	}
 }
 
+// A project without edits also counts as changed if its file is another one now.
+void lcMcpLargeTests::McpFileChangedReason()
+{
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load("0 FILE main.ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n"));
+
+	const auto GetReason = [&Test]() { return Test.Call("get_project").Data.toObject().value("modified_reason"); };
+	const auto IsModified = [&Test]() { return Test.Call("get_project").Data.toObject()["modified"].toBool(); };
+	const QString FileName = lcGetActiveProject()->GetFileName();
+
+	QVERIFY(!IsModified());
+	QCOMPARE(GetReason(), QJsonValue(QJsonValue::Undefined));
+	QTest::qWait(300);
+
+	QVERIFY(lcMcpWriteFile(FileName, "0 FILE main.ldr\n"));
+	QTRY_VERIFY(IsModified());
+	QCOMPARE(GetReason(), QJsonValue("file_changed"));
+	QVERIFY(Test.Call("get_project").Text.contains("Unsaved changes: yes, but only because another program changed the file"));
+
+	MCP_VERIFY(Test.Call("add_model", { { "name", "new.ldr" } }));
+	QCOMPARE(GetReason(), QJsonValue("edits"));
+	QVERIFY(Test.Call("get_project").Text.contains("Unsaved changes: yes\n"));
+
+	MCP_VERIFY(Test.Call("save_project", { { "overwrite", true } }));
+	QVERIFY(!IsModified());
+	QCOMPARE(GetReason(), QJsonValue(QJsonValue::Undefined));
+}
+
 // Removes the colors that a test added.
 class lcTestColors
 {

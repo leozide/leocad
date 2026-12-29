@@ -507,7 +507,7 @@ The assistant can always look at the project, but it can't change it at every mo
 
 - If another program changes the file of the project, LeoCAD asks if you want to reload it. This can also be the
   assistant, if it writes the file instead of using the tools. The question doesn't stop you or the tools, and nothing
-  is reloaded without you. If you have changes that aren't saved, you can also save them to another file. The project counts as changed from then on, `get_project` has `file_changed`, and `save_project`
+  is reloaded without you. If you have changes that aren't saved, you can also save them to another file. The project counts as changed from then on, `get_project` has `file_changed`, its `modified_reason` is `file_changed` if there are no edits and `edits` if there are, and `save_project`
   doesn't replace the file unless the client sets `overwrite`. The question goes away if the project is
   saved or another one is opened.
 - LeoCAD can be built with a Python console (`CONFIG+=python`, off by default). It belongs to you alone: no tool reaches it, nothing in a project

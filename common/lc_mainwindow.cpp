@@ -1578,8 +1578,7 @@ void lcMainWindow::ProjectFileChanged(const std::shared_ptr<Project>& Target)
 	const quint64 Revision = Target->GetFileRevision();
 	const bool Modified = Target->IsModified();
 
-	// The project isn't in a file anymore, so it can't be closed without a question.
-	Target->MarkAsModified();
+	Target->MarkFileAsChanged();
 	UpdateTitle();
 
 	if (mFileChangedQuestion)

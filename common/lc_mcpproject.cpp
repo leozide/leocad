@@ -91,11 +91,13 @@ lcMcpToolResult lcMcpCommands::GetProject(const QJsonObject& Arguments)
 	const QString ActiveName = ActiveModel.value()->GetFileName();
 	const lcStep CurrentStep = ActiveModel.value()->GetCurrentStep();
 	const bool Modified = CurrentProject->IsModified();
+	const bool HasEdits = CurrentProject->HasEdits();
 
 	QString Text = QLatin1String("Project: ") + CurrentProject->GetTitle() + QLatin1Char('\n');
 
 	Text += QLatin1String("File: ") + (FileName.isEmpty() ? QString::fromLatin1("never saved") : FileName) + QLatin1Char('\n');
-	Text += QLatin1String("Unsaved changes: ") + (Modified ? QLatin1String("yes") : QLatin1String("no")) + QLatin1Char('\n');
+	Text += QLatin1String("Unsaved changes: ") + (Modified ? QLatin1String("yes") : QLatin1String("no"));
+	Text += QLatin1String(Modified && !HasEdits ? ", but only because another program changed the file. Nothing was changed in LeoCAD since it was opened or saved.\n" : "\n");
 	Text += QLatin1String("Active model: ") + ActiveName + QString::fromLatin1(", at step %1 of %2\n").arg(QString::number(CurrentStep), QString::number(ActiveModel.value()->GetStepCount()));
 
 	if (CurrentProject->IsFileChangePending())
@@ -117,6 +119,10 @@ lcMcpToolResult lcMcpCommands::GetProject(const QJsonObject& Arguments)
 	Data.insert(QLatin1String("title"), CurrentProject->GetTitle());
 	Data.insert(QLatin1String("file"), FileName.isEmpty() ? QJsonValue() : QJsonValue(FileName));
 	Data.insert(QLatin1String("modified"), Modified);
+
+	if (Modified)
+		Data.insert(QLatin1String("modified_reason"), QLatin1String(HasEdits ? "edits" : "file_changed"));
+
 	Data.insert(QLatin1String("file_changed"), CurrentProject->IsFileChangePending());
 	Data.insert(QLatin1String("active_model"), ActiveName);
 	Data.insert(QLatin1String("current_step"), static_cast<double>(CurrentStep));

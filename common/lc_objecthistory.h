@@ -26,6 +26,11 @@ public:
 		return mStates.empty() && !mOrder;
 	}
 
+	bool operator==(const lcObjectHistory& Other) const
+	{
+		return mOrder == Other.mOrder && mStates == Other.mStates;
+	}
+
 	template<typename ObjectType>
 	void Save(const std::vector<std::unique_ptr<ObjectType>>& Objects)
 	{

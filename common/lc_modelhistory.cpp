@@ -158,6 +158,7 @@ void lcModelHistoryEdit::SaveState(lcModelHistoryEditState& State, const lcModel
 	State.Pieces.Save(Model->GetPieces());
 	State.Cameras.Save(Model->GetCameras());
 	State.Lights.Save(Model->GetLights());
+	State.Instructions = Model->GetInstructionsData();
 }
 
 void lcModelHistoryEdit::LoadState(const lcModelHistoryEditState& State, lcModel* Model)
@@ -168,6 +169,7 @@ void lcModelHistoryEdit::LoadState(const lcModelHistoryEditState& State, lcModel
 void lcModelHistoryEdit::SaveStartState(const lcModel* Model)
 {
 	SaveState(mStartState, Model);
+	mStartStep = Model->GetCurrentStep();
 	mSelection = std::make_unique<lcModelHistorySelect>();
 	mSelection->SaveStartState(Model);
 }
@@ -175,11 +177,18 @@ void lcModelHistoryEdit::SaveStartState(const lcModel* Model)
 void lcModelHistoryEdit::SaveEndState(const lcModel* Model)
 {
 	SaveState(mEndState, Model);
+	mEndStep = Model->GetCurrentStep();
 
 	lcObjectHistory<lcGroupHistoryState>::Compact(mStartState.Groups, mEndState.Groups);
 	lcObjectHistory<lcPieceHistoryState>::Compact(mStartState.Pieces, mEndState.Pieces);
 	lcObjectHistory<lcCameraHistoryState>::Compact(mStartState.Cameras, mEndState.Cameras);
 	lcObjectHistory<lcLightHistoryState>::Compact(mStartState.Lights, mEndState.Lights);
+
+	if (mStartState.Instructions == mEndState.Instructions)
+	{
+		mStartState.Instructions.reset();
+		mEndState.Instructions.reset();
+	}
 }
 
 void lcModelHistoryEdit::SaveEndSelection(const lcModel* Model)
@@ -210,6 +219,15 @@ void lcModelHistoryEdit::LoadEndState(lcModel* Model) const
 bool lcModelHistoryEdit::StateChanged() const
 {
 	return !mStartState.IsEmpty() || !mEndState.IsEmpty();
+}
+
+bool lcModelHistoryEdit::IsStartState(const lcModel* Model) const
+{
+	lcModelHistoryEditState State;
+	SaveState(State, Model);
+
+	return State.Groups == mStartState.Groups && State.Pieces == mStartState.Pieces && State.Cameras == mStartState.Cameras && State.Lights == mStartState.Lights &&
+		State.Instructions == mStartState.Instructions;
 }
 
 bool lcModelHistoryEdit::AffectsPartsInUse() const
@@ -252,6 +270,20 @@ void lcModelHistoryEdit::RenamePieces(const std::vector<lcModelPieceRename>& Ren
 	RenamePieceIds(mEndState);
 }
 
+void lcModelHistoryEdit::AddPieceNames(std::set<std::string>& Names) const
+{
+	for (const lcModelHistoryEditState* State : { &mStartState, &mEndState })
+		for (const lcPieceHistoryState& Piece : State->Pieces.GetStates())
+			Names.insert(lcPiecesLibrary::NormalizePieceDataName(Piece.PieceId.toLatin1().constData()));
+}
+
+void lcModelHistoryEdit::RenameCallouts(const std::vector<lcInstructionsRename>& Renames)
+{
+	for (lcModelHistoryEditState* const State : { &mStartState, &mEndState })
+		if (State->Instructions)
+			State->Instructions->RenameCallouts(Renames);
+}
+
 bool lcModelHistoryEdit::CanMergeWith(const lcModelHistory* Other) const
 {
 	const lcModelHistoryEdit* OtherModelHistoryEdit = dynamic_cast<const lcModelHistoryEdit*>(Other);
@@ -270,6 +302,14 @@ void lcModelHistoryEdit::MergeWith(lcModelHistory* Other)
 	lcObjectHistory<lcPieceHistoryState>::Merge(mStartState.Pieces, mEndState.Pieces, OtherModelHistoryEdit->mStartState.Pieces, OtherModelHistoryEdit->mEndState.Pieces);
 	lcObjectHistory<lcCameraHistoryState>::Merge(mStartState.Cameras, mEndState.Cameras, OtherModelHistoryEdit->mStartState.Cameras, OtherModelHistoryEdit->mEndState.Cameras);
 	lcObjectHistory<lcLightHistoryState>::Merge(mStartState.Lights, mEndState.Lights, OtherModelHistoryEdit->mStartState.Lights, OtherModelHistoryEdit->mEndState.Lights);
+
+	if (OtherModelHistoryEdit->mEndState.Instructions)
+	{
+		if (!mStartState.Instructions)
+			mStartState.Instructions = std::move(OtherModelHistoryEdit->mStartState.Instructions);
+
+		mEndState.Instructions = std::move(OtherModelHistoryEdit->mEndState.Instructions);
+	}
 }
 
 void lcModelHistoryProperties::SaveStartState(const lcModel* Model)

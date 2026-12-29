@@ -21,6 +21,26 @@ std::optional<float> lcParseFloatLocalized(const QString& Value, QLocale Locale)
 void lcSetupDialogHelp(QDialog* Dialog, QDialogButtonBox* ButtonBox);
 void lcSetupWidgetHelp(QWidget* Root, QDialogButtonBox* ButtonBox);
 QString lcGetSaveFileName(QWidget* Parent, const QString& Title, const QString& FileName, const QString& Filter, const QString& DefaultSuffix);
+
+// Returns JSON that only has ASCII characters, so that it can be passed to a program with any locale.
+QString lcGetAsciiJson(const QJsonObject& Object);
+
+// Returns the parameters of a command line that a Windows program splits into the same arguments. QProcess does this by itself.
+QString lcGetWindowsCommandLine(const QStringList& Arguments);
+
+// Tooltips show text as HTML if it looks like that, but names in a project can have any characters.
+QString lcGetPlainToolTip(const QString& Text);
+
+// Windows opens a device instead of a file with one of these names in any folder, whatever the extension is.
+bool lcIsDeviceName(const QString& FileName);
+
+// Windows starts these files with a shell that reads the arguments in another way, so they must not get any that come from a project.
+// It's also true for the other files that can be in a file, because their names don't tell how Windows starts them.
+bool lcIsBatchFile(const QString& FileName);
+
+// Returns true for the full path of an .exe file that exists. Nothing else can be started as administrator.
+bool lcIsWindowsProgram(const QString& FileName);
+
 QScreen* lcScreenAt(const QPoint& Position);
 
 // ScreenPosition selects the monitor independently of the desired popup position.

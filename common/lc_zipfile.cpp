@@ -14,6 +14,60 @@
 constexpr quint32 lcZip32BitSentinel = 0xffffffffU;
 constexpr quint16 lcZip16BitSentinel = 0xffffU;
 
+constexpr quint16 lcZipEncryptedFlag = 0x01;
+constexpr quint16 lcZipDataDescriptorFlag = 0x08;
+constexpr quint16 lcZipStrongEncryptionFlag = 0x40;
+constexpr quint16 lcZipAesMethod = 99;
+constexpr quint32 lcZipEncryptionHeaderSize = 12;
+
+// The traditional encryption, as described in section 6.1 of the APPNOTE by PKWARE.
+class lcZipDecryption
+{
+public:
+	explicit lcZipDecryption(const QByteArray& Password)
+	{
+		for (quint32 Index = 0; Index < 256; Index++)
+		{
+			quint32 Value = Index;
+
+			for (int Bit = 0; Bit < 8; Bit++)
+				Value = (Value >> 1) ^ (Value & 1 ? 0xedb88320U : 0);
+
+			mCrcTable[Index] = Value;
+		}
+
+		for (const char Character : Password)
+			UpdateKeys(static_cast<quint8>(Character));
+	}
+
+	void Decrypt(quint8* Data, quint32 Size)
+	{
+		for (quint32 Index = 0; Index < Size; Index++)
+		{
+			const quint32 Key = (mKeys[2] & 0xffff) | 2;
+
+			Data[Index] ^= static_cast<quint8>((Key * (Key ^ 1)) >> 8);
+			UpdateKeys(Data[Index]);
+		}
+	}
+
+protected:
+	quint32 UpdateCrc(quint32 Crc, quint8 Value) const
+	{
+		return (Crc >> 8) ^ mCrcTable[(Crc ^ Value) & 0xff];
+	}
+
+	void UpdateKeys(quint8 Value)
+	{
+		mKeys[0] = UpdateCrc(mKeys[0], Value);
+		mKeys[1] = (mKeys[1] + (mKeys[0] & 0xff)) * 134775813U + 1;
+		mKeys[2] = UpdateCrc(mKeys[2], static_cast<quint8>(mKeys[1] >> 24));
+	}
+
+	quint32 mKeys[3] = { 0x12345678, 0x23456789, 0x34567890 };
+	quint32 mCrcTable[256];
+};
+
 lcZipFile::lcZipFile()
 {
 	mModified = false;
@@ -33,15 +87,19 @@ bool lcZipFile::OpenRead(const QString& FileName)
 	return OpenRead(std::move(File));
 }
 
-bool lcZipFile::OpenRead(std::unique_ptr<lcFile> File)
+bool lcZipFile::OpenRead(std::unique_ptr<lcFile> File, quint64 MaxFiles)
 {
 	mFile = std::move(File);
+	mFiles.clear();
+	mOpenError = lcZipFileError::Damaged;
 
-	if (!Open())
+	if (!Open(MaxFiles))
 	{
 		mFile = nullptr;
 		return false;
 	}
+
+	mOpenError = lcZipFileError::None;
 
 	return true;
 }
@@ -170,11 +228,11 @@ quint64 lcZipFile::SearchCentralDir64()
 	if (mFile->ReadU64(&RelativeOffset, 1) != 1)
 		return 0;
 
-	// Total number of disks.
+	// Total number of disks, some programs write 0.
 	if (mFile->ReadU32(&Number, 1) != 1)
 		return 0;
 
-	if (Number != 0)
+	if (Number > 1)
 		return 0;
 
 	// Go to end of central directory record.
@@ -246,7 +304,7 @@ bool lcZipFile::CheckFileCoherencyHeader(int FileIndex, quint32* SizeVar, quint6
 	return true;
 }
 
-bool lcZipFile::Open()
+bool lcZipFile::Open(quint64 MaxFiles)
 {
 	quint64 NumberEntriesCD, CentralPos;
 
@@ -341,8 +399,20 @@ bool lcZipFile::Open()
 //			return false;
 	}
 
-	if (CentralPos < mCentralDirOffset + mCentralDirSize)
+	if (mCentralDirSize > CentralPos || mCentralDirOffset > CentralPos - mCentralDirSize)
 		return false;
+
+	// The number of files is only a claim, so don't use it before it was compared with the size of the directory.
+	constexpr quint64 MinEntrySize = 46;
+
+	if (mNumEntries > mCentralDirSize / MinEntrySize)
+		return false;
+
+	if (mNumEntries > MaxFiles)
+	{
+		mOpenError = lcZipFileError::TooLarge;
+		return false;
+	}
 
 	mBytesBeforeZipFile = CentralPos - (mCentralDirOffset + mCentralDirSize);
 	mCentralPos = CentralPos;
@@ -583,6 +653,39 @@ std::optional<quint32> lcZipFile::FindFileIndex(const char* FileName) const
 	return std::nullopt;
 }
 
+lcZipFileError lcZipFile::CheckFile(quint32 FileIndex, quint64 MaxSize) const
+{
+	constexpr quint64 MaxDeflateRatio = 1032;
+	const lcZipFileInfo& FileInfo = mFiles[FileIndex];
+
+	quint64 CompressedSize = FileInfo.compressed_size;
+
+	if (FileInfo.flag & lcZipEncryptedFlag)
+	{
+		if (mPassword.isEmpty())
+			return lcZipFileError::Encrypted;
+
+		if ((FileInfo.flag & lcZipStrongEncryptionFlag) || FileInfo.compression_method == lcZipAesMethod)
+			return lcZipFileError::UnsupportedEncryption;
+
+		if (CompressedSize < lcZipEncryptionHeaderSize)
+			return lcZipFileError::Damaged;
+
+		CompressedSize -= lcZipEncryptionHeaderSize;
+	}
+
+	if (FileInfo.compression_method != 0 && FileInfo.compression_method != Z_DEFLATED)
+		return lcZipFileError::Unsupported;
+
+	// The sizes are only claims, too. No data can become larger than this.
+	const quint64 MaxUncompressedSize = FileInfo.compression_method ? (CompressedSize + 1) * MaxDeflateRatio : CompressedSize;
+
+	if (FileInfo.compressed_size > mFile->GetLength() || FileInfo.uncompressed_size > MaxUncompressedSize)
+		return lcZipFileError::Damaged;
+
+	return FileInfo.uncompressed_size > MaxSize ? lcZipFileError::TooLarge : lcZipFileError::None;
+}
+
 bool lcZipFile::ExtractFile(const char* FileName, lcMemFile& File, quint32 MaxLength)
 {
 	const std::optional<quint32> FileIndex = FindFileIndex(FileName);
@@ -599,7 +702,7 @@ bool lcZipFile::ExtractFile(quint32 FileIndex, lcMemFile& File, quint32 MaxLengt
 	quint32 SizeLocalExtraField;
 	const lcZipFileInfo& FileInfo = mFiles[FileIndex];
 
-	if (FileInfo.uncompressed_size > lcZip32BitSentinel)
+	if (CheckFile(FileIndex) != lcZipFileError::None)
 		return false;
 
 	if (!CheckFileCoherencyHeader(FileIndex, &SizeVar, &OffsetLocalExtraField, &SizeLocalExtraField))
@@ -616,6 +719,8 @@ bool lcZipFile::ExtractFile(quint32 FileIndex, lcMemFile& File, quint32 MaxLengt
 	Crc32 = 0;
 	Stream.total_out = 0;
 
+	std::unique_ptr<z_stream, int (*)(z_streamp)> InflateGuard(nullptr, &inflateEnd);
+
 	if (FileInfo.compression_method == Z_DEFLATED)
 	{
 		Stream.zalloc = (alloc_func)0;
@@ -627,16 +732,46 @@ bool lcZipFile::ExtractFile(quint32 FileIndex, lcMemFile& File, quint32 MaxLengt
 		int err = inflateInit2(&Stream, -MAX_WBITS);
 		if (err != Z_OK)
 			return false;
+
+		InflateGuard.reset(&Stream);
 	}
 
 	RestReadCompressed = FileInfo.compressed_size;
 	RestReadUncompressed = FileInfo.uncompressed_size;
 	PosInZipfile = FileInfo.offset_curfile + 0x1e + SizeVar;
 
+	std::optional<lcZipDecryption> Decryption;
+
+	if (FileInfo.flag & lcZipEncryptedFlag)
+	{
+		quint8 Header[lcZipEncryptionHeaderSize];
+
+		mFile->Seek(PosInZipfile + mBytesBeforeZipFile, SEEK_SET);
+
+		if (mFile->ReadBuffer(Header, sizeof(Header)) != sizeof(Header))
+			return false;
+
+		Decryption.emplace(mPassword);
+		Decryption->Decrypt(Header, sizeof(Header));
+
+		// Most wrong passwords are found here, and the other ones by the checksum of the contents. Programs that don't know the checksum yet when they write this use the time.
+		const quint8 Check = Header[sizeof(Header) - 1];
+		const bool TimeAllowed = FileInfo.flag & lcZipDataDescriptorFlag;
+
+		if (Check != FileInfo.crc >> 24 && !(TimeAllowed && Check == ((FileInfo.dosDate >> 8) & 0xff)))
+			return false;
+
+		PosInZipfile += sizeof(Header);
+		RestReadCompressed -= sizeof(Header);
+	}
+
 	Stream.avail_in = (uInt)0;
 
 	quint32 Length = lcMin(static_cast<quint32>(FileInfo.uncompressed_size), MaxLength);
-	File.SetLength(Length);
+
+	if (!File.SetLength(Length))
+		return false;
+
 	File.Seek(0, SEEK_SET);
 
 	Stream.next_in = (Bytef*)ReadBuffer;
@@ -660,6 +795,9 @@ bool lcZipFile::ExtractFile(quint32 FileIndex, lcMemFile& File, quint32 MaxLengt
 			mFile->Seek(PosInZipfile + mBytesBeforeZipFile, SEEK_SET);
 			if (mFile->ReadBuffer(ReadBuffer, ReadThis) != ReadThis)
 				return false;
+
+			if (Decryption)
+				Decryption->Decrypt(reinterpret_cast<quint8*>(ReadBuffer), ReadThis);
 
 			PosInZipfile += ReadThis;
 
@@ -719,8 +857,6 @@ bool lcZipFile::ExtractFile(quint32 FileIndex, lcMemFile& File, quint32 MaxLengt
 
 			if (err != Z_OK)
 			{
-				inflateEnd(&Stream);
-
 				if (RestReadUncompressed == 0)
 				{
 					if (Crc32 != FileInfo.crc)
@@ -734,9 +870,6 @@ bool lcZipFile::ExtractFile(quint32 FileIndex, lcMemFile& File, quint32 MaxLengt
 			}
 		}
 	}
-
-	if (FileInfo.compression_method == Z_DEFLATED)
-		inflateEnd(&Stream);
 
 	return Read == Length && (Length < FileInfo.uncompressed_size || Crc32 == FileInfo.crc);
 }

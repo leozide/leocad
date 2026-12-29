@@ -7,6 +7,7 @@
 #include "lc_library.h"
 #include "lc_application.h"
 #include "lc_model.h"
+#include "lc_modelproxy.h"
 #include "project.h"
 #include "lc_scene.h"
 #include "lc_synth.h"
@@ -142,6 +143,7 @@ void lcPieceData::SetAliasTarget(const lcPieceData* Target)
 void lcPieceData::SetAssetState(lcAssetState State)
 {
 	mState = State;
+	lcModelProxy::SetChanged();
 }
 
 void lcPieceData::SetLoadingBoundingBox()
@@ -182,6 +184,7 @@ void lcPieceData::SetMesh(lcMesh* Mesh)
 	mBoundingBox = Mesh->mBoundingBox;
 	ReleaseMesh();
 	mMesh = Mesh;
+	lcModelProxy::SetChanged();
 }
 
 lcMesh* lcPieceData::GetDisplayMesh() const
@@ -224,6 +227,7 @@ void lcPieceData::DetachContainer()
 	mType = Type::Part;
 	mModel = nullptr;
 	mProject = nullptr;
+	lcModelProxy::SetChanged();
 	lcstrcpy(m_strDescription, mFileName);
 	delete PreviousProject;
 
@@ -278,6 +282,41 @@ bool lcPieceData::IsProjectPiece() const
 	return false;
 }
 
+const lcModel* lcPieceData::GetInlinePart() const
+{
+	const lcModel* const Model = IsModel() ? mModel : (IsProject() && !IsProjectPiece() ? mProject->GetMainModel() : nullptr);
+
+	return Model && Model->IsInlinePart() ? Model : nullptr;
+}
+
+const lcPieceData* lcPieceData::GetBasePart() const
+{
+	const lcModel* const Model = GetInlinePart();
+
+	return Model ? Model->GetBasePart() : nullptr;
+}
+
+QString lcPieceData::GetDescription() const
+{
+	const lcModel* const Model = GetInlinePart();
+
+	if (Model && !Model->GetProperties().mDescription.isEmpty())
+		return Model->GetProperties().mDescription;
+
+	return QString::fromLatin1(m_strDescription);
+}
+
+QString lcPieceData::GetPartsListDescription() const
+{
+	if (!GetInlinePart())
+		return GetDescription();
+
+	if (const lcPieceData* const BasePart = GetBasePart())
+		return tr("%1 (custom print of %2)").arg(GetDescription(), QString::fromLatin1(BasePart->mFileName));
+
+	return tr("%1 (custom part)").arg(GetDescription());
+}
+
 bool lcPieceData::GetPieceWorldMatrix(lcPiece* Piece, lcMatrix44& WorldMatrix) const
 {
 	if (IsModel())
@@ -311,6 +350,7 @@ void lcPieceData::ReleaseMesh()
 	{
 		delete mMesh;
 		mMesh = nullptr;
+		lcModelProxy::SetChanged();
 	}
 }
 
@@ -351,7 +391,13 @@ bool lcPieceData::MinIntersectDist(const lcVector3& Start, const lcVector3& End,
 		}
 
 		if (IsModel())
-			Intersect |= mModel->SubModelMinIntersectDist(Start, End, MinDistance, PieceRayTest);
+		{
+			if (!PieceRayTest.FindResult(mModel, Start, End, MinDistance, Intersect))
+			{
+				Intersect = mModel->SubModelMinIntersectDist(Start, End, MinDistance, PieceRayTest);
+				PieceRayTest.AddResult(mModel, Start, End, MinDistance, Intersect);
+			}
+		}
 		else if (IsProject())
 		{
 			const lcModel* const Model = mProject->GetMainModel();
@@ -360,17 +406,34 @@ bool lcPieceData::MinIntersectDist(const lcVector3& Start, const lcVector3& End,
 		}
 	}
 
-	if (Mesh)
-	{
-		if (Mesh->MinIntersectDist(Start, End, MinDistance, PieceRayTest.Plane))
-		{
-			PieceRayTest.PieceData = this;
-			PieceRayTest.Transform = lcMatrix44Identity();
-			Intersect = true;
-		}
-	}
+	if (Mesh && MeshMinIntersectDist(Mesh, Start, End, MinDistance, PieceRayTest))
+		Intersect = true;
 
 	return Intersect;
+}
+
+// The mesh can also belong to a piece.
+bool lcPieceData::MeshMinIntersectDist(lcMesh* Mesh, const lcVector3& Start, const lcVector3& End, float& MinDistance, lcPieceRayTest& PieceRayTest) const
+{
+	bool Hit = false;
+
+	// Most pieces aren't under the pointer.
+	if (!Mesh->IsBoxCloser(Start, End, MinDistance))
+		return false;
+
+	if (PieceRayTest.FindResult(Mesh, Start, End, MinDistance, Hit))
+		return Hit;
+
+	if (Mesh->MinIntersectDist(Start, End, MinDistance, PieceRayTest.Plane))
+	{
+		PieceRayTest.PieceData = this;
+		PieceRayTest.Transform = lcMatrix44Identity();
+		Hit = true;
+	}
+
+	PieceRayTest.AddResult(Mesh, Start, End, MinDistance, Hit);
+
+	return Hit;
 }
 
 bool lcPieceData::BoxTest(const lcMatrix44& WorldMatrix, const lcVector4 WorldPlanes[6]) const
@@ -477,7 +540,13 @@ void lcPieceData::AddRenderMeshes(lcScene* Scene, const lcMatrix44& WorldMatrix,
 		Scene->AddMesh(mMesh, WorldMatrix, ColorIndex, RenderMeshState);
 
 	if (IsModel())
-		mModel->AddSubModelRenderMeshes(Scene, WorldMatrix, ColorIndex, RenderMeshState, ParentActive);
+	{
+		if (Scene->BeginSubmodel(mModel, WorldMatrix, ColorIndex, RenderMeshState, ParentActive))
+		{
+			mModel->AddSubModelRenderMeshes(Scene, WorldMatrix, ColorIndex, RenderMeshState, ParentActive);
+			Scene->EndSubmodel();
+		}
+	}
 	else if (IsProject())
 	{
 		const lcModel* const Model = mProject->GetMainModel();
@@ -488,7 +557,9 @@ void lcPieceData::AddRenderMeshes(lcScene* Scene, const lcMatrix44& WorldMatrix,
 
 void lcPieceData::GetPartsList(int DefaultColorIndex, bool ScanSubModels, bool AddSubModels, lcPartsList& PartsList) const
 {
-	if (IsModel())
+	if (GetInlinePart())
+		PartsList[this][DefaultColorIndex]++;
+	else if (IsModel())
 	{
 		if (ScanSubModels)
 			mModel->GetPartsList(DefaultColorIndex, ScanSubModels, AddSubModels, PartsList);

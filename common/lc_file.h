@@ -482,16 +482,19 @@ public:
 
 	long GetPosition() const override;
 	void Seek(qint64 Offset, int From) override;
-	void SetLength(size_t NewLength);
+	// Returns false and leaves the file unchanged if there is not enough memory.
+	bool SetLength(size_t NewLength);
 	size_t GetLength() const override;
 
 	void Close() override;
 
 	char* ReadLine(char* Buffer, size_t BufferSize) override;
 	size_t ReadBuffer(void* Buffer, size_t Bytes) override;
+	// Throws std::bad_alloc if there is not enough memory, because most code doesn't check what was written.
 	size_t WriteBuffer(const void* Buffer, size_t Bytes) override;
 
-	void GrowFile(size_t NewLength);
+	// Returns false and leaves the file unchanged if there is not enough memory.
+	bool GrowFile(size_t NewLength);
 
 	size_t mGrowBytes;
 	size_t mPosition;
@@ -585,5 +588,71 @@ public:
 
 protected:
 	QFile mFile;
+};
+
+// Only for writing. The file that was there before is replaced by Commit(), and stays without it.
+class lcSaveFile : public lcFile
+{
+public:
+	explicit lcSaveFile(const QString& FileName)
+		: mFile(FileName)
+	{
+	}
+
+	bool Open()
+	{
+		// For files in a folder where no others can be made.
+		mFile.setDirectWriteFallback(true);
+
+		return mFile.open(QIODevice::WriteOnly);
+	}
+
+	bool Commit()
+	{
+		return mFile.commit();
+	}
+
+	long GetPosition() const override
+	{
+		return mFile.pos();
+	}
+
+	void Seek(qint64 Offset, int From) override
+	{
+		mFile.seek(Offset + (From == SEEK_CUR ? mFile.pos() : From == SEEK_END ? mFile.size() : 0));
+	}
+
+	size_t GetLength() const override
+	{
+		return mFile.size();
+	}
+
+	void Close() override
+	{
+	}
+
+	char* ReadLine(char* Buffer, size_t BufferSize) override
+	{
+		Q_UNUSED(Buffer);
+		Q_UNUSED(BufferSize);
+
+		return nullptr;
+	}
+
+	size_t ReadBuffer(void* Buffer, size_t Bytes) override
+	{
+		Q_UNUSED(Buffer);
+		Q_UNUSED(Bytes);
+
+		return 0;
+	}
+
+	size_t WriteBuffer(const void* Buffer, size_t Bytes) override
+	{
+		return mFile.write((const char*)Buffer, Bytes);
+	}
+
+protected:
+	QSaveFile mFile;
 };
 

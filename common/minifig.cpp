@@ -88,6 +88,16 @@ void MinifigWizard::LoadSettings()
 
 void MinifigWizard::ParseSettings(lcFile& Settings)
 {
+	const auto AddNone = [](std::vector<lcMinifigPieceInfo>& InfoArray)
+	{
+		lcMinifigPieceInfo MinifigInfo;
+		lcstrcpy(MinifigInfo.Description, "None");
+		MinifigInfo.Offset = lcMatrix44Identity();
+		MinifigInfo.PieceData = nullptr;
+
+		InfoArray.emplace_back(std::move(MinifigInfo));
+	};
+
 	for (int SectionIndex = 0; SectionIndex < LC_MFW_NUMITEMS; SectionIndex++)
 	{
 		std::vector<lcMinifigPieceInfo>& InfoArray = mSettings[SectionIndex];
@@ -111,12 +121,7 @@ void MinifigWizard::ParseSettings(lcFile& Settings)
 
 		if (!FoundSection)
 		{
-			lcMinifigPieceInfo MinifigInfo;
-			lcstrcpy(MinifigInfo.Description, "None");
-			MinifigInfo.Offset = lcMatrix44Identity();
-			MinifigInfo.PieceData = nullptr;
-
-			InfoArray.emplace_back(std::move(MinifigInfo));
+			AddNone(InfoArray);
 			continue;
 		}
 
@@ -180,6 +185,10 @@ void MinifigWizard::ParseSettings(lcFile& Settings)
 
 			InfoArray.emplace_back(std::move(MinifigInfo));
 		}
+
+		// The library doesn't have any of the parts, but there must be something to select.
+		if (InfoArray.empty())
+			AddNone(InfoArray);
 	}
 }
 

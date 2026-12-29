@@ -7,6 +7,8 @@
 #include <math.h>
 #include "lc_piecedata.h"
 #include "piece.h"
+#include "project.h"
+#include "lc_piecelist.h"
 #include "group.h"
 #include "lc_application.h"
 #include "lc_library.h"
@@ -91,6 +93,8 @@ void lcPiece::SetPieceData(lcPieceDataRef PieceDataRef, const QString& ID, bool 
 
 	lcPieceDataRef PreviousData(std::move(mPieceData));
 	mPieceData = std::move(PieceDataRef);
+	SetChanged();
+
 	if (mPieceData)
 	{
 		if (Wait)
@@ -168,7 +172,11 @@ void lcPiece::SaveLDraw(QTextStream& Stream) const
 	mPosition.Save(Stream, "PIECE", "POSITION", false);
 	mRotation.Save(Stream, "PIECE", "ROTATION", false);
 
-	Stream << "1 " << mColorCode << ' ';
+	// Other LDraw programs only know this form of direct colors.
+	if (lcIsDirectColor(mColorCode))
+		Stream << "1 0x2" << QString::number(mColorCode & 0x00ffffff, 16).toUpper().rightJustified(6, QLatin1Char('0')) << ' ';
+	else
+		Stream << "1 " << mColorCode << ' ';
 
 	const lcMatrix44 WorldMatrix = GetWorldMatrixAtStep(LC_STEP_MAX);
 	const float* Matrix = WorldMatrix.GetFloats();
@@ -219,6 +227,7 @@ void lcPiece::Initialize(const lcMatrix44& WorldMatrix, lcStep Step)
 	mPosition.SetValue(WorldMatrix.GetTranslation());
 	mRotation.SetValue(lcMatrix33(WorldMatrix));
 
+	SetChanged();
 	UpdatePosition(Step);
 }
 
@@ -253,6 +262,7 @@ void lcPiece::InsertTime(lcStep Start, lcStep Time)
 
 	mPosition.InsertTime(Start, Time);
 	mRotation.InsertTime(Start, Time);
+	SetChanged();
 }
 
 void lcPiece::RemoveTime(lcStep Start, lcStep Time)
@@ -265,7 +275,7 @@ void lcPiece::RemoveTime(lcStep Start, lcStep Time)
 			mStepShow = 1;
 	}
 
-	if (mStepHide != LC_STEP_MAX)
+	if (mStepHide >= Start && mStepHide != LC_STEP_MAX)
 	{
 		if (mStepHide > Time)
 			mStepHide -= Time;
@@ -286,6 +296,7 @@ void lcPiece::RemoveTime(lcStep Start, lcStep Time)
 
 	mPosition.RemoveTime(Start, Time);
 	mRotation.RemoveTime(Start, Time);
+	SetChanged();
 }
 
 void lcPiece::RayTest(lcObjectRayTest& ObjectRayTest) const
@@ -333,13 +344,7 @@ bool lcPiece::MinIntersectDist(const lcVector3& Start, const lcVector3& End, flo
 	if (!Mesh || mPieceData->IsLoading())
 		return mPieceData->MinIntersectDist(Start, End, MinDistance, PieceRayTest);
 
-	if (!Mesh->MinIntersectDist(Start, End, MinDistance, PieceRayTest.Plane))
-		return false;
-
-	PieceRayTest.PieceData = mPieceData.Get();
-	PieceRayTest.Transform = lcMatrix44Identity();
-
-	return true;
+	return mPieceData->MeshMinIntersectDist(Mesh, Start, End, MinDistance, PieceRayTest);
 }
 
 void lcPiece::BoxTest(lcObjectBoxTest& ObjectBoxTest) const
@@ -731,6 +736,8 @@ bool lcPiece::HasKeyFrame(lcObjectPropertyId PropertyId, lcStep Time) const
 
 bool lcPiece::SetKeyFrame(lcObjectPropertyId PropertyId, lcStep Time, bool KeyFrame)
 {
+	SetChanged();
+
 	switch (PropertyId)
 	{
 	case lcObjectPropertyId::PieceId:
@@ -792,6 +799,7 @@ void lcPiece::RemoveKeyFrames()
 {
 	mPosition.RemoveAllKeys();
 	mRotation.RemoveAllKeys();
+	SetChanged();
 }
 
 lcPieceHistoryState lcPiece::GetHistoryState() const
@@ -801,6 +809,7 @@ lcPieceHistoryState lcPiece::GetHistoryState() const
 	State.Id = mId;
 	State.Hidden = mHidden;
 	State.FileLine = mFileLine;
+	State.OriginalFileLine = mOriginalFileLine;
 	State.PieceId = mID;
 	State.GroupId = mGroup ? static_cast<uint32_t>(mGroup->GetId()) : LC_GROUP_ID_INVALID;
 	State.ColorIndex = mColorIndex;
@@ -821,6 +830,7 @@ void lcPiece::SetHistoryState(const lcPieceHistoryState& State, Project* Project
 	mId = State.Id;
 	mHidden = State.Hidden;
 	mFileLine = State.FileLine;
+	mOriginalFileLine = State.OriginalFileLine;
 	mID = State.PieceId;
 	mGroup = Group;
 	mColorIndex = State.ColorIndex;
@@ -832,6 +842,7 @@ void lcPiece::SetHistoryState(const lcPieceHistoryState& State, Project* Project
 	mControlPoints = State.ControlPoints;
 	mPosition = State.Position;
 	mRotation = State.Rotation;
+	SetChanged();
 
 	lcPieceDataRef RestoredData = lcGetPiecesLibrary()->AcquirePieceData(mID.toLatin1(), Project, lcAcquirePieceDataFlag::CreateMissing | lcAcquirePieceDataFlag::SearchProjectFolder);
 
@@ -874,6 +885,8 @@ void lcPiece::AddMainModelRenderMeshes(lcScene* Scene, lcStep Step, bool Highlig
 			RenderMeshState = lcRenderMeshState::Faded;
 	}
 
+	RenderMeshState = Scene->GetProblemState(this, RenderMeshState);
+
 	if (mPieceData->GetSynthInfo() && !HasGeneratedMesh() && Scene->GetRequireGeneratedMeshes())
 	{
 		Scene->MarkMissingAssets();
@@ -909,6 +922,8 @@ void lcPiece::AddSubModelRenderMeshes(lcScene* Scene, const lcMatrix44& WorldMat
 		RenderMeshState = lcRenderMeshState::Default;
 	else if (ParentActive)
 		RenderMeshState = IsFocused() ? lcRenderMeshState::Focused : (IsSelected() ? lcRenderMeshState::Selected : lcRenderMeshState::Default);
+
+	RenderMeshState = Scene->GetProblemState(this, RenderMeshState);
 
 	if (mPieceData->GetSynthInfo() && !HasGeneratedMesh() && Scene->GetRequireGeneratedMeshes())
 	{
@@ -1160,7 +1175,7 @@ lcMatrix33 lcPiece::GetRelativeRotation() const
 	if (Section == LC_PIECE_SECTION_POSITION || Section == LC_PIECE_SECTION_INVALID)
 	{
 		if (mPivotPointValid)
-			return lcMatrix33(lcMul(mModelWorld, mPivotMatrix));
+			return lcMatrix33(lcMul(mPivotMatrix, mModelWorld));
 		else
 			return lcMatrix33(mModelWorld);
 	}
@@ -1356,6 +1371,8 @@ void lcPiece::UpdatePosition(lcStep Step)
 
 void lcPiece::UpdateMesh()
 {
+	SetChanged();
+
 	mSynthPending = mPieceData && mPieceData->GetSynthInfo();
 
 	if (mSynthPending)
@@ -1366,6 +1383,32 @@ void lcPiece::UpdateMesh()
 		mMesh = nullptr;
 		lcGetPiecesLibrary()->CancelSynthMesh(this);
 	}
+}
+
+void lcPiece::SetChanged()
+{
+	if (mPieceList)
+		mPieceList->SetChanged();
+}
+
+const lcModel* lcPiece::GetSubmodel(const lcPieceData* PieceData)
+{
+	if (PieceData->IsModel())
+		return PieceData->GetModel();
+
+	if (!PieceData->IsProject())
+		return nullptr;
+
+	const lcModel* const Model = PieceData->GetProject()->GetMainModel();
+
+	return Model && Model->GetPieceData() ? Model : nullptr;
+}
+
+lcMesh* lcPiece::GetRenderMesh() const
+{
+	lcMesh* const Mesh = GetDisplayMesh();
+
+	return Mesh && !mPieceData->IsLoading() ? Mesh : mPieceData->GetDisplayMesh();
 }
 
 lcMesh* lcPiece::GetDisplayMesh() const
@@ -1387,6 +1430,7 @@ void lcPiece::SetGeneratedMesh(lcMesh* Mesh)
 	delete mMesh;
 	mMesh = Mesh;
 	mSynthPending = false;
+	SetChanged();
 }
 
 void lcPiece::RefreshGeneratedMesh()

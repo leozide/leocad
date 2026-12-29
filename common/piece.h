@@ -1,6 +1,7 @@
 #pragma once
 
 class lcPieceData;
+class lcPieceList;
 struct lcModelPieceRename;
 
 #include "object.h"
@@ -35,6 +36,7 @@ struct lcPieceHistoryState
 	lcObjectId Id;
 	bool Hidden;
 	int FileLine;
+	int OriginalFileLine;
 	QString PieceId;
 	uint32_t GroupId;
 	int ColorIndex;
@@ -49,7 +51,7 @@ struct lcPieceHistoryState
 
 	bool operator==(const lcPieceHistoryState& Other) const
 	{
-		return Id == Other.Id && Hidden == Other.Hidden && FileLine == Other.FileLine && PieceId == Other.PieceId &&
+		return Id == Other.Id && Hidden == Other.Hidden && FileLine == Other.FileLine && OriginalFileLine == Other.OriginalFileLine && PieceId == Other.PieceId &&
             GroupId == Other.GroupId && ColorIndex == Other.ColorIndex && ColorCode == Other.ColorCode &&
             StepShow == Other.StepShow && StepHide == Other.StepHide && PivotMatrix == Other.PivotMatrix &&
             PivotPointValid == Other.PivotPointValid && ControlPoints == Other.ControlPoints &&
@@ -76,14 +78,27 @@ public:
 	void SaveLDraw(QTextStream& Stream) const;
 	bool ParseLDrawLine(QTextStream& Stream);
 
+	// The number of lines before the piece in the file, or -1 if it isn't from the file of its model.
 	void SetFileLine(int Line)
 	{
 		mFileLine = Line;
+		mOriginalFileLine = Line;
+	}
+
+	// The piece is saved at another place now.
+	void ResetFileLine()
+	{
+		mFileLine = -1;
 	}
 
 	int GetFileLine() const
 	{
 		return mFileLine;
+	}
+
+	int GetOriginalFileLine() const
+	{
+		return mOriginalFileLine;
 	}
 
 	void RayTest(lcObjectRayTest& ObjectRayTest) const override;
@@ -115,6 +130,7 @@ public:
 	void SetHidden(bool Hidden)
 	{
 		mHidden = Hidden;
+		SetChanged();
 	}
 
 	const std::vector<lcPieceControlPoint>& GetControlPoints() const
@@ -196,6 +212,18 @@ public:
 	void SetGeneratedMesh(lcMesh* Mesh);
 	void RefreshGeneratedMesh();
 
+	// The mesh that is drawn for this piece, without the ones of a submodel.
+	lcMesh* GetRenderMesh() const;
+
+	// Returns nullptr for parts.
+	static const lcModel* GetSubmodel(const lcPieceData* PieceData);
+
+	// The list that has this piece, only for lcPieceList.
+	void SetPieceList(lcPieceList* PieceList)
+	{
+		mPieceList = PieceList;
+	}
+
 	lcGroup* GetTopGroup();
 
 	void SetGroup(lcGroup* Group)
@@ -224,6 +252,7 @@ public:
 			Step = 2;
 
 		mStepHide = Step;
+		SetChanged();
 
 		if (mStepHide <= mStepShow)
 			SetStepShow(mStepHide - 1);
@@ -236,12 +265,14 @@ public:
 
 		if (mStepShow != Step)
 		{
-			mFileLine = -1;
+			ResetFileLine();
 			mStepShow = Step;
 		}
 
 		if (mStepHide <= mStepShow)
 			mStepHide = mStepShow + 1;
+
+		SetChanged();
 	}
 
 	quint32 GetColorCode() const
@@ -253,6 +284,7 @@ public:
 	{
 		mColorCode = ColorCode;
 		mColorIndex = lcGetColorIndex(ColorCode);
+		SetChanged();
 	}
 
 	int GetColorIndex() const
@@ -267,6 +299,7 @@ public:
 
 		mColorIndex = ColorIndex;
 		mColorCode = lcGetColorCode(ColorIndex);
+		SetChanged();
 
 		return true;
 	}
@@ -274,15 +307,34 @@ public:
 	void SetPosition(const lcVector3& Position, lcStep Step, bool AddKey)
 	{
 		mPosition.ChangeKey(Position, Step, AddKey);
+		SetChanged();
 	}
 
 	void SetRotation(const lcMatrix33& Rotation, lcStep Step, bool AddKey)
 	{
 		mRotation.ChangeKey(Rotation, Step, AddKey);
+		SetChanged();
 	}
 
 	lcVector3 GetRotationCenter() const;
 	lcMatrix33 GetRelativeRotation() const;
+
+	bool HasTransformKeyFrames() const
+	{
+		return mPosition.GetLastKeyFrame() || mRotation.GetLastKeyFrame();
+	}
+
+	bool HasPivotPoint() const
+	{
+		return mPivotPointValid;
+	}
+
+	// The transform is in the model, not relative to the piece.
+	void SetPivotTransform(const lcMatrix44& Transform)
+	{
+		mPivotMatrix = lcMul(Transform, lcMatrix44AffineInverse(mModelWorld));
+		mPivotPointValid = true;
+	}
 
 	void ResetPivotPoint()
 	{
@@ -297,6 +349,8 @@ public:
 	lcMatrix44 mPivotMatrix = lcMatrix44Identity();
 
 protected:
+	// Must be called for changes that can be seen when the piece is part of a submodel.
+	void SetChanged();
 	void UpdateMesh();
 	lcMesh* GetDisplayMesh() const;
 
@@ -316,9 +370,11 @@ protected:
 	lcObjectProperty<lcMatrix33> mRotation = lcObjectProperty<lcMatrix33>(lcMatrix33Identity());
 
 	int mFileLine = -1;
+	int mOriginalFileLine = -1;
 	QString mID;
 
 	lcGroup* mGroup = nullptr;
+	lcPieceList* mPieceList = nullptr;
 
 	int mColorIndex;
 	quint32 mColorCode;

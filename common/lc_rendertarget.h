@@ -3,7 +3,7 @@
 class lcRenderTarget
 {
 public:
-	bool Initialize(int Width, int Height);
+	bool Initialize(int Width, int Height, bool Multisample = true);
 	bool IsValid() const;
 	bool Bind() const;
 

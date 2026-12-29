@@ -16,6 +16,8 @@ struct lcModelPartsEntry
 
 class lcPieceData
 {
+	Q_DECLARE_TR_FUNCTIONS(lcPieceData)
+
 public:
 	explicit lcPieceData(bool IsLibraryPiece);
 	~lcPieceData();
@@ -190,6 +192,14 @@ public:
 	}
 
 	bool IsProjectPiece() const;
+	// Returns the model if this is a part that is drawn in a project instead of a model that is made of parts.
+	const lcModel* GetInlinePart() const;
+	// Returns the part of the library if this is one of a project that was made by decorating it.
+	const lcPieceData* GetBasePart() const;
+	// The description for people. Models only have their name in m_strDescription.
+	QString GetDescription() const;
+	// Also says if the part is drawn in a project, and from which part it's made.
+	QString GetPartsListDescription() const;
 	void ZoomExtents(float FoV, float AspectRatio, lcMatrix44& ProjectionMatrix, lcMatrix44& ViewMatrix) const;
 	void AddRenderMesh(lcScene& Scene);
 	void AddRenderMeshes(lcScene* Scene, const lcMatrix44& WorldMatrix, int ColorIndex, lcRenderMeshState RenderMeshState, bool ParentActive) const;
@@ -202,6 +212,7 @@ public:
 	bool GetPieceWorldMatrix(lcPiece* Piece, lcMatrix44& WorldMatrix) const;
 	bool IncludesModel(const lcModel* Model) const;
 	bool MinIntersectDist(const lcVector3& Start, const lcVector3& End, float& MinDistance, lcPieceRayTest& PieceRayTest) const;
+	bool MeshMinIntersectDist(lcMesh* Mesh, const lcVector3& Start, const lcVector3& End, float& MinDistance, lcPieceRayTest& PieceRayTest) const;
 	bool BoxTest(const lcMatrix44& WorldMatrix, const lcVector4 Planes[6]) const;
 	void GetPartsList(int DefaultColorIndex, bool ScanSubModels, bool AddSubModels, lcPartsList& PartsList) const;
 	void GetModelParts(const lcMatrix44& WorldMatrix, int DefaultColorIndex, std::vector<lcModelPartsEntry>& ModelParts) const;

@@ -9,7 +9,14 @@ The current placement solver is `lcPlacementSolver` in
 When the library builds a part mesh, it also builds that part's connection
 list. The library prefers `shadow.bin` beside the parts library and falls back
 to the embedded `resources/connections.zip` for stud and receiver definitions.
-It indexes normalized, upper-case paths and extracts entries up to 1 MiB.
+The embedded file only has some of the studs and receivers, and no hinges, balls or
+clips. Without `shadow.bin`, `HasConnectionLibrary()` is false: LeoCAD writes a
+message to standard error when it starts, the About dialog says so, and
+`check_model` has a warning. To make the file, run `prepare_libraries.py` in
+`tools/setup`, or copy it from a LeoCAD package, and put it into the folder of
+`library.bin`.
+
+The library indexes normalized, upper-case paths and extracts entries up to 1 MiB.
 While indexing the ZIP, the library combines each indexed path and its stored
 CRC-32 into a cache checksum. The connection cache key uses this checksum and
 the indexed entry count. Changes to the ZIP timestamp or archive size alone
@@ -104,6 +111,10 @@ For a pair, `GetSnapCorrection()` does the geometric work:
    rotation, and a small penalty for axle-in-round-hole fits, so an equally
    close pin fit wins. The lowest-scoring fit becomes a rigid transform.
 
+The geometry and the occupancy checks are in `lcConnectionSeating`
+([`common/lc_connectionplacement.cpp`](../common/lc_connectionplacement.cpp)),
+which knows nothing about views, so that code without a mouse can also use them.
+
 The geometric fit is only a candidate. The projected seat and moving anchors
 must also be close on screen (normally within 12 logical pixels) and have valid
 depth. A ray hit on the hovered surface helps disambiguate depth; without that
@@ -111,10 +122,10 @@ hit, the view direction is used. A hovered studded face has a wider world-space
 allowance so the gaps between studs remain selectable. The final anchor
 correction is limited to 20 model units.
 
-Before accepting the candidate, the solver checks occupancy. An endpoint
-already engaged by a non-sliding connection is exclusive. Sliding connections
-record the axial span they occupy and allow a new engagement only when its span
-does not overlap. The solver then applies the candidate transform virtually to
+Before accepting the candidate, the solver checks occupancy. A stud,
+a hinge, a clip or a ball that is already engaged is exclusive. Shafts and holes
+record the axial span that is occupied, so a pin can hold two beams, and allow a
+new engagement only when its span does not overlap. The solver then applies the candidate transform virtually to
 all moving endpoints and checks their contacts against the stationary set; a
 candidate is discarded if it would create an exclusive or overlapping
 engagement elsewhere in the moving assembly.
@@ -170,3 +181,21 @@ The chosen correction is combined with the proposed transform and returned as
 a connection placement result. If the candidate searches find no transform
 that passes fit, reach, screen/depth, and occupancy checks, the caller keeps
 the ordinary surface or free placement result.
+
+### New hinges and balls
+
+A new piece hangs at the mouse by its origin, so its half of a hinge is far from the other
+one. If nothing else connects the piece, `GetJointPlacement()` looks for a hinge or
+ball under the mouse that isn't hidden, and `FindSeats()` finds the place for it, as for the MCP
+tool `attach`. Any other connection of the piece is more important, so this never changes where studs,
+pins, axles and clips snap to.
+
+## Placement without a mouse
+
+`lcConnectionPlacement`, in the same file as `lcConnectionSeating`, finds the places
+where a piece can be connected to another one. The MCP tools `list_connectors` and
+`attach` use it. `GetConnectors()` lists the connections of a piece and the ones that
+they are connected to. `FindSeats()` puts each connector of the piece on each one of the
+target that is compatible, in all directions that are possible, and leaves out the places
+that `CanSeat()` rejects. It sorts the others, and uses the rules of the model check
+to find the first ones without overlaps.

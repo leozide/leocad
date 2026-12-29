@@ -2,6 +2,7 @@
 #include "lc_commandline.h"
 #include "lc_application.h"
 #include "lc_library.h"
+#include "lc_mcpserver.h"
 #include "lc_profile.h"
 #include "lc_qutils.h"
 #include "camera.h"
@@ -124,6 +125,10 @@ void lcCommandLineOptions::LoadPreferences()
 	mPartEdgeContrast = Preferences.mPartEdgeContrast;
 	mPartColorValueLDIndex = Preferences.mPartColorValueLDIndex;
 	mAutomateEdgeColor = Preferences.mAutomateEdgeColor;
+	mMcpPort = lcGetProfileInt(LC_PROFILE_MCP_PORT);
+
+	if (mMcpPort < LC_MCP_MIN_PORT || mMcpPort > LC_MCP_MAX_PORT)
+		mMcpPort = LC_MCP_DEFAULT_PORT;
 }
 
 void lcCommandLineOptions::ParseArguments(QStringList& Arguments)
@@ -151,7 +156,7 @@ void lcCommandLineOptions::ParseArguments(QStringList& Arguments)
 void lcCommandLineOptions::ParseOption(const QString& Option, QStringList& Arguments)
 {
 	if (ParseImageOption(Option, Arguments) || ParseCameraOption(Option, Arguments) ||
-		ParseColorOption(Option, Arguments) || ParseExportOption(Option, Arguments))
+		ParseColorOption(Option, Arguments) || ParseExportOption(Option, Arguments) || ParseMcpOption(Option, Arguments))
 		return;
 
 	if (Option == QLatin1String("-l") || Option == QLatin1String("--libpath"))
@@ -204,6 +209,11 @@ void lcCommandLineOptions::ParseOption(const QString& Option, QStringList& Argum
 	{
 		mStdErr += tr("Unknown option: '%1'.\n").arg(Option);
 		mParseOK = false;
+
+#ifndef LC_ENABLE_PYTHON
+		if (Option == QLatin1String("--mcp"))
+			mStdErr += tr("--mcp needs a Python-enabled build of LeoCAD. For the MCP server in the window use --mcp-http or --mcp-stdio.\n");
+#endif
 	}
 }
 
@@ -509,6 +519,23 @@ bool lcCommandLineOptions::ParseExportOption(const QString& Option, QStringList&
 	return true;
 }
 
+bool lcCommandLineOptions::ParseMcpOption(const QString& Option, QStringList& Arguments)
+{
+	if (Option == QLatin1String("--mcp-http"))
+		mMcpHttp = true;
+	else if (Option == QLatin1String("--mcp-port"))
+	{
+		if (ParseInteger(Option, Arguments, mMcpPort, LC_MCP_MIN_PORT, LC_MCP_MAX_PORT))
+			mSetMcpPort = true;
+	}
+	else if (Option == QLatin1String("--mcp-stdio"))
+		mMcpStdio = true;
+	else
+		return false;
+
+	return true;
+}
+
 bool lcCommandLineOptions::ParseString(const QString& Option, QStringList& Arguments, QString& Value, bool Required)
 {
 	if (!Arguments.isEmpty() && !Arguments.front().startsWith(QLatin1Char('-')))
@@ -713,6 +740,9 @@ void lcCommandLineOptions::AppendHelp()
 	mStdOut += tr("  -dae, --export-collada [outfile.dae]: Export the model to COLLADA DAE format.\n");
 	mStdOut += tr("  -csv, --export-csv [outfile.csv]: Export the list of pieces used in CSV format.\n");
 	mStdOut += tr("  -html, --export-html [folder]: Create an HTML page for the model.\n");
+	mStdOut += tr("  --mcp-http: Let local MCP clients use this instance of LeoCAD, at http://127.0.0.1:3845/mcp by default.\n");
+	mStdOut += tr("  --mcp-port <port>: Set the port used by --mcp-http, --mcp-stdio or the MCP preference (1024 to 65535).\n");
+	mStdOut += tr("  --mcp-stdio: Serve MCP over standard input and output, uses the instance of LeoCAD that already has the MCP port if there is one.\n");
 	mStdOut += tr("  -v, --version: Output version information and exit.\n");
 	mStdOut += tr("  -?, --help: Display this help message and exit.\n");
 	mStdOut += QLatin1String("\n");
@@ -722,6 +752,7 @@ void lcCommandLineOptions::ValidateOptions()
 {
 	ValidateColorOptions();
 	ValidateCameraOptions();
+	ValidateMcpOptions();
 
 	if (!mExit && mSetImageBackground && !mSaveImage)
 	{
@@ -839,4 +870,40 @@ void lcCommandLineOptions::ValidateCameraOptions()
 		if (mSetCameraPosition)
 			mStdErr += tr("--camera-position is ignored when --camera-angles is set.\n");
 	}
+}
+
+void lcCommandLineOptions::ValidateMcpOptions()
+{
+	if (!mExit && (mMcpHttp || mMcpStdio) && HasExportRequest())
+	{
+		mStdErr += tr("%1 cannot be combined with image or export options.\n").arg(QLatin1String(mMcpHttp ? "--mcp-http" : "--mcp-stdio"));
+		mParseOK = false;
+	}
+
+#ifdef LC_ENABLE_PYTHON
+	// These are two different servers, and the one of --mcp has no window.
+	if (mMcp && (mMcpHttp || mMcpStdio))
+	{
+		mStdErr += tr("--mcp cannot be combined with %1, which is for the MCP server in the window.\n").arg(QLatin1String(mMcpHttp ? "--mcp-http" : "--mcp-stdio"));
+		mParseOK = false;
+	}
+
+	// The client can't answer the dialogs of a script.
+	if (mMcpStdio && !mScriptName.isEmpty())
+	{
+		mStdErr += tr("--mcp-stdio cannot be combined with a Python script.\n");
+		mParseOK = false;
+	}
+#endif
+
+	// The client of --mcp-stdio expects nothing but messages.
+	if (mExit && mMcpStdio)
+	{
+		mStdErr += tr("--mcp-stdio cannot be combined with --version or --help.\n");
+		mStdOut.clear();
+		mParseOK = false;
+	}
+
+	if (mSetMcpPort && !mMcpHttp && !mMcpStdio && (mMcp || !lcGetProfileInt(LC_PROFILE_MCP_ENABLED)))
+		mStdErr += tr("The '%1' option requires --mcp-http, --mcp-stdio or the MCP preference.\n").arg(QLatin1String("--mcp-port"));
 }

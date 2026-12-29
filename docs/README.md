@@ -62,6 +62,25 @@ There are multiple ways to install LeoCAD on Linux.
   available in the Documentation section of https://www.leocad.org
 
 
+# Building Aids
+
+To mirror one half of a model, or to see pieces that overlap or are loose, see [building-aids.md](building-aids.md).
+
+To let LeoCAD suggest building steps for a model, and for how they are saved, see [building-steps.md](building-steps.md).
+
+To make building instructions as a PDF file or on paper, see [instructions.md](instructions.md).
+
+To open files of BrickLink Studio, order the parts of a model at BrickLink, or find the sets that contain a part, see [exchange.md](exchange.md).
+
+
+# AI Assistants
+
+LeoCAD has an optional MCP (Model Context Protocol) server that lets AI
+assistants such as Claude build and change the model that is open in LeoCAD. It
+is off by default and only available to programs on the same computer. See
+[mcp.md](mcp.md) for how to enable it and connect a client.
+
+
 # Online Resources
 
 New users should read the online tutorial located at

@@ -21,6 +21,17 @@
     </message>
 </context>
 <context>
+    <name>lcBrickLinkDialog</name>
+    <message numerus="yes">
+        <location filename="../common/lc_bricklinkdialog.cpp" line="26"/>
+        <source>%n items in the list have the LDraw number, because LeoCAD doesn&apos;t know if BrickLink uses another one. For ordinary parts both are nearly always the same.</source>
+        <translation>
+            <numerusform>%n item in the list has the LDraw number, because LeoCAD doesn&apos;t know if BrickLink uses another one. For ordinary parts both are nearly always the same.</numerusform>
+            <numerusform>%n items in the list have the LDraw number, because LeoCAD doesn&apos;t know if BrickLink uses another one. For ordinary parts both are nearly always the same.</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>lcMainWindow</name>
     <message numerus="yes">
         <location filename="../common/lc_mainwindow.cpp" line="2391"/>
@@ -58,6 +69,17 @@
         <translation>
             <numerusform>Are you sure you want to delete %n submodel?</numerusform>
             <numerusform>Are you sure you want to delete %n submodels?</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>lcPartSetsDialog</name>
+    <message numerus="yes">
+        <location filename="../common/lc_partsetsdialog.cpp" line="26"/>
+        <source>%n sets from the notes in the parts library, which are not complete. There can be more sets with this part.</source>
+        <translation>
+            <numerusform>%n set from the notes in the parts library, which are not complete. There can be more sets with this part.</numerusform>
+            <numerusform>%n sets from the notes in the parts library, which are not complete. There can be more sets with this part.</numerusform>
         </translation>
     </message>
 </context>

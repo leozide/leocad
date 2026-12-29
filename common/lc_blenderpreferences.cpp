@@ -514,7 +514,7 @@ lcBlenderPreferences::lcBlenderPreferences(int Width, int Height, double Scale, 
 		else
 			mBlenderVersionEdit->setText(mBlenderVersion);
 
-		if (QFileInfo(QString("%1/Blender/%2").arg(mDataDir, LC_BLENDER_ADDON_FILE)).isReadable())
+		if (QFileInfo(QString("%1/%2").arg(GetBlenderFolder(), LC_BLENDER_ADDON_FILE)).isReadable())
 		{
 			mModulesBox->setEnabled(false);
 			mImportActBox->setChecked(true);
@@ -934,17 +934,16 @@ void lcBlenderPreferences::ConfigureBlenderAddon(bool TestBlender, bool AddonUpd
 		{
 			PR_OK, PR_FAIL, PR_WAIT, PR_INSTALL, PR_TEST
 		};
-		const QString BlenderDir = QDir::toNativeSeparators(QString("%1/Blender").arg(mDataDir));
+		const QString BlenderDir = QDir::toNativeSeparators(GetBlenderFolder());
 		const QString BlenderConfigDir = QString("%1/setup/addon_setup/config").arg(BlenderDir);
 		const QString BlenderAddonDir = QDir::toNativeSeparators(QString("%1/addons").arg(BlenderDir));
 		const QString BlenderExeCompare = QDir::toNativeSeparators(lcGetProfileString(LC_PROFILE_BLENDER_PATH)).toLower();
 		const QString BlenderInstallFile = QDir::toNativeSeparators(QString("%1/%2").arg(BlenderDir, LC_BLENDER_ADDON_INSTALL_FILE));
 		const QString BlenderTestString = QLatin1String("###TEST_BLENDER###");
 		QByteArray AddonPathsAndModuleNames;
-		QString Message, ShellProgram;
+		QString Message;
 		QStringList Arguments;
 		ProcEnc Result = PR_OK;
-		QFile ScriptFile;
 
 		bool NewBlenderExe = BlenderExeCompare != BlenderExe.toLower();
 
@@ -952,16 +951,25 @@ void lcBlenderPreferences::ConfigureBlenderAddon(bool TestBlender, bool AddonUpd
 			return;
 
 #ifdef Q_OS_WIN
-		ShellProgram = QLatin1String(LC_WINDOWS_SHELL);
-#else
-		ShellProgram = QLatin1String(LC_UNIX_SHELL);
+		if (lcIsBatchFile(BlenderExe))
+		{
+			QMessageBox::warning(this, tr("Install Blender Add-on"), tr("'%1' is a batch file. Choose the Blender program itself.").arg(BlenderExe));
+			return;
+		}
 #endif
+
 		auto ProcessCommand = [&](ProcEnc Action)
 		{
 #ifdef Q_OS_WIN
 			if (Action == PR_INSTALL)
 			{
-				lcRunElevatedProcess(ShellProgram.toStdWString().c_str(), QString("/C %1").arg(ScriptFile.fileName()).toStdWString().c_str(), BlenderDir.toStdWString().c_str());
+				if (!lcIsWindowsProgram(BlenderExe))
+				{
+					QMessageBox::warning(this, tr("Install Blender Add-on"), tr("'%1' is not a program. Choose the Blender program itself.").arg(BlenderExe));
+					return PR_FAIL;
+				}
+
+				lcRunElevatedProcess(BlenderExe.toStdWString().c_str(), lcGetWindowsCommandLine(Arguments).toStdWString().c_str(), BlenderDir.toStdWString().c_str());
 
 				mAddonVersionLabel->clear();
 
@@ -995,25 +1003,14 @@ void lcBlenderPreferences::ConfigureBlenderAddon(bool TestBlender, bool AddonUpd
 
 			mProcess->setStandardErrorFile(QString("%1/stderr-blender-addon-install").arg(BlenderDir));
 
-			if (Action == PR_INSTALL)
-			{
-				mProcess->start(BlenderExe, Arguments);
-			}
-			else
-			{
-#ifdef Q_OS_WIN
-				mProcess->start(ShellProgram, QStringList() << "/C" << ScriptFile.fileName());
-#else
-				mProcess->start(ShellProgram, QStringList() << ScriptFile.fileName());
-#endif
-			}
+			mProcess->start(BlenderExe, Arguments);
 
 			if (!mProcess->waitForStarted())
 			{
 				Message = tr("Cannot start Blender %1 process.\n%2").arg(ProcessAction, QString(mProcess->readAllStandardError()));
 				delete mProcess;
 				mProcess = nullptr;
-				return PR_WAIT;
+				return Action == PR_TEST ? PR_FAIL : PR_WAIT;
 			}
 			else
 			{
@@ -1088,44 +1085,7 @@ void lcBlenderPreferences::ConfigureBlenderAddon(bool TestBlender, bool AddonUpd
 				Arguments << QString("--factory-startup");
 				Arguments << QString("-b");
 				Arguments << QString("--python-expr");
-				Arguments << QString("\"import sys;print('%1');sys.stdout.flush();sys.exit()\"").arg(BlenderTestString);
-
-				bool Error = false;
-
-				QString ScriptName, ScriptCommand;
-
-#ifdef Q_OS_WIN
-				ScriptName =  QLatin1String("blender_test.bat");
-#else
-				ScriptName =  QLatin1String("blender_test.sh");
-#endif
-				ScriptCommand = QString("\"%1\" %2").arg(BlenderExe, Arguments.join(" "));
-
-				ScriptFile.setFileName(QString("%1/%2").arg(QDir::tempPath(), ScriptName));
-				if (ScriptFile.open(QIODevice::WriteOnly | QIODevice::Text))
-				{
-					QTextStream Stream(&ScriptFile);
-#ifdef Q_OS_WIN
-					Stream << QLatin1String("@ECHO OFF& SETLOCAL") << LineEnding;
-#else
-					Stream << QLatin1String("#!/bin/bash") << LineEnding;
-#endif
-					Stream << ScriptCommand << LineEnding;
-					ScriptFile.close();
-				}
-				else
-				{
-					Message = tr("Error writing to file '%1':\n%2.").arg(ScriptFile.fileName(), ScriptFile.errorString());
-					Error = true;
-				}
-
-				if (Error)
-				{
-					StatusUpdate(false);
-					return;
-				}
-
-				QThread::sleep(1);
+				Arguments << QString("import sys;print('%1');sys.stdout.flush();sys.exit()").arg(BlenderTestString);
 
 				Result = ProcessCommand(PR_TEST);
 				bool TestOk = Result != PR_FAIL;
@@ -1287,38 +1247,18 @@ void lcBlenderPreferences::ConfigureBlenderAddon(bool TestBlender, bool AddonUpd
 		}
 
 #ifdef Q_OS_WIN
-		bool Error = false;
+		// A process with other rights doesn't get the environment of this one, so Blender sets it before it runs the add-on's script. The
+		// first script removes the last argument, which has the values, because the second one doesn't know it.
+		QJsonObject Environment;
 
-		QString ScriptName =  QLatin1String("blender_install.bat");
+		const QString LdrawLibPath = lcGetPiecesLibrary()->GetLibraryDirectory();
+		if (!LdrawLibPath.isEmpty())
+			Environment[QLatin1String("LDRAW_DIRECTORY")] = LdrawLibPath;
+		Environment[QLatin1String("ADDONS_TO_LOAD")] = QString::fromUtf8(AddonPathsAndModuleNames);
 
-		ScriptFile.setFileName(QString("%1/%2").arg(QDir::tempPath()).arg(ScriptName));
-		if (ScriptFile.open(QIODevice::WriteOnly | QIODevice::Text))
-		{
-			const QString LdrawLibPath = lcGetPiecesLibrary()->GetLibraryDirectory();
-			QTextStream Stream(&ScriptFile);
-
-			Stream << QLatin1String("@ECHO OFF& SETLOCAL") << Qt::endl;
-			if (!LdrawLibPath.isEmpty())
-				Stream << QLatin1String("SET LDRAW_DIRECTORY=") << LdrawLibPath << Qt::endl;
-			Stream << QLatin1String("SET ADDONS_TO_LOAD=") << AddonPathsAndModuleNames << Qt::endl;
-			Stream << QString("\"%1\"").arg(BlenderExe);
-			for (const QString& Argument : Arguments)
-				Stream << " " << QString("\"%1\"").arg(Argument);
-			Stream << Qt::endl;
-
-			ScriptFile.close();
-		}
-		else
-		{
-			Message = tr("Error writing to file '%1':\n%2.").arg(ScriptFile.fileName(), ScriptFile.errorString());
-			Error = true;
-		}
-
-		if (Error)
-		{
-			StatusUpdate(false);
-			return;
-		}
+		Arguments.insert(1, QLatin1String("--python-expr"));
+		Arguments.insert(2, QLatin1String("import json, os, sys; os.environ.update(json.loads(sys.argv.pop()))"));
+		Arguments << lcGetAsciiJson(Environment);
 #endif
 
 		Result = ProcessCommand(PR_INSTALL);
@@ -1867,7 +1807,7 @@ void lcBlenderPreferences::PathChanged()
 
 void lcBlenderPreferences::GetStandardOutput()
 {
-	const QString LogFile = QString("%1/Blender/stdout-blender-addon-install").arg(mDataDir);
+	const QString LogFile = QString("%1/stdout-blender-addon-install").arg(GetBlenderFolder());
 	QFileInfo FileInfo(LogFile);
 	if (!FileInfo.exists())
 	{
@@ -2019,8 +1959,8 @@ void lcBlenderPreferences::ReadStdOut()
 
 	if (!ErrorsAndWarnings.isEmpty())
 	{
-		const QString StdOutLog = QDir::toNativeSeparators(QString("<br>- See '%1/Blender/stdout-blender-addon-install'")
-																.arg(mDataDir));
+		const QString StdOutLog = QDir::toNativeSeparators(QString("<br>- See '%1/stdout-blender-addon-install'")
+																.arg(GetBlenderFolder()));
 
 		QMessageBox::Icon Icon = QMessageBox::Warning;
 		const QString& Items = Error ? tr("errors%1").arg(Warning ? tr(" and warnings") : "") : Warning ? tr("warnings") : "";
@@ -2042,7 +1982,7 @@ QString lcBlenderPreferences::ReadStdErr(bool& Error) const
 	Error = false;
 	QStringList ReturnLines;
 
-	const QString BlenderDir = QString("%1/Blender").arg(mDataDir);
+	const QString BlenderDir = GetBlenderFolder();
 	QFile File(QString("%1/stderr-blender-addon-install").arg(BlenderDir));
 	if (!File.open(QFile::ReadOnly | QFile::Text))
 	{
@@ -2062,7 +2002,7 @@ QString lcBlenderPreferences::ReadStdErr(bool& Error) const
 
 void lcBlenderPreferences::WriteStdOut()
 {
-	const QString BlenderDir = QString("%1/Blender").arg(mDataDir);
+	const QString BlenderDir = GetBlenderFolder();
 	QFile File(QString("%1/stdout-blender-addon-install").arg(BlenderDir));
 	if (File.open(QFile::WriteOnly | QIODevice::Truncate | QFile::Text))
 	{
@@ -2538,11 +2478,14 @@ QString lcBlenderPreferences::TranslateDefaultText(const QString& Source)
 	return Text;
 }
 
+QString lcBlenderPreferences::GetBlenderFolder()
+{
+	return QStandardPaths::standardLocations(QStandardPaths::AppLocalDataLocation).first() + QLatin1String("/Blender");
+}
+
+// The settings can also be loaded and saved without the dialog, by the first render.
 void lcBlenderPreferences::LoadSettings()
 {
-	QStringList const& DataPathList = QStandardPaths::standardLocations(QStandardPaths::AppLocalDataLocation);
-	gAddonPreferences->mDataDir = DataPathList.first();
-
 	if (QFileInfo(lcGetProfileString(LC_PROFILE_BLENDER_PATH)).isReadable())
 	{
 		if (lcGetProfileString(LC_PROFILE_BLENDER_IMPORT_MODULE).isEmpty())
@@ -2554,7 +2497,7 @@ void lcBlenderPreferences::LoadSettings()
 		lcSetProfileString(LC_PROFILE_BLENDER_IMPORT_MODULE, QString());
 	}
 
-	if (!QDir(QString("%1/Blender/addons/%2").arg(gAddonPreferences->mDataDir, LC_BLENDER_ADDON_RENDER_FOLDER)).isReadable())
+	if (!QDir(QString("%1/addons/%2").arg(GetBlenderFolder(), LC_BLENDER_ADDON_RENDER_FOLDER)).isReadable())
 		lcSetProfileString(LC_PROFILE_BLENDER_IMPORT_MODULE, QString());
 
 	const lcPiecesLibrary* Library = lcGetPiecesLibrary();
@@ -2565,7 +2508,7 @@ void lcBlenderPreferences::LoadSettings()
 
 	if (!NumPaths())
 	{
-		const QString DefaultBlendFile = QString("%1/Blender/config/%2").arg(gAddonPreferences->mDataDir, LC_BLENDER_ADDON_BLEND_FILE);
+		const QString DefaultBlendFile = QString("%1/config/%2").arg(GetBlenderFolder(), LC_BLENDER_ADDON_BLEND_FILE);
 
 		QStringList const AddonPaths = QStringList()
 		/* 0  PATH_BLENDER      */        << lcGetProfileString(LC_PROFILE_BLENDER_PATH)
@@ -2686,8 +2629,8 @@ void lcBlenderPreferences::LoadSettings()
 	}
 	else
 	{
-		const QString LogFile = QString("%1/Blender/stdout-blender-addon-install").arg(gAddonPreferences->mDataDir);
-		if (QFileInfo(LogFile).isReadable())
+		const QString LogFile = QString("%1/stdout-blender-addon-install").arg(GetBlenderFolder());
+		if (gAddonPreferences && QFileInfo(LogFile).isReadable())
 		{
 			QFile File(LogFile);
 			if (File.open(QFile::ReadOnly | QFile::Text))
@@ -2711,43 +2654,51 @@ void lcBlenderPreferences::LoadSettings()
 		}
 	}
 
-	mBlenderSettings[LBL_IMAGE_WIDTH].value = QString::number(gAddonPreferences->mImageWidth);
-	mBlenderSettings[LBL_IMAGE_HEIGHT].value = QString::number(gAddonPreferences->mImageHeight);
-	mBlenderSettings[LBL_RENDER_PERCENTAGE].value = QString::number(gAddonPreferences->mScale * 100);
+	const QString ImageWidth = QString::number(gAddonPreferences ? gAddonPreferences->mImageWidth : lcGetProfileInt(LC_PROFILE_RENDER_WIDTH));
+	const QString ImageHeight = QString::number(gAddonPreferences ? gAddonPreferences->mImageHeight : lcGetProfileInt(LC_PROFILE_RENDER_HEIGHT));
+	const QString RenderPercentage = QString::number(gAddonPreferences ? gAddonPreferences->mScale * 100 : 100);
 
-	mBlenderSettingsMM[LBL_RESOLUTION_WIDTH].value = QString::number(gAddonPreferences->mImageWidth);
-	mBlenderSettingsMM[LBL_RESOLUTION_HEIGHT].value = QString::number(gAddonPreferences->mImageHeight);
-	mBlenderSettingsMM[LBL_RENDER_PERCENTAGE_MM].value = QString::number(gAddonPreferences->mScale * 100);
+	mBlenderSettings[LBL_IMAGE_WIDTH].value = ImageWidth;
+	mBlenderSettings[LBL_IMAGE_HEIGHT].value = ImageHeight;
+	mBlenderSettings[LBL_RENDER_PERCENTAGE].value = RenderPercentage;
+
+	mBlenderSettingsMM[LBL_RESOLUTION_WIDTH].value = ImageWidth;
+	mBlenderSettingsMM[LBL_RESOLUTION_HEIGHT].value = ImageHeight;
+	mBlenderSettingsMM[LBL_RENDER_PERCENTAGE_MM].value = RenderPercentage;
 
 	mBlenderPaths[PATH_BLENDER].value = lcGetProfileString(LC_PROFILE_BLENDER_PATH);
-	gAddonPreferences->mBlenderVersion = lcGetProfileString(LC_PROFILE_BLENDER_VERSION);
-	gAddonPreferences->mAddonVersion = lcGetProfileString(LC_PROFILE_BLENDER_ADDON_VERSION);
+
+	if (gAddonPreferences)
+	{
+		gAddonPreferences->mBlenderVersion = lcGetProfileString(LC_PROFILE_BLENDER_VERSION);
+		gAddonPreferences->mAddonVersion = lcGetProfileString(LC_PROFILE_BLENDER_ADDON_VERSION);
+	}
 }
 
 void lcBlenderPreferences::SaveSettings()
 {
-	if (!NumSettings() || !NumSettingsMM())
+	// Without the dialog, the values can be left from one that was cancelled.
+	if (!gAddonPreferences || !NumSettings() || !NumSettingsMM())
 		LoadSettings();
 
 	QString Key, Value = mBlenderPaths[PATH_BLENDER].value;
-	if (Value.isEmpty())
+	if (Value.isEmpty() && gAddonPreferences)
 		Value = gAddonPreferences->mPathLineEditList[PATH_BLENDER]->text();
 
 	lcSetProfileString(LC_PROFILE_BLENDER_PATH, QDir::toNativeSeparators(Value));
 
-	Value.clear();
-	if (!gAddonPreferences->mBlenderVersion.isEmpty())
-		Value = gAddonPreferences->mBlenderVersion;
-
-	if (!gAddonPreferences->mAddonVersion.isEmpty())
+	if (gAddonPreferences)
 	{
-		gAddonPreferences->mModulesBox->setEnabled(true);
-		gAddonPreferences->mAddonVersionEdit->setText(gAddonPreferences->mAddonVersion);
+		if (!gAddonPreferences->mAddonVersion.isEmpty())
+		{
+			gAddonPreferences->mModulesBox->setEnabled(true);
+			gAddonPreferences->mAddonVersionEdit->setText(gAddonPreferences->mAddonVersion);
+		}
+
+		lcSetProfileString(LC_PROFILE_BLENDER_VERSION, gAddonPreferences->mBlenderVersion);
 	}
 
-	lcSetProfileString(LC_PROFILE_BLENDER_VERSION, Value);
-
-	const QString BlenderConfigDir = QString("%1/Blender/addons/%2/config").arg(gAddonPreferences->mDataDir, LC_BLENDER_ADDON_RENDER_FOLDER);
+	const QString BlenderConfigDir = QString("%1/addons/%2/config").arg(GetBlenderFolder(), LC_BLENDER_ADDON_RENDER_FOLDER);
 
 	Value = lcGetProfileString(LC_PROFILE_BLENDER_LDRAW_CONFIG_PATH);
 	if (!Value.contains(LC_BLENDER_ADDON_RENDER_FOLDER))
@@ -2847,6 +2798,9 @@ void lcBlenderPreferences::SaveSettings()
 	}
 
 	concludeSettingsGroup();
+
+	if (!gAddonPreferences)
+		return;
 
 	const QString preferredImportModule = gAddonPreferences->mImportActBox->isChecked() ? QString("TN") : gAddonPreferences->mImportMMActBox->isChecked() ? QString("MM") : QString();
 
@@ -3467,7 +3421,7 @@ void lcBlenderPreferences::LoadDefaultParameters(QByteArray& Buffer, int Which)
 
 bool lcBlenderPreferences::ExportParameterFile()
 {
-	const QString BlenderConfigDir = QString("%1/Blender/addons/%2/config").arg(gAddonPreferences->mDataDir, LC_BLENDER_ADDON_RENDER_FOLDER);
+	const QString BlenderConfigDir = QString("%1/addons/%2/config").arg(GetBlenderFolder(), LC_BLENDER_ADDON_RENDER_FOLDER);
 	const QString ParameterFile = QString("%1/%2").arg(BlenderConfigDir, LC_BLENDER_ADDON_PARAMS_FILE);
 	QDir ConfigDir(BlenderConfigDir);
 	if(!ConfigDir.exists())

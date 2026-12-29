@@ -72,6 +72,9 @@ public:
 	QString mSaveCSVName;
 	QString mSaveHTMLName;
 	QList<QPair<QString, bool>> mLibraryPaths;
+	bool mMcpHttp = false;
+	bool mMcpStdio = false;
+	int mMcpPort;
 	QString mStdOut;
 	QString mStdErr;
 
@@ -85,6 +88,7 @@ private:
 	bool ParseCameraOption(const QString& Option, QStringList& Arguments);
 	bool ParseColorOption(const QString& Option, QStringList& Arguments);
 	bool ParseExportOption(const QString& Option, QStringList& Arguments);
+	bool ParseMcpOption(const QString& Option, QStringList& Arguments);
 	bool ParseString(const QString& Option, QStringList& Arguments, QString& Value, bool Required);
 	bool ParseInteger(const QString& Option, QStringList& Arguments, int& Value, int Min, int Max);
 	bool ParseUnsigned(const QString& Option, QStringList& Arguments, uint& Value, uint Min, uint Max);
@@ -96,7 +100,9 @@ private:
 	void ValidateOptions();
 	void ValidateColorOptions();
 	void ValidateCameraOptions();
+	void ValidateMcpOptions();
 
+	bool mSetMcpPort = false;
 	QString mPartEdgeContrastOption;
 	QString mLightDarkValueOption;
 	QStringList mStudColorOptions;

@@ -6,6 +6,7 @@
 #include "lc_colors.h"
 #include "lc_mainwindow.h"
 #include "lc_library.h"
+#include "lc_modelproxy.h"
 #include "texfont.h"
 #include "lc_view.h"
 #include "lc_viewsphere.h"
@@ -18,6 +19,8 @@
 #define GL_ELEMENT_ARRAY_BUFFER_ARB GL_ELEMENT_ARRAY_BUFFER
 #define GL_STATIC_DRAW_ARB GL_STATIC_DRAW
 #endif
+
+constexpr int LC_CONTEXT_MAX_QUEUED_DRAW_CALLS = 5000;
 
 std::unique_ptr<QOpenGLContext> lcContext::mOffscreenContext;
 std::unique_ptr<QOffscreenSurface> lcContext::mOffscreenSurface;
@@ -105,6 +108,7 @@ lcContext::lcContext()
 	mOutlineParams[1] = lcVector4(0.0f, 0.0f, 0.0f, 0.0f);
 	mOutlineParams[2] = lcVector4(0.0f, 0.0f, 0.0f, 0.0f);
 	mOutlineParams[3] = lcVector4(0.0f, 0.0f, 0.0f, 0.0f);
+	mTintParams = lcVector4(0.0f, 0.0f, 0.0f, 1.0f);
 	mColorDirty = false;
 	mTextHaloColorDirty = false;
 	mWorldMatrixDirty = false;
@@ -112,6 +116,7 @@ lcContext::lcContext()
 	mProjectionMatrixDirty = false;
 	mViewProjectionMatrixDirty = false;
 	mHighlightParamsDirty = false;
+	mTintParamsDirty = false;
 	mOutlineParamsDirty = false;
 
 	mMaterialType = lcMaterialType::Count;
@@ -187,6 +192,7 @@ void lcContext::ShutdownRenderer()
 		gStringCache.Reset();
 		gTexFont.Reset();
 
+		lcModelProxy::ReleaseAllBuffers(Context);
 		lcView::DestroyResources(Context);
 		Context->DestroyResources();
 		lcViewManipulator::DestroyResources(Context);
@@ -281,6 +287,7 @@ lcResult<void> lcContext::CreateShaderPrograms()
 		":/resources/shaders/unlit_view_sphere_vs.glsl",       // UnlitViewSphere
 		":/resources/shaders/fakelit_color_vs.glsl",           // FakeLitColor
 		":/resources/shaders/fakelit_texture_decal_vs.glsl",   // FakeLitTextureDecal
+		":/resources/shaders/fakelit_vertex_color_vs.glsl",    // FakeLitVertexColor
 		":/resources/shaders/unlit_texture_modulate_vs.glsl"   // OutlineComposite
 	};
 
@@ -297,6 +304,7 @@ lcResult<void> lcContext::CreateShaderPrograms()
 		":/resources/shaders/unlit_view_sphere_ps.glsl",       // UnlitViewSphere
 		":/resources/shaders/fakelit_color_ps.glsl",           // FakeLitColor
 		":/resources/shaders/fakelit_texture_decal_ps.glsl",   // FakeLitTextureDecal
+		":/resources/shaders/fakelit_vertex_color_ps.glsl",    // FakeLitVertexColor
 		":/resources/shaders/outline_composite_ps.glsl"      // OutlineComposite
 	};
 
@@ -352,6 +360,7 @@ lcResult<void> lcContext::CreateShaderPrograms()
 		case lcMaterialType::UnlitViewSphere:
 		case lcMaterialType::FakeLitColor:
 		case lcMaterialType::FakeLitTextureDecal:
+		case lcMaterialType::FakeLitVertexColor:
 		case lcMaterialType::OutlineComposite:
 			Optional = true;
 			break;
@@ -468,6 +477,7 @@ lcResult<void> lcContext::CreateShaderPrograms()
 		mPrograms[MaterialType].HighlightParamsLocation = glGetUniformLocation(Program, "HighlightParams");
 		mPrograms[MaterialType].OutlineParamsLocation = glGetUniformLocation(Program, "OutlineParams");
 		mPrograms[MaterialType].TextHaloColorLocation = glGetUniformLocation(Program, "TextHaloColor");
+		mPrograms[MaterialType].TintParamsLocation = glGetUniformLocation(Program, "TintParams");
 
 		const GLint TextureLocation = glGetUniformLocation(Program, "Texture");
 
@@ -858,6 +868,7 @@ void lcContext::SetMaterial(lcMaterialType MaterialType)
 	mWorldMatrixDirty = true; // todo: change dirty to a bitfield and set the lighting constants dirty here
 	mViewMatrixDirty = true;
 	mHighlightParamsDirty = true;
+	mTintParamsDirty = true;
 	mOutlineParamsDirty = true;
 	mTextHaloColorDirty = true;
 }
@@ -1594,16 +1605,36 @@ void lcContext::FlushState()
 		glUniform4fv(Program.OutlineParamsLocation, 4, mOutlineParams[0].GetFloats());
 		mOutlineParamsDirty = false;
 	}
+
+	if (mTintParamsDirty && Program.TintParamsLocation != -1)
+	{
+		glUniform4fv(Program.TintParamsLocation, 1, mTintParams.GetFloats());
+		mTintParamsDirty = false;
+	}
+}
+
+void lcContext::CountDrawCall()
+{
+	mDrawCallCount++;
+
+	// Software renderers keep everything that isn't drawn yet, which can be more than 2 GB.
+	if (++mQueuedDrawCallCount < LC_CONTEXT_MAX_QUEUED_DRAW_CALLS)
+		return;
+
+	mQueuedDrawCallCount = 0;
+	glFinish();
 }
 
 void lcContext::DrawPrimitives(GLenum Mode, GLint First, GLsizei Count)
 {
 	FlushState();
 	glDrawArrays(Mode, First, Count);
+	CountDrawCall();
 }
 
 void lcContext::DrawIndexedPrimitives(GLenum Mode, GLsizei Count, GLenum Type, int Offset)
 {
 	FlushState();
 	glDrawElements(Mode, Count, Type, mIndexBufferPointer + Offset);
+	CountDrawCall();
 }

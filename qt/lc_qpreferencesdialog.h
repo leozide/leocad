@@ -17,6 +17,10 @@ struct lcPreferencesDialogOptions
 	QString Language;
 	int CheckForUpdates;
 
+	bool McpEnabled;
+	int McpPort;
+	QString McpToken;
+
 	int AASamples;
 	lcStudStyle StudStyle;
 

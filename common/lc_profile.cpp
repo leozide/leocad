@@ -6,6 +6,7 @@
 #include "lc_viewsphere.h"
 #include "lc_renderdialog.h"
 #include "lc_library.h"
+#include "lc_mcpserver.h"
 #include "lc_partselectionwidget.h"
 #include "lc_colors.h"
 
@@ -61,6 +62,9 @@ static lcProfileEntry gProfileEntries[LC_NUM_PROFILE_KEYS] =
 	lcProfileEntry("Settings", "FadeStepsColor", LC_RGBA(128, 128, 128, 128)),                             // LC_PROFILE_FADE_STEPS_COLOR
 	lcProfileEntry("Settings", "HighlightNewParts", 0),                                                    // LC_PROFILE_HIGHLIGHT_NEW_PARTS
 	lcProfileEntry("Settings", "HighlightNewPartsColor", LC_RGBA(255, 242, 0, 192)),                       // LC_PROFILE_HIGHLIGHT_NEW_PARTS_COLOR
+	lcProfileEntry("Settings", "HighlightProblems", false),                                               // LC_PROFILE_HIGHLIGHT_PROBLEMS
+	lcProfileEntry("Settings", "ProblemOverlapColor", LC_RGB(255, 0, 0)),                                 // LC_PROFILE_PROBLEM_OVERLAP_COLOR
+	lcProfileEntry("Settings", "ProblemLooseColor", LC_RGB(255, 140, 0)),                                 // LC_PROFILE_PROBLEM_LOOSE_COLOR
 	lcProfileEntry("Settings", "ShadingMode", static_cast<int>(lcShadingMode::DefaultLights)),             // LC_PROFILE_SHADING_MODE
 	lcProfileEntry("Settings", "HighlightRenderMode", static_cast<int>(lcHighlightRenderMode::Outline)),      // LC_PROFILE_HIGHLIGHT_RENDER_MODE
 	lcProfileEntry("Settings", "BackgroundGradient", false),                                               // LC_PROFILE_BACKGROUND_GRADIENT
@@ -180,7 +184,13 @@ static lcProfileEntry gProfileEntries[LC_NUM_PROFILE_KEYS] =
 	lcProfileEntry("Settings", "DarkEdgeColor", LC_RGBA(27, 42, 52, 255)),                     // LC_PROFILE_DARK_EDGE_COLOR
 	lcProfileEntry("Settings", "PartEdgeContrast", 0.5f),                                      // LC_PROFILE_PART_EDGE_CONTRAST
 	lcProfileEntry("Settings", "PartColorValueLDIndex", 0.5f),                                 // LC_PROFILE_PART_COLOR_VALUE_LD_INDEX
-	lcProfileEntry("Settings", "AutomateEdgeColor", 0)                                         // LC_PROFILE_AUTOMATE_EDGE_COLOR
+	lcProfileEntry("Settings", "AutomateEdgeColor", 0),                                        // LC_PROFILE_AUTOMATE_EDGE_COLOR
+
+	lcProfileEntry("MCP", "Enabled", 0),                                                       // LC_PROFILE_MCP_ENABLED
+	lcProfileEntry("MCP", "Port", LC_MCP_DEFAULT_PORT),                                        // LC_PROFILE_MCP_PORT
+	lcProfileEntry("MCP", "Token", ""),                                                        // LC_PROFILE_MCP_TOKEN
+
+	lcProfileEntry("Instructions", "FollowChanges", true)                                      // LC_PROFILE_INSTRUCTIONS_FOLLOW_CHANGES
 };
 
 void lcProfileInit()

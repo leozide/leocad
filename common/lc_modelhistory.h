@@ -23,6 +23,17 @@ public:
 		Q_UNUSED(ModelPieceData);
 	}
 
+	// Adds the normalized names of the parts that undo and redo can bring back.
+	virtual void AddPieceNames(std::set<std::string>& Names) const
+	{
+		Q_UNUSED(Names);
+	}
+
+	virtual void RenameCallouts(const std::vector<lcInstructionsRename>& Renames)
+	{
+		Q_UNUSED(Renames);
+	}
+
 	virtual bool CanMergeWith(const lcModelHistory* Other) const
 	{
 		Q_UNUSED(Other);
@@ -85,10 +96,11 @@ struct lcModelHistoryEditState
 	lcObjectHistory<lcPieceHistoryState> Pieces;
 	lcObjectHistory<lcCameraHistoryState> Cameras;
 	lcObjectHistory<lcLightHistoryState> Lights;
+	std::optional<lcInstructionsModelData> Instructions; // Empty if they didn't change.
 
 	bool IsEmpty() const
 	{
-		return Groups.IsEmpty() && Pieces.IsEmpty() && Cameras.IsEmpty() && Lights.IsEmpty();
+		return Groups.IsEmpty() && Pieces.IsEmpty() && Cameras.IsEmpty() && Lights.IsEmpty() && !Instructions;
 	}
 };
 
@@ -135,6 +147,16 @@ public:
 		return std::move(mSelection);
 	}
 
+	lcStep GetStartStep() const
+	{
+		return mStartStep;
+	}
+
+	lcStep GetEndStep() const
+	{
+		return mEndStep;
+	}
+
 	const std::vector<lcPieceHistoryState>& GetStartPieces() const
 	{
 		return mStartState.Pieces.GetStates();
@@ -151,6 +173,17 @@ public:
 	void LoadEndState(lcModel* Model) const override;
 	bool StateChanged() const override;
 	void RenamePieces(const std::vector<lcModelPieceRename>& Renames, const lcPieceData* ModelPieceData) override;
+	void AddPieceNames(std::set<std::string>& Names) const override;
+	void RenameCallouts(const std::vector<lcInstructionsRename>& Renames) override;
+
+	// Returns true if it changes something about the pieces. Only valid after SaveEndState().
+	bool HasPieces() const
+	{
+		return !mStartState.Pieces.IsEmpty() || !mEndState.Pieces.IsEmpty();
+	}
+
+	// Returns true if the model is the same as at the start. Only valid before SaveEndState().
+	bool IsStartState(const lcModel* Model) const;
 
 	bool CanMergeWith(const lcModelHistory* Other) const override;
 	void MergeWith(lcModelHistory* Other) override;
@@ -162,6 +195,8 @@ protected:
 	std::unique_ptr<lcModelHistorySelect> mSelection;
 	lcModelHistoryEditState mStartState;
 	lcModelHistoryEditState mEndState;
+	lcStep mStartStep = 1; // The current step of the model before and after the edit, a change of it alone isn't an edit.
+	lcStep mEndStep = 1;
 	lcModelHistoryEditMergeKey mMergeKey;
 };
 

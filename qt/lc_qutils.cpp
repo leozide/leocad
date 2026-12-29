@@ -154,6 +154,83 @@ std::optional<float> lcParseFloatLocalized(const QString& Value, QLocale Locale)
 	return Number;
 }
 
+QString lcGetAsciiJson(const QJsonObject& Object)
+{
+	const QString Json = QString::fromUtf8(QJsonDocument(Object).toJson(QJsonDocument::Compact));
+	QString Text;
+
+	for (QChar Character : Json)
+	{
+		if (Character.unicode() < 128)
+			Text.append(Character);
+		else
+			Text.append(QString::fromLatin1("\\u%1").arg(static_cast<uint>(Character.unicode()), 4, 16, QLatin1Char('0')));
+	}
+
+	return Text;
+}
+
+QString lcGetWindowsCommandLine(const QStringList& Arguments)
+{
+	QStringList Quoted;
+
+	for (const QString& Argument : Arguments)
+	{
+		QString Text = QLatin1String("\"");
+		int Backslashes = 0;
+
+		// Backslashes are only special in front of a quotation mark.
+		for (QChar Character : Argument)
+		{
+			if (Character == QLatin1Char('"'))
+				Text.append(QString(Backslashes + 1, QLatin1Char('\\')));
+
+			Backslashes = Character == QLatin1Char('\\') ? Backslashes + 1 : 0;
+			Text.append(Character);
+		}
+
+		Quoted.append(Text + QString(Backslashes, QLatin1Char('\\')) + QLatin1Char('"'));
+	}
+
+	return Quoted.join(QLatin1Char(' '));
+}
+
+QString lcGetPlainToolTip(const QString& Text)
+{
+	return Qt::mightBeRichText(Text) ? QLatin1String("<span>") + Text.toHtmlEscaped() + QLatin1String("</span>") : Text;
+}
+
+bool lcIsDeviceName(const QString& FileName)
+{
+	static const QRegularExpression Device(QLatin1String("^(CON|PRN|AUX|NUL|CONIN\\$|CONOUT\\$|(COM|LPT)[0-9\\x{b9}\\x{b2}\\x{b3}])\\s*([.:].*)?$"), QRegularExpression::CaseInsensitiveOption | QRegularExpression::DotMatchesEverythingOption);
+
+	return Device.match(FileName.trimmed()).hasMatch();
+}
+
+bool lcIsBatchFile(const QString& FileName)
+{
+	QString Name = FileName;
+
+	// Windows ignores these at the end of a name.
+	while (Name.endsWith(QLatin1Char(' ')) || Name.endsWith(QLatin1Char('.')))
+		Name.chop(1);
+
+	if (Name.endsWith(QLatin1String(".bat"), Qt::CaseInsensitive) || Name.endsWith(QLatin1String(".cmd"), Qt::CaseInsensitive))
+		return true;
+
+	// Files can have other files in them, like "a.bat::$DATA" or "a.exe:b.bat". The only other colon is the one after the drive.
+	static const QRegularExpression Drive(QLatin1String("^([\\\\/]{2}[?.][\\\\/])?[A-Za-z]:"));
+
+	return QString(FileName).remove(Drive).contains(QLatin1Char(':'));
+}
+
+bool lcIsWindowsProgram(const QString& FileName)
+{
+	const QFileInfo Info(FileName);
+
+	return Info.isAbsolute() && Info.isFile() && !Info.isSymLink() && !Info.suffix().compare(QLatin1String("exe"), Qt::CaseInsensitive) && !lcIsBatchFile(FileName);
+}
+
 #ifdef Q_OS_WIN
 
 int lcTerminateChildProcess(QWidget* Parent, const qint64 Pid, const qint64 Ppid)

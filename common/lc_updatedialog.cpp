@@ -7,12 +7,21 @@
 #include "lc_profile.h"
 #include "lc_http.h"
 
+bool lcIsInitialUpdateCheckEnabled()
+{
+	// Programs that start LeoCAD for tests can't change the preferences on all systems.
+	if (qEnvironmentVariableIsSet("LEOCAD_NO_UPDATE_CHECK"))
+		return false;
+
+	return lcGetProfileInt(LC_PROFILE_CHECK_UPDATES) != 0;
+}
+
 void lcDoInitialUpdateCheck()
 {
-	int UpdateFrequency = lcGetProfileInt(LC_PROFILE_CHECK_UPDATES);
-
-	if (UpdateFrequency == 0)
+	if (!lcIsInitialUpdateCheckEnabled())
 		return;
+
+	const int UpdateFrequency = lcGetProfileInt(LC_PROFILE_CHECK_UPDATES);
 
 	QSettings Settings;
 	QDateTime CheckTime = Settings.value("Updates/LastCheck", QDateTime()).toDateTime();

@@ -4,6 +4,7 @@
 
 #define LC_MAX_COLOR_NAME 64
 #define LC_COLOR_DIRECT 0x80000000
+#define LC_COLOR_LDRAW_DIRECT 0x02000000
 #define LC_COLOR_NOCOLOR 0xffffffff
 #define LC_STUD_CYLINDER_COLOR_CODE 4242
 
@@ -45,10 +46,22 @@ bool lcLoadColorFile(lcFile& File, lcStudStyle StudStyle);
 int lcFindColorIndex(quint32 ColorCode);
 int lcGetColorIndex(quint32 ColorCode);
 
+// Returns false for codes that are not in the configuration file and only have a default color.
+bool lcIsKnownColor(quint32 ColorCode);
+
+inline bool lcIsDirectColor(quint32 ColorCode)
+{
+	// LDraw files use the first form, LeoCAD uses the second one for the colors that it adds to the color list.
+	return (ColorCode & 0xff000000) == LC_COLOR_LDRAW_DIRECT || (ColorCode & 0xff000000) == LC_COLOR_DIRECT;
+}
+
 inline quint32 lcGetColorCode(int ColorIndex)
 {
 	return gColorList[ColorIndex].Code;
 }
+
+// Changes when a color gets another value.
+quint32 lcGetColorsRevision();
 
 inline bool lcIsColorTranslucent(size_t ColorIndex)
 {

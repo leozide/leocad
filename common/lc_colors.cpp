@@ -1,5 +1,6 @@
 #include "lc_global.h"
 #include "lc_colors.h"
+#include "lc_modelproxy.h"
 #include "lc_file.h"
 #include "lc_library.h"
 #include "lc_application.h"
@@ -7,6 +8,9 @@
 #include <float.h>
 
 std::vector<lcColor> gColorList;
+static std::unordered_map<quint32, int> gColorIndices; // Of the first colors in the list, see lcFindColorIndex().
+static size_t gColorIndicesSize = 0;
+static quint32 gColorsRevision = 1;
 lcColorGroup gColorGroups[LC_NUM_COLORGROUPS];
 int gEdgeColor;
 int gDefaultColor;
@@ -328,6 +332,9 @@ bool lcLoadColorFile(lcFile& File, lcStudStyle StudStyle)
 		Colors.push_back(NoColor);
 	}
 
+	gColorsRevision++;
+	lcModelProxy::SetChanged();
+
 	for (lcColor& Color : gColorList)
 		Color.Group = LC_NUM_COLORGROUPS;
 
@@ -340,14 +347,13 @@ bool lcLoadColorFile(lcFile& File, lcStudStyle StudStyle)
 
 	for (lcColor& Color : Colors)
 	{
-		int ColorIndex;
+		int ColorIndex = lcFindColorIndex(Color.Code);
 
-		for (ColorIndex = 0; ColorIndex < static_cast<int>(gColorList.size()); ColorIndex++)
-			if (gColorList[ColorIndex].Code == Color.Code)
-				break;
-
-		if (ColorIndex == static_cast<int>(gColorList.size()))
+		if (ColorIndex == -1)
+		{
+			ColorIndex = static_cast<int>(gColorList.size());
 			gColorList.push_back(Color);
+		}
 		else
 			gColorList[ColorIndex] = Color;
 
@@ -363,6 +369,11 @@ bool lcLoadColorFile(lcFile& File, lcStudStyle StudStyle)
 	return Valid;
 }
 
+quint32 lcGetColorsRevision()
+{
+	return gColorsRevision;
+}
+
 void lcLoadDefaultColors(lcStudStyle StudStyle)
 {
 	lcDiskFile ConfigFile(":/resources/ldconfig.ldr");
@@ -373,11 +384,19 @@ void lcLoadDefaultColors(lcStudStyle StudStyle)
 
 int lcFindColorIndex(quint32 ColorCode)
 {
-	for (size_t ColorIdx = 0; ColorIdx < gColorList.size(); ColorIdx++)
-		if (gColorList[ColorIdx].Code == ColorCode)
-			return (int)ColorIdx;
+	// Files can have many direct colors, and each one is added to the list. Colors never get another code or place.
+	if (gColorIndicesSize > gColorList.size())
+	{
+		gColorIndices.clear();
+		gColorIndicesSize = 0;
+	}
 
-	return -1;
+	for (; gColorIndicesSize < gColorList.size(); gColorIndicesSize++)
+		gColorIndices.emplace(gColorList[gColorIndicesSize].Code, static_cast<int>(gColorIndicesSize));
+
+	const auto ColorIt = gColorIndices.find(ColorCode);
+
+	return ColorIt != gColorIndices.end() ? ColorIt->second : -1;
 }
 
 int lcGetColorIndex(quint32 ColorCode)
@@ -386,6 +405,10 @@ int lcGetColorIndex(quint32 ColorCode)
 
 	if (ColorIndex != -1)
 		return ColorIndex;
+
+	// LDraw files write direct colors as 0x2RRGGBB, unless the configuration file defines a color with that code.
+	if ((ColorCode & 0xff000000) == LC_COLOR_LDRAW_DIRECT)
+		return lcGetColorIndex(LC_COLOR_DIRECT | (ColorCode & 0x00ffffff));
 
 	lcColor Color;
 
@@ -419,6 +442,17 @@ int lcGetColorIndex(quint32 ColorCode)
 
 	gColorList.push_back(Color);
 	return (int)gColorList.size() - 1;
+}
+
+bool lcIsKnownColor(quint32 ColorCode)
+{
+	if (lcIsDirectColor(ColorCode))
+		return true;
+
+	const int ColorIndex = lcFindColorIndex(ColorCode);
+
+	// Unknown colors are added to the list when they are used.
+	return ColorIndex != -1 && QString::fromLatin1(gColorList[ColorIndex].Name) != QString::fromLatin1("Color %1").arg(ColorCode, 3, 10, QLatin1Char('0'));
 }
 
 QString lcGetColorToolTip(int ColorIndex)

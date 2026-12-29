@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>lcBrickLinkDialog</class>
+ <widget class="QDialog" name="lcBrickLinkDialog">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>640</width>
+    <height>420</height>
+   </rect>
+  </property>
+  <property name="whatsThis">
+   <string>&lt;p&gt;&lt;b&gt;Wanted List&lt;/b&gt;&lt;/p&gt;&lt;p&gt;These parts can't be ordered at BrickLink as they are, or will need a second look after the upload.&lt;/p&gt;&lt;p&gt;Choose Export Anyway to save the list, or select rows and choose Select Pieces to change these pieces in the model.&lt;/p&gt;</string>
+  </property>
+  <property name="windowTitle">
+   <string>Export BrickLink</string>
+  </property>
+  <layout class="QVBoxLayout" name="verticalLayout">
+   <item>
+    <widget class="QLabel" name="summary">
+     <property name="wordWrap">
+      <bool>true</bool>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QTreeWidget" name="issues">
+     <property name="accessibleName">
+      <string>Problems</string>
+     </property>
+     <property name="toolTip">
+      <string>Select the parts to change.</string>
+     </property>
+     <property name="whatsThis">
+      <string>&lt;p&gt;&lt;b&gt;Problems&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Parts with the same problem are below its description. The number of pieces includes the ones in submodels.&lt;/p&gt;</string>
+     </property>
+     <property name="selectionMode">
+      <enum>QAbstractItemView::ExtendedSelection</enum>
+     </property>
+     <property name="uniformRowHeights">
+      <bool>true</bool>
+     </property>
+     <column>
+      <property name="text">
+       <string>Part</string>
+      </property>
+     </column>
+     <column>
+      <property name="text">
+       <string>Color</string>
+      </property>
+     </column>
+     <column>
+      <property name="text">
+       <string>Pieces</string>
+      </property>
+     </column>
+    </widget>
+   </item>
+   <item>
+    <widget class="QLabel" name="unconfirmed">
+     <property name="wordWrap">
+      <bool>true</bool>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QDialogButtonBox" name="buttonBox">
+     <property name="standardButtons">
+      <set>QDialogButtonBox::Cancel|QDialogButtonBox::Help</set>
+     </property>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections>
+  <connection>
+   <sender>buttonBox</sender>
+   <signal>accepted()</signal>
+   <receiver>lcBrickLinkDialog</receiver>
+   <slot>accept()</slot>
+  </connection>
+  <connection>
+   <sender>buttonBox</sender>
+   <signal>rejected()</signal>
+   <receiver>lcBrickLinkDialog</receiver>
+   <slot>reject()</slot>
+  </connection>
+ </connections>
+</ui>

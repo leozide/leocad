@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>lcPartSetsDialog</class>
+ <widget class="QDialog" name="lcPartSetsDialog">
+  <property name="minimumSize">
+   <size>
+    <width>420</width>
+    <height>0</height>
+   </size>
+  </property>
+  <property name="whatsThis">
+   <string>&lt;p&gt;&lt;b&gt;Sets with This Part&lt;/b&gt;&lt;/p&gt;&lt;p&gt;The authors of the parts library wrote down some of the sets that a part is in, mostly for printed parts and stickers. Ordinary bricks usually have no such notes.&lt;/p&gt;</string>
+  </property>
+  <property name="windowTitle">
+   <string>Sets with This Part</string>
+  </property>
+  <layout class="QVBoxLayout" name="verticalLayout">
+   <item>
+    <widget class="QLabel" name="part">
+     <property name="textFormat">
+      <enum>Qt::PlainText</enum>
+     </property>
+     <property name="wordWrap">
+      <bool>true</bool>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QListWidget" name="sets">
+     <property name="accessibleName">
+      <string>Sets</string>
+     </property>
+     <property name="toolTip">
+      <string>Numbers of the sets with this part.</string>
+     </property>
+     <property name="selectionMode">
+      <enum>QAbstractItemView::ExtendedSelection</enum>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QLabel" name="note">
+     <property name="wordWrap">
+      <bool>true</bool>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QDialogButtonBox" name="buttonBox">
+     <property name="standardButtons">
+      <set>QDialogButtonBox::Close|QDialogButtonBox::Help</set>
+     </property>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections>
+  <connection>
+   <sender>buttonBox</sender>
+   <signal>rejected()</signal>
+   <receiver>lcPartSetsDialog</receiver>
+   <slot>reject()</slot>
+  </connection>
+ </connections>
+</ui>

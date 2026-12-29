@@ -10,6 +10,7 @@
 #include "lc_findreplacewidget.h"
 #include "lc_library.h"
 #include "lc_mainwindow.h"
+#include "lc_mcplongtools_test.h"
 #include "lc_partselectionwidget.h"
 #include "lc_partselectionpopup.h"
 #include "lc_profile.h"
@@ -25,6 +26,7 @@
 #include "lc_selectdialog.h"
 #include "lc_shortcuts.h"
 #include "lc_thumbnailmanager.h"
+#include "lc_testlibrary.h"
 #include "lc_texture.h"
 #include "lc_traintrack.h"
 #include "lc_view.h"
@@ -56,6 +58,16 @@ public:
 private:
 	std::shared_ptr<Project> mPrevious;
 };
+
+// Returns the question that the window asks without blocking.
+static QMessageBox* FindQuestion(const lcMainWindow& Window)
+{
+	for (QMessageBox* Box : Window.findChildren<QMessageBox*>())
+		if (Box->isVisible() && !Box->isModal())
+			return Box;
+
+	return nullptr;
+}
 
 class lcModelInstanceTestScene : public lcScene
 {
@@ -115,7 +127,8 @@ static bool HasConnectionPlacement(const std::optional<lcPreviewInsertPieceInfo>
 	return Placement && !lcMatrix33Similar(lcMatrix33(Placement->Transform), lcMatrix33Identity());
 }
 
-class lcModelInstanceTests : public QObject
+// Qt Test also runs the inherited test functions.
+class lcModelInstanceTests : public lcMcpLongToolsTests
 {
 	Q_OBJECT
 
@@ -128,6 +141,10 @@ private slots:
 
 		// Release deferred asset references before the next fixture replaces the library.
 		QCoreApplication::sendPostedEvents(nullptr, QEvent::User + 1);
+
+		// The file of a project that stays open is deleted with its folder, and the question about that would block a later test that shows a dialog.
+		if (lcGetActiveProject())
+			lcGetActiveProject()->DetachFile();
 	}
 
 	void ProjectOperations_data();
@@ -238,6 +255,8 @@ private slots:
 	void CommandLineOptions();
 	void CommandLineParsing_data();
 	void CommandLineParsing();
+	void CommandLineMcp_data();
+	void CommandLineMcp();
 	void CommandLineColors_data();
 	void CommandLineColors();
 	void CommandLineColorValidation_data();
@@ -287,7 +306,6 @@ private slots:
 
 private:
 	static QByteArray CreateAddonArchive(const QByteArray& Name, const QByteArray& Data, quint32 Mode, quint32 DeclaredSize, bool BadCrc, bool Deflated);
-	static QByteArray CreateArchive(const std::map<QByteArray, QByteArray>& Files);
 	static void SetLogicalViewSize(lcView* View, int Width, int Height);
 	void SeparateRotations(lcMainWindow* Window, lcModel* Model);
 	void CameraContexts(lcMainWindow* Window, lcView* View, lcModel* Main, lcModel* A, lcModel* B);
@@ -327,55 +345,6 @@ QByteArray lcModelInstanceTests::CreateAddonArchive(const QByteArray& Name, cons
 	Stream.writeRawData(Name.constData(), Name.size());
 	const quint32 CentralSize = static_cast<quint32>(Zip.size()) - CentralOffset;
 	Stream << quint32(0x06054b50) << quint16(0) << quint16(0) << quint16(1) << quint16(1)
-		<< CentralSize << CentralOffset << quint16(0);
-	return Zip;
-}
-
-QByteArray lcModelInstanceTests::CreateArchive(const std::map<QByteArray, QByteArray>& Files)
-{
-	struct Entry
-	{
-		QByteArray Name;
-		QByteArray Data;
-		quint32 Crc;
-		quint32 Offset;
-	};
-
-	QByteArray Zip;
-	QDataStream Stream(&Zip, QIODevice::WriteOnly);
-	Stream.setByteOrder(QDataStream::LittleEndian);
-	std::vector<Entry> Entries;
-
-	for (const auto& [Name, Data] : Files)
-	{
-		quint32 Crc = 0xffffffff;
-		for (unsigned char Byte : Data)
-		{
-			Crc ^= Byte;
-			for (int Bit = 0; Bit < 8; Bit++)
-				Crc = (Crc >> 1) ^ (0xedb88320u & (0u - (Crc & 1u)));
-		}
-		Crc ^= 0xffffffff;
-
-		const quint32 Offset = static_cast<quint32>(Zip.size());
-		Stream << quint32(0x04034b50) << quint16(20) << quint16(0) << quint16(0) << quint32(0)
-			<< Crc << quint32(Data.size()) << quint32(Data.size()) << quint16(Name.size()) << quint16(0);
-		Stream.writeRawData(Name.constData(), Name.size());
-		Stream.writeRawData(Data.constData(), Data.size());
-		Entries.push_back({ Name, Data, Crc, Offset });
-	}
-
-	const quint32 CentralOffset = static_cast<quint32>(Zip.size());
-	for (const Entry& Item : Entries)
-	{
-		Stream << quint32(0x02014b50) << quint16(0x0314) << quint16(20) << quint16(0) << quint16(0) << quint32(0)
-			<< Item.Crc << quint32(Item.Data.size()) << quint32(Item.Data.size()) << quint16(Item.Name.size())
-			<< quint16(0) << quint16(0) << quint16(0) << quint16(0) << (quint32(0100644) << 16) << Item.Offset;
-		Stream.writeRawData(Item.Name.constData(), Item.Name.size());
-	}
-
-	const quint32 CentralSize = static_cast<quint32>(Zip.size()) - CentralOffset;
-	Stream << quint32(0x06054b50) << quint16(0) << quint16(0) << quint16(Entries.size()) << quint16(Entries.size())
 		<< CentralSize << CentralOffset << quint16(0);
 	return Zip;
 }
@@ -828,7 +797,7 @@ void lcModelInstanceTests::ConnectionsWithArchiveCacheInvalidation()
 		"1 16 10 0 -10 1 0 0 0 1 0 0 0 1 stud.dat\n"
 		"1 16 -10 0 -10 1 0 0 0 1 0 0 0 1 stud.dat\n";
 	const QByteArray Triangle = "0 Test piece\n3 16 0 0 0 1 0 0 0 1 0\n";
-	const QByteArray OfficialArchive = CreateArchive({
+	const QByteArray OfficialArchive = lcCreateTestArchive({
 		{ "ldraw/parts/studfixture.dat", BrickGeometry },
 		{ "ldraw/p/stug-2x2.dat", StudSubpart },
 		{ "ldraw/p/stud.dat", Triangle },
@@ -853,7 +822,7 @@ void lcModelInstanceTests::ConnectionsWithArchiveCacheInvalidation()
 			"0 !LDCAD SNAP_CYL [id=kept] [secs=R 6 4] [pos=0 8 0]\n"
 			"0 !LDCAD SNAP_INCL [ref=scaled.dat] [pos=10 0 0] [ori=-1 0 0 0 1 0 0 0 1] [scale=2 1 2] [grid=2 1 20 0]\n";
 		const QByteArray Scaled = "0 !LDCAD SNAP_CYL [secs=R 6 4] [scale=ROnly] [pos=1 0 0]\n";
-		return CreateArchive({
+		return lcCreateTestArchive({
 			{ StudPath, Stud },
 			{ "parts/3701.dat", Brick3701 },
 			{ "p/connhole.dat", Hole },
@@ -1025,7 +994,7 @@ void lcModelInstanceTests::ConnectionsWithArchiveCacheInvalidation()
 	QVERIFY(Write(QDir(UnpackedPath).filePath("parts/studfixture.dat"), BrickGeometry));
 	QVERIFY(Write(QDir(UnpackedPath).filePath("p/stug-2x2.dat"), StudSubpart));
 	QVERIFY(Write(QDir(UnpackedPath).filePath("p/stud.dat"), Triangle + UnpackedStud));
-	QVERIFY(Write(QDir(UnpackedPath).filePath("shadow.bin"), CreateArchive({ { "parts/unrelated.dat", "0 unrelated\n" } })));
+	QVERIFY(Write(QDir(UnpackedPath).filePath("shadow.bin"), lcCreateTestArchive({ { "parts/unrelated.dat", "0 unrelated\n" } })));
 	QVERIFY(Library.Load(UnpackedPath, false, false));
 	QCOMPARE(Library.GetLibraryPath(), UnpackedPath);
 	QCOMPARE(Library.GetLibraryDirectory(), UnpackedPath);
@@ -1088,7 +1057,7 @@ void lcModelInstanceTests::ConnectionsNestedIncludes()
 	Part.close();
 	QFile Archive(Directory.filePath("shadow.bin"));
 	QVERIFY(Archive.open(QIODevice::WriteOnly));
-	const QByteArray Data = CreateArchive(Shadow);
+	const QByteArray Data = lcCreateTestArchive(Shadow);
 	QCOMPARE(Archive.write(Data), static_cast<qint64>(Data.size()));
 	Archive.close();
 
@@ -4290,7 +4259,7 @@ void lcModelInstanceTests::AssetSourcePathsStayInMemory()
 	QVERIFY(Child);
 	const std::vector<QString> MergeOrder{ Original.path(), Destination.path() };
 	QVERIFY(Child->GetAssetSearchDirectories() == MergeOrder);
-	const lcResult<QByteArray> Clipboard = Document.SerializeModel(Child, true, 0, lcModelSaveMode::Document);
+	const lcResult<QByteArray> Clipboard = Document.SerializeModel(Child, true, 0, lcModelSaveMode::Document, false);
 	QVERIFY(Clipboard);
 	QVERIFY(!Clipboard.value().contains("MODEL ASSET_SOURCE"));
 	QVERIFY(Document.Save(Saved.fileName()));
@@ -4328,12 +4297,12 @@ void lcModelInstanceTests::ModelTerminatorsAndClipboardIdentity()
 	QCOMPARE(RoundTrip, Expected);
 
 	lcModel* Root = Document.GetMainModel();
-	const lcResult<QByteArray> Export = Document.SerializeModel(Root, false, 0, lcModelSaveMode::CompletedModel);
+	const lcResult<QByteArray> Export = Document.SerializeModel(Root, false, 0, lcModelSaveMode::CompletedModel, false);
 	QVERIFY(Export);
 	QCOMPARE(int(Export.value().count("0 NOFILE")), 2);
 	QCOMPARE(Root->GetPieces().size(), size_t(1));
 	Root->GetPieces().front()->SetSelected(true);
-	const lcResult<QByteArray> Selection = Document.SerializeModel(Root, true, 0, lcModelSaveMode::Document);
+	const lcResult<QByteArray> Selection = Document.SerializeModel(Root, true, 0, lcModelSaveMode::Document, false);
 	QVERIFY(Selection);
 	QVERIFY(Selection.value().startsWith("0 FILE main.ldr\n"));
 	QCOMPARE(int(Selection.value().count("0 NOFILE")), 2);
@@ -4364,7 +4333,7 @@ void lcModelInstanceTests::ModelTerminatorsAndClipboardIdentity()
 	QVERIFY(lcClipboardData::FromMimeData(MimeData.get()).ProjectId.isNull());
 
 	Project Plain;
-	const lcResult<QByteArray> Single = Plain.SerializeModel(Plain.GetMainModel(), false, 0, lcModelSaveMode::Document);
+	const lcResult<QByteArray> Single = Plain.SerializeModel(Plain.GetMainModel(), false, 0, lcModelSaveMode::Document, false);
 	QVERIFY(Single);
 	QVERIFY(!Single.value().contains("0 FILE "));
 	QVERIFY(!Single.value().contains("0 NOFILE"));
@@ -10353,6 +10322,8 @@ void lcModelInstanceTests::CommandLineOptions()
 	QVERIFY(Help.mParseOK);
 	QVERIFY(Help.mExit);
 	QVERIFY(Help.mStdOut.contains("--background-gradient"));
+	for (const char* Option : { "--mcp-http:", "--mcp-port", "--mcp-stdio" })
+		QVERIFY(Help.mStdOut.contains(Option));
 
 	QTemporaryFile Model;
 	QVERIFY(Model.open());
@@ -10428,6 +10399,70 @@ void lcModelInstanceTests::CommandLineParsing()
 	}
 	if (Options.mSetFadeStepsColor)
 		QCOMPARE(Options.mFadeStepsColor, LC_RGBA(0x11, 0x22, 0x33, 0x80));
+}
+
+void lcModelInstanceTests::CommandLineMcp_data()
+{
+	QTest::addColumn<QStringList>("Arguments");
+	QTest::addColumn<bool>("Valid");
+	QTest::addColumn<bool>("Enabled");
+	QTest::addColumn<bool>("Stdio");
+	QTest::addColumn<int>("Port");
+	QTest::addColumn<QString>("Message");
+	const QString InvalidValue = "Invalid parameter value specified for the '--mcp-port' option";
+	const QString Conflict = "--mcp-http cannot be combined with image or export options.";
+	QTest::newRow("default") << QStringList() << true << false << false << 3845 << QString();
+	QTest::newRow("enabled") << QStringList{ "--mcp-http" } << true << true << false << 3845 << QString();
+	QTest::newRow("port") << QStringList{ "--mcp-http", "--mcp-port", "4000" } << true << true << false << 4000 << QString();
+	QTest::newRow("lowest-port") << QStringList{ "--mcp-port", "1024", "--mcp-http" } << true << true << false << 1024 << QString();
+	QTest::newRow("highest-port") << QStringList{ "--mcp-http", "--mcp-port", "65535" } << true << true << false << 65535 << QString();
+	QTest::newRow("stdio") << QStringList{ "--mcp-stdio", "--mcp-port", "4000" } << true << false << true << 4000 << QString();
+	QTest::newRow("port-only") << QStringList{ "--mcp-port", "4000" } << true << false << false << 4000 << QString("requires --mcp-http, --mcp-stdio or the MCP preference");
+	QTest::newRow("missing-port") << QStringList{ "--mcp-http", "--mcp-port" } << false << true << false << 3845 << QString("Not enough parameters for the '--mcp-port' option.");
+	QTest::newRow("option-as-port") << QStringList{ "--mcp-port", "--mcp-http" } << false << true << false << 3845 << QString("Not enough parameters for the '--mcp-port' option.");
+	QTest::newRow("reserved-port") << QStringList{ "--mcp-http", "--mcp-port", "1023" } << false << true << false << 3845 << InvalidValue;
+	QTest::newRow("large-port") << QStringList{ "--mcp-http", "--mcp-port", "65536" } << false << true << false << 3845 << InvalidValue;
+	QTest::newRow("bad-port") << QStringList{ "--mcp-http", "--mcp-port", "80a" } << false << true << false << 3845 << InvalidValue;
+	QTest::newRow("image") << QStringList{ "--mcp-http", "-i", "out.png" } << false << true << false << 3845 << Conflict;
+	QTest::newRow("export") << QStringList{ "--export-csv", "out.csv", "--mcp-http" } << false << true << false << 3845 << Conflict;
+#ifdef LC_ENABLE_PYTHON
+	const QString Headless = "--mcp cannot be combined with ";
+	QTest::newRow("headless-http") << QStringList{ "--mcp", "--mcp-http" } << false << true << false << 3845 << Headless + "--mcp-http";
+	QTest::newRow("headless-stdio") << QStringList{ "--mcp-stdio", "--mcp" } << false << false << true << 3845 << Headless + "--mcp-stdio";
+#else
+	const QString Headless = "--mcp needs a Python-enabled build of LeoCAD. For the MCP server in the window use --mcp-http or --mcp-stdio.";
+	QTest::newRow("headless") << QStringList{ "--mcp" } << false << false << false << 3845 << Headless;
+	QTest::newRow("headless-http") << QStringList{ "--mcp", "--mcp-http" } << false << true << false << 3845 << Headless;
+	QTest::newRow("headless-stdio") << QStringList{ "--mcp-stdio", "--mcp" } << false << false << true << 3845 << Headless;
+#endif
+	QTest::newRow("both") << QStringList{ "--mcp-http", "--mcp-stdio" } << true << true << true << 3845 << QString();
+	QTest::newRow("stdio-image") << QStringList{ "--mcp-stdio", "-i", "out.png" } << false << false << true << 3845 << QString("--mcp-stdio cannot be combined with image or export options.");
+	QTest::newRow("stdio-version") << QStringList{ "--mcp-stdio", "--version" } << false << false << true << 3845 << QString("--mcp-stdio cannot be combined with --version or --help.");
+	QTest::newRow("stdio-help") << QStringList{ "--help", "--mcp-stdio" } << false << false << true << 3845 << QString("--mcp-stdio cannot be combined with --version or --help.");
+}
+
+void lcModelInstanceTests::CommandLineMcp()
+{
+	QFETCH(QStringList, Arguments);
+	QFETCH(bool, Valid);
+	QFETCH(bool, Enabled);
+	QFETCH(bool, Stdio);
+	QFETCH(int, Port);
+	QFETCH(QString, Message);
+	Arguments = QStringList{ "leocad", "model.ldr" } + Arguments;
+	const lcCommandLineOptions Options(Arguments);
+	QCOMPARE(Options.mParseOK, Valid);
+	QCOMPARE(Options.mMcpHttp, Enabled);
+	QCOMPARE(Options.mMcpStdio, Stdio);
+	QCOMPARE(Options.mMcpPort, Port);
+	QVERIFY(Options.mStdOut.isEmpty());
+	QCOMPARE(Options.mProjectName, QString("model.ldr"));
+	if (Message.isEmpty())
+		QVERIFY2(Options.mStdErr.isEmpty(), qPrintable(Options.mStdErr));
+	else
+		QVERIFY2(Options.mStdErr.contains(Message), qPrintable(Options.mStdErr));
+	if (Valid)
+		QVERIFY(!Options.HasExportRequest());
 }
 
 void lcModelInstanceTests::CommandLineColors_data()
@@ -11231,26 +11266,19 @@ void lcModelInstanceTests::ProjectWatcherSwitch()
 	int Questions = 0;
 	connect(&Responder, &QTimer::timeout, [&]()
 	{
-		QMessageBox* Box = qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
+		QMessageBox* Box = FindQuestion(Window);
 
 		if (!Box)
 			return;
 
-		if (Box == FirstPrompt)
-		{
-			if (Questions == 2)
-				Box->button(QMessageBox::No)->click();
-
-			return;
-		}
-
 		Questions++;
 
+		// The question isn't modal, and doesn't make sense anymore in another project.
 		if (Questions == 1)
 		{
 			FirstPrompt = Box;
 			gApplication->SetProject(B.value());
-			QTimer::singleShot(2000, Box, &QDialog::reject);
+			QVERIFY(!FindQuestion(Window));
 			return;
 		}
 
@@ -11258,14 +11286,15 @@ void lcModelInstanceTests::ProjectWatcherSwitch()
 	});
 	Responder.start(10);
 
-	QTRY_VERIFY(B.value()->IsModified());
-	QCOMPARE(Questions, 2);
-	QVERIFY(!B.value()->HasFileChangedOnDisk());
+	QTRY_COMPARE(Questions, 2);
+	QTRY_VERIFY(!FirstPrompt);
+	QVERIFY(B.value()->IsModified());
+	QTRY_VERIFY(!B.value()->HasFileChangedOnDisk());
 	QVERIFY(A.value()->HasFileChangedOnDisk());
 	gApplication->SetProject(A.value());
-	QTRY_VERIFY(A.value()->IsModified());
-	QCOMPARE(Questions, 3);
-	QVERIFY(!A.value()->HasFileChangedOnDisk());
+	QTRY_COMPARE(Questions, 3);
+	QVERIFY(A.value()->IsModified());
+	QTRY_VERIFY(!A.value()->HasFileChangedOnDisk());
 }
 
 void lcModelInstanceTests::ProjectSynthNotifications()
@@ -11389,7 +11418,8 @@ void lcModelInstanceTests::ProjectPrompts()
 	{
 		QWidget* Modal = QApplication::activeModalWidget();
 
-		if (QMessageBox* Box = qobject_cast<QMessageBox*>(Modal))
+		// The question about a changed file isn't modal.
+		if (QMessageBox* Box = Modal ? qobject_cast<QMessageBox*>(Modal) : FindQuestion(Window))
 		{
 			Questions++;
 
@@ -11480,7 +11510,7 @@ void lcModelInstanceTests::ProjectPrompts()
 	Answer = QMessageBox::Yes;
 	QVERIFY(Success(gApplication->ActivateProject(B)));
 	QTRY_COMPARE(Questions, 1);
-	QCOMPARE(B->GetMainModel()->GetProperties().mDescription, QString("After prompt"));
+	QTRY_COMPARE(B->GetMainModel()->GetProperties().mDescription, QString("After prompt"));
 	QVERIFY(!A->IsWatchingFile() && B->IsWatchingFile());
 
 	// Failed save during activation is an error, not a cancelled switch.
@@ -11525,22 +11555,20 @@ void lcModelInstanceTests::ProjectPrompts()
 	Answer = QMessageBox::Discard;
 	QVERIFY(Write(First, External));
 	QTRY_COMPARE(Questions, 1);
+	QTRY_COMPARE(Conflict.value()->GetMainModel()->GetProperties().mDescription, QString("External edit"));
 	QCOMPARE(Read(First), External);
-	QCOMPARE(Conflict.value()->GetMainModel()->GetProperties().mDescription, QString("External edit"));
 	QVERIFY(!Conflict.value()->IsModified());
 
 	lcModel* Local = Conflict.value()->GetMainModel();
 	Local->SetDescription("Keep me");
 	Conflict.value()->MarkAsModified();
-	Answer = QMessageBox::No;
-	QVERIFY(Window.ProjectFileChanged(Conflict.value()));
+	QVERIFY(Window.ResolveFileChange(Conflict.value(), QMessageBox::No));
 	QCOMPARE(Conflict.value()->GetMainModel(), Local);
 	QVERIFY(Conflict.value()->IsModified());
 	QCOMPARE(Read(First), External);
 
-	Answer = QMessageBox::Save;
 	DuringSave = nullptr;
-	QVERIFY(!Window.ProjectFileChanged(Conflict.value()));
+	QVERIFY(!Window.ResolveFileChange(Conflict.value(), QMessageBox::Save));
 	QCOMPARE(Conflict.value()->GetFileName(), First);
 	QVERIFY(Conflict.value()->IsModified());
 
@@ -11555,12 +11583,12 @@ void lcModelInstanceTests::ProjectPrompts()
 		QMetaObject::invokeMethod(Dialog, "accept");
 		QCOMPARE(Selected, Destination);
 	};
-	QVERIFY(!Window.ProjectFileChanged(Conflict.value()));
+	QVERIFY(!Window.ResolveFileChange(Conflict.value(), QMessageBox::Save));
 	QVERIFY(Conflict.value()->IsModified());
 	QCOMPARE(Read(First), External);
 
 	Destination = Root.filePath("copy.ldr");
-	QVERIFY(Window.ProjectFileChanged(Conflict.value()));
+	QVERIFY(Window.ResolveFileChange(Conflict.value(), QMessageBox::Save));
 	QCOMPARE(Conflict.value()->GetFileName(), Destination);
 	QVERIFY(!Conflict.value()->IsModified());
 	QVERIFY(Read(Destination).contains("Keep me"));

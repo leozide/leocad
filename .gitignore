@@ -39,4 +39,5 @@ uic_wrapper.bat
 appdir
 LeoCAD-Windows*.exe
 *.snap
+__pycache__/
 *.pyc

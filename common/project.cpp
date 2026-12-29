@@ -1,12 +1,13 @@
 #include "lc_global.h"
 #include "lc_math.h"
 #include "lc_mesh.h"
+#include "lc_meshloader.h"
+#include "lc_texture.h"
 #include "lc_previewwidget.h"
 #include "piece.h"
 #include "lc_piecedata.h"
 #include "camera.h"
 #include "project.h"
-#include "lc_instructions.h"
 #include "light.h"
 #include "lc_mainwindow.h"
 #include "lc_view.h"
@@ -14,9 +15,15 @@
 #include "lc_thumbnailmanager.h"
 #include "lc_application.h"
 #include "lc_profile.h"
+#include "lc_exportfolder.h"
 #include "lc_file.h"
+#include "lc_imagereader.h"
+#include "lc_studioimport.h"
 #include "lc_zipfile.h"
+#include "lc_modelcheck.h"
 #include "lc_modellistdialog.h"
+#include "lc_partdecorator.h"
+#include "lc_povrayexport.h"
 #include "lc_bricklink.h"
 #include "lc_string.h"
 #include "lc_colors.h"
@@ -94,7 +101,6 @@ Project::~Project()
 void Project::ReleaseContents()
 {
 	mFileCheckTimer.stop();
-	mInstructions.reset();
 	ClearModels();
 	lcGetPiecesLibrary()->ReleaseProjectPieceData(this);
 }
@@ -116,8 +122,10 @@ lcResult<void> Project::Close()
 	mFileRevision++;
 	ReleaseContents();
 	mDocumentBlocks.clear();
+	mLoadWarnings.clear();
 	mEmbeddedData.clear();
-	mEmbeddedDataIndex.clear();
+	mEmbeddedDataIndex.Edit().clear();
+	mDecorationPictures.clear();
 	mTabLayout.clear();
 	return lcResult<void>();
 }
@@ -133,14 +141,20 @@ void Project::ReplaceContents(Project& Candidate)
 
 	mClipboardIdentity = Candidate.mClipboardIdentity;
 	mModified = Candidate.mModified;
+	mFileOutdated = Candidate.mFileOutdated;
 	mFileName = std::move(Candidate.mFileName);
 	mFileHash = std::move(Candidate.mFileHash);
 	mFileExists = Candidate.mFileExists;
 	mFileReadable = Candidate.mFileReadable;
 	mFileReadAttempts = 0;
+	mFileChangePending = Candidate.mFileChangePending;
 	mDocumentBlocks = std::move(Candidate.mDocumentBlocks);
+	mLoadWarnings = std::move(Candidate.mLoadWarnings);
+	mStudioImportReport = std::move(Candidate.mStudioImportReport);
 	mEmbeddedData = std::move(Candidate.mEmbeddedData);
-	mEmbeddedDataIndex = std::move(Candidate.mEmbeddedDataIndex);
+	mEmbeddedDataIndex = Candidate.mEmbeddedDataIndex;
+	mDecorationPictures = std::move(Candidate.mDecorationPictures);
+	mBlockedFiles = std::move(Candidate.mBlockedFiles);
 	mModels = std::move(Candidate.mModels);
 	mActiveModel = Candidate.mActiveModel;
 	Candidate.mActiveModel = nullptr;
@@ -166,23 +180,37 @@ lcPieceData* Project::FindPieceData(const std::string& Name) const
 
 void Project::RegisterPieceData(const std::string& Name, lcPieceData* PieceData)
 {
-	mPieceIndex[Name] = PieceData;
+	lcPieceData*& Entry = mPieceIndex[Name];
+
+	if (Entry == PieceData)
+		return;
+
+	Entry = PieceData;
+	mPieceNames[PieceData].push_back(Name);
 }
 
 void Project::UnregisterPieceData(lcPieceData* PieceData)
 {
-	for (std::map<std::string, lcPieceData*>::iterator It = mPieceIndex.begin(); It != mPieceIndex.end();)
+	const auto Names = mPieceNames.find(PieceData);
+
+	if (Names == mPieceNames.end())
+		return;
+
+	for (const std::string& Name : Names->second)
 	{
-		if (It->second == PieceData)
-			It = mPieceIndex.erase(It);
-		else
-			It++;
+		const auto Entry = mPieceIndex.find(Name);
+
+		if (Entry != mPieceIndex.end() && Entry->second == PieceData)
+			mPieceIndex.erase(Entry);
 	}
+
+	mPieceNames.erase(Names);
 }
 
 void Project::ClearPieceDataIndex()
 {
 	mPieceIndex.clear();
+	mPieceNames.clear();
 }
 
 void Project::TransferPieceDataIndexTo(Project* Destination)
@@ -193,7 +221,7 @@ void Project::TransferPieceDataIndexTo(Project* Destination)
 			Destination->RegisterPieceData(Entry.first, Entry.second);
 	}
 
-	mPieceIndex.clear();
+	ClearPieceDataIndex();
 }
 
 bool Project::CanShareMergePieceData(const lcPieceData* Existing, const lcPieceData* Incoming)
@@ -236,6 +264,11 @@ bool Project::HasActiveBatchEdit() const
 }
 
 bool Project::IsModified() const
+{
+	return mFileOutdated || HasEdits();
+}
+
+bool Project::HasEdits() const
 {
 	if (mModified)
 		return true;
@@ -367,6 +400,10 @@ QString Project::GetNewModelName(QWidget* ParentWidget, const QString& DialogTit
 
 lcResult<QString> Project::ValidateModelName(QString Name, const QString& CurrentName, const QStringList& ExistingModels) const
 {
+	// Files don't have the spaces around a name, so it could be the same as another one after loading them.
+	if (Name != CurrentName)
+		Name = Name.trimmed();
+
 	if (Name.isEmpty())
 		return lcUnexpected(tr("The submodel name cannot be empty."));
 
@@ -464,6 +501,7 @@ lcResult<lcModel*> Project::AddModel(const QString& Name, const lcModel* Duplica
 		return lcUnexpected(Created.error());
 
 	mModels.emplace_back(std::move(Created.value()));
+	NotifyModelsChanged();
 
 	if (gMainWindow && this == lcGetActiveProject())
 	{
@@ -508,8 +546,15 @@ lcResult<void> Project::RemoveModel(lcModel& Model)
 	if (mActiveModel == &Model)
 		mActiveModel = nullptr;
 
+	const lcInstructionsRename Removed{ Model.GetFileName(), QString() };
+
 	mModels.erase(It);
 	mModified = true;
+
+	for (const std::unique_ptr<lcModel>& Other : mModels)
+		Other->RenameCallouts({ Removed });
+
+	NotifyModelsChanged();
 	UpdateModelList(mActiveModel ? mActiveModel : GetMainModel());
 	return lcResult<void>();
 }
@@ -526,8 +571,26 @@ lcModel* Project::CreateNewModel(bool ShowModel)
 	if (Name.isEmpty())
 		return nullptr;
 
+	return AddEmptyModel(Name, ShowModel);
+}
+
+void Project::NotifyModelsChanged() const
+{
+	if (!mIsPreview)
+		emit gApplication->GetProjectNotifier()->ModelsChanged(this);
+}
+
+lcModel* Project::AppendEmptyModel(const QString& Name)
+{
 	mModels.emplace_back(std::move(CreateModel(Name, nullptr).value()));
-	lcModel* Model = mModels.back().get();
+	NotifyModelsChanged();
+
+	return mModels.back().get();
+}
+
+lcModel* Project::AddEmptyModel(const QString& Name, bool ShowModel)
+{
+	lcModel* Model = AppendEmptyModel(Name);
 
 	if (ShowModel)
 	{
@@ -545,6 +608,935 @@ lcModel* Project::CreateNewModel(bool ShowModel)
 		SetActiveModel(mActiveModel, true);
 
 	return Model;
+}
+
+bool Project::CanLoadProjectFile(const std::string& Name)
+{
+	if (mBlockFiles)
+		mBlockedFiles.insert(Name);
+
+	return mBlockedFiles.find(Name) == mBlockedFiles.end();
+}
+
+void Project::AllowProjectFile(const std::string& Name)
+{
+	mBlockedFiles.erase(Name);
+}
+
+// Counts the levels of submodels, without recursion because there can be any number of them. It also counts the submodels that a model has with all
+// levels below it, where each one counts again for each copy of the models that use it.
+class lcModelLevels
+{
+public:
+	// The replacements are used instead of the current models of these pieces.
+	explicit lcModelLevels(std::unordered_map<const lcPieceData*, const lcModel*> Replacements = {})
+		: mReplacements(std::move(Replacements))
+	{
+	}
+
+	// Counts at least this number of levels for a model, even if it has less.
+	void SetMinLevels(const lcModel* Model, int Levels)
+	{
+		mMinLevelsModel = Model;
+		mMinLevels = Levels;
+	}
+
+	// Counts as if a model had more submodels than it has now, or less if the number is negative.
+	void SetAddedSubmodels(const lcModel* Model, qint64 Count)
+	{
+		mAddedSubmodelsModel = Model;
+		mAddedSubmodels = Count;
+	}
+
+	qint64 GetSubmodelCount(const lcModel* Model)
+	{
+		GetLevels(Model);
+
+		return mSubmodelCounts[Model];
+	}
+
+	// The number can double with each level, so it would overflow without a limit.
+	static qint64 AddSubmodelCount(qint64 Count, qint64 Added)
+	{
+		return std::min(Count + Added, Q_INT64_C(1) << 40);
+	}
+
+	lcResult<void> CheckSubmodelCount(const lcModel* Model)
+	{
+		if (GetSubmodelCount(Model) <= Project::MaxPlacedSubmodels)
+			return lcResult<void>();
+
+		return lcUnexpected(Project::tr("Model '%1' would have more than %2 submodels. A submodel counts again for each copy of the models that use it.").arg(Model->GetFileName(), QString::number(Project::MaxPlacedSubmodels)));
+	}
+
+	// Returns 1 for a model without submodels, or 0 if a model contains itself. Placeholders and files count as models, because they can become one.
+	int GetLevels(const lcModel* Model)
+	{
+		struct lcEntry
+		{
+			const lcModel* Model;
+			size_t PieceIndex;
+			int Levels;
+			qint64 SubmodelCount;
+		};
+
+		const auto Existing = mLevels.find(Model);
+
+		if (Existing != mLevels.end())
+			return Existing->second;
+
+		// Models have 0 levels while they are in this list.
+		std::vector<lcEntry> Entries = { { Model, 0, GetMinLevels(Model), GetAddedSubmodels(Model) } };
+		mLevels.emplace(Model, 0);
+
+		while (!Entries.empty())
+		{
+			lcEntry& Entry = Entries.back();
+			const std::vector<std::unique_ptr<lcPiece>>& Pieces = Entry.Model->GetPieces();
+			const lcModel* NextModel = nullptr;
+
+			for (; Entry.PieceIndex < Pieces.size(); Entry.PieceIndex++)
+			{
+				const lcPieceData* PieceData = Pieces[Entry.PieceIndex]->mPieceData.Get();
+
+				if (PieceData->IsLibraryPiece())
+					continue;
+
+				const auto Replacement = mReplacements.find(PieceData);
+				const lcModel* Submodel = Replacement != mReplacements.end() ? Replacement->second : PieceData->IsModel() ? PieceData->GetModel() : nullptr;
+				int Levels = 1;
+
+				if (Submodel)
+				{
+					const auto SubmodelLevels = mLevels.find(Submodel);
+
+					// This piece is looked at again after the submodel.
+					if (SubmodelLevels == mLevels.end())
+					{
+						NextModel = Submodel;
+						break;
+					}
+
+					Levels = SubmodelLevels->second;
+
+					if (!Levels)
+						return 0;
+
+					Entry.SubmodelCount = AddSubmodelCount(Entry.SubmodelCount, mSubmodelCounts[Submodel] + 1);
+				}
+
+				Entry.Levels = std::max(Entry.Levels, Levels + 1);
+			}
+
+			if (NextModel)
+			{
+				mLevels.emplace(NextModel, 0);
+				Entries.push_back({ NextModel, 0, GetMinLevels(NextModel), GetAddedSubmodels(NextModel) });
+				continue;
+			}
+
+			mLevels[Entry.Model] = Entry.Levels;
+			mSubmodelCounts[Entry.Model] = Entry.SubmodelCount;
+			Entries.pop_back();
+		}
+
+		return mLevels[Model];
+	}
+
+protected:
+	int GetMinLevels(const lcModel* Model) const
+	{
+		return Model == mMinLevelsModel ? mMinLevels : 1;
+	}
+
+	qint64 GetAddedSubmodels(const lcModel* Model) const
+	{
+		return Model == mAddedSubmodelsModel ? mAddedSubmodels : 0;
+	}
+
+	std::unordered_map<const lcPieceData*, const lcModel*> mReplacements;
+	std::unordered_map<const lcModel*, int> mLevels;
+	std::unordered_map<const lcModel*, qint64> mSubmodelCounts;
+	const lcModel* mMinLevelsModel = nullptr;
+	int mMinLevels = 1;
+	const lcModel* mAddedSubmodelsModel = nullptr;
+	qint64 mAddedSubmodels = 0;
+};
+
+// Returns the number of levels that a submodel of a model can have.
+int Project::GetMaxSubmodelLevels(const lcModel* Model) const
+{
+	// The models that contain this one have more levels than any other, so the difference is the number of levels above it.
+	constexpr int MinLevels = 1 << 24;
+	lcModelLevels ModelLevels;
+
+	ModelLevels.SetMinLevels(Model, MinLevels);
+
+	int Levels = ModelLevels.GetLevels(Model);
+
+	for (const std::unique_ptr<lcModel>& ProjectModel : mModels)
+		Levels = std::max(Levels, ModelLevels.GetLevels(ProjectModel.get()));
+
+	return MaxModelLevels - (Levels - MinLevels + 1);
+}
+
+lcResult<void> Project::CheckSubmodelLevels(const lcPieceData* PieceData, int MaxSubmodelLevels)
+{
+	if (PieceData->IsLibraryPiece())
+		return lcResult<void>();
+
+	const int Levels = PieceData->IsModel() ? lcModelLevels().GetLevels(PieceData->GetModel()) : 1;
+
+	if (Levels <= MaxSubmodelLevels)
+		return lcResult<void>();
+
+	return lcUnexpected(tr("'%1' can't be placed in this model because there would be more than %2 levels of submodels.").arg(QString::fromLatin1(PieceData->mFileName), QString::number(MaxModelLevels)));
+}
+
+lcResult<void> Project::CheckSubmodelLevels(const lcModel* Model, const std::vector<const lcPieceData*>& PieceData) const
+{
+	std::set<const lcPieceData*> Submodels;
+
+	for (const lcPieceData* Submodel : PieceData)
+		if (Submodel && !Submodel->IsLibraryPiece())
+			Submodels.insert(Submodel);
+
+	if (Submodels.empty())
+		return lcResult<void>();
+
+	const int MaxSubmodelLevels = GetMaxSubmodelLevels(Model);
+
+	for (const lcPieceData* Submodel : Submodels)
+	{
+		const lcResult<void> Result = CheckSubmodelLevels(Submodel, MaxSubmodelLevels);
+
+		if (!Result)
+			return Result;
+	}
+
+	return CheckSubmodelCount(Model, PieceData, {});
+}
+
+lcResult<void> Project::CheckSubmodelCount(const lcModel* Model, const std::vector<const lcPieceData*>& Added, const std::vector<const lcPieceData*>& Removed) const
+{
+	lcModelLevels CurrentLevels;
+	const auto GetCount = [&CurrentLevels](const std::vector<const lcPieceData*>& PieceData)
+	{
+		qint64 Count = 0;
+
+		for (const lcPieceData* Submodel : PieceData)
+			if (Submodel && Submodel->IsModel())
+				Count = lcModelLevels::AddSubmodelCount(Count, CurrentLevels.GetSubmodelCount(Submodel->GetModel()) + 1);
+
+		return Count;
+	};
+
+	const qint64 AddedCount = GetCount(Added) - GetCount(Removed);
+
+	if (AddedCount <= 0)
+		return lcResult<void>();
+
+	lcModelLevels NewLevels;
+
+	NewLevels.SetAddedSubmodels(Model, AddedCount);
+
+	for (const std::unique_ptr<lcModel>& ProjectModel : mModels)
+	{
+		const lcResult<void> Result = NewLevels.CheckSubmodelCount(ProjectModel.get());
+
+		if (!Result)
+			return Result;
+	}
+
+	return lcResult<void>();
+}
+
+std::pair<const lcModel*, qint64> Project::GetLargestSubmodel(const std::vector<const lcPieceData*>& PieceData)
+{
+	lcModelLevels ModelLevels;
+	std::unordered_map<const lcModel*, qint64> Counts;
+	const lcModel* Largest = nullptr;
+
+	for (const lcPieceData* Submodel : PieceData)
+	{
+		if (!Submodel || !Submodel->IsModel())
+			continue;
+
+		const lcModel* const Model = Submodel->GetModel();
+		qint64& Count = Counts[Model];
+
+		Count = lcModelLevels::AddSubmodelCount(Count, ModelLevels.GetSubmodelCount(Model) + 1);
+
+		if (!Largest || Count > Counts[Largest])
+			Largest = Model;
+	}
+
+	return { Largest, Largest ? ModelLevels.GetSubmodelCount(Largest) : 0 };
+}
+
+// Returns an error if new models, which are not in the project yet, contain themselves or add too many levels or submodels.
+lcResult<void> Project::CheckNewModels(const std::vector<std::unique_ptr<lcModel>>& Models) const
+{
+	std::unordered_map<const lcPieceData*, const lcModel*> Replacements;
+
+	// New models don't have a piece data yet, so look for the ones that references to their names use.
+	for (const std::unique_ptr<lcModel>& Model : Models)
+		if (const lcPieceData* PieceData = FindPieceData(lcPiecesLibrary::NormalizePieceDataName(Model->GetFileName().toLatin1().constData())))
+			Replacements.emplace(PieceData, Model.get());
+
+	lcModelLevels ModelLevels(Replacements);
+	bool HasSubmodels = false;
+	const auto MakeLevelsError = [](const QString& Name, int Levels)
+	{
+		return lcUnexpected(tr("Model '%1' would have %2 levels of submodels, there can't be more than %3.").arg(Name, QString::number(Levels), QString::number(MaxModelLevels)));
+	};
+
+	for (const std::unique_ptr<lcModel>& Model : Models)
+	{
+		const int Levels = ModelLevels.GetLevels(Model.get());
+
+		if (!Levels)
+			return lcUnexpected(tr("Model '%1' can't contain itself, directly or in one of its submodels.").arg(Model->GetFileName()));
+
+		if (Levels > MaxModelLevels)
+			return MakeLevelsError(Model->GetFileName(), Levels);
+
+		const lcResult<void> SubmodelCount = ModelLevels.CheckSubmodelCount(Model.get());
+
+		if (!SubmodelCount)
+			return SubmodelCount;
+
+		HasSubmodels |= Levels > 1;
+	}
+
+	// The models that use the new ones only get more levels and submodels if these have submodels.
+	if (!HasSubmodels || Replacements.empty())
+		return lcResult<void>();
+
+	for (const std::unique_ptr<lcModel>& Model : mModels)
+	{
+		if (Replacements.find(Model->GetPieceData()) != Replacements.end())
+			continue;
+
+		const int Levels = ModelLevels.GetLevels(Model.get());
+
+		if (Levels > MaxModelLevels)
+			return MakeLevelsError(Model->GetFileName(), Levels);
+
+		const lcResult<void> SubmodelCount = ModelLevels.CheckSubmodelCount(Model.get());
+
+		if (!SubmodelCount)
+			return SubmodelCount;
+	}
+
+	return lcResult<void>();
+}
+
+lcResult<lcModel*> Project::SetModelLDraw(const QString& Name, const QByteArray& LDraw)
+{
+	QStringList Warnings;
+	const lcResult<std::vector<lcModel*>> Models = SetModelsLDraw({ { Name, LDraw } }, Warnings, nullptr);
+
+	if (!Models)
+		return lcUnexpected(Models.error());
+
+	return Models.value().front();
+}
+
+std::vector<std::string> Project::GetModelTextures(const lcModel* Model)
+{
+	QByteArray Text;
+
+	// Most models have many lines but no textures.
+	for (const QString& Line : Model->GetFileLines())
+		if (Line.contains(QLatin1String("!TEXMAP")))
+			Text += Line.trimmed().toUtf8() + "\n1\n";
+
+	std::vector<std::string> LongNames;
+	std::vector<std::string> Names = lcMeshLoader::GetTextureReferences(Text, LongNames);
+
+	Names.insert(Names.end(), LongNames.begin(), LongNames.end());
+
+	return Names;
+}
+
+QStringList Project::GetMissingPictures(bool CheckContents) const
+{
+	constexpr int MaxNames = 100; // Each one is looked for in several folders.
+	QStringList Names;
+	std::set<QString> Found;
+
+	for (const std::unique_ptr<lcModel>& Model : mModels)
+	{
+		const std::vector<QString> Directories = Model->GetAssetSearchDirectories();
+
+		for (const std::string& Reference : GetModelTextures(Model.get()))
+		{
+			const QString Name = QString::fromLatin1(Reference.c_str());
+
+			if (Names.contains(Name) || Found.find(Name) != Found.end())
+				continue;
+
+			if (Names.size() == MaxNames)
+				return Names;
+
+			if (lcGetPiecesLibrary()->HasTexture(Name, Directories, mEmbeddedDataIndex.Get(), CheckContents))
+				Found.insert(Name);
+			else
+				Names += Name;
+		}
+	}
+
+	return Names;
+}
+
+QString Project::GetNameList(const QStringList& Names)
+{
+	constexpr int MaxNames = 10;
+	constexpr int MaxLength = 100;
+	QStringList ShortNames;
+
+	for (const QString& Name : Names.mid(0, MaxNames))
+		ShortNames += Name.size() > MaxLength ? Name.left(MaxLength / 2) + QLatin1String("...") + Name.right(MaxLength / 2) : Name;
+
+	const QString NameList = ShortNames.join(QLatin1String(", "));
+
+	return Names.size() > MaxNames ? tr("%1 and other ones").arg(NameList) : NameList;
+}
+
+void Project::AddTextureWarnings()
+{
+	QStringList Refused;
+	QStringList Missing;
+	QStringList TooLong;
+
+	for (const QString& Name : GetMissingPictures(false))
+	{
+		if (Name.size() >= LC_TEXTURE_NAME_LEN)
+			TooLong += Name;
+		else if (lcGetPiecesLibrary()->IsTextureNameRefused(Name, mEmbeddedDataIndex.Get()))
+			Refused += Name;
+		else
+			Missing += Name;
+	}
+
+	if (!Refused.isEmpty())
+		AddLoadWarning(tr("Pictures in other folders are not shown, put them in the folder of the file or in its folder 'textures': %1").arg(GetNameList(Refused)));
+
+	if (!Missing.isEmpty())
+		AddLoadWarning(tr("These pictures were not found in the folder of the file or in the parts library, links to other folders are not followed: %1").arg(GetNameList(Missing)));
+
+	if (!TooLong.isEmpty())
+		AddLoadWarning(tr("These pictures are not shown because their names have more than %1 characters: %2").arg(QString::number(LC_TEXTURE_NAME_LEN - 1), GetNameList(TooLong)));
+}
+
+std::set<QString> Project::GetUsedPictures(const lcModel* Model) const
+{
+	std::set<QString> Names;
+
+	for (const std::string& Reference : GetModelTextures(Model))
+	{
+		const QString Name = QString::fromStdString(Reference);
+
+		for (const QString& FileName : { Name, Name + QLatin1String(".png"), QLatin1String("textures/") + Name + QLatin1String(".png") })
+			if (FindEmbeddedData(FileName))
+				Names.insert(NormalizeEmbeddedDataName(FileName));
+	}
+
+	return Names;
+}
+
+QStringList Project::GetDrawnPartLines(const lcModel* Model)
+{
+	const lcPieceData* const BasePart = Model->GetBasePart();
+	QStringList Lines{ BasePart ? QString::fromLatin1(BasePart->mFileName) : QString(), Model->GetProperties().mDescription, QString::number(Model->GetPieces().size()) };
+
+	for (const QString& Line : Model->GetFileLines())
+		Lines += Line.trimmed();
+
+	return Lines;
+}
+
+std::vector<lcModel*> Project::GetUnusedDecoratedParts() const
+{
+	std::vector<lcModel*> Unused;
+
+	// Parts that somebody else changed are models like all other ones.
+	for (const std::unique_ptr<lcModel>& Model : mModels)
+		if (Model != mModels.front() && !Model->GetDecoratedPartLines().isEmpty() && Model->GetDecoratedPartLines() == GetDrawnPartLines(Model.get()))
+			Unused.push_back(Model.get());
+
+	if (Unused.empty())
+		return Unused;
+
+	std::unordered_set<const lcModel*> Used;
+
+	for (const std::unique_ptr<lcModel>& Model : mModels)
+	{
+		for (const std::unique_ptr<lcPiece>& Piece : Model->GetPieces())
+			if (Piece->mPieceData && Piece->mPieceData->IsModel())
+				Used.insert(Piece->mPieceData->GetModel());
+
+		// Lines inside of a texture aren't pieces.
+		for (const QString& Line : Model->GetFileLines())
+		{
+			if (!Line.contains(QLatin1String("!:")))
+				continue;
+
+			const QString Name = Line.trimmed().section(QRegularExpression(QLatin1String("\\s+")), 16);
+			const lcPieceData* const PieceData = Name.isEmpty() ? nullptr : FindPieceData(lcPiecesLibrary::NormalizePieceDataName(Name.toLatin1().constData()));
+
+			if (PieceData && PieceData->IsModel())
+				Used.insert(PieceData->GetModel());
+		}
+	}
+
+	Unused.erase(std::remove_if(Unused.begin(), Unused.end(), [&Used](const lcModel* Model) { return Used.find(Model) != Used.end(); }), Unused.end());
+
+	return Unused;
+}
+
+std::vector<const lcModel*> Project::GetSavedModels() const
+{
+	const std::vector<lcModel*> Unused = GetUnusedDecoratedParts();
+	std::vector<const lcModel*> Models;
+
+	for (const std::unique_ptr<lcModel>& Model : mModels)
+		if (std::find(Unused.begin(), Unused.end(), Model.get()) == Unused.end())
+			Models.push_back(Model.get());
+
+	return Models;
+}
+
+std::set<QString> Project::GetUnsavedPictures(const std::vector<const lcModel*>& SavedModels) const
+{
+	std::set<QString> Pictures = mDecorationPictures;
+
+	for (const lcModel* Model : SavedModels)
+	{
+		if (Pictures.empty())
+			break;
+
+		for (const QString& Name : GetUsedPictures(Model))
+			Pictures.erase(Name);
+	}
+
+	return Pictures;
+}
+
+std::set<std::string> Project::GetHistoryPieceNames() const
+{
+	std::set<std::string> Names;
+
+	for (const std::unique_ptr<lcModel>& Model : mModels)
+		Model->AddHistoryPieceNames(Names);
+
+	return Names;
+}
+
+// Undo, views and other places can still need a part that has no pieces. The model has one reference itself.
+bool Project::CanDeleteDecoratedPart(const lcModel* Model, const std::set<std::string>& HistoryPieceNames) const
+{
+	return Model != mActiveModel && Model->GetPieceData()->GetRefCount() == 1 && (!gMainWindow || !gMainWindow->HasTabForModel(Model)) &&
+		HistoryPieceNames.find(lcPiecesLibrary::NormalizePieceDataName(Model->GetFileName().toLatin1().constData())) == HistoryPieceNames.end();
+}
+
+// Pictures of decorated parts that are replaced or removed.
+void Project::RemoveUnusedPictures()
+{
+	std::vector<const lcModel*> Models;
+
+	for (const std::unique_ptr<lcModel>& Model : mModels)
+		Models.push_back(Model.get());
+
+	for (const QString& Name : GetUnsavedPictures(Models))
+		RemoveEmbeddedData(Name);
+}
+
+void Project::DeleteDecoratedPart(const lcModel* Model)
+{
+	mDocumentBlocks.erase(std::remove_if(mDocumentBlocks.begin(), mDocumentBlocks.end(), [Model](const DocumentBlock& Block) { return Block.Model == Model; }), mDocumentBlocks.end());
+	mModels.erase(std::remove_if(mModels.begin(), mModels.end(), [Model](const std::unique_ptr<lcModel>& Entry) { return Entry.get() == Model; }), mModels.end());
+	NotifyModelsChanged();
+}
+
+// Returns the number of pictures in the project, with the ones that aren't saved, and the size of their text.
+std::pair<qint64, qint64> Project::GetEmbeddedDataSize() const
+{
+	qint64 Size = 0;
+
+	for (const std::shared_ptr<const lcEmbeddedData>& Picture : mEmbeddedData)
+		Size += Picture->EncodedData.size();
+
+	return { static_cast<qint64>(mEmbeddedData.size()), Size };
+}
+
+// Returns false if there are still more pictures, because something other than a piece uses them.
+bool Project::RemoveOldDecoratedParts(qint64 MaxCount, qint64 MaxSize, const lcModel* KeepModel, QStringList* RemovedParts)
+{
+	const auto IsBelowLimit = [this, MaxCount, MaxSize]()
+	{
+		const auto [Count, Size] = GetEmbeddedDataSize();
+
+		return Count <= MaxCount && Size <= MaxSize;
+	};
+
+	if (IsBelowLimit())
+		return true;
+
+	RemoveUnusedPictures();
+
+	const std::set<std::string> HistoryPieceNames = GetHistoryPieceNames();
+
+	for (const lcModel* Model : GetUnusedDecoratedParts())
+	{
+		if (IsBelowLimit())
+			break;
+
+		if (Model == KeepModel || !CanDeleteDecoratedPart(Model, HistoryPieceNames))
+			continue;
+
+		if (RemovedParts)
+			RemovedParts->append(Model->GetFileName());
+
+		DeleteDecoratedPart(Model);
+		RemoveUnusedPictures();
+	}
+
+	return IsBelowLimit();
+}
+
+lcResult<void> Project::RemoveDecoratedPart(lcModel* Model)
+{
+	const QString Name = Model->GetFileName();
+
+	if (!Model->IsDecoratedPart() || !Model->GetPieces().empty())
+		return lcUnexpected(tr("'%1' can't be removed, because it isn't a decorated part.").arg(Name));
+
+	if (Model == GetMainModel())
+		return lcUnexpected(tr("'%1' can't be removed, because it's the main model.").arg(Name));
+
+	const QStringList PreviousLines = Model->GetDecoratedPartLines();
+
+	Model->SetDecoratedPartLines(GetDrawnPartLines(Model));
+
+	const std::vector<lcModel*> Unused = GetUnusedDecoratedParts();
+
+	if (std::find(Unused.begin(), Unused.end(), Model) == Unused.end())
+	{
+		QStringList Users;
+
+		Model->SetDecoratedPartLines(PreviousLines);
+
+		for (const std::unique_ptr<lcModel>& User : mModels)
+			if (std::any_of(User->GetPieces().begin(), User->GetPieces().end(), [Model](const std::unique_ptr<lcPiece>& Piece) { return Piece->mPieceData == Model->GetPieceData(); }))
+				Users += User->GetFileName();
+
+		return lcUnexpected(tr("'%1' can't be removed, because pieces in these models use it: %2").arg(Name, Users.join(QLatin1String(", "))));
+	}
+
+	const std::set<QString> Pictures = GetUsedPictures(Model);
+
+	mDecorationPictures.insert(Pictures.begin(), Pictures.end());
+
+	if (CanDeleteDecoratedPart(Model, GetHistoryPieceNames()))
+	{
+		DeleteDecoratedPart(Model);
+		RemoveUnusedPictures();
+	}
+
+	mModified = true;
+
+	return lcResult<void>();
+}
+
+void Project::RemoveEmbeddedData(const QString& FileName)
+{
+	const std::shared_ptr<const lcEmbeddedData> Data = FindEmbeddedData(FileName);
+
+	mDecorationPictures.erase(NormalizeEmbeddedDataName(FileName));
+	mEmbeddedDataIndex.Edit().erase(NormalizeEmbeddedDataName(FileName));
+	mEmbeddedData.erase(std::remove(mEmbeddedData.begin(), mEmbeddedData.end(), Data), mEmbeddedData.end());
+	mDocumentBlocks.erase(std::remove_if(mDocumentBlocks.begin(), mDocumentBlocks.end(), [&Data](const DocumentBlock& Block) { return Block.Data && Block.Data == Data; }), mDocumentBlocks.end());
+}
+
+std::shared_ptr<const lcEmbeddedData> Project::MakeEmbeddedData(const QString& FileName, const QByteArray& Bytes)
+{
+	std::shared_ptr<lcEmbeddedData> Data = std::make_shared<lcEmbeddedData>();
+
+	Data->FileName = FileName;
+	Data->EncodedData = Bytes.toBase64();
+	Data->RawBlock = "0 !DATA " + FileName.toUtf8() + "\r\n";
+
+	for (int Position = 0; Position < Data->EncodedData.size(); Position += 80)
+		Data->RawBlock += "0 !: " + Data->EncodedData.mid(Position, 80) + "\r\n";
+
+	return Data;
+}
+
+// Reads the part like it will be read from the saved file, and only returns it if nothing in it is read as something else.
+lcResult<std::unique_ptr<Project>> Project::ReadDecoratedPart(const lcDecoratedPart& Part, const lcEmbeddedData& Picture)
+{
+	std::unique_ptr<Project> Result = std::make_unique<Project>(true);
+
+	Result->ClearModels();
+	lcGetPiecesLibrary()->ReleaseProjectPieceData(Result.get());
+	Result->mBlockFiles = true;
+
+	const QByteArray Text = "0 FILE " + Part.Name.toUtf8() + "\r\n" + Part.LDraw;
+	const lcResult<void> LoadResult = Result->LoadLDrawDocument(Text + Picture.RawBlock, nullptr, false);
+	const lcModel* const Model = LoadResult && Result->mModels.size() == 1 ? Result->mModels.front().get() : nullptr;
+	const lcPieceData* const BasePart = Model ? Model->GetBasePart() : nullptr;
+	const std::vector<std::string> References = lcMeshLoader::GetTextureReferences(Text);
+	QStringList Lines, ExpectedLines;
+
+	if (Model)
+		for (const QString& Line : Model->GetFileLines())
+			Lines += Line.trimmed();
+
+	// The title, the name, the author and the original part are properties of the model.
+	const QList<QByteArray> TextLines = Part.LDraw.split('\n');
+
+	for (int LineIndex = 1; LineIndex < TextLines.size(); LineIndex++)
+	{
+		const QByteArray Line = TextLines[LineIndex].trimmed();
+
+		if (!Line.isEmpty() && !Line.startsWith("0 Name:") && !Line.startsWith("0 Author:") && !Line.startsWith("0 !LEOCAD PART BASE "))
+			ExpectedLines += QString::fromUtf8(Line);
+	}
+
+	const bool SameModel = Model && Model->GetFileName() == Part.Name && Model->GetProperties().mDescription == Part.Title && Model->GetPieces().empty() && Lines == ExpectedLines;
+	const bool SameBase = BasePart && QLatin1String(BasePart->mFileName) == Part.Base;
+	const bool SamePicture = Result->mEmbeddedData.size() == 1 && Result->mEmbeddedData.front()->Error.isEmpty() && Result->mEmbeddedData.front()->FileName == Part.PictureName &&
+		QByteArray::fromBase64(Result->mEmbeddedData.front()->EncodedData) == Part.Picture && References.size() == 1 && !QString::compare(QString::fromStdString(References.front()) + QLatin1String(".png"), Part.PictureName, Qt::CaseInsensitive);
+
+	if (!SameModel || !SameBase || !SamePicture)
+		return lcUnexpected(tr("The part '%1' can't be saved, because its text would be read as something else.").arg(Part.Name));
+
+	return Result;
+}
+
+lcResult<lcModel*> Project::AddDecoratedPart(const lcDecoratedPart& Part, bool Replace, QStringList* RemovedParts)
+{
+	const std::shared_ptr<const lcEmbeddedData> Data = MakeEmbeddedData(Part.PictureName, Part.Picture);
+	const lcResult<std::unique_ptr<Project>> NewPart = ReadDecoratedPart(Part, *Data);
+
+	if (!NewPart)
+		return lcUnexpected(NewPart.error());
+
+	const lcPieceData* const ExistingPieceData = FindPieceData(lcPiecesLibrary::NormalizePieceDataName(Part.Name.toLatin1().constData()));
+	lcModel* const Existing = ExistingPieceData && ExistingPieceData->IsModel() ? ExistingPieceData->GetModel() : nullptr;
+	std::set<QString> PreviousPictures;
+
+	if (Existing)
+	{
+		PreviousPictures = GetUsedPictures(Existing);
+
+		// The name of the picture depends on everything that the part was made from, but the text can be changed since then.
+		if (PreviousPictures.count(NormalizeEmbeddedDataName(Part.PictureName)) && GetDrawnPartLines(Existing) == GetDrawnPartLines(NewPart.value()->mModels.front().get()))
+			return Existing;
+
+		if (!Replace)
+			return lcUnexpected(tr("The project already has a model with the name '%1'.").arg(Existing->GetFileName()));
+
+		if (!Existing->IsDecoratedPart())
+			return lcUnexpected(tr("'%1' can't be replaced, because it isn't a decorated part.").arg(Existing->GetFileName()));
+	}
+
+	const bool AddPicture = !FindEmbeddedData(Part.PictureName);
+
+	if (AddPicture)
+	{
+		const std::set<QString> UnsavedPictures = GetUnsavedPictures(GetSavedModels());
+		const auto GetPixels = [](const QByteArray& Picture)
+		{
+			const lcResult<QSize> Size = lcReadUntrustedImageSize(Picture);
+
+			return Size ? static_cast<qint64>(Size.value().width()) * Size.value().height() : 0;
+		};
+
+		qint64 Count = 1;
+		qint64 Size = Data->EncodedData.size();
+		qint64 Pixels = GetPixels(Part.Picture);
+
+		for (const std::shared_ptr<const lcEmbeddedData>& Picture : mEmbeddedData)
+		{
+			if (UnsavedPictures.count(NormalizeEmbeddedDataName(Picture->FileName)))
+				continue;
+
+			Count++;
+			Size += Picture->EncodedData.size();
+			Pixels += GetPixels(QByteArray::fromBase64(Picture->EncodedData));
+		}
+
+		if (Count > LC_DECORATOR_MAX_PICTURES || Size > LC_DECORATOR_MAX_PICTURES_SIZE || Pixels > lcImageLimits::MaxProjectPixels)
+			return lcUnexpected(tr("The project can't have more than %1 pictures, with %2 MiB and %3 megapixels together. Pictures of parts that no piece uses are not counted.")
+				.arg(QString::number(LC_DECORATOR_MAX_PICTURES), QString::number(LC_DECORATOR_MAX_PICTURES_SIZE / (1024 * 1024)), QString::number(lcImageLimits::MaxProjectPixels / (1024 * 1024))));
+
+		// Parts that aren't used can be placed later, but they must not add up without end. Undo can still need some of them.
+		if (!RemoveOldDecoratedParts(LC_DECORATOR_MAX_PICTURES - 1, LC_DECORATOR_MAX_PICTURES_SIZE - Data->EncodedData.size(), Existing, RemovedParts))
+		{
+			constexpr int UndoFactor = 4;
+			const auto [SessionCount, SessionSize] = GetEmbeddedDataSize();
+
+			if (SessionCount >= UndoFactor * LC_DECORATOR_MAX_PICTURES || SessionSize + Data->EncodedData.size() > UndoFactor * static_cast<qint64>(LC_DECORATOR_MAX_PICTURES_SIZE))
+				return lcUnexpected(tr("There are too many pictures of parts that no piece uses, which undo or a view still needs. Save the project and open it again to remove them."));
+		}
+
+		mEmbeddedData.push_back(Data);
+		mEmbeddedDataIndex.Edit().emplace(NormalizeEmbeddedDataName(Data->FileName), Data);
+		mDecorationPictures.insert(NormalizeEmbeddedDataName(Data->FileName));
+	}
+
+	QStringList Warnings;
+	const lcResult<std::vector<lcModel*>> Models = SetModelsLDraw({ { Part.Name, Part.LDraw } }, Warnings, nullptr);
+
+	if (!Models)
+	{
+		if (AddPicture)
+			RemoveEmbeddedData(Part.PictureName);
+
+		return lcUnexpected(Models.error());
+	}
+
+	// Other parts can still use the previous picture.
+	for (const std::unique_ptr<lcModel>& Model : mModels)
+	{
+		if (PreviousPictures.empty())
+			break;
+
+		for (const QString& Name : GetUsedPictures(Model.get()))
+			PreviousPictures.erase(Name);
+	}
+
+	for (const QString& Name : PreviousPictures)
+		RemoveEmbeddedData(Name);
+
+	lcModel* const Model = Models.value().front();
+
+	Model->SetDecoratedPart();
+
+	// A part that came with the file is still saved if nothing uses it.
+	if (!Existing || !Existing->GetDecoratedPartLines().isEmpty())
+		Model->SetDecoratedPartLines(GetDrawnPartLines(Model));
+
+	return Model;
+}
+
+lcResult<std::vector<lcModel*>> Project::SetModelsLDraw(std::vector<std::pair<QString, QByteArray>> Models, QStringList& Warnings, const std::function<bool()>& Progress)
+{
+	const QScopedValueRollback<std::function<bool()>> LoadProgress(mLoadProgress, Progress);
+	const QScopedValueRollback<bool> LoadStopped(mLoadStopped, false);
+
+	// The caller reports the messages for these models, the other ones belong to the file of the project.
+	std::vector<LoadWarning> ProjectWarnings = std::move(mLoadWarnings);
+
+	mLoadWarnings.clear();
+
+	std::vector<std::unique_ptr<lcModel>> NewModels;
+	std::vector<lcModel*> Results;
+
+	// Read all of them before the first change.
+	for (auto& [Name, LDraw] : Models)
+	{
+		const lcPieceData* PieceData = FindPieceData(lcPiecesLibrary::NormalizePieceDataName(Name.toLatin1().constData()));
+		lcModel* Existing = PieceData && PieceData->IsModel() ? PieceData->GetModel() : nullptr;
+		std::unique_ptr<lcModel> Model = std::make_unique<lcModel>(Existing ? Existing->GetFileName() : Name, this, mIsPreview);
+		QBuffer Buffer;
+
+		Buffer.setData(LDraw);
+		Buffer.open(QIODevice::ReadOnly);
+
+		{
+			const QScopedValueRollback<bool> BlockFiles(mBlockFiles, true);
+			const lcResult<void> Loaded = Model->LoadLDraw(Buffer, this);
+
+			if (!Loaded)
+			{
+				mLoadWarnings = std::move(ProjectWarnings);
+				return lcUnexpected(Loaded.error());
+			}
+		}
+
+		if (!ContinueLoad())
+		{
+			mLoadWarnings = std::move(ProjectWarnings);
+
+			return lcUnexpected(GetLoadStoppedError());
+		}
+
+		Buffer.close();
+		Buffer.setData(QByteArray());
+		LDraw.clear();
+
+		// These settings are the names of other files, so they don't come from the text.
+		Model->RestoreAssetSourceState(Existing ? Existing->GetAssetSourceState() : lcModelAssetSourceState{ {}, true });
+		Model->SetPOVRayIncludeFiles(Existing ? Existing->GetPOVRayOptions().HeaderIncludeFile : QString(), Existing ? Existing->GetPOVRayOptions().FooterIncludeFile : QString());
+
+		NewModels.push_back(std::move(Model));
+		Results.push_back(Existing);
+	}
+
+	for (const LoadWarning& Warning : mLoadWarnings)
+		Warnings.append(Warning.Message);
+
+	mLoadWarnings = std::move(ProjectWarnings);
+
+	const lcResult<void> CheckResult = CheckNewModels(NewModels);
+
+	if (!CheckResult)
+		return lcUnexpected(CheckResult.error());
+
+	// The pictures of decorated parts that get another text aren't needed anymore.
+	for (const lcModel* Existing : Results)
+	{
+		if (!Existing || !Existing->IsDecoratedPart())
+			continue;
+
+		const std::set<QString> Pictures = GetUsedPictures(Existing);
+
+		mDecorationPictures.insert(Pictures.begin(), Pictures.end());
+	}
+
+	for (lcModel* Existing : Results)
+		if (Existing && Existing->GetBasePart())
+			Existing->SetDecoratedPart();
+
+	// Models can contain themselves until all of them are replaced, so don't do anything else in between.
+	for (size_t Index = 0; Index < NewModels.size(); Index++)
+		if (Results[Index])
+			Results[Index]->ReplaceContents(*NewModels[Index]);
+
+	for (size_t Index = 0; Index < NewModels.size(); Index++)
+	{
+		if (Results[Index])
+			continue;
+
+		const QScopedValueRollback<bool> DeferModelMeshRequests(mDeferModelMeshRequests, true);
+		std::unique_ptr<lcModel>& Model = NewModels[Index];
+
+		Model->CreatePieceData(this);
+		Model->SetSaved();
+		Results[Index] = Model.get();
+		mModels.emplace_back(std::move(Model));
+	}
+
+	for (lcModel* Model : Results)
+		Model->QueueMeshBuild();
+
+	mModified = true;
+	NotifyModelsChanged();
+
+	return Results;
+}
+
+lcPieceDataRef Project::CreateModelPlaceholder(const QString& Name)
+{
+	mBlockFiles = true;
+	lcPieceDataRef PieceData = lcGetPiecesLibrary()->AcquirePieceData(Name.toLatin1().constData(), this, { lcAcquirePieceDataFlag::CreateMissing, lcAcquirePieceDataFlag::SearchProjectFolder });
+	mBlockFiles = false;
+
+	return PieceData;
 }
 
 lcResult<void> Project::RenameModel(lcModel& Model, const QString& Name)
@@ -606,6 +1598,8 @@ lcResult<void> Project::RenameModels(const std::vector<lcModelPieceRename>& Rena
 	for (const std::unique_ptr<lcModel>& Model : mModels)
 		Model->RenamePieces(Renames);
 
+	NotifyModelsChanged();
+
 	return lcResult<void>();
 }
 
@@ -621,6 +1615,7 @@ void Project::ShowModelListDialog()
 	std::vector<std::pair<lcPieceData*, lcPieceData*>> Replacements;
 	std::vector<lcModel*> ChangedModels;
 	std::vector<lcModelPieceRename> Renames;
+	std::vector<lcInstructionsRename> RemovedModels;
 	std::set<lcPieceData*> Removed;
 
 	for (const std::unique_ptr<lcModel>& Model : mModels)
@@ -666,6 +1661,7 @@ void Project::ShowModelListDialog()
 	}
 
 	std::map<std::string, const lcModel*> Changes;
+	std::unordered_map<const lcPieceData*, const lcModel*> ReplacedModels;
 
 	for (const lcPieceData* Data : Removed)
 		Changes.emplace(lcPiecesLibrary::NormalizePieceDataName(Data->mFileName), nullptr);
@@ -677,7 +1673,13 @@ void Project::ShowModelListDialog()
 
 		// References to retained models follow their identities through name swaps.
 		if (!Data || !Data->IsModel() || Changes.count(Name))
-			Changes[Name] = Entry.ExistingModel ? Entry.ExistingModel : Entry.DuplicateSource;
+		{
+			const lcModel* Model = Entry.ExistingModel ? Entry.ExistingModel : Entry.DuplicateSource;
+			Changes[Name] = Model;
+
+			if (Data && Model)
+				ReplacedModels.emplace(Data, Model);
+		}
 	}
 
 	const lcResult<void> References = ValidateModelReferences(Changes);
@@ -686,6 +1688,29 @@ void Project::ShowModelListDialog()
 	{
 		QMessageBox::information(gMainWindow, tr("Submodels"), References.error());
 		return;
+	}
+
+	// The pieces that use the previous model with this name get the levels of the new one.
+	if (!ReplacedModels.empty())
+	{
+		lcModelLevels ModelLevels(ReplacedModels);
+
+		for (const lcModelListDialogEntry& Entry : Results)
+		{
+			if (Entry.ExistingModel && ModelLevels.GetLevels(Entry.ExistingModel) > MaxModelLevels)
+			{
+				QMessageBox::information(gMainWindow, tr("Submodels"), tr("There are more than %1 levels of submodels.").arg(MaxModelLevels));
+				return;
+			}
+
+			const lcResult<void> SubmodelCount = Entry.ExistingModel ? ModelLevels.CheckSubmodelCount(Entry.ExistingModel) : lcResult<void>();
+
+			if (!SubmodelCount)
+			{
+				QMessageBox::information(gMainWindow, tr("Submodels"), SubmodelCount.error());
+				return;
+			}
+		}
 	}
 
 	// Reserve all destinations before detaching deleted models or changing views.
@@ -707,6 +1732,9 @@ void Project::ShowModelListDialog()
 		PrepareModelRemoval(Model);
 
 		const std::string OldName = lcPiecesLibrary::NormalizePieceDataName(Model->GetFileName().toLatin1().constData());
+
+		if (FinalNames.find(OldName) == FinalNames.end())
+			RemovedModels.push_back(lcInstructionsRename{ Model->GetFileName(), QString() });
 
 		for (const lcModelListDialogEntry& Entry : Results)
 		{
@@ -779,8 +1807,14 @@ void Project::ShowModelListDialog()
 			mModified = true;
 	}
 
+	QStringList RemovedCallouts;
+
+	for (const std::unique_ptr<lcModel>& Model : NewModels)
+		RemovedCallouts += Model->RenameCallouts(RemovedModels);
+
 	mActiveModel = nullptr;
 	mModels = std::move(NewModels);
+	NotifyModelsChanged();
 
 	UpdateModelList(ModelIndex < static_cast<int>(mModels.size()) ? mModels[ModelIndex].get() : GetMainModel());
 
@@ -789,6 +1823,11 @@ void Project::ShowModelListDialog()
 
 	for (lcModel* Model : ChangedModels)
 		Model->UpdateReferencedModels();
+
+	RemovedCallouts.removeDuplicates();
+
+	if (!RemovedCallouts.isEmpty())
+		QMessageBox::information(gMainWindow, tr("Submodels"), tr("These submodels were deleted, so the building instructions don't show them as callouts any more: %1").arg(RemovedCallouts.join(QLatin1String(", "))));
 }
 
 void Project::UpdateModelList(lcModel* ActiveModel)
@@ -867,19 +1906,13 @@ bool Project::HasFileChangedOnDisk() const
 {
 	const FileState State = ReadFileState(mFileName);
 
-	return State.Hash != mFileHash || State.Exists != mFileExists || State.Readable != mFileReadable;
+	return mFileChangePending || State.Hash != mFileHash || State.Exists != mFileExists || State.Readable != mFileReadable;
 }
 
 void Project::CheckForFileChanges()
 {
 	if (!gMainWindow || this != lcGetActiveProject() || mFileName.isEmpty())
 		return;
-
-	if (mCheckingFileChanges)
-	{
-		mFileCheckTimer.start();
-		return;
-	}
 
 	UpdateFileWatcher();
 	const FileState State = ReadFileState(mFileName);
@@ -892,20 +1925,17 @@ void Project::CheckForFileChanges()
 
 	mFileReadAttempts = 0;
 
-	if (State.Hash == mFileHash && State.Exists == mFileExists && State.Readable == mFileReadable)
+	// The question is closed without an answer when another project is activated.
+	if (!mFileChangePending && State.Hash == mFileHash && State.Exists == mFileExists && State.Readable == mFileReadable)
 		return;
 
-	// A modal dialog can switch projects, reload this one or trigger another check.
-	const std::shared_ptr<Project> Target = gApplication->GetProject();
-	const QScopedValueRollback<bool> Checking(mCheckingFileChanges, true);
-	const quint64 Revision = mFileRevision;
-
-	if (!gMainWindow->ProjectFileChanged(Target) || !IsActiveRevision(Revision))
-		return;
-
+	// Remember the observed contents so duplicate events do not prompt again.
 	mFileHash = State.Hash;
 	mFileExists = State.Exists;
 	mFileReadable = State.Readable;
+	mFileChangePending = true;
+
+	gMainWindow->ProjectFileChanged(gApplication->GetProject());
 }
 
 void Project::UpdateFileWatcher()
@@ -958,6 +1988,12 @@ void Project::UpdateFileWatcher()
 		mFileCheckTimer.start();
 }
 
+void Project::DetachFile()
+{
+	SetFileName(QString());
+	MarkAsModified();
+}
+
 void Project::SetFileName(const QString& FileName)
 {
 	if (mFileName == FileName)
@@ -1001,12 +2037,18 @@ std::shared_ptr<const lcEmbeddedData> Project::FindEmbeddedData(const QString& F
 	if (FileName.isEmpty())
 		return std::shared_ptr<const lcEmbeddedData>();
 
-	const auto Entry = mEmbeddedDataIndex.find(NormalizeEmbeddedDataName(FileName));
+	const lcEmbeddedDataLookup& Entries = mEmbeddedDataIndex.Get();
+	const auto Entry = Entries.find(NormalizeEmbeddedDataName(FileName));
 
-	if (Entry == mEmbeddedDataIndex.end())
+	if (Entry == Entries.end())
 		return std::shared_ptr<const lcEmbeddedData>();
 
 	return Entry->second;
+}
+
+QString Project::GetLoadStoppedError()
+{
+	return tr("Loading was canceled.");
 }
 
 lcResult<void> Project::LoadLDrawDocument(const QByteArray& FileData, const Project* ReferenceProject, bool ReuseExistingModels)
@@ -1016,16 +2058,50 @@ lcResult<void> Project::LoadLDrawDocument(const QByteArray& FileData, const Proj
 	{
 		QString FileName;
 		size_t LayoutIndex;
+		int LineNumber;
 	};
 
 	std::vector<ModelBlock> ModelBlocks;
 	BlockType Type = BlockType::ImplicitModel;
 	qint64 BlockBegin = 0;
 	QString ModelName;
+	int ModelLineNumber = 1;
 	bool HasImplicitContent = false;
 	bool HasImplicitGeometry = false;
 	int LineNumber = 0;
 	std::shared_ptr<lcEmbeddedData> Data;
+	qint64 PixelCount = 0;
+	int PictureCount = 0;
+	std::map<QString, QStringList> RefusedPictures;
+
+	// The files themselves are small, but the pictures in them can need more memory than there is. The ones that are too large alone are refused when they're used.
+	const auto CheckPicture = [&PixelCount, &PictureCount](lcEmbeddedData& Picture) -> QString
+	{
+		if (!Picture.Error.isEmpty())
+			return Picture.Error;
+
+		if (!Picture.HasValidEncoding())
+			return tr("The data of the picture is damaged.");
+
+		const lcResult<QSize> Size = lcReadUntrustedImageSize(QByteArray::fromBase64(Picture.EncodedData));
+
+		if (!Size)
+			return Size.error();
+
+		const qint64 Pixels = static_cast<qint64>(Size.value().width()) * Size.value().height();
+
+		if (PictureCount >= lcImageLimits::MaxProjectPictures)
+			Picture.Error = tr("The file has more than %1 pictures.").arg(lcImageLimits::MaxProjectPictures);
+		else if (PixelCount + Pixels > lcImageLimits::MaxProjectPixels)
+			Picture.Error = tr("The pictures in the file have more than %1 megapixels together.").arg(lcImageLimits::MaxProjectPixels / (1024 * 1024));
+		else
+		{
+			PictureCount++;
+			PixelCount += Pixels;
+		}
+
+		return Picture.Error;
+	};
 
 	const auto FinishBlock = [&](qint64 End, bool KeepImplicit)
 	{
@@ -1034,24 +2110,30 @@ lcResult<void> Project::LoadLDrawDocument(const QByteArray& FileData, const Proj
 
 		if (Type == BlockType::Model)
 		{
-			ModelBlocks.push_back({ ModelName, mDocumentBlocks.size() });
+			ModelBlocks.push_back({ ModelName, mDocumentBlocks.size(), ModelLineNumber });
 			Block.ExplicitModel = true;
 			Block.OriginalName = ModelName;
 		}
 		else if (Type == BlockType::ImplicitModel && KeepImplicit && HasImplicitContent)
 		{
 			const QString Name = QFileInfo(mFileName).fileName();
-			ModelBlocks.push_back({ Name, mDocumentBlocks.size() });
+			ModelBlocks.push_back({ Name, mDocumentBlocks.size(), ModelLineNumber });
 			Block.OriginalName = Name;
 		}
 		else if (Type == BlockType::Data)
 		{
 			Data->RawBlock = Block.Raw;
 
+			const QString PictureError = CheckPicture(*Data);
+
+			// Other files can also be embedded, and nothing is wrong with them.
+			if (!PictureError.isEmpty() && QStringList{ QStringLiteral("png"), QStringLiteral("jpg"), QStringLiteral("jpeg") }.contains(QFileInfo(Data->FileName).suffix(), Qt::CaseInsensitive))
+				RefusedPictures[PictureError] += Data->FileName;
+
 			if (Data->FileName.isEmpty())
 				Data->Error = tr("Embedded data has no filename.");
 			else
-				mEmbeddedDataIndex.emplace(NormalizeEmbeddedDataName(Data->FileName), Data);
+				mEmbeddedDataIndex.Edit().emplace(NormalizeEmbeddedDataName(Data->FileName), Data);
 
 			Block.Data = Data;
 			mEmbeddedData.push_back(Data);
@@ -1089,6 +2171,7 @@ lcResult<void> Project::LoadLDrawDocument(const QByteArray& FileData, const Proj
 			Type = BlockType::Model;
 			BlockBegin = Pos;
 			ModelName = LineStream.readAll().trimmed();
+			ModelLineNumber = LineNumber;
 		}
 		else if (LineType == QLatin1String("0") && Meta == QLatin1String("!DATA"))
 		{
@@ -1138,21 +2221,28 @@ lcResult<void> Project::LoadLDrawDocument(const QByteArray& FileData, const Proj
 
 	FinishBlock(Buffer.pos(), true);
 
+	for (const auto& [PictureError, Names] : RefusedPictures)
+	{
+		constexpr int MaxNames = 10;
+		const QString NameList = QStringList(Names.mid(0, MaxNames)).join(QLatin1String(", "));
+
+		AddLoadWarning(tr("These pictures of the file can't be shown (%1): %2. %3").arg(QString::number(Names.size()), Names.size() > MaxNames ? tr("%1 and other ones").arg(NameList) : NameList, PictureError));
+	}
+
 	// Before !DATA, a header without geometry is a preamble only if a FILE follows.
 	if (ModelBlocks.empty() && (mEmbeddedData.empty() || HasImplicitContent))
 	{
-		ModelBlocks.push_back({ QFileInfo(mFileName).fileName(), 0 });
+		ModelBlocks.push_back({ QFileInfo(mFileName).fileName(), 0, ModelLineNumber });
 		mDocumentBlocks.front().HeaderBeforeData = !mEmbeddedData.empty();
 	}
 
 	std::vector<std::pair<const ModelBlock*, lcModel*>> Models;
-
 	for (const ModelBlock& Block : ModelBlocks)
 	{
 		const std::string Name = lcPiecesLibrary::NormalizePieceDataName(Block.FileName.toLatin1().constData());
 
 		if (FindPieceData(Name))
-			return lcUnexpected(tr("Duplicate model '%1'. Model names are case-insensitive.").arg(Block.FileName));
+			return lcUnexpected(tr("Line %1: Duplicate model '%2'. Model names are case-insensitive.").arg(QString::number(Block.LineNumber), Block.FileName));
 
 		if (ReuseExistingModels && ReferenceProject && !Models.empty())
 		{
@@ -1178,24 +2268,68 @@ lcResult<void> Project::LoadLDrawDocument(const QByteArray& FileData, const Proj
 			if (!FindPieceData(Name))
 				RegisterPieceData(Name, PieceData);
 
+	const auto MakeLevelsError = []() { return lcUnexpected(tr("There are more than %1 levels of submodels.").arg(MaxModelLevels)); };
+	std::unordered_map<const lcModel*, int> LoadedLevels;
+
 	// Every model and asset is registered before geometry resolves references.
 	for (const std::pair<const ModelBlock*, lcModel*>& Entry : Models)
 	{
 		QBuffer ModelBuffer;
 		ModelBuffer.setData(mDocumentBlocks[Entry.first->LayoutIndex].Raw);
 		ModelBuffer.open(QIODevice::ReadOnly);
-		const lcResult<void> Loaded = Entry.second->LoadLDraw(ModelBuffer, this);
+		const lcResult<void> Loaded = Entry.second->LoadLDraw(ModelBuffer, this, Entry.first->LineNumber);
 
 		if (!Loaded)
 			return Loaded;
 
 		mDocumentBlocks[Entry.first->LayoutIndex].OriginalName = Entry.second->GetFileName();
 		Entry.second->SetSaved();
+
+		if (!ContinueLoad())
+			return lcUnexpected(GetLoadStoppedError());
+
+		// Each reference is compared with everything below it, so don't wait until all models are loaded if the ones that it uses came first.
+		int Levels = 1;
+
+		for (const std::unique_ptr<lcPiece>& Piece : Entry.second->GetPieces())
+		{
+			const auto Submodel = Piece->mPieceData->IsModel() ? LoadedLevels.find(Piece->mPieceData->GetModel()) : LoadedLevels.end();
+
+			if (Submodel != LoadedLevels.end())
+				Levels = std::max(Levels, Submodel->second + 1);
+		}
+
+		if (Levels > MaxModelLevels)
+			return MakeLevelsError();
+
+		LoadedLevels.emplace(Entry.second, Levels);
 	}
 
+	lcModelLevels ModelLevels;
+
+	for (const std::pair<const ModelBlock*, lcModel*>& Entry : Models)
+	{
+		if (ModelLevels.GetLevels(Entry.second) > MaxModelLevels)
+			return MakeLevelsError();
+
+		const lcResult<void> SubmodelCount = ModelLevels.CheckSubmodelCount(Entry.second);
+
+		if (!SubmodelCount)
+			return SubmodelCount;
+	}
+
+	AddTextureWarnings();
+
 	for (DocumentBlock& Block : mDocumentBlocks)
-		if (Block.Model)
-			Block.Baseline = SerializeModelText(Block.Model, false, 0, lcModelSaveMode::Document);
+	{
+		if (!Block.Model)
+			continue;
+
+		if (!ContinueLoad())
+			return lcUnexpected(GetLoadStoppedError());
+
+		Block.Baseline = SerializeModelText(Block.Model, false, 0, lcModelSaveMode::Document);
+	}
 
 	return lcResult<void>();
 }
@@ -1317,11 +2451,80 @@ bool Project::SameEmbeddedData(const lcEmbeddedData& First, const lcEmbeddedData
 	return FirstSize == SecondSize && !memcmp(First.EncodedData.constData(), Second.EncodedData.constData(), FirstSize);
 }
 
+void Project::AddLoadWarning(const QString& Warning)
+{
+	AddLoadWarning(LoadWarning{ mFileName.isEmpty() ? GetTitle() : mFileName, Warning });
+}
+
+void Project::AddLoadWarning(const LoadWarning& Warning)
+{
+	const auto Existing = std::find_if(mLoadWarnings.begin(), mLoadWarnings.end(), [&Warning](const LoadWarning& Current)
+	{
+		return Current.FileName == Warning.FileName && Current.Message == Warning.Message;
+	});
+
+	if (Existing == mLoadWarnings.end())
+		mLoadWarnings.push_back(Warning);
+}
+
+std::vector<QString> Project::GetLoadWarningDetails() const
+{
+	std::vector<QString> Details;
+	std::set<QString> SeenWarnings;
+	std::vector<const Project*> Projects{ this };
+	std::unordered_set<const Project*> SeenProjects{ this };
+
+	for (size_t ProjectIndex = 0; ProjectIndex < Projects.size(); ProjectIndex++)
+	{
+		const Project* Current = Projects[ProjectIndex];
+
+		for (const LoadWarning& Warning : Current->mLoadWarnings)
+		{
+			const QString Detail = QStringLiteral("'%1': %2").arg(QDir::toNativeSeparators(Warning.FileName), Warning.Message);
+
+			if (SeenWarnings.insert(Detail).second)
+				Details.push_back(Detail);
+		}
+
+		for (const std::unique_ptr<lcModel>& Model : Current->mModels)
+			for (const std::unique_ptr<lcPiece>& Piece : Model->GetPieces())
+			{
+				const lcPieceData* PieceData = Piece->mPieceData.Get();
+
+				if (!PieceData || !PieceData->IsProject())
+					continue;
+
+				const Project* Referenced = PieceData->GetProject();
+
+				if (Referenced && SeenProjects.insert(Referenced).second)
+					Projects.push_back(Referenced);
+			}
+	}
+
+	return Details;
+}
+
 lcResult<void> Project::Load(const QString& FileName)
 {
 	if (mClosed)
 		return lcUnexpected(tr("The project is closed."));
 
+	if (!QFileInfo(FileName).suffix().compare(QLatin1String("io"), Qt::CaseInsensitive))
+		return ImportStudio(FileName);
+
+	try
+	{
+		return ReadLDrawFile(FileName);
+	}
+	catch (const std::bad_alloc&)
+	{
+		// The caller doesn't use this project then, and still has the previous one.
+		return lcUnexpected(tr("Error loading file '%1':\n%2").arg(FileName, tr("There is not enough memory for this file.")));
+	}
+}
+
+lcResult<void> Project::ReadLDrawFile(const QString& FileName)
+{
 	QFile File(FileName);
 
 	if (!File.open(QIODevice::ReadOnly))
@@ -1341,8 +2544,10 @@ lcResult<void> Project::Load(const QString& FileName)
 	mFileRevision++;
 	ClearModels();
 	mDocumentBlocks.clear();
+	mLoadWarnings.clear();
 	mEmbeddedData.clear();
-	mEmbeddedDataIndex.clear();
+	mEmbeddedDataIndex.Edit().clear();
+	mDecorationPictures.clear();
 
 	lcGetPiecesLibrary()->ReleaseProjectPieceData(this);
 	SetFileName(FileName);
@@ -1351,6 +2556,7 @@ lcResult<void> Project::Load(const QString& FileName)
 	mFileExists = true;
 	mFileReadable = true;
 	mFileReadAttempts = 0;
+	mFileChangePending = false;
 
 	const lcResult<void> Loaded = LoadLDrawDocument(FileData, nullptr, false);
 
@@ -1406,11 +2612,18 @@ lcResult<void> Project::Load(const QString& FileName)
 
 	if (!mIsPreview)
 	{
+		// This looks at each submodel in a model again for each of its copies.
 		for (const std::unique_ptr<lcModel>& Model : mModels)
+		{
+			if (!ContinueLoad())
+				return lcUnexpected(GetLoadStoppedError());
+
 			Model->UpdatePieceData(UpdatedModels);
+		}
 	}
 
 	mModified = false;
+	mFileOutdated = false;
 
 	return lcResult<void>();
 }
@@ -1528,6 +2741,7 @@ lcResult<void> Project::Save(const QString& FileName)
 		mFileExists = State.Exists;
 		mFileReadable = State.Readable;
 		mFileReadAttempts = 0;
+		mFileChangePending = false;
 	}
 
 	mFileRevision++;
@@ -1544,6 +2758,9 @@ lcResult<void> Project::Save(const QString& FileName)
 			lcPieceData* PieceData = Entry.second;
 
 			if (PieceData->IsModel())
+				continue;
+
+			if (!PieceData->IsProject() && !CanLoadProjectFile(Entry.first))
 				continue;
 
 			LocalPieceData.push_back(lcPieceDataRef(PieceData));
@@ -1590,20 +2807,25 @@ lcResult<void> Project::Save(const QString& FileName)
 		Model->SetSaved();
 
 	mModified = false;
+	mFileOutdated = false;
 
 	return lcResult<void>();
 }
 
 bool Project::Save(QTextStream& Stream) const
 {
-	const bool MPD = mModels.size() > 1 || !mEmbeddedData.empty();
+	const std::vector<const lcModel*> Models = GetSavedModels();
+	const std::set<QString> UnsavedPictures = GetUnsavedPictures(Models);
+	const auto IsSaved = [&UnsavedPictures](const std::shared_ptr<const lcEmbeddedData>& Data) { return UnsavedPictures.find(NormalizeEmbeddedDataName(Data->FileName)) == UnsavedPictures.end(); };
+	const bool HasData = std::any_of(mEmbeddedData.begin(), mEmbeddedData.end(), IsSaved);
+	const bool MPD = Models.size() > 1 || HasData;
 	std::set<const lcModel*> WrittenModels;
 	std::set<const lcEmbeddedData*> WrittenData;
 	std::vector<const lcModel*> OriginalOrder;
 
-	const auto IsPresent = [this](const lcModel* Model)
+	const auto IsPresent = [&Models](const lcModel* Model)
 	{
-		return std::any_of(mModels.begin(), mModels.end(), [Model](const std::unique_ptr<lcModel>& Entry) { return Entry.get() == Model; });
+		return std::find(Models.begin(), Models.end(), Model) != Models.end();
 	};
 
 	for (const DocumentBlock& Block : mDocumentBlocks)
@@ -1613,7 +2835,7 @@ bool Project::Save(QTextStream& Stream) const
 	bool Reordered = false;
 
 	for (size_t Index = 0; Index < OriginalOrder.size(); Index++)
-		Reordered |= OriginalOrder[Index] != mModels[Index].get();
+		Reordered |= OriginalOrder[Index] != Models[Index];
 
 	const auto OriginalFor = [this](const lcModel* Model) -> const DocumentBlock*
 	{
@@ -1645,31 +2867,34 @@ bool Project::Save(QTextStream& Stream) const
 			if (!IsPresent(Block.Model))
 				continue;
 
-			const lcModel* Model = Reordered ? mModels[NextModel++].get() : Block.Model;
-			const bool NeedsHeader = mModels.size() > 1 || (!Block.HeaderBeforeData && !mEmbeddedData.empty() && Model->GetPieces().empty() && !Model->HasDirectGeometry());
+			const lcModel* Model = Reordered ? Models[NextModel++] : Block.Model;
+			const bool NeedsHeader = Models.size() > 1 || (!Block.HeaderBeforeData && HasData && Model->GetPieces().empty() && !Model->HasDirectGeometry());
 			Append(SerializeStoredModel(Model, Model->GetFileName(), OriginalFor(Model), NeedsHeader, false, 0, lcModelSaveMode::Document));
 			WrittenModels.insert(Model);
 		}
-		else
+		else if (Block.Data)
 		{
-			Append(Block.Raw);
-			if (Block.Data)
-				WrittenData.insert(Block.Data.get());
+			if (IsSaved(Block.Data))
+				Append(Block.Raw);
+
+			WrittenData.insert(Block.Data.get());
 		}
+		else
+			Append(Block.Raw);
 	}
 
-	for (const std::unique_ptr<lcModel>& Model : mModels)
+	for (const lcModel* Model : Models)
 	{
-		if (WrittenModels.find(Model.get()) != WrittenModels.end())
+		if (WrittenModels.find(Model) != WrittenModels.end())
 			continue;
 
 		// Without a FILE header, reloading replaces an assigned model name with the disk filename.
 		const bool NeedsHeader = MPD || !mDocumentBlocks.empty() || Model->HasExplicitFileName();
-		Append(SerializeStoredModel(Model.get(), Model->GetFileName(), OriginalFor(Model.get()), NeedsHeader, false, 0, lcModelSaveMode::Document));
+		Append(SerializeStoredModel(Model, Model->GetFileName(), OriginalFor(Model), NeedsHeader, false, 0, lcModelSaveMode::Document));
 	}
 
 	for (const std::shared_ptr<const lcEmbeddedData>& Data : mEmbeddedData)
-		if (WrittenData.find(Data.get()) == WrittenData.end())
+		if (WrittenData.find(Data.get()) == WrittenData.end() && IsSaved(Data))
 			Append(Data->RawBlock);
 
 	return WriteRaw(Stream, Output);
@@ -1702,7 +2927,7 @@ std::vector<QString> Project::GetMergedAssetDirectories(const lcModel* Model) co
 	return State.Directories;
 }
 
-lcResult<void> Project::ValidateMergedTextureBindings(const Project& Source, const std::map<QString, std::shared_ptr<const lcEmbeddedData>>& MergedData, const lcModel* ClipboardRoot) const
+lcResult<void> Project::ValidateMergedTextureBindings(const Project& Source, const lcEmbeddedDataLookup& MergedData, const lcModel* ClipboardRoot) const
 {
 	lcPiecesLibrary* Library = lcGetPiecesLibrary();
 
@@ -1725,7 +2950,7 @@ lcResult<void> Project::ValidateMergedTextureBindings(const Project& Source, con
 		for (const std::string& Name : References)
 		{
 			lcFileSource BeforeSource;
-			lcTextureRef Before = Library->AcquireTexture(Name.c_str(), BeforeDirectories, Source.mEmbeddedDataIndex, BeforeSource);
+			lcTextureRef Before = Library->AcquireTexture(Name.c_str(), BeforeDirectories, Source.mEmbeddedDataIndex.Get(), BeforeSource);
 
 			if (!Before)
 				continue;
@@ -1768,14 +2993,14 @@ lcResult<void> Project::MergeInternal(const std::vector<Project*>& Sources, cons
 	};
 
 	std::vector<ModelPlan> PlannedModels;
-	std::map<QString, std::shared_ptr<const lcEmbeddedData>> MergedData = mEmbeddedDataIndex;
+	lcEmbeddedDataLookup MergedData = mEmbeddedDataIndex.Get();
 	std::unordered_set<const lcEmbeddedData*> ReusedData;
 	const size_t OriginalDataCount = mEmbeddedData.size();
 
 	// Validate every incoming asset before reserving names or moving models.
 	for (const Project* Source : Sources)
 	{
-		for (const auto& [Name, Data] : Source->mEmbeddedDataIndex)
+		for (const auto& [Name, Data] : Source->mEmbeddedDataIndex.Get())
 		{
 			const auto [Existing, Inserted] = MergedData.emplace(Name, Data);
 
@@ -1944,7 +3169,7 @@ lcResult<void> Project::MergeInternal(const std::vector<Project*>& Sources, cons
 		AppliedRenames.push_back(&Planned);
 	}
 
-	mEmbeddedDataIndex = std::move(MergedData);
+	mEmbeddedDataIndex.Edit() = std::move(MergedData);
 
 	size_t PlanIndex = 0;
 
@@ -2003,8 +3228,13 @@ lcResult<void> Project::MergeInternal(const std::vector<Project*>& Sources, cons
 			if (!ReusedData.count(Block.Data.get()))
 				mDocumentBlocks.push_back(Block);
 
+		for (const LoadWarning& Warning : Source->mLoadWarnings)
+			AddLoadWarning(Warning);
+
+		mDecorationPictures.insert(Source->mDecorationPictures.begin(), Source->mDecorationPictures.end());
+
 		Source->mEmbeddedData.clear();
-		Source->mEmbeddedDataIndex.clear();
+		Source->mEmbeddedDataIndex.Edit().clear();
 		Source->mDocumentBlocks.clear();
 	}
 
@@ -2018,6 +3248,8 @@ lcResult<void> Project::MergeInternal(const std::vector<Project*>& Sources, cons
 		// The temporary clipboard root is discarded. Its placements belong to model undo.
 		if (!ClipboardRoot || PlannedModels.size() > 1 || mEmbeddedData.size() != OriginalDataCount)
 			mModified = true;
+
+		NotifyModelsChanged();
 	}
 
 	return lcResult<void>();
@@ -2030,8 +3262,11 @@ bool Project::ImportLDD(const QString& FileName)
 	if (!ZipFile.OpenRead(FileName))
 		return false;
 
+	constexpr quint64 MaxXMLSize = 256 * 1024 * 1024;
+	const std::optional<quint32> FileIndex = ZipFile.FindFileIndex("IMAGE100.LXFML");
 	lcMemFile XMLFile;
-	if (!ZipFile.ExtractFile("IMAGE100.LXFML", XMLFile))
+
+	if (!FileIndex || ZipFile.CheckFile(*FileIndex, MaxXMLSize) != lcZipFileError::None || !ZipFile.ExtractFile(*FileIndex, XMLFile))
 		return false;
 
 	QString ModelName = QFileInfo(FileName).completeBaseName();
@@ -2046,7 +3281,8 @@ bool Project::ImportLDD(const QString& FileName)
 	ClearModels();
 	mDocumentBlocks.clear();
 	mEmbeddedData.clear();
-	mEmbeddedDataIndex.clear();
+	mEmbeddedDataIndex.Edit().clear();
+	mDecorationPictures.clear();
 	mModels.emplace_back(std::move(NewModel));
 	mActiveModel = GetMainModel();
 
@@ -2060,8 +3296,64 @@ bool Project::ImportLDD(const QString& FileName)
 	}
 
 	mModified = false;
+	mFileOutdated = false;
 
 	return true;
+}
+
+lcResult<void> Project::ImportStudio(const QString& FileName)
+{
+	try
+	{
+		return ReadStudioFile(FileName);
+	}
+	catch (const std::bad_alloc&)
+	{
+		// Everything that was needed to read the file is free again, and the caller doesn't use this project.
+		return lcUnexpected(tr("Error loading file '%1':\n%2").arg(FileName, tr("There is not enough memory for this file.")));
+	}
+}
+
+// The project has no file name, so that it can't be saved as an LDraw file with the name of the original.
+lcResult<void> Project::ReadStudioFile(const QString& FileName)
+{
+	lcResult<lcStudioDocument> Document = lcReadStudioFile(FileName);
+
+	if (!Document)
+		return lcUnexpected(tr("Error loading file '%1':\n%2").arg(FileName, Document.error()));
+
+	mFileRevision++;
+	ClearModels();
+	mDocumentBlocks.clear();
+	mLoadWarnings.clear();
+	mEmbeddedData.clear();
+	mEmbeddedDataIndex.Edit().clear();
+	mDecorationPictures.clear();
+
+	lcGetPiecesLibrary()->ReleaseProjectPieceData(this);
+	SetFileName(QString());
+
+	QStringList Warnings;
+	const lcResult<std::vector<lcModel*>> Models = SetModelsLDraw(std::move(Document.value().Models), Warnings, mLoadProgress);
+
+	if (!Models)
+		return lcUnexpected(tr("Error loading file '%1':\n%2").arg(FileName, Models.error()));
+
+	std::vector<lcModel*> UpdatedModels;
+	UpdatedModels.reserve(mModels.size());
+
+	for (const std::unique_ptr<lcModel>& Model : mModels)
+		Model->UpdatePieceData(UpdatedModels);
+
+	mActiveModel = GetMainModel();
+	mStudioImportReport = std::make_shared<const lcStudioImportReport>(std::move(Document.value().Report));
+
+	for (const QString& Warning : mStudioImportReport->GetWarnings() + Warnings)
+		AddLoadWarning(LoadWarning{ FileName, Warning });
+
+	mModified = true;
+
+	return lcResult<void>();
 }
 
 bool Project::ImportInventory(const std::vector<lcSetInventoryItem>& SetInventory, const QString& Name, const QString& Description)
@@ -2081,7 +3373,8 @@ bool Project::ImportInventory(const std::vector<lcSetInventoryItem>& SetInventor
 	ClearModels();
 	mDocumentBlocks.clear();
 	mEmbeddedData.clear();
-	mEmbeddedDataIndex.clear();
+	mEmbeddedDataIndex.Edit().clear();
+	mDecorationPictures.clear();
 	mModels.emplace_back(std::move(NewModel));
 	mActiveModel = GetMainModel();
 
@@ -2095,8 +3388,20 @@ bool Project::ImportInventory(const std::vector<lcSetInventoryItem>& SetInventor
 	}
 
 	mModified = false;
+	mFileOutdated = false;
 
 	return true;
+}
+
+// Returns an error if a model has more parts than can be looked at one by one, with the ones in its submodels.
+lcResult<void> Project::CheckPartCount(const lcModel* Model)
+{
+	const double PartCount = lcModelCheckSnapshot::CountParts(Model);
+
+	if (PartCount <= lcModelCheck::MaxParts)
+		return lcResult<void>();
+
+	return lcUnexpected(tr("%1 has %2 parts with the ones in its submodels, there can't be more than %3 for this.").arg(Model->GetFileName(), QString::number(PartCount, 'f', 0), QString::number(lcModelCheck::MaxParts, 'f', 0)));
 }
 
 std::vector<lcModelPartsEntry> Project::GetModelParts()
@@ -2160,7 +3465,7 @@ lcResult<void> Project::EnsureAssetsReady() const
 	return Model ? Model->EnsureAssetsReady() : lcResult<void>();
 }
 
-lcResult<QByteArray> Project::SerializeModel(const lcModel* Root, bool SelectedOnly, lcStep LastStep, lcModelSaveMode SaveMode) const
+lcResult<QByteArray> Project::SerializeModel(const lcModel* Root, bool SelectedOnly, lcStep LastStep, lcModelSaveMode SaveMode, bool IncludeExternalModels) const
 {
 	struct ExportEntry
 	{
@@ -2172,7 +3477,7 @@ lcResult<QByteArray> Project::SerializeModel(const lcModel* Root, bool SelectedO
 	std::vector<ExportEntry> Models;
 	std::map<QString, const lcModel*> Names;
 	std::vector<std::shared_ptr<const lcEmbeddedData>> Assets;
-	std::map<QString, std::shared_ptr<const lcEmbeddedData>> AssetLookup;
+	lcEmbeddedDataLookup AssetLookup;
 
 	std::function<lcResult<void>(const lcModel*, const QString&, bool)> Collect = [&](const lcModel* Model, const QString& Name, bool FilterSelection) -> lcResult<void>
 	{
@@ -2203,7 +3508,7 @@ lcResult<QByteArray> Project::SerializeModel(const lcModel* Root, bool SelectedO
 
 			if (PieceData && PieceData->IsModel())
 				Child = PieceData->GetModel();
-			else if (PieceData && PieceData->IsProject())
+			else if (IncludeExternalModels && PieceData && PieceData->IsProject())
 				Child = PieceData->GetProject()->GetMainModel();
 
 			if (Child)
@@ -2224,7 +3529,7 @@ lcResult<QByteArray> Project::SerializeModel(const lcModel* Root, bool SelectedO
 		return lcUnexpected(Collected.error());
 
 	// A complete model export can retain the original document layout too.
-	bool WholeProject = SaveMode == lcModelSaveMode::Document && !SelectedOnly && !LastStep && Root == GetMainModel() && Models.size() == mModels.size();
+	bool WholeProject = SaveMode == lcModelSaveMode::Document && !SelectedOnly && !LastStep && Root == GetMainModel() && Models.size() == GetSavedModels().size();
 
 	for (const ExportEntry& Entry : Models)
 		WholeProject &= Entry.Model->GetProject() == this && NormalizeEmbeddedDataName(Entry.Name) == NormalizeEmbeddedDataName(Entry.Model->GetFileName());
@@ -2388,9 +3693,11 @@ lcResult<lcModel*> Project::ImportClipboard(const lcClipboardData& Clipboard, co
 			return Required.find(NormalizeEmbeddedDataName(Data->FileName)) == Required.end();
 		}), Source.mEmbeddedData.end());
 
-		for (auto Entry = Source.mEmbeddedDataIndex.begin(); Entry != Source.mEmbeddedDataIndex.end();)
+		lcEmbeddedDataLookup& Entries = Source.mEmbeddedDataIndex.Edit();
+
+		for (auto Entry = Entries.begin(); Entry != Entries.end();)
 			if (Required.find(Entry->first) == Required.end())
-				Entry = Source.mEmbeddedDataIndex.erase(Entry);
+				Entry = Entries.erase(Entry);
 			else
 				++Entry;
 	}
@@ -2405,6 +3712,7 @@ lcResult<lcModel*> Project::ImportClipboard(const lcClipboardData& Clipboard, co
 	const auto Entry = std::find_if(mModels.begin(), mModels.end(), [Root](const std::unique_ptr<lcModel>& Model) { return Model.get() == Root; });
 	std::unique_ptr<lcModel> Wrapper = std::move(*Entry);
 	mModels.erase(Entry);
+	NotifyModelsChanged();
 
 	return Wrapper.release();
 }
@@ -2418,7 +3726,7 @@ lcResult<void> Project::ExportMainModel(const QString& FileName, const lcCamera*
 
 	Model->WaitForAssets();
 
-	lcResult<QByteArray> Result = SerializeModel(Model, false, 0, lcModelSaveMode::CompletedModel);
+	lcResult<QByteArray> Result = SerializeModel(Model, false, 0, lcModelSaveMode::CompletedModel, true);
 
 	if (!Result)
 		return lcUnexpected(Result.error());
@@ -2457,7 +3765,7 @@ QImage Project::GetMainModelImage(int Width, int Height)
 
 lcResult<void> Project::ExportModel(const QString& FileName, lcModel* Model) const
 {
-	const lcResult<QByteArray> Bytes = SerializeModel(Model, false, 0, lcModelSaveMode::Document);
+	const lcResult<QByteArray> Bytes = SerializeModel(Model, false, 0, lcModelSaveMode::Document, true);
 
 	if (!Bytes)
 		return lcUnexpected(Bytes.error());
@@ -2549,6 +3857,11 @@ QString Project::GetExportFileName(const QString& FileName, const QString& Defau
 
 lcResult<void> Project::Export3DStudio(const QString& FileName)
 {
+	const lcResult<void> PartCount = CheckPartCount(GetMainModel());
+
+	if (!PartCount)
+		return PartCount;
+
 	const std::vector<lcModelPartsEntry> ModelParts = GetModelParts();
 
 	QString SaveFileName = GetExportFileName(FileName, "3ds", tr("Export 3D Studio"), tr("3DS Files (*.3ds);;All Files (*.*)"));
@@ -2990,26 +4303,28 @@ lcResult<void> Project::Export3DStudio(const QString& FileName)
 	return lcResult<void>();
 }
 
-lcResult<void> Project::ExportBrickLink()
+lcResult<void> Project::ExportBrickLink(const QString& FileName)
 {
-	lcPartsList PartsList;
+	const std::vector<lcBrickLinkItem> Items = !mModels.empty() ? lcCheckBrickLink(mModels[0].get()).Items : std::vector<lcBrickLinkItem>();
 
-	if (!mModels.empty())
-		mModels[0]->GetPartsList(gDefaultColor, true, false, PartsList);
-
-	if (PartsList.empty())
+	if (Items.empty())
 		return lcUnexpected(tr("Nothing to export."));
 
-	QString SaveFileName = GetExportFileName(QString(), "xml", tr("Export BrickLink"), tr("XML Files (*.xml);;All Files (*.*)"));
+	QString SaveFileName = GetExportFileName(FileName, "xml", tr("Export BrickLink"), tr("XML Files (*.xml);;All Files (*.*)"));
 
 	if (SaveFileName.isEmpty())
 		return lcUnexpected(QString());
 
-	return lcExportBrickLink(SaveFileName, PartsList);
+	return lcSaveBrickLinkXml(SaveFileName, Items);
 }
 
 lcResult<void> Project::ExportCOLLADA(const QString& FileName)
 {
+	const lcResult<void> PartCount = CheckPartCount(GetMainModel());
+
+	if (!PartCount)
+		return PartCount;
+
 	const std::vector<lcModelPartsEntry> ModelParts = GetModelParts();
 
 	QString SaveFileName = GetExportFileName(FileName, "dae", tr("Export COLLADA"), tr("COLLADA Files (*.dae);;All Files (*.*)"));
@@ -3310,8 +4625,22 @@ lcResult<void> Project::ExportCOLLADA(const QString& FileName)
 	return lcResult<void>();
 }
 
+// Spreadsheets run text that starts with these characters as a formula, and the names in a project can come from anyone. The apostrophe marks it as text.
+static QString lcGetCsvText(QString Text)
+{
+	if (!Text.isEmpty() && QString::fromLatin1("=+-@\t\r").contains(Text[0]))
+		Text.prepend(QLatin1Char('\''));
+
+	return Text.replace(QLatin1Char('"'), QLatin1String("\"\""));
+}
+
 lcResult<void> Project::ExportCSV(const QString& FileName)
 {
+	const lcResult<void> PartCount = CheckPartCount(GetMainModel());
+
+	if (!PartCount)
+		return PartCount;
+
 	lcPartsList PartsList;
 
 	if (!mModels.empty())
@@ -3326,8 +4655,6 @@ lcResult<void> Project::ExportCSV(const QString& FileName)
 		return lcUnexpected(QString());
 
 	QSaveFile CSVFile(SaveFileName);
-	char Line[1024];
-
 	if (!CSVFile.open(QIODevice::WriteOnly))
 		return lcUnexpected(tr("Error writing to file '%1':\n%2").arg(SaveFileName, CSVFile.errorString()));
 
@@ -3339,11 +4666,14 @@ lcResult<void> Project::ExportCSV(const QString& FileName)
 
 		for (const auto& ColorIt : PartIt.second)
 		{
-			std::string Description = PieceData->m_strDescription;
-			Description.erase(std::remove(Description.begin(), Description.end(), ','), Description.end());
+			// Names of parts in the library never need quotes, and were always written without them.
+			const QString PartName = QString::fromLatin1(PieceData->mFileName);
+			QString PartId = lcGetCsvText(PartName);
 
-			snprintf(Line, sizeof(Line), "\"%s\",\"%s\",%d,%s,%d\n", Description.c_str(), gColorList[ColorIt.first].Name, ColorIt.second, PieceData->mFileName, gColorList[ColorIt.first].Code);
-			CSVFile.write(Line);
+			if (PartId != PartName || PartName.contains(QRegularExpression(QLatin1String("[,;\\s]"))))
+				PartId = QLatin1Char('"') + PartId + QLatin1Char('"');
+
+			CSVFile.write(QString::fromLatin1("\"%1\",\"%2\",%3,%4,%5\n").arg(lcGetCsvText(PieceData->GetPartsListDescription()), lcGetCsvText(QString::fromLatin1(gColorList[ColorIt.first].Name)), QString::number(ColorIt.second), PartId, QString::number(gColorList[ColorIt.first].Code)).toUtf8());
 		}
 	}
 
@@ -3353,30 +4683,19 @@ lcResult<void> Project::ExportCSV(const QString& FileName)
 	return lcResult<void>();
 }
 
-lcInstructions* Project::GetInstructions()
-{
-	mInstructions.reset();
-	mInstructions = std::unique_ptr<lcInstructions>(new lcInstructions(this));
-
-	return mInstructions.get();
-}
-
 lcResult<void> Project::ExportHTML(const lcHTMLExportOptions& Options)
 {
-	std::set<lcModel*> Models;
+	std::set<lcModel*> IncludedModels = { mActiveModel };
 
-	if (Options.CurrentOnly)
-		Models.insert(mActiveModel);
-	else if (Options.SubModels)
-	{
-		Models.insert(mActiveModel);
-		mActiveModel->GetSubModels(Models);
-	}
-	else
-	{
-		for (const std::unique_ptr<lcModel>& Model : mModels)
-			Models.insert(Model.get());
-	}
+	if (Options.SubModels && !Options.CurrentOnly)
+		mActiveModel->GetSubModels(IncludedModels);
+
+	// The set is in the order of the addresses, which is another one each time.
+	std::vector<lcModel*> Models;
+
+	for (const std::unique_ptr<lcModel>& Model : mModels)
+		if ((!Options.CurrentOnly && !Options.SubModels) || IncludedModels.find(Model.get()) != IncludedModels.end())
+			Models.push_back(Model.get());
 
 	for (const lcModel* Model : Models)
 		Model->WaitForAssets();
@@ -3410,12 +4729,7 @@ lcResult<void> Project::ExportHTML(const lcHTMLExportOptions& Options)
 			SafeName = SafeName.left(60) + '-' + QString::fromLatin1(Digest.left(16));
 		}
 
-		// Windows reserves device names even when a file has an extension.
-		const QString UpperName = SafeName.toUpper();
-		const bool NumberedDevice = UpperName.size() == 4 && (UpperName.startsWith(QLatin1String("COM")) || UpperName.startsWith(QLatin1String("LPT"))) &&
-			UpperName[3] >= QLatin1Char('1') && UpperName[3] <= QLatin1Char('9');
-
-		if (UpperName == QLatin1String("CON") || UpperName == QLatin1String("PRN") || UpperName == QLatin1String("AUX") || UpperName == QLatin1String("NUL") || NumberedDevice)
+		if (lcIsDeviceName(SafeName))
 			SafeName.prepend('_');
 
 		return SafeName;
@@ -3425,17 +4739,14 @@ lcResult<void> Project::ExportHTML(const lcHTMLExportOptions& Options)
 	std::map<const lcModel*, QString> ModelBaseNames;
 	int ModelOrdinal = 0;
 
-	for (const std::unique_ptr<lcModel>& Model : mModels)
+	for (const lcModel* Model : Models)
 	{
-		if (Models.find(Model.get()) == Models.end())
-			continue;
-
 		QString BaseName = ProjectBaseName;
 
 		if (Models.size() > 1)
 			BaseName += QString("-%1-%2").arg(++ModelOrdinal).arg(MakeSafeFileName(Model->GetProperties().mFileName));
 
-		ModelBaseNames.emplace(Model.get(), std::move(BaseName));
+		ModelBaseNames.emplace(Model, std::move(BaseName));
 	}
 
 	auto AddPartsListImage = [&Dir](QTextStream& Stream, lcModel* Model, lcStep Step, const QString& BaseName) -> lcResult<void>
@@ -3664,8 +4975,13 @@ lcResult<void> Project::ExportHTML(const lcHTMLExportOptions& Options)
 	return lcResult<void>();
 }
 
-lcResult<void> Project::ExportPOVRay(const QString& FileName, const lcCamera* RenderCamera)
+lcResult<void> Project::ExportPOVRay(const QString& FileName, const lcCamera* RenderCamera, const std::function<lcResult<void>(const QStringList&)>& CheckImageFiles)
 {
+	const lcResult<void> PartCount = CheckPartCount(GetMainModel());
+
+	if (!PartCount)
+		return PartCount;
+
 	const std::vector<lcModelPartsEntry> ModelParts = GetModelParts();
 
 	QString SaveFileName = GetExportFileName(FileName, QLatin1String("pov"), tr("Export POV-Ray"), tr("POV-Ray Files (*.pov);;All Files (*.*)"));
@@ -3673,49 +4989,21 @@ lcResult<void> Project::ExportPOVRay(const QString& FileName, const lcCamera* Re
 	if (SaveFileName.isEmpty())
 		return lcUnexpected(QString());
 
-	lcDiskFile POVFile(SaveFileName);
+	const std::vector<lcPOVRayImage> Images = lcPOVRayExporter::GetImages(ModelParts, SaveFileName);
+	QStringList ImageFiles;
 
-	if (!POVFile.Open(QIODevice::WriteOnly))
+	for (const lcPOVRayImage& Image : Images)
+		ImageFiles.append(Image.FileName);
+
+	if (CheckImageFiles && !ImageFiles.isEmpty())
+		if (const lcResult<void> Result = CheckImageFiles(ImageFiles); !Result)
+			return Result;
+
+	lcSaveFile POVFile(SaveFileName);
+
+	if (!POVFile.Open())
 		return lcUnexpected(tr("Could not open file '%1' for writing.").arg(SaveFileName));
 
-	enum
-	{
-		LGEO_PIECE_LGEO  = 0x01,
-		LGEO_PIECE_AR    = 0x02,
-		LGEO_PIECE_SLOPE = 0x04
-	};
-
-	enum
-	{
-		LGEO_COLOR_SOLID       = 0x01,
-		LGEO_COLOR_TRANSPARENT = 0x02,
-		LGEO_COLOR_CHROME      = 0x04,
-		LGEO_COLOR_PEARL       = 0x08,
-		LGEO_COLOR_METALLIC    = 0x10,
-		LGEO_COLOR_RUBBER      = 0x20,
-		LGEO_COLOR_GLITTER     = 0x40
-	};
-
-	char Line[2048];
-
-	snprintf(Line, sizeof(Line), "// Generated By: LeoCAD %s\n// LDraw File: %s\n// Date: %s\n\n",
-			LC_VERSION_TEXT,
-			mModels[0]->GetProperties().mFileName.toLatin1().constData(),
-			QDateTime::currentDateTime().toString(Qt::ISODate).toLatin1().constData());
-	POVFile.WriteLine(Line);
-
-	POVFile.WriteLine("#version 3.7;\n\n");
-
-	POVFile.WriteLine("global_settings { assumed_gamma 1.0 }\n\n");
-
-	lcPiecesLibrary* Library = lcGetPiecesLibrary();
-	std::map<const lcPieceData*, std::pair<char[LC_PIECE_NAME_LEN + 1], int>> PieceTable;
-	const int TopModelColorIndex = lcGetColorIndex(7);
-	const size_t NumColors = gColorList.size();
-	std::vector<std::string> LgeoColorTable(NumColors);
-	std::vector<std::array<char, LC_MAX_COLOR_NAME + 3>> ColorTable(NumColors);
-
-	const std::vector<std::unique_ptr<lcLight>>& Lights = gMainWindow->GetActiveModel()->GetLights();
 	lcCamera ViewCamera(true);
 	const lcCamera* Camera = RenderCamera;
 
@@ -3727,713 +5015,43 @@ lcResult<void> Project::ExportPOVRay(const QString& FileName, const lcCamera* Re
 		Camera = &ViewCamera;
 	}
 
-	auto MakeIdentifier = [](const QString& Name, const QString& Fallback)
+	const lcPOVRayScene Scene =
 	{
-		QString Identifier;
-
-		for (QChar Character : Name)
-		{
-			const ushort Value = Character.unicode();
-
-			if ((Value >= 'A' && Value <= 'Z') || (Value >= 'a' && Value <= 'z') || (Value >= '0' && Value <= '9') || Value == '_')
-				Identifier.append(Character);
-			else
-				Identifier.append('_');
-		}
-
-		return Identifier.isEmpty() ? Fallback : Identifier.left(48);
+		mModels[0]->GetProperties().mFileName,
+		QLatin1String("LC_") + MakeExportNameFragment(QString(mModels[0]->GetFileName())),
+		mModels[0]->GetPOVRayOptions(),
+		ModelParts,
+		Images,
+		gMainWindow->GetActiveModel()->GetLights(),
+		gMainWindow->GetActiveView()->GetActiveSubmodelTransform(),
+		*Camera,
+		lcVector3FromColor(lcGetPreferences().mBackgroundSolidColor),
+		lcGetProfileString(LC_PROFILE_POVRAY_LGEO_PATH)
 	};
 
-	const QString CameraName = MakeIdentifier(Camera->GetName(), QLatin1String("Camera"));
-	const lcVector3& Position = Camera->mPosition;
-	const lcVector3& Target = Camera->mTargetPosition;
-	const lcVector3& Up = Camera->mUpVector;
-	const lcVector3 BackgroundColor = lcVector3FromColor(lcGetPreferences().mBackgroundSolidColor);
-	const lcPOVRayOptions& POVRayOptions = mModels[0]->GetPOVRayOptions();
-	const QString TopModelName = QLatin1String("LC_") + MakeExportNameFragment(QString(mModels[0]->GetFileName()));
-	const QString LGEOPath = lcGetProfileString(LC_PROFILE_POVRAY_LGEO_PATH);
-	const bool UseLGEO = POVRayOptions.UseLGEO && !LGEOPath.isEmpty();
-	QStringList ColorMacros;
+	if (const lcResult<void> Result = lcPOVRayExporter(POVFile, Scene).Export(); !Result)
+		return Result;
 
-	lcVector3 Min(FLT_MAX, FLT_MAX, FLT_MAX);
-	lcVector3 Max(-FLT_MAX, -FLT_MAX, -FLT_MAX);
+	std::unique_ptr<lcExportFolder> ImageFolder;
 
-	if (ModelParts.empty())
+	if (!Images.empty())
 	{
-		Min = lcVector3(-10.0f, -10.0f, -10.0f);
-		Max = lcVector3(10.0f, 10.0f, 10.0f);
+		ImageFolder = std::make_unique<lcExportFolder>(QFileInfo(SaveFileName).absoluteDir());
+
+		for (size_t ImageIndex = 0; ImageIndex < Images.size(); ImageIndex++)
+			if (!ImageFolder->IsValid() || !Images[ImageIndex].Image.save(ImageFolder->GetFilePath(static_cast<int>(ImageIndex)), "PNG"))
+				return lcUnexpected(tr("Could not open file '%1' for writing.").arg(Images[ImageIndex].FileName));
+
+		if (const lcResult<void> Result = ImageFolder->PlaceFiles(ImageFiles); !Result)
+			return Result;
 	}
 
-	for (const lcModelPartsEntry& ModelPart : ModelParts)
+	if (!POVFile.Commit())
 	{
-		lcVector3 Points[8];
+		if (ImageFolder)
+			ImageFolder->UndoPlaceFiles();
 
-		const lcMesh* Mesh = ModelPart.Mesh ? ModelPart.Mesh : ModelPart.PieceData->GetMesh();
-		lcGetBoxCorners(Mesh->mBoundingBox, Points);
-
-		for (int PointIdx = 0; PointIdx < 8; PointIdx++)
-		{
-			lcVector3 Point = lcMul31(Points[PointIdx], ModelPart.WorldMatrix);
-
-			Min = lcMin(Point, Min);
-			Max = lcMax(Point, Max);
-		}
-	}
-
-	lcVector3 Center = (Min + Max) / 2.0f;
-	float Radius = (Max - Center).Length() / 25.0f;
-	Center = lcVector3(Center[1], Center[0], Center[2]) / 25.0f;
-
-	lcVector3 FloorColor = POVRayOptions.FloorColor;
-	float FloorAmbient = POVRayOptions.FloorAmbient;
-	float FloorDiffuse = POVRayOptions.FloorDiffuse;
-	const char* FloorLocation;
-	const char* FloorAxis;
-
-	if (POVRayOptions.FloorAxis == 0)
-	{
-		FloorAxis = "x";
-		FloorLocation = "MaxX";
-	}
-	else if (POVRayOptions.FloorAxis == 1)
-	{
-		FloorAxis = "y";
-		FloorLocation = "MaxY";
-	}
-	else
-	{
-		FloorAxis = "z";
-		FloorLocation = "MaxZ";
-	}
-
-	for (const std::unique_ptr<lcLight>& Light : Lights)
-	{
-		if (Light->GetLightType() == lcLightType::Area)
-		{
-			if (FloorColor == lcVector3(0.8f,0.8f,0.8f))
-				FloorColor = {1.0f,1.0f,1.0f};
-			if (FloorAmbient == 0.4f)
-				FloorAmbient = 0.0f;
-			if (FloorDiffuse == 0.4f)
-				FloorDiffuse = 0.9f;
-			break;
-		}
-	}
-
-	if (!POVRayOptions.HeaderIncludeFile.isEmpty())
-	{
-		snprintf(Line, sizeof(Line), "#include \"%s\"\n\n", POVRayOptions.HeaderIncludeFile.toLatin1().constData());
-		POVFile.WriteLine(Line);
-	}
-
-	snprintf(Line, sizeof(Line),
-			"#ifndef (MinX) #declare MinX = %g; #end\n"
-			"#ifndef (MinY) #declare MinY = %g; #end\n"
-			"#ifndef (MinZ) #declare MinZ = %g; #end\n"
-			"#ifndef (MaxX) #declare MaxX = %g; #end\n"
-			"#ifndef (MaxY) #declare MaxY = %g; #end\n"
-			"#ifndef (MaxZ) #declare MaxZ = %g; #end\n"
-			"#ifndef (CenterX) #declare CenterX = %g; #end\n"
-			"#ifndef (CenterY) #declare CenterY = %g; #end\n"
-			"#ifndef (CenterZ) #declare CenterZ = %g; #end\n"
-			"#ifndef (Center) #declare Center = <CenterX,CenterY,CenterZ>; #end\n"
-			"#ifndef (Radius) #declare Radius = %g; #end\n",
-			Min[0], Min[1], Min[2], Max[0], -Max[1], Max[2], Center[0], Center[1], Center[2], Radius);
-	POVFile.WriteLine(Line);
-	snprintf(Line, sizeof(Line),
-			"#ifndef (CameraSky) #declare CameraSky = <%g,%g,%g>; #end\n"
-			"#ifndef (CameraLocation) #declare CameraLocation = <%g, %g, %g>; #end\n"
-			"#ifndef (CameraTarget) #declare CameraTarget = <%g, %g, %g>; #end\n"
-			"#ifndef (CameraAngle) #declare CameraAngle = %g; #end\n",
-			Up[1], Up[0], Up[2], Position[1] / 25.0f, Position[0] / 25.0f, Position[2] / 25.0f, Target[1] / 25.0f, Target[0] / 25.0f, Target[2] / 25.0f, Camera->m_fovy);
-	POVFile.WriteLine(Line);
-	snprintf(Line, sizeof(Line),
-			"#ifndef (BackgroundColor) #declare BackgroundColor = <%1g, %1g, %1g>; #end\n"
-			"#ifndef (Background) #declare Background = %s; #end\n",
-			BackgroundColor[0], BackgroundColor[1], BackgroundColor[2], (POVRayOptions.ExcludeBackground ? "false" : "true"));
-	POVFile.WriteLine(Line);
-	snprintf(Line, sizeof(Line),
-			"#ifndef (FloorAxis) #declare FloorAxis = %s; #end\n"
-			"#ifndef (FloorLocation) #declare FloorLocation = %s; #end\n"
-			"#ifndef (FloorColor) #declare FloorColor = <%1g, %1g, %1g>; #end\n"
-			"#ifndef (FloorAmbient) #declare FloorAmbient = %1g; #end\n"
-			"#ifndef (FloorDiffuse) #declare FloorDiffuse = %1g; #end\n"
-			"#ifndef (Floor) #declare Floor = %s; #end\n",
-			FloorAxis, FloorLocation, FloorColor[0], FloorColor[1], FloorColor[2], FloorAmbient, FloorDiffuse, (POVRayOptions.ExcludeFloor ? "false" : "true"));
-	POVFile.WriteLine(Line);
-	snprintf(Line, sizeof(Line),
-			"#ifndef (Ambient) #declare Ambient = 0.4; #end\n"
-			"#ifndef (Diffuse) #declare Diffuse = 0.4; #end\n"
-			"#ifndef (Reflection) #declare Reflection = 0.08; #end\n"
-			"#ifndef (Phong) #declare Phong = 0.5; #end\n"
-			"#ifndef (PhongSize) #declare PhongSize = 40; #end\n"
-			"#ifndef (TransReflection) #declare TransReflection = 0.2; #end\n"
-			"#ifndef (TransFilter) #declare TransFilter = 0.85; #end\n"
-			"#ifndef (TransIoR) #declare TransIoR = 1.25; #end\n"
-			"#ifndef (RubberReflection) #declare RubberReflection = 0; #end\n"
-			"#ifndef (RubberPhong) #declare RubberPhong = 0.1; #end\n"
-			"#ifndef (RubberPhongS) #declare RubberPhongS = 10; #end\n"
-			"#ifndef (ChromeReflection) #declare ChromeReflection = 0.85; #end\n"
-			"#ifndef (ChromeBrilliance) #declare ChromeBrilliance = 5; #end\n"
-			"#ifndef (ChromeSpecular) #declare ChromeSpecular = 0.8; #end\n"
-			"#ifndef (ChromeRough) #declare ChromeRough = 0.01; #end\n"
-			"#ifndef (OpaqueNormal) #declare OpaqueNormal = normal { bumps 0.001 scale 0.5 }; #end\n"
-			"#ifndef (TransNormal) #declare TransNormal = normal { bumps 0.001 scale 0.5 }; #end\n");
-	POVFile.WriteLine(Line);
-	snprintf(Line, sizeof(Line),
-			"#ifndef (Quality) #declare Quality = 3; #end\n"
-			"#ifndef (Studs) #declare Studs = 1; #end\n"
-			"#ifndef (LgeoLibrary) #declare LgeoLibrary = %s; #end\n"
-			"#ifndef (ModelReflection) #declare ModelReflection = %i; #end\n"
-			"#ifndef (ModelShadow) #declare ModelShadow = %i; #end\n\n",
-			(UseLGEO ? "true" : "false"), (POVRayOptions.NoReflection ? 0 : 1), (POVRayOptions.NoShadow ? 0 : 1));
-	POVFile.WriteLine(Line);
-
-	snprintf(Line, sizeof(Line),
-			"#ifndef (SkipWriteLightMacro)\n"
-			"#macro WriteLight(Type, Shadowless, Location, Target, Color, Power, FadeDistance, FadePower, SpotRadius, SpotFalloff, SpotTightness, AreaCircle, AreaWidth, AreaHeight, AreaRows, AreaColumns)\n"
-			"  #local PointLight = %i;\n"
-			"  #local Spotlight = %i;\n"
-			"  #local DirectionalLight = %i;\n"
-			"  #local AreaLight = %i;\n"
-			"  light_source {\n"
-			"    Location\n"
-			"    color rgb Color*Power\n"
-			"    #if (Shadowless > 0)\n"
-			"      shadowless\n"
-			"    #end\n"
-			"    #if (FadeDistance > 0)\n"
-			"    fade_distance FadeDistance\n"
-			"    #end\n"
-			"    #if (FadePower > 0)\n"
-			"    fade_power FadePower\n"
-			"    #end\n"
-			"    #if (Type = Spotlight)\n"
-			"      spotlight\n"
-			"      radius SpotRadius\n"
-			"      falloff SpotFalloff\n"
-			"      tightness SpotTightness\n"
-			"      point_at Target\n"
-			"    #elseif (Type = DirectionalLight)\n"
-			"      parallel\n"
-			"      point_at Target\n"
-			"    #elseif (Type = AreaLight)\n"
-			"      area_light AreaWidth, AreaHeight, AreaRows, AreaColumns\n"
-			"      jitter\n"
-			"      #if (AreaCircle > 0 & AreaRows > 1 & AreaColumns > 1)\n"
-			"        circular \n"
-			"        #if (AreaWidth = AreaHeight & AreaRows = AreaColumns)\n"
-			"          orient\n"
-			"        #end\n"
-			"      #end\n"
-			"    #end\n"
-			"  }\n"
-			"#end\n"
-			"#end\n\n",
-			static_cast<int>(lcLightType::Point), static_cast<int>(lcLightType::Spot), static_cast<int>(lcLightType::Directional), static_cast<int>(lcLightType::Area));
-	POVFile.WriteLine(Line);
-
-	std::set<int> UsedColors{ TopModelColorIndex };
-	std::set<const lcMesh*> VisitedMeshes;
-	for (const lcModelPartsEntry& ModelPart : ModelParts)
-	{
-		UsedColors.insert(ModelPart.ColorIndex);
-		const lcMesh* Mesh = ModelPart.Mesh ? ModelPart.Mesh : ModelPart.PieceData->GetMesh();
-
-		if (!Mesh || !VisitedMeshes.insert(Mesh).second)
-			continue;
-
-		const lcMeshLod& Lod = Mesh->mLods[LC_MESH_LOD_HIGH];
-		for (int SectionIdx = 0; SectionIdx < Lod.NumSections; SectionIdx++)
-		{
-			const lcMeshSection& Section = Lod.Sections[SectionIdx];
-			if (Section.ColorIndex != gDefaultColor && (Section.PrimitiveType == LC_MESH_TRIANGLES || Section.PrimitiveType == LC_MESH_TEXTURED_TRIANGLES))
-				UsedColors.insert(Section.ColorIndex);
-		}
-	}
-
-	for (int ColorIdx : UsedColors)
-	{
-		if (lcIsColorTranslucent(ColorIdx))
-		{
-			if (!ColorMacros.contains("TranslucentColor"))
-			{
-				snprintf(Line, sizeof(Line),
-						"#ifndef (SkipTranslucentColorMacro)\n"
-						"#macro TranslucentColor(r, g, b, f)\n"
-						"  material {\n"
-						"    texture {\n"
-						"      pigment { srgbf <r,g,b,f> }\n"
-						"      finish { emission 0 ambient Ambient diffuse Diffuse }\n"
-						"      finish { phong Phong phong_size PhongSize reflection TransReflection }\n"
-						"      normal { TransNormal }\n"
-						"    }\n"
-						"    interior { ior TransIoR }\n"
-						"  }\n"
-						"#end\n"
-						"#end\n\n");
-				POVFile.WriteLine(Line);
-				ColorMacros.append("TranslucentColor");
-			}
-		}
-		else if (lcIsColorChrome(ColorIdx))
-		{
-			if (!ColorMacros.contains("ChromeColor"))
-			{
-				snprintf(Line, sizeof(Line),
-						"#ifndef (SkipChromeColorMacro)\n"
-						"#macro ChromeColor(r, g, b)\n"
-						"#if (LgeoLibrary) material { #end\n"
-						"  texture {\n"
-						"    pigment { srgbf <r,g,b,0> }\n"
-						"    finish { emission 0 ambient Ambient diffuse Diffuse }\n"
-						"    finish { phong Phong phong_size PhongSize reflection ChromeReflection brilliance ChromeBrilliance metallic specular ChromeSpecular roughness ChromeRough }\n"
-						"  }\n"
-						"#if (LgeoLibrary) } #end\n"
-						"#end\n"
-						"#end\n\n");
-				POVFile.WriteLine(Line);
-				ColorMacros.append("ChromeColor");
-			}
-		}
-		else if (lcIsColorRubber(ColorIdx))
-		{
-			if (!ColorMacros.contains("RubberColor"))
-			{
-				snprintf(Line, sizeof(Line),
-						"#ifndef (SkipRubberColorMacro)\n"
-						"#macro RubberColor(r, g, b)\n"
-						"#if (LgeoLibrary) material { #end\n"
-						"  texture {\n"
-						"    pigment { srgbf <r,g,b,0> }\n"
-						"    finish { emission 0 ambient Ambient diffuse Diffuse }\n"
-						"    finish { phong RubberPhong phong_size RubberPhongS reflection RubberReflection }\n"
-						"  }\n"
-						"#if (LgeoLibrary) } #end\n"
-						"#end\n"
-						"#end\n\n");
-				POVFile.WriteLine(Line);
-				ColorMacros.append("RubberColor");
-			}
-		}
-		else
-		{
-			if (!ColorMacros.contains("OpaqueColor"))
-			{
-				snprintf(Line, sizeof(Line),
-						"#ifndef (SkipOpaqueColorMacro)\n"
-						"#macro OpaqueColor(r, g, b)\n"
-						"#if (LgeoLibrary) material { #end\n"
-						"  texture {\n"
-						"    pigment { srgbf <r,g,b,0> }\n"
-						"    finish { emission 0 ambient Ambient diffuse Diffuse }\n"
-						"    finish { phong Phong phong_size PhongSize reflection Reflection }\n"
-						"    normal { OpaqueNormal }\n"
-						"  }\n"
-						"#if (LgeoLibrary) } #end\n"
-						"#end\n"
-						"#end\n\n");
-				POVFile.WriteLine(Line);
-				ColorMacros.append("OpaqueColor");
-			}
-		}
-	}
-
-	snprintf(Line, sizeof(Line), "#if (Background)\n  background {\n    color rgb BackgroundColor\n  }\n#end\n\n");
-	POVFile.WriteLine(Line);
-
-	snprintf(Line, sizeof(Line), "#ifndef (Skip%s)\n  camera {\n", CameraName.toLatin1().constData());
-	POVFile.WriteLine(Line);
-
-	const bool Orthographic = Camera->GetProjection() == lcCameraProjection::Orthographic;
-
-	if (Orthographic)
-	{
-		const float Height = Camera->GetOrthoHeight() / 25.0f;
-		snprintf(Line, sizeof(Line), "    orthographic\n    right x * %g * image_width / image_height\n    up y * %g\n", Height, Height);
-		POVFile.WriteLine(Line);
-	}
-	else
-	{
-		POVFile.WriteLine("    perspective\n    right x * image_width / image_height\n");
-	}
-
-	POVFile.WriteLine("    sky CameraSky\n    location CameraLocation\n    look_at CameraTarget\n");
-
-	if (!Orthographic)
-		POVFile.WriteLine("    angle degrees(2 * atan(tan(radians(CameraAngle) / 2) * image_width / image_height))\n");
-
-	POVFile.WriteLine("  }\n#end\n\n");
-
-	lcVector3 AreaX(1.0f, 0.0f, 0.0f), AreaY(0.0f, 1.0f, 0.0f);
-	lcVector2i AreaGrid(1, 1);
-	int AreaCircle = 0, Shadowless = 0;
-	lcLightType LightType = lcLightType::Area;
-	float Power = 0.0f, FadeDistance = 0.0f, FadePower = 0.0f, SpotRadius = 0.0f, SpotFalloff = 0.0f, SpotTightness = 0.0f;
-
-	if (Lights.empty())
-	{
-		const lcVector3 LightTarget(0.0f, 0.0f, 0.0f), LightColor(1.0f, 1.0f, 1.0f);
-		lcVector3 Location[4];
-
-		Location[0] = {0.0f * Radius + Center[0], -1.5f * Radius + Center[1], -1.5f * Radius + Center[2]};
-		Location[1] = {1.5f * Radius + Center[0], -1.0f * Radius + Center[1],  0.866026f * Radius + Center[2]};
-		Location[2] = {0.0f * Radius + Center[0], -2.0f * Radius + Center[1],  0.0f * Radius + Center[2]};
-		Location[3] = {2.0f * Radius + Center[0],  0.0f * Radius + Center[1], -2.0f * Radius + Center[2]};
-
-		for (int Idx = 0; Idx < 4; Idx++)
-		{
-			Power = Idx < 2 ? 0.75f : 0.5f;
-			snprintf(Line, sizeof(Line),
-					"#ifndef (SkipLight%i)\nWriteLight(%i, %i, <%g, %g, %g>, <%g, %g, %g>, <%g, %g, %g>, %g, %g, %g, %g, %g, %g, %i, <%g, %g, %g>, <%g, %g, %g>, %i, %i)\n#end\n\n",
-					Idx,
-					static_cast<int>(LightType),
-					Shadowless,
-					Location[Idx][0], Location[Idx][1], Location[Idx][2],
-					LightTarget[0], LightTarget[1], LightTarget[2],
-					LightColor[0], LightColor[1], LightColor[2],
-					Power,
-					FadeDistance, FadePower,
-					SpotRadius, SpotFalloff, SpotTightness,
-					AreaCircle, AreaX[0], AreaX[1], AreaX[2], AreaY[0], AreaY[1], AreaY[2], AreaGrid.x, AreaGrid.y);
-			POVFile.WriteLine(Line);
-		}
-	}
-	else
-	{
-		std::set<QString> UsedLightNames;
-		const lcMatrix44 LightToWorld = gMainWindow->GetActiveView()->GetActiveSubmodelTransform();
-
-		for (const std::unique_ptr<lcLight>& Light : Lights)
-		{
-			const lcMatrix44 LightWorldMatrix = lcMul(Light->GetWorldMatrix(), LightToWorld);
-			const lcVector3 LightPosition = LightWorldMatrix.GetTranslation();
-			const lcVector3 LightTarget = LightPosition - lcVector3(LightWorldMatrix[2]);
-			const lcVector3 LightColor = Light->GetColor();
-			const QString BaseLightName = MakeIdentifier(QString(Light->GetName()), QLatin1String("Light"));
-			QString LightName = BaseLightName;
-			int LightSuffix = 1;
-
-			while (!UsedLightNames.insert(LightName).second)
-				LightName = BaseLightName + '_' + QString::number(LightSuffix++);
-
-			LightType = Light->GetLightType();
-			Shadowless = Light->GetCastShadow() ? 0 : 1;
-			Power = Light->GetPOVRayPower();
-			FadeDistance = Light->GetPOVRayFadeDistance();
-			FadePower = Light->GetPOVRayFadePower();
-			SpotFalloff = Light->GetSpotConeAngle() / 2.0f;
-			SpotRadius = SpotFalloff - Light->GetSpotPenumbraAngle();
-			SpotTightness = Light->GetSpotPOVRayTightness();
-			AreaCircle = (Light->GetAreaShape() == lcLightAreaShape::Disk || Light->GetAreaShape() == lcLightAreaShape::Ellipse) ? 1 : 0;
-			AreaX = lcVector3(LightWorldMatrix[0]) * Light->GetAreaSizeX();
-			AreaY = lcVector3(LightWorldMatrix[1]) * Light->GetAreaSizeY();
-			AreaGrid = lcVector2i(Light->GetAreaPOVRayGridX(), Light->GetAreaPOVRayGridY());
-
-			snprintf(Line, sizeof(Line),
-					"#ifndef (Skip%s)\n  WriteLight(%i, %i, <%g, %g, %g>, <%g, %g, %g>, <%g, %g, %g>, %g, %g, %g, %g, %g, %g, %i, <%g, %g, %g>, <%g, %g, %g>, %i, %i)\n#end\n\n",
-					LightName.toLatin1().constData(),
-					static_cast<int>(LightType),
-					Shadowless,
-					LightPosition[1], LightPosition[0], LightPosition[2],
-					LightTarget[1], LightTarget[0], LightTarget[2],
-					LightColor[0], LightColor[1], LightColor[2],
-					Power,
-					FadeDistance, FadePower,
-					SpotRadius, SpotFalloff, SpotTightness,
-					AreaCircle, AreaX[1], AreaX[0], AreaX[2], AreaY[1], AreaY[0], AreaY[2], AreaGrid.x, AreaGrid.y);
-			POVFile.WriteLine(Line);
-		}
-	}
-
-	POVFile.WriteLine("#ifndef (lg_quality) #declare lg_quality = Quality; #end\n\n");
-
-	if (UseLGEO)
-	{
-		memset(Line, 0, 1024);
-
-		POVFile.WriteLine("#ifndef (lg_studs) #declare lg_studs = Studs; #end\n\n");
-
-		POVFile.WriteLine("#if (lg_quality = 3) #declare lg_quality = 4; #end\n\n");
-
-		POVFile.WriteLine("#include \"lg_defs.inc\"\n\n#include \"lg_color.inc\"\n\n");
-
-		lcDiskFile TableFile(QFileInfo(QDir(LGEOPath), QLatin1String("lg_elements.lst")).absoluteFilePath());
-
-		if (!TableFile.Open(QIODevice::ReadOnly))
-			return lcUnexpected(tr("Could not find LGEO files in folder '%1'.").arg(LGEOPath));
-
-		while (TableFile.ReadLine(Line, sizeof(Line)))
-		{
-
-			char Src[129], Dst[129], Flags[11];
-
-			if (*Line == ';')
-				continue;
-
-			if (sscanf(Line,"%128s%128s%10s", Src, Dst, Flags) != 3)
-				continue;
-
-			lcstrcat(Src, ".dat");
-
-			lcPieceData* PieceData = Library->FindPieceData(Src, nullptr);
-			if (!PieceData)
-				continue;
-
-			bool LgeoPartFound = false;
-
-			if ((LgeoPartFound = strchr(Flags, 'L')))
-			{
-				std::pair<char[LC_PIECE_NAME_LEN + 1], int>& Entry = PieceTable[PieceData];
-				Entry.second |= LGEO_PIECE_LGEO;
-				snprintf(Entry.first, sizeof(Entry.first), "lg_%s", Dst);
-			}
-
-			if (strchr(Flags, 'A') && !LgeoPartFound)
-			{
-				std::pair<char[LC_PIECE_NAME_LEN + 1], int>& Entry = PieceTable[PieceData];
-				Entry.second |= LGEO_PIECE_AR;
-				snprintf(Entry.first, sizeof(Entry.first), "ar_%s", Dst);
-			}
-
-			if (strchr(Flags, 'S'))
-			{
-				auto Entry = PieceTable.find(PieceData);
-
-				if (Entry != PieceTable.end() && Entry->second.first[0])
-				{
-					// The external include declares both the base object and its slope surface.
-					Entry->second.second |= LGEO_PIECE_SLOPE;
-				}
-			}
-		}
-
-		lcDiskFile LgeoColorFile(QFileInfo(QDir(LGEOPath), QLatin1String("lg_colors.lst")).absoluteFilePath());
-
-		if (!LgeoColorFile.Open(QIODevice::ReadOnly))
-			return lcUnexpected(tr("Could not find LGEO files in folder '%1'.").arg(LGEOPath));
-
-		while (LgeoColorFile.ReadLine(Line, sizeof(Line)))
-		{
-			if (*Line == ';')
-				continue;
-
-			char Name[1024], Flags[1024];
-			long long ParsedCode;
-			int CodeEnd, NameEnd, FlagsEnd;
-
-			// Bound the numeric field so conversion cannot overflow before range checking.
-			if (sscanf(Line, "%11lld%n %1023s%n %1023s%n", &ParsedCode, &CodeEnd, Name, &NameEnd, Flags, &FlagsEnd) != 3 ||
-				ParsedCode < std::numeric_limits<int>::min() || ParsedCode > std::numeric_limits<int>::max() ||
-				!strchr(" \t\r\n\f\v", Line[CodeEnd]) || !strchr(" \t\r\n\f\v", Line[NameEnd]) || !strchr(" \t\r\n\f\v", Line[FlagsEnd]))
-				continue;
-
-			const int Code = static_cast<int>(ParsedCode);
-			size_t ColorIndex = lcGetColorIndex(Code);
-
-			if (ColorIndex >= NumColors)
-				continue;
-
-			LgeoColorTable[ColorIndex] = Name;
-		}
-	}
-
-	for (int ColorIndex : UsedColors)
-	{
-		lcColor* Color = &gColorList[ColorIndex];
-
-		if (LgeoColorTable[ColorIndex].empty())
-		{
-			snprintf(ColorTable[ColorIndex].data(), ColorTable[ColorIndex].size(), "lc_%s", Color->SafeName);
-
-			if (lcIsColorTranslucent(ColorIndex))
-			{
-				snprintf(Line, sizeof(Line), "#ifndef (lc_%s)\n#declare lc_%s = TranslucentColor(%g, %g, %g, TransFilter)\n#end\n\n",
-						Color->SafeName, Color->SafeName, Color->Value[0], Color->Value[1], Color->Value[2]);
-			}
-			else
-			{
-				const char* MacroName;
-
-				if (lcIsColorChrome(ColorIndex))
-					MacroName = "Chrome";
-				else if (lcIsColorRubber(ColorIndex))
-					MacroName = "Rubber";
-				else
-					MacroName = "Opaque";
-
-				snprintf(Line, sizeof(Line), "#ifndef (lc_%s)\n#declare lc_%s = %sColor(%g, %g, %g)\n#end\n\n", Color->SafeName, Color->SafeName, MacroName, Color->Value[0], Color->Value[1], Color->Value[2]);
-			}
-		}
-		else
-		{
-			snprintf(ColorTable[ColorIndex].data(), ColorTable[ColorIndex].size(), "LDXColor%i", Color->Code);
-
-			snprintf(Line, sizeof(Line), "#ifndef (LDXColor%i) // %s\n#declare LDXColor%i = material { texture { %s } }\n#end\n\n",
-					Color->Code, Color->Name, Color->Code, LgeoColorTable[ColorIndex].c_str());
-		}
-
-		POVFile.WriteLine(Line);
-	}
-
-	std::set<std::string> IncludedLgeoNames;
-
-	if (UseLGEO)
-	{
-		for (const lcModelPartsEntry& ModelPart : ModelParts)
-		{
-			if (ModelPart.Mesh)
-				continue;
-
-			auto Search = PieceTable.find(ModelPart.PieceData);
-			if (Search == PieceTable.end())
-				continue;
-
-			lcMesh* Mesh = ModelPart.PieceData->GetMesh();
-
-			if (!Mesh)
-				continue;
-
-			const std::pair<char[LC_PIECE_NAME_LEN + 1], int>& Entry = Search->second;
-			if (Entry.first[0] && IncludedLgeoNames.insert(Entry.first).second)
-			{
-				snprintf(Line, sizeof(Line), "#include \"%s.inc\" // %s\n", Entry.first, ModelPart.PieceData->m_strDescription);
-				POVFile.WriteLine(Line);
-			}
-		}
-
-		POVFile.WriteLine("\n");
-	}
-
-	std::vector<const char*> ColorTablePointer;
-	ColorTablePointer.resize(NumColors);
-	for (size_t ColorIdx = 0; ColorIdx < NumColors; ColorIdx++)
-		ColorTablePointer[ColorIdx] = ColorTable[ColorIdx].data();
-	std::map<const lcMesh*, std::string> MeshNames;
-	std::set<QString> UsedPovNames;
-	UsedPovNames.insert(TopModelName);
-
-	for (const lcColor& Color : gColorList)
-		UsedPovNames.insert(QLatin1String("lc_") + QString::fromLatin1(Color.SafeName));
-
-	for (const lcModelPartsEntry& ModelPart : ModelParts)
-	{
-		lcMesh* Mesh = !ModelPart.Mesh ? ModelPart.PieceData->GetMesh() : ModelPart.Mesh;
-
-		if (!Mesh)
-			continue;
-
-		if (!ModelPart.Mesh)
-		{
-			const std::map<const lcPieceData*, std::pair<char[LC_PIECE_NAME_LEN + 1], int>>::const_iterator ExistingPiece = PieceTable.find(ModelPart.PieceData);
-
-			if (ExistingPiece != PieceTable.end() && ExistingPiece->second.first[0] &&
-				(ExistingPiece->second.second & (LGEO_PIECE_LGEO | LGEO_PIECE_AR)))
-				continue;
-		}
-
-		std::map<const lcMesh*, std::string>::iterator MeshNameIt = MeshNames.find(Mesh);
-		const bool Added = MeshNameIt == MeshNames.end();
-
-		if (Added)
-		{
-			const QString BaseName = QLatin1String("lc_") + MakeExportNameFragment(QString::fromUtf8(ModelPart.PieceData->mFileName));
-			const QString Identifier = MakeUniqueExportIdentifier(BaseName, UsedPovNames, QLatin1String("_clear"));
-			MeshNameIt = MeshNames.emplace(Mesh, Identifier.mid(3).toStdString()).first;
-		}
-
-		const std::string& MeshName = MeshNameIt->second;
-
-		if (!ModelPart.Mesh)
-		{
-			std::pair<char[LC_PIECE_NAME_LEN + 1], int>& Entry = PieceTable[ModelPart.PieceData];
-			snprintf(Entry.first, sizeof(Entry.first), "lc_%s", MeshName.c_str());
-		}
-
-		if (!Added)
-			continue;
-
-		Mesh->ExportPOVRay(POVFile, MeshName.c_str(), ColorTablePointer.data(), UseLGEO);
-
-		snprintf(Line, sizeof(Line), "#declare lc_%s_clear = lc_%s\n\n", MeshName.c_str(), MeshName.c_str());
-		POVFile.WriteLine(Line);
-	}
-
-	if (!ModelParts.empty())
-	{
-		snprintf(Line, sizeof(Line), "#declare %s = union {\n", TopModelName.toLatin1().constData());
-		POVFile.WriteLine(Line);
-	}
-
-	for (const lcModelPartsEntry& ModelPart : ModelParts)
-	{
-		int ColorIdx = ModelPart.ColorIndex;
-		const char* Suffix = lcIsColorTranslucent(ColorIdx) ? "_clear" : "";
-		const float* f = ModelPart.WorldMatrix.GetFloats();
-		char Modifier[32];
-		if (UseLGEO || lcIsColorTranslucent(ColorIdx))
-			snprintf(Modifier, sizeof(Modifier), "material");
-		else
-			snprintf(Modifier, sizeof(Modifier), "texture");
-		if (!ModelPart.Mesh)
-		{
-			std::pair<char[LC_PIECE_NAME_LEN + 1], int>& Entry = PieceTable[ModelPart.PieceData];
-
-			if (!Entry.first[0] && !(Entry.second & LGEO_PIECE_SLOPE))
-			{
-				const std::map<const lcMesh*, std::string>::const_iterator MeshName = MeshNames.find(ModelPart.PieceData->GetMesh());
-
-				if (MeshName != MeshNames.end())
-					snprintf(Entry.first, sizeof(Entry.first), "lc_%s", MeshName->second.c_str());
-			}
-
-			if (Entry.second & LGEO_PIECE_SLOPE)
-			{
-				snprintf(Line, sizeof(Line),
-						"  merge {\n    object {\n      %s%s\n      %s { %s }\n    }\n"
-						"    object {\n      %s_slope\n      %s { %s }\n      normal { bumps 0.3 scale 0.02 }\n    }\n"
-						"    matrix <%g, %g, %g, %g, %g, %g, %g, %g, %g, %g, %g, %g>\n  }\n",
-						Entry.first, Suffix, Modifier, ColorTable[ColorIdx].data(), Entry.first, Modifier, ColorTable[ColorIdx].data(),
-						-f[5], -f[4], -f[6], -f[1], -f[0], -f[2], f[9], f[8], f[10], f[13] / 25.0f, f[12] / 25.0f, f[14] / 25.0f);
-			}
-			else
-			{
-				if (!ModelPart.PieceData || !ModelPart.PieceData->GetMesh())
-					continue;
-
-				snprintf(Line, sizeof(Line), "  object {\n    %s%s\n    %s { %s }\n    matrix <%g, %g, %g, %g, %g, %g, %g, %g, %g, %g, %g, %g>\n  }\n",
-						Entry.first, Suffix, Modifier, ColorTable[ColorIdx].data(), -f[5], -f[4], -f[6], -f[1], -f[0], -f[2], f[9], f[8], f[10], f[13] / 25.0f, f[12] / 25.0f, f[14] / 25.0f);
-
-			}
-		}
-		else
-		{
-			const std::string& Name = MeshNames.at(ModelPart.Mesh);
-
-			snprintf(Line, sizeof(Line), "  object {\n    lc_%s%s\n    %s { %s }\n    matrix <%g, %g, %g, %g, %g, %g, %g, %g, %g, %g, %g, %g>\n  }\n",
-					Name.c_str(), Suffix, Modifier, ColorTable[ColorIdx].data(), -f[5], -f[4], -f[6], -f[1], -f[0], -f[2], f[9], f[8], f[10], f[13] / 25.0f, f[12] / 25.0f, f[14] / 25.0f);
-		}
-
-		POVFile.WriteLine(Line);
-	}
-
-	if (!ModelParts.empty())
-	{
-		snprintf(Line, sizeof(Line), "\n  #if (ModelReflection = 0)\n    no_reflection\n  #end\n  #if (ModelShadow = 0)\n    no_shadow\n  #end\n}\n\n");
-		POVFile.WriteLine(Line);
-
-		snprintf(Line, sizeof(Line), "object {\n  %s\n  %s { %s }\n}\n\n",
-				TopModelName.toLatin1().constData(), (UseLGEO ? "material" : "texture"), ColorTable[TopModelColorIndex].data());
-		POVFile.WriteLine(Line);
-	}
-
-	snprintf(Line, sizeof(Line), "#if (Floor)\n  object {\n    plane { FloorAxis, FloorLocation hollow }\n    texture {\n      pigment { color srgb FloorColor }\n      finish { emission 0 ambient FloorAmbient diffuse FloorDiffuse }\n    }\n  }\n#end\n");
-	POVFile.WriteLine(Line);
-
-	if (!POVRayOptions.FooterIncludeFile.isEmpty())
-	{
-		snprintf(Line, sizeof(Line), "\n#include \"%s\"\n", POVRayOptions.FooterIncludeFile.toLatin1().constData());
-		POVFile.WriteLine(Line);
+		return lcUnexpected(tr("Error writing file '%1'.").arg(SaveFileName));
 	}
 
 	return lcResult<void>();
@@ -4441,6 +5059,11 @@ lcResult<void> Project::ExportPOVRay(const QString& FileName, const lcCamera* Re
 
 lcResult<void> Project::ExportWavefront(const QString& FileName)
 {
+	const lcResult<void> PartCount = CheckPartCount(GetMainModel());
+
+	if (!PartCount)
+		return PartCount;
+
 	const std::vector<lcModelPartsEntry> ModelParts = GetModelParts();
 
 	QString SaveFileName = GetExportFileName(FileName, QLatin1String("obj"), tr("Export Wavefront"), tr("Wavefront Files (*.obj);;All Files (*.*)"));

@@ -31,6 +31,7 @@ protected:
 	void mouseDoubleClickEvent(QMouseEvent* MouseEvent) override;
 	void UpdateModel();
 	void UpdateCurrentStepItem();
+	int GetStepItemIndex(lcStep Step) const;
 
 	QMap<int, QIcon> mIcons;
 	QMap<lcPiece*, QTreeWidgetItem*> mItems;

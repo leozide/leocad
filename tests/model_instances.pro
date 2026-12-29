@@ -11,8 +11,16 @@ for(form, FORMS): MODEL_INSTANCE_FORMS += $$absolute_path($$form, $$MODEL_INSTAN
 for(resource, RESOURCES): MODEL_INSTANCE_RESOURCES += $$absolute_path($$resource, $$MODEL_INSTANCE_ROOT)
 for(directory, INCLUDEPATH): MODEL_INSTANCE_INCLUDES += $$absolute_path($$directory, $$MODEL_INSTANCE_ROOT)
 
-SOURCES = $$MODEL_INSTANCE_SOURCES $$PWD/lc_modelinstance_test.cpp
-HEADERS = $$MODEL_INSTANCE_HEADERS
+SOURCES = $$MODEL_INSTANCE_SOURCES $$PWD/lc_connectionplacement_test.cpp $$PWD/lc_decorate_test.cpp $$PWD/lc_exchange_test.cpp $$PWD/lc_instructions_test.cpp \
+	lc_instructionspages_test.cpp \
+	lc_instructionswindow_test.cpp \
+	lc_mcpinstructions_test.cpp \
+	lc_mcplongtools_test.cpp $$PWD/lc_mcpbusy_test.cpp $$PWD/lc_instructionsdata_test.cpp $$PWD/lc_mcpcommands_test.cpp $$PWD/lc_mcplarge_test.cpp $$PWD/lc_mirror_test.cpp $$PWD/lc_modelcheck_test.cpp $$PWD/lc_modelinstance_test.cpp $$PWD/lc_pieceorder_test.cpp $$PWD/lc_povray_test.cpp $$PWD/lc_problems_test.cpp $$PWD/lc_render_test.cpp $$PWD/lc_renderdialog_test.cpp $$PWD/lc_steps_test.cpp $$PWD/lc_stepsuggestion_test.cpp $$PWD/lc_testlibrary.cpp
+HEADERS = $$MODEL_INSTANCE_HEADERS $$PWD/lc_connectionplacement_test.h $$PWD/lc_decorate_test.h $$PWD/lc_exchange_test.h $$PWD/lc_instructions_test.h \
+	lc_instructionspages_test.h \
+	lc_instructionswindow_test.h \
+	lc_mcpinstructions_test.h \
+	lc_mcplongtools_test.h $$PWD/lc_mcpbusy_test.h $$PWD/lc_instructionsdata_test.h $$PWD/lc_mcpcommands_test.h $$PWD/lc_mcplarge_test.h $$PWD/lc_mcptestproject.h $$PWD/lc_mcptestthreads.h $$PWD/lc_mirror_test.h $$PWD/lc_modelcheck_test.h $$PWD/lc_pieceorder_test.h $$PWD/lc_povray_test.h $$PWD/lc_problems_test.h $$PWD/lc_render_test.h $$PWD/lc_rendertestproject.h $$PWD/lc_renderdialog_test.h $$PWD/lc_steps_test.h $$PWD/lc_stepsuggestion_test.h $$PWD/lc_testlibrary.h $$PWD/lc_testmemorylimit.h
 FORMS = $$MODEL_INSTANCE_FORMS
 RESOURCES = $$MODEL_INSTANCE_RESOURCES
 INCLUDEPATH = $$MODEL_INSTANCE_INCLUDES

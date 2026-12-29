@@ -7,6 +7,7 @@
 #include "lc_math.h"
 #include "lc_commands.h"
 #include "lc_placement.h"
+#include "lc_renderoptions.h"
 #include "lc_result.h"
 
 enum class lcModelHistoryEditMerge;
@@ -215,6 +216,14 @@ public:
 		mBackground = Background;
 	}
 
+	void SetRenderOptions(const lcRenderOptions& RenderOptions);
+
+	// Returns true if the last frame doesn't have all details.
+	bool IsSimplified() const;
+
+	// Returns the number of pieces that are missing in the last picture, because it would take too much time to draw them.
+	qint64 GetLeftOutPieceCount() const;
+
 	lcMatrix44 GetActiveSubmodelTransform() const
 	{
 		return mActiveSubmodelTransform;
@@ -223,6 +232,7 @@ public:
 	static std::vector<lcView*> GetModelViews(const lcModel* Model);
 	static void RemoveEditingPathsFor(const lcPiece* Piece, const lcModel* Model);
 	static std::vector<lcView*> GetCameraViews(const lcCamera* Camera);
+	static bool IsAnyViewTracking();
 	static void UpdateProjectViews(const Project* Project);
 	static void UpdateAllViews();
 
@@ -244,6 +254,7 @@ public:
 	void UpdateActiveSubmodelTransform();
 	void SetSubmodelActive(size_t Depth);
 	void SetTopSubmodelActive();
+	void ShowPieces(const std::vector<lcPiece*>& Pieces);
 	void SetSelectedSubmodelActive();
 
 	void OnDraw();
@@ -300,6 +311,7 @@ public:
 	void MoveCamera(const lcVector3& Direction);
 	void Zoom(float Amount, lcModelHistoryEditMerge ModelHistoryEditMerge);
 	void ZoomExtents(lcGeometryBoundsMode Mode, bool AdjustFarPlane);
+	void ZoomSelection();
 	void ZoomExtentsAtStep(lcStep Step, lcGeometryBoundsMode Mode, bool AdjustFarPlane);
 
 	void RemoveCamera();
@@ -327,8 +339,16 @@ public:
 	lcMatrix44 GetProjectionMatrix() const;
 
 	QImage RenderToImage(lcRenderTarget& Target, bool* MissingAssets) const;
-	QImage RenderToImageAtStep(lcRenderTarget& Target, lcStep Step) const;
-	static QImage RenderModelToImageAtStep(lcContext* Context, const lcModel& Model, const lcCamera& Camera, lcRenderTarget& Target, lcStep Step, const lcBackgroundOptions& Background);
+	QImage RenderToImageAtStep(lcRenderTarget& Target, lcStep Step, lcRenderInfo* Info) const;
+
+	// Returns what to tell the user if there is no image.
+	static QString GetImageError(const lcRenderInfo& Info);
+	static QImage RenderModelToImageAtStep(lcContext* Context, const lcModel& Model, const lcCamera& Camera, lcRenderTarget& Target, lcStep Step, const lcBackgroundOptions& Background,
+		const lcRenderOptions& Options, lcRenderInfo* Info);
+
+	// Returns about how long an image with all details would take with software OpenGL, or nothing if there would be too much to draw.
+	static std::optional<double> GetExactImageSeconds(const lcModel& Model, const lcCamera& Camera, const QSize& Size, lcStep Step, const lcRenderOptions& Options);
+
 	QImage GetStepImage(lcStep Step) const;
 	lcResult<void> SaveStepImages(const QString& BaseName, bool AddStepSuffix, lcStep Start, lcStep End, std::function<void(const QString&)> ProgressCallback) const;
 
@@ -340,6 +360,9 @@ signals:
 protected:
 	void DestroyOutlineFramebuffers();
 	bool GenerateOutlineMasks();
+
+	// Adds the time of a frame to the file in the LEOCAD_FRAME_LOG environment variable, for tools/mcp/bench.py.
+	void LogFrame(const QElapsedTimer& Timer, qint64 SceneTime) const;
 
 	static void DrawBackground(lcContext* Context, const lcBackgroundOptions& Background, const QRect& Tile, int ImageHeight);
 	void DrawViewport() const;
@@ -365,6 +388,7 @@ protected:
 	void ShowTrainTrackPopup();
 
 	lcViewWidget* mWidget = nullptr;
+	lcRenderOptions mRenderOptions;
 	int mWidth = 1;
 	int mHeight = 1;
 	lcViewType mViewType;
@@ -429,10 +453,10 @@ protected:
 
 private:
 	lcMatrix44 CalculateWorldViewMatrix(const lcMatrix44& CameraWorldView) const;
-	lcShadingMode BuildScene(lcScene& Scene, const lcCameraParameters& CameraParameters, lcStep Step, bool RenderImage) const;
-	static lcShadingMode BeginScene(lcScene& Scene, const lcCameraParameters& CameraParameters, lcViewType ViewType, bool HasWidget, bool RenderImage);
+	lcShadingMode BuildScene(lcScene& Scene, const lcCameraParameters& CameraParameters, const QSize& Size, lcStep Step, bool RenderImage) const;
+	static lcShadingMode BeginScene(lcScene& Scene, const lcCameraParameters& CameraParameters, const QSize& Size, const lcRenderOptions& Options, lcViewType ViewType, bool HasWidget, bool RenderImage);
 	static QImage DrawSceneToImage(lcContext* Context, const lcScene& Scene, lcRenderTarget& Target, const lcBackgroundOptions& Background);
-	QImage RenderToImage(lcRenderTarget& Target, const lcCameraParameters& CameraParameters, lcStep Step, bool* MissingAssets) const;
+	QImage RenderToImage(lcRenderTarget& Target, const lcCameraParameters& CameraParameters, lcStep Step, bool* MissingAssets, lcRenderInfo* Info) const;
 	bool PrepareStepImageTarget(lcRenderTarget& Target) const;
 
 	lcObjectRayTest GetReadyPieceHit(const lcPieceDataRef& PieceData, lcPiece* MovingPiece, bool IgnoreSelected) const;

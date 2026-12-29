@@ -59,7 +59,8 @@ void lcAssetLoader::RequestPieceLoad(lcPieceData* PieceData, lcLoadPriority Load
 
 	mPieceRequests.emplace(PieceData, RequestedPiece);
 
-	DispatchJobs();
+	if (!QueuePieceJob(RequestedPiece))
+		DispatchJobs();
 
 	emit mLibrary->AssetStatusChanged(PieceData);
 }
@@ -144,22 +145,64 @@ void lcAssetLoader::RequestTextureLoad(lcTexture* Texture, lcFileSource Source, 
 	DispatchJobs();
 }
 
+// Each ten seconds of waiting promotes one priority level.
+qint64 lcAssetLoader::GetJobScore(const RequestBase& Request, qint64 Now)
+{
+	return qMin<qint64>(static_cast<qint64>(lcLoadPriority::Blocking), static_cast<qint64>(Request.LoadPriority) + qMax<qint64>(0, Now - Request.QueuedAt) / 10000);
+}
+
+void lcAssetLoader::StartWorkers()
+{
+	const int MaxWorkers = qMax(1, QThread::idealThreadCount() - 1);
+	const int AdditionalWorkers = qMin(MaxWorkers - mActiveWorkers, static_cast<int>(mBuildQueue.size()));
+
+	if (AdditionalWorkers > 0)
+	{
+		mFutures.erase(std::remove_if(mFutures.begin(), mFutures.end(), [](const QFuture<void>& Future)
+		{
+			return Future.isFinished();
+		}), mFutures.end());
+	}
+
+	for (int Worker = 0; Worker < AdditionalWorkers; Worker++)
+	{
+		mActiveWorkers++;
+		mFutures.emplace_back(QtConcurrent::run([this]() { RunWorker(); }));
+	}
+}
+
+// Adds a new request to the end of the queue if its place is there, because DispatchJobs() looks at all requests. That takes too long when a project requests many parts.
+bool lcAssetLoader::QueuePieceJob(const std::shared_ptr<PieceRequest>& RequestedPiece)
+{
+	Q_ASSERT(QThread::currentThread() == thread());
+
+	const qint64 Now = mClock.elapsed();
+	QMutexLocker CompletionLock(&mCompletionMutex);
+
+	if (mPaused || mStopping || (!mBuildQueue.empty() && GetJobScore(*GetJobRequest(mBuildQueue.back()), Now) < GetJobScore(*RequestedPiece, Now)))
+		return false;
+
+	Completion Job;
+
+	Job.RequestedPiece = RequestedPiece;
+	mBuildQueue.push_back(std::move(Job));
+	RequestedPiece->State = RequestState::AwaitingCompletion;
+	mOutstandingJobs++;
+
+	StartWorkers();
+
+	return true;
+}
+
 void lcAssetLoader::DispatchJobs()
 {
 	Q_ASSERT(QThread::currentThread() == thread());
 
-	mFutures.erase(std::remove_if(mFutures.begin(), mFutures.end(), [](const QFuture<void>& Future)
-	{
-		return Future.isFinished();
-	}), mFutures.end());
-
 	const qint64 Now = mClock.elapsed();
 
-	const auto Score = [Now](const auto& Item)
+	const auto Score = [Now](const RequestBase* Request)
 	{
-		// Each ten seconds of waiting promotes one priority level.
-		return qMin<qint64>(static_cast<qint64>(lcLoadPriority::Blocking),
-			static_cast<qint64>(Item->LoadPriority) + qMax<qint64>(0, Now - Item->QueuedAt) / 10000);
+		return GetJobScore(*Request, Now);
 	};
 
 	// Workers only take prepared jobs under this mutex; request state remains UI-owned.
@@ -227,14 +270,7 @@ void lcAssetLoader::DispatchJobs()
 	if (!std::is_sorted(mBuildQueue.begin(), mBuildQueue.end(), HigherPriority))
 		std::stable_sort(mBuildQueue.begin(), mBuildQueue.end(), HigherPriority);
 
-	const int MaxWorkers = qMax(1, QThread::idealThreadCount() - 1);
-	const int AdditionalWorkers = qMin(MaxWorkers - mActiveWorkers, static_cast<int>(mBuildQueue.size()));
-
-	for (int Worker = 0; Worker < AdditionalWorkers; Worker++)
-	{
-		mActiveWorkers++;
-		mFutures.emplace_back(QtConcurrent::run([this]() { RunWorker(); }));
-	}
+	StartWorkers();
 }
 
 lcAssetLoader::RequestBase* lcAssetLoader::GetJobRequest(const Completion& Job)
@@ -328,18 +364,21 @@ void lcAssetLoader::ProcessCompletions()
 		{
 			QMutexLocker CompletionLock(&mCompletionMutex);
 
-			const auto Best = std::max_element(mCompletions.begin(), mCompletions.end(), [&PriorityOf](const Completion& Left, const Completion& Right)
+			// Looking at all of them each time takes too long if there are many.
+			constexpr size_t MaxCandidates = 1000;
+			const auto CandidatesEnd = mCompletions.begin() + std::min(mCompletions.size(), MaxCandidates);
+			const auto Best = std::max_element(mCompletions.begin(), CandidatesEnd, [&PriorityOf](const Completion& Left, const Completion& Right)
 			{
 				return PriorityOf(Left) < PriorityOf(Right);
 			});
 
-			if (Retry && (Best == mCompletions.end() || Retry->LoadPriority >= PriorityOf(*Best)))
+			if (Retry && (Best == CandidatesEnd || Retry->LoadPriority >= PriorityOf(*Best)))
 				Retry->RetryAt = 0;
 			else
 			{
 				Retry.reset();
 
-				if (Best == mCompletions.end())
+				if (Best == CandidatesEnd)
 					break;
 
 				Completed = std::move(*Best);
@@ -508,7 +547,7 @@ bool lcAssetLoader::ResolveAndQueueMeshTextures(lcMesh& Mesh, const lcPieceSourc
 				continue;
 
 			lcFileSource TextureSource;
-			Section.Texture = mLibrary->AcquireTexture(Section.TextureName.toLatin1().constData(), Source.TextureSearchDirectories, Source.EmbeddedData, TextureSource);
+			Section.Texture = mLibrary->AcquireTexture(Section.TextureName.toLatin1().constData(), Source.TextureSearchDirectories, Source.EmbeddedData.Get(), TextureSource);
 
 			if (Section.Texture && !Section.Texture->IsReady() && Section.Texture->mState != lcAssetState::Failed)
 				RequestTextureLoad(Section.Texture.Get(), std::move(TextureSource), LoadPriority);

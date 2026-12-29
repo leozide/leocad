@@ -71,6 +71,8 @@ enum class lcMeshFlag
 Q_DECLARE_FLAGS(lcMeshFlags, lcMeshFlag)
 Q_DECLARE_OPERATORS_FOR_FLAGS(lcMeshFlags)
 
+struct lcMeshShape;
+
 class lcMesh
 {
 public:
@@ -93,12 +95,17 @@ public:
 	void FinalizeSections();
 
 	template<typename IndexType>
-	void ExportPOVRay(lcFile& File, const char* MeshName, const char** ColorTable, bool UseLGEO);
-	void ExportPOVRay(lcFile& File, const char* MeshName, const char** ColorTable, bool UseLGEO);
+	void ExportPOVRayImage(lcFile& File, const lcMeshSection* Section, const char* ImageName);
+
+	template<typename IndexType>
+	void ExportPOVRay(lcFile& File, const char* MeshName, const char** ColorTable, const std::map<const lcTexture*, QByteArray>& ImageNames, bool UseLGEO);
+	void ExportPOVRay(lcFile& File, const char* MeshName, const char** ColorTable, const std::map<const lcTexture*, QByteArray>& ImageNames, bool UseLGEO);
 
 	template<typename IndexType>
 	void ExportWavefrontIndices(QIODevice& File, int DefaultColorIndex, int VertexOffset);
 	void ExportWavefrontIndices(QIODevice& File, int DefaultColorIndex, int VertexOffset);
+
+	bool IsBoxCloser(const lcVector3& Start, const lcVector3& End, float MinDist) const;
 
 	template<typename IndexType>
 	bool MinIntersectDist(const lcVector3& Start, const lcVector3& End, float& MinDist, lcVector3& HitPlane);
@@ -109,6 +116,18 @@ public:
 	bool IntersectsPlanes(const lcVector4 (&Planes)[6]);
 
 	int GetLodIndex(float Distance) const;
+
+	// Returns about how many vertices are needed to draw this level of detail.
+	int GetVertexCount(int LodIndex) const;
+
+	// Unlike the address, this is never used again for another mesh.
+	quint64 GetId() const
+	{
+		return mId;
+	}
+
+	// Only the first call isn't safe to use from other threads.
+	const lcMeshShape& GetShape() const;
 
 	const lcVertex* GetVertexData() const
 	{
@@ -141,4 +160,8 @@ public:
 	int mNumTexturedVertices = 0;
 	int mConditionalVertexCount = 0;
 	int mIndexType = 0;
+
+protected:
+	const quint64 mId;
+	mutable std::unique_ptr<lcMeshShape> mShape;
 };

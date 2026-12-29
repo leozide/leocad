@@ -14,6 +14,7 @@
 #include "lc_viewwidget.h"
 #include "lc_view.h"
 #include "lc_context.h"
+#include "lc_mcpserver.h"
 
 static const char* gLanguageLocales[] =
 {
@@ -134,6 +135,10 @@ lcPreferencesDialog::lcPreferencesDialog(QWidget* Parent, lcPreferencesDialogOpt
 		}
 	}
 	ui->checkForUpdates->setCurrentIndex(mOptions->CheckForUpdates);
+	ui->McpEnabled->setChecked(mOptions->McpEnabled);
+	ui->McpPort->setRange(LC_MCP_MIN_PORT, LC_MCP_MAX_PORT);
+	ui->McpPort->setValue(mOptions->McpPort);
+	ui->McpToken->setText(mOptions->McpToken);
 	ui->fixedDirectionKeys->setChecked(mOptions->Preferences.mFixedAxes);
 	ui->autoLoadMostRecent->setChecked(mOptions->Preferences.mAutoLoadMostRecent);
 	ui->RestoreTabLayout->setChecked(mOptions->Preferences.mRestoreTabLayout);
@@ -387,6 +392,9 @@ void lcPreferencesDialog::accept()
 	mOptions->Language = gLanguageLocales[Language];
 
 	mOptions->CheckForUpdates = ui->checkForUpdates->currentIndex();
+	mOptions->McpEnabled = ui->McpEnabled->isChecked();
+	mOptions->McpPort = ui->McpPort->value();
+	mOptions->McpToken = ui->McpToken->text().trimmed();
 	mOptions->Preferences.mFixedAxes = ui->fixedDirectionKeys->isChecked();
 	mOptions->Preferences.mAutoLoadMostRecent = ui->autoLoadMostRecent->isChecked();
 	mOptions->Preferences.mRestoreTabLayout = ui->RestoreTabLayout->isChecked();

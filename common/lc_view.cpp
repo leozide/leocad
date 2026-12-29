@@ -124,6 +124,14 @@ std::vector<lcView*> lcView::GetCameraViews(const lcCamera* Camera)
 	return Views;
 }
 
+bool lcView::IsAnyViewTracking()
+{
+	return std::any_of(mViews.begin(), mViews.end(), [](const lcView* View)
+	{
+		return View->IsTracking() || View->mDragState != lcDragState::None;
+	});
+}
+
 void lcView::UpdateProjectViews(const Project* Project)
 {
 	for (lcView* View : mViews)
@@ -133,6 +141,9 @@ void lcView::UpdateProjectViews(const Project* Project)
 		if (ViewModel && ViewModel->GetProject() == Project)
 			View->Redraw();
 	}
+
+	if (gMainWindow)
+		gMainWindow->CheckProblems();
 }
 
 void lcView::RefreshConnectionPlacement()
@@ -239,6 +250,28 @@ void lcView::SetSubmodelActive(size_t Depth)
 
 	UpdateActiveSubmodelTransform();
 	GetActiveModel()->UpdateInterface();
+}
+
+// Selects pieces of the model of the view, and moves the camera to them.
+void lcView::ShowPieces(const std::vector<lcPiece*>& Pieces)
+{
+	if (Pieces.empty())
+		return;
+
+	// The pieces can be in the model of the tab while one of its submodels is edited, or in a later step.
+	SetTopSubmodelActive();
+
+	lcModel* const Model = GetActiveModel();
+	lcStep Step = Model->GetCurrentStep();
+
+	for (const lcPiece* Piece : Pieces)
+		Step = std::max(Step, Piece->GetStepShow());
+
+	if (Step != Model->GetCurrentStep())
+		Model->SetCurrentStep(Step, true);
+
+	Model->SetSelectionAndFocusAction(std::vector<lcObject*>(Pieces.begin(), Pieces.end()), nullptr, 0, lcSelectionMode::Single);
+	ZoomSelection();
 }
 
 void lcView::SetTopSubmodelActive()
@@ -483,6 +516,7 @@ void lcView::ShowContextMenu() const
 	Popup->addAction(Actions[LC_PIECE_VIEW_SELECTED_MODEL]);
 	Popup->addAction(Actions[LC_PIECE_INLINE_SELECTED_MODELS]);
 	Popup->addAction(Actions[LC_PIECE_MOVE_SELECTION_TO_MODEL]);
+	Popup->addAction(Actions[LC_PIECE_FIND_SETS]);
 
 	Popup->addSeparator();
 
@@ -535,7 +569,7 @@ lcVector3 lcView::GetMoveDirection(const lcVector3& Direction, bool Relative) co
 
 	// Separate transforms always use each piece's axes. Use the focused piece
 	// as the reference for the shared keyboard direction.
-	if (Relative && gMainWindow->GetSeparateTransform())
+	if (Relative && GetActiveModel()->IsTransformSeparate())
 	{
 		lcObject* Focus = GetActiveModel()->GetFocusObject();
 
@@ -821,7 +855,7 @@ bool lcView::PrepareStepImageTarget(lcRenderTarget& Target) const
 		return false;
 
 	MakeCurrent();
-	return QOpenGLContext::currentContext() == mContext->GetGLContext() && Target.Initialize(mWidth, mHeight);
+	return QOpenGLContext::currentContext() == mContext->GetGLContext() && Target.Initialize(mWidth, mHeight, mRenderOptions.Multisample);
 }
 
 QImage lcView::GetStepImage(lcStep Step) const
@@ -831,12 +865,13 @@ QImage lcView::GetStepImage(lcStep Step) const
 
 	lcRenderTarget Target;
 	QImage Image;
+	lcRenderInfo Info;
 
 	if (PrepareStepImageTarget(Target))
-		Image = RenderToImageAtStep(Target, Step);
+		Image = RenderToImageAtStep(Target, Step, &Info);
 
 	if (Image.isNull() && gMainWindow)
-		QMessageBox::warning(gMainWindow, tr("Create Step Images"), tr("Error creating images."));
+		QMessageBox::warning(gMainWindow, tr("Create Step Images"), GetImageError(Info));
 
 	return Image;
 }
@@ -847,11 +882,12 @@ lcResult<void> lcView::SaveStepImages(const QString& BaseName, bool AddStepSuffi
 		return lcUnexpected(tr("Error creating images."));
 
 	lcRenderTarget Target;
+	lcRenderInfo Info;
 	bool RenderFailed = !PrepareStepImageTarget(Target);
 
 	for (quint64 Step = Start; !RenderFailed && Step <= End; Step++)
 	{
-		const QImage Image = RenderToImageAtStep(Target, static_cast<lcStep>(Step));
+		const QImage Image = RenderToImageAtStep(Target, static_cast<lcStep>(Step), &Info);
 
 		if (Image.isNull())
 		{
@@ -884,9 +920,9 @@ lcResult<void> lcView::SaveStepImages(const QString& BaseName, bool AddStepSuffi
 	if (RenderFailed)
 	{
 		if (gMainWindow)
-			QMessageBox::warning(gMainWindow, tr("Create Step Images"), tr("Error creating images."));
+			QMessageBox::warning(gMainWindow, tr("Create Step Images"), GetImageError(Info));
 
-		return lcUnexpected(tr("Error creating images."));
+		return lcUnexpected(GetImageError(Info));
 	}
 
 	return lcResult<void>();
@@ -963,15 +999,23 @@ QImage lcView::RenderToImage(lcRenderTarget& Target, bool* MissingAssets) const
 		return QImage();
 	}
 
-	return RenderToImage(Target, GetCameraParameters(), mModel->GetCurrentStep(), MissingAssets);
+	return RenderToImage(Target, GetCameraParameters(), mModel->GetCurrentStep(), MissingAssets, nullptr);
 }
 
-QImage lcView::RenderToImageAtStep(lcRenderTarget& Target, lcStep Step) const
+QImage lcView::RenderToImageAtStep(lcRenderTarget& Target, lcStep Step, lcRenderInfo* Info) const
 {
-	return RenderToImage(Target, GetCameraParametersAtStep(Step), Step, nullptr);
+	return RenderToImage(Target, GetCameraParametersAtStep(Step), Step, nullptr, Info);
 }
 
-QImage lcView::RenderToImage(lcRenderTarget& Target, const lcCameraParameters& CameraParameters, lcStep Step, bool* MissingAssets) const
+QString lcView::GetImageError(const lcRenderInfo& Info)
+{
+	if (Info.LeftOutCount)
+		return tr("The model has too many pieces for an image with all details.");
+
+	return tr("Error creating images.");
+}
+
+QImage lcView::RenderToImage(lcRenderTarget& Target, const lcCameraParameters& CameraParameters, lcStep Step, bool* MissingAssets, lcRenderInfo* Info) const
 {
 	if (MissingAssets)
 		*MissingAssets = false;
@@ -986,25 +1030,57 @@ QImage lcView::RenderToImage(lcRenderTarget& Target, const lcCameraParameters& C
 		return QImage();
 
 	lcScene Scene;
-	BuildScene(Scene, CameraParameters, Step, true);
+	BuildScene(Scene, CameraParameters, Target.GetImageSize(), Step, true);
 
 	if (MissingAssets)
 		*MissingAssets = Scene.HasMissingAssets();
 
+	if (Info)
+		*Info = Scene.GetRenderInfo();
+
+	if (mViewType == lcViewType::View && Scene.GetLimiter().HasLeftOutPieces())
+		return QImage();
+
 	return DrawSceneToImage(mContext, Scene, Target, mBackground);
 }
 
-QImage lcView::RenderModelToImageAtStep(lcContext* Context, const lcModel& Model, const lcCamera& Camera, lcRenderTarget& Target, lcStep Step, const lcBackgroundOptions& Background)
+QImage lcView::RenderModelToImageAtStep(lcContext* Context, const lcModel& Model, const lcCamera& Camera, lcRenderTarget& Target, lcStep Step, const lcBackgroundOptions& Background,
+	const lcRenderOptions& Options, lcRenderInfo* Info)
 {
 	lcScene Scene;
 	const lcCameraParameters CameraParameters = Camera.GetParametersAtStep(Step);
 	const lcPreferences& Preferences = lcGetPreferences();
 
-	BeginScene(Scene, CameraParameters, lcViewType::View, false, true);
-	Model.GetScene(&Scene, nullptr, Step, Preferences.mHighlightNewParts, Preferences.mFadeSteps, false);
+	BeginScene(Scene, CameraParameters, Target.GetImageSize(), Options, lcViewType::View, false, true);
+	Model.GetScene(&Scene, nullptr, Step, Options.HighlightNewParts.value_or(Preferences.mHighlightNewParts), Options.FadeSteps.value_or(Preferences.mFadeSteps), false);
 	Scene.End();
 
+	if (Info)
+		*Info = Scene.GetRenderInfo();
+
+	// There are too many pieces for an image with all of them.
+	if (!Options.Simplify && Scene.GetLimiter().HasLeftOutPieces())
+		return QImage();
+
 	return DrawSceneToImage(Context, Scene, Target, Background);
+}
+
+std::optional<double> lcView::GetExactImageSeconds(const lcModel& Model, const lcCamera& Camera, const QSize& Size, lcStep Step, const lcRenderOptions& Options)
+{
+	lcScene Scene;
+	lcRenderOptions ExactOptions = Options;
+
+	ExactOptions.Simplify = false;
+	ExactOptions.LimitCost = true;
+
+	BeginScene(Scene, Camera.GetParametersAtStep(Step), Size, ExactOptions, lcViewType::View, false, true);
+	Scene.SetLimit(lcSceneLimit::Count);
+	Model.GetScene(&Scene, nullptr, Step, false, false, false);
+
+	if (Scene.GetLimiter().HasLeftOutPieces())
+		return std::nullopt;
+
+	return Scene.GetLimiter().GetSeconds();
 }
 
 QImage lcView::DrawSceneToImage(lcContext* Context, const lcScene& Scene, lcRenderTarget& Target, const lcBackgroundOptions& Background)
@@ -1017,7 +1093,8 @@ QImage lcView::DrawSceneToImage(lcContext* Context, const lcScene& Scene, lcRend
 	const int TileRows = Target.GetTileRowCount();
 	const int TileColumns = Target.GetTileColumnCount();
 	const bool Tiled = TileRows > 1 || TileColumns > 1;
-	const float LineWidth = lcGetPreferences().mLineWidth;
+	const lcRenderOptions& Options = Scene.GetRenderOptions();
+	const float LineWidth = Options.LineWidth.value_or(lcGetPreferences().mLineWidth);
 
 	for (int Row = 0; Row < TileRows; Row++)
 	{
@@ -1030,7 +1107,11 @@ QImage lcView::DrawSceneToImage(lcContext* Context, const lcScene& Scene, lcRend
 			Context->SetProjectionMatrix(Tiled ? FrameCamera.GetTileProjectionMatrix(ImageSize.width(), ImageSize.height(),
 				Tile.x(), Tile.y(), Tile.width(), Tile.height()) : FrameCamera.GetProjectionMatrix(ImageSize.width(), ImageSize.height()));
 			Context->SetLineWidth(LineWidth);
-			Scene.Draw(Context, {});
+
+			if (Options.HighlightMask)
+				Scene.DrawVisibleHighlightMask(Context);
+			else
+				Scene.Draw(Context, {});
 
 			if (!Target.ReadTile(Tile))
 			{
@@ -1044,10 +1125,68 @@ QImage lcView::DrawSceneToImage(lcContext* Context, const lcScene& Scene, lcRend
 	return Target.GetImage();
 }
 
+bool lcView::IsSimplified() const
+{
+	return mScene->IsSimplified();
+}
+
+qint64 lcView::GetLeftOutPieceCount() const
+{
+	return mScene->GetLimiter().GetLeftOutCount();
+}
+
+void lcView::SetRenderOptions(const lcRenderOptions& RenderOptions)
+{
+	mRenderOptions = RenderOptions;
+	mScene->SetRenderOptions(RenderOptions);
+}
+
+void lcView::LogFrame(const QElapsedTimer& Timer, qint64 SceneTime) const
+{
+	static QFile LogFile(QFile::decodeName(qgetenv("LEOCAD_FRAME_LOG")));
+
+	if (!LogFile.isOpen() && !LogFile.open(QIODevice::WriteOnly | QIODevice::Append))
+		return;
+
+	// Without this the time wouldn't include what the driver still has to do.
+	mContext->glFinish();
+
+	constexpr const char* ViewTypes[] = { "view", "preview", "minifig", "parts_list" };
+	LC_ARRAY_SIZE_CHECK(ViewTypes, lcViewType::Count);
+
+	const QPoint Position = mWidget ? mWidget->mapToGlobal(QPoint(0, 0)) : QPoint(0, 0);
+	const QJsonObject Frame =
+	{
+		{ QLatin1String("view"), QLatin1String(ViewTypes[static_cast<int>(mViewType)]) },
+		{ QLatin1String("image"), false },
+		{ QLatin1String("x"), Position.x() },
+		{ QLatin1String("y"), Position.y() },
+		{ QLatin1String("width"), mWidth },
+		{ QLatin1String("height"), mHeight },
+		{ QLatin1String("scene_ms"), SceneTime / 1000000.0 },
+		{ QLatin1String("ms"), Timer.nsecsElapsed() / 1000000.0 },
+		{ QLatin1String("draw_calls"), mContext->GetDrawCallCount() },
+		{ QLatin1String("limit_level"), mScene->GetLimiter().GetLevel() }
+	};
+
+	LogFile.write(QJsonDocument(Frame).toJson(QJsonDocument::Compact) + '\n');
+	LogFile.flush();
+}
+
 void lcView::OnDraw()
 {
 	if (!mModel)
 		return;
+
+	static const bool LogFrames = qEnvironmentVariableIsSet("LEOCAD_FRAME_LOG");
+	QElapsedTimer FrameTimer;
+	qint64 SceneTime = 0;
+
+	if (LogFrames)
+	{
+		FrameTimer.start();
+		mContext->ResetDrawCallCount();
+	}
 
 //#define LC_PROFILE_DRAW
 #ifdef LC_PROFILE_DRAW
@@ -1066,7 +1205,11 @@ void lcView::OnDraw()
 #endif
 
 	const lcPreferences& Preferences = lcGetPreferences();
-	const lcShadingMode ShadingMode = BuildScene(*mScene, GetCameraParameters(), mModel->GetCurrentStep(), false);
+	const lcShadingMode ShadingMode = BuildScene(*mScene, GetCameraParameters(), QSize(mWidth, mHeight), mModel->GetCurrentStep(), false);
+
+	if (LogFrames)
+		SceneTime = FrameTimer.nsecsElapsed();
+
 	const bool DrawOverlays = mWidget != nullptr;
 	const bool DrawInterface = mScene->GetDrawInterface();
 	const lcCameraParameters& FrameCamera = mScene->GetCameraParameters();
@@ -1077,7 +1220,7 @@ void lcView::OnDraw()
 	mContext->SetViewport(0, 0, mWidth, mHeight);
 	DrawBackground(mContext, mBackground, Viewport, mHeight);
 	mContext->SetProjectionMatrix(ProjectionMatrix);
-	mContext->SetLineWidth(Preferences.mLineWidth);
+	mContext->SetLineWidth(mRenderOptions.LineWidth.value_or(Preferences.mLineWidth));
 
 	const bool OutlineEnabled = DrawInterface && ShadingMode != lcShadingMode::Wireframe && Preferences.mHighlightRenderMode == lcHighlightRenderMode::Outline &&
 		(mScene->HasSelectedMeshes() || mScene->HasHighlightedMeshes()) && PrepareOutlineFramebuffers();
@@ -1180,29 +1323,36 @@ void lcView::OnDraw()
 #endif
 
 	mContext->ClearResources();
+
+	if (DrawInterface && gMainWindow)
+		gMainWindow->ViewDrawn(this);
+
+	if (LogFrames)
+		LogFrame(FrameTimer, SceneTime);
 }
 
-lcShadingMode lcView::BuildScene(lcScene& Scene, const lcCameraParameters& CameraParameters, lcStep Step, bool RenderImage) const
+lcShadingMode lcView::BuildScene(lcScene& Scene, const lcCameraParameters& CameraParameters, const QSize& Size, lcStep Step, bool RenderImage) const
 {
 	const lcPreferences& Preferences = lcGetPreferences();
-	const lcShadingMode ShadingMode = BeginScene(Scene, CameraParameters, mViewType, mWidget != nullptr, RenderImage);
+	const lcShadingMode ShadingMode = BeginScene(Scene, CameraParameters, Size, mRenderOptions, mViewType, mWidget != nullptr, RenderImage);
 	const bool DrawInterface = !RenderImage && mWidget && mViewType == lcViewType::View;
 	Scene.SetDrawInterface(DrawInterface);
 	Scene.SetDrawInsertPreview(DrawInterface && ShouldDrawInsertPreview());
+	Scene.SetProblems(DrawInterface && gMainWindow ? gMainWindow->GetProblems(mModel) : nullptr);
 
 	if (!RenderImage)
 		Scene.SetModelEditingPath(mSubmodelEditingPath, mActiveSubmodelTransform);
 
-	mModel->GetScene(&Scene, mCamera, Step, Preferences.mHighlightNewParts, Preferences.mFadeSteps && mViewType == lcViewType::View, !RenderImage);
+	mModel->GetScene(&Scene, mCamera, Step, mRenderOptions.HighlightNewParts.value_or(Preferences.mHighlightNewParts), mRenderOptions.FadeSteps.value_or(Preferences.mFadeSteps) && mViewType == lcViewType::View, !RenderImage);
 	Scene.End();
 
 	return ShadingMode;
 }
 
-lcShadingMode lcView::BeginScene(lcScene& Scene, const lcCameraParameters& CameraParameters, lcViewType ViewType, bool HasWidget, bool RenderImage)
+lcShadingMode lcView::BeginScene(lcScene& Scene, const lcCameraParameters& CameraParameters, const QSize& Size, const lcRenderOptions& Options, lcViewType ViewType, bool HasWidget, bool RenderImage)
 {
 	const lcPreferences& Preferences = lcGetPreferences();
-	lcShadingMode ShadingMode = Preferences.mShadingMode;
+	lcShadingMode ShadingMode = Options.ShadingMode.value_or(Preferences.mShadingMode);
 
 	if (ViewType == lcViewType::PartsList)
 	{
@@ -1229,7 +1379,10 @@ lcShadingMode lcView::BeginScene(lcScene& Scene, const lcCameraParameters& Camer
 	Scene.SetRequireCompleteAssets(RenderImage);
 	Scene.SetRequireGeneratedMeshes(RenderImage && ViewType != lcViewType::PartsList);
 	Scene.SetLODDistance(Preferences.mMeshLODDistance);
+	Scene.SetRenderOptions(Options);
+	Scene.SetLimit(RenderImage && ViewType == lcViewType::View && !Options.Simplify ? lcSceneLimit::Exact : lcSceneLimit::Simplify);
 	Scene.Begin(CameraParameters);
+	Scene.SetProjection(CameraParameters.GetProjectionMatrix(Size.width(), Size.height()), Size, Preferences.mAllowLOD && (HasWidget || Options.Simplify));
 
 	return ShadingMode;
 }
@@ -2171,6 +2324,15 @@ void lcView::ZoomExtents(lcGeometryBoundsMode Mode, bool AdjustFarPlane)
 
 		ActiveModel->ZoomExtents(mCamera, (float)mWidth / (float)mHeight, WorldMatrix, Mode, AdjustFarPlane);
 	}
+}
+
+// Shows the selected pieces with some of their surroundings.
+void lcView::ZoomSelection()
+{
+	lcModel* ActiveModel = GetActiveModel();
+
+	if (ActiveModel)
+		ActiveModel->ZoomSelection(mCamera, (float)mWidth / (float)mHeight, GetModelToCameraMatrix());
 }
 
 void lcView::ZoomExtentsAtStep(lcStep Step, lcGeometryBoundsMode Mode, bool AdjustFarPlane)

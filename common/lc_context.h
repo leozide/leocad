@@ -55,6 +55,7 @@ enum class lcMaterialType
 	UnlitViewSphere,
 	FakeLitColor,
 	FakeLitTextureDecal,
+	FakeLitVertexColor,
 	OutlineComposite,
 	Count
 };
@@ -83,6 +84,7 @@ struct lcProgram
 	GLint HighlightParamsLocation;
 	GLint OutlineParamsLocation;
 	GLint TextHaloColorLocation;
+	GLint TintParamsLocation;
 };
 
 enum class lcPolygonOffset
@@ -251,6 +253,14 @@ public:
 		mOutlineParamsDirty = true;
 	}
 
+	// Only for the FakeLitVertexColor material: multiplies the colors of the vertices with the material color and adds the tint.
+	void SetTint(const lcVector4& Color, const lcVector3& Tint, bool DrawLit)
+	{
+		SetColor(Color);
+		mTintParams = lcVector4(Tint, DrawLit ? 1.0f : 0.0f);
+		mTintParamsDirty = true;
+	}
+
 	void SetColor(float Red, float Green, float Blue, float Alpha);
 	void SetColorIndex(int ColorIndex);
 	void SetColorIndexTinted(int ColorIndex, const lcVector4& Tint, float Weight);
@@ -279,7 +289,18 @@ public:
 
 	void BindMesh(const lcMesh* Mesh);
 
+	int GetDrawCallCount() const
+	{
+		return mDrawCallCount;
+	}
+
+	void ResetDrawCallCount()
+	{
+		mDrawCallCount = 0;
+	}
+
 protected:
+	void CountDrawCall();
 	static lcResult<void> CreateOffscreenContext();
 	static void DestroyOffscreenContext();
 
@@ -294,6 +315,8 @@ protected:
 
 	QOpenGLWidget* mWidget = nullptr;
 	QOpenGLContext* mContext = nullptr;
+	int mDrawCallCount = 0;
+	int mQueuedDrawCallCount = 0;
 
 	GLuint mVertexBufferObject;
 	GLuint mIndexBufferObject;
@@ -323,6 +346,7 @@ protected:
 	lcMatrix44 mViewProjectionMatrix;
 	lcVector4 mHighlightParams[4];
 	lcVector4 mOutlineParams[4];
+	lcVector4 mTintParams;
 	bool mColorDirty;
 	bool mTextHaloColorDirty;
 	bool mWorldMatrixDirty;
@@ -331,6 +355,7 @@ protected:
 	bool mViewProjectionMatrixDirty;
 	bool mHighlightParamsDirty;
 	bool mOutlineParamsDirty;
+	bool mTintParamsDirty;
 
 	static std::unique_ptr<QOpenGLContext> mOffscreenContext;
 	static std::unique_ptr<QOffscreenSurface> mOffscreenSurface;

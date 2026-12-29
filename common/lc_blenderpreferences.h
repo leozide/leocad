@@ -2,8 +2,6 @@
 
 #if !LC_DISABLE_BLENDER
 
-#define LC_UNIX_SHELL                  "/bin/sh"
-#define LC_WINDOWS_SHELL               "cmd.exe"
 #define LC_BLENDER_ADDON_BLEND_FILE    "leocad.blend"
 #define LC_BLENDER_ADDON_IMPORT_MODULE "TN"
 #define LC_BLENDER_ADDON_RENDER_FOLDER "io_scene_render_ldraw"
@@ -44,6 +42,8 @@ public:
 
 	~lcBlenderPreferences();
 
+	// The folder with the add-on and the files that its installation writes.
+	static QString GetBlenderFolder();
 	static void LoadSettings();
 	static void SaveSettings();
 	static bool ExportParameterFile();
@@ -437,7 +437,6 @@ private:
 	QTimer mUpdateTimer;
 
 	QStringList mStdOutList;
-	QString mDataDir;
 	QString mBlenderVersion;
 	QString mAddonVersion;
 	bool mConfigured;

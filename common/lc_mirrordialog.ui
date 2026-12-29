@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>lcMirrorDialog</class>
+ <widget class="QDialog" name="lcMirrorDialog">
+  <property name="whatsThis">
+   <string>&lt;p&gt;&lt;b&gt;Mirror Pieces&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Flip the selected pieces, or a copy of them. Parts that have a left and a right version are replaced with the other one, and submodels that are not symmetric with a mirrored copy.&lt;/p&gt;&lt;p&gt;Choose OK to mirror the pieces as one undo step. LeoCAD shows a list if some of them have no mirror image.&lt;/p&gt;</string>
+  </property>
+  <property name="windowTitle">
+   <string>Mirror</string>
+  </property>
+  <layout class="QVBoxLayout" name="verticalLayout">
+   <item>
+    <layout class="QFormLayout" name="formLayout">
+     <item row="0" column="0">
+      <widget class="QLabel" name="directionLabel">
+       <property name="toolTip">
+        <string>Choose the direction that is flipped.</string>
+       </property>
+       <property name="whatsThis">
+        <string>&lt;p&gt;&lt;b&gt;Direction&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Left and right are swapped along the X axis of the model, front and back along the Y axis, and up and down along the Z axis.&lt;/p&gt;</string>
+       </property>
+       <property name="text">
+        <string>&amp;Direction</string>
+       </property>
+       <property name="buddy">
+        <cstring>direction</cstring>
+       </property>
+      </widget>
+     </item>
+     <item row="0" column="1">
+      <widget class="QComboBox" name="direction">
+       <property name="toolTip">
+        <string>Choose the direction that is flipped.</string>
+       </property>
+       <property name="whatsThis">
+        <string>&lt;p&gt;&lt;b&gt;Direction&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Left and right are swapped along the X axis of the model, front and back along the Y axis, and up and down along the Z axis.&lt;/p&gt;</string>
+       </property>
+      </widget>
+     </item>
+     <item row="1" column="0">
+      <widget class="QLabel" name="planeLabel">
+       <property name="toolTip">
+        <string>Choose the place of the mirror.</string>
+       </property>
+       <property name="whatsThis">
+        <string>&lt;p&gt;&lt;b&gt;Mirror at&lt;/b&gt;&lt;/p&gt;&lt;p&gt;The mirror can be in the center of the selected pieces, at one of their sides, at the origin of the focused piece, or at a coordinate of the model. Use a side or a coordinate to build the other half of a symmetric model. The center is rounded so that the pieces stay on the grid.&lt;/p&gt;</string>
+       </property>
+       <property name="text">
+        <string>&amp;Mirror at</string>
+       </property>
+       <property name="buddy">
+        <cstring>plane</cstring>
+       </property>
+      </widget>
+     </item>
+     <item row="1" column="1">
+      <widget class="QComboBox" name="plane">
+       <property name="toolTip">
+        <string>Choose the place of the mirror.</string>
+       </property>
+       <property name="whatsThis">
+        <string>&lt;p&gt;&lt;b&gt;Mirror at&lt;/b&gt;&lt;/p&gt;&lt;p&gt;The mirror can be in the center of the selected pieces, at one of their sides, at the origin of the focused piece, or at a coordinate of the model. Use a side or a coordinate to build the other half of a symmetric model. The center is rounded so that the pieces stay on the grid.&lt;/p&gt;</string>
+       </property>
+      </widget>
+     </item>
+     <item row="2" column="0">
+      <widget class="QLabel" name="coordinateLabel">
+       <property name="toolTip">
+        <string>Enter the position of the mirror in LDraw units.</string>
+       </property>
+       <property name="whatsThis">
+        <string>&lt;p&gt;&lt;b&gt;Coordinate&lt;/b&gt;&lt;/p&gt;&lt;p&gt;The position of the mirror on the axis of the direction, in LDraw units. A stud is 20 units wide, and a plate is 8 units high. For example, use left and right with 0 if the center of the model is at X = 0.&lt;/p&gt;</string>
+       </property>
+       <property name="text">
+        <string>&amp;Coordinate</string>
+       </property>
+       <property name="buddy">
+        <cstring>coordinate</cstring>
+       </property>
+      </widget>
+     </item>
+     <item row="2" column="1">
+      <widget class="QLineEdit" name="coordinate">
+       <property name="toolTip">
+        <string>Enter the position of the mirror in LDraw units.</string>
+       </property>
+       <property name="whatsThis">
+        <string>&lt;p&gt;&lt;b&gt;Coordinate&lt;/b&gt;&lt;/p&gt;&lt;p&gt;The position of the mirror on the axis of the direction, in LDraw units. A stud is 20 units wide, and a plate is 8 units high. For example, use left and right with 0 if the center of the model is at X = 0.&lt;/p&gt;</string>
+       </property>
+      </widget>
+     </item>
+    </layout>
+   </item>
+   <item>
+    <widget class="QCheckBox" name="copy">
+     <property name="toolTip">
+      <string>Mirror a copy and keep the original pieces.</string>
+     </property>
+     <property name="whatsThis">
+      <string>&lt;p&gt;&lt;b&gt;Keep the original pieces&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Mirror a copy of the pieces in the same colors and steps, for example to build the right side of a car from the left one. Turn it off to replace the selected pieces with their mirror image.&lt;/p&gt;</string>
+     </property>
+     <property name="text">
+      <string>&amp;Keep the original pieces</string>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QDialogButtonBox" name="buttonBox">
+     <property name="orientation">
+      <enum>Qt::Horizontal</enum>
+     </property>
+     <property name="standardButtons">
+      <set>QDialogButtonBox::Cancel|QDialogButtonBox::Help|QDialogButtonBox::Ok</set>
+     </property>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections>
+  <connection>
+   <sender>buttonBox</sender>
+   <signal>accepted()</signal>
+   <receiver>lcMirrorDialog</receiver>
+   <slot>accept()</slot>
+   <hints>
+    <hint type="sourcelabel">
+     <x>248</x>
+     <y>154</y>
+    </hint>
+    <hint type="destinationlabel">
+     <x>157</x>
+     <y>174</y>
+    </hint>
+   </hints>
+  </connection>
+  <connection>
+   <sender>buttonBox</sender>
+   <signal>rejected()</signal>
+   <receiver>lcMirrorDialog</receiver>
+   <slot>reject()</slot>
+   <hints>
+    <hint type="sourcelabel">
+     <x>248</x>
+     <y>154</y>
+    </hint>
+    <hint type="destinationlabel">
+     <x>157</x>
+     <y>174</y>
+    </hint>
+   </hints>
+  </connection>
+ </connections>
+</ui>

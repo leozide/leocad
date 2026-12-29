@@ -34,6 +34,28 @@ public:
 	~lcRenderProcess();
 };
 
+// Removes the folder with the model that was opened in Blender when it isn't needed anymore. Belongs to the application, because Blender runs longer than the dialog.
+class lcOpenedInBlender : public QObject
+{
+	Q_OBJECT
+
+public:
+	// Something that ends before LauncherTime can be a program that only started Blender. The times are in milliseconds.
+	lcOpenedInBlender(const QString& Path, qint64 ProcessId, int LauncherTime, int Interval);
+	~lcOpenedInBlender();
+
+protected:
+	void Update();
+	bool IsRunning() const;
+
+	QString mPath;
+	qint64 mProcessId;
+	qint64 mStartTime; // Another process can get the same number later.
+	int mLauncherTime;
+	QElapsedTimer mTime;
+	QTimer mTimer;
+};
+
 class lcRenderPreviewWidget : public QWidget
 {
 	Q_OBJECT
@@ -86,7 +108,9 @@ protected:
 	QString GetEyesightImageFileName() const;
 	QString GetEyesightPreviewFileName() const;
 	QString ReadStdErr() const;
+	QStringList GetCameraNames() const;
 	void PopulateCameras();
+	static std::vector<std::pair<const lcModel*, quint64>> GetProjectState();
 	void StartRenderCamera();
 	void StartRenderer(const QString& Program, const QStringList& Arguments, const QString& Directory, const QProcessEnvironment& Environment);
 	void FinishRender();
@@ -101,6 +125,11 @@ protected:
 	void CloseProcess();
 	bool PromptCancel();
 	bool ShowResult();
+	QString GetBlenderProblem() const;
+	bool CheckRenderer();
+	bool ConfirmOutputFiles(const QStringList& FileNames);
+	bool SaveOutputFile(const QString& FileName, const QImage& Image);
+	void ShowBlenderMessages(const QString& LogFileName);
 
 	QTimer mUpdateTimer;
 	QFile mOutputFile;
@@ -123,9 +152,10 @@ protected:
 	double mScale;
 	std::vector<std::unique_ptr<lcCamera>> mRenderCameras;
 	QStringList mRenderOutputFiles;
+	QStringList mReplaceFileNames; // Existing files that the user has agreed to replace.
 	int mRenderCameraIndex = 0;
+	std::vector<std::pair<const lcModel*, quint64>> mRenderProjectState; // The models at the start of the render, and their revisions.
 	QTemporaryDir mRenderDirectory;
-	QString mBlenderRenderModel;
 	bool mBlenderOverwriteImages = true;
 
 	Ui::lcRenderDialog* ui;

@@ -1,0 +1,397 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>lcDecorateDialog</class>
+ <widget class="QDialog" name="lcDecorateDialog">
+  <property name="whatsThis">
+   <string>&lt;p&gt;&lt;b&gt;Decorate Part&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Put a picture on a flat face of the selected pieces, such as a sign on a tile or a print on a minifigure. LeoCAD makes a new part for it, which is saved in the project.&lt;/p&gt;&lt;p&gt;Choose OK to replace the selected pieces with the new part as one undo step. The new part stays in the project after undo.&lt;/p&gt;</string>
+  </property>
+  <property name="windowTitle">
+   <string>Decorate Part</string>
+  </property>
+  <layout class="QVBoxLayout" name="verticalLayout">
+   <item>
+    <layout class="QHBoxLayout" name="horizontalLayout">
+     <item>
+      <layout class="QFormLayout" name="formLayout">
+       <item row="0" column="0">
+        <widget class="QLabel" name="partLabel">
+         <property name="toolTip">
+          <string>Choose which part of the selection gets the picture.</string>
+         </property>
+         <property name="whatsThis">
+          <string>&lt;p&gt;&lt;b&gt;Part&lt;/b&gt;&lt;/p&gt;&lt;p&gt;The parts of the selected pieces. All selected pieces of this part are replaced. A part that has a picture already starts again without it.&lt;/p&gt;</string>
+         </property>
+         <property name="text">
+          <string>&amp;Part</string>
+         </property>
+         <property name="buddy">
+          <cstring>part</cstring>
+         </property>
+        </widget>
+       </item>
+       <item row="0" column="1">
+        <widget class="QComboBox" name="part">
+         <property name="toolTip">
+          <string>Choose which part of the selection gets the picture.</string>
+         </property>
+         <property name="whatsThis">
+          <string>&lt;p&gt;&lt;b&gt;Part&lt;/b&gt;&lt;/p&gt;&lt;p&gt;The parts of the selected pieces. All selected pieces of this part are replaced. A part that has a picture already starts again without it.&lt;/p&gt;</string>
+         </property>
+        </widget>
+       </item>
+       <item row="1" column="0">
+        <widget class="QLabel" name="faceLabel">
+         <property name="toolTip">
+          <string>Choose the face for the picture.</string>
+         </property>
+         <property name="whatsThis">
+          <string>&lt;p&gt;&lt;b&gt;Face&lt;/b&gt;&lt;/p&gt;&lt;p&gt;The flat faces of the part with their width and height in LDraw units, the largest one first. A stud is 20 units wide. Curved faces, faces with studs and faces inside of the part are not in the list.&lt;/p&gt;</string>
+         </property>
+         <property name="text">
+          <string>&amp;Face</string>
+         </property>
+         <property name="buddy">
+          <cstring>face</cstring>
+         </property>
+        </widget>
+       </item>
+       <item row="1" column="1">
+        <widget class="QComboBox" name="face">
+         <property name="toolTip">
+          <string>Choose the face for the picture.</string>
+         </property>
+         <property name="whatsThis">
+          <string>&lt;p&gt;&lt;b&gt;Face&lt;/b&gt;&lt;/p&gt;&lt;p&gt;The flat faces of the part with their width and height in LDraw units, the largest one first. A stud is 20 units wide. Curved faces, faces with studs and faces inside of the part are not in the list.&lt;/p&gt;</string>
+         </property>
+        </widget>
+       </item>
+       <item row="2" column="0">
+        <widget class="QLabel" name="fileNameLabel">
+         <property name="toolTip">
+          <string>The file of the picture.</string>
+         </property>
+         <property name="whatsThis">
+          <string>&lt;p&gt;&lt;b&gt;Picture&lt;/b&gt;&lt;/p&gt;&lt;p&gt;A PNG or JPEG file. Transparent areas of a PNG file show the color of the piece. The picture is saved in the project, the file isn't needed later.&lt;/p&gt;</string>
+         </property>
+         <property name="text">
+          <string>P&amp;icture</string>
+         </property>
+         <property name="buddy">
+          <cstring>browse</cstring>
+         </property>
+        </widget>
+       </item>
+       <item row="2" column="1">
+        <layout class="QHBoxLayout" name="fileLayout">
+         <item>
+          <widget class="QLineEdit" name="fileName">
+           <property name="toolTip">
+            <string>The file of the picture.</string>
+           </property>
+           <property name="whatsThis">
+            <string>&lt;p&gt;&lt;b&gt;Picture&lt;/b&gt;&lt;/p&gt;&lt;p&gt;A PNG or JPEG file. Transparent areas of a PNG file show the color of the piece. The picture is saved in the project, the file isn't needed later.&lt;/p&gt;</string>
+           </property>
+           <property name="readOnly">
+            <bool>true</bool>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QPushButton" name="browse">
+           <property name="toolTip">
+            <string>Choose the file of the picture.</string>
+           </property>
+           <property name="whatsThis">
+            <string>&lt;p&gt;&lt;b&gt;Picture&lt;/b&gt;&lt;/p&gt;&lt;p&gt;A PNG or JPEG file. Transparent areas of a PNG file show the color of the piece. The picture is saved in the project, the file isn't needed later.&lt;/p&gt;</string>
+           </property>
+           <property name="text">
+            <string>&amp;Browse...</string>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </item>
+       <item row="3" column="0">
+        <widget class="QLabel" name="fitLabel">
+         <property name="toolTip">
+          <string>Choose how the picture is adjusted to the face.</string>
+         </property>
+         <property name="whatsThis">
+          <string>&lt;p&gt;&lt;b&gt;Fit&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Show the whole picture, cover the face and cut off what is too large, or stretch the picture to the proportions of the face.&lt;/p&gt;</string>
+         </property>
+         <property name="text">
+          <string>Fi&amp;t</string>
+         </property>
+         <property name="buddy">
+          <cstring>fit</cstring>
+         </property>
+        </widget>
+       </item>
+       <item row="3" column="1">
+        <widget class="QComboBox" name="fit">
+         <property name="toolTip">
+          <string>Choose how the picture is adjusted to the face.</string>
+         </property>
+         <property name="whatsThis">
+          <string>&lt;p&gt;&lt;b&gt;Fit&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Show the whole picture, cover the face and cut off what is too large, or stretch the picture to the proportions of the face.&lt;/p&gt;</string>
+         </property>
+        </widget>
+       </item>
+       <item row="4" column="0">
+        <widget class="QLabel" name="positionXLabel">
+         <property name="toolTip">
+          <string>Move the center of the picture, in percent of the face from the left and from the top.</string>
+         </property>
+         <property name="whatsThis">
+          <string>&lt;p&gt;&lt;b&gt;Position&lt;/b&gt;&lt;/p&gt;&lt;p&gt;The place of the center of the picture on the face: from 0 % for the left edge to 100 % for the right one, and from 0 % for the top edge to 100 % for the bottom one.&lt;/p&gt;</string>
+         </property>
+         <property name="text">
+          <string>P&amp;osition</string>
+         </property>
+         <property name="buddy">
+          <cstring>positionX</cstring>
+         </property>
+        </widget>
+       </item>
+       <item row="4" column="1">
+        <layout class="QHBoxLayout" name="positionLayout">
+         <item>
+          <widget class="QDoubleSpinBox" name="positionX">
+           <property name="toolTip">
+            <string>Move the center of the picture, in percent of the face from the left and from the top.</string>
+           </property>
+           <property name="whatsThis">
+            <string>&lt;p&gt;&lt;b&gt;Position&lt;/b&gt;&lt;/p&gt;&lt;p&gt;The place of the center of the picture on the face: from 0 % for the left edge to 100 % for the right one, and from 0 % for the top edge to 100 % for the bottom one.&lt;/p&gt;</string>
+           </property>
+           <property name="suffix">
+            <string> %</string>
+           </property>
+           <property name="decimals">
+            <number>0</number>
+           </property>
+           <property name="maximum">
+            <double>100</double>
+           </property>
+           <property name="singleStep">
+            <double>5</double>
+           </property>
+           <property name="value">
+            <double>50</double>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QDoubleSpinBox" name="positionY">
+           <property name="toolTip">
+            <string>Move the center of the picture, in percent of the face from the left and from the top.</string>
+           </property>
+           <property name="whatsThis">
+            <string>&lt;p&gt;&lt;b&gt;Position&lt;/b&gt;&lt;/p&gt;&lt;p&gt;The place of the center of the picture on the face: from 0 % for the left edge to 100 % for the right one, and from 0 % for the top edge to 100 % for the bottom one.&lt;/p&gt;</string>
+           </property>
+           <property name="suffix">
+            <string> %</string>
+           </property>
+           <property name="decimals">
+            <number>0</number>
+           </property>
+           <property name="maximum">
+            <double>100</double>
+           </property>
+           <property name="singleStep">
+            <double>5</double>
+           </property>
+           <property name="value">
+            <double>50</double>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </item>
+       <item row="5" column="0">
+        <widget class="QLabel" name="scaleLabel">
+         <property name="toolTip">
+          <string>Change the size of the picture, in percent of the size from Fit.</string>
+         </property>
+         <property name="whatsThis">
+          <string>&lt;p&gt;&lt;b&gt;Scale&lt;/b&gt;&lt;/p&gt;&lt;p&gt;The size of the picture, 100 % is the size from Fit.&lt;/p&gt;</string>
+         </property>
+         <property name="text">
+          <string>&amp;Scale</string>
+         </property>
+         <property name="buddy">
+          <cstring>scale</cstring>
+         </property>
+        </widget>
+       </item>
+       <item row="5" column="1">
+        <widget class="QDoubleSpinBox" name="scale">
+         <property name="toolTip">
+          <string>Change the size of the picture, in percent of the size from Fit.</string>
+         </property>
+         <property name="whatsThis">
+          <string>&lt;p&gt;&lt;b&gt;Scale&lt;/b&gt;&lt;/p&gt;&lt;p&gt;The size of the picture, 100 % is the size from Fit.&lt;/p&gt;</string>
+         </property>
+         <property name="suffix">
+          <string> %</string>
+         </property>
+         <property name="decimals">
+          <number>0</number>
+         </property>
+         <property name="minimum">
+          <double>1</double>
+         </property>
+         <property name="maximum">
+          <double>1000</double>
+         </property>
+         <property name="singleStep">
+          <double>5</double>
+         </property>
+         <property name="value">
+          <double>100</double>
+         </property>
+        </widget>
+       </item>
+       <item row="6" column="0">
+        <widget class="QLabel" name="rotationLabel">
+         <property name="toolTip">
+          <string>Turn the picture clockwise, in degrees.</string>
+         </property>
+         <property name="whatsThis">
+          <string>&lt;p&gt;&lt;b&gt;Rotation&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Turns the picture clockwise around its center, in degrees.&lt;/p&gt;</string>
+         </property>
+         <property name="text">
+          <string>&amp;Rotation</string>
+         </property>
+         <property name="buddy">
+          <cstring>rotation</cstring>
+         </property>
+        </widget>
+       </item>
+       <item row="6" column="1">
+        <widget class="QDoubleSpinBox" name="rotation">
+         <property name="toolTip">
+          <string>Turn the picture clockwise, in degrees.</string>
+         </property>
+         <property name="whatsThis">
+          <string>&lt;p&gt;&lt;b&gt;Rotation&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Turns the picture clockwise around its center, in degrees.&lt;/p&gt;</string>
+         </property>
+         <property name="suffix">
+          <string>°</string>
+         </property>
+         <property name="decimals">
+          <number>1</number>
+         </property>
+         <property name="minimum">
+          <double>-360</double>
+         </property>
+         <property name="maximum">
+          <double>360</double>
+         </property>
+         <property name="singleStep">
+          <double>15</double>
+         </property>
+        </widget>
+       </item>
+       <item row="7" column="0">
+        <widget class="QLabel" name="titleLabel">
+         <property name="toolTip">
+          <string>The description of the new part.</string>
+         </property>
+         <property name="whatsThis">
+          <string>&lt;p&gt;&lt;b&gt;Description&lt;/b&gt;&lt;/p&gt;&lt;p&gt;The name of the new part in the parts list. The default is the one of the original part followed by "with Decoration".&lt;/p&gt;</string>
+         </property>
+         <property name="text">
+          <string>&amp;Description</string>
+         </property>
+         <property name="buddy">
+          <cstring>title</cstring>
+         </property>
+        </widget>
+       </item>
+       <item row="7" column="1">
+        <widget class="QLineEdit" name="title">
+         <property name="toolTip">
+          <string>The description of the new part.</string>
+         </property>
+         <property name="whatsThis">
+          <string>&lt;p&gt;&lt;b&gt;Description&lt;/b&gt;&lt;/p&gt;&lt;p&gt;The name of the new part in the parts list. The default is the one of the original part followed by "with Decoration".&lt;/p&gt;</string>
+         </property>
+         <property name="maxLength">
+          <number>200</number>
+         </property>
+        </widget>
+       </item>
+      </layout>
+     </item>
+     <item>
+      <widget class="QFrame" name="previewFrame">
+       <property name="sizePolicy">
+        <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+         <horstretch>1</horstretch>
+         <verstretch>1</verstretch>
+        </sizepolicy>
+       </property>
+       <property name="frameShape">
+        <enum>QFrame::StyledPanel</enum>
+       </property>
+       <layout class="QVBoxLayout" name="previewLayout">
+        <property name="leftMargin">
+         <number>0</number>
+        </property>
+        <property name="topMargin">
+         <number>0</number>
+        </property>
+        <property name="rightMargin">
+         <number>0</number>
+        </property>
+        <property name="bottomMargin">
+         <number>0</number>
+        </property>
+       </layout>
+      </widget>
+     </item>
+    </layout>
+   </item>
+   <item>
+    <widget class="QLabel" name="message">
+     <property name="wordWrap">
+      <bool>true</bool>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QDialogButtonBox" name="buttonBox">
+     <property name="standardButtons">
+      <set>QDialogButtonBox::Cancel|QDialogButtonBox::Help|QDialogButtonBox::Ok</set>
+     </property>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <tabstops>
+  <tabstop>part</tabstop>
+  <tabstop>face</tabstop>
+  <tabstop>browse</tabstop>
+  <tabstop>fit</tabstop>
+  <tabstop>positionX</tabstop>
+  <tabstop>positionY</tabstop>
+  <tabstop>scale</tabstop>
+  <tabstop>rotation</tabstop>
+  <tabstop>title</tabstop>
+ </tabstops>
+ <resources/>
+ <connections>
+  <connection>
+   <sender>buttonBox</sender>
+   <signal>accepted()</signal>
+   <receiver>lcDecorateDialog</receiver>
+   <slot>accept()</slot>
+  </connection>
+  <connection>
+   <sender>buttonBox</sender>
+   <signal>rejected()</signal>
+   <receiver>lcDecorateDialog</receiver>
+   <slot>reject()</slot>
+  </connection>
+ </connections>
+</ui>

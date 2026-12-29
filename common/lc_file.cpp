@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <new>
 #include "lc_file.h"
 
 lcMemFile::lcMemFile()
@@ -34,15 +35,17 @@ long lcMemFile::GetPosition() const
 	return (long)mPosition;
 }
 
-void lcMemFile::SetLength(size_t NewLength)
+bool lcMemFile::SetLength(size_t NewLength)
 {
-	if (NewLength > mBufferSize)
-		GrowFile(NewLength);
+	if (NewLength > mBufferSize && !GrowFile(NewLength))
+		return false;
 
 	if (NewLength < mPosition)
 		mPosition = NewLength;
 
 	mFileSize = NewLength;
+
+	return true;
 }
 
 size_t lcMemFile::GetLength() const
@@ -85,8 +88,8 @@ size_t lcMemFile::WriteBuffer(const void* Buffer, size_t Bytes)
 	if (Bytes == 0)
 		return 0;
 
-	if (mPosition + Bytes > mBufferSize)
-		GrowFile(mPosition + Bytes);
+	if (mPosition + Bytes > mBufferSize && !GrowFile(mPosition + Bytes))
+		throw std::bad_alloc();
 
 	memcpy(mBuffer + mPosition, Buffer, Bytes);
 
@@ -98,26 +101,25 @@ size_t lcMemFile::WriteBuffer(const void* Buffer, size_t Bytes)
 	return Bytes;
 }
 
-void lcMemFile::GrowFile(size_t NewLength)
+bool lcMemFile::GrowFile(size_t NewLength)
 {
 	if (NewLength <= mBufferSize)
-		return;
+		return true;
+
+	if (NewLength > std::numeric_limits<size_t>::max() - mGrowBytes)
+		return false;
 
 	NewLength = ((NewLength + mGrowBytes - 1) / mGrowBytes) * mGrowBytes;
 
-	if (mBuffer)
-	{
-		unsigned char* NewBuffer = (unsigned char*)realloc(mBuffer, NewLength);
+	unsigned char* const NewBuffer = (unsigned char*)realloc(mBuffer, NewLength);
 
-		if (!NewBuffer)
-			return;
+	if (!NewBuffer)
+		return false;
 
-		mBuffer = NewBuffer;
-	}
-	else
-		mBuffer = (unsigned char*)malloc(NewLength);
-
+	mBuffer = NewBuffer;
 	mBufferSize = NewLength;
+
+	return true;
 }
 
 char* lcMemFile::ReadLine(char* Buffer, size_t BufferSize)

@@ -26,6 +26,11 @@ lcPropertiesWidget::lcPropertiesWidget(QWidget* Parent)
 
 		const QString Name = tr("%1: %2").arg(mCategoryWidgets[static_cast<int>(Property.Category)].Button->text(), Property.Label->text());
 		Property.Label->setBuddy(Property.Editor);
+		Property.Editor->installEventFilter(this);
+
+		if (Property.Editor->focusPolicy() == Qt::WheelFocus)
+			Property.Editor->setFocusPolicy(Qt::StrongFocus);
+
 		Property.Editor->setAccessibleName(Name);
 		Property.Editor->setWhatsThis(Property.Editor->toolTip());
 		Property.Label->setWhatsThis(Property.Editor->whatsThis());
@@ -38,6 +43,33 @@ lcPropertiesWidget::lcPropertiesWidget(QWidget* Parent)
 	}
 
 	SetLayoutMode(LayoutMode::Empty);
+}
+
+bool lcPropertiesWidget::HasUnfinishedText() const
+{
+	return std::any_of(mPropertyWidgets.begin(), mPropertyWidgets.end(), [](const PropertyWidgets& Property)
+	{
+		const QLineEdit* const LineEdit = qobject_cast<QLineEdit*>(Property.Editor);
+
+		return LineEdit && LineEdit->isModified();
+	});
+}
+
+bool lcPropertiesWidget::eventFilter(QObject* Object, QEvent* Event)
+{
+	// Whoever turns the wheel over a field that isn't in use wants to scroll.
+	if (Event->type() == QEvent::Wheel && !static_cast<QWidget*>(Object)->hasFocus())
+	{
+		Event->ignore();
+		return true;
+	}
+
+	// The text is used when the focus leaves the field, or it was wrong. A menu of the field gives the focus back.
+	if (Event->type() == QEvent::FocusOut && static_cast<QFocusEvent*>(Event)->reason() != Qt::PopupFocusReason)
+		if (QLineEdit* const LineEdit = qobject_cast<QLineEdit*>(Object))
+			LineEdit->setModified(false);
+
+	return QWidget::eventFilter(Object, Event);
 }
 
 lcObjectPropertyId lcPropertiesWidget::GetEditorWidgetPropertyId(QWidget* Widget) const
@@ -222,7 +254,7 @@ void lcPropertiesWidget::SetProperty(lcModel& Model, lcObjectPropertyId Property
 	                                                       PropertyId, Value, lcModelHistoryEditMerge::PropertiesEdit);
 
 	if (!Result)
-		qWarning() << Result.error();
+		QMessageBox::warning(this, tr("Edit Property"), Result.error());
 }
 
 void lcPropertiesWidget::BoolChanged()
@@ -275,8 +307,12 @@ void lcPropertiesWidget::AddBoolProperty(lcObjectPropertyId PropertyId, const QS
 void lcPropertiesWidget::FloatEditingStarted()
 {
 	lcDoubleSpinBox* Widget = qobject_cast<lcDoubleSpinBox*>(sender());
-	lcObjectPropertyId PropertyId = GetEditorWidgetPropertyId(Widget);
 
+	BeginFloatEdit(GetEditorWidgetPropertyId(Widget));
+}
+
+void lcPropertiesWidget::BeginFloatEdit(lcObjectPropertyId PropertyId)
+{
 	if (PropertyId == lcObjectPropertyId::Count)
 		return;
 
@@ -334,8 +370,21 @@ void lcPropertiesWidget::FloatChanged(double Value)
 {
 	lcDoubleSpinBox* Widget = qobject_cast<lcDoubleSpinBox*>(sender());
 	lcObjectPropertyId PropertyId = GetEditorWidgetPropertyId(Widget);
+	lcModel* Model = gMainWindow->GetActiveModel();
+
+	if (PropertyId == lcObjectPropertyId::Count || !Model)
+		return;
+
+	// The value can also change without the focus, for example with the ladder.
+	const bool BeginEdit = !Model->IsPropertyEditActive(PropertyId);
+
+	if (BeginEdit)
+		BeginFloatEdit(PropertyId);
 
 	ChangeFloatValue(PropertyId, Value);
+
+	if (BeginEdit && !Widget->IsEditing())
+		Model->EndPropertyEdit(PropertyId, true);
 }
 
 void lcPropertiesWidget::ChangeFloatValue(lcObjectPropertyId PropertyId, float Value)
@@ -643,6 +692,7 @@ void lcPropertiesWidget::IntegerChanged()
 	if (!Ok || !LineEdit->hasAcceptableInput())
 		return;
 
+	LineEdit->setModified(false);
 	SetProperty(*Model, PropertyId, Value);
 }
 
@@ -704,6 +754,8 @@ void lcPropertiesWidget::StepNumberChanged()
 	if (!Ok || !Widget->hasAcceptableInput())
 		return;
 
+	Widget->setModified(false);
+
 	if (PropertyId == lcObjectPropertyId::PieceStepShow)
 	{
 		Model->SetSelectedPiecesStepShow(Step);
@@ -750,6 +802,8 @@ void lcPropertiesWidget::StringChanged()
 
 	if (!Model)
 		return;
+
+	LineEdit->setModified(false);
 
 	QString Value = LineEdit->text();
 	SetProperty(*Model, PropertyId, Value);

@@ -5,6 +5,9 @@
 #include "lc_piecedata.h"
 #include "lc_mainwindow.h"
 
+// Steps can be any number, but each item takes time and memory.
+constexpr lcStep LC_TIMELINE_MAX_STEPS = 10000;
+
 lcTimelineWidget::lcTimelineWidget(QWidget* Parent)
 	: QTreeWidget(Parent)
 {
@@ -97,10 +100,10 @@ void lcTimelineWidget::Update(bool Clear, bool UpdateItems)
 		clear();
 	}
 
-	lcStep LastStep = Model->GetLastStep();
+	lcStep LastStep = lcMin(Model->GetLastStep(), LC_TIMELINE_MAX_STEPS);
 	if (Model->HasPieces())
 		LastStep++;
-	LastStep  = lcMax(LastStep, Model->GetCurrentStep());
+	LastStep = lcMin(lcMax(LastStep, Model->GetCurrentStep()), LC_TIMELINE_MAX_STEPS);
 
 	for (int TopLevelItemIdx = LastStep; TopLevelItemIdx < topLevelItemCount(); )
 	{
@@ -129,13 +132,17 @@ void lcTimelineWidget::Update(bool Clear, bool UpdateItems)
 	}
 
 	const std::vector<std::unique_ptr<lcPiece>>& Pieces = Model->GetPieces();
+	std::unordered_set<const lcPiece*> ExistingPieces;
 	QTreeWidgetItem* StepItem = nullptr;
 	int PieceItemIndex = 0;
+	int IconSize = 0;
 	lcStep Step = 0;
 
 	for (const std::unique_ptr<lcPiece>& Piece : Pieces)
 	{
-		while (Step != Piece->GetStepShow())
+		const lcStep PieceStep = lcMin(Piece->GetStepShow(), LC_TIMELINE_MAX_STEPS);
+
+		while (Step < PieceStep)
 		{
 			if (StepItem)
 			{
@@ -143,9 +150,13 @@ void lcTimelineWidget::Update(bool Clear, bool UpdateItems)
 				{
 					QTreeWidgetItem* PieceItem = StepItem->child(PieceItemIndex);
 					lcPiece* RemovePiece = (lcPiece*)PieceItem->data(0, Qt::UserRole).value<uintptr_t>();
-					auto RemoveIt = std::find_if(Pieces.begin(), Pieces.end(), [RemovePiece](const std::unique_ptr<lcPiece>& CheckPiece){ return CheckPiece.get() == RemovePiece; });
 
-					if (RemoveIt == Pieces.end())
+					// The item can be for a piece that was deleted, so only its address can be used.
+					if (ExistingPieces.empty())
+						for (const std::unique_ptr<lcPiece>& ExistingPiece : Pieces)
+							ExistingPieces.insert(ExistingPiece.get());
+
+					if (ExistingPieces.find(RemovePiece) == ExistingPieces.end())
 					{
 						mItems.remove(RemovePiece);
 						delete PieceItem;
@@ -153,7 +164,7 @@ void lcTimelineWidget::Update(bool Clear, bool UpdateItems)
 					else
 					{
 						PieceItem->parent()->removeChild(PieceItem);
-						topLevelItem(RemovePiece->GetStepShow() - 1)->addChild(PieceItem);
+						topLevelItem(GetStepItemIndex(RemovePiece->GetStepShow()))->addChild(PieceItem);
 					}
 				}
 			}
@@ -199,7 +210,11 @@ void lcTimelineWidget::Update(bool Clear, bool UpdateItems)
 			int ColorIndex = Piece->GetColorIndex();
 			if (!mIcons.contains(ColorIndex))
 			{
-				int Size = rowHeight(indexFromItem(PieceItem));
+				// This arranges all rows again if one was added, and all pieces can have a color of their own.
+				if (!IconSize)
+					IconSize = rowHeight(indexFromItem(PieceItem));
+
+				const int Size = IconSize;
 
 				QImage Image(Size, Size, QImage::Format_ARGB32);
 				Image.fill(0);
@@ -255,11 +270,15 @@ void lcTimelineWidget::Update(bool Clear, bool UpdateItems)
 	blockSignals(Blocked);
 }
 
+int lcTimelineWidget::GetStepItemIndex(lcStep Step) const
+{
+	return static_cast<int>(lcMin(Step, LC_TIMELINE_MAX_STEPS)) - 1;
+}
+
 void lcTimelineWidget::UpdateCurrentStepItem()
 {
 	lcModel* Model = gMainWindow->GetActiveModel();
-	lcStep CurrentStep = Model->GetCurrentStep();
-	QTreeWidgetItem* CurrentStepItem = topLevelItem(CurrentStep - 1);
+	QTreeWidgetItem* CurrentStepItem = topLevelItem(GetStepItemIndex(Model->GetCurrentStep()));
 
 	if (CurrentStepItem != mCurrentStepItem)
 	{
@@ -617,7 +636,13 @@ void lcTimelineWidget::UpdateModel()
 			QTreeWidgetItem* PieceItem = StepItem->child(PieceItemIdx);
 			lcPiece* Piece = (lcPiece*)PieceItem->data(0, Qt::UserRole).value<uintptr_t>();
 
-			PieceSteps.emplace_back(std::pair<lcPiece*, lcStep>(Piece, TopLevelItemIdx + 1));
+			lcStep Step = TopLevelItemIdx + 1;
+
+			// The last item also has the pieces of the steps that don't have one.
+			if (Step == LC_TIMELINE_MAX_STEPS)
+				Step = lcMax(Step, Piece->GetStepShow());
+
+			PieceSteps.emplace_back(std::pair<lcPiece*, lcStep>(Piece, Step));
 		}
 	}
 

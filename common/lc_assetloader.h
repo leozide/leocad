@@ -154,7 +154,10 @@ private:
 	// Prepare queued jobs using request priority/age and start drain workers.
 	void DispatchJobs();
 	void RunWorker();
+	bool QueuePieceJob(const std::shared_ptr<PieceRequest>& RequestedPiece);
+	void StartWorkers();
 	static RequestBase* GetJobRequest(const Completion& Job);
+	static qint64 GetJobScore(const RequestBase& Request, qint64 Now);
 
 	// Process results and upload retries within a time budget, then prepare more jobs.
 	// Consumer signals remain deferred.

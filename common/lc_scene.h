@@ -2,8 +2,13 @@
 
 #include "camera.h"
 #include "lc_mesh.h"
+#include "lc_renderoptions.h"
+#include "lc_scenelimiter.h"
 
 enum class lcHighlightRenderMode;
+struct lcModelProxyLevel;
+struct lcProblemNode;
+struct lcProblemSet;
 
 enum class lcRenderMeshState : int
 {
@@ -12,7 +17,9 @@ enum class lcRenderMeshState : int
 	Focused,
 	Preview,
 	Faded,
-	Highlighted
+	Highlighted,
+	Overlap, // Has a problem, see lcProblemChecker.
+	Loose
 };
 
 struct lcRenderMesh
@@ -22,11 +29,23 @@ struct lcRenderMesh
 	int ColorIndex;
 	int LodIndex;
 	lcRenderMeshState State;
+	bool DrawLines;
+};
+
+// The simplified geometry of a model, instead of the meshes of its pieces.
+struct lcRenderProxy
+{
+	lcMatrix44 WorldMatrix;
+	lcModelProxy* Proxy;
+	int Level;
+	int ColorIndex;
+	lcRenderMeshState State;
+	const lcModelProxyLevel* Geometry;
 };
 
 struct lcTranslucentMeshInstance
 {
-	const lcMeshSection* Section;
+	const lcMeshSection* Section; // Null for a proxy.
 	int RenderMeshIndex;
 	float Distance;
 };
@@ -54,15 +73,18 @@ public:
 		return IsModelInstanceOnEditingPath() && mModelInstancePath.size() + 1 == mModelEditingPath.size() && mModelEditingPath.back() == Piece;
 	}
 
-	void PushSubmodelInstance(const lcPiece* Piece)
-	{
-		mModelInstancePath.push_back(Piece);
-	}
+	void PushSubmodelInstance(const lcPiece* Piece);
+	void PopSubmodelInstance();
 
-	void PopSubmodelInstance()
-	{
-		mModelInstancePath.pop_back();
-	}
+	// Must be called for each submodel. Returns false if nothing of it is needed, there is no call of EndSubmodel() then.
+	bool BeginSubmodel(const lcModel* Model, const lcMatrix44& WorldMatrix, int ColorIndex, lcRenderMeshState State, bool ParentActive);
+	void EndSubmodel();
+
+	// Shows these problems of the model that is added next, can be null.
+	void SetProblems(const lcProblemSet* Problems);
+
+	// Returns the state to draw a piece with, which is in the submodels that were pushed.
+	lcRenderMeshState GetProblemState(const lcPiece* Piece, lcRenderMeshState State) const;
 
 	lcPiece* GetActiveSubmodelInstance() const
 	{
@@ -139,10 +161,64 @@ public:
 		mAllowLOD = AllowLOD;
 	}
 
+	// Overrides the preferences for the lines of the pieces. Their width must also be set in the context.
+	void SetRenderOptions(const lcRenderOptions& RenderOptions)
+	{
+		mRenderOptions = RenderOptions;
+	}
+
+	const lcRenderOptions& GetRenderOptions() const
+	{
+		return mRenderOptions;
+	}
+
 	void SetLODDistance(float Distance)
 	{
 		mMeshLODDistance = Distance;
 	}
+
+	// Needed to draw large models. Without Simplify pieces outside of the view are skipped, but all other ones have all details.
+	void SetProjection(const lcMatrix44& ProjectionMatrix, const QSize& Size, bool Simplify);
+
+	void SetLargeModel(bool LargeModel)
+	{
+		mLargeModel = LargeModel && mHasProjection;
+	}
+
+	bool IsLargeModel() const
+	{
+		return mLargeModel;
+	}
+
+	// Returns true if some pieces don't have all of their details.
+	bool IsSimplified() const
+	{
+		return mSimplified;
+	}
+
+	lcRenderInfo GetRenderInfo() const;
+
+	void SetLimit(lcSceneLimit Limit)
+	{
+		mLimit = Limit;
+	}
+
+	// What is added between these is added again, with less of it each time, until EndLimited() returns true.
+	void BeginLimited();
+	bool EndLimited();
+
+	const lcSceneLimiter& GetLimiter() const
+	{
+		return mLimiter;
+	}
+
+	// Returns true if pieces that are inside of other ones don't need to be added.
+	bool CanSkipHiddenPieces(lcRenderMeshState State) const;
+
+	bool IsVisible(const lcBoundingBox& BoundingBox, const lcMatrix44& WorldMatrix) const;
+
+	// Returns false if the pieces of the model must be added instead.
+	bool AddProxy(lcModelProxy& Proxy, const lcMatrix44& WorldMatrix, int ColorIndex, lcRenderMeshState State);
 
 	lcMatrix44 ApplyActiveSubmodelTransform(const lcMatrix44& WorldMatrix) const
 	{
@@ -165,6 +241,7 @@ public:
 	void DrawSelectionMask(lcContext* Context) const;
 	void DrawHighlightMask(lcContext* Context) const;
 	void DrawOutlineOccluders(lcContext* Context) const;
+	void DrawVisibleHighlightMask(lcContext* Context) const;
 	void SetHighlightRenderMode(lcHighlightRenderMode HighlightRenderMode)
 	{
 		mHighlightRenderMode = HighlightRenderMode;
@@ -182,19 +259,44 @@ protected:
 	{
 		Selection,
 		Highlight,
-		Occluders
+		Occluders,
+		VisibleHighlight
 	};
 
 	void DrawOutlineGeometry(lcContext* Context, lcOutlineGeometry Geometry) const;
 	void DrawOpaqueMeshes(lcContext* Context, bool DrawLit, int PrimitiveTypes, bool DrawFaded, bool DrawNonFaded) const;
 	void DrawTranslucentMeshes(lcContext* Context, bool DrawLit, bool DrawFadePrepass, bool DrawFaded, bool DrawNonFaded) const;
+	void DrawProxy(lcContext* Context, const lcRenderProxy& RenderProxy, bool DrawLit) const;
+	float GetPixelsPerUnit(const lcBoundingBox& BoundingBox, const lcMatrix44& WorldMatrix) const;
+	bool HasState(const std::function<bool(lcRenderMeshState)>& Function) const;
 	void DrawDebugNormals(lcContext* Context, const lcMesh* Mesh) const;
+
+	// The sizes of the lists before the first piece was added.
+	struct lcLimitState
+	{
+		size_t RenderMeshes = 0;
+		size_t RenderProxies = 0;
+		size_t OpaqueMeshes = 0;
+		size_t TranslucentMeshes = 0;
+		size_t InterfaceObjects = 0;
+		bool HasFadedParts = false;
+		bool Simplified = false;
+	};
+
+	float GetDistance(const lcBoundingBox& BoundingBox, const lcMatrix44& WorldMatrix) const;
+	lcSceneInstance GetInstance(const void* Object, const lcBoundingBox& BoundingBox, const lcMatrix44& WorldMatrix, int ColorIndex, lcRenderMeshState State, bool Translucent) const;
+
+	const lcProblemNode* GetProblemNode() const
+	{
+		return mProblemNodes.empty() ? nullptr : mProblemNodes.back();
+	}
 
 	lcCameraParameters mCameraParameters;
 	lcMatrix44 mActiveSubmodelTransform;
 	lcPiece* mActiveSubmodelInstance = nullptr;
 	std::vector<lcPiece*> mModelEditingPath;
 	std::vector<const lcPiece*> mModelInstancePath;
+	std::vector<const lcProblemNode*> mProblemNodes; // For each model on the path, or null if it has no problems. Empty if they are not shown.
 	lcShadingMode mShadingMode;
 	bool mDrawInterface = false;
 	lcHighlightRenderMode mHighlightRenderMode;
@@ -203,14 +305,33 @@ protected:
 	bool mMissingAssets = false;
 	bool mDrawInsertPreview = false;
 	bool mAllowLOD = true;
+	lcRenderOptions mRenderOptions;
 	float mMeshLODDistance;
+
+	bool mHasProjection = false;
+	bool mLargeModel = false;
+	bool mSimplify = false;
+	bool mSimplified = false;
+	bool mOrthographic = false;
+	float mPixelScale = 1.0f;
+	float mNearDistance = 1.0f;
+	double mImagePixels = 0.0;
+	lcVector4 mFrustumPlanes[6];
+
+	lcSceneLimit mLimit = lcSceneLimit::Simplify;
+	lcLimitState mLimitState;
+	lcSceneLimiter mLimiter;
+	int mSubmodelDepth = 0; // Without the submodels that are edited in the view.
 
 	lcVector4 mFadeColor;
 	lcVector4 mHighlightColor;
+	lcVector4 mOverlapColor;
+	lcVector4 mLooseColor;
 	bool mHasFadedParts = false;
 	bool mTranslucentFade = false;
 
 	std::vector<lcRenderMesh> mRenderMeshes;
+	std::vector<lcRenderProxy> mRenderProxies;
 	std::vector<int> mOpaqueMeshes;
 	std::vector<lcTranslucentMeshInstance> mTranslucentMeshes;
 	std::vector<const lcObject*> mInterfaceObjects;

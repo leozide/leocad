@@ -1,7 +1,12 @@
 #include "lc_global.h"
 #include "lc_mainwindow.h"
+#include "lc_studioimport.h"
+#include "lc_bricklinkdialog.h"
 #include <QPrintPreviewDialog>
+#include "lc_mcpcommands.h"
 #include "lc_partselectionwidget.h"
+#include "lc_problemchecker.h"
+#include "lc_problemswidget.h"
 #include "lc_thumbnailmanager.h"
 #include "lc_propertieswidget.h"
 #include "lc_timelinewidget.h"
@@ -14,7 +19,9 @@
 #include "lc_setsdatabasedialog.h"
 #include "lc_htmldialog.h"
 #include "lc_renderdialog.h"
+#include "lc_exportfolder.h"
 #include "lc_instructionsdialog.h"
+#include "lc_instructionsrenderer.h"
 #include "lc_imagedialog.h"
 #include "lc_profile.h"
 #include "lc_view.h"
@@ -58,6 +65,9 @@ lcMainWindow::lcMainWindow()
 	mLastGamepadUpdate = QDateTime::currentDateTime();
 	mGamepadTimer.start(33);
 
+	mAssetUpdateTimer.setSingleShot(true);
+	connect(&mAssetUpdateTimer, &QTimer::timeout, this, &lcMainWindow::UpdateDeferredAssets);
+
 	gMainWindow = this;
 }
 
@@ -79,6 +89,9 @@ void lcMainWindow::CreateWidgets()
 	setAcceptDrops(true);
 	setWindowIcon(QIcon(":/resources/leocad.png"));
 	setWindowFilePath(QString());
+
+	mProblemChecker = new lcProblemChecker([this]() { return GetCurrentTabModel(); }, this);
+	connect(mProblemChecker, &lcProblemChecker::ProblemsChanged, this, &lcMainWindow::UpdateProblems);
 
 	// Let panels be docked next to, above or below each other on any side of the model view.
 	setDockOptions(QMainWindow::AnimatedDocks | QMainWindow::AllowNestedDocks | QMainWindow::AllowTabbedDocks);
@@ -117,6 +130,8 @@ void lcMainWindow::CreateWidgets()
 	restoreState(Settings.value("State").toByteArray());
 	mPartSelectionWidget->LoadState(Settings);
 	Settings.endGroup();
+
+	mProblemChecker->SetEnabled(lcGetPreferences().mHighlightProblems);
 }
 
 void lcMainWindow::CreateActions()
@@ -295,6 +310,9 @@ void lcMainWindow::CreateActions()
 	mActions[LC_EDIT_SNAP_ANGLE_TOGGLE]->setCheckable(true);
 	mActions[LC_VIEW_CAMERA_NONE]->setCheckable(true);
 	mActions[LC_VIEW_TIME_ADD_KEYS]->setCheckable(true);
+	mActions[LC_VIEW_HIGHLIGHT_PROBLEMS]->setCheckable(true);
+	mActions[LC_VIEW_HIGHLIGHT_PROBLEMS]->setChecked(lcGetPreferences().mHighlightProblems);
+
 	UpdateAddKeys(gApplication->GetAddKeys());
 
 	for (int ActionIndex = LC_VIEW_TOOLBAR_FIRST; ActionIndex <= LC_VIEW_TOOLBAR_LAST; ActionIndex++)
@@ -457,6 +475,7 @@ void lcMainWindow::CreateMenus()
 	FileMenu->addAction(mActions[LC_FILE_SAVE_IMAGE]);
 	QMenu* ImportMenu = FileMenu->addMenu(tr("&Import"));
 	ImportMenu->addAction(mActions[LC_FILE_IMPORT_LDD]);
+	ImportMenu->addAction(mActions[LC_FILE_IMPORT_STUDIO]);
 	ImportMenu->addAction(mActions[LC_FILE_IMPORT_INVENTORY]);
 	QMenu* ExportMenu = FileMenu->addMenu(tr("&Export"));
 	ExportMenu->addAction(mActions[LC_FILE_EXPORT_3DS]);
@@ -526,6 +545,7 @@ void lcMainWindow::CreateMenus()
 	StepMenu->addAction(mActions[LC_VIEW_TIME_INSERT_BEFORE]);
 	StepMenu->addAction(mActions[LC_VIEW_TIME_INSERT_AFTER]);
 	StepMenu->addAction(mActions[LC_VIEW_TIME_DELETE]);
+	ViewMenu->addAction(mActions[LC_VIEW_HIGHLIGHT_PROBLEMS]);
 	ViewMenu->addSeparator();
 	ViewMenu->addAction(mActions[LC_VIEW_SPLIT_HORIZONTAL]);
 	ViewMenu->addAction(mActions[LC_VIEW_SPLIT_VERTICAL]);
@@ -538,6 +558,7 @@ void lcMainWindow::CreateMenus()
 	ToolBarsMenu->addAction(mActions[LC_VIEW_TOOLBAR_COLORS]);
 	ToolBarsMenu->addAction(mActions[LC_VIEW_TOOLBAR_PROPERTIES]);
 	ToolBarsMenu->addAction(mActions[LC_VIEW_TOOLBAR_TIMELINE]);
+	ToolBarsMenu->addAction(mActions[LC_VIEW_TOOLBAR_PROBLEMS]);
 	ToolBarsMenu->addAction(mActions[LC_VIEW_TOOLBAR_PREVIEW]);
 #ifdef LC_ENABLE_PYTHON
 	ToolBarsMenu->addAction(mActions[LC_VIEW_PYTHON_CONSOLE]);
@@ -554,9 +575,14 @@ void lcMainWindow::CreateMenus()
 	PieceMenu->addAction(mActions[LC_PIECE_DUPLICATE]);
 	PieceMenu->addAction(mActions[LC_PIECE_PAINT_SELECTED]);
 	PieceMenu->addAction(mActions[LC_PIECE_ARRAY]);
+	PieceMenu->addAction(mActions[LC_PIECE_MIRROR]);
+	PieceMenu->addAction(mActions[LC_PIECE_DECORATE]);
+	PieceMenu->addAction(mActions[LC_PIECE_SUGGEST_STEPS]);
 	PieceMenu->addAction(mActions[LC_PIECE_MINIFIG_WIZARD]);
+	PieceMenu->addAction(mActions[LC_PIECE_PIVOT_TO_CONNECTION]);
 	PieceMenu->addAction(mActions[LC_PIECE_RESET_PIVOT_POINT]);
 	PieceMenu->addAction(mActions[LC_PIECE_REMOVE_KEY_FRAMES]);
+	PieceMenu->addAction(mActions[LC_PIECE_FIND_SETS]);
 	PieceMenu->addSeparator();
 	PieceMenu->addAction(mActions[LC_PIECE_EDIT_SELECTED_SUBMODEL]);
 	PieceMenu->addAction(mActions[LC_PIECE_EDIT_END_SUBMODEL]);
@@ -839,14 +865,24 @@ void lcMainWindow::CreateToolBars()
 	mTimelineToolBar->setWidget(mTimelineWidget);
 	addDockWidget(Qt::RightDockWidgetArea, mTimelineToolBar);
 
+	mProblemsToolBar = new QDockWidget(tr("Problems"), this);
+	mProblemsToolBar->setObjectName("ProblemsToolbar");
+	mProblemsToolBar->setWhatsThis(tr("<p><b>Problems</b></p><p>Lists the pieces that overlap others and the ones that nothing holds. Select a row to look at its pieces. The model is checked after each change if <i>View > Highlight Problems</i> is on. The text below the list says what could not be checked.</p>"));
+	lcSetupWidgetHelp(mProblemsToolBar, nullptr);
+	mProblemsToolBar->setWidget(new lcProblemsWidget(mProblemsToolBar, mProblemChecker));
+	addDockWidget(Qt::RightDockWidgetArea, mProblemsToolBar);
+
 	CreatePreviewWidget();
 
 	tabifyDockWidget(mPartsToolBar, mPropertiesToolBar);
 	tabifyDockWidget(mPropertiesToolBar, mTimelineToolBar);
 	tabifyDockWidget(mTimelineToolBar, mPreviewToolBar);
+	tabifyDockWidget(mPreviewToolBar, mProblemsToolBar);
+	mProblemsToolBar->hide();
 
 	connect(mPropertiesToolBar, &QDockWidget::topLevelChanged, this, &lcMainWindow::EnableWindowFlags);
 	connect(mTimelineToolBar, &QDockWidget::topLevelChanged, this, &lcMainWindow::EnableWindowFlags);
+	connect(mProblemsToolBar, &QDockWidget::topLevelChanged, this, &lcMainWindow::EnableWindowFlags);
 	connect(mPartsToolBar, &QDockWidget::topLevelChanged, this, &lcMainWindow::EnableWindowFlags);
 	connect(mColorsToolBar, &QDockWidget::topLevelChanged, this, &lcMainWindow::EnableWindowFlags);
 
@@ -1026,6 +1062,24 @@ void lcMainWindow::CreateStatusBar()
 	StatusBar->addPermanentWidget(mStatusLoadFailureLabel);
 	mStatusLoadFailureLabel->hide();
 
+	mStatusLeftOutLabel = new QLabel();
+	mStatusLeftOutLabel->setObjectName("leftOutPieces");
+	mStatusLeftOutLabel->setToolTip(tr("There is too much to draw, so the smallest pieces are missing in the view. Zoom in or open a submodel to see them. They are still in the model."));
+	StatusBar->addPermanentWidget(mStatusLeftOutLabel);
+	mStatusLeftOutLabel->hide();
+
+	mStatusProblemsButton = new QToolButton();
+	mStatusProblemsButton->setObjectName("problems");
+	mStatusProblemsButton->setAutoRaise(true);
+	mStatusProblemsButton->setToolButtonStyle(Qt::ToolButtonTextOnly);
+	StatusBar->addPermanentWidget(mStatusProblemsButton);
+	connect(mStatusProblemsButton, &QToolButton::clicked, this, [this]()
+	{
+		mProblemsToolBar->show();
+		mProblemsToolBar->raise();
+	});
+	mStatusProblemsButton->hide();
+
 	mStatusPositionLabel = new QLabel();
 	StatusBar->addPermanentWidget(mStatusPositionLabel);
 
@@ -1034,6 +1088,29 @@ void lcMainWindow::CreateStatusBar()
 
 	mStatusTimeLabel = new QLabel();
 	StatusBar->addPermanentWidget(mStatusTimeLabel);
+
+	mStatusMcpToolLabel = new QLabel();
+	mStatusMcpToolLabel->setToolTip(tr("What an MCP client is doing with the project"));
+	StatusBar->addPermanentWidget(mStatusMcpToolLabel);
+	mStatusMcpToolLabel->hide();
+
+	mStatusMcpCancelButton = new QToolButton();
+	mStatusMcpCancelButton->setObjectName("mcpCancel");
+	mStatusMcpCancelButton->setText(tr("Cancel"));
+	mStatusMcpCancelButton->setToolTip(tr("Stop what the MCP client is doing"));
+	mStatusMcpCancelButton->setToolButtonStyle(Qt::ToolButtonTextOnly);
+	StatusBar->addPermanentWidget(mStatusMcpCancelButton);
+	connect(mStatusMcpCancelButton, &QToolButton::clicked, this, [this]()
+	{
+		// The function hides the button and replaces itself.
+		if (const std::function<void()> Cancel = mCancelMcpTool)
+			Cancel();
+	});
+	mStatusMcpCancelButton->hide();
+
+	mStatusMcpLabel = new QLabel();
+	StatusBar->addPermanentWidget(mStatusMcpLabel);
+	UpdateMcpStatus();
 
 	lcPiecesLibrary* Library = lcGetPiecesLibrary();
 
@@ -1053,9 +1130,36 @@ void lcMainWindow::CreateStatusBar()
 	});
 }
 
+void lcMainWindow::UpdateMcpStatus()
+{
+	if (!mStatusMcpLabel)
+		return;
+
+	const QString Url = gApplication->GetMcpServerUrl();
+
+	if (!Url.isEmpty())
+	{
+		mStatusMcpLabel->setText(tr("MCP :%1").arg(QUrl(Url).port()));
+		mStatusMcpLabel->setToolTip(tr("Local MCP clients can use LeoCAD at %1").arg(Url));
+	}
+
+	mStatusMcpLabel->setVisible(!Url.isEmpty());
+}
+
+void lcMainWindow::SetMcpTool(const QString& Text, const std::function<void()>& Cancel)
+{
+	if (!mStatusMcpToolLabel)
+		return;
+
+	mCancelMcpTool = Text.isEmpty() ? nullptr : Cancel;
+	mStatusMcpToolLabel->setText(Text);
+	mStatusMcpToolLabel->setVisible(!Text.isEmpty());
+	mStatusMcpCancelButton->setVisible(!Text.isEmpty());
+}
+
 void lcMainWindow::ScheduleAssetUpdate()
 {
-	if (mAssetUpdateScheduled)
+	if (mAssetUpdateScheduled || mAssetUpdateTimer.isActive())
 		return;
 
 	mAssetUpdateScheduled = true;
@@ -1063,8 +1167,36 @@ void lcMainWindow::ScheduleAssetUpdate()
 	QTimer::singleShot(0, this, [this]()
 	{
 		mAssetUpdateScheduled = false;
-		UpdateAssets();
+
+		if (!mAssetUpdateTimer.isActive())
+			UpdateAssets();
 	});
+}
+
+void lcMainWindow::DeferAssetUpdate()
+{
+	constexpr int Delay = 500;
+
+	if (!mAssetUpdateTimer.isActive())
+		mAssetUpdateDeferredTime.start();
+
+	// Show some progress if there are no pauses, but only spend a small part of the time on it.
+	if (!mAssetUpdateTimer.isActive() || mAssetUpdateDeferredTime.elapsed() < qMax<qint64>(10 * mAssetUpdateDuration, 2000))
+		mAssetUpdateTimer.start(Delay);
+}
+
+void lcMainWindow::UpdateDeferredAssets()
+{
+	mAssetUpdateTimer.stop();
+
+	QElapsedTimer Timer;
+	Timer.start();
+
+	UpdateModels();
+	UpdateTitle();
+	UpdateAssets();
+
+	mAssetUpdateDuration = Timer.elapsed();
 }
 
 void lcMainWindow::UpdateAssets()
@@ -1115,6 +1247,14 @@ void lcMainWindow::UpdateAssets()
 	int PendingSynths = 0;
 	int Failed = 0;
 	QString FailureDetails;
+
+	for (const QString& Warning : Project->GetLoadWarningDetails())
+	{
+		if (!FailureDetails.isEmpty())
+			FailureDetails += QLatin1Char('\n');
+
+		FailureDetails += Warning;
+	}
 
 	for (const lcPieceDataRef& RequiredData : RequiredPieceData)
 	{
@@ -1189,7 +1329,10 @@ void lcMainWindow::UpdateAssets()
 
 void lcMainWindow::closeEvent(QCloseEvent* Event)
 {
-	if (SaveProjectIfModified())
+	// The question has to know all changes.
+	FinishInstructionsChanges();
+
+	if (SaveProjectIfModified() && (!mInstructionsWindow || mInstructionsWindow->close()))
 	{
 		Event->accept();
 
@@ -1231,6 +1374,7 @@ QMenu* lcMainWindow::createPopupMenu()
 	Menu->addAction(mActions[LC_VIEW_TOOLBAR_COLORS]);
 	Menu->addAction(mActions[LC_VIEW_TOOLBAR_PROPERTIES]);
 	Menu->addAction(mActions[LC_VIEW_TOOLBAR_TIMELINE]);
+	Menu->addAction(mActions[LC_VIEW_TOOLBAR_PROBLEMS]);
 	Menu->addAction(mActions[LC_VIEW_TOOLBAR_PREVIEW]);
 #ifdef LC_ENABLE_PYTHON
 	Menu->addAction(mActions[LC_VIEW_PYTHON_CONSOLE]);
@@ -1249,6 +1393,7 @@ void lcMainWindow::UpdateDockWidgetActions()
 	mActions[LC_VIEW_TOOLBAR_COLORS]->setChecked(mColorsToolBar->isVisible());
 	mActions[LC_VIEW_TOOLBAR_PROPERTIES]->setChecked(mPropertiesToolBar->isVisible());
 	mActions[LC_VIEW_TOOLBAR_TIMELINE]->setChecked(mTimelineToolBar->isVisible());
+	mActions[LC_VIEW_TOOLBAR_PROBLEMS]->setChecked(mProblemsToolBar->isVisible());
 	mActions[LC_VIEW_TOOLBAR_STANDARD]->setChecked(mStandardToolBar->isVisible());
 	mActions[LC_VIEW_TOOLBAR_TOOLS]->setChecked(mToolsToolBar->isVisible());
 	mActions[LC_VIEW_TOOLBAR_TIME]->setChecked(mTimeToolBar->isVisible());
@@ -1324,6 +1469,8 @@ void lcMainWindow::ModelTabChanged(int Index)
 	lcModelTabWidget* CurrentTab = (lcModelTabWidget*)mModelTabWidget->widget(Index);
 
 	Project->SetActiveModel(CurrentTab ? CurrentTab->GetModel() : nullptr, true);
+	CheckProblems();
+	UpdateLeftOutPieces();
 }
 
 void lcMainWindow::ClipboardChanged()
@@ -1368,6 +1515,53 @@ void lcMainWindow::ColorButtonClicked()
 		ActiveModel->PaintSelectedPieces();
 }
 
+QMessageBox* lcMainWindow::ShowQuestion(const QString& Title, const QString& Text, QMessageBox::StandardButtons Buttons, QMessageBox::StandardButton DefaultButton, const std::function<void(QMessageBox::StandardButton)>& Answered)
+{
+	QMessageBox* const MessageBox = new QMessageBox(QMessageBox::Question, Title, Text, Buttons, this);
+
+	MessageBox->setDefaultButton(DefaultButton);
+	MessageBox->setWindowModality(Qt::NonModal);
+	MessageBox->setAttribute(Qt::WA_ShowWithoutActivating); // What the user is typing must not answer it.
+
+	// The box is still handling the event that closed it. If the answer opens a dialog of the system, its loop can delete the box before Qt is done with it,
+	// so the answer waits until the box isn't used anymore. It's not deleted when it's closed, because the answer would be lost if that was first.
+	connect(MessageBox, &QDialog::finished, this, [this, MessageBox, Answered]()
+	{
+		const QPointer<QMessageBox> Question = MessageBox;
+
+		QTimer::singleShot(0, this, [Question, Answered]()
+		{
+			// Someone else deletes it if the question doesn't make sense anymore, or it was closed twice.
+			if (!Question)
+				return;
+
+			const QMessageBox::StandardButton Answer = Question->standardButton(Question->clickedButton());
+
+			delete Question;
+			Answered(Answer);
+		});
+	});
+
+	QTimer* const Timer = new QTimer(MessageBox);
+	constexpr int CheckInterval = 200;
+
+	connect(Timer, &QTimer::timeout, MessageBox, [MessageBox, Timer]()
+	{
+		if (QApplication::activeModalWidget() || QApplication::activePopupWidget() || QGuiApplication::mouseButtons() != Qt::NoButton)
+		{
+			Timer->start(CheckInterval);
+			return;
+		}
+
+		MessageBox->show();
+	});
+
+	Timer->setSingleShot(true);
+	Timer->start(0);
+
+	return MessageBox;
+}
+
 template <typename T>
 bool lcMainWindow::CheckResult(const lcResult<T>& Result, const QString& Title)
 {
@@ -1385,51 +1579,69 @@ bool lcMainWindow::CheckResult(const lcResult<T>& Result, const QString& Title)
 		return true;
 }
 
-bool lcMainWindow::ProjectFileChanged(const std::shared_ptr<Project>& Target)
+void lcMainWindow::ProjectFileChanged(const std::shared_ptr<Project>& Target)
 {
 	const QString Path = Target->GetFileName();
 	const quint64 Revision = Target->GetFileRevision();
-	QMessageBox::StandardButton Answer;
+	const bool Modified = Target->IsModified();
 
-	if (Target->IsModified())
+	Target->MarkFileAsChanged();
+	UpdateTitle();
+
+	if (mFileChangedQuestion)
+		return;
+
+	const std::weak_ptr<Project> WeakTarget = Target;
+	const auto Answered = [this, WeakTarget, Revision](QMessageBox::StandardButton Button)
 	{
-		QMessageBox Dialog(QMessageBox::Warning, tr("File Changed"),
-			tr("The file '%1' has changed on disk and you have unsaved edits.").arg(QDir::toNativeSeparators(Path)),
-			QMessageBox::Discard | QMessageBox::No | QMessageBox::Save, this);
-		Dialog.setInformativeText(tr("Reload to discard your edits, keep editing, or save your edits to a different file."));
-		Dialog.button(QMessageBox::Discard)->setText(tr("Reload"));
-		Dialog.button(QMessageBox::Discard)->setToolTip(tr("Discard local edits and load the file from disk."));
-		Dialog.button(QMessageBox::No)->setText(tr("Keep Editing"));
-		Dialog.button(QMessageBox::No)->setToolTip(tr("Keep your edits without writing to disk."));
-		Dialog.button(QMessageBox::Save)->setText(tr("Save As..."));
-		Dialog.button(QMessageBox::Save)->setToolTip(tr("Continue editing under a different file name."));
-		Dialog.setDefaultButton(QMessageBox::No);
-		Dialog.setEscapeButton(QMessageBox::No);
-		Dialog.setWhatsThis(Dialog.informativeText());
-		lcSetupDialogHelp(&Dialog, nullptr);
-		Dialog.exec();
-		Answer = Dialog.standardButton(Dialog.clickedButton());
+		const std::shared_ptr<Project> AnsweredProject = WeakTarget.lock();
+
+		if (AnsweredProject && AnsweredProject->IsActiveRevision(Revision))
+			ResolveFileChange(AnsweredProject, Button);
+	};
+
+	if (Modified)
+	{
+		const QString Text = tr("The file '%1' has changed on disk and you have unsaved edits.").arg(QDir::toNativeSeparators(Path));
+
+		mFileChangedQuestion = ShowQuestion(tr("File Changed"), Text, QMessageBox::Discard | QMessageBox::No | QMessageBox::Save, QMessageBox::No, Answered);
+		mFileChangedQuestion->setIcon(QMessageBox::Warning);
+		mFileChangedQuestion->setInformativeText(tr("Reload to discard your edits, keep editing, or save your edits to a different file."));
+		mFileChangedQuestion->button(QMessageBox::Discard)->setText(tr("Reload"));
+		mFileChangedQuestion->button(QMessageBox::Discard)->setToolTip(tr("Discard local edits and load the file from disk."));
+		mFileChangedQuestion->button(QMessageBox::No)->setText(tr("Keep Editing"));
+		mFileChangedQuestion->button(QMessageBox::No)->setToolTip(tr("Keep your edits without writing to disk."));
+		mFileChangedQuestion->button(QMessageBox::Save)->setText(tr("Save As..."));
+		mFileChangedQuestion->button(QMessageBox::Save)->setToolTip(tr("Continue editing under a different file name."));
+		mFileChangedQuestion->setEscapeButton(QMessageBox::No);
+		mFileChangedQuestion->setWhatsThis(mFileChangedQuestion->informativeText());
+		lcSetupDialogHelp(mFileChangedQuestion, nullptr);
 	}
 	else
 	{
-		const QString Text = tr("The file '%1' has been modified by another application. Do you want to reload it?").arg(QDir::toNativeSeparators(Path));
-		Answer = QMessageBox::question(this, tr("File Changed"), Text, QMessageBox::Yes | QMessageBox::No);
+		// The project can be edited until the user answers.
+		const QString Text = tr("The file '%1' has been modified by another application. Do you want to reload it?").arg(QDir::toNativeSeparators(Path)) + QLatin1String("\n\n") +
+			tr("Changes that were made in LeoCAD and not saved are lost if you reload it.");
+
+		mFileChangedQuestion = ShowQuestion(tr("File Changed"), Text, QMessageBox::Yes | QMessageBox::No, QMessageBox::No, Answered);
 	}
+}
 
-	if (!Target->IsActiveRevision(Revision))
-		return false;
-
+// Returns false if there is no decision yet, the question is asked again the next time the file is checked.
+bool lcMainWindow::ResolveFileChange(const std::shared_ptr<Project>& Target, QMessageBox::StandardButton Answer)
+{
 	if (Answer == QMessageBox::Yes || Answer == QMessageBox::Discard)
 		return CheckResult(gApplication->ReloadProject(Target), tr("Load Model"));
 
 	if (Answer == QMessageBox::Save)
 	{
+		const quint64 Revision = Target->GetFileRevision();
 		const QString Destination = GetProjectSaveFileName(*Target);
 
 		if (!Target->IsActiveRevision(Revision) || Destination.isEmpty())
 			return false;
 
-		if (QFileInfo(Destination) == QFileInfo(Path))
+		if (QFileInfo(Destination) == QFileInfo(Target->GetFileName()))
 		{
 			QMessageBox::warning(this, tr("Save Model"), tr("Choose a different file to preserve the changes on disk."));
 			return false;
@@ -1438,149 +1650,53 @@ bool lcMainWindow::ProjectFileChanged(const std::shared_ptr<Project>& Target)
 		return CheckResult(gApplication->SaveProjectAs(Target, Destination), tr("Save Model"));
 	}
 
-	Target->MarkAsModified();
-	UpdateTitle();
+	Target->IgnoreFileChange();
 	return true;
+}
+
+void lcMainWindow::CloseFileChangedQuestion()
+{
+	// An answer that wasn't used yet is ignored without the box.
+	delete mFileChangedQuestion;
 }
 
 void lcMainWindow::Print(QPrinter* Printer)
 {
+	PrintInstructions(Printer, lcInstructionsPrintDpi, false);
+}
+
+void lcMainWindow::PrintInstructions(QPrinter* Printer, int MaxDpi, bool Preview)
+{
 #ifndef QT_NO_PRINTER
-	lcGetActiveProject()->GetMainModel()->WaitForAssets();
+	const lcInstructions Instructions(lcGetActiveProject());
+	lcInstructionsRenderer Renderer(Instructions);
+	lcResult<void> Result;
 
-	int DocCopies;
-	int PageCopies;
-
-	lcInstructions* Instructions = lcGetActiveProject()->GetInstructions();
-	const int PageCount = static_cast<int>(Instructions->mPages.size());
-
-	if (Printer->collateCopies())
 	{
-		DocCopies = 1;
-		PageCopies = Printer->supportsMultipleCopies() ? 1 : Printer->copyCount();
-	}
-	else
-	{
-		DocCopies = Printer->supportsMultipleCopies() ? 1 : Printer->copyCount();
-		PageCopies = 1;
+		lcInstructionsProgress Progress(this, tr("Print"));
+
+		Result = Renderer.Print(Printer, MaxDpi, Progress, Preview);
 	}
 
-	int FromPage = Printer->fromPage();
-	int ToPage = Printer->toPage();
-	bool Ascending = true;
-
-	if (FromPage == 0 && ToPage == 0)
-	{
-		FromPage = 1;
-		ToPage = PageCount;
-	}
-
-	FromPage = qMax(1, FromPage);
-	ToPage = qMin(PageCount, ToPage);
-
-	if (ToPage < FromPage)
-		return;
-
-	if (Printer->pageOrder() == QPrinter::LastPageFirst)
-	{
-		int Tmp = FromPage;
-		FromPage = ToPage;
-		ToPage = Tmp;
-		Ascending = false;
-	}
-
-	QRect PageRect = Printer->pageLayout().paintRectPixels(Printer->resolution());
-	const int Resolution = Printer->resolution();
-	const int Margin = Resolution / 2; // todo: user setting
-	QRect MarginRect = QRect(PageRect.left() + Margin, PageRect.top() + Margin, PageRect.width() - Margin * 2, PageRect.height() - Margin * 2);
-
-	QPainter Painter(Printer);
-	bool FirstPage = true;
-	// TODO: option to print background
-
-	for (int DocCopy = 0; DocCopy < DocCopies; DocCopy++)
-	{
-		int Page = FromPage;
-
-		for (;;)
-		{
-			for (int PageCopy = 0; PageCopy < PageCopies; PageCopy++)
-			{
-				if (Printer->printerState() == QPrinter::Aborted || Printer->printerState() == QPrinter::Error)
-					return;
-
-				if (!FirstPage)
-					Printer->newPage();
-				else
-					FirstPage = false;
-
-				int StepWidth = MarginRect.width();
-				int StepHeight = MarginRect.height();
-
-				const lcInstructionsPage& PageLayout = Instructions->mPages[Page - 1];
-				lcModel* Model = PageLayout.Steps[0].Model;
-				lcStep Step = PageLayout.Steps[0].Step;
-				QImage Image = Model->GetStepImage(StepWidth, StepHeight, Step);
-
-				if (Image.isNull())
-				{
-					Printer->abort();
-					return;
-				}
-
-				Painter.drawImage(MarginRect.left(), MarginRect.top(), Image);
-
-				// TODO: add print options somewhere but Qt doesn't allow changes to the page setup dialog
-//				DWORD dwPrint = theApp.GetProfileInt("Settings","Print", PRINT_NUMBERS|PRINT_BORDER);
-
-//				if (print text)
-				{
-					QFont Font("Helvetica", 96);
-					Painter.setFont(Font);
-
-					QFontMetrics FontMetrics(Font);
-
-					int TextMargin = Resolution / 2;
-					QRect TextRect = QRect(MarginRect.left() + TextMargin, MarginRect.top() + TextMargin, MarginRect.width() - TextMargin * 2, MarginRect.height() - TextMargin * 2);
-
-					Painter.drawText(TextRect, Qt::AlignTop | Qt::AlignLeft, QString::number(Step));
-				}
-/*
-//				if (print border)
-				{
-					QPen BlackPen(Qt::black, 2);
-					Painter.setPen(BlackPen);
-
-					Painter.drawLine(MarginRect.left(), MarginRect.top(), MarginRect.right(), MarginRect.top());
-					Painter.drawLine(MarginRect.left(), MarginRect.bottom(), MarginRect.right(), MarginRect.bottom());
-					Painter.drawLine(MarginRect.left(), MarginRect.top(), MarginRect.left(), MarginRect.bottom());
-					Painter.drawLine(MarginRect.right(), MarginRect.top(), MarginRect.right(), MarginRect.bottom());
-				}
-*/
-				// TODO: print header and footer
-			}
-
-			if (Page == ToPage)
-				break;
-
-			if (Ascending)
-				Page++;
-			else
-				Page--;
-		}
-	}
+	if (!Result)
+		QMessageBox::warning(this, tr("Print"), Result.error());
+#else
+	Q_UNUSED(Printer);
+	Q_UNUSED(MaxDpi);
 #endif
 }
 
 void lcMainWindow::ShowUpdatesDialog()
 {
 	lcUpdateDialog Dialog(this, false);
+	lcMcpSetIndependentDialog(&Dialog);
 	Dialog.exec();
 }
 
 void lcMainWindow::ShowAboutDialog()
 {
 	lcAboutDialog Dialog(this);
+	lcMcpSetIndependentDialog(&Dialog);
 	Dialog.exec();
 }
 
@@ -1596,43 +1712,135 @@ void lcMainWindow::ShowHTMLDialog()
 	CheckResult(lcGetActiveProject()->ExportHTML(Options), tr("Export HTML"));
 }
 
+void lcMainWindow::ShowExportBrickLinkDialog()
+{
+	const auto GetReport = []() { return lcCheckBrickLink(lcGetActiveProject()->GetMainModel()); };
+	const lcBrickLinkReport Report = GetReport();
+
+	if (Report.HasWarnings())
+	{
+		lcBrickLinkDialog Dialog(this, Report, GetReport);
+		lcMcpSetIndependentDialog(&Dialog);
+		const int Result = Dialog.exec();
+
+		if (Result == lcBrickLinkDialog::SelectPieces)
+		{
+			// MCP clients can open another project while the dialog is open.
+			Project* const Project = lcGetActiveProject();
+			lcModel* const Model = Project->GetMainModel();
+			std::vector<lcPiece*> Pieces;
+
+			for (const lcObjectId Id : Dialog.GetSelectedPieces())
+				if (lcPiece* const Piece = Model->GetPieceList().Find(static_cast<uint32_t>(Id)))
+					Pieces.push_back(Piece);
+
+			// The list is always the one of the main model.
+			Project->SetActiveModel(Model, true);
+
+			if (lcView* const View = GetActiveView())
+				View->ShowPieces(Pieces);
+		}
+
+		if (Result != QDialog::Accepted)
+			return;
+	}
+
+	CheckResult(lcGetActiveProject()->ExportBrickLink(QString()), tr("Export BrickLink"));
+}
+
 void lcMainWindow::ShowExportPOVRayDialog()
 {
-	lcResult<void> ExportResult = lcGetActiveProject()->ExportPOVRay(QString(), nullptr);
+	lcResult<void> ExportResult = lcGetActiveProject()->ExportPOVRay(QString(), nullptr, [this](const QStringList& ImageFiles) -> lcResult<void>
+	{
+		constexpr int MaxNames = 20;
+		QStringList Existing;
+
+		lcShowExportLeftovers(this, tr("POV-Ray Export"), lcExportFolder::RestoreFiles(QFileInfo(ImageFiles.front()).dir()));
+
+		for (const QString& ImageFile : ImageFiles)
+			if (QFileInfo::exists(ImageFile))
+				Existing.append(QFileInfo(ImageFile).fileName());
+
+		if (Existing.isEmpty())
+			return lcResult<void>();
+
+		QString Names = QStringList(Existing.mid(0, MaxNames)).join(QLatin1Char('\n'));
+
+		if (Existing.size() > MaxNames)
+			Names += QLatin1Char('\n') + tr("and %1 more").arg(Existing.size() - MaxNames);
+
+		const QString Text = tr("The pictures of the parts are saved next to the scene. These files already exist:\n\n%1\n\nDo you want to replace them?").arg(Names);
+
+		if (QMessageBox::question(this, tr("POV-Ray Export"), Text) != QMessageBox::Yes)
+			return lcUnexpected(QString());
+
+		return lcResult<void>();
+	});
 
 	if (!ExportResult && !ExportResult.error().isEmpty())
 		QMessageBox::warning(this, tr("POV-Ray Export" ), ExportResult.error());
+
+	const QStringList MissingPictures = ExportResult ? lcGetActiveProject()->GetMissingPictures(true) : QStringList();
+
+	if (!MissingPictures.isEmpty())
+		QMessageBox::warning(this, tr("POV-Ray Export"), tr("These pictures were not found or can't be read, the parts are in the file without them: %1").arg(Project::GetNameList(MissingPictures)));
 }
 
 void lcMainWindow::ShowRenderDialog(lcRenderDialogMode RenderDialogMode)
 {
 #if !LC_DISABLE_RENDER_DIALOG
 	lcRenderDialog Dialog(this, RenderDialogMode);
+	lcMcpSetIndependentDialog(&Dialog);
 	Dialog.exec();
 #endif // !LC_DISABLE_RENDER_DIALOG
 }
 
+lcInstructionsDialog* lcMainWindow::GetInstructionsWindow() const
+{
+	return mInstructionsWindow;
+}
+
+void lcMainWindow::FinishInstructionsChanges()
+{
+	if (mInstructionsWindow)
+		mInstructionsWindow->FinishChanges();
+}
+
 void lcMainWindow::ShowInstructionsDialog()
 {
-	lcGetActiveProject()->GetMainModel()->WaitForAssets();
+	if (!mInstructionsWindow)
+	{
+		mInstructionsWindow = new lcInstructionsDialog(this, lcGetActiveProject());
+		mInstructionsWindow->setAttribute(Qt::WA_DeleteOnClose);
+	}
 
-	lcInstructionsDialog* Dialog = new lcInstructionsDialog(this, lcGetActiveProject());
-	Dialog->setWindowModality(Qt::ApplicationModal);
-	Dialog->setAttribute(Qt::WA_DeleteOnClose);
-	Dialog->show();
+	if (mInstructionsWindow->isMinimized())
+		mInstructionsWindow->showNormal();
+	else
+		mInstructionsWindow->show();
+
+	mInstructionsWindow->raise();
+	mInstructionsWindow->activateWindow();
 }
 
 void lcMainWindow::ShowPrintDialog()
 {
-	lcGetActiveProject()->GetMainModel()->WaitForAssets();
-
 #ifndef QT_NO_PRINTER
-	int PageCount = static_cast<int>(lcGetActiveProject()->GetInstructions()->mPages.size());
+	const lcInstructions Instructions(lcGetActiveProject());
+	const int PageCount = static_cast<int>(Instructions.GetPages().size());
+
+	if (!PageCount)
+	{
+		QMessageBox::information(this, tr("Print"), tr("The model has no pieces, so there are no pages."));
+		return;
+	}
 
 	QPrinter Printer(QPrinter::HighResolution);
-	Printer.setFromTo(1, PageCount + 1);
+	lcInstructionsRenderer(Instructions).SetupPrinter(Printer);
 
 	QPrintDialog PrintDialog(&Printer, this);
+	PrintDialog.setOption(QAbstractPrintDialog::PrintPageRange);
+	PrintDialog.setMinMax(1, PageCount);
 
 	if (PrintDialog.exec() == QDialog::Accepted)
 		Print(&Printer);
@@ -1686,6 +1894,13 @@ void lcMainWindow::ShowSelectDialog()
 	ActiveModel->SetSelectionAndFocusAction(Dialog.mObjects, nullptr, 0, lcSelectionMode::Single);
 }
 
+void lcMainWindow::ShowMessage(const QString& Message)
+{
+	constexpr int MessageTime = 15000;
+
+	statusBar()->showMessage(Message, MessageTime);
+}
+
 void lcMainWindow::SetShadingMode(lcShadingMode ShadingMode)
 {
 	lcGetPreferences().mShadingMode = ShadingMode;
@@ -1732,6 +1947,132 @@ void lcMainWindow::ToggleFadePreviousSteps()
 {
 	lcGetPreferences().mFadeSteps = !lcGetPreferences().mFadeSteps;
 	lcSetProfileInt(LC_PROFILE_FADE_STEPS, lcGetPreferences().mFadeSteps);
+
+	lcView::UpdateAllViews();
+}
+
+void lcMainWindow::ToggleHighlightProblems()
+{
+	lcGetPreferences().mHighlightProblems = !lcGetPreferences().mHighlightProblems;
+	lcSetProfileInt(LC_PROFILE_HIGHLIGHT_PROBLEMS, lcGetPreferences().mHighlightProblems);
+
+	mActions[LC_VIEW_HIGHLIGHT_PROBLEMS]->setChecked(lcGetPreferences().mHighlightProblems);
+	mProblemChecker->SetEnabled(lcGetPreferences().mHighlightProblems);
+}
+
+void lcMainWindow::CheckProblems()
+{
+	if (mProblemChecker)
+		mProblemChecker->ModelChanged();
+}
+
+const lcProblemSet* lcMainWindow::GetProblems(const lcModel* Model) const
+{
+	const lcProblemSet* const Problems = mProblemChecker ? mProblemChecker->GetProblems() : nullptr;
+
+	return Problems && Problems->Model == Model ? Problems : nullptr;
+}
+
+QString lcMainWindow::GetProblemsDescription() const
+{
+	constexpr size_t MaxNames = 5;
+	const lcProblemSet* const Problems = mProblemChecker->GetProblems();
+
+	if (mProblemChecker->GetState() == lcProblemChecker::lcState::TooLarge)
+		return tr("The model has too many parts to check it after each change.");
+
+	if (!Problems)
+		return QString();
+
+	QStringList Lines;
+
+	if (!Problems->IsComplete)
+		Lines.append(tr("The check needed too much time, so there can be more overlaps and what holds the parts is not known."));
+
+	if (Problems->HasMoreOverlaps)
+		Lines.append(tr("Some parts overlap so many others that not all of them were counted."));
+
+	if (Problems->UncheckedCount)
+	{
+		QStringList Names;
+
+		for (const QString& Name : Problems->PartsWithoutData)
+		{
+			if (Names.size() == MaxNames)
+			{
+				Names.append(QLatin1String("..."));
+				break;
+			}
+
+			Names.append(Name);
+		}
+
+		Lines.append(tr("Parts that may be loose or not: %1. There is no connection data for %2.").arg(lcFormatIntegerLocalized(Problems->UncheckedCount, locale()), Names.join(QLatin1String(", "))));
+	}
+
+	if (!lcGetPiecesLibrary()->HasConnectionLibrary())
+		Lines.append(tr("The connection library (shadow.bin) isn't installed, so it isn't known what most parts connect to."));
+
+	if (Lines.isEmpty())
+		Lines.append(tr("All parts were checked."));
+
+	return Lines.join(QLatin1Char('\n'));
+}
+
+QString lcMainWindow::GetProblemsSummary() const
+{
+	const lcProblemChecker::lcState State = mProblemChecker->GetState();
+	const lcProblemSet* const Problems = mProblemChecker->GetProblems();
+
+	if (State == lcProblemChecker::lcState::Disabled)
+		return tr("The model isn't checked");
+
+	if (State == lcProblemChecker::lcState::TooLarge)
+		return tr("Problems: model too large");
+
+	if (!Problems)
+		return tr("Problems: ...");
+
+	QString Text;
+
+	if (Problems->OverlapCount || Problems->LooseCount)
+		Text = tr("Overlaps: %1, loose: %2").arg(lcFormatIntegerLocalized(Problems->OverlapCount, locale()), lcFormatIntegerLocalized(Problems->LooseCount, locale()));
+	else if (Problems->IsComplete)
+		Text = tr("No problems found");
+	else
+		Text = tr("Problems: not everything was checked");
+
+	if (Problems->UncheckedCount)
+		Text = tr("%1, hold not checked: %2").arg(Text, lcFormatIntegerLocalized(Problems->UncheckedCount, locale()));
+
+	if (State != lcProblemChecker::lcState::Finished)
+		Text += QLatin1String(" ...");
+
+	return Text;
+}
+
+void lcMainWindow::ViewDrawn(const lcView* View)
+{
+	// Widgets can't be changed while another one is drawn.
+	if (View == GetActiveView() && View->GetLeftOutPieceCount() != mLeftOutPieceCount)
+		QTimer::singleShot(0, this, &lcMainWindow::UpdateLeftOutPieces);
+}
+
+void lcMainWindow::UpdateLeftOutPieces()
+{
+	const lcView* View = GetActiveView();
+
+	mLeftOutPieceCount = View ? View->GetLeftOutPieceCount() : 0;
+
+	mStatusLeftOutLabel->setText(tr("Simplified picture: %1 pieces are not shown").arg(QLocale().toString(mLeftOutPieceCount)));
+	mStatusLeftOutLabel->setVisible(mLeftOutPieceCount != 0);
+}
+
+void lcMainWindow::UpdateProblems()
+{
+	mStatusProblemsButton->setText(GetProblemsSummary());
+	mStatusProblemsButton->setToolTip(GetProblemsDescription());
+	mStatusProblemsButton->setVisible(mProblemChecker->GetState() != lcProblemChecker::lcState::Disabled);
 
 	lcView::UpdateAllViews();
 }
@@ -2002,6 +2343,30 @@ void lcMainWindow::SetCurrentModelTab(lcModel* Model, bool AdjustFarPlane)
 	NewView->ZoomExtents(lcGeometryBoundsMode::IncludeFallback, AdjustFarPlane);
 }
 
+void lcMainWindow::ShowToolModel(const std::function<void()>& ShowModel)
+{
+	const int TabCount = mModelTabWidget->count();
+
+	ShowModel();
+
+	if (mModelTabWidget->count() <= TabCount)
+		return;
+
+	// Tabs that were closed, or that the user split into several views, are not counted.
+	mToolTabs.erase(std::remove_if(mToolTabs.begin(), mToolTabs.end(), [](const QPointer<lcModelTabWidget>& Tab)
+	{
+		return !Tab || Tab->GetAnyViewWidget() != Tab->layout()->itemAt(0)->widget();
+	}), mToolTabs.end());
+
+	mToolTabs.emplace_back(static_cast<lcModelTabWidget*>(mModelTabWidget->currentWidget()));
+
+	while (mToolTabs.size() > LC_MAX_TOOL_TABS)
+	{
+		delete mToolTabs.front();
+		mToolTabs.erase(mToolTabs.begin());
+	}
+}
+
 void lcMainWindow::AddView(lcView* View)
 {
 	lcModelTabWidget* TabWidget = GetTabWidgetForModel(View->GetModel());
@@ -2037,6 +2402,7 @@ void lcMainWindow::SetActiveView(lcView* ActiveView)
 		CurrentActiveView->SetTopSubmodelActive();
 
 	TabWidget->SetActiveView(ActiveView);
+	UpdateLeftOutPieces();
 }
 
 void lcMainWindow::SetTool(lcTool Tool)
@@ -2096,10 +2462,23 @@ void lcMainWindow::SetAngleSnapIndex(int Index)
 	UpdateSnap();
 }
 
+// The user chose another way to use the pivot point than the one of Pivot Point to Connection.
+static void lcClearConnectionPivots()
+{
+	const Project* const CurrentProject = lcGetActiveProject();
+
+	if (!CurrentProject)
+		return;
+
+	for (const std::unique_ptr<lcModel>& Model : CurrentProject->GetModels())
+		Model->ClearConnectionPivot();
+}
+
 void lcMainWindow::SetRelativeTransform(bool RelativeTransform)
 {
 	mRelativeTransform = RelativeTransform;
 
+	lcClearConnectionPivots();
 	UpdateLockSnap();
 	lcView::UpdateAllViews();
 }
@@ -2108,6 +2487,7 @@ void lcMainWindow::SetSeparateTransform(bool SelectionTransform)
 {
 	mLocalTransform = SelectionTransform;
 
+	lcClearConnectionPivots();
 	UpdateLockSnap();
 }
 
@@ -2306,13 +2686,28 @@ void lcMainWindow::TogglePrintPreview()
 #ifndef QT_NO_PRINTER
 	// todo: print preview inside main window
 
-	int PageCount = static_cast<int>(lcGetActiveProject()->GetInstructions()->mPages.size());
+	const lcInstructions Instructions(lcGetActiveProject());
 
-	QPrinter Printer(QPrinter::ScreenResolution);
-	Printer.setFromTo(1, PageCount + 1);
+	if (Instructions.GetPages().empty())
+	{
+		QMessageBox::information(this, tr("Print Preview"), tr("The model has no pieces, so there are no pages."));
+		return;
+	}
+
+	QPrinter Printer(QPrinter::HighResolution);
+	lcInstructionsRenderer(Instructions).SetupPrinter(Printer);
+
+	// The preview keeps the pictures of all pages in memory.
+	constexpr double MaxPreviewSize = 512.0 * 1024.0 * 1024.0;
+	const QSizeF PageSize = Instructions.GetPageSize() / 72.0;
+	const double DotSize = PageSize.width() * PageSize.height() * Instructions.GetPages().size() * 4.0;
+	const int MaxDpi = qBound(50, qFloor(std::sqrt(MaxPreviewSize / DotSize)), 150);
 
 	QPrintPreviewDialog Preview(&Printer, this);
-	connect(&Preview, &QPrintPreviewDialog::paintRequested, this, &lcMainWindow::Print);
+	connect(&Preview, &QPrintPreviewDialog::paintRequested, this, [this, MaxDpi](QPrinter* PreviewPrinter)
+	{
+		PrintInstructions(PreviewPrinter, MaxDpi, true);
+	});
 	Preview.exec();
 #endif
 }
@@ -2384,9 +2779,14 @@ void lcMainWindow::UpdateSelectedObjects(bool SelectionChanged)
 		mActions[LC_PIECE_DELETE]->setEnabled(Flags & LC_SEL_SELECTED);
 		mActions[LC_PIECE_DUPLICATE]->setEnabled(Flags & LC_SEL_SELECTED);
 		mActions[LC_PIECE_PAINT_SELECTED]->setEnabled(Flags & LC_SEL_PIECE);
+		mActions[LC_PIECE_PIVOT_TO_CONNECTION]->setEnabled(Flags & LC_SEL_PIECE);
 		mActions[LC_PIECE_RESET_PIVOT_POINT]->setEnabled(Flags & LC_SEL_SELECTED);
 		mActions[LC_PIECE_REMOVE_KEY_FRAMES]->setEnabled(Flags & LC_SEL_SELECTED);
 		mActions[LC_PIECE_ARRAY]->setEnabled(Flags & LC_SEL_PIECE);
+		mActions[LC_PIECE_MIRROR]->setEnabled(Flags & LC_SEL_PIECE);
+		mActions[LC_PIECE_DECORATE]->setEnabled(Flags & LC_SEL_PIECE);
+		mActions[LC_PIECE_FIND_SETS]->setEnabled(Flags & LC_SEL_PIECE);
+		mActions[LC_PIECE_SUGGEST_STEPS]->setEnabled((Flags & LC_SEL_NO_PIECES) == 0);
 		mActions[LC_PIECE_CONTROL_POINT_INSERT]->setEnabled(Flags & LC_SEL_CAN_ADD_CONTROL_POINT);
 		mActions[LC_PIECE_CONTROL_POINT_REMOVE]->setEnabled(Flags & LC_SEL_CAN_REMOVE_CONTROL_POINT);
 		mActions[LC_PIECE_TRAIN_TRACK_FOCUS_NEXT]->setEnabled(Flags & LC_SEL_TRAIN_TRACK_VISIBLE);
@@ -2779,7 +3179,7 @@ bool lcMainWindow::OpenProject(const QString& FileName)
 		return false;
 
 	if (!RequestedPath.isEmpty())
-		return CheckResult(gApplication->LoadAndSetProject(RequestedPath), tr("Load Model"));
+		return OpenProjectFile(RequestedPath);
 
 	const std::shared_ptr<Project> Target = gApplication->GetProject();
 	const quint64 Revision = Target->GetFileRevision();
@@ -2788,13 +3188,22 @@ bool lcMainWindow::OpenProject(const QString& FileName)
 	if (InitialPath.isEmpty())
 		InitialPath = lcGetProfileString(LC_PROFILE_PROJECTS_PATH);
 
-	const QString Path = QFileDialog::getOpenFileName(this, tr("Open Model"), InitialPath, tr("Supported Files (*.ldr *.dat *.mpd);;All Files (*.*)"));
+	const QString Path = QFileDialog::getOpenFileName(this, tr("Open Model"), InitialPath, tr("Supported Files (*.ldr *.dat *.mpd *.io);;All Files (*.*)"));
 
 	if (Path.isEmpty() || !Target->IsActiveRevision(Revision))
 		return false;
 
 	lcSetProfileString(LC_PROFILE_PROJECTS_PATH, QFileInfo(Path).absolutePath());
-	return CheckResult(gApplication->LoadAndSetProject(Path), tr("Load Model"));
+	return OpenProjectFile(Path);
+}
+
+bool lcMainWindow::OpenProjectFile(const QString& FileName)
+{
+	if (!CheckResult(gApplication->LoadAndSetProject(FileName), tr("Load Model")))
+		return false;
+
+	ShowStudioImportReport();
+	return true;
 }
 
 void lcMainWindow::OpenRecentProject(int RecentFileIndex)
@@ -2805,7 +3214,7 @@ void lcMainWindow::OpenRecentProject(int RecentFileIndex)
 	if (!SaveProjectIfModified())
 		return;
 
-	if (!CheckResult(gApplication->LoadAndSetProject(Path), tr("Load Model")) && mRecentFiles[RecentFileIndex] == FileName)
+	if (!OpenProjectFile(Path) && mRecentFiles[RecentFileIndex] == FileName)
 		RemoveRecentFile(RecentFileIndex);
 }
 
@@ -2891,6 +3300,54 @@ void lcMainWindow::ImportLDD()
 	}
 }
 
+void lcMainWindow::ImportStudio()
+{
+	if (!SaveProjectIfModified())
+		return;
+
+	const std::shared_ptr<Project> Target = gApplication->GetProject();
+	const quint64 Revision = Target->GetFileRevision();
+	const QString LoadFileName = QFileDialog::getOpenFileName(this, tr("Import"), lcGetProfileString(LC_PROFILE_PROJECTS_PATH), tr("BrickLink Studio Files (*.io);;All Files (*.*)"));
+
+	if (!LoadFileName.isEmpty() && Target->IsActiveRevision(Revision))
+		OpenProjectFile(LoadFileName);
+}
+
+void lcMainWindow::ShowStudioImportReport()
+{
+	const lcStudioImportReport* const Report = lcGetActiveProject()->GetStudioImportReport();
+	const QStringList Warnings = Report ? Report->GetWarnings() : QStringList();
+
+	if (Warnings.isEmpty())
+		return;
+
+	QMessageBox MessageBox(this);
+
+	MessageBox.setWindowTitle(tr("Import BrickLink Studio"));
+	MessageBox.setIcon(QMessageBox::Information);
+	MessageBox.setText(tr("The project isn't exactly the same as the file."));
+	MessageBox.setStandardButtons(QMessageBox::Ok);
+
+	// A long list would be larger than the screen.
+	QStringList Lines;
+	bool Shortened = false;
+
+	for (const QString& Warning : Warnings)
+	{
+		constexpr int MaxLength = 200;
+
+		Shortened |= Warning.size() > MaxLength;
+		Lines.append(Warning.size() > MaxLength ? Warning.left(MaxLength) + QLatin1String("...") : Warning);
+	}
+
+	MessageBox.setInformativeText(Lines.join(QLatin1String("\n\n")));
+
+	if (Shortened)
+		MessageBox.setDetailedText(Warnings.join(QLatin1String("\n\n")));
+
+	MessageBox.exec();
+}
+
 void lcMainWindow::ImportInventory()
 {
 	if (!SaveProjectIfModified())
@@ -2929,6 +3386,7 @@ QString lcMainWindow::GetProjectSaveFileName(const Project& Target)
 
 void lcMainWindow::ProjectSaved()
 {
+	CloseFileChangedQuestion();
 	AddRecentFile(lcGetActiveProject()->GetFileName());
 	mPartSelectionWidget->UpdateProjectCategories();
 	UpdateTitle();
@@ -3049,6 +3507,10 @@ void lcMainWindow::HandleCommand(lcCommandId CommandId)
 		ImportLDD();
 		break;
 
+	case LC_FILE_IMPORT_STUDIO:
+		ImportStudio();
+		break;
+
 	case LC_FILE_IMPORT_INVENTORY:
 		ImportInventory();
 		break;
@@ -3066,7 +3528,7 @@ void lcMainWindow::HandleCommand(lcCommandId CommandId)
 		break;
 
 	case LC_FILE_EXPORT_BRICKLINK:
-		CheckResult(lcGetActiveProject()->ExportBrickLink(), tr("Export BrickLink"));
+		ShowExportBrickLinkDialog();
 		break;
 
 	case LC_FILE_EXPORT_CSV:
@@ -3270,6 +3732,10 @@ void lcMainWindow::HandleCommand(lcCommandId CommandId)
 		ToggleDockWidget(mTimelineToolBar);
 		break;
 
+	case LC_VIEW_TOOLBAR_PROBLEMS:
+		ToggleDockWidget(mProblemsToolBar);
+		break;
+
 	case LC_VIEW_TOOLBAR_PREVIEW:
 		ToggleDockWidget(mPreviewToolBar);
 		break;
@@ -3326,6 +3792,10 @@ void lcMainWindow::HandleCommand(lcCommandId CommandId)
 		ToggleFadePreviousSteps();
 		break;
 
+	case LC_VIEW_HIGHLIGHT_PROBLEMS:
+		ToggleHighlightProblems();
+		break;
+
 	case LC_PIECE_INSERT:
 		if (ActiveModel)
 			ActiveModel->AddPieceAction(nullptr, LC_PIECE_SECTION_INVALID);
@@ -3344,6 +3814,11 @@ void lcMainWindow::HandleCommand(lcCommandId CommandId)
 	case LC_PIECE_PAINT_SELECTED:
 		if (ActiveModel)
 			ActiveModel->PaintSelectedPieces();
+		break;
+
+	case LC_PIECE_PIVOT_TO_CONNECTION:
+		if (ActiveModel)
+			ActiveModel->ShowSelectedPiecesPivotToConnection();
 		break;
 
 	case LC_PIECE_RESET_PIVOT_POINT:
@@ -3449,6 +3924,26 @@ void lcMainWindow::HandleCommand(lcCommandId CommandId)
 	case LC_PIECE_ARRAY:
 		if (ActiveModel)
 			ActiveModel->ShowArrayDialog();
+		break;
+
+	case LC_PIECE_DECORATE:
+		if (ActiveModel)
+			ActiveModel->ShowDecorateDialog();
+		break;
+
+	case LC_PIECE_MIRROR:
+		if (ActiveModel)
+			ActiveModel->ShowMirrorDialog();
+		break;
+
+	case LC_PIECE_SUGGEST_STEPS:
+		if (ActiveModel)
+			ActiveModel->ShowSuggestStepsDialog();
+		break;
+
+	case LC_PIECE_FIND_SETS:
+		if (ActiveModel)
+			ActiveModel->ShowPartSetsDialog();
 		break;
 
 	case LC_PIECE_VIEW_SELECTED_MODEL:

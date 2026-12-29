@@ -221,6 +221,7 @@ public:
 
 	bool LoadMesh(lcFile& File, lcMeshDataType MeshDataType);
 	static std::vector<std::string> GetTextureReferences(const QByteArray& FileData);
+	static std::vector<std::string> GetTextureReferences(const QByteArray& FileData, std::vector<std::string>& LongNames); // Textures with these names can't be used.
 
 	static bool IsTextureBranchActive(const std::vector<lcMeshLoaderTextureMap>& TextureStack, const std::set<std::string>& UnavailableTextures);
 	static bool ApplyTextureMapCommand(const char* Text, const lcMatrix44& Transform, std::vector<lcMeshLoaderTextureMap>& TextureStack,
@@ -252,6 +253,7 @@ public:
 
 protected:
 	static bool ParseTextureName(const char* Text, char* Name, size_t NameSize, const char** EndOfName);
+	static void SkipLongLine(lcFile& File, const char* Buffer, size_t BufferSize);
 	bool ReadMeshData(lcFile& File, const lcMatrix44& CurrentTransform, quint32 CurrentColorCode, bool InvertWinding, lcMeshDataType MeshDataType);
 
 	std::set<std::string> mUnavailableTextures;

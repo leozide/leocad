@@ -71,6 +71,13 @@ QString	lcDoubleSpinBox::textFromValue(double Value) const
 
 void lcDoubleSpinBox::ValueChanged()
 {
+	// Return ends an edit but keeps the focus.
+	if (mFocused && !mEditing)
+	{
+		mEditing = true;
+		emit EditingStarted();
+	}
+
 	mModified = true;
 }
 
@@ -246,6 +253,7 @@ void lcDoubleSpinBox::focusInEvent(QFocusEvent* FocusEvent)
 {
 	mModified = false;
 	mEditing = true;
+	mFocused = true;
 
 	QDoubleSpinBox::focusInEvent(FocusEvent);
 
@@ -254,6 +262,7 @@ void lcDoubleSpinBox::focusInEvent(QFocusEvent* FocusEvent)
 
 void lcDoubleSpinBox::focusOutEvent(QFocusEvent* FocusEvent)
 {
+	mFocused = false;
 	FinishEditing();
 
 	QDoubleSpinBox::focusOutEvent(FocusEvent);

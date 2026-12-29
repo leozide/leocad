@@ -207,7 +207,7 @@ void lcCamera::SaveLDraw(QTextStream& Stream) const
 	Stream << QLatin1String("0 !LEOCAD CAMERA ");
 
 	if (IsHidden())
-		Stream << QLatin1String("HIDDEN");
+		Stream << QLatin1String("HIDDEN ");
 
 	if (mProjection == lcCameraProjection::Orthographic)
 		Stream << QLatin1String("ORTHOGRAPHIC ");
@@ -221,6 +221,13 @@ bool lcCamera::ParseLDrawLine(QTextStream& Stream)
 	{
 		QString Token;
 		Stream >> Token;
+
+		// Older versions didn't write the space after this word.
+		if (Token == QLatin1String("HIDDENNAME") || Token == QLatin1String("HIDDENORTHOGRAPHIC"))
+		{
+			SetHidden(true);
+			Token.remove(0, 6);
+		}
 
 		if (Token == QLatin1String("HIDDEN"))
 			SetHidden(true);

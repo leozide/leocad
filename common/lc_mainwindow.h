@@ -12,6 +12,10 @@ class lcPythonDockWidget;
 #endif
 class lcPartSelectionWidget;
 class lcPreviewDockWidget;
+class lcInstructionsDialog;
+class lcProblemChecker;
+class lcProblemsWidget;
+struct lcProblemSet;
 class PiecePreview;
 class lcQPartsTree;
 class lcColorList;
@@ -20,6 +24,9 @@ class lcTimelineWidget;
 class lcElidedLabel;
 class lcSpinnerWidget;
 enum class lcRenderDialogMode;
+
+// Each tab needs about 15 MB for its view, or more in a large window.
+constexpr int LC_MAX_TOOL_TABS = 10;
 
 class lcModelTabWidget : public QWidget
 {
@@ -78,6 +85,8 @@ public:
 
 	void CreateWidgets();
 	void ScheduleAssetUpdate();
+	// Waits for a pause between changes to update everything that depends on the size of the project.
+	void DeferAssetUpdate();
 
 	lcTool GetTool() const
 	{
@@ -150,6 +159,11 @@ public:
 	}
 
 	lcModel* GetActiveModel() const;
+
+	bool HasTabForModel(const lcModel* Model) const
+	{
+		return GetTabWidgetForModel(Model) != nullptr;
+	}
 	lcModelTabWidget* GetTabForView(lcView* View) const;
 
 	lcModel* GetCurrentTabModel() const
@@ -162,6 +176,12 @@ public:
 	{
 		return mPartSelectionWidget;
 	}
+
+	// Returns the window of the building instructions, or nullptr if it isn't open.
+	lcInstructionsDialog* GetInstructionsWindow() const;
+
+	// Makes the changes that this window still waits with.
+	void FinishInstructionsChanges();
 
 	lcPreviewDockWidget* GetPreviewWidget() const
 	{
@@ -199,6 +219,9 @@ public:
 	void RemoveModelTab(const lcModel* Model);
 	void CloseCurrentModelTab();
 	void SetCurrentModelTab(lcModel* Model, bool AdjustFarPlane);
+
+	// Runs a function of an MCP tool that shows a model, and closes the oldest of the tabs that were opened this way if there are too many.
+	void ShowToolModel(const std::function<void()>& ShowModel);
 	void AddView(lcView* View);
 	void RemoveView(lcView* View);
 
@@ -210,6 +233,7 @@ public:
 	void SetMoveXYSnapIndex(int Index);
 	void SetMoveZSnapIndex(int Index);
 	void SetAngleSnapIndex(int Index);
+	void ShowMessage(const QString& Message);
 	void SetRelativeTransform(bool RelativeTransform);
 	void SetSeparateTransform(bool SelectionTransform);
 	void SetShadingMode(lcShadingMode ShadingMode);
@@ -218,6 +242,18 @@ public:
 	void ToggleAxisIcon();
 	void ToggleGrid();
 	void ToggleFadePreviousSteps();
+	void ToggleHighlightProblems();
+
+	// Must be called when the model could be different.
+	void CheckProblems();
+
+	// Returns the problems to show in the views of a model, or null.
+	const lcProblemSet* GetProblems(const lcModel* Model) const;
+
+	// The numbers of problems, and what isn't known about the model.
+	QString GetProblemsSummary() const;
+	QString GetProblemsDescription() const;
+
 
 #ifdef LC_ENABLE_PYTHON
 	void RunPythonScript(const QString& Path, const QStringList& Arguments);
@@ -227,6 +263,8 @@ public:
 	void OpenRecentProject(int RecentFileIndex);
 	void ShowMergeDialog();
 	void ImportLDD();
+	void ImportStudio();
+	void ShowStudioImportReport();
 	void ImportInventory();
 	bool SaveProject(const QString& FileName);
 	bool SaveProjectIfModified();
@@ -262,6 +300,10 @@ public:
 	void UpdateInUseCategory();
 	void UpdateCategories();
 	void UpdateTitle();
+	void UpdateMcpStatus();
+
+	// Shows what an MCP client is doing with a button that calls a function to stop it, or nothing if the text is empty.
+	void SetMcpTool(const QString& Text, const std::function<void()>& Cancel);
 	void UpdateModified(bool Modified);
 	void UpdateShortcuts();
 
@@ -272,12 +314,24 @@ public:
 	int mColorIndex;
 	QAction* mActions[LC_NUM_COMMANDS] = {};
 
-	bool ProjectFileChanged(const std::shared_ptr<Project>& Target);
 
 public slots:
+	// Asks the user without blocking.
+	void ProjectFileChanged(const std::shared_ptr<Project>& Target);
+	bool ResolveFileChange(const std::shared_ptr<Project>& Target, QMessageBox::StandardButton Answer);
+
+	// Must be called when the question about the changed file doesn't make sense anymore.
+	void CloseFileChangedQuestion();
+
+	// For questions that LeoCAD asks by itself. They don't block the window or MCP clients, and wait until the user is done with a dialog or a menu.
+	// The function is called from the event loop after the box was closed and deleted, so it can open a dialog. What it needs can be gone at that time.
+	QMessageBox* ShowQuestion(const QString& Title, const QString& Text, QMessageBox::StandardButtons Buttons, QMessageBox::StandardButton DefaultButton, const std::function<void(QMessageBox::StandardButton)>& Answered);
 	void PreviewPiece(lcPieceData* PieceData, int ColorCode, bool ShowPreview);
 	void TogglePreviewWidget(bool Visible);
 	void SetInsertPieceData(lcPieceData* PieceData);
+
+	// Tells the user if something is missing in the picture.
+	void ViewDrawn(const lcView* View);
 
 protected slots:
 	void FileMenuAboutToShow();
@@ -285,6 +339,8 @@ protected slots:
 	void ProjectionMenuAboutToShow();
 	void ViewFocusReceived();
 	void UpdateDockWidgetActions();
+	void UpdateProblems();
+	void UpdateLeftOutPieces();
 	void UpdateGamepads();
 	void ModelTabContextMenuRequested(const QPoint& Point);
 	void ModelTabCloseOtherTabs();
@@ -299,6 +355,7 @@ protected slots:
 	void EnableWindowFlags(bool);
 
 protected:
+	void PrintInstructions(QPrinter* Printer, int MaxDpi, bool Preview);
 	void closeEvent(QCloseEvent *event) override;
 	void dragEnterEvent(QDragEnterEvent* Event) override;
 	void dropEvent(QDropEvent* Event) override;
@@ -309,6 +366,7 @@ protected:
 	void CreateToolBars();
 	void CreateStatusBar();
 	void UpdateAssets();
+	void UpdateDeferredAssets();
 	lcView* CreateView(lcModel* Model);
 	void SetActiveView(lcView* ActiveView);
 	void ToggleDockWidget(QWidget* DockWidget);
@@ -316,6 +374,7 @@ protected:
 	void ShowUpdatesDialog();
 	void ShowAboutDialog();
 	void ShowHTMLDialog();
+	void ShowExportBrickLinkDialog();
 	void ShowExportPOVRayDialog();
 	void ShowRenderDialog(lcRenderDialogMode RenderDialogMode);
 	void ShowInstructionsDialog();
@@ -323,6 +382,7 @@ protected:
 	void ShowImageDialog();
 	void ShowSelectDialog();
 	void CreatePreviewWidget();
+	bool OpenProjectFile(const QString& FileName);
 
 	template <typename T>
 	bool CheckResult(const lcResult<T>& Result, const QString& Title);
@@ -361,6 +421,8 @@ protected:
 	QAction* mActionFileRecentSeparator = nullptr;
 
 	QTabWidget* mModelTabWidget = nullptr;
+	std::vector<QPointer<lcModelTabWidget>> mToolTabs;
+	QPointer<lcInstructionsDialog> mInstructionsWindow;
 	QToolBar* mStandardToolBar = nullptr;
 	QToolBar* mToolsToolBar = nullptr;
 	QToolBar* mTimeToolBar = nullptr;
@@ -369,6 +431,7 @@ protected:
 	QDockWidget* mColorsToolBar = nullptr;
 	QDockWidget* mPropertiesToolBar = nullptr;
 	QDockWidget* mTimelineToolBar = nullptr;
+	QDockWidget* mProblemsToolBar = nullptr;
 #ifdef LC_ENABLE_PYTHON
 	lcPythonDockWidget* mPythonToolBar = nullptr;
 #endif
@@ -384,15 +447,27 @@ protected:
 	lcPreviewDockWidget* mPreviewWidget = nullptr;
 
 	lcElidedLabel* mStatusBarLabel = nullptr;
+	QLabel* mStatusLeftOutLabel = nullptr;
+	qint64 mLeftOutPieceCount = 0;
+	QToolButton* mStatusProblemsButton = nullptr;
 	QLabel* mStatusPositionLabel = nullptr;
 	QLabel* mStatusSnapLabel = nullptr;
 	QLabel* mStatusTimeLabel = nullptr;
+	QLabel* mStatusMcpLabel = nullptr;
+	QLabel* mStatusMcpToolLabel = nullptr;
+	QToolButton* mStatusMcpCancelButton = nullptr;
+	std::function<void()> mCancelMcpTool;
 	lcSpinnerWidget* mStatusLoadSpinner = nullptr;
 	QLabel* mStatusLoadFailureLabel = nullptr;
 	const Project* mStatusProject = nullptr;
+	QPointer<QMessageBox> mFileChangedQuestion;
+	lcProblemChecker* mProblemChecker = nullptr;
 	std::unordered_set<const lcPieceData*> mStatusRequiredAssets;
 	std::unordered_set<const lcPiece*> mStatusRequiredSynths;
 	bool mAssetUpdateScheduled = false;
+	QTimer mAssetUpdateTimer; // Running while asset updates are deferred.
+	QElapsedTimer mAssetUpdateDeferredTime;
+	qint64 mAssetUpdateDuration = 0;
 
 	QMenu* mTransformMenu = nullptr;
 	QMenu* mToolsMenu = nullptr;

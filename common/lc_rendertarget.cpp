@@ -2,7 +2,7 @@
 #include "lc_rendertarget.h"
 #include "lc_context.h"
 
-bool lcRenderTarget::Initialize(int Width, int Height)
+bool lcRenderTarget::Initialize(int Width, int Height, bool Multisample)
 {
 	QOpenGLContext* Context = QOpenGLContext::currentContext();
 
@@ -20,7 +20,7 @@ bool lcRenderTarget::Initialize(int Width, int Height)
 	GLint MaxTextureSize = 0;
 	Context->functions()->glGetIntegerv(GL_MAX_TEXTURE_SIZE, &MaxTextureSize);
 	int TileLimit = qMin(static_cast<int>(MaxTextureSize), 2048);
-	const int Samples = QSurfaceFormat::defaultFormat().samples();
+	const int Samples = !Multisample ? 0 : QSurfaceFormat::defaultFormat().samples();
 
 	if (Samples > 1)
 		TileLimit /= Samples;

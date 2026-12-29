@@ -1,6 +1,6 @@
 #pragma once
 
-#include "lc_connection.h"
+#include "lc_connectionplacement.h"
 #include "lc_assettypes.h"
 #include "lc_math.h"
 
@@ -112,8 +112,6 @@ public:
 		const std::optional<lcVector4>& TrackPlane, const lcPlacementOptions& Options);
 	std::optional<lcPlacementResult> GetDragPlacement(const lcObjectRayTest& ObjectRayTest);
 
-	static bool AreConnectionsMated(const lcConnection& First, const lcMatrix44& FirstTransform, const lcConnection& Second, const lcMatrix44& SecondTransform);
-
 	bool IsConnectionPlacementCurrent(const lcModel& Model, const lcPieceData* InsertData) const;
 	void RefreshConnectionPlacement(const lcModel& Model, const lcPieceData* InsertData);
 	std::optional<lcMatrix44> GetConnectionSnapTransform(const lcModel& Model, const lcMatrix44& MovingToProposed,
@@ -127,55 +125,12 @@ private:
 		bool IsTop;
 	};
 
-	struct ConnectionPoint
-	{
-		lcStudType Type;
-		lcVector3 Position;
-		lcVector3 Direction;
-		lcVector3 Transverse;
-		// Borrowed from the piece data until the next connection publication revision.
-		const lcConnection* Connection;
-		float Reach;
-
-		ConnectionPoint(const lcConnection& SourceConnection, const lcMatrix44& Transform);
-		void Transform(const lcMatrix44& Transform);
-	};
-
-	struct ConnectionOccupancy
-	{
-		bool Exclusive = false;
-		std::vector<std::pair<float, float>> SlidingSpans;
-
-		bool Overlaps(const std::pair<float, float>& Span) const;
-	};
-
-	struct ConnectionEndpointId
-	{
-		const lcPiece* Piece;
-		const lcPieceData* PieceData;
-		size_t Index;
-		size_t Instance;
-
-		bool operator==(const ConnectionEndpointId& Other) const
-		{
-			return Piece == Other.Piece && PieceData == Other.PieceData && Index == Other.Index && Instance == Other.Instance;
-		}
-	};
-
-	struct ConnectionEndpoint
-	{
-		const lcPiece* Piece;
-		ConnectionPoint Connection;
-		std::optional<ConnectionOccupancy> Occupied;
-		const lcPieceData* PieceData = nullptr;
-		size_t Index = 0;
-		size_t Instance = 0;
-
-		ConnectionEndpointId GetId() const
-		{
-			return ConnectionEndpointId{ Piece, PieceData, Index, Instance };
-		}
-	};
+	using ConnectionPoint = lcConnectionSeating::ConnectionPoint;
+	using ConnectionOccupancy = lcConnectionSeating::ConnectionOccupancy;
+	using ConnectionEndpointId = lcConnectionSeating::ConnectionEndpointId;
+	using ConnectionEndpoint = lcConnectionSeating::ConnectionEndpoint;
+	using SnapCorrection = lcConnectionSeating::SnapCorrection;
+	using BoreEndPreference = lcConnectionSeating::BoreEndPreference;
 
 	struct EndpointCache
 	{
@@ -188,6 +143,16 @@ private:
 		const lcPieceData* InsertData = nullptr;
 		std::unordered_map<const lcPieceData*, quint64> SourceRevisions;
 		std::vector<ConnectionEndpoint> Stationary;
+	};
+
+	// The place of a new piece at a hinge or ball, which stays the same while the mouse is on it.
+	struct JointSeat
+	{
+		quint64 HistoryRevision;
+		quint64 ConnectionsRevision;
+		ConnectionEndpointId Target;
+		const lcPieceData* PieceData;
+		std::optional<lcMatrix44> Transform;
 	};
 
 	struct RetainedSnap
@@ -225,26 +190,6 @@ private:
 		bool Retained;
 	};
 
-	struct SnapCorrection
-	{
-		lcMatrix44 Transform;
-		lcVector3 ProposedAnchor;
-		lcVector3 SeatedAnchor;
-		bool SlidesOnMoving = false;
-	};
-
-	struct BoreEndPreference
-	{
-		float MatingDirection;
-		float EntryDirection;
-		float ShaftSplit;
-		float BoreCenter;
-	};
-
-	static bool AreStudDirectionsAligned(const lcVector3& FirstDirection, const lcVector3& SecondDirection);
-	static std::optional<SnapCorrection> GetSnapCorrection(const ConnectionPoint& Moving, const ConnectionPoint& Target,
-		bool AlreadySeated, std::optional<float> PickedBarPosition, const std::optional<BoreEndPreference>& PreferredBoreEnd);
-	static lcMatrix33 GetStudAxisRotation(const lcMatrix33& StartRotation, const lcVector3& TargetDirection);
 	static lcVector3 GetPickCenter(const ConnectionPoint& Point);
 	static const lcGenericConnection* GetRayPickableGeneric(const lcConnection& Connection);
 	static bool HasMatchingBounds(const lcConnection& First, const lcConnection& Second);
@@ -295,7 +240,6 @@ private:
 	bool HasConnectionPlacementContext(const lcModel& Model, const lcPieceData* InsertData) const;
 	static std::unordered_map<const lcPieceData*, quint64> GetConnectionSourceRevisions(const lcModel& Model, const lcPieceData* InsertData, bool& HasSubmodels);
 	static std::vector<ConnectionEndpoint> GetMovingConnectionEndpoints(const lcModel& Model, const lcPieceData* InsertData, const lcMatrix44& InsertTransform);
-	static void AddConnectionEndpoints(std::vector<ConnectionEndpoint>& Endpoints, const lcPiece* Piece, const lcPieceData* PieceData, const lcMatrix44& Transform);
 	static bool IsClipMateVisible(const ConnectionEndpoint& Target, const lcVector3& Seat, const lcPlacementConnectionSnapRay& Ray);
 	std::optional<RaySnapCandidate> FindBoreSnap(std::vector<ConnectionEndpoint>& MovingEndpoints,
 		const lcMatrix44& MovingToProposed, const lcPlacementConnectionSnapContext& Context, const lcPiece* GrabbedPiece);
@@ -322,14 +266,8 @@ private:
 		const lcMatrix33& SnapRotation, const lcVector3& GrabOffset, float PlacementOffset, const lcPieceData* MovingData);
 	static float GetStudMatingOffset(const lcPieceData* MovingData, lcStudType Type, const lcMatrix33& Rotation,
 		const lcVector3& SurfaceAxis, float PlacementOffset);
-	bool CanSeat(std::vector<ConnectionEndpoint>& MovingEndpoints,
-		const lcMatrix44& MovingToSnapped, size_t* ContactCount);
 	size_t CountStudContacts(std::vector<ConnectionEndpoint>& MovingEndpoints,
 		const lcMatrix44& MovingToSnapped);
-	static const ConnectionOccupancy& GetOccupancy(ConnectionEndpoint& Point,
-		const std::vector<ConnectionEndpoint>& Endpoints, bool Sorted, float Reach);
-	static std::vector<ConnectionEndpoint>::const_iterator FindEndpointByX(const std::vector<ConnectionEndpoint>& Endpoints, float X);
-	static std::pair<float, float> GetSeatedSpan(const ConnectionPoint& Host, const ConnectionPoint& Mate);
 
 	lcVector3 GetViewDirection() const;
 	lcVector2 GetCursor() const;
@@ -340,6 +278,8 @@ private:
 	std::optional<lcPlacementResult> TryConnectionPlacement(const lcMatrix44& ProposedTransform,
 		const lcPiece* SurfacePiece, bool HasSurfaceHit,
 		const std::optional<lcPlacementStudTurnContext>& Turn, const lcObjectRayTest& ObjectRayTest);
+	bool IsConnected(const lcPlacementResult& Placement) const;
+	std::optional<lcPlacementResult> GetJointPlacement(const lcObjectRayTest& ObjectRayTest);
 	std::optional<lcPlacementResult> TryStudPlacementOnFace(const StudMatingFace& MatingFace,
 		const lcMatrix33& PlacementRotation, float PlacementOffset, const lcObjectRayTest& ObjectRayTest);
 	std::optional<lcPlacementResult> GetSurfacePlacement(const lcObjectRayTest& ObjectRayTest);
@@ -347,6 +287,7 @@ private:
 
 	EndpointCache mEndpoints;
 	std::optional<RetainedSnap> mRetained;
+	std::optional<JointSeat> mJointSeat;
 	lcPlacementOptions mInsertOptions;
 	std::optional<lcPlacementDrag> mDrag;
 	lcView* mView;

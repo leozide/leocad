@@ -59,6 +59,14 @@ const lcCommand gCommands[] =
 		"",
 		""
 	},
+	// LC_FILE_IMPORT_STUDIO
+	{
+		QT_TRANSLATE_NOOP("Action", "File.Import.Studio"),
+		QT_TRANSLATE_NOOP("Menu", "&BrickLink Studio..."),
+		QT_TRANSLATE_NOOP("Status", "Import a file in BrickLink Studio IO format"),
+		QT_TRANSLATE_NOOP("WhatsThis", "<p><b>Import BrickLink Studio</b></p><p>Open the model of an .io file as a new project. Instructions and pictures on custom parts are left out. BrickLink didn't publish a description of the format, so check the result.</p>"),
+		""
+	},
 	// LC_FILE_IMPORT_INVENTORY
 	{
 		QT_TRANSLATE_NOOP("Action", "File.Import.Inventory"),
@@ -1315,6 +1323,14 @@ const lcCommand gCommands[] =
 		"",
 		""
 	},
+	// LC_VIEW_TOOLBAR_PROBLEMS
+	{
+		QT_TRANSLATE_NOOP("Action", "View.Toolbars.Problems"),
+		QT_TRANSLATE_NOOP("Menu", "Problems"),
+		QT_TRANSLATE_NOOP("Status", "Toggle the list of overlapping and loose pieces"),
+		"",
+		""
+	},
 	// LC_VIEW_TOOLBAR_PREVIEW
 	{
 		QT_TRANSLATE_NOOP("Action", "View.Toolbars.Preview"),
@@ -1421,6 +1437,14 @@ const lcCommand gCommands[] =
 		"",
 		""
 	},
+	// LC_VIEW_HIGHLIGHT_PROBLEMS
+	{
+		QT_TRANSLATE_NOOP("Action", "View.HighlightProblems"),
+		QT_TRANSLATE_NOOP("Menu", "Highlight Problems"),
+		QT_TRANSLATE_NOOP("Status", "Show pieces that overlap others in red and pieces that nothing holds in orange"),
+		QT_TRANSLATE_NOOP("WhatsThis", "<p><b>Highlight Problems</b></p><p>Check the model after each change, also inside of submodels. Pieces that overlap others are red, and pieces that no connection holds are orange. The status bar shows how many there are, and for how many parts it isn't known if something holds them.</p><p>The colors are never in saved pictures or instructions. Very large models are only checked when you ask for it.</p>"),
+		""
+	},
 	// LC_PIECE_INSERT
 	{
 		QT_TRANSLATE_NOOP("Action", "Piece.Insert"),
@@ -1450,6 +1474,14 @@ const lcCommand gCommands[] =
 		QT_TRANSLATE_NOOP("Action", "Piece.PaintSelected"),
 		QT_TRANSLATE_NOOP("Menu", "&Paint Selected"),
 		QT_TRANSLATE_NOOP("Status", "Change the color of the selected pieces"),
+		"",
+		""
+	},
+	// LC_PIECE_PIVOT_TO_CONNECTION
+	{
+		QT_TRANSLATE_NOOP("Action", "Piece.PivotPointToConnection"),
+		QT_TRANSLATE_NOOP("Menu", "Pivot Point to &Connection"),
+		QT_TRANSLATE_NOOP("Status", "Move the pivot point to the next connection between the selected pieces and other ones"),
 		"",
 		""
 	},
@@ -1619,6 +1651,38 @@ const lcCommand gCommands[] =
 		QT_TRANSLATE_NOOP("Menu", "A&rray..."),
 		QT_TRANSLATE_NOOP("Status", "Make copies of the selected pieces"),
 		"",
+		""
+	},
+	// LC_PIECE_MIRROR
+	{
+		QT_TRANSLATE_NOOP("Action", "Piece.Mirror"),
+		QT_TRANSLATE_NOOP("Menu", "M&irror..."),
+		QT_TRANSLATE_NOOP("Status", "Mirror the selected pieces or a copy of them"),
+		QT_TRANSLATE_NOOP("WhatsThis", "<p><b>Mirror</b></p><p>Flip the selected pieces left to right, front to back, or upside down. Parts that have a left and a right version are replaced with the other one. Keep the original pieces to build the other half of a symmetric model.</p>"),
+		"Ctrl+M"
+	},
+	// LC_PIECE_DECORATE
+	{
+		QT_TRANSLATE_NOOP("Action", "Piece.Decorate"),
+		QT_TRANSLATE_NOOP("Menu", "Decorate Part..."),
+		QT_TRANSLATE_NOOP("Status", "Put a picture on a face of the selected pieces"),
+		QT_TRANSLATE_NOOP("WhatsThis", "<p><b>Decorate Part</b></p><p>Put a picture on a flat face of the selected pieces, such as a sign on a tile or a print on a minifigure. LeoCAD makes a new part with it, which is saved in the project.</p>"),
+		""
+	},
+	// LC_PIECE_SUGGEST_STEPS
+	{
+		QT_TRANSLATE_NOOP("Action", "Piece.SuggestSteps"),
+		QT_TRANSLATE_NOOP("Menu", "Suggest &Steps..."),
+		QT_TRANSLATE_NOOP("Status", "Sort the pieces of the model into building steps"),
+		QT_TRANSLATE_NOOP("WhatsThis", "<p><b>Suggest Steps</b></p><p>Sort the pieces of the model into building steps, from the bottom to the top. LeoCAD shows the steps first, and only changes the model if you apply them. Use it as a first draft for a model without steps.</p>"),
+		""
+	},
+	// LC_PIECE_FIND_SETS
+	{
+		QT_TRANSLATE_NOOP("Action", "Piece.FindSets"),
+		QT_TRANSLATE_NOOP("Menu", "Find Sets with This Part..."),
+		QT_TRANSLATE_NOOP("Status", "Show the sets that the parts library knows for the selected part"),
+		QT_TRANSLATE_NOOP("WhatsThis", "<p><b>Find Sets with This Part</b></p><p>Show the numbers of LEGO sets that contain the selected part. They come from the notes in the parts library, which mostly has them for printed parts and stickers, and not for ordinary bricks.</p>"),
 		""
 	},
 	// LC_PIECE_VIEW_SELECTED_MODEL

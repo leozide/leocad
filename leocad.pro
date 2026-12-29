@@ -243,6 +243,8 @@ SOURCES += \
 	common/lc_assettypes.cpp \
 	common/lc_blenderpreferences.cpp \
 	common/lc_bricklink.cpp \
+	common/lc_bricklinkdialog.cpp \
+	common/lc_boxgrid.cpp \
 	common/lc_category.cpp \
 	common/lc_categorydialog.cpp \
 	common/lc_collapsiblewidget.cpp \
@@ -252,11 +254,15 @@ SOURCES += \
 	common/lc_commandline.cpp \
 	common/lc_commands.cpp \
 	common/lc_connection.cpp \
+	common/lc_connectiongraph.cpp \
 	common/lc_connectionloader.cpp \
+	common/lc_connectionplacement.cpp \
 	common/lc_context.cpp \
+	common/lc_decoratedialog.cpp \
 	common/lc_doublespinbox.cpp \
 	common/lc_edgecolordialog.cpp \
 	common/lc_editgroupsdialog.cpp \
+	common/lc_exportfolder.cpp \
 	common/lc_file.cpp \
 	common/lc_filter.cpp \
 	common/lc_findreplacewidget.cpp \
@@ -265,39 +271,79 @@ SOURCES += \
 	common/lc_htmldialog.cpp \
 	common/lc_http.cpp \
 	common/lc_imagedialog.cpp \
+	common/lc_imagereader.cpp \
 	common/lc_instructions.cpp \
+	common/lc_instructionsdata.cpp \
 	common/lc_instructionsdialog.cpp \
+	common/lc_instructionsrenderer.cpp \
+	common/lc_instructionslayout.cpp \
 	common/lc_keyframewidget.cpp \
 	common/lc_ladderwidget.cpp \
 	common/lc_library.cpp \
 	common/lc_lxf.cpp \
 	common/lc_mainwindow.cpp \
 	common/lc_math.cpp \
+	common/lc_mcpcheck.cpp \
+	common/lc_mcpcommands.cpp \
+	common/lc_mcpconnections.cpp \
+	common/lc_mcpedit.cpp \
+	common/lc_mcpdecorate.cpp \
+	common/lc_mcpexchange.cpp \
+	common/lc_mcphelpers.cpp \
+	common/lc_mcphttp.cpp \
+	common/lc_mcpinstructions.cpp \
+	common/lc_mcpldraw.cpp \
+	common/lc_mcpmodels.cpp \
+	common/lc_mcpparts.cpp \
+	common/lc_mcpproject.cpp \
+	common/lc_mcpprotocol.cpp \
+	common/lc_mcpruntime.cpp \
+	common/lc_mcpserver.cpp \
+	common/lc_mcpstdio.cpp \
+	common/lc_mcpsteps.cpp \
+	common/lc_mcptask.cpp \
 	common/lc_mesh.cpp \
 	common/lc_meshloader.cpp \
 	common/lc_minifigdialog.cpp \
+	common/lc_mirrordialog.cpp \
 	common/lc_model.cpp \
+	common/lc_modelcheck.cpp \
 	common/lc_modelhistory.cpp \
 	common/lc_modellistdialog.cpp \
+	common/lc_modelmirror.cpp \
+	common/lc_modelproxy.cpp \
 	common/lc_objectproperty.cpp \
-	common/lc_pagesetupdialog.cpp \
+	common/lc_partdecorator.cpp \
+	common/lc_partimages.cpp \
+	common/lc_partkeywords.cpp \
+	common/lc_partmirror.cpp \
 	common/lc_partpalettedialog.cpp \
 	common/lc_partselectionpopup.cpp \
 	common/lc_partselectionwidget.cpp \
+	common/lc_partsetsdialog.cpp \
 	common/lc_piecedata.cpp \
+	common/lc_piecelist.cpp \
 	common/lc_piecemanager.cpp \
 	common/lc_placement.cpp \
+	common/lc_povrayexport.cpp \
 	common/lc_previewwidget.cpp \
+	common/lc_problemchecker.cpp \
+	common/lc_problemswidget.cpp \
 	common/lc_profile.cpp \
 	common/lc_propertieswidget.cpp \
 	common/lc_rendertarget.cpp \
 	common/lc_scene.cpp \
+	common/lc_scenelimiter.cpp \
 	common/lc_selectdialog.cpp \
 	common/lc_setsdatabasedialog.cpp \
 	common/lc_shortcuts.cpp \
 	common/lc_spinnerwidget.cpp \
+	common/lc_steplines.cpp \
+	common/lc_stepsuggestion.cpp \
+	common/lc_stepsuggestiondialog.cpp \
 	common/lc_string.cpp \
 	common/lc_stringcache.cpp \
+	common/lc_studioimport.cpp \
 	common/lc_synth.cpp \
 	common/lc_texture.cpp \
 	common/lc_texturemanager.cpp \
@@ -333,6 +379,8 @@ HEADERS += \
 	common/lc_background.h \
 	common/lc_blenderpreferences.h \
 	common/lc_bricklink.h \
+	common/lc_bricklinkdialog.h \
+	common/lc_boxgrid.h \
 	common/lc_category.h \
 	common/lc_categorydialog.h \
 	common/lc_collapsiblewidget.h \
@@ -342,11 +390,15 @@ HEADERS += \
 	common/lc_commandline.h \
 	common/lc_commands.h \
 	common/lc_connection.h \
+	common/lc_connectiongraph.h \
 	common/lc_connectionloader.h \
+	common/lc_connectionplacement.h \
 	common/lc_context.h \
+	common/lc_decoratedialog.h \
 	common/lc_doublespinbox.h \
 	common/lc_edgecolordialog.h \
 	common/lc_editgroupsdialog.h \
+	common/lc_exportfolder.h \
 	common/lc_file.h \
 	common/lc_filter.h \
 	common/lc_findreplacewidget.h \
@@ -357,41 +409,72 @@ HEADERS += \
 	common/lc_htmldialog.h \
 	common/lc_http.h \
 	common/lc_imagedialog.h \
+	common/lc_imagereader.h \
 	common/lc_instructions.h \
+	common/lc_instructionsdata.h \
 	common/lc_instructionsdialog.h \
+	common/lc_instructionsrenderer.h \
+	common/lc_instructionslayout.h \
+	common/lc_projectnotifier.h \
 	common/lc_keyframewidget.h \
 	common/lc_ladderwidget.h \
 	common/lc_library.h \
 	common/lc_lxf.h \
 	common/lc_mainwindow.h \
 	common/lc_math.h \
+	common/lc_mcpcommands.h \
+	common/lc_mcphelpers.h \
+	common/lc_mcphttp.h \
+	common/lc_mcpprotocol.h \
+	common/lc_mcpruntime.h \
+	common/lc_mcpserver.h \
+	common/lc_mcpstdio.h \
+	common/lc_mcptask.h \
 	common/lc_mesh.h \
 	common/lc_meshloader.h \
 	common/lc_minifigdialog.h \
+	common/lc_mirrordialog.h \
 	common/lc_model.h \
+	common/lc_modelcheck.h \
 	common/lc_modelhistory.h \
 	common/lc_modellistdialog.h \
+	common/lc_modelmirror.h \
+	common/lc_modelproxy.h \
 	common/lc_objecthistory.h \
 	common/lc_objectproperty.h \
-	common/lc_pagesetupdialog.h \
+	common/lc_partdecorator.h \
+	common/lc_partimages.h \
+	common/lc_partkeywords.h \
+	common/lc_partmirror.h \
 	common/lc_partpalettedialog.h \
 	common/lc_partselectionpopup.h \
 	common/lc_partselectionwidget.h \
+	common/lc_partsetsdialog.h \
 	common/lc_piecedata.h \
+	common/lc_piecelist.h \
 	common/lc_piecemanager.h \
 	common/lc_placement.h \
+	common/lc_povrayexport.h \
 	common/lc_previewwidget.h \
+	common/lc_problemchecker.h \
+	common/lc_problemswidget.h \
 	common/lc_profile.h \
 	common/lc_propertieswidget.h \
+	common/lc_renderoptions.h \
 	common/lc_rendertarget.h \
 	common/lc_result.h \
 	common/lc_scene.h \
+	common/lc_scenelimiter.h \
 	common/lc_selectdialog.h \
 	common/lc_setsdatabasedialog.h \
 	common/lc_shortcuts.h \
 	common/lc_spinnerwidget.h \
+	common/lc_steplines.h \
+	common/lc_stepsuggestion.h \
+	common/lc_stepsuggestiondialog.h \
 	common/lc_string.h \
 	common/lc_stringcache.h \
+	common/lc_studioimport.h \
 	common/lc_synth.h \
 	common/lc_texture.h \
 	common/lc_texturemanager.h \
@@ -419,13 +502,17 @@ FORMS += \
 	common/lc_aboutdialog.ui \
 	common/lc_arraydialog.ui \
 	common/lc_categorydialog.ui \
+	common/lc_decoratedialog.ui \
 	common/lc_editgroupsdialog.ui \
 	common/lc_groupdialog.ui \
 	common/lc_htmldialog.ui \
 	common/lc_imagedialog.ui \
 	common/lc_minifigdialog.ui \
+	common/lc_bricklinkdialog.ui \
+	common/lc_mirrordialog.ui \
+	common/lc_stepsuggestiondialog.ui \
+	common/lc_partsetsdialog.ui \
 	common/lc_modellistdialog.ui \
-	common/lc_pagesetupdialog.ui \
 	common/lc_partpalettedialog.ui \
 	common/lc_selectdialog.ui \
 	common/lc_setsdatabasedialog.ui \

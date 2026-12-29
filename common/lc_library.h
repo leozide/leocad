@@ -4,11 +4,13 @@
 #include "lc_meshloader.h"
 #include "lc_result.h"
 #include "lc_assettypes.h"
+#include "lc_partkeywords.h"
 
 struct lcModelPieceRename;
 struct lcTrainTrackConnectionType;
 class lcZipFile;
 struct lcLibrarySource;
+class lcPartMirrorCache;
 
 struct lcOpenedLibraryFile
 {
@@ -140,6 +142,28 @@ public:
 		return mOfficialPieceCount;
 	}
 
+	// False if there is no shadow.bin file next to the library. The connections that come with LeoCAD are used then, which only have
+	// some of the studs and don't know the lower side of most parts.
+	bool HasConnectionLibrary() const
+	{
+		return mHasConnectionLibrary;
+	}
+
+	// Remembers how library parts look in a mirror until the library is replaced.
+	lcPartMirrorCache& GetPartMirrorCache();
+
+	// Returns the numbers of other catalogs that the header of a library part has. Reads the file the first time, and remembers the result until the library is replaced.
+	const lcPartKeywords& GetPartKeywords(const lcPieceData* PieceData);
+
+	// Returns the BrickLink numbers of all parts that have some. The first call reads the headers of all parts, which takes a few seconds.
+	std::vector<std::pair<QString, const lcPieceData*>> GetBrickLinkNumbers();
+
+	// Returns the part that has the shape of a part that was moved to another number, or null.
+	const lcPieceData* FindMovedPart(const lcPieceData* PieceData);
+
+	// Returns the numbers of the sets that are in the keywords of a part. They are never complete, and most ordinary parts have none.
+	QStringList FindPartSets(const lcPieceData* PieceData);
+
 	// Reloads the configured colors and updates the loading mesh.
 	void LoadColors();
 
@@ -153,6 +177,16 @@ public:
 
 	// Normalizes case and slashes, preserving the piece name length limit.
 	static std::string NormalizePieceDataName(const char* PieceName);
+
+	// Returns true if a name can't be the path of a file in another folder, on any system.
+	static bool IsPlainFileName(const QString& Name);
+
+	// Returns the path of a file in the same folder or in one below it without the parts that aren't needed, or an empty string for all other paths.
+	static QString GetRelativeFilePath(const QString& Name);
+	static bool IsInFolder(const QString& FileName, const QString& Folder);
+	bool HasTexture(const QString& TextureName, const std::vector<QString>& SearchDirectories, const lcEmbeddedDataLookup& EmbeddedData, bool CheckContents);
+	// Returns true for the texture of a model that isn't looked for on the disk because its name isn't a plain file name.
+	bool IsTextureNameRefused(const QString& TextureName, const lcEmbeddedDataLookup& EmbeddedData) const;
 
 	// Returns a borrowed project identity, falling back to the library. No I/O or creation.
 	lcPieceData* FindPieceData(const char* PieceName, Project* Project);
@@ -208,7 +242,7 @@ public:
 
 	// Resolves or creates a texture and returns one scoped reference without decoding or uploading.
 	lcTextureRef AcquireTexture(const char* TextureName, Project* CurrentProject, bool SearchProjectFolder);
-	lcTextureRef AcquireTexture(const char* TextureName, const std::vector<QString>& SearchDirectories, const std::map<QString, std::shared_ptr<const lcEmbeddedData>>& EmbeddedData, lcFileSource& Source);
+	lcTextureRef AcquireTexture(const char* TextureName, const std::vector<QString>& SearchDirectories, const lcEmbeddedDataLookup& EmbeddedData, lcFileSource& Source);
 
 	// Starts or promotes asynchronous loading; the caller retains the texture. Never waits.
 	void RequestTextureLoad(lcTexture* Texture, lcLoadPriority LoadPriority);
@@ -287,6 +321,9 @@ public:
 	// Returns the borrowed placeholder mesh for pending or failed piece geometry.
 	lcMesh* GetLoadingMesh() const;
 
+	// Returns private decoded pixels/errors without GL upload or publication.
+	lcTextureBuildResult BuildTextureData(const lcFileSource& Source);
+
 signals:
 	void AssetStatusChanged(lcPieceData* PieceData);
 	void PartLoaded(lcPieceData* PieceData);
@@ -320,9 +357,6 @@ protected:
 
 	// Serializes geometry on the UI thread; compression and atomic writes run in the global pool.
 	void SaveBuiltPieceDataCache(const lcPieceSourceSnapshot& Source, lcMesh& Mesh, const lcConnections& Connections = lcConnections());
-
-	// Returns private decoded pixels/errors without GL upload or publication.
-	lcTextureBuildResult BuildTextureData(const lcFileSource& Source);
 
 	// The loader calls this only when cancelling the current request, before releasing its hold.
 	void PieceDataLoadCancelled(lcPieceData* PieceData);
@@ -389,8 +423,10 @@ protected:
 	void UpdateStudStyleSource();
 
 	// Resolves embedded, project and library texture sources on the UI thread.
-	static QString FindProjectTextureFile(const QString& ProjectPath, const QString& TextureName);
-	lcFileSource ResolveTextureSource(const char* TextureName, const std::vector<QString>& SearchDirectories, const std::map<QString, std::shared_ptr<const lcEmbeddedData>>& EmbeddedData, QString& ProjectPath);
+	static QString FindProjectTextureFile(const QString& ProjectPath, const QString& Folder, const QString& TextureName);
+	static std::shared_ptr<const lcEmbeddedData> FindEmbeddedTexture(const QString& TextureName, const lcEmbeddedDataLookup& EmbeddedData);
+	lcFileSource FindLibraryTexture(const QString& TextureName) const;
+	lcFileSource ResolveTextureSource(const char* TextureName, const std::vector<QString>& SearchDirectories, const lcEmbeddedDataLookup& EmbeddedData, QString& ProjectPath);
 
 	// Defers repacking until work settles, then marks buffers dirty and refreshes views.
 	void ScheduleBufferRepack();
@@ -416,6 +452,7 @@ protected:
 	std::map<QString, quint32> mConnectionArchiveEntries;
 	std::vector<std::unique_ptr<lcLibrarySource>> mSources;
 	bool mHasUnofficial;
+	bool mHasConnectionLibrary = false;
 	bool mReplacingLibrary = false;
 
 	// Captured before unofficial additions/overrides; custom libraries skip update checks.
@@ -430,6 +467,8 @@ protected:
 	std::unique_ptr<lcTextureManager> mTextureManager;
 	std::unique_ptr<lcAssetLoader> mAssetLoader;
 	std::unique_ptr<lcThumbnailManager> mThumbnailManager;
+	std::unique_ptr<lcPartMirrorCache> mPartMirrorCache;
+	std::unordered_map<const lcPieceData*, lcPartKeywords> mPartKeywords;
 
 	// UI-thread live synth instances and their last generation errors (empty on success or retry).
 	// Instances unregister before destruction; the library does not own them.

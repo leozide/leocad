@@ -614,6 +614,89 @@ void lcMcpLargeTests::McpRepeatedModelsCancel()
 	QVERIFY2(Result.error().contains("canceled"), qPrintable(Result.error()));
 	QCOMPARE(gApplication->GetProject(), Loaded);
 }
+
+// Removes the colors that a test added.
+class lcTestColors
+{
+public:
+	~lcTestColors()
+	{
+		gColorList.erase(gColorList.begin() + mCount, gColorList.end());
+	}
+
+	size_t GetCount() const
+	{
+		return mCount;
+	}
+
+protected:
+	size_t mCount = gColorList.size();
+};
+
+// The indices of the colors are the order in which they were used first, also if the list was changed by something else.
+void lcMcpLargeTests::ColorIndices()
+{
+	const int DefaultIndex = lcGetColorIndex(16), RedIndex = lcGetColorIndex(4);
+
+	{
+		const lcTestColors Colors;
+		const int Count = static_cast<int>(Colors.GetCount());
+
+		QCOMPARE(lcFindColorIndex(0x807A3E1F), -1);
+		QCOMPARE(lcGetColorIndex(0x27A3E1F), Count);
+		QCOMPARE(lcGetColorIndex(0x801F3E7B), Count + 1);
+		QCOMPARE(lcGetColorIndex(0x807A3E1F), Count);
+		QCOMPARE(lcFindColorIndex(0x27A3E1F), -1);
+		QCOMPARE(lcGetColorIndex(98765), Count + 2);
+		QVERIFY(!lcIsKnownColor(98765));
+		QCOMPARE(QString(gColorList[Count].Name), QString("Color 7A3E1F"));
+
+		// The first one is used if there are two with the same code.
+		lcColor Color = gColorList[RedIndex];
+		gColorList.push_back(Color);
+		Color.Code = 98766;
+		gColorList.push_back(Color);
+		QCOMPARE(lcGetColorIndex(4), RedIndex);
+		QCOMPARE(lcGetColorIndex(98766), Count + 4);
+		QVERIFY(lcIsKnownColor(98766));
+
+		gColorList.pop_back();
+		QCOMPARE(lcFindColorIndex(98766), -1);
+		Color.Code = 98767;
+		gColorList.back() = gColorList[RedIndex];
+		gColorList.push_back(Color);
+		QCOMPARE(lcGetColorIndex(98767), Count + 4);
+	}
+
+	QCOMPARE(lcFindColorIndex(0x807A3E1F), -1);
+	QCOMPARE(lcGetColorIndex(16), DefaultIndex);
+	QCOMPARE(lcGetColorIndex(4), RedIndex);
+}
+
+// The time must not grow with the square of the number of colors.
+void lcMcpLargeTests::McpManyColors()
+{
+	constexpr int ColorCount = 40000;
+	const lcTestColors Colors;
+	QByteArray LDraw = "0 FILE main.ldr\n";
+
+	for (int Index = 0; Index < ColorCount; Index++)
+		LDraw += "1 0x2" + QByteArray::number(Index * 397 % 0x1000000, 16).rightJustified(6, '0') + ' ' + QByteArray::number(Index) + " 0 0 1 0 0 0 1 0 0 0 1 nothing.dat\n";
+
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load("0 FILE main.ldr\n"));
+	QVERIFY(lcMcpWriteFile(Test.FilePath("colors.ldr"), LDraw));
+
+	QElapsedTimer Timer;
+
+	Timer.start();
+	MCP_VERIFY(Test.Call("open_project", { { "path", Test.FilePath("colors.ldr") } }));
+	QVERIFY2(Timer.elapsed() < 8000, qPrintable(QString::number(Timer.elapsed())));
+
+	const std::vector<std::unique_ptr<lcPiece>>& Pieces = lcGetActiveProject()->GetMainModel()->GetPieces();
+	QCOMPARE(Pieces.size(), size_t(ColorCount));
+	QCOMPARE(Pieces[1]->GetColorCode(), quint32(LC_COLOR_LDRAW_DIRECT | 397));
+}
 static const char* const gLevelsMessage = "there would be more than 250 levels of submodels";
 
 // Two chains with 250 and 100 levels, and a model that can be anywhere in them.

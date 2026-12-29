@@ -27,6 +27,8 @@ private slots:
 	void RepeatedModelsWindow();
 	void McpRepeatedModelsExport();
 	void McpRepeatedModelsCancel();
+	void ColorIndices();
+	void McpManyColors();
 	void McpNestedModelsCrash_data();
 	void McpNestedModelsCrash();
 	void McpOutOfMemory();

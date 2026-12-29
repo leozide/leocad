@@ -135,6 +135,7 @@ void lcTimelineWidget::Update(bool Clear, bool UpdateItems)
 	std::unordered_set<const lcPiece*> ExistingPieces;
 	QTreeWidgetItem* StepItem = nullptr;
 	int PieceItemIndex = 0;
+	int IconSize = 0;
 	lcStep Step = 0;
 
 	for (const std::unique_ptr<lcPiece>& Piece : Pieces)
@@ -209,7 +210,11 @@ void lcTimelineWidget::Update(bool Clear, bool UpdateItems)
 			int ColorIndex = Piece->GetColorIndex();
 			if (!mIcons.contains(ColorIndex))
 			{
-				int Size = rowHeight(indexFromItem(PieceItem));
+				// This arranges all rows again if one was added, and all pieces can have a color of their own.
+				if (!IconSize)
+					IconSize = rowHeight(indexFromItem(PieceItem));
+
+				const int Size = IconSize;
 
 				QImage Image(Size, Size, QImage::Format_ARGB32);
 				Image.fill(0);

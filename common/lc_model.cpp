@@ -1769,7 +1769,7 @@ void lcModel::AddSubModelRenderMeshes(lcScene* Scene, const lcMatrix44& WorldMat
 	}
 }
 
-lcContext* lcModel::PrepareStepImage(const lcView* ActiveView, int Width, int Height, lcCamera& Camera, lcRenderTarget& Target) const
+lcContext* lcModel::PrepareStepImage(int Width, int Height, lcCamera* DefaultCamera, lcRenderTarget& Target) const
 {
 	if (Width <= 0 || Height <= 0)
 		return nullptr;
@@ -1785,13 +1785,18 @@ lcContext* lcModel::PrepareStepImage(const lcView* ActiveView, int Width, int He
 	if (QOpenGLContext::currentContext() != Context->GetGLContext() || !Target.Initialize(Width, Height))
 		return nullptr;
 
+	if (!DefaultCamera)
+		return Context;
+
+	const lcView* ActiveView = gMainWindow ? gMainWindow->GetActiveView() : nullptr;
+
 	if (ActiveView)
-		ActiveView->CopyCameraPosition(&Camera);
+		ActiveView->CopyCameraPosition(DefaultCamera);
 	else
 	{
-		Camera.SetViewpoint(lcViewpoint::Home);
+		DefaultCamera->SetViewpoint(lcViewpoint::Home);
 		const lcStep Step = GetLastStep();
-		Camera.ZoomExtents(static_cast<float>(Width) / Height,
+		DefaultCamera->ZoomExtents(static_cast<float>(Width) / Height,
 			GetPiecesBoundingBoxPointsAtStep(Step, lcGeometryBoundsMode::AvailableOnly), Step, false, true);
 	}
 
@@ -1848,11 +1853,10 @@ QImage lcModel::GetStepImage(int Width, int Height, lcStep Step) const
 
 	{
 		const lcScopedGLContextState GLState;
-		const lcView* ActiveView = gMainWindow ? gMainWindow->GetActiveView() : nullptr;
 		lcCamera Camera(true);
 		lcRenderTarget Target;
 
-		if (lcContext* Context = PrepareStepImage(ActiveView, Width, Height, Camera, Target))
+		if (lcContext* Context = PrepareStepImage(Width, Height, &Camera, Target))
 			Image = RenderStepImage(Context, Camera, Target, Step, {}, lcRenderOptions(), nullptr);
 	}
 
@@ -1937,16 +1941,18 @@ lcResult<QImage> lcModel::GetPartsListImage(int MaxWidth, lcStep Step, quint32 B
 	return PainterImage;
 }
 
-lcResult<void> lcModel::SaveStepImages(const QString& BaseName, bool AddStepSuffix, int Width, int Height, lcStep Start, lcStep End, const lcBackgroundOptions& Background) const
+lcResult<void> lcModel::SaveStepImages(const QString& BaseName, bool AddStepSuffix, int Width, int Height, lcStep Start, lcStep End, const lcBackgroundOptions& Background, const lcCamera* Camera) const
 {
-	if (End < Start)
+	// Only the final marker is the step suffix. Earlier percent sequences belong to the path.
+	const qsizetype StepMarker = AddStepSuffix ? BaseName.lastIndexOf(QLatin1String("%1")) : -1;
+
+	if (End < Start || (AddStepSuffix && StepMarker < 0))
 		return lcUnexpected(tr("Error creating images."));
 
 	const lcScopedGLContextState GLState;
-	const lcView* ActiveView = gMainWindow ? gMainWindow->GetActiveView() : nullptr;
-	lcCamera Camera(true);
+	lcCamera DefaultCamera(true);
 	lcRenderTarget Target;
-	lcContext* Context = PrepareStepImage(ActiveView, Width, Height, Camera, Target);
+	lcContext* Context = PrepareStepImage(Width, Height, Camera ? nullptr : &DefaultCamera, Target);
 
 	if (!Context)
 		return lcUnexpected(tr("Error creating images."));
@@ -1954,12 +1960,17 @@ lcResult<void> lcModel::SaveStepImages(const QString& BaseName, bool AddStepSuff
 	for (quint64 Index = Start; Index <= End; Index++)
 	{
 		const lcStep Step = static_cast<lcStep>(Index);
-		const QImage Image = RenderStepImage(Context, Camera, Target, Step, Background, lcRenderOptions(), nullptr);
+		const QImage Image = RenderStepImage(Context, Camera ? *Camera : DefaultCamera, Target, Step, Background, lcRenderOptions(), nullptr);
 
 		if (Image.isNull())
 			return lcUnexpected(tr("Error creating images."));
 
-		const QString FileName = AddStepSuffix ? BaseName.arg(Step, 2, 10, QLatin1Char('0')) : BaseName;
+		QString FileName = BaseName;
+
+		if (AddStepSuffix)
+			FileName.replace(StepMarker, 2, QString::number(Step).rightJustified(2, QLatin1Char('0')));
+
+
 		QImageWriter Writer(FileName);
 
 		if (Writer.format().isEmpty())

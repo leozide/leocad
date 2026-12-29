@@ -1,0 +1,220 @@
+#include "lc_global.h"
+#include "lc_pythontransform.h"
+#include "lc_application.h"
+#include "lc_library.h"
+#include "lc_piecedata.h"
+
+struct lcPythonPartSummary
+{
+	std::string PartId;
+	std::string Description;
+
+	explicit lcPythonPartSummary(const lcPieceData& Part)
+		: PartId(QString::fromLatin1(Part.mFileName).toStdString()), Description(QString::fromLatin1(Part.m_strDescription).toStdString())
+	{
+	}
+};
+
+struct lcPythonPartInfo
+{
+	lcPythonPartSummary Summary;
+	lcBoundingBox Bounds;
+	lcConnections Connections;
+};
+
+template<typename T>
+static pybind11::typing::Tuple<T, pybind11::ellipsis> lcPythonSnapshotTuple(const std::vector<T>& Values)
+{
+	pybind11::typing::Tuple<T, pybind11::ellipsis> Result(Values.size());
+
+	for (size_t Index = 0; Index < Values.size(); Index++)
+		Result[Index] = pybind11::cast(Values[Index], pybind11::return_value_policy::copy);
+
+	return Result;
+}
+
+static lcPiecesLibrary& lcPythonPartsLibrary()
+{
+	lcPythonRuntime::CheckApi();
+	lcPiecesLibrary* Library = lcGetPiecesLibrary();
+
+	if (!Library)
+		throw lcPythonDocumentError("The parts library is unavailable.");
+
+	return *Library;
+}
+
+static size_t lcPythonPageArgument(pybind11::handle Value)
+{
+	if (!PyLong_Check(Value.ptr()) || PyBool_Check(Value.ptr()))
+		throw pybind11::type_error("limit and offset must be integers.");
+
+	try
+	{
+		return Value.cast<size_t>();
+	}
+	catch (const pybind11::cast_error&)
+	{
+		throw pybind11::value_error("limit and offset must be nonnegative and fit in a platform index.");
+	}
+}
+
+static pybind11::typing::Tuple<lcPythonPartSummary, pybind11::ellipsis> lcPythonSearchParts(const pybind11::str& Query, pybind11::handle Limit, pybind11::handle Offset)
+{
+	lcPiecesLibrary& Library = lcPythonPartsLibrary();
+	const size_t Count = lcPythonPageArgument(Limit);
+	size_t Skip = lcPythonPageArgument(Offset);
+	QString Text = QString::fromStdString(Query.cast<std::string>()).simplified();
+
+	if (Text.contains(QChar::Null))
+		throw pybind11::value_error("A query cannot contain NUL.");
+
+	Text.replace(QLatin1Char('\\'), QLatin1Char('/'));
+	const QStringList Tokens = Text.split(QLatin1Char(' '));
+	const QByteArray Name = Text.toLatin1();
+	const lcPieceData* Exact = Name.size() < LC_PIECE_NAME_LEN ? Library.FindPieceData(Name.constData(), nullptr) : nullptr;
+	std::vector<lcPythonPartSummary> Matches;
+
+	// GetParts is already ordered by normalized library ID. Promote just the exact match.
+	if (Exact && Exact->IsLibraryPiece() && Count)
+	{
+		if (Skip)
+			Skip--;
+		else
+			Matches.emplace_back(*Exact);
+	}
+
+	if (Matches.size() == Count)
+		return lcPythonSnapshotTuple(Matches);
+
+	for (const lcPieceData* Part : Library.GetParts())
+	{
+		if (Part == Exact || !Part->IsLibraryPiece())
+			continue;
+
+		const QString Id = QString::fromLatin1(Part->mFileName);
+		const QString Description = QString::fromLatin1(Part->m_strDescription);
+
+		if (!std::all_of(Tokens.begin(), Tokens.end(), [&](const QString& Token)
+		{
+			return Id.contains(Token, Qt::CaseInsensitive) || Description.contains(Token, Qt::CaseInsensitive);
+		}))
+			continue;
+
+		if (Skip)
+			Skip--;
+		else
+		{
+			Matches.emplace_back(*Part);
+
+			if (Matches.size() == Count)
+				break;
+		}
+	}
+
+	return lcPythonSnapshotTuple(Matches);
+}
+
+static lcPythonPartInfo lcPythonGetPart(pybind11::handle PartId)
+{
+	lcPiecesLibrary& Library = lcPythonPartsLibrary();
+	const QString Id = lcPythonEditText(PartId);
+	const QByteArray Name = Id.toLatin1();
+
+	if (Name.size() >= LC_PIECE_NAME_LEN || QString::fromLatin1(Name) != Id)
+		throw pybind11::key_error(Id.toStdString());
+
+	const lcPieceDataRef Part = Library.AcquirePieceData(Name.constData(), nullptr, lcAcquirePieceDataFlags());
+
+	if (!Part || !Part->IsLibraryPiece())
+		throw pybind11::key_error(Id.toStdString());
+
+	if (!Library.WaitForPieceData(Part) || !Part->GetMesh())
+		throw lcPythonDocumentError("Cannot load geometry for " + Id.toStdString());
+
+	const lcBoundingBox& Bounds = Part->GetBoundingBox();
+
+	if (!lcBoundingBoxIsValid(Bounds.Min, Bounds.Max))
+		throw lcPythonDocumentError("Invalid geometry bounds for " + Id.toStdString());
+
+	return lcPythonPartInfo{ lcPythonPartSummary(*Part.Get()), Bounds, Part->GetConnections() };
+}
+
+static const char* lcPythonGender(lcConnectionGender Gender)
+{
+	return Gender == lcConnectionGender::Male ? "male" : "female";
+}
+
+void lcPythonRegisterLibrary(pybind11::module_& Module)
+{
+	pybind11::class_<lcPythonPartSummary>(Module, "PartSummary", pybind11::is_final(), "Library metadata without geometry.")
+		.def_readonly("part_id", &lcPythonPartSummary::PartId, "Library filename including its extension.")
+		.def_readonly("description", &lcPythonPartSummary::Description, "Part description from the library index.");
+
+	pybind11::class_<lcBoundingBox>(Module, "Bounds", pybind11::is_final(), "Axis-aligned geometry bounds in LeoCAD coordinates and LDraw units.")
+		.def_property_readonly("min", [](const lcBoundingBox& Box) { return lcPythonVector(Box.Min); }, "Minimum x, y and z.")
+		.def_property_readonly("max", [](const lcBoundingBox& Box) { return lcPythonVector(Box.Max); }, "Maximum x, y and z.");
+
+	using Cylinder = lcCylinderConnection;
+	pybind11::class_<Cylinder::Section>(Module, "CylinderSection", pybind11::is_final(), "One section along a cylinder's axis.")
+		.def_property_readonly("profile", [](const Cylinder::Section& Section)
+		{
+			static constexpr const char* Profiles[] = { "round", "axle", "square", "flex_previous", "flex_next" };
+			return Profiles[static_cast<size_t>(Section.Profile)];
+		}, "Cross section profile or reference to an adjacent section.")
+		.def_readonly("radius", &Cylinder::Section::Radius, "Section radius.")
+		.def_readonly("length", &Cylinder::Section::Length, "Section length.");
+
+	pybind11::class_<Cylinder>(Module, "CylinderConnection", pybind11::is_final(), "A cylindrical connector with ordered sections.")
+		.def_property_readonly("sections", [](const Cylinder& Shape) { return lcPythonSnapshotTuple(Shape.Sections); }, "Sections in declaration order.")
+		.def_property_readonly("gender", [](const Cylinder& Shape) { return lcPythonGender(Shape.Gender); }, "Male or female.")
+		.def_property_readonly("caps", [](const Cylinder& Shape)
+		{
+			static constexpr const char* Caps[] = { "none", "a", "b", "both" };
+			return Caps[static_cast<size_t>(Shape.Caps)];
+		}, "Capped ends, one of none, a, b or both.")
+		.def_readonly("centered", &Cylinder::Centered, "Whether the frame is centered along the axis.")
+		.def_readonly("sliding", &Cylinder::Sliding, "Whether axial sliding is allowed.");
+
+	pybind11::class_<lcClipConnection>(Module, "ClipConnection", pybind11::is_final(), "A clip connector.")
+		.def_readonly("radius", &lcClipConnection::Radius, "Clip radius.")
+		.def_readonly("length", &lcClipConnection::Length, "Clip length.")
+		.def_readonly("centered", &lcClipConnection::Centered, "Whether the frame is centered along the axis.")
+		.def_readonly("sliding", &lcClipConnection::Sliding, "Whether axial sliding is allowed.");
+
+	pybind11::class_<lcFingersConnection>(Module, "FingersConnection", pybind11::is_final(), "An alternating sequence of hinge fingers.")
+		.def_property_readonly("widths", [](const lcFingersConnection& Shape) { return lcPythonSnapshotTuple(Shape.Widths); }, "Finger widths in declaration order.")
+		.def_readonly("radius", &lcFingersConnection::Radius, "Finger radius.")
+		.def_property_readonly("first_gender", [](const lcFingersConnection& Shape) { return lcPythonGender(Shape.FirstGender); }, "Gender of the first finger.")
+		.def_readonly("centered", &lcFingersConnection::Centered, "Whether the frame is centered along the axis.");
+
+	pybind11::class_<lcGenericConnection>(Module, "GenericConnection", pybind11::is_final(), "A connector defined by a bounding shape and matching rule.")
+		.def_property_readonly("bounds_shape", [](const lcGenericConnection& Shape)
+		{
+			static constexpr const char* Shapes[] = { "point", "box", "cube", "cylinder", "sphere" };
+			return Shapes[static_cast<size_t>(Shape.BoundsShape)];
+		}, "Shape of the connector bounds.")
+		.def_property_readonly("dimensions", [](const lcGenericConnection& Shape) { return lcPythonVector(Shape.Dimensions); }, "Local box half-extents or shape parameters in declaration order.")
+		.def_property_readonly("gender", [](const lcGenericConnection& Shape) { return lcPythonGender(Shape.Gender); }, "Male or female.")
+		.def_readonly("match_rule", &lcGenericConnection::MatchRule, "Matching rule from the connection declaration.")
+		.def_readonly("placement_mode", &lcGenericConnection::PlacementMode, "Placement mode from the connection declaration.");
+
+	pybind11::class_<lcConnection>(Module, "Connection", pybind11::is_final(), "A connector in part-local coordinates. Its axis is local +Z.")
+		.def_property_readonly("frame", [](const lcConnection& Connection) { return lcPythonMatrix(Connection.Frame); }, "Connector-to-part transform using row vectors. The last row contains the origin.")
+		.def_property_readonly("scale", [](const lcConnection& Connection) { return lcPythonVector(Connection.Scale); }, "Apply these local axis scales before the frame transform.")
+		.def_readonly("group", &lcConnection::Group, "Connection group, or an empty string.")
+		.def_readonly("shape", &lcConnection::Shape, "Shape-specific connector parameters.");
+
+	pybind11::class_<lcPythonPartInfo>(Module, "PartInfo", pybind11::is_final(), "A snapshot of one library part in its local coordinate system.")
+		.def_property_readonly("part_id", [](const lcPythonPartInfo& Part) { return Part.Summary.PartId; }, "Library filename including its extension.")
+		.def_property_readonly("description", [](const lcPythonPartInfo& Part) { return Part.Summary.Description; }, "Part description from the library index.")
+		.def_readonly("bounds", &lcPythonPartInfo::Bounds, "Bounds of the loaded geometry relative to the part origin.")
+		.def_property_readonly("connections", [](const lcPythonPartInfo& Part) { return lcPythonSnapshotTuple(Part.Connections); }, "Declared connectors in library order, or an empty tuple.");
+
+	Module.def("search_parts", lcPythonSearchParts, pybind11::arg("query"), pybind11::kw_only(), pybind11::arg("limit") = 50, pybind11::arg("offset") = 0,
+		"Search the parts library without loading geometry. All whitespace-separated terms must match the ID or description, ignoring case. "
+		"An empty query browses all parts. Return exact IDs first, then library ID order. Skip offset matches and return up to limit results. Both must be nonnegative.");
+	Module.def("get_part", lcPythonGetPart, pybind11::arg("part_id"),
+		"Load one library part by filename, ignoring case and slash direction. Project-local models are excluded. "
+		"Raise KeyError for an unknown ID or DocumentError if geometry cannot be loaded.");
+}

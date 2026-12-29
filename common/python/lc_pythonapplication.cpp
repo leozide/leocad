@@ -1,7 +1,36 @@
 #include "lc_global.h"
 #include "lc_pythonbindings.h"
 #include "lc_application.h"
+#include "lc_colors.h"
 #include "project.h"
+
+struct lcPythonColorInfo
+{
+	quint32 Code;
+	std::string Name;
+	lcVector4 Value;
+};
+
+static pybind11::typing::Tuple<lcPythonColorInfo, pybind11::ellipsis> lcPythonGetColors()
+{
+	lcPythonRuntime::CheckApi();
+	size_t Count = 0;
+
+	for (const lcColorGroup& Group : gColorGroups)
+		Count += Group.Colors.size();
+
+	pybind11::typing::Tuple<lcPythonColorInfo, pybind11::ellipsis> Colors(Count);
+	size_t Index = 0;
+
+	for (const lcColorGroup& Group : gColorGroups)
+		for (int ColorIndex : Group.Colors)
+		{
+			const lcColor& Color = gColorList[ColorIndex];
+			Colors[Index++] = lcPythonColorInfo{ Color.Code, Color.Name, Color.Value };
+		}
+
+	return Colors;
+}
 
 static bool lcPythonGetAddKeys()
 {
@@ -96,6 +125,17 @@ void lcPythonRegisterApplication(pybind11::module_& Module)
 		"Return the global Add Keys setting used by the toolbar and model edits. Calls must run during Python execution on the application thread.");
 	Module.def("set_add_keys", lcPythonSetAddKeys, pybind11::arg("enabled"),
 		"Set the global Add Keys setting to a bool without creating an undo entry or changing a file. Calls must run during Python execution on the application thread.");
+	pybind11::class_<lcPythonColorInfo>(Module, "ColorInfo", pybind11::is_final(),
+		"A read-only snapshot of one palette color.")
+		.def_readonly("code", &lcPythonColorInfo::Code, "LDraw color code accepted by Piece.color. Code 16 inherits the parent color.")
+		.def_readonly("name", &lcPythonColorInfo::Name, "Display name from the loaded palette.")
+		.def_property_readonly("rgba", [](const lcPythonColorInfo& Color) -> pybind11::typing::Tuple<float, float, float, float>
+		{
+			return pybind11::make_tuple(Color.Value[0], Color.Value[1], Color.Value[2], Color.Value[3]);
+		}, "Red, green, blue and alpha channels from 0 to 1. For code 16 this is the palette preview.");
+
+	Module.def("get_colors", lcPythonGetColors,
+		"Return a tuple of color snapshots in palette order. Use each color's code to set Piece.color.");
 	Module.def("get_current_file", lcPythonGetCurrentFile,
 		"Return an owning handle to the displayed file, or None if there is no current file.");
 	Module.def("new_file", lcPythonNewFile,

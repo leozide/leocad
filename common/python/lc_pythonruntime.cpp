@@ -311,6 +311,7 @@ static void lcPythonRegisterLeoCADModule(pybind11::module_& Module)
 	lcPythonRegisterModel(Module);
 	lcPythonRegisterFile(Module);
 	lcPythonRegisterApplication(Module);
+	lcPythonRegisterLibrary(Module);
 
 	Module.def("exit", []()
 	{

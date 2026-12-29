@@ -6,6 +6,7 @@ import os
 from contextlib import redirect_stdout
 from enum import StrEnum
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from threading import Thread
 from unittest import TestCase
 
@@ -92,6 +93,173 @@ def check_untitled():
     original.current_step = 1
 
     check_worker(get_current_file, lambda: untitled.models, lambda: original.name)
+
+
+def check_part_search():
+    search = leocad.search_parts
+    check_worker(lambda: search("brick"), lambda: leocad.get_part("3001.dat"))
+    hits = search("  BrIcK   3001  ")
+    assert isinstance(hits, tuple) and hits
+    assert all(isinstance(hit, leocad.PartSummary) for hit in hits)
+    assert all("brick" in hit.description.lower() and "3001" in hit.part_id for hit in hits)
+    exact = search("3001.DAT", limit=1)[0]
+    assert exact.part_id == "3001.dat" and "Brick" in exact.description
+    assert {key for key in dir(exact) if not key.startswith("_")} == {"part_id", "description"}
+    with check.assertRaises(AttributeError):
+        exact.description = "other"
+    ids = [part.part_id for part in search("", limit=8)]
+    assert len(ids) == 8 and ids == sorted(ids, key=str.upper)
+    assert [part.part_id for part in search("", offset=3, limit=5)] == ids[3:]
+    assert search("brick", limit=0) == search("unknown-part-xyz.dat") == ()
+    assert not search("missing-python-fixture.dat")
+    assert not search("missing-python-fixture")
+    with check.assertRaises(KeyError):
+        leocad.get_part("missing-python-fixture.dat")
+    for value in (-1, 2**100):
+        with check.assertRaises(ValueError):
+            search("", limit=value)
+        with check.assertRaises(ValueError):
+            search("", offset=value)
+    for value in (False, 2.5, "3"):
+        with check.assertRaises(TypeError):
+            search("", limit=value)
+    with check.assertRaises(TypeError):
+        search(123)
+    with check.assertRaises(ValueError):
+        search("3001.dat\0")
+
+
+def check_part_info():
+    with check.assertRaises(TypeError):
+        leocad.get_part(b"3001.dat")
+    with check.assertRaises(ValueError):
+        leocad.get_part("")
+    with check.assertRaises(KeyError):
+        leocad.get_part("unknown-part-xyz.dat")
+    with File() as file:
+        local = file.models.add("LocalOnly.ldr")
+        assert not leocad.search_parts(local.name)
+        with check.assertRaises(KeyError):
+            leocad.get_part(local.name)
+
+    part = leocad.get_part("3001.DAT")
+    assert isinstance(part, leocad.PartInfo)
+    fields = {key for key in dir(part) if not key.startswith("_")}
+    assert fields == {"part_id", "description", "bounds", "connections"}
+    for field in fields:
+        with check.assertRaises(AttributeError):
+            setattr(part, field, None)
+    hit = leocad.search_parts(part.part_id)[0]
+    assert (part.part_id, part.description) == (hit.part_id, hit.description)
+    assert part.bounds.min == (-40, -20, -24), part.bounds.min
+    assert part.bounds.max == (40, 20, 4), part.bounds.max
+    connections = part.connections
+    assert isinstance(connections, tuple) and connections
+    del part
+    for connector in connections:
+        assert isinstance(connector, leocad.Connection)
+        assert len(connector.frame) == 4 and all(len(row) == 4 for row in connector.frame)
+        assert connector.frame[3][3] == 1 and len(connector.scale) == 3
+        assert isinstance(connector.group, str)
+    cylinder = next(c.shape for c in connections if isinstance(c.shape, leocad.CylinderConnection))
+    assert cylinder.gender in ("male", "female") and cylinder.sections
+    assert cylinder.sections[0].radius > 0 and cylinder.sections[0].length > 0
+    assert get_current_file() == untitled and not untitled.modified
+
+
+def check_connection_shapes(part):
+    clip, fingers, generic = part.connections
+    assert isinstance(clip.shape, leocad.ClipConnection) and clip.shape.radius == 4
+    assert isinstance(fingers.shape, leocad.FingersConnection)
+    assert fingers.shape.widths == (2, 4) and fingers.shape.first_gender == "male"
+    assert isinstance(generic.shape, leocad.GenericConnection)
+    assert generic.shape.bounds_shape == "box" and generic.shape.dimensions == (1, 2, 3)
+    assert generic.group == "test" and generic.frame[3] == (4, 5, 6, 1)
+    assert generic.scale == (2, 1, 1)
+
+
+def check_colors_and_images(gui):
+    colors = leocad.get_colors()
+    assert isinstance(colors, tuple) and all(isinstance(c, leocad.ColorInfo) for c in colors)
+    palette = {c.code: c for c in colors}
+    assert len(palette) == len(colors) and 16 in palette
+    assert palette[4].name == "Red" and palette[4].rgba[3] == 1
+    assert all(isinstance(c.rgba, tuple) and len(c.rgba) == 4 and
+               all(0 <= channel <= 1 for channel in c.rgba) for c in colors)
+    assert any(0 < c.rgba[3] < 1 for c in colors)
+    for attr in ("name", "code", "rgba"):
+        with check.assertRaises(AttributeError):
+            setattr(colors[0], attr, None)
+
+    with TemporaryDirectory() as directory, File() as file:
+        model = file.main_model
+        brick = model.pieces.add("3001.dat", color=palette[4].code, step_show=2)
+        assert brick.color == 4
+        model.current_step = 1
+        path = Path(directory) / "模型%1-.png"
+        check_worker(leocad.get_colors, lambda: model.save_image(path))
+        for kwargs in (dict(width=True), dict(height=1.5), dict(first_step=False),
+                       dict(last_step="2"), dict(transparent=1), dict(camera="Front")):
+            with check.assertRaises(TypeError):
+                model.save_image(path, **kwargs)
+        for kwargs in (dict(width=0), dict(height=32769), dict(width=2**80),
+                       dict(first_step=0), dict(last_step=3), dict(first_step=2, last_step=1)):
+            with check.assertRaises(ValueError):
+                model.save_image(path, **kwargs)
+        with model.edit("Export"):
+            with check.assertRaises(DocumentError):
+                model.save_image(path)
+        pose = dict(position=(0, -300, 80), target=(0, 0, 0))
+        camera = model.cameras.add(position=(300, 0, 80), target=pose["target"])
+        with check.assertRaises(ValueError):
+            original.save_image(path, camera=camera)
+        removed_camera = model.cameras.add(**pose)
+        model.cameras.remove(removed_camera)
+        with check.assertRaises(InvalidHandleError):
+            model.save_image(path, camera=removed_camera)
+        assert not path.exists()
+        if gui:
+            size = dict(width=96, height=64)
+            extensionless = path.with_suffix("")
+            assert model.save_image(extensionless, first_step=2)
+            assert extensionless.read_bytes().startswith(b"\x89PNG")
+            assert model.save_image(path, **size)
+            data = path.read_bytes()
+            assert data.startswith(b"\x89PNG") and data[16:24] == bytes((0, 0, 0, 96, 0, 0, 0, 64))
+            assert data[25] == 6  # PNG RGBA
+            assert model.save_image(path, first_step=1, last_step=2, **size)
+            assert path.with_stem("模型%1-01").read_bytes() == data
+            assert path.with_stem("模型%1-02").read_bytes() != data
+            assert model.save_image(str(path), last_step=2, transparent=False, **size)
+            assert path.read_bytes()[25] == 2  # PNG RGB
+            fixed = model.cameras.add(**pose)
+            with model.edit("Initial camera pose", add_keys=True):
+                camera.position = pose["position"]
+            model.current_step = 3
+            with model.edit("Move camera", add_keys=True):
+                camera.position = (300, 0, 80)
+            model.current_step = 1
+            assert model.save_image(path, first_step=2, camera=None, **size)
+            default_image = path.read_bytes()
+            assert model.save_image(path, first_step=2, last_step=3, camera=camera, **size)
+            for step in (2, 3):
+                assert model.save_image(path, first_step=step, camera=fixed, **size)
+                frame = path.with_stem(f"模型%1-{step:02}").read_bytes()
+                if step == 2:
+                    assert frame == path.read_bytes()
+                else:
+                    assert frame != path.read_bytes()
+            assert camera.position == fixed.position == pose["position"]
+            with check.assertRaises(DocumentError):
+                model.save_image(path / "missing.png", camera=camera, **size)
+            assert model.save_image(path, first_step=2, **size)
+            assert path.read_bytes() == default_image
+        else:
+            with check.assertRaises(DocumentError):
+                model.save_image(path, width=96, height=64)
+        assert model.current_step == 1 and get_current_file() == untitled
+    with check.assertRaises(InvalidHandleError):
+        model.save_image(path)
 
 
 def check_worker(*getters):

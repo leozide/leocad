@@ -7,6 +7,7 @@ void lcPythonEdit::Finish(bool) {}
 void lcPythonRegisterApplication(pybind11::module_&) {}
 void lcPythonRegisterCamera(pybind11::module_&) {}
 void lcPythonRegisterFile(pybind11::module_&) {}
+void lcPythonRegisterLibrary(pybind11::module_&) {}
 void lcPythonRegisterLight(pybind11::module_&) {}
 void lcPythonRegisterModel(pybind11::module_&) {}
 void lcPythonRegisterPiece(pybind11::module_&) {}

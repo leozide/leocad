@@ -106,16 +106,20 @@ static void lcPythonSetRotationMatrix(const T& Self, pybind11::handle Value)
 	lcPythonDocumentResult(Model.SetObjectTransform(Object, nullptr, &Rotation));
 }
 
-template<typename T>
-static lcPythonMatrix4 lcPythonGetTransform(const T& Self)
+inline lcPythonMatrix4 lcPythonMatrix(const lcMatrix44& Matrix)
 {
-	const lcMatrix44 Matrix = Self.Get().GetWorldMatrixAtStep(Self.GetStep());
 	lcPythonMatrix4 Rows(4);
 
 	for (int Row = 0; Row < 4; Row++)
 		Rows[Row] = pybind11::make_tuple(Matrix[Row][0], Matrix[Row][1], Matrix[Row][2], Matrix[Row][3]);
 
 	return Rows;
+}
+
+template<typename T>
+static lcPythonMatrix4 lcPythonGetTransform(const T& Self)
+{
+	return lcPythonMatrix(Self.Get().GetWorldMatrixAtStep(Self.GetStep()));
 }
 
 template<typename T>

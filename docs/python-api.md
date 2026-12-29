@@ -12,7 +12,7 @@ Each changed property creates a separate undo entry unless grouped with Model.ed
 
 Keep a File alive while using its children. Accessing an expired handle raises InvalidHandleError.
 
-[Functions](#functions) · [File](#file) · [ModelCollection](#modelcollection) · [Model](#model) · [Selection](#selection) · [LightCollection](#lightcollection) · [Light](#light) · [CameraCollection](#cameracollection) · [Camera](#camera) · [PieceCollection](#piececollection) · [Piece](#piece) · [Constants](#constants) · [Exceptions](#exceptions)
+[Functions](#functions) · [PartInfo](#partinfo) · [Connection](#connection) · [GenericConnection](#genericconnection) · [FingersConnection](#fingersconnection) · [ClipConnection](#clipconnection) · [CylinderConnection](#cylinderconnection) · [CylinderSection](#cylindersection) · [Bounds](#bounds) · [PartSummary](#partsummary) · [ColorInfo](#colorinfo) · [File](#file) · [ModelCollection](#modelcollection) · [Model](#model) · [Selection](#selection) · [LightCollection](#lightcollection) · [Light](#light) · [CameraCollection](#cameracollection) · [Camera](#camera) · [PieceCollection](#piececollection) · [Piece](#piece) · [Constants](#constants) · [Exceptions](#exceptions)
 
 See the [file guide](python-file-model.md) for examples and editor setup.
 
@@ -33,6 +33,14 @@ leocad.set_add_keys(enabled: bool) -> None
 ```
 
 Set the global Add Keys setting to a bool without creating an undo entry or changing a file. Calls must run during Python execution on the application thread.
+
+### `get_colors`
+
+```python
+leocad.get_colors() -> tuple[ColorInfo, ...]
+```
+
+Return a tuple of color snapshots in palette order. Use each color's code to set Piece.color.
 
 ### `get_current_file`
 
@@ -82,6 +90,22 @@ leocad.set_current_file(document: File) -> bool
 
 Display a live file and restore its views. Return True on success, including when already current, or False on cancellation.
 
+### `search_parts`
+
+```python
+leocad.search_parts(query: str, *, limit: int = 50, offset: int = 0) -> tuple[PartSummary, ...]
+```
+
+Search the parts library without loading geometry. All whitespace-separated terms must match the ID or description, ignoring case. An empty query browses all parts. Return exact IDs first, then library ID order. Skip offset matches and return up to limit results. Both must be nonnegative.
+
+### `get_part`
+
+```python
+leocad.get_part(part_id: str) -> PartInfo
+```
+
+Load one library part by filename, ignoring case and slash direction. Project-local models are excluded. Raise KeyError for an unknown ID or DocumentError if geometry cannot be loaded.
+
 ### `exit`
 
 ```python
@@ -89,6 +113,282 @@ leocad.exit() -> Never
 ```
 
 Stop Python execution with SystemExit and request a normal window close. The user can cancel closing.
+
+## PartInfo
+
+A snapshot of one library part in its local coordinate system.
+
+Obtain this handle from its owner. Direct construction is unavailable.
+
+### `PartInfo.part_id`
+
+Read-only · `str`
+
+Library filename including its extension.
+
+### `PartInfo.description`
+
+Read-only · `str`
+
+Part description from the library index.
+
+### `PartInfo.bounds`
+
+Read-only · `Bounds`
+
+Bounds of the loaded geometry relative to the part origin.
+
+### `PartInfo.connections`
+
+Read-only · `tuple[Connection, ...]`
+
+Declared connectors in library order, or an empty tuple.
+
+## Connection
+
+A connector in part-local coordinates. Its axis is local +Z.
+
+Obtain this handle from its owner. Direct construction is unavailable.
+
+### `Connection.frame`
+
+Read-only · `tuple[tuple[float, float, float, float], tuple[float, float, float, float], tuple[float, float, float, float], tuple[float, float, float, float]]`
+
+Connector-to-part transform using row vectors. The last row contains the origin.
+
+### `Connection.scale`
+
+Read-only · `tuple[float, float, float]`
+
+Apply these local axis scales before the frame transform.
+
+### `Connection.group`
+
+Read-only · `str`
+
+Connection group, or an empty string.
+
+### `Connection.shape`
+
+Read-only · `CylinderConnection | ClipConnection | FingersConnection | GenericConnection`
+
+Shape-specific connector parameters.
+
+## GenericConnection
+
+A connector defined by a bounding shape and matching rule.
+
+Obtain this handle from its owner. Direct construction is unavailable.
+
+### `GenericConnection.bounds_shape`
+
+Read-only · `str`
+
+Shape of the connector bounds.
+
+### `GenericConnection.dimensions`
+
+Read-only · `tuple[float, float, float]`
+
+Local box half-extents or shape parameters in declaration order.
+
+### `GenericConnection.gender`
+
+Read-only · `str`
+
+Male or female.
+
+### `GenericConnection.match_rule`
+
+Read-only · `str`
+
+Matching rule from the connection declaration.
+
+### `GenericConnection.placement_mode`
+
+Read-only · `str`
+
+Placement mode from the connection declaration.
+
+## FingersConnection
+
+An alternating sequence of hinge fingers.
+
+Obtain this handle from its owner. Direct construction is unavailable.
+
+### `FingersConnection.widths`
+
+Read-only · `tuple[float, ...]`
+
+Finger widths in declaration order.
+
+### `FingersConnection.radius`
+
+Read-only · `float`
+
+Finger radius.
+
+### `FingersConnection.first_gender`
+
+Read-only · `str`
+
+Gender of the first finger.
+
+### `FingersConnection.centered`
+
+Read-only · `bool`
+
+Whether the frame is centered along the axis.
+
+## ClipConnection
+
+A clip connector.
+
+Obtain this handle from its owner. Direct construction is unavailable.
+
+### `ClipConnection.radius`
+
+Read-only · `float`
+
+Clip radius.
+
+### `ClipConnection.length`
+
+Read-only · `float`
+
+Clip length.
+
+### `ClipConnection.centered`
+
+Read-only · `bool`
+
+Whether the frame is centered along the axis.
+
+### `ClipConnection.sliding`
+
+Read-only · `bool`
+
+Whether axial sliding is allowed.
+
+## CylinderConnection
+
+A cylindrical connector with ordered sections.
+
+Obtain this handle from its owner. Direct construction is unavailable.
+
+### `CylinderConnection.sections`
+
+Read-only · `tuple[CylinderSection, ...]`
+
+Sections in declaration order.
+
+### `CylinderConnection.gender`
+
+Read-only · `str`
+
+Male or female.
+
+### `CylinderConnection.caps`
+
+Read-only · `str`
+
+Capped ends, one of none, a, b or both.
+
+### `CylinderConnection.centered`
+
+Read-only · `bool`
+
+Whether the frame is centered along the axis.
+
+### `CylinderConnection.sliding`
+
+Read-only · `bool`
+
+Whether axial sliding is allowed.
+
+## CylinderSection
+
+One section along a cylinder's axis.
+
+Obtain this handle from its owner. Direct construction is unavailable.
+
+### `CylinderSection.profile`
+
+Read-only · `str`
+
+Cross section profile or reference to an adjacent section.
+
+### `CylinderSection.radius`
+
+Read-only · `float`
+
+Section radius.
+
+### `CylinderSection.length`
+
+Read-only · `float`
+
+Section length.
+
+## Bounds
+
+Axis-aligned geometry bounds in LeoCAD coordinates and LDraw units.
+
+Obtain this handle from its owner. Direct construction is unavailable.
+
+### `Bounds.min`
+
+Read-only · `tuple[float, float, float]`
+
+Minimum x, y and z.
+
+### `Bounds.max`
+
+Read-only · `tuple[float, float, float]`
+
+Maximum x, y and z.
+
+## PartSummary
+
+Library metadata without geometry.
+
+Obtain this handle from its owner. Direct construction is unavailable.
+
+### `PartSummary.part_id`
+
+Read-only · `str`
+
+Library filename including its extension.
+
+### `PartSummary.description`
+
+Read-only · `str`
+
+Part description from the library index.
+
+## ColorInfo
+
+A read-only snapshot of one palette color.
+
+Obtain this handle from its owner. Direct construction is unavailable.
+
+### `ColorInfo.code`
+
+Read-only · `int`
+
+LDraw color code accepted by Piece.color. Code 16 inherits the parent color.
+
+### `ColorInfo.name`
+
+Read-only · `str`
+
+Display name from the loaded palette.
+
+### `ColorInfo.rgba`
+
+Read-only · `tuple[float, float, float, float]`
+
+Red, green, blue and alpha channels from 0 to 1. For code 16 this is the palette preview.
 
 ## File
 
@@ -295,6 +595,14 @@ edit(self, label: str, *, add_keys: bool | None = None) -> AbstractContextManage
 ```
 
 Group writes to this model into one undo entry. Use with model.edit(label) and a nonempty single-line label. add_keys accepts only True, False, or None; None or omission inherits the global Add Keys setting for this group's writes. An escaping exception rolls back this group. Other models can be edited independently. Reentering the same model, saving, reloading or closing its file, switching files and leocad.exit() raise DocumentError.
+
+### `Model.save_image`
+
+```python
+save_image(self, path: str | PathLike[str], *, width: int | None = None, height: int | None = None, first_step: int | None = None, last_step: int | None = None, transparent: bool = True, camera: Camera | None = None) -> bool
+```
+
+Save this model without changing the active view. Pass a Camera from this model to evaluate its position, target and up vector at each step. With camera=None, use the active view camera or an automatically framed home view when no view is active. Dimensions default to the image preferences and must be 1 to 32768 pixels. Set transparent=False for the configured background. Omit both steps for the current step or supply either for a single step. Explicit steps must be between 1 and the last model step. Ranges include both endpoints. Multiple images have numbered filenames (build01.png, build02.png). The extension selects the format, with PNG for no extension. Return True or raise DocumentError on render or write failure.
 
 ### `Model.name`
 

@@ -1,6 +1,9 @@
 #include "lc_global.h"
 #include "lc_pythoncollection.h"
 #include "camera.h"
+#include "lc_commandline.h"
+#include "lc_profile.h"
+#include "lc_qutils.h"
 #include "light.h"
 #include "piece.h"
 #include "project.h"
@@ -130,6 +133,74 @@ lcStep lcPythonStep(const lcModel& Model, pybind11::handle Value)
 		throw pybind11::value_error("Expected a positive step up to 100000 or the last model step, whichever is greater.");
 
 	return Step;
+}
+
+static int lcPythonImageDimension(pybind11::handle Value, LC_PROFILE_KEY Preference)
+{
+	if (!Value.is_none() && (!PyLong_Check(Value.ptr()) || PyBool_Check(Value.ptr())))
+		throw pybind11::type_error("Image dimensions must be integers or None.");
+
+	int Dimension;
+
+	try
+	{
+		Dimension = Value.is_none() ? lcGetProfileInt(Preference) : Value.cast<int>();
+	}
+	catch (const pybind11::cast_error&)
+	{
+		throw pybind11::value_error("Image dimensions must fit in an integer.");
+	}
+
+	if (Dimension < 1 || Dimension > LC_MAX_IMAGE_DIMENSION)
+		throw pybind11::value_error("Image dimensions must be between 1 and 32768 pixels.");
+
+	return Dimension;
+}
+
+static bool lcPythonModelSaveImage(const lcPythonModel& Self, pybind11::handle Path, pybind11::handle Width, pybind11::handle Height,
+                                   pybind11::handle FirstStep, pybind11::handle LastStep, pybind11::handle Transparent,
+                                   const std::optional<lcPythonCamera>& Camera)
+{
+	const QString FileName = lcPythonFilePath(Path);
+
+	// __fspath__ can reload or close the file, so resolve the model afterwards.
+	auto [Model, Owner] = Self.GetWithOwner();
+	lcPythonCheckFileEdit(Owner);
+
+	const int ImageWidth = lcPythonImageDimension(Width, LC_PROFILE_IMAGE_WIDTH);
+	const int ImageHeight = lcPythonImageDimension(Height, LC_PROFILE_IMAGE_HEIGHT);
+
+	lcStep Start = Model.GetCurrentStep();
+	lcStep End = Start;
+
+	if (!FirstStep.is_none() || !LastStep.is_none())
+	{
+		Start = lcPythonStep(Model, FirstStep.is_none() ? LastStep : FirstStep);
+		End = FirstStep.is_none() || LastStep.is_none() ? Start : lcPythonStep(Model, LastStep);
+
+		if (End < Start || End > Model.GetLastStep())
+			throw pybind11::value_error("Expected an ordered range within the model's steps.");
+	}
+
+	if (!PyBool_Check(Transparent.ptr()))
+		throw pybind11::type_error("transparent must be a bool.");
+
+	const lcCamera* RenderCamera = nullptr;
+
+	if (Camera)
+	{
+		auto [CameraModel, ModelCamera] = Camera->GetWithModel();
+
+		if (&CameraModel != &Model)
+			throw pybind11::value_error("The camera must belong to this model.");
+
+		RenderCamera = &ModelCamera;
+	}
+
+	const lcBackgroundOptions Background{ Transparent.ptr() == Py_True ? lcBackgroundMode::Transparent : lcBackgroundMode::Opaque };
+	const QString Frame = lcCommandLineOptions::GetImageFrameName(FileName, Start != End);
+	lcPythonDocumentResult(Model.SaveStepImages(Frame, Start != End, ImageWidth, ImageHeight, Start, End, Background, RenderCamera));
+	return true;
 }
 
 static void lcPythonModelSetCurrentStep(const lcPythonModel& Self, pybind11::handle Value)
@@ -308,6 +379,16 @@ void lcPythonRegisterModel(pybind11::module_& Module)
 			"for this group's writes. "
 			"An escaping exception rolls back this group. Other models can be edited independently. "
 			"Reentering the same model, saving, reloading or closing its file, switching files and leocad.exit() raise DocumentError.")
+		.def("save_image", lcPythonModelSaveImage, pybind11::arg("path"), pybind11::kw_only(),
+			pybind11::arg("width") = pybind11::none(), pybind11::arg("height") = pybind11::none(),
+			pybind11::arg("first_step") = pybind11::none(), pybind11::arg("last_step") = pybind11::none(), pybind11::arg("transparent") = true,
+			pybind11::arg("camera") = pybind11::none(),
+			"Save this model without changing the active view. Pass a Camera from this model to evaluate its position, target and up vector at each step. "
+			"With camera=None, use the active view camera or an automatically framed home view when no view is active. "
+			"Dimensions default to the image preferences and must be 1 to 32768 pixels. Set transparent=False for the configured background. "
+			"Omit both steps for the current step or supply either for a single step. Explicit steps must be between 1 and the last model step. "
+			"Ranges include both endpoints. Multiple images have numbered filenames (build01.png, build02.png). "
+			"The extension selects the format, with PNG for no extension. Return True or raise DocumentError on render or write failure.")
 		.def_property("name", lcPythonModelGetName, lcPythonModelSetName,
 			"Rename the model and its references using the Submodels dialog rules. A missing extension defaults to .ldr. Renames cannot be undone and survive edit group rollback.")
 		.def_property("current_step", lcPythonModelGetCurrentStep, lcPythonModelSetCurrentStep,

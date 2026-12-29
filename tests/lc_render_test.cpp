@@ -868,6 +868,73 @@ void lcRenderTests::LeftOutNotice()
 	QVERIFY(!Result.Data.toObject()["simplified"].toBool());
 }
 
+// Images are never made without some of the pieces, and the error says why.
+void lcRenderTests::TooManyPiecesError()
+{
+	LC_TEST_NEEDS_PICTURES();
+
+	QByteArray LDraw("0 FILE main.ldr\n");
+
+	for (int Index = 0; Index < 100; Index++)
+		LDraw += "1 4 " + QByteArray::number(Index % 10 * 20) + " 0 " + QByteArray::number(Index / 10 * 20) + " 1 0 0 0 1 0 0 0 1 part.ldr\n";
+
+	LDraw += "0 FILE part.ldr\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 3005.dat\n";
+
+	lcRenderTestWindow Test;
+	QVERIFY(Test.Open(LDraw));
+
+	const QTemporaryDir Directory;
+	const QString FileName = Directory.filePath("image.png");
+	const QString Expected("The model has too many pieces for an image with all details.");
+	lcResult<void> Saved = Test.GetModel()->SaveStepImages(FileName, false, 64, 64, 1, 1, lcBackgroundOptions(), nullptr);
+	QVERIFY2(Saved, qPrintable(Saved ? QString() : Saved.error()));
+	QVERIFY(QFile::remove(FileName));
+
+	lcSceneLimiter::SetMaxCosts(30.0, 30.0);
+
+	Saved = Test.GetModel()->SaveStepImages(FileName, false, 64, 64, 1, 1, lcBackgroundOptions(), nullptr);
+	QVERIFY(!Saved);
+	QCOMPARE(Saved.error(), Expected);
+	QVERIFY(!QFile::exists(FileName));
+
+	// The first page is for the submodel.
+	const lcMcpToolResult Page = Test.Call("get_instructions_page", { { "page", 1 }, { "width", 200 } });
+	QVERIFY2(Page.Ok, qPrintable(Page.Text));
+	MCP_ERROR(Test.Call("get_instructions_page", { { "page", 2 }, { "width", 200 } }), Expected.toLatin1().constData());
+
+	// All pieces are in the page if they aren't too many for that.
+	lcSceneLimiter::SetMaxCosts(0.0, 0.0);
+	const lcMcpToolResult Complete = Test.Call("get_instructions_page", { { "page", 2 }, { "width", 200 } });
+	lcSceneLimiter::SetMaxCosts(30.0, 1000.0);
+	const lcMcpToolResult Limited = Test.Call("get_instructions_page", { { "page", 2 }, { "width", 200 } });
+	QVERIFY2(Complete.Ok && Limited.Ok, qPrintable(Limited.Text));
+	QVERIFY(lcCountDifferentPixels(QImage::fromData(Limited.Images[0].Bytes), QImage::fromData(Complete.Images[0].Bytes)) <= gMeshOrderPixels);
+	lcSceneLimiter::SetMaxCosts(30.0, 30.0);
+
+	// These show a message.
+	QStringList Messages;
+	const auto CloseMessage = [&Messages]()
+	{
+		QMessageBox* const Message = qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
+
+		if (Message)
+		{
+			Messages.append(Message->text());
+			Message->accept();
+		}
+	};
+
+	QTimer::singleShot(0, Test.Window.get(), CloseMessage);
+	QVERIFY(Test.GetModel()->GetStepImage(64, 64, 1).isNull());
+	QTimer::singleShot(0, Test.Window.get(), CloseMessage);
+	QVERIFY(Test.View->GetStepImage(1).isNull());
+	QTimer::singleShot(0, Test.Window.get(), CloseMessage);
+	Saved = Test.View->SaveStepImages(FileName, false, 1, 1, {});
+	QVERIFY(!Saved);
+	QCOMPARE(Saved.error(), Expected);
+	QCOMPARE(Messages, QStringList({ Expected, Expected, Expected }));
+}
+
 // Copies of a piece in the model that is edited are drawn once too, but selected pieces are always drawn.
 void lcRenderTests::EditedCopies()
 {

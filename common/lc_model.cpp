@@ -1887,6 +1887,7 @@ lcResult<QImage> lcModel::RenderStepImage(bool Zoom, int Width, int Height, lcSt
 {
 	const lcScopedGLContextState GLState;
 	lcRenderTarget Target;
+	lcRenderInfo ImageInfo;
 	QImage Image;
 
 	WaitForAssets();
@@ -1907,12 +1908,15 @@ lcResult<QImage> lcModel::RenderStepImage(bool Zoom, int Width, int Height, lcSt
 					Camera->ZoomExtents(static_cast<float>(Width) / Height, Points, Step, false, true);
 			}
 
-			Image = RenderStepImage(Context, *Camera, Target, Step, Background, Options, Info);
+			Image = RenderStepImage(Context, *Camera, Target, Step, Background, Options, &ImageInfo);
 		}
 	}
 
+	if (Info)
+		*Info = ImageInfo;
+
 	if (Image.isNull())
-		return lcUnexpected(tr("Error creating images."));
+		return lcUnexpected(lcView::GetImageError(ImageInfo));
 
 	return Image;
 }
@@ -1920,6 +1924,7 @@ lcResult<QImage> lcModel::RenderStepImage(bool Zoom, int Width, int Height, lcSt
 QImage lcModel::GetStepImage(int Width, int Height, lcStep Step) const
 {
 	QImage Image;
+	lcRenderInfo Info;
 
 	{
 		const lcScopedGLContextState GLState;
@@ -1927,11 +1932,11 @@ QImage lcModel::GetStepImage(int Width, int Height, lcStep Step) const
 		lcRenderTarget Target;
 
 		if (lcContext* Context = PrepareStepImage(Width, Height, &Camera, Target))
-			Image = RenderStepImage(Context, Camera, Target, Step, {}, lcRenderOptions(), nullptr);
+			Image = RenderStepImage(Context, Camera, Target, Step, {}, lcRenderOptions(), &Info);
 	}
 
 	if (Image.isNull() && gMainWindow)
-		QMessageBox::warning(gMainWindow, tr("Create Step Image"), tr("Error creating images."));
+		QMessageBox::warning(gMainWindow, tr("Create Step Image"), lcView::GetImageError(Info));
 
 	return Image;
 }
@@ -2030,10 +2035,11 @@ lcResult<void> lcModel::SaveStepImages(const QString& BaseName, bool AddStepSuff
 	for (quint64 Index = Start; Index <= End; Index++)
 	{
 		const lcStep Step = static_cast<lcStep>(Index);
-		const QImage Image = RenderStepImage(Context, Camera ? *Camera : DefaultCamera, Target, Step, Background, lcRenderOptions(), nullptr);
+		lcRenderInfo Info;
+		const QImage Image = RenderStepImage(Context, Camera ? *Camera : DefaultCamera, Target, Step, Background, lcRenderOptions(), &Info);
 
 		if (Image.isNull())
-			return lcUnexpected(tr("Error creating images."));
+			return lcUnexpected(lcView::GetImageError(Info));
 
 		QString FileName = BaseName;
 

@@ -339,7 +339,10 @@ public:
 	lcMatrix44 GetProjectionMatrix() const;
 
 	QImage RenderToImage(lcRenderTarget& Target, bool* MissingAssets) const;
-	QImage RenderToImageAtStep(lcRenderTarget& Target, lcStep Step) const;
+	QImage RenderToImageAtStep(lcRenderTarget& Target, lcStep Step, lcRenderInfo* Info) const;
+
+	// Returns what to tell the user if there is no image.
+	static QString GetImageError(const lcRenderInfo& Info);
 	static QImage RenderModelToImageAtStep(lcContext* Context, const lcModel& Model, const lcCamera& Camera, lcRenderTarget& Target, lcStep Step, const lcBackgroundOptions& Background,
 		const lcRenderOptions& Options, lcRenderInfo* Info);
 
@@ -453,7 +456,7 @@ private:
 	lcShadingMode BuildScene(lcScene& Scene, const lcCameraParameters& CameraParameters, const QSize& Size, lcStep Step, bool RenderImage) const;
 	static lcShadingMode BeginScene(lcScene& Scene, const lcCameraParameters& CameraParameters, const QSize& Size, const lcRenderOptions& Options, lcViewType ViewType, bool HasWidget, bool RenderImage);
 	static QImage DrawSceneToImage(lcContext* Context, const lcScene& Scene, lcRenderTarget& Target, const lcBackgroundOptions& Background);
-	QImage RenderToImage(lcRenderTarget& Target, const lcCameraParameters& CameraParameters, lcStep Step, bool* MissingAssets) const;
+	QImage RenderToImage(lcRenderTarget& Target, const lcCameraParameters& CameraParameters, lcStep Step, bool* MissingAssets, lcRenderInfo* Info) const;
 	bool PrepareStepImageTarget(lcRenderTarget& Target) const;
 
 	lcObjectRayTest GetReadyPieceHit(const lcPieceDataRef& PieceData, lcPiece* MovingPiece, bool IgnoreSelected) const;

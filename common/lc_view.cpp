@@ -865,12 +865,13 @@ QImage lcView::GetStepImage(lcStep Step) const
 
 	lcRenderTarget Target;
 	QImage Image;
+	lcRenderInfo Info;
 
 	if (PrepareStepImageTarget(Target))
-		Image = RenderToImageAtStep(Target, Step);
+		Image = RenderToImageAtStep(Target, Step, &Info);
 
 	if (Image.isNull() && gMainWindow)
-		QMessageBox::warning(gMainWindow, tr("Create Step Images"), tr("Error creating images."));
+		QMessageBox::warning(gMainWindow, tr("Create Step Images"), GetImageError(Info));
 
 	return Image;
 }
@@ -881,11 +882,12 @@ lcResult<void> lcView::SaveStepImages(const QString& BaseName, bool AddStepSuffi
 		return lcUnexpected(tr("Error creating images."));
 
 	lcRenderTarget Target;
+	lcRenderInfo Info;
 	bool RenderFailed = !PrepareStepImageTarget(Target);
 
 	for (quint64 Step = Start; !RenderFailed && Step <= End; Step++)
 	{
-		const QImage Image = RenderToImageAtStep(Target, static_cast<lcStep>(Step));
+		const QImage Image = RenderToImageAtStep(Target, static_cast<lcStep>(Step), &Info);
 
 		if (Image.isNull())
 		{
@@ -918,9 +920,9 @@ lcResult<void> lcView::SaveStepImages(const QString& BaseName, bool AddStepSuffi
 	if (RenderFailed)
 	{
 		if (gMainWindow)
-			QMessageBox::warning(gMainWindow, tr("Create Step Images"), tr("Error creating images."));
+			QMessageBox::warning(gMainWindow, tr("Create Step Images"), GetImageError(Info));
 
-		return lcUnexpected(tr("Error creating images."));
+		return lcUnexpected(GetImageError(Info));
 	}
 
 	return lcResult<void>();
@@ -997,15 +999,23 @@ QImage lcView::RenderToImage(lcRenderTarget& Target, bool* MissingAssets) const
 		return QImage();
 	}
 
-	return RenderToImage(Target, GetCameraParameters(), mModel->GetCurrentStep(), MissingAssets);
+	return RenderToImage(Target, GetCameraParameters(), mModel->GetCurrentStep(), MissingAssets, nullptr);
 }
 
-QImage lcView::RenderToImageAtStep(lcRenderTarget& Target, lcStep Step) const
+QImage lcView::RenderToImageAtStep(lcRenderTarget& Target, lcStep Step, lcRenderInfo* Info) const
 {
-	return RenderToImage(Target, GetCameraParametersAtStep(Step), Step, nullptr);
+	return RenderToImage(Target, GetCameraParametersAtStep(Step), Step, nullptr, Info);
 }
 
-QImage lcView::RenderToImage(lcRenderTarget& Target, const lcCameraParameters& CameraParameters, lcStep Step, bool* MissingAssets) const
+QString lcView::GetImageError(const lcRenderInfo& Info)
+{
+	if (Info.LeftOutCount)
+		return tr("The model has too many pieces for an image with all details.");
+
+	return tr("Error creating images.");
+}
+
+QImage lcView::RenderToImage(lcRenderTarget& Target, const lcCameraParameters& CameraParameters, lcStep Step, bool* MissingAssets, lcRenderInfo* Info) const
 {
 	if (MissingAssets)
 		*MissingAssets = false;
@@ -1024,6 +1034,9 @@ QImage lcView::RenderToImage(lcRenderTarget& Target, const lcCameraParameters& C
 
 	if (MissingAssets)
 		*MissingAssets = Scene.HasMissingAssets();
+
+	if (Info)
+		*Info = Scene.GetRenderInfo();
 
 	if (mViewType == lcViewType::View && Scene.GetLimiter().HasLeftOutPieces())
 		return QImage();

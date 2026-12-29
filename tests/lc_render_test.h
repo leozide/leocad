@@ -29,6 +29,7 @@ private slots:
 	void RenderLimitedWheel_data();
 	void RenderLimitedWheel();
 	void LeftOutNotice();
+	void TooManyPiecesError();
 	void EditedCopies();
 	void RayTestCopies();
 	void EditedPiecesLimit();

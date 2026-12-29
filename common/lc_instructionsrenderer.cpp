@@ -140,6 +140,23 @@ static void lcDrawInstructionsOutline(QImage& Image, const QImage& Mask, double 
 	}
 }
 
+// Large models can have less details in a manual, but nobody must miss pieces in it.
+static lcResult<QImage> lcRenderInstructionsStep(const lcInstructionsStep& Step, const QSize& ImageSize, lcCamera& Camera, const lcBackgroundOptions& Background, const lcRenderOptions& Options)
+{
+	lcRenderInfo Info;
+	const lcResult<QImage> Image = Step.Model->RenderStepImage(false, ImageSize.width(), ImageSize.height(), Step.Step, &Camera, Background, Options, &Info);
+
+	if (!Image || !Info.LeftOutCount)
+		return Image;
+
+	lcRenderOptions ExactOptions = Options;
+
+	ExactOptions.Simplify = false;
+	ExactOptions.LimitCost = true;
+
+	return Step.Model->RenderStepImage(false, ImageSize.width(), ImageSize.height(), Step.Step, &Camera, Background, ExactOptions, nullptr);
+}
+
 lcResult<void> lcInstructionsRenderer::DrawStepImage(QPainter& Painter, const lcInstructionsStep& Step, double Dpi)
 {
 	// Very large pages have pictures with a lower resolution, their texts are always sharp.
@@ -195,7 +212,7 @@ lcResult<void> lcInstructionsRenderer::DrawStepImage(QPainter& Painter, const lc
 	Background.Mode = lcBackgroundMode::CustomColor;
 	Background.Color = LC_RGBA(255, 255, 255, 255);
 
-	lcResult<QImage> Rendered = Step.Model->RenderStepImage(false, ImageSize.width(), ImageSize.height(), Step.Step, &Camera, Background, Options, nullptr);
+	lcResult<QImage> Rendered = lcRenderInstructionsStep(Step, ImageSize, Camera, Background, Options);
 
 	if (!Rendered)
 		return lcUnexpected(Rendered.error());
@@ -212,7 +229,7 @@ lcResult<void> lcInstructionsRenderer::DrawStepImage(QPainter& Painter, const lc
 		MaskOptions.HighlightFirstStep = Step.FirstStep;
 		Background.Color = LC_RGBA(0, 0, 0, 255);
 
-		lcResult<QImage> Mask = Step.Model->RenderStepImage(false, ImageSize.width(), ImageSize.height(), Step.Step, &Camera, Background, MaskOptions, nullptr);
+		lcResult<QImage> Mask = lcRenderInstructionsStep(Step, ImageSize, Camera, Background, MaskOptions);
 
 		if (!Mask)
 			return lcUnexpected(Mask.error());

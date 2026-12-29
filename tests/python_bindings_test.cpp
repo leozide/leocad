@@ -773,7 +773,7 @@ static bool lcPythonTestBindings(lcApplication& Application, const QString& Libr
 		if (!Gui)
 		{
 			// The bundled archive supplies cylinders. Exercise the remaining variants in memory.
-			lcConnections Shapes(3);
+			lcConnections Shapes(6);
 			Shapes[0].Shape = lcClipConnection();
 			Shapes[1].Shape = lcFingersConnection{ { 2.0f, 4.0f }, 3.0f };
 			lcGenericConnection Box;
@@ -783,6 +783,11 @@ static bool lcPythonTestBindings(lcApplication& Application, const QString& Libr
 			Shapes[2].Group = "test";
 			Shapes[2].Frame.SetTranslation(lcVector3(4, 5, 6));
 			Shapes[2].Scale = lcVector3(2, 1, 1);
+			using Profile = lcCylinderConnection::SectionProfile;
+			using Caps = lcCylinderConnection::CylinderCaps;
+			Shapes[3].Shape = lcCylinderConnection{ { { Profile::Round, 4, 20 } }, lcConnectionGender::Male, Caps::None, false, true };
+			Shapes[4].Shape = lcCylinderConnection{ { { Profile::Axle, 6, 80 } }, lcConnectionGender::Male, Caps::None, true, true };
+			Shapes[5].Shape = lcCylinderConnection{ { { Profile::Round, 6, 20 } }, lcConnectionGender::Female, Caps::None, true, true };
 			Brick->SetConnections(std::move(Shapes));
 
 			if (!Run("fixture_part = leocad.get_part('3001.dat')"))

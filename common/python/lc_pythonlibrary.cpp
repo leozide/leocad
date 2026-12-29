@@ -199,11 +199,33 @@ void lcPythonRegisterLibrary(pybind11::module_& Module)
 		.def_readonly("match_rule", &lcGenericConnection::MatchRule, "Matching rule from the connection declaration.")
 		.def_readonly("placement_mode", &lcGenericConnection::PlacementMode, "Placement mode from the connection declaration.");
 
+	pybind11::class_<lcConnectionMating>(Module, "ConnectionMating", pybind11::is_final(),
+		"One way two connectors can mate. The first connector is self and the second is other. Distances use LDraw units.")
+		.def_readonly("first_offset", &lcConnectionMating::FirstOffset, "Offset along the first connector's local +Z axis.")
+		.def_readonly("second_offset", &lcConnectionMating::SecondOffset, "Offset along the second connector's local +Z axis.")
+		.def_readonly("direction", &lcConnectionMating::Direction, "Axis direction after mating, +1 for aligned or -1 for opposed.")
+		.def_readonly("travel", &lcConnectionMating::Travel, "Maximum axial displacement in either direction from the mating position.")
+		.def_readonly("travel_on_first", &lcConnectionMating::TravelOnFirst, "When travel is nonzero, True if it applies to the first connector and False for the second.")
+		.def_readonly("axle_in_round_hole", &lcConnectionMating::AxleInRoundHole,
+			"True when this mating pairs an axle with a round hole. Snapping favors an equally close pin fit.")
+		.def_readonly("clip_bar_half_span", &lcConnectionMating::ClipBarHalfSpan,
+			"Half the length of the bar segment that accepts the clip. Snapping uses this to check the picked position. Zero for other matings.");
+
 	pybind11::class_<lcConnection>(Module, "Connection", pybind11::is_final(), "A connector in part-local coordinates. Its axis is local +Z.")
 		.def_property_readonly("frame", [](const lcConnection& Connection) { return lcPythonMatrix(Connection.Frame); }, "Connector-to-part transform using row vectors. The last row contains the origin.")
 		.def_property_readonly("scale", [](const lcConnection& Connection) { return lcPythonVector(Connection.Scale); }, "Apply these local axis scales before the frame transform.")
 		.def_readonly("group", &lcConnection::Group, "Connection group, or an empty string.")
-		.def_readonly("shape", &lcConnection::Shape, "Shape-specific connector parameters.");
+		.def_readonly("shape", &lcConnection::Shape, "Shape-specific connector parameters.")
+		.def("is_compatible_with", [](const lcConnection& Self, const lcConnection& Other)
+		{
+			lcPythonRuntime::CheckApi();
+			return Self.IsCompatibleWith(Other);
+		}, pybind11::arg("other"), "Return True if these connectors have at least one possible mating.")
+		.def("get_matings", [](const lcConnection& Self, const lcConnection& Other)
+		{
+			lcPythonRuntime::CheckApi();
+			return lcPythonSnapshotTuple(Self.GetMatings(Other));
+		}, pybind11::arg("other"), "Return all possible matings in native order, or an empty tuple for incompatible connectors.");
 
 	pybind11::class_<lcPythonPartInfo>(Module, "PartInfo", pybind11::is_final(), "A snapshot of one library part in its local coordinate system.")
 		.def_property_readonly("part_id", [](const lcPythonPartInfo& Part) { return Part.Summary.PartId; }, "Library filename including its extension.")

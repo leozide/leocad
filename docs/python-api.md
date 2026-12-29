@@ -12,7 +12,7 @@ Each changed property creates a separate undo entry unless grouped with Model.ed
 
 Keep a File alive while using its children. Accessing an expired handle raises InvalidHandleError.
 
-[Functions](#functions) · [PartInfo](#partinfo) · [Connection](#connection) · [GenericConnection](#genericconnection) · [FingersConnection](#fingersconnection) · [ClipConnection](#clipconnection) · [CylinderConnection](#cylinderconnection) · [CylinderSection](#cylindersection) · [Bounds](#bounds) · [PartSummary](#partsummary) · [ColorInfo](#colorinfo) · [File](#file) · [ModelCollection](#modelcollection) · [Model](#model) · [Selection](#selection) · [LightCollection](#lightcollection) · [Light](#light) · [CameraCollection](#cameracollection) · [Camera](#camera) · [PieceCollection](#piececollection) · [Piece](#piece) · [Constants](#constants) · [Exceptions](#exceptions)
+[Functions](#functions) · [PartInfo](#partinfo) · [Connection](#connection) · [ConnectionMating](#connectionmating) · [GenericConnection](#genericconnection) · [FingersConnection](#fingersconnection) · [ClipConnection](#clipconnection) · [CylinderConnection](#cylinderconnection) · [CylinderSection](#cylindersection) · [Bounds](#bounds) · [PartSummary](#partsummary) · [ColorInfo](#colorinfo) · [File](#file) · [ModelCollection](#modelcollection) · [Model](#model) · [Selection](#selection) · [LightCollection](#lightcollection) · [Light](#light) · [CameraCollection](#cameracollection) · [Camera](#camera) · [PieceCollection](#piececollection) · [Piece](#piece) · [Constants](#constants) · [Exceptions](#exceptions)
 
 See the [file guide](python-file-model.md) for examples and editor setup.
 
@@ -173,6 +173,70 @@ Connection group, or an empty string.
 Read-only · `CylinderConnection | ClipConnection | FingersConnection | GenericConnection`
 
 Shape-specific connector parameters.
+
+### `Connection.is_compatible_with`
+
+```python
+is_compatible_with(self, other: Connection) -> bool
+```
+
+Return True if these connectors have at least one possible mating.
+
+### `Connection.get_matings`
+
+```python
+get_matings(self, other: Connection) -> tuple[ConnectionMating, ...]
+```
+
+Return all possible matings in native order, or an empty tuple for incompatible connectors.
+
+## ConnectionMating
+
+One way two connectors can mate. The first connector is self and the second is other. Distances use LDraw units.
+
+Obtain this handle from its owner. Direct construction is unavailable.
+
+### `ConnectionMating.first_offset`
+
+Read-only · `float`
+
+Offset along the first connector's local +Z axis.
+
+### `ConnectionMating.second_offset`
+
+Read-only · `float`
+
+Offset along the second connector's local +Z axis.
+
+### `ConnectionMating.direction`
+
+Read-only · `float`
+
+Axis direction after mating, +1 for aligned or -1 for opposed.
+
+### `ConnectionMating.travel`
+
+Read-only · `float`
+
+Maximum axial displacement in either direction from the mating position.
+
+### `ConnectionMating.travel_on_first`
+
+Read-only · `bool`
+
+When travel is nonzero, True if it applies to the first connector and False for the second.
+
+### `ConnectionMating.axle_in_round_hole`
+
+Read-only · `bool`
+
+True when this mating pairs an axle with a round hole. Snapping favors an equally close pin fit.
+
+### `ConnectionMating.clip_bar_half_span`
+
+Read-only · `float`
+
+Half the length of the bar segment that accepts the clip. Snapping uses this to check the picked position. Zero for other matings.
 
 ## GenericConnection
 

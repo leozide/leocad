@@ -168,7 +168,7 @@ def check_part_info():
 
 
 def check_connection_shapes(part):
-    clip, fingers, generic = part.connections
+    clip, fingers, generic, bar, axle, hole = part.connections
     assert isinstance(clip.shape, leocad.ClipConnection) and clip.shape.radius == 4
     assert isinstance(fingers.shape, leocad.FingersConnection)
     assert fingers.shape.widths == (2, 4) and fingers.shape.first_gender == "male"
@@ -176,6 +176,31 @@ def check_connection_shapes(part):
     assert generic.shape.bounds_shape == "box" and generic.shape.dimensions == (1, 2, 3)
     assert generic.group == "test" and generic.frame[3] == (4, 5, 6, 1)
     assert generic.scale == (2, 1, 1)
+
+    assert clip.is_compatible_with(other=bar) is True
+    assert clip.is_compatible_with(generic) is False
+    assert clip.get_matings(generic) == ()
+    matings = clip.get_matings(other=bar)
+    assert isinstance(matings, tuple) and [m.direction for m in matings] == [1, -1]
+    for mating in matings:
+        assert isinstance(mating, leocad.ConnectionMating)
+        assert (mating.first_offset, mating.second_offset) == (4, 10)
+        assert mating.travel == 6 and mating.travel_on_first is False
+        assert mating.axle_in_round_hole is False and mating.clip_bar_half_span == 10
+    reverse = bar.get_matings(clip)[0]
+    assert (reverse.first_offset, reverse.second_offset) == (10, 4)
+    assert reverse.travel_on_first is True
+    fit = axle.get_matings(hole)[0]
+    assert fit.axle_in_round_hole is True and fit.clip_bar_half_span == 0
+    assert fit.travel == 30 and fit.travel_on_first is True
+    for field in ("first_offset", "second_offset", "direction", "travel", "travel_on_first",
+                  "axle_in_round_hole", "clip_bar_half_span"):
+        with check.assertRaises(AttributeError):
+            setattr(fit, field, None)
+    for method in (clip.is_compatible_with, clip.get_matings):
+        with check.assertRaises(TypeError):
+            method(None)
+    check_worker(lambda: clip.is_compatible_with(bar), lambda: clip.get_matings(bar))
 
 
 def check_colors_and_images(gui):

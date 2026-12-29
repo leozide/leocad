@@ -177,6 +177,57 @@ class Connection:
     def shape(self) -> CylinderConnection | ClipConnection | FingersConnection | GenericConnection:
         """Shape-specific connector parameters."""
 
+    def is_compatible_with(self, other: Connection) -> bool:
+        """Return True if these connectors have at least one possible mating."""
+
+    def get_matings(self, other: Connection) -> tuple[ConnectionMating, ...]:
+        """Return all possible matings in native order, or an empty tuple for
+        incompatible connectors.
+        """
+
+
+@final
+class ConnectionMating:
+    """One way two connectors can mate. The first connector is self and the second is
+    other. Distances use LDraw units.
+    """
+
+    def __new__(cls, _native: Never, /) -> Self: ...
+
+    @property
+    def first_offset(self) -> float:
+        """Offset along the first connector's local +Z axis."""
+
+    @property
+    def second_offset(self) -> float:
+        """Offset along the second connector's local +Z axis."""
+
+    @property
+    def direction(self) -> float:
+        """Axis direction after mating, +1 for aligned or -1 for opposed."""
+
+    @property
+    def travel(self) -> float:
+        """Maximum axial displacement in either direction from the mating position."""
+
+    @property
+    def travel_on_first(self) -> bool:
+        """When travel is nonzero, True if it applies to the first connector and
+        False for the second.
+        """
+
+    @property
+    def axle_in_round_hole(self) -> bool:
+        """True when this mating pairs an axle with a round hole. Snapping favors an
+        equally close pin fit.
+        """
+
+    @property
+    def clip_bar_half_span(self) -> float:
+        """Half the length of the bar segment that accepts the clip. Snapping uses
+        this to check the picked position. Zero for other matings.
+        """
+
 
 @final
 class GenericConnection:

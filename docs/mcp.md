@@ -19,7 +19,7 @@ Turn the server on in one of these ways:
 
 - **Preferences > General > MCP Server > Enable MCP server.** This starts the
   server right away and every time LeoCAD starts, until you turn it off again.
-- Start LeoCAD with `leocad --mcp`, which only turns it on for this run.
+- Start LeoCAD with `leocad --mcp-http`, which only turns it on for this run.
 
 The status bar shows `MCP :3845` while the server is on. Its address is
 `http://127.0.0.1:3845/mcp`. To add it to Claude Code:
@@ -81,7 +81,7 @@ unless you change it:
 
 | Option | Meaning |
 |---|---|
-| `--mcp` | Turn on the HTTP server for this run. |
+| `--mcp-http` | Turn on the HTTP server for this run. |
 | `--mcp-stdio` | Use standard input and output, as described above. |
 | `--mcp-port <port>` | Use another port from 1024 to 65535 for this run. |
 
@@ -444,7 +444,7 @@ They show these pieces in a default color.
   window closes without a question. Your work isn't lost: LeoCAD writes a copy of a
   project with unsaved changes when the client disconnects, and again when it's asked
   to end (the signals SIGTERM, SIGINT and SIGHUP, or closing the console on Windows).
-  This is also done if LeoCAD was started with `--mcp`, or if the server was already
+  This is also done if LeoCAD was started with `--mcp-http`, or if the server was already
   turned on in the preferences when it started.
 - A dialog doesn't keep LeoCAD from ending when it gets such a signal: after the copy is saved it's closed as with *Cancel*. If a dialog of the system
   still doesn't close, for example because it asks if a file should be replaced, LeoCAD ends 5 seconds later without it, or 30 seconds later if it's
@@ -453,12 +453,12 @@ They show these pieces in a default color.
 - LeoCAD handles a request to end after the tool that is running, which can take 10
   seconds or more for a very large `put_model`. If the client kills LeoCAD sooner there
   is no new copy.
-- The next time you start LeoCAD without `--mcp` and `--mcp-stdio` it asks what to do
+- The next time you start LeoCAD without `--mcp-http` and `--mcp-stdio` it asks what to do
   with the copy, also if the server is on in the preferences. **Open** opens it as a
   project that was never saved, **Discard** deletes all copies and **Cancel** asks again
   the next time. The question doesn't stop you or the tools. If the project has unsaved changes when you
   click **Open**, LeoCAD asks what to do with them.
-- With `--mcp` or `--mcp-stdio` there is no question, because there could be nobody to
+- With `--mcp-http` or `--mcp-stdio` there is no question, because there could be nobody to
   answer it. The path is written to standard error and is part of the answer of
   `get_project`, so that the assistant can tell you about it and open it for you.
   `save_project` to another file then removes the copy.
@@ -627,7 +627,7 @@ don't need it. What LeoCAD does to keep others out:
 - It only listens on 127.0.0.1, other computers can't connect.
 - Requests must have a local `Host` header with the right port, and web pages of
   other sites are rejected by their `Origin` header.
-- **With `--mcp` or the preference, and without a token, every program and every user on
+- **With `--mcp-http` or the preference, and without a token, every program and every user on
   this computer can control LeoCAD**, and so read and write files with your rights. Set
   a token to prevent this, in the preferences or in the `LEOCAD_MCP_TOKEN` environment
   variable, which overrides the one in the preferences. Clients must send it in the

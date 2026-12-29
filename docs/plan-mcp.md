@@ -21,6 +21,10 @@ per call; instructions with the most important things first; tool annotations (`
 
 ## Status and what happens next (read this first)
 
+**Renamed on 2026-12-29:** the option `--mcp`, which starts the HTTP server in the window, is `--mcp-http` now, because upstream LeoCAD uses `--mcp`
+for a server of its own (headless, only in builds with Python). `--mcp-stdio` and `--mcp-port` are the same. The text below still has the old name
+where it tells what was planned or done.
+
 Branch `mcp-server` in `/home/tranmh/work/leocad`. The sections further down are the original design; they
 are kept as reference and are already carried out unless listed as open here.
 
@@ -583,7 +587,7 @@ finished, reviewed and fixed before phase 2 starts; phase 2 runs through the sam
 - **Build and run both test targets with Qt 5 and with Qt 6** as `tests/README.md` describes (four runs); the
   model-instance target once offscreen and once under `xvfb-run` with `LEOCAD_TEST_NATIVE_INTERFACE=1`.
 - The end-to-end checks below are done with the Qt 5 binary and repeated with the Qt 6 binary.
-- **End to end:** start `xvfb-run build/release/leocad --mcp -l <library.bin>`, then with `curl`:
+- **End to end:** start `xvfb-run build/release/leocad --mcp-http -l <library.bin>`, then with `curl`:
   `initialize`, `tools/list`, `edit_model` with a few bricks, `get_snapshot` (look at the PNG), `save_project`
   to the scratchpad and reload it. The same over `--mcp-stdio` with piped JSON lines, once as host and once as
   proxy to the running instance. Check that stdout carries only JSON-RPC.

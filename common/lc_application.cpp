@@ -1100,7 +1100,7 @@ lcStartupMode lcApplication::Initialize(const QList<QPair<QString, bool>>& Libra
 	if (SaveAndExit)
 		return lcStartupMode::Success;
 
-	if (Options.mMcp || Options.mMcpStdio || lcGetProfileInt(LC_PROFILE_MCP_ENABLED))
+	if (Options.mMcpHttp || Options.mMcpStdio || lcGetProfileInt(LC_PROFILE_MCP_ENABLED))
 	{
 		// Clients that start LeoCAD also end it.
 		mMcpSignalHandler = std::make_unique<lcMcpSignalHandler>();
@@ -1108,7 +1108,7 @@ lcStartupMode lcApplication::Initialize(const QList<QPair<QString, bool>>& Libra
 	}
 
 	// Errors are already on standard error and the window is still useful, also for a client that uses standard input.
-	if (Options.mMcp || Options.mMcpStdio || lcGetProfileInt(LC_PROFILE_MCP_ENABLED))
+	if (Options.mMcpHttp || Options.mMcpStdio || lcGetProfileInt(LC_PROFILE_MCP_ENABLED))
 		static_cast<void>(StartMcpServer(static_cast<quint16>(Options.mMcpPort)));
 
 	if (Options.mMcpStdio)
@@ -1122,7 +1122,7 @@ lcStartupMode lcApplication::Initialize(const QList<QPair<QString, bool>>& Libra
 		}
 	}
 
-	if (Options.mMcp || Options.mMcpStdio)
+	if (Options.mMcpHttp || Options.mMcpStdio)
 	{
 		// There could be nobody who can answer a question.
 		const QStringList RecoveryFiles = GetMcpRecoveryFiles();

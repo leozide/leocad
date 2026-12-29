@@ -252,7 +252,7 @@ class StdioTest(unittest.TestCase):
         self.addCleanup(process.stop)
         return process
 
-    def start_server(self, environment=None, option="--mcp"):
+    def start_server(self, environment=None, option="--mcp-http"):
         """Starts an instance with a window that isn't connected to standard input."""
         arguments = [option] if option else []
 
@@ -333,7 +333,7 @@ class StdioTest(unittest.TestCase):
     @unittest.skipUnless(os.path.exists("/proc/self/net/tcp"), "needs /proc")
     def test_no_network(self):
         """The tests must not contact the server of LeoCAD, which has the version number of the latest release."""
-        for option in ("--mcp", "--mcp-stdio"):
+        for option in ("--mcp-http", "--mcp-stdio"):
             process = self.start_server(option=option)
             end = time.monotonic() + 2
 
@@ -549,7 +549,7 @@ class StdioTest(unittest.TestCase):
         self.assertIn(b"missing.ldr", host.errors)
 
     def test_both_transports(self):
-        host = self.start("--mcp", "--mcp-stdio")
+        host = self.start("--mcp-http", "--mcp-stdio")
         host.ask(INITIALIZE)
         token = self.wait_token()
         failures = []

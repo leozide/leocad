@@ -169,7 +169,7 @@ class Instance(Client):
             self.write_preferences(environment["XDG_CONFIG_HOME"])
             command = [binary]
         else:
-            command = [binary, "--mcp", "--mcp-port", str(self.port)]
+            command = [binary, "--mcp-http", "--mcp-port", str(self.port)]
 
         if debugger:
             command = [sys.executable, os.path.abspath(__file__), "--exec"] + command

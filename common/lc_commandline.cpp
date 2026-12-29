@@ -514,8 +514,8 @@ bool lcCommandLineOptions::ParseExportOption(const QString& Option, QStringList&
 
 bool lcCommandLineOptions::ParseMcpOption(const QString& Option, QStringList& Arguments)
 {
-	if (Option == QLatin1String("--mcp"))
-		mMcp = true;
+	if (Option == QLatin1String("--mcp-http"))
+		mMcpHttp = true;
 	else if (Option == QLatin1String("--mcp-port"))
 	{
 		if (ParseInteger(Option, Arguments, mMcpPort, LC_MCP_MIN_PORT, LC_MCP_MAX_PORT))
@@ -732,8 +732,8 @@ void lcCommandLineOptions::AppendHelp()
 	mStdOut += tr("  -dae, --export-collada [outfile.dae]: Export the model to COLLADA DAE format.\n");
 	mStdOut += tr("  -csv, --export-csv [outfile.csv]: Export the list of pieces used in CSV format.\n");
 	mStdOut += tr("  -html, --export-html [folder]: Create an HTML page for the model.\n");
-	mStdOut += tr("  --mcp: Let local MCP clients use this instance of LeoCAD, at http://127.0.0.1:3845/mcp by default.\n");
-	mStdOut += tr("  --mcp-port <port>: Set the port used by --mcp, --mcp-stdio or the MCP preference (1024 to 65535).\n");
+	mStdOut += tr("  --mcp-http: Let local MCP clients use this instance of LeoCAD, at http://127.0.0.1:3845/mcp by default.\n");
+	mStdOut += tr("  --mcp-port <port>: Set the port used by --mcp-http, --mcp-stdio or the MCP preference (1024 to 65535).\n");
 	mStdOut += tr("  --mcp-stdio: Serve MCP over standard input and output, uses the instance of LeoCAD that already has the MCP port if there is one.\n");
 	mStdOut += tr("  -v, --version: Output version information and exit.\n");
 	mStdOut += tr("  -?, --help: Display this help message and exit.\n");
@@ -860,9 +860,9 @@ void lcCommandLineOptions::ValidateCameraOptions()
 
 void lcCommandLineOptions::ValidateMcpOptions()
 {
-	if (!mExit && (mMcp || mMcpStdio) && HasExportRequest())
+	if (!mExit && (mMcpHttp || mMcpStdio) && HasExportRequest())
 	{
-		mStdErr += tr("%1 cannot be combined with image or export options.\n").arg(QLatin1String(mMcp ? "--mcp" : "--mcp-stdio"));
+		mStdErr += tr("%1 cannot be combined with image or export options.\n").arg(QLatin1String(mMcpHttp ? "--mcp-http" : "--mcp-stdio"));
 		mParseOK = false;
 	}
 
@@ -883,6 +883,6 @@ void lcCommandLineOptions::ValidateMcpOptions()
 		mParseOK = false;
 	}
 
-	if (mSetMcpPort && !mMcp && !mMcpStdio && !lcGetProfileInt(LC_PROFILE_MCP_ENABLED))
-		mStdErr += tr("The '%1' option requires --mcp, --mcp-stdio or the MCP preference.\n").arg(QLatin1String("--mcp-port"));
+	if (mSetMcpPort && !mMcpHttp && !mMcpStdio && !lcGetProfileInt(LC_PROFILE_MCP_ENABLED))
+		mStdErr += tr("The '%1' option requires --mcp-http, --mcp-stdio or the MCP preference.\n").arg(QLatin1String("--mcp-port"));
 }

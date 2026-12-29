@@ -78,7 +78,7 @@ nmake /NOLOGO check "TESTARGS=-o test-results.xml,junitxml -o -,txt"
 
 ## MCP process test
 
-`mcp_stdio_test.py` starts a LeoCAD executable with `--mcp-stdio` and `--mcp`,
+`mcp_stdio_test.py` starts a LeoCAD executable with `--mcp-stdio` and `--mcp-http`,
 and checks what it reads and writes: message framing, the exit when standard
 input is closed, that LeoCAD doesn't contact other computers, unsaved changes, signals and recovery files, forwarding to a running
 instance, the token file, programs that took the port of LeoCAD, servers that aren't LeoCAD or don't answer, and that

@@ -71,7 +71,7 @@ public:
 	QString mSaveCSVName;
 	QString mSaveHTMLName;
 	QList<QPair<QString, bool>> mLibraryPaths;
-	bool mMcp = false;
+	bool mMcpHttp = false;
 	bool mMcpStdio = false;
 	int mMcpPort;
 	QString mStdOut;

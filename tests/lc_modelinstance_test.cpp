@@ -10322,7 +10322,7 @@ void lcModelInstanceTests::CommandLineOptions()
 	QVERIFY(Help.mParseOK);
 	QVERIFY(Help.mExit);
 	QVERIFY(Help.mStdOut.contains("--background-gradient"));
-	for (const char* Option : { "--mcp:", "--mcp-port", "--mcp-stdio" })
+	for (const char* Option : { "--mcp-http:", "--mcp-port", "--mcp-stdio" })
 		QVERIFY(Help.mStdOut.contains(Option));
 
 	QTemporaryFile Model;
@@ -10410,22 +10410,23 @@ void lcModelInstanceTests::CommandLineMcp_data()
 	QTest::addColumn<int>("Port");
 	QTest::addColumn<QString>("Message");
 	const QString InvalidValue = "Invalid parameter value specified for the '--mcp-port' option";
-	const QString Conflict = "--mcp cannot be combined with image or export options.";
+	const QString Conflict = "--mcp-http cannot be combined with image or export options.";
 	QTest::newRow("default") << QStringList() << true << false << false << 3845 << QString();
-	QTest::newRow("enabled") << QStringList{ "--mcp" } << true << true << false << 3845 << QString();
-	QTest::newRow("port") << QStringList{ "--mcp", "--mcp-port", "4000" } << true << true << false << 4000 << QString();
-	QTest::newRow("lowest-port") << QStringList{ "--mcp-port", "1024", "--mcp" } << true << true << false << 1024 << QString();
-	QTest::newRow("highest-port") << QStringList{ "--mcp", "--mcp-port", "65535" } << true << true << false << 65535 << QString();
+	QTest::newRow("enabled") << QStringList{ "--mcp-http" } << true << true << false << 3845 << QString();
+	QTest::newRow("old-name") << QStringList{ "--mcp" } << false << false << false << 3845 << QString("'--mcp'");
+	QTest::newRow("port") << QStringList{ "--mcp-http", "--mcp-port", "4000" } << true << true << false << 4000 << QString();
+	QTest::newRow("lowest-port") << QStringList{ "--mcp-port", "1024", "--mcp-http" } << true << true << false << 1024 << QString();
+	QTest::newRow("highest-port") << QStringList{ "--mcp-http", "--mcp-port", "65535" } << true << true << false << 65535 << QString();
 	QTest::newRow("stdio") << QStringList{ "--mcp-stdio", "--mcp-port", "4000" } << true << false << true << 4000 << QString();
-	QTest::newRow("port-only") << QStringList{ "--mcp-port", "4000" } << true << false << false << 4000 << QString("requires --mcp, --mcp-stdio or the MCP preference");
-	QTest::newRow("missing-port") << QStringList{ "--mcp", "--mcp-port" } << false << true << false << 3845 << QString("Not enough parameters for the '--mcp-port' option.");
-	QTest::newRow("option-as-port") << QStringList{ "--mcp-port", "--mcp" } << false << true << false << 3845 << QString("Not enough parameters for the '--mcp-port' option.");
-	QTest::newRow("reserved-port") << QStringList{ "--mcp", "--mcp-port", "1023" } << false << true << false << 3845 << InvalidValue;
-	QTest::newRow("large-port") << QStringList{ "--mcp", "--mcp-port", "65536" } << false << true << false << 3845 << InvalidValue;
-	QTest::newRow("bad-port") << QStringList{ "--mcp", "--mcp-port", "80a" } << false << true << false << 3845 << InvalidValue;
-	QTest::newRow("image") << QStringList{ "--mcp", "-i", "out.png" } << false << true << false << 3845 << Conflict;
-	QTest::newRow("export") << QStringList{ "--export-csv", "out.csv", "--mcp" } << false << true << false << 3845 << Conflict;
-	QTest::newRow("both") << QStringList{ "--mcp", "--mcp-stdio" } << true << true << true << 3845 << QString();
+	QTest::newRow("port-only") << QStringList{ "--mcp-port", "4000" } << true << false << false << 4000 << QString("requires --mcp-http, --mcp-stdio or the MCP preference");
+	QTest::newRow("missing-port") << QStringList{ "--mcp-http", "--mcp-port" } << false << true << false << 3845 << QString("Not enough parameters for the '--mcp-port' option.");
+	QTest::newRow("option-as-port") << QStringList{ "--mcp-port", "--mcp-http" } << false << true << false << 3845 << QString("Not enough parameters for the '--mcp-port' option.");
+	QTest::newRow("reserved-port") << QStringList{ "--mcp-http", "--mcp-port", "1023" } << false << true << false << 3845 << InvalidValue;
+	QTest::newRow("large-port") << QStringList{ "--mcp-http", "--mcp-port", "65536" } << false << true << false << 3845 << InvalidValue;
+	QTest::newRow("bad-port") << QStringList{ "--mcp-http", "--mcp-port", "80a" } << false << true << false << 3845 << InvalidValue;
+	QTest::newRow("image") << QStringList{ "--mcp-http", "-i", "out.png" } << false << true << false << 3845 << Conflict;
+	QTest::newRow("export") << QStringList{ "--export-csv", "out.csv", "--mcp-http" } << false << true << false << 3845 << Conflict;
+	QTest::newRow("both") << QStringList{ "--mcp-http", "--mcp-stdio" } << true << true << true << 3845 << QString();
 	QTest::newRow("stdio-image") << QStringList{ "--mcp-stdio", "-i", "out.png" } << false << false << true << 3845 << QString("--mcp-stdio cannot be combined with image or export options.");
 	QTest::newRow("stdio-version") << QStringList{ "--mcp-stdio", "--version" } << false << false << true << 3845 << QString("--mcp-stdio cannot be combined with --version or --help.");
 	QTest::newRow("stdio-help") << QStringList{ "--help", "--mcp-stdio" } << false << false << true << 3845 << QString("--mcp-stdio cannot be combined with --version or --help.");
@@ -10442,7 +10443,7 @@ void lcModelInstanceTests::CommandLineMcp()
 	Arguments = QStringList{ "leocad", "model.ldr" } + Arguments;
 	const lcCommandLineOptions Options(Arguments);
 	QCOMPARE(Options.mParseOK, Valid);
-	QCOMPARE(Options.mMcp, Enabled);
+	QCOMPARE(Options.mMcpHttp, Enabled);
 	QCOMPARE(Options.mMcpStdio, Stdio);
 	QCOMPARE(Options.mMcpPort, Port);
 	QVERIFY(Options.mStdOut.isEmpty());

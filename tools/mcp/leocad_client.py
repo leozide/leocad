@@ -147,7 +147,7 @@ class Instance(Client):
     Other programs on the computer can't use its server, because they don't know the token.
     """
 
-    def __init__(self, binary, library, directory, limit=1200, min_free=3, name="leocad-client", debugger=False, variables=None):
+    def __init__(self, binary, library, directory, limit=1200, min_free=3, name="leocad-client", debugger=False, variables=None, preferences=False):
         super().__init__("http://127.0.0.1:%d/mcp" % free_port(), secrets.token_hex(32), limit, name)
         self.min_free = min_free
         self.pid = None
@@ -164,7 +164,12 @@ class Instance(Client):
         environment["TMPDIR"] = directory
         os.makedirs(environment["XDG_RUNTIME_DIR"], mode=0o700, exist_ok=True)
 
-        command = [binary, "--mcp", "--mcp-port", str(self.port)]
+        if preferences:
+            # Like a user who turned the server on in the window, LeoCAD can ask questions then.
+            self.write_preferences(environment["XDG_CONFIG_HOME"])
+            command = [binary]
+        else:
+            command = [binary, "--mcp", "--mcp-port", str(self.port)]
 
         if debugger:
             command = [sys.executable, os.path.abspath(__file__), "--exec"] + command
@@ -183,6 +188,13 @@ class Instance(Client):
         except BaseException:
             self.stop()
             raise
+
+    def write_preferences(self, folder):
+        folder = os.path.join(folder, "LeoCAD Software")
+        os.makedirs(folder, exist_ok=True)
+
+        with open(os.path.join(folder, "LeoCAD.conf"), "a", encoding="utf-8") as file:
+            file.write("\n[MCP]\nEnabled=1\nPort=%d\n" % self.port)
 
     def wait_until_ready(self, binary):
         start = time.monotonic()

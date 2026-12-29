@@ -620,12 +620,16 @@ void lcMcpLargeTests::McpRepeatedModelsCancel()
 	const int LastCount = Count;
 	QVERIFY2(LastCount >= 3 * 17, qPrintable(QString::number(LastCount)));
 
-	// Each model has a check after its size, so this one is there.
-	Count = 0;
-	const lcResult<void> Result = gApplication->LoadAndSetProject(Test.FilePath("large.mpd"), [&Count, LastCount]() { return ++Count < LastCount - 5; });
-	QVERIFY(!Result);
-	QVERIFY2(Result.error().contains("canceled"), qPrintable(Result.error()));
-	QCOMPARE(gApplication->GetProject(), Loaded);
+	// Each model has a check after its size, and the last one is after everything was read.
+	for (const int StopCount : { LastCount - 5, LastCount })
+	{
+		Count = 0;
+		const lcResult<void> Result = gApplication->LoadAndSetProject(Test.FilePath("large.mpd"), [&Count, StopCount]() { return ++Count < StopCount; });
+		QVERIFY(!Result);
+		QVERIFY2(Result.error().contains("canceled"), qPrintable(Result.error()));
+		QCOMPARE(gApplication->GetProject(), Loaded);
+		QCOMPARE(Count, StopCount);
+	}
 }
 
 void lcMcpLargeTests::McpOpenErrors_data()

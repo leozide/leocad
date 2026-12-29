@@ -25,6 +25,7 @@ from window_input import FrameLog, WindowInput
 
 LEOCAD = ""
 LIBRARY = ""
+BRICK = "1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n"
 
 
 def nested_models(count, levels, near):
@@ -50,9 +51,9 @@ class WindowTest(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         self.directory = directory.name
 
-    def start(self, **variables):
+    def start(self, preferences=False, **variables):
         path = os.path.join(self.directory, "frames.log")
-        app = Instance(LEOCAD, LIBRARY, self.directory, limit=300, variables={"LEOCAD_FRAME_LOG": path, "XDG_CURRENT_DESKTOP": "", **variables})
+        app = Instance(LEOCAD, LIBRARY, self.directory, limit=300, preferences=preferences, variables={"LEOCAD_FRAME_LOG": path, "XDG_CURRENT_DESKTOP": "", **variables})
         self.addCleanup(app.stop)
         self.frames = FrameLog(path)
 
@@ -156,6 +157,74 @@ class WindowTest(unittest.TestCase):
             self.assertIn("3001.dat", file.read())
 
         os.remove(copies[0])
+
+    def start_with_copy(self):
+        """Starts LeoCAD like a user does, when there is a copy of a project with two bricks from the last time. Returns it with its window and the one of the question."""
+        folder = os.path.join(self.directory, "data", "LeoCAD Software", "LeoCAD")
+        os.makedirs(folder)
+        self.copy = os.path.join(folder, "mcp-recovery-20260101-000000-1.mpd")
+
+        with open(self.copy, "w", encoding="ascii") as file:
+            file.write("0 FILE rescued.ldr\n" + BRICK + BRICK.replace(" 0 0 0 ", " 0 -24 0 ", 1) + "0 NOFILE\n")
+
+        app = self.start(preferences=True)
+        window = WindowInput(app, self.frames)
+        self.addCleanup(window.close)
+
+        def find_questions():
+            return [item[1] for item in window.list_windows() if item[1] != window.window and item[2] > 200 and item[3] > 40]
+
+        self.wait_for(find_questions)
+        time.sleep(1)
+
+        return app, window, find_questions()[0]
+
+    def get_project(self, app):
+        return app.call("get_project", {})[0]["structuredContent"]
+
+    def count_pieces(self, app):
+        return len(app.call("get_model", {})[0]["structuredContent"]["pieces"])
+
+    def test_recovery_question(self):
+        """The question at the start doesn't stop a client, and its answer can be about a time when there was another project."""
+        app, window, question = self.start_with_copy()
+        path = self.write_file("other.ldr", BRICK)
+        app.call("open_project", {"path": path})
+        self.assertEqual(self.count_pieces(app), 1)
+        self.assertEqual(self.get_project(app)["recovery_files"], [self.copy])
+
+        window.focus(question)
+        window.press(["Return"])
+        self.wait_for(lambda: self.count_pieces(app) == 2)
+        project = self.get_project(app)
+        self.assertEqual([model["name"] for model in project["models"]], ["rescued.ldr"])
+        self.assertFalse(project.get("file"))
+        self.assertTrue(project["modified"])
+
+        # The project is still only in the copy, which has the name of a file in use now.
+        self.assertFalse(os.path.exists(self.copy))
+        self.assertEqual(len(os.listdir(os.path.dirname(self.copy))), 1)
+
+        with open(path, encoding="ascii") as file:
+            self.assertEqual(file.read(), BRICK)
+
+    def test_recovery_question_with_changes(self):
+        """The changes of a client are only lost if the user agrees."""
+        app, window, question = self.start_with_copy()
+        app.call("new_project", {})
+        app.call("edit_model", {"ops": [{"op": "add", "part": "3001.dat", "color": 4, "position": [0, 0, 0]}]})
+
+        window.focus(question)
+        window.press(["Return"])
+        self.wait_for(lambda: not self.get_project(app)["state"]["accepts_changes"])
+        time.sleep(0.5)
+        dialog = max(item for item in window.list_windows() if item[1] not in (window.window, question) and item[2] > 200 and item[3] > 40)[1]
+        window.focus(dialog)
+        window.press(["Escape"])
+        self.wait_for(lambda: self.get_project(app)["state"]["accepts_changes"])
+        self.assertEqual(self.count_pieces(app), 1)
+        self.assertTrue(self.get_project(app)["modified"])
+        self.assertEqual(self.get_project(app)["recovery_files"], [self.copy])
 
     def test_signals_during_dialog(self):
         for number in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):

@@ -74,20 +74,16 @@ QString lcMcpCheckReference(const QString& Name)
 }
 
 // Returns an error if the numbers of a piece are not usable, starting with the position.
-static QString lcMcpCheckPlacement(const QStringList& Numbers, bool Primitive)
+static QString lcMcpCheckPlacement(const std::array<float, 12>& Numbers, const QStringList& Words, bool Primitive)
 {
 	lcMcpTransform Transform;
 
 	for (int Index = 0; Index < 12; Index++)
 	{
-		bool Ok = false;
-		const float Value = Numbers[Index].toFloat(&Ok);
-
-		if (!Ok || !std::isfinite(Value))
-			return QString::fromLatin1("'%1' is not a number.").arg(Numbers[Index]);
+		const float Value = Numbers[Index];
 
 		if (fabs(Value) > (Index < 3 ? LC_MCP_MAX_POSITION : LC_MCP_MAX_SCALE))
-			return QString::fromLatin1("'%1' is out of range.").arg(Numbers[Index]);
+			return QString::fromLatin1("'%1' is out of range.").arg(Words[Index]);
 
 		if (Index < 3)
 			Transform.Position[Index] = Value;
@@ -226,9 +222,31 @@ protected:
 	bool mInTexture = false;
 };
 
+// Says what is wrong with a line of type 1 that can't be read.
+static QString lcMcpExplainPieceLine(const QStringList& Tokens, const QString& Error)
+{
+	if (Tokens.size() < 15)
+		return QLatin1String("a piece must be written as '1 color x y z a b c d e f g h i part'.");
+
+	bool Ok = false;
+	const bool Hexadecimal = Tokens[1].startsWith(QLatin1String("0x"), Qt::CaseInsensitive);
+
+	(void)Tokens[1].toUInt(&Ok, Hexadecimal ? 16 : 10);
+
+	if (!Ok)
+		return QString::fromLatin1("'%1' is not a color code, write a direct color as 0x2RRGGBB.").arg(Tokens[1]);
+
+	for (const QString& Token : Tokens.mid(2, 12))
+		if (!std::isfinite(Token.toFloat(&Ok)) || !Ok)
+			return QString::fromLatin1("'%1' is not a number.").arg(Token);
+
+	return QString::fromLatin1("invalid piece reference, %1.").arg(Error);
+}
+
 // Checks the text of a single model and converts it to the format that lcModel::LoadLDraw() expects.
 // Lines that could use other files are only accepted if they are already in the model that is replaced.
-static lcResult<QByteArray> lcMcpPrepareLDraw(const QString& Text, const QString& Name, const lcModel* Existing, lcMcpTextureFilter* TextureFilter, QStringList& Warnings)
+// FirstLine is the number of the first line in the file, or 0 for text that isn't from a file.
+static lcResult<QByteArray> lcMcpPrepareLDraw(const QString& Text, const QString& Name, int FirstLine, const lcModel* Existing, lcMcpTextureFilter* TextureFilter, QStringList& Warnings)
 {
 	QByteArray LDraw;
 	std::unordered_set<std::string> ExistingLines;
@@ -250,8 +268,12 @@ static lcResult<QByteArray> lcMcpPrepareLDraw(const QString& Text, const QString
 			Line.chop(1);
 
 		const QStringList Tokens = Line.simplified().split(QLatin1Char(' '));
-		const auto MakeError = [LineNumber](const QString& Error)
+		const auto MakeError = [LineNumber, FirstLine, &Name](const QString& Error)
 		{
+			// The same place as in the messages for a file that is opened.
+			if (FirstLine)
+				return lcUnexpected(QString::fromLatin1("Model '%1', line %2: %3").arg(Name, QString::number(FirstLine + LineNumber - 1), Error));
+
 			return lcUnexpected(QString::fromLatin1("Line %1 of the LDraw text: %2").arg(QString::number(LineNumber), Error));
 		};
 
@@ -314,23 +336,20 @@ static lcResult<QByteArray> lcMcpPrepareLDraw(const QString& Text, const QString
 			if (Finished)
 				return MakeError(QLatin1String("piece reference outside a model."));
 
-			if (Tokens.size() < 15)
-				return MakeError(QLatin1String("a piece must be written as '1 color x y z a b c d e f g h i part'."));
+			QTextStream LineStream(&Line, QIODevice::ReadOnly);
+			QString Type;
+			LineStream >> Type;
 
-			bool Ok = false;
-			const bool Hexadecimal = Tokens[1].startsWith(QLatin1String("0x"), Qt::CaseInsensitive);
+			const lcResult<lcModelPieceLine> PieceLine = lcModel::ParsePieceLine(Line, LineStream);
 
-			(void)Tokens[1].toUInt(&Ok, Hexadecimal ? 16 : 10);
+			if (!PieceLine)
+				return MakeError(lcMcpExplainPieceLine(Tokens, PieceLine.error()));
 
-			if (!Ok)
-				return MakeError(QString::fromLatin1("'%1' is not a color code, write a direct color as 0x2RRGGBB.").arg(Tokens[1]));
-
-			// The loader uses the rest of the line as it is.
-			const QString PartName = Line.trimmed().section(QRegularExpression(QLatin1String("\\s+")), 14).trimmed();
+			const QString& PartName = PieceLine.value().PartName;
 			QString Error = lcMcpCheckReference(PartName);
 
 			if (Error.isEmpty())
-				Error = lcMcpCheckPlacement(Tokens.mid(2, 12), lcMcpIsPrimitive(PartName));
+				Error = lcMcpCheckPlacement(PieceLine.value().Numbers, Tokens.mid(2, 12), lcMcpIsPrimitive(PartName));
 
 			if (!Error.isEmpty())
 				return MakeError(Error);
@@ -462,7 +481,7 @@ lcMcpToolResult lcMcpCommands::PutModel(const QJsonObject& Arguments)
 		return lcMcpToolResult::Error(QString::fromLatin1("A model named '%1' already exists. Set replace to true to replace its contents.").arg(Name));
 
 	QStringList Warnings;
-	const lcResult<QByteArray> Prepared = lcMcpPrepareLDraw(Arguments.value(QLatin1String("ldraw")).toString(), Name, ExistingModel, nullptr, Warnings);
+	const lcResult<QByteArray> Prepared = lcMcpPrepareLDraw(Arguments.value(QLatin1String("ldraw")).toString(), Name, 0, ExistingModel, nullptr, Warnings);
 
 	if (!Prepared)
 		return lcMcpToolResult::Error(Prepared.error());
@@ -498,6 +517,7 @@ struct lcMcpDocumentModel
 	QString Name;
 	int Begin;
 	int End;
+	int FirstLine; // The number of the line at Begin.
 };
 
 // Returns the number of lines that are not empty.
@@ -573,7 +593,7 @@ static lcResult<std::vector<lcMcpDocumentModel>> lcMcpSplitDocument(const QByteA
 					// A model without a name can also end before the first one with a name.
 					if (HasGeometry)
 					{
-						Models.push_back({ FileName, 0, FirstBlockEnd });
+						Models.push_back({ FileName, 0, FirstBlockEnd, 1 });
 						Names.insert(lcPiecesLibrary::NormalizePieceDataName(FileName.toLatin1().constData()));
 					}
 				}
@@ -584,7 +604,7 @@ static lcResult<std::vector<lcMcpDocumentModel>> lcMcpSplitDocument(const QByteA
 					return lcUnexpected(Project::tr("Line %1: Duplicate model '%2'. Model names are case-insensitive.").arg(QString::number(LineNumber), Name));
 
 				if (IsFile)
-					Models.push_back({ Name, End, static_cast<int>(Document.size()) });
+					Models.push_back({ Name, End, static_cast<int>(Document.size()), LineNumber + 1 });
 
 				if (IsData)
 					EmbeddedData.append(Name);
@@ -605,7 +625,7 @@ static lcResult<std::vector<lcMcpDocumentModel>> lcMcpSplitDocument(const QByteA
 			Warnings.append(QString::fromLatin1("%1 lines before the first model were not imported.").arg(LineCount));
 	}
 	else if (Models.empty())
-		Models.push_back({ FileName, 0, FirstBlockEnd == -1 ? static_cast<int>(Document.size()) : FirstBlockEnd });
+		Models.push_back({ FileName, 0, FirstBlockEnd == -1 ? static_cast<int>(Document.size()) : FirstBlockEnd, 1 });
 
 	if (!EmbeddedData.isEmpty())
 		Warnings.append(QLatin1String("embedded data was not imported: ") + EmbeddedData.join(QLatin1String(", ")));
@@ -637,7 +657,7 @@ lcMcpToolResult lcMcpCommands::ImportModels(const QJsonObject& Arguments)
 	const std::function<bool()> Progress = GetPollFunction();
 
 	// Checks a model before the first change, and returns an error if it can't be used.
-	const auto AddModel = [&](const QString& ModelName, const QString& LDraw)
+	const auto AddModel = [&](const QString& ModelName, const QString& LDraw, int FirstLine)
 	{
 		if (!Progress())
 			return QString::fromLatin1("The import was canceled. Nothing was imported.");
@@ -654,10 +674,10 @@ lcMcpToolResult lcMcpCommands::ImportModels(const QJsonObject& Arguments)
 
 		QStringList ModelWarnings; // Files of old versions can have thousands of models with the same ones.
 		lcMcpTextureFilter TextureFilter(SkippedPictures);
-		lcResult<QByteArray> Prepared = lcMcpPrepareLDraw(LDraw, ModelName, ExistingModel, &TextureFilter, ModelWarnings);
+		lcResult<QByteArray> Prepared = lcMcpPrepareLDraw(LDraw, ModelName, FirstLine, ExistingModel, &TextureFilter, ModelWarnings);
 
 		if (!Prepared)
-			return QString::fromLatin1("Model '%1': %2").arg(ModelName, Prepared.error());
+			return Prepared.error();
 
 		Models.emplace_back(ModelName, std::move(Prepared.value()));
 
@@ -683,7 +703,7 @@ lcMcpToolResult lcMcpCommands::ImportModels(const QJsonObject& Arguments)
 
 		for (const lcMcpDocumentModel& Model : DocumentModels.value())
 		{
-			const QString Error = AddModel(Model.Name, QString::fromUtf8(Document.constData() + Model.Begin, Model.End - Model.Begin));
+			const QString Error = AddModel(Model.Name, QString::fromUtf8(Document.constData() + Model.Begin, Model.End - Model.Begin), Model.FirstLine);
 
 			if (!Error.isEmpty())
 				return lcMcpToolResult::Error(Error);
@@ -698,7 +718,7 @@ lcMcpToolResult lcMcpCommands::ImportModels(const QJsonObject& Arguments)
 
 		for (auto& [ModelName, LDraw] : Document.value().Models)
 		{
-			const QString Error = AddModel(ModelName, QString::fromUtf8(LDraw));
+			const QString Error = AddModel(ModelName, QString::fromUtf8(LDraw), 1);
 
 			if (!Error.isEmpty())
 				return lcMcpToolResult::Error(Error);

@@ -2236,7 +2236,7 @@ lcResult<void> Project::LoadLDrawDocument(const QByteArray& FileData, const Proj
 		QBuffer ModelBuffer;
 		ModelBuffer.setData(mDocumentBlocks[Entry.first->LayoutIndex].Raw);
 		ModelBuffer.open(QIODevice::ReadOnly);
-		const lcResult<void> Loaded = Entry.second->LoadLDraw(ModelBuffer, this);
+		const lcResult<void> Loaded = Entry.second->LoadLDraw(ModelBuffer, this, Entry.first->LineNumber);
 
 		if (!Loaded)
 			return Loaded;

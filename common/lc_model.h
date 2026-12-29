@@ -179,6 +179,13 @@ struct lcModelAssetSourceState
 	bool PreferCurrentDirectory;
 };
 
+struct lcModelPieceLine
+{
+	int ColorCode = 0;
+	std::array<float, 12> Numbers = {}; // The position and the matrix.
+	QString PartName;
+};
+
 class lcModelProperties
 {
 public:
@@ -517,6 +524,10 @@ public:
 	void SaveLDraw(QTextStream& Stream, bool SelectedOnly, lcStep LastStep, lcModelSaveMode SaveMode) const;
 	// Can stop in the middle, see Project::ContinueLoad().
 	lcResult<void> LoadLDraw(QIODevice& Device, Project* Project);
+	lcResult<void> LoadLDraw(QIODevice& Device, Project* Project, int FirstLineNumber); // The number of the first line in the file, for messages.
+
+	// Reads what is after the type in a line of type 1, from a stream of this line. Files and text from other places use the same rules.
+	static lcResult<lcModelPieceLine> ParsePieceLine(const QString& Line, QTextStream& LineStream);
 	bool LoadLDD(const QString& FileData);
 	bool LoadInventory(const std::vector<lcSetInventoryItem>& SetInventory);
 	void Merge(std::unique_ptr<lcModel> Other);

@@ -979,7 +979,44 @@ lcStep lcModel::GetEmptyLastSteps(lcStep LastPieceStep) const
 	return LastPieceStep < mFileLastStep ? lcMin(mFileEmptySteps, static_cast<lcStep>(1)) : mFileEmptySteps;
 }
 
+lcResult<lcModelPieceLine> lcModel::ParsePieceLine(const QString& Line, QTextStream& LineStream)
+{
+	lcModelPieceLine Piece;
+
+	// The stream also reads the beginning of a word as a number, and a line without the last number would use the part 3001.dat as 3001 and dat.
+	const auto IsAtSpace = [&Line, &LineStream]()
+	{
+		const int Position = static_cast<int>(LineStream.pos());
+
+		return Position >= Line.size() || Line[Position].isSpace();
+	};
+
+	LineStream >> Piece.ColorCode;
+	bool Valid = IsAtSpace();
+
+	for (float& Number : Piece.Numbers)
+	{
+		LineStream >> Number;
+		Valid = Valid && std::isfinite(Number) && IsAtSpace();
+	}
+
+	if (!Valid || LineStream.status() != QTextStream::Ok)
+		return lcUnexpected(tr("the color, position and matrix must be 13 numbers"));
+
+	Piece.PartName = LineStream.readAll().trimmed();
+
+	if (Piece.PartName.isEmpty())
+		return lcUnexpected(tr("the name of the part is missing"));
+
+	return Piece;
+}
+
 lcResult<void> lcModel::LoadLDraw(QIODevice& Device, Project* Project)
+{
+	return LoadLDraw(Device, Project, 1);
+}
+
+lcResult<void> lcModel::LoadLDraw(QIODevice& Device, Project* Project, int FirstLineNumber)
 {
 	std::unique_ptr<lcPiece> Piece;
 	std::unique_ptr<lcCamera> Camera;
@@ -1190,26 +1227,19 @@ lcResult<void> lcModel::LoadLDraw(QIODevice& Device, Project* Project)
 		else if (Token == QLatin1String("1"))
 		{
 			ReadingHeader = false;
-			int ColorCode;
-			LineStream >> ColorCode;
+			const lcResult<lcModelPieceLine> PieceLine = ParsePieceLine(Line, LineStream);
 
-			float IncludeMatrix[12] = {};
-			for (int TokenIdx = 0; TokenIdx < 12; TokenIdx++)
-				LineStream >> IncludeMatrix[TokenIdx];
+			if (!PieceLine)
+			{
+				Error = tr("Model '%1', line %2: invalid piece reference, %3.").arg(GetFileName(), QString::number(FirstLineNumber + LineNumber - 1), PieceLine.error());
+				break;
+			}
 
+			const std::array<float, 12>& IncludeMatrix = PieceLine.value().Numbers;
 			lcMatrix44 IncludeTransform(lcVector4(IncludeMatrix[3], IncludeMatrix[6], IncludeMatrix[9], 0.0f), lcVector4(IncludeMatrix[4], IncludeMatrix[7], IncludeMatrix[10], 0.0f),
 										lcVector4(IncludeMatrix[5], IncludeMatrix[8], IncludeMatrix[11], 0.0f), lcVector4(IncludeMatrix[0], IncludeMatrix[1], IncludeMatrix[2], 1.0f));
 
-			QString PartId = LineStream.readAll().trimmed();
-
-			if (LineStream.status() != QTextStream::Ok || PartId.isEmpty() ||
-				!std::all_of(std::begin(IncludeMatrix), std::end(IncludeMatrix), [](float Value) { return std::isfinite(Value); }))
-			{
-				const QString Reason = LineStream.status() == QTextStream::Ok && PartId.isEmpty() ? tr("the name of the part is missing") : tr("the color, position and matrix must be 13 numbers");
-
-				Error = tr("Model '%1', line %2: invalid piece reference, %3.").arg(GetFileName(), QString::number(LineNumber), Reason);
-				break;
-			}
+			const QString PartId = PieceLine.value().PartName;
 
 			QByteArray CleanId = PartId.toLatin1().toUpper().replace('\\', '/');
 
@@ -1243,7 +1273,7 @@ lcResult<void> lcModel::LoadLDraw(QIODevice& Device, Project* Project)
 
 				if (PieceData->IsModel() && PieceData->GetModel()->IncludesModel(this))
 				{
-					Error = tr("Model '%1', line %2: reference to '%3' would create a circular reference.").arg(GetFileName()).arg(LineNumber).arg(PartId);
+					Error = tr("Model '%1', line %2: reference to '%3' would create a circular reference.").arg(GetFileName()).arg(FirstLineNumber + LineNumber - 1).arg(PartId);
 					break;
 				}
 
@@ -1254,7 +1284,7 @@ lcResult<void> lcModel::LoadLDraw(QIODevice& Device, Project* Project)
 				Piece->SetFileLine(mFileLines.size());
 				Piece->SetPieceData(std::move(PieceData), PartId, false, false);
 				Piece->Initialize(Transform, CurrentStep);
-				Piece->SetColorCode(ColorCode);
+				Piece->SetColorCode(PieceLine.value().ColorCode);
 				Piece->VerifyControlPoints(ControlPoints);
 				Piece->SetControlPoints(ControlPoints);
 				ControlPoints.clear();

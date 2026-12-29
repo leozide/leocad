@@ -29,6 +29,8 @@ private slots:
 	void McpRepeatedModelsCancel();
 	void McpOpenErrors_data();
 	void McpOpenErrors();
+	void McpPieceLines_data();
+	void McpPieceLines();
 	void SavedDescriptions_data();
 	void SavedDescriptions();
 	void McpDescriptionCommands();

@@ -243,15 +243,15 @@ void lcMcpLargeTests::McpImportErrors_data()
 	QTest::newRow("library part") << QByteArray(Good + "0 FILE 3001.dat\n") << "'3001.dat' is the name of a part in the library.";
 	QTest::newRow("name of a path") << QByteArray(Good + "0 FILE ../other.ldr\n") << "Invalid model name '../other.ldr'";
 	QTest::newRow("no name") << QByteArray(Good + "0 FILE\n") << "Invalid model name ''";
-	QTest::newRow("other file") << QByteArray(Good + "0 FILE bad.ldr\n1 4" + Matrix + "/etc/other.ldr\n") << "Model 'bad.ldr': Line 1 of the LDraw text: '/etc/other.ldr' is not the name of a part";
-	QTest::newRow("broken line") << QByteArray(Good + "0 FILE bad.ldr\n0 Title\n1 4 0 0 3001.dat\n") << "Model 'bad.ldr': Line 2 of the LDraw text";
+	QTest::newRow("other file") << QByteArray(Good + "0 FILE bad.ldr\n1 4" + Matrix + "/etc/other.ldr\n") << "Model 'bad.ldr', line 4: '/etc/other.ldr' is not the name of a part";
+	QTest::newRow("broken line") << QByteArray(Good + "0 FILE bad.ldr\n0 Title\n1 4 0 0 3001.dat\n") << "Model 'bad.ldr', line 5: a piece must be written as";
 	QTest::newRow("same name") << QByteArray(Good + "0 FILE GOOD.ldr\n1 4" + Matrix + "3001.dat\n") << "Line 3: Duplicate model 'GOOD.ldr'. Model names are case-insensitive.";
 	QTest::newRow("piece after the model") << QByteArray(Good + "0 NOFILE\n\n1 4" + Matrix + "3001.dat\n") << "Line 5: piece reference outside a model.";
 	QTest::newRow("piece after a picture") << QByteArray(Good + "0 !DATA a.png\n0 !: AAAA\n1 4" + Matrix + "3001.dat\n") << "Line 5: piece reference outside a model.";
 	QTest::newRow("piece before the first model") << QByteArray("0 Title\n1 4" + Matrix + "3001.dat\n" + Good) << "Line 3: geometry before the first FILE statement.";
 	QTest::newRow("triangle before the first model") << QByteArray("3 16 0 0 0 1 0 0 0 0 1\n" + Good) << "Line 2: geometry before the first FILE statement.";
-	QTest::newRow("number") << QByteArray(Good + "0 FILE bad.ldr\n1 4 nan 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n") << "Model 'bad.ldr': Line 1 of the LDraw text: 'nan' is not a number.";
-	QTest::newRow("color") << QByteArray(Good + "0 FILE bad.ldr\n1 #FF00FF" + Matrix + "3001.dat\n") << "Model 'bad.ldr': Line 1 of the LDraw text: '#FF00FF' is not a color code";
+	QTest::newRow("number") << QByteArray(Good + "0 FILE bad.ldr\n1 4 nan 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n") << "Model 'bad.ldr', line 4: 'nan' is not a number.";
+	QTest::newRow("color") << QByteArray(Good + "0 FILE bad.ldr\n1 #FF00FF" + Matrix + "3001.dat\n") << "Model 'bad.ldr', line 4: '#FF00FF' is not a color code";
 	QTest::newRow("in itself") << QByteArray(Good + "0 FILE bad.ldr\n1 4" + Matrix + "BAD.ldr\n") << "can't contain itself";
 	QTest::newRow("circle") << QByteArray(Good + "0 FILE one.ldr\n1 4" + Matrix + "two.ldr\n0 FILE two.ldr\n1 4" + Matrix + "one.ldr\n") << "can't contain itself";
 	QTest::newRow("circle with the project") << QByteArray(Good + "0 FILE used.ldr\n1 4" + Matrix + "main.ldr\n") << "can't contain itself";
@@ -830,6 +830,64 @@ void lcMcpLargeTests::SavedNames()
 	Project Saved;
 	QVERIFY(Saved.Load(FileName));
 	QCOMPARE(Saved.GetModels().size(), size_t(3));
+}
+
+void lcMcpLargeTests::McpPieceLines_data()
+{
+	QTest::addColumn<QString>("Line");
+	QTest::addColumn<bool>("Valid");
+
+	const QString Matrix = " 1 0 0 0 1 0 0 0 1 ";
+
+	QTest::newRow("piece") << "1 4 0 0 0" + Matrix + "3001.dat" << true;
+	QTest::newRow("more spaces") << "  1\t4   0 0\t0  " + Matrix + "   3001.dat  " << true;
+	QTest::newRow("exponents") << "1 0x2FF0000 1e1 -.5 +2." + Matrix + "3001.dat" << true;
+	QTest::newRow("11 numbers") << QString("1 4 0 0 0 1 0 0 0 1 0 0 0 3001.dat") << false;
+	QTest::newRow("10 numbers") << QString("1 4 0 0 0 1 0 0 0 1 0 0 3001.dat") << false;
+	QTest::newRow("11 numbers and a name with a space") << QString("1 4 0 0 0 1 0 0 0 1 0 0 0 3001.dat 3001.dat") << false;
+	QTest::newRow("name at the number") << QString("1 4 0 0 0 1 0 0 0 1 0 0 0 13001.dat 3001.dat") << false;
+	QTest::newRow("two numbers in one") << QString("1 4 0.5.5 0 1 0 0 0 1 0 0 0 1 3001.dat") << false;
+	QTest::newRow("number with a unit") << "1 4 0 0mm 0" + Matrix + "3001.dat" << false;
+	QTest::newRow("number with a comma") << "1 4 0 0,5 0" + Matrix + "3001.dat" << false;
+	QTest::newRow("color with a point") << "1 4.5 0 0 0" + Matrix + "3001.dat" << false;
+	QTest::newRow("color with a letter") << "1 4a 0 0 0" + Matrix + "3001.dat" << false;
+	QTest::newRow("too large") << "1 4 1e99 0 0" + Matrix + "3001.dat" << false;
+	QTest::newRow("infinite") << "1 4 inf 0 0" + Matrix + "3001.dat" << false;
+	QTest::newRow("no part") << "1 4 0 0 0" + Matrix << false;
+	QTest::newRow("only the type") << QString("1") << false;
+}
+
+// Files that are opened, files that are imported and text use the same rules, and errors in a file have the same line.
+void lcMcpLargeTests::McpPieceLines()
+{
+	QFETCH(QString, Line);
+	QFETCH(bool, Valid);
+
+	lcMcpTestWindow Test;
+	const QByteArray Brick = "1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n";
+	QVERIFY(Test.Load("0 FILE main.ldr\n" + Brick));
+	QVERIFY(lcMcpWriteFile(Test.FilePath("file.mpd"), "0 FILE a.ldr\n" + Brick + "\n0 NOFILE\n\n0 FILE b.ldr\r\n0 Title\r\n\r\n" + Line.toUtf8() + "\r\n0 STEP\n"));
+	QVERIFY(lcMcpWriteFile(Test.FilePath("single.ldr"), "0 Title\n\n" + Line.toUtf8() + '\n' + Brick));
+
+	const lcMcpToolResult Text = Test.Call("put_model", { { "name", "b.ldr" }, { "ldraw", "0 Title\n\n" + Line } });
+	const lcMcpToolResult Imported = Test.Call("import_models", { { "path", Test.FilePath("file.mpd") }, { "replace", true } });
+	const lcMcpToolResult ImportedSingle = Test.Call("import_models", { { "path", Test.FilePath("single.ldr") } });
+	const lcMcpToolResult Opened = Test.Call("open_project", { { "path", Test.FilePath("file.mpd") }, { "discard_changes", true } });
+	const lcMcpToolResult OpenedSingle = Test.Call("open_project", { { "path", Test.FilePath("single.ldr") }, { "discard_changes", true } });
+
+	for (const lcMcpToolResult* Result : { &Text, &Imported, &ImportedSingle, &Opened, &OpenedSingle })
+		QVERIFY2(Result->Ok == Valid, qPrintable(Result->Text));
+
+	if (Valid)
+		return;
+
+	QVERIFY2(Text.Text.contains("Line 3 of the LDraw text: "), qPrintable(Text.Text));
+
+	for (const lcMcpToolResult* Result : { &Imported, &Opened })
+		QVERIFY2(Result->Text.contains("Model 'b.ldr', line 9: "), qPrintable(Result->Text));
+
+	for (const lcMcpToolResult* Result : { &ImportedSingle, &OpenedSingle })
+		QVERIFY2(Result->Text.contains("Model 'single.ldr', line 3: "), qPrintable(Result->Text));
 }
 
 // The window opens the tabs that the user had in the file, but clients can't know them.

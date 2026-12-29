@@ -544,10 +544,12 @@ Most tools need a few milliseconds. While one of them runs the window doesn't re
 - You can go on in the window. The status bar shows the tool after a second, with a button to cancel it.
 - All clients still get answers, also to `ping` and `tools/list`, and all tools that only read work. `state` of `get_project` has the reason `tool`, and
   `tool` with the `name`, the `seconds` that it's running and, if they are known, how much is `done` of the `total`.
-- Tools that change something, and a second tool that takes long, wait for half a second and then fail with a message that names the running tool. Send calls that need the result of
-  another one after its reply.
+- Tools that change something, and a second tool that takes long, fail with a message that names the running tool. They are not put in a queue: only calls that arrive in the first half second
+  of the running tool wait for it, until this half second is over, and later ones fail at once. Send calls that need the result of another one after its reply.
 - If the model or one of its submodels changes meanwhile, the tool ends with an error that says so, because its result would be wrong. Views, cameras, the selection and other models don't matter.
 - `suggest_steps` with `apply` changes the model at the end, in one go and as one undo step. If you are in the middle of something then, see the table above, it fails and changes nothing.
+  It can't be canceled anymore from that moment on: a client that cancels or disconnects a little later doesn't get a reply, but the steps are changed. With 20,000 pieces this is about 0.3 seconds
+  after the call. `undo` takes it back.
 - The model is read in one go at the start, and LeoCAD doesn't answer during that time: about half a second for `check_model` with 10 million parts, and 2 seconds for `suggest_steps` with 200,000 parts in one model. Applying the steps of that one takes 3 to 4 seconds.
 
 `export_instructions` draws one page after the other, and everything else can happen between two pages. The same rules apply, with these differences:
@@ -565,9 +567,11 @@ Most tools need a few milliseconds. While one of them runs the window doesn't re
 
 A tool doesn't outlive its client. It stops without a result if the client
 
-- sends `notifications/cancelled` with the id of the request, on standard input or in the same HTTP session;
+- sends `notifications/cancelled` with the id of the request, on standard input or in the same HTTP session: the request and the notification must have the same `Mcp-Session-Id` header. Without
+  this header the notification does nothing, so clients that don't use sessions have to close the connection;
 - closes the HTTP connection of the request, or deletes its session;
-- closes the standard input of LeoCAD or ends, after a second for the replies that are almost done.
+- closes the standard input of LeoCAD or ends, after a second for the replies that are almost done. If the project has unsaved changes the window stays open and there is a copy of the project, see
+  [Unsaved changes](#unsaved-changes), also if this happens during `suggest_steps` with `apply`.
 
 Closing LeoCAD stops it too. Calls in a JSON-RPC batch are the exception, they run one after the other and nothing else is answered until all of them are done.
 

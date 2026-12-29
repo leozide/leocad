@@ -788,6 +788,7 @@ private:
 	lcResult<void> ApplyHistoryAction(HistoryAction Action);
 	void ShowHistoryResult(HistoryAction Action);
 	void RestoreHistory(const lcModelHistory& History, HistoryAction Action);
+	void RestoreCurrentStep(const lcModelHistoryEdit& Edit, HistoryAction Action);
 
 	void NotifyChange(const std::optional<lcModelChange>& Change) const;
 	static std::optional<lcModelChange> GetHistoryChange(const lcModelHistory& History);

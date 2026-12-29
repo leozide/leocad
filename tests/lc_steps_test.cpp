@@ -1124,3 +1124,87 @@ void lcStepsTests::RemoveStepMovesKeys()
 
 	lcCheckStepChange([Step](lcModel* Model) { Model->RemoveStepAction(static_cast<lcStep>(Step)); }, gKeySteps, Steps, 3);
 }
+
+// Undo and redo don't leave the model at a step that only exists because of the change.
+void lcStepsTests::UndoRestoresCurrentStep()
+{
+	QByteArray Lines("0 FILE main.ldr\n");
+
+	for (int Layer = 0; Layer < 10; Layer++)
+		Lines += "1 4 0 " + QByteArray::number(Layer * -24 - 24) + " 0 1 0 0 0 1 0 0 0 1 3001.dat\n";
+
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load(Lines));
+
+	const lcModel* const Model = Test.GetModel();
+	const auto GetSteps = [Model]()
+	{
+		return QString("%1 of %2, %3").arg(QString::number(Model->GetCurrentStep()), QString::number(Model->GetStepCount()), QString::number(Model->GetLastStep()));
+	};
+
+	QCOMPARE(GetSteps(), QString("1 of 1, 1"));
+	MCP_VERIFY(Test.Call("suggest_steps", { { "apply", true }, { "max_per_step", 1 } }));
+	QCOMPARE(GetSteps(), QString("10 of 10, 10"));
+	MCP_VERIFY(Test.Call("undo"));
+	QCOMPARE(GetSteps(), QString("1 of 1, 1"));
+	MCP_VERIFY(Test.Call("redo"));
+	QCOMPARE(GetSteps(), QString("10 of 10, 10"));
+
+	// The user looks at another step meanwhile.
+	MCP_VERIFY(Test.Call("set_step", { { "step", 5 } }));
+	MCP_VERIFY(Test.Call("undo"));
+	QCOMPARE(GetSteps(), QString("1 of 1, 1"));
+	MCP_VERIFY(Test.Call("redo"));
+
+	// Fewer steps than before.
+	MCP_VERIFY(Test.Call("set_step", { { "step", 3 } }));
+	MCP_VERIFY(Test.Call("suggest_steps", { { "apply", true }, { "max_per_step", 5 } }));
+	QCOMPARE(GetSteps(), QString("5 of 5, 5"));
+	MCP_VERIFY(Test.Call("undo"));
+	QCOMPARE(GetSteps(), QString("3 of 10, 10"));
+
+	// These don't change the current step on their own.
+	MCP_VERIFY(Test.Call("insert_step", { { "step", 1 } }));
+	QCOMPARE(GetSteps(), QString("3 of 11, 11"));
+	MCP_VERIFY(Test.Call("set_step", { { "step", 11 } }));
+	MCP_VERIFY(Test.Call("undo"));
+	QCOMPARE(GetSteps(), QString("3 of 10, 10"));
+
+	MCP_VERIFY(Test.Edit({ QJsonObject{ { "op", "set" }, { "pieces", QJsonArray{ Test.GetIds()[0] } }, { "step", 20 } } }));
+	MCP_VERIFY(Test.Call("set_step", { { "step", 20 } }));
+	MCP_VERIFY(Test.Call("undo"));
+	QCOMPARE(GetSteps(), QString("3 of 10, 10"));
+
+	// The last step can come and go with redo, too.
+	MCP_VERIFY(Test.Call("remove_step", { { "step", 1 } }));
+	QCOMPARE(GetSteps(), QString("3 of 9, 9"));
+	MCP_VERIFY(Test.Call("undo"));
+	MCP_VERIFY(Test.Call("set_step", { { "step", 10 } }));
+	MCP_VERIFY(Test.Call("redo"));
+	QCOMPARE(GetSteps(), QString("3 of 9, 9"));
+}
+
+// The user starts a new step, adds a piece and takes it back. The next piece still gets this step.
+void lcStepsTests::UndoKeepsCurrentStep()
+{
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load("0 FILE main.ldr\n" + lcStepsLine(4) + "0 STEP\n" + lcStepsLine(1)));
+
+	lcModel* const Model = Test.GetModel();
+	const QJsonArray Add{ QJsonObject{ { "op", "add" }, { "part", "3001.dat" }, { "color", 4 }, { "position", QJsonArray{ 0, -200, 0 } } } };
+
+	Model->SetCurrentStep(3, true);
+	MCP_VERIFY(Test.Edit(Add));
+	QCOMPARE(Model->GetLastStep(), 3U);
+	MCP_VERIFY(Test.Call("undo"));
+	QCOMPARE(Model->GetCurrentStep(), 3U);
+	MCP_VERIFY(Test.Call("redo"));
+	QCOMPARE(Model->GetCurrentStep(), 3U);
+
+	// What the user looks at stays the same if the step is still there.
+	Model->SetCurrentStep(1, true);
+	MCP_VERIFY(Test.Call("undo"));
+	QCOMPARE(Model->GetCurrentStep(), 1U);
+	MCP_VERIFY(Test.Call("redo"));
+	QCOMPARE(Model->GetCurrentStep(), 1U);
+}

@@ -2375,6 +2375,15 @@ void lcModel::UpdateTransformInterface() const
 	UpdateAllViews();
 }
 
+// The user can look at any step without an edit, so undo and redo only change it if the edit did, or if the edit is the only reason why the step exists.
+void lcModel::RestoreCurrentStep(const lcModelHistoryEdit& Edit, HistoryAction Action)
+{
+	const lcStep Step = Action == HistoryAction::Redo ? Edit.GetEndStep() : Edit.GetStartStep();
+
+	if (Edit.GetStartStep() != Edit.GetEndStep() || mCurrentStep > lcMax(GetLastStep(), Step))
+		mCurrentStep = Step;
+}
+
 void lcModel::RestoreHistory(const lcModelHistory& History, HistoryAction Action)
 {
 	if (Action == HistoryAction::Redo)
@@ -2385,7 +2394,10 @@ void lcModel::RestoreHistory(const lcModelHistory& History, HistoryAction Action
 	const lcModelHistoryEdit* Edit = dynamic_cast<const lcModelHistoryEdit*>(&History);
 
 	if (Edit)
+	{
+		RestoreCurrentStep(*Edit, Action);
 		UpdateCurrentStep();
+	}
 
 	UpdateHistoryInterface(Edit && Edit->AffectsPartsInUse());
 
@@ -3817,10 +3829,9 @@ bool lcModel::SetSuggestedStepsAction(const std::vector<lcStep>& Steps)
 
 	mInstructionsData.ReplaceSteps(OldLastStep, GetLastStep());
 
-	EndEdit(tr("Suggest Steps"));
-
 	// The step that was shown has other pieces now.
-	SetCurrentStep(GetLastStep(), mProject && mProject->GetActiveModel() == this);
+	SetCurrentStep(GetLastStep(), false);
+	EndEdit(tr("Suggest Steps"));
 
 	return true;
 }

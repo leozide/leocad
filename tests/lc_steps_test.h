@@ -33,4 +33,6 @@ private slots:
 	void InsertStepMovesKeys();
 	void RemoveStepMovesKeys_data();
 	void RemoveStepMovesKeys();
+	void UndoRestoresCurrentStep();
+	void UndoKeepsCurrentStep();
 };

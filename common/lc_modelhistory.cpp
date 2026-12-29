@@ -169,6 +169,7 @@ void lcModelHistoryEdit::LoadState(const lcModelHistoryEditState& State, lcModel
 void lcModelHistoryEdit::SaveStartState(const lcModel* Model)
 {
 	SaveState(mStartState, Model);
+	mStartStep = Model->GetCurrentStep();
 	mSelection = std::make_unique<lcModelHistorySelect>();
 	mSelection->SaveStartState(Model);
 }
@@ -176,6 +177,7 @@ void lcModelHistoryEdit::SaveStartState(const lcModel* Model)
 void lcModelHistoryEdit::SaveEndState(const lcModel* Model)
 {
 	SaveState(mEndState, Model);
+	mEndStep = Model->GetCurrentStep();
 
 	lcObjectHistory<lcGroupHistoryState>::Compact(mStartState.Groups, mEndState.Groups);
 	lcObjectHistory<lcPieceHistoryState>::Compact(mStartState.Pieces, mEndState.Pieces);

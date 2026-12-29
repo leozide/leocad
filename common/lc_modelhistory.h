@@ -147,6 +147,16 @@ public:
 		return std::move(mSelection);
 	}
 
+	lcStep GetStartStep() const
+	{
+		return mStartStep;
+	}
+
+	lcStep GetEndStep() const
+	{
+		return mEndStep;
+	}
+
 	const std::vector<lcPieceHistoryState>& GetStartPieces() const
 	{
 		return mStartState.Pieces.GetStates();
@@ -185,6 +195,8 @@ protected:
 	std::unique_ptr<lcModelHistorySelect> mSelection;
 	lcModelHistoryEditState mStartState;
 	lcModelHistoryEditState mEndState;
+	lcStep mStartStep = 1; // The current step of the model before and after the edit, a change of it alone isn't an edit.
+	lcStep mEndStep = 1;
 	lcModelHistoryEditMergeKey mMergeKey;
 };
 

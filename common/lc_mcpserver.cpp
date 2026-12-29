@@ -26,12 +26,30 @@ public:
 
 	void ScheduleRequest();
 	void Poll();
+	void ReadPending();
 	void Reject();
 	void Abort();
 
 	bool IsRejected() const
 	{
 		return mRejected;
+	}
+
+	// The client sent a request with the token, or one that doesn't need it because there is none. Everything else can come from any program.
+	bool IsTrusted() const
+	{
+		return mTrusted;
+	}
+
+	bool HasRequest() const
+	{
+		return mParser.GetState() == lcMcpHttpParserState::Complete;
+	}
+
+	// Increases each time the connection starts to wait for the client.
+	quint64 GetOrder() const
+	{
+		return mOrder;
 	}
 
 	// The event loop deletes it, which can take long if a tool is running.
@@ -43,7 +61,7 @@ public:
 protected:
 	enum class lcTimeout
 	{
-		Start, // Waiting for the first request, a client could open connections only to use them up.
+		Start, // Waiting for the headers of a request with the token, a client could open connections only to use them up.
 		Idle,
 		Request,
 		Drain,
@@ -64,8 +82,10 @@ protected:
 	QTimer mTimer;
 	lcTimeout mTimeout = lcTimeout::Start;
 	lcMcpHttpParser mParser;
+	quint64 mOrder = 0;
 	qint64 mStalledBytes = 0;
 	std::unique_ptr<lcMcpCall> mCall; // Null if there is no message without a response.
+	bool mTrusted = false;
 	bool mRequestAccepted = false;
 	bool mKeepAlive = false; // After the request that is being handled.
 	bool mChallenge = false; // The request that is being handled is one.
@@ -153,11 +173,15 @@ void lcMcpHttpConnection::ReadInput()
 
 		mRequestAccepted = true;
 
+		if (!lcMcpIsChallenge(mParser.GetRequest()))
+			mTrusted = true;
+
 		if (State == lcMcpHttpParserState::Body && mParser.GetRequest().GetHeader("expect").value_or(QByteArray()).toLower() == "100-continue")
 			mSocket->write("HTTP/1.1 100 Continue\r\n\r\n");
 	}
 
-	if (!mParser.IsIdle() && mTimeout != lcTimeout::Request)
+	// Other clients don't get more time by sending a part of a request.
+	if (mTrusted && !mParser.IsIdle() && mTimeout != lcTimeout::Request)
 		StartTimeout(lcTimeout::Request);
 
 	if (State == lcMcpHttpParserState::Complete)
@@ -170,11 +194,16 @@ void lcMcpHttpConnection::ScheduleRequest()
 	QTimer::singleShot(0, this, [this]() { HandleRequest(); });
 }
 
-void lcMcpHttpConnection::Poll()
+// Only looks at what is there, and sends the signals of the socket.
+void lcMcpHttpConnection::ReadPending()
 {
-	// These only look at what is there, and send the signals of the socket.
 	if (!mClosing)
 		mSocket->waitForReadyRead(0);
+}
+
+void lcMcpHttpConnection::Poll()
+{
+	ReadPending();
 
 	if (!mClosing)
 	{
@@ -291,6 +320,9 @@ void lcMcpHttpConnection::StartTimeout(lcTimeout Timeout)
 {
 	mTimeout = Timeout;
 
+	if (Timeout == lcTimeout::Start)
+		mOrder = mServer->mNextConnectionOrder++;
+
 	switch (Timeout)
 	{
 	case lcTimeout::Idle:
@@ -298,6 +330,9 @@ void lcMcpHttpConnection::StartTimeout(lcTimeout Timeout)
 		break;
 
 	case lcTimeout::Start:
+		mTimer.start(mServer->mSettings.StartTimeout);
+		break;
+
 	case lcTimeout::Request:
 	case lcTimeout::Disconnect:
 		mTimer.start(mServer->mSettings.RequestTimeout);
@@ -315,6 +350,20 @@ void lcMcpHttpConnection::TimeoutExpired()
 	{
 	case lcTimeout::Start:
 	case lcTimeout::Idle:
+		// The request can be there already if the event loop didn't run for this time, because a tool did.
+		ReadPending();
+
+		if (mClosing || mTimer.isActive())
+			break;
+
+		if (HasRequest())
+			StartTimeout(mTimeout);
+		else if (mParser.IsIdle())
+			Abort();
+		else
+			SendError(408);
+		break;
+
 	case lcTimeout::Disconnect:
 		Abort();
 		break;
@@ -398,7 +447,7 @@ void lcMcpHttpServer::AcceptConnections()
 	{
 		const auto RejectedCount = std::count_if(mConnections.begin(), mConnections.end(), [](const lcMcpHttpConnection* Connection) { return Connection->IsRejected() && !Connection->IsClosed(); });
 		const auto AcceptedCount = std::count_if(mConnections.begin(), mConnections.end(), [](const lcMcpHttpConnection* Connection) { return !Connection->IsRejected() && !Connection->IsClosed(); });
-		const bool Reject = static_cast<int>(AcceptedCount) >= mSettings.MaxConnections;
+		const bool Reject = static_cast<int>(AcceptedCount) >= mSettings.MaxConnections && !CloseUntrustedConnection();
 
 		// Rejected connections also need some time to receive the response, but not without a limit.
 		if (Reject && RejectedCount >= LC_MCP_MAX_REJECTED_CONNECTIONS)
@@ -413,6 +462,37 @@ void lcMcpHttpServer::AcceptConnections()
 		if (Reject)
 			Connection->Reject();
 	}
+}
+
+bool lcMcpHttpServer::CloseUntrustedConnection()
+{
+	lcMcpHttpConnection* Oldest = nullptr;
+
+	for (lcMcpHttpConnection* Connection : std::vector<lcMcpHttpConnection*>(mConnections.begin(), mConnections.end()))
+	{
+		if (Connection->IsTrusted() || Connection->IsRejected() || Connection->IsClosed())
+			continue;
+
+		// The token can be there without being read yet.
+		Connection->ReadPending();
+
+		if (Connection->IsClosed())
+			return true;
+
+		if (Connection->IsTrusted())
+			continue;
+
+		// A challenge that wasn't answered yet comes after the ones that don't do anything.
+		if (!Oldest || std::make_pair(Connection->HasRequest(), Connection->GetOrder()) < std::make_pair(Oldest->HasRequest(), Oldest->GetOrder()))
+			Oldest = Connection;
+	}
+
+	if (!Oldest)
+		return false;
+
+	Oldest->Abort();
+
+	return true;
 }
 
 void lcMcpHttpServer::Poll()

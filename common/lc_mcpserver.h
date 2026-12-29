@@ -19,7 +19,8 @@ struct lcMcpHttpSettings
 	QByteArray Secret; // Used to answer the challenges of other processes, see lcMcpMakeProof().
 
 	int MaxConnections = 16;
-	int RequestTimeout = 30 * 1000; // Time to receive a complete request and to start the first one, in milliseconds.
+	int StartTimeout = 5 * 1000; // Time that a client has to show the token, until the end of the headers of a request, in milliseconds.
+	int RequestTimeout = 30 * 1000; // Time to receive a complete request of a client that is trusted.
 	int IdleTimeout = 5 * 60 * 1000; // Time to keep a connection open between requests.
 	int DrainTimeout = 2 * 1000; // Time to discard the rest of a rejected request, so that the client can read the response.
 
@@ -67,6 +68,9 @@ protected:
 
 	void AcceptConnections();
 
+	// Makes room for a new connection by closing the one that waits for the longest time without showing the token. Returns false if all of them did.
+	bool CloseUntrustedConnection();
+
 	// Answers the messages that arrived while a tool blocks the event loop.
 	void Poll();
 
@@ -84,6 +88,7 @@ protected:
 	lcMcpHttpSettings mSettings;
 	QTcpServer* mServer;
 	std::set<lcMcpHttpConnection*> mConnections;
+	quint64 mNextConnectionOrder = 1;
 
 	// The protocol has no state, so sessions only exist to tell clients when they have to initialize again.
 	struct lcSession

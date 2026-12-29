@@ -607,6 +607,14 @@ don't need it. What LeoCAD does to keep others out:
   header `Authorization: Bearer YOUR_TOKEN`.
 - With `--mcp-stdio` there is always a token. If you didn't set one, LeoCAD creates a
   random one that is only valid for this run.
+- Programs without the token can't take up all connections. There are 16 at a time. A
+  connection has 5 seconds to send the headers of a request with the token, and if there is no
+  room for a new one, the connection that waits for the longest time without the token is
+  closed. Connections of clients that sent the token are never closed for others, whether they
+  wait for a tool or not. If all 16 belong to such clients, a new one gets status 503.
+  This doesn't help without a token, because then every program is a client. A program on this
+  computer that opens connections all the time can still slow LeoCAD down, or be faster than a
+  client that needs a while to send its request after it connected.
 
 While the server is on, LeoCAD writes its token and process id to a file that is named
 after the port, for other LeoCAD processes that you start with `--mcp-stdio`. They need no

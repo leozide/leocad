@@ -822,6 +822,7 @@ void lcTests::McpServerTimeoutsAndLimits()
 {
 	lcMcpHttpSettings Settings;
 	Settings.MaxConnections = 2;
+	Settings.StartTimeout = 300;
 	Settings.RequestTimeout = 300;
 	Settings.IdleTimeout = 1000;
 	Settings.DrainTimeout = 100;
@@ -870,7 +871,7 @@ void lcTests::McpServerSilentClients()
 {
 	lcMcpHttpSettings Settings;
 	Settings.MaxConnections = 2;
-	Settings.RequestTimeout = 300;
+	Settings.StartTimeout = 300;
 	Settings.IdleTimeout = 60000;
 
 	lcMcpTestHttpServer Test(Settings);
@@ -881,17 +882,142 @@ void lcTests::McpServerSilentClients()
 	QCOMPARE(Served.Send(MakePost(gListTools, Test.GetPort())).Status, 200);
 	lcMcpTestClient Silent(Test.GetPort());
 	QVERIFY(Silent.WaitConnected());
-	QCOMPARE(Test.Post(gListTools).Status, 503);
 	QVERIFY(Silent.WaitClosed(2000));
 	QCOMPARE(Silent.Socket.readAll(), QByteArray());
 	QCOMPARE(Test.Post(gListTools).Status, 200);
 	QCOMPARE(Served.Send(MakePost(gListTools, Test.GetPort())).Status, 200);
 }
 
+// Any program on this computer can open connections, but it can't keep the clients out that have the token.
+void lcTests::McpServerUntrustedClients()
+{
+	lcMcpHttpSettings Settings;
+	Settings.Token = "token";
+
+	lcMcpTestHttpServer Test(Settings);
+	QVERIFY(Test.Started);
+
+	const QByteArray Authorization("Authorization: Bearer token\r\n");
+	const QByteArray Challenge = "GET /mcp HTTP/1.1\r\nHost: 127.0.0.1:" + QByteArray::number(Test.GetPort()) + "\r\nLeoCAD-Challenge: abc\r\n\r\n";
+	const QByteArray WrongPost = MakePost(gListTools, Test.GetPort(), "Authorization: Bearer wrong\r\n");
+
+	// These clients are served, one of them is still sending the body of a request, and one waits for a tool.
+	lcMcpTestClient Idle(Test.GetPort());
+	QCOMPARE(Idle.Send(MakePost(gListTools, Test.GetPort(), Authorization)).Status, 200);
+	lcMcpTestClient Slow(Test.GetPort());
+	QVERIFY(Slow.WaitConnected());
+	const QByteArray SlowPost = MakePost(gListTools, Test.GetPort(), Authorization);
+	Slow.Socket.write(SlowPost.left(SlowPost.size() - 5));
+	lcMcpTestClient Running(Test.GetPort());
+
+	std::vector<std::unique_ptr<lcMcpTestClient>> Others;
+	std::vector<int> Statuses;
+
+	const auto Flood = [&]()
+	{
+		for (int ClientIndex = 0; ClientIndex < 40; ClientIndex++)
+		{
+			Others.push_back(std::make_unique<lcMcpTestClient>(Test.GetPort()));
+			QVERIFY(Others.back()->WaitConnected());
+
+			// Some don't send anything, others a part of a request, a challenge or a wrong token.
+			if (ClientIndex % 4 == 1)
+				Others.back()->Socket.write(WrongPost.left(60));
+			else if (ClientIndex % 4 == 2)
+				Others.back()->Socket.write(Challenge);
+			else if (ClientIndex % 4 == 3)
+				Others.back()->Socket.write(WrongPost);
+		}
+	};
+
+	Test.Provider.Callback = [&]() { Flood(); };
+	Running.Socket.write(MakePost(gCallTool, Test.GetPort(), Authorization));
+	QCOMPARE(Running.Read().Status, 200);
+	QCOMPARE(static_cast<int>(Others.size()), 40);
+
+	QElapsedTimer Timer;
+	Timer.start();
+
+	for (int Round = 0; Round < 5; Round++)
+	{
+		Flood();
+		QCOMPARE(Test.Post(gListTools, Authorization).Status, 200);
+	}
+
+	// Without waiting for a timeout.
+	QVERIFY2(Timer.elapsed() < Settings.StartTimeout, qPrintable(QString::number(Timer.elapsed())));
+
+	Slow.Socket.write(SlowPost.right(5));
+	QCOMPARE(Slow.Read().Status, 200);
+	QCOMPARE(Idle.Send(MakePost(gListTools, Test.GetPort(), Authorization)).Status, 200);
+
+	// Nobody is thrown out if all connections belong to clients with the token.
+	std::vector<std::unique_ptr<lcMcpTestClient>> Clients;
+
+	for (int ClientIndex = 0; ClientIndex < Settings.MaxConnections - 3; ClientIndex++)
+	{
+		Clients.push_back(std::make_unique<lcMcpTestClient>(Test.GetPort()));
+		QCOMPARE(Clients.back()->Send(MakePost(gListTools, Test.GetPort(), Authorization)).Status, 200);
+	}
+
+	QCOMPARE(Test.Post(gListTools, Authorization).Status, 503);
+
+	for (const std::unique_ptr<lcMcpTestClient>& Client : Clients)
+		QCOMPARE(Client->Send(MakePost(gListTools, Test.GetPort(), Authorization)).Status, 200);
+}
+
+// The time to send the headers is short, but a client doesn't lose it to a tool that blocks the event loop.
+void lcTests::McpServerUntrustedWhileBusy()
+{
+	lcMcpHttpSettings Settings;
+	Settings.StartTimeout = 200;
+	Settings.MaxConnections = 2;
+	Settings.Token = "token";
+
+	lcMcpTestHttpServer Test(Settings);
+	QVERIFY(Test.Started);
+
+	const QByteArray Post = MakePost(gListTools, Test.GetPort(), "Authorization: Bearer token\r\n");
+
+	for (int Round = 0; Round < 10; Round++)
+	{
+		lcMcpTestClient Client(Test.GetPort());
+		QVERIFY(Client.WaitConnected());
+		QTest::qWait(20);
+		Client.Socket.write(Post);
+		Client.Socket.flush();
+		QThread::msleep(250);
+		QCOMPARE(Client.Read().Status, 200);
+	}
+
+	// A client with the token has the usual time for the rest of its request.
+	lcMcpTestClient Slow(Test.GetPort());
+	QVERIFY(Slow.WaitConnected());
+	Slow.Socket.write(Post.left(Post.size() - 5));
+	QTest::qWait(400);
+	Slow.Socket.write(Post.right(5));
+	QCOMPARE(Slow.Read().Status, 200);
+
+	// Others don't, whatever they send.
+	lcMcpTestClient Partial(Test.GetPort());
+	QVERIFY(Partial.WaitConnected());
+	QElapsedTimer Timer;
+	Timer.start();
+
+	for (int ByteIndex = 0; ByteIndex < 60 && !Partial.Socket.bytesAvailable(); ByteIndex++)
+	{
+		Partial.Socket.write(Post.mid(ByteIndex, 1));
+		QTest::qWait(20);
+	}
+
+	QCOMPARE(Partial.Read().Status, 408);
+	QVERIFY2(Timer.elapsed() < 1000, qPrintable(QString::number(Timer.elapsed())));
+}
+
 void lcTests::McpServerChallenge()
 {
 	lcMcpHttpSettings Settings;
-	Settings.RequestTimeout = 300;
+	Settings.StartTimeout = 300;
 	Settings.IdleTimeout = 60000;
 	Settings.Token = "token";
 	Settings.Secret = "secret";

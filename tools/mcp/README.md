@@ -113,7 +113,7 @@ its window after the call. The largest nested project needs about 9 GB of memory
 ### Baseline
 
 2026-12-25 and 26, commit ad54be7c, before the faster list of pieces. Intel Core Ultra 5 335 (8 threads), 30 GB, Linux 7.0,
-Qt 5.15.18 and Qt 6.10.2, software OpenGL (Mesa under Xvfb). All data is in `bench-baseline.json`. The phase `get_project` was
+Qt 5.15.18 and Qt 6.10.2, software OpenGL (Mesa under Xvfb). The phase `get_project` was
 added before the largest runs. The smaller runs waited for `get_project` instead of `ping`, which makes no
 difference at these sizes.
 
@@ -170,7 +170,7 @@ background.
 
 ### After the faster list of pieces
 
-2026-12-26, commit 99fbfbb9, same machine and options, still software OpenGL. All data is in `bench-after.json`. The
+2026-12-26, commit 99fbfbb9, same machine and options, still software OpenGL. The
 differences of a few percent are noise, only the time to open a flat model changed.
 
 | Seconds, Qt 5 / Qt 6 | flat, 50,000, before | after | flat, 200,000, before | after |
@@ -255,7 +255,7 @@ the pieces only once and sorts them, and the times of these phases are linear. T
 ### After the renderer for large projects
 
 2026-12-26, before: commit 9b894c1a, after: commit 265b599a, same machine, 800x600 pixels. [docs/large-models.md](../../docs/large-models.md) describes the
-change. All data is in `bench-renderer.json`. These times are for a window with the whole model in its view. The older tables were measured with
+change. These times are for a window with the whole model in its view. The older tables were measured with
 the camera of a new project, which only sees a part of it, so an edit was faster there.
 
 Software OpenGL:

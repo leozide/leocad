@@ -1,9 +1,0 @@
-{
-  "mcpServers": {
-    "leocad": {
-      "type": "stdio",
-      "command": "build/release/leocad",
-      "args": ["--mcp-stdio"]
-    }
-  }
-}

@@ -100,12 +100,20 @@ looks for one.
 
 ### Working on LeoCAD itself
 
-The `.mcp.json` file in this repository lets Claude Code start
+A `.mcp.json` file like this one in the root of the repository lets Claude Code start
 `build/release/leocad`. This is where the executable is after running `qmake` and
 `make` in the root of the repository:
 
 ```json
-"command": "build/release/leocad"
+{
+  "mcpServers": {
+    "leocad": {
+      "type": "stdio",
+      "command": "build/release/leocad",
+      "args": ["--mcp-stdio"]
+    }
+  }
+}
 ```
 
 If you build in another folder the executable is in `build/release` below that

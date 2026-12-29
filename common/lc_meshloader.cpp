@@ -1291,6 +1291,13 @@ bool lcMeshLoader::LoadMesh(lcFile& File, lcMeshDataType MeshDataType)
 
 std::vector<std::string> lcMeshLoader::GetTextureReferences(const QByteArray& FileData)
 {
+	std::vector<std::string> LongNames;
+
+	return GetTextureReferences(FileData, LongNames);
+}
+
+std::vector<std::string> lcMeshLoader::GetTextureReferences(const QByteArray& FileData, std::vector<std::string>& LongNames)
+{
 	std::vector<std::string> Names;
 	const QList<QByteArray> Lines = FileData.split('\n');
 
@@ -1355,7 +1362,14 @@ std::vector<std::string> lcMeshLoader::GetTextureReferences(const QByteArray& Fi
 		const char* End = nullptr;
 
 		if (!ParseTextureName(Text.constData(), Name, sizeof(Name), &End))
+		{
+			const std::string LongName = Text.trimmed().toStdString();
+
+			if (LongName.size() >= sizeof(Name) && std::find(LongNames.begin(), LongNames.end(), LongName) == LongNames.end())
+				LongNames.push_back(LongName);
+
 			continue;
+		}
 
 		if (std::find(Names.begin(), Names.end(), Name) == Names.end())
 			Names.emplace_back(Name);

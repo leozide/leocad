@@ -2,6 +2,7 @@
 #include "lc_math.h"
 #include "lc_mesh.h"
 #include "lc_meshloader.h"
+#include "lc_texture.h"
 #include "lc_previewwidget.h"
 #include "piece.h"
 #include "lc_piecedata.h"
@@ -928,7 +929,12 @@ std::vector<std::string> Project::GetModelTextures(const lcModel* Model)
 		if (Line.contains(QLatin1String("!TEXMAP")))
 			Text += Line.trimmed().toUtf8() + "\n1\n";
 
-	return lcMeshLoader::GetTextureReferences(Text);
+	std::vector<std::string> LongNames;
+	std::vector<std::string> Names = lcMeshLoader::GetTextureReferences(Text, LongNames);
+
+	Names.insert(Names.end(), LongNames.begin(), LongNames.end());
+
+	return Names;
 }
 
 QStringList Project::GetMissingPictures(bool CheckContents) const
@@ -964,7 +970,13 @@ QStringList Project::GetMissingPictures(bool CheckContents) const
 QString Project::GetNameList(const QStringList& Names)
 {
 	constexpr int MaxNames = 10;
-	const QString NameList = QStringList(Names.mid(0, MaxNames)).join(QLatin1String(", "));
+	constexpr int MaxLength = 100;
+	QStringList ShortNames;
+
+	for (const QString& Name : Names.mid(0, MaxNames))
+		ShortNames += Name.size() > MaxLength ? Name.left(MaxLength / 2) + QLatin1String("...") + Name.right(MaxLength / 2) : Name;
+
+	const QString NameList = ShortNames.join(QLatin1String(", "));
 
 	return Names.size() > MaxNames ? tr("%1 and other ones").arg(NameList) : NameList;
 }
@@ -973,10 +985,13 @@ void Project::AddTextureWarnings()
 {
 	QStringList Refused;
 	QStringList Missing;
+	QStringList TooLong;
 
 	for (const QString& Name : GetMissingPictures(false))
 	{
-		if (lcGetPiecesLibrary()->IsTextureNameRefused(Name, mEmbeddedDataIndex.Get()))
+		if (Name.size() >= LC_TEXTURE_NAME_LEN)
+			TooLong += Name;
+		else if (lcGetPiecesLibrary()->IsTextureNameRefused(Name, mEmbeddedDataIndex.Get()))
 			Refused += Name;
 		else
 			Missing += Name;
@@ -987,6 +1002,9 @@ void Project::AddTextureWarnings()
 
 	if (!Missing.isEmpty())
 		AddLoadWarning(tr("These pictures were not found in the folder of the file or in the parts library, links to other folders are not followed: %1").arg(GetNameList(Missing)));
+
+	if (!TooLong.isEmpty())
+		AddLoadWarning(tr("These pictures are not shown because their names have more than %1 characters: %2").arg(QString::number(LC_TEXTURE_NAME_LEN - 1), GetNameList(TooLong)));
 }
 
 std::set<QString> Project::GetUsedPictures(const lcModel* Model) const

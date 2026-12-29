@@ -551,6 +551,31 @@ void lcDecorateTests::TextureFolders()
 	QVERIFY2(Warnings[1].toString().endsWith(": SUB/MISSING, GONE"), qPrintable(Warnings[1].toString()));
 }
 
+// Names that LeoCAD can't use have a warning like all other pictures that aren't shown.
+void lcDecorateTests::TextureLongNames()
+{
+	const QByteArray Texture = "0 !TEXMAP NEXT PLANAR 0 0 0 1 0 0 0 0 1 ", Quad = "\n4 16 0 0 0 1 0 0 1 1 0 0 1 0\n";
+	const QByteArray Path = "sub/" + QByteArray("deep/../").repeated(400) + "x.png", Name = QByteArray(300, 'n') + ".png", Quoted = '"' + QByteArray(251, 'q') + ".png\"", Longest = QByteArray(250, 'm') + ".png";
+
+	lcMcpTestWindow Window;
+	QVERIFY(Window.Load("0 FILE main.ldr\n"));
+
+	QFile File(Window.FilePath("long.ldr"));
+	const QByteArray LDraw = "0 FILE main.dat\n0 Main\n" + Texture + Path + Quad + Texture + Name + Quad + Texture + Name + Quad + Texture + Quoted + Quad + Texture + Longest + Quad;
+	QVERIFY(File.open(QIODevice::WriteOnly) && File.write(LDraw) == LDraw.size());
+	File.close();
+
+	const lcMcpToolResult Result = Window.Call("open_project", { { "path", File.fileName() } });
+	MCP_VERIFY(Result);
+	const QJsonArray Warnings = Result.Data.toObject()["warnings"].toArray();
+	QCOMPARE(Warnings.size(), 2);
+
+	const QString Missing = Warnings[0].toString(), TooLong = Warnings[1].toString();
+	QVERIFY2(Missing.contains("not found in the folder") && Missing.count("...") == 2 && Missing.contains("MMM"), qPrintable(Missing));
+	QVERIFY2(TooLong.contains("more than 255 characters: sub/deep/..") && TooLong.contains("../x.png, nnn") && TooLong.endsWith("nnn.png"), qPrintable(TooLong));
+	QVERIFY2(TooLong.size() < 1000, qPrintable(TooLong));
+}
+
 // A picture that is only a link in the folder of the library isn't one of the library.
 void lcDecorateTests::TextureLibraryLinks()
 {

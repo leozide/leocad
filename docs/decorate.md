@@ -65,7 +65,7 @@ A name can have folders, such as `signs/stop.png` or `textures/stop.png`, as lon
 a device of Windows such as `NUL` are not read, because a file that somebody else made could show any picture of the computer to an MCP client. For the same reason, links to files or folders outside of the folder of the project are not followed, and neither are
 links in the parts library that lead out of it. The parts library, and its folder for unofficial parts, can be links themselves.
 
-A warning names the pictures that are refused, and the ones that were not found, when the file is opened. *Who has such a model* has to copy the pictures to the folder `textures` next to the file. The export to POV-Ray also says which pictures are missing in the scene.
+A warning names the pictures that are refused, the ones that were not found, and the ones whose names have more than 255 characters, when the file is opened. *Who has such a model* has to copy the pictures to the folder `textures` next to the file. The export to POV-Ray also says which pictures are missing in the scene.
 
 If a project is saved to another folder, its pictures are still shown until it's closed. After that they are only found if they are copied to the new folder too. The old folder isn't written to the file, and lines of earlier versions that
 name one (`0 !LEOCAD MODEL ASSET_SOURCE`) are ignored, so a file of somebody else can't name a folder of this computer.

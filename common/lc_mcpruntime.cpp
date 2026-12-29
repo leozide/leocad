@@ -276,11 +276,17 @@ std::optional<lcMcpRuntimeInfo> lcMcpReadRuntimeFile(quint16 Port)
 	return std::nullopt;
 }
 
-static std::atomic<int> gMcpQuitRequested{ 0 };
+// The exit status of a process that was ended by the request, or 0.
+static std::atomic<int> gMcpQuitStatus{ 0 };
 
 bool lcMcpIsQuitRequested()
 {
-	return gMcpQuitRequested != 0;
+	return gMcpQuitStatus != 0;
+}
+
+int lcMcpGetQuitStatus()
+{
+	return gMcpQuitStatus;
 }
 
 #ifdef Q_OS_WIN
@@ -295,7 +301,7 @@ static BOOL WINAPI lcMcpConsoleHandler(DWORD Type)
 	if (!Handler)
 		return FALSE;
 
-	gMcpQuitRequested = 1;
+	gMcpQuitStatus = static_cast<int>(STATUS_CONTROL_C_EXIT);
 	QMetaObject::invokeMethod(Handler, "QuitRequested", Qt::QueuedConnection);
 
 	// Windows ends the process when this returns for the other types, so leave some time to save the project.
@@ -315,7 +321,7 @@ lcMcpSignalHandler::~lcMcpSignalHandler()
 {
 	SetConsoleCtrlHandler(lcMcpConsoleHandler, FALSE);
 	gMcpSignalHandler = nullptr;
-	gMcpQuitRequested = 0;
+	gMcpQuitStatus = 0;
 }
 
 void lcMcpSignalHandler::HandleSignal()
@@ -328,11 +334,11 @@ static std::atomic<int> gMcpSignalPipe{ -1 };
 static int gMcpSignalReadPipe = -1;
 static constexpr int gMcpSignals[] = { SIGHUP, SIGINT, SIGTERM };
 
-extern "C" void lcMcpHandleSignal(int)
+extern "C" void lcMcpHandleSignal(int Signal)
 {
 	// Only a few functions are allowed here, the rest is done when the event loop finds the byte. The pipe doesn't block if it's full.
 	const int Error = errno;
-	gMcpQuitRequested = 1;
+	gMcpQuitStatus = 128 + Signal;
 	const ssize_t Written = write(gMcpSignalPipe, "", 1);
 
 	static_cast<void>(Written);
@@ -390,7 +396,7 @@ lcMcpSignalHandler::~lcMcpSignalHandler()
 	mNotifier.reset();
 	close(gMcpSignalPipe.exchange(-1));
 	close(gMcpSignalReadPipe);
-	gMcpQuitRequested = 0;
+	gMcpQuitStatus = 0;
 }
 
 void lcMcpSignalHandler::HandleSignal()

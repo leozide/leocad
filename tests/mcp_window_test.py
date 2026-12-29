@@ -7,10 +7,12 @@ Only uses the standard library, and what tools/mcp needs: xvfb-run and the X11 a
 """
 
 import argparse
+import glob
 import http.client
 import json
 import os
 import shutil
+import signal
 import sys
 import tempfile
 import time
@@ -19,7 +21,7 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools", "mcp"))
 
 from leocad_client import Instance
-from window_input import FrameLog
+from window_input import FrameLog, WindowInput
 
 LEOCAD = ""
 LIBRARY = ""
@@ -48,9 +50,9 @@ class WindowTest(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         self.directory = directory.name
 
-    def start(self):
+    def start(self, **variables):
         path = os.path.join(self.directory, "frames.log")
-        app = Instance(LEOCAD, LIBRARY, self.directory, limit=300, variables={"LEOCAD_FRAME_LOG": path, "XDG_CURRENT_DESKTOP": ""})
+        app = Instance(LEOCAD, LIBRARY, self.directory, limit=300, variables={"LEOCAD_FRAME_LOG": path, "XDG_CURRENT_DESKTOP": "", **variables})
         self.addCleanup(app.stop)
         self.frames = FrameLog(path)
 
@@ -98,6 +100,75 @@ class WindowTest(unittest.TestCase):
         time.sleep(0.05)
         connection.close()
         self.assertLess(app.ping(), 30)
+
+    def wait_for(self, condition):
+        end = time.monotonic() + 20
+
+        while not condition():
+            self.assertLess(time.monotonic(), end)
+            time.sleep(0.05)
+
+    def open_save_dialog(self, app):
+        """Opens the dialog of the system, which has an event loop that isn't the one of Qt. Without the GTK plugin of Qt it's the dialog of Qt."""
+        window = WindowInput(app, self.frames)
+        self.addCleanup(window.close)
+        main = window.window
+        window.focus(main)
+        window.press(["Control_L", "s"])
+        self.wait_for(lambda: not app.call("get_project", {})[0]["structuredContent"]["state"]["accepts_changes"])
+        time.sleep(1)
+        dialog = max(item for item in window.list_windows() if item[1] != main)[1]
+        window.focus(dialog)
+
+        return window
+
+    def check_quit(self, number, name, statuses):
+        """Edits a new project, opens the dialog for its file and ends LeoCAD. If there is a name, the dialog asks if it should replace the file."""
+        app = self.start(QT_QPA_PLATFORMTHEME="gtk3")
+        app.call("edit_model", {"ops": [{"op": "add", "part": "3001.dat", "color": 4, "position": [0, 0, 0]}]})
+        window = self.open_save_dialog(app)
+
+        if name:
+            for character in name:
+                window.press({"/": ["slash"], ".": ["period"], "-": ["minus"], "_": ["Shift_L", "underscore"]}.get(character, [character]))
+
+            time.sleep(0.5)
+            window.press(["Return"])
+            time.sleep(1.5)
+
+        runtime = os.path.join(self.directory, "runtime", "leocad-mcp")
+        self.assertEqual(len(os.listdir(runtime)), 1)
+        window.close()  # The X server ends with LeoCAD.
+        os.kill(app.pid, number)
+        start = time.monotonic()
+
+        while os.path.exists("/proc/%d" % app.pid):
+            self.assertLess(time.monotonic() - start, 12, "LeoCAD is still running")
+            time.sleep(0.05)
+
+        status = app.process.wait(20)
+        self.assertIn(status, statuses)
+        self.assertEqual(os.listdir(runtime), [])
+        copies = glob.glob(os.path.join(self.directory, "data", "**", "mcp-recovery-*.mpd"), recursive=True)
+        self.assertEqual(len(copies), 1)
+
+        with open(copies[0], encoding="utf-8") as file:
+            self.assertIn("3001.dat", file.read())
+
+        os.remove(copies[0])
+
+    def test_signals_during_dialog(self):
+        for number in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+            with self.subTest(signal=number):
+                self.check_quit(number, "", (0,))
+
+    def test_signal_during_question_of_dialog(self):
+        """The dialog of the system doesn't close while it asks a question itself, then the process ends without it."""
+        path = self.write_file("old.ldr", "old")
+        self.check_quit(signal.SIGTERM, path[:-len(".ldr")], (0, 128 + signal.SIGTERM))
+
+        with open(path, encoding="ascii") as file:
+            self.assertEqual(file.read(), "old")
 
 
 if __name__ == "__main__":

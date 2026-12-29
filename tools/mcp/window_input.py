@@ -83,8 +83,8 @@ class WindowInput:
             self.x11.XCloseDisplay(self.display)
             self.display = None
 
-    def find_window(self):
-        """The main window is the largest one."""
+    def list_windows(self):
+        """Returns size, id, width and height of all windows, also of hidden ones."""
         root, parent, children, count = ctypes.c_ulong(), ctypes.c_ulong(), ctypes.POINTER(ctypes.c_ulong)(), ctypes.c_uint()
         self.x11.XQueryTree(self.display, self.x11.XDefaultRootWindow(self.display), *map(ctypes.byref, (root, parent, children, count)))
         windows = []
@@ -96,7 +96,11 @@ class WindowInput:
 
         self.x11.XFree(children)
 
-        return max(windows)[1:]
+        return windows
+
+    def find_window(self):
+        """The main window is the largest one."""
+        return max(self.list_windows())[1:]
 
     def sync(self):
         self.x11.XSync(self.display, 0)
@@ -138,13 +142,23 @@ class WindowInput:
         raise ToolError("the view doesn't get a size of %dx%d" % (width, height))
 
     def key(self, name):
-        self.x11.XSetInputFocus(self.display, self.window, 1, 0)
+        self.focus(self.window)
+        self.press([name])
+
+    def focus(self, window):
+        self.x11.XSetInputFocus(self.display, window, 1, 0)
         self.sync()
         time.sleep(0.2)
-        code = self.x11.XKeysymToKeycode(self.display, self.x11.XStringToKeysym(name.encode()))
 
-        for pressed in (1, 0):
-            self.xtest.XTestFakeKeyEvent(self.display, code, pressed, 0)
+    def press(self, names):
+        """Presses keys together, in the window with the focus."""
+        codes = [self.x11.XKeysymToKeycode(self.display, self.x11.XStringToKeysym(name.encode())) for name in names]
+
+        for code in codes:
+            self.xtest.XTestFakeKeyEvent(self.display, code, 1, 0)
+
+        for code in reversed(codes):
+            self.xtest.XTestFakeKeyEvent(self.display, code, 0, 0)
 
         self.sync()
 

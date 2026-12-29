@@ -45,6 +45,10 @@ std::optional<lcMcpRuntimeInfo> lcMcpReadRuntimeFile(quint16 Port);
 // Returns true after a request to end the process, also before the event loop has reported it. Something that takes long can stop then.
 bool lcMcpIsQuitRequested();
 
+// Returns the exit status that systems use for a process that was ended by the last request: 128 and the number of the signal, or the one
+// of Ctrl+C on Windows. Returns 0 if there was no request.
+int lcMcpGetQuitStatus();
+
 // The tools don't change the project while there is one of these. For code that uses the models and processes events in between.
 class lcMcpProjectUse
 {

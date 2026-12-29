@@ -744,7 +744,9 @@ void lcTests::McpSignals()
 		connect(&Handler, &lcMcpSignalHandler::QuitRequested, this, [&Count]() { Count++; });
 
 		QVERIFY(!lcMcpIsQuitRequested());
+		QCOMPARE(lcMcpGetQuitStatus(), 0);
 		QCOMPARE(raise(SIGTERM), 0);
+		QCOMPARE(lcMcpGetQuitStatus(), 128 + SIGTERM);
 		QCOMPARE(Count, 0);
 
 		// Something that takes long can stop before the event loop runs.

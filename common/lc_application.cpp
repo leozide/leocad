@@ -1,5 +1,6 @@
 #include "lc_global.h"
 #include <stdio.h>
+#include <cstdlib>
 #include "lc_application.h"
 #include "lc_commandline.h"
 #include "lc_library.h"
@@ -1265,7 +1266,7 @@ void lcApplication::McpStdioClosed()
 		if (gMainWindow)
 			gMainWindow->close();
 
-		quit();
+		StartMcpQuit();
 		return;
 	}
 
@@ -1280,6 +1281,10 @@ void lcApplication::McpStdioClosed()
 
 void lcApplication::McpQuitRequested()
 {
+	// The copy was already saved, and closing the dialogs can only discard changes.
+	if (mMcpQuitTimer)
+		return;
+
 	if (gMainWindow)
 		gMainWindow->FinishInstructionsChanges();
 
@@ -1294,7 +1299,53 @@ void lcApplication::McpQuitRequested()
 	else if (gMainWindow && !QApplication::activeModalWidget())
 		gMainWindow->close();
 
+	StartMcpQuit();
+}
+
+void lcApplication::StartMcpQuit()
+{
+	constexpr int Interval = 250;
+
+	mMcpQuitTime.start();
+	mMcpQuitTimer = std::make_unique<QTimer>();
+	connect(mMcpQuitTimer.get(), &QTimer::timeout, this, &lcApplication::ContinueMcpQuit);
+	mMcpQuitTimer->start(Interval);
+
 	exit(0);
+}
+
+void lcApplication::ContinueMcpQuit()
+{
+	constexpr qint64 GracePeriod = 5000;
+	constexpr qint64 BusyGracePeriod = 30000;
+
+	// Only event loops of the system are still running here, exit() doesn't end them. Most return when their dialog is closed, but the code that
+	// opened it can open another one.
+	if (QDialog* const Dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget()))
+		Dialog->reject();
+
+	bool Busy = lcMcpProjectUse::GetCurrent() != nullptr;
+
+#ifdef LC_ENABLE_PYTHON
+	Busy = Busy || (mPythonRuntime && mPythonRuntime->IsExecuting());
+#endif
+
+	// Exports write a file and stop by themselves.
+	if (mMcpQuitTime.elapsed() < (Busy ? BusyGracePeriod : GracePeriod))
+		return;
+
+	QTextStream StdErr(stderr, QIODevice::WriteOnly);
+	StdErr << QLatin1String("MCP: A dialog didn't close, LeoCAD ends without waiting for it.") << '\n';
+	StdErr.flush();
+
+	// Everything that has to be done from Shutdown(), which can't be used while the functions that opened the dialog are still running.
+	if (mMcpServer)
+		lcMcpRemoveRuntimeFile(mMcpServer->GetPort());
+
+	if (!mMcpRecoveryFileName.isEmpty())
+		QFile::remove(mMcpRecoveryFileName);
+
+	std::_Exit(lcMcpGetQuitStatus());
 }
 
 static QDir lcGetMcpRecoveryDirectory()
@@ -1494,6 +1545,7 @@ void lcApplication::Shutdown()
 #endif
 
 	mShuttingDown = true;
+	mMcpQuitTimer.reset();
 
 #ifdef LC_ENABLE_PYTHON
 	if (mPythonRuntime)

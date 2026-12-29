@@ -444,6 +444,10 @@ They show these pieces in a default color.
   to end (the signals SIGTERM, SIGINT and SIGHUP, or closing the console on Windows).
   This is also done if LeoCAD was started with `--mcp`, or if the server was already
   turned on in the preferences when it started.
+- A dialog doesn't keep LeoCAD from ending when it gets such a signal: after the copy is saved it's closed as with *Cancel*. If a dialog of the system
+  still doesn't close, for example because it asks if a file should be replaced, LeoCAD ends 5 seconds later without it, or 30 seconds later if it's
+  writing building instructions. The exit status is 0, and 128 plus the number of the signal if LeoCAD didn't wait for the dialog.
+  On Windows this is the same for Ctrl+C in the console. If the console is closed, Windows itself ends LeoCAD after about 5 seconds.
 - LeoCAD handles a request to end after the tool that is running, which can take 10
   seconds or more for a very large `put_model`. If the client kills LeoCAD sooner there
   is no new copy.

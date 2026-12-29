@@ -253,6 +253,8 @@ protected:
 	lcResult<void> StartMcpStdio();
 	void McpStdioClosed();
 	void McpQuitRequested();
+	void StartMcpQuit();
+	void ContinueMcpQuit();
 	void SaveMcpRecoveryFile(bool Exiting);
 	void OpenMcpRecoveryFile(const QString& FileName);
 
@@ -274,6 +276,8 @@ protected:
 	QByteArray mMcpGeneratedToken;
 	bool mMcpStdioEnabled = false;
 	QString mMcpRecoveryFileName;
+	std::unique_ptr<QTimer> mMcpQuitTimer;
+	QElapsedTimer mMcpQuitTime;
 
 #ifdef LC_ENABLE_PYTHON
 	void RequestMainWindowClose();

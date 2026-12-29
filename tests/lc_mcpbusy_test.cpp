@@ -2094,25 +2094,6 @@ void lcMcpBusyTests::McpToolInTool()
 	MCP_VERIFY(Commands.CallTool("list_colors", QJsonObject()));
 }
 
-static QList<QMessageBox*> lcMcpBusyGetQuestions()
-{
-	QList<QMessageBox*> Questions;
-
-	for (QMessageBox* const MessageBox : gMainWindow->findChildren<QMessageBox*>())
-		if (MessageBox->isVisible())
-			Questions.append(MessageBox);
-
-	return Questions;
-}
-
-// Writes the file of the project like another program does.
-static bool lcMcpBusyWriteFile(const QString& FileName, const QByteArray& Data)
-{
-	QFile File(FileName);
-
-	return File.open(QIODevice::WriteOnly) && File.write(Data) == Data.size() && File.flush();
-}
-
 static const char gMcpBusyOtherModel[] = "0 FILE main.ldr\n1 4 0 -24 0 1 0 0 0 1 0 0 0 1 3001.dat\n";
 
 static bool lcMcpBusyIsFileChanged(lcMcpTestWindow& Test)
@@ -2134,12 +2115,12 @@ void lcMcpBusyTests::McpFileChanged()
 	MCP_VERIFY(Test.Call("save_project"));
 	QTest::qWait(500);
 	QVERIFY(!lcMcpBusyIsFileChanged(Test));
-	QVERIFY(lcMcpBusyGetQuestions().isEmpty());
+	QVERIFY(lcMcpGetQuestions().isEmpty());
 	QVERIFY(!lcGetActiveProject()->IsModified());
 
-	QVERIFY(lcMcpBusyWriteFile(FileName, gMcpBusyOtherModel));
+	QVERIFY(lcMcpReplaceFile(FileName, gMcpBusyOtherModel));
 	QTRY_VERIFY(lcMcpBusyIsFileChanged(Test));
-	QTRY_COMPARE(lcMcpBusyGetQuestions().size(), 1);
+	QTRY_COMPARE(lcMcpGetQuestions().size(), 1);
 	QVERIFY(!QApplication::activeModalWidget());
 
 	// Nothing can close the project without another question.
@@ -2154,19 +2135,19 @@ void lcMcpBusyTests::McpFileChanged()
 	QCOMPARE(Test.GetPieces().size(), 6);
 
 	// Another change doesn't need another question.
-	QVERIFY(lcMcpBusyWriteFile(FileName, QByteArray(gMcpBusyOtherModel) + "0 STEP\n"));
+	QVERIFY(lcMcpReplaceFile(FileName, QByteArray(gMcpBusyOtherModel) + "0 STEP\n"));
 	QTest::qWait(500);
-	QCOMPARE(lcMcpBusyGetQuestions().size(), 1);
-	QCOMPARE(lcMcpBusyGetQuestions().first()->defaultButton(), qobject_cast<QPushButton*>(lcMcpBusyGetQuestions().first()->button(QMessageBox::No)));
+	QCOMPARE(lcMcpGetQuestions().size(), 1);
+	QCOMPARE(lcMcpGetQuestions().first()->defaultButton(), qobject_cast<QPushButton*>(lcMcpGetQuestions().first()->button(QMessageBox::No)));
 
-	lcMcpBusyGetQuestions().first()->button(QMessageBox::No)->click();
-	QVERIFY(lcMcpBusyGetQuestions().isEmpty());
-	QVERIFY(!lcMcpBusyIsFileChanged(Test));
+	lcMcpGetQuestions().first()->button(QMessageBox::No)->click();
+	QVERIFY(lcMcpGetQuestions().isEmpty());
+	QTRY_VERIFY(!lcMcpBusyIsFileChanged(Test));
 	QVERIFY(lcGetActiveProject()->IsModified());
 	QCOMPARE(Test.GetPieces().size(), 6);
 	MCP_VERIFY(Test.Call("save_project"));
 	QTest::qWait(500);
-	QVERIFY(lcMcpBusyGetQuestions().isEmpty());
+	QVERIFY(lcMcpGetQuestions().isEmpty());
 	QVERIFY(!lcGetActiveProject()->IsModified());
 }
 
@@ -2180,40 +2161,40 @@ void lcMcpBusyTests::McpFileChangedAnswers()
 	const auto Ask = [&]()
 	{
 		// A different content each time.
-		if (!lcMcpBusyWriteFile(FileName, gMcpBusyOtherModel + QByteArray("0 // ") + QByteArray::number(++Count) + "\n"))
+		if (!lcMcpReplaceFile(FileName, gMcpBusyOtherModel + QByteArray("0 // ") + QByteArray::number(++Count) + "\n"))
 			return false;
 
-		return QTest::qWaitFor([]() { return !lcMcpBusyGetQuestions().isEmpty(); });
+		return QTest::qWaitFor([]() { return !lcMcpGetQuestions().isEmpty(); });
 	};
 
 	// The user loads the file.
 	QVERIFY(Ask());
 	MCP_VERIFY(lcMcpBusyAdd(Test));
-	lcMcpBusyGetQuestions().first()->button(QMessageBox::Yes)->click();
-	QCOMPARE(Test.GetPieces().size(), 1);
+	lcMcpGetQuestions().first()->button(QMessageBox::Yes)->click();
+	QTRY_COMPARE(Test.GetPieces().size(), 1);
 	QVERIFY(!lcGetActiveProject()->IsModified());
 	QVERIFY(!lcMcpBusyIsFileChanged(Test));
-	QVERIFY(lcMcpBusyGetQuestions().isEmpty());
+	QVERIFY(lcMcpGetQuestions().isEmpty());
 
 	// A client does it.
 	QVERIFY(Ask());
 	MCP_ERROR(Test.Call("open_project", { { "path", FileName } }), "unsaved changes");
-	QCOMPARE(lcMcpBusyGetQuestions().size(), 1);
+	QCOMPARE(lcMcpGetQuestions().size(), 1);
 	MCP_VERIFY(Test.Call("open_project", { { "path", FileName }, { "discard_changes", true } }));
-	QVERIFY(lcMcpBusyGetQuestions().isEmpty());
+	QVERIFY(lcMcpGetQuestions().isEmpty());
 	QVERIFY(!lcMcpBusyIsFileChanged(Test));
 
 	// The file is replaced.
 	QVERIFY(Ask());
 	MCP_VERIFY(lcMcpBusyAdd(Test));
 	MCP_VERIFY(Test.Call("save_project", { { "overwrite", true } }));
-	QVERIFY(lcMcpBusyGetQuestions().isEmpty());
+	QVERIFY(lcMcpGetQuestions().isEmpty());
 	QVERIFY(!lcMcpBusyIsFileChanged(Test));
 
 	// The project gets another file.
 	QVERIFY(Ask());
 	MCP_VERIFY(Test.Call("save_project", { { "path", Test.FilePath("other.mpd") } }));
-	QVERIFY(lcMcpBusyGetQuestions().isEmpty());
+	QVERIFY(lcMcpGetQuestions().isEmpty());
 	QVERIFY(!lcMcpBusyIsFileChanged(Test));
 	QVERIFY(!lcGetActiveProject()->IsModified());
 }
@@ -2229,10 +2210,10 @@ void lcMcpBusyTests::McpFileChangedUnsaved()
 	const auto Ask = [&]()
 	{
 		MCP_VERIFY(lcMcpBusyAdd(Test));
-		QVERIFY(lcMcpBusyWriteFile(FileName, gMcpBusyOtherModel + QByteArray("0 // ") + QByteArray::number(++Count) + "\n"));
-		QTRY_COMPARE(lcMcpBusyGetQuestions().size(), 1);
+		QVERIFY(lcMcpReplaceFile(FileName, gMcpBusyOtherModel + QByteArray("0 // ") + QByteArray::number(++Count) + "\n"));
+		QTRY_COMPARE(lcMcpGetQuestions().size(), 1);
 		QVERIFY(!QApplication::activeModalWidget());
-		QVERIFY(lcMcpBusyGetQuestions().first()->button(QMessageBox::Save));
+		QVERIFY(lcMcpGetQuestions().first()->button(QMessageBox::Save));
 		MCP_VERIFY(lcMcpBusyAdd(Test));
 		QCOMPARE(lcMcpBusyGetState(Test)["accepts_changes"], QJsonValue(true));
 	};
@@ -2243,23 +2224,23 @@ void lcMcpBusyTests::McpFileChangedUnsaved()
 		return;
 
 	const int PieceCount = Test.GetPieces().size();
-	QCOMPARE(lcMcpBusyGetQuestions().first()->defaultButton(), qobject_cast<QPushButton*>(lcMcpBusyGetQuestions().first()->button(QMessageBox::No)));
-	lcMcpBusyGetQuestions().first()->reject();
-	QVERIFY(!lcMcpBusyIsFileChanged(Test));
+	QCOMPARE(lcMcpGetQuestions().first()->defaultButton(), qobject_cast<QPushButton*>(lcMcpGetQuestions().first()->button(QMessageBox::No)));
+	lcMcpGetQuestions().first()->reject();
+	QTRY_VERIFY(!lcMcpBusyIsFileChanged(Test));
 	QCOMPARE(Test.GetPieces().size(), PieceCount);
 	QVERIFY(lcGetActiveProject()->IsModified());
-	QTRY_VERIFY(lcMcpBusyGetQuestions().isEmpty());
+	QTRY_VERIFY(lcMcpGetQuestions().isEmpty());
 
 	Ask();
 
 	if (QTest::currentTestFailed())
 		return;
 
-	lcMcpBusyGetQuestions().first()->button(QMessageBox::Discard)->click();
-	QCOMPARE(Test.GetPieces().size(), 1);
+	lcMcpGetQuestions().first()->button(QMessageBox::Discard)->click();
+	QTRY_COMPARE(Test.GetPieces().size(), 1);
 	QVERIFY(!lcGetActiveProject()->IsModified());
 	QVERIFY(!lcMcpBusyIsFileChanged(Test));
-	QVERIFY(lcMcpBusyGetQuestions().isEmpty());
+	QVERIFY(lcMcpGetQuestions().isEmpty());
 }
 
 // The question waits until the user is done with a dialog, it could cover it.
@@ -2273,15 +2254,15 @@ void lcMcpBusyTests::McpFileChangedInDialog()
 	Dialog.setWindowTitle("Dialog");
 	Dialog.show();
 
-	QVERIFY(lcMcpBusyWriteFile(lcGetActiveProject()->GetFileName(), gMcpBusyOtherModel));
+	QVERIFY(lcMcpReplaceFile(lcGetActiveProject()->GetFileName(), gMcpBusyOtherModel));
 	QTRY_VERIFY(lcMcpBusyIsFileChanged(Test));
 	QTest::qWait(500);
-	QVERIFY(lcMcpBusyGetQuestions().isEmpty());
+	QVERIFY(lcMcpGetQuestions().isEmpty());
 	QCOMPARE(QApplication::activeModalWidget(), static_cast<QWidget*>(&Dialog));
 	MCP_ERROR(lcMcpBusyAdd(Test), "the window 'Dialog' is open");
 
 	Dialog.close();
-	QTRY_COMPARE(lcMcpBusyGetQuestions().size(), 1);
+	QTRY_COMPARE(lcMcpGetQuestions().size(), 1);
 	MCP_VERIFY(lcMcpBusyAdd(Test));
 }
 
@@ -2299,11 +2280,11 @@ void lcMcpBusyTests::McpRecoveryQuestion()
 
 	const QString FileName = Directory.filePath("mcp-recovery-20260101-000000-1.mpd");
 	const auto Remove = qScopeGuard([&]() { QFile::remove(FileName); });
-	QVERIFY(lcMcpBusyWriteFile(FileName, gMcpBusyOtherModel));
+	QVERIFY(lcMcpReplaceFile(FileName, gMcpBusyOtherModel));
 
 	gApplication->OfferMcpRecovery();
 	gApplication->OfferMcpRecovery();
-	QTRY_COMPARE(lcMcpBusyGetQuestions().size(), 1);
+	QTRY_COMPARE(lcMcpGetQuestions().size(), 1);
 	QVERIFY(!QApplication::activeModalWidget());
 
 	const QStringList Errors = lcMcpBusyRead(Test);
@@ -2312,10 +2293,56 @@ void lcMcpBusyTests::McpRecoveryQuestion()
 
 	QString Error;
 
-	QVERIFY(lcMcpBusyRunDialog([]() { lcMcpBusyGetQuestions().first()->button(QMessageBox::Open)->click(); }, [&](QWidget*) { Error = lcMcpBusyAdd(Test).Text; }));
+	const auto Open = []()
+	{
+		lcMcpGetQuestions().first()->button(QMessageBox::Open)->click();
+		QTest::qWait(100);
+	};
+
+	QVERIFY(lcMcpBusyRunDialog(Open, [&](QWidget*) { Error = lcMcpBusyAdd(Test).Text; }));
 	QVERIFY2(Error.contains("Save changes to"), qPrintable(Error));
 
 	// The answer was to cancel, so nothing happened.
 	QCOMPARE(Test.GetPieces().size(), 5);
 	QCOMPARE(lcApplication::GetMcpRecoveryFiles(), QStringList(FileName));
+}
+
+// The dialogs of the system have a loop that Qt doesn't know. It deletes what was closed before, also if the function that closed it didn't return yet.
+void lcMcpBusyTests::QuestionHandlerRunsEvents()
+{
+	lcMcpBusyWindow Test;
+	QVERIFY(Test.OpenWindow());
+
+	for (const QMessageBox::StandardButton Button : { QMessageBox::Yes, QMessageBox::No })
+	{
+		QMessageBox::StandardButton Answer = QMessageBox::NoButton;
+		int AnswerCount = 0;
+		bool Pressing = false;
+		bool AnsweredInside = false;
+
+		const QPointer<QMessageBox> Question = Test.Window->ShowQuestion("Title", "Text", QMessageBox::Yes | QMessageBox::No, QMessageBox::No, [&](QMessageBox::StandardButton GivenAnswer)
+		{
+			Answer = GivenAnswer;
+			AnswerCount++;
+			AnsweredInside = Pressing;
+
+			// The box can only be deleted here if nothing uses it anymore.
+			if (!Pressing)
+				QCoreApplication::sendPostedEvents();
+		});
+
+		QTRY_VERIFY(Question->isVisible());
+
+		QTimer::singleShot(0, Question, [&]()
+		{
+			Pressing = true;
+			QTest::mouseClick(Question->button(Button), Qt::LeftButton);
+			Pressing = false;
+		});
+
+		QTRY_COMPARE(AnswerCount, 1);
+		QVERIFY2(!AnsweredInside, "The answer was used while the box was still handling the mouse button.");
+		QCOMPARE(Answer, Button);
+		QTRY_VERIFY(!Question);
+	}
 }

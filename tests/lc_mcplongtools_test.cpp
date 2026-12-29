@@ -962,3 +962,243 @@ void lcMcpLongToolsTests::McpLongExportTime()
 
 	QCOMPARE(QDir(Folder.path()).entryList(QDir::Files), QStringList({ "house-001.png", "house-002.png", "house-003.png" }));
 }
+
+void lcMcpLongToolsTests::McpQuestionAnswers_data()
+{
+	QTest::addColumn<QString>("Type");
+	QTest::addColumn<int>("Button");
+	QTest::addColumn<QString>("Close");
+	QTest::addColumn<QString>("Meanwhile");
+
+	const std::vector<std::pair<QString, std::vector<QMessageBox::StandardButton>>> Types
+	{
+		{ "unsaved", { QMessageBox::Discard, QMessageBox::No, QMessageBox::Save } },
+		{ "saved", { QMessageBox::Yes, QMessageBox::No } },
+		{ "recovery", { QMessageBox::Open, QMessageBox::Discard, QMessageBox::Cancel } }
+	};
+
+	const std::map<QMessageBox::StandardButton, QString> Names
+	{
+		{ QMessageBox::Discard, "discard" }, { QMessageBox::No, "no" }, { QMessageBox::Save, "save" }, { QMessageBox::Yes, "yes" }, { QMessageBox::Open, "open" }, { QMessageBox::Cancel, "cancel" }
+	};
+
+	for (const auto& [Type, Buttons] : Types)
+	{
+		for (const QString& Meanwhile : { QString("nothing"), QString("export"), QString("suggest"), QString("replaced before"), QString("replaced after"), QString("answered twice") })
+		{
+			for (const QMessageBox::StandardButton Button : Buttons)
+				QTest::newRow(qPrintable(QString("%1, %2, %3").arg(Type, Names.at(Button), Meanwhile))) << Type << static_cast<int>(Button) << QString() << Meanwhile;
+
+			// The last button is also the answer of these.
+			for (const QString& Close : { QString("escape"), QString("window") })
+				QTest::newRow(qPrintable(QString("%1, %2, %3").arg(Type, Close, Meanwhile))) << Type << static_cast<int>(Type == "recovery" ? QMessageBox::Cancel : QMessageBox::No) << Close << Meanwhile;
+		}
+	}
+}
+
+// What the answers of the questions that don't block do, whatever a client or the project does at that time.
+void lcMcpLongToolsTests::McpQuestionAnswers()
+{
+	QFETCH(QString, Type);
+	QFETCH(int, Button);
+	QFETCH(QString, Close);
+	QFETCH(QString, Meanwhile);
+
+	std::unique_ptr<lcRenderTestScope> Scope;
+
+	if (Meanwhile == "export")
+	{
+		if (!qEnvironmentVariableIsSet("LEOCAD_TEST_NATIVE_INTERFACE"))
+			QSKIP("Set LEOCAD_TEST_NATIVE_INTERFACE=1 with a native display to test pictures.");
+
+		Scope = std::make_unique<lcRenderTestScope>();
+		QVERIFY(Scope->Valid);
+	}
+
+	const bool NativeDialogs = QCoreApplication::testAttribute(Qt::AA_DontUseNativeDialogs);
+	QCoreApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
+	const auto Restore = qScopeGuard([NativeDialogs]() { QCoreApplication::setAttribute(Qt::AA_DontUseNativeDialogs, NativeDialogs); });
+
+	const QByteArray OtherText("0 FILE main.ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n");
+	const bool Recovery = Type == "recovery";
+	const bool Loads = Button == QMessageBox::Yes || Button == QMessageBox::Open || (Button == QMessageBox::Discard && !Recovery);
+	const bool Saves = Button == QMessageBox::Save;
+
+	lcMcpLongWindow Test;
+	QVERIFY(Test.Load(lcMakeLongPages(6)));
+	lcGetActiveProject()->UpdateFileWatcher();
+
+	const QString FileName = lcGetActiveProject()->GetFileName();
+	const QString CopyFileName = Test.FilePath("copy.mpd");
+	const QDir RecoveryFolder(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation));
+	const auto RemoveRecovery = qScopeGuard([&]()
+	{
+		if (Recovery)
+			for (const QString& Name : RecoveryFolder.entryList({ "mcp-recovery-20260101-000000-*.mpd" }, QDir::Files))
+				QFile::remove(RecoveryFolder.filePath(Name));
+	});
+
+	if (Type == "unsaved")
+		MCP_VERIFY(Test.Add());
+
+	if (Recovery)
+	{
+		if (!lcApplication::GetMcpRecoveryFiles().isEmpty())
+			QSKIP("There are files of another program.");
+
+		QVERIFY(RecoveryFolder.mkpath("."));
+		QVERIFY(lcMcpReplaceFile(RecoveryFolder.filePath("mcp-recovery-20260101-000000-1.mpd"), OtherText));
+		gApplication->OfferMcpRecovery();
+	}
+	else
+		QVERIFY(lcMcpReplaceFile(FileName, OtherText));
+
+	QTRY_COMPARE(lcMcpGetQuestions().size(), 1);
+
+	const QPointer<QMessageBox> Question = lcMcpGetQuestions().first();
+	size_t PieceCount = Test.GetModel()->GetPieces().size();
+	std::unique_ptr<lcMcpTestThreads> Threads;
+	std::unique_ptr<lcMcpLongWindow::lcCall> Tool;
+
+	if (Meanwhile == "export")
+	{
+		Tool = Test.Start("export_instructions", { { "format", "pdf" }, { "path", Test.FilePath("house.pdf") }, { "dpi", 72 } });
+		QVERIFY(Test.Wait([&]() { return Test.GetState()["tool"].toObject()["done"].toInt() == 2; }));
+	}
+	else if (Meanwhile == "suggest")
+	{
+		Threads = std::make_unique<lcMcpTestThreads>();
+		Tool = Test.Start("suggest_steps", { { "apply", true } });
+		QTest::qWait(50);
+		QVERIFY(!Tool->Finished);
+	}
+	else if (Meanwhile == "replaced before")
+	{
+		MCP_VERIFY(Test.Call("new_project", { { "discard_changes", true } }));
+		PieceCount = 0;
+
+		if (!Recovery)
+		{
+			// The question is about a project that is gone.
+			QTRY_VERIFY(!Question);
+			QTest::qWait(300);
+			QVERIFY(lcMcpGetQuestions().isEmpty());
+			QCOMPARE(Test.GetModel()->GetPieces().size(), size_t(0));
+			return;
+		}
+	}
+
+	// The user chooses a file when the tool is done.
+	int FileDialogCount = 0;
+	QPointer<QFileDialog> AcceptedDialog;
+	QTimer Responder;
+
+	connect(&Responder, &QTimer::timeout, &Responder, [&]()
+	{
+		QMessageBox* const ReplaceQuestion = qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
+
+		// The dialog of Qt can select the old file again while it's still reading the folder.
+		if (ReplaceQuestion && qobject_cast<QFileDialog*>(ReplaceQuestion->parentWidget()))
+		{
+			FileDialogCount--;
+			AcceptedDialog = nullptr;
+			ReplaceQuestion->reject();
+			return;
+		}
+
+		QFileDialog* const FileDialog = qobject_cast<QFileDialog*>(QApplication::activeModalWidget());
+
+		if (!FileDialog || FileDialog == AcceptedDialog)
+			return;
+
+		if (Threads)
+			Threads->Release();
+
+		QLineEdit* const Edit = FileDialog->findChild<QLineEdit*>("fileNameEdit");
+
+		if ((Tool && !Tool->Finished) || !Edit)
+			return;
+
+		FileDialogCount++;
+		AcceptedDialog = FileDialog;
+		FileDialog->selectFile(CopyFileName);
+		Edit->setText(CopyFileName);
+		QMetaObject::invokeMethod(FileDialog, "accept", Qt::QueuedConnection);
+	});
+
+	Responder.start(10);
+
+	bool Pressing = false;
+	const auto Press = [&]()
+	{
+		if (Close == "escape")
+			QTest::keyClick(Question, Qt::Key_Escape);
+		else if (Close == "window")
+			Question->close();
+		else
+			Question->button(static_cast<QMessageBox::StandardButton>(Button))->click();
+	};
+
+	// The function returns before anything happens, so that no dialog runs the events while the box is in use.
+	QTimer::singleShot(0, Question, [&]()
+	{
+		Pressing = true;
+		Press();
+
+		if (Meanwhile == "answered twice")
+			Press();
+
+		if (Meanwhile == "replaced after")
+		{
+			gApplication->SetProject(gApplication->CreateProject());
+			PieceCount = 0;
+		}
+
+		Pressing = false;
+	});
+
+	QTRY_VERIFY(!Question);
+	QVERIFY(!Pressing);
+	QTRY_VERIFY(!QApplication::activeModalWidget());
+
+	if (Threads && !Saves)
+	{
+		QTest::qWait(20);
+		Threads->Release();
+	}
+
+	QVERIFY(Test.Wait([&]() { return !Tool || Tool->Finished; }));
+	QTest::qWait(20);
+	QVERIFY(!QApplication::activeModalWidget());
+	QVERIFY(lcMcpGetQuestions().isEmpty());
+
+	const bool Ignored = Meanwhile == "replaced after" && !Recovery;
+
+	QCOMPARE(FileDialogCount, Saves && !Ignored ? 1 : 0);
+	QCOMPARE(QFile::exists(CopyFileName), Saves && !Ignored);
+	QCOMPARE(lcGetActiveProject()->GetModels()[0]->GetPieces().size(), Loads && !Ignored ? size_t(1) : PieceCount);
+	QCOMPARE(lcApplication::GetMcpRecoveryFiles().size(), Recovery && Button == QMessageBox::Cancel ? 1 : 0);
+
+	if (!Recovery)
+	{
+		QFile File(FileName);
+		QVERIFY(File.open(QIODevice::ReadOnly));
+		QCOMPARE(File.readAll(), OtherText);
+		QVERIFY(!Test.Call("get_project").Data.toObject()["file_changed"].toBool());
+		QCOMPARE(lcGetActiveProject()->IsModified(), !Loads && !Saves && !Ignored);
+		QCOMPARE(lcGetActiveProject()->GetFileName(), Ignored ? QString() : Saves ? CopyFileName : FileName);
+	}
+
+	if (!Tool)
+		return;
+
+	// Another name for the file doesn't change the pages. The steps can't change while a dialog is open.
+	const bool Fails = Loads || (Saves && Meanwhile == "suggest");
+
+	QVERIFY2(Tool->GetResult()["isError"].toBool() == Fails, qPrintable(Tool->GetText()));
+
+	if (Meanwhile == "export")
+		QCOMPARE(QFile::exists(Test.FilePath("house.pdf")), !Fails);
+	else if (Saves)
+		QVERIFY2(Tool->GetText().contains("The suggested steps weren't applied, nothing was changed."), qPrintable(Tool->GetText()));
+}

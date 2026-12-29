@@ -324,6 +324,7 @@ public slots:
 	void CloseFileChangedQuestion();
 
 	// For questions that LeoCAD asks by itself. They don't block the window or MCP clients, and wait until the user is done with a dialog or a menu.
+	// The function is called from the event loop after the box was closed and deleted, so it can open a dialog. What it needs can be gone at that time.
 	QMessageBox* ShowQuestion(const QString& Title, const QString& Text, QMessageBox::StandardButtons Buttons, QMessageBox::StandardButton DefaultButton, const std::function<void(QMessageBox::StandardButton)>& Answered);
 	void PreviewPiece(lcPieceData* PieceData, int ColorCode, bool ShowPreview);
 	void TogglePreviewWidget(bool Visible);

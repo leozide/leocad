@@ -43,4 +43,5 @@ private slots:
 	void McpFileChangedUnsaved();
 	void McpFileChangedInDialog();
 	void McpRecoveryQuestion();
+	void QuestionHandlerRunsEvents();
 };

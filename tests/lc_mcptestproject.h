@@ -147,3 +147,23 @@ do \
 	QVERIFY(!ToolResult.Ok); \
 	QVERIFY2(ToolResult.Text.contains(Error), qPrintable(ToolResult.Text)); \
 } while (false)
+
+// The questions that don't block the window.
+inline QList<QMessageBox*> lcMcpGetQuestions()
+{
+	QList<QMessageBox*> Questions;
+
+	for (QMessageBox* const MessageBox : gMainWindow->findChildren<QMessageBox*>())
+		if (MessageBox->isVisible() && !MessageBox->isModal())
+			Questions.append(MessageBox);
+
+	return Questions;
+}
+
+// Writes the file of the project like another program does.
+inline bool lcMcpReplaceFile(const QString& FileName, const QByteArray& Data)
+{
+	QFile File(FileName);
+
+	return File.open(QIODevice::WriteOnly) && File.write(Data) == Data.size() && File.flush();
+}

@@ -1514,12 +1514,25 @@ QMessageBox* lcMainWindow::ShowQuestion(const QString& Title, const QString& Tex
 
 	MessageBox->setDefaultButton(DefaultButton);
 	MessageBox->setWindowModality(Qt::NonModal);
-	MessageBox->setAttribute(Qt::WA_DeleteOnClose);
 	MessageBox->setAttribute(Qt::WA_ShowWithoutActivating); // What the user is typing must not answer it.
 
-	connect(MessageBox, &QDialog::finished, this, [MessageBox, Answered]()
+	// The box is still handling the event that closed it. If the answer opens a dialog of the system, its loop can delete the box before Qt is done with it,
+	// so the answer waits until the box isn't used anymore. It's not deleted when it's closed, because the answer would be lost if that was first.
+	connect(MessageBox, &QDialog::finished, this, [this, MessageBox, Answered]()
 	{
-		Answered(MessageBox->standardButton(MessageBox->clickedButton()));
+		const QPointer<QMessageBox> Question = MessageBox;
+
+		QTimer::singleShot(0, this, [Question, Answered]()
+		{
+			// Someone else deletes it if the question doesn't make sense anymore, or it was closed twice.
+			if (!Question)
+				return;
+
+			const QMessageBox::StandardButton Answer = Question->standardButton(Question->clickedButton());
+
+			delete Question;
+			Answered(Answer);
+		});
 	});
 
 	QTimer* const Timer = new QTimer(MessageBox);
@@ -1575,8 +1588,6 @@ void lcMainWindow::ProjectFileChanged(const std::shared_ptr<Project>& Target)
 	const std::weak_ptr<Project> WeakTarget = Target;
 	const auto Answered = [this, WeakTarget, Revision](QMessageBox::StandardButton Button)
 	{
-		mFileChangedQuestion.clear();
-
 		const std::shared_ptr<Project> AnsweredProject = WeakTarget.lock();
 
 		if (AnsweredProject && AnsweredProject->IsActiveRevision(Revision))
@@ -1639,13 +1650,8 @@ bool lcMainWindow::ResolveFileChange(const std::shared_ptr<Project>& Target, QMe
 
 void lcMainWindow::CloseFileChangedQuestion()
 {
-	if (!mFileChangedQuestion)
-		return;
-
-	mFileChangedQuestion->disconnect(this);
-	mFileChangedQuestion->hide();
-	mFileChangedQuestion->deleteLater();
-	mFileChangedQuestion.clear();
+	// An answer that wasn't used yet is ignored without the box.
+	delete mFileChangedQuestion;
 }
 
 void lcMainWindow::Print(QPrinter* Printer)

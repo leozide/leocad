@@ -33,4 +33,6 @@ private slots:
 	void McpLongExportAnswers_data();
 	void McpLongExportAnswers();
 	void McpLongExportTime();
+	void McpQuestionAnswers_data();
+	void McpQuestionAnswers();
 };

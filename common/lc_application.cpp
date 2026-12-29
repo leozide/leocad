@@ -1342,8 +1342,6 @@ void lcApplication::OfferMcpRecovery()
 	// Clients can work with another project until the user answers.
 	mMcpRecoveryQuestion = gMainWindow->ShowQuestion(tr("Recover Project"), Text, QMessageBox::Open | QMessageBox::Discard | QMessageBox::Cancel, QMessageBox::Open, [this, FileNames](QMessageBox::StandardButton Button)
 	{
-		mMcpRecoveryQuestion.clear();
-
 		if (Button == QMessageBox::Open)
 			OpenMcpRecoveryFile(FileNames.first());
 		else if (Button == QMessageBox::Discard)

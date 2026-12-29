@@ -65,6 +65,13 @@ A name can have folders, such as `signs/stop.png` or `textures/stop.png`, as lon
 a device of Windows such as `NUL` are not read, because a file that somebody else made could show any picture of the computer to an MCP client. For the same reason, links to files or folders outside of the folder of the project are not followed, and neither are
 links in the parts library that lead out of it. The parts library, and its folder for unofficial parts, can be links themselves.
 
+**The folders `textures` and `parts/textures` can also be links**, so that several projects can share one folder. Then the pictures in the folder that the link is for are used, also in folders below it, but no other links in there that lead out of it.
+This is what LeoCAD protects against, and what it doesn't:
+
+- A *model file* from somebody else can't choose a folder. It only has names, and these are looked for in the folders above.
+- LeoCAD never makes links, also not when it opens or imports a file of BrickLink Studio, and doesn't unpack projects. A link is only there if you made it, or if you unpacked an archive or copied a repository that has it.
+- If you got a whole *folder* from somebody else, look for links in it before you open it: `textures` can lead to one of your folders, and then a model that knows the name of a picture in it (`.png` only) shows it, also to an MCP client.
+
 A warning names the pictures that are refused, the ones that were not found, and the ones whose names have more than 255 characters, when the file is opened. *Who has such a model* has to copy the pictures to the folder `textures` next to the file. The export to POV-Ray also says which pictures are missing in the scene.
 
 If a project is saved to another folder, its pictures are still shown until it's closed. After that they are only found if they are copied to the new folder too. The old folder isn't written to the file, and lines of earlier versions that

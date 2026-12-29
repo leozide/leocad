@@ -551,6 +551,63 @@ void lcDecorateTests::TextureFolders()
 	QVERIFY2(Warnings[1].toString().endsWith(": SUB/MISSING, GONE"), qPrintable(Warnings[1].toString()));
 }
 
+// People have one folder with textures for all of their projects, and a link to it in each one.
+void lcDecorateTests::TextureFolderLinks()
+{
+#ifdef Q_OS_WIN
+	QSKIP("There are no links.");
+#else
+	QTemporaryDir Folder;
+	const QDir Directory(Folder.path());
+
+	for (const char* Name : { "one", "two/parts", "three", "four", "shared/sub", "secret/textures" })
+		QVERIFY(Directory.mkpath(Name));
+
+	QImage Image(4, 4, QImage::Format_ARGB32);
+	Image.fill(qRgb(1, 2, 3));
+
+	for (const char* Name : { "shared/print.png", "shared/sub/below.png", "secret/me.png", "secret/textures/me.png", "one/own.png" })
+		QVERIFY(Image.save(Directory.filePath(Name), "PNG"));
+
+	QVERIFY(QFile::link(Directory.filePath("shared"), Directory.filePath("one/textures")));
+	QVERIFY(QFile::link(Directory.filePath("shared"), Directory.filePath("two/parts/textures")));
+	QVERIFY(QFile::link("../secret", Directory.filePath("three/parts")));
+	QVERIFY(QFile::link(Directory.filePath("secret"), Directory.filePath("four/other")));
+
+	// These are in the folder of the link, but the pictures aren't.
+	QVERIFY(QFile::link(Directory.filePath("secret/me.png"), Directory.filePath("shared/me.png")));
+	QVERIFY(QFile::link(Directory.filePath("secret"), Directory.filePath("shared/folder")));
+
+	lcMcpTestWindow Window;
+	QVERIFY(Window.Load("0 FILE main.ldr\n"));
+
+	const auto GetSource = [&Directory](const char* Project, const char* Name)
+	{
+		lcFileSource Source;
+		const lcTextureRef Texture = lcGetPiecesLibrary()->AcquireTexture(Name, { Directory.filePath(Project) }, lcEmbeddedDataLookup(), Source);
+
+		return Source.FilePath.isEmpty() ? QString() : Directory.relativeFilePath(Source.FilePath);
+	};
+
+	for (const char* Name : { "PRINT", "TEXTURES/PRINT", "textures/print" })
+		QCOMPARE(GetSource("one", Name), QString("shared/print.png"));
+
+	QCOMPARE(GetSource("one", "SUB/BELOW"), QString("shared/sub/below.png"));
+	QCOMPARE(GetSource("one", "TEXTURES/../OWN"), QString("one/own.png"));
+	QCOMPARE(GetSource("two", "PRINT"), QString("shared/print.png"));
+
+	for (const char* Name : { "ME", "FOLDER/ME", "TEXTURES/ME", "TEXTURES/FOLDER/ME", "../secret/me", "TEXTURES/../../SECRET/ME" })
+		QVERIFY2(GetSource("one", Name).isEmpty(), Name);
+
+	// Another folder that is a link doesn't become one for textures by its name.
+	for (const char* Name : { "ME", "TEXTURES/ME", "PARTS/ME", "PARTS/TEXTURES/ME" })
+		QVERIFY2(GetSource("three", Name).isEmpty(), Name);
+
+	for (const char* Name : { "ME", "OTHER/ME", "OTHER/TEXTURES/ME" })
+		QVERIFY2(GetSource("four", Name).isEmpty(), Name);
+#endif
+}
+
 // Names that LeoCAD can't use have a warning like all other pictures that aren't shown.
 void lcDecorateTests::TextureLongNames()
 {

@@ -21,6 +21,7 @@ private slots:
 	void EmbeddedPictureWarnings();
 	void EmbeddedPicturesShared();
 	void TextureFolders();
+	void TextureFolderLinks();
 	void TextureLongNames();
 	void TextureLibraryLinks();
 	void PartsListInlineParts();

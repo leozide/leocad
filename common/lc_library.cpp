@@ -509,6 +509,7 @@ lcTextureRef lcPiecesLibrary::AcquireTexture(const char* TextureName, Project* C
 }
 
 // The names come from models, which must not get pictures of other folders into view. A link can come with a project from somewhere else, so it's only followed in this folder.
+// The folders for textures can be links themselves, many people have one for all of their projects. Then the picture has to be in the folder that the link is for.
 QString lcPiecesLibrary::FindProjectTextureFile(const QString& ProjectPath, const QString& Folder, const QString& TextureName)
 {
 	const QString Path = GetRelativeFilePath(TextureName + QLatin1String(".png"));
@@ -539,6 +540,9 @@ QString lcPiecesLibrary::FindProjectTextureFile(const QString& ProjectPath, cons
 		return QFileInfo();
 	};
 
+	QString Parents;
+	QString TexturesPath;
+
 	for (const QString& Component : Components)
 	{
 		const QFileInfo Entry = Find(Component, true);
@@ -546,12 +550,22 @@ QString lcPiecesLibrary::FindProjectTextureFile(const QString& ProjectPath, cons
 		if (!Entry.isDir())
 			return QString();
 
+		// The other folder must not be a link to somewhere else.
+		if (!Component.compare(QLatin1String("textures"), Qt::CaseInsensitive) && (Parents.isEmpty() || (!Parents.compare(QLatin1String("parts/"), Qt::CaseInsensitive) && IsInFolder(Directory.path(), ProjectPath))))
+			TexturesPath = Entry.absoluteFilePath();
+
+		Parents += Component + QLatin1Char('/');
 		Directory.setPath(Entry.absoluteFilePath());
 	}
 
 	const QFileInfo Entry = Find(FileName, false);
 
-	return Entry.isFile() && IsInFolder(Entry.absoluteFilePath(), ProjectPath) ? Entry.absoluteFilePath() : QString();
+	if (!Entry.isFile())
+		return QString();
+
+	const QString FilePath = Entry.absoluteFilePath();
+
+	return IsInFolder(FilePath, ProjectPath) || (!TexturesPath.isEmpty() && IsInFolder(FilePath, TexturesPath)) ? FilePath : QString();
 }
 
 std::shared_ptr<const lcEmbeddedData> lcPiecesLibrary::FindEmbeddedTexture(const QString& TextureName, const lcEmbeddedDataLookup& EmbeddedData)

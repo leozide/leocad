@@ -138,7 +138,7 @@ the library renamed this file to `s/43722as01.dat` and added `s/43722bs01.dat`.
 All four stages were tried in the running program by a reviewer ("review 13"). Its findings are fixed, a crash after *Save As...* in the question about a changed file among them, see step 22 of [progress-mcp.md](progress-mcp.md).
 A rule for new questions that don't block: use `lcMainWindow::ShowQuestion()`, and don't open a dialog from a signal of a window that is being closed.
 
-**Upstream master is merged**, 26.12 and what followed until 8ec31cbe (user: "bring those commits in as well, so that we are ready to create a PR"), see steps 19 and 20 of [progress-mcp.md](progress-mcp.md). What is new for the decisions above: LeoCAD can also start
+**Upstream master is merged**, 26.12 and what followed until 72b5bc56 (user: "bring those commits in as well, so that we are ready to create a PR"), see steps 19, 20 and 23 of [progress-mcp.md](progress-mcp.md). What is new for the decisions above: LeoCAD can also start
 eyesight-ng, another renderer for LDraw files, which makes a renderer of our own less useful, and can be built with Python for the user. **No tool runs Python**, that stays so. Before a pull request, the additions to the file format have to be approved by upstream, and the fork's own notes have to go. Nobody has contacted upstream.
 
 **Review 14 is done**, the first one after both merges of upstream. It found nothing that the merges broke, and its findings are fixed, see *Review 14 and its fixes* in [progress-mcp.md](progress-mcp.md): limits for submodels, the same refusals in

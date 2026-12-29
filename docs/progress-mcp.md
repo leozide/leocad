@@ -18,7 +18,7 @@ under a virtual display. Windows, macOS and Qt 5.9 have never been built.
 | Phase 3, package C: instruction maker | stage 1 (steps) done and reviewed; stage 2 (pages, window, PDF and pictures, MCP tools) done, reviewed, fixed; stage 3 (callouts, movable items) done, reviewed, fixed |
 | MCP while dialogs are open | tools that only read work at any time; changing tools work in six kinds of dialogs and name the window that is in the way otherwise; the instructions window can stay open and follows the changes (stages 1 to 3 of the design); large checks, suggested steps and exports of the instructions run while LeoCAD can be used (stage 4). All stages done, reviewed, fixed |
 | Phase 3, package D: render and part designer | the old render dialogs and the scene for POV-Ray are repaired, reviewed, fixed; decorating parts: done, reviewed, fixed; a renderer in LeoCAD waits for a decision. Upstream added eyesight-ng as a third program for rendering |
-| Upstream | everything up to 8ec31cbe of 2026-12-28 is merged (steps 19 and 20); a pull request has open points, see step 19 |
+| Upstream | everything up to 72b5bc56 of 2026-12-29 is merged (steps 19, 20 and 23); a pull request has open points, see step 19 |
 
 Last full test run (fixes of review 13, step 22): unit 293 passed; integration 1757 offscreen (185 skipped) and 1940 native (2 skipped); process test 26 of 26; tool scripts 25 of 25; Qt 5 and Qt 6 alike. The native run had the full
 parts library and the sample files; the 2 need the PDF programs and folders for POV-Ray scenes.
@@ -728,3 +728,20 @@ Three older tests looked at the result of a question right after the click, whic
 **Found and not changed**: while a native file dialog is open, SIGTERM doesn't end LeoCAD until the dialog is closed (GTK, waited 12 s). It was like this before.
 
 **Not tried**: Windows and macOS, whose native file dialogs also have their own event loop.
+
+### 23. Third merge of upstream master (Python: colors, model images, parts library) — 2026-12-29
+
+2 more commits, 8ec31cbe..72b5bc56, as a merge commit (7f6b5115). New from upstream, only for scripts in a LeoCAD that is built with Python: `get_colors()`, `Model.save_image()`, `search_parts()` and `get_part()`. For all builds: pictures of
+steps that are saved in a folder with `%1` or similar in its name get the right file names (*Save Image*, HTML).
+
+**Conflicts**: two, `common/lc_model.cpp` and `common/lc_model.h`, both about step images. `PrepareStepImage` and `SaveStepImages` have upstream's new parameters for the camera, `RenderStepImage` keeps our options for pictures.
+
+**Checked**
+
+- The new functions only use what our fork still has. `save_image` always draws all details, never simplified models. `search_parts` and `get_part` of Python have their own search in the list of parts. They don't use the keywords or BrickLink numbers that our fork reads.
+- Nothing new gets to the interpreter: the new functions are only called by scripts, and give back names, descriptions and colors as data. The console, its menu and `--script` are still the only ways in, and no tool of MCP uses them.
+- The files that depend on `CONFIG+=python` but not on pybind11 compile with the option, and so does a file with the same calls into LeoCAD as the new functions, with Qt 5 and Qt 6.
+
+Tests on 4ad15d65, Qt 5 and Qt 6 alike, the same as before the merge: unit 293; integration 1757 offscreen (185 skipped) and 1940 native (2 skipped); process test 26 of 26; tool scripts 25 of 25.
+
+**Not tried**: a build with Python and upstream's tests for it (`tests/python_bindings.py`), because pybind11 isn't on this computer.

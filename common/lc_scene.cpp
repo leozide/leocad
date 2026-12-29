@@ -124,16 +124,9 @@ bool lcScene::EndLimited()
 	mInterfaceObjects.erase(mInterfaceObjects.begin() + mLimitState.InterfaceObjects, mInterfaceObjects.end());
 	mHasFadedParts = mLimitState.HasFadedParts;
 	mSimplified = mLimitState.Simplified;
+	mLargeModel |= mLimiter.GetLevel() > 1;
 
 	return false;
-}
-
-// Returns about how many pixels a box covers.
-double lcScene::GetPixels(const lcBoundingBox& BoundingBox, float PixelsPerUnit) const
-{
-	const lcVector3 Size = BoundingBox.Max - BoundingBox.Min;
-
-	return (static_cast<double>(Size.x) * Size.y + static_cast<double>(Size.y) * Size.z + static_cast<double>(Size.z) * Size.x) / 2.0 * PixelsPerUnit * PixelsPerUnit;
 }
 
 bool lcScene::BeginSubmodel(const lcModel* Model, const lcMatrix44& WorldMatrix, int ColorIndex, lcRenderMeshState State, bool ParentActive)
@@ -142,7 +135,7 @@ bool lcScene::BeginSubmodel(const lcModel* Model, const lcMatrix44& WorldMatrix,
 	if (!mHasProjection || (!mSubmodelDepth && (ParentActive || (State != lcRenderMeshState::Preview && IsModelInstanceOnEditingPath()))))
 		return true;
 
-	if (mLimiter.IsExceeded())
+	if (mLimiter.IsExceeded() && !mLimiter.IsLastLevel())
 		return false;
 
 	if (mLimiter.GetLevel())
@@ -153,16 +146,28 @@ bool lcScene::BeginSubmodel(const lcModel* Model, const lcMatrix44& WorldMatrix,
 
 		const lcBoundingBox& BoundingBox = Proxy.GetBoundingBox();
 
-		if (BoundingBox.Min.x > BoundingBox.Max.x)
+		if (!IsVisible(BoundingBox, WorldMatrix))
 			return false;
 
-		if (!mLimiter.AddSubmodel(Model, GetProblemNode(), WorldMatrix, ColorIndex, State, GetPixelsPerUnit(BoundingBox, WorldMatrix)))
+		if (mLimiter.IsExceeded())
+		{
+			mLimiter.AddLeftOutPieces(Proxy.GetTotalPieceCount());
+
+			return false;
+		}
+
+		if (!mLimiter.AddSubmodel(GetInstance(Model, BoundingBox, WorldMatrix, ColorIndex, State, true)))
 			return false;
 	}
 
 	mSubmodelDepth++;
 
 	return true;
+}
+
+lcSceneInstance lcScene::GetInstance(const void* Object, const lcBoundingBox& BoundingBox, const lcMatrix44& WorldMatrix, int ColorIndex, lcRenderMeshState State, bool Translucent) const
+{
+	return lcSceneInstance{ Object, GetProblemNode(), BoundingBox, WorldMatrix, ColorIndex, State, Translucent, mPixelScale / GetDistance(BoundingBox, WorldMatrix) };
 }
 
 void lcScene::EndSubmodel()
@@ -224,8 +229,14 @@ float lcScene::GetPixelsPerUnit(const lcBoundingBox& BoundingBox, const lcMatrix
 {
 	const float Scale = mPixelScale * qMax(qMax(lcVector3(WorldMatrix[0]).Length(), lcVector3(WorldMatrix[1]).Length()), lcVector3(WorldMatrix[2]).Length());
 
+	return Scale / GetDistance(BoundingBox, WorldMatrix);
+}
+
+// Returns the distance of the point of a box that is closest to the camera. The size of a pixel doesn't depend on it in an orthographic view.
+float lcScene::GetDistance(const lcBoundingBox& BoundingBox, const lcMatrix44& WorldMatrix) const
+{
 	if (mOrthographic)
-		return Scale;
+		return 1.0f;
 
 	const lcVector3 HalfSize = (BoundingBox.Max - BoundingBox.Min) * 0.5f;
 	const lcVector3 Center = lcMul31(lcMul31((BoundingBox.Min + BoundingBox.Max) * 0.5f, WorldMatrix), GetViewMatrix());
@@ -234,7 +245,7 @@ float lcScene::GetPixelsPerUnit(const lcBoundingBox& BoundingBox, const lcMatrix
 	for (int Axis = 0; Axis < 3; Axis++)
 		Distance -= fabsf(lcMul30(WorldMatrix[Axis], GetViewMatrix()).z) * HalfSize[Axis];
 
-	return Scale / qMax(Distance, mNearDistance);
+	return qMax(Distance, mNearDistance);
 }
 
 bool lcScene::AddProxy(lcModelProxy& Proxy, const lcMatrix44& WorldMatrix, int ColorIndex, lcRenderMeshState State)
@@ -253,7 +264,9 @@ bool lcScene::AddProxy(lcModelProxy& Proxy, const lcMatrix44& WorldMatrix, int C
 
 	if (IsVisible(Proxy.GetPiecesBoundingBox(), WorldMatrix))
 	{
-		if (!mLimiter.AddProxy(GetPixels(Proxy.GetPiecesBoundingBox(), PixelsPerUnit)))
+		const bool Translucent = mTranslucentFade && State == lcRenderMeshState::Faded;
+
+		if (!mLimiter.AddProxy(GetInstance(&Proxy, Proxy.GetPiecesBoundingBox(), WorldMatrix, ColorIndex, State, Translucent), Proxy.GetOpaquePieceCount()))
 			return true;
 
 		mRenderProxies.push_back(lcRenderProxy{ WorldMatrix, &Proxy, Level, ColorIndex, State, nullptr });
@@ -332,24 +345,32 @@ void lcScene::AddMesh(lcMesh* Mesh, const lcMatrix44& WorldMatrix, int ColorInde
 {
 	float PixelsPerUnit = FLT_MAX;
 
-	if (mLimiter.IsExceeded() && mSubmodelDepth)
+	if (mLimiter.IsExceeded() && mSubmodelDepth && !mLimiter.IsLastLevel())
 		return;
 
-	if (mLargeModel)
+	const bool Visible = (!mLargeModel && !mSubmodelDepth) || IsVisible(Mesh->mBoundingBox, WorldMatrix);
+
+	if (mLargeModel || mLimiter.GetLevel())
 	{
-		if (!IsVisible(Mesh->mBoundingBox, WorldMatrix))
+		if (!Visible)
 			return;
 
-		if (mSimplify)
+		if (mLargeModel && mSimplify)
 			PixelsPerUnit = GetPixelsPerUnit(Mesh->mBoundingBox, WorldMatrix);
 	}
 
-	if (mSubmodelDepth)
+	if (mSubmodelDepth && Visible)
 	{
-		const float CostPixelsPerUnit = PixelsPerUnit != FLT_MAX ? PixelsPerUnit : GetPixelsPerUnit(Mesh->mBoundingBox, WorldMatrix);
+		if (mLimiter.IsExceeded())
+		{
+			mLimiter.AddLeftOutPieces(1);
+
+			return;
+		}
+
 		const bool Translucent = lcIsColorTranslucent(ColorIndex) || (Mesh->mFlags & lcMeshFlag::HasTranslucent) || (mTranslucentFade && State == lcRenderMeshState::Faded);
 
-		if (!mLimiter.AddMesh(Mesh, GetProblemNode(), WorldMatrix, ColorIndex, State, CostPixelsPerUnit, Translucent, Mesh->mNumVertices + Mesh->mNumTexturedVertices, GetPixels(Mesh->mBoundingBox, CostPixelsPerUnit)))
+		if (!mLimiter.AddMesh(GetInstance(Mesh, Mesh->mBoundingBox, WorldMatrix, ColorIndex, State, Translucent), Mesh->mNumVertices + Mesh->mNumTexturedVertices))
 			return;
 	}
 

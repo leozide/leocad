@@ -108,6 +108,12 @@ public:
 		return mTotalPieceCount;
 	}
 
+	// The ones that the simplified geometry replaces.
+	qint64 GetOpaquePieceCount() const
+	{
+		return static_cast<qint64>(mPieceCount) - static_cast<qint64>(mTranslucentPieces.size());
+	}
+
 	bool IsLarge() const
 	{
 		return mTotalPieceCount >= mLargeModelSize;

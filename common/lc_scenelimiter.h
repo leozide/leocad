@@ -12,6 +12,19 @@ enum class lcSceneLimit
 	Exact     // Only leaves out copies in exactly the same place, which can't be seen.
 };
 
+// A mesh or a submodel that is added to a scene.
+struct lcSceneInstance
+{
+	const void* Object;
+	const void* Problems;
+	const lcBoundingBox& BoundingBox;
+	const lcMatrix44& WorldMatrix;
+	int ColorIndex;
+	lcRenderMeshState State;
+	bool Translucent;
+	float WorldPixels; // Pixels for each unit of the world, where the box is closest to the camera.
+};
+
 // Counts what the pieces of a scene cost, and finds the ones that aren't needed if it's too much. The scene is made again at the next level then.
 class lcSceneLimiter
 {
@@ -30,15 +43,30 @@ public:
 		return mLevel;
 	}
 
+	// Returns true if there is no other way than to leave something out.
+	bool IsLastLevel() const;
+
 	// Returns true if there is too much to draw. What was added before is kept if there is no other level.
 	bool IsExceeded() const
 	{
 		return mExceeded;
 	}
 
+	// Returns true if anything is missing in the picture. Copies that look the same aren't counted.
 	bool HasLeftOutPieces() const
 	{
-		return mLeftOut;
+		return mLeftOutCount != 0;
+	}
+
+	qint64 GetLeftOutCount() const
+	{
+		return mLeftOutCount;
+	}
+
+	// For pieces that weren't added because it's exceeded.
+	void AddLeftOutPieces(qint64 Count)
+	{
+		mLeftOutCount += Count;
 	}
 
 	// About the number of small pieces that could be drawn in the same time.
@@ -51,12 +79,19 @@ public:
 	float GetMaxCellPixels() const;
 
 	// These return false if it isn't needed.
-	bool AddSubmodel(const void* Model, const void* Problems, const lcMatrix44& WorldMatrix, int ColorIndex, lcRenderMeshState State, float PixelsPerUnit);
-	bool AddMesh(const void* Mesh, const void* Problems, const lcMatrix44& WorldMatrix, int ColorIndex, lcRenderMeshState State, float PixelsPerUnit, bool Translucent, int VertexCount, double Pixels);
-	bool AddProxy(double Pixels);
+	bool AddSubmodel(const lcSceneInstance& Instance);
+	bool AddMesh(const lcSceneInstance& Instance, int VertexCount);
+	bool AddProxy(const lcSceneInstance& Instance, qint64 PieceCount);
+
+	// Lower limits for tests, the normal ones are used if these are 0.
+	static void SetMaxCosts(double MaxCost, double MaxExactCost)
+	{
+		mTestMaxCost = MaxCost;
+		mTestMaxExactCost = MaxExactCost;
+	}
 
 private:
-	// A mesh or a submodel in a place, or everything that is so close to it that it can't be told apart at this level.
+	// A mesh or a submodel in a place, or everything that is so close to it that it can't be told apart.
 	struct lcInstanceKey
 	{
 		std::array<quint32, 18> Values;
@@ -73,8 +108,15 @@ private:
 	};
 
 	bool AddCost(double Cost);
-	double GetPixelCost(double Pixels) const;
-	bool AddInstance(const void* Object, const void* Problems, const lcMatrix44& WorldMatrix, int ColorIndex, lcRenderMeshState State, float PixelsPerUnit, int MaxCount);
+	bool AddItem(const lcSceneInstance& Instance, double Cost, qint64 PieceCount);
+	bool AddInstance(const lcSceneInstance& Instance, int MaxCount);
+	void FindLastRank();
+	quint8 GetRank(const lcSceneInstance& Instance);
+	double GetPixels(const lcSceneInstance& Instance) const;
+	static lcInstanceKey GetKey(const lcSceneInstance& Instance, float MaxPixels);
+
+	static double mTestMaxCost;
+	static double mTestMaxExactCost;
 
 	lcSceneLimit mLimit = lcSceneLimit::Simplify;
 	int mLevel = 0;
@@ -83,6 +125,16 @@ private:
 	double mMaxExactCost = 0.0;
 	double mImagePixels = 0.0;
 	bool mExceeded = false;
-	bool mLeftOut = false;
 	std::unordered_map<lcInstanceKey, int, lcInstanceKeyHash> mInstances;
+
+	// The last level looks at everything twice: first to find out what matters most in the picture, and then to add it.
+	bool mRanking = false;
+	std::vector<quint8> mRanks; // Of everything that can be drawn, in the order in which it's added. The lowest ones are added first.
+	std::array<double, 256> mRankCosts;
+	size_t mNextRank = 0;
+	int mVisitCount = 0;
+	int mLastRank = 0;
+	double mLastRankCost = 0.0;
+	qint64 mLeftOutCount = 0;
+	std::unordered_set<quint64> mPlaces;
 };

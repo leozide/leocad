@@ -20,6 +20,8 @@
 #define GL_STATIC_DRAW_ARB GL_STATIC_DRAW
 #endif
 
+constexpr int LC_CONTEXT_MAX_QUEUED_DRAW_CALLS = 5000;
+
 std::unique_ptr<QOpenGLContext> lcContext::mOffscreenContext;
 std::unique_ptr<QOffscreenSurface> lcContext::mOffscreenSurface;
 std::unique_ptr<lcContext> lcContext::mGlobalOffscreenContext;
@@ -1611,16 +1613,28 @@ void lcContext::FlushState()
 	}
 }
 
+void lcContext::CountDrawCall()
+{
+	mDrawCallCount++;
+
+	// Software renderers keep everything that isn't drawn yet, which can be more than 2 GB.
+	if (++mQueuedDrawCallCount < LC_CONTEXT_MAX_QUEUED_DRAW_CALLS)
+		return;
+
+	mQueuedDrawCallCount = 0;
+	glFinish();
+}
+
 void lcContext::DrawPrimitives(GLenum Mode, GLint First, GLsizei Count)
 {
 	FlushState();
 	glDrawArrays(Mode, First, Count);
-	mDrawCallCount++;
+	CountDrawCall();
 }
 
 void lcContext::DrawIndexedPrimitives(GLenum Mode, GLsizei Count, GLenum Type, int Offset)
 {
 	FlushState();
 	glDrawElements(Mode, Count, Type, mIndexBufferPointer + Offset);
-	mDrawCallCount++;
+	CountDrawCall();
 }

@@ -3,6 +3,7 @@
 #include "lc_mcptestproject.h"
 #include "lc_context.h"
 #include "lc_modelproxy.h"
+#include "lc_scenelimiter.h"
 #include "lc_view.h"
 #include "lc_viewwidget.h"
 #include "camera.h"
@@ -33,6 +34,7 @@ struct lcRenderTestScope
 		lcGetPreferences() = Preferences;
 		lcModelProxy::SetLargeModelSize(LargeModelSize);
 		lcModelProxy::SetMaxBuffersSize(MaxBuffersSize);
+		lcSceneLimiter::SetMaxCosts(0.0, 0.0);
 		lcContext::ShutdownRenderer();
 	}
 

@@ -26,6 +26,10 @@ private slots:
 	void RenderRepeatedModels_data();
 	void RenderRepeatedModels();
 	void RenderRepeatedModelsLimit();
+	void RenderLimitedWheel_data();
+	void RenderLimitedWheel();
+	void LimitedCopies();
+	void LimitedOrder();
 	void McpSnapshotDetail();
 	void RenderLargeModelBuffers();
 	void LargeModelAssetState();

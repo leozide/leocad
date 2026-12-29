@@ -16,22 +16,47 @@ constexpr double LC_SCENE_PROXY_COST = 0.1;
 constexpr double LC_SCENE_COPY_COST = 0.1;               // To find out that something is a copy.
 constexpr int LC_SCENE_MAX_TRANSLUCENT_COPIES = 16;      // More of them behind each other look the same.
 
+// Copies that are so close that they can't be told apart, for the largest distance between the same corners of their boxes.
+constexpr float LC_SCENE_COPY_PIXELS = 0.5f;
+
+// The last level only looks at so many pieces and submodels, which takes about a second.
+constexpr int LC_SCENE_MAX_VISITS = 2000000;
+constexpr int LC_SCENE_SIZE_RANKS = 60; // Two for each time that something is twice as large, from less than a pixel to more than the screen.
+constexpr int LC_SCENE_PLACE_RANKS = 3;
+
 struct lcSceneLimitLevel
 {
-	float InstancePixels; // The same submodels and meshes aren't drawn again if they are closer to each other than this.
-	float ProxyPixels;    // Largest cells of the simplified geometry, 0 for the normal size.
+	float CopyPixels;  // Copies aren't drawn again if they are closer to each other than this.
+	float ProxyPixels; // Largest cells of the simplified geometry, 0 for the normal size.
 };
 
-static constexpr lcSceneLimitLevel gLimitLevels[] = { { 0.0f, 0.0f }, { 0.0f, 0.0f }, { 1.0f, 6.0f }, { 4.0f, 24.0f }, { 16.0f, 1000000.0f } };
+static constexpr lcSceneLimitLevel gLimitLevels[] =
+{
+	{ 0.0f, 0.0f },
+	{ 0.0f, 0.0f },
+	{ LC_SCENE_COPY_PIXELS, 6.0f },
+	{ LC_SCENE_COPY_PIXELS, 24.0f },
+	{ LC_SCENE_COPY_PIXELS, 1000000.0f },
+	{ LC_SCENE_COPY_PIXELS, 1000000.0f }
+};
+
+constexpr int LC_SCENE_LAST_LEVEL = static_cast<int>(std::size(gLimitLevels)) - 1;
+
+double lcSceneLimiter::mTestMaxCost = 0.0;
+double lcSceneLimiter::mTestMaxExactCost = 0.0;
 
 void lcSceneLimiter::Reset()
 {
+	mLimit = lcSceneLimit::Simplify;
 	mLevel = 0;
 	mCost = 0.0;
 	mMaxCost = 0.0;
 	mExceeded = false;
-	mLeftOut = false;
+	mLeftOutCount = 0;
+	mRanking = false;
 	mInstances.clear();
+	mPlaces.clear();
+	mRanks.clear();
 }
 
 void lcSceneLimiter::Begin(lcSceneLimit Limit, const lcRenderOptions& RenderOptions, double ImagePixels)
@@ -42,29 +67,66 @@ void lcSceneLimiter::Begin(lcSceneLimit Limit, const lcRenderOptions& RenderOpti
 	mImagePixels = ImagePixels;
 	mMaxCost = LC_SCENE_MAX_COST + ImagePixels / LC_SCENE_MAX_COST_PIXELS;
 	mMaxExactCost = RenderOptions.LimitCost ? LC_SCENE_MAX_SNAPSHOT_COST : LC_SCENE_MAX_EXACT_COST;
+
+	if (mTestMaxCost > 0.0)
+		mMaxCost = mTestMaxCost;
+
+	if (mTestMaxExactCost > 0.0)
+		mMaxExactCost = mTestMaxExactCost;
 }
 
 bool lcSceneLimiter::BeginNextLevel()
 {
-	const int LastLevel = mLimit == lcSceneLimit::Exact ? 1 : static_cast<int>(std::size(gLimitLevels)) - 1;
-
 	mInstances.clear();
+	mPlaces.clear();
 
-	if (!mExceeded || mLevel == LastLevel)
+	if (mRanking)
 	{
-		mLeftOut = mExceeded;
+		FindLastRank();
+		mRanking = false;
+		mNextRank = 0;
+	}
+	else
+	{
+		if (!mExceeded || mLevel == LC_SCENE_LAST_LEVEL)
+			return false;
 
-		return false;
+		if (mLimit == lcSceneLimit::Exact && mLevel == 1)
+		{
+			// The image isn't drawn, so it doesn't matter how many there are.
+			mLeftOutCount = 1;
+
+			return false;
+		}
+
+		mLevel++;
+		mRanking = mLevel == LC_SCENE_LAST_LEVEL;
+		mRankCosts.fill(0.0);
 	}
 
-	mLevel++;
 	mCost = 0.0;
 	mExceeded = false;
+	mVisitCount = 0;
+	mLeftOutCount = 0;
 
 	if (mLimit == lcSceneLimit::Exact)
 		mMaxCost = mMaxExactCost;
 
 	return true;
+}
+
+// Everything with a lower rank is added, and of this one as much as possible.
+void lcSceneLimiter::FindLastRank()
+{
+	mLastRankCost = mMaxCost;
+
+	for (mLastRank = 0; mLastRank < static_cast<int>(mRankCosts.size()) - 1 && mRankCosts[mLastRank] <= mLastRankCost; mLastRank++)
+		mLastRankCost -= mRankCosts[mLastRank];
+}
+
+bool lcSceneLimiter::IsLastLevel() const
+{
+	return mLevel == LC_SCENE_LAST_LEVEL;
 }
 
 float lcSceneLimiter::GetMaxCellPixels() const
@@ -82,34 +144,86 @@ bool lcSceneLimiter::AddCost(double Cost)
 	return !mExceeded;
 }
 
-double lcSceneLimiter::GetPixelCost(double Pixels) const
+// Returns about how many pixels the box covers.
+double lcSceneLimiter::GetPixels(const lcSceneInstance& Instance) const
 {
-	return qMin(Pixels, mImagePixels) / LC_SCENE_COST_PIXELS;
+	const lcVector3 Size = Instance.BoundingBox.Max - Instance.BoundingBox.Min;
+	const lcMatrix44& WorldMatrix = Instance.WorldMatrix;
+	const float PixelsPerUnit = Instance.WorldPixels * qMax(qMax(lcVector3(WorldMatrix[0]).Length(), lcVector3(WorldMatrix[1]).Length()), lcVector3(WorldMatrix[2]).Length());
+	const double Pixels = (static_cast<double>(Size.x) * Size.y + static_cast<double>(Size.y) * Size.z + static_cast<double>(Size.z) * Size.x) / 2.0 * PixelsPerUnit * PixelsPerUnit;
+
+	return qMin(Pixels, mImagePixels);
 }
 
-bool lcSceneLimiter::AddSubmodel(const void* Model, const void* Problems, const lcMatrix44& WorldMatrix, int ColorIndex, lcRenderMeshState State, float PixelsPerUnit)
+bool lcSceneLimiter::AddSubmodel(const lcSceneInstance& Instance)
 {
-	const int MaxCount = gLimitLevels[mLevel].InstancePixels > 0.0f ? 1 : LC_SCENE_MAX_TRANSLUCENT_COPIES;
-
-	return AddCost(LC_SCENE_COPY_COST) && AddInstance(Model, Problems, WorldMatrix, ColorIndex, State, PixelsPerUnit, MaxCount);
+	return AddInstance(Instance, LC_SCENE_MAX_TRANSLUCENT_COPIES);
 }
 
-bool lcSceneLimiter::AddMesh(const void* Mesh, const void* Problems, const lcMatrix44& WorldMatrix, int ColorIndex, lcRenderMeshState State, float PixelsPerUnit, bool Translucent, int VertexCount, double Pixels)
+bool lcSceneLimiter::AddMesh(const lcSceneInstance& Instance, int VertexCount)
 {
-	if (mLevel)
+	if (mLevel && !AddInstance(Instance, Instance.Translucent ? LC_SCENE_MAX_TRANSLUCENT_COPIES : 1))
+		return false;
+
+	return AddItem(Instance, 1.0 + qMax(0, VertexCount - LC_SCENE_FREE_VERTICES) / LC_SCENE_COST_VERTICES + GetPixels(Instance) / LC_SCENE_COST_PIXELS, 1);
+}
+
+bool lcSceneLimiter::AddProxy(const lcSceneInstance& Instance, qint64 PieceCount)
+{
+	if (mLevel && !AddInstance(Instance, Instance.Translucent ? LC_SCENE_MAX_TRANSLUCENT_COPIES : 1))
+		return false;
+
+	return AddItem(Instance, LC_SCENE_PROXY_COST + GetPixels(Instance) / LC_SCENE_COST_PIXELS, PieceCount);
+}
+
+bool lcSceneLimiter::AddItem(const lcSceneInstance& Instance, double Cost, qint64 PieceCount)
+{
+	if (mLevel != LC_SCENE_LAST_LEVEL)
+		return AddCost(Cost);
+
+	if (mRanking)
 	{
-		const int MaxCount = Translucent && gLimitLevels[mLevel].InstancePixels == 0.0f ? LC_SCENE_MAX_TRANSLUCENT_COPIES : 1;
+		const quint8 Rank = GetRank(Instance);
 
-		if (!AddCost(LC_SCENE_COPY_COST) || !AddInstance(Mesh, Problems, WorldMatrix, ColorIndex, State, PixelsPerUnit, MaxCount))
-			return false;
+		mRanks.push_back(Rank);
+		mRankCosts[Rank] += Cost;
+
+		return false;
 	}
 
-	return AddCost(1.0 + qMax(0, VertexCount - LC_SCENE_FREE_VERTICES) / LC_SCENE_COST_VERTICES + GetPixelCost(Pixels));
+	const int Rank = mNextRank < mRanks.size() ? mRanks[mNextRank++] : INT_MAX;
+
+	if (Rank > mLastRank || (Rank == mLastRank && Cost > mLastRankCost))
+	{
+		mLeftOutCount += PieceCount;
+
+		return false;
+	}
+
+	if (Rank == mLastRank)
+		mLastRankCost -= Cost;
+
+	mCost += Cost;
+
+	return true;
 }
 
-bool lcSceneLimiter::AddProxy(double Pixels)
+// The largest ones in the picture come first. If they have about the same size, the ones that are close to another one of the same kind come last.
+quint8 lcSceneLimiter::GetRank(const lcSceneInstance& Instance)
 {
-	return AddCost(LC_SCENE_PROXY_COST + GetPixelCost(Pixels));
+	// What the user is working with must be seen.
+	if (Instance.State == lcRenderMeshState::Selected || Instance.State == lcRenderMeshState::Focused || Instance.State == lcRenderMeshState::Preview)
+		return 0;
+
+	const double Pixels = qMax(GetPixels(Instance), 1.0);
+	const int SizeRank = qBound(0, LC_SCENE_SIZE_RANKS - 1 - static_cast<int>(log2(Pixels)), LC_SCENE_SIZE_RANKS - 1);
+	int PlaceRank = 0;
+
+	for (const float Distance : { 128.0f, 16.0f })
+		if (!mPlaces.insert(lcInstanceKeyHash()(GetKey(Instance, Distance))).second)
+			PlaceRank++;
+
+	return static_cast<quint8>(SizeRank * LC_SCENE_PLACE_RANKS + PlaceRank);
 }
 
 size_t lcSceneLimiter::lcInstanceKeyHash::operator()(const lcInstanceKey& Key) const
@@ -125,32 +239,58 @@ size_t lcSceneLimiter::lcInstanceKeyHash::operator()(const lcInstanceKey& Key) c
 	return static_cast<size_t>(Hash);
 }
 
-// Returns false if there is something in the same place already that looks the same.
-bool lcSceneLimiter::AddInstance(const void* Object, const void* Problems, const lcMatrix44& WorldMatrix, int ColorIndex, lcRenderMeshState State, float PixelsPerUnit, int MaxCount)
+// Returns false if there are so many of them in the same place already that another one can't be seen.
+bool lcSceneLimiter::AddInstance(const lcSceneInstance& Instance, int MaxCount)
 {
-	const quint64 ProblemsAddress = reinterpret_cast<quintptr>(Problems);
-	const quint64 ObjectAddress = reinterpret_cast<quintptr>(Object);
-	const float InstancePixels = gLimitLevels[mLevel].InstancePixels;
+	if (mLevel == LC_SCENE_LAST_LEVEL)
+	{
+		if (++mVisitCount > LC_SCENE_MAX_VISITS)
+		{
+			mExceeded = true;
+
+			return false;
+		}
+	}
+	else if (!AddCost(LC_SCENE_COPY_COST))
+		return false;
+
+	return ++mInstances[GetKey(Instance, gLimitLevels[mLevel].CopyPixels)] <= MaxCount;
+}
+
+// If two instances have the same key, none of the corners of their boxes are further apart in the picture than this, so this is also the case for everything inside of them.
+// With 0 they are in exactly the same place.
+lcSceneLimiter::lcInstanceKey lcSceneLimiter::GetKey(const lcSceneInstance& Instance, float MaxPixels)
+{
+	const quint64 ProblemsAddress = reinterpret_cast<quintptr>(Instance.Problems);
+	const quint64 ObjectAddress = reinterpret_cast<quintptr>(Instance.Object);
+	lcVector3 Vectors[4] = { lcVector3(Instance.WorldMatrix[0]), lcVector3(Instance.WorldMatrix[1]), lcVector3(Instance.WorldMatrix[2]), lcVector3(Instance.WorldMatrix[3]) };
 	lcInstanceKey Key;
 	int StepLevel = 0;
 	size_t Index = 0;
 
-	// Distances in the model are rounded to powers of two, so that everything that is about as far away from the camera has the same ones.
-	if (InstancePixels > 0.0f)
-		StepLevel = qBound(-20, static_cast<int>(ceilf(log2f(InstancePixels / PixelsPerUnit))), 40);
-
-	const float Step = ldexpf(1.0f, StepLevel);
-
-	for (int Row = 0; Row < 4; Row++)
+	if (MaxPixels > 0.0f)
 	{
-		for (int Column = 0; Column < 3; Column++)
+		const lcVector3 HalfSize = (Instance.BoundingBox.Max - Instance.BoundingBox.Min) * 0.5f;
+
+		// A corner is the center and half of the size in each direction. Each of these four can move by one step along three axes, which are 4 * sqrt(3) steps together.
+		StepLevel = qBound(-60, static_cast<int>(floorf(log2f(MaxPixels / Instance.WorldPixels / 6.93f))), 60);
+		const float Step = ldexpf(1.0f, StepLevel);
+
+		Vectors[3] = lcMul31((Instance.BoundingBox.Min + Instance.BoundingBox.Max) * 0.5f, Instance.WorldMatrix);
+
+		for (int Axis = 0; Axis < 3; Axis++)
+			Vectors[Axis] = Vectors[Axis] * HalfSize[Axis];
+
+		for (lcVector3& Vector : Vectors)
+			for (int Axis = 0; Axis < 3; Axis++)
+				Vector[Axis] = roundf(Vector[Axis] / Step);
+	}
+
+	for (const lcVector3& Vector : Vectors)
+	{
+		for (int Axis = 0; Axis < 3; Axis++)
 		{
-			float Value = WorldMatrix[Row][Column];
-
-			if (InstancePixels > 0.0f)
-				Value = roundf(Row == 3 ? Value / Step : Value * 16.0f);
-
-			Value += 0.0f; // There is a negative zero.
+			const float Value = Vector[Axis] + 0.0f; // There is a negative zero.
 			memcpy(&Key.Values[Index++], &Value, sizeof(Value));
 		}
 	}
@@ -159,8 +299,8 @@ bool lcSceneLimiter::AddInstance(const void* Object, const void* Problems, const
 	Key.Values[Index++] = static_cast<quint32>(ObjectAddress >> 32);
 	Key.Values[Index++] = static_cast<quint32>(ProblemsAddress);
 	Key.Values[Index++] = static_cast<quint32>(ProblemsAddress >> 32);
-	Key.Values[Index++] = static_cast<quint32>(ColorIndex);
-	Key.Values[Index++] = static_cast<quint32>(StepLevel) << 8 | static_cast<quint32>(State);
+	Key.Values[Index++] = static_cast<quint32>(Instance.ColorIndex);
+	Key.Values[Index++] = static_cast<quint32>(StepLevel) << 8 | static_cast<quint32>(Instance.State);
 
-	return ++mInstances[Key] <= MaxCount;
+	return Key;
 }

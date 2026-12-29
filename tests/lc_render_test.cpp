@@ -656,6 +656,276 @@ void lcRenderTests::RenderRepeatedModelsLimit()
 	MCP_ERROR(Test.Call("get_snapshot", { { "width", 200 }, { "height", 150 }, { "detail", "exact" } }), "too many parts for a picture with all details");
 }
 
+// Spokes that have the same origin and nearly the same angle, but whose ends are far away from each other.
+static QByteArray lcGetWheel(int SpokeCount, int Height)
+{
+	QByteArray LDraw;
+
+	for (int Index = 0; Index < SpokeCount; Index++)
+	{
+		const double Angle = 2.0 * LC_PI * Index / SpokeCount;
+		const QByteArray Cosine = QByteArray::number(cos(Angle), 'f', 6);
+		const QByteArray Sine = QByteArray::number(sin(Angle), 'f', 6);
+
+		LDraw += "1 4 0 " + QByteArray::number(Height) + " 0 " + Cosine + " 0 " + Sine + " 0 1 0 -" + Sine + " 0 " + Cosine + " spoke.ldr\n";
+	}
+
+	return LDraw.replace("--", "");
+}
+
+static QByteArray lcGetSpoke()
+{
+	QByteArray LDraw("0 FILE spoke.ldr\n");
+
+	for (int Index = 0; Index < 24; Index++)
+		LDraw += "1 16 " + QByteArray::number(400 + Index * 80) + " 0 0 1 0 0 0 1 0 0 0 1 3010.dat\n";
+
+	return LDraw;
+}
+
+void lcRenderTests::RenderLimitedWheel_data()
+{
+	QTest::addColumn<QByteArray>("Contents");
+	QTest::addColumn<QByteArray>("Models");
+	QTest::addColumn<int>("SpokeCount");
+	QTest::addColumn<int>("Size");
+	QTest::addColumn<double>("MaxCost");
+
+	QByteArray Nest, Lattice, Section("0 FILE section.ldr\n");
+
+	for (int Level = 0; Level < 3; Level++)
+	{
+		Nest += "0 FILE nest" + QByteArray::number(Level) + ".ldr\n";
+
+		for (int Index = 0; Index < 79; Index++)
+		{
+			QByteArray Position[3] = { "0", "0", "0" };
+
+			Position[Level] = QByteArray::number(Index * 0.01);
+			Nest += "1 " + QByteArray::number(Level == 2 ? 1 + Index % 14 : 16) + ' ' + Position[0] + ' ' + Position[1] + ' ' + Position[2] + " 1 0 0 0 1 0 0 0 1 " + (Level == 2 ? QByteArray("3001.dat") : "nest" + QByteArray::number(Level + 1) + ".ldr") + '\n';
+		}
+	}
+
+	for (int Index = 0; Index < 100; Index++)
+		Lattice += "1 16 " + QByteArray::number(Index % 10 * 480 - 2160) + " 600 " + QByteArray::number(Index / 10 * 480 - 2160) + " 1 0 0 0 1 0 0 0 1 section.ldr\n";
+
+	for (int Index = 0; Index < 1000; Index++)
+		Section += "1 14 " + QByteArray::number(Index % 10 * 48) + ' ' + QByteArray::number(Index / 100 * 48) + ' ' + QByteArray::number(Index / 10 % 10 * 48) + " 1 0 0 0 1 0 0 0 1 3024.dat\n";
+
+	QTest::newRow("nest") << QByteArray("1 16 0 0 0 1 0 0 0 1 0 0 0 1 nest0.ldr\n") << Nest << 360 << 1000 << 0.0;
+	QTest::newRow("lattice") << Lattice << Section << 180 << 1600 << 40000.0;
+}
+
+// Submodels are only left out if they can't be told apart in the picture.
+void lcRenderTests::RenderLimitedWheel()
+{
+	QFETCH(QByteArray, Contents);
+	QFETCH(QByteArray, Models);
+	QFETCH(int, SpokeCount);
+	QFETCH(int, Size);
+	QFETCH(double, MaxCost);
+
+	LC_TEST_NEEDS_PICTURES();
+
+	lcRenderTestWindow Test;
+	QVERIFY(Test.Open("0 FILE main.ldr\n" + lcGetWheel(SpokeCount, 0) + Contents + lcGetSpoke() + Models));
+	lcSceneLimiter::SetMaxCosts(MaxCost, 0.0);
+
+	const auto CountSpokes = [&Test, Size, SpokeCount](const QJsonObject& Arguments)
+	{
+		QJsonObject Snapshot{ { "width", Size }, { "height", Size }, { "viewpoint", "top" }, { "edges", false } };
+
+		for (auto Argument = Arguments.begin(); Argument != Arguments.end(); ++Argument)
+			Snapshot.insert(Argument.key(), Argument.value());
+
+		const lcMcpToolResult Result = Test.Call("get_snapshot", Snapshot);
+
+		if (!Result.Ok || Result.Images.size() != 1)
+			return -1;
+
+		const QImage Image = QImage::fromData(Result.Images[0].Bytes);
+		const auto IsRed = [&Image](int x, int y)
+		{
+			const QColor Color = Image.pixelColor(x, y);
+
+			return Color.red() > 80 && Color.green() < Color.red() / 2 && Color.blue() < Color.red() / 2;
+		};
+
+		int Left = Size, Right = 0, Top = Size, Bottom = 0;
+
+		for (int y = 0; y < Size; y++)
+			for (int x = 0; x < Size; x++)
+				if (IsRed(x, y))
+				{
+					Left = qMin(Left, x);
+					Right = qMax(Right, x);
+					Top = qMin(Top, y);
+					Bottom = qMax(Bottom, y);
+				}
+
+		int Count = 0;
+
+		// Near the ends the spokes don't touch each other.
+		for (int Index = 0; Index < SpokeCount; Index++)
+		{
+			const double Angle = 2.0 * LC_PI * Index / SpokeCount;
+			const double Radius = (Right - Left) * 0.47;
+
+			if (IsRed(qRound((Left + Right) / 2.0 + cos(Angle) * Radius), qRound((Top + Bottom) / 2.0 + sin(Angle) * Radius)))
+				Count++;
+		}
+
+		return Count;
+	};
+
+	QCOMPARE(CountSpokes({ { "detail", "exact" } }), SpokeCount);
+	QCOMPARE(CountSpokes(QJsonObject()), SpokeCount);
+}
+
+// Everything that isn't added has a copy that was added, and none of the corners of their boxes are further apart in the picture than half a pixel.
+void lcRenderTests::LimitedCopies()
+{
+	const auto Check = [](bool Orthographic)
+	{
+		const lcBoundingBox BoundingBox{ lcVector3(-400.0f, -10.0f, 0.0f), lcVector3(20.0f, 10.0f, 24.0f) };
+		const lcMatrix44 ViewMatrix = lcMatrix44LookAt(lcVector3(900.0f, -1200.0f, 800.0f), lcVector3(0.0f, 0.0f, 0.0f), lcVector3(0.0f, 0.0f, 1.0f));
+		const lcMatrix44 ProjectionMatrix = Orthographic ? lcMatrix44Ortho(-500.0f, 500.0f, -400.0f, 400.0f, 1.0f, 5000.0f) : lcMatrix44Perspective(45.0f, 1.25f, 1.0f, 5000.0f);
+		const auto GetCorners = [&](const lcMatrix44& WorldMatrix)
+		{
+			lcVector3 Points[8];
+			std::array<lcVector3, 8> Corners;
+
+			lcGetBoxCorners(BoundingBox, Points);
+
+			for (size_t Index = 0; Index < Corners.size(); Index++)
+			{
+				const lcVector4 Position = lcMul4(lcVector4(lcMul31(lcMul31(Points[Index], WorldMatrix), ViewMatrix), 1.0f), ProjectionMatrix);
+				Corners[Index] = lcVector3(Position.x / Position.w * 500.0f, Position.y / Position.w * 400.0f, 0.0f);
+			}
+
+			return Corners;
+		};
+
+		lcSceneLimiter Limiter;
+		std::vector<std::array<lcVector3, 8>> Added;
+		std::mt19937 Random(16);
+		std::uniform_real_distribution<float> Distribution(-1.0f, 1.0f);
+		int CopyCount = 0;
+
+		lcSceneLimiter::SetMaxCosts(100000.0, 0.0);
+		Limiter.Begin(lcSceneLimit::Simplify, lcRenderOptions(), 1000 * 800);
+
+		// The first level that can leave out copies in almost the same place.
+		while (Limiter.GetLevel() < 2)
+		{
+			while (!Limiter.IsExceeded())
+				Limiter.AddMesh(lcSceneInstance{ nullptr, nullptr, BoundingBox, ViewMatrix, 4, lcRenderMeshState::Default, false, 1.0f }, 1000000);
+
+			if (!Limiter.BeginNextLevel())
+				return -1;
+		}
+
+		for (int Index = 0; Index < 5000; Index++)
+		{
+			const float Angle = (Index % 3) * 0.005f + Distribution(Random) * 0.0002f;
+			lcMatrix44 WorldMatrix = lcMul(lcMatrix44RotationZ(Angle), lcMatrix44Translation(lcVector3(Distribution(Random), Distribution(Random), Distribution(Random)) * 0.2f));
+			const float Distance = Orthographic ? 1.0f : 1000.0f;
+			const lcSceneInstance Instance{ &BoundingBox, nullptr, BoundingBox, WorldMatrix, 4, lcRenderMeshState::Default, false, ProjectionMatrix[1][1] * 400.0f / Distance };
+			const std::array<lcVector3, 8> Corners = GetCorners(WorldMatrix);
+
+			if (Limiter.AddMesh(Instance, 0))
+			{
+				Added.push_back(Corners);
+				continue;
+			}
+
+			CopyCount++;
+
+			if (Limiter.IsExceeded() || std::none_of(Added.begin(), Added.end(), [&Corners](const std::array<lcVector3, 8>& Other)
+			{
+				for (size_t Corner = 0; Corner < Corners.size(); Corner++)
+					if (lcLength(Corners[Corner] - Other[Corner]) > 0.5f)
+						return false;
+
+				return true;
+			}))
+				return -2;
+		}
+
+		return CopyCount;
+	};
+
+	const int OrthographicCount = Check(true);
+	const int PerspectiveCount = Check(false);
+	lcSceneLimiter::SetMaxCosts(0.0, 0.0);
+	QVERIFY2(OrthographicCount > 1000, qPrintable(QString::number(OrthographicCount)));
+	QVERIFY2(PerspectiveCount > 1000, qPrintable(QString::number(PerspectiveCount)));
+}
+
+// If something has to be left out, it's the smallest pieces, and the same ones after the camera moved a little.
+void lcRenderTests::LimitedOrder()
+{
+	const lcBoundingBox BoundingBox{ lcVector3(-1.0f, -1.0f, -1.0f), lcVector3(1.0f, 1.0f, 1.0f) };
+
+	const auto GetAdded = [&BoundingBox](float Zoom)
+	{
+		lcSceneLimiter Limiter;
+		std::vector<bool> Added;
+
+		Limiter.Begin(lcSceneLimit::Simplify, lcRenderOptions(), 1000 * 1000);
+
+		do
+		{
+			std::mt19937 Random(16);
+			std::uniform_real_distribution<float> Distribution(0.0f, 1.0f);
+
+			Added.clear();
+
+			for (int Index = 0; Index < 3000; Index++)
+			{
+				const float Size = Index % 2 ? 2.0f + Distribution(Random) : 60.0f + Distribution(Random) * 5.0f;
+				lcMatrix44 WorldMatrix = lcMul(lcMatrix44Scale(lcVector3(Size, Size, Size)), lcMatrix44Translation(lcVector3(Distribution(Random), Distribution(Random), Distribution(Random)) * 900.0f));
+
+				Added.push_back(Limiter.AddMesh(lcSceneInstance{ &BoundingBox, nullptr, BoundingBox, WorldMatrix, 4, lcRenderMeshState::Default, false, Zoom }, 0));
+			}
+		}
+		while (Limiter.BeginNextLevel());
+
+		if (Limiter.GetLeftOutCount() != std::count(Added.begin(), Added.end(), false))
+			Added.clear();
+
+		return Added;
+	};
+
+	// The large ones need about 8,500, and the small ones 1,500.
+	lcSceneLimiter::SetMaxCosts(9300.0, 0.0);
+	const std::vector<bool> WithoutSmallOnes = GetAdded(1.0f);
+	const std::vector<bool> AfterMove = GetAdded(1.002f);
+	lcSceneLimiter::SetMaxCosts(4000.0, 0.0);
+	const std::vector<bool> WithoutLargeOnes = GetAdded(1.0f);
+	lcSceneLimiter::SetMaxCosts(0.0, 0.0);
+
+	QCOMPARE(WithoutSmallOnes.size(), size_t(3000));
+	QCOMPARE(AfterMove.size(), size_t(3000));
+	QCOMPARE(WithoutLargeOnes.size(), size_t(3000));
+
+	int SmallCount = 0, LargeCount = 0, MoveCount = 0;
+
+	for (size_t Index = 0; Index < WithoutSmallOnes.size(); Index++)
+	{
+		QVERIFY(Index % 2 || WithoutSmallOnes[Index]);
+		QVERIFY(Index % 2 == 0 || !WithoutLargeOnes[Index]);
+		SmallCount += Index % 2 && WithoutSmallOnes[Index] ? 1 : 0;
+		LargeCount += Index % 2 == 0 && WithoutLargeOnes[Index] ? 1 : 0;
+		MoveCount += WithoutSmallOnes[Index] != AfterMove[Index] ? 1 : 0;
+	}
+
+	qDebug("%d small and %d large ones, %d different after a move", SmallCount, LargeCount, MoveCount);
+	QVERIFY(SmallCount > 0 && SmallCount < 1500);
+	QVERIFY(LargeCount > 300 && LargeCount < 1500);
+	QVERIFY(MoveCount < 100);
+}
+
 void lcRenderTests::McpSnapshotDetail()
 {
 	if (!qEnvironmentVariableIsSet("LEOCAD_TEST_NATIVE_INTERFACE"))

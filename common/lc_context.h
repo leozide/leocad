@@ -300,6 +300,7 @@ public:
 	}
 
 protected:
+	void CountDrawCall();
 	static lcResult<void> CreateOffscreenContext();
 	static void DestroyOffscreenContext();
 
@@ -315,6 +316,7 @@ protected:
 	QOpenGLWidget* mWidget = nullptr;
 	QOpenGLContext* mContext = nullptr;
 	int mDrawCallCount = 0;
+	int mQueuedDrawCallCount = 0;
 
 	GLuint mVertexBufferObject;
 	GLuint mIndexBufferObject;

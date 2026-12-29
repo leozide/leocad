@@ -281,7 +281,8 @@ protected:
 		bool Simplified = false;
 	};
 
-	double GetPixels(const lcBoundingBox& BoundingBox, float PixelsPerUnit) const;
+	float GetDistance(const lcBoundingBox& BoundingBox, const lcMatrix44& WorldMatrix) const;
+	lcSceneInstance GetInstance(const void* Object, const lcBoundingBox& BoundingBox, const lcMatrix44& WorldMatrix, int ColorIndex, lcRenderMeshState State, bool Translucent) const;
 
 	const lcProblemNode* GetProblemNode() const
 	{

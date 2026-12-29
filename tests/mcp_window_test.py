@@ -108,6 +108,25 @@ class WindowTest(unittest.TestCase):
                     self.assertLess(duration, 15)
                     self.assertEqual(result["structuredContent"]["left_out_pieces"], 0)
 
+    def test_clicks(self):
+        """A click has to look for the piece under the mouse, also among 234,256 copies of a part with many faces."""
+        app = self.start()
+        path = self.write_file("nested.mpd", nested_models(22, 4, False).replace("3001.dat", "3811.dat"))
+        app.call("open_project", {"path": path})
+        window = WindowInput(app, self.frames)
+        self.addCleanup(window.close)
+        window.set_view_size(900, 700, 60)
+
+        for x, y in ((450, 350), (400, 300), (10, 10), (500, 400)):
+            window.move(x, y)
+            window.click()
+            window.sync()
+            time.sleep(0.1)
+            self.assertLess(app.ping(), 10)
+
+        # The last click selected something.
+        self.assertIn("select", app.call("undo")[0]["structuredContent"]["undone"].lower())
+
     def test_client_gone(self):
         """A client that doesn't wait for the answer doesn't keep LeoCAD busy."""
         app = self.start()

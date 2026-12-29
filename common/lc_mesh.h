@@ -105,6 +105,8 @@ public:
 	void ExportWavefrontIndices(QIODevice& File, int DefaultColorIndex, int VertexOffset);
 	void ExportWavefrontIndices(QIODevice& File, int DefaultColorIndex, int VertexOffset);
 
+	bool IsBoxCloser(const lcVector3& Start, const lcVector3& End, float MinDist) const;
+
 	template<typename IndexType>
 	bool MinIntersectDist(const lcVector3& Start, const lcVector3& End, float& MinDist, lcVector3& HitPlane);
 	bool MinIntersectDist(const lcVector3& Start, const lcVector3& End, float& MinDist, lcVector3& HitPlane);

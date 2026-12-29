@@ -391,7 +391,13 @@ bool lcPieceData::MinIntersectDist(const lcVector3& Start, const lcVector3& End,
 		}
 
 		if (IsModel())
-			Intersect |= mModel->SubModelMinIntersectDist(Start, End, MinDistance, PieceRayTest);
+		{
+			if (!PieceRayTest.FindResult(mModel, Start, End, MinDistance, Intersect))
+			{
+				Intersect = mModel->SubModelMinIntersectDist(Start, End, MinDistance, PieceRayTest);
+				PieceRayTest.AddResult(mModel, Start, End, MinDistance, Intersect);
+			}
+		}
 		else if (IsProject())
 		{
 			const lcModel* const Model = mProject->GetMainModel();
@@ -400,17 +406,34 @@ bool lcPieceData::MinIntersectDist(const lcVector3& Start, const lcVector3& End,
 		}
 	}
 
-	if (Mesh)
-	{
-		if (Mesh->MinIntersectDist(Start, End, MinDistance, PieceRayTest.Plane))
-		{
-			PieceRayTest.PieceData = this;
-			PieceRayTest.Transform = lcMatrix44Identity();
-			Intersect = true;
-		}
-	}
+	if (Mesh && MeshMinIntersectDist(Mesh, Start, End, MinDistance, PieceRayTest))
+		Intersect = true;
 
 	return Intersect;
+}
+
+// The mesh can also belong to a piece.
+bool lcPieceData::MeshMinIntersectDist(lcMesh* Mesh, const lcVector3& Start, const lcVector3& End, float& MinDistance, lcPieceRayTest& PieceRayTest) const
+{
+	bool Hit = false;
+
+	// Most pieces aren't under the pointer.
+	if (!Mesh->IsBoxCloser(Start, End, MinDistance))
+		return false;
+
+	if (PieceRayTest.FindResult(Mesh, Start, End, MinDistance, Hit))
+		return Hit;
+
+	if (Mesh->MinIntersectDist(Start, End, MinDistance, PieceRayTest.Plane))
+	{
+		PieceRayTest.PieceData = this;
+		PieceRayTest.Transform = lcMatrix44Identity();
+		Hit = true;
+	}
+
+	PieceRayTest.AddResult(Mesh, Start, End, MinDistance, Hit);
+
+	return Hit;
 }
 
 bool lcPieceData::BoxTest(const lcMatrix44& WorldMatrix, const lcVector4 WorldPlanes[6]) const

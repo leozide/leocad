@@ -2055,6 +2055,8 @@ lcResult<void> lcModel::SaveStepImages(const QString& BaseName, bool AddStepSuff
 
 void lcModel::RayTest(lcObjectRayTest& ObjectRayTest) const
 {
+	ObjectRayTest.PieceRayTest.ClearResults();
+
 	for (const std::unique_ptr<lcPiece>& Piece : mPieces)
 		if (Piece->IsVisibleInEditor(mCurrentStep) && (!ObjectRayTest.IgnoreSelected || !Piece->IsSelected()))
 			Piece->RayTest(ObjectRayTest);

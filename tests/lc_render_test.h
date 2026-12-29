@@ -30,6 +30,7 @@ private slots:
 	void RenderLimitedWheel();
 	void LeftOutNotice();
 	void EditedCopies();
+	void RayTestCopies();
 	void EditedPiecesLimit();
 	void LargeFlatSnapshot();
 	void LimitedCopies();

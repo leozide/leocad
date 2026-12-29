@@ -3,6 +3,43 @@
 
 lcObjectId lcObject::mNextId;
 
+lcPieceRayTest::lcKey lcPieceRayTest::GetKey(const void* Object, const lcVector3& Start, const lcVector3& End)
+{
+	const float Line[6] = { Start.x, Start.y, Start.z, End.x, End.y, End.z };
+	lcKey Key(Object, {});
+
+	memcpy(Key.second.data(), Line, sizeof(Line));
+
+	return Key;
+}
+
+bool lcPieceRayTest::FindResult(const void* Object, const lcVector3& Start, const lcVector3& End, float& MinDistance, bool& Hit)
+{
+	const auto Result = mResults.find(GetKey(Object, Start, End));
+
+	if (Result == mResults.end())
+		return false;
+
+	const lcHit& Previous = Result->second;
+
+	Hit = Previous.Valid && Previous.Distance <= MinDistance;
+
+	if (Hit)
+	{
+		MinDistance = Previous.Distance;
+		PieceData = Previous.PieceData;
+		Transform = Previous.Transform;
+		Plane = Previous.Plane;
+	}
+
+	return true;
+}
+
+void lcPieceRayTest::AddResult(const void* Object, const lcVector3& Start, const lcVector3& End, float MinDistance, bool Hit)
+{
+	mResults.emplace(GetKey(Object, Start, End), lcHit{ Hit, MinDistance, PieceData, Transform, Plane });
+}
+
 lcObject::lcObject(lcObjectType ObjectType)
     : mObjectType(ObjectType), mId(mNextId)
 {

@@ -24,6 +24,38 @@ struct lcPieceRayTest
 	const lcPieceData* PieceData = nullptr;
 	lcMatrix44 Transform;
 	lcVector3 Plane;
+
+	// Models that use each other can have hundreds of thousands of copies in the same place, so each mesh and model is only tested once with the same line.
+	// Returns true if there is a result, and repeats it like another test would if it was a hit that is still the closest one.
+	bool FindResult(const void* Object, const lcVector3& Start, const lcVector3& End, float& MinDistance, bool& Hit);
+	void AddResult(const void* Object, const lcVector3& Start, const lcVector3& End, float MinDistance, bool Hit);
+
+	// The results are only valid until something changes, so each search starts without them.
+	void ClearResults()
+	{
+		mResults.clear();
+	}
+
+	size_t GetResultCount() const
+	{
+		return mResults.size();
+	}
+
+private:
+	using lcKey = std::pair<const void*, std::array<quint32, 6>>;
+
+	struct lcHit
+	{
+		bool Valid;
+		float Distance;
+		const lcPieceData* PieceData;
+		lcMatrix44 Transform;
+		lcVector3 Plane;
+	};
+
+	static lcKey GetKey(const void* Object, const lcVector3& Start, const lcVector3& End);
+
+	std::map<lcKey, lcHit> mResults;
 };
 
 struct lcObjectRayTest

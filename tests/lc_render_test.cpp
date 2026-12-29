@@ -916,6 +916,43 @@ void lcRenderTests::EditedCopies()
 	QVERIFY(GetDrawCallCount() > 1000);
 }
 
+// A click finds the same piece if there are many copies in the same place, without testing each of them.
+void lcRenderTests::RayTestCopies()
+{
+	const auto GetHit = [](int Count, lcObjectRayTest& RayTest)
+	{
+		lcMcpTestWindow Test;
+
+		if (!Test.Load(lcGetRepeatedModel(Count, 3, "1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n")))
+			return -1;
+
+		const lcModel* Model = lcGetActiveProject()->GetMainModel();
+
+		Model->WaitForAssets();
+		RayTest.ViewCamera = nullptr;
+		RayTest.PiecesOnly = true;
+		RayTest.IgnoreSelected = false;
+		RayTest.Start = lcVector3(3.0f, 2.0f, 500.0f);
+		RayTest.End = lcVector3(3.0f, 2.0f, -500.0f);
+		Model->RayTest(RayTest);
+
+		for (size_t Index = 0; Index < Model->GetPieces().size(); Index++)
+			if (Model->GetPieces()[Index].get() == RayTest.ObjectSection.Object)
+				return static_cast<int>(Index);
+
+		return -1;
+	};
+
+	lcObjectRayTest Expected, Actual;
+
+	// The last one that was added is selected.
+	QCOMPARE(GetHit(2, Expected), 1);
+	QCOMPARE(GetHit(79, Actual), 78);
+	QCOMPARE(Actual.Distance, Expected.Distance);
+	QVERIFY(Expected.PieceRayTest.GetResultCount() > 0);
+	QCOMPARE(Actual.PieceRayTest.GetResultCount(), Expected.PieceRayTest.GetResultCount());
+}
+
 // If there are too many different pieces in the model that is edited, some are left out until they are selected. This doesn't depend on their number, but on how much there is to draw.
 void lcRenderTests::EditedPiecesLimit()
 {

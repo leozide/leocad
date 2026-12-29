@@ -224,6 +224,15 @@ bool lcMesh::MinIntersectDist(const lcVector3& Start, const lcVector3& End, floa
 	return Hit;
 }
 
+// Returns false if the line can't hit the mesh before this distance.
+bool lcMesh::IsBoxCloser(const lcVector3& Start, const lcVector3& End, float MinDist) const
+{
+	float Distance;
+	lcVector3 Plane;
+
+	return lcBoundingBoxRayIntersectDistance(mBoundingBox.Min, mBoundingBox.Max, Start, End, &Distance, nullptr, &Plane) && Distance < MinDist;
+}
+
 bool lcMesh::MinIntersectDist(const lcVector3& Start, const lcVector3& End, float& MinDist, lcVector3& HitPlane)
 {
 	if (mIndexType == GL_UNSIGNED_SHORT)

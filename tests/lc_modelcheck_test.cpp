@@ -139,7 +139,7 @@ void lcModelCheckTests::ConnectedPiecesRandom()
 
 	lcMcpTestWindow Test;
 	QVERIFY(Test.Load(LDraw));
-	lcModel* Model = gApplication->mProject->GetActiveModel();
+	lcModel* Model = lcGetActiveProject()->GetActiveModel();
 	QVERIFY(Model->EnsureAssetsReady());
 
 	const std::vector<std::unique_ptr<lcPiece>>& Pieces = Model->GetPieces();
@@ -202,7 +202,7 @@ void lcModelCheckTests::ConnectedPiecesVisibility()
 		lcCheckLine("3005.dat", 0, -72, 0) + "0 STEP\n" + lcCheckLine("3005.dat", 0, -96, 0) + lcCheckLine("empty.ldr", 0, -120, 0) +
 		"0 FILE child.ldr\n" + lcCheckLine("3005.dat", 0, 0, 0) + "0 FILE empty.ldr\n"));
 
-	lcModel* Model = gApplication->mProject->GetActiveModel();
+	lcModel* Model = lcGetActiveProject()->GetActiveModel();
 	QVERIFY(Model->EnsureAssetsReady());
 	QCOMPARE(Model->GetPieces().size(), size_t(6));
 
@@ -235,7 +235,7 @@ void lcModelCheckTests::ConnectedPiecesInOnePlace()
 	lcMcpTestWindow Test;
 	QVERIFY(Test.Load("0 FILE main.ldr\n" + lcCheckLine("3001.dat", 0, 0, 0).repeated(static_cast<int>(Count)) + lcCheckLine("3001.dat", 0, -24, 0).repeated(static_cast<int>(Count))));
 
-	lcModel* Model = gApplication->mProject->GetActiveModel();
+	lcModel* Model = lcGetActiveProject()->GetActiveModel();
 	QVERIFY(Model->EnsureAssetsReady());
 
 	const std::vector<size_t> Adjacent = lcCheckSelect(Model, 0, lcSelectionMode::Adjacent);
@@ -599,7 +599,7 @@ void lcModelCheckTests::CheckModelResults()
 	QCOMPARE(Test.Call("check_model", { { "model", "other.ldr" } }).Data.toObject()["parts"].toInt(), 0);
 	MCP_ERROR(Test.Call("check_model", { { "model", "nothing.ldr" } }), "nothing.ldr");
 	MCP_ERROR(Test.Call("check_model", { { "limit", -1 } }), "limit");
-	QVERIFY(!gApplication->mProject->IsModified());
+	QVERIFY(!lcGetActiveProject()->IsModified());
 }
 
 void lcModelCheckTests::CheckModelPartLimit()

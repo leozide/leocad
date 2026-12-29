@@ -863,7 +863,7 @@ std::optional<lcMcpBusyState> lcMcpCommands::GetBusyState()
 
 	for (const std::unique_ptr<lcModel>& Model : CurrentProject->GetModels())
 	{
-		if (!Model->IsEditing() || Model->IsPropertyEditUnchanged())
+		if (!Model->IsEditActive() || Model->IsPropertyEditUnchanged())
 			continue;
 
 		if (Model->IsEditingProperty())
@@ -880,7 +880,7 @@ void lcMcpCommands::EndUnchangedEdits()
 	gMainWindow->FinishInstructionsChanges();
 
 	for (const std::unique_ptr<lcModel>& Model : lcGetActiveProject()->GetModels())
-		if (Model->IsEditing())
+		if (Model->IsEditActive())
 			Model->DiscardUnchangedPropertyEdit();
 }
 

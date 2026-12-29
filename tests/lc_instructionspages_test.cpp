@@ -247,7 +247,7 @@ void lcInstructionsPagesTests::PagesShowAllOfTheModel()
 		lcMcpTestWindow Test;
 		QVERIFY(Test.Load("0 FILE main.ldr\n1 4 2000 -900 300 1 0 0 0 1 0 0 0 1 3001.dat\n0 STEP\n1 1 2000 -924 300 1 0 0 0 1 0 0 0 1 3001.dat\n0 STEP\n1 2 2900 -900 300 1 0 0 0 1 0 0 0 1 3001.dat\n" + gPagesPrefix + "STEP 1 VIEW " + View + "\n"));
 
-		const lcInstructions Instructions(gApplication->mProject);
+		const lcInstructions Instructions(lcGetActiveProject());
 		lcInstructionsRenderer Renderer(Instructions);
 
 		for (size_t PageIndex = 0; PageIndex < 3; PageIndex++)
@@ -288,7 +288,7 @@ void lcInstructionsPagesTests::PagesLargeModelColors()
 	lcMcpTestWindow Test;
 	QVERIFY(Test.Load(LDraw));
 
-	const lcInstructions Instructions(gApplication->mProject);
+	const lcInstructions Instructions(lcGetActiveProject());
 	lcInstructionsRenderer Renderer(Instructions);
 
 	for (int Width : { 800, 2480 })
@@ -331,7 +331,7 @@ void lcInstructionsPagesTests::PagesDontChange()
 
 		Prepare(Test);
 
-		const lcInstructions Instructions(gApplication->mProject);
+		const lcInstructions Instructions(lcGetActiveProject());
 		lcInstructionsRenderer Renderer(Instructions);
 
 		for (size_t PageIndex = 0; PageIndex < Instructions.GetPages().size(); PageIndex++)
@@ -409,7 +409,7 @@ void lcInstructionsPagesTests::PagesOutlineNewPieces()
 		if (!Test.Load("0 FILE main.ldr\n" + Settings + lcPagesLine(1, 0, "3001.dat") + lcPagesLine(1, 1, "3001.dat") + "0 STEP\n" + lcPagesLine(15, 2, "3001.dat") + "0 STEP\n1 15 0 -24 200 1 0 0 0 1 0 0 0 1 3005.dat\n"))
 			return -1;
 
-		const lcInstructions Instructions(gApplication->mProject);
+		const lcInstructions Instructions(lcGetActiveProject());
 		const lcResult<QImage> Image = lcInstructionsRenderer(Instructions).RenderPage(PageIndex, 600);
 
 		return Image ? lcCountOrange(Image.value()) : -1;
@@ -440,7 +440,7 @@ void lcInstructionsPagesTests::PagesExportPdf()
 	lcMcpTestWindow Test;
 	QVERIFY(Test.Load(lcGetPagesTower(4) + gPagesPrefix + "PAGE SIZE 297 210 MARGINS 10 10 10 10 ROWS 1 COLUMNS 1 DIRECTION HORIZONTAL\n"));
 
-	const lcInstructions Instructions(gApplication->mProject);
+	const lcInstructions Instructions(lcGetActiveProject());
 	lcInstructionsRenderer Renderer(Instructions);
 	lcInstructionsExportOptions Options;
 	QTemporaryDir Folder;
@@ -494,7 +494,7 @@ void lcInstructionsPagesTests::PagesExportImages()
 	lcMcpTestWindow Test;
 	QVERIFY(Test.Load(lcGetPagesTower(4)));
 
-	const lcInstructions Instructions(gApplication->mProject);
+	const lcInstructions Instructions(lcGetActiveProject());
 	lcInstructionsRenderer Renderer(Instructions);
 	lcInstructionsExportOptions Options;
 	QTemporaryDir Folder;
@@ -572,11 +572,11 @@ void lcInstructionsPagesTests::HtmlExportOrder()
 	QVERIFY(Test.Load(Lines));
 
 	// Usually models that are loaded later have higher addresses, so the opposite order isn't the one of the addresses.
-	std::vector<std::unique_ptr<lcModel>>& Models = const_cast<std::vector<std::unique_ptr<lcModel>>&>(gApplication->mProject->GetModels());
+	std::vector<std::unique_ptr<lcModel>>& Models = const_cast<std::vector<std::unique_ptr<lcModel>>&>(lcGetActiveProject()->GetModels());
 	std::reverse(Models.begin(), Models.end());
 
 	QTemporaryDir Folder;
-	lcHTMLExportOptions Options(gApplication->mProject);
+	lcHTMLExportOptions Options(lcGetActiveProject());
 
 	Options.PathName = Folder.path();
 	Options.TransparentImages = false;
@@ -587,7 +587,7 @@ void lcInstructionsPagesTests::HtmlExportOrder()
 	Options.StepImagesWidth = Options.StepImagesHeight = 32;
 	Options.PartsListStep = Options.PartsListEnd = false;
 
-	const lcResult<void> Result = gApplication->mProject->ExportHTML(Options);
+	const lcResult<void> Result = lcGetActiveProject()->ExportHTML(Options);
 	QVERIFY2(Result, qPrintable(Result ? QString() : Result.error()));
 
 	const QString Index = QString::fromUtf8(lcReadPagesFile(Folder.filePath("model-index.html")));
@@ -611,13 +611,13 @@ void lcInstructionsPagesTests::HtmlExportNames()
 		"0 FILE print.dat\n0 <script>alert(3)</script>\n4 16 0 0 0 1 0 0 1 1 0 0 1 0\n"));
 
 #ifndef Q_OS_WIN
-	QVERIFY(gApplication->mProject->Save(Test.FilePath("<script>&\"y.mpd")));
+	QVERIFY(lcGetActiveProject()->Save(Test.FilePath("<script>&\"y.mpd")));
 #endif
 
 	for (bool SinglePage : { true, false })
 	{
 		QTemporaryDir Folder;
-		lcHTMLExportOptions Options(gApplication->mProject);
+		lcHTMLExportOptions Options(lcGetActiveProject());
 
 		Options.PathName = Folder.path();
 		Options.TransparentImages = false;
@@ -627,7 +627,7 @@ void lcInstructionsPagesTests::HtmlExportNames()
 		Options.IndexPage = true;
 		Options.StepImagesWidth = Options.StepImagesHeight = 32;
 		Options.PartsListStep = Options.PartsListEnd = true;
-		QVERIFY(gApplication->mProject->ExportHTML(Options));
+		QVERIFY(lcGetActiveProject()->ExportHTML(Options));
 
 		const QStringList Pages = QDir(Folder.path()).entryList({ "*.html" });
 		QVERIFY(!Pages.isEmpty());
@@ -652,7 +652,7 @@ void lcInstructionsPagesTests::PagesExportCanceled()
 	lcMcpTestWindow Test;
 	QVERIFY(Test.Load(lcGetPagesTower(6)));
 
-	const lcInstructions Instructions(gApplication->mProject);
+	const lcInstructions Instructions(lcGetActiveProject());
 	lcInstructionsRenderer Renderer(Instructions);
 	QTemporaryDir Folder;
 	std::vector<int> Calls;
@@ -720,7 +720,7 @@ void lcInstructionsPagesTests::PagesExportSignal()
 	lcMcpTestWindow Test;
 	QVERIFY(Test.Load(lcGetPagesTower(6)));
 
-	const lcInstructions Instructions(gApplication->mProject);
+	const lcInstructions Instructions(lcGetActiveProject());
 	lcInstructionsRenderer Renderer(Instructions);
 	QTemporaryDir Folder;
 	lcInstructionsExportOptions Options;
@@ -769,7 +769,7 @@ void lcInstructionsPagesTests::PagesOldExportFolders()
 	lcMcpTestWindow Test;
 	QVERIFY(Test.Load(lcGetPagesTower(1)));
 
-	const lcInstructions Instructions(gApplication->mProject);
+	const lcInstructions Instructions(lcGetActiveProject());
 	QTemporaryDir Folder;
 	QByteArray InUse;
 	const auto AddFolder = [&Folder](const QString& Name, const QByteArray& Owner, int Days, const QStringList& FileNames)
@@ -952,8 +952,8 @@ void lcInstructionsPagesTests::PagesWindowDuringExport()
 	lcMcpTestWindow Test;
 	QVERIFY(Test.Load(lcGetPagesTower(3)));
 
-	const lcModel* const Model = gApplication->mProject->GetMainModel();
-	lcInstructionsDialog Dialog(Test.Window.get(), gApplication->mProject);
+	const lcModel* const Model = lcGetActiveProject()->GetMainModel();
+	lcInstructionsDialog Dialog(Test.Window.get(), lcGetActiveProject());
 	QCheckBox* const Break = Dialog.findChild<QCheckBox*>("PageBreak");
 	QListWidget* const List = Dialog.findChild<QListWidget*>();
 	int Clicks = 0;
@@ -1076,7 +1076,7 @@ void lcInstructionsPagesTests::PagesPdfTools()
 	lcMcpTestWindow Test;
 	QVERIFY(Test.Load(lcGetPagesTower(2) + lcPagesLine(16, 2, "side wall.ldr") + lcPagesLine(16, 3, "side wall.ldr") + "0 FILE side wall.ldr\n" + lcPagesLine(1, 0, "3003.dat")));
 
-	const lcInstructions Instructions(gApplication->mProject);
+	const lcInstructions Instructions(lcGetActiveProject());
 	QTemporaryDir Folder;
 	const QString FileName = Folder.filePath("pages.pdf");
 
@@ -1108,7 +1108,7 @@ void lcInstructionsPagesTests::PagesPreviewCanceled()
 	lcMcpTestWindow Test;
 	QVERIFY(Test.Load(lcGetPagesTower(4)));
 
-	const lcInstructions Instructions(gApplication->mProject);
+	const lcInstructions Instructions(lcGetActiveProject());
 	lcInstructionsRenderer Renderer(Instructions);
 
 	for (int LastPage = 0; LastPage < 3; LastPage++)
@@ -1143,9 +1143,9 @@ void lcInstructionsPagesTests::PagesWindowControls()
 	lcMcpTestWindow Test;
 	QVERIFY(Test.Load(lcGetPagesTower(3) + lcPagesLine(16, 3, "wall.ldr") + "0 FILE wall.ldr\n" + lcPagesLine(14, 0, "3003.dat") + "0 STEP\n" + lcPagesLine(14, 1, "3003.dat")));
 
-	const lcModel* const Main = gApplication->mProject->GetMainModel();
-	const lcModel* const Wall = gApplication->mProject->GetModel("wall.ldr");
-	lcInstructionsDialog Dialog(Test.Window.get(), gApplication->mProject);
+	const lcModel* const Main = lcGetActiveProject()->GetMainModel();
+	const lcModel* const Wall = lcGetActiveProject()->GetModel("wall.ldr");
+	lcInstructionsDialog Dialog(Test.Window.get(), lcGetActiveProject());
 	QListWidget* const List = Dialog.findChild<QListWidget*>();
 	QDoubleSpinBox* const Latitude = Dialog.findChild<QDoubleSpinBox*>("Latitude");
 	QCheckBox* const PageBreak = Dialog.findChild<QCheckBox*>("PageBreak");
@@ -1222,7 +1222,7 @@ void lcInstructionsPagesTests::PagesWindowControls()
 	QVERIFY(lcGetPagesStep(2, Main).PageBreak);
 	QCOMPARE(List->currentRow(), 1);
 
-	gApplication->mProject->GetMainModel()->UndoAction();
+	lcGetActiveProject()->GetMainModel()->UndoAction();
 	QVERIFY(!lcGetPagesStep(2, Main).PageBreak);
 }
 
@@ -1233,8 +1233,8 @@ void lcInstructionsPagesTests::PagesWindowMouse()
 	lcMcpTestWindow Test;
 	QVERIFY(Test.Load(lcGetPagesTower(3)));
 
-	lcModel* const Model = gApplication->mProject->GetMainModel();
-	lcInstructionsDialog Dialog(Test.Window.get(), gApplication->mProject);
+	lcModel* const Model = lcGetActiveProject()->GetMainModel();
+	lcInstructionsDialog Dialog(Test.Window.get(), lcGetActiveProject());
 	lcInstructionsPageView* const View = Dialog.findChild<lcInstructionsPageView*>();
 
 	Dialog.SetCurrentPage(1);
@@ -1284,12 +1284,12 @@ void lcInstructionsPagesTests::PagesWindowEmptyModel()
 	lcMcpTestWindow Test;
 	QVERIFY(Test.Load("0 FILE main.ldr\n"));
 
-	lcInstructionsDialog Dialog(Test.Window.get(), gApplication->mProject);
+	lcInstructionsDialog Dialog(Test.Window.get(), lcGetActiveProject());
 	QCOMPARE(Dialog.findChild<QListWidget*>()->count(), 0);
 
 	// The setup of the pages works without them.
 	Dialog.findChild<QSpinBox*>("Rows")->setValue(3);
-	QCOMPARE(gApplication->mProject->GetMainModel()->GetInstructionsData().mSettings.Rows, 3);
+	QCOMPARE(lcGetActiveProject()->GetMainModel()->GetInstructionsData().mSettings.Rows, 3);
 	QCOMPARE(Dialog.findChild<QListWidget*>()->count(), 0);
 }
 
@@ -1603,7 +1603,7 @@ void lcInstructionsPagesTests::PagesCalloutPicture()
 	lcMcpTestWindow Test;
 	QVERIFY(Test.Load("0 FILE main.ldr\n" + lcPagesLine(4, 0, "3001.dat") + "0 STEP\n" + lcPagesLine(16, 1, "wall.ldr") + gPagesPrefix + "STEP 2 CALLOUT wall.ldr\n0 FILE wall.ldr\n" + lcPagesLine(1, 0, "3003.dat") + "0 STEP\n" + lcPagesLine(2, 1, "3003.dat")));
 
-	const lcInstructions Instructions(gApplication->mProject);
+	const lcInstructions Instructions(lcGetActiveProject());
 	QCOMPARE(Instructions.GetPages().size(), size_t(3));
 
 	const lcInstructionsPage& Page = Instructions.GetPages()[1];
@@ -1656,8 +1656,8 @@ void lcInstructionsPagesTests::PagesWindowCallouts()
 	lcMcpTestWindow Test;
 	QVERIFY(Test.Load(Lines + gPagesWall + "0 FILE a&b.ldr\n" + lcPagesLine(1, 0, "3003.dat") + lcPagesLine(1, 1, "wall.ldr")));
 
-	const lcModel* const Main = gApplication->mProject->GetMainModel();
-	lcInstructionsDialog Dialog(Test.Window.get(), gApplication->mProject);
+	const lcModel* const Main = lcGetActiveProject()->GetMainModel();
+	lcInstructionsDialog Dialog(Test.Window.get(), lcGetActiveProject());
 	QListWidget* const List = Dialog.findChild<QListWidget*>();
 	QCheckBox* const AllUses = Dialog.findChild<QCheckBox*>("AllUses");
 	QLabel* const Issues = Dialog.findChild<QLabel*>("Issues");
@@ -1709,7 +1709,7 @@ void lcInstructionsPagesTests::PagesWindowCallouts()
 	QCOMPARE(List->currentRow(), CalloutPage);
 
 	// The steps in the callout can be selected and have a view, and the window stays at the page where this was done.
-	const lcModel* const Wall = gApplication->mProject->GetModel("wall.ldr");
+	const lcModel* const Wall = lcGetActiveProject()->GetModel("wall.ldr");
 	QDoubleSpinBox* const Longitude = Dialog.findChild<QDoubleSpinBox*>("Longitude");
 
 	QMetaObject::invokeMethod(&Dialog, "CurrentPageChanged", Q_ARG(int, CalloutPage));
@@ -1931,7 +1931,7 @@ void lcInstructionsPagesTests::PagesMovedPicture()
 	lcMcpTestWindow Test;
 	QVERIFY(Test.Load("0 FILE main.ldr\n" + lcPagesLine(4, 0, "3001.dat") + gPagesPrefix + "SHOW BOM 0 PARTS_LIST 0\n" + gPagesPrefix + "STEP 1 RECT STEP_IMAGE 0.5 0.5 0.4 0.3\n" + gPagesPrefix + "STEP 1 RECT STEP_NUMBER 0.68 0.63 0.1 0.05\n"));
 
-	const lcInstructions Instructions(gApplication->mProject);
+	const lcInstructions Instructions(lcGetActiveProject());
 	const lcResult<QImage> Rendered = lcInstructionsRenderer(Instructions).RenderPage(0, 1000);
 	QVERIFY(Rendered);
 
@@ -1962,8 +1962,8 @@ void lcInstructionsPagesTests::PagesWindowMoveItems()
 	lcMcpTestWindow Test;
 	QVERIFY(Test.Load(lcGetPagesMoveModel(QByteArray())));
 
-	const lcModel* const Main = gApplication->mProject->GetMainModel();
-	lcInstructionsDialog Dialog(Test.Window.get(), gApplication->mProject);
+	const lcModel* const Main = lcGetActiveProject()->GetMainModel();
+	lcInstructionsDialog Dialog(Test.Window.get(), lcGetActiveProject());
 	QListWidget* const List = Dialog.findChild<QListWidget*>();
 	lcInstructionsPageView* const View = Dialog.findChild<lcInstructionsPageView*>();
 	QPushButton* const Reset = Dialog.findChild<QPushButton*>("ResetItem");
@@ -2013,7 +2013,7 @@ void lcInstructionsPagesTests::PagesWindowMoveItems()
 		QTest::qWait(300);
 	};
 
-	const lcInstructions Before(gApplication->mProject);
+	const lcInstructions Before(lcGetActiveProject());
 	const QRectF Callout = lcFindPagesElement(Before.GetPages()[1], lcInstructionsElementType::Callout)->Rect;
 	const QRectF Cell = Before.GetPages()[1].Steps[0].Rect;
 	const QPoint Middle = GetPlace(Before, Callout.center());
@@ -2058,7 +2058,7 @@ void lcInstructionsPagesTests::PagesWindowMoveItems()
 
 	// It stops at the line with the number of the page, and the saved place is the one that is shown.
 	Drag(Middle, Middle + QPoint(0, 1000));
-	const lcInstructions Below(gApplication->mProject);
+	const lcInstructions Below(lcGetActiveProject());
 	QCOMPARE(GetRects().size(), size_t(1));
 	QVERIFY(qAbs(lcFindPagesElement(Below.GetPages()[1], Id.Type)->Rect.bottom() - Below.GetPageArea().bottom()) < 0.01);
 	QVERIFY(qAbs(Cell.top() + (GetRects()[Id].Top + GetRects()[Id].Height) * Cell.height() - Below.GetPageArea().bottom()) < 0.5);

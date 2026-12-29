@@ -63,6 +63,8 @@ public:
 	QString mModelName;
 	QString mCameraName;
 	QString mProjectName;
+	QString mScriptName;
+	QStringList mScriptArguments;
 	QString mSaveWavefrontName;
 	QString mSave3DSName;
 	QString mSaveCOLLADAName;

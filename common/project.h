@@ -5,6 +5,7 @@
 #include "lc_result.h"
 
 enum class lcModelSaveMode;
+struct lcModelPieceRename;
 
 #define LC_HTML_SINGLEPAGE    0x01
 #define LC_HTML_INDEX         0x02
@@ -129,6 +130,7 @@ public:
 		mDeferModelMeshRequests = Defer;
 	}
 
+	bool HasActiveBatchEdit() const;
 	bool IsModified() const;
 	void MarkAsModified();
 
@@ -168,10 +170,10 @@ public:
 
 	lcModel* CreateNewModel(bool ShowModel);
 	// Adds an empty model without showing dialogs, the name must be valid and unused.
-	lcModel* AddModel(const QString& Name, bool ShowModel);
+	lcModel* AddEmptyModel(const QString& Name, bool ShowModel);
 
 	// Adds an empty model without updating the interface.
-	lcModel* CreateModel(const QString& Name);
+	lcModel* AppendEmptyModel(const QString& Name);
 	// Creates a model from the LDraw lines of a single model, or replaces the contents of an existing one. Nothing changes if there is an error.
 	// Doesn't update the other models or the user interface, so the cost doesn't depend on the number of models: call lcMainWindow::DeferAssetUpdate() when done.
 	// The text can come from another program, so it can't make the project use other files: references only find library parts and the models of the project.
@@ -194,7 +196,10 @@ public:
 	bool CanLoadProjectFile(const std::string& Name);
 	// Called when the user inserts the file.
 	void AllowProjectFile(const std::string& Name);
-	QString GetNewModelName(QWidget* ParentWidget, const QString& DialogTitle, const QString& CurrentName, const QStringList& ExistingModels) const;
+	lcResult<lcModel*> AddModel(const QString& Name, const lcModel* DuplicateSource);
+	lcResult<void> RemoveModel(lcModel& Model);
+	lcResult<void> RenameModel(lcModel& Model, const QString& Name);
+	QString GetNewModelName(QWidget* ParentWidget, const QString& DialogTitle, const QString& SuggestedName, const QString& CurrentName, const QStringList& ExistingModels) const;
 	void ShowModelListDialog();
 
 	lcResult<void> Load(const QString& FileName);
@@ -258,6 +263,19 @@ public:
 
 	void UpdatePieceData(lcPieceData* PieceData) const;
 
+	lcResult<void> Close();
+	bool IsClosed() const { return mClosed; }
+	// Modal dialogs can switch projects or replace the contents of this one.
+	quint64 GetFileRevision() const { return mFileRevision; }
+	bool IsActiveRevision(quint64 Revision) const { return this == lcGetActiveProject() && mFileRevision == Revision; }
+	bool IsWatchingFile() const { return !mFileWatcher.files().isEmpty() || !mFileWatcher.directories().isEmpty(); }
+
+	const QByteArray& GetTabLayout() const { return mTabLayout; }
+	void SetTabLayout(const QByteArray& Layout) { mTabLayout = Layout; }
+
+	// Detach views before replacing contents with a loaded, non-preview project.
+	void ReplaceContents(Project& Candidate);
+
 private:
 	struct LoadWarning
 	{
@@ -265,6 +283,19 @@ private:
 		QString Message;
 	};
 	void AddLoadWarning(const LoadWarning& Warning);
+
+	lcResult<std::unique_ptr<lcModel>> CreateModel(const QString& Name, const lcModel* DuplicateSource);
+	void PrepareModelRemoval(const lcModel* Model);
+	void UpdateModelList(lcModel* ActiveModel);
+	lcResult<QString> ValidateModelName(QString Name, const QString& CurrentName, const QStringList& ExistingModels) const;
+	lcResult<void> ValidateModelReferences(const std::map<std::string, const lcModel*>& Changes) const;
+	lcResult<void> RenameModels(const std::vector<lcModelPieceRename>& Renames, const std::set<lcPieceData*>& Removed);
+	void ReleaseContents();
+	void ClearModels();
+
+	bool mClosed = false;
+	quint64 mFileRevision = 0;
+	QByteArray mTabLayout;
 
 	struct FileState
 	{
@@ -313,7 +344,7 @@ private:
 	lcResult<void> ValidateMergedTextureBindings(const Project& Source, const lcEmbeddedDataLookup& MergedData, const lcModel* ClipboardRoot) const;
 	lcResult<void> MergeInternal(const std::vector<Project*>& Sources, const lcModel* ClipboardRoot);
 	static FileState ReadFileState(const QString& FileName);
-	bool CheckForFileChanges(const QString& Path);
+	void CheckForFileChanges();
 
 protected:
 	void NotifyModelsChanged() const;

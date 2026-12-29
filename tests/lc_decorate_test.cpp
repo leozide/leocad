@@ -320,7 +320,7 @@ void lcDecorateTests::EmbeddedPictureLimits()
 	lcMcpTestWindow Window;
 	QVERIFY(Window.Load(LDraw));
 
-	const Project& Current = *gApplication->mProject;
+	const Project& Current = *lcGetActiveProject();
 
 	for (int PictureIndex = 0; PictureIndex < 8; PictureIndex++)
 		QCOMPARE(lcGetPictureError(Current, QString("p%1.png").arg(PictureIndex)), QString());
@@ -330,7 +330,7 @@ void lcDecorateTests::EmbeddedPictureLimits()
 	QCOMPARE(lcGetPictureError(Current, "text.txt"), QString());
 
 	const QString Saved = Window.FilePath("saved.mpd");
-	QVERIFY(gApplication->mProject->Save(Saved));
+	QVERIFY(lcGetActiveProject()->Save(Saved));
 
 	QFile File(Saved);
 	QVERIFY(File.open(QIODevice::ReadOnly));
@@ -358,8 +358,8 @@ void lcDecorateTests::EmbeddedPicturesMany()
 
 	lcMcpTestWindow Window;
 	QVERIFY(Window.Load(LDraw + Pictures));
-	QCOMPARE(gApplication->mProject->GetEmbeddedData().size(), size_t(10000));
-	gApplication->mProject->GetModels()[0]->WaitForAssets();
+	QCOMPARE(lcGetActiveProject()->GetEmbeddedData().size(), size_t(10000));
+	lcGetActiveProject()->GetModels()[0]->WaitForAssets();
 
 	// It's about a second, but it was minutes if something went over all pictures for each of them.
 	QVERIFY2(Timer.elapsed() < 60000, qPrintable(QString::number(Timer.elapsed())));
@@ -399,7 +399,7 @@ void lcDecorateTests::EmbeddedPictureWarnings()
 
 	const QString ManyWarnings = GetWarnings(ManyFile);
 	QVERIFY2(ManyWarnings.contains("(20)") && ManyWarnings.contains(QString("more than %1 pictures").arg(lcImageLimits::MaxProjectPictures)), qPrintable(ManyWarnings));
-	QCOMPARE(gApplication->mProject->GetEmbeddedData().size(), static_cast<size_t>(lcImageLimits::MaxProjectPictures) + 22);
+	QCOMPARE(lcGetActiveProject()->GetEmbeddedData().size(), static_cast<size_t>(lcImageLimits::MaxProjectPictures) + 22);
 }
 
 // Every part has the pictures of its project while it's loaded. They were copied for each of them, which needed more than 5 GB for this file.
@@ -421,8 +421,8 @@ void lcDecorateTests::EmbeddedPicturesShared()
 
 	lcMcpTestWindow Window;
 	QVERIFY(Window.Load(LDraw + Parts));
-	gApplication->mProject->GetModels()[0]->WaitForAssets();
-	QCOMPARE(gApplication->mProject->GetEmbeddedData().size(), size_t(10000));
+	lcGetActiveProject()->GetModels()[0]->WaitForAssets();
+	QCOMPARE(lcGetActiveProject()->GetEmbeddedData().size(), size_t(10000));
 
 #ifdef Q_OS_LINUX
 	QFile Status("/proc/self/status");
@@ -448,7 +448,7 @@ void lcDecorateTests::EmbeddedPictureErrors()
 
 			if (Window.Load("0 FILE main.ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 print.dat\n0 FILE print.dat\n0 Print\n0 Name: print.dat\n0 !LDRAW_ORG Unofficial_Part\n0 BFC CERTIFY CCW\n"
 			                "0 !TEXMAP START PLANAR -20 0 -20 20 0 -20 -20 0 20 p.png\n4 16 -20 0 -20 20 0 -20 20 0 20 -20 0 20\n0 !TEXMAP END\n" + lcMakeData("p.png", Picture)))
-				gApplication->mProject->GetModels()[0]->WaitForAssets();
+				lcGetActiveProject()->GetModels()[0]->WaitForAssets();
 		}
 
 		qInstallMessageHandler(Handler);
@@ -941,12 +941,12 @@ void lcDecorateTests::DecoratorTitles()
 	QVERIFY2(Part, qPrintable(Part ? QString() : Part.error()));
 	QCOMPARE(Part.value().Title, Title.simplified());
 
-	const lcResult<lcModel*> Model = gApplication->mProject->AddDecoratedPart(Part.value(), false);
+	const lcResult<lcModel*> Model = lcGetActiveProject()->AddDecoratedPart(Part.value(), false);
 	QVERIFY2(Model, qPrintable(Model ? QString() : Model.error()));
 	MCP_VERIFY(Window.Edit({ QJsonObject{ { "op", "set" }, { "pieces", Window.GetIds() }, { "part", Part.value().Name } } }));
 
 	const QString FileName = Window.FilePath("saved.mpd");
-	QVERIFY(gApplication->mProject->Save(FileName));
+	QVERIFY(lcGetActiveProject()->Save(FileName));
 
 	Project Reopened;
 	QVERIFY(Reopened.Load(FileName));
@@ -975,7 +975,7 @@ void lcDecorateTests::DecoratorReadBack()
 
 		Change(Changed);
 
-		return !gApplication->mProject->AddDecoratedPart(Changed, false) && gApplication->mProject->GetModels().size() == 1 && gApplication->mProject->GetEmbeddedData().empty() && !gApplication->mProject->IsModified();
+		return !lcGetActiveProject()->AddDecoratedPart(Changed, false) && lcGetActiveProject()->GetModels().size() == 1 && lcGetActiveProject()->GetEmbeddedData().empty() && !lcGetActiveProject()->IsModified();
 	};
 
 	for (const char* Line : { "FILE evil.ldr", "NOFILE", "!DATA x.png", "!LEOCAD PART BASE 3001.dat", "!TEXMAP START PLANAR 0 0 0 1 0 0 0 0 1 ../secret/x.png", "Name: other.dat", "Other" })
@@ -986,7 +986,7 @@ void lcDecorateTests::DecoratorReadBack()
 	QVERIFY(Check([](lcDecoratedPart& Changed) { Changed.PictureName = "other.png"; }));
 	QVERIFY(Check([](lcDecoratedPart& Changed) { Changed.Base = "3001.dat"; }));
 	QVERIFY(Check([](lcDecoratedPart& Changed) { Changed.LDraw += "1 16 0 0 0 1 0 0 0 1 0 0 0 1 3005.dat\r\n"; }));
-	QVERIFY(gApplication->mProject->AddDecoratedPart(Part.value(), false));
+	QVERIFY(lcGetActiveProject()->AddDecoratedPart(Part.value(), false));
 }
 
 void lcDecorateTests::DecoratorParts_data()
@@ -1027,11 +1027,11 @@ void lcDecorateTests::DecoratorParts()
 		const lcResult<lcDecoratedPart> Decorated = Decorator.value().Create(Face.Id, Decoration);
 		QVERIFY(Decorated);
 
-		const lcResult<lcModel*> Model = gApplication->mProject->AddDecoratedPart(Decorated.value(), false);
+		const lcResult<lcModel*> Model = lcGetActiveProject()->AddDecoratedPart(Decorated.value(), false);
 		QVERIFY2(Model, qPrintable(Model ? QString() : Model.error()));
 
 		// The same part isn't added again.
-		QCOMPARE(gApplication->mProject->AddDecoratedPart(Decorated.value(), false).value(), Model.value());
+		QCOMPARE(lcGetActiveProject()->AddDecoratedPart(Decorated.value(), false).value(), Model.value());
 
 		const lcPieceDataRef PieceData(Model.value()->GetPieceData());
 		QVERIFY(Library->WaitForPieceData(PieceData));
@@ -1049,7 +1049,7 @@ void lcDecorateTests::DecoratorParts()
 		Ops += QJsonObject{ { "op", "add" }, { "part", Name }, { "color", 4 }, { "position", QJsonArray{ 0, 0, 0 } } };
 
 	MCP_VERIFY(Window.Edit(Ops));
-	QVERIFY(gApplication->mProject->Save(FileName));
+	QVERIFY(lcGetActiveProject()->Save(FileName));
 
 	Project Reopened;
 	QVERIFY(Reopened.Load(FileName));
@@ -1077,7 +1077,7 @@ void lcDecorateTests::DecoratorReplaceParts()
 	lcMcpTestWindow Window;
 	QVERIFY(Window.Load("0 FILE main.ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3005.dat\n0 FILE sub.dat\n0 Not decorated\n4 16 0 0 0 1 0 0 1 1 0 0 1 0\n"));
 
-	Project* const CurrentProject = gApplication->mProject;
+	Project* const CurrentProject = lcGetActiveProject();
 	lcDecoration Decoration;
 	Decoration.Name = "sign.dat";
 	Decoration.Image = lcMakeQuarters(64, 64);
@@ -1118,7 +1118,7 @@ static QStringList lcGetSavedFiles(const QString& FileName)
 	QFile File(FileName);
 	QStringList Files;
 
-	if (!gApplication->mProject->Save(FileName) || !File.open(QIODevice::ReadOnly))
+	if (!lcGetActiveProject()->Save(FileName) || !File.open(QIODevice::ReadOnly))
 		return QStringList("not saved");
 
 	for (const QByteArray& Line : File.readAll().split('\n'))
@@ -1143,8 +1143,8 @@ void lcDecorateTests::DecoratorUnusedParts()
 
 	const lcResult<lcDecoratedPart> Part = lcDecorate("3068b.dat", "top", Decoration);
 	QVERIFY(Part);
-	QVERIFY(gApplication->mProject->AddDecoratedPart(Part.value(), false));
-	QCOMPARE(gApplication->mProject->GetModels().size(), size_t(3));
+	QVERIFY(lcGetActiveProject()->AddDecoratedPart(Part.value(), false));
+	QCOMPARE(lcGetActiveProject()->GetModels().size(), size_t(3));
 	QCOMPARE(lcGetSavedFiles(FileName), Before);
 
 	lcModel* const Model = Window.GetModel();
@@ -1207,13 +1207,13 @@ void lcDecorateTests::BasePartLines()
 	QVERIFY(Window.Load("0 FILE main.ldr\r\n1 4 0 0 0" + Matrix + "print.dat\r\n1 4 40 0 0" + Matrix + "other.dat\r\n0 FILE print.dat\r\n0 Print\r\n" + Line + Quad +
 		"0 FILE other.dat\r\n0 Other\r\n0 !LEOCAD PART BASE print.dat\r\n0 !LEOCAD PART FUTURE a b\r\n" + Quad));
 
-	const lcPieceDataRef PieceData(gApplication->mProject->FindPieceData("PRINT.DAT"));
+	const lcPieceDataRef PieceData(lcGetActiveProject()->FindPieceData("PRINT.DAT"));
 	QVERIFY(PieceData && PieceData->GetInlinePart());
 	QCOMPARE(PieceData->GetBasePart() ? QString(PieceData->GetBasePart()->mFileName) : QString(), Base);
 	QVERIFY(lcGetPiecesLibrary()->WaitForPieceData(PieceData));
 
 	const QString FileName = Window.FilePath("saved.mpd");
-	QVERIFY(gApplication->mProject->Save(FileName));
+	QVERIFY(lcGetActiveProject()->Save(FileName));
 
 	QFile File(FileName);
 	QVERIFY(File.open(QIODevice::ReadOnly));
@@ -1223,11 +1223,11 @@ void lcDecorateTests::BasePartLines()
 	QVERIFY(Saved.contains("0 !LEOCAD PART FUTURE a b\r\n"));
 
 	// It isn't lost if the part is written again.
-	for (const std::unique_ptr<lcModel>& Model : gApplication->mProject->GetModels())
+	for (const std::unique_ptr<lcModel>& Model : lcGetActiveProject()->GetModels())
 		if (Model->GetPieceData() == PieceData.Get())
 			Model->SetDescription("Changed");
 
-	QVERIFY(gApplication->mProject->Save(FileName));
+	QVERIFY(lcGetActiveProject()->Save(FileName));
 
 	QFile ChangedFile(FileName);
 	QVERIFY(ChangedFile.open(QIODevice::ReadOnly));
@@ -1314,15 +1314,15 @@ void lcDecorateTests::McpDecoratePart()
 	QCOMPARE(Result.Data.toObject()["base_part"].toString(), QString("3068b.dat"));
 	QCOMPARE(Result.Data.toObject()["created"].toBool(), true);
 	QCOMPARE(Result.Data.toObject()["face"].toObject()["id"].toString(), QString("top"));
-	QCOMPARE(gApplication->mProject->GetModels().size(), size_t(2));
-	QVERIFY(gApplication->mProject->IsModified());
+	QCOMPARE(lcGetActiveProject()->GetModels().size(), size_t(2));
+	QVERIFY(lcGetActiveProject()->IsModified());
 
 	// The same picture from the text gives the same part.
 	Result = Window.Call("decorate_part", { { "part", "3068b.dat" }, { "face", "top" }, { "image_base64", Base64 } });
 	QVERIFY2(Result.Ok, qPrintable(Result.Text));
 	QCOMPARE(Result.Data.toObject()["part"].toString(), Name);
 	QCOMPARE(Result.Data.toObject()["created"].toBool(), false);
-	QCOMPARE(gApplication->mProject->GetModels().size(), size_t(2));
+	QCOMPARE(lcGetActiveProject()->GetModels().size(), size_t(2));
 
 	// Placing it is one step that can be undone.
 	QJsonObject Op = Window.Call("decorate_part", { { "part", "3068b.dat" }, { "face", "top" }, { "image_path", Path }, { "color", 14 } }).Data.toObject()["op"].toObject();
@@ -1463,8 +1463,8 @@ void lcDecorateTests::McpDecoratePartErrors()
 		Arguments["image_base64"] = "AAAA";
 
 	MCP_ERROR(Window.Call("decorate_part", Arguments), Error);
-	QCOMPARE(gApplication->mProject->GetModels().size(), size_t(2));
-	QVERIFY(!gApplication->mProject->IsModified());
+	QCOMPARE(lcGetActiveProject()->GetModels().size(), size_t(2));
+	QVERIFY(!lcGetActiveProject()->IsModified());
 }
 
 // A part with another text than the one that is made from the arguments isn't reported as the same one.
@@ -1522,7 +1522,7 @@ static bool lcWaitForParts()
 
 	return QTest::qWaitFor([&IsUnused]()
 	{
-		const std::vector<lcModel*> Models = gApplication->mProject->GetUnusedDecoratedParts();
+		const std::vector<lcModel*> Models = lcGetActiveProject()->GetUnusedDecoratedParts();
 
 		return std::all_of(Models.begin(), Models.end(), IsUnused);
 	});
@@ -1579,22 +1579,22 @@ void lcDecorateTests::McpDecoratePartLimit()
 	}
 
 	QCOMPARE(Removed, Names.mid(0, 16));
-	QCOMPARE(gApplication->mProject->GetModels().size(), size_t(65));
-	QCOMPARE(gApplication->mProject->GetEmbeddedData().size(), size_t(64));
+	QCOMPARE(lcGetActiveProject()->GetModels().size(), size_t(65));
+	QCOMPARE(lcGetActiveProject()->GetEmbeddedData().size(), size_t(64));
 
 	// The ones that were removed can be made again.
 	MCP_VERIFY(Window.Call("decorate_part", lcGetDecorateArguments(0)));
 
 	QJsonArray Ops;
 
-	for (const std::unique_ptr<lcModel>& Model : gApplication->mProject->GetModels())
+	for (const std::unique_ptr<lcModel>& Model : lcGetActiveProject()->GetModels())
 		if (Model->GetFileName() != "main.ldr")
 			Ops += QJsonObject{ { "op", "add" }, { "part", Model->GetFileName() }, { "color", 4 }, { "position", QJsonArray{ 0, 0, 0 } } };
 
 	QCOMPARE(Ops.size(), 64);
 	MCP_VERIFY(Window.Edit(Ops));
 	MCP_ERROR(Window.Call("decorate_part", lcGetDecorateArguments(200)), "more than 64 pictures");
-	QCOMPARE(gApplication->mProject->GetModels().size(), size_t(65));
+	QCOMPARE(lcGetActiveProject()->GetModels().size(), size_t(65));
 
 	Window.GetModel()->UndoAction();
 	MCP_VERIFY(Window.Call("decorate_part", lcGetDecorateArguments(200)));
@@ -1630,8 +1630,8 @@ void lcDecorateTests::McpRemoveDecoratedPart()
 	MCP_VERIFY(Result);
 	QCOMPARE(NotifiedModels, size_t(2));
 	QCOMPARE(Result.Data.toObject()["removed"].toBool(), true);
-	QCOMPARE(gApplication->mProject->GetModels().size(), size_t(2));
-	QVERIFY(gApplication->mProject->GetEmbeddedData().empty());
+	QCOMPARE(lcGetActiveProject()->GetModels().size(), size_t(2));
+	QVERIFY(lcGetActiveProject()->GetEmbeddedData().empty());
 	MCP_ERROR(Window.Edit({ QJsonObject{ { "op", "add" }, { "part", "sign.dat" }, { "color", 4 }, { "position", QJsonArray{ 0, 0, 0 } } } }), "sign.dat");
 
 	// The name can be used again.
@@ -1809,12 +1809,12 @@ void lcDecorateTests::DecorateDialog()
 	QCOMPARE(Part.Title, QString("Tile with Sign"));
 
 	// The dialog itself doesn't change the project.
-	QCOMPARE(gApplication->mProject->GetModels().size(), size_t(1));
+	QCOMPARE(lcGetActiveProject()->GetModels().size(), size_t(1));
 	QCOMPARE(Window.GetLDraw(), Before);
 
 	// Replacing the pieces is one step that can be undone.
 	QVERIFY(Model->DecoratePieces({ Model->GetPieces()[0].get(), Model->GetPieces()[1].get() }, Part));
-	QCOMPARE(gApplication->mProject->GetModels().size(), size_t(2));
+	QCOMPARE(lcGetActiveProject()->GetModels().size(), size_t(2));
 	QCOMPARE(QString(Model->GetPieces()[0]->GetID()), Part.Name);
 	QCOMPARE(QString(Model->GetPieces()[1]->GetID()), Part.Name);
 	QCOMPARE(QString(Model->GetPieces()[2]->GetID()), QString("3005.dat"));
@@ -1866,7 +1866,7 @@ void lcDecorateTests::PartsListInlineParts()
 	QCOMPARE(GetParts({ { "step", 2 } }), (QStringList{ "both.dat 4 x1 Both custom", "drawn.ldr 4 x1 drawn.ldr custom", "mixed.ldr 4 x1 mixed.ldr", "sub.ldr 2 x1 sub.ldr" }));
 
 	const QString CsvName = Window.FilePath("parts.csv");
-	QVERIFY(gApplication->mProject->ExportCSV(CsvName));
+	QVERIFY(lcGetActiveProject()->ExportCSV(CsvName));
 
 	QFile CsvFile(CsvName);
 	QVERIFY(CsvFile.open(QIODevice::ReadOnly | QIODevice::Text));
@@ -1879,9 +1879,9 @@ void lcDecorateTests::PartsListInlineParts()
 
 	// The table in the properties of the model has the same names, and a row for the total.
 	lcPropertiesDialogOptions Options;
-	Options.Properties = gApplication->mProject->GetMainModel()->GetProperties();
+	Options.Properties = lcGetActiveProject()->GetMainModel()->GetProperties();
 	Options.BoundingBox = lcBoundingBox{ lcVector3(0.0f, 0.0f, 0.0f), lcVector3(1.0f, 1.0f, 1.0f) };
-	gApplication->mProject->GetMainModel()->GetPartsList(gDefaultColor, true, false, Options.PartsList);
+	lcGetActiveProject()->GetMainModel()->GetPartsList(gDefaultColor, true, false, Options.PartsList);
 
 	lcPropertiesDialog Dialog(nullptr, &Options);
 	const QTableWidget* const Table = Dialog.findChild<QTableWidget*>("PartsTable");
@@ -1894,7 +1894,7 @@ void lcDecorateTests::PartsListInlineParts()
 	QCOMPARE(Rows, (QStringList{ "Both (custom part) 1", "Brick 1 x 1 3", "Tile, with \"Sign\" (custom part) 3", "Total 8", "drawn.ldr (custom part) 1" }));
 
 	// The check for BrickLink counts the same parts, and also says that something is drawn in a submodel.
-	const lcBrickLinkReport Report = lcCheckBrickLink(gApplication->mProject->GetMainModel());
+	const lcBrickLinkReport Report = lcCheckBrickLink(lcGetActiveProject()->GetMainModel());
 	QStringList Custom;
 
 	for (const lcBrickLinkIssue& Issue : Report.Issues)
@@ -1919,7 +1919,7 @@ void lcDecorateTests::PartsListNames()
 	QVERIFY(Window.Load(LDraw));
 
 	const QString CsvName = Window.FilePath("parts.csv");
-	QVERIFY(gApplication->mProject->ExportCSV(CsvName));
+	QVERIFY(lcGetActiveProject()->ExportCSV(CsvName));
 
 	QFile CsvFile(CsvName);
 	QVERIFY(CsvFile.open(QIODevice::ReadOnly | QIODevice::Text));
@@ -1932,9 +1932,9 @@ void lcDecorateTests::PartsListNames()
 		"\"Say \"\"d\"\" (custom part)\",\"Red\",1,\"say \"\"d\"\".dat\",4", "Part Name,Color,Quantity,Part ID,Color Code" }));
 
 	lcPropertiesDialogOptions Options;
-	Options.Properties = gApplication->mProject->GetMainModel()->GetProperties();
+	Options.Properties = lcGetActiveProject()->GetMainModel()->GetProperties();
 	Options.BoundingBox = lcBoundingBox{ lcVector3(0.0f, 0.0f, 0.0f), lcVector3(1.0f, 1.0f, 1.0f) };
-	gApplication->mProject->GetMainModel()->GetPartsList(gDefaultColor, true, false, Options.PartsList);
+	lcGetActiveProject()->GetMainModel()->GetPartsList(gDefaultColor, true, false, Options.PartsList);
 
 	lcPropertiesDialog Dialog(nullptr, &Options);
 	const QTableWidget* const Table = Dialog.findChild<QTableWidget*>("PartsTable");

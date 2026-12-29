@@ -156,7 +156,7 @@ of a `library.bin` to `args`, or set the `LEOCAD_LIB` environment variable.
 | `undo` | Undo the last change to a model. | model |
 | `redo` | Repeat a change that was undone. | model |
 
-`undo` and `redo` have a warning if they can't bring a submodel back, because it was replaced in between and the model would contain itself or have too many levels.
+`undo` and `redo` fail and change nothing if they would bring a submodel back that was replaced in between, so that the model would contain itself or have too many levels. The same is true for *Undo* and *Redo* in LeoCAD.
 
 Each call of `edit_model` or `attach` is a single undo step, and changes nothing if one of
 its operations fails.
@@ -496,9 +496,12 @@ The assistant can always look at the project, but it can't change it at every mo
 
 - If another program changes the file of the project, LeoCAD asks if you want to reload it. This can also be the
   assistant, if it writes the file instead of using the tools. The question doesn't stop you or the tools, and nothing
-  is reloaded without you. The project counts as changed from then on, `get_project` has `file_changed`, and `save_project`
+  is reloaded without you. If you have changes that aren't saved, you can also save them to another file. The project counts as changed from then on, `get_project` has `file_changed`, and `save_project`
   doesn't replace the file unless the client sets `overwrite`. The question goes away if the project is
   saved or another one is opened.
+- LeoCAD can be built with a Python console (`CONFIG+=python`, off by default). It belongs to you alone: no tool reaches it, nothing in a project
+  or in an argument of a tool is run, and scripts are only run from the console, with *Run Python Script* in its menu, or with `--script` on the command line, which can't be
+  combined with `--mcp-stdio`. The questions of a script are dialogs like any other.
 - The dialogs that don't stop the tools still block the main window for you. If you want to undo something that the assistant
   does meanwhile, close the dialog first.
   - A picture that is being rendered shows the model as it was when you pressed *Render*.

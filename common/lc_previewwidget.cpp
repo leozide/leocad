@@ -30,19 +30,27 @@ lcPreviewDockWidget::lcPreviewDockWidget(QMainWindow* Parent)
 	mLabel = new QLabel();
 
 	lcPiecesLibrary* Library = lcGetPiecesLibrary();
-	connect(Library, &lcPiecesLibrary::PartLoaded, this, [this](lcPieceData*)
+	const auto AssetSettled = [this](lcPieceData* PieceData)
 	{
-		if (mAssetRefreshPending)
+		if (!mAssetRefreshPending)
+			return;
+
+		const std::vector<lcPieceDataRef> Required = mPreview->GetModel()->GetRequiredPieceData();
+
+		if (std::find(Required.begin(), Required.end(), PieceData) != Required.end())
 			RefreshPendingAssets();
-	});
-	connect(Library, &lcPiecesLibrary::PartLoadFailed, this, [this](lcPieceData*, const QString&)
+	};
+
+	connect(Library, &lcPiecesLibrary::PartLoaded, this, AssetSettled);
+	connect(Library, &lcPiecesLibrary::PartLoadFailed, this, AssetSettled);
+	connect(Library, &lcPiecesLibrary::GeneratedMeshSettled, this, [this](const lcPiece* Piece)
 	{
-		if (mAssetRefreshPending)
-			RefreshPendingAssets();
-	});
-	connect(Library, &lcPiecesLibrary::GeneratedMeshSettled, this, [this](lcPieceData*)
-	{
-		if (mAssetRefreshPending)
+		if (!mAssetRefreshPending)
+			return;
+
+		const std::vector<lcPiece*> Required = mPreview->GetModel()->GetRequiredSynthPieces();
+
+		if (std::find(Required.begin(), Required.end(), Piece) != Required.end())
 			RefreshPendingAssets();
 	});
 

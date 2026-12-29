@@ -302,18 +302,45 @@ void lcPartSelectionListModel::SetPaletteCategory(int SetIndex)
 	SetFilter(mFilterString);
 }
 
-void lcPartSelectionListModel::SetCurrentModelCategory()
+void lcPartSelectionListModel::SetCurrentModelCategory(bool ReuseEntries)
 {
-	beginResetModel();
-
-	ReleaseThumbnails();
-	mParts.clear();
-
 	lcModel* ActiveModel = gMainWindow->GetActiveModel();
 	lcPartsList PartsList;
 
 	if (ActiveModel)
 		ActiveModel->GetPartsList(gDefaultColor, true, true, PartsList);
+
+	// Parts in Use has one row per part, independent of color and quantity.
+	const auto InUse = [&PartsList](const lcPartSelectionListModelEntry& Part)
+	{
+		return PartsList.count(Part.PieceData) != 0;
+	};
+
+	if (ReuseEntries && mParts.size() == PartsList.size() && std::all_of(mParts.begin(), mParts.end(), InUse))
+		return;
+
+	beginResetModel();
+
+	if (ReuseEntries)
+	{
+		lcThumbnailManager* Thumbnails = lcGetPiecesLibrary()->GetThumbnailManager();
+		const auto Removed = std::remove_if(mParts.begin(), mParts.end(), [&](const lcPartSelectionListModelEntry& Part)
+		{
+			// Keep existing rows and leave only new parts to append below.
+			if (PartsList.erase(Part.PieceData))
+				return false;
+
+			Thumbnails->ReleaseThumbnail(Part.ThumbnailId);
+			return true;
+		});
+
+		mParts.erase(Removed, mParts.end());
+	}
+	else
+	{
+		ReleaseThumbnails();
+		mParts.clear();
+	}
 
 	for (const auto& PartIt : PartsList)
 		mParts.emplace_back().PieceData = (lcPieceData*)PartIt.first;
@@ -724,7 +751,7 @@ void lcPartSelectionListView::SetCategory(lcPartCategoryType Type, int Index)
 		mListModel->SetCategory(-1);
 		break;
 	case lcPartCategoryType::PartsInUse:
-		mListModel->SetCurrentModelCategory();
+		mListModel->SetCurrentModelCategory(false);
 		break;
 	case lcPartCategoryType::Submodels:
 		mListModel->SetModelsCategory();
@@ -879,7 +906,7 @@ void lcPartSelectionListView::ToggleFixedColor()
 void lcPartSelectionListView::UpdateInUseCategory()
 {
 	if (mCategoryType == lcPartCategoryType::PartsInUse)
-		mListModel->SetCurrentModelCategory();
+		mListModel->SetCurrentModelCategory(true);
 }
 
 void lcPartSelectionListView::UpdateViewMode()

@@ -178,7 +178,7 @@ struct lcPlacementTestWindow : lcPlacementTestParts, lcMcpTestWindow
 		if (!Buffer.open(QIODevice::ReadOnly))
 			return false;
 
-		return Model->LoadLDraw(Buffer, gApplication->mProject) && static_cast<bool>(Model->EnsureAssetsReady());
+		return Model->LoadLDraw(Buffer, lcGetActiveProject()) && static_cast<bool>(Model->EnsureAssetsReady());
 	}
 
 	lcPieceDataRef GetPart(const QByteArray& Name) const
@@ -460,8 +460,8 @@ void lcConnectionPlacementTests::PlacementInsertGrid_data()
 
 	const char* const Pairs[][3] =
 	{
-		{ "brick", "plate", "none: 890; receiver-stud 1: 140; receiver-stud 2: 176; stud-receiver 1: 186; stud-receiver 2: 208" },
-		{ "plate", "brick", "none: 332; receiver-stud 1: 96; receiver-stud 2: 112; stud-receiver 1: 126; stud-receiver 2: 134" },
+		{ "brick", "plate", "none: 890; receiver-stud 1: 138; receiver-stud 2: 178; stud-receiver 1: 186; stud-receiver 2: 208" },
+		{ "plate", "brick", "none: 332; receiver-stud 1: 97; receiver-stud 2: 111; stud-receiver 1: 126; stud-receiver 2: 134" },
 		{ "beam", "pin", "hole-shaft 1: 76; none: 472; receiver-shaft 1: 52" },
 		{ "pin", "beam", "none: 200" },
 		{ "gear", "axle", "hole-shaft 1: 30; none: 170" },

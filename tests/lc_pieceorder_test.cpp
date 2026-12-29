@@ -27,11 +27,11 @@ struct lcPieceOrderProject
 		{
 			Window->RemoveAllModelTabs();
 			Window.reset();
-			delete gApplication->mProject;
+			gApplication->SetProject(nullptr);
 		}
 
 		gApplication->mClipboard = PreviousClipboard;
-		gApplication->mProject = PreviousProject;
+		gApplication->SetProject(PreviousProject);
 		Library.reset();
 		gApplication->mLibrary = PreviousLibrary;
 		gCategories = PreviousCategories;
@@ -46,15 +46,15 @@ struct lcPieceOrderProject
 
 		File.close();
 
-		std::unique_ptr<Project> NewProject = std::make_unique<Project>();
+		const std::shared_ptr<Project> NewProject = gApplication->CreateProject();
 
 		if (!NewProject->Load(File.fileName()))
 			return false;
 
-		gApplication->mProject = NewProject.release();
+		gApplication->SetProject(NewProject);
 		Window = std::make_unique<lcMainWindow>();
 		Window->CreateWidgets();
-		gApplication->mProject->SetActiveModel(0, true);
+		lcGetActiveProject()->SetActiveModel(0, true);
 		Timeline = Window->findChild<lcTimelineWidget*>();
 
 		return Timeline != nullptr;
@@ -62,7 +62,7 @@ struct lcPieceOrderProject
 
 	lcModel* GetModel() const
 	{
-		return gApplication->mProject->GetActiveModel();
+		return lcGetActiveProject()->GetActiveModel();
 	}
 
 	// Selects the pieces with these colors.
@@ -94,7 +94,7 @@ struct lcPieceOrderProject
 	}
 
 	lcPiecesLibrary* PreviousLibrary = gApplication->mLibrary;
-	Project* PreviousProject = gApplication->mProject;
+	std::shared_ptr<Project> PreviousProject = gApplication->GetProject();
 	lcClipboardData PreviousClipboard = gApplication->mClipboard;
 	std::vector<lcLibraryCategory> PreviousCategories = gCategories;
 	std::unique_ptr<lcPiecesLibrary> Library = std::make_unique<lcPiecesLibrary>(lcStudStyle::Plain, false);
@@ -190,7 +190,7 @@ void lcPieceOrderTests::PieceOrderLoad()
 	lcModel* Model = Test.GetModel();
 	QCOMPARE(lcGetPieceOrder(Model), QString("3:2 1:4 5:4 2:4 4:5 6:5"));
 	QCOMPARE(lcGetSavedOrder(Model), QString("| 3 <first> | | <PIECE STEP_HIDE 2> 1 <PIECE STEP_HIDE 9> 5 <GROUP BEGIN Group> 2 | <GROUP BEGIN Child> 4 <GROUP END> <GROUP END> 6 | <last> |"));
-	QCOMPARE(lcGetPieceOrder(gApplication->mProject->GetModels()[1].get()), QString("1:1 2:2 3:2 4:3 5:3 6:4"));
+	QCOMPARE(lcGetPieceOrder(lcGetActiveProject()->GetModels()[1].get()), QString("1:1 2:2 3:2 4:3 5:3 6:4"));
 
 	Test.Timeline->Update(true, true);
 	QCOMPARE(lcGetTimelineOrder(Test.Timeline), lcGetPieceOrder(Model));
@@ -199,8 +199,8 @@ void lcPieceOrderTests::PieceOrderLoad()
 	QBuffer Buffer(&Text);
 	QVERIFY(Buffer.open(QIODevice::ReadOnly));
 
-	lcModel Copy("copy.ldr", gApplication->mProject, false);
-	QVERIFY(Copy.LoadLDraw(Buffer, gApplication->mProject));
+	lcModel Copy("copy.ldr", lcGetActiveProject(), false);
+	QVERIFY(Copy.LoadLDraw(Buffer, lcGetActiveProject()));
 	QCOMPARE(lcGetPieceOrder(&Copy), lcGetPieceOrder(Model));
 	QCOMPARE(lcGetSavedOrder(&Copy), lcGetSavedOrder(Model));
 }
@@ -347,7 +347,7 @@ void lcPieceOrderTests::PieceOrderEdits()
 	// New pieces of the user go to the end of the current step.
 	Model->SetCurrentStep(2, true);
 	Test.Window->mColorIndex = lcGetColorIndex(11);
-	QVERIFY(Model->AddPiece(PieceData.Get(), LC_PIECE_SECTION_INVALID));
+	QVERIFY(Model->AddPieceAction(PieceData.Get(), LC_PIECE_SECTION_INVALID));
 	QCOMPARE(lcGetPieceOrder(Model), QString("5:1 10:1 2:2 7:2 1:2 8:2 6:2 11:2 4:3 9:9"));
 	Model->UndoAction();
 	QCOMPARE(lcGetPieceOrder(Model), Order);
@@ -392,8 +392,8 @@ void lcPieceOrderTests::PieceOrderMerge()
 	QBuffer Buffer(&Text);
 	QVERIFY(Buffer.open(QIODevice::ReadOnly));
 
-	std::unique_ptr<lcModel> Other = std::make_unique<lcModel>("other.ldr", gApplication->mProject, false);
-	QVERIFY(Other->LoadLDraw(Buffer, gApplication->mProject));
+	std::unique_ptr<lcModel> Other = std::make_unique<lcModel>("other.ldr", lcGetActiveProject(), false);
+	QVERIFY(Other->LoadLDraw(Buffer, lcGetActiveProject()));
 	const std::vector<uint32_t> OtherIds = lcGetPieceIds(Other.get());
 
 	lcModel* Model = Test.GetModel();
@@ -411,7 +411,7 @@ void lcPieceOrderTests::PieceOrderSubmodels()
 	QVERIFY(Test.Load("0 FILE main.ldr\n" + gPieceOrderModel + "0 FILE sub.ldr\n" + lcPieceLine(7) + "0 STEP\n" + lcPieceLine(8) + lcPieceLine(9)));
 
 	lcModel* Model = Test.GetModel();
-	lcModel* Submodel = gApplication->mProject->GetModels()[1].get();
+	lcModel* Submodel = lcGetActiveProject()->GetModels()[1].get();
 	Test.Timeline->Update(true, true);
 
 	// The submodel takes the place of the first piece, and its pieces keep their distance in steps.
@@ -441,7 +441,7 @@ void lcPieceOrderTests::PieceOrderReplaceContents()
 	QVERIFY(Test.Load("0 FILE main.ldr\n" + lcPieceLine(9) + "0 STEP\n" + lcPieceLine(10)));
 
 	lcModel* Model = Test.GetModel();
-	const lcResult<lcModel*> Result = gApplication->mProject->SetModelLDraw("main.ldr", gPieceOrderModel);
+	const lcResult<lcModel*> Result = lcGetActiveProject()->SetModelLDraw("main.ldr", gPieceOrderModel);
 	QVERIFY(Result.has_value());
 	QCOMPARE(Result.value(), Model);
 	QCOMPARE(lcGetPieceOrder(Model), QString("1:1 2:2 3:2 4:3 5:3 6:4"));
@@ -473,8 +473,8 @@ void lcPieceOrderTests::PieceOrderHideStep()
 	QBuffer Buffer(&Text);
 	QVERIFY(Buffer.open(QIODevice::ReadOnly));
 
-	lcModel Copy("copy.ldr", gApplication->mProject, false);
-	QVERIFY(Copy.LoadLDraw(Buffer, gApplication->mProject));
+	lcModel Copy("copy.ldr", lcGetActiveProject(), false);
+	QVERIFY(Copy.LoadLDraw(Buffer, lcGetActiveProject()));
 	QCOMPARE(lcGetPieceOrder(&Copy), Order);
 
 	Model->UndoAction();
@@ -568,7 +568,7 @@ void lcPieceOrderTests::PieceListFind()
 		[&]() { Model->DeleteSelectedObjects(); },
 		[&]() { Model->UndoAction(); },
 		[&]() { Test.Select({ 3, 4 }); },
-		[&]() { Model->MoveSelectionToModel(gApplication->mProject->GetModels()[1].get()); },
+		[&]() { Model->MoveSelectionToModel(lcGetActiveProject()->GetModels()[1].get()); },
 		[&]() { Model->InlineSelectedModels(); },
 		[&]() { gApplication->mClipboard.Data = lcPieceLine(8) + lcPieceLine(9); QVERIFY(Model->Paste(false).has_value()); },
 		[&]() { Model->EraserToolClicked(Model->GetPieces().front().get()); },
@@ -577,7 +577,7 @@ void lcPieceOrderTests::PieceListFind()
 		[&]() { Model->UndoAction(); },
 		[&]() { Model->UndoAction(); },
 		[&]() { Model->RedoAction(); },
-		[&]() { QVERIFY(gApplication->mProject->SetModelLDraw("main.ldr", gPieceOrderModel).has_value()); }
+		[&]() { QVERIFY(lcGetActiveProject()->SetModelLDraw("main.ldr", gPieceOrderModel).has_value()); }
 	};
 
 	Check();

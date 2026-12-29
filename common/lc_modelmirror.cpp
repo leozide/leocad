@@ -426,7 +426,7 @@ const lcPartMirror& lcModelMirror::CreateMirroredModel(const lcModel* Source, co
 
 	Mirror.Symmetries = { Flip };
 
-	lcModel* const Model = Source->GetProject()->CreateModel(GetMirroredModelName(Source->GetFileName()));
+	lcModel* const Model = Source->GetProject()->AppendEmptyModel(GetMirroredModelName(Source->GetFileName()));
 
 	mResult.NewModels.append(Model->GetFileName());
 	Model->SetDescription(Source->GetProperties().mDescription);

@@ -37,7 +37,7 @@ void lcModelHistorySelect::SaveState(lcModelHistorySelectState& State, const lcM
 	State = lcModelHistorySelectState();
 
 	const std::vector<std::unique_ptr<lcPiece>>& Pieces = Model->GetPieces();
-	State.PieceSelection.resize(Pieces.size(), false);
+	State.PieceCount = Pieces.size();
 
 	for (size_t PieceIndex = 0; PieceIndex < Pieces.size(); PieceIndex++)
 	{
@@ -46,11 +46,11 @@ void lcModelHistorySelect::SaveState(lcModelHistorySelectState& State, const lcM
 		if (!Piece->IsSelected())
 			continue;
 
-		State.PieceSelection[PieceIndex] = true;
+		State.SelectedPieceIds.insert(static_cast<uint32_t>(Piece->GetId()));
 
 		if (Piece->IsFocused())
 		{
-			State.FocusIndex = PieceIndex;
+			State.FocusId = static_cast<uint32_t>(Piece->GetId());
 			State.FocusSection = Piece->GetFocusSection();
 			State.FocusObjectType = lcObjectType::Piece;
 		}
@@ -70,7 +70,7 @@ void lcModelHistorySelect::SaveState(lcModelHistorySelectState& State, const lcM
 
 		if (Camera->IsFocused())
 		{
-			State.FocusIndex = CameraIndex;
+			State.FocusId = static_cast<uint32_t>(Camera->GetId());
 			State.FocusSection = Camera->GetFocusSection();
 			State.FocusObjectType = lcObjectType::Camera;
 		}
@@ -90,7 +90,7 @@ void lcModelHistorySelect::SaveState(lcModelHistorySelectState& State, const lcM
 
 		if (Light->IsFocused())
 		{
-			State.FocusIndex = LightIndex;
+			State.FocusId = static_cast<uint32_t>(Light->GetId());
 			State.FocusSection = Light->GetFocusSection();
 			State.FocusObjectType = lcObjectType::Light;
 		}
@@ -103,16 +103,16 @@ void lcModelHistorySelect::LoadState(const lcModelHistorySelectState& State, lcM
 	const std::vector<std::unique_ptr<lcCamera>>& Cameras = Model->GetCameras();
 	const std::vector<std::unique_ptr<lcLight>>& Lights = Model->GetLights();
 
-	if (Pieces.size() != State.PieceSelection.size() || Cameras.size() != State.CameraSelection.size() || Lights.size() != State.LightSelection.size())
+	if (Pieces.size() != State.PieceCount || Cameras.size() != State.CameraSelection.size() || Lights.size() != State.LightSelection.size())
 		return;
 
 	for (size_t PieceIndex = 0; PieceIndex < Pieces.size(); PieceIndex++)
 	{
 		lcPiece* Piece = Pieces[PieceIndex].get();
 
-		Piece->SetSelected(State.PieceSelection[PieceIndex]);
+		Piece->SetSelected(State.SelectedPieceIds.count(static_cast<uint32_t>(Piece->GetId())) != 0);
 
-		if (State.FocusObjectType == lcObjectType::Piece && State.FocusIndex == PieceIndex)
+		if (State.FocusObjectType == lcObjectType::Piece && State.FocusId == static_cast<uint32_t>(Piece->GetId()))
 			Piece->SetFocused(State.FocusSection, true);
 		else
 			Piece->SetFocused(State.FocusSection, false);
@@ -124,7 +124,7 @@ void lcModelHistorySelect::LoadState(const lcModelHistorySelectState& State, lcM
 
 		Camera->SetSelected(State.CameraSelection[CameraIndex]);
 
-		if (State.FocusObjectType == lcObjectType::Camera && State.FocusIndex == CameraIndex)
+		if (State.FocusObjectType == lcObjectType::Camera && State.FocusId == static_cast<uint32_t>(Camera->GetId()))
 			Camera->SetFocused(State.FocusSection, true);
 		else
 			Camera->SetFocused(State.FocusSection, false);
@@ -136,7 +136,7 @@ void lcModelHistorySelect::LoadState(const lcModelHistorySelectState& State, lcM
 
 		Light->SetSelected(State.LightSelection[LightIndex]);
 
-		if (State.FocusObjectType == lcObjectType::Light && State.FocusIndex == LightIndex)
+		if (State.FocusObjectType == lcObjectType::Light && State.FocusId == static_cast<uint32_t>(Light->GetId()))
 			Light->SetFocused(State.FocusSection, true);
 		else
 			Light->SetFocused(State.FocusSection, false);
@@ -169,6 +169,8 @@ void lcModelHistoryEdit::LoadState(const lcModelHistoryEditState& State, lcModel
 void lcModelHistoryEdit::SaveStartState(const lcModel* Model)
 {
 	SaveState(mStartState, Model);
+	mSelection = std::make_unique<lcModelHistorySelect>();
+	mSelection->SaveStartState(Model);
 }
 
 void lcModelHistoryEdit::SaveEndState(const lcModel* Model)
@@ -187,14 +189,29 @@ void lcModelHistoryEdit::SaveEndState(const lcModel* Model)
 	}
 }
 
+void lcModelHistoryEdit::SaveEndSelection(const lcModel* Model)
+{
+	// A replacement can leave the same camera or light index selected.
+	mSelection->SaveEndState(Model);
+
+	if (!mSelection->StateChanged() && !mStartState.Cameras.GetOrder() && !mStartState.Lights.GetOrder())
+		mSelection.reset();
+}
+
 void lcModelHistoryEdit::LoadStartState(lcModel* Model) const
 {
 	LoadState(mStartState, Model);
+
+	if (mSelection)
+		mSelection->LoadStartState(Model);
 }
 
 void lcModelHistoryEdit::LoadEndState(lcModel* Model) const
 {
 	LoadState(mEndState, Model);
+
+	if (mSelection)
+		mSelection->LoadEndState(Model);
 }
 
 bool lcModelHistoryEdit::StateChanged() const
@@ -209,6 +226,21 @@ bool lcModelHistoryEdit::IsStartState(const lcModel* Model) const
 
 	return State.Groups == mStartState.Groups && State.Pieces == mStartState.Pieces && State.Cameras == mStartState.Cameras && State.Lights == mStartState.Lights &&
 		State.Instructions == mStartState.Instructions;
+}
+
+bool lcModelHistoryEdit::AffectsPartsInUse() const
+{
+	// Compaction leaves only changed pieces. GetPartsList skips hidden pieces
+	// and pieces with a hide step, and the category ignores colors and counts.
+	const auto SamePart = [](const lcPieceHistoryState& Before, const lcPieceHistoryState& After)
+	{
+		return Before.Id == After.Id && Before.PieceId == After.PieceId && Before.Hidden == After.Hidden && Before.StepHide == After.StepHide;
+	};
+
+	const std::vector<lcPieceHistoryState>& Before = GetStartPieces();
+	const std::vector<lcPieceHistoryState>& After = GetEndPieces();
+
+	return !std::equal(Before.begin(), Before.end(), After.begin(), After.end(), SamePart);
 }
 
 void lcModelHistoryEdit::RenamePieces(const std::vector<lcModelPieceRename>& Renames, const lcPieceData* ModelPieceData)
@@ -254,7 +286,7 @@ bool lcModelHistoryEdit::CanMergeWith(const lcModelHistory* Other) const
 {
 	const lcModelHistoryEdit* OtherModelHistoryEdit = dynamic_cast<const lcModelHistoryEdit*>(Other);
 
-	return OtherModelHistoryEdit && mMergeKey.Operation != lcModelHistoryEditMerge::None && mMergeKey == OtherModelHistoryEdit->mMergeKey;
+	return OtherModelHistoryEdit && !mSelection && !OtherModelHistoryEdit->mSelection && mMergeKey.Operation != lcModelHistoryEditMerge::None && mMergeKey == OtherModelHistoryEdit->mMergeKey;
 }
 
 void lcModelHistoryEdit::MergeWith(lcModelHistory* Other)

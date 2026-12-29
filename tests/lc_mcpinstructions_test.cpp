@@ -63,7 +63,7 @@ void lcMcpInstructionsTests::McpGetInstructions()
 	QCOMPARE(Part["pages"].toArray(), QJsonArray({ Pages[2], Pages[3] }));
 	QCOMPARE(Part["next_page"].toInt(), 5);
 
-	QVERIFY(!gApplication->mProject->IsModified());
+	QVERIFY(!lcGetActiveProject()->IsModified());
 }
 
 void lcMcpInstructionsTests::McpGetInstructionsWarnings()
@@ -122,7 +122,7 @@ void lcMcpInstructionsTests::McpEditInstructions()
 	// All ops of a call are one undo step.
 	MCP_VERIFY(Test.Call("undo"));
 	QCOMPARE(Test.GetLDraw(), Before);
-	QVERIFY(!gApplication->mProject->IsModified());
+	QVERIFY(!lcGetActiveProject()->IsModified());
 	MCP_VERIFY(Test.Call("redo"));
 	QCOMPARE(Test.GetLDraw(), Changed);
 
@@ -197,7 +197,7 @@ void lcMcpInstructionsTests::McpInstructionsIgnoredLines()
 
 	// The project doesn't have the model of a call that failed.
 	QVERIFY(!PutModel(Piece + Unknown + "1 16 0 0 0 1 0 0 0 1 0 0 0 1 wall.ldr\n").Ok);
-	QVERIFY(gApplication->mProject->GetLoadWarningDetails().empty());
+	QVERIFY(lcGetActiveProject()->GetLoadWarningDetails().empty());
 
 	// The files that are imported.
 	QTemporaryDir Folder;
@@ -408,7 +408,7 @@ void lcMcpInstructionsTests::McpEditInstructionsErrors()
 	QVERIFY(Test.Load(gMcpInstructionsModel));
 
 	MCP_ERROR(lcMcpEditInstructions(Test, Ops), Error);
-	QVERIFY(!gApplication->mProject->IsModified());
+	QVERIFY(!lcGetActiveProject()->IsModified());
 }
 
 void lcMcpInstructionsTests::McpInstructionsErrors()
@@ -499,5 +499,5 @@ void lcMcpInstructionsTests::McpExportInstructions()
 	QVERIFY(!QFile::exists(Test.FilePath("house-001.png")));
 
 	QCOMPARE(Test.GetLDraw(), Before);
-	QVERIFY(!gApplication->mProject->IsModified());
+	QVERIFY(!lcGetActiveProject()->IsModified());
 }

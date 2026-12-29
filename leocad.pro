@@ -25,6 +25,27 @@ qtHaveModule(gamepad) {
 INCLUDEPATH += qt common
 CONFIG += precompile_header incremental force_debug_info
 
+contains(CONFIG, python) {
+	include(common/python/python.pri)
+	SOURCES += \
+		common/python/lc_pythonapplication.cpp \
+		common/python/lc_pythoncamera.cpp \
+		common/python/lc_pythondockwidget.cpp \
+		common/python/lc_pythonfile.cpp \
+		common/python/lc_pythonlight.cpp \
+		common/python/lc_pythonmodel.cpp \
+		common/python/lc_pythonpiece.cpp \
+		common/python/lc_pythonruntime.cpp
+	HEADERS += \
+		common/python/lc_pythonbindings.h \
+		common/python/lc_pythoncollection.h \
+		common/python/lc_pythondockwidget.h \
+		common/python/lc_pythonobjecthandle.h \
+		common/python/lc_pythonprivate.h \
+		common/python/lc_pythonruntime.h \
+		common/python/lc_pythontransform.h
+}
+
 equals(QT_MAJOR_VERSION, 5):lessThan(QT_MINOR_VERSION, 12) {
 	CONFIG += c++1z
 	win32-msvc*: QMAKE_CXXFLAGS += /std:c++17
@@ -375,6 +396,7 @@ HEADERS += \
 	common/lc_glextensions.h \
 	common/lc_global.h \
 	common/lc_groupdialog.h \
+	common/lc_handletarget.h \
 	common/lc_htmldialog.h \
 	common/lc_http.h \
 	common/lc_imagedialog.h \
@@ -494,4 +516,34 @@ RESOURCES += leocad.qrc resources/stylesheet/stylesheet.qrc
 
 !win32 {
 	TRANSLATIONS = resources/leocad_cs.ts resources/leocad_de.ts resources/leocad_en.ts resources/leocad_es.ts resources/leocad_fr.ts resources/leocad_pt.ts resources/leocad_ru.ts resources/leocad_uk.ts resources/leocad_zh_CN.ts resources/leocad_zh_TW.ts
+}
+
+contains(CONFIG, python_close_test)|contains(CONFIG, python_bindings_test) {
+	!contains(CONFIG, python): error("Python integration tests require CONFIG+=python.")
+	CONFIG -= app_bundle
+	SOURCES -= qt/qtmain.cpp
+	contains(CONFIG, python_bindings_test) {
+		TARGET = leocad_python_bindings_test
+		SOURCES += tests/python_bindings_test.cpp
+		python_api.files = tools/python/export_api.py
+		python_api.base = tools/python
+		python_tests.files = tests/python_bindings.py tests/python_scene.mpd
+		python_tests.base = tests
+		python_examples.files = docs/python/compare_models.py docs/python/create_scene.py docs/python/inventory.py docs/python/list_models.py docs/python/recolor.py docs/python/select_lights.py
+		python_examples.base = docs/python
+		RESOURCES += python_api python_tests python_examples
+	} else {
+		TARGET = leocad_python_close_test
+		SOURCES += tests/python_close_test.cpp
+	}
+}
+
+macx:!contains(CONFIG, python_close_test):!contains(CONFIG, python_bindings_test) {
+	CI = $$(CI)
+	APPVEYOR = $$(APPVEYOR)
+
+	isEmpty(CI):isEmpty(APPVEYOR) {
+		PRE_TARGETDEPS += $$_PRO_FILE_PWD_/tools/sign_macos_dev.sh
+		QMAKE_POST_LINK = /bin/sh $$_PRO_FILE_PWD_/tools/sign_macos_dev.sh $$shell_quote($$DESTDIR/LeoCAD.app)
+	}
 }

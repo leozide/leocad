@@ -10,6 +10,7 @@
 #include "lc_library.h"
 #include "lc_mainwindow.h"
 #include "lc_model.h"
+#include "lc_modelhistory.h"
 #include "lc_piecedata.h"
 #include "lc_profile.h"
 #include "lc_timelinewidget.h"
@@ -612,7 +613,7 @@ void lcMcpCommandsTests::McpNoProject()
 {
 	lcMcpTestProject Test;
 	QVERIFY(Test.LibraryLoaded);
-	gApplication->mProject = nullptr;
+	gApplication->SetProject(nullptr);
 
 	for (const char* Name : { "get_project", "list_models", "get_model", "get_ldraw", "get_parts_list" })
 	{
@@ -780,7 +781,7 @@ void lcMcpCommandsTests::McpEditPieces()
 
 	MCP_VERIFY(Test.Edit({ QJsonObject{ { "op", "remove" }, { "pieces", QJsonArray{ OldIds[0], NewIds[0] } } } }));
 	QCOMPARE(Test.GetIds(), (QJsonArray{ OldIds[1], NewIds[1] }));
-	QVERIFY(gApplication->mProject->IsModified());
+	QVERIFY(lcGetActiveProject()->IsModified());
 	QVERIFY(Test.Window->isWindowModified());
 
 	// The timeline shows the remaining pieces.
@@ -922,7 +923,7 @@ struct lcMcpModelState
 		Undo = Model->GetUndoDescription();
 		Redo = Model->GetRedoDescription();
 		Revision = Model->GetCurrentHistoryHeadRevision();
-		Modified = gApplication->mProject->IsModified();
+		Modified = lcGetActiveProject()->IsModified();
 		GroupCount = Model->GetGroups().size();
 		Focus = Model->GetFocusObject();
 
@@ -980,7 +981,7 @@ void lcMcpCommandsTests::McpEditFailure()
 	QVERIFY(!Result.Ok);
 	QVERIFY2(Result.Text.startsWith("ops[3] (rotate): piece " + QString::number(Ids[1].toInt()) + " was removed"), qPrintable(Result.Text));
 	QVERIFY(lcMcpModelState(Test) == Before);
-	QVERIFY(!Test.GetModel()->IsEditing());
+	QVERIFY(!Test.GetModel()->IsEditActive());
 
 	MCP_VERIFY(Test.Call("redo"));
 	QCOMPARE(Test.GetIds().size(), 4);
@@ -1042,7 +1043,7 @@ void lcMcpCommandsTests::McpEditUndo()
 	MCP_ERROR(Test.Call("redo"), "nothing to redo");
 	MCP_VERIFY(Test.Call("undo"));
 	MCP_VERIFY(Test.Call("undo"));
-	QVERIFY(!gApplication->mProject->IsModified());
+	QVERIFY(!lcGetActiveProject()->IsModified());
 	MCP_ERROR(Test.Call("undo"), "nothing to undo");
 }
 
@@ -1126,7 +1127,7 @@ void lcMcpCommandsTests::McpEditInactiveModel()
 	QVERIFY(Test.Load(gMcpTestModel));
 
 	lcModel* Main = Test.GetModel();
-	lcModel* Sub = gApplication->mProject->GetModel("sub.ldr");
+	lcModel* Sub = lcGetActiveProject()->GetModel("sub.ldr");
 	const QJsonObject SubArgument{ { "model", "sub.ldr" } };
 	QCoreApplication::processEvents();
 	const lcStep SubStep = Sub->GetCurrentStep();
@@ -1289,7 +1290,7 @@ void lcMcpCommandsTests::McpPutModel()
 		return Test.Call("put_model", { { "name", Name }, { "ldraw", LDraw }, { "replace", Replace } });
 	};
 
-	const Project* CurrentProject = gApplication->mProject;
+	const Project* CurrentProject = lcGetActiveProject();
 	lcMcpToolResult Result = Put("wall.ldr", "0 Wall\n0 Author: Someone\n1 0x2FF8000 0 -24 0 1 0 0 0 1 0 0 0 1 3001.dat\r\n\n0 STEP\n1 4 40.5 -24 0 0 0 1 0 1 0 -1 0 0 3024.dat\n1 1 0 0 0 1 0 0 0 1 0 0 0 1 missing.dat\n1 1 0 0 0 1 0 0 0 1 0 0 0 1 later.ldr", false);
 	QVERIFY2(Result.Ok, qPrintable(Result.Text));
 
@@ -1375,7 +1376,7 @@ void lcMcpCommandsTests::McpPutModel()
 	MCP_VERIFY(Test.Call("new_project"));
 	MCP_VERIFY(Test.Call("open_project", { { "path", Test.FilePath("saved.mpd") } }));
 	QCOMPARE(Test.GetLDraw(), Saved);
-	QCOMPARE(gApplication->mProject->GetModels().size(), size_t(5));
+	QCOMPARE(lcGetActiveProject()->GetModels().size(), size_t(5));
 }
 
 void lcMcpCommandsTests::McpPutModelErrors_data()
@@ -1437,8 +1438,8 @@ void lcMcpCommandsTests::McpPutModelErrors()
 	}
 
 	MCP_ERROR(Test.Call("put_model", { { "name", Name }, { "ldraw", LDraw } }), Error);
-	QCOMPARE(gApplication->mProject->GetModels().size(), size_t(2));
-	QVERIFY(!gApplication->mProject->IsModified());
+	QCOMPARE(lcGetActiveProject()->GetModels().size(), size_t(2));
+	QVERIFY(!lcGetActiveProject()->IsModified());
 }
 
 void lcMcpCommandsTests::McpPutModelMatrices()
@@ -1538,8 +1539,8 @@ void lcMcpCommandsTests::McpProjectFiles()
 	QCOMPARE(Test.GetLDraw(), Changed);
 
 	MCP_VERIFY(Test.Call("save_project", { { "path", CopyPath } }));
-	QCOMPARE(gApplication->mProject->GetFileName(), CopyPath);
-	QVERIFY(!gApplication->mProject->IsModified());
+	QCOMPARE(lcGetActiveProject()->GetFileName(), CopyPath);
+	QVERIFY(!lcGetActiveProject()->IsModified());
 	QVERIFY(!Test.Window->isWindowModified());
 
 	const lcMcpToolResult NewProject = Test.Call("new_project");
@@ -1610,7 +1611,7 @@ void lcMcpCommandsTests::McpProjectPaths()
 
 	MCP_ERROR(Test.Call("save_project", { { "path", Existing.fileName() } }), "already exists");
 	QCOMPARE(QFileInfo(Existing.fileName()).size(), qint64(11));
-	QCOMPARE(gApplication->mProject->GetFileName(), Test.FilePath("model.mpd"));
+	QCOMPARE(lcGetActiveProject()->GetFileName(), Test.FilePath("model.mpd"));
 
 	MCP_VERIFY(Test.Call("save_project", { { "path", Existing.fileName() }, { "overwrite", true } }));
 	QVERIFY(QFileInfo(Existing.fileName()).size() > 11);
@@ -1677,7 +1678,7 @@ void lcMcpCommandsTests::McpLinks()
 	const QString FolderPath = Test.FilePath("folder-link/a.ldr");
 	MCP_VERIFY(Test.Call("save_project", { { "path", FolderPath } }));
 	MCP_VERIFY(Test.Call("open_project", { { "path", FolderPath } }));
-	QCOMPARE(gApplication->mProject->GetFileName(), FolderPath);
+	QCOMPARE(lcGetActiveProject()->GetFileName(), FolderPath);
 	QVERIFY(QFileInfo(Test.FilePath("folder/a.ldr")).exists());
 }
 
@@ -1689,18 +1690,18 @@ void lcMcpCommandsTests::McpModels()
 	MCP_VERIFY(Test.Call("set_active_model", { { "model", "SUB.ldr" } }));
 	QCOMPARE(Test.GetModel()->GetFileName(), QString("sub.ldr"));
 	QCOMPARE(Test.Window->GetActiveModel(), Test.GetModel());
-	QVERIFY(!gApplication->mProject->IsModified());
+	QVERIFY(!lcGetActiveProject()->IsModified());
 	MCP_ERROR(Test.Call("set_active_model", { { "model", "other.ldr" } }), "no model named 'other.ldr'");
 
 	MCP_VERIFY(Test.Call("add_model", { { "name", "roof.ldr" } }));
 	QCOMPARE(Test.GetModel()->GetFileName(), QString("roof.ldr"));
 	QCOMPARE(Test.Window->GetActiveModel(), Test.GetModel());
-	QVERIFY(gApplication->mProject->IsModified());
-	QCOMPARE(gApplication->mProject->GetModels().size(), size_t(3));
+	QVERIFY(lcGetActiveProject()->IsModified());
+	QCOMPARE(lcGetActiveProject()->GetModels().size(), size_t(3));
 
 	MCP_ERROR(Test.Call("add_model", { { "name", "Roof.LDR" } }), "already exists");
 	MCP_ERROR(Test.Call("add_model", { { "name", "roof" } }), "Invalid model name");
-	QCOMPARE(gApplication->mProject->GetModels().size(), size_t(3));
+	QCOMPARE(lcGetActiveProject()->GetModels().size(), size_t(3));
 
 	MCP_VERIFY(Test.Edit({ lcMcpAddOp({ 0, 0, 0 }) }));
 	MCP_VERIFY(Test.Call("set_active_model", { { "model", "main.ldr" } }));
@@ -1827,8 +1828,8 @@ void lcMcpCommandsTests::McpManySteps()
 	// The text of a model can be sent back.
 	const QString Text = Test.GetLDraw();
 	MCP_VERIFY(Test.Call("put_model", { { "name", "copy.ldr" }, { "ldraw", Text } }));
-	QCOMPARE(gApplication->mProject->GetModel("copy.ldr")->GetLastStep(), lcStep(StepCount));
-	QCOMPARE(gApplication->mProject->GetModel("copy.ldr")->GetPieces().back()->GetStepShow(), lcStep(StepCount));
+	QCOMPARE(lcGetActiveProject()->GetModel("copy.ldr")->GetLastStep(), lcStep(StepCount));
+	QCOMPARE(lcGetActiveProject()->GetModel("copy.ldr")->GetPieces().back()->GetStepShow(), lcStep(StepCount));
 }
 
 void lcMcpCommandsTests::McpTimelineLimit()
@@ -1938,25 +1939,25 @@ void lcMcpCommandsTests::McpBusy()
 
 	// A property that is being edited has an open history sequence.
 	Model->BeginPropertyEdit(lcObjectPropertyId::PieceColor, 0);
-	QVERIFY(Model->IsEditing());
-	Model->SetObjectsProperty({ Model->GetPieces()[0].get() }, lcObjectPropertyId::PieceColor, 9);
+	QVERIFY(Model->IsEditActive());
+	QVERIFY(Model->SetObjectsProperty({ Model->GetPieces()[0].get() }, lcObjectPropertyId::PieceColor, 9, lcModelHistoryEditMerge::PropertiesEdit));
 	MCP_ERROR(Test.Edit(Ops), "busy");
 	MCP_VERIFY(Test.Call("get_model"));
 	Model->EndPropertyEdit(lcObjectPropertyId::PieceColor, false);
-	QVERIFY(!Model->IsEditing());
+	QVERIFY(!Model->IsEditActive());
 
 	// So has a piece that is being dragged with the mouse.
 	lcView* View = Test.Window->GetActiveView();
 	QVERIFY(View);
 	Model->SetSelectionAndFocusAction({ Model->GetPieces()[0].get() }, nullptr, LC_PIECE_SECTION_POSITION, lcSelectionMode::Single);
-	Model->BeginMouseTool(lcTool::Move, View);
-	QVERIFY(Model->IsEditing());
+	QVERIFY(Model->BeginMouseTool(lcTool::Move, View));
+	QVERIFY(Model->IsEditActive());
 
 	for (const char* Name : { "undo", "new_project", "insert_step" })
 		MCP_ERROR(Test.Call(Name), "busy");
 
 	Model->EndMouseTool(lcTool::Move, View, false);
-	QVERIFY(!Model->IsEditing());
+	QVERIFY(!Model->IsEditActive());
 
 	View->BeginDrag(lcDragState::Piece);
 	QVERIFY(lcView::IsAnyViewTracking());
@@ -2081,7 +2082,7 @@ void lcMcpCommandsTests::McpExport()
 
 	QCOMPARE(Test.GetLDraw(), Before);
 	QCOMPARE(Test.GetModel()->GetCurrentStep(), lcStep(3));
-	QVERIFY(!gApplication->mProject->IsModified());
+	QVERIFY(!lcGetActiveProject()->IsModified());
 }
 
 void lcMcpCommandsTests::McpSnapshotErrors()
@@ -2225,7 +2226,7 @@ void lcMcpCommandsTests::McpSnapshot()
 
 	lcModel* Model = Test.GetModel();
 	Model->SetCurrentStep(1, true);
-	const lcStep SubStep = gApplication->mProject->GetModel("sub.ldr")->GetCurrentStep();
+	const lcStep SubStep = lcGetActiveProject()->GetModel("sub.ldr")->GetCurrentStep();
 	const lcVector3 Position = Test.Window->GetActiveView()->GetCamera()->mPosition;
 	const lcVector3 Target = Test.Window->GetActiveView()->GetCamera()->mTargetPosition;
 	const lcMcpModelState Before(Test);
@@ -2285,7 +2286,7 @@ void lcMcpCommandsTests::McpSnapshot()
 	MCP_VERIFY(Test.Call("set_active_model", { { "model", "main.ldr" } }));
 
 	QCOMPARE(Model->GetCurrentStep(), lcStep(1));
-	QCOMPARE(gApplication->mProject->GetModel("sub.ldr")->GetCurrentStep(), SubStep);
+	QCOMPARE(lcGetActiveProject()->GetModel("sub.ldr")->GetCurrentStep(), SubStep);
 	QVERIFY(!(Position != Test.Window->GetActiveView()->GetCamera()->mPosition));
 	QVERIFY(!(Target != Test.Window->GetActiveView()->GetCamera()->mTargetPosition));
 }
@@ -2604,8 +2605,8 @@ void lcMcpCommandsTests::McpRecovery()
 
 	// The project that is opened wasn't saved anywhere.
 	QVERIFY(!Offer(QMessageBox::Open).isEmpty());
-	QVERIFY(gApplication->mProject->IsModified());
-	QCOMPARE(gApplication->mProject->GetFileName(), QString());
+	QVERIFY(lcGetActiveProject()->IsModified());
+	QCOMPARE(lcGetActiveProject()->GetFileName(), QString());
 	QCOMPARE(Test.GetPieces().size(), 1);
 	QCOMPARE(lcApplication::GetMcpRecoveryFiles(), QStringList{ Older });
 	QCOMPARE(Directory.entryList({ "mcp-recovery-20260102-*" }).size(), 1);

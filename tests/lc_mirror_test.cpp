@@ -789,7 +789,7 @@ void lcMirrorTests::MirrorSubmodels()
 		"0 FILE pair.ldr\n1 1 -50 0 0 1 0 0 0 1 0 0 0 1 200.dat\n1 1 50 0 0 1 0 0 0 1 0 0 0 1 201.dat\n"));
 
 	const lcVector3 Normal(1.0f, 0.0f, 0.0f), Point(0.0f, 0.0f, 0.0f);
-	const std::vector<std::unique_ptr<lcModel>>& Models = gApplication->mProject->GetModels();
+	const std::vector<std::unique_ptr<lcModel>>& Models = lcGetActiveProject()->GetModels();
 	const QString Before = Test.GetLDraw();
 	std::vector<std::pair<lcVector3, quint32>> OldVertices, NewVertices;
 
@@ -851,7 +851,7 @@ void lcMirrorTests::MirrorNestedSubmodels()
 	QVERIFY(Test.LoadParts(LDraw));
 
 	const lcVector3 Normal(1.0f, 0.0f, 0.0f), Point(0.0f, 0.0f, 0.0f);
-	const std::vector<std::unique_ptr<lcModel>>& Models = gApplication->mProject->GetModels();
+	const std::vector<std::unique_ptr<lcModel>>& Models = lcGetActiveProject()->GetModels();
 
 	Test.Mirror(Test.GetPiecePointers(), Normal, Point, true);
 	QCOMPARE(Test.Result.NewModels.size(), Levels);
@@ -1054,7 +1054,7 @@ void lcMirrorTests::McpMirrorDecoratedParts()
 	QCOMPARE(Mirrored["not_mirrored"].toArray(), QJsonArray{ (QJsonObject{ { "id", NewIds[1] }, { "part", "wing.dat" } }) });
 
 	// Still the right way up, at the mirrored places.
-	for (const std::unique_ptr<lcPiece>& Piece : gApplication->mProject->GetMainModel()->GetPieces())
+	for (const std::unique_ptr<lcPiece>& Piece : lcGetActiveProject()->GetMainModel()->GetPieces())
 		QCOMPARE(Piece->mModelWorld[2].z, 1.0f);
 }
 

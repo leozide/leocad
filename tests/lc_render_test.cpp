@@ -8,6 +8,7 @@
 #include "lc_scene.h"
 #include "lc_view.h"
 #include "lc_viewwidget.h"
+#include "lc_modelhistory.h"
 #include "camera.h"
 #include "lc_problemchecker.h"
 #include "piece.h"
@@ -182,7 +183,7 @@ void lcRenderTests::CheckSceneChanges(bool LargeModel)
 
 	const std::vector<std::pair<const char*, std::function<void(lcRenderTestWindow&, lcModel*)>>> Changes =
 	{
-		{ "color", [](lcRenderTestWindow&, lcModel* Model) { Model->SetObjectsProperty({ Model->GetPieces()[1].get() }, lcObjectPropertyId::PieceColor, lcGetColorIndex(10)); } },
+		{ "color", [](lcRenderTestWindow&, lcModel* Model) { QVERIFY(Model->SetObjectsProperty({ Model->GetPieces()[1].get() }, lcObjectPropertyId::PieceColor, lcGetColorIndex(10), lcModelHistoryEditMerge::PropertiesEdit)); } },
 		{ "hidden", [](lcRenderTestWindow&, lcModel* Model) { Model->GetPieces()[0]->SetHidden(true); } },
 		{ "position", [](lcRenderTestWindow&, lcModel* Model)
 		{
@@ -225,7 +226,7 @@ void lcRenderTests::CheckSceneChanges(bool LargeModel)
 			QVERIFY(OpenModel(Test, LDraw));
 
 			const QImage Before = Test.GetViewImage();
-			lcModel* Model = gApplication->mProject->GetModel(ModelName);
+			lcModel* Model = lcGetActiveProject()->GetModel(ModelName);
 			QVERIFY(Model);
 
 			Change(Test, Model);
@@ -238,7 +239,7 @@ void lcRenderTests::CheckSceneChanges(bool LargeModel)
 				QVERIFY(lcModelProxy::GetBuffersSize() > 0);
 
 			QFile File(Test.Test.Directory.filePath("changed.mpd"));
-			QVERIFY(gApplication->mProject->Save(File.fileName()));
+			QVERIFY(lcGetActiveProject()->Save(File.fileName()));
 			QVERIFY(File.open(QIODevice::ReadOnly));
 			const QByteArray Contents = File.readAll();
 
@@ -355,7 +356,7 @@ void lcRenderTests::RenderLargeModelHiddenPieces()
 			QVERIFY(lcCountDifferentPixels(Test.GetViewImage(), Image) <= 20);
 		}
 
-		QCOMPARE(gApplication->mProject->GetModel("block.ldr")->GetProxy().GetVisiblePieces().size(), 64 - HiddenCount);
+		QCOMPARE(lcGetActiveProject()->GetModel("block.ldr")->GetProxy().GetVisiblePieces().size(), 64 - HiddenCount);
 	}
 }
 
@@ -617,7 +618,7 @@ void lcRenderTests::LargeModelAssetState()
 	lcMcpTestWindow Test;
 	QVERIFY(Test.Load(lcGetBlockModel(2, "")));
 
-	lcModel* Model = gApplication->mProject->GetModel("main.ldr");
+	lcModel* Model = lcGetActiveProject()->GetModel("main.ldr");
 	QVERIFY(Model->EnsureAssetsReady());
 
 	lcPieceData* PieceData = Model->GetPieces()[0]->mPieceData.Get();
@@ -699,8 +700,8 @@ void lcRenderTests::LargeModelBounds()
 		Model->EditPieces({ Edit }, "Move", nullptr);
 	};
 
-	lcModel* Roof = gApplication->mProject->GetModel("roof.ldr");
-	lcModel* House = gApplication->mProject->GetModel("house.ldr");
+	lcModel* Roof = lcGetActiveProject()->GetModel("roof.ldr");
+	lcModel* House = lcGetActiveProject()->GetModel("house.ldr");
 
 	const std::vector<std::pair<const char*, std::function<void()>>> Changes =
 	{

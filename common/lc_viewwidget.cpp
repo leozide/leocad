@@ -327,14 +327,13 @@ bool lcViewWidget::event(QEvent* Event)
 
 		case Qt::RotateNativeGesture:
 			EndPanGesture();
-			if (!mRollGestureActive)
+			if (!mView->IsRollGestureActive())
 			{
 				if (mView->IsTracking() || !mView->GetActiveModel())
 					return QOpenGLWidget::event(Event);
 
 				mView->StartRollGesture();
 				mRollGestureAngle = 0.0f;
-				mRollGestureActive = true;
 			}
 
 			mRollGestureAngle += GestureEvent->value();
@@ -354,20 +353,14 @@ bool lcViewWidget::event(QEvent* Event)
 
 void lcViewWidget::EndRollGesture()
 {
-	if (!mRollGestureActive)
-		return;
-
-	mView->EndRollGesture(true);
-	mRollGestureActive = false;
+	if (mView)
+		mView->EndRollGesture(true);
 }
 
 void lcViewWidget::EndPanGesture()
 {
-	if (!mPanGestureActive)
-		return;
-
-	mView->EndPanGesture(true);
-	mPanGestureActive = false;
+	if (mView)
+		mView->EndPanGesture(true);
 }
 
 void lcViewWidget::focusInEvent(QFocusEvent* FocusEvent)
@@ -523,10 +516,7 @@ void lcViewWidget::wheelEvent(QWheelEvent* WheelEvent)
 			EndPanGesture();
 			EndRollGesture();
 			if (!mView->IsTracking() && mView->GetActiveModel())
-			{
 				mView->StartPanGesture();
-				mPanGestureActive = true;
-			}
 			WheelEvent->accept();
 			return;
 
@@ -534,13 +524,12 @@ void lcViewWidget::wheelEvent(QWheelEvent* WheelEvent)
 #if (QT_VERSION >= QT_VERSION_CHECK(5, 12, 0))
 		case Qt::ScrollMomentum:
 #endif
-			if (mPanGestureActive)
 			{
 				const QPoint Delta = WheelEvent->pixelDelta() * GetDeviceScale();
 				mView->UpdatePanGesture(Delta.x(), -Delta.y());
+				WheelEvent->accept();
+				return;
 			}
-			WheelEvent->accept();
-			return;
 
 		case Qt::ScrollEnd:
 			EndPanGesture();

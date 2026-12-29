@@ -140,6 +140,12 @@ void lcCommandLineOptions::ParseArguments(QStringList& Arguments)
 		if (Option.isEmpty())
 			continue;
 
+		if (Option == QLatin1String("--") && !mScriptName.isEmpty())
+		{
+			mScriptArguments = Arguments;
+			break;
+		}
+
 		if (Option[0] != '-')
 			mProjectName = Option;
 		else
@@ -160,6 +166,33 @@ void lcCommandLineOptions::ParseOption(const QString& Option, QStringList& Argum
 		if (ParseString(Option, Arguments, LibPath, true))
 			mLibraryPaths += QPair<QString, bool>(LibPath, false);
 	}
+#ifdef LC_ENABLE_PYTHON
+	else if (Option == QLatin1String("-script") || Option == QLatin1String("--script"))
+	{
+		QString ScriptName;
+
+		if (!ParseString(Option, Arguments, ScriptName, true))
+			return;
+
+		if (!mScriptName.isEmpty() || ScriptName.isEmpty())
+		{
+			mStdErr += tr("Specify one Python script file.\n");
+			mParseOK = false;
+			return;
+		}
+
+		const QFileInfo Script(ScriptName);
+
+		if (!Script.isFile() || !Script.isReadable())
+		{
+			mStdErr += tr("Cannot read Python script '%1'.\n").arg(ScriptName);
+			mParseOK = false;
+			return;
+		}
+
+		mScriptName = Script.absoluteFilePath();
+	}
+#endif
 	else if (Option == QLatin1String("-v") || Option == QLatin1String("--version"))
 	{
 		AppendVersion();
@@ -650,6 +683,9 @@ void lcCommandLineOptions::AppendHelp()
 	mStdOut += tr("  [options] can be:\n");
 	mStdOut += tr("  Colors use RRGGBB or RRGGBBAA (alpha last), with an optional # prefix, or transparent.\n");
 	mStdOut += tr("  -l, --libpath <path>: Set the Pieces Library location to path.\n");
+#ifdef LC_ENABLE_PYTHON
+	mStdOut += tr("  -script, --script <file.py> [-- args...]: Run a trusted Python script in the Python Console after opening the project.\n");
+#endif
 	mStdOut += tr("  -i, --image [outfile.ext]: Save a picture in the format specified by ext and exit.\n");
 	mStdOut += tr("    Omitted image filename: use the input name and saved image extension. Explicit extensionless filename: PNG.\n");
 	mStdOut += tr("  --background <transparent|RRGGBB|RRGGBBAA>: Set the image background; alpha is last.\n");
@@ -750,6 +786,14 @@ void lcCommandLineOptions::ValidateOptions()
 		}
 	}
 
+#ifdef LC_ENABLE_PYTHON
+	if (!mScriptName.isEmpty() && HasExportRequest())
+	{
+		mStdErr += tr("Cannot combine a Python script with export options.\n");
+		mParseOK = false;
+	}
+#endif
+
 	if (HasExportRequest() && mProjectName.isEmpty())
 	{
 		mStdErr += tr("No file name specified.\n");
@@ -821,6 +865,15 @@ void lcCommandLineOptions::ValidateMcpOptions()
 		mStdErr += tr("%1 cannot be combined with image or export options.\n").arg(QLatin1String(mMcp ? "--mcp" : "--mcp-stdio"));
 		mParseOK = false;
 	}
+
+#ifdef LC_ENABLE_PYTHON
+	// The client can't answer the dialogs of a script.
+	if (mMcpStdio && !mScriptName.isEmpty())
+	{
+		mStdErr += tr("--mcp-stdio cannot be combined with a Python script.\n");
+		mParseOK = false;
+	}
+#endif
 
 	// The client of --mcp-stdio expects nothing but messages.
 	if (mExit && mMcpStdio)

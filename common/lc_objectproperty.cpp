@@ -3,7 +3,7 @@
 #include "lc_math.h"
 
 #define LC_OBJECT_PROPERTY(T) \
-	template const T& lcObjectProperty<T>::GetValue(lcStep Step) const; \
+	template const T& lcObjectProperty<T>::GetValue(std::optional<lcStep> Step) const; \
 	template void lcObjectProperty<T>::Update(lcStep Step); \
 	template bool lcObjectProperty<T>::ChangeKey(const T& Value, lcStep Step, bool AddKey); \
 	template void lcObjectProperty<T>::InsertTime(lcStep Start, lcStep Time); \
@@ -76,19 +76,19 @@ void lcObjectPropertyLoadValue(QTextStream& Stream, lcVector2i& Value)
 }
 
 template<typename T>
-const T& lcObjectProperty<T>::GetValue(lcStep Step) const
+const T& lcObjectProperty<T>::GetValue(std::optional<lcStep> Step) const
 {
-	if (mKeys.empty())
+	if (!Step || mKeys.empty())
 		return mValue;
 
-	if (Step >= mKeys.back().Step)
+	if (*Step >= mKeys.back().Step)
 		return mKeys.back().Value;
 
 	const lcObjectPropertyKey<T>* PreviousKey = &mKeys[0];
 
 	for (const lcObjectPropertyKey<T>& Key : mKeys)
 	{
-		if (Key.Step > Step)
+		if (Key.Step > *Step)
 			break;
 
 		PreviousKey = &Key;
@@ -311,11 +311,7 @@ bool lcObjectProperty<T>::Load(QTextStream& Stream, const QString& Token, const 
 		const int Step = StepString.toInt();
 		T Value;
 
-		constexpr int Count = sizeof(T) / sizeof(float);
-
-		for (int ValueIdx = 0; ValueIdx < Count; ValueIdx++)
-			Stream >> ((float*)&Value)[ValueIdx];
-
+		lcObjectPropertyLoadValue(Stream, Value);
 		ChangeKey(Value, Step, true);
 
 		return true;

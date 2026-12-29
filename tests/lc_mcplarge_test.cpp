@@ -3,6 +3,7 @@
 #include "lc_mcptestproject.h"
 #include "lc_colors.h"
 #include "lc_mainwindow.h"
+#include "lc_modelhistory.h"
 #include "lc_piecedata.h"
 #include "lc_view.h"
 #include "piece.h"
@@ -154,7 +155,7 @@ void lcMcpLargeTests::McpImportModels()
 		"0 FILE drawn.dat\r\n" + QByteArray(gMcpInlinePart);
 	QVERIFY(lcMcpWriteFile(Test.FilePath("house.mpd"), File));
 
-	Project* CurrentProject = gApplication->mProject;
+	Project* CurrentProject = lcGetActiveProject();
 	const lcMcpToolResult Result = Test.Call("import_models", { { "path", Test.FilePath("house.mpd") } });
 	QVERIFY2(Result.Ok, qPrintable(Result.Text));
 
@@ -169,7 +170,7 @@ void lcMcpLargeTests::McpImportModels()
 	QVERIFY(Result.Text.contains("picture.png"));
 	QVERIFY(Result.Text.contains("only the first model with each of these names was imported: WALL 1.LDR"));
 
-	QCOMPARE(gApplication->mProject, CurrentProject);
+	QCOMPARE(lcGetActiveProject(), CurrentProject);
 	QCOMPARE(CurrentProject->GetModels().size(), size_t(4));
 	QCOMPARE(CurrentProject->GetActiveModel(), CurrentProject->GetMainModel());
 	QVERIFY(CurrentProject->IsModified());
@@ -189,7 +190,7 @@ void lcMcpLargeTests::McpImportModels()
 	const QString Saved = Test.GetLDraw();
 	MCP_VERIFY(Test.Call("open_project", { { "path", Test.FilePath("saved.mpd") } }));
 	QCOMPARE(Test.GetLDraw(), Saved);
-	QCOMPARE(gApplication->mProject->GetModels().size(), size_t(5));
+	QCOMPARE(lcGetActiveProject()->GetModels().size(), size_t(5));
 }
 
 void lcMcpLargeTests::McpImportReplace()
@@ -202,17 +203,17 @@ void lcMcpLargeTests::McpImportReplace()
 	const QString Before = Test.GetLDraw();
 	MCP_ERROR(Test.Call("import_models", { { "path", Test.FilePath("new.mpd") } }), "These models already exist: a.ldr.");
 	QCOMPARE(Test.GetLDraw(), Before);
-	QCOMPARE(gApplication->mProject->GetModels().size(), size_t(3));
-	QVERIFY(!gApplication->mProject->IsModified());
+	QCOMPARE(lcGetActiveProject()->GetModels().size(), size_t(3));
+	QVERIFY(!lcGetActiveProject()->IsModified());
 
-	const lcModel* Model = gApplication->mProject->GetModel("a.ldr");
+	const lcModel* Model = lcGetActiveProject()->GetModel("a.ldr");
 	const lcMcpToolResult Result = Test.Call("import_models", { { "path", Test.FilePath("new.mpd") }, { "replace", true } });
 	QVERIFY2(Result.Ok, qPrintable(Result.Text));
 	QCOMPARE(Result.Data.toObject()["added"].toArray(), QJsonArray{ "new.ldr" });
 	QCOMPARE(Result.Data.toObject()["replaced"].toArray(), QJsonArray{ "a.ldr" });
 
 	// The replaced model keeps its places, and models that are not in the file can be used by it.
-	QCOMPARE(gApplication->mProject->GetModel("a.ldr"), Model);
+	QCOMPARE(lcGetActiveProject()->GetModel("a.ldr"), Model);
 	QCOMPARE(Test.Call("get_model", { { "summary", true } }).Data.toObject()["total_parts"].toInt(), 2);
 	QCOMPARE(Test.Call("get_model", { { "model", "new.ldr" }, { "summary", true } }).Data.toObject()["total_parts"].toInt(), 3);
 
@@ -256,9 +257,9 @@ void lcMcpLargeTests::McpImportErrors()
 	MCP_ERROR(Test.Call("import_models", { { "path", Test.FilePath("import.mpd") }, { "replace", true } }), Error);
 
 	// Nothing changes, not even the models that are right.
-	QCOMPARE(gApplication->mProject->GetModels().size(), size_t(1));
+	QCOMPARE(lcGetActiveProject()->GetModels().size(), size_t(1));
 	QCOMPARE(Test.GetLDraw(), Before);
-	QVERIFY(!gApplication->mProject->IsModified());
+	QVERIFY(!lcGetActiveProject()->IsModified());
 }
 
 // The models are imported as programs without textures would draw them.
@@ -310,13 +311,13 @@ void lcMcpLargeTests::McpImportPaths()
 	MCP_ERROR(Import(Test.FilePath("link.mpd")), "is a link");
 #endif
 
-	QCOMPARE(gApplication->mProject->GetModels().size(), size_t(1));
+	QCOMPARE(lcGetActiveProject()->GetModels().size(), size_t(1));
 
 	Test.Window.reset();
 	MCP_ERROR(Import(Test.FilePath("model.mpd")), "needs the LeoCAD window");
 	Test.Window = std::make_unique<lcMainWindow>();
 	Test.Window->CreateWidgets();
-	gApplication->mProject->SetActiveModel(0, true);
+	lcGetActiveProject()->SetActiveModel(0, true);
 }
 
 void lcMcpLargeTests::McpImportOrder()
@@ -335,7 +336,7 @@ void lcMcpLargeTests::McpImportOrder()
 
 	QStringList Names;
 
-	for (const std::unique_ptr<lcModel>& Model : gApplication->mProject->GetModels())
+	for (const std::unique_ptr<lcModel>& Model : lcGetActiveProject()->GetModels())
 		Names.append(Model->GetFileName());
 
 	QCOMPARE(Names, (QStringList{ "a.ldr", "b.ldr", "top.ldr", "new1.ldr", "new2.ldr" }));
@@ -377,8 +378,8 @@ void lcMcpLargeTests::McpNestedModels()
 		QVERIFY(lcMcpWriteFile(Test.FilePath("bad.mpd"), lcMcpMakeNestedModels(251, SubmodelsFirst)));
 
 		MCP_ERROR(Test.Call("import_models", { { "path", Test.FilePath("bad.mpd") } }), "levels of submodels, there can't be more than 250. Nothing was imported.");
-		QCOMPARE(gApplication->mProject->GetModels().size(), size_t(1));
-		QVERIFY(!gApplication->mProject->IsModified());
+		QCOMPARE(lcGetActiveProject()->GetModels().size(), size_t(1));
+		QVERIFY(!lcGetActiveProject()->IsModified());
 
 		MCP_VERIFY(Test.Call("import_models", { { "path", Test.FilePath("good.mpd") } }));
 		QCOMPARE(Test.Call("get_model", { { "model", "n0.ldr" }, { "summary", true } }).Data.toObject()["total_parts"].toInt(), 1);
@@ -389,11 +390,11 @@ void lcMcpLargeTests::McpNestedModels()
 		MCP_VERIFY(Test.Call("put_model", { { "name", "below.ldr" }, { "ldraw", Line + "3001.dat" } }));
 		MCP_ERROR(Test.Call("put_model", { { "name", "n249.ldr" }, { "ldraw", Line + "below.ldr" }, { "replace", true } }), "levels of submodels");
 		MCP_VERIFY(Test.Call("put_model", { { "name", "n248.ldr" }, { "ldraw", Line + "below.ldr" }, { "replace", true } }));
-		QCOMPARE(gApplication->mProject->GetModels().size(), size_t(252));
+		QCOMPARE(lcGetActiveProject()->GetModels().size(), size_t(252));
 
 		MCP_VERIFY(Test.Call("save_project", { { "path", Test.FilePath("saved.mpd") } }));
 		MCP_ERROR(Test.Call("open_project", { { "path", Test.FilePath("bad.mpd") } }), "There are more than 250 levels of submodels.");
-		QCOMPARE(gApplication->mProject->GetModels().size(), size_t(252));
+		QCOMPARE(lcGetActiveProject()->GetModels().size(), size_t(252));
 		MCP_VERIFY(Test.Call("open_project", { { "path", Test.FilePath("good.mpd") } }));
 		QCOMPARE(Test.Call("get_model", { { "summary", true } }).Data.toObject()["total_parts"].toInt(), 1);
 	}
@@ -436,7 +437,7 @@ void lcMcpLargeTests::McpNestedModelsEdit()
 	MCP_ERROR(Add("part.ldr", "later.ldr"), gLevelsMessage);
 
 	// Changing the part of a piece is the same. Nothing is changed if one of the ops is wrong.
-	lcModel* Model = gApplication->mProject->GetModel("a200.ldr");
+	lcModel* Model = lcGetActiveProject()->GetModel("a200.ldr");
 	const QJsonArray Pieces = { Test.Call("get_model", { { "model", "a200.ldr" } }).Data.toObject()["pieces"].toArray()[0].toObject()["id"] };
 	const QJsonArray Ops = { QJsonObject{ { "op", "set" }, { "pieces", Pieces }, { "color", 1 } }, QJsonObject{ { "op", "set" }, { "pieces", Pieces }, { "part", "b0.ldr" } } };
 	MCP_ERROR(Test.Call("edit_model", { { "model", "a200.ldr" }, { "ops", Ops } }), gLevelsMessage);
@@ -463,7 +464,7 @@ void lcMcpLargeTests::NestedModelsWindow()
 	lcMcpTestWindow Test;
 	QVERIFY(lcMcpLoadChains(Test));
 
-	Project* Current = gApplication->mProject;
+	Project* Current = lcGetActiveProject();
 	lcModel* Model = Current->GetModel("a200.ldr");
 	lcPieceData* PieceData = Current->GetModel("b0.ldr")->GetPieceData();
 	const auto GetText = [&Current]()
@@ -503,8 +504,10 @@ void lcMcpLargeTests::NestedModelsWindow()
 	const QString Before = GetText();
 	lcPiece* Piece = Model->GetPieces()[0].get();
 
-	QVERIFY(GetMessage([&]() { QVERIFY(!Model->AddPiece(PieceData, LC_PIECE_SECTION_INVALID)); }).contains(gLevelsMessage));
-	QVERIFY(GetMessage([&]() { Model->SetObjectsProperty({ Piece }, lcObjectPropertyId::PieceId, QVariant::fromValue<void*>(PieceData)); }).contains(gLevelsMessage));
+	QVERIFY(GetMessage([&]() { QVERIFY(!Model->AddPieceAction(PieceData, LC_PIECE_SECTION_INVALID)); }).contains(gLevelsMessage));
+	const lcResult<void> PropertyResult = Model->SetObjectsProperty({ Piece }, lcObjectPropertyId::PieceId, QVariant::fromValue<void*>(PieceData), lcModelHistoryEditMerge::PropertiesEdit);
+	QVERIFY(!PropertyResult);
+	QVERIFY2(PropertyResult.error().contains(gLevelsMessage), qPrintable(PropertyResult.error()));
 
 	lcFindReplaceParams Params;
 	Params.FindPieceData = Piece->mPieceData.Get();
@@ -527,31 +530,26 @@ void lcMcpLargeTests::NestedModelsWindow()
 	QVERIFY(GetMessage([&]() { Model->MoveSelectionToModel(NewModel); }).contains(gLevelsMessage));
 	QCOMPARE(GetText(), Before);
 
-	// Undo brings a submodel back that got more levels in between.
-	lcModel* Last = Current->GetModel("a249.ldr");
+	// Redo can't bring a submodel back that got more levels in between.
 	lcModel* Other = Current->GetModel("part.ldr");
 	Current->SetActiveModel(Current->GetModel("a248.ldr"), true);
 	lcModel* Above = Current->GetActiveModel();
-	QVERIFY(Above->AddPiece(Other->GetPieceData(), LC_PIECE_SECTION_INVALID));
-	Above->UndoAction();
+	QVERIFY(Above->AddPieceAction(Other->GetPieceData(), LC_PIECE_SECTION_INVALID));
+	QVERIFY(Above->Undo());
 	MCP_VERIFY(Test.Call("put_model", { { "name", "part.ldr" }, { "ldraw", "1 4 0 0 0 1 0 0 0 1 0 0 0 1 b0.ldr\n" }, { "replace", true } }));
-	Above->RedoAction();
-	QCOMPARE(Above->GetPieces().size(), size_t(1));
-	QCOMPARE(Last->GetPieces().size(), size_t(1));
-
-	// The client and the user must know that the piece is missing.
-	const lcMcpToolResult Undone = Test.Call("undo", { { "model", "a248.ldr" } });
-	MCP_VERIFY(Undone);
-	QVERIFY(!Undone.Text.contains("Warning"));
 
 	const lcMcpToolResult Redone = Test.Call("redo", { { "model", "a248.ldr" } });
-	MCP_VERIFY(Redone);
-	QVERIFY2(Redone.Text.contains("part.ldr"), qPrintable(Redone.Text));
-	QCOMPARE(Redone.Data["warnings"].toArray().size(), 1);
+	QVERIFY(!Redone.Ok);
+	QVERIFY2(Redone.Text.contains(gLevelsMessage), qPrintable(Redone.Text));
+	QVERIFY(GetMessage([&]() { Test.Window->HandleCommand(LC_EDIT_REDO); }).contains(gLevelsMessage));
 
-	Above->UndoAction();
-	Test.Window->HandleCommand(LC_EDIT_REDO);
-	QVERIFY2(Test.Window->statusBar()->currentMessage().contains("part.ldr"), qPrintable(Test.Window->statusBar()->currentMessage()));
+	// Nothing changed, and it works when there are fewer levels again.
+	QCOMPARE(Above->GetPieces().size(), size_t(1));
+	QVERIFY(Above->CanRedo());
+	MCP_VERIFY(Test.Call("put_model", { { "name", "part.ldr" }, { "ldraw", "0 Empty\n" }, { "replace", true } }));
+	MCP_VERIFY(Test.Call("redo", { { "model", "a248.ldr" } }));
+	QCOMPARE(Above->GetPieces().size(), size_t(2));
+	MCP_VERIFY(Test.Call("undo", { { "model", "a248.ldr" } }));
 
 	MCP_VERIFY(Test.Call("save_project", { { "path", Test.FilePath("saved.mpd") } }));
 	MCP_VERIFY(Test.Call("open_project", { { "path", Test.FilePath("saved.mpd") }, { "discard_changes", true } }));
@@ -577,7 +575,7 @@ void lcMcpLargeTests::McpNestedModelsCrash()
 	QVERIFY(Test.Load("0 FILE main.ldr\n"));
 	QVERIFY(lcMcpWriteFile(Test.FilePath("deep.mpd"), lcMcpMakeNestedModels(100000, SubmodelsFirst)));
 	MCP_ERROR(Test.Call(Tool.toLatin1().constData(), { { "path", Test.FilePath("deep.mpd") } }), "levels of submodels");
-	QCOMPARE(gApplication->mProject->GetModels().size(), size_t(1));
+	QCOMPARE(lcGetActiveProject()->GetModels().size(), size_t(1));
 }
 
 void lcMcpLargeTests::McpOutOfMemory()
@@ -629,8 +627,8 @@ void lcMcpLargeTests::McpModelTabs()
 	};
 
 	// The tabs that the user opened stay.
-	gApplication->mProject->SetActiveModel("main.ldr", true);
-	gApplication->mProject->SetActiveModel("user.ldr", true);
+	lcGetActiveProject()->SetActiveModel("main.ldr", true);
+	lcGetActiveProject()->SetActiveModel("user.ldr", true);
 
 	const int UserTabs = Tabs->count();
 
@@ -639,7 +637,7 @@ void lcMcpLargeTests::McpModelTabs()
 		const QString Name = QString("model%1.ldr").arg(ModelIndex);
 
 		QVERIFY(Test.Call("add_model", { { "name", Name } }).Ok);
-		QCOMPARE(gApplication->mProject->GetActiveModel()->GetFileName(), Name);
+		QCOMPARE(lcGetActiveProject()->GetActiveModel()->GetFileName(), Name);
 		QVERIFY(HasTab(Name));
 	}
 
@@ -652,7 +650,7 @@ void lcMcpLargeTests::McpModelTabs()
 	QVERIFY(HasTab("model0.ldr"));
 
 	QVERIFY(Test.Call("set_active_model", { { "model", "user.ldr" } }).Ok);
-	QCOMPARE(gApplication->mProject->GetActiveModel()->GetFileName(), QString("user.ldr"));
+	QCOMPARE(lcGetActiveProject()->GetActiveModel()->GetFileName(), QString("user.ldr"));
 	QCOMPARE(Tabs->count(), UserTabs + LC_MAX_TOOL_TABS);
-	QCOMPARE(static_cast<int>(gApplication->mProject->GetModels().size()), 3 + 3 * LC_MAX_TOOL_TABS);
+	QCOMPARE(static_cast<int>(lcGetActiveProject()->GetModels().size()), 3 + 3 * LC_MAX_TOOL_TABS);
 }

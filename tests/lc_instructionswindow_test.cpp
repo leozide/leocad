@@ -19,7 +19,7 @@ static const QByteArray gWindowModel = "0 FILE main.ldr\n" + lcWindowLine(16, 0,
 
 static lcModel* lcGetWindowModel(const char* Name)
 {
-	return gApplication->mProject->GetModel(QLatin1String(Name));
+	return lcGetActiveProject()->GetModel(QLatin1String(Name));
 }
 
 static lcInstructionsStepData lcGetWindowStep(const char* Model, lcStep Step)
@@ -109,7 +109,7 @@ void lcInstructionsWindowTests::InstructionsWindowUndoOrder()
 	lcMcpTestWindow Test;
 	QVERIFY(Test.Load(gWindowModel));
 
-	lcInstructionsDialog Dialog(Test.Window.get(), gApplication->mProject);
+	lcInstructionsDialog Dialog(Test.Window.get(), lcGetActiveProject());
 	const lcWindowTest Window(&Dialog);
 	QDoubleSpinBox* const Latitude = Window.Find<QDoubleSpinBox>("Latitude");
 	QCheckBox* const Break = Window.Find<QCheckBox>("PageBreak");
@@ -152,7 +152,7 @@ void lcInstructionsWindowTests::InstructionsWindowUndoOrder()
 		}
 
 		QVERIFY(!Window.Trigger("Undo"));
-		QVERIFY(!gApplication->mProject->IsModified());
+		QVERIFY(!lcGetActiveProject()->IsModified());
 
 		for (size_t State = 1; State < States.size(); State++)
 		{
@@ -179,7 +179,7 @@ void lcInstructionsWindowTests::InstructionsWindowUndoPosition()
 	lcMcpTestWindow Test;
 	QVERIFY(Test.Load(gWindowModel));
 
-	lcInstructionsDialog Dialog(Test.Window.get(), gApplication->mProject);
+	lcInstructionsDialog Dialog(Test.Window.get(), lcGetActiveProject());
 	const lcWindowTest Window(&Dialog);
 	QCheckBox* const Hidden = Window.Find<QCheckBox>("Hidden");
 
@@ -215,12 +215,12 @@ public:
 		});
 		connect(Notifier, &lcProjectNotifier::ModelsChanged, this, [this](const Project* CurrentProject)
 		{
-			mSignals.append(QString("models %1").arg(CurrentProject == gApplication->mProject ? static_cast<int>(CurrentProject->GetModels().size()) : -1));
+			mSignals.append(QString("models %1").arg(CurrentProject == lcGetActiveProject() ? static_cast<int>(CurrentProject->GetModels().size()) : -1));
 		});
 		connect(Notifier, &lcProjectNotifier::ProjectClosing, this, [this]() { mSignals.append("closing"); });
 		connect(Notifier, &lcProjectNotifier::ProjectOpened, this, [this](const Project* NewProject)
 		{
-			mSignals.append(NewProject == gApplication->mProject ? "opened" : "wrong project");
+			mSignals.append(NewProject == lcGetActiveProject() ? "opened" : "wrong project");
 		});
 	}
 
@@ -298,7 +298,7 @@ void lcInstructionsWindowTests::ProjectChangeSignals()
 	lcView* const View = Test.Window->GetActiveView();
 
 	Main->SetCurrentStep(4, true);
-	Main->BeginMouseTool(lcTool::Move, View);
+	QVERIFY(Main->BeginMouseTool(lcTool::Move, View));
 	Main->UpdateMoveTool(lcVector3(20.0f, 0.0f, 0.0f), false, false, false);
 	Main->UpdateMoveTool(lcVector3(40.0f, 0.0f, 0.0f), false, false, false);
 	QCOMPARE(Recorder.Take(), QString());
@@ -326,7 +326,7 @@ void lcInstructionsWindowTests::ProjectChangeSignalsOfModels()
 	QCOMPARE(Recorder.Take(), QString());
 
 	std::unique_ptr<Project> Source = std::make_unique<Project>();
-	QVERIFY(gApplication->mProject->Merge({ Source.get() }));
+	QVERIFY(lcGetActiveProject()->Merge({ Source.get() }));
 	Source.reset();
 	QCOMPARE(Recorder.Take(), QString("models 5"));
 
@@ -340,7 +340,7 @@ void lcInstructionsWindowTests::InstructionsWindowClickAfterZoom()
 	lcMcpTestWindow Test;
 	QVERIFY(Test.Load(gWindowModel));
 
-	lcInstructionsDialog Dialog(Test.Window.get(), gApplication->mProject);
+	lcInstructionsDialog Dialog(Test.Window.get(), lcGetActiveProject());
 	const lcWindowTest Window(&Dialog);
 	QComboBox* const PageSize = Window.Find<QComboBox>("PageSize");
 	const auto Zoom = [&Window]() { return QMetaObject::invokeMethod(Window.View, "Zoomed", Q_ARG(int, 120)); };
@@ -438,7 +438,7 @@ void lcInstructionsWindowTests::InstructionsWindowTurnWithMouse()
 	lcMcpTestWindow Test;
 	QVERIFY(Test.Load(gWindowModel));
 
-	lcInstructionsDialog Dialog(Test.Window.get(), gApplication->mProject);
+	lcInstructionsDialog Dialog(Test.Window.get(), lcGetActiveProject());
 	const lcWindowTest Window(&Dialog);
 
 	Dialog.show();
@@ -767,7 +767,7 @@ void lcInstructionsWindowTests::InstructionsWindowNewProject()
 	Window.View->repaint();
 	QTest::qWait(700);
 	QCOMPARE(Window.GetStep(), QString("No step"));
-	QVERIFY(!gApplication->mProject->IsModified());
+	QVERIFY(!lcGetActiveProject()->IsModified());
 
 	MCP_VERIFY(Test.Edit(lcWindowOps(lcWindowAddOp(1, 1))));
 	QTRY_COMPARE(Window.List->count(), 2);
@@ -888,7 +888,7 @@ void lcInstructionsWindowTests::InstructionsWindowFollowsChanges()
 	MCP_VERIFY(ChangeView("main.ldr", 1, 20.0));
 	Window.Refresh();
 	QCOMPARE(Window.GetStep(), QString("Step 3 of main.ldr"));
-	QVERIFY(!lcInstructionsDialog(Test.Window.get(), gApplication->mProject).findChild<QAction*>("FollowChanges")->isChecked());
+	QVERIFY(!lcInstructionsDialog(Test.Window.get(), lcGetActiveProject()).findChild<QAction*>("FollowChanges")->isChecked());
 	Follow->setChecked(true);
 	Window.Refresh();
 	QCOMPARE(Window.GetStep(), QString("Step 3 of main.ldr"));
@@ -984,7 +984,7 @@ void lcInstructionsWindowTests::InstructionsWindowExportState()
 // Returns true if the window shows what a new one would show.
 static bool lcIsPageCurrent(const lcWindowTest& Window)
 {
-	const lcInstructions Instructions(gApplication->mProject);
+	const lcInstructions Instructions(lcGetActiveProject());
 	const QImage& Image = Window.View->GetImage();
 
 	if (static_cast<int>(Instructions.GetPages().size()) != Window.List->count())
@@ -1116,7 +1116,7 @@ protected:
 	{
 		mRedo.clear();
 
-		for (const std::unique_ptr<lcModel>& Model : gApplication->mProject->GetModels())
+		for (const std::unique_ptr<lcModel>& Model : lcGetActiveProject()->GetModels())
 			mRedo[Model.get()] = { Model->GetCurrentHistoryRevision(), Model->GetNextRedoRevision() };
 	}
 
@@ -1127,7 +1127,7 @@ protected:
 
 		const QString Name = Model->GetFileName();
 		const auto [Revision, RedoRevision] = mRedo[Model];
-		const auto GetModel = [Name]() { return gApplication->mProject->GetModel(Name); };
+		const auto GetModel = [Name]() { return lcGetActiveProject()->GetModel(Name); };
 
 		if (Revision && Model->HasRedoRevision(Revision))
 			mActions.push_back([GetModel]() { GetModel()->UndoAction(); return true; });
@@ -1393,7 +1393,7 @@ void lcInstructionsWindowTests::InstructionsWindowStress()
 		// After a quiet moment the window shows the same as a new one.
 		Test.Window->FinishInstructionsChanges();
 
-		const lcInstructions Instructions(gApplication->mProject);
+		const lcInstructions Instructions(lcGetActiveProject());
 		const QByteArray Message = QString("Seed %1, step %2: %3 pages").arg(Seed).arg(StepIndex).arg(Instructions.GetPages().size()).toUtf8();
 
 		const auto IsStepShown = [&]()

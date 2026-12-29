@@ -333,14 +333,6 @@ lcMcpToolResult lcMcpCommands::MakeSuggestionResult(lcModel* Model, const lcStep
 	return lcMcpToolResult::Success(Text, Data);
 }
 
-static QStringList lcMcpGetUnrestoredWarnings(const QStringList& Submodels)
-{
-	if (Submodels.isEmpty())
-		return QStringList();
-
-	return QStringList(QString::fromLatin1("these submodels were left out, because the project was changed since then and the model would contain itself or have too many levels of submodels: %1").arg(Submodels.join(QLatin1String(", "))));
-}
-
 lcMcpToolResult lcMcpCommands::Undo(const QJsonObject& Arguments)
 {
 	const lcResult<lcModel*> Model = GetModelArgument(Arguments);
@@ -353,15 +345,16 @@ lcMcpToolResult lcMcpCommands::Undo(const QJsonObject& Arguments)
 
 	const QString Description = Model.value()->GetUndoDescription();
 
-	const QStringList Unrestored = Model.value()->UndoAction();
+	const lcResult<void> Result = Model.value()->Undo();
+
+	if (!Result)
+		return lcMcpToolResult::Error(Result.error());
+
 	lcMcpModelChanged(Model.value());
 
-	QString Text = QString::fromLatin1("Undone in %1: %2\n").arg(Model.value()->GetFileName(), Description);
-	QJsonObject Data{ { "undone", Description } };
+	const QString Text = QString::fromLatin1("Undone in %1: %2\n").arg(Model.value()->GetFileName(), Description);
 
-	lcMcpAddWarnings(lcMcpGetUnrestoredWarnings(Unrestored), Text, Data);
-
-	return lcMcpToolResult::Success(Text, Data);
+	return lcMcpToolResult::Success(Text, QJsonObject{ { "undone", Description } });
 }
 
 lcMcpToolResult lcMcpCommands::Redo(const QJsonObject& Arguments)
@@ -376,13 +369,14 @@ lcMcpToolResult lcMcpCommands::Redo(const QJsonObject& Arguments)
 
 	const QString Description = Model.value()->GetRedoDescription();
 
-	const QStringList Unrestored = Model.value()->RedoAction();
+	const lcResult<void> Result = Model.value()->Redo();
+
+	if (!Result)
+		return lcMcpToolResult::Error(Result.error());
+
 	lcMcpModelChanged(Model.value());
 
-	QString Text = QString::fromLatin1("Repeated in %1: %2\n").arg(Model.value()->GetFileName(), Description);
-	QJsonObject Data{ { "redone", Description } };
+	const QString Text = QString::fromLatin1("Repeated in %1: %2\n").arg(Model.value()->GetFileName(), Description);
 
-	lcMcpAddWarnings(lcMcpGetUnrestoredWarnings(Unrestored), Text, Data);
-
-	return lcMcpToolResult::Success(Text, Data);
+	return lcMcpToolResult::Success(Text, QJsonObject{ { "redone", Description } });
 }

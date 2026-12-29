@@ -67,7 +67,7 @@ struct lcExchangeTestProject
 {
 	~lcExchangeTestProject()
 	{
-		gApplication->mProject = PreviousProject;
+		gApplication->SetProject(PreviousProject);
 	}
 
 	bool Load(const QByteArray& LDraw, const std::map<QByteArray, QByteArray>& Files = lcMakeExchangeLibrary())
@@ -83,12 +83,12 @@ struct lcExchangeTestProject
 			return false;
 
 		File.close();
-		Current = std::make_unique<Project>();
+		Current = gApplication->CreateProject();
 
 		if (!Current->Load(FileName))
 			return false;
 
-		gApplication->mProject = Current.get();
+		gApplication->SetProject(Current);
 		Current->SetActiveModel(0, false);
 
 		return true;
@@ -108,8 +108,8 @@ struct lcExchangeTestProject
 
 	lcTestLibrary Library;
 	QTemporaryDir Directory;
-	Project* PreviousProject = gApplication->mProject;
-	std::unique_ptr<Project> Current;
+	std::shared_ptr<Project> PreviousProject = gApplication->GetProject();
+	std::shared_ptr<Project> Current;
 	lcMcpCommands Commands;
 };
 

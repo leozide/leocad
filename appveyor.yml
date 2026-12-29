@@ -1,139 +1,144 @@
 version: '{branch}.{build}'
-image:
-- Ubuntu2004
-- macOS
-- Visual Studio 2022
+skip_tags: true
 configuration: Release
 platform: x64
-
 environment:
-  GITHUB_TOKEN:
-    secure: 1b68GmbnYxE3HFlAGgmNv1KDB9XKL8eVInl/Q5/AjJ0FbrmAsMf/DJ44qOsB7rsV
+  matrix:
+    - job_name: Windows
+      job_group: desktop
+      appveyor_build_worker_image: Visual Studio 2022
+      PY_TARGET: windows-x86_64
+    - job_name: Linux
+      job_group: desktop
+      appveyor_build_worker_image: Ubuntu2004
+      PY_TARGET: linux-x86_64
+    - job_name: macOS
+      job_group: desktop
+      appveyor_build_worker_image: macOS
+      PY_TARGET: macos-universal
+    - job_name: Publish
+      job_depends_on: desktop
+      appveyor_build_worker_image: Ubuntu2004
+      APPVEYOR_CACHE_SKIP_RESTORE: true
+      APPVEYOR_CACHE_SKIP_SAVE: true
 
 matrix:
   fast_finish: true
 
 cache:
   - build/library-cache/Library.zip -> tools/setup/library-sources.json, tools/setup/prepare_libraries.py
+  - 'build/python-cache/%PY_TARGET% -> tools/python/python-sources.json, tools/python/prepare_python.py, tools/python/stage_python.py'
 
 for:
-  -
-    matrix:
+  - matrix:
       only:
-        - image: Visual Studio 2022
-        
+        - job_name: Windows
     before_build:
-    - call "C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat"
-    - set PATH=C:\Qt\6.9\msvc2022_64\bin;%PATH%
-    - git rev-parse --short HEAD > version.txt
-    - set /p VERSION= < version.txt
-    - py -3 tools/setup/prepare_libraries.py
-    - qmake -v
-    - qmake -tp vc
+      - call "C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat"
+      - set PATH=C:\Qt\6.9\msvc2022_64\bin;%PATH%
+      - git rev-parse --short HEAD > version.txt
+      - set /p VERSION= < version.txt
+      - py -3 tools/setup/prepare_libraries.py
+      - py -3 tools/python/prepare_python.py --target %PY_TARGET%
+      - qmake -tp vc CONFIG+=python CONFIG+=python_package
 
     build:
       project: leocad.vcxproj
       verbosity: minimal
 
     after_build:
-    - 7z a symbols.zip build/release/leocad.exe build/release/leocad.pdb
-    - mkdir appdir
-    - copy build\release\leocad.exe appdir
-    - copy docs\readme.md appdir\readme.txt
-    - copy library.bin appdir\\library.bin
-    - copy shadow.bin appdir\shadow.bin
-    - appveyor DownloadFile https://github.com/leozide/povray/releases/download/build1/povconsole32-sse2.exe -FileName appdir\povconsole32-sse2.exe
-    - windeployqt appdir\leocad.exe
-    - copy tools\setup\leocad.nsi .
-    - copy tools\setup\setup.ico .
-    - 'copy "%VCINSTALLDIR%Redist\MSVC\v143\vc_redist.x64.exe" appdir\vc_redist.x64.exe'
-    - '"C:\Program Files (x86)\NSIS\makensis.exe" /V4 /DX64 "/XOutFile LeoCAD-Windows-%VERSION%.exe" leocad.nsi'
-    - set TRAVIS_TAG=%APPVEYOR_REPO_TAG_NAME%
-    - set TRAVIS_REPO_SLUG=%APPVEYOR_REPO_NAME%
-    - set TRAVIS_COMMIT=%APPVEYOR_REPO_COMMIT%
-    - set UPLOADTOOL_ISPRERELEASE=1
-    - appveyor DownloadFile https://github.com/probonopd/uploadtool/raw/master/upload.sh
-    - if not defined APPVEYOR_PULL_REQUEST_NUMBER (bash upload.sh LeoCAD*.exe)
-
+      - 7z a symbols.zip build/release/leocad.exe build/release/leocad.pdb
+      - mkdir appdir
+      - copy build\release\leocad.exe appdir
+      - copy docs\README.md appdir\readme.txt
+      - copy library.bin appdir\library.bin
+      - copy shadow.bin appdir\shadow.bin
+      - appveyor DownloadFile https://github.com/leozide/povray/releases/download/build1/povconsole32-sse2.exe -FileName appdir\povconsole32-sse2.exe
+      - windeployqt appdir\leocad.exe
+      - py -3 tools/python/stage_python.py --target %PY_TARGET% --destination appdir --nsis-inventory python-files.nsh
+      - py -3 tools/python/audit_package.py --target %PY_TARGET% --destination appdir
+      - copy tools\setup\leocad.nsi .
+      - copy tools\setup\setup.ico .
+      - 'copy "%VCINSTALLDIR%Redist\MSVC\v143\vc_redist.x64.exe" appdir\vc_redist.x64.exe'
+      - '"C:\Program Files (x86)\NSIS\makensis.exe" /V4 /DX64 "/XOutFile LeoCAD-Windows-%VERSION%.exe" leocad.nsi'
     artifacts:
-    - path: symbols.zip
-      name: symbols
-    - path: LeoCAD-Windows-$(VERSION).exe
-      name: leocad
-      
-  -
-    matrix:
+      - path: symbols.zip
+        name: symbols
+      - path: LeoCAD-Windows-*.exe
+        name: leocad
+
+  - matrix:
       only:
-        - image: Ubuntu2004
-        
+        - job_name: Linux
     install:
       - sudo apt-get update
-      - sudo apt-get -y install qtbase5-dev qttools5-dev-tools libqt5opengl5-dev libxcb-xinerama0
-      
-    before_build:
-      - export TRAVIS_TAG=$APPVEYOR_REPO_TAG_NAME
-      - export TRAVIS_REPO_SLUG=$APPVEYOR_REPO_NAME
-      - export TRAVIS_COMMIT=$APPVEYOR_REPO_COMMIT
-      - python3 tools/setup/prepare_libraries.py
-    
+      - sudo apt-get -y install qtbase5-dev qttools5-dev-tools libqt5opengl5-dev libxcb-xinerama0 patchelf
     build_script:
-      - qmake PREFIX=/usr
-      - make
-      
-    after_build:
-      - make install INSTALL_ROOT=AppDir
-      - mkdir -p AppDir/usr/share/leocad
-      - cp library.bin AppDir/usr/share/leocad/library.bin
-      - cp shadow.bin AppDir/usr/share/leocad/shadow.bin
-      - cp qt/leocad.desktop AppDir/leocad.desktop
-      - cp tools/icon/256x256/apps/leocad.png AppDir/leocad.png
-      - cp tools/setup/AppRun AppDir
-      - chmod a+x AppDir/AppRun
-      - appveyor DownloadFile https://github.com/probonopd/linuxdeployqt/releases/download/continuous/linuxdeployqt-continuous-x86_64.AppImage
-      - chmod a+x linuxdeployqt*.AppImage 
-      - unset QTDIR; unset QT_PLUGIN_PATH ; unset LD_LIBRARY_PATH
-      - export VERSION=$(git rev-parse --short HEAD)
-      - ./linuxdeployqt*.AppImage ./AppDir/usr/share/applications/*.desktop -bundle-non-qt-libs
-      - ./linuxdeployqt*.AppImage --appimage-extract
-      - export PATH=$(readlink -f ./squashfs-root/usr/bin/):$PATH
-      - ./squashfs-root/usr/bin/appimagetool AppDir/
-      - mv ./LeoCAD-$VERSION-x86_64.AppImage ./LeoCAD-Linux-$VERSION-x86_64.AppImage 
-      - 'curl -s -H "Authorization: token $GITHUB_TOKEN" https://api.github.com/repos/leozide/leocad/commits/master -o repo.txt'
-      - 'export REMOTE=$(grep -Po ''(?<=: \")(([a-z0-9])\w+)(?=\")'' -m 1 repo.txt)'
-      - export LOCAL=$(git rev-parse HEAD)
-      - export UPLOADTOOL_ISPRERELEASE=1
-      - if [[ "$REMOTE" != "$LOCAL" ]]; then echo "Build no longer current. $REMOTE vs $LOCAL - aborting upload."; exit 0; fi;
-      - wget -c https://github.com/probonopd/uploadtool/raw/master/upload.sh
-      - bash upload.sh LeoCAD*.AppImage*
+      - bash tools/setup/appimage.sh
+    artifacts:
+      - path: LeoCAD-Linux-*.AppImage
 
-  -
-    matrix:
+  - matrix:
       only:
-        - image: macos
-
+        - job_name: macOS
     before_build:
       - export PATH=$HOME/Qt/6.6/macos/bin:$PATH
-      - export TRAVIS_TAG=$APPVEYOR_REPO_TAG_NAME
-      - export TRAVIS_REPO_SLUG=$APPVEYOR_REPO_NAME
-      - export TRAVIS_COMMIT=$APPVEYOR_REPO_COMMIT
       - appveyor DownloadFile https://github.com/leozide/povray/releases/download/build1/povray
       - chmod +x povray
       - python3 tools/setup/prepare_libraries.py
-     
+      - python3 tools/python/prepare_python.py --target "$PY_TARGET"
     build_script:
-      - qmake PREFIX=/usr QMAKE_APPLE_DEVICE_ARCHS="x86_64 arm64"
+      - qmake PREFIX=/usr CONFIG+=python CONFIG+=python_package QMAKE_APPLE_DEVICE_ARCHS="x86_64 arm64"
       - "sed -i '' 's/-framework AGL//g' Makefile"
-      - make
-    
-    after_build:
-      - cd build/release
-      - cp ../../docs/README.md LeoCAD.app/Contents/Resources/README.md
-      - macdeployqt LeoCAD.app -dmg
-      - mv LeoCAD.dmg LeoCAD-macOS-$(git rev-parse --short HEAD).dmg
-      - 'curl -s -H "Authorization: token $GITHUB_TOKEN" https://api.github.com/repos/leozide/leocad/commits/master -o repo.txt' 
-      - "export REMOTE=$(awk -F'\"' '/\"sha\"[[:space:]]*:/ { print $(NF-1); exit }' repo.txt)"
-      - export LOCAL=$(git rev-parse HEAD)
-      - export UPLOADTOOL_ISPRERELEASE=1
-      - if [[ "$REMOTE" != "$LOCAL" ]]; then echo "Build no longer current. $REMOTE vs $LOCAL - aborting upload."; exit 0; fi;
-      - appveyor DownloadFile https://github.com/probonopd/uploadtool/raw/master/upload.sh
-      - bash upload.sh LeoCAD*.dmg*
+      - make -j4
+      - bash tools/setup/package-macos.sh build/release/LeoCAD.app LeoCAD-macOS-$(git rev-parse --short HEAD).dmg
+    artifacts:
+      - path: LeoCAD-macOS-*.dmg
+
+  - matrix:
+      only:
+        - job_name: Publish
+    environment:
+      GITHUB_TOKEN:
+        secure: 1b68GmbnYxE3HFlAGgmNv1KDB9XKL8eVInl/Q5/AjJ0FbrmAsMf/DJ44qOsB7rsV
+    build_script:
+      - sh: |
+          # Keep early exits and shell options local to the publish script.
+          bash -euo pipefail <<'PUBLISH'
+          if [[ -n "${APPVEYOR_PULL_REQUEST_NUMBER:-}" || "$APPVEYOR_REPO_BRANCH" != master || "$APPVEYOR_REPO_NAME" != leozide/leocad ]]; then
+            echo "Skipping publication outside the upstream master branch."
+            exit 0
+          fi
+
+          # Collect only artifacts from successful jobs in this exact build.
+          command -v jq >/dev/null || sudo apt-get -y install jq
+          api=https://ci.appveyor.com/api
+          project="$APPVEYOR_ACCOUNT_NAME/$APPVEYOR_PROJECT_SLUG"
+          curl -fsSL "$api/projects/$project/build/$APPVEYOR_BUILD_VERSION" -o build.json
+          jobs=$(jq -er --arg sha "$APPVEYOR_REPO_COMMIT" --arg id "$APPVEYOR_JOB_ID" '
+            .build | select(.commitId == $sha) | [.jobs[] | select(.jobId != $id)] |
+            select(length == 3 and all(.status == "success")) | .[].jobId' build.json)
+          mkdir candidates
+          for job in $jobs; do
+            url="$api/buildjobs/$job/artifacts"
+            name=$(curl -fsSL "$url" | jq -er '[.[].fileName | select(startswith("LeoCAD-"))] | select(length == 1) | .[0]')
+            [[ "$name" =~ ^LeoCAD-(Windows-[a-f0-9]+\.exe|macOS-[a-f0-9]+\.dmg|Linux-[a-f0-9]+-x86_64\.AppImage)$ ]]
+            curl -fsSL "$url/$name" -o "candidates/$name"
+          done
+          cd candidates
+          test -s LeoCAD-Windows-*.exe
+          test -s LeoCAD-macOS-*.dmg
+          test -s LeoCAD-Linux-*.AppImage
+
+          remote=$(curl -fsSL -H "Authorization: token $GITHUB_TOKEN" https://api.github.com/repos/leozide/leocad/commits/master | jq -er .sha)
+          if [[ "$remote" != "$APPVEYOR_REPO_COMMIT" ]]; then
+            echo "Build no longer current. Skipping upload."
+            exit 0
+          fi
+          export TRAVIS_TAG=${APPVEYOR_REPO_TAG_NAME:-}
+          export TRAVIS_REPO_SLUG=$APPVEYOR_REPO_NAME
+          export TRAVIS_COMMIT=$APPVEYOR_REPO_COMMIT
+          export UPLOADTOOL_ISPRERELEASE=1
+          curl -fsSL https://github.com/probonopd/uploadtool/raw/master/upload.sh -o upload.sh
+          bash upload.sh LeoCAD-Windows-*.exe LeoCAD-macOS-*.dmg LeoCAD-Linux-*.AppImage
+          PUBLISH

@@ -242,7 +242,7 @@ void lcProblemsTests::CheckCanceledEarly()
 
 static const lcModel* lcGetProblemTestModel()
 {
-	return gApplication->mProject ? gApplication->mProject->GetActiveModel() : nullptr;
+	return lcGetActiveProject() ? lcGetActiveProject()->GetActiveModel() : nullptr;
 }
 
 static QJsonArray lcMakeProblemMove(const QJsonValue& Id, int x, int y, int z)

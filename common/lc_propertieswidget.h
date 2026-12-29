@@ -39,6 +39,8 @@ protected slots:
 	void PieceIdButtonClicked();
 
 protected:
+	void SetProperty(lcModel& Model, lcObjectPropertyId PropertyId, const QVariant& Value);
+
 	enum class CategoryIndex
 	{
 		Piece,
@@ -96,17 +98,16 @@ protected:
 
 	void AddCategory(CategoryIndex Index, const QString& Title);
 	void AddSpacing();
-	void AddLabel(lcObjectPropertyId PropertyId, const QString& Text, const QString& ToolTip);
-	void AddKeyFrameWidget(lcObjectPropertyId PropertyId);
-	void AddBoolProperty(lcObjectPropertyId PropertyId, const QString& Text, const QString& ToolTip, bool SupportsKeyFrames);
-	void AddFloatProperty(lcObjectPropertyId PropertyId, const QString& Text, const QString& ToolTip, bool SupportsKeyFrames, float Min, float Max);
-	void AddIntegerProperty(lcObjectPropertyId PropertyId, const QString& Text, const QString& ToolTip, bool SupportsKeyFrames, int Min, int Max);
-	void AddStepNumberProperty(lcObjectPropertyId PropertyId, const QString& Text, const QString& ToolTip, bool SupportsKeyFrames);
-	void AddStringProperty(lcObjectPropertyId PropertyId, const QString& Text, const QString& ToolTip, bool SupportsKeyFrames);
-	void AddStringListProperty(lcObjectPropertyId PropertyId, const QString& Text, const QString& ToolTip, bool SupportsKeyFrames, const QStringList& Strings);
-	void AddColorProperty(lcObjectPropertyId PropertyId, const QString& Text, const QString& ToolTip, bool SupportsKeyFrames);
-	void AddPieceColorProperty(lcObjectPropertyId PropertyId, const QString& Text, const QString& ToolTip, bool SupportsKeyFrames);
-	void AddPieceIdProperty(lcObjectPropertyId PropertyId, const QString& Text, const QString& ToolTip, bool SupportsKeyFrames);
+	void AddPropertyRow(lcObjectPropertyId PropertyId, const QString& Text, const QString& ToolTip, QWidget* Editor);
+	void AddBoolProperty(lcObjectPropertyId PropertyId, const QString& Text, const QString& ToolTip);
+	void AddFloatProperty(lcObjectPropertyId PropertyId, const QString& Text, const QString& ToolTip, float Min, float Max);
+	void AddIntegerProperty(lcObjectPropertyId PropertyId, const QString& Text, const QString& ToolTip, int Min, int Max);
+	void AddStepNumberProperty(lcObjectPropertyId PropertyId, const QString& Text, const QString& ToolTip);
+	void AddStringProperty(lcObjectPropertyId PropertyId, const QString& Text, const QString& ToolTip);
+	void AddStringListProperty(lcObjectPropertyId PropertyId, const QString& Text, const QString& ToolTip, const QStringList& Strings);
+	void AddColorProperty(lcObjectPropertyId PropertyId, const QString& Text, const QString& ToolTip);
+	void AddPieceColorProperty(lcObjectPropertyId PropertyId, const QString& Text, const QString& ToolTip);
+	void AddPieceIdProperty(lcObjectPropertyId PropertyId, const QString& Text, const QString& ToolTip);
 
 	std::pair<QVariant, bool> GetUpdateValue(lcObjectPropertyId PropertyId);
 

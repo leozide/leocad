@@ -130,7 +130,7 @@ lcMcpToolResult lcMcpCommands::NewProject(const QJsonObject& Arguments)
 	if (lcGetActiveProject()->IsModified() && !Arguments.value(QLatin1String("discard_changes")).toBool())
 		return lcMcpToolResult::Error(QLatin1String("The open project has unsaved changes. Save it with save_project, or set discard_changes to true if the user agrees to lose them."));
 
-	gApplication->SetProject(new Project());
+	gApplication->SetProject(gApplication->CreateProject());
 
 	return GetProject(QJsonObject());
 }
@@ -159,7 +159,7 @@ lcMcpToolResult lcMcpCommands::OpenProject(const QJsonObject& Arguments)
 	if (lcGetActiveProject()->IsModified() && !Arguments.value(QLatin1String("discard_changes")).toBool())
 		return lcMcpToolResult::Error(QLatin1String("The open project has unsaved changes. Save it with save_project, or set discard_changes to true if the user agrees to lose them."));
 
-	const lcResult<void> LoadResult = gMainWindow->LoadProjectFile(Path.value(), GetPollFunction());
+	const lcResult<void> LoadResult = gApplication->LoadAndSetProject(Path.value(), GetPollFunction());
 
 	if (!LoadResult)
 		return lcMcpToolResult::Error(LoadResult.error());
@@ -212,7 +212,7 @@ lcMcpToolResult lcMcpCommands::SaveProject(const QJsonObject& Arguments)
 		return lcMcpToolResult::Error(QString::fromLatin1("Another program changed or removed the file '%1' since it was opened. Set overwrite to true to replace it if the user agrees to that, or save to another path.").arg(Path));
 
 	const QString FileName = SameFile ? ProjectFileName : Path;
-	const lcResult<void> SaveResult = gMainWindow->SaveProjectFile(FileName);
+	const lcResult<bool> SaveResult = gApplication->SaveProjectAs(gApplication->GetProject(), FileName);
 
 	if (!SaveResult)
 		return lcMcpToolResult::Error(SaveResult.error());

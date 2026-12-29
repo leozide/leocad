@@ -638,9 +638,9 @@ void lcStepSuggestionTests::McpSuggestSteps()
 	// The submodel isn't the active one.
 	MCP_VERIFY(Test.Call("suggest_steps", { { "model", "wall.ldr" }, { "max_per_step", 1 }, { "apply", true } }));
 	QCOMPARE(Test.GetModel(), Model);
-	QCOMPARE(lcGetModelSteps(gApplication->mProject->GetModels()[1].get()), QString("3:1 2:2 1:3"));
+	QCOMPARE(lcGetModelSteps(lcGetActiveProject()->GetModels()[1].get()), QString("3:1 2:2 1:3"));
 	MCP_VERIFY(Test.Call("undo", { { "model", "wall.ldr" } }));
-	QCOMPARE(lcGetModelSteps(gApplication->mProject->GetModels()[1].get()), QString("1:1 2:1 3:1"));
+	QCOMPARE(lcGetModelSteps(lcGetActiveProject()->GetModels()[1].get()), QString("1:1 2:1 3:1"));
 
 	MCP_ERROR(Test.Call("suggest_steps", { { "max_per_step", 0 } }), "max_per_step");
 	MCP_ERROR(Test.Call("suggest_steps", { { "model", "other.ldr" } }), "other.ldr");

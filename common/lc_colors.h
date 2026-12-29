@@ -43,6 +43,7 @@ extern int gDefaultColor;
 
 void lcLoadDefaultColors(lcStudStyle StudStyle);
 bool lcLoadColorFile(lcFile& File, lcStudStyle StudStyle);
+int lcFindColorIndex(quint32 ColorCode);
 int lcGetColorIndex(quint32 ColorCode);
 
 // Returns false for codes that are not in the configuration file and only have a default color.

@@ -36,7 +36,7 @@ struct lcPovScene
 	{
 		const QString FileName = Window.FilePath("scene.pov");
 
-		if (!gApplication->mProject->ExportPOVRay(FileName, nullptr))
+		if (!lcGetActiveProject()->ExportPOVRay(FileName, nullptr))
 			return false;
 
 		QFile File(FileName);
@@ -277,10 +277,10 @@ void lcPovRayTests::PovSceneIncludes()
 			QCOMPARE(Position < Scene.Text.indexOf("#ifndef (MinX)"), Type == QByteArray("HEADER"));
 
 		// The user is told about the ones that are left out, and the file keeps the line.
-		const std::vector<QString> Warnings = gApplication->mProject->GetLoadWarningDetails();
+		const std::vector<QString> Warnings = lcGetActiveProject()->GetLoadWarningDetails();
 
 		QCOMPARE(std::count_if(Warnings.begin(), Warnings.end(), [](const QString& Warning) { return Warning.contains("include file"); }), Included ? 0 : 1);
-		QVERIFY(gApplication->mProject->Save(Scene.Window.FilePath("saved.mpd")));
+		QVERIFY(lcGetActiveProject()->Save(Scene.Window.FilePath("saved.mpd")));
 
 		QFile Saved(Scene.Window.FilePath("saved.mpd"));
 
@@ -555,7 +555,7 @@ void lcPovRayTests::PovScenePrintsFailed()
 	QVERIFY(lcWritePovFile(ScenePath, "old scene") && lcWritePovFile(ImagePaths[0], "old picture"));
 	QVERIFY(QDir().mkpath(ImagePaths[1] + "/folder"));
 
-	const lcResult<void> ImageResult = gApplication->mProject->ExportPOVRay(ScenePath, nullptr);
+	const lcResult<void> ImageResult = lcGetActiveProject()->ExportPOVRay(ScenePath, nullptr);
 	QVERIFY(!ImageResult);
 	QVERIFY2(ImageResult.error().contains(ImagePaths[1]), qPrintable(ImageResult.error()));
 	QCOMPARE(lcReadPovFile(ScenePath), QByteArray("old scene"));
@@ -566,7 +566,7 @@ void lcPovRayTests::PovScenePrintsFailed()
 	QVERIFY(QDir(ImagePaths[1]).removeRecursively() && lcWritePovFile(ImagePaths[1], "old picture 2"));
 	QVERIFY(QFile::remove(ScenePath) && QDir().mkpath(ScenePath));
 
-	const lcResult<void> SceneResult = gApplication->mProject->ExportPOVRay(ScenePath, nullptr);
+	const lcResult<void> SceneResult = lcGetActiveProject()->ExportPOVRay(ScenePath, nullptr);
 	QVERIFY(!SceneResult);
 	QVERIFY2(SceneResult.error().contains(ScenePath), qPrintable(SceneResult.error()));
 	QCOMPARE(lcReadPovFile(ImagePaths[0]), QByteArray("old picture"));
@@ -575,7 +575,7 @@ void lcPovRayTests::PovScenePrintsFailed()
 
 	// Now all of them can be replaced.
 	QVERIFY(QDir().rmdir(ScenePath));
-	QVERIFY(gApplication->mProject->ExportPOVRay(ScenePath, nullptr));
+	QVERIFY(lcGetActiveProject()->ExportPOVRay(ScenePath, nullptr));
 	QVERIFY(lcReadPovFile(ScenePath).contains("car-texture-2.png"));
 	QCOMPARE(QImage(ImagePaths[0]).size(), QSize(2, 2));
 	QCOMPARE(QImage(ImagePaths[1]).size(), QSize(2, 2));
@@ -597,7 +597,7 @@ void lcPovRayTests::PovScenePrintsNames()
 
 	for (const QString& Scene : Scenes)
 	{
-		QVERIFY2(gApplication->mProject->ExportPOVRay(Folder.filePath(Scene + ".pov"), nullptr), qPrintable(Scene));
+		QVERIFY2(lcGetActiveProject()->ExportPOVRay(Folder.filePath(Scene + ".pov"), nullptr), qPrintable(Scene));
 
 		const QStringList Files = QDir(Folder.path()).entryList({ "*.png" }, QDir::Files);
 		const QString Text = QString::fromLatin1(lcReadPovFile(Folder.filePath(Scene + ".pov")));
@@ -756,7 +756,7 @@ void lcPovRayTests::PovOptionsSaved()
 
 	const QString FileName = Window.FilePath("saved.ldr");
 	Window.GetModel()->SetDescription("Changed");
-	QVERIFY(gApplication->mProject->Save(FileName));
+	QVERIFY(lcGetActiveProject()->Save(FileName));
 
 	QFile File(FileName);
 	QVERIFY(File.open(QIODevice::ReadOnly));

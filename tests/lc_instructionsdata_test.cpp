@@ -296,8 +296,8 @@ void lcInstructionsDataTests::InstructionsRandomChanges()
 		QByteArray Text = lcGetInstructionsText(Model);
 		QBuffer Buffer(&Text);
 		Buffer.open(QIODevice::ReadOnly);
-		lcModel Copy("main.ldr", gApplication->mProject, false);
-		QVERIFY(Copy.LoadLDraw(Buffer, gApplication->mProject));
+		lcModel Copy("main.ldr", lcGetActiveProject(), false);
+		QVERIFY(Copy.LoadLDraw(Buffer, lcGetActiveProject()));
 
 		// Without the steps that the model doesn't have any more.
 		lcInstructionsModelData Saved = Model->GetInstructionsData();
@@ -325,7 +325,7 @@ void lcInstructionsDataTests::InstructionsReplacedModel()
 	lcMcpTestWindow Test;
 	QVERIFY(Test.Load("0 FILE main.ldr\n0 main\n" + lcInstructionsPiece(1) + gInstructionsPrefix + "STEP 1 HIDDEN\n0 FILE wall.ldr\n0 wall\n" + lcInstructionsPiece(1) + gInstructionsPrefix + "STEP 1 PAGE_BREAK\n"));
 
-	const std::vector<std::unique_ptr<lcModel>>& Models = gApplication->mProject->GetModels();
+	const std::vector<std::unique_ptr<lcModel>>& Models = lcGetActiveProject()->GetModels();
 	QCOMPARE(lcGetInstructionsLines(lcGetInstructionsText(Models[0].get())), QString("STEP 1 HIDDEN"));
 	QCOMPARE(lcGetInstructionsLines(lcGetInstructionsText(Models[1].get())), QString("STEP 1 PAGE_BREAK"));
 
@@ -352,7 +352,7 @@ void lcInstructionsDataTests::InstructionsManySteps()
 	QCOMPARE(Steps.size(), size_t(10000));
 	QCOMPARE(Steps.rbegin()->first, lcStep(10000));
 
-	const std::vector<QString> Warnings = gApplication->mProject->GetLoadWarningDetails();
+	const std::vector<QString> Warnings = lcGetActiveProject()->GetLoadWarningDetails();
 	QCOMPARE(Warnings.size(), size_t(1));
 	QVERIFY2(Warnings.front().contains("main.ldr") && Warnings.front().contains("10000"), qPrintable(Warnings.front()));
 
@@ -412,9 +412,9 @@ void lcInstructionsDataTests::InstructionsMirroredModel()
 	const double Id = static_cast<uint32_t>(Test.GetModel()->GetPieces().front()->GetId());
 
 	MCP_VERIFY(Test.Edit({ QJsonObject{ { "op", "mirror" }, { "pieces", QJsonArray{ Id } }, { "axis", JsonAxis }, { "center", QJsonArray{ 0, 0, 0 } }, { "copy", true } } }));
-	QCOMPARE(gApplication->mProject->GetModels().size(), size_t(3));
+	QCOMPARE(lcGetActiveProject()->GetModels().size(), size_t(3));
 
-	const QString Lines = lcGetInstructionsLines(lcGetInstructionsText(gApplication->mProject->GetModels().back().get()));
+	const QString Lines = lcGetInstructionsLines(lcGetInstructionsText(lcGetActiveProject()->GetModels().back().get()));
 	const QString Expected = lcGetInstructionsLines(Settings + Steps).replace("%1", View);
 
 	// Another axis can be used for the copy if the piece is turned.
@@ -435,7 +435,7 @@ void lcInstructionsDataTests::InstructionsOfLaterVersions()
 	const QByteArray Text = lcGetInstructionsText(Model);
 
 	QVERIFY2(Text.contains(Style) && Text.endsWith(Steps), Text.constData());
-	QCOMPARE(lcGetInstructionsLines(lcGetInstructionsText(gApplication->mProject->GetModel("wall.ldr"))), QString("NEW wall"));
+	QCOMPARE(lcGetInstructionsLines(lcGetInstructionsText(lcGetActiveProject()->GetModel("wall.ldr"))), QString("NEW wall"));
 
 	Model->InsertStepAction(1);
 	QCOMPARE(lcGetInstructionsText(Model).count("INSTRUCTIONS STEP 3 "), 3);
@@ -455,7 +455,7 @@ void lcInstructionsDataTests::InstructionsManyUnknownLines()
 	lcMcpTestWindow Test;
 	QVERIFY(Test.Load("0 FILE main.ldr\r\n" + lcInstructionsPiece(1) + Lines));
 	QCOMPARE(lcGetInstructionsText(Test.GetModel()).count("INSTRUCTIONS"), 1000);
-	QCOMPARE(gApplication->mProject->GetLoadWarningDetails().size(), size_t(1));
+	QCOMPARE(lcGetActiveProject()->GetLoadWarningDetails().size(), size_t(1));
 }
 
 static QByteArray lcInstructionsSubModel(int Height, const QByteArray& Name)
@@ -505,7 +505,7 @@ void lcInstructionsDataTests::InstructionsCalloutLimits()
 	QVERIFY(Test.Load("0 FILE main.ldr\r\n" + lcInstructionsPiece(1) + "0 STEP\r\n" + lcInstructionsPiece(1) + Lines));
 	QCOMPARE(Test.GetModel()->GetInstructionsData().GetStep(1).Callouts.size(), lcInstructionsMaxCallouts);
 	QVERIFY(Test.GetModel()->GetInstructionsData().GetStep(2) == lcInstructionsStepData());
-	QCOMPARE(gApplication->mProject->GetLoadWarningDetails().size(), size_t(2)); // One for the names and one for the number of callouts.
+	QCOMPARE(lcGetActiveProject()->GetLoadWarningDetails().size(), size_t(2)); // One for the names and one for the number of callouts.
 }
 
 void lcInstructionsDataTests::InstructionsCalloutsRemoveStep_data()
@@ -599,7 +599,7 @@ static QStringList lcEditInstructionsModels(const std::function<void(QListWidget
 	});
 
 	Timer.start(10);
-	gApplication->mProject->ShowModelListDialog();
+	lcGetActiveProject()->ShowModelListDialog();
 
 	return Messages;
 }
@@ -662,7 +662,7 @@ void lcInstructionsDataTests::InstructionsRenamedCallouts()
 	// A copy of a model has the same callouts, and the copy of a submodel changes nothing.
 	QCOMPARE(lcEditInstructionsModels([Model](QListWidget* List)
 	{
-		const lcModel* const Wall = gApplication->mProject->GetModel("wall.ldr");
+		const lcModel* const Wall = lcGetActiveProject()->GetModel("wall.ldr");
 
 		for (const std::pair<const lcModel*, QString>& Copy : { std::pair<const lcModel*, QString>(Model, "copy.ldr"), std::pair<const lcModel*, QString>(Wall, "second wall.ldr") })
 		{
@@ -672,8 +672,8 @@ void lcInstructionsDataTests::InstructionsRenamedCallouts()
 			List->addItem(Item);
 		}
 	}), QStringList());
-	QCOMPARE(gApplication->mProject->GetModels().size(), size_t(5));
-	QCOMPARE(lcGetInstructionsLines(lcGetInstructionsText(gApplication->mProject->GetModel("copy.ldr"))), GetLines());
+	QCOMPARE(lcGetActiveProject()->GetModels().size(), size_t(5));
+	QCOMPARE(lcGetInstructionsLines(lcGetInstructionsText(lcGetActiveProject()->GetModel("copy.ldr"))), GetLines());
 	QCOMPARE(GetLines(), QString("STEP 1 CALLOUT door.ldr | STEP 2 CALLOUT wall.ldr"));
 
 	Model->RedoAction();
@@ -723,7 +723,7 @@ void lcInstructionsDataTests::InstructionsMergedCallouts()
 
 	const lcModel* const Merged = Other->GetMainModel();
 
-	QVERIFY(gApplication->mProject->Merge({ Other.get() }));
+	QVERIFY(lcGetActiveProject()->Merge({ Other.get() }));
 	QCOMPARE(Merged->GetPieces()[0]->GetID(), QString("Merged wall.ldr"));
 	QCOMPARE(lcGetInstructionsLines(lcGetInstructionsText(Merged)), QString("STEP 1 CALLOUT Merged wall.ldr | STEP 2 CALLOUT Merged door.ldr"));
 	QCOMPARE(lcGetInstructionsLines(lcGetInstructionsText(Test.GetModel())), QString("STEP 1 CALLOUT wall.ldr | STEP 2 CALLOUT door.ldr"));
@@ -762,8 +762,8 @@ void lcInstructionsDataTests::InstructionsMirroredCallouts()
 	MCP_VERIFY(Test.Edit({ QJsonObject{ { "op", "mirror" }, { "pieces", Ids }, { "axis", QJsonArray{ 1, 0, 0 } }, { "center", QJsonArray{ 0, 0, 0 } }, { "copy", Copy } } }));
 
 	QCOMPARE(lcGetInstructionsLines(lcGetInstructionsText(Test.GetModel())), Expected);
-	QCOMPARE(lcGetInstructionsLines(lcGetInstructionsText(gApplication->mProject->GetModel("wall mirrored.ldr"))), QString("STEP 1 CALLOUT door mirrored.ldr"));
-	QCOMPARE(lcGetInstructionsLines(lcGetInstructionsText(gApplication->mProject->GetModel("wall.ldr"))), QString("STEP 1 CALLOUT door.ldr"));
+	QCOMPARE(lcGetInstructionsLines(lcGetInstructionsText(lcGetActiveProject()->GetModel("wall mirrored.ldr"))), QString("STEP 1 CALLOUT door mirrored.ldr"));
+	QCOMPARE(lcGetInstructionsLines(lcGetInstructionsText(lcGetActiveProject()->GetModel("wall.ldr"))), QString("STEP 1 CALLOUT door.ldr"));
 
 	MCP_VERIFY(Test.Call("undo"));
 	QCOMPARE(Test.GetLDraw(), Before);

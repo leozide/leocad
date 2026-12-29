@@ -6,6 +6,7 @@
 #include "lc_assettypes.h"
 #include "lc_partkeywords.h"
 
+struct lcModelPieceRename;
 struct lcTrainTrackConnectionType;
 class lcZipFile;
 struct lcLibrarySource;
@@ -196,6 +197,9 @@ public:
 	// Renames the model identity and its index key, rejecting collisions in the same scope.
 	bool RenameModelPieceData(lcPieceData* PieceData, const char* NewName);
 
+	// Returns the rejected input entry without changing the registry, or nullptr on success.
+	const lcModelPieceRename* RenameModelPieceDataBatch(Project* Owner, const std::vector<lcModelPieceRename>& Renames, const std::set<lcPieceData*>& Removed);
+
 	// Rechecks an external/missing identity against the project directory; returns whether it changed.
 	bool RemapProjectPieceData(lcPieceData* PieceData, const QString& ProjectDirectory, bool IsPreview);
 
@@ -294,9 +298,6 @@ public:
 		return mCancelLoading.load();
 	}
 
-	// Notifies consumers to refresh pending/failed asset status.
-	void NotifyAssetStatusChanged();
-
 	// Returns the library-owned asynchronous thumbnail service.
 	lcThumbnailManager* GetThumbnailManager() const
 	{
@@ -319,10 +320,10 @@ public:
 	lcTextureBuildResult BuildTextureData(const lcFileSource& Source);
 
 signals:
-	void AssetStatusChanged();
+	void AssetStatusChanged(lcPieceData* PieceData);
 	void PartLoaded(lcPieceData* PieceData);
 	void PartLoadFailed(lcPieceData* PieceData, const QString& Error);
-	void GeneratedMeshSettled(lcPieceData* PieceData);
+	void GeneratedMeshSettled(const lcPiece* Piece);
 	void ColorsLoaded();
 	void StudStyleChanged();
 

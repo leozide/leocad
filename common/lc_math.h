@@ -1080,11 +1080,21 @@ inline lcMatrix44 lcMatrix44Scale(const lcVector3& Scale)
 
 inline lcMatrix44 lcMatrix44LookAt(const lcVector3& Eye, const lcVector3& Target, const lcVector3& Up)
 {
-	lcVector3 x, y, z;
+	// Independently animated camera channels can coincide or become parallel.
+	lcVector3 z = Eye - Target;
 
-	z = lcNormalize(Eye - Target);
-	x = lcNormalize(lcCross(Up, z));
-	y = lcNormalize(lcCross(z, x));
+	if (lcIsZero(z) || !std::isfinite(z.LengthSquared()))
+		z = lcVector3(0, -1, 0);
+	else
+		z.Normalize();
+
+	lcVector3 x = lcCross(Up, z);
+
+	if (x.LengthSquared() <= LC_EPSILON * LC_EPSILON * Up.LengthSquared() || !std::isfinite(x.LengthSquared()))
+		x = lcCross(fabsf(z.z) < 0.99f ? lcVector3(0, 0, 1) : lcVector3(0, 1, 0), z);
+
+	x.Normalize();
+	const lcVector3 y = lcNormalize(lcCross(z, x));
 
 	lcMatrix44 m;
 
@@ -1093,6 +1103,9 @@ inline lcMatrix44 lcMatrix44LookAt(const lcVector3& Eye, const lcVector3& Target
 	m.r[2] = lcVector4(x[2], y[2], z[2], 0.0f);
 	m.r[3] = m.r[0] * -Eye[0] + m.r[1] * -Eye[1] + m.r[2] * -Eye[2];
 	m.r[3][3] = 1.0f;
+
+	if (!m.GetTranslation().IsFinite())
+		m.SetTranslation(lcVector3(0, 0, 0));
 
 	return m;
 }

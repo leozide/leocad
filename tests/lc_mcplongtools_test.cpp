@@ -218,7 +218,7 @@ void lcMcpLongToolsTests::McpLongCheckModelChanges()
 	QVERIFY(Test.Load(gMcpLongModel));
 
 	const QByteArray Tag = QTest::currentDataTag();
-	Project* const CurrentProject = gApplication->mProject;
+	Project* const CurrentProject = lcGetActiveProject();
 	const auto RemovePiece = [](lcModel* Model)
 	{
 		Model->SetSelectionAndFocusAction({ Model->GetPieces()[0].get() }, nullptr, 0, lcSelectionMode::Single);
@@ -254,7 +254,7 @@ void lcMcpLongToolsTests::McpLongCheckModelChanges()
 		emit gApplication->GetProjectNotifier()->ModelsChanged(&Other);
 	}
 	else
-		gApplication->SetProject(new Project());
+		gApplication->SetProject(gApplication->CreateProject());
 
 	QTest::qWait(20);
 	QCOMPARE(Check->Finished, !Error.isEmpty());
@@ -338,7 +338,7 @@ void lcMcpLongToolsTests::McpLongToolLoading()
 // The steps of the pieces of the first model, and what it can undo.
 static QString lcGetLongSteps(lcMcpLongWindow& Test)
 {
-	const lcModel* const Model = gApplication->mProject->GetModels()[0].get();
+	const lcModel* const Model = lcGetActiveProject()->GetModels()[0].get();
 	QStringList Steps;
 
 	for (const QJsonValue Piece : Test.GetPieces({ { "model", "main.ldr" } }))
@@ -406,7 +406,7 @@ void lcMcpLongToolsTests::McpLongSuggestSteps()
 	MCP_ERROR(Test.Add(), "LeoCAD is busy with suggest_steps");
 
 	// Another model can be changed in the window, and this one can be looked at.
-	gApplication->mProject->SetActiveModel(1, true);
+	lcGetActiveProject()->SetActiveModel(1, true);
 
 	Threads.Release();
 	QVERIFY(Test.Wait([&]() { return Suggest->Finished; }));
@@ -591,8 +591,8 @@ void lcMcpLongToolsTests::McpLongLoad()
 	QVERIFY2(!(*Result)["isError"].toBool(), qPrintable(QJsonDocument(*Result).toJson()));
 	QVERIFY2(Errors.isEmpty(), qPrintable(Errors.join('\n')));
 	QVERIFY2(Count >= 2, qPrintable(QString::number(Count)));
-	QCOMPARE(gApplication->mProject->GetModel("sub.ldr")->GetPieces().size(), size_t(600));
-	QCOMPARE(gApplication->mProject->GetModels().size(), size_t(Tool == "open_project" ? 3 : Tool == "import_models" ? 6 : 4));
+	QCOMPARE(lcGetActiveProject()->GetModel("sub.ldr")->GetPieces().size(), size_t(600));
+	QCOMPARE(lcGetActiveProject()->GetModels().size(), size_t(Tool == "open_project" ? 3 : Tool == "import_models" ? 6 : 4));
 }
 
 void lcMcpLongToolsTests::McpLongLoadCancel_data()
@@ -609,7 +609,7 @@ void lcMcpLongToolsTests::McpLongLoadCancel()
 	QVERIFY(Test.Prepare(Tool));
 	MCP_VERIFY(Test.Add());
 
-	Project* const CurrentProject = gApplication->mProject;
+	Project* const CurrentProject = lcGetActiveProject();
 	const auto GetState = [&]()
 	{
 		QString State = Test.Call("get_project").Text + Test.Call("list_models").Text;
@@ -650,12 +650,12 @@ void lcMcpLongToolsTests::McpLongLoadCancel()
 
 		QVERIFY(!Result);
 		QCOMPARE(Count, StopCount);
-		QCOMPARE(gApplication->mProject, CurrentProject);
+		QCOMPARE(lcGetActiveProject(), CurrentProject);
 		QCOMPARE(GetState(), Before);
 	}
 
 	QVERIFY2(StopCount > 2 && StopCount < 100, qPrintable(QString::number(StopCount)));
-	QCOMPARE(gApplication->mProject->GetModel("sub.ldr")->GetPieces().size(), size_t(600));
+	QCOMPARE(lcGetActiveProject()->GetModel("sub.ldr")->GetPieces().size(), size_t(600));
 }
 
 // A step with one brick for each page.
@@ -739,7 +739,7 @@ void lcMcpLongToolsTests::McpLongExport()
 		if (Count % 3 == 0)
 			Test.GetModel()->SetCurrentStep(1 + Count % 12, true);
 		else if (Count % 3 == 1)
-			gApplication->mProject->SetActiveModel(Count % 2, true);
+			lcGetActiveProject()->SetActiveModel(Count % 2, true);
 		else
 		{
 			Test.Window->grab();
@@ -847,7 +847,7 @@ void lcMcpLongToolsTests::McpLongExportChanges()
 	QVERIFY(Test.Wait([&]() { return GetDone() == 2; }));
 
 	if (Tag == "closed")
-		gApplication->SetProject(new Project());
+		gApplication->SetProject(gApplication->CreateProject());
 	else if (Tag == "window exports")
 	{
 		const lcMcpProjectUse Use("Export");
@@ -862,7 +862,7 @@ void lcMcpLongToolsTests::McpLongExportChanges()
 	}
 	else
 	{
-		lcModel* const ChangedModel = Tag == "other model" ? gApplication->mProject->GetModel("other.ldr") : Model;
+		lcModel* const ChangedModel = Tag == "other model" ? lcGetActiveProject()->GetModel("other.ldr") : Model;
 		ChangedModel->SetSelectionAndFocusAction({ ChangedModel->GetPieces()[0].get() }, nullptr, 0, lcSelectionMode::Single);
 
 		if (Tag == "piece" || Tag == "other model")
@@ -870,7 +870,7 @@ void lcMcpLongToolsTests::McpLongExportChanges()
 		else if (Tag.endsWith("drag"))
 		{
 			// No page is drawn with a piece that is being moved.
-			Model->BeginMouseTool(lcTool::Move, View);
+			QVERIFY(Model->BeginMouseTool(lcTool::Move, View));
 			Model->UpdateMoveTool(lcVector3(200.0f, 0.0f, 0.0f), false, false, false);
 			const int Done = GetDone();
 			QTest::qWait(300);
@@ -942,7 +942,7 @@ void lcMcpLongToolsTests::McpLongExportTime()
 	QVERIFY(Test.Load(lcMakeLongPages(3)));
 
 	QTemporaryDir Folder;
-	const lcInstructions Instructions(gApplication->mProject);
+	const lcInstructions Instructions(lcGetActiveProject());
 	lcInstructionsRenderer Renderer(Instructions);
 	lcInstructionsExportOptions Options;
 	Options.Dpi = 72;

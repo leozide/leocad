@@ -22,7 +22,7 @@ struct lcMcpTestProject
 
 	~lcMcpTestProject()
 	{
-		gApplication->mProject = PreviousProject;
+		gApplication->SetProject(PreviousProject);
 		Current.reset();
 		Library.reset();
 		gApplication->mLibrary = PreviousLibrary;
@@ -37,12 +37,12 @@ struct lcMcpTestProject
 			return false;
 
 		File.close();
-		Current = std::make_unique<Project>();
+		Current = gApplication->CreateProject();
 
 		if (!Current->Load(File.fileName()))
 			return false;
 
-		gApplication->mProject = Current.get();
+		gApplication->SetProject(Current);
 		Current->SetActiveModel(0, false);
 
 		return true;
@@ -54,12 +54,12 @@ struct lcMcpTestProject
 	}
 
 	lcPiecesLibrary* PreviousLibrary = gApplication->mLibrary;
-	Project* PreviousProject = gApplication->mProject;
+	std::shared_ptr<Project> PreviousProject = gApplication->GetProject();
 	std::vector<lcLibraryCategory> PreviousCategories = gCategories;
 	std::unique_ptr<lcPiecesLibrary> Library = std::make_unique<lcPiecesLibrary>(lcStudStyle::Plain, false);
 	bool LibraryLoaded = false;
 	QTemporaryDir Directory;
-	std::unique_ptr<Project> Current;
+	std::shared_ptr<Project> Current;
 	lcMcpCommands Commands;
 };
 
@@ -73,8 +73,7 @@ struct lcMcpTestWindow
 
 		Window->RemoveAllModelTabs();
 		Window.reset();
-		delete gApplication->mProject;
-		gApplication->mProject = nullptr;
+		gApplication->SetProject(nullptr);
 	}
 
 	bool Load(const QByteArray& LDraw)
@@ -82,10 +81,10 @@ struct lcMcpTestWindow
 		if (!Test.Load(LDraw))
 			return false;
 
-		Test.Current.release();
+		Test.Current.reset();
 		Window = std::make_unique<lcMainWindow>();
 		Window->CreateWidgets();
-		gApplication->mProject->SetActiveModel(0, true);
+		lcGetActiveProject()->SetActiveModel(0, true);
 
 		return true;
 	}
@@ -122,7 +121,7 @@ struct lcMcpTestWindow
 
 	lcModel* GetModel() const
 	{
-		return gApplication->mProject->GetActiveModel();
+		return lcGetActiveProject()->GetActiveModel();
 	}
 
 	QString FilePath(const char* FileName) const

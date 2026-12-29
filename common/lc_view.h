@@ -276,6 +276,11 @@ public:
 	void StartPanGesture();
 	void UpdatePanGesture(int dx, int dy);
 	void EndPanGesture(bool Accept);
+	bool IsRollGestureActive() const
+	{
+		return mGestureTool == lcTool::Roll;
+	}
+
 	void StartRollGesture();
 	void UpdateRollGesture(float Angle);
 	void EndRollGesture(bool Accept);
@@ -406,6 +411,7 @@ protected:
 	quint32 mTrackToolSection = ~0U;
 	lcMatrix44 mMouseDownTransform;
 	lcPiece* mMouseDownPiece = nullptr;
+	lcTool mGestureTool = lcTool::Count;
 	int mPanX = 0;
 	int mPanY = 0;
 

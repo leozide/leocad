@@ -60,8 +60,8 @@ static QString lcGetSavedSteps(const lcModel* Model)
 	QBuffer Buffer(&Text);
 	Buffer.open(QIODevice::ReadOnly);
 
-	lcModel Copy("copy.ldr", gApplication->mProject, false);
-	const lcResult<void> Loaded = Copy.LoadLDraw(Buffer, gApplication->mProject);
+	lcModel Copy("copy.ldr", lcGetActiveProject(), false);
+	const lcResult<void> Loaded = Copy.LoadLDraw(Buffer, lcGetActiveProject());
 
 	if (!Loaded)
 		return Loaded.error();
@@ -115,7 +115,7 @@ void lcStepsTests::StepsSaveFewer_data()
 	AddRow("remove step", [](lcModel* Model) { Model->RemoveStepAction(2); Model->RemoveStepAction(2); }, "1:1 2:1 3:1 4:2 at 2");
 	AddRow("delete", [](lcModel* Model) { lcSelectSteps(Model, { 3, 4 }); Model->DeleteSelectedObjects(); }, "1:1 2:2 at 2");
 	AddRow("delete all", [](lcModel* Model) { lcSelectSteps(Model, { 1, 2, 3, 4 }); Model->DeleteSelectedObjects(); }, " at 1");
-	AddRow("move to submodel", [](lcModel* Model) { lcSelectSteps(Model, { 2, 3, 4 }); Model->MoveSelectionToModel(gApplication->mProject->GetModels()[1].get()); }, "1:1 16:2 at 2");
+	AddRow("move to submodel", [](lcModel* Model) { lcSelectSteps(Model, { 2, 3, 4 }); Model->MoveSelectionToModel(lcGetActiveProject()->GetModels()[1].get()); }, "1:1 16:2 at 2");
 	AddRow("edit step", [](lcModel* Model)
 	{
 		lcPieceEdit Edit;
@@ -293,7 +293,7 @@ void lcStepsTests::StepsLoadCurrent()
 		File.close();
 
 		MCP_VERIFY(Test.Call("open_project", { { "path", File.fileName() }, { "discard_changes", true } }));
-		gApplication->mProject->SetActiveModel(ModelIndex, true);
+		lcGetActiveProject()->SetActiveModel(ModelIndex, true);
 		CheckModel();
 	};
 
@@ -371,8 +371,8 @@ void lcStepsTests::CameraSaveHidden()
 
 	QBuffer Buffer(&Text);
 	QVERIFY(Buffer.open(QIODevice::ReadOnly));
-	lcModel Copy("copy.ldr", gApplication->mProject, false);
-	QVERIFY(Copy.LoadLDraw(Buffer, gApplication->mProject));
+	lcModel Copy("copy.ldr", lcGetActiveProject(), false);
+	QVERIFY(Copy.LoadLDraw(Buffer, lcGetActiveProject()));
 	QCOMPARE(Copy.GetCameras().size(), size_t(2));
 	QCOMPARE(Copy.GetCameras()[0]->GetName(), QString("My camera"));
 	QCOMPARE(Copy.GetCameras()[0]->IsHidden(), Hidden);

@@ -6,6 +6,7 @@
 #include "lc_commands.h"
 #include "lc_doublespinbox.h"
 #include "minifig.h"
+#include "lc_modelhistory.h"
 #include "lc_piecedata.h"
 #include "lc_propertieswidget.h"
 #include <QNetworkProxy>
@@ -57,7 +58,7 @@ struct lcMcpBusyWindow : public lcMcpBusyScope, public lcRenderTestWindow
 			return false;
 
 		// It was loaded before it became the project of the application.
-		gApplication->mProject->UpdateFileWatcher();
+		lcGetActiveProject()->UpdateFileWatcher();
 
 		return true;
 	}
@@ -219,13 +220,13 @@ void lcMcpBusyTests::McpBusyMessages()
 		Menu.close();
 	}
 
-	Model->BeginMouseTool(lcTool::Move, View);
+	QVERIFY(Model->BeginMouseTool(lcTool::Move, View));
 	QCOMPARE(GetError(), QString("LeoCAD is busy because the user is changing a value in model 'main.ldr'. Try again in a moment."));
 	QCOMPARE(GetError("get_model"), QString());
 	Model->EndMouseTool(lcTool::Move, View, false);
 
 	// The arguments are checked before the state.
-	Model->BeginMouseTool(lcTool::Move, View);
+	QVERIFY(Model->BeginMouseTool(lcTool::Move, View));
 	MCP_ERROR(Test.Call("edit_model"), "ops: is required");
 	Model->EndMouseTool(lcTool::Move, View, false);
 
@@ -292,7 +293,7 @@ void lcMcpBusyTests::McpSnapshotWhileEditing()
 			}
 
 			States.append(Test.GetLDraw());
-			States.append(QString("%1 %2 %3 %4").arg(Model->GetCurrentStep()).arg(Model->IsEditing()).arg(Model->GetUndoDescription(), Model->GetRedoDescription()));
+			States.append(QString("%1 %2 %3 %4").arg(Model->GetCurrentStep()).arg(Model->IsEditActive()).arg(Model->GetUndoDescription(), Model->GetRedoDescription()));
 
 			for (const std::unique_ptr<lcPiece>& Current : Model->GetPieces())
 				for (int Index = 0; Index < 16; Index++)
@@ -304,7 +305,7 @@ void lcMcpBusyTests::McpSnapshotWhileEditing()
 		if (MouseTool == lcTool::Count)
 			Model->BeginPropertyEdit(lcObjectPropertyId::PieceColor, 0);
 		else
-			Model->BeginMouseTool(MouseTool, View);
+			States.append(Model->BeginMouseTool(MouseTool, View) ? "started" : "not started");
 
 		Step();
 
@@ -337,7 +338,7 @@ void lcMcpBusyTests::McpSnapshotWhileEditing()
 				break;
 
 			default:
-				Model->SetObjectsProperty({ Model->GetPieces()[Piece].get() }, lcObjectPropertyId::PieceColor, Move);
+				States.append(Model->SetObjectsProperty({ Model->GetPieces()[Piece].get() }, lcObjectPropertyId::PieceColor, Move, lcModelHistoryEditMerge::PropertiesEdit) ? "set" : "not set");
 				break;
 			}
 
@@ -376,7 +377,7 @@ void lcMcpBusyTests::McpPropertyEditHistory()
 	lcObject* const Piece = Model->GetPieces()[0].get();
 	const auto GetLists = [Model]() { return Model->GetUndoDescription() + '|' + Model->GetRedoDescription(); };
 
-	Model->SetObjectsProperty({ Piece }, Id, 7);
+	QVERIFY(Model->SetObjectsProperty({ Piece }, Id, 7, lcModelHistoryEditMerge::PropertiesEdit));
 	const QString Before = Test.GetLDraw();
 	const QString Undo = GetLists();
 	QVERIFY(Undo.size() > 1);
@@ -385,16 +386,16 @@ void lcMcpBusyTests::McpPropertyEditHistory()
 	for (const bool Accept : { true, false })
 	{
 		Model->BeginPropertyEdit(Id, 0);
-		QVERIFY(Model->IsEditing());
+		QVERIFY(Model->IsEditActive());
 		Model->EndPropertyEdit(Id, Accept);
-		QVERIFY(!Model->IsEditing());
+		QVERIFY(!Model->IsEditActive());
 		QCOMPARE(GetLists(), Undo);
 		QCOMPARE(Test.GetLDraw(), Before);
 	}
 
 	// A change, taken back.
 	Model->BeginPropertyEdit(Id, 0);
-	Model->SetObjectsProperty({ Piece }, Id, 9);
+	QVERIFY(Model->SetObjectsProperty({ Piece }, Id, 9, lcModelHistoryEditMerge::PropertiesEdit));
 	QVERIFY(Test.GetLDraw() != Before);
 	Model->EndPropertyEdit(Id, false);
 	QCOMPARE(Test.GetLDraw(), Before);
@@ -407,7 +408,7 @@ void lcMcpBusyTests::McpPropertyEditHistory()
 	Model->EndPropertyEdit(Id, true);
 	QVERIFY(Model->CanRedo());
 	Model->BeginPropertyEdit(Id, 0);
-	Model->SetObjectsProperty({ Piece }, Id, 9);
+	QVERIFY(Model->SetObjectsProperty({ Piece }, Id, 9, lcModelHistoryEditMerge::PropertiesEdit));
 	Model->EndPropertyEdit(Id, true);
 	QVERIFY(!Model->CanRedo());
 	QVERIFY(Model->CanUndo());
@@ -462,12 +463,12 @@ void lcMcpBusyTests::McpPropertyFieldHistory()
 
 	// The value is applied while it's typed, Escape takes it back.
 	Position.SetFocus(true);
-	QVERIFY(Model->IsEditing());
+	QVERIFY(Model->IsEditActive());
 	Position.Type("37");
 	QCOMPARE(GetX(), 37.0f);
 	Position.PressKey(Qt::Key_Escape);
 	QCOMPARE(GetX(), 0.0f);
-	QVERIFY(!Model->IsEditing());
+	QVERIFY(!Model->IsEditActive());
 	QCOMPARE(Model->GetUndoDescription(), Before);
 
 	// It's one entry of the undo list, no matter how the edit ends.
@@ -482,9 +483,9 @@ void lcMcpBusyTests::McpPropertyFieldHistory()
 			Position.SetFocus(false);
 
 		QCOMPARE(GetX(), 37.0f);
-		QVERIFY(!Model->IsEditing());
+		QVERIFY(!Model->IsEditActive());
 		QCOMPARE(Model->GetUndoDescription(), QString("Move"));
-		QVERIFY(gApplication->mProject->IsModified());
+		QVERIFY(lcGetActiveProject()->IsModified());
 		Position.SetFocus(false);
 		Model->UndoAction();
 		QCOMPARE(GetX(), 0.0f);
@@ -522,7 +523,7 @@ void lcMcpBusyTests::PropertyFieldAfterReturn()
 	Position.PressKey(Qt::Key_Return);
 	QCOMPARE(GetX(), 52.0f);
 	QVERIFY(Model->IsModified());
-	QVERIFY(!Model->IsEditing());
+	QVERIFY(!Model->IsEditActive());
 	Model->UndoAction();
 	QCOMPARE(GetX(), 37.0f);
 	Model->UndoAction();
@@ -546,7 +547,7 @@ void lcMcpBusyTests::PropertyFieldWithoutFocus()
 	Position.Field->setValue(10.0);
 	Position.Field->setValue(20.0);
 	QCOMPARE(GetX(), 20.0f);
-	QVERIFY(!Model->IsEditing());
+	QVERIFY(!Model->IsEditActive());
 	QVERIFY(Model->IsModified());
 	QCOMPARE(Model->GetUndoDescription(), QString("Move"));
 
@@ -595,9 +596,9 @@ void lcMcpBusyTests::McpPropertyFieldFocus()
 
 	// Undo and redo work too, the field doesn't clear what can be redone.
 	Position.SetFocus(true);
-	QVERIFY(Model->IsEditing());
+	QVERIFY(Model->IsEditActive());
 	QCOMPARE(lcMcpBusyGetState(Test)["accepts_changes"], QJsonValue(true));
-	QVERIFY(Model->IsEditing());
+	QVERIFY(Model->IsEditActive());
 	MCP_VERIFY(Move(60));
 	QCOMPARE(GetX(), 60.0f);
 	Position.SetFocus(false);
@@ -644,7 +645,7 @@ void lcMcpBusyTests::McpPropertyFieldFocus()
 	Position.SetFocus(true);
 	MCP_VERIFY(Test.Edit({ QJsonObject{ { "op", "remove" }, { "pieces", QJsonArray{ Ids[0] } } } }));
 	Position.SetFocus(false);
-	QVERIFY(!Model->IsEditing());
+	QVERIFY(!Model->IsEditActive());
 	MCP_VERIFY(Test.Call("undo"));
 	QCOMPARE(GetX(), 80.0f);
 }
@@ -787,7 +788,7 @@ void lcMcpBusyTests::PropertyFieldWheel()
 
 	QVERIFY(Count > 10);
 	QCOMPARE(Model->GetUndoDescription(), Description);
-	QVERIFY(!Model->IsEditing());
+	QVERIFY(!Model->IsEditActive());
 	MCP_VERIFY(lcMcpBusyAdd(Test));
 }
 
@@ -1267,9 +1268,9 @@ struct lcMcpStress
 		const lcView* const View = Window.Window->GetActiveView();
 		const lcVector3 Position = View->GetCamera()->mPosition, Target = View->GetCamera()->mTargetPosition;
 
-		for (const std::unique_ptr<lcModel>& Model : gApplication->mProject->GetModels())
+		for (const std::unique_ptr<lcModel>& Model : lcGetActiveProject()->GetModels())
 		{
-			State += QString("%1 step %2 editing %3 undo '%4' redo '%5' selected").arg(Model->GetFileName()).arg(Model->GetCurrentStep()).arg(Model->IsEditing() && !Model->IsPropertyEditUnchanged()).arg(Model->GetUndoDescription(), Model->GetRedoDescription());
+			State += QString("%1 step %2 editing %3 undo '%4' redo '%5' selected").arg(Model->GetFileName()).arg(Model->GetCurrentStep()).arg(Model->IsEditActive() && !Model->IsPropertyEditUnchanged()).arg(Model->GetUndoDescription(), Model->GetRedoDescription());
 
 			for (const std::unique_ptr<lcPiece>& Piece : Model->GetPieces())
 				State += QString(" %1%2").arg(Piece->IsSelected()).arg(Piece->IsFocused());
@@ -1671,8 +1672,8 @@ struct lcMcpStress
 				Command(LC_PIECE_DELETE);
 			}
 
-			for (const std::unique_ptr<lcModel>& Model : gApplication->mProject->GetModels())
-				if (Model->IsEditing())
+			for (const std::unique_ptr<lcModel>& Model : lcGetActiveProject()->GetModels())
+				if (Model->IsEditActive())
 					Fail("An edit didn't end");
 
 			if (LongTool && LongTool->Finished)
@@ -1719,8 +1720,8 @@ struct lcMcpStress
 static QString lcMcpBusyGetFile(lcMcpTestWindow& Test)
 {
 	// Pieces with key frames are saved where they are in the current step.
-	for (const std::unique_ptr<lcModel>& Model : gApplication->mProject->GetModels())
-		Model->SetCurrentStep(1, Model.get() == gApplication->mProject->GetActiveModel());
+	for (const std::unique_ptr<lcModel>& Model : lcGetActiveProject()->GetModels())
+		Model->SetCurrentStep(1, Model.get() == lcGetActiveProject()->GetActiveModel());
 
 	return Test.GetLDraw({ { "model", "main.ldr" } }) + Test.GetLDraw({ { "model", "sub.ldr" } });
 }
@@ -1728,7 +1729,7 @@ static QString lcMcpBusyGetFile(lcMcpTestWindow& Test)
 // The first change adds the lines for the author and the name, which undo leaves there.
 static bool lcMcpBusyStart(lcMcpTestWindow& Test)
 {
-	for (const std::unique_ptr<lcModel>& Model : gApplication->mProject->GetModels())
+	for (const std::unique_ptr<lcModel>& Model : lcGetActiveProject()->GetModels())
 	{
 		if (!Test.Call("edit_model", { { "model", Model->GetFileName() }, { "ops", lcMcpBusyAddOps() } }).Ok)
 			return false;
@@ -1790,7 +1791,7 @@ void lcMcpBusyTests::McpStress()
 		Expected = lcMcpBusyGetFile(Test);
 
 		// Everything can be undone and redone.
-		for (const std::unique_ptr<lcModel>& Model : gApplication->mProject->GetModels())
+		for (const std::unique_ptr<lcModel>& Model : lcGetActiveProject()->GetModels())
 		{
 			int Count = 0;
 
@@ -1806,7 +1807,7 @@ void lcMcpBusyTests::McpStress()
 
 		QCOMPARE(lcMcpBusyCompare(lcMcpBusyGetFile(Test), Expected), QString());
 
-		for (const std::unique_ptr<lcModel>& Model : gApplication->mProject->GetModels())
+		for (const std::unique_ptr<lcModel>& Model : lcGetActiveProject()->GetModels())
 			while (!Model->GetUndoDescription().isEmpty())
 				Model->UndoAction();
 
@@ -2044,7 +2045,7 @@ void lcMcpBusyTests::McpProjectState()
 	lcModel* const Model = Test.GetModel();
 	lcView* const View = Test.Window->GetActiveView();
 
-	Model->BeginMouseTool(lcTool::Move, View);
+	QVERIFY(Model->BeginMouseTool(lcTool::Move, View));
 	QCOMPARE(lcMcpBusyGetState(Test)["reason"], QJsonValue("editing"));
 	QVERIFY2(Test.Call("get_project").Text.contains("Can't be changed at the moment: LeoCAD is busy"), qPrintable(Test.Call("get_project").Text));
 	const QStringList EditErrors = lcMcpBusyRead(Test);
@@ -2125,7 +2126,7 @@ void lcMcpBusyTests::McpFileChanged()
 	lcMcpBusyWindow Test;
 	QVERIFY(Test.OpenWindow());
 
-	const QString FileName = gApplication->mProject->GetFileName();
+	const QString FileName = lcGetActiveProject()->GetFileName();
 	QVERIFY(!lcMcpBusyIsFileChanged(Test));
 
 	// Not for LeoCAD's own files.
@@ -2134,7 +2135,7 @@ void lcMcpBusyTests::McpFileChanged()
 	QTest::qWait(500);
 	QVERIFY(!lcMcpBusyIsFileChanged(Test));
 	QVERIFY(lcMcpBusyGetQuestions().isEmpty());
-	QVERIFY(!gApplication->mProject->IsModified());
+	QVERIFY(!lcGetActiveProject()->IsModified());
 
 	QVERIFY(lcMcpBusyWriteFile(FileName, gMcpBusyOtherModel));
 	QTRY_VERIFY(lcMcpBusyIsFileChanged(Test));
@@ -2142,7 +2143,7 @@ void lcMcpBusyTests::McpFileChanged()
 	QVERIFY(!QApplication::activeModalWidget());
 
 	// Nothing can close the project without another question.
-	QVERIFY(gApplication->mProject->IsModified());
+	QVERIFY(lcGetActiveProject()->IsModified());
 	MCP_ERROR(Test.Call("new_project"), "unsaved changes");
 
 	const QStringList Errors = lcMcpBusyRead(Test);
@@ -2161,12 +2162,12 @@ void lcMcpBusyTests::McpFileChanged()
 	lcMcpBusyGetQuestions().first()->button(QMessageBox::No)->click();
 	QVERIFY(lcMcpBusyGetQuestions().isEmpty());
 	QVERIFY(!lcMcpBusyIsFileChanged(Test));
-	QVERIFY(gApplication->mProject->IsModified());
+	QVERIFY(lcGetActiveProject()->IsModified());
 	QCOMPARE(Test.GetPieces().size(), 6);
 	MCP_VERIFY(Test.Call("save_project"));
 	QTest::qWait(500);
 	QVERIFY(lcMcpBusyGetQuestions().isEmpty());
-	QVERIFY(!gApplication->mProject->IsModified());
+	QVERIFY(!lcGetActiveProject()->IsModified());
 }
 
 void lcMcpBusyTests::McpFileChangedAnswers()
@@ -2174,7 +2175,7 @@ void lcMcpBusyTests::McpFileChangedAnswers()
 	lcMcpBusyWindow Test;
 	QVERIFY(Test.OpenWindow());
 
-	const QString FileName = gApplication->mProject->GetFileName();
+	const QString FileName = lcGetActiveProject()->GetFileName();
 	int Count = 0;
 	const auto Ask = [&]()
 	{
@@ -2190,7 +2191,7 @@ void lcMcpBusyTests::McpFileChangedAnswers()
 	MCP_VERIFY(lcMcpBusyAdd(Test));
 	lcMcpBusyGetQuestions().first()->button(QMessageBox::Yes)->click();
 	QCOMPARE(Test.GetPieces().size(), 1);
-	QVERIFY(!gApplication->mProject->IsModified());
+	QVERIFY(!lcGetActiveProject()->IsModified());
 	QVERIFY(!lcMcpBusyIsFileChanged(Test));
 	QVERIFY(lcMcpBusyGetQuestions().isEmpty());
 
@@ -2214,7 +2215,7 @@ void lcMcpBusyTests::McpFileChangedAnswers()
 	MCP_VERIFY(Test.Call("save_project", { { "path", Test.FilePath("other.mpd") } }));
 	QVERIFY(lcMcpBusyGetQuestions().isEmpty());
 	QVERIFY(!lcMcpBusyIsFileChanged(Test));
-	QVERIFY(!gApplication->mProject->IsModified());
+	QVERIFY(!lcGetActiveProject()->IsModified());
 }
 
 // The question waits until the user is done with a dialog, it could cover it.
@@ -2228,7 +2229,7 @@ void lcMcpBusyTests::McpFileChangedInDialog()
 	Dialog.setWindowTitle("Dialog");
 	Dialog.show();
 
-	QVERIFY(lcMcpBusyWriteFile(gApplication->mProject->GetFileName(), gMcpBusyOtherModel));
+	QVERIFY(lcMcpBusyWriteFile(lcGetActiveProject()->GetFileName(), gMcpBusyOtherModel));
 	QTRY_VERIFY(lcMcpBusyIsFileChanged(Test));
 	QTest::qWait(500);
 	QVERIFY(lcMcpBusyGetQuestions().isEmpty());

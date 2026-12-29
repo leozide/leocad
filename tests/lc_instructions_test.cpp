@@ -181,9 +181,9 @@ void lcInstructionsTests::InstructionsPageImages()
 
 	lcMcpTestWindow Test;
 	QVERIFY(Test.Load(lcGetInstructionsModel()));
-	gApplication->mProject->GetMainModel()->WaitForAssets();
+	lcGetActiveProject()->GetMainModel()->WaitForAssets();
 
-	lcInstructions Instructions(gApplication->mProject);
+	lcInstructions Instructions(lcGetActiveProject());
 	lcInstructionsRenderer Renderer(Instructions);
 
 	// The nine steps and the parts list.

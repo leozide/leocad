@@ -2243,12 +2243,20 @@ void lcInstructionsDialog::Undo()
 	const lcStep StepNumber = Step && Step->Model == Model ? Step->Step : 1;
 	const lcModel* const StepModel = Step ? Step->Model : nullptr;
 
+	lcResult<void> Result;
+
 	{
 		const QScopedValueRollback<bool> ChangingModel(mChangingModel, true);
 
 		// Something else can be selected since then.
-		while (Model->GetCurrentHistoryRevision() == Revision)
-			Model->UndoAction();
+		while (Result && Model->GetCurrentHistoryRevision() == Revision)
+			Result = Model->Undo();
+	}
+
+	if (!Result)
+	{
+		ShowResult(Result, tr("Undo"));
+		return;
 	}
 
 	UpdateModelSteps(Model);
@@ -2273,11 +2281,19 @@ void lcInstructionsDialog::Redo()
 	const lcModel* const StepModel = Step ? Step->Model : nullptr;
 	const lcStep StepNumber = Step ? Step->Step : 1;
 
+	lcResult<void> Result;
+
 	{
 		const QScopedValueRollback<bool> ChangingModel(mChangingModel, true);
 
-		while (Model->GetCurrentHistoryRevision() != Revision && Model->CanRedo())
-			Model->RedoAction();
+		while (Result && Model->GetCurrentHistoryRevision() != Revision && Model->CanRedo())
+			Result = Model->Redo();
+	}
+
+	if (!Result)
+	{
+		ShowResult(Result, tr("Redo"));
+		return;
 	}
 
 	UpdateModelSteps(Model);

@@ -65,16 +65,11 @@ lcPiece::lcPiece(const lcPiece& Other)
 
 lcPiece::~lcPiece()
 {
+	InvalidateHandles();
+
 	lcView::RemoveEditingPathsFor(this, nullptr);
 
 	lcGetPiecesLibrary()->CancelSynthMesh(this);
-
-	if (mPieceData)
-	{
-		lcPiecesLibrary* Library = lcGetPiecesLibrary();
-		mPieceData.Reset();
-		Library->NotifyAssetStatusChanged();
-	}
 
 	delete mMesh;
 }
@@ -110,6 +105,8 @@ void lcPiece::SetPieceData(lcPieceDataRef PieceDataRef, const QString& ID, bool 
 
 	if (!ID.isEmpty())
 		mID = ID;
+	else if (mPieceData && mPieceData->IsModel())
+		mID = mPieceData->GetModel()->GetFileName();
 	else if (mPieceData)
 		mID = mPieceData->mFileName;
 	else
@@ -128,10 +125,6 @@ void lcPiece::SetPieceData(lcPieceDataRef PieceDataRef, const QString& ID, bool 
 	}
 	else if (PreviousData && DataChanged)
 		UpdateMesh();
-
-	PreviousData.Reset();
-
-	Library->NotifyAssetStatusChanged();
 }
 
 bool lcPiece::SetPieceId(lcPieceData* PieceData)
@@ -144,9 +137,13 @@ bool lcPiece::SetPieceId(lcPieceData* PieceData)
 	return true;
 }
 
-void lcPiece::UpdateID()
+bool lcPiece::UpdateID(const lcModelPieceRename& Rename)
 {
-	mID = mPieceData->mFileName;
+	if (mPieceData != Rename.PieceData)
+		return false;
+
+	mID = Rename.NewName;
+	return true;
 }
 
 void lcPiece::SaveLDraw(QTextStream& Stream) const
@@ -555,8 +552,10 @@ void lcPiece::DrawSynthInterface(lcContext* Context, const lcMatrix44& WorldMatr
 	Context->EnableColorBlend(false);
 }
 
-QVariant lcPiece::GetPropertyValue(lcObjectPropertyId PropertyId) const
+QVariant lcPiece::GetPropertyValue(lcObjectPropertyId PropertyId, std::optional<lcStep> Step) const
 {
+	Q_UNUSED(Step);
+
 	switch (PropertyId)
 	{
 	case lcObjectPropertyId::PieceId:

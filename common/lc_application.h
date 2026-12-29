@@ -14,6 +14,7 @@ class lcMcpSignalHandler;
 class lcMcpStdio;
 struct lcMcpHttpSettings;
 class lcPiecesLibrary;
+class lcPythonRuntime;
 enum class lcViewSphereLocation;
 
 enum class lcShadingMode
@@ -163,9 +164,35 @@ public:
 	lcApplication& operator=(const lcApplication&) = delete;
 	lcApplication& operator=(lcApplication&&) = delete;
 
-	void SetProject(Project* Project);
+	bool GetAddKeys() const
+	{
+		return mAddKeys;
+	}
+
+	void SetAddKeys(bool AddKeys);
+
+	std::shared_ptr<Project> CreateProject();
+	void SetProject(std::shared_ptr<Project> NewProject);
+	const std::shared_ptr<Project>& GetProject() const { return mProject; }
+	lcResult<std::shared_ptr<Project>> LoadProject(const QString& FileName);
+	// The function is the one of Project::SetLoadProgress(). There is an error if it stops this.
+	lcResult<std::shared_ptr<Project>> LoadProject(const QString& FileName, const std::function<bool()>& Progress);
+	// The caller has already confirmed any unsaved changes.
+	lcResult<void> LoadAndSetProject(const QString& FileName);
+	lcResult<void> LoadAndSetProject(const QString& FileName, const std::function<bool()>& Progress);
+
+	// Interactive operations return false for cancellation and an error for failure.
+	lcResult<bool> ActivateProject(std::shared_ptr<Project> Target);
+	lcResult<bool> ReplaceProject(std::shared_ptr<Project> Target, const QString& FileName);
+	lcResult<bool> ReloadProject(std::shared_ptr<Project> Target);
+	lcResult<bool> SaveProject(std::shared_ptr<Project> Target);
+	lcResult<bool> SaveProjectAs(const std::shared_ptr<Project>& Target, const QString& FileName);
+	lcResult<bool> PromptSaveProjectAs(std::shared_ptr<Project> Target);
+	lcResult<bool> ConfirmSave(std::shared_ptr<Project> Target);
+
 	lcStartupMode Initialize(const QList<QPair<QString, bool>>& LibraryPaths);
 	void Shutdown();
+	lcPythonRuntime* GetPythonRuntime();
 	void ShowPreferencesDialog();
 	void ResetInterfaceColors(lcPreferences& Preferences, lcColorTheme ColorTheme);
 	void SaveTabLayout() const;
@@ -208,7 +235,6 @@ public:
 		return &mProjectNotifier;
 	}
 
-	Project* mProject = nullptr;
 	lcPiecesLibrary* mLibrary = nullptr;
 	lcPreferences mPreferences;
 	lcClipboardData mClipboard;
@@ -230,11 +256,15 @@ protected:
 	void SaveMcpRecoveryFile(bool Exiting);
 	void OpenMcpRecoveryFile(const QString& FileName);
 
-	lcProjectNotifier mProjectNotifier;
-	QPointer<QMessageBox> mMcpRecoveryQuestion;
+	void DetachProject();
+	void AttachProject();
+
 	QString mDefaultStyle;
 	bool mCustomStyleApplied = false;
+	bool mShuttingDown = false;
 
+	lcProjectNotifier mProjectNotifier;
+	QPointer<QMessageBox> mMcpRecoveryQuestion;
 	std::unique_ptr<lcMcpCommands> mMcpCommands;
 	std::unique_ptr<lcMcpProtocol> mMcpProtocol;
 	std::unique_ptr<lcMcpHttpServer> mMcpServer;
@@ -244,6 +274,23 @@ protected:
 	QByteArray mMcpGeneratedToken;
 	bool mMcpStdioEnabled = false;
 	QString mMcpRecoveryFileName;
+
+#ifdef LC_ENABLE_PYTHON
+	void RequestMainWindowClose();
+	bool mMainWindowClosePending = false;
+	std::unique_ptr<lcPythonRuntime> mPythonRuntime;
+#endif
+
+private:
+	Q_SIGNAL void ProjectReleased(Project* Released);
+
+	lcResult<std::shared_ptr<Project>> LoadProjectFromAbsolutePath(const QString& Path, const std::function<bool()>& Progress);
+	lcResult<bool> ReplaceProjectFromAbsolutePath(const std::shared_ptr<Project>& Target, const QString& Path);
+	static lcResult<QString> ResolveProjectPath(const QString& FileName);
+
+	std::shared_ptr<Project> mProject;
+	QObject mProjectCleanup;
+	bool mAddKeys = false;
 };
 
 extern lcApplication* gApplication;
@@ -255,7 +302,7 @@ inline lcPiecesLibrary* lcGetPiecesLibrary()
 
 inline Project* lcGetActiveProject()
 {
-	return gApplication->mProject;
+	return gApplication->GetProject().get();
 }
 
 inline lcPreferences& lcGetPreferences()

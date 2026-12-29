@@ -381,11 +381,21 @@ void lcLoadDefaultColors(lcStudStyle StudStyle)
 		lcLoadColorFile(ConfigFile, StudStyle);
 }
 
-int lcGetColorIndex(quint32 ColorCode)
+int lcFindColorIndex(quint32 ColorCode)
 {
 	for (size_t ColorIdx = 0; ColorIdx < gColorList.size(); ColorIdx++)
 		if (gColorList[ColorIdx].Code == ColorCode)
 			return (int)ColorIdx;
+
+	return -1;
+}
+
+int lcGetColorIndex(quint32 ColorCode)
+{
+	const int ColorIndex = lcFindColorIndex(ColorCode);
+
+	if (ColorIndex != -1)
+		return ColorIndex;
 
 	// LDraw files write direct colors as 0x2RRGGBB, unless the configuration file defines a color with that code.
 	if ((ColorCode & 0xff000000) == LC_COLOR_LDRAW_DIRECT)

@@ -20,7 +20,7 @@ under a virtual display. Windows, macOS and Qt 5.9 have never been built.
 | Phase 3, package D: render and part designer | the old render dialogs and the scene for POV-Ray are repaired, reviewed, fixed; decorating parts: done, reviewed, fixed; a renderer in LeoCAD waits for a decision. Upstream added eyesight-ng as a third program for rendering |
 | Upstream | everything up to 72b5bc56 of 2026-12-29 is merged (steps 19, 20 and 23); a pull request has open points, see step 19 |
 
-Last full test run (fixes of review 13, step 22): unit 293 passed; integration 1757 offscreen (185 skipped) and 1940 native (2 skipped); process test 26 of 26; tool scripts 25 of 25; Qt 5 and Qt 6 alike. The native run had the full
+Last full test run (fixes of review 15, step 24): unit 294 passed; integration 1808 offscreen (190 skipped) and 1996 native (2 skipped); process test 26 of 26; tool scripts 25 of 25; window tests 6 of 6; Qt 5 and Qt 6 alike. The native run had the full
 parts library and the sample files; the 2 need the PDF programs and folders for POV-Ray scenes.
 
 ### Waiting for the user
@@ -85,6 +85,7 @@ Render and parts (later list of package D):
 - Instructions: no arrows or cover page, and new pieces behind others can't be seen. The orange outline is hard to see on brown and orange parts.
 - Suggested steps: tall thin parts stand early, and nothing checks if new pieces can be seen. The window shows no picture of a step before it's applied.
 - Removing step 1 can leave two key frames at step 1 for a piece, camera or light. It was like that before, and a test pins it.
+- A model whose submodels have hundreds of thousands of pieces close together doesn't show all of them. The limit was only measured with software OpenGL.
 - The instruction text of `get_snapshot` in large projects: far sections are simplified; `detail: "exact"`
   gives the complete picture.
 
@@ -745,3 +746,47 @@ steps that are saved in a folder with `%1` or similar in its name get the right 
 Tests on 4ad15d65, Qt 5 and Qt 6 alike, the same as before the merge: unit 293; integration 1757 offscreen (185 skipped) and 1940 native (2 skipped); process test 26 of 26; tool scripts 25 of 25.
 
 **Not tried**: a build with Python and upstream's tests for it (`tests/python_bindings.py`), because pybind11 isn't on this computer.
+
+### 24. Review 15 and its fixes — 2026-12-29
+
+A re-check of the program after steps 21 to 23, on 37b15ab6: files with many submodels, dialogs and signals, descriptions, broken lines, pictures and connections.
+
+**Found and fixed**, each with a test that failed before unless it says otherwise:
+
+- **A file of 3 to 9 KB kept LeoCAD busy for minutes** (19540196) if all of its 245,000 to 500,000 submodels are in the same place. Everything but the drawing was fast. The window was drawn once inside of `open_project`, because a view is drawn when it gets its size, and once
+  before the answer was sent, with up to 1.5 million draw calls. The 4 GB were the queue of llvmpipe, which keeps everything until it's drawn. The simplified models for large projects were in use, but they only help if a model is small in the picture or outside of it.
+  Now there is a limit for what a picture costs, see [large-models.md](large-models.md#many-pieces-in-the-same-place). Exact copies in the same place are left out first, which looks the same. Resizing doesn't draw, the answer is sent before the next picture, and `open_project` doesn't replace the project
+  of the user if its client is gone.
+
+  | Qt 6, software OpenGL | open before | after | snapshot before | after | memory before | after |
+  |---|---|---|---|---|---|---|
+  | 3 levels of 79 (499,359 submodels) | 141 s | 0.2 s | 71 s | 0.1 s | 4.1 GB | 0.4 GB |
+  | 4 levels of 22 (245,410) | 62 s | 0.1 s | 35 s | 0.1 s | 4.1 GB | 0.4 GB |
+  | 3 levels of 79, all next to each other | more than 100 s | 0.2 s | - | 0.4 s | - | 0.8 GB |
+  | park with 9,998,736 parts | 50 s | 48 s | 0.8 s | 0.8 s | 6.2 GB | 6.2 GB |
+
+  The park doesn't reach the limit, so it's drawn as before. The first call after opening it takes 2 s longer (4.7 s for a summary), because the first picture of the window is drawn then and not before the answer; both calls together need the same time. The worst file that was found, 22^4 copies of a part with 20,000 faces, opens in 0.1 s, and each frame of the window takes 8 s. A click into the 79^3 model takes 1.7 s.
+- **SIGTERM, SIGINT and SIGHUP didn't end LeoCAD while a dialog of the system was open** (d682483d). After the copy is saved, dialogs are closed as with *Cancel*. If one doesn't close, LeoCAD ends after 5 s without it, or after 30 s during an export of the instructions. This is the point that step 22 left open.
+- **Descriptions that begin like a command were lost** (30c35941), such as `Name: x` or `!LEOCAD MODEL ...`. They are saved as `0 // Name: x` now, like the ones with `FILE` since step 21, wherever they come from. `put_model` refuses `0 FILE` without a name, and warns if the name is another one.
+- **A piece with 12 numbers was read as the part "dat" by `open_project`** (58348d61), and refused by `import_models`. All tools use the same function now, and errors name the line in the file.
+- **No warning for pictures with names of more than 255 characters** (94b29195).
+- **Without a token, idle connections could keep others out for 5 minutes** (e930a4cd). They are closed after 5 seconds, or sooner if there is no room.
+- **The folder `textures` can be a link again** (97d6da0f), links in it that lead out of it are still refused. [decorate.md](decorate.md#pictures-in-other-files) says what this protects against.
+- **Undo that would make too many submodels names the one that has grown** (35dac963).
+- The recovery question in a program without `--mcp` was tested with late answers (54b0c6e5). It worked, nothing was changed.
+
+`tests/mcp_window_test.py` is new. It starts LeoCAD with an X server of its own, for all of this that needs a real window.
+
+**Different for users**
+
+- A file with a piece line that has a number missing, or letters directly after a number, can't be opened anymore. Before, it got a wrong part.
+- Models with some hundred thousand submodels close to each other don't show all of them, `get_snapshot` with `detail: "exact"` fails for them, and so does an image or an export of pictures above a higher limit.
+- Descriptions with these words have a `//` in the file. Older versions and other programs show it.
+- Clients of a server without a token have to connect again after 5 seconds without a request. HTTP clients do this by themselves.
+
+**Decided**: if the client closes standard input while a dialog is open or there are changes, the window still stays, as documented. A signal ends it then.
+
+Each commit had the whole test run before it was pushed. Tests on 54b0c6e5, Qt 5 and Qt 6 alike: unit 294; integration 1808 offscreen (190 skipped) and 1996 native (2 skipped); process test 26 of 26; tool scripts 25 of 25; window tests 6 of 6.
+In the complete run one of the window tests failed with Qt 5, because it didn't look for a dialog as small as that one. The test was corrected, and the window tests ran again with both versions; the C++ code is the same.
+
+**Not tried**: a graphics card. The costs were measured with software OpenGL, a card needs less for each pixel, so the limit is on the safe side, but what its driver does with memory isn't known. Windows and macOS, whose file dialogs have their own event loop too, and on Windows Ctrl+C.

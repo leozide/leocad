@@ -144,6 +144,9 @@ eyesight-ng, another renderer for LDraw files, which makes a renderer of our own
 **Review 14 is done**, the first one after both merges of upstream. It found nothing that the merges broke, and its findings are fixed, see *Review 14 and its fixes* in [progress-mcp.md](progress-mcp.md): limits for submodels, the same refusals in
 all tools, links and folders of pictures, and files with many colors or drawn parts.
 
+**Review 15 is done**, a re-check after the third merge, and its findings are fixed, see *Review 15 and its fixes* in [progress-mcp.md](progress-mcp.md): small files with very many submodels in one place, signals while a dialog of the system is open, descriptions that begin like
+a command, the same rules for broken lines, and connections to a server without a token. The mark `//` before such a description is one of the additions to the file format that upstream has to approve.
+
 ### Next steps, in order
 
 1. **Finish the fix pass (Opus).** Its own list is in

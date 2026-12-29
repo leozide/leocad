@@ -2218,6 +2218,50 @@ void lcMcpBusyTests::McpFileChangedAnswers()
 	QVERIFY(!lcGetActiveProject()->IsModified());
 }
 
+// With unsaved changes there are more choices, which don't stop clients either.
+void lcMcpBusyTests::McpFileChangedUnsaved()
+{
+	lcMcpBusyWindow Test;
+	QVERIFY(Test.OpenWindow());
+
+	const QString FileName = lcGetActiveProject()->GetFileName();
+	int Count = 0;
+	const auto Ask = [&]()
+	{
+		MCP_VERIFY(lcMcpBusyAdd(Test));
+		QVERIFY(lcMcpBusyWriteFile(FileName, gMcpBusyOtherModel + QByteArray("0 // ") + QByteArray::number(++Count) + "\n"));
+		QTRY_COMPARE(lcMcpBusyGetQuestions().size(), 1);
+		QVERIFY(!QApplication::activeModalWidget());
+		QVERIFY(lcMcpBusyGetQuestions().first()->button(QMessageBox::Save));
+		MCP_VERIFY(lcMcpBusyAdd(Test));
+		QCOMPARE(lcMcpBusyGetState(Test)["accepts_changes"], QJsonValue(true));
+	};
+
+	Ask();
+
+	if (QTest::currentTestFailed())
+		return;
+
+	const int PieceCount = Test.GetPieces().size();
+	QCOMPARE(lcMcpBusyGetQuestions().first()->defaultButton(), qobject_cast<QPushButton*>(lcMcpBusyGetQuestions().first()->button(QMessageBox::No)));
+	lcMcpBusyGetQuestions().first()->reject();
+	QVERIFY(!lcMcpBusyIsFileChanged(Test));
+	QCOMPARE(Test.GetPieces().size(), PieceCount);
+	QVERIFY(lcGetActiveProject()->IsModified());
+	QTRY_VERIFY(lcMcpBusyGetQuestions().isEmpty());
+
+	Ask();
+
+	if (QTest::currentTestFailed())
+		return;
+
+	lcMcpBusyGetQuestions().first()->button(QMessageBox::Discard)->click();
+	QCOMPARE(Test.GetPieces().size(), 1);
+	QVERIFY(!lcGetActiveProject()->IsModified());
+	QVERIFY(!lcMcpBusyIsFileChanged(Test));
+	QVERIFY(lcMcpBusyGetQuestions().isEmpty());
+}
+
 // The question waits until the user is done with a dialog, it could cover it.
 void lcMcpBusyTests::McpFileChangedInDialog()
 {

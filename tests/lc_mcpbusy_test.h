@@ -40,6 +40,7 @@ private slots:
 	void McpToolInTool();
 	void McpFileChanged();
 	void McpFileChangedAnswers();
+	void McpFileChangedUnsaved();
 	void McpFileChangedInDialog();
 	void McpRecoveryQuestion();
 };

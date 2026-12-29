@@ -38,7 +38,8 @@ The first limits are also used for pictures in files that are opened. One file c
 when the file is opened, also in the result of `open_project`.
 
 The largest files that these limits allow were opened and drawn with less than 3 GB of memory for all of LeoCAD: 8 pictures of 32 megapixels with 16 bits for a color needed 2.9 GB, and 4096 parts with a picture of 256 x 256 pixels each 2.4 GB. A file
-with 10,000 parts and tiny pictures needs 0.5 GB. If there isn't enough memory for a file, the project that was open before stays open.
+with 10,000 parts and tiny pictures needs 0.5 GB. If there isn't enough memory for a file, LeoCAD usually refuses it and keeps the project that was open,
+but it can also crash, because Qt itself doesn't handle this everywhere.
 
 ## Parts that are not used
 

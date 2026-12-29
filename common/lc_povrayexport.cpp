@@ -1,5 +1,6 @@
 #include "lc_global.h"
 #include "lc_povrayexport.h"
+#include "lc_qutils.h"
 #include "camera.h"
 #include "lc_application.h"
 #include "lc_file.h"
@@ -134,7 +135,7 @@ bool lcPOVRayExporter::CanInclude(const QString& FileName, bool UseLGEO)
 {
 	const auto IsInvalid = [](QChar Character) { return Character.unicode() < 32 || Character.unicode() > 255 || Character == QLatin1Char('"'); };
 
-	if (FileName.isEmpty() || !lcPiecesLibrary::IsPlainFileName(FileName) || std::any_of(FileName.begin(), FileName.end(), IsInvalid))
+	if (FileName.isEmpty() || !lcPiecesLibrary::IsPlainFileName(FileName) || lcIsDeviceName(FileName) || std::any_of(FileName.begin(), FileName.end(), IsInvalid))
 		return false;
 
 	const QStringList Folders = GetIncludeFolders(UseLGEO);

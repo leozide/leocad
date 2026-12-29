@@ -30,6 +30,7 @@ private slots:
 	void RenderBlenderFolders();
 	void RenderBlenderCheck();
 	void RenderWindowsCommandLine();
+	void RenderDeviceNames();
 	void RenderBatchFiles();
 	void RenderJson();
 	void RenderBlenderMissing_data();

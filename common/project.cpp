@@ -4510,12 +4510,7 @@ lcResult<void> Project::ExportHTML(const lcHTMLExportOptions& Options)
 			SafeName = SafeName.left(60) + '-' + QString::fromLatin1(Digest.left(16));
 		}
 
-		// Windows reserves device names even when a file has an extension.
-		const QString UpperName = SafeName.toUpper();
-		const bool NumberedDevice = UpperName.size() == 4 && (UpperName.startsWith(QLatin1String("COM")) || UpperName.startsWith(QLatin1String("LPT"))) &&
-			UpperName[3] >= QLatin1Char('1') && UpperName[3] <= QLatin1Char('9');
-
-		if (UpperName == QLatin1String("CON") || UpperName == QLatin1String("PRN") || UpperName == QLatin1String("AUX") || UpperName == QLatin1String("NUL") || NumberedDevice)
+		if (lcIsDeviceName(SafeName))
 			SafeName.prepend('_');
 
 		return SafeName;

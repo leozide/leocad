@@ -200,6 +200,13 @@ QString lcGetPlainToolTip(const QString& Text)
 	return Qt::mightBeRichText(Text) ? QLatin1String("<span>") + Text.toHtmlEscaped() + QLatin1String("</span>") : Text;
 }
 
+bool lcIsDeviceName(const QString& FileName)
+{
+	static const QRegularExpression Device(QLatin1String("^(CON|PRN|AUX|NUL|CONIN\\$|CONOUT\\$|(COM|LPT)[0-9\\x{b9}\\x{b2}\\x{b3}])\\s*([.:].*)?$"), QRegularExpression::CaseInsensitiveOption | QRegularExpression::DotMatchesEverythingOption);
+
+	return Device.match(FileName.trimmed()).hasMatch();
+}
+
 bool lcIsBatchFile(const QString& FileName)
 {
 	QString Name = FileName;

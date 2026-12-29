@@ -1059,6 +1059,17 @@ void lcRenderDialogTests::RenderWindowsCommandLine()
 	QCOMPARE(lcGetWindowsCommandLine({}), QString());
 }
 
+void lcRenderDialogTests::RenderDeviceNames()
+{
+	for (const char* Name : { "nul", "NUL.inc", "con.a.inc", "Aux", "prn ", "com1", "LPT9.txt", "com0", "nul .inc", "nul:", "conin$", "CONOUT$.inc" })
+		QVERIFY2(lcIsDeviceName(Name), Name);
+
+	QVERIFY(lcIsDeviceName(QString("com%1.inc").arg(QChar(0xb2))));
+
+	for (const char* Name : { "", "null.inc", "console.inc", "com.inc", "com10.inc", "acon", "a.nul", "lpt", "colors.inc", "_nul" })
+		QVERIFY2(!lcIsDeviceName(Name), Name);
+}
+
 void lcRenderDialogTests::RenderBatchFiles()
 {
 	for (const char* Name : { "C:/a.bat", "a.CMD", "a.cmd.", "a.bat ", "a.bat. .", "a.bat::$DATA", "C:/a.bat::$DATA", "C:\\a.exe:b.bat", "a.exe:b", "C:a.exe:", "\\\\?\\C:\\a.exe:b", "1:/a.exe" })

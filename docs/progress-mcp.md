@@ -17,10 +17,10 @@ under a virtual display. Windows, macOS and Qt 5.9 have never been built.
 | Phase 3, package B: exchange and parts | done as far as it needs no data of Rebrickable (commits 1 to 11 of the design), reviewed, fixed |
 | Phase 3, package C: instruction maker | stage 1 (steps) done and reviewed; stage 2 (pages, window, PDF and pictures, MCP tools) done, reviewed, fixed; stage 3 (callouts, movable items) done, reviewed, fixed |
 | MCP while dialogs are open | tools that only read work at any time; changing tools work in six kinds of dialogs and name the window that is in the way otherwise; the instructions window can stay open and follows the changes (stages 1 to 3 of the design); large checks, suggested steps and exports of the instructions run while LeoCAD can be used (stage 4). All stages done, not reviewed yet |
-| Phase 3, package D: render and part designer | the old render dialogs and the scene for POV-Ray are repaired, reviewed, fixed; decorating parts: done, not reviewed yet; a renderer in LeoCAD waits for a decision. Upstream added eyesight-ng as a third program for rendering |
+| Phase 3, package D: render and part designer | the old render dialogs and the scene for POV-Ray are repaired, reviewed, fixed; decorating parts: done, reviewed, fixed; a renderer in LeoCAD waits for a decision. Upstream added eyesight-ng as a third program for rendering |
 | Upstream | everything up to 8ec31cbe of 2026-12-28 is merged (steps 19 and 20); a pull request has open points, see step 19 |
 
-Last full test run (long tools, step 18): unit 290 passed; integration 1577 offscreen (166 skipped) and 1741 native (2 skipped); process test 26 of 26; tool scripts 23 of 23; Qt 5 and Qt 6 alike. The native run had the full
+Last full test run (second merge of upstream, step 20): unit 291 passed; integration 1644 offscreen (171 skipped) and 1813 native (2 skipped); process test 26 of 26; tool scripts 23 of 23; Qt 5 and Qt 6 alike. The native run had the full
 parts library and the sample files; the 2 need the PDF programs and folders for POV-Ray scenes.
 
 ### Waiting for the user
@@ -80,6 +80,8 @@ Render and parts (later list of package D):
 - Rendering was never tried with a real POV-Ray or Blender, nor on Windows and macOS. In the scene for POV-Ray, lights of the model are 25 times too far away, and the default lights make hard shadows.
 - The Blender add-on is compared with a checksum from the same address it is downloaded from.
 - Decorated parts: one picture for each part, flat faces only, and no stickers as parts of their own. Pictures on parts in Studio files are still not read.
+- No tool deletes an ordinary model of the project, only decorated parts.
+- Opening a file with 10,000 different parts takes 19 to 60 s, because the list of all parts to load is searched again for each of them.
 - Instructions: no arrows or cover page, and new pieces behind others can't be seen. The orange outline is hard to see on brown and orange parts.
 - Suggested steps: tall thin parts stand early, and nothing checks if new pieces can be seen. The window shows no picture of a step before it's applied.
 - Removing step 1 can leave two key frames at step 1 for a piece, camera or light. It was like that before, and a test pins it.
@@ -387,7 +389,23 @@ after they are opened and saved again. ("Make decorated parts")
 
 Tests on a6ec33fa with the window: unit 278; integration 1408 offscreen (121 skipped) and 1527 native (2 skipped); process test 22 of 22; tool scripts 22 of 22; Qt 5 and Qt 6 alike.
 
-**Not tried**: other programs that open these files, Windows and macOS. Pictures with an orientation in their EXIF data are read without it.
+**Not tried**: other programs that open these files, Windows and macOS.
+
+**Review fixes** (2026-12-28). The tests failed before, unless it says something else.
+
+- **Descriptions like `FILE evil.ldr` or `!DATA x.png` made an empty model**, and `!LEOCAD PART BASE 3001.dat` replaced the base part. They are refused, and a new part is read back and compared before it's added.
+- **A file of 4 MB with 10,000 parts and pictures needed 5.5 GB** and wasn't opened. It needs 0.5 GB now. A file can have 4096 pictures; the largest files within the limits needed up to 2.9 GB. Refused pictures are in the warnings when a file is
+  opened. If a file still needs too much memory, it's refused and the project that was open stays, but not always: with 60,000 parts and little memory left, 8 of 12 tries ended like this and 4 with a crash in the settings class of Qt. There is no
+  test for it.
+- **After 64 tries with `decorate_part` all further pictures were refused.** New parts that no piece uses are not saved and not counted now, and `remove` removes a part. The rules are in [decorate.md](decorate.md#parts-that-are-not-used).
+- CSV parts lists: names with commas added columns, and names like `=1+1` were formulas. They get an apostrophe in front. Tooltips of parts showed names as HTML. The HTML files were right already.
+- Mirroring reports decorated parts in `print_not_mirrored`.
+- `import_models` leaves out pictures that aren't in the project with a warning, as the manual said. It refused the whole file.
+- **A model could show a picture from any folder**, such as `../secret/x.png`, and `get_snapshot` returned it. Only plain names in the folder of the file, `textures` and `parts/textures` are used now. *Who has models with other folders* gets a warning that
+  says what to move. Pictures in the file come before files with the same name.
+- Photos of phones are the right way up, and pictures with more than 384 KiB are made smaller. A pipe with the name of a picture blocked the window. Names of Windows devices such as `nul` are refused, which was *not tried* on Windows.
+
+Tests on 912c9bb0 (after the merge of upstream) with these fixes: unit 291; integration 1633 offscreen (169 skipped) and 1800 native (2 skipped); process test 26 of 26; tool scripts 23 of 23; Qt 5 and Qt 6 alike.
 
 ### 15. Review fixes — 2026-12-27
 

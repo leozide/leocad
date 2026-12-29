@@ -180,6 +180,11 @@ public:
 
 	// Returns true if a name can't be the path of a file in another folder, on any system.
 	static bool IsPlainFileName(const QString& Name);
+
+	// Returns the path of a file in the same folder or in one below it without the parts that aren't needed, or an empty string for all other paths.
+	static QString GetRelativeFilePath(const QString& Name);
+	static bool IsInFolder(const QString& FileName, const QString& Folder);
+	bool HasTexture(const QString& TextureName, const std::vector<QString>& SearchDirectories, const lcEmbeddedDataLookup& EmbeddedData, bool CheckContents);
 	// Returns true for the texture of a model that isn't looked for on the disk because its name isn't a plain file name.
 	bool IsTextureNameRefused(const QString& TextureName, const lcEmbeddedDataLookup& EmbeddedData) const;
 

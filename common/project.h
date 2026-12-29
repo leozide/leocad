@@ -169,6 +169,12 @@ public:
 
 	// Includes this project and every transitively referenced external project, once.
 	std::vector<const Project*> GetDependencies() const;
+
+	// Returns the pictures that the models use but that were not found, and also the ones that can't be read if the contents are checked.
+	QStringList GetMissingPictures(bool CheckContents) const;
+
+	// Joins the names for a message, without the last ones if there are too many of them.
+	static QString GetNameList(const QStringList& Names);
 	bool ReferencesFile(const QString& FileName) const;
 
 

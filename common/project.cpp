@@ -925,31 +925,62 @@ std::vector<std::string> Project::GetModelTextures(const lcModel* Model)
 	return lcMeshLoader::GetTextureReferences(Text);
 }
 
-void Project::AddTextureWarnings()
+QStringList Project::GetMissingPictures(bool CheckContents) const
 {
-	constexpr int MaxNames = 10;
+	constexpr int MaxNames = 100; // Each one is looked for in several folders.
 	QStringList Names;
+	std::set<QString> Found;
 
 	for (const std::unique_ptr<lcModel>& Model : mModels)
 	{
+		const std::vector<QString> Directories = Model->GetAssetSearchDirectories();
+
 		for (const std::string& Reference : GetModelTextures(Model.get()))
 		{
-			const QString Name = QString::fromStdString(Reference);
+			const QString Name = QString::fromLatin1(Reference.c_str());
 
-			if (!Names.contains(Name) && lcGetPiecesLibrary()->IsTextureNameRefused(Name, mEmbeddedDataIndex.Get()))
+			if (Names.contains(Name) || Found.find(Name) != Found.end())
+				continue;
+
+			if (Names.size() == MaxNames)
+				return Names;
+
+			if (lcGetPiecesLibrary()->HasTexture(Name, Directories, mEmbeddedDataIndex.Get(), CheckContents))
+				Found.insert(Name);
+			else
 				Names += Name;
-
-			if (Names.size() > MaxNames)
-				break;
 		}
 	}
 
-	if (!Names.isEmpty())
-	{
-		const QString NameList = QStringList(Names.mid(0, MaxNames)).join(QLatin1String(", "));
+	return Names;
+}
 
-		AddLoadWarning(tr("Pictures in other folders are not shown, put them in the folder of the file or in its folder 'textures': %1").arg(Names.size() > MaxNames ? tr("%1 and other ones").arg(NameList) : NameList));
+QString Project::GetNameList(const QStringList& Names)
+{
+	constexpr int MaxNames = 10;
+	const QString NameList = QStringList(Names.mid(0, MaxNames)).join(QLatin1String(", "));
+
+	return Names.size() > MaxNames ? tr("%1 and other ones").arg(NameList) : NameList;
+}
+
+void Project::AddTextureWarnings()
+{
+	QStringList Refused;
+	QStringList Missing;
+
+	for (const QString& Name : GetMissingPictures(false))
+	{
+		if (lcGetPiecesLibrary()->IsTextureNameRefused(Name, mEmbeddedDataIndex.Get()))
+			Refused += Name;
+		else
+			Missing += Name;
 	}
+
+	if (!Refused.isEmpty())
+		AddLoadWarning(tr("Pictures in other folders are not shown, put them in the folder of the file or in its folder 'textures': %1").arg(GetNameList(Refused)));
+
+	if (!Missing.isEmpty())
+		AddLoadWarning(tr("These pictures were not found in the folder of the file or in the parts library, links to other folders are not followed: %1").arg(GetNameList(Missing)));
 }
 
 std::set<QString> Project::GetUsedPictures(const lcModel* Model) const

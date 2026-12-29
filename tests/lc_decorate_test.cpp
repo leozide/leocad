@@ -507,26 +507,90 @@ void lcDecorateTests::TextureFolders()
 	QCOMPARE(GetSource("BOTH"), QString("project/textures/both.png"));
 	QCOMPARE(GetSource("EMBEDDED"), QString("embedded"));
 
-	for (const QString& Name : { QString("../secret/top"), QString("..\\secret\\top"), QString("../../secret/top"), QString("SUB/BELOW"), QString("./OWN"), Directory.filePath("secret/top"), QString("textures/../own"), QString("C:/top") })
-		QCOMPARE(GetSource(Name), QString());
+	// Folders in the one of the project can be a part of the name.
+	QCOMPARE(GetSource("SUB/BELOW"), QString("project/sub/below.png"));
+	QCOMPARE(GetSource("TEXTURES/PRINT"), QString("project/textures/print.png"));
+	QCOMPARE(GetSource("./OWN"), QString("project/own.png"));
+	QCOMPARE(GetSource("SUB/../OWN"), QString("project/own.png"));
+
+	for (const QString& Name : { QString("../secret/top"), QString("..\\secret\\top"), QString("../../secret/top"), QString("SUB/../../SECRET/TOP"), QString("../PROJECT/OWN"), QString("SUB\\BELOW"), QString("SUB/.."), Directory.filePath("secret/top"),
+			Directory.filePath("project/own"), QString("//localhost/top"), QString("C:/top"), QString("C:TOP"), QString("file:OWN") })
+		QVERIFY2(GetSource(Name).isEmpty(), qPrintable(Name));
 
 #ifndef Q_OS_WIN
-	// Only the user can make a link.
+	QVERIFY(Directory.mkpath("project/aux") && Save("project/aux/device.png", qRgb(1, 0, 0)));
+	QCOMPARE(GetSource("AUX/DEVICE"), QString());
+
+	// Links can only be to files in the same folder, because the ones in a project that was copied from somewhere aren't made by the user.
 	QVERIFY(QFile::link(Directory.filePath("secret/top.png"), Directory.filePath("project/link.png")));
-	QCOMPARE(GetSource("LINK"), QString("secret/top.png"));
+	QVERIFY(QFile::link(Directory.filePath("secret"), Directory.filePath("project/folder")));
+	QVERIFY(QFile::link(Directory.filePath("project/own.png"), Directory.filePath("project/inside.png")));
+	QCOMPARE(GetSource("LINK"), QString());
+	QCOMPARE(GetSource("FOLDER/TOP"), QString());
+	QCOMPARE(GetSource("INSIDE"), QString("project/own.png"));
+
+	// The folder itself can be a link.
+	QVERIFY(QFile::link(Directory.filePath("project"), Directory.filePath("other")));
+	lcFileSource OtherSource;
+	const lcTextureRef OtherTexture = lcGetPiecesLibrary()->AcquireTexture("OWN", { Directory.filePath("other") }, Data, OtherSource);
+	QCOMPARE(Directory.relativeFilePath(OtherSource.FilePath), QString("project/own.png"));
 #endif
 
 	// The warning tells what is missing.
 	QFile File(Directory.filePath("project/model.ldr"));
 	const QByteArray Texture = "0 !TEXMAP NEXT PLANAR 0 0 0 1 0 0 0 0 1 ", Quad = "\n4 16 0 0 0 1 0 0 1 1 0 0 1 0\n";
-	const QByteArray LDraw = "0 FILE main.dat\n0 Main\n" + Texture + "..\\secret\\top.png" + Quad + Texture + "own.png" + Quad;
+	const QByteArray LDraw = "0 FILE main.dat\n0 Main\n" + Texture + "..\\secret\\top.png" + Quad + Texture + "own.png" + Quad + Texture + "sub/below.png" + Quad + Texture + "sub/missing.png" + Quad + Texture + "gone.png" + Quad;
 	QVERIFY(File.open(QIODevice::WriteOnly) && File.write(LDraw) == LDraw.size());
 	File.close();
 
 	const lcMcpToolResult Result = Window.Call("open_project", { { "path", File.fileName() } });
 	MCP_VERIFY(Result);
-	const QString Warning = QString::fromUtf8(QJsonDocument(Result.Data.toObject()["warnings"].toArray()).toJson());
-	QVERIFY2(Warning.contains("../SECRET/TOP") && !Warning.contains("OWN"), qPrintable(Warning));
+	const QJsonArray Warnings = Result.Data.toObject()["warnings"].toArray();
+	QCOMPARE(Warnings.size(), 2);
+	QVERIFY2(Warnings[0].toString().endsWith("in its folder 'textures': ../SECRET/TOP"), qPrintable(Warnings[0].toString()));
+	QVERIFY2(Warnings[1].toString().endsWith(": SUB/MISSING, GONE"), qPrintable(Warnings[1].toString()));
+}
+
+// A picture that is only a link in the folder of the library isn't one of the library.
+void lcDecorateTests::TextureLibraryLinks()
+{
+#ifdef Q_OS_WIN
+	QSKIP("There are no links.");
+#else
+	QTemporaryDir Folder;
+	const QDir Directory(Folder.path());
+	QVERIFY(Directory.mkpath("library/parts/textures") && Directory.mkpath("library/p") && Directory.mkpath("more/parts/textures"));
+
+	QImage Image(4, 4, QImage::Format_ARGB32);
+	Image.fill(qRgb(1, 2, 3));
+
+	QFile Part(Directory.filePath("library/parts/a.dat"));
+	QVERIFY(Part.open(QIODevice::WriteOnly) && Part.write("0 A\n") == 4);
+	Part.close();
+
+	for (const char* Name : { "outside.png", "library/parts/textures/own.png", "more/parts/textures/more.png" })
+		QVERIFY(Image.save(Directory.filePath(Name), "PNG"));
+
+	QVERIFY(QFile::link(Directory.filePath("outside.png"), Directory.filePath("library/parts/textures/link.png")));
+	QVERIFY(QFile::link(Directory.filePath("library/parts/textures/own.png"), Directory.filePath("library/parts/textures/inside.png")));
+	QVERIFY(QFile::link(Directory.filePath("more"), Directory.filePath("library/unofficial"))); // Many have the unofficial parts somewhere else.
+
+	lcPiecesLibrary Library(lcStudStyle::Plain, false);
+	QVERIFY(Library.Load(Directory.filePath("library"), false, false));
+
+	const auto GetSource = [&Library, &Directory](const char* Name)
+	{
+		lcFileSource Source;
+		const lcTextureRef Texture = Library.AcquireTexture(Name, {}, lcEmbeddedDataLookup(), Source);
+
+		return Source.FilePath.isEmpty() ? QString() : Directory.relativeFilePath(Source.FilePath);
+	};
+
+	QCOMPARE(GetSource("OWN"), QString("library/parts/textures/own.png"));
+	QCOMPARE(GetSource("INSIDE"), QString("library/parts/textures/own.png"));
+	QCOMPARE(GetSource("MORE"), QString("more/parts/textures/more.png"));
+	QCOMPARE(GetSource("LINK"), QString());
+#endif
 }
 
 // The faces of parts of a complete library that people would print on, and nothing for curved ones.

@@ -15,6 +15,7 @@
 #include "lc_application.h"
 #include "lc_context.h"
 #include "lc_glextensions.h"
+#include "lc_qutils.h"
 #include "lc_synth.h"
 #include "lc_traintrack.h"
 #include "project.h"
@@ -267,6 +268,36 @@ bool lcPiecesLibrary::IsPlainFileName(const QString& Name)
 	return !Name.contains(QLatin1Char('/')) && !Name.contains(QLatin1Char('\\')) && !Name.contains(QLatin1Char(':')) && !Name.contains(QLatin1String(".."));
 }
 
+QString lcPiecesLibrary::GetRelativeFilePath(const QString& Name)
+{
+	// These are other files on Windows.
+	if (Name.isEmpty() || Name.contains(QLatin1Char('\\')) || Name.contains(QLatin1Char(':')) || QDir::isAbsolutePath(Name))
+		return QString();
+
+	const QString Path = QDir::cleanPath(Name);
+	const QStringList Components = Path.split(QLatin1Char('/'));
+
+	if (std::any_of(Components.begin(), Components.end(), [](const QString& Component) { return Component.isEmpty() || Component == QLatin1String(".") || Component == QLatin1String("..") || lcIsDeviceName(Component); }))
+		return QString();
+
+	return Path;
+}
+
+// Both can be links.
+bool lcPiecesLibrary::IsInFolder(const QString& FileName, const QString& Folder)
+{
+	const QString FilePath = QFileInfo(FileName).canonicalFilePath();
+	QString FolderPath = QFileInfo(Folder).canonicalFilePath();
+
+	if (FilePath.isEmpty() || FolderPath.isEmpty())
+		return false;
+
+	if (!FolderPath.endsWith(QLatin1Char('/')))
+		FolderPath += QLatin1Char('/');
+
+	return FilePath.startsWith(FolderPath);
+}
+
 lcPieceDataRef lcPiecesLibrary::AcquireModelPieceData(const char* PieceName, Project* Project, bool& Reused)
 {
 	lcPieceData* PieceData = mPieceManager->AcquireModelPieceData(PieceName, Project, Reused);
@@ -477,11 +508,19 @@ lcTextureRef lcPiecesLibrary::AcquireTexture(const char* TextureName, Project* C
 	return AcquireTexture(TextureName, std::vector<QString>{ ProjectPath }, EmbeddedData.Get(), Source);
 }
 
-// The names come from models, which must not get pictures of other folders into view. Links in these folders are followed, only the user can make them.
+// The names come from models, which must not get pictures of other folders into view. A link can come with a project from somewhere else, so it's only followed in this folder.
 QString lcPiecesLibrary::FindProjectTextureFile(const QString& ProjectPath, const QString& Folder, const QString& TextureName)
 {
-	if (!IsPlainFileName(TextureName))
+	const QString Path = GetRelativeFilePath(TextureName + QLatin1String(".png"));
+
+	if (Path.isEmpty())
 		return QString();
+
+	QStringList Components = Path.split(QLatin1Char('/'));
+	const QString FileName = Components.takeLast();
+
+	if (!Folder.isEmpty())
+		Components = Folder.split(QLatin1Char('/')) + Components;
 
 	QDir Directory(ProjectPath);
 
@@ -500,22 +539,19 @@ QString lcPiecesLibrary::FindProjectTextureFile(const QString& ProjectPath, cons
 		return QFileInfo();
 	};
 
-	if (!Folder.isEmpty())
+	for (const QString& Component : Components)
 	{
-		for (const QString& Component : Folder.split(QLatin1Char('/')))
-		{
-			const QFileInfo Entry = Find(Component, true);
+		const QFileInfo Entry = Find(Component, true);
 
-			if (!Entry.isDir())
-				return QString();
+		if (!Entry.isDir())
+			return QString();
 
-			Directory.setPath(Entry.absoluteFilePath());
-		}
+		Directory.setPath(Entry.absoluteFilePath());
 	}
 
-	const QFileInfo Entry = Find(TextureName + QLatin1String(".png"), false);
+	const QFileInfo Entry = Find(FileName, false);
 
-	return Entry.isFile() ? Entry.absoluteFilePath() : QString();
+	return Entry.isFile() && IsInFolder(Entry.absoluteFilePath(), ProjectPath) ? Entry.absoluteFilePath() : QString();
 }
 
 std::shared_ptr<const lcEmbeddedData> lcPiecesLibrary::FindEmbeddedTexture(const QString& TextureName, const lcEmbeddedDataLookup& EmbeddedData)
@@ -582,7 +618,18 @@ bool lcPiecesLibrary::IsTextureNameRefused(const QString& TextureName, const lcE
 {
 	const auto IsFound = [](const lcFileSource& Source) { return !Source.FilePath.isEmpty() || Source.ArchiveIndex != -1; };
 
-	return !IsPlainFileName(TextureName) && !FindEmbeddedTexture(TextureName, EmbeddedData) && !IsFound(FindLibraryTexture(QLatin1String("textures/") + TextureName)) && !IsFound(FindLibraryTexture(TextureName));
+	return GetRelativeFilePath(TextureName).isEmpty() && !FindEmbeddedTexture(TextureName, EmbeddedData) && !IsFound(FindLibraryTexture(QLatin1String("textures/") + TextureName)) && !IsFound(FindLibraryTexture(TextureName));
+}
+
+bool lcPiecesLibrary::HasTexture(const QString& TextureName, const std::vector<QString>& SearchDirectories, const lcEmbeddedDataLookup& EmbeddedData, bool CheckContents)
+{
+	QString ProjectPath;
+	const lcFileSource Source = ResolveTextureSource(TextureName.toLatin1().constData(), SearchDirectories, EmbeddedData, ProjectPath);
+
+	if (!Source.EmbeddedData && Source.FilePath.isEmpty() && Source.ArchiveIndex == -1)
+		return false;
+
+	return !CheckContents || !BuildTextureData(Source).DecodedImage.isNull();
 }
 
 lcFileSource lcPiecesLibrary::ResolveTextureSource(const char* TextureName, const std::vector<QString>& SearchDirectories, const lcEmbeddedDataLookup& EmbeddedData, QString& ProjectPath)
@@ -1245,7 +1292,9 @@ bool lcPiecesLibrary::OpenDirectory(const QDir& LibraryDir, bool ShowProgress)
 				const QString FilePath = DirIterator.next();
 				const QString Name = QDir::cleanPath(LibraryDir.relativeFilePath(FilePath)).toUpper();
 
-				mTextureDiskEntries.emplace(Name, FilePath);
+				// The folders can be links, but a picture that is somewhere else isn't one of the library.
+				if (IsInFolder(FilePath, ChildPath))
+					mTextureDiskEntries.emplace(Name, FilePath);
 			}
 		}
 	}

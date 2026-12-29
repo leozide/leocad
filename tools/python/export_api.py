@@ -47,7 +47,10 @@ def signature(owner, name, text):
         text = text.replace("limit: object", "limit: int").replace("offset: object", "offset: int")
     elif name == "get_part":
         text = text.replace("part_id: object", "part_id: str")
-    elif name == "save_image":
+    elif name == "set_viewpoint":
+        text = text.replace("viewpoint: str", "viewpoint: Camera.Viewpoint")
+        text = re.sub(r"(position|target|up): object", r"\1: tuple[float, float, float]", text)
+    elif name in {"save_image", "frame"}:
         text = re.sub(r"(width|height|first_step|last_step): object", r"\1: int | None", text)
         text = text.replace("transparent: object", "transparent: bool")
         if owner is leocad.PartInfo:
@@ -112,6 +115,10 @@ def describe(owner):
                 annotation = "Light.AreaShape"
             elif owner is leocad.Camera and name == "projection":
                 annotation = "Camera.Projection"
+            elif owner is leocad.Piece and name == "submodel":
+                annotation = "Model | None"
+            elif owner is leocad.Model and name == "bounds":
+                annotation = "Bounds | None"
             elif owner is leocad.Model and name == "selection":
                 annotation = "Selection"
             elif owner is leocad.Model and name == "focus":

@@ -668,6 +668,14 @@ edit(self, label: str, *, add_keys: bool | None = None) -> AbstractContextManage
 
 Group writes to this model into one undo entry. Use with model.edit(label) and a nonempty single-line label. add_keys accepts only True, False, or None; None or omission inherits the global Add Keys setting for this group's writes. An escaping exception rolls back this group. Other models can be edited independently. Reentering the same model, saving, reloading or closing its file, switching files and leocad.exit() raise DocumentError.
 
+### `Model.get_parts_list`
+
+```python
+get_parts_list(self) -> list[tuple[str, int, int]]
+```
+
+Return a list of (part_id, color, quantity) tuples sorted by part ID and LDraw color code. Counts cover the completed model regardless of the current step. Submodel instances contribute their parts with inherited colors resolved. Hidden parts and parts with a hide step are excluded.
+
 ### `Model.save_image`
 
 ```python
@@ -687,6 +695,12 @@ Rename the model and its references using the Submodels dialog rules. A missing 
 Read/write · `int`
 
 Navigate without undo or modification. Steps start at 1 and extend to 100000 or the last model step, whichever is greater.
+
+### `Model.bounds`
+
+Read-only · `Bounds | None`
+
+Axis-aligned bounds of visible geometry at the current step in model coordinates, including submodel instances. None if empty.
 
 ### `Model.last_step`
 
@@ -1111,6 +1125,18 @@ String enum · Camera projection mode.
 - `Camera.Projection.PERSPECTIVE` = `"perspective"`
 - `Camera.Projection.ORTHOGRAPHIC` = `"orthographic"`
 
+### `Camera.Viewpoint`
+
+String enum · Standard camera viewpoints.
+
+- `Camera.Viewpoint.FRONT` = `"front"`
+- `Camera.Viewpoint.BACK` = `"back"`
+- `Camera.Viewpoint.TOP` = `"top"`
+- `Camera.Viewpoint.BOTTOM` = `"bottom"`
+- `Camera.Viewpoint.LEFT` = `"left"`
+- `Camera.Viewpoint.RIGHT` = `"right"`
+- `Camera.Viewpoint.HOME` = `"home"`
+
 ### `Camera.__eq__`
 
 ```python
@@ -1118,6 +1144,34 @@ __eq__(self, other: object, /) -> bool
 ```
 
 Compare native identities, even after invalidation. Handles are unhashable.
+
+### `Camera.set_viewpoint`
+
+```python
+set_viewpoint(self, viewpoint: Camera.Viewpoint) -> None
+```
+
+Look at the origin from a standard Camera.Viewpoint. Call frame() to fit the visible geometry.
+
+```python
+set_viewpoint(self, position: tuple[float, float, float]) -> None
+```
+
+Look at the origin from a nonzero model-local position with an automatically chosen up direction.
+
+```python
+set_viewpoint(self, position: tuple[float, float, float], target: tuple[float, float, float], up: tuple[float, float, float]) -> None
+```
+
+Look from position toward target in model coordinates. The up vector is made perpendicular to the viewing direction.
+
+### `Camera.frame`
+
+```python
+frame(self, *, width: int | None = None, height: int | None = None) -> None
+```
+
+Fit visible geometry at the current step without changing the viewing direction. Width and height use the same defaults as Model.save_image(). Does nothing for an empty model.
 
 ### `Camera.selected`
 
@@ -1272,6 +1326,12 @@ Whether this piece is selected in its owning model.
 Read/write · `bool`
 
 Whether this piece has focus. New focus selects its position. Existing focus keeps its section.
+
+### `Piece.submodel`
+
+Read-only · `Model | None`
+
+The model referenced by this instance, or None for a library part or unresolved reference.
 
 ### `Piece.part_id`
 

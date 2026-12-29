@@ -1,7 +1,9 @@
 #include "lc_global.h"
 #include "lc_pythoncollection.h"
 #include "camera.h"
+#include "lc_colors.h"
 #include "lc_commandline.h"
+#include "lc_piecedata.h"
 #include "lc_profile.h"
 #include "lc_qutils.h"
 #include "light.h"
@@ -155,6 +157,49 @@ static int lcPythonImageDimension(pybind11::handle Value, LC_PROFILE_KEY Prefere
 		throw pybind11::value_error("Image dimensions must be between 1 and 32768 pixels.");
 
 	return Dimension;
+}
+
+static std::vector<std::tuple<std::string, quint32, int>> lcPythonModelGetPartsList(const lcPythonModel& Self)
+{
+	lcPartsList PartsList;
+	Self.Get().GetPartsList(gDefaultColor, true, false, PartsList);
+
+	std::vector<std::tuple<std::string, quint32, int>> Counts;
+
+	for (const auto& [Part, Colors] : PartsList)
+	{
+		const std::string PartId = QString::fromLatin1(Part->mFileName).toStdString();
+
+		for (const auto& [ColorIndex, Quantity] : Colors)
+			Counts.emplace_back(PartId, lcGetColorCode(ColorIndex), Quantity);
+	}
+
+	std::sort(Counts.begin(), Counts.end());
+	return Counts;
+}
+
+std::vector<lcVector3> lcPythonVisiblePoints(const lcModel& Model)
+{
+	lcPythonDocumentResult(Model.EnsureAssetsReady());
+	return Model.GetPiecesBoundingBoxPointsAtStep(Model.GetCurrentStep(), lcGeometryBoundsMode::AvailableOnly);
+}
+
+static std::optional<lcBoundingBox> lcPythonModelGetBounds(const lcPythonModel& Self)
+{
+	const std::vector<lcVector3> Points = lcPythonVisiblePoints(Self.Get());
+
+	if (Points.empty())
+		return std::nullopt;
+
+	lcBoundingBox Bounds{ Points.front(), Points.front() };
+
+	for (const lcVector3& Point : Points)
+	{
+		Bounds.Min = lcMin(Bounds.Min, Point);
+		Bounds.Max = lcMax(Bounds.Max, Point);
+	}
+
+	return Bounds;
 }
 
 QSize lcPythonImageSize(pybind11::handle Width, pybind11::handle Height)
@@ -383,6 +428,10 @@ void lcPythonRegisterModel(pybind11::module_& Module)
 			"for this group's writes. "
 			"An escaping exception rolls back this group. Other models can be edited independently. "
 			"Reentering the same model, saving, reloading or closing its file, switching files and leocad.exit() raise DocumentError.")
+		.def("get_parts_list", lcPythonModelGetPartsList,
+			"Return a list of (part_id, color, quantity) tuples sorted by part ID and LDraw color code. "
+			"Counts cover the completed model regardless of the current step. "
+			"Submodel instances contribute their parts with inherited colors resolved. Hidden parts and parts with a hide step are excluded.")
 		.def("save_image", lcPythonModelSaveImage, pybind11::arg("path"), pybind11::kw_only(),
 			pybind11::arg("width") = pybind11::none(), pybind11::arg("height") = pybind11::none(),
 			pybind11::arg("first_step") = pybind11::none(), pybind11::arg("last_step") = pybind11::none(), pybind11::arg("transparent") = true,
@@ -397,6 +446,8 @@ void lcPythonRegisterModel(pybind11::module_& Module)
 			"Rename the model and its references using the Submodels dialog rules. A missing extension defaults to .ldr. Renames cannot be undone and survive edit group rollback.")
 		.def_property("current_step", lcPythonModelGetCurrentStep, lcPythonModelSetCurrentStep,
 			"Navigate without undo or modification. Steps start at 1 and extend to 100000 or the last model step, whichever is greater.")
+		.def_property_readonly("bounds", lcPythonModelGetBounds,
+			"Axis-aligned bounds of visible geometry at the current step in model coordinates, including submodel instances. None if empty.")
 		.def_property_readonly("last_step", [](const lcPythonModel& Self) { return Self.Get().GetLastStep(); },
 			"Last construction step, including piece, camera and light keyframes. An empty model has one step.")
 		.def_property("selection", [](const lcPythonModel& Self) { Self.Get(); return lcPythonSelection{ Self }; }, lcPythonModelReplaceSelection,

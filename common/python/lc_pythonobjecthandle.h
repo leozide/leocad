@@ -72,6 +72,11 @@ public:
 			lcPythonCheckSelection(Model.FocusOrDeselectObjectAction(Focused ? &Object : nullptr, 0, lcSelectionMode::Single));
 	}
 
+	std::shared_ptr<Project> GetOwner() const
+	{
+		return mModel.GetWithOwner().second;
+	}
+
 	lcStep GetStep() const
 	{
 		return mModel.Get().GetCurrentStep();

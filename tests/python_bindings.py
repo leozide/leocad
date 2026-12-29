@@ -47,6 +47,7 @@ def check_help():
 check_help()
 check = TestCase()
 for owner, name, values in (
+    (Camera, "Viewpoint", ("front", "back", "top", "bottom", "left", "right", "home")),
     (Camera, "Projection", ("perspective", "orthographic")),
     (Light, "Type", ("point", "spot", "directional", "area")),
     (Light, "AreaShape", ("rectangle", "square", "disk", "ellipse")),
@@ -259,7 +260,97 @@ def check_part_image(gui):
     assert get_current_file() == untitled and not untitled.modified and not original.pieces
 
 
+def check_parts_list():
+    with File() as file:
+        model = file.main_model
+        assert model.get_parts_list() == []
+        child = file.models.add("Child")
+        child.pieces.add("3001.dat")
+        child.pieces.add("3001.dat", color=14)
+        model.pieces.add(child, color=4)
+        model.pieces.add(child, color=1, step_show=2)
+        model.pieces.add("3001.dat", color=4)
+        model.pieces.add("3002.dat", step_show=1).step_hide = 2
+        model.current_step = 1
+        counts = model.get_parts_list()
+        assert counts == [("3001.dat", 1, 1), ("3001.dat", 4, 2), ("3001.dat", 14, 2)], counts
+        assert child.get_parts_list() == [("3001.dat", 14, 1), ("3001.dat", 16, 1)]
+        check_worker(model.get_parts_list)
+        model.current_step = 2
+        assert model.get_parts_list() == counts
+    with check.assertRaises(InvalidHandleError):
+        model.get_parts_list()
+
+
+def check_model_geometry(gui):
+    with File() as file, TemporaryDirectory() as directory:
+        model = file.main_model
+        camera = model.cameras.add(position=(0, -100, 0), target=(0, 0, 0))
+        assert model.bounds is None
+        camera.frame()
+        assert camera.position == (0, -100, 0)
+        with check.assertRaises(ValueError):
+            camera.frame(width=0)
+        with check.assertRaises(TypeError):
+            camera.set_viewpoint("top")
+        with check.assertRaises(ValueError):
+            camera.set_viewpoint((0, 0, 0))
+        with check.assertRaises(ValueError):
+            camera.set_viewpoint((1, 0, 0), (0, 0, 0), (1, 0, 0))
+        camera.set_viewpoint((0, 0, 20))
+        assert camera.target == (0, 0, 0) and camera.up == (0, 1, 0)
+        camera.set_viewpoint((1, -10, 0), (1, 0, 0), (0, 1, 1))
+        assert camera.target == (1, 0, 0) and camera.up == (0, 0, 1)
+        with model.edit("Initial viewpoint", add_keys=True):
+            camera.set_viewpoint(Camera.Viewpoint.TOP)
+        assert camera.position == (0, 0, 1250) and camera.up == (0, 1, 0)
+
+        child = file.models.add("Child")
+        brick = child.pieces.add("3001.dat", position=(10, 0, 0))
+        instance = model.pieces.add(child, position=(100, 20, 30), rotation=(0, 0, 90), step_show=2)
+        assert brick.submodel is None and instance.submodel == child
+        with check.assertRaises(AttributeError):
+            instance.submodel = None
+        with check.assertRaises(AttributeError):
+            model.bounds = None
+        check_worker(lambda: model.bounds, lambda: instance.submodel, camera.frame,
+                     lambda: camera.set_viewpoint(Camera.Viewpoint.FRONT))
+        model.current_step = 1
+        assert model.bounds is None
+        model.current_step = 2
+        bounds = model.bounds
+        for actual, expected in zip(bounds.min + bounds.max, (80, -10, 6, 120, 70, 34)):
+            check.assertAlmostEqual(actual, expected, places=4)
+
+        with model.edit("Frame from the front", add_keys=True):
+            camera.set_viewpoint(Camera.Viewpoint.FRONT)
+            camera.frame(width=200, height=100)
+        model.current_step = 1
+        assert camera.position == (0, 0, 1250) and camera.target == (0, 0, 0)
+        model.current_step = 2
+        assert camera.target == (100, 30, 20) and camera.up == (0, 0, 1)
+        for projection in Camera.Projection:
+            camera.projection = projection
+            camera.frame(width=200, height=100)
+            assert camera.target == (100, 30, 20), camera.target
+            assert camera.position[0::2] == (100, 20) and camera.up == (0, 0, 1)
+            wide = camera.position
+            camera.frame(width=50, height=200)
+            assert camera.position[1] < wide[1]
+            if gui:
+                path = Path(directory) / "framed.png"
+                assert model.save_image(path, camera=camera, width=50, height=200)
+                image = path.read_bytes()
+                assert model.save_image(path, camera=camera, width=50, height=200, first_step=1)
+                assert path.read_bytes() != image
+        instance.step_hide = 3
+        model.current_step = 3
+        assert model.bounds is None
+
+
 def check_colors_and_images(gui):
+    check_parts_list()
+    check_model_geometry(gui)
     check_part_image(gui)
     colors = leocad.get_colors()
     assert isinstance(colors, tuple) and all(isinstance(c, leocad.ColorInfo) for c in colors)
@@ -524,7 +615,7 @@ def check_model_collection():
             other.models.remove(pier)
     assert models[:] == (root, pier, copy)
     models.remove(pier)
-    assert pier not in models and instance.part_id == "Pier.ldr"
+    assert pier not in models and instance.part_id == "Pier.ldr" and instance.submodel is None
     with check.assertRaises(ValueError):
         models.duplicate(root, "Pier")
     assert models[:] == (root, copy) and root.pieces[:] == (instance,)
@@ -535,6 +626,7 @@ def check_model_collection():
     assert replacement.pieces[0].color == 14
     replacement.name = "Replacement"
     assert instance.part_id == replacement.name and replacement != pier
+    assert instance.submodel == replacement
     models.remove(root)
     assert displayed.main_model == displayed.active_model == copy
     check_stale(instance)

@@ -585,6 +585,13 @@ class Model:
         DocumentError.
         """
 
+    def get_parts_list(self) -> list[tuple[str, int, int]]:
+        """Return a list of (part_id, color, quantity) tuples sorted by part ID and
+        LDraw color code. Counts cover the completed model regardless of the
+        current step. Submodel instances contribute their parts with inherited
+        colors resolved. Hidden parts and parts with a hide step are excluded.
+        """
+
     def save_image(
         self,
         path: str | PathLike[str],
@@ -633,6 +640,12 @@ class Model:
     def current_step(self, value: int) -> None:
         """Navigate without undo or modification. Steps start at 1 and extend to
         100000 or the last model step, whichever is greater.
+        """
+
+    @property
+    def bounds(self) -> Bounds | None:
+        """Axis-aligned bounds of visible geometry at the current step in model
+        coordinates, including submodel instances. None if empty.
         """
 
     @property
@@ -1069,9 +1082,43 @@ class Camera:
         PERSPECTIVE = "perspective"
         ORTHOGRAPHIC = "orthographic"
 
+    class Viewpoint(StrEnum):
+        """Standard camera viewpoints."""
+        FRONT = "front"
+        BACK = "back"
+        TOP = "top"
+        BOTTOM = "bottom"
+        LEFT = "left"
+        RIGHT = "right"
+        HOME = "home"
+
     def __eq__(self, other: object, /) -> bool:
         """Compare native identities, even after invalidation. Handles are
         unhashable.
+        """
+
+    @overload
+    def set_viewpoint(self, viewpoint: Camera.Viewpoint) -> None:
+        """Look at the origin from a standard Camera.Viewpoint. Call frame() to fit
+        the visible geometry.
+        """
+
+    @overload
+    def set_viewpoint(self, position: _Vector3) -> None:
+        """Look at the origin from a nonzero model-local position with an
+        automatically chosen up direction.
+        """
+
+    @overload
+    def set_viewpoint(self, position: _Vector3, target: _Vector3, up: _Vector3) -> None:
+        """Look from position toward target in model coordinates. The up vector is
+        made perpendicular to the viewing direction.
+        """
+
+    def frame(self, *, width: int | None = None, height: int | None = None) -> None:
+        """Fit visible geometry at the current step without changing the viewing
+        direction. Width and height use the same defaults as Model.save_image().
+        Does nothing for an empty model.
         """
 
     @property
@@ -1246,6 +1293,12 @@ class Piece:
     def focused(self, value: bool) -> None:
         """Whether this piece has focus. New focus selects its position. Existing
         focus keeps its section.
+        """
+
+    @property
+    def submodel(self) -> Model | None:
+        """The model referenced by this instance, or None for a library part or
+        unresolved reference.
         """
 
     @property

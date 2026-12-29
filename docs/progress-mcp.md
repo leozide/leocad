@@ -6,7 +6,7 @@ step. Newest state first, then the steps in the order they were done.
 Numbers are from Linux with Qt 5.15 and Qt 6.10. Unless a step says otherwise, timings use software OpenGL
 under a virtual display. Windows, macOS and Qt 5.9 have never been built.
 
-## Where it stands (2026-12-27, 07:50)
+## Where it stands (2026-12-29)
 
 | Part | State |
 |---|---|
@@ -17,7 +17,8 @@ under a virtual display. Windows, macOS and Qt 5.9 have never been built.
 | Phase 3, package B: exchange and parts | done as far as it needs no data of Rebrickable (commits 1 to 11 of the design), reviewed, fixed |
 | Phase 3, package C: instruction maker | stage 1 (steps) done and reviewed; stage 2 (pages, window, PDF and pictures, MCP tools) done, reviewed, fixed; stage 3 (callouts, movable items) done, reviewed, fixed |
 | MCP while dialogs are open | tools that only read work at any time; changing tools work in six kinds of dialogs and name the window that is in the way otherwise; the instructions window can stay open and follows the changes (stages 1 to 3 of 4 done, not reviewed yet); long exports are open |
-| Phase 3, package D: render and part designer | the old render dialogs and the scene for POV-Ray are repaired, reviewed, fixed; decorating parts: done, not reviewed yet; a renderer in LeoCAD waits for a decision |
+| Phase 3, package D: render and part designer | the old render dialogs and the scene for POV-Ray are repaired, reviewed, fixed; decorating parts: done, not reviewed yet; a renderer in LeoCAD waits for a decision. Upstream added eyesight-ng as a third program for rendering |
+| Upstream | everything up to the release 26.12 is merged (step 18); a pull request has open points, see there |
 
 Last full test run (instructions window that stays open, step 17): unit 279 passed; integration 1545 offscreen (151 skipped) and 1694 native (2 skipped); process test 22 of 22; tool scripts 22 of 22; Qt 5 and Qt 6 alike. The native run had the full
 parts library and the sample files; the 2 need the PDF programs and folders for POV-Ray scenes.
@@ -485,3 +486,36 @@ window and the tools, the process test and the scripts ran again, with Qt 6.
 
 **Not tried**: Windows and macOS. There, nobody has seen yet if the window stays above the main window, and if Cmd-Z and Cmd-W go to the right window on macOS. Tools that change something are still refused while a mouse button is held,
 also in this window.
+
+### 18. Merged upstream master (26.12) — 2026-12-29
+
+47 commits of leozide/leocad, 991a5cc8..5e13ac2f, as a merge commit (2abe5d0e). New from upstream: *File > Render > Eyesight-ng Render*, *Open in Blender* as a button in the window of Blender, step images that don't change the model,
+errors instead of lost data when a file is opened or saved, moving pieces inside a submodel, undo branch points.
+
+**Where upstream's code replaced ours**: step images (`lcRenderTarget`, no temporary step anymore), the window for rendering with its temporary folder and the start of Blender, the state of piece assets, `NOFILE` lines, cameras and colors
+of POV-Ray scenes. **Kept from ours in upstream's code**: a render asks before it replaces a file and only replaces it with a complete picture, says what is missing for Blender, and *Open in Blender* writes to a temporary folder and not next to
+the projects of the user. The options of pictures, simplified models, tinted problems and decorated parts go through upstream's classes.
+
+**What is different for the tools**
+
+- A model that isn't open in the window has a current step of its own, and pictures never show pieces that are hidden or in a later step.
+- Two models with the same name, or models that contain each other, are errors when a file is opened or imported. Before, one was left out with a warning. `get_ldraw` ends each model with `0 NOFILE`.
+- A project that is saved to another folder no longer writes the old one into the file, and such lines are ignored. So a file of somebody else can't name a folder for its pictures, but the pictures have to be copied along.
+- Upstream has no new question that could stop a tool. The settings of eyesight-ng are a dialog, but belong to the window for rendering, which doesn't stop the tools.
+
+**Rendering all cameras** (new in upstream) wrote the scene for each camera when the last picture was done. The tools can change the model meanwhile, so it stops with a message then. The test failed before.
+
+**eyesight-ng** gets its files and settings as separate arguments without a shell, with fixed file names in a temporary folder. Tests start all three renderers with hostile names of models, cameras and files; nothing had to be changed for that.
+Upstream replaced an existing picture without a question if only one camera is rendered. Ours asks.
+
+Tests on b3710e92, Qt 5 and Qt 6 alike: unit 291; integration 1628 offscreen (168 skipped) and 1794 native (2 skipped); process test 26 of 26; tool scripts 23 of 23. All tests that pass in upstream's own master (unit 19, integration 513 native,
+Qt 6) pass here too. Before the merge, on aec943bc: unit 279; integration 1533 offscreen (148 skipped) and 1679 native (2 skipped); process test 22 of 22; tool scripts 22 of 22.
+
+**Tried in the window** with the full library: bricks, steps, saving and opening over MCP, pictures, the three windows for rendering, the settings of eyesight-ng, and the instructions.
+
+Open before a pull request:
+
+- Upstream's rules (`common/AGENTS.md`) want an approval for each change of the file format: the `0 !LEOCAD INSTRUCTIONS` lines, `0 !LEOCAD PART BASE` for decorated parts, and direct colors in the lines of pieces.
+- They also ask for small commits, no default arguments for new parameters, few `auto`. Our code doesn't always follow that.
+- `docs/plan-mcp.md`, this file, `.mcp.json` and the benchmark results in `tools/mcp` are notes of the fork.
+- *Not tried*: a real eyesight-ng, POV-Ray and Blender. Scripts take their places in the tests.

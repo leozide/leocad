@@ -108,6 +108,18 @@ void lcScene::BeginLimited()
 	mLimiter.Begin(mLimit, mRenderOptions, mImagePixels);
 }
 
+lcRenderInfo lcScene::GetRenderInfo() const
+{
+	lcRenderInfo Info;
+
+	Info.Simplified = mSimplified;
+	Info.LimitLevel = mLimiter.GetLevel();
+	Info.SkippedCopies = mLimiter.HasSkippedCopies();
+	Info.LeftOutCount = mLimiter.GetLeftOutCount();
+
+	return Info;
+}
+
 bool lcScene::EndLimited()
 {
 	if (!mLimiter.BeginNextLevel())

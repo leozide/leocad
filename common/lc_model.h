@@ -562,7 +562,7 @@ public:
 	void AddSubModelRenderMeshes(lcScene* Scene, const lcMatrix44& WorldMatrix, int DefaultColorIndex, lcRenderMeshState RenderMeshState, bool ParentActive) const;
 	QImage GetStepImage(int Width, int Height, lcStep Step) const;
 	// Waits for the required assets and never shows messages. The camera must be a simple camera, it's only changed to show all pieces if Zoom is set.
-	lcResult<QImage> RenderStepImage(bool Zoom, int Width, int Height, lcStep Step, lcCamera* Camera, const lcBackgroundOptions& Background, const lcRenderOptions& Options, bool* Simplified) const;
+	lcResult<QImage> RenderStepImage(bool Zoom, int Width, int Height, lcStep Step, lcCamera* Camera, const lcBackgroundOptions& Background, const lcRenderOptions& Options, lcRenderInfo* Info) const;
 	// Empty inventory succeeds with a null image; rendering failures return an error.
 	lcResult<QImage> GetPartsListImage(int MaxWidth, lcStep Step, quint32 BackgroundColor, QFont Font, QColor TextColor, bool KeepMissingParts) const;
 	lcResult<void> SaveStepImages(const QString& BaseName, bool AddStepSuffix, int Width, int Height, lcStep Start, lcStep End, const lcBackgroundOptions& Background, const lcCamera* Camera) const;
@@ -745,7 +745,7 @@ private:
 	void UpdateHistoryInterface(bool UpdatePartsInUse) const;
 	void UpdateTransformInterface() const;
 	lcContext* PrepareStepImage(int Width, int Height, lcCamera* DefaultCamera, lcRenderTarget& Target) const;
-	QImage RenderStepImage(lcContext* Context, const lcCamera& Camera, lcRenderTarget& Target, lcStep Step, const lcBackgroundOptions& Background, const lcRenderOptions& Options, bool* Simplified) const;
+	QImage RenderStepImage(lcContext* Context, const lcCamera& Camera, lcRenderTarget& Target, lcStep Step, const lcBackgroundOptions& Background, const lcRenderOptions& Options, lcRenderInfo* Info) const;
 	bool CanCopySelectedPieces(int CopyCount) const;
 	// Shows a message if a piece can't be added because there would be too many levels of submodels.
 	bool CanAddSubmodel(const lcPieceData* PieceData) const;

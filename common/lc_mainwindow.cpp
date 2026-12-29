@@ -1062,6 +1062,12 @@ void lcMainWindow::CreateStatusBar()
 	StatusBar->addPermanentWidget(mStatusLoadFailureLabel);
 	mStatusLoadFailureLabel->hide();
 
+	mStatusLeftOutLabel = new QLabel();
+	mStatusLeftOutLabel->setObjectName("leftOutPieces");
+	mStatusLeftOutLabel->setToolTip(tr("There is too much to draw, so the smallest pieces are missing in the view. Zoom in or open a submodel to see them. They are still in the model."));
+	StatusBar->addPermanentWidget(mStatusLeftOutLabel);
+	mStatusLeftOutLabel->hide();
+
 	mStatusProblemsButton = new QToolButton();
 	mStatusProblemsButton->setObjectName("problems");
 	mStatusProblemsButton->setAutoRaise(true);
@@ -1464,6 +1470,7 @@ void lcMainWindow::ModelTabChanged(int Index)
 
 	Project->SetActiveModel(CurrentTab ? CurrentTab->GetModel() : nullptr, true);
 	CheckProblems();
+	UpdateLeftOutPieces();
 }
 
 void lcMainWindow::ClipboardChanged()
@@ -2044,6 +2051,23 @@ QString lcMainWindow::GetProblemsSummary() const
 	return Text;
 }
 
+void lcMainWindow::ViewDrawn(const lcView* View)
+{
+	// Widgets can't be changed while another one is drawn.
+	if (View == GetActiveView() && View->GetLeftOutPieceCount() != mLeftOutPieceCount)
+		QTimer::singleShot(0, this, &lcMainWindow::UpdateLeftOutPieces);
+}
+
+void lcMainWindow::UpdateLeftOutPieces()
+{
+	const lcView* View = GetActiveView();
+
+	mLeftOutPieceCount = View ? View->GetLeftOutPieceCount() : 0;
+
+	mStatusLeftOutLabel->setText(tr("Simplified picture: %1 pieces are not shown").arg(QLocale().toString(mLeftOutPieceCount)));
+	mStatusLeftOutLabel->setVisible(mLeftOutPieceCount != 0);
+}
+
 void lcMainWindow::UpdateProblems()
 {
 	mStatusProblemsButton->setText(GetProblemsSummary());
@@ -2378,6 +2402,7 @@ void lcMainWindow::SetActiveView(lcView* ActiveView)
 		CurrentActiveView->SetTopSubmodelActive();
 
 	TabWidget->SetActiveView(ActiveView);
+	UpdateLeftOutPieces();
 }
 
 void lcMainWindow::SetTool(lcTool Tool)

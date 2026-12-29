@@ -1853,9 +1853,9 @@ lcContext* lcModel::PrepareStepImage(int Width, int Height, lcCamera* DefaultCam
 	return Context;
 }
 
-QImage lcModel::RenderStepImage(lcContext* Context, const lcCamera& Camera, lcRenderTarget& Target, lcStep Step, const lcBackgroundOptions& Background, const lcRenderOptions& Options, bool* Simplified) const
+QImage lcModel::RenderStepImage(lcContext* Context, const lcCamera& Camera, lcRenderTarget& Target, lcStep Step, const lcBackgroundOptions& Background, const lcRenderOptions& Options, lcRenderInfo* Info) const
 {
-	QImage Image = lcView::RenderModelToImageAtStep(Context, *this, Camera, Target, Step, Background, Options, Simplified);
+	QImage Image = lcView::RenderModelToImageAtStep(Context, *this, Camera, Target, Step, Background, Options, Info);
 
 	if (Background.Mode == lcBackgroundMode::Opaque)
 		Image = Image.convertToFormat(QImage::Format_RGB32);
@@ -1863,7 +1863,7 @@ QImage lcModel::RenderStepImage(lcContext* Context, const lcCamera& Camera, lcRe
 	return Image;
 }
 
-lcResult<QImage> lcModel::RenderStepImage(bool Zoom, int Width, int Height, lcStep Step, lcCamera* Camera, const lcBackgroundOptions& Background, const lcRenderOptions& Options, bool* Simplified) const
+lcResult<QImage> lcModel::RenderStepImage(bool Zoom, int Width, int Height, lcStep Step, lcCamera* Camera, const lcBackgroundOptions& Background, const lcRenderOptions& Options, lcRenderInfo* Info) const
 {
 	const lcScopedGLContextState GLState;
 	lcRenderTarget Target;
@@ -1887,7 +1887,7 @@ lcResult<QImage> lcModel::RenderStepImage(bool Zoom, int Width, int Height, lcSt
 					Camera->ZoomExtents(static_cast<float>(Width) / Height, Points, Step, false, true);
 			}
 
-			Image = RenderStepImage(Context, *Camera, Target, Step, Background, Options, Simplified);
+			Image = RenderStepImage(Context, *Camera, Target, Step, Background, Options, Info);
 		}
 	}
 

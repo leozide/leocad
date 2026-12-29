@@ -22,3 +22,12 @@ struct lcRenderOptions
 
 	bool HighlightMask = false; // Draws only what can be seen of the new pieces, in blue, and everything else in black.
 };
+
+// How a picture is different from one with everything in it.
+struct lcRenderInfo
+{
+	bool Simplified = false;    // Some parts have less details.
+	int LimitLevel = 0;         // See lcSceneLimiter.
+	bool SkippedCopies = false; // Copies in the same place were drawn once, which looks the same.
+	qint64 LeftOutCount = 0;    // Pieces that are missing. An image with all details isn't made then.
+};

@@ -9,6 +9,7 @@ constexpr double LC_SCENE_MAX_COST = 200000.0;
 constexpr double LC_SCENE_MAX_COST_PIXELS = 16.0;        // Larger images can have one more for each of these pixels.
 constexpr double LC_SCENE_MAX_SNAPSHOT_COST = 1500000.0; // For snapshots with all details, about a minute.
 constexpr double LC_SCENE_MAX_EXACT_COST = 20000000.0;   // For other images with all details. The lists need more than 2 GB then.
+constexpr double LC_SCENE_COST_SECONDS = 0.00003;
 constexpr double LC_SCENE_COST_PIXELS = 5000.0;
 constexpr double LC_SCENE_COST_VERTICES = 700.0;
 constexpr int LC_SCENE_FREE_VERTICES = 1000;             // Most parts have less.
@@ -52,6 +53,7 @@ void lcSceneLimiter::Reset()
 	mCost = 0.0;
 	mMaxCost = 0.0;
 	mExceeded = false;
+	mSkippedCopies = false;
 	mLeftOutCount = 0;
 	mRanking = false;
 	mInstances.clear();
@@ -73,6 +75,12 @@ void lcSceneLimiter::Begin(lcSceneLimit Limit, const lcRenderOptions& RenderOpti
 
 	if (mTestMaxExactCost > 0.0)
 		mMaxExactCost = mTestMaxExactCost;
+
+	if (Limit == lcSceneLimit::Count)
+	{
+		mLevel = 1;
+		mMaxCost = mMaxExactCost;
+	}
 }
 
 bool lcSceneLimiter::BeginNextLevel()
@@ -91,7 +99,7 @@ bool lcSceneLimiter::BeginNextLevel()
 		if (!mExceeded || mLevel == LC_SCENE_LAST_LEVEL)
 			return false;
 
-		if (mLimit == lcSceneLimit::Exact && mLevel == 1)
+		if (mLimit != lcSceneLimit::Simplify && mLevel == 1)
 		{
 			// The image isn't drawn, so it doesn't matter how many there are.
 			mLeftOutCount = 1;
@@ -106,6 +114,7 @@ bool lcSceneLimiter::BeginNextLevel()
 
 	mCost = 0.0;
 	mExceeded = false;
+	mSkippedCopies = false;
 	mVisitCount = 0;
 	mLeftOutCount = 0;
 
@@ -122,6 +131,11 @@ void lcSceneLimiter::FindLastRank()
 
 	for (mLastRank = 0; mLastRank < static_cast<int>(mRankCosts.size()) - 1 && mRankCosts[mLastRank] <= mLastRankCost; mLastRank++)
 		mLastRankCost -= mRankCosts[mLastRank];
+}
+
+double lcSceneLimiter::GetSeconds() const
+{
+	return mCost * LC_SCENE_COST_SECONDS;
 }
 
 bool lcSceneLimiter::IsLastLevel() const
@@ -179,7 +193,7 @@ bool lcSceneLimiter::AddProxy(const lcSceneInstance& Instance, qint64 PieceCount
 bool lcSceneLimiter::AddItem(const lcSceneInstance& Instance, double Cost, qint64 PieceCount)
 {
 	if (mLevel != LC_SCENE_LAST_LEVEL)
-		return AddCost(Cost);
+		return AddCost(Cost) && mLimit != lcSceneLimit::Count;
 
 	if (mRanking)
 	{
@@ -254,7 +268,12 @@ bool lcSceneLimiter::AddInstance(const lcSceneInstance& Instance, int MaxCount)
 	else if (!AddCost(LC_SCENE_COPY_COST))
 		return false;
 
-	return ++mInstances[GetKey(Instance, gLimitLevels[mLevel].CopyPixels)] <= MaxCount;
+	if (++mInstances[GetKey(Instance, gLimitLevels[mLevel].CopyPixels)] <= MaxCount)
+		return true;
+
+	mSkippedCopies = true;
+
+	return false;
 }
 
 // If two instances have the same key, none of the corners of their boxes are further apart in the picture than this, so this is also the case for everything inside of them.

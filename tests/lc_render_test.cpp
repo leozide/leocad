@@ -782,6 +782,92 @@ void lcRenderTests::RenderLimitedWheel()
 	QCOMPARE(CountSpokes(QJsonObject()), SpokeCount);
 }
 
+// The window and get_snapshot say if pieces are missing, and only then.
+void lcRenderTests::LeftOutNotice()
+{
+	LC_TEST_NEEDS_PICTURES();
+
+	// Nothing is a copy of something else, and submodels with translucent pieces can't be simplified.
+	QByteArray LDraw("0 FILE main.ldr\n");
+
+	for (int Index = 0; Index < 400; Index++)
+		LDraw += "1 " + QByteArray::number(Index % 2 ? 47 : 41) + ' ' + QByteArray::number(Index % 20 * 40) + " 0 " + QByteArray::number(Index / 20 * 40) + " 1 0 0 0 1 0 0 0 1 brick.ldr\n";
+
+	LDraw += "0 FILE brick.ldr\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 3005.dat\n";
+
+	lcRenderTestWindow Test;
+	QVERIFY(Test.Open(LDraw));
+	Test.SetCamera(lcVector3(1500.0f, -1600.0f, 1500.0f), lcVector3(400.0f, 400.0f, 0.0f));
+
+	const QLabel* Label = Test.Window->findChild<QLabel*>("leftOutPieces");
+	const QJsonObject Snapshot{ { "width", 200 }, { "height", 150 } };
+	QVERIFY(Label);
+
+	const auto Redraw = [&Test]()
+	{
+		const bool Drawn = !Test.GetViewImage().isNull();
+		QCoreApplication::processEvents();
+		return Drawn;
+	};
+
+	QVERIFY(Redraw());
+	QVERIFY(Label->isHidden());
+
+	lcMcpToolResult Result = Test.Call("get_snapshot", Snapshot);
+	QVERIFY2(Result.Ok, qPrintable(Result.Text));
+	QVERIFY2(!Result.Text.contains("simplified") && !Result.Text.contains("missing") && !Result.Text.contains("once"), qPrintable(Result.Text));
+	QVERIFY(!Result.Data.isObject());
+
+	// Not enough for all of them.
+	lcSceneLimiter::SetMaxCosts(150.0, 0.0);
+	QVERIFY(Redraw());
+	QVERIFY(!Label->isHidden());
+	QVERIFY2(Label->text().contains("pieces are not shown"), qPrintable(Label->text()));
+
+	Result = Test.Call("get_snapshot", Snapshot);
+	QVERIFY2(Result.Ok && Result.Images.size() == 1, qPrintable(Result.Text));
+
+	const int Count = Result.Data.toObject()["left_out_pieces"].toInt();
+	QVERIFY2(Count > 100 && Count < 400, qPrintable(Result.Text));
+	QVERIFY(Result.Data.toObject()["simplified"].toBool());
+	QVERIFY(Result.Data.toObject()["limit_level"].toInt() > 1);
+	QVERIFY(Result.Data.toObject().contains("exact_seconds"));
+	QVERIFY2(Result.Text.contains(QString::number(Count) + " pieces are missing") && Result.Text.contains("detail \"exact\" for all of them, which may take about 1 seconds"), qPrintable(Result.Text));
+
+	QJsonObject ExactSnapshot = Snapshot;
+	ExactSnapshot.insert("detail", "exact");
+	Result = Test.Call("get_snapshot", ExactSnapshot);
+	QVERIFY2(Result.Ok && !Result.Text.contains("missing"), qPrintable(Result.Text));
+
+	// Too much for a picture with all details as well.
+	lcSceneLimiter::SetMaxCosts(150.0, 200.0);
+	Result = Test.Call("get_snapshot", Snapshot);
+	QVERIFY2(Result.Ok && Result.Text.contains("too many of them for detail \"exact\""), qPrintable(Result.Text));
+	MCP_ERROR(Test.Call("get_snapshot", ExactSnapshot), "too many parts for a picture with all details");
+
+	lcSceneLimiter::SetMaxCosts(0.0, 0.0);
+	QVERIFY(Redraw());
+	QVERIFY(Label->isHidden());
+
+	// Exact copies can be left out without anything missing.
+	QByteArray Copies("0 FILE main.ldr\n");
+
+	for (int Index = 0; Index < 400; Index++)
+		Copies += "1 4 " + QByteArray::number(Index % 2 * 40) + " 0 0 1 0 0 0 1 0 0 0 1 brick.ldr\n";
+
+	lcRenderTestWindow CopiesTest;
+	QVERIFY(CopiesTest.Open(Copies + "0 FILE brick.ldr\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 3005.dat\n"));
+	lcSceneLimiter::SetMaxCosts(150.0, 0.0);
+	QVERIFY(!CopiesTest.GetViewImage().isNull());
+	QCoreApplication::processEvents();
+	QVERIFY(CopiesTest.Window->findChild<QLabel*>("leftOutPieces")->isHidden());
+	Result = CopiesTest.Call("get_snapshot", Snapshot);
+	QVERIFY2(Result.Ok && Result.Text.contains("Copies in the same place were drawn once") && !Result.Text.contains("missing") && !Result.Text.contains("simplified"), qPrintable(Result.Text));
+	QVERIFY(Result.Data.toObject()["copies_drawn_once"].toBool());
+	QCOMPARE(Result.Data.toObject()["left_out_pieces"].toInt(), 0);
+	QVERIFY(!Result.Data.toObject()["simplified"].toBool());
+}
+
 // Everything that isn't added has a copy that was added, and none of the corners of their boxes are further apart in the picture than half a pixel.
 void lcRenderTests::LimitedCopies()
 {

@@ -221,6 +221,9 @@ public:
 	// Returns true if the last frame doesn't have all details.
 	bool IsSimplified() const;
 
+	// Returns the number of pieces that are missing in the last picture, because it would take too much time to draw them.
+	qint64 GetLeftOutPieceCount() const;
+
 	lcMatrix44 GetActiveSubmodelTransform() const
 	{
 		return mActiveSubmodelTransform;
@@ -338,7 +341,11 @@ public:
 	QImage RenderToImage(lcRenderTarget& Target, bool* MissingAssets) const;
 	QImage RenderToImageAtStep(lcRenderTarget& Target, lcStep Step) const;
 	static QImage RenderModelToImageAtStep(lcContext* Context, const lcModel& Model, const lcCamera& Camera, lcRenderTarget& Target, lcStep Step, const lcBackgroundOptions& Background,
-		const lcRenderOptions& Options, bool* Simplified);
+		const lcRenderOptions& Options, lcRenderInfo* Info);
+
+	// Returns about how long an image with all details would take with software OpenGL, or nothing if there would be too much to draw.
+	static std::optional<double> GetExactImageSeconds(const lcModel& Model, const lcCamera& Camera, const QSize& Size, lcStep Step, const lcRenderOptions& Options);
+
 	QImage GetStepImage(lcStep Step) const;
 	lcResult<void> SaveStepImages(const QString& BaseName, bool AddStepSuffix, lcStep Start, lcStep End, std::function<void(const QString&)> ProgressCallback) const;
 

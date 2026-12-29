@@ -196,6 +196,8 @@ public:
 		return mSimplified;
 	}
 
+	lcRenderInfo GetRenderInfo() const;
+
 	void SetLimit(lcSceneLimit Limit)
 	{
 		mLimit = Limit;

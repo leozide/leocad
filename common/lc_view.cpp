@@ -1032,7 +1032,7 @@ QImage lcView::RenderToImage(lcRenderTarget& Target, const lcCameraParameters& C
 }
 
 QImage lcView::RenderModelToImageAtStep(lcContext* Context, const lcModel& Model, const lcCamera& Camera, lcRenderTarget& Target, lcStep Step, const lcBackgroundOptions& Background,
-	const lcRenderOptions& Options, bool* Simplified)
+	const lcRenderOptions& Options, lcRenderInfo* Info)
 {
 	lcScene Scene;
 	const lcCameraParameters CameraParameters = Camera.GetParametersAtStep(Step);
@@ -1042,14 +1042,32 @@ QImage lcView::RenderModelToImageAtStep(lcContext* Context, const lcModel& Model
 	Model.GetScene(&Scene, nullptr, Step, Options.HighlightNewParts.value_or(Preferences.mHighlightNewParts), Options.FadeSteps.value_or(Preferences.mFadeSteps), false);
 	Scene.End();
 
-	if (Simplified)
-		*Simplified = Scene.IsSimplified();
+	if (Info)
+		*Info = Scene.GetRenderInfo();
 
 	// There are too many pieces for an image with all of them.
 	if (!Options.Simplify && Scene.GetLimiter().HasLeftOutPieces())
 		return QImage();
 
 	return DrawSceneToImage(Context, Scene, Target, Background);
+}
+
+std::optional<double> lcView::GetExactImageSeconds(const lcModel& Model, const lcCamera& Camera, const QSize& Size, lcStep Step, const lcRenderOptions& Options)
+{
+	lcScene Scene;
+	lcRenderOptions ExactOptions = Options;
+
+	ExactOptions.Simplify = false;
+	ExactOptions.LimitCost = true;
+
+	BeginScene(Scene, Camera.GetParametersAtStep(Step), Size, ExactOptions, lcViewType::View, false, true);
+	Scene.SetLimit(lcSceneLimit::Count);
+	Model.GetScene(&Scene, nullptr, Step, false, false, false);
+
+	if (Scene.GetLimiter().HasLeftOutPieces())
+		return std::nullopt;
+
+	return Scene.GetLimiter().GetSeconds();
 }
 
 QImage lcView::DrawSceneToImage(lcContext* Context, const lcScene& Scene, lcRenderTarget& Target, const lcBackgroundOptions& Background)
@@ -1097,6 +1115,11 @@ QImage lcView::DrawSceneToImage(lcContext* Context, const lcScene& Scene, lcRend
 bool lcView::IsSimplified() const
 {
 	return mScene->IsSimplified();
+}
+
+qint64 lcView::GetLeftOutPieceCount() const
+{
+	return mScene->GetLimiter().GetLeftOutCount();
 }
 
 void lcView::SetRenderOptions(const lcRenderOptions& RenderOptions)
@@ -1287,6 +1310,9 @@ void lcView::OnDraw()
 #endif
 
 	mContext->ClearResources();
+
+	if (DrawInterface && gMainWindow)
+		gMainWindow->ViewDrawn(this);
 
 	if (LogFrames)
 		LogFrame(FrameTimer, SceneTime);

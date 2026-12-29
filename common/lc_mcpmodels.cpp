@@ -584,14 +584,14 @@ lcMcpToolResult lcMcpCommands::GetSnapshot(const QJsonObject& Arguments)
 		Options.DrawEdgeLines = false;
 
 	const bool Exact = Arguments.value(QLatin1String("detail")).toString() == QLatin1String("exact");
-	bool Simplified = false;
+	lcRenderInfo Info;
 
 	Options.Simplify = !Exact;
 	Options.LimitCost = true;
 
-	const lcResult<QImage> Image = Model->RenderStepImage(Zoom, Width, Height, Step, &Camera, Background, Options, &Simplified);
+	const lcResult<QImage> Image = Model->RenderStepImage(Zoom, Width, Height, Step, &Camera, Background, Options, &Info);
 
-	if (!Image && Exact && Simplified)
+	if (!Image && Info.LeftOutCount)
 		return lcMcpToolResult::Error(QLatin1String("The model has too many parts for a picture with all details. Leave out detail, or use another model of the project."));
 
 	if (!Image)
@@ -611,10 +611,45 @@ lcMcpToolResult lcMcpCommands::GetSnapshot(const QJsonObject& Arguments)
 	if (!Edges.isBool() && PartsTooSmall)
 		Text += QString::fromLatin1(", without edge lines because the image is small for %1 parts").arg(QString::number(PartCount, 'f', 0));
 
-	if (Simplified)
-		Text += QLatin1String(", simplified because the model is large: parts that are only a few pixels large have no studs and lines, and can have the average color of several parts. If a few hundred thousand of them are close together, some are left out. Use detail \"exact\" for a picture with all details");
+	if (Info.LimitLevel > 1)
+		Text += QLatin1String(", simplified because there is too much to draw: many parts have no studs and lines, and can have the average color of several parts");
+	else if (Info.Simplified)
+		Text += QLatin1String(", simplified because the model is large: parts that are only a few pixels large have no studs and lines, and can have the average color of several parts");
 
-	lcMcpToolResult Result = lcMcpToolResult::Success(Text + QLatin1Char('\n'));
+	if (Info.Simplified && !Info.LeftOutCount)
+		Text += QLatin1String(". Use detail \"exact\" for a picture with all details");
+
+	if (Info.SkippedCopies)
+		Text += QLatin1String(". Copies in the same place were drawn once, which looks the same");
+
+	QJsonObject Data
+	{
+		{ QLatin1String("simplified"), Info.Simplified },
+		{ QLatin1String("limit_level"), Info.LimitLevel },
+		{ QLatin1String("copies_drawn_once"), Info.SkippedCopies },
+		{ QLatin1String("left_out_pieces"), Info.LeftOutCount }
+	};
+
+	if (Info.LeftOutCount)
+	{
+		const std::optional<double> Seconds = lcView::GetExactImageSeconds(*Model, Camera, QSize(Width, Height), Step, Options);
+
+		Text += QString::fromLatin1(". %1 pieces are missing in this picture, the smallest ones first. ").arg(Info.LeftOutCount);
+
+		if (Seconds)
+		{
+			const int RoundedSeconds = qMax(qRound(Seconds.value()), 1);
+
+			Text += QString::fromLatin1("Use detail \"exact\" for all of them, which may take about %1 seconds").arg(RoundedSeconds);
+			Data.insert(QLatin1String("exact_seconds"), RoundedSeconds);
+		}
+		else
+			Text += QLatin1String("There are too many of them for detail \"exact\", use another model of the project to see them");
+	}
+
+	// Nothing needs to be said about pictures with everything in them.
+	const bool Reduced = Info.Simplified || Info.LimitLevel;
+	lcMcpToolResult Result = lcMcpToolResult::Success(Text + QLatin1Char('\n'), Reduced ? QJsonValue(Data) : QJsonValue());
 
 	Result.Images.push_back(lcMcpImage{ QLatin1String("image/png"), Bytes });
 

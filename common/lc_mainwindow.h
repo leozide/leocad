@@ -330,6 +330,9 @@ public slots:
 	void TogglePreviewWidget(bool Visible);
 	void SetInsertPieceData(lcPieceData* PieceData);
 
+	// Tells the user if something is missing in the picture.
+	void ViewDrawn(const lcView* View);
+
 protected slots:
 	void FileMenuAboutToShow();
 	void CameraMenuAboutToShow();
@@ -337,6 +340,7 @@ protected slots:
 	void ViewFocusReceived();
 	void UpdateDockWidgetActions();
 	void UpdateProblems();
+	void UpdateLeftOutPieces();
 	void UpdateGamepads();
 	void ModelTabContextMenuRequested(const QPoint& Point);
 	void ModelTabCloseOtherTabs();
@@ -443,6 +447,8 @@ protected:
 	lcPreviewDockWidget* mPreviewWidget = nullptr;
 
 	lcElidedLabel* mStatusBarLabel = nullptr;
+	QLabel* mStatusLeftOutLabel = nullptr;
+	qint64 mLeftOutPieceCount = 0;
 	QToolButton* mStatusProblemsButton = nullptr;
 	QLabel* mStatusPositionLabel = nullptr;
 	QLabel* mStatusSnapLabel = nullptr;

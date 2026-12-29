@@ -9,7 +9,8 @@ struct lcRenderOptions;
 enum class lcSceneLimit
 {
 	Simplify, // Leaves out copies, then details, and at last pieces.
-	Exact     // Only leaves out copies in exactly the same place, which can't be seen.
+	Exact,    // Only leaves out copies in exactly the same place, which can't be seen.
+	Count     // Only finds out what Exact would need, without adding anything.
 };
 
 // A mesh or a submodel that is added to a scene.
@@ -63,6 +64,12 @@ public:
 		return mLeftOutCount;
 	}
 
+	// Returns true if something wasn't added because there is a copy that looks the same.
+	bool HasSkippedCopies() const
+	{
+		return mSkippedCopies;
+	}
+
 	// For pieces that weren't added because it's exceeded.
 	void AddLeftOutPieces(qint64 Count)
 	{
@@ -74,6 +81,9 @@ public:
 	{
 		return mCost;
 	}
+
+	// With software OpenGL.
+	double GetSeconds() const;
 
 	// Returns the size of the largest cells of simplified geometry in pixels, or 0 for the normal one.
 	float GetMaxCellPixels() const;
@@ -125,6 +135,7 @@ private:
 	double mMaxExactCost = 0.0;
 	double mImagePixels = 0.0;
 	bool mExceeded = false;
+	bool mSkippedCopies = false;
 	std::unordered_map<lcInstanceKey, int, lcInstanceKeyHash> mInstances;
 
 	// The last level looks at everything twice: first to find out what matters most in the picture, and then to add it.

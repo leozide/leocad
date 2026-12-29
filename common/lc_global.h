@@ -121,6 +121,7 @@ struct lcObjectSection;
 struct lcPieceRayTest;
 class lcTexture;
 class lcScene;
+struct lcRenderInfo;
 struct lcRenderOptions;
 class lcViewManipulator;
 class lcViewSphere;

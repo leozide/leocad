@@ -108,12 +108,20 @@ public:
 	// Many functions call themselves for each level of submodels, so files and tools can't add more of them.
 	static constexpr int MaxModelLevels = 250;
 
+	// Each copy of a submodel takes time and memory, but not its pieces. The number can double with each level, so a few lines are enough for any number of them.
+	static constexpr qint64 MaxPlacedSubmodels = 500000;
+
 	// Returns an error if one of these can't be added as a piece of a model, because there would be too many levels.
 	lcResult<void> CheckSubmodelLevels(const lcModel* Model, const std::vector<const lcPieceData*>& PieceData) const;
 
 	// The same in two parts, for many pieces in the same model.
 	int GetMaxSubmodelLevels(const lcModel* Model) const;
 	static lcResult<void> CheckSubmodelLevels(const lcPieceData* PieceData, int MaxSubmodelLevels);
+
+	// Returns an error if a model of the project would have too many submodels after changing the pieces of this one.
+	lcResult<void> CheckSubmodelCount(const lcModel* Model, const std::vector<const lcPieceData*>& Added, const std::vector<const lcPieceData*>& Removed) const;
+
+	static lcResult<void> CheckPartCount(const lcModel* Model);
 
 	bool IsPreview() const
 	{

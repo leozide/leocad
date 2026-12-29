@@ -732,6 +732,7 @@ private:
 	void UpdateTransformInterface() const;
 	lcContext* PrepareStepImage(const lcView* ActiveView, int Width, int Height, lcCamera& Camera, lcRenderTarget& Target) const;
 	QImage RenderStepImage(lcContext* Context, const lcCamera& Camera, lcRenderTarget& Target, lcStep Step, const lcBackgroundOptions& Background, const lcRenderOptions& Options, bool* Simplified) const;
+	bool CanCopySelectedPieces(int CopyCount) const;
 	// Shows a message if a piece can't be added because there would be too many levels of submodels.
 	bool CanAddSubmodel(const lcPieceData* PieceData) const;
 

@@ -21,6 +21,12 @@ private slots:
 	void McpNestedModels();
 	void McpNestedModelsEdit();
 	void NestedModelsWindow();
+	void McpRepeatedModels_data();
+	void McpRepeatedModels();
+	void McpRepeatedModelsEdit();
+	void RepeatedModelsWindow();
+	void McpRepeatedModelsExport();
+	void McpRepeatedModelsCancel();
 	void McpNestedModelsCrash_data();
 	void McpNestedModelsCrash();
 	void McpOutOfMemory();

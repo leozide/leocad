@@ -5,6 +5,7 @@
 #include "lc_mainwindow.h"
 #include "lc_modelhistory.h"
 #include "lc_piecedata.h"
+#include "lc_testmemorylimit.h"
 #include "lc_view.h"
 #include "piece.h"
 
@@ -400,6 +401,219 @@ void lcMcpLargeTests::McpNestedModels()
 	}
 }
 
+// Models that each use the next one twice, so there are twice as many bricks with each of them.
+static QByteArray lcMcpMakeRepeatedModels(int Count, bool SubmodelsFirst, const QByteArray& Contents)
+{
+	QByteArray LDraw;
+
+	for (int Line = 0; Line <= Count; Line++)
+	{
+		const int Index = SubmodelsFirst ? Count - Line : Line;
+		const QByteArray Reference = 'r' + QByteArray::number(Index + 1) + ".ldr\n";
+
+		LDraw += "0 FILE r" + QByteArray::number(Index) + ".ldr\n";
+		LDraw += Index == Count ? Contents : "1 16 0 0 0 1 0 0 0 1 0 0 0 1 " + Reference + "1 16 " + QByteArray::number(80 << (Index % 8)) + " 0 0 1 0 0 0 1 0 0 0 1 " + Reference;
+	}
+
+	return LDraw;
+}
+
+static const char* const gRepeatedMessage = "would have more than 500000 submodels";
+
+void lcMcpLargeTests::McpRepeatedModels_data()
+{
+	QTest::addColumn<int>("Count");
+	QTest::addColumn<bool>("SubmodelsFirst");
+	QTest::addColumn<QByteArray>("Contents");
+
+	const QByteArray Brick = "1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n";
+
+	QTest::newRow("a million bricks") << 20 << false << Brick;
+	QTest::newRow("a million bricks, submodels first") << 20 << true << Brick;
+	QTest::newRow("more than there is memory for") << 40 << false << Brick;
+	QTest::newRow("more than a number can have") << 100 << true << Brick;
+	QTest::newRow("only empty models") << 40 << false << QByteArray();
+}
+
+// Small files can have any number of pieces if they use their submodels more than once on each level.
+void lcMcpLargeTests::McpRepeatedModels()
+{
+	QFETCH(int, Count);
+	QFETCH(bool, SubmodelsFirst);
+	QFETCH(QByteArray, Contents);
+
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load("0 FILE main.ldr\n"));
+	QVERIFY(lcMcpWriteFile(Test.FilePath("good.mpd"), lcMcpMakeRepeatedModels(8, SubmodelsFirst, Contents)));
+	QVERIFY(lcMcpWriteFile(Test.FilePath("bad.mpd"), lcMcpMakeRepeatedModels(Count, SubmodelsFirst, Contents)));
+
+	const lcTestMemoryLimit Limit(quint64(2) * 1024 * 1024 * 1024);
+	QElapsedTimer Timer;
+
+	Timer.start();
+
+	MCP_ERROR(Test.Call("import_models", { { "path", Test.FilePath("bad.mpd") } }), gRepeatedMessage);
+	MCP_ERROR(Test.Call("open_project", { { "path", Test.FilePath("bad.mpd") } }), gRepeatedMessage);
+	QCOMPARE(lcGetActiveProject()->GetModels().size(), size_t(1));
+	QVERIFY(!lcGetActiveProject()->IsModified());
+	QVERIFY2(Timer.elapsed() < 10000, qPrintable(QString::number(Timer.elapsed())));
+
+	MCP_VERIFY(Test.Call("import_models", { { "path", Test.FilePath("good.mpd") } }));
+	MCP_VERIFY(Test.Call("open_project", { { "path", Test.FilePath("good.mpd") }, { "discard_changes", true } }));
+	QCOMPARE(Test.Call("get_model", { { "model", "r0.ldr" }, { "summary", true } }).Data.toObject()["total_parts"].toInt(), Contents.isEmpty() ? 0 : 256);
+}
+
+// Two models with 2^12 submodels each, one more than the other.
+static bool lcMcpLoadRepeatedModels(lcMcpTestWindow& Test)
+{
+	return Test.Load("0 FILE main.ldr\n0 FILE many.ldr\n" + QByteArray("1 16 0 0 0 1 0 0 0 1 0 0 0 1 part.ldr\n").repeated(200) + lcMcpMakeRepeatedModels(12, false, "1 16 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n") + "0 FILE part.ldr\n");
+}
+
+void lcMcpLargeTests::McpRepeatedModelsEdit()
+{
+	lcMcpTestWindow Test;
+	QVERIFY(lcMcpLoadRepeatedModels(Test));
+
+	const auto MakeOps = [](const QString& Part, int Count)
+	{
+		QJsonArray Ops;
+
+		for (int Index = 0; Index < Count; Index++)
+			Ops.append(QJsonObject{ { "op", "add" }, { "part", Part }, { "color", 16 }, { "position", QJsonArray{ 40 * Index, 0, 0 } } });
+
+		return Ops;
+	};
+
+	const auto Add = [&Test, &MakeOps](const QString& Model, const QString& Part, int Count)
+	{
+		return Test.Call("edit_model", { { "model", Model }, { "ops", MakeOps(Part, Count) } });
+	};
+
+	// r0.ldr has 8190 submodels, and many.ldr has part.ldr 200 times.
+	MCP_ERROR(Add("part.ldr", "r0.ldr", 1), "'many.ldr' would have more than 500000 submodels");
+	MCP_VERIFY(Add("main.ldr", "r0.ldr", 30));
+	MCP_ERROR(Add("main.ldr", "r0.ldr", 40), gRepeatedMessage);
+	QCOMPARE(lcGetActiveProject()->GetMainModel()->GetPieces().size(), size_t(30));
+
+	// Changes of a model that is used by others.
+	const QString Line = "1 16 0 0 0 1 0 0 0 1 0 0 0 1 ";
+	MCP_ERROR(Test.Call("put_model", { { "name", "part.ldr" }, { "ldraw", Line + "r0.ldr" }, { "replace", true } }), gRepeatedMessage);
+	MCP_VERIFY(Test.Call("put_model", { { "name", "part.ldr" }, { "ldraw", Line + "r3.ldr" }, { "replace", true } }));
+	MCP_ERROR(Add("part.ldr", "r2.ldr", 1), gRepeatedMessage);
+
+	// The mirror images of the submodels count, too.
+	const QJsonObject Mirror{ { "op", "mirror" }, { "pieces", Test.GetIds() }, { "axis", QJsonArray{ 1, 0, 0 } }, { "center", QJsonArray{ -100, 0, 0 } }, { "copy", true } };
+	MCP_VERIFY(Test.Edit({ Mirror }));
+	MCP_ERROR(Test.Edit({ QJsonObject{ { "op", "mirror" }, { "pieces", Test.GetIds() }, { "axis", QJsonArray{ 1, 0, 0 } }, { "center", QJsonArray{ -100, 0, 0 } }, { "copy", true } } }), gRepeatedMessage);
+
+	MCP_VERIFY(Test.Call("save_project", { { "path", Test.FilePath("saved.mpd") } }));
+	MCP_VERIFY(Test.Call("open_project", { { "path", Test.FilePath("saved.mpd") } }));
+}
+
+// What the window can do must not make a file that can't be opened again.
+void lcMcpLargeTests::RepeatedModelsWindow()
+{
+	lcMcpTestWindow Test;
+	QVERIFY(lcMcpLoadRepeatedModels(Test));
+
+	Project* const Current = lcGetActiveProject();
+	lcModel* const Part = Current->GetModel("part.ldr");
+	lcModel* const Main = Current->GetMainModel();
+	lcPieceData* const Repeated = Current->GetModel("r0.ldr")->GetPieceData();
+	const auto GetText = [&Current](const std::function<void()>& Action)
+	{
+		QString Text;
+
+		QTimer::singleShot(0, [&Text]()
+		{
+			if (QMessageBox* const MessageBox = qobject_cast<QMessageBox*>(QApplication::activeModalWidget()))
+			{
+				Text = MessageBox->text();
+				MessageBox->close();
+			}
+		});
+
+		Action();
+		QCoreApplication::processEvents();
+
+		return Text;
+	};
+
+	Current->SetActiveModel(Part, true);
+	QCOMPARE(GetText([&]() { Part->AddPieceAction(Repeated, 0); }), QString("Model 'many.ldr' would have more than 500000 submodels. A submodel counts again for each copy of the models that use it."));
+	QVERIFY(Part->GetPieces().empty());
+
+	Current->SetActiveModel(Main, true);
+
+	// Each time there are twice as many.
+	for (int Index = 0; Index < 5; Index++)
+	{
+		if (!Index)
+			QVERIFY(Main->AddPieceAction(Repeated, 0));
+
+		Main->SelectAllPiecesAction();
+		QCOMPARE(GetText([&]() { Main->DuplicateSelectedPieces(); }), QString());
+		QCOMPARE(Main->GetPieces().size(), size_t(2) << Index);
+	}
+
+	// There is no space for all of them again.
+	Main->SelectAllPiecesAction();
+	QVERIFY(GetText([&]() { Main->DuplicateSelectedPieces(); }).contains(gRepeatedMessage));
+	QCOMPARE(Main->GetPieces().size(), size_t(32));
+
+	// The history can have pieces of a submodel that is larger now.
+	Main->SelectAllPiecesAction();
+	Main->DeleteSelectedObjects();
+	QVERIFY(Main->GetPieces().empty());
+	MCP_VERIFY(Test.Call("put_model", { { "name", "r12.ldr" }, { "ldraw", "1 16 0 0 0 1 0 0 0 1 0 0 0 1 part.ldr\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 part.ldr" }, { "replace", true } }));
+
+	const lcResult<void> Undone = Main->Undo();
+	QVERIFY(!Undone);
+	QVERIFY2(Undone.error().contains(gRepeatedMessage), qPrintable(Undone.error()));
+	QVERIFY(Main->GetPieces().empty());
+
+	MCP_VERIFY(Test.Call("save_project", { { "path", Test.FilePath("saved.mpd") } }));
+	MCP_VERIFY(Test.Call("open_project", { { "path", Test.FilePath("saved.mpd") } }));
+}
+
+// Files for other programs have each part, not only each model.
+void lcMcpLargeTests::McpRepeatedModelsExport()
+{
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load(lcMcpMakeRepeatedModels(12, false, QByteArray("1 16 0 0 0 1 0 0 0 1 0 0 0 1 3024.dat\n").repeated(4096))));
+
+	for (const char* Format : { "obj", "dae", "pov", "csv" })
+	{
+		const QString Path = Test.FilePath("export.") + Format;
+		MCP_ERROR(Test.Call("export", { { "format", Format }, { "path", Path } }), "16777216 parts");
+		QVERIFY(!QFileInfo::exists(Path));
+	}
+
+	MCP_ERROR(Test.Call("get_parts_list"), "16777216 parts");
+	MCP_VERIFY(Test.Call("get_parts_list", { { "model", "r4.ldr" } }));
+}
+
+// The client can stop waiting while the sizes of the models are computed.
+void lcMcpLargeTests::McpRepeatedModelsCancel()
+{
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load("0 FILE main.ldr\n"));
+	QVERIFY(lcMcpWriteFile(Test.FilePath("large.mpd"), lcMcpMakeRepeatedModels(16, true, "1 16 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n")));
+
+	int Count = 0;
+	QVERIFY(gApplication->LoadAndSetProject(Test.FilePath("large.mpd"), [&Count]() { Count++; return true; }));
+
+	const std::shared_ptr<Project> Loaded = gApplication->GetProject();
+	const int LastCount = Count;
+	QVERIFY2(LastCount >= 3 * 17, qPrintable(QString::number(LastCount)));
+
+	// Each model has a check after its size, so this one is there.
+	Count = 0;
+	const lcResult<void> Result = gApplication->LoadAndSetProject(Test.FilePath("large.mpd"), [&Count, LastCount]() { return ++Count < LastCount - 5; });
+	QVERIFY(!Result);
+	QVERIFY2(Result.error().contains("canceled"), qPrintable(Result.error()));
+	QCOMPARE(gApplication->GetProject(), Loaded);
+}
 static const char* const gLevelsMessage = "there would be more than 250 levels of submodels";
 
 // Two chains with 250 and 100 levels, and a model that can be anywhere in them.

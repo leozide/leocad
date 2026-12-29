@@ -667,6 +667,28 @@ lcResult<std::vector<lcPiece*>> lcMcpCommands::ApplyOps(lcModel* Model, const QJ
 			return lcUnexpected(QString::fromLatin1("ops[%1] (%2): %3. Nothing was changed.").arg(QString::number(OpIndex), Op.value(QLatin1String("op")).toString(), Error.endsWith(QLatin1Char('.')) ? Error.left(Error.length() - 1) : Error));
 	}
 
+	std::vector<const lcPieceData*> Submodels;
+
+	for (const lcPieceEdit& Edit : Parser.GetEdits())
+	{
+		const size_t Count = Edit.Type == lcPieceEditType::Add ? 1 : Edit.Pieces.size();
+
+		if (Edit.PieceData && !Edit.PieceData->IsLibraryPiece())
+			Submodels.insert(Submodels.end(), Count, Edit.PieceData.Get());
+
+		if (!Edit.Copy)
+			continue;
+
+		for (const lcPiece* Piece : Edit.Pieces)
+			if (!Piece->mPieceData->IsLibraryPiece())
+				Submodels.push_back(Piece->mPieceData.Get());
+	}
+
+	const lcResult<void> SubmodelCount = Submodels.empty() ? lcResult<void>() : Model->GetProject()->CheckSubmodelCount(Model, Submodels, {});
+
+	if (!SubmodelCount)
+		return lcUnexpected(SubmodelCount.error() + QLatin1String(" Nothing was changed."));
+
 	const std::vector<lcPiece*> NewPieces = Model->EditPieces(Parser.GetEdits(), Description, MirrorResult);
 
 	lcMcpModelChanged(Model);

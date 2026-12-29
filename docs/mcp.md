@@ -473,8 +473,13 @@ They show these pieces in a default color.
 - Positions can have values up to 10,000,000.
 - Models can be nested 250 levels deep, a model without submodels is one level. `put_model`, `import_models`, `edit_model` and `open_project` fail
   if there would be more, and so does opening such a file or adding such a submodel in the window.
+- A model can have 500,000 submodels, and a submodel counts again for each copy of the models that use it: 20 models that each use the next one twice
+  have a million. The same tools and the window refuse more. The parts in them don't count, a park with millions of parts in its sections is fine.
+- `get_parts_list`, and `export` as CSV, HTML, BrickLink, POV-Ray, Wavefront, COLLADA or 3DS, look at each part one by one and accept
+  15 million parts, including the ones in submodels, like `check_model`.
 - If there is not enough memory for a tool it fails with a message, and LeoCAD goes on. The system can still end LeoCAD if it promises more
-  memory than it has, as Linux does by default.
+  memory than it has, as Linux does by default. The driver of the graphics card needs memory too, and can end LeoCAD if there isn't enough. This was seen with
+  software OpenGL (llvmpipe) and a limit on the memory, in a picture after a file that was too large. The project that was open stays as it was, the file isn't kept in part.
 - Tools that change something run one at a time, no matter how many clients are connected, see [While a tool is running](#while-a-tool-is-running).
 - Tools that change something can have to wait for you, see the next section.
 

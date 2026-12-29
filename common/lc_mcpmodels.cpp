@@ -487,6 +487,11 @@ lcMcpToolResult lcMcpCommands::GetPartsList(const QJsonObject& Arguments)
 	if (Step && Check)
 		return lcMcpToolResult::Error(QLatin1String("check only works for a complete model, leave out step."));
 
+	const lcResult<void> PartCount = Step ? lcResult<void>() : Project::CheckPartCount(Model);
+
+	if (!PartCount)
+		return lcMcpToolResult::Error(PartCount.error());
+
 	lcPartsList PartsList;
 
 	if (Step)

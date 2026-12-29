@@ -1613,6 +1613,9 @@ void lcModel::DuplicateSelectedPieces()
 		return;
 	}
 
+	if (!CanCopySelectedPieces(1))
+		return;
+
 	if (!BeginEdit())
 		return;
 
@@ -2156,6 +2159,23 @@ void lcModel::RestorePieces(const lcObjectHistory<lcPieceHistoryState>& History,
 	{
 		return Piece->mPieceData && Piece->mPieceData->IncludesModel(this);
 	});
+}
+
+// Copies can't add levels, but more submodels than a file can have.
+bool lcModel::CanCopySelectedPieces(int CopyCount) const
+{
+	std::vector<const lcPieceData*> PieceData;
+
+	for (const std::unique_ptr<lcPiece>& Piece : mPieces)
+		if (Piece->IsSelected() && Piece->mPieceData->IsModel())
+			PieceData.insert(PieceData.end(), CopyCount, Piece->mPieceData.Get());
+
+	const lcResult<void> Result = mProject && !PieceData.empty() ? mProject->CheckSubmodelCount(this, PieceData, {}) : lcResult<void>();
+
+	if (!Result)
+		QMessageBox::warning(gMainWindow, tr("Submodels"), Result.error());
+
+	return Result.has_value();
 }
 
 bool lcModel::CanAddSubmodel(const lcPieceData* PieceData) const
@@ -4258,6 +4278,14 @@ void lcModel::MoveSelectionToModel(lcModel* Model)
 		}
 	}
 
+	const lcResult<void> SubmodelCount = mProject->CheckSubmodelCount(this, { Model->GetPieceData() }, {});
+
+	if (!SubmodelCount)
+	{
+		QMessageBox::warning(gMainWindow, tr("Submodels"), SubmodelCount.error());
+		return;
+	}
+
 	if (!BeginEdit())
 		return;
 
@@ -6165,6 +6193,25 @@ lcResult<void> lcModel::ApplyHistoryAction(HistoryAction Action)
 			if (!LevelsResult)
 				return LevelsResult;
 		}
+
+		const auto GetSubmodels = [this](const std::vector<lcPieceHistoryState>& States)
+		{
+			std::vector<const lcPieceData*> Submodels;
+
+			for (const lcPieceHistoryState& State : States)
+				if (const lcModel* Child = FindHistorySubmodel(State))
+					Submodels.push_back(Child->GetPieceData());
+
+			return Submodels;
+		};
+
+		if (!Checked.empty())
+		{
+			const lcResult<void> SubmodelCount = mProject->CheckSubmodelCount(this, GetSubmodels(Pieces), GetSubmodels(Undo ? Edit->GetEndPieces() : Edit->GetStartPieces()));
+
+			if (!SubmodelCount)
+				return SubmodelCount;
+		}
 	}
 
 	std::unique_ptr<lcModelHistoryEntry> Entry = std::move(Source.front());
@@ -7051,6 +7098,9 @@ void lcModel::ShowArrayDialog()
 		QMessageBox::information(gMainWindow, tr("Piece Array"), tr("Array only has 1 element or less. No pieces added."));
 		return;
 	}
+
+	if (!CanCopySelectedPieces(Dialog.mCounts[0] * Dialog.mCounts[1] * Dialog.mCounts[2] - 1))
+		return;
 
 	if (!BeginEdit())
 		return;

@@ -604,22 +604,24 @@ void lcModelCheckTests::CheckModelResults()
 
 void lcModelCheckTests::CheckModelPartLimit()
 {
-	// Each model has the one before it ten times.
-	lcMcpTestWindow Test;
-	QVERIFY(Test.Load("0 FILE main.ldr\n"));
+	// Each model has the one before it ten times, and the ones with many parts have them in the first model.
+	const QByteArray Copies = lcCheckLine("wall.ldr", 0, 0, 0).repeated(100);
 
-	for (int Level = 0; Level < 8; Level++)
+	lcMcpTestWindow Test;
+	QVERIFY(Test.Load("0 FILE main.ldr\n0 FILE many.ldr\n" + lcCheckLine("floor.ldr", 0, 0, 0).repeated(1000) + "0 FILE floor.ldr\n" + Copies + "0 FILE wall.ldr\n" + lcCheckLine("3024.dat", 0, 0, 0).repeated(1000)));
+
+	for (int Level = 0; Level < 3; Level++)
 	{
 		const QByteArray Part = Level ? "e" + QByteArray::number(Level - 1) + ".ldr" : QByteArray("3024.dat");
 		QByteArray LDraw;
 
 		for (int Index = 0; Index < 10; Index++)
-			LDraw += lcCheckLine(Part.constData(), 0, Level < 3 ? -8 * Index * pow(10, Level) : 0, 0);
+			LDraw += lcCheckLine(Part.constData(), 0, -8 * Index * pow(10, Level), 0);
 
 		MCP_VERIFY(Test.Call("put_model", { { "name", QString("e%1.ldr").arg(Level) }, { "ldraw", QString::fromLatin1(LDraw) } }));
 	}
 
-	MCP_ERROR(Test.Call("check_model", { { "model", "e7.ldr" } }), "e7.ldr has 100000000 parts with the ones in its submodels, and check_model can only look at 15000000 at a time");
+	MCP_ERROR(Test.Call("check_model", { { "model", "many.ldr" } }), "many.ldr has 100000000 parts with the ones in its submodels, and check_model can only look at 15000000 at a time");
 	QCOMPARE(Test.Call("check_model", { { "model", "e2.ldr" } }).Data.toObject()["held"].toInt(), 1000);
 }
 

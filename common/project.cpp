@@ -19,6 +19,7 @@
 #include "lc_imagereader.h"
 #include "lc_studioimport.h"
 #include "lc_zipfile.h"
+#include "lc_modelcheck.h"
 #include "lc_modellistdialog.h"
 #include "lc_partdecorator.h"
 #include "lc_povrayexport.h"
@@ -611,7 +612,8 @@ void Project::AllowProjectFile(const std::string& Name)
 	mBlockedFiles.erase(Name);
 }
 
-// Counts the levels of submodels, without recursion because there can be any number of them.
+// Counts the levels of submodels, without recursion because there can be any number of them. It also counts the submodels that a model has with all
+// levels below it, where each one counts again for each copy of the models that use it.
 class lcModelLevels
 {
 public:
@@ -628,6 +630,34 @@ public:
 		mMinLevels = Levels;
 	}
 
+	// Counts as if a model had more submodels than it has now, or less if the number is negative.
+	void SetAddedSubmodels(const lcModel* Model, qint64 Count)
+	{
+		mAddedSubmodelsModel = Model;
+		mAddedSubmodels = Count;
+	}
+
+	qint64 GetSubmodelCount(const lcModel* Model)
+	{
+		GetLevels(Model);
+
+		return mSubmodelCounts[Model];
+	}
+
+	// The number can double with each level, so it would overflow without a limit.
+	static qint64 AddSubmodelCount(qint64 Count, qint64 Added)
+	{
+		return std::min(Count + Added, Q_INT64_C(1) << 40);
+	}
+
+	lcResult<void> CheckSubmodelCount(const lcModel* Model)
+	{
+		if (GetSubmodelCount(Model) <= Project::MaxPlacedSubmodels)
+			return lcResult<void>();
+
+		return lcUnexpected(Project::tr("Model '%1' would have more than %2 submodels. A submodel counts again for each copy of the models that use it.").arg(Model->GetFileName(), QString::number(Project::MaxPlacedSubmodels)));
+	}
+
 	// Returns 1 for a model without submodels, or 0 if a model contains itself. Placeholders and files count as models, because they can become one.
 	int GetLevels(const lcModel* Model)
 	{
@@ -636,6 +666,7 @@ public:
 			const lcModel* Model;
 			size_t PieceIndex;
 			int Levels;
+			qint64 SubmodelCount;
 		};
 
 		const auto Existing = mLevels.find(Model);
@@ -644,7 +675,7 @@ public:
 			return Existing->second;
 
 		// Models have 0 levels while they are in this list.
-		std::vector<lcEntry> Entries = { { Model, 0, GetMinLevels(Model) } };
+		std::vector<lcEntry> Entries = { { Model, 0, GetMinLevels(Model), GetAddedSubmodels(Model) } };
 		mLevels.emplace(Model, 0);
 
 		while (!Entries.empty())
@@ -679,6 +710,8 @@ public:
 
 					if (!Levels)
 						return 0;
+
+					Entry.SubmodelCount = AddSubmodelCount(Entry.SubmodelCount, mSubmodelCounts[Submodel] + 1);
 				}
 
 				Entry.Levels = std::max(Entry.Levels, Levels + 1);
@@ -687,11 +720,12 @@ public:
 			if (NextModel)
 			{
 				mLevels.emplace(NextModel, 0);
-				Entries.push_back({ NextModel, 0, GetMinLevels(NextModel) });
+				Entries.push_back({ NextModel, 0, GetMinLevels(NextModel), GetAddedSubmodels(NextModel) });
 				continue;
 			}
 
 			mLevels[Entry.Model] = Entry.Levels;
+			mSubmodelCounts[Entry.Model] = Entry.SubmodelCount;
 			Entries.pop_back();
 		}
 
@@ -704,10 +738,18 @@ protected:
 		return Model == mMinLevelsModel ? mMinLevels : 1;
 	}
 
+	qint64 GetAddedSubmodels(const lcModel* Model) const
+	{
+		return Model == mAddedSubmodelsModel ? mAddedSubmodels : 0;
+	}
+
 	std::unordered_map<const lcPieceData*, const lcModel*> mReplacements;
 	std::unordered_map<const lcModel*, int> mLevels;
+	std::unordered_map<const lcModel*, qint64> mSubmodelCounts;
 	const lcModel* mMinLevelsModel = nullptr;
 	int mMinLevels = 1;
+	const lcModel* mAddedSubmodelsModel = nullptr;
+	qint64 mAddedSubmodels = 0;
 };
 
 // Returns the number of levels that a submodel of a model can have.
@@ -761,10 +803,44 @@ lcResult<void> Project::CheckSubmodelLevels(const lcModel* Model, const std::vec
 			return Result;
 	}
 
+	return CheckSubmodelCount(Model, PieceData, {});
+}
+
+lcResult<void> Project::CheckSubmodelCount(const lcModel* Model, const std::vector<const lcPieceData*>& Added, const std::vector<const lcPieceData*>& Removed) const
+{
+	lcModelLevels CurrentLevels;
+	const auto GetCount = [&CurrentLevels](const std::vector<const lcPieceData*>& PieceData)
+	{
+		qint64 Count = 0;
+
+		for (const lcPieceData* Submodel : PieceData)
+			if (Submodel && Submodel->IsModel())
+				Count = lcModelLevels::AddSubmodelCount(Count, CurrentLevels.GetSubmodelCount(Submodel->GetModel()) + 1);
+
+		return Count;
+	};
+
+	const qint64 AddedCount = GetCount(Added) - GetCount(Removed);
+
+	if (AddedCount <= 0)
+		return lcResult<void>();
+
+	lcModelLevels NewLevels;
+
+	NewLevels.SetAddedSubmodels(Model, AddedCount);
+
+	for (const std::unique_ptr<lcModel>& ProjectModel : mModels)
+	{
+		const lcResult<void> Result = NewLevels.CheckSubmodelCount(ProjectModel.get());
+
+		if (!Result)
+			return Result;
+	}
+
 	return lcResult<void>();
 }
 
-// Returns an error if new models, which are not in the project yet, contain themselves or add too many levels.
+// Returns an error if new models, which are not in the project yet, contain themselves or add too many levels or submodels.
 lcResult<void> Project::CheckNewModels(const std::vector<std::unique_ptr<lcModel>>& Models) const
 {
 	std::unordered_map<const lcPieceData*, const lcModel*> Replacements;
@@ -791,10 +867,15 @@ lcResult<void> Project::CheckNewModels(const std::vector<std::unique_ptr<lcModel
 		if (Levels > MaxModelLevels)
 			return MakeLevelsError(Model->GetFileName(), Levels);
 
+		const lcResult<void> SubmodelCount = ModelLevels.CheckSubmodelCount(Model.get());
+
+		if (!SubmodelCount)
+			return SubmodelCount;
+
 		HasSubmodels |= Levels > 1;
 	}
 
-	// The models that use the new ones only get more levels if these have submodels.
+	// The models that use the new ones only get more levels and submodels if these have submodels.
 	if (!HasSubmodels || Replacements.empty())
 		return lcResult<void>();
 
@@ -807,6 +888,11 @@ lcResult<void> Project::CheckNewModels(const std::vector<std::unique_ptr<lcModel
 
 		if (Levels > MaxModelLevels)
 			return MakeLevelsError(Model->GetFileName(), Levels);
+
+		const lcResult<void> SubmodelCount = ModelLevels.CheckSubmodelCount(Model.get());
+
+		if (!SubmodelCount)
+			return SubmodelCount;
 	}
 
 	return lcResult<void>();
@@ -1534,6 +1620,14 @@ void Project::ShowModelListDialog()
 				QMessageBox::information(gMainWindow, tr("Submodels"), tr("There are more than %1 levels of submodels.").arg(MaxModelLevels));
 				return;
 			}
+
+			const lcResult<void> SubmodelCount = Entry.ExistingModel ? ModelLevels.CheckSubmodelCount(Entry.ExistingModel) : lcResult<void>();
+
+			if (!SubmodelCount)
+			{
+				QMessageBox::information(gMainWindow, tr("Submodels"), SubmodelCount.error());
+				return;
+			}
 		}
 	}
 
@@ -2129,8 +2223,15 @@ lcResult<void> Project::LoadLDrawDocument(const QByteArray& FileData, const Proj
 	lcModelLevels ModelLevels;
 
 	for (const std::pair<const ModelBlock*, lcModel*>& Entry : Models)
+	{
 		if (ModelLevels.GetLevels(Entry.second) > MaxModelLevels)
 			return MakeLevelsError();
+
+		const lcResult<void> SubmodelCount = ModelLevels.CheckSubmodelCount(Entry.second);
+
+		if (!SubmodelCount)
+			return SubmodelCount;
+	}
 
 	AddTextureWarnings();
 
@@ -2426,8 +2527,14 @@ lcResult<void> Project::ReadLDrawFile(const QString& FileName)
 
 	if (!mIsPreview)
 	{
+		// This looks at each submodel in a model again for each of its copies.
 		for (const std::unique_ptr<lcModel>& Model : mModels)
+		{
+			if (!ContinueLoad())
+				return lcUnexpected(GetLoadStoppedError());
+
 			Model->UpdatePieceData(UpdatedModels);
+		}
 	}
 
 	mModified = false;
@@ -3197,6 +3304,17 @@ bool Project::ImportInventory(const std::vector<lcSetInventoryItem>& SetInventor
 	return true;
 }
 
+// Returns an error if a model has more parts than can be looked at one by one, with the ones in its submodels.
+lcResult<void> Project::CheckPartCount(const lcModel* Model)
+{
+	const double PartCount = lcModelCheckSnapshot::CountParts(Model);
+
+	if (PartCount <= lcModelCheck::MaxParts)
+		return lcResult<void>();
+
+	return lcUnexpected(tr("%1 has %2 parts with the ones in its submodels, there can't be more than %3 for this.").arg(Model->GetFileName(), QString::number(PartCount, 'f', 0), QString::number(lcModelCheck::MaxParts, 'f', 0)));
+}
+
 std::vector<lcModelPartsEntry> Project::GetModelParts()
 {
 	std::vector<lcModelPartsEntry> ModelParts;
@@ -3650,6 +3768,11 @@ QString Project::GetExportFileName(const QString& FileName, const QString& Defau
 
 lcResult<void> Project::Export3DStudio(const QString& FileName)
 {
+	const lcResult<void> PartCount = CheckPartCount(GetMainModel());
+
+	if (!PartCount)
+		return PartCount;
+
 	const std::vector<lcModelPartsEntry> ModelParts = GetModelParts();
 
 	QString SaveFileName = GetExportFileName(FileName, "3ds", tr("Export 3D Studio"), tr("3DS Files (*.3ds);;All Files (*.*)"));
@@ -4108,6 +4231,11 @@ lcResult<void> Project::ExportBrickLink(const QString& FileName)
 
 lcResult<void> Project::ExportCOLLADA(const QString& FileName)
 {
+	const lcResult<void> PartCount = CheckPartCount(GetMainModel());
+
+	if (!PartCount)
+		return PartCount;
+
 	const std::vector<lcModelPartsEntry> ModelParts = GetModelParts();
 
 	QString SaveFileName = GetExportFileName(FileName, "dae", tr("Export COLLADA"), tr("COLLADA Files (*.dae);;All Files (*.*)"));
@@ -4419,6 +4547,11 @@ static QString lcGetCsvText(QString Text)
 
 lcResult<void> Project::ExportCSV(const QString& FileName)
 {
+	const lcResult<void> PartCount = CheckPartCount(GetMainModel());
+
+	if (!PartCount)
+		return PartCount;
+
 	lcPartsList PartsList;
 
 	if (!mModels.empty())
@@ -4758,6 +4891,11 @@ lcResult<void> Project::ExportHTML(const lcHTMLExportOptions& Options)
 
 lcResult<void> Project::ExportPOVRay(const QString& FileName, const lcCamera* RenderCamera, const std::function<lcResult<void>(const QStringList&)>& CheckImageFiles)
 {
+	const lcResult<void> PartCount = CheckPartCount(GetMainModel());
+
+	if (!PartCount)
+		return PartCount;
+
 	const std::vector<lcModelPartsEntry> ModelParts = GetModelParts();
 
 	QString SaveFileName = GetExportFileName(FileName, QLatin1String("pov"), tr("Export POV-Ray"), tr("POV-Ray Files (*.pov);;All Files (*.*)"));
@@ -4835,6 +4973,11 @@ lcResult<void> Project::ExportPOVRay(const QString& FileName, const lcCamera* Re
 
 lcResult<void> Project::ExportWavefront(const QString& FileName)
 {
+	const lcResult<void> PartCount = CheckPartCount(GetMainModel());
+
+	if (!PartCount)
+		return PartCount;
+
 	const std::vector<lcModelPartsEntry> ModelParts = GetModelParts();
 
 	QString SaveFileName = GetExportFileName(FileName, QLatin1String("obj"), tr("Export Wavefront"), tr("Wavefront Files (*.obj);;All Files (*.*)"));

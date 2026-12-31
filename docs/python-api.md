@@ -96,7 +96,7 @@ Display a live file and restore its views. Return True on success, including whe
 leocad.search_parts(query: str, *, limit: int = 50, offset: int = 0, description_only: bool = False, exclude_patterned: bool = False, exclude_stickers: bool = False, exclude_aliases: bool = False) -> tuple[PartSummary, ...]
 ```
 
-Search without loading geometry. All whitespace-separated terms must match the ID or description, ignoring case. Set description_only=True to ignore IDs. An empty query browses all parts. Use exclude_patterned for printed parts, exclude_stickers for descriptions containing the word sticker or stickers, and exclude_aliases for aliases. Filters apply before pagination. Return exact IDs first, then library ID order. Skip offset matches and return up to limit results. Both must be nonnegative.
+Search without loading geometry. All whitespace-separated terms must match the ID or description, ignoring case. Set description_only=True to ignore IDs. An empty query browses all parts. Use exclude_patterned for printed parts, exclude_stickers for descriptions containing the word sticker or stickers, and exclude_aliases for aliases. Rank exact IDs, exact descriptions, description prefixes, whole words and substring matches in that order. Accept compact dimensions like 2x4. Filter and rank before pagination. Skip offset matches and return up to limit results. Both must be nonnegative.
 
 ### `get_part`
 
@@ -136,7 +136,7 @@ Part description from the library index.
 
 Read-only · `Bounds`
 
-Bounds of the loaded geometry relative to the part origin.
+Local geometry bounds in LDraw units, including studs and protrusions. Do not use the full bounding box height for stacking. A standard brick spans Z=[-24, 4] but stacks every 24 units because its studs interlock.
 
 ### `PartInfo.connections`
 
@@ -674,7 +674,7 @@ Group writes to this model into one undo entry. Use with model.edit(label) and a
 add_pieces(self, pieces: Iterable[dict[str, object]]) -> tuple[Piece, ...]
 ```
 
-Append placements in one edit and return the new pieces in input order. Each dictionary supplies PieceCollection.add arguments. Use LDraw color codes, positions in LDraw units with Z up and XYZ rotations in degrees. A failed batch adds nothing. Placement errors include the zero-based index and part ID when available.
+Append placements in one edit and return the new pieces in input order. Each dictionary supplies PieceCollection.add arguments. Use LDraw color codes, positions in LDraw units with Z up and XYZ rotations in degrees. Plan each layer before placing pieces. Upright standard bricks and plates have their origin at the top center below the studs. Add the height of the NEW piece to the supporting surface Z. From Z=0, a brick, brick, plate and brick stack at Z=24, 48, 56, 80. A brick spans local Z=[-24, 4]. The studs fit inside the next piece, so spacing bricks by 28 leaves them disconnected. Stud pitch is 20. Adjacent identical 2x4 bricks running along X have centers 80 apart along X or 40 apart along Y. Rotating both 90 degrees around Z swaps those distances. Check support under each piece. A failed batch adds nothing. Placement errors include the zero-based index and part ID when available.
 
 ### `Model.get_parts_list`
 
@@ -687,10 +687,10 @@ Return a list of (part_id, color, quantity) tuples sorted by part ID and LDraw c
 ### `Model.save_image`
 
 ```python
-save_image(self, path: str | PathLike[str], *, width: int | None = None, height: int | None = None, step: int | None = None, first_step: int | None = None, last_step: int | None = None, transparent: bool = True, camera: Camera | None = None) -> bool
+save_image(self, path: str | PathLike[str], *, width: int | None = None, height: int | None = None, step: int | None = None, first_step: int | None = None, last_step: int | None = None, transparent: bool = True, camera: Camera | None = None, viewpoint: Camera.Viewpoint | None = None, latitude: float | None = None, longitude: float | None = None) -> bool
 ```
 
-Save this model at the specified step or the current step by default without changing the active view. Pass a Camera from this model to evaluate its position, target and up vector at each step. With camera=None, use the active view camera or an automatically framed home view when no view is active. Dimensions default to the image preferences and must be 1 to 32768 pixels. Set transparent=False for the configured background. Use step for one image or first_step and last_step for an inclusive range. A single endpoint also selects one step. Do not combine step with either endpoint. Explicit steps must be between 1 and the last model step. Multiple images have numbered filenames (build01.png, build02.png). The extension selects the format, with PNG for no extension. Return True or raise DocumentError on render or write failure.
+Save this model at the specified step or the current step by default without changing the active view. Pass a Camera from this model to evaluate its position, target and up vector at each step. Use viewpoint or both latitude and longitude (-360 to 360 degrees) instead of camera to fit the last requested step without adding a camera. Otherwise use the active view camera or an automatically framed home view when no view is active. Dimensions default to the image preferences and must be 1 to 32768 pixels. Set transparent=False for the configured background. Use step for one image or first_step and last_step for an inclusive range. A single endpoint also selects one step. Do not combine step with either endpoint. Explicit steps must be between 1 and the last model step. Multiple images have numbered filenames (build01.png, build02.png). The extension selects the format, with PNG for no extension. Return True or raise DocumentError on render or write failure.
 
 ### `Model.name`
 
@@ -1369,7 +1369,7 @@ First hidden step, later than step_show. Set to None to keep the piece visible.
 
 Read/write · `tuple[float, float, float]`
 
-Model-local (x, y, z) in LDraw units at the current step, with positive Z up.
+Model-local (x, y, z) in LDraw units at the current step, Z up. For upright standard bricks and plates, place the top-center origin at support Z + 24 for a brick or support Z + 8 for a plate. Studs fit inside the next piece.
 
 ### `Piece.rotation`
 

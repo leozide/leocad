@@ -56,7 +56,7 @@ void lcMcpReader::run()
 		return;
 	}
 
-	while (mSuccess)
+	while (mSuccess && !isInterruptionRequested())
 	{
 		constexpr qint64 Limit = 1024 * 1024;
 		QByteArray Line = Input.readLine(Limit + 2);
@@ -138,6 +138,8 @@ int lcRunMcp(lcApplication& Application, QFile& Output)
 			qCritical().noquote() << Result.Error;
 			Reader.mSuccess = false;
 		}
+		else if (Response == QLatin1String("exit"))
+			Reader.requestInterruption();
 		else if (!Response.isEmpty())
 		{
 			const QByteArray Bytes = Response.toUtf8() + '\n';

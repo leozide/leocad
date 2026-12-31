@@ -109,7 +109,10 @@ def check_part_search():
     assert exact.part_id == "3001.dat" and "Brick" in exact.description
     assert {key for key in dir(exact) if not key.startswith("_")} == {"part_id", "description"}
     assert not search("3001.dat", description_only=True)
-    assert any(hit.part_id == "3001.dat" for hit in search("BRICK 2 x 4", description_only=True, limit=500))
+    for query, expected in (("BRICK 2 x 4", "3001.dat"), ("Brick 1X4", "3010.dat"),
+                            ("plate 2x4", "3020.dat"), ("tile 2 x 4", "87079.dat")):
+        assert search(query, description_only=True, limit=1)[0].part_id == expected
+    assert "Round" in search("round brick 2 x 2", limit=1)[0].description
     filters = {"exclude_patterned": "3001p01.dat", "exclude_stickers": "003238a.dat",
                "exclude_aliases": "10201.dat"}
     for option, part_id in filters.items():
@@ -415,10 +418,13 @@ def check_colors_and_images(gui):
         path = Path(directory) / "模型%1-.png"
         check_worker(leocad.get_colors, lambda: model.save_image(path))
         for kwargs in (dict(width=True), dict(height=1.5), dict(step=True), dict(first_step=False),
-                       dict(last_step="2"), dict(transparent=1), dict(camera="Front")):
+                       dict(last_step="2"), dict(transparent=1), dict(camera="Front"),
+                       dict(viewpoint="top"), dict(latitude=True, longitude=45)):
             with check.assertRaises(TypeError):
                 model.save_image(path, **kwargs)
         for kwargs in (dict(width=0), dict(height=32769), dict(width=2**80),
+                       dict(latitude=30), dict(longitude=30), dict(latitude=361, longitude=0),
+                       dict(viewpoint=Camera.Viewpoint.TOP, latitude=30, longitude=45),
                        dict(step=0), dict(step=3), dict(step=1, first_step=1), dict(step=1, last_step=2),
                        dict(first_step=0), dict(last_step=3), dict(first_step=2, last_step=1)):
             with check.assertRaises(ValueError):
@@ -430,6 +436,8 @@ def check_colors_and_images(gui):
         camera = model.cameras.add(position=(300, 0, 80), target=pose["target"])
         with check.assertRaises(ValueError):
             original.save_image(path, camera=camera)
+        with check.assertRaises(ValueError):
+            model.save_image(path, viewpoint=Camera.Viewpoint.FRONT, camera=camera)
         removed_camera = model.cameras.add(**pose)
         model.cameras.remove(removed_camera)
         with check.assertRaises(InvalidHandleError):
@@ -447,6 +455,10 @@ def check_colors_and_images(gui):
             assert model.save_image(path, first_step=1, last_step=2, **size)
             assert path.with_stem("模型%1-01").read_bytes() == data
             assert path.with_stem("模型%1-02").read_bytes() != data
+            assert model.save_image(path, step=2, viewpoint=Camera.Viewpoint.TOP, **size)
+            top = path.read_bytes()
+            assert model.save_image(path, step=2, latitude=30, longitude=45, **size)
+            assert path.read_bytes() != top and len(model.cameras) == 1
             assert model.save_image(path, step=2, **size)
             assert path.read_bytes() == path.with_stem("模型%1-02").read_bytes()
             assert model.current_step == 1

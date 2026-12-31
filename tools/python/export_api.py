@@ -55,6 +55,8 @@ def signature(owner, name, text):
     elif name in {"save_image", "frame"}:
         text = re.sub(r"(width|height|step|first_step|last_step): object", r"\1: int | None", text)
         text = text.replace("transparent: object", "transparent: bool")
+        text = text.replace("viewpoint: object", "viewpoint: Camera.Viewpoint | None")
+        text = re.sub(r"(latitude|longitude): object", r"\1: float | None", text)
         if owner is leocad.PartInfo:
             text = text.replace("orientation: object", "orientation: tuple[float, float, float]")
             text = text.replace("color: object", "color: int")

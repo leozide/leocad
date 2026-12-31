@@ -51,6 +51,7 @@ def check(process, workspace):
     init = send("initialize", dict(protocolVersion="2025-11-25", capabilities={},
                                   clientInfo=dict(name="test", version="1")), 0)["result"]
     assert init["protocolVersion"] == "2025-11-25" and "tools" in init["capabilities"]
+    assert "Z=24 and 48" in init["instructions"] and str(workspace.resolve()) in init["instructions"]
     assert "error" in send("tools/list")
     send("notifications/initialized", request_id=None)
     assert send("ping", request_id="試験")["result"] == {}
@@ -71,6 +72,16 @@ def check(process, workspace):
     writable = metadata["Model_set_properties"]["inputSchema"]["properties"]
     assert "last_step" not in writable and writable["selection"]["type"] == "array"
     assert "submodel" not in metadata["Piece_set_properties"]["inputSchema"]["properties"]
+    for cls in ("Piece", "Camera", "Light"):
+        props = metadata[f"{cls}_set_properties"]["inputSchema"]["properties"]
+        key = cls.lower()
+        shared, individual = props[key + "s"]["anyOf"]
+        assert shared["items"] == props[key]
+        assert individual["items"]["required"] == [key]
+        assert individual["items"]["properties"] == {k: v for k, v in props.items() if k != key + "s"}
+    for tool in ("PartInfo_save_image", "Model_save_image"):
+        overwrite = metadata[tool]["inputSchema"]["properties"]["overwrite"]
+        assert overwrite["type"] == "boolean" and overwrite["default"] is False
     assert metadata["Light_set_properties"]["inputSchema"]["properties"]["type"]["enum"] == [
         "point", "spot", "directional", "area"]
     paging = metadata["Selection_get_objects"]["inputSchema"]
@@ -94,6 +105,10 @@ def check(process, workspace):
     compact = batch["inputSchema"]["properties"]["compact"]
     assert compact["type"] == "boolean" and compact["default"] is False
     placement = batch["inputSchema"]["properties"]["pieces"]["items"]
+    assert "Z=24, 48, 56, 80" in batch["description"] and "80 apart along X" in batch["description"]
+    assert all(field["description"] for field in placement["properties"].values())
+    assert "support Z + 24" in placement["properties"]["position"]["description"]
+    assert "studs interlock" in metadata["get_part"]["inputSchema"]["properties"]["properties"]["description"]
     assert placement["required"] == ["part_id"]
     assert placement["properties"]["color"]["default"] == 16
     assert placement["properties"]["rotation"]["default"] == [0, 0, 0]
@@ -130,6 +145,7 @@ def check(process, workspace):
                     assert setters[key]["description"] == prop["doc"]
         model_api = api["Model"]["members"]
         assert batch["description"] == model_api["add_pieces"]["overloads"][0]["doc"]
+        assert placement["properties"]["position"]["description"] == api["Piece"]["members"]["position"]["doc"]
         assert metadata["search_parts"]["description"] == api["search_parts"]["overloads"][0]["doc"]
         file_api = api["File"]["members"]
         for name, variant in zip(("File_new", "File_open"), file_api["__init__"]["overloads"]):
@@ -141,12 +157,27 @@ def check(process, workspace):
         assert send("tools/call", dict(name=forbidden))["error"]["code"] == -32602
     assert send("unknown")["error"]["code"] == -32601
     assert call("search_parts", query="3001.dat", limit=1)[0]["part_id"] == "3001.dat"
+    assert call("search_parts", query="brick 2x4", limit=1)[0]["part_id"] == "3001.dat"
     part = call("get_part", part_id="3001.dat")
     assert part["bounds"]["min"] == [-40, -20, -24] and "connections" in part
     assert call("get_part", part_id="3001.DAT")["ref"] == part["ref"]
+    assert call("get_part", part_id="3001.dat", properties=[]) == dict(ref=part["ref"])
+    ids = ["3001.dat", "3020.dat", "3001.dat"]
+    parts = call("get_part", part_ids=ids, properties=["part_id", "bounds"])
+    assert [item["part_id"] for item in parts] == ids
+    assert parts[0] == parts[2] == {key: part[key] for key in ("ref", "part_id", "bounds")}
+    for invalid in ({}, dict(part_ids=[]), dict(part_ids=ids, part_id=ids[0]), dict(part_ids=ids * 34),
+                    dict(part_ids=["3001.dat", "missing-test.dat"]), dict(part_id=ids[0], properties=["bad"])):
+        call("get_part", fail=True, **invalid)
     assert any(c["code"] == 4 for c in call("get_colors"))
     call("PartInfo_save_image", part_id="3001.dat", color=4, orientation=[0, 0, 90], width=96, height=64)
-    call("PartInfo_save_image", part_info=part["ref"], width=96, height=64)
+    preview = call("PartInfo_save_image", part_info=part["ref"], width=96, height=64, path="part.png")
+    assert (workspace / "part.png").read_bytes() == preview
+    part_output = dict(part_info=part["ref"], width=96, height=64, path="part.png", color=4)
+    call("PartInfo_save_image", fail=True, **part_output)
+    assert (workspace / "part.png").read_bytes() == preview
+    replaced = call("PartInfo_save_image", overwrite=True, **part_output)
+    assert replaced != preview and (workspace / "part.png").read_bytes() == replaced
     model = call("File_get_properties", properties=["main_model"])["main_model"]["ref"]
     assert call("File_get_properties", properties=["main_model"])["main_model"]["ref"] == model
     file_props = call("File_get_properties")
@@ -318,7 +349,31 @@ def check(process, workspace):
     assert call("Piece_get_properties", piece=placed)["submodel"]["ref"] == child
     assert call("Model_get_properties", model=child)["pieces"]["ref"] == child_pieces
     assert model_collection("pieces")["count"] == 3 and model_collection("pieces", model=child)["count"] == 1
-    call("Model_save_image", fail=True, path="other.png")
+    cameras_before = model_collection("cameras")
+    size = dict(width=96, height=64)
+    top = call("Model_save_image", viewpoint="top", path="top.png", **size)
+    assert call("Model_save_image", latitude=30, longitude=45, **size) != top
+    assert call("Model_save_image", viewpoint="front", **size) != top
+    assert model_collection("cameras") == cameras_before
+    for invalid in (dict(path="top.png"), dict(path="../escape.png"), dict(path=str(workspace / "bad.png")),
+                    dict(path="wrong.jpg"), dict(viewpoint="bad"), dict(latitude=30), dict(longitude=30),
+                    dict(viewpoint="top", camera=camera), dict(viewpoint="home", latitude=30, longitude=45)):
+        call("Model_save_image", fail=True, **size, **invalid)
+    assert (workspace / "top.png").read_bytes() == top
+    for path in ("../escape.png", str(workspace / "bad.png"), "wrong.jpg"):
+        call("Model_save_image", fail=True, path=path, overwrite=True, **size)
+    call("Model_save_image", fail=True, path="top.png", overwrite=1, **size)
+    call("Model_save_image", fail=True, path="top.png", overwrite=True, step=0, **size)
+    assert (workspace / "top.png").read_bytes() == top
+    front = call("Model_save_image", viewpoint="front", path="top.png", overwrite=True, **size)
+    assert front != top and (workspace / "top.png").read_bytes() == front
+    if sys.platform != "win32":
+        link = workspace / "link.png"
+        for target in ("top.png", "missing.png"):
+            link.symlink_to(workspace / target)
+            call("Model_save_image", fail=True, path=link.name, overwrite=True, **size)
+            assert link.is_symlink() and (workspace / "top.png").read_bytes() == front
+            link.unlink()
     call("Model_save_image", fail=True, width=2049)
     call("Model_save_image", model=model, camera=None, width=96, height=64)
     name = "試験.mpd"
@@ -334,7 +389,7 @@ def check(process, workspace):
     for path in (name, "../outside.ldr", str(workspace / "absolute.ldr"), "invalid.py"):
         call("File_save_as", fail=True, path=path)
     assert (workspace / name).read_bytes() == saved
-    assert list(workspace.iterdir()) == [workspace / name]
+    assert {item.name for item in workspace.iterdir()} == {name, "top.png", "part.png"}
     summary = call("add_pieces", compact=True, model=child, pieces=[dict(part_id="3001.dat")] * 1000)
     assert summary == dict(model=child, added_count=1000, piece_count=1001)
     assert model_collection("pieces", model=child) == dict(ref=child_pieces, count=1001)
@@ -397,6 +452,29 @@ def check(process, workspace):
     for ref in refs:
         assert call("Piece_get_properties", piece=ref, properties=["color", "step_show"]) == dict(color=7, step_show=1)
 
+    first_change = dict(piece=handle, color=14)
+    for invalid in ([first_change, dict(piece=refs[1], step_show=4)],
+                    [first_change, dict(piece=refs[1], color="red")],
+                    [first_change, dict(piece=refs[1], submodel=child)],
+                    [first_change, dict(piece=refs[1])], [first_change, dict(color=4)],
+                    [first_change, dict(piece=handle, color=4)], [first_change, refs[1]],
+                    [first_change, dict(piece=child_piece, color=4)], [first_change, dict(piece=camera, color=4)],
+                    [dict(piece=ref, focused=True) for ref in refs]):
+        call("Piece_set_properties", fail=True, pieces=invalid)
+        assert call("Piece_get_properties", piece=handle, properties=["color"]) == dict(color=7)
+    call("Piece_set_properties", fail=True, pieces=[first_change], color=4)
+    for cls, objects, changes in (
+        ("Piece", refs, [dict(position=[1, 2, 3]), dict(color=4, step_show=2)]),
+        ("Camera", [other_camera, camera], [dict(fov_degrees=55), dict(fov_degrees=60)]),
+        ("Light", [other_lamp, lamp], [dict(position=[4, 5, 6]), dict(name="Updated")]),
+    ):
+        key = cls.lower()
+        updates = [{key: ref, **values} for ref, values in zip(objects, changes)]
+        result = call(f"{cls}_set_properties", **{key + "s": updates})
+        assert result == [dict(ref=ref, **values) for ref, values in zip(objects, changes)]
+        for ref, values in zip(objects, changes):
+            assert call(f"{cls}_get_properties", **{key: ref}, properties=list(values)) == values
+
     for cls, token, obj in (("Piece", child_pieces, child_piece), ("Camera", cameras, camera), ("Light", lights, lamp)):
         call(f"{cls}Collection_clear", collection=token)
         assert call(f"{cls}_get_properties", collection=token) == dict(count=0, items=[])
@@ -452,7 +530,10 @@ def check(process, workspace):
     (workspace / "external.ldr").write_text(placement_line("../outside.ldr"))
     call("File_open", path="external.ldr")
     assert call("Model_get_properties", properties=["bounds"])["bounds"] == part["bounds"]
-    process.stdin.close()
+    assert send("shutdown")["result"] is None
+    assert "error" in send("tools/list")
+    send("notifications/exit", request_id=None)
+    # Leave stdin open so EOF cannot mask a broken exit notification.
     assert process.wait(timeout=10) == 0
     assert process.stdout.read() == b""
 
@@ -462,6 +543,9 @@ if __name__ == "__main__":
     with TemporaryDirectory() as directory, TemporaryFile() as log:
         workspace = Path(directory) / "workspace"
         workspace.mkdir()
+        eof = subprocess.run([app, "--mcp", "-l", library], cwd=workspace, input=b"",
+                             capture_output=True, timeout=15, check=True)
+        assert not eof.stdout
         # Exercise direct stdout from the CLI as well as a nonfatal warning.
         version = subprocess.run([app, "--mcp", "--version"], capture_output=True, timeout=15, check=True)
         assert not version.stdout and b"LeoCAD" in version.stderr

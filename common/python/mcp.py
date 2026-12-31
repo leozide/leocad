@@ -14,6 +14,20 @@ import leocad
 
 
 workspace = Path.cwd()
+instructions = (
+    "Build in the current background file. Use bare filenames only, with no directory components. "
+    f"The workspace is {workspace}. Save models as .ldr or .mpd and previews as .png. "
+    "Coordinates are LDraw units, Z up, rotations XYZ degrees. Stud pitch is 20, a plate is 8 high and a brick 24. "
+    "Standard bricks have their origin at the top center below the studs. On a surface at Z=0, "
+    "place two stacked bricks at Z=24 and 48, then a plate at 56 and a brick at 80. "
+    "Compute each layer from the supporting surface plus the new piece's height. "
+    "Bounds include the 4-unit studs that fit inside the next piece. A 28-unit brick spacing leaves a gap. "
+    "Two adjacent 2x4 bricks running along X have centers 80 apart along X or 40 apart along Y. "
+    "A quarter turn around Z swaps these distances. Bridge seams between pieces to connect the layers. "
+    "For irregular parts inspect the mounting surfaces and connection positions (last row of frame). "
+    "Use get_part with properties=['part_id', 'bounds'] for compact measurements. "
+    "Check alignment and support with top and side renders before saving."
+)
 document = leocad.File()
 state = "new"
 
@@ -139,7 +153,12 @@ def parameters(variant, adapter=None):
             continue
         if adapter == "batch" and key == "pieces":
             placement, = api["PieceCollection"]["members"]["add"]["overloads"]
-            schema = dict(type="array", items=parameters(placement), maxItems=1000)
+            item = parameters(placement)
+            for field, spec in item["properties"].items():
+                spec["description"] = api["Piece"]["members"][field]["doc"]
+            item["properties"]["part_id"]["description"] = "Library filename or a Model reference from this file."
+            item["properties"]["step_show"]["description"] = "First visible step. Defaults to the current step."
+            schema = dict(type="array", items=item, maxItems=1000)
         elif adapter in ("save", "open") and key == "path":
             schema = dict(type="string")
         else:
@@ -172,6 +191,12 @@ def setter_schema(member):
     return dict(annotation(value), description=member["doc"])
 
 
+def property_names(props):
+    descriptions = [f"{key} ({item['type']}) — {item['doc']}" for key, item in props.items()]
+    return dict(type="array", items=dict(type="string", enum=list(props)), maxItems=len(props),
+                description="\n".join(descriptions))
+
+
 def expose(owner, name, adapter=None, *, setter=False):
     members = api if owner is leocad else api[owner.__name__]["members"]
     tool_name = name if owner is leocad or adapter == "batch" else f"{owner.__name__}_{name}"
@@ -191,9 +216,7 @@ def expose(owner, name, adapter=None, *, setter=False):
                 if item["type"].endswith("Collection"):
                     collection_names.add(item["type"])
                     reference_types.add(getattr(leocad, item["type"].removesuffix("Collection")))
-            descriptions = [f"{key} ({item['type']}) — {item['doc']}" for key, item in props.items()]
-            names = dict(type="array", items=dict(type="string", enum=list(props)), maxItems=len(props),
-                         description="\n".join(descriptions))
+            names = property_names(props)
             variants = [(fields(dict(properties=names)), "Read named properties. Omit properties to read all.")]
     else:
         variants = [(parameters(v, adapter), v["doc"]) for v in members[name]["overloads"]]
@@ -219,14 +242,29 @@ def expose(owner, name, adapter=None, *, setter=False):
                 properties[receiver]["description"] += " Defaults to File.main_model."
             elif setter:
                 plural = receiver + "s"
-                properties[plural] = dict(type="array", items=properties[receiver], minItems=1,
-                                          maxItems=1000, uniqueItems=True)
+                update = fields(properties.copy(), receiver)
+                update["minProperties"] = 2
+                properties[plural] = dict(anyOf=[
+                    dict(type="array", items=properties[receiver], minItems=1, maxItems=1000, uniqueItems=True),
+                    dict(type="array", items=update, minItems=1, maxItems=1000),
+                ])
                 schema["oneOf"] = [dict(required=[key]) for key in (receiver, plural)]
             elif adapter == "part_png":
                 properties["part_id"] = dict(type="string")
                 schema["oneOf"] = [dict(required=[key]) for key in (receiver, "part_id")]
             else:
                 schema["required"] += (receiver,)
+        if adapter == "part":
+            props = api["PartInfo"]["members"]
+            inputs = schema["properties"]
+            inputs["part_ids"] = dict(type="array", items=inputs["part_id"], minItems=1, maxItems=100)
+            inputs["properties"] = property_names({k: v for k, v in props.items() if v["kind"] == "property"})
+            schema["required"] = ()
+            schema["oneOf"] = [dict(required=[key]) for key in ("part_id", "part_ids")]
+        if adapter in ("png", "part_png"):
+            properties["path"] = dict(type="string", description="Optional .png filename without directories.")
+            properties["overwrite"] = dict(type="boolean", default=False,
+                                           description="Allow replacing an existing regular PNG at path.")
         if adapter == "batch":
             properties["compact"] = dict(type="boolean", default=False,
                                          description="Return only model, added_count and total piece_count.")
@@ -243,20 +281,25 @@ def expose(owner, name, adapter=None, *, setter=False):
     elif adapter == "properties" and not setter:
         doc += " Return the current file's properties as a single object."
     if setter and owner is not leocad.Model:
-        doc += f" Supply either {receiver} or {receiver}s from one model. Batch results include ref in input order."
+        doc += (f" Supply {receiver} or distinct {receiver}s from one model. For {receiver}s, pass references with"
+                f" shared fields or objects each containing {receiver} and its own fields. Batch results include"
+                " ref and each object's updated fields in input order.")
     if adapter in ("png", "part_png"):
-        doc = doc.split(". ")[0] + ". Return a single PNG. Dimensions default to 512 and accept 1 to 2048."
-    elif adapter == "open":
-        doc += " Use an existing .ldr or .mpd filename in the workspace."
-    elif adapter == "save":
-        doc += " Use a new .ldr or .mpd filename in the workspace."
+        doc = doc.split("Dimensions default")[0] + "Return a PNG inline and optionally save it as path. Dimensions default to 512 and accept 1 to 2048."
+    elif adapter == "part":
+        doc += (" Supply part_id or part_ids for an array in input order. Each result includes ref. "
+                "Omit properties for all fields. Request just part_id and bounds to skip detailed connections.")
+    elif adapter in ("open", "save"):
+        doc = doc.split("Return True")[0].strip()
+        doc += " Use a bare .ldr or .mpd filename without directories. "
+        doc += "The file must exist." if adapter == "open" else "The filename must be new. Return the saved path."
     tools.append(dict(name=tool_name, description=doc, inputSchema=schema))
     operations[tool_name] = (owner, name, receiver, adapter, setter)
 
 
 # Only explicitly selected operations on the background file and library.
 for owner, names in (
-    (leocad, ("search_parts", "get_part", "get_colors")),
+    (leocad, ("search_parts", "get_colors")),
     (leocad.ModelCollection, ("add", "duplicate", "remove")),
     (leocad.Model, ("get_parts_list", "set_selection")),
     (leocad.PieceCollection, ("remove", "clear")),
@@ -271,6 +314,7 @@ for owner in (leocad.Piece, leocad.Model, leocad.Camera, leocad.Light, leocad.Fi
     expose(owner, "get_properties", "properties")
     expose(owner, "set_properties", "properties", setter=True)
 
+expose(leocad, "get_part", "part")
 expose(leocad.Model, "add_pieces", "batch")
 expose(leocad.Model, "save_image", "png")
 expose(leocad.PartInfo, "save_image", "part_png")
@@ -301,10 +345,10 @@ def snapshot(value):
     return data
 
 
-def workspace_file(path, *, existing=True):
+def workspace_file(path, *, existing=True, extensions=(".ldr", ".mpd")):
     if (not path or any(c in path for c in "/\\:\0\r\n") or (os.name == "nt" and os.path.isreserved(path))
-            or Path(path).suffix.lower() not in (".ldr", ".mpd")):
-        raise ValueError("Use a single .ldr or .mpd filename in the workspace.")
+            or Path(path).suffix.lower() not in extensions):
+        raise ValueError(f"Use a bare {' or '.join(extensions)} filename without directories.")
     destination = workspace / path
     if existing and (destination.is_symlink() or not destination.is_file() or destination.resolve().parent != workspace):
         raise ValueError("Expected an existing regular file in the workspace.")
@@ -341,12 +385,20 @@ def save_as(path):
     return dict(path=path)
 
 
-def render(save_image, width=512, height=512, **options):
+def render(save_image, width=512, height=512, path=None, overwrite=False, **options):
+    destination = workspace_file(path, existing=False, extensions=(".png",)) if path is not None else None
     with TemporaryDirectory(dir=workspace) as directory:
-        path = Path(directory) / "image.png"
-        save_image(path, width=width or 512, height=height or 512, **options)
-        data = base64.b64encode(path.read_bytes()).decode("ascii")
-    return dict(type="image", mimeType="image/png", data=data)
+        image = Path(directory) / "image.png"
+        save_image(image, width=width or 512, height=height or 512, **options)
+        data = image.read_bytes()
+        if destination and overwrite:
+            if destination.is_symlink() or (destination.exists() and not destination.is_file()):
+                raise ValueError("Only regular PNG files can be replaced.")
+            image.replace(destination)
+        elif destination:
+            with destination.open("xb") as output:
+                output.write(data)
+    return dict(type="image", mimeType="image/png", data=base64.b64encode(data).decode("ascii"))
 
 
 def convert(value, schema, path):
@@ -419,11 +471,11 @@ def property_value(target, name, owner_ref):
     return value
 
 
-def set_properties(targets, values):
-    if not values:
+def set_properties(updates):
+    if any(not values for _, values in updates):
         raise ValueError("Supply at least one writable property")
-    target = targets[0]
-    if len(targets) == 1 and len(values) == 1:
+    target, values = updates[0]
+    if len(updates) == 1 and len(values) == 1:
         name, value = next(iter(values.items()))
         setattr(target, name, value)
         return
@@ -441,24 +493,23 @@ def set_properties(targets, values):
                 raise
         return
 
+    if sum(bool(fields.get("focused")) for _, fields in updates) > 1:
+        raise ValueError("Only one object can be focused")
+    model = target._model
+    if any(obj._model != model for obj, _ in updates[1:]):
+        raise ValueError("All objects must belong to one model")
+    with model.edit("Set object properties"):
+        for obj, fields in updates:
+            set_object_properties(obj, fields)
+
+
+def set_object_properties(target, values):
     if "transform" in values and values.keys() & {"position", "rotation", "rotation_matrix"}:
         raise ValueError("Choose a full transform or its components")
     if "rotation" in values and "rotation_matrix" in values:
         raise ValueError("Choose one rotation representation")
     if values.get("focused") and values.get("selected") is False:
         raise ValueError("A focused object must be selected")
-    if len(targets) > 1 and values.get("focused"):
-        raise ValueError("Only one object can be focused")
-
-    model = target._model
-    if any(obj._model != model for obj in targets[1:]):
-        raise ValueError("All objects must belong to one model")
-    with model.edit("Set object properties"):
-        for obj in targets:
-            set_object_properties(obj, values)
-
-
-def set_object_properties(target, values):
 
     # Both native setters validate against the other endpoint. Move the
     # hide step first if the new show step would cross the old hide step.
@@ -484,12 +535,13 @@ def collection_page(collection, offset=0, limit=100):
     return dict(count=count, items=items)
 
 
+def read_item(target, names):
+    ref = reference(target)
+    return dict(ref=ref, **{key: property_value(target, key, ref) for key in names})
+
+
 def read_many(targets, names):
-    items = []
-    for target in targets:
-        ref = reference(target)
-        items.append(dict(ref=ref, **{key: property_value(target, key, ref) for key in names}))
-    return items
+    return [read_item(target, names) for target in targets]
 
 
 def call(entry, arguments):
@@ -503,12 +555,24 @@ def call(entry, arguments):
         if (receiver in args) == (plural in args):
             raise ValueError(f"Provide either {receiver} or {plural}")
         if plural in args:
-            targets = args.pop(plural)
-            refs = arguments[plural]
-            if len(set(refs)) != len(refs):
+            items = args.pop(plural)
+            if isinstance(items[0], dict):
+                if args:
+                    raise ValueError("Do not combine per-object updates with shared properties")
+                updates = [(item.pop(receiver), item) for item in items]
+            else:
+                updates = [(obj, args) for obj in items]
+            if len({obj._identity for obj, _ in updates}) != len(updates):
                 raise ValueError("Duplicate object reference")
-            set_properties(targets, args)
-            return text_result(read_many(targets, args))
+            set_properties(updates)
+            return text_result([read_item(obj, values) for obj, values in updates])
+    if adapter == "part":
+        if ("part_id" in args) == ("part_ids" in args):
+            raise ValueError("Provide either part_id or part_ids")
+        choices = entry["inputSchema"]["properties"]["properties"]["items"]["enum"]
+        ids = args["part_ids"] if "part_ids" in args else [args["part_id"]]
+        parts = read_many((leocad.get_part(key) for key in ids), args.get("properties", choices))
+        return text_result(parts if "part_ids" in args else parts[0])
     if adapter == "part_png":
         if ("part_id" in args) == (receiver in args):
             raise ValueError("Provide either part_id or part_info")
@@ -536,7 +600,7 @@ def call(entry, arguments):
     owner_ref = arguments.get(receiver, model_ref) if receiver else None
     if adapter == "properties":
         if setter:
-            set_properties([target], args)
+            set_properties([(target, args)])
             names = args.keys()
         return text_result({key: property_value(target, key, owner_ref) for key in names})
     if adapter in ("png", "part_png"):
@@ -577,8 +641,13 @@ def dispatch(method, params):
         if state != "new" or not isinstance(params.get("protocolVersion"), str):
             return error(-32602, "Expected a single initialization with protocolVersion")
         state = "initializing"
-        return dict(result=dict(protocolVersion="2025-11-25", capabilities=dict(tools={}),
+        return dict(result=dict(protocolVersion="2025-11-25", capabilities=dict(tools={}), instructions=instructions,
                                 serverInfo=dict(name="leocad", version=leocad.__version__)))
+    if method == "shutdown":
+        if state != "ready":
+            return error(-32002, "Shutdown requires an initialized server")
+        state = "shutdown"
+        return dict(result=None)
     if state != "ready":
         return error(-32002, "Send initialize and notifications/initialized first")
     if method == "tools/list":
@@ -618,6 +687,9 @@ def serve(line):
         elif "id" not in request:
             if request["method"] == "notifications/initialized" and state == "initializing":
                 state = "ready"
+            elif request["method"] == "notifications/exit":
+                # Private host signal, distinct from a JSON-RPC response. Never sent to the client.
+                output.write("exit")
             return
         else:
             request_id = request["id"]

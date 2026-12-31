@@ -147,8 +147,13 @@ static void lcPythonSetTransform(const T& Self, pybind11::handle Value)
 template<typename T>
 void lcPythonRegisterTransform(pybind11::class_<T>& Class)
 {
-	Class.def_property("position", lcPythonGetPosition<T>, lcPythonSetPosition<T>,
-			"Model-local (x, y, z) in LDraw units at the current step, with positive Z up.")
+	const char* PositionDoc = "Model-local (x, y, z) in LDraw units at the current step, with positive Z up.";
+
+	if constexpr (std::is_same_v<T, lcPythonPiece>)
+		PositionDoc = "Model-local (x, y, z) in LDraw units at the current step, Z up. For upright standard bricks and plates, "
+			"place the top-center origin at support Z + 24 for a brick or support Z + 8 for a plate. Studs fit inside the next piece.";
+
+	Class.def_property("position", lcPythonGetPosition<T>, lcPythonSetPosition<T>, PositionDoc)
 		.def_property("rotation", lcPythonGetRotation<T>, lcPythonSetRotation<T>,
 			"Absolute X, Y and Z Euler angles in degrees, as displayed in the Properties panel.")
 		.def_property("rotation_matrix", lcPythonGetRotationMatrix<T>, lcPythonSetRotationMatrix<T>,

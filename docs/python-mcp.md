@@ -16,8 +16,10 @@ working OpenGL context, which may require a desktop session or a virtual display
 The trial uses [MCP 2025-11-25](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle).
 Send one UTF-8 JSON-RPC message per line (up to 1 MiB), starting with
 `initialize` and `notifications/initialized`. Use `tools/list` for the input
-schemas. Requests run serially. Keep stderr separate for diagnostics and close
-stdin to exit. The server has no access to a running LeoCAD session.
+schemas. Requests run serially. Keep stderr separate for diagnostics. Close
+stdin to stop the server. LeoCAD also accepts a `shutdown` request followed by
+`notifications/exit` for clients that keep stdin open. The server has no
+access to a running LeoCAD session.
 
 ## Generated tools
 
@@ -32,6 +34,39 @@ parameter names, JSON arrays for tuples, and the listed string values for enums.
 A nullable parameter accepts JSON `null`. References are strings with the
 expected type prefix. The server resolves them before calling Python, including
 inside arrays and placement dictionaries.
+
+## Finding and measuring parts
+
+`search_parts` ranks exact IDs and normalized descriptions first, then
+description prefixes, reordered prefixes, whole words and substring matches.
+Both `brick 2x4` and `brick 2 x 4` find the standard brick. Exclusions and
+ranking apply before pagination.
+
+Use `get_part` with either `part_id` for one object or `part_ids` for up to
+100 objects in input order. Each object includes a `ref`. Omit `properties`
+for all four fields or choose from `part_id`, `description`, `bounds` and
+`connections`. For example, request only the measurements you need.
+
+```json
+{"part_ids":["3001.dat","3020.dat"],"properties":["part_id","bounds"]}
+```
+
+Bounds include studs and other protrusions. Standard studs are spaced 20
+LDraw units apart. A standard brick stacks 24 units high and a plate stacks
+8. A brick placed on a deck at Z=0 has its top-center origin at Z=24 and
+its stud tips at Z=28. A second brick above it has its origin at Z=48.
+The studs fit inside the second brick. Placing it at Z=52 would leave
+the two bricks disconnected. Add the height of each new piece to the
+supporting surface, so a plate on the second brick goes at Z=56 and
+a brick on that plate goes at Z=80.
+
+For two adjacent 2×4 bricks running along X, space their centers 80 units
+apart end to end or 40 units apart along Y for side-by-side placement.
+Rotate both by 90 degrees around Z and the X and Y distances swap.
+Bridge seams in the layer below to hold the assembly together.
+
+For irregular parts, check the actual mounting surfaces. The last row of
+each connection frame gives its local position.
 
 ## Adding pieces
 
@@ -108,7 +143,15 @@ To apply the same fields to several objects, replace `piece`, `camera` or
 {"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"Piece_set_properties","arguments":{"pieces":["<first-ref>","<second-ref>"],"color":4}}}
 ```
 
-Supply 1–1,000 distinct references from one model. The result is an array
+To set different values, pass a list of objects. Each entry takes its own
+`piece`, `camera` or `light` reference and at least one writable field.
+Keep all property values inside the entries when using this form.
+
+```json
+{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"Piece_set_properties","arguments":{"pieces":[{"piece":"<first-ref>","position":[0,0,24]},{"piece":"<second-ref>","color":4}]}}}
+```
+
+For either batch form, supply 1–1,000 distinct references from one model. The result is an array
 in input order with each object's `ref` and updated fields. The entire batch
 rolls back on failure. Only one object can receive `focused: true`.
 
@@ -163,6 +206,21 @@ and `LightCollection_clear` invalidate all items while keeping the collection
 reference usable.
 
 ## Rendering and saving
+
+For a fitted view without adding a camera, pass `viewpoint` to
+`Model_save_image` or supply both `latitude` and `longitude` in degrees
+from -360 to 360. Choose one of these options or an existing `camera`.
+The Python equivalent accepts a `Camera.Viewpoint` enum member.
+
+```json
+{"viewpoint":"top","width":800,"height":600,"path":"deck.png"}
+{"latitude":30,"longitude":45,"width":800,"height":600}
+```
+
+Both image tools return an inline PNG. The optional `path` also saves that
+image to a bare `.png` filename in the workspace. Existing files are protected
+by default. Pass `"overwrite": true` to replace a regular file after rendering
+succeeds. Directories and symlinks are always rejected.
 
 Pass `cameras.ref` from `Model_get_properties` as `collection` to `CameraCollection_add`.
 Supply `position`, `target` and optionally `projection` (`perspective` or

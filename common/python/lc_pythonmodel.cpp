@@ -269,7 +269,8 @@ QSize lcPythonImageSize(pybind11::handle Width, pybind11::handle Height)
 
 static bool lcPythonModelSaveImage(const lcPythonModel& Self, pybind11::handle Path, pybind11::handle Width, pybind11::handle Height,
                                    pybind11::handle Step, pybind11::handle FirstStep, pybind11::handle LastStep, pybind11::handle Transparent,
-                                   const std::optional<lcPythonCamera>& Camera)
+                                   const std::optional<lcPythonCamera>& Camera, pybind11::handle Viewpoint,
+                                   pybind11::handle Latitude, pybind11::handle Longitude)
 {
 	const QString FileName = lcPythonFilePath(Path);
 
@@ -302,7 +303,16 @@ static bool lcPythonModelSaveImage(const lcPythonModel& Self, pybind11::handle P
 	if (!PyBool_Check(Transparent.ptr()))
 		throw pybind11::type_error("transparent must be a bool.");
 
+	const bool Angles = !Latitude.is_none() || !Longitude.is_none();
+
+	if (Latitude.is_none() != Longitude.is_none())
+		throw pybind11::value_error("Supply latitude and longitude together.");
+
+	if ((Camera && (!Viewpoint.is_none() || Angles)) || (Angles && !Viewpoint.is_none()))
+		throw pybind11::value_error("Choose a camera, a viewpoint or a pair of angles.");
+
 	const lcCamera* RenderCamera = nullptr;
+	std::optional<lcCamera> Fitted;
 
 	if (Camera)
 	{
@@ -312,6 +322,35 @@ static bool lcPythonModelSaveImage(const lcPythonModel& Self, pybind11::handle P
 			throw pybind11::value_error("The camera must belong to this model.");
 
 		RenderCamera = &ModelCamera;
+	}
+	else if (!Viewpoint.is_none() || Angles)
+	{
+		Fitted.emplace(true);
+
+		if (Angles)
+		{
+			const float Lat = lcPythonReadFloat(Latitude);
+			const float Lon = lcPythonReadFloat(Longitude);
+
+			if (std::abs(Lat) > 360.0f || std::abs(Lon) > 360.0f)
+				throw pybind11::value_error("Camera angles must be between -360 and 360 degrees.");
+
+			Fitted->SetAngles(Lat, Lon, 1.0f);
+		}
+		else
+		{
+			const pybind11::object Enum = pybind11::type::of<lcPythonCamera>().attr("Viewpoint");
+
+			if (!pybind11::type::of(Viewpoint).is(Enum))
+				throw pybind11::type_error("Expected a Camera.Viewpoint member.");
+
+			Fitted->SetViewpoint(static_cast<lcViewpoint>(pybind11::tuple(Enum).attr("index")(Viewpoint).cast<int>()));
+		}
+
+		lcPythonDocumentResult(Model.EnsureAssetsReady());
+		Fitted->ZoomExtents(static_cast<float>(Size.width()) / Size.height(),
+			Model.GetPiecesBoundingBoxPointsAtStep(End, lcGeometryBoundsMode::AvailableOnly), End, false, true);
+		RenderCamera = &*Fitted;
 	}
 
 	const lcBackgroundOptions Background{ Transparent.ptr() == Py_True ? lcBackgroundMode::Transparent : lcBackgroundMode::Opaque };
@@ -499,7 +538,13 @@ void lcPythonRegisterModel(pybind11::module_& Module)
 			"Reentering the same model, saving, reloading or closing its file, switching files and leocad.exit() raise DocumentError.")
 		.def("add_pieces", lcPythonModelAddPieces, pybind11::arg("pieces"),
 			"Append placements in one edit and return the new pieces in input order. Each dictionary supplies PieceCollection.add arguments. "
-			"Use LDraw color codes, positions in LDraw units with Z up and XYZ rotations in degrees. A failed batch adds nothing. "
+			"Use LDraw color codes, positions in LDraw units with Z up and XYZ rotations in degrees. "
+			"Plan each layer before placing pieces. Upright standard bricks and plates have their origin at the top center below the studs. "
+			"Add the height of the NEW piece to the supporting surface Z. From Z=0, a brick, brick, plate and brick stack at Z=24, 48, 56, 80. "
+			"A brick spans local Z=[-24, 4]. The studs fit inside the next piece, so spacing bricks by 28 leaves them disconnected. "
+			"Stud pitch is 20. Adjacent identical 2x4 bricks running along X have centers 80 apart along X or 40 apart along Y. "
+			"Rotating both 90 degrees around Z swaps those distances. Check support under each piece. "
+			"A failed batch adds nothing. "
 			"Placement errors include the zero-based index and part ID when available.")
 		.def("get_parts_list", lcPythonModelGetPartsList,
 			"Return a list of (part_id, color, quantity) tuples sorted by part ID and LDraw color code. "
@@ -509,9 +554,10 @@ void lcPythonRegisterModel(pybind11::module_& Module)
 			pybind11::arg("width") = pybind11::none(), pybind11::arg("height") = pybind11::none(),
 			pybind11::arg("step") = pybind11::none(), pybind11::arg("first_step") = pybind11::none(), pybind11::arg("last_step") = pybind11::none(),
 			pybind11::arg("transparent") = true, pybind11::arg("camera") = pybind11::none(),
+			pybind11::arg("viewpoint") = pybind11::none(), pybind11::arg("latitude") = pybind11::none(), pybind11::arg("longitude") = pybind11::none(),
 			"Save this model at the specified step or the current step by default without changing the active view. "
 			"Pass a Camera from this model to evaluate its position, target and up vector at each step. "
-			"With camera=None, use the active view camera or an automatically framed home view when no view is active. "
+			"Use viewpoint or both latitude and longitude (-360 to 360 degrees) instead of camera to fit the last requested step without adding a camera. Otherwise use the active view camera or an automatically framed home view when no view is active. "
 			"Dimensions default to the image preferences and must be 1 to 32768 pixels. Set transparent=False for the configured background. "
 			"Use step for one image or first_step and last_step for an inclusive range. A single endpoint also selects one step. "
 			"Do not combine step with either endpoint. Explicit steps must be between 1 and the last model step. "

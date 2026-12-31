@@ -74,10 +74,19 @@ static pybind11::typing::Tuple<lcPythonPartSummary, pybind11::ellipsis> lcPython
 		throw pybind11::value_error("A query cannot contain NUL.");
 
 	Text.replace(QLatin1Char('\\'), QLatin1Char('/'));
-	const QStringList Tokens = Text.split(QLatin1Char(' '));
+	// Normalize dimensions such as 2x4 after retaining the original ID for exact matching.
+	static const QRegularExpression Dimension(QStringLiteral(R"((?<=\d)\s*[xX]\s*(?=\d))"));
+	const QString QueryText = QString(Text).replace(Dimension, QStringLiteral(" x ")).toLower();
+	QStringList Tokens = QueryText.split(QLatin1Char(' '));
+	Tokens.sort();
+
 	const QByteArray Name = Text.toLatin1();
 	const lcPieceData* Exact = !DescriptionOnly && Name.size() < LC_PIECE_NAME_LEN ? Library.FindPieceData(Name.constData(), nullptr) : nullptr;
 	std::vector<lcPythonPartSummary> Matches;
+	std::array<std::vector<const lcPieceData*>, 6> Ranked;
+
+	if (!Count)
+		return lcPythonSnapshotTuple(Matches);
 
 	const auto Match = [&](const lcPieceData* Part)
 	{
@@ -103,25 +112,56 @@ static pybind11::typing::Tuple<lcPythonPartSummary, pybind11::ellipsis> lcPython
 				return;
 		}
 
-		if (Skip)
-			Skip--;
+		if (Part == Exact || Text.isEmpty())
+		{
+			Ranked[0].push_back(Part);
+			return;
+		}
+
+		const QString Normalized = Description.simplified().toLower();
+
+		if (Normalized == QueryText)
+			Ranked[1].push_back(Part);
+		else if (Normalized.startsWith(QueryText + QLatin1Char(' ')))
+			Ranked[2].push_back(Part);
 		else
-			Matches.emplace_back(*Part);
+		{
+			// "Round brick 2 x 2" should also find "Brick 2 x 2 Round".
+			QStringList Words = Normalized.split(QLatin1Char(' '));
+			QStringList Prefix = Words.mid(0, Tokens.size());
+			Prefix.sort();
+
+			if (Prefix == Tokens)
+				Ranked[3].push_back(Part);
+			else
+			{
+				Words.sort();
+				const bool WholeWords = std::includes(Words.begin(), Words.end(), Tokens.begin(), Tokens.end());
+				Ranked[WholeWords ? 4 : 5].push_back(Part);
+			}
+		}
 	};
 
-	// Apply the same exclusions to the promoted ID and the remaining library entries.
-	if (Exact && Count)
-		Match(Exact);
+	for (const lcPieceData* Part : Library.GetParts())
+		Match(Part);
 
-	if (Matches.size() < Count)
+	// Prefer shorter descriptions for reordered prefixes, leaving ties in library order.
+	std::stable_sort(Ranked[3].begin(), Ranked[3].end(), [](const lcPieceData* Left, const lcPieceData* Right)
 	{
-		for (const lcPieceData* Part : Library.GetParts())
+		return strlen(Left->m_strDescription) < strlen(Right->m_strDescription);
+	});
+
+	for (const std::vector<const lcPieceData*>& Group : Ranked)
+	{
+		for (const lcPieceData* Part : Group)
 		{
-			if (Part != Exact)
-				Match(Part);
+			if (Skip)
+				Skip--;
+			else
+				Matches.emplace_back(*Part);
 
 			if (Matches.size() == Count)
-				break;
+				return lcPythonSnapshotTuple(Matches);
 		}
 	}
 
@@ -272,7 +312,8 @@ void lcPythonRegisterLibrary(pybind11::module_& Module)
 	pybind11::class_<lcPythonPartInfo>(Module, "PartInfo", pybind11::is_final(), "A snapshot of one library part in its local coordinate system.")
 		.def_property_readonly("part_id", [](const lcPythonPartInfo& Part) { return Part.Summary.PartId; }, "Library filename including its extension.")
 		.def_property_readonly("description", [](const lcPythonPartInfo& Part) { return Part.Summary.Description; }, "Part description from the library index.")
-		.def_readonly("bounds", &lcPythonPartInfo::Bounds, "Bounds of the loaded geometry relative to the part origin.")
+		.def_readonly("bounds", &lcPythonPartInfo::Bounds, "Local geometry bounds in LDraw units, including studs and protrusions. "
+			"Do not use the full bounding box height for stacking. A standard brick spans Z=[-24, 4] but stacks every 24 units because its studs interlock.")
 		.def_property_readonly("connections", [](const lcPythonPartInfo& Part) { return lcPythonSnapshotTuple(Part.Connections); }, "Declared connectors in library order, or an empty tuple.")
 		.def("save_image", lcPythonPartSaveImage, pybind11::arg("path"), pybind11::kw_only(),
 			pybind11::arg("orientation") = pybind11::make_tuple(0, 0, 0), pybind11::arg("color") = 16,
@@ -288,7 +329,7 @@ void lcPythonRegisterLibrary(pybind11::module_& Module)
 		"Search without loading geometry. All whitespace-separated terms must match the ID or description, ignoring case. "
 		"Set description_only=True to ignore IDs. An empty query browses all parts. "
 		"Use exclude_patterned for printed parts, exclude_stickers for descriptions containing the word sticker or stickers, and exclude_aliases for aliases. "
-		"Filters apply before pagination. Return exact IDs first, then library ID order. Skip offset matches and return up to limit results. Both must be nonnegative.");
+		"Rank exact IDs, exact descriptions, description prefixes, whole words and substring matches in that order. Accept compact dimensions like 2x4. Filter and rank before pagination. Skip offset matches and return up to limit results. Both must be nonnegative.");
 	Module.def("get_part", lcPythonGetPart, pybind11::arg("part_id"),
 		"Load one library part by filename, ignoring case and slash direction. Project-local models are excluded. "
 		"Raise KeyError for an unknown ID or DocumentError if geometry cannot be loaded.");

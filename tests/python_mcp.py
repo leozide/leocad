@@ -538,14 +538,53 @@ def check(process, workspace):
     assert process.stdout.read() == b""
 
 
+def check_native_quit(app, library, workspace, partial):
+    # Ask only this test instance to quit. Keep stdin open.
+    with subprocess.Popen([app, "--mcp", "-l", library], cwd=workspace,
+                          stdin=subprocess.PIPE, stdout=subprocess.PIPE) as process:
+        timer = Timer(20, process.kill)
+        timer.start()
+        try:
+            process.stdin.write(b'{\n' + partial)
+            process.stdin.flush()
+            assert json.loads(process.stdout.readline())["error"]["code"] == -32700
+            if sys.platform == "win32":
+                import ctypes
+                # Qt maps WM_QUIT on the main thread to QCoreApplication::quit().
+                script = (f"(Get-Process -Id {process.pid}).Threads | Sort-Object StartTime | "
+                          "Select-Object -First 1 -ExpandProperty Id")
+                thread = int(subprocess.check_output(["powershell.exe", "-NoProfile", "-Command", script],
+                                                     timeout=10))
+                if not ctypes.windll.user32.PostThreadMessageW(thread, 0x0012, 0, 0):
+                    raise ctypes.WinError()
+            else:
+                script = ("ObjC.import('AppKit'); "
+                          f"$.NSRunningApplication.runningApplicationWithProcessIdentifier({process.pid}).terminate")
+                result = subprocess.check_output(["osascript", "-l", "JavaScript", "-e", script], timeout=5)
+                assert result.strip() == b"true", result
+            assert process.wait(timeout=5) == 0
+        finally:
+            timer.cancel()
+            if process.poll() is None:
+                process.kill()
+
+
 if __name__ == "__main__":
     app, library = (str(Path(arg).resolve()) for arg in sys.argv[1:])
     with TemporaryDirectory() as directory, TemporaryFile() as log:
         workspace = Path(directory) / "workspace"
         workspace.mkdir()
+        if sys.platform in ("darwin", "win32") and not os.environ.get("QT_QPA_PLATFORM"):
+            for partial in (b"", b'{"jsonrpc":'):
+                check_native_quit(app, library, workspace, partial)
         eof = subprocess.run([app, "--mcp", "-l", library], cwd=workspace, input=b"",
                              capture_output=True, timeout=15, check=True)
         assert not eof.stdout
+        # A single read can contain several requests and an unterminated final line.
+        batch = subprocess.run([app, "--mcp", "-l", library], cwd=workspace, input=b"{\n{}\n{",
+                               capture_output=True, timeout=15, check=True)
+        codes = [json.loads(line)["error"]["code"] for line in batch.stdout.splitlines()]
+        assert codes == [-32700, -32600, -32700], codes
         # Exercise direct stdout from the CLI as well as a nonfatal warning.
         version = subprocess.run([app, "--mcp", "--version"], capture_output=True, timeout=15, check=True)
         assert not version.stdout and b"LeoCAD" in version.stderr

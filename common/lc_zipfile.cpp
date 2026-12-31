@@ -1,7 +1,6 @@
 #include "lc_global.h"
 #include "lc_zipfile.h"
 #include "lc_file.h"
-#include "lc_math.h"
 #include <zlib.h>
 #include <time.h>
 

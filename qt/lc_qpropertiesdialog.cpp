@@ -3,7 +3,6 @@
 #include "ui_lc_qpropertiesdialog.h"
 #include "lc_qutils.h"
 #include "lc_colors.h"
-#include "lc_application.h"
 #include "lc_piecedata.h"
 
 class lcFrozenPartsView : public QTableView

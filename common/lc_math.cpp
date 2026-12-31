@@ -553,3 +553,532 @@ lcVector4 lcAlgorithmicEdgeColor(const lcVector3& Value, const float ValueLum, c
 
 	return  lcVector4(lcLinearToSRGB(rgbf), 1.0f);
 }
+
+bool lcBoundingBoxIntersectsVolume(const lcVector3& Min, const lcVector3& Max, const lcVector4 (&Planes)[6])
+{
+	constexpr int NumPlanes = 6;
+	lcVector3 Points[8] =
+	{
+		lcVector3(Min[0], Min[1], Min[2]),
+		lcVector3(Min[0], Max[1], Min[2]),
+		lcVector3(Max[0], Max[1], Min[2]),
+		lcVector3(Max[0], Min[1], Min[2]),
+		lcVector3(Min[0], Min[1], Max[2]),
+		lcVector3(Min[0], Max[1], Max[2]),
+		lcVector3(Max[0], Max[1], Max[2]),
+		lcVector3(Max[0], Min[1], Max[2])
+	};
+
+	// Start by testing trivial reject/accept cases.
+	int Outcodes[8];
+	int i;
+
+	for (i = 0; i < 8; i++)
+	{
+		Outcodes[i] = 0;
+
+		for (int j = 0; j < NumPlanes; j++)
+		{
+			if (lcDot3(Points[i], Planes[j]) + Planes[j][3] > 0)
+				Outcodes[i] |= 1 << j;
+		}
+	}
+
+	int OutcodesOR = 0, OutcodesAND = 0x3f;
+
+	for (i = 0; i < 8; i++)
+	{
+		OutcodesAND &= Outcodes[i];
+		OutcodesOR |= Outcodes[i];
+	}
+
+	// All corners outside the same plane.
+	if (OutcodesAND != 0)
+		return false;
+
+	// All corners inside the volume.
+	if (OutcodesOR == 0)
+		return true;
+
+	int Indices[36] =
+	{
+		0, 1, 2,
+		0, 2, 3,
+		7, 6, 5,
+		7, 5, 4,
+		0, 1, 5,
+		0, 5, 4,
+		2, 3, 7,
+		2, 7, 6,
+		0, 3, 7,
+		0, 7, 4,
+		1, 2, 6,
+		1, 6, 5
+	};
+
+	for (int Idx = 0; Idx < 36; Idx += 3)
+		if (lcTriangleIntersectsPlanes(Points[Indices[Idx]], Points[Indices[Idx+1]], Points[Indices[Idx+2]], Planes))
+			return true;
+
+	// With no box face crossing, the volume may be wholly inside the box.
+	// Its vertices are intersections of triples of its boundary planes.
+	for (int First = 0; First < NumPlanes - 2; First++)
+		for (int Second = First + 1; Second < NumPlanes - 1; Second++)
+			for (int Third = Second + 1; Third < NumPlanes; Third++)
+			{
+				double Cross23[3], Cross31[3], Cross12[3];
+
+				for (int Axis = 0; Axis < 3; Axis++)
+				{
+					const int Next = (Axis + 1) % 3;
+					const int Last = (Axis + 2) % 3;
+					Cross23[Axis] = static_cast<double>(Planes[Second][Next]) * Planes[Third][Last] - static_cast<double>(Planes[Second][Last]) * Planes[Third][Next];
+					Cross31[Axis] = static_cast<double>(Planes[Third][Next]) * Planes[First][Last] - static_cast<double>(Planes[Third][Last]) * Planes[First][Next];
+					Cross12[Axis] = static_cast<double>(Planes[First][Next]) * Planes[Second][Last] - static_cast<double>(Planes[First][Last]) * Planes[Second][Next];
+				}
+
+				const double Determinant = Planes[First][0] * Cross23[0] + Planes[First][1] * Cross23[1] + Planes[First][2] * Cross23[2];
+
+				if (Determinant == 0.0)
+					continue;
+
+				double Point[3];
+				bool Inside = true;
+
+				for (int Axis = 0; Axis < 3; Axis++)
+				{
+					Point[Axis] = -(Planes[First][3] * Cross23[Axis] + Planes[Second][3] * Cross31[Axis] + Planes[Third][3] * Cross12[Axis]) / Determinant;
+
+					if (Point[Axis] < Min[Axis] || Point[Axis] > Max[Axis])
+						Inside = false;
+				}
+
+				if (!Inside)
+					continue;
+
+				for (int Plane = 0; Plane < NumPlanes; Plane++)
+				{
+					const double x = Planes[Plane][0] * Point[0];
+					const double y = Planes[Plane][1] * Point[1];
+					const double z = Planes[Plane][2] * Point[2];
+					// Allow rounding at the planes defining this vertex.
+					const double Tolerance = 1e-9 * (1.0 + fabs(x) + fabs(y) + fabs(z) + fabs(Planes[Plane][3]));
+
+					if (x + y + z + Planes[Plane][3] > Tolerance)
+					{
+						Inside = false;
+						break;
+					}
+				}
+
+				if (Inside)
+					return true;
+			}
+
+	return false;
+}
+
+bool lcBoundingBoxRayIntersectDistance(const lcVector3& Min, const lcVector3& Max, const lcVector3& Start, const lcVector3& End, float* Dist, lcVector3* Intersection, lcVector3* Plane)
+{
+	bool MiddleQuadrant[3];
+	bool Inside = true;
+	float CandidatePlane[3];
+	float MaxT[3];
+	int i;
+
+	// Find candidate planes.
+	for (i = 0; i < 3; i++)
+	{
+		if (Start[i] < Min[i])
+		{
+			MiddleQuadrant[i] = false;
+			CandidatePlane[i] = Min[i];
+			Inside = false;
+		}
+		else if (Start[i] > Max[i])
+		{
+			MiddleQuadrant[i] = false;
+			CandidatePlane[i] = Max[i];
+			Inside = false;
+		}
+		else
+		{
+			MiddleQuadrant[i] = true;
+			CandidatePlane[i] = 0.0f;
+		}
+	}
+
+	// Ray origin inside box.
+	if (Inside)
+	{
+		*Dist = 0;
+
+		if (Intersection)
+			*Intersection = Start;
+
+		if (Plane)
+			*Plane = Start;
+
+		return true;
+	}
+
+	// Calculate T distances to candidate planes.
+	lcVector3 Dir = End - Start;
+
+	for (i = 0; i < 3; i++)
+	{
+		if (!MiddleQuadrant[i] && Dir[i] != 0.0f)
+			MaxT[i] = (CandidatePlane[i] - Start[i]) / Dir[i];
+		else
+			MaxT[i] = -1.0f;
+	}
+
+	// Get largest of the MaxT's for final choice of intersection.
+	int WhichPlane = 0;
+	for (i = 1; i < 3; i++)
+		if (MaxT[WhichPlane] < MaxT[i])
+			WhichPlane = i;
+
+	// Check final candidate actually inside box.
+	if (MaxT[WhichPlane] < 0.0f)
+		return false;
+
+	lcVector3 Point;
+
+	for (i = 0; i < 3; i++)
+	{
+		if (WhichPlane != i)
+		{
+			Point[i] = Start[i] + MaxT[WhichPlane] * Dir[i];
+			if (Point[i] < Min[i] || Point[i] > Max[i])
+				return false;
+		}
+		else
+			Point[i] = CandidatePlane[i];
+	}
+
+	*Dist = lcLength(Point - Start);
+
+	if (Intersection)
+		*Intersection = Point;
+
+	if (Plane)
+	{
+		*Plane = lcVector3(0.0f, 0.0f, 0.0f);
+		(*Plane)[WhichPlane] = CandidatePlane[WhichPlane];
+	}
+
+	return true;
+}
+
+bool lcConeRayMinIntersectDistance(const lcVector3& Tip, const lcVector3& Direction, float Radius, float Height, const lcVector3& Start, const lcVector3& End, float* Dist)
+{
+	if (Radius < 0.0f || Height <= 0.0f)
+		return false;
+
+	const lcVector3 Ray = End - Start;
+	const double RayLengthSquared = lcLengthSquared(Ray);
+
+	if (RayLengthSquared == 0.0)
+		return false;
+
+	const lcVector3 Offset = Start - Tip;
+	const double AxialStart = lcDot(Offset, Direction);
+	const double AxialRay = lcDot(Ray, Direction);
+	const double SlopeSquared = (static_cast<double>(Radius) * Radius) / (static_cast<double>(Height) * Height);
+	const double a = RayLengthSquared - (1.0 + SlopeSquared) * AxialRay * AxialRay;
+	const double b = 2.0 * (lcDot(Ray, Offset) - (1.0 + SlopeSquared) * AxialRay * AxialStart);
+	const double c = lcLengthSquared(Offset) - (1.0 + SlopeSquared) * AxialStart * AxialStart;
+
+	if (AxialStart >= 0.0 && AxialStart <= Height && c <= 0.0)
+	{
+		*Dist = 0.0f;
+		return true;
+	}
+
+	double MinParameter = std::numeric_limits<double>::infinity();
+	auto CheckSide = [&](double t)
+	{
+		const double AxialPosition = AxialStart + t * AxialRay;
+
+		if (t >= 0.0 && AxialPosition >= 0.0 && AxialPosition <= Height && t < MinParameter)
+			MinParameter = t;
+	};
+
+	// A ray parallel to a cone generator leaves a linear equation.
+	if (a == 0.0)
+	{
+		if (b != 0.0)
+			CheckSide(-c / b);
+	}
+	else
+	{
+		const double Discriminant = b * b - 4.0 * a * c;
+
+		if (Discriminant >= 0.0)
+		{
+			const double q = -0.5 * (b + std::copysign(std::sqrt(Discriminant), b));
+
+			if (q == 0.0)
+				CheckSide(-b / (2.0 * a));
+			else
+			{
+				CheckSide(q / a);
+				CheckSide(c / q);
+			}
+		}
+	}
+
+	// Test the base independently of the side roots, using the forward ray.
+	if (AxialRay != 0.0)
+	{
+		const double t = (Height - AxialStart) / AxialRay;
+		const double x = Offset.x + t * Ray.x - static_cast<double>(Height) * Direction.x;
+		const double y = Offset.y + t * Ray.y - static_cast<double>(Height) * Direction.y;
+		const double z = Offset.z + t * Ray.z - static_cast<double>(Height) * Direction.z;
+
+		if (t >= 0.0 && x * x + y * y + z * z <= static_cast<double>(Radius) * Radius && t < MinParameter)
+			MinParameter = t;
+	}
+
+	if (!std::isfinite(MinParameter))
+		return false;
+
+	*Dist = static_cast<float>(MinParameter * std::sqrt(RayLengthSquared));
+	return true;
+}
+
+bool lcCylinderRayMinIntersectDistance(float Radius, float Height, const lcVector3& Start, const lcVector3& End, float* Dist)
+{
+	if (Radius < 0.0f || Height <= 0.0f)
+		return false;
+
+	const lcVector3 Ray = End - Start;
+	const double RayLengthSquared = lcLengthSquared(Ray);
+
+	if (RayLengthSquared == 0.0)
+		return false;
+
+	const double a = static_cast<double>(Ray.x) * Ray.x + static_cast<double>(Ray.y) * Ray.y;
+	const double b = 2.0 * (static_cast<double>(Ray.x) * Start.x + static_cast<double>(Ray.y) * Start.y);
+	const double c = static_cast<double>(Start.x) * Start.x + static_cast<double>(Start.y) * Start.y - static_cast<double>(Radius) * Radius;
+
+	if (Start.z >= 0.0f && Start.z <= Height && c <= 0.0)
+	{
+		*Dist = 0.0f;
+		return true;
+	}
+
+	double MinParameter = std::numeric_limits<double>::infinity();
+	auto CheckSide = [&](double t)
+	{
+		const double z = Start.z + t * Ray.z;
+
+		if (t >= 0.0 && z >= 0.0 && z <= Height && t < MinParameter)
+			MinParameter = t;
+	};
+
+	const double Discriminant = b * b - 4.0 * a * c;
+
+	if (a != 0.0 && Discriminant >= 0.0)
+	{
+		const double q = -0.5 * (b + std::copysign(std::sqrt(Discriminant), b));
+
+		if (q == 0.0)
+			CheckSide(-b / (2.0 * a));
+		else
+		{
+			CheckSide(q / a);
+			CheckSide(c / q);
+		}
+	}
+
+	if (Ray.z != 0.0f)
+	{
+		for (float z : { 0.0f, Height })
+		{
+			const double t = (z - Start.z) / Ray.z;
+			const double x = Start.x + t * Ray.x;
+			const double y = Start.y + t * Ray.y;
+
+			if (t >= 0.0 && x * x + y * y <= static_cast<double>(Radius) * Radius && t < MinParameter)
+				MinParameter = t;
+		}
+	}
+
+	if (!std::isfinite(MinParameter))
+		return false;
+
+	*Dist = static_cast<float>(MinParameter * std::sqrt(RayLengthSquared));
+	return true;
+}
+
+bool lcTriangleIntersectsPlanes(const lcVector3& p1, const lcVector3& p2, const lcVector3& p3, const lcVector4 (&Planes)[6])
+{
+	constexpr int NumPlanes = 6;
+	const lcVector3 Points[3] = { p1, p2, p3 };
+	int Outcodes[3] = { 0, 0, 0 }, i;
+	constexpr int NumPoints = 3;
+
+	// First do the Cohen-Sutherland out code test for trivial rejects/accepts.
+	for (i = 0; i < NumPoints; i++)
+	{
+		const lcVector3 Pt(Points[i][0], Points[i][1], Points[i][2]);
+
+		for (int j = 0; j < NumPlanes; j++)
+		{
+			if (lcDot3(Pt, Planes[j]) + Planes[j][3] > 0)
+				Outcodes[i] |= 1 << j;
+		}
+	}
+
+	// Polygon completely outside a plane.
+	if ((Outcodes[0] & Outcodes[1] & Outcodes[2]) != 0)
+		return false;
+
+	// If any vertex has an out code of all zeros then we intersect the volume.
+	if (!Outcodes[0] || !Outcodes[1] || !Outcodes[2])
+		return true;
+
+	// Each clipping plane can add one vertex to the triangle.
+	lcVector3 ClipPoints[2][NumPoints + NumPlanes];
+	int NumClipPoints[2];
+	int ClipBuffer = 0;
+
+	NumClipPoints[0] = NumPoints;
+	ClipPoints[0][0] = lcVector3(p1[0], p1[1], p1[2]);
+	ClipPoints[0][1] = lcVector3(p2[0], p2[1], p2[2]);
+	ClipPoints[0][2] = lcVector3(p3[0], p3[1], p3[2]);
+
+	// Now clip the polygon against the planes.
+	for (i = 0; i < NumPlanes; i++)
+	{
+		lcPolygonPlaneClip(ClipPoints[ClipBuffer], NumClipPoints[ClipBuffer], ClipPoints[ClipBuffer^1], &NumClipPoints[ClipBuffer^1], Planes[i]);
+		ClipBuffer ^= 1;
+
+		if (!NumClipPoints[ClipBuffer])
+			return false;
+	}
+
+	return true;
+}
+
+void lcPolygonPlaneClip(lcVector3* InPoints, int NumInPoints, lcVector3* OutPoints, int* NumOutPoints, const lcVector4& Plane)
+{
+	lcVector3 *s, *p, i;
+
+	*NumOutPoints = 0;
+
+	if (NumInPoints <= 0)
+		return;
+
+	s = &InPoints[NumInPoints-1];
+
+	for (int j = 0; j < NumInPoints; j++)
+	{
+		p = &InPoints[j];
+
+		if (lcDot3(*p, Plane) + Plane[3] <= 0)
+		{
+			if (lcDot3(*s, Plane) + Plane[3] <= 0)
+			{
+				// Both points inside.
+				OutPoints[*NumOutPoints] = *p;
+				*NumOutPoints = *NumOutPoints + 1;
+			}
+			else
+			{
+				// Outside, inside.
+				lcLineSegmentPlaneIntersection(&i, *s, *p, Plane);
+
+				OutPoints[*NumOutPoints] = i;
+				*NumOutPoints = *NumOutPoints + 1;
+				OutPoints[*NumOutPoints] = *p;
+				*NumOutPoints = *NumOutPoints + 1;
+			}
+		}
+		else
+		{
+			if (lcDot3(*s, Plane) + Plane[3] <= 0)
+			{
+				// Inside, outside.
+				lcLineSegmentPlaneIntersection(&i, *s, *p, Plane);
+
+				OutPoints[*NumOutPoints] = i;
+				*NumOutPoints = *NumOutPoints + 1;
+			}
+		}
+
+		s = p;
+	}
+}
+
+bool lcSphereRayMinIntersectDistance(const lcVector3& Center, float Radius, const lcVector3& Start, const lcVector3& End, float* Dist)
+{
+	if (Radius < 0.0f)
+		return false;
+
+	const lcVector3 Offset = Center - Start;
+	const double CenterDistanceSquared = static_cast<double>(Offset.x) * Offset.x + static_cast<double>(Offset.y) * Offset.y + static_cast<double>(Offset.z) * Offset.z;
+	const double RadiusSquared = static_cast<double>(Radius) * Radius;
+
+	if (CenterDistanceSquared <= RadiusSquared)
+	{
+		*Dist = 0.0f;
+		return true;
+	}
+
+	const lcVector3 Ray = End - Start;
+	const double RayLengthSquared = static_cast<double>(Ray.x) * Ray.x + static_cast<double>(Ray.y) * Ray.y + static_cast<double>(Ray.z) * Ray.z;
+
+	if (RayLengthSquared == 0.0)
+		return false;
+
+	const double Projection = (static_cast<double>(Offset.x) * Ray.x + static_cast<double>(Offset.y) * Ray.y + static_cast<double>(Offset.z) * Ray.z) / std::sqrt(RayLengthSquared);
+
+	if (Projection < 0.0)
+		return false;
+
+	const double HalfChordSquared = RadiusSquared - CenterDistanceSquared + Projection * Projection;
+
+	if (HalfChordSquared < 0.0)
+		return false;
+
+	// Rationalizing the nearest root avoids subtracting nearly equal distances.
+	*Dist = static_cast<float>((CenterDistanceSquared - RadiusSquared) / (Projection + std::sqrt(HalfChordSquared)));
+	return true;
+}
+
+bool lcSphereRayIntersection(const lcVector3& Center, float Radius, const lcVector3& Start, const lcVector3& End, lcVector3& Intersection)
+{
+	if (Radius < 0.0f)
+		return false;
+
+	const lcVector3 Ray = End - Start;
+	const double RayLengthSquared = static_cast<double>(Ray.x) * Ray.x + static_cast<double>(Ray.y) * Ray.y + static_cast<double>(Ray.z) * Ray.z;
+
+	if (RayLengthSquared == 0.0)
+		return false;
+
+	const lcVector3 Offset = Center - Start;
+	const double CenterDistanceSquared = static_cast<double>(Offset.x) * Offset.x + static_cast<double>(Offset.y) * Offset.y + static_cast<double>(Offset.z) * Offset.z;
+	const double RayLength = std::sqrt(RayLengthSquared);
+	const double Projection = (static_cast<double>(Offset.x) * Ray.x + static_cast<double>(Offset.y) * Ray.y + static_cast<double>(Offset.z) * Ray.z) / RayLength;
+	const double HalfChordSquared = static_cast<double>(Radius) * Radius - CenterDistanceSquared + Projection * Projection;
+
+	if (HalfChordSquared < 0.0)
+		return false;
+
+	const double HalfChord = std::sqrt(HalfChordSquared);
+	double Distance = Projection - HalfChord;
+
+	// Starting inside the sphere puts the entry behind us; use the forward exit.
+	if (Distance < 0.0)
+		Distance = Projection + HalfChord;
+
+	if (Distance < 0.0)
+		return false;
+
+	Intersection = Start + static_cast<float>(Distance / RayLength) * Ray;
+	return true;
+}

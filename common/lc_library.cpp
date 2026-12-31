@@ -11,7 +11,6 @@
 #include "lc_texture.h"
 #include "lc_texturemanager.h"
 #include "lc_category.h"
-#include "lc_application.h"
 #include "lc_context.h"
 #include "lc_glextensions.h"
 #include "lc_synth.h"

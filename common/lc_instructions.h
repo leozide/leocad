@@ -1,7 +1,5 @@
 #pragma once
 
-#include "lc_math.h"
-
 struct lcInstructionsPageSetup
 {
 	float Width;

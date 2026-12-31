@@ -3,11 +3,12 @@
 #include "lc_handletarget.h"
 #include "lc_math.h"
 #include "lc_assettypes.h"
-#include "lc_background.h"
-#include "lc_commands.h"
 #include "lc_objectproperty.h"
-#include "lc_placement.h"
-#include "lc_result.h"
+
+struct lcBackgroundOptions;
+struct lcPlacementPieceInfo;
+struct lcPlacementResult;
+enum class lcTool;
 
 enum class lcGeometryBoundsMode
 {
@@ -102,10 +103,7 @@ Q_DECLARE_OPERATORS_FOR_FLAGS(lcModelTransformFlags)
 // Stored insertion previews own their definitions; lcPlacementPieceInfo remains borrowed.
 struct lcPreviewInsertPieceInfo
 {
-	explicit lcPreviewInsertPieceInfo(const lcPlacementPieceInfo& Info)
-		: PieceData(Info.PieceData), Transform(Info.Transform), ColorIndex(Info.ColorIndex)
-	{
-	}
+	explicit lcPreviewInsertPieceInfo(const lcPlacementPieceInfo& Info);
 
 	lcPieceDataRef PieceData;
 	lcMatrix44 Transform;

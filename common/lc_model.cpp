@@ -1,6 +1,10 @@
 #include "lc_global.h"
 #include "lc_model.h"
+#include "lc_background.h"
+#include "lc_commands.h"
 #include "lc_modelhistory.h"
+#include "lc_placement.h"
+#include "lc_result.h"
 #include "piece.h"
 #include "camera.h"
 #include "light.h"
@@ -25,6 +29,11 @@
 #include "lc_previewwidget.h"
 #include "lc_thumbnailmanager.h"
 #include "lc_string.h"
+
+lcPreviewInsertPieceInfo::lcPreviewInsertPieceInfo(const lcPlacementPieceInfo& Info)
+	: PieceData(Info.PieceData), Transform(Info.Transform), ColorIndex(Info.ColorIndex)
+{
+}
 
 void lcModelProperties::LoadDefaults()
 {

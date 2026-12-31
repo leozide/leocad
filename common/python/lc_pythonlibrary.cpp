@@ -2,6 +2,7 @@
 #include "lc_pythontransform.h"
 #include "camera.h"
 #include "lc_application.h"
+#include "lc_background.h"
 #include "lc_library.h"
 #include "lc_piecedata.h"
 #include "piece.h"

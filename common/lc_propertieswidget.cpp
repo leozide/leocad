@@ -13,6 +13,7 @@
 #include "lc_qutils.h"
 #include "lc_partselectionpopup.h"
 #include "lc_modelhistory.h"
+#include "lc_result.h"
 
 lcPropertiesWidget::lcPropertiesWidget(QWidget* Parent)
 	: QWidget(Parent)

@@ -5,7 +5,6 @@
 #include "lc_categorydialog.h"
 #include "lc_library.h"
 #include "lc_application.h"
-#include "lc_qutils.h"
 #include "lc_glextensions.h"
 #include "lc_piecedata.h"
 #include "lc_edgecolordialog.h"

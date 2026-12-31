@@ -4,6 +4,7 @@
 #include "lc_piecedata.h"
 #include "piece.h"
 #include "lc_model.h"
+#include "lc_placement.h"
 
 // todo:
 // review UpdateTrainTrackConnections call frequency and cache invalidation

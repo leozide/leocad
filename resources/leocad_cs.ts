@@ -12958,9 +12958,8 @@ Informace o tom, jak stáhnout a nainstalovat knihovnu, naleznete na adrese http
         <translation type="vanished">Překrývání</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.ui" line="1370"/>
         <source>Overlay Color:</source>
-        <translation>Barva překrytí:</translation>
+        <translation type="vanished">Barva překrytí:</translation>
     </message>
     <message>
         <source>Active View:</source>
@@ -13675,11 +13674,9 @@ Informace o tom, jak stáhnout a nainstalovat knihovnu, naleznete na adrese http
         <translation type="unfinished">Vyberte barvu zobrazení výplně výběrového obdélníku.</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.ui" line="1312"/>
-        <location filename="../qt/lc_qpreferencesdialog.ui" line="1393"/>
         <source>Choose the display color for view text.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Vyberte barvu zobrazení pro zobrazení textu.</translation>
+        <translation type="vanished">Vyberte barvu zobrazení pro zobrazení textu.</translation>
     </message>
     <message>
         <location filename="../qt/lc_qpreferencesdialog.ui" line="1325"/>
@@ -13701,11 +13698,9 @@ Informace o tom, jak stáhnout a nainstalovat knihovnu, naleznete na adrese http
         <translation type="unfinished">Neaktivní ohraničení zobrazení</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.ui" line="1364"/>
-        <location filename="../qt/lc_qpreferencesdialog.ui" line="1406"/>
         <source>Choose the display color for view overlays.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Vyberte barvu zobrazení pro překryvné vrstvy.</translation>
+        <translation type="vanished">Vyberte barvu zobrazení pro překryvné vrstvy.</translation>
     </message>
     <message>
         <location filename="../qt/lc_qpreferencesdialog.ui" line="1390"/>
@@ -13714,10 +13709,9 @@ Informace o tom, jak stáhnout a nainstalovat knihovnu, naleznete na adrese http
         <translation type="unfinished">Barva textu</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.ui" line="1403"/>
         <source>Overlay Color</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Barva překrytí</translation>
+        <translation type="vanished">Barva překrytí</translation>
     </message>
     <message>
         <location filename="../qt/lc_qpreferencesdialog.ui" line="1416"/>
@@ -13839,10 +13833,9 @@ Informace o tom, jak stáhnout a nainstalovat knihovnu, naleznete na adrese http
         <translation type="unfinished">Barva kontrolního bodu</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.ui" line="1953"/>
         <source>Focused Control Point Color</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Barva zaostřeného kontrolního bodu</translation>
+        <translation type="vanished">Barva zaostřeného kontrolního bodu</translation>
     </message>
     <message>
         <location filename="../qt/lc_qpreferencesdialog.ui" line="1966"/>
@@ -14091,17 +14084,14 @@ Nepodporované grafické karty používají odstín obličeje a barevné okraje.
         <translation type="unfinished">Vyberte barvu zobrazení obrysů objektu kamery.</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.ui" line="1927"/>
-        <location filename="../qt/lc_qpreferencesdialog.ui" line="1956"/>
         <source>Choose the display color for the focused control point.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Vyberte barvu zobrazení pro zaostřený kontrolní bod.</translation>
+        <translation type="vanished">Vyberte barvu zobrazení pro zaostřený kontrolní bod.</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.ui" line="1933"/>
         <source>Control Point Focused:</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Zaostřeno na kontrolní bod:</translation>
+        <translation type="vanished">Zaostřeno na kontrolní bod:</translation>
     </message>
     <message>
         <location filename="../qt/lc_qpreferencesdialog.ui" line="1943"/>
@@ -14668,10 +14658,9 @@ Nepodporované grafické karty používají odstín obličeje a barevné okraje.
         <translation type="unfinished">Vyberte Barva výplně ohraničení</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="586"/>
         <source>Select Overlay Color</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
-        <translation type="unfinished">Vybrat barvu překryvu</translation>
+        <translation type="vanished">Vybrat barvu překryvu</translation>
     </message>
     <message>
         <location filename="../qt/lc_qpreferencesdialog.cpp" line="591"/>
@@ -14755,10 +14744,9 @@ Nepodporované grafické karty používají odstín obličeje a barevné okraje.
         <translation type="unfinished">Vyberte Barva kontrolního bodu</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="665"/>
         <source>Select Control Point Focused Color</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Vyberte Control Point Focused Color</translation>
+        <translation type="vanished">Vyberte Control Point Focused Color</translation>
     </message>
     <message>
         <location filename="../qt/lc_qpreferencesdialog.cpp" line="795"/>
@@ -14987,6 +14975,75 @@ Nepodporované grafické karty používají odstín obličeje a barevné okraje.
     <message>
         <location filename="../qt/lc_qpreferencesdialog.cpp" line="287"/>
         <source>Outline rendering is unavailable, so Tint and Edges is used while your saved highlight style is kept.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1461"/>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1474"/>
+        <source>Choose the color of the X axis in the view and transform handles.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1484"/>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1497"/>
+        <source>Choose the color of the Y axis in the view and transform handles.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1507"/>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1520"/>
+        <source>Choose the color of the Z axis in the view and transform handles.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1467"/>
+        <source>X Axis:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1477"/>
+        <source>X Axis Color</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1490"/>
+        <source>Y Axis:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1500"/>
+        <source>Y Axis Color</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1513"/>
+        <source>Z Axis:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1523"/>
+        <source>Z Axis Color</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="662"/>
+        <source>Select X Axis Color</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="667"/>
+        <source>Select Y Axis Color</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="672"/>
+        <source>Select Z Axis Color</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1312"/>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1380"/>
+        <source>Choose the color of view text and the Rotate View overlay.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

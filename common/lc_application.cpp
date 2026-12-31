@@ -43,7 +43,6 @@ void lcPreferences::LoadDefaults()
 	mTextHaloColor = lcGetProfileUInt(LC_PROFILE_TEXT_HALO_COLOR);
 	mMarqueeBorderColor = lcGetProfileUInt(LC_PROFILE_MARQUEE_BORDER_COLOR);
 	mMarqueeFillColor = lcGetProfileUInt(LC_PROFILE_MARQUEE_FILL_COLOR);
-	mOverlayColor = lcGetProfileUInt(LC_PROFILE_OVERLAY_COLOR);
 	mActiveViewColor = lcGetProfileUInt(LC_PROFILE_ACTIVE_VIEW_COLOR);
 	mInactiveViewColor = lcGetProfileUInt(LC_PROFILE_INACTIVE_VIEW_COLOR);
 	mDrawEdgeLines = lcGetProfileInt(LC_PROFILE_DRAW_EDGE_LINES);
@@ -90,7 +89,9 @@ void lcPreferences::LoadDefaults()
 	mCameraColor = lcGetProfileUInt(LC_PROFILE_CAMERA_COLOR);
 	mLightColor = lcGetProfileUInt(LC_PROFILE_LIGHT_COLOR);
 	mControlPointColor = lcGetProfileUInt(LC_PROFILE_CONTROL_POINT_COLOR);
-	mControlPointFocusedColor = lcGetProfileUInt(LC_PROFILE_CONTROL_POINT_FOCUSED_COLOR);
+	mAxisColors[0] = lcGetProfileUInt(LC_PROFILE_X_AXIS_COLOR);
+	mAxisColors[1] = lcGetProfileUInt(LC_PROFILE_Y_AXIS_COLOR);
+	mAxisColors[2] = lcGetProfileUInt(LC_PROFILE_Z_AXIS_COLOR);
 }
 
 void lcPreferences::SaveDefaults()
@@ -110,7 +111,6 @@ void lcPreferences::SaveDefaults()
 	lcSetProfileUInt(LC_PROFILE_GRADIENT_COLOR_BOTTOM, mBackgroundGradientColorBottom);
 	lcSetProfileUInt(LC_PROFILE_MARQUEE_BORDER_COLOR, mMarqueeBorderColor);
 	lcSetProfileUInt(LC_PROFILE_MARQUEE_FILL_COLOR, mMarqueeFillColor);
-	lcSetProfileUInt(LC_PROFILE_OVERLAY_COLOR, mOverlayColor);
 	lcSetProfileUInt(LC_PROFILE_ACTIVE_VIEW_COLOR, mActiveViewColor);
 	lcSetProfileUInt(LC_PROFILE_INACTIVE_VIEW_COLOR, mInactiveViewColor);
 	lcSetProfileInt(LC_PROFILE_DRAW_EDGE_LINES, mDrawEdgeLines);
@@ -157,7 +157,9 @@ void lcPreferences::SaveDefaults()
 	lcSetProfileUInt(LC_PROFILE_CAMERA_COLOR, mCameraColor);
 	lcSetProfileUInt(LC_PROFILE_LIGHT_COLOR, mLightColor);
 	lcSetProfileUInt(LC_PROFILE_CONTROL_POINT_COLOR, mControlPointColor);
-	lcSetProfileUInt(LC_PROFILE_CONTROL_POINT_FOCUSED_COLOR, mControlPointFocusedColor);
+	lcSetProfileUInt(LC_PROFILE_X_AXIS_COLOR, mAxisColors[0]);
+	lcSetProfileUInt(LC_PROFILE_Y_AXIS_COLOR, mAxisColors[1]);
+	lcSetProfileUInt(LC_PROFILE_Z_AXIS_COLOR, mAxisColors[2]);
 }
 
 void lcPreferences::SetInterfaceColors(lcColorTheme ColorTheme)
@@ -171,7 +173,6 @@ void lcPreferences::SetInterfaceColors(lcColorTheme ColorTheme)
 		mBackgroundSolidColor = LC_RGB(49, 52, 55);
 		mBackgroundGradientColorTop = LC_RGB(0, 0, 191);
 		mBackgroundGradientColorBottom = LC_RGB(255, 255, 255);
-		mOverlayColor = lcGetProfileUInt(LC_PROFILE_OVERLAY_COLOR);
 		mActiveViewColor = LC_RGBA(41, 128, 185, 255);
 		mGridStudColor = LC_RGBA(24, 24, 24, 192);
 		mGridLineColor = LC_RGBA(24, 24, 24, 255);
@@ -186,7 +187,6 @@ void lcPreferences::SetInterfaceColors(lcColorTheme ColorTheme)
 		mBackgroundSolidColor = LC_RGB(255, 255, 255);
 		mBackgroundGradientColorTop = LC_RGB(54, 72, 95);
 		mBackgroundGradientColorBottom = LC_RGB(49, 52, 55);
-		mOverlayColor = LC_RGBA(0, 0, 0, 255);
 		mActiveViewColor = LC_RGBA(255, 0, 0, 255);
 		mGridStudColor = LC_RGBA(64, 64, 64, 192);
 		mGridLineColor = LC_RGBA(0, 0, 0, 255);

@@ -14046,11 +14046,9 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="unfinished">Виберіть колір відображення для заливки виділеного прямокутника.</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.ui" line="1312"/>
-        <location filename="../qt/lc_qpreferencesdialog.ui" line="1393"/>
         <source>Choose the display color for view text.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Виберіть колір дисплея для перегляду тексту.</translation>
+        <translation type="vanished">Виберіть колір дисплея для перегляду тексту.</translation>
     </message>
     <message>
         <location filename="../qt/lc_qpreferencesdialog.ui" line="1325"/>
@@ -14072,11 +14070,9 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="unfinished">Межа неактивного перегляду</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.ui" line="1364"/>
-        <location filename="../qt/lc_qpreferencesdialog.ui" line="1406"/>
         <source>Choose the display color for view overlays.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Виберіть колір дисплея для накладень.</translation>
+        <translation type="vanished">Виберіть колір дисплея для накладень.</translation>
     </message>
     <message>
         <location filename="../qt/lc_qpreferencesdialog.ui" line="1390"/>
@@ -14085,10 +14081,9 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="unfinished">Колір тексту</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.ui" line="1403"/>
         <source>Overlay Color</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Колір накладання</translation>
+        <translation type="vanished">Колір накладання</translation>
     </message>
     <message>
         <location filename="../qt/lc_qpreferencesdialog.ui" line="1416"/>
@@ -14210,10 +14205,9 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="unfinished">Колір контрольної точки</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.ui" line="1953"/>
         <source>Focused Control Point Color</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Колір фокусованої контрольної точки</translation>
+        <translation type="vanished">Колір фокусованої контрольної точки</translation>
     </message>
     <message>
         <location filename="../qt/lc_qpreferencesdialog.ui" line="1966"/>
@@ -14246,10 +14240,9 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="unfinished">Межа неактивного перегляду:</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.ui" line="1370"/>
         <source>Overlay Color:</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Колір накладення:</translation>
+        <translation type="vanished">Колір накладення:</translation>
     </message>
     <message>
         <location filename="../qt/lc_qpreferencesdialog.ui" line="1448"/>
@@ -14475,17 +14468,14 @@ Unsupported video cards use face tint and colored edges.</source>
         <translation type="unfinished">Виберіть колір відображення для контурів камери-об’єкта.</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.ui" line="1927"/>
-        <location filename="../qt/lc_qpreferencesdialog.ui" line="1956"/>
         <source>Choose the display color for the focused control point.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Виберіть колір дисплея для виділеної контрольної точки.</translation>
+        <translation type="vanished">Виберіть колір дисплея для виділеної контрольної точки.</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.ui" line="1933"/>
         <source>Control Point Focused:</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Зосереджено контрольну точку:</translation>
+        <translation type="vanished">Зосереджено контрольну точку:</translation>
     </message>
     <message>
         <location filename="../qt/lc_qpreferencesdialog.ui" line="1943"/>
@@ -15051,10 +15041,9 @@ Unsupported video cards use face tint and colored edges.</source>
         <translation type="unfinished">Виберіть колір заливки рамки</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="586"/>
         <source>Select Overlay Color</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Виберіть «Колір накладання».</translation>
+        <translation type="vanished">Виберіть «Колір накладання».</translation>
     </message>
     <message>
         <location filename="../qt/lc_qpreferencesdialog.cpp" line="591"/>
@@ -15136,10 +15125,9 @@ Unsupported video cards use face tint and colored edges.</source>
         <translation type="unfinished">Виберіть Колір контрольної точки</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="665"/>
         <source>Select Control Point Focused Color</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Виберіть «Колір фокусування контрольної точки».</translation>
+        <translation type="vanished">Виберіть «Колір фокусування контрольної точки».</translation>
     </message>
     <message>
         <location filename="../qt/lc_qpreferencesdialog.cpp" line="795"/>
@@ -15378,6 +15366,75 @@ Unsupported video cards use face tint and colored edges.</source>
     <message>
         <location filename="../qt/lc_qpreferencesdialog.cpp" line="287"/>
         <source>Outline rendering is unavailable, so Tint and Edges is used while your saved highlight style is kept.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1461"/>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1474"/>
+        <source>Choose the color of the X axis in the view and transform handles.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1484"/>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1497"/>
+        <source>Choose the color of the Y axis in the view and transform handles.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1507"/>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1520"/>
+        <source>Choose the color of the Z axis in the view and transform handles.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1467"/>
+        <source>X Axis:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1477"/>
+        <source>X Axis Color</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1490"/>
+        <source>Y Axis:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1500"/>
+        <source>Y Axis Color</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1513"/>
+        <source>Z Axis:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1523"/>
+        <source>Z Axis Color</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="662"/>
+        <source>Select X Axis Color</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="667"/>
+        <source>Select Y Axis Color</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="672"/>
+        <source>Select Z Axis Color</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1312"/>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1380"/>
+        <source>Choose the color of view text and the Rotate View overlay.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

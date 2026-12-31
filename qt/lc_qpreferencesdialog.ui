@@ -1248,7 +1248,7 @@
        <string>Colors</string>
       </attribute>
       <layout class="QGridLayout" name="gridLayout_9">
-       <item row="2" column="0" colspan="2">
+       <item row="2" column="0">
         <widget class="QGroupBox" name="groupBox_11">
          <property name="title">
           <string>Interface</string>
@@ -1309,7 +1309,7 @@
           <item row="2" column="0">
            <widget class="QLabel" name="label_14">
             <property name="toolTip">
-             <string>Choose the display color for view text.</string>
+             <string>Choose the color of view text and the Rotate View overlay.</string>
             </property>
             <property name="buddy">
              <cstring>TextColorButton</cstring>
@@ -1358,19 +1358,6 @@
             </property>
            </widget>
           </item>
-          <item row="5" column="0">
-           <widget class="QLabel" name="label_2">
-            <property name="toolTip">
-             <string>Choose the display color for view overlays.</string>
-            </property>
-            <property name="buddy">
-             <cstring>OverlayColorButton</cstring>
-            </property>
-            <property name="text">
-             <string>Overlay Color:</string>
-            </property>
-           </widget>
-          </item>
           <item row="2" column="3">
            <widget class="QLabel" name="label_31">
             <property name="toolTip">
@@ -1390,20 +1377,7 @@
              <string>Text Color</string>
             </property>
             <property name="toolTip">
-             <string>Choose the display color for view text.</string>
-            </property>
-            <property name="text">
-             <string/>
-            </property>
-           </widget>
-          </item>
-          <item row="5" column="1">
-           <widget class="QToolButton" name="OverlayColorButton">
-            <property name="accessibleName">
-             <string>Overlay Color</string>
-            </property>
-            <property name="toolTip">
-             <string>Choose the display color for view overlays.</string>
+             <string>Choose the color of view text and the Rotate View overlay.</string>
             </property>
             <property name="text">
              <string/>
@@ -1424,6 +1398,22 @@
            </widget>
           </item>
           <item row="0" column="5">
+           <spacer name="AxisColorSpacer">
+            <property name="orientation">
+             <enum>Qt::Orientation::Horizontal</enum>
+            </property>
+            <property name="sizeType">
+             <enum>QSizePolicy::Policy::Fixed</enum>
+            </property>
+            <property name="sizeHint" stdset="0">
+             <size>
+              <width>20</width>
+              <height>20</height>
+             </size>
+            </property>
+           </spacer>
+          </item>
+          <item row="0" column="8">
            <spacer name="horizontalSpacer_16">
             <property name="orientation">
              <enum>Qt::Orientation::Horizontal</enum>
@@ -1465,10 +1455,79 @@
             </property>
            </spacer>
           </item>
+          <item row="6" column="0">
+           <widget class="QLabel" name="XAxisColorLabel">
+            <property name="toolTip">
+             <string>Choose the color of the X axis in the view and transform handles.</string>
+            </property>
+            <property name="buddy">
+             <cstring>XAxisColorButton</cstring>
+            </property>
+            <property name="text">
+             <string>X Axis:</string>
+            </property>
+           </widget>
+          </item>
+          <item row="6" column="1">
+           <widget class="QToolButton" name="XAxisColorButton">
+            <property name="toolTip">
+             <string>Choose the color of the X axis in the view and transform handles.</string>
+            </property>
+            <property name="accessibleName">
+             <string>X Axis Color</string>
+            </property>
+           </widget>
+          </item>
+          <item row="6" column="3">
+           <widget class="QLabel" name="YAxisColorLabel">
+            <property name="toolTip">
+             <string>Choose the color of the Y axis in the view and transform handles.</string>
+            </property>
+            <property name="buddy">
+             <cstring>YAxisColorButton</cstring>
+            </property>
+            <property name="text">
+             <string>Y Axis:</string>
+            </property>
+           </widget>
+          </item>
+          <item row="6" column="4">
+           <widget class="QToolButton" name="YAxisColorButton">
+            <property name="toolTip">
+             <string>Choose the color of the Y axis in the view and transform handles.</string>
+            </property>
+            <property name="accessibleName">
+             <string>Y Axis Color</string>
+            </property>
+           </widget>
+          </item>
+          <item row="6" column="6">
+           <widget class="QLabel" name="ZAxisColorLabel">
+            <property name="toolTip">
+             <string>Choose the color of the Z axis in the view and transform handles.</string>
+            </property>
+            <property name="buddy">
+             <cstring>ZAxisColorButton</cstring>
+            </property>
+            <property name="text">
+             <string>Z Axis:</string>
+            </property>
+           </widget>
+          </item>
+          <item row="6" column="7">
+           <widget class="QToolButton" name="ZAxisColorButton">
+            <property name="toolTip">
+             <string>Choose the color of the Z axis in the view and transform handles.</string>
+            </property>
+            <property name="accessibleName">
+             <string>Z Axis Color</string>
+            </property>
+           </widget>
+          </item>
          </layout>
         </widget>
        </item>
-       <item row="4" column="1">
+       <item row="4" column="0">
         <widget class="QGroupBox" name="groupBox_9">
          <property name="title">
           <string>View Sphere</string>
@@ -1600,7 +1659,7 @@
          </layout>
         </widget>
        </item>
-       <item row="6" column="0">
+       <item row="5" column="0">
         <spacer name="verticalSpacer_3">
          <property name="orientation">
           <enum>Qt::Orientation::Vertical</enum>
@@ -1613,7 +1672,7 @@
          </property>
         </spacer>
        </item>
-       <item row="4" column="0">
+       <item row="3" column="0">
         <widget class="QGroupBox" name="groupBox_10">
          <property name="title">
           <string>Grid</string>
@@ -1703,7 +1762,7 @@
          </layout>
         </widget>
        </item>
-       <item row="0" column="0" colspan="2">
+       <item row="0" column="0">
         <widget class="QGroupBox" name="groupBox_7">
          <property name="title">
           <string>Background</string>
@@ -1847,7 +1906,7 @@
          </layout>
         </widget>
        </item>
-       <item row="1" column="0" colspan="2">
+       <item row="1" column="0">
         <widget class="QGroupBox" name="groupBox_12">
          <property name="title">
           <string>Objects</string>
@@ -1921,39 +1980,13 @@
             </property>
            </widget>
           </item>
-          <item row="2" column="3">
-           <widget class="QLabel" name="label_36">
-            <property name="toolTip">
-             <string>Choose the display color for the focused control point.</string>
-            </property>
-            <property name="buddy">
-             <cstring>ControlPointFocusedColorButton</cstring>
-            </property>
-            <property name="text">
-             <string>Control Point Focused:</string>
-            </property>
-           </widget>
-          </item>
-          <item row="2" column="1">
+          <item row="1" column="7">
            <widget class="QToolButton" name="ControlPointColorButton">
             <property name="accessibleName">
              <string>Control Point Color</string>
             </property>
             <property name="toolTip">
              <string>Choose the display color for control points.</string>
-            </property>
-            <property name="text">
-             <string/>
-            </property>
-           </widget>
-          </item>
-          <item row="2" column="4">
-           <widget class="QToolButton" name="ControlPointFocusedColorButton">
-            <property name="accessibleName">
-             <string>Focused Control Point Color</string>
-            </property>
-            <property name="toolTip">
-             <string>Choose the display color for the focused control point.</string>
             </property>
             <property name="text">
              <string/>
@@ -1986,7 +2019,7 @@
             </property>
            </widget>
           </item>
-          <item row="2" column="0">
+          <item row="1" column="6">
            <widget class="QLabel" name="label_35">
             <property name="toolTip">
              <string>Choose the display color for control points.</string>
@@ -2026,6 +2059,22 @@
            </widget>
           </item>
           <item row="0" column="5">
+           <spacer name="ControlPointColorSpacer">
+            <property name="orientation">
+             <enum>Qt::Orientation::Horizontal</enum>
+            </property>
+            <property name="sizeType">
+             <enum>QSizePolicy::Policy::Fixed</enum>
+            </property>
+            <property name="sizeHint" stdset="0">
+             <size>
+              <width>20</width>
+              <height>20</height>
+             </size>
+            </property>
+           </spacer>
+          </item>
+          <item row="0" column="8">
            <spacer name="horizontalSpacer_17">
             <property name="orientation">
              <enum>Qt::Orientation::Horizontal</enum>
@@ -2764,14 +2813,15 @@
   <tabstop>CameraColorButton</tabstop>
   <tabstop>LightColorButton</tabstop>
   <tabstop>ControlPointColorButton</tabstop>
-  <tabstop>ControlPointFocusedColorButton</tabstop>
   <tabstop>ActiveViewColorButton</tabstop>
   <tabstop>InactiveViewColorButton</tabstop>
   <tabstop>TextColorButton</tabstop>
   <tabstop>TextHaloColorButton</tabstop>
   <tabstop>MarqueeBorderColorButton</tabstop>
   <tabstop>MarqueeFillColorButton</tabstop>
-  <tabstop>OverlayColorButton</tabstop>
+  <tabstop>XAxisColorButton</tabstop>
+  <tabstop>YAxisColorButton</tabstop>
+  <tabstop>ZAxisColorButton</tabstop>
   <tabstop>gridLineColor</tabstop>
   <tabstop>gridStudColor</tabstop>
   <tabstop>ViewSphereColorButton</tabstop>

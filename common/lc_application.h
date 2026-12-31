@@ -64,7 +64,6 @@ public:
 	quint32 mTextHaloColor;
 	quint32 mMarqueeBorderColor;
 	quint32 mMarqueeFillColor;
-	quint32 mOverlayColor;
 	quint32 mActiveViewColor;
 	quint32 mInactiveViewColor;
 	bool mDrawEdgeLines;
@@ -98,7 +97,7 @@ public:
 	quint32 mCameraColor;
 	quint32 mLightColor;
 	quint32 mControlPointColor;
-	quint32 mControlPointFocusedColor;
+	std::array<quint32, 3> mAxisColors;
 
 
 	int mPreviewViewSphereEnabled;

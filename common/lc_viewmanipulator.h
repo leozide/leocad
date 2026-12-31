@@ -40,6 +40,7 @@ protected:
 	static bool IsTrackToolAllowed(lcTrackTool TrackTool, quint32 AllowedTransforms);
 	bool GetRotationWorldMatrix(lcMatrix44& WorldMatrix) const;
 	static lcTrackTool GetRotationAxis(const lcVector3& LocalIntersection, float Epsilon);
+	static lcVector4 GetAxisColor(int Axis, bool Highlight);
 	static std::optional<lcRotationDiscInfo> GetRotationDiscInfo(lcTrackTool TrackTool);
 	static std::optional<lcMoveAxisInfo> GetMoveAxisInfo(lcTrackTool TrackTool);
 	static lcMatrix44 GetRotationDiscWorldMatrix(const lcRotationDiscInfo& DiscInfo, const lcMatrix44& WorldMatrix, const lcMatrix44& ViewMatrix);
@@ -56,14 +57,8 @@ protected:
 	static lcVertexBuffer mRotateMoveVertexBuffer;
 	static lcIndexBuffer mRotateMoveIndexBuffer;
 
-	static constexpr lcVector4 mColorXAxis = lcVector4(200.0f / 255.0f,  40.0f / 255.0f,  60.0f / 255.0f, 255.0f / 255.0f);
-	static constexpr lcVector4 mColorYAxis = lcVector4(100.0f / 255.0f, 200.0f / 255.0f,  20.0f / 255.0f, 255.0f / 255.0f);
-	static constexpr lcVector4 mColorZAxis = lcVector4( 40.0f / 255.0f, 60.0f / 255.0f, 230.0f / 255.0f, 255.0f / 255.0f);
 	static constexpr lcVector4 mColorCamera = lcVector4(190.0f / 255.0f, 190.0f / 255.0f, 190.0f / 255.0f, 255.0f / 255.0f);
 	static constexpr lcVector4 mColorTrackball = lcVector4(120.0f / 255.0f, 120.0f / 255.0f, 120.0f / 255.0f, 30.0f / 255.0f);
-	static constexpr lcVector4 mColorXAxisSelected = lcVector4(245.0f / 255.0f, 110.0f / 255.0f, 150.0f / 255.0f, 255.0f / 255.0f);
-	static constexpr lcVector4 mColorYAxisSelected = lcVector4(175.0f / 255.0f, 233.0f / 255.0f, 100.0f / 255.0f, 255.0f / 255.0f);
-	static constexpr lcVector4 mColorZAxisSelected = lcVector4(118.0f / 255.0f, 162.0f / 255.0f, 244.0f / 255.0f, 255.0f / 255.0f);
 	static constexpr lcVector4 mColorCameraSelected = lcVector4(230.0f / 255.0f, 230.0f / 255.0f, 230.0f / 255.0f, 255.0f / 255.0f);
 
 	static constexpr float mOverlayRotateRadius = 2.0f;

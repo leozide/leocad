@@ -332,44 +332,26 @@ void lcViewManipulator::DrawSelectMove(lcTrackButton TrackButton, lcTrackTool Tr
 	{
 		if (AllowedTransforms & LC_OBJECT_TRANSFORM_MOVE_X)
 		{
-			if ((TrackTool == lcTrackTool::MoveX) || (TrackTool == lcTrackTool::MoveXY) || (TrackTool == lcTrackTool::MoveXZ))
-			{
-				Context->SetColor(mColorXAxisSelected);
-				Context->DrawIndexedPrimitives(GL_TRIANGLES, 36, GL_UNSIGNED_SHORT, 0);
-			}
-			else
-			{
-				Context->SetColor(mColorXAxis);
-				Context->DrawIndexedPrimitives(GL_TRIANGLES, 36, GL_UNSIGNED_SHORT, 0);
-			}
+			const bool Highlight = TrackTool == lcTrackTool::MoveX || TrackTool == lcTrackTool::MoveXY || TrackTool == lcTrackTool::MoveXZ;
+
+			Context->SetColor(GetAxisColor(0, Highlight));
+			Context->DrawIndexedPrimitives(GL_TRIANGLES, 36, GL_UNSIGNED_SHORT, 0);
 		}
 
 		if (AllowedTransforms & LC_OBJECT_TRANSFORM_MOVE_Y)
 		{
-			if (((TrackTool == lcTrackTool::MoveY) || (TrackTool == lcTrackTool::MoveXY) || (TrackTool == lcTrackTool::MoveYZ)) && (AllowedTransforms & LC_OBJECT_TRANSFORM_MOVE_Y))
-			{
-				Context->SetColor(mColorYAxisSelected);
-				Context->DrawIndexedPrimitives(GL_TRIANGLES, 36, GL_UNSIGNED_SHORT, 36 * 2);
-			}
-			else
-			{
-				Context->SetColor(mColorYAxis);
-				Context->DrawIndexedPrimitives(GL_TRIANGLES, 36, GL_UNSIGNED_SHORT, 36 * 2);
-			}
+			const bool Highlight = TrackTool == lcTrackTool::MoveY || TrackTool == lcTrackTool::MoveXY || TrackTool == lcTrackTool::MoveYZ;
+
+			Context->SetColor(GetAxisColor(1, Highlight));
+			Context->DrawIndexedPrimitives(GL_TRIANGLES, 36, GL_UNSIGNED_SHORT, 36 * 2);
 		}
 
 		if (AllowedTransforms & LC_OBJECT_TRANSFORM_MOVE_Z)
 		{
-			if (((TrackTool == lcTrackTool::MoveZ) || (TrackTool == lcTrackTool::MoveXZ) || (TrackTool == lcTrackTool::MoveYZ)) && (AllowedTransforms & LC_OBJECT_TRANSFORM_MOVE_Z))
-			{
-				Context->SetColor(mColorZAxisSelected);
-				Context->DrawIndexedPrimitives(GL_TRIANGLES, 36, GL_UNSIGNED_SHORT, 72 * 2);
-			}
-			else
-			{
-				Context->SetColor(mColorZAxis);
-				Context->DrawIndexedPrimitives(GL_TRIANGLES, 36, GL_UNSIGNED_SHORT, 72 * 2);
-			}
+			const bool Highlight = TrackTool == lcTrackTool::MoveZ || TrackTool == lcTrackTool::MoveXZ || TrackTool == lcTrackTool::MoveYZ;
+
+			Context->SetColor(GetAxisColor(2, Highlight));
+			Context->DrawIndexedPrimitives(GL_TRIANGLES, 36, GL_UNSIGNED_SHORT, 72 * 2);
 		}
 	}
 
@@ -377,31 +359,19 @@ void lcViewManipulator::DrawSelectMove(lcTrackButton TrackButton, lcTrackTool Tr
 	{
 		if (AllowedTransforms & LC_OBJECT_TRANSFORM_ROTATE_X)
 		{
-			if (TrackTool == lcTrackTool::RotateX)
-				Context->SetColor(mColorXAxisSelected);
-			else
-				Context->SetColor(mColorXAxis);
-
+			Context->SetColor(GetAxisColor(0, TrackTool == lcTrackTool::RotateX));
 			Context->DrawIndexedPrimitives(GL_TRIANGLES, 120, GL_UNSIGNED_SHORT, 108 * 2);
 		}
 
 		if (AllowedTransforms & LC_OBJECT_TRANSFORM_ROTATE_Y)
 		{
-			if (TrackTool == lcTrackTool::RotateY)
-				Context->SetColor(mColorYAxisSelected);
-			else
-				Context->SetColor(mColorYAxis);
-
+			Context->SetColor(GetAxisColor(1, TrackTool == lcTrackTool::RotateY));
 			Context->DrawIndexedPrimitives(GL_TRIANGLES, 120, GL_UNSIGNED_SHORT, (108 + 120) * 2);
 		}
 
 		if (AllowedTransforms & LC_OBJECT_TRANSFORM_ROTATE_Z)
 		{
-			if (TrackTool == lcTrackTool::RotateZ)
-				Context->SetColor(mColorZAxisSelected);
-			else
-				Context->SetColor(mColorZAxis);
-
+			Context->SetColor(GetAxisColor(2, TrackTool == lcTrackTool::RotateZ));
 			Context->DrawIndexedPrimitives(GL_TRIANGLES, 120, GL_UNSIGNED_SHORT, (108 + 240) * 2);
 		}
 	}
@@ -585,7 +555,7 @@ void lcViewManipulator::DrawTrainTrack(lcPiece* Piece, lcContext* Context, lcTra
 	}
 
 	const lcVector4 ConnectionColor = lcVector4FromColor(Preferences.mControlPointColor);
-	const lcVector4 ConnectionFocusedColor = lcVector4FromColor(Preferences.mControlPointFocusedColor);
+	const lcVector4 ConnectionFocusedColor = lcVector4FromColor(Preferences.mObjectFocusedColor);
 
 	const lcTrainTrackInfo* TrainTrackInfo = Piece->mPieceData->GetTrainTrackInfo();
 	const std::vector<lcTrainTrackConnection>& Connections = TrainTrackInfo->GetConnections();
@@ -651,18 +621,32 @@ lcTrackTool lcViewManipulator::GetRotationAxis(const lcVector3& LocalIntersectio
 	return dz < Epsilon ? lcTrackTool::RotateZ : lcTrackTool::None;
 }
 
+lcVector4 lcViewManipulator::GetAxisColor(int Axis, bool Highlight)
+{
+	const lcVector4 Color = lcVector4FromColor(lcGetPreferences().mAxisColors[Axis]);
+
+	if (!Highlight)
+		return Color;
+
+	// Darken very bright axes so the highlight stays visible even on white axes.
+	const float Brightness = 0.299f * Color[0] + 0.587f * Color[1] + 0.114f * Color[2];
+	const float Target = Brightness > 0.75f ? 0.0f : 1.0f;
+
+	return Color * 0.6f + lcVector4(Target, Target, Target, Color[3]) * 0.4f;
+}
+
 std::optional<lcViewManipulator::lcRotationDiscInfo> lcViewManipulator::GetRotationDiscInfo(lcTrackTool TrackTool)
 {
 	switch (TrackTool)
 	{
 	case lcTrackTool::RotateX:
-		return lcRotationDiscInfo{ 0, mOverlayRotateRadius, lcVector4(0.0f, 0.0f, 0.0f, 1.0f), mColorXAxis, mColorXAxisSelected, false };
+		return lcRotationDiscInfo{ 0, mOverlayRotateRadius, lcVector4(0.0f, 0.0f, 0.0f, 1.0f), GetAxisColor(0, false), GetAxisColor(0, true), false };
 
 	case lcTrackTool::RotateY:
-		return lcRotationDiscInfo{ 1, mOverlayRotateRadius, lcVector4(90.0f, 0.0f, 0.0f, 1.0f), mColorYAxis, mColorYAxisSelected, false };
+		return lcRotationDiscInfo{ 1, mOverlayRotateRadius, lcVector4(90.0f, 0.0f, 0.0f, 1.0f), GetAxisColor(1, false), GetAxisColor(1, true), false };
 
 	case lcTrackTool::RotateZ:
-		return lcRotationDiscInfo{ 2, mOverlayRotateRadius, lcVector4(90.0f, 0.0f, -1.0f, 0.0f), mColorZAxis, mColorZAxisSelected, false };
+		return lcRotationDiscInfo{ 2, mOverlayRotateRadius, lcVector4(90.0f, 0.0f, -1.0f, 0.0f), GetAxisColor(2, false), GetAxisColor(2, true), false };
 
 	case lcTrackTool::RotateCamera:
 		return lcRotationDiscInfo{ 0, mOverlayRotateCameraRadius, lcVector4(0.0f, 0.0f, 0.0f, 1.0f), mColorCamera, mColorCameraSelected, true };
@@ -677,13 +661,13 @@ std::optional<lcViewManipulator::lcMoveAxisInfo> lcViewManipulator::GetMoveAxisI
 	switch (TrackTool)
 	{
 	case lcTrackTool::MoveX:
-		return lcMoveAxisInfo{ mColorXAxisSelected };
+		return lcMoveAxisInfo{ GetAxisColor(0, true) };
 
 	case lcTrackTool::MoveY:
-		return lcMoveAxisInfo{ mColorYAxisSelected };
+		return lcMoveAxisInfo{ GetAxisColor(1, true) };
 
 	case lcTrackTool::MoveZ:
-		return lcMoveAxisInfo{ mColorZAxisSelected };
+		return lcMoveAxisInfo{ GetAxisColor(2, true) };
 
 	default:
 		return std::nullopt;
@@ -868,18 +852,7 @@ void lcViewManipulator::DrawAxisRotationRings(lcTrackButton TrackButton, lcTrack
 		if (!Selected && (gMainWindow->GetTool() != lcTool::Rotate || HasAngle || TrackButton != lcTrackButton::None))
 			continue;
 
-		switch (PlaneIndex)
-		{
-		case 0:
-			Context->SetColor(Selected ? mColorXAxisSelected : mColorXAxis);
-			break;
-		case 1:
-			Context->SetColor(Selected ? mColorYAxisSelected : mColorYAxis);
-			break;
-		case 2:
-			Context->SetColor(Selected ? mColorZAxisSelected : mColorZAxis);
-			break;
-		}
+		Context->SetColor(GetAxisColor(PlaneIndex, Selected));
 
 		const float HalfWidth = OverlayScale * 0.035f;
 		constexpr int SegmentCount = 32;

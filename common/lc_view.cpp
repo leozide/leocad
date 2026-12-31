@@ -1423,18 +1423,18 @@ void lcView::DrawAxes(lcMatrix44 WorldViewMatrix) const
 		quint32 Color;
 	};
 
-	const quint32 Red = LC_RGBA(204, 0, 0, 255);
-	const quint32 Green = LC_RGBA(0, 204, 0, 255);
-	const quint32 Blue = LC_RGBA(0, 0, 204, 255);
+	const quint32 XColor = Preferences.mAxisColors[0];
+	const quint32 YColor = Preferences.mAxisColors[1];
+	const quint32 ZColor = Preferences.mAxisColors[2];
 
 	const lcAxisVertex Verts[30] =
 	{
-		{  0.00f,  0.00f,  0.00f, Red }, { 20.00f,  0.00f,  0.00f, Red }, { 12.00f,  3.00f,  0.00f, Red }, { 12.00f,  2.12f,  2.12f, Red }, { 12.00f,  0.00f,  3.00f, Red },
-		{ 12.00f, -2.12f,  2.12f, Red }, { 12.00f, -3.00f,  0.00f, Red }, { 12.00f, -2.12f, -2.12f, Red }, { 12.00f,  0.00f, -3.00f, Red }, { 12.00f,  2.12f, -2.12f, Red },
-		{  0.00f,  0.00f,  0.00f, Green }, {  0.00f, 20.00f,  0.00f, Green }, {  3.00f, 12.00f,  0.00f, Green }, {  2.12f, 12.00f,  2.12f, Green }, {  0.00f, 12.00f,  3.00f, Green },
-		{ -2.12f, 12.00f,  2.12f, Green }, { -3.00f, 12.00f,  0.00f, Green }, { -2.12f, 12.00f, -2.12f, Green }, {  0.00f, 12.00f, -3.00f, Green }, {  2.12f, 12.00f, -2.12f, Green },
-		{  0.00f,  0.00f,  0.00f, Blue }, {  0.00f,  0.00f, 20.00f, Blue }, {  0.00f,  3.00f, 12.00f, Blue }, {  2.12f,  2.12f, 12.00f, Blue }, {  3.00f,  0.00f, 12.00f, Blue },
-		{  2.12f, -2.12f, 12.00f, Blue }, {  0.00f, -3.00f, 12.00f, Blue }, { -2.12f, -2.12f, 12.00f, Blue }, { -3.00f,  0.00f, 12.00f, Blue }, { -2.12f,  2.12f, 12.00f, Blue }
+		{  0.00f,  0.00f,  0.00f, XColor }, { 20.00f,  0.00f,  0.00f, XColor }, { 12.00f,  3.00f,  0.00f, XColor }, { 12.00f,  2.12f,  2.12f, XColor }, { 12.00f,  0.00f,  3.00f, XColor },
+		{ 12.00f, -2.12f,  2.12f, XColor }, { 12.00f, -3.00f,  0.00f, XColor }, { 12.00f, -2.12f, -2.12f, XColor }, { 12.00f,  0.00f, -3.00f, XColor }, { 12.00f,  2.12f, -2.12f, XColor },
+		{  0.00f,  0.00f,  0.00f, YColor }, {  0.00f, 20.00f,  0.00f, YColor }, {  3.00f, 12.00f,  0.00f, YColor }, {  2.12f, 12.00f,  2.12f, YColor }, {  0.00f, 12.00f,  3.00f, YColor },
+		{ -2.12f, 12.00f,  2.12f, YColor }, { -3.00f, 12.00f,  0.00f, YColor }, { -2.12f, 12.00f, -2.12f, YColor }, {  0.00f, 12.00f, -3.00f, YColor }, {  2.12f, 12.00f, -2.12f, YColor },
+		{  0.00f,  0.00f,  0.00f, ZColor }, {  0.00f,  0.00f, 20.00f, ZColor }, {  0.00f,  3.00f, 12.00f, ZColor }, {  2.12f,  2.12f, 12.00f, ZColor }, {  3.00f,  0.00f, 12.00f, ZColor },
+		{  2.12f, -2.12f, 12.00f, ZColor }, {  0.00f, -3.00f, 12.00f, ZColor }, { -2.12f, -2.12f, 12.00f, ZColor }, { -3.00f,  0.00f, 12.00f, ZColor }, { -2.12f,  2.12f, 12.00f, ZColor }
 	};
 
 	const GLushort Indices[78] =
@@ -1609,7 +1609,7 @@ void lcView::DrawRotateViewOverlay()
 	mContext->SetLineWidth(1.0f);
 
 	mContext->EnableDepthTest(false);
-	mContext->SetColor(lcVector4FromColor(lcGetPreferences().mOverlayColor));
+	mContext->SetColor(lcVector4FromColor(lcGetPreferences().mTextColor));
 
 	float Verts[32 * 16 * 2];
 	float* CurVert = Verts;
@@ -1864,13 +1864,13 @@ void lcView::DrawGrid()
 			quint32 Color;
 		};
 
-		const quint32 Red = LC_RGBA(204, 0, 0, 255);
-		const quint32 Green = LC_RGBA(0, 204, 0, 255);
+		const quint32 XColor = Preferences.mAxisColors[0];
+		const quint32 YColor = Preferences.mAxisColors[1];
 		const float Scale = 20.0f * Spacing;
 
 		const lcGridVertex Verts[4] =
 		{
-			{ 0.0f, MinY * Scale, Green }, { 0.0f, MaxY * Scale, Green }, { MinX * Scale, 0.0f, Red }, { MaxX * Scale, 0.0f, Red }
+			{ 0.0f, MinY * Scale, YColor }, { 0.0f, MaxY * Scale, YColor }, { MinX * Scale, 0.0f, XColor }, { MaxX * Scale, 0.0f, XColor }
 		};
 
 		mContext->SetMaterial(lcMaterialType::UnlitVertexColor);

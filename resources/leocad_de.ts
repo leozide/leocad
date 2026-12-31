@@ -13101,10 +13101,9 @@ Bitte lesen sie unter https://www.leocad.org nach wie man eine Bibliothek herunt
         <translation type="unfinished">Kontrollpunktfarbe</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.ui" line="1953"/>
         <source>Focused Control Point Color</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Fokussierte Kontrollpunktfarbe</translation>
+        <translation type="vanished">Fokussierte Kontrollpunktfarbe</translation>
     </message>
     <message>
         <location filename="../qt/lc_qpreferencesdialog.ui" line="1966"/>
@@ -14152,11 +14151,9 @@ Bitte lesen sie unter https://www.leocad.org nach wie man eine Bibliothek herunt
         <translation type="unfinished">Wählen Sie die Anzeigefarbe für die Füllung des Auswahlrechtecks.</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.ui" line="1312"/>
-        <location filename="../qt/lc_qpreferencesdialog.ui" line="1393"/>
         <source>Choose the display color for view text.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Wählen Sie die Anzeigefarbe für den Ansichtstext.</translation>
+        <translation type="vanished">Wählen Sie die Anzeigefarbe für den Ansichtstext.</translation>
     </message>
     <message>
         <location filename="../qt/lc_qpreferencesdialog.ui" line="1325"/>
@@ -14178,11 +14175,9 @@ Bitte lesen sie unter https://www.leocad.org nach wie man eine Bibliothek herunt
         <translation type="unfinished">Inaktiver Ansichtsrand</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.ui" line="1364"/>
-        <location filename="../qt/lc_qpreferencesdialog.ui" line="1406"/>
         <source>Choose the display color for view overlays.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Wählen Sie die Anzeigefarbe für Ansichtsüberlagerungen.</translation>
+        <translation type="vanished">Wählen Sie die Anzeigefarbe für Ansichtsüberlagerungen.</translation>
     </message>
     <message>
         <location filename="../qt/lc_qpreferencesdialog.ui" line="1390"/>
@@ -14191,10 +14186,9 @@ Bitte lesen sie unter https://www.leocad.org nach wie man eine Bibliothek herunt
         <translation type="unfinished">Textfarbe</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.ui" line="1403"/>
         <source>Overlay Color</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Overlay-Farbe</translation>
+        <translation type="vanished">Overlay-Farbe</translation>
     </message>
     <message>
         <location filename="../qt/lc_qpreferencesdialog.ui" line="1416"/>
@@ -14316,10 +14310,9 @@ Bitte lesen sie unter https://www.leocad.org nach wie man eine Bibliothek herunt
         <translation type="unfinished">Inaktiver Ansichtsrand:</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.ui" line="1370"/>
         <source>Overlay Color:</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Overlay-Farbe:</translation>
+        <translation type="vanished">Overlay-Farbe:</translation>
     </message>
     <message>
         <location filename="../qt/lc_qpreferencesdialog.ui" line="1448"/>
@@ -14503,17 +14496,14 @@ Nicht unterstützte Grafikkarten verwenden Gesichtstönung und farbige Kanten.</
         <translation type="unfinished">Wählen Sie die Anzeigefarbe für die Umrisse von Kameraobjekten.</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.ui" line="1927"/>
-        <location filename="../qt/lc_qpreferencesdialog.ui" line="1956"/>
         <source>Choose the display color for the focused control point.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Wählen Sie die Anzeigefarbe für den fokussierten Kontrollpunkt.</translation>
+        <translation type="vanished">Wählen Sie die Anzeigefarbe für den fokussierten Kontrollpunkt.</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.ui" line="1933"/>
         <source>Control Point Focused:</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Kontrollpunkt fokussiert:</translation>
+        <translation type="vanished">Kontrollpunkt fokussiert:</translation>
     </message>
     <message>
         <location filename="../qt/lc_qpreferencesdialog.ui" line="1943"/>
@@ -14917,10 +14907,9 @@ Nicht unterstützte Grafikkarten verwenden Gesichtstönung und farbige Kanten.</
         <translation type="unfinished">Wählen Sie die Füllfarbe des Auswahlrahmens aus</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="586"/>
         <source>Select Overlay Color</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Wählen Sie Overlay-Farbe</translation>
+        <translation type="vanished">Wählen Sie Overlay-Farbe</translation>
     </message>
     <message>
         <location filename="../qt/lc_qpreferencesdialog.cpp" line="591"/>
@@ -15002,10 +14991,9 @@ Nicht unterstützte Grafikkarten verwenden Gesichtstönung und farbige Kanten.</
         <translation type="unfinished">Wählen Sie Kontrollpunktfarbe</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.cpp" line="665"/>
         <source>Select Control Point Focused Color</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
-        <translation type="unfinished">Wählen Sie „Kontrollpunkt-fokussierte Farbe“.</translation>
+        <translation type="vanished">Wählen Sie „Kontrollpunkt-fokussierte Farbe“.</translation>
     </message>
     <message>
         <location filename="../qt/lc_qpreferencesdialog.cpp" line="795"/>
@@ -15244,6 +15232,75 @@ Nicht unterstützte Grafikkarten verwenden Gesichtstönung und farbige Kanten.</
     <message>
         <location filename="../qt/lc_qpreferencesdialog.cpp" line="287"/>
         <source>Outline rendering is unavailable, so Tint and Edges is used while your saved highlight style is kept.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1461"/>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1474"/>
+        <source>Choose the color of the X axis in the view and transform handles.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1484"/>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1497"/>
+        <source>Choose the color of the Y axis in the view and transform handles.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1507"/>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1520"/>
+        <source>Choose the color of the Z axis in the view and transform handles.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1467"/>
+        <source>X Axis:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1477"/>
+        <source>X Axis Color</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1490"/>
+        <source>Y Axis:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1500"/>
+        <source>Y Axis Color</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1513"/>
+        <source>Z Axis:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1523"/>
+        <source>Z Axis Color</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="662"/>
+        <source>Select X Axis Color</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="667"/>
+        <source>Select Y Axis Color</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.cpp" line="672"/>
+        <source>Select Z Axis Color</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1312"/>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1380"/>
+        <source>Choose the color of view text and the Rotate View overlay.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

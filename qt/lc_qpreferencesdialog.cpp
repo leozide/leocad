@@ -93,7 +93,6 @@ lcPreferencesDialog::lcPreferencesDialog(QWidget* Parent, lcPreferencesDialogOpt
 	connect(ui->TextColorButton, &QToolButton::clicked, this, &lcPreferencesDialog::ColorButtonClicked);
 	connect(ui->MarqueeBorderColorButton, &QToolButton::clicked, this, &lcPreferencesDialog::ColorButtonClicked);
 	connect(ui->MarqueeFillColorButton, &QToolButton::clicked, this, &lcPreferencesDialog::ColorButtonClicked);
-	connect(ui->OverlayColorButton, &QToolButton::clicked, this, &lcPreferencesDialog::ColorButtonClicked);
 	connect(ui->FadeStepsColor, &QToolButton::clicked, this, &lcPreferencesDialog::ColorButtonClicked);
 	connect(ui->HighlightNewPartsColor, &QToolButton::clicked, this, &lcPreferencesDialog::ColorButtonClicked);
 	connect(ui->gridStudColor, &QToolButton::clicked, this, &lcPreferencesDialog::ColorButtonClicked);
@@ -106,7 +105,9 @@ lcPreferencesDialog::lcPreferencesDialog(QWidget* Parent, lcPreferencesDialogOpt
 	connect(ui->CameraColorButton, &QToolButton::clicked, this, &lcPreferencesDialog::ColorButtonClicked);
 	connect(ui->LightColorButton, &QToolButton::clicked, this, &lcPreferencesDialog::ColorButtonClicked);
 	connect(ui->ControlPointColorButton, &QToolButton::clicked, this, &lcPreferencesDialog::ColorButtonClicked);
-	connect(ui->ControlPointFocusedColorButton, &QToolButton::clicked, this, &lcPreferencesDialog::ColorButtonClicked);
+	connect(ui->XAxisColorButton, &QToolButton::clicked, this, &lcPreferencesDialog::ColorButtonClicked);
+	connect(ui->YAxisColorButton, &QToolButton::clicked, this, &lcPreferencesDialog::ColorButtonClicked);
+	connect(ui->ZAxisColorButton, &QToolButton::clicked, this, &lcPreferencesDialog::ColorButtonClicked);
 	connect(ui->categoriesTree, &QTreeWidget::itemSelectionChanged, this, &lcPreferencesDialog::UpdateParts);
 	connect(ui->categoriesTree->model(), &QAbstractItemModel::rowsInserted, this, &lcPreferencesDialog::CategoriesDropped);
 	ui->shortcutEdit->installEventFilter(this);
@@ -308,7 +309,6 @@ lcPreferencesDialog::lcPreferencesDialog(QWidget* Parent, lcPreferencesDialogOpt
 	SetButtonPixmap(mOptions->Preferences.mTextHaloColor, ui->TextHaloColorButton);
 	SetButtonPixmap(mOptions->Preferences.mMarqueeBorderColor, ui->MarqueeBorderColorButton);
 	SetButtonPixmap(mOptions->Preferences.mMarqueeFillColor, ui->MarqueeFillColorButton);
-	SetButtonPixmap(mOptions->Preferences.mOverlayColor, ui->OverlayColorButton);
 	SetButtonPixmap(mOptions->Preferences.mActiveViewColor, ui->ActiveViewColorButton);
 	SetButtonPixmap(mOptions->Preferences.mInactiveViewColor, ui->InactiveViewColorButton);
 	SetButtonPixmap(mOptions->Preferences.mFadeStepsColor, ui->FadeStepsColor);
@@ -323,7 +323,9 @@ lcPreferencesDialog::lcPreferencesDialog(QWidget* Parent, lcPreferencesDialogOpt
 	SetButtonPixmap(mOptions->Preferences.mCameraColor, ui->CameraColorButton);
 	SetButtonPixmap(mOptions->Preferences.mLightColor, ui->LightColorButton);
 	SetButtonPixmap(mOptions->Preferences.mControlPointColor, ui->ControlPointColorButton);
-	SetButtonPixmap(mOptions->Preferences.mControlPointFocusedColor, ui->ControlPointFocusedColorButton);
+	SetButtonPixmap(mOptions->Preferences.mAxisColors[0], ui->XAxisColorButton);
+	SetButtonPixmap(mOptions->Preferences.mAxisColors[1], ui->YAxisColorButton);
+	SetButtonPixmap(mOptions->Preferences.mAxisColors[2], ui->ZAxisColorButton);
 
 	StudStyleComboCurrentIndexChanged(ui->studStyleCombo->currentIndex());
 	AntiAliasingToggled();
@@ -580,11 +582,6 @@ void lcPreferencesDialog::ColorButtonClicked()
 		Title = tr("Select Marquee Fill Color");
 		DialogOptions = QColorDialog::ShowAlphaChannel;
 	}
-	else if (Button == ui->OverlayColorButton)
-	{
-		Color = &mOptions->Preferences.mOverlayColor;
-		Title = tr("Select Overlay Color");
-	}
 	else if (Button == ui->ActiveViewColorButton)
 	{
 		Color = &mOptions->Preferences.mActiveViewColor;
@@ -659,11 +656,20 @@ void lcPreferencesDialog::ColorButtonClicked()
 		Title = tr("Select Control Point Color");
 		DialogOptions = QColorDialog::ShowAlphaChannel;
 	}
-	else if (Button == ui->ControlPointFocusedColorButton)
+	else if (Button == ui->XAxisColorButton)
 	{
-		Color = &mOptions->Preferences.mControlPointFocusedColor;
-		Title = tr("Select Control Point Focused Color");
-		DialogOptions = QColorDialog::ShowAlphaChannel;
+		Color = &mOptions->Preferences.mAxisColors[0];
+		Title = tr("Select X Axis Color");
+	}
+	else if (Button == ui->YAxisColorButton)
+	{
+		Color = &mOptions->Preferences.mAxisColors[1];
+		Title = tr("Select Y Axis Color");
+	}
+	else if (Button == ui->ZAxisColorButton)
+	{
+		Color = &mOptions->Preferences.mAxisColors[2];
+		Title = tr("Select Z Axis Color");
 	}
 	else
 		return;

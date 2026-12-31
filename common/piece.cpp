@@ -519,7 +519,7 @@ void lcPiece::DrawSynthInterface(lcContext* Context, const lcMatrix44& WorldMatr
 
 	const lcPreferences& Preferences = lcGetPreferences();
 	const lcVector4 ControlPointColor = lcVector4FromColor(Preferences.mControlPointColor);
-	const lcVector4 ControlPointFocusedColor = lcVector4FromColor(Preferences.mControlPointFocusedColor);
+	const lcVector4 FocusedColor = lcVector4FromColor(Preferences.mObjectFocusedColor);
 
 	for (quint32 ControlPointIndex = 0; ControlPointIndex < mControlPoints.size(); ControlPointIndex++)
 	{
@@ -530,7 +530,7 @@ void lcPiece::DrawSynthInterface(lcContext* Context, const lcMatrix44& WorldMatr
 		Context->SetIndexBufferPointer(Indices);
 
 		if (IsFocused(LC_PIECE_SECTION_CONTROL_POINT_FIRST + ControlPointIndex))
-			Context->SetColor(ControlPointFocusedColor);
+			Context->SetColor(FocusedColor);
 		else
 			Context->SetColor(ControlPointColor);
 

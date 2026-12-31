@@ -110,27 +110,50 @@ for:
             exit 0
           fi
 
+          # Retry read-only requests, including intermittent HTTP 403 responses.
+          fetch() {
+            local label=$1 output=$2 attempt status rc
+            shift 2
+            for attempt in 1 2 3 4; do
+              echo "Fetching $label (attempt $attempt)" >&2
+              if status=$(curl -fsSL -o "$output" -w '%{http_code}' "$@"); then
+                return 0
+              else
+                rc=$?
+              fi
+              echo "Failed to fetch $label (HTTP $status, curl $rc)" >&2
+              case "$status" in
+                000|403|408|429|5??) ;;
+                *) return "$rc" ;;
+              esac
+              if (( attempt == 4 )); then return "$rc"; fi
+              sleep "$((2 ** attempt))"
+            done
+          }
+
           # Collect only artifacts from successful jobs in this exact build.
           command -v jq >/dev/null || sudo apt-get -y install jq
           api=https://ci.appveyor.com/api
           project="$APPVEYOR_ACCOUNT_NAME/$APPVEYOR_PROJECT_SLUG"
-          curl -fsSL "$api/projects/$project/build/$APPVEYOR_BUILD_VERSION" -o build.json
+          fetch "AppVeyor build metadata" build.json "$api/projects/$project/build/$APPVEYOR_BUILD_VERSION"
           jobs=$(jq -er --arg sha "$APPVEYOR_REPO_COMMIT" --arg id "$APPVEYOR_JOB_ID" '
             .build | select(.commitId == $sha) | [.jobs[] | select(.jobId != $id)] |
             select(length == 3 and all(.status == "success")) | .[].jobId' build.json)
           mkdir candidates
           for job in $jobs; do
             url="$api/buildjobs/$job/artifacts"
-            name=$(curl -fsSL "$url" | jq -er '[.[].fileName | select(startswith("LeoCAD-"))] | select(length == 1) | .[0]')
+            fetch "AppVeyor artifact list for $job" artifacts.json "$url"
+            name=$(jq -er '[.[].fileName | select(startswith("LeoCAD-"))] | select(length == 1) | .[0]' artifacts.json)
             [[ "$name" =~ ^LeoCAD-(Windows-[a-f0-9]+\.exe|macOS-[a-f0-9]+\.dmg|Linux-[a-f0-9]+-x86_64\.AppImage)$ ]]
-            curl -fsSL "$url/$name" -o "candidates/$name"
+            fetch "$name" "candidates/$name" "$url/$name"
           done
           cd candidates
           test -s LeoCAD-Windows-*.exe
           test -s LeoCAD-macOS-*.dmg
           test -s LeoCAD-Linux-*.AppImage
 
-          remote=$(curl -fsSL -H "Authorization: token $GITHUB_TOKEN" https://api.github.com/repos/leozide/leocad/commits/master | jq -er .sha)
+          fetch "GitHub master commit" master.json -H "Authorization: token $GITHUB_TOKEN" https://api.github.com/repos/leozide/leocad/commits/master
+          remote=$(jq -er .sha master.json)
           if [[ "$remote" != "$APPVEYOR_REPO_COMMIT" ]]; then
             echo "Build no longer current. Skipping upload."
             exit 0
@@ -139,6 +162,6 @@ for:
           export TRAVIS_REPO_SLUG=$APPVEYOR_REPO_NAME
           export TRAVIS_COMMIT=$APPVEYOR_REPO_COMMIT
           export UPLOADTOOL_ISPRERELEASE=1
-          curl -fsSL https://github.com/probonopd/uploadtool/raw/master/upload.sh -o upload.sh
+          fetch "GitHub upload script" upload.sh https://raw.githubusercontent.com/probonopd/uploadtool/master/upload.sh
           bash upload.sh LeoCAD-Windows-*.exe LeoCAD-macOS-*.dmg LeoCAD-Linux-*.AppImage
           PUBLISH

@@ -1,4 +1,4 @@
-# Preparing Python build dependencies
+# Python builds and packaging
 
 Python support is opt-in with `CONFIG+=python`. No Python headers,
 libraries, or downloads are required by qmake when Python is disabled. The
@@ -6,29 +6,15 @@ preparation and staging scripts use the host Python 3.7+ standard library
 (including zlib). Older hosts such as Ubuntu 16.04 need a newer build-host
 Python for staging. This requirement is separate from the bundled interpreter.
 
-Desktop packages include the embedded interpreter and support
-[file operations and undoable
-scene edits](python-file-model.md). The built-in `leocad` module also provides
-`__version__`, `API_VERSION`, `Error`, `DocumentError`, `InvalidHandleError` and `exit()`.
-Open **View → Toolbars → Python Console**. Right-click the transcript or input
-to choose **Run Python Script...**, **Clear Console Output**, or
-**Reset Console Variables**. Scripts run with the privileges of the application.
-
-To run a trusted script at startup, use `leocad -script file.py -- arg1 arg2`.
-Arguments after `--` follow the script name in `sys.argv`. LeoCAD stays open
-when the script finishes. Call `leocad.exit()` to request a normal close.
-
-Only the application thread may create the runtime or execute code. The
-process allows one interpreter lifetime. Use the named `Execute` overload
-for fresh globals, or create a namespace and pass its ID to retain globals.
-File execution compiles in `exec` mode. Each console namespace uses its own
-`codeop.CommandCompiler` for expression display, incomplete input, and
-`__future__` imports. Both execution modes use an empty standard input stream,
-so `input()` raises `EOFError`. The runtime restores the original streams
-and `sys.argv` after each run. While a window close is pending, further Python
-close requests share the same save prompt. Cancel leaves the interpreter usable.
+Desktop packages bundle the interpreter. See the [Python guide](python-guide.md)
+for scripts and console commands, and [Python architecture](python-architecture.md)
+for runtime behavior and binding tests.
 
 ## Locked inputs
+
+Local builds and CI use the same preparation script and pinned archives.
+Verify the target architecture and runtime requirements when updating pins.
+Run the embedding smoke test against the staged runtime before shipping.
 
 `tools/python/python-sources.json` is the lockfile. It records CPython 3.13.17
 (the conventional GIL build), python-build-standalone build `20261021` for
@@ -181,6 +167,8 @@ through the real window and checks that Python remains usable after cancel.
 It uses a separate application name for its settings. On Windows, use the
 corresponding release executable path.
 
+## Runtime staging
+
 To stage a runtime in the platform release layout for local development, use
 `tools/python/stage_python.py`; its destination is an app
 directory on Windows, an AppDir on Linux, and the bundle `Contents` directory
@@ -192,6 +180,16 @@ it. It excludes pip, site-packages, ensurepip, tests, IDLE, tkinter, turtle
 and Tcl/Tk. The prepared `build/python/<target>/runtime` remains the upstream
 input layout for compiling and linking; staging creates the smaller
 application runtime layout.
+
+Native extensions must remain on disk because `zipimport` cannot load them.
+Keep module data in the ZIP where possible. If a module needs a filesystem
+path, stage its data separately and exercise it in the package smoke test.
+
+| Staging destination | Standard library | Native extensions | Python shared library |
+| --- | --- | --- | --- |
+| Windows application directory | `python313.zip` | Beside `leocad.exe` | Beside `leocad.exe` |
+| macOS bundle `Contents` | `Resources/python/python3.13.zip` | `Resources/python/python3.13/lib-dynload` | `Frameworks` |
+| Linux AppDir | `usr/lib/python3.13.zip` | `usr/lib/python3.13/lib-dynload` | `usr/lib` |
 
 ```sh
 python3 tools/python/stage_python.py --target linux-x86_64 \
@@ -211,6 +209,8 @@ Run the offline fixture suites with
 `python3 -m unittest discover -s tools/python`. They cover cache validation,
 interrupted extraction, chained symbolic links, architecture checks and
 platform staging filters and repeat runs.
+
+## Platform requirements
 
 Minimum host tools are build-host Python 3.7+ (standard library only), the same
 Qt/qmake kit and compiler used for LeoCAD, and the platform linker. Windows
@@ -259,7 +259,7 @@ this audit automatically.
 
 Run the package tests on the corresponding desktop. To check the editor
 stub against the bindings, run `generate_api.py --check` as described in
-[Regenerate the Python API](python-file-model.md#regenerate-the-python-api).
+[Regenerate the Python API](python-architecture.md#regenerate-the-python-api).
 
 - **Windows x64** — Run staging with `--nsis-inventory python-files.nsh`
   from an MSVC developer prompt before compiling the NSIS installer.
@@ -289,7 +289,9 @@ Python can write a report.
 AppVeyor builds and audits the packages without running the test suites.
 The publish job requires all three packages from the same successful build
 and checks that the commit still heads `leozide/leocad` master. Pull
-requests skip publication.
+requests skip publication. Automating the installed-package tests as a
+publication requirement remains open. Until then, run them manually as
+part of the [release checklist](release-checklist.md).
 
 Build workers have host Python. For a clean-machine check, copy the package,
 `tests/` and `docs/python/` with their relative paths intact to an offline

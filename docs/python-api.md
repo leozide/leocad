@@ -14,7 +14,7 @@ Keep a File alive while using its children. Accessing an expired handle raises I
 
 [Functions](#functions) · [PartInfo](#partinfo) · [Connection](#connection) · [ConnectionMating](#connectionmating) · [GenericConnection](#genericconnection) · [FingersConnection](#fingersconnection) · [ClipConnection](#clipconnection) · [CylinderConnection](#cylinderconnection) · [CylinderSection](#cylindersection) · [Bounds](#bounds) · [PartSummary](#partsummary) · [ColorInfo](#colorinfo) · [File](#file) · [ModelCollection](#modelcollection) · [Model](#model) · [Selection](#selection) · [LightCollection](#lightcollection) · [Light](#light) · [CameraCollection](#cameracollection) · [Camera](#camera) · [PieceCollection](#piececollection) · [Piece](#piece) · [Constants](#constants) · [Exceptions](#exceptions)
 
-See the [file guide](python-file-model.md) for examples and editor setup.
+See the [Python guide](python-guide.md) for examples and editor setup.
 
 ## Functions
 

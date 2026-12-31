@@ -163,7 +163,7 @@ def reference(api):
     yield api["doc"]
     sections = ["Functions", *classes, "Constants", "Exceptions"]
     yield " · ".join(f"[{title}](#{title.lower()})" for title in sections)
-    yield "See the [file guide](python-file-model.md) for examples and editor setup."
+    yield "See the [Python guide](python-guide.md) for examples and editor setup."
     for section in sections:
         yield f"## {section}"
         if section in classes:

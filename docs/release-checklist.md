@@ -43,6 +43,10 @@
 
 9. Configure the release build and artifacts:
    - Set skip_tags to false in `appveyor.yml`.
+   - [Check the Python API and editor stub](python-architecture.md#regenerate-the-python-api) against the release bindings before tagging.
+   - Verify the [package audit](python-dependencies.md#desktop-packages) for each Python-enabled build. AppVeyor audits packages but skips the installed-package tests.
+   - Run the [local package tests](python-dependencies.md#local-package-tests) on offline desktops without a separate Python installation. Check Windows upgrade and uninstall, both macOS architectures and Linux relocation.
+   - Confirm the examples and stub match the release, conflicting Python settings do not affect imports, missing runtime files fail as expected, and the console opens and closes normally.
    - Add a GitHub tag for the new release.
    - Rename the packages uploaded by AppVeyor.
    - Download and save Windows symbols.

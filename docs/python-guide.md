@@ -1,10 +1,41 @@
-# Working with LeoCAD files in Python
+# LeoCAD Python guide
 
 The built-in `leocad` module lets a script keep several documents open.
 One file is displayed in the window. Its tabs select models within that
 file. Background files stay outside the window. File operations and Python
 code run on the application thread. You can rename models, change steps,
 and add, edit or remove pieces, cameras and lights.
+
+Desktop packages include Python. For a source build, follow the
+[build guide](python-dependencies.md). Find the installed examples and
+editor stub in the [package layout](python-dependencies.md#desktop-packages).
+
+## Console and scripts
+
+Show **View → Toolbars → Python Console** to enter commands. The console retains
+variables and `__future__` imports, and imports `leocad` on first use. Enter
+submits input. Incomplete statements show a continuation prompt, and a blank
+line completes a compound statement. Shift+Enter inserts a line. Up at the first
+line and Down at the last line recall commands. Going past the latest command
+restores the draft. Closing the dock hides it.
+
+Right-click the transcript or input and choose **Clear Console Output** to clear
+the transcript or **Reset Console Variables** to start a fresh namespace.
+The console retains up to 100 commands and 262,144 UTF-16 code units in history.
+The transcript retains up to 2,000 lines and 65,536 UTF-16 code units.
+
+Choose **Run Python Script...** from the same menu to run a UTF-8 local script.
+Scripts receive fresh globals and their path as `__file__`. Output and tracebacks
+appear in the console. Standard input is empty, so `input()` raises `EOFError`
+in both the console and scripts. Ordinary Python exits end the current command
+or script. `leocad.exit()` requests the normal window close and may show the
+save prompt. After a project switch, use
+`leocad.get_current_file()` to obtain the displayed file. Previously retained
+files remain available.
+
+Run only trusted scripts. Python runs inside LeoCAD with your filesystem and
+process privileges. Long commands block the interface. Projects never run
+scripts automatically.
 
 ## Example scripts
 
@@ -256,7 +287,8 @@ the highest accepted step is the greater of 100,000 and the last model step.
 They include hidden objects and pieces from other steps.
 Cameras belong to the model. Temporary view cameras are excluded. A
 submodel reference is one piece in the parent. Inspect the child model
-separately to list its contents.
+through `piece.submodel` to list its contents. This property returns
+`None` for library parts and unresolved references.
 
 ```python
 from leocad import get_current_file
@@ -377,6 +409,7 @@ if document is not None and document.main_model is not None:
         right = parent.pieces.add(pier, position=(40, 0, 0))
 ```
 
+Both `left.submodel` and `right.submodel` refer to `pier`.
 Editing the brick in `pier` changes both instances. Moving `left` changes
 only that placement. Undo in the main model removes both placements in one
 step. The brick belongs to the submodel's own undo history.
@@ -646,179 +679,3 @@ invalidates its old handle. Undo may recreate an object with its original
 internal ID. Read the collection again for a new handle. Objects that
 survive the edit keep their identity. A property read checks these identities
 directly without searching the collection.
-
-## Integration tests
-
-[Prepare Python](python-dependencies.md) for the Qt kit first. From the
-repository root on macOS or Linux, run the following commands with the
-intended `qmake` on PATH and a local parts library at `library.bin`.
-
-```sh
-mkdir -p build/python-bindings
-(cd build/python-bindings && qmake ../../leocad.pro CONFIG+=python CONFIG+=python_bindings_test CONFIG+=release && make -j6)
-testbin=build/python-bindings/build/release/leocad_python_bindings_test
-QT_QPA_PLATFORM=offscreen "$testbin" library.bin
-"$testbin" library.bin --gui
-```
-
-On Windows use the corresponding MSVC build tool and executable with the
-prepared Python DLLs available. Both runs check background file operations,
-path conversion callbacks, context managers, aliases, reloads, examples,
-scene properties, separate and grouped Undo and Redo, rollback, save and
-reopen, independent histories and immediate child invalidation when a Python
-thread releases the last file reference. The GUI run requires OpenGL.
-It also checks cancellation, prompt counts, independent split layouts for two untitled projects, model
-selection, rename, reorder, removal, undo, redo and moving a piece between
-models. The standalone embedding target tests the runtime independently.
-
-## Regenerate the Python API
-
-Build the [binding test](#integration-tests) after changing the bindings.
-The exporter starts the embedded interpreter without a parts library or an
-open file. Only the test target includes the
-[export script](../tools/python/export_api.py). Neither generation nor
-a host type checker runs during a normal LeoCAD build.
-
-Use host Python 3.9 or later from the repository root. Substitute the
-binding test executable for your kit, including the `.exe` suffix on
-Windows.
-
-```sh
-export LEOCAD_BINDINGS_TEST=build/python-bindings/build/release/leocad_python_bindings_test
-python3 tools/python/generate_api.py --bindings "$LEOCAD_BINDINGS_TEST"
-python3 tools/python/generate_api.py --bindings "$LEOCAD_BINDINGS_TEST" --check
-python3 -m unittest discover -s tools/python -p test_generate_api.py
-```
-
-The first command after setting the environment variable generates
-`docs/python/leocad.pyi` and `docs/python-api.md`. Commit both outputs
-with the binding change. In CI, run the check against the checked-in
-files **before** generating anything. It returns a nonzero status for
-missing or stale bytes or undocumented members and leaves the files
-untouched. The tests use temporary output directories. To inspect the
-raw JSON, run `QT_QPA_PLATFORM=offscreen "$LEOCAD_BINDINGS_TEST" --export-api`.
-An optional external check is
-`mypy --strict --python-version 3.13 docs/python/leocad.pyi docs/python/*.py`.
-
-Write help text at registration, including a description for each overload.
-Keep constant descriptions at the end of the module docstring, one line
-starting with each constant's name. Use typed pybind11 tuples for slices,
-vectors and matrices. The exporter reads the registered signatures and
-property getters' metadata without invoking the getters. It refines the
-generic path parameters, context and equality protocols, light kinds and
-the return type of `exit()`. Keep such refinements with the exporter.
-The generator marks native-only handles with an uncallable constructor
-and preserves final classes. A registered property setter produces a
-typed setter in the stub and a read/write label in the reference.
-
-## Console and scripts
-
-Enable Python at build time as described in [the build guide](python-dependencies.md).
-Show **View → Toolbars → Python Console** to enter commands. The console retains
-variables and `__future__` imports, and imports `leocad` on first use. Enter
-submits input. Incomplete statements show a continuation prompt, and a blank
-line completes a compound statement. Shift+Enter inserts a line. Up at the first
-line and Down at the last line recall commands. Going past the latest command
-restores the draft. Closing the dock hides it.
-
-Right-click the transcript or input and choose **Clear Console Output** to clear
-the transcript or **Reset Console Variables** to start a fresh namespace.
-The console retains up to 100 commands and 262,144 UTF-16 code units in history.
-The transcript retains up to 2,000 lines and 65,536 UTF-16 code units.
-
-Choose **Run Python Script...** from the same menu to run a UTF-8 local script.
-Scripts receive fresh globals and their path as `__file__`. Output and tracebacks
-appear in the console. Standard input is empty, so `input()` raises `EOFError`
-in both the console and scripts. Ordinary Python exits end the current command
-or script. `leocad.exit()` requests the normal window close and may show the
-save prompt. After a project switch, use
-`leocad.get_current_file()` to obtain the displayed file. Previously retained
-files remain available.
-
-Run only trusted scripts. Python runs inside LeoCAD with your filesystem and
-process privileges. Long commands block the interface. Projects never run
-scripts automatically.
-
-### Console integration regression
-
-Build the [GUI close test](../tests/python_close_test.cpp) as described in
-[the build guide](python-dependencies.md). On a desktop with OpenGL, run:
-
-```sh
-testbin=build/python-close/build/release/leocad_python_close_test
-"$testbin" library.bin --layout-save
-"$testbin" library.bin --layout-restore
-"$testbin" library.bin
-```
-
-The first two processes verify dock layout and visibility after restart.
-The final run checks multiline input and history, transcript limits, namespace
-reset, Unicode script paths, fresh script globals, retained files, silent switches, modal nested
-execution and close prompts. The test uses its own application settings.
-
-## Native project ownership and operations (07A–07B)
-
-GUI commands and Python file methods share the following C++ operations.
-Run them on the GUI thread.
-A background project is simply a project outside the window.
-
-The application and each Python `File` share a `std::shared_ptr<Project>`.
-Copy `lcApplication::GetProject()` to retain the active project across calls.
-`lcGetActiveProject()` returns a borrowed pointer for immediate use. Preview
-loaders, merge sources and library-owned external projects keep their own
-lifetimes.
-
-| Native operation | Behavior |
-| --- | --- |
-| `lcApplication::CreateProject()` | Create an untitled project with one model. |
-| `LoadProject(path)` | Return a loaded background project or an error. |
-| `LoadAndSetProject(path)` | Load and display a new project after the caller confirms any unsaved changes. |
-| `ReplaceProject(target, path)` | Load a candidate and install its contents in the same project. Preserve file aliases and expire old children on success. Reject a modified background target. |
-| `ActivateProject(target)` | Prompt if the outgoing project is modified, then switch layouts, views and file watching. Activating the current project succeeds immediately. |
-| `SaveProject(target)` | Write the stored path. An untitled displayed project opens the save dialog. An untitled background project requires an explicit path. |
-| `SaveProjectAs(target, path)` | Update the stored path only after a successful write. Save and save-as preserve handles. |
-| `target->Close()` | Release background contents and mark all aliases closed. Repeated close succeeds. Closing the displayed project fails. |
-
-For `lcResult<bool>`, check the result for errors before reading its value.
-A value of `false` means cancellation. Window code displays native errors.
-Check `IsClosed()` before accessing a retained file, including after any
-Python path conversion. Closing destroys the models, so existing child
-handles expire even when file aliases remain.
-
-Paths are resolved before prompting. Modal operations retain the target
-and check its identity and file revision after the dialog. A completed save
-remains effective if a later load fails. Without a window, operations that
-need confirmation return an error. Background I/O leaves the displayed
-project, its layout, preview, watcher and recent files alone. Reactivation
-checks for disk changes. Switches produce no console messages.
-
-If the displayed file changes on disk while you have unsaved edits,
-**Keep Editing** preserves your edits in memory. **Reload** discards
-those edits only after the external file loads successfully. **Save As**
-continues editing a separate file. The original path is rejected in this
-dialog so the external changes survive all three choices.
-
-`SetProject(project)` performs the window transition without prompting.
-Use it for initialization or after confirmation. Use `ReplaceProject`
-for a live project so a failed load leaves its contents and views intact.
-
-A Python thread can drop a reference. Last release expires weak project
-handles immediately and queues native deletion on the GUI thread if
-necessary. Release native owners before application shutdown. Shutdown
-finalizes Python, releases the window and active project, and drains only
-project deletions before destroying the parts library.
-
-### Native regression tests
-
-Build `tests/model_instances.pro` without Python. Run the resulting
-`leocad_modelinstance_tests ProjectOperations ProjectPrompts ProjectWatcherSwitch ProjectSynthNotifications` with Qt's
-offscreen platform or a desktop session with file watcher access.
-`ProjectOperations` runs with and without a window and checks isolated
-assets, undo history, failed writes, aliases, Unicode paths and same-named
-decoy files after a working directory change. `ProjectPrompts` drives the
-save and reload dialogs, including nested changes of target.
-`ProjectWatcherSwitch` checks disk changes while another project's reload
-dialog is open. `ProjectSynthNotifications` checks that separate placements
-of the same flexible part only refresh the window for the active project.
-The Python binding tests also verify that native close invalidates retained
-files, models and scene handles.

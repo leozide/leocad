@@ -2,13 +2,11 @@
 
 #define LC_IMAGE_TRANSPARENT 0x2000
 
-enum class lcShadingMode;
 enum class lcThumbnailShadingMode;
 enum class lcHighlightRenderMode;
 enum class lcAxisIconLocation;
 enum class lcViewSphereLocation;
 enum class lcColorTheme;
-enum class lcStudStyle;
 enum class lcPartFilterType;
 enum class lcPOVRayRenderQuality;
 

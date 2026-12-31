@@ -4,8 +4,6 @@
 #undef DeleteFile
 #endif
 
-class lcFile;
-
 // Date/time info.
 struct tm_unz
 {

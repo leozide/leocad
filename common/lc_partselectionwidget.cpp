@@ -4,6 +4,7 @@
 #include "lc_profile.h"
 #include "lc_application.h"
 #include "lc_mainwindow.h"
+#include "lc_model.h"
 #include "lc_library.h"
 #include "lc_thumbnailmanager.h"
 #include "project.h"

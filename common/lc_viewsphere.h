@@ -2,7 +2,6 @@
 
 #include "lc_math.h"
 #include "lc_context.h"
-#include <bitset>
 
 enum class lcViewSphereLocation
 {

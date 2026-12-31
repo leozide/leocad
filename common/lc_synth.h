@@ -1,10 +1,9 @@
 #pragma once
 
 #include "lc_math.h"
-#include "piece.h"
 
+struct lcPieceControlPoint;
 class lcLibraryMeshData;
-class lcMesh;
 
 class lcSynthInfo
 {

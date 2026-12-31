@@ -1,7 +1,6 @@
 #pragma once
 
 class lcElidableToolButton;
-class lcView;
 enum class lcFindReplaceAction;
 
 class lcFindReplaceWidget : public QWidget

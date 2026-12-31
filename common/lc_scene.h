@@ -1,7 +1,6 @@
 #pragma once
 
 #include "camera.h"
-#include "lc_mesh.h"
 
 enum class lcHighlightRenderMode;
 

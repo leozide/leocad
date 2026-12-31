@@ -1,8 +1,6 @@
 #pragma once
 
 #include "lc_math.h"
-#include "lc_mesh.h"
-#include "lc_result.h"
 
 class lcVertexBuffer
 {

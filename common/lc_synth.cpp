@@ -1,5 +1,6 @@
 #include "lc_global.h"
 #include "lc_synth.h"
+#include "piece.h"
 #include "lc_library.h"
 #include "lc_application.h"
 #include "lc_file.h"

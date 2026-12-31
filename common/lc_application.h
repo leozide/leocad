@@ -1,10 +1,5 @@
 #pragma once
 
-#include "lc_math.h"
-
-class Project;
-template <typename T> class lcResult;
-class lcPiecesLibrary;
 class lcPythonRuntime;
 enum class lcViewSphereLocation;
 

@@ -5,9 +5,6 @@
 #include "lc_pythonruntime.h"
 #include "lc_result.h"
 
-class Project;
-class lcModel;
-
 int lcPythonReadColorIndex(pybind11::handle Value);
 QSize lcPythonImageSize(pybind11::handle Width, pybind11::handle Height);
 std::vector<lcVector3> lcPythonVisiblePoints(const lcModel& Model);

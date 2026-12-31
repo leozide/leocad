@@ -15,6 +15,7 @@
 #include "lc_context.h"
 #include "lc_glextensions.h"
 #include "lc_synth.h"
+#include "piece.h"
 #include "lc_traintrack.h"
 #include "project.h"
 #include "lc_profile.h"

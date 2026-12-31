@@ -3,6 +3,7 @@
 #include "lc_application.h"
 #include "lc_commandline.h"
 #include "lc_library.h"
+#include "lc_model.h"
 #include "lc_profile.h"
 #include "project.h"
 #include "lc_mainwindow.h"

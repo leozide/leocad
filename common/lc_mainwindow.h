@@ -3,9 +3,10 @@
 #include "lc_application.h"
 #include "lc_assettypes.h"
 #include "lc_shortcuts.h"
-#include "lc_result.h"
 #include "lc_commands.h"
-#include "lc_model.h"
+
+enum class lcSelectionMode;
+enum class lcTransformType;
 
 #ifdef LC_ENABLE_PYTHON
 class lcPythonDockWidget;

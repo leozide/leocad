@@ -1,5 +1,6 @@
 #include "lc_global.h"
 #include "lc_edgecolordialog.h"
+#include "lc_math.h"
 #include "lc_qutils.h"
 #include "lc_application.h"
 

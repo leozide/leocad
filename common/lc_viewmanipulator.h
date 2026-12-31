@@ -2,8 +2,6 @@
 
 #include "lc_context.h"
 
-#include <optional>
-
 class lcViewManipulator
 {
 public:

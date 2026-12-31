@@ -38,7 +38,6 @@ enum class lcFindReplaceAction
 
 enum class lcCameraProjection;
 struct lcSetInventoryItem;
-struct lcFindReplaceParams;
 struct lcModelHistoryEditState;
 struct lcGroupHistoryState;
 struct lcPieceHistoryState;
@@ -46,7 +45,6 @@ struct lcCameraHistoryState;
 struct lcLightHistoryState;
 struct lcTrainTrackSnapContext;
 template<typename StateType> class lcObjectHistory;
-class lcModelHistory;
 class lcModelHistoryEdit;
 class lcModelHistoryProperties;
 class lcRenderTarget;

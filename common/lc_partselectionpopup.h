@@ -2,7 +2,6 @@
 
 #include "lc_assettypes.h"
 
-class lcPieceData;
 class lcPartSelectionWidget;
 class lcPartSelectionListView;
 

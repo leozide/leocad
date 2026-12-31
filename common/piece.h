@@ -1,6 +1,5 @@
 #pragma once
 
-class lcPieceData;
 struct lcModelPieceRename;
 
 #include "object.h"

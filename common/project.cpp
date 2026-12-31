@@ -9,6 +9,7 @@
 #include "lc_instructions.h"
 #include "light.h"
 #include "lc_mainwindow.h"
+#include "lc_model.h"
 #include "lc_view.h"
 #include "lc_library.h"
 #include "lc_thumbnailmanager.h"

@@ -22,6 +22,7 @@ typedef qptrdiff qsizetype;
 #include <map>
 #include <vector>
 #include <array>
+#include <bitset>
 #include <atomic>
 #include <set>
 #include <unordered_set>
@@ -30,6 +31,7 @@ typedef qptrdiff qsizetype;
 #include <limits>
 #include <memory>
 #include <optional>
+#include <stdexcept>
 #include <string_view>
 #include <unordered_map>
 #include <variant>
@@ -123,6 +125,7 @@ class lcTexture;
 class lcScene;
 class lcViewManipulator;
 class lcViewSphere;
+template <typename T> class lcResult;
 enum class lcRenderMeshState : int;
 enum class lcTrackTool;
 enum class lcTrackButton;

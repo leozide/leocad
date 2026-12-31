@@ -898,6 +898,11 @@
         <translation>Вид.Переключить сетку</translation>
     </message>
     <message>
+        <location filename="../common/lc_commands.cpp" line="1418"/>
+        <source>View.ToggleVerticalGrid</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <location filename="../common/lc_commands.cpp" line="1409"/>
         <source>View.FadePreviousSteps</source>
         <translation>Вид.Включить затухание предыдущих шагов</translation>
@@ -2453,6 +2458,11 @@
         <location filename="../common/lc_commands.cpp" line="1402"/>
         <source>Base Grid</source>
         <translation>Базовая сетка</translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commands.cpp" line="1419"/>
+        <source>Vertical Grid</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../common/lc_commands.cpp" line="1410"/>
@@ -5672,6 +5682,11 @@ The legacy LeoCAD format is no longer supported. Open this file in an older vers
         <location filename="../common/lc_commands.cpp" line="1403"/>
         <source>Toggle grid</source>
         <translation>Переключить сетку</translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commands.cpp" line="1420"/>
+        <source>Toggle the vertical grid</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../common/lc_commands.cpp" line="1411"/>
@@ -12696,12 +12711,12 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation>Базовая сетка</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.ui" line="1103"/>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1047"/>
         <source>Draw studs</source>
         <translation>Отображать контуры шипов</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.ui" line="1044"/>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1074"/>
         <source>studs</source>
         <translation>шипов</translation>
     </message>
@@ -13372,7 +13387,7 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="unfinished">Выберите угол для индикатора оси модели.</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.ui" line="1064"/>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1054"/>
         <source>Show base-grid lines at the specified spacing.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Показывать линии базовой сетки с указанным интервалом.</translation>
@@ -13389,18 +13404,18 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="obsolete">Установите расстояние между линиями базовой сетки в стойках (минимум 1).</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.ui" line="1090"/>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1124"/>
         <source>Emphasize the base-grid lines through the model origin.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Выделите линии базовой сетки через начало координат модели.</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.ui" line="1093"/>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1127"/>
         <source>Draw origin lines</source>
         <translation>Отображать линии координат</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.ui" line="1100"/>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1044"/>
         <source>Show stud positions on the base grid.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Покажите позиции шпилек на базовой сетке.</translation>
@@ -13797,7 +13812,8 @@ Unsupported video cards use face tint and colored edges.</source>
         <translation type="unfinished">Цвет выделения сферы просмотра</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.ui" line="1619"/>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1038"/>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1702"/>
         <source>Grid</source>
         <translation>Сетка</translation>
     </message>
@@ -14822,6 +14838,62 @@ Unsupported video cards use face tint and colored edges.</source>
         <location filename="../qt/lc_qpreferencesdialog.ui" line="1312"/>
         <location filename="../qt/lc_qpreferencesdialog.ui" line="1380"/>
         <source>Choose the color of view text and the Rotate View overlay.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="868"/>
+        <source>&lt;p&gt;&lt;b&gt;View Preferences&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Choose navigation aids for model views and the piece preview, and configure the base and vertical grids. Locations select the corner where each navigation aid appears.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1057"/>
+        <source>Draw base grid every</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1064"/>
+        <source>Horizontal spacing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1067"/>
+        <source>Set the horizontal spacing of both grids in studs (1 to 10000).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1094"/>
+        <source>Show vertical grids along the base edges farthest from the camera.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1097"/>
+        <source>The vertical grids follow the far edges as you rotate the view. Upright lines follow the base grid spacing in studs. Horizontal lines are spaced in brick heights.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1100"/>
+        <source>Draw vertical grid every</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1107"/>
+        <source>Vertical spacing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1110"/>
+        <source>Set the height between grid lines in bricks (1 brick = 24 LDU).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1117"/>
+        <source>bricks</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1708"/>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1724"/>
+        <source>Choose the display color for grid lines.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

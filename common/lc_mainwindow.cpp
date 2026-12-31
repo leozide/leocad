@@ -1728,6 +1728,15 @@ void lcMainWindow::ToggleGrid()
 	lcView::UpdateAllViews();
 }
 
+void lcMainWindow::ToggleVerticalGrid()
+{
+	lcPreferences& Preferences = lcGetPreferences();
+	Preferences.mDrawGridVertical = !Preferences.mDrawGridVertical;
+	lcSetProfileInt(LC_PROFILE_GRID_VERTICAL, Preferences.mDrawGridVertical);
+
+	lcView::UpdateAllViews();
+}
+
 void lcMainWindow::ToggleFadePreviousSteps()
 {
 	lcGetPreferences().mFadeSteps = !lcGetPreferences().mFadeSteps;
@@ -3320,6 +3329,10 @@ void lcMainWindow::HandleCommand(lcCommandId CommandId)
 
 	case LC_VIEW_TOGGLE_GRID:
 		ToggleGrid();
+		break;
+
+	case LC_VIEW_TOGGLE_VERTICAL_GRID:
+		ToggleVerticalGrid();
 		break;
 
 	case LC_VIEW_FADE_PREVIOUS_STEPS:

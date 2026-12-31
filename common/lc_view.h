@@ -419,7 +419,8 @@ protected:
 	lcCamera* mCamera = nullptr;
 
 	lcVertexBuffer mGridBuffer;
-	int mGridSettings[7];
+	std::array<int, 12> mGridSettings{};
+	int mGridLineVertexCount = 0;
 
 	QPointer<lcFindReplaceWidget> mFindWidget;
 	lcFindReplaceParams mFindReplaceParams;

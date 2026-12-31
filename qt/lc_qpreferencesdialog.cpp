@@ -63,6 +63,7 @@ lcPreferencesDialog::lcPreferencesDialog(QWidget* Parent, lcPreferencesDialogOpt
 	connect(ui->HighlightNewParts, &QCheckBox::toggled, this, &lcPreferencesDialog::HighlightNewPartsToggled);
 	connect(ui->gridStuds, &QCheckBox::toggled, this, &lcPreferencesDialog::GridStudsToggled);
 	connect(ui->gridLines, &QCheckBox::toggled, this, &lcPreferencesDialog::GridLinesToggled);
+	connect(ui->gridVertical, &QCheckBox::toggled, this, &lcPreferencesDialog::GridLinesToggled);
 	connect(ui->ViewSphereSizeCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &lcPreferencesDialog::ViewSphereSizeComboCurrentIndexChanged);
 	connect(ui->PreviewViewSphereSizeCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &lcPreferencesDialog::PreviewViewSphereSizeComboCurrentIndexChanged);
 	connect(ui->newCategory, &QPushButton::clicked, this, &lcPreferencesDialog::NewCategoryClicked);
@@ -181,8 +182,11 @@ lcPreferencesDialog::lcPreferencesDialog(QWidget* Parent, lcPreferencesDialogOpt
 	ui->HighlightNewParts->setChecked(mOptions->Preferences.mHighlightNewParts);
 	ui->gridStuds->setChecked(mOptions->Preferences.mDrawGridStuds);
 	ui->gridLines->setChecked(mOptions->Preferences.mDrawGridLines);
-	ui->gridLineSpacing->setValidator(new QIntValidator(1, LC_MAX_GRID_LINE_SPACING, ui->gridLineSpacing));
-	ui->gridLineSpacing->setText(lcFormatIntegerLocalized(mOptions->Preferences.mGridLineSpacing, ui->gridLineSpacing->validator()->locale()));
+	ui->gridVertical->setChecked(mOptions->Preferences.mDrawGridVertical);
+	ui->gridVerticalSpacing->setRange(1, LC_MAX_GRID_LINE_SPACING);
+	ui->gridVerticalSpacing->setValue(mOptions->Preferences.mGridVerticalSpacing);
+	ui->gridLineSpacing->setRange(1, LC_MAX_GRID_LINE_SPACING);
+	ui->gridLineSpacing->setValue(mOptions->Preferences.mGridLineSpacing);
 	ui->GridOriginCheckBox->setChecked(mOptions->Preferences.mDrawGridOrigin);
 	ui->AxisIconCheckBox->setChecked(mOptions->Preferences.mDrawAxes);
 
@@ -364,14 +368,6 @@ lcPreferencesDialog::~lcPreferencesDialog()
 
 void lcPreferencesDialog::accept()
 {
-	bool Ok;
-	int GridLineSpacing = ui->gridLineSpacing->validator()->locale().toInt(ui->gridLineSpacing->text(), &Ok);
-	if (!Ok || !ui->gridLineSpacing->hasAcceptableInput())
-	{
-		QMessageBox::information(this, windowTitle(), tr("Grid spacing must be between 1 and %1 studs.").arg(QString::number(LC_MAX_GRID_LINE_SPACING)));
-		return;
-	}
-
 	mOptions->LibraryPath = ui->partsLibrary->text();
 	mOptions->MinifigSettingsPath = ui->MinifigSettingsEdit->text();
 	mOptions->ColorConfigPath = ui->ColorConfigEdit->text();
@@ -411,7 +407,9 @@ void lcPreferencesDialog::accept()
 
 	mOptions->Preferences.mDrawGridStuds = ui->gridStuds->isChecked();
 	mOptions->Preferences.mDrawGridLines = ui->gridLines->isChecked();
-	mOptions->Preferences.mGridLineSpacing = GridLineSpacing;
+	mOptions->Preferences.mDrawGridVertical = ui->gridVertical->isChecked();
+	mOptions->Preferences.mGridLineSpacing = ui->gridLineSpacing->value();
+	mOptions->Preferences.mGridVerticalSpacing = ui->gridVerticalSpacing->value();
 	mOptions->Preferences.mDrawGridOrigin = ui->GridOriginCheckBox->isChecked();
 
 	mOptions->Preferences.mBackgroundGradient = ui->BackgroundGradientRadio->isChecked();
@@ -738,8 +736,11 @@ void lcPreferencesDialog::GridStudsToggled()
 
 void lcPreferencesDialog::GridLinesToggled()
 {
-	ui->gridLineColor->setEnabled(ui->gridLines->isChecked());
-	ui->gridLineSpacing->setEnabled(ui->gridLines->isChecked());
+	const bool Enabled = ui->gridLines->isChecked() || ui->gridVertical->isChecked();
+
+	ui->gridLineColor->setEnabled(Enabled);
+	ui->gridLineSpacing->setEnabled(Enabled);
+	ui->gridVerticalSpacing->setEnabled(ui->gridVertical->isChecked());
 }
 
 void lcPreferencesDialog::PreviewViewSphereSizeComboCurrentIndexChanged(int Index)

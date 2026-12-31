@@ -32,7 +32,6 @@ lcView::lcView(lcViewType ViewType, lcModel* Model)
 
 	mViewManipulator = std::unique_ptr<lcViewManipulator>(new lcViewManipulator(this));
 	mViewSphere = std::unique_ptr<lcViewSphere>(new lcViewSphere(this));
-	memset(mGridSettings, 0, sizeof(mGridSettings));
 
 	mDragState = lcDragState::None;
 	mTrackToolFromOverlay = false;
@@ -1664,10 +1663,11 @@ void lcView::DrawGrid()
 {
 	const lcPreferences& Preferences = lcGetPreferences();
 
-	if (!Preferences.mDrawGridStuds && !Preferences.mDrawGridLines && !Preferences.mDrawGridOrigin)
-		return;
+	const bool DrawGridStuds = Preferences.mGridEnabled && Preferences.mDrawGridStuds;
+	const bool DrawGridLines = Preferences.mGridEnabled && Preferences.mDrawGridLines;
+	const bool DrawGridOrigin = Preferences.mGridEnabled && Preferences.mDrawGridOrigin;
 
-	if (!Preferences.mGridEnabled)
+	if (!DrawGridStuds && !DrawGridLines && !DrawGridOrigin && !Preferences.mDrawGridVertical)
 		return;
 
 	const int Spacing = lcMax(Preferences.mGridLineSpacing, 1);
@@ -1702,21 +1702,26 @@ void lcView::DrawGrid()
 		}
 	}
 
+	// Bound grid coordinates before converting to integers and generating lines.
+	constexpr float MaxGridExtent = 10000.0f;
+	const float GridSpacing = 20.0f * Spacing;
+	const int BrickSpacing = lcMax(Preferences.mGridVerticalSpacing, 1);
+	const float VerticalSpacing = 24.0f * BrickSpacing;
+	const auto GridMin = [=](float Value, float StepSize)
+	{
+		return static_cast<int>(floorf(lcClamp(Value / StepSize, -MaxGridExtent + 1.0f, MaxGridExtent - 1.0f))) - 1;
+	};
+	const auto GridMax = [=](float Value, float StepSize)
+	{
+		return static_cast<int>(ceilf(lcClamp(Value / StepSize, -MaxGridExtent + 1.0f, MaxGridExtent - 1.0f))) + 1;
+	};
+
 	if (GridSizeValid && std::isfinite(Min[0]) && std::isfinite(Min[1]) && std::isfinite(Max[0]) && std::isfinite(Max[1]))
 	{
-		// Bound grid coordinates before converting to integers, keeping the vertex buffer below 1 MB.
-		constexpr float MaxGridExtent = 10000.0f;
-		const float GridSpacing = 20.0f * Spacing;
-
-		MinX = static_cast<int>(floorf(lcClamp(Min[0] / GridSpacing, -MaxGridExtent + 1.0f, MaxGridExtent - 1.0f))) - 1;
-		MinY = static_cast<int>(floorf(lcClamp(Min[1] / GridSpacing, -MaxGridExtent + 1.0f, MaxGridExtent - 1.0f))) - 1;
-		MaxX = static_cast<int>(ceilf(lcClamp(Max[0] / GridSpacing, -MaxGridExtent + 1.0f, MaxGridExtent - 1.0f))) + 1;
-		MaxY = static_cast<int>(ceilf(lcClamp(Max[1] / GridSpacing, -MaxGridExtent + 1.0f, MaxGridExtent - 1.0f))) + 1;
-
-		MinX = lcMin(MinX, -2);
-		MinY = lcMin(MinY, -2);
-		MaxX = lcMax(MaxX, 2);
-		MaxY = lcMax(MaxY, 2);
+		MinX = lcMin(GridMin(Min[0], GridSpacing), -2);
+		MinY = lcMin(GridMin(Min[1], GridSpacing), -2);
+		MaxX = lcMax(GridMax(Max[0], GridSpacing), 2);
+		MaxY = lcMax(GridMax(Max[1], GridSpacing), 2);
 	}
 	else
 	{
@@ -1726,107 +1731,121 @@ void lcView::DrawGrid()
 		MaxY = 2;
 	}
 
-	if (!mGridBuffer.IsValid() || MinX != mGridSettings[0] || MinY != mGridSettings[1] || MaxX != mGridSettings[2] || MaxY != mGridSettings[3] ||
-	    Spacing != mGridSettings[4] || (Preferences.mDrawGridStuds ? 1 : 0) != mGridSettings[5] || (Preferences.mDrawGridLines ? 1 : 0) != mGridSettings[6])
+	int MinZ = 0, MaxZ = 0;
+	int FarX = 0, FarY = 0;
+
+	if (Preferences.mDrawGridVertical)
 	{
-		int VertexBufferSize = 0;
+		const lcCameraParameters& Camera = mScene->GetCameraParameters();
+		const lcMatrix44 CameraWorld = lcMatrix44AffineInverse(Camera.ViewMatrix);
 
-		if (Preferences.mDrawGridStuds)
-			VertexBufferSize += 4 * 5 * sizeof(float);
-
-		if (Preferences.mDrawGridLines)
-			VertexBufferSize += 2 * (MaxX - MinX + MaxY - MinY + 2) * 3 * sizeof(float);
-
-		float* Verts = nullptr;
-
-		if (VertexBufferSize)
+		// Orthographic rays are parallel. In perspective, compare the eye to the grid midpoint.
+		const auto FarEdge = [&](int Axis, int First, int Last)
 		{
-			Verts = static_cast<float*>(malloc(VertexBufferSize));
+			float Side = CameraWorld[2][Axis];
 
-			if (!Verts)
-    			return;
+			if (Camera.Projection == lcCameraProjection::Perspective)
+				Side = CameraWorld[3][Axis] / GridSpacing - (First + Last) * 0.5f;
 
-            float* CurVert = Verts;
+			// Zero omits edge-on planes and ties where neither edge is farther.
+			if (fabsf(Side) < 1e-5f)
+				return 0;
 
-            if (Preferences.mDrawGridStuds)
-            {
-                float Left = MinX * 20.0f * Spacing;
-                float Right = MaxX * 20.0f * Spacing;
-                float Top = MinY * 20.0f * Spacing;
-                float Bottom = MaxY * 20.0f * Spacing;
-                float Z = 0;
-                float U = (MaxX - MinX) * static_cast<float>(Spacing);
-                float V = (MaxY - MinY) * static_cast<float>(Spacing);
+			return Side > 0.0f ? First : Last;
+		};
 
-                *CurVert++ = Left;
-                *CurVert++ = Top;
-                *CurVert++ = Z;
-                *CurVert++ = 0.0f;
-                *CurVert++ = V;
+		FarX = FarEdge(0, MinX, MaxX);
+		FarY = FarEdge(1, MinY, MaxY);
 
-                *CurVert++ = Right;
-                *CurVert++ = Top;
-                *CurVert++ = Z;
-                *CurVert++ = U;
-                *CurVert++ = V;
+		MaxZ = 2;
 
-                *CurVert++ = Left;
-                *CurVert++ = Bottom;
-                *CurVert++ = Z;
-                *CurVert++ = 0.0f;
-                *CurVert++ = 0.0f;
+		if (GridSizeValid && std::isfinite(Min[2]) && std::isfinite(Max[2]))
+		{
+			if (Min[2] < 0.0f)
+				MinZ = GridMin(Min[2], VerticalSpacing);
 
-                *CurVert++ = Right;
-                *CurVert++ = Bottom;
-                *CurVert++ = Z;
-                *CurVert++ = U;
-                *CurVert++ = 0.0f;
-            }
+			MaxZ = lcMax(GridMax(Max[2], VerticalSpacing), MaxZ);
+		}
+	}
 
-            if (Preferences.mDrawGridLines)
-            {
-                float LineSpacing = Spacing * 20.0f;
+	const std::array<int, 12> GridSettings =
+	{
+		MinX, MinY, MaxX, MaxY, Spacing, DrawGridStuds, DrawGridLines,
+		MinZ, MaxZ, FarX, FarY, BrickSpacing
+	};
 
-                for (int Step = MinX; Step < MaxX + 1; Step++)
-                {
-                    *CurVert++ = Step * LineSpacing;
-                    *CurVert++ = MinY * LineSpacing;
-                    *CurVert++ = 0.0f;
-                    *CurVert++ = Step * LineSpacing;
-                    *CurVert++ = MaxY * LineSpacing;
-                    *CurVert++ = 0.0f;
-                }
+	if (GridSettings != mGridSettings || (!mGridBuffer.IsValid() && (DrawGridStuds || mGridLineVertexCount)))
+	{
+		const float Left = MinX * GridSpacing;
+		const float Right = MaxX * GridSpacing;
+		const float Top = MinY * GridSpacing;
+		const float Bottom = MaxY * GridSpacing;
+		std::vector<float> Verts;
 
-                for (int Step = MinY; Step < MaxY + 1; Step++)
-                {
-                    *CurVert++ = MinX * LineSpacing;
-                    *CurVert++ = Step * LineSpacing;
-                    *CurVert++ = 0.0f;
-                    *CurVert++ = MaxX * LineSpacing;
-                    *CurVert++ = Step * LineSpacing;
-                    *CurVert++ = 0.0f;
-                }
-            }
+		if (DrawGridStuds)
+		{
+			const float U = (MaxX - MinX) * static_cast<float>(Spacing);
+			const float V = (MaxY - MinY) * static_cast<float>(Spacing);
+
+			Verts = { Left, Top, 0.0f, 0.0f, V, Right, Top, 0.0f, U, V,
+			          Left, Bottom, 0.0f, 0.0f, 0.0f, Right, Bottom, 0.0f, U, 0.0f };
 		}
 
-		mGridSettings[0] = MinX;
-		mGridSettings[1] = MinY;
-		mGridSettings[2] = MaxX;
-		mGridSettings[3] = MaxY;
-		mGridSettings[4] = Spacing;
-		mGridSettings[5] = (Preferences.mDrawGridStuds ? 1 : 0);
-		mGridSettings[6] = (Preferences.mDrawGridLines ? 1 : 0);
+		const size_t LineStart = Verts.size();
+
+		for (int Step = MinX; Step <= MaxX; Step++)
+		{
+			const float X = Step * GridSpacing;
+
+			if (DrawGridLines)
+				Verts.insert(Verts.end(), { X, Top, 0.0f, X, Bottom, 0.0f });
+
+			if (FarY)
+				Verts.insert(Verts.end(), { X, FarY * GridSpacing, MinZ * VerticalSpacing, X, FarY * GridSpacing, MaxZ * VerticalSpacing });
+		}
+
+		for (int Step = MinY; Step <= MaxY; Step++)
+		{
+			const float Y = Step * GridSpacing;
+
+			if (DrawGridLines)
+				Verts.insert(Verts.end(), { Left, Y, 0.0f, Right, Y, 0.0f });
+
+			if (FarX && (!FarY || Step != FarY))
+				Verts.insert(Verts.end(), { FarX * GridSpacing, Y, MinZ * VerticalSpacing, FarX * GridSpacing, Y, MaxZ * VerticalSpacing });
+		}
+
+		for (int Step = MinZ; Step <= MaxZ; Step++)
+		{
+			const float Z = Step * VerticalSpacing;
+
+			if (Step == 0 && DrawGridLines)
+				continue;
+
+			if (FarX)
+				Verts.insert(Verts.end(), { FarX * GridSpacing, Top, Z, FarX * GridSpacing, Bottom, Z });
+
+			if (FarY)
+				Verts.insert(Verts.end(), { Left, FarY * GridSpacing, Z, Right, FarY * GridSpacing, Z });
+		}
+
+		mGridSettings = GridSettings;
+		mGridLineVertexCount = static_cast<int>((Verts.size() - LineStart) / 3);
 
 		mContext->DestroyVertexBuffer(mGridBuffer);
-		mGridBuffer = mContext->CreateVertexBuffer(VertexBufferSize, Verts);
-		free(Verts);
+
+		if (!Verts.empty())
+			mGridBuffer = mContext->CreateVertexBuffer(static_cast<int>(Verts.size() * sizeof(float)), Verts.data());
 	}
 
 	int BufferOffset = 0;
-	mContext->SetVertexBuffer(mGridBuffer);
+
+	if (mGridBuffer.IsValid())
+		mContext->SetVertexBuffer(mGridBuffer);
+
 	mContext->SetWorldMatrix(lcMatrix44Identity());
 
-	if (Preferences.mDrawGridStuds)
+	if (DrawGridStuds)
 	{
 		mContext->BindTexture2D(gGridTexture);
 		mContext->SetDepthWrite(false);
@@ -1844,19 +1863,17 @@ void lcView::DrawGrid()
 		BufferOffset = 4 * 5 * sizeof(float);
 	}
 
-	if (Preferences.mDrawGridLines)
+	if (mGridLineVertexCount)
 	{
 		mContext->SetLineWidth(1.0f);
 		mContext->SetMaterial(lcMaterialType::UnlitColor);
 		mContext->SetColor(lcVector4FromColor(Preferences.mGridLineColor));
 
-		int NumVerts = 2 * (MaxX - MinX + MaxY - MinY + 2);
-
 		mContext->SetVertexFormat(BufferOffset, 3, 0, 0, 0, false);
-		mContext->DrawPrimitives(GL_LINES, 0, NumVerts);
+		mContext->DrawPrimitives(GL_LINES, 0, mGridLineVertexCount);
 	}
 
-	if (Preferences.mDrawGridOrigin)
+	if (DrawGridOrigin)
 	{
 		struct lcGridVertex
 		{

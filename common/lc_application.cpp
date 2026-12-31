@@ -58,7 +58,9 @@ void lcPreferences::LoadDefaults()
 	mDrawGridStuds = lcGetProfileInt(LC_PROFILE_GRID_STUDS);
 	mGridStudColor = lcGetProfileUInt(LC_PROFILE_GRID_STUD_COLOR);
 	mDrawGridLines = lcGetProfileInt(LC_PROFILE_GRID_LINES);
+	mDrawGridVertical = lcGetProfileInt(LC_PROFILE_GRID_VERTICAL);
 	mGridLineSpacing = lcGetProfileInt(LC_PROFILE_GRID_LINE_SPACING);
+	mGridVerticalSpacing = lcGetProfileInt(LC_PROFILE_GRID_VERTICAL_SPACING);
 	mGridLineColor = lcGetProfileUInt(LC_PROFILE_GRID_LINE_COLOR);
 	mDrawGridOrigin = lcGetProfileInt(LC_PROFILE_GRID_ORIGIN);
 	mViewSphereEnabled = lcGetProfileInt(LC_PROFILE_VIEW_SPHERE_ENABLED);
@@ -126,7 +128,9 @@ void lcPreferences::SaveDefaults()
 	lcSetProfileInt(LC_PROFILE_GRID_STUDS, mDrawGridStuds);
 	lcSetProfileUInt(LC_PROFILE_GRID_STUD_COLOR, mGridStudColor);
 	lcSetProfileInt(LC_PROFILE_GRID_LINES, mDrawGridLines);
+	lcSetProfileInt(LC_PROFILE_GRID_VERTICAL, mDrawGridVertical);
 	lcSetProfileInt(LC_PROFILE_GRID_LINE_SPACING, mGridLineSpacing);
+	lcSetProfileInt(LC_PROFILE_GRID_VERTICAL_SPACING, mGridVerticalSpacing);
 	lcSetProfileUInt(LC_PROFILE_GRID_LINE_COLOR, mGridLineColor);
 	lcSetProfileInt(LC_PROFILE_GRID_ORIGIN, mDrawGridOrigin);
 	lcSetProfileInt(LC_PROFILE_VIEW_SPHERE_ENABLED, mViewSphereEnabled);

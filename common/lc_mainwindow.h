@@ -218,6 +218,7 @@ public:
 	void ToggleViewSphere();
 	void ToggleAxisIcon();
 	void ToggleGrid();
+	void ToggleVerticalGrid();
 	void ToggleFadePreviousSteps();
 
 #ifdef LC_ENABLE_PYTHON

@@ -74,7 +74,9 @@ public:
 	bool mDrawGridStuds;
 	quint32 mGridStudColor;
 	bool mDrawGridLines;
+	bool mDrawGridVertical;
 	int mGridLineSpacing;
+	int mGridVerticalSpacing;
 	quint32 mGridLineColor;
 	bool mDrawGridOrigin;
 	bool mFixedAxes;

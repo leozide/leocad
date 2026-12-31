@@ -1413,6 +1413,14 @@ const lcCommand gCommands[] =
 		"",
 		""
 	},
+	// LC_VIEW_TOGGLE_VERTICAL_GRID
+	{
+		QT_TRANSLATE_NOOP("Action", "View.ToggleVerticalGrid"),
+		QT_TRANSLATE_NOOP("Menu", "Vertical Grid"),
+		QT_TRANSLATE_NOOP("Status", "Toggle the vertical grid"),
+		"",
+		""
+	},
 	// LC_VIEW_FADE_PREVIOUS_STEPS
 	{
 		QT_TRANSLATE_NOOP("Action", "View.FadePreviousSteps"),

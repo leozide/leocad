@@ -1052,6 +1052,11 @@
         <translation type="unfinished">View.ToggleGrid</translation>
     </message>
     <message>
+        <location filename="../common/lc_commands.cpp" line="1418"/>
+        <source>View.ToggleVerticalGrid</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <location filename="../common/lc_commands.cpp" line="1409"/>
         <source>View.FadePreviousSteps</source>
         <translatorcomment>Technical identifier or nonlinguistic text; intentionally retained unchanged.</translatorcomment>
@@ -2772,6 +2777,11 @@
         <location filename="../common/lc_commands.cpp" line="1402"/>
         <source>Base Grid</source>
         <translation type="unfinished">Grelha de Base</translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commands.cpp" line="1419"/>
+        <source>Vertical Grid</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../common/lc_commands.cpp" line="1410"/>
@@ -6292,6 +6302,11 @@ The legacy LeoCAD format is no longer supported. Open this file in an older vers
         <source>Toggle grid</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Alternar grelha</translation>
+    </message>
+    <message>
+        <location filename="../common/lc_commands.cpp" line="1420"/>
+        <source>Toggle the vertical grid</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../common/lc_commands.cpp" line="1411"/>
@@ -13138,12 +13153,12 @@ Veja https://www.leocad.org para saber como descarragar e instalar uma bibliotec
         <translation>Grelha de Base</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.ui" line="1103"/>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1047"/>
         <source>Draw studs</source>
         <translation>Desenhar pregos</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.ui" line="1044"/>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1074"/>
         <source>studs</source>
         <translation>pregos</translation>
     </message>
@@ -13826,7 +13841,7 @@ Veja https://www.leocad.org para saber como descarragar e instalar uma bibliotec
         <translation type="unfinished">Escolha o canto para o indicador do eixo do modelo.</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.ui" line="1064"/>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1054"/>
         <source>Show base-grid lines at the specified spacing.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Mostrar linhas de grade base no espaçamento especificado.</translation>
@@ -13843,19 +13858,19 @@ Veja https://www.leocad.org para saber como descarragar e instalar uma bibliotec
         <translation type="obsolete">Defina o espaçamento da linha da grade base nos pinos (mínimo 1).</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.ui" line="1090"/>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1124"/>
         <source>Emphasize the base-grid lines through the model origin.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Enfatize as linhas da grade base através da origem do modelo.</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.ui" line="1093"/>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1127"/>
         <source>Draw origin lines</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Desenhe linhas de origem</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.ui" line="1100"/>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1044"/>
         <source>Show stud positions on the base grid.</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Mostre as posições dos pinos na grade base.</translation>
@@ -14282,7 +14297,8 @@ As placas de vídeo não suportadas utilizam a tonalidade da face e bordas color
         <translation type="unfinished">Ver cor de destaque da esfera</translation>
     </message>
     <message>
-        <location filename="../qt/lc_qpreferencesdialog.ui" line="1619"/>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1038"/>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1702"/>
         <source>Grid</source>
         <translatorcomment>Machine-translated draft (Google Translate); requires human review.</translatorcomment>
         <translation type="unfinished">Rede</translation>
@@ -15341,6 +15357,62 @@ As placas de vídeo não suportadas utilizam a tonalidade da face e bordas color
         <location filename="../qt/lc_qpreferencesdialog.ui" line="1312"/>
         <location filename="../qt/lc_qpreferencesdialog.ui" line="1380"/>
         <source>Choose the color of view text and the Rotate View overlay.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="868"/>
+        <source>&lt;p&gt;&lt;b&gt;View Preferences&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Choose navigation aids for model views and the piece preview, and configure the base and vertical grids. Locations select the corner where each navigation aid appears.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1057"/>
+        <source>Draw base grid every</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1064"/>
+        <source>Horizontal spacing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1067"/>
+        <source>Set the horizontal spacing of both grids in studs (1 to 10000).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1094"/>
+        <source>Show vertical grids along the base edges farthest from the camera.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1097"/>
+        <source>The vertical grids follow the far edges as you rotate the view. Upright lines follow the base grid spacing in studs. Horizontal lines are spaced in brick heights.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1100"/>
+        <source>Draw vertical grid every</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1107"/>
+        <source>Vertical spacing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1110"/>
+        <source>Set the height between grid lines in bricks (1 brick = 24 LDU).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1117"/>
+        <source>bricks</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1708"/>
+        <location filename="../qt/lc_qpreferencesdialog.ui" line="1724"/>
+        <source>Choose the display color for grid lines.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

@@ -16,7 +16,7 @@ app="$work/AppDir"
 )
 mkdir -p "$app/usr/share/leocad"
 cp library.bin shadow.bin "$app/usr/share/leocad/"
-cp qt/leocad.desktop "$app/"
+cp common/leocad.desktop "$app/"
 cp tools/icon/256x256/apps/leocad.png "$app/"
 args=(--target linux-x86_64 --destination "$app")
 python3 tools/python/stage_python.py "${args[@]}"

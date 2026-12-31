@@ -30,7 +30,7 @@
 6. Update the release version in the current `YY.MM` format:
    - `leocad.pro`
    - `common/lc_global.h`
-   - `qt/Info.plist`
+   - `common/Info.plist`
    - `snapcraft.yaml`
    - `leocad.spec`
    - `PKGBUILD`

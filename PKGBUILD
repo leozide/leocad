@@ -41,9 +41,9 @@ package() {
   mkdir -p ${pkgdir}/usr/share/mime/packages/
   mkdir -p ${pkgdir}/usr/share/applications/
   mkdir -p ${pkgdir}/usr/share/icons/hicolor/scalable/mimetypes
-  install -m 644 qt/leocad.xml  \
+  install -m 644 common/leocad.xml  \
 				${pkgdir}/usr/share/mime/packages/leocad.xml
-  install -m 644 qt/leocad.desktop \
+  install -m 644 common/leocad.desktop \
 				${pkgdir}/usr/share/applications/leocad.desktop
   install -m 644 tools/icon/scalable/mimetypes/application-vnd.leocad.svg \
 				${pkgdir}/usr/share/icons/hicolor/scalable/mimetypes/application-vnd.leocad.svg

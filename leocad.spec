@@ -245,9 +245,9 @@ install -m 644 docs/leocad.1 $RPM_BUILD_ROOT%{_mandir}/man1/leocad.1
 gzip -f $RPM_BUILD_ROOT%{_mandir}/man1/leocad.1
 mkdir -p $RPM_BUILD_ROOT%{_datadir}/mime/packages/
 mkdir -p $RPM_BUILD_ROOT%{_datadir}/applications/
-install -m 644 qt/leocad.xml  \
+install -m 644 common/leocad.xml  \
 				$RPM_BUILD_ROOT%{_datadir}/mime/packages/leocad.xml
-install -m 644 qt/leocad.desktop \
+install -m 644 common/leocad.desktop \
 				$RPM_BUILD_ROOT%{_datadir}/applications/leocad.desktop
 install -m 644 tools/icon/scalable/mimetypes/application-vnd.leocad.svg \
 				$RPM_BUILD_ROOT%{_datadir}/icons/hicolor/scalable/mimetypes/application-vnd.leocad.svg

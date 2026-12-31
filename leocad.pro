@@ -32,8 +32,8 @@ contains(CONFIG, python) {
 	python_api.files = tools/python/export_api.py
 	python_api.base = tools/python
 	RESOURCES += python_api python_mcp
-	SOURCES += qt/lc_mcp.cpp
-	HEADERS += qt/lc_mcp.h
+	SOURCES += common/lc_mcp.cpp
+	HEADERS += common/lc_mcp.h
 	SOURCES += \
 		common/python/lc_pythonapplication.cpp \
 		common/python/lc_pythoncamera.cpp \
@@ -159,7 +159,7 @@ UI_DIR = $$DESTDIR/.ui
 
 macx {
 	ICON = resources/leocad.icns
-	QMAKE_INFO_PLIST = qt/Info.plist
+	QMAKE_INFO_PLIST = common/Info.plist
 
 	document_icon.files += $$_PRO_FILE_PWD_/resources/leocad_document.icns
 	document_icon.path = Contents/Resources
@@ -209,7 +209,7 @@ macx {
 	man.path = $$MAN_DIR
 	man.files = docs/leocad.1
 	desktop.path = $$DESKTOP_DIR
-	desktop.files = qt/leocad.desktop
+	desktop.files = common/leocad.desktop
 	icons.path = $$ICON_DIR/hicolor
 	icons.files += tools/icon/128x128
 	icons.files += tools/icon/16x16
@@ -221,7 +221,7 @@ macx {
 	icons.files += tools/icon/64x64
 	icons.files += tools/icon/scalable
 	mime.path = $$MIME_DIR
-	mime.files = qt/leocad.xml
+	mime.files = common/leocad.xml
 	appdata.path = $$APPDATA_DIR
 	appdata.files = tools/setup/org.leocad.LeoCAD.appdata.xml
 
@@ -257,6 +257,7 @@ SOURCES += \
 	common/lc_doublespinbox.cpp \
 	common/lc_edgecolordialog.cpp \
 	common/lc_editgroupsdialog.cpp \
+	common/lc_eyesightsettingsdialog.cpp \
 	common/lc_file.cpp \
 	common/lc_filter.cpp \
 	common/lc_findreplacewidget.cpp \
@@ -316,7 +317,6 @@ SOURCES += \
 	common/piece.cpp \
 	common/project.cpp \
 	common/texfont.cpp \
-	qt/lc_eyesightsettingsdialog.cpp \
 	qt/lc_qpreferencesdialog.cpp \
 	qt/lc_qpropertiesdialog.cpp \
 	qt/lc_qutils.cpp \
@@ -347,6 +347,7 @@ HEADERS += \
 	common/lc_doublespinbox.h \
 	common/lc_edgecolordialog.h \
 	common/lc_editgroupsdialog.h \
+	common/lc_eyesightsettingsdialog.h \
 	common/lc_file.h \
 	common/lc_filter.h \
 	common/lc_findreplacewidget.h \
@@ -410,7 +411,6 @@ HEADERS += \
 	common/piece.h \
 	common/project.h \
 	common/texfont.h \
-	qt/lc_eyesightsettingsdialog.h \
 	qt/lc_qpreferencesdialog.h \
 	qt/lc_qpropertiesdialog.h \
 	qt/lc_qutils.h \
@@ -420,6 +420,7 @@ FORMS += \
 	common/lc_arraydialog.ui \
 	common/lc_categorydialog.ui \
 	common/lc_editgroupsdialog.ui \
+	common/lc_eyesightsettingsdialog.ui \
 	common/lc_groupdialog.ui \
 	common/lc_htmldialog.ui \
 	common/lc_imagedialog.ui \
@@ -430,7 +431,6 @@ FORMS += \
 	common/lc_selectdialog.ui \
 	common/lc_setsdatabasedialog.ui \
 	common/lc_updatedialog.ui \
-	qt/lc_eyesightsettingsdialog.ui \
 	qt/lc_qpreferencesdialog.ui \
 	qt/lc_qpropertiesdialog.ui \
 	qt/lc_renderdialog.ui

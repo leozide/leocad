@@ -1174,8 +1174,10 @@ bool lcModel::LoadInventory(const std::vector<lcSetInventoryItem>& SetInventory)
 
 	RequiredPieceData.reserve(mPieces.size());
 
+	// Missing inventory parts already have placeholder bounds for layout.
 	for (const std::unique_ptr<lcPiece>& Piece : mPieces)
-		RequiredPieceData.push_back(Piece->mPieceData);
+		if (Piece->mPieceData->IsLibraryPiece() || Piece->mPieceData->GetAssetState() != lcAssetState::Failed)
+			RequiredPieceData.push_back(Piece->mPieceData);
 
 	if (!Library->WaitForPieceData(RequiredPieceData))
 		return false;

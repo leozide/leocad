@@ -274,6 +274,7 @@ private slots:
 	void MoveSelectionToModelPreservesPlacement_data();
 	void MoveSelectionToModelPreservesPlacement();
 	void CompletedExportEvaluatesExternalModels();
+	void ImportInventoryKeepsMissingParts();
 	void SaveRejectsReferenceCollisions();
 	void ReorderSubmodels();
 	void SaveAfterSubmodelDeletionAndMerge();
@@ -4453,6 +4454,39 @@ void lcModelInstanceTests::MergeAfterFinalNoFile()
 	QTextStream Stream(&Saved, QIODevice::WriteOnly);
 	QVERIFY(Document.Save(Stream));
 	QCOMPARE(Saved, First + "\r\n" + Second);
+}
+
+void lcModelInstanceTests::ImportInventoryKeepsMissingParts()
+{
+	QTemporaryDir Directory;
+	QVERIFY(QDir(Directory.path()).mkpath("parts"));
+	QVERIFY(QDir(Directory.path()).mkpath("p"));
+
+	QFile Part(Directory.filePath("parts/3001.dat"));
+	QVERIFY(Part.open(QIODevice::WriteOnly));
+	Part.write("0 Brick\n3 16 0 0 0 10 0 0 0 10 0\n");
+	Part.close();
+
+	QScopedValueRollback<lcPiecesLibrary*> Restore(gApplication->mLibrary);
+	lcPiecesLibrary Library(lcStudStyle::Plain, false);
+	gApplication->mLibrary = &Library;
+	QVERIFY(Library.Load(Directory.path(), false, false));
+
+	Project Document;
+	QVERIFY(Document.ImportInventory({ { "3847a", 2, 4 }, { "3001", 1, 1 } }, "inventory.ldr", QString()));
+	const std::vector<std::unique_ptr<lcPiece>>& Pieces = Document.GetMainModel()->GetPieces();
+	QCOMPARE(Pieces.size(), size_t(3));
+
+	for (size_t Index = 0; Index < 2; Index++)
+	{
+		QCOMPARE(Pieces[Index]->GetID(), QString("3847a.dat"));
+		QCOMPARE(Pieces[Index]->GetColorCode(), 4u);
+		QCOMPARE(Pieces[Index]->mPieceData->GetAssetState(), lcAssetState::Failed);
+		QCOMPARE(Pieces[Index]->mPieceData->GetDisplayMesh(), Library.GetLoadingMesh());
+		QVERIFY(Pieces[Index]->GetWorldMatrix().GetTranslation().y < Pieces[Index + 1]->GetWorldMatrix().GetTranslation().y);
+	}
+
+	QCOMPARE(Pieces[2]->mPieceData->GetAssetState(), lcAssetState::Loaded);
 }
 
 void lcModelInstanceTests::SaveRejectsReferenceCollisions()

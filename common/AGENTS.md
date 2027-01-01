@@ -25,3 +25,8 @@
 
 - Follow `docs/dialog-help.md` when adding or changing dialog controls, including help text, label buddies, and Help/F1 behavior.
 - Keep UI strings translatable.
+
+# Code map
+
+- [docs/code-map.md](../docs/code-map.md) maps features to source files, functions and test targets. Update affected entries when moving or renaming them.
+- After changing Python bindings, [regenerate the API reference and editor stub](../docs/python-architecture.md#regenerate-the-python-api).

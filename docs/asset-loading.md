@@ -707,7 +707,7 @@ success and failure; texture upload preserves the previous context/surface.
 
 ### Geometry collection versus inventory
 
-`Project::GetModelParts()` is the settled, flattened geometry list used by 3D
+`lcModel::GetModelParts()` is the settled, flattened geometry list used by 3D
 exporters. Entries carry an explicit mesh for generated or directly embedded
 geometry, including root geometry; exporters must prefer that mesh over the
 shared `lcPieceData` mesh. Failed entries and unfinished/failed synth replacements

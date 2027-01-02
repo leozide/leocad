@@ -3222,11 +3222,6 @@ File format is not recognized.</source>
         <translation>Нечего экспортировать.</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="2254"/>
-        <source>Export 3D Studio</source>
-        <translation>Экспортировать 3D Studio</translation>
-    </message>
-    <message>
         <location filename="../common/project.cpp" line="410"/>
         <location filename="../common/project.cpp" line="437"/>
         <location filename="../common/project.cpp" line="498"/>
@@ -3309,50 +3304,15 @@ File format is not recognized.</source>
         <translation type="unfinished">В буфере обмена нет модели.</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="2254"/>
-        <source>3DS Files (*.3ds);;All Files (*.*)</source>
-        <translation>Файлы 3DS (*.3ds);;Все файлы (*.*)</translation>
-    </message>
-    <message>
         <location filename="../common/project.cpp" line="2262"/>
         <location filename="../common/project.cpp" line="3379"/>
         <source>Could not open file &apos;%1&apos; for writing.</source>
         <translation>Не удалось открыть файл «%1» для записи.</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="2703"/>
-        <source>Export BrickLink</source>
-        <translation>Экспортировать BrickLink</translation>
-    </message>
-    <message>
-        <location filename="../common/project.cpp" line="2703"/>
-        <source>XML Files (*.xml);;All Files (*.*)</source>
-        <translation>Файлы XML (*.xml);;Все файлы (*.*)</translation>
-    </message>
-    <message>
-        <location filename="../common/project.cpp" line="2715"/>
-        <source>Export COLLADA</source>
-        <translation>Экспортировать COLLADA</translation>
-    </message>
-    <message>
-        <location filename="../common/project.cpp" line="2715"/>
-        <source>COLLADA Files (*.dae);;All Files (*.*)</source>
-        <translation>Файлы COLLADA (*.dae);;Все файлы (*.*)</translation>
-    </message>
-    <message>
         <location filename="../common/project.cpp" line="3004"/>
         <source>Error writing text to file &apos;%1&apos;.</source>
         <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../common/project.cpp" line="3023"/>
-        <source>Export CSV</source>
-        <translation>Экспортировать CSV</translation>
-    </message>
-    <message>
-        <location filename="../common/project.cpp" line="3023"/>
-        <source>CSV Files (*.csv);;All Files (*.*)</source>
-        <translation>Файлы CSV (*.csv);;Все файлы (*.*)</translation>
     </message>
     <message>
         <location filename="../common/project.cpp" line="3178"/>
@@ -3413,30 +3373,10 @@ File format is not recognized.</source>
         <translation type="vanished">Помилка створення зображення.</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="3371"/>
-        <source>Export POV-Ray</source>
-        <translation>Экспортировать POV-Ray</translation>
-    </message>
-    <message>
-        <location filename="../common/project.cpp" line="3371"/>
-        <source>POV-Ray Files (*.pov);;All Files (*.*)</source>
-        <translation>Файлы POV-Ray (*.pov);;Все файлы (*.*)</translation>
-    </message>
-    <message>
         <location filename="../common/project.cpp" line="3820"/>
         <location filename="../common/project.cpp" line="3870"/>
         <source>Could not find LGEO files in folder &apos;%1&apos;.</source>
         <translation>Не удалось найти файлы LGEO в папке «%1».</translation>
-    </message>
-    <message>
-        <location filename="../common/project.cpp" line="4113"/>
-        <source>Export Wavefront</source>
-        <translation>Экспортировать Wavefront</translation>
-    </message>
-    <message>
-        <location filename="../common/project.cpp" line="4113"/>
-        <source>Wavefront Files (*.obj);;All Files (*.*)</source>
-        <translation>Файлы Wavefront (*.obj);;Все файлы (*.*)</translation>
     </message>
     <message>
         <location filename="../common/project.cpp" line="1127"/>
@@ -10436,28 +10376,24 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="unfinished">Экспорт 3DS</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="3048"/>
+        <location filename="../common/lc_mainwindow.cpp" line="3104"/>
         <source>Export COLLADA</source>
-        <translatorcomment>Draft reused from an existing translation of this source text; requires review in this context.</translatorcomment>
-        <translation type="unfinished">Экспортировать COLLADA</translation>
+        <translation>Экспортировать COLLADA</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="3056"/>
+        <location filename="../common/lc_mainwindow.cpp" line="3112"/>
         <source>Export BrickLink</source>
-        <translatorcomment>Draft reused from an existing translation of this source text; requires review in this context.</translatorcomment>
-        <translation type="unfinished">Экспортировать BrickLink</translation>
+        <translation>Экспортировать BrickLink</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="3060"/>
+        <location filename="../common/lc_mainwindow.cpp" line="3116"/>
         <source>Export CSV</source>
-        <translatorcomment>Draft reused from an existing translation of this source text; requires review in this context.</translatorcomment>
-        <translation type="unfinished">Экспортировать CSV</translation>
+        <translation>Экспортировать CSV</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="3068"/>
+        <location filename="../common/lc_mainwindow.cpp" line="3124"/>
         <source>Export Wavefront</source>
-        <translatorcomment>Draft reused from an existing translation of this source text; requires review in this context.</translatorcomment>
-        <translation type="unfinished">Экспортировать Wavefront</translation>
+        <translation>Экспортировать Wavefront</translation>
     </message>
     <message>
         <location filename="../common/lc_mainwindow.cpp" line="3118"/>
@@ -10690,6 +10626,46 @@ Please visit https://www.leocad.org for information on how to download and insta
         <location filename="../common/lc_mainwindow.cpp" line="1448"/>
         <source>Choose a different file to preserve the changes on disk.</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_mainwindow.cpp" line="3100"/>
+        <source>Export 3D Studio</source>
+        <translation>Экспортировать 3D Studio</translation>
+    </message>
+    <message>
+        <location filename="../common/lc_mainwindow.cpp" line="3100"/>
+        <source>3DS Files (*.3ds);;All Files (*.*)</source>
+        <translation>Файлы 3DS (*.3ds);;Все файлы (*.*)</translation>
+    </message>
+    <message>
+        <location filename="../common/lc_mainwindow.cpp" line="3112"/>
+        <source>XML Files (*.xml);;All Files (*.*)</source>
+        <translation>Файлы XML (*.xml);;Все файлы (*.*)</translation>
+    </message>
+    <message>
+        <location filename="../common/lc_mainwindow.cpp" line="3104"/>
+        <source>COLLADA Files (*.dae);;All Files (*.*)</source>
+        <translation>Файлы COLLADA (*.dae);;Все файлы (*.*)</translation>
+    </message>
+    <message>
+        <location filename="../common/lc_mainwindow.cpp" line="3116"/>
+        <source>CSV Files (*.csv);;All Files (*.*)</source>
+        <translation>Файлы CSV (*.csv);;Все файлы (*.*)</translation>
+    </message>
+    <message>
+        <location filename="../common/lc_mainwindow.cpp" line="1609"/>
+        <source>Export POV-Ray</source>
+        <translation>Экспортировать POV-Ray</translation>
+    </message>
+    <message>
+        <location filename="../common/lc_mainwindow.cpp" line="1609"/>
+        <source>POV-Ray Files (*.pov);;All Files (*.*)</source>
+        <translation>Файлы POV-Ray (*.pov);;Все файлы (*.*)</translation>
+    </message>
+    <message>
+        <location filename="../common/lc_mainwindow.cpp" line="3124"/>
+        <source>Wavefront Files (*.obj);;All Files (*.*)</source>
+        <translation>Файлы Wavefront (*.obj);;Все файлы (*.*)</translation>
     </message>
 </context>
 <context>

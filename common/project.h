@@ -170,13 +170,13 @@ public:
 	// Caller owns the returned model; imported dependencies remain in this project.
 	lcResult<lcModel*> ImportClipboard(const lcClipboardData& Clipboard, const lcModel& Destination);
 	lcResult<void> ExportModel(const QString& FileName, lcModel* Model) const;
-	lcResult<void> Export3DStudio(const QString& FileName);
-	lcResult<void> ExportBrickLink();
-	lcResult<void> ExportCOLLADA(const QString& FileName);
-	lcResult<void> ExportCSV(const QString& FileName);
+	lcResult<void> Export3DStudio(const QString& SaveFileName);
+	lcResult<void> ExportBrickLink(const QString& SaveFileName);
+	lcResult<void> ExportCOLLADA(const QString& SaveFileName);
+	lcResult<void> ExportCSV(const QString& SaveFileName);
 	lcResult<void> ExportHTML(const lcHTMLExportOptions& Options);
-	lcResult<void> ExportPOVRay(const QString& FileName, const lcCamera* RenderCamera);
-	lcResult<void> ExportWavefront(const QString& FileName);
+	lcResult<void> ExportPOVRay(const QString& SaveFileName, const lcCamera* RenderCamera);
+	lcResult<void> ExportWavefront(const QString& SaveFileName);
 
 	void UpdatePieceData(lcPieceData* PieceData) const;
 
@@ -243,9 +243,7 @@ private:
 
 protected:
 	static bool CanShareMergePieceData(const lcPieceData* Existing, const lcPieceData* Incoming);
-	QString GetExportFileName(const QString& FileName, const QString& DefaultExtension, const QString& DialogTitle, const QString& DialogFilter) const;
 
-	std::vector<lcModelPartsEntry> GetModelParts();
 	void SetFileName(const QString& FileName);
 
 	QUuid mClipboardIdentity = QUuid::createUuid();

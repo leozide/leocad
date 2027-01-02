@@ -318,7 +318,12 @@ protected:
 	void ShowUpdatesDialog();
 	void ShowAboutDialog();
 	void ShowHTMLDialog();
+
+	using ExportFunction = lcResult<void> (Project::*)(const QString&);
+	QString GetExportFileName(const QString& DefaultExtension, const QString& DialogTitle, const QString& DialogFilter);
+	void ShowExportDialog(const QString& DefaultExtension, const QString& DialogTitle, const QString& DialogFilter, const QString& ErrorTitle, ExportFunction Export);
 	void ShowExportPOVRayDialog();
+
 	void ShowRenderDialog(lcRenderDialogMode RenderDialogMode);
 	void ShowInstructionsDialog();
 	void ShowPrintDialog();

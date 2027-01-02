@@ -5441,9 +5441,10 @@ void lcModelInstanceTests::CompletedGeometrySamplesSharedModels()
 	QCOMPARE(SecondInstance->GetWorldMatrix().GetTranslation(), lcVector3(1000, 0, 0));
 	QCOMPARE(Leaf->GetWorldMatrix().GetTranslation(), lcVector3(10, 0, 0));
 
-	std::vector<lcModelPartsEntry> Parts;
-	Main->GetModelParts(lcMatrix44Identity(), gDefaultColor, Parts);
+	const std::vector<lcModelPartsEntry> Parts = Main->GetModelParts();
+
 	QCOMPARE(Parts.size(), size_t(2));
+	QCOMPARE(Shared->GetModelParts().size(), size_t(1));
 
 	for (size_t Index = 0; Index < Parts.size(); Index++)
 	{

@@ -117,6 +117,8 @@ threading, readiness, cancellation, texture fallback or teardown.
 | Set projection and camera parameters | camera.cpp, lc_view.cpp | GetParametersAtStep, GetProjectionMatrix |
 | Change light behavior | light.cpp | SetLightType, SetSpotConeAngle, SetAreaShape |
 | Render images and steps | lc_view.cpp, lc_model.cpp | RenderToImageAtStep, RenderStepImage, SaveStepImages |
+| Choose an export file | lc_mainwindow.cpp | ShowExportDialog, GetExportFileName |
+| Collect parts for 3D export | lc_model.cpp | GetModelParts |
 | Export geometry or POV-Ray | project.cpp | ExportWavefront, ExportCOLLADA, ExportPOVRay |
 | Export parts and instructions | project.cpp | ExportCSV, ExportBrickLink, ExportHTML |
 

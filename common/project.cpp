@@ -21,7 +21,6 @@
 #include "lc_bricklink.h"
 #include "lc_string.h"
 #include "lc_colors.h"
-#include "lc_qutils.h"
 
 lcHTMLExportOptions::lcHTMLExportOptions(const Project* Project)
 {
@@ -2100,27 +2099,6 @@ bool Project::ImportInventory(const std::vector<lcSetInventoryItem>& SetInventor
 	return true;
 }
 
-std::vector<lcModelPartsEntry> Project::GetModelParts()
-{
-	std::vector<lcModelPartsEntry> ModelParts;
-
-	if (mModels.empty())
-		return ModelParts;
-
-	mModels[0]->WaitForAssets();
-
-	mModels[0]->GetModelParts(lcMatrix44Identity(), gDefaultColor, ModelParts);
-
-	ModelParts.erase(std::remove_if(ModelParts.begin(), ModelParts.end(), [](const lcModelPartsEntry& ModelPart)
-	{
-		return ModelPart.PieceData->GetAssetState() != lcAssetState::Loaded ||
-			(ModelPart.PieceData->GetSynthInfo() && !ModelPart.Mesh) ||
-			(!ModelPart.Mesh && !ModelPart.PieceData->GetMesh());
-	}), ModelParts.end());
-
-	return ModelParts;
-}
-
 std::vector<lcPieceDataRef> Project::GetRequiredPieceData() const
 {
 	std::vector<lcPieceDataRef> RequiredPieceData;
@@ -2523,39 +2501,14 @@ QString Project::MakeUniqueExportIdentifier(const QString& BaseName, std::set<QS
 	return Identifier;
 }
 
-QString Project::GetExportFileName(const QString& FileName, const QString& DefaultExtension, const QString& DialogTitle, const QString& DialogFilter) const
+lcResult<void> Project::Export3DStudio(const QString& SaveFileName)
 {
-	if (!FileName.isEmpty())
-		return FileName;
+	const lcModel* MainModel = GetMainModel();
 
-	QString SaveFileName;
+	if (!MainModel)
+		return lcUnexpected(tr("Nothing to export."));
 
-	if (!mFileName.isEmpty())
-		SaveFileName = mFileName;
-	else
-		SaveFileName = GetTitle();
-
-	QString Extension = QFileInfo(SaveFileName).suffix().toLower();
-
-	if (Extension.isEmpty())
-		SaveFileName += "." + DefaultExtension;
-	else if (Extension != DefaultExtension && SaveFileName.length() > 4)
-	{
-		SaveFileName = SaveFileName.left(SaveFileName.length() - Extension.length() - 1);
-		SaveFileName += "." + DefaultExtension;
-	}
-
-	return lcGetSaveFileName(gMainWindow, DialogTitle, SaveFileName, DialogFilter, DefaultExtension);
-}
-
-lcResult<void> Project::Export3DStudio(const QString& FileName)
-{
-	const std::vector<lcModelPartsEntry> ModelParts = GetModelParts();
-
-	QString SaveFileName = GetExportFileName(FileName, "3ds", tr("Export 3D Studio"), tr("3DS Files (*.3ds);;All Files (*.*)"));
-
-	if (SaveFileName.isEmpty())
-		return lcUnexpected(QString());
+	const std::vector<lcModelPartsEntry> ModelParts = MainModel->GetModelParts();
 
 	lcDiskFile File(SaveFileName);
 
@@ -2713,7 +2666,7 @@ lcResult<void> Project::Export3DStudio(const QString& FileName)
 		File.Seek(MaterialEnd, SEEK_SET);
 	}
 
-	const lcModelProperties& Properties = mModels[0]->GetProperties();
+	const lcModelProperties& Properties = MainModel->GetProperties();
 
 	File.WriteU16(0x0100); // CHK_MASTER_SCALE
 	File.WriteU32(10);
@@ -2991,7 +2944,7 @@ lcResult<void> Project::Export3DStudio(const QString& FileName)
 	return lcResult<void>();
 }
 
-lcResult<void> Project::ExportBrickLink()
+lcResult<void> Project::ExportBrickLink(const QString& SaveFileName)
 {
 	lcPartsList PartsList;
 
@@ -3001,22 +2954,17 @@ lcResult<void> Project::ExportBrickLink()
 	if (PartsList.empty())
 		return lcUnexpected(tr("Nothing to export."));
 
-	QString SaveFileName = GetExportFileName(QString(), "xml", tr("Export BrickLink"), tr("XML Files (*.xml);;All Files (*.*)"));
-
-	if (SaveFileName.isEmpty())
-		return lcUnexpected(QString());
-
 	return lcExportBrickLink(SaveFileName, PartsList);
 }
 
-lcResult<void> Project::ExportCOLLADA(const QString& FileName)
+lcResult<void> Project::ExportCOLLADA(const QString& SaveFileName)
 {
-	const std::vector<lcModelPartsEntry> ModelParts = GetModelParts();
+	const lcModel* MainModel = GetMainModel();
 
-	QString SaveFileName = GetExportFileName(FileName, "dae", tr("Export COLLADA"), tr("COLLADA Files (*.dae);;All Files (*.*)"));
+	if (!MainModel)
+		return lcUnexpected(tr("Nothing to export."));
 
-	if (SaveFileName.isEmpty())
-		return lcUnexpected(QString());
+	const std::vector<lcModelPartsEntry> ModelParts = MainModel->GetModelParts();
 
 	QSaveFile File(SaveFileName);
 
@@ -3311,7 +3259,7 @@ lcResult<void> Project::ExportCOLLADA(const QString& FileName)
 	return lcResult<void>();
 }
 
-lcResult<void> Project::ExportCSV(const QString& FileName)
+lcResult<void> Project::ExportCSV(const QString& SaveFileName)
 {
 	lcPartsList PartsList;
 
@@ -3320,11 +3268,6 @@ lcResult<void> Project::ExportCSV(const QString& FileName)
 
 	if (PartsList.empty())
 		return lcUnexpected(tr("Nothing to export."));
-
-	QString SaveFileName = GetExportFileName(FileName, "csv", tr("Export CSV"), tr("CSV Files (*.csv);;All Files (*.*)"));
-
-	if (SaveFileName.isEmpty())
-		return lcUnexpected(QString());
 
 	QSaveFile CSVFile(SaveFileName);
 	char Line[1024];
@@ -3665,14 +3608,14 @@ lcResult<void> Project::ExportHTML(const lcHTMLExportOptions& Options)
 	return lcResult<void>();
 }
 
-lcResult<void> Project::ExportPOVRay(const QString& FileName, const lcCamera* RenderCamera)
+lcResult<void> Project::ExportPOVRay(const QString& SaveFileName, const lcCamera* RenderCamera)
 {
-	const std::vector<lcModelPartsEntry> ModelParts = GetModelParts();
+	const lcModel* MainModel = GetMainModel();
 
-	QString SaveFileName = GetExportFileName(FileName, QLatin1String("pov"), tr("Export POV-Ray"), tr("POV-Ray Files (*.pov);;All Files (*.*)"));
+	if (!MainModel)
+		return lcUnexpected(tr("Nothing to export."));
 
-	if (SaveFileName.isEmpty())
-		return lcUnexpected(QString());
+	const std::vector<lcModelPartsEntry> ModelParts = MainModel->GetModelParts();
 
 	lcDiskFile POVFile(SaveFileName);
 
@@ -3701,7 +3644,7 @@ lcResult<void> Project::ExportPOVRay(const QString& FileName, const lcCamera* Re
 
 	snprintf(Line, sizeof(Line), "// Generated By: LeoCAD %s\n// LDraw File: %s\n// Date: %s\n\n",
 			LC_VERSION_TEXT,
-			mModels[0]->GetProperties().mFileName.toLatin1().constData(),
+			MainModel->GetProperties().mFileName.toLatin1().constData(),
 			QDateTime::currentDateTime().toString(Qt::ISODate).toLatin1().constData());
 	POVFile.WriteLine(Line);
 
@@ -3750,8 +3693,8 @@ lcResult<void> Project::ExportPOVRay(const QString& FileName, const lcCamera* Re
 	const lcVector3& Target = Camera->mTargetPosition;
 	const lcVector3& Up = Camera->mUpVector;
 	const lcVector3 BackgroundColor = lcVector3FromColor(lcGetPreferences().mBackgroundSolidColor);
-	const lcPOVRayOptions& POVRayOptions = mModels[0]->GetPOVRayOptions();
-	const QString TopModelName = QLatin1String("LC_") + MakeExportNameFragment(QString(mModels[0]->GetFileName()));
+	const lcPOVRayOptions& POVRayOptions = MainModel->GetPOVRayOptions();
+	const QString TopModelName = QLatin1String("LC_") + MakeExportNameFragment(QString(MainModel->GetFileName()));
 	const QString LGEOPath = lcGetProfileString(LC_PROFILE_POVRAY_LGEO_PATH);
 	const bool UseLGEO = POVRayOptions.UseLGEO && !LGEOPath.isEmpty();
 	QStringList ColorMacros;
@@ -4440,14 +4383,14 @@ lcResult<void> Project::ExportPOVRay(const QString& FileName, const lcCamera* Re
 	return lcResult<void>();
 }
 
-lcResult<void> Project::ExportWavefront(const QString& FileName)
+lcResult<void> Project::ExportWavefront(const QString& SaveFileName)
 {
-	const std::vector<lcModelPartsEntry> ModelParts = GetModelParts();
+	const lcModel* MainModel = GetMainModel();
 
-	QString SaveFileName = GetExportFileName(FileName, QLatin1String("obj"), tr("Export Wavefront"), tr("Wavefront Files (*.obj);;All Files (*.*)"));
+	if (!MainModel)
+		return lcUnexpected(tr("Nothing to export."));
 
-	if (SaveFileName.isEmpty())
-		return lcUnexpected(QString());
+	const std::vector<lcModelPartsEntry> ModelParts = MainModel->GetModelParts();
 
 	QSaveFile OBJFile(SaveFileName);
 	char Line[1024];

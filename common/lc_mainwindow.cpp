@@ -1596,12 +1596,25 @@ void lcMainWindow::ShowHTMLDialog()
 	CheckResult(lcGetActiveProject()->ExportHTML(Options), tr("Export HTML"));
 }
 
+void lcMainWindow::ShowExportDialog(const QString& DefaultExtension, const QString& DialogTitle, const QString& DialogFilter, const QString& ErrorTitle, ExportFunction Export)
+{
+	const QString FileName = GetExportFileName(DefaultExtension, DialogTitle, DialogFilter);
+
+	if (!FileName.isEmpty())
+		CheckResult((lcGetActiveProject()->*Export)(FileName), ErrorTitle);
+}
+
 void lcMainWindow::ShowExportPOVRayDialog()
 {
-	lcResult<void> ExportResult = lcGetActiveProject()->ExportPOVRay(QString(), nullptr);
+	const QString FileName = GetExportFileName(QLatin1String("pov"), tr("Export POV-Ray"), tr("POV-Ray Files (*.pov);;All Files (*.*)"));
+
+	if (FileName.isEmpty())
+		return;
+
+	lcResult<void> ExportResult = lcGetActiveProject()->ExportPOVRay(FileName, nullptr);
 
 	if (!ExportResult && !ExportResult.error().isEmpty())
-		QMessageBox::warning(this, tr("POV-Ray Export" ), ExportResult.error());
+		QMessageBox::warning(this, tr("POV-Ray Export"), ExportResult.error());
 }
 
 void lcMainWindow::ShowRenderDialog(lcRenderDialogMode RenderDialogMode)
@@ -2922,6 +2935,27 @@ void lcMainWindow::ImportInventory()
 	}
 }
 
+QString lcMainWindow::GetExportFileName(const QString& DefaultExtension, const QString& DialogTitle, const QString& DialogFilter)
+{
+	const Project* Document = lcGetActiveProject();
+	QString SaveFileName = Document->GetFileName();
+
+	if (SaveFileName.isEmpty())
+		SaveFileName = Document->GetTitle();
+
+	const QString Extension = QFileInfo(SaveFileName).suffix().toLower();
+
+	if (Extension.isEmpty())
+		SaveFileName += "." + DefaultExtension;
+	else if (Extension != DefaultExtension && SaveFileName.length() > 4)
+	{
+		SaveFileName = SaveFileName.left(SaveFileName.length() - Extension.length() - 1);
+		SaveFileName += "." + DefaultExtension;
+	}
+
+	return lcGetSaveFileName(this, DialogTitle, SaveFileName, DialogFilter, DefaultExtension);
+}
+
 QString lcMainWindow::GetProjectSaveFileName(const Project& Target)
 {
 	QString InitialPath = Target.GetFileName();
@@ -3063,11 +3097,11 @@ void lcMainWindow::HandleCommand(lcCommandId CommandId)
 		break;
 
 	case LC_FILE_EXPORT_3DS:
-		CheckResult(lcGetActiveProject()->Export3DStudio(QString()), tr("Export 3DS"));
+		ShowExportDialog(QLatin1String("3ds"), tr("Export 3D Studio"), tr("3DS Files (*.3ds);;All Files (*.*)"), tr("Export 3DS"), &Project::Export3DStudio);
 		break;
 
 	case LC_FILE_EXPORT_COLLADA:
-		CheckResult(lcGetActiveProject()->ExportCOLLADA(QString()), tr("Export COLLADA"));
+		ShowExportDialog(QLatin1String("dae"), tr("Export COLLADA"), tr("COLLADA Files (*.dae);;All Files (*.*)"), tr("Export COLLADA"), &Project::ExportCOLLADA);
 		break;
 
 	case LC_FILE_EXPORT_HTML:
@@ -3075,11 +3109,11 @@ void lcMainWindow::HandleCommand(lcCommandId CommandId)
 		break;
 
 	case LC_FILE_EXPORT_BRICKLINK:
-		CheckResult(lcGetActiveProject()->ExportBrickLink(), tr("Export BrickLink"));
+		ShowExportDialog(QLatin1String("xml"), tr("Export BrickLink"), tr("XML Files (*.xml);;All Files (*.*)"), tr("Export BrickLink"), &Project::ExportBrickLink);
 		break;
 
 	case LC_FILE_EXPORT_CSV:
-		CheckResult(lcGetActiveProject()->ExportCSV(QString()), tr("Export CSV"));
+		ShowExportDialog(QLatin1String("csv"), tr("Export CSV"), tr("CSV Files (*.csv);;All Files (*.*)"), tr("Export CSV"), &Project::ExportCSV);
 		break;
 
 	case LC_FILE_EXPORT_POVRAY:
@@ -3087,7 +3121,7 @@ void lcMainWindow::HandleCommand(lcCommandId CommandId)
 		break;
 
 	case LC_FILE_EXPORT_WAVEFRONT:
-		CheckResult(lcGetActiveProject()->ExportWavefront(QString()), tr("Export Wavefront"));
+		ShowExportDialog(QLatin1String("obj"), tr("Export Wavefront"), tr("Wavefront Files (*.obj);;All Files (*.*)"), tr("Export Wavefront"), &Project::ExportWavefront);
 		break;
 
 	case LC_FILE_RENDER_POVRAY:

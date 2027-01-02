@@ -3119,11 +3119,6 @@
         <translation>沒有可導出的內容。</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="2254"/>
-        <source>Export 3D Studio</source>
-        <translation>導出 3D Studio</translation>
-    </message>
-    <message>
         <source>A piece named &apos;%1&apos; already exists in this project. Please enter a unique name.</source>
         <oldsource>A piece named &apos;%1&apos; already exists in this project, please enter a unique name.</oldsource>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
@@ -3275,50 +3270,15 @@ File format is not recognized.</source>
         <translation type="unfinished">剪貼板不包含模型。</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="2254"/>
-        <source>3DS Files (*.3ds);;All Files (*.*)</source>
-        <translation>3DS 檔案 (*.3ds);;所有檔案 (*.*)</translation>
-    </message>
-    <message>
         <location filename="../common/project.cpp" line="2262"/>
         <location filename="../common/project.cpp" line="3379"/>
         <source>Could not open file &apos;%1&apos; for writing.</source>
         <translation>無法開啟檔案 &apos;%1&apos; 進行寫入。</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="2703"/>
-        <source>Export BrickLink</source>
-        <translation>導出 BrickLink</translation>
-    </message>
-    <message>
-        <location filename="../common/project.cpp" line="2703"/>
-        <source>XML Files (*.xml);;All Files (*.*)</source>
-        <translation>XML 檔案 (*.xml);;所有檔案 (*.*)</translation>
-    </message>
-    <message>
-        <location filename="../common/project.cpp" line="2715"/>
-        <source>Export COLLADA</source>
-        <translation>導出 COLLADA</translation>
-    </message>
-    <message>
-        <location filename="../common/project.cpp" line="2715"/>
-        <source>COLLADA Files (*.dae);;All Files (*.*)</source>
-        <translation>COLLADA 檔案 (*.dae);;所有檔案 (*.*)</translation>
-    </message>
-    <message>
         <location filename="../common/project.cpp" line="3004"/>
         <source>Error writing text to file &apos;%1&apos;.</source>
         <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../common/project.cpp" line="3023"/>
-        <source>Export CSV</source>
-        <translation>導出 CSV</translation>
-    </message>
-    <message>
-        <location filename="../common/project.cpp" line="3023"/>
-        <source>CSV Files (*.csv);;All Files (*.*)</source>
-        <translation>CSV 檔案 (*.csv);;所有檔案 (*.*)</translation>
     </message>
     <message>
         <location filename="../common/project.cpp" line="3178"/>
@@ -3379,30 +3339,10 @@ File format is not recognized.</source>
         <translation type="vanished">創建圖片錯誤.</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="3371"/>
-        <source>Export POV-Ray</source>
-        <translation>導出 POV-Ray</translation>
-    </message>
-    <message>
-        <location filename="../common/project.cpp" line="3371"/>
-        <source>POV-Ray Files (*.pov);;All Files (*.*)</source>
-        <translation>POV-Ray 檔案 (*.pov);;所有檔案 (*.*)</translation>
-    </message>
-    <message>
         <location filename="../common/project.cpp" line="3820"/>
         <location filename="../common/project.cpp" line="3870"/>
         <source>Could not find LGEO files in folder &apos;%1&apos;.</source>
         <translation>在資料夾 &apos;%1&apos; 中找不到 LGEO 檔案。</translation>
-    </message>
-    <message>
-        <location filename="../common/project.cpp" line="4113"/>
-        <source>Export Wavefront</source>
-        <translation>導出 Wavefront</translation>
-    </message>
-    <message>
-        <location filename="../common/project.cpp" line="4113"/>
-        <source>Wavefront Files (*.obj);;All Files (*.*)</source>
-        <translation>Wavefront 檔案 (*.obj);;所有檔案 (*.*)</translation>
     </message>
     <message>
         <location filename="../common/project.cpp" line="1229"/>
@@ -10661,28 +10601,24 @@ Please visit https://www.leocad.org for information on how to download and insta
         <translation type="unfinished">導出 3DS</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="3048"/>
+        <location filename="../common/lc_mainwindow.cpp" line="3104"/>
         <source>Export COLLADA</source>
-        <translatorcomment>Draft reused from an existing translation of this source text; requires review in this context.</translatorcomment>
-        <translation type="unfinished">導出 COLLADA</translation>
+        <translation>導出 COLLADA</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="3056"/>
+        <location filename="../common/lc_mainwindow.cpp" line="3112"/>
         <source>Export BrickLink</source>
-        <translatorcomment>Draft reused from an existing translation of this source text; requires review in this context.</translatorcomment>
-        <translation type="unfinished">導出 BrickLink</translation>
+        <translation>導出 BrickLink</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="3060"/>
+        <location filename="../common/lc_mainwindow.cpp" line="3116"/>
         <source>Export CSV</source>
-        <translatorcomment>Draft reused from an existing translation of this source text; requires review in this context.</translatorcomment>
-        <translation type="unfinished">導出 CSV</translation>
+        <translation>導出 CSV</translation>
     </message>
     <message>
-        <location filename="../common/lc_mainwindow.cpp" line="3068"/>
+        <location filename="../common/lc_mainwindow.cpp" line="3124"/>
         <source>Export Wavefront</source>
-        <translatorcomment>Draft reused from an existing translation of this source text; requires review in this context.</translatorcomment>
-        <translation type="unfinished">導出 Wavefront</translation>
+        <translation>導出 Wavefront</translation>
     </message>
     <message>
         <location filename="../common/lc_mainwindow.cpp" line="3118"/>
@@ -10948,6 +10884,46 @@ Please visit https://www.leocad.org for information on how to download and insta
         <location filename="../common/lc_mainwindow.cpp" line="1448"/>
         <source>Choose a different file to preserve the changes on disk.</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../common/lc_mainwindow.cpp" line="3100"/>
+        <source>Export 3D Studio</source>
+        <translation>導出 3D Studio</translation>
+    </message>
+    <message>
+        <location filename="../common/lc_mainwindow.cpp" line="3100"/>
+        <source>3DS Files (*.3ds);;All Files (*.*)</source>
+        <translation>3DS 檔案 (*.3ds);;所有檔案 (*.*)</translation>
+    </message>
+    <message>
+        <location filename="../common/lc_mainwindow.cpp" line="3112"/>
+        <source>XML Files (*.xml);;All Files (*.*)</source>
+        <translation>XML 檔案 (*.xml);;所有檔案 (*.*)</translation>
+    </message>
+    <message>
+        <location filename="../common/lc_mainwindow.cpp" line="3104"/>
+        <source>COLLADA Files (*.dae);;All Files (*.*)</source>
+        <translation>COLLADA 檔案 (*.dae);;所有檔案 (*.*)</translation>
+    </message>
+    <message>
+        <location filename="../common/lc_mainwindow.cpp" line="3116"/>
+        <source>CSV Files (*.csv);;All Files (*.*)</source>
+        <translation>CSV 檔案 (*.csv);;所有檔案 (*.*)</translation>
+    </message>
+    <message>
+        <location filename="../common/lc_mainwindow.cpp" line="1609"/>
+        <source>Export POV-Ray</source>
+        <translation>導出 POV-Ray</translation>
+    </message>
+    <message>
+        <location filename="../common/lc_mainwindow.cpp" line="1609"/>
+        <source>POV-Ray Files (*.pov);;All Files (*.*)</source>
+        <translation>POV-Ray 檔案 (*.pov);;所有檔案 (*.*)</translation>
+    </message>
+    <message>
+        <location filename="../common/lc_mainwindow.cpp" line="3124"/>
+        <source>Wavefront Files (*.obj);;All Files (*.*)</source>
+        <translation>Wavefront 檔案 (*.obj);;所有檔案 (*.*)</translation>
     </message>
 </context>
 <context>

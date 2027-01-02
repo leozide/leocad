@@ -4762,6 +4762,24 @@ void lcModel::GetPartsListForStep(lcStep Step, int DefaultColorIndex, lcPartsLis
 	}
 }
 
+std::vector<lcModelPartsEntry> lcModel::GetModelParts() const
+{
+	WaitForAssets();
+
+	std::vector<lcModelPartsEntry> ModelParts;
+
+	GetModelParts(lcMatrix44Identity(), gDefaultColor, ModelParts);
+
+	ModelParts.erase(std::remove_if(ModelParts.begin(), ModelParts.end(), [](const lcModelPartsEntry& ModelPart)
+	{
+		return ModelPart.PieceData->GetAssetState() != lcAssetState::Loaded ||
+			(ModelPart.PieceData->GetSynthInfo() && !ModelPart.Mesh) ||
+			(!ModelPart.Mesh && !ModelPart.PieceData->GetMesh());
+	}), ModelParts.end());
+
+	return ModelParts;
+}
+
 void lcModel::GetModelParts(const lcMatrix44& WorldMatrix, int DefaultColorIndex, std::vector<lcModelPartsEntry>& ModelParts) const
 {
 	if (mHasDirectGeometry && mPieceData->GetMesh())

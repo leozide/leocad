@@ -6940,6 +6940,10 @@ void lcModelInstanceTests::CompletedExportEvaluatesExternalModels()
 	QVERIFY(Host.ExportCOLLADA(ColladaName));
 	QVERIFY(ColladaFile.open(QIODevice::ReadOnly));
 	QVERIFY(ColladaFile.readAll().contains("</COLLADA>"));
+	QFile CustomCollada(Directory.filePath("custom.dae"));
+	QVERIFY(lcExportCOLLADA(CustomCollada.fileName(), Parts));
+	QVERIFY(CustomCollada.open(QIODevice::ReadOnly));
+	QVERIFY(CustomCollada.readAll().contains("</COLLADA>"));
 	const lcResult<void> ColladaError = Host.ExportCOLLADA(Directory.filePath("missing/completed.dae"));
 	QVERIFY(!ColladaError);
 	QVERIFY(ColladaError.error().contains("completed.dae"));

@@ -121,7 +121,8 @@ threading, readiness, cancellation, texture fallback or teardown.
 | Collect parts for 3D export | lc_model.cpp | GetModelParts |
 | Export 3D Studio | lc_export.cpp | lcExport3DStudio |
 | Export Wavefront OBJ and MTL | lc_export.cpp | lcExportWavefront |
-| Export COLLADA or POV-Ray | project.cpp | ExportCOLLADA, ExportPOVRay |
+| Export COLLADA | lc_export.cpp | lcExportCOLLADA |
+| Export POV-Ray | lc_export.cpp | lcExportPOVRay |
 | Export parts | lc_export.cpp | lcExportCSV, lcExportBrickLink |
 | Export instructions | project.cpp | ExportHTML |
 

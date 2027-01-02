@@ -3296,6 +3296,9 @@ Formát souboru není rozpoznán.</translation>
         <location filename="../common/project.cpp" line="4223"/>
         <location filename="../common/project.cpp" line="4226"/>
         <location filename="../common/project.cpp" line="4229"/>
+        <location filename="../common/lc_export.cpp" line="195"/>
+        <location filename="../common/lc_export.cpp" line="474"/>
+        <location filename="../common/lc_export.cpp" line="480"/>
         <source>Error writing to file &apos;%1&apos;:
 %2</source>
         <translation>Chyba zápisu do souboru &apos;%1&apos;:
@@ -3423,11 +3426,13 @@ Formát souboru není rozpoznán.</translation>
     </message>
     <message>
         <location filename="../common/project.cpp" line="3165"/>
+        <location filename="../common/lc_export.cpp" line="492"/>
         <source>Could not open file &apos;%1&apos; for writing.</source>
         <translation>Nelze otevřít soubor &apos;%1&apos; pro zápis.</translation>
     </message>
     <message>
         <location filename="../common/project.cpp" line="3004"/>
+        <location filename="../common/lc_export.cpp" line="476"/>
         <source>Error writing text to file &apos;%1&apos;.</source>
         <translation type="unfinished"></translation>
     </message>

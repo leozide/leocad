@@ -237,8 +237,6 @@ private:
 	lcResult<void> MergeInternal(const std::vector<Project*>& Sources, const lcModel* ClipboardRoot);
 	static FileState ReadFileState(const QString& FileName);
 	void CheckForFileChanges();
-	static QString MakeExportNameFragment(const QString& Name);
-	static QString MakeUniqueExportIdentifier(const QString& BaseName, std::set<QString>& UsedNames, const QString& ReservedSuffix);
 
 protected:
 	static bool CanShareMergePieceData(const lcPieceData* Existing, const lcPieceData* Incoming);

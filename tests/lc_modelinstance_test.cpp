@@ -1,5 +1,6 @@
 #include "lc_global.h"
 #include "lc_application.h"
+#include "lc_export.h"
 #include "lc_assetloader.h"
 #include "lc_blenderpreferences.h"
 #include "lc_commandline.h"
@@ -6923,6 +6924,14 @@ void lcModelInstanceTests::CompletedExportEvaluatesExternalModels()
 
 	QCOMPARE(Leaf->GetWorldMatrix().GetTranslation(), CachedPosition);
 
+	std::vector<lcModelPartsEntry> Parts = Root->GetModelParts();
+	QCOMPARE(Parts.size(), size_t(1));
+	Parts.front().WorldMatrix.SetTranslation(lcVector3(200, 0, 0));
+	QFile CustomOBJ(Directory.filePath("custom.obj"));
+	QVERIFY(lcExportWavefront(CustomOBJ.fileName(), Parts));
+	QVERIFY(CustomOBJ.open(QIODevice::ReadOnly));
+	QVERIFY(CustomOBJ.readAll().contains("v 190.00 "));
+
 	const QString ColladaName = Directory.filePath("completed.dae");
 	QFile ColladaFile(ColladaName);
 	QVERIFY(ColladaFile.open(QIODevice::WriteOnly));
@@ -6944,6 +6953,15 @@ void lcModelInstanceTests::CompletedExportEvaluatesExternalModels()
 	QVERIFY(CSVFile.open(QIODevice::ReadOnly));
 	QVERIFY(CSVFile.readAll().startsWith("Part Name,Color,Quantity"));
 	QVERIFY(!Host.ExportCSV(Directory.filePath("missing/completed.csv")));
+
+	lcPartsList Inventory;
+	QFile CustomCSV(Directory.filePath("custom.csv"));
+	QVERIFY(!lcExportCSV(CustomCSV.fileName(), Inventory));
+	QVERIFY(!CustomCSV.exists());
+	Inventory[Leaf->mPieceData.Get()][lcGetColorIndex(4)] = 7;
+	QVERIFY(lcExportCSV(CustomCSV.fileName(), Inventory));
+	QVERIFY(CustomCSV.open(QIODevice::ReadOnly));
+	QVERIFY(CustomCSV.readAll().contains(",7,missing.dat,4"));
 }
 
 void lcModelInstanceTests::TexturedDirectGeometry3DS()
@@ -7000,6 +7018,20 @@ void lcModelInstanceTests::TexturedDirectGeometry3DS()
 	QFile ExportFile(ExportName);
 	QVERIFY(ExportFile.open(QIODevice::ReadOnly));
 	const QByteArray Bytes = ExportFile.readAll();
+
+	const std::vector<lcModelPartsEntry> Parts = Main->GetModelParts();
+	const lcVector3 AmbientColor(0.25f, 0.5f, 0.75f);
+	QFile CustomFile(Directory.filePath("custom.3ds"));
+	QVERIFY(lcExport3DStudio(CustomFile.fileName(), Parts, AmbientColor));
+	QVERIFY(CustomFile.open(QIODevice::ReadOnly));
+	const QByteArray CustomBytes = CustomFile.readAll();
+	const qsizetype AmbientChunk = CustomBytes.indexOf(QByteArray::fromHex("00212a000000100012000000"));
+	QVERIFY(AmbientChunk >= 0);
+	const QByteArray ExpectedColor = QByteArray::fromHex("0000803e0000003f0000403f");
+	QCOMPARE(CustomBytes.mid(AmbientChunk + 12, 12), ExpectedColor);
+	QCOMPARE(CustomBytes.mid(AmbientChunk + 30, 12), ExpectedColor);
+	QCOMPARE(CustomBytes.mid(AmbientChunk + 42), Bytes.mid(AmbientChunk + 42));
+
 	const auto ReadU16 = [&Bytes](qsizetype Offset)
 	{
 		return quint16(quint8(Bytes.at(Offset)) | (quint16(quint8(Bytes.at(Offset + 1))) << 8));

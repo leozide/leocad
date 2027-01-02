@@ -119,8 +119,11 @@ threading, readiness, cancellation, texture fallback or teardown.
 | Render images and steps | lc_view.cpp, lc_model.cpp | RenderToImageAtStep, RenderStepImage, SaveStepImages |
 | Choose an export file | lc_mainwindow.cpp | ShowExportDialog, GetExportFileName |
 | Collect parts for 3D export | lc_model.cpp | GetModelParts |
-| Export geometry or POV-Ray | project.cpp | ExportWavefront, ExportCOLLADA, ExportPOVRay |
-| Export parts and instructions | project.cpp | ExportCSV, ExportBrickLink, ExportHTML |
+| Export 3D Studio | lc_export.cpp | lcExport3DStudio |
+| Export Wavefront OBJ and MTL | lc_export.cpp | lcExportWavefront |
+| Export COLLADA or POV-Ray | project.cpp | ExportCOLLADA, ExportPOVRay |
+| Export parts | lc_export.cpp | lcExportCSV, lcExportBrickLink |
+| Export instructions | project.cpp | ExportHTML |
 
 ## Python and MCP
 

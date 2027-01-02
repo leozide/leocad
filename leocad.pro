@@ -242,7 +242,6 @@ SOURCES += \
 	common/lc_assetloader.cpp \
 	common/lc_assettypes.cpp \
 	common/lc_blenderpreferences.cpp \
-	common/lc_bricklink.cpp \
 	common/lc_category.cpp \
 	common/lc_categorydialog.cpp \
 	common/lc_collapsiblewidget.cpp \
@@ -257,6 +256,7 @@ SOURCES += \
 	common/lc_doublespinbox.cpp \
 	common/lc_edgecolordialog.cpp \
 	common/lc_editgroupsdialog.cpp \
+	common/lc_export.cpp \
 	common/lc_eyesightsettingsdialog.cpp \
 	common/lc_file.cpp \
 	common/lc_filter.cpp \
@@ -332,7 +332,6 @@ HEADERS += \
 	common/lc_assettypes.h \
 	common/lc_background.h \
 	common/lc_blenderpreferences.h \
-	common/lc_bricklink.h \
 	common/lc_category.h \
 	common/lc_categorydialog.h \
 	common/lc_collapsiblewidget.h \
@@ -347,6 +346,7 @@ HEADERS += \
 	common/lc_doublespinbox.h \
 	common/lc_edgecolordialog.h \
 	common/lc_editgroupsdialog.h \
+	common/lc_export.h \
 	common/lc_eyesightsettingsdialog.h \
 	common/lc_file.h \
 	common/lc_filter.h \

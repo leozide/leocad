@@ -3273,8 +3273,7 @@ Formato de archivo no reconocido.</translation>
         <translation type="unfinished">El portapapeles no contiene ningún modelo.</translation>
     </message>
     <message>
-        <location filename="../common/project.cpp" line="2262"/>
-        <location filename="../common/project.cpp" line="3379"/>
+        <location filename="../common/project.cpp" line="3165"/>
         <source>Could not open file &apos;%1&apos; for writing.</source>
         <translation>No se pudo abrir el archivo &apos;%1&apos; para escritura.</translation>
     </message>
@@ -3508,7 +3507,8 @@ The legacy LeoCAD format is no longer supported. Open this file in an older vers
         <translation type="vanished">LeoCAD</translation>
     </message>
     <message>
-        <location filename="../common/lc_bricklink.cpp" line="74"/>
+        <location filename="../common/lc_export.cpp" line="139"/>
+        <location filename="../common/lc_export.cpp" line="75"/>
         <source>Could not open file &apos;%1&apos; for writing.</source>
         <translation>No se pudo abrir el archivo &apos;%1&apos; para escritura.</translation>
     </message>
@@ -4830,6 +4830,24 @@ The legacy LeoCAD format is no longer supported. Open this file in an older vers
         <source>Create Pieces List</source>
         <translatorcomment>AI-generated translation draft; requires human review.</translatorcomment>
         <translation type="unfinished">Crear lista de piezas</translation>
+    </message>
+    <message>
+        <location filename="../common/lc_export.cpp" line="572"/>
+        <source>Nothing to export.</source>
+        <translation type="unfinished">Nada que exportar.</translation>
+    </message>
+    <message>
+        <location filename="../common/lc_export.cpp" line="578"/>
+        <location filename="../common/lc_export.cpp" line="597"/>
+        <location filename="../common/lc_export.cpp" line="609"/>
+        <location filename="../common/lc_export.cpp" line="622"/>
+        <location filename="../common/lc_export.cpp" line="710"/>
+        <location filename="../common/lc_export.cpp" line="713"/>
+        <location filename="../common/lc_export.cpp" line="716"/>
+        <source>Error writing to file &apos;%1&apos;:
+%2</source>
+        <translation type="unfinished">Error escribiendo el archivo &apos;%1&apos; :
+%2</translation>
     </message>
 </context>
 <context>

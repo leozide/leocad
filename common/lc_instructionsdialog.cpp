@@ -6,6 +6,7 @@
 #include "lc_view.h"
 #include "lc_collapsiblewidget.h"
 #include "lc_qutils.h"
+#include "lc_result.h"
 
 lcInstructionsStepImageItem::lcInstructionsStepImageItem(QGraphicsItem* Parent, lcInstructions* Instructions, lcModel* Model, lcStep Step)
 	: QGraphicsPixmapItem(Parent), mInstructions(Instructions), mModel(Model), mStep(Step)

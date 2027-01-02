@@ -5,6 +5,7 @@
 #include "project.h"
 #include "lc_profile.h"
 #include "lc_model.h"
+#include "lc_result.h"
 
 enum class lcModelListRole
 {

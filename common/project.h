@@ -2,7 +2,6 @@
 
 #include "lc_application.h"
 #include "lc_assettypes.h"
-#include "lc_result.h"
 
 enum class lcModelSaveMode;
 struct lcModelPieceRename;

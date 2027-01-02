@@ -7,7 +7,6 @@
 #include "lc_math.h"
 #include "lc_commands.h"
 #include "lc_placement.h"
-#include "lc_result.h"
 
 enum class lcModelHistoryEditMerge;
 class lcRenderTarget;

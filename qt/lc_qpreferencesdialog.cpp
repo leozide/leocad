@@ -481,11 +481,7 @@ void lcPreferencesDialog::BlenderAddonSettingsButtonClicked()
 	int Height = 720;
 	double Scale = 1.0f;
 
-	lcBlenderPreferencesDialog::GetBlenderPreferences(
-		Width,
-		Height,
-		Scale,
-		this);
+	lcBlenderPreferencesDialog::GetBlenderPreferences(Width, Height, Scale, nullptr, nullptr, this);
 #endif // !LC_DISABLE_BLENDER
 }
 

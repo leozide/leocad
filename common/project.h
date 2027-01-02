@@ -4,6 +4,7 @@
 #include "lc_assettypes.h"
 
 enum class lcModelSaveMode;
+enum class lcRenderScope;
 struct lcModelPieceRename;
 
 #define LC_HTML_SINGLEPAGE    0x01
@@ -157,7 +158,7 @@ public:
 	std::vector<lcPieceDataRef> GetRequiredPieceData() const;
 	std::vector<lcPiece*> GetRequiredSynthPieces() const;
 	lcResult<void> EnsureAssetsReady() const;
-	lcResult<void> ExportMainModel(const QString& FileName, const lcCamera* RenderCamera);
+	lcResult<void> ExportMainModel(const QString& FileName, const lcModel* Model, lcStep LastStep, const lcCamera* RenderCamera);
 	QImage GetMainModelImage(int Width, int Height);
 	lcResult<QByteArray> SerializeModel(const lcModel* Model, bool SelectedOnly, lcStep LastStep, lcModelSaveMode SaveMode) const;
 
@@ -174,7 +175,7 @@ public:
 	lcResult<void> ExportCOLLADA(const QString& SaveFileName);
 	lcResult<void> ExportCSV(const QString& SaveFileName);
 	lcResult<void> ExportHTML(const lcHTMLExportOptions& Options);
-	lcResult<void> ExportPOVRay(const QString& SaveFileName, const lcCamera* RenderCamera);
+	lcResult<void> ExportPOVRay(const QString& SaveFileName, const lcModel* Model, lcRenderScope Scope, const lcCamera* RenderCamera);
 	lcResult<void> ExportWavefront(const QString& SaveFileName);
 
 	void UpdatePieceData(lcPieceData* PieceData) const;

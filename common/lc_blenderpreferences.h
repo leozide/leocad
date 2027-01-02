@@ -2,6 +2,8 @@
 
 #if !LC_DISABLE_BLENDER
 
+#include "lc_model.h"
+
 #define LC_UNIX_SHELL                  "/bin/sh"
 #define LC_WINDOWS_SHELL               "cmd.exe"
 #define LC_BLENDER_ADDON_BLEND_FILE    "leocad.blend"
@@ -16,10 +18,10 @@ class lcBlenderPreferencesDialog : public QDialog
 	Q_OBJECT
 
 public:
-	explicit lcBlenderPreferencesDialog(int Width, int Height, double Scale, QWidget* Parent = nullptr);
+	explicit lcBlenderPreferencesDialog(int Width, int Height, double Scale, lcRenderScope* Scope, int* SelectedCamera, QWidget* Parent);
 	virtual ~lcBlenderPreferencesDialog();
 
-	static bool  GetBlenderPreferences(int& Width, int& Height, double& Scale, QWidget* Parent = nullptr);
+	static bool GetBlenderPreferences(int& Width, int& Height, double& Scale, lcRenderScope* Scope, int* SelectedCamera, QWidget* Parent);
 
 public slots:
 	void ShowPathsGroup();

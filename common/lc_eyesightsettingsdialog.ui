@@ -6,9 +6,35 @@
    <string>eyesight-ng Settings</string>
   </property>
   <property name="whatsThis">
-   <string>&lt;p&gt;&lt;b&gt;eyesight-ng Settings&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Set the image, the scene around the model and the renderer. Presets save the image and scene settings under a name, so you can switch between looks such as a sunny outdoor scene and a night scene.&lt;/p&gt;&lt;p&gt;Choose OK to apply these settings while the render dialog is open. Use Save to keep image and scene settings as a preset. Each new render dialog starts with Default and remembers your executable, LDraw library, and device.&lt;/p&gt;</string>
+   <string>&lt;p&gt;&lt;b&gt;eyesight-ng Settings&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Choose the model scope and camera, then set the image, scene, and renderer. Presets save the image and scene settings under a name, so you can switch between looks such as a sunny outdoor scene and a night scene.&lt;/p&gt;&lt;p&gt;Choose OK to apply these settings while the render dialog is open. Use Save to keep image and scene settings as a preset. Each new render dialog starts with Default and remembers your executable, LDraw library, and device.&lt;/p&gt;</string>
   </property>
   <layout class="QVBoxLayout" name="MainLayout">
+   <item>
+    <layout class="QFormLayout" name="RenderScopeLayout">
+     <item row="0" column="0">
+      <widget class="QLabel" name="RenderScopeLabel">
+       <property name="text"><string>Scope:</string></property>
+       <property name="buddy"><cstring>RenderScopeComboBox</cstring></property>
+      </widget>
+     </item>
+     <item row="0" column="1">
+      <widget class="QComboBox" name="RenderScopeComboBox">
+       <property name="toolTip"><string>Choose the model and building step to render.</string></property>
+      </widget>
+     </item>
+     <item row="1" column="0">
+      <widget class="QLabel" name="RenderCameraLabel">
+       <property name="text"><string>Camera:</string></property>
+       <property name="buddy"><cstring>RenderCameraComboBox</cstring></property>
+      </widget>
+     </item>
+     <item row="1" column="1">
+      <widget class="QComboBox" name="RenderCameraComboBox">
+       <property name="toolTip"><string>Choose the view to render.</string></property>
+      </widget>
+     </item>
+    </layout>
+   </item>
    <item>
     <widget class="QGroupBox" name="PresetGroup">
      <property name="whatsThis">

@@ -2,11 +2,15 @@
 
 #if !LC_DISABLE_RENDER_DIALOG
 
+#include "lc_model.h"
+
 // Settings of the eyesight-ng render mode. The scene part (image size, quality and the
 // look of the scene) can be saved as named scene presets; the executable, the LDraw
 // library and the device belong to the computer and are not part of a preset.
 struct lcEyesightSettings
 {
+	lcRenderScope RenderScope = lcRenderScope::Model;
+	int SelectedCamera = 0;
 	QString ExecutablePath;
 	QString LDrawPath;
 	QString Device;

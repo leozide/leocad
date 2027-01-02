@@ -4,6 +4,7 @@
 #include "lc_library.h"
 #include "lc_mainwindow.h"
 #include "lc_model.h"
+#include "camera.h"
 #include "lc_colors.h"
 #include "lc_colorpicker.h"
 #include "lc_profile.h"
@@ -217,7 +218,7 @@ enum AddonEnc
 	ADDON_FAIL
 };
 
-lcBlenderPreferencesDialog::lcBlenderPreferencesDialog(int Width, int Height, double Scale, QWidget* Parent)
+lcBlenderPreferencesDialog::lcBlenderPreferencesDialog(int Width, int Height, double Scale, lcRenderScope* Scope, int* SelectedCamera, QWidget* Parent)
 	: QDialog(Parent)
 {
 	setWindowTitle(tr("Blender LDraw Add-on Settings"));
@@ -230,12 +231,56 @@ lcBlenderPreferencesDialog::lcBlenderPreferencesDialog(int Width, int Height, do
 
 	mPreferences = new lcBlenderPreferences(Width,Height,Scale,Box);
 	setWhatsThis(Box->whatsThis());
+	mApplyButton = new QPushButton(tr("Apply"), this);
+	mApplyButton->setEnabled(false);
+	if (Scope && SelectedCamera)
+	{
+		QFormLayout* RenderForm = new QFormLayout();
+		QComboBox* ScopeComboBox = new QComboBox(this);
+		ScopeComboBox->setObjectName("RenderScopeComboBox");
+		ScopeComboBox->addItem(tr("Model"), static_cast<int>(lcRenderScope::Model));
+		ScopeComboBox->addItem(tr("Current Step"), static_cast<int>(lcRenderScope::CurrentStep));
+		ScopeComboBox->setToolTip(tr("Choose the model and building step to import or render."));
+		ScopeComboBox->setWhatsThis(tr("Model uses the complete main model. Current Step uses the model in the current tab through its selected building step."));
+		ScopeComboBox->setCurrentIndex(ScopeComboBox->findData(static_cast<int>(*Scope)));
+		RenderForm->addRow(tr("Scope:"), ScopeComboBox);
+		QComboBox* CameraComboBox = new QComboBox(this);
+		CameraComboBox->setObjectName("RenderCameraComboBox");
+		CameraComboBox->setToolTip(tr("Choose the view to render in Blender."));
+		CameraComboBox->setWhatsThis(tr("Current View uses the active view camera. Choose a model camera or All Cameras to render those views."));
+		RenderForm->addRow(tr("Camera:"), CameraComboBox);
+		Layout->insertLayout(1, RenderForm);
+		auto UpdateCameras = [ScopeComboBox, CameraComboBox]()
+		{
+			const lcRenderScope RenderScope = static_cast<lcRenderScope>(ScopeComboBox->currentData().toInt());
+			const lcModel* Model = gMainWindow->GetRenderModel(RenderScope);
+			CameraComboBox->clear();
+			CameraComboBox->addItem(QObject::tr("Current View"));
+			if (Model)
+			{
+				for (const std::unique_ptr<lcCamera>& Camera : Model->GetCameras())
+					CameraComboBox->addItem(Camera->GetName());
+				if (Model->GetCameras().size() > 1)
+					CameraComboBox->addItem(QObject::tr("All Cameras (%1)").arg(Model->GetCameras().size()));
+			}
+		};
+		connect(ScopeComboBox, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [UpdateCameras]() { UpdateCameras(); });
+		UpdateCameras();
+		CameraComboBox->setCurrentIndex(qBound(0, *SelectedCamera, CameraComboBox->count() - 1));
+		auto EnableApply = [this]() { mApplyButton->setEnabled(true); };
+		connect(ScopeComboBox, QOverload<int>::of(&QComboBox::currentIndexChanged), this, EnableApply);
+		connect(CameraComboBox, QOverload<int>::of(&QComboBox::currentIndexChanged), this, EnableApply);
+		connect(this, &QDialog::accepted, this, [Scope, SelectedCamera, ScopeComboBox, CameraComboBox]()
+		{
+			*Scope = static_cast<lcRenderScope>(ScopeComboBox->currentData().toInt());
+			*SelectedCamera = CameraComboBox->currentIndex();
+		});
+	}
 
 	QDialogButtonBox* ButtonBox;
 	ButtonBox = new QDialogButtonBox(this);
-	mApplyButton = new QPushButton(tr("Apply"), ButtonBox);
+	mApplyButton->setObjectName("ApplyButton");
 	mApplyButton->setToolTip(tr("Save the add-on paths and settings and close this dialog."));
-	mApplyButton->setEnabled(false);
 	ButtonBox->addButton(mApplyButton, QDialogButtonBox::ActionRole);
 	connect(mApplyButton, &QPushButton::clicked, this, &lcBlenderPreferencesDialog::accept);
 
@@ -273,9 +318,9 @@ lcBlenderPreferencesDialog::~lcBlenderPreferencesDialog()
 {
 }
 
-bool lcBlenderPreferencesDialog::GetBlenderPreferences(int& Width, int& Height, double & Scale, QWidget* Parent)
+bool lcBlenderPreferencesDialog::GetBlenderPreferences(int& Width, int& Height, double& Scale, lcRenderScope* Scope, int* SelectedCamera, QWidget* Parent)
 {
-	lcBlenderPreferencesDialog* Dialog = new lcBlenderPreferencesDialog(Width,Height,Scale,Parent);
+	lcBlenderPreferencesDialog* Dialog = new lcBlenderPreferencesDialog(Width, Height, Scale, Scope, SelectedCamera, Parent);
 
 	bool Ok = Dialog->exec() == QDialog::Accepted;
 

@@ -506,18 +506,18 @@ void lcPieceData::GetPartsList(int DefaultColorIndex, bool ScanSubModels, bool A
 		PartsList[this][DefaultColorIndex]++;
 }
 
-void lcPieceData::GetModelParts(const lcMatrix44& WorldMatrix, int DefaultColorIndex, std::vector<lcModelPartsEntry>& ModelParts) const
+void lcPieceData::AppendModelParts(const lcMatrix44& WorldMatrix, int DefaultColorIndex, std::vector<lcModelPartsEntry>& ModelParts) const
 {
 	if (IsModel())
 	{
-		mModel->GetModelParts(WorldMatrix, DefaultColorIndex, ModelParts);
+		mModel->AppendModelParts(WorldMatrix, DefaultColorIndex, ModelParts, LC_STEP_MAX);
 		return;
 	}
 	else if (IsProject())
 	{
 		const lcModel* const Model = mProject->GetMainModel();
 		if (Model)
-			Model->GetModelParts(WorldMatrix, DefaultColorIndex, ModelParts);
+			Model->AppendModelParts(WorldMatrix, DefaultColorIndex, ModelParts, LC_STEP_MAX);
 		return;
 	}
 

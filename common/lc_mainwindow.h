@@ -21,6 +21,7 @@ class lcTimelineWidget;
 class lcElidedLabel;
 class lcSpinnerWidget;
 enum class lcRenderDialogMode;
+enum class lcRenderScope;
 
 class lcModelTabWidget : public QWidget
 {
@@ -151,6 +152,7 @@ public:
 	}
 
 	lcModel* GetActiveModel() const;
+	lcModel* GetRenderModel(lcRenderScope Scope) const;
 	lcModelTabWidget* GetTabForView(lcView* View) const;
 
 	lcModel* GetCurrentTabModel() const

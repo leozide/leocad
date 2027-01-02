@@ -72,7 +72,7 @@ public:
 	quint32 GetAllowedTransforms() const override;
 	lcVector3 GetSectionPosition(quint32 Section) const override;
 
-	void SaveLDraw(QTextStream& Stream) const;
+	void SaveLDraw(QTextStream& Stream, lcStep Step = LC_STEP_MAX) const;
 	bool ParseLDrawLine(QTextStream& Stream);
 
 	void SetFileLine(int Line)
@@ -160,7 +160,7 @@ public:
 		return IsFocused();
 	}
 
-	void GetModelParts(const lcMatrix44& WorldMatrix, int DefaultColorIndex, std::vector<lcModelPartsEntry>& ModelParts) const;
+	void AppendModelParts(const lcMatrix44& WorldMatrix, int DefaultColorIndex, lcStep Step, std::vector<lcModelPartsEntry>& ModelParts) const;
 	void Initialize(const lcMatrix44& WorldMatrix, lcStep Step);
 	const lcBoundingBox& GetBoundingBox() const;
 	void CompareBoundingBox(const lcMatrix44& WorldMatrix, lcVector3& Min, lcVector3& Max) const;

@@ -959,7 +959,7 @@ lcResult<void> lcExportPOVRay(const QString& SaveFileName, const QString& ModelF
 		lcDiskFile TableFile(QFileInfo(QDir(LGEOPath), QLatin1String("lg_elements.lst")).absoluteFilePath());
 
 		if (!TableFile.Open(QIODevice::ReadOnly))
-			return lcUnexpected(tr("Could not find LGEO files in folder '%1'.").arg(LGEOPath));
+			return lcUnexpected(QCoreApplication::translate("lcExportPOVRay", "Could not find LGEO files in folder '%1'.").arg(LGEOPath));
 
 		while (TableFile.ReadLine(Line, sizeof(Line)))
 		{
@@ -1009,7 +1009,7 @@ lcResult<void> lcExportPOVRay(const QString& SaveFileName, const QString& ModelF
 		lcDiskFile LgeoColorFile(QFileInfo(QDir(LGEOPath), QLatin1String("lg_colors.lst")).absoluteFilePath());
 
 		if (!LgeoColorFile.Open(QIODevice::ReadOnly))
-			return lcUnexpected(tr("Could not find LGEO files in folder '%1'.").arg(LGEOPath));
+			return lcUnexpected(QCoreApplication::translate("lcExportPOVRay", "Could not find LGEO files in folder '%1'.").arg(LGEOPath));
 
 		while (LgeoColorFile.ReadLine(Line, sizeof(Line)))
 		{

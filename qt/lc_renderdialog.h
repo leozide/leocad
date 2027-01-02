@@ -17,6 +17,7 @@ enum class lcRenderDialogMode
 #if !LC_DISABLE_RENDER_DIALOG
 
 #include "lc_eyesightsettingsdialog.h"
+#include "lc_model.h"
 
 namespace Ui {
 class lcRenderDialog;
@@ -119,6 +120,8 @@ protected:
 	int mPreviewWidth;
 	int mPreviewHeight;
 	lcRenderDialogMode mDialogMode;
+	lcRenderScope mRenderScope = lcRenderScope::Model;
+	int mSelectedCamera = 0;
 	lcEyesightSettings mEyesightSettings;
 	double mScale;
 	std::vector<std::unique_ptr<lcCamera>> mRenderCameras;

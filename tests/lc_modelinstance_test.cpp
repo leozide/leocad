@@ -180,9 +180,11 @@ private slots:
 	void ArchiveSubpartPrecedence();
 	void LgeoLongColorTokens();
 	void RenderCameraExport();
+	void CurrentStepExport();
 	void ZipExtractionIntegrity_data();
 	void ZipExtractionIntegrity();
 #if !LC_DISABLE_BLENDER
+	void BlenderRenderControls();
 	void AddonExtraction_data();
 	void AddonExtraction();
 #endif
@@ -2945,6 +2947,46 @@ void lcModelInstanceTests::ZipExtractionIntegrity()
 }
 
 #if !LC_DISABLE_BLENDER
+void lcModelInstanceTests::BlenderRenderControls()
+{
+	const lcScopedTestProject RestoreProject(gApplication->CreateProject());
+	const QScopedValueRollback<lcMainWindow*> RestoreWindow(gMainWindow);
+	lcMainWindow Window;
+	Window.CreateWidgets();
+	Window.SetCurrentModelTab(lcGetActiveProject()->GetMainModel(), false);
+	lcRenderScope Scope = lcRenderScope::Model;
+	int Camera = 0;
+	Window.GetCurrentTabModel()->AddCamera(std::make_unique<lcCamera>(false));
+
+	// The crop preview cannot create an image without a shared OpenGL context.
+	QTimer::singleShot(0, &Window, []()
+	{
+		if (QMessageBox* Message = qobject_cast<QMessageBox*>(QApplication::activeModalWidget()))
+		{
+			const QString Text = Message->text();
+			Message->accept();
+			QCOMPARE(Text, QStringLiteral("Error creating images."));
+		}
+	});
+	lcBlenderPreferencesDialog Dialog(1280, 720, 1.0, &Scope, &Camera, &Window);
+	QPushButton* Apply = Dialog.findChild<QPushButton*>("ApplyButton");
+	QComboBox* ScopeBox = Dialog.findChild<QComboBox*>("RenderScopeComboBox");
+	QComboBox* CameraBox = Dialog.findChild<QComboBox*>("RenderCameraComboBox");
+	QVERIFY(Apply && ScopeBox && CameraBox);
+	Apply->setEnabled(false);
+	ScopeBox->setCurrentIndex(1);
+	QVERIFY(Apply->isEnabled());
+	Apply->setEnabled(false);
+	QCOMPARE(CameraBox->count(), 2);
+	CameraBox->setCurrentIndex(1);
+	QVERIFY(Apply->isEnabled());
+	QCOMPARE(Scope, lcRenderScope::Model);
+	QCOMPARE(Camera, 0);
+	Dialog.done(QDialog::Accepted);
+	QCOMPARE(Scope, lcRenderScope::CurrentStep);
+	QCOMPARE(Camera, 1);
+}
+
 void lcModelInstanceTests::AddonExtraction_data()
 {
 	QTest::addColumn<QByteArray>("Name");
@@ -3071,7 +3113,7 @@ void lcModelInstanceTests::LgeoLongColorTokens()
 	lcMainWindow Window;
 	Window.CreateWidgets();
 	Window.SetCurrentModelTab(Scope.Current.GetMainModel(), false);
-	QVERIFY(Scope.Current.ExportPOVRay(Directory.filePath("model.pov"), nullptr));
+	QVERIFY(Scope.Current.ExportPOVRay(Directory.filePath("model.pov"), Scope.Current.GetMainModel(), lcRenderScope::Model, nullptr));
 	QFile Output(Directory.filePath("model.pov"));
 	QVERIFY(Output.open(QIODevice::ReadOnly));
 	const QByteArray Scene = Output.readAll();
@@ -3084,11 +3126,70 @@ void lcModelInstanceTests::LgeoLongColorTokens()
 
 	lcSetProfileString(LC_PROFILE_POVRAY_LGEO_PATH, QString());
 	QFile PlainOutput(Directory.filePath("plain.pov"));
-	QVERIFY(Scope.Current.ExportPOVRay(PlainOutput.fileName(), nullptr));
+	QVERIFY(Scope.Current.ExportPOVRay(PlainOutput.fileName(), Scope.Current.GetMainModel(), lcRenderScope::Model, nullptr));
 	QVERIFY(PlainOutput.open(QIODevice::ReadOnly));
 	const QByteArray PlainScene = PlainOutput.readAll();
 	QVERIFY(PlainScene.contains("material { texture { lc_Red "));
 	QVERIFY(PlainScene.contains("material { lc_Trans_Clear }"));
+}
+
+void lcModelInstanceTests::CurrentStepExport()
+{
+	QTemporaryDir Directory;
+	QVERIFY(Directory.isValid());
+	QFile Input(Directory.filePath("steps.mpd"));
+	QVERIFY(Input.open(QIODevice::WriteOnly));
+	QImage Texture(1, 1, QImage::Format_RGB32);
+	Texture.fill(Qt::red);
+	QBuffer Buffer;
+	QVERIFY(Buffer.open(QIODevice::WriteOnly));
+	QVERIFY(Texture.save(&Buffer, "PNG"));
+	Input.write("0 FILE main.ldr\n0 Main\n"
+	            "1 16 0 0 0 1 0 0 0 1 0 0 0 1 tab.ldr\n"
+	            "0 FILE tab.ldr\n0 Tab\n"
+	            "0 !LEOCAD PIECE STEP_HIDE 2\n"
+	            "1 16 0 0 0 1 0 0 0 1 0 0 0 1 child.ldr\n"
+	            "1 16 10 0 0 1 0 0 0 1 0 0 0 1 moving.dat\n"
+	            "0 STEP\n"
+	            "1 16 30 0 0 1 0 0 0 1 0 0 0 1 later.dat\n"
+	            "0 FILE child.ldr\n0 Child\n"
+	            "1 16 20 0 0 1 0 0 0 1 0 0 0 1 first.dat\n"
+	            "0 STEP\n"
+	            "0 !TEXMAP START PLANAR 0 0 0 1 0 0 0 1 0 image.png\n"
+	            "3 16 0 0 0 1 0 0 0 1 0\n0 !TEXMAP END\n"
+	            "1 16 40 0 0 1 0 0 0 1 0 0 0 1 last.dat\n"
+	            "0 NOFILE\n0 !DATA image.png\n0 !: " + Buffer.data().toBase64() + "\n");
+	Input.close();
+
+	Project Document;
+	QVERIFY(Document.Load(Input.fileName()));
+	QCOMPARE(Document.GetModels().size(), size_t(3));
+	lcModel* Tab = Document.GetModels()[1].get();
+	QCOMPARE(Tab->GetPieces().size(), size_t(3));
+	lcPiece* Moving = Tab->GetPieces()[1].get();
+	Moving->SetPosition(lcVector3(10, 0, 0), 1, true);
+	Moving->SetPosition(lcVector3(90, 0, 0), 2, true);
+	Tab->SetCurrentStep(1, false);
+	QFile Output(Directory.filePath("export.ldr"));
+	QVERIFY(Document.ExportMainModel(Output.fileName(), Tab, Tab->GetCurrentStep(), nullptr));
+	QVERIFY(Output.open(QIODevice::ReadOnly));
+	const QByteArray Current = Output.readAll();
+	QVERIFY(Current.startsWith("0 FILE tab.ldr"));
+	QVERIFY(Current.contains("1 16 10 0 0 1 0 0 0 1 0 0 0 1 moving.dat"));
+	QVERIFY(!Current.contains("later.dat"));
+	QVERIFY(Current.contains("0 FILE child.ldr"));
+	QVERIFY(Current.contains("last.dat"));
+	QVERIFY(Current.contains("0 !DATA image.png"));
+	Output.close();
+
+	QVERIFY(Document.ExportMainModel(Output.fileName(), Document.GetMainModel(), 0, nullptr));
+	QVERIFY(Output.open(QIODevice::ReadOnly));
+	const QByteArray Complete = Output.readAll();
+	QVERIFY(Complete.startsWith("0 FILE main.ldr"));
+	QVERIFY(Complete.contains("1 16 90 0 0 1 0 0 0 1 0 0 0 1 moving.dat"));
+	QVERIFY(Complete.contains("later.dat"));
+	QVERIFY(!Complete.contains("child.ldr"));
+	QCOMPARE(Tab->GetCurrentStep(), lcStep(1));
 }
 
 void lcModelInstanceTests::RenderCameraExport()
@@ -3115,7 +3216,7 @@ void lcModelInstanceTests::RenderCameraExport()
 
 	const QString ProjectsPath = lcGetProfileString(LC_PROFILE_PROJECTS_PATH);
 	QFile ExportFile(Directory.filePath("completed.mpd"));
-	QVERIFY(Document.ExportMainModel(ExportFile.fileName(), &Camera));
+	QVERIFY(Document.ExportMainModel(ExportFile.fileName(), Document.GetMainModel(), 0, &Camera));
 	QCOMPARE(lcGetProfileString(LC_PROFILE_PROJECTS_PATH), ProjectsPath);
 	QVERIFY(ExportFile.open(QIODevice::ReadOnly));
 	QVERIFY(ExportFile.readLine().startsWith("0 FILE "));
@@ -3131,8 +3232,8 @@ void lcModelInstanceTests::RenderCameraExport()
 
 		QFile Render(Directory.filePath("render.pov"));
 		QFile Export(Directory.filePath("export.pov"));
-		QVERIFY(Document.ExportPOVRay(Render.fileName(), &Camera));
-		QVERIFY(Document.ExportPOVRay(Export.fileName(), nullptr));
+		QVERIFY(Document.ExportPOVRay(Render.fileName(), Document.GetMainModel(), lcRenderScope::Model, &Camera));
+		QVERIFY(Document.ExportPOVRay(Export.fileName(), Document.GetMainModel(), lcRenderScope::Model, nullptr));
 		QVERIFY(Render.open(QIODevice::ReadOnly));
 		QVERIFY(Export.open(QIODevice::ReadOnly));
 		const QByteArray Scene = Render.readAll();
@@ -5442,10 +5543,18 @@ void lcModelInstanceTests::CompletedGeometrySamplesSharedModels()
 	QCOMPARE(SecondInstance->GetWorldMatrix().GetTranslation(), lcVector3(1000, 0, 0));
 	QCOMPARE(Leaf->GetWorldMatrix().GetTranslation(), lcVector3(10, 0, 0));
 
-	const std::vector<lcModelPartsEntry> Parts = Main->GetModelParts();
+	SecondInstance->SetStepShow(2);
+	Main->SetCurrentStep(1, true);
+	const std::vector<lcModelPartsEntry> CurrentStepParts = Main->GetModelParts(lcRenderScope::CurrentStep);
+	QCOMPARE(CurrentStepParts.size(), size_t(1));
+	Main->SetCurrentStep(2, true);
+	QCOMPARE(Main->GetModelParts(lcRenderScope::CurrentStep).size(), size_t(2));
+	Main->SetCurrentStep(1, true);
+
+	const std::vector<lcModelPartsEntry> Parts = Main->GetModelParts(lcRenderScope::Model);
 
 	QCOMPARE(Parts.size(), size_t(2));
-	QCOMPARE(Shared->GetModelParts().size(), size_t(1));
+	QCOMPARE(Shared->GetModelParts(lcRenderScope::Model).size(), size_t(1));
 
 	for (size_t Index = 0; Index < Parts.size(); Index++)
 	{
@@ -6907,7 +7016,7 @@ void lcModelInstanceTests::CompletedExportEvaluatesExternalModels()
 	QCOMPARE(Leaf->GetWorldMatrix().GetTranslation(), CachedPosition);
 
 	const QString ExportName = Directory.filePath("completed.ldr");
-	QVERIFY(Host.ExportMainModel(ExportName, nullptr));
+	QVERIFY(Host.ExportMainModel(ExportName, Host.GetMainModel(), 0, nullptr));
 
 	QFile ExportFile(ExportName);
 	QVERIFY(ExportFile.open(QIODevice::ReadOnly));
@@ -6924,7 +7033,7 @@ void lcModelInstanceTests::CompletedExportEvaluatesExternalModels()
 
 	QCOMPARE(Leaf->GetWorldMatrix().GetTranslation(), CachedPosition);
 
-	std::vector<lcModelPartsEntry> Parts = Root->GetModelParts();
+	std::vector<lcModelPartsEntry> Parts = Root->GetModelParts(lcRenderScope::Model);
 	QCOMPARE(Parts.size(), size_t(1));
 	Parts.front().WorldMatrix.SetTranslation(lcVector3(200, 0, 0));
 	QFile CustomOBJ(Directory.filePath("custom.obj"));
@@ -7023,7 +7132,7 @@ void lcModelInstanceTests::TexturedDirectGeometry3DS()
 	QVERIFY(ExportFile.open(QIODevice::ReadOnly));
 	const QByteArray Bytes = ExportFile.readAll();
 
-	const std::vector<lcModelPartsEntry> Parts = Main->GetModelParts();
+	const std::vector<lcModelPartsEntry> Parts = Main->GetModelParts(lcRenderScope::Model);
 	const lcVector3 AmbientColor(0.25f, 0.5f, 0.75f);
 	QFile CustomFile(Directory.filePath("custom.3ds"));
 	QVERIFY(lcExport3DStudio(CustomFile.fileName(), Parts, AmbientColor));
@@ -9596,6 +9705,8 @@ void lcModelInstanceTests::CameraContexts(lcMainWindow* Window, lcView* View, lc
 	QVERIFY(SameMatrix(View->GetWorldViewMatrix(), CachedNestedCamera.ViewMatrix));
 
 	lcCamera Copy(true);
+	QCOMPARE(Window->GetActiveModel(), B);
+	QCOMPARE(Window->GetRenderModel(lcRenderScope::CurrentStep), Main);
 	View->CopyCameraPosition(&Copy);
 	QVERIFY(SameMatrix(Copy.mWorldView, ExpectedView));
 	BCamera->UpdatePosition(1);
@@ -9620,6 +9731,8 @@ void lcModelInstanceTests::CameraContexts(lcMainWindow* Window, lcView* View, lc
 
 	Window->SetCurrentModelTab(B, false);
 	lcView* BView = Window->GetActiveView();
+	QCOMPARE(Window->GetRenderModel(lcRenderScope::CurrentStep), B);
+	QCOMPARE(Window->GetRenderModel(lcRenderScope::Model), Main);
 	BView->SetCameraIndex(0);
 	const lcMatrix44 BTabView = BView->GetWorldViewMatrix();
 	Window->SetCurrentModelTab(Main, false);
@@ -9643,7 +9756,7 @@ void lcModelInstanceTests::CameraContexts(lcMainWindow* Window, lcView* View, lc
 	const auto CheckLightExport = [&](lcLight* Light, const lcMatrix44& Transform)
 	{
 		const QString FileName = ExportDirectory.filePath("lights.pov");
-		QVERIFY(lcGetActiveProject()->ExportPOVRay(FileName, nullptr));
+		QVERIFY(lcGetActiveProject()->ExportPOVRay(FileName, lcGetActiveProject()->GetMainModel(), lcRenderScope::Model, nullptr));
 		QFile File(FileName);
 		QVERIFY(File.open(QIODevice::ReadOnly));
 		const QByteArray Contents = File.readAll();

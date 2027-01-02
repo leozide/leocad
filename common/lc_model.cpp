@@ -663,13 +663,14 @@ void lcModel::SaveLDraw(QTextStream& Stream, bool SelectedOnly, lcStep LastStep,
 	int CurrentLine = 0;
 	int AddedSteps = 0;
 	bool SavedStep = false;
+	const lcStep ExportStep = SaveMode == lcModelSaveMode::CompletedModel && LastStep ? LastStep : LC_STEP_MAX;
 
 	for (const std::unique_ptr<lcPiece>& Piece : mPieces)
 	{
 		if (SelectedOnly && !Piece->IsSelected())
 			continue;
 
-		if (SaveMode == lcModelSaveMode::CompletedModel && !Piece->IsVisibleInSubModel())
+		if (SaveMode == lcModelSaveMode::CompletedModel && !Piece->IsVisible(ExportStep))
 			continue;
 
 		while (Piece->GetFileLine() > CurrentLine && CurrentLine < mFileLines.size())
@@ -787,7 +788,7 @@ void lcModel::SaveLDraw(QTextStream& Stream, bool SelectedOnly, lcStep LastStep,
 			}
 		}
 
-		Piece->SaveLDraw(Stream);
+		Piece->SaveLDraw(Stream, ExportStep);
 
 		if (Piece->mPieceData->GetSynthInfo())
 			Stream << QLatin1String("0 !LEOCAD SYNTH END\r\n");
@@ -4762,13 +4763,14 @@ void lcModel::GetPartsListForStep(lcStep Step, int DefaultColorIndex, lcPartsLis
 	}
 }
 
-std::vector<lcModelPartsEntry> lcModel::GetModelParts() const
+std::vector<lcModelPartsEntry> lcModel::GetModelParts(lcRenderScope Scope) const
 {
 	WaitForAssets();
 
 	std::vector<lcModelPartsEntry> ModelParts;
+	const lcStep Step = Scope == lcRenderScope::CurrentStep ? mCurrentStep : LC_STEP_MAX;
 
-	GetModelParts(lcMatrix44Identity(), gDefaultColor, ModelParts);
+	AppendModelParts(lcMatrix44Identity(), gDefaultColor, ModelParts, Step);
 
 	ModelParts.erase(std::remove_if(ModelParts.begin(), ModelParts.end(), [](const lcModelPartsEntry& ModelPart)
 	{
@@ -4780,13 +4782,13 @@ std::vector<lcModelPartsEntry> lcModel::GetModelParts() const
 	return ModelParts;
 }
 
-void lcModel::GetModelParts(const lcMatrix44& WorldMatrix, int DefaultColorIndex, std::vector<lcModelPartsEntry>& ModelParts) const
+void lcModel::AppendModelParts(const lcMatrix44& WorldMatrix, int DefaultColorIndex, std::vector<lcModelPartsEntry>& ModelParts, lcStep Step) const
 {
 	if (mHasDirectGeometry && mPieceData->GetMesh())
 		ModelParts.emplace_back(lcModelPartsEntry{ WorldMatrix, mPieceData.Get(), mPieceData->GetMesh(), DefaultColorIndex });
 
 	for (const std::unique_ptr<lcPiece>& Piece : mPieces)
-		Piece->GetModelParts(WorldMatrix, DefaultColorIndex, ModelParts);
+		Piece->AppendModelParts(WorldMatrix, DefaultColorIndex, Step, ModelParts);
 }
 
 void lcModel::GetSelectionInformation(int* Flags, std::vector<lcObject*>& Selection, lcObject** Focus) const

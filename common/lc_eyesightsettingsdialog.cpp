@@ -3,6 +3,8 @@
 #include "lc_profile.h"
 #include "lc_library.h"
 #include "lc_application.h"
+#include "lc_mainwindow.h"
+#include "camera.h"
 #include "lc_qutils.h"
 
 #if !LC_DISABLE_RENDER_DIALOG
@@ -245,6 +247,26 @@ lcEyesightSettingsDialog::lcEyesightSettingsDialog(QWidget* Parent, const lcEyes
 {
 	ui->setupUi(this);
 	lcSetupDialogHelp(this, ui->ButtonBox);
+	ui->RenderScopeComboBox->addItem(tr("Model"), static_cast<int>(lcRenderScope::Model));
+	ui->RenderScopeComboBox->addItem(tr("Current Step"), static_cast<int>(lcRenderScope::CurrentStep));
+	ui->RenderScopeComboBox->setCurrentIndex(ui->RenderScopeComboBox->findData(static_cast<int>(Settings.RenderScope)));
+	auto UpdateRenderCameras = [this]()
+	{
+		const lcRenderScope Scope = static_cast<lcRenderScope>(ui->RenderScopeComboBox->currentData().toInt());
+		const lcModel* Model = gMainWindow->GetRenderModel(Scope);
+		ui->RenderCameraComboBox->clear();
+		ui->RenderCameraComboBox->addItem(tr("Current View"));
+		if (Model)
+		{
+			for (const std::unique_ptr<lcCamera>& Camera : Model->GetCameras())
+				ui->RenderCameraComboBox->addItem(Camera->GetName());
+			if (Model->GetCameras().size() > 1)
+				ui->RenderCameraComboBox->addItem(tr("All Cameras (%1)").arg(Model->GetCameras().size()));
+		}
+	};
+	connect(ui->RenderScopeComboBox, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [UpdateRenderCameras]() { UpdateRenderCameras(); });
+	UpdateRenderCameras();
+	ui->RenderCameraComboBox->setCurrentIndex(qBound(0, Settings.SelectedCamera, ui->RenderCameraComboBox->count() - 1));
 
 	ui->WidthEdit->setValidator(new QIntValidator(1, LC_MAX_IMAGE_DIMENSION, ui->WidthEdit));
 	ui->HeightEdit->setValidator(new QIntValidator(1, LC_MAX_IMAGE_DIMENSION, ui->HeightEdit));
@@ -395,6 +417,8 @@ lcEyesightSettings lcEyesightSettingsDialog::GetSettings() const
 	Settings.ExecutablePath = QDir::fromNativeSeparators(ui->ExecutableEdit->text().trimmed());
 	Settings.LDrawPath = QDir::fromNativeSeparators(ui->LDrawEdit->text().trimmed());
 	Settings.Device = ui->DeviceComboBox->currentText();
+	Settings.RenderScope = static_cast<lcRenderScope>(ui->RenderScopeComboBox->currentData().toInt());
+	Settings.SelectedCamera = ui->RenderCameraComboBox->currentIndex();
 
 	Settings.PresetName = ui->PresetComboBox->currentData().toString();
 	Settings.Width = ui->WidthEdit->validator()->locale().toInt(ui->WidthEdit->text());

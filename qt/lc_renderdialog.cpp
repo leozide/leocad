@@ -62,6 +62,7 @@ lcRenderDialog::lcRenderDialog(QWidget* Parent, lcRenderDialogMode RenderDialogM
 	mWidth = lcGetProfileInt(LC_PROFILE_RENDER_WIDTH);
 	mHeight = lcGetProfileInt(LC_PROFILE_RENDER_HEIGHT);
 	mQuality = lcGetProfileRenderQuality();
+	mRenderScope = static_cast<lcRenderScope>(qBound(0, lcGetProfileInt(LC_PROFILE_RENDER_SCOPE), 1));
 	mScale = 1.0f;
 
 	ui->OutputEdit->setText(lcGetActiveProject()->GetImageFileName(false));
@@ -89,8 +90,8 @@ lcRenderDialog::lcRenderDialog(QWidget* Parent, lcRenderDialogMode RenderDialogM
 	{
 		setWindowTitle(tr("POV-Ray Image Render"));
 
-		setWhatsThis(tr("<p><b>POV-Ray Image Render</b></p><p>Render the main model using POV-Ray at its last building step. Choose an output image, then use Settings to set its dimensions and quality. Select Render to start.</p><p>The preview is scaled to fit the dialog. View Log shows diagnostic output when available.</p>"));
-		mRenderButton->setToolTip(tr("Render the main model with POV-Ray."));
+		setWhatsThis(tr("<p><b>POV-Ray Image Render</b></p><p>Render the model or current step using POV-Ray. Choose an output image, then use Settings to choose the model scope, camera, image dimensions, and quality. Select Render to start.</p><p>The preview is scaled to fit the dialog. View Log shows diagnostic output when available.</p>"));
+		mRenderButton->setToolTip(tr("Render the complete main model or the current step with POV-Ray."));
 		mSettingsButton->setToolTip(tr("Set the POV-Ray image dimensions and render quality."));
 		mSettingsButton->setWhatsThis(tr("<p><b>POV-Ray Settings</b></p><p>Choose the image width and height in pixels and the rendering quality. Higher resolution and quality can increase rendering time.</p>"));
 	}
@@ -98,23 +99,24 @@ lcRenderDialog::lcRenderDialog(QWidget* Parent, lcRenderDialogMode RenderDialogM
 	{
 		setWindowTitle(tr("eyesight-ng Image Render"));
 
-		setWhatsThis(tr("<p><b>eyesight-ng Image Render</b></p><p>Render the main model at its last building step with eyesight-ng, a path tracer based on Cycles. The image is rendered from the current view or a camera of the model, with the lights of the model. eyesight-ng is a separate program: configure its executable through Settings, choose an output image, then select Render.</p><p>The preview shows the image while it is being rendered. View Log shows diagnostic output when available.</p>"));
+		setWhatsThis(tr("<p><b>eyesight-ng Image Render</b></p><p>Render the complete main model or the current step with eyesight-ng, a path tracer based on Cycles. The image is rendered from the current view or a camera of the model, with the lights of the model. eyesight-ng is a separate program: configure its executable through Settings, choose an output image, then select Render.</p><p>The preview shows the image while it is being rendered. View Log shows diagnostic output when available.</p>"));
 		mSettingsButton->setToolTip(tr("Set the image, the scene around the model and the eyesight-ng renderer."));
 		mSettingsButton->setWhatsThis(tr("<p><b>eyesight-ng Settings</b></p><p>Set the image size, quality and background, the environment and sun around the model, the stud logo, and the eyesight-ng executable, LDraw library and device. Scene templates save the image and scene settings under a name.</p>"));
 
 		mEyesightSettings = lcEyesightSettings::LoadRendererSettings();
+		mEyesightSettings.RenderScope = mRenderScope;
 		UpdateEyesightRenderButton();
 	}
 	else
 	{
 		setWindowTitle(tr("Blender Image Render"));
-		setWhatsThis(tr("<p><b>Blender Image Render</b></p><p>Render the main model with the Blender LDraw add-on at its last building step. Configure Blender and its add-on through Settings. Choose an output image and select Render, or select Open in Blender to edit the model without rendering an image.</p><p>The preview is scaled to fit the dialog. View Log shows diagnostic output when available.</p>"));
+		setWhatsThis(tr("<p><b>Blender Image Render</b></p><p>Render the complete main model or the current step with the Blender LDraw add-on. Configure Blender and its add-on through Settings. Choose an output image and select Render, or select Open in Blender to edit the model without rendering an image.</p><p>The preview is scaled to fit the dialog. View Log shows diagnostic output when available.</p>"));
 		mSettingsButton->setWhatsThis(tr("<p><b>Blender Settings</b></p><p>Configure the Blender executable, LDraw import modules, library paths, and render settings. Blender and an import module must be configured before rendering or opening the model.</p>"));
 
 		mSettingsButton->setToolTip(tr("Configure Blender, its add-on, and render settings."));
 
 		mOpenInBlenderButton = ui->buttonBox->addButton(tr("Open in Blender"), QDialogButtonBox::ActionRole);
-		mOpenInBlenderButton->setWhatsThis(tr("<p><b>Open in Blender</b></p><p>Import the main model at its last building step into Blender for editing. Configure Blender and its LDraw import add-on through Settings if this action is unavailable.</p>"));
+		mOpenInBlenderButton->setWhatsThis(tr("<p><b>Open in Blender</b></p><p>Import the complete main model or the current step into Blender for editing. Configure Blender and its LDraw import add-on through Settings if this action is unavailable.</p>"));
 		connect(mOpenInBlenderButton, &QPushButton::clicked, this, [this]() { RenderBlender(nullptr); });
 		UpdateBlenderButtons();
 
@@ -165,9 +167,9 @@ void lcRenderDialog::UpdateBlenderButtons()
 	const QString Configure = tr("Blender not configured. Use Settings to configure.");
 
 	mRenderButton->setEnabled(Configured);
-	mRenderButton->setToolTip(Configured ? tr("Render the main model with Blender.") : Configure);
+	mRenderButton->setToolTip(Configured ? tr("Render the complete main model or the current step with Blender.") : Configure);
 	mOpenInBlenderButton->setEnabled(Configured);
-	mOpenInBlenderButton->setToolTip(Configured ? tr("Import the main model and open it in Blender.") : Configure);
+	mOpenInBlenderButton->setToolTip(Configured ? tr("Open the complete main model or the current step in Blender.") : Configure);
 }
 
 void lcRenderDialog::UpdateEyesightRenderButton()
@@ -175,7 +177,7 @@ void lcRenderDialog::UpdateEyesightRenderButton()
 	const bool EyesightConfigured = QFileInfo(mEyesightSettings.ExecutablePath).isExecutable();
 
 	mRenderButton->setEnabled(EyesightConfigured);
-	mRenderButton->setToolTip(EyesightConfigured ? tr("Render the main model with eyesight-ng.") : tr("eyesight-ng not configured. Use Settings to configure."));
+	mRenderButton->setToolTip(EyesightConfigured ? tr("Render the complete main model or the current step with eyesight-ng.") : tr("eyesight-ng not configured. Use Settings to configure."));
 }
 
 void lcRenderDialog::CloseProcess()
@@ -220,7 +222,6 @@ void lcRenderDialog::FinishRender()
 
 	mRenderButton->setText(tr("Render"));
 	mSettingsButton->setEnabled(true);
-	ui->CameraComboBox->setEnabled(ui->CameraComboBox->count() > 1);
 	ui->OutputEdit->setEnabled(true);
 	ui->OutputBrowseButton->setEnabled(true);
 	ui->RenderProgress->setFormat("%p%");
@@ -273,20 +274,20 @@ void lcRenderDialog::RenderButtonClicked()
 		return;
 	}
 
-	const lcModel* Model = lcGetActiveProject()->GetMainModel();
+	const lcModel* Model = gMainWindow->GetRenderModel(mRenderScope);
 	const lcView* ActiveView = gMainWindow->GetActiveView();
 
 	if (!Model || !ActiveView)
 		return;
 
-	const int Selected = ui->CameraComboBox->currentIndex();
+	const int Selected = mSelectedCamera;
 	const std::vector<std::unique_ptr<lcCamera>>& Cameras = Model->GetCameras();
 	const int CameraCount = static_cast<int>(Cameras.size());
 
 	if (Selected > 0 && CameraCount > 0)
 	{
 		const bool AllCameras = Selected == CameraCount + 1;
-		const lcStep Step = Model->GetLastStep();
+		const lcStep Step = mRenderScope == lcRenderScope::Model ? Model->GetLastStep() : Model->GetCurrentStep();
 
 		for (int CameraIndex = 0; CameraIndex < CameraCount; CameraIndex++)
 		{
@@ -365,7 +366,6 @@ void lcRenderDialog::RenderButtonClicked()
 		mOpenInBlenderButton->setEnabled(false);
 
 	mSettingsButton->setEnabled(false);
-	ui->CameraComboBox->setEnabled(false);
 	ui->OutputEdit->setEnabled(false);
 	ui->OutputBrowseButton->setEnabled(false);
 	StartRenderCamera();
@@ -415,7 +415,8 @@ void lcRenderDialog::RenderPOVRay(const lcCamera* Camera)
 
 	QApplication::setOverrideCursor(Qt::WaitCursor);
 
-	lcResult<void> ExportResult = lcGetActiveProject()->ExportPOVRay(FileName, Camera);
+	const lcModel* Model = gMainWindow->GetRenderModel(mRenderScope);
+	lcResult<void> ExportResult = lcGetActiveProject()->ExportPOVRay(FileName, Model, mRenderScope, Camera);
 
 	QGuiApplication::restoreOverrideCursor();
 
@@ -598,7 +599,7 @@ void lcRenderDialog::RenderBlender(const lcCamera* Camera)
 	const QDir BlenderDirectory(QDir(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)).filePath(QLatin1String("Blender")));
 	const QString DefaultBlendFile = BlenderDirectory.filePath(QStringLiteral("config/") + QLatin1String(LC_BLENDER_ADDON_BLEND_FILE));
 
-	lcModel* Model = lcGetActiveProject()->GetMainModel();
+	lcModel* Model = gMainWindow->GetRenderModel(mRenderScope);
 	if (!Model)
 		return;
 
@@ -621,7 +622,18 @@ void lcRenderDialog::RenderBlender(const lcCamera* Camera)
 		ModelFile.setAutoRemove(false);
 	}
 
-	lcResult<void> ExportResult = lcGetActiveProject()->ExportMainModel(ModelFileName, Camera);
+	const lcStep LastStep = mRenderScope == lcRenderScope::Model ? 0 : Model->GetCurrentStep();
+	lcCamera CurrentView(true);
+	const lcCamera* ExportCamera = Camera;
+	if (!Camera && mRenderScope == lcRenderScope::CurrentStep)
+	{
+		const lcView* View = gMainWindow->GetActiveView();
+		View->CopyCameraPosition(&CurrentView);
+		CurrentView.SetName(View->GetCamera()->GetName());
+		ExportCamera = &CurrentView;
+	}
+
+	lcResult<void> ExportResult = lcGetActiveProject()->ExportMainModel(ModelFileName, Model, LastStep, ExportCamera);
 
 	if (!ExportResult)
 	{
@@ -738,7 +750,9 @@ void lcRenderDialog::RenderEyesight(const lcCamera& Camera)
 
 	QApplication::setOverrideCursor(Qt::WaitCursor);
 
-	lcResult<void> ExportResult = lcGetActiveProject()->ExportMainModel(ModelFileName, &Camera);
+	const lcModel* Model = gMainWindow->GetRenderModel(mRenderScope);
+	const lcStep LastStep = mRenderScope == lcRenderScope::Model ? 0 : Model->GetCurrentStep();
+	lcResult<void> ExportResult = lcGetActiveProject()->ExportMainModel(ModelFileName, Model, LastStep, &Camera);
 
 	QGuiApplication::restoreOverrideCursor();
 
@@ -783,25 +797,10 @@ void lcRenderDialog::ResetEyesightRun()
 
 void lcRenderDialog::PopulateCameras()
 {
-	while (ui->CameraComboBox->count() > 1)
-		ui->CameraComboBox->removeItem(ui->CameraComboBox->count() - 1);
-
-	ui->CameraComboBox->setCurrentIndex(0);
-
-	const lcModel* Model = lcGetActiveProject()->GetMainModel();
-
-	if (Model)
-	{
-		const std::vector<std::unique_ptr<lcCamera>>& Cameras = Model->GetCameras();
-
-		for (const std::unique_ptr<lcCamera>& Camera : Cameras)
-			ui->CameraComboBox->addItem(Camera->GetName());
-
-		if (Cameras.size() > 1)
-			ui->CameraComboBox->addItem(tr("All Cameras (%1)").arg(Cameras.size()));
-	}
-
-	ui->CameraComboBox->setEnabled(ui->CameraComboBox->count() > 1);
+	const lcModel* Model = gMainWindow->GetRenderModel(mRenderScope);
+	const int CameraCount = Model ? static_cast<int>(Model->GetCameras().size()) : 0;
+	const int Maximum = CameraCount + (CameraCount > 1 ? 1 : 0);
+	mSelectedCamera = qBound(0, mSelectedCamera, Maximum);
 }
 
 void lcRenderDialog::UpdateEyesightPreview()
@@ -1098,6 +1097,36 @@ void lcRenderDialog::SettingsButtonClicked()
 
 		QFormLayout* Layout = new QFormLayout(&Dialog);
 
+		QComboBox* ScopeComboBox = new QComboBox(&Dialog);
+		ScopeComboBox->addItem(tr("Model"), static_cast<int>(lcRenderScope::Model));
+		ScopeComboBox->addItem(tr("Current Step"), static_cast<int>(lcRenderScope::CurrentStep));
+		ScopeComboBox->setCurrentIndex(ScopeComboBox->findData(static_cast<int>(mRenderScope)));
+		ScopeComboBox->setToolTip(tr("Choose the model and building step to render."));
+		ScopeComboBox->setWhatsThis(tr("Model renders the complete model. Current Step renders the model in the current tab through its selected building step."));
+		Layout->addRow(tr("Scope:"), ScopeComboBox);
+
+		QComboBox* CameraComboBox = new QComboBox(&Dialog);
+		CameraComboBox->setToolTip(tr("Choose the view to render."));
+		CameraComboBox->setWhatsThis(tr("Current View uses the active view camera. Choose a model camera or All Cameras to render those views."));
+		Layout->addRow(tr("Camera:"), CameraComboBox);
+		auto UpdateSettingsCameras = [ScopeComboBox, CameraComboBox]()
+		{
+			const lcRenderScope Scope = static_cast<lcRenderScope>(ScopeComboBox->currentData().toInt());
+			const lcModel* Model = gMainWindow->GetRenderModel(Scope);
+			CameraComboBox->clear();
+			CameraComboBox->addItem(tr("Current View"));
+			if (Model)
+			{
+				for (const std::unique_ptr<lcCamera>& Camera : Model->GetCameras())
+					CameraComboBox->addItem(Camera->GetName());
+				if (Model->GetCameras().size() > 1)
+					CameraComboBox->addItem(tr("All Cameras (%1)").arg(Model->GetCameras().size()));
+			}
+		};
+		QObject::connect(ScopeComboBox, QOverload<int>::of(&QComboBox::currentIndexChanged), &Dialog, [UpdateSettingsCameras]() { UpdateSettingsCameras(); });
+		UpdateSettingsCameras();
+		CameraComboBox->setCurrentIndex(qBound(0, mSelectedCamera, CameraComboBox->count() - 1));
+
 		QLineEdit* WidthEdit = new QLineEdit(&Dialog);
 		Layout->addRow(tr("Width:"), WidthEdit);
 
@@ -1168,11 +1197,15 @@ void lcRenderDialog::SettingsButtonClicked()
 
 		mWidth = Width;
 		mHeight = Height;
+		mRenderScope = static_cast<lcRenderScope>(ScopeComboBox->currentData().toInt());
+		mSelectedCamera = CameraComboBox->currentIndex();
+		PopulateCameras();
 		mQuality = static_cast<lcPOVRayRenderQuality>(QualityComboBox->currentIndex());
 
 		lcSetProfileInt(LC_PROFILE_RENDER_WIDTH, mWidth);
 		lcSetProfileInt(LC_PROFILE_RENDER_HEIGHT, mHeight);
 		lcSetProfileRenderQuality(mQuality);
+		lcSetProfileInt(LC_PROFILE_RENDER_SCOPE, static_cast<int>(mRenderScope));
 	}
 	else if (mDialogMode == lcRenderDialogMode::RenderEyesight)
 	{
@@ -1182,12 +1215,20 @@ void lcRenderDialog::SettingsButtonClicked()
 			return;
 
 		mEyesightSettings = Dialog.GetSettings();
+		mRenderScope = mEyesightSettings.RenderScope;
+		mSelectedCamera = mEyesightSettings.SelectedCamera;
+		PopulateCameras();
+		lcSetProfileInt(LC_PROFILE_RENDER_SCOPE, static_cast<int>(mRenderScope));
 		mEyesightSettings.SaveRendererSettings();
 		UpdateEyesightRenderButton();
 	}
 	else
 	{
-		lcBlenderPreferencesDialog::GetBlenderPreferences(mWidth, mHeight, mScale, this);
+		if (lcBlenderPreferencesDialog::GetBlenderPreferences(mWidth, mHeight, mScale, &mRenderScope, &mSelectedCamera, this))
+		{
+			PopulateCameras();
+			lcSetProfileInt(LC_PROFILE_RENDER_SCOPE, static_cast<int>(mRenderScope));
+		}
 		UpdateBlenderButtons();
 	}
 }

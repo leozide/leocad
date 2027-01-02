@@ -2146,6 +2146,7 @@ lcResult<QByteArray> Project::SerializeModel(const lcModel* Root, bool SelectedO
 		const lcModel* Model;
 		QString Name;
 		bool SelectedOnly;
+		lcStep LastStep;
 	};
 
 	std::vector<ExportEntry> Models;
@@ -2167,14 +2168,15 @@ lcResult<QByteArray> Project::SerializeModel(const lcModel* Root, bool SelectedO
 		}
 
 		Names.emplace(Key, Model);
-		Models.push_back({ Model, Name, FilterSelection });
+		const lcStep ModelLastStep = Model == Root ? LastStep : 0;
+		Models.push_back({ Model, Name, FilterSelection, ModelLastStep });
 
 		for (const std::unique_ptr<lcPiece>& Piece : Model->GetPieces())
 		{
-			if ((FilterSelection && !Piece->IsSelected()) || (LastStep && Piece->GetStepShow() > LastStep))
+			if ((FilterSelection && !Piece->IsSelected()) || (ModelLastStep && Piece->GetStepShow() > ModelLastStep))
 				continue;
 
-			if (SaveMode == lcModelSaveMode::CompletedModel && !Piece->IsVisibleInSubModel())
+			if (SaveMode == lcModelSaveMode::CompletedModel && !Piece->IsVisible(ModelLastStep ? ModelLastStep : LC_STEP_MAX))
 				continue;
 
 			const lcPieceData* PieceData = Piece->mPieceData.Get();
@@ -2234,7 +2236,7 @@ lcResult<QByteArray> Project::SerializeModel(const lcModel* Root, bool SelectedO
 			Owners.push_back(Owner);
 
 		std::set<QString>& Required = RequiredNames[Owner];
-		const std::vector<std::string> References = lcMeshLoader::GetTextureReferences(SerializeModelText(Entry.Model, Entry.SelectedOnly, LastStep, SaveMode));
+		const std::vector<std::string> References = lcMeshLoader::GetTextureReferences(SerializeModelText(Entry.Model, Entry.SelectedOnly, Entry.LastStep, SaveMode));
 
 		for (const std::string& Name : References)
 		{
@@ -2288,7 +2290,7 @@ lcResult<QByteArray> Project::SerializeModel(const lcModel* Root, bool SelectedO
 					break;
 				}
 
-		Append(SerializeStoredModel(Entry.Model, Entry.Name, Original, MPD, Entry.SelectedOnly, LastStep, SaveMode));
+		Append(SerializeStoredModel(Entry.Model, Entry.Name, Original, MPD, Entry.SelectedOnly, Entry.LastStep, SaveMode));
 	}
 
 	for (const std::shared_ptr<const lcEmbeddedData>& Data : Assets)
@@ -2388,16 +2390,14 @@ lcResult<lcModel*> Project::ImportClipboard(const lcClipboardData& Clipboard, co
 	return Wrapper.release();
 }
 
-lcResult<void> Project::ExportMainModel(const QString& FileName, const lcCamera* RenderCamera)
+lcResult<void> Project::ExportMainModel(const QString& FileName, const lcModel* Model, lcStep LastStep, const lcCamera* RenderCamera)
 {
-	lcModel* Model = GetMainModel();
-
 	if (!Model)
 		return lcUnexpected(tr("Nothing to export."));
 
 	Model->WaitForAssets();
 
-	lcResult<QByteArray> Result = SerializeModel(Model, false, 0, lcModelSaveMode::CompletedModel);
+	lcResult<QByteArray> Result = SerializeModel(Model, false, LastStep, lcModelSaveMode::CompletedModel);
 
 	if (!Result)
 		return lcUnexpected(Result.error());
@@ -2456,7 +2456,7 @@ lcResult<void> Project::Export3DStudio(const QString& SaveFileName)
 	if (!MainModel)
 		return lcUnexpected(tr("Nothing to export."));
 
-	return lcExport3DStudio(SaveFileName, MainModel->GetModelParts(), MainModel->GetProperties().mAmbientColor);
+	return lcExport3DStudio(SaveFileName, MainModel->GetModelParts(lcRenderScope::Model), MainModel->GetProperties().mAmbientColor);
 }
 
 lcResult<void> Project::ExportBrickLink(const QString& SaveFileName)
@@ -2479,7 +2479,7 @@ lcResult<void> Project::ExportCOLLADA(const QString& SaveFileName)
 	if (!MainModel)
 		return lcUnexpected(tr("Nothing to export."));
 
-	return lcExportCOLLADA(SaveFileName, MainModel->GetModelParts());
+	return lcExportCOLLADA(SaveFileName, MainModel->GetModelParts(lcRenderScope::Model));
 }
 
 lcResult<void> Project::ExportCSV(const QString& SaveFileName)
@@ -2803,11 +2803,9 @@ lcResult<void> Project::ExportHTML(const lcHTMLExportOptions& Options)
 	return lcResult<void>();
 }
 
-lcResult<void> Project::ExportPOVRay(const QString& SaveFileName, const lcCamera* RenderCamera)
+lcResult<void> Project::ExportPOVRay(const QString& SaveFileName, const lcModel* Model, lcRenderScope Scope, const lcCamera* RenderCamera)
 {
-	const lcModel* MainModel = GetMainModel();
-
-	if (!MainModel)
+	if (!Model)
 		return lcUnexpected(tr("Nothing to export."));
 
 	lcCamera ViewCamera(true);
@@ -2821,8 +2819,12 @@ lcResult<void> Project::ExportPOVRay(const QString& SaveFileName, const lcCamera
 		Camera = &ViewCamera;
 	}
 
-	return lcExportPOVRay(SaveFileName, QString(MainModel->GetFileName()), MainModel->GetModelParts(), MainModel->GetPOVRayOptions(),
-		*Camera, gMainWindow->GetActiveModel()->GetLights(), gMainWindow->GetActiveView()->GetActiveSubmodelTransform());
+	const lcModel* RenderModel = Scope == lcRenderScope::Model ? GetMainModel() : Model;
+	const lcView* ActiveView = gMainWindow->GetActiveView();
+	const lcModel* LightModel = Scope == lcRenderScope::Model ? ActiveView->GetActiveModel() : RenderModel;
+	const lcMatrix44 SubmodelTransform = Scope == lcRenderScope::Model ? ActiveView->GetActiveSubmodelTransform() : lcMatrix44Identity();
+	return lcExportPOVRay(SaveFileName, QString(RenderModel->GetFileName()), RenderModel->GetModelParts(Scope), RenderModel->GetPOVRayOptions(),
+		*Camera, LightModel->GetLights(), SubmodelTransform);
 }
 
 lcResult<void> Project::ExportWavefront(const QString& SaveFileName)
@@ -2832,7 +2834,7 @@ lcResult<void> Project::ExportWavefront(const QString& SaveFileName)
 	if (!MainModel)
 		return lcUnexpected(tr("Nothing to export."));
 
-	return lcExportWavefront(SaveFileName, MainModel->GetModelParts());
+	return lcExportWavefront(SaveFileName, MainModel->GetModelParts(lcRenderScope::Model));
 }
 
 lcResult<void> Project::SaveImage(const lcImageDialogOptions& Options)

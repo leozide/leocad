@@ -1611,7 +1611,8 @@ void lcMainWindow::ShowExportPOVRayDialog()
 	if (FileName.isEmpty())
 		return;
 
-	lcResult<void> ExportResult = lcGetActiveProject()->ExportPOVRay(FileName, nullptr);
+	lcModel* Model = lcGetActiveProject()->GetMainModel();
+	lcResult<void> ExportResult = lcGetActiveProject()->ExportPOVRay(FileName, Model, lcRenderScope::Model, nullptr);
 
 	if (!ExportResult && !ExportResult.error().isEmpty())
 		QMessageBox::warning(this, tr("POV-Ray Export"), ExportResult.error());
@@ -3034,6 +3035,11 @@ lcModel* lcMainWindow::GetActiveModel() const
 {
 	lcView* ActiveView = GetActiveView();
 	return ActiveView ? ActiveView->GetActiveModel() : nullptr;
+}
+
+lcModel* lcMainWindow::GetRenderModel(lcRenderScope Scope) const
+{
+	return Scope == lcRenderScope::Model ? lcGetActiveProject()->GetMainModel() : GetCurrentTabModel();
 }
 
 lcModelTabWidget* lcMainWindow::GetTabForView(lcView* View) const

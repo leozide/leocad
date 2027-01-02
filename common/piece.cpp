@@ -142,7 +142,7 @@ bool lcPiece::UpdateID(const lcModelPieceRename& Rename)
 	return true;
 }
 
-void lcPiece::SaveLDraw(QTextStream& Stream) const
+void lcPiece::SaveLDraw(QTextStream& Stream, lcStep Step) const
 {
 	const QLatin1String LineEnding("\r\n");
 
@@ -170,7 +170,7 @@ void lcPiece::SaveLDraw(QTextStream& Stream) const
 
 	Stream << "1 " << mColorCode << ' ';
 
-	const lcMatrix44 WorldMatrix = GetWorldMatrixAtStep(LC_STEP_MAX);
+	const lcMatrix44 WorldMatrix = GetWorldMatrixAtStep(Step);
 	const float* Matrix = WorldMatrix.GetFloats();
 	const float Numbers[12] = { Matrix[12], -Matrix[14], Matrix[13], Matrix[0], -Matrix[8], Matrix[4], -Matrix[2], Matrix[10], -Matrix[6], Matrix[1], -Matrix[9], Matrix[5] };
 
@@ -1291,9 +1291,9 @@ bool lcPiece::IsVisibleInSubModel() const
 	return (mStepHide == LC_STEP_MAX) && !mHidden;
 }
 
-void lcPiece::GetModelParts(const lcMatrix44& WorldMatrix, int DefaultColorIndex, std::vector<lcModelPartsEntry>& ModelParts) const
+void lcPiece::AppendModelParts(const lcMatrix44& WorldMatrix, int DefaultColorIndex, lcStep Step, std::vector<lcModelPartsEntry>& ModelParts) const
 {
-	if (!IsVisibleInSubModel())
+	if (!IsVisible(Step))
 		return;
 
 	int ColorIndex = mColorIndex;
@@ -1301,10 +1301,10 @@ void lcPiece::GetModelParts(const lcMatrix44& WorldMatrix, int DefaultColorIndex
 	if (ColorIndex == gDefaultColor)
 		ColorIndex = DefaultColorIndex;
 
-	const lcMatrix44 ModelWorldMatrix = lcMul(GetWorldMatrixAtStep(LC_STEP_MAX), WorldMatrix);
+	const lcMatrix44 ModelWorldMatrix = lcMul(GetWorldMatrixAtStep(Step), WorldMatrix);
 
 	if (!mMesh || mPieceData->GetAssetState() != lcAssetState::Loaded)
-		mPieceData->GetModelParts(ModelWorldMatrix, ColorIndex, ModelParts);
+		mPieceData->AppendModelParts(ModelWorldMatrix, ColorIndex, ModelParts);
 	else
 		ModelParts.emplace_back(lcModelPartsEntry{ ModelWorldMatrix, mPieceData.Get(), mMesh, ColorIndex });
 }
